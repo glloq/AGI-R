@@ -100,9 +100,9 @@ test('Mixte ouvre une règle dans le câblage sans conversion', async ({ page })
   await page.locator('[data-auto-view="mixed"]').click();
   await page.locator('[data-auto-mixed]').getByRole('button', { name: 'Circuits' }).click();
   const rule = page.locator('[data-mixed-line="rule:pulse-door/in"]');
+  // AUTO-4e.2 : la règle s'ouvre à droite, le graphe reste.
   await rule.click();
-  await expect(page.locator('[data-auto-rules]')).toBeVisible();
-  await page.locator('[data-auto-back]').click();
+  await expect(page.locator('.auto-reaction-slot [data-auto-rules]')).toBeVisible();
   await expect(rule).toBeVisible();
   await expect(page.locator('[data-logic-line="rule:pulse-door/in"]')).toBeVisible();
 });

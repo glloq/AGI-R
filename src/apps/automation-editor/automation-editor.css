@@ -801,3 +801,5 @@
 /* AUTO-4d: a capacity dragged over the graph. */
 .mixed-lines[data-drop] { outline: 2px dashed #76ddc4; outline-offset: -4px; }
 .auto-abilities [draggable="true"] { cursor: grab; }
+/* AUTO-4e.2: « Règles » docked in the right panel flows under the header instead of covering the centre. */
+.auto-reaction-body > .auto-rules { position: static; inset: auto; overflow: visible; padding: 4px 6px 8px; }

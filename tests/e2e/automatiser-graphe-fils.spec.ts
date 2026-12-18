@@ -48,6 +48,17 @@ test('graphe · tirer d’un objet à un autre : fil « tant que » ou réaction
   const free = graph.locator('[data-graph-connect="hall-switch>free-door"]');
   await free.locator('[data-connect-wire="in"]').click();
   await expect(graph.locator('[data-mixed-line="rule:free-door/in"]')).toBeVisible();
+  // La règle se règle à droite, le graphe reste (AUTO-4e.2).
+  await graph.locator('[data-mixed-line="rule:free-door/in"]').click();
+  const slot = page.locator('.studio-right .auto-reaction-slot');
+  await expect(slot.locator('.auto-reaction-head strong')).toContainText('Règle « tant que »');
+  await expect(slot.locator('[data-auto-rules]')).toBeVisible();
+  await expect(slot.locator('[data-auto-done]')).toBeVisible();
+  await expect(page.locator('[data-auto-view="mixed"]')).toHaveAttribute('aria-selected', 'true');
+  // « En grand » : la même règle dans « Câblage avancé ».
+  await slot.locator('[data-auto-reaction-wide]').click();
+  await expect(page.locator('[data-auto-view="wiring"]')).toHaveAttribute('aria-selected', 'true');
+  await expect(slot).toBeHidden();
 });
 
 test('graphe · une capacité glissée dans le graphe crée sa réaction, fiche à droite (AUTO-4d)', async ({ page }) => {

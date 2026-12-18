@@ -915,18 +915,24 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   const rightBelow = document.createElement('div');
   rightBelow.className = 'auto-below';
   rightBelow.append(reactionSlot, objectSheet);
+  // A rule « tant que » of the graph (AUTO-4e.2): the form of « Règles » docked the same way.
+  const rulesRoot = q('[data-auto-rules]');
+  const rulesHome = document.createComment('Règles');
+  rulesRoot.before(rulesHome);
   function undockReaction() {
     if (reactionSlot.hidden) return;
-    reactionsPanel.dock(undefined);
+    if (docked?.kind === 'rule') { rulesHome.after(rulesRoot); rules.show(false); }
+    else reactionsPanel.dock(undefined);
     reactionSlot.hidden = true;
     rightBelow.removeAttribute('data-reaction');
     docked = undefined;
   }
   /** In the graph: the card at the right, under the 3D view (false: the right panel is not shown). */
-  let docked: { kind: 'reaction' | 'memory'; id: string } | undefined;
+  let docked: { kind: 'reaction' | 'memory' | 'rule'; id: string; input?: string } | undefined;
   /** `id` undefined: the card shown now (a reaction just created). */
   function dockReaction(id: string | undefined, kind: 'reaction' | 'memory' = 'reaction') {
     if (!rightBelow.isConnected) return false;
+    if (docked?.kind === 'rule') undockReaction();
     if (id === undefined) id = shownReaction?.id ?? '';
     else if (kind === 'memory') reactionsPanel.openMemory(id); else reactionsPanel.open(id);
     reactionsPanel.dock(slotBody);
@@ -938,9 +944,23 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     return true;
   }
   slotClose.onclick = undockReaction;
+  /** The rule that ends at `edge`, its form at the right, the graph kept (false: not possible here). */
+  function dockRule(edge: { readonly to: string; readonly input: string }) {
+    if (!rightBelow.isConnected || !editor.editing || !rules.sentence(edge)) return false;
+    undockReaction();
+    slotBody.append(rulesRoot);
+    rules.show(true);
+    rules.edit(edge);
+    docked = { kind: 'rule', id: edge.to, input: edge.input };
+    slotTitle.textContent = `Règle « tant que » · ${label(edge.to)}`;
+    reactionSlot.hidden = false;
+    rightBelow.setAttribute('data-reaction', '');
+    return true;
+  }
   slotWide.onclick = () => {
     const was = docked;
     undockReaction();
+    if (was?.kind === 'rule') { showView('wiring'); openRule({ to: was.id, input: was.input ?? 'in' }); return; }
     showView('reactions');
     if (was?.kind === 'memory') reactionsPanel.openMemory(was.id);
     else if (was) { reactionsPanel.open(shownReaction?.id ?? was.id); reactionsPanel.showList(false); }
@@ -973,7 +993,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
         if (keyboard && shownReaction?.id === target.id) q('[data-rx-jump="label"]').focus();
       }
       else if (target.at === 'memory') { if (!(currentView() === 'mixed' && dockReaction(target.id, 'memory'))) { showView('reactions'); reactionsPanel.openMemory(target.id); } }
-      else if (target.at === 'rule') { showView('wiring'); openRule(target); }
+      else if (target.at === 'rule') { if (!(currentView() === 'mixed' && dockRule(target))) { showView('wiring'); openRule(target); } }
       else if (target.at === 'animation') lab.animate(target.clip);
       else if (target.at === 'terminal') lab.terminal?.(target.entity);
       else if (target.at === 'object') buildObject(target.entity);
