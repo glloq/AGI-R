@@ -8,6 +8,7 @@ import { filterLogic, objectLogic, type LevelLogic, type LogicLine, type LogicSy
 import { button, el, glyph } from './reaction-dom';
 import { linesGraph } from '../../content/logic-graph';
 import { drawLogicGraph } from './logic-graph-view';
+import { graphConnection } from '../../content/graph-connect';
 
 const origin: Record<LogicSystem, string> = {
   builtin: 'Intégré', reaction: 'Réaction', rule: 'Lien continu', animation: 'Animation',
@@ -20,7 +21,9 @@ const origin: Record<LogicSystem, string> = {
  * drawn as one graph: each line and each object it names is a node. `select`: an object's node
  * selects the object in the view (and its card shows in the right panel).
  */
-export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, commit: (room: Room) => boolean, create: LogicIndexHost['create'], select?: (id: string) => void) {
+/** `wire`: a « tant que » wire pulled in the graph (AUTO-4c), through the wiring's own rules. */
+export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, commit: (room: Room) => boolean, create: LogicIndexHost['create'], select?: (id: string) => void,
+  wire?: (from: string, to: string, input: string) => void) {
   const search = el('input', { type: 'search', placeholder: 'Objet, action, signal…', 'aria-label': 'Chercher dans la synthèse' });
   const result = el('div', { class: 'mixed-lines', 'data-logic-graph': '' });
   let room: Room | undefined;
@@ -65,7 +68,7 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     count.textContent = lines.length + ' / ' + current.total;
     const byId = new Map(lines.map(line => [line.system + ':' + line.key, line]));
     const builtins = current.sections.find(section => section.system === 'builtin')?.lines ?? [];
-    const graph = linesGraph(room ?? { entities: [] }, lines, builtins);
+    const graph = linesGraph(room ?? { entities: [] }, lines, builtins, selected ? [selected] : []);
     drawLogicGraph(result, graph, id => {
       const line = byId.get(id);
       if (line && line.system !== 'builtin') return buttonFor(line);
@@ -73,6 +76,9 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
       const box = button('', { 'data-graph-object': node.entity ?? '', ...(line ? { 'data-mixed-line': id } : {}), title: 'Choisir l’objet dans la vue' }, () => node.entity && select?.(node.entity));
       box.append(el('small', { text: 'Objet' + (node.builtin.length ? ' · ' + node.detail : '') }), el('strong', { text: node.label }),
         ...node.builtin.map(text => el('span', { class: 'logic-node-builtin', text })));
+      // AUTO-4c: its output, to pull a wire or a reaction to another object of the graph.
+      const item = node.entity ? room?.entities.find(entity => entity.id === node.entity) : undefined;
+      if (item?.mechanism && wire) box.append(el('span', { class: 'logic-port', 'data-graph-port': item.id, title: 'Tirer vers un autre objet : « tant que » (fil) ou « quand » (réaction)' }));
       return box;
     }, selected ? 'object:' + selected : undefined);
     if (!lines.length) result.replaceChildren(el('p', { text: !current.total ? 'Aucune logique. Sélectionnez un mécanisme dans la scène ou ouvrez Réactions.'
@@ -94,6 +100,63 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
       if (targets.length) card.append(el('em', { text: 'Agit sur · ' + targets.join(', ') }));
     }
     return card;
+  }
+  // AUTO-4c (docs/97): pull from an object's port to another object, then choose the link.
+  let menu: HTMLElement | undefined;
+  const closeMenu = () => { menu?.remove(); menu = undefined; };
+  result.addEventListener('pointerdown', event => {
+    const port = (event.target as HTMLElement).closest<HTMLElement>('[data-graph-port]');
+    const plane = result.querySelector<HTMLElement>('.logic-graph');
+    const svg = plane?.querySelector('svg');
+    if (!port || !plane || !svg || event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    closeMenu();
+    const from = port.dataset.graphPort!;
+    const origin = plane.getBoundingClientRect();
+    const start = port.getBoundingClientRect();
+    const x1 = start.left + start.width / 2 - origin.left, y1 = start.top + start.height / 2 - origin.top;
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    line.setAttribute('data-kind', 'pull');
+    svg.append(line);
+    const move = (at: PointerEvent) => {
+      const x2 = at.clientX - origin.left, y2 = at.clientY - origin.top;
+      line.setAttribute('d', `M${x1} ${y1} C${x1 + 50} ${y1},${x2 - 50} ${y2},${x2} ${y2}`);
+    };
+    const up = (at: PointerEvent) => {
+      window.removeEventListener('pointermove', move);
+      line.remove();
+      // Onto an object of the graph, or of the tree at the left (objects no line names yet).
+      const under = document.elementFromPoint(at.clientX, at.clientY);
+      const target = under?.closest<HTMLElement>('[data-graph-object]')?.dataset.graphObject ?? under?.closest<HTMLElement>('[data-tree-item]')?.dataset.treeItem;
+      const inside = at.clientX >= origin.left && at.clientX <= origin.right && at.clientY >= origin.top && at.clientY <= origin.bottom;
+      if (target && target !== from) offer(from, target, inside ? at.clientX - origin.left : x1 + 12, inside ? at.clientY - origin.top : y1, plane);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up, { once: true });
+  });
+  function offer(from: string, to: string, x: number, y: number, plane: HTMLElement) {
+    if (!room) return;
+    const name = (id: string) => room!.entities.find(item => item.id === id)?.label ?? id;
+    const made = graphConnection(room, from, to);
+    menu = el('div', { class: 'logic-connect', role: 'menu', 'aria-label': `Relier « ${name(from)} » à « ${name(to)} »`, 'data-graph-connect': `${from}>${to}` });
+    menu.style.left = x + 'px';
+    menu.style.top = y + 'px';
+    menu.append(el('strong', { text: `« ${name(from)} » → « ${name(to)} »` }));
+    for (const item of made.wires.slice(0, 4)) {
+      menu.append(button(`Tant que « ${name(from)} » est actif : ${item.label}`, { role: 'menuitem', 'data-connect-wire': item.input,
+        title: 'Un fil du câblage : l’état suit la source en continu' }, () => { closeMenu(); wire?.(from, to, item.input); }));
+    }
+    if (!made.wires.length && made.refused) menu.append(el('em', { text: `Pas de fil : ${made.refused}` }));
+    if (made.when && made.does) {
+      const when = made.when, does = made.does;
+      menu.append(button(`Quand « ${name(from)} » ${when.label} : ${does.label} « ${name(to)} »`, { role: 'menuitem', 'data-connect-reaction': '',
+        title: 'Une réaction, à régler ensuite dans sa fiche à droite' }, () => { closeMenu(); create('when', { when: when.make(), step: does.make() }); }));
+    }
+    menu.append(button('Annuler', { 'data-connect-cancel': '' }, closeMenu));
+    menu.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); closeMenu(); } });
+    plane.append(menu);
+    menu.querySelector<HTMLButtonElement>('button')?.focus();
   }
   search.oninput = related.onchange = draw;
   return {

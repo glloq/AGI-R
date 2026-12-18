@@ -1,0 +1,51 @@
+// AUTO-4c (docs/97) : dans « Graphe », on tire d'un objet vers un autre ; un petit menu propose
+// un fil « tant que » (câblage) ou une réaction « quand », dont la fiche s'ouvre à droite.
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { fixtureRoom, openTestRoom } from './helpers';
+
+async function pull(page: Page, from: Locator, to: Locator) {
+  const a = (await from.locator('[data-graph-port]').boundingBox())!;
+  const b = (await to.boundingBox())!;
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2, b.y + 10, { steps: 8 });
+  await page.mouse.up();
+}
+
+test('graphe · tirer d’un objet à un autre : fil « tant que » ou réaction « quand »', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openTestRoom(page, fixtureRoom('salles/reactions'), { atelier: 'automatiser', start: 'sandbox' });
+  await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
+  await page.locator('[data-auto-view="mixed"]').click();
+  const graph = page.locator('[data-logic-graph]');
+  const sw = graph.locator('[data-graph-object="hall-switch"]');
+  const door = graph.locator('[data-graph-object="hall-door"]');
+  await expect(sw.locator('[data-graph-port]')).toBeVisible();
+  await expect(door).toBeVisible();
+  // Réaction « quand » : sa fiche s'ouvre à droite, le graphe reste.
+  const reactions = () => page.evaluate(() => document.querySelectorAll('[data-rx-list] [data-rx-reaction]').length);
+  const before = await reactions();
+  await pull(page, sw, door);
+  const menu = graph.locator('[data-graph-connect="hall-switch>hall-door"]');
+  await expect(menu).toBeVisible();
+  await menu.locator('[data-connect-reaction]').click();
+  await expect(page.locator('.studio-right .auto-reaction-slot')).toBeVisible();
+  await expect(page.locator('[data-auto-view="mixed"]')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.auto-reaction-slot [data-rx-card]')).toContainText('Interrupteur');
+  await expect.poll(reactions).toBeGreaterThan(before);
+  // La porte du sas est commandée par des réactions : pas de fil, la raison est dite. Échap ferme.
+  await pull(page, sw, door);
+  await expect(menu).toContainText('déjà commandé par une réaction');
+  await expect(menu.locator('[data-connect-wire]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  // Fil « tant que » vers un objet que le graphe ne montre pas encore : lâché sur l'arborescence.
+  await page.locator('[data-left-tab="tree"]').click();
+  await page.locator('[data-tree-filter]').fill('free-door');
+  const row = page.locator('[data-tree-item="free-door"]').first();
+  await expect(row).toBeVisible();
+  await pull(page, sw, row);
+  const free = graph.locator('[data-graph-connect="hall-switch>free-door"]');
+  await free.locator('[data-connect-wire="in"]').click();
+  await expect(graph.locator('[data-mixed-line="rule:free-door/in"]')).toBeVisible();
+});

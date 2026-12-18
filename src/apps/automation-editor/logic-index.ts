@@ -1,5 +1,5 @@
 import { reactionGuide } from './reaction-guide';
-import type { Reaction } from '../../content/reactions';
+import type { Reaction, Step, Trigger } from '../../content/reactions';
 import { objectNames } from './presentation-index';
 import { reactionShortcuts } from '../../content/reaction-words';
 import { objectPorts } from './object-ports';
@@ -16,7 +16,7 @@ export interface LogicIndexHost {
   selected(): string | undefined;
   open(target: LogicOpen, keyboard?: boolean): void;
   /** A new reaction from the object selected: started by it, or commanding it. */
-  create(mode: 'when' | 'do'): void;
+  create(mode: 'when' | 'do', chosen?: { readonly when?: Trigger; readonly step?: Step }): void;
   guided(room: Room, selectionId: string, reaction: Reaction): void;
 }
 
