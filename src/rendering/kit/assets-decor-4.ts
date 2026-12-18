@@ -1,5 +1,5 @@
 import type { KitAssetId } from '../../content/asset-kit';
-import { mix, rgb, type RGB, type Vec3 } from './mesher';
+import { mix, rgb, type Mesher, type RGB, type Vec3 } from './mesher';
 import {
   alarm, black, copper, darkSteel, digit, fitted, glass, grass, hazard, paper, rod, rust, shades, skin, slab, steel, stroke, tri, white, wood,
   type Builder,
@@ -78,26 +78,41 @@ const chargingDock: Builder = ({ body, light }, { size, color }) => {
   rod(body, [0.32 * w, y0 + 0.4 * h, -0.36 * d], [0.46 * w, y0 + 0.12 * h + cable, -0.36 * d], cable, black);
 };
 
-/** Workshop robot arm frozen mid-gesture: base, turret, upper arm and forearm, wrist and two fingers. */
-const robotArm: Builder = ({ body }, { size: [w, h, d], color }) => {
+/** The pieces of the workshop robot arm, from the floor to the fingers (lot AR-2: one mesh each in Meshs). */
+export const robotArmSegments = ['socle', 'tourelle', 'epaule', 'coude', 'poignet', 'pince-gauche', 'pince-droite'] as const;
+export type RobotArmSegment = typeof robotArmSegments[number];
+
+/**
+ * Draws the workshop robot arm, each piece on the mesher `on` gives it (the kit gives one body
+ * for all; the articulated arm of Meshs, lot AR-2, one per piece). Returns its joints in the
+ * entity's box: the turret's foot, the shoulder, the elbow, the wrist, and the joints' radius.
+ */
+export function robotArmPieces(on: (segment: RobotArmSegment) => Mesher, { size: [w, h, d], color }: { size: readonly [number, number, number]; color: string }) {
   const c = shades(color);
   const y0 = -h / 2;
   const ra = Math.min(0.06 * w, 0.035 * h, 0.16 * d);
   const rb = Math.min(0.2 * w, 0.4 * d);
   const xb = -0.5 * w + rb;
-  body.prism([xb, 0, 0], 1, y0, y0 + 0.06 * h, rb, 10, darkSteel);
-  body.prism([xb, 0, 0], 1, y0 + 0.06 * h, y0 + 0.08 * h, rb, 10, hazard);
-  body.prism([xb, 0, 0], 1, y0 + 0.08 * h, y0 + 0.2 * h, 0.7 * rb, 10, c.base);
+  on('socle').prism([xb, 0, 0], 1, y0, y0 + 0.06 * h, rb, 10, darkSteel);
+  on('socle').prism([xb, 0, 0], 1, y0 + 0.06 * h, y0 + 0.08 * h, rb, 10, hazard);
+  on('tourelle').prism([xb, 0, 0], 1, y0 + 0.08 * h, y0 + 0.2 * h, 0.7 * rb, 10, c.base);
+  const turret: Vec3 = [xb, y0 + 0.08 * h, 0];
   const shoulder: Vec3 = [xb, y0 + 0.24 * h, 0];
   const elbow: Vec3 = [0.05 * w, y0 + 0.8 * h, 0];
   const wrist: Vec3 = [0.3 * w, y0 + 0.56 * h, 0];
-  body.tube(shoulder, elbow, ra, 6, c.base);
-  body.tube(elbow, wrist, 0.8 * ra, 6, c.base);
-  for (const [at, r] of [[shoulder, 1.4 * ra], [elbow, 1.2 * ra], [wrist, ra]] as const) body.prism([at[0], at[1], 0], 2, -1.6 * ra, 1.6 * ra, r, 8, darkSteel);
-  body.box([wrist[0], wrist[1] - 1.6 * ra, 0], [1.8 * ra, 2 * ra, 1.8 * ra], darkSteel);
-  for (const z of [-0.6, 0.6]) body.box([wrist[0], wrist[1] - 3.8 * ra, z * ra], [0.5 * ra, 2.6 * ra, 0.35 * ra], steel);
+  on('epaule').tube(shoulder, elbow, ra, 6, c.base);
+  on('coude').tube(elbow, wrist, 0.8 * ra, 6, c.base);
+  for (const [segment, at, r] of [['epaule', shoulder, 1.4 * ra], ['coude', elbow, 1.2 * ra], ['poignet', wrist, ra]] as const) on(segment).prism([at[0], at[1], 0], 2, -1.6 * ra, 1.6 * ra, r, 8, darkSteel);
+  on('poignet').box([wrist[0], wrist[1] - 1.6 * ra, 0], [1.8 * ra, 2 * ra, 1.8 * ra], darkSteel);
+  for (const [segment, z] of [['pince-gauche', -0.6], ['pince-droite', 0.6]] as const) on(segment).box([wrist[0], wrist[1] - 3.8 * ra, z * ra], [0.5 * ra, 2.6 * ra, 0.35 * ra], steel);
   const cable = 0.25 * ra;
-  rod(body, [xb + 0.7 * rb, y0 + 0.14 * h, 0], [shoulder[0] + 0.4 * ra, shoulder[1] + 2.2 * ra, 1.2 * ra], cable, black);
+  rod(on('tourelle'), [xb + 0.7 * rb, y0 + 0.14 * h, 0], [shoulder[0] + 0.4 * ra, shoulder[1] + 2.2 * ra, 1.2 * ra], cable, black);
+  return { turret, shoulder, elbow, wrist, ra };
+}
+
+/** Workshop robot arm frozen mid-gesture: base, turret, upper arm and forearm, wrist and two fingers. */
+const robotArm: Builder = ({ body }, spec) => {
+  robotArmPieces(() => body, spec);
 };
 
 /** Stacking bin of spare parts: sloped sides, open front, gears, a motor, a circuit board, bolts. */

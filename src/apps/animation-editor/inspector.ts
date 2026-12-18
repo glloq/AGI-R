@@ -8,7 +8,7 @@ import {
 } from '../../content/animation/edit';
 import { functionalOn, properties, propertyIds, type PropertyId } from '../../content/animation/properties';
 import { animationCues, type AnimationClip, type AnimationEvent, type AnimationTrack, type Stagger } from '../../content/animation/schema';
-import { signalKind } from '../../content/room';
+import { signalKind, type Entity } from '../../content/room';
 import { curveComponents, curveRange, trackCurves } from '../../runtime/animation/track-curves';
 import { CurveFocus, curveGraph, type GraphPoint } from '../curve-graph';
 import { button, el, hint } from '../dom';
@@ -93,6 +93,50 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
       if (accepted.length < entities.length) line.append(el('small', { title: refusals.find(reason => reason !== undefined) ?? '' }, `${accepted.length}/${entities.length}`));
       box.append(line);
     }
+    if (entities.length === 1) {
+      const joints = articulations(entities[0]!, clip);
+      if (joints) box.append(joints);
+    }
+    return box;
+  }
+
+  /**
+   * Curseurs d'articulations (lot AR-3, greg 2026-12-18, docs/105): one slider per moving part of
+   * the selected model, from its min to its max as set in Meshs. Released, it writes a key of
+   * that part at the play head (its « Pièce articulée » track is made when missing); ◆ « Toute la
+   * pose » keys every part where its slider stands. The tracks stay ordinary tracks of the clip.
+   */
+  function articulations(entity: Entity, clip: AnimationClip | undefined) {
+    const joints = (bench.modelMotions(entity) ?? []).filter(motion => motion.kind === 'part' && motion.range);
+    if (!joints.length) return undefined;
+    const box = el('div', { className: 'anim-joints' });
+    box.dataset.animJoints = entity.id;
+    box.append(el('div', { className: 'anim-sub' }, `Articulations (${joints.length})`));
+    if (!clip) box.append(hint('Ouvrez ou créez une animation : chaque curseur relâché pose une clé à la tête de lecture.'));
+    const shares = new Map(joints.map(joint => [joint.id, bench.partShare(entity.id, joint.id)]));
+    for (const joint of joints) {
+      const range = joint.range!;
+      const fine = range.unit === 'm' ? 1000 : 1;
+      const at = (share: number) => Math.round((range.from + (range.to - range.from) * share) * fine) / fine;
+      const show = (share: number) => `${String(at(share)).replace('.', ',')} ${range.unit}`;
+      const slider = el('input', { type: 'range', min: '0', max: '1', step: String(range.unit === 'm' ? 0.01 : Math.min(0.05, 1 / Math.max(1, Math.abs(range.to - range.from)))), value: String(shares.get(joint.id)) }) as HTMLInputElement;
+      slider.disabled = !clip;
+      slider.setAttribute('aria-label', `${joint.id} : de ${range.from} à ${range.to} ${range.unit}`);
+      slider.dataset.animJoint = joint.id;
+      const reading = el('output', { className: 'anim-joint-value' }, show(Number(slider.value)));
+      slider.oninput = () => { reading.textContent = show(Number(slider.value)); shares.set(joint.id, Number(slider.value)); };
+      slider.onchange = () => { bench.keyParts(entity.id, new Map([[joint.id, Number(slider.value)]])); };
+      const axis = range.axis.toUpperCase();
+      const name = el('span', { className: 'anim-prop-name', title: `${joint.label}. Réglé dans Meshs › Configuration › Pièces mobiles.` }, `${joint.id} · ${axis}`);
+      const line = el('div', { className: 'anim-prop anim-joint' }, name, slider, reading);
+      line.dataset.animJointLine = joint.id;
+      box.append(line);
+    }
+    const all = button('◆ Toute la pose', () => { bench.keyParts(entity.id, shares); }, 'Pose une clé de chaque articulation, là où est son curseur, à la tête de lecture');
+    all.className = 'anim-key';
+    all.disabled = !clip;
+    all.dataset.animJointsKey = '';
+    box.append(el('div', { className: 'anim-row' }, all));
     return box;
   }
 

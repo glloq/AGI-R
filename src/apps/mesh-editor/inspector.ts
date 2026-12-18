@@ -1,6 +1,6 @@
 import { defaultGrain, grainLabels, grainLevelLabels, grainLevels, grainPatterns, type GrainLevel, type GrainPattern } from '../../content/material-grain';
-import { ASSET_CLIP_LIMIT, ASSET_PART_LIMIT, assetFamilies, industrialPalette, type AssetClip, type AssetFamily, type AssetMaterial, type AssetNode, type AssetPart } from '../../content/mesh-asset';
-import { clipDuration, clipPoints, partOfNode, pivotPresets, type PivotPreset } from '../../content/mesh-asset-parts';
+import { ASSET_CLIP_LIMIT, ASSET_PART_LIMIT, assetFamilies, industrialPalette, type AssetClip, type AssetFamily, type AssetMaterial, type AssetNode, type AssetPart, subtree } from '../../content/mesh-asset';
+import { clipDuration, clipPoints, partAmount, partOfNode, pivotPresets, type PivotPreset } from '../../content/mesh-asset-parts';
 import { eased, MODEL_LIMITS, modelRoleLabels, modelRoles, type ModelRole } from '../../content/model-manifest';
 import { positionAt, positionsText, readNotches, type Positions } from '../../content/positions';
 import type { Vec3 } from '../../geometry/mesh';
@@ -721,7 +721,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
   function partEditor(part: AssetPart) {
     const node = model.asset.nodes.find(item => item.id === part.node);
     const field = (name: string) => `part-${part.id}-${name}`;
-    const kind = choice([['turn', 'Tourne'], ['slide', 'Glisse']], part.kind, value => model.updatePart(part.id, value === part.kind ? {} : { kind: value as AssetPart['kind'], travel: value === 'slide' ? 0.3 : 90 }), 'Mouvement');
+    const kind = choice([['turn', 'Tourne'], ['slide', 'Glisse']], part.kind, value => model.updatePart(part.id, value === part.kind ? {} : { kind: value as AssetPart['kind'], travel: value === 'slide' ? 0.3 : 90, min: undefined }), 'Mouvement');
     kind.dataset.meshField = field('kind');
     const axis = choice([['x', 'X'], ['y', 'Y'], ['z', 'Z']], part.axis, value => model.updatePart(part.id, { axis: value as AssetPart['axis'] }), 'Axe (repère de l’élément)');
     axis.dataset.meshField = field('axis');
@@ -754,18 +754,36 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
       notchRows.push(h('div', { className: 'mesh-row' }, button(open ? 'Ouvrir' : 'Fermer', () => { movePart(part, open); draw(); },
         `${open ? 'Ouvre' : 'Ferme'} la pièce en ${String(part.seconds).replace('.', ',')} s, comme l’entrée de la salle (vue seulement)`, { meshPartRun: part.id })));
     }
+    // Liaisons (lot AR-1, docs/105): what the part hangs on, its two ends, its value while tried.
+    const unit = part.kind === 'turn' ? '°' : 'm';
+    const amountText = (share: number) => `${String(Math.round(partAmount(part, share) * (part.kind === 'turn' ? 1 : 100)) / (part.kind === 'turn' ? 1 : 100)).replace('.', ',')} ${unit}`;
     const tryout = h('input', { type: 'range', min: '0', max: '1', step: '0.01', value: String(model.preview.get(part.id) ?? 0) });
     tryout.setAttribute('aria-label', `Essayer ${part.id}`);
     tryout.dataset.meshPartTry = part.id;
-    tryout.oninput = () => { stopMotion(); heading.delete(part.id); model.setPreview(part.id, Number(tryout.value)); };
+    const reading = h('output', { className: 'mesh-part-value', textContent: amountText(Number(tryout.value)) });
+    reading.dataset.meshPartValue = part.id;
+    tryout.oninput = () => { stopMotion(); heading.delete(part.id); model.setPreview(part.id, Number(tryout.value)); reading.textContent = amountText(Number(tryout.value)); };
+    const carrier = node?.parent !== undefined ? partOfNode(model.asset, node.parent) : undefined;
+    const inside = new Set(subtree(model.asset, part.node));
+    const carriers = model.asset.config.parts.filter(other => other.id !== part.id && !inside.has(other.node) && model.node(other.node)?.kind === 'group');
+    const hung = choice([['', 'Le corps (fixe)'], ...carriers.map(other => [other.id, `${other.id} · ${model.node(other.node)?.label ?? ''}`] as Pair)], carrier?.id ?? '', value => {
+      const target = model.asset.config.parts.find(other => other.id === value);
+      model.parent(part.node, target?.node);
+    }, 'Accrochée à : la pièce qui la porte, elle suit ses mouvements (un avant-bras suit le bras)');
+    hung.dataset.meshField = field('carrier');
+    const limits = part.kind === 'turn' ? { step: 5, min: -3600, max: 3600 } : { step: 0.05, min: -10, max: 10 };
     const section = h('div', { className: 'mesh-part' },
       h('h5', { textContent: `${part.id} · ${node?.label ?? '?'}` }),
+      h('label', { className: 'mesh-field' }, h('span', { textContent: 'Accrochée à' }), hung),
       h('div', { className: 'mesh-row' }, h('label', { className: 'mesh-field' }, h('span', { textContent: 'Mouvement' }), kind), h('label', { className: 'mesh-field' }, h('span', { textContent: 'Axe' }), axis)),
-      numberField(part.kind === 'turn' ? 'Course (°)' : 'Course (m)', part.travel, value => model.updatePart(part.id, { travel: value }), part.kind === 'turn' ? { step: 5, min: -3600, max: 3600, data: field('travel') } : { step: 0.05, min: -10, max: 10, data: field('travel') }),
+      h('div', { className: 'mesh-row' },
+        numberField(`Min (${unit})`, part.min ?? 0, value => model.updatePart(part.id, { min: value || undefined }), { ...limits, data: field('min') }),
+        numberField(`Max (${unit})`, part.travel, value => model.updatePart(part.id, { travel: value }), { ...limits, data: field('travel') })),
+      h('p', { className: 'mesh-note', textContent: `Au repos (curseur à 0) : ${amountText(0)} ; à fond : ${amountText(1)}. 0 ${unit} = la pose modelée.` }),
       h('label', { className: 'mesh-field' }, h('span', { textContent: 'Commandée par' }), input),
       numberField('Durée (s)', part.seconds, value => model.updatePart(part.id, { seconds: value }), { step: 0.1, min: 0, max: 10, data: field('seconds') }),
       ...notchRows,
-      h('label', { className: 'mesh-field' }, h('span', { textContent: 'Essayer' }), tryout),
+      h('label', { className: 'mesh-field' }, h('span', { textContent: 'Essayer' }), tryout, reading),
       h('div', { className: 'mesh-row' },
         button('Choisir', () => model.select([part.node]), 'Sélectionner l’élément de cette pièce', { meshPartSelect: part.id }),
         button('Retirer', () => model.removePart(part.id), 'L’élément redevient fixe (il reste dans l’asset)', { meshPartRemove: part.id })));

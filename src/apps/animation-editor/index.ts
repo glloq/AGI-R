@@ -10,7 +10,7 @@ import { gestureDuration } from '../../content/animation/gesture';
 import { animationAdvice } from '../../content/animation/advice';
 import { behaviour as findBehaviour, behaviours } from '../../content/animation/behaviours';
 import {
-  addCamera, addClip, addItem, addTrack, copyItems, deleteItems, duplicateItems, findClip, findTrack, freshId, itemAt, keyPose, moveItems, neighbourTime, newClip, pasteItems,
+  addCamera, addClip, addItem, addTrack, copyItems, deleteItems, duplicateItems, findClip, findTrack, freshId, itemAt, keyModelParts, keyPose, moveItems, neighbourTime, newClip, partTrack, pasteItems,
   poseTrack, reverseItems, timedItems, trackId, trackTitle, updateClip, updateTrack, type ItemClipboard, type ItemSelection,
 } from '../../content/animation/edit';
 import { properties, propertyIds, type AnimationValue, type PropertyId } from '../../content/animation/properties';
@@ -1019,6 +1019,19 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       for (const id of entities) pending.get(id)?.delete(property);
       for (const [id, values] of pending) if (!values.size) pending.delete(id);
       return changeClip(() => posed, `Clé « ${properties[property].label} » posée à ${tidy(time)} s.`);
+    },
+    partShare(entity, part) {
+      const current = clip();
+      const track = current ? partTrack(current, entity, part) : undefined;
+      const value = track ? trackValueAt(track, time) : 0;
+      return typeof value === 'number' ? value : 0;
+    },
+    keyParts(entity, shares) {
+      const current = clip();
+      if (!current) { report('Ouvrez ou créez une animation avant de poser une clé.'); return false; }
+      const posed = keyModelParts(current, entity, shares, time);
+      if (!posed) { report(`Une animation a au plus ${ANIMATION_LIMITS.tracks} pistes.`); return false; }
+      return changeClip(() => posed, `${shares.size === 1 ? `Clé « ${[...shares.keys()][0]} »` : `${shares.size} clés d’articulations`} posée(s) à ${tidy(time)} s.`);
     },
     report,
     refresh: () => render(),
