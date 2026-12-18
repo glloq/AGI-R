@@ -6,7 +6,7 @@ import type { SoundLoopKind } from '../content/sound-loops';
 import { CUE_ASSETS, type Decay, type NoiseLayer, type SynthAsset, type ToneLayer } from './cue-assets';
 import { isVariant, type Cue, type SoundKey, type VariantId } from './cues';
 import { climbPitch, ROLL_RECIPES, rollLevel } from './rolling';
-import { MOTOR, motorLevel } from './track-motors';
+import { MOTOR, crackleSamples, motorLevel } from './track-motors';
 import type { RollSound } from '../content/surface-presets';
 import { onMasterVolume, playedVolume } from './volume';
 import { AUDIO_PROFILES, type AudioProfile, type SoundPriority } from '../content/audio-profiles';
@@ -246,7 +246,9 @@ export class SoundPlayer {
   lastMuffled = false;
   private rolling: RollingVoice | undefined;
   /** The two track motors (SONS-1): a tone through a low-pass each, built on the first move. */
-  private motorVoices: { readonly tone: OscillatorNode; readonly filter: BiquadFilterNode; readonly out: GainNode }[] | undefined;
+  private motorVoices: { readonly tone: OscillatorNode; readonly filter: BiquadFilterNode; readonly out: GainNode; readonly crackle: AudioBufferSourceNode; readonly gritFilter: BiquadFilterNode; readonly grit: GainNode }[] | undefined;
+  /** The shared crackle of the motors (SONS-2b), made on the first move. */
+  private crackleSample: AudioBuffer | undefined;
   /** Loudness of the left and right motors (diagnostics and tests; SONS-1). */
   readonly motorGains: [number, number] = [0, 0];
   /** The family's own rolling sound being looped (A9). */
@@ -703,6 +705,14 @@ export class SoundPlayer {
     this.track(voices, oscillator, [gain], instance);
   }
 
+  private crackleBuffer(context: AudioContext) {
+    if (this.crackleSample) return this.crackleSample;
+    const samples = crackleSamples(context.sampleRate);
+    const buffer = context.createBuffer(1, samples.length, context.sampleRate);
+    buffer.getChannelData(0).set(samples);
+    return this.crackleSample = buffer;
+  }
+
   private noiseBuffer(context: AudioContext) {
     if (this.noiseSample) return this.noiseSample;
     const frames = Math.ceil(context.sampleRate / 4);
@@ -794,13 +804,26 @@ export class SoundPlayer {
       out.gain.value = 0;
       tone.connect(filter).connect(out).connect(this.master!);
       tone.start();
-      return { tone, filter, out };
+      // SONS-2b: the brushes' crackle, each motor from its own place in the shared sample.
+      const crackle = context.createBufferSource();
+      crackle.buffer = this.crackleBuffer(context);
+      crackle.loop = true;
+      const gritFilter = context.createBiquadFilter();
+      gritFilter.type = 'bandpass';
+      gritFilter.Q.value = 0.8;
+      const grit = context.createGain();
+      grit.gain.value = 0;
+      crackle.connect(gritFilter).connect(grit).connect(this.master!);
+      crackle.start(0, side * 0.23);
+      return { tone, filter, out, crackle, gritFilter, grit };
     });
     const now = context.currentTime;
     voices.forEach((voice, side) => {
       const level = levels[side]!;
       voice.out.gain.setTargetAtTime(level.gain, now, 0.05);
+      voice.grit.gain.setTargetAtTime(level.grit, now, 0.05);
       if (level.gain === 0) return;
+      voice.gritFilter.frequency.setTargetAtTime(level.gritCentre, now, 0.06);
       voice.tone.frequency.setTargetAtTime(level.pitch, now, 0.06);
       voice.filter.frequency.setTargetAtTime(level.cutoff, now, 0.06);
     });
@@ -812,8 +835,8 @@ export class SoundPlayer {
     this.motorVoices = undefined;
     this.motorGains[0] = this.motorGains[1] = 0;
     for (const voice of voices) {
-      try { voice.tone.stop(); } catch { /* already stopped */ }
-      for (const node of [voice.tone, voice.filter, voice.out]) node.disconnect();
+      try { voice.tone.stop(); voice.crackle.stop(); } catch { /* already stopped */ }
+      for (const node of [voice.tone, voice.filter, voice.out, voice.crackle, voice.gritFilter, voice.grit]) node.disconnect();
     }
   }
 
@@ -1082,6 +1105,7 @@ export class SoundPlayer {
   dispose() {
     this.stop();
     this.noiseSample = undefined;
+    this.crackleSample = undefined;
     this.muffle?.disconnect();
     this.muffle = undefined;
     for (const echo of this.echoes.values()) for (const node of [echo.delay, echo.feedback, echo.send]) node.disconnect();
