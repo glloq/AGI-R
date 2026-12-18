@@ -1,5 +1,5 @@
 /** Shared Playwright helpers: robot orientation, approach and waypoint navigation. */
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
 /**
@@ -607,4 +607,15 @@ export async function automationWithoutGraph(page: Page) {
       if (!('graph' in stored)) localStorage.setItem(key, JSON.stringify({ ...stored, graph: false }));
     } catch { /* The default layout. */ }
   });
+}
+
+/**
+ * « Outils » of Construire (lot OUTILS-2): the tool's family on the left, then the tool in its row
+ * (by its key, `data-tool-tile`, or by its name).
+ */
+export async function openTool(left: Locator, tool: string) {
+  const byName = left.locator('[data-tool-tile] > span').getByText(tool, { exact: true }).locator('xpath=..');
+  const tile = left.locator(`[data-tool-tile="${tool}"]`).or(byName).first();
+  await left.locator(`[data-tool-family="${await tile.getAttribute('data-tool-of')}"]`).click();
+  await tile.click();
 }

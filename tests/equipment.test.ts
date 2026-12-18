@@ -121,9 +121,21 @@ describe('Industrie et plateformes (CO-5, CO-4)', () => {
     expect(industry.map(item => item.id)).toEqual(['belt', 'arm']);
     expect(industry[0]!.detail).toBe('0,6 m/s selon z, arrêté');
     expect(equipmentTie(industry[0]!, 'industry')).toBe('Tourne seul, sans commande');
-    const platforms = equipmentOf(shop as never, 'platform');
-    expect(platforms.map(item => item.id)).toEqual(['lift', 'grate']);
-    expect(platforms[0]!.detail).toBe('Monte de 1,2 m, sur commande');
-    expect(equipmentTie(platforms[0]!, 'platform')).toBe('Relié : 1 fil');
+    // OUTILS-2 (greg 2026-12-18): the lifts in « Escaliers et ascenseurs » of « Architecture ».
+    expect(equipmentOf(shop as never, 'platform').map(item => item.id)).toEqual(['grate']);
+    const lifts = equipmentOf(shop as never, 'stairs');
+    expect(lifts.map(item => item.id)).toEqual(['lift']);
+    expect(lifts[0]!.detail).toBe('Monte de 1,2 m, sur commande');
+    expect(equipmentTie(lifts[0]!, 'stairs')).toBe('Relié : 1 fil');
+  });
+
+  it('« Escaliers et ascenseurs » : escaliers et rampes posés, pas ceux du plan (OUTILS-2)', () => {
+    const room = { entities: [
+      { id: 'marches', shape: 'stairs' },
+      { id: 'pente', shape: 'ramp' },
+      { id: 'plan-stairs-a', shape: 'stairs', structure: 'floor' },
+      { id: 'bloc' },
+    ] };
+    expect(equipmentOf(room as never, 'stairs').map(item => item.id)).toEqual(['marches', 'pente']);
   });
 });

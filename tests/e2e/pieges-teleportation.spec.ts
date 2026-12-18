@@ -1,7 +1,7 @@
 // Lot TELEPORT-1 (note 73 de greg) : un piège de téléportation invisible posé dans une porte du plan,
 // depuis l'outil « Pièges de téléportation » d'Outils › Interactions.
 import { expect, test, type Locator } from '@playwright/test';
-import { fixtureRoom, openTestRoom } from './helpers';
+import { fixtureRoom, openTestRoom, openTool } from './helpers';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -21,7 +21,7 @@ test('Pièges de téléportation : posé dans le passage, arrivée cliquée, tou
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
-  await left.locator('[data-tool-tile="teleport"]').click();
+  await openTool(left, 'teleport');
   const side = left.locator('[data-teleport-side]');
   await expect(side).toBeVisible();
   await expect(left.locator('[data-route-family]')).toHaveText('Pièges de téléportation');

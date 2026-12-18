@@ -1,6 +1,6 @@
 // Lot CONDUITS-2 (note 36 de greg) : deux gabarits de conduit et leur intérieur, depuis l'outil « Conduits ».
 import { expect, test } from '@playwright/test';
-import { entityCount, fixtureRoom, openTestRoom } from './helpers';
+import { entityCount, fixtureRoom, openTestRoom, openTool } from './helpers';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -9,7 +9,7 @@ test('Conduits : gabarit « Tank levé », intérieur câbles et tuyaux et point
   await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
-  await left.locator('[data-tool-tile="ducts"]').click();
+  await openTool(left, 'ducts');
   const side = left.locator('[data-duct-side]');
   await expect(side).toBeVisible();
   // The two gauges set the inside height of the next duct.

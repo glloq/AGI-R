@@ -77,6 +77,8 @@ const g = (body: string) => svg(`<g fill="none" stroke="#c9d1d6" stroke-width="3
 const EQUIPMENT_PICTURES: Record<EquipmentFamily, string> = {
   // LUMIERE-1b: a ceiling lamp and its light.
   light: g('<path d="M36 4 V12"/><path d="M24 22 Q36 8 48 22 Z"/><path d="M26 30 L20 40 M36 30 V42 M46 30 L52 40" stroke-opacity=".5"/>'),
+  // OUTILS-2: steps going up, a lift cage beside.
+  stairs: g('<path d="M6 40 H16 V32 H26 V24 H36 V16 H44"/><rect x="50" y="6" width="16" height="34"/><path d="M58 12 L54 17 H62 Z M58 34 L54 29 H62 Z" fill="#c9d1d6"/>'),
  // AMBIANCES-1: a sound wave.
   ambience: g('<path d="M8 22 Q18 6 28 22 T48 22 T68 22"/>'),
   display: g('<rect x="22" y="4" width="28" height="36"/><path d="M28 14 H44 M28 22 H44 M28 30 H38"/>'),
@@ -91,44 +93,58 @@ const EQUIPMENT_PICTURES: Record<EquipmentFamily, string> = {
 };
 
 /** One entry of the « Outils » tab: a route tool, an equipment family, or a tool to come. */
-export type ToolEntry =
+export type ToolEntry = (
   | { readonly kind: 'route'; readonly key: RouteAsset; readonly name: string; readonly help: string; readonly picture: string }
   | { readonly kind: 'equipment'; readonly key: EquipmentFamily; readonly name: string; readonly help: string; readonly picture: string }
   | { readonly kind: 'duct'; readonly key: 'ducts'; readonly name: string; readonly help: string; readonly picture: string }
   | { readonly kind: 'doors'; readonly key: 'doors'; readonly name: string; readonly help: string; readonly picture: string }
   | { readonly kind: 'rooms'; readonly key: 'rooms'; readonly name: string; readonly help: string; readonly picture: string }
   | { readonly kind: 'teleport'; readonly key: 'teleport'; readonly name: string; readonly help: string; readonly picture: string }
-  | { readonly kind: 'soon'; readonly key: string; readonly name: string; readonly help: string; readonly picture: string };
+  | { readonly kind: 'soon'; readonly key: string; readonly name: string; readonly help: string; readonly picture: string }
+) & {
+  /** Reached from another tool's panel, not shown in the family's row (OUTILS-2: the glowing lines in « Lampes »). */
+  readonly under?: string;
+};
 
 const route = (key: RouteAsset): ToolEntry => ({ kind: 'route', key, name: TOOL_NAMES[key], help: TOOL_HELP[key], picture: TOOL_PICTURES[key] });
 const family = (key: EquipmentFamily): ToolEntry => ({ kind: 'equipment', key, name: EQUIPMENT[key].name, help: EQUIPMENT[key].help, picture: EQUIPMENT_PICTURES[key] });
 
+/** The family buttons of the « Outils » tab (OUTILS-2): a picture and a short name, always on the left. */
+const FAMILY_PICTURES = {
+  architecture: g('<path d="M8 40 V18 L36 4 L64 18 V40 Z"/><rect x="28" y="24" width="16" height="16"/>'),
+  medias: g('<rect x="8" y="6" width="56" height="30" rx="2"/><path d="M30 14 V28 L44 21 Z" fill="#c9d1d6"/><path d="M26 42 H46"/>'),
+  interactions: g('<circle cx="36" cy="22" r="14"/><circle cx="36" cy="22" r="6" fill="#c9d1d6"/><path d="M36 2 V6 M36 38 V42 M16 22 H20 M52 22 H56"/>'),
+  deco: g('<path d="M4 34 H40 V14 H68"/><path d="M4 26 H32 V6" stroke-opacity=".45"/><path d="M48 40 H68" stroke="#f2c230"/>'),
+} as const;
+export type ToolFamily = keyof typeof FAMILY_PICTURES;
+
 /**
- * The tools of the « Outils » tab in their groups (lot OU-1, greg 2026-12-11, questions 300 to 304):
- * the same order in the home tiles and in the rail. The tools to come stay greyed (« bientôt »).
+ * The tools of the « Outils » tab in their 4 families (lot OU-1, then OUTILS-1, notes 18, 22, 24 to
+ * 27; OUTILS-2, greg 2026-12-18: the families always on the left, the tools of the one chosen on top,
+ * what they create below). The same order in the tab and in the rail of the tools' panel.
  */
-export const TOOL_GROUPS: readonly { readonly label: string; readonly tools: readonly ToolEntry[] }[] = [
-  // The 4 families of greg (lot OUTILS-1, notes 18, 22, 24 to 27, 2026-12-16): the building, what
-  // shows and plays, what the robot uses, the decor. Only the tiles move; the tools stay the same.
-  { label: 'Architecture', tools: [
+export const TOOL_GROUPS: readonly { readonly key: ToolFamily; readonly label: string; readonly short: string; readonly picture: string; readonly tools: readonly ToolEntry[] }[] = [
+  // greg 2026-12-18: rooms, lights, ducts, doors, stairs and lifts; the glowing lines inside « Lampes ».
+  { key: 'architecture', label: 'Architecture', short: 'Archi.', picture: FAMILY_PICTURES.architecture, tools: [
     // Lot PIECES-1 (note 19): the rooms, walls and pillars of the floor plan, shaped in the view.
     { kind: 'rooms', key: 'rooms', name: 'Pièces', help: 'pièces, murs et piliers : créés, déplacés et redimensionnés dans la vue (les mêmes que dans le plan 2D)',
       picture: g('<rect x="8" y="8" width="30" height="30"/><rect x="38" y="16" width="26" height="22"/><rect x="20" y="20" width="5" height="5" fill="#c9d1d6"/>') },
-    // Lot AC-3 (docs/93): doors and hatches, laid by a click on a wall in the view.
-    { kind: 'doors', key: 'doors', name: 'Portes et trappes', help: 'portes, passages et trappes : choisis en images, posés d’un clic sur un mur de la vue (ils restent réglables dans le plan 2D)',
-      picture: g('<rect x="24" y="6" width="24" height="34"/><path d="M24 6 L38 10 V44 L24 40" fill="#c9d1d6" fill-opacity=".25"/><circle cx="34" cy="24" r="1.5"/>') },
+    // LUMIERE-1b (notes 23, 28, 29): the lamps, and from their panel the glowing lines.
+    family('light'), { ...route('glow'), under: 'light' },
     // Lot CD-1 (docs/81): the ducts of the floor plan, their points moved in the view.
     { kind: 'duct', key: 'ducts', name: 'Conduits', help: 'passages du robot replié : points posés et déplacés dans la vue (les mêmes que dans le plan 2D)',
       picture: g('<path d="M6 32 H34 V14 H66"/><path d="M6 24 H26 V6" stroke-opacity=".4"/>') },
-    // LUMIERE-1b (notes 23, 28, 29): the lamps, then the glowing lines (night-lights, LED strip).
-    family('light'), route('glow')] },
-  { label: 'Affichage et médias', tools: [family('display'), family('machine'), family('speaker'), family('camera'), family('ambience')] },
-  // Lots AC-4, PF, E-7, MJ-1, MJ-2: actuators, platforms and lifts, mini-games.
-  { label: 'Interactions', tools: [family('actuator'), family('platform'), family('minigame'),
+    // Lot AC-3 (docs/93): doors and hatches, laid by a click on a wall in the view.
+    { kind: 'doors', key: 'doors', name: 'Portes et trappes', help: 'portes, passages et trappes : choisis en images, posés d’un clic sur un mur de la vue (ils restent réglables dans le plan 2D)',
+      picture: g('<rect x="24" y="6" width="24" height="34"/><path d="M24 6 L38 10 V44 L24 40" fill="#c9d1d6" fill-opacity=".25"/><circle cx="34" cy="24" r="1.5"/>') },
+    family('stairs')] },
+  { key: 'medias', label: 'Affichage et médias', short: 'Médias', picture: FAMILY_PICTURES.medias, tools: [family('display'), family('machine'), family('speaker'), family('camera'), family('ambience')] },
+  // Lots AC-4, PF, E-7, MJ-1, MJ-2: actuators, platforms, mini-games.
+  { key: 'interactions', label: 'Interactions', short: 'Interact.', picture: FAMILY_PICTURES.interactions, tools: [family('actuator'), family('platform'), family('minigame'),
     // Lot TELEPORT-1 (note 73): the duct's hidden teleport put in a door of the plan.
     { kind: 'teleport', key: 'teleport', name: 'Pièges de téléportation', help: 'dans une porte ou un passage : R-01 qui la traverse ressort ailleurs, sans le voir',
       picture: g('<rect x="14" y="8" width="18" height="30"/><rect x="44" y="8" width="18" height="30" stroke-dasharray="3 3"/><path d="M32 24 Q38 10 44 24" stroke="#c58cff"/>') }] },
-  { label: 'Déco et construction', tools: [family('industry'), ...(['cable', 'pipe', 'barrier', 'marking'] as const).map(route)] },
+  { key: 'deco', label: 'Déco et construction', short: 'Déco', picture: FAMILY_PICTURES.deco, tools: [family('industry'), ...(['cable', 'pipe', 'barrier', 'marking'] as const).map(route)] },
 ];
 
 /** The rail button of a tool: what the home tile of « Outils » clicks. */

@@ -1,7 +1,7 @@
 // Lot TR-10 (docs/67) : « Électrique » propose le chemin de câbles (gouttière ouverte) et le
 // passe-câble au sol (rampe basse que le robot franchit), posés comme les autres câbles.
 import { expect, test, type Locator } from '@playwright/test';
-import { fixtureRoom, openTestRoom } from './helpers';
+import { fixtureRoom, openTestRoom, openTool } from './helpers';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -21,7 +21,7 @@ test('Électrique : passe-câble au sol posé, changé en chemin de câbles, une
   await expect(view).toHaveAttribute('data-tubes', '828');
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
-  await left.locator('[data-tool-tile="cable"]').click();
+  await openTool(left, 'cable');
   for (const id of ['chemin-de-cables', 'chemin-mural', 'passe-cable']) await expect(left.locator(`[data-catalog-route="cable:${id}"]`)).toBeVisible();
   const tubes = async () => Number(await view.getAttribute('data-tubes'));
 
