@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AGI-R · Les 36 phonèmes</title>
+<style>
+body{margin:auto;max-width:960px;padding:20px;background:#101821;color:#f3f6fa;font:16px/1.5 system-ui}
+header,article{border-bottom:1px solid #3b4958;padding:16px 0}
+small,strong{color:#81ead1;letter-spacing:.06em}
+h1,h2,p{margin:.3em 0}h1{font-size:clamp(26px,5vw,44px)}h2{font-size:21px}
+button,select{border:1px solid #53667a;border-radius:9px;background:#223344;color:inherit;padding:10px 13px;font:inherit;cursor:pointer;max-width:100%}
+button:hover,button.active{border-color:#81ead1;background:#325266}
+button:nth-of-type(2),#show{background:#81ead1;color:#122530;font-weight:650}
+:focus-visible{outline:3px solid #ffca6b}
+article,nav,.pair{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+article>div:first-child{flex:1 1 305px}
+p{color:#c1cddd}nav{margin:14px 0}label{display:grid;gap:6px}
+.pair{gap:6px;justify-content:center;flex-direction:column}
+.pair section{display:flex;gap:6px}
+#board{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px}
+#board div{display:grid;gap:6px;text-align:center}
+</style>
+<header><strong>AGI-R　/　PARLÉ　·　ESSAI 02</strong>
+<h1>Les 36 phonèmes</h1>
+<p>Comparez le Lab et la V2 expérimentale. Pour les consonnes, commencez par la syllabe.</p></header>
+<nav><label>Écoute<select id="mode"><option>Comparaison</option><option>À l’aveugle</option></select></label>
+<label id="scope">Famille<select id="family"><option>Toutes</option></select></label>
+<label id="test">Contraste<select id="group"></select></label></nav>
+<main></main>
+<audio></audio>
+<script>
+const rows=/*DATA*/;
+const $=id=>document.getElementById(id);
+const main=document.querySelector('main'), audio=document.querySelector('audio');
+const groups=['i u ou','in an on un','s ch','p t k','b d g','j hui w','e eu o','ai oeu or','a aa schwa','f v z zh','m n gn l r'];
+const lookup=id=>rows.find(r=>r.id==='v2-fr-'+id);
+const families=[...new Set(rows.map(r=>r.family))];
+families.forEach(f=>$('family').add(new Option(f)));
+groups.forEach(g=>$('group').add(new Option(g.split(' ').map(id=>lookup(id).context).join(' · '))));
+function play(button,clip){
+  main.querySelector('.active')?.classList.remove('active');
+  button.classList.add('active');
+  audio.src='data:audio/wav;base64,'+clip;
+  audio.onended=()=>button.classList.remove('active');
+  audio.play().catch(e=>{if(e.name!=='AbortError')button.textContent='Erreur audio'});
+}
+function render(){
+  audio.pause();
+  const blind=$('mode').selectedIndex;
+  $('scope').style.display=blind?'none':'grid';
+  $('test').style.display=blind?'grid':'none';
+  if(!blind){
+    main.innerHTML='';
+    for(const r of rows){
+      if($('family').selectedIndex && $('family').value!==r.family)continue;
+      const article=document.createElement('article');
+      article.innerHTML='<div><small>'+r.id+'</small><h2>'+r.label+'</h2><p>'+r.note+'</p></div>'+
+        ['Isolé','/'+r.context+'/'].map(title=>'<div class="pair">'+title+'<section><button>▶ Lab</button><button>▶ V2</button></section></div>').join('');
+      article.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>play(b,r.sounds[i]));
+      main.append(article);
+    }
+    return;
+  }
+  const trials=groups[$('group').selectedIndex].split(' ').flatMap(id=>[2,3].map(index=>({r:lookup(id),index})));
+  for(let i=trials.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [trials[i],trials[j]]=[trials[j],trials[i]];
+  }
+  main.innerHTML='<p>Chaque syllabe apparaît deux fois, une fois par version. Notez ce que vous entendez.</p><nav><button id="show">Révéler</button><button id="again">Remélanger</button></nav><div id="board" aria-live="polite"></div>';
+  trials.forEach(({r,index},i)=>{
+    const cell=document.createElement('div');
+    cell.innerHTML='<button>▶ Son '+(i+1)+'</button><span></span>';
+    cell.firstChild.onclick=()=>play(cell.firstChild,r.sounds[index]);
+    $('board').append(cell);
+  });
+  $('show').onclick=()=>{
+    main.querySelectorAll('span').forEach((el,i)=>{
+      const {r,index}=trials[i];
+      el.textContent='/'+r.context+'/ · '+(index===2?'Lab':'V2')+' · '+r.id;
+    });
+    $('show').disabled=true;
+  };
+  $('again').onclick=render;
+}
+for(const s of document.querySelectorAll('select'))s.onchange=render;
+render();
+</script>
+</html>
