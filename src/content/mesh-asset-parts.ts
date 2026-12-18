@@ -1,4 +1,4 @@
-import { compose, invert, multiply, transformPoint } from '../geometry/matrix';
+import { compose, decompose, invert, multiply, transformPoint } from '../geometry/matrix';
 import type { Vec3 } from '../geometry/mesh';
 import { localMatrix, meshOf, subtree, worldMatrix, type AssetClip, type AssetNode, type AssetPart, type MeshAsset } from './mesh-asset';
 
@@ -15,9 +15,15 @@ import { localMatrix, meshOf, subtree, worldMatrix, type AssetClip, type AssetNo
 
 const AXES: Record<AssetPart['axis'], Vec3> = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
 
-/** The motion of a part at `share` (0: rest, 1: full travel), in the node's unscaled frame. */
-export function partMotion(part: Pick<AssetPart, 'kind' | 'axis' | 'travel'>, share: number): number[] {
-  const amount = part.travel * share;
+/** Where a part is at `share`: from its `min` (share 0, 0 when absent) to `travel` (share 1). */
+export function partAmount(part: Pick<AssetPart, 'travel' | 'min'>, share: number) {
+  const from = part.min ?? 0;
+  return from + (part.travel - from) * share;
+}
+
+/** The motion of a part at `share` (0: its `min`, at rest; 1: full travel), in the node's unscaled frame. */
+export function partMotion(part: Pick<AssetPart, 'kind' | 'axis' | 'travel' | 'min'>, share: number): number[] {
+  const amount = partAmount(part, share);
   const axis = AXES[part.axis];
   if (part.kind === 'slide') return compose([axis[0] * amount, axis[1] * amount, axis[2] * amount], [0, 0, 0], [1, 1, 1]);
   const angles: Vec3 = [axis[0] * amount, axis[1] * amount, axis[2] * amount];
@@ -38,7 +44,7 @@ export function posedMatrices(asset: Pick<MeshAsset, 'nodes' | 'config'>, shares
   const motionOf = new Map<string, number[]>();
   for (const part of asset.config.parts) {
     const share = shares.get(part.id);
-    if (share !== undefined && share !== 0) motionOf.set(part.node, partMotion(part, share));
+    if (share !== undefined && (share !== 0 || part.min)) motionOf.set(part.node, partMotion(part, share));
   }
   const byId = new Map(asset.nodes.map(node => [node.id, node]));
   const result = new Map<string, number[]>();
@@ -54,6 +60,36 @@ export function posedMatrices(asset: Pick<MeshAsset, 'nodes' | 'config'>, shares
   };
   for (const node of asset.nodes) visit(node.id, 0);
   return result;
+}
+
+/**
+ * Liaisons (lot AR-1, docs/105): the asset as the published model holds it. A part with a `min`
+ * rests there: its node is turned (or slid) by `min` once for all, and its travel becomes the
+ * span from `min` to `travel`, so the room's rig (share × travel from the rest) needs nothing new.
+ * The same asset when no part has a `min`.
+ */
+export function bakeLimits<T extends Pick<MeshAsset, 'nodes' | 'config'>>(asset: T): T {
+  const limited = asset.config.parts.filter(part => part.min);
+  if (!limited.length) return asset;
+  const moved = new Map(limited.map(part => [part.node, part]));
+  return {
+    ...asset,
+    nodes: asset.nodes.map(node => {
+      const part = moved.get(node.id);
+      if (!part) return node;
+      const posed = decompose(multiply(compose(node.position, node.rotation, [1, 1, 1]), partMotion({ ...part, min: undefined, travel: part.min! }, 1)));
+      const round = (values: readonly number[]) => values.map(value => Math.round(value * 1e6) / 1e6 || 0) as Vec3;
+      return { ...node, position: round(posed.position), rotation: round(posed.rotation) };
+    }),
+    config: {
+      ...asset.config,
+      parts: asset.config.parts.map(part => {
+        if (!part.min) return part;
+        const { min, ...rest } = part;
+        return { ...rest, travel: Math.round((part.travel - min) * 1e6) / 1e6 };
+      }),
+    },
+  };
 }
 
 /** The part a node moves with: its own, else its nearest ancestor's (undefined: the fixed body). */

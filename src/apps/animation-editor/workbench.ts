@@ -75,6 +75,12 @@ export interface Workbench {
   hideInView(ids: readonly string[]): void;
   /** Writes a value as a key at the play head (the inspector's « clé »). */
   keyValue(entities: readonly string[], property: PropertyId, value: AnimationValue): boolean;
+  /** Share (0..1) of a part of an entity's model at the play head: its track, else 0 (at rest, its min). */
+  partShare(entity: string, part: string): number;
+  /** Curseurs d'articulations (lot AR-3): keys these parts of the entity's model at the play head. */
+  keyParts(entity: string, shares: ReadonlyMap<string, number>): boolean;
+  /** Shows a joint at a share in the view while its slider moves (nothing written until `keyParts`). */
+  previewPart(entity: string, part: string, share: number): void;
   report(text: string): void;
   /** Draws the panels again (after a change of what is open or selected). */
   refresh(): void;

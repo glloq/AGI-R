@@ -161,6 +161,12 @@ export const assetPartSchema = z.strictObject({
   kind: z.enum(['turn', 'slide']),
   axis: z.enum(['x', 'y', 'z']),
   travel: z.number().check(z.gte(-3600), z.lte(3600)),
+  /**
+   * Liaisons (lot AR-1, docs/105): the angle (°) or offset (m) of the low end of the motion, the
+   * high end being `travel`. Absent: 0, the modelled pose (as before). The published model rests
+   * at `min` (`bakeLimits`): share 0 is the low end, share 1 the high end.
+   */
+  min: z.optional(z.number().check(z.gte(-3600), z.lte(3600))),
   input: z._default(z.enum(['in', 'value']), 'in'),
   seconds: z._default(z.number().check(z.gte(0), z.lte(10)), 0.4),
   /**
@@ -266,6 +272,8 @@ const refineAsset = (asset: MeshAssetShape, context: Issues) => {
     if (asset.nodes[ids.get(part.node) ?? -1]?.collider) context.addIssue({ code: 'custom', path, message: `La pièce « ${part.id} » est une boîte de collision : une pièce mobile se dessine.` });
     if (partNodes.has(part.node)) context.addIssue({ code: 'custom', path, message: `Un nœud ne porte qu’une pièce mobile (« ${part.id} »).` });
     if (part.kind === 'slide' && Math.abs(part.travel) > 10) context.addIssue({ code: 'custom', path, message: 'Une coulisse va de 10 m au plus.' });
+    if (part.kind === 'slide' && part.min !== undefined && Math.abs(part.min) > 10) context.addIssue({ code: 'custom', path, message: 'Une coulisse va de 10 m au plus.' });
+    if (part.min !== undefined && part.min === part.travel) context.addIssue({ code: 'custom', path, message: `La pièce « ${part.id} » a le même minimum et maximum : elle ne bougerait pas.` });
     partIds.add(part.id);
     partNodes.add(part.node);
   });
