@@ -1068,10 +1068,10 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     section.append(checksPart(room), mechanismsPart(room),
       el('h4', {}, 'Pour commencer'),
       el('ul', { className: 'room-start hint' },
-        el('li', {}, 'Ajouter : glissez un élément du catalogue (à gauche) dans la vue.'),
+        el('li', {}, 'Ajouter : un outil ou un objet du catalogue (à gauche), glissé dans la vue.'),
         el('li', {}, 'Choisir : un clic dans la vue ou l’arborescence ; glisser tourne la vue.'),
         el('li', {}, 'Le robot (départ, capsule, capacités) : « Robot R‑01 » dans l’arborescence.'),
-        el('li', {}, 'Pièces, murs et portes : le plan d’étage, en haut à droite.')));
+        el('li', {}, 'Pièces, étages, murs et portes : l’outil « Pièces » (Outils › Architecture).')));
     return section;
   }
 

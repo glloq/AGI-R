@@ -104,3 +104,17 @@ export function inspectorProfile(entity: Entity): InspectorProfile {
 export function isConstruction(entity: Entity): boolean {
   return Boolean(entity.structure) || (!entity.model && !entity.mechanism && !entity.importedModel);
 }
+
+/**
+ * The kind under which the inspector remembers its folds (docs/103) : every wall shares its folds,
+ * every screen its own, and nothing selected (the level) its own as well.
+ */
+export function foldKind(entity: Entity | undefined): string {
+  if (!entity) return 'level';
+  if (entity.structure) return `structure-${entity.structure}`;
+  if (entity.form) return `form-${entity.form.shape}`;
+  if (entity.mechanism) return `mechanism-${entity.mechanism.type}`;
+  if (entity.importedModel) return 'imported';
+  if (entity.model) return 'decor';
+  return entity.surface ? 'block-material' : 'block';
+}

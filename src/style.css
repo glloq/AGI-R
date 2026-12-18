@@ -256,7 +256,9 @@ canvas[data-view-mode="robot"] ~ .robot-aim { display: block; }
 .jump-charge[hidden] { display: none; }
 .jump-charge i { display: block; height: 100%; background: linear-gradient(90deg, #f2b632, #ffe08a); }
 
-.sandbox-editor form, .sandbox-editor fieldset { display: grid; gap: 6px; min-width: 0; }
+.sandbox-editor form, .sandbox-editor fieldset { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }
+/* Norme d’usage (docs/103) : rien ne déborde en largeur ; un contenu trop large se replie ou défile seul. */
+.sandbox-editor form > *, .sandbox-editor fieldset > * { min-width: 0; }
 .sandbox-editor fieldset { margin: 4px 0; padding: 8px; border: 1px solid var(--line); border-radius: 5px; }
 .sandbox-editor legend { padding: 0 4px; font-size: 0.85rem; }
 .sandbox-editor label { display: grid; gap: 3px; font-size: 0.85rem; }

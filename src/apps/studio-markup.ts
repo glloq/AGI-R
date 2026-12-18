@@ -159,14 +159,7 @@ export const sandboxEditorMarkup = `
         <details class="edit-group" data-room-wiring data-remember="room-wiring" hidden><summary>Câblage de la salle</summary>
           <ul class="connection-list" data-room-links></ul>
         </details>
-        <details class="edit-group mesh-config" open data-mesh-config data-remember="mesh-config" hidden><summary>Config Mesh <span class="summary-detail" data-mesh-summary></span></summary>
-        <div data-mesh-body></div>
-        </details>
-        <details class="edit-group" open data-appearance><summary>Apparence</summary>
-        <label data-color-label>Couleur <input data-edit-color type="color"></label>
-        ${entityFieldsMarkup}
-        </details>
-        <details class="edit-group" open data-interactions><summary>Fonctionnement</summary>
+        <details class="edit-group" open data-interactions data-remember="interactions"><summary>Fonctionnement</summary>
         <div class="object-settings" data-object-settings></div>
         ${displayBehaviourMarkup}
         <fieldset class="sandbox-links" data-signal-fields>
@@ -177,13 +170,20 @@ export const sandboxEditorMarkup = `
           <button type="button" data-tool-link title="Relier le signal de la sélection à l’objet cliqué dans la vue">Relier dans la vue</button>
         </fieldset>
         </details>
-        <details class="edit-group object-ambiance" data-object-ambiance hidden><summary>Ambiance <small data-ambiance-summary></small></summary>
+        <details class="edit-group" open data-appearance data-remember="appearance"><summary>Apparence</summary>
+        <label data-color-label>Couleur <input data-edit-color type="color"></label>
+        ${entityFieldsMarkup}
+        </details>
+        <details class="edit-group object-ambiance" data-object-ambiance data-remember="ambiance" hidden><summary>Ambiance <small data-ambiance-summary></small></summary>
           <div data-ambiance-body></div>
         </details>
         <details class="edit-group" data-reading-group><summary>Lecture (E)</summary>
         <div data-reading-slot></div>
         </details>
-        <p class="hint" data-structure-hint hidden>Élément du plan d’étage : murs, sols et plafonds se déplacent et se redimensionnent dans « Plan d’étage… ».</p>
+        <details class="edit-group mesh-config" data-mesh-config data-remember="mesh-config" hidden><summary>Physique et collisions <span class="summary-detail" data-mesh-summary></span></summary>
+        <div data-mesh-body></div>
+        </details>
+        <p class="hint" data-structure-hint hidden>Élément du plan d’étage : murs, sols et plafonds se déplacent et se redimensionnent avec l’outil « Pièces » (Outils › Architecture).</p>
         <details class="edit-group" data-transform data-remember="transform"><summary>Place et taille <span class="summary-detail" data-transform-summary></span></summary>
         <div class="studio-dimensions">
           <label>X (m) <input data-edit-position type="number" step="any" min="-100" max="100"></label>
