@@ -322,6 +322,20 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     automate: (id, next) => { setTool('select'); select(id); host.reactions?.({ create: next }); },
     // « Conduits » (lot CD-1): the room rebuilt from its plan, as the inspector's plan section does.
     commitPlan: room => commit(room, undefined, true),
+    // « Pièces » (PIECES-4): the storeys above the one shaped, hidden while it works; only what it hid comes back.
+    hideForTool: ids => {
+      const next = new Set(ids.filter(id => toolHidden.has(id) || !hidden.has(id)));
+      for (const id of toolHidden) if (!next.has(id)) hidden.delete(id);
+      for (const id of next) hidden.add(id);
+      toolHidden = next;
+      if (selected && hidden.has(selected)) select(undefined);
+      applyVisibility();
+    },
+    viewHeight: y => {
+      const edit = host.session().edit;
+      const at = edit.focused ?? [0, 0, 0];
+      edit.focus([at[0], y, at[2]]);
+    },
     ...(host.openPlanDuct ? { openPlan: (id: string) => host.openPlanDuct!(id) } : {}),
   });
   function drawRoute(asset: 'marking' | 'cable' | 'pipe' | 'barrier' | 'glow', presetId: string) {
@@ -484,6 +498,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   const extra = new Set<string>();
   /** Editor-only visibility and locking (never saved in the room, as in classic level editors). */
   const hidden = new Set<string>();
+  /** What a tool of the rail hid (« Pièces », PIECES-4): given back when it closes. */
+  let toolHidden = new Set<string>();
   /**
    * Walls, floors and ceilings of a floor plan unlocked in the scene tree: the author may move or
    * resize them by hand (a ceiling height…). Editor-only, never saved; the plan rebuilds them.
@@ -1211,6 +1227,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     documentSession++;
     past.length = future.length = 0;
     hidden.clear();
+    toolHidden = new Set();
     // Backstage logic blocks are not part of the picture: hidden until the author asks for them
     // (eye of the scene tree, « Tout montrer »).
     for (const item of room.entities) if (item.backstage) hidden.add(item.id);
@@ -2026,6 +2043,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }
   function showAll() {
     hidden.clear();
+    toolHidden = new Set();
     applyVisibility();
     message.textContent = 'Tout est montré.';
     showSelection();

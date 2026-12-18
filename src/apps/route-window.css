@@ -179,3 +179,12 @@
 /* The rooms of the storey: the name, then its size apart (no « Quai6 × 6 m »). */
 .room-side [data-room-item] .route-item-name { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; width: 100%; }
 .room-side [data-room-item] .route-item-name small { flex: none; opacity: .75; }
+/* PIECES-4 à 6 : barre des étages, hauteur libre, lien des pièces collées. */
+.room-side .room-storeys { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.room-side .room-storeys-title { font-size: 12px; opacity: .8; margin-right: 2px; }
+.room-side .room-storeys button { height: 26px; margin: 0; padding: 0 8px; font-size: 12px; }
+.room-side .room-storeys button[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
+.room-side .room-storeys [data-room-storey-add] { border-style: dashed; }
+.room-side .room-height-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px; }
+.room-side .room-height-pair select { padding-left: 4px; padding-right: 2px; }
+.room-side .room-link { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; font-size: 12px; }

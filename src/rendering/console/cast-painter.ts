@@ -1,4 +1,5 @@
 import type { AiCastId } from '../../content/ai-cast';
+import type { FaceId } from '../../content/console-faces';
 import type { FaceFrame } from '../../runtime/face-motion';
 import type { drawMark } from './face-painter';
 
@@ -10,8 +11,11 @@ import type { drawMark } from './face-painter';
  * so the screen, its motion and its cadence stay the ones of ZIA. Loaded on demand, only by a
  * screen that shows one of them.
  *
- * The pose has 16 numbers; the bench's own moustache numbers (width, mass, tips, lift…) are drawn
- * from them here: the smile lifts the tips, the open mouth makes her talk, a frown tightens it.
+ * The pose has 16 numbers; the moustache has its own (width, mass, tips, lift…). Lot IA-5: they come
+ * from the bench's poses per emotion (V18 `hairPoses`, with each character's delivery and
+ * signature): the expression shown picks them, and they fade from one to the next as the eyes do.
+ * A frame that does not name its expression draws them from the pose (the smile lifts the tips, a
+ * frown tightens it). The open mouth always makes her talk.
  */
 
 type G = CanvasRenderingContext2D;
@@ -43,18 +47,128 @@ type Compiled = { readonly start: readonly number[]; readonly segments: readonly
 const compile = ([x, y]: Point) => [x, y, x * x, (1 - x) * (1 - x), 4 * x * (1 - x), Math.sin(x * 3 * Math.PI) * Math.sin(Math.PI * x) * 0.24];
 const compiled = Object.fromEntries(Object.entries(shapes).map(([name, shape]) => [name, { start: compile(shape.start), segments: shape.segments.map(segment => segment.map(compile)) }])) as unknown as Record<keyof typeof shapes, Compiled>;
 
-/** The moustache's numbers drawn from the pose: width, mass, tip drop, asymmetry, centre lift, lobes, voice. */
-interface Hair { readonly width: number; readonly mass: number; readonly tip: number; readonly side: number; readonly centre: number; readonly lobe: number; readonly voice: number }
-function hairOf(look: Look, p: readonly number[]): Hair {
-  const smile = p[5] ?? 0, open = clamp(p[6] ?? 0, 0, 1.5), brow = (p[3] ?? 0) * (p[4] ?? 0);
+/**
+ * Moustache numbers per emotion of greg's bench « ZIA Lab V18 » (hundredths; delivery gains,
+ * character deltas and signature already applied, the Chef's ends clamped so that they always
+ * descend): width, mass, tip drop, asymmetry, centre lift, tension, curl, pinch, end, lobe, ruffle.
+ */
+const HAIR_EMOTIONS = ['happy', 'proud', 'amused', 'relieved', 'curious', 'thinking', 'skeptical', 'confused', 'bored', 'sad', 'tired', 'angry', 'furious', 'worried', 'surprised', 'alert', 'panic'] as const;
+const HAIR: Readonly<Record<Exclude<AiCastId, 'zia'>, readonly (readonly number[])[]>> = {
+  noir: [
+    [16, 4, -9, 0, 5, -27, 9, 10, 2, 0, 0], // happy
+    [25, 47, 41, 0, -48, -54, 5, 22, 0, 0, 0], // proud
+    [11, -10, -17, 14, 10, -41, 9, 15, 10, 8, 0], // amused
+    [4, -12, -22, 0, 30, 31, 0, 0, 0, 0, 0], // relieved
+    [-16, 6, 33, 32, -13, 2, 9, 18, 14, 8, 0], // curious
+    [-26, -19, 27, 0, 8, 16, 9, 30, -10, -6, 0], // thinking
+    [-9, 0, 39, 48, 7, -46, 9, 16, 20, 12, 0], // skeptical
+    [-14, 8, 24, -36, -16, 28, 0, 0, 0, 0, 0], // confused
+    [2, -34, 25, 3, 24, 15, 0, 0, 0, 0, 0], // bored
+    [-22, -10, 52, 0, 27, 10, 8, 23, 0, 0, 0], // sad
+    [-24, -37, 47, 0, 41, 8, 9, 14, 0, 0, 0], // tired
+    [36, 19, 52, 0, -41, -54, 9, 26, 0, 0, 22], // angry
+    [20, 20, 45, 0, -33, -54, 0, 0, 0, 0, 22], // furious
+    [-16, 12, 46, -5, -31, 18, 0, 0, 0, 0, 0], // worried
+    [-33, 59, 25, 0, -28, 19, 9, 24, 0, 0, 0], // surprised
+    [-7, 43, 31, 0, -30, 26, 9, 29, 2, 0, 0], // alert
+    [-31, 44, 46, 4, -40, -54, 9, 18, 12, 10, 85], // panic
+  ],
+  bleu: [
+    [30, 3, -103, 0, 12, 8, -12, -13, -10, 10, 0], // happy
+    [31, 68, -25, 0, -26, -16, -5, -18, 0, 0, 0], // proud
+    [33, -15, -77, 46, 27, 10, -13, -18, 16, 14, 0], // amused
+    [10, -27, -32, 0, 26, 21, 0, 0, 0, 0, 0], // relieved
+    [7, 20, 8, 35, -17, 13, 3, -12, 12, 15, 0], // curious
+    [-35, -30, 15, 13, 36, 38, 6, -2, -16, -16, 0], // thinking
+    [-1, -4, 25, 48, 6, -5, -5, -7, 19, 13, 0], // skeptical
+    [-18, 11, 38, -50, -13, 19, 0, 0, 0, 0, 0], // confused
+    [5, -48, 47, 10, 25, 10, 0, 0, 0, 0, 0], // bored
+    [-9, 15, 116, 0, 25, 33, 8, -6, 0, -4, 0], // sad
+    [-16, -57, 67, 0, 46, 37, 12, -12, 2, 6, 0], // tired
+    [39, 42, 47, 0, -27, -45, 8, -10, 3, 0, 22], // angry
+    [18, 45, 39, 7, -20, -41, 0, 0, 0, 0, 22], // furious
+    [-22, 26, 90, -10, -17, 17, 0, 0, 0, 0, 0], // worried
+    [-31, 84, -10, 0, -36, 26, -9, -8, -10, 10, 0], // surprised
+    [23, 52, -41, 0, -16, 44, -10, -18, 0, 0, 0], // alert
+    [-36, 73, 38, 35, -31, -18, 5, -13, 16, 15, 85], // panic
+  ],
+  gris: [
+    [1, -23, -47, 5, 10, -14, -8, 12, 5, 5, 0], // happy
+    [6, 37, -15, 19, -21, -34, -8, 10, -6, 8, 0], // proud
+    [10, -25, -47, 55, 14, -28, -13, 14, 19, 12, 0], // amused
+    [4, -14, -32, 0, 24, 25, 0, 0, 0, 0, 0], // relieved
+    [-15, -3, -21, 65, -12, 12, -17, 18, 22, 13, 0], // curious
+    [-35, -39, 11, -34, 20, 27, 7, 21, -24, -14, 0], // thinking
+    [-17, -18, 10, 109, 10, -23, -10, 18, 28, 16, 0], // skeptical
+    [-16, 3, 29, -60, -11, 25, 0, 0, 0, 0, 0], // confused
+    [4, -37, 43, 13, 26, 12, 0, 0, 0, 0, 0], // bored
+    [-18, -5, 82, -5, 25, 18, 5, 14, 2, 3, 0], // sad
+    [-22, -42, 43, -8, 46, 18, 4, 8, -5, -4, 0], // tired
+    [11, 9, 33, -12, -31, -69, 8, 20, 4, 6, 22], // angry
+    [20, 18, 52, 6, -34, -52, 0, 0, 0, 0, 22], // furious
+    [-15, 10, 60, -26, -11, 22, 0, 0, 0, 0, 0], // worried
+    [-21, 52, -5, -7, -29, 27, -9, 10, -6, -4, 0], // surprised
+    [1, 19, -27, 24, -28, 43, -13, 19, 18, 12, 0], // alert
+    [-26, 27, 25, 36, -31, -29, 3, 15, 18, 14, 85], // panic
+  ],
+  roux: [
+    [35, -22, -102, 16, 9, -18, -35, -10, -17, 4, 0], // happy
+    [24, 39, -50, -2, -25, -27, -25, -11, -14, 9, 0], // proud
+    [38, -39, -106, 90, 21, -3, -40, -12, 24, 14, 0], // amused
+    [11, -24, -71, 18, 24, 25, 0, 0, 0, 0, 0], // relieved
+    [3, 7, -24, 72, -18, 16, -30, -10, 25, 12, 0], // curious
+    [-35, -45, 17, 20, 24, 30, -2, 15, -21, -12, 0], // thinking
+    [-7, -19, 5, 107, 10, -19, -22, 12, 27, 13, 0], // skeptical
+    [-14, 13, 37, -80, -9, 39, 0, 0, 0, 0, 0], // confused
+    [5, -42, 57, 13, 27, 13, 0, 0, 0, 0, 0], // bored
+    [-16, -17, 124, 9, 27, 23, 19, 10, -6, 7, 0], // sad
+    [-36, -60, 77, 11, 45, 30, 17, 8, 5, 3, 0], // tired
+    [38, 11, 54, 22, -32, -73, 13, -8, 8, 4, 40], // angry
+    [24, 13, 52, 42, -22, -72, 0, 0, 0, 0, 40], // furious
+    [-22, 15, 90, -9, -26, 15, 0, 0, 0, 0, 0], // worried
+    [-29, 65, -34, 19, -35, 27, -33, -10, -25, 12, 0], // surprised
+    [23, 30, -39, 4, -21, 44, -29, -10, -14, 5, 0], // alert
+    [-35, 59, 48, 53, -33, -52, 16, -8, 27, 17, 85], // panic
+  ],
+};
+
+/** Which bench emotion an expression of the console takes (others keep the neutral moustache). */
+const EMOTION_OF: Partial<Record<FaceId, (typeof HAIR_EMOTIONS)[number]>> = {
+  happy: 'happy', friendly: 'happy', content: 'relieved', relieved: 'relieved', laugh: 'amused', mischief: 'amused', wink: 'amused',
+  proud: 'proud', determined: 'proud', curious: 'curious', thinking: 'thinking', scanning: 'thinking', analyzing: 'thinking',
+  confused: 'confused', dizzy: 'confused', suspicious: 'skeptical', disgusted: 'skeptical', bored: 'bored', sad: 'sad',
+  concerned: 'worried', embarrassed: 'worried', sleepy: 'tired', yawn: 'tired', angry: 'angry', furious: 'furious',
+  surprised: 'surprised', shocked: 'surprised', alert: 'alert', panic: 'panic', glitch: 'panic',
+};
+
+/** The moustache's numbers of an emotion for `who` (zeros: the neutral V6 contour). */
+export function hairPose(who: Exclude<AiCastId, 'zia'>, face: FaceId): readonly number[] {
+  const emotion = EMOTION_OF[face];
+  const at = emotion ? HAIR_EMOTIONS.indexOf(emotion) : -1;
+  return at < 0 ? NO_HAIR : HAIR[who][at]!.map(value => value / 100);
+}
+const NO_HAIR: readonly number[] = new Array<number>(11).fill(0);
+
+/** The moustache's numbers: width, mass, tip drop, asymmetry, centre lift, tension, curl, pinch, end, lobe, ruffle, voice. */
+interface Hair { readonly width: number; readonly mass: number; readonly tip: number; readonly side: number; readonly centre: number; readonly tension: number; readonly curl: number; readonly pinch: number; readonly end: number; readonly lobe: number; readonly ruffle: number; readonly voice: number }
+function hairOf(look: Look, who: Exclude<AiCastId, 'zia'>, frame: FaceFrame, p: readonly number[]): Hair {
+  const voice = clamp(p[6] ?? 0, 0, 1.5);
+  if (frame.faces?.length) {
+    const sum = new Array<number>(11).fill(0);
+    for (const { face, alpha } of frame.faces) hairPose(who, face).forEach((value, at) => { sum[at] = sum[at]! + value * alpha; });
+    const [width, mass, tip, side, centre, tension, curl, pinch, end, lobe, ruffle] = sum as [number, number, number, number, number, number, number, number, number, number, number];
+    return { width, mass, tip, side, centre, tension, curl: clamp(curl, -0.8, 0.8), pinch: clamp(pinch, -0.5, 0.5), end: clamp(end, -0.48, 0.48), lobe: clamp(lobe, -0.24, 0.24), ruffle, voice };
+  }
+  const smile = p[5] ?? 0, brow = (p[3] ?? 0) * (p[4] ?? 0);
   // The chef's ends always descend; the others lift with the smile.
   const tip = look.shape === 'aristocrat' ? Math.max(0, -smile) * 0.6 : -smile * 0.6;
-  return { width: 0.15 * smile - 0.05 * Math.max(0, -smile), mass: brow < 0 ? 0.25 * -brow : 0, tip, side: (p[2] ?? 0) * 0.4, centre: -0.25 * smile, lobe: clamp(0.15 * smile, -0.24, 0.24), voice: open };
+  return { width: 0.15 * smile - 0.05 * Math.max(0, -smile), mass: brow < 0 ? 0.25 * -brow : 0, tip, side: (p[2] ?? 0) * 0.4, centre: -0.25 * smile, tension: 0, curl: 0, pinch: 0, end: 0, lobe: clamp(0.15 * smile, -0.24, 0.24), ruffle: 0, voice };
 }
 
 const hairHeight = (look: Look, hair: Hair) => look.height * clamp(1 + hair.mass + 0.36 * hair.voice, 0.52, 1.65);
 const hairY = (look: Look, hair: Hair, q: readonly number[], side: number, h: number) =>
-  q[1]! * h * (1 + side * hair.lobe * q[4]!) + look.height * (hair.tip * q[2]! + side * hair.side * q[0]! + hair.centre * q[3]! + 0.2 * hair.voice * q[5]!);
+  q[1]! * h * (1 + side * hair.lobe * q[4]!) + look.height * (hair.tip * q[2]! + side * hair.side * q[0]! + hair.centre * q[3]! + hair.tension * q[4]!
+    + (hair.ruffle + 0.2 * hair.voice) * q[5]! + (hair.curl + side * hair.end) * smooth((q[0]! - 0.57) / 0.43));
 
 /** How far below the eyes the moustache sits, so that they never touch. */
 function clearance(look: Look, hair: Hair, p: readonly number[], socket: boolean) {
@@ -79,9 +193,10 @@ function moustache(g: G, look: Look, hair: Hair, ink: string, negative: boolean,
   const shape = compiled[look.shape];
   const h = hairHeight(look, hair);
   const y = (q: readonly number[], side: number) => hairY(look, hair, q, side, h);
+  const x = (q: readonly number[]) => (q[0]! + hair.pinch * q[4]! * 0.16) * w;
   const curve = (a: readonly number[], b: readonly number[], d: readonly number[], side: number) =>
-    g.bezierCurveTo(side * a[0]! * w, y(a, side), side * b[0]! * w, y(b, side), side * d[0]! * w, y(d, side));
-  g.moveTo(shape.start[0]! * w, y(shape.start, 1));
+    g.bezierCurveTo(side * x(a), y(a, side), side * x(b), y(b, side), side * x(d), y(d, side));
+  g.moveTo(x(shape.start), y(shape.start, 1));
   for (const segment of shape.segments) curve(segment[0]!, segment[1]!, segment[2]!, 1);
   for (let i = shape.segments.length - 1; i >= 0; i--) {
     const segment = shape.segments[i]!;
@@ -175,7 +290,7 @@ export function paintCastFrame(g: G, who: Exclude<AiCastId, 'zia'>, frame: FaceF
   g.strokeStyle = g.fillStyle = ink;
   g.lineCap = g.lineJoin = 'round';
   if (visible > 0.01) {
-    const hair = hairOf(look, p);
+    const hair = hairOf(look, who, frame, p);
     g.save();
     g.globalAlpha = visible;
     g.scale(size / 76, size / 76);

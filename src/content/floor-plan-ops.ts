@@ -315,6 +315,11 @@ function newRoom(plan: FloorPlan, rects: readonly Rect[], model: PlanRoom | unde
   return 'plan' in result ? { kind: 'room', rects, plan: result.plan, id } : { kind: 'invalid', reason: result.reason, rects };
 }
 
+/** A new room of these rectangles (lot PIECES-6: a room drawn beside another in the view), checked like a stroke's room. */
+export function roomOfRects(input: FloorPlanInput, rects: readonly Rect[], model?: PlanRoom): Stroke {
+  return newRoom(floorPlanSchema.parse(input), rects, model);
+}
+
 /** The rectangle between two snapped points, or undefined when it is flat. */
 function between(a: Point, b: Point): Rect | undefined {
   const rect = { x: Math.min(a[0], b[0]), z: Math.min(a[1], b[1]), width: round(Math.abs(b[0] - a[0])), depth: round(Math.abs(b[1] - a[1])) };

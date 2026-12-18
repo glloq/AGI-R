@@ -1,7 +1,8 @@
 import { aiCast, type AiCastId } from '../../content/ai-cast';
 import { consoleFaces } from '../../content/console-faces';
 import { DIALOGUE_CHANNELS, type Dialogue } from '../../content/dialogues';
-import { ZIA_MOODS } from '../../content/zia';
+import { ZIA_MOODS, type ZiaReply } from '../../content/zia';
+import { ziaSays } from '../../content/zia-lines';
 import type { ZiaKeywords } from '../../content/zia-keywords';
 import { Dialogues, DIALOGUE_SILENT, type DialogueHost } from '../../runtime/dialogues';
 import { button, h } from './dom';
@@ -13,7 +14,7 @@ import { button, h } from './dom';
  * « Passer »), moods, faces and the messages sent to the level's logic. The same runner as the game
  * (runtime/dialogues.ts); nothing of the level changes.
  */
-export function mountDialogueTest(dialogue: Dialogue, keywords: ZiaKeywords | undefined) {
+export function mountDialogueTest(dialogue: Dialogue, keywords: ZiaKeywords | undefined, replies?: readonly ZiaReply[]) {
   const log = h('ol', { className: 'dlg-test-log' });
   log.dataset.dlgTestLog = '';
   const answers = h('div', { className: 'dlg-test-answers' });
@@ -43,7 +44,9 @@ export function mountDialogueTest(dialogue: Dialogue, keywords: ZiaKeywords | un
     post: (step, channel) => {
       seq++;
       const who = step.who ?? 'zia';
-      line(`${step.text ?? step.say ?? ''}${step.image ? ' 🖼' : ''}`, 'say', who);
+      // Lot IA-5: a typical reply in the voice of who speaks, as in the game.
+      const said = step.text ?? (step.say ? ziaSays(step.say, step.mood ?? 'neutral', seq, replies, step.direction, who)?.text ?? step.say : '');
+      line(`${said}${step.image ? ' 🖼' : ''}`, 'say', who);
       log.lastElementChild!.prepend(h('small', { textContent: `${DIALOGUE_CHANNELS[channel]} · ` }));
       asked.set(seq, { who, choices: step.choices });
       return seq;
