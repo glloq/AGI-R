@@ -30,6 +30,17 @@ Décision 921 (greg) : **un seul graphe**.
 - **AUTO-4** Graphe unique : GraphView étendu aux réactions, mémoires et intégré ; filtre par pièce ; Mixte/Réactions/Câblage retirés de la barre (gardés derrière un menu le temps de la transition).
 - **AUTO-5** Complexe adaptée pour tester chaque lot.
 
+## Avancement (2026-12-18)
+- Faits et sur main : AUTO-1 (intégré), AUTO-2 (3D + fiche dans le volet droit), AUTO-3 (Capacités), AUTO-4a (Graphe), AUTO-4b (fiche de réaction/mémoire à droite, choix de greg), dialogues de ZIA et déclencheur « statistique atteint ». AUTO-4c (tirer des fils) et AUTO-4d (glisser une capacité) : PR 272 et suivante.
+
+## AUTO-4e — retirer les vues Réactions et Câblage : ce qui manque encore au graphe
+Essai du 2026-12-18 : ouvrir l'atelier directement sur le Graphe casse 13 des 24 premiers tests navigateur de l'atelier, parce qu'ils s'appuient sur des outils qui n'existent que dans « Câblage avancé » ou « Réactions ». Avant de retirer ces vues, il faut porter dans le graphe (dans cet ordre) :
+1. **Blocs logiques** (palette ET/OU/minuterie/compteur/comparateur…) : glisser un bloc dans le graphe, l'insérer sur un fil.
+2. **Réglages d'une règle** (durée, seuil, « N fois », « sinon ») dans le volet droit, comme les réactions (AUTO-4b).
+3. **Mémoires, modèles, liens d'état, mouvements** : création depuis le graphe (bouton « + » ou Capacités) ; la liste de Réactions n'aura alors plus de rôle propre.
+4. **Montages** (sélection multiple, dupliquer avec fils, copier/coller, isoler) et **graphe au clavier** (flèches, L pour tirer un fil, F2).
+5. Ouvrir l'atelier sur le Graphe, puis retirer les deux onglets en adaptant les tests (automation-editor.spec surtout).
+
 ## Questions ouvertes
 - 922 : la vue 3D au-dessus du graphe (comme Animer) ou dans le volet droit (comme aujourd'hui) ?
 - 923 : à l'ouverture, filtrer sur la pièce où est la caméra (reco) ou montrer tout le niveau ?
