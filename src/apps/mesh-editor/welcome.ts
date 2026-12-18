@@ -5,6 +5,8 @@ import type { Entity, Room } from '../../content/room';
 import { button, h } from '../terminal-editor/dom';
 import { kindIcon, type AssetKind } from './kind';
 import type { AssetLibrary } from './persistence';
+import { assemblyLabel } from '../assembly-panel';
+import { placedAssemblies } from '../../content/assembly-motion';
 
 /**
  * The welcome screen of the Meshs atelier (docs/59 § 4.1), over the view while the asset of the
@@ -15,6 +17,8 @@ import type { AssetLibrary } from './persistence';
 export interface WelcomeActions {
   start(kind: Exclude<AssetKind, 'empty'>): void;
   entity(entity: Entity): void;
+  /** A whole assembly of the level, as one mechanism asset (lot MA-1). */
+  assembly(instance: string, members: readonly Entity[]): void;
   open(id: string): void;
   browse(section: 'kit' | 'models' | 'mine' | 'primitives'): void;
   importGlb(): void;
@@ -45,8 +49,18 @@ export function mountWelcome(library: AssetLibrary, room: () => Room | undefined
   function drawObjects() {
     const query = filter.value.trim().toLowerCase();
     const all = levelObjects(room());
+    // Lot MA-1: the assemblies of the level first (a door with its frame and buttons…), as a whole.
+    const groups = placedAssemblies(room()?.entities ?? []).filter(group => group.members.length > 1)
+      .map(group => ({ ...group, label: assemblyLabel(group.instance) }))
+      .filter(group => !query || `${group.label} assemblage`.toLowerCase().includes(query)).slice(0, 12);
+    const wholes = groups.map(group => {
+      const control = button('', () => actions.assembly(group.instance, group.members), `Ouvrir l’assemblage « ${group.label} » en mécanisme : ses ${group.members.length} pièces, ce qui bouge en pièce mobile`, { meshWelcomeAssembly: group.instance });
+      control.className = 'mesh-welcome-object';
+      control.append(h('strong', { textContent: group.label }), h('span', { textContent: group.moving ? 'assemblage animé' : 'assemblage' }));
+      return control;
+    });
     const shown = all.filter(entity => !query || `${entity.label} ${kitAssets[kitAssetFor(entity)].label}`.toLowerCase().includes(query)).slice(0, 40);
-    objects.replaceChildren(...(shown.length ? shown.map(entity => {
+    objects.replaceChildren(...wholes, ...(shown.length || wholes.length ? shown.map(entity => {
       const model = entity.importedModel ? 'modèle importé' : kitAssets[kitAssetFor(entity)].label;
       const control = button('', () => actions.entity(entity), `Modifier le modèle de « ${entity.label} » (forme, couleurs, UV…)`, { meshWelcomeEntity: entity.id });
       control.className = 'mesh-welcome-object';

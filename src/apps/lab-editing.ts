@@ -72,6 +72,8 @@ export function mountLabEditing(lab: LabEditingHost) {
     reactions: request => void (async () => { await (await automationMode())?.reactions(request); })(),
     // From the inspector: « Meshs », on the model that draws the selection (lot C1).
     openMeshes: entity => void (async () => { await (await meshesMode())?.openEntity(entity); })(),
+    // From the assembly panel: the whole assembly as one mechanism asset (lot MA-1).
+    openMeshesAssembly: (instance, members) => void (async () => { await (await meshesMode())?.openAssembly(instance, members); })(),
     // The route tool on (key T or a model): the « Outils » tab shows its panel (lots TR-5, OU-1).
     routesOpened: () => {
       host.querySelector<HTMLButtonElement>('[data-left-tab="tools"]')?.click();
