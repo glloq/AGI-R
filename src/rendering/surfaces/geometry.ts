@@ -45,8 +45,8 @@ export function largestFace(entity: Pick<Entity, 'size'>): Face {
 export function materialKey({ material, roughness, emission, metalness, relief, grain }: { material: string; roughness?: number; emission?: number; metalness?: number; relief?: number; grain?: GrainLevel }) {
   if (roughness === undefined && !emission && metalness === undefined && !relief && !grain) return material;
   const key = `${material}|${roughness ?? ''}|${emission ?? ''}`;
-  if (grain && grain !== 'off') return `${key}|${metalness ?? ''}|${relief ?? ''}|${grain}`;
-  if (grain === 'off' && key === `${material}||` && metalness === undefined && !relief) return material;
+  // Every level, « Aucun » included: an absent grain gets the default one (surface-preview.ts).
+  if (grain) return `${key}|${metalness ?? ''}|${relief ?? ''}|${grain}`;
   // Relief (MS-5) last: the keys written before it stay the same.
   if (relief) return `${key}|${metalness ?? ''}|${relief}`;
   return metalness === undefined ? key : `${key}|${metalness}`;

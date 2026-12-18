@@ -151,7 +151,7 @@ export function openSurfaceFinish(use: SurfaceUse, start: PlanFinish, change: (n
       : el('p', { className: 'hint' }, 'Image importée : ses couleurs et sa place se règlent dans l’inspecteur.');
   const grain = el('select', { ariaLabel: 'Grain' });
   grain.dataset.finishGrain = '';
-  grain.append(new Option('Par défaut', ''), ...grainLevels.map(level => new Option(grainLevelLabels[level], level)));
+  grain.append(new Option('Par défaut (léger)', ''), ...grainLevels.map(level => new Option(grainLevelLabels[level], level)));
   grain.value = finish.grain ?? '';
   grain.onchange = () => grain.value ? send({ grain: grain.value as GrainLevel }) : send({}, ['grain']);
   const reset = el('button', { type: 'button', title: 'Teinte, motif et finition du preset' }, 'Valeurs du preset');
