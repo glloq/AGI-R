@@ -154,7 +154,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
   }
   const surfaceGrain = q<HTMLSelectElement>('[data-surface-grain]');
   const surfaceGrainLabel = q<HTMLLabelElement>('[data-surface-grain-label]');
-  for (const [select, inherited] of [[modelGrain, 'Comme dans Meshs'], [surfaceGrain, 'Par défaut']] as const) {
+  for (const [select, inherited] of [[modelGrain, 'Comme dans Meshs'], [surfaceGrain, 'Par défaut (léger)']] as const) {
     select.append(new Option(inherited, ''), ...grainLevels.map(level => new Option(grainLevelLabels[level], level)));
   }
   // « Plateau et pieds » (2D atelier only): the Lab chooses collisions in « Config Mesh » (mesh-panel.ts).
