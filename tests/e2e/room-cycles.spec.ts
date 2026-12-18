@@ -83,5 +83,18 @@ test('Qualité : deux allers-retours de salles sans objet graphique de plus, ref
   // A warmed program keeps no shader of its own: none waits for the garbage collector
   // (docs/engine/11 § 18).
   expect(first.shaders).toBe(0);
-  expect(await trip()).toEqual(first);
+  const second = await trip();
+  const third = await trip();
+  // Textures, render targets and shaders come back exactly. Buffers, vertex arrays and programs
+  // waver from one trip to the next with what the camera happened to draw while Complexe appeared
+  // (CI, 2026-12-17: 337 to 371 buffers, 97 to 113 arrays, 44 to 46 programs, up and down). A leak
+  // keeps what Complexe made, some 300 buffers a trip: it grows past the noise, trip after trip.
+  const noise: Partial<Live> = { buffers: 60, vertexArrays: 30, programs: 2 };
+  for (const key of Object.keys(first) as (keyof Live)[]) {
+    const ceiling = Math.max(first[key], second[key]) + (noise[key] ?? 0);
+    expect(third[key], `${key} : ${first[key]}, ${second[key]}, ${third[key]}`).toBeLessThanOrEqual(ceiling);
+    if (!noise[key]) expect(second[key], key).toBe(first[key]);
+  }
+  // Three trips measured in a row: no steady growth.
+  expect(third.buffers - first.buffers, 'buffers après trois allers-retours').toBeLessThan(150);
 });

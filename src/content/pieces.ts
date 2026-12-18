@@ -11,6 +11,8 @@ import { SOUND_LOOPS, type SoundLoopKind } from './sound-loops';
 export const AMBIENCE_LABELS: Record<SoundLoopKind, string> = {
   ventilation: 'Ventilation', machine: 'Machine', eau: 'Eau qui coule', vent: 'Vent', bourdon: 'Bourdon grave', serveurs: 'Salle de serveurs', tapis: 'Tapis roulant',
 };
+/** An ambience point (lot AMBIANCES-1, or one placed in the atelier Sons): a continuous sound, nothing to see. */
+export const isAmbiencePoint = (entity: Pick<Entity, 'soundPurpose' | 'soundLoop'>) => entity.soundPurpose === 'ambience' && entity.soundLoop !== undefined;
 /** Reach of a new ambience point (m): about a room. */
 const AMBIENCE_REACH = 6;
 
