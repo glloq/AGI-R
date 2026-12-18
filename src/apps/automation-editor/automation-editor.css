@@ -797,3 +797,7 @@
 .logic-connect { position: absolute; z-index: 5; display: flex; flex-direction: column; gap: 4px; max-width: 280px; padding: 8px; border-radius: 8px; background: #1b2730; border: 1px solid #3a4a56; box-shadow: 0 6px 18px #0008; }
 .logic-connect button { text-align: left; }
 .logic-connect em { color: #c3ccd3; font-size: .85em; }
+
+/* AUTO-4d: a capacity dragged over the graph. */
+.mixed-lines[data-drop] { outline: 2px dashed #76ddc4; outline-offset: -4px; }
+.auto-abilities [draggable="true"] { cursor: grab; }

@@ -44,8 +44,8 @@ export function mountAbilities(root: HTMLElement, host: AbilitiesHost, signal: A
       parts.push(el('p', { class: 'logic-help', text: 'Choisissez un objet (vue 3D, Arborescence ou Logique) : ce qu’il signale, ce qu’il sait faire et ce qu’il fait seul s’affichent ici. Un clic crée la réaction déjà remplie.' }));
     } else {
       parts.push(el('p', { class: 'logic-summary-title', text: `« ${entity.label} »` }));
-      const starts = objectTriggers(entity).map(choice => button('Quand il ' + choice.label, { 'data-ability-when': choice.value, title: 'Nouvelle réaction qui part de cet objet' }, () => host.create('when', { when: choice.make() })));
-      const does = objectActions(room, entity).map(choice => button(choice.label, { 'data-ability-do': choice.value, title: 'Nouvelle réaction qui commande cet objet' }, () => host.create('do', { step: choice.make() })));
+      const starts = objectTriggers(entity).map(choice => draggable(button('Quand il ' + choice.label, { 'data-ability-when': choice.value, title: 'Nouvelle réaction qui part de cet objet (clic, ou glisser dans le graphe)' }, () => host.create('when', { when: choice.make() })), 'when', { when: choice.make() }));
+      const does = objectActions(room, entity).map(choice => draggable(button(choice.label, { 'data-ability-do': choice.value, title: 'Nouvelle réaction qui commande cet objet (clic, ou glisser dans le graphe)' }, () => host.create('do', { step: choice.make() })), 'do', { step: choice.make() }));
       const name = (other: string) => room.entities.find(item => item.id === other)?.label ?? other;
       const own = builtinBehaviours([entity], name)[0];
       parts.push(chips('Il signale (Quand…)', 'when', starts), chips('Il sait faire (Faire…)', 'do', does));
@@ -57,7 +57,7 @@ export function mountAbilities(root: HTMLElement, host: AbilitiesHost, signal: A
       }
       if (!starts.length && !does.length && !own) parts.push(el('p', { class: 'logic-help', text: 'Cet objet n’a rien à programmer : c’est du décor.' }));
     }
-    parts.push(chips('Toujours disponibles', 'general', general.map(([label, when]) => button(label, { 'data-ability-general': when.on }, () => host.create('when', { when })))));
+    parts.push(chips('Toujours disponibles', 'general', general.map(([label, when]) => draggable(button(label, { 'data-ability-general': when.on }, () => host.create('when', { when })), 'when', { when }))));
     root.replaceChildren(...parts.filter((part): part is HTMLElement => !!part));
   }
   signal.addEventListener('abort', () => root.replaceChildren(), { once: true });
@@ -69,4 +69,15 @@ export function mountAbilities(root: HTMLElement, host: AbilitiesHost, signal: A
       render();
     },
   };
+}
+
+/** AUTO-4d (docs/97): a capacity dragged into the graph creates the same reaction as its click. */
+export const ABILITY_DRAG = 'application/x-agi-r-ability';
+function draggable(chip: HTMLButtonElement, mode: 'when' | 'do', chosen: { readonly when?: Trigger; readonly step?: Step }) {
+  chip.draggable = true;
+  chip.addEventListener('dragstart', event => {
+    event.dataTransfer?.setData(ABILITY_DRAG, JSON.stringify({ mode, chosen }));
+    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy';
+  });
+  return chip;
 }

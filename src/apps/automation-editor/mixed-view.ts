@@ -9,6 +9,8 @@ import { button, el, glyph } from './reaction-dom';
 import { linesGraph } from '../../content/logic-graph';
 import { drawLogicGraph } from './logic-graph-view';
 import { graphConnection } from '../../content/graph-connect';
+import { ABILITY_DRAG } from './abilities-panel';
+import type { Step, Trigger } from '../../content/reactions';
 
 const origin: Record<LogicSystem, string> = {
   builtin: 'Intégré', reaction: 'Réaction', rule: 'Lien continu', animation: 'Animation',
@@ -101,6 +103,22 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     }
     return card;
   }
+  // AUTO-4d (docs/97): a capacity of the left panel dropped on the graph: its reaction, card at the right.
+  result.addEventListener('dragover', event => {
+    if (!event.dataTransfer?.types.includes(ABILITY_DRAG)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+    result.setAttribute('data-drop', '');
+  });
+  result.addEventListener('dragleave', event => { if (!result.contains(event.relatedTarget as Node)) result.removeAttribute('data-drop'); });
+  result.addEventListener('drop', event => {
+    result.removeAttribute('data-drop');
+    const data = event.dataTransfer?.getData(ABILITY_DRAG);
+    if (!data) return;
+    event.preventDefault();
+    const { mode, chosen } = JSON.parse(data) as { mode: 'when' | 'do'; chosen: { when?: Trigger; step?: Step } };
+    create(mode, chosen);
+  });
   // AUTO-4c (docs/97): pull from an object's port to another object, then choose the link.
   let menu: HTMLElement | undefined;
   const closeMenu = () => { menu?.remove(); menu = undefined; };
