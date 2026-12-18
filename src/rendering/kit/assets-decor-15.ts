@@ -51,15 +51,15 @@ function logoStrokes(): { strokes: [number, number, number, number][]; width: nu
 
 // ——— Meeting room ———
 
-/** Racetrack conference table on two panel legs: triangular speakerphone, cable box, notepads. */
+/** Racetrack conference table on two panel legs (lot HABILLAGE-1: phone, cable box and notepads are `dressed-conference-table`). */
 const conferenceTable: Builder = ({ body }, { size, color }) => {
   const [w, h, d] = size;
   const c = shades(color);
   const put = fitted(size);
   const R = Math.min(0.5 * d, 0.25 * w);
   const xe = 0.5 * w - R;
-  const gap = Math.min(0.02, 0.1 * h);
-  const ys = h / 2 - gap;
+  // The top is the box's top: what stands on it is an assembly.
+  const ys = h / 2;
   const t = Math.min(0.04, 0.06 * h);
   body.box([0, ys - t / 2, 0], [2 * xe, t, 2 * R], c.base);
   for (const s of [-1, 1]) body.prism([s * xe, 0, 0], 1, ys - t, ys, R, 12, c.base);
@@ -69,16 +69,6 @@ const conferenceTable: Builder = ({ body }, { size, color }) => {
     put(body, [x - 0.04, x + 0.04], [0, 0.03], [-0.3, 0.3], darkSteel);
   }
   put(body, [-0.235, 0.235], [0.6, 0.66], [-0.02, 0.02], c.dark);
-  const sr = Math.min(0.07, 0.12 * d, 0.05 * w);
-  body.prism([0, 0, 0], 1, ys, h / 2 - 2 * skin, sr, 3, black, 0.6 * sr);
-  body.disc([0, h / 2 - skin, 0], 1, 0.3 * sr, 6, darkSteel, 1);
-  const bh = Math.min(0.012, gap - skin);
-  body.box([0.18 * w, ys + bh / 2, 0], [0.1 * w, bh, 0.1 * d], darkSteel);
-  body.face([0.18 * w, ys + bh + skin / 2, 0], [0.07 * w, 0, 0.015 * d], 1, 1, black);
-  for (const [x, z] of [[-0.3, 0.3], [0.05, 0.32], [-0.1, -0.3]] as const) {
-    body.face([x * w, ys + skin, z * d], [0.06 * w, 0, 0.18 * d], 1, 1, paper);
-    for (let k = 0; k < 3; k++) body.face([x * w, ys + 2 * skin, (z + (k - 1) * 0.05) * d], [0.045 * w, 0, 0.01 * d], 1, 1, ink);
-  }
 };
 
 /** Meeting chair: chrome sled base, padded seat and back, armrests. */

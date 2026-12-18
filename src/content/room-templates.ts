@@ -1,6 +1,7 @@
 import { roomTemplates, type TemplateId } from './room-template-list';
 import { kitColliders } from './asset-kit';
 import { createClosedRoom } from './room-builder';
+import { dressedEntities } from './dressed-prefabs';
 import { currentRoomSchema, type Entity, type Room } from './room';
 
 /**
@@ -154,7 +155,8 @@ export function buildTemplate(template: TemplateId, size: TemplateSize, id = 'st
         prop('coffee-table', 'Table basse', 'coffee-table', [0, 0.012 + 0.21, rugZ], [Math.min(1, rugW - 0.4), 0.42, Math.min(0.55, rugD - 0.3)], '#6e5033'),
         prop('sofa', 'Canapé', 'sofa', [0, 0.4, north + 0.4], [Math.min(1.6, w - 1.4), 0.8, 0.8], '#3d5a80'),
         prop('tv', 'Meuble télé', 'tv-stand', [east - 0.2, 0.5, rugZ], [0.4, 1, Math.min(1.2, d - 1.6)], '#6e5033', { yaw: 3 }),
-        prop('bookcase', 'Bibliothèque', 'bookcase', [west + 0.175, 0.95, rugZ], [0.35, 1.9, Math.min(0.9, d - 1.8)], '#6e5033', { yaw: 1 }),
+        // Lot HABILLAGE-1: the bare bookcase and its books, one assembly.
+        ...dressedEntities('dressed-bookcase', { prefix: 'bookcase', baseId: 'bookcase', position: [west + 0.175, 0.95, rugZ], size: [0.35, 1.9, Math.min(0.9, d - 1.8)], yaw: 1, assembly: 'dressed-bookcase-1' }),
         prop('plant', 'Plante', 'plant', [east - 0.3, 0.45, d / 2 - 0.3], [0.45, 0.9, 0.45], '#3f8f4a'),
         { id: 'painting', label: 'Tableau', position: [0, 1.55, north + 0.005], size: [0.8, 0.55, 0.01], color: '#3d5a80', solid: false,
           mechanism: { type: 'decal', facing: '+z', content: 'artwork', artwork: 'landscape', frame: 'wood', clue: false, reveal: 'always' } },
@@ -168,8 +170,9 @@ export function buildTemplate(template: TemplateId, size: TemplateSize, id = 'st
       const rack = Math.min(1.8, w - 1.2);
       entities = [
         ceilingLight(h, 0, 0),
-        prop('rack-north', 'Rayonnage', 'storage-rack', [0, 1, north + 0.3], [rack, 2, 0.6], '#2f6db3'),
-        prop('rack-west', 'Rayonnage', 'storage-rack', [west + 0.3, 1, 0.1], [0.6, 2, Math.min(1.8, d - 2)], '#2f6db3', { yaw: 1 }),
+        // Lot HABILLAGE-1: bare racks and their cartons, one assembly each.
+        ...dressedEntities('dressed-storage-rack', { prefix: 'rack-north', baseId: 'rack-north', label: 'Rayonnage', position: [0, 1, north + 0.3], size: [rack, 2, 0.6], assembly: 'dressed-storage-rack-1' }),
+        ...dressedEntities('dressed-storage-rack', { prefix: 'rack-west', baseId: 'rack-west', label: 'Rayonnage', position: [west + 0.3, 1, 0.1], size: [0.6, 2, Math.min(1.8, d - 2)], yaw: 1, assembly: 'dressed-storage-rack-2' }),
         prop('boxes', 'Pile de cartons', 'stacked-boxes', [east - 0.45, 0.45, north + 1.0], [0.8, 0.9, 0.6], '#b78a55'),
         prop('pallet', 'Palette', 'pallet', [east - 0.5, 0.06, 0.35], [0.8, 0.12, 0.6], '#a07a4a'),
         prop('carton', 'Carton', 'cardboard-box', [east - 0.5, 0.27, 0.35], [0.4, 0.3, 0.3], '#b78a55'),
