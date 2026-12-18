@@ -1,3 +1,4 @@
+import { syllables, type Syllable } from './catalogue/syllables';
 import type { Cue, VariantId } from '../../audio/cues';
 import { componentKind, soundDependencies } from '../../content/sound-bank';
 import type { Room } from '../../content/room';
@@ -49,6 +50,7 @@ export function composerCatalogue(
   groups: ReturnType<typeof composerGroups>,
   actions: {
     add: (ref: ComposerRef) => void; preview: (ref: ComposerRef) => void;
+    syllable: (model: Syllable, preview: boolean) => void;
     dragStart: (ref: ComposerRef) => void; dragEnd: () => void;
   },
 ) {
@@ -68,6 +70,14 @@ export function composerCatalogue(
   const pane = el('section', { className: 'compo-catalogue', ariaLabel: 'Catalogue du compositeur' },
     el('h3', {}, 'Catalogue'), search, el('div', { className: 'compo-catalogue-filters' }, family, recent), result);
   let replacing = false;
+  const model = el('select', { ariaLabel: 'Modèle de syllabe' }, ...syllables.map(([ipa, onset, vowel]) =>
+    el('option', { value: ipa }, `/${ipa}/ · ${onset}${vowel}`)));
+  const useModel = (preview: boolean) => actions.syllable(syllables[model.selectedIndex]!, preview);
+  const models = el('details', {}, el('summary', {}, 'Syllabes · 2 blocs'),
+    el('p', { className: 'hint' }, 'Ajouter en fin de piste puis régler chaque bloc.'),
+    model, el('div', { className: 'compo-bank-pages' },
+      button('Écouter', () => useModel(true), 'Écouter la syllabe'),
+      button('Insérer', () => useModel(false), 'Insérer la syllabe')));
   const expanded = new Set(['Robot', 'ZzFX']);
   const refresh = () => {
     const value = family.value;
@@ -152,6 +162,7 @@ export function composerCatalogue(
           section.append(el('p', { className: 'hint' }, 'Parlé · expérimental — cherchez un mot ou /ɛ̃/.'));
         }
         if (!matches.length) section.append(el('p', { className: 'hint' }, 'Aucune recette ne correspond.'));
+        if (category === 'PAR' && !searchKey && !replacing) section.append(models);
         let subgroup = '';
         for (const [ref, entry] of shown) {
           if (category === 'PAR' && subgroup !== entry.subcategory) {

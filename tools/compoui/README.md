@@ -20,9 +20,17 @@ Le script réutilise le ZzFX d’AGI-R, sans moteur de synthèse tiers. Il gén�
 
 ## Écoute à l’aveugle
 
-La commande ci-dessus (Node 24) produit aussi blind-A.wav et blind-B.wav. Faire écouter séparément, sans montrer key.txt. Choisir à chaque essai parmi /i y u sa ʃa pa ta ka/. La clé emploie la graphie française (u pour /y/, ou pour /u/). Permutation fixe commune, une seconde de pause, crête ramenée à 0,5 par stimulus, sonie non égalisée. Contrebalancer l’ordre A/B entre auditeurs et éviter de révéler les réponses avant la fin. Relever les confusions par paire. Seul le banc ajoute /a/ aux attaques.
+La commande ci-dessus (Node 24) produit aussi blind-A.wav et blind-B.wav. Faire écouter séparément, sans montrer key.txt. Choisir à chaque essai parmi /i y u sa ʃa pa ta ka/. La clé emploie la graphie française (u pour /y/, ou pour /u/). Permutation fixe commune, une seconde de pause, crête ramenée à 0,5 par stimulus, sonie non égalisée. Contrebalancer l’ordre A/B entre auditeurs et éviter de révéler les réponses avant la fin. Relever les confusions par paire. Dans cette première série, les consonnes sont suivies de /a/ comme dans les cinq premiers modèles.
 
 Le script indique durée, crête et passages par zéro. Une onde stable, distincte et jouable ne prouve aucune identification humaine. Les voyelles natives modulent surtout la brillance. Les nasales ajoutent durée et bruit sans reproduire les antirésonances. Les sons voisés et les transitions restent schématiques. La variante à formants reste hors ligne, sans TTS ni lecture de texte.
+
+## Modèles de syllabes
+
+Dans Atelier ZzFX → famille Parlé, vider la recherche et ouvrir **Syllabes · 2 blocs** hors remplacement. Choisir /pa ta ka sa ʃa pi py pu/. **Écouter** joue une fois sans écrire. **Insérer** ajoute l’attaque et la voyelle à la fin de la piste sélectionnée. Un seul Ctrl+Z les retire, Ctrl+Y les rétablit. Sélectionner chaque bloc pour régler ZzFX. Pour /py/ choisir la graphie « pu » et pour /pu/ « pou ».
+
+Le second bloc commence à la milliseconde supérieure après l’attaque, gain 75 %. Ce choix laisse une marge de crête et rend l’attaque /p/ plus présente par rapport au noyau. La transition est une juxtaposition des enveloppes natives, sans coarticulation.
+
+La même commande génère syllabes-A.wav (modèles natifs) et syllabes-B.wav (résonances hors ligne), plus syllabes-cle.txt en API. Mêmes huit choix, ordre fixé pour comparer les deux méthodes, crête normalisée par stimulus pour ces pistes uniquement. Les mesures imprimées précèdent la normalisation. Le cosinus compare les formes d’onde des voyelles alignées sur leur départ. Il dépend de la phase et ne mesure ni la distance perceptive ni les bonnes réponses. /i/ et /y/ restent particulièrement proches. Comparer aussi /pa ta ka/ et /sa ʃa/ sans afficher la clé.
 
 ## Sources
 

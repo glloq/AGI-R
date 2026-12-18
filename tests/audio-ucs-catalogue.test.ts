@@ -1,3 +1,5 @@
+import { syllableBudget } from '../src/apps/sound-editor/timeline-composer';
+import { syllables, syllableTiming } from '../src/apps/sound-editor/catalogue/syllables';
 import { existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { expect, it } from 'vitest';
@@ -115,4 +117,37 @@ it('Parlé : 36 cibles, symboles exacts, mots et export sélectif', () => {
   const played = soundsForPlay(source).room;
   expect(Object.keys(played.settings!.soundLibrary!).sort()).toEqual(['son-parle', first, second].sort());
   expect(readCurrentRoom(played)).toBeTruthy();
+});
+
+it('Parlé : chaque syllabe conserve seulement ses deux sources dans le jeu', () => {
+  const byId = new Map(recipes.map(entry => [entry.id, entry]));
+  for (const [, attack, vowel] of syllables) {
+    const first = byId.get('z-fr-' + attack)!;
+    const second = byId.get('z-fr-' + vowel)!;
+    const timing = syllableTiming(first.seconds);
+    expect(timing.delay - first.seconds).toBeGreaterThanOrEqual(0);
+    expect(timing.delay - first.seconds).toBeLessThan(.001);
+    const parts = [{ ref: variantId(first) }, { ref: variantId(second), ...timing }];
+    const source: Room = { ...room(), settings: {
+      soundLibrary: {
+        [variantId(first)]: variant(first), [variantId(second)]: variant(second),
+        'son-inutilise': variant(first),
+        'son-syllabe': { label: 'Syllabe', base: 'chime', recipe: { pitch: 1, gain: 1 }, parts },
+      }, actionSounds: { jump: 'son-syllabe' },
+    } };
+    expect(readCurrentRoom(source)).toBeTruthy();
+    const played = soundsForPlay(source).room;
+    expect(Object.keys(played.settings!.soundLibrary!).sort()).toEqual(['son-syllabe', variantId(first), variantId(second)].sort());
+    expect(played.settings!.soundLibrary!['son-syllabe']!.parts).toEqual(parts);
+  }
+});
+
+it('Parlé : plafonds de lectures et de variantes, y compris les réutilisations', () => {
+  const pair = recipes.filter(entry => ['z-fr-p', 'z-fr-a'].includes(entry.id)).map(entry => ({ ref: variantId(entry), repeat: 1 }));
+  const existing = (count: number) => Object.fromEntries(recipes.slice(0, count).map(entry => [variantId(entry), variant(entry)]));
+  expect(syllableBudget([...pair, { ref: 'click', repeat: 15 }, { ref: 'thud', repeat: 15 }])).toBe('');
+  expect(syllableBudget([...pair, { ref: 'click', repeat: 16 }, { ref: 'thud', repeat: 15 }])).toContain('Limite');
+  expect(syllableBudget([...pair, ...pair], existing(21))).toBe('');
+  expect(syllableBudget(pair, existing(22))).toContain('pleine');
+  expect(syllableBudget(pair, existing(22), variantId(recipes[0]!))).toBe('');
 });

@@ -1,4 +1,5 @@
 // Lab research only. Run: node tools/compoui/phonemes.mjs /tmp/agi-r-parle
+import { syllables, syllableTiming } from '../../src/apps/sound-editor/catalogue/syllables.ts';
 import { speech } from '../../src/apps/sound-editor/catalogue/speech.ts';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -110,3 +111,31 @@ for (const { label, zzfx, seed } of speech) {
   console.log(label, Math.round(1000 * pcm.length / rate), 'ms, crête', Math.max(...pcm.map(Math.abs)).toFixed(3),
     Math.round(crossings * rate / pcm.length), 'passages par zéro/s', Buffer.byteLength(JSON.stringify({ zzfx, seed })), 'octets');
 }
+
+// Contextual A/B. A follows the modal's millisecond timing and gain, B uses the same rule.
+const rms = x => Math.sqrt(x.reduce((sum, value) => sum + value * value, 0) / x.length);
+const dot = (x, y) => x.reduce((sum, value, i) => sum + value * y[i], 0);
+const permutation = [4, 6, 2, 0, 7, 3, 5, 1];
+for (const formants of [false, true]) {
+  const method = formants ? 'B' : 'A';
+  const stimuli = syllables.map(([ipa, onset, nucleus]) => {
+    const x = consonant(onset, formants);
+    const { delay, gain } = syllableTiming(x.length / rate);
+    const gap = Math.round(delay * rate) - x.length;
+    const y = vowel(nucleus, formants).map(value => value * gain);
+    const signal = concatenate([x, new Float32Array(gap), y]);
+    const peak = Math.max(...signal.map(Math.abs));
+    const edge = Math.abs(x.at(-1) - y[0]);
+    if (!(peak > 0 && peak <= 1 && gap >= 0 && gap <= Math.ceil(rate / 1000))) throw Error(ipa);
+    console.log(method, ipa, Math.round(signal.length * 1000 / rate), 'ms, crête', peak.toFixed(3),
+      'RMS', rms(x).toFixed(3), rms(y).toFixed(3), 'blanc (éch.)', gap, 'écart de raccord', edge.toFixed(4));
+    return signal;
+  });
+  for (const [left, right] of [['i','u'], ['u','ou'], ['i','ou']]) {
+    const x = vowel(left, formants), y = vowel(right, formants);
+    console.log(method, left, right, 'cosinus PCM des noyaux', (dot(x,y) / Math.sqrt(dot(x,x)*dot(y,y))).toFixed(3));
+  }
+  writeFileSync(join(dir, 'syllabes-' + method + '.wav'), wave(concatenate(
+    permutation.flatMap(i => [norm(stimuli[i], .5), new Float32Array(rate)]))));
+}
+writeFileSync(join(dir, 'syllabes-cle.txt'), permutation.map(i => syllables[i][0]).join(' '));

@@ -105,3 +105,7 @@ Module différé 106 662 octets JS gzip (+86) et 10 494 octets CSS gzip (+32) pa
 ## Parlé expérimental (COMPOUI, 2026-12-18)
 
 Deux builds Vite locaux contre 524615a6. Le module de recettes à la demande passe de 48 295 à 50 289 octets (+1 042 octets gzip niveau 6), l’éditeur de 181 599 à 182 266 (+320 gzip). Aucun nouveau module joueur. Jeu initial mesuré à 455,6 ko gzip hors boot. Le JSON UTF-8 d’une entrée seule, clé et accolades comprises, mesure 172 à 189 octets avant compression, dont 82 à 93 pour le couple zzfx et seed sérialisé seul. Le montage et ses références s’ajoutent. Aucune allocation de 36 buffers à l’ouverture de la banque.
+
+## Syllabes (COMPOUI, 2026-12-18)
+
+Comparaison locale avec c1a80d08. Le module sound-editor passe de 182 266 à 184 296 octets, de 65 281 à 65 989 en gzip niveau 6 (+708). Jeu initial toujours à 455,6 ko gzip hors boot. Pour une syllabe seule en piste 0, la sérialisation JSON du tableau parts mesure 86 à 87 octets, hors enveloppe de composition et recettes. Deux sources au maximum à ajouter si absentes, réutilisées par identifiant. Aucun modèle dans le lecteur.

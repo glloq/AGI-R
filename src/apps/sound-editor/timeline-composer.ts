@@ -1,3 +1,4 @@
+import { syllableTiming, type Syllable } from './catalogue/syllables';
 import { CUE_ASSETS, type SynthAsset } from '../../audio/cue-assets';
 import { type Cue, type VariantId } from '../../audio/cues';
 import { SoundPlayer } from '../../audio/sound-player';
@@ -56,6 +57,16 @@ function readDraft(storageKey: string): LocalDraft | undefined {
         !value.pending.every(params => params === null || validParams(params))) return;
     return value;
   } catch { return undefined; }
+}
+
+// Count the final set, including the composition itself, excluding discarded drafts.
+export function syllableBudget(next: readonly Pick<Track, 'ref' | 'repeat'>[], library?: Library, key?: VariantId) {
+  if (next.length > MAX_SOUND_PARTS) return 'Deux blocs libres sont nécessaires.';
+  if (next.reduce((sum, clip) => sum + clip.repeat, 0) > MAX_SOUND_HITS) return 'Limite de sons joués atteinte.';
+  const retained = new Set(Object.keys(library ?? {}));
+  for (const track of next) if (!isEngineCue(track.ref)) retained.add(track.ref);
+  if (key) retained.add(key);
+  return retained.size + (key ? 0 : 1) > MAX_SOUND_VARIANTS ? 'Bibliothèque pleine.' : '';
 }
 
 const defaultTrack = (ref: Track['ref'], delay = 0, lane = 0): Clip => ({ ref, delay, lane, gain: 1, pitch: 1, repeat: 1, every: 0.25 });
@@ -532,7 +543,54 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
     lanes.querySelector<HTMLElement>(`[data-timeline-block="${selected}:0"]`)?.focus();
     warning.textContent = 'Son remplacé. Annuler avec Ctrl+Z.';
   }
+  function syllable([ipa, onset, vowel]: Syllable, preview: boolean) {
+    const room = host.room();
+    if (!room || replacing) return;
+    const first: VariantId = `son-ucs-z-fr-${onset}`;
+    const second: VariantId = `son-ucs-z-fr-${vowel}`;
+    const library = libraryOf(room);
+    const pair: Library = {};
+    for (const ref of [first, second]) {
+      const source = library[ref] ?? catalogueApi.makeVariant(ref);
+      if (!source?.zzfx || ref === key) {
+        warning.textContent = 'Recette Parlé indisponible ou remplacée dans ce niveau.';
+        return;
+      }
+      pair[ref] = source;
+    }
+    const current = { ...room, settings: { ...room.settings, soundLibrary: { ...library, ...pair } } };
+    const timing = syllableTiming(soundSeconds(current, first));
+    if (preview) {
+      void audition(undefined, { label: ipa, base: 'chime', recipe: { gain: 1, pitch: 1 },
+        parts: [{ ref: first }, { ref: second, ...timing }] }, undefined, pair);
+      return;
+    }
+    const lane = activeEmpty ?? tracks[selected]?.lane ?? emptyRow() ?? nextRow();
+    if (!rows.has(lane) && rows.size >= MAX_SOUND_PARTS) { warning.textContent = 'Aucune piste libre.'; return; }
+    const end = Math.max(0, ...tracks.filter(track => track.lane === lane).map(track =>
+      track.delay + (track.repeat - 1) * track.every + clipSeconds(current, track)));
+    const at = Math.ceil(end * 1000) / 1000;
+    const attack = defaultTrack(first, at, lane);
+    const nucleus = defaultTrack(second, Math.round((at + timing.delay) * 1000) / 1000, lane);
+    nucleus.gain = timing.gain;
+    const next = [...tracks, attack, nucleus];
+    const problem = syllableBudget(next, room.settings?.soundLibrary, key) ||
+      (nucleus.delay > MAX_START ? 'Départ après 4 s.'
+      : next.some((clip, i) => i >= tracks.length && next.slice(0, i).some(other => other.lane === lane &&
+        clipsOverlap(clip, clipSeconds(current, clip), other, clipSeconds(current, other)))) ? 'Chevauchement.' : '');
+    if (problem) { warning.textContent = problem; return; }
+    const before = structure();
+    stop();
+    for (const ref of [first, second]) if (!room.settings?.soundLibrary?.[ref]) drafts[ref] = pair[ref];
+    rows.add(lane);
+    activeEmpty = undefined;
+    selected = tracks.length;
+    tracks.push(attack, nucleus);
+    rememberStructure(before);
+    render();
+  }
   const catalogueApi = composerCatalogue(groups, {
+    syllable,
     add: ref => { if (replacing) replaceSound(replacing, ref); else insertCatalogue(ref); },
     preview: ref => {
       const recipe = refs.has(ref) ? undefined : catalogueApi.makeVariant(ref);
@@ -1147,7 +1205,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
   }
 
   /** Both isolated sounds and compositions use the very same player as the game. */
-  async function audition(ref?: Track['ref'], trial?: Variant, trialClip?: Clip) {
+  async function audition(ref?: Track['ref'], trial?: Variant, trialClip?: Clip, ingredients?: Library) {
     const room = host.room();
     if (!room) return;
     stop();
@@ -1175,7 +1233,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
       [id]: { label: '-', base: trial.base, recipe: { gain: 1, pitch: 1 }, parts: [
         compactPart({ ...trialClip, ref: sampleId, delay: 0, repeat: 1 }),
       ] },
-    } : { [id]: trial } : ref ? needed : { ...needed, [id]: { label: '-', base: replaces.value as Cue, recipe: own?.recipe ?? { pitch: 1, gain: 1 }, parts } };
+    } : { ...ingredients, [id]: trial } : ref ? needed : { ...needed, [id]: { label: '-', base: replaces.value as Cue, recipe: own?.recipe ?? { pitch: 1, gain: 1 }, parts } };
     const made = new SoundPlayer(() => true, room.settings?.audio, bank, Math.random, { profile: AUDIO_PROFILES.standard, files: room.settings?.soundFiles, transportContext: clock });
     player = made;
     try {
@@ -1191,7 +1249,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
       warning.textContent = 'Le lecteur ne peut pas jouer cette sélection dans le budget de voix actuel.';
       return;
     }
-    if (trialClip) dialog.dataset.timelineTrialPlayed = String(Number(dialog.dataset.timelineTrialPlayed ?? 0) + 1);
+    if (trialClip || ingredients) dialog.dataset.timelineTrialPlayed = String(Number(dialog.dataset.timelineTrialPlayed ?? 0) + 1);
     const began = (clock?.currentTime ?? 0) + 0.005;
     head.hidden = !montage;
     const step = () => {
