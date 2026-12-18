@@ -201,7 +201,7 @@ export function renderExchange(host: ExchangesHost, panel: HTMLElement, settings
         body.push(choice(ziaDirections.map(direction => [direction, `${ZIA_DIRECTIONS[direction].symbol} ${ZIA_DIRECTIONS[direction].words}`] as const), step.direction ?? 'up',
           value => set({ ...step, direction: value as ZiaDirection }), 'Direction', `dir.${key}`));
       }
-      const sample = ziaSays(step.say, step.mood ?? 'neutral', 0, room.ziaReplies, step.direction);
+      const sample = ziaSays(step.say, step.mood ?? 'neutral', 0, room.ziaReplies, step.direction, step.who);
       if (sample) body.push(h('small', { className: 'zia-sample', textContent: `ex. « ${sample.text} »` }));
     } else body.push(h('small', { className: 'zia-sample', textContent: 'Elle ne dit rien : son humeur change.' }));
     const answers = h('div', { className: 'zia-answers' });
@@ -326,7 +326,7 @@ function phone(room: Room, reaction: Reaction) {
   let seq = 0;
   for (const step of reaction.do) {
     if (step.do !== 'zia') continue;
-    const text = step.text ?? (step.say ? ziaSays(step.say, step.mood ?? 'neutral', seq++, room.ziaReplies, step.direction)?.text : undefined);
+    const text = step.text ?? (step.say ? ziaSays(step.say, step.mood ?? 'neutral', seq++, room.ziaReplies, step.direction, step.who)?.text : undefined);
     if (text) screen.append(h('p', { className: 'zia-phone-line', textContent: text }));
     if (step.choices?.length) screen.append(h('div', { className: 'zia-phone-choices' }, ...step.choices.map(answer => h('span', { textContent: answer.label }))));
   }
