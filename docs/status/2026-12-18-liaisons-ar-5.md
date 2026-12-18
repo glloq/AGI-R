@@ -13,3 +13,10 @@ de rotation, rond au lieu du point ; translation en curseur posé sur la pièce.
 ## Tests
 
 - typecheck, lint : verts. Navigateur : `meshs-liaisons.spec.ts`, `meshs-parts.spec.ts` : 9/9.
+
+## Bras plus court (greg, 20 h 32)
+
+« L'avant-bras est trop court par rapport à la pièce Bras » : le bras (épaule → coude) du bras
+articulé perd un tiers de sa longueur (`ARM_REACH = 2/3`, `robotArmPieces(…, reach)`), l'avant-bras
+et la suite gardent leur longueur et suivent la nouvelle extrémité. Le décor figé du kit ne change
+pas (reach = 1). Test : `tests/mesh-asset-liaisons.test.ts` (longueurs des deux segments).

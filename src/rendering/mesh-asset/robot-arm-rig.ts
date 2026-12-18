@@ -32,6 +32,9 @@ const JOINTS: readonly Joint[] = [
   { segment: 'pince-droite', label: 'Doigt droit', carrier: 'poignet', kind: 'slide', axis: 'z', min: 0, max: 0.012, seconds: 0.3 },
 ];
 
+/** Length of the upper arm (« Bras ») against the decor arm's; the forearm keeps its own. */
+export const ARM_REACH = 2 / 3;
+
 const round = (value: number) => Math.round(value * 1e5) / 1e5 || 0;
 const minus = (a: Vec3, b: Vec3): Vec3 => [round(a[0] - b[0]), round(a[1] - b[1]), round(a[2] - b[2])];
 
@@ -40,7 +43,8 @@ export function riggedRobotArm(id: string, now: string, color = '#e07b24'): Mesh
   const info = kitAssets['robot-arm'];
   const size = [...info.size] as [number, number, number];
   const meshers = new Map(robotArmSegments.map(segment => [segment, new Mesher()]));
-  const joints = robotArmPieces(segment => meshers.get(segment)!, { size, color });
+  // The upper arm a third shorter than the decor's, the forearm as long (greg 2026-12-18).
+  const joints = robotArmPieces(segment => meshers.get(segment)!, { size, color }, ARM_REACH);
   // The kit draws in its box centred on the origin; the asset stands on the ground.
   const lift: Vec3 = [0, size[1] / 2, 0];
   const up = (point: Vec3): Vec3 => [point[0], point[1] + lift[1], point[2]];
