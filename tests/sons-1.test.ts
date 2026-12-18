@@ -78,3 +78,33 @@ describe('le son suit l’ouverture de la porte', () => {
     expect(hearing.gains[0]!).toBeGreaterThan(half);
   });
 });
+
+describe('SONS-2 : moteur de jouet et tapis doux', () => {
+  it('le moteur est un sifflement rond, sans résonance ni battement de drone', () => {
+    expect(MOTOR.wave).toBe('triangle');
+    expect(MOTOR.q).toBeLessThanOrEqual(0.71);
+    expect(MOTOR.detune).toBeLessThanOrEqual(3);
+    expect(motorLevel(1.2).gain).toBeLessThan(0.05);
+  });
+
+  it('le tapis n’a plus de bourdon : un frottement étouffé', () => {
+    expect(LOOP_RECIPES.tapis.hum).toBeUndefined();
+    expect(LOOP_RECIPES.tapis.filter).toBe('lowpass');
+    expect(LOOP_RECIPES.tapis.cutoff).toBeLessThanOrEqual(600);
+  });
+});
+
+describe('SONS-2b : grésillement des moteurs', () => {
+  it('un grésillement léger suit le moteur, absent à l’arrêt', async () => {
+    const { crackleSamples } = await import('../src/audio/track-motors');
+    expect(motorLevel(0).grit).toBe(0);
+    const slow = motorLevel(0.2), fast = motorLevel(1.2);
+    expect(fast.grit).toBeGreaterThan(slow.grit);
+    expect(fast.grit).toBeLessThan(fast.gain);
+    const samples = crackleSamples(44100);
+    const clicks = samples.filter(value => Math.abs(value) > 0.4).length;
+    expect(clicks).toBeGreaterThan(200);
+    expect(clicks).toBeLessThan(800);
+    expect(crackleSamples(44100)).toEqual(samples);
+  });
+});

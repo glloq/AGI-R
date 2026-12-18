@@ -1590,16 +1590,26 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .floor-plan .floor-plan-grid { flex-direction: row; display: inline-flex; margin-right: 4px; align-items: center; gap: 4px; margin: 0; padding: 3px 6px; border: 1px solid #2c3f4a; border-radius: 8px; background: rgba(13, 20, 24, .88); font-size: .76rem; }
 .floor-plan-grid select { padding: 2px 4px; font-size: .76rem; }
 
-/* « Outils » tab of the left panel (lot OU-1): named tiles by group, then the tool's panel. */
+/* « Outils » tab of the left panel (lots OU-1, OUTILS-2): the 4 families always on the left, the tools
+   of the family chosen in a row on top, what the tool creates below. */
 .tools-tab [hidden] { display: none !important; }
+.tools-layout { display: flex; gap: 6px; align-items: flex-start; }
+.tools-families { position: sticky; top: 0; flex: none; display: flex; flex-direction: column; gap: 4px; padding-right: 5px; border-right: 1px solid rgba(255, 255, 255, .1); }
+.tools-family { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 50px; margin: 0; padding: 5px 1px 4px; font-size: 10px; line-height: 1.1; }
+.tools-family .route-tool-picture { width: 32px; height: 20px; }
+.tools-family[aria-pressed="true"] { border-color: #d7a464; box-shadow: inset 0 0 0 1px #d7a464; background: rgba(215, 164, 100, .18); color: #f3d6a8; }
+.tools-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .tools-help { margin: 2px 0 6px; font-size: 12px; color: var(--muted); }
-.tools-group h4 { margin: 10px 0 4px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
-.tools-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
-.tools-tile { display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 58px; margin: 0; padding: 6px 2px; font-size: 11.5px; line-height: 1.15; text-align: center; }
-.tools-tile .route-tool-picture { width: 40px; height: 26px; }
+.tools-group h4 { margin: 0 0 4px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.tools-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 4px; }
+.tools-tile { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 44px; margin: 0; padding: 4px 2px; font-size: 10.5px; line-height: 1.1; text-align: center; }
+.tools-tile .route-tool-picture { width: 30px; height: 18px; }
+.tools-tile[aria-pressed="true"] { border-color: #d7a464; box-shadow: inset 0 0 0 1px #d7a464; background: rgba(215, 164, 100, .18); }
 .tools-tile small { font-size: 10px; color: var(--muted); }
 .tools-soon { opacity: .45; cursor: default; }
-.tools-back { width: 100%; margin: 0 0 8px; font-size: 12px; text-align: left; }
+.tools-open { padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, .1); }
+/* The tools' panel keeps its own rail (what the row above clicks), hidden in this tab. */
+.tools-open .route-rail { display: none; }
 
 /* « Assemblage » in the inspector (lot OU-3): the actions of its moving pieces, then its pieces. */
 .assembly-panel { display: grid; gap: 6px; margin: 0 0 8px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; }

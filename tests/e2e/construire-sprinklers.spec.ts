@@ -2,7 +2,7 @@
 // sous le plafond de chaque pièce voisine, une tête pour environ 9 m² ; régénérer remplace,
 // « Retirer » enlève ; chaque fois une étape d'annulation.
 import { expect, test } from '@playwright/test';
-import { fixtureRoom, openTestRoom } from './helpers';
+import { fixtureRoom, openTestRoom, openTool } from './helpers';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -13,7 +13,7 @@ test('sprinklers : générés depuis un tuyau, régénérés, annulés puis reti
   await expect(view).toHaveAttribute('data-tubes', '828');
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
-  await left.locator('[data-tool-tile="pipe"]').click();
+  await openTool(left, 'pipe');
   await left.locator('[data-route-item="sud-1"]').click();
   await expect(view).toHaveAttribute('data-tube-selected', 'sud-1');
   const window = page.locator('[data-route-panel]');

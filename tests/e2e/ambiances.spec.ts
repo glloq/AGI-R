@@ -2,6 +2,7 @@
 // Un modèle ajoute un point de son continu (invisible, entendu dans sa portée) ; la liste montre
 // ceux de la salle avec leur portée, à part des haut-parleurs.
 import { expect, test } from '@playwright/test';
+import { openTool } from './helpers';
 
 test.use({ storageState: { cookies: [], origins: [{ origin: 'http://127.0.0.1:4173', localStorage: [{ name: 'agi-r-adaptive-resolution', value: 'off' }, { name: 'agi-r-lab-robot-boot', value: 'off' }] }] } });
 
@@ -9,7 +10,7 @@ test('Ambiances sonores : un clic sur un modèle pose un son continu, listé ave
   await page.goto('./?page=studio&scene=noir&edit=1&atelier=construire');
   const left = page.locator('[data-panel="left"]');
   await expect(left.getByRole('tab', { name: 'Outils' })).toHaveAttribute('aria-selected', 'true', { timeout: 30_000 });
-  await left.locator('[data-tools-home]').getByRole('button', { name: 'Ambiances sonores', exact: true }).click();
+  await openTool(left, 'Ambiances sonores');
   await expect(left.locator('[data-route-family]')).toHaveText('Ambiances sonores');
   const side = left.locator('[data-equipment-side]');
   await expect(side.locator('[data-equipment-model]')).toHaveCount(7);
@@ -28,6 +29,6 @@ test('Ambiances sonores : un clic sur un modèle pose un son continu, listé ave
   await panel.locator('[data-ambience-reach]').press('Enter');
   await expect(side.locator('[data-equipment-item]')).toContainText('Portée 9 m');
     // Not a speaker: the speakers' list stays as it was.
-  await left.locator('[data-route-equipment="speaker"]').click();
+  await openTool(page.locator('[data-panel="left"]'), 'speaker');
   await expect(side.locator('[data-equipment-item]', { hasText: 'Salle de serveurs' })).toHaveCount(0);
 });

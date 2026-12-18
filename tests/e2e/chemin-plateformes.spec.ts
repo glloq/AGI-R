@@ -1,7 +1,7 @@
 // Lot PLATEFORMES-2 (note 41 de greg) : un chemin de plateformes posé d'un clic, prolongé depuis
 // la fiche (à niveau ou d'un saut plus haut), chaque partie sur pieds ou contre un mur d'elle-même.
 import { expect, test } from '@playwright/test';
-import { fixtureRoom, openTestRoom } from './helpers';
+import { fixtureRoom, openTestRoom, openTool } from './helpers';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -10,7 +10,7 @@ test('chemin de plateformes : posé, prolongé plus haut, puis raccourci depuis 
   await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
-  await left.getByRole('button', { name: 'Plateformes', exact: true }).click();
+  await openTool(left, 'Plateformes');
   const side = left.locator('[data-equipment-side]');
   const before = await side.locator('[data-equipment-item]').count();
   await side.locator('[data-equipment-model="prefab:platform-path"]').click();

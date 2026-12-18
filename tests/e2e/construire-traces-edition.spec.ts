@@ -2,7 +2,7 @@
 // en bas du catalogue ; barre d'édition de la fenêtre « Tracés » : valider, ajouter un point,
 // supprimer le point choisi seulement, supprimer le tracé.
 import { expect, test, type Locator } from '@playwright/test';
-import { fixtureRoom, openTestRoom } from './helpers';
+import { fixtureRoom, openTestRoom, openTool } from './helpers';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -34,7 +34,7 @@ test('barre d’édition des tracés : valider, point ajouté, point retiré seu
   await expect(edit.locator('[data-route-delete]')).toBeDisabled();
 
   // A fire pipe, from its card and model.
-  await left.locator('[data-route-tool="pipe"]').click();
+  await openTool(page.locator('[data-panel="left"]'), 'pipe');
   await expect(page.locator('[data-route-family]')).toHaveText('Tuyaux');
   await left.locator('[data-catalog-route="pipe:incendie"]').click();
   for (const [x, y] of await screen(view, [[-0.5, 0, 0.5], [2.2, 1.2, -2.925]])) await page.mouse.click(x, y);
@@ -66,7 +66,7 @@ test('barre d’édition des tracés : valider, point ajouté, point retiré seu
   await expect(left.locator('[data-route-list-title]')).toHaveText('Tracés de la salle (25)');
 
   // A marking: drawn, validated, then a point added and removed the same way.
-  await left.locator('[data-route-tool="marking"]').click();
+  await openTool(page.locator('[data-panel="left"]'), 'marking');
   for (const [x, y] of await screen(view, [[-1.8, 0, 1.6], [0.2, 0, 1.6]])) await page.mouse.click(x, y);
   await edit.locator('[data-route-validate]').click();
   await expect(left.locator('[data-route-list-title]')).toHaveText('Tracés de la salle (26)');

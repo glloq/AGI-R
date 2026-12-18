@@ -1,7 +1,7 @@
 // Lot EC-1 (greg 2026-12-12) : l’outil « Écrans » ne pose que des écrans plats ; chacun montre ZIA,
 // une image fixe, une petite vidéo (images qui défilent) ou rien, réglé dans l’inspecteur.
 import { expect, test } from '@playwright/test';
-import { fixtureRoom, openTestRoom } from './helpers';
+import { fixtureRoom, openTestRoom, openTool } from './helpers';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -11,7 +11,7 @@ test('écran plat : visage de ZIA, puis image fixe, puis petite vidéo de deux i
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
-  await left.getByRole('button', { name: 'Écrans', exact: true }).click();
+  await openTool(left, 'Écrans');
   const side = left.locator('[data-equipment-side]');
   await side.locator('[data-equipment-model="zia:video-conference-screen"]').click();
   const id = (await view.getAttribute('data-edit-selection'))!;
@@ -49,7 +49,7 @@ test('tableau des scores : posé depuis « Écrans », réglé dans l’inspecte
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
-  await left.getByRole('button', { name: 'Écrans', exact: true }).click();
+  await openTool(left, 'Écrans');
   const side = left.locator('[data-equipment-side]');
   await side.locator('[data-equipment-model="scores:video-conference-screen"]').click();
   const id = (await view.getAttribute('data-edit-selection'))!;

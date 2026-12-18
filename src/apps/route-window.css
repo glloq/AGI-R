@@ -122,9 +122,9 @@
 .duct-side select { min-width: 0; max-width: 100%; }
 .duct-side p, .duct-side small { overflow-wrap: anywhere; }
 .duct-side h4 { margin: 4px 0; }
-.duct-presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.duct-preset { display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 58px; margin: 0; padding: 6px 2px; font-size: 11px; line-height: 1.15; text-align: center; }
-.duct-preset .route-tool-picture { width: 40px; height: 26px; }
+.duct-presets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.duct-preset { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 46px; margin: 0; padding: 4px 2px; font-size: 10.5px; line-height: 1.1; text-align: center; }
+.duct-preset .route-tool-picture { width: 32px; height: 20px; }
 .duct-preset small { font-size: 10px; color: var(--muted); }
 .duct-preset[aria-pressed="true"] { outline: 2px solid var(--accent, #4fb3a8); }
 .duct-new, .duct-chosen { display: grid; gap: 4px; }
@@ -159,8 +159,13 @@
 .route-model-tiles button { flex-direction: column; justify-content: flex-start; gap: 2px; height: auto; min-height: 62px; padding: 4px 2px 3px; white-space: normal; overflow-wrap: anywhere; hyphens: auto; text-align: center; font-size: 10.5px; line-height: 1.1; cursor: grab; }
 .route-model-tiles img { width: 40px; height: 40px; border-radius: 3px; background: #20262b; object-fit: contain; }
 /* CONDUITS-1: the draw button is the step to take, shown first. */
-.duct-new h4 + .duct-draw-main, .duct-draw-main { width: 100%; padding: 6px 10px; font-weight: 600; background: #1f4a3a; border-color: #3c8f6c; }
-.duct-draw-main[aria-pressed="true"] { background: #6b4a12; border-color: #d8a23a; }
+/* Lot CD-7: how to lay a duct, first; the next duct's settings folded under its kind. */
+.duct-howto { margin: 0; padding: 6px 8px; border-left: 3px solid #d8a23a; background: rgba(216, 162, 58, 0.1); font-size: 12px; line-height: 1.35; }
+.duct-settings { display: grid; gap: 6px; }
+.duct-settings > summary { cursor: pointer; font-weight: 600; }
+.duct-settings > summary small { margin-left: 4px; font-weight: 400; color: var(--muted); }
+.duct-settings[open] { padding-bottom: 4px; }
+.duct-settings[open] > summary { margin-bottom: 4px; }
 /* « Pièces » (lot PIECES-1): the room tool's side. */
 .room-side { display: grid; gap: 8px; min-width: 0; max-width: 100%; }
 .room-side p, .room-side small { overflow-wrap: anywhere; }

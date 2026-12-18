@@ -30,8 +30,9 @@ export const LOOP_RECIPES: Record<SoundLoopKind, LoopRecipe> = {
   bourdon: { filter: 'lowpass', cutoff: 180, q: 0.7, gain: 0.08, swell: 0.1, depth: 0.2, hum: 55 },
   // A server room (SONS-1, note 62): the high hiss of many small fans over a steady hum.
   serveurs: { filter: 'bandpass', cutoff: 2600, q: 0.5, gain: 0.12, swell: 0.07, depth: 0.12, hum: 120 },
-  // A conveyor (SONS-1, note 64): a light drone and a soft rub of the belt, never cut.
-  tapis: { filter: 'lowpass', cutoff: 280, q: 0.8, gain: 0.13, swell: 2.4, depth: 0.12, hum: 62 },
+  // A conveyor (SONS-1, note 64; SONS-2: no drone any more, greg found it far too harsh): only the
+  // soft rub of the belt on its rollers, a muted « chhh » that breathes slowly.
+  tapis: { filter: 'lowpass', cutoff: 450, q: 0.5, gain: 0.16, swell: 0.6, depth: 0.25 },
 };
 
 /**

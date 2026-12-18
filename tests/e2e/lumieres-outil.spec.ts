@@ -2,7 +2,7 @@
 // d'Architecture avec toutes les lampes du jeu rangées par endroit, posées et réglées sans
 // recharger la vue, et un modèle changé dans l'inspecteur qui prend sa propre taille.
 import { expect, test, type Page } from '@playwright/test';
-import { fixtureRoom, openTestRoom } from './helpers';
+import { fixtureRoom, openTestRoom, openTool } from './helpers';
 
 type Saved = { entities: { id: string; model?: string; position: number[]; size: number[]; color: string; mechanism?: { type: string; style?: string; intensity?: number } }[] };
 
@@ -20,7 +20,7 @@ test('« Lampes » : toutes les lampes par endroit, posées sans recharger la vu
   await openTestRoom(page, fixtureRoom('salles/lampe'), { atelier: 'construire' });
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
-  await left.locator('[data-tool-tile="light"]').click();
+  await openTool(left, 'light');
   const side = left.locator('[data-equipment-side]');
   await expect(side.locator('[data-equipment-group]')).toHaveCount(5);
   expect(await side.locator('[data-equipment-model]').count()).toBeGreaterThanOrEqual(25);
