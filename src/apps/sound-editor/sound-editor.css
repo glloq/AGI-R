@@ -676,3 +676,10 @@
 .timeline-lane[data-audition-muted] .timeline-strip .timeline-block { filter: saturate(.25) brightness(.66); }
 
 .timeline-snap-guide { position: absolute; z-index: 13; inset-block: 0; width: 2px; pointer-events: none; background: #f5ca85; }
+
+.sound-recipe .timeline-block[data-grouped] {
+  outline: 2px solid #7ee5da;
+  outline-offset: -2px;
+  background-color: #18565a;
+}
+.sound-recipe .timeline-block[data-grouped]:focus-visible { box-shadow: 0 0 0 2px #fff; }

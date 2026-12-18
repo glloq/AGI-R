@@ -1,3 +1,4 @@
+import { groupPositions, groupProblem } from '../src/apps/sound-editor/timeline-group';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SoundPlayer } from '../src/audio/sound-player';
 import { resetAudioContext } from '../src/audio/context';
@@ -161,4 +162,30 @@ it('Compositeur : aimante au bord le plus proche sans rogner l’alignement à l
   expect(alignClipStart(.244, .25, [.23], .02, false)).toEqual({ at: .25, anchor: .25 });
   expect(alignClipStart(.18, .25, [.1841], .016, true)).toEqual({ at: .18, anchor: undefined });
   expect(alignClipStart(4.02, .25, [4], .05, false).anchor).toBeUndefined();
+});
+
+it('Groupe : rang des pistes, millisecondes, collision sur une répétition et historique atomique', () => {
+  const rows = [0, 2, 5, 8];
+  const a = { lane: 0, delay: 0, repeat: 1, every: .25 };
+  const b = { lane: 5, delay: .023, repeat: 2, every: .25 };
+  const other = { lane: 8, delay: .773, repeat: 1, every: .25 };
+  const tracks = [a, b, other];
+  const plan = (delta: number, vertical: number) => groupPositions([a,b], rows, delta, vertical);
+  const check = (moves: ReturnType<typeof plan>, redo = true) =>
+    groupProblem(tracks, rows, moves, 4, (x, y) => clipsOverlap(x, .02, y, .02), redo);
+  const moves = plan(.5, 1);
+  expect(moves.map(m => m.after)).toEqual([{ lane: 2, delay: .5 }, { lane: 8, delay: .523 }]);
+  expect(check(moves)).toBe('Chevauchement');
+  expect(check(plan(.5, 2))).toBe('Hors des pistes');
+  expect(check(plan(-.01, 0))).toBe('Départ hors limites');
+  expect(check(plan(3.99, 0))).toBe('Départ hors limites');
+  expect([a.delay, b.delay]).toEqual([0, .023]);
+  other.delay = .7;
+  expect(check(moves)).toBe('');
+  for (const move of moves) Object.assign(move.clip, move.after);
+  expect(check(moves, false)).toBe('');
+  other.lane = 5;
+  other.delay = .273;
+  expect(check(moves, false)).toBe('Chevauchement');
+  expect([a.delay, b.delay]).toEqual([.5, .523]);
 });

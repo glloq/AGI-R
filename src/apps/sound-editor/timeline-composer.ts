@@ -1,3 +1,4 @@
+import { groupPositions, groupProblem } from './timeline-group';
 import { syllableTiming, type Syllable } from './catalogue/syllables';
 import { CUE_ASSETS, type SynthAsset } from '../../audio/cue-assets';
 import { type Cue, type VariantId } from '../../audio/cues';
@@ -199,6 +200,25 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
   let soloLane: number | undefined;
   const hasSolo = () => soloLane !== undefined && tracks.some(track => track.lane === soloLane);
   const isAudible = (lane: number) => !mutedLanes.has(lane) && (!hasSolo() || soloLane === lane);
+  const grouped = new Set<Clip>();
+  const groupHelp = 'Ctrl + clic ou Ctrl + Espace sur chaque départ · flèches ou glisser pour déplacer · Échap pour désélectionner';
+  function paintGroup() {
+    for (const clip of grouped) if (!tracks.includes(clip)) grouped.delete(clip);
+    lanes.querySelectorAll<HTMLElement>('[data-timeline-block]').forEach(block => {
+      const clip = tracks[Number(block.dataset.timelineBlock!.split(':')[0])];
+      const member = !!clip && grouped.has(clip);
+      block.toggleAttribute('data-grouped', member);
+      block.setAttribute('aria-description', (member ? 'Dans la sélection. ' : '') + groupHelp);
+    });
+    groupCount.textContent = grouped.size === 1 ? '1 bloc · Ctrl + clic ou Ctrl + Espace pour étendre'
+      : `${grouped.size} blocs · flèches pour déplacer · Échap pour désélectionner`;
+    groupCount.hidden = !grouped.size;
+  }
+  const groupCount = el('span', { className: 'timeline-total', role: 'status', hidden: true });
+  function toggleGroup(clip: Clip) {
+    if (!grouped.delete(clip)) grouped.add(clip);
+    paintGroup();
+  }
   let selected = tracks.length ? 0 : -1;
   let activeEmpty: number | undefined = tracks.length ? undefined : 0;
   type EdgeTool = 'trim' | 'fade';
@@ -227,6 +247,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
   };
   const structure = () => ({ clips: [...tracks], rows: [...rows], selected, activeEmpty });
   function rememberStructure(before: ReturnType<typeof structure>) {
+    grouped.clear();
     const after = structure();
     logEdit(redo => {
       const expected = redo ? before : after;
@@ -352,7 +373,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
   };
   function snappedPlacement(raw: number, id: number, seconds: number, width: number, bypass: boolean, room: Room | undefined, source?: Clip) {
     const ends = tracks.flatMap(clip => {
-      if (clip === source || clip.lane !== id || bypass) return [];
+      if (clip === source || (source && grouped.has(source) && grouped.has(clip)) || clip.lane !== id || bypass) return [];
       const length = clipSeconds(room, clip);
       return Array.from({ length: clip.repeat }, (_, hit) => clip.delay + hit * clip.every + length);
     });
@@ -375,7 +396,52 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
   const dragLabel = el('span');
   const dragGhost = el('div', { className: 'timeline-drop-ghost', ariaHidden: 'true' }, dragLabel);
   const snapGuide = el('i', { className: 'timeline-snap-guide', ariaHidden: 'true' });
-  function clearDropGhost() { dragGhost.remove(); snapGuide.remove(); }
+  const groupGhosts: HTMLElement[] = [];
+  function clearDropGhost() {
+    dragGhost.remove(); snapGuide.remove();
+    for (const ghost of groupGhosts.splice(0)) ghost.remove();
+  }
+  type Moves = ReturnType<typeof groupPositions<Clip>>;
+  function issueFor(moves: Moves, redo = true) {
+    const room = withDrafts(host.room());
+    return groupProblem(tracks, rowIds(), moves, MAX_START,
+      (a, b) => clipsOverlap(a, clipSeconds(room, a), b, clipSeconds(room, b)), redo);
+  }
+  function shiftGroup(moves: Moves, source: Clip) {
+    if (moves.every(({ before, after }) => before.lane === after.lane && before.delay === after.delay)) return;
+    const apply = (redo: boolean) => {
+      const issue = issueFor(moves, redo);
+      if (issue) { warning.textContent = issue + ' · groupe inchangé.'; return false; }
+      grouped.clear();
+      for (const { clip, before, after } of moves) {
+        Object.assign(clip, redo ? after : before);
+        grouped.add(clip);
+      }
+      selected = tracks.indexOf(source);
+      activeEmpty = undefined;
+      return true;
+    };
+    if (!apply(true)) return;
+    logEdit(apply);
+    render();
+    lanes.querySelector<HTMLElement>(`[data-timeline-block="${selected}:0"]`)?.focus();
+  }
+  function previewGroup(moves: Moves, source: Clip, seconds: number, issue: string) {
+    const room = withDrafts(host.room());
+    for (const { clip, after } of moves) {
+      const strip = lanes.querySelector<HTMLElement>(`[data-timeline-lane="${after.lane}"] .timeline-strip`);
+      if (!strip) continue;
+      for (let hit = clip === source ? 1 : 0; hit < clip.repeat; hit++) {
+        const ghost = el('div', { className: 'timeline-drop-ghost', ariaHidden: 'true' });
+        ghost.toggleAttribute('data-invalid', !!issue);
+        const left = Math.max(0, Math.min(98, (after.delay + hit * clip.every) / seconds * 100));
+        ghost.style.left = left + '%';
+        ghost.style.width = Math.min(100 - left, clipSeconds(room, clip) / seconds * 100) + '%';
+        strip.append(ghost);
+        groupGhosts.push(ghost);
+      }
+    }
+  }
   function showDropGhost(strip: HTMLElement, seconds: number, rowNo: number, at: number, length: number, issue: string, anchor?: number) {
     const left = Math.min(98, at / seconds * 100);
     dragGhost.style.left = `${left}%`;
@@ -669,6 +735,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
       return tick;
     }));
     lanes.replaceChildren(...rowIds().map(id => lane(id, seconds, room, minorStep)));
+    paintGroup();
     lanes.querySelectorAll<HTMLElement>('[data-timeline-block]').forEach(block => block.toggleAttribute('data-selected', block.dataset.timelineBlock?.split(':')[0] === String(selected)));
   }
 
@@ -1078,7 +1145,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
       }
       block.style.opacity = String(0.35 + 0.65 * track.gain);
       // The first block moves the track; the second sets the time between repeats.
-      block.title = hit ? `Répétition ${hit + 1} · glisser la 2e règle l’écart (${fixed(track.every)})` : `Départ ${fixed(track.delay)} · glisser pour déplacer · ↑/↓ change de piste · Alt : libre au centième`;
+      block.title = hit ? `Répétition ${hit + 1} · glisser la 2e règle l’écart (${fixed(track.every)})` : `Départ ${fixed(track.delay)} · glisser pour déplacer · ↑/↓ change de piste · Alt : libre au centième · ${groupHelp}`;
       block.setAttribute('aria-label', hit ? `Écart des répétitions de la piste ${rowNo} : ${fixed(track.every)}` : `Départ de la piste ${rowNo} : ${fixed(track.delay)}`);
       block.onfocus = () => { if (selected !== index) { selected = index; activeEmpty = undefined; renderSelection(); } };
       block.onclick = () => block.focus();
@@ -1091,6 +1158,16 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
           if (event.button !== 0) return;
           event.preventDefault();
           const armed = tool;
+          if (!hit && !armed && (event.ctrlKey || event.metaKey)) {
+            const previous = tracks[selected];
+            if (!grouped.size && previous && previous !== track &&
+                document.activeElement?.matches('[data-timeline-block]')) grouped.add(previous);
+            block.focus();
+            toggleGroup(track);
+            return;
+          }
+          if (!grouped.has(track)) { grouped.clear(); paintGroup(); }
+          const movingGroup = !hit && grouped.size > 1 && grouped.has(track);
           block.focus();
           const initial = { lane: track.lane, delay: track.delay, every: track.every };
           let dragged = false;
@@ -1111,15 +1188,24 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
               : snappedPlacement(raw, lane, seconds, rect.width, pointer.altKey, room, track);
             const candidate: Clip = hit ? { ...track, every: Math.min(2, Math.max(.02, at - initial.delay)) }
               : { ...track, lane, delay: Math.min(MAX_START, at) };
-            return { other, candidate, anchor, blocked: overlaps(candidate, track) };
+            const moves = movingGroup ? groupPositions([...grouped], rowIds(), at - track.delay,
+              laneNumber(lane) - laneNumber(track.lane)) : undefined;
+            const issue = moves ? (raw < 0 || raw > MAX_START ? 'Départ hors limites' : issueFor(moves))
+              : overlaps(candidate, track) ? 'Chevauchement' : '';
+            return { other, candidate, anchor, issue, moves };
           };
           block.onpointermove = moved => {
             dragged ||= Math.abs(moved.clientX - event.clientX) >= 4 || (!hit && Math.abs(moved.clientY - event.clientY) >= 4);
             if (!dragged) return;
             const target = targetAt(moved);
-            if (!target) { clearDropGhost(); return; }
-            const { other, candidate, anchor, blocked } = target;
-            showDropGhost(other, seconds, laneNumber(candidate.lane), candidate.delay + hit * candidate.every, length, blocked ? 'Chevauchement' : '', anchor);
+            if (movingGroup || !target) clearDropGhost();
+            if (!target) {
+              if (movingGroup) showDropGhost(strip, seconds, rowNo, track.delay, length, 'Hors des pistes');
+              return;
+            }
+            const { other, candidate, anchor, issue, moves } = target;
+            showDropGhost(other, seconds, laneNumber(candidate.lane), candidate.delay + hit * candidate.every, length, issue, anchor);
+            if (moves) previewGroup(moves, track, seconds, issue);
           };
           const clear = () => {
             block.onpointermove = block.onpointerup = block.onpointercancel = block.onlostpointercapture = null;
@@ -1128,10 +1214,15 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
           block.onpointerup = up => {
             clear();
             if (armed && !dragged) { editAt(armed, grab / block.getBoundingClientRect().width); return; }
-            if (!dragged) return;
+            if (!dragged) { grouped.clear(); paintGroup(); return; }
             const target = targetAt(up);
             if (!target) { warning.textContent = 'Déposez le bloc sur une piste.'; return; }
-            if (target.blocked) { collision(); return; }
+            if (target.moves) {
+              if (target.issue) warning.textContent = target.issue + ' · groupe inchangé.';
+              else shiftGroup(target.moves, track);
+              return;
+            }
+            if (target.issue) { collision(); return; }
             const { lane, delay, every } = target.candidate;
             rememberEdit(track, initial, { lane, delay, every });
             Object.assign(track, { lane, delay, every });
@@ -1149,6 +1240,22 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
             return;
           }
           const step = event.shiftKey ? 0.1 : GRID;
+          if (event.target !== block) return;
+          if (!hit && (event.ctrlKey || event.metaKey) && event.key === ' ') {
+            event.preventDefault();
+            if (!event.repeat) toggleGroup(track);
+            return;
+          }
+          if (event.key === 'Escape' && grouped.size) {
+            event.preventDefault(); event.stopPropagation(); grouped.clear(); paintGroup(); return;
+          }
+          if (!hit && grouped.size > 1 && grouped.has(track) && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) {
+            event.preventDefault();
+            const delta = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0;
+            const vertical = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
+            shiftGroup(groupPositions([...grouped], rowIds(), delta, vertical), track);
+            return;
+          }
           const now = hit ? track.delay + track.every : track.delay;
           const initial = { lane: track.lane, delay: track.delay, every: track.every };
           if (event.key === 'ArrowRight') move(now + step);
@@ -1296,14 +1403,16 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
   delete dialog.dataset.timelineTrialPlayed;
 
   const inspector = el('section', { className: 'compo-inspector', ariaLabel: 'Inspecteur du compositeur' },
-    el('h3', {}, 'Inspecteur'), settings, el('details', {}, el('summary', {}, 'Affectation'), field('Joue à la place de', replaces)));
+    el('h3', {}, 'Inspecteur'), settings,
+    el('details', {}, el('summary', {}, 'Déplacement groupé'), el('p', { className: 'hint' }, groupHelp),
+      el('p', { className: 'hint' }, 'Tab parcourt les commandes. Sélectionnez les premiers blocs des répétitions. Ctrl + Z annule le déplacement entier.')), el('details', {}, el('summary', {}, 'Affectation'), field('Joue à la place de', replaces)));
   const timeline = el('div', { className: 'timeline' }, el('div', { className: 'timeline-top' }, el('span', {}, 'Pistes'), el('div', { className: 'timeline-timebar' }, ruler, seek)), lanes, el('div', { className: 'compo-playhead-rail', ariaHidden: 'true' }, marker, head));
   const toolbar = el('div', { className: 'timeline-actions', tabIndex: -1 },
     el('div', { className: 'compo-tools', role: 'group', ariaLabel: 'Lecture de la composition' }, play, reset),
     el('div', { className: 'compo-tools compo-edit-tools', role: 'group', ariaLabel: 'Outils de montage' }, add, duplicate, repeatFill, trimButton, fadeButton),
     el('div', { className: 'compo-tools timeline-zoom', role: 'group', ariaLabel: 'Zoom de la timeline' }, zoomOut, extent, zoomIn));
   const center = el('div', { className: 'compo-center' },
-    toolbar, el('div', { className: 'compo-scroll' }, timeline), el('footer', { className: 'compo-status' }, total, warning));
+    toolbar, el('div', { className: 'compo-scroll' }, timeline), el('footer', { className: 'compo-status' }, total, groupCount, warning));
   const work = el('div', { className: 'compo-work' });
   const initiallyCollapsed = matchMedia('(max-width: 860px)').matches;
   threeColumns(work, catalogue, center, inspector, {

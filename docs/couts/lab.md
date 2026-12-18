@@ -109,3 +109,7 @@ Deux builds Vite locaux contre 524615a6. Le module de recettes à la demande pas
 ## Syllabes (COMPOUI, 2026-12-18)
 
 Comparaison locale avec c1a80d08. Le module sound-editor passe de 182 266 à 184 296 octets, de 65 281 à 65 989 en gzip niveau 6 (+708). Jeu initial toujours à 455,6 ko gzip hors boot. Pour une syllabe seule en piste 0, la sérialisation JSON du tableau parts mesure 86 à 87 octets, hors enveloppe de composition et recettes. Deux sources au maximum à ajouter si absentes, réutilisées par identifiant. Aucun modèle dans le lecteur.
+
+## Déplacement groupé (COMPOUI, 2026-12-18)
+
+Build Vite local comparé à 43bc3f1a. Module sound-editor de 184 296 à 187 859 octets JS (+1 185 gzip niveau 6), feuille de style de 38 835 à 39 034 octets (+42 gzip). Jeu initial hors démarrage toujours à 455,6 ko gzip. Aucun champ dans les niveaux. La projection examine au plus huit blocs et leurs répétitions lors du geste, sans traitement permanent. Les fantômes des passages sont temporaires. Coût du geste sur PC modeste non mesuré.
