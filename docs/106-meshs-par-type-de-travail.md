@@ -38,3 +38,17 @@ clair que « Configuration », et l'atelier sur toute la hauteur de la page.
 
 Aucune posée : choix tranchés (Mouvement + En jeu plutôt qu'un seul nom pour tout ; onglet par mode
 gardé pendant la visite, pas d'un jour à l'autre). À revoir si greg préfère un autre découpage.
+
+## MESHS-4 : préparer les assemblages animés (greg, 2026-12-18 19 h 14)
+
+- **Séparer (P)** en Modélisation : les faces choisies (ou celles que ferment les points, les arêtes
+  choisis) deviennent un élément ; P ouvre aussitôt la pièce seule dans un onglet (« Rendre à
+  l'assemblage » la remet). Boutons « Séparer » et « Séparer › onglet » dans Outils. Tout choisir est
+  refusé (l'élément est déjà seul).
+- **Point de référence (pivot)** : l'outil « Pivot » de la vue sert aussi en Assemblage et en
+  Modélisation (Maj + G ; G reste Déplacer, sauf en Mouvement). Outils : « Pivot » + côté de la
+  boîte + « Placer » en Assemblage, « Pivot ici » (centre de la sélection) en Modélisation.
+- **Sélection au cercle (C)** en Modélisation et Apparence : un cercle suit le pointeur, glisser
+  ajoute ce qu'il couvre (Maj ou Ctrl : retire), la molette règle son rayon (Ctrl + molette : zoom),
+  Échap revient à Sélection. Seul ce qui est vu est pris (comme le rectangle, Rayons X pour tout).
+  La coupe en boucle passe sur **Ctrl + R** (et son bouton), C étant pris par le cercle.

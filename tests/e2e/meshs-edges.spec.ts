@@ -385,7 +385,7 @@ test('Meshs : coupe en boucle dans la vue — la boucle survolée, un clic coupe
   await page.locator('.editor-camera').getByRole('button', { name: 'Vue de face' }).press('Enter');
   await expect(status).toHaveAttribute('data-triangles', '12');
   await view.focus();
-  await page.keyboard.press('c');
+  await page.locator('[data-mesh-view-tool="loopcut"]').click();
   await expect(host).toHaveAttribute('data-mesh-tool', 'loopcut');
   await expect(page.locator('[data-mesh-view-tool="loopcut"]')).toHaveAttribute('aria-pressed', 'true');
   const rect = (await view.boundingBox())!;
@@ -565,7 +565,7 @@ test('Meshs : glisser une boucle choisie directement dans la vue — une étape,
   await page.locator('.editor-camera').getByRole('button', { name: 'Vue de face' }).press('Enter');
   await view.focus();
   // A loop around the middle (the loop cut tool, a click), chosen as edges.
-  await page.keyboard.press('c');
+  await page.locator('[data-mesh-view-tool="loopcut"]').click();
   const rect = (await view.boundingBox())!;
   const x = rect.x + rect.width / 2 + 3;
   const y = rect.y + rect.height / 2;
@@ -694,11 +694,11 @@ test('Meshs : Symétrie X — la coupe en boucle d’une arête qui traverse X =
   await page.locator('[data-edit-undo]').click();
   await expect(status).toHaveAttribute('data-triangles', String(triangles));
 
-  // In the view (C), Symétrie X on: the preview shows the image too; in the middle, its own image.
+  // In the view (Coupe en boucle), Symétrie X on: the preview shows the image too; in the middle, its own image.
   await showMeshControl(page, mirror);
   await mirror.click();
   await view.focus();
-  await page.keyboard.press('c');
+  await page.locator('[data-mesh-view-tool="loopcut"]').click();
   await expect(host).toHaveAttribute('data-mesh-tool', 'loopcut');
   const rect = (await view.boundingBox())!;
   const y = rect.y + rect.height / 2 - rect.height * 0.05;

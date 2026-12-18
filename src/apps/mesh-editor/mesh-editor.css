@@ -144,6 +144,9 @@ main.is-studio:has(> .studio-shell[data-meshes]) { padding-bottom: 0; }
 .mesh-view-input:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 .mesh-view[data-pipette="true"] .mesh-view-input { cursor: crosshair; }
 .mesh-select-box { position: absolute; border: 1px dashed #ffb648; background: #ffb64822; pointer-events: none; }
+/* « Sélection au cercle » (C): the circle under the pointer, its radius set by the wheel. */
+.mesh-select-circle { position: absolute; border: 1px dashed #ffb648; border-radius: 50%; background: #ffb64814; pointer-events: none; z-index: 2; }
+.mesh-view[data-mesh-tool="circle"] .mesh-view-input { cursor: none; }
 .mesh-knife-line { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .mesh-knife-line line, .mesh-knife-line polyline { fill: none; stroke: #ffb648; stroke-width: 2; stroke-dasharray: 6 4; stroke-linejoin: round; }
 .mesh-knife-line circle { fill: none; stroke: #ffe14a; stroke-width: 2; }

@@ -45,6 +45,32 @@ describe('atelier Meshs : modèle d’édition', () => {
     expect(triangleCount(model.activeMesh!)).toBe(12);
   });
 
+  test('Séparer (P) : des points choisis séparent les faces qu’ils ferment ; tout choisir est refusé ; le pivot se place sur la sélection', () => {
+    const model = editor();
+    model.addPrimitive('box');
+    model.setMode('model');
+    const id = model.selection.active!;
+    model.setElement('vertex');
+    const mesh = model.activeMesh!;
+    const face = mesh.faces.find(item => item.id === top(model))!;
+    model.selectElements(id, [], [...face.verts]);
+    const made = model.separate();
+    expect(made).toBeDefined();
+    expect(model.asset.nodes).toHaveLength(2);
+    expect(model.selection.active).toBe(made);
+    expect(model.activeMesh!.faces).toHaveLength(1);
+    // The whole element chosen: nothing to cut off.
+    model.selectAll();
+    expect(model.separate()).toBeUndefined();
+    expect(model.asset.nodes).toHaveLength(2);
+    // Its reference point at the centre of what is chosen, the element not moved.
+    model.setElement('face');
+    const before = nodesBounds(model.asset, [made!])!;
+    expect(model.placePivot(made, 'selection')).toBe(true);
+    expect(model.pivotCenter()![1]).toBeCloseTo(0.4, 6);
+    expect(nodesBounds(model.asset, [made!])!.min[1]).toBeCloseTo(before.min[1], 6);
+  });
+
   test('un glissement (même clé) ne fait qu’une étape d’annulation', () => {
     const model = editor();
     model.addPrimitive('box');

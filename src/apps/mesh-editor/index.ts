@@ -149,7 +149,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
   });
   let leased: ReturnType<typeof startSession> | undefined;
   // The bar over the top of the view: the view's settings; the tools of the mode go to the left column.
-  const topBar = mountTopBar(model, viewport);
+  const topBar = mountTopBar(model, viewport, { separateToTab: () => separateToTab() });
   view.append(topBar.element);
   const inspector = mountInspector(model, { measured: () => viewport.scene.measured, publish: () => void publish(), save: () => void save() });
   const left = mountLibrary(model, library, {
@@ -347,6 +347,12 @@ export function mountMeshEditor(lab: MeshEditorHost) {
       model.open(record.asset);
       return `« ${record.asset.label} » ouvert (révision ${record.asset.revision}).`;
     });
+  }
+
+  /** « Séparer › onglet » (P): the choice becomes an element, then that piece opens in its own tab. */
+  function separateToTab() {
+    const made = model.separate();
+    if (made) void editPiece(made);
   }
 
   /** ✎ in « Éléments »: a reference opens its asset; a mesh of an assembly, a piece tab. */
@@ -616,7 +622,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     else if (event.altKey && key === 'z') topBar.press('xray');
     else if (ctrl || event.altKey) handled = false;
     else if (key === 'delete' || key === 'backspace') { if (model.mode === 'assemble') model.remove(); else model.deleteElements(); }
-    else if (key === 'escape') { if (!viewport.cancel()) model.select([]); }
+    else if (key === 'escape') { if (viewport.tools.tool === 'circle') viewport.tools.setTool('select'); else if (!viewport.cancel()) model.select([]); }
     else if (key === 'enter' && viewport.finish()) { /* the knife's line cut */ }
     else if (key === '/') topBar.press('isolate');
     else if (key === 'f') viewport.frame();
@@ -627,16 +633,19 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     else if (key === 'b' && model.mode === 'paint') viewport.tools.setTool('brush');
     else if (key === 'k' && model.mode === 'paint') viewport.tools.setTool('fill');
     else if (key === 'k' && model.mode === 'model') viewport.tools.setTool('knife');
-    else if (key === 'c' && model.mode === 'model') viewport.tools.setTool('loopcut');
+    // C: the selection circle, as in the usual modellers (« Coupe en boucle » stays on Ctrl + R).
+    else if (key === 'c' && (model.mode === 'model' || model.mode === 'paint')) viewport.tools.setTool(viewport.tools.tool === 'circle' ? 'select' : 'circle');
     else if (key === 'i' && model.mode === 'paint') viewport.tools.setTool('pipette');
     else if (key === 'h' && event.altKey) model.revealFaces();
     else if (key === 'h' && event.shiftKey && model.mode !== 'assemble') model.hideFaces();
     else if (key === 'h') viewport.tools.setTool('view');
     else if (key === 'v') viewport.tools.setTool('select');
-    else if (key === 'g') viewport.tools.setTool(model.mode === 'configure' ? 'pivot' : 'move');
+    else if (key === 'g') viewport.tools.setTool(model.mode === 'configure' || event.shiftKey ? 'pivot' : 'move');
     else if (key === 'r') viewport.tools.setTool('rotate');
     else if (key === 's') viewport.tools.setTool('scale');
     else if (key === 'p' && model.mode === 'paint') model.paint('selection');
+    // P in Modélisation: the choice becomes an element, opened in a tab of its own (docs/106).
+    else if (key === 'p' && model.mode === 'model') separateToTab();
     else if (key === 'j' && model.mode === 'model') model.connectVertices();
     // Tab: Point → Arête → Face (edges only in Modélisation).
     else if (key === 'tab') model.setElement(model.mode === 'model' ? ({ vertex: 'edge', edge: 'face', face: 'vertex' } as const)[model.element] : model.element === 'face' ? 'vertex' : 'face');
