@@ -49,3 +49,18 @@ test('graphe · tirer d’un objet à un autre : fil « tant que » ou réaction
   await free.locator('[data-connect-wire="in"]').click();
   await expect(graph.locator('[data-mixed-line="rule:free-door/in"]')).toBeVisible();
 });
+
+test('graphe · une capacité glissée dans le graphe crée sa réaction, fiche à droite (AUTO-4d)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openTestRoom(page, fixtureRoom('salles/reactions'), { atelier: 'automatiser', start: 'sandbox' });
+  await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
+  await page.locator('[data-auto-view="mixed"]').click();
+  await page.locator('[data-left-tab="abilities"]').click();
+  const chip = page.locator('[data-auto-abilities] [data-ability-general="level-starts"]');
+  await expect(chip).toBeVisible();
+  await chip.dragTo(page.locator('[data-logic-graph]'));
+  const slot = page.locator('.studio-right .auto-reaction-slot');
+  await expect(slot).toBeVisible();
+  await expect(slot.locator('[data-rx-card]')).toContainText('le niveau commence');
+  await expect(page.locator('[data-auto-view="mixed"]')).toHaveAttribute('aria-selected', 'true');
+});
