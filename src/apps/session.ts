@@ -1,3 +1,4 @@
+import { HeadMotor, robotPoseSound } from '../audio/robot-mechanics';
 import { actionSoundEvent, resolvedActionSound } from '../audio/action-sounds';
 import { DoorMotion, doorSeconds } from '../rendering/door-motion';
 import { trackSpeeds } from '../audio/track-motors';
@@ -1243,7 +1244,18 @@ export function startSession(
   }
   /** The start capsule was asked to open by itself (lot BUGS-1): once per level. */
   let capsuleAutoOpened = false;
+  const headMotor = new HeadMotor();
+  let mechanicalCount = 0;
+  function playRobotMechanic(sound: Parameters<typeof sounds.robotMechanic>[0], rate?: number) {
+    const played = sounds.robotMechanic(sound, rate);
+    if (played) expose('robotMechanics', `${++mechanicalCount}:${sound}`);
+    return played;
+  }
   function tickSimulation(seconds: number) {
+    sounds.prepareRobotMechanics();
+    const beforeMode = world.body.mode;
+    const beforeNeck = world.body.head;
+    const beforeYaw = world.body.aim[0];
     // The start capsule opens by itself at the first tick the level plays, the robot's boot over
     // (lot BUGS-1, greg 2026-12-16): no click to wait for, its door ends its move in the game's view.
     if (!capsuleAutoOpened && world.capsules.starting === 'closed') {
@@ -1315,7 +1327,10 @@ export function startSession(
       }
       const acted = 'entity' in action ? entityById.get(action.entity) : undefined;
       const soundEvent = actionSoundEvent(action, result, acted);
-      if (soundEvent && sounds.play(resolvedActionSound(world.room, soundEvent))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
+      // Leave custom or explicitly muted jumps alone. The older built-in cue is the decoding fallback.
+      const mechanicalJump = action.type === 'jump' && result === true && !world.room.settings?.actionSounds?.jump
+        && playRobotMechanic('jump', 0.96 + 0.20 * (action.power ?? 0));
+      if (!mechanicalJump && soundEvent && sounds.play(resolvedActionSound(world.room, soundEvent))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
       react(reactionForAction(action, result, acted?.mechanism?.type));
       // A refusal for want of a capability explains itself; any action that works clears it.
       const needs: CapabilityId | undefined = action.type === 'lamp' ? 'lamp' : action.type === 'jump' ? 'jump'
@@ -1342,6 +1357,10 @@ export function startSession(
         if (floppy) note(diskNote(world.room.id, floppy));
       }
     });
+    const poseSound = robotPoseSound(beforeMode, world.body.mode, world.body.head - beforeNeck);
+    if (poseSound) playRobotMechanic(poseSound);
+    if (beforeMode !== world.body.mode) headMotor.reset();
+    else if (headMotor.step(world.body.aim[0] - beforeYaw, seconds)) playRobotMechanic('turn');
     // Sounds and moods the animations asked for during this tick (presentation only).
     const animation = world.animation;
     if (animation?.cues.length) {
@@ -1537,6 +1556,8 @@ export function startSession(
     const tracked = running && world.body.mode !== 'humanoid';
     const [leftTrack, rightTrack] = tracked ? trackSpeeds(world.motion.wheel, world.motion.turn) : [0, 0];
     sounds.motors(leftTrack, rightTrack, tracked && world.motion.boost);
+    if (sounds.robotMechanicsReady) expose('robotMechanicsReady', 'true');
+    if (running) expose('recordedTrackMotor', sounds.recordedTrackMotorActive ? 'true' : 'false');
     expose('motors', `${sounds.motorGains[0].toFixed(2)},${sounds.motorGains[1].toFixed(2)}`);
     expose('rolling', sounds.rollingKind ?? 'none');
     expose('rollingSound', sounds.rollingSound ?? 'none');
