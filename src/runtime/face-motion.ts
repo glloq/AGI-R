@@ -12,6 +12,11 @@ export interface FaceFrame {
   readonly pose: Pose;
   /** Marks and symbols with their opacity (the old one fades out while the new one fades in). */
   readonly marks: readonly { readonly mark: Mark; readonly alpha: number; readonly symbol: boolean }[];
+  /**
+   * The expressions shown, with their weight (the old one fades out while the new one fades in):
+   * painters that pose more than the 16 numbers, such as the cast's moustaches (lot IA-5), read it.
+   */
+  readonly faces?: readonly { readonly face: FaceId; readonly alpha: number }[];
 }
 
 const step = (seconds: number) => Math.floor(seconds * FACE_RATE);
@@ -104,15 +109,17 @@ export class FaceMotion {
     }
     const fade = smooth(clamp01((time - this.markStart) / this.slide));
     const marks: { mark: Mark; alpha: number; symbol: boolean }[] = [];
+    const faces: { face: FaceId; alpha: number }[] = [];
     const add = (face: FaceId | undefined, alpha: number) => {
       const spec = face && facePoses[face];
       if (!spec || alpha <= 0.01) return;
+      faces.push({ face: face!, alpha });
       if (spec.mark) marks.push({ mark: spec.mark, alpha, symbol: false });
       if (spec.symbol) marks.push({ mark: spec.symbol, alpha, symbol: true });
     };
     if (fade < 1) add(this.former, 1 - fade);
     add(this.expression, fade);
-    return { pose: pose as unknown as Pose, marks };
+    return { pose: pose as unknown as Pose, marks, faces };
   }
 
   private pose(seconds: number) {
