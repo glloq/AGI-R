@@ -61,7 +61,7 @@ describe('outil Pièces : cloisons et escaliers (note 22)', () => {
   it('un escalier vers l’étage du dessus, refusé sans étage ou hors d’une pièce', () => {
     const plan = singleRoomPlan(6, 5, 2.6);
     const room = plan.rooms[0]!;
-    expect(addStairs(plan, 0, plan, room.x + 1, room.z + 2)).toEqual({ reason: 'Escalier : ajoutez d’abord un étage au-dessus (plan 2D, « Ajouter un étage »).' });
+    expect(addStairs(plan, 0, plan, room.x + 1, room.z + 2)).toEqual({ reason: 'Escalier : ajoutez d’abord un étage au-dessus (bouton « ＋ Étage » en haut de l’outil).' });
     const up = floorPlanSchema.parse({ ...plan, storeys: [{ label: 'Rez' }, { label: 'Étage' }], rooms: [...plan.rooms, { ...room, id: 'haut', storey: 1 }] });
     const made = addStairs(up, 0, storeyPlan(up, 0), room.x + 1, room.z + 2.5);
     expect('plan' in made && made.plan.stairs).toHaveLength(1);
