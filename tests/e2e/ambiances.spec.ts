@@ -18,7 +18,16 @@ test('Ambiances sonores : un clic sur un modèle pose un son continu, listé ave
   await expect(side.locator('[data-equipment-title]')).toHaveText('Ambiances sonores de la salle (1)');
   await expect(side.locator('[data-equipment-item]')).toContainText('Ambiance : Salle de serveurs');
   await expect(side.locator('[data-equipment-item]')).toContainText('Portée 6 m · volume 60 %');
-  // Not a speaker: the speakers' list stays as it was.
+  // Chosen at once: the inspector sets its sound, volume and reach, no announcement nor mesh.
+  const panel = page.locator('[data-panel="right"]');
+  await expect(panel.locator('[data-ambience-kind]')).toHaveValue('serveurs');
+  await expect(panel.locator('[data-mesh-config]')).toBeHidden();
+  await expect(panel.getByText('Message (sous-titre)')).toHaveCount(0);
+  await panel.locator('[data-ambience-kind]').selectOption('eau');
+  await panel.locator('[data-ambience-reach]').fill('9');
+  await panel.locator('[data-ambience-reach]').press('Enter');
+  await expect(side.locator('[data-equipment-item]')).toContainText('Portée 9 m');
+    // Not a speaker: the speakers' list stays as it was.
   await left.locator('[data-route-equipment="speaker"]').click();
   await expect(side.locator('[data-equipment-item]', { hasText: 'Salle de serveurs' })).toHaveCount(0);
 });

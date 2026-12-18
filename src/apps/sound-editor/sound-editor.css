@@ -416,3 +416,13 @@
 .timeline-folded .timeline-lane { grid-area: 1 / 1; border-top: 0; pointer-events: none; }
 .timeline-folded .timeline-lane + .timeline-lane .timeline-strip { background: transparent; }
 .timeline-folded .timeline-block { pointer-events: auto; }
+/* Note 69: R-01's noises and the system's, one compact line each (name, choice, play). */
+.material-robot { display: block; }
+.material-robot > summary { display: flex; align-items: baseline; gap: 6px; cursor: pointer; }
+.material-robot > summary .sound-source-type { margin-left: auto; }
+.material-robot .sound-action-setting { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 4px; margin-top: 4px; }
+.material-robot .sound-action-setting label { display: grid; gap: 1px; min-width: 0; margin: 0; font-size: .84rem; }
+.material-robot .sound-action-setting select { min-width: 0; font-size: .82rem; }
+.material-robot .sound-action-setting button { padding: 2px 6px; font-size: 0; }
+.material-robot .sound-action-setting button svg { width: 14px; height: 14px; }
+.material-robot-rows { margin-bottom: 6px; }
