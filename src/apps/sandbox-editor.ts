@@ -13,7 +13,7 @@ import { ports, type Entity, type Room } from '../content/room';
 import { fitPhysics } from '../content/physics-materials';
 import { roomSchema } from '../content/room-migrations';
 import { createPiece, isAmbiencePoint } from '../content/pieces';
-import { entityKind, inspectorProfile, isConstruction, materialRefusal } from '../content/inspector-profile';
+import { entityKind, foldKind, inspectorProfile, isConstruction, materialRefusal } from '../content/inspector-profile';
 import { entityConnections, signalName } from '../content/connections';
 import { applyFloorPlan, isPlanDoorLeaf, planWithMovedDoors, structureChange } from '../content/floor-plan';
 import { icon, iconSvg } from './icons';
@@ -83,25 +83,39 @@ const topBarMarkup = `
 const metres = (value: number) => String(Number(value.toFixed(3))).replace('.', ',');
 
 /**
- * Folded or open sections marked `data-remember` keep their state in this browser (a viewer
- * convenience: never required, and silently ignored where storage is unavailable).
+ * Folded or open sections marked `data-remember` keep their state in this browser, by kind of
+ * object (norme d'usage, docs/103 : a wall keeps its own folds, a screen its own). A viewer
+ * convenience: never required, and silently ignored where storage is unavailable.
  */
-function rememberFolds(root: HTMLElement) {
+const foldKey = (fold: HTMLDetailsElement, kind: string) => `agi-r.inspector.${fold.dataset.remember}.${kind}`;
+function rememberFolds(root: HTMLElement, kind: () => string) {
   for (const fold of root.querySelectorAll<HTMLDetailsElement>('details[data-remember]')) {
-    const key = `agi-r.inspector.${fold.dataset.remember}`;
-    try {
-      const saved = localStorage.getItem(key);
-      if (saved !== null) fold.open = saved === 'open';
-    } catch {
-      // Private window or blocked storage: the default state stays.
-    }
+    fold.dataset.defaultOpen = String(fold.open);
     fold.addEventListener('toggle', () => {
+      // A fold set by `applyFolds` (its toggle event comes later) is not the author's choice.
+      if (fold.dataset.applied === String(fold.open)) return;
+      fold.dataset.applied = String(fold.open);
       try {
-        localStorage.setItem(key, fold.open ? 'open' : 'closed');
+        localStorage.setItem(foldKey(fold, kind()), fold.open ? 'open' : 'closed');
       } catch {
         // Not remembered: nothing else depends on it.
       }
     });
+  }
+  // The first selection shown (`showSections`) applies the folds of its kind.
+}
+/** The folds of one kind of object: as the author left them, or their default. */
+function applyFolds(root: HTMLElement, kind: string) {
+  for (const fold of root.querySelectorAll<HTMLDetailsElement>('details[data-remember]')) {
+    let open = fold.dataset.defaultOpen === 'true';
+    try {
+      const saved = localStorage.getItem(foldKey(fold, kind));
+      if (saved !== null) open = saved === 'open';
+    } catch {
+      // Private window or blocked storage: the default state stays.
+    }
+    fold.dataset.applied = String(open);
+    if (fold.open !== open) fold.open = open;
   }
 }
 
@@ -190,7 +204,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   assemblyPanel.hidden = true;
   q<HTMLElement>('[data-entity-kind]').before(assemblyPanel);
   const transformSummary = q<HTMLElement>('[data-transform-summary]');
-  rememberFolds(panel);
+  rememberFolds(panel, () => foldKind(entity()));
   let textures: Choice[] = [];
   const fields = mountEntityFields(form, () => textures, () => (draft?.entities ?? [])
     .filter(entity => entity.mechanism?.type === 'light').map(entity => ({ id: entity.id, label: entity.label })));
@@ -515,7 +529,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   /** Refuses a move of the selection when part of it is blocked, and says why. */
   const blocked = () => {
     const item = group().find(immovable);
-    if (item) message.textContent = isFixed(item) ? `« ${item.label} » appartient au plan d’étage : déplacez-le dans « Plan d’étage… ».` : `« ${item.label} » est bloqué : « Bloquer le déplacement » le libère.`;
+    if (item) message.textContent = isFixed(item) ? `« ${item.label} » appartient au plan d’étage : déplacez-le avec l’outil « Pièces ».` : `« ${item.label} » est bloqué : « Bloquer le déplacement » le libère.`;
     return Boolean(item);
   };
   const locked = new Set<string>();
@@ -695,6 +709,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
    */
   function showSections(current: Entity | undefined) {
     const profile = current ? inspectorProfile(current) : undefined;
+    const kindOfFolds = foldKind(current);
+    if (panel.dataset.foldKind !== kindOfFolds) {
+      panel.dataset.foldKind = kindOfFolds;
+      applyFolds(panel, kindOfFolds);
+    }
     const appearance = q<HTMLElement>('[data-appearance]');
     q<HTMLElement>('[data-color-label]').hidden = !profile?.color;
     // Why there is no textured material: a tooltip on the section title, not a paragraph.

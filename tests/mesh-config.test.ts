@@ -84,7 +84,7 @@ test('la validation refuse les réglages sans objet', () => {
   const room = roomSchema.parse(campaignRooms[0]);
   const prop: Entity = { id: 'p', label: 'P', position: [0, 0.2, 0], size: [0.4, 0.4, 0.4], color: '#888888', solid: false };
   const check = (entity: Entity) => issues({ ...room, entities: [...room.entities, entity] });
-  expect(check({ ...prop, mesh: { robot: false } })).toContain('entities.' + room.entities.length + '.mesh : Config Mesh : les réglages de collision ne valent que pour un objet solide.');
+  expect(check({ ...prop, mesh: { robot: false } })).toContain('entities.' + room.entities.length + '.mesh : Physique et collisions : les réglages de collision ne valent que pour un objet solide.');
   expect(check({ ...prop, solid: true, mesh: { lod: 'precise' } }).length).toBeGreaterThan(0);
   expect(check({ ...prop, solid: true, mesh: { hidden: true, camera: false, optics: false, receiveShadow: false } })).toEqual([]);
 });
