@@ -537,7 +537,7 @@ const mopBucket: Builder = ({ body }, { size: [w, h, d], color }) => {
   body.tube(foot, [-w / 2 + 2 * stick, h / 2 - stick, -0.5 * d + 2 * stick], stick, 6, blue);
 };
 
-/** Cleaning cart: frame with three shelves, push handle, a rigid bin hooked on the side, bottles and a bucket. */
+/** Cleaning cart: frame with three shelves, push handle, a rigid bin hooked on the side (lot HABILLAGE-2: bottles and cans are `dressed-cleaning-cart`). */
 const cleaningCart: Builder = ({ body }, { size, color }) => {
   const c = shades(color);
   const [w, h, d] = size;
@@ -556,14 +556,7 @@ const cleaningCart: Builder = ({ body }, { size, color }) => {
   put(body, [-0.5, -0.12], [0.8, 0.84], [-0.39, 0.39], bin.dark);
   flatQuad(body, -0.31 * w, 0, y0 + 0.84 * h + skin, 0.15 * w, 0.31 * d, 0, black);
   for (const y of [0.3, 0.7] as const) put(body, [-0.16, -0.085], [y, y + 0.03], [-0.04, 0.04], darkSteel);
-  // Two spray bottles on the middle shelf, a bucket on the bottom one.
-  for (const [x, tint] of [[0.08, blue], [0.22, green]] as const) {
-    const s = Math.min(0.03 * w, 0.1 * d);
-    body.prism([x * w, 0, 0.1 * d], 1, y0 + 0.66 * h, y0 + 0.8 * h, s, 6, tint);
-    body.box([x * w + 0.4 * s, y0 + 0.83 * h, 0.1 * d], [1.6 * s, 0.06 * h, s], white);
-  }
-  const pail = Math.min(0.12 * w, 0.35 * d);
-  body.prism([0.2 * w, 0, 0], 1, y0 + 0.14 * h, y0 + 0.32 * h, 0.85 * pail, 8, alarm, pail);
+
 };
 
 /** Stepladder: A frame with three treads at the front, rear legs, top cap and two spreaders. */

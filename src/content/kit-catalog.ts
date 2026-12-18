@@ -424,7 +424,7 @@ const kitAssetLabels = {
   'nft-table': { label: 'Table NFT à gouttières', size: [2.4, 1, 1.2], category: 'décor' },
   'dwc-raft-bed': { label: 'Bassin à radeaux flottants', size: [2, 0.5, 1], category: 'décor' },
   'aeroponic-tower': { label: 'Tour aéroponique', size: [0.6, 1.8, 0.6], category: 'décor' },
-  'ebb-flow-table': { label: 'Table à marée', size: [1.6, 0.9, 1], category: 'décor' },
+  'ebb-flow-table': { label: 'Table à marée', size: [1.6, 0.72, 1], category: 'décor' },
   'germination-cabinet': { label: 'Armoire de germination', size: [0.8, 1.8, 0.6], category: 'mécanisme' },
   'rockwool-pallet': { label: 'Palette de laine de roche', size: [1.2, 1, 0.8], category: 'décor' },
   'ph-meter': { label: 'Testeur de pH de poche', size: [0.05, 0.2, 0.03], category: 'décor' },

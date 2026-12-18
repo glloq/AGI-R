@@ -112,31 +112,26 @@ const aeroponicTower: Builder = ({ body }, { size, color }) => {
   }
 };
 
-/** Ebb-and-flow table: flooding tray on legs with a water film, six potted plants, reservoir and pipes below. */
+/** Ebb-and-flow table: flooding tray on legs with a water film, reservoir and pipes below (lot HABILLAGE-2: the potted plants are `dressed-ebb-flow-table`). */
 const ebbFlowTable: Builder = ({ body }, { size, color }) => {
   const [w, h, d] = size;
   const c = shades(color);
   const put = fitted(size);
   const y0 = -h / 2;
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(body, mirrored(sx, 0.44, 0.48), [0, 0.7], mirrored(sz, 0.4, 0.46), galv);
-  put(body, [-0.5, 0.5], [0.7, 0.74], [-0.5, 0.5], c.base);
+  // The tray's rim is the top of the box (the plants once stood above it).
+  const k = 1 / 0.8;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(body, mirrored(sx, 0.44, 0.48), [0, 0.7 * k], mirrored(sz, 0.4, 0.46), galv);
+  put(body, [-0.5, 0.5], [0.7 * k, 0.74 * k], [-0.5, 0.5], c.base);
   for (const s of [-1, 1]) {
-    put(body, [-0.5, 0.5], [0.74, 0.8], mirrored(s, 0.48, 0.5), c.base);
-    put(body, mirrored(s, 0.48, 0.5), [0.74, 0.8], [-0.48, 0.48], c.base);
+    put(body, [-0.5, 0.5], [0.74 * k, 1], mirrored(s, 0.48, 0.5), c.base);
+    put(body, mirrored(s, 0.48, 0.5), [0.74 * k, 1], [-0.48, 0.48], c.base);
   }
-  const yf = y0 + 0.74 * h;
+  const yf = y0 + 0.74 * k * h;
   body.face([0, yf + skin, 0], [0.96 * w, 0, 0.96 * d], 1, 1, water);
-  put(body, [-0.3, 0.3], [0, 0.3], [-0.35, 0.35], darkSteel);
-  put(body, [-0.28, 0.28], [0.3, 0.32], [-0.33, 0.33], c.dark);
+  put(body, [-0.3, 0.3], [0, 0.3 * k], [-0.35, 0.35], darkSteel);
+  put(body, [-0.28, 0.28], [0.3 * k, 0.32 * k], [-0.33, 0.33], c.dark);
   const half = Math.min(0.015, 0.02 * w, 0.03 * d);
-  for (const x of [-0.15, 0.15]) rod(body, [x * w, y0 + 0.32 * h - half, 0], [x * w, yf - 0.02 * h, 0], half, black);
-  const ps = Math.min(0.14, 0.1 * w, 0.16 * d);
-  const ph = Math.min(0.14, 0.12 * h);
-  const fh = Math.min(0.16, 0.13 * h);
-  for (const x of [-0.3, 0, 0.3]) for (const z of [-0.22, 0.22]) {
-    body.frustum([x * w, yf + ph / 2, z * d], [0.8 * ps, ph, 0.8 * ps], [ps, ps], black);
-    mound(body, x * w, z * d, yf + ph, 1.3 * ps, fh);
-  }
+  for (const x of [-0.15, 0.15]) rod(body, [x * w, y0 + 0.32 * k * h - half, 0], [x * w, yf - 0.02 * k * h, 0], half, black);
 };
 
 /** Germination cabinet: open steel carcass behind a frame-only door, four trays of sprouts, LED strips that light, humidity display. */
