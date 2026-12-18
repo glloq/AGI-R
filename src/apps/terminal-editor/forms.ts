@@ -311,7 +311,7 @@ export function blankResponse(taken: readonly { id: string }[], base = 'reponse'
 
 /**
  * « Et faire dans la salle… » (docs/48 § 6.6, U6): one choice writes the request, the reaction of
- * Automatiser that acts and confirms, and the wait of this response. Offered while the response
+ * Orchestrer that acts and confirms, and the wait of this response. Offered while the response
  * waits for nothing (one confirmation per response).
  */
 function recipeField(context: FormContext, response: TerminalResponse, key: string): Node[] {
@@ -319,7 +319,7 @@ function recipeField(context: FormContext, response: TerminalResponse, key: stri
   if (!context.recipe || response.await || !recipes.length) return [];
   const pick = choice([['', '— choisir un objet et un ordre —'], ...recipes.map(item => [item.value, item.label] as const)], '', value => { if (value) context.recipe!(key, value); }, 'Et faire dans la salle', `${key}.recipe`);
   pick.dataset.termRecipe = key;
-  return [field('Et faire dans la salle…', pick), h('p', { className: 'term-note', textContent: 'Écrit la demande, la réaction d’Automatiser qui agit puis confirme, et l’attente de la confirmation (groupe « Terminal du niveau » dans Automatiser).' })];
+  return [field('Et faire dans la salle…', pick), h('p', { className: 'term-note', textContent: 'Écrit la demande, la réaction d’Orchestrer qui agit puis confirme, et l’attente de la confirmation (groupe « Terminal du niveau » dans Orchestrer).' })];
 }
 
 /** A list of responses, each folded under a line that reads it back. */

@@ -8,7 +8,7 @@ import { roomSchema } from '../../../src/content/room-migrations';
  * North-west, the maintenance console (an AGI-R console with a program): commands, HELP that grows
  * with the floppy, a secret command written on the west poster, answers that depend on the door,
  * progressive hints, a dialogue with choices and faces. North-east, the maintenance door: only
- * Automatiser moves it — the console sends a request, a reaction checks the authorisation, opens
+ * Orchestrer moves it — the console sends a request, a reaction checks the authorisation, opens
  * the door, then confirms; the console says « open » only on that confirmation. Centre, a plate
  * the console notices even when nobody uses it. One terminal per level (docs/48 § 8): the console
  * is the level's terminal.

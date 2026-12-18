@@ -1,7 +1,7 @@
 /**
  * Speakers, cameras, objects and sockets in the rail of « Tracés » (lots CO-7 to CO-9, docs/67; greg 2026-12-10:
  * the families to come share the rail). Their models add the object as the catalogue does; the
- * list shows each one in the room, how it is tied to the logic, and opens « Automatiser » on it.
+ * list shows each one in the room, how it is tied to the logic, and opens « Orchestrer » on it.
  */
 import { EQUIPMENT, equipmentOf, equipmentTie, type EquipmentFamily } from '../content/equipment';
 
@@ -13,7 +13,7 @@ export interface EquipmentHost {
   dragEnd?(): void;
   /** Chooses an object of the room in the view and the inspector. */
   select?(id: string): void;
-  /** Chooses it, then starts a reaction in « Automatiser »: what commands it, or what it commands. */
+  /** Chooses it, then starts a reaction in « Orchestrer »: what commands it, or what it commands. */
   automate?(id: string, next: 'do' | 'when'): void;
 }
 
@@ -52,7 +52,7 @@ ${family === 'light' ? `
       <section class="route-list"><h4 data-equipment-title>${spec.name} de la salle (${items.length})</h4><ul>${items.length ? items.map(item => `<li class="route-equipment-item">
         <button type="button" class="route-item" data-equipment-item="${item.id}" title="Choisir « ${escape(item.label)} » dans la vue">
           <span class="route-item-name">${escape(item.label)}${item.detail ? `<small>${escape(item.detail)}</small>` : ''}${item.pair ? `<small data-equipment-pair${item.lonely ? ' data-warn' : ''}>${escape(item.pair)}</small>` : ''}${item.tags?.length ? `<small data-equipment-tags>${item.tags.join(' · ')}</small>` : ''}${item.kind === 'item' || !spec.next ? '' : `<small data-equipment-tie${item.wires + item.reactions ? '' : ' data-warn'}>${equipmentTie(item, family)}</small>`}</span></button>
-        ${spec.next ? `<button type="button" class="route-equipment-automate" data-equipment-automate="${item.id}" title="${spec.next === 'do' ? 'Ouvrir « Automatiser » : ce qui le déclenche' : 'Ouvrir « Automatiser » : ce qu’il déclenche'}">⚡</button>` : ''}</li>`).join('')
+        ${spec.next ? `<button type="button" class="route-equipment-automate" data-equipment-automate="${item.id}" title="${spec.next === 'do' ? 'Ouvrir « Orchestrer » : ce qui le déclenche' : 'Ouvrir « Orchestrer » : ce qu’il déclenche'}">⚡</button>` : ''}</li>`).join('')
         : `<li class="route-empty">Aucun encore : ajoutez un modèle ci-dessus.</li>`}</ul></section>`;
     // The posters already in the game (greg 2026-12-10), loaded only once the list is opened.
     const library = element.querySelector<HTMLDetailsElement>('[data-equipment-posters]');

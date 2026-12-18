@@ -52,7 +52,7 @@ describe('édition des terminaux (page « Terminaux » du Lab)', () => {
     expect(moved.terminalScenarios!.every(scenario => scenario.terminal === 'maintenance')).toBe(true);
     expect(() => moveProgram(moved, 'maintenance', 'nowhere')).toThrow();
     // A file replaces the level's program (id and object kept): still one terminal.
-    // Without the program, the Automatiser reactions that named it go too (the schema refuses them otherwise).
+    // Without the program, the Orchestrer reactions that named it go too (the schema refuses them otherwise).
     const empty = { ...removeProgram(withTerminal, 'maintenance'), reactions: [] };
     const riddle = addProgram(empty, 'riddle', 'spare');
     valid(riddle.room);

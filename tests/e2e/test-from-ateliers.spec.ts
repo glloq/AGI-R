@@ -1,10 +1,10 @@
 // « Tester » depuis un atelier : le jeu occupe la fenêtre. « Terminaux » et « Meshs » s'effacent pendant le test et
-// revient avec « Éditer » ; « Animer » et « Automatiser » replient leur panneau (outils de test à déplier).
+// revient avec « Éditer » ; « Animer » et « Orchestrer » replient leur panneau (outils de test à déplier).
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, openTestRoom } from './helpers';
 
 for (const [width, height] of [[1440, 900], [1366, 768]] as const) {
-  test(`« Tester » depuis Animer, Automatiser et Terminaux en ${width} × ${height} : le jeu prend la place, l'atelier revient avec « Éditer »`, async ({ page }) => {
+  test(`« Tester » depuis Animer, Orchestrer et Terminaux en ${width} × ${height} : le jeu prend la place, l'atelier revient avec « Éditer »`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await openTestRoom(page, fixtureRoom('salles/terminals'), { start: 'sandbox' });
     const canvas = page.locator('canvas[data-robot-model]');
@@ -20,7 +20,7 @@ for (const [width, height] of [[1440, 900], [1366, 768]] as const) {
     };
 
     const docks: Record<string, [string, string]> = { ZIA: ['[data-term-dock]', 'data-terminals'], Meshs: ['[data-mesh-dock]', 'data-meshes'] };
-    for (const [name, fold] of [['Animer', '[data-anim-collapse]'], ['Automatiser', '[data-auto-collapse]'], ['ZIA', ''], ['Meshs', '']] as const) {
+    for (const [name, fold] of [['Animer', '[data-anim-collapse]'], ['Orchestrer', '[data-auto-collapse]'], ['ZIA', ''], ['Meshs', '']] as const) {
       await ateliers.getByRole('button', { name }).click();
       await expect(ateliers.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
       await file.getByRole('button', { name: 'Tester' }).click();

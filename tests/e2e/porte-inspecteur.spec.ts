@@ -18,10 +18,10 @@ test('porte du plan : tous ses réglages dans l’inspecteur, qu’on clique le 
   const auto = page.locator('[data-inspector-door="porte-reunion"] [data-inspector-door-auto]');
   await expect(auto).toBeVisible();
 
-  // A door commanded in « Automatiser » stays, and says why.
+  // A door commanded in « Orchestrer » stays, and says why.
   await selectEntity(page, 'plan-door-porte-reserve');
   await page.locator('[data-inspector-door="porte-reserve"] [data-inspector-door-remove]').click();
-  await expect(page.getByText('Cette porte est commandée dans « Automatiser »').first()).toBeVisible();
+  await expect(page.getByText('Cette porte est commandée dans « Orchestrer »').first()).toBeVisible();
   await expect(page.locator('[data-inspector-door="porte-reserve"]')).toBeVisible();
   // A walled-up door with nothing behind: removed.
   await selectEntity(page, 'plan-door-porte-escalier');

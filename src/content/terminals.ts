@@ -18,7 +18,7 @@ import { ziaDirections, ziaKnows, ziaMoods } from './zia';
  * robot approaches it. No expression language, no code: closed lists, stable ids, validated here
  * at the boundary. The engine that plays it is `runtime/terminal-engine.ts`.
  *
- * What it shares with Automatiser (docs/45): the condition terms (`termSchema`, `termHolds`), the
+ * What it shares with Orchestrer (docs/45): the condition terms (`termSchema`, `termHolds`), the
  * room memories (state shared by every terminal and every reaction), the messages (custom signals,
  * the same names in both). A terminal never moves an object of the room: it sends a message or
  * writes a memory, and the reactions — responsible for the mechanics — act and confirm.
@@ -341,7 +341,7 @@ const commandSchema = z.strictObject({
   showIf: z.optional(condition),
   /** Usable only when true (otherwise HELP lists it as locked and `lockedText` answers). */
   enabledIf: z.optional(condition),
-  /** Usable at the start (an order of Automatiser or an effect may change it). */
+  /** Usable at the start (an order of Orchestrer or an effect may change it). */
   enabled: z._default(z.boolean(), true),
   lockedText: z.optional(text(1, 300)),
   priority: z._default(int(0, 99), 0),
@@ -386,7 +386,7 @@ const hintSchema = z.strictObject({
   /** Seconds in the level before it is offered; wrong attempts before it is offered. */
   after: z.optional(num(0, 7200)),
   afterAttempts: z.optional(int(0, 99)),
-  /** Offered only once unlocked (effect or order of Automatiser). */
+  /** Offered only once unlocked (effect or order of Orchestrer). */
   locked: z.optional(z.literal(true)),
   face: z.optional(z.enum(expressionIds)),
   image: z.optional(z.enum(artworkIds)),
@@ -444,7 +444,7 @@ export type TerminalInbound = z.infer<typeof inboundSchema>;
 /**
  * A terminal's own values. `session`: forgotten when the session closes; `terminal`: kept by the
  * terminal; `game`: shared by every terminal of the game that declares the same id (another room
- * included). The room's own shared values are the memories of Automatiser.
+ * included). The room's own shared values are the memories of Orchestrer.
  */
 export const variableScopes = ['session', 'terminal', 'game'] as const;
 const variableSchema = z.strictObject({

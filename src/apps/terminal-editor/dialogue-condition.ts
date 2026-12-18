@@ -8,7 +8,7 @@ import { button, choice, h, input, type Pair } from './dom';
 /**
  * The condition of a « Condition » node of a dialogue (lot DG-4a, greg's answer 945): what a
  * dialogue reads most — ZIA's mood and affection, the level's memories, the player's earlier plays.
- * A term about anything else (an object, a statistic, a word heard) stays as Automatiser wrote it.
+ * A term about anything else (an object, a statistic, a word heard) stays as Orchestrer wrote it.
  */
 export function conditionEditor(room: Room, condition: Condition, set: (next: Condition) => void) {
   const box = h('div', { className: 'dlg-condition' });
@@ -42,7 +42,7 @@ export function conditionEditor(room: Room, condition: Condition, set: (next: Co
     const put = (next: Term) => set({ ...condition, terms: condition.terms.map((item, at) => at === index ? next : item) });
     const row = h('li', {});
     const subject = subjectOf(term);
-    if (!subject) row.append(h('span', { className: 'term-hint', textContent: `${conditionText(room, { mode: 'all', terms: [term] })} (réglé dans Automatiser)` }));
+    if (!subject) row.append(h('span', { className: 'term-hint', textContent: `${conditionText(room, { mode: 'all', terms: [term] })} (réglé dans Orchestrer)` }));
     else {
       row.append(choice(subjects, subject, value => { const next = make(value); if (next) put(next); }, 'Ce qui est lu', `dlg-if-${index}-subject`));
       if ('ziaMood' in term) {

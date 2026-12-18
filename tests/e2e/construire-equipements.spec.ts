@@ -1,12 +1,12 @@
 // Lots CO-7 et CO-8 (docs/67 ; greg 2026-12-10 : même rail) : haut-parleurs et caméras dans le rail
 // de « Tracés » — modèles ajoutés comme au catalogue, liste de la salle avec leurs liens, « ⚡ »
-// ouvre « Automatiser » sur ce qui déclenche le haut-parleur.
+// ouvre « Orchestrer » sur ce qui déclenche le haut-parleur.
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, openTestRoom } from './helpers';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
-test('rail : haut-parleurs et caméras de la salle, ajout d’un modèle, « Automatiser » en un clic (CO-7, CO-8)', async ({ page }) => {
+test('rail : haut-parleurs et caméras de la salle, ajout d’un modèle, « Orchestrer » en un clic (CO-7, CO-8)', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await openTestRoom(page, fixtureRoom('salles/haut-parleurs'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
@@ -43,7 +43,7 @@ test('rail : haut-parleurs et caméras de la salle, ajout d’un modèle, « Aut
   await expect(side).toBeHidden();
   await expect(left.locator('[data-route-free]').first()).toBeVisible();
 
-  // ⚡ on a speaker: « Automatiser », a new reaction that commands it.
+  // ⚡ on a speaker: « Orchestrer », a new reaction that commands it.
   await left.getByRole('button', { name: 'Haut-parleurs', exact: true }).click();
   await side.locator('[data-equipment-automate="welcome"]').click();
   await expect(page.locator('[data-rx-card] [data-key="label"]')).toHaveValue(/Commander/);

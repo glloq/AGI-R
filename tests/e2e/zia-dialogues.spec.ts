@@ -1,5 +1,5 @@
 // Lot DG-2 (docs/98, greg 2026-12-17) : l'onglet ZIA montre les dialogues des IA en nœuds ;
-// Automatiser les lance. Un dialogue par onglet, ses nœuds reliés en glissant une sortie.
+// Orchestrer les lance. Un dialogue par onglet, ses nœuds reliés en glissant une sortie.
 import { expect, test } from '@playwright/test';
 import { openTestRoom } from './helpers';
 
@@ -116,7 +116,7 @@ test('DG-4 : un échange devient un dialogue en un clic ; l’onglet ZIA ne règ
   const dock = page.locator('[data-term-dock]');
   await dock.locator('[data-term-tab="exchanges"]').click();
   await dock.locator('[data-zia-exchange="salut"]').click();
-  await expect(dock.locator('[data-zia-when-read]')).toContainText('Automatiser');
+  await expect(dock.locator('[data-zia-when-read]')).toContainText('Orchestrer');
   await dock.locator('[data-zia-convert]').click();
   // The dialogue opens in « Dialogues »; « oui » and its follow-up are inside it.
   await expect(dock.locator('[data-term-tab="ia-dialogues"]')).toHaveAttribute('aria-current', 'true');

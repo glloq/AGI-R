@@ -102,7 +102,7 @@ export interface Workbench {
   sound(cue: AnimationCue, volume?: number): void;
   /** Plays one of R-01's moods once on the robot of the view (a « Réagir » just chosen). */
   previewMood(mood: MoodId): void;
-  /** Leaves for the atelier « Automatiser », with this entity selected in its graph. */
+  /** Leaves for the atelier « Orchestrer », with this entity selected in its graph. */
   automate(select?: string): void;
   /** Signals forced by the test tools (`entity` or `entity:port`). */
   forced(): ReadonlyMap<string, boolean | number>;

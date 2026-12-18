@@ -11,7 +11,7 @@ import { area, button, choice, field, h, input, lines } from './dom';
  * level's logic. Hers (oui, non, énervée, boude, direction, BIG Z…) are listed with their lines in
  * each tone; the author may rewrite one for the level, or add a meaning of their own, as lines of
  * the same sense (one drawn each time). Used by « ZIA répond » in the graph and « ZIA écrit » in
- * Automatiser. The list is at the centre, the chosen reply's settings at the right.
+ * Orchestrer. The list is at the centre, the chosen reply's settings at the right.
  */
 
 export interface RepliesHost {
@@ -35,7 +35,7 @@ export function replyUses(room: Room, id: string): string[] {
       else if (step.do === 'if') { walk(step.then, where); walk(step.else ?? [], where); }
     }
   };
-  for (const reaction of room.reactions ?? []) walk(reaction.do, `Automatiser : ${reaction.label ?? reaction.id}`);
+  for (const reaction of room.reactions ?? []) walk(reaction.do, `Orchestrer : ${reaction.label ?? reaction.id}`);
   for (const program of room.terminals ?? []) {
     for (const dialogue of program.dialogues) {
       for (const node of dialogue.nodes) if (node.type === 'zia' && node.say === id) uses.push(`Conversation « ${dialogue.label} » › ${node.id}`);
@@ -65,7 +65,7 @@ export function renderReplies(host: RepliesHost, panel: HTMLElement, settings: H
     if (put([...own, { id, label: 'Nouvelle réplique', lines: ['…'] }], 'Réplique ajoutée : écrivez ses phrases à droite.')) host.choose(id);
   };
 
-  panel.append(h('p', { className: 'term-note', textContent: 'Les répliques types de ZIA : plusieurs phrases de même sens, une tirée à chaque fois selon son humeur. Elles servent dans les conversations (bloc « ZIA répond ») et dans Automatiser (« ZIA écrit »). Réécrivez les siennes pour ce niveau, ou ajoutez les vôtres. ZIA ne valide jamais une solution : la réponse d’une énigme passe par le formulaire de BIG Z.' }));
+  panel.append(h('p', { className: 'term-note', textContent: 'Les répliques types de ZIA : plusieurs phrases de même sens, une tirée à chaque fois selon son humeur. Elles servent dans les conversations (bloc « ZIA répond ») et dans Orchestrer (« ZIA écrit »). Réécrivez les siennes pour ce niveau, ou ajoutez les vôtres. ZIA ne valide jamais une solution : la réponse d’une énigme passe par le formulaire de BIG Z.' }));
   const list = h('ul', { className: 'term-cards zia-replies' });
   list.dataset.ziaReplies = '';
   const chosen = host.chosen() ?? 'yes';

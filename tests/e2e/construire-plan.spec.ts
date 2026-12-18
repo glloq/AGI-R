@@ -104,7 +104,7 @@ test('Construire sur le plan 2D : choisir, glisser, annuler, tourner, vue 3D pr√
   // An atelier with its own view sets the plan aside; back in Construire it comes back.
   await aid.click();
   await expect(plan).toBeVisible();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Automatiser' }).click();
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Orchestrer' }).click();
   await expect(shell).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
   await expect(plan).toBeHidden();
   await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Construire' }).click();

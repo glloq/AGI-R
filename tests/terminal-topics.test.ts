@@ -181,7 +181,7 @@ describe('fils de discussion (docs/49)', () => {
     expect(engine.toldTopics).toEqual([]);
   });
 
-  it('Automatiser peut réagir à un fil raconté ; v44 → v45 ne change que la version (puis v46, docs/50)', () => {
+  it('Orchestrer peut réagir à un fil raconté ; v44 → v45 ne change que la version (puis v46, docs/50)', () => {
     const room = roomWith({ topics: [{ id: 'first', label: 'Première', response: say('r', 'Bonjour.') }] });
     const parsed = roomSchema.safeParse({ ...room, reactions: [...room.reactions!, { id: 'on-topic', label: 'Fil raconté', when: [{ on: 'terminal', terminal: 'maintenance', event: 'topic', detail: 'first' }], do: [{ do: 'set-memory', memory: 'access', value: true }] }] });
     expect(parsed.success).toBe(true);

@@ -5,7 +5,7 @@ import { uniqueId } from './terminal-nodes';
 
 /**
  * ZIA's exchanges (lot ZA-1, docs/85): the reactions of the level in which she speaks, read as
- * conversations. No data of their own: an exchange IS a reaction of « Automatiser » (greg's answer
+ * conversations. No data of their own: an exchange IS a reaction of « Orchestrer » (greg's answer
  * 487, one source), and an answer of the player IS a message that starts the follow-up reaction.
  * Pure functions: the atelier ZIA commits what they return, one undo step each.
  */
@@ -179,7 +179,7 @@ export function removeExchange<R extends Pick<Room, 'reactions'>>(room: R, excha
   return { ...room, reactions: (room.reactions ?? []).filter(reaction => !gone.has(reaction.id)) };
 }
 
-/** The triggers offered first by the atelier ZIA (the rest stays in « Automatiser »). */
+/** The triggers offered first by the atelier ZIA (the rest stays in « Orchestrer »). */
 export type SimpleTrigger = 'level-starts' | 'activated' | 'turns-on' | 'message' | 'every' | 'objectives-done';
 export const SIMPLE_TRIGGER_WORDS: Readonly<Record<SimpleTrigger, string>> = {
   'level-starts': 'le niveau commence',

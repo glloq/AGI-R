@@ -8,7 +8,7 @@ import { roomSchema } from '../../../src/content/room-migrations';
  * moins 2 »), exactly one lights another (« une seule »), all three open the door (« toutes »).
  * East: a step button against a threshold that a switch moves from 2 to 3 — the lamp lights
  * when the button gives at least as much as the threshold (a comparator fed two numbers).
- * Every logic block is backstage: the atelier « Automatiser » is where the wiring is read.
+ * Every logic block is backstage: the atelier « Orchestrer » is where the wiring is read.
  */
 export function combinationsRoom(): Room {
   const shell = createClosedRoom('combination-lab', 'Combiner et comparer', { width: 7, depth: 5, height: 2.5 });

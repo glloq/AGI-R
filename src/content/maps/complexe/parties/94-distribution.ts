@@ -12,7 +12,7 @@ import type { Dialogue } from '../../../dialogues';
 /** Screens already in the level and who they show now. */
 const SHOWN: Readonly<Record<string, AiCastId>> = { 'zia-ecran-bleu': 'bleu', 'zia-ecran-ambre': 'roux' };
 
-/** Lot DG-1 (docs/98): the red cat's dialogue, started by Automatiser after a « oui » to ZIA. */
+/** Lot DG-1 (docs/98): the red cat's dialogue, started by Orchestrer after a « oui » to ZIA. */
 const CHAT_ROUX: Dialogue = {
   id: 'chat-roux-caisse', label: 'Le Chat roux veut une caisse', who: 'roux',
   nodes: [
@@ -44,7 +44,7 @@ export default {
   reactions: [
     { id: 'ia-chef-bonjour', label: 'Le Chef se présente', group: 'IA', once: true, when: [{ on: 'level-starts' }],
       do: [{ do: 'wait', seconds: 16 }, { do: 'zia', who: 'noir', text: 'Ici le Chef. ZIA n’est pas seule dans cette station : nous sommes cinq, à l’étage.', mood: 'proud' }] },
-    // Lot DG-1 (docs/98): Automatiser only starts the dialogue; what the cat says is its graph below.
+    // Lot DG-1 (docs/98): Orchestrer only starts the dialogue; what the cat says is its graph below.
     { id: 'ia-roux-oui', label: 'Le Chat roux s’en mêle', group: 'IA', once: true, when: [{ on: 'message', message: 'zia-oui' }],
       do: [{ do: 'wait', seconds: 4 }, { do: 'dialogue', dialogue: 'chat-roux-caisse' }] },
     // What the red cat's dialogue sends: the Chef has his word on it.

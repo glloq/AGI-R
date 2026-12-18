@@ -9,7 +9,7 @@ import { actionText, clipName, clipOf, clips, clipVerbs, isLogic, quoted, readNa
 export { actionText, ruleText } from './wiring-reading';
 
 /**
- * Rules of the atelier « Automatiser » as an author says them (docs/41 § 5.2, docs/44 § 9 A):
+ * Rules of the atelier « Orchestrer » as an author says them (docs/41 § 5.2, docs/44 § 9 A):
  * « Quand [conditions] alors [actions], sinon [actions] ». A rule is a way to *write* links,
  * never a second wiring: sources and actions are read from the entities, the links and the
  * animations of the room, and writing a rule gives back an ordinary room — the links, and the

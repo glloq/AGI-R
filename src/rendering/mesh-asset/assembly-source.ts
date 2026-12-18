@@ -13,7 +13,7 @@ import { buildKitAsset } from '../kit/build';
  * visible piece is an editable copy of its kit model, at its size and place; what moves becomes a
  * moving part of the asset: a hinged leaf turns about its hinge line, a sliding leaf, a slide or a
  * lift slides along its travel. Logic blocks (gates, timers…) draw nothing and stay out; buttons
- * and lamps stay as pieces, their logic is the level's (Automatiser), never hidden in the model.
+ * and lamps stay as pieces, their logic is the level's (Orchestrer), never hidden in the model.
  */
 
 type Vec3 = [number, number, number];
@@ -34,7 +34,7 @@ export function assetFromAssembly(entities: readonly Entity[], label: string, id
   const notes: string[] = [];
   const shown = entities.filter(drawsPiece);
   const skipped = entities.length - shown.length;
-  if (skipped) notes.push(`${skipped} bloc(s) de logique ou image(s) laissé(s) au niveau (Automatiser).`);
+  if (skipped) notes.push(`${skipped} bloc(s) de logique ou image(s) laissé(s) au niveau (Orchestrer).`);
   if (!shown.length) throw new Error(`« ${label} » n’a aucune pièce visible à modeler.`);
   // Centre on the ground: the asset's origin is where the assembly stands.
   const min = [0, 1, 2].map(k => Math.min(...shown.map(entity => entity.position[k]! - entity.size[k]! / 2)));
