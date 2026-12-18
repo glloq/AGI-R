@@ -91,3 +91,15 @@ de l'assemblage dans l'inspecteur si aucune partie n'est sélectionnée. »
 - **Inspecteur, rien de choisi** : bloc « Articulations (N) » en tête, un curseur par pièce avec
   sa valeur (° ou m) ; le nom choisit la pièce et ouvre sa liaison.
 - Un curseur sans pose part de la **pose modelée** (`modelledShare`, 0° lu) : ce que la vue montre.
+
+## 8. Poignées alignées sur les pièces (lot AR-5, retour de greg 2026-12-18 20 h 06)
+
+« Le point de départ doit être aligné avec la pièce : un trait du centre de rotation puis un rond
+au lieu du point ; pour les translations, un curseur littéralement sur la pièce. »
+
+- Rotation : l'angle 0 de l'arc pointe vers le centre de ce que la pièce porte (projeté sur le
+  plan du cercle) et le rayon va jusqu'à lui (au plus deux fois le rayon par défaut) : la poignée
+  est sur la pièce. Un trait relie le centre de rotation à la poignée, un rond blanc la marque.
+- Translation : le rail passe par le centre de la pièce, du min au max, avec deux butées ; le rond
+  blanc glisse dessus avec la pièce.
+- Prise : 10 px du tracé, 16 px autour du rond.

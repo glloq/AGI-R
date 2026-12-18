@@ -60,7 +60,13 @@ describe('bras robotisé articulé (AR-2)', () => {
     const all = new Box3();
     for (const node of asset.nodes.filter(item => !item.parent)) all.union(posedBox(asset, node.id, new Map()));
     expect(all.min.y).toBeCloseTo(0, 4);
-    expect(all.max.y).toBeCloseTo(1.2 * 0.8 + 1.2 * 0.035 * 1.2, 1);
+    // The upper arm a third shorter than the decor's, the forearm as long (greg 2026-12-18).
+    const groups = (label: string) => asset.nodes.find(node => node.label === `Liaison · ${label}`)!.position;
+    const length = (v: readonly number[]) => Math.hypot(v[0]!, v[1]!, v[2]!);
+    const decorUpper = Math.hypot(0.05 * 0.6 - (-0.3 + Math.min(0.12, 0.2)), 0.56 * 1.2);
+    expect(length(groups('Avant-bras'))).toBeCloseTo(decorUpper * 2 / 3, 4);
+    expect(length(groups('Poignet'))).toBeCloseTo(Math.hypot(0.25 * 0.6, 0.24 * 1.2), 4);
+    expect(all.max.y).toBeCloseTo(0.24 * 1.2 + 0.56 * 1.2 * 2 / 3 + 1.2 * 0.036, 2);
   });
 });
 

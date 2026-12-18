@@ -87,7 +87,7 @@ export type RobotArmSegment = typeof robotArmSegments[number];
  * for all; the articulated arm of Meshs, lot AR-2, one per piece). Returns its joints in the
  * entity's box: the turret's foot, the shoulder, the elbow, the wrist, and the joints' radius.
  */
-export function robotArmPieces(on: (segment: RobotArmSegment) => Mesher, { size: [w, h, d], color }: { size: readonly [number, number, number]; color: string }) {
+export function robotArmPieces(on: (segment: RobotArmSegment) => Mesher, { size: [w, h, d], color }: { size: readonly [number, number, number]; color: string }, reach = 1) {
   const c = shades(color);
   const y0 = -h / 2;
   const ra = Math.min(0.06 * w, 0.035 * h, 0.16 * d);
@@ -98,8 +98,9 @@ export function robotArmPieces(on: (segment: RobotArmSegment) => Mesher, { size:
   on('tourelle').prism([xb, 0, 0], 1, y0 + 0.08 * h, y0 + 0.2 * h, 0.7 * rb, 10, c.base);
   const turret: Vec3 = [xb, y0 + 0.08 * h, 0];
   const shoulder: Vec3 = [xb, y0 + 0.24 * h, 0];
-  const elbow: Vec3 = [0.05 * w, y0 + 0.8 * h, 0];
-  const wrist: Vec3 = [0.3 * w, y0 + 0.56 * h, 0];
+  // `reach` shortens the upper arm, the forearm keeps its length (articulated arm: 2/3, greg 2026-12-18).
+  const elbow: Vec3 = [shoulder[0] + (0.05 * w - shoulder[0]) * reach, shoulder[1] + 0.56 * h * reach, 0];
+  const wrist: Vec3 = [elbow[0] + 0.25 * w, elbow[1] - 0.24 * h, 0];
   on('epaule').tube(shoulder, elbow, ra, 6, c.base);
   on('coude').tube(elbow, wrist, 0.8 * ra, 6, c.base);
   for (const [segment, at, r] of [['epaule', shoulder, 1.4 * ra], ['coude', elbow, 1.2 * ra], ['poignet', wrist, ra]] as const) on(segment).prism([at[0], at[1], 0], 2, -1.6 * ra, 1.6 * ra, r, 8, darkSteel);
