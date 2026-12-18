@@ -1185,7 +1185,14 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     logicIndex.fill();
     abilities.fill();
     if (currentView() === 'mixed') {
-      mixed ??= mountMixed(mixedRoot, logicIndex.visit, commit, createReaction, id => editor.select(id), wire);
+      mixed ??= mountMixed(mixedRoot, logicIndex.visit, commit, createReaction, id => editor.select(id), wire, id => {
+        const block = paletteBlocks.get(id);
+        if (!block) return;
+        addBlock(block, { node: editor.selection?.id });
+        // Chosen in the room too: the graph shows it as a node, with its port to pull from.
+        const made = editor.selection?.id;
+        if (made) editor.select(made);
+      });
       mixed.fill(current, index(current), chosen);
     }
     if (editing) {

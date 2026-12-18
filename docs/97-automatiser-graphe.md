@@ -35,8 +35,8 @@ Décision 921 (greg) : **un seul graphe**.
 
 ## AUTO-4e — retirer les vues Réactions et Câblage : ce qui manque encore au graphe
 Essai du 2026-12-18 : ouvrir l'atelier directement sur le Graphe casse 13 des 24 premiers tests navigateur de l'atelier, parce qu'ils s'appuient sur des outils qui n'existent que dans « Câblage avancé » ou « Réactions ». Avant de retirer ces vues, il faut porter dans le graphe (dans cet ordre) :
-1. **Blocs logiques** (palette ET/OU/minuterie/compteur/comparateur…) : glisser un bloc dans le graphe, l'insérer sur un fil.
-2. **Réglages d'une règle** (durée, seuil, « N fois », « sinon ») dans le volet droit, comme les réactions (AUTO-4b).
+1. ✓ (AUTO-4e.1) **Blocs logiques** (palette ET/OU/minuterie/compteur/comparateur…) : glisser un bloc dans le graphe, l'insérer sur un fil.
+2. ✓ (AUTO-4e.2) **Réglages d’une règle** (durée, seuil, « N fois », « sinon ») dans le volet droit, comme les réactions (AUTO-4b).
 3. **Mémoires, modèles, liens d'état, mouvements** : création depuis le graphe (bouton « + » ou Capacités) ; la liste de Réactions n'aura alors plus de rôle propre.
 4. **Montages** (sélection multiple, dupliquer avec fils, copier/coller, isoler) et **graphe au clavier** (flèches, L pour tirer un fil, F2).
 5. Ouvrir l'atelier sur le Graphe, puis retirer les deux onglets en adaptant les tests (automation-editor.spec surtout).

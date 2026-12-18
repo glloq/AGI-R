@@ -1,7 +1,7 @@
 // AUTO-4c (docs/97) : dans « Graphe », on tire d'un objet vers un autre ; un petit menu propose
 // un fil « tant que » (câblage) ou une réaction « quand », dont la fiche s'ouvre à droite.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { fixtureRoom, openTestRoom } from './helpers';
+import { fixtureRoom, openTestRoom, selectEntity } from './helpers';
 
 async function pull(page: Page, from: Locator, to: Locator) {
   const a = (await from.locator('[data-graph-port]').boundingBox())!;
@@ -74,4 +74,26 @@ test('graphe · une capacité glissée dans le graphe crée sa réaction, fiche 
   await expect(slot).toBeVisible();
   await expect(slot.locator('[data-rx-card]')).toContainText('le niveau commence');
   await expect(page.locator('[data-auto-view="mixed"]')).toHaveAttribute('aria-selected', 'true');
+});
+
+test('graphe · un bloc logique branché sur l’objet choisi, puis tiré vers ce qu’il commande (AUTO-4e.1)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openTestRoom(page, fixtureRoom('salles/reactions'), { atelier: 'automatiser', start: 'sandbox' });
+  await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
+  await page.locator('[data-auto-view="mixed"]').click();
+  await selectEntity(page, 'free-switch');
+  const graph = page.locator('[data-logic-graph]');
+  await expect(graph.locator('[data-graph-object="free-switch"]')).toBeVisible();
+  await page.locator('[data-mixed-block]').selectOption('hold');
+  // Le bloc est choisi : il est un nœud du graphe, avec son port.
+  const blockNode = graph.locator('[data-graph-object][data-chosen]');
+  await expect(blockNode).toContainText('Attente');
+  await page.locator('[data-left-tab="tree"]').click();
+  await page.locator('[data-tree-filter]').fill('free-door');
+  const row = page.locator('[data-tree-item="free-door"]').first();
+  await pull(page, blockNode, row);
+  await graph.locator('[data-connect-wire="in"]').click();
+  const rule = graph.locator('[data-mixed-line="rule:free-door/in"]');
+  await expect(rule).toBeVisible();
+  await expect(rule).toContainText('Interrupteur libre');
 });

@@ -10,6 +10,7 @@ import { linesGraph } from '../../content/logic-graph';
 import { drawLogicGraph } from './logic-graph-view';
 import { graphConnection } from '../../content/graph-connect';
 import { ABILITY_DRAG } from './abilities-panel';
+import { palette } from '../../content/wiring-palette';
 import type { Step, Trigger } from '../../content/reactions';
 
 const origin: Record<LogicSystem, string> = {
@@ -25,7 +26,7 @@ const origin: Record<LogicSystem, string> = {
  */
 /** `wire`: a « tant que » wire pulled in the graph (AUTO-4c), through the wiring's own rules. */
 export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, commit: (room: Room) => boolean, create: LogicIndexHost['create'], select?: (id: string) => void,
-  wire?: (from: string, to: string, input: string) => void) {
+  wire?: (from: string, to: string, input: string) => void, addBlock?: (block: string) => void) {
   const search = el('input', { type: 'search', placeholder: 'Objet, action, signal…', 'aria-label': 'Chercher dans la synthèse' });
   const result = el('div', { class: 'mixed-lines', 'data-logic-graph': '' });
   let room: Room | undefined;
@@ -36,7 +37,19 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
   const when = button('+ Quand…', { 'data-mixed-create': 'when' }, () => create('when'));
   const command = button('+ Commander', { 'data-mixed-create': 'do' }, () => create('do'));
   const name = el('strong');
-  const context = el('div', { class: 'mixed-context', hidden: '' }, name, related, when, command);
+  // AUTO-4e.1 (docs/97): a logic block of the palette, fed by the selection; it is chosen at once,
+  // so it shows as a node of the graph, ready to be pulled to what it commands.
+  const block = el('select', { 'aria-label': 'Ajouter un bloc logique', 'data-mixed-block': '', title: 'Un bloc (ET, OU, minuterie, compteur…) branché à la sortie de l’objet choisi' });
+  block.append(new Option('+ Bloc…', ''));
+  for (const family of palette) {
+    const group = document.createElement('optgroup');
+    group.label = family.label;
+    for (const entry of family.entries) for (const item of entry.blocks) group.append(new Option(item.name, item.id));
+    block.append(group);
+  }
+  block.onchange = () => { const id = block.value; block.value = ''; if (id) addBlock?.(id); };
+  block.hidden = !addBlock;
+  const context = el('div', { class: 'mixed-context', hidden: '' }, name, related, when, command, block);
   root.append(filters, context, result);
   const sheets = mountSheets(root, commit, draw);
   sheets.bar.append(search);
