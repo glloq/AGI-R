@@ -18,6 +18,8 @@ export type PlanLift = NonNullable<FloorPlan['lifts']>[number];
 export const LIFT_DECK = 0.06;
 const LOOK = { color: '#6f7b83', surface: { material: 'tread-plate', tint: '#6f7b83' } } as const;
 
+/** The storey a lift leaves from (ESC-1: lower than the one under its top to rise through several). */
+export const liftFrom = (lift: PlanLift) => lift.from ?? lift.storey - 1;
 const rectOf = (lift: PlanLift): Rect => ({ x: lift.x - lift.width / 2, z: lift.z - lift.depth / 2, width: lift.width, depth: lift.depth });
 const round = (value: number) => Math.round(value * 10000) / 10000;
 
@@ -34,9 +36,14 @@ export function liftProblems(plan: FloorPlan): string[] {
     if (ids.has(lift.id)) return [`Deux ascenseurs portent l’identifiant « ${lift.id} ».`];
     ids.add(lift.id);
     if (lift.storey >= storeyCount(plan)) return [`${name} : il n’y a pas d’étage ${lift.storey}.`];
+    const from = liftFrom(lift);
+    if (from >= lift.storey) return [`${name} : il part d’un étage sous celui où il arrive.`];
     const rect = rectOf(lift);
-    if (!roomHolding(plan, lift.storey - 1, rect)) return [`${name} : il doit tenir dans une pièce de ${storeyLabel(plan, lift.storey - 1)}.`];
-    if (!roomHolding(plan, lift.storey, rect)) return [`${name} : il faut une pièce au-dessus de lui, à ${storeyLabel(plan, lift.storey)}.`];
+    if (!roomHolding(plan, from, rect)) return [`${name} : il doit tenir dans une pièce de ${storeyLabel(plan, from)}.`];
+    // Through every storey on its way (ESC-1): a room round its shaft on each.
+    for (let storey = from + 1; storey <= lift.storey; storey++) {
+      if (!roomHolding(plan, storey, rect)) return [`${name} : il faut une pièce au-dessus de lui, à ${storeyLabel(plan, storey)}.`];
+    }
     return [];
   });
 }
@@ -47,11 +54,13 @@ export function withStoreyLifts(plan: FloorPlan, entities: Entity[]): Entity[] {
   for (const lift of plan.lifts ?? []) {
     if (liftProblems({ ...plan, lifts: [lift] }).length) continue;
     const rect = rectOf(lift);
-    const below = roomHolding(plan, lift.storey - 1, rect)!;
+    const from = liftFrom(lift);
+    const below = roomHolding(plan, from, rect)!;
     const above = roomHolding(plan, lift.storey, rect)!;
-    const bottom = round(storeyElevation(plan, lift.storey - 1) + (below.raise ?? 0));
+    const bottom = round(storeyElevation(plan, from) + (below.raise ?? 0));
     const top = round(storeyElevation(plan, lift.storey) + (above.raise ?? 0));
-    all = cutSlabs(all, rect, round(top + 0.02), round(top - 1.2));
+    // The slabs of every storey it goes through (ESC-1), not only the last.
+    all = cutSlabs(all, rect, round(top + 0.02), round(storeyElevation(plan, from + 1) - 1.2));
     all.push({
       id: `plan-lift-${lift.id}`, label: `Ascenseur · ${lift.id}`, structure: 'floor', solid: true, ...LOOK,
       position: [lift.x, round(bottom + LIFT_DECK / 2), lift.z], size: [lift.width, LIFT_DECK, lift.depth],

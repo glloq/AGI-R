@@ -87,7 +87,9 @@ test('Pièces : une cloison glissée dans une pièce ; l’escalier refusé sans
   await dragBetween(page, view, [-1, 0, 2], [-1, 0, 4.5]);
   await expect(view).toHaveAttribute('data-room-partitions', /^mur-\d+$/);
   await expect(side.locator('[data-room-message]')).toContainText('Cloison posée');
-  // Stairs: one storey only, the tool says why.
+  // Stairs: one storey only, the tool says why (CONSTRUIRE-4: in « Escaliers et ascenseurs »).
+  await expect(side.locator('[data-room-mode="stairs"]')).toBeHidden();
+  await openTool(left, 'stairs');
   await side.locator('[data-room-mode="stairs"]').click();
   const [[sx, sy]] = await screen(view, [[1, 0, 3]]) as [[number, number]];
   await page.mouse.click(sx, sy);
