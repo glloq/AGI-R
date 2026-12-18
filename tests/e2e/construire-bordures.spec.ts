@@ -73,8 +73,10 @@ test('balisage lumineux : veilleuses au sol et bandeau, un seul maillage non éc
   await expect(view).toHaveAttribute('data-glow', '0');
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
-  await left.locator('[data-tool-tile="glow"]').click();
-  await left.locator('[data-catalog-route="glow:veilleuses"]').click();
+  // The glowing lines are reached from « Lampes » (greg 2026-12-18): no tile of their own.
+  await left.locator('[data-tool-tile="light"]').click();
+  await left.locator('[data-equipment-side]').getByRole('button', { name: 'Veilleuses' }).click();
+  await expect(left.locator('[data-catalog-route="glow:veilleuses"]')).toHaveAttribute('aria-pressed', 'true');
   for (const [x, y] of await screen(view, [[-1.8, 0, 0.2], [0, 0, 0.2]])) await page.mouse.click(x, y);
   await page.keyboard.press('Enter');
   await expect(view).toHaveAttribute('data-tube-selected', 'balisage-1');

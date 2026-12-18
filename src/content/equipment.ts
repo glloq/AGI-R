@@ -7,10 +7,22 @@ import { artworkNames } from './surface-materials';
 import { ziaTintWords, type ZiaTint } from './zia-screens';
 import { aiCast, type AiCastId } from './ai-cast';
 import { puzzleWords } from './puzzles';
+import { kitAssets } from './kit-catalog';
+import type { KitAssetId } from './asset-kit';
 
 export type EquipmentFamily = 'light' | 'ambience' | 'speaker' | 'camera' | 'actuator' | 'display' | 'machine' | 'industry' | 'platform' | 'minigame';
 
-export interface EquipmentModel { readonly value: string; readonly label: string }
+export interface EquipmentModel {
+  readonly value: string;
+  readonly label: string;
+  /** Heading the model is shown under (lot LAMPES-1: where the lamp goes). */
+  readonly group?: string;
+}
+
+/** Lamps of one place: a kit model takes its catalogue name unless one is given. */
+const lamps = (group: string, entries: readonly (readonly [string, string?])[]): EquipmentModel[] => entries.map(([value, label]) => ({
+  value, group, label: label ?? kitAssets[value.slice(4) as KitAssetId]?.label ?? value,
+}));
 
 export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   readonly name: string;
@@ -29,13 +41,15 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   // glowing lines; posed like the catalogue's (ceiling, wall, floor, on an object).
   light: {
     name: 'Lampes',
-    help: 'Plafonniers, spots, lampe UV et voyants : posés sur le plafond, un mur, le sol ou un objet ; leur couleur, leur portée et leur état de départ se règlent dans l’inspecteur.',
+    help: 'Toutes les lampes du jeu, rangées par endroit : un clic les pose au centre de la vue (celles du plafond au plafond au-dessus), ou glissez-les. Couleur, puissance, portée et état de départ se règlent dans l’inspecteur, sans recharger la vue.',
     types: ['light', 'lamp'],
+    // Lot LAMPES-1 (greg 2026-12-18): every lamp of the kit, by where it goes.
     models: [
-      { value: 'ceiling-light', label: 'Plafonnier' },
-      { value: 'spot-light', label: 'Spot orientable' },
-      { value: 'kit:uv-lamp', label: 'Lampe UV' },
-      { value: 'lamp', label: 'Voyant' },
+      ...lamps('Au plafond', [['ceiling-light', 'Plafonnier'], ['kit:led-panel'], ['kit:downlight'], ['kit:cage-lamp'], ['kit:neon-tube'], ['kit:twin-tube'], ['kit:lamp-strip']]),
+      ...lamps('Suspendues', [['kit:lamp-bulb'], ['kit:pendant-cone'], ['kit:pendant-globe'], ['kit:pendant-dish'], ['kit:pendant-batten'], ['kit:grow-lamp'], ['kit:hanging-neon']]),
+      ...lamps('Aux murs', [['kit:lamp-wall'], ['kit:uv-lamp', 'Lampe UV'], ['kit:safelight']]),
+      ...lamps('Au sol et sur les meubles', [['kit:lamp-floor'], ['kit:exam-lamp'], ['kit:desk-lamp'], ['kit:architect-lamp'], ['kit:magnifier-lamp'], ['kit:floor-nightlight']]),
+      ...lamps('Spots et signaux', [['spot-light', 'Spot orientable'], ['lamp', 'Voyant'], ['kit:rotating-beacon']]),
     ],
     next: 'do',
     unlinked: 'Reste dans son état de départ',

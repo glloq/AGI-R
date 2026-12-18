@@ -54,10 +54,12 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     const room = editor.document;
     let hit = hitAt(x, y);
     if (!room || !hit) return undefined;
-    // The editor hides the ceilings: a hanging poster aimed at the floor goes to the ceiling
-    // straight above that point (lot AF-5). A ceiling light keeps asking for the ceiling itself.
-    if (choice === 'hanging-poster' && hit.normal[1] > 0.5) {
-      hit = surfaceHit(room, [hit.point[0], hit.point[1] + 0.01, hit.point[2]], [0, 1, 0]) ?? hit;
+    // The editor hides the ceilings: a hanging poster (lot AF-5) or a ceiling lamp (lot LAMPES-1,
+    // greg 2026-12-18) aimed at the floor goes to the ceiling straight above that point.
+    if (pieceMount(choice) === 'ceiling' && hit.normal[1] > 0.5) {
+      // The ceiling itself, not the underside of a table or a shelf on the way up.
+      const shell = { entities: room.entities.filter(entity => entity.structure === 'ceiling' || entity.structure === 'floor' || /ceiling|plafond/.test(entity.id)) };
+      hit = surfaceHit(shell, [hit.point[0], hit.point[1] + 0.01, hit.point[2]], [0, 1, 0]) ?? hit;
     }
     if (choice.startsWith('prefab:')) {
       const floor = hit.normal[1] > 0.5;

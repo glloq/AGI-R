@@ -1,7 +1,7 @@
 import { kitColliders, kitColors, type KitAssetId } from './asset-kit';
 import { kitPhysics } from './physics-authoring';
 import { kitAssets } from './kit-catalog';
-import { functionalDefault } from './catalog-sections';
+import { functionalDefault, kitLightColor } from './catalog-sections';
 import type { Entity, Room } from './room';
 import { createModelPiece, knownModel } from './model-pieces';
 import { createFormPiece, withFormChange } from './forms';
@@ -296,7 +296,8 @@ export function createPiece(room: Pick<Room, 'entities'>, choice: string, x = 0.
     if (mechanism) {
       return {
         id: freeId(room, asset), label: info.label, position: [x, raised[asset] ?? info.size[1] / 2, z], size: [...info.size],
-        color: kitColors[asset] ?? '#7d8f99', solid: mechanism.type === 'door', model: asset, mechanism,
+        // A lamp's colour is its light's (lot LAMPES-1); the UV lamp keeps its violet.
+        color: mechanism.type === 'light' && asset !== 'uv-lamp' ? kitLightColor(asset) : kitColors[asset] ?? '#7d8f99', solid: mechanism.type === 'door', model: asset, mechanism,
       } as Entity;
     }
     // Raised decor (vents, girders) and flat floor covers (rugs) never block the robot.
@@ -368,8 +369,9 @@ export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any'
     'kit:mimic-board', 'kit:patrol-clipboard', 'kit:cctv-camera', 'kit:hotline-phone', 'kit:fire-alarm-panel', 'kit:strobe-siren',
     'kit:solar-inverter', 'kit:downpipe',
     'kit:mechanical-counter', 'kit:uv-lamp', 'kit:wall-switch', 'kit:wall-button', 'kit:digicode', 'kit:screw-socket',
-    'kit:vent-cover'].includes(choice)) return 'wall';
+    'kit:vent-cover', 'kit:lamp-wall'].includes(choice)) return 'wall';
   if (['kit:cable-tray', 'kit:girder', 'kit:hanging-cables', 'kit:truss-beam', 'kit:duct-straight', 'kit:duct-elbow', 'kit:hanging-neon', 'kit:ceiling-projector', 'kit:grow-lamp', 'kit:dome-camera',
-    'kit:chain-hoist'].includes(choice)) return 'ceiling';
+    'kit:chain-hoist', 'kit:led-panel', 'kit:downlight', 'kit:cage-lamp', 'kit:neon-tube', 'kit:twin-tube', 'kit:lamp-strip', 'kit:lamp-bulb',
+    'kit:pendant-cone', 'kit:pendant-globe', 'kit:pendant-dish', 'kit:pendant-batten'].includes(choice)) return 'ceiling';
   return 'floor';
 }

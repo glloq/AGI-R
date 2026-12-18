@@ -71,8 +71,8 @@ const TOOL_PICTURES: Record<RouteAsset, string> = {
 const g = (body: string) => svg(`<g fill="none" stroke="#c9d1d6" stroke-width="3" stroke-linejoin="round">${body}</g>`);
 /** The pictures of the equipment families and of the tools to come (greyed, « bientôt »). */
 const EQUIPMENT_PICTURES: Record<EquipmentFamily, string> = {
-  // LUMIERE-1b: a ceiling lamp and its light.
-  light: g('<path d="M36 4 V12"/><path d="M24 22 Q36 8 48 22 Z"/><path d="M26 30 L20 40 M36 30 V42 M46 30 L52 40" stroke-opacity=".5"/>'),
+  // LAMPES-1 (greg 2026-12-18): a light bulb, its rays.
+  light: g('<path d="M30 28 A11 11 0 1 1 42 28 L41 32 H31 Z"/><path d="M31 36 H41 M32 40 H40"/><path d="M33 26 L36 20 L39 26" stroke-width="2"/><path d="M17 15 H21 M51 15 H55 M21 4 L24 7 M51 4 L48 7" stroke-opacity=".55"/>'),
  // AMBIANCES-1: a sound wave.
   ambience: g('<path d="M8 22 Q18 6 28 22 T48 22 T68 22"/>'),
   display: g('<rect x="22" y="4" width="28" height="36"/><path d="M28 14 H44 M28 22 H44 M28 30 H38"/>'),
@@ -116,8 +116,9 @@ export const TOOL_GROUPS: readonly { readonly label: string; readonly tools: rea
     // Lot CD-1 (docs/81): the ducts of the floor plan, their points moved in the view.
     { kind: 'duct', key: 'ducts', name: 'Conduits', help: 'passages du robot replié : points posés et déplacés dans la vue (les mêmes que dans le plan 2D)',
       picture: g('<path d="M6 32 H34 V14 H66"/><path d="M6 24 H26 V6" stroke-opacity=".4"/>') },
-    // LUMIERE-1b (notes 23, 28, 29): the lamps, then the glowing lines (night-lights, LED strip).
-    family('light'), route('glow')] },
+    // LUMIERE-1b, LAMPES-1 (greg 2026-12-18): the lamps; their glowing lines (night-lights, LED
+    // strip) are reached from « Lampes », with no tile of their own.
+    family('light')] },
   { label: 'Affichage et médias', tools: [family('display'), family('machine'), family('speaker'), family('camera'), family('ambience')] },
   // Lots AC-4, PF, E-7, MJ-1, MJ-2: actuators, platforms and lifts, mini-games.
   { label: 'Interactions', tools: [family('actuator'), family('platform'), family('minigame'),
@@ -260,7 +261,8 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
         ? `<button type="button" class="route-rail-button" data-route-doors aria-label="${tool.name}" title="${tool.name} : ${tool.help}">${tool.picture}</button>`
       : tool.kind === 'equipment'
         ? `<button type="button" class="route-rail-button" data-route-equipment="${tool.key}" aria-label="${tool.name}" title="${tool.name} : ${tool.help}">${tool.picture}</button>`
-        : `<button type="button" class="route-rail-button route-rail-soon" data-route-soon="${tool.key}" disabled aria-label="${tool.name} (bientôt)" title="Bientôt : ${tool.name}, ${tool.help}">${tool.picture}</button>`).join('')).join('<hr class="route-rail-sep">')}</div>
+        : `<button type="button" class="route-rail-button route-rail-soon" data-route-soon="${tool.key}" disabled aria-label="${tool.name} (bientôt)" title="Bientôt : ${tool.name}, ${tool.help}">${tool.picture}</button>`).join('')).join('<hr class="route-rail-sep">')}
+      <button type="button" class="route-rail-button" data-route-tool="glow" aria-label="${TOOL_NAMES.glow}" title="${TOOL_NAMES.glow} : ${TOOL_HELP.glow}" hidden>${TOOL_PICTURES.glow}</button></div>
     <div class="route-side-main">
       <h3 class="route-family" data-route-family></h3>
       <div class="route-free" role="group" aria-label="Tracer sans modèle">
@@ -605,7 +607,8 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     trapsOpen = false;
     }
     for (const button of side.querySelectorAll<HTMLButtonElement>('[data-route-tool]')) button.setAttribute('aria-pressed', String(active && button.dataset.routeTool === shownAsset));
-    for (const button of side.querySelectorAll<HTMLButtonElement>('[data-route-equipment]')) button.setAttribute('aria-pressed', String(button.dataset.routeEquipment === equipment));
+    // The glowing lines belong to « Lampes » (LAMPES-1): its button stays pressed while they are drawn.
+    for (const button of side.querySelectorAll<HTMLButtonElement>('[data-route-equipment]')) button.setAttribute('aria-pressed', String(button.dataset.routeEquipment === equipment || (button.dataset.routeEquipment === 'light' && active && shownAsset === 'glow')));
     sq<HTMLButtonElement>('[data-route-duct]').setAttribute('aria-pressed', String(ductsOpen));
     sq<HTMLButtonElement>('[data-route-doors]').setAttribute('aria-pressed', String(doorsOpen));
     sq<HTMLButtonElement>('[data-route-rooms]').setAttribute('aria-pressed', String(roomsOpen));
