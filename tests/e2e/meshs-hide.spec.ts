@@ -1,11 +1,13 @@
 // « Cacher » des faces dans la vue de Meshs (docs/53 § 5.4 bis) : la face de droite d'un cube
 // cachée (Maj + H) n'est plus dessinée ni choisie ; « Tout » en prend cinq ; « Tout montrer ».
 import { expect, test } from '@playwright/test';
+import { showMeshControl } from './helpers';
 
 test('Meshs : cacher une face, « Tout » sans elle, Tout montrer', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto('./?page=sandbox&atelier=meshs');
   await expect(page.locator('[data-mesh-dock]')).toBeVisible({ timeout: 20_000 });
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   const triangles = page.locator('[data-mesh-status]');
   await expect(triangles).toHaveAttribute('data-triangles', '12');
@@ -34,12 +36,13 @@ test('Meshs : cacher une face, « Tout » sans elle, Tout montrer', async ({ pag
   const pivot = page.locator('[data-mesh-fact="pivot"]');
   await expect.poll(async () => ((await pivot.count()) ? await pivot.textContent() : 'rien')).not.toBe('0.200 · 0.000 · 0.000');
   // The element chosen again from the tree: its hidden face is still hidden.
+  await showMeshControl(page, page.locator('[data-mesh-tree] [data-mesh-node] .mesh-tree-name').first());
   await page.locator('[data-mesh-tree] [data-mesh-node] .mesh-tree-name').first().click();
   await expect(page.locator('[data-mesh-hidden-faces]')).toHaveAttribute('data-mesh-hidden-faces', '1');
 
   // « Tout montrer (1) » in the bar.
   const reveal = page.locator('[data-mesh-action="reveal-faces"]');
-  if (!await reveal.isVisible()) await page.locator('[data-mesh-tools] [data-mesh-more] summary').click();
+  await showMeshControl(page, reveal);
   await expect(reveal).toHaveText('Tout montrer (1)');
   await reveal.click();
   await expect(page.locator('[data-mesh-hidden-faces]')).toHaveCount(0);

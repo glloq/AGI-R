@@ -43,8 +43,10 @@ export const meshModes = [
   { id: 'paint', label: 'Apparence', key: '3', hint: 'Couleurs par face ou par sommet, zones (finition, lumineuse), rendu en jeu' },
   { id: 'uv', label: 'UV', key: '4', hint: 'Projections boîte, plane, cylindrique ; damier de contrôle' },
   { id: 'textures', label: 'Textures', key: '5', hint: 'Lot M08 : non disponible dans cette version' },
-  { id: 'optimize', label: 'Optimisation', key: '6', hint: 'Diagnostic, budget, nettoyage, matériaux partagés' },
-  { id: 'configure', label: 'Configuration', key: '7', hint: 'Rôle, solidité, famille, faces protégées, publication' },
+  { id: 'optimize', label: 'Optimisation', key: '6', hint: 'Diagnostic, budget, nettoyage, matériaux partagés, faces protégées' },
+  // The id stays « configure » (documents, tests, other lots): the work is making parts move.
+  { id: 'configure', label: 'Mouvement', key: '7', hint: 'Pièces mobiles, pivots, liaisons, clips : ce qui tourne ou coulisse, essayé dans la vue' },
+  { id: 'game', label: 'En jeu', key: '8', hint: 'Rôle, solidité, collisions, étiquettes, statut, publication' },
 ] as const;
 export type MeshMode = typeof meshModes[number]['id'];
 /** What a click chooses in Modélisation and Peinture: points, edges (vertex pairs) or faces. */
@@ -267,7 +269,7 @@ export class MeshEditorModel {
 
   setMode(mode: MeshMode) {
     if (mode === this.mode) return;
-    // The « Essayer » pose belongs to Configuration: elsewhere the asset is shown at rest.
+    // The « Essayer » pose belongs to Mouvement: elsewhere the asset is shown at rest.
     this.preview.clear();
     this.clipShown = undefined;
     // Edges are a modelling choice: elsewhere the chosen edges become the faces they close.
@@ -379,7 +381,7 @@ export class MeshEditorModel {
   hideFaces() {
     const id = this.selection.active;
     const mesh = this.activeMesh;
-    if (this.mode === 'assemble' || !id || !mesh) {
+    if (this.mode === 'assemble' || this.mode === 'game' || !id || !mesh) {
       this.report('Cacher : choisissez des faces d’un élément (Modélisation, Peinture).');
       return false;
     }
@@ -408,7 +410,7 @@ export class MeshEditorModel {
   }
 
   selectAll() {
-    if (this.mode === 'assemble' || this.mode === 'configure' && !this.activeMesh) {
+    if (this.mode === 'assemble' || this.mode === 'game' || this.mode === 'configure' && !this.activeMesh) {
       this.select(this.asset.nodes.filter(node => !node.parent).map(node => node.id));
       return;
     }
@@ -438,7 +440,7 @@ export class MeshEditorModel {
    * asset's top elements in Assemblage.
    */
   invertSelection() {
-    if (this.mode === 'assemble' || this.mode === 'configure' && !this.activeMesh) {
+    if (this.mode === 'assemble' || this.mode === 'game' || this.mode === 'configure' && !this.activeMesh) {
       const chosen = new Set(this.selection.nodes);
       this.select(this.asset.nodes.filter(node => !node.parent && !chosen.has(node.id)).map(node => node.id));
       return;
@@ -2308,7 +2310,7 @@ export class MeshEditorModel {
   }
 
   /**
-   * A part posed by hand in the view (Configuration, docs/53 § 7.6 quater): `share` of its travel
+   * A part posed by hand in the view (Mouvement, docs/53 § 7.6 quater): `share` of its travel
    * (0..1). A part of a clip is posed in the key at the time the clip shows — a key is added there
    * when there is none, with the pose the clip shows — and the steps sharing `key` are one step of
    * history (a drag). A part in no clip is only tried (« Essayer »: the view, nothing written).

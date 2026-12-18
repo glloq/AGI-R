@@ -47,6 +47,8 @@ test('assemblage animé : de Construire vers Meshs, puis depuis la bibliothèque
   const tabs = page.locator('[data-mesh-tab]');
   const count = await tabs.count();
   await page.locator('[data-mesh-filter="kit"]').click();
+  // Animated assemblies have a sub-tab of their own in the library (docs/106).
+  await page.locator('[data-mesh-type="animated"]').click();
   const section = page.locator('[data-mesh-section="assemblies"]');
   await section.locator('summary').click();
   await section.locator('[data-mesh-assembly="door-double"]').click();

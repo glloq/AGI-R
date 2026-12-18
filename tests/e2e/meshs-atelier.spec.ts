@@ -2,6 +2,7 @@
 // puis retour à « Construire » avec la salle intacte et le modèle disponible. La vue emprunte le
 // renderer de la salle (aucun second contexte WebGL) et ne dessine rien au repos.
 import { expect, test, type Page } from '@playwright/test';
+import { showMeshControl } from './helpers';
 
 async function openMeshs(page: Page) {
   await page.goto('./?page=sandbox');
@@ -36,12 +37,14 @@ test('Meshs : créer, modeler, peindre, enregistrer, publier, réutiliser dans l
   await expect(page.locator('[data-mesh-viewport] canvas[data-robot-model]')).toHaveAttribute('data-lent', 'true');
 
   // A box with its parameters, resting on the ground.
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').click();
   await page.locator('[data-mesh-param="w"]').fill('0.6');
   await page.locator('[data-mesh-param="w"]').dispatchEvent('change');
   await page.locator('[data-mesh-add-primitive]').click();
   await expect(status(page)).toHaveAttribute('data-triangles', '12');
   await expect(page.locator('[data-mesh-fact="size"]')).toHaveText('0.60 × 0.40 × 0.40 m');
+  await showMeshControl(page, page.locator('[data-mesh-asset-label]'));
   await page.locator('[data-mesh-asset-label]').fill('Caisse e2e');
   await page.locator('[data-mesh-asset-label]').dispatchEvent('change');
 
@@ -53,6 +56,7 @@ test('Meshs : créer, modeler, peindre, enregistrer, publier, réutiliser dans l
   const box = (await view.boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect(status(page)).toContainText('1 face(s)');
+  await showMeshControl(page, page.locator('[data-mesh-action="extrude"]'));
   await page.locator('[data-mesh-action="extrude"]').click();
   await expect(status(page)).toHaveAttribute('data-triangles', '20');
   // Undo / redo: one step each.
@@ -63,7 +67,9 @@ test('Meshs : créer, modeler, peindre, enregistrer, publier, réutiliser dans l
 
   // Paint the chosen face with a colour of the level (Apparence, docs/59 § 5).
   await page.locator('[data-mesh-mode="paint"]').click();
+  await showMeshControl(page, page.locator('[data-mesh-paint-swatch]').nth(3));
   await page.locator('[data-mesh-paint-swatch]').nth(3).click();
+  await showMeshControl(page, page.locator('[data-mesh-action="paint"]'));
   await page.locator('[data-mesh-action="paint"]').click();
   await expect(message(page)).toHaveText('Peindre des faces');
 
@@ -86,12 +92,15 @@ test('Meshs : créer, modeler, peindre, enregistrer, publier, réutiliser dans l
   await expect(message(page)).toContainText('Publié : 20 triangles, 1 appel(s) de dessin');
   await expect(page.locator('[data-mesh-section="mine"] [data-mesh-asset]')).toHaveCount(1);
   // « Mes créations »: an independent copy, then its removal (confirmed, never silent).
+  await page.locator('[data-mesh-left-tab="library"]').click();
   const mine = page.locator('[data-mesh-section="mine"] [data-mesh-asset]');
+  await showMeshControl(page, mine.first().locator('.mesh-menu summary'));
   await mine.first().locator('.mesh-menu summary').click();
   await mine.first().locator('[data-mesh-copy-asset]').click();
   await expect(mine).toHaveCount(2);
   await expect(message(page)).toContainText('Caisse e2e copie');
   const copy = mine.filter({ hasText: 'Caisse e2e copie' });
+  await showMeshControl(page, copy.locator('.mesh-menu summary'));
   await copy.locator('.mesh-menu summary').click();
   await copy.locator('[data-mesh-delete-asset]').click();
   // The atelier's own box (docs/59 § 3.2), not the browser's.
@@ -125,6 +134,7 @@ for (const [width, height] of [[1024, 600], [1280, 720], [1366, 768], [1920, 108
   test(`Meshs en ${width} × ${height} : bibliothèque, vue, inspecteur, barres de mode et d’état sans débordement`, async ({ page }, info) => {
     await page.setViewportSize({ width, height });
     await openMeshs(page);
+    await showMeshControl(page, page.locator('[data-mesh-primitive="cylinder"]'));
     await page.locator('[data-mesh-primitive="cylinder"]').dblclick();
     await expect(status(page)).toHaveAttribute('data-triangles', /^[1-9]/);
     const dock = page.locator('[data-mesh-dock]');
@@ -145,10 +155,14 @@ for (const [width, height] of [[1024, 600], [1280, 720], [1366, 768], [1920, 108
     expect(metrics.view.height).toBeGreaterThan(Math.min(260, height * 0.45));
     expect(metrics.left.width).toBeGreaterThanOrEqual(160);
     expect(metrics.right.width).toBeGreaterThanOrEqual(200);
-    for (const mode of ['assemble', 'model', 'paint', 'uv', 'optimize', 'configure']) {
+    // The whole height of the page (greg, 2026-12-18): no margin under the atelier.
+    expect(height - metrics.dock.bottom).toBeLessThanOrEqual(1);
+    for (const mode of ['model', 'paint', 'uv', 'optimize', 'configure', 'game']) {
       await page.locator(`[data-mesh-mode="${mode}"]`).click();
       await expect(page.locator(`[data-mesh-mode="${mode}"]`)).toHaveAttribute('aria-pressed', 'true');
+      // Each mode opens its tools in the left column (docs/106).
       await expect(page.locator('[data-mesh-tools]')).toBeVisible();
+      await expect(page.locator('[data-mesh-tools]')).toHaveAttribute('data-mesh-tools-mode', mode);
     }
     await page.locator('[data-mesh-mode="assemble"]').click();
     await info.attach(`meshs-${width}x${height}.png`, { body: await page.screenshot(), contentType: 'image/png' });

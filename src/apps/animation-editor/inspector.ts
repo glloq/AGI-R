@@ -131,7 +131,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
       };
       slider.onchange = () => { bench.keyParts(entity.id, new Map([[joint.id, Number(slider.value)]])); };
       const axis = range.axis.toUpperCase();
-      const name = el('span', { className: 'anim-prop-name', title: `${joint.label}. Réglé dans Meshs › Configuration › Pièces mobiles.` }, `${joint.id} · ${axis}`);
+      const name = el('span', { className: 'anim-prop-name', title: `${joint.label}. Réglé dans Meshs › Mouvement › Pièces mobiles.` }, `${joint.id} · ${axis}`);
       const line = el('div', { className: 'anim-prop anim-joint' }, name, slider, reading);
       line.dataset.animJointLine = joint.id;
       box.append(line);

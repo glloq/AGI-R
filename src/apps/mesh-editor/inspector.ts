@@ -98,7 +98,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
   /**
    * « Ouvrir » / « Fermer » of a part moved by the yes/no input: the pose goes to the other end over
    * the part's duration, by the curve of the rooms' rig (`eased`), 20 poses a second at most.
-   * View only, like « Essayer »; stops when Configuration is left or another motion starts.
+   * View only, like « Essayer »; stops when Mouvement is left or another motion starts.
    */
   let motion: ReturnType<typeof setInterval> | undefined;
   /** Panels' pictures of the asset as last measured by « Apparence » (lot MR-6). */
@@ -652,13 +652,13 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
     const published = asset.published.slice(-4).reverse().map(entry => h('li', { textContent: `r${entry.revision} → ${entry.model} · ${entry.at.slice(0, 16).replace('T', ' ')}` }));
     const publish = button('Publier dans le catalogue', () => context.publish(), 'Compiler (un appel de dessin par matériau) et ajouter au catalogue « Mes modèles »', { meshPublishSide: '' });
     publish.className = 'primary';
-    return box('Configuration',
+    return box('En jeu',
       h('label', { className: 'mesh-field' }, h('span', { textContent: 'Rôle en jeu' }), choice(roles, asset.config.role, value => model.configure({ config: { role: value as ModelRole } }), 'Rôle de l’objet en jeu')),
       h('label', { className: 'mesh-field' }, h('span', { textContent: 'Solide' }), check(asset.config.solid, value => model.configure({ config: { solid: value } }), 'Le joueur et le robot le heurtent')),
       h('label', { className: 'mesh-field' }, h('span', { textContent: 'Axe (levier, manivelle)' }), choice([['x', 'X'], ['y', 'Y'], ['z', 'Z']], asset.config.axis, value => model.configure({ config: { axis: value as 'x' | 'y' | 'z' } }), 'Axe de rotation')),
       h('label', { className: 'mesh-field' }, h('span', { textContent: 'Étiquettes' }), tags),
       h('label', { className: 'mesh-field' }, h('span', { textContent: 'Statut' }), choice([['draft', 'Brouillon'], ['validated', 'Validé']], asset.status, value => model.configure({ status: value as 'draft' | 'validated' }), 'Statut')),
-      h('p', { className: 'mesh-note', textContent: 'Les pièces mobiles (ci-dessous) rendent l’asset articulé : l’atelier Animer et les salles les font bouger.' }),
+      h('p', { className: 'mesh-note', textContent: 'Ce qui bouge (pièces mobiles, clips) se règle dans Mouvement : l’atelier Animer et les salles le font bouger.' }),
       h('div', { className: 'mesh-row' }, button('Enregistrer', () => context.save(), 'Enregistrer une révision dans « Mes créations » (Ctrl+S)'), publish),
       ...(published.length ? [h('h5', { textContent: 'Publications' }), h('ul', { className: 'mesh-published' }, ...published)] : []));
   }
@@ -749,7 +749,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
       })));
     }
     if (part.input === 'in') {
-      // While it moves, the way it goes decides; at rest, where it stands (left Configuration: closed).
+      // While it moves, the way it goes decides; at rest, where it stands (left Mouvement: closed).
       const open = ((element.dataset.meshPartMoving === part.id ? heading.get(part.id) : undefined) ?? model.preview.get(part.id) ?? 0) < 0.5;
       notchRows.push(h('div', { className: 'mesh-row' }, button(open ? 'Ouvrir' : 'Fermer', () => { movePart(part, open); draw(); },
         `${open ? 'Ouvre' : 'Ferme'} la pièce en ${String(part.seconds).replace('.', ',')} s, comme l’entrée de la salle (vue seulement)`, { meshPartRun: part.id })));
@@ -937,11 +937,14 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
         break;
       case 'optimize':
         parts.push(costBox(), diagnosticsBox());
-        break;
-      case 'configure':
-        parts.push(configureBox(), collidersBox(), partsBox(), clipsBox());
         if (node && model.activeMesh) parts.push(box('Faces protégées', h('p', { className: 'mesh-note', textContent: 'Les faces d’indice (symboles, codes, repères) protégées ne sont jamais retirées, fusionnées ni simplifiées.' }),
           h('div', { className: 'mesh-row' }, button('Protéger la sélection', () => model.protect(true)), button('Libérer', () => model.protect(false)))));
+        break;
+      case 'configure':
+        parts.push(partsBox(), clipsBox());
+        break;
+      case 'game':
+        parts.push(configureBox(), collidersBox());
         break;
     }
     // Inputs keep their focus when the panel is drawn again by their own change.

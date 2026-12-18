@@ -595,6 +595,25 @@ export async function serveCampaignFixture(page: Page) {
 }
 
 /**
+ * Meshs (docs/106): the left column shows one of « Bibliothèque », « Éléments », « Outils »; the
+ * view's settings fold into « ⋯ » when the bar is narrow. Makes `control` visible: chooses the tab
+ * that holds it, or opens « ⋯ ».
+ */
+export async function showMeshControl(page: Page, control: ReturnType<Page['locator']>) {
+  const first = control.first();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (await first.isVisible()) return;
+    const where = await first.evaluate(element => element.closest('[data-mesh-more]') ? 'more'
+      : element.closest('.mesh-library') ? 'library' : element.closest('.mesh-tree-box') ? 'tree' : element.closest('.mesh-tools-box') ? 'tools' : '');
+    if (!where) return;
+    if (where === 'more') await page.locator('[data-mesh-view-bar] [data-mesh-more] > summary').click();
+    else await page.locator(`[data-mesh-left-tab="${where}"]`).click();
+    // A redraw of the panels may land between the check and the click: checked again.
+    await first.waitFor({ state: 'visible', timeout: 2_000 }).catch(() => undefined);
+  }
+}
+
+/**
  * AUTO-4e.5 (docs/97): « Orchestrer » opens on the graph. A test of the « Réactions » or
  * « Câblage avancé » views starts on them as before (the view the room calls for), unless it
  * chose a view itself.

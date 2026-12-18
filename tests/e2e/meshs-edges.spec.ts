@@ -2,6 +2,7 @@
 // l'arête sous le pointeur éclairée, clic pour la choisir, Ctrl + Alt + clic pour son anneau,
 // « Coupe en boucle » puis « Dissoudre » — une étape d'historique chacune.
 import { expect, test, type Page } from '@playwright/test';
+import { showMeshControl } from './helpers';
 
 async function openMeshs(page: Page) {
   await page.setViewportSize({ width: 1600, height: 900 });
@@ -14,6 +15,7 @@ async function openMeshs(page: Page) {
 
 test('Meshs : choisir une arête, son anneau, couper en boucle puis dissoudre', async ({ page }) => {
   await openMeshs(page);
+  await showMeshControl(page, page.locator('[data-mesh-primitive="cylinder"]'));
   await page.locator('[data-mesh-primitive="cylinder"]').dblclick();
   await page.locator('[data-mesh-mode="model"]').click();
   const view = page.locator('[data-mesh-view]');
@@ -68,7 +70,7 @@ test('Meshs : choisir une arête, son anneau, couper en boucle puis dissoudre', 
   // « Glisser »: the new loop slides along its neighbours (same triangles), the slider back at 0, one undo step.
   const slide = bar.locator('[data-mesh-tool="slide"]');
   // An occasional tool: in « ⋯ » when the bar is too narrow.
-  if (!await slide.isVisible()) await bar.locator('[data-mesh-more] summary').click();
+  await showMeshControl(page, slide);
   await slide.fill('50');
   await expect(page.locator('[data-mesh-message]')).toContainText('Glisser : 12 point(s) à 50 %');
   await expect(slide).toHaveValue('0');
@@ -97,6 +99,7 @@ test('Meshs : choisir une arête, son anneau, couper en boucle puis dissoudre', 
 
 test('Meshs : biseauter une arête (bouton et Ctrl + B), annuler', async ({ page }) => {
   await openMeshs(page);
+  await showMeshControl(page, page.locator('[data-mesh-primitive="cylinder"]'));
   await page.locator('[data-mesh-primitive="cylinder"]').dblclick();
   await page.locator('[data-mesh-mode="model"]').click();
   const view = page.locator('[data-mesh-view]');
@@ -163,6 +166,7 @@ test('Meshs : biseauter une arête (bouton et Ctrl + B), annuler', async ({ page
 
 test('Meshs : biseau des points — les huit coins d’un cube coupés (bouton et Ctrl + B), annuler', async ({ page }) => {
   await openMeshs(page);
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   await page.locator('[data-mesh-mode="model"]').click();
   const view = page.locator('[data-mesh-view]');
@@ -195,6 +199,7 @@ test('Meshs : biseau des points — les huit coins d’un cube coupés (bouton e
 
 test('Meshs : couteau — un trait à travers un cube coupe ce qui est vu (Rayons X : de part en part), annuler', async ({ page }) => {
   await openMeshs(page);
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   await page.locator('[data-mesh-mode="model"]').click();
   const view = page.locator('[data-mesh-view]');
@@ -253,6 +258,7 @@ test('Meshs : couteau — un trait à travers un cube coupe ce qui est vu (Rayon
 
 test('Meshs : couteau aimanté — les bouts du trait se posent sur les coins, les milieux d’arêtes, puis tout point d’une arête (Ctrl : libre)', async ({ page }) => {
   await openMeshs(page);
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   await page.locator('[data-mesh-mode="model"]').click();
   const view = page.locator('[data-mesh-view]');
@@ -322,6 +328,7 @@ test('Meshs : couteau aimanté — les bouts du trait se posent sur les coins, l
 
 test('Meshs : Inverser (bouton et Ctrl + I), Agrandir et Réduire la sélection ; « Retourner » les faces', async ({ page }) => {
   await openMeshs(page);
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   await page.locator('[data-mesh-mode="model"]').click();
   const view = page.locator('[data-mesh-view]');
@@ -331,7 +338,7 @@ test('Meshs : Inverser (bouton et Ctrl + I), Agrandir et Réduire la sélection 
   // A tool may be folded into « ⋯ » when the bar is full: opened first then.
   const press = async (action: string) => {
     const button = bar.locator(`[data-mesh-action="${action}"]`);
-    if (!await button.isVisible()) await bar.locator('[data-mesh-more] summary').click();
+    await showMeshControl(page, button);
     await button.click();
   };
   // Inverse of nothing: every point; Ctrl + I again: none.
@@ -364,6 +371,7 @@ test('Meshs : Inverser (bouton et Ctrl + I), Agrandir et Réduire la sélection 
 
 test('Meshs : coupe en boucle dans la vue — la boucle survolée, un clic coupe au milieu, glisser la place, Échap annule', async ({ page }) => {
   await openMeshs(page);
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   await page.locator('[data-mesh-mode="model"]').click();
   const view = page.locator('[data-mesh-view]');
@@ -452,7 +460,7 @@ test('Meshs : coupe en boucle dans la vue — la boucle survolée, un clic coupe
   await expect(status).toHaveAttribute('data-triangles', '36');
   await page.locator('[data-mesh-tools]').getByRole('button', { name: 'Arête' }).click();
   const count = page.locator('[data-mesh-tool="loop-cut-count"]');
-  if (!await count.isVisible()) await page.locator('[data-mesh-more] summary').click();
+  await showMeshControl(page, count);
   await expect(count).toHaveValue('3');
   // « Écart » 50 % right after: the same three loops packed in the middle half, the same step.
   const spread = page.locator('[data-mesh-tool="loop-cut-spread"]');
@@ -475,6 +483,7 @@ test('Meshs : coupe en boucle dans la vue — la boucle survolée, un clic coupe
 
 test('Meshs : couteau en ligne brisée — des clics posent les points, Entrée ou double-clic coupe en une étape, Échap et la vue qui bouge abandonnent', async ({ page }) => {
   await openMeshs(page);
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   await page.locator('[data-mesh-mode="model"]').click();
   const view = page.locator('[data-mesh-view]');
@@ -543,6 +552,7 @@ test('Meshs : couteau en ligne brisée — des clics posent les points, Entrée 
 
 test('Meshs : glisser une boucle choisie directement dans la vue — une étape, un clic choisit encore', async ({ page }) => {
   await openMeshs(page);
+  await showMeshControl(page, page.locator('[data-mesh-primitive="cylinder"]'));
   await page.locator('[data-mesh-primitive="cylinder"]').dblclick();
   await page.locator('[data-mesh-mode="model"]').click();
   const view = page.locator('[data-mesh-view]');
@@ -587,6 +597,7 @@ test('Meshs : glisser une boucle choisie directement dans la vue — une étape,
 
 test('Meshs : couteau à angle contraint — Maj pendant le tracé ou Maj + clic d’une ligne brisée : par pas de 15°', async ({ page }) => {
   await openMeshs(page);
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   await page.locator('[data-mesh-mode="model"]').click();
   const view = page.locator('[data-mesh-view]');
@@ -632,6 +643,7 @@ test('Meshs : couteau à angle contraint — Maj pendant le tracé ou Maj + clic
 
 test('Meshs : Symétrie X — la coupe en boucle d’une arête qui traverse X = 0 est faite aux deux places miroir', async ({ page }) => {
   await openMeshs(page);
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   await page.locator('[data-mesh-mode="model"]').click();
   const view = page.locator('[data-mesh-view]');
@@ -662,7 +674,7 @@ test('Meshs : Symétrie X — la coupe en boucle d’une arête qui traverse X =
   await at.fill('30');
   await at.dispatchEvent('change');
   const mirror = bar.locator('[data-mesh-model-mirror]');
-  if (!await mirror.isVisible()) await bar.locator('[data-mesh-more] summary').click();
+  await showMeshControl(page, mirror);
   await mirror.click();
   await expect(mirror).toHaveAttribute('aria-pressed', 'true');
   // Two loops (30 % and its image, 70 %): 4 quads cut twice, 16 triangles more, one step.
@@ -673,7 +685,7 @@ test('Meshs : Symétrie X — la coupe en boucle d’une arête qui traverse X =
   await page.locator('[data-edit-undo]').click();
   await expect(status).toHaveAttribute('data-triangles', String(triangles));
   // Without Symétrie X: one loop only.
-  if (!await mirror.isVisible()) await bar.locator('[data-mesh-more] summary').click();
+  await showMeshControl(page, mirror);
   await mirror.click();
   await expect(mirror).toHaveAttribute('aria-pressed', 'false');
   await page.mouse.click(point!.x, point!.y);
@@ -683,7 +695,7 @@ test('Meshs : Symétrie X — la coupe en boucle d’une arête qui traverse X =
   await expect(status).toHaveAttribute('data-triangles', String(triangles));
 
   // In the view (C), Symétrie X on: the preview shows the image too; in the middle, its own image.
-  if (!await mirror.isVisible()) await bar.locator('[data-mesh-more] summary').click();
+  await showMeshControl(page, mirror);
   await mirror.click();
   await view.focus();
   await page.keyboard.press('c');
@@ -707,6 +719,7 @@ test('Meshs : Symétrie X — la coupe en boucle d’une arête qui traverse X =
 
 test('Meshs : Symétrie X — le trait du couteau montre aussi sa coupe de l’autre côté de X = 0 pendant le tracé', async ({ page }) => {
   await openMeshs(page);
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   await page.locator('[data-mesh-mode="model"]').click();
   const view = page.locator('[data-mesh-view]');
@@ -719,7 +732,7 @@ test('Meshs : Symétrie X — le trait du couteau montre aussi sa coupe de l’a
   await page.locator('.editor-camera').getByRole('button', { name: 'Vue de face' }).press('Enter');
   await expect(status).toHaveAttribute('data-triangles', '12');
   const mirror = bar.locator('[data-mesh-model-mirror]');
-  if (!await mirror.isVisible()) await bar.locator('[data-mesh-more] summary').click();
+  await showMeshControl(page, mirror);
   await mirror.click();
   await expect(mirror).toHaveAttribute('aria-pressed', 'true');
   await view.focus();
@@ -742,7 +755,7 @@ test('Meshs : Symétrie X — le trait du couteau montre aussi sa coupe de l’a
   await expect(status).toHaveAttribute('data-triangles', '20');
   // Without Symétrie X: no image drawn.
   await page.locator('[data-edit-undo]').click();
-  if (!await mirror.isVisible()) await bar.locator('[data-mesh-more] summary').click();
+  await showMeshControl(page, mirror);
   await mirror.click();
   await page.mouse.move(x, rect.y + rect.height * 0.08);
   await page.mouse.down();

@@ -2,7 +2,7 @@
 // Configuration, son pivot placé sur un côté, essayé dans la vue (sans rien enregistrer), publié
 // comme modèle articulé ; placé dans la salle, le rig des modèles importés trouve la pièce.
 import { expect, test } from '@playwright/test';
-import { selectEntity } from './helpers';
+import { selectEntity, showMeshControl } from './helpers';
 
 test('Meshs : rendre une porte mobile, placer son pivot, essayer, publier, la retrouver articulée dans la salle', async ({ page }) => {
   test.setTimeout(120_000);
@@ -18,11 +18,15 @@ test('Meshs : rendre une porte mobile, placer son pivot, essayer, publier, la re
   const host = page.locator('[data-mesh-viewport]');
 
   // A body and a door: two boxes, the second one active.
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').dblclick();
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   // The panels are drawn again after an edit: the name is typed once they show both boxes.
   await expect(page.locator('[data-mesh-status]')).toHaveAttribute('data-triangles', '24');
+  await showMeshControl(page, page.locator('[data-mesh-asset-label]'));
   await page.locator('[data-mesh-asset-label]').fill('Armoire e2e');
+  await showMeshControl(page, page.locator('[data-mesh-asset-label]'));
   await page.locator('[data-mesh-asset-label]').press('Enter');
   await expect(page.locator('[data-mesh-title]')).toContainText('Armoire e2e');
   await page.locator('[data-mesh-mode="configure"]').click();
@@ -98,6 +102,7 @@ test('Meshs : crans d’une pièce commandée par un nombre — tapés, essayés
   await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Meshs' }).click();
   await expect(page.locator('[data-mesh-dock]')).toBeVisible();
   const host = page.locator('[data-mesh-viewport]');
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   await page.locator('[data-mesh-mode="configure"]').click();
   await page.locator('[data-mesh-part-add]').click();
@@ -134,6 +139,7 @@ test('Meshs : « Ouvrir » et « Fermer » jouent la pièce dans sa durée, comm
   await expect(page.locator('[data-mesh-dock]')).toBeVisible();
   const host = page.locator('[data-mesh-viewport]');
   const inspector = page.locator('[data-mesh-inspector]');
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   await page.locator('[data-mesh-mode="configure"]').click();
   await page.locator('[data-mesh-part-add]').click();
@@ -187,13 +193,17 @@ test('Meshs : un clip enchaîne deux pièces — clés, parts, jouer, publier ; 
   const inspector = page.locator('[data-mesh-inspector]');
 
   // Two pieces, each made a moving part.
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   await page.locator('[data-mesh-mode="configure"]').click();
   await page.locator('[data-mesh-part-add]').click();
   await page.locator('[data-mesh-mode="assemble"]').click();
+  await showMeshControl(page, page.locator('[data-mesh-primitive="cylinder"]'));
   await page.locator('[data-mesh-primitive="cylinder"]').dblclick();
   await expect(page.locator('[data-mesh-status]')).toHaveAttribute('data-triangles', /^[1-9]/);
+  await showMeshControl(page, page.locator('[data-mesh-asset-label]'));
   await page.locator('[data-mesh-asset-label]').fill('Clip e2e');
+  await showMeshControl(page, page.locator('[data-mesh-asset-label]'));
   await page.locator('[data-mesh-asset-label]').press('Enter');
   await page.locator('[data-mesh-mode="configure"]').click();
   await page.locator('[data-mesh-part-add]').click();
@@ -267,6 +277,7 @@ test('Meshs : frise d’un clip — glisser une clé, voir un instant, double-cl
   await page.goto('./?page=sandbox&atelier=meshs');
   await expect(page.locator('[data-mesh-dock]')).toBeVisible({ timeout: 20_000 });
   const host = page.locator('[data-mesh-viewport]');
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   await page.locator('[data-mesh-mode="configure"]').click();
   await page.locator('[data-mesh-part-add]').click();
@@ -278,6 +289,8 @@ test('Meshs : frise d’un clip — glisser une clé, voir un instant, double-cl
   await expect(strip.locator('[data-mesh-clip-mark]')).toHaveCount(2);
   await expect(strip.locator('[data-mesh-clip-mark="clip:0"]')).toHaveAttribute('data-fixed', '');
   await expect(clip.locator('[data-mesh-clip-head]')).toBeHidden();
+  // The strip may be under the fold of the inspector: brought into view before measuring it.
+  await strip.scrollIntoViewIfNeeded();
   const box = (await strip.boundingBox())!;
   // The second key dragged by 0.2 s: written on release, one undo step.
   const mark = (await strip.locator('[data-mesh-clip-mark="clip:1"]').boundingBox())!;
@@ -321,6 +334,7 @@ test('Meshs : poser une pièce à la main dans la vue — essayée hors clip, é
   const host = page.locator('[data-mesh-viewport]');
   const view = page.locator('[data-mesh-view]');
   const undoButton = page.locator('[data-edit-undo]');
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   await page.locator('[data-mesh-mode="configure"]').click();
   await page.locator('[data-mesh-part-add]').click();
@@ -370,6 +384,7 @@ test('Meshs : frise d’un clip au clavier — flèches pour l’instant, Entré
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./?page=sandbox&atelier=meshs');
   await expect(page.locator('[data-mesh-dock]')).toBeVisible({ timeout: 20_000 });
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   await page.locator('[data-mesh-mode="configure"]').click();
   await page.locator('[data-mesh-part-add]').click();
@@ -433,6 +448,7 @@ test('Meshs : courbes d’un clip — glisser la part d’une pièce, Échap, fl
   await expect(page.locator('[data-mesh-dock]')).toBeVisible({ timeout: 20_000 });
   const host = page.locator('[data-mesh-viewport]');
   const message = page.locator('[data-mesh-message]');
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   await page.locator('[data-mesh-mode="configure"]').click();
   await page.locator('[data-mesh-part-add]').click();

@@ -9,6 +9,10 @@
 .studio-shell[data-meshes] .studio-body > .studio-splitter, .studio-shell[data-meshes] .studio-center > .studio-edge { display: none !important; }
 .mesh-dock { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; min-height: 440px; border: 1px solid var(--line); border-radius: 8px; background: #121c25; font-size: .8rem; overflow: hidden; }
 .mesh-dock[hidden], .mesh-dock [hidden] { display: none !important; }
+/* Meshs uses the whole height of the page (greg, 2026-12-18): no margin under the dock. */
+main.is-studio:has(> .studio-shell[data-meshes]) { padding-bottom: 0; }
+.studio-shell[data-meshes] .studio-center .stage { height: max(360px, calc(100vh - 91px)); }
+.studio-shell[data-meshes] .mesh-dock { border-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 .mesh-dock button, .mesh-dock select, .mesh-dock input { font-size: .78rem; }
 .mesh-dock button { padding: 2px 7px; min-height: 24px; }
 .mesh-dock input:not([type="checkbox"]):not([type="color"]):not([type="file"]) { padding: 2px 4px; min-width: 0; }
@@ -51,8 +55,27 @@
 .mesh-left, .mesh-right { min-height: 0; overflow: hidden; background: #101921; }
 .mesh-left { display: flex; flex-direction: column; border-right: 1px solid var(--line); }
 .mesh-right { overflow-y: auto; border-left: 1px solid var(--line); padding: 6px; display: flex; flex-direction: column; gap: 6px; }
-.mesh-library { flex: 1 1 58%; min-height: 0; overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
-.mesh-tree-box { flex: 1 1 42%; min-height: 90px; overflow-y: auto; padding: 6px; border-top: 1px solid var(--line); }
+.mesh-library, .mesh-tree-box, .mesh-tools-box { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 6px; }
+.mesh-library { display: flex; flex-direction: column; gap: 4px; }
+/* One part of the left column at a time (docs/106): Bibliothèque, Éléments, Outils of the mode. */
+.mesh-left-tabs { flex: none; display: flex; gap: 2px; padding: 5px 5px 0; border-bottom: 1px solid var(--line); background: #0f1820; }
+.mesh-dock .mesh-left-tabs button { flex: 1 1 auto; padding: 2px 4px; font-size: .74rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-bottom: 0; border-radius: 5px 5px 0 0; background: #15212a; color: #b9c8d1; }
+.mesh-dock .mesh-left-tabs button[aria-selected="true"] { background: #22343e; color: var(--accent); box-shadow: inset 0 2px 0 var(--accent); }
+/* Sub-tabs of the library: Objets, Assemblages, Animés (docs/106). */
+.mesh-kinds { display: flex; gap: 2px; }
+.mesh-dock .mesh-kinds button { flex: 1 1 0; min-width: 0; padding: 2px 4px; font-size: .74rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 12px; }
+.mesh-dock .mesh-kinds button[aria-selected="true"] { background: #273942; color: var(--accent); border-color: #4f8f80; }
+/* The tools of the mode, one group per line, nothing folded (topbar.ts). */
+.mesh-tools-panel { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+.mesh-tools-panel .mesh-tools-title { color: var(--accent); }
+.mesh-tools-lead { margin: 0; color: var(--muted); font-size: .74rem; line-height: 1.35; }
+.mesh-tools-panel > .mesh-group, .mesh-tools-panel > .mesh-segment, .mesh-tools-panel > .mesh-paint-swatches { display: flex; flex-wrap: wrap; gap: 3px; padding-top: 6px; border-top: 1px solid #22323c; }
+.mesh-tools-panel .mesh-hint { white-space: normal; min-width: 0; line-height: 1.35; }
+.mesh-tools-panel .mesh-number { height: 24px; width: 54px; padding: 0 3px; font-size: .74rem; }
+.mesh-tools-panel .mesh-slide { flex: 1 1 100px; }
+.mesh-tools-panel input[type="color"] { flex: none; width: 30px; height: 24px; padding: 0 2px; }
+.mesh-tools-panel button[aria-pressed="true"] { background: #273942; border-color: #8fd0ea; color: var(--accent); }
+.mesh-tools-panel .mesh-paint-swatch[aria-pressed="true"] { background: var(--swatch); border-color: #fff; box-shadow: 0 0 0 2px var(--accent); }
 .mesh-section > summary { cursor: pointer; padding: 2px 0; color: #d3dfe6; }
 .mesh-items { display: flex; flex-wrap: wrap; gap: 3px; padding: 3px 0 5px; }
 .mesh-item { flex: 1 1 calc(50% - 3px); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -88,8 +111,8 @@
 .mesh-segment button[aria-pressed="true"] { background: #273942; color: var(--accent); }
 .mesh-dock select { height: 24px; padding: 0 4px; }
 .mesh-number { width: 58px; }
-/* The bar over the top of the view (the rooms' .editor-topbar): tools of the mode and of the
-   selection, then the view's settings; what does not fit goes into « ⋯ » (topbar.ts). */
+/* The bar over the top of the view (the rooms' .editor-topbar): the view's settings; what does
+   not fit goes into « ⋯ » (topbar.ts). The tools of the mode are in the left column. */
 .mesh-topbar { overflow: visible; gap: 6px; }
 .mesh-topbar .mesh-group, .mesh-topbar .mesh-segment { flex: none; flex-wrap: nowrap; }
 .mesh-topbar .mesh-number { height: 24px; width: 54px; padding: 0 3px; font-size: .74rem; }

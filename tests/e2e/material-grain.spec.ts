@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { showMeshControl } from './helpers';
 
 test('Meshs publie une zone granuleuse ; Construire ajuste cette zone sur une copie', async ({ page }) => {
   test.setTimeout(120_000);
@@ -9,7 +10,9 @@ test('Meshs publie une zone granuleuse ; Construire ajuste cette zone sur une co
   await page.goto('./?page=studio&scene=noir&edit=1');
   await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Meshs' }).click();
   await expect(page.locator('[data-mesh-welcome]')).toBeVisible({ timeout: 15_000 });
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').dblclick();
+  await showMeshControl(page, page.locator('[data-mesh-asset-label]'));
   await page.locator('[data-mesh-asset-label]').fill('Caisse grain e2e');
   await page.locator('[data-mesh-asset-label]').dispatchEvent('change');
   await page.locator('[data-mesh-mode="paint"]').click();

@@ -1,6 +1,7 @@
 // Onglets de l'atelier Meshs (docs/59 § 3) : plusieurs assets ouverts, un seul édité ; fermer un
 // onglet modifié demande quoi faire dans la boîte de l'atelier (pas celle du navigateur).
 import { expect, test, type Page } from '@playwright/test';
+import { showMeshControl } from './helpers';
 
 async function openMeshs(page: Page) {
   await page.goto('./?page=sandbox');
@@ -20,9 +21,11 @@ test('Meshs : deux assets en onglets, type affiché, fermeture d’un onglet mod
   page.on('dialog', dialog => { browserDialog = true; void dialog.dismiss(); });
   await openMeshs(page);
   await expect(tabs(page)).toHaveCount(1);
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   await expect(status(page)).toHaveAttribute('data-triangles', '12');
   await expect(tabs(page).first().locator('[data-mesh-kind]')).toHaveAttribute('data-mesh-kind', 'piece');
+  await showMeshControl(page, page.locator('[data-mesh-primitive="cylinder"]'));
   await page.locator('[data-mesh-primitive="cylinder"]').dblclick();
   await expect(tabs(page).first().locator('[data-mesh-kind]')).toHaveAttribute('data-mesh-kind', 'assembly');
 
@@ -31,6 +34,7 @@ test('Meshs : deux assets en onglets, type affiché, fermeture d’un onglet mod
   await expect(tabs(page)).toHaveCount(2);
   await expect(tabs(page).nth(1)).toHaveAttribute('aria-selected', 'true');
   await expect(status(page)).toHaveAttribute('data-triangles', '0');
+  await showMeshControl(page, page.locator('[data-mesh-primitive="cone"]'));
   await page.locator('[data-mesh-primitive="cone"]').dblclick();
   // The status line is redrawn after the click: read it once the cone is counted.
   await expect(status(page)).not.toHaveAttribute('data-triangles', '0');
