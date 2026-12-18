@@ -1,5 +1,5 @@
 // One layer = offset in ms and a native recipe. Slide is in units of 500 Hz/s.
-function layer(hz, gain, attack, hold, tail, shape = 0, filter = 0, slide = 0, noise = 0, offset = 0) {
+export function layer(hz, gain, attack, hold, tail, shape = 0, filter = 0, slide = 0, noise = 0, offset = 0) {
   return [offset, [gain, 0, hz, attack/1000, hold/1000, tail/1000, shape, 1, slide,
     0, 0, 0, 0, noise, 0, 0, 0, 1, 0, 0, filter]];
 }
