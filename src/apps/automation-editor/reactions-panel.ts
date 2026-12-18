@@ -39,7 +39,7 @@ import { capabilityCatalog } from '../../content/capability-catalog';
 import { capabilityOpLabels, capabilityOps } from '../../content/level-settings';
 
 /**
- * The reactions of the room in the atelier « Automatiser » (docs/45 § 9, § 11): on the left what
+ * The reactions of the room in the atelier « Orchestrer » (docs/45 § 9, § 11): on the left what
  * the author wrote — reactions grouped by puzzle, memories, in two tabs — and on the right the
  * card of the one chosen: « Quand », « Seulement si », « Faire », as stored, in three coloured
  * blocks. Every change is one ordinary change of the room (one undo step), validated by the

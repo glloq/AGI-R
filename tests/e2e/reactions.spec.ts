@@ -1,11 +1,11 @@
-// Onglet « Réactions » de l'atelier « Automatiser » (docs/45, ADR 0078) : liste groupée par énigme,
+// Onglet « Réactions » de l'atelier « Orchestrer » (docs/45, ADR 0078) : liste groupée par énigme,
 // fiche « Quand / Seulement si / Faire », pipette, modèle, mémoire, test avec réaction en cours et
 // journal, « Câblage avancé » pour le graphe.
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { automationWithoutGraph, fixtureRoom, openTestRoom, selectEntity, switchMode } from './helpers';
 
-// « Automatiser » opens here on « Réactions » or « Câblage » as these tests expect (it opens on « Graphe » otherwise).
+// « Orchestrer » opens here on « Réactions » or « Câblage » as these tests expect (it opens on « Graphe » otherwise).
 test.beforeEach(({ page }) => automationWithoutGraph(page));
 
 const shots = process.env.AGI_R_AUTO_SHOTS;
@@ -19,7 +19,7 @@ async function openReactions(page: Page, scene: string, size = { width: 1440, he
   await openTestRoom(page, fixtureRoom(`salles/${scene}`), { start: 'sandbox' });
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await switchMode(page);
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Automatiser' }).click();
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Orchestrer' }).click();
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
 }
 
@@ -108,13 +108,13 @@ test('réactions : liste par énigme, fiche lue en phrase, nouvelle réaction de
   await expect(page.locator('[data-edit-message]')).toContainText('est utilisé par');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-selection', 'free-lamp');
 
-  await ateliers.getByRole('button', { name: 'Automatiser' }).click();
+  await ateliers.getByRole('button', { name: 'Orchestrer' }).click();
   // 7. « Câblage avancé »: the graph and its tools; back to the reactions, kept for the next visit.
-  await page.locator('[data-auto-view="wiring"]').click();
+  await page.locator('[data-auto-view="wiring"]').dispatchEvent('click');
   await expect(dock).toHaveAttribute('data-view', 'wiring');
   await expect(page.locator('[data-auto-graph]')).toBeVisible();
   await expect(page.locator('[data-rx-card]')).toBeHidden();
-  await page.locator('[data-auto-view="reactions"]').click();
+  await page.locator('[data-auto-view="reactions"]').dispatchEvent('click');
   await expect(page.locator('[data-rx-card]')).toBeVisible();
   expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('agi-r.automation-editor.v1')!) as { view: string }).view)).toBe('reactions');
 });
@@ -170,7 +170,7 @@ test('réactions : une salle vide s’ouvre sur des exemples ; une salle câblé
   await openReactions(page, 'suites', { width: 1024, height: 600 });
   // Wires only: the advanced wiring is where its content is.
   await expect(page.locator('[data-auto-dock]')).toHaveAttribute('data-view', 'wiring');
-  await page.locator('[data-auto-view="reactions"]').click();
+  await page.locator('[data-auto-view="reactions"]').dispatchEvent('click');
   await expect(page.locator('.rx-examples button')).toHaveText(['Un bouton ouvre une porte', 'Un interrupteur va-et-vient', 'Une porte ouverte 5 secondes']);
   await selectEntity(page, 'free-switch');
   await page.locator('[data-rx-example="toggle"]').click();

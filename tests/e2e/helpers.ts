@@ -457,7 +457,7 @@ export function readLevelFile(path: string) {
 }
 
 /**
- * « Éditer » / « Tester ». While the level plays, the docks of « Animer » and « Automatiser » start
+ * « Éditer » / « Tester ». While the level plays, the docks of « Animer » and « Orchestrer » start
  * folded (the game first); the tests that use their test tools unfold them, as an author would.
  */
 export async function switchMode(page: Page) {
@@ -532,7 +532,7 @@ export async function openTestRoom(page: Page, room: { readonly title: string } 
   await until(() => page.evaluate(() => (document.querySelector('[data-edit-status]')?.textContent ?? '').includes('ouverte en édition')));
   if (await dialog.isVisible()) await dialog.getByRole('button', { name: 'Fermer' }).click();
   if (atelier) {
-    const name = { construire: 'Construire', animer: 'Animer', automatiser: 'Automatiser', terminaux: 'ZIA', meshs: 'Meshs', sons: 'Sons' }[atelier];
+    const name = { construire: 'Construire', animer: 'Animer', automatiser: 'Orchestrer', terminaux: 'ZIA', meshs: 'Meshs', sons: 'Sons' }[atelier];
     const button = page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name });
     // The bar is rebuilt with the loaded room: click again until the atelier is the pressed one.
     await expect(async () => {
@@ -595,7 +595,7 @@ export async function serveCampaignFixture(page: Page) {
 }
 
 /**
- * AUTO-4e.5 (docs/97): « Automatiser » opens on the graph. A test of the « Réactions » or
+ * AUTO-4e.5 (docs/97): « Orchestrer » opens on the graph. A test of the « Réactions » or
  * « Câblage avancé » views starts on them as before (the view the room calls for), unless it
  * chose a view itself.
  */
@@ -604,7 +604,7 @@ export async function automationWithoutGraph(page: Page) {
     const key = 'agi-r.automation-editor.v1';
     try {
       const stored = JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, unknown>;
-      if (!('graph' in stored)) localStorage.setItem(key, JSON.stringify({ ...stored, graph: false }));
+      if (!('classic' in stored)) localStorage.setItem(key, JSON.stringify({ ...stored, classic: true }));
     } catch { /* The default layout. */ }
   });
 }

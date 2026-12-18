@@ -48,7 +48,7 @@ interface Section { readonly id: Tab; readonly label: string; readonly count?: E
 /** The sections of the level's terminal (docs/48 § 6.4, U3): what the author does often first. */
 /** ZIA herself (lot ZA-1, docs/85): what she says and when, her typical replies. */
 const ziaSections: readonly Section[] = [
-  { id: 'ia-dialogues', label: 'Dialogues', hint: 'Ce que disent ZIA et les autres IA, en nœuds : messages, questions, attentes, humeurs. Automatiser les lance' },
+  { id: 'ia-dialogues', label: 'Dialogues', hint: 'Ce que disent ZIA et les autres IA, en nœuds : messages, questions, attentes, humeurs. Orchestrer les lance' },
   { id: 'exchanges', label: 'Échanges', hint: 'Ce que ZIA dit et quand : phrases, questions et réponses du joueur, en conversation' },
   { id: 'keywords', label: 'Mots-clés', hint: 'Ce que ZIA répond aux mots que le joueur lui écrit sur le téléphone' },
   { id: 'moods', label: 'Humeurs et affection', hint: 'Ses humeurs, son visage, son ton ; son affection pour R-01 et ce qui la change' },
@@ -172,7 +172,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
       const path = key.replace(/^general\./, '').split('.').map(part => (/^\d+$/.test(part) ? Number(part) : part));
       try {
         const made = addRecipe(document, current.id, path, choice);
-        if (commitRoom(made.room)) report(`Recette ajoutée : le terminal envoie « ${made.message} », Automatiser agit puis confirme (groupe « ${RECIPE_GROUP} »).`);
+        if (commitRoom(made.room)) report(`Recette ajoutée : le terminal envoie « ${made.message} », Orchestrer agit puis confirme (groupe « ${RECIPE_GROUP} »).`);
       } catch (error) { report((error as Error).message); }
     },
     update: (change, done) => update(change, done),
@@ -320,7 +320,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     } else {
       askNote.textContent = target?.mechanism?.type === 'terminal'
         ? 'Ce terminal a des codes Ghost Protocol : sa question n’est pas reprise et il garde ses réglages tels quels.'
-        : 'La bonne réponse prévient la salle : une réaction d’Automatiser peut alors ouvrir, allumer…';
+        : 'La bonne réponse prévient la salle : une réaction d’Orchestrer peut alors ouvrir, allumer…';
     }
     templateSelect.onchange!(new Event('change'));
   }
@@ -629,7 +629,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
 
   function renderConditions(target: TerminalProgram) {
     const rows = [...programConditions(target)];
-    panel.append(h('p', { className: 'term-note', textContent: 'Toutes les conditions du terminal, à l’endroit où elles sont écrites, modifiables ici (mêmes termes qu’Automatiser : objets, mémoires, animations ; plus les variables, compteurs, commandes, dialogues, indices, objets portés, disquette, capacité, mode, messages reçus, arguments). Une condition s’ajoute dans l’élément qui la porte.' }));
+    panel.append(h('p', { className: 'term-note', textContent: 'Toutes les conditions du terminal, à l’endroit où elles sont écrites, modifiables ici (mêmes termes qu’Orchestrer : objets, mémoires, animations ; plus les variables, compteurs, commandes, dialogues, indices, objets portés, disquette, capacité, mode, messages reçus, arguments). Une condition s’ajoute dans l’élément qui la porte.' }));
     const list = h('ol', { className: 'term-table term-conditions' });
     for (const { condition, path } of rows) {
       const place = ['terminals', (room()?.terminals ?? []).indexOf(target), ...path];
@@ -648,7 +648,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
   function renderSignals() {
     const document = room();
     if (!document) return;
-    panel.append(h('p', { className: 'term-note', textContent: 'Les messages de la salle : qui les envoie, qui les écoute. Un terminal envoie des demandes ; les réactions d’Automatiser agissent puis confirment. Renommer un message le change partout (terminaux, réactions, scénarios).' }));
+    panel.append(h('p', { className: 'term-note', textContent: 'Les messages de la salle : qui les envoie, qui les écoute. Un terminal envoie des demandes ; les réactions d’Orchestrer agissent puis confirment. Renommer un message le change partout (terminaux, réactions, scénarios).' }));
     const table = h('table', { className: 'term-table' }, h('tr', {}, h('th', { textContent: 'Message' }), h('th', { textContent: 'Envoyé par' }), h('th', { textContent: 'Écouté par' })));
     for (const entry of messageTable(document)) {
       const name = input(entry.message, value => {
@@ -856,7 +856,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
       else if (entity && freeTerminalEntities(room()!).some(item => item.id === entity)) { entitySelect.value = entity; tab = 'general'; }
       render();
     },
-    /** Lot DG-2: opens the ZIA tab on a dialogue of the level (Automatiser's « Dialogue » node). */
+    /** Lot DG-2: opens the ZIA tab on a dialogue of the level (Orchestrer's « Dialogue » node). */
     async openDialogue(id: string) {
       await setOn(true);
       if (!dialogueState.open.includes(id)) dialogueState.open = [...dialogueState.open, id];

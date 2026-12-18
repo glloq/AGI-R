@@ -1,4 +1,4 @@
-// « Capacités » (AUTO-3, docs/97) : dans « Automatiser », l'onglet de gauche dit ce que l'objet choisi
+// « Capacités » (AUTO-3, docs/97) : dans « Orchestrer », l'onglet de gauche dit ce que l'objet choisi
 // signale et sait faire ; un clic crée la réaction déjà remplie. Le volet droit garde la vue 3D et
 // la fiche de l'objet (AUTO-2).
 import { expect, test } from '@playwright/test';

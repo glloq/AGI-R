@@ -1480,12 +1480,12 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const remove = el('button', { type: 'button', className: 'danger' }, '🗑 Supprimer l’ouverture');
     remove.dataset.inspectorDoorRemove = '';
     remove.onclick = () => {
-      // A door that a reaction or a wire commands stays: the author removes that first (Automatiser).
+      // A door that a reaction or a wire commands stays: the author removes that first (Orchestrer).
       const current = editor.document;
       const parts = [`plan-door-${door.id}`, `plan-leaf-${door.id}`];
       const used = current && JSON.stringify([current.reactions ?? [], current.links ?? []]);
       if (used && parts.some(id => used.includes(`"${id}"`))) {
-        editor.report('Cette porte est commandée dans « Automatiser » (une réaction ou un fil) : retirez d’abord cette commande, puis supprimez la porte.');
+        editor.report('Cette porte est commandée dans « Orchestrer » (une réaction ou un fil) : retirez d’abord cette commande, puis supprimez la porte.');
         return;
       }
       commit(plan => ({ ...plan, doors: plan.doors.filter(item => item.id !== door.id) }), 'Ouverture supprimée');

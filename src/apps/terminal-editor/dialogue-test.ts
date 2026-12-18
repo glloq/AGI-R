@@ -53,7 +53,7 @@ export function mountDialogueTest(dialogue: Dialogue, keywords: ZiaKeywords | un
     },
     answered: id => chosen.get(id),
     mood: (who, mood, affection) => line(`${mood ? ZIA_MOODS[mood].label : ''}${affection ? ` ♥ ${affection > 0 ? '+' : ''}${affection}` : ''}`, 'mood', who),
-    send: message => line(`→ Automatiser reçoit « ${message} »`, 'send'),
+    send: message => line(`→ Orchestrer reçoit « ${message} »`, 'send'),
     // Lot DG-4a: the level's logic is not running here; the author picks the way.
     holds: () => {
       line(`Condition : ${truth.checked ? 'oui' : 'non'}`, 'mood');

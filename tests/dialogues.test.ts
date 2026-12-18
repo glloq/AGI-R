@@ -76,7 +76,7 @@ test('DG-1 : le schéma refuse deux départs, des ids en double et une sortie ve
   expect(() => dialoguesSchema.parse([{ ...base, nodes: [...base.nodes, { kind: 'say', id: 'h', channel: 'fax', text: 'x' }] }])).toThrow();
 });
 
-test('DG-1 : Automatiser lit les messages que les dialogues envoient (dialogueLinks) et lance un dialogue', () => {
+test('DG-1 : Orchestrer lit les messages que les dialogues envoient (dialogueLinks) et lance un dialogue', () => {
   const links = dialogueLinks({ dialogues: DEMO });
   expect(links).toEqual([{ id: 'demo', name: 'Démo', who: 'gris', whoName: 'Chat gris', sends: [
     { message: 'dit-oui', from: expect.any(String) }, { message: 'mot-chat', from: expect.any(String) }, { message: 'fini', from: expect.any(String) },

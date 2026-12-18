@@ -5,7 +5,7 @@ import { World } from '../src/runtime/world';
 import { animatedRoom, prop, TICK, toggle } from './animation-helpers';
 
 /**
- * Robustness of the reactions of « Automatiser » (docs/45, docs/46): rooms of random reactions —
+ * Robustness of the reactions of « Orchestrer » (docs/45, docs/46): rooms of random reactions —
  * triggers on switches, doors, memories, messages, clips and time; actions on doors, memories,
  * clips, mouvements, the robot and its gestures, waits, « Répéter » and « Si » — played under
  * random commands (switches pressed, clips started, the robot driven). After each step: nothing

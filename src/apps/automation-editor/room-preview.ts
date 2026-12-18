@@ -4,7 +4,7 @@ import { previewScope } from './preview-scope';
 /** The Lab keeps a single stage and camera. Only their DOM parent changes. */
 /**
  * `below`: shown under the view in the right panel while it is there (AUTO-2, docs/97): what the
- * selected object does, what drives it and what it drives — the inspector of « Automatiser ».
+ * selected object does, what drives it and what it drives — the inspector of « Orchestrer ».
  */
 export function roomPreview(shell: HTMLElement, open: HTMLButtonElement, lab: AutomationEditorHost, signal: AbortSignal, below?: HTMLElement) {
   const stage = shell.querySelector<HTMLElement>('.studio-center .stage')!;

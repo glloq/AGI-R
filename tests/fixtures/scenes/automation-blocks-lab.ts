@@ -5,7 +5,7 @@ import { roomSchema } from '../../../src/content/room-migrations';
 /**
  * Blocks of time, memory, numbers and level state (docs/43, schema v31): four cells from west to
  * east, and three lamps on the north wall that the level drives by itself. Every logic block is
- * backstage: the atelier « Automatiser » is where the wiring is read.
+ * backstage: the atelier « Orchestrer » is where the wiring is read.
  * West: a plate opens its door for four seconds, even if the robot stays on it (pulse timer).
  * Next: each time the robot comes onto the plate, the lamp changes (toggle of a memory).
  * Next: a button counts, another clears; three presses light the lamp (counter, comparator).

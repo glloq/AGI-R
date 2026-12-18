@@ -1,5 +1,5 @@
 /*
- * Atelier « Automatiser » of the Studio (docs/41 § 5): the same panels as the editor, rearranged
+ * Atelier « Orchestrer » of the Studio (docs/41 § 5): the same panels as the editor, rearranged
  * around the wiring graph. The tree keeps the left over the whole height; the 3D view and the
  * inspector of the selection stand side by side; the graph takes the rest of the width below.
  * index.ts measures what is above and sets the heights: --auto-all, --auto-view, --auto-dock.
@@ -525,7 +525,7 @@
 .rx-bar-edge { position: absolute; top: 0; right: 0; width: 6px; height: 100%; border-radius: 0 3px 3px 0; cursor: ew-resize; background: color-mix(in srgb, var(--bar) 60%, transparent); }
 .rx-playhead { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px solid #ff5a5a; pointer-events: none; }
 
-/* « Logique du niveau » (docs/62, PM-1): the left panel of « Automatiser ». */
+/* « Logique du niveau » (docs/62, PM-1): the left panel of « Orchestrer ». */
 .logic-index { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; padding-right: 2px; }
 .logic-index[hidden] { display: none; }
 .logic-head { display: flex; flex-direction: column; gap: 6px; }

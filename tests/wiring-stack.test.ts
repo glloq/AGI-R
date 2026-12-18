@@ -196,7 +196,7 @@ test('modifier une suite : le même clip, la même règle ; les blocs de lecture
   expect(valid.links.some(link => link.from === 'a' && link.to === controller && link.input === 'start')).toBe(true);
   expect(readStack(valid, 'suite-1')?.stack).toEqual({ label: 'Accueil', steps: [lamp(true), wait(0.5), lamp(false), count], repeat: 2 });
   expect(valid.animations!.clips.find(clip => clip.id === 'suite-1')).toMatchObject({ loop: 'loop', repeat: 2 });
-  // Changed by hand in « Animer » so that no steps give it: a sequence again, and « Automatiser » says so.
+  // Changed by hand in « Animer » so that no steps give it: a sequence again, and « Orchestrer » says so.
   const tuned = { ...valid, animations: { ...valid.animations!, clips: valid.animations!.clips.map(clip => (clip.id === 'suite-1' ? { ...clip, speed: 2 } : clip)) } };
   expect(readStack(tuned, 'suite-1')).toBeUndefined();
   expect(rewriteStack(tuned, 'suite-1', { label: 'X', steps: [lamp(true)] })).toEqual({ refusal: 'Cette suite a été changée dans « Animer » : c’est désormais une séquence, qui se règle là-bas.' });

@@ -129,7 +129,7 @@ test('recharge sur les contacts, à l’arrêt, prise sur la réserve ; interrom
   expect(world.body.charge! + world.capsules.state('capsule-depart')!.reserve).toBeLessThanOrEqual(before + 1e-9);
 });
 
-test('Automatiser entend la capsule : « commence à recharger R-01 » puis « batterie pleine » (réponse 344)', () => {
+test('Orchestrer entend la capsule : « commence à recharger R-01 » puis « batterie pleine » (réponse 344)', () => {
   const room = capsuleLabRoom();
   const counter = (id: string) => ({ id, label: id, kind: 'counter' as const, max: 99 });
   const parsed = roomSchema.parse({
@@ -159,7 +159,7 @@ test('Automatiser entend la capsule : « commence à recharger R-01 » puis « b
   expect([world.signalValue('debut'), world.signalValue('plein')]).toEqual([2, 2]);
 });
 
-test('Automatiser propose et lit les deux déclencheurs de la capsule', () => {
+test('Orchestrer propose et lit les deux déclencheurs de la capsule', () => {
   const room = capsuleLabRoom();
   const capsule = room.entities.find(item => item.id === 'capsule-depart')!;
   const choices = objectTriggers(capsule).filter(choice => choice.value.startsWith('capsule-'));

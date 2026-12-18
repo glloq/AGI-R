@@ -41,7 +41,7 @@ import { viewLease } from '../plan/view-lease';
 type Editor = ReturnType<typeof mountSandboxEditor>;
 type Session = ReturnType<typeof startSession>;
 
-/** What the Lab gives the atelier « Automatiser »: its editor and its running session. */
+/** What the Lab gives the atelier « Orchestrer »: its editor and its running session. */
 export interface AutomationEditorHost {
   readonly host: HTMLElement;
   readonly editor: Editor;
@@ -60,7 +60,7 @@ export type AutomationEditor = ReturnType<typeof mountAutomationEditor>;
 /** `view`: « Réactions » (docs/45) or « Câblage avancé » (the graph); absent until the author chose one. */
 type View = 'reactions' | 'wiring' | 'mixed';
 /** `share`: the panel's part of the height for the graph; `rxShare` for « Réactions », where the card needs more. */
-interface Prefs { share: number; rxShare: number; collapsed: boolean; wide: boolean; fit: boolean; all: boolean; big: boolean; zoom: number; view?: Exclude<View, 'mixed'>; graph?: boolean; left?: 'logic' | 'tree' | 'abilities' }
+interface Prefs { share: number; rxShare: number; collapsed: boolean; wide: boolean; fit: boolean; all: boolean; big: boolean; zoom: number; view?: Exclude<View, 'mixed'>; classic?: boolean; left?: 'logic' | 'tree' | 'abilities' }
 const PREFS_KEY = 'agi-r.automation-editor.v1';
 /** Narrower than this, the dock takes the width under the settings whatever the choice (q. 580). */
 const WIDE_BELOW = 1280;
@@ -84,8 +84,8 @@ const markup = `
     <button type="button" data-auto-back aria-label="Retour à la vue précédente" title="Retour à la vue précédente" disabled>←</button>
     <span class="auto-views" role="tablist" aria-label="Vue de l’atelier">
       <button type="button" role="tab" data-auto-view="mixed" aria-selected="false" title="Graphe de toute la logique du niveau : objets, réactions, fils, mémoires, messages">Graphe</button>
-      <button type="button" role="tab" data-auto-view="reactions" aria-selected="false" title="Réactions : « Quand… seulement si… faire… », écrites comme une liste d’actions, et les mémoires de la salle">Réactions</button>
-      <button type="button" role="tab" data-auto-view="wiring" aria-selected="false" title="Câblage avancé : le circuit des signaux en graphe (fils, blocs logiques, règles en phrase)">Câblage avancé</button>
+      <button type="button" role="tab" data-auto-view="reactions" aria-selected="false" hidden title="Réactions : « Quand… seulement si… faire… », écrites comme une liste d’actions, et les mémoires de la salle">Réactions</button>
+      <button type="button" role="tab" data-auto-view="wiring" aria-selected="false" hidden title="Câblage avancé : le circuit des signaux en graphe (fils, blocs logiques, règles en phrase)">Câblage avancé</button>
     </span>
     <span class="auto-spring"></span>
     <button type="button" data-auto-snapshot hidden title="Lire les objectifs, commandes, capacités et forçages du test">Bilan</button>
@@ -140,14 +140,14 @@ function loadPrefs(): Prefs {
     prefs.wide = stored.wide === true;
     if (typeof stored.zoom === 'number' && Number.isFinite(stored.zoom)) prefs.zoom = Math.max(ZOOM.min, Math.min(ZOOM.max, stored.zoom));
     if (stored.view === 'reactions' || stored.view === 'wiring') prefs.view = stored.view;
-    if (stored.graph === false) prefs.graph = false;
+    if (stored.classic === true) prefs.classic = true;
     if (stored.left === 'logic' || stored.left === 'tree' || stored.left === 'abilities') prefs.left = stored.left;
   } catch { /* Private browsing or a damaged entry: the default layout. */ }
   return prefs;
 }
 
 /**
- * Atelier « Automatiser » of the Studio (docs/41 § 5): the wiring of the room as a graph. Same
+ * Atelier « Orchestrer » of the Studio (docs/41 § 5): the wiring of the room as a graph. Same
  * document, same undo history and same 3D view as the editor; the window is rearranged around
  * the graph. Everything done here is an ordinary change of `links` or of a logic block. While the
  * level plays, the graph stays under it with the live values.
@@ -1007,8 +1007,10 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   const mixedRoot = q('[data-auto-mixed]');
   let mixed: ReturnType<typeof mountMixed> | undefined;
   let documentSession = editor.documentSession;
-  // AUTO-4e.5 (docs/97): the atelier opens on the graph, unless the author left it on another view.
-  const opensOnGraph = () => prefs.graph !== false;
+  // AUTO-4e.5/4e.7 (docs/97): « Orchestrer » opens on the graph. « Réactions » and « Câblage » have no
+  // tab any more: they open « En grand » from the card at the right. `classic` (tests of those views
+  // only, never written by the atelier) opens on them as before.
+  const opensOnGraph = () => prefs.classic !== true;
   let overview = opensOnGraph();
   // A right click on an object of the view: what can be programmed with it (docs/62, PM-6).
   mountViewMenu(host, {
@@ -1083,6 +1085,8 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     dock.dataset.view = shownView;
     for (const tab of dock.querySelectorAll<HTMLButtonElement>('[data-auto-view]')) {
       tab.setAttribute('aria-selected', String(tab.dataset.autoView === shownView));
+      // AUTO-4e.7: one graph. « Réactions » and « Câblage » show their tab only while open (« En grand », the test).
+      tab.hidden = tab.dataset.autoView !== 'mixed' && tab.dataset.autoView !== shownView;
       tab.tabIndex = tab.dataset.autoView === shownView ? 0 : -1;
     }
   }
@@ -1096,10 +1100,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
         back.disabled = false;
       }
       overview = next === 'mixed';
-      // The atelier reopens on the last view chosen: the graph, or this one.
-      prefs.graph = next === 'mixed';
-      if (next !== 'mixed') prefs.view = next;
-      savePrefs();
+      if (next !== 'mixed') { prefs.view = next; savePrefs(); }
       if (next !== 'wiring') { setRead(false); stackPanel.close(); closeWhy(); closeMenu(); }
       undockReaction();
       if (next !== 'reactions') reactionsPanel.release();
@@ -1693,12 +1694,12 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       applyLayout();
       const links = full.edges.length;
       if (currentView() === 'reactions') {
-        report(room()?.reactions?.length ? 'Atelier « Automatiser » : les réactions de la salle sont à gauche ; un clic ouvre leur fiche. Le circuit des signaux reste dans « Câblage avancé ».'
-          : 'Atelier « Automatiser » : « + Réaction » écrit « Quand… faire… » à partir de l’objet sélectionné, « Modèles… » une énigme courante. Le circuit reste dans « Câblage avancé ».');
+        report(room()?.reactions?.length ? 'Atelier « Orchestrer » : les réactions de la salle sont à gauche ; un clic ouvre leur fiche. Le circuit des signaux reste dans « Câblage avancé ».'
+          : 'Atelier « Orchestrer » : « + Réaction » écrit « Quand… faire… » à partir de l’objet sélectionné, « Modèles… » une énigme courante. Le circuit reste dans « Câblage avancé ».');
         return;
       }
-      report(links ? 'Atelier « Automatiser » : tirez un fil d’une sortie (à droite d’un nœud) vers une entrée, ou utilisez « Quand… alors… ». Un clic sur un nœud le sélectionne dans la vue.'
-        : 'Atelier « Automatiser » : rien n’est encore relié. Choisissez une source après « Quand », ce qu’elle commande après « alors », puis « Relier » — ou tirez un fil d’un nœud à l’autre.');
+      report(links ? 'Atelier « Orchestrer » : tirez un fil d’une sortie (à droite d’un nœud) vers une entrée, ou utilisez « Quand… alors… ». Un clic sur un nœud le sélectionne dans la vue.'
+        : 'Atelier « Orchestrer » : rien n’est encore relié. Choisissez une source après « Quand », ce qu’elle commande après « alors », puis « Relier » — ou tirez un fil d’un nœud à l’autre.');
       return;
     }
     on = false;
@@ -1733,7 +1734,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
 
   return {
     get on() { return on; },
-    /** Turns the atelier on or off (the header segment « Automatiser »). */
+    /** Turns the atelier on or off (the header segment « Orchestrer »). */
     toggle: () => setOn(!on),
     setOn,
     /** « Réactions » on a reaction, or a new one from the selection (from the inspector of « Construire »). */

@@ -546,7 +546,7 @@ export function mountTerminalUi(host: HTMLElement, options: TerminalUiOptions) {
           leave();
         }
       } else if (state?.kind === 'open') {
-        // The terminal ended the session (close, power, lock by Automatiser…): back to the game.
+        // The terminal ended the session (close, power, lock by Orchestrer…): back to the game.
         if (!state.engine.open) leave(false);
         else {
           render(now);

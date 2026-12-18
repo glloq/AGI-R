@@ -131,7 +131,7 @@ export interface EditorHost {
   session(): Session;
   /** Replaces the session with this room; `editable` builds the edit view, paused. */
   rebuild(room: Room, editable: boolean): void;
-  /** Opens « Automatiser » on a reaction, or starts one from the selection (docs/45). */
+  /** Opens « Orchestrer » on a reaction, or starts one from the selection (docs/45). */
   reactions?(request: { readonly open: string } | { readonly create: 'when' | 'do' }): void;
   /** Opens the atelier Meshs on the model that draws this entity (lot C1). */
   openMeshes?(entity: Entity): void;
@@ -835,16 +835,16 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }
   why.ontoggle = () => { void showWhy(); };
 
-  /** A reaction named in the inspector: a click opens its card in « Automatiser ». */
+  /** A reaction named in the inspector: a click opens its card in « Orchestrer ». */
   const openReaction = (id: string, text: string) => {
-    const link = button(text, `Ouvrir « ${text} » dans « Automatiser »`, () => host.reactions?.({ open: id }));
+    const link = button(text, `Ouvrir « ${text} » dans « Orchestrer »`, () => host.reactions?.({ open: id }));
     link.className = 'connection-target';
     link.dataset.openReaction = id;
     return link;
   };
   /**
    * The reactions that name the selection (docs/45): what each does with it, a click to open it,
-   * and a new one started by it or commanding it, written in « Automatiser ».
+   * and a new one started by it or commanding it, written in « Orchestrer ».
    */
   /**
    * « Ambiance » of the selection (docs/46 § 6.6): a preset in a loop that plays with the level,
@@ -1933,7 +1933,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const reacting = members.find(current => draft!.reactions?.some(reaction => reactionEntities(reaction).has(current.id)));
     if (reacting) {
       const names = draft.reactions!.filter(reaction => reactionEntities(reaction).has(reacting.id)).map(reaction => `« ${reaction.label} »`);
-      message.textContent = `« ${reacting.label} » est utilisé par ${names.length > 1 ? 'les réactions' : 'la réaction'} ${names.slice(0, 3).join(', ')}${names.length > 3 ? '…' : ''} (onglet Automatiser) : retirez-le d’abord de ces réactions.`;
+      message.textContent = `« ${reacting.label} » est utilisé par ${names.length > 1 ? 'les réactions' : 'la réaction'} ${names.slice(0, 3).join(', ')}${names.length > 3 ? '…' : ''} (onglet Orchestrer) : retirez-le d’abord de ces réactions.`;
       return;
     }
     // Animated objects: their tracks go with them, once the author has agreed (docs/39).

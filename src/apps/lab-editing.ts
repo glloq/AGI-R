@@ -68,7 +68,7 @@ export function mountLabEditing(lab: LabEditingHost) {
   const editor = mountSandboxEditor(host, stage, host.querySelector<HTMLButtonElement>('[data-edit-mode]')!, {
     session: lab.session,
     rebuild: lab.rebuild,
-    // From the inspector: « Automatiser », on a reaction of the selection or a new one.
+    // From the inspector: « Orchestrer », on a reaction of the selection or a new one.
     reactions: request => void (async () => { await (await automationMode())?.reactions(request); })(),
     // From the inspector: « Meshs », on the model that draws the selection (lot C1).
     openMeshes: entity => void (async () => { await (await meshesMode())?.openEntity(entity); })(),
@@ -188,7 +188,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     ...(lab.modelManifest ? { modelManifest: lab.modelManifest } : {}),
     restart: start => lab.rebuild(lab.session().world.room, false, start),
     editLight: editView,
-    // From an animation to its wiring: « Automatiser », on the block that commands it.
+    // From an animation to its wiring: « Orchestrer », on the block that commands it.
     automate: select => void (async () => {
       const mode = await automationMode();
       if (!mode) return;
@@ -196,7 +196,7 @@ export function mountLabEditing(lab: LabEditingHost) {
       if (select !== undefined) editor.select(select);
     })(),
   })));
-  /** « Animer », loaded; one atelier at a time: asking for this one closes « Automatiser ». */
+  /** « Animer », loaded; one atelier at a time: asking for this one closes « Orchestrer ». */
   async function animationMode() {
     sounds?.setOn(false);
     if (automation?.on) await automation.setOn(false);
@@ -212,7 +212,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     return animation;
   }
   host.querySelector<HTMLButtonElement>('[data-animate-mode]')!.onclick = async () => { await (await animationMode())?.toggle(); };
-  // Atelier « Automatiser » (docs/41 § 5): the wiring as a graph, loaded on first use.
+  // Atelier « Orchestrer » (docs/41 § 5): the wiring as a graph, loaded on first use.
   let automation: AutomationEditor | undefined;
   const automationLoading = lazyPart(() => import('./automation-editor').then(({ mountAutomationEditor }) => mountAutomationEditor({
     host, editor, session: lab.session,

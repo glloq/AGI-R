@@ -33,7 +33,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   /** A display belongs here when it shows text on this background (the screen of lot CO-2). */
   readonly background?: string;
   readonly models: readonly EquipmentModel[];
-  /** What the author does next in « Automatiser »: what commands a speaker, what a camera commands. */
+  /** What the author does next in « Orchestrer »: what commands a speaker, what a camera commands. */
   readonly next?: 'do' | 'when';
   readonly unlinked?: string;
 }>> = {
@@ -212,11 +212,11 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
     unlinked: 'Va et vient seul',
   },
   // Lot AC-4 (docs/93, greg 2026-12-13): everything R-01 uses to set something going, one piece at a
-  // time (what ties them is made in « Automatiser » and the Logic). Replaces « Énigmes » (its ready
+  // time (what ties them is made in « Orchestrer » and the Logic). Replaces « Énigmes » (its ready
   // puzzles stay in the catalogue) and « Objets et socles ».
   actuator: {
     name: 'Actionneurs',
-    help: 'Ce que R-01 utilise pour actionner quelque chose : objets à ramasser et socles, boutons, interrupteurs, leviers, digicode, zones de détection, caisses à pousser. Ce qu’ils commandent se règle dans « Automatiser ».',
+    help: 'Ce que R-01 utilise pour actionner quelque chose : objets à ramasser et socles, boutons, interrupteurs, leviers, digicode, zones de détection, caisses à pousser. Ce qu’ils commandent se règle dans « Orchestrer ».',
     types: ['item', 'socket', 'switch', 'timed-button', 'step-button', 'lever', 'crank', 'selector', 'keypad', 'terminal', 'zone', 'plate', 'weight-plate', 'light-sensor', 'facing-sensor', 'push-block'],
     models: [
       // Collectables (greg: floppy, card; key and fuse will go to the humanoid mode later).

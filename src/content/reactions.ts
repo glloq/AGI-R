@@ -11,7 +11,7 @@ import { ZIA_AFFECTION_START, ZIA_LIMITS, ziaDirections, ziaKnows, ziaMoods, typ
 
 /**
  * Reactions of a room (schema v33, docs/45, ADR 0078): what the author writes in the atelier
- * « Automatiser » is stored as written — « Quand » an event, « Seulement si » some states,
+ * « Orchestrer » is stored as written — « Quand » an event, « Seulement si » some states,
  * « Faire » a list of actions — and played by `runtime/reactions.ts`, a small deterministic runner
  * stepped with the simulation. Nothing is compiled into hidden blocks, nothing is read back from
  * the wiring. Closed lists only: no expression, no code.
@@ -111,7 +111,7 @@ export interface TermReader {
 }
 
 /**
- * Whether one state holds: the single evaluation of a term, shared by Automatiser and the
+ * Whether one state holds: the single evaluation of a term, shared by Orchestrer and the
  * terminals (docs/47 § 9: no second implementation of the conditions).
  */
 export function termHolds(term: Term, read: TermReader): boolean {
@@ -145,7 +145,7 @@ export type Condition = z.infer<typeof conditionSchema>;
 // ---- Triggers -----------------------------------------------------------------------------------
 
 /**
- * Events a programmable terminal publishes (v41, docs/47), as Automatiser and the bus name them.
+ * Events a programmable terminal publishes (v41, docs/47), as Orchestrer and the bus name them.
  * Instants, never states: `accepted` says an answer was accepted, not that a door is open.
  */
 export const terminalEvents = [
@@ -163,7 +163,7 @@ export const terminalEventWords: Readonly<Record<TerminalEvent, string>> = {
   mode: 'change de mode', received: 'reçoit un signal', topic: 'raconte un fil de discussion',
 };
 
-/** What Automatiser may ask of a terminal (v41): messages, dialogues, modes, commands, hints… */
+/** What Orchestrer may ask of a terminal (v41): messages, dialogues, modes, commands, hints… */
 export const terminalOps = [
   'say', 'append', 'dialogue', 'mode', 'enable-command', 'disable-command', 'unlock-hint', 'face', 'image',
   'power-on', 'power-off', 'lock', 'unlock', 'reset', 'close', 'set-var',
@@ -453,7 +453,7 @@ export interface ReactionRoom {
   /** Lot DG-1: the dialogues an action may start. */
   readonly dialogues?: readonly { readonly id: string }[] | undefined;
 }
-/** A terminal as Automatiser sees it: its id and the ids of what it holds. */
+/** A terminal as Orchestrer sees it: its id and the ids of what it holds. */
 export interface ReactionTerminal {
   readonly id: string;
   readonly label?: string;

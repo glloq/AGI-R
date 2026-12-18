@@ -12,7 +12,7 @@ test('DG-4 : un échange qui ne fait que parler devient un dialogue ; sa suite q
   expect(made.absorbed).toEqual(['zia-non']);
   expect(made.room.reactions?.find(item => item.id === 'zia-bonjour')?.do).toEqual([{ do: 'dialogue', dialogue: 'zia-bonjour' }]);
   expect(made.room.reactions?.some(item => item.id === 'zia-non')).toBe(false);
-  // « zia-oui » counts in a memory: it stays in Automatiser, the answer still sends it.
+  // « zia-oui » counts in a memory: it stays in Orchestrer, the answer still sends it.
   expect(made.room.reactions?.some(item => item.id === 'zia-oui')).toBe(true);
   const exits = nodeExits(made.dialogue.nodes);
   expect(exits.find(exit => exit.label === 'Oui')?.send).toBe('zia-oui');
