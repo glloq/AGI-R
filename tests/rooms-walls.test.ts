@@ -47,3 +47,42 @@ describe('tout le niveau (PIECES-12)', () => {
     expect(dark.lamps).toEqual([]);
   });
 });
+
+describe('taille en chiffres (PIECES-13)', () => {
+  it('élargit une pièce seule, refuse moins d’un mètre', async () => {
+    const { resizeRoom } = await import('../src/content/rooms-in-view');
+    const plan = singleRoomPlan(6, 4, 2.6);
+    const id = plan.rooms[0]!.id;
+    const wider = resizeRoom(plan, id, { width: 8, depth: 5 });
+    if ('reason' in wider) throw new Error(wider.reason);
+    const room = wider.plan.rooms[0]!;
+    expect([room.width, room.depth]).toEqual([8, 5]);
+    expect(checkFloorPlan(wider.plan)).toEqual([]);
+    expect(resizeRoom(plan, id, { width: 0.5 })).toHaveProperty('reason');
+  });
+
+  it('une pièce collée suit le mur déplacé', async () => {
+    const { resizeRoom } = await import('../src/content/rooms-in-view');
+    const { plan, first, second } = twoRooms();
+    const made = resizeRoom(plan, first, { width: 7 });
+    if ('reason' in made) throw new Error(made.reason);
+    const a = made.plan.rooms.find(item => item.id === first)!;
+    const b = made.plan.rooms.find(item => item.id === second)!;
+    expect(a.width).toBe(7);
+    expect(b.x).toBe(a.x + 7);
+  });
+});
+
+describe('taille en chiffres, pièces alignées (PIECES-13)', () => {
+  it('ne déplace que le côté de la pièce choisie', async () => {
+    const { resizeRoom } = await import('../src/content/rooms-in-view');
+    const plan = singleRoomPlan(6, 4, 2.6);
+    const room = plan.rooms[0]!;
+    // A second room south of the first, its east wall on the same line.
+    const made = interpretStroke(plan, [room.x, room.z + room.depth], [room.x + room.width, room.z + room.depth + 3], { step: 0.5, reach: 0.3, click: 0.3, opening: 'passage', width: 0.9 });
+    if (made.kind !== 'room') throw new Error(made.kind);
+    const wider = resizeRoom(made.plan, room.id, { width: 8 });
+    if ('reason' in wider) throw new Error(wider.reason);
+    expect(wider.plan.rooms.find(item => item.id === made.id)!.width).toBe(6);
+  });
+});

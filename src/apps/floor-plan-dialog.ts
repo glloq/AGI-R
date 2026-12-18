@@ -8,7 +8,7 @@ import type { PlanElement } from '../content/floor-plan-element';
 import { PLAN_PRESETS } from '../content/floor-plan-presets';
 import { planFromShell } from '../content/plan-from-shell';
 import { bounds, nextCorner } from '../content/plan-rects';
-import { floorPlanSchema, type Entity, type FloorPlan, type Room } from '../content/room';
+import { floorPlanSchema, MAX_STOREY, type Entity, type FloorPlan, type Room } from '../content/room';
 import { routesOf } from '../content/route-schema';
 import { doorPicker, type DoorPick } from './plan/door-picker';
 import { lampPicker } from './plan/lamp-picker';
@@ -1338,7 +1338,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     corner.setStoreys(indexes.map(index => storeyLabel(whole, index)), {
       titles: indexes.map(index => `Dessiner ${storeyLabel(whole, index)} (${rooms[index]} pièce${rooms[index]! > 1 ? 's' : ''})`),
       empty: new Set(indexes.filter(index => !rooms[index])),
-      canAdd: count < 3,
+      canAdd: count < MAX_STOREY + 1,
     });
     corner.show(storey);
   }

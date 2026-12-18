@@ -1,8 +1,8 @@
-import { checkFloorPlan, planSegments, roomAt, roomRects, type Segment, type WallRun } from './floor-plan';
+import { checkFloorPlan, moveWall, planSegments, roomAt, roomRects, type Segment, type WallRun } from './floor-plan';
 import { interpretStroke, mergeRooms, nextId, roomOfRects } from './floor-plan-ops';
 import { storeyCount, storeyLabel, storeyPlan } from './floor-plan-storeys';
 import { intersection, type Rect } from './plan-rects';
-import { floorPlanSchema, type FloorPlan } from './room';
+import { floorPlanSchema, MAX_STOREY, type FloorPlan } from './room';
 
 /*
  * The rooms shaped in the 3D view (outil « Pièces », lots PIECES-4 to PIECES-6, greg 2026-12-18:
@@ -18,7 +18,7 @@ const EPS = 1e-6;
 const fixed = (value: number) => Math.round(value * 1000) / 1000;
 const snap = (value: number, step: number) => (step > 0 ? Math.round(value / step) * step : value);
 /** Most storeys of a plan (schema: three). */
-export const MAX_STOREYS = 3;
+export const MAX_STOREYS = MAX_STOREY + 1;
 
 /** How a new room is joined to the room it touches. */
 export type RoomLink = 'passage' | 'door' | 'none';
@@ -30,14 +30,15 @@ export type RoomLink = 'passage' | 'door' | 'none';
  */
 export function addStoreyOnTop(whole: FloorPlan, roomId?: string): { plan: FloorPlan; storey: number; room: string } | { reason: string } {
   const count = storeyCount(whole);
-  if (count >= MAX_STOREYS) return { reason: `Trois étages au plus (rez-de-chaussée compris).` };
+  if (count >= MAX_STOREYS) return { reason: `${MAX_STOREYS} étages au plus (rez-de-chaussée compris) : au-delà, le niveau dépasse le budget d’objets d’un PC modeste.` };
   const below = storeyPlan(whole, count - 1);
   const area = (room: FloorPlan['rooms'][number]) => roomRects(room).reduce((sum, item) => sum + item.width * item.depth, 0);
   const model = below.rooms.find(item => item.id === roomId) ?? [...below.rooms].sort((a, b) => area(b) - area(a))[0];
   if (!model) return { reason: 'L’étage du dessous n’a aucune pièce.' };
   const id = nextId('piece', whole.rooms);
   const labels = whole.storeys ?? [{ label: storeyLabel(whole, 0) }];
-  const room = { ...model, id, label: `${model.label} (étage ${count})`, storey: count } as FloorPlan['rooms'][number] & { storey: number };
+  const name = model.label.replace(/ \(étage \d+\)$/, '');
+  const room = { ...model, id, label: `${name.slice(0, 40 - ` (étage ${count})`.length)} (étage ${count})`, storey: count } as FloorPlan['rooms'][number] & { storey: number };
   // The new floor stands on the slab: no raised floor copied up.
   delete (room as { raise?: number }).raise;
   const plan = floorPlanSchema.parse({ ...whole, storeys: [...labels, { label: `Étage ${count}` }], rooms: [...whole.rooms, room] });
@@ -190,4 +191,30 @@ export function removeWall(plan: FloorPlan, run: WallRun): { plan: FloorPlan; ro
   } catch (error) {
     return { reason: error instanceof Error ? error.message : String(error) };
   }
+}
+
+/**
+ * A room given a width or a depth in figures (PIECES-13): its east (or south) wall moved, as a drag
+ * of that wall does (a room against it follows). Refused under 1 m, or when the plan's check finds
+ * a problem it did not have.
+ */
+export function resizeRoom(plan: FloorPlan, roomId: string, size: { width?: number; depth?: number }): { plan: FloorPlan } | { reason: string } {
+  let next = plan;
+  if (!plan.rooms.some(item => item.id === roomId)) return { reason: 'Cette pièce n’existe plus.' };
+  for (const [key, value] of Object.entries(size) as ['width' | 'depth', number | undefined][]) {
+    const current = next.rooms.find(item => item.id === roomId)!;
+    if (value === undefined || Math.abs(value - current[key]) < 1e-6) continue;
+    if (!(value >= 1)) return { reason: 'Une pièce fait au moins 1 m de côté.' };
+    const room = next.rooms.find(item => item.id === roomId)!;
+    // Only this room's side of the wall moves (a room further along the same line stays as it is).
+    const run: WallRun = key === 'width' ? { axis: 'z', line: room.x + room.width, from: room.z, to: room.z + room.depth } : { axis: 'x', line: room.z + room.depth, from: room.x, to: room.x + room.width };
+    try {
+      next = moveWall(next, run, Math.round(((key === 'width' ? room.x : room.z) + value) * 1000) / 1000);
+    } catch (error) {
+      return { reason: error instanceof Error ? error.message : String(error) };
+    }
+  }
+  const before = new Set(checkFloorPlan(plan));
+  const added = checkFloorPlan(next).find(problem => !before.has(problem));
+  return added ? { reason: added } : { plan: next };
 }
