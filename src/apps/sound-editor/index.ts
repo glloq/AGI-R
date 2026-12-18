@@ -476,8 +476,8 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   }
 
   /** A sound composed on the timeline (greg, 2026-12-13): tracks of sounds dragged in time. */
-  function composeSound(key: VariantId | undefined) {
-    openTimeline({ dialog: recipe, room: () => editor.document, commit: next => editor.commit(next), level: () => level.valueAsNumber / 100, labels, sections: librarySections }, key);
+  function composeSound(key: VariantId | undefined, speech = false) {
+    openTimeline({ dialog: recipe, room: () => editor.document, commit: next => editor.commit(next), level: () => level.valueAsNumber / 100, labels, sections: librarySections }, key, speech);
   }
 
   const importInput = soundFileInput(file => {
@@ -699,7 +699,8 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   librarySearch.oninput = () => showLibrary();
   libraryFilter.onchange = () => showLibrary();
   const libraryList = el('div', { className: 'sound-library-list' });
-  library.append(el('div', { className: 'sound-library-search' }, librarySearch, libraryFilter), libraryList);
+  library.append(el('div', { className: 'sound-library-search' }, librarySearch, libraryFilter),
+    glyphButton('Parlé · expérimental', 'sound', () => composeSound(undefined, true)), libraryList);
 
   /** The library (A8 « Bibliothèque »): the engine's sounds and the level's, searched and sorted. */
   function showLibrary() {

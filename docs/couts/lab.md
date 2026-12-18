@@ -101,3 +101,38 @@ Module différé 106 576 octets JS gzip (+5) et 10 462 octets CSS gzip (+62) par
 
 ### Automatiser UI-08e · Inspecteur repliable
 Module différé 106 662 octets JS gzip (+86) et 10 494 octets CSS gzip (+32) par rapport à f7140ad1. Jeu initial 448,1 ko gzip hors boot et 473,8 avec Neural Boot. Un bouton et un gestionnaire de clic, sans boucle supplémentaire. Le gain mesuré concerne la hauteur disponible. Aucun gain GPU ou de fréquence de rendu revendiqué.
+
+## Parlé expérimental (COMPOUI, 2026-12-18)
+
+Deux builds Vite locaux contre 524615a6. Le module de recettes à la demande passe de 48 295 à 50 289 octets (+1 042 octets gzip niveau 6), l’éditeur de 181 599 à 182 266 (+320 gzip). Aucun nouveau module joueur. Jeu initial mesuré à 455,6 ko gzip hors boot. Le JSON UTF-8 d’une entrée seule, clé et accolades comprises, mesure 172 à 189 octets avant compression, dont 82 à 93 pour le couple zzfx et seed sérialisé seul. Le montage et ses références s’ajoutent. Aucune allocation de 36 buffers à l’ouverture de la banque.
+
+## Syllabes (COMPOUI, 2026-12-18)
+
+Comparaison locale avec c1a80d08. Le module sound-editor passe de 182 266 à 184 296 octets, de 65 281 à 65 989 en gzip niveau 6 (+708). Jeu initial toujours à 455,6 ko gzip hors boot. Pour une syllabe seule en piste 0, la sérialisation JSON du tableau parts mesure 86 à 87 octets, hors enveloppe de composition et recettes. Deux sources au maximum à ajouter si absentes, réutilisées par identifiant. Aucun modèle dans le lecteur.
+
+## Déplacement groupé (COMPOUI, 2026-12-18)
+
+Build Vite local comparé à 43bc3f1a. Module sound-editor de 184 296 à 187 859 octets JS (+1 185 gzip niveau 6), feuille de style de 38 835 à 39 034 octets (+42 gzip). Jeu initial hors démarrage toujours à 455,6 ko gzip. Aucun champ dans les niveaux. La projection examine au plus huit blocs et leurs répétitions lors du geste, sans traitement permanent. Les fantômes des passages sont temporaires. Coût du geste sur PC modeste non mesuré.
+
+## Compteurs et refus de montage (COMPOUI, 2026-12-18)
+
+Build Vite local comparé à aeeb6ec3. Le module sound-editor passe de 187 859 à 189 012 octets de JavaScript (+463 en gzip niveau 6) et de 39 034 à 39 176 octets de CSS (+24 gzip). Le jeu initial reste à 455,6 ko gzip hors démarrage. Aucun champ de niveau ajouté. Le compteur est mis à jour au rendu de la ligne de temps, sans nouvelle boucle de calcul.
+
+## Audit cumulé du compositeur depuis 524615a6
+
+Comparaison de deux builds Vite locaux, Node 24.24, gzip niveau 9 par fichier comme dans bundle-budget. La mesure de la passe précédente utilisait le niveau 6 et une autre base. Pour reproduire, construire séparément 524615a6 et la tête COMPOUI avec npm ci puis npm run build, puis lancer depuis COMPOUI avec le chemin du premier projet en argument.
+
+```sh
+node tools/compoui/poids.mjs ../AGI-R-524615a6 .
+node tools/bundle-budget.mjs --check
+```
+
+| Périmètre | Avant (o) | Après (o) | Écart (o) | Écart normalisé (o) |
+|---|---:|---:|---:|---:|
+| JS initial joueur, démarrage inclus | 492 918 | 492 915 | −3 | 0 |
+| JS initial Studio | 30 468 | 30 463 | −5 | 0 |
+| Atelier JS | 65 009 | 67 737 | +2 728 | +2 717 |
+| Atelier CSS | 8 582 | 8 656 | +74 | +74 |
+| Recettes JS à la demande | 13 165 | 14 224 | +1 059 | +1 058 |
+
+Les trois fichiers du Lab ajoutent ensemble 3 861 octets gzip. Le script mesure les fichiers bruts puis remplace les empreintes des noms générés et le cartouche de build (date, branche, commit, numéro) par des marqueurs constants. Il compare aussi le texte normalisé des modules initiaux, identique pour les deux entrées. Les écarts de quelques octets au démarrage viennent des métadonnées et de la compression. Le delta normalisé est un diagnostic, pas une mesure réseau. Les recettes utilisées dans un niveau s’ajoutent séparément.

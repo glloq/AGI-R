@@ -6,6 +6,7 @@ import { robotArmPrefabs } from './robot-arm-prefabs';
 import { doorPrefabs2 } from './door-prefabs-2';
 import { speakerPrefabs } from './speaker-prefabs';
 import { surveillancePrefabs } from './surveillance-prefabs';
+import { dressedPrefabs } from './dressed-prefabs';
 import { currentRoomSchema, type Entity, type Room } from './room';
 import { degreesOf, describePositions } from './positions';
 
@@ -64,6 +65,8 @@ export const prefabLibrary: Readonly<Record<string, Prefab>> = {
   ...doorPrefabs2,
   ...surveillancePrefabs,
   ...speakerPrefabs,
+  // Lot HABILLAGE-1: bare kit furniture dressed with other kit objects (dressed-prefabs.ts).
+  ...dressedPrefabs,
   // Lot P-5: courses of platforms in one click (course-prefabs.ts).
   ...coursePrefabs,
   // Lot E-7a: a mini-game seen from above, « Tuyaux » (puzzles.ts).

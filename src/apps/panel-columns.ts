@@ -159,6 +159,8 @@ export function bindPanelToggle(toggle: HTMLButtonElement, side: Side, target: H
 }
 
 export interface ColumnSide {
+  /** Default on first open only, before a saved preference. */
+  initiallyCollapsed?: boolean;
   /** Name read by a screen reader on the splitter and the fold button. */
   label: string;
   min: number;
@@ -204,7 +206,9 @@ export function threeColumns(grid: HTMLElement, left: HTMLElement, center: HTMLE
     toggle.dataset.colsToggle = side;
     toggle.setAttribute('aria-label', options[side].label);
     center.append(toggle);
-    bindPanelToggle(toggle, side, grid, `data-cols-hide-${side}`, `${options.key}-${side}`, rememberLayout, widths[side]);
+    const remember: Remember = (key, value) => rememberLayout(key, value)
+      ?? (value === undefined && key.endsWith('-hidden') && options[side].initiallyCollapsed ? 'true' : undefined);
+    bindPanelToggle(toggle, side, grid, `data-cols-hide-${side}`, `${options.key}-${side}`, remember, widths[side]);
     sides[side].dataset.colsSide = side;
   }
 }

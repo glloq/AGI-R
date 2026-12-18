@@ -1,6 +1,7 @@
 import { kitAssetFits, type KitAssetId } from './asset-kit';
 import { kitAssets } from './kit-catalog';
 import type { Mechanism } from './room';
+import { dressings } from './dressed-prefabs';
 
 type MechanismType = Mechanism['type'];
 
@@ -163,6 +164,8 @@ export const catalogFamilies: readonly CatalogFamily[] = [
       // Lot MJ-2 (docs/86): the arcade mini-games, easiest first.
       { id: 'mini-jeux', label: 'Borne d’arcade', items: [...prefab('arcade-cabinet')] },
       { id: 'optique', label: 'Optique et indices visuels', items: [...prefab('filter', 'photo-lock', 'moire', 'cipher', 'uv-clue')] },
+      // Lot HABILLAGE-1: bare furniture of the kit with its objects, as one assembly (dressed-prefabs.ts).
+      { id: 'mobilier', label: 'Mobilier garni', items: prefab(...Object.keys(dressings)) },
       { id: 'divers', label: 'Ateliers et parcours', items: [...prefab('robot-arm-cell', 'bench', 'ramp', 'springboard', 'slide', 'course-steps', 'course-bridge', 'course-jumps', 'platform-path')] },
     ],
   },
