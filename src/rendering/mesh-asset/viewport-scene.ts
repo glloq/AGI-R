@@ -61,6 +61,11 @@ export interface PivotView {
   readonly amount?: number;
   readonly frame?: readonly number[];
   readonly radius?: number;
+  /**
+   * The centre of what the part carries, in the node's own space (lot AR-5): a turn starts its
+   * arc in line with it (the handle sits toward the piece), a slide puts its rail through it.
+   */
+  readonly centre?: readonly number[];
 }
 
 /** A joint drawn in the view (lot AR-4): what the pointer can grab and drag. */
@@ -447,10 +452,24 @@ export class AssetViewportScene {
         segment(from, to);
         continue;
       }
-      const ref = new Vector3().setFromMatrixColumn(world, column === 0 ? 1 : 0).normalize();
-      const radius = pivot.radius ?? reach / 2;
-      const joint: JointGizmo = { id: pivot.id, kind: pivot.kind, origin, axis, ref, radius, min: pivot.min ?? 0, max: pivot.travel, amount: pivot.amount ?? 0 };
+      // Lot AR-5 (greg 2026-12-18 20 h 06): the arc starts in line with the piece, the rail goes through it.
+      const centre = pivot.centre ? new Vector3(...pivot.centre).applyMatrix4(world) : origin.clone();
+      const across = centre.clone().sub(origin).addScaledVector(axis, -centre.clone().sub(origin).dot(axis));
+      const ref = across.lengthSq() > 1e-6 ? across.clone().normalize() : new Vector3().setFromMatrixColumn(world, column === 0 ? 1 : 0).normalize();
+      const radius = pivot.kind === 'turn' && across.length() > 0.03 ? Math.min(across.length(), (pivot.radius ?? reach / 2) * 2) : pivot.radius ?? reach / 2;
+      const joint: JointGizmo = {
+        id: pivot.id, kind: pivot.kind, origin: pivot.kind === 'slide' ? centre : origin, axis, ref, radius,
+        min: pivot.min ?? 0, max: pivot.travel, amount: pivot.amount ?? 0,
+      };
       this.joints.push(joint);
+      const handle = jointPoint(joint, joint.amount);
+      // The handle: a ring across the motion (in the arc's plane for a turn, around the rail for a slide).
+      const ring = Math.max(0.012, Math.min(0.06, radius * 0.18));
+      // Both lie across the axis: radial and tangent for a turn, around the rail for a slide.
+      const u = pivot.kind === 'turn' ? handle.clone().sub(origin).normalize() : new Vector3().setFromMatrixColumn(world, column === 0 ? 1 : 0).normalize();
+      const ringU = u;
+      const ringV = new Vector3().crossVectors(axis, u).normalize();
+      const around = (k: number) => handle.clone().addScaledVector(ringU, Math.cos(k) * ring).addScaledVector(ringV, Math.sin(k) * ring);
       if (pivot.kind === 'turn') {
         // The axis, short, through the pivot; the arc of the allowed angles; the circle, faint.
         segment(origin.clone().addScaledVector(axis, -radius * 0.4), origin.clone().addScaledVector(axis, radius * 0.4));
@@ -458,13 +477,19 @@ export class AssetViewportScene {
         const steps = Math.max(4, Math.ceil(Math.abs(span) / 10));
         for (let k = 0; k < steps; k++) segment(jointPoint(joint, joint.min + (span * k) / steps), jointPoint(joint, joint.min + (span * (k + 1)) / steps));
         for (let k = 0; k < 36; k++) faint.push(...jointPoint(joint, k * 10).toArray(), ...jointPoint(joint, (k + 1) * 10).toArray());
-        // Ticks at both ends, toward the pivot.
+        // Ticks at both ends, toward the pivot; the spoke from the centre to the handle.
         for (const end of [joint.min, joint.max]) segment(jointPoint(joint, end), jointPoint(joint, end).lerp(origin, 0.25));
+        segment(origin, handle);
       } else {
-        segment(jointPoint(joint, joint.min), jointPoint(joint, joint.max));
+        // The rail on the piece, its allowed travel, with stops at both ends.
+        const a = jointPoint(joint, joint.min);
+        const b = jointPoint(joint, joint.max);
+        segment(a, b);
+        for (const end of [a, b]) segment(end.clone().addScaledVector(u, -ring * 0.8), end.clone().addScaledVector(u, ring * 0.8));
       }
-      points.push(...jointPoint(joint, joint.amount).toArray());
-      colors.push(1, 1, 1);
+      // The ring in white: what the pointer grabs.
+      color.setHex(0xffffff);
+      for (let k = 0; k < 16; k++) segment(around((k * Math.PI) / 8), around(((k + 1) * Math.PI) / 8));
     }
     if (!points.length) return;
     const lineGeometry = new BufferGeometry();

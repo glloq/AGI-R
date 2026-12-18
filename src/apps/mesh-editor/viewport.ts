@@ -226,6 +226,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
         node: part.node, axis: part.axis, kind: part.kind, travel: part.travel, active: part.node === selection.active,
         id: part.id, ...(part.min === undefined ? {} : { min: part.min }), amount: share === undefined ? 0 : partAmount(part, share), frame,
         radius: Math.min(1.5, Math.max(0.03, extent * 0.45)),
+        ...(box ? { centre: box.min.map((value, k) => (value + box.max[k]!) / 2) } : {}),
       }];
     });
   }
@@ -823,21 +824,21 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     const view = size();
     const at = local(x, y);
     let best: { joint: JointGizmo; distance: number } | undefined;
-    const near = (joint: JointGizmo, a: Vector3, b: Vector3) => {
+    const near = (joint: JointGizmo, a: Vector3, b: Vector3, reach = 10) => {
       const p = scene.screenOf(a, view);
       const q = scene.screenOf(b, view);
       if (p.behind || q.behind) return;
       const d = new Vector2(q.x - p.x, q.y - p.y);
       const t = d.lengthSq() ? Math.max(0, Math.min(1, ((at.x - p.x) * d.x + (at.y - p.y) * d.y) / d.lengthSq())) : 0;
       const distance = Math.hypot(at.x - (p.x + d.x * t), at.y - (p.y + d.y * t));
-      if (distance <= 10 && (!best || distance < best.distance)) best = { joint, distance };
+      if (distance <= reach && (!best || distance < best.distance)) best = { joint, distance: distance - (reach - 10) };
     };
     for (const joint of scene.joints) {
       const span = joint.max - joint.min;
       const steps = joint.kind === 'turn' ? Math.max(4, Math.ceil(Math.abs(span) / 10)) : 1;
       for (let k = 0; k < steps; k++) near(joint, jointPoint(joint, joint.min + (span * k) / steps), jointPoint(joint, joint.min + (span * (k + 1)) / steps));
-      // The handle counts a little more: grabbing where the part stands.
-      near(joint, jointPoint(joint, joint.amount), jointPoint(joint, joint.amount));
+      // The handle's ring (lot AR-5) counts more: grabbing where the part stands.
+      near(joint, jointPoint(joint, joint.amount), jointPoint(joint, joint.amount), 16);
     }
     return best?.joint;
   }
