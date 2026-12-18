@@ -23,6 +23,9 @@ import { DUCT_FILLS, DUCT_GAUGES, ductGauge, type DuctFill, type DuctGauge } fro
  * a point, Suppr takes the chosen point off. « Tracer dans la vue » lays a new duct by clicks on the
  * floor, corners at right angles added on their own. One kind of duct for now (« Conduit simple »);
  * the others are shown greyed until greg validates this one.
+ * Lot CD-7 (greg 2026-12-18 « trop d'étapes »): no « Tracer » button any more. The tool open, the
+ * floor pressed and dragged lays a straight duct at the release, a click starts a duct by points;
+ * the void around the rooms takes points too (the floor's plane), an end there stays closed.
  */
 
 type Vec3 = readonly [number, number, number];
@@ -80,6 +83,14 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
    */
   let drawing: { storey: number; fixed?: boolean; points: [number, number][]; levels: number[]; level: number } | undefined;
   let hover: Point | undefined;
+  /**
+   * The button held on the floor (lot CD-7, greg 2026-12-18 « trop d'étapes »): the tool lays a
+   * duct as soon as it is open. Pressed then dragged, a straight duct along X or Z laid at the
+   * release; pressed and released in place, its first point, the next ones by clicks.
+   */
+  let press: { pointer: number; x: number; y: number; straight: boolean } | undefined;
+  /** « Réglages » of the next duct folded (lot CD-7): the kinds and the view come first. */
+  let settingsOpen = false;
   /** Settings of the next duct. */
   let height: number = DUCT.height;
   let look: DuctLook = 'alu';
@@ -152,10 +163,18 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
       return level && { at: level, storey: drawing.storey };
     }
     const hit = surfaceHit(host.surfaces(), origin, direction);
-    if (!hit) return undefined;
+    if (!hit) {
+      // Outside the rooms (lot CD-7): the floor's plane of the storey chosen, where nothing stands.
+      const storey = drawStorey ?? 0;
+      const level = onLevel(origin, direction, storeyElevation(whole, storey), step());
+      return level && { at: level, storey };
+    }
     let storey = 0;
     for (let index = 1; index < storeyCount(whole); index++) if (storeyElevation(whole, index) <= hit.at[1] + 0.05) storey = index;
-    return { at: [snapTo(hit.at[0], step()), snapTo(hit.at[2], step())], storey };
+    // The surface hit gives the storey only (lot CD-7): the point is where the pointer meets that
+    // storey's floor, as the next clicks are, never the top of a wall or of a duct.
+    const level = onLevel(origin, direction, storeyElevation(whole, storey), step());
+    return level ? { at: level, storey } : { at: [snapTo(hit.at[0], step()), snapTo(hit.at[2], step())], storey };
   }
 
   /** The cross or the « + » under a client point, on the chosen duct. */
@@ -278,12 +297,16 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     const list = ducts();
     const duct = chosen();
     const fit = DUCT_FIT_TEXT[ductFit(height)];
+    const kindName = DUCT_PRESETS.find(item => item.id === kind)!.name;
+    // Lot CD-7: one line says what the next duct will be; its settings fold under it.
+    const summary = `${Math.round(height * 100)} cm · ${DUCT_LOOKS[look].label}${light ? ' · lumière' : ''}${fill !== 'none' ? ` · ${DUCT_FILLS[fill].toLowerCase()}` : ''}${leds ? ' · LED' : ''}`;
     const creation = `
-      <section class="duct-kinds"><h4>1 · Type de conduit</h4><div class="duct-presets" role="group" aria-label="Type de conduit">${DUCT_PRESETS.map(preset => `
+      <p class="duct-howto" data-duct-howto><b>Glissez</b> au sol : un conduit droit. <b>Cliquez</b> point par point : des coudes (double-clic pour finir). Dans le vide aussi (bout fermé). Cliquez un conduit pour le modifier.</p>
+      <section class="duct-kinds"><h4>Type : ${escape(kindName.toLowerCase())}</h4><div class="duct-presets" role="group" aria-label="Type de conduit">${DUCT_PRESETS.map(preset => `
         <button type="button" class="duct-preset${preset.ready ? '' : ' tools-soon'}" data-duct-preset="${preset.id}" ${preset.ready ? `aria-pressed="${preset.id === kind}"` : 'disabled'} title="${escape(preset.ready ? `${preset.name} : ${preset.help}` : `Bientôt : ${preset.name}, ${preset.help}`)}">
-          <svg class="route-tool-picture" viewBox="0 0 72 44" aria-hidden="true">${preset.picture}</svg><span>${escape(preset.name)}</span>${preset.ready ? '' : '<small>bientôt</small>'}</button>`).join('')}</div></section>
-      <section class="duct-new"><h4>2 · Réglages du conduit : ${escape(DUCT_PRESETS.find(item => item.id === kind)!.name.toLowerCase())}</h4>
-        ${kindSettings()}
+          <svg class="route-tool-picture" viewBox="0 0 72 44" aria-hidden="true">${preset.picture}</svg><span>${escape(preset.name)}</span>${preset.ready ? '' : '<small>bientôt</small>'}</button>`).join('')}</div>
+        ${kindSettings()}</section>
+      <details class="duct-settings" data-duct-settings${settingsOpen ? ' open' : ''}><summary>Réglages <small data-duct-summary>${escape(summary)}</small></summary>
         <div class="duct-gauges" role="group" aria-label="Gabarit">${(Object.entries(DUCT_GAUGES) as [DuctGauge, (typeof DUCT_GAUGES)[DuctGauge]][]).map(([key, item]) => `<button type="button" data-duct-gauge="${key}" aria-pressed="${ductGauge(height) === key}" title="${escape(item.help)}">${escape(item.label)}</button>`).join('')}</div>
         <label>Intérieur <select data-duct-fill>${Object.entries(DUCT_FILLS).map(([key, label]) => `<option value="${key}"${key === fill ? ' selected' : ''}>${escape(label)}</option>`).join('')}</select></label>
         <label class="duct-check"><input type="checkbox" data-duct-leds${leds ? ' checked' : ''}> Points LED (lumière douce)</label>
@@ -292,8 +315,8 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
         <label>Habillage <select data-duct-look>${Object.entries(DUCT_LOOKS).map(([key, item]) => `<option value="${key}"${key === look ? ' selected' : ''}>${item.label}</option>`).join('')}</select></label>
         <label class="duct-check"><input type="checkbox" data-duct-light${light ? ' checked' : ''}> Lumière</label>
         ${whole && storeyCount(whole) > 1 ? `<label>Étage <select data-duct-storey${drawing?.points.length ? ' disabled' : ''}><option value=""${drawStorey === undefined ? ' selected' : ''}>Celui du premier clic</option>${Array.from({ length: storeyCount(whole) }, (_, index) => `<option value="${index}"${drawStorey === index ? ' selected' : ''}>${escape(storeyLabel(whole, index))}</option>`).join('')}</select></label>` : ''}
-        <h4>3 · Tracer</h4>
-        <button type="button" class="duct-draw-main" data-duct-draw${whole ? '' : ' disabled'} aria-pressed="${drawing !== undefined}" title="Un clic par point au sol ; les coins à angle droit se posent seuls. Page↑ Page↓ : hauteur du point suivant. Entrée ou double-clic : terminer ; Échap : annuler">✎ Tracer dans la vue</button>
+      </details>
+      <section class="duct-new">
         ${drawing ? `<small class="duct-fit" data-duct-draw-level>Point suivant à ${metres(drawing.level)} du sol (Page↑ Page↓)</small>` : ''}
         ${drawing ? `<div class="duct-drawing"><button type="button" data-duct-finish${drawing.points.length < 2 ? ' disabled' : ''}>✓ Terminer</button><button type="button" data-duct-cancel>× Annuler</button></div>` : ''}
       </section>`;
@@ -317,7 +340,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
           ${host.openPlan ? '<button type="button" data-duct-open-plan title="Ouvre le plan 2D sur ce conduit (il y est seulement montré)">Voir dans le plan 2D ›</button>' : ''}
         </div></section>` : ''}`;
     element.innerHTML = `
-      <p class="tools-help">${duct && whole ? 'Glissez les boules dans la vue : <b>blanche</b> = un point, <b>bleue</b> = ajoute un point, <b>verte</b> = tout le conduit. Suppr retire le point choisi, ou le conduit.' : 'Choisissez un type puis « Tracer dans la vue » : un clic par point au sol. Pour modifier ou supprimer un conduit : choisissez-le dans la liste ou cliquez-le dans la vue.'}</p>
+      ${duct && whole && !drawing ? '<p class="tools-help">Glissez les boules dans la vue : <b>blanche</b> = un point, <b>bleue</b> = ajoute un point, <b>verte</b> = tout le conduit. Suppr retire le point choisi, ou le conduit.</p>' : ''}
       ${whole ? '' : '<p class="hint" data-duct-no-plan>Ce niveau n’a pas encore de plan d’étage : ouvrez « Plan » pour dessiner ses pièces, puis ses conduits ici.</p>'}
 ${duct && whole && !drawing ? chosenCard : creation}
       <p class="route-message" role="status" data-duct-message data-kind="${messageKind}"${message ? '' : ' hidden'}>${escape(message ?? '')}</p>
@@ -325,6 +348,8 @@ ${duct && whole && !drawing ? chosenCard : creation}
         <li${item.id === selected ? ' aria-current="true"' : ''}><button type="button" class="route-item" data-duct-item="${item.id}" title="Choisir ce conduit : ses points apparaissent dans la vue"><span class="route-item-name">Conduit « ${escape(item.id)} »${whole && storeyCount(whole) > 1 ? ` · ${escape(storeyLabel(whole, item.storey ?? 0))}` : ''}</span></button></li>`).join('')
         : '<li class="route-empty">Aucun conduit : « Tracer dans la vue », ou le plan 2D.</li>'}</ul></section>
       <details class="route-help"><summary>? Gestes</summary><ul class="duct-gestures">
+        <li>Glisser au sol (ou dans le vide) : un conduit droit, posé au lâcher.</li>
+        <li>Clics au sol : un point chacun ; double-clic, Entrée ou le dernier point recliqué : terminer ; Échap : annuler.</li>
         <li>En traçant : un clic par point, Page↑ Page↓ pour la hauteur du point suivant, Retour arrière pour retirer le dernier.</li>
         <li>Glisser une boule blanche : le point glisse à sa hauteur, ses voisins suivent (côtés droits).</li>
         <li>X ou Z en glissant : le point reste sur cet axe ; Y ou Maj : il monte ou descend (0 à 2 m), une rampe ou des marches se posent.</li>
@@ -334,31 +359,27 @@ ${duct && whole && !drawing ? chosenCard : creation}
         <li>Suppr : retire le point choisi. Échap : lâche le conduit.</li>
       </ul></details>`;
     const q = <T extends Element>(selector: string) => element.querySelector<T>(selector);
+    const settings = q<HTMLDetailsElement>('[data-duct-settings]');
+    if (settings) settings.ontoggle = () => { settingsOpen = settings.open; };
+    const summaryText = () => {
+      const shown = q<HTMLElement>('[data-duct-summary]');
+      if (shown) shown.textContent = `${Math.round(height * 100)} cm · ${DUCT_LOOKS[look].label}${light ? ' · lumière' : ''}${fill !== 'none' ? ` · ${DUCT_FILLS[fill].toLowerCase()}` : ''}${leds ? ' · LED' : ''}`;
+    };
     const heightSelect = q<HTMLSelectElement>('[data-duct-height]');
     if (heightSelect) heightSelect.onchange = event => { height = Number((event.target as HTMLSelectElement).value); render(); drawGuides(); };
     const lookSelect = q<HTMLSelectElement>('[data-duct-look]');
-    if (lookSelect) lookSelect.onchange = event => { look = (event.target as HTMLSelectElement).value as DuctLook; };
+    if (lookSelect) lookSelect.onchange = event => { look = (event.target as HTMLSelectElement).value as DuctLook; summaryText(); };
     for (const button of element.querySelectorAll<HTMLButtonElement>('[data-duct-gauge]')) button.onclick = () => {
       height = DUCT_GAUGES[button.dataset.ductGauge as DuctGauge].height;
       render();
       drawGuides();
     };
     const fillSelect = q<HTMLSelectElement>('[data-duct-fill]');
-    if (fillSelect) fillSelect.onchange = () => { fill = fillSelect.value as DuctFill | 'none'; };
+    if (fillSelect) fillSelect.onchange = () => { fill = fillSelect.value as DuctFill | 'none'; summaryText(); };
     const ledsBox = q<HTMLInputElement>('[data-duct-leds]');
-    if (ledsBox) ledsBox.onchange = () => { leds = ledsBox.checked; };
+    if (ledsBox) ledsBox.onchange = () => { leds = ledsBox.checked; summaryText(); };
     const lightBox = q<HTMLInputElement>('[data-duct-light]');
-    if (lightBox) lightBox.onchange = event => { light = (event.target as HTMLInputElement).checked; };
-    const drawButton = q<HTMLButtonElement>('[data-duct-draw]');
-    if (drawButton) drawButton.onclick = () => {
-      drawing = drawing ? undefined : { storey: drawStorey ?? 0, ...(drawStorey !== undefined ? { fixed: true } : {}), points: [], levels: [], level: 0 };
-      if (drawing) {
-        selected = undefined;
-        point = undefined;
-        say('Cliquez au sol : c’est la première bouche du conduit.', 'info');
-      } else say(undefined);
-      refresh();
-    };
+    if (lightBox) lightBox.onchange = event => { light = (event.target as HTMLInputElement).checked; summaryText(); };
     const storeySelect = q<HTMLSelectElement>('[data-duct-storey]');
     if (storeySelect) storeySelect.onchange = () => {
       drawStorey = storeySelect.value === '' ? undefined : Number(storeySelect.value);
@@ -769,6 +790,7 @@ ${duct && whole && !drawing ? chosenCard : creation}
       open = on;
       if (!on) {
         drawing = undefined;
+        press = undefined;
         drag = undefined;
         hover = undefined;
         host.guides([]);
@@ -795,7 +817,11 @@ ${duct && whole && !drawing ? chosenCard : creation}
         }
         if (!drawing.points.length && !drawing.fixed) drawing.storey = found.storey;
         const added = squareCorner(drawing.points.at(-1), found.at);
-        if (!added.length) return true;
+        // The last point clicked again (lot CD-7): the duct is done, as with Entrée.
+        if (!added.length) {
+          if (drawing.points.length >= 2) finish();
+          return true;
+        }
         if (drawing.points.length + added.length > 16) {
           say('Un conduit a au plus 16 points : Entrée pour le terminer.');
           refresh();
@@ -862,10 +888,37 @@ ${duct && whole && !drawing ? chosenCard : creation}
         select(under);
         return true;
       }
-      return false;
+      // Lot CD-7: the floor (or the void around the rooms) pressed lays a new duct at once, no
+      // button first; Maj + clic keeps sliding the view.
+      if (picking || event.shiftKey) return false;
+      const found = floorAt(event.clientX, event.clientY);
+      if (!found) return false;
+      event.target.setPointerCapture(event.pointerId);
+      selected = undefined;
+      point = undefined;
+      const storey = drawStorey ?? found.storey;
+      drawing = { storey, ...(drawStorey !== undefined ? { fixed: true } : {}), points: [found.at], levels: [0], level: 0 };
+      press = { pointer: event.pointerId, x: event.clientX, y: event.clientY, straight: false };
+      hover = undefined;
+      say('Glissez pour un conduit droit, ou lâchez et cliquez les points suivants.', 'info');
+      refresh();
+      return true;
     },
     pointerMove(event: PointerEvent): boolean {
       if (!open) return false;
+      // Lot CD-7: the press dragged is a straight duct, along the axis the pointer follows most.
+      if (press && event.pointerId === press.pointer && drawing) {
+        if (!press.straight && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 6) press.straight = true;
+        if (press.straight) {
+          const whole = plan();
+          const { origin, direction } = ray(event.clientX, event.clientY);
+          const start = drawing.points[0]!;
+          const at = whole && onLevel(origin, direction, storeyElevation(whole, drawing.storey), step());
+          if (at) hover = Math.abs(at[0] - start[0]) >= Math.abs(at[1] - start[1]) ? [at[0], start[1]] : [start[0], at[1]];
+          drawGuides();
+        }
+        return true;
+      }
       const whole = plan();
       const duct = chosen();
       if (drag && event.pointerId === drag.pointer && whole && duct) {
@@ -902,13 +955,41 @@ ${duct && whole && !drawing ? chosenCard : creation}
         drawGuides();
         return true;
       }
-      if (drawing && !event.buttons) {
+      // Drawing, or ready to (lot CD-7: nothing chosen), the cross follows the pointer.
+      if ((drawing || (!selected && !picking)) && !event.buttons) {
+        const before = hover;
         hover = floorAt(event.clientX, event.clientY)?.at;
-        drawGuides();
+        if (hover?.[0] !== before?.[0] || hover?.[1] !== before?.[1]) drawGuides();
       }
       return false;
     },
     pointerUp(event: PointerEvent, keep: boolean): boolean {
+      if (press && event.pointerId === press.pointer) {
+        const done = press;
+        press = undefined;
+        if (!keep) {
+          cancel();
+          return true;
+        }
+        const start = drawing?.points[0];
+        // Dragged far enough: the straight duct is laid at once (one undo step).
+        if (done.straight && drawing && start && hover && Math.hypot(hover[0] - start[0], hover[1] - start[1]) >= DUCT.width - 1e-6) {
+          drawing.points.push([hover[0], hover[1]]);
+          drawing.levels.push(drawing.level);
+          hover = undefined;
+          finish();
+          // Refused (its reason shown): nothing half-drawn stays behind.
+          if (drawing) {
+            drawing = undefined;
+            refresh();
+          }
+          return true;
+        }
+        hover = undefined;
+        say(done.straight ? 'Trop court pour un conduit : cliquez le point suivant, ou glissez plus loin.' : 'Cliquez le point suivant : les coins se posent à angle droit. Double-clic ou Entrée pour finir, Échap pour annuler.', done.straight ? 'error' : 'info');
+        refresh();
+        return true;
+      }
       if (!drag || event.pointerId !== drag.pointer) return false;
       const done = drag;
       drag = undefined;

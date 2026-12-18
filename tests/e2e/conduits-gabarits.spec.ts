@@ -13,6 +13,8 @@ test('Conduits : gabarit « Tank levé », intérieur câbles et tuyaux et point
   const side = left.locator('[data-duct-side]');
   await expect(side).toBeVisible();
   // The two gauges set the inside height of the next duct.
+  // Folded under « Réglages » since CD-7.
+  await side.locator('[data-duct-settings] > summary').click();
   await expect(side.locator('[data-duct-gauge="compact"]')).toHaveAttribute('aria-pressed', 'true');
   await side.locator('[data-duct-gauge="raised"]').click();
   await expect(side.locator('[data-duct-gauge="raised"]')).toHaveAttribute('aria-pressed', 'true');

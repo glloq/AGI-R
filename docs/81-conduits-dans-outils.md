@@ -103,6 +103,14 @@ schéma, règle docs/80) et du moteur.
   habillage depuis l'outil — fait (poignée verte au-dessus du milieu, habillage, hauteur et lumière
   du conduit choisi ; ses jumeaux téléportés suivent).
 
+- **CD-7** (fait, retour de greg 2026-12-18 « trop d’étapes, on ne peut pas poser un conduit droit
+  vers le vide ») : plus de bouton « Tracer » ni d’Entrée obligatoire. L’outil ouvert, **glisser au
+  sol** pose un conduit droit (le long de l’axe que suit le pointeur) au lâcher ; **un clic** pose le
+  premier point, les suivants par clics, fin par double-clic, Entrée ou le dernier point recliqué.
+  Les clics hors des pièces prennent le plan du sol de l’étage : un bout dans le vide reste fermé
+  (cul-de-sac, déjà accepté par le moteur). Panneau : une ligne « Glissez / Cliquez » en tête, types
+  en 3 colonnes, réglages du prochain conduit repliés sous une ligne de résumé.
+
 ## 6. Questions (380-388) et réponses de greg (2026-12-12, 1 h 25 UTC)
 
 - 380 Une donnée, deux vues : **oui**, mais le plan 2D sera vite surchargé par les canalisations ;

@@ -22,10 +22,10 @@ test('Conduits : tracé point par point en 3D, Page↑ monte le point suivant (C
   await left.getByRole('tab', { name: 'Outils' }).click();
   await openTool(left, 'ducts');
   const side = left.locator('[data-duct-side]');
-  await expect(side.getByRole('heading', { name: /1 · Type de conduit/ })).toBeVisible();
-  await expect(side.getByRole('heading', { name: /3 · Tracer/ })).toBeVisible();
+  // Lot CD-7: ready to lay at once, the settings folded under one line.
+  await expect(side.locator('[data-duct-howto]')).toBeVisible();
+  await expect(side.locator('[data-duct-settings]')).not.toHaveAttribute('open', '');
 
-  await side.locator('[data-duct-draw]').click();
   const [first, second] = await screen(view, [[-1.2, 0, -0.6], [-1.2, 0, -3.4]]);
   await page.mouse.click(first![0], first![1]);
   await page.keyboard.press('PageUp');
@@ -37,4 +37,39 @@ test('Conduits : tracé point par point en 3D, Page↑ monte le point suivant (C
   await expect(view).toHaveAttribute('data-duct-selected', 'conduit-2');
   await expect(view).toHaveAttribute('data-duct-levels', '0,0.1');
   await expect(side.getByRole('heading', { name: /Modifier le conduit/ })).toBeVisible();
+});
+
+test('Conduits : glisser au sol pose un conduit droit, jusque dans le vide (CD-7)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator('[data-tool-tile="ducts"]').click();
+  const side = left.locator('[data-duct-side]');
+  await expect(side.locator('[data-duct-howto]')).toBeVisible();
+
+  // No button first: pressed in the room, dragged west past its wall, released in the void.
+  const [from, to] = await screen(view, [[-1.2, 0, -2], [-5, 0, -2.2]]);
+  await page.mouse.move(from![0], from![1]);
+  await page.mouse.down();
+  await page.mouse.move((from![0] + to![0]) / 2, (from![1] + to![1]) / 2, { steps: 4 });
+  await page.mouse.move(to![0], to![1], { steps: 4 });
+  await page.mouse.up();
+  // Laid at once, straight along X (the small slip in Z dropped), its end in the void closed.
+  await expect(view).toHaveAttribute('data-duct-selected', 'conduit-2');
+  await expect(view).toHaveAttribute('data-duct-points', '-1.2 -2,-5 -2');
+  await expect(view).toHaveAttribute('data-duct-ends', 'open,cap');
+
+  // Clicks in the void lay points too; the last one clicked again finishes the duct.
+  const [a, b] = await screen(view, [[5, 0, -3], [5, 0, 2]]);
+  await page.mouse.click(a![0], a![1]);
+  await expect(view).not.toHaveAttribute('data-duct-selected', /./);
+  await page.mouse.click(b![0], b![1]);
+  await expect(view).toHaveAttribute('data-duct-draft', '2');
+  await page.waitForTimeout(400);
+  await page.mouse.click(b![0], b![1]);
+  await expect(view).toHaveAttribute('data-duct-selected', 'conduit-3');
+  await expect(view).toHaveAttribute('data-duct-points', '5 -3,5 2');
+  await expect(view).toHaveAttribute('data-duct-ends', 'cap,cap');
 });
