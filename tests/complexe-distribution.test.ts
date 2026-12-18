@@ -23,14 +23,14 @@ test('IA-1 : un écran sans « who » reste celui de ZIA, dans sa teinte ; un au
   expect(screenColours({ tint: 'blue', who: 'zia' })).toEqual(ziaColours.blue);
 });
 
-test('Complexe IA-3 : le Chef écrit avec son humeur à lui, ZIA garde la sienne et son affection', async () => {
+test('Complexe IA-3 : Rouge écrit avec son humeur à elle, ZIA garde la sienne et son affection', async () => {
   const { World } = await import('../src/runtime/world');
   const { direct, settle } = await import('./complexe-kit');
   const world = new World(direct());
   for (let t = 0; t < 30 * 24; t++) world.step(0, 0, 1 / 30);
   settle(world);
   const chef = world.zia.state.posts.find(post => post.who === 'noir');
-  expect(chef?.text).toContain('Ici le Chef');
+  expect(chef?.text).toContain('Ici Rouge');
   expect(world.zia.moodOf('noir')).toBe('proud');
   expect(world.zia.moodOf('roux')).toBe('neutral');
   expect(world.zia.state.posts.some(post => !post.who)).toBe(true);

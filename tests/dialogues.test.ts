@@ -78,7 +78,7 @@ test('DG-1 : le schéma refuse deux départs, des ids en double et une sortie ve
 
 test('DG-1 : Orchestrer lit les messages que les dialogues envoient (dialogueLinks) et lance un dialogue', () => {
   const links = dialogueLinks({ dialogues: DEMO });
-  expect(links).toEqual([{ id: 'demo', name: 'Démo', who: 'gris', whoName: 'Chat gris', sends: [
+  expect(links).toEqual([{ id: 'demo', name: 'Démo', who: 'gris', whoName: 'Gris', sends: [
     { message: 'dit-oui', from: expect.any(String) }, { message: 'mot-chat', from: expect.any(String) }, { message: 'fini', from: expect.any(String) },
   ] }]);
   expect(nodeExits(DEMO[0]!.nodes).length).toBeGreaterThan(3);
@@ -86,7 +86,7 @@ test('DG-1 : Orchestrer lit les messages que les dialogues envoient (dialogueLin
   expect(stepText({ entities: [], dialogues: DEMO } as never, reaction!.do[0]!)).toBe('Lancer le dialogue « Démo »');
 });
 
-test('Complexe DG-1 : le Chat roux mène son dialogue au téléphone, se souvient où il en est, et écoute les mots écrits', () => {
+test('Complexe DG-1 : Roux mène son dialogue au téléphone, se souvient où il en est, et écoute les mots écrits', () => {
   return import('../src/runtime/world').then(({ World }) => {
     const room = direct();
     expect(room.reactions?.find(item => item.id === 'ia-roux-oui')?.do).toContainEqual({ do: 'dialogue', dialogue: 'chat-roux-caisse' });
@@ -96,7 +96,7 @@ test('Complexe DG-1 : le Chat roux mène son dialogue au téléphone, se souvien
     expect(world.dialogues.start('chat-roux-caisse')).toBe(true);
     settle(world, 0.2);
     const roux = () => world.zia.state.posts.filter(post => post.who === 'roux');
-    expect(roux().at(-1)?.text).toBe('Miaou. Tu dis oui à tout le monde ?');
+    expect(roux().at(-1)?.text).toBe('Hé, R-01 ! Tu dis oui à tout le monde ?');
     settle(world, 3.2);
     const question = roux().at(-1)!;
     expect(question.text).toBe('Tu m’apportes une caisse vide ?');
@@ -111,7 +111,7 @@ test('Complexe DG-1 : le Chat roux mène son dialogue au téléphone, se souvien
     expect(back.zia.state.posts.at(-1)?.text).toBe('Écris-moi où tu l’as vue, cette caisse.');
     expect(back.apply({ type: 'zia-type', text: 'dans la salle Rouge' })).toBe(true);
     settle(back, 0.2);
-    expect(back.zia.state.posts.at(-1)?.text).toBe('La salle rouge ! J’y cours. Ronron.');
+    expect(back.zia.state.posts.at(-1)?.text).toBe('La salle rouge ! Je la note, merci.');
     expect(back.dialogues.state.runs.some(run => run.dialogue === 'chat-roux-caisse')).toBe(false);
   });
 });
@@ -134,7 +134,7 @@ test('DG-1, réponse 942 : sans réseau, une notification flotte près d’un ha
   expect(zia.state.pending.map(item => item.text)).toEqual(['Allô ?', 'Re-psst']);
 });
 
-test('Complexe DG-1 : ce que le Chat roux envoie (« roux-caisse-oui ») est attendu par une réaction', () => {
+test('Complexe DG-1 : ce que Roux envoie (« roux-caisse-oui ») est attendu par une réaction', () => {
   const room = direct();
   const sent = dialogueLinks(room).flatMap(item => item.sends.map(send => send.message));
   for (const message of sent) expect(room.reactions?.some(reaction => reaction.when.some(when => when.on === 'message' && when.message === message))).toBe(true);

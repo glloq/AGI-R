@@ -14,6 +14,8 @@ Demande de greg (2026-12-17) : plusieurs intelligences artificielles aux personn
 
 Un écran dit qui il montre par `entity.zia.who` (champ optionnel, pas de montée de schéma ; absent = ZIA). Les couleurs d'un autre personnage sont les siennes (la teinte reste un réglage de ZIA seule).
 
+> **2026-12-18 (docs/108, ZIA-NOEUDS-1)** : noms affichés ZIA, Rouge (id `noir`), Bleu, Gris, Roux ; plus de chats ni de Chef, les visages gardent leurs yeux.
+
 ## Lots
 
 - **IA-1 — visages modulaires (fait)** : `rendering/console/cast-painter.ts`, chargé à la demande par le premier écran qui montre un autre personnage (0 octet au jeu qui n'en a pas). Même mouvement, même cadence et même coût que ZIA (`FaceMotion`, 5 images/s, 3 écrans animés au plus). La moustache suit la pose de 16 nombres : le sourire relève les pointes, la bouche ouverte la fait parler, la colère la serre. Inspecteur de Construire : « Qui s'affiche » (5 boutons) ; étiquette du rail « IA · Chat roux ». Complexe : les cinq à l'étage de ZIA (`parties/94-distribution.ts`).
