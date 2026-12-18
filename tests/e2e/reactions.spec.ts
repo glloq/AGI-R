@@ -3,7 +3,10 @@
 // journal, « Câblage avancé » pour le graphe.
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { fixtureRoom, openTestRoom, selectEntity, switchMode } from './helpers';
+import { automationWithoutGraph, fixtureRoom, openTestRoom, selectEntity, switchMode } from './helpers';
+
+// « Automatiser » opens here on « Réactions » or « Câblage » as these tests expect (it opens on « Graphe » otherwise).
+test.beforeEach(({ page }) => automationWithoutGraph(page));
 
 const shots = process.env.AGI_R_AUTO_SHOTS;
 async function shot(page: Page, testInfo: { outputPath: (name: string) => string }, name: string) {

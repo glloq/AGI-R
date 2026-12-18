@@ -1,7 +1,7 @@
 // AUTO-4c (docs/97) : dans « Graphe », on tire d'un objet vers un autre ; un petit menu propose
 // un fil « tant que » (câblage) ou une réaction « quand », dont la fiche s'ouvre à droite.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { fixtureRoom, openTestRoom } from './helpers';
+import { fixtureRoom, openTestRoom, selectEntity } from './helpers';
 
 async function pull(page: Page, from: Locator, to: Locator) {
   const a = (await from.locator('[data-graph-port]').boundingBox())!;
@@ -48,6 +48,17 @@ test('graphe · tirer d’un objet à un autre : fil « tant que » ou réaction
   const free = graph.locator('[data-graph-connect="hall-switch>free-door"]');
   await free.locator('[data-connect-wire="in"]').click();
   await expect(graph.locator('[data-mixed-line="rule:free-door/in"]')).toBeVisible();
+  // La règle se règle à droite, le graphe reste (AUTO-4e.2).
+  await graph.locator('[data-mixed-line="rule:free-door/in"]').click();
+  const slot = page.locator('.studio-right .auto-reaction-slot');
+  await expect(slot.locator('.auto-reaction-head strong')).toContainText('Règle « tant que »');
+  await expect(slot.locator('[data-auto-rules]')).toBeVisible();
+  await expect(slot.locator('[data-auto-done]')).toBeVisible();
+  await expect(page.locator('[data-auto-view="mixed"]')).toHaveAttribute('aria-selected', 'true');
+  // « En grand » : la même règle dans « Câblage avancé ».
+  await slot.locator('[data-auto-reaction-wide]').click();
+  await expect(page.locator('[data-auto-view="wiring"]')).toHaveAttribute('aria-selected', 'true');
+  await expect(slot).toBeHidden();
 });
 
 test('graphe · une capacité glissée dans le graphe crée sa réaction, fiche à droite (AUTO-4d)', async ({ page }) => {
@@ -63,4 +74,92 @@ test('graphe · une capacité glissée dans le graphe crée sa réaction, fiche 
   await expect(slot).toBeVisible();
   await expect(slot.locator('[data-rx-card]')).toContainText('le niveau commence');
   await expect(page.locator('[data-auto-view="mixed"]')).toHaveAttribute('aria-selected', 'true');
+});
+
+test('graphe · un bloc logique branché sur l’objet choisi, puis tiré vers ce qu’il commande (AUTO-4e.1)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openTestRoom(page, fixtureRoom('salles/reactions'), { atelier: 'automatiser', start: 'sandbox' });
+  await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
+  await page.locator('[data-auto-view="mixed"]').click();
+  await selectEntity(page, 'free-switch');
+  const graph = page.locator('[data-logic-graph]');
+  await expect(graph.locator('[data-graph-object="free-switch"]')).toBeVisible();
+  await page.locator('[data-mixed-block]').selectOption('hold');
+  // Le bloc est choisi : il est un nœud du graphe, avec son port.
+  const blockNode = graph.locator('[data-graph-object][data-chosen]');
+  await expect(blockNode).toContainText('Attente');
+  await page.locator('[data-left-tab="tree"]').click();
+  await page.locator('[data-tree-filter]').fill('free-door');
+  const row = page.locator('[data-tree-item="free-door"]').first();
+  await pull(page, blockNode, row);
+  await graph.locator('[data-connect-wire="in"]').click();
+  const rule = graph.locator('[data-mixed-line="rule:free-door/in"]');
+  await expect(rule).toBeVisible();
+  await expect(rule).toContainText('Interrupteur libre');
+});
+
+test('graphe · « + Nouveau » crée mémoire, lien d’état et énigme toute prête, fiche à droite (AUTO-4e.3)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openTestRoom(page, fixtureRoom('salles/reactions'), { atelier: 'automatiser', start: 'sandbox' });
+  await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
+  await page.locator('[data-auto-view="mixed"]').click();
+  const add = page.locator('[data-mixed-new]');
+  const slot = page.locator('.studio-right .auto-reaction-slot');
+  // Une mémoire : sa fiche à droite, le graphe reste.
+  await add.selectOption('memory');
+  await expect(slot).toBeVisible();
+  await expect(slot).toContainText('Mémoire ·');
+  await expect(slot.locator('[data-rx-memory-keep]')).toBeVisible();
+  await expect(page.locator('[data-auto-view="mixed"]')).toHaveAttribute('aria-selected', 'true');
+  // Un lien d'état : sa fiche (« Faire … tant que … »).
+  await add.selectOption('link');
+  await expect(slot).toContainText('Lien d’état');
+  await expect(slot.locator('[data-rx-link-card]')).toBeVisible();
+  // Une énigme toute prête : la réaction écrite, sa fiche à droite.
+  const reactions = () => page.evaluate(() => document.querySelectorAll('[data-rx-list] [data-rx-reaction]').length);
+  const before = await reactions();
+  await add.selectOption({ label: 'Un bouton ouvre une porte' });
+  await expect.poll(reactions).toBeGreaterThan(before);
+  await expect(slot.locator('[data-rx-card]')).toContainText('Ouvrir');
+  await expect(page.locator('[data-auto-view="mixed"]')).toHaveAttribute('aria-selected', 'true');
+});
+
+test('graphe · au clavier : flèches, L pour tirer un fil, F2 ouvre la fiche (AUTO-4e.4)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openTestRoom(page, fixtureRoom('salles/reactions'), { atelier: 'automatiser', start: 'sandbox' });
+  await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
+  await page.locator('[data-auto-view="mixed"]').click();
+  const graph = page.locator('[data-logic-graph]');
+  const sw = graph.locator('[data-graph-object="hall-switch"]');
+  await sw.focus();
+  // Les flèches passent de nœud en nœud.
+  await page.keyboard.press('ArrowRight');
+  const after = await page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.graphNode);
+  expect(after).toBeTruthy();
+  expect(after).not.toBe('object:hall-switch');
+  // L arme le fil depuis l'interrupteur ; L sur la porte propose le lien.
+  await sw.focus();
+  await page.keyboard.press('l');
+  await expect(sw).toHaveAttribute('data-pulling', '');
+  await graph.locator('[data-graph-object="hall-door"]').focus();
+  await page.keyboard.press('l');
+  const menu = graph.locator('[data-graph-connect="hall-switch>hall-door"]');
+  await expect(menu).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  // F2 sur une réaction : sa fiche à droite.
+  await graph.locator('[data-mixed-line^="reaction:"]').first().focus();
+  await page.keyboard.press('F2');
+  await expect(page.locator('.studio-right .auto-reaction-slot')).toBeVisible();
+});
+
+test('l’atelier s’ouvre sur le Graphe, puis sur la dernière vue choisie (AUTO-4e.5)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openTestRoom(page, fixtureRoom('salles/reactions'), { atelier: 'automatiser', start: 'sandbox' });
+  await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
+  await expect(page.locator('[data-auto-view="mixed"]')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('[data-logic-graph]')).toBeVisible();
+  await page.locator('[data-auto-view="reactions"]').click();
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('agi-r.automation-editor.v1') ?? '{}'));
+  expect(stored).toMatchObject({ graph: false, view: 'reactions' });
 });

@@ -1,7 +1,10 @@
 // Barre des capacités du robot (ADR 0087) : états, infobulle, changements en jeu, synchronisation
 // avec « Réglages niveau » du Lab et l'atelier « Automatiser ».
 import { expect, test, type Page } from '@playwright/test';
-import { fixtureRoom, openRobotSettings, openTestRoom } from './helpers';
+import { automationWithoutGraph, fixtureRoom, openRobotSettings, openTestRoom } from './helpers';
+
+// « Automatiser » opens here on « Réactions » or « Câblage » as these tests expect (it opens on « Graphe » otherwise).
+test.beforeEach(({ page }) => automationWithoutGraph(page));
 
 async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');

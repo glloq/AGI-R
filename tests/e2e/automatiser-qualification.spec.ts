@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { fixtureRoom, openFiles, openTestRoom, selectEntity } from './helpers';
+import { automationWithoutGraph, fixtureRoom, openFiles, openTestRoom, selectEntity } from './helpers';
+
+// These tests start on « Réactions » or « Câblage » and open « Graphe » themselves.
+test.beforeEach(({ page }) => automationWithoutGraph(page));
 
 test('Mixte et Focus sur quatre formats, panneau replié et retour sans vue résiduelle', async ({ page }, info) => {
   test.setTimeout(180000);

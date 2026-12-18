@@ -10,6 +10,8 @@ import { linesGraph } from '../../content/logic-graph';
 import { drawLogicGraph } from './logic-graph-view';
 import { graphConnection } from '../../content/graph-connect';
 import { ABILITY_DRAG } from './abilities-panel';
+import { palette } from '../../content/wiring-palette';
+import { reactionModels } from '../../content/reaction-models';
 import type { Step, Trigger } from '../../content/reactions';
 
 const origin: Record<LogicSystem, string> = {
@@ -25,7 +27,7 @@ const origin: Record<LogicSystem, string> = {
  */
 /** `wire`: a « tant que » wire pulled in the graph (AUTO-4c), through the wiring's own rules. */
 export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, commit: (room: Room) => boolean, create: LogicIndexHost['create'], select?: (id: string) => void,
-  wire?: (from: string, to: string, input: string) => void) {
+  wire?: (from: string, to: string, input: string) => void, addBlock?: (block: string) => void, make?: (what: string) => void) {
   const search = el('input', { type: 'search', placeholder: 'Objet, action, signal…', 'aria-label': 'Chercher dans la synthèse' });
   const result = el('div', { class: 'mixed-lines', 'data-logic-graph': '' });
   let room: Room | undefined;
@@ -36,7 +38,30 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
   const when = button('+ Quand…', { 'data-mixed-create': 'when' }, () => create('when'));
   const command = button('+ Commander', { 'data-mixed-create': 'do' }, () => create('do'));
   const name = el('strong');
-  const context = el('div', { class: 'mixed-context', hidden: '' }, name, related, when, command);
+  // AUTO-4e.1 (docs/97): a logic block of the palette, fed by the selection; it is chosen at once,
+  // so it shows as a node of the graph, ready to be pulled to what it commands.
+  const block = el('select', { 'aria-label': 'Ajouter un bloc logique', 'data-mixed-block': '', title: 'Un bloc (ET, OU, minuterie, compteur…) branché à la sortie de l’objet choisi' });
+  block.append(new Option('+ Bloc…', ''));
+  for (const family of palette) {
+    const group = document.createElement('optgroup');
+    group.label = family.label;
+    for (const entry of family.entries) for (const item of entry.blocks) group.append(new Option(item.name, item.id));
+    block.append(group);
+  }
+  block.onchange = () => { const id = block.value; block.value = ''; if (id) addBlock?.(id); };
+  block.hidden = !addBlock;
+  const context = el('div', { class: 'mixed-context', hidden: '' }, name, related, when, command, block);
+  // AUTO-4e.3 (docs/97): what « Réactions » created on its own (memory, state link, puzzle model),
+  // created here; its card opens at the right, the graph kept.
+  const add = el('select', { 'aria-label': 'Créer', 'data-mixed-new': '', title: 'Créer une réaction, une mémoire, un lien d’état ou une énigme toute prête' });
+  add.append(new Option('+ Nouveau…', ''), new Option('Réaction', 'reaction'), new Option('Mémoire', 'memory'), new Option('Lien d’état', 'link'));
+  const models = document.createElement('optgroup');
+  models.label = 'Énigmes toutes prêtes';
+  reactionModels.forEach((model, index) => models.append(new Option(model.label, `model:${index}`)));
+  add.append(models);
+  add.onchange = () => { const what = add.value; add.value = ''; if (what) make?.(what); };
+  add.hidden = !make;
+  families.before(add);
   root.append(filters, context, result);
   const sheets = mountSheets(root, commit, draw);
   sheets.bar.append(search);
@@ -71,6 +96,8 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     const byId = new Map(lines.map(line => [line.system + ':' + line.key, line]));
     const builtins = current.sections.find(section => section.system === 'builtin')?.lines ?? [];
     const graph = linesGraph(room ?? { entities: [] }, lines, builtins, selected ? [selected] : []);
+    // The keyboard stays on its node when the graph is drawn again (a selection, an edit).
+    const focused = result.contains(document.activeElement) ? (document.activeElement as HTMLElement).closest<HTMLElement>('[data-graph-node]')?.dataset.graphNode : undefined;
     drawLogicGraph(result, graph, id => {
       const line = byId.get(id);
       if (line && line.system !== 'builtin') return buttonFor(line);
@@ -86,6 +113,7 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     if (!lines.length) result.replaceChildren(el('p', { text: !current.total ? 'Aucune logique. Sélectionnez un mécanisme dans la scène ou ouvrez Réactions.'
       : reset.hidden ? 'Feuille vide. Utilisez Modifier pour ajouter des réactions ou des liens.' : 'Aucun résultat. Effacez les filtres pour élargir la recherche.' }));
     root.scrollTop = 0;
+    if (focused) result.querySelector<HTMLElement>(`[data-graph-node="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
   }
   function buttonFor(line: LogicLine) {
     const card = button('', { 'data-mixed-line': line.system + ':' + line.key }, () => open(line));
@@ -176,6 +204,68 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     plane.append(menu);
     menu.querySelector<HTMLButtonElement>('button')?.focus();
   }
+  // AUTO-4e.4 (docs/97): the graph by the keyboard. Arrows go from node to node (← → by column,
+  // ↑ ↓ in the column), L on an object starts a wire (then arrows and Entrée or L on the target),
+  // F2 opens what the node is, its name ready to type.
+  let pulling: string | undefined;
+  const nodes = () => [...result.querySelectorAll<HTMLElement>('[data-graph-node]')];
+  const placeOf = (node: HTMLElement) => ({ x: parseFloat(node.style.left) || 0, y: parseFloat(node.style.top) || 0 });
+  function step(from: HTMLElement, key: string) {
+    const at = placeOf(from);
+    const others = nodes().filter(node => node !== from).map(node => ({ node, ...placeOf(node) }));
+    const pick = (list: typeof others, score: (item: typeof others[number]) => number) => list.sort((a, b) => score(a) - score(b))[0]?.node;
+    if (key === 'ArrowDown') return pick(others.filter(item => item.x === at.x && item.y > at.y), item => item.y);
+    if (key === 'ArrowUp') return pick(others.filter(item => item.x === at.x && item.y < at.y), item => -item.y);
+    const side = others.filter(item => key === 'ArrowRight' ? item.x > at.x : item.x < at.x);
+    const column = pick(side, item => Math.abs(item.x - at.x));
+    if (!column) return undefined;
+    const x = placeOf(column).x;
+    return pick(side.filter(item => item.x === x), item => Math.abs(item.y - at.y));
+  }
+  function stopPulling() {
+    if (!pulling) return;
+    result.querySelector(`[data-graph-object="${CSS.escape(pulling)}"]`)?.removeAttribute('data-pulling');
+    pulling = undefined;
+  }
+  result.addEventListener('keydown', event => {
+    const node = (event.target as HTMLElement).closest<HTMLElement>('[data-graph-node]');
+    if (!node || event.ctrlKey || event.metaKey || event.altKey) return;
+    const object = node.dataset.graphObject;
+    if (event.key.startsWith('Arrow')) {
+      const next = step(node, event.key);
+      event.preventDefault();
+      event.stopPropagation();
+      next?.focus();
+      next?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      return;
+    }
+    const plane = result.querySelector<HTMLElement>('.logic-graph');
+    if (pulling && plane && object && (event.key === 'Enter' || event.key.toLowerCase() === 'l') && object !== pulling) {
+      event.preventDefault();
+      event.stopPropagation();
+      const from = pulling;
+      stopPulling();
+      const at = placeOf(node);
+      offer(from, object, at.x + 12, at.y + 24, plane);
+      return;
+    }
+    if (event.key === 'Escape' && pulling) { event.preventDefault(); event.stopPropagation(); stopPulling(); return; }
+    if (event.key.toLowerCase() === 'l' && object && node.querySelector('[data-graph-port]')) {
+      event.preventDefault();
+      event.stopPropagation();
+      stopPulling();
+      pulling = object;
+      node.setAttribute('data-pulling', '');
+      return;
+    }
+    if (event.key === 'F2') {
+      event.preventDefault();
+      event.stopPropagation();
+      if (object) { select?.(object); return; }
+      node.click();
+      requestAnimationFrame(() => document.querySelector<HTMLElement>('.auto-reaction-slot:not([hidden]) [data-rx-jump="label"], .auto-reaction-slot:not([hidden]) input')?.focus());
+    }
+  });
   search.oninput = related.onchange = draw;
   return {
     search,

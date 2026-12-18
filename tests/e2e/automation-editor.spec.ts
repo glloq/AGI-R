@@ -2,7 +2,10 @@
 // phrase, bloc logique, fil tiré à la souris, fil coupé, sélection liée à la vue, valeurs en direct.
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { fixtureRoom, openFiles, openTestRoom, selectEntity, switchMode } from './helpers';
+import { automationWithoutGraph, fixtureRoom, openFiles, openTestRoom, selectEntity, switchMode } from './helpers';
+
+// These tests are about « Réactions » and « Câblage avancé » (the atelier opens on « Graphe » otherwise).
+test.beforeEach(({ page }) => automationWithoutGraph(page));
 
 const shots = process.env.AGI_R_AUTO_SHOTS;
 async function shot(page: Page, testInfo: { outputPath: (name: string) => string }, name: string) {
