@@ -254,13 +254,10 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
       button('Remplacer par un fichier…', () => importInput.click(), 'Le programme du niveau est remplacé par celui du fichier (Ctrl+Z pour revenir)', { termImport: '' }),
       button('Supprimer le programme', () => deleteProgram(), 'Retire le programme : l’objet garde son comportement d’origine', { termDelete: '' })));
   menu.dataset.termMenu = '';
-  // The whole width by default (lot Z-9, greg 2026-12-12: the 3D view is of no use here; her places
-  // are on the plan, left); « Salle 3D » brings the room back on the left, her terminal framed.
-  let showRoom = false;
-  const wideButton = button('Salle 3D', () => { showRoom = !showRoom; layout(); if (showRoom) frameTerminal(); }, 'Montrer la salle en 3D à gauche (encore un clic : la page reprend toute la largeur)', { termWide: '' });
+  // The whole width (lot Z-9, greg 2026-12-12: the 3D view is of no use here; her places are on
+  // the plan, left). greg 2026-12-18: no « Salle 3D » button in the head any more.
   function layout() {
-    wideButton.setAttribute('aria-pressed', String(showRoom));
-    if (on) shell.dataset.terminals = showRoom ? 'room' : 'edit';
+    if (on) shell.dataset.terminals = 'edit';
   }
   const places = mountPlaces({
     room: () => room(),
@@ -282,7 +279,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
       h('strong', { textContent: 'ZIA' }), title, programSelect, badge,
       h('span', { className: 'term-spring' }),
       // Annuler / Rétablir and the way back are the Lab's header (docs/41 § 3.2): one history, the room's.
-      wideButton, menu, importInput),
+      menu, importInput),
     castBar.element,
     columns,
     h('p', { className: 'term-status' }, message), messageList);
