@@ -35,6 +35,8 @@ export interface LibraryActions {
   editPiece(node: string): void;
   /** An animated assembly of the catalogue opened as one mechanism asset (lot MA-1). */
   assembly(key: string): void;
+  /** The workshop robot arm cut into its pieces, joints ready (lot AR-2): the example of « liaisons ». */
+  riggedArm(): void;
   /** Panneau image (lot MR-6): an image of the Lab's store, or a new one imported into it. */
   pickImage(): Promise<PickedImage | undefined>;
 }
@@ -161,6 +163,12 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
     return item(label, () => { remember(`assembly:${key}`); actions.assembly(key); }, `${label} : un nouveau mécanisme, ses pièces éditables, ce qui bouge en pièce mobile (onglet à part)`, { meshAssembly: key });
   }
 
+  /** Lot AR-2: the articulated workshop arm, a new mechanism whose joints show how « liaisons » work. */
+  function riggedArmItem() {
+    const label = 'Bras robotisé articulé';
+    return item(label, () => { remember('rigged:robot-arm'); actions.riggedArm(); }, `${label} : le bras d’atelier en pièces accrochées l’une à l’autre (tourelle, bras, avant-bras, poignet, doigts), axes et angles min/max réglés, curseurs dans Animer`, { meshRiggedArm: '' });
+  }
+
   function modelItem(stored: StoredModel) {
     return item(stored.label, () => { remember(`model:${stored.id}`); void actions.editModel(stored); }, `Modifier une copie éditable de « ${stored.label} » (le modèle d’origine ne change pas)`, { meshModel: stored.id });
   }
@@ -173,6 +181,7 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
       ...(['text', 'image'] as const).map(kind => ({ key: `panel:${kind}`, label: kind === 'text' ? 'Panneau texte' : 'Panneau image', where: 'Panneaux forme affiche écriteau étiquette', source: 'shapes' as const, make: () => panelItem(kind) })),
       ...kitAssetIds.map(id => ({ key: `kit:${id}`, label: kitAssets[id].label, where: `${kitGroupOf(id)} ${kitAssets[id].category} kit`, source: 'kit' as const, make: () => kitItem(id, true) })),
       ...animatedAssemblies().map(key => ({ key: `assembly:${key}`, label: prefabLibrary[key]!.label, where: 'Assemblages animés mécanisme porte kit', source: 'kit' as const, make: () => assemblyItem(key) })),
+      { key: 'rigged:robot-arm', label: 'Bras robotisé articulé', where: 'Assemblages animés mécanisme bras robot articulé liaison kit', source: 'kit' as const, make: () => riggedArmItem() },
       ...library.list.map(record => ({ key: `mine:${record.id}`, label: record.asset.label, where: 'Mes créations', source: 'mine' as const, make: () => mineRow(record) })),
       ...models.map(stored => ({ key: `model:${stored.id}`, label: stored.label, where: 'Modèles importés', source: 'models' as const, make: () => modelItem(stored) })),
     ];
@@ -252,7 +261,7 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
       parts.push(kit);
       // Lot MA-1: the catalogue's animated assemblies (ready doors, hatches, lifts…), as mechanisms.
       const assemblies = animatedAssemblies();
-      parts.push(section('assemblies', 'Assemblages animés', assemblies.map(assemblyItem)));
+      parts.push(section('assemblies', 'Assemblages animés', [riggedArmItem(), ...assemblies.map(assemblyItem)]));
     }
     if (shows('mine')) parts.push(section('mine', 'Mes créations', library.list.map(mineRow)));
     if (shows('models')) parts.push(section('models', 'Modèles importés', models.map(modelItem)));

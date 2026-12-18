@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkFloorPlan, singleRoomPlan, wallAt } from '../src/content/floor-plan';
 import { interpretStroke } from '../src/content/floor-plan-ops';
-import { removeWall, roomsOfWall, wallRooms } from '../src/content/rooms-in-view';
+import { nearCorner, planOutline, removeWall, roomsOfWall, wallPreview, wallRooms } from '../src/content/rooms-in-view';
 
 function twoRooms() {
   const plan = singleRoomPlan(6, 4, 2.6);
@@ -84,5 +84,29 @@ describe('taille en chiffres, pièces alignées (PIECES-13)', () => {
     const wider = resizeRoom(made.plan, room.id, { width: 8 });
     if ('reason' in wider) throw new Error(wider.reason);
     expect(wider.plan.rooms.find(item => item.id === made.id)!.width).toBe(6);
+  });
+});
+
+describe('points et lignes du tracé (PIECES-17, 18)', () => {
+  it('donne les angles des pièces de l’étage, sans doublon, et accroche le plus proche', () => {
+    const { plan } = twoRooms();
+    const { corners, sides } = planOutline(plan);
+    // Two rooms side by side: 6 distinct corners, the shared wall's ends counted once.
+    expect(corners).toHaveLength(6);
+    expect(sides.length).toBeGreaterThanOrEqual(8);
+    const [x, z] = corners[0]!;
+    expect(nearCorner(corners, [x + 0.1, z - 0.1], 0.3)).toEqual([x, z]);
+    expect(nearCorner(corners, [x + 1, z + 1], 0.3)).toBeUndefined();
+  });
+
+  it('montre les pièces d’un mur déplacé avant de relâcher, et le refus', () => {
+    const { plan, first, line, middle } = twoRooms();
+    const run = wallAt(plan, line, middle, 0.1)!;
+    const moved = wallPreview(plan, run, line + 1);
+    expect(moved.ok).toBe(true);
+    const room = plan.rooms.find(item => item.id === first)!;
+    expect(moved.rects.some(rect => Math.abs(rect.x + rect.width - (line + 1)) < 1e-6 && rect.x === room.x)).toBe(true);
+    // Past the far wall of the second room: refused.
+    expect(wallPreview(plan, run, line + 5).ok).toBe(false);
   });
 });

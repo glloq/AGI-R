@@ -10,7 +10,7 @@ import { fromSoups } from '../../geometry/soup';
 import { validateGlb } from '../glb-core';
 import { mergedAssetObject, treeAssetObject, type PictureMaps } from './three-asset';
 import { manifestColliders } from '../../content/mesh-asset-colliders';
-import { partLayout } from '../../content/mesh-asset-parts';
+import { bakeLimits, partLayout } from '../../content/mesh-asset-parts';
 import { decompose, invert } from '../../geometry/matrix';
 import { assetAnimations } from './asset-clips';
 
@@ -31,7 +31,9 @@ async function writeGlb(root: Group, animations: AnimationClip[] = []) {
 
 /** The manifest of a compiled asset: its use in a room, its measured box. */
 export function assetManifest(asset: MeshAsset, resolve?: AssetResolver): ModelManifest {
-  const summary = summarize(asset, resolve);
+  // Measured at rest as the GLB holds it: the parts at their `min` (lot AR-1).
+  const rest = bakeLimits(asset);
+  const summary = summarize(rest, resolve);
   const clipped = new Set(asset.config.clips.flatMap(clip => clip.parts));
   const size = summary.size.map(value => Math.min(MODEL_LIMITS.maxSize, Math.max(MODEL_LIMITS.minSize, value))) as [number, number, number];
   return modelManifestSchema.parse({
@@ -39,11 +41,16 @@ export function assetManifest(asset: MeshAsset, resolve?: AssetResolver): ModelM
     // Moving parts (lot M10) make an articulated model; without any, « articulé » has nothing to move.
     role: asset.config.parts.length ? 'articulated' : asset.config.role === 'articulated' ? 'decor' : asset.config.role,
     // The asset's collision boxes (lot M10), as fractions of the box measured above.
-    solid: asset.config.solid, axis: asset.config.axis, colliders: manifestColliders(asset, { size, center: summary.center }).boxes,
+    solid: asset.config.solid, axis: asset.config.axis, colliders: manifestColliders(rest, { size, center: summary.center }).boxes,
     // Clips (version 5): the GLB animation of the same name. Their parts leave the parts below:
     // one driver per node, the clip's.
     clips: asset.config.clips.map(clip => ({ id: clip.id, name: clip.id, input: clip.input, ...(clip.positions ? { positions: clip.positions } : {}) })),
-    parts: asset.config.parts.filter(part => !clipped.has(part.id)).map(part => ({ id: part.id, node: partNodeName(part.id), kind: part.kind, axis: part.axis, travel: part.travel, input: part.input, seconds: part.seconds, ...(part.positions ? { positions: part.positions } : {}) })),
+    // Liaisons (lot AR-1): a part with a `min` rests there in the GLB (`bakeLimits`); the rig moves
+    // it by the span from `min` to its high end, `min` says where the author's scale starts.
+    parts: asset.config.parts.filter(part => !clipped.has(part.id)).map(part => ({
+      id: part.id, node: partNodeName(part.id), kind: part.kind, axis: part.axis, travel: part.min ? Math.round((part.travel - part.min) * 1e6) / 1e6 : part.travel,
+      ...(part.min ? { min: part.min } : {}), input: part.input, seconds: part.seconds, ...(part.positions ? { positions: part.positions } : {}),
+    })),
   });
 }
 
@@ -64,8 +71,10 @@ function rootWith(asset: MeshAsset, manifest: ModelManifest) {
  * node `PIVOT_<id>` at its rest transform (relative to the part carrying it), holding its own
  * pieces merged in its frame — the room's rig turns or slides that node about its origin.
  */
-export async function compileAssetGlb(asset: MeshAsset, resolve?: AssetResolver, maps?: PictureMaps) {
-  const sourceManifest = assetManifest(asset, resolve);
+export async function compileAssetGlb(source: MeshAsset, resolve?: AssetResolver, maps?: PictureMaps) {
+  const sourceManifest = assetManifest(source, resolve);
+  // The parts at their `min` (lot AR-1): what the GLB holds; the source rides along unchanged.
+  const asset = bakeLimits(source);
   const zoneIds = new Map<AssetMaterial, string>();
   const zoneOf = (material: AssetMaterial) => {
     let id = zoneIds.get(material);
@@ -85,7 +94,7 @@ export async function compileAssetGlb(asset: MeshAsset, resolve?: AssetResolver,
     if (!triangles) throw new Error('L’asset ne contient aucune face visible.');
     const grainZones = Object.fromEntries([...zoneIds].map(([material, id]) => [id, material.label]));
     const manifest = zoneIds.size ? { ...sourceManifest, grainZones } : sourceManifest;
-    const root = rootWith(asset, manifest);
+    const root = rootWith(source, manifest);
     if (pieces[0]!.merged.triangles) root.add(pieces[0]!.merged.object);
     const groups = new Map<string, Group>();
     for (const bucket of layout.parts) {
@@ -111,11 +120,12 @@ export async function compileAssetGlb(asset: MeshAsset, resolve?: AssetResolver,
   }
 }
 
-export async function blenderAssetGlb(asset: MeshAsset, resolve?: AssetResolver) {
-  const manifest = assetManifest(asset, resolve);
+export async function blenderAssetGlb(source: MeshAsset, resolve?: AssetResolver) {
+  const manifest = assetManifest(source, resolve);
+  const asset = bakeLimits(source);
   const tree = treeAssetObject(asset);
   try {
-    const root = rootWith(asset, manifest);
+    const root = rootWith(source, manifest);
     root.add(...tree.root.children);
     // Clips as Blender animations, on the parts' own nodes (found by uuid: labels repeat).
     const targets = asset.config.parts.flatMap(part => {

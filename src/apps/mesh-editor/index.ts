@@ -170,6 +170,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     status: text => model.report(text),
     editPiece: node => void editPiece(node),
     assembly: key => void openPrefab(key),
+    riggedArm: () => void openRiggedArm(),
     pickImage: async () => (await import('./picture-picker')).pickImage(dock),
     confirm: async (title, text, yes) => await ask(dock, { title, text, choices: [{ id: 'yes', label: yes, tone: 'danger' }, { id: 'no', label: 'Annuler' }], focus: 'no' }) === 'yes',
   });
@@ -869,6 +870,24 @@ export function mountMeshEditor(lab: MeshEditorHost) {
         const parts = made.asset.config.parts.length;
         const moving = parts ? `${parts} pièce(s) mobile(s) (Configuration › Pièces mobiles : essayer, régler, animer)` : 'aucune pièce ne bouge d’un bloc';
         return [`Assemblage « ${name} » en mécanisme : ${made.asset.nodes.filter(node => node.kind === 'mesh').length} pièces éditables, ${moving}. Le niveau ne change pas ; « Publier » en fait un modèle du catalogue.`, ...made.notes].join(' ');
+      });
+    });
+  }
+
+  /**
+   * Lot AR-2 (greg 2026-12-18, docs/105): the workshop robot arm in pieces hung on each other, each
+   * joint a moving part with its axis and its angle min/max, in a tab of its own.
+   */
+  async function openRiggedArm() {
+    await setOn(true);
+    if (!on) return;
+    await task(async () => {
+      const { riggedRobotArm } = await import('../../rendering/mesh-asset/robot-arm-rig');
+      const asset = riggedRobotArm(newAssetId(), nowIso());
+      return openTab(undefined, () => {
+        model.open(asset, false);
+        setMode('configure');
+        return `Bras robotisé articulé : ${asset.config.parts.length} liaisons (Configuration › Pièces mobiles : « Accrochée à », axe, min et max, « Essayer »). « Publier » en fait un modèle ; posé dans le niveau, ses curseurs sont dans Animer.`;
       });
     });
   }

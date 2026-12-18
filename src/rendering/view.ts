@@ -1474,6 +1474,8 @@ export class View {
     const { changed, shadows } = this.binder.update(this.editable ? 0 : world.seconds);
     if (changed) this.changes++;
     if (shadows) this.shadowsDirty = true;
+    // Diagnostic for tests (lot AR-3): the pose of articulated models the animations hold.
+    if (changed && this.dynamic.some(item => item.rig && item.posed)) this.renderer.domElement.dataset.modelParts = this.dynamic.filter(item => item.rig).map(item => `${item.entity.id}: ${item.rig!.describe()}`).join('; ');
   }
 
   /** Edit mode: the engine whose values the visuals show (Studio preview), or none to show the document. */

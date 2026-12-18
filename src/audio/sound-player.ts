@@ -6,6 +6,7 @@ import type { SoundLoopKind } from '../content/sound-loops';
 import { CUE_ASSETS, type Decay, type NoiseLayer, type SynthAsset, type ToneLayer } from './cue-assets';
 import { isVariant, type Cue, type SoundKey, type VariantId } from './cues';
 import { climbPitch, ROLL_RECIPES, rollLevel } from './rolling';
+import type { RobotMechanicalSound } from './robot-mechanics';
 import { MOTOR, crackleSamples, motorLevel } from './track-motors';
 import type { RollSound } from '../content/surface-presets';
 import { onMasterVolume, playedVolume } from './volume';
@@ -28,6 +29,13 @@ let zzfx: Zzfx | undefined;
 let zzfxLoading: Promise<Zzfx> | undefined;
 const loadZzfx = () => zzfxLoading ??= import('./zzfx').then(module => (zzfx = module));
 /** The decoder of imported files (A4), loaded with the first level that has one. */
+type RobotRecording = { readonly buffer: AudioBuffer; readonly segments: typeof import('./r01-recordings').ROBOT_SEGMENTS };
+let robotRecording: Promise<RobotRecording | undefined> | undefined;
+const loadRobotRecording = () => robotRecording ??= Promise.all([import('./r01-recordings'), loadDecoder()])
+  .then(async ([recording, decoder]) => {
+    const buffer = await decoder.decodeSoundFile(recording.ROBOT_RECORDING);
+    return buffer ? { buffer, segments: recording.ROBOT_SEGMENTS } : undefined;
+  }).catch(() => undefined);
 let decoding: Promise<typeof import('./sample-decode')> | undefined;
 const loadDecoder = () => decoding ??= import('./sample-decode');
 import type { BankVariant } from '../content/sound-bank';
@@ -248,6 +256,9 @@ export class SoundPlayer {
   /** The two track motors (SONS-1): a tone through a low-pass each, built on the first move. */
   private motorVoices: { readonly tone: OscillatorNode; readonly filter: BiquadFilterNode; readonly out: GainNode; readonly crackle: AudioBufferSourceNode; readonly gritFilter: BiquadFilterNode; readonly grit: GainNode }[] | undefined;
   /** The shared crackle of the motors (SONS-2b), made on the first move. */
+  private robotRecording: RobotRecording | undefined;
+  private robotPreparing = false;
+  private recordedMotors: { source: AudioBufferSourceNode; gain: GainNode }[] | undefined;
   private crackleSample: AudioBuffer | undefined;
   /** Loudness of the left and right motors (diagnostics and tests; SONS-1). */
   readonly motorGains: [number, number] = [0, 0];
@@ -779,6 +790,67 @@ export class SoundPlayer {
     voice.pulser.frequency.setTargetAtTime(Math.max(0.1, pulses), now, 0.05);
   }
 
+  get robotMechanicsReady() { return Boolean(this.robotRecording); }
+  get recordedTrackMotorActive() { return this.recordedMotors !== undefined && this.motorGains.some(gain => gain > 0); }
+
+  /** Load after play starts, never in the editor or while sound is disabled. */
+  prepareRobotMechanics() {
+    if (this.robotPreparing || !this.enabled()) return;
+    this.robotPreparing = true;
+    void loadRobotRecording().then(recording => { this.robotRecording = recording; });
+  }
+
+  /** One source per gesture, even for the premixed tibias + body, on the usual effects budget. */
+  robotMechanic(sound: RobotMechanicalSound, rate = 1) {
+    const recording = this.robotRecording;
+    if (!recording || !this.enabled()) return false;
+    const context = this.ensure();
+    if (!context || !this.master) return false;
+    wake(context);
+    const priority = sound === 'turn' ? 5 : 3;
+    if (!this.roomForEffect(1, priority)) return false;
+    const instance: Instance = { priority, voices: new Set() };
+    this.instances.push(instance);
+    const source = context.createBufferSource();
+    source.buffer = recording.buffer;
+    source.playbackRate.value = rate;
+    const gain = context.createGain();
+    gain.gain.value = sound === 'turn' ? 0.28 : sound === 'jump' ? 0.50 : 0.43;
+    source.connect(gain).connect(this.master);
+    const [offset, duration] = recording.segments[sound];
+    source.start(context.currentTime + 0.005, offset, duration);
+    this.track(this.effects, source, [gain], instance);
+    return true;
+  }
+
+  private recordedTrackMotors(recording: RobotRecording, levels: ReturnType<typeof motorLevel>[], loud: boolean, boost: boolean) {
+    if (!loud && !this.recordedMotors) return;
+    const context = loud ? this.ensure() : this.context;
+    if (!context || !this.master) return;
+    if (loud && !this.recordedMotors) {
+      this.stopMotors();
+      const [offset, duration] = recording.segments.motor;
+      this.recordedMotors = [0, 1].map(side => {
+        const source = context.createBufferSource();
+        const gain = context.createGain();
+        gain.gain.value = 0;
+        source.buffer = recording.buffer;
+        source.loop = true;
+        source.loopStart = offset;
+        source.loopEnd = offset + duration;
+        source.connect(gain).connect(this.master!);
+        source.start(0, offset + side * duration * 0.37);
+        return { source, gain };
+      });
+    }
+    const now = context.currentTime;
+    this.recordedMotors?.forEach(({ source, gain }, side) => {
+      const level = levels[side]!;
+      gain.gain.setTargetAtTime(level.gain * 4.1, now, 0.045);
+      if (level.gain) source.playbackRate.setTargetAtTime((0.63 + 0.47 * Math.sqrt(level.level)) * (level.reverse ? 0.92 : 1) * (boost ? 1.09 : 1), now, 0.055);
+    });
+  }
+
   /**
    * The electric motors of the tracks (SONS-1, note 59): `left` and `right` the speeds of the two
    * tracks (m/s, signed). Called each frame; the voices are built on the first move, then only
@@ -786,9 +858,11 @@ export class SoundPlayer {
    */
   motors(left: number, right: number, boost = false) {
     const levels = this.enabled() ? [motorLevel(left, boost), motorLevel(right, boost)] : [motorLevel(0), motorLevel(0)];
+    const loud = levels[0]!.gain > 0 || levels[1]!.gain > 0;
+    if (this.robotRecording) this.recordedTrackMotors(this.robotRecording, levels, loud, boost);
     this.motorGains[0] = levels[0]!.gain;
     this.motorGains[1] = levels[1]!.gain;
-    const loud = levels[0]!.gain > 0 || levels[1]!.gain > 0;
+    if (this.robotRecording) return;
     if (!loud && !this.motorVoices) return;
     const context = loud ? this.ensure() : this.context;
     if (!context || !this.master) return;
@@ -830,11 +904,15 @@ export class SoundPlayer {
   }
 
   private stopMotors() {
+    for (const { source, gain } of this.recordedMotors ?? []) {
+      try { source.stop(); } catch { /* already stopped */ }
+      source.disconnect(); gain.disconnect();
+    }
+    this.recordedMotors = undefined;
     const voices = this.motorVoices;
-    if (!voices) return;
     this.motorVoices = undefined;
     this.motorGains[0] = this.motorGains[1] = 0;
-    for (const voice of voices) {
+    for (const voice of voices ?? []) {
       try { voice.tone.stop(); voice.crackle.stop(); } catch { /* already stopped */ }
       for (const node of [voice.tone, voice.filter, voice.out, voice.crackle, voice.gritFilter, voice.grit]) node.disconnect();
     }

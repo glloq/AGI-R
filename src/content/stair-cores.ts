@@ -1,0 +1,184 @@
+import { cageShape, CAGE, HUMAN_CAGE } from './floor-plan-cages';
+import { checkFloorPlan, doorPlacement, leadsNowhere, mayLeadNowhere } from './floor-plan';
+import { HUMAN_STEP, STAIRS_SLOPE, storeyCount, storeyElevation, storeyLabel, storeyPlan, withStorey } from './floor-plan-storeys';
+import { nextId, roomOfRects } from './floor-plan-ops';
+import { intersection, type Rect } from './plan-rects';
+import { linkRoom, removeTopStorey, type RoomLink } from './rooms-in-view';
+import { floorPlanSchema, MAX_STOREY, type FloorPlan } from './room';
+
+/**
+ * Stair cores (lot ESC-1, greg 2026-12-18: « une pièce spécifique en hauteur qui permet de relier
+ * facilement les étages qu'on veut utiliser […] escaliers avec palier entre étages, escaliers autour
+ * d'une pièce carrée, un énorme escalier droit, version humain ou robot, un ascenseur »), pure.
+ * A core is a room « Cage d'escalier » stacked on every storey from `from` to `to` (missing
+ * storeys added), joined to the rooms it touches, and what climbs inside it from storey to storey:
+ * - `landing`: flights to and fro with a landing between storeys (a switchback stairwell, 2 flights);
+ * - `around`: flights round a square core (a spiral stairwell, one turn a storey);
+ * - `straight`: one straight flight a storey, side by side to and fro when it climbs several (scissors);
+ * - `lift`: one lift from the bottom storey to the top one.
+ * `human` gives human steps (17 cm, a 1 m lane, the humanoid alone climbs them) or a lift of
+ * 1.4 m; `robot` the tank's steps (every mode) or a lift of 1 m. Everything is the plan's own
+ * rooms, stairs and lifts, tagged with the core's id (`core`): nothing new to build or walk on.
+ */
+export type CoreKind = 'landing' | 'around' | 'straight' | 'lift';
+export type Climber = 'human' | 'robot';
+export interface CoreSpec {
+  readonly kind: CoreKind;
+  readonly climber: Climber;
+  readonly from: number;
+  readonly to: number;
+  /** The footprint drawn on the ground. */
+  readonly rect: Rect;
+  readonly link: RoomLink;
+}
+
+export const CORE_KINDS: Record<CoreKind, string> = { landing: 'Escalier à paliers', around: 'Escalier autour d’un noyau carré', straight: 'Grand escalier droit', lift: 'Ascenseur' };
+const round = (value: number) => Math.round(value * 1000) / 1000;
+/** Space kept free in front of a stairwell's way in, and from the room's walls. */
+const APPROACH = 1.2;
+const MARGIN = 0.12;
+const LIFT = { human: 1.4, robot: 1 } as const;
+
+type Direction = '+x' | '-x' | '+z' | '-z';
+
+/** The stairwell a pair of storeys gets in a core of that footprint: where, and the size it needs. */
+function cageIn(rect: Rect, kind: 'landing' | 'around', climber: Climber, rise: number) {
+  const alongX = rect.width >= rect.depth;
+  const direction: Direction = alongX ? '+x' : '+z';
+  const steps = kind === 'landing' ? 'switchback' as const : 'spiral' as const;
+  // One U-turn (two flights) or one turn a storey: the way out comes back over the way in, so the
+  // stairwell of the storey above starts there.
+  const spec = { x: 0, z: 0, direction, steps, turns: 1, hand: 'left' as const, ...(climber === 'human' ? { climber: 'human' as const } : {}) };
+  const shape = cageShape(spec, rise);
+  const [length, across] = alongX ? [shape.rect.width, shape.rect.depth] : [shape.rect.depth, shape.rect.width];
+  const need = { length: round(length + APPROACH + 2 * MARGIN), across: round(across + 2 * MARGIN) };
+  // Against the far end of the room, centred across it; the way in faces the room.
+  const [roomLength, roomAcross] = alongX ? [rect.width, rect.depth] : [rect.depth, rect.width];
+  const fits = roomLength >= need.length - 1e-6 && roomAcross >= need.across - 1e-6;
+  const target = alongX
+    ? { x: rect.x + rect.width - MARGIN - length, z: rect.z + (rect.depth - across) / 2 }
+    : { x: rect.x + (rect.width - across) / 2, z: rect.z + rect.depth - MARGIN - length };
+  return { fits, need, alongX, stairs: { ...spec, x: round(target.x - shape.rect.x), z: round(target.z - shape.rect.z) } };
+}
+
+/** What a core of this kind needs as a footprint (m), for the author. */
+export function coreNeeds(kind: CoreKind, climber: Climber, rise = 2.76, flights = 1): { length: number; across: number } {
+  if (kind === 'lift') return { length: round(LIFT[climber] + 2 * MARGIN + 0.6), across: round(LIFT[climber] + 2 * MARGIN + 0.6) };
+  if (kind === 'straight') {
+    const run = climber === 'human' ? Math.ceil(rise / HUMAN_STEP.riser - 1e-6) * HUMAN_STEP.tread : Math.ceil(rise / STAIRS_SLOPE / 0.05 - 1e-6) * 0.05;
+    // Several storeys: two lanes side by side (scissors), 80 cm each at least.
+    return { length: round(run + 2 * APPROACH * 0.75), across: round(flights > 1 ? 2 * (0.8 + 2 * MARGIN) : 0.8 + 2 * MARGIN) };
+  }
+  return cageIn({ x: 0, z: 0, width: 100, depth: 50 }, kind, climber, rise).need;
+}
+
+/** The cores of a plan: their ids, kind and storeys, read from what they tagged. */
+export function planCores(plan: FloorPlan): { id: string; kind: CoreKind; climber: Climber; from: number; to: number; rooms: string[] }[] {
+  const ids = [...new Set(plan.rooms.flatMap(room => (room.core ? [room.core] : [])))];
+  return ids.map(id => {
+    const rooms = plan.rooms.filter(room => room.core === id);
+    const storeys = rooms.map(room => room.storey ?? 0);
+    const stairs = plan.stairs.filter(item => item.core === id);
+    const lift = plan.lifts?.find(item => item.core === id);
+    const first = stairs[0];
+    const kind: CoreKind = lift ? 'lift' : first?.steps === 'switchback' ? 'landing' : first?.steps === 'spiral' ? 'around' : 'straight';
+    const climber: Climber = lift ? ((lift.width ?? 1.2) >= LIFT.human - 1e-6 ? 'human' : 'robot') : first?.climber === 'human' || first?.steps === 'human' ? 'human' : 'robot';
+    return { id, kind, climber, from: Math.min(...storeys), to: Math.max(...storeys), rooms: rooms.map(room => room.id) };
+  });
+}
+
+/** A core taken away with its rooms, stairs and lift (the openings into its rooms go with them). */
+export function removeCore(plan: FloorPlan, id: string): FloorPlan {
+  const rooms = new Set(plan.rooms.filter(room => room.core === id).map(room => room.id));
+  let next: FloorPlan = { ...plan, rooms: plan.rooms.filter(room => !rooms.has(room.id)), stairs: plan.stairs.filter(item => item.core !== id) };
+  const lifts = (plan.lifts ?? []).filter(item => item.core !== id);
+  next = { ...next, lifts };
+  if (!lifts.length) delete (next as { lifts?: unknown }).lifts;
+  // Openings left on a wall that no longer parts two rooms go with the core's rooms.
+  const storeys = new Set(plan.rooms.filter(room => rooms.has(room.id)).map(room => room.storey ?? 0));
+  for (const storey of storeys) {
+    const own = storeyPlan(next, storey);
+    const doors = own.doors.filter(door => doorPlacement(own, door) && (mayLeadNowhere(door) || !leadsNowhere(own, door)));
+    if (doors.length !== own.doors.length) next = withStorey(next, storey, floorPlanSchema.parse({ ...own, doors }));
+  }
+  // The storeys left empty on top (added for the core) go with it.
+  next = floorPlanSchema.parse(next);
+  while (storeyCount(next) > 1 && !next.rooms.some(room => (room.storey ?? 0) === storeyCount(next) - 1)) {
+    const less = removeTopStorey(next);
+    if ('reason' in less) break;
+    next = less.plan;
+  }
+  return next;
+}
+
+/**
+ * A core laid over a rectangle drawn on the ground of storey `from` (the tool « Escaliers et
+ * ascenseurs »): its rooms, its flights or lift, the storeys it needs; or why not.
+ */
+export function addCore(whole: FloorPlan, spec: CoreSpec): { plan: FloorPlan; id: string } | { reason: string } {
+  const from = Math.max(0, Math.min(spec.from, spec.to));
+  const to = Math.max(spec.from, spec.to);
+  if (to === from) return { reason: 'Cage d’escalier : choisissez au moins deux étages à relier.' };
+  if (to > MAX_STOREY) return { reason: `Cage d’escalier : ${MAX_STOREY + 1} étages au plus (rez-de-chaussée compris).` };
+  const rect = { x: round(spec.rect.x), z: round(spec.rect.z), width: round(spec.rect.width), depth: round(spec.rect.depth) };
+  const name = CORE_KINDS[spec.kind];
+  let plan = floorPlanSchema.parse(whole);
+  // The storeys it needs on top, each empty but for the core's room.
+  const labels = plan.storeys ?? [{ label: storeyLabel(plan, 0) }];
+  const count = storeyCount(plan);
+  if (to >= count) plan = floorPlanSchema.parse({ ...plan, storeys: [...labels, ...Array.from({ length: to + 1 - count }, (_, index) => ({ label: `Étage ${count + index}` }))] });
+  const id = nextId('cage', [...new Set([...plan.rooms, ...plan.stairs, ...(plan.lifts ?? [])].flatMap(item => (item.core ? [item.core] : [])))].map(item => ({ id: item })));
+  // Its room on every storey: the same footprint, apart from the rooms already there; an empty
+  // storey takes the finishes of the core's room below.
+  let model: FloorPlan['rooms'][number] | undefined;
+  for (let storey = from; storey <= to; storey++) {
+    const own = storeyPlan(plan, storey);
+    if (own.rooms.some(room => [room, ...(room.parts ?? []).map(part => ({ ...room, ...part }))].some(part => {
+      const common = intersection(part, rect);
+      return common && common.width > 1e-3 && common.depth > 1e-3;
+    }))) return { reason: `${name} : le rectangle empiète sur une pièce de ${storeyLabel(plan, storey)} ; tracez-le à côté des pièces.` };
+    model ??= own.rooms[0] ?? plan.rooms[0];
+    const clean = model && (Object.fromEntries(Object.entries(model).filter(([key]) => key !== 'storey' && key !== 'open' && key !== 'core')) as FloorPlan['rooms'][number]);
+    const made = roomOfRects(own, [rect], clean);
+    if (made.kind !== 'room') return { reason: made.kind === 'invalid' ? made.reason : `${name} : pièce impossible ici.` };
+    const tagged = floorPlanSchema.parse({ ...made.plan, rooms: made.plan.rooms.map(room => room.id === made.id ? { ...room, label: `Cage d’escalier (${storeyLabel(plan, storey).toLowerCase()})`.slice(0, 40), core: id } : room) });
+    const linked = linkRoom(tagged, made.id, spec.link);
+    plan = withStorey(plan, storey, linked.plan);
+  }
+  // What climbs in it.
+  if (spec.kind === 'lift') {
+    const size = LIFT[spec.climber];
+    if (rect.width < size + 2 * MARGIN || rect.depth < size + 2 * MARGIN) return { reason: `${name} : il faut au moins ${String(round(size + 2 * MARGIN)).replace('.', ',')} m de côté.` };
+    const lifts = plan.lifts ?? [];
+    plan = floorPlanSchema.parse({ ...plan, lifts: [...lifts, { id: nextId('ascenseur', lifts), storey: to, ...(to - 1 !== from ? { from } : {}), x: round(rect.x + rect.width / 2), z: round(rect.z + rect.depth / 2), width: size, depth: size, mode: 'auto', core: id }] });
+  } else {
+    const stairs = [...plan.stairs];
+    for (let storey = from; storey < to; storey++) {
+      const rise = storeyElevation(plan, storey + 1) - storeyElevation(plan, storey);
+      const stairsId = nextId('escalier', stairs);
+      if (spec.kind === 'straight') {
+        const alongX = rect.width >= rect.depth;
+        const several = to - from > 1;
+        const across = alongX ? rect.depth : rect.width;
+        // Several storeys: two lanes side by side, up one way then the other (scissors).
+        const width = round(Math.min(4, Math.max(0.8, (several ? across / 2 : across) - 2 * MARGIN)));
+        const lane = several ? storey - from : 0;
+        const forth = lane % 2 === 0;
+        const middleAcross = several ? (alongX ? rect.z : rect.x) + across / 4 + (lane % 2) * across / 2 : (alongX ? rect.z : rect.x) + across / 2;
+        const start = alongX ? (forth ? rect.x + APPROACH * 0.75 : rect.x + rect.width - APPROACH * 0.75) : (forth ? rect.z + APPROACH * 0.75 : rect.z + rect.depth - APPROACH * 0.75);
+        const direction = `${forth ? '+' : '-'}${alongX ? 'x' : 'z'}` as Direction;
+        stairs.push({ id: stairsId, ...(storey ? { storey } : {}), x: round(alongX ? start : middleAcross), z: round(alongX ? middleAcross : start), direction, width, steps: spec.climber === 'human' ? 'human' : 'robot', core: id } as FloorPlan['stairs'][number]);
+      } else {
+        const cage = cageIn(rect, spec.kind, spec.climber, rise);
+        if (!cage.fits) return { reason: `${name} (${spec.climber === 'human' ? 'humain' : 'robot'}) : il faut au moins ${String(cage.need.length).replace('.', ',')} × ${String(cage.need.across).replace('.', ',')} m (escalier ${String(round(cage.need.length - APPROACH - 2 * MARGIN)).replace('.', ',')} m + ${APPROACH} m pour y entrer).` };
+        stairs.push({ id: stairsId, ...(storey ? { storey } : {}), x: cage.stairs.x, z: cage.stairs.z, direction: cage.stairs.direction, width: 1, steps: cage.stairs.steps, turns: 1, ...(spec.climber === 'human' ? { climber: 'human' } : {}), core: id } as FloorPlan['stairs'][number]);
+      }
+    }
+    plan = floorPlanSchema.parse({ ...plan, stairs });
+  }
+  const before = new Set(checkFloorPlan(whole));
+  const added = checkFloorPlan(plan).find(problem => !before.has(problem));
+  return added ? { reason: `${name} : ${added}` } : { plan, id };
+}
+
+export { CAGE, HUMAN_CAGE };

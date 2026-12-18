@@ -55,10 +55,10 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
     unlinked: 'Reste dans son état de départ',
   },
   // Lot OUTILS-2 (greg 2026-12-18): changing height, in « Architecture » next to the rooms and doors;
-  // the stairs between storeys (cages, spirals, moving stairs) stay drawn in the plan 2D.
+  // the ways between storeys (stair cores, stairs, lifts) drawn above by the room tool (ESC-1).
   stairs: {
     name: 'Escaliers et ascenseurs',
-    help: 'Escaliers, rampes et ascenseurs pour changer de hauteur dans une salle. Les escaliers entre deux étages (cage, colimaçon, tapis montant) se dessinent dans le plan 2D.',
+    help: 'Escaliers, rampes et ascenseurs posés dans une pièce pour changer de hauteur. Les cages d’escalier et ascenseurs entre étages se tracent au-dessus, dans la vue.',
     types: ['elevator'],
     models: [
       { value: 'stairs', label: 'Escalier' },
