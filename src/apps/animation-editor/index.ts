@@ -95,6 +95,7 @@ const markup = `
   <header class="anim-bar">
     <select data-anim-clip aria-label="Animation ouverte" title="Animation ouverte"></select>
     <button type="button" class="has-icon" data-anim-new aria-label="Nouvelle animation" title="Nouvelle animation">${icon('plus')}</button>
+    <button type="button" class="has-icon" data-anim-clip-edit aria-label="Réglages de l’animation" title="Réglages de l’animation ouverte (nom, durée, lecture…), dans la colonne de droite">${icon('sliders')}</button>
     <span class="anim-transport" role="group" aria-label="Lecture">
       <button type="button" class="has-icon" data-anim-go="start" aria-label="Début" title="Aller au début (Début)">${icon('toStart')}</button>
       <button type="button" class="has-icon" data-anim-go="prev" aria-label="Clé précédente" title="Clé, événement ou repère précédent">${icon('prevKey')}</button>
@@ -1193,6 +1194,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     q('[data-anim-duration]').textContent = `/ ${tidy(current?.duration ?? 0)} s`;
     renderTime();
     q<HTMLButtonElement>('[data-anim-new]').disabled = !editing;
+    q<HTMLButtonElement>('[data-anim-clip-edit]').disabled = !editing || !current;
     const record = q<HTMLButtonElement>('[data-anim-record]');
     record.disabled = !editing || !current;
     record.setAttribute('aria-pressed', String(recording));
@@ -1378,6 +1380,15 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   // ---- Controls ---------------------------------------------------------------------------------
   const { signal } = lifetime;
   clipSelect.onchange = () => openClip(clipSelect.value || undefined);
+  // The animation's own settings live at the bottom of the right column: this button, next to the
+  // open animation, unfolds them and brings them into view (ANIMER-1).
+  q<HTMLButtonElement>('[data-anim-clip-edit]').onclick = () => {
+    const settings = inspectorRoot.querySelector<HTMLDetailsElement>('[data-anim-clip-settings]');
+    if (!settings) return;
+    settings.open = true;
+    settings.scrollIntoView({ block: 'nearest' });
+    settings.querySelector<HTMLInputElement>('[data-key="clip.label"]')?.focus();
+  };
   q<HTMLButtonElement>('[data-anim-new]').onclick = () => {
     const current = room();
     if (!current) return;

@@ -55,6 +55,8 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
   /** « Étirer le contenu » when the duration changes. */
   let stretch = false;
   let factor = 2;
+  /** « Plus de réglages » of the animation, as the author left it (undefined: open when used). */
+  let clipMore: boolean | undefined;
 
   function selectionSection(clip: AnimationClip | undefined) {
     const entities = bench.selected();
@@ -64,6 +66,11 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
     const box = section(entities.length === 1 ? `Animer « ${entities[0]!.label} »` : `Animer ${entities.length} objets`);
     box.dataset.animSelection = '';
     if (!clip) box.append(hint('Ouvrez ou créez une animation (panneau du bas) pour poser des clés.'));
+    // What cannot be animated on this selection is not listed among the rest (ANIMER-1, docs/103):
+    // it waits, folded, at the bottom, each line keeping its reason as a tooltip.
+    const off = el('details', { className: 'anim-off' });
+    off.dataset.animOff = '';
+    const offList = el('div', { className: 'anim-off-list' });
     for (const id of propertyIds) {
       const property = properties[id];
       // A model part needs the name of the part: it is set from its own track.
@@ -77,7 +84,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
         line.classList.add('is-off');
         line.title = refusals.find(reason => reason !== undefined) ?? '';
         line.append(name, el('small', {}, 'indisponible'));
-        box.append(line);
+        offList.append(line);
         continue;
       }
       const first = accepted[0]!;
@@ -96,6 +103,10 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
     if (entities.length === 1) {
       const joints = articulations(entities[0]!, clip);
       if (joints) box.append(joints);
+    }
+    if (offList.childElementCount) {
+      off.append(el('summary', { title: 'Propriétés que cette sélection ne peut pas animer (survoler une ligne pour la raison)' }, `Non animable ici (${offList.childElementCount})`), offList);
+      box.append(off);
     }
     return box;
   }
@@ -157,10 +168,14 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
       else bench.refresh();
     });
     idField.title = 'Nom stable de l’animation dans les fichiers : contrôleurs, événements et sous-séquences le suivent quand il change.';
+    // Essentials first; the rest waits in « Plus de réglages », open as soon as one of them is used.
+    const more = el('details', { className: 'anim-more' });
+    more.dataset.animClipMore = '';
+    more.open = clipMore ?? Boolean(clip.folder || clip.speed !== 1 || clip.delay || clip.phase || clip.priority || clip.exclusive || clip.cinematic || clip.markers?.length);
+    more.append(el('summary', {}, 'Plus de réglages'));
+    more.ontoggle = () => { clipMore = more.open; };
     box.append(
       textField('clip.label', 'Nom', clip.label, 60, label => change({ label })),
-      idField,
-      optionalText('clip.folder', 'Dossier', clip.folder, 40, folder => bench.changeClip(current => (folder ? { ...current, folder } : without(current, 'folder'))), false, 'Dossier de la bibliothèque d’animations.'),
       numberField('clip.duration', 'Durée', clip.duration, { min: 0.05, max: 600, step: 0.05, unit: 's' }, duration => bench.changeClip(current => resizeClip(current, duration, stretch))),
       checkField('clip.stretch', 'Étirer le contenu avec la durée', stretch, value => { stretch = value; }, 'Coché : clés et événements gardent leur place relative. Décoché : ce qui dépasse la nouvelle fin est coupé.'),
       selectField('clip.loop', 'Lecture', clip.loop, [['none', 'Une fois'], ['loop', 'En boucle'], ['ping-pong', 'Aller-retour']], loop => change({ loop })),
@@ -171,6 +186,11 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
     box.append(
       selectField('clip.end', 'À la fin', clip.end, [['hold', 'Garder la dernière pose'], ['reset', 'Revenir à l’état de la salle']], end => change({ end })),
       checkField('clip.autoplay', 'Démarre avec le niveau', clip.autoplay, autoplay => change({ autoplay })),
+      more,
+    );
+    more.append(
+      idField,
+      optionalText('clip.folder', 'Dossier', clip.folder, 40, folder => bench.changeClip(current => (folder ? { ...current, folder } : without(current, 'folder'))), false, 'Dossier de la bibliothèque d’animations.'),
       numberField('clip.speed', 'Vitesse', clip.speed, { min: 0.05, max: 8, step: 0.05, unit: '×' }, speed => change({ speed })),
       numberField('clip.delay', 'Délai avant le départ', clip.delay, { min: 0, max: 600, step: 0.1, unit: 's' }, delay => change({ delay })),
       numberField('clip.phase', 'Décalage de départ', clip.phase, { min: 0, max: clip.duration, step: 0.05, unit: 's', title: 'Instant de l’animation où la lecture commence (désynchronise des copies).' }, phase => change({ phase })),
@@ -181,13 +201,13 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
       }, false, 'Les animations d’un même groupe ne jouent jamais ensemble (ouverture et fermeture d’une porte).'),
     );
     if (clip.exclusive) {
-      box.append(selectField('clip.policy', 'Si une autre joue', clip.exclusive.policy, [['interrupt', 'L’interrompre'], ['refuse', 'Refuser ce départ'], ['queue', 'Attendre sa fin']],
+      more.append(selectField('clip.policy', 'Si une autre joue', clip.exclusive.policy, [['interrupt', 'L’interrompre'], ['refuse', 'Refuser ce départ'], ['queue', 'Attendre sa fin']],
         policy => change({ exclusive: { ...clip.exclusive!, policy } })));
     }
-    box.append(checkField('clip.cinematic', 'Cinématique', clip.cinematic !== undefined, on => bench.changeClip(current => (on ? { ...current, cinematic: { lock: 'move', skippable: true } } : without(current, 'cinematic'))),
+    more.append(checkField('clip.cinematic', 'Cinématique', clip.cinematic !== undefined, on => bench.changeClip(current => (on ? { ...current, cinematic: { lock: 'move', skippable: true } } : without(current, 'cinematic'))),
       'Pendant sa lecture, les commandes du joueur sont verrouillées ; une piste « Caméra » cadre l’image.'));
     if (clip.cinematic) {
-      box.append(
+      more.append(
         selectField('clip.lock', 'Commandes du joueur', clip.cinematic.lock, [['none', 'Libres'], ['move', 'Déplacement et actions verrouillés'], ['all', 'Tout verrouillé (caméra comprise)']], lock => change({ cinematic: { ...clip.cinematic!, lock } })),
         checkField('clip.skippable', 'Peut être passée (Entrée)', clip.cinematic.skippable, skippable => change({ cinematic: { ...clip.cinematic!, skippable } })),
       );
@@ -213,7 +233,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
     });
     addMarker.dataset.animAddMarker = '';
     addMarker.disabled = markers.length >= 32;
-    box.append(el('div', { className: 'anim-sub' }, 'Repères'), list, addMarker);
+    more.append(el('div', { className: 'anim-sub' }, 'Repères'), list, addMarker);
     return box;
   }
 
