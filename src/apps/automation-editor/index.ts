@@ -878,7 +878,12 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
    */
   const showView = (wanted: View) => { if (currentView() !== wanted || (editor.editing && prefs.collapsed)) dock.querySelector<HTMLButtonElement>(`[data-auto-view="${wanted}"]`)!.click(); };
   const index = presentationIndex();
-  const createReaction = (mode: 'when' | 'do', chosen?: Parameters<typeof reactionsPanel.create>[1]) => { showView('reactions'); reactionsPanel.create(mode, chosen); };
+  const createReaction = (mode: 'when' | 'do', chosen?: Parameters<typeof reactionsPanel.create>[1]) => {
+    // In the graph (AUTO-4c): the new reaction's card opens at the right, the graph kept.
+    if (currentView() === 'mixed' && rightBelow.isConnected) { reactionsPanel.create(mode, chosen); dockReaction(undefined); return; }
+    showView('reactions');
+    reactionsPanel.create(mode, chosen);
+  };
   const buildObject = (entity: string) => { editor.select(entity); (lab.host.querySelector<HTMLElement>('[data-atelier-build]') ?? document.querySelector<HTMLElement>('[data-atelier-build]'))?.click(); };
   // AUTO-2 (docs/97): the right panel shows the 3D view, then what the selected object does.
   const objectSheet = document.createElement('section');
@@ -919,9 +924,11 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   }
   /** In the graph: the card at the right, under the 3D view (false: the right panel is not shown). */
   let docked: { kind: 'reaction' | 'memory'; id: string } | undefined;
-  function dockReaction(id: string, kind: 'reaction' | 'memory' = 'reaction') {
+  /** `id` undefined: the card shown now (a reaction just created). */
+  function dockReaction(id: string | undefined, kind: 'reaction' | 'memory' = 'reaction') {
     if (!rightBelow.isConnected) return false;
-    if (kind === 'memory') reactionsPanel.openMemory(id); else reactionsPanel.open(id);
+    if (id === undefined) id = shownReaction?.id ?? '';
+    else if (kind === 'memory') reactionsPanel.openMemory(id); else reactionsPanel.open(id);
     reactionsPanel.dock(slotBody);
     docked = { kind, id };
     slotTitle.textContent = kind === 'memory' ? `Mémoire · ${editor.document?.memories?.find(item => item.id === id)?.label ?? id}`
@@ -1158,7 +1165,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     logicIndex.fill();
     abilities.fill();
     if (currentView() === 'mixed') {
-      mixed ??= mountMixed(mixedRoot, logicIndex.visit, commit, createReaction, id => editor.select(id));
+      mixed ??= mountMixed(mixedRoot, logicIndex.visit, commit, createReaction, id => editor.select(id), wire);
       mixed.fill(current, index(current), chosen);
     }
     if (editing) {

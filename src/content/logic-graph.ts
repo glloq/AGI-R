@@ -31,7 +31,8 @@ export interface LogicGraph { readonly nodes: readonly LogicGraphNode[]; readonl
 
 type GraphRoom = Pick<Room, 'entities' | 'floorPlan'>;
 
-export function linesGraph(room: GraphRoom, lines: readonly LogicLine[], builtins: readonly LogicLine[] = []): LogicGraph {
+/** `extra`: objects shown even when no line names them (the selection, to pull a first wire from it). */
+export function linesGraph(room: GraphRoom, lines: readonly LogicLine[], builtins: readonly LogicLine[] = [], extra: readonly string[] = []): LogicGraph {
   const entity = new Map(room.entities.map(item => [item.id, item]));
   const owner = new Map<string, string>();
   for (const group of planRoomGroups(room)?.groups ?? []) for (const id of group.members) owner.set(id, group.id);
@@ -57,6 +58,7 @@ export function linesGraph(room: GraphRoom, lines: readonly LogicLine[], builtin
     }
     return key;
   };
+  for (const id of extra) if (entity.has(id)) object(id);
   const lineId = (line: LogicLine) => `${line.system}:${line.key}`;
   const shown = new Map(lines.map(line => [lineId(line), line]));
   for (const line of lines) {
