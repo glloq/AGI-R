@@ -58,6 +58,7 @@ import { controlPresence, LENS, mountRobotViewHud } from './robot-view-hud';
 import type { mountKeyHints } from './key-hints-hud';
 import { mountCapabilityHud } from './capability-hud';
 import { mountRobotModeHud } from './robot-mode-hud';
+import { mountLiftPanelHud } from './lift-panel-hud';
 import { brightness, mountPlayerCorner, type Quality } from './player-corner';
 import { robotModeIds, robotModeRefusal, type RobotModeId } from '../content/robot-modes';
 import { estimateTextureMemory } from '../rendering/texture-memory';
@@ -891,6 +892,11 @@ export function startSession(
     if (modeHud.set(world.robotModes, world.body.mode)) expose('robotModes', modeHud.describe());
   }
   presentMode();
+  // Floor panel of the lift R-01 rides (lot ESC-3), written after a tick when it changed.
+  const liftHud = mountLiftPanelHud(host, (entity, stop) => queue.push({ type: 'call-lift', entity, stop }));
+  function presentLift() {
+    if (liftHud.set(world.liftPanel)) expose('liftPanel', liftHud.describe());
+  }
   /** L or the button after the lamp: the boost on, or back to the normal beam (HJ-1). */
   const nextLampPower = () => {
     if (world.can('lamp')) queue.push({ type: 'lamp-power', power: world.body.boosting ? DEFAULT_LAMP_POWER : BOOST_LAMP_POWER });
@@ -1400,6 +1406,7 @@ export function startSession(
       if (log.length < LOG_LIMIT) log.push({ tick: tickIndex, ...(drive[0] || drive[1] ? { drive } : {}), ...(logged.length ? { actions: logged } : {}) });
       else logTruncated = true;
     }
+    presentLift();
     tickIndex++;
   }
 
@@ -2477,6 +2484,7 @@ export function startSession(
       stopCapabilities();
       capabilityHud.dispose();
       modeHud.dispose();
+      liftHud.dispose();
       robotControls.remove();
       corner.dispose();
       announcementHud.dispose();

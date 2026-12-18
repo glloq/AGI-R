@@ -213,3 +213,8 @@
 .room-side .room-well { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .room-side .room-well input[type="number"] { width: 4.2em; }
 .room-side .room-well .room-check { display: flex; gap: 4px; align-items: center; font-size: 12px; }
+/* ESC-3 : arrêts et faux étages d'un ascenseur. */
+.room-side .room-lift { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+.room-side .room-lift-stops { display: flex; flex-wrap: wrap; gap: 4px 10px; width: 100%; font-size: 12px; }
+.room-side .room-lift-stops label { display: inline-flex; gap: 4px; align-items: center; }
+.room-side .room-lift-fake { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px; align-items: center; width: 100%; font-size: 12px; }

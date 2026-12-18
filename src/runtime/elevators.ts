@@ -9,6 +9,10 @@ export interface ElevatorState {
   direction: -1 | 0 | 1;
   /** Seconds left before leaving a stop. */
   wait: number;
+  /** The stop called from its panel (lot ESC-3, auto mode), as a height over the bottom. */
+  goal?: number;
+  /** Way it was going when it stopped between the ends (cycle mode with stops). */
+  heading?: -1 | 1;
 }
 
 export interface ElevatorContext {
@@ -41,6 +45,27 @@ export class Elevators {
 
   offset(entity: Entity) {
     return this.lifts.find(lift => lift.entity === entity)?.state.offset;
+  }
+
+  /** The heights it stops at (lot ESC-3): the bottom, its stops, the top. */
+  points(entity: Entity): number[] {
+    const lift = this.lifts.find(item => item.entity === entity);
+    return lift ? stopsOf(lift.config) : [];
+  }
+
+  /**
+   * Calls an auto lift to one of its stops (lot ESC-3: a floor of its panel); false when it has no
+   * such stop, or does not answer calls (signal, cycle).
+   */
+  call(id: string, offset: number) {
+    const lift = this.lifts.find(item => item.entity.id === id);
+    if (!lift || lift.config.mode !== 'auto') return false;
+    const point = stopsOf(lift.config).find(value => Math.abs(value - offset) < 1e-6);
+    if (point === undefined) return false;
+    lift.state.goal = point;
+    lift.state.direction = point > lift.state.offset ? 1 : point < lift.state.offset ? -1 : 0;
+    lift.state.wait = 0;
+    return true;
   }
 
   atTop() {
@@ -76,8 +101,10 @@ export class Elevators {
       state.offset = Math.abs(next - target) < 1e-9 ? target : next;
       context.moved?.(entity, state.offset - before);
       if (state.offset === target && config.mode !== 'signal') {
+        if (state.direction) state.heading = state.direction;
         state.direction = 0;
         state.wait = config.dwell;
+        if (state.goal === target) delete state.goal;
       }
       moved = true;
     }
@@ -86,6 +113,7 @@ export class Elevators {
 
   private target({ entity, config, state }: (typeof this.lifts)[number], seconds: number, context: ElevatorContext) {
     if (config.mode === 'signal') return context.input(entity.id) ? config.travel : 0;
+    if (config.stops?.length) return this.multiStop({ entity, config, state }, seconds, context);
     if (state.direction !== 0) return state.direction > 0 ? config.travel : 0;
     const atTop = state.offset >= config.travel - 1e-9;
     if (config.mode === 'auto') {
@@ -109,4 +137,45 @@ export class Elevators {
     state.direction = atTop ? -1 : 1;
     return atTop ? 0 : config.travel;
   }
+
+  /**
+   * A lift with stops between its ends (lot ESC-3). `cycle`: from stop to stop, waiting at each,
+   * turning back at the ends. `auto`: to the stop called; else, ridden, up to the top; left alone
+   * away from the bottom, back down to it after its pause.
+   */
+  private multiStop({ entity, config, state }: (typeof this.lifts)[number], seconds: number, context: ElevatorContext) {
+    const points = stopsOf(config);
+    const next = (way: -1 | 1) => (way > 0 ? points.find(value => value > state.offset + 1e-9) : [...points].reverse().find(value => value < state.offset - 1e-9));
+    if (config.mode === 'auto') {
+      if (state.goal !== undefined) return state.goal;
+      if (state.direction !== 0) return state.direction > 0 ? config.travel : 0;
+      const atBottom = state.offset <= 1e-9;
+      const riding = context.rider(entity);
+      if (riding && state.offset < config.travel - 1e-9 && atBottom) {
+        state.direction = 1;
+        return config.travel;
+      }
+      if (riding) {
+        state.wait = config.dwell;
+        return undefined;
+      }
+      if (atBottom) return undefined;
+      state.wait = Math.max(0, state.wait - seconds);
+      if (state.wait > 0) return undefined;
+      state.direction = -1;
+      return 0;
+    }
+    if (state.direction !== 0) return next(state.direction) ?? state.offset;
+    state.wait = Math.max(0, state.wait - seconds);
+    if (state.wait > 0) return undefined;
+    const atTop = state.offset >= config.travel - 1e-9;
+    const way: -1 | 1 = atTop ? -1 : state.offset <= 1e-9 ? 1 : state.heading ?? 1;
+    state.direction = way;
+    return next(way);
+  }
+}
+
+/** The heights a lift stops at, bottom and top included, in order. */
+export function stopsOf(config: Lift): number[] {
+  return [0, ...(config.stops ?? []).filter(value => value > 1e-6 && value < config.travel - 1e-6), config.travel].sort((a, b) => a - b);
 }

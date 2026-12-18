@@ -24,7 +24,7 @@ import { interpretPartition, interpretPolygon, interpretStroke, nextId } from '.
 import { nextCorner } from '../content/plan-rects';
 import { stairsShape, storeyCount, storeyElevation, storeyHeight, storeyLabel, storeyPlan, withStorey } from '../content/floor-plan-storeys';
 import { hatchProblems } from '../content/floor-plan-hatches';
-import { addLift } from '../content/floor-plan-lifts';
+import { addLift, liftFrom, servedStoreys } from '../content/floor-plan-lifts';
 import { addWell, voidProblems } from '../content/floor-plan-voids';
 import { addCore, CORE_KINDS, coreNeeds, coreRectAt, nextDirection, overlapsRooms, planCores, removeCore, type Climber, type CoreKind, type Direction } from '../content/stair-cores';
 import { pickHit } from '../runtime/editor-pick';
@@ -809,9 +809,38 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     const lifts = whole?.lifts ?? [];
     q<HTMLElement>('[data-room-lifts-box]').hidden = section !== 'climb' || !lifts.length;
     const liftList = q<HTMLUListElement>('[data-room-lifts]');
-    liftList.innerHTML = lifts.map(item => `<li class="room-hatch"><span>${escape(item.id)} <small>${escape(storeyLabel(whole!, item.storey - 1))} ↔ ${escape(storeyLabel(whole!, item.storey))}</small></span>
-      <select data-room-lift-mode="${escape(item.id)}" aria-label="Mouvement de ${escape(item.id)}"><option value="cycle">va-et-vient</option><option value="auto">monte si R-01 dessus</option></select>
-      <button type="button" data-room-lift-remove="${escape(item.id)}" title="Retirer l’ascenseur">Retirer</button></li>`).join('');
+    liftList.innerHTML = lifts.map(item => {
+      // ESC-3: the storeys it stops at on its way (checked: served), the floors of its panel out of reach.
+      const between = Array.from({ length: Math.max(0, item.storey - liftFrom(item) - 1) }, (_, index) => liftFrom(item) + 1 + index);
+      const served = new Set(servedStoreys(item));
+      return `<li class="room-hatch room-lift"><span>${escape(item.id)} <small>${escape(storeyLabel(whole!, liftFrom(item)))} ↔ ${escape(storeyLabel(whole!, item.storey))}</small></span>
+      <select data-room-lift-mode="${escape(item.id)}" aria-label="Mouvement de ${escape(item.id)}"><option value="cycle">va-et-vient</option><option value="auto">à la demande (R-01 dessus, panneau d’étages)</option></select>
+      <button type="button" data-room-lift-remove="${escape(item.id)}" title="Retirer l’ascenseur">Retirer</button>
+      ${between.length ? `<span class="room-lift-stops">Arrêts : ${between.map(storey => `<label><input type="checkbox" data-room-lift-stop="${escape(item.id)}" value="${storey}"${served.has(storey) ? ' checked' : ''}> ${escape(storeyLabel(whole!, storey))}</label>`).join('')}</span>` : ''}
+      <label class="room-lift-fake" title="Étages affichés sur son panneau mais jamais desservis : le bâtiment paraît plus grand (séparés par des virgules, 8 au plus)">Faux étages <input type="text" maxlength="140" placeholder="-2, -1, Toit" data-room-lift-fake="${escape(item.id)}" value="${escape((item.fake ?? []).join(', '))}"></label></li>`;
+    }).join('');
+    const liftEdit = (id: string | undefined, patch: (item: NonNullable<FloorPlan['lifts']>[number]) => NonNullable<FloorPlan['lifts']>[number], done: string) => {
+      if (id && editWhole(all => checked(all, floorPlanSchema.parse({ ...all, lifts: (all.lifts ?? []).map(item => (item.id === id ? patch(item) : item)) })))) say(done, 'info');
+      refresh();
+    };
+    for (const box of liftList.querySelectorAll<HTMLInputElement>('[data-room-lift-stop]')) box.onchange = () => {
+      const id = box.dataset.roomLiftStop;
+      const boxes = [...liftList.querySelectorAll<HTMLInputElement>('[data-room-lift-stop]')].filter(other => other.dataset.roomLiftStop === id);
+      const stops = boxes.filter(other => other.checked).map(other => Number(other.value));
+      liftEdit(id, item => {
+        const next: typeof item = { ...item, stops };
+        if (stops.length === boxes.length) delete next.stops;
+        return next;
+      }, stops.length ? `Ascenseur : il s’arrête à ${stops.map(storey => storeyLabel(plan()!, storey)).join(', ')}, en bas et en haut.` : 'Ascenseur : il ne s’arrête qu’en bas et en haut.');
+    };
+    for (const input of liftList.querySelectorAll<HTMLInputElement>('[data-room-lift-fake]')) input.onchange = () => {
+      const fake = [...new Set(input.value.split(',').map(item => item.trim().slice(0, 16)).filter(Boolean))].slice(0, 8);
+      liftEdit(input.dataset.roomLiftFake, item => {
+        const next: typeof item = { ...item, fake };
+        if (!fake.length) delete next.fake;
+        return next;
+      }, fake.length ? `Panneau : ${fake.length} faux étage(s) (« accès refusé »).` : 'Panneau sans faux étage.');
+    };
     for (const pick of liftList.querySelectorAll<HTMLSelectElement>('[data-room-lift-mode]')) {
       const id = pick.dataset.roomLiftMode;
       pick.value = lifts.find(item => item.id === id)?.mode ?? 'cycle';

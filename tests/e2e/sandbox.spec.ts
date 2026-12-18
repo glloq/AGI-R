@@ -449,7 +449,12 @@ test('monte sur l’ascenseur automatique et actionne l’interrupteur de la mez
   await goTo(page, ...at(1.8, -1.05));
   await page.clock.runFor(3000);
   expect(await height()).toBeCloseTo(0.9, 2);
+  // Its floor panel while R-01 rides it (ESC-3): here at the top, gone once off the cabin.
+  const panel = page.locator('div.lift-panel');
+  await expect(panel).toBeVisible();
+  await expect(panel.locator('[data-lift-stop="1"]')).toHaveAttribute('data-state', 'here');
   await goTo(page, ...at(1.8, -2.05));
+  await expect(panel).toBeHidden();
   await goTo(page, ...at(0.1, -2.05));
   await face(page, Math.atan2(0.1, 0.55), true);
   await expect(page.locator('[data-status]')).toContainText('E · Interrupteur de la mezzanine');

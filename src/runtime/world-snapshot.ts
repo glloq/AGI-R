@@ -83,6 +83,8 @@ export const worldSnapshotSchema = z.strictObject({
   fall: z._default(finite, 0),
   elevators: z._default(z.record(id, z.strictObject({
     offset: positive, direction: z.union([z.literal(-1), z.literal(0), z.literal(1)]), wait: positive,
+    /** Lot ESC-3 (optional): the stop called, the way it was going between its ends. */
+    goal: z.optional(positive), heading: z.optional(z.union([z.literal(-1), z.literal(1)])),
   })), {}),
   body: z._default(z.strictObject({
     head: finite, lamp: z.boolean(), charge: z.nullable(positive), aim: z.optional(z.tuple([finite, finite, finite])),
@@ -193,6 +195,8 @@ export type WorldAction =
   | { readonly type: 'interact'; readonly entity: string }
   /** Focus panel: go to step `index` of a crank or lever detent (validated by World). */
   | { readonly type: 'set-step'; readonly entity: string; readonly index: number }
+  /** Floor panel of the lift the robot rides (lot ESC-3): go to stop `stop`, counted from the bottom. */
+  | { readonly type: 'call-lift'; readonly entity: string; readonly stop: number }
   /** Keypad panel (v18): the number typed and confirmed (an integer of at most `digits` digits). */
   | { readonly type: 'enter-number'; readonly entity: string; readonly value: number }
   /** Focus panel: one explicit operation of an AGI-R console (`item`: the floppy to insert). */
