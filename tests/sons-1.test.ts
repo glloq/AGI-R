@@ -78,3 +78,18 @@ describe('le son suit l’ouverture de la porte', () => {
     expect(hearing.gains[0]!).toBeGreaterThan(half);
   });
 });
+
+describe('SONS-2 : moteur de jouet et tapis doux', () => {
+  it('le moteur est un sifflement rond, sans résonance ni battement de drone', () => {
+    expect(MOTOR.wave).toBe('triangle');
+    expect(MOTOR.q).toBeLessThanOrEqual(0.71);
+    expect(MOTOR.detune).toBeLessThanOrEqual(3);
+    expect(motorLevel(1.2).gain).toBeLessThan(0.05);
+  });
+
+  it('le tapis n’a plus de bourdon : un frottement étouffé', () => {
+    expect(LOOP_RECIPES.tapis.hum).toBeUndefined();
+    expect(LOOP_RECIPES.tapis.filter).toBe('lowpass');
+    expect(LOOP_RECIPES.tapis.cutoff).toBeLessThanOrEqual(600);
+  });
+});

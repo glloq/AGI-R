@@ -51,9 +51,9 @@ export function complexeRoom(): Room {
         'son-carton': { label: 'Carton poussé', base: 'thud', recipe: { pitch: 0.7, gain: 0.8 } },
         // Audio v2 (A5): the tank's stairwell belts are machines in three phases (« Son de machine »,
         // family Convoyeur): they start as R-01 comes near, hum while running, stop behind it (parties/85-sons).
-        'son-tapis-depart': { label: 'Tapis de la cage · Démarrage', base: 'door-open', recipe: { pitch: 1, gain: 1 }, zzfx: [0.5, 0, 44.65, 0.02, 0.3, null, 3, null, null, null, 44.65, 0.2, null, 0.42, null, null, null, null, null, null, -1200] },
-        'son-tapis-marche': { label: 'Tapis de la cage · Marche', base: 'lift', recipe: { pitch: 1, gain: 1 }, zzfx: [0.45, 0, 89.73, null, 1.048, 0, 3, null, null, null, null, null, 0.09524, 0.45, null, null, null, null, null, 0.32, -1160] },
-        'son-tapis-arret': { label: 'Tapis de la cage · Arrêt', base: 'door-close', recipe: { pitch: 1, gain: 1 }, zzfx: [0.45, 0, 89.3, 0.005, 0.05, 0.4, 3, null, -0.5, null, null, null, null, 0.42, null, null, null, null, null, null, -1100] },
+        'son-tapis-depart': { label: 'Tapis de la cage · Démarrage', base: 'door-open', recipe: { pitch: 1, gain: 1 }, zzfx: [0.3, 0, 65, 0.25, 0.2, 0.15, 4, null, null, null, null, null, null, 1, null, null, null, null, null, null, -455] },
+        'son-tapis-marche': { label: 'Tapis de la cage · Marche', base: 'lift', recipe: { pitch: 1, gain: 1 }, zzfx: [0.28, 0, 65.08, null, 1.091, 0, 4, null, null, null, null, null, 0.3636, 1, null, null, null, null, null, 0.12, -455] },
+        'son-tapis-arret': { label: 'Tapis de la cage · Arrêt', base: 'door-close', recipe: { pitch: 1, gain: 1 }, zzfx: [0.28, 0, 65, 0.005, 0.05, 0.5, 4, null, -0.2, null, null, null, null, 1, null, null, null, null, null, null, -455] },
         // Composed on the timeline (« Composer un son »): the red button's double click and its relay.
         'son-bouton-relais': { label: 'Bouton rouge · Relais', base: 'click', recipe: { pitch: 1, gain: 1 }, parts: [{ ref: 'click', repeat: 2, every: 0.07 }, { ref: 'thud', delay: 0.16, gain: 0.6, pitch: 1.6 }] },
       },

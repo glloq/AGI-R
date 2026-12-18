@@ -1,8 +1,11 @@
 /**
  * The electric motors of R-01's tracks (SONS-1, note 59 of greg): what is heard first when the robot
- * drives, before the rub of the tracks on the floor. One small voice per track (a buzzing tone
- * through a low-pass), its pitch and loudness following that track's own speed: turning on the spot
- * makes the two tracks sing apart, a track running backwards sounds a little lower and rougher.
+ * drives, before the rub of the tracks on the floor. One small voice per track, its pitch and
+ * loudness following that track's own speed: turning on the spot makes the two tracks sing apart,
+ * a track running backwards sounds a little lower.
+ * SONS-2 (greg, 2026-12-18: « moteur de drone bien trop agressif ») : the voice is now a small toy
+ * motor, a soft rounded whine (a triangle through a gentle low-pass, no resonance), higher and
+ * quieter, the two motors almost in tune so they no longer beat like propellers.
  * A few numbers, nothing downloaded.
  */
 
@@ -10,20 +13,26 @@
 export const TRACK_HALF_GAUGE = 0.16;
 
 export const MOTOR = {
-  /** Pitch at rest and what full speed adds (Hz). */
-  base: 70,
-  span: 190,
+  /** The wave of a motor: a triangle, round, where a saw buzzed (SONS-2). */
+  wave: 'triangle' as OscillatorType,
+  /** Pitch at rest and what full speed adds (Hz): the whine of a small toy motor. */
+  base: 150,
+  span: 230,
   /** Loudness of one motor at full speed (the floor's rub stays under it). */
-  gain: 0.075,
+  gain: 0.045,
   /** Speed of a track (m/s) at which its motor is at its loudest and highest. */
   full: 1.2,
   /** Below this speed (m/s) a motor is silent. */
   quiet: 0.03,
-  /** Backwards: the pitch drops by this factor and the filter closes (a rougher grumble). */
-  reverse: 0.86,
-  /** Filter of the buzz: its centre is this many times the pitch, closed further backwards. */
-  bright: 4,
-  brightReverse: 2.6,
+  /** Backwards: the pitch drops by this factor and the filter closes a little. */
+  reverse: 0.9,
+  /** Filter of the whine: its centre is this many times the pitch, closed further backwards. */
+  bright: 3,
+  brightReverse: 2.3,
+  /** Resonance of the filter: none, so no nasal peak (SONS-2, was 2,2). */
+  q: 0.7,
+  /** The two motors a hair apart (cents): alive, without the drone's beating (was 7). */
+  detune: 2,
 } as const;
 
 /** The speeds of the left and right tracks (m/s) from the robot's speed and turn rate (left positive). */

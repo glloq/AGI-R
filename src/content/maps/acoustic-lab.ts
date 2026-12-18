@@ -31,9 +31,9 @@ const HEIGHT = 3;
  */
 const recipe = { pitch: 1, gain: 1 };
 const MACHINE_SOUNDS: NonNullable<NonNullable<Room['settings']>['soundLibrary']> = {
-  'son-convoyeur-depart': { label: 'Convoyeur · Démarrage', base: 'door-open', recipe, zzfx: [0.5, 0, 44.65, 0.02, 0.3, null, 3, null, null, null, 44.65, 0.2, null, 0.42, null, null, null, null, null, null, -1200] },
-  'son-convoyeur-marche': { label: 'Convoyeur · Marche', base: 'lift', recipe, zzfx: [0.45, 0, 89.73, null, 1.048, 0, 3, null, null, null, null, null, 0.09524, 0.45, null, null, null, null, null, 0.32, -1160] },
-  'son-convoyeur-arret': { label: 'Convoyeur · Arrêt', base: 'door-close', recipe, zzfx: [0.45, 0, 89.3, 0.005, 0.05, 0.4, 3, null, -0.5, null, null, null, null, 0.42, null, null, null, null, null, null, -1100] },
+  'son-convoyeur-depart': { label: 'Convoyeur · Démarrage', base: 'door-open', recipe, zzfx: [0.3, 0, 65, 0.25, 0.2, 0.15, 4, null, null, null, null, null, null, 1, null, null, null, null, null, null, -455] },
+  'son-convoyeur-marche': { label: 'Convoyeur · Marche', base: 'lift', recipe, zzfx: [0.28, 0, 65.08, null, 1.091, 0, 4, null, null, null, null, null, 0.3636, 1, null, null, null, null, null, 0.12, -455] },
+  'son-convoyeur-arret': { label: 'Convoyeur · Arrêt', base: 'door-close', recipe, zzfx: [0.28, 0, 65, 0.005, 0.05, 0.5, 4, null, -0.2, null, null, null, null, 1, null, null, null, null, null, null, -455] },
   'son-verin-depart': { label: 'Vérin · Démarrage', base: 'door-open', recipe, zzfx: [0.7, 0, 900, 0.002, 0.09, 0.15, 4, null, null, null, null, null, null, 0.4, null, null, null, 0.5, 0.02, null, 1800] },
   'son-verin-arret': { label: 'Vérin · Arrêt', base: 'door-close', recipe, zzfx: [0.8, 0, 130, 0.001, 0.01, 0.12, 1, null, null, null, -40, 0.02, null, 0.4, null, null, null, 0.3, 0.03] },
 };

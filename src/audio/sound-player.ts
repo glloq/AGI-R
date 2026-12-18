@@ -6,7 +6,7 @@ import type { SoundLoopKind } from '../content/sound-loops';
 import { CUE_ASSETS, type Decay, type NoiseLayer, type SynthAsset, type ToneLayer } from './cue-assets';
 import { isVariant, type Cue, type SoundKey, type VariantId } from './cues';
 import { climbPitch, ROLL_RECIPES, rollLevel } from './rolling';
-import { motorLevel } from './track-motors';
+import { MOTOR, motorLevel } from './track-motors';
 import type { RollSound } from '../content/surface-presets';
 import { onMasterVolume, playedVolume } from './volume';
 import { AUDIO_PROFILES, type AudioProfile, type SoundPriority } from '../content/audio-profiles';
@@ -784,12 +784,12 @@ export class SoundPlayer {
     if (!context || !this.master) return;
     const voices = this.motorVoices ??= [0, 1].map(side => {
       const tone = context.createOscillator();
-      tone.type = 'sawtooth';
-      // The two motors are not quite the same: a few cents apart, they beat a little.
-      if (tone.detune) tone.detune.value = side ? 7 : -7;
+      tone.type = MOTOR.wave;
+      // The two motors are not quite the same: a hair apart, alive without beating (SONS-2).
+      if (tone.detune) tone.detune.value = side ? MOTOR.detune : -MOTOR.detune;
       const filter = context.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.Q.value = 2.2;
+      filter.Q.value = MOTOR.q;
       const out = context.createGain();
       out.gain.value = 0;
       tone.connect(filter).connect(out).connect(this.master!);
