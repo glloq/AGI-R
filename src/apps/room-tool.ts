@@ -22,11 +22,11 @@ import { storeyOfEntity } from '../content/storey-view';
 import { editStairs, movePartition, moveStairs, partitionOfEntity, removePartition, removeStairs, setStairsType, stairsOfEntity, turnStairs, type PlanStairs } from '../content/stairs-in-view';
 import { interpretPartition, interpretPolygon, interpretStroke, nextId } from '../content/floor-plan-ops';
 import { nextCorner } from '../content/plan-rects';
-import { storeyCount, storeyElevation, storeyHeight, storeyLabel, storeyPlan, withStorey } from '../content/floor-plan-storeys';
+import { stairsShape, storeyCount, storeyElevation, storeyHeight, storeyLabel, storeyPlan, withStorey } from '../content/floor-plan-storeys';
 import { hatchProblems } from '../content/floor-plan-hatches';
 import { addLift } from '../content/floor-plan-lifts';
 import { addWell, voidProblems } from '../content/floor-plan-voids';
-import { addCore, CORE_KINDS, coreNeeds, planCores, removeCore, type Climber, type CoreKind } from '../content/stair-cores';
+import { addCore, CORE_KINDS, coreNeeds, coreRectAt, nextDirection, overlapsRooms, planCores, removeCore, type Climber, type CoreKind, type Direction } from '../content/stair-cores';
 import { pickHit } from '../runtime/editor-pick';
 import { mountRoomCard } from './room-tool-card';
 import { mountRoomParts } from './room-tool-parts';
@@ -133,18 +133,25 @@ export function addHatch(plan: FloorPlan, storey: number, x: number, z: number):
  * along its longer side, rising towards its middle, 1 m wide. Refused on the top storey, outside a
  * room, or where the plan's check finds a problem with them.
  */
-export function addStairs(whole: FloorPlan, storey: number, storeyOnly: FloorPlan, x: number, z: number, steps: 'human' | 'robot' = 'human'): { plan: FloorPlan; id: string } | { reason: string } {
+export function addStairs(whole: FloorPlan, storey: number, storeyOnly: FloorPlan, x: number, z: number, steps: 'human' | 'robot' = 'human', towards?: Direction): { plan: FloorPlan; id: string } | { reason: string } {
   if (storey + 1 >= storeyCount(whole)) return { reason: 'Escalier : ajoutez d’abord un étage au-dessus (bouton « ＋ Étage » en haut de l’outil).' };
-  const inside = roomAt(storeyOnly, x, z);
-  if (!inside) return { reason: 'Escalier : cliquez dans une pièce.' };
-  const alongX = inside.width >= inside.depth;
-  const centre = alongX ? inside.x + inside.width / 2 : inside.z + inside.depth / 2;
-  const direction = alongX ? (x <= centre ? '+x' : '-x') : (z <= centre ? '+z' : '-z');
+  const direction = towards ?? autoDirection(storeyOnly, x, z);
+  if (!direction) return { reason: 'Escalier : cliquez dans une pièce.' };
   const id = nextId('escalier', [...whole.stairs, ...storeyOnly.stairs]);
   const next = floorPlanSchema.parse({ ...storeyOnly, stairs: [...storeyOnly.stairs, { id, x: fixed(x), z: fixed(z), direction, width: 1, steps }] });
   const issue = checkFloorPlan(withStorey(whole, storey, next)).find(problem => problem.startsWith('Escalier'));
   return issue ? { reason: issue } : { plan: next, id };
 }
+
+/** The way stairs laid at a point climb when the author did not turn them: along the room, away from its nearer end. */
+export function autoDirection(storeyOnly: FloorPlan, x: number, z: number): Direction | undefined {
+  const inside = roomAt(storeyOnly, x, z);
+  if (!inside) return undefined;
+  const alongX = inside.width >= inside.depth;
+  const centre = alongX ? inside.x + inside.width / 2 : inside.z + inside.depth / 2;
+  return alongX ? (x <= centre ? '+x' : '-x') : (z <= centre ? '+z' : '-z');
+}
+const DIRECTION_NAMES: Record<Direction, string> = { '+x': 'vers l’est', '-x': 'vers l’ouest', '+z': 'vers le sud', '-z': 'vers le nord' };
 
 /**
  * An interior wall dragged straight in a room (note 22): along X or Z, whichever the drag follows
@@ -195,7 +202,12 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
   let link: RoomLink = 'passage';
   let section: RoomSection = 'rooms';
   /** The next stair core drawn (ESC-1): its kind, who climbs it, the storey it goes up to. */
-  const core: { kind: CoreKind; climber: Climber; to: number } = { kind: 'landing', climber: 'robot', to: 1 };
+  const core: { kind: CoreKind; climber: Climber; to: number; direction: Direction } = { kind: 'landing', climber: 'robot', to: 1, direction: '+x' };
+  /** The way the next simple stairs climb (ESC-2, turned with the wheel); undefined: along their room. */
+  let stairDirection: Direction | undefined;
+  /** What a click would lay, seen before (ESC-2): its footprint, its way up, whether the plan takes it. */
+  let hoverShape: { rect: Rect; direction: Direction; ok: boolean } | undefined;
+  let lastHover: Point | undefined;
   /** The objects hidden for the storey shaped (PIECES-4), by a key of the room's entities and the storey. */
   let hiddenKey = '';
   let hiddenIds = new Set<string>();
@@ -478,6 +490,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       view.dataset.roomCorners = outline ? String(outline.corners.length) : '';
       view.dataset.roomSnap = hover ? `${hover[0]} ${hover[1]}` : '';
       view.dataset.roomWallPreview = preview && drag?.what === 'wall' ? `${preview.line} ${preview.ok ? 'ok' : 'refus'}` : '';
+      view.dataset.roomPreview = hoverShape && !drag && open ? `${hoverShape.direction} ${hoverShape.ok ? 'ok' : 'refus'}` : '';
     }
     if (!open || !whole || !sp) {
       host.guides([]);
@@ -550,6 +563,19 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       const fits = Math.max(rect.width, rect.depth) >= need.length - EPS && Math.min(rect.width, rect.depth) >= need.across - EPS;
       out.push(...rectOutline([rect], base, fits ? DRAFT : BAD));
     }
+    // ESC-2: the stairs or core under the pointer, with an arrow the way it climbs.
+    if (hoverShape && !drag && (mode === 'stairs' || mode === 'core')) {
+      const { rect, direction, ok } = hoverShape;
+      const color = ok ? DRAFT : BAD;
+      out.push(...rectOutline([rect], base, color));
+      const [cx, cz] = [rect.x + rect.width / 2, rect.z + rect.depth / 2];
+      const alongX = direction[1] === 'x';
+      const sign = direction[0] === '+' ? 1 : -1;
+      const half = (alongX ? rect.width : rect.depth) * 0.35;
+      const wing = Math.min(0.35, half / 2);
+      const at = (along: number, across: number): number[] => (alongX ? [cx + sign * along, base, cz + across] : [cx + across, base, cz + sign * along]);
+      out.push({ color, points: [...at(-half, 0), ...at(half, 0), ...at(half, 0), ...at(half - wing, wing), ...at(half, 0), ...at(half - wing, -wing)] });
+    }
     host.guides(out);
   }
 
@@ -559,6 +585,25 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
   }
   const snapped = (point: Point): Point => [fixed(snapTo(point[0], step())), fixed(snapTo(point[1], step()))];
   const drawing = () => mode === 'room' || mode === 'shape' || mode === 'partition' || mode === 'core';
+  /** What a click at this ground point would lay (ESC-2): simple stairs or a stair core, seen before. */
+  function previewAt(at: Point): typeof hoverShape {
+    const whole = plan();
+    const sp = level();
+    if (!whole || !sp) return undefined;
+    if (mode === 'core') {
+      const need = coreNeeds(core.kind, core.climber, undefined, core.to - storey);
+      const rect = coreRectAt(sp, at, need, core.direction);
+      return { rect, direction: core.direction, ok: !overlapsRooms(sp, rect) };
+    }
+    if (mode !== 'stairs') return undefined;
+    const [x, z] = [fixed(snapTo(at[0], step() / 2)), fixed(snapTo(at[1], step() / 2))];
+    const direction = stairDirection ?? autoDirection(sp, x, z) ?? '+x';
+    const steps = newSteps === 'robot' ? 'robot' : 'human';
+    const cage = newSteps === 'spiral' || newSteps === 'switchback';
+    const shape = stairsShape(whole, { id: 'apercu', ...(storey ? { storey } : {}), x, z, direction, width: 1, steps: cage ? newSteps : steps, ...(cage ? { turns: 2 } : {}) } as FloorPlan['stairs'][number]);
+    const ok = 'id' in addStairs(whole, storey, sp, x, z, steps, direction);
+    return { rect: shape.rect, direction, ok };
+  }
   /** The corner of the storey's rooms near a ground point (PIECES-17), within a step or 30 cm. */
   function cornerNear(point: Point): Point | undefined {
     const sp = level();
@@ -659,7 +704,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       q<HTMLSelectElement>('[data-room-core-kind]').value = core.kind;
       q<HTMLSelectElement>('[data-room-core-climber]').value = core.climber;
       const need = coreNeeds(core.kind, core.climber, undefined, core.to - storey);
-      q<HTMLElement>('[data-room-core-need]').textContent = `Tracez sur le sol de « ${storeyLabel(whole, storey)} », à côté des pièces, un rectangle d’au moins ${metres(need.length)} × ${metres(need.across)} m : la cage monte jusqu’à « ${core.to < count ? storeyLabel(whole, core.to) : `Étage ${core.to}`} » (étages ajoutés s’il le faut).`;
+      q<HTMLElement>('[data-room-core-need]').textContent = `Cliquez sur le sol de « ${storeyLabel(whole, storey)} », contre le mur d’une pièce : une cage de ${metres(need.length)} × ${metres(need.across)} m s’y colle (molette : tourner ; ou glissez un rectangle plus grand). Elle monte jusqu’à « ${core.to < count ? storeyLabel(whole, core.to) : `Étage ${core.to}`} » (étages ajoutés s’il le faut).`;
     }
     q<HTMLSelectElement>('[data-room-link]').value = link;
     hideAbove(whole);
@@ -873,6 +918,23 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     })) say(value === undefined ? 'Hauteur de l’étage automatique : celle de sa pièce la plus haute.' : `Hauteur de l’étage : ${metres(value)} m. L’étage du dessus se pose là ; une pièce plus haute le traverse.`, 'info');
     refresh();
   };
+  // ESC-2: the wheel over the view turns the simple stairs or the core about to be laid (not the camera).
+  window.addEventListener('wheel', event => {
+    if (!open || drag || (mode !== 'stairs' && mode !== 'core') || !(event.target instanceof HTMLCanvasElement) || !stage.contains(event.target) || event.ctrlKey) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const step = event.deltaY > 0 ? 1 : -1;
+    if (mode === 'core') core.direction = nextDirection(core.direction, step);
+    else {
+      const sp = level();
+      const from = stairDirection ?? (lastHover && sp ? autoDirection(sp, lastHover[0], lastHover[1]) : undefined) ?? '+x';
+      stairDirection = nextDirection(from, step);
+    }
+    const direction = mode === 'core' ? core.direction : stairDirection!;
+    hoverShape = lastHover ? previewAt(lastHover) : undefined;
+    note(`Sens de montée : ${DIRECTION_NAMES[direction]} (molette pour tourner).`);
+    guides();
+  }, { capture: true, passive: false });
   // The next stair core (ESC-1).
   q<HTMLSelectElement>('[data-room-core-kind]').onchange = event => { core.kind = (event.target as HTMLSelectElement).value as CoreKind; refresh(); };
   q<HTMLSelectElement>('[data-room-core-climber]').onchange = event => { core.climber = (event.target as HTMLSelectElement).value as Climber; refresh(); };
@@ -881,12 +943,13 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     mode = button.dataset.roomMode as RoomMode;
     path = undefined;
     pathHover = undefined;
-    say(mode === 'core' ? 'Glissez un rectangle sur le sol, à côté des pièces : la cage monte de cet étage jusqu’à celui choisi ci-dessous.' : mode === 'shape' ? 'Cliquez chaque angle de la pièce sur le sol, hors des pièces ; le premier angle ou Entrée la ferme.' : mode === 'room' ? 'Glissez sur le sol de la vue : le rectangle devient une pièce (au moins 1 m de côté).' : mode === 'pillar' ? 'Cliquez dans une pièce : un pilier s’y pose.'
+    hoverShape = undefined;
+    say(mode === 'core' ? 'Cliquez sur le sol, contre le mur d’une pièce : la cage (la taille qu’il faut, vue avant le clic) monte de cet étage jusqu’à celui choisi ci-dessous. Molette : tourner. Ou glissez un rectangle pour une autre taille.' : mode === 'shape' ? 'Cliquez chaque angle de la pièce sur le sol, hors des pièces ; le premier angle ou Entrée la ferme.' : mode === 'room' ? 'Glissez sur le sol de la vue : le rectangle devient une pièce (au moins 1 m de côté).' : mode === 'pillar' ? 'Cliquez dans une pièce : un pilier s’y pose.'
       : mode === 'hatch' ? 'Cliquez dans une pièce d’un étage : une trappe s’y pose, elle s’ouvre quand R-01 reste dessus et le laisse tomber dans la pièce du dessous.'
         : mode === 'partition' ? 'Glissez dans une pièce : une cloison droite ; d’un mur au mur d’en face, la pièce est coupée en deux.'
           : mode === 'well' ? 'Cliquez dans une pièce d’étage : un trou ouvert s’y perce dans le sol, garde-corps autour ; R-01 qui y passe tombe à l’étage du dessous.'
           : mode === 'lift' ? 'Cliquez dans une pièce : un ascenseur de 1,2 × 1,2 m y monte à l’étage du dessus (depuis le dernier étage : il descend). Le tank replié le prend aussi.'
-          : mode === 'stairs' ? 'Cliquez dans une pièce : un escalier y monte vers l’étage du dessus (le plan 2D le tourne et le règle).' : undefined, 'info');
+          : mode === 'stairs' ? 'Cliquez dans une pièce : un escalier y monte vers l’étage du dessus, tel qu’il se voit sous le pointeur. Molette : le tourner.' : undefined, 'info');
     refresh();
   };
   /** A change of the chosen stairs, the room rebuilt (one step of undo). */
@@ -1069,9 +1132,14 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
   function finish(done: NonNullable<typeof drag>) {
     if (done.what === 'draw' && mode === 'core') {
       const sp = level();
-      if (!sp || !done.moved) return say('Glissez un rectangle sur le sol, à côté des pièces.');
-      const rect = draftRect(sp, done);
-      const spec = { ...core, from: storey, rect, link };
+      if (!sp) return;
+      // A click: the size it needs, where the preview showed it; a drag: the rectangle drawn, climbing
+      // along its longer side the way chosen.
+      const need = coreNeeds(core.kind, core.climber, undefined, core.to - storey);
+      const rect = done.moved ? draftRect(sp, done) : coreRectAt(sp, done.start, need, core.direction);
+      const sign = core.direction[0];
+      const direction: Direction = done.moved ? `${sign}${rect.width >= rect.depth ? 'x' : 'z'}` as Direction : core.direction;
+      const spec = { ...core, direction, from: storey, rect, link };
       let made: string | undefined;
       if (editWhole(all => {
         const result = addCore(all, spec);
@@ -1281,7 +1349,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
           let made: string | undefined;
           const cage = newSteps === 'spiral' || newSteps === 'switchback';
           if (edit(sp => {
-            const result = addStairs(all, level, sp, x, z, newSteps === 'robot' ? 'robot' : 'human');
+            const result = addStairs(all, level, sp, x, z, newSteps === 'robot' ? 'robot' : 'human', stairDirection);
             if ('id' in result) made = result.id;
             return result;
           })) {
@@ -1380,6 +1448,14 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       return true;
     },
     pointerMove(event: PointerEvent): boolean {
+      if (!drag && open && (mode === 'stairs' || mode === 'core')) {
+        const whole = plan();
+        const at = whole ? onPlane(event.clientX, event.clientY, storeyElevation(whole, storey)) : undefined;
+        lastHover = at;
+        hoverShape = at ? previewAt(at) : undefined;
+        guides();
+        if (mode === 'stairs') return false;
+      }
       if (!drag && open && drawing()) {
         const whole = plan();
         const at = whole ? onPlane(event.clientX, event.clientY, storeyElevation(whole, storey)) : undefined;

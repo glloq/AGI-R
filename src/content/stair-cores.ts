@@ -3,7 +3,7 @@ import { checkFloorPlan, doorPlacement, leadsNowhere, mayLeadNowhere } from './f
 import { HUMAN_STEP, STAIRS_SLOPE, storeyCount, storeyElevation, storeyLabel, storeyPlan, withStorey } from './floor-plan-storeys';
 import { nextId, roomOfRects } from './floor-plan-ops';
 import { intersection, type Rect } from './plan-rects';
-import { linkRoom, removeTopStorey, type RoomLink } from './rooms-in-view';
+import { linkRoom, planOutline, removeTopStorey, type RoomLink } from './rooms-in-view';
 import { floorPlanSchema, MAX_STOREY, type FloorPlan } from './room';
 
 /**
@@ -30,6 +30,8 @@ export interface CoreSpec {
   /** The footprint drawn on the ground. */
   readonly rect: Rect;
   readonly link: RoomLink;
+  /** Which way it climbs from its way in (ESC-2: turned with the wheel); absent, along its longer side towards +X or +Z. */
+  readonly direction?: Direction;
 }
 
 export const CORE_KINDS: Record<CoreKind, string> = { landing: 'Escalier à paliers', around: 'Escalier autour d’un noyau carré', straight: 'Grand escalier droit', lift: 'Ascenseur' };
@@ -39,12 +41,18 @@ const APPROACH = 1.2;
 const MARGIN = 0.12;
 const LIFT = { human: 1.4, robot: 1 } as const;
 
-type Direction = '+x' | '-x' | '+z' | '-z';
+export type Direction = '+x' | '-x' | '+z' | '-z';
+/** The next direction a quarter turn on (the wheel, ESC-2). */
+export const nextDirection = (direction: Direction, step = 1): Direction => {
+  const order: Direction[] = ['+x', '+z', '-x', '-z'];
+  return order[(order.indexOf(direction) + step + 4) % 4]!;
+};
 
 /** The stairwell a pair of storeys gets in a core of that footprint: where, and the size it needs. */
-function cageIn(rect: Rect, kind: 'landing' | 'around', climber: Climber, rise: number) {
-  const alongX = rect.width >= rect.depth;
-  const direction: Direction = alongX ? '+x' : '+z';
+function cageIn(rect: Rect, kind: 'landing' | 'around', climber: Climber, rise: number, towards?: Direction) {
+  const direction: Direction = towards ?? (rect.width >= rect.depth ? '+x' : '+z');
+  const alongX = direction[1] === 'x';
+  const forward = direction[0] === '+';
   const steps = kind === 'landing' ? 'switchback' as const : 'spiral' as const;
   // One U-turn (two flights) or one turn a storey: the way out comes back over the way in, so the
   // stairwell of the storey above starts there.
@@ -52,12 +60,12 @@ function cageIn(rect: Rect, kind: 'landing' | 'around', climber: Climber, rise: 
   const shape = cageShape(spec, rise);
   const [length, across] = alongX ? [shape.rect.width, shape.rect.depth] : [shape.rect.depth, shape.rect.width];
   const need = { length: round(length + APPROACH + 2 * MARGIN), across: round(across + 2 * MARGIN) };
-  // Against the far end of the room, centred across it; the way in faces the room.
+  // Against the far end of the room (the way it climbs), centred across it; the way in faces the room.
   const [roomLength, roomAcross] = alongX ? [rect.width, rect.depth] : [rect.depth, rect.width];
   const fits = roomLength >= need.length - 1e-6 && roomAcross >= need.across - 1e-6;
   const target = alongX
-    ? { x: rect.x + rect.width - MARGIN - length, z: rect.z + (rect.depth - across) / 2 }
-    : { x: rect.x + (rect.width - across) / 2, z: rect.z + rect.depth - MARGIN - length };
+    ? { x: forward ? rect.x + rect.width - MARGIN - length : rect.x + MARGIN, z: rect.z + (rect.depth - across) / 2 }
+    : { x: rect.x + (rect.width - across) / 2, z: forward ? rect.z + rect.depth - MARGIN - length : rect.z + MARGIN };
   return { fits, need, alongX, stairs: { ...spec, x: round(target.x - shape.rect.x), z: round(target.z - shape.rect.z) } };
 }
 
@@ -157,19 +165,20 @@ export function addCore(whole: FloorPlan, spec: CoreSpec): { plan: FloorPlan; id
       const rise = storeyElevation(plan, storey + 1) - storeyElevation(plan, storey);
       const stairsId = nextId('escalier', stairs);
       if (spec.kind === 'straight') {
-        const alongX = rect.width >= rect.depth;
+        const alongX = spec.direction ? spec.direction[1] === 'x' : rect.width >= rect.depth;
+        const backwards = spec.direction?.[0] === '-';
         const several = to - from > 1;
         const across = alongX ? rect.depth : rect.width;
         // Several storeys: two lanes side by side, up one way then the other (scissors).
         const width = round(Math.min(4, Math.max(0.8, (several ? across / 2 : across) - 2 * MARGIN)));
         const lane = several ? storey - from : 0;
-        const forth = lane % 2 === 0;
+        const forth = (lane % 2 === 0) !== backwards;
         const middleAcross = several ? (alongX ? rect.z : rect.x) + across / 4 + (lane % 2) * across / 2 : (alongX ? rect.z : rect.x) + across / 2;
         const start = alongX ? (forth ? rect.x + APPROACH * 0.75 : rect.x + rect.width - APPROACH * 0.75) : (forth ? rect.z + APPROACH * 0.75 : rect.z + rect.depth - APPROACH * 0.75);
         const direction = `${forth ? '+' : '-'}${alongX ? 'x' : 'z'}` as Direction;
         stairs.push({ id: stairsId, ...(storey ? { storey } : {}), x: round(alongX ? start : middleAcross), z: round(alongX ? middleAcross : start), direction, width, steps: spec.climber === 'human' ? 'human' : 'robot', core: id } as FloorPlan['stairs'][number]);
       } else {
-        const cage = cageIn(rect, spec.kind, spec.climber, rise);
+        const cage = cageIn(rect, spec.kind, spec.climber, rise, spec.direction);
         if (!cage.fits) return { reason: `${name} (${spec.climber === 'human' ? 'humain' : 'robot'}) : il faut au moins ${String(cage.need.length).replace('.', ',')} × ${String(cage.need.across).replace('.', ',')} m (escalier ${String(round(cage.need.length - APPROACH - 2 * MARGIN)).replace('.', ',')} m + ${APPROACH} m pour y entrer).` };
         stairs.push({ id: stairsId, ...(storey ? { storey } : {}), x: cage.stairs.x, z: cage.stairs.z, direction: cage.stairs.direction, width: 1, steps: cage.stairs.steps, turns: 1, ...(spec.climber === 'human' ? { climber: 'human' } : {}), core: id } as FloorPlan['stairs'][number]);
       }
@@ -182,3 +191,40 @@ export function addCore(whole: FloorPlan, spec: CoreSpec): { plan: FloorPlan; id
 }
 
 export { CAGE, HUMAN_CAGE };
+
+/**
+ * Where a core of the size it needs goes for a point under the pointer (ESC-2: laid with one click,
+ * seen before): centred on it, turned by `direction`, then slid against the nearest walls of the
+ * storey within `reach` (outside the rooms, sharing their wall: no wall more than needed).
+ */
+export function coreRectAt(plan: FloorPlan, point: readonly [number, number], need: { length: number; across: number }, direction: Direction, reach = 0.8): Rect {
+  const alongX = direction[1] === 'x';
+  const [width, depth] = alongX ? [need.length, need.across] : [need.across, need.length];
+  let rect = { x: round(point[0] - width / 2), z: round(point[1] - depth / 2), width, depth };
+  const sides = planOutline(plan).sides;
+  // The shortest slide that puts a side of the rectangle on a wall facing it (overlapping along it).
+  const slide = (axis: 'x' | 'z') => {
+    const [low, size, from, span] = axis === 'x' ? [rect.x, rect.width, rect.z, rect.depth] : [rect.z, rect.depth, rect.x, rect.width];
+    let best: number | undefined;
+    for (const side of sides) {
+      if (side.axis === axis) continue; // a wall across this axis stands on a line of this axis
+      if (side.to <= from + 1e-6 || side.from >= from + span - 1e-6) continue;
+      for (const edge of [low, low + size]) {
+        const shift = side.line - edge;
+        if (Math.abs(shift) <= reach && (best === undefined || Math.abs(shift) < Math.abs(best))) best = shift;
+      }
+    }
+    return best ?? 0;
+  };
+  rect = { ...rect, x: round(rect.x + slide('x')) };
+  rect = { ...rect, z: round(rect.z + slide('z')) };
+  return rect;
+}
+
+/** Whether a rectangle overlaps a room of a storey's plan. */
+export function overlapsRooms(plan: FloorPlan, rect: Rect): boolean {
+  return plan.rooms.some(room => [room, ...(room.parts ?? [])].some(part => {
+    const common = intersection(part, rect);
+    return !!common && common.width > 1e-3 && common.depth > 1e-3;
+  }));
+}
