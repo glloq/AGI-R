@@ -79,9 +79,10 @@ export const dressings: Readonly<Record<string, Dressing>> = {
     label: 'Étagère de réserve garnie', base: 'dry-store-shelf', baseLabel: 'Étagère de réserve', size: [1.2, 1.8, 0.5], color: '#9aa3a8',
     items: ([w, h, d]) => {
       const top = (y: number) => (y + 0.015) * h;
-      // Crates, cartons and a drum: models a store room already has (one more lot of the merged decor at most).
+      // Cartons and a drum: one merged lot with the furniture's (Complexe stays in its « PC modeste »
+      // budget), and no reinforced crate (a level's « Caisse à pousser » keeps its model to itself in Meshs).
       return [
-        box('cargo-crate', 'Caisse', [-0.2 * w, top(0.06), 0], [0.5 * w, 0.2 * h, 0.8 * d]),
+        box('cardboard-box', 'Carton de farine', [0, top(0.06), -0.02 * d], [0.7 * w, 0.2 * h, 0.8 * d]),
         box('cardboard-box', 'Carton', [-0.25 * w, top(0.34), -0.02 * d], [0.4 * w, 0.19 * h, 0.8 * d]),
         box('cardboard-box', 'Carton', [0.2 * w, top(0.34), -0.02 * d], [0.36 * w, 0.16 * h, 0.8 * d]),
         box('cardboard-box', 'Carton', [0, top(0.62), -0.02 * d], [0.5 * w, 0.22 * h, 0.8 * d]),

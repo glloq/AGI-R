@@ -13,7 +13,7 @@ describe('Complexe : l’étagère de la pièce sombre garnie par un assemblage 
     const shelf = room.entities.find(entity => entity.id === DRESSED_SHELF)!;
     expect(shelf.model).toBe('dry-store-shelf');
     const items = room.entities.filter(entity => entity.parent === DRESSED_SHELF);
-    expect(items.map(item => item.model)).toEqual(['cargo-crate', 'cardboard-box', 'cardboard-box', 'cardboard-box', 'barrel']);
+    expect(items.map(item => item.model)).toEqual(['cardboard-box', 'cardboard-box', 'cardboard-box', 'cardboard-box', 'barrel']);
     for (const item of [shelf, ...items]) expect(item.assembly).toBe('dressed-dry-store-shelf-1');
     for (const item of items) {
       expect(item.solid).toBe(false);

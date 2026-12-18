@@ -1,5 +1,5 @@
 // Complexe, lot HABILLAGE-1 (greg 2026-12-18): the dark room's dry store shelf is now bare in the
-// kit; its crates, cartons and drum are kit objects placed on it, one assembly of
+// kit; its cartons and drum are kit objects placed on it, one assembly of
 // the catalogue (« Mobilier garni »). In the Lab, one click on the shelf chooses all of it, a
 // double-click one carton; « Ouvrir l'assemblage dans Meshs » makes it an editable asset.
 import { dressedEntities } from '../../../dressed-prefabs';
