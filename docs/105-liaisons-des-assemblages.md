@@ -72,3 +72,22 @@ cachée.
 - Le modèle importé R-01-bras (GLB, `ROBOT_ARM_MODEL`) garde ses crans en table d'angles ; il
   profite des curseurs (de 0 à 100) mais pas encore de min/max.
 - Une rotation libre sur deux axes (rotule) = deux liaisons accrochées l'une à l'autre.
+
+## 7. Liaisons visibles et manipulables (lot AR-4, retour de greg 2026-12-18 18 h 23)
+
+« Il faut rendre la création beaucoup plus intuitive : des cercles qui montrent les rotations, les
+axes, la manipulation directe dans la vue 3D, des traits pour les translations ; tous les curseurs
+de l'assemblage dans l'inspecteur si aucune partie n'est sélectionnée. »
+
+- **Vue (Assemblage et Configuration)** : chaque rotation montre son axe court, l'arc de son min à
+  son max (orange ; blanc pour la pièce choisie), le reste du cercle en pâle et deux traits aux
+  bouts ; chaque translation un trait du min au max. Un point blanc marque où est la pièce. Le
+  rayon suit la taille de ce que la pièce porte. Le repère est celui de la pièce à 0 (sa porteuse
+  posée) : l'arc reste fixe quand la pièce tourne.
+- **Glisser** un cercle, un trait ou leur point (à 10 px près) tourne ou fait glisser la pièce :
+  l'angle se lit sur le plan du cercle (sans saut au passage de ±180°), la translation sur l'axe.
+  Pas de 1 % (Ctrl : libre), comme quand on glisse la pièce elle-même ; dans un clip, la pose est
+  écrite dans la clé montrée (`posePart`).
+- **Inspecteur, rien de choisi** : bloc « Articulations (N) » en tête, un curseur par pièce avec
+  sa valeur (° ou m) ; le nom choisit la pièce et ouvre sa liaison.
+- Un curseur sans pose part de la **pose modelée** (`modelledShare`, 0° lu) : ce que la vue montre.

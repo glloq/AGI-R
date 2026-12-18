@@ -21,6 +21,12 @@ export function partAmount(part: Pick<AssetPart, 'travel' | 'min'>, share: numbe
   return from + (part.travel - from) * share;
 }
 
+/** The share at which a part stands in its modelled pose (amount 0), within 0..1. */
+export function modelledShare(part: Pick<AssetPart, 'travel' | 'min'>) {
+  const from = part.min ?? 0;
+  return part.travel === from ? 0 : Math.min(1, Math.max(0, -from / (part.travel - from)));
+}
+
 /** The motion of a part at `share` (0: its `min`, at rest; 1: full travel), in the node's unscaled frame. */
 export function partMotion(part: Pick<AssetPart, 'kind' | 'axis' | 'travel' | 'min'>, share: number): number[] {
   const amount = partAmount(part, share);

@@ -25,6 +25,24 @@ test('bras articulé : liaisons réglées dans Meshs, curseurs d’articulations
   await expect(page.locator('[data-mesh-field="part-coude-carrier"]')).toHaveValue('epaule');
   await expect(page.locator('[data-mesh-field="part-tourelle-carrier"]')).toHaveValue('');
 
+  // Lot AR-4: nothing chosen, every joint is a slider of « Articulations », its value beside it.
+  await expect(page.locator('[data-mesh-joint-try]')).toHaveCount(6);
+  await expect(page.locator('[data-mesh-joint-value="coude"]')).toHaveText('0 °');
+  await page.locator('[data-mesh-joint-try="coude"]').fill('1');
+  await expect(page.locator('[data-mesh-joint-value="coude"]')).toHaveText('40 °');
+  await expect(page.locator('[data-mesh-viewport]')).toHaveAttribute('data-mesh-posed', 'true');
+  // In the view, the turret's circle has a handle: dragged across, the turret turns.
+  const viewport = page.locator('[data-mesh-viewport]');
+  await expect(viewport).toHaveAttribute('data-mesh-joints', /tourelle:\d+,\d+/);
+  const [hx, hy] = /tourelle:(\d+),(\d+)/.exec((await viewport.getAttribute('data-mesh-joints'))!)!.slice(1).map(Number) as [number, number];
+  const area = (await viewport.boundingBox())!;
+  await page.mouse.move(area.x + hx, area.y + hy);
+  await page.mouse.down();
+  for (const step of [1, 2, 3, 4]) await page.mouse.move(area.x + hx - step * 12, area.y + hy + step * 10);
+  await expect(viewport).toHaveAttribute('data-mesh-joint-drag', 'tourelle');
+  await page.mouse.up();
+  await expect(page.locator('[data-mesh-joint-value="tourelle"]')).not.toHaveText('0 °');
+
   // A new min for the wrist: the slider at 0 reads it.
   const min = page.locator('[data-mesh-field="part-poignet-min"]');
   await min.fill('-30');
