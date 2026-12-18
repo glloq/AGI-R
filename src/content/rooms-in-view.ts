@@ -55,10 +55,11 @@ export function removeTopStorey(whole: FloorPlan): { plan: FloorPlan; storey: nu
   const keep = (item: { readonly storey?: number | undefined }) => of(item) !== top;
   const ducts = whole.ducts.filter(keep);
   const ids = new Set(ducts.map(duct => duct.id));
-  const { storeys: labels = [], hatches = [], ...rest } = whole;
+  const { storeys: labels = [], hatches = [], lifts = [], ...rest } = whole;
   const plan = floorPlanSchema.parse({
     ...rest, ...(count > 2 ? { storeys: labels.slice(0, -1) } : {}),
     ...(hatches.some(item => item.storey !== top) ? { hatches: hatches.filter(item => item.storey !== top) } : {}),
+    ...(lifts.some(item => item.storey !== top) ? { lifts: lifts.filter(item => item.storey !== top) } : {}),
     rooms: whole.rooms.filter(keep), pillars: whole.pillars.filter(keep), lamps: whole.lamps.filter(keep), partitions: whole.partitions.filter(keep),
     ducts, doors: whole.doors.filter(keep), portals: whole.portals.filter(portal => ids.has(portal.from) && ids.has(portal.to)),
     // Stairs of the storey under it led up to it.

@@ -1,12 +1,12 @@
 // LUMIERE-1b (notes 23, 28, 29 de greg) : l'outil « Lampes » d'Architecture, avec ses deux tracés lumineux.
 import { expect, test } from '@playwright/test';
-import { fixtureRoom, openTestRoom } from './helpers';
+import { fixtureRoom, openTestRoom, openTool } from './helpers';
 
 test('« Lampes » : les lampes de la salle, un spot ajouté, veilleuses et bandeau à un clic', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/lampe'), { atelier: 'construire' });
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
-  await left.locator('[data-tool-tile="light"]').click();
+  await openTool(left, 'light');
   const side = left.locator('[data-equipment-side]');
   await expect(side.locator('[data-equipment-model]')).toHaveCount(4);
   const title = side.locator('[data-equipment-title]');

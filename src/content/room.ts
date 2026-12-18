@@ -996,6 +996,17 @@ export const floorPlanSchema = z.strictObject({
     width: z._default(num(0.6, 2), 0.9), depth: z._default(num(0.6, 2), 0.9),
     after: z.optional(num(0.2, 10)), back: z.optional(num(1, 60)), on: z.optional(id),
   })).check(z.maxLength(8))),
+  /**
+   * Lifts between two storeys (lot PIECES-8, greg 2026-12-18), optional, no migration: a platform
+   * on the floor of the storey under `storey` (1 or 2), centred on (x, z), that travels up through
+   * the cut slabs to the floor of `storey`: by itself (`cycle`, waiting `dwell` seconds at each
+   * floor) or while R-01 stands on it (`auto`).
+   */
+  lifts: z.optional(z.array(z.strictObject({
+    id, storey: z.int().check(z.minimum(1), z.maximum(2)), x: coordinate, z: coordinate,
+    width: z._default(num(0.8, 2), 1.2), depth: z._default(num(0.8, 2), 1.2),
+    mode: z.optional(z.enum(['cycle', 'auto'])), dwell: z.optional(num(0.5, 20)),
+  })).check(z.maxLength(6))),
   stairs: z._default(z.array(z.strictObject({
     id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(1))), x: coordinate, z: coordinate,
     direction: z.enum(['+x', '-x', '+z', '-z']),

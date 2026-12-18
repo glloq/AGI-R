@@ -1,0 +1,65 @@
+// Lot PIECES-8 (greg, 2026-12-18) : ascenseurs entre deux étages, posés depuis l'outil « Pièces ».
+import { describe, expect, it } from 'vitest';
+import { checkFloorPlan, floorPlanRoom, singleRoomPlan } from '../src/content/floor-plan';
+import { nextId } from '../src/content/floor-plan-ops';
+import { addLift, liftProblems } from '../src/content/floor-plan-lifts';
+import { storeyElevation } from '../src/content/floor-plan-storeys';
+import { addStoreyOnTop, removeTopStorey } from '../src/content/rooms-in-view';
+
+const twoStoreys = () => {
+  const up = addStoreyOnTop(singleRoomPlan(6, 5, 2.6));
+  if ('reason' in up) throw new Error(up.reason);
+  return up.plan;
+};
+
+describe('ascenseurs entre étages', () => {
+  it('pose un ascenseur qui monte du rez à l’étage, plateforme et dalles percées', () => {
+    const plan = twoStoreys();
+    const room = plan.rooms[0]!;
+    const made = addLift(plan, 0, room.x + 1, room.z + 1, used => nextId('ascenseur', used));
+    if ('reason' in made) throw new Error(made.reason);
+    expect(made.plan.lifts).toEqual([{ id: 'ascenseur-1', storey: 1, x: room.x + 1, z: room.z + 1, width: 1.2, depth: 1.2 }]);
+    expect(checkFloorPlan(made.plan)).toEqual([]);
+    const built = floorPlanRoom(made.plan, 'salle-test', 'Test');
+    const deck = built.entities.find(entity => entity.id === 'plan-lift-ascenseur-1')!;
+    expect(deck.mechanism).toMatchObject({ type: 'elevator', mode: 'cycle', travel: storeyElevation(made.plan, 1) });
+    // Nothing of the upper floor stays over the shaft.
+    const top = storeyElevation(made.plan, 1);
+    const over = built.entities.filter(entity => (entity.structure === 'floor' || entity.structure === 'ceiling') && entity.id !== deck.id
+      && Math.abs(entity.position[1] - top) < 0.4 && Math.abs(entity.position[0] - (room.x + 1)) < entity.size[0] / 2 - 0.1 && Math.abs(entity.position[2] - (room.z + 1)) < entity.size[2] / 2 - 0.1);
+    expect(over).toEqual([]);
+  });
+
+  it('descend depuis le dernier étage, refuse sans étage ou hors pièce, part avec l’étage retiré', () => {
+    const plan = twoStoreys();
+    const room = plan.rooms[0]!;
+    const down = addLift(plan, 1, room.x + 2, room.z + 2, used => nextId('ascenseur', used));
+    expect('plan' in down && down.plan.lifts?.[0]?.storey).toBe(1);
+    expect(addLift(singleRoomPlan(6, 5, 2.6), 0, 1, 1, used => nextId('ascenseur', used))).toHaveProperty('reason');
+    expect(addLift(plan, 0, room.x - 5, room.z, used => nextId('ascenseur', used))).toHaveProperty('reason');
+    if ('reason' in down) throw new Error(down.reason);
+    const removed = removeTopStorey(down.plan);
+    expect('plan' in removed && removed.plan.lifts).toBeUndefined();
+    expect(liftProblems({ ...plan, lifts: [{ id: 'a', storey: 2, x: 0, z: 0, width: 1, depth: 1 }] })[0]).toContain('pas d’étage 2');
+  });
+});
+
+describe('ascenseur entre étages en jeu', () => {
+  it('R-01 posé dessus monte jusqu’au sol de l’étage', async () => {
+    const { World } = await import('../src/runtime/world');
+    const plan = twoStoreys();
+    const room = plan.rooms[0]!;
+    const [x, z] = [room.x + 1, room.z + 1];
+    const made = addLift(plan, 0, x, z, used => nextId('ascenseur', used));
+    if ('reason' in made) throw new Error(made.reason);
+    const built = floorPlanRoom(made.plan, 'salle-test', 'Test');
+    const world = new World({ ...built, spawn: [x, 0.1, z] });
+    const top = storeyElevation(made.plan, 1);
+    let highest = 0;
+    for (let tick = 0; tick < 30 * 14; tick++) {
+      world.step(0, 0, 1 / 30);
+      highest = Math.max(highest, world.player[1]);
+    }
+    expect(highest).toBeGreaterThan(top - 0.1);
+  });
+});

@@ -2,7 +2,7 @@
 // de « Tracés » — modèles ajoutés comme au catalogue, liste de la salle avec leurs liens, « ⚡ »
 // ouvre « Orchestrer » sur ce qui déclenche le haut-parleur.
 import { expect, test } from '@playwright/test';
-import { fixtureRoom, openTestRoom } from './helpers';
+import { fixtureRoom, openTestRoom, openTool } from './helpers';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -12,7 +12,7 @@ test('rail : haut-parleurs et caméras de la salle, ajout d’un modèle, « Orc
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
-  await left.getByRole('button', { name: 'Haut-parleurs', exact: true }).click();
+  await openTool(left, 'Haut-parleurs');
   await expect(left.locator('[data-route-family]')).toHaveText('Haut-parleurs');
   await expect(left.locator('.route-free')).toBeHidden();
   const side = left.locator('[data-equipment-side]');
@@ -34,17 +34,17 @@ test('rail : haut-parleurs et caméras de la salle, ajout d’un modèle, « Orc
   await expect(view).toHaveAttribute('data-edit-selection', 'welcome');
 
   // Cameras: their ties to the logic.
-  await left.getByRole('button', { name: 'Caméras', exact: true }).click();
+  await openTool(left, 'Caméras');
   await expect(left.locator('[data-route-family]')).toHaveText('Caméras');
   await expect(side.locator('[data-equipment-item="camera-corridor-1-camera"]')).toContainText('Relié : 2 fils');
 
   // Back to a route tool: the routes again.
-  await left.locator('[data-route-tool="pipe"]').click();
+  await openTool(page.locator('[data-panel="left"]'), 'pipe');
   await expect(side).toBeHidden();
   await expect(left.locator('[data-route-free]').first()).toBeVisible();
 
   // ⚡ on a speaker: « Orchestrer », a new reaction that commands it.
-  await left.getByRole('button', { name: 'Haut-parleurs', exact: true }).click();
+  await openTool(left, 'Haut-parleurs');
   await side.locator('[data-equipment-automate="welcome"]').click();
   await expect(page.locator('[data-rx-card] [data-key="label"]')).toHaveValue(/Commander/);
 });
@@ -54,7 +54,7 @@ test('rail : objets et socles de la salle dans « Actionneurs », chacun avec sa
   await openTestRoom(page, fixtureRoom('salles/inventory'), { atelier: 'construire' });
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
-  await left.getByRole('button', { name: 'Actionneurs', exact: true }).click();
+  await openTool(left, 'Actionneurs');
   await expect(left.locator('[data-route-family]')).toHaveText('Actionneurs');
   const side = left.locator('[data-equipment-side]');
   await expect(side.locator('[data-equipment-item="inventory-1-amber"] [data-equipment-pair]')).toHaveText(/^Se pose dans « .+ »$/);
@@ -76,7 +76,7 @@ test('rail : affiches et papiers, une affiche à titre ajoutée, les indices sig
   await openTestRoom(page, fixtureRoom('salles/haut-parleurs'), { atelier: 'construire' });
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
-  await left.getByRole('button', { name: 'Affiches et papiers', exact: true }).click();
+  await openTool(left, 'Affiches et papiers');
   const side = left.locator('[data-equipment-side]');
   await expect(side.locator('[data-equipment-item="printer-code-1-sheet"]')).toContainText('CODE · 2718');
   await expect(side.locator('[data-equipment-item="printer-code-1-sheet"] [data-equipment-tags]')).toHaveText('Indice');
@@ -102,7 +102,7 @@ test('rail : écrans plats, un écran à texte ajouté (CO-2, EC-1)', async ({ p
   await openTestRoom(page, fixtureRoom('salles/haut-parleurs'), { atelier: 'construire' });
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
-  await left.getByRole('button', { name: 'Écrans', exact: true }).click();
+  await openTool(left, 'Écrans');
   await expect(left.locator('[data-route-family]')).toHaveText('Écrans');
   const side = left.locator('[data-equipment-side]');
   // Lot EC-1: flat screens only, no computer, console nor projector; Z-13: the score board among them.
@@ -113,20 +113,22 @@ test('rail : écrans plats, un écran à texte ajouté (CO-2, EC-1)', async ({ p
   await expect(side.locator('[data-equipment-item]')).toHaveCount(before + 1);
   await expect(side.locator('[data-equipment-item]').last()).toContainText('SYSTÈME PRÊT');
   // Not a poster: the posters' list does not count it.
-  await left.getByRole('button', { name: 'Affiches et papiers', exact: true }).click();
+  await openTool(left, 'Affiches et papiers');
   await expect(side.locator('[data-equipment-item]', { hasText: 'SYSTÈME PRÊT' })).toHaveCount(0);
 });
 
-test('rail : industrie et plateformes, un convoyeur et un ascenseur ajoutés (CO-5, CO-4)', async ({ page }) => {
+test('rail : industrie et escaliers, un convoyeur et un ascenseur ajoutés (CO-5, CO-4, OUTILS-2)', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await openTestRoom(page, fixtureRoom('salles/haut-parleurs'), { atelier: 'construire' });
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
   const side = left.locator('[data-equipment-side]');
-  await left.getByRole('button', { name: 'Industrie', exact: true }).click();
+  await openTool(left, 'Industrie');
   await side.locator('[data-equipment-model="conveyor"]').click();
   await expect(side.locator('[data-equipment-item]').last()).toContainText('0,6 m/s selon x');
-  await left.getByRole('button', { name: 'Plateformes', exact: true }).click();
+  // OUTILS-2 (greg 2026-12-18): the lifts in Architecture › « Escaliers et ascenseurs ».
+  await openTool(left, 'Escaliers et ascenseurs');
+  await expect(left.locator('[data-tool-family="architecture"]')).toHaveAttribute('aria-pressed', 'true');
   await side.locator('[data-equipment-model="lift"]').click();
   await expect(side.locator('[data-equipment-item]').last()).toContainText('Monte de 0,8 m');
 });
@@ -137,9 +139,9 @@ test('Électrique : prises et boîtiers en décor mural, ajoutés au centre de l
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
   const decor = left.locator('[data-route-decor-box]');
-  await left.locator('[data-tool-tile="pipe"]').click();
+  await openTool(left, 'pipe');
   await expect(decor).toBeHidden();
-  await left.locator('[data-route-tool="cable"]').click();
+  await openTool(page.locator('[data-panel="left"]'), 'cable');
   await expect(decor).toBeVisible();
   await expect(decor.locator('[data-route-decor]')).toHaveCount(5);
   await page.keyboard.press('Escape');
