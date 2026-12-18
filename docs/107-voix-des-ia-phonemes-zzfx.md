@@ -10,7 +10,7 @@ et les autres IA **plus tard**. Rien n'est branché sur ZIA aujourd'hui.
 | --- | --- | --- |
 | Compositeur COMPOUI (catalogue, pistes, inspecteur ZzFX, Parlé, syllabes) | `src/apps/sound-editor/` | Lab → Sons, à la demande |
 | 36 cibles « Parlé · expérimental » du Lab (une couche ZzFX chacune) | `src/apps/sound-editor/catalogue/speech.ts` | Lab seulement |
-| **Réglages retenus** : 36 phonèmes en couches ZzFX + 5 profils de voix | `src/content/voix/phonemes-fr.json` et `phonemes-fr.ts` | personne (0 octet dans le jeu) |
+| **Réglages retenus** : 36 phonèmes en couches ZzFX + 5 profils de voix | `src/content/voix/phonemes-fr.json` et `phonemes-fr.ts`, rendu `src/audio/phonemes.ts` | personne (0 octet dans le jeu) |
 | Générateur de ce fichier | `tools/compoui/exporter-voix.mjs` | à la main, et vérifié par `tests/voix-phonemes.test.ts` |
 | Essais d'écoute V2, V3, testeurs 01 à 09, planches | `tools/compoui/` (README, V2.md, V3.md, `archives-voix/`) | hors ligne |
 
@@ -21,7 +21,7 @@ alors `node --experimental-strip-types tools/compoui/exporter-voix.mjs`.
 
 Format d'un phonème : `id` (graphie française : `u` = /y/, `ou` = /u/, `zh` = J, `k` = C dur),
 `ipa`, `example`, `family`, `seed`, et `layers` = liste de `[départ en ms, 21 réglages ZzFX]`.
-`phonemeSamples()` mélange les couches comme le testeur, avant les réglages de voix.
+`phonemeSamples()` (`src/audio/phonemes.ts`) mélange les couches comme le testeur, avant les réglages de voix.
 
 ## Les cinq profils essayés
 

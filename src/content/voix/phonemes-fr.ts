@@ -1,11 +1,11 @@
 import data from './phonemes-fr.json';
-import { ZZFX_RATE, zzfxSamples } from '../../audio/zzfx';
 
 /**
  * Voix des IA (SONS-5, 2026-12-18) : les 36 phonèmes français en ZzFX retenus sur la branche COMPOUI
  * (dernier testeur `tools/compoui/archives-voix/testeurs/09-debit-rapide`), et les cinq profils de voix
  * essayés. Rangé pour une future voix de ZIA et des autres IA : rien dans le jeu ni dans le Lab
- * n'importe ce module aujourd'hui, il ne pèse donc rien. `phonemes-fr.json` est régénéré par
+ * n'importe ce module aujourd'hui, il ne pèse donc rien. Le rendu en échantillons est dans `audio/phonemes.ts`.
+ * `phonemes-fr.json` est régénéré par
  * `node --experimental-strip-types tools/compoui/exporter-voix.mjs` (voir docs/107).
  */
 
@@ -47,13 +47,4 @@ export const VOICE_PROFILES: Readonly<Record<string, VoiceProfile>> = data.voice
 
 export function phoneme(id: string): Phoneme | undefined {
   return PHONEMES_FR.find(entry => entry.id === id);
-}
-
-/** Le son d'un phonème, couches mélangées (22 050 Hz), tel que le testeur l'entend avant ses réglages de voix. */
-export function phonemeSamples(entry: Phoneme): Float32Array {
-  const at = (ms: number) => Math.round(ZZFX_RATE * ms / 1000);
-  const parts = entry.layers.map(([offset, params]) => [at(offset), zzfxSamples(params, entry.seed)] as const);
-  const out = new Float32Array(Math.max(...parts.map(([start, samples]) => start + samples.length)));
-  for (const [start, samples] of parts) samples.forEach((value, index) => { out[start + index]! += value; });
-  return out;
 }

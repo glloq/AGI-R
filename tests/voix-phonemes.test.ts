@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
-import { PHONEMES_FR, VOICE_PROFILES, phoneme, phonemeSamples } from '../src/content/voix/phonemes-fr';
+import { PHONEMES_FR, VOICE_PROFILES, phoneme } from '../src/content/voix/phonemes-fr';
+import { phonemeSamples } from '../src/audio/phonemes';
 import { speech } from '../src/apps/sound-editor/catalogue/speech';
 
 describe('voix des IA : 36 phonèmes ZzFX rangés depuis COMPOUI (SONS-5)', () => {
