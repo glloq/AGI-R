@@ -37,6 +37,7 @@ test('Meshs : Différence, Intersection en gardant l’outil, refus d’un seul 
   await expect(x).toHaveValue('0.25');
 
   // The box chosen last with Maj: it is the one kept (active), the cylinder is the tool.
+  await showMeshControl(page, nodes.first().locator('.mesh-tree-name'));
   await nodes.first().locator('.mesh-tree-name').click({ modifiers: ['Shift'] });
   await press(page, difference);
   await expect(message).toContainText('Différence');
@@ -52,7 +53,9 @@ test('Meshs : Différence, Intersection en gardant l’outil, refus d’un seul 
   await expect(status).toHaveAttribute('data-triangles', String(both));
 
   // « Garder l'outil »: the intersection leaves the cylinder in place.
+  await showMeshControl(page, nodes.last().locator('.mesh-tree-name'));
   await nodes.last().locator('.mesh-tree-name').click();
+  await showMeshControl(page, nodes.first().locator('.mesh-tree-name'));
   await nodes.first().locator('.mesh-tree-name').click({ modifiers: ['Shift'] });
   const keep = page.locator('[data-mesh-boolean-keep]');
   await press(page, keep);

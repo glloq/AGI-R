@@ -30,6 +30,7 @@ test('accueil : créer un assemblage, modifier une pièce dans son onglet, la re
 
   // ✎ on the cylinder: the piece alone in a tab of its own.
   const cylinder = page.locator('[data-mesh-node]').nth(1);
+  await showMeshControl(page, cylinder.locator('[data-mesh-edit-piece]'));
   await cylinder.locator('[data-mesh-edit-piece]').click();
   await expect(tabs(page)).toHaveCount(2);
   await expect(page.locator('[data-mesh-title]')).toContainText('Nouvel assemblage › ');

@@ -93,11 +93,13 @@ test('Meshs : créer, modeler, peindre, enregistrer, publier, réutiliser dans l
   // « Mes créations »: an independent copy, then its removal (confirmed, never silent).
   await page.locator('[data-mesh-left-tab="library"]').click();
   const mine = page.locator('[data-mesh-section="mine"] [data-mesh-asset]');
+  await showMeshControl(page, mine.first().locator('.mesh-menu summary'));
   await mine.first().locator('.mesh-menu summary').click();
   await mine.first().locator('[data-mesh-copy-asset]').click();
   await expect(mine).toHaveCount(2);
   await expect(message(page)).toContainText('Caisse e2e copie');
   const copy = mine.filter({ hasText: 'Caisse e2e copie' });
+  await showMeshControl(page, copy.locator('.mesh-menu summary'));
   await copy.locator('.mesh-menu summary').click();
   await copy.locator('[data-mesh-delete-asset]').click();
   // The atelier's own box (docs/59 § 3.2), not the browser's.
