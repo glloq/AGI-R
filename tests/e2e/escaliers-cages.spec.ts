@@ -100,3 +100,35 @@ test('Pièces : angles et lignes au sol de l’étage, accroche, mur fantôme pe
   await expect(view).toHaveAttribute('data-room-wall-preview', '');
   await expect(view).toHaveAttribute('data-room-boxes', /hall -3 0 (6\.[6-9]\d*|7(\.[0-4]\d*)?) 6/);
 });
+
+test('Pièces : hauteur d’étage fixe, une grande pièce traverse l’étage du dessus (PIECES-19)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 120_000);
+  await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('tab', { name: 'Outils' }).click();
+  await openTool(left, 'rooms');
+  const side = left.locator('[data-room-side]');
+  // A storey over the technical room only.
+  await side.locator('[data-room-item="local"]').click();
+  await side.locator('[data-room-storey-add]').click();
+  await side.locator('[data-room-storey-pick="0"]').click();
+  const field = side.locator('[data-room-storey-height]');
+  await expect(field).toHaveAttribute('placeholder', 'auto (2,6)');
+  await field.fill('2.6');
+  await field.press('Enter');
+  await expect(side.locator('[data-room-message]')).toContainText('Hauteur de l’étage : 2,6 m');
+  // The hall at 5 m: it goes up through « Étage 1 », nothing over it.
+  await side.locator('[data-room-item="hall"]').click();
+  await side.locator('[data-room-height-value]').fill('5');
+  await side.locator('[data-room-height-value]').press('Enter');
+  await expect(view).toHaveAttribute('data-room-heights', /hall 5 0/);
+  await expect(side.locator('[data-room-size]')).toContainText('elle traverse');
+  // The technical room has a room over it: refused, and why.
+  await side.locator('[data-room-item="local"]').click();
+  await side.locator('[data-room-height-value]').fill('5');
+  await side.locator('[data-room-height-value]').press('Enter');
+  await expect(side.locator('[data-room-message]')).toContainText('traverse');
+  await expect(view).toHaveAttribute('data-room-heights', /local 2\.6 0/);
+  await page.screenshot({ path: test.info().outputPath('hauteur-etage.png') });
+});

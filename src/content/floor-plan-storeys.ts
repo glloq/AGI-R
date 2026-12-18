@@ -34,12 +34,19 @@ export function storeyLabel(plan: Pick<FloorPlan, 'storeys'>, storey: number) {
  */
 export function storeyElevation(plan: Pick<FloorPlan, 'height' | 'rooms'> & Partial<Pick<FloorPlan, 'storeys'>>, storey: number): number {
   let elevation = 0;
-  for (let below = 0; below < storey; below++) {
-    const rooms = plan.rooms.filter(room => storeyOf(room) === below);
-    const tallest = Math.max(plan.height, ...rooms.map(room => (room.height ?? plan.height) + (room.raise ?? 0)));
-    elevation += tallest + SLAB + GAP;
-  }
+  for (let below = 0; below < storey; below++) elevation += storeyHeight(plan, below) + SLAB + GAP;
   return round(elevation);
+}
+
+/**
+ * Height of a storey, floor to ceiling (PIECES-19): the one the author fixed, else its tallest room
+ * (raised floor included). The storey above stands on it.
+ */
+export function storeyHeight(plan: Pick<FloorPlan, 'height' | 'rooms'> & Partial<Pick<FloorPlan, 'storeys'>>, storey: number): number {
+  const fixed = plan.storeys?.[storey]?.height;
+  if (fixed !== undefined) return fixed;
+  const rooms = plan.rooms.filter(room => storeyOf(room) === storey);
+  return Math.max(plan.height, ...rooms.map(room => (room.height ?? plan.height) + (room.raise ?? 0)));
 }
 
 /** The plan of one storey: its own rooms, walls, pillars, lamps, openings, ducts, and the teleports between its ducts. */

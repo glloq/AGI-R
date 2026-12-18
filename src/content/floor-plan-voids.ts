@@ -1,5 +1,5 @@
 import { roomRects } from './floor-plan-data';
-import { cutSlabs, storeyElevation, storeyLabel } from './floor-plan-storeys';
+import { cutSlabs, storeyElevation, storeyHeight, storeyLabel } from './floor-plan-storeys';
 import { subtractAll, type Rect } from './plan-rects';
 import type { Entity, FloorPlan } from './room';
 
@@ -151,4 +151,47 @@ export function addWell(plan: FloorPlan, storey: number, x: number, z: number, i
     if (size === 0.8) return { reason: wellProblem(next, well)! };
   }
   return { reason: 'Trémie refusée ici.' };
+}
+
+/**
+ * Rooms taller than their storey (PIECES-19, greg 2026-12-18: « gérer la hauteur des pièces d'un étage,
+ * des pièces plus grandes ou plus petites sur un même étage »). A storey of a fixed height keeps the
+ * storey above where it is; a room taller than it goes up through the storeys above: built as itself up
+ * to its storey's height, then as open rooms (no floor, PIECES-14) of the same footprint on each storey
+ * it crosses, up to its own ceiling. Nothing may stand over it there.
+ */
+function tallRoomPieces(plan: FloorPlan, room: PlanRoom): { storey: number; height: number }[] {
+  const storey = storeyOf(room);
+  const count = plan.storeys?.length ?? 1;
+  const top = storeyElevation(plan, storey) + (room.raise ?? 0) + (room.height ?? plan.height);
+  const pieces: { storey: number; height: number }[] = [];
+  for (let above = storey + 1; above < count && top > storeyElevation(plan, above) + 0.05; above++) {
+    const floor = storeyElevation(plan, above);
+    pieces.push({ storey: above, height: round(Math.max(0.3, Math.min(top - floor, storeyHeight(plan, above)))) });
+  }
+  return pieces;
+}
+
+/** What stands over a room taller than its storey (French, for the author). */
+export function tallRoomProblems(plan: FloorPlan): string[] {
+  return plan.rooms.flatMap(room => tallRoomPieces(plan, room).flatMap(piece => {
+    const over = roomsUnder(plan, piece.storey, roomRects(room)[0]!).concat(...roomRects(room).slice(1).map(rect => roomsUnder(plan, piece.storey, rect)));
+    const first = over[0];
+    return first ? [`Pièce « ${room.label} » : plus haute que ${storeyLabel(plan, storeyOf(room))} (${String(storeyHeight(plan, storeyOf(room))).replace('.', ',')} m), elle traverse ${storeyLabel(plan, piece.storey)}, où « ${first.label} » est au-dessus d’elle ; baissez-la, montez la hauteur de l’étage ou déplacez « ${first.label} ».`] : [];
+  }));
+}
+
+/** The plan as built (PIECES-19): each room taller than its storey cut at it, open rooms above for the rest. */
+export function withTallRooms(plan: FloorPlan): FloorPlan {
+  if ((plan.storeys?.length ?? 1) < 2 || !plan.storeys?.some(item => item.height !== undefined)) return plan;
+  const added: PlanRoom[] = [];
+  const rooms = plan.rooms.map(room => {
+    const pieces = tallRoomPieces(plan, room);
+    if (!pieces.length) return room;
+    const { raise: _raise, ...rest } = room;
+    void _raise;
+    pieces.forEach((piece, index) => added.push({ ...rest, id: `${room.id}-haut-${index + 1}`, storey: piece.storey, height: piece.height, open: true, lights: index === pieces.length - 1 ? room.lights : false } as PlanRoom));
+    return { ...room, height: round(storeyHeight(plan, storeyOf(room)) - (room.raise ?? 0)) };
+  });
+  return added.length ? { ...plan, rooms: [...rooms, ...added] } : plan;
 }
