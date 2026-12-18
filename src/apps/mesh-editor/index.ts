@@ -105,7 +105,8 @@ export function mountMeshEditor(lab: MeshEditorHost) {
   const modeButtons = meshModes.map(mode => {
     const control = button(mode.label, () => setMode(mode.id), `${mode.hint} (${mode.key})`, { meshMode: mode.id });
     control.setAttribute('aria-pressed', 'false');
-    if (mode.id === 'textures') control.classList.add('mesh-mode-off');
+    // Not available in this version (lot M08): hidden rather than greyed (docs/103, MESHS-2).
+    if (mode.id === 'textures') control.hidden = true;
     return control;
   });
   // The kind of the edited asset first (piece, assembly, mechanism: docs/59 § 4.2).

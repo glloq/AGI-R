@@ -823,6 +823,21 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     },
   });
 
+  /** The sound budget of the level, one line per measure: the right column with nothing chosen. */
+  function budgetSummary(room: Room) {
+    const budget = soundBudget(room);
+    const box = el('div', { className: 'sound-budget-summary' },
+      el('p', { className: 'sound-source-type' }, 'Sons du niveau'),
+      ...budget.lines.map(line => {
+        const row = el('div', { className: 'sound-budget-row', title: line.detail }, el('span', {}, line.label), el('strong', {}, line.text));
+        row.dataset.soundBudgetRow = line.id;
+        if (line.state === 'near' || line.state === 'over') row.dataset.state = line.state;
+        return row;
+      }));
+    box.dataset.soundBudgetSummary = '';
+    return box;
+  }
+
   /** « Diagnostic » (A8): what the sounds cost, what to look at, and « Optimiser le niveau ». */
   const diagnostic = el('div', { className: 'sound-diagnostic' });
   // SONS-2 (greg's note 67): not a workspace, a panel opened from the bar above the plan.
@@ -1377,6 +1392,8 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       eventActions.hidden = robot;
       if (!active) eventActions.textContent = 'Choisissez une source sur le plan ou dans l’arbre pour régler ses sons.';
       inspector.replaceChildren();
+      // Nothing chosen: the column says what the level's sounds cost (SONS-5, docs/103).
+      if (!active && !robot) inspector.append(budgetSummary(room));
       if (robot) {
         for (const event of Object.keys(ACTION_SOUNDS)) inspector.append(actionSoundRow(room, event as ActionSound, keyed));
         // The rolling of its tracks and the knock of what it meets follow the floor and the obstacle.
