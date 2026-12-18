@@ -855,6 +855,8 @@ export const floorPlanSchema = z.strictObject({
      * ceiling under it cut too; rooms stacked open make one volume over several storeys.
      */
     open: z.optional(z.literal(true)),
+    /** The stair core it belongs to (lot ESC-1): one of its rooms, a storey each. */
+    core: z.optional(id),
     /**
      * Ceiling lighting of the room by preset (lot MS-3, optional field: no new version, docs/78), in place of `lights`:
      * `none`, ceiling fittings (`ceiling`), hanging lamps (`pendant`) or the whole ceiling as a
@@ -1026,11 +1028,15 @@ export const floorPlanSchema = z.strictObject({
     id, storey: z.int().check(z.minimum(1), z.maximum(MAX_STOREY)), x: coordinate, z: coordinate,
     width: z._default(num(0.8, 2), 1.2), depth: z._default(num(0.8, 2), 1.2),
     mode: z.optional(z.enum(['cycle', 'auto'])), dwell: z.optional(num(0.5, 20)),
-  })).check(z.maxLength(6))),
+    /** The storey it starts from (lot ESC-1, optional): absent, the one under `storey`; lower, it rises through several. */
+    from: z.optional(z.int().check(z.minimum(0), z.maximum(MAX_STOREY - 1))),
+    /** The stair core it belongs to (lot ESC-1). */
+    core: z.optional(id),
+  })).check(z.maxLength(12))),
   stairs: z._default(z.array(z.strictObject({
     id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(MAX_STOREY - 1))), x: coordinate, z: coordinate,
     direction: z.enum(['+x', '-x', '+z', '-z']),
-    width: z._default(num(0.8, 2), 1),
+    width: z._default(num(0.8, 4), 1),
     /**
      * Steps (v87, lot ES-2, greg 2026-12-10): `human` (17 cm, only the humanoid climbs them; a
      * human slope, shorter) or `robot` (6 cm, every mode). Absent: robot, as before.
@@ -1055,7 +1061,14 @@ export const floorPlanSchema = z.strictObject({
     sides: z.optional(z.tuple([z.enum(['auto', 'none', 'rail', 'wall']), z.enum(['auto', 'none', 'rail', 'wall'])])),
     closet: z.optional(z.literal(true)),
     camera: z.optional(z.literal(false)),
-  })).check(z.maxLength(4)), []),
+    /**
+     * A stairwell for people (lot ESC-1, greg 2026-12-18, optional): `spiral` or `switchback` with
+     * human steps (17 cm) and a 1 m lane, in place of the tank's steps and its 60 cm lane.
+     */
+    climber: z.optional(z.literal('human')),
+    /** The stair core it belongs to (lot ESC-1): the tool « Escaliers et ascenseurs » sets and removes them together. */
+    core: z.optional(id),
+  })).check(z.maxLength(24)), []),
   /** Light of the whole level: ambient level, and whether the generated lights cast shadows. */
   ambience: z.optional(z.strictObject({ level: z._default(num(0, 2), 0.9), shadows: z._default(z.boolean(), false) })),
   /**

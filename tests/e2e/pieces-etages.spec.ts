@@ -2,7 +2,7 @@
 // de chaque pièce ; du mal pour créer une map avec plusieurs pièces au même niveau ») : tout depuis
 // l'outil « Pièces » de la vue 3D, sans ouvrir le plan 2D.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { fixtureRoom, openTestRoom } from './helpers';
+import { fixtureRoom, openTestRoom, openTool } from './helpers';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -58,7 +58,8 @@ test('Pièces : pièce collée reliée par un passage, hauteur libre, étage ajo
   await expect(view).toHaveAttribute('data-room-storey', '1');
   await expect(side.locator('[data-room-item]')).toHaveCount(1);
   await expect(view).toHaveAttribute('data-room-boxes', /-3 0 6 6/);
-  // Stairs now possible from the ground floor.
+  // Stairs now possible from the ground floor (CONSTRUIRE-4: in « Escaliers et ascenseurs »).
+  await openTool(left, 'stairs');
   await side.locator('[data-room-storey-pick="0"]').click();
   await side.locator('[data-room-mode="stairs"]').click();
   const [[sx, sy]] = await screen(view, [[-2.5, 0, 1.5]]) as [[number, number]];
@@ -72,6 +73,7 @@ test('Pièces : pièce collée reliée par un passage, hauteur libre, étage ajo
   await expect(view).toHaveAttribute('data-room-stairs', '');
 
   // Free height: 3.4 m typed for the new room only.
+  await openTool(left, 'rooms');
   await side.locator('[data-room-mode="pick"]').click();
   await side.locator(`[data-room-item="${made}"]`).click();
   await side.locator('[data-room-height-value]').fill('3.4');
@@ -97,7 +99,8 @@ test('Pièces : escalier posé, choisi, réglé, glissé et supprimé dans la vu
   await side.locator('[data-room-storey-add]').click();
   await side.locator('[data-room-storey-pick="0"]').click();
 
-  // Human stairs laid and chosen.
+  // Human stairs laid and chosen (CONSTRUIRE-4: in « Escaliers et ascenseurs »).
+  await openTool(left, 'stairs');
   await side.locator('[data-room-mode="stairs"]').click();
   await expect(side.locator('[data-room-stairs-new]')).toBeVisible();
   const [[sx, sy]] = await screen(view, [[-2.5, 0, 1.5]]) as [[number, number]];
@@ -132,6 +135,7 @@ test('Pièces : escalier posé, choisi, réglé, glissé et supprimé dans la vu
   await expect(panel).toBeHidden();
 
   // An interior wall drawn, chosen by a click, then removed.
+  await openTool(left, 'rooms');
   await side.locator('[data-room-mode="partition"]').click();
   const [p, q] = await screen(view, [[1, 0, 2], [1, 0, 4.5]]) as [[number, number], [number, number]];
   await drag(page, p, q);

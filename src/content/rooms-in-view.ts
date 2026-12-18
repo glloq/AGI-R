@@ -3,6 +3,7 @@ import { interpretStroke, mergeRooms, nextId, roomOfRects } from './floor-plan-o
 import { storeyCount, storeyLabel, storeyPlan } from './floor-plan-storeys';
 import { intersection, type Rect } from './plan-rects';
 import { floorPlanSchema, MAX_STOREY, type FloorPlan } from './room';
+import { outlineSides } from './floor-plan-voids';
 
 /*
  * The rooms shaped in the 3D view (outil « Pièces », lots PIECES-4 to PIECES-6, greg 2026-12-18:
@@ -56,11 +57,12 @@ export function removeTopStorey(whole: FloorPlan): { plan: FloorPlan; storey: nu
   const keep = (item: { readonly storey?: number | undefined }) => of(item) !== top;
   const ducts = whole.ducts.filter(keep);
   const ids = new Set(ducts.map(duct => duct.id));
-  const { storeys: labels = [], hatches = [], lifts = [], ...rest } = whole;
+  const { storeys: labels = [], hatches = [], lifts = [], wells = [], ...rest } = whole;
   const plan = floorPlanSchema.parse({
     ...rest, ...(count > 2 ? { storeys: labels.slice(0, -1) } : {}),
     ...(hatches.some(item => item.storey !== top) ? { hatches: hatches.filter(item => item.storey !== top) } : {}),
     ...(lifts.some(item => item.storey !== top) ? { lifts: lifts.filter(item => item.storey !== top) } : {}),
+    ...(wells.some(item => item.storey !== top) ? { wells: wells.filter(item => item.storey !== top) } : {}),
     rooms: whole.rooms.filter(keep), pillars: whole.pillars.filter(keep), lamps: whole.lamps.filter(keep), partitions: whole.partitions.filter(keep),
     ducts, doors: whole.doors.filter(keep), portals: whole.portals.filter(portal => ids.has(portal.from) && ids.has(portal.to)),
     // Stairs of the storey under it led up to it.
@@ -217,4 +219,48 @@ export function resizeRoom(plan: FloorPlan, roomId: string, size: { width?: numb
   const before = new Set(checkFloorPlan(plan));
   const added = checkFloorPlan(next).find(problem => !before.has(problem));
   return added ? { reason: added } : { plan: next };
+}
+
+/**
+ * The floor outline of a storey's rooms and their corners (PIECES-17, greg 2026-12-18: « faire
+ * apparaître des points et lignes pour le tracé des murs […] afficher les points des angles déjà
+ * dessinés, au niveau du sol »): what the tool draws at the storey's floor, and where a stroke snaps.
+ */
+export function planOutline(plan: FloorPlan): { sides: ReturnType<typeof outlineSides>; corners: Point[] } {
+  const sides = plan.rooms.flatMap(room => outlineSides(roomRects(room)));
+  const corners: Point[] = [];
+  for (const side of sides) {
+    for (const along of [side.from, side.to]) {
+      const point: Point = side.axis === 'x' ? [along, side.line] : [side.line, along];
+      if (!corners.some(other => Math.abs(other[0] - point[0]) < EPS && Math.abs(other[1] - point[1]) < EPS)) corners.push(point);
+    }
+  }
+  return { sides, corners };
+}
+
+/** The corner nearest a point within `reach` (m), if any. */
+export function nearCorner(corners: readonly Point[], point: Point, reach: number): Point | undefined {
+  let best: Point | undefined;
+  let distance = reach;
+  for (const corner of corners) {
+    const gap = Math.hypot(corner[0] - point[0], corner[1] - point[1]);
+    if (gap <= distance) [best, distance] = [corner, gap];
+  }
+  return best;
+}
+
+/**
+ * Where the rooms of a wall go while it is dragged (PIECES-18: « on ne voit pas l'emplacement
+ * final du mur avant de relâcher »): their rectangles once the wall stands on `line`, and whether
+ * the plan takes it.
+ */
+export function wallPreview(plan: FloorPlan, run: WallRun, line: number): { rects: Rect[]; ok: boolean } {
+  const ids = wallRooms(plan, run);
+  const before = new Set(checkFloorPlan(plan));
+  try {
+    const next = moveWall(plan, run, line);
+    return { rects: next.rooms.filter(room => ids.includes(room.id)).flatMap(room => roomRects(room)), ok: checkFloorPlan(next).every(problem => before.has(problem)) };
+  } catch {
+    return { rects: [], ok: false };
+  }
 }

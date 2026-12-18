@@ -372,6 +372,8 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
       trapsOpen = false;
       renderSide();
     }
+    // « Escaliers et ascenseurs » left (another tab): no more drawing of stair cores in the view.
+    if (equipment === 'stairs' && roomTool.open && !roomTool.element.getClientRects().length) roomTool.setOpen(false);
   }).observe(roomTool.element);
   // « Pièges de téléportation » (lot TELEPORT-1).
   const teleportTool = mountTeleportTool(stage, {
@@ -638,7 +640,13 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     // The ducts are set in the 3D view (lot CD-6): the « Plan 2D » in place of the view goes back to 3D.
     if (ductsOpen) host.show3d?.();
     doorTool.setOpen(doorsOpen);
-    roomTool.setOpen(roomsOpen);
+    // « Escaliers et ascenseurs » (CONSTRUIRE-4, ESC-1): the room tool's ways between storeys over the
+    // catalogue's stairs, ramps and lifts laid in a room.
+    const climb = equipment === 'stairs';
+    roomTool.setSection(climb ? 'climb' : 'rooms');
+    if (climb && roomTool.element.nextElementSibling !== equipmentSide.element) equipmentSide.element.before(roomTool.element);
+    roomTool.setOpen(roomsOpen || climb);
+    if (climb) host.show3d?.();
     teleportTool.setOpen(trapsOpen);
     if (trapsOpen) {
       host.show3d?.();
