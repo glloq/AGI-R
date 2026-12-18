@@ -593,3 +593,18 @@ export async function serveCampaignFixture(page: Page) {
     return route.fulfill({ body: readFileSync(`tests/fixtures/campagne-r01/${name}`), contentType: 'application/json' });
   });
 }
+
+/**
+ * AUTO-4e.5 (docs/97): « Automatiser » opens on the graph. A test of the « Réactions » or
+ * « Câblage avancé » views starts on them as before (the view the room calls for), unless it
+ * chose a view itself.
+ */
+export async function automationWithoutGraph(page: Page) {
+  await page.addInitScript(() => {
+    const key = 'agi-r.automation-editor.v1';
+    try {
+      const stored = JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, unknown>;
+      if (!('graph' in stored)) localStorage.setItem(key, JSON.stringify({ ...stored, graph: false }));
+    } catch { /* The default layout. */ }
+  });
+}

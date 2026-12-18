@@ -2,7 +2,10 @@
 // ce qui programme le niveau (réactions, câblage, animations, terminal, mémoires, messages,
 // objectifs), se filtre sur l'objet choisi et ouvre chaque ligne là où elle se modifie.
 import { expect, test, type Page } from '@playwright/test';
-import { fixtureRoom, frameSelection, openTestRoom, selectEntity } from './helpers';
+import { automationWithoutGraph, fixtureRoom, frameSelection, openTestRoom, selectEntity } from './helpers';
+
+// « Automatiser » opens here on « Réactions » or « Câblage » as these tests expect (it opens on « Graphe » otherwise).
+test.beforeEach(({ page }) => automationWithoutGraph(page));
 
 async function openAutomatiser(page: Page, scene: string) {
   await page.setViewportSize({ width: 1440, height: 900 });

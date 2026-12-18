@@ -152,3 +152,14 @@ test('graphe · au clavier : flèches, L pour tirer un fil, F2 ouvre la fiche (A
   await page.keyboard.press('F2');
   await expect(page.locator('.studio-right .auto-reaction-slot')).toBeVisible();
 });
+
+test('l’atelier s’ouvre sur le Graphe, puis sur la dernière vue choisie (AUTO-4e.5)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openTestRoom(page, fixtureRoom('salles/reactions'), { atelier: 'automatiser', start: 'sandbox' });
+  await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
+  await expect(page.locator('[data-auto-view="mixed"]')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('[data-logic-graph]')).toBeVisible();
+  await page.locator('[data-auto-view="reactions"]').click();
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('agi-r.automation-editor.v1') ?? '{}'));
+  expect(stored).toMatchObject({ graph: false, view: 'reactions' });
+});

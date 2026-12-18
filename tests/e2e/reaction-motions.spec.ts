@@ -3,7 +3,10 @@
 // lecture 5 s plus loin, le déplacer et le tourner dans la vue, ◆ Clé — le mouvement est écrit.
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { fixtureRoom, openTestRoom, selectEntity } from './helpers';
+import { automationWithoutGraph, fixtureRoom, openTestRoom, selectEntity } from './helpers';
+
+// « Automatiser » opens here on « Réactions » or « Câblage » as these tests expect (it opens on « Graphe » otherwise).
+test.beforeEach(({ page }) => automationWithoutGraph(page));
 
 const shots = process.env.AGI_R_AUTO_SHOTS;
 async function shot(page: Page, testInfo: { outputPath: (name: string) => string }, name: string) {

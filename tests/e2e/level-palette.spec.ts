@@ -2,7 +2,10 @@
 // du niveau ; un clic colore l'objet (une étape d'historique) ; une palette fixée dans Meshs (v52)
 // remplace les couleurs les plus utilisées.
 import { expect, test } from '@playwright/test';
-import { fixtureRoom, openTestRoom, selectEntity } from './helpers';
+import { automationWithoutGraph, fixtureRoom, openTestRoom, selectEntity } from './helpers';
+
+// « Automatiser » opens here on « Réactions » or « Câblage » as these tests expect (it opens on « Graphe » otherwise).
+test.beforeEach(({ page }) => automationWithoutGraph(page));
 
 test('Construire : la palette du niveau sous la couleur ; un clic colore l’objet ; la palette fixée dans Meshs la remplace', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });

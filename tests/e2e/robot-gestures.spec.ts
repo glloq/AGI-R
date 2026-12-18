@@ -2,7 +2,10 @@
 // sur le robot dès qu'on bouge un curseur), joués par l'action « Geste » d'une animation : dans
 // l'aperçu de l'atelier, puis en jeu.
 import { expect, test } from '@playwright/test';
-import { fixtureRoom, openTestRoom, switchMode } from './helpers';
+import { automationWithoutGraph, fixtureRoom, openTestRoom, switchMode } from './helpers';
+
+// « Automatiser » opens here on « Réactions » or « Câblage » as these tests expect (it opens on « Graphe » otherwise).
+test.beforeEach(({ page }) => automationWithoutGraph(page));
 
 test('Animer : composer un geste de R-01, le voir sur le robot, le jouer dans une animation et en jeu', async ({ page }) => {
   test.setTimeout(120_000);

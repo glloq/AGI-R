@@ -60,7 +60,7 @@ export type AutomationEditor = ReturnType<typeof mountAutomationEditor>;
 /** `view`: « Réactions » (docs/45) or « Câblage avancé » (the graph); absent until the author chose one. */
 type View = 'reactions' | 'wiring' | 'mixed';
 /** `share`: the panel's part of the height for the graph; `rxShare` for « Réactions », where the card needs more. */
-interface Prefs { share: number; rxShare: number; collapsed: boolean; wide: boolean; fit: boolean; all: boolean; big: boolean; zoom: number; view?: Exclude<View, 'mixed'>; left?: 'logic' | 'tree' | 'abilities' }
+interface Prefs { share: number; rxShare: number; collapsed: boolean; wide: boolean; fit: boolean; all: boolean; big: boolean; zoom: number; view?: Exclude<View, 'mixed'>; graph?: boolean; left?: 'logic' | 'tree' | 'abilities' }
 const PREFS_KEY = 'agi-r.automation-editor.v1';
 /** Narrower than this, the dock takes the width under the settings whatever the choice (q. 580). */
 const WIDE_BELOW = 1280;
@@ -140,6 +140,7 @@ function loadPrefs(): Prefs {
     prefs.wide = stored.wide === true;
     if (typeof stored.zoom === 'number' && Number.isFinite(stored.zoom)) prefs.zoom = Math.max(ZOOM.min, Math.min(ZOOM.max, stored.zoom));
     if (stored.view === 'reactions' || stored.view === 'wiring') prefs.view = stored.view;
+    if (stored.graph === false) prefs.graph = false;
     if (stored.left === 'logic' || stored.left === 'tree' || stored.left === 'abilities') prefs.left = stored.left;
   } catch { /* Private browsing or a damaged entry: the default layout. */ }
   return prefs;
@@ -1006,7 +1007,9 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   const mixedRoot = q('[data-auto-mixed]');
   let mixed: ReturnType<typeof mountMixed> | undefined;
   let documentSession = editor.documentSession;
-  let overview = false;
+  // AUTO-4e.5 (docs/97): the atelier opens on the graph, unless the author left it on another view.
+  const opensOnGraph = () => prefs.graph !== false;
+  let overview = opensOnGraph();
   // A right click on an object of the view: what can be programmed with it (docs/62, PM-6).
   mountViewMenu(host, {
     active: () => on && editor.editing,
@@ -1056,7 +1059,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   const history: { mode: View; graph: ReturnType<GraphView['snapshot']> }[] = [];
   let returning = false;
   function resetNavigation() {
-    overview = false;
+    overview = opensOnGraph();
     mixedRoot.replaceChildren();
     mixed = undefined;
     logicIndex.clearTabs();
@@ -1093,7 +1096,10 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
         back.disabled = false;
       }
       overview = next === 'mixed';
-      if (next !== 'mixed') { prefs.view = next; savePrefs(); }
+      // The atelier reopens on the last view chosen: the graph, or this one.
+      prefs.graph = next === 'mixed';
+      if (next !== 'mixed') prefs.view = next;
+      savePrefs();
       if (next !== 'wiring') { setRead(false); stackPanel.close(); closeWhy(); closeMenu(); }
       undockReaction();
       if (next !== 'reactions') reactionsPanel.release();
