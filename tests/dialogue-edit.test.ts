@@ -49,7 +49,7 @@ test('DG-2 : relier, détacher, envoyer, déplacer, renommer, retirer', () => {
   expect(freeId('Été 2', ['ete-2'])).toBe('ete-2-2');
 });
 
-test('DG-2 : renommer un dialogue suit dans Automatiser ; le supprimer retire « Lancer le dialogue »', () => {
+test('DG-2 : renommer un dialogue suit dans Orchestrer ; le supprimer retire « Lancer le dialogue »', () => {
   const room = direct();
   const roux = room.dialogues!.find(item => item.id === 'chat-roux-caisse')!;
   const renamed = withDialogue(room, { ...roux, id: 'roux-caisse' }, roux.id)!;

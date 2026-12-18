@@ -2,7 +2,7 @@
  * The Lab left open while a new version of the site is published (bug of 2026-12-17, docs/status):
  * the ateliers load on first use from files named by their content, and a publication removes the
  * files of the former version. The page then cannot load an atelier it has not opened yet, while
- * the ones already open keep working (« seuls Construire et Automatiser s'ouvrent »). The loads
+ * the ones already open keep working (« seuls Construire et Orchestrer s'ouvrent »). The loads
  * forget such a failure (a later click tries again) and the Lab says why, with a button that
  * reloads the page once the draft of the room is written.
  */

@@ -19,7 +19,7 @@ export function ambienceTrigger(room: Room, source: Entity, storey: number, comm
   const section = el('details', { open: true }, el('summary', {}, 'Déclenchement de l’ambiance'));
   if (room.links.some(link => link.to === source.id && link.input === 'in') ||
     commandedInputs(reactions.filter(reaction => reaction !== existing)).has(`${source.id}/in`)) {
-    info.textContent = 'Ce haut-parleur est déjà piloté. Le déclencheur se règle dans Automatiser.';
+    info.textContent = 'Ce haut-parleur est déjà piloté. Le déclencheur se règle dans Orchestrer.';
     section.append(info);
     return section;
   }

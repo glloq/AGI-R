@@ -16,7 +16,7 @@ import { AFFECTION_CHOICES, omit, type ExchangesHost } from './exchanges';
  * conversation to try them as the player would, her affection and counters kept between lines.
  */
 
-/** The simple conditions offered on an entry (any other one, written in Automatiser, is shown as is). */
+/** The simple conditions offered on an entry (any other one, written in Orchestrer, is shown as is). */
 type ConditionKind = '' | 'aff-min' | 'aff-max' | 'mood' | 'self' | 'family' | 'other';
 function conditionKind(term: Term | undefined, entry: ZiaKeyword): ConditionKind {
   if (!term) return '';
@@ -92,7 +92,7 @@ export function renderKeywords(host: ExchangesHost, panel: HTMLElement, settings
       return undefined;
     };
     const conditions: [string, string][] = [['', 'toujours'], ['aff-min', 'si son affection est au moins'], ['aff-max', 'si son affection est au plus'], ['mood', 'si son humeur est'],
-      ['self', 'si elle a déjà répondu à ceci au moins'], ['family', 'si elle a entendu une famille au moins'], ...(kind === 'other' ? [['other', 'condition écrite dans Automatiser'] as [string, string]] : [])];
+      ['self', 'si elle a déjà répondu à ceci au moins'], ['family', 'si elle a entendu une famille au moins'], ...(kind === 'other' ? [['other', 'condition écrite dans Orchestrer'] as [string, string]] : [])];
     // ZA-7: a follow-up, only right after another keyword answered (« oui » to her question).
     const after = choice([['', 'à tout moment'], ...current.entries.filter(item => item.id !== entry.id).map(item => [item.id, `juste après « ${item.id} »`] as [string, string])], entry.after ?? '', value => {
       const rest = omit(entry, 'after');

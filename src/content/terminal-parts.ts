@@ -143,7 +143,7 @@ export const effectKinds: readonly PartKind[] = [
 ];
 
 const term = (key: string, label: string, group: string, fields: readonly FieldSpec[]) => kind(key, label, group, {}, fields);
-/** The condition terms: those of Automatiser (same evaluation) and those only a terminal knows. */
+/** The condition terms: those of Orchestrer (same evaluation) and those only a terminal knows. */
 export const termKinds: readonly PartKind[] = [
   term('signal-is', 'Objet ou mémoire allumé / éteint', 'Salle', [ref('entity', 'Objet', 'signal-flag'), bool('is', 'État', ['allumé', 'éteint'])]),
   term('signal-compare', 'Valeur d’un objet comparée', 'Salle', [ref('entity', 'Objet', 'signal-number'), choose('compare', 'Comparaison', compareChoices), number('value', 'Nombre', -1e6, 1e6)]),
@@ -233,8 +233,8 @@ export const nodeFieldKinds: Readonly<Record<string, readonly FieldSpec[]>> = {
 
 const emptyWords: Readonly<Record<RefSource, string>> = {
   'signal-flag': 'aucun objet oui / non ni drapeau dans la salle', 'signal-number': 'aucun objet à valeur numérique ni compteur dans la salle',
-  'memory-flag': 'aucun drapeau (mémoires d’Automatiser)', 'memory-counter': 'aucun compteur (mémoires d’Automatiser)', 'memory-steps': 'aucune mémoire à étapes',
-  memory: 'aucune mémoire (Automatiser › Mémoires)', step: 'cette mémoire n’a pas d’étapes', clip: 'aucune animation (atelier « Animer »)',
+  'memory-flag': 'aucun drapeau (mémoires d’Orchestrer)', 'memory-counter': 'aucun compteur (mémoires d’Orchestrer)', 'memory-steps': 'aucune mémoire à étapes',
+  memory: 'aucune mémoire (Orchestrer › Mémoires)', step: 'cette mémoire n’a pas d’étapes', clip: 'aucune animation (atelier « Animer »)',
   var: 'aucune variable (onglet Variables)', 'var-flag': 'aucune variable oui / non', 'var-number': 'aucune variable nombre', 'var-text': 'aucune variable texte',
   command: 'aucune commande', dialogue: 'aucun dialogue', node: 'aucun nœud', hint: 'aucun indice', item: 'aucun objet à prendre dans la salle',
   disk: 'aucune disquette dans la salle', objective: 'aucune étape d’objectif (Réglages niveau › Objectifs)', entity: 'aucun objet dans la salle', choice: 'aucun choix dans les dialogues',
@@ -251,7 +251,7 @@ const isLogic = (type: string) => (logicMechanisms as readonly string[]).include
 
 /**
  * Objects, then memories, then the logic blocks of the wiring (ET, OU, bascule…): a terminal reads
- * them as Automatiser reads them, so a gate built in « Câblage » is reused instead of rewritten.
+ * them as Orchestrer reads them, so a gate built in « Câblage » is reused instead of rewritten.
  */
 function signals(context: PartsContext, kind: 'boolean' | 'number' | undefined): Pair[] {
   const fits = (entity: Parameters<typeof objectSignal>[0]) => (kind ? objectSignal(entity) === kind : objectSignal(entity) !== undefined);

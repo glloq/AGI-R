@@ -24,7 +24,7 @@ describe('recettes du terminal du niveau (docs/48 § 6.6)', () => {
     expect(choices.find(choice => choice.value === 'maint-door|on:in')!.label).toMatch(/^Porte de maintenance : /);
   });
 
-  it('une étape : demande envoyée, réaction d’Automatiser qui agit et confirme, réponse qui attend', () => {
+  it('une étape : demande envoyée, réaction d’Orchestrer qui agit et confirme, réponse qui attend', () => {
     const room = withCommand();
     const index = room.terminals![0]!.commands.length - 1;
     const path = ['commands', index, 'responses', 0];

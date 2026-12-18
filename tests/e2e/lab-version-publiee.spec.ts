@@ -1,4 +1,4 @@
-// Bug de greg (2026-12-17, Firefox) : « par moments, seuls Construire et Automatiser s'ouvrent ».
+// Bug de greg (2026-12-17, Firefox) : « par moments, seuls Construire et Orchestrer s'ouvrent ».
 // Une publication du site pendant que le Lab est ouvert supprime les fichiers de l'ancienne
 // version : un atelier pas encore ouvert ne se chargeait plus, et l'échec restait gardé en
 // silence (le bouton ne répondait plus jamais). Désormais l'échec est oublié (un nouveau clic

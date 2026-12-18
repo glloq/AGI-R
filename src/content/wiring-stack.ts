@@ -3,7 +3,7 @@ import type { AnimationClip, AnimationTrack } from './animation/schema';
 import { ports, type Mechanism, type Room } from './room';
 
 /**
- * A stack of actions of the atelier « Automatiser » (docs/44 § 9, A13): « allumer A, attendre
+ * A stack of actions of the atelier « Orchestrer » (docs/44 § 9, A13): « allumer A, attendre
  * 2 s, ouvrir B, répéter 3 fois ». A stack is a way to *write* a sequence of « Animer », never a
  * second engine: its steps become one clip — a yes/no signal track per input commanded, one
  * track of events for the waits, the sounds and the other animations — and one backstage block

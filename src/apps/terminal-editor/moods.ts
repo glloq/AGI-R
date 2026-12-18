@@ -44,7 +44,7 @@ export function renderMoods(host: ExchangesHost & { open(id: string): void }, pa
   const list = (items: typeof uses.affection) => h('ul', {}, ...items.map(use => h('li', {}, use.id ? button(use.label, () => host.open(use.id!), 'Ouvrir cet échange') : use.label, ` (♥ ${use.by > 0 ? '+' : ''}${use.by})`)));
   const block = h('section', { className: 'zia-affection' },
     h('h3', { textContent: '♥ Affection pour R-01' }),
-    h('p', { textContent: `De 0 à 100, ${ZIA_AFFECTION_START} à la première partie, gardée d’une partie à l’autre. Sous ${ZIA_AFFECTION_TONES.cold}, ses répliques types prennent un ton vexé ; au-dessus de ${ZIA_AFFECTION_TONES.warm}, un ton joyeux (sauf si le message choisit l’humeur). La condition « Affection de ZIA » d’Automatiser la lit.` }),
+    h('p', { textContent: `De 0 à 100, ${ZIA_AFFECTION_START} à la première partie, gardée d’une partie à l’autre. Sous ${ZIA_AFFECTION_TONES.cold}, ses répliques types prennent un ton vexé ; au-dessus de ${ZIA_AFFECTION_TONES.warm}, un ton joyeux (sauf si le message choisit l’humeur). La condition « Affection de ZIA » d’Orchestrer la lit.` }),
     h('h4', { textContent: 'La font monter' }), raise.length ? list(raise) : h('p', { className: 'term-hint', textContent: 'Rien : réglez « ♥ » dans une bulle ou un mot-clé.' }),
     h('h4', { textContent: 'La font baisser' }), lower.length ? list(lower) : h('p', { className: 'term-hint', textContent: 'Rien.' }),
     h('h4', { textContent: 'La lisent' }), uses.reads.length ? h('ul', {}, ...uses.reads.map(use => h('li', {}, button(use.label, () => host.open(use.id), 'Ouvrir cet échange')))) : h('p', { className: 'term-hint', textContent: 'Aucune condition ne la lit encore.' }));

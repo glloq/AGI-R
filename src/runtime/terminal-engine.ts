@@ -58,7 +58,7 @@ export interface TerminalHost {
   /** A `terminal` entity's own output; an AGI-R console's power. */
   output(value: boolean): void;
   power(on: boolean): void;
-  /** Published on the bus and to Automatiser's triggers. */
+  /** Published on the bus and to Orchestrer's triggers. */
   event(event: TerminalEvent, detail?: string): void;
   /** Z-10: ZIA's mood (shared with her messages), its change, and the author's typical replies. Absent: calm, none. */
   ziaMood?(): ZiaMood;
@@ -158,7 +158,7 @@ export interface TerminalView {
   /** The player may type (a command, or the answer of an input node). */
   readonly typing: boolean;
   readonly prompt: string;
-  /** Locked by an effect or an order of Automatiser: nothing typed is interpreted. */
+  /** Locked by an effect or an order of Orchestrer: nothing typed is interpreted. */
   readonly locked: boolean;
   readonly waiting?: 'signal' | 'time' | 'confirmation' | undefined;
   readonly face?: ExpressionId | undefined;
@@ -394,7 +394,7 @@ export class TerminalEngine {
     if ('zone' in term) { const inside = this.host.signal(term.zone) === true; return { value: inside, holds: inside === term.is }; }
     if ('objective' in term) { const done = this.host.objective?.(term.objective) === true; return { value: done, holds: done === term.done }; }
     if ('ziaMood' in term || 'played' in term || 'lastEnding' in term || 'stat' in term || 'ziaAffection' in term || 'ziaHeard' in term) {
-      // Z-10 / Z-11: her mood, the player's history: read as Automatiser reads them.
+      // Z-10 / Z-11: her mood, the player's history: read as Orchestrer reads them.
       const reader = {
         signal: (id: string) => this.host.signal(id), memory: (id: string) => this.host.memory(id),
         declared: (id: string) => this.host.declared(id), clip: (id: string) => this.host.clip(id),
@@ -1242,10 +1242,10 @@ export class TerminalEngine {
     }
   }
 
-  /** An order of Automatiser (docs/47 § 9). */
+  /** An order of Orchestrer (docs/47 § 9). */
   order(op: TerminalOp, target: string | undefined, text: string | undefined, time: number) {
     this.now = time;
-    this.diagnose('event', `ordre d’Automatiser : ${op}${target ? ` ${target}` : ''}`);
+    this.diagnose('event', `ordre d’Orchestrer : ${op}${target ? ` ${target}` : ''}`);
     switch (op) {
       case 'say': case 'append':
         // Said now when the session is open; otherwise in the history for the next visit, with a notice.

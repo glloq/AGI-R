@@ -43,7 +43,7 @@ export function starterCondition(context: PartsContext, key: string, self?: stri
     case 'block': return blankPart(context, kind('block')) as TerminalCondition;
     case 'message': {
       const [message] = knownMessages(context);
-      if (!message) throw new Error('Aucun message dans la salle : envoyez-en un depuis Automatiser ou une commande.');
+      if (!message) throw new Error('Aucun message dans la salle : envoyez-en un depuis Orchestrer ou une commande.');
       return { received: message };
     }
     case 'after': {

@@ -39,7 +39,7 @@ Essai du 2026-12-18 : ouvrir l'atelier directement sur le Graphe casse 13 des 24
 2. ✓ (AUTO-4e.2) **Réglages d’une règle** (durée, seuil, « N fois », « sinon ») dans le volet droit, comme les réactions (AUTO-4b).
 3. ✓ (AUTO-4e.3) **Mémoires, modèles, liens d'état, mouvements** : création depuis le graphe (menu « + Nouveau… » de la barre du graphe ; un mouvement s'enregistre depuis l'action Mouvement d'une fiche, dockée à droite) (bouton « + » ou Capacités) ; la liste de Réactions n'aura alors plus de rôle propre.
 4. ✓ (AUTO-4e.6 : Maj+clic, « Dupliquer avec leurs fils » / Ctrl+D, « Isoler » ; copier/coller passe par Ctrl+C / Ctrl+V de Câblage ou de la vue) **Montages** (sélection multiple, dupliquer avec fils, copier/coller, isoler) et ✓ (AUTO-4e.4) **graphe au clavier** (flèches de nœud en nœud, L puis L ou Entrée sur la cible pour tirer un fil, F2 ouvre la fiche, Échap annule).
-5. ✓ (AUTO-4e.5, 1re moitié) Ouvrir l'atelier sur le Graphe (puis sur la dernière vue choisie, `graph` dans les préférences) ; les tests des anciennes vues démarrent sur elles (`automationWithoutGraph`, tests/e2e/helpers.ts). Reste : retirer les deux onglets une fois les montages portés (point 4).
+5. ✓ (AUTO-4e.5, 1re moitié) Ouvrir l'atelier sur le Graphe (puis sur la dernière vue choisie, `graph` dans les préférences) ; les tests des anciennes vues démarrent sur elles (`automationWithoutGraph`, tests/e2e/helpers.ts). ✓ (AUTO-4e.7, 2026-12-18, oui de greg) Onglets retirés : « Réactions » et « Câblage avancé » n'ont un onglet que pendant qu'ils sont ouverts (« En grand » depuis la fiche de droite, ou le test) ; l'atelier est renommé « Orchestrer ».
 
 ## Questions ouvertes
 - 922 : la vue 3D au-dessus du graphe (comme Animer) ou dans le volet droit (comme aujourd'hui) ?
