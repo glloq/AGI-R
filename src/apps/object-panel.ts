@@ -25,6 +25,9 @@ import { addDetent, facingChoices, makeTravel, mechanismFields, mechanismHints, 
 import type { mountSandboxEditor } from './sandbox-editor';
 import { capabilityIds, capabilityLabels, type CapabilityId } from '../content/level-settings';
 import { el, field } from './dom';
+import { AMBIENCE_LABELS, isAmbiencePoint } from '../content/pieces';
+import { MAX_SOUND_REACH, MIN_SOUND_REACH } from '../content/sound-cues';
+import { SOUND_LOOPS, type SoundLoopKind } from '../content/sound-loops';
 import { levelIssues } from '../content/level-checks';
 import type { LevelTab } from './level-dialog';
 import { robotSettings } from './robot-settings';
@@ -1527,6 +1530,26 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       ...(mechanism.locked ? [el('p', { className: 'hint' }, drivenBy(entity, 'Se déverrouille quand', 'Rien ne la déverrouille encore : reliez une commande dans « Connexions » ci-dessous.'))] : []),
       el('p', { className: 'hint' }, 'Le robot quitte la salle en la franchissant ; dans une campagne, elle mène à la salle suivante.'));
   }
+  /** An ambience point (lot AMBIANCES-1): its continuous sound, volume and reach, as in the atelier Sons. */
+  function ambienceSection(entity: Entity) {
+    const loop = entity.soundLoop!;
+    const kind = el('select', { ariaLabel: 'Son continu' }, ...SOUND_LOOPS.map(value => el('option', { value, selected: value === loop.kind }, AMBIENCE_LABELS[value])));
+    kind.dataset.ambienceKind = '';
+    kind.onchange = () => update(entity.id, item => ({ ...item, soundLoop: { ...item.soundLoop!, kind: kind.value as SoundLoopKind } }));
+    const volume = el('input', { type: 'range', min: '0', max: '100', step: '5', value: String(Math.round((loop.gain ?? 1) * 100)) });
+    volume.dataset.ambienceGain = '';
+    const shown = el('span', {}, `${volume.value} %`);
+    volume.oninput = () => { shown.textContent = `${volume.value} %`; };
+    volume.onchange = () => update(entity.id, item => ({ ...item, soundLoop: { ...item.soundLoop!, gain: volume.valueAsNumber / 100 } }));
+    const reach = el('input', { type: 'number', min: String(MIN_SOUND_REACH), max: String(MAX_SOUND_REACH), step: '0.5', value: String(entity.soundReach ?? '') });
+    reach.dataset.ambienceReach = '';
+    reach.onchange = () => { if (reach.reportValidity() && reach.value !== '') update(entity.id, item => ({ ...item, soundReach: reach.valueAsNumber })); };
+    return el('section', {}, el('h3', {}, 'Ambiance sonore'),
+      el('label', {}, 'Son ', kind),
+      el('label', {}, 'Volume ', volume, shown),
+      el('label', {}, 'Portée (m) ', reach),
+      el('p', { className: 'hint' }, 'Un son continu, entendu dans sa portée et assourdi derrière les murs ; invisible en jeu. Le réglage fin (passage des murs, son à soi) est dans l’atelier Sons.'));
+  }
   function switchSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'switch' }>) {
     return el('section', {}, el('h3', {}, 'Interrupteur'),
       checkbox('Allumé au départ', mechanism.initial, initial => withMechanism<typeof mechanism>(entity, { initial })),
@@ -2105,6 +2128,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       else if (mechanism?.type === 'push-block') section = pushBlockSection(entity, mechanism);
       else if (mechanism?.type === 'weight-plate') section = weightPlateSection(entity, mechanism);
       else if (mechanism?.type === 'security-camera') section = cameraSection(entity, mechanism);
+      // AMBIANCES-1: an ambience point (a continuous sound, nothing to see) is no announcement.
+      else if (mechanism?.type === 'speaker' && isAmbiencePoint(entity)) section = ambienceSection(entity);
       else if (mechanism) section = genericSection(entity, mechanism);
       if (section) body.append(section);
       if (rewardable(entity)) body.append(rewardSection(room, entity));

@@ -780,6 +780,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     const play = keyed(glyphButton('Écouter', 'sound', () => { if (gag) listen('thud', bumpSettings('metal', gagTurn++)); else if (effective) listen(effective); }), `action-play:${key}`);
     play.disabled = !effective;
     play.dataset.actionListen = key;
+    play.title = `Écouter : ${actionLabels[key]}`;
     const assignment = assignmentField(room, actionLabels[key], original, room.settings?.actionSounds?.[key], replacement => {
       const latest = editor.document;
       if (!latest) return;

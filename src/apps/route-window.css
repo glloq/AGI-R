@@ -176,3 +176,6 @@
 .duct-gauges { display: flex; gap: 4px; }
 .duct-gauges button { flex: 1; height: 28px; margin: 0; padding: 0 6px; font-size: 12px; white-space: nowrap; }
 .duct-gauges button[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
+/* The rooms of the storey: the name, then its size apart (no « Quai6 × 6 m »). */
+.room-side [data-room-item] .route-item-name { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; width: 100%; }
+.room-side [data-room-item] .route-item-name small { flex: none; opacity: .75; }

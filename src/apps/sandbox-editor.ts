@@ -12,7 +12,7 @@ import { detects, isInteractive, objectActions, objectTriggers, reactionObjects,
 import { ports, type Entity, type Room } from '../content/room';
 import { fitPhysics } from '../content/physics-materials';
 import { roomSchema } from '../content/room-migrations';
-import { createPiece } from '../content/pieces';
+import { createPiece, isAmbiencePoint } from '../content/pieces';
 import { entityKind, inspectorProfile, isConstruction, materialRefusal } from '../content/inspector-profile';
 import { entityConnections, signalName } from '../content/connections';
 import { applyFloorPlan, isPlanDoorLeaf, planWithMovedDoors, structureChange } from '../content/floor-plan';
@@ -722,7 +722,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const kindText = current ? entityKind(current) : '';
     kind.textContent = kindText;
     // A parametric form (lot FP-1) is edited by its parameters, in « Fonctionnement › Forme ».
-    openMeshes.hidden = !current || construction || current.mechanism?.type === 'decal' || Boolean(current.form) || !host.openMeshes;
+    // An ambience point (AMBIANCES-1) has no model to open: nothing is drawn of it.
+    openMeshes.hidden = !current || construction || current.mechanism?.type === 'decal' || Boolean(current.form) || isAmbiencePoint(current) || !host.openMeshes;
     kind.hidden = !current || !openMeshes.hidden;
     q<HTMLElement>('[data-open-meshes-kind]').textContent = kindText;
     openMeshes.title = current ? `Ouvrir le modèle de « ${current.label} » dans l’atelier Meshs : forme, couleurs, matériaux` : '';
