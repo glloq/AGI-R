@@ -51,16 +51,25 @@ test('Meshs : Mouvement depuis zéro — Tourne, axe, Accrochée à, pivot d’u
 
   // A click on the forearm in the view chooses the joint it moves with; the pivot is then put
   // with a click on the asset (« D’un clic »).
+  // Where the cube lies on screen depends on the view's size (fonts, panels): a few points around
+  // the centre are tried until one lands on it.
   const box = (await host.boundingBox())!;
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  await showMeshControl(page, tool('pivot-click'));
-  await expect(page.locator('[data-mesh-tools]')).toContainText('Pièce «');
+  const spots = [[0, 60], [-40, 40], [40, 40], [0, 100], [-60, 80], [60, 80], [0, 0]] as const;
+  const clickUntil = async (done: () => Promise<boolean>) => {
+    for (const [dx, dy] of spots) {
+      await page.mouse.click(box.x + box.width / 2 + dx, box.y + box.height / 2 + dy);
+      await page.waitForTimeout(150);
+      if (await done()) return;
+    }
+    throw new Error('Aucun point de la vue ne tombe sur le cube.');
+  };
+  await clickUntil(async () => (await page.locator('[data-mesh-tools]').textContent() ?? '').includes('Pièce «'));
+  await expect(tool('pivot-click')).toBeVisible();
   await tool('pivot-click').click();
   await expect(host).toHaveAttribute('data-mesh-tool', 'pivot');
   await expect(tool('pivot-click')).toHaveAttribute('aria-pressed', 'true');
-  // Beside the pivot's arrows (they stand at the centre), on the cube's left side.
-  await page.mouse.click(box.x + box.width / 2 - 40, box.y + box.height / 2 + 40);
-  await expect(message).toContainText('Pivot placé');
+  // Beside the pivot's arrows (a press on them drags the pivot instead), on the cube.
+  await clickUntil(async () => (await message.textContent() ?? '').includes('Pivot placé'));
   await expect(page.locator('[data-edit-undo]')).toHaveAttribute('title', /Placer le pivot/);
   // Back to choosing.
   await tool('pivot-click').click();
