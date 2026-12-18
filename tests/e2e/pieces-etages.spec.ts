@@ -112,6 +112,16 @@ test('Pièces : escalier posé, choisi, réglé, glissé et supprimé dans la vu
   await panel.locator('[data-room-stairs-under]').selectOption('open');
   await expect(panel.locator('[data-room-stairs-under]')).toHaveValue('open');
 
+  // A lift beside the stairs, up to the storey above (PIECES-8), then removed.
+  await side.locator('[data-room-mode="lift"]').click();
+  const [[lx, ly]] = await screen(view, [[1.5, 0, 4.5]]) as [[number, number]];
+  await page.mouse.click(lx, ly);
+  await expect(view).toHaveAttribute('data-room-lifts', /^ascenseur-1 1 1\.5 4\.5 cycle$/);
+  await side.locator('[data-room-lift-mode="ascenseur-1"]').selectOption('auto');
+  await expect(view).toHaveAttribute('data-room-lifts', / auto$/);
+  await side.locator('[data-room-lift-remove="ascenseur-1"]').click();
+  await expect(view).toHaveAttribute('data-room-lifts', '');
+
   // Dragged 50 cm along Z in « Choisir », then deleted with the Delete key.
   await side.locator('[data-room-mode="pick"]').click();
   const [a, b] = await screen(view, [[-1.5, 0.3, 2.1], [-1.5, 0.3, 2.6]]) as [[number, number], [number, number]];

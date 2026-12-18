@@ -22,6 +22,7 @@ import { editStairs, movePartition, moveStairs, partitionOfEntity, removePartiti
 import { interpretPartition, interpretStroke, nextId } from '../content/floor-plan-ops';
 import { storeyCount, storeyElevation, storeyLabel, storeyPlan, withStorey } from '../content/floor-plan-storeys';
 import { hatchProblems } from '../content/floor-plan-hatches';
+import { addLift } from '../content/floor-plan-lifts';
 import { pickHit } from '../runtime/editor-pick';
 
 type Vec3 = readonly [number, number, number];
@@ -45,7 +46,7 @@ export interface RoomHost {
   viewHeight?(y: number): void;
 }
 
-export type RoomMode = 'pick' | 'room' | 'partition' | 'pillar' | 'stairs' | 'hatch';
+export type RoomMode = 'pick' | 'room' | 'partition' | 'pillar' | 'stairs' | 'hatch' | 'lift';
 
 const CHOSEN = [0.95, 0.76, 0.19] as const;
 const DRAFT = [0.3, 0.85, 0.55] as const;
@@ -177,6 +178,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       <button type="button" data-room-mode="pillar" title="Un clic dans une pièce : un pilier de 30 cm">▪ Pilier</button>
       <button type="button" data-room-mode="stairs" title="Un clic dans une pièce : un escalier vers l’étage du dessus">▤ Escalier</button>
       <button type="button" data-room-mode="hatch" title="Un clic dans une pièce d’un étage : une trappe de sol vers la pièce du dessous">⊡ Trappe</button>
+      <button type="button" data-room-mode="lift" title="Un clic dans une pièce : un ascenseur vers l’étage du dessus (le tank replié le prend aussi)">⇕ Ascenseur</button>
     </div>
     <div class="room-storeys" role="group" aria-label="Étages" data-room-storeys></div>
     <label class="room-link" data-room-stairs-new-box hidden>Escalier à poser : <select data-room-stairs-new>${STAIR_KINDS.map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}</select></label>
@@ -214,6 +216,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       <div class="room-free"><button type="button" data-room-partition-remove title="Supprimer la cloison (Suppr)">Supprimer la cloison</button></div>
     </section>
     <section class="route-list"><h4 data-room-title></h4><ul data-room-list></ul></section>
+    <section class="route-list" data-room-lifts-box hidden><h4>Ascenseurs entre étages</h4><ul data-room-lifts></ul></section>
     <section class="route-list" data-room-hatches-box hidden><h4>Trappes vers l’étage du dessous</h4><ul data-room-hatches></ul></section>`;
   const q = <T extends Element>(selector: string) => element.querySelector<T>(selector)!;
 
@@ -550,6 +553,37 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       say(undefined);
       refresh();
     };
+    // The lifts between storeys (PIECES-8): how each moves, removed.
+    const lifts = whole?.lifts ?? [];
+    q<HTMLElement>('[data-room-lifts-box]').hidden = !lifts.length;
+    const liftList = q<HTMLUListElement>('[data-room-lifts]');
+    liftList.innerHTML = lifts.map(item => `<li class="room-hatch"><span>${escape(item.id)} <small>${escape(storeyLabel(whole!, item.storey - 1))} ↔ ${escape(storeyLabel(whole!, item.storey))}</small></span>
+      <select data-room-lift-mode="${escape(item.id)}" aria-label="Mouvement de ${escape(item.id)}"><option value="cycle">va-et-vient</option><option value="auto">monte si R-01 dessus</option></select>
+      <button type="button" data-room-lift-remove="${escape(item.id)}" title="Retirer l’ascenseur">Retirer</button></li>`).join('');
+    for (const pick of liftList.querySelectorAll<HTMLSelectElement>('[data-room-lift-mode]')) {
+      const id = pick.dataset.roomLiftMode;
+      pick.value = lifts.find(item => item.id === id)?.mode ?? 'cycle';
+      pick.onchange = () => {
+        const mode = pick.value === 'auto' ? 'auto' : undefined;
+        editWhole(all => ({ plan: floorPlanSchema.parse({ ...all, lifts: (all.lifts ?? []).map(item => {
+          if (item.id !== id) return item;
+          const next = { ...item, mode };
+          if (!mode) delete next.mode;
+          return next;
+        }) }) }));
+        refresh();
+      };
+    }
+    for (const button of liftList.querySelectorAll<HTMLButtonElement>('[data-room-lift-remove]')) button.onclick = () => {
+      const id = button.dataset.roomLiftRemove;
+      if (editWhole(all => {
+        const rest = (all.lifts ?? []).filter(item => item.id !== id);
+        const next: Record<string, unknown> = { ...all, lifts: rest };
+        if (!rest.length) delete next.lifts;
+        return { plan: floorPlanSchema.parse(next) };
+      })) say('Ascenseur retiré (Ctrl+Z pour revenir).', 'info');
+      refresh();
+    };
     // The floor hatches of the plan (PIECES-2), each with its way out.
     const hatches = whole?.hatches ?? [];
     q<HTMLElement>('[data-room-hatches-box]').hidden = !hatches.length;
@@ -573,6 +607,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       view.dataset.roomPillars = open ? (sp?.pillars ?? []).map(item => `${item.id} ${item.x} ${item.z}`).join(';') : '';
       view.dataset.roomPartitions = open ? (sp?.partitions ?? []).map(item => item.id).join(';') : '';
       view.dataset.roomStairs = open ? (whole?.stairs ?? []).map(item => `${item.id} ${item.storey ?? 0}`).join(';') : '';
+      view.dataset.roomLifts = open ? (whole?.lifts ?? []).map(item => `${item.id} ${item.storey} ${item.x} ${item.z} ${item.mode ?? 'cycle'}`).join(';') : '';
       view.dataset.roomHatches = open ? (whole?.hatches ?? []).map(item => `${item.id} ${item.storey} ${item.x} ${item.z}`).join(';') : '';
     }
     guides();
@@ -583,6 +618,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     say(mode === 'room' ? 'Glissez sur le sol de la vue : le rectangle devient une pièce (au moins 1 m de côté).' : mode === 'pillar' ? 'Cliquez dans une pièce : un pilier s’y pose.'
       : mode === 'hatch' ? 'Cliquez dans une pièce d’un étage : une trappe s’y pose, elle s’ouvre quand R-01 reste dessus et le laisse tomber dans la pièce du dessous.'
         : mode === 'partition' ? 'Glissez dans une pièce : une cloison droite ; d’un mur au mur d’en face, la pièce est coupée en deux.'
+          : mode === 'lift' ? 'Cliquez dans une pièce : un ascenseur de 1,2 × 1,2 m y monte à l’étage du dessus (depuis le dernier étage : il descend). Le tank replié le prend aussi.'
           : mode === 'stairs' ? 'Cliquez dans une pièce : un escalier y monte vers l’étage du dessus (le plan 2D le tourne et le règle).' : undefined, 'info');
     refresh();
   };
@@ -817,11 +853,18 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
           }
         }
       }
-      if (mode === 'room' || mode === 'pillar' || mode === 'hatch' || mode === 'partition' || mode === 'stairs') {
+      if (mode === 'room' || mode === 'pillar' || mode === 'hatch' || mode === 'partition' || mode === 'stairs' || mode === 'lift') {
         // The storey of the bar (PIECES-4): a click over a storey seen below draws on the one shaped.
         const y = storeyElevation(whole, storey);
         const at = onPlane(event.clientX, event.clientY, y);
         if (!at) return true;
+        if (mode === 'lift') {
+          const [x, z] = snapped(at);
+          const level = storey;
+          if (editWhole(all => addLift(all, level, x, z, used => nextId('ascenseur', used)))) say('Ascenseur posé : il va et vient entre les deux étages (réglable ci-dessous).', 'info');
+          refresh();
+          return true;
+        }
         if (mode === 'hatch') {
           const [x, z] = snapped(at);
           const level = storey;
