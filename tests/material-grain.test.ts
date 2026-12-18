@@ -31,7 +31,9 @@ test('la face hérite du grain sauf remplacement local, et son motif garde sa ta
   expect(east.grain).toBe('off');
   expect(east.scale).toBe(2);
   expect(parseMaterialKey(materialKey(normal)).grain).toBe('medium');
-  expect(materialKey(east)).toBe(materialKey({ material: 'concrete' }));
+  // « Aucun » stays apart from « Par défaut » since the light default grain (grain-lite.ts).
+  expect(parseMaterialKey(materialKey(east)).grain).toBe('off');
+  expect(materialKey(east)).not.toBe(materialKey({ material: 'concrete' }));
 });
 
 test('tous les revêtements intégrés proposent un grain partagé, pas les images', () => {
