@@ -1,11 +1,13 @@
 // « Symétrie X » de la Modélisation (docs/53 § 7.2 bis) : choisir la face droite d'un cube et la
 // déplacer de 10 cm élargit le cube des deux côtés quand la symétrie est mise ; une étape.
 import { expect, test } from '@playwright/test';
+import { showMeshControl } from './helpers';
 
 test('Meshs : Symétrie X en Modélisation — déplacer ou extruder la face droite fait de même à gauche, une étape', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto('./?page=sandbox&atelier=meshs');
   await expect(page.locator('[data-mesh-dock]')).toBeVisible({ timeout: 20_000 });
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   const size = page.locator('[data-mesh-fact="size"]');
   const width = async () => Number((await size.textContent())!.split('×')[0]!.trim());
@@ -21,7 +23,7 @@ test('Meshs : Symétrie X en Modélisation — déplacer ou extruder la face dro
     await expect(page.locator('[data-mesh-fact="pivot"]')).toHaveText('0.200 · 0.000 · 0.000', { timeout: 500 });
   }).toPass({ timeout: 10_000 });
   const toggle = page.locator('[data-mesh-model-mirror]');
-  if (!await toggle.isVisible()) await page.locator('[data-mesh-more] summary').click();
+  await showMeshControl(page, toggle);
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   const moveX = page.locator('[data-mesh-field="move-elements-0"]');
   // Off: only the right side moves.
@@ -33,7 +35,7 @@ test('Meshs : Symétrie X en Modélisation — déplacer ou extruder la face dro
   await expect.poll(width).toBeCloseTo(start, 2);
   // On: the left face follows, the box grows on both sides.
   await page.locator('[data-mesh-mode="model"]').click();
-  if (!await toggle.isVisible()) await page.locator('[data-mesh-more] summary').click();
+  await showMeshControl(page, toggle);
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-mesh-message]')).toContainText('Symétrie X');
@@ -60,7 +62,7 @@ test('Meshs : Symétrie X en Modélisation — déplacer ou extruder la face dro
   await page.locator('[data-mesh-mode="model"]').click();
   const press = async (action: string) => {
     const control = page.locator(`[data-mesh-action="${action}"]`);
-    if (!await control.isVisible()) await page.locator('[data-mesh-more] summary').click();
+    await showMeshControl(page, control);
     await control.click();
   };
   await press('select-mirror');
@@ -73,6 +75,7 @@ test('Meshs : le plan de la symétrie se choisit (X, Y, Z) — en Z, extruder la
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto('./?page=sandbox&atelier=meshs');
   await expect(page.locator('[data-mesh-dock]')).toBeVisible({ timeout: 20_000 });
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   await page.locator('[data-mesh-mode="model"]').click();
   const view = page.locator('[data-mesh-view]');
@@ -87,7 +90,7 @@ test('Meshs : le plan de la symétrie se choisit (X, Y, Z) — en Z, extruder la
   }).toPass({ timeout: 10_000 });
   const axis = page.locator('[data-mesh-mirror-axis]');
   const toggle = page.locator('[data-mesh-model-mirror]');
-  if (!await axis.isVisible()) await page.locator('[data-mesh-more] summary').click();
+  await showMeshControl(page, axis);
   await expect(axis).toHaveValue('0');
   await axis.selectOption('2');
   await expect(message).toContainText('plan Z = 0');
@@ -104,7 +107,7 @@ test('Meshs : le plan de la symétrie se choisit (X, Y, Z) — en Z, extruder la
   // Peinture: the same plane, its toggle named after it.
   await page.locator('[data-mesh-mode="paint"]').click();
   const paintToggle = page.locator('[data-mesh-paint-mirror]');
-  if (!await paintToggle.isVisible()) await page.locator('[data-mesh-more] summary').click();
+  await showMeshControl(page, paintToggle);
   await expect(paintToggle).toHaveText('Symétrie Z');
   await expect(page.locator('[data-mesh-mirror-axis]')).toHaveValue('2');
 });

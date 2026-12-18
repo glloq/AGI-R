@@ -11,7 +11,7 @@ import { kitAssetFor } from '../../content/asset-kit';
 import { kitAssets } from '../../content/kit-catalog';
 import { button, h } from '../terminal-editor/dom';
 import { mountInspector } from './inspector';
-import { mountLibrary } from './library';
+import { mountLibrary, type LeftView } from './library';
 import { MeshEditorModel, meshModes, type MeshMode } from './model';
 import { AssetLibrary, download, exportForBlender, importGlb, newAssetId, nowIso, publishAsset } from './persistence';
 import { DraftKeeper } from '../draft-keeper';
@@ -147,7 +147,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     }
   });
   let leased: ReturnType<typeof startSession> | undefined;
-  // The bar over the top of the view: the tools of the mode and of what is chosen, then the view's settings.
+  // The bar over the top of the view: the view's settings; the tools of the mode go to the left column.
   const topBar = mountTopBar(model, viewport);
   view.append(topBar.element);
   const inspector = mountInspector(model, { measured: () => viewport.scene.measured, publish: () => void publish(), save: () => void save() });
@@ -169,8 +169,20 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     status: text => model.report(text),
     editPiece: node => void editPiece(node),
     pickImage: async () => (await import('./picture-picker')).pickImage(dock),
+    chose: view => leftViews.set(model.mode, view),
     confirm: async (title, text, yes) => await ask(dock, { title, text, choices: [{ id: 'yes', label: yes, tone: 'danger' }, { id: 'no', label: 'Annuler' }], focus: 'no' }) === 'yes',
-  });
+  }, topBar.tools);
+  /**
+   * The tab of the left column for each mode (docs/106): Assemblage starts on the library (what to
+   * add), the others on their tools; a tab chosen by hand is kept for its mode during the visit.
+   */
+  const leftViews = new Map<MeshMode, LeftView>();
+  const leftViewOf = (mode: MeshMode): LeftView => leftViews.get(mode) ?? (mode === 'assemble' ? 'library' : 'tools');
+  function syncLeft() {
+    left.nameTools(meshModes.find(item => item.id === model.mode)!.label);
+    left.show(leftViewOf(model.mode));
+  }
+  syncLeft();
   /** The strip of tabs: type icon, name, « • » when modified, ×. */
   function drawTabs() {
     const list = tabs.tabs;
@@ -304,7 +316,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
         left.browse('kit');
         model.report(kind === 'assembly'
           ? 'Assemblage : ajoutez des pièces (Primitives, Kit, Mes créations « Insérer »), placez-les ; ✎ dans « Éléments » modifie une pièce dans son onglet.'
-          : 'Mécanisme : assemblez les pièces, puis Configuration › Pièces mobiles pour ce qui tourne ou coulisse, et ses animations.');
+          : 'Mécanisme : assemblez les pièces, puis Mouvement › Pièces mobiles pour ce qui tourne ou coulisse, et ses animations.');
       }
     },
     entity: entity => void openEntity(entity),
@@ -386,7 +398,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
   const meshBody = h('div', { className: 'mesh-body' });
   threeColumns(meshBody, left.element, center, inspector.element, {
     key: 'meshs',
-    left: { label: 'Bibliothèque et éléments', min: 170, max: 460 },
+    left: { label: 'Bibliothèque, éléments et outils', min: 170, max: 460 },
     right: { label: 'Inspecteur de l’asset', min: 200, max: 480 },
   });
   dock.replaceChildren(header, modeBar, meshBody, h('div', { className: 'mesh-statusbar' }, status, message));
@@ -395,7 +407,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     const { asset, selection } = model;
     const summary = model.summary();
     const measured = viewport.scene.measured;
-    const picked = model.mode === 'assemble' ? `${selection.nodes.length} élément(s)` : model.element === 'face' ? `${selection.faces.length} face(s)` : model.element === 'edge' ? `${model.edges.length} arête(s)` : `${selection.vertices.length} sommet(s)`;
+    const picked = model.mode === 'assemble' || model.mode === 'game' ? `${selection.nodes.length} élément(s)` : model.element === 'face' ? `${selection.faces.length} face(s)` : model.element === 'edge' ? `${model.edges.length} arête(s)` : `${selection.vertices.length} sommet(s)`;
     status.textContent = `${summary.triangles} tri. · ${asset.nodes.length} élément(s) · ${summary.materials} mat. · vue ${measured.calls} appel(s) · ${picked} · historique ${(model.historyBytes / 1024 / 1024).toFixed(1)} Mio`;
     status.dataset.triangles = String(summary.triangles);
     const cost = assetCost(asset, summary, pictureCost(asset, model.resolve).bytes);
@@ -435,6 +447,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     if (reason === 'mode') {
       for (const control of modeButtons) control.setAttribute('aria-pressed', String(control.dataset.meshMode === model.mode));
       dock.dataset.activeMode = model.mode;
+      syncLeft();
       if (model.mode === 'uv' && topBar.display !== 'checker') topBar.setDisplay('checker');
       else if (model.mode !== 'uv' && topBar.display === 'checker') topBar.setDisplay('solid');
       viewport.tools.draw();
@@ -623,7 +636,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     else if (key === 'j' && model.mode === 'model') model.connectVertices();
     // Tab: Point → Arête → Face (edges only in Modélisation).
     else if (key === 'tab') model.setElement(model.mode === 'model' ? ({ vertex: 'edge', edge: 'face', face: 'vertex' } as const)[model.element] : model.element === 'face' ? 'vertex' : 'face');
-    else if (/^[1-7]$/.test(key)) setMode(meshModes[Number(key) - 1]!.id);
+    else if (/^[1-8]$/.test(key)) setMode(meshModes[Number(key) - 1]!.id);
     else if (key.startsWith('arrow') && model.mode === 'assemble') {
       const step = event.shiftKey ? 0.1 : 0.01;
       const delta: [number, number, number] = key === 'arrowleft' ? [-step, 0, 0] : key === 'arrowright' ? [step, 0, 0] : key === 'arrowup' ? [0, 0, -step] : [0, 0, step];

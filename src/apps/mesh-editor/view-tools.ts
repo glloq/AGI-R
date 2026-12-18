@@ -11,7 +11,7 @@ import type { MeshEditorModel } from './model';
  * proportions »); in Peinture, « Pinceau », « Remplir » and « Pipette » take their place. The gizmo is the rooms' (`rendering/transform-gizmo.ts`), its hit tests the
  * rooms' (`runtime/editor-pick.ts`). A handle dragged acts in world space on what is chosen —
  * elements in Assemblage, faces or vertices in Modélisation — one step of history per drag. In
- * Configuration, « Pivot » puts the arrows on the active element's origin: dragging them moves the
+ * Mouvement, « Pivot » puts the arrows on the active element's origin: dragging them moves the
  * pivot (a moving part's hinge) and leaves the element where it is. In Modélisation, « Couteau »
  * cuts the active mesh along a line drawn across the view (`viewport.ts`, docs/53 § 7.3 ter) and
  * « Coupe en boucle » shows the loop through the edge under the pointer, placed by a drag (§ 7.3 quater).
@@ -107,7 +107,7 @@ export function mountViewTools(model: MeshEditorModel, scene: AssetViewportScene
   let before: ViewTool = 'brush';
   function setTool(next: ViewTool) {
     if (!toolsOf(model.mode).includes(next)) {
-      model.report(TRANSFORM.includes(next) ? 'Déplacer, Tourner et Échelle servent en Assemblage et en Modélisation.' : next === 'pivot' ? 'Pivot sert en Configuration.' : next === 'knife' ? 'Le couteau sert en Modélisation.' : 'Pinceau, Remplir et Pipette servent en Peinture.');
+      model.report(TRANSFORM.includes(next) ? 'Déplacer, Tourner et Échelle servent en Assemblage et en Modélisation.' : next === 'pivot' ? 'Pivot sert en Mouvement.' : next === 'knife' ? 'Le couteau sert en Modélisation.' : 'Pinceau, Remplir et Pipette servent en Peinture.');
       return;
     }
     if (next === 'pipette' && tool !== 'pipette') before = tool;

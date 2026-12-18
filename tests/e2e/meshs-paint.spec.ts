@@ -3,6 +3,7 @@
 // salle, signaux réservés, palette industrielle) ; Optimisation compte et ramène les couleurs hors
 // palette.
 import { expect, test, type Page } from '@playwright/test';
+import { showMeshControl } from './helpers';
 
 async function openMeshs(page: Page) {
   await page.setViewportSize({ width: 1920, height: 1080 });
@@ -15,6 +16,7 @@ async function openMeshs(page: Page) {
 
 test('Meshs : pinceau, pastilles du niveau, signaux réservés, pipette, couleurs ramenées à la palette', async ({ page }) => {
   await openMeshs(page);
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   await page.locator('[data-mesh-mode="paint"]').click();
   const host = page.locator('[data-mesh-viewport]');
@@ -30,7 +32,7 @@ test('Meshs : pinceau, pastilles du niveau, signaux réservés, pipette, couleur
   await expect(bar.locator('.is-signal [data-mesh-paint-swatch]')).toHaveCount(4);
   const signal = bar.locator('.is-signal [data-mesh-paint-swatch]').last();
   // Too narrow for every swatch: the rest is in « ⋯ ».
-  if (!await signal.isVisible()) await bar.locator('[data-mesh-more] summary').click();
+  await showMeshControl(page, signal);
   await signal.click();
   await expect(message).toContainText('réservée aux témoins');
 
@@ -80,6 +82,7 @@ test('Meshs : pinceau, pastilles du niveau, signaux réservés, pipette, couleur
 
 test('Meshs : pinceau à rayon — un clic peint les faces autour du point touché', async ({ page }) => {
   await openMeshs(page);
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   await page.locator('[data-mesh-mode="paint"]').click();
   const bar = page.locator('[data-mesh-tools]');
@@ -115,6 +118,7 @@ test('Meshs : pinceau à rayon — un clic peint les faces autour du point touch
 
 test('Meshs : Remplacer — la couleur de la face choisie devient celle du pinceau partout, en une étape', async ({ page }) => {
   await openMeshs(page);
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   await page.locator('[data-mesh-mode="paint"]').click();
   const bar = page.locator('[data-mesh-tools]');
@@ -135,10 +139,10 @@ test('Meshs : Remplacer — la couleur de la face choisie devient celle du pince
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   // A colour of the level, then « Remplacer »: the six faces in one step.
   const swatch = bar.locator('.is-level [data-mesh-paint-swatch]').first();
-  if (!await swatch.isVisible()) await bar.locator('[data-mesh-more] summary').click();
+  await showMeshControl(page, swatch);
   await swatch.click();
   const replace = bar.locator('[data-mesh-action="replace-color"]');
-  if (!await replace.isVisible()) await bar.locator('[data-mesh-more] summary').click();
+  await showMeshControl(page, replace);
   await replace.click();
   await expect(message).toContainText('Remplacer #123456 par');
   await expect(message).toContainText('6 face(s)');
@@ -152,6 +156,7 @@ test('Meshs : Symétrie X — peindre la face droite peint aussi la gauche (pipe
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto('./?page=sandbox&atelier=meshs');
   await expect(page.locator('[data-mesh-dock]')).toBeVisible({ timeout: 20_000 });
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   await page.locator('[data-mesh-mode="paint"]').click();
   const view = page.locator('[data-mesh-view]');
@@ -176,13 +181,13 @@ test('Meshs : Symétrie X — peindre la face droite peint aussi la gauche (pipe
     return message.textContent();
   };
   const toggle = page.locator('[data-mesh-paint-mirror]');
-  if (!await toggle.isVisible()) await page.locator('[data-mesh-more] summary').click();
+  await showMeshControl(page, toggle);
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   // Off: the left face keeps its colour.
   expect(await paintRightThenPickLeft()).not.toContain('#aa2211');
   await page.locator('[data-edit-undo]').click();
   // On: the left face was painted by the same stroke.
-  if (!await toggle.isVisible()) await page.locator('[data-mesh-more] summary').click();
+  await showMeshControl(page, toggle);
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await expect(message).toContainText('Symétrie X');
@@ -193,6 +198,7 @@ test('Meshs : Symétrie X — peindre la face droite peint aussi la gauche (pipe
 
 test('Meshs : palette fixée du niveau (v52) — fixer, ajouter, retirer, gardée avec la salle, libérer', async ({ page }) => {
   await openMeshs(page);
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   await page.locator('[data-mesh-mode="paint"]').click();
   const bar = page.locator('[data-mesh-tools]');
@@ -200,7 +206,7 @@ test('Meshs : palette fixée du niveau (v52) — fixer, ajouter, retirer, gardé
   /** A control of the bar, from « ⋯ » when the bar is too narrow for it. */
   const reveal = async (selector: string) => {
     const control = bar.locator(selector);
-    if (!await control.isVisible()) await bar.locator('[data-mesh-more] summary').click();
+    await showMeshControl(page, control);
     return control;
   };
   const press = async (action: string) => (await reveal(`[data-mesh-action="${action}"]`)).click();

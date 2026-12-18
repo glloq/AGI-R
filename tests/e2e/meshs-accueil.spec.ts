@@ -1,7 +1,7 @@
 // Atelier Meshs, lot MR-2 (docs/59 § 4) : écran d'accueil, type de l'asset, pièce d'un assemblage
 // modifiée dans son onglet, choix « cet objet seul / tous » pour un modèle partagé du niveau.
 import { expect, test, type Page } from '@playwright/test';
-import { readLevelFile, selectEntity } from './helpers';
+import { readLevelFile, selectEntity, showMeshControl } from './helpers';
 
 const status = (page: Page) => page.locator('[data-mesh-status]');
 const tabs = (page: Page) => page.locator('[data-mesh-tab]');
@@ -20,8 +20,10 @@ test('accueil : créer un assemblage, modifier une pièce dans son onglet, la re
   await welcome.locator('[data-mesh-welcome-start="assembly"]').click();
   await expect(welcome).toBeHidden();
   await expect(page.locator('[data-mesh-title]')).toContainText('Nouvel assemblage');
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   await expect(page.locator('[data-mesh-kind-badge]')).toHaveAttribute('data-kind', 'piece');
+  await showMeshControl(page, page.locator('[data-mesh-primitive="cylinder"]'));
   await page.locator('[data-mesh-primitive="cylinder"]').dblclick();
   await expect(page.locator('[data-mesh-kind-badge]')).toHaveAttribute('data-kind', 'assembly');
   const before = Number(await status(page).getAttribute('data-triangles'));

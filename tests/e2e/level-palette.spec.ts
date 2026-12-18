@@ -2,7 +2,7 @@
 // du niveau ; un clic colore l'objet (une étape d'historique) ; une palette fixée dans Meshs (v52)
 // remplace les couleurs les plus utilisées.
 import { expect, test } from '@playwright/test';
-import { fixtureRoom, openTestRoom, selectEntity } from './helpers';
+import { fixtureRoom, openTestRoom, selectEntity, showMeshControl } from './helpers';
 
 test('Construire : la palette du niveau sous la couleur ; un clic colore l’objet ; la palette fixée dans Meshs la remplace', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
@@ -33,7 +33,7 @@ test('Construire : la palette du niveau sous la couleur ; un clic colore l’obj
   const bar = page.locator('[data-mesh-tools]');
   const reveal = async (selector: string) => {
     const control = bar.locator(selector);
-    if (!await control.isVisible()) await bar.locator('[data-mesh-more] summary').click();
+    await showMeshControl(page, control);
     return control;
   };
   await (await reveal('[data-mesh-tool="paint-color"]')).fill('#123456');
@@ -61,7 +61,7 @@ test('palette fixée tenue : « hors palette » sous la couleur, « Vérificatio
   const bar = page.locator('[data-mesh-tools]');
   const reveal = async (selector: string) => {
     const control = bar.locator(selector);
-    if (!await control.isVisible()) await bar.locator('[data-mesh-more] summary').click();
+    await showMeshControl(page, control);
     return control;
   };
   await (await reveal('[data-mesh-tool="paint-color"]')).fill('#123456');

@@ -14,7 +14,8 @@ import { panelFor } from '../../content/mesh-asset-pictures';
 /**
  * Left column of the Meshs atelier (docs/53 § 5.1–5.2): the library (primitives with their
  * parameters, profiles, mechanical parts, the AGI-R kit, « Mes créations », imported models),
- * searchable (industrial colours are styles of a zone: Apparence, docs/59 § 5), above the tree of the asset's elements.
+ * searchable (industrial colours are styles of a zone: Apparence, docs/59 § 5); the tree of the asset's elements;
+ * the tools of the mode. One of the three at a time, chosen by the tabs on top (docs/106).
  */
 export interface LibraryActions {
   open(id: string): Promise<void>;
@@ -27,11 +28,16 @@ export interface LibraryActions {
   editPiece(node: string): void;
   /** Panneau image (lot MR-6): an image of the Lab's store, or a new one imported into it. */
   pickImage(): Promise<PickedImage | undefined>;
+  /** A tab of the column chosen by hand (remembered for the mode). */
+  chose?(view: LeftView): void;
 }
 
 const hex = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
 
-export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, actions: LibraryActions) {
+/** What the left column shows: the library, the asset's elements, or the tools of the mode. */
+export type LeftView = 'library' | 'tree' | 'tools';
+
+export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, actions: LibraryActions, tools: HTMLElement) {
   const search = h('input', { type: 'search', placeholder: 'Chercher : forme, objet du kit, création…' });
   search.setAttribute('aria-label', 'Chercher dans la bibliothèque');
   search.dataset.meshSearch = '';
@@ -56,9 +62,34 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
   const sections = h('div', { className: 'mesh-library-sections' });
   const tree = h('ul', { className: 'mesh-tree', role: 'tree', ariaLabel: 'Éléments de l’asset' });
   tree.dataset.meshTree = '';
-  const element = h('aside', { className: 'mesh-left', ariaLabel: 'Bibliothèque et éléments' },
-    h('div', { className: 'mesh-library' }, h('h3', { textContent: 'Bibliothèque' }), search, chips, sections),
-    h('div', { className: 'mesh-tree-box' }, h('h3', { textContent: 'Éléments' }), tree));
+  // One part at a time (greg, 2026-12-18): what to add, what the asset holds, or the tools of the
+  // work being done (the mode's own tools, drawn by the top bar module into `tools`).
+  const panes: Record<LeftView, HTMLElement> = {
+    library: h('div', { className: 'mesh-library' }, search, chips, sections),
+    tree: h('div', { className: 'mesh-tree-box' }, tree),
+    tools: h('div', { className: 'mesh-tools-box' }, tools),
+  };
+  const labels: Record<LeftView, string> = { library: 'Bibliothèque', tree: 'Éléments', tools: 'Outils' };
+  const tabs = (Object.keys(panes) as LeftView[]).map(id => {
+    const tab = button(labels[id], () => { show(id); actions.chose?.(id); }, {
+      library: 'Bibliothèque : formes, kit, mes créations, modèles importés à ajouter',
+      tree: 'Éléments de l’asset : arborescence, visibilité, verrou',
+      tools: 'Outils du mode de travail choisi en haut (Assemblage, Modélisation…)',
+    }[id], { meshLeftTab: id });
+    tab.setAttribute('role', 'tab');
+    return tab;
+  });
+  const element = h('aside', { className: 'mesh-left', ariaLabel: 'Bibliothèque, éléments et outils' },
+    h('div', { className: 'mesh-left-tabs', role: 'tablist', ariaLabel: 'Montrer dans le volet' }, ...tabs),
+    ...Object.values(panes));
+  let view: LeftView = 'library';
+  function show(id: LeftView) {
+    view = id;
+    element.dataset.meshLeftView = id;
+    for (const tab of tabs) tab.setAttribute('aria-selected', String(tab.dataset.meshLeftTab === id));
+    for (const [key, pane] of Object.entries(panes)) pane.hidden = key !== id;
+  }
+  show(view);
   const open = new Set(['recent', 'primitives']);
   let chosen: PrimitiveId | undefined;
   let values: Record<string, number> = {};
@@ -299,8 +330,16 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
       open.add(id);
       draw();
     },
+    show,
+    get view() { return view; },
+    /** The « Outils » tab names the mode whose tools it shows. */
+    nameTools(mode: string) {
+      const tab = tabs.find(item => item.dataset.meshLeftTab === 'tools')!;
+      tab.title = `Outils du mode « ${mode} » (choisi en haut)`;
+    },
     /** Unfolds a section, scrolls to it and puts the focus in the search (welcome screen). */
     browse(id: string) {
+      show('library');
       open.add(id);
       search.value = '';
       draw();

@@ -879,7 +879,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
         if (motions?.length) {
           const driven = new Set(current.tracks.flatMap(item => (item.type === 'keys' && item.property === 'model.part' && item.targets.includes(targets[0]!.id) && item.part ? [item.part] : [])));
           part = (motions.find(motion => !driven.has(motion.id)) ?? motions[0]!).id;
-        } else if (motions) return report('Ce modèle n’a ni pièce mobile ni clip : publiez-le avec des pièces mobiles (atelier Meshs › Configuration) ou importez un modèle articulé.');
+        } else if (motions) return report('Ce modèle n’a ni pièce mobile ni clip : publiez-le avec des pièces mobiles (atelier Meshs › Mouvement) ou importez un modèle articulé.');
         else {
           part = prompt('Nom de la pièce ou du clip du modèle importé :')?.trim() || undefined;
           if (!part) return;

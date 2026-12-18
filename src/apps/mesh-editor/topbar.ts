@@ -4,15 +4,15 @@ import type { DisplayMode } from '../../rendering/mesh-asset/viewport-scene';
 import { button, h } from '../terminal-editor/dom';
 import { icon } from '../icons';
 import { editPivotShown, setEditPivotShown } from '../edit-pivot-pref';
-import type { ElementMode, MeshEditorModel } from './model';
+import { meshModes, type ElementMode, type MeshEditorModel } from './model';
 import type { PaletteSwatch } from '../../content/mesh-palette';
 import type { MeshViewport } from './viewport';
 
 /**
- * The bar over the top of the Meshs view (docs/53 § 5.4), like the room editor's: the tools that
- * fit the mode **and** what is chosen, then the view settings. A tool that does not apply to the
- * selection is not shown (a short hint says what to choose); when the bar is too narrow for the
- * window, the least used tools go into « ⋯ », most used last.
+ * The tools of the Meshs atelier (docs/53 § 5.4, docs/106): the tools that fit the mode **and**
+ * what is chosen, in a pane of their own (tab « Outils » of the left column), and the view
+ * settings in the bar over the view. A tool that does not apply to the selection is not shown (a
+ * short hint says what to choose); when the bar is too narrow, its least used settings go into « ⋯ ».
  *
  * Priorities: 1 the mode's main verbs and the view settings (folded last), 2 frequent,
  * 3 occasional. At equal priority, the last in the bar folds first.
@@ -21,8 +21,15 @@ type Priority = 1 | 2 | 3;
 interface Entry { readonly element: HTMLElement; readonly priority: Priority }
 
 export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
-  const bar = h('div', { className: 'editor-topbar mesh-topbar', role: 'toolbar', ariaLabel: 'Outils du mode et réglages de la vue' });
-  bar.dataset.meshTools = '';
+  const bar = h('div', { className: 'editor-topbar mesh-topbar', role: 'toolbar', ariaLabel: 'Réglages de la vue' });
+  bar.dataset.meshViewBar = '';
+  // The tools of the mode: a pane of their own (tab « Outils » of the left column, docs/106), all
+  // shown, one group per line; the bar over the view keeps the view's settings.
+  const panel = h('div', { className: 'mesh-tools-panel', role: 'toolbar', ariaLabel: 'Outils du mode' });
+  panel.setAttribute('aria-orientation', 'vertical');
+  panel.dataset.meshTools = '';
+  const panelTitle = h('h4', { className: 'mesh-tools-title' });
+  const panelLead = h('p', { className: 'mesh-tools-lead' });
   const more = h('details', { className: 'mesh-more' });
   const moreBody = h('div', { className: 'mesh-more-body', role: 'group', ariaLabel: 'Autres outils' });
   more.append(h('summary', { textContent: '⋯', title: 'Autres outils (la barre est trop étroite pour tous)' }), moreBody);
@@ -195,7 +202,6 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
     element.dataset.meshHint = '';
     return element;
   };
-  const sep = () => h('span', { className: 'editor-topbar-sep', ariaHidden: 'true' });
   /** An icon button (its name for screen readers and as a tooltip). */
   const iconAct = (name: Parameters<typeof icon>[0], label: string, action: () => unknown, title: string, data: string) => {
     const control = act('', action, title, data);
@@ -303,7 +309,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
       }
       case 'model': {
         if (!mesh) {
-          add(3, hint('Choisissez l’élément à modeler (clic dans la vue ou dans l’arborescence).'));
+          add(3, hint('Choisissez l’élément à modeler (clic dans la vue ou dans « Éléments »).'));
           break;
         }
         add(1, elementSwitch());
@@ -413,14 +419,20 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
           simplifyRatio.value = String(model.simplifyRatio);
           simplifyTolerance.value = String(model.simplifyTolerance);
           add(1, group(simplifyRatio, simplifyTolerance, act('Simplifier', () => model.simplify(), 'Moins de triangles pour la même forme : faces protégées, bords et contours de couleur intacts ; une étape', 'simplify')));
+          // Faces of clues: never removed by an optimisation (chosen here, where it matters).
+          add(2, elementSwitch(['vertex', 'face']));
+          if (faces) add(2, group(act('Protéger', () => model.protect(true), 'Protéger les faces choisies (indices : jamais retirées, fusionnées ni simplifiées)', 'protect'), act('Libérer', () => model.protect(false), 'Retirer la protection', 'unprotect')));
+          else add(3, hint('Faces d’indice (symboles, codes) : choisissez-les pour les protéger de l’optimisation.'));
         }
         break;
       }
       case 'configure':
-        if (mesh) add(1, elementSwitch(['vertex', 'face']));
-        if (mesh && faces) add(1, group(act('Protéger', () => model.protect(true), 'Protéger les faces choisies (indices)', 'protect'), act('Libérer', () => model.protect(false), 'Retirer la protection', 'unprotect')));
-        else add(3, hint(mesh ? 'Choisissez les faces à protéger (indices : jamais retirées par une optimisation).' : 'Choisissez un élément pour protéger ses faces ; rôle et famille dans l’inspecteur.'));
+        add(3, hint(nodes ? 'Réglez sa pièce mobile dans l’inspecteur (à droite) ; outil « Pivot » de la vue (G) pour placer son axe.' : 'Choisissez l’élément qui bouge (porte, couvercle, levier…) dans la vue ou dans « Éléments ».'));
         add(2, group(act('Origine', () => model.originToBase(), 'Origine au centre de la base', 'origin')));
+        break;
+      case 'game':
+        add(3, hint('Rôle, solidité, collisions et publication : dans l’inspecteur (à droite).'));
+        if (model.asset.nodes.length) add(2, group(act('Tout', () => model.selectAll(), 'Tout choisir (A)', 'select-all')));
         break;
     }
     return list;
@@ -460,11 +472,15 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
     if (!force && key === drawn) return;
     drawn = key;
     const tools = entries();
-    const all = [...tools, ...settings];
+    const mode = meshModes.find(item => item.id === model.mode)!;
+    panelTitle.textContent = mode.label;
+    panelLead.textContent = mode.hint;
+    panel.dataset.meshToolsMode = mode.id;
+    panel.replaceChildren(panelTitle, panelLead, ...tools.map(entry => entry.element));
+    const all = [...settings];
     const spacer = h('span', { className: 'mesh-topbar-space' });
-    const divider = sep();
     const folded = new Set<Entry>();
-    const place = () => bar.replaceChildren(...tools.filter(entry => !folded.has(entry)).map(entry => entry.element), spacer, divider,
+    const place = () => bar.replaceChildren(spacer,
       ...settings.filter(entry => !folded.has(entry)).map(entry => entry.element), more);
     const fits = () => bar.scrollWidth <= bar.clientWidth + 1;
     moreBody.replaceChildren();
@@ -474,9 +490,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
     // Hidden (atelier closed): nothing to measure.
     if (!bar.clientWidth || fits()) return;
     more.hidden = false;
-    // The first tool of the mode never folds: the bar always shows what the mode is for.
-    // A hint never folds (in « ⋯ » it would tell nothing): it shrinks, with an ellipsis.
-    const order = all.filter(entry => entry !== tools[0] && !entry.element.classList.contains('mesh-hint')).sort((a, b) => b.priority - a.priority || all.indexOf(b) - all.indexOf(a));
+    const order = all.sort((a, b) => b.priority - a.priority || all.indexOf(b) - all.indexOf(a));
     for (const entry of order) {
       if (fits()) break;
       folded.add(entry);
@@ -507,6 +521,8 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport) {
 
   return {
     element: bar,
+    /** The tools of the mode, for the « Outils » tab of the left column. */
+    tools: panel,
     /** Redraws when the mode, the kind of selection or the width changed (`force`: always). */
     draw,
     /** The display shown changed elsewhere (UV mode shows the checker). */

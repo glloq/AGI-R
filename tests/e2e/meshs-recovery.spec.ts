@@ -2,6 +2,7 @@
 // rechargement de la page ; il est proposé à la réouverture (Reprendre / Écarter), effacé une fois
 // enregistré.
 import { expect, test } from '@playwright/test';
+import { showMeshControl } from './helpers';
 
 test('Meshs : brouillon de secours — recharger la page sans enregistrer, puis reprendre ou écarter', async ({ page }) => {
   test.setTimeout(90_000);
@@ -14,7 +15,9 @@ test('Meshs : brouillon de secours — recharger la page sans enregistrer, puis 
   };
   await open();
   await expect(page.locator('[data-mesh-drafts]')).toBeHidden();
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').dblclick();
+  await showMeshControl(page, page.locator('[data-mesh-primitive="cylinder"]'));
   await page.locator('[data-mesh-primitive="cylinder"]').dblclick();
   // Read once both pieces are counted: the status line is redrawn after the second click.
   await expect(page.locator('[data-mesh-status]')).toContainText('2 élément(s)');
@@ -43,6 +46,7 @@ test('Meshs : brouillon de secours — recharger la page sans enregistrer, puis 
   await expect(page.locator('[data-mesh-draft]')).toHaveCount(0);
 
   // A new change, a reload, « Écarter »: the draft goes, the saved revision stays.
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   await page.waitForTimeout(2200);
   await open();
@@ -54,6 +58,7 @@ test('Meshs : brouillon de secours — recharger la page sans enregistrer, puis 
   await expect(page.locator('[data-mesh-draft]')).toHaveCount(0);
 
   // At most 8 drafts: with 10 older ones (one damaged) in the store, the next write keeps the 8 newest.
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   await page.waitForTimeout(2200);
   const store = (action: string) => page.evaluate(async action => {
@@ -72,6 +77,7 @@ test('Meshs : brouillon de secours — recharger la page sans enregistrer, puis 
     return keys;
   }, action);
   expect(await store('fill')).toHaveLength(11);
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   await expect.poll(async () => (await store('read')).length, { timeout: 5000 }).toBe(8);
   const kept = await store('read');

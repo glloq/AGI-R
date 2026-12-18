@@ -210,14 +210,16 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   let hoveredEdge = '';
   function sync() {
     const { selection } = model;
+    // Assemblage and En jeu choose whole elements: no face, edge or point lit.
+    const nodesOnly = model.mode === 'assemble' || model.mode === 'game';
     scene.setPictures(pictures.provider(model.asset, model.resolve));
     scene.sync(model.asset, {
       nodes: new Set(selection.nodes), ...(selection.active ? { active: selection.active } : {}),
-      faces: new Set(model.mode === 'assemble' ? [] : selection.faces), vertices: new Set(model.mode === 'assemble' ? [] : selection.vertices),
-      edges: new Set(model.mode === 'assemble' ? [] : model.edges),
+      faces: new Set(nodesOnly ? [] : selection.faces), vertices: new Set(nodesOnly ? [] : selection.vertices),
+      edges: new Set(nodesOnly ? [] : model.edges),
       showVertices: (model.mode === 'model' || model.mode === 'paint') && model.element === 'vertex',
       showEdges: model.mode === 'model' || model.mode === 'uv' || (model.mode === 'paint' && model.element !== 'face'),
-      // Moving parts (M10): their pivots in Configuration, and the « Essayer » pose.
+      // Moving parts (M10): their pivots in Mouvement, and the « Essayer » pose.
       ...(model.mode === 'configure' && model.asset.config.parts.length ? {
         pivots: model.asset.config.parts.map(part => ({ node: part.node, axis: part.axis, kind: part.kind, travel: part.travel, active: part.node === selection.active })),
       } : {}),
@@ -329,7 +331,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       if (!add) model.select([]);
       return;
     }
-    if (model.mode === 'assemble' || model.mode === 'configure' && !model.selection.active || found.face === undefined || !model.meshOf(found.node)) {
+    if (model.mode === 'assemble' || model.mode === 'game' || model.mode === 'configure' && !model.selection.active || found.face === undefined || !model.meshOf(found.node)) {
       model.select([selectable(found.node)], add);
       return;
     }
@@ -358,7 +360,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     const whole = active ? model.meshOf(active) : undefined;
     // Hidden faces (« Cacher ») are not chosen: the rectangle works on what the view shows.
     const mesh = whole && active ? shownMesh(whole, model.hiddenFaces.get(active)) : undefined;
-    if (model.mode === 'assemble' || !active || !mesh) {
+    if (model.mode === 'assemble' || model.mode === 'game' || !active || !mesh) {
       const ids = model.asset.nodes.filter(node => !node.parent && !node.hidden).filter(node => {
         const bounds = nodesBounds(model.asset, [node.id]);
         if (!bounds) return false;
@@ -881,7 +883,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
         return;
       }
     }
-    // Configuration, « Sélection »: a moving part grabbed in the view is posed (docs/53 § 7.6 quater).
+    // Mouvement, « Sélection »: a moving part grabbed in the view is posed (docs/53 § 7.6 quater).
     if (model.mode === 'configure' && tools.tool === 'select' && !event.shiftKey && !add) {
       const grabbed = poseStart(event.clientX, event.clientY, key);
       if (grabbed) { drag = grabbed; return; }

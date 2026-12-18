@@ -574,3 +574,17 @@ export async function serveCampaignFixture(page: Page) {
     return route.fulfill({ body: readFileSync(`tests/fixtures/campagne-r01/${name}`), contentType: 'application/json' });
   });
 }
+
+/**
+ * Meshs (docs/106): the left column shows one of « Bibliothèque », « Éléments », « Outils »; the
+ * view's settings fold into « ⋯ » when the bar is narrow. Makes `control` visible: chooses the tab
+ * that holds it, or opens « ⋯ ».
+ */
+export async function showMeshControl(page: Page, control: ReturnType<Page['locator']>) {
+  if (await control.first().isVisible()) return;
+  const where = await control.first().evaluate(element => element.closest('[data-mesh-more]') ? 'more'
+    : element.closest('.mesh-library') ? 'library' : element.closest('.mesh-tree-box') ? 'tree' : element.closest('.mesh-tools-box') ? 'tools' : '');
+  if (where === 'more') await page.locator('[data-mesh-view-bar] [data-mesh-more] > summary').click();
+  else if (where) await page.locator(`[data-mesh-left-tab="${where}"]`).click();
+}
+
