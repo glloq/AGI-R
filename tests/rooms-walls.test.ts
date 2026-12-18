@@ -1,0 +1,49 @@
+// Lot PIECES-10 (greg 2026-12-18) : un mur choisi dans la vue, ses pièces, sa suppression.
+import { describe, expect, it } from 'vitest';
+import { checkFloorPlan, singleRoomPlan, wallAt } from '../src/content/floor-plan';
+import { interpretStroke } from '../src/content/floor-plan-ops';
+import { removeWall, roomsOfWall, wallRooms } from '../src/content/rooms-in-view';
+
+function twoRooms() {
+  const plan = singleRoomPlan(6, 4, 2.6);
+  const room = plan.rooms[0]!;
+  // A second room drawn against the first one's east wall.
+  const made = interpretStroke(plan, [room.x + room.width, room.z], [room.x + room.width + 3, room.z + room.depth], { step: 0.5, reach: 0.3, click: 0.3, opening: 'passage', width: 0.9 });
+  if (made.kind !== 'room') throw new Error(`pas de pièce : ${made.kind}`);
+  return { plan: made.plan, first: room.id, second: made.id, line: room.x + room.width, middle: room.z + room.depth / 2 };
+}
+
+describe('murs choisis dans la vue', () => {
+  it('donne les pièces d’un mur et fusionne les deux en le supprimant', () => {
+    const { plan, first, second, line, middle } = twoRooms();
+    const run = wallAt(plan, line, middle, 0.1)!;
+    expect(run.axis).toBe('z');
+    expect([...roomsOfWall(plan, run)!].sort()).toEqual([first, second].sort());
+    const gone = removeWall(plan, run);
+    if ('reason' in gone) throw new Error(gone.reason);
+    expect(gone.plan.rooms).toHaveLength(1);
+    expect(checkFloorPlan(gone.plan)).toEqual([]);
+  });
+
+  it('garde un mur extérieur', () => {
+    const { plan, first } = twoRooms();
+    const room = plan.rooms.find(item => item.id === first)!;
+    const outside = wallAt(plan, room.x, room.z + 1, 0.1)!;
+    expect(wallRooms(plan, outside)).toEqual([first]);
+    expect(roomsOfWall(plan, outside)).toBeUndefined();
+    expect(removeWall(plan, outside)).toHaveProperty('reason');
+  });
+});
+
+describe('tout le niveau (PIECES-12)', () => {
+  it('donne un style à toutes les pièces, éclaire puis retire les lumières', async () => {
+    const { styleAllRooms, lightAllRooms, unlightRooms } = await import('../src/apps/room-tool-level');
+    const { plan } = twoRooms();
+    const styled = styleAllRooms(plan, 'corridor', false);
+    expect(styled.rooms.every(item => item.theme === 'corridor' && item.lights === false)).toBe(true);
+    expect(lightAllRooms(styled).rooms.every(item => item.lights)).toBe(true);
+    const dark = unlightRooms(lightAllRooms(styled));
+    expect(dark.rooms.every(item => !item.lights)).toBe(true);
+    expect(dark.lamps).toEqual([]);
+  });
+});

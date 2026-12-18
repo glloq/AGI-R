@@ -1,0 +1,109 @@
+/**
+ * The rest of « Pièce choisie » in the « Pièces » tool (lot PIECES-9, greg 2026-12-18: « il reste
+ * encore beaucoup de contrôles de création dans le modal plan »): what only the plan's window set on
+ * a room until now, set in the 3D view's tool. The style in pictures, the floor, walls and ceiling
+ * among their presets (MS-1, MS-2), the ceiling's lamps (MS-3), the room's light (EX-1), its
+ * skirting boards (PL-17) and ZIA's network in it (Z-4). Same data (`floorPlan.rooms[]`), same
+ * operations as the plan's card, so both stay in step.
+ */
+import type { FloorPlan, Room } from '../content/room';
+import { applyRoomTheme, ROOM_LIGHT_MODES, SKIRTING_STYLES, type RoomLightMode, type RoomTheme, type SkirtingStyle } from '../content/floor-plan';
+import { ROOM_THEMES } from '../content/floor-plan-data';
+import { swatch } from './floor-plan-markup';
+import { surfacePresetPicker } from './surface-preset-picker';
+import { ceilingLightsPanel } from './ceiling-lights-panel';
+import { el } from './dom';
+
+type PlanRoom = FloorPlan['rooms'][number];
+type Side = 'floor' | 'walls' | 'ceiling';
+
+export interface RoomCardHost {
+  /** Changes the storey's plan (one step of undo); false when refused. */
+  edit(make: (storeyOnly: FloorPlan) => FloorPlan, done?: string): boolean;
+  /** The level, for the surface pickers' previews. */
+  level(): Room | undefined;
+}
+
+/** A room patched, an empty field taken away (the plan keeps only what differs from its default). */
+export function patchRoom(plan: FloorPlan, id: string, patch: (room: PlanRoom) => PlanRoom): FloorPlan {
+  return { ...plan, rooms: plan.rooms.map(item => item.id === id ? patch(item) : item) };
+}
+function withField<K extends keyof PlanRoom>(room: PlanRoom, key: K, value: PlanRoom[K] | undefined): PlanRoom {
+  const next = { ...room, [key]: value };
+  if (value === undefined) delete next[key];
+  return next;
+}
+
+export function mountRoomCard(host: RoomCardHost) {
+  const element = el('div', { className: 'room-card' });
+  element.dataset.roomCard = '';
+  let shown = '';
+
+  function section(title: string, open: boolean, ...children: (Node | string)[]) {
+    const box = el('details', { className: 'room-card-part' }, el('summary', {}, title), ...children);
+    box.open = open;
+    return box;
+  }
+
+  /** Draws the card for the room (only when the room changed: a picker's window stays open). */
+  function show(plan: FloorPlan | undefined, room: PlanRoom | undefined) {
+    const key = plan && room ? JSON.stringify(room) : '';
+    if (key === shown) return;
+    // The parts left open or closed by the author stay so for the next room.
+    const opened = new Map([...element.querySelectorAll<HTMLDetailsElement>('details[data-room-card-part]')].map(item => [item.dataset.roomCardPart!, item.open]));
+    shown = key;
+    element.replaceChildren();
+    if (!plan || !room) return;
+    const id = room.id;
+    // The style in pictures (as in the plan): floor, walls and ceiling of each theme.
+    const themes = el('div', { className: 'floor-plan-theme-cards', role: 'group', ariaLabel: 'Style de la pièce' });
+    for (const theme of Object.keys(ROOM_THEMES) as RoomTheme[]) {
+      const card = el('button', { type: 'button', title: `Sol, murs et plafond « ${ROOM_THEMES[theme].label} »` },
+        el('span', { className: 'floor-plan-swatches' }, ...(['floor', 'walls', 'ceiling'] as const).map(part => el('i', { style: `background:${swatch(ROOM_THEMES[theme][part])}` }))),
+        el('span', {}, ROOM_THEMES[theme].label));
+      card.dataset.roomThemeCard = theme;
+      card.setAttribute('aria-pressed', String(room.theme === theme));
+      card.onclick = () => host.edit(sp => applyRoomTheme(sp, id, theme), `Style « ${ROOM_THEMES[theme].label} » donné à la pièce.`);
+      themes.append(card);
+    }
+    // Each side among its presets; a finish changed by hand: the room is no longer its theme.
+    const picker = (side: Side) => {
+      const box = surfacePresetPicker(side, room[side], next => host.edit(sp => patchRoom(sp, id, item => {
+        const custom = { ...item, [side]: next };
+        delete custom.theme;
+        return custom;
+      }), { floor: 'Sol de la pièce changé.', walls: 'Murs de la pièce changés.', ceiling: 'Plafond de la pièce changé.' }[side]), { room: host.level });
+      box.dataset.roomSurface = side;
+      return box;
+    };
+    const lamps = ceilingLightsPanel(plan, room, patch => host.edit(sp => patchRoom(sp, id, item => ({ ...item, ...patch })), 'Lampes du plafond changées.'));
+    const mode = el('select', { ariaLabel: 'Éclairage de la pièce', title: 'Couleur et force de la lumière dans la pièce : ses lampes et son ambiance' });
+    mode.dataset.roomLight = '';
+    mode.append(new Option('Éclairage du thème', ''), ...Object.entries(ROOM_LIGHT_MODES).map(([value, spec]) => new Option(spec.label, value)));
+    mode.value = room.light ?? '';
+    mode.onchange = () => host.edit(sp => patchRoom(sp, id, item => withField(item, 'light', (mode.value || undefined) as RoomLightMode | undefined)), 'Éclairage de la pièce changé.');
+    const skirting = el('select', { ariaLabel: 'Plinthes de la pièce', title: 'Plinthes au pied des murs : elles s’arrêtent aux ouvertures et autour des conduits' });
+    skirting.dataset.roomSkirting = '';
+    skirting.append(new Option('Sans plinthes', ''), ...Object.entries(SKIRTING_STYLES).map(([value, spec]) => new Option(`Plinthes ${spec.label.toLowerCase()}`, value)));
+    skirting.value = room.skirting ?? '';
+    skirting.onchange = () => host.edit(sp => patchRoom(sp, id, item => withField(item, 'skirting', (skirting.value || undefined) as SkirtingStyle | undefined)), 'Plinthes de la pièce changées.');
+    const network = el('select', { ariaLabel: 'Réseau de ZIA dans la pièce', title: 'Qualité du réseau de ZIA dans la pièce : bon, moyen (lettres lentes), faible (pas de réponse), coupé (ZIA ne parle que par un haut-parleur)' });
+    network.dataset.roomNetwork = '';
+    network.append(new Option('Bon (par défaut)', ''), new Option('Moyen', '2'), new Option('Faible', '1'), new Option('Coupé', '0'));
+    network.value = room.ziaNetwork === undefined || room.ziaNetwork === 3 ? '' : String(room.ziaNetwork);
+    network.onchange = () => host.edit(sp => patchRoom(sp, id, item => withField(item, 'ziaNetwork', network.value === '' ? undefined : Number(network.value))), 'Réseau de la pièce changé.');
+    const parts: [string, string, boolean, (Node | string)[]][] = [
+      ['style', 'Style (sol, murs, plafond)', true, [themes]],
+      ['surfaces', 'Revêtements', false, [el('b', {}, 'Sol'), picker('floor'), el('b', {}, 'Murs'), picker('walls'), el('b', {}, 'Plafond'), picker('ceiling')]],
+      ['light', 'Lumière', false, [lamps, el('label', {}, 'Éclairage ', mode)]],
+      ['more', 'Plinthes et réseau', false, [el('label', {}, 'Plinthes ', skirting), el('label', {}, 'Réseau de ZIA ', network)]],
+    ];
+    for (const [key, title, open, children] of parts) {
+      const part = section(title, opened.get(key) ?? open, ...children);
+      part.dataset.roomCardPart = key;
+      element.append(part);
+    }
+  }
+
+  return { element, show };
+}

@@ -1,5 +1,5 @@
-import { checkFloorPlan, planSegments, roomAt, roomRects, type Segment } from './floor-plan';
-import { interpretStroke, nextId, roomOfRects } from './floor-plan-ops';
+import { checkFloorPlan, planSegments, roomAt, roomRects, type Segment, type WallRun } from './floor-plan';
+import { interpretStroke, mergeRooms, nextId, roomOfRects } from './floor-plan-ops';
 import { storeyCount, storeyLabel, storeyPlan } from './floor-plan-storeys';
 import { intersection, type Rect } from './plan-rects';
 import { floorPlanSchema, type FloorPlan } from './room';
@@ -157,4 +157,37 @@ export function roomBeside(plan: FloorPlan, a: Point, b: Point, step: number, li
   const made = roomOfRects(plan, [rect]);
   if (made.kind !== 'room') return { reason: made.kind === 'invalid' ? made.reason : 'Pièce impossible ici.', rect };
   return { ...linkRoom(made.plan, made.id, link), id: made.id, rect };
+}
+
+/** Every room a straight wall bounds, on either side (PIECES-10). */
+export function wallRooms(plan: FloorPlan, run: WallRun): string[] {
+  const ids = new Set<string>();
+  for (const item of planSegments(plan)) {
+    if (item.axis !== run.axis || Math.abs(item.line - run.line) > 1e-6 || item.from < run.from - 1e-6 || item.to > run.to + 1e-6) continue;
+    if (item.before) ids.add(item.before.id);
+    if (item.after) ids.add(item.after.id);
+  }
+  return [...ids];
+}
+
+/** The two rooms a straight wall stands between, when it parts exactly two (PIECES-10). */
+export function roomsOfWall(plan: FloorPlan, run: WallRun): readonly [string, string] | undefined {
+  const between = planSegments(plan).filter(item => item.axis === run.axis && Math.abs(item.line - run.line) < 1e-6
+    && item.from >= run.from - 1e-6 && item.to <= run.to + 1e-6 && item.before && item.after);
+  const pairs = [...new Set(between.map(item => `${item.before!.id}|${item.after!.id}`))];
+  return pairs.length === 1 ? pairs[0]!.split('|') as unknown as readonly [string, string] : undefined;
+}
+
+/**
+ * A wall taken away (PIECES-10, as « Supprimer le mur » of the plan): its two rooms become one,
+ * the first one's name and style kept. A wall on the outside, or between more than two rooms, stays.
+ */
+export function removeWall(plan: FloorPlan, run: WallRun): { plan: FloorPlan; room: string } | { reason: string } {
+  const rooms = roomsOfWall(plan, run);
+  if (!rooms) return { reason: 'Ce mur sépare plusieurs pièces ou donne sur l’extérieur : il reste. Pour changer la forme d’une pièce, glissez ses murs ou tracez une « Nouvelle pièce » depuis elle.' };
+  try {
+    return { plan: mergeRooms(plan, rooms[0], rooms[1]), room: rooms[0] };
+  } catch (error) {
+    return { reason: error instanceof Error ? error.message : String(error) };
+  }
 }
