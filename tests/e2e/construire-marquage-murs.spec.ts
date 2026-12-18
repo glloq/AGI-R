@@ -1,7 +1,7 @@
 // Lot TR-7b (greg 2026-12-10) : sous « Marquage », des bandes et flèches peintes sur les murs et
 // les plafonds, posées avec l'outil des bordures ; elles ne bloquent pas le robot.
 import { expect, test, type Locator } from '@playwright/test';
-import { fixtureRoom, openTestRoom } from './helpers';
+import { fixtureRoom, openTestRoom, openTool } from './helpers';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -21,7 +21,7 @@ test('Marquage : bande peinte posée sur un mur, changée en flèches, sans boî
   await expect(view).toHaveAttribute('data-tubes', '828');
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
-  await left.locator('[data-tool-tile="marking"]').click();
+  await openTool(left, 'marking');
   for (const id of ['bande-murale', 'bande-hachuree-murale', 'fleches-murales', 'bande-plafond']) await expect(left.locator(`[data-catalog-route="barrier:${id}"]`)).toBeVisible();
   const tubes = async () => Number(await view.getAttribute('data-tubes'));
 
@@ -54,7 +54,7 @@ test('Tracés : « Tracé libre » lance l’outil de la famille montrée sans c
   await expect(view).toHaveAttribute('data-tubes', '828');
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
-  await left.getByRole('button', { name: 'Tuyaux' }).click();
+  await openTool(left, 'Tuyaux');
   await expect(left.locator('[data-route-family]')).toHaveText('Tuyaux');
   // The pipes of the room first, then the others; the families to come greyed in the same rail.
   await expect(left.locator('[data-route-list-group="same"]')).toHaveText(/^Tuyaux \([1-9]\d*\)$/);
@@ -63,7 +63,8 @@ test('Tracés : « Tracé libre » lance l’outil de la famille montrée sans c
   // AC-4: « Actionneurs » replaces « Énigmes » and « Objets et socles ». LUMIERE-1b : « Lampes ».
   // AMBIANCES-1: « Ambiances sonores », no tool to come left.
   await expect(left.locator('[data-route-soon]')).toHaveCount(0);
-  await expect(left.locator('[data-route-equipment]')).toHaveCount(10);
+  // OUTILS-2: « Escaliers et ascenseurs » in Architecture.
+  await expect(left.locator('[data-route-equipment]')).toHaveCount(11);
   const window = page.locator('[data-route-panel]');
   await left.locator('[data-route-free="connect"]').click();
   await expect(page.locator('[data-route-side] [data-route-free="connect"]')).toHaveAttribute('aria-pressed', 'true');

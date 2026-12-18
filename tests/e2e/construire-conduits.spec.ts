@@ -1,7 +1,7 @@
 // Lot CD-1 (docs/81 ; greg 2026-12-12) : les conduits du plan réglés dans la vue 3D, depuis l'outil
 // « Conduits » de l'onglet Outils. Même donnée que le plan 2D : un conduit tracé ici y apparaît.
 import { expect, test, type Locator } from '@playwright/test';
-import { fixtureRoom, openTestRoom } from './helpers';
+import { fixtureRoom, openTestRoom, openTool } from './helpers';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -21,7 +21,7 @@ test('Conduits : tracé dans la vue à angle droit, point glissé, monté au cla
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
-  await left.locator('[data-tool-tile="ducts"]').click();
+  await openTool(left, 'ducts');
   const side = left.locator('[data-duct-side]');
   await expect(side).toBeVisible();
   await expect(left.locator('[data-route-family]')).toHaveText('Conduits');
@@ -66,10 +66,12 @@ test('Conduits : tracé dans la vue à angle droit, point glissé, monté au cla
   await page.keyboard.press('Escape');
   await expect(view).not.toHaveAttribute('data-duct-selected', /./);
 
-  // A duct of the plan chosen from the list, then « ← Tous les outils »: its crosses leave the view.
+  // A duct of the plan chosen from the list, then another family not opened yet (OUTILS-2): its
+  // crosses leave the view with the panel.
   await side.locator('[data-duct-item="conduit-1"]').click();
   await expect(view).toHaveAttribute('data-duct-points', '0 3,0 -2');
-  await left.locator('[data-tools-back]').click();
+  await left.locator('[data-tool-family="deco"]').click();
+  await expect(left.locator('[data-tools-open]')).toBeHidden();
   await expect(view).not.toHaveAttribute('data-duct-points', /./);
   // The same ducts in the plan 2D.
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
@@ -82,7 +84,7 @@ test('Conduits : types cul-de-sac et trappe, bouts réglés, plan 2D masqué pui
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
-  await left.locator('[data-tool-tile="ducts"]').click();
+  await openTool(left, 'ducts');
   const side = left.locator('[data-duct-side]');
   // Ready since CD-2 to CD-3 (réponse 383): all but the key or floppy, set aside by greg (2026-12-12).
   await expect(side.locator('[data-duct-preset]:not([disabled])')).toHaveCount(8);
@@ -169,7 +171,7 @@ test('Conduits : téléportation au point cliqué d’un autre conduit, trou au 
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
-  await left.locator('[data-tool-tile="ducts"]').click();
+  await openTool(left, 'ducts');
   const side = left.locator('[data-duct-side]');
 
   // A teleport: the new duct's arrival closed, then a click on « conduit-1 » where R-01 comes out.
@@ -205,7 +207,7 @@ test('Conduits : le conduit entier glissé par sa poignée centrale, habillage e
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
-  await left.locator('[data-tool-tile="ducts"]').click();
+  await openTool(left, 'ducts');
   const side = left.locator('[data-duct-side]');
   await side.locator('[data-duct-item="conduit-1"]').click();
   await expect(view).toHaveAttribute('data-duct-selected', 'conduit-1');
@@ -243,7 +245,7 @@ test('Conduits : grille dans le toit et ventilateur réglés dans la vue 3D, plu
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
-  await left.locator('[data-tool-tile="ducts"]').click();
+  await openTool(left, 'ducts');
   const side = left.locator('[data-duct-side]');
   // A straight duct in the middle of the south room (x −3..3, z −4..0), clear of its walls.
   await side.locator('[data-duct-draw]').click();

@@ -1,7 +1,7 @@
 // Lots MJ-1, MJ-2 (docs/86) : chaque mini-jeu s'ouvre dans la même fenêtre 2D (croix en haut à
 // droite, « Fermer » en bas à droite), réglée par l'auteur ; un jeu d'arcade démarre au clic.
 import { expect, test, type Page } from '@playwright/test';
-import { face, fixtureRoom, goTo, openTestRoom, untilPlayable } from './helpers';
+import { face, fixtureRoom, goTo, openTestRoom, untilPlayable, openTool } from './helpers';
 
 async function openWindow(page: Page, grid: Record<string, unknown>) {
   const room = fixtureRoom('salles/focus') as { entities: { id: string; mechanism?: Record<string, unknown> }[] } & { title: string };
@@ -77,7 +77,7 @@ test('Lab : la borne d’arcade de Mini-jeux choisit son jeu par icône, se règ
   await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
-  await left.getByRole('button', { name: 'Mini-jeux', exact: true }).click();
+  await openTool(left, 'Mini-jeux');
   const side = left.locator('[data-equipment-side]');
   await side.locator('[data-equipment-model="prefab:arcade-cabinet"]').click();
   const screen = side.locator('[data-equipment-item]').filter({ hasText: 'Raquettes moyen' });

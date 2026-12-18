@@ -1,7 +1,7 @@
 // CONDUITS-1 (greg's notes 32-33): a duct drawn by its 3D points — Page↑ raises the next point
 // while drawing and the duct keeps those heights; the menu reads in three steps.
 import { expect, test, type Locator } from '@playwright/test';
-import { fixtureRoom, openTestRoom } from './helpers';
+import { fixtureRoom, openTestRoom, openTool } from './helpers';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -20,7 +20,7 @@ test('Conduits : tracé point par point en 3D, Page↑ monte le point suivant (C
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
-  await left.locator('[data-tool-tile="ducts"]').click();
+  await openTool(left, 'ducts');
   const side = left.locator('[data-duct-side]');
   await expect(side.getByRole('heading', { name: /1 · Type de conduit/ })).toBeVisible();
   await expect(side.getByRole('heading', { name: /3 · Tracer/ })).toBeVisible();

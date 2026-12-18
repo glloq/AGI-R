@@ -1,7 +1,7 @@
 // Lot PIECES-1 (note 19 de greg) : les pièces, murs et piliers du plan créés et déplacés dans la vue 3D,
 // depuis l'outil « Pièces » d'Outils › Architecture. Même donnée que le plan 2D.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { fixtureRoom, openTestRoom } from './helpers';
+import { fixtureRoom, openTestRoom, openTool } from './helpers';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -30,7 +30,7 @@ test('Pièces : une pièce tracée dans la vue, déplacée, un pilier posé, ren
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
-  await left.locator('[data-tool-tile="rooms"]').click();
+  await openTool(left, 'rooms');
   const side = left.locator('[data-room-side]');
   await expect(side).toBeVisible();
   await expect(left.locator('[data-route-family]')).toHaveText('Pièces');
@@ -79,7 +79,7 @@ test('Pièces : une cloison glissée dans une pièce ; l’escalier refusé sans
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
-  await left.locator('[data-tool-tile="rooms"]').click();
+  await openTool(left, 'rooms');
   const side = left.locator('[data-room-side]');
   await expect(view).toHaveAttribute('data-room-partitions', '');
   // A wall dragged inside the hall (x −3..3, z 0..6), away from its walls: a partition.

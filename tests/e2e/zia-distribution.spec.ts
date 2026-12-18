@@ -1,7 +1,7 @@
 // Lots IA-1 et IA-2 (docs/96, greg 2026-12-17) : plusieurs IA (ZIA, Chef, Maintenance, Chat gris,
 // Chat roux) ; un écran dit laquelle il montre, l'onglet ZIA dit qui est qui.
 import { expect, test } from '@playwright/test';
-import { fixtureRoom, openTestRoom } from './helpers';
+import { fixtureRoom, openTestRoom, openTool } from './helpers';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -11,7 +11,7 @@ test('inspecteur : un écran du kit montre le Chat roux, sans teinte de ZIA', as
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('tab', { name: 'Outils' }).click();
-  await left.getByRole('button', { name: 'Écrans', exact: true }).click();
+  await openTool(left, 'Écrans');
   const side = left.locator('[data-equipment-side]');
   await side.locator('[data-equipment-model="zia:monitor"]').click();
   await expect(view).toHaveAttribute('data-edit-selection', /^monitor-\d+$/);
