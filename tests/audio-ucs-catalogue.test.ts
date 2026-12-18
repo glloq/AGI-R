@@ -151,3 +151,25 @@ it('Parlé : plafonds de lectures et de variantes, y compris les réutilisations
   expect(syllableBudget(pair, existing(22))).toContain('pleine');
   expect(syllableBudget(pair, existing(22), variantId(recipes[0]!))).toBe('');
 });
+
+it('Parlé : le montage pa, pi, pou partage son attaque et écarte les essais', () => {
+  const wanted = ['p', 'a', 'i', 'ou'];
+  const entries = [...wanted, 'ch', 'u'].map(id => recipes.find(entry => entry.id === 'z-fr-' + id)!);
+  const refs = entries.map(variantId);
+  const parts = [1, 2, 3].flatMap((index, pair) => [
+    { ref: refs[0]!, delay: pair * .3 },
+    { ref: refs[index]!, delay: pair * .3 + syllableTiming(entries[0]!.seconds).delay, gain: .75 },
+  ]);
+  const source: Room = { ...room(), settings: {
+    soundLibrary: { ...Object.fromEntries(entries.map(entry => [variantId(entry), variant(entry)])),
+      'son-suite': { label: 'Suite', base: 'chime', recipe: { pitch: 1, gain: 1 }, parts } },
+    actionSounds: { jump: 'son-suite' },
+  } };
+  expect(readCurrentRoom(source)).toBeTruthy();
+  const played = soundsForPlay(source).room;
+  expect(readCurrentRoom(played)).toBeTruthy();
+  const bank = played.settings!.soundLibrary!;
+  expect(Object.keys(bank).sort()).toEqual(['son-suite', ...refs.slice(0, wanted.length)].sort());
+  expect(bank['son-suite']!.parts).toEqual(parts);
+  expect(played.settings?.soundFiles).toBeUndefined();
+});

@@ -30,7 +30,7 @@ test('Sons : composer un son sur la ligne de temps, pistes glissées et répét�
   // The keyboard moves it by a hundredth.
   await form.locator('[data-timeline-block="1:0"]').focus();
   await page.keyboard.press('ArrowRight');
-  await expect(form).toContainText('2 pistes · 5 sons joués');
+  await expect(form).toContainText('2/8 blocs · 5/32 lectures');
   await form.locator('[data-timeline-listen]').click();
   await expect(page.locator('dialog[open]')).toHaveAttribute('data-timeline-played', '1');
   await form.getByLabel('Nom du son').fill('Cadence du banc');

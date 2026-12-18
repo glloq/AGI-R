@@ -60,14 +60,34 @@ function readDraft(storageKey: string): LocalDraft | undefined {
   } catch { return undefined; }
 }
 
+const MAX_START = 4;
+const readings = (clips: readonly Pick<Track, 'repeat'>[]) => clips.reduce((sum, clip) => sum + clip.repeat, 0);
+const blockLimit = `Limite de ${MAX_SOUND_PARTS} blocs. Retirez un bloc ou utilisez « Remplacer le son ».`;
+const hitLimit = `Limite de ${MAX_SOUND_HITS} lectures. Réduisez « Fois » sur un bloc.`;
+const repeatLimit = `Maximum ${MAX_PART_REPEAT} lectures par bloc. Choisissez un nombre entier de 1 à ${MAX_PART_REPEAT}.`;
+const startLimit = `Placez le départ dans les ${MAX_START} premières secondes. Les répétitions peuvent aller au-delà.`;
+const collisionHelp = 'Chevauchement avec un autre bloc. Décalez le départ ou changez de piste.';
+const libraryLimit = `Bibliothèque pleine. Libérez une place parmi les ${MAX_SOUND_VARIANTS} sons du niveau.`;
+function explain(issue: string) {
+  switch (issue) {
+    case 'Chevauchement': return collisionHelp;
+    case 'Départ hors limites': return startLimit;
+    case 'Hors des pistes': return 'Hors des pistes. Choisissez une piste existante ou ajoutez-en une.';
+    case 'Blocs pleins': return blockLimit;
+    case 'Lectures épuisées': return hitLimit;
+    case 'Bibliothèque pleine': return libraryLimit;
+    default: return issue;
+  }
+}
+
 // Count the final set, including the composition itself, excluding discarded drafts.
 export function syllableBudget(next: readonly Pick<Track, 'ref' | 'repeat'>[], library?: Library, key?: VariantId) {
-  if (next.length > MAX_SOUND_PARTS) return 'Deux blocs libres sont nécessaires.';
-  if (next.reduce((sum, clip) => sum + clip.repeat, 0) > MAX_SOUND_HITS) return 'Limite de sons joués atteinte.';
+  if (next.length > MAX_SOUND_PARTS) return 'Deux blocs libres sont nécessaires. Retirez des blocs avant d’insérer une syllabe.';
+  if (readings(next) > MAX_SOUND_HITS) return hitLimit;
   const retained = new Set(Object.keys(library ?? {}));
   for (const track of next) if (!isEngineCue(track.ref)) retained.add(track.ref);
   if (key) retained.add(key);
-  return retained.size + (key ? 0 : 1) > MAX_SOUND_VARIANTS ? 'Bibliothèque pleine.' : '';
+  return retained.size + (key ? 0 : 1) > MAX_SOUND_VARIANTS ? libraryLimit : '';
 }
 
 const defaultTrack = (ref: Track['ref'], delay = 0, lane = 0): Clip => ({ ref, delay, lane, gain: 1, pitch: 1, repeat: 1, every: 0.25 });
@@ -136,7 +156,6 @@ export function partsFrom(parts: readonly SoundPart[], time: number): SoundPart[
 
 const GRID = 0.01;
 // The format accepts a first hit at 4 s; later hits are stored as native repeats.
-const MAX_START = 4;
 const ZOOM_SPANS = [2, 5, 10, 20, 30] as const;
 
 export function repeatToFit(delay: number, every: number, length: number, horizon: number, budget: number): number {
@@ -190,7 +209,9 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
   let transport: AudioContext | undefined;
   let resumeFrame: (() => void) | undefined;
   const head = el('div', { className: 'timeline-head', ariaHidden: 'true' });
-  const total = el('span', { className: 'timeline-total' });
+  const total = el('span', { className: 'timeline-total', role: 'status', ariaAtomic: 'true' });
+  const budget = el('details', { className: 'compo-budget' }, el('summary', {}, total),
+    el('p', { className: 'hint' }, `Un bloc réglé sur 4 fois compte pour 1 bloc et 4 lectures. Maximum ${MAX_PART_REPEAT} lectures par bloc. La fin du montage inclut les silences et les répétitions. Le zoom change seulement la durée affichée.`));
   const warning = el('p', { className: 'sound-source-type', role: 'status', ariaLabel: 'Messages du compositeur' });
   let player: SoundPlayer | undefined;
   let frame = 0;
@@ -255,7 +276,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
       if (expected.clips.length !== tracks.length || expected.clips.some((clip, i) => clip !== tracks[i]) ||
           expected.rows.length !== rows.size || expected.rows.some(id => !rows.has(id))) return false;
       const room = withDrafts(host.room());
-      if (next.clips.reduce((sum, clip) => sum + clip.repeat, 0) > MAX_SOUND_HITS ||
+      if (readings(next.clips) > MAX_SOUND_HITS ||
           next.clips.some((clip, i) => next.clips.slice(0, i).some(other => other.lane === clip.lane &&
             clipsOverlap(clip, clipSeconds(room, clip), other, clipSeconds(room, other))))) return false;
       tracks.splice(0, tracks.length, ...next.clips);
@@ -379,7 +400,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
     });
     return alignClipStart(raw, rulerStep(seconds), ends, 8 * seconds / width, bypass);
   }
-  const collision = () => { warning.textContent = 'Ce bloc chevauche un autre son de la piste.'; };
+  const collision = () => { warning.textContent = collisionHelp; };
   const nextRow = () => Math.max(-1, ...rows) + 1;
   const emptyRow = () => rowIds().find(id => !tracks.some(track => track.lane === id));
   const selectEmpty = (id: number) => { activeEmpty = id; selected = -1; };
@@ -411,7 +432,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
     if (moves.every(({ before, after }) => before.lane === after.lane && before.delay === after.delay)) return;
     const apply = (redo: boolean) => {
       const issue = issueFor(moves, redo);
-      if (issue) { warning.textContent = issue + ' · groupe inchangé.'; return false; }
+      if (issue) { warning.textContent = explain(issue) + ' Groupe inchangé.'; return false; }
       grouped.clear();
       for (const { clip, before, after } of moves) {
         Object.assign(clip, redo ? after : before);
@@ -471,19 +492,20 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
     return Object.keys(room?.settings?.soundLibrary ?? {}).length + used.size + (key ? 0 : 1) <= MAX_SOUND_VARIANTS;
   };
   function dropProblem(ref: Track['ref'], lane: number, at: number, length: number, room: Room | undefined) {
-    if (at > MAX_START) return 'Départ après 4 s';
-    if (tracks.length >= MAX_SOUND_PARTS || tracks.reduce((n, clip) => n + clip.repeat, 0) >= MAX_SOUND_HITS) return 'Montage plein';
+    if (at > MAX_START) return 'Départ hors limites';
+    if (tracks.length >= MAX_SOUND_PARTS) return 'Blocs pleins';
+    if (readings(tracks) >= MAX_SOUND_HITS) return 'Lectures épuisées';
     if (!bankCapacity(ref)) return 'Bibliothèque pleine';
     if (tracks.some(clip => clip.lane === lane && clipsOverlap({ delay: at, repeat: 1, every: .25 }, length, clip, clipSeconds(room, clip)))) return 'Chevauchement';
     return '';
   }
   const insert = (ref: Track['ref'], id = activeEmpty ?? emptyRow() ?? nextRow(), at = 0, gain = 1) => {
     if (tracks.length >= MAX_SOUND_PARTS || (!rows.has(id) && rows.size >= MAX_SOUND_PARTS)) {
-      warning.textContent = `Au plus ${MAX_SOUND_PARTS} blocs et pistes.`;
+      warning.textContent = tracks.length >= MAX_SOUND_PARTS ? blockLimit : 'Choisissez une piste existante.';
       return false;
     }
-    if (tracks.reduce((hits, item) => hits + item.repeat, 0) >= MAX_SOUND_HITS) {
-      warning.textContent = 'Limite de sons joués atteinte.';
+    if (readings(tracks) >= MAX_SOUND_HITS) {
+      warning.textContent = hitLimit;
       return false;
     }
     const clip = defaultTrack(ref, at, id);
@@ -500,7 +522,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
     return true;
   };
   function insertCatalogue(ref: Track['ref'], lane?: number, at?: number, gain?: number) {
-    if (!bankCapacity(ref)) { warning.textContent = 'Bibliothèque pleine : pas de place pour cette recette et le montage.'; return false; }
+    if (!bankCapacity(ref)) { warning.textContent = libraryLimit; return false; }
     if (isEngineCue(ref) || libraryOf(host.room())[ref]) return insert(ref, lane, at, gain);
     const recipe = catalogueApi.makeVariant(ref);
     if (!recipe) return false;
@@ -513,9 +535,8 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
     const source = tracks[selected];
     if (!source) return;
     if (editors.get(source)?.changed()) { warning.textContent = 'Appliquez ou annulez les réglages ZzFX avant de dupliquer ce bloc.'; return; }
-    if (tracks.length >= MAX_SOUND_PARTS || tracks.reduce((sum, item) => sum + item.repeat, source.repeat) > MAX_SOUND_HITS) {
-      warning.textContent = 'Duplication impossible : limite de blocs ou de sons joués atteinte.'; return;
-    }
+    if (tracks.length >= MAX_SOUND_PARTS) { warning.textContent = blockLimit; return; }
+    if (readings(tracks) + source.repeat > MAX_SOUND_HITS) { warning.textContent = hitLimit; return; }
     const end = source.delay + (source.repeat - 1) * source.every + clipSeconds(withDrafts(host.room()), source);
     const copy: Clip = { ...source, delay: Math.ceil((end - 1e-8) / GRID) * GRID };
     if (copy.delay > MAX_START || overlaps(copy)) {
@@ -580,12 +601,12 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
     for (const clip of next) if (!isEngineCue(clip.ref)) bank[clip.ref] = library[clip.ref];
     const current = { ...room, settings: { ...room.settings, soundLibrary: library } };
     const length = clipSeconds(current, candidate);
-    const problem = Object.keys(bank).length > MAX_SOUND_VARIANTS ? 'Bibliothèque pleine.'
+    const problem = Object.keys(bank).length > MAX_SOUND_VARIANTS ? libraryLimit
       : !isEngineCue(ref) && library[ref]?.parts && (track.trim || track.fadeIn || track.fadeOut)
         ? 'Annulez la coupe et les fondus avant de choisir une composition.'
       : tracks.some(other => other !== track && other.lane === track.lane &&
         clipsOverlap(candidate, length, other, clipSeconds(current, other)))
-        ? 'Chevauchement avec un autre bloc de cette piste.'
+        ? collisionHelp
       : soundBankIssues(bank)[0]?.message;
     if (problem) {
       warning.textContent = `${problem} Son inchangé.`;
@@ -641,9 +662,9 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
     nucleus.gain = timing.gain;
     const next = [...tracks, attack, nucleus];
     const problem = syllableBudget(next, room.settings?.soundLibrary, key) ||
-      (nucleus.delay > MAX_START ? 'Départ après 4 s.'
+      (nucleus.delay > MAX_START ? startLimit
       : next.some((clip, i) => i >= tracks.length && next.slice(0, i).some(other => other.lane === lane &&
-        clipsOverlap(clip, clipSeconds(current, clip), other, clipSeconds(current, other)))) ? 'Chevauchement.' : '');
+        clipsOverlap(clip, clipSeconds(current, clip), other, clipSeconds(current, other)))) ? collisionHelp : '');
     if (problem) { warning.textContent = problem; return; }
     const before = structure();
     stop();
@@ -695,16 +716,18 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
     const every = Math.max(track.every, Math.ceil(length * 1000) / 1000);
     if (track.repeat > 1 && every !== track.every) { warning.textContent = 'Espacez les répétitions existantes avant de remplir la piste.'; return; }
     if (every > 2) { warning.textContent = 'Ce bloc est trop long pour être répété sans chevauchement (intervalle maximal : 2 s).'; return; }
-    const available = MAX_SOUND_HITS - tracks.reduce((sum, other) => sum + (other === track ? 0 : other.repeat), 0);
+    const available = MAX_SOUND_HITS - readings(tracks) + track.repeat;
     const maximum = repeatToFit(track.delay, every, length, span(), available);
     let repeat = maximum;
     while (repeat > track.repeat && overlaps({ ...track, repeat, every }, track)) repeat--;
-    if (repeat <= track.repeat) { warning.textContent = 'Pas de place pour ajouter une répétition dans la durée et les limites de cette piste.'; return; }
+    const reason = repeat < maximum ? collisionHelp : Math.max(repeat, track.repeat) >= available ? hitLimit
+      : Math.max(repeat, track.repeat) === MAX_PART_REPEAT ? repeatLimit : 'Dézoomez pour afficher plus de temps avant de répéter.';
+    if (repeat <= track.repeat) { warning.textContent = reason; return; }
     rememberEdit(track, { repeat: track.repeat, every: track.every }, { repeat, every });
     track.repeat = repeat;
     track.every = every;
     render();
-    if (repeat < maximum || repeat === MAX_PART_REPEAT || repeat === available) warning.textContent = `${repeat} passages : limite de la piste ou du nombre de sons atteinte.`;
+    if (repeat < maximum || repeat === MAX_PART_REPEAT || repeat === available) warning.textContent = `${repeat} passages. ${reason}`;
   }, 'Répéter le bloc sélectionné jusqu’à la fin de la zone affichée, sans chevauchement');
   repeatFill.dataset.timelineFill = '';
   repeatFill.insertAdjacentHTML('afterbegin', icon('loop'));
@@ -721,9 +744,9 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
     zoomIn.disabled = zoom === 0;
     zoomOut.disabled = zoom === ZOOM_SPANS.length - 1;
     const room = withDrafts(host.room());
-    const hits = tracks.reduce((sum, track) => sum + track.repeat, 0);
-    total.textContent = `Durée ${fixed(partsSeconds(room, tracks.map(compactPart)))} · ${rowIds().length} piste${rowIds().length > 1 ? 's' : ''} · ${hits} son${hits > 1 ? 's' : ''} joué${hits > 1 ? 's' : ''}`;
-    warning.textContent = hits > MAX_SOUND_HITS ? `Au plus ${MAX_SOUND_HITS} sons joués en tout : retirez des répétitions.` : '';
+    const hits = readings(tracks);
+    total.textContent = `${tracks.length}/${MAX_SOUND_PARTS} blocs · ${hits}/${MAX_SOUND_HITS} lectures · Fin ${fixed(partsSeconds(room, tracks.map(compactPart)))} · ${rows.size} piste${rows.size > 1 ? 's' : ''}`;
+    warning.textContent = hits > MAX_SOUND_HITS ? hitLimit : '';
     add.disabled = rows.size >= MAX_SOUND_PARTS;
     play.disabled = !tracks.length;
     const minorStep = rulerStep(seconds);
@@ -750,7 +773,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
     if (!room) return;
     const returnFocus = document.activeElement;
     const laneId = requestedLane ?? activeEmpty ?? emptyRow() ?? nextRow();
-    const canInsert = tracks.length < MAX_SOUND_PARTS && (rows.has(laneId) || rows.size < MAX_SOUND_PARTS);
+    const canInsert = readings(tracks) < MAX_SOUND_HITS && tracks.length < MAX_SOUND_PARTS && (rows.has(laneId) || rows.size < MAX_SOUND_PARTS);
     const target = rows.has(laneId) ? `Piste ${laneNumber(laneId)}` : `Nouvelle piste ${rows.size + 1}`;
     const ids = Object.keys(room.settings?.soundLibrary ?? {});
     const next = ids.reduce((max, id) => Math.max(max, Number(/^son-zzfx-(\d+)-/.exec(id)?.[1] ?? 0)), 0) + 1;
@@ -769,7 +792,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
     const addToTrack = el('input', { type: 'checkbox', checked: canInsert });
     const destination = canInsert
       ? el('label', { className: 'compo-create-destination' }, addToTrack, `Ajouter à la piste ${rows.has(laneId) ? laneNumber(laneId) : rows.size + 1}`)
-      : el('span', { className: 'compo-create-note' }, 'Montage plein · bibliothèque uniquement');
+      : el('span', { className: 'compo-create-note' }, `${readings(tracks) >= MAX_SOUND_HITS ? hitLimit : blockLimit} Enregistrement en bibliothèque uniquement.`);
     addToTrack.onchange = () => { submit.textContent = addToTrack.checked ? 'Enregistrer et ajouter' : 'Enregistrer le son'; };
     let insertedIndex = -1;
     const miniForm = el('form', {},
@@ -826,6 +849,15 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
     updateDirty();
     const track = tracks[selected];
     repeatFill.disabled = duplicate.disabled = !track;
+    // A syllable has two blocks on one row. Keep « Fois » bound to the focused block
+    // without replacing the strip (which may have pointer capture).
+    if (track) {
+      const row = lanes.querySelector<HTMLElement>(`[data-timeline-lane="${track.lane}"]`);
+      const strip = row?.querySelector<HTMLElement>('.timeline-strip');
+      if (strip && !row?.querySelector(`[data-timeline-repeat="${selected}"]`)) {
+        row?.querySelector('.timeline-settings')?.replaceWith(laneControls(track.lane, selected, strip));
+      }
+    }
     lanes.querySelectorAll<HTMLElement>('[data-timeline-lane]').forEach(row => row.toggleAttribute('data-selected', Number(row.dataset.timelineLane) === (track?.lane ?? activeEmpty)));
     lanes.querySelectorAll<HTMLElement>('[data-timeline-block]').forEach(block => block.toggleAttribute('data-selected', block.dataset.timelineBlock?.split(':')[0] === String(selected)));
     if (!track) { settings.replaceChildren(el('p', { className: 'hint' }, 'Choisissez un son dans le catalogue ou créez un nouveau ZzFX.')); return; }
@@ -835,7 +867,11 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
     delay.onchange = () => {
       const proposed = delay.valueAsNumber;
       const previous = track.delay;
-      if (!delay.reportValidity()) { delay.value = String(previous); return; }
+      if (!delay.checkValidity()) {
+        warning.textContent = delay.validity.stepMismatch ? 'Précisez le départ au millième de seconde.' : startLimit;
+        delay.value = String(Math.round(previous * 1000) / 1000);
+        return;
+      }
       if (overlaps({ ...track, delay: proposed }, track)) { delay.value = String(previous); collision(); return; }
       if (proposed === previous) return;
       rememberEdit(track, { delay: previous }, { delay: proposed });
@@ -928,6 +964,53 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
     const index = indices.includes(selected) ? selected : indices[0]!;
     const track = tracks[index];
     const rowNo = laneNumber(id);
+    const strip = el('div', { className: 'timeline-strip' });
+    const controls = laneControls(id, index, strip);
+    strip.title = 'Déposer un son du catalogue dans un espace libre, avant 4 s.';
+    if (seconds > MAX_START) strip.style.setProperty('--compo-start-limit', `${MAX_START / seconds * 100}%`);
+    const dropTime = (event: DragEvent, current = room) => {
+      const bounds = strip.getBoundingClientRect();
+      return bounds.width ? snappedPlacement((event.clientX - bounds.left) / bounds.width * seconds, id, seconds, bounds.width, event.altKey, current) : undefined;
+    };
+    strip.ondragover = event => {
+      if (!event.dataTransfer?.types.includes(COMPOSER_DRAG)) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'copy'; // receive the drop so keyboard and pointer users get the same explanation
+      const placed = dropTime(event);
+      if (!placed || !catalogueDrag) return;
+      const { at, anchor } = placed;
+      const { ref, seconds: length } = catalogueDrag;
+      const issue = dropProblem(ref, id, at, length, room);
+      showDropGhost(strip, seconds, rowNo, at, length, issue, anchor);
+    };
+    strip.ondragleave = event => {
+      if (event.relatedTarget instanceof Node && strip.contains(event.relatedTarget)) return;
+      if (dragGhost.parentElement === strip) clearDropGhost();
+    };
+    strip.ondrop = event => {
+      const ref = event.dataTransfer?.getData(COMPOSER_DRAG) as Track['ref'] | undefined;
+      if (!ref || (!refs.has(ref) && !catalogueApi.recipe(ref))) return;
+      event.preventDefault();
+      const current = withDrafts(host.room());
+      const length = catalogueDrag?.ref === ref ? catalogueDrag.seconds : catalogueLength(ref, current);
+      endCatalogueDrag();
+      const at = dropTime(event, current)?.at;
+      if (at === undefined) return;
+      const issue = dropProblem(ref, id, at, length, current);
+      if (issue) { warning.textContent = issue === 'Chevauchement' ? 'Ce bloc en chevauche un autre. Décalez le dépôt ou changez de piste.' : explain(issue); return; }
+      insertCatalogue(ref, id, at, track?.gain ?? 1);
+    };
+    strip.style.setProperty('--compo-grid-step', `${100 * minorStep / seconds}%`);
+    for (const clipIndex of indices) blocks(tracks[clipIndex]!, clipIndex, seconds, rowNo, room, strip);
+    const row = el('div', { className: 'timeline-lane' }, controls, strip);
+    row.dataset.timelineLane = String(id);
+    row.toggleAttribute('data-audition-muted', !isAudible(id));
+    return row;
+  }
+
+  function laneControls(id: number, index: number, strip: HTMLElement) {
+    const track = tracks[index];
+    const rowNo = laneNumber(id);
     const sound = el('select', {}, ...(track ? [] : [el('option', { value: '', disabled: true }, 'Choisir un son…')]), ...choices());
     sound.value = track?.ref ?? '';
     if (track) sound.dataset.timelineSound = String(index);
@@ -938,18 +1021,23 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
     sound.setAttribute('aria-label', track ? `Son du bloc sélectionné, piste ${rowNo}` : `Choisir un son pour la piste ${rowNo}`);
     sound.onchange = () => {
       const ref = sound.value as Track['ref'];
-      if (!track) { insert(ref, id); lanes.querySelector<HTMLElement>(`[data-timeline-sound="${selected}"]`)?.focus(); return; }
+      if (!track) {
+        if (insert(ref, id)) lanes.querySelector<HTMLElement>(`[data-timeline-sound="${selected}"]`)?.focus();
+        else sound.value = '';
+        return;
+      }
       replaceSound(track, ref);
       sound.value = track.ref;
     };
     const repeat = el('input', { type: 'number', required: true, min: '1', max: String(MAX_PART_REPEAT), step: '1', value: String(track?.repeat ?? 1) });
     repeat.dataset.timelineRepeat = String(index);
     repeat.onchange = () => {
-      if (!track || !repeat.reportValidity()) return;
+      if (!track) return;
+      if (!repeat.checkValidity()) { repeat.value = String(track.repeat); warning.textContent = repeatLimit; return; }
       if (overlaps({ ...track, repeat: repeat.valueAsNumber }, track)) { repeat.value = String(track.repeat); collision(); return; }
       const next = repeat.valueAsNumber;
-      if (tracks.reduce((sum, other) => sum + (other === track ? next : other.repeat), 0) > MAX_SOUND_HITS) {
-        repeat.value = String(track.repeat); warning.textContent = 'Limite de sons joués atteinte.'; return;
+      if (readings(tracks) - track.repeat + next > MAX_SOUND_HITS) {
+        repeat.value = String(track.repeat); warning.textContent = hitLimit; return;
       }
       rememberEdit(track, { repeat: track.repeat }, { repeat: next });
       track.repeat = next; selected = index; render();
@@ -998,7 +1086,6 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
     });
     const controls = el('div', { className: 'timeline-settings' }, trackLabel, remove, sound, ...(track ? [field('Fois', repeat)] : []),
       el('div', { className: 'timeline-mix' }, mute, solo), gain);
-    const strip = el('div', { className: 'timeline-strip' });
     if (!track) {
       const newSound = button('Créer un ZzFX', () => createZzfx(id));
       newSound.ariaLabel = `Créer un ZzFX pour la piste ${rowNo}`;
@@ -1012,47 +1099,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
       updateDirty();
       strip.querySelectorAll<HTMLElement>('.timeline-block').forEach(block => { block.style.opacity = String(0.35 + 0.65 * gain.valueAsNumber / 100); });
     };
-    strip.title = 'Déposer un son du catalogue dans un espace libre, avant 4 s.';
-    if (seconds > MAX_START) strip.style.setProperty('--compo-start-limit', `${MAX_START / seconds * 100}%`);
-    const dropTime = (event: DragEvent, current = room) => {
-      const bounds = strip.getBoundingClientRect();
-      return bounds.width ? snappedPlacement((event.clientX - bounds.left) / bounds.width * seconds, id, seconds, bounds.width, event.altKey, current) : undefined;
-    };
-    strip.ondragover = event => {
-      if (!event.dataTransfer?.types.includes(COMPOSER_DRAG)) return;
-      event.preventDefault();
-      event.dataTransfer.dropEffect = 'copy'; // receive the drop so keyboard and pointer users get the same explanation
-      const placed = dropTime(event);
-      if (!placed || !catalogueDrag) return;
-      const { at, anchor } = placed;
-      const { ref, seconds: length } = catalogueDrag;
-      const issue = dropProblem(ref, id, at, length, room);
-      showDropGhost(strip, seconds, rowNo, at, length, issue, anchor);
-    };
-    strip.ondragleave = event => {
-      if (event.relatedTarget instanceof Node && strip.contains(event.relatedTarget)) return;
-      if (dragGhost.parentElement === strip) clearDropGhost();
-    };
-    strip.ondrop = event => {
-      const ref = event.dataTransfer?.getData(COMPOSER_DRAG) as Track['ref'] | undefined;
-      if (!ref || (!refs.has(ref) && !catalogueApi.recipe(ref))) return;
-      event.preventDefault();
-      const current = withDrafts(host.room());
-      const length = catalogueDrag?.ref === ref ? catalogueDrag.seconds : catalogueLength(ref, current);
-      endCatalogueDrag();
-      const at = dropTime(event, current)?.at;
-      if (at === undefined) return;
-      if (at > MAX_START) { warning.textContent = 'Le premier passage d’un bloc doit commencer dans les 4 premières secondes. Les répétitions peuvent aller au-delà.'; return; }
-      const issue = dropProblem(ref, id, at, length, current);
-      if (issue) { warning.textContent = `Dépôt impossible : ${issue.toLocaleLowerCase('fr-FR')}.`; return; }
-      insertCatalogue(ref, id, at, track?.gain ?? 1);
-    };
-    strip.style.setProperty('--compo-grid-step', `${100 * minorStep / seconds}%`);
-    for (const clipIndex of indices) blocks(tracks[clipIndex]!, clipIndex, seconds, rowNo, room, strip);
-    const row = el('div', { className: 'timeline-lane' }, controls, strip);
-    row.dataset.timelineLane = String(id);
-    row.toggleAttribute('data-audition-muted', !isAudible(id));
-    return row;
+    return controls;
   }
 
   function blocks(track: Clip, index: number, seconds: number, rowNo: number, room: Room | undefined, strip: HTMLElement) {
@@ -1190,7 +1237,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
               : { ...track, lane, delay: Math.min(MAX_START, at) };
             const moves = movingGroup ? groupPositions([...grouped], rowIds(), at - track.delay,
               laneNumber(lane) - laneNumber(track.lane)) : undefined;
-            const issue = moves ? (raw < 0 || raw > MAX_START ? 'Départ hors limites' : issueFor(moves))
+            const issue = !hit && (raw < -1e-6 || raw > MAX_START + 1e-6) ? 'Départ hors limites' : moves ? issueFor(moves)
               : overlaps(candidate, track) ? 'Chevauchement' : '';
             return { other, candidate, anchor, issue, moves };
           };
@@ -1218,11 +1265,11 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
             const target = targetAt(up);
             if (!target) { warning.textContent = 'Déposez le bloc sur une piste.'; return; }
             if (target.moves) {
-              if (target.issue) warning.textContent = target.issue + ' · groupe inchangé.';
+              if (target.issue) warning.textContent = explain(target.issue) + ' Groupe inchangé.';
               else shiftGroup(target.moves, track);
               return;
             }
-            if (target.issue) { collision(); return; }
+            if (target.issue) { warning.textContent = explain(target.issue); return; }
             const { lane, delay, every } = target.candidate;
             rememberEdit(track, initial, { lane, delay, every });
             Object.assign(track, { lane, delay, every });
@@ -1258,12 +1305,16 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
           }
           const now = hit ? track.delay + track.every : track.delay;
           const initial = { lane: track.lane, delay: track.delay, every: track.every };
+          if (!hit && ((event.key === 'ArrowRight' && now + step > MAX_START + 1e-6) ||
+              (event.key === 'ArrowLeft' && now - step < -1e-6))) {
+            event.preventDefault(); warning.textContent = startLimit; return;
+          }
           if (event.key === 'ArrowRight') move(now + step);
           else if (event.key === 'ArrowLeft') move(Math.max(0, now - step));
           else if (!hit && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
             const ids = rowIds();
             const target = ids[ids.indexOf(track.lane) + (event.key === 'ArrowUp' ? -1 : 1)];
-            if (target === undefined) return;
+            if (target === undefined) { event.preventDefault(); warning.textContent = explain('Hors des pistes'); return; }
             track.lane = target;
           } else return;
           event.preventDefault();
@@ -1350,7 +1401,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
       return;
     }
     if (player !== made || !dialog.open) return;
-    if (tracks.reduce((sum, track) => sum + track.repeat, 0) <= MAX_SOUND_HITS) warning.textContent = '';
+    if (readings(tracks) <= MAX_SOUND_HITS) warning.textContent = '';
     if (!made.play(ref ?? id, performance.now(), volume.valueAsNumber / 100) || made.dropped > 0) {
       stop();
       warning.textContent = 'Le lecteur ne peut pas jouer cette sélection dans le budget de voix actuel.';
@@ -1412,7 +1463,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
     el('div', { className: 'compo-tools compo-edit-tools', role: 'group', ariaLabel: 'Outils de montage' }, add, duplicate, repeatFill, trimButton, fadeButton),
     el('div', { className: 'compo-tools timeline-zoom', role: 'group', ariaLabel: 'Zoom de la timeline' }, zoomOut, extent, zoomIn));
   const center = el('div', { className: 'compo-center' },
-    toolbar, el('div', { className: 'compo-scroll' }, timeline), el('footer', { className: 'compo-status' }, total, groupCount, warning));
+    toolbar, el('div', { className: 'compo-scroll' }, timeline), el('footer', { className: 'compo-status' }, budget, groupCount, warning));
   const work = el('div', { className: 'compo-work' });
   const initiallyCollapsed = matchMedia('(max-width: 860px)').matches;
   threeColumns(work, catalogue, center, inspector, {
@@ -1452,7 +1503,8 @@ export function openTimeline(host: TimelineHost, key?: VariantId, speech = false
       return;
     }
     if (!tracks.length) { warning.textContent = 'Ajoutez au moins un son avant d’enregistrer la composition.'; return; }
-    if (!room || !label || tracks.reduce((sum, track) => sum + track.repeat, 0) > MAX_SOUND_HITS) return;
+    if (!room || !label) return;
+    if (readings(tracks) > MAX_SOUND_HITS) { warning.textContent = hitLimit; return; }
     const id: VariantId = key ?? `son-${crypto.randomUUID()}`;
     const before = room.settings?.soundLibrary?.[id];
     const occupied = rowIds().filter(row => tracks.some(track => track.lane === row));

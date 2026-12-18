@@ -360,7 +360,7 @@
 .timeline-actions [data-timeline-listen] svg { width: 20px; height: 20px; vertical-align: middle; }
 .compo-center .sound-source-type:empty { display: none; }
 @media (max-width: 860px) {
-  .compo-work.panel-columns { --compo-overlay-left: min(var(--cols-left), 70vw); --compo-overlay-right: min(var(--cols-right), 70vw); grid-template-columns: 0 0 minmax(0, 1fr) 0 0 !important; position: relative; }
+  .compo-work.panel-columns { --compo-overlay-left: min(max(var(--cols-left), 264px), 70vw); --compo-overlay-right: min(max(var(--cols-right), 264px), 70vw); grid-template-columns: 0 0 minmax(0, 1fr) 0 0 !important; position: relative; }
   .compo-work > [data-cols-side] { position: absolute; z-index: 11; top: 0; bottom: 0; background: #14232e; }
   .compo-work > [data-cols-side="left"] { left: 0; width: var(--compo-overlay-left); }
   .compo-work > [data-cols-side="right"] { right: 0; width: var(--compo-overlay-right); }
@@ -683,3 +683,7 @@
   background-color: #18565a;
 }
 .sound-recipe .timeline-block[data-grouped]:focus-visible { box-shadow: 0 0 0 2px #fff; }
+
+.compo-budget { max-width: 100%; min-width: 0; }
+.compo-budget summary { cursor: pointer; color: #bacbd4; font-size: .75rem; }
+.compo-budget .hint { margin: 4px 0; }
