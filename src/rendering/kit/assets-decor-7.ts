@@ -34,7 +34,7 @@ function pictogram(m: Mesher, cx: number, cy: number, s: number, z: number, symb
   symbol(z + 2 * skin);
 }
 
-/** Lab bench: cupboards and drawers, black worktop, reagent shelf with bottles, tap, open notebook. */
+/** Lab bench: cupboards and drawers, black worktop, reagent shelf, tap (lot HABILLAGE-1: bottles and notebook are `dressed-lab-bench`). */
 const labBench: Builder = ({ body }, { size, color }) => {
   const [w, h, d] = size;
   const c = shades(color);
@@ -54,21 +54,11 @@ const labBench: Builder = ({ body }, { size, color }) => {
   for (const x of [[-0.47, -0.45], [0.45, 0.47]] as const) put(body, x, [0.6, 0.98], [-0.46, -0.38], darkSteel);
   put(body, [-0.45, 0.45], [0.78, 0.8], [-0.48, -0.32], frameGray);
   put(body, [-0.45, 0.45], [0.96, 0.98], [-0.46, -0.38], darkSteel);
-  const rb = Math.min(0.02 * w, 0.05 * d);
-  const bottles: [number, number, number, RGB][] = [
-    [0.6, -0.36, 0.12, amber], [0.6, -0.27, 0.1, tint], [0.6, -0.18, 0.13, blue],
-    [0.8, 0.1, 0.12, amber], [0.8, 0.2, 0.1, white], [0.8, 0.3, 0.14, green], [0.8, 0.38, 0.09, amber],
-  ];
-  for (const [shelf, x, tall, tint] of bottles) body.prism([x * w, 0, -0.4 * d], 1, y0 + shelf * h, y0 + (shelf + tall) * h, rb, 6, tint);
   const tap = Math.min(0.012, 0.02 * d, 0.01 * w);
   body.prism([0.3 * w, 0, -0.3 * d], 1, y0 + 0.6 * h, y0 + 0.66 * h, tap, 8, steel);
   rod(body, [0.3 * w, y0 + 0.66 * h, -0.3 * d], [0.3 * w, y0 + 0.66 * h, -0.18 * d], 0.6 * tap, steel);
   rod(body, [0.3 * w, y0 + 0.66 * h, -0.18 * d], [0.3 * w, y0 + 0.63 * h, -0.18 * d], 0.6 * tap, steel);
   body.prism([0.4 * w, 0, -0.3 * d], 1, y0 + 0.6 * h, y0 + 0.63 * h, tap, 8, hazard);
-  const top = y0 + 0.6 * h;
-  slab(body, [-0.3 * w, -0.1 * w], [top, top + 0.004 * h], [0, 0.3 * d], paper);
-  for (let i = 0; i < 4; i++) body.face([-0.2 * w, top + 0.004 * h + skin, (0.06 + 0.06 * i) * d], [0.16 * w, 0, 0.006 * d], 1, 1, frameGray);
-  rod(body, [-0.06 * w, top + 0.006 * h, 0.05 * d], [-0.06 * w, top + 0.006 * h, 0.25 * d], Math.min(0.004, 0.004 * h), blue);
 };
 
 /** Fume hood: base cupboard, lit enclosure, sash raised halfway, airflow indicator, duct on top. */

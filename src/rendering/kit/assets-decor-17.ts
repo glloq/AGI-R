@@ -318,10 +318,9 @@ const uvFilterSkid: Builder = ({ body, light: lamp }, { size, color }) => {
 
 // ——— Harvest and handling ———
 
-/** Harvest cart: platform on casters with a push handle, three crates, two of them full of lettuces. */
-const harvestCart: Builder = ({ body }, { size, color }) => {
+/** Harvest cart: platform on casters with a push handle (lot HABILLAGE-1: the crates are `dressed-harvest-cart`). */
+const harvestCart: Builder = ({ body }, { size }) => {
   const [w, h, d] = size;
-  const c = shades(color);
   const put = fitted(size);
   const y0 = -h / 2;
   const r = Math.min(0.05, 0.05 * h, 0.08 * Math.min(w, d));
@@ -334,15 +333,6 @@ const harvestCart: Builder = ({ body }, { size, color }) => {
   const top = h / 2 - half;
   for (const s of [-1, 1]) rod(body, [s * 0.42 * w, yb, zh], [s * 0.42 * w, top, zh], half, black);
   rod(body, [-0.42 * w, top, zh], [0.42 * w, top, zh], half, black);
-  const dims: Vec3 = [0.9 * w, 0.22 * h, 0.46 * d];
-  const s = Math.min(0.2, 0.42 * w, 0.2 * d);
-  const fh = 0.95 * dims[1];
-  const fill = (cz: number, y: number) => {
-    for (const x of [-0.2, 0.2]) for (const z of [-0.1, 0.1]) mound(body, x * w, cz + z * d, y, s, fh);
-  };
-  crate(body, 0, -0.25 * d, yb, dims, c.dark);
-  fill(-0.25 * d, crate(body, 0, -0.25 * d, yb + dims[1], dims, c.base));
-  fill(0.25 * d, crate(body, 0, 0.25 * d, yb, dims, c.base));
 };
 
 /** Two stacked harvest crates, the top one full of lettuces. */
