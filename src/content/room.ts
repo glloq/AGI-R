@@ -39,6 +39,12 @@ import { terminalScenariosSchema, terminalsSchema, validateTerminals } from './t
 import { MIGRATION_ORDER, SCHEMA_BASE_VERSION } from './schema-version';
 
 /** Font families of a text display: system fonts only, nothing downloaded (v94 adds `condensed` and `hand`). */
+/**
+ * Highest storey of a floor plan above the ground floor (greg 2026-12-18, PIECES-16: « je me
+ * demande si on a vraiment besoin de mettre une limite comme ça sur le nombre d'étages ? »): 7,
+ * so 8 storeys in all; a check relaxed, no conversion (it was 2).
+ */
+export const MAX_STOREY = 7;
 export const TEXT_FONTS = ['sans', 'serif', 'mono', 'condensed', 'hand'] as const;
 /**
  * Layouts of a paper (document display): `note` and `panel` (dark control board) since v15; v94
@@ -800,12 +806,12 @@ export const floorPlanSchema = z.strictObject({
    * 3 in one file; absent, one storey. Rooms, walls, pillars, lamps, openings and ducts name theirs
    * (`storey`); each storey stands on the one under it.
    */
-  storeys: z.optional(z.array(z.strictObject({ label: text(1, 40) })).check(z.minLength(1), z.maxLength(3))),
+  storeys: z.optional(z.array(z.strictObject({ label: text(1, 40) })).check(z.minLength(1), z.maxLength(MAX_STOREY + 1))),
   wall: z._default(num(0.05, 0.5), 0.15),
   rooms: z.array(z.strictObject({
     id, label: text(1, 40),
     /** Storey (v83, PL-5): 1 or 2 above the ground storey; absent, the ground storey. */
-    storey: z.optional(z.int().check(z.minimum(1), z.maximum(2))), 
+    storey: z.optional(z.int().check(z.minimum(1), z.maximum(MAX_STOREY))), 
     x: coordinate, z: coordinate, width: num(1, 100), depth: num(1, 100),
     floor: planFinish, ceiling: planFinish, walls: planFinish,
     /** Style preset the finishes came from (`ROOM_THEMES`); the finishes stay editable. */
@@ -845,6 +851,11 @@ export const floorPlanSchema = z.strictObject({
      */
     ziaNetwork: z.optional(z.int().check(z.gte(0), z.lte(3))),
     /**
+     * Open onto the storey below (lot PIECES-14, optional field: no new version): no floor, the
+     * ceiling under it cut too; rooms stacked open make one volume over several storeys.
+     */
+    open: z.optional(z.literal(true)),
+    /**
      * Ceiling lighting of the room by preset (lot MS-3, optional field: no new version, docs/78), in place of `lights`:
      * `none`, ceiling fittings (`ceiling`), hanging lamps (`pendant`) or the whole ceiling as a
      * LED panel (`glow`: no lamp, the ceiling glows and the room's ambience rises a notch).
@@ -869,7 +880,7 @@ export const floorPlanSchema = z.strictObject({
    * column), `industrial` (round on square plates, hazard band).
    */
   pillars: z._default(z.array(z.strictObject({
-    id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(2))), x: coordinate, z: coordinate, size: z._default(num(0.1, 2), 0.3),
+    id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(MAX_STOREY))), x: coordinate, z: coordinate, size: z._default(num(0.1, 2), 0.3),
     shape: z.optional(z.enum(PILLAR_SHAPES)),
   })).check(z.maxLength(32)), []),
   /**
@@ -878,7 +889,7 @@ export const floorPlanSchema = z.strictObject({
    * the long ones (a strip along Z).
    */
   lamps: z._default(z.array(z.strictObject({
-    id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(2))), x: coordinate, z: coordinate,
+    id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(MAX_STOREY))), x: coordinate, z: coordinate,
     look: z.optional(z.enum(LAMP_LOOKS)),
     turn: z.optional(z.boolean()),
   })).check(z.maxLength(48)), []),
@@ -888,7 +899,7 @@ export const floorPlanSchema = z.strictObject({
    * to 16 corners whose sides run along X or Z.
    */
   partitions: z._default(z.array(z.strictObject({
-    id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(2))),
+    id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(MAX_STOREY))),
     points: z.array(z.tuple([coordinate, coordinate])).check(z.minLength(2), z.maxLength(16)),
   })).check(z.maxLength(32)), []),
   /**
@@ -898,7 +909,7 @@ export const floorPlanSchema = z.strictObject({
    * Each end opens on its room, or is shut by a hatch that opens on a signal (`hatch`).
    */
   ducts: z._default(z.array(z.strictObject({
-    id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(2))),
+    id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(MAX_STOREY))),
     points: z.array(z.tuple([coordinate, coordinate])).check(z.minLength(2), z.maxLength(16)),
     hatch: z.optional(z.tuple([z.boolean(), z.boolean()])),
     /**
@@ -992,7 +1003,7 @@ export const floorPlanSchema = z.strictObject({
    * into the room below.
    */
   hatches: z.optional(z.array(z.strictObject({
-    id, storey: z.int().check(z.minimum(1), z.maximum(2)), x: coordinate, z: coordinate,
+    id, storey: z.int().check(z.minimum(1), z.maximum(MAX_STOREY)), x: coordinate, z: coordinate,
     width: z._default(num(0.6, 2), 0.9), depth: z._default(num(0.6, 2), 0.9),
     after: z.optional(num(0.2, 10)), back: z.optional(num(1, 60)), on: z.optional(id),
   })).check(z.maxLength(8))),
@@ -1002,13 +1013,22 @@ export const floorPlanSchema = z.strictObject({
    * the cut slabs to the floor of `storey`: by itself (`cycle`, waiting `dwell` seconds at each
    * floor) or while R-01 stands on it (`auto`).
    */
+  /**
+   * Open holes in the floor of a storey (lot PIECES-15, greg 2026-12-18 « avec des trous entre les
+   * étages »), optional, no migration: a rectangle of `storey` (1 or 2) centred on (x, z) with no
+   * floor and no ceiling under it, a guard rail round it when `rail`. R-01 that walks in falls.
+   */
+  wells: z.optional(z.array(z.strictObject({
+    id, storey: z.int().check(z.minimum(1), z.maximum(MAX_STOREY)), x: coordinate, z: coordinate,
+    width: z._default(num(0.6, 12), 2), depth: z._default(num(0.6, 12), 2), rail: z.optional(z.literal(true)),
+  })).check(z.maxLength(12))),
   lifts: z.optional(z.array(z.strictObject({
-    id, storey: z.int().check(z.minimum(1), z.maximum(2)), x: coordinate, z: coordinate,
+    id, storey: z.int().check(z.minimum(1), z.maximum(MAX_STOREY)), x: coordinate, z: coordinate,
     width: z._default(num(0.8, 2), 1.2), depth: z._default(num(0.8, 2), 1.2),
     mode: z.optional(z.enum(['cycle', 'auto'])), dwell: z.optional(num(0.5, 20)),
   })).check(z.maxLength(6))),
   stairs: z._default(z.array(z.strictObject({
-    id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(1))), x: coordinate, z: coordinate,
+    id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(MAX_STOREY - 1))), x: coordinate, z: coordinate,
     direction: z.enum(['+x', '-x', '+z', '-z']),
     width: z._default(num(0.8, 2), 1),
     /**
@@ -1044,7 +1064,7 @@ export const floorPlanSchema = z.strictObject({
    * lintel), `crawl` (low passage for the robot).
    */
   doors: z.array(z.strictObject({
-    id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(2))), x: coordinate, z: coordinate,
+    id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(MAX_STOREY))), x: coordinate, z: coordinate,
     kind: z._default(z.enum(['passage', 'door', 'sliding', 'arch', 'crawl']), 'passage'),
     width: z._default(num(0.4, 8), 0.9), height: z._default(num(0.3, 7.5), 2.1),
     /** A door or sliding door opens by itself while the robot is near (true) or on a signal. */

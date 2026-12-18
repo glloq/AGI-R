@@ -18,12 +18,19 @@ describe('pièces dans la vue', () => {
     expect(upper).toHaveLength(1);
     expect([upper[0]!.x, upper[0]!.z, upper[0]!.width, upper[0]!.depth]).toEqual([room.x, room.z, room.width, room.depth]);
     expect(checkFloorPlan(added.plan)).toEqual([]);
-    const third = addStoreyOnTop(added.plan);
-    if ('reason' in third) throw new Error(third.reason);
-    expect(addStoreyOnTop(third.plan)).toEqual({ reason: 'Trois étages au plus (rez-de-chaussée compris).' });
-    const removed = removeTopStorey(third.plan);
+    // Up to 8 storeys (PIECES-16), then refused.
+    let top = added.plan;
+    for (let count = 2; count < 8; count++) {
+      const next = addStoreyOnTop(top);
+      if ('reason' in next) throw new Error(next.reason);
+      top = next.plan;
+    }
+    expect(storeyCount(top)).toBe(8);
+    expect(checkFloorPlan(top)).toEqual([]);
+    expect(addStoreyOnTop(top)).toHaveProperty('reason', expect.stringMatching(/^8 étages au plus/));
+    const removed = removeTopStorey(top);
     if ('reason' in removed) throw new Error(removed.reason);
-    expect(storeyCount(removed.plan)).toBe(2);
+    expect(storeyCount(removed.plan)).toBe(7);
     expect(removeTopStorey(plan)).toHaveProperty('reason');
   });
 

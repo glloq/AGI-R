@@ -66,9 +66,10 @@ describe('étages (PL-5)', () => {
     expect(withStorey(plan, 1, storeyPlan(plan, 1))).toEqual(plan);
   });
 
-  it('au plus 3 étages ; un problème d’un étage est nommé avec lui', () => {
+  it('au plus 8 étages (PIECES-16) ; un problème d’un étage est nommé avec lui', () => {
     const plan = twoStoreys();
-    expect(floorPlanSchema.safeParse({ ...plan, storeys: [{ label: 'a' }, { label: 'b' }, { label: 'c' }, { label: 'd' }] }).success).toBe(false);
+    expect(floorPlanSchema.safeParse({ ...plan, storeys: 'abcdefgh'.split('').map(label => ({ label })) }).success).toBe(true);
+    expect(floorPlanSchema.safeParse({ ...plan, storeys: 'abcdefghi'.split('').map(label => ({ label })) }).success).toBe(false);
     const clash = { ...plan, rooms: [...plan.rooms, { ...plan.rooms[1]!, id: 'haut-2' }] };
     expect(checkFloorPlan(clash).every(problem => problem.startsWith('Étage : '))).toBe(true);
     expect(checkFloorPlan(clash).length).toBeGreaterThan(0);

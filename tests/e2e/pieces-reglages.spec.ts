@@ -124,3 +124,41 @@ test('Pièces : tout le niveau, un style pour toutes les pièces, murs plus épa
   await level.locator('[data-room-level-preset="single"]').click();
   await expect(side.locator('[data-room-item]')).toHaveCount(1);
 });
+
+test('Pièces : largeur en chiffres, étage ouvert sur le dessous, trémie avec garde-corps (PIECES-13 à 15)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('tab', { name: 'Outils' }).click();
+  await openTool(left, 'rooms');
+  const side = left.locator('[data-room-side]');
+  // The hall 7 m wide: only its side moves (the technical room keeps 6 m).
+  await side.locator('[data-room-item="hall"]').click();
+  await side.locator('[data-room-width]').fill('7');
+  await side.locator('[data-room-width]').press('Enter');
+  await expect(view).toHaveAttribute('data-room-boxes', /hall -3 0 7 6/);
+  await expect(view).toHaveAttribute('data-room-boxes', /local -3 -4 6 4/);
+  // A storey over the hall: its room opened onto the hall, then closed again.
+  await expect(side.locator('[data-room-open-box]')).toBeHidden();
+  await side.locator('[data-room-storey-add]').click();
+  await expect(view).toHaveAttribute('data-room-storey', '1');
+  const open = side.locator('[data-room-open]');
+  await expect(open).toBeVisible();
+  await open.check();
+  await expect(open).toBeChecked();
+  await expect(side.locator('[data-room-message]')).toContainText('ouverte');
+  await open.uncheck();
+  await expect(open).not.toBeChecked();
+  // A hole in that storey's floor, over the hall, with its guard rail; then 3 m wide, then removed.
+  await side.locator('[data-room-mode="well"]').click();
+  const [[x, y]] = await screen(view, [[0.5, 2.76, 3]]) as [[number, number]];
+  await page.mouse.click(x, y);
+  await expect(view).toHaveAttribute('data-room-wells', /^tremie-1 1 [\d.-]+ [\d.-]+ 2 2 rail$/);
+  const width = side.locator('[data-room-well-width="tremie-1"]');
+  await width.fill('3');
+  await width.press('Enter');
+  await expect(view).toHaveAttribute('data-room-wells', / 3 2 rail$/);
+  await side.locator('[data-room-well-remove="tremie-1"]').click();
+  await expect(view).toHaveAttribute('data-room-wells', '');
+});

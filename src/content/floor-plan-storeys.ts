@@ -56,6 +56,7 @@ export function storeyPlan(plan: FloorPlan, storey: number): FloorPlan {
   // Floor hatches join two storeys (PIECES-2): built and checked on the whole plan.
   delete rest.hatches;
   delete rest.lifts;
+  delete rest.wells;
   return {
     ...rest, rooms: mine(plan.rooms), pillars: mine(plan.pillars), lamps: mine(plan.lamps), partitions: mine(plan.partitions),
     ducts, doors: mine(plan.doors), portals: plan.portals.filter(portal => ids.has(portal.from) && ids.has(portal.to)), stairs: mine(plan.stairs),
