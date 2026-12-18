@@ -96,6 +96,8 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     const byId = new Map(lines.map(line => [line.system + ':' + line.key, line]));
     const builtins = current.sections.find(section => section.system === 'builtin')?.lines ?? [];
     const graph = linesGraph(room ?? { entities: [] }, lines, builtins, selected ? [selected] : []);
+    // The keyboard stays on its node when the graph is drawn again (a selection, an edit).
+    const focused = result.contains(document.activeElement) ? (document.activeElement as HTMLElement).closest<HTMLElement>('[data-graph-node]')?.dataset.graphNode : undefined;
     drawLogicGraph(result, graph, id => {
       const line = byId.get(id);
       if (line && line.system !== 'builtin') return buttonFor(line);
@@ -111,6 +113,7 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     if (!lines.length) result.replaceChildren(el('p', { text: !current.total ? 'Aucune logique. Sélectionnez un mécanisme dans la scène ou ouvrez Réactions.'
       : reset.hidden ? 'Feuille vide. Utilisez Modifier pour ajouter des réactions ou des liens.' : 'Aucun résultat. Effacez les filtres pour élargir la recherche.' }));
     root.scrollTop = 0;
+    if (focused) result.querySelector<HTMLElement>(`[data-graph-node="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
   }
   function buttonFor(line: LogicLine) {
     const card = button('', { 'data-mixed-line': line.system + ':' + line.key }, () => open(line));
@@ -201,6 +204,68 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     plane.append(menu);
     menu.querySelector<HTMLButtonElement>('button')?.focus();
   }
+  // AUTO-4e.4 (docs/97): the graph by the keyboard. Arrows go from node to node (← → by column,
+  // ↑ ↓ in the column), L on an object starts a wire (then arrows and Entrée or L on the target),
+  // F2 opens what the node is, its name ready to type.
+  let pulling: string | undefined;
+  const nodes = () => [...result.querySelectorAll<HTMLElement>('[data-graph-node]')];
+  const placeOf = (node: HTMLElement) => ({ x: parseFloat(node.style.left) || 0, y: parseFloat(node.style.top) || 0 });
+  function step(from: HTMLElement, key: string) {
+    const at = placeOf(from);
+    const others = nodes().filter(node => node !== from).map(node => ({ node, ...placeOf(node) }));
+    const pick = (list: typeof others, score: (item: typeof others[number]) => number) => list.sort((a, b) => score(a) - score(b))[0]?.node;
+    if (key === 'ArrowDown') return pick(others.filter(item => item.x === at.x && item.y > at.y), item => item.y);
+    if (key === 'ArrowUp') return pick(others.filter(item => item.x === at.x && item.y < at.y), item => -item.y);
+    const side = others.filter(item => key === 'ArrowRight' ? item.x > at.x : item.x < at.x);
+    const column = pick(side, item => Math.abs(item.x - at.x));
+    if (!column) return undefined;
+    const x = placeOf(column).x;
+    return pick(side.filter(item => item.x === x), item => Math.abs(item.y - at.y));
+  }
+  function stopPulling() {
+    if (!pulling) return;
+    result.querySelector(`[data-graph-object="${CSS.escape(pulling)}"]`)?.removeAttribute('data-pulling');
+    pulling = undefined;
+  }
+  result.addEventListener('keydown', event => {
+    const node = (event.target as HTMLElement).closest<HTMLElement>('[data-graph-node]');
+    if (!node || event.ctrlKey || event.metaKey || event.altKey) return;
+    const object = node.dataset.graphObject;
+    if (event.key.startsWith('Arrow')) {
+      const next = step(node, event.key);
+      event.preventDefault();
+      event.stopPropagation();
+      next?.focus();
+      next?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      return;
+    }
+    const plane = result.querySelector<HTMLElement>('.logic-graph');
+    if (pulling && plane && object && (event.key === 'Enter' || event.key.toLowerCase() === 'l') && object !== pulling) {
+      event.preventDefault();
+      event.stopPropagation();
+      const from = pulling;
+      stopPulling();
+      const at = placeOf(node);
+      offer(from, object, at.x + 12, at.y + 24, plane);
+      return;
+    }
+    if (event.key === 'Escape' && pulling) { event.preventDefault(); event.stopPropagation(); stopPulling(); return; }
+    if (event.key.toLowerCase() === 'l' && object && node.querySelector('[data-graph-port]')) {
+      event.preventDefault();
+      event.stopPropagation();
+      stopPulling();
+      pulling = object;
+      node.setAttribute('data-pulling', '');
+      return;
+    }
+    if (event.key === 'F2') {
+      event.preventDefault();
+      event.stopPropagation();
+      if (object) { select?.(object); return; }
+      node.click();
+      requestAnimationFrame(() => document.querySelector<HTMLElement>('.auto-reaction-slot:not([hidden]) [data-rx-jump="label"], .auto-reaction-slot:not([hidden]) input')?.focus());
+    }
+  });
   search.oninput = related.onchange = draw;
   return {
     search,

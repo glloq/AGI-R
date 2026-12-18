@@ -123,3 +123,32 @@ test('graphe · « + Nouveau » crée mémoire, lien d’état et énigme toute 
   await expect(slot.locator('[data-rx-card]')).toContainText('Ouvrir');
   await expect(page.locator('[data-auto-view="mixed"]')).toHaveAttribute('aria-selected', 'true');
 });
+
+test('graphe · au clavier : flèches, L pour tirer un fil, F2 ouvre la fiche (AUTO-4e.4)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openTestRoom(page, fixtureRoom('salles/reactions'), { atelier: 'automatiser', start: 'sandbox' });
+  await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
+  await page.locator('[data-auto-view="mixed"]').click();
+  const graph = page.locator('[data-logic-graph]');
+  const sw = graph.locator('[data-graph-object="hall-switch"]');
+  await sw.focus();
+  // Les flèches passent de nœud en nœud.
+  await page.keyboard.press('ArrowRight');
+  const after = await page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.graphNode);
+  expect(after).toBeTruthy();
+  expect(after).not.toBe('object:hall-switch');
+  // L arme le fil depuis l'interrupteur ; L sur la porte propose le lien.
+  await sw.focus();
+  await page.keyboard.press('l');
+  await expect(sw).toHaveAttribute('data-pulling', '');
+  await graph.locator('[data-graph-object="hall-door"]').focus();
+  await page.keyboard.press('l');
+  const menu = graph.locator('[data-graph-connect="hall-switch>hall-door"]');
+  await expect(menu).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  // F2 sur une réaction : sa fiche à droite.
+  await graph.locator('[data-mixed-line^="reaction:"]').first().focus();
+  await page.keyboard.press('F2');
+  await expect(page.locator('.studio-right .auto-reaction-slot')).toBeVisible();
+});

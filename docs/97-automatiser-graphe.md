@@ -38,7 +38,7 @@ Essai du 2026-12-18 : ouvrir l'atelier directement sur le Graphe casse 13 des 24
 1. ✓ (AUTO-4e.1) **Blocs logiques** (palette ET/OU/minuterie/compteur/comparateur…) : glisser un bloc dans le graphe, l'insérer sur un fil.
 2. ✓ (AUTO-4e.2) **Réglages d’une règle** (durée, seuil, « N fois », « sinon ») dans le volet droit, comme les réactions (AUTO-4b).
 3. ✓ (AUTO-4e.3) **Mémoires, modèles, liens d'état, mouvements** : création depuis le graphe (menu « + Nouveau… » de la barre du graphe ; un mouvement s'enregistre depuis l'action Mouvement d'une fiche, dockée à droite) (bouton « + » ou Capacités) ; la liste de Réactions n'aura alors plus de rôle propre.
-4. **Montages** (sélection multiple, dupliquer avec fils, copier/coller, isoler) et **graphe au clavier** (flèches, L pour tirer un fil, F2).
+4. **Montages** (sélection multiple, dupliquer avec fils, copier/coller, isoler) et ✓ (AUTO-4e.4) **graphe au clavier** (flèches de nœud en nœud, L puis L ou Entrée sur la cible pour tirer un fil, F2 ouvre la fiche, Échap annule).
 5. Ouvrir l'atelier sur le Graphe, puis retirer les deux onglets en adaptant les tests (automation-editor.spec surtout).
 
 ## Questions ouvertes
