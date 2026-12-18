@@ -22,7 +22,12 @@ clair que « Configuration », et l'atelier sur toute la hauteur de la page.
      boîtes de collision, Enregistrer / Publier. On y choisit des éléments entiers, comme en Assemblage.
    - **Faces protégées** (indices jamais retirés par une optimisation) passent dans **Optimisation**,
      là où elles comptent.
-5. **Pleine hauteur** : la page n'a plus de marge sous l'atelier quand Meshs est ouvert.
+5. **Bibliothèque en sous-onglets** (greg, 18 h 59) : **Objets** (formes, panneaux, kit, pièces de
+   « Mes créations », modèles importés), **Assemblages** (assemblages fixes de « Mes créations »),
+   **Animés** (portes, trappes et bras articulé du kit, mécanismes de « Mes créations »). Le type d'un
+   asset enregistré vient de son contenu (`assetKind`) ; les puces de source (Tout, Formes, Kit…)
+   restent et ne montrent que les sources utiles à l'onglet ; la recherche reste dans l'onglet.
+6. **Pleine hauteur** : la page n'a plus de marge sous l'atelier quand Meshs est ouvert.
 
 ## Ce qui ne change pas
 

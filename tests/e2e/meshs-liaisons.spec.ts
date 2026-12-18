@@ -17,6 +17,8 @@ test('bras articulé : liaisons réglées dans Meshs, curseurs d’articulations
 
   // The arm from the library: six joints, each hung on the piece that carries it.
   await page.locator('[data-mesh-filter="kit"]').click();
+  // Animated assemblies have a sub-tab of their own in the library (docs/106).
+  await page.locator('[data-mesh-type="animated"]').click();
   const section = page.locator('[data-mesh-section="assemblies"]');
   await section.locator('summary').click();
   await section.locator('[data-mesh-rigged-arm]').click();

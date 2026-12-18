@@ -196,6 +196,14 @@ test('Meshs : volet gauche à onglets ; « Outils » montre tous les outils du m
   await expect(tabOf('library')).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('[data-mesh-primitive="box"]')).toBeVisible();
   await expect(tools).toBeHidden();
+  // The library's sub-tabs: simple objects, assemblies, animated assemblies (the kit's doors, the arm).
+  await expect(page.locator('[data-mesh-type="object"]')).toHaveAttribute('aria-selected', 'true');
+  await page.locator('[data-mesh-type="animated"]').click();
+  await expect(page.locator('[data-mesh-section="assemblies"]')).toBeVisible();
+  await expect(page.locator('[data-mesh-primitive="box"]')).toHaveCount(0);
+  await page.locator('[data-mesh-type="assembly"]').click();
+  await expect(page.locator('[data-mesh-filter="shapes"]')).toBeHidden();
+  await page.locator('[data-mesh-type="object"]').click();
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   await tabOf('tools').click();
   await expect(page.locator('[data-mesh-primitive="box"]')).toBeHidden();
