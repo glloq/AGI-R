@@ -5,6 +5,14 @@ import { functionalDefault } from './catalog-sections';
 import type { Entity, Room } from './room';
 import { createModelPiece, knownModel } from './model-pieces';
 import { createFormPiece, withFormChange } from './forms';
+import { SOUND_LOOPS, type SoundLoopKind } from './sound-loops';
+
+/** Names of the continuous sounds (the atelier Sons gives them the same). */
+export const AMBIENCE_LABELS: Record<SoundLoopKind, string> = {
+  ventilation: 'Ventilation', machine: 'Machine', eau: 'Eau qui coule', vent: 'Vent', bourdon: 'Bourdon grave', serveurs: 'Salle de serveurs', tapis: 'Tapis roulant',
+};
+/** Reach of a new ambience point (m): about a room. */
+const AMBIENCE_REACH = 6;
 
 /**
  * Element palette shared by the Studio plan and the Sandbox 3D editor: same defaults, same ids,
@@ -254,6 +262,17 @@ export function createPiece(room: Pick<Room, 'entities'>, choice: string, x = 0.
       mechanism: { type: 'decal', facing: '+z', content: 'texture', texture: `img-poster-${poster[1]}`, frame: 'none', clue: false, reveal: 'always' },
     } as Entity;
   }
+  // Lot AMBIANCES-1 (note 25): a sound point of the room's ambience, nothing to see, a continuous
+  // sound heard within its reach (SO-U6), set in the atelier Sons like the ones placed there.
+  const ambience = /^ambience:([a-z]+)$/.exec(choice);
+  if (ambience && (SOUND_LOOPS as readonly string[]).includes(ambience[1]!)) {
+    const kind = ambience[1] as SoundLoopKind;
+    return {
+      id: freeId(room, `ambiance-${kind}`), label: `Ambiance : ${AMBIENCE_LABELS[kind]}`, position: [x, 1.2, z], size: [0.2, 0.2, 0.2], color: '#556677',
+      solid: false, backstage: true, soundPurpose: 'ambience', soundDecor: true, soundReach: AMBIENCE_REACH, soundLoop: { kind, gain: 0.6 },
+      mechanism: { type: 'speaker', message: AMBIENCE_LABELS[kind], tones: '', seconds: 2 },
+    } as Entity;
+  }
   // A screen of the kit where ZIA shows her face (lot Z-2, docs/72).
   if (choice.startsWith('zia:')) return { ...createPiece(room, `kit:${choice.slice(4)}`, x, z), zia: { tint: 'green', gaze: true, react: true } } as Entity;
   // Lot Z-13: a flat screen set as the score board (dark until R-01 comes near).
@@ -319,6 +338,7 @@ export function pieceOptions(): [value: string, label: string][] {
 
 /** Where a palette entry is placed by drag and drop (see runtime/placement). */
 export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any' {
+  if (choice.startsWith('ambience:')) return 'any';
   if (choice === 'ceiling-light') return 'ceiling';
   if (['switch', 'lamp', 'decal', 'text-plain', 'spot-light', 'light-sensor', 'document', 'photo', 'lever', 'crank', 'gear', 'timed-button', 'counter', 'selector', 'step-button', 'keypad',
     'receiver', 'facing-sensor', 'security-camera', 'speaker', 'and', 'or', 'xor', 'not', 'latch', 'signal-timer', 'sequence', 'compare', 'sum', 'number-select', 'to-number', 'count', 'game-state'].includes(choice)) return 'any';

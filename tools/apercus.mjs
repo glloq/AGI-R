@@ -11,12 +11,22 @@
 // A build is uploaded by the `checks` job of the CI as soon as lint, types, unit tests and the build
 // pass: the preview does not wait for the browser tests (their result is shown on the index page).
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync, writeFileSync, existsSync, openSync, closeSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync, existsSync, openSync, closeSync, readdirSync, cpSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const PREVIEW_DAYS = 4;
 export const MAX_PREVIEWS = 12;
 export const SITE_BASE = '/AGI-R/';
+/**
+ * Earlier builds whose files stay on the site (bug of 2026-12-17, src/apps/lab-outdated.ts): a Lab
+ * left open loads its ateliers on first use from files named by their content, and a publication
+ * used to remove the files of the version that page runs. The files of the last EARLIER_BUILDS
+ * builds of main (EARLIER_PREVIEW_BUILDS for a preview), younger than EARLIER_DAYS, are kept
+ * beside the new ones (never over them): the open page keeps loading its own version.
+ */
+export const EARLIER_BUILDS = 4;
+export const EARLIER_PREVIEW_BUILDS = 2;
+export const EARLIER_DAYS = 3;
 
 /** Folder name of a branch under apercu/: letters, digits, dots and dashes only. */
 export const slug = branch => branch.replace(/[^A-Za-z0-9.-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase();
@@ -32,21 +42,36 @@ export const previewEnv = branch => ({
  * branches main already contains. Pure, for tests/apercus.test.ts.
  */
 export function choose(artifacts, { now = Date.now(), merged = () => false } = {}) {
-  const latest = new Map();
+  const builds = new Map();
   for (const artifact of artifacts) {
     if (artifact.name !== 'agi-r-beta' || artifact.expired || !artifact.workflow_run?.head_branch) continue;
     const branch = artifact.workflow_run.head_branch;
-    const previous = latest.get(branch);
-    if (!previous || Date.parse(artifact.created_at) > Date.parse(previous.created_at)) latest.set(branch, artifact);
+    builds.set(branch, [...builds.get(branch) ?? [], artifact]);
+  }
+  const latest = new Map();
+  const earlier = new Map();
+  for (const [branch, list] of builds) {
+    list.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+    latest.set(branch, list[0]);
+    // One build per commit (a re-run builds the same files), younger than EARLIER_DAYS.
+    const seen = new Set([list[0].workflow_run.head_sha]);
+    const kept = [];
+    for (const artifact of list.slice(1)) {
+      if (now - Date.parse(artifact.created_at) >= EARLIER_DAYS * 86_400_000 || seen.has(artifact.workflow_run.head_sha)) continue;
+      seen.add(artifact.workflow_run.head_sha);
+      kept.push(artifact);
+    }
+    earlier.set(branch, kept.slice(0, branch === 'main' ? EARLIER_BUILDS : EARLIER_PREVIEW_BUILDS));
   }
   const main = latest.get('main') ?? null;
+  const mainEarlier = earlier.get('main') ?? [];
   const previews = [...latest.entries()]
     .filter(([branch, artifact]) => branch !== 'main' && now - Date.parse(artifact.created_at) < PREVIEW_DAYS * 86_400_000)
     .filter(([branch, artifact]) => !merged(branch, artifact))
     .sort((a, b) => Date.parse(b[1].created_at) - Date.parse(a[1].created_at))
     .slice(0, MAX_PREVIEWS)
-    .map(([branch, artifact]) => ({ branch, slug: slug(branch), artifact }));
-  return { main, previews };
+    .map(([branch, artifact]) => ({ branch, slug: slug(branch), artifact, earlier: earlier.get(branch) ?? [] }));
+  return { main, mainEarlier, previews };
 }
 
 const escape = text => String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -88,6 +113,35 @@ function unpack(artifact, folder) {
   rmSync(zip);
 }
 
+/**
+ * The files of earlier builds put beside the site's own (`assets/`, named by their content), never
+ * over them: a page of an earlier version left open still finds what it loads on first use.
+ */
+function keepEarlier(builds, folder) {
+  for (const artifact of builds) {
+    const temp = join(folder, '..', `earlier-${artifact.id}`);
+    try {
+      unpack(artifact, temp);
+      const from = join(temp, 'assets');
+      if (!existsSync(from)) continue;
+      mkdirSync(join(folder, 'assets'), { recursive: true });
+      let added = 0;
+      for (const name of readdirSync(from)) {
+        const to = join(folder, 'assets', name);
+        if (existsSync(to)) continue;
+        cpSync(join(from, name), to, { recursive: true });
+        added++;
+      }
+      console.log(`  + ${added} fichiers du build ${artifact.workflow_run.head_sha.slice(0, 7)} gardés`);
+    } catch (error) {
+      // An earlier build that cannot be fetched only loses the pages of that version.
+      console.log(`  build ${artifact.id} non gardé : ${error.message}`);
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+    }
+  }
+}
+
 function site(out) {
   const artifacts = [];
   for (let page = 1; page <= 3; page++) {
@@ -109,6 +163,7 @@ function site(out) {
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   unpack(chosen.main, out);
+  keepEarlier(chosen.mainEarlier, out);
   const details = {};
   const pulls = api(`repos/${repo()}/pulls?state=open&per_page=100`);
   const kept = [];
@@ -121,6 +176,7 @@ function site(out) {
       console.log(`${preview.branch} : build sans chemin d'aperçu, ignoré`);
       continue;
     }
+    keepEarlier(preview.earlier, folder);
     kept.push(preview);
     const pr = pulls.find(p => p.head.ref === preview.branch);
     const run = api(`repos/${repo()}/actions/runs/${preview.artifact.workflow_run.id}`);

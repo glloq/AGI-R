@@ -46,8 +46,9 @@ test('catalogue : objets et assemblages ; outils : un tuyau se pose point par po
   await expect(home.locator('.tools-group').first().getByRole('button')).toHaveText(['Pièces', 'Portes et trappes', 'Conduits', 'Lampes', 'Tracés lumineux']);
   await expect(home.locator('.tools-group').nth(2).getByRole('button')).toHaveText(['Actionneurs', 'Plateformes', 'Mini-jeux', 'Pièges de téléportation']);
   await expect(home.locator('.tools-group').last().getByRole('button')).toHaveText(['Industrie', 'Électrique', 'Tuyaux', 'Bordures et rambardes', 'Marquage']);
-  await expect(home.locator('.tools-soon')).toHaveCount(1);
-  for (const tile of await home.locator('.tools-soon').all()) await expect(tile).toBeDisabled();
+  // AMBIANCES-1 (note 25): the last tool to come is there; nothing greyed any more.
+  await expect(home.locator('.tools-group').nth(1).getByRole('button')).toHaveText(['Affiches et papiers', 'Écrans', 'Haut-parleurs', 'Caméras', 'Ambiances sonores']);
+  await expect(home.locator('.tools-soon')).toHaveCount(0);
   // A tile opens the tool's panel (lots TR-5, TR-11): a rail of small tool pictures, the family shown
   // with its free drawing and its models (marking first: 5 on the floor, 4 painted on the walls and
   // ceiling), the routes of the room at the bottom; no « Tracé » button left in the tools of the view.

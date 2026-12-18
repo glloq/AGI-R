@@ -25,6 +25,10 @@ const PICTURE_SIZE = 40;
 /** Markers drawn flat on the floor, whose 3D thumbnail would say nothing: a drawn picture instead. */
 const svgPicture = (body: string) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">${body}</svg>`)}`;
 pictures.set('pit', svgPicture('<path d="M4 26 20 18 36 26 20 34z" fill="#000" stroke="#f2c31b" stroke-width="2" stroke-dasharray="3 2"/>'));
+// AMBIANCES-1: an invisible sound point, a wave (no 3D thumbnail would show it).
+for (const kind of ['ventilation', 'machine', 'serveurs', 'eau', 'vent', 'bourdon', 'tapis']) {
+  pictures.set(`ambience:${kind}`, svgPicture('<circle cx="10" cy="20" r="4" fill="#7fd4ff"/><path d="M17 13 Q22 20 17 27 M23 9 Q31 20 23 31 M29 5 Q40 20 29 35" fill="none" stroke="#7fd4ff" stroke-width="2.5" stroke-linecap="round"/>'));
+}
 pictures.set('checkpoint', svgPicture('<ellipse cx="20" cy="26" rx="15" ry="7" fill="none" stroke="#35c9b0" stroke-width="4"/><path d="M20 6v18M20 6l9 4-9 4" stroke="#35c9b0" stroke-width="2" fill="#35c9b0"/>'));
 
 export function mountEquipmentSide(host: EquipmentHost) {
