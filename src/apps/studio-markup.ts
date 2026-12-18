@@ -175,7 +175,7 @@ export const sandboxEditorMarkup = `
         <label data-color-label>Couleur <input data-edit-color type="color"></label>
         ${entityFieldsMarkup}
         </details>
-        <details class="edit-group object-ambiance" data-object-ambiance data-remember="ambiance" hidden><summary>Ambiance <small data-ambiance-summary></small></summary>
+        <details class="edit-group object-ambiance" data-object-ambiance hidden><summary>Ambiance <small data-ambiance-summary></small></summary>
           <div data-ambiance-body></div>
         </details>
         <details class="edit-group" data-reading-group><summary>Lecture (E)</summary>
