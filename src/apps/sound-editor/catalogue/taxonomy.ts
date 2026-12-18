@@ -2,7 +2,7 @@
 export const CATEGORIES = {
   MEC: 'Mécanique', MAC: 'Machines', ELE: 'Électricité', PNE: 'Pneumatique / hydraulique',
   ROB: 'Robotique', ACC: 'Portes et accès', IMP: 'Impacts', MAT: 'Matières',
-  DIG: 'Informatique', SIG: 'Signalisation', OPT: 'Optique et énergie', AMB: 'Ambiances', COM: 'Communication',
+  DIG: 'Informatique', SIG: 'Signalisation', OPT: 'Optique et énergie', AMB: 'Ambiances', COM: 'Communication', PAR: 'Parlé',
 } as const;
 export type Category = keyof typeof CATEGORIES;
 export const SUBCATEGORIES: Record<Category, readonly string[]> = {
@@ -18,6 +18,7 @@ export const SUBCATEGORIES: Record<Category, readonly string[]> = {
   SIG: ['signal','alerte','validation','erreur','attente'],
   OPT: ['energie','laser','scanner','projecteur'],
   AMB: ['salle','usine','fluide','vibration'],
+  PAR: ['Voyelles orales','Voyelles nasales','Semi-voyelles','Consonnes'],
   COM: ['signal','radio','vocalisation','zia'],
 };
 export const normalize = (value: string) => value.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();

@@ -8,8 +8,14 @@ type Variant = NonNullable<NonNullable<NonNullable<Room['settings']>['soundLibra
 export const variantId = (entry:Entry):VariantId => `son-ucs-${entry.id}`;
 const searchable = new WeakMap<Entry,string>();
 export function searchPredicate(query:string) {
+ const raw = query.trim().normalize('NFC').toLowerCase();
+ const symbol = /^\/([^/]+)\/$/u.exec(raw)?.[1] ?? (/^[a-zɑɛɔəœøɥɡʃʒɲʁ]̃?$/u.test(raw) ? raw : undefined);
  const terms=searchTerms(query);
  return (entry:Entry) => {
+  if (symbol && (entry.category === 'PAR' || raw.startsWith('/'))) {
+    return entry.category === 'PAR' && entry.label.startsWith('/' + (symbol === 'g' ? 'ɡ' : symbol) + '/');
+  }
+  if (entry.category === 'PAR' && /^[éèâ]$/.test(raw) && !entry.label.includes('· ' + raw + ' ·')) return false;
   if(!terms.length)return true;
   let words=searchable.get(entry);
   if(words===undefined){

@@ -101,3 +101,7 @@ Module différé 106 576 octets JS gzip (+5) et 10 462 octets CSS gzip (+62) par
 
 ### Automatiser UI-08e · Inspecteur repliable
 Module différé 106 662 octets JS gzip (+86) et 10 494 octets CSS gzip (+32) par rapport à f7140ad1. Jeu initial 448,1 ko gzip hors boot et 473,8 avec Neural Boot. Un bouton et un gestionnaire de clic, sans boucle supplémentaire. Le gain mesuré concerne la hauteur disponible. Aucun gain GPU ou de fréquence de rendu revendiqué.
+
+## Parlé expérimental (COMPOUI, 2026-12-18)
+
+Deux builds Vite locaux contre 524615a6. Le module de recettes à la demande passe de 48 295 à 50 289 octets (+1 042 octets gzip niveau 6), l’éditeur de 181 599 à 182 266 (+320 gzip). Aucun nouveau module joueur. Jeu initial mesuré à 455,6 ko gzip hors boot. Le JSON UTF-8 d’une entrée seule, clé et accolades comprises, mesure 172 à 189 octets avant compression, dont 82 à 93 pour le couple zzfx et seed sérialisé seul. Le montage et ses références s’ajoutent. Aucune allocation de 36 buffers à l’ouverture de la banque.

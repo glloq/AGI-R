@@ -148,7 +148,7 @@ const rulerStep = (seconds: number) => seconds > 20 ? 1 : seconds > 5 ? 0.5 : 0.
 const fixed = (seconds: number) => `${seconds.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} s`;
 
 /** Opens the compositor on a new sound, or on the composite `key`. */
-export function openTimeline(host: TimelineHost, key?: VariantId) {
+export function openTimeline(host: TimelineHost, key?: VariantId, speech = false) {
   const { dialog } = host;
   const start = host.room();
   const own = key ? start?.settings?.soundLibrary?.[key] : undefined;
@@ -541,6 +541,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     },
     dragStart: beginCatalogueDrag, dragEnd: endCatalogueDrag,
   });
+  if (speech) catalogueApi.showSpeech();
   const { pane: catalogue, remember: rememberSound } = catalogueApi;
   function catalogueLength(ref: Track['ref'], current: Room | undefined) {
     return isEngineCue(ref) || current?.settings?.soundLibrary?.[ref]

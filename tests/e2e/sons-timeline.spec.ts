@@ -430,7 +430,7 @@ test('Sons : glisser une poignée, annuler puis déplacer le bloc sans quitter l
   expect((await clip.boundingBox())!.x).toBeCloseTo(before.x, 0);
 });
 
-test('Sons : banque de 375 recettes, écoute sans écriture et montage récupéré au retour', async ({ page }) => {
+test('Sons : banque de 411 recettes, écoute sans écriture et montage récupéré au retour', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   const fetchedAudio: string[] = [];
   page.on('request', request => { if (/\.(?:ogg|mp3|wav|opus)(?:\?|$)/i.test(request.url())) fetchedAudio.push(request.url()); });
@@ -443,10 +443,10 @@ test('Sons : banque de 375 recettes, écoute sans écriture et montage récupér
   const bank = left.getByRole('region', { name: 'Banque de recettes ZzFX' });
   const search = left.getByRole('searchbox');
   await left.getByRole('button', { name: 'Explorer la banque ZzFX' }).click();
-  await expect(bank).toContainText('375');
+  await expect(bank).toContainText('411');
   await expect(bank.locator('[data-compo-sound]')).toHaveCount(12);
   await bank.getByRole('button', { name: 'Recettes suivantes' }).click();
-  await expect(bank).toContainText('2 / 32');
+  await expect(bank).toContainText('2 / 35');
   const relay = 'Relais attraction';
   const neural = 'Neural Boot hôte prêt';
   await search.fill('relay attraction');
@@ -743,4 +743,45 @@ test('Sons : remplacer un bloc depuis le catalogue sans déplacer ses voisins', 
   await expect(dialog.locator('.compo-selected-name')).toHaveText('Relais attraction');
   await expect(dialog.locator('[data-clip-delay]')).toHaveValue('0.15');
   await expect(dialog.locator('.timeline-block')).toHaveCount(2);
+});
+
+test('Sons : Parlé à la demande, audition, glisser, remplacer, régler et rouvrir', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  const chunks: string[] = [];
+  page.on('request', request => { if (/\/recipes-.*\.js/.test(request.url())) chunks.push(request.url()); });
+  await page.goto('./studio/?page=studio&scene=noir');
+  await page.locator('[data-edit-mode]').click({ timeout: 25_000 });
+  await page.locator('[data-sounds-mode]').click({ timeout: 25_000 });
+  const studio = page.locator('[data-panel="left"] .sound-left');
+  await studio.getByRole('tab', { name: 'Création' }).click();
+  await studio.getByRole('button', { name: 'Composer un son' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Atelier ZzFX' });
+  const bank = dialog.locator('.compo-bank');
+  const search = dialog.locator('.compo-catalogue').getByRole('searchbox');
+  expect(chunks).toHaveLength(0);
+  await dialog.getByLabel('Famille de sons').selectOption({ label: 'Parlé' });
+  await expect(bank).toContainText('36');
+  expect(chunks).toHaveLength(1);
+  await expect(bank).toContainText('1 / 3');
+  await search.fill('pain');
+  await bank.getByRole('button', { name: 'Écouter /ɛ̃/ · in · pain' }).click();
+  await expect(dialog.locator('.timeline-block')).toHaveCount(0);
+  await bank.locator('[data-compo-sound]').dragTo(dialog.locator('.timeline-strip'), { targetPosition: { x: 5, y: 8 } });
+  await dialog.getByRole('button', { name: 'Remplacer le son' }).click();
+  await search.fill('/œ̃/');
+  await bank.locator('[data-compo-sound]').click();
+  await expect(dialog.locator('.compo-selected-name')).toContainText('brun');
+  const frequency = dialog.locator('[data-zzfx-designer]').getByLabel('Fréquence (valeur)', { exact: true });
+  await frequency.fill('155');
+  await frequency.dispatchEvent('change');
+  await dialog.getByRole('button', { name: 'Appliquer à ce bloc' }).click();
+  await dialog.getByLabel('Nom du son').fill('Essai nasal');
+  await dialog.getByRole('button', { name: 'Enregistrer dans le niveau' }).click();
+  await studio.getByRole('tab', { name: 'Bibliothèque' }).click();
+  await expect(studio.getByRole('button', { name: /pain/ })).toHaveCount(0);
+  await studio.getByRole('button', { name: 'Essai nasal', exact: true }).click();
+  await expect(frequency).toHaveValue('155');
+  await dialog.getByRole('button', { name: 'Fermer le compositeur' }).click();
+  await studio.getByRole('button', { name: 'Parlé · expérimental' }).click();
+  await expect(bank).toContainText('36');
 });

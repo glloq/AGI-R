@@ -12,8 +12,8 @@ import { soundsForPlay } from '../src/content/sound-export';
 
 const recipes = buildRecipes();
 const room=()=>{const r=acousticLabRoom();return {...r,settings:{},entities:r.entities.map(({soundEvents: _events,...entity})=>{void _events;return entity;})};};
-it('UCS-AGIR : 375 recettes ZzFX, toutes les catégories et sous-catégories couvertes, IDs uniques',()=>{
- expect(recipes).toHaveLength(375);
+it('UCS-AGIR : 411 recettes ZzFX, toutes les catégories et sous-catégories couvertes, IDs uniques',()=>{
+ expect(recipes).toHaveLength(411);
  expect(new Set(recipes.map(e=>variantId(e))).size).toBe(recipes.length);
  expect(new Set(recipes.map(e=>e.label)).size).toBe(recipes.length);
  for(const entry of recipes){
@@ -90,4 +90,29 @@ it('UCS-AGIR : exporte seulement les recettes référencées par la composition 
   const withImport = soundsForPlay({ ...next, settings: { ...next.settings, actionSounds: { jump: 'son-composition', photo: 'son-import' } } }).room;
   expect(withImport.settings?.soundFiles?.['snd-0123456789abcdef']?.data).toBe('T2dnUw==');
   expect(readCurrentRoom(withImport)).toBeTruthy();
+});
+
+it('Parlé : 36 cibles, symboles exacts, mots et export sélectif', () => {
+  const spoken = recipes.filter(entry => entry.category === 'PAR');
+  expect(SUBCATEGORIES.PAR.map(group => spoken.filter(entry => entry.subcategory === group).length)).toEqual([12,4,3,17]);
+  for (const entry of spoken) {
+    const [ipa,,word] = entry.label.split(' · ');
+    expect(spoken.filter(item => matches(item, ipa!))).toEqual([entry]);
+    expect(matches(entry, word!)).toBe(true);
+  }
+  for (const query of ['é','è','â','ɛ','ɛ̃','œ','œ̃','coeur','pâte','patte']) {
+    expect(spoken.filter(entry => matches(entry, query)), query).toHaveLength(1);
+  }
+  const [first, second] = spoken.map(variantId);
+  const source: Room = { ...room(), settings: {
+    soundLibrary: { ...Object.fromEntries(spoken.slice(0, 3).map(entry => [variantId(entry), variant(entry)])),
+      'son-parle': { label: 'Duo', base: 'thud', recipe: { pitch: 1, gain: 1 }, parts: [
+        { ref: first! }, { ref: second!, delay: .2 },
+      ] } },
+    actionSounds: { jump: 'son-parle' },
+  } };
+  expect(readCurrentRoom(source)).toBeTruthy();
+  const played = soundsForPlay(source).room;
+  expect(Object.keys(played.settings!.soundLibrary!).sort()).toEqual(['son-parle', first, second].sort());
+  expect(readCurrentRoom(played)).toBeTruthy();
 });

@@ -1,3 +1,4 @@
+import { speech } from './speech';
 import { ZZFX_PARAMS, ZZFX_RATE, zzfxLength, type ZzfxParam } from '../../../audio/zzfx';
 import type { Cue } from '../../../audio/cues';
 import { compactParams, PARAM_INFO, presetOf, PRESET_FAMILIES } from '../zzfx-presets';
@@ -217,7 +218,7 @@ export interface RecipeEntry {
 }
 function stableSeed(id:string) { let hash=2166136261; for(const c of id) hash=Math.imul(hash^c.charCodeAt(0),16777619); return hash>>>0; }
 export function buildRecipes(): RecipeEntry[] {
- return [...groups,...industrialGroups].flatMap(([category,subcategory,base,family,takes]) => takes.map(([id,label,patch]) => {
+ const recipes: RecipeEntry[] = [...groups,...industrialGroups].flatMap(([category,subcategory,base,family,takes]) => takes.map(([id,label,patch]) => {
    const seed=stableSeed(id);
    const target=PRESET_FAMILIES.find(item=>item.id===family);
    if(!target) throw new Error('Famille ZzFX inconnue : '+family);
@@ -231,4 +232,10 @@ export function buildRecipes(): RecipeEntry[] {
    const zzfx=compactParams(values);
    return {id:'z-'+id,label,category,subcategory,tags:[family,...id.split('-')],kind:'zzfx',base,seconds:zzfxLength(zzfx)/ZZFX_RATE,bytes:JSON.stringify({zzfx,seed}).length,zzfx,seed};
  }));
+ for (const { id, label, subcategory, zzfx, seed } of speech) {
+   recipes.push({ id: 'z-' + id, label, subcategory, category: 'PAR', kind: 'zzfx', base: 'chime',
+     tags: ['phonème', label.normalize('NFD').replace(/œ/g,'oe')], zzfx, seed,
+     seconds: zzfxLength(zzfx)/ZZFX_RATE, bytes: JSON.stringify({zzfx,seed}).length });
+ }
+ return recipes;
 }

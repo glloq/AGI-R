@@ -148,8 +148,18 @@ export function composerCatalogue(
         const matches = [...bank].filter(([ref, entry]) => (!category || entry.category === category) && predicate(entry) && (bankScope || !nativeIds.has(ref)));
         const shown = matches.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
         section.append(el('h4', {}, `Banque ZzFX · ${matches.length}`));
+        if (shown.some(([, entry]) => entry.category === 'PAR')) {
+          section.append(el('p', { className: 'hint' }, 'Parlé · expérimental — cherchez un mot ou /ɛ̃/.'));
+        }
         if (!matches.length) section.append(el('p', { className: 'hint' }, 'Aucune recette ne correspond.'));
-        for (const [ref, entry] of shown) section.append(row({ ref, label: entry.label }));
+        let subgroup = '';
+        for (const [ref, entry] of shown) {
+          if (category === 'PAR' && subgroup !== entry.subcategory) {
+            subgroup = entry.subcategory;
+            section.append(el('h4', {}, subgroup));
+          }
+          section.append(row({ ref, label: entry.label }));
+        }
         if (matches.length > PAGE_SIZE) {
           const flip = (offset: number, label: string) => {
             page += offset;
@@ -185,6 +195,7 @@ export function composerCatalogue(
   };
   return {
     pane, remember,
+    showSpeech() { family.value = FAMILY_PREFIX + 'PAR'; refresh(); },
     setReplacing(active: boolean) {
       replacing = active;
       refresh();
