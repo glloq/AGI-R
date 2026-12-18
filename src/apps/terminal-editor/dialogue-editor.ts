@@ -26,6 +26,10 @@ export interface DialogueEditorHost {
   report(text: string): void;
   /** Redraws the page (a tab opened, a node chosen). */
   refresh(): void;
+  /** Who the Distribution has chosen: the AI of a new dialogue (greg 2026-12-18). */
+  who?(): AiCastId;
+  /** The toolbar's choice of AI changes the Distribution's. */
+  choose?(who: AiCastId): void;
 }
 
 /** What the author has open: kept by the page across redraws. */
@@ -38,6 +42,10 @@ export interface DialogueEditorState {
 const SVG = 'http://www.w3.org/2000/svg';
 const { width: W, row: ROW, head: HEAD } = DIALOGUE_NODE_SIZE;
 const PALETTE: readonly DialogueNodeKind[] = ['say', 'choice', 'typed', 'wait', 'mood', 'face', 'if', 'end'];
+/** Toolbar signs of the node kinds (greg 2026-12-18: create in a click, read at a glance). */
+const KIND_ICONS: Readonly<Record<DialogueNodeKind, string>> = { start: '▶', say: '💬', choice: '☰', typed: '⌨', wait: '⏱', mood: '☺', face: '◉', if: '⑂', end: '■' };
+/** Their short words in the toolbar. */
+const KIND_SHORT: Readonly<Record<DialogueNodeKind, string>> = { start: 'Départ', say: 'Message', choice: 'Choix', typed: 'Texte', wait: 'Attente', mood: 'Humeur', face: 'Visage', if: 'Condition', end: 'Fin' };
 const KIND_HINTS: Readonly<Record<DialogueNodeKind, string>> = {
   start: 'Où le dialogue commence quand Automatiser le lance',
   say: 'L’IA dit une phrase : au téléphone, en notification ou par un haut-parleur',
@@ -115,11 +123,15 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
     if (item.id === state.current) entry.setAttribute('aria-current', 'true');
     list.append(h('li', {}, entry));
   }
+  // Centre, top (greg 2026-12-18): a toolbar to make a dialogue and its nodes in one click.
   const who = h('select');
   who.setAttribute('aria-label', 'IA du nouveau dialogue');
+  who.title = 'IA du nouveau dialogue (celle choisie en haut à gauche)';
   who.dataset.dlgNewWho = '';
   for (const id of aiCastIds) who.append(new Option(aiCast[id].name, id));
-  const add = button('+ Dialogue', () => {
+  who.value = host.who?.() ?? 'zia';
+  who.onchange = () => host.choose?.(who.value as AiCastId);
+  const add = button('＋ Dialogue', () => {
     const current = host.room();
     if (!current) return;
     if ((current.dialogues ?? []).length >= DIALOGUE_LIMITS.dialogues) { host.report(`Au plus ${DIALOGUE_LIMITS.dialogues} dialogues par niveau.`); return; }
@@ -128,11 +140,14 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
     state.current = made.id;
     state.node = undefined;
     commitDialogue(made, made.id, 'Nouveau dialogue : un départ, un message, une fin. Automatiser le lance (« Lancer le dialogue »).');
-  }, 'Un nouveau dialogue de l’IA choisie', { dlgAdd: '' });
-  const palette = h('div', { className: 'dlg-palette' });
+  }, 'Un nouveau dialogue de l’IA choisie : un départ, un message, une fin', { dlgAdd: '' });
+  add.classList.add('dlg-tool-main');
+  const palette = h('div', { className: 'dlg-palette', role: 'group' });
+  palette.setAttribute('aria-label', 'Ajouter un nœud');
   palette.dataset.dlgPalette = '';
+  const chosenNode = dialogue?.nodes.find(node => node.id === state.node);
   for (const kind of PALETTE) {
-    palette.append(button(`+ ${DIALOGUE_NODE_WORDS[kind]}`, () => {
+    const tool = button('', () => {
       if (!dialogue) return;
       const source = dialogue.nodes.find(node => node.id === state.node);
       const out = source ? freeOut(source) : undefined;
@@ -140,13 +155,26 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
       if (!made) { host.report(`Au plus ${DIALOGUE_LIMITS.nodes} nœuds par dialogue.`); return; }
       state.node = made.id;
       commitDialogue(made.dialogue, dialogue.id, source && out ? `${DIALOGUE_NODE_WORDS[kind]} ajouté après « ${source.id} » (${out.label}).` : `${DIALOGUE_NODE_WORDS[kind]} ajouté : reliez une sortie à lui.`);
-    }, `${KIND_HINTS[kind]}. Ajouté après le nœud choisi.`, { dlgPaletteAdd: kind }));
+    }, `${DIALOGUE_NODE_WORDS[kind]} : ${KIND_HINTS[kind]}. ${chosenNode ? `Ajouté après « ${chosenNode.id} » et relié.` : 'Choisissez d’abord un nœud pour le relier tout seul.'}`, { dlgPaletteAdd: kind });
+    tool.append(h('span', { className: 'dlg-tool-icon', textContent: KIND_ICONS[kind] }), h('span', { className: 'dlg-tool-word', textContent: KIND_SHORT[kind] }));
+    tool.disabled = !dialogue;
+    palette.append(tool);
   }
-  palette.hidden = !dialogue;
+  const fit = button('⤢', () => { if (dialogue) { views.delete(dialogue.id); host.refresh(); } }, 'Tout voir : le graphe entier dans la vue', { dlgFit: '' });
+  const remove = button('🗑', () => {
+    if (!dialogue || !chosenNode || chosenNode.kind === 'start') return;
+    state.node = undefined;
+    commitDialogue(removeNode(dialogue, chosenNode.id), dialogue.id, `Nœud « ${chosenNode.id} » retiré.`);
+  }, 'Retirer le nœud choisi (Suppr)', { dlgToolRemove: '' });
+  remove.disabled = !chosenNode || chosenNode.kind === 'start';
+  const play = button('▶', () => { state.node = undefined; host.refresh(); }, 'Jouer la conversation à droite, comme en jeu', { dlgToolTest: '' });
+  play.disabled = !dialogue || !chosenNode;
+  const toolbar = h('div', { className: 'dlg-toolbar', role: 'toolbar' }, palette, h('span', { className: 'term-spring' }), fit, remove, play);
+  toolbar.setAttribute('aria-label', 'Outils du dialogue');
+  toolbar.dataset.dlgToolbar = '';
   library.append(
     h('p', { className: 'term-hint', textContent: 'Ce que disent ZIA et les autres IA, en nœuds. Quand ça commence : Automatiser (« Lancer le dialogue »).' }),
-    list, h('div', { className: 'zia-new' }, who, add),
-    h('h4', { className: 'zia-group', textContent: 'Nœuds' }), palette);
+    list);
 
   // Centre: the tabs of the open dialogues, then the graph.
   const tabs = h('div', { className: 'dlg-tabs', role: 'tablist' });
@@ -163,9 +191,11 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
     tab.setAttribute('aria-selected', String(id === state.current));
     tabs.append(tab);
   }
-  panel.append(tabs);
+  // A new dialogue opens as one more tab: its button ends the row of tabs, as in Meshs.
+  tabs.append(h('span', { className: 'term-spring' }), h('div', { className: 'dlg-tool-group dlg-new' }, who, add));
+  panel.append(tabs, toolbar);
   if (!dialogue) {
-    panel.append(h('p', { className: 'term-hint', textContent: all.length ? 'Ouvrez un dialogue à gauche.' : 'Aucun dialogue : « + Dialogue » à gauche en crée un.' }));
+    panel.append(h('p', { className: 'term-hint', textContent: all.length ? 'Ouvrez un dialogue à gauche.' : 'Aucun dialogue : « ＋ Dialogue » en haut en crée un.' }));
     return;
   }
   const box = h('div', { className: 'term-graph-box dlg-graph-box' });

@@ -265,12 +265,12 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     commit: candidate => commitRoom(candidate),
     report: text => report(text),
   });
-  // Lot IA-2 (docs/96): who is who, at the top of the page.
-  const castBar = mountCastBar({ room: () => room(), commit: candidate => commitRoom(candidate), report: text => report(text) });
+  // Lot IA-2 (docs/96): who is who; greg 2026-12-18: condensed at the top of the left column.
+  const castBar = mountCastBar({ room: () => room(), commit: candidate => commitRoom(candidate), report: text => report(text), chosen: () => { if (tab === 'ia-dialogues') render(); } });
   const columns = h('div', { className: 'term-columns' });
   // The Lab's three parts, the same controls as Construire and Animer (q. 800): widths and folds remembered.
   threeColumns(columns,
-    h('div', { className: 'term-left' }, h('h4', { className: 'zia-group', textContent: 'ZIA' }), ziaNav, library, h('h4', { className: 'zia-group', textContent: 'Terminal du niveau' }), filter, nav, more, places.element),
+    h('div', { className: 'term-left' }, castBar.element, h('h4', { className: 'zia-group', textContent: 'ZIA' }), ziaNav, library, h('h4', { className: 'zia-group', textContent: 'Terminal du niveau' }), filter, nav, more, places.element),
     h('div', { className: 'term-main' }, panel), inspector,
     { key: 'zia', left: { label: 'Échanges et outils de ZIA', min: 190, max: 420 }, right: { label: 'Réglages et aperçu', min: 280, max: 560 } });
 
@@ -280,7 +280,6 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
       h('span', { className: 'term-spring' }),
       // Annuler / Rétablir and the way back are the Lab's header (docs/41 § 3.2): one history, the room's.
       menu, importInput),
-    castBar.element,
     columns,
     h('p', { className: 'term-status' }, message), messageList);
 
@@ -711,7 +710,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     library.replaceChildren();
     const exchanges = { room: () => room(), commit: (candidate: Room) => commitRoom(candidate), report: (text: string) => report(text), chosen: () => exchange, choose: (id: string | undefined) => { exchange = id; render(); },
       openDialogue: (id: string) => { if (!dialogueState.open.includes(id)) dialogueState.open = [...dialogueState.open, id]; dialogueState.current = id; dialogueState.node = undefined; tab = 'ia-dialogues'; render(); } };
-    if (tab === 'ia-dialogues') { test.hide(); renderDialogueEditor({ room: () => room(), commit: candidate => commitRoom(candidate), report: text => report(text), refresh: () => render() }, dialogueState, library, panel, settings); return; }
+    if (tab === 'ia-dialogues') { test.hide(); renderDialogueEditor({ room: () => room(), commit: candidate => commitRoom(candidate), report: text => report(text), refresh: () => render(), who: () => castBar.chosen(), choose: who => { castBar.choose(who); render(); } }, dialogueState, library, panel, settings); return; }
     if (tab === 'exchanges') { test.hide(); renderExchangeList(exchanges, library); renderExchange(exchanges, panel, settings); return; }
     if (tab === 'moods') { test.hide(); renderMoods({ ...exchanges, open: id => { exchange = id; tab = 'exchanges'; render(); } }, panel, settings); return; }
     if (tab === 'keywords') { test.hide(); renderKeywords(exchanges, panel, settings); return; }

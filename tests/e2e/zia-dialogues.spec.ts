@@ -132,3 +132,36 @@ test('DG-4 : un échange devient un dialogue en un clic ; l’onglet ZIA ne règ
   await essai.locator('[data-dlg-test-choice="1"]').click();
   await expect(essai.locator('[data-dlg-test-log]')).toContainText('salut-non');
 });
+
+test('greg 2026-12-18 : distribution condensée à gauche, barre d’outils au-dessus du graphe', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const { readFileSync } = await import('node:fs');
+  const fixture = JSON.parse(readFileSync('tests/e2e/fixtures/veilleuse.json', 'utf8'));
+  await openTestRoom(page, { ...fixture, title: 'Barre' }, { atelier: 'terminaux' });
+  await page.locator('[data-term-tab="ia-dialogues"]').click();
+  // The cast sits in the left column, on a few lines.
+  const bar = page.locator('.term-left [data-cast-bar]');
+  await expect(bar).toBeVisible({ timeout: 20_000 });
+  expect((await bar.boundingBox())!.height).toBeLessThan(90);
+  // The face chosen there is the AI of a new dialogue.
+  await bar.locator('[data-cast-who="roux"]').click();
+  await expect(page.locator('[data-dlg-new-who]')).toHaveValue('roux');
+  await page.locator('[data-dlg-add]').click();
+  const graph = page.locator('[data-dlg-graph]');
+  await expect(graph.locator('[data-dlg-node]')).toHaveCount(3);
+  // The toolbar: nothing chosen, nothing to remove; a node chosen, a wait after it, then removed.
+  const toolbar = page.locator('[data-dlg-toolbar]');
+  await expect(toolbar.locator('[data-dlg-tool-remove]')).toBeDisabled();
+  await graph.locator('[data-dlg-node="message"]').click();
+  await toolbar.locator('[data-dlg-palette-add="wait"]').click();
+  await expect(graph.locator('[data-dlg-node]')).toHaveCount(4);
+  await expect(graph.locator('[data-dlg-edge="message:next"]')).toHaveCount(1);
+  await toolbar.locator('[data-dlg-tool-remove]').click();
+  await expect(graph.locator('[data-dlg-node]')).toHaveCount(3);
+  await toolbar.locator('[data-dlg-fit]').click();
+  await expect(graph.locator('[data-dlg-node]')).toHaveCount(3);
+  // The graph takes the height left under the toolbar.
+  const main = (await page.locator('.term-main').boundingBox())!;
+  const box = (await graph.boundingBox())!;
+  expect(main.y + main.height - (box.y + box.height)).toBeLessThan(40);
+});
