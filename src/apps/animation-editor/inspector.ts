@@ -124,7 +124,11 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
       slider.setAttribute('aria-label', `${joint.id} : de ${range.from} à ${range.to} ${range.unit}`);
       slider.dataset.animJoint = joint.id;
       const reading = el('output', { className: 'anim-joint-value' }, show(Number(slider.value)));
-      slider.oninput = () => { reading.textContent = show(Number(slider.value)); shares.set(joint.id, Number(slider.value)); };
+      slider.oninput = () => {
+        reading.textContent = show(Number(slider.value));
+        shares.set(joint.id, Number(slider.value));
+        bench.previewPart(entity.id, joint.id, Number(slider.value));
+      };
       slider.onchange = () => { bench.keyParts(entity.id, new Map([[joint.id, Number(slider.value)]])); };
       const axis = range.axis.toUpperCase();
       const name = el('span', { className: 'anim-prop-name', title: `${joint.label}. Réglé dans Meshs › Configuration › Pièces mobiles.` }, `${joint.id} · ${axis}`);

@@ -18,18 +18,20 @@ décision : ADR 0178.
 - AR-3 — Curseurs d'articulations dans Animer : bloc « Articulations (N) » de l'inspecteur pour un
   modèle articulé choisi, un curseur par pièce (de son min à son max), clé au relâché, « ◆ Toute la
   pose » ; `keyModelParts`/`partTrack` (content/animation/edit.ts), `modelMotions(...).range`.
+  Aperçu en direct pendant le glisser (réponse du coordinateur pour greg) : poses en attente
+  `pendingParts`, aperçu reconstruit au plus une fois par image ; la vue écrit `data-model-parts`
+  aussi quand une animation pose le modèle (diagnostic).
 
 ## Tests
 
 - typecheck, lint : verts ; `npx vitest run` : 440 fichiers, 4461 tests verts (dont
   `tests/mesh-asset-liaisons.test.ts` : parité atelier / rig des salles avec min, bras, clés).
 - Navigateur ciblé (Meshs et ses voisins directs) : `meshs-liaisons.spec.ts` (nouveau) et
-  `meshs-parts.spec.ts` : 9/9 verts en local. Suite complète : CI sur la PR prête.
+  `meshs-parts.spec.ts`, `imported-models.spec.ts` : verts en local. Suite complète : CI sur la PR prête.
 
 ## Limites
 
 - Complexe non modifiée : la nouveauté est un geste d'auteur (Meshs → Publier → poser → Animer) ;
   un modèle publié vit dans le stockage du Lab, l'ajouter à la carte demanderait d'embarquer un GLB
   de plus dans le jeu (poids). Test en direct : n'importe quelle salle du Lab.
-- Pendant le glisser d'un curseur d'Animer, la vue ne suit pas ; la clé posée au relâché, oui.
 - Le GLB bundlé du bras (cellule robotisée) n'a pas de min/max (curseurs de 0 à 100).

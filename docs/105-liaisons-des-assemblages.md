@@ -60,7 +60,8 @@ catalogue (Construire › Catalogue › Modèles).
 Un modèle articulé choisi dans la vue : l'inspecteur d'Animer ajoute **Articulations (N)** sous
 les propriétés, un curseur par pièce, de son min à son max, valeur lue en ° ou en m. Relâché, le
 curseur pose une clé de cette pièce à la tête de lecture (sa piste « Pièce articulée » est créée
-si besoin, partant du repos à 0 s). « ◆ Toute la pose » pose une clé de chaque articulation là où
+si besoin, partant du repos à 0 s) ; pendant le glisser, la vue montre déjà la pose (aperçu
+reconstruit au plus une fois par image, rien n'est écrit). « ◆ Toute la pose » pose une clé de chaque articulation là où
 sont les curseurs. Programmer un geste : tête de lecture à 0 s, régler, ◆ ; 1 s plus loin, régler,
 ◆ ; etc. Les pistes restent des pistes ordinaires (timeline, courbes, Orchestrer) : aucune logique
 cachée.
@@ -68,8 +69,6 @@ cachée.
 ## 6. Limites et suites
 
 - Au plus 8 pièces mobiles par asset (limite des modèles importés) : le bras en prend 6.
-- Le curseur pose la clé au relâché ; pendant le glisser la vue ne suit pas encore (la clé posée,
-  l'aperçu la montre). Suite possible : aperçu en direct pendant le glisser.
 - Le modèle importé R-01-bras (GLB, `ROBOT_ARM_MODEL`) garde ses crans en table d'angles ; il
   profite des curseurs (de 0 à 100) mais pas encore de min/max.
 - Une rotation libre sur deux axes (rotule) = deux liaisons accrochées l'une à l'autre.

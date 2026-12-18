@@ -79,6 +79,8 @@ export interface Workbench {
   partShare(entity: string, part: string): number;
   /** Curseurs d'articulations (lot AR-3): keys these parts of the entity's model at the play head. */
   keyParts(entity: string, shares: ReadonlyMap<string, number>): boolean;
+  /** Shows a joint at a share in the view while its slider moves (nothing written until `keyParts`). */
+  previewPart(entity: string, part: string, share: number): void;
   report(text: string): void;
   /** Draws the panels again (after a change of what is open or selected). */
   refresh(): void;

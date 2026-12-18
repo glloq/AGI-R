@@ -55,6 +55,10 @@ test('bras articulé : liaisons réglées dans Meshs, curseurs d’articulations
   const joints = page.locator(`[data-anim-joints="${placed}"]`);
   await expect(joints.locator('[data-anim-joint]')).toHaveCount(6);
   const epaule = joints.locator('[data-anim-joint="epaule"]');
+  // Dragged (input only): the view shows the pose, nothing is written yet.
+  await epaule.evaluate(input => { (input as HTMLInputElement).value = '0.6'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await expect(canvas).toHaveAttribute('data-model-parts', /epaule=0\.60/);
+  await expect(page.locator('[data-anim-heads] [data-anim-track]')).toHaveCount(0);
   await epaule.fill('1');
   await expect(joints.locator('[data-anim-joint-line="epaule"] output')).toHaveText('50 °');
   const tracks = page.locator('[data-anim-heads] [data-anim-track]');
