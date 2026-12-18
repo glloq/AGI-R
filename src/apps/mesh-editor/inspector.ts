@@ -1,6 +1,6 @@
 import { defaultGrain, grainLabels, grainLevelLabels, grainLevels, grainPatterns, type GrainLevel, type GrainPattern } from '../../content/material-grain';
 import { ASSET_CLIP_LIMIT, ASSET_PART_LIMIT, assetFamilies, industrialPalette, type AssetClip, type AssetFamily, type AssetMaterial, type AssetNode, type AssetPart, subtree } from '../../content/mesh-asset';
-import { clipDuration, clipPoints, partAmount, partOfNode, pivotPresets, type PivotPreset } from '../../content/mesh-asset-parts';
+import { clipDuration, clipPoints, modelledShare, partAmount, partOfNode, pivotPresets, type PivotPreset } from '../../content/mesh-asset-parts';
 import { eased, MODEL_LIMITS, modelRoleLabels, modelRoles, type ModelRole } from '../../content/model-manifest';
 import { positionAt, positionsText, readNotches, type Positions } from '../../content/positions';
 import type { Vec3 } from '../../geometry/mesh';
@@ -757,7 +757,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
     // Liaisons (lot AR-1, docs/105): what the part hangs on, its two ends, its value while tried.
     const unit = part.kind === 'turn' ? '°' : 'm';
     const amountText = (share: number) => `${String(Math.round(partAmount(part, share) * (part.kind === 'turn' ? 1 : 100)) / (part.kind === 'turn' ? 1 : 100)).replace('.', ',')} ${unit}`;
-    const tryout = h('input', { type: 'range', min: '0', max: '1', step: '0.01', value: String(model.preview.get(part.id) ?? 0) });
+    const tryout = h('input', { type: 'range', min: '0', max: '1', step: '0.01', value: String(model.preview.get(part.id) ?? modelledShare(part)) });
     tryout.setAttribute('aria-label', `Essayer ${part.id}`);
     tryout.dataset.meshPartTry = part.id;
     const reading = h('output', { className: 'mesh-part-value', textContent: amountText(Number(tryout.value)) });
@@ -883,9 +883,39 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
     return section;
   }
 
+  /**
+   * Articulations (lot AR-4, greg 2026-12-18): with nothing chosen, every moving part of the
+   * assembly as one slider, from its min to its max, its value read beside it. The view's circles
+   * and segments do the same by hand; « Choisir » goes to the part's own settings.
+   */
+  function jointsBox() {
+    const { parts } = model.asset.config;
+    const rows = parts.map(part => {
+      const unit = part.kind === 'turn' ? '°' : 'm';
+      const read = (share: number) => `${String(Math.round(partAmount(part, share) * (unit === 'm' ? 1000 : 1)) / (unit === 'm' ? 1000 : 1)).replace('.', ',')} ${unit}`;
+      const slider = h('input', { type: 'range', min: '0', max: '1', step: '0.01', value: String(model.preview.get(part.id) ?? modelledShare(part)) });
+      slider.setAttribute('aria-label', `${part.id} : de ${part.min ?? 0} à ${part.travel} ${unit}`);
+      slider.dataset.meshJointTry = part.id;
+      const value = h('output', { className: 'mesh-part-value', textContent: read(Number(slider.value)) });
+      value.dataset.meshJointValue = part.id;
+      slider.oninput = () => {
+        stopMotion();
+        heading.delete(part.id);
+        model.posePart(part.id, Number(slider.value));
+        value.textContent = read(Number(slider.value));
+      };
+      const name = button(`${part.id}`, () => model.select([part.node]), `Choisir « ${model.node(part.node)?.label ?? part.id} » et régler sa liaison`, { meshJointSelect: part.id });
+      name.className = 'mesh-joint-name';
+      return h('div', { className: 'mesh-joint' }, name, slider, value);
+    });
+    return box(`Articulations (${parts.length})`, ...rows,
+      h('p', { className: 'mesh-note', textContent: 'Dans la vue : glissez un cercle (rotation) ou un trait (translation) pour bouger la pièce.' }));
+  }
+
   function draw() {
     const node = model.active;
     const parts: HTMLElement[] = [assetBox()];
+    if (!node && (model.mode === 'assemble' || model.mode === 'configure') && model.asset.config.parts.length) parts.push(jointsBox());
     switch (model.mode) {
       case 'assemble':
         if (node) parts.push(nodeBox(node));
@@ -927,9 +957,18 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
 
   /** The « Essayer » sliders follow a pose set elsewhere (a part posed by hand in the view). */
   function syncPreview() {
-    for (const slider of element.querySelectorAll<HTMLInputElement>('[data-mesh-part-try]')) {
-      const value = String(model.preview.get(slider.dataset.meshPartTry!) ?? 0);
+    for (const slider of element.querySelectorAll<HTMLInputElement>('[data-mesh-part-try], [data-mesh-joint-try]')) {
+      const id = slider.dataset.meshPartTry ?? slider.dataset.meshJointTry!;
+      const part = model.asset.config.parts.find(item => item.id === id);
+      const value = String(model.preview.get(id) ?? (part ? modelledShare(part) : 0));
       if (slider.value !== value) slider.value = value;
+      // The value read beside it follows too (a part posed by hand in the view).
+      const reading = slider.parentElement?.querySelector<HTMLOutputElement>('output.mesh-part-value');
+      if (part && reading) {
+        const unit = part.kind === 'turn' ? '°' : 'm';
+        const fine = unit === 'm' ? 1000 : 1;
+        reading.textContent = `${String(Math.round(partAmount(part, Number(value)) * fine) / fine).replace('.', ',')} ${unit}`;
+      }
     }
   }
 
