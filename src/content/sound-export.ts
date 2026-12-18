@@ -91,8 +91,16 @@ function playedSounds(entity: Entity): { fields: SoundFields; removed: number } 
  * Pure, and it copies only what it changes: the atelier calls it to show what the game will keep.
  */
 export function soundsForPlay(input: Room): { room: Room; removed: SoundsRemoved } {
+  // The editor's row is visual only, including when comparing sounds for deduplication.
+  const sourceLibrary = input.settings?.soundLibrary;
+  const authorParts = Object.entries(sourceLibrary ?? {}).filter(([, variant]) => variant?.parts?.some(part => part.lane !== undefined));
+  const compiledLibrary = authorParts.length ? { ...sourceLibrary } : undefined;
+  if (compiledLibrary) for (const [id, variant] of authorParts) {
+    if (variant?.parts) compiledLibrary[id as VariantId] = { ...variant, parts: variant.parts.map(({ lane, ...part }) => { void lane; return part; }) };
+  }
+  const inputForPlay = compiledLibrary ? { ...input, settings: { ...input.settings, soundLibrary: compiledLibrary } } : input;
   // The same sound under several names is one sound for the game (A6): made once, kept once.
-  const { room, merged } = mergeSameSounds(input);
+  const { room, merged } = mergeSameSounds(inputForPlay);
   let settingsRemoved = 0;
   let entities: Entity[] | undefined;
   room.entities.forEach((entity, index) => {
@@ -130,7 +138,7 @@ export function soundsForPlay(input: Room): { room: Room; removed: SoundsRemoved
   const filesTrimmed = files.some(([id, file]) => JSON.stringify(file) !== JSON.stringify(settings?.soundFiles?.[id as SoundFileId]));
 
   const removed = { merged, variants: variantsRemoved, settings: settingsRemoved, files: filesRemoved };
-  if (!entities && !actionsRemoved && !variantsRemoved && !named && !filesRemoved && !filesTrimmed) return { room: merged ? room : input, removed };
+  if (!entities && !actionsRemoved && !variantsRemoved && !named && !filesRemoved && !filesTrimmed) return { room: merged ? room : inputForPlay, removed };
   const next = { ...settings } as { -readonly [K in keyof NonNullable<Room['settings']>]: NonNullable<Room['settings']>[K] };
   if (actions.length) next.actionSounds = Object.fromEntries(actions) as NonNullable<typeof next.actionSounds>;
   else delete next.actionSounds;

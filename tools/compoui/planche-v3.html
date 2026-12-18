@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AGI-R · 12 phonèmes · V2 et V3</title>
+<style>
+body{background:#101821;color:#ecf3fa;max-width:850px;margin:auto;padding:20px;font:16px/1.5 system-ui}
+header,article{padding:16px 0;border-bottom:1px solid #415161}
+strong,small{color:#84edd7;letter-spacing:.07em}
+h1,h2,p{margin:.3em 0}h1{font-size:clamp(26px,5vw,40px)}h2{font-size:21px}
+p{color:#c6d3de}
+nav,article,section{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+nav{margin:16px 0}article>div:first-child{flex:1 1 320px}
+section{justify-content:center;gap:6px}
+button,select{background:#223344;border:1px solid #5c7187;color:inherit;border-radius:9px;font:inherit;padding:10px 13px;cursor:pointer}
+button:hover,button.active{border-color:#84edd7;background:#345468}
+section button:last-child,#show{background:#84edd7;color:#122530;font-weight:bold}
+label,.pair,#board div{display:grid;gap:6px}.pair,#board div{text-align:center}
+#board{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:14px}
+:focus-visible{outline:3px solid #ffc864}
+</style>
+<header><strong>AGI-R　/　PARLÉ　·　ESSAI 03</strong><h1>Douze phonèmes à comparer</h1>
+<p>Écoutez d’abord la syllabe. La V3 est expérimentale.</p></header>
+<nav>
+<label>Groupe<select id="group"><option>i · u · ou · o</option><option>in · un</option><option>p · t · k</option><option>b · d · g</option></select></label>
+<label id="suffix">Voyelle après<select id="end"><option>a · patte</option><option>i · lit</option><option>ou · roue</option></select></label>
+<label>Écoute<select id="mode"><option>Comparaison</option><option>À l’aveugle</option></select></label>
+</nav>
+<p id="hint"></p><main></main><audio></audio>
+<script>
+const rows=/*DATA*/;
+const $=id=>document.getElementById(id);
+const main=document.querySelector('main'), audio=document.querySelector('audio');
+function button(title,clip){
+  const b=document.createElement('button');
+  b.textContent='▶ '+title;
+  b.onclick=()=>{
+    main.querySelector('.active')?.classList.remove('active');
+    b.classList.add('active');
+    audio.src='data:audio/wav;base64,'+clip;
+    audio.onended=()=>b.classList.remove('active');
+    audio.play().catch(e=>{if(e.name!=='AbortError')b.textContent='Erreur audio'});
+  };
+  return b;
+}
+function render(){
+  audio.pause();
+  const g=$('group').selectedIndex;
+  const stop=g>=2;
+  $('suffix').style.display=stop?'grid':'none';
+  $('hint').textContent=stop?'Seule la consonne change. La voyelle est toujours en V2.':'Seule la voyelle change. Le /p/ est toujours en V2.'+(g===1?' Selon l’accent, in et un peuvent se confondre.':'');
+  const ids=['i u ou o','in un','p t k','b d g'][g].split(' ');
+  const trials=[];
+  main.replaceChildren();
+  for(const id of ids){
+    const row=rows.find(r=>r.id==='fr-'+id);
+    const ctx=row.contexts[stop?$('end').selectedIndex:0];
+    if($('mode').selectedIndex){
+      ctx.sounds.forEach((clip,i)=>trials.push({clip,key:'/'+ctx.name+'/ · V'+(i+2)}));
+      continue;
+    }
+    const a=document.createElement('article');
+    a.innerHTML='<div><small>'+row.id+'</small><h2>'+row.label+'</h2><p>'+row.note+'</p></div>';
+    for(const [title,sounds] of [['/'+ctx.name+'/',ctx.sounds],['Isolé',row.sounds]]){
+      const pair=document.createElement('div');
+      pair.className='pair';
+      pair.textContent=title;
+      const section=document.createElement('section');
+      section.append(button('V2',sounds[0]),button('V3',sounds[1]));
+      pair.append(section);
+      a.append(pair);
+    }
+    main.append(a);
+  }
+  if(!trials.length)return;
+  for(let i=trials.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [trials[i],trials[j]]=[trials[j],trials[i]];
+  }
+  main.innerHTML='<p>Notez le son entendu et votre préférence avant de révéler.</p><nav><button id="show">Révéler</button><button id="again">Remélanger</button></nav><div id="board" aria-live="polite"></div>';
+  trials.forEach(({clip},i)=>{
+    const cell=document.createElement('div');
+    cell.append(button('Son '+(i+1),clip),document.createElement('span'));
+    $('board').append(cell);
+  });
+  $('show').onclick=()=>{
+    main.querySelectorAll('span').forEach((el,i)=>el.textContent=trials[i].key);
+    $('show').disabled=true;
+  };
+  $('again').onclick=render;
+}
+document.querySelectorAll('select').forEach(s=>s.onchange=render);
+render();
+</script>
+</html>

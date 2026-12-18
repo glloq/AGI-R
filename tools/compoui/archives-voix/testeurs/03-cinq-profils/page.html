@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AGI-R • Cinq voix ZzFX</title>
+<style>
+:root{color-scheme:dark;--base:#14191c;--panel:#1c2429;--line:#45545e;--text:#eff4f6;--sub:#c0cdd4;--accent:#f9c878}
+*{box-sizing:border-box}body{margin:0;background:var(--base);color:var(--text);font:16px/1.45 system-ui,sans-serif}
+main{width:min(100%,720px);margin:0 auto;padding:24px 16px}h1{font-size:clamp(1.35rem,5vw,2rem);margin:.3rem 0}.eyebrow{font-size:.77rem;letter-spacing:.13em;color:var(--accent);font-weight:750}
+p,.hint{color:var(--sub);margin:.45rem 0 .85rem}.box{padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:8px;margin-top:18px}
+label,summary{font-weight:650}summary{cursor:pointer}textarea{font:inherit;display:block;width:100%;margin-top:.4rem;padding:.65rem;resize:vertical;min-height:4rem;background:#111719;color:var(--text);border:1px solid var(--line);border-radius:5px}
+button,input,select{font:inherit}select{max-width:100%;padding:.4rem;border-radius:4px}button{background:#242f34;color:var(--text);border:1px solid #6b7b84;border-radius:5px;padding:.44rem .72rem;cursor:pointer}button:disabled{opacity:.48;cursor:default}
+.primary{background:var(--accent);color:#171a1a;font-weight:750;border-color:var(--accent);padding:.55rem .95rem}button:focus-visible,textarea:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid #8ce2d2;outline-offset:3px}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:.7rem}.speed{display:inline-flex;align-items:center;gap:.45rem}.speed input{width:7rem;accent-color:var(--accent)}output{min-width:3rem;color:var(--accent)}small{font-size:.84rem;color:var(--sub)}
+#status{min-height:1.55em;margin-bottom:0}#status.error{color:#ffb6a5}.head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+audio{width:100%;margin-top:.65rem;height:40px}[hidden]{display:none!important}.hint{font-size:.88rem}code{color:#98e6d9}#guide{overflow-wrap:anywhere}
+</style></head>
+<body><main><div class="eyebrow">AGI-R / BANQUE PARLÉ</div><h1>Testeur de voix ZzFX</h1><p>Tape une phrase courte, écoute la voix, puis corrige les sons si nécessaire.</p>
+<section class="box" aria-label="Écoute">
+<div class="head"><label for="text">Texte en français</label><small><span id="count">0</span>/160</small></div>
+<textarea id="text" rows="3" maxlength="160" spellcheck="false">Ouvre le sas. Prends le cube brun.</textarea>
+<div class="row"><button id="speak" class="primary" type="button">▶ Écouter</button><button id="stop" type="button" disabled>■ Arrêter</button>
+<label for="profile">Sons</label><select id="profile"><option value="new">J · Œ · P · K retouchés</option><option value="old">Version précédente</option></select><label class="speed" for="speed">Débit <input id="speed" type="range" min="100" max="250" step="5" value="150"><output id="rate" for="speed">×1,5</output></label></div>
+<div class="row"><label for="voice">Personnage</label><select id="voice"><option value="zia">ZIA · nette</option><option value="ronds">Moustachu · yeux ronds</option><option value="points1">Moustachu · yeux points 1</option><option value="points2">Moustachu · yeux points 2</option><option value="smiley">Smiley · bouche ZIA</option></select><label class="speed" for="pitch">Hauteur <input id="pitch" type="range" min="-24" max="24" step="1" value="0"><output id="pitchValue" for="pitch">+0 %</output></label></div>
+<p class="hint" id="voice-note"></p><div class="row" aria-label="Exemples"><small>Essais :</small><button class="example" type="button">Chou. Joue.</button><button class="example" type="button">Cœur. Queue.</button><button class="example" type="button">Pas. Cas.</button><button class="example" type="button">Je joue. Coupe la lumière.</button></div>
+<p class="hint">Change de personnage et relance le même texte. Le débit raccourcit les voyelles et les pauses sans monter la hauteur. À grande vitesse, les consonnes gardent une durée minimale. Les noms sont des repères de test, pas des rôles définitifs.</p>
+<p id="status" role="status"></p><audio id="audio" controls preload="metadata" hidden></audio>
+</section>
+<details class="box"><summary>Corriger la prononciation</summary><p class="hint">Les codes sont séparés par des espaces. <code>|</code> marque un espace entre mots, <code>:</code> une pause. Exemple : <code>v a | v i t</code>. Tes corrections sont utilisées dès la prochaine écoute.</p>
+<label for="phones">Phonèmes</label><textarea id="phones" rows="3" maxlength="700" spellcheck="false"></textarea>
+<div class="row"><button id="regen" type="button">Repartir du texte</button></div>
+<details><summary>Codes disponibles</summary><p id="guide"></p></details>
+</details><p class="hint">Prototype hors ligne. La conversion du français en sons est approximative, surtout pour les noms, les mots rares et les liaisons. Ni voix enregistrée ni service externe.</p></main>
+<!-- SCRIPT -->
+</body></html>
