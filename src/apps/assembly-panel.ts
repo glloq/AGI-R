@@ -19,6 +19,8 @@ export interface AssemblyPanelHost {
   trial?(id: string, share: number): void;
   /** Opens the model of a piece in the atelier Meshs. */
   meshes?(entity: Entity): void;
+  /** Opens the whole assembly in the atelier Meshs, as one mechanism asset (lot MA-1). */
+  meshesAssembly?(instance: string, members: readonly Entity[]): void;
 }
 
 /** The name of an assembly placed from the catalogue (`door-office-1` → « Porte de bureau »). */
@@ -79,6 +81,17 @@ export function renderAssemblyPanel(element: HTMLElement, instance: string, memb
   hint.className = 'hint';
   hint.textContent = `${members.length} pièces choisies ensemble. Double-clic sur une pièce dans la vue pour la choisir seule.`;
   element.append(title, hint);
+  if (host.meshesAssembly) {
+    // Lot MA-1 (greg 2026-12-18): the whole assembly, its moving pieces as moving parts, in Meshs.
+    const whole = document.createElement('button');
+    whole.type = 'button';
+    whole.className = 'assembly-meshes-all';
+    whole.dataset.assemblyMeshesAll = instance;
+    whole.textContent = 'Ouvrir l’assemblage dans Meshs ›';
+    whole.title = 'Un mécanisme éditable : chaque pièce en copie de son modèle, ce qui bouge en pièce mobile (le niveau ne change pas)';
+    whole.onclick = () => host.meshesAssembly!(instance, members);
+    element.append(whole);
+  }
 
   const moving = members.filter(item => item.mechanism && MOVING_NAMES[item.mechanism.type]);
   for (const item of moving) {

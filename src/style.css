@@ -1609,6 +1609,7 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .assembly-action { display: grid; gap: 4px; padding-top: 6px; border-top: 1px solid var(--line); }
 .assembly-action header { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12.5px; }
 .assembly-meshes { padding: 2px 8px; font-size: 12px; }
+.assembly-meshes-all { display: block; width: 100%; margin: 2px 0 8px; padding: 4px 8px; font-size: 12px; text-align: left; }
 .assembly-slider { display: grid; grid-template-columns: 62px 1fr 62px; align-items: center; gap: 6px; font-size: 12px; }
 .assembly-slider output { text-align: right; color: var(--muted); }
 .assembly-members { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 6px; border-top: 1px solid var(--line); }

@@ -135,6 +135,8 @@ export interface EditorHost {
   reactions?(request: { readonly open: string } | { readonly create: 'when' | 'do' }): void;
   /** Opens the atelier Meshs on the model that draws this entity (lot C1). */
   openMeshes?(entity: Entity): void;
+  /** Opens the atelier Meshs on a whole assembly of the level, as one mechanism (lot MA-1). */
+  openMeshesAssembly?(instance: string, members: readonly Entity[]): void;
   /** The route tool was turned on: the catalogue shows « Tracés » (its tools, models and list; lot TR-5). */
   routesOpened?(): void;
   /** Adds a catalogue item at the view centre (the rail's speakers and cameras, lots CO-7 and CO-8). */
@@ -1731,6 +1733,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
         host.session().edit.trial(id, share > 0 ? share : undefined);
       },
       ...(host.openMeshes ? { meshes: (item: Entity) => host.openMeshes!(item) } : {}),
+      ...(host.openMeshesAssembly ? { meshesAssembly: (instance: string, list: readonly Entity[]) => host.openMeshesAssembly!(instance, list) } : {}),
     });
   }
 
