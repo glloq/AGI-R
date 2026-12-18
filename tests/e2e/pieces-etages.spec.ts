@@ -84,3 +84,52 @@ test('Pièces : pièce collée reliée par un passage, hauteur libre, étage ajo
   await expect.poll(async () => Number((await view.getAttribute('data-room-heights'))!.split(';').find(item => item.startsWith(`${made} `))!.split(' ')[1])).toBeGreaterThan(3.6);
 
 });
+
+test('Pièces : escalier posé, choisi, réglé, glissé et supprimé dans la vue ; cloison choisie puis supprimée (PIECES-7)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 120_000);
+  await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator('[data-tool-tile="rooms"]').click();
+  const side = left.locator('[data-room-side]');
+  await side.locator('[data-room-item="hall"]').click();
+  await side.locator('[data-room-storey-add]').click();
+  await side.locator('[data-room-storey-pick="0"]').click();
+
+  // Human stairs laid and chosen.
+  await side.locator('[data-room-mode="stairs"]').click();
+  await expect(side.locator('[data-room-stairs-new]')).toBeVisible();
+  const [[sx, sy]] = await screen(view, [[-2.5, 0, 1.5]]) as [[number, number]];
+  await page.mouse.click(sx, sy);
+  await expect(view).toHaveAttribute('data-room-chosen-stairs', /^escalier-\d+ \+x human 1 -2\.5 1\.5$/);
+  const panel = side.locator('[data-room-stairs-box]');
+  await expect(panel).toBeVisible();
+  // Width and underneath.
+  await panel.locator('[data-room-stairs-width]').fill('1.2');
+  await panel.locator('[data-room-stairs-width]').press('Enter');
+  await expect(view).toHaveAttribute('data-room-chosen-stairs', / human 1\.2 /);
+  await panel.locator('[data-room-stairs-under]').selectOption('open');
+  await expect(panel.locator('[data-room-stairs-under]')).toHaveValue('open');
+
+  // Dragged 50 cm along Z in « Choisir », then deleted with the Delete key.
+  await side.locator('[data-room-mode="pick"]').click();
+  const [a, b] = await screen(view, [[-1.5, 0.3, 2.1], [-1.5, 0.3, 2.6]]) as [[number, number], [number, number]];
+  await drag(page, a, b);
+  await expect(view).toHaveAttribute('data-room-chosen-stairs', / -2\.5 2$/);
+  await page.keyboard.press('Delete');
+  await expect(view).toHaveAttribute('data-room-stairs', '');
+  await expect(panel).toBeHidden();
+
+  // An interior wall drawn, chosen by a click, then removed.
+  await side.locator('[data-room-mode="partition"]').click();
+  const [p, q] = await screen(view, [[1, 0, 2], [1, 0, 4.5]]) as [[number, number], [number, number]];
+  await drag(page, p, q);
+  await expect(view).toHaveAttribute('data-room-partitions', /^mur-\d+$/);
+  await side.locator('[data-room-mode="pick"]').click();
+  const [[wx, wy]] = await screen(view, [[1, 1.2, 3.3]]) as [[number, number]];
+  await page.mouse.click(wx, wy);
+  await expect(view).toHaveAttribute('data-room-chosen-partition', /^mur-\d+$/);
+  await side.locator('[data-room-partition-remove]').click();
+  await expect(view).toHaveAttribute('data-room-partitions', '');
+});
