@@ -22,7 +22,7 @@ import { storeyOfEntity } from '../content/storey-view';
 import { editStairs, movePartition, moveStairs, partitionOfEntity, removePartition, removeStairs, setStairsType, stairsOfEntity, turnStairs, type PlanStairs } from '../content/stairs-in-view';
 import { interpretPartition, interpretPolygon, interpretStroke, nextId } from '../content/floor-plan-ops';
 import { nextCorner } from '../content/plan-rects';
-import { storeyCount, storeyElevation, storeyLabel, storeyPlan, withStorey } from '../content/floor-plan-storeys';
+import { storeyCount, storeyElevation, storeyHeight, storeyLabel, storeyPlan, withStorey } from '../content/floor-plan-storeys';
 import { hatchProblems } from '../content/floor-plan-hatches';
 import { addLift } from '../content/floor-plan-lifts';
 import { addWell, voidProblems } from '../content/floor-plan-voids';
@@ -219,6 +219,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       <button type="button" data-room-mode="lift" data-room-section="climb" title="Un clic dans une pièce : un ascenseur vers l’étage du dessus (le tank replié le prend aussi)">⇕ Ascenseur simple</button>
     </div>
     <div class="room-storeys" role="group" aria-label="Étages" data-room-storeys></div>
+    <label class="room-link" data-room-storey-height-box title="Où se pose l’étage du dessus. Vide : la hauteur de la pièce la plus haute (automatique). Fixée : une pièce plus basse garde son plafond bas, une pièce plus haute traverse l’étage du dessus (rien au-dessus d’elle).">Hauteur de l’étage (m) <input type="number" min="2" max="8" step="0.1" inputmode="decimal" data-room-storey-height></label>
     <label class="room-link" data-room-stairs-new-box hidden>Escalier à poser : <select data-room-stairs-new>${STAIR_KINDS.map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}</select></label>
     <section class="room-chosen" data-room-core-box hidden>
       <h4>Cage d’escalier sur plusieurs étages</h4>
@@ -637,6 +638,14 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
         refresh();
       };
     }
+    // The storey's own height (PIECES-19): empty = its tallest room.
+    q<HTMLElement>('[data-room-storey-height-box]').hidden = !whole || section !== 'rooms';
+    if (whole) {
+      const field = q<HTMLInputElement>('[data-room-storey-height]');
+      const fixed = whole.storeys?.[storey]?.height;
+      if (document.activeElement !== field) field.value = fixed === undefined ? '' : String(fixed);
+      field.placeholder = `auto (${metres(storeyHeight(whole, storey))})`;
+    }
     q<HTMLElement>('[data-room-link-box]').hidden = mode !== 'room' && mode !== 'core';
     // The next stair core (ESC-1): from the storey of the bar up to the one chosen.
     q<HTMLElement>('[data-room-core-box]').hidden = mode !== 'core';
@@ -706,7 +715,9 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
         const field = q<HTMLInputElement>(`[data-room-${key}]`);
         if (document.activeElement !== field) field.value = String(value);
       }
-      q<HTMLElement>('[data-room-size]').textContent = `${String(room.width).replace('.', ',')} × ${String(room.depth).replace('.', ',')} m${room.parts?.length ? ` (+ ${room.parts.length} partie(s))` : ''} · ${String(Math.round(area * 10) / 10).replace('.', ',')} m²`;
+      // Taller than its storey of fixed height (PIECES-19): it goes up through the storey above.
+      const crosses = whole && whole.storeys?.[storey]?.height !== undefined && storey + 1 < storeyCount(whole) && value + lifted > storeyHeight(whole, storey) + 0.05;
+      q<HTMLElement>('[data-room-size]').textContent = `${String(room.width).replace('.', ',')} × ${String(room.depth).replace('.', ',')} m${room.parts?.length ? ` (+ ${room.parts.length} partie(s))` : ''} · ${String(Math.round(area * 10) / 10).replace('.', ',')} m²${crosses ? ` · plus haute que l’étage : elle traverse « ${storeyLabel(whole, storey + 1)} »` : ''}`;
     }
     card.show(room && sp ? sp : undefined, room && sp ? room : undefined);
     levelPart.show();
@@ -844,6 +855,24 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     guides();
   }
 
+  // The storey's height (PIECES-19), fixed or back to automatic.
+  q<HTMLInputElement>('[data-room-storey-height]').onchange = event => {
+    const text = (event.target as HTMLInputElement).value.trim().replace(',', '.');
+    const value = text ? Math.round(Math.min(8, Math.max(2, Number(text))) * 100) / 100 : undefined;
+    if (value !== undefined && !Number.isFinite(value)) return refresh();
+    const level = storey;
+    if (editWhole(all => {
+      const labels = all.storeys ?? [{ label: storeyLabel(all, 0) }];
+      const storeys = labels.map((item, index) => {
+        if (index !== level) return item;
+        const { height: _old, ...rest } = item;
+        void _old;
+        return value === undefined ? rest : { ...rest, height: value };
+      });
+      return checked(all, floorPlanSchema.parse({ ...all, storeys }));
+    })) say(value === undefined ? 'Hauteur de l’étage automatique : celle de sa pièce la plus haute.' : `Hauteur de l’étage : ${metres(value)} m. L’étage du dessus se pose là ; une pièce plus haute le traverse.`, 'info');
+    refresh();
+  };
   // The next stair core (ESC-1).
   q<HTMLSelectElement>('[data-room-core-kind]').onchange = event => { core.kind = (event.target as HTMLSelectElement).value as CoreKind; refresh(); };
   q<HTMLSelectElement>('[data-room-core-climber]').onchange = event => { core.climber = (event.target as HTMLSelectElement).value as Climber; refresh(); };

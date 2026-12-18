@@ -167,7 +167,7 @@
 .duct-settings[open] { padding-bottom: 4px; }
 .duct-settings[open] > summary { margin-bottom: 4px; }
 /* « Pièces » (lot PIECES-1): the room tool's side. */
-.room-side { display: grid; gap: 8px; min-width: 0; max-width: 100%; }
+.room-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; max-width: 100%; }
 .room-side p, .room-side small { overflow-wrap: anywhere; }
 .room-side h4 { margin: 4px 0; }
 .room-side .room-chosen { display: grid; gap: 6px; }
@@ -193,6 +193,7 @@
 .room-side .room-height-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px; }
 .room-side .room-height-pair select { padding-left: 4px; padding-right: 2px; }
 .room-side .room-link { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; font-size: 12px; }
+.room-side .room-link input { width: 5.5em; min-width: 0; }
 .room-side .room-chosen .room-check { display: flex; gap: 6px; align-items: center; }
 .room-side .room-chosen [hidden] { display: none; }
 /* PIECES-9 : le reste de la pièce choisie (style en images, revêtements, lumière, plinthes et réseau). */

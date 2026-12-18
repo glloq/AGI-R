@@ -806,7 +806,14 @@ export const floorPlanSchema = z.strictObject({
    * 3 in one file; absent, one storey. Rooms, walls, pillars, lamps, openings and ducts name theirs
    * (`storey`); each storey stands on the one under it.
    */
-  storeys: z.optional(z.array(z.strictObject({ label: text(1, 40) })).check(z.minLength(1), z.maxLength(MAX_STOREY + 1))),
+  storeys: z.optional(z.array(z.strictObject({
+    label: text(1, 40),
+    /**
+     * Height of the storey (m, PIECES-19): where the storey above stands, whatever its rooms. Absent:
+     * its tallest room. A room taller than it goes up through the storey above (nothing over it there).
+     */
+    height: z.optional(num(2, 8)),
+  })).check(z.minLength(1), z.maxLength(MAX_STOREY + 1))),
   wall: z._default(num(0.05, 0.5), 0.15),
   rooms: z.array(z.strictObject({
     id, label: text(1, 40),

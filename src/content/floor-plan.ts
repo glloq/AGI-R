@@ -6,7 +6,7 @@ import { crossStoreyProblems, fallRoofHoles, stairsShape, storeyBelow, withOpeni
 import { closetLinks } from './floor-plan-stair-trims';
 import { hatchProblems, withFloorHatches } from './floor-plan-hatches';
 import { liftProblems, withStoreyLifts } from './floor-plan-lifts';
-import { voidProblems, wellProblems, withStoreyVoids } from './floor-plan-voids';
+import { tallRoomProblems, voidProblems, wellProblems, withStoreyVoids, withTallRooms } from './floor-plan-voids';
 import { area, bounds, connected, contains, intersection, normalize, subtractAll, type Rect } from './plan-rects';
 import { currentRoomSchema, floorPlanSchema, ROOM_LIMITS, ROOM_SCHEMA_VERSION, STANDARD_LIGHTING, type Entity, type FloorPlan, type FloorPlanInput, type Room } from './room';
 
@@ -233,7 +233,7 @@ export function checkFloorPlan(input: FloorPlanInput): string[] {
       }
       return [];
     });
-    return [...stairs, ...crossStoreyProblems(plan), ...hatchProblems(plan), ...liftProblems(plan), ...voidProblems(plan), ...wellProblems(plan), ...Array.from({ length: storeyCount(plan) }, (_, storey) => {
+    return [...stairs, ...crossStoreyProblems(plan), ...hatchProblems(plan), ...liftProblems(plan), ...voidProblems(plan), ...tallRoomProblems(plan), ...wellProblems(plan), ...Array.from({ length: storeyCount(plan) }, (_, storey) => {
       const own = storeyPlan(plan, storey);
       // An empty storey (« + Étage », greg 2026-12-10: a new storey starts empty) waits for its first room.
       const problems = own.rooms.length ? checkFloorPlan({ ...own, stairs: [] }) : ['aucune pièce : dessinez-en une, ou retirez l’étage.'];
@@ -916,7 +916,8 @@ function roomFloor(plan: FloorPlan, room: PlanRoom, item: Rect, id: string, labe
 /** The structure entities of a plan: floors, ceilings, walls and lintels, with stable ids. */
 export function floorPlanEntities(input: FloorPlanInput): Entity[] {
   // Storeys (PL-5): each built as a plan of its own, raised to its elevation.
-  const plan = floorPlanSchema.parse(input);
+  // A room taller than its storey (PIECES-19) built as itself, then open rooms over it.
+  const plan = withTallRooms(floorPlanSchema.parse(input));
   // Falls between storeys (PL-6c): the lower duct's roof is opened where the upper one falls in.
   // An opening in a duct's floor upstairs falls into a room of the storey below (PL-21).
   const built = storeyEntities(plan, (own, storey) => storeyFloorEntities(own, fallRoofHoles(plan, storey), storeyBelow(plan, storey)));
