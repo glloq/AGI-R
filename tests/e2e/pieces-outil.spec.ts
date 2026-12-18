@@ -72,3 +72,25 @@ test('Pièces : une pièce tracée dans la vue, déplacée, un pilier posé, ren
   await expect(side.locator('[data-room-item]')).toHaveCount(2);
   await expect(view).toHaveAttribute('data-room-pillars', '');
 });
+
+test('Pièces : une cloison glissée dans une pièce ; l’escalier refusé sans étage au-dessus (note 22)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator('[data-tool-tile="rooms"]').click();
+  const side = left.locator('[data-room-side]');
+  await expect(view).toHaveAttribute('data-room-partitions', '');
+  // A wall dragged inside the hall (x −3..3, z 0..6), away from its walls: a partition.
+  await side.locator('[data-room-mode="partition"]').click();
+  await dragBetween(page, view, [-1, 0, 2], [-1, 0, 4.5]);
+  await expect(view).toHaveAttribute('data-room-partitions', /^mur-\d+$/);
+  await expect(side.locator('[data-room-message]')).toContainText('Cloison posée');
+  // Stairs: one storey only, the tool says why.
+  await side.locator('[data-room-mode="stairs"]').click();
+  const [[sx, sy]] = await screen(view, [[1, 0, 3]]) as [[number, number]];
+  await page.mouse.click(sx, sy);
+  await expect(side.locator('[data-room-message]')).toContainText('ajoutez d’abord un étage');
+  await expect(view).toHaveAttribute('data-room-stairs', '');
+});

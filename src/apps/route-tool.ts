@@ -73,6 +73,8 @@ const g = (body: string) => svg(`<g fill="none" stroke="#c9d1d6" stroke-width="3
 const EQUIPMENT_PICTURES: Record<EquipmentFamily, string> = {
   // LUMIERE-1b: a ceiling lamp and its light.
   light: g('<path d="M36 4 V12"/><path d="M24 22 Q36 8 48 22 Z"/><path d="M26 30 L20 40 M36 30 V42 M46 30 L52 40" stroke-opacity=".5"/>'),
+ // AMBIANCES-1: a sound wave.
+  ambience: g('<path d="M8 22 Q18 6 28 22 T48 22 T68 22"/>'),
   display: g('<rect x="22" y="4" width="28" height="36"/><path d="M28 14 H44 M28 22 H44 M28 30 H38"/>'),
   machine: g('<rect x="14" y="6" width="44" height="26" rx="2"/><path d="M28 38 H44 M36 32 V38"/>'),
   speaker: g('<path d="M16 16 H26 L38 6 V38 L26 28 H16 Z"/><path d="M46 14 Q54 22 46 30"/>'),
@@ -96,7 +98,6 @@ export type ToolEntry =
 
 const route = (key: RouteAsset): ToolEntry => ({ kind: 'route', key, name: TOOL_NAMES[key], help: TOOL_HELP[key], picture: TOOL_PICTURES[key] });
 const family = (key: EquipmentFamily): ToolEntry => ({ kind: 'equipment', key, name: EQUIPMENT[key].name, help: EQUIPMENT[key].help, picture: EQUIPMENT_PICTURES[key] });
-const soon = (key: string, name: string, help: string, body: string): ToolEntry => ({ kind: 'soon', key, name, help, picture: g(body) });
 
 /**
  * The tools of the « Outils » tab in their groups (lot OU-1, greg 2026-12-11, questions 300 to 304):
@@ -117,8 +118,7 @@ export const TOOL_GROUPS: readonly { readonly label: string; readonly tools: rea
       picture: g('<path d="M6 32 H34 V14 H66"/><path d="M6 24 H26 V6" stroke-opacity=".4"/>') },
     // LUMIERE-1b (notes 23, 28, 29): the lamps, then the glowing lines (night-lights, LED strip).
     family('light'), route('glow')] },
-  { label: 'Affichage et médias', tools: [family('display'), family('machine'), family('speaker'), family('camera'),
-    soon('ambiences', 'Ambiances sonores', 'zones de son d’ambiance de la salle (atelier Sons)', '<path d="M8 22 Q18 6 28 22 T48 22 T68 22"/>')] },
+  { label: 'Affichage et médias', tools: [family('display'), family('machine'), family('speaker'), family('camera'), family('ambience')] },
   // Lots AC-4, PF, E-7, MJ-1, MJ-2: actuators, platforms and lifts, mini-games.
   { label: 'Interactions', tools: [family('actuator'), family('platform'), family('minigame'),
     // Lot TELEPORT-1 (note 73): the duct's hidden teleport put in a door of the plan.

@@ -16,7 +16,7 @@
 import type { Entity, FloorPlan, Room } from '../content/room';
 import { floorPlanSchema } from '../content/room';
 import { applyFloorPlan, applyRoomTheme, checkFloorPlan, moveRoom, movePillar, moveWall, partitionRoom, roomAt, ROOM_HEIGHTS, ROOM_THEMES, roomHeight, roomRects, wallAt, withRoomHeight, type RoomTheme, type WallRun } from '../content/floor-plan';
-import { interpretStroke, nextId } from '../content/floor-plan-ops';
+import { interpretPartition, interpretStroke, nextId } from '../content/floor-plan-ops';
 import { storeyCount, storeyElevation, storeyLabel, storeyPlan, withStorey } from '../content/floor-plan-storeys';
 import { hatchProblems } from '../content/floor-plan-hatches';
 import { pickHit } from '../runtime/editor-pick';
@@ -38,7 +38,7 @@ export interface RoomHost {
   handles?(list: readonly { readonly at: Vec3; readonly color: readonly [number, number, number]; readonly size: number }[]): void;
 }
 
-export type RoomMode = 'pick' | 'room' | 'pillar' | 'hatch';
+export type RoomMode = 'pick' | 'room' | 'partition' | 'pillar' | 'stairs' | 'hatch';
 
 const CHOSEN = [0.95, 0.76, 0.19] as const;
 const DRAFT = [0.3, 0.85, 0.55] as const;
@@ -91,6 +91,37 @@ export function addHatch(plan: FloorPlan, storey: number, x: number, z: number):
   return issue ? { reason: issue } : { plan: next, id };
 }
 
+/**
+ * Stairs up to the storey above (note 22, as the plan's stairs tool PL-6a): in the room clicked,
+ * along its longer side, rising towards its middle, 1 m wide. Refused on the top storey, outside a
+ * room, or where the plan's check finds a problem with them.
+ */
+export function addStairs(whole: FloorPlan, storey: number, storeyOnly: FloorPlan, x: number, z: number): { plan: FloorPlan; id: string } | { reason: string } {
+  if (storey + 1 >= storeyCount(whole)) return { reason: 'Escalier : ajoutez d’abord un étage au-dessus (plan 2D, « Ajouter un étage »).' };
+  const inside = roomAt(storeyOnly, x, z);
+  if (!inside) return { reason: 'Escalier : cliquez dans une pièce.' };
+  const alongX = inside.width >= inside.depth;
+  const centre = alongX ? inside.x + inside.width / 2 : inside.z + inside.depth / 2;
+  const direction = alongX ? (x <= centre ? '+x' : '-x') : (z <= centre ? '+z' : '-z');
+  const id = nextId('escalier', [...whole.stairs, ...storeyOnly.stairs]);
+  const next = floorPlanSchema.parse({ ...storeyOnly, stairs: [...storeyOnly.stairs, { id, x: fixed(x), z: fixed(z), direction, width: 1, steps: 'human' }] });
+  const issue = checkFloorPlan(withStorey(whole, storey, next)).find(problem => problem.startsWith('Escalier'));
+  return issue ? { reason: issue } : { plan: next, id };
+}
+
+/**
+ * An interior wall dragged straight in a room (note 22): along X or Z, whichever the drag follows
+ * most. Wall to wall it cuts the room in two (as the plan's walls tool).
+ */
+export function addPartition(storeyOnly: FloorPlan, from: Point, to: Point): { plan: FloorPlan; id: string; split: boolean } | { reason: string } {
+  const end: Point = Math.abs(to[0] - from[0]) >= Math.abs(to[1] - from[1]) ? [to[0], from[1]] : [from[0], to[1]];
+  if (Math.hypot(end[0] - from[0], end[1] - from[1]) < 0.3) return { reason: 'Cloison : glissez au moins 30 cm dans une pièce.' };
+  const made = interpretPartition(storeyOnly, [from, end]);
+  if (made.kind === 'interior') return { plan: made.plan, id: made.id, split: false };
+  if (made.kind === 'split') return { plan: made.plan, id: made.id, split: true };
+  return { reason: made.kind === 'invalid' ? made.reason : 'Cloison impossible ici.' };
+}
+
 /** Adds a square pillar of `size` m at (x, z) of a storey's plan, refused outside a room. */
 export function addPillar(plan: FloorPlan, x: number, z: number, size = PILLAR): { plan: FloorPlan; id: string } | { reason: string } {
   if (!roomAt(plan, x, z)) return { reason: 'Un pilier se pose dans une pièce.' };
@@ -118,7 +149,9 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     <div class="room-free" role="group" aria-label="Action de la souris">
       <button type="button" data-room-mode="pick" title="Choisir, déplacer une pièce, un mur ou un pilier">✥ Choisir</button>
       <button type="button" data-room-mode="room" title="Glisser sur le sol : une pièce (depuis une pièce vers l’extérieur : elle s’agrandit ; d’un mur au mur d’en face : une cloison)">▭ Nouvelle pièce</button>
+      <button type="button" data-room-mode="partition" title="Glisser dans une pièce : une cloison droite (d’un mur au mur d’en face : la pièce est coupée en deux)">┃ Cloison</button>
       <button type="button" data-room-mode="pillar" title="Un clic dans une pièce : un pilier de 30 cm">▪ Pilier</button>
+      <button type="button" data-room-mode="stairs" title="Un clic dans une pièce : un escalier vers l’étage du dessus">▤ Escalier</button>
       <button type="button" data-room-mode="hatch" title="Un clic dans une pièce d’un étage : une trappe de sol vers la pièce du dessous">⊡ Trappe</button>
     </div>
     <label class="room-storey" data-room-storey-box hidden>Étage <select data-room-storey></select></label>
@@ -259,7 +292,12 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       const [x, z] = snapped(drag.to);
       out.push(...rectOutline([{ x: x - PILLAR / 2, z: z - PILLAR / 2, width: PILLAR, depth: PILLAR }], drag.y + LIFT, DRAFT));
     }
-    if (drag?.what === 'draw' && drag.moved) {
+    if (drag?.what === 'draw' && drag.moved && mode === 'partition') {
+      const [a, b] = [snapped(drag.start), snapped(drag.to)];
+      const end = Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]) ? [b[0], a[1]] : [a[0], b[1]];
+      const top = base + roomHeight(sp) - LIFT;
+      out.push({ color: DRAFT, points: [a[0], base + LIFT, a[1], end[0]!, base + LIFT, end[1]!, a[0], top, a[1], end[0]!, top, end[1]!, a[0], base + LIFT, a[1], a[0], top, a[1], end[0]!, base + LIFT, end[1]!, end[0]!, top, end[1]!] });
+    } else if (drag?.what === 'draw' && drag.moved) {
       const [a, b] = [snapped(drag.start), snapped(drag.to)];
       const rect = { x: Math.min(a[0], b[0]), z: Math.min(a[1], b[1]), width: Math.abs(b[0] - a[0]), depth: Math.abs(b[1] - a[1]) };
       out.push(...rectOutline([rect], base, rect.width >= 1 - EPS && rect.depth >= 1 - EPS ? DRAFT : BAD));
@@ -336,6 +374,8 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       // The storey's rooms for tests: « id x z largeur profondeur » (main rectangle).
       view.dataset.roomBoxes = open ? rooms.map(item => `${item.id} ${item.x} ${item.z} ${item.width} ${item.depth}`).join(';') : '';
       view.dataset.roomPillars = open ? (sp?.pillars ?? []).map(item => `${item.id} ${item.x} ${item.z}`).join(';') : '';
+      view.dataset.roomPartitions = open ? (sp?.partitions ?? []).map(item => item.id).join(';') : '';
+      view.dataset.roomStairs = open ? (whole?.stairs ?? []).map(item => `${item.id} ${item.storey ?? 0}`).join(';') : '';
       view.dataset.roomHatches = open ? (whole?.hatches ?? []).map(item => `${item.id} ${item.storey} ${item.x} ${item.z}`).join(';') : '';
     }
     guides();
@@ -344,7 +384,9 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
   for (const button of element.querySelectorAll<HTMLButtonElement>('[data-room-mode]')) button.onclick = () => {
     mode = button.dataset.roomMode as RoomMode;
     say(mode === 'room' ? 'Glissez sur le sol de la vue : le rectangle devient une pièce (au moins 1 m de côté).' : mode === 'pillar' ? 'Cliquez dans une pièce : un pilier s’y pose.'
-      : mode === 'hatch' ? 'Cliquez dans une pièce d’un étage : une trappe s’y pose, elle s’ouvre quand R-01 reste dessus et le laisse tomber dans la pièce du dessous.' : undefined, 'info');
+      : mode === 'hatch' ? 'Cliquez dans une pièce d’un étage : une trappe s’y pose, elle s’ouvre quand R-01 reste dessus et le laisse tomber dans la pièce du dessous.'
+        : mode === 'partition' ? 'Glissez dans une pièce : une cloison droite ; d’un mur au mur d’en face, la pièce est coupée en deux.'
+          : mode === 'stairs' ? 'Cliquez dans une pièce : un escalier y monte vers l’étage du dessus (le plan 2D le tourne et le règle).' : undefined, 'info');
     refresh();
   };
   q<HTMLSelectElement>('[data-room-storey]').onchange = event => {
@@ -383,6 +425,16 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
 
   /** Ends a drag: the change is made once, the room rebuilt (one step of undo). */
   function finish(done: NonNullable<typeof drag>) {
+    if (done.what === 'draw' && mode === 'partition') {
+      const [a, b] = [snapped(done.start), snapped(done.to)];
+      let split = false;
+      if (edit(sp => {
+        const made = addPartition(sp, a, b);
+        if ('plan' in made) split = made.split;
+        return made;
+      })) say(split ? 'Pièce coupée en deux par la cloison.' : 'Cloison posée : elle se règle et se déplace dans le plan 2D.', 'info');
+      return;
+    }
     if (done.what === 'draw') {
       const [a, b] = [done.start, done.to];
       const result = (sp: FloorPlan) => interpretStroke(sp, a, b, { step: step(), reach: 0.3, click: 0.3, opening: 'passage', width: 0.9 });
@@ -451,7 +503,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
         drag = { pointer: event.pointerId, what, y, start: at, to: at, moved: false, ...extra };
         (event.target as HTMLCanvasElement).setPointerCapture?.(event.pointerId);
       };
-      if (mode === 'room' || mode === 'pillar' || mode === 'hatch') {
+      if (mode === 'room' || mode === 'pillar' || mode === 'hatch' || mode === 'partition' || mode === 'stairs') {
         const hit = hitAt(event.clientX, event.clientY);
         if (hit) storey = hit.storey;
         const y = storeyElevation(whole, storey);
@@ -461,6 +513,14 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
           const [x, z] = snapped(at);
           const level = storey;
           if (editWhole(whole => addHatch(whole, level, x, z))) say('Trappe posée : R-01 qui reste 1 s dessus tombe à l’étage du dessous.', 'info');
+          refresh();
+          return true;
+        }
+        if (mode === 'stairs') {
+          const [x, z] = [fixed(snapTo(at[0], step() / 2)), fixed(snapTo(at[1], step() / 2))];
+          const level = storey;
+          const all = whole;
+          if (edit(sp => addStairs(all, level, sp, x, z))) say('Escalier posé : il monte à l’étage du dessus.', 'info');
           refresh();
           return true;
         }

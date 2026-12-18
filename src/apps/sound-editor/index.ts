@@ -768,10 +768,37 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       importInput);
   }
 
+  /**
+   * One sound of the robot or of the system (an `ACTION_SOUNDS` event): its choice and « Écouter ».
+   * Shared by the robot's settings and « Matières » (note 69).
+   */
+  function actionSoundRow(room: Room, key: ActionSound, keyed: <T extends HTMLElement>(control: T, key: string) => T = control => control) {
+    const original = ACTION_SOUNDS[key];
+    const effective = resolvedActionSound(room, key);
+    // A shock of its own (2026-12-17): heard as in the game, a metal knock and the next gag of its tin body.
+    const gag = (key === 'bump' || key === 'landing') && effective === 'thud';
+    const play = keyed(glyphButton('Écouter', 'sound', () => { if (gag) listen('thud', bumpSettings('metal', gagTurn++)); else if (effective) listen(effective); }), `action-play:${key}`);
+    play.disabled = !effective;
+    play.dataset.actionListen = key;
+    const assignment = assignmentField(room, actionLabels[key], original, room.settings?.actionSounds?.[key], replacement => {
+      const latest = editor.document;
+      if (!latest) return;
+      const actionSounds = { ...latest.settings?.actionSounds };
+      if (replacement === undefined) delete actionSounds[key];
+      else actionSounds[key] = replacement;
+      editor.commit({ ...latest, settings: { ...latest.settings, actionSounds: Object.keys(actionSounds).length ? actionSounds : undefined } });
+    });
+    const select = keyed(assignment.querySelector('select')!, `action:${key}`);
+    select.dataset.actionSound = key;
+    return el('div', { className: 'sound-action-setting' }, assignment, play);
+  }
+
   /** « Matières » (A9): the knock and the rolling noise of each material family. */
   let rollStop: ReturnType<typeof setTimeout> | undefined;
   const materials = materialSoundsPane({
     room: () => editor.document,
+    // Note 69: R-01's own noises and the system's, above the materials.
+    actions: (room, keys) => keys.map(key => actionSoundRow(room, key)),
     commit: next => editor.commit(next),
     knock: (family, sound) => {
       if (sound) listen(sound);
@@ -1350,24 +1377,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       if (!active) eventActions.textContent = 'Choisissez une source sur le plan ou dans l’arbre pour régler ses sons.';
       inspector.replaceChildren();
       if (robot) {
-        for (const [event, original] of Object.entries(ACTION_SOUNDS)) {
-          const key = event as ActionSound;
-          const effective = resolvedActionSound(room, key);
-          // A shock of its own (2026-12-17): heard as in the game, a metal knock and the next gag of its tin body.
-          const gag = (key === 'bump' || key === 'landing') && effective === 'thud';
-          const play = keyed(glyphButton('Écouter', 'sound', () => { if (gag) listen('thud', bumpSettings('metal', gagTurn++)); else if (effective) listen(effective); }), `action-play:${key}`);
-          play.disabled = !effective;
-          const assignment = assignmentField(room, actionLabels[key], original, room.settings?.actionSounds?.[key], replacement => {
-            const latest = editor.document;
-            if (!latest) return;
-            const actionSounds = { ...latest.settings?.actionSounds };
-            if (replacement === undefined) delete actionSounds[key];
-            else actionSounds[key] = replacement;
-            editor.commit({ ...latest, settings: { ...latest.settings, actionSounds: Object.keys(actionSounds).length ? actionSounds : undefined } });
-          });
-          keyed(assignment.querySelector('select')!, `action:${key}`);
-          inspector.append(el('div', { className: 'sound-action-setting' }, assignment, play));
-        }
+        for (const event of Object.keys(ACTION_SOUNDS)) inspector.append(actionSoundRow(room, event as ActionSound, keyed));
         // The rolling of its tracks and the knock of what it meets follow the floor and the obstacle.
         const materialsTab = keyed(glyphButton('Roulement et chocs par matière', 'sliders', () => chooseTab(tabs.find(tab => tab.id === 'materials')!, true)), 'robot-materials');
         materialsTab.dataset.robotMaterials = '';
