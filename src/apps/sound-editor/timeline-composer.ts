@@ -3,7 +3,7 @@ import { type Cue, type VariantId } from '../../audio/cues';
 import { SoundPlayer } from '../../audio/sound-player';
 import { zzfxLength, zzfxSamples, ZZFX_RATE } from '../../audio/zzfx';
 import { AUDIO_PROFILES } from '../../content/audio-profiles';
-import { isEngineCue, MAX_PART_REPEAT, MAX_SOUND_HITS, MAX_SOUND_PARTS, soundDependencies, type SoundEdges, type SoundPart } from '../../content/sound-bank';
+import { isEngineCue, MAX_PART_REPEAT, MAX_SOUND_HITS, MAX_SOUND_PARTS, soundBankIssues, soundDependencies, type SoundEdges, type SoundPart } from '../../content/sound-bank';
 import { MAX_SOUND_VARIANTS, type Room } from '../../content/room';
 import { button, el, field } from '../dom';
 import { icon } from '../icons';
@@ -467,8 +467,73 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     ...groups.map(group => el('optgroup', { label: group.label }, ...group.entries.map(entry => el('option', { value: entry.ref }, entry.label)))),
     ...Object.entries(drafts).flatMap(([ref, draft]) => draft ? [el('option', { value: ref }, draft.label)] : []),
   ];
+  let replacing: Clip | undefined;
+  const instruction = el('p', { className: 'hint', role: 'status' });
+  const cancelReplacement = button('Annuler le remplacement', () => endReplacement());
+  function endReplacement(restoreFocus = true) {
+    if (!replacing) return;
+    replacing = undefined;
+    instruction.remove();
+    cancelReplacement.remove();
+    create.hidden = false;
+    catalogueApi.setReplacing(false);
+    warning.textContent = '';
+    if (restoreFocus) settings.querySelector<HTMLButtonElement>('[data-replace-sound]')?.focus();
+  }
+  function canReplace(track: Clip) {
+    if (!editors.get(track)?.changed() && !pendingDrafts.has(track)) return true;
+    warning.textContent = 'Appliquez ou annulez les réglages ZzFX avant de remplacer le son.';
+    return false;
+  }
+  function switchSound(track: Clip, ref: Track['ref']) {
+    const index = tracks.indexOf(track);
+    const room = host.room();
+    if (!room || index < 0 || !canReplace(track)) return false;
+    const library = libraryOf(room);
+    if (!isEngineCue(ref) && !library[ref]) {
+      const recipe = catalogueApi.makeVariant(ref);
+      if (!recipe) return false;
+      library[ref] = recipe;
+    }
+    const candidate = { ...track, ref };
+    const next = tracks.map(other => other === track ? candidate : other);
+    const id: VariantId = key ?? `son-${crypto.randomUUID()}`;
+    const bank: Library = { ...room.settings?.soundLibrary,
+      [id]: { label: name.value, base: replaces.value as Cue, recipe: { pitch: 1, gain: 1 }, parts: next.map(compactPart) } };
+    for (const clip of next) if (!isEngineCue(clip.ref)) bank[clip.ref] = library[clip.ref];
+    const current = { ...room, settings: { ...room.settings, soundLibrary: library } };
+    const length = clipSeconds(current, candidate);
+    const problem = Object.keys(bank).length > MAX_SOUND_VARIANTS ? 'Bibliothèque pleine.'
+      : !isEngineCue(ref) && library[ref]?.parts && (track.trim || track.fadeIn || track.fadeOut)
+        ? 'Annulez la coupe et les fondus avant de choisir une composition.'
+      : tracks.some(other => other !== track && other.lane === track.lane &&
+        clipsOverlap(candidate, length, other, clipSeconds(current, other)))
+        ? 'Chevauchement avec un autre bloc de cette piste.'
+      : soundBankIssues(bank)[0]?.message;
+    if (problem) {
+      warning.textContent = `${problem} Son inchangé.`;
+      return false;
+    }
+    if (!isEngineCue(ref) && !room.settings?.soundLibrary?.[ref]) drafts[ref] = library[ref];
+    stop();
+    editors.delete(track);
+    track.ref = ref;
+    selected = index;
+    activeEmpty = undefined;
+    return true;
+  }
+  function replaceSound(track: Clip, ref: Track['ref']) {
+    const before = track.ref;
+    if (before === ref) { endReplacement(); return; }
+    if (!switchSound(track, ref)) return;
+    logEdit(redo => track.ref === (redo ? before : ref) && switchSound(track, redo ? ref : before));
+    endReplacement();
+    render();
+    lanes.querySelector<HTMLElement>(`[data-timeline-block="${selected}:0"]`)?.focus();
+    warning.textContent = 'Son remplacé. Annuler avec Ctrl+Z.';
+  }
   const catalogueApi = composerCatalogue(groups, {
-    add: ref => { insertCatalogue(ref); },
+    add: ref => { if (replacing) replaceSound(replacing, ref); else insertCatalogue(ref); },
     preview: ref => {
       const recipe = refs.has(ref) ? undefined : catalogueApi.makeVariant(ref);
       if (recipe) void audition(undefined, recipe);
@@ -631,6 +696,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   }
 
   function renderSelection() {
+    endReplacement(false);
     updateDirty();
     const track = tracks[selected];
     repeatFill.disabled = duplicate.disabled = !track;
@@ -663,6 +729,17 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     const variant = !isEngineCue(track.ref) ? libraryOf(host.room())[track.ref] : undefined;
     settings.replaceChildren(el('p', { className: 'compo-selected-name' }, variant?.label ?? refs.get(track.ref) ?? track.ref),
       el('p', { className: 'hint' }, `Piste ${laneNumber(track.lane)} · départ ${fixed(track.delay)}`), field('Départ (s)', delay), field('Hauteur (×)', pitch));
+    const replace = button('Remplacer le son', () => {
+      if (!canReplace(track)) return;
+      replacing = track;
+      work.querySelector<HTMLButtonElement>('[data-cols-toggle="left"][aria-expanded="false"]')?.click();
+      instruction.textContent = `Piste ${laneNumber(track.lane)} · ${fixed(track.delay)} — Cliquez sur un nom pour remplacer le son. ▶ pour écouter.`;
+      create.hidden = true;
+      create.after(instruction, cancelReplacement);
+      catalogueApi.setReplacing(true);
+    });
+    replace.dataset.replaceSound = '';
+    settings.querySelector('.compo-selected-name')?.after(replace);
     if (track.trim || track.fadeIn || track.fadeOut) settings.append(button('Annuler coupe et fondus', () => {
       const restored = { ...track, trim: undefined, fadeIn: undefined, fadeOut: undefined };
       if (overlaps(restored, track)) { collision(); return; }
@@ -736,11 +813,8 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
     sound.onchange = () => {
       const ref = sound.value as Track['ref'];
       if (!track) { insert(ref, id); lanes.querySelector<HTMLElement>(`[data-timeline-sound="${selected}"]`)?.focus(); return; }
-      const replaced = { ...track, ref, trim: undefined, fadeIn: undefined, fadeOut: undefined };
-      if (overlaps(replaced, track)) { sound.value = track.ref; collision(); return; }
-      editors.delete(track); pendingDrafts.delete(track);
-      Object.assign(track, replaced); rememberSound(ref); selected = index; render();
-      lanes.querySelector<HTMLElement>(`[data-timeline-sound="${index}"]`)?.focus();
+      replaceSound(track, ref);
+      sound.value = track.ref;
     };
     const repeat = el('input', { type: 'number', required: true, min: '1', max: String(MAX_PART_REPEAT), step: '1', value: String(track?.repeat ?? 1) });
     repeat.dataset.timelineRepeat = String(index);
@@ -1255,7 +1329,7 @@ export function openTimeline(host: TimelineHost, key?: VariantId) {
   const cancel = (event: Event) => {
     if (event.target !== dialog) return;
     event.preventDefault();
-    requestClose();
+    if (replacing) endReplacement(); else requestClose();
   };
   dialog.addEventListener('cancel', cancel);
   const previousLabel = dialog.getAttribute('aria-label');

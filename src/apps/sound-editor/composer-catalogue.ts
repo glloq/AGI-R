@@ -67,6 +67,7 @@ export function composerCatalogue(
   const result = el('div', { className: 'compo-catalogue-list' });
   const pane = el('section', { className: 'compo-catalogue', ariaLabel: 'Catalogue du compositeur' },
     el('h3', {}, 'Catalogue'), search, el('div', { className: 'compo-catalogue-filters' }, family, recent), result);
+  let replacing = false;
   const expanded = new Set(['Robot', 'ZzFX']);
   const refresh = () => {
     const value = family.value;
@@ -94,7 +95,8 @@ export function composerCatalogue(
     const matches = (label: string, group: string) => terms.every(term => fold(`${label} ${group}`).includes(term));
     const row = ({ ref, label }: { ref: ComposerRef; label: string }) => {
       const insert = button(label, () => actions.add(ref), `Ajouter ${label} sur une piste ou le glisser sur la ligne de temps`);
-      insert.draggable = true;
+      insert.draggable = !replacing;
+      if (replacing) insert.title = `Remplacer le son par ${label}`;
       insert.dataset.compoSound = ref;
       insert.ondragstart = event => {
         if (!event.dataTransfer) return;
@@ -183,6 +185,11 @@ export function composerCatalogue(
   };
   return {
     pane, remember,
+    setReplacing(active: boolean) {
+      replacing = active;
+      refresh();
+      if (active) search.focus();
+    },
     recipe: (ref: ComposerRef) => bank?.get(ref),
     makeVariant: (ref: ComposerRef) => { const entry = bank?.get(ref); return entry && variant(entry); },
   };

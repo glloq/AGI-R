@@ -326,7 +326,8 @@
 .compo-catalogue-list details { margin-top: 6px; }
 .compo-catalogue-list summary, .compo-inspector summary { cursor: pointer; color: var(--muted); font-size: .8rem; }
 .compo-catalogue-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px; margin-top: 4px; }
-.compo-catalogue-row button:first-child { text-align: left; overflow-wrap: anywhere; cursor: grab; }
+.compo-catalogue-row button:first-child { text-align: left; overflow-wrap: anywhere; }
+.compo-catalogue-row button[draggable="true"] { cursor: grab; }
 .compo-selection { margin-bottom: 10px; }
 .compo-selected-name { margin: 0; overflow-wrap: anywhere; }
 .compo-inspector select { min-width: 0; width: 100%; }
