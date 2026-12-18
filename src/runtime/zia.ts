@@ -137,7 +137,7 @@ export class Zia {
     if (step.affection && !who) this.setAffection(this.affection + step.affection);
     // Her lines take the tone of her affection when the message names no mood (ZA-4).
     const tone = who ? this.moodOf(who) : affectionTone(this.affection, this.state.mood);
-    const said = !step.text && step.say ? ziaSays(step.say, step.mood ?? tone, seq, this.replies, step.direction) : undefined;
+    const said = !step.text && step.say ? ziaSays(step.say, step.mood ?? tone, seq, this.replies, step.direction, who) : undefined;
     const mood = step.mood ?? said?.mood;
     if (mood && who) this.state.moods = { ...this.state.moods, [who]: mood };
     else if (mood) this.state.mood = mood;

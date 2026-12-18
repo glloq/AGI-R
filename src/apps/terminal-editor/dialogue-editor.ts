@@ -452,7 +452,7 @@ function renderDialogueSettings(room: Room, dialogue: Dialogue, state: DialogueE
   const starters = dialogueStarters(room, dialogue.id);
   const sends = dialogueLinks({ dialogues: [dialogue] })[0]?.sends ?? [];
   // Lot DG-3: nothing chosen, the inspector plays the dialogue first.
-  box.append(mountDialogueTest(dialogue, room.ziaKeywords).element);
+  box.append(mountDialogueTest(dialogue, room.ziaKeywords, room.ziaReplies).element);
   box.append(
     h('h3', { textContent: `Dialogue « ${dialogue.label} »` }),
     field('Nom', input(dialogue.label, value => value.trim() && commit({ ...dialogue, label: value.trim().slice(0, 40) }, dialogue.id), 'text', 'Nom du dialogue', 'dlg-label')),
