@@ -1074,15 +1074,14 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   /** Those lights as the view builds them, their place and size apart: a moved lamp keeps its look. */
   const lightLooks = (room: Room) => room.entities.filter(lit).map(item => JSON.stringify({ ...item, position: undefined, size: undefined })).join();
   /**
-   * Lighting, battery and level settings are built once per view: those changes need a new edit
-   * view. A lamp or the start that only moved does not (lot BUGS-1, greg 2026-12-16): the view
-   * moves them in place, the camera stays where the author works.
+   * Battery and level settings are built once per view: those changes need a new edit view. A
+   * lamp or the start that moved does not (lot BUGS-1, greg 2026-12-16), nor a lamp added, removed
+   * or set otherwise (lot LAMPES-1): the view changes them in place, the camera stays put.
    */
   function needsRebuild(before: Room, after: Room) {
     return JSON.stringify(before.battery) !== JSON.stringify(after.battery) ||
       // Engine settings are applied live (shadow filter, lamp shadow): no new view for them.
-      JSON.stringify({ ...before.settings, engine: undefined }) !== JSON.stringify({ ...after.settings, engine: undefined }) ||
-      lightLooks(before) !== lightLooks(after);
+      JSON.stringify({ ...before.settings, engine: undefined }) !== JSON.stringify({ ...after.settings, engine: undefined });
   }
 
   /** A new edit view for `next`, the camera kept where it looked. */
@@ -1102,9 +1101,15 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       const capsule = next.entities.find(item => item.mechanism?.type === 'capsule' && item.mechanism.start);
       if (!edit.start(next.spawn, capsule)) return rebuildView(next);
     }
-    const lamps = new Map(previous.entities.filter(lit).map(item => [item.id, JSON.stringify(item)]));
-    const moved = next.entities.filter(item => lit(item) && lamps.get(item.id) !== JSON.stringify(item));
-    if (moved.length && !edit.moveLights(moved)) return rebuildView(next);
+    // Lamps added, removed or set otherwise (lot LAMPES-1, greg 2026-12-18): their lights change in
+    // this view, the Lab is not held by a new one. Only moved (BUGS-1): they follow in place.
+    if (lightLooks(previous) !== lightLooks(next)) {
+      if (!edit.editLights(next)) return rebuildView(next);
+    } else {
+      const lamps = new Map(previous.entities.filter(lit).map(item => [item.id, JSON.stringify(item)]));
+      const moved = next.entities.filter(item => lit(item) && lamps.get(item.id) !== JSON.stringify(item));
+      if (moved.length && !edit.moveLights(moved)) return rebuildView(next);
+    }
     // Room light is applied live: sliders preview without rebuilding the view.
     if (JSON.stringify(previous.lighting) !== JSON.stringify(next.lighting)) edit.lighting(next.lighting);
     if (JSON.stringify(previous.settings?.engine) !== JSON.stringify(next.settings?.engine)) edit.engine(next.settings?.engine);

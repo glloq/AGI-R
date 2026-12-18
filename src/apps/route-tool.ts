@@ -75,8 +75,8 @@ const TOOL_PICTURES: Record<RouteAsset, string> = {
 const g = (body: string) => svg(`<g fill="none" stroke="#c9d1d6" stroke-width="3" stroke-linejoin="round">${body}</g>`);
 /** The pictures of the equipment families and of the tools to come (greyed, « bientôt »). */
 const EQUIPMENT_PICTURES: Record<EquipmentFamily, string> = {
-  // LUMIERE-1b: a ceiling lamp and its light.
-  light: g('<path d="M36 4 V12"/><path d="M24 22 Q36 8 48 22 Z"/><path d="M26 30 L20 40 M36 30 V42 M46 30 L52 40" stroke-opacity=".5"/>'),
+  // LAMPES-1 (greg 2026-12-18): a light bulb, its rays.
+  light: g('<path d="M30 28 A11 11 0 1 1 42 28 L41 32 H31 Z"/><path d="M31 36 H41 M32 40 H40"/><path d="M33 26 L36 20 L39 26" stroke-width="2"/><path d="M17 15 H21 M51 15 H55 M21 4 L24 7 M51 4 L48 7" stroke-opacity=".55"/>'),
   // OUTILS-2: steps going up, a lift cage beside.
   stairs: g('<path d="M6 40 H16 V32 H26 V24 H36 V16 H44"/><rect x="50" y="6" width="16" height="34"/><path d="M58 12 L54 17 H62 Z M58 34 L54 29 H62 Z" fill="#c9d1d6"/>'),
  // AMBIANCES-1: a sound wave.
@@ -626,7 +626,8 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     trapsOpen = false;
     }
     for (const button of side.querySelectorAll<HTMLButtonElement>('[data-route-tool]')) button.setAttribute('aria-pressed', String(active && button.dataset.routeTool === shownAsset));
-    for (const button of side.querySelectorAll<HTMLButtonElement>('[data-route-equipment]')) button.setAttribute('aria-pressed', String(button.dataset.routeEquipment === equipment));
+    // The glowing lines belong to « Lampes » (LAMPES-1): its button stays pressed while they are drawn.
+    for (const button of side.querySelectorAll<HTMLButtonElement>('[data-route-equipment]')) button.setAttribute('aria-pressed', String(button.dataset.routeEquipment === equipment || (button.dataset.routeEquipment === 'light' && active && shownAsset === 'glow')));
     sq<HTMLButtonElement>('[data-route-duct]').setAttribute('aria-pressed', String(ductsOpen));
     sq<HTMLButtonElement>('[data-route-doors]').setAttribute('aria-pressed', String(doorsOpen));
     sq<HTMLButtonElement>('[data-route-rooms]').setAttribute('aria-pressed', String(roomsOpen));

@@ -221,9 +221,14 @@ export class View {
   /** Soft glows round the lit lamps (GR-13): one draw call. */
   private lampGlows: LampGlows;
   /** The glows of the lamps and of the head lamp; those of the indicators are added to them (GR-15). */
-  private readonly baseGlows: readonly GlowLamp[];
+  private baseGlows: readonly GlowLamp[];
+  /** Which rooms of the plan are dark, as the view was built (lot LAMPES-1). */
+  private darkKey = '';
+  /** The programs of lights changed in the editor are being built: the view keeps its picture. */
+  private lightsHeld = false;
+  private lightsRun = 0;
   /** The objects whose indicator glows now, in the order of their glows. */
-  private glowing: readonly object[] = [];
+  private glowing: readonly Parameters<typeof indicatorGlow>[0][] = [];
   /** The visible beam of the head lamp, seen from outside (GR-14): one draw call, loaded when the lamp is first lit. */
   private lampBeam?: LampBeam;
   private beamLoading = false;
@@ -544,6 +549,7 @@ export class View {
     this.animated = animatedEntities(world.room);
     const dark = world.room.floorPlan ? darkRooms(world.room.floorPlan, world.room.entities) : [];
     this.darkPlan = dark.includes(true);
+    this.darkKey = JSON.stringify(dark);
     this.roomMask = new RoomLightMask(world.room.floorPlan, dark, editable, world.room.entities);
     // A plan of several storeys: the storey above the robot is cut away while it is under it (GR-12).
     this.renderer.clippingPlanes = this.roomMask.storeyed && !editable ? [this.storeyCut] : [];
@@ -732,6 +738,8 @@ export class View {
   }
 
   draw(world: World, orbit: Orbit, zoom: number, scale: number, ticks: number, lamp: boolean, look: RobotLook) {
+    // Lamps edited (LAMPES-1): their programs are built first, the last picture stays meanwhile.
+    if (this.lightsHeld) return;
     // Edits since the last frame rebuild the lines once, never more often than frames are drawn.
     if (this.linesDirty) this.buildLines([...this.lineEntities.values()]);
     this.stage(world, orbit, zoom, scale, ticks, lamp, look);
@@ -2023,6 +2031,92 @@ export class View {
     for (const entity of entities) moved = this.roomLights.moveLight(entity) && moved;
     this.invalidateShadows();
     return moved;
+  }
+
+  /**
+   * Editor (lot LAMPES-1, greg 2026-12-18): lamps added, removed or set otherwise (colour, power,
+   * reach, kind, shadow, state at the start). Their lights change in this view, the budget is
+   * shared again and the glows follow: no new view, the Lab is not held. False when the change
+   * needs a new view (a room of the plan becomes dark or lit, a capsule's light).
+   */
+  editLights(room: Pick<World['room'], 'entities' | 'floorPlan'>, ready?: () => void) {
+    if (!this.editable) throw new Error('La vue n’est pas en mode édition.');
+    const dark = room.floorPlan ? darkRooms(room.floorPlan, room.entities) : [];
+    if (JSON.stringify(dark) !== this.darkKey) return false;
+    const counts = this.lightCounts();
+    if (!this.roomLights.sync(room.entities)) return false;
+    // Diagnostics: lamp edits made in this view (no new one).
+    const canvas = this.renderer.domElement;
+    canvas.dataset.lightEdits = String(Number(canvas.dataset.lightEdits ?? 0) + 1);
+    this.applyShadowPlan();
+    this.baseGlows = this.roomLights.glowLamps();
+    this.lampGlows.dispose();
+    this.lampGlows = new LampGlows([...this.baseGlows, ...this.glowing.map(item => indicatorGlow(item))]);
+    this.scene.add(this.lampGlows.mesh);
+    this.invalidateShadows();
+    this.changes++;
+    // Same lights per kind (a colour, a power, a reach, a lamp past the budget): no program changes.
+    if (this.lightCounts() !== counts) this.compileLights(ready);
+    return true;
+  }
+
+  /** The lights the shaders count (kind, shadow): another count builds every lit program again. */
+  private lightCounts() {
+    const counts: Record<string, number> = {};
+    this.scene.traverseVisible(object => {
+      if (!(object as T.Light).isLight) return;
+      const key = `${object.type}${object.castShadow ? '+' : ''}`;
+      counts[key] = (counts[key] ?? 0) + 1;
+    });
+    return JSON.stringify(Object.entries(counts).sort());
+  }
+
+  /**
+   * The programs of the new lights (another count of lamps per kind changes every lit material's
+   * shader) are built while the view keeps its last picture: one object at a time, the page
+   * answering between two (lot LAMPES-1). `ready` asks for the next frame once they are linked.
+   */
+  private compileLights(ready?: () => void) {
+    const run = ++this.lightsRun;
+    this.lightsHeld = true;
+    const before = this.renderer.info.programs?.length ?? 0;
+    const release = () => {
+      if (run !== this.lightsRun) return;
+      this.lightsHeld = false;
+      // Diagnostics: the programs the last lamp edit built.
+      this.renderer.domElement.dataset.lightPrograms = String((this.renderer.info.programs?.length ?? 0) - before);
+      this.changes++;
+      ready?.();
+    };
+    void (async () => {
+      if (this.disposed || this.renderer.getContext().isContextLost()) return;
+      this.camera.updateMatrixWorld();
+      this.roomMask.prepare(this.scene, this.camera, this.lamp, this.led());
+      this.roomLights.prepare(this.scene);
+      if (this.renderer.extensions.has('KHR_parallel_shader_compile')) {
+        await this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
+        return;
+      }
+      const firsts = new Map<string, T.Object3D>();
+      this.scene.traverseVisible(object => {
+        const material = (object as T.Mesh).material as T.Material | T.Material[] | undefined;
+        if (!material || !(object instanceof T.Mesh || object instanceof T.Points || object instanceof T.Line || object instanceof T.Sprite)) return;
+        for (const one of Array.isArray(material) ? material : [material]) {
+          const kind = `${one.uuid}:${(object as T.InstancedMesh).isInstancedMesh ? 'i' : ''}${(object as T.SkinnedMesh).isSkinnedMesh ? 's' : ''}${object.type}`;
+          if (!firsts.has(kind)) firsts.set(kind, object);
+        }
+      });
+      let since = performance.now();
+      for (const object of firsts.values()) {
+        if (run !== this.lightsRun || this.disposed || this.renderer.getContext().isContextLost()) return;
+        const materials = this.renderer.compile(object, this.camera, this.scene);
+        for (const material of materials) (this.renderer.properties.get(material) as { currentProgram?: { getUniforms(): unknown } }).currentProgram?.getUniforms();
+        if (performance.now() - since > BOOT_SLICE_MS) {
+          await new Promise(resolve => setTimeout(resolve, 0));
+          since = performance.now();
+        }
+      }
+    })().finally(release);
   }
 
   /** Replaces the routes of the level (an edit, or their module just loaded): drawn at the next frame. */

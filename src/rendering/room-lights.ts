@@ -53,6 +53,11 @@ interface RoomLight {
   fixed: boolean;
   /** The light of a workshop capsule: dim while it waits closed, full once open (not a signal). */
   readonly capsule?: true;
+  /**
+   * Added or changed in the editor (lot LAMPES-1): the world does not know it yet, its state at
+   * the start is the one of its mechanism (« Allumée au départ »).
+   */
+  readonly own?: true;
   on?: boolean;
   /** Written by an animation: intensity factor, colour, and (Studio preview only) the lit state. */
   factor?: number | undefined;
@@ -89,49 +94,57 @@ export class RoomLights {
         this.addCapsule(scene, entity);
         continue;
       }
-      if (mechanism?.type !== 'light') continue;
-      const color = new T.Color(entity.color);
-      let light: T.PointLight | T.SpotLight;
-      let spot: FixedLight['spot'];
-      const reach = visualRange(mechanism.range);
-      if (mechanism.kind === 'spot') {
-        // Wider than the logical cone and range: their limits fall in the middle of the fade.
-        const angle = visualAngle(mechanism.angle, SPOT_PENUMBRA);
-        const lamp = new T.SpotLight(color, 0, reach, angle, SPOT_PENUMBRA, DECAY);
-        const [dx, dy, dz] = lightDirection(mechanism);
-        lamp.target.position.set(entity.position[0] + dx, entity.position[1] + dy, entity.position[2] + dz);
-        lamp.shadow.bias = -0.0005;
-        lamp.shadow.normalBias = 0.02;
-        lamp.shadow.camera.near = 0.05;
-        scene.add(lamp.target);
-        light = lamp;
-        // The cone as the renderer gives it to its shaders (WebGLLights: coneCos, penumbraCos).
-        spot = { axis: new T.Vector3(dx, dy, dz).normalize(), coneCos: Math.cos(angle), penumbraCos: Math.cos(angle * (1 - SPOT_PENUMBRA)) };
-      } else {
-        const point = new T.PointLight(color, 0, reach, DECAY);
-        // A point light's shadow is a cube (six views): rendered only when something moved.
-        point.shadow.bias = -0.002;
-        point.shadow.normalBias = 0.03;
-        point.shadow.camera.near = 0.05;
-        point.shadow.camera.far = reach;
-        light = point;
-      }
-      // Ceiling panels and bulbs emit just below their housing.
-      const drop = mechanism.style === 'ceiling' || mechanism.style === 'bulb' ? entity.size[1] / 2 + 0.02 : 0;
-      light.position.set(entity.position[0], entity.position[1] - drop, entity.position[2]);
-      light.visible = false;
-      scene.add(light);
-      const room = this.grid ? gridRoom(this.grid, entity.position[0], entity.position[2], entity.position[1]) : 0;
-      // A strip of a duct lights only its duct (RENDU-3): marked for both paths.
-      const duct = DUCT_LIGHT.test(entity.id);
-      light.userData.agiDuctLight = duct;
-      this.lights.push({
-        entity, light, room, fixed: false, still: { position: light.position, color: new T.Color(), range: reach, spot, room: room + (duct ? DUCT_LIGHT_MARK : 0) },
-        intensity: mechanism.intensity * CANDELA_PER_POWER[mechanism.kind],
-        wantsShadow: mechanism.shadows, clue: mechanism.kind === 'spot' && mechanism.shadows,
-        group: `${mechanism.kind}|${mechanism.shadows}`,
-      });
+      const item = this.create(entity);
+      if (item) this.lights.push(item);
     }
+  }
+
+  /** The Three.js light of a lamp entity, added to the scene unseen (the budget shows it). */
+  private create(entity: Entity): RoomLight | undefined {
+    const mechanism = entity.mechanism;
+    if (mechanism?.type !== 'light') return undefined;
+    const scene = this.scene;
+    const color = new T.Color(entity.color);
+    let light: T.PointLight | T.SpotLight;
+    let spot: FixedLight['spot'];
+    const reach = visualRange(mechanism.range);
+    if (mechanism.kind === 'spot') {
+      // Wider than the logical cone and range: their limits fall in the middle of the fade.
+      const angle = visualAngle(mechanism.angle, SPOT_PENUMBRA);
+      const lamp = new T.SpotLight(color, 0, reach, angle, SPOT_PENUMBRA, DECAY);
+      const [dx, dy, dz] = lightDirection(mechanism);
+      lamp.target.position.set(entity.position[0] + dx, entity.position[1] + dy, entity.position[2] + dz);
+      lamp.shadow.bias = -0.0005;
+      lamp.shadow.normalBias = 0.02;
+      lamp.shadow.camera.near = 0.05;
+      scene.add(lamp.target);
+      light = lamp;
+      // The cone as the renderer gives it to its shaders (WebGLLights: coneCos, penumbraCos).
+      spot = { axis: new T.Vector3(dx, dy, dz).normalize(), coneCos: Math.cos(angle), penumbraCos: Math.cos(angle * (1 - SPOT_PENUMBRA)) };
+    } else {
+      const point = new T.PointLight(color, 0, reach, DECAY);
+      // A point light's shadow is a cube (six views): rendered only when something moved.
+      point.shadow.bias = -0.002;
+      point.shadow.normalBias = 0.03;
+      point.shadow.camera.near = 0.05;
+      point.shadow.camera.far = reach;
+      light = point;
+    }
+    // Ceiling panels and bulbs emit just below their housing.
+    const drop = mechanism.style === 'ceiling' || mechanism.style === 'bulb' ? entity.size[1] / 2 + 0.02 : 0;
+    light.position.set(entity.position[0], entity.position[1] - drop, entity.position[2]);
+    light.visible = false;
+    scene.add(light);
+    const room = this.grid ? gridRoom(this.grid, entity.position[0], entity.position[2], entity.position[1]) : 0;
+    // A strip of a duct lights only its duct (RENDU-3): marked for both paths.
+    const duct = DUCT_LIGHT.test(entity.id);
+    light.userData.agiDuctLight = duct;
+    return {
+      entity, light, room, fixed: false, still: { position: light.position, color: new T.Color(), range: reach, spot, room: room + (duct ? DUCT_LIGHT_MARK : 0) },
+      intensity: mechanism.intensity * CANDELA_PER_POWER[mechanism.kind],
+      wantsShadow: mechanism.shadows, clue: mechanism.kind === 'spot' && mechanism.shadows,
+      group: `${mechanism.kind}|${mechanism.shadows}`,
+    };
   }
 
   /**
@@ -162,6 +175,49 @@ export class RoomLights {
     this.followed = undefined;
     this.writeFixed();
     return true;
+  }
+
+  /**
+   * Editor (lot LAMPES-1, greg 2026-12-18): the lamps of the document after an edit (a lamp added,
+   * removed, or set otherwise: colour, power, reach, kind, shadow, state at the start). The lights
+   * that did not change are kept; the others are made again, in document order, without a new
+   * view. The caller applies the budget again. False when a capsule's light is not one of these
+   * lights (the caller then builds a new view).
+   */
+  sync(entities: readonly Entity[]): boolean {
+    const known = new Map(this.lights.map(item => [item.entity.id, item]));
+    const lit = entities.filter(entity => entity.mechanism?.type === 'light' || (entity.mechanism?.type === 'capsule' && entity.mechanism.light));
+    if (lit.some(entity => entity.mechanism?.type === 'capsule' && !known.get(entity.id)?.capsule)) return false;
+    const next: RoomLight[] = [];
+    for (const entity of lit) {
+      const item = known.get(entity.id);
+      if (item?.capsule) {
+        next.push(item);
+        known.delete(entity.id);
+        continue;
+      }
+      if (item && JSON.stringify(item.entity) === JSON.stringify(entity)) {
+        next.push(item);
+        known.delete(entity.id);
+        continue;
+      }
+      const made = this.create(entity);
+      if (!made) continue;
+      next.push({ ...made, own: true });
+    }
+    for (const gone of new Set([...known.values()].filter(item => !next.includes(item)))) this.drop(gone);
+    // Lights replaced: the old one leaves the scene too.
+    for (const item of this.lights) if (!next.includes(item) && item.light.parent) this.drop(item);
+    this.lights.splice(0, this.lights.length, ...next);
+    this.followed = undefined;
+    return true;
+  }
+
+  /** Takes a light out of the scene, its shadow map freed. */
+  private drop(item: RoomLight) {
+    item.light.shadow?.dispose();
+    item.light.removeFromParent();
+    if (item.light instanceof T.SpotLight) item.light.target.removeFromParent();
   }
 
   /**
@@ -269,7 +325,7 @@ export class RoomLights {
         changed = true;
         continue;
       }
-      const on = item.forced ?? (allOn || world.active(item.entity.id));
+      const on = item.forced ?? (allOn || (item.own ? (item.entity.mechanism as { on?: boolean }).on !== false : world.active(item.entity.id)));
       if (on === item.on) continue;
       item.on = on;
       item.light.intensity = on ? item.intensity * (item.factor ?? 1) : 0;

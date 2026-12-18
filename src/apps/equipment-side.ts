@@ -42,8 +42,8 @@ export function mountEquipmentSide(host: EquipmentHost) {
     const items = equipmentOf(room, family);
     element.innerHTML = `
       <p class="route-equipment-help">${spec.help}</p>
-      <section class="route-models"><h4>Modèles</h4><div class="route-presets route-model-tiles" role="group" aria-label="Modèle">${spec.models.map(model =>
-        `<button type="button" draggable="true" data-equipment-model="${model.value}" title="${escape(model.label)} : glisser dans la vue, ou cliquer pour ajouter au centre"><img alt="" width="${PICTURE_SIZE}" height="${PICTURE_SIZE}" draggable="false"${pictures.has(model.value) ? ` src="${pictures.get(model.value)}"` : ''}><span>${escape(model.label)}</span></button>`).join('')}</div></section>${family === 'display' ? `
+      ${[...new Set(spec.models.map(model => model.group ?? 'Modèles'))].map(group => `<section class="route-models"${group === 'Modèles' ? '' : ` data-equipment-group="${escape(group)}"`}><h4>${escape(group)}</h4><div class="route-presets route-model-tiles" role="group" aria-label="${escape(group)}">${spec.models.filter(model => (model.group ?? 'Modèles') === group).map(model =>
+        `<button type="button" draggable="true" data-equipment-model="${model.value}" title="${escape(model.label)} : glisser dans la vue, ou cliquer pour ajouter au centre"><img alt="" width="${PICTURE_SIZE}" height="${PICTURE_SIZE}" draggable="false"${pictures.has(model.value) ? ` src="${pictures.get(model.value)}"` : ''}><span>${escape(model.label)}</span></button>`).join('')}</div></section>`).join('')}${family === 'display' ? `
       <details class="route-posters" data-equipment-posters${postersOpen ? ' open' : ''}><summary>Affiches du jeu</summary><div class="route-poster-grid" role="group" aria-label="Affiches du jeu"></div></details>` : ''}
 ${family === 'light' ? `
       <section class="route-models"><h4>Tracés lumineux</h4><div class="route-presets" role="group" aria-label="Tracés lumineux">

@@ -2245,6 +2245,16 @@ export function startSession(
         wake();
         return true;
       },
+      /** Lamps added, removed or set otherwise (lot LAMPES-1): false when a new view is needed. */
+      editLights(room: Parameters<View['editLights']>[0]) {
+        const done = view.editLights(room, () => {
+          drawnSignature = undefined;
+          wake();
+        });
+        drawnSignature = undefined;
+        wake();
+        return done;
+      },
       /** Lamps (or a capsule's light) moved, nothing else (lot BUGS-1): false when a new view is needed. */
       moveLights(entities: Parameters<View['moveLights']>[0]) {
         const moved = view.moveLights(entities);
