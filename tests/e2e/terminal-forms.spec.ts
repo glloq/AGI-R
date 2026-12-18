@@ -58,7 +58,7 @@ test('page « Terminaux » : commande, condition, effet, scénario et graphe par
   await previewInput.fill('scan');
   await previewInput.press('Enter');
   await expect(dock.locator('[data-term-preview-history]')).toContainText('Balayage lancé.');
-  // « Et faire dans la salle… »: one choice writes the request, Automatiser's reaction, the wait.
+  // « Et faire dans la salle… »: one choice writes the request, Orchestrer's reaction, the wait.
   await response.locator('[data-term-recipe]').selectOption('maint-door|on:in');
   await expect(message).toContainText('Recette ajoutée');
   await expect(response.locator('[data-term-recipe]')).toHaveCount(0);

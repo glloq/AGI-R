@@ -135,7 +135,7 @@ describe('moteur de terminal (simulation légère, démos 1 à 13)', () => {
     expect(s.lines.at(-1)!.text).toBe('Porte : ouverte.');
   });
 
-  it('6 — demande d’ouverture : Automatiser contrôle, ouvre, puis confirme (pas avant)', () => {
+  it('6 — demande d’ouverture : Orchestrer contrôle, ouvre, puis confirme (pas avant)', () => {
     const s = sim();
     s.act({ do: 'connect' });
     s.act({ do: 'type', text: 'login' });
@@ -202,7 +202,7 @@ describe('moteur de terminal (simulation légère, démos 1 à 13)', () => {
     s.act({ do: 'connect' });
     s.act({ do: 'type', text: 'parler' });
     expect(s.engine.view().choices.length).toBe(3);
-    // La console passe à oui (disquette acceptée) : Automatiser active « diag » et prévient le terminal.
+    // La console passe à oui (disquette acceptée) : Orchestrer active « diag » et prévient le terminal.
     s.act({ do: 'signal', entity: 'console-main', value: true });
     s.advance(0.2);
     expect(text(s.lines)).toContain('— Interruption —');
@@ -227,7 +227,7 @@ describe('moteur de terminal (simulation légère, démos 1 à 13)', () => {
 });
 
 describe('dans le monde (runtime réel)', () => {
-  it('6 — commande, demande, porte ouverte par Automatiser, confirmation réelle', () => {
+  it('6 — commande, demande, porte ouverte par Orchestrer, confirmation réelle', () => {
     const world = new World(room());
     const engine = connected(world);
     expect(text(engine.view().lines)).toContain('Bonjour R-01');
@@ -244,8 +244,8 @@ describe('dans le monde (runtime réel)', () => {
     expect(world.terminalFace('console-main')?.face).toBe('complete');
   });
 
-  it('12, 13 — un message d’Automatiser reçu hors connexion ; sauvegarde et restauration de l’état narratif', () => {
-    // One terminal per level (docs/48 § 8): what used to come from a second terminal comes from Automatiser.
+  it('12, 13 — un message d’Orchestrer reçu hors connexion ; sauvegarde et restauration de l’état narratif', () => {
+    // One terminal per level (docs/48 § 8): what used to come from a second terminal comes from Orchestrer.
     const world = new World(room());
     world.events.emit({ kind: 'message', message: 'porte-refusee', source: 'reaction:door-request' });
     for (let i = 0; i < 3; i++) simulateTick(world);
@@ -294,7 +294,7 @@ describe('dans le monde (runtime réel)', () => {
     expect(world.apply({ type: 'terminal', entity: 'console-main', op: 'connect' })).toEqual({ ok: true });
   });
 
-  it('Automatiser lit et range les déclencheurs et actions « terminal »', () => {
+  it('Orchestrer lit et range les déclencheurs et actions « terminal »', () => {
     const base = room();
     const trigger = { on: 'terminal', terminal: 'maintenance', event: 'command', detail: 'open' } as const;
     expect(triggerFamily(trigger)).toBe('terminal');
@@ -409,7 +409,7 @@ describe('bus d’événements', () => {
     expect(bus.journal.some(entry => entry.dropped === 'loop')).toBe(true);
   });
 
-  it('16 — une boucle terminal ↔ Automatiser est coupée par la garde du bus', () => {
+  it('16 — une boucle terminal ↔ Orchestrer est coupée par la garde du bus', () => {
     const looping = structuredClone(room());
     looping.reactions!.push({ id: 'echo', label: 'Écho', when: [{ on: 'message', message: 'ping' }], rerun: 'ignore', do: [{ do: 'send', message: 'pong' }] });
     looping.terminals![0]!.inbound.push({ id: 'pong', on: { on: 'message', message: 'pong' }, strategy: 'silent', priority: 0, dedupe: true, reevaluate: false,

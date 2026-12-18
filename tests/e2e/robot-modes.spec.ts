@@ -13,7 +13,7 @@ test('jeu : trois modes en haut à gauche, M et clic, poutre basse, vue robot br
   await expect(canvas).toHaveAttribute('data-robot-modes', 'compact tall:active humanoid');
   await expect(modes.locator('[data-robot-mode="tall"]')).toHaveAttribute('aria-checked', 'true');
   // The same sprite as the capabilities: three more glyphs.
-  await expect(page.locator('#agir-capability-sprite symbol')).toHaveCount(13);
+  await expect(page.locator('#agir-capability-sprite symbol')).toHaveCount(14);
   const stage = (await page.locator('.stage').boundingBox())!;
   const area = (await modes.boundingBox())!;
   expect(area.x - stage.x).toBeLessThan(40);
@@ -44,6 +44,17 @@ test('jeu : trois modes en haut à gauche, M et clic, poutre basse, vue robot br
   await page.mouse.move(middle.x + middle.width / 2, middle.y + middle.height / 2, { steps: 10 });
   await page.mouse.up();
   await expect.poll(async () => Math.abs(Number(await canvas.getAttribute('data-orbit-yaw')))).toBeLessThan(0.01);
+  // Back within the limits, the head follows the camera again, eased (RB-BETA-11).
+  await page.mouse.down();
+  await page.mouse.move(middle.x + middle.width / 2 + 150, middle.y + middle.height / 2, { steps: 6 });
+  await page.mouse.up();
+  const side = Number(await canvas.getAttribute('data-orbit-yaw'));
+  expect(Math.abs(side)).toBeGreaterThan(0.8);
+  await expect.poll(async () => Math.abs(Number(await canvas.getAttribute('data-head-yaw')) - side)).toBeLessThan(0.05);
+  await page.mouse.down();
+  await page.mouse.move(middle.x + middle.width / 2, middle.y + middle.height / 2, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(async () => Math.abs(Number(await canvas.getAttribute('data-head-yaw')))).toBeLessThan(0.02);
   // A click: compact, the head in the chassis; the canvas keeps the keyboard.
   await modes.locator('[data-robot-mode="compact"]').click();
   await expect(canvas).toHaveAttribute('data-robot-modes', 'compact:active tall humanoid');

@@ -4,7 +4,7 @@ import { openPlayerHistory } from '../src/apps/player-history-store';
 import { complexeRoom } from '../src/content/maps/complexe';
 import { parseHistory } from '../src/content/player-history';
 import { betterStat, DEFAULT_SHOWN_STATS, recordedStats, shownStats, statIds, statText } from '../src/content/play-stats';
-import { stepText, termText } from '../src/content/reaction-words';
+import { stepText, termText, triggerText } from '../src/content/reaction-words';
 import { roomDocumentSchema } from '../src/content/room';
 import { PlayStats, type StatsSource } from '../src/runtime/play-stats';
 import { World } from '../src/runtime/world';
@@ -74,6 +74,21 @@ describe('statistiques de la partie (lot Z-12)', () => {
     const world = new World(complexeRoom());
     world.stats.add('bumps', 5);
     for (let t = 0; t < 90; t++) world.step(0, 0, 1 / 30);
+    expect(world.zia.state.posts.some(post => post.text?.includes('Cinq chocs'))).toBe(true);
+  });
+
+  it('déclencheur « statistique atteint » : dès le passage du seuil, sans horloge (docs/97)', () => {
+    const room = complexeRoom();
+    const chocs = room.reactions!.find(reaction => reaction.id === 'zia-chocs')!;
+    expect(chocs.when).toEqual([{ on: 'stat-reaches', stat: 'bumps', compare: 'at-least', value: 5 }]);
+    expect(triggerText(room, chocs.when[0]!)).toBe('« Chocs contre un mur ou un objet » (partie) vaut au moins 5');
+    const world = new World(room);
+    world.stats.add('bumps', 4);
+    for (let t = 0; t < 3; t++) world.step(0, 0, 1 / 30);
+    expect(world.zia.state.posts.some(post => post.text?.includes('Cinq chocs'))).toBe(false);
+    world.stats.add('bumps', 1);
+    world.step(0, 0, 1 / 30);
+    world.step(0, 0, 1 / 30);
     expect(world.zia.state.posts.some(post => post.text?.includes('Cinq chocs'))).toBe(true);
   });
 

@@ -24,6 +24,7 @@ import { assetCost } from './cost';
 import { pictureCost } from './pictures';
 import { levelObjects, mountWelcome } from './welcome';
 import { copyAsset } from '../../content/mesh-asset-edit';
+import { prefabEntities } from '../../content/assembly-motion';
 import type { KitAssetId } from '../../content/asset-kit';
 import { MESH_TAB_LIMIT, MeshTabs } from './tabs';
 import { threeColumns } from '../panel-columns';
@@ -168,6 +169,8 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     },
     status: text => model.report(text),
     editPiece: node => void editPiece(node),
+    assembly: key => void openPrefab(key),
+    riggedArm: () => void openRiggedArm(),
     pickImage: async () => (await import('./picture-picker')).pickImage(dock),
     chose: view => leftViews.set(model.mode, view),
     confirm: async (title, text, yes) => await ask(dock, { title, text, choices: [{ id: 'yes', label: yes, tone: 'danger' }, { id: 'no', label: 'Annuler' }], focus: 'no' }) === 'yes',
@@ -320,6 +323,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
       }
     },
     entity: entity => void openEntity(entity),
+    assembly: (instance, members) => void openAssembly(instance, members),
     open: id => void openFromLibrary(id),
     browse: section => left.browse(section),
     importGlb: () => fileInput.click(),
@@ -859,11 +863,59 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     });
   }
 
+  /**
+   * Assemblages animés (lot MA-1, greg 2026-12-18): a whole assembly (`members`, from the level or
+   * the catalogue) opens as one new mechanism asset in a tab of its own. Its pieces are editable
+   * copies of their models, what moves a moving part; the level does not change.
+   */
+  async function openAssembly(instance: string, members: readonly Entity[], ref = `assembly:${instance}`) {
+    await setOn(true);
+    if (!on) return;
+    const { assemblyLabel } = await import('../assembly-panel');
+    const name = assemblyLabel(instance);
+    await task(async () => {
+      const [{ assetFromAssembly, assemblyKitAssets }, { loadKitAssets }] = await Promise.all([import('../../rendering/mesh-asset/assembly-source'), import('../../rendering/kit/decor-lots')]);
+      await loadKitAssets(assemblyKitAssets(members));
+      const made = assetFromAssembly(members, name, newAssetId(), nowIso(), ref);
+      return openTab(undefined, () => {
+        model.open(made.asset, false);
+        setMode('assemble');
+        const parts = made.asset.config.parts.length;
+        const moving = parts ? `${parts} pièce(s) mobile(s) (Mouvement › Pièces mobiles : essayer, régler, animer)` : 'aucune pièce ne bouge d’un bloc';
+        return [`Assemblage « ${name} » en mécanisme : ${made.asset.nodes.filter(node => node.kind === 'mesh').length} pièces éditables, ${moving}. Le niveau ne change pas ; « Publier » en fait un modèle du catalogue.`, ...made.notes].join(' ');
+      });
+    });
+  }
+
+  /**
+   * Lot AR-2 (greg 2026-12-18, docs/105): the workshop robot arm in pieces hung on each other, each
+   * joint a moving part with its axis and its angle min/max, in a tab of its own.
+   */
+  async function openRiggedArm() {
+    await setOn(true);
+    if (!on) return;
+    await task(async () => {
+      const { riggedRobotArm } = await import('../../rendering/mesh-asset/robot-arm-rig');
+      const asset = riggedRobotArm(newAssetId(), nowIso());
+      return openTab(undefined, () => {
+        model.open(asset, false);
+        setMode('configure');
+        return `Bras robotisé articulé : ${asset.config.parts.length} liaisons (Mouvement › Pièces mobiles : « Accrochée à », axe, min et max, « Essayer »). « Publier » en fait un modèle ; posé dans le niveau, ses curseurs sont dans Animer.`;
+      });
+    });
+  }
+
+  /** An animated assembly of the catalogue (« Assemblages animés » of the library), as a mechanism. */
+  async function openPrefab(key: string) {
+    await openAssembly(key, prefabEntities(key), `prefab:${key}`);
+  }
+
   return {
     get on() { return on; },
     toggle: () => setOn(!on),
     setOn,
     openEntity,
+    openAssembly,
     model,
     tabs,
     /** Waits for the recovery drafts asked so far (tests). */

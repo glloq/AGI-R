@@ -6,8 +6,9 @@ import { ductEnds, ductMiddle } from '../content/floor-plan-ducts';
 import { interpretPartition, interpretPolygon, interpretStroke, mergeRooms, nextId, type Stroke, placeLamp } from '../content/floor-plan-ops';
 import type { PlanElement } from '../content/floor-plan-element';
 import { PLAN_PRESETS } from '../content/floor-plan-presets';
+import { planFromShell } from '../content/plan-from-shell';
 import { bounds, nextCorner } from '../content/plan-rects';
-import { floorPlanSchema, type Entity, type FloorPlan, type Room } from '../content/room';
+import { floorPlanSchema, MAX_STOREY, type Entity, type FloorPlan, type Room } from '../content/room';
 import { routesOf } from '../content/route-schema';
 import { doorPicker, type DoorPick } from './plan/door-picker';
 import { lampPicker } from './plan/lamp-picker';
@@ -1337,7 +1338,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     corner.setStoreys(indexes.map(index => storeyLabel(whole, index)), {
       titles: indexes.map(index => `Dessiner ${storeyLabel(whole, index)} (${rooms[index]} pièce${rooms[index]! > 1 ? 's' : ''})`),
       empty: new Set(indexes.filter(index => !rooms[index])),
-      canAdd: count < 3,
+      canAdd: count < MAX_STOREY + 1,
     });
     corner.show(storey);
   }
@@ -1362,17 +1363,20 @@ export function mountFloorPlan(host: HTMLElement, actions: {
      * Opens the dialog on the plan of the room being edited, or on a single room; with `focus`
      * (« Modifier dans le plan » from the 3D inspector, PL-12), that element chosen with the Main.
      */
-    open(focus?: PlanElement) {
-      const current = actions.current();
+    open(focus?: PlanElement, start?: { plan: FloorPlan; title: string }) {
+      // `start` (« Modifier ce plan… » of « Nouvelle scène », lot CONSTRUIRE-2): a new plan to shape,
+      // whatever room is being edited.
+      const current = start ? undefined : actions.current();
       const existing = current?.floorPlan;
-      whole = existing ? structuredClone(existing) : singleRoomPlan();
+      // A room without plan: its own shell, not a default room inside it (lot BUGS-1).
+      whole = start ? structuredClone(start.plan) : existing ? structuredClone(existing) : (current && planFromShell(current)) ?? singleRoomPlan();
       storey = 0;
       plan = storeyPlan(whole, 0);
       renderStoreys();
       // The room's lines and tubes over its own plan (docs/55 lot T2), read-only.
       routes = existing ? routesOf(current?.routes) : [];
       objects = existing ? (current?.entities ?? []).filter(item => !item.id.startsWith('plan-')) : [];
-      title.value = current?.title ?? 'Plan d’étage';
+      title.value = start?.title ?? current?.title ?? 'Plan d’étage';
       selection = undefined;
       stroke = undefined;
       refusal = '';

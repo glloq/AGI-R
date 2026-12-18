@@ -6,16 +6,32 @@ import { mountSheets } from './author-sheets';
 import { systemIcons, type LogicIndexHost } from './logic-index';
 import { filterLogic, objectLogic, type LevelLogic, type LogicLine, type LogicSystem } from '../../content/level-logic';
 import { button, el, glyph } from './reaction-dom';
+import { linesGraph } from '../../content/logic-graph';
+import { drawLogicGraph } from './logic-graph-view';
+import { graphConnection } from '../../content/graph-connect';
+import { ABILITY_DRAG } from './abilities-panel';
+import { palette } from '../../content/wiring-palette';
+import { reactionModels } from '../../content/reaction-models';
+import type { Step, Trigger } from '../../content/reactions';
 
 const origin: Record<LogicSystem, string> = {
-  reaction: 'Réaction', rule: 'Lien continu', animation: 'Animation',
-  terminal: 'ZIA', memory: 'Mémoire', message: 'Message', objective: 'Objectif',
+  builtin: 'Intégré', reaction: 'Réaction', rule: 'Lien continu', animation: 'Animation',
+  terminal: 'ZIA', dialogue: 'Dialogue', memory: 'Mémoire', message: 'Message', objective: 'Objectif',
 };
 
 /** A projection of the native lines. The key is scoped to its family, never a new rule ID. */
-export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, commit: (room: Room) => boolean, create: LogicIndexHost['create']) {
+/**
+ * « Graphe » (AUTO-4, docs/97, greg's answer 921): the same filters and sheets as the synthesis,
+ * drawn as one graph: each line and each object it names is a node. `select`: an object's node
+ * selects the object in the view (and its card shows in the right panel).
+ */
+/** `wire`: a « tant que » wire pulled in the graph (AUTO-4c), through the wiring's own rules. */
+export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, commit: (room: Room) => boolean, create: LogicIndexHost['create'], select?: (id: string) => void,
+  wire?: (from: string, to: string, input: string) => void, addBlock?: (block: string) => void, make?: (what: string) => void,
+  montage?: { readonly pick: (id: string) => void; readonly duplicate: (ids: readonly string[]) => void }) {
   const search = el('input', { type: 'search', placeholder: 'Objet, action, signal…', 'aria-label': 'Chercher dans la synthèse' });
-  const result = el('div', { class: 'mixed-lines' });
+  const result = el('div', { class: 'mixed-lines', 'data-logic-graph': '' });
+  let room: Room | undefined;
   const count = el('output', { 'aria-label': 'Résultats affichés' });
   const families = el('div', { class: 'mixed-families', role: 'group', 'aria-label': 'Type de logique' });
   const filters = el('div', { class: 'mixed-filters' }, families);
@@ -23,8 +39,42 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
   const when = button('+ Quand…', { 'data-mixed-create': 'when' }, () => create('when'));
   const command = button('+ Commander', { 'data-mixed-create': 'do' }, () => create('do'));
   const name = el('strong');
-  const context = el('div', { class: 'mixed-context', hidden: '' }, name, related, when, command);
-  root.append(filters, context, result);
+  // AUTO-4e.1 (docs/97): a logic block of the palette, fed by the selection; it is chosen at once,
+  // so it shows as a node of the graph, ready to be pulled to what it commands.
+  const block = el('select', { 'aria-label': 'Ajouter un bloc logique', 'data-mixed-block': '', title: 'Un bloc (ET, OU, minuterie, compteur…) branché à la sortie de l’objet choisi' });
+  block.append(new Option('+ Bloc…', ''));
+  for (const family of palette) {
+    const group = document.createElement('optgroup');
+    group.label = family.label;
+    for (const entry of family.entries) for (const item of entry.blocks) group.append(new Option(item.name, item.id));
+    block.append(group);
+  }
+  block.onchange = () => { const id = block.value; block.value = ''; if (id) addBlock?.(id); };
+  block.hidden = !addBlock;
+  const context = el('div', { class: 'mixed-context', hidden: '' }, name, related, when, command, block);
+  // AUTO-4e.3 (docs/97): what « Réactions » created on its own (memory, state link, puzzle model),
+  // created here; its card opens at the right, the graph kept.
+  const add = el('select', { 'aria-label': 'Créer', 'data-mixed-new': '', title: 'Créer une réaction, une mémoire, un lien d’état ou une énigme toute prête' });
+  add.append(new Option('+ Nouveau…', ''), new Option('Réaction', 'reaction'), new Option('Mémoire', 'memory'), new Option('Lien d’état', 'link'));
+  const models = document.createElement('optgroup');
+  models.label = 'Énigmes toutes prêtes';
+  reactionModels.forEach((model, index) => models.append(new Option(model.label, `model:${index}`)));
+  add.append(models);
+  add.onchange = () => { const what = add.value; add.value = ''; if (what) make?.(what); };
+  add.hidden = !make;
+  families.before(add);
+  // AUTO-4e.6 (docs/97): a montage in the graph. Maj+clic picks several objects (the selection of
+  // the room, as in « Câblage »); they are duplicated with their wires (Ctrl+D) or isolated.
+  let group: readonly string[] = [];
+  let isolated: ReadonlySet<string> | undefined;
+  const groupName = el('strong');
+  const copy = button('Dupliquer avec leurs fils', { 'data-mixed-duplicate': '', title: 'Une copie des objets choisis, reliée comme eux (Ctrl+D)' }, () => montage?.duplicate(group));
+  const isolate = button('Isoler', { 'data-mixed-isolate': '', 'aria-pressed': 'false', title: 'Ne montrer que la logique des objets choisis' }, () => {
+    isolated = isolated ? undefined : new Set(group);
+    draw();
+  });
+  const groupBar = el('div', { class: 'mixed-context mixed-montage', 'data-mixed-montage': '', hidden: '' }, groupName, copy, isolate);
+  root.append(filters, context, groupBar, result);
   const sheets = mountSheets(root, commit, draw);
   sheets.bar.append(search);
   let names: ReadonlyMap<string, string>;
@@ -52,13 +102,42 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     const matching = roles && (role === 'commanded' || role === 'starts' || role === 'read') ? new Set(roles[role]) : undefined;
     const sections = filterLogic(current, { names, words: search.value, object: role === 'all' ? selected : undefined });
     const lines = sections.filter(section => !family || section.system === family).flatMap(section => section.lines)
-      .filter(line => (!matching || matching.has(line)) && sheets.includes(line) && scope.includes(line));
+      .filter(line => (!matching || matching.has(line)) && sheets.includes(line) && scope.includes(line))
+      .filter(line => !isolated || [...line.objects.keys()].some(id => isolated!.has(id)));
+    groupBar.hidden = group.length < 2 && !isolated;
+    groupName.textContent = isolated ? `Montage isolé · ${isolated.size} objets` : `${group.length} objets choisis`;
+    isolate.textContent = isolated ? 'Tout montrer' : 'Isoler';
+    isolate.setAttribute('aria-pressed', String(!!isolated));
+    copy.hidden = group.length < 2;
     reset.hidden = !family && !role && !scope.active() && !search.value;
     count.textContent = lines.length + ' / ' + current.total;
-    result.replaceChildren(...lines.map(buttonFor));
-    if (!lines.length) result.append(el('p', { text: !current.total ? 'Aucune logique. Sélectionnez un mécanisme dans la scène ou ouvrez Réactions.'
+    const byId = new Map(lines.map(line => [line.system + ':' + line.key, line]));
+    const builtins = current.sections.find(section => section.system === 'builtin')?.lines ?? [];
+    const graph = linesGraph(room ?? { entities: [] }, lines, builtins, [...new Set([...(selected ? [selected] : []), ...group])]);
+    // The keyboard stays on its node when the graph is drawn again (a selection, an edit).
+    const focused = result.contains(document.activeElement) ? (document.activeElement as HTMLElement).closest<HTMLElement>('[data-graph-node]')?.dataset.graphNode : undefined;
+    drawLogicGraph(result, graph, id => {
+      const line = byId.get(id);
+      if (line && line.system !== 'builtin') return buttonFor(line);
+      const node = graph.nodes.find(item => item.id === id)!;
+      const box = button('', { 'data-graph-object': node.entity ?? '', ...(line ? { 'data-mixed-line': id } : {}), title: 'Choisir l’objet dans la vue (Maj+clic : en choisir plusieurs)' }, () => node.entity && select?.(node.entity));
+      box.addEventListener('click', event => {
+        if (!event.shiftKey || !node.entity || !montage) return;
+        event.stopImmediatePropagation();
+        montage.pick(node.entity);
+      }, { capture: true });
+      if (node.entity && group.includes(node.entity)) box.dataset.picked = '';
+      box.append(el('small', { text: 'Objet' + (node.builtin.length ? ' · ' + node.detail : '') }), el('strong', { text: node.label }),
+        ...node.builtin.map(text => el('span', { class: 'logic-node-builtin', text })));
+      // AUTO-4c: its output, to pull a wire or a reaction to another object of the graph.
+      const item = node.entity ? room?.entities.find(entity => entity.id === node.entity) : undefined;
+      if (item?.mechanism && wire) box.append(el('span', { class: 'logic-port', 'data-graph-port': item.id, title: 'Tirer vers un autre objet : « tant que » (fil) ou « quand » (réaction)' }));
+      return box;
+    }, selected ? 'object:' + selected : undefined);
+    if (!lines.length) result.replaceChildren(el('p', { text: !current.total ? 'Aucune logique. Sélectionnez un mécanisme dans la scène ou ouvrez Réactions.'
       : reset.hidden ? 'Feuille vide. Utilisez Modifier pour ajouter des réactions ou des liens.' : 'Aucun résultat. Effacez les filtres pour élargir la recherche.' }));
     root.scrollTop = 0;
+    if (focused) result.querySelector<HTMLElement>(`[data-graph-node="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
   }
   function buttonFor(line: LogicLine) {
     const card = button('', { 'data-mixed-line': line.system + ':' + line.key }, () => open(line));
@@ -76,16 +155,160 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     }
     return card;
   }
+  // AUTO-4d (docs/97): a capacity of the left panel dropped on the graph: its reaction, card at the right.
+  result.addEventListener('dragover', event => {
+    if (!event.dataTransfer?.types.includes(ABILITY_DRAG)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+    result.setAttribute('data-drop', '');
+  });
+  result.addEventListener('dragleave', event => { if (!result.contains(event.relatedTarget as Node)) result.removeAttribute('data-drop'); });
+  result.addEventListener('drop', event => {
+    result.removeAttribute('data-drop');
+    const data = event.dataTransfer?.getData(ABILITY_DRAG);
+    if (!data) return;
+    event.preventDefault();
+    const { mode, chosen } = JSON.parse(data) as { mode: 'when' | 'do'; chosen: { when?: Trigger; step?: Step } };
+    create(mode, chosen);
+  });
+  // AUTO-4c (docs/97): pull from an object's port to another object, then choose the link.
+  let menu: HTMLElement | undefined;
+  const closeMenu = () => { menu?.remove(); menu = undefined; };
+  result.addEventListener('pointerdown', event => {
+    const port = (event.target as HTMLElement).closest<HTMLElement>('[data-graph-port]');
+    const plane = result.querySelector<HTMLElement>('.logic-graph');
+    const svg = plane?.querySelector('svg');
+    if (!port || !plane || !svg || event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    closeMenu();
+    const from = port.dataset.graphPort!;
+    const origin = plane.getBoundingClientRect();
+    const start = port.getBoundingClientRect();
+    const x1 = start.left + start.width / 2 - origin.left, y1 = start.top + start.height / 2 - origin.top;
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    line.setAttribute('data-kind', 'pull');
+    svg.append(line);
+    const move = (at: PointerEvent) => {
+      const x2 = at.clientX - origin.left, y2 = at.clientY - origin.top;
+      line.setAttribute('d', `M${x1} ${y1} C${x1 + 50} ${y1},${x2 - 50} ${y2},${x2} ${y2}`);
+    };
+    const up = (at: PointerEvent) => {
+      window.removeEventListener('pointermove', move);
+      line.remove();
+      // Onto an object of the graph, or of the tree at the left (objects no line names yet).
+      const under = document.elementFromPoint(at.clientX, at.clientY);
+      const target = under?.closest<HTMLElement>('[data-graph-object]')?.dataset.graphObject ?? under?.closest<HTMLElement>('[data-tree-item]')?.dataset.treeItem;
+      const inside = at.clientX >= origin.left && at.clientX <= origin.right && at.clientY >= origin.top && at.clientY <= origin.bottom;
+      if (target && target !== from) offer(from, target, inside ? at.clientX - origin.left : x1 + 12, inside ? at.clientY - origin.top : y1, plane);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up, { once: true });
+  });
+  function offer(from: string, to: string, x: number, y: number, plane: HTMLElement) {
+    if (!room) return;
+    const name = (id: string) => room!.entities.find(item => item.id === id)?.label ?? id;
+    const made = graphConnection(room, from, to);
+    menu = el('div', { class: 'logic-connect', role: 'menu', 'aria-label': `Relier « ${name(from)} » à « ${name(to)} »`, 'data-graph-connect': `${from}>${to}` });
+    menu.style.left = x + 'px';
+    menu.style.top = y + 'px';
+    menu.append(el('strong', { text: `« ${name(from)} » → « ${name(to)} »` }));
+    for (const item of made.wires.slice(0, 4)) {
+      menu.append(button(`Tant que « ${name(from)} » est actif : ${item.label}`, { role: 'menuitem', 'data-connect-wire': item.input,
+        title: 'Un fil du câblage : l’état suit la source en continu' }, () => { closeMenu(); wire?.(from, to, item.input); }));
+    }
+    if (!made.wires.length && made.refused) menu.append(el('em', { text: `Pas de fil : ${made.refused}` }));
+    if (made.when && made.does) {
+      const when = made.when, does = made.does;
+      menu.append(button(`Quand « ${name(from)} » ${when.label} : ${does.label} « ${name(to)} »`, { role: 'menuitem', 'data-connect-reaction': '',
+        title: 'Une réaction, à régler ensuite dans sa fiche à droite' }, () => { closeMenu(); create('when', { when: when.make(), step: does.make() }); }));
+    }
+    menu.append(button('Annuler', { 'data-connect-cancel': '' }, closeMenu));
+    menu.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); closeMenu(); } });
+    plane.append(menu);
+    menu.querySelector<HTMLButtonElement>('button')?.focus();
+  }
+  // AUTO-4e.4 (docs/97): the graph by the keyboard. Arrows go from node to node (← → by column,
+  // ↑ ↓ in the column), L on an object starts a wire (then arrows and Entrée or L on the target),
+  // F2 opens what the node is, its name ready to type.
+  let pulling: string | undefined;
+  const nodes = () => [...result.querySelectorAll<HTMLElement>('[data-graph-node]')];
+  const placeOf = (node: HTMLElement) => ({ x: parseFloat(node.style.left) || 0, y: parseFloat(node.style.top) || 0 });
+  function step(from: HTMLElement, key: string) {
+    const at = placeOf(from);
+    const others = nodes().filter(node => node !== from).map(node => ({ node, ...placeOf(node) }));
+    const pick = (list: typeof others, score: (item: typeof others[number]) => number) => list.sort((a, b) => score(a) - score(b))[0]?.node;
+    if (key === 'ArrowDown') return pick(others.filter(item => item.x === at.x && item.y > at.y), item => item.y);
+    if (key === 'ArrowUp') return pick(others.filter(item => item.x === at.x && item.y < at.y), item => -item.y);
+    const side = others.filter(item => key === 'ArrowRight' ? item.x > at.x : item.x < at.x);
+    const column = pick(side, item => Math.abs(item.x - at.x));
+    if (!column) return undefined;
+    const x = placeOf(column).x;
+    return pick(side.filter(item => item.x === x), item => Math.abs(item.y - at.y));
+  }
+  function stopPulling() {
+    if (!pulling) return;
+    result.querySelector(`[data-graph-object="${CSS.escape(pulling)}"]`)?.removeAttribute('data-pulling');
+    pulling = undefined;
+  }
+  result.addEventListener('keydown', event => {
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'd' && group.length && montage) {
+      event.preventDefault();
+      event.stopPropagation();
+      montage.duplicate(group);
+      return;
+    }
+    const node = (event.target as HTMLElement).closest<HTMLElement>('[data-graph-node]');
+    if (!node || event.ctrlKey || event.metaKey || event.altKey) return;
+    const object = node.dataset.graphObject;
+    if (event.key.startsWith('Arrow')) {
+      const next = step(node, event.key);
+      event.preventDefault();
+      event.stopPropagation();
+      next?.focus();
+      next?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      return;
+    }
+    const plane = result.querySelector<HTMLElement>('.logic-graph');
+    if (pulling && plane && object && (event.key === 'Enter' || event.key.toLowerCase() === 'l') && object !== pulling) {
+      event.preventDefault();
+      event.stopPropagation();
+      const from = pulling;
+      stopPulling();
+      const at = placeOf(node);
+      offer(from, object, at.x + 12, at.y + 24, plane);
+      return;
+    }
+    if (event.key === 'Escape' && pulling) { event.preventDefault(); event.stopPropagation(); stopPulling(); return; }
+    if (event.key.toLowerCase() === 'l' && object && node.querySelector('[data-graph-port]')) {
+      event.preventDefault();
+      event.stopPropagation();
+      stopPulling();
+      pulling = object;
+      node.setAttribute('data-pulling', '');
+      return;
+    }
+    if (event.key === 'F2') {
+      event.preventDefault();
+      event.stopPropagation();
+      if (object) { select?.(object); return; }
+      node.click();
+      requestAnimationFrame(() => document.querySelector<HTMLElement>('.auto-reaction-slot:not([hidden]) [data-rx-jump="label"], .auto-reaction-slot:not([hidden]) input')?.focus());
+    }
+  });
   search.oninput = related.onchange = draw;
   return {
     search,
-    fill(room: Room, logic: LevelLogic, id?: string) {
+    fill(next: Room, logic: LevelLogic, id?: string, picked: readonly string[] = []) {
+      room = next;
       const changed = current !== logic;
-      if (!changed && selected === id) return;
-      const wasFiltered = !!related.value;
+      const nextGroup = picked.length > 1 ? picked : [];
+      const regroup = nextGroup.join(' ') !== group.join(' ');
+      group = nextGroup;
+      if (!changed && selected === id && !regroup) return;
       selected = id;
       current = logic;
-      const entity = id && room.entities.find(item => item.id === id);
+      const entity = id && next.entities.find(item => item.id === id);
       context.hidden = !entity;
       roles = entity ? objectLogic(logic, entity.id) : undefined;
       if (entity && roles) {
@@ -96,16 +319,17 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
           new Option('Il déclenche · ' + roles.starts.length, 'starts'),
           new Option('Le lisent · ' + roles.read.length, 'read'));
         related.value = previous;
-        const { starts: trigger, commands } = reactionShortcuts(room, entity);
+        const { starts: trigger, commands } = reactionShortcuts(next, entity);
         when.hidden = !trigger;
         if (trigger) when.textContent = '+ Quand il ' + trigger.label + '…';
         command.hidden = !commands;
       } else related.value = '';
       if (changed) {
-        names = objectNames(logic, room);
-        scope.fill(room, logic);
-        sheets.fill(room, logic);
-      } else if (wasFiltered) draw();
+        names = objectNames(logic, next);
+        scope.fill(next, logic);
+        sheets.fill(next, logic);
+      } else draw();
+
     },
   };
 }

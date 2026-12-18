@@ -1,3 +1,6 @@
+import { mountLoadList } from './load-list';
+import { watchModalCrosses } from './modal-cross';
+import { mountLabStatusBar } from './lab-status-bar';
 import type { GraphicsProfile } from '../core/profile-advisor';
 import { viewAids } from './view-aids-pref';
 import { editPivotShown } from './edit-pivot-pref';
@@ -25,6 +28,8 @@ import type { Room } from '../content/room';
 import type { ModelManifest } from '../content/model-manifest';
 import type { RoomModel } from '../rendering/glb';
 import type { EditLight } from '../rendering/view';
+import { surfacePreviewSuffix } from '../rendering/surfaces/surface-preview';
+import { mountOutdatedNotice, tellMissingChunk } from './lab-outdated';
 
 /** The ateliers a link can open (`atelier=<nom>`), by the button that opens each. */
 const ATELIERS = {
@@ -45,6 +50,10 @@ export function mount(host: HTMLElement) {
   let currentStation = requested.station ?? (initial.stations?.some(item => item.key === params('station')) ? params('station')! : undefined);
   // File tools live in the header's « Charger » and « Exporter » dialogs, beside the file opened.
   const stage = studioLayout(host, initial.label, sandboxEditorMarkup, { assets: texturesMarkup + modelsMarkup, export: studioKitMarkup });
+  // The thin bar along the bottom of the Lab: notices, help under the pointer, version (lot LAB-1).
+  mountLabStatusBar(host);
+  // A red cross in the corner of every Lab window, beside its « Fermer » (lot LAB-1).
+  watchModalCrosses(document.body);
   const profile = host.querySelector<HTMLSelectElement>('[data-profile]')!;
   // The author's own profile choice is kept by the browser (docs/engine/21). The Lab never
   // chooses a profile for the author: it shows « Normal » until told otherwise.
@@ -64,6 +73,8 @@ export function mount(host: HTMLElement) {
   let sceneUrl = location.href;
   // A short sorted choice (demonstration levels, technical demos); a scene opened by its link is added.
   fillGroupedOptions(scene, labShowcase());
+  // « Charger » condensed (lot OUTILS-2): the levels as a list, one click opens one.
+  mountLoadList(host.querySelector<HTMLDialogElement>('[data-load]')!, scene);
   const showScene = (key: string) => {
     ensureSceneOption(scene, findLabScene(key));
     scene.value = key;
@@ -114,12 +125,14 @@ export function mount(host: HTMLElement) {
     export: room => exportLevel(room, `${room.id}.json`, `Niveau « ${room.title} » exporté`),
   });
   host.querySelector<HTMLElement>('[data-open-load]')!.addEventListener('click', () => void recovery.refresh());
+  // A new version published while the Lab is open: its ateliers not loaded yet say so (lab-outdated.ts).
+  const stopOutdated = mountOutdatedNotice(host.querySelector<HTMLElement>('[data-studio]') ?? host, () => recovery.flush());
   edit.onclick = async () => {
     if (!active) return;
     edit.disabled = true;
     try {
       await writeStudioDraft({ json: JSON.stringify(editing?.editor.document ?? session.world.room, null, 2) });
-      if (mounted) location.assign('./?page=atelier&resume=1&from=studio');
+      if (mounted) location.assign('./?page=atelier&resume=1&from=studio' + surfacePreviewSuffix(location.search));
     } catch (error) {
       editStatus.textContent = error instanceof Error ? error.message : 'Impossible d’ouvrir la scène dans Studio.';
       edit.disabled = false;
@@ -140,7 +153,7 @@ export function mount(host: HTMLElement) {
     title.textContent = station?.label ?? selected.label;
     guide.textContent = station?.guide ?? selected.guide;
     showToast(station?.guide ?? selected.guide);
-    sceneUrl = `./?page=sandbox&scene=${station?.key ?? selected.key}`;
+    sceneUrl = `./?page=sandbox&scene=${station?.key ?? selected.key}` + surfacePreviewSuffix(location.search);
   }
 
   profile.onchange = () => {
@@ -290,6 +303,11 @@ export function mount(host: HTMLElement) {
       tools.editor.onChange(() => resources?.refresh());
       if (!mounted) tools.dispose();
       return tools;
+    }).catch((error: unknown) => {
+      // A failed load is not kept: the next « Éditer » tries again (lab-outdated.ts).
+      editingLoad = undefined;
+      tellMissingChunk(error);
+      throw error;
     });
     return editingLoad;
   }
@@ -635,6 +653,7 @@ export function mount(host: HTMLElement) {
     textures.dispose();
     modelPanel.dispose();
     recovery.dispose();
+    stopOutdated();
     resources?.dispose();
     editing?.dispose();
     if (active) session.dispose();

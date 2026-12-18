@@ -11,6 +11,8 @@ test('Meshs : Symétrie X en Modélisation — déplacer ou extruder la face dro
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   const size = page.locator('[data-mesh-fact="size"]');
   const width = async () => Number((await size.textContent())!.split('×')[0]!.trim());
+  // The box's size shows a moment after the double-click: read it once it is there (0 before).
+  await expect.poll(width).toBeGreaterThan(0);
   const start = await width();
   await page.locator('[data-mesh-mode="model"]').click();
   const view = page.locator('[data-mesh-view]');

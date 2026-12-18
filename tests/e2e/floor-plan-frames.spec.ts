@@ -1,7 +1,7 @@
 // Encadrements des ouvertures (GR-8, docs/61 § 7 et docs/57) : une ouverture posée avec l'outil
 // reçoit l'encadrement de son type ; « Encadrement » dans sa barre le change ou le retire.
 import { expect, test, type Page } from '@playwright/test';
-import { fixtureRoom, openTestRoom } from './helpers';
+import { openTestRoom, shelllessRoom } from './helpers';
 
 async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
@@ -16,7 +16,7 @@ async function downloadRoom(page: Page) {
 test('plan : une porte posée a un encadrement, choisi en bois dans sa barre', async ({ page }) => {
   test.setTimeout(process.env.CI ? 120_000 : 60_000);
   // One room of 6 × 5 m (x −3..3, z −2.5..2.5).
-  await openTestRoom(page, fixtureRoom('salles/lampe'), { edit: true });
+  await openTestRoom(page, shelllessRoom('salles/lampe'), { edit: true });
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
   const plan = dialog.locator('canvas[data-plan-canvas]');

@@ -6,11 +6,13 @@ import { MINI_GAME_RULES } from '../content/mini-game-rules';
 import { notesSuccess, rewardable, rewardsOf, rewardTargets, successMemory, withReward, withSuccessNote } from '../content/puzzle-rewards';
 import { consoleFaces, faceIds, type FaceId } from '../content/console-faces';
 import { surfacePresetPicker } from './surface-preset-picker';
+import type { Face } from '../content/surface-materials';
 import { ceilingLightsPanel } from './ceiling-lights-panel';
 import { isZiaScreenModel, ziaColours, ziaTints, ziaTintWords } from '../content/zia-screens';
+import { aiCast, aiCastIds, castOf } from '../content/ai-cast';
 import { DEFAULT_SCORE_LINES, SCORE_ROWS, SCORE_WHEN_WORDS, scoreLineIds, scoreLineLabel, scoreWhen, type ScoreLineId, type ScoreSettings } from '../content/score-board';
 import { DEFAULT_SCORE_TITLE } from '../runtime/zia-screen';
-import type { Entity, Mechanism, Room } from '../content/room';
+import type { Entity, FloorPlan, Mechanism, Room } from '../content/room';
 import { roomSize } from '../content/room-edit';
 import { artworkIds, artworkNames, type artworkIds as ArtworkIds } from '../content/surface-materials';
 import { inspectorProfile, mechanismNames } from '../content/inspector-profile';
@@ -23,6 +25,9 @@ import { addDetent, facingChoices, makeTravel, mechanismFields, mechanismHints, 
 import type { mountSandboxEditor } from './sandbox-editor';
 import { capabilityIds, capabilityLabels, type CapabilityId } from '../content/level-settings';
 import { el, field } from './dom';
+import { AMBIENCE_LABELS, isAmbiencePoint } from '../content/pieces';
+import { MAX_SOUND_REACH, MIN_SOUND_REACH } from '../content/sound-cues';
+import { SOUND_LOOPS, type SoundLoopKind } from '../content/sound-loops';
 import { levelIssues } from '../content/level-checks';
 import type { LevelTab } from './level-dialog';
 import { robotSettings } from './robot-settings';
@@ -35,7 +40,8 @@ const ROOM_MECHANISMS_OPEN = 24;
 let miniAdvancedOpen = false;
 import { cameraDiagrams } from './camera-panel';
 import { PUSH_SPEED, PUSH_STEP, PUSH_STEP_RANGE, PushBlocks } from '../runtime/push-blocks';
-import { applyFloorPlan, applyRoomTheme, editLamp, LAMP_LOOK_SPECS, leadsNowhere, planLamps, restyleDoor, roomHeight, roomRaise, ROOM_RAISES, withRoomHeight, withRoomRaise, type LampLook } from '../content/floor-plan';
+import { FRAME_STYLES } from '../content/opening-frame';
+import { applyFloorPlan, applyRoomTheme, editLamp, LAMP_LOOK_SPECS, leadsNowhere, OPENING_DEFAULTS, planLamps, restyleDoor, type DoorFrame, roomHeight, roomRaise, ROOM_RAISES, withRoomHeight, withRoomRaise, type LampLook } from '../content/floor-plan';
 import { PILLAR_LOOKS, ROOM_THEMES, type PillarShape, type RoomTheme } from '../content/floor-plan-data';
 import { clampDuctHeight, DUCT_ELEVATIONS, DUCT_FIT_TEXT, DUCT_HEIGHTS, DUCT_LOOKS, ductClimbs, ductElevation, ductFit, ductLevels, ductHeight, ductLook, type DuctLook } from '../content/floor-plan-ducts';
 import { planElementLabel, planElementOf, type PlanElement } from '../content/floor-plan-element';
@@ -45,6 +51,26 @@ import { doorPicker } from './plan/door-picker';
 import { formSection } from './form-panel';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
+type FloorPlanRoom = NonNullable<Room['floorPlan']>['rooms'][number];
+type SurfaceSide = 'floor' | 'walls' | 'ceiling';
+
+/** Outward direction of a face of a box on the ground plane (x, z); top and bottom: none. */
+const FACE_GROUND: Partial<Record<Face, readonly [number, number]>> = { east: [1, 0], west: [-1, 0], south: [0, 1], north: [0, -1] };
+
+/**
+ * The room a clicked face of the plan looks into (greg, q. 891): for a wall between two rooms, the
+ * one on the side of the face (the other one as `other`); `flip` shows the other side. A face
+ * clicked on top or none: the first room of the wall.
+ */
+export function aimedRoom(plan: NonNullable<Room['floorPlan']>, ids: readonly string[], entity: Pick<Entity, 'position'>, face: Face | undefined, flip = false) {
+  const found = ids.map(id => plan.rooms.find(room => room.id === id)).filter((room): room is FloorPlanRoom => room !== undefined);
+  if (!found.length) return undefined;
+  const ground = face ? FACE_GROUND[face] : undefined;
+  const facing = (room: FloorPlanRoom) => ground ? (room.x + room.width / 2 - entity.position[0]) * ground[0] + (room.z + room.depth / 2 - entity.position[2]) * ground[1] : 0;
+  const ordered = [...found].sort((a, b) => facing(b) - facing(a));
+  if (flip && ordered.length > 1) ordered.reverse();
+  return { room: ordered[0]!, other: ordered[1] };
+}
 type Artwork = (typeof ArtworkIds)[number];
 
 /**
@@ -57,9 +83,21 @@ type Artwork = (typeof ArtworkIds)[number];
  * `openLevel`: opens « Réglages niveau » (every setting of the level, docs/33).
  * `openTerminal`: opens the page « ZIA » on an object — its program, or the creation panel on it (docs/48, U1).
  */
+/** The opening of the plan a generated part belongs to (its leaf, frame, lintel, sill, steps or zone). */
+export function planDoorOf(plan: Pick<FloorPlan, 'doors'>, id: string) {
+  const match = /^plan-(door|leaf|frame|lintel|sill|zone|step)-(.+)$/.exec(id);
+  if (!match) return undefined;
+  // A step ends with its side (« plan-step-<door>-1 »); every other part with the door's id.
+  return match[1] === 'step' ? plan.doors.find(item => match[2]!.startsWith(`${item.id}-`)) : plan.doors.find(item => item.id === match[2]);
+}
+
 export function mountObjectPanel(container: HTMLElement, editor: Editor, actions: { openPlan?: (focus?: PlanElement) => void; planSlot?: HTMLElement; openLevel?: (tab?: LevelTab) => void; openTerminal?: (entity: string) => void; arm?: (tool: 'aim' | 'spawn') => void; reading?: HTMLElement; addStation?: () => void; animate?: (clip?: string) => void } = {}) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let shown = '';
+  /** The tab over a wall, floor or ceiling (q. 891), kept from one choice to the next. */
+  let surfaceTab: 'face' | 'room' = 'face';
+  /** The wall whose other side is shown in « Face visée ». */
+  let flipped: string | undefined;
 
 
   /** A slider's change waiting to be recorded (one undo step per gesture, not per pixel). */
@@ -159,7 +197,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   }
 
   function lightSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'light' }>) {
-    const section = el('section', {}, el('h3', {}, 'Éclairage'), el('p', { className: 'hint' }, 'Aperçu immédiat dans la vue. Un spot à ombre est fonctionnel (un par salle, actif dans tous les profils) ; une lampe ponctuelle à ombre dépend du budget du profil. Toutes les lumières : bouton « Éclairage ».'));
+    const section = el('section', {}, el('h3', {}, 'Éclairage'), el('p', { className: 'hint' }, 'Aperçu immédiat dans la vue. Un spot à ombre est fonctionnel (un par salle, actif dans tous les profils) ; une lampe ponctuelle à ombre dépend du budget du profil. Toutes les lampes : Outils › Architecture › Lampes.'));
     const looks = lampLookPicker(entity, mechanism);
     if (looks) section.append(looks);
     const slider = (label: string, min: number, max: number, step: number, value: number, unit: (v: number) => string, change: (v: number) => Entity) => {
@@ -417,6 +455,31 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     // Lot EC-1: showing her face, the screen is hers; otherwise she may still come on it.
     if (!forced) section.append(checkbox('ZIA peut s’afficher sur cet écran', zia !== undefined, on => set(on ? {} : undefined)));
     if (zia) {
+      // Lot IA-1 (docs/96): which AI of the cast this screen shows.
+      const who = castOf(zia);
+      const cast = el('div', { className: 'zia-tints zia-cast', role: 'group' });
+      cast.setAttribute('aria-label', 'Qui s’affiche sur cet écran');
+      for (const id of aiCastIds) {
+        const member = aiCast[id];
+        const button = el('button', { type: 'button', title: `${member.name} (${member.colour}) · ${member.role}` }, el('span', { className: 'zia-tint' }), member.name);
+        button.dataset.ziaWho = id;
+        (button.firstElementChild as HTMLElement).style.cssText = `background:${member.background};border:2px solid ${member.ink}`;
+        button.setAttribute('aria-pressed', String(who === id));
+        button.onclick = () => {
+          if (id === who) return;
+          update(entity.id, item => {
+            const { who: _who, ...kept } = { tint: 'green' as const, gaze: true, react: true, ...item.zia };
+            void _who;
+            return { ...item, zia: id === 'zia' ? kept : { ...kept, who: id } } as Entity;
+          });
+          const fresh = editor.document?.entities.find(item => item.id === entity.id);
+          if (fresh) section.replaceWith(ziaSection(fresh, forced));
+        };
+        cast.append(button);
+      }
+      section.append(el('h4', {}, 'Qui s’affiche'), cast);
+    }
+    if (zia && castOf(zia) === 'zia') {
       const tints = el('div', { className: 'zia-tints', role: 'group' });
       tints.setAttribute('aria-label', 'Teinte de l’écran');
       for (const tint of ziaTints) {
@@ -430,7 +493,20 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         };
         tints.append(button);
       }
-      section.append(tints,
+      section.append(tints);
+      // Lot IA-4 (greg's answer 903): her digital eyes, glyphs that play by emotion.
+      const digital = checkbox('Yeux numériques (✓ ? ! barres de calcul…)', zia.eyes === 'digital', on => {
+        update(entity.id, item => {
+          const { eyes: _eyes, ...kept } = { tint: 'green' as const, gaze: true, react: true, ...item.zia };
+          void _eyes;
+          return { ...item, zia: on ? { ...kept, eyes: 'digital' } : kept } as Entity;
+        });
+      });
+      digital.dataset.ziaDigital = '';
+      section.append(digital);
+    }
+    if (zia) {
+      section.append(
         checkbox('Suit le robot des yeux', zia.gaze, on => set({ gaze: on })),
         checkbox('Réagit quand le robot s’approche (3 m)', zia.react, on => set({ react: on })),
         el('p', { className: 'hint' }, 'Son visage reste figé hors de portée : au plus 3 écrans de ZIA bougent à la fois, les plus proches du robot.'));
@@ -655,7 +731,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const enabled = editor.document?.settings?.ghostProtocol?.enabled === true;
     const ghost = el('details', { className: 'settings-advanced', open: Boolean(mechanism.ghost) },
       el('summary', {}, 'Ghost Protocol : anciens codes'),
-      el('p', { className: 'hint' }, `Codes d’une ancienne installation fictive : le terminal répond par un message sans rien ouvrir. ${enabled ? 'Activé pour ce niveau.' : 'Inactif tant que le niveau ne l’active pas (« Réglages niveau », onglet Ghost Protocol).'}`),
+      el('p', { className: 'hint' }, `Codes d’une ancienne installation fictive : le terminal répond par un message sans rien ouvrir. ${enabled ? 'Activé pour ce niveau.' : 'Inactif tant que le niveau ne l’active pas (« Réglages du niveau », onglet Ghost Protocol).'}`),
       field('Anciens codes (un par ligne, 4 au plus)', decoys), field('Message (sinon celui du niveau)', decoyMessage));
     const card = levelTerminalCard(entity);
     // A programmed terminal plays its program: its question and answers stay in the file but do
@@ -976,26 +1052,26 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
    * « Réglages niveau » (docs/33).
    */
   function roomSection(room: Room) {
-    const section = el('section', { className: 'room-overview' }, el('h3', {}, 'Niveau'));
+    const section = el('section', { className: 'room-overview' });
     section.dataset.roomSummary = '';
     const size = roomSize(room);
     const mechanisms = room.entities.filter(entity => entity.mechanism).length;
     section.append(el('p', { className: 'hint' }, [
-      size ? `Salle de ${size.width} × ${size.depth} m, ${size.height} m de haut.` : room.floorPlan ? `Plan d’étage : ${room.floorPlan.rooms.length} pièce(s).` : '',
+      size ? `Pièce de ${size.width} × ${size.depth} m, ${size.height} m de haut.` : room.floorPlan ? `Plan d’étage : ${room.floorPlan.rooms.length} pièce(s).` : '',
       `${room.entities.length} objet(s), dont ${mechanisms} mécanisme(s).`,
     ].filter(Boolean).join(' ')));
     if (actions.openLevel) {
-      const open = el('button', { type: 'button', title: 'Général, ambiance, Ghost Protocol, Browser Protocol, chargement, vérification' }, 'Réglages niveau…');
+      const open = el('button', { type: 'button', title: 'Général, ambiance, Ghost Protocol, Browser Protocol, chargement, vérification' }, 'Réglages du niveau…');
       open.onclick = () => actions.openLevel!();
       section.append(open);
     }
     section.append(checksPart(room), mechanismsPart(room),
       el('h4', {}, 'Pour commencer'),
       el('ul', { className: 'room-start hint' },
-        el('li', {}, 'Ajouter : glissez un élément du catalogue (à gauche) dans la vue.'),
+        el('li', {}, 'Ajouter : un outil ou un objet du catalogue (à gauche), glissé dans la vue.'),
         el('li', {}, 'Choisir : un clic dans la vue ou l’arborescence ; glisser tourne la vue.'),
         el('li', {}, 'Le robot (départ, capsule, capacités) : « Robot R‑01 » dans l’arborescence.'),
-        el('li', {}, 'Pièces, murs et portes : le plan d’étage, en haut à droite.')));
+        el('li', {}, 'Pièces, étages, murs et portes : l’outil « Pièces » (Outils › Architecture).')));
     return section;
   }
 
@@ -1045,7 +1121,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const part = el('details', { className: 'room-mechanisms' });
     part.dataset.roomMechanisms = '';
     part.open = shown.length > 0 && shown.length <= ROOM_MECHANISMS_OPEN;
-    part.append(el('summary', {}, `Mécanismes de la salle (${shown.length})`));
+    part.append(el('summary', {}, `Mécanismes du niveau (${shown.length})`));
     if (!shown.length) {
       part.append(el('p', { className: 'hint' }, 'Aucun encore : portes, commandes et capteurs sont dans le catalogue.'));
       return part;
@@ -1182,6 +1258,58 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       section.append(lock);
     }
     const rooms = element.kind === 'room' ? [element.id] : element.kind === 'wall' ? element.rooms : [];
+    const side = element.kind === 'wall' ? 'walls' as const : entity.structure === 'floor' ? 'floor' as const : entity.structure === 'ceiling' ? 'ceiling' as const : undefined;
+    /** The presets of one side of a room (library first, its finish folded under it). */
+    const surfaceOf = (target: FloorPlanRoom, at: SurfaceSide, named: boolean) => {
+      const title = { floor: 'Revêtement du sol', walls: named ? `Murs côté « ${target.label} »` : 'Revêtement des murs', ceiling: 'Revêtement du plafond' }[at];
+      const done = { floor: 'Sol de la pièce changé', walls: 'Murs de la pièce changés', ceiling: 'Plafond de la pièce changé' }[at];
+      return [el('b', { className: 'surface-preset-title' }, title), surfacePresetPicker(at, target[at], next => commitPlan(current => ({ ...current, rooms: current.rooms.map(item => {
+        if (item.id !== target.id) return item;
+        const custom = { ...item, [at]: next };
+        delete custom.theme;
+        return custom;
+      }) }), done), { room: () => editor.document })];
+    };
+    // Two tabs over the selection (greg, q. 891): « Face visée », the side of the room the clicked
+    // face looks into, its textures first; « Toute la pièce », the room's settings as before.
+    let box: HTMLElement = section;
+    const aimed = side ? aimedRoom(plan, rooms, entity, editor.aimedFace, flipped === entity.id) : undefined;
+    if (side && aimed) {
+      const tabs = el('div', { className: 'surface-tabs', role: 'tablist', 'aria-label': 'Ce que l’on règle' });
+      const facePane = el('div', { className: 'surface-pane' });
+      const roomPane = el('div', { className: 'surface-pane' });
+      facePane.dataset.surfacePane = 'face';
+      roomPane.dataset.surfacePane = 'room';
+      const tab = (id: 'face' | 'room', label: string, title: string) => {
+        const button = el('button', { type: 'button', role: 'tab', title }, label);
+        button.dataset.surfaceTab = id;
+        button.setAttribute('aria-selected', String(surfaceTab === id));
+        button.onclick = () => {
+          surfaceTab = id;
+          for (const other of tabs.querySelectorAll<HTMLButtonElement>('[data-surface-tab]')) other.setAttribute('aria-selected', String(other === button));
+          facePane.hidden = id !== 'face';
+          roomPane.hidden = id !== 'room';
+        };
+        return button;
+      };
+      tabs.append(tab('face', 'Face visée', 'La face cliquée dans la vue : ses textures et sa finition'), tab('room', 'Toute la pièce', 'Nom, style, hauteur et revêtements de la pièce'));
+      facePane.hidden = surfaceTab !== 'face';
+      roomPane.hidden = surfaceTab !== 'room';
+      facePane.append(...surfaceOf(aimed.room, side, false));
+      const where = el('p', { className: 'hint' }, side === 'walls' ? `Murs de « ${aimed.room.label} » (tous les murs de la pièce).` : `Pièce « ${aimed.room.label} ».`);
+      facePane.prepend(where);
+      if (aimed.other) {
+        const flip = el('button', { type: 'button', className: 'link-button', title: 'Régler l’autre face de ce mur' }, `Autre côté : « ${aimed.other.label} » ›`);
+        flip.dataset.surfaceFlip = '';
+        flip.onclick = () => {
+          flipped = flipped === entity.id ? undefined : entity.id;
+          void render(true);
+        };
+        where.append(' ', flip);
+      }
+      section.append(tabs, facePane, roomPane);
+      box = roomPane;
+    }
     for (const roomId of rooms) {
       const target = plan.rooms.find(item => item.id === roomId);
       if (!target) continue;
@@ -1207,22 +1335,14 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       const ceiling = el('input', { type: 'number', min: '2', max: '8', step: '0.1', value: String(roomHeight(plan, target)) });
       ceiling.dataset.planRoomHeight = roomId;
       ceiling.onchange = () => commitPlan(current => ({ ...current, rooms: current.rooms.map(item => item.id === roomId ? withRoomHeight(current, item, ceiling.valueAsNumber) : item) }), 'Plafond de la pièce changé');
-      section.append(field(rooms.length > 1 ? `Pièce « ${target.label} »` : 'Nom de la pièce', name), field('Style', style), field('Sol', raise), field('Plafond (m)', ceiling));
+      box.append(field(rooms.length > 1 ? `Pièce « ${target.label} »` : 'Nom de la pièce', name), field('Style', style), field('Sol', raise), field('Plafond (m)', ceiling));
       // The finish of the chosen side in pictures, among its presets (MS-1, MS-2, docs/78): the
       // floor or the ceiling of the room, or the walls of each room the wall stands between.
-      const side = element.kind === 'wall' ? 'walls' as const : entity.structure === 'floor' ? 'floor' as const : entity.structure === 'ceiling' ? 'ceiling' as const : undefined;
       if (side) {
-        const title = { floor: 'Revêtement du sol', walls: rooms.length > 1 ? `Murs côté « ${target.label} »` : 'Revêtement des murs', ceiling: 'Revêtement du plafond' }[side];
-        const done = { floor: 'Sol de la pièce changé', walls: 'Murs de la pièce changés', ceiling: 'Plafond de la pièce changé' }[side];
-        section.append(el('b', { className: 'surface-preset-title' }, title), surfacePresetPicker(side, target[side], next => commitPlan(current => ({ ...current, rooms: current.rooms.map(item => {
-          if (item.id !== roomId) return item;
-          const custom = { ...item, [side]: next };
-          delete custom.theme;
-          return custom;
-        }) }), done), { room: () => editor.document }));
+        box.append(...surfaceOf(target, side, rooms.length > 1));
         // The ceiling's lamps by preset (MS-3, docs/78), as in the plan.
         if (side === 'ceiling') {
-          section.append(el('b', { className: 'surface-preset-title' }, 'Lampes du plafond'), ceilingLightsPanel(plan, target, patch => commitPlan(current => ({ ...current, rooms: current.rooms.map(item => item.id === roomId ? { ...item, ...patch } : item) }), 'Lampes du plafond changées')));
+          box.append(el('b', { className: 'surface-preset-title' }, 'Lampes du plafond'), ceilingLightsPanel(plan, target, patch => commitPlan(current => ({ ...current, rooms: current.rooms.map(item => item.id === roomId ? { ...item, ...patch } : item) }), 'Lampes du plafond changées')));
         }
       }
     }
@@ -1308,35 +1428,76 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     return section;
   }
 
+  /**
+   * An opening of the floor plan clicked in the 3D view of « Construire » (greg 2026-12-17): all its
+   * settings in the inspector — type and look, size, frame, opening at the approach, a trial of the
+   * opening, delete — whatever part was clicked (leaf, frame, lintel, sill, step, its zone).
+   */
   function planDoorSection(room: Room, entity: Entity) {
     const plan = room.floorPlan;
-    const door = plan?.doors.find(item => `plan-door-${item.id}` === entity.id || `plan-leaf-${item.id}` === entity.id);
+    const door = plan ? planDoorOf(plan, entity.id) : undefined;
     if (!plan || !door) return undefined;
     const nowhere = leadsNowhere(plan, door);
-    const picker = doorPicker(pick => {
+    const commit = (change: (current: FloorPlan) => FloorPlan, said: string) => {
       const current = editor.document;
       if (!current?.floorPlan) return;
       try {
-        if (editor.commitPlan(applyFloorPlan(current, restyleDoor(current.floorPlan, door.id, pick)))) editor.report('Porte du plan changée (Ctrl+Z pour revenir).');
+        if (editor.commitPlan(applyFloorPlan(current, change(current.floorPlan)))) editor.report(`${said} (Ctrl+Z pour revenir).`);
       } catch (error) {
         editor.report(error instanceof Error ? error.message : String(error));
       }
-    }, { captions: true });
+    };
+    const withDoor = (patch: (item: FloorPlan['doors'][number]) => FloorPlan['doors'][number], said: string) =>
+      commit(current => ({ ...current, doors: current.doors.map(item => (item.id === door.id ? patch(item) : item)) }), said);
+    const picker = doorPicker(pick => commit(current => restyleDoor(current, door.id, pick), 'Porte du plan changée'), { captions: true });
     picker.set({ kind: door.kind, look: door.look, motion: door.motion, flip: door.flip }, nowhere);
     picker.element.dataset.inspectorDoorPicker = '';
+    const size = (key: 'width' | 'height', label: string) => {
+      const input = el('input', { type: 'number', min: '0.4', max: key === 'width' ? '8' : '7.5', step: '0.05', value: String(door[key]) });
+      input.dataset.inspectorDoorField = key;
+      input.onchange = () => { if (Number.isFinite(input.valueAsNumber)) withDoor(item => ({ ...item, [key]: input.valueAsNumber }), `${label} de l’ouverture changée`); };
+      return field(label, input);
+    };
+    const frame = el('select', {});
+    frame.dataset.inspectorDoorFrame = '';
+    frame.append(new Option('Sans encadrement', 'none'), ...Object.entries(FRAME_STYLES).map(([value, spec]) => new Option(`Encadrement ${spec.label.toLowerCase()}`, value)));
+    frame.value = door.frame ?? 'none';
+    frame.onchange = () => withDoor(item => {
+      const next = { ...item, frame: frame.value as DoorFrame } as Partial<typeof item> & Omit<typeof item, 'frame'>;
+      if (next.frame === 'none') delete next.frame;
+      return next as typeof item;
+    }, 'Encadrement changé');
+    const leaf = door.kind === 'door' || door.kind === 'sliding';
+    const auto = leaf && !nowhere ? checkbox('S’ouvre à l’approche (décochée : attend un signal à câbler)', door.auto ?? false, value => withDoor(item => ({ ...item, auto: value }), value ? 'La porte s’ouvre à l’approche' : 'La porte attend un signal')) : undefined;
+    auto?.querySelector('input')?.setAttribute('data-inspector-door-auto', '');
     // AC-3b (docs/93): the door drawn part-way open in the view, both leaves, the document unchanged.
     const leaves = room.entities.filter(item => item.id === `plan-door-${door.id}` || item.id === `plan-leaf-${door.id}`).map(item => item.id);
     const trial = el('input', { type: 'range', min: '0', max: '1', step: '0.05', value: '0' });
     trial.dataset.doorTrial = '';
     trial.setAttribute('aria-label', 'Essayer l’ouverture');
     trial.oninput = () => editor.trial(leaves, Number(trial.value));
-    const tryRow = leaves.length && !nowhere && (door.kind === 'door' || door.kind === 'sliding')
-      ? el('label', { className: 'assembly-slider assembly-trial' }, 'Essayer l’ouverture', trial) : undefined;
-    return el('section', {}, el('h3', {}, 'Portes et ouvertures'),
+    const tryRow = leaves.length && !nowhere && leaf ? el('label', { className: 'assembly-slider assembly-trial' }, 'Essayer l’ouverture', trial) : undefined;
+    const remove = el('button', { type: 'button', className: 'danger' }, '🗑 Supprimer l’ouverture');
+    remove.dataset.inspectorDoorRemove = '';
+    remove.onclick = () => {
+      // A door that a reaction or a wire commands stays: the author removes that first (Orchestrer).
+      const current = editor.document;
+      const parts = [`plan-door-${door.id}`, `plan-leaf-${door.id}`];
+      const used = current && JSON.stringify([current.reactions ?? [], current.links ?? []]);
+      if (used && parts.some(id => used.includes(`"${id}"`))) {
+        editor.report('Cette porte est commandée dans « Orchestrer » (une réaction ou un fil) : retirez d’abord cette commande, puis supprimez la porte.');
+        return;
+      }
+      commit(plan => ({ ...plan, doors: plan.doors.filter(item => item.id !== door.id) }), 'Ouverture supprimée');
+    };
+    const section = el('section', {}, el('h3', {}, 'Portes et ouvertures'), el('p', { className: 'hint' }, `${OPENING_DEFAULTS[door.kind].label} « ${door.id} » : tous ses réglages ici.`),
       el('p', { className: 'hint' }, nowhere
         ? 'Aucune pièce derrière : la porte reste fermée (porte, porte murée, chatière, grille). Ajoutez une pièce derrière dans « Plan » pour l’ouvrir.'
         : 'Une pièce derrière : passage, arche, passage bas ou porte qui s’ouvre, dans l’aspect choisi.'),
-      picker.element, ...(tryRow ? [tryRow] : []));
+      el('h4', {}, 'Type et modèle'), picker.element, size('width', 'Largeur (m)'), size('height', 'Hauteur (m)'), field('Encadrement', frame),
+      ...(auto ? [auto] : []), ...(tryRow ? [tryRow] : []), remove);
+    section.dataset.inspectorDoor = door.id;
+    return section;
   }
 
   function doorSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'door' }>) {
@@ -1368,6 +1529,26 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       checkbox('Verrouillée au départ (un signal la déverrouille)', mechanism.locked, locked => withMechanism<typeof mechanism>(entity, { locked })),
       ...(mechanism.locked ? [el('p', { className: 'hint' }, drivenBy(entity, 'Se déverrouille quand', 'Rien ne la déverrouille encore : reliez une commande dans « Connexions » ci-dessous.'))] : []),
       el('p', { className: 'hint' }, 'Le robot quitte la salle en la franchissant ; dans une campagne, elle mène à la salle suivante.'));
+  }
+  /** An ambience point (lot AMBIANCES-1): its continuous sound, volume and reach, as in the atelier Sons. */
+  function ambienceSection(entity: Entity) {
+    const loop = entity.soundLoop!;
+    const kind = el('select', { ariaLabel: 'Son continu' }, ...SOUND_LOOPS.map(value => el('option', { value, selected: value === loop.kind }, AMBIENCE_LABELS[value])));
+    kind.dataset.ambienceKind = '';
+    kind.onchange = () => update(entity.id, item => ({ ...item, soundLoop: { ...item.soundLoop!, kind: kind.value as SoundLoopKind } }));
+    const volume = el('input', { type: 'range', min: '0', max: '100', step: '5', value: String(Math.round((loop.gain ?? 1) * 100)) });
+    volume.dataset.ambienceGain = '';
+    const shown = el('span', {}, `${volume.value} %`);
+    volume.oninput = () => { shown.textContent = `${volume.value} %`; };
+    volume.onchange = () => update(entity.id, item => ({ ...item, soundLoop: { ...item.soundLoop!, gain: volume.valueAsNumber / 100 } }));
+    const reach = el('input', { type: 'number', min: String(MIN_SOUND_REACH), max: String(MAX_SOUND_REACH), step: '0.5', value: String(entity.soundReach ?? '') });
+    reach.dataset.ambienceReach = '';
+    reach.onchange = () => { if (reach.reportValidity() && reach.value !== '') update(entity.id, item => ({ ...item, soundReach: reach.valueAsNumber })); };
+    return el('section', {}, el('h3', {}, 'Ambiance sonore'),
+      el('label', {}, 'Son ', kind),
+      el('label', {}, 'Volume ', volume, shown),
+      el('label', {}, 'Portée (m) ', reach),
+      el('p', { className: 'hint' }, 'Un son continu, entendu dans sa portée et assourdi derrière les murs ; invisible en jeu. Le réglage fin (passage des murs, son à soi) est dans l’atelier Sons.'));
   }
   function switchSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'switch' }>) {
     return el('section', {}, el('h3', {}, 'Interrupteur'),
@@ -1906,7 +2087,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       }));
       actions.planSlot?.replaceChildren();
     } else if (!entity) {
-      body.append(el('h2', {}, `Salle « ${room.title} »`), roomSection(room));
+      body.append(el('h2', {}, `Niveau « ${room.title} »`), roomSection(room));
       actions.planSlot?.replaceChildren();
     } else {
       // The name and the type are at the top of the inspector (sandbox-editor.ts); a display's
@@ -1922,10 +2103,11 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         const current = editor.document;
         if (current) editor.commit(change(current), select ?? entity.id);
       }, actions.animate ? clip => actions.animate!(clip) : undefined);
+      // A door of the plan, whichever of its parts was clicked: its settings first (greg 2026-12-17).
+      const planDoor = planDoorSection(room, entity);
       const top = [planElement, form].filter(node => node !== undefined);
       if (actions.planSlot) actions.planSlot.replaceChildren(...top);
       else body.append(...top);
-      const planDoor = entity.structure === 'door' ? planDoorSection(room, entity) : undefined;
       if (planDoor) body.append(planDoor);
       let section: HTMLElement | undefined;
       if (mechanism?.type === 'decal') section = await superpositionSection(entity, mechanism);
@@ -1946,6 +2128,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       else if (mechanism?.type === 'push-block') section = pushBlockSection(entity, mechanism);
       else if (mechanism?.type === 'weight-plate') section = weightPlateSection(entity, mechanism);
       else if (mechanism?.type === 'security-camera') section = cameraSection(entity, mechanism);
+      // AMBIANCES-1: an ambience point (a continuous sound, nothing to see) is no announcement.
+      else if (mechanism?.type === 'speaker' && isAmbiencePoint(entity)) section = ambienceSection(entity);
       else if (mechanism) section = genericSection(entity, mechanism);
       if (section) body.append(section);
       if (rewardable(entity)) body.append(rewardSection(room, entity));
@@ -1990,6 +2174,11 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     for (const listener of robotListeners) listener(on);
     void render(true);
   }
+  // Another face of the same wall or floor clicked: « Face visée » follows it.
+  const stopAimed = editor.onAimedFace(() => {
+    flipped = undefined;
+    if (editor.selection?.structure) void render(true);
+  });
   const stop = editor.onChange(() => {
     // Another choice (an object) closes the robot's settings.
     if (robotShown && editor.selection) {
@@ -2004,6 +2193,6 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     showRobot,
     get robotShown() { return robotShown; },
     onRobot(listener: (shown: boolean) => void) { robotListeners.add(listener); return () => robotListeners.delete(listener); },
-    dispose: () => { stop(); container.replaceChildren(); },
+    dispose: () => { stop(); stopAimed(); container.replaceChildren(); },
   };
 }

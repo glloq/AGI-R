@@ -15,7 +15,7 @@ import {
 
 /**
  * The elements of the level's terminal read as one sentence each (docs/48 § 6.1, U3), like the
- * rules of Automatiser: the page lists them so, and opens the form of the one clicked. Words
+ * rules of Orchestrer: the page lists them so, and opens the form of the one clicked. Words
  * only: no id is needed to understand a line (they stay in « Avancé »).
  */
 
@@ -114,7 +114,7 @@ const named = (list: readonly { readonly id: string; readonly label?: string; re
 };
 const yes = (flag: boolean, when: string, otherwise: string) => (flag ? when : otherwise);
 
-/** One term in words: those of Automatiser as Automatiser says them, the others likewise. */
+/** One term in words: those of Orchestrer as Orchestrer says them, the others likewise. */
 export function termSentence(room: Room, program: Named, term: TerminalTerm): string {
   if ('entity' in term || 'memory' in term || 'clip' in term) {
     // A memory picked as a signal reads as the memory it is.

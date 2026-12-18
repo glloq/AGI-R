@@ -41,14 +41,14 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
         <div class="studio-ateliers" role="group" aria-label="Ateliers" data-edit-only>
           <button class="has-icon" type="button" data-atelier-build aria-pressed="true" title="Construire : pièces, objets, matières, lumières et réglages des mécanismes">${icon('walls')}<span>Construire</span></button>
           <button class="has-icon" type="button" data-animate-mode aria-pressed="false" title="Animer : l’atelier d’animation de la salle (comportements, timeline, robot, séquences et cinématiques)">${icon('film')}<span>Animer</span></button>
-          <button class="has-icon" type="button" data-automate-mode aria-pressed="false" title="Automatiser : le câblage de la salle en graphe — ce qui déclenche quoi, de gauche à droite">${icon('chain')}<span>Automatiser</span></button>
+          <button class="has-icon" type="button" data-automate-mode aria-pressed="false" title="Orchestrer : toute la logique du niveau en un graphe, ce qui déclenche quoi, de gauche à droite">${icon('chain')}<span>Orchestrer</span></button>
           <button class="has-icon" type="button" data-terminals-mode aria-pressed="false" title="ZIA : programmer l’IA du niveau et son terminal — dialogues, commandes, indices, réactions, test sans la salle 3D">${icon('terminal')}<span>ZIA</span></button>
           <button class="has-icon" type="button" data-meshes-mode aria-pressed="false" title="Meshs : créer et modifier des objets 3D low-poly (primitives, kit, modèles importés), les peindre, les vérifier et les publier dans le catalogue">${icon('mesh')}<span>Meshs</span></button>
           <button class="has-icon" type="button" data-sounds-mode aria-pressed="false" title="Sons : les sons des objets, des actions du robot, des haut-parleurs et des ambiances sur un plan sonore ; portée, murs, variantes">${icon('sound')}<span>Sons</span></button>
         </div>
         <div class="studio-actions">
           <button class="icon-button has-icon" type="button" data-open-plan data-edit-only data-animate-hide aria-label="Plan" title="Plan d’étage : créer ou modifier les pièces, les murs et les portes de la salle">${icon('plan')}</button>
-          <button class="icon-button has-icon" type="button" data-open-level data-edit-only aria-label="Réglages niveau" title="Réglages du niveau : général, ambiance, robot, Ghost Protocol, Browser Protocol, chargement, vérification">${icon('sliders')}</button>
+          <button class="icon-button has-icon" type="button" data-open-level data-edit-only aria-label="Réglages du niveau" title="Réglages du niveau : général, ambiance, robot, Ghost Protocol, Browser Protocol, chargement, vérification">${icon('sliders')}</button>
           <button type="button" data-open-why data-play-only title="Pourquoi une porte reste fermée : ce que reçoit un objet, et ce qui bloque">Pourquoi ?</button>
           <button type="button" class="icon-button has-icon" data-open-help aria-label="Aide" title="Aide">${icon('help')}</button>
           <button type="button" class="icon-button has-icon" data-open-settings aria-label="Réglages du Lab" title="Réglages du Lab (profil, chargement, mesures, sons, mode BD…) ; ceux du jeu sont sur l’engrenage de la vue">${icon('sliders')}</button>
@@ -56,19 +56,21 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
       </div>
       <div class="resource-bar" data-resource-bar data-state="unknown" aria-label="Budget de ressources du niveau"></div>
       <dialog class="studio-modal" data-load aria-label="Charger une scène">
-        <h2>Charger une scène</h2>
+        <h2>Charger</h2>
         <section class="browser-maps" data-room-drafts aria-label="Cartes gardées dans ce navigateur" hidden>
-          <h3>Dans ce navigateur</h3>
-          <p class="hint">Cartes modifiées et pas encore exportées, gardées ici en secours (les 8 dernières).</p>
+          <h3>Mes sauvegardes</h3>
+          <p class="hint">Cartes modifiées pas encore exportées, gardées dans ce navigateur (les 8 dernières).</p>
           <ul data-room-drafts-list></ul>
         </section>
-        <p class="hint">Niveaux complets ou démos d’un mécanisme. Les autres scènes s’ouvrent par leur lien.</p>
-        <label for="lab-scene">Scène</label> <select id="lab-scene" data-scene></select>
+        <p class="hint">Niveaux du dépôt : un clic l’ouvre.</p>
+        <p class="load-scene-row" data-load-scene-row hidden><label for="lab-scene">Scène</label> <select id="lab-scene" data-scene></select></p>
         <span class="studio-scene" data-station-wrap hidden><label for="lab-station">Station</label> <select id="lab-station" data-station></select></span>
-        <label for="studio-room-file">Ouvrir un fichier de niveau</label>
-        <input id="studio-room-file" type="file" accept=".agir,.json,application/json" data-room-file>
-        <p class="hint">Un seul fichier : il contient la salle et ses textures et modèles importés.</p>
-        <p><button type="button" data-edit-scene title="La salle en cours s’ouvre dans le plan 2D ; « Revenir au Studio 3D » la rapporte ici">Plan 2D et fichiers</button></p>
+        <details class="load-file" data-load-more><summary>Fichier ou plan 2D…</summary>
+          <label for="studio-room-file">Ouvrir un fichier de niveau</label>
+          <input id="studio-room-file" type="file" accept=".agir,.json,application/json" data-room-file>
+          <p class="hint">Un seul fichier : il contient la salle et ses textures et modèles importés.</p>
+          <p><button type="button" data-edit-scene title="La salle en cours s’ouvre dans le plan 2D ; « Revenir au Studio 3D » la rapporte ici">Plan 2D et fichiers</button></p>
+        </details>
         <form method="dialog"><button>Fermer</button></form>
       </dialog>
       <dialog class="studio-modal" data-assets aria-label="Ressources">
@@ -87,19 +89,26 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
         ${files.export}
         <form method="dialog"><button>Fermer</button></form>
       </dialog>
-      <dialog class="studio-modal" data-new-room aria-label="Nouvelle scène">
+      <dialog class="studio-modal new-scene" data-new-room aria-label="Nouvelle scène">
         <h2>Nouvelle scène</h2>
-        <form data-new-room-form>
-          <label>Modèle de salle <select name="template">${templates}</select></label>
-          <div class="studio-dimensions">
-            <label>Largeur (m) <input name="width" type="number" min="2" max="12" step="0.1" value="6" required></label>
-            <label>Profondeur (m) <input name="depth" type="number" min="2" max="12" step="0.1" value="6" required></label>
-            <label>Hauteur (m) <input name="height" type="number" min="2" max="4" step="0.1" value="2.5" required></label>
-          </div>
-          <p class="actions"><button type="submit">Créer et éditer</button>
-            <button type="button" data-open-floor-plan title="Pièces, murs et portes sur un plan 2D, textures par pièce, toutes dimensions">Plan d’étage…</button>
-            <button type="button" data-new-room-close>Fermer</button></p>
-        </form>
+        <div class="new-styles" role="group" aria-label="Style de départ" data-new-styles></div>
+        <figure class="new-preview" data-new-preview></figure>
+        <p class="hint" data-new-summary></p>
+        <p class="actions"><button type="button" data-new-create>Créer ce plan</button>
+          <button type="button" data-open-floor-plan title="Le plan choisi ouvert dans le plan 2D : pièces, murs, portes, conduits, étages">Modifier ce plan…</button>
+          <button type="button" data-new-room-close>Fermer</button></p>
+        <details class="new-template" data-new-template>
+          <summary>Depuis un modèle de salle 3D…</summary>
+          <form data-new-room-form>
+            <label>Modèle de salle <select name="template">${templates}</select></label>
+            <div class="studio-dimensions">
+              <label>Largeur (m) <input name="width" type="number" min="2" max="12" step="0.1" value="6" required></label>
+              <label>Profondeur (m) <input name="depth" type="number" min="2" max="12" step="0.1" value="6" required></label>
+              <label>Hauteur (m) <input name="height" type="number" min="2" max="4" step="0.1" value="2.5" required></label>
+            </div>
+            <p class="actions"><button type="submit">Créer et éditer</button></p>
+          </form>
+        </details>
       </dialog>
 ${lightingPanelMarkup}
 ${floorPlanMarkup}
@@ -141,6 +150,7 @@ ${floorPlanMarkup}
             <button type="button" role="tab" data-left-tab="catalog" aria-selected="true" data-animate-hide>Catalogue</button>
             <button type="button" role="tab" data-left-tab="tree" aria-selected="false">Arborescence</button>
             <button type="button" role="tab" data-left-tab="animations" aria-selected="false" data-animate-only>Animations</button>
+            <button type="button" role="tab" data-left-tab="abilities" aria-selected="false" data-automate-only title="Capacités de l’objet choisi : ce qu’il signale, ce qu’il sait faire, ce qu’il fait seul">Capacités</button>
             <button type="button" role="tab" data-left-tab="logic" aria-selected="false" data-automate-only title="Logique du niveau : réactions, câblage, animations, terminal, mémoires, messages et objectifs, en une liste">Logique</button>
           </div>
           <div data-left-catalog>
@@ -150,6 +160,7 @@ ${floorPlanMarkup}
           ${sceneTreeMarkup}
           <div class="anim-library" data-anim-library hidden></div>
           <div data-logic-index hidden></div>
+          <div data-auto-abilities hidden></div>
         </aside>
         <div class="studio-splitter" data-splitter="left" role="separator" aria-orientation="vertical" aria-label="Largeur du catalogue" tabindex="0"></div>
         <div class="studio-center">
@@ -170,7 +181,7 @@ ${floorPlanMarkup}
           ${inspector}
         </aside>
         <section class="anim-dock" data-anim-dock aria-label="Animation" hidden></section>
-        <section class="auto-dock" data-auto-dock aria-label="Automatismes" hidden></section>
+        <section class="auto-dock" data-auto-dock aria-label="Orchestrer" hidden></section>
         <section class="term-dock" data-term-dock aria-label="ZIA" hidden></section>
         <section class="sound-dock" data-sound-dock data-atelier-keys aria-label="Sons" hidden></section>
         <section class="mesh-dock" data-mesh-dock data-atelier-keys aria-label="Meshs" hidden></section>
@@ -181,13 +192,14 @@ ${floorPlanMarkup}
   const body = host.querySelector<HTMLElement>('[data-studio-body]')!;
   const remember = rememberLayout;
   // The same splitters and fold buttons as the ateliers' own columns (panel-columns.ts, q. 800).
-  for (const side of ['left', 'right'] as const) {
-    bindSplitter(host.querySelector<HTMLElement>(`[data-splitter="${side}"]`)!, body, side, { key: side, variable: `--${side}`, min: 180, max: 560 });
-  }
-  // Catalogue and inspector open by default (edit mode only).
+  const widths = {
+    left: bindSplitter(host.querySelector<HTMLElement>('[data-splitter="left"]')!, body, 'left', { key: 'left', variable: '--left', min: 180, max: 560 }),
+    right: bindSplitter(host.querySelector<HTMLElement>('[data-splitter="right"]')!, body, 'right', { key: 'right', variable: '--right', min: 180, max: 560 }),
+  };
+  // Catalogue and inspector open by default (edit mode only); their fold buttons resize them when slid.
   for (const toggle of host.querySelectorAll<HTMLButtonElement>('[data-toggle-panel]')) {
-    const name = toggle.dataset.togglePanel!;
-    bindPanelToggle(toggle, name === 'left' ? 'left' : 'right', shell, `data-hide-${name}`, name);
+    const side = toggle.dataset.togglePanel === 'left' ? 'left' : 'right';
+    bindPanelToggle(toggle, side, shell, `data-hide-${toggle.dataset.togglePanel!}`, toggle.dataset.togglePanel!, rememberLayout, widths[side]);
   }
   // Left panel: catalogue or scene tree. Only the chosen tab is in the Tab order; the arrows,
   // Home and End move between tabs (WAI-ARIA tabs pattern, as in the level dialog).
@@ -203,6 +215,7 @@ ${floorPlanMarkup}
     host.querySelector<HTMLElement>('[data-scene-tree]')!.hidden = chosen !== 'tree';
     host.querySelector<HTMLElement>('[data-anim-library]')!.hidden = chosen !== 'animations';
     host.querySelector<HTMLElement>('[data-logic-index]')!.hidden = chosen !== 'logic';
+    host.querySelector<HTMLElement>('[data-auto-abilities]')!.hidden = chosen !== 'abilities';
   };
   // « Outils » on the first launch, then the tab the author last chose (lot OU-1, question 306):
   // only an author's own click is remembered, not an atelier that shows its tab.
@@ -216,7 +229,7 @@ ${floorPlanMarkup}
       if (event.isTrusted && remembered.includes(tab.dataset.leftTab!)) remember('left-tab', tab.dataset.leftTab);
     };
     tab.onkeydown = event => {
-      // Only the tabs on screen: the catalogue leaves in the mode « Animer », « Animations » outside it, « Logique » outside « Automatiser ».
+      // Only the tabs on screen: the catalogue leaves in the mode « Animer », « Animations » outside it, « Logique » outside « Orchestrer ».
       const shown = leftTabs.filter(other => other.offsetParent !== null);
       const step = tabStep(event.key, shown.indexOf(tab), shown.length);
       const next = step === undefined ? undefined : shown[step];
@@ -230,7 +243,12 @@ ${floorPlanMarkup}
     };
   }
   for (const [button, dialog] of [['[data-open-help]', '[data-help]'], ['[data-open-settings]', '[data-settings]'], ['[data-open-load]', '[data-load]'], ['[data-open-export]', '[data-export]'], ['[data-open-assets]', '[data-assets]'], ['[data-open-new]', '[data-new-room]']] as const) {
-    host.querySelector<HTMLButtonElement>(button)!.onclick = () => host.querySelector<HTMLDialogElement>(dialog)!.showModal();
+    // One click opens the window, the next closes it (« Charger », lot OUTILS-2, note 4).
+    host.querySelector<HTMLButtonElement>(button)!.onclick = () => {
+      const window = host.querySelector<HTMLDialogElement>(dialog)!;
+      if (window.open) window.close();
+      else window.showModal();
+    };
   }
   // Ateliers (docs/41): « Construire » is the editor itself, so it only has to close the atelier
   // that is open. Its pressed state mirrors the other segments'.

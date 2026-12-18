@@ -11,7 +11,7 @@ export const sceneTreeMarkup = `
       <button type="button" data-tree-expand>Tout déplier</button>
       <button type="button" data-tree-collapse>Tout replier</button>
     </div>
-    <label class="scene-tree-filter" data-tree-filter-label hidden>Rechercher dans la salle <input type="search" data-tree-filter placeholder="nom ou identifiant"></label>
+    <label class="scene-tree-filter" data-tree-filter-label hidden>Rechercher dans le niveau <input type="search" data-tree-filter placeholder="nom ou identifiant"></label>
     <p class="hint" data-tree-help hidden>Clic : choisir · Maj+clic : ajouter · <kbd>K</kbd> lie la sélection à l’objet actif (le dernier choisi), <kbd>Maj</kbd>+<kbd>K</kbd> la délie.</p>
     <ul role="tree" aria-label="Arborescence de la salle" data-tree-root></ul>
   </div>`;
@@ -43,7 +43,7 @@ export const entityFieldsMarkup = `
   </fieldset>
   <fieldset class="entity-surface" data-surface-fields>
     <legend>Matériau</legend>
-    <label>Faces <select data-surface-face></select></label>
+    <label title="Un clic sur une face de l’objet dans la vue la choisit ici">Face réglée <select data-surface-face></select></label>
     <label>Matériau <select data-surface-material></select></label>
     <label data-surface-tint-label title="Teinte appliquée au matériau (blanc : ses couleurs d’origine)">Couleur du matériau <input data-surface-tint type="color" value="#ffffff"></label>
     <div class="placement-mode" role="radiogroup" aria-label="Placement de la texture" data-placement-modes>
@@ -58,13 +58,13 @@ export const entityFieldsMarkup = `
     </div>
     <p class="uv-summary"><button type="button" data-uv-open title="Placer la texture sur la face : décalage, échelle, angle, miroir">Placer la texture…</button>
       <span class="hint" data-uv-summary></span></p>
-    <details class="finish-group" data-finish-group data-remember="finish"><summary>Finition (rugosité, émission, métal)</summary>
+    <details class="finish-group" data-finish-group data-remember="finish"><summary>Finition (rugosité, émission, reflectivity)</summary>
     <div class="finish-sliders">
       <label data-surface-grain-label hidden>Grain <select data-surface-grain></select></label>
       <label title="0 : brillant, reflets nets · 1 : mat, lumière diffuse.">Rugosité <input data-surface-roughness type="range" min="0" max="1" step="0.05"><output data-finish-out="roughness"></output></label>
       <label title="La face brille de sa propre texture (écran, néon, voyant), même dans le noir ; elle n’éclaire pas ses voisins.">Émission <input data-surface-emission type="range" min="0" max="2" step="0.1"><output data-finish-out="emission"></output></label>
-      <label title="Un métal renvoie son environnement au lieu de la lumière : il brille avec les reflets (profil Qualité) et paraît plus sombre ailleurs. 0 pour la peinture, le bois, le plastique.">Métal <input data-surface-metalness type="range" min="0" max="1" step="0.05"><output data-finish-out="metalness"></output></label>
-      <button type="button" data-finish-reset title="Rugosité et métal du matériau choisi, sans émission">Valeurs du matériau</button>
+      <label title="Reflectivity : combien la face renvoie la lumière des lampes en reflet. 0 : peinture, bois, plastique mat · 1 : surface polie, presque un miroir. La face garde sa couleur ; en Qualité, elle reflète aussi la pièce.">Reflectivity <input data-surface-metalness type="range" min="0" max="1" step="0.05"><output data-finish-out="metalness"></output></label>
+      <button type="button" data-finish-reset title="Rugosité et reflectivity du matériau choisi, sans émission">Valeurs du matériau</button>
     </div>
     </details>
   </fieldset>
@@ -156,34 +156,35 @@ export const sandboxEditorMarkup = `
         <div class="inspector-plan" data-plan-element-slot></div>
         <p class="resource-cost" data-resource-cost aria-live="polite" hidden></p>
         <div data-room-settings></div>
-        <details class="edit-group" data-room-wiring data-remember="room-wiring" hidden><summary>Câblage de la salle</summary>
+        <details class="edit-group" data-room-wiring data-remember="room-wiring" hidden><summary>Liens du niveau</summary>
           <ul class="connection-list" data-room-links></ul>
         </details>
-        <details class="edit-group mesh-config" open data-mesh-config data-remember="mesh-config" hidden><summary>Config Mesh <span class="summary-detail" data-mesh-summary></span></summary>
-        <div data-mesh-body></div>
-        </details>
-        <details class="edit-group" open data-appearance><summary>Apparence</summary>
-        <label data-color-label>Couleur <input data-edit-color type="color"></label>
-        ${entityFieldsMarkup}
-        </details>
-        <details class="edit-group" open data-interactions><summary>Fonctionnement</summary>
+        <details class="edit-group" open data-interactions data-remember="interactions"><summary>Fonctionnement</summary>
         <div class="object-settings" data-object-settings></div>
         ${displayBehaviourMarkup}
-        <fieldset class="sandbox-links" data-signal-fields>
-          <legend>Connexions</legend>
+        </details>
+        <details class="edit-group" open data-links data-remember="links" hidden><summary>Liens</summary>
+        <div class="sandbox-links" data-signal-fields>
           <div data-connections></div>
           <div class="object-reactions" data-object-reactions hidden></div>
           <details class="why-start" data-why hidden><summary>Pourquoi ? (au départ du niveau)</summary><div data-why-body></div></details>
           <button type="button" data-tool-link title="Relier le signal de la sélection à l’objet cliqué dans la vue">Relier dans la vue</button>
-        </fieldset>
+        </div>
         </details>
-        <details class="edit-group object-ambiance" data-object-ambiance hidden><summary>Ambiance <small data-ambiance-summary></small></summary>
+        <details class="edit-group" open data-appearance data-remember="appearance"><summary>Apparence</summary>
+        <label data-color-label>Couleur <input data-edit-color type="color"></label>
+        ${entityFieldsMarkup}
+        </details>
+        <details class="edit-group object-ambiance" data-object-ambiance data-remember="ambiance" hidden><summary>Ambiance <small data-ambiance-summary></small></summary>
           <div data-ambiance-body></div>
         </details>
         <details class="edit-group" data-reading-group><summary>Lecture (E)</summary>
         <div data-reading-slot></div>
         </details>
-        <p class="hint" data-structure-hint hidden>Élément du plan d’étage : murs, sols et plafonds se déplacent et se redimensionnent dans « Plan d’étage… ».</p>
+        <details class="edit-group mesh-config" data-mesh-config data-remember="mesh-config" hidden><summary>Physique et collisions <span class="summary-detail" data-mesh-summary></span></summary>
+        <div data-mesh-body></div>
+        </details>
+        <p class="hint" data-structure-hint hidden>Élément du plan d’étage : murs, sols et plafonds se déplacent et se redimensionnent avec l’outil « Pièces » (Outils › Architecture).</p>
         <details class="edit-group" data-transform data-remember="transform"><summary>Place et taille <span class="summary-detail" data-transform-summary></span></summary>
         <div class="studio-dimensions">
           <label>X (m) <input data-edit-position type="number" step="any" min="-100" max="100"></label>

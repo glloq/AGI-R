@@ -1,5 +1,5 @@
 import { reactionGuide } from './reaction-guide';
-import type { Reaction } from '../../content/reactions';
+import type { Reaction, Step, Trigger } from '../../content/reactions';
 import { objectNames } from './presentation-index';
 import { reactionShortcuts } from '../../content/reaction-words';
 import { objectPorts } from './object-ports';
@@ -16,18 +16,20 @@ export interface LogicIndexHost {
   selected(): string | undefined;
   open(target: LogicOpen, keyboard?: boolean): void;
   /** A new reaction from the object selected: started by it, or commanding it. */
-  create(mode: 'when' | 'do'): void;
+  create(mode: 'when' | 'do', chosen?: { readonly when?: Trigger; readonly step?: Step }): void;
   guided(room: Room, selectionId: string, reaction: Reaction): void;
 }
 
 export const systemIcons: Readonly<Record<LogicSystem, IconName>> = {
-  reaction: 'bolt', rule: 'chain', animation: 'film', terminal: 'terminal', memory: 'memory', message: 'message', objective: 'flag',
+  builtin: 'sliders', reaction: 'bolt', rule: 'chain', animation: 'film', terminal: 'terminal', dialogue: 'message', memory: 'memory', message: 'message', objective: 'flag',
 };
 const systemHelp: Readonly<Record<LogicSystem, string>> = {
+  builtin: 'Ce que les objets posés font seuls (pièges, plateformes, tremplins, convoyeurs, capsule). Réglé dans leur fiche de « Construire ».',
   reaction: 'Quand un événement : faire des actions. Écrites dans « Réactions ».',
   rule: 'Tant qu’un état dure : un autre état. Le circuit des fils, dans « Câblage avancé ».',
   animation: 'Écrites dans « Animer » : ce qu’elles bougent, et ce qui les lance.',
   terminal: 'Le programme du terminal du niveau, dans « ZIA » : ce qu’il écrit et envoie.',
+  dialogue: 'Les dialogues dessinés dans « ZIA » : la réaction qui les lance, les messages que leurs réponses envoient.',
   memory: 'Les valeurs que réactions, terminal et objectifs se partagent.',
   message: 'Les signaux nommés : qui les envoie, qui les attend.',
   objective: 'Ce que le niveau attend du joueur (Réglages du niveau).',
@@ -35,15 +37,16 @@ const systemHelp: Readonly<Record<LogicSystem, string>> = {
 const openWords: Readonly<Record<LogicOpen['at'], string>> = {
   reaction: 'Ouvrir la fiche dans « Réactions »', memory: 'Ouvrir la fiche de la mémoire', rule: 'Ouvrir la règle dans « Câblage avancé »',
   animation: 'Ouvrir l’animation dans « Animer »', terminal: 'Ouvrir le terminal dans « ZIA »', objectives: 'Ouvrir les objectifs du niveau',
+  object: 'Régler l’objet dans « Construire »', dialogue: 'Ouvrir le dialogue dans « ZIA »',
 };
 
 /**
- * Page « Logique » of the left panel in « Automatiser » (docs/62, lot PM-1): everything that
+ * Page « Logique » of the left panel in « Orchestrer » (docs/62, lot PM-1): everything that
  * programs the level, whatever atelier wrote it, in one list; filtered on the object selected in
  * the view (« qu'est-ce qui le commande ? »), with the checks only seen across ateliers. Read only:
  * each line opens where it is edited.
  */
-export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal: AbortSignal) {
+export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal: AbortSignal, inspector?: HTMLElement) {
   root.classList.add('logic-index');
   const search = el('input', { type: 'search', placeholder: 'Chercher dans la logique…', title: 'Flèches pour parcourir les résultats, Entrée pour ouvrir, Échap pour revenir', 'aria-label': 'Chercher dans la logique du niveau', 'data-logic-search': '' });
   const only = el('input', { type: 'checkbox', 'data-logic-only': '' });
@@ -56,7 +59,9 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
   const warnings = el('details', { class: 'logic-warnings', 'data-logic-warnings': '' });
   const list = el('div', { class: 'logic-sections', 'data-logic-sections': '' });
   const tabs = el('nav', { class: 'logic-tabs', 'aria-label': 'Accès temporaires de cette révision', hidden: '' });
-  root.replaceChildren(head, tabs, summary, warnings, list);
+  // AUTO-2 (docs/97): the selected object's sheet lives in the right panel when one is given.
+  if (inspector) inspector.replaceChildren(summary);
+  root.replaceChildren(head, tabs, ...(inspector ? [] : [summary]), warnings, list);
 
   // Strictly temporary: no stale closures when a draft is replaced, even with the same room id.
   const recent = new Map<string, LogicLine>();
@@ -103,7 +108,7 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
   function renderSummary() {
     summary.replaceChildren();
     summary.hidden = true;
-    if (!logic || selected === undefined || !only.checked) return;
+    if (!logic || selected === undefined || (!only.checked && !inspector)) return;
     const mine = objectLogic(logic, selected);
     const rows: [string, readonly LogicLine[], string][] = [
       ['Le commandent', mine.commanded, 'commands'], ['Il déclenche', mine.starts, 'listens'], ['Le lisent', mine.read, 'reads'],
@@ -255,7 +260,8 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
     /** The room or the selection changed: drawn again only when one of them did. */
     fill(force = false) {
       // Hidden behind « Arborescence »: computed again when its tab is chosen (`force`).
-      if (root.hidden && !force) return;
+      // The object's sheet in the right panel follows the selection whatever the left tab (AUTO-2).
+      if (root.hidden && !force && !inspector) return;
       if (!force && host.room() === room && host.selected() === selected) return;
       render();
     },

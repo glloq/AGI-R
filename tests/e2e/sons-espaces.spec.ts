@@ -6,7 +6,7 @@ test('Sons : bibliothèque cherchée et favoris, diagnostic du niveau (audio v2,
   const dock = page.getByRole('region', { name: 'Sons' });
   await expect(dock).toBeVisible({ timeout: 25_000 });
   const left = page.locator('[data-panel="left"] .sound-left');
-  await expect(left.getByRole('tab')).toHaveText(['Sources', 'Bibliothèque', 'Ajouter', 'Création', 'Matières', 'Diagnostic']);
+  await expect(left.getByRole('tab')).toHaveText(['Sources', 'Bibliothèque', 'Création', 'Matières']);
   await left.getByRole('tab', { name: 'Bibliothèque' }).click();
   await left.locator('[data-library-search]').fill('vérin');
   await expect(left.locator('.sound-library-list .sound-library-row')).toHaveCount(2);
@@ -18,8 +18,9 @@ test('Sons : bibliothèque cherchée et favoris, diagnostic du niveau (audio v2,
   await expect(left.locator('.sound-library-list .sound-library-row')).toHaveCount(1);
   await expect(left.locator('[data-favourite="son-convoyeur-marche"]')).toHaveAttribute('aria-pressed', 'true');
   // Diagnostic: the 40 continuous sounds against the profile's 4 at once, said and shown.
-  await left.getByRole('tab', { name: 'Diagnostic' }).click();
-  const diagnostic = left.locator('.sound-diagnostic');
+  // SONS-2: the diagnostic opens from the bar above the plan.
+  await page.locator('[data-sound-diagnostic]').click();
+  const diagnostic = page.locator('.sound-diagnostic');
   await expect(diagnostic.locator('.sound-over')).toContainText(['Sons continus40 (4 à la fois)']);
   await expect(diagnostic.locator('.sound-advice')).toContainText('40 objets font un son continu');
   await expect(diagnostic.locator('[data-optimize-sounds]')).toBeDisabled();
@@ -40,8 +41,9 @@ test('Sons : « Optimiser le niveau » réunit les doublons et retire l’inutil
     await dialog.getByRole('button', { name: 'Enregistrer dans le niveau' }).click();
     await expect(dialog).toBeHidden();
   }
-  await left.getByRole('tab', { name: 'Diagnostic' }).click();
-  const diagnostic = left.locator('.sound-diagnostic');
+  // SONS-2: the diagnostic opens from the bar above the plan.
+  await page.locator('[data-sound-diagnostic]').click();
+  const diagnostic = page.locator('.sound-diagnostic');
   await expect(diagnostic).toHaveAttribute('data-diagnostic', '2:1');
   await diagnostic.locator('[data-optimize-sounds]').click();
   const form = dialog.locator('[data-optimize-dialog]');
@@ -54,5 +56,6 @@ test('Sons : « Optimiser le niveau » réunit les doublons et retire l’inutil
   await expect(diagnostic).toHaveAttribute('data-diagnostic', '0:0');
   // Undone (the Lab's « Annuler »): both sounds are back.
   await page.locator('[data-edit-undo]').click();
+  await page.locator('[data-sound-diagnostic]').click();
   await expect(diagnostic).toHaveAttribute('data-diagnostic', '2:1');
 });

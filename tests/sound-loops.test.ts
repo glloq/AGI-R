@@ -74,9 +74,13 @@ it('sons continus : coupés avec le son du jeu, une machine a son ronflement gra
   expect(sources).toHaveLength(0);
   enabled = true;
   player.loops([{ id: 'm', kind: 'machine', gain: 1, muffled: false }]);
-  // The noise, the swell and the hum.
+  // The noise, its slow drift (SONS-1, note 63), the swell (± 15 % per voice) and the hum.
   expect(sources).toHaveLength(1);
-  expect(oscillators.map(oscillator => oscillator.frequency.value).sort((a, b) => a - b)).toEqual([LOOP_RECIPES.machine.swell, LOOP_RECIPES.machine.hum]);
+  const [drift, swell, hum] = oscillators.map(oscillator => oscillator.frequency.value).sort((a, b) => a - b);
+  expect(drift).toBeGreaterThanOrEqual(0.03);
+  expect(drift).toBeLessThanOrEqual(0.08);
+  expect(Math.abs(swell! / LOOP_RECIPES.machine.swell - 1)).toBeLessThanOrEqual(0.15);
+  expect(hum).toBe(LOOP_RECIPES.machine.hum);
   for (const kind of SOUND_LOOPS) expect(LOOP_RECIPES[kind].gain).toBeLessThanOrEqual(0.3);
 });
 

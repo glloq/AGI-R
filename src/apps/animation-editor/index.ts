@@ -10,7 +10,7 @@ import { gestureDuration } from '../../content/animation/gesture';
 import { animationAdvice } from '../../content/animation/advice';
 import { behaviour as findBehaviour, behaviours } from '../../content/animation/behaviours';
 import {
-  addCamera, addClip, addItem, addTrack, copyItems, deleteItems, duplicateItems, findClip, findTrack, freshId, itemAt, keyPose, moveItems, neighbourTime, newClip, pasteItems,
+  addCamera, addClip, addItem, addTrack, copyItems, deleteItems, duplicateItems, findClip, findTrack, freshId, itemAt, keyModelParts, keyPose, moveItems, neighbourTime, newClip, partTrack, pasteItems,
   poseTrack, reverseItems, timedItems, trackId, trackTitle, updateClip, updateTrack, type ItemClipboard, type ItemSelection,
 } from '../../content/animation/edit';
 import { properties, propertyIds, type AnimationValue, type PropertyId } from '../../content/animation/properties';
@@ -49,7 +49,7 @@ export interface AnimationEditorHost {
   restart(start?: { readonly x: number; readonly z: number; readonly heading: number }): void;
   /** How the edit view is lit (the same setting as « Réglages niveau » › « Ambiance »). */
   readonly editLight: { get(): EditLight; set(mode: EditLight): void };
-  /** Leaves for the atelier « Automatiser », with this entity selected there (the controller of an animation). */
+  /** Leaves for the atelier « Orchestrer », with this entity selected there (the controller of an animation). */
   automate(select?: string): void;
   /** The manifest of an imported model, once loaded: the parts and clips « Pièce articulée » can drive. */
   modelManifest?(id: string): ModelManifest | undefined;
@@ -57,7 +57,7 @@ export interface AnimationEditorHost {
 
 const tabs = [['behaviours', 'Comportements', 'Mode simple : des comportements prêts à l’emploi pour les objets sélectionnés.'], ['timeline', 'Timeline', 'Mode avancé : pistes, clés, événements et séquences.'],
   ['robot', 'Robot', 'Ce que fait R-01 dans l’animation ouverte : ses actions, dans l’ordre, avec leurs réglages.'],
-  ['logic', 'Logique', 'Ce qui déclenche l’animation et ce qu’elle envoie au graphe de signaux : ses règles en phrases, comme dans « Automatiser », et ses blocs.'], ['diagnostic', 'Diagnostic', 'État des animations, conflits, signaux forcés et journal.']] as const;
+  ['logic', 'Logique', 'Ce qui déclenche l’animation et ce qu’elle envoie au graphe de signaux : ses règles en phrases, comme dans « Orchestrer », et ses blocs.'], ['diagnostic', 'Diagnostic', 'État des animations, conflits, signaux forcés et journal.']] as const;
 type Tab = typeof tabs[number][0];
 const SNAPS = [['0', 'Libre'], [String(TICK_SECONDS), '1 tick (1/30 s)'], ['0.05', '0,05 s'], ['0.1', '0,1 s'], ['0.25', '0,25 s'], ['0.5', '0,5 s'], ['1', '1 s']] as const;
 const SPEEDS = ['0.1', '0.25', '0.5', '1', '2', '4'] as const;
@@ -204,6 +204,9 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   let autoKey = false;
   /** Pose set in the 3D view and not keyed yet: entity, then property. */
   const pending = new Map<string, Map<PropertyId, AnimationValue>>();
+  /** Joints being dragged in « Articulations » (lot AR-3): shown in the view, keyed on release. */
+  const pendingParts = new Map<string, Map<string, number>>();
+  let partsFrame = 0;
   let clipboard: ItemClipboard | undefined;
   const folded = new Set<string>();
   let preview: AnimationPreview | undefined;
@@ -352,8 +355,9 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   /** The document with the pose being recorded written into the open clip: what the preview plays. */
   function workingRoom(current: Room): Room {
     const open = findClip(current.animations, clipId);
-    if (!open || !pending.size || !current.animations) return current;
-    const posed = keyPose(open, pending, time);
+    if (!open || (!pending.size && !pendingParts.size) || !current.animations) return current;
+    let posed: AnimationClip | undefined = pending.size ? keyPose(open, pending, time) : open;
+    for (const [entity, shares] of pendingParts) posed = posed && keyModelParts(posed, entity, shares, time);
     return posed ? { ...current, animations: updateClip(current.animations, open.id, () => posed) } : current;
   }
 
@@ -941,6 +945,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   function openClip(id: string | undefined) {
     if (preview?.running) preview.pause();
     if (pending.size) pending.clear();
+    pendingParts.clear();
     clipId = findClip(room()?.animations, id)?.id;
     activeTrack = undefined;
     selection = new Map();
@@ -1019,6 +1024,31 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       for (const id of entities) pending.get(id)?.delete(property);
       for (const [id, values] of pending) if (!values.size) pending.delete(id);
       return changeClip(() => posed, `Clé « ${properties[property].label} » posée à ${tidy(time)} s.`);
+    },
+    partShare(entity, part) {
+      const held = pendingParts.get(entity)?.get(part);
+      if (held !== undefined) return held;
+      const current = clip();
+      const track = current ? partTrack(current, entity, part) : undefined;
+      const value = track ? trackValueAt(track, time) : 0;
+      return typeof value === 'number' ? value : 0;
+    },
+    keyParts(entity, shares) {
+      const current = clip();
+      if (!current) { report('Ouvrez ou créez une animation avant de poser une clé.'); return false; }
+      const posed = keyModelParts(current, entity, shares, time);
+      if (!posed) { report(`Une animation a au plus ${ANIMATION_LIMITS.tracks} pistes.`); return false; }
+      for (const part of shares.keys()) pendingParts.get(entity)?.delete(part);
+      if (!pendingParts.get(entity)?.size) pendingParts.delete(entity);
+      return changeClip(() => posed, `${shares.size === 1 ? `Clé « ${[...shares.keys()][0]} »` : `${shares.size} clés d’articulations`} posée(s) à ${tidy(time)} s.`);
+    },
+    previewPart(entity, part, share) {
+      if (!clip()) return;
+      const held = pendingParts.get(entity) ?? new Map<string, number>();
+      held.set(part, share);
+      pendingParts.set(entity, held);
+      // At most one rebuild of the preview per frame while the slider moves.
+      if (!partsFrame) partsFrame = requestAnimationFrame(() => { partsFrame = 0; rebuildPreview(); });
     },
     report,
     refresh: () => render(),

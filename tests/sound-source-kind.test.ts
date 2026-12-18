@@ -38,7 +38,7 @@ test('Sons : un haut-parleur d’ambiance devient « continu » dès que sa réa
   // Repeated while the zone holds: the reaction carries its condition, as the trigger editor writes it.
   expect(ambienceRoute(inZone(8), jingle.id)?.if).toEqual({ mode: 'all', terms: [{ entity: zone.id, is: true }] });
 
-  // A reaction the author rewrote in Automatiser (once) is no longer the atelier's: back to « ambiance ».
+  // A reaction the author rewrote in Orchestrer (once) is no longer the atelier's: back to « ambiance ».
   const rewritten = withRoute({ ...ambienceReaction('ambiance-accueil', jingle, { on: 'level-starts' }, 12), once: true });
   expect(ambienceRoute(rewritten, jingle.id)).toBeUndefined();
   expect(soundKindOf(rewritten, jingle)).toBe('ambience');

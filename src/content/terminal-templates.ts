@@ -5,7 +5,7 @@ import { NEW_TERMINAL_THEME, terminalsSchema, type TerminalProgram, type Termina
  * the copy is independent (editing it never changes the model, nor another copy) and remembers
  * the model it came from in `template`. Each model works alone — it names no memory, object or
  * clip of a room — and is a starting point the author completes: the messages it sends are the
- * requests a reaction of Automatiser will answer (`<id>-…`).
+ * requests a reaction of Orchestrer will answer (`<id>-…`).
  */
 export interface TerminalTemplate {
   readonly key: string;
@@ -176,7 +176,7 @@ export const terminalTemplates: readonly TerminalTemplate[] = [
     }),
   },
   {
-    key: 'equipment', label: 'Contrôle d’équipement', summary: 'Allumer, éteindre, régler : des demandes confirmées par Automatiser.',
+    key: 'equipment', label: 'Contrôle d’équipement', summary: 'Allumer, éteindre, régler : des demandes confirmées par Orchestrer.',
     make: (id, entity, label = 'Contrôle d’équipement') => ({
       id, entity, label, template: 'equipment', mode: 'hybrid',
       greeting: [say('hello', 'Pupitre de contrôle. Commandes : on, off, etat.', { as: 'system' })],

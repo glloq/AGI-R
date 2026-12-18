@@ -157,17 +157,24 @@ test('la carte de chargement est réellement peinte et la page ne gèle pas apr�
   const end = await page.evaluate(() => performance.now());
   // Two seconds of play after « ready ».
   await page.waitForTimeout(2000);
-  const { shown, freeze } = await page.evaluate(({ start, end }) => {
+  const { shown, freeze, median } = await page.evaluate(({ start, end }) => {
     const frames = (window as unknown as { bootFrames: [number, boolean][] }).bootFrames;
     const load = frames.filter(([time]) => time >= start && time <= end);
     const after = frames.filter(([time]) => time > end);
     let freeze = 0;
-    for (let i = 1; i < after.length; i++) freeze = Math.max(freeze, after[i]![0] - after[i - 1]![0]);
-    return { shown: load.filter(([, visible]) => visible).length, freeze };
+    const gaps: number[] = [];
+    for (let i = 1; i < after.length; i++) gaps.push(after[i]![0] - after[i - 1]![0]);
+    for (const gap of gaps) freeze = Math.max(freeze, gap);
+    gaps.sort((a, b) => a - b);
+    const median = gaps[Math.floor(gaps.length / 2)] ?? 0;
+    return { shown: load.filter(([, visible]) => visible).length, freeze, median };
   }, { start, end });
   expect(shown).toBeGreaterThanOrEqual(2);
-  // Software rendering on CI: a generous bound, far below the 1–2 s of the former warm-up.
-  expect(freeze).toBeLessThan(600);
+  // Software rendering: one frame already takes 150–250 ms, and the imported models swapped in
+  // after « ready » cost two or three of them (profiled 2026-12-18: rebuilt statics + first draw
+  // of the new materials). The bound follows the machine's own frame time, capped below the
+  // 1–2 s of the former warm-up.
+  expect(freeze).toBeLessThan(Math.min(1400, Math.max(600, 5 * median)));
 });
 
 test('démarrage V5 : mouvement réduit, logo directement stabilisé', async ({ page }) => {

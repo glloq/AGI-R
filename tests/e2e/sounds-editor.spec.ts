@@ -164,11 +164,15 @@ test('Sons : sources en arbre par étage et par pièce, nœud « Robot », ongle
   await expect(right.locator('.sound-selection')).toHaveText('Caméra de l’accueil');
 
   // « Robot » : the sounds of its actions, for the whole level.
-  const robot = left.getByRole('button', { name: 'Robot · sons des actions' });
+  const robot = left.getByRole('button', { name: 'Robot · actions, chocs, roulement' });
   await robot.click();
   await expect(robot).toHaveAttribute('aria-pressed', 'true');
   await expect(right.locator('.sound-selection')).toHaveText('Robot');
   await expect(right.getByLabel('Saut réussi')).toBeVisible();
+  // Its shocks and hard landings too (2026-12-17), and the way to its rolling, by material.
+  await expect(right.getByLabel('Choc du robot contre un obstacle')).toHaveValue('');
+  await expect(right.getByLabel('Atterrissage dur du robot')).toBeVisible();
+  await expect(right.locator('[data-robot-materials]')).toBeVisible();
   await expect(dock.locator('.sound-pins button[aria-pressed="true"]')).toHaveCount(0);
   await right.getByLabel('Photo prise').selectOption('silent');
   await expect(right.getByLabel('Photo prise')).toHaveValue('silent');
@@ -180,8 +184,8 @@ test('Sons : sources en arbre par étage et par pièce, nœud « Robot », ongle
   // The library lists every family; « Ajouter » starts the placement of a speaker of the chosen kind.
   await left.getByRole('tab', { name: 'Bibliothèque' }).click();
   await expect(left.locator('.sound-library h3')).toHaveText(['Objets', 'Robot', 'Annonces', 'Variantes du niveau']);
-  await left.getByRole('tab', { name: 'Ajouter' }).click();
-  await left.getByRole('button', { name: 'Haut-parleur d’ambiance' }).click();
+  await page.locator('[data-sound-add]').click();
+  await page.locator('.sound-add').getByRole('button', { name: 'Haut-parleur d’ambiance' }).click();
   await expect(dock.getByRole('group', { name: 'Types de points sonores affichés' }).getByRole('button', { name: /^Ambiance/ })).toHaveAttribute('aria-pressed', 'true');
   await expect(dock.locator('.sound-map')).toHaveAttribute('data-placement', '');
   const speakers = await dock.locator('.sound-pins button').count();
@@ -255,8 +259,8 @@ test('Sons : types de points en couleurs sur le plan, filtres cumulables, « Son
   await expect(left.locator('.sound-filter-status')).toContainText('4 sources');
 
   // « Ajouter » → « Son continu » : a decor speaker and the reaction that repeats it from the start of the level.
-  await left.getByRole('tab', { name: 'Ajouter' }).click();
-  await left.getByRole('button', { name: 'Son continu (boucle)' }).click();
+  await page.locator('[data-sound-add]').click();
+  await page.locator('.sound-add').getByRole('button', { name: 'Son continu (boucle)' }).click();
   await expect(types.getByRole('button', { name: 'Sources réglées seulement' })).toHaveAttribute('aria-pressed', 'false');
   expect(await pressed()).toEqual(['true', 'true', 'true', 'true']);
   await dock.locator('.sound-map').click({ position: { x: 200, y: 200 } });
@@ -304,9 +308,8 @@ test('Sons : la ligne de budget « Sons » remplace celle du niveau et détaille
   await expect(track).toBeFocused();
 
   // A continuous sound more: the line follows the level at once.
-  const left = page.locator('[data-panel="left"] .sound-left');
-  await left.getByRole('tab', { name: 'Ajouter' }).click();
-  await left.getByRole('button', { name: 'Son continu (boucle)' }).click();
+  await page.locator('[data-sound-add]').click();
+  await page.locator('.sound-add').getByRole('button', { name: 'Son continu (boucle)' }).click();
   await dock.locator('.sound-map').click({ position: { x: 200, y: 200 } });
   await expect(line).toContainText('3 sons continus');
   await expect(line.locator('.resource-value')).toHaveText('! 75 %');
@@ -384,8 +387,8 @@ test('Sons : l’inspecteur range les sons par usage, une portée par objet, la 
   await page.keyboard.press('Escape');
 
   // A listening point: what it hears of the source, right under its sounds.
-  await left.getByRole('tab', { name: 'Ajouter' }).click();
-  await left.getByRole('button', { name: 'Point d’écoute' }).click();
+  await page.locator('[data-sound-add]').click();
+  await page.locator('.sound-add').getByRole('button', { name: 'Point d’écoute' }).click();
   await dock.locator('.sound-map').click({ position: { x: 300, y: 300 } });
   await expect(right.getByRole('heading', { level: 3 })).toHaveText(['Son de la source', 'Au point d’écoute', 'Bruit de fond', 'Volume et portée', 'Haut-parleur']);
   await expect(right.locator('.sound-listener-tools')).toContainText('% au point d’écoute');
@@ -420,8 +423,8 @@ test('Sons : la portée montre où le son s’entend, direct dans la pièce, ass
 
   // Heard from the red room, behind the east wall: the preview is muffled; from the hall it is not.
   const listenAt = async (x: number, z: number) => {
-    await left.getByRole('tab', { name: 'Ajouter' }).click();
-    await left.getByRole('button', { name: 'Point d’écoute' }).click();
+    await page.locator('[data-sound-add]').click();
+    await page.locator('.sound-add').getByRole('button', { name: 'Point d’écoute' }).click();
     const [left0, top0] = await dock.locator('.sound-reach-layer > g').evaluate((node, [wx, wz]) => {
       const matrix = (node as unknown as SVGGraphicsElement).getScreenCTM()!;
       return [matrix.a * wx! + matrix.e, matrix.d * wz! + matrix.f];
@@ -736,8 +739,8 @@ test('Sons : son continu d’un objet, choisi dans l’inspecteur et essayé (SO
   await loop.selectOption('');
   await expect(right.getByRole('button', { name: 'Écouter 3 s' })).toBeDisabled();
   // « Ajouter » → « Point sonore » : an invisible source that only breathes, 6 m around it.
-  await left.getByRole('tab', { name: 'Ajouter' }).click();
-  await left.getByRole('button', { name: 'Point sonore (bruit de fond)' }).click();
+  await page.locator('[data-sound-add]').click();
+  await page.locator('.sound-add').getByRole('button', { name: 'Point sonore (bruit de fond)' }).click();
   await dock.locator('.sound-map').click({ position: { x: 430, y: 160 } });
   await expect(right.getByRole('heading', { level: 2 })).toContainText('Point sonore');
   await expect(right.getByLabel('En boucle')).toHaveValue('ventilation');

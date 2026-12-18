@@ -75,12 +75,54 @@ function standingParts(entity: Entity, plain: boolean): { parts: readonly Part[]
  * ambient occlusion. A prop turned by a free angle turns its shadow. Objects that hang in the air
  * (wall decor) get nothing. Pure geometry from the room data: tested without WebGL.
  */
-export function contactPatches(entities: readonly Entity[], include: (entity: Entity) => boolean = () => true): ContactPatch[] {
-  return patchesOf(entities, include, false).map(item => item.patch);
+export function contactPatches(entities: readonly Entity[], include: (entity: Entity) => boolean = () => true, towards?: TowardsLight): ContactPatch[] {
+  return patchesOf(entities, include, false, towards).map(item => item.patch);
+}
+
+/** Unit vector from a point towards the closest lit lamp (undefined in the dark or under the sun's own shadows). */
+export type TowardsLight = (position: readonly [number, number, number]) => { x: number; y: number; z: number } | undefined;
+
+/** Below this height an object casts no stretched shadow: its patch under it is enough. */
+const CAST_HEIGHT = 0.25;
+/** A wall or a partition (thin, long and tall): its base band is enough, its cast would fall behind it. */
+const wallLike = (w: number, h: number, d: number) => h >= 1.5 && Math.min(w, d) <= 0.3 && Math.max(w, d) >= 1.5;
+/** Longest stretch of a cast shadow along the ground (m). */
+const CAST_REACH = 0.9;
+
+/**
+ * Lot RENDU-2 (note 84 of greg): no extra shadow map; the contact shadow of a standing object also
+ * stretches away from the closest lit lamp, like R-01's own, longer when the lamp is low. One more
+ * quad in the same merged mesh: shaped by the footprint seen along the light (its width across,
+ * its length along plus the reach), turned towards the light, lighter than the contact patch.
+ */
+export function castPatch(base: ContactPatch, height: number, light: { x: number; y: number; z: number }): ContactPatch | undefined {
+  const horizontal = Math.hypot(light.x, light.z);
+  if (height < CAST_HEIGHT || light.y <= 0.05 || horizontal < 0.08) return undefined;
+  const reach = Math.min(CAST_REACH, height * horizontal / light.y);
+  if (reach < 0.05) return undefined;
+  const ux = -light.x / horizontal;
+  const uz = -light.z / horizontal;
+  // Half extents of the turned footprint along the cast (u) and across it (v = u turned a quarter).
+  const cos = Math.cos(base.angle);
+  const sin = Math.sin(base.angle);
+  const hw = base.width / 2;
+  const hd = base.depth / 2;
+  // Footprint axes in the world: local +X = (cos, −sin), local +Z = (sin, cos) (three.js turn about Y).
+  const along = Math.abs(ux * cos - uz * sin) * hw + Math.abs(ux * sin + uz * cos) * hd;
+  const across = Math.abs(uz * cos + ux * sin) * hw + Math.abs(uz * sin - ux * cos) * hd;
+  const length = along * 2 + reach;
+  // The quad's local depth axis points along the cast: angle such that local +Z = (ux, uz).
+  const angle = Math.atan2(ux, uz);
+  const shift = reach / 2;
+  return {
+    x: base.x + ux * shift, y: base.y + LIFT / 2, z: base.z + uz * shift,
+    width: across * 2 * 0.9, depth: length, opacity: base.opacity * 0.42,
+    margin: Math.min(0.25, base.margin + reach * 0.25), round: Math.min(across, 0.12), angle,
+  };
 }
 
 /** `plain`: every object counts as its whole box, unturned (what moves keeps one simple patch). */
-function patchesOf(entities: readonly Entity[], include: (entity: Entity) => boolean, plain: boolean): { id: string; patch: ContactPatch }[] {
+function patchesOf(entities: readonly Entity[], include: (entity: Entity) => boolean, plain: boolean, towards?: TowardsLight): { id: string; patch: ContactPatch }[] {
   const bodies = collisionBodies(entities.filter(entity => entity.solid && entity.mechanism?.type !== 'decal'));
   /** Top of the highest solid body under (x, z) at or below `y` (the surface something rests on). */
   const support = (x: number, z: number, y: number, ignore: string) => {
@@ -97,7 +139,8 @@ function patchesOf(entities: readonly Entity[], include: (entity: Entity) => boo
   };
   const patches: { id: string; patch: ContactPatch }[] = [];
   for (const entity of entities) {
-    if (NO_PATCH.has(entity.mechanism?.type ?? '') || entity.shape === 'ramp' || entity.shape === 'stairs' || !include(entity)) continue;
+    // A lintel spans its doorway between the walls: no shadow on the door under it (greg, RENDU-1b).
+    if (NO_PATCH.has(entity.mechanism?.type ?? '') || entity.structure === 'lintel' || entity.shape === 'ramp' || entity.shape === 'stairs' || !include(entity)) continue;
     const [w, h, d] = entity.size;
     if (w * d > MAX_AREA || h < 0.03 || Math.min(w, d) < 0.02) continue;
     const [x, y, z] = entity.position;
@@ -124,6 +167,10 @@ function patchesOf(entities: readonly Entity[], include: (entity: Entity) => boo
       const spread = legs ? Math.min(margin, 0.03 + 0.6 * Math.min(part.width, part.depth)) : margin;
       patches.push({ id: entity.id, patch: { x: px, y: below + LIFT, z: pz, width: part.width, depth: part.depth, opacity: legs ? Math.max(darkness, 0.5) : darkness, margin: spread, round: part.round, angle } });
     }
+    // Stretched away from the closest lit lamp: the whole box of a solid block (legs: what is above them).
+    const light = towards && rests && !legs && !entity.structure && !wallLike(w, h, d) ? towards([x, bottom + h / 2, z]) : undefined;
+    const cast = light && castPatch({ x, y: under + LIFT, z, width: w, depth: d, opacity: darkness, margin, round: 0, angle }, h, light);
+    if (cast) patches.push({ id: entity.id, patch: cast });
   }
   return patches;
 }

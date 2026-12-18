@@ -68,6 +68,11 @@ export const modelPartSchema = z.strictObject({
   kind: z.enum(['turn', 'slide']),
   axis,
   travel: num(-3600, 3600),
+  /**
+   * Liaisons (lot AR-1, docs/105): the angle (°) or offset (m) the node rests at, as the author
+   * reads it (Animer shows `min` to `min + travel`). Display only: the node's rest already holds it.
+   */
+  min: z.optional(num(-3600, 3600)),
   input: z.enum(['in', 'value']),
   seconds: z._default(num(0, 10), 0.4),
   positions: z.optional(positionsSchema),
@@ -186,13 +191,23 @@ export interface ModelMotion {
   readonly id: string;
   readonly kind: 'part' | 'clip';
   readonly label: string;
+  /** A part: its two ends as the author reads them (degrees or metres), share 0 at `from`. */
+  readonly range?: { readonly from: number; readonly to: number; readonly unit: '°' | 'm'; readonly axis: 'x' | 'y' | 'z' };
 }
 
 /** The parts, then the clips, of a model: what an animation track can drive (`track.part`). */
 export function modelMotions(manifest: Pick<ModelManifest, 'parts' | 'clips'>): ModelMotion[] {
   const turn = { x: 'X', y: 'Y', z: 'Z' } as const;
   return [
-    ...manifest.parts.map(part => ({ id: part.id, kind: 'part' as const, label: `${part.id} — pièce, ${part.kind === 'turn' ? `tourne de ${part.travel}° autour de ${turn[part.axis]}` : `glisse de ${part.travel} m sur ${turn[part.axis]}`}` })),
+    ...manifest.parts.map(part => {
+      const from = part.min ?? 0;
+      const to = Math.round((from + part.travel) * 1e4) / 1e4;
+      const unit = part.kind === 'turn' ? '°' as const : 'm' as const;
+      const label = part.min === undefined
+        ? `${part.id} — pièce, ${part.kind === 'turn' ? `tourne de ${part.travel}° autour de ${turn[part.axis]}` : `glisse de ${part.travel} m sur ${turn[part.axis]}`}`
+        : `${part.id} — pièce, ${part.kind === 'turn' ? 'tourne' : 'glisse'} de ${from} à ${to} ${unit} ${part.kind === 'turn' ? 'autour de' : 'sur'} ${turn[part.axis]}`;
+      return { id: part.id, kind: 'part' as const, label, range: { from, to, unit, axis: part.axis } };
+    }),
     ...manifest.clips.map(clip => ({ id: clip.id, kind: 'clip' as const, label: `${clip.id} — clip « ${clip.name} »` })),
   ];
 }

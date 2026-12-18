@@ -9,7 +9,7 @@ test('objectifs sur le plan : parcours numéroté, une étape ajoutée par un cl
   await openTestRoom(page, fixtureRoom('salles/laboratoire'));
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
-  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  await page.getByRole('button', { name: 'Réglages du niveau', exact: true }).click();
   const settings = page.locator('dialog.level-dialog');
   await settings.getByRole('tab', { name: 'Objectifs' }).click();
   const plan = settings.locator('[data-level-route-plan]');

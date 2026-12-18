@@ -1,7 +1,7 @@
 import { BoxGeometry, MeshStandardMaterial } from 'three';
 import { expect, test } from 'vitest';
 import { bdTones, patchTones } from '../src/rendering/bd-tones';
-import { FOOT, FOOT_ITEMS, INK_FAR, INK_FULL, RIM, footOf, inkWidth, patchFeet, rimOf, setFoot, shellOf } from '../src/rendering/ink-feet';
+import { FOOT, FOOT_ITEMS, INK_FAR, INK_FULL, RIM, footOf, inkWidth, patchFeet, rimCuts, rimOf, setFoot, shellOf, splitBands } from '../src/rendering/ink-feet';
 import { KitLibrary } from '../src/rendering/kit/scene';
 import { OUTLINE_WIDTH, Outlines, inkedFoot, outlinable, outlinedEntity } from '../src/rendering/outline';
 import { meshSchema } from '../src/content/mesh-config';
@@ -123,9 +123,11 @@ test('angles de la pièce (GR-7) : le trait est au coin visible, pas dans le mur
   const rim = rimOf(face(-0.1, 6), [0, 0, 1], shell);
   // Vertex 0: x = -0.1, inside the wall across: its start distance is negative (hidden), linear.
   expect(rim[1]! - RIM).toBeCloseTo(-0.2, 6);
-  // Vertex 1: x = 6, the free east end: 5.9 m from the corner (x = 0.1); the free end takes no line.
+  // Vertex 1: x = 6, the free east end: 5.9 m from the corner (x = 0.1); the free end is an edge of
+  // the wall and takes its line too (RENDU-1b): 0 at the end, 6.1 m away at the west vertex.
   expect(rim[4]! - RIM).toBeCloseTo(5.9, 6);
-  expect(rim[5]).toBe(0);
+  expect(rim[5]! - RIM).toBeCloseTo(0, 6);
+  expect(rim[2]! - RIM).toBeCloseTo(6.1, 6);
   // Under the ceiling: 3 m below the top at the floor, 0 at the top.
   expect(rim[0]! - RIM).toBeCloseTo(3, 6);
   expect(rim[6]! - RIM).toBeCloseTo(0, 6);
@@ -134,14 +136,20 @@ test('angles de la pièce (GR-7) : le trait est au coin visible, pas dans le mur
 test('angles (GR-7) : deux segments dans le même plan continuent le mur, sans trait au joint', () => {
   const shell = shellOf([wall([0, 0, -0.1], [4, 3, 0.1]), wall([4, 0, -0.1], [8, 3, 0.1])]);
   const rim = rimOf(face(0, 4), [0, 0, 1], shell);
-  // Neither the free start at x = 0 (the side of an opening) nor the joint at x = 4 takes a line:
-  // only a wall turned across the face makes a corner (greg, 2026-12-09).
-  expect(rim[1]).toBe(0);
+  // The joint at x = 4 takes no line: the wall goes on, as high, in the same plane.
   expect(rim[2]).toBe(0);
-  // Beside a lower piece over a doorway (a lintel), nor the piece itself: no vertical line.
+  expect(rim[5]).toBe(0);
+  // The free start at x = 0 (the side of an opening) is an edge: its line (RENDU-1b, greg).
+  expect(rim[1]! - RIM).toBeCloseTo(0, 6);
+  expect(rim[4]! - RIM).toBeCloseTo(4, 6);
+  // Beside a lower piece over a doorway (a lintel), the side of the doorway takes its line too.
   const lintel = shellOf([wall([0, 0, -0.1], [4, 3, 0.1]), wall([4, 2.2, -0.1], [5, 3, 0.1])]);
-  expect(rimOf(face(0, 4), [0, 0, 1], lintel)[2]).toBe(0);
-  const over = rimOf([4, 2.2, 0.1, 5, 2.2, 0.1, 5, 3, 0.1, 4, 2.2, 0.1, 5, 3, 0.1, 4, 3, 0.1], [0, 0, 1], lintel);
+  expect(rimOf(face(0, 4), [0, 0, 1], lintel)[5]! - RIM).toBeCloseTo(0, 6);
+  // The far side of the doorway, a wall from x = 5: its start at x = 5 as well.
+  const far = shellOf([wall([0, 0, -0.1], [4, 3, 0.1]), wall([4, 2.2, -0.1], [5, 3, 0.1]), wall([5, 0, -0.1], [9, 3, 0.1])]);
+  expect(rimOf(face(5, 9), [0, 0, 1], far)[1]! - RIM).toBeCloseTo(0, 6);
+  // The piece over the doorway, between both sides: no vertical line (the walls go on at its ends).
+  const over = rimOf([4, 2.2, 0.1, 5, 2.2, 0.1, 5, 3, 0.1, 4, 2.2, 0.1, 5, 3, 0.1, 4, 3, 0.1], [0, 0, 1], far);
   expect(over.filter((_, index) => index % 3 !== 0).every(value => value === 0)).toBe(true);
 });
 
@@ -149,7 +157,7 @@ test('angles (GR-7) : un mur qui bute contre l’extrémité d’une face en fai
   // A wall along x from 0 to 4; a wall across, from x = 4 to 4.2, standing in front of the face.
   const shell = shellOf([wall([0, 0, -0.1], [4, 3, 0.1]), wall([4, 0, -0.1], [4.2, 3, 5])]);
   const rim = rimOf(face(0, 4), [0, 0, 1], shell);
-  expect(rim[1]).toBe(0);
+  expect(rim[1]! - RIM).toBeCloseTo(0, 6);
   expect(rim[2]! - RIM).toBeCloseTo(4, 6);
   expect(rim[5]! - RIM).toBeCloseTo(0, 6);
 });
@@ -169,9 +177,37 @@ test('angles (GR-7) : les faces peintes d’un mur portent leurs coins là où i
   const south = surfacePatches(walls[0]!).find(patch => patch.face === 'south')!;
   const world = south.positions.map((value, index) => value + walls[0]!.position[index % 3]!);
   const rim = rimOf(world, south.normals.slice(0, 3), shell);
-  // Every vertex: the corner at x = 0.1 (start); the free end at x = 6 takes no line.
+  // Every vertex: the corner at x = 0.1 (start); the free end at x = 6 its edge (RENDU-1b).
   for (let v = 0; v < world.length / 3; v++) {
     expect(rim[v * 3 + 1]! - RIM).toBeCloseTo(world[v * 3]! - 0.1, 6);
-    expect(rim[v * 3 + 2]).toBe(0);
+    expect(rim[v * 3 + 2]! - RIM).toBeCloseTo(6 - world[v * 3]!, 6);
   }
+});
+
+test('côtés des portes (RENDU-1b) : le trait du côté de la porte s’arrête sous le linteau', () => {
+  // A wall from x = 0 to 4, a doorway from 4 to 5 under a lintel (2.2 m to 3 m), a wall from x = 5.
+  const shell = shellOf([
+    wall([0, 0, -0.1], [4, 3, 0.1]), wall([5, 0, -0.1], [9, 3, 0.1]),
+    { ...wall([4, 2.2, -0.1], [5, 3, 0.1]), structure: 'lintel' as const },
+  ]);
+  expect(shell).toHaveLength(3);
+  // The face of the first wall is cut at the lintel's underside only.
+  expect(rimCuts(face(0, 4), [0, 0, 1], shell)).toEqual([2.2]);
+  // A frame (a lintel with colliders) is no part of the shell.
+  expect(shellOf([{ ...wall([4, 0, -0.2], [5, 2.4, 0.2]), structure: 'lintel', colliders: [{ min: [0, 0, 0], max: [1, 1, 1] }] }])).toHaveLength(0);
+  const uvs = [0, 0, 4, 0, 4, 3, 0, 0, 4, 3, 0, 3];
+  const [below, above] = splitBands(face(0, 4), uvs, [0, 0, 1], [2.2]);
+  expect(below!.positions.filter((_, index) => index % 3 === 1)).toEqual([0, 0, 2.2, 0, 2.2, 2.2]);
+  expect(above!.positions.filter((_, index) => index % 3 === 1)).toEqual([2.2, 2.2, 3, 2.2, 3, 3]);
+  // The texture keeps its place: v follows the height.
+  expect(below!.uvs[5]).toBeCloseTo(2.2, 6);
+  expect(above!.uvs[1]).toBeCloseTo(2.2, 6);
+  // Below: the side of the doorway (x = 4) takes its line; above, the lintel goes on: none.
+  const low = rimOf(below!.positions, [0, 0, 1], shell, 3);
+  expect(low[5]! - RIM).toBeCloseTo(0, 6);
+  expect(low[2]! - RIM).toBeCloseTo(4, 6);
+  // The line under the ceiling stays measured from the ceiling, not from the cut.
+  expect(low[6]! - RIM).toBeCloseTo(0.8, 6);
+  const high = rimOf(above!.positions, [0, 0, 1], shell, 3);
+  expect(high.filter((_, index) => index % 3 === 2).every(value => value === 0)).toBe(true);
 });

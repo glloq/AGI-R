@@ -193,14 +193,14 @@ export function meshIssues(entity: MeshEntity): string[] {
   // A ramp or stairs keeps the camera out too (its volume underneath): « La caméra traverse » may be set on it.
   const slope = entity.shape === 'ramp' || entity.shape === 'stairs';
   const others = mesh.geometric || mesh.lod || mesh.lock || mesh.robot === false || mesh.optics === false;
-  if ((slope ? others : collision) && !entity.solid) issues.push('Config Mesh : les réglages de collision ne valent que pour un objet solide.');
-  if (mesh.geometric && !decor(entity)) issues.push('Config Mesh : seule une pièce de décor suit sa géométrie.');
-  if (mesh.lod === 'compound' && mesh.geometric) issues.push('Config Mesh : une collision géométrique n’est pas faite de primitives.');
-  if ((mesh.lod === 'hull' || mesh.lod === 'simplified' || mesh.lod === 'precise') && !mesh.geometric) issues.push('Config Mesh : ce LOD suit la géométrie (type « Collision géométrique »).');
-  if (mesh.lod && mesh.lod !== 'primitive' && !entity.colliders) issues.push('Config Mesh : ce LOD demande ses boîtes de collision.');
-  if (mesh.lod === 'primitive' && entity.colliders) issues.push('Config Mesh : une primitive n’a pas de boîtes de collision.');
-  if (mesh.hidden && entity.mechanism?.type === 'zone') issues.push('Config Mesh : une zone est déjà invisible en jeu.');
-  if (mesh.hidden && entity.mechanism?.type === 'decal' && entity.mechanism.clue) issues.push('Config Mesh : un indice nécessaire n’est jamais masqué.');
+  if ((slope ? others : collision) && !entity.solid) issues.push('Physique et collisions : les réglages de collision ne valent que pour un objet solide.');
+  if (mesh.geometric && !decor(entity)) issues.push('Physique et collisions : seule une pièce de décor suit sa géométrie.');
+  if (mesh.lod === 'compound' && mesh.geometric) issues.push('Physique et collisions : une collision géométrique n’est pas faite de primitives.');
+  if ((mesh.lod === 'hull' || mesh.lod === 'simplified' || mesh.lod === 'precise') && !mesh.geometric) issues.push('Physique et collisions : ce LOD suit la géométrie (type « Collision géométrique »).');
+  if (mesh.lod && mesh.lod !== 'primitive' && !entity.colliders) issues.push('Physique et collisions : ce LOD demande ses boîtes de collision.');
+  if (mesh.lod === 'primitive' && entity.colliders) issues.push('Physique et collisions : une primitive n’a pas de boîtes de collision.');
+  if (mesh.hidden && entity.mechanism?.type === 'zone') issues.push('Physique et collisions : une zone est déjà invisible en jeu.');
+  if (mesh.hidden && entity.mechanism?.type === 'decal' && entity.mechanism.clue) issues.push('Physique et collisions : un indice nécessaire n’est jamais masqué.');
   return issues;
 }
 
@@ -297,6 +297,7 @@ const SHELL: ReadonlySet<Entity['structure']> = new Set(['wall', 'floor', 'ceili
  * imported) nor mechanism is masonry: rooms older than the plan build their walls, floors and partitions with such blocks,
  * laid flush against each other.
  */
-export const outlinable = (entity: Pick<Entity, 'structure' | 'mechanism' | 'model' | 'importedModel' | 'shape' | 'size'>) =>
+export const outlinable = (entity: Pick<Entity, 'structure' | 'mechanism' | 'model' | 'importedModel' | 'shape' | 'size'> & { readonly form?: unknown }) =>
   !SHELL.has(entity.structure) && entity.mechanism?.type !== 'decal' && entity.mechanism?.type !== 'zone' &&
-  (entity.mechanism !== undefined || entity.importedModel !== undefined || kitAssetFor(entity) !== 'block');
+  // A parametric form (platform, shape of the Outils, lot RENDU-1) is an object, though drawn on the block.
+  (entity.mechanism !== undefined || entity.importedModel !== undefined || entity.form !== undefined || kitAssetFor(entity) !== 'block');

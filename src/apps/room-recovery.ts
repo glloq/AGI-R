@@ -22,7 +22,7 @@ export interface RoomRecoveryHost {
 
 /**
  * Recovery drafts of the rooms edited in the Lab (docs/39 § 10.6): a room changed in the editor
- * (Construire, Animer, Automatiser, Terminaux, Plan…) and not exported yet is written once the
+ * (Construire, Animer, Orchestrer, Terminaux, Plan…) and not exported yet is written once the
  * changes pause, so a reload, a closed tab or a crash does not lose it. Nothing pops up over the
  * view: a badge on the « Charger » button counts them, and the « Charger » window lists them
  * (Ouvrir / Exporter / Supprimer). A room back to what it was when the editor first opened it, or

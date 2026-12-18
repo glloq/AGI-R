@@ -1,3 +1,4 @@
+import { mountCastBar } from './cast-bar';
 import './terminal-editor.css';
 import { consoleFaces } from '../../content/console-faces';
 import type { Room } from '../../content/room';
@@ -29,6 +30,7 @@ import { renderReplies } from './replies';
 import { renderExchange, renderExchangeList, renderTemplates } from './exchanges';
 import { renderKeywords } from './keywords';
 import { renderMoods } from './moods';
+import { renderDialogueEditor, type DialogueEditorState } from './dialogue-editor';
 import { threeColumns } from '../panel-columns';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
@@ -41,11 +43,12 @@ export interface TerminalEditorHost {
 }
 export type TerminalEditor = ReturnType<typeof mountTerminalEditor>;
 
-type Tab = 'exchanges' | 'templates' | 'keywords' | 'moods' | 'general' | ElementKind | 'conditions' | 'signals' | 'animations' | 'replies' | 'test';
+type Tab = 'ia-dialogues' | 'exchanges' | 'templates' | 'keywords' | 'moods' | 'general' | ElementKind | 'conditions' | 'signals' | 'animations' | 'replies' | 'test';
 interface Section { readonly id: Tab; readonly label: string; readonly count?: ElementKind; readonly hint: string }
 /** The sections of the level's terminal (docs/48 § 6.4, U3): what the author does often first. */
 /** ZIA herself (lot ZA-1, docs/85): what she says and when, her typical replies. */
 const ziaSections: readonly Section[] = [
+  { id: 'ia-dialogues', label: 'Dialogues', hint: 'Ce que disent ZIA et les autres IA, en nœuds : messages, questions, attentes, humeurs. Orchestrer les lance' },
   { id: 'exchanges', label: 'Échanges', hint: 'Ce que ZIA dit et quand : phrases, questions et réponses du joueur, en conversation' },
   { id: 'keywords', label: 'Mots-clés', hint: 'Ce que ZIA répond aux mots que le joueur lui écrit sur le téléphone' },
   { id: 'moods', label: 'Humeurs et affection', hint: 'Ses humeurs, son visage, son ton ; son affection pour R-01 et ce qui la change' },
@@ -92,6 +95,8 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
   let node: string | undefined;
   let reply: string | undefined;
   let exchange: string | undefined;
+  /** Lot DG-2: the dialogues open in tabs, the one shown, its chosen node. */
+  const dialogueState: DialogueEditorState = { open: [] };
   /** Nodes picked together in the graph (Ctrl / Maj + clic): copied, pasted, removed, moved at once. */
   let picked = new Set<string>();
   let nodeClipboard: DialogueNode[] = [];
@@ -167,7 +172,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
       const path = key.replace(/^general\./, '').split('.').map(part => (/^\d+$/.test(part) ? Number(part) : part));
       try {
         const made = addRecipe(document, current.id, path, choice);
-        if (commitRoom(made.room)) report(`Recette ajoutée : le terminal envoie « ${made.message} », Automatiser agit puis confirme (groupe « ${RECIPE_GROUP} »).`);
+        if (commitRoom(made.room)) report(`Recette ajoutée : le terminal envoie « ${made.message} », Orchestrer agit puis confirme (groupe « ${RECIPE_GROUP} »).`);
       } catch (error) { report((error as Error).message); }
     },
     update: (change, done) => update(change, done),
@@ -249,13 +254,10 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
       button('Remplacer par un fichier…', () => importInput.click(), 'Le programme du niveau est remplacé par celui du fichier (Ctrl+Z pour revenir)', { termImport: '' }),
       button('Supprimer le programme', () => deleteProgram(), 'Retire le programme : l’objet garde son comportement d’origine', { termDelete: '' })));
   menu.dataset.termMenu = '';
-  // The whole width by default (lot Z-9, greg 2026-12-12: the 3D view is of no use here; her places
-  // are on the plan, left); « Salle 3D » brings the room back on the left, her terminal framed.
-  let showRoom = false;
-  const wideButton = button('Salle 3D', () => { showRoom = !showRoom; layout(); if (showRoom) frameTerminal(); }, 'Montrer la salle en 3D à gauche (encore un clic : la page reprend toute la largeur)', { termWide: '' });
+  // The whole width (lot Z-9, greg 2026-12-12: the 3D view is of no use here; her places are on
+  // the plan, left). greg 2026-12-18: no « Salle 3D » button in the head any more.
   function layout() {
-    wideButton.setAttribute('aria-pressed', String(showRoom));
-    if (on) shell.dataset.terminals = showRoom ? 'room' : 'edit';
+    if (on) shell.dataset.terminals = 'edit';
   }
   const places = mountPlaces({
     room: () => room(),
@@ -263,10 +265,12 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     commit: candidate => commitRoom(candidate),
     report: text => report(text),
   });
+  // Lot IA-2 (docs/96): who is who; greg 2026-12-18: condensed at the top of the left column.
+  const castBar = mountCastBar({ room: () => room(), commit: candidate => commitRoom(candidate), report: text => report(text), chosen: () => { if (tab === 'ia-dialogues') render(); } });
   const columns = h('div', { className: 'term-columns' });
   // The Lab's three parts, the same controls as Construire and Animer (q. 800): widths and folds remembered.
   threeColumns(columns,
-    h('div', { className: 'term-left' }, h('h4', { className: 'zia-group', textContent: 'ZIA' }), ziaNav, library, h('h4', { className: 'zia-group', textContent: 'Terminal du niveau' }), filter, nav, more, places.element),
+    h('div', { className: 'term-left' }, castBar.element, h('h4', { className: 'zia-group', textContent: 'ZIA' }), ziaNav, library, h('h4', { className: 'zia-group', textContent: 'Terminal du niveau' }), filter, nav, more, places.element),
     h('div', { className: 'term-main' }, panel), inspector,
     { key: 'zia', left: { label: 'Échanges et outils de ZIA', min: 190, max: 420 }, right: { label: 'Réglages et aperçu', min: 280, max: 560 } });
 
@@ -275,7 +279,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
       h('strong', { textContent: 'ZIA' }), title, programSelect, badge,
       h('span', { className: 'term-spring' }),
       // Annuler / Rétablir and the way back are the Lab's header (docs/41 § 3.2): one history, the room's.
-      wideButton, menu, importInput),
+      menu, importInput),
     columns,
     h('p', { className: 'term-status' }, message), messageList);
 
@@ -316,7 +320,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     } else {
       askNote.textContent = target?.mechanism?.type === 'terminal'
         ? 'Ce terminal a des codes Ghost Protocol : sa question n’est pas reprise et il garde ses réglages tels quels.'
-        : 'La bonne réponse prévient la salle : une réaction d’Automatiser peut alors ouvrir, allumer…';
+        : 'La bonne réponse prévient la salle : une réaction d’Orchestrer peut alors ouvrir, allumer…';
     }
     templateSelect.onchange!(new Event('change'));
   }
@@ -625,7 +629,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
 
   function renderConditions(target: TerminalProgram) {
     const rows = [...programConditions(target)];
-    panel.append(h('p', { className: 'term-note', textContent: 'Toutes les conditions du terminal, à l’endroit où elles sont écrites, modifiables ici (mêmes termes qu’Automatiser : objets, mémoires, animations ; plus les variables, compteurs, commandes, dialogues, indices, objets portés, disquette, capacité, mode, messages reçus, arguments). Une condition s’ajoute dans l’élément qui la porte.' }));
+    panel.append(h('p', { className: 'term-note', textContent: 'Toutes les conditions du terminal, à l’endroit où elles sont écrites, modifiables ici (mêmes termes qu’Orchestrer : objets, mémoires, animations ; plus les variables, compteurs, commandes, dialogues, indices, objets portés, disquette, capacité, mode, messages reçus, arguments). Une condition s’ajoute dans l’élément qui la porte.' }));
     const list = h('ol', { className: 'term-table term-conditions' });
     for (const { condition, path } of rows) {
       const place = ['terminals', (room()?.terminals ?? []).indexOf(target), ...path];
@@ -644,7 +648,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
   function renderSignals() {
     const document = room();
     if (!document) return;
-    panel.append(h('p', { className: 'term-note', textContent: 'Les messages de la salle : qui les envoie, qui les écoute. Un terminal envoie des demandes ; les réactions d’Automatiser agissent puis confirment. Renommer un message le change partout (terminaux, réactions, scénarios).' }));
+    panel.append(h('p', { className: 'term-note', textContent: 'Les messages de la salle : qui les envoie, qui les écoute. Un terminal envoie des demandes ; les réactions d’Orchestrer agissent puis confirment. Renommer un message le change partout (terminaux, réactions, scénarios).' }));
     const table = h('table', { className: 'term-table' }, h('tr', {}, h('th', { textContent: 'Message' }), h('th', { textContent: 'Envoyé par' }), h('th', { textContent: 'Écouté par' })));
     for (const entry of messageTable(document)) {
       const name = input(entry.message, value => {
@@ -704,7 +708,9 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     panel.dataset.termView = tab;
     const target = program();
     library.replaceChildren();
-    const exchanges = { room: () => room(), commit: (candidate: Room) => commitRoom(candidate), report: (text: string) => report(text), chosen: () => exchange, choose: (id: string | undefined) => { exchange = id; render(); } };
+    const exchanges = { room: () => room(), commit: (candidate: Room) => commitRoom(candidate), report: (text: string) => report(text), chosen: () => exchange, choose: (id: string | undefined) => { exchange = id; render(); },
+      openDialogue: (id: string) => { if (!dialogueState.open.includes(id)) dialogueState.open = [...dialogueState.open, id]; dialogueState.current = id; dialogueState.node = undefined; tab = 'ia-dialogues'; render(); } };
+    if (tab === 'ia-dialogues') { test.hide(); renderDialogueEditor({ room: () => room(), commit: candidate => commitRoom(candidate), report: text => report(text), refresh: () => render(), who: () => castBar.chosen(), choose: who => { castBar.choose(who); render(); } }, dialogueState, library, panel, settings); return; }
     if (tab === 'exchanges') { test.hide(); renderExchangeList(exchanges, library); renderExchange(exchanges, panel, settings); return; }
     if (tab === 'moods') { test.hide(); renderMoods({ ...exchanges, open: id => { exchange = id; tab = 'exchanges'; render(); } }, panel, settings); return; }
     if (tab === 'keywords') { test.hide(); renderKeywords(exchanges, panel, settings); return; }
@@ -757,8 +763,9 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     const settingsScroll = inspector.scrollTop;
     renderPanel();
     renderInspector(items);
-    previewFold.hidden = tab === 'exchanges' || tab === 'templates' || tab === 'keywords' || tab === 'moods' || !target;
+    previewFold.hidden = tab === 'ia-dialogues' || tab === 'exchanges' || tab === 'templates' || tab === 'keywords' || tab === 'moods' || !target;
     places.render();
+    castBar.render();
     panel.scrollTop = scroll;
     inspector.scrollTop = settingsScroll;
     if (focused) dock.querySelector<HTMLElement>(`[data-term-key="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
@@ -847,6 +854,15 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
       const target = entity ? room()?.terminals?.find(item => item.entity === entity) : undefined;
       if (target) { current = target.id; tab = 'general'; }
       else if (entity && freeTerminalEntities(room()!).some(item => item.id === entity)) { entitySelect.value = entity; tab = 'general'; }
+      render();
+    },
+    /** Lot DG-2: opens the ZIA tab on a dialogue of the level (Orchestrer's « Dialogue » node). */
+    async openDialogue(id: string) {
+      await setOn(true);
+      if (!dialogueState.open.includes(id)) dialogueState.open = [...dialogueState.open, id];
+      dialogueState.current = id;
+      dialogueState.node = undefined;
+      tab = 'ia-dialogues';
       render();
     },
     dispose() {

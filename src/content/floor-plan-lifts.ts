@@ -1,0 +1,86 @@
+import { roomRects } from './floor-plan-data';
+import { cutSlabs, storeyCount, storeyElevation, storeyLabel } from './floor-plan-storeys';
+import type { Entity, FloorPlan } from './room';
+import type { Rect } from './plan-rects';
+
+/**
+ * Lifts between two storeys (lot PIECES-8, greg 2026-12-18: « passer les escaliers, ascenseurs et
+ * autres spécificités robot dans la vue 3D »), pure. As a floor hatch (PIECES-2), the floor of the
+ * upper storey and the ceiling under it are cut around the lift's rectangle; a platform of the
+ * engine's `elevator` stands on the floor below and travels up to the floor above. No mechanism
+ * of its own: R-01 rides it in every mode, the folded tank too (what stairs of humans refuse it).
+ * - `cycle` (default): up and down by itself, waiting `dwell` at each floor;
+ * - `auto`: rises while R-01 stands on it, comes back down after it leaves.
+ */
+export type PlanLift = NonNullable<FloorPlan['lifts']>[number];
+
+/** Thickness of the platform (as the catalogue's lift). */
+export const LIFT_DECK = 0.06;
+const LOOK = { color: '#6f7b83', surface: { material: 'tread-plate', tint: '#6f7b83' } } as const;
+
+/** The storey a lift leaves from (ESC-1: lower than the one under its top to rise through several). */
+export const liftFrom = (lift: PlanLift) => lift.from ?? lift.storey - 1;
+const rectOf = (lift: PlanLift): Rect => ({ x: lift.x - lift.width / 2, z: lift.z - lift.depth / 2, width: lift.width, depth: lift.depth });
+const round = (value: number) => Math.round(value * 10000) / 10000;
+
+function roomHolding(plan: FloorPlan, storey: number, rect: Rect) {
+  return plan.rooms.find(room => (room.storey ?? 0) === storey && roomRects(room).some(item =>
+    rect.x >= item.x - 1e-6 && rect.z >= item.z - 1e-6 && rect.x + rect.width <= item.x + item.width + 1e-6 && rect.z + rect.depth <= item.z + item.depth + 1e-6));
+}
+
+/** What is wrong with the lifts of a plan (French, for the author). */
+export function liftProblems(plan: FloorPlan): string[] {
+  const ids = new Set<string>();
+  return (plan.lifts ?? []).flatMap(lift => {
+    const name = `Ascenseur ${lift.id}`;
+    if (ids.has(lift.id)) return [`Deux ascenseurs portent l’identifiant « ${lift.id} ».`];
+    ids.add(lift.id);
+    if (lift.storey >= storeyCount(plan)) return [`${name} : il n’y a pas d’étage ${lift.storey}.`];
+    const from = liftFrom(lift);
+    if (from >= lift.storey) return [`${name} : il part d’un étage sous celui où il arrive.`];
+    const rect = rectOf(lift);
+    if (!roomHolding(plan, from, rect)) return [`${name} : il doit tenir dans une pièce de ${storeyLabel(plan, from)}.`];
+    // Through every storey on its way (ESC-1): a room round its shaft on each.
+    for (let storey = from + 1; storey <= lift.storey; storey++) {
+      if (!roomHolding(plan, storey, rect)) return [`${name} : il faut une pièce au-dessus de lui, à ${storeyLabel(plan, storey)}.`];
+    }
+    return [];
+  });
+}
+
+/** Each lift's platform, and the slabs over it cut (the floor above, the ceiling below). */
+export function withStoreyLifts(plan: FloorPlan, entities: Entity[]): Entity[] {
+  let all = entities;
+  for (const lift of plan.lifts ?? []) {
+    if (liftProblems({ ...plan, lifts: [lift] }).length) continue;
+    const rect = rectOf(lift);
+    const from = liftFrom(lift);
+    const below = roomHolding(plan, from, rect)!;
+    const above = roomHolding(plan, lift.storey, rect)!;
+    const bottom = round(storeyElevation(plan, from) + (below.raise ?? 0));
+    const top = round(storeyElevation(plan, lift.storey) + (above.raise ?? 0));
+    // The slabs of every storey it goes through (ESC-1), not only the last.
+    all = cutSlabs(all, rect, round(top + 0.02), round(storeyElevation(plan, from + 1) - 1.2));
+    all.push({
+      id: `plan-lift-${lift.id}`, label: `Ascenseur · ${lift.id}`, structure: 'floor', solid: true, ...LOOK,
+      position: [lift.x, round(bottom + LIFT_DECK / 2), lift.z], size: [lift.width, LIFT_DECK, lift.depth],
+      mechanism: { type: 'elevator', mode: lift.mode ?? 'cycle', travel: round(top - bottom), speed: 0.5, dwell: lift.dwell ?? 3 },
+    } as Entity);
+  }
+  return all;
+}
+
+/**
+ * A lift laid by a click at (x, z) of storey `from` (the tool « Pièces »): up to the storey above,
+ * or down to the storey below from the top storey. Refused with the plan's reason.
+ */
+export function addLift(plan: FloorPlan, from: number, x: number, z: number, nextId: (used: readonly { id: string }[]) => string): { plan: FloorPlan; id: string } | { reason: string } {
+  const count = storeyCount(plan);
+  if (count < 2) return { reason: 'Ascenseur : ajoutez d’abord un étage (bouton « ＋ Étage » en haut de l’outil).' };
+  const storey = from + 1 < count ? from + 1 : from;
+  const lifts = plan.lifts ?? [];
+  const id = nextId(lifts);
+  const next = { ...plan, lifts: [...lifts, { id, storey, x: round(x), z: round(z), width: 1.2, depth: 1.2 }] } as FloorPlan;
+  const issue = liftProblems(next).find(item => item.startsWith(`Ascenseur ${id} `));
+  return issue ? { reason: issue } : { plan: next, id };
+}

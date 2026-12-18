@@ -47,9 +47,40 @@ export interface PivotView {
   readonly node: string;
   readonly axis: 'x' | 'y' | 'z';
   readonly kind: 'turn' | 'slide';
-  /** Slide: the travel in metres (drawn as a segment); turn: ignored. */
+  /** The high end: degrees (turn) or metres (slide). */
   readonly travel: number;
   readonly active: boolean;
+  /**
+   * Liaisons (lot AR-4, docs/105): the part's id, its low end, where it stands now (degrees or
+   * metres, 0 = the modelled pose), the node's world matrix at that 0 (its carrier posed) and the
+   * radius of its circle. With them, a turn draws its arc from min to max and a slide its segment,
+   * each with a handle that the view's pointer drags.
+   */
+  readonly id?: string;
+  readonly min?: number;
+  readonly amount?: number;
+  readonly frame?: readonly number[];
+  readonly radius?: number;
+}
+
+/** A joint drawn in the view (lot AR-4): what the pointer can grab and drag. */
+export interface JointGizmo {
+  readonly id: string;
+  readonly kind: 'turn' | 'slide';
+  readonly origin: Vector3;
+  readonly axis: Vector3;
+  /** Turn: the direction of angle 0 (unit, across the axis). */
+  readonly ref: Vector3;
+  readonly radius: number;
+  readonly min: number;
+  readonly max: number;
+  readonly amount: number;
+}
+
+/** Where a joint puts its handle for an amount (degrees or metres). */
+export function jointPoint(joint: JointGizmo, amount: number): Vector3 {
+  if (joint.kind === 'slide') return joint.origin.clone().addScaledVector(joint.axis, amount);
+  return joint.ref.clone().applyAxisAngle(joint.axis, (amount * Math.PI) / 180).multiplyScalar(joint.radius).add(joint.origin);
 }
 
 /** The colour of « Manipulable » (light language): what a pivot marks moves. */
@@ -282,6 +313,7 @@ export class AssetViewportScene {
 
   private syncOverlays(asset: MeshAsset, selection: SelectionView) {
     this.clearOverlays();
+    this.joints = [];
     // Selected objects: their box.
     for (const id of selection.nodes) {
       const entry = this.nodes.get(id);
@@ -377,42 +409,89 @@ export class AssetViewportScene {
     }
   }
 
+  /** The joints drawn by the last sync (lot AR-4), for the pointer to grab. */
+  joints: JointGizmo[] = [];
+
   /**
-   * Pivots of moving parts: a point at the node's origin and its axis through it (turn: a line
-   * both ways; slide: the travel), drawn over everything in « Manipulable » orange.
+   * Pivots of moving parts: a point at the node's origin and its axis through it. A part that
+   * knows its ends (lot AR-4) also shows them: a turn its arc from min to max (and the rest of the
+   * circle, faint), a slide its segment, each with a handle where the part stands. Drawn over
+   * everything in « Manipulable » orange; the active part in white.
    */
   private drawPivots(asset: MeshAsset, selection: SelectionView) {
     const bounds = new Box3().setFromObject(this.root);
     const reach = bounds.isEmpty() ? 0.3 : Math.max(0.1, bounds.getSize(new Vector3()).length() * 0.2);
     const lines: number[] = [];
+    const lineColors: number[] = [];
+    const faint: number[] = [];
     const points: number[] = [];
     const colors: number[] = [];
     const color = new Color();
+    const segment = (a: Vector3, b: Vector3) => {
+      lines.push(...a.toArray(), ...b.toArray());
+      lineColors.push(color.r, color.g, color.b, color.r, color.g, color.b);
+    };
     for (const pivot of selection.pivots ?? []) {
       if (!asset.nodes.some(node => node.id === pivot.node)) continue;
-      const world = new Matrix4().fromArray(selection.pose?.get(pivot.node) ?? worldMatrix(asset, pivot.node));
-      const origin = new Vector3().setFromMatrixPosition(world);
-      const axis = new Vector3().setFromMatrixColumn(world, pivot.axis === 'x' ? 0 : pivot.axis === 'y' ? 1 : 2).normalize();
-      const [from, to] = pivot.kind === 'turn'
-        ? [origin.clone().addScaledVector(axis, -reach / 2), origin.clone().addScaledVector(axis, reach / 2)]
-        : [origin.clone(), origin.clone().addScaledVector(axis, pivot.travel)];
-      lines.push(...from.toArray(), ...to.toArray());
-      points.push(...origin.toArray());
       color.setHex(pivot.active ? 0xffffff : PIVOT);
+      const world = new Matrix4().fromArray(pivot.frame ?? selection.pose?.get(pivot.node) ?? worldMatrix(asset, pivot.node));
+      const origin = new Vector3().setFromMatrixPosition(world);
+      const column = pivot.axis === 'x' ? 0 : pivot.axis === 'y' ? 1 : 2;
+      const axis = new Vector3().setFromMatrixColumn(world, column).normalize();
+      points.push(...origin.toArray());
       colors.push(color.r, color.g, color.b);
+      if (pivot.id === undefined || pivot.frame === undefined) {
+        const [from, to] = pivot.kind === 'turn'
+          ? [origin.clone().addScaledVector(axis, -reach / 2), origin.clone().addScaledVector(axis, reach / 2)]
+          : [origin.clone(), origin.clone().addScaledVector(axis, pivot.travel)];
+        segment(from, to);
+        continue;
+      }
+      const ref = new Vector3().setFromMatrixColumn(world, column === 0 ? 1 : 0).normalize();
+      const radius = pivot.radius ?? reach / 2;
+      const joint: JointGizmo = { id: pivot.id, kind: pivot.kind, origin, axis, ref, radius, min: pivot.min ?? 0, max: pivot.travel, amount: pivot.amount ?? 0 };
+      this.joints.push(joint);
+      if (pivot.kind === 'turn') {
+        // The axis, short, through the pivot; the arc of the allowed angles; the circle, faint.
+        segment(origin.clone().addScaledVector(axis, -radius * 0.4), origin.clone().addScaledVector(axis, radius * 0.4));
+        const span = joint.max - joint.min;
+        const steps = Math.max(4, Math.ceil(Math.abs(span) / 10));
+        for (let k = 0; k < steps; k++) segment(jointPoint(joint, joint.min + (span * k) / steps), jointPoint(joint, joint.min + (span * (k + 1)) / steps));
+        for (let k = 0; k < 36; k++) faint.push(...jointPoint(joint, k * 10).toArray(), ...jointPoint(joint, (k + 1) * 10).toArray());
+        // Ticks at both ends, toward the pivot.
+        for (const end of [joint.min, joint.max]) segment(jointPoint(joint, end), jointPoint(joint, end).lerp(origin, 0.25));
+      } else {
+        segment(jointPoint(joint, joint.min), jointPoint(joint, joint.max));
+      }
+      points.push(...jointPoint(joint, joint.amount).toArray());
+      colors.push(1, 1, 1);
     }
     if (!points.length) return;
     const lineGeometry = new BufferGeometry();
     lineGeometry.setAttribute('position', new BufferAttribute(new Float32Array(lines), 3));
-    const axisLines = new LineSegments(lineGeometry, new LineBasicMaterial({ color: PIVOT, depthTest: false }));
+    lineGeometry.setAttribute('color', new BufferAttribute(new Float32Array(lineColors), 3));
+    const axisLines = new LineSegments(lineGeometry, new LineBasicMaterial({ vertexColors: true, depthTest: false }));
     axisLines.renderOrder = 4;
     this.overlays.add(axisLines);
+    if (faint.length) {
+      const faintGeometry = new BufferGeometry();
+      faintGeometry.setAttribute('position', new BufferAttribute(new Float32Array(faint), 3));
+      const circles = new LineSegments(faintGeometry, new LineBasicMaterial({ color: PIVOT, depthTest: false, transparent: true, opacity: 0.25 }));
+      circles.renderOrder = 4;
+      this.overlays.add(circles);
+    }
     const pointGeometry = new BufferGeometry();
     pointGeometry.setAttribute('position', new BufferAttribute(new Float32Array(points), 3));
     pointGeometry.setAttribute('color', new BufferAttribute(new Float32Array(colors), 3));
     const dots = new Points(pointGeometry, new PointsMaterial({ size: 9, sizeAttenuation: false, vertexColors: true, depthTest: false }));
     dots.renderOrder = 4;
     this.overlays.add(dots);
+  }
+
+  /** Screen position (CSS px within `size`) of a point of the scene's space. */
+  screenOf(point: Vector3, size: { width: number; height: number }) {
+    const p = point.clone().project(this.camera);
+    return { x: (p.x + 1) / 2 * size.width, y: (1 - p.y) / 2 * size.height, behind: p.z > 1 };
   }
 
   /** Frames a box (or the whole asset). */

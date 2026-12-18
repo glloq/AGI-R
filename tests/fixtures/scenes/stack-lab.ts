@@ -7,7 +7,7 @@ import { roomSchema } from '../../../src/content/room-migrations';
  * second, the door, three seconds, the door shut, then the lamp off. Centre: a switch starts
  * « Clignotant », three turns of a beacon; each turn counts one in a backstage counter, and a lamp
  * lights at three. East: a switch, a lamp and a door wired to nothing, for a stack of one's own.
- * The scene is plain data, as a saved room is: it carries exactly what the atelier « Automatiser »
+ * The scene is plain data, as a saved room is: it carries exactly what the atelier « Orchestrer »
  * writes for these two stacks (`tests/wiring-stack.test.ts` writes them again and compares), and
  * loading it brings none of the writing code.
  */

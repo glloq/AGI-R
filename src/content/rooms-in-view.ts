@@ -1,0 +1,266 @@
+import { checkFloorPlan, moveWall, planSegments, roomAt, roomRects, type Segment, type WallRun } from './floor-plan';
+import { interpretStroke, mergeRooms, nextId, roomOfRects } from './floor-plan-ops';
+import { storeyCount, storeyLabel, storeyPlan } from './floor-plan-storeys';
+import { intersection, type Rect } from './plan-rects';
+import { floorPlanSchema, MAX_STOREY, type FloorPlan } from './room';
+import { outlineSides } from './floor-plan-voids';
+
+/*
+ * The rooms shaped in the 3D view (outil « Pièces », lots PIECES-4 to PIECES-6, greg 2026-12-18:
+ * « impossible de créer des étages ou de gérer la hauteur de chaque pièce ; du mal pour créer une
+ * map avec plusieurs pièces au même niveau »). Pure operations on the floor plan, tested alone:
+ * - a storey added on top, its first room the footprint of a room under it, or the top storey removed;
+ * - a rectangle drawn near a room set against its wall (no gap, no notch by mistake);
+ * - a room drawn against another one linked to it by an opening in their common wall.
+ */
+
+type Point = readonly [number, number];
+const EPS = 1e-6;
+const fixed = (value: number) => Math.round(value * 1000) / 1000;
+const snap = (value: number, step: number) => (step > 0 ? Math.round(value / step) * step : value);
+/** Most storeys of a plan (schema: three). */
+export const MAX_STOREYS = MAX_STOREY + 1;
+
+/** How a new room is joined to the room it touches. */
+export type RoomLink = 'passage' | 'door' | 'none';
+
+/**
+ * A storey added on top of the plan (PIECES-4), with a first room over the footprint of `roomId`
+ * (a room of the storey under it; the largest one when it is not given): an empty storey is a
+ * problem of the plan, and building over a room below is what an author does first.
+ */
+export function addStoreyOnTop(whole: FloorPlan, roomId?: string): { plan: FloorPlan; storey: number; room: string } | { reason: string } {
+  const count = storeyCount(whole);
+  if (count >= MAX_STOREYS) return { reason: `${MAX_STOREYS} étages au plus (rez-de-chaussée compris) : au-delà, le niveau dépasse le budget d’objets d’un PC modeste.` };
+  const below = storeyPlan(whole, count - 1);
+  const area = (room: FloorPlan['rooms'][number]) => roomRects(room).reduce((sum, item) => sum + item.width * item.depth, 0);
+  const model = below.rooms.find(item => item.id === roomId) ?? [...below.rooms].sort((a, b) => area(b) - area(a))[0];
+  if (!model) return { reason: 'L’étage du dessous n’a aucune pièce.' };
+  const id = nextId('piece', whole.rooms);
+  const labels = whole.storeys ?? [{ label: storeyLabel(whole, 0) }];
+  const name = model.label.replace(/ \(étage \d+\)$/, '');
+  const room = { ...model, id, label: `${name.slice(0, 40 - ` (étage ${count})`.length)} (étage ${count})`, storey: count } as FloorPlan['rooms'][number] & { storey: number };
+  // The new floor stands on the slab: no raised floor copied up.
+  delete (room as { raise?: number }).raise;
+  const plan = floorPlanSchema.parse({ ...whole, storeys: [...labels, { label: `Étage ${count}` }], rooms: [...whole.rooms, room] });
+  const before = new Set(checkFloorPlan(whole));
+  const added = checkFloorPlan(plan).filter(issue => !before.has(issue));
+  return added.length ? { reason: added[0]! } : { plan, storey: count, room: id };
+}
+
+/** The top storey removed (PIECES-4) with all it holds, the stairs up to it and its floor hatches. */
+export function removeTopStorey(whole: FloorPlan): { plan: FloorPlan; storey: number } | { reason: string } {
+  const count = storeyCount(whole);
+  if (count < 2) return { reason: 'Le rez-de-chaussée reste : il n’y a pas d’étage à retirer.' };
+  const top = count - 1;
+  const of = (item: { readonly storey?: number | undefined }) => item.storey ?? 0;
+  const keep = (item: { readonly storey?: number | undefined }) => of(item) !== top;
+  const ducts = whole.ducts.filter(keep);
+  const ids = new Set(ducts.map(duct => duct.id));
+  const { storeys: labels = [], hatches = [], lifts = [], wells = [], ...rest } = whole;
+  const plan = floorPlanSchema.parse({
+    ...rest, ...(count > 2 ? { storeys: labels.slice(0, -1) } : {}),
+    ...(hatches.some(item => item.storey !== top) ? { hatches: hatches.filter(item => item.storey !== top) } : {}),
+    ...(lifts.some(item => item.storey !== top) ? { lifts: lifts.filter(item => item.storey !== top) } : {}),
+    ...(wells.some(item => item.storey !== top) ? { wells: wells.filter(item => item.storey !== top) } : {}),
+    rooms: whole.rooms.filter(keep), pillars: whole.pillars.filter(keep), lamps: whole.lamps.filter(keep), partitions: whole.partitions.filter(keep),
+    ducts, doors: whole.doors.filter(keep), portals: whole.portals.filter(portal => ids.has(portal.from) && ids.has(portal.to)),
+    // Stairs of the storey under it led up to it.
+    stairs: whole.stairs.filter(item => of(item) < top - 1),
+  });
+  return { plan, storey: top - 1 };
+}
+
+/** The rectangle between two ground points (each side on the grid when `step` is given). */
+export function rectBetween(a: Point, b: Point, step = 0): Rect {
+  const [x0, x1] = [fixed(snap(Math.min(a[0], b[0]), step)), fixed(snap(Math.max(a[0], b[0]), step))];
+  const [z0, z1] = [fixed(snap(Math.min(a[1], b[1]), step)), fixed(snap(Math.max(a[1], b[1]), step))];
+  return { x: x0, z: z0, width: fixed(x1 - x0), depth: fixed(z1 - z0) };
+}
+
+/**
+ * A rectangle drawn near rooms (PIECES-6): each side within `reach` of a wall facing it (its line,
+ * over part of the side's length) is set on that wall, so that two rooms share it with no gap.
+ * Says which sides were set.
+ */
+export function snapToWalls(plan: FloorPlan, rect: Rect, reach = 0.45, step = 0): { rect: Rect; snapped: number } {
+  const segments = planSegments(plan).filter(item => item.before || item.after);
+  let [x0, x1, z0, z1] = [rect.x, rect.x + rect.width, rect.z, rect.z + rect.depth];
+  let snapped = 0;
+  // A side along X (z constant) meets walls along X; a side along Z meets walls along Z.
+  const nearest = (axis: 'x' | 'z', line: number, from: number, to: number) => {
+    let best: Segment | undefined;
+    for (const item of segments) {
+      if (item.axis !== axis || item.to <= from + EPS || item.from >= to - EPS) continue;
+      if (Math.abs(item.line - line) <= reach && (!best || Math.abs(item.line - line) < Math.abs(best.line - line))) best = item;
+    }
+    return best?.line;
+  };
+  // A side set on a wall stays there; the others go on the grid.
+  const set = (value: number | undefined, old: number) => {
+    if (value === undefined) return fixed(snap(old, step));
+    if (Math.abs(value - old) > EPS) snapped++;
+    return value;
+  };
+  z0 = set(nearest('x', z0, x0, x1), z0);
+  z1 = set(nearest('x', z1, x0, x1), z1);
+  x0 = set(nearest('z', x0, z0, z1), x0);
+  x1 = set(nearest('z', x1, z0, z1), x1);
+  return { rect: { x: fixed(x0), z: fixed(z0), width: fixed(x1 - x0), depth: fixed(z1 - z0) }, snapped };
+}
+
+/** The walls a room shares with the other rooms of its storey's plan, longest first. */
+export function sharedWalls(plan: FloorPlan, roomId: string): { segment: Segment; other: string; length: number }[] {
+  return planSegments(plan).flatMap(segment => {
+    if (segment.kind !== 'wall' || !segment.before || !segment.after) return [];
+    const [a, b] = [segment.before.id, segment.after.id];
+    if (a !== roomId && b !== roomId) return [];
+    return [{ segment, other: a === roomId ? b : a, length: fixed(segment.to - segment.from) }];
+  }).sort((p, q) => q.length - p.length);
+}
+
+/**
+ * Openings between a room and each room it touches (PIECES-6): in the middle of the longest wall
+ * they share (1.2 m long at least), a passage or a door. An opening refused by the plan's check is
+ * left out (the rooms stay apart, the reason is said).
+ */
+export function linkRoom(plan: FloorPlan, roomId: string, link: RoomLink): { plan: FloorPlan; linked: string[]; refused?: string } {
+  if (link === 'none') return { plan, linked: [] };
+  let next = plan;
+  const linked: string[] = [];
+  let refused: string | undefined;
+  const done = new Set<string>();
+  for (const wall of sharedWalls(plan, roomId)) {
+    if (done.has(wall.other) || wall.length < 1.2 - EPS) continue;
+    done.add(wall.other);
+    const middle = (wall.segment.from + wall.segment.to) / 2;
+    const at: Point = wall.segment.axis === 'x' ? [middle, wall.segment.line] : [wall.segment.line, middle];
+    const made = interpretStroke(next, at, at, { step: 0.05, reach: 0.05, click: 0.3, opening: link, width: 0.9 });
+    if (made.kind === 'opening') {
+      next = made.plan;
+      linked.push(wall.other);
+    } else if (made.kind === 'invalid') refused ??= made.reason;
+  }
+  return refused ? { plan: next, linked, refused } : { plan: next, linked };
+}
+
+/**
+ * A room drawn from outside the rooms of a storey's plan (PIECES-6): set against the walls near
+ * its sides, then linked to the rooms it touches. Undefined when the rectangle still overlaps a
+ * room (the pen of the plan decides then: a notch, a room grown…).
+ */
+export function roomBeside(plan: FloorPlan, a: Point, b: Point, step: number, link: RoomLink): { plan: FloorPlan; id: string; linked: string[]; refused?: string; rect: Rect } | { reason: string; rect: Rect } | undefined {
+  if (roomAt(plan, a[0], a[1])) return undefined;
+  const { rect } = snapToWalls(plan, rectBetween(a, b), 0.45, step);
+  if (plan.rooms.some(room => roomRects(room).some(part => {
+    const common = intersection(part, rect);
+    return common && common.width > EPS && common.depth > EPS;
+  }))) return undefined;
+  if (rect.width < 1 - EPS || rect.depth < 1 - EPS) return { reason: 'Pièce trop petite : 1 m de côté au moins.', rect };
+  const made = roomOfRects(plan, [rect]);
+  if (made.kind !== 'room') return { reason: made.kind === 'invalid' ? made.reason : 'Pièce impossible ici.', rect };
+  return { ...linkRoom(made.plan, made.id, link), id: made.id, rect };
+}
+
+/** Every room a straight wall bounds, on either side (PIECES-10). */
+export function wallRooms(plan: FloorPlan, run: WallRun): string[] {
+  const ids = new Set<string>();
+  for (const item of planSegments(plan)) {
+    if (item.axis !== run.axis || Math.abs(item.line - run.line) > 1e-6 || item.from < run.from - 1e-6 || item.to > run.to + 1e-6) continue;
+    if (item.before) ids.add(item.before.id);
+    if (item.after) ids.add(item.after.id);
+  }
+  return [...ids];
+}
+
+/** The two rooms a straight wall stands between, when it parts exactly two (PIECES-10). */
+export function roomsOfWall(plan: FloorPlan, run: WallRun): readonly [string, string] | undefined {
+  const between = planSegments(plan).filter(item => item.axis === run.axis && Math.abs(item.line - run.line) < 1e-6
+    && item.from >= run.from - 1e-6 && item.to <= run.to + 1e-6 && item.before && item.after);
+  const pairs = [...new Set(between.map(item => `${item.before!.id}|${item.after!.id}`))];
+  return pairs.length === 1 ? pairs[0]!.split('|') as unknown as readonly [string, string] : undefined;
+}
+
+/**
+ * A wall taken away (PIECES-10, as « Supprimer le mur » of the plan): its two rooms become one,
+ * the first one's name and style kept. A wall on the outside, or between more than two rooms, stays.
+ */
+export function removeWall(plan: FloorPlan, run: WallRun): { plan: FloorPlan; room: string } | { reason: string } {
+  const rooms = roomsOfWall(plan, run);
+  if (!rooms) return { reason: 'Ce mur sépare plusieurs pièces ou donne sur l’extérieur : il reste. Pour changer la forme d’une pièce, glissez ses murs ou tracez une « Nouvelle pièce » depuis elle.' };
+  try {
+    return { plan: mergeRooms(plan, rooms[0], rooms[1]), room: rooms[0] };
+  } catch (error) {
+    return { reason: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/**
+ * A room given a width or a depth in figures (PIECES-13): its east (or south) wall moved, as a drag
+ * of that wall does (a room against it follows). Refused under 1 m, or when the plan's check finds
+ * a problem it did not have.
+ */
+export function resizeRoom(plan: FloorPlan, roomId: string, size: { width?: number; depth?: number }): { plan: FloorPlan } | { reason: string } {
+  let next = plan;
+  if (!plan.rooms.some(item => item.id === roomId)) return { reason: 'Cette pièce n’existe plus.' };
+  for (const [key, value] of Object.entries(size) as ['width' | 'depth', number | undefined][]) {
+    const current = next.rooms.find(item => item.id === roomId)!;
+    if (value === undefined || Math.abs(value - current[key]) < 1e-6) continue;
+    if (!(value >= 1)) return { reason: 'Une pièce fait au moins 1 m de côté.' };
+    const room = next.rooms.find(item => item.id === roomId)!;
+    // Only this room's side of the wall moves (a room further along the same line stays as it is).
+    const run: WallRun = key === 'width' ? { axis: 'z', line: room.x + room.width, from: room.z, to: room.z + room.depth } : { axis: 'x', line: room.z + room.depth, from: room.x, to: room.x + room.width };
+    try {
+      next = moveWall(next, run, Math.round(((key === 'width' ? room.x : room.z) + value) * 1000) / 1000);
+    } catch (error) {
+      return { reason: error instanceof Error ? error.message : String(error) };
+    }
+  }
+  const before = new Set(checkFloorPlan(plan));
+  const added = checkFloorPlan(next).find(problem => !before.has(problem));
+  return added ? { reason: added } : { plan: next };
+}
+
+/**
+ * The floor outline of a storey's rooms and their corners (PIECES-17, greg 2026-12-18: « faire
+ * apparaître des points et lignes pour le tracé des murs […] afficher les points des angles déjà
+ * dessinés, au niveau du sol »): what the tool draws at the storey's floor, and where a stroke snaps.
+ */
+export function planOutline(plan: FloorPlan): { sides: ReturnType<typeof outlineSides>; corners: Point[] } {
+  const sides = plan.rooms.flatMap(room => outlineSides(roomRects(room)));
+  const corners: Point[] = [];
+  for (const side of sides) {
+    for (const along of [side.from, side.to]) {
+      const point: Point = side.axis === 'x' ? [along, side.line] : [side.line, along];
+      if (!corners.some(other => Math.abs(other[0] - point[0]) < EPS && Math.abs(other[1] - point[1]) < EPS)) corners.push(point);
+    }
+  }
+  return { sides, corners };
+}
+
+/** The corner nearest a point within `reach` (m), if any. */
+export function nearCorner(corners: readonly Point[], point: Point, reach: number): Point | undefined {
+  let best: Point | undefined;
+  let distance = reach;
+  for (const corner of corners) {
+    const gap = Math.hypot(corner[0] - point[0], corner[1] - point[1]);
+    if (gap <= distance) [best, distance] = [corner, gap];
+  }
+  return best;
+}
+
+/**
+ * Where the rooms of a wall go while it is dragged (PIECES-18: « on ne voit pas l'emplacement
+ * final du mur avant de relâcher »): their rectangles once the wall stands on `line`, and whether
+ * the plan takes it.
+ */
+export function wallPreview(plan: FloorPlan, run: WallRun, line: number): { rects: Rect[]; ok: boolean } {
+  const ids = wallRooms(plan, run);
+  const before = new Set(checkFloorPlan(plan));
+  try {
+    const next = moveWall(plan, run, line);
+    return { rects: next.rooms.filter(room => ids.includes(room.id)).flatMap(room => roomRects(room)), ok: checkFloorPlan(next).every(problem => before.has(problem)) };
+  } catch {
+    return { rects: [], ok: false };
+  }
+}

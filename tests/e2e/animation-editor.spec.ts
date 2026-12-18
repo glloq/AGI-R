@@ -108,7 +108,7 @@ test.describe('atelier d’animation', () => {
     for (const seconds of [1, 2]) {
       await seek(page, seconds);
       await canvas.focus();
-      await page.keyboard.press('r');
+      await page.keyboard.press('Shift+R');
       await expect(page.locator('[data-anim-key]')).toHaveClass(/is-waiting/);
       if (seconds === 1) await shot(page, testInfo, '02-pose-en-attente');
       await page.locator('[data-anim-key]').click();
@@ -199,8 +199,9 @@ test.describe('atelier d’animation', () => {
     expect(block.mechanism!.clip).toBe(clip.id);
     expect(room.links).toContainEqual({ from: 'lamp-switch', to: block.id, input: 'start' });
 
-    // 18. Re-import in a fresh Studio: the document comes back identical.
-    await page.goto('./?page=sandbox');
+    // 18. Re-import in a fresh Studio (the light « noir » scene: no Complexe still dressing itself
+    // behind the loaded file): the document comes back identical.
+    await page.goto('./?page=sandbox&scene=noir');
     await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
     const load = await openFiles(page, 'Charger');
     await load.locator('[data-room-file]').setInputFiles({ name: 'animee.json', mimeType: 'application/json', buffer: Buffer.from(exported) });

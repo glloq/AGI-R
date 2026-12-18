@@ -418,7 +418,7 @@ test('pont avec « Animer » (AT-20) : les règles d’une animation, celles qui
   const all = ruleSentences(current).flatMap(group => group.sentences);
   for (const sentence of [...clipSentences(current, 'glisse').commands, ...clipSentences(current, 'glisse').reads]) expect(all).toContainEqual(sentence);
 
-  // A controller with « Arrêter » alone: « Automatiser » says so on the block, in the words of « Animer ».
+  // A controller with « Arrêter » alone: « Orchestrer » says so on the block, in the words of « Animer ».
   const stopOnly = wired([{ from: 'b', to: 'controle-glisse', input: 'stop' }]);
   expect(wiringWarnings(stopOnly).filter(item => item.id === 'controle-glisse').map(item => item.text)).toEqual([
     `${animationAdvice(stopOnly).find(item => item.kind === 'no-start-wire')!.text} Écrivez « Quand … alors lancer … », ou cochez « Démarre avec le niveau » dans « Animer ».`,

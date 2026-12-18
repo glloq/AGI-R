@@ -1,3 +1,4 @@
+import { isAmbiencePoint } from '../content/pieces';
 import type { Entity, Room } from '../content/room';
 import {
   allowedKinds, allowedLods, chosenLod, effectiveLod, lodLabels, meshKind, meshKindLabels, meshSettings, physicsLabels, physicsMode,
@@ -123,7 +124,8 @@ export function mountMeshPanel(section: HTMLDetailsElement, editor: Editor, coll
     if (collisionView.shown()) collisionView.apply(Boolean(room));
     const entities = room ? selection() : [];
     const active = entities[0];
-    section.hidden = !active;
+    // An ambience point (AMBIANCES-1) is drawn nowhere: no mesh to set.
+    section.hidden = !active || isAmbiencePoint(active);
     if (!room || !active) {
       if (shown) body.replaceChildren();
       shown = '';

@@ -3,10 +3,13 @@ import { GrainTextures } from '../material-grain';
 import { MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, Texture } from 'three';
 import { finishDefaults, surfaceMaterials, type ProceduralMaterialId } from '../../content/surface-materials';
 import { paintMissing, paintSurface } from './procedural';
-import { parseMaterialKey } from './geometry';
 import { patchTones } from '../bd-tones';
 import { patchFeet } from '../ink-feet';
 import { patchMapRelief, pilotReliefApplies } from './relief-pilot';
+import { previewSurfaceDepth, previewSurfaceGrain } from './surface-preview';
+import { applyReflectivity } from './reflectivity';
+import { patchGrainLite, showGrainLite } from './grain-lite';
+import { defaultTile, parseMaterialKey } from './geometry';
 
 /** Bump strength of a full relief (MS-5): the pattern's light and dark read as raised and sunk. */
 export const RELIEF_DEPTH = 3;
@@ -30,8 +33,10 @@ export class SurfaceLibrary {
   /** Materials with a relief (MS-5) and how deep: shown in Normal and Qualité, flat in Éco. */
   private readonly reliefs = new Map<MeshStandardMaterial, number>();
   private reliefOn = true;
+  /** Materials with the light default grain (grain-lite.ts): shown with the relief, off in Éco. */
+  private readonly liteGrains = new Set<MeshStandardMaterial>();
 
-  constructor(private readonly source?: TextureSource, private readonly resolution = 256, private readonly onChange?: () => void, private readonly reliefPilot = false) {}
+  constructor(private readonly source?: TextureSource, private readonly resolution = 256, private readonly onChange?: () => void, private readonly reliefPilot = false, private readonly preview = { grain: false, smoothLight: false }) {}
 
   /** Material for a surface key (`id` or `id|roughness|emission`); textures are shared per id. */
   material(key: string) {
@@ -43,20 +48,34 @@ export class SurfaceLibrary {
     material = new MeshStandardMaterial({
       map: texture, vertexColors: true,
       roughness: rough ?? defaults.roughness,
-      metalness: metal ?? defaults.metalness,
       ...(emission ? { emissive: 0xffffff, emissiveMap: texture, emissiveIntensity: emission } : {}),
     });
-    const grainPattern = grain && grain !== 'off' && !emission ? grainForSurface(id) : undefined;
-    if (grainPattern && grain) this.grains.apply(material, { ...defaultGrain(grainPattern), level: grain });
-    if (relief && pilotReliefApplies(this.reliefPilot, id, relief, emission)) {
-      patchMapRelief(material, relief * 0.075);
+    const level = previewSurfaceGrain(grain, this.preview.grain);
+    // Grain changes the lit surface, never the emissive map. Protect imported images by
+    // accepting only the known procedural recipes, not by dropping the author's grain on glow.
+    const grainPattern = level && level !== 'off' ? grainForSurface(id) : undefined;
+    if (grainPattern && level) this.grains.apply(material, { ...defaultGrain(grainPattern), level });
+    else if (level === undefined && !emission && !relief) {
+      // No grain chosen (« Aucun » is a choice): the light default grain, so no face looks glossy.
+      const pattern = grainForSurface(id);
+      if (pattern) {
+        patchGrainLite(material, this.grains.texture(pattern), defaultTile(id));
+        showGrainLite(material, this.reliefOn);
+        this.liteGrains.add(material);
+      }
+    }
+    const depth = previewSurfaceDepth(relief, this.preview.grain && !emission, this.reliefPilot);
+    if (depth && pilotReliefApplies(this.reliefPilot, id, depth, emission)) {
+      patchMapRelief(material, depth * 0.075);
     } else if (relief && !grainPattern) {
       this.reliefs.set(material, relief);
       this.shapeRelief(material, relief);
     }
+    // « Reflectivity » (saved as `metalness`): the face keeps its colour, its highlight grows.
+    applyReflectivity(material, metal ?? defaults.metalness);
     material.name = `surface:${key}`;
     // Flat tones of the comic look on walls, floors and ceilings, like on the objects (ADR 0135).
-    patchTones(material);
+    if (!(this.preview.smoothLight && !emission && Object.hasOwn(surfaceMaterials, id))) patchTones(material);
     patchFeet(material);
     this.materials.set(key, material);
     return material;
@@ -64,12 +83,14 @@ export class SurfaceLibrary {
 
   /**
    * Relief of the surfaces (MS-5): on in the full look (Normal, Qualité), off in Éco. The painted
-   * pattern is its own bump map: no image more, only the materials that ask for it change.
+   * pattern is its own bump map: no image more, only the materials that ask for it change. The light
+   * default grain follows it (one texture read per pixel spared in Éco).
    */
   setRelief(on: boolean) {
     if (on === this.reliefOn) return;
     this.reliefOn = on;
     for (const [material, relief] of this.reliefs) this.shapeRelief(material, relief);
+    for (const material of this.liteGrains) showGrainLite(material, on);
   }
 
   get relief() {
@@ -129,6 +150,7 @@ export class SurfaceLibrary {
   dispose() {
     this.disposed = true;
     this.reliefs.clear();
+    this.liteGrains.clear();
     this.grains.dispose();
     for (const material of this.materials.values()) material.dispose();
     for (const texture of this.textures) texture.dispose();

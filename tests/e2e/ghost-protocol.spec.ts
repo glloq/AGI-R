@@ -47,7 +47,7 @@ test('Studio : Ghost Protocol se règle dans « Réglages niveau » et les ancie
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
-  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  await page.getByRole('button', { name: 'Réglages du niveau', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: /^Réglages du niveau/ });
   await dialog.getByRole('tab', { name: 'Ghost Protocol' }).click();
   const block = dialog.locator('[data-level-ghost]');

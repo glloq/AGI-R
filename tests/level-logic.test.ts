@@ -127,3 +127,35 @@ test('les noms recherchés sont communs aux deux vues et suivent le renommage pu
   expect(search(renamed).length).toBeGreaterThan(0);
   expect(search(first)).toHaveLength(0);
 });
+
+test('logique du niveau : les choix d’une étape ZIA et ses mots-clés envoient leurs messages', () => {
+  const room = base({
+    reactions: [
+      { id: 'q', label: 'Question', when: [{ on: 'level-starts' }], do: [{ do: 'zia', text: 'Oui ?', choices: [{ label: 'Oui', send: 'oui' }] }] },
+      { id: 'r', label: 'Réponse', when: [{ on: 'message', message: 'oui' }], do: [{ do: 'sound', cue: 'click' }] },
+      { id: 'c', label: 'Code', when: [{ on: 'message', message: 'code' }], do: [{ do: 'sound', cue: 'click' }] },
+    ],
+    ziaKeywords: { entries: [{ id: 'k', words: ['code'], text: 'Le code ?', send: 'code' }] },
+  });
+  const logic = levelLogic(room);
+  const messages = logic.sections.find(section => section.system === 'message')!;
+  expect(messages.lines.map(line => line.detail)).toEqual([
+    'envoyé par ZIA (mot-clé « k ») · reçu par réaction « Code »',
+    'envoyé par réaction « Question » · reçu par réaction « Réponse »',
+  ]);
+  expect(logic.warnings).toEqual([]);
+});
+
+test('dialogue de ZIA (DG-1) : section Dialogues, envoyeur des messages, alerte s’il n’est lancé par rien', async () => {
+  const { complexeRoom } = await import('../src/content/maps/complexe');
+  const { levelLogic } = await import('../src/content/level-logic');
+  const room = complexeRoom();
+  const logic = levelLogic(room);
+  const dialogues = logic.sections.find(section => section.system === 'dialogue')!;
+  expect(dialogues.lines.map(line => line.key)).toContain('chat-roux-caisse');
+  const message = logic.sections.find(section => section.system === 'message')!.lines.find(line => line.key === 'roux-caisse-oui');
+  expect(message?.detail).toContain('dialogue « Le Chat roux veut une caisse »');
+  expect(logic.warnings.some(item => item.text.includes('Le Chat roux veut une caisse'))).toBe(false);
+  const alone = { ...room, reactions: (room.reactions ?? []).filter(reaction => reaction.id !== 'ia-roux-oui') };
+  expect(levelLogic(alone).warnings.some(item => item.text === 'Le dialogue « Le Chat roux veut une caisse » n’est lancé par aucune réaction.')).toBe(true);
+});

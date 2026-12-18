@@ -28,7 +28,7 @@ export interface SimSetup {
   readonly carries?: readonly string[];
   readonly capabilities?: readonly CapabilityId[];
   readonly visits?: number;
-  /** Plays the room's reactions too (Automatiser answers the terminal's requests). Default: true. */
+  /** Plays the room's reactions too (Orchestrer answers the terminal's requests). Default: true. */
   readonly reactions?: boolean;
 }
 
@@ -124,7 +124,7 @@ export class TerminalSimulator {
     this.engine.trace(true);
     if (setup.visits) for (let i = 0; i < setup.visits; i++) { this.engine.connect(0); this.engine.disconnect(0); }
     if (setup.visits) this.engine.restore({ ...this.engine.snapshot(), lines: [] });
-    // Automatiser in the same isolated state: requests are answered as in the game.
+    // Orchestrer in the same isolated state: requests are answered as in the game.
     const reactions = setup.reactions !== false && room.reactions?.length ? room.reactions : undefined;
     if (reactions || room.memories?.length) {
       const inputs = commandedInputs(reactions ?? []);
@@ -138,15 +138,15 @@ export class TerminalSimulator {
           for (const [id, value] of updates) this.change(id, value, 'automatiser');
           return true;
         },
-        sound: cue => this.note('note', `son (Automatiser) : ${cue}`),
+        sound: cue => this.note('note', `son (Orchestrer) : ${cue}`),
         say: text => this.note('note', `sous-titre : ${text}`),
-        capability: (op, capability) => this.note('note', `capacité du robot (Automatiser) : ${capability} ${op}`),
+        capability: (op, capability) => this.note('note', `capacité du robot (Orchestrer) : ${capability} ${op}`),
         terminal: order => {
           if (order.terminal === program.id) this.engine.order(order.op, order.target, order.text, this.time);
-          this.note('note', `ordre d’Automatiser au terminal ${order.terminal} : ${order.op}${order.target ? ` ${order.target}` : ''}`);
+          this.note('note', `ordre d’Orchestrer au terminal ${order.terminal} : ${order.op}${order.target ? ` ${order.target}` : ''}`);
         },
         sent: (message, reaction) => {
-          this.note('sent', `Automatiser (${reaction}) envoie ${message}`);
+          this.note('sent', `Orchestrer (${reaction}) envoie ${message}`);
           this.pendingTerminal.push(message);
         },
       });
@@ -167,7 +167,7 @@ export class TerminalSimulator {
   }
 
   private change(id: string, value: Signal, by: string) {
-    // A memory belongs to Automatiser's runner when there is one: written there, it comes back here.
+    // A memory belongs to Orchestrer's runner when there is one: written there, it comes back here.
     if (this.reactions && this.memories.has(id) && by !== 'automatiser') {
       this.reactions.writeMemory(id, value, 'set');
       return;
@@ -228,7 +228,7 @@ export class TerminalSimulator {
     this.tick();
   }
 
-  /** One tick of 1/30 s: Automatiser, then the terminal hears what was sent, then its timers. */
+  /** One tick of 1/30 s: Orchestrer, then the terminal hears what was sent, then its timers. */
   tick() {
     this.time += TICK;
     this.reactions?.step(this.time, TICK);

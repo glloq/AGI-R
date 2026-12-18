@@ -35,6 +35,33 @@ it('A9 : un choc du robot dit ce qu’il a heurté (le mur, avec sa matière)', 
   expect(entityFamily(world.bumpedEntity)).toBe(entityFamily(room.entities.find(entity => entity.id === world.bumpedEntity!.id)));
 });
 
+it('Chocs sous tous les angles (greg, 2026-12-17) : en biais, de côté, en marche arrière, contre un objet ; un seul choc en glissant le long du mur', () => {
+  for (const degrees of [0, 20, 45, 70]) for (const throttle of [1, -1]) {
+    const room = createClosedRoom('choc', 'Choc', { width: 4, depth: 4, height: 2.4 });
+    const world = new World(room);
+    world.heading = (throttle > 0 ? -Math.PI / 2 : Math.PI / 2) + degrees * Math.PI / 180;
+    let ticks = 0;
+    while (world.bumps === 0 && ticks < 200) { world.drive(throttle, 0, dt); ticks++; }
+    expect(world.bumps, `${degrees}° ${throttle > 0 ? 'avant' : 'arrière'}`).toBe(1);
+    expect(world.bumpedBackward).toBe(throttle < 0);
+    expect(world.bumpedEntity?.solid).toBe(true);
+    // Head-on is the loudest.
+    if (degrees === 0) expect(world.bumpStrength).toBeGreaterThan(0.9);
+    // Sliding on along the wall knocks no more.
+    for (let more = 0; more < 20; more++) world.drive(throttle, 0, dt);
+    expect(world.bumps).toBe(1);
+  }
+  const room = createClosedRoom('caisse', 'Caisse', { width: 6, depth: 6, height: 2.4 });
+  room.entities.push({ id: 'caisse', label: 'Caisse', position: [0, 0.4, 1.5], size: [0.8, 0.8, 0.8], color: '#996633', solid: true } as never);
+  const world = new World(room);
+  world.heading = 0.4; // reversing towards +z, a little askew
+  let ticks = 0;
+  while (world.bumps === 0 && ticks < 200) { world.drive(-1, 0, dt); ticks++; }
+  expect(world.bumps).toBe(1);
+  expect(world.bumpedBackward).toBe(true);
+  expect(world.bumpedEntity?.id).toBe('caisse');
+});
+
 it('A9 : le roulement est plus grave en montée, plus aigu en descente (réponse 623)', () => {
   const flat = rollLevel('metal', 1);
   expect(rollLevel('metal', 1, 1).cutoff).toBeLessThan(flat.cutoff);

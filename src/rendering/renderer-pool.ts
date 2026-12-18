@@ -44,11 +44,11 @@ export function acquireRenderer(): Entry & { reused: boolean } {
   }
   if (kept) destroy(kept);
   const canvas = document.createElement('canvas');
-  const context = canvas.getContext('webgl2', { antialias: false });
+  const context = canvas.getContext('webgl2', { antialias: false, stencil: true });
   if (!context) throw new Error('WebGL 2 est requis pour afficher la salle.');
   const debug = context.getExtension('WEBGL_debug_renderer_info');
   const entry: Entry = {
-    renderer: new WebGLRenderer({ canvas, context }), context,
+    renderer: new WebGLRenderer({ canvas, context, stencil: true }), context,
     gpuName: debug ? String(context.getParameter(debug.UNMASKED_RENDERER_WEBGL)) : undefined,
     textureLimit: context.getParameter(context.MAX_TEXTURE_SIZE),
   };

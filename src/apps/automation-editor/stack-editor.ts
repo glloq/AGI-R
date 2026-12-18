@@ -36,7 +36,7 @@ const markup = `
   <small data-auto-stack-hint></small>`;
 
 /**
- * The panel « Suite d’actions » of the atelier « Automatiser » (docs/44 § 9, A13): steps done
+ * The panel « Suite d’actions » of the atelier « Orchestrer » (docs/44 § 9, A13): steps done
  * from top to bottom — actions, waits, sounds — and how many times. It only gathers a `Stack`;
  * writing it is `writeStack` or `rewriteStack`, and a stack opened again is read back from the
  * room (`readStack`): the panel remembers nothing.

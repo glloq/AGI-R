@@ -1,3 +1,5 @@
+import type { AiCastId } from './ai-cast';
+import { castLines } from './cast-lines';
 import { ZIA_DIRECTIONS, ZIA_INTENT_MOODS, ZIA_INTENTS, type ZiaDirection, type ZiaIntent, type ZiaMood, type ZiaReply } from './zia';
 
 /**
@@ -84,11 +86,14 @@ export interface ZiaSaid { readonly text: string; readonly mood?: ZiaMood | unde
 
 /**
  * The line of meaning `say` (hers or the author's), drawn by the order `seq` in her mood's tone,
- * `{dir}` replaced by the words of `direction`; undefined when the meaning is unknown.
+ * `{dir}` replaced by the words of `direction`, in the voice of `who` (absent: ZIA); undefined when
+ * the meaning is unknown.
  */
-export function ziaSays(say: string, mood: ZiaMood, seq: number, replies?: readonly ZiaReply[], direction?: ZiaDirection): ZiaSaid | undefined {
+export function ziaSays(say: string, mood: ZiaMood, seq: number, replies?: readonly ZiaReply[], direction?: ZiaDirection, who?: AiCastId): ZiaSaid | undefined {
   const own = replies?.find(reply => reply.id === say);
-  const lines = own?.lines ?? (say in ZIA_INTENTS ? LINES[say as ZiaIntent][TONE[ZIA_INTENT_MOODS[say as ZiaIntent] ?? mood]] : undefined);
+  const tone = say in ZIA_INTENTS ? TONE[ZIA_INTENT_MOODS[say as ZiaIntent] ?? mood] : 'warm';
+  // Lot IA-5: another AI of the cast says the meaning in her own voice.
+  const lines = own?.lines ?? (say in ZIA_INTENTS ? castLines(who, say as ZiaIntent, tone) ?? LINES[say as ZiaIntent][tone] : undefined);
   if (!lines?.length) return undefined;
   const line = lines[draw(seq, lines.length)]!;
   const way = direction ? ZIA_DIRECTIONS[direction] : undefined;
@@ -102,7 +107,7 @@ export function ziaSays(say: string, mood: ZiaMood, seq: number, replies?: reado
 const draw = (seq: number, length: number) => (Math.imul(seq, 2654435761) >>> 0) % length;
 
 /** Her own lines of a meaning in a mood's tone (the Lab shows them, to copy into a reply of the author). */
-export const ziaOwnLines = (intent: ZiaIntent, mood: ZiaMood = 'neutral') => LINES[intent][TONE[mood]];
+export const ziaOwnLines = (intent: ZiaIntent, mood: ZiaMood = 'neutral', who?: AiCastId) => castLines(who, intent, TONE[mood]) ?? LINES[intent][TONE[mood]];
 
 /** The line a message of intent `intent` shows, drawn by its order `seq` in her mood's tone. */
 export function ziaLine(intent: ZiaIntent, mood: ZiaMood, seq: number) {

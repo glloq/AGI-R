@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { MASTER_GAIN, SoundPlayer } from '../src/audio/sound-player';
-import { masterVolume, MAX_VOLUME } from '../src/audio/volume';
+import { masterVolume, MAX_VOLUME, playedVolume, soundMuted } from '../src/audio/volume';
 
 class Node {
   readonly feeds: Node[] = [];
@@ -41,7 +41,7 @@ function audio() {
   return { made, destination };
 }
 
-afterEach(() => { vi.unstubAllGlobals(); masterVolume(1); });
+afterEach(() => { vi.unstubAllGlobals(); soundMuted(false); masterVolume(1); });
 
 test('Volume général : le maître vaut MASTER_GAIN × volume, passe par un limiteur, et suit le réglage', () => {
   masterVolume(1);
@@ -66,4 +66,22 @@ test('Volume général : borné de 0 à MAX_VOLUME, gardé par le navigateur', (
   expect(masterVolume(9)).toBe(MAX_VOLUME);
   expect(masterVolume(-1)).toBe(0);
   expect(masterVolume(Number.NaN)).toBe(1);
+});
+
+test('Son coupé (JOUEUR-1) : le maître passe à 0 puis revient au volume choisi', () => {
+  masterVolume(1.2);
+  soundMuted(true);
+  const { made } = audio();
+  const player = new SoundPlayer(() => true);
+  player.play('click', 0);
+  const master = made.find(node => node.kind === 'gain')!;
+  expect(master.gain.value).toBe(0);
+  expect(playedVolume()).toBe(0);
+  // The volume chosen stays; changed while cut, the sound stays cut.
+  expect(masterVolume()).toBeCloseTo(1.2);
+  masterVolume(0.8);
+  expect(master.gain.target).toBe(0);
+  soundMuted(false);
+  expect(master.gain.target).toBeCloseTo(MASTER_GAIN * 0.8);
+  player.dispose();
 });

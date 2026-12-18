@@ -30,7 +30,7 @@ const markup = `
   <span class="auto-node" data-auto-node role="group" aria-label="Commander l’objet choisi" hidden></span>`;
 
 /**
- * Commands of the game while the level is tested from the atelier « Automatiser »: pause, one
+ * Commands of the game while the level is tested from the atelier « Orchestrer »: pause, one
  * step, speed, start an animation by hand, and hold the signal of the node picked in the graph.
  * Test tools only: they go through the session and the world as the trace and « Animer » do,
  * nothing is written in the room, and leaving releases everything.

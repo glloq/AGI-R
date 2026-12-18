@@ -5,7 +5,7 @@ import { withFormChange } from '../content/forms';
 import { platformChoice, PLATFORM_EDGES, PLATFORM_KINDS, PLATFORM_MOUNTS, PLATFORM_STYLES, PLATFORM_TINTS, railable, type PlatformMount } from '../geometry/platform';
 import { againstWall, nearestWall, withCeilingRods } from '../content/platform-anchors';
 import { rampsOf, withLinkedRamps } from '../content/platform-ramps';
-import { platformRampsGroup, type RoomEdit } from './ramp-panel';
+import { platformPathGroup, platformRampsGroup, type RoomEdit } from './ramp-panel';
 import { PLATFORM_RAIL_PRESETS, railOf, railPreset, withRail, withRailRefit } from '../content/platform-rails';
 import { barrierPicture } from './barrier-pictures';
 import { presetSwatch } from './route-tool';
@@ -202,6 +202,8 @@ export function platformSection(entity: Entity, update: Update, room?: Room, edi
   const redraw = (next: Entity) => section.replaceWith(platformSection(next, update, room, edit, animate));
   const ramps = platformRampsGroup(entity, room, edit);
   if (ramps) section.append(ramps);
+  const path = platformPathGroup(entity, room, edit);
+  if (path) section.append(path);
   section.append(movementSection(entity, update, room, redraw, animate), trapSection(entity, update, room, redraw), springSection(entity, update, redraw));
   return section;
 }

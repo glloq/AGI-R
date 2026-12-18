@@ -3,7 +3,7 @@ import {
   ASSET_CLIP_KEYS, ASSET_CLIP_LIMIT, ASSET_PART_LIMIT, assetFamilies, budgetAdvice, checkMeshAsset, keepClipParts, meshOf, migrateMeshAsset, newMeshAsset, summarize, subtree, worldMatrix, type AssetClip, type AssetMaterial, type AssetNode, type AssetPart, type AssetResolver, type MeshAsset,
   withoutNegativeZero,
 } from '../../content/mesh-asset';
-import { clipDuration, clipShares, pivotPoint, type PivotPreset } from '../../content/mesh-asset-parts';
+import { clipDuration, clipShares, modelledShare, pivotPoint, type PivotPreset } from '../../content/mesh-asset-parts';
 import {
   addMaterial, addMeshNode, applyTransform, arrayCircular, arrayLinear, dropToGround, duplicateNodes, editMesh, groupNodes, makeIndependent, materialUses,
   booleanNodes, mergeNodes, mirrorNode, nodesBounds, originToBase, removeMaterial, removeNodes, reparent, rotateNodes, scaleNodes, separateFaces, setProtected, shareMaterials,
@@ -2412,7 +2412,9 @@ export class MeshEditorModel {
   /** Shows a part at a share of its travel (0: rest) in the view. Never saved, never in the history. */
   setPreview(id: string, share: number) {
     if (this.clipShown && this.clip(this.clipShown.id)?.parts.includes(id)) this.clipShown = undefined;
-    if (share === 0) this.preview.delete(id); else this.preview.set(id, Math.max(-1, Math.min(1, share)));
+    // At its modelled pose (0 without a `min`, lot AR-4) the part needs no pose of its own.
+    const part = this.asset.config.parts.find(item => item.id === id);
+    if (share === (part ? modelledShare(part) : 0)) this.preview.delete(id); else this.preview.set(id, Math.max(-1, Math.min(1, share)));
     this.emit('preview');
   }
 

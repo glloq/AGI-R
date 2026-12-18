@@ -14,6 +14,9 @@ const round = (value: number) => Math.round(value * 10000) / 10000;
 /** Width of the lane R-01 climbs in (it turns in place on a landing), of the walls and the divider. */
 export const CAGE = { lane: 0.6, wall: 0.08, divider: 0.1, slope: 0.5, landing: 0.1, rail: 1, belt: 0.6, headroom: 0.5, guard: 1.5, passage: 1, approach: 1.5, door: 1.4, roof: 0.08 } as const;
 
+/** A stairwell for people (lot ESC-1): a lane of 1 m, the slope of human steps (17 cm for 28 cm). */
+export const HUMAN_CAGE = { lane: 1, slope: 0.17 / 0.28, riser: 0.17 } as const;
+
 export type CageKind = 'spiral' | 'switchback';
 type Stairs = FloorPlan['stairs'][number];
 
@@ -53,15 +56,18 @@ export interface CageShape {
  * Where a stairwell stands (plan coordinates): (x, z) is the middle of its way in, on the outer face
  * of its wall; it goes in towards `direction`; `hand` turns it left (default) or right.
  */
-export function cageShape(stairs: Pick<Stairs, 'x' | 'z' | 'direction' | 'steps' | 'turns' | 'hand'>, rise: number): CageShape {
+export function cageShape(stairs: Pick<Stairs, 'x' | 'z' | 'direction' | 'steps' | 'turns' | 'hand'> & Partial<Pick<Stairs, 'climber'>>, rise: number): CageShape {
   const kind: CageKind = stairs.steps === 'switchback' ? 'switchback' : 'spiral';
-  const w = CAGE.lane;
+  // For people (lot ESC-1): a 1 m lane and human steps (17 cm for 28 cm); else the tank's.
+  const human = stairs.climber === 'human';
+  const w = human ? HUMAN_CAGE.lane : CAGE.lane;
+  const slope = human ? HUMAN_CAGE.slope : CAGE.slope;
   const t = CAGE.wall;
   const turns = stairs.turns ?? 2;
   const count = kind === 'spiral' ? 4 * turns : turns + 1;
   const step = rise / count;
   // Each flight at the tank's slope (1/2), its run rounded up to 5 cm.
-  const run = round(Math.ceil(step / CAGE.slope / 0.05 - 1e-6) * 0.05);
+  const run = round(Math.ceil(step / slope / 0.05 - 1e-6) * 0.05);
   // Local frame: `a` inwards along `direction` from the outer face, `b` across (0 at the side of the way in).
   const sign = stairs.direction[0] === '+' ? 1 : -1;
   const alongX = stairs.direction[1] === 'x';
@@ -202,15 +208,18 @@ function frame(shape: CageShape, bottom: number, rise: number, wall: number, roo
  * open underneath), landings, core or divider, its walls on the storey below (up through the slab)
  * and a rail of walls round its hole on the storey above, each with its opening.
  */
-export function cageEntities(stairs: Pick<Stairs, 'id' | 'x' | 'z' | 'direction' | 'steps' | 'turns' | 'hand' | 'belt'>, bottom: number, rise: number, finish: Finish = CAGE_METAL, roof = true): Entity[] {
+export function cageEntities(stairs: Pick<Stairs, 'id' | 'x' | 'z' | 'direction' | 'steps' | 'turns' | 'hand' | 'belt'> & Partial<Pick<Stairs, 'climber'>>, bottom: number, rise: number, finish: Finish = CAGE_METAL, roof = true): Entity[] {
   const shape = cageShape(stairs, rise);
   const id = `plan-stairs-${stairs.id}`;
-  const label = shape.kind === 'spiral' ? 'Cage en spirale' : 'Cage en lacets';
+  const human = stairs.climber === 'human';
+  const label = human ? (shape.kind === 'spiral' ? 'Escalier autour d’un noyau' : 'Escalier à paliers') : shape.kind === 'spiral' ? 'Cage en spirale' : 'Cage en lacets';
   const entities: Entity[] = [];
   shape.flights.forEach((flight, index) => entities.push({
     id: `${id}-volee-${index + 1}`, label: `Volée ${index + 1} · ${label} ${stairs.id}`, structure: 'floor', solid: false,
     // With a belt, a ramp under the band (greg 2026-12-11: lighter than steps; stopped, it cannot be climbed).
     shape: stairs.belt ? 'ramp' : 'stairs', slope: flight.slope, open: true,
+    // Human steps (ESC-1): as many as 17 cm allow on the flight's rise.
+    ...(human && !stairs.belt ? { riser: round(flight.rise / Math.max(1, Math.ceil(flight.rise / HUMAN_CAGE.riser - 1e-6))) } : {}),
     color: '#9aa1a6', position: [round(flight.rect.x + flight.rect.width / 2), round(bottom + flight.bottom + flight.rise / 2), round(flight.rect.z + flight.rect.depth / 2)],
     size: [flight.rect.width, flight.rise, flight.rect.depth],
     // ES-5: a moving belt up the flight (the engine's conveyor, on a slope), R-01 driving or not;
@@ -228,7 +237,8 @@ export function cageEntities(stairs: Pick<Stairs, 'id' | 'x' | 'z' | 'direction'
   // the passage of a floored lane); without a lid (a cage stacked over it), a guard as before.
   entities.push(boxes(`${id}-murs`, `Murs · ${label} ${stairs.id}`, finish, frame(shape, bottom, rise, roof || shape.deck ? CAGE.guard : CAGE.rail, roof)));
   // Its inside, a zone where R-01 folds up when the level allows it (ES-4: E in front of the way in).
-  entities.push({
+  // The tank folds up in its own stairwells only (people's have human steps).
+  if (!human) entities.push({
     id: `${id}-zone`, label: `Volume · ${label} ${stairs.id}`, structure: 'trigger', solid: false, color: '#9be15d', mechanism: { type: 'zone', fold: true },
     position: [round(shape.inside.x + shape.inside.width / 2), round(bottom + (rise + 0.5) / 2), round(shape.inside.z + shape.inside.depth / 2)],
     size: [shape.inside.width, round(rise + 0.5), shape.inside.depth],

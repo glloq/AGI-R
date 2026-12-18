@@ -321,3 +321,68 @@
 .zia-library, .zia-exchange-add { grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .zia-exchange-add select, .zia-exchange-add button { width: 100%; min-width: 0; }
 .term-left > * { min-width: 0; }
+
+/* Lot IA-2 (docs/96): « Distribution ». greg 2026-12-18: a row of small faces atop the left column. */
+.cast-bar { display: grid; gap: 3px; padding: 0 0 6px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+.cast-cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
+.cast-card { position: relative; display: grid; justify-items: center; gap: 1px; min-width: 0; padding: 2px; border: 1px solid var(--line); border-radius: 5px; background: transparent; }
+.cast-card[aria-pressed="true"] { border-color: var(--cast-ink); box-shadow: inset 0 0 0 1px var(--cast-ink); }
+.cast-card .cast-face { width: 100%; max-width: 56px; height: auto; border-radius: 3px; background: var(--cast-bg); }
+.cast-card .cast-name { display: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; color: var(--cast-ink); }
+.cast-card .cast-count { position: absolute; top: 1px; right: 2px; font-size: 9px; line-height: 1; padding: 1px 3px; border-radius: 6px; background: #0a1218cc; }
+.cast-card[data-cast-shown="0"] .cast-count { opacity: 0.45; }
+.cast-caption { margin: 0; font-size: 11px; opacity: .85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cast-caption b { color: var(--cast-ink); }
+.cast-screens-fold summary { font-size: 11px; opacity: .85; cursor: pointer; }
+.cast-screens { max-width: 100%; list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 3px; }
+.cast-screens li { display: grid; grid-template-columns: 14px minmax(0, 1fr) minmax(70px, 45%); align-items: center; gap: 6px; font-size: 12px; }
+.cast-screens li.cast-own { font-weight: 700; }
+.cast-screens .zia-tint { width: 14px; height: 10px; border-radius: 2px; }
+/* Lot IA-3: a message of another AI of the cast, in her colour. */
+.zia-bubble[data-who]:not([data-who="zia"]) { border-color: var(--cast-ink); }
+.zia-bubble-head select.zia-who { width: auto; font-weight: 700; }
+
+/* Lot DG-2 (docs/98): the dialogues of the AIs, in nodes. */
+.term-panel[data-term-view="ia-dialogues"] { display: flex; flex-direction: column; }
+.term-panel[data-term-view="ia-dialogues"] .dlg-graph-box { flex: 1; height: auto; min-height: 360px; resize: none; }
+.dlg-list button { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; }
+.dlg-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.dlg-palette { display: flex; flex-wrap: wrap; gap: 2px; }
+/* greg 2026-12-18: the toolbar over the graph, to make a dialogue and its nodes in one click. */
+.dlg-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 3px 4px; margin-bottom: 4px; border: 1px solid #263844; border-radius: 0 6px 6px 6px; background: #0c151b; }
+.dlg-tool-group { display: flex; gap: 2px; }
+.dlg-tool-group select { width: auto; max-width: 8em; padding: 2px 4px; height: 26px; }
+.dlg-toolbar button { display: inline-flex; align-items: center; gap: 3px; height: 26px; padding: 0 6px; }
+.dlg-toolbar .dlg-tool-main { font-weight: 600; border-color: var(--accent); }
+.dlg-tool-icon { font-size: 14px; line-height: 1; }
+.dlg-tool-word { font-size: 12px; }
+.term-panel[data-term-view="ia-dialogues"] { container-type: inline-size; flex: 1; min-height: 0; }
+.term-panel[data-term-view="ia-dialogues"] .dlg-graph { height: 100%; }
+@container (max-width: 700px) { .dlg-tool-word { display: none; } }
+.dlg-palette button:disabled, .dlg-toolbar button:disabled { opacity: .4; }
+.dlg-tabs { display: flex; align-items: flex-end; gap: 2px; flex-wrap: wrap; margin-bottom: 0; }
+.dlg-new { padding-bottom: 3px; }
+.dlg-new select { width: auto; max-width: 8em; padding: 2px 4px; height: 26px; }
+.dlg-new button { height: 26px; padding: 0 8px; font-weight: 600; border-color: var(--accent); }
+.dlg-tab { display: flex; border: 1px solid #263844; border-bottom: 0; border-radius: 5px 5px 0 0; background: #0f1b22; }
+.dlg-tab[aria-selected="true"] { background: #172833; border-color: var(--accent); }
+.dlg-tab button { background: none; border: 0; padding: 3px 7px; color: inherit; }
+.dlg-node.is-start rect:first-child { stroke: var(--accent); }
+.dlg-port { fill: #0a1218; stroke: #7fb8a0; stroke-width: 1.5; }
+.dlg-port.is-out { cursor: crosshair; }
+.dlg-port.is-linked { fill: #7fb8a0; }
+.dlg-out-label { fill: #9fb6c0; font-size: 11px; pointer-events: none; }
+.term-edge.dlg-sends { stroke-dasharray: 5 3; }
+.dlg-ghost { pointer-events: none; opacity: .7; }
+.dlg-outs { padding-left: 18px; display: grid; gap: 4px; }
+.dlg-outs li { display: flex; gap: 4px; }
+.dlg-outs input { min-width: 0; flex: 1; }
+.dlg-sends { list-style: none; padding: 0; display: grid; gap: 4px; }
+.dlg-sends input { width: 9em; }
+.dlg-test { display: grid; gap: 6px; padding-bottom: 10px; border-bottom: 1px solid #263844; margin-bottom: 8px; }
+.dlg-test-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 260px; overflow: auto; }
+.dlg-test-log li { padding: 4px 8px; border-radius: 4px 10px 10px 10px; background: #13232c; border-left: 3px solid #3d5a68; }
+.dlg-test-log .dlg-test-player { justify-self: end; border-radius: 10px 4px 10px 10px; background: #24343d; border-left: 0; }
+.dlg-test-log .dlg-test-send, .dlg-test-log .dlg-test-end, .dlg-test-log .dlg-test-mood { background: none; color: #9fb6c0; font-size: 12px; }
+.dlg-test-answers { display: flex; flex-wrap: wrap; gap: 4px; }
+.dlg-test-answers input { flex: 1; }

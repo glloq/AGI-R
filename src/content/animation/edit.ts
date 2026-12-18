@@ -549,6 +549,40 @@ export function keyPose(clip: AnimationClip, pose: Pose, time: number): Animatio
   return next;
 }
 
+/** The unlocked track of the clip that moves part `part` of entity `entity`'s model (« Pièce articulée »). */
+export function partTrack(clip: AnimationClip, entity: string, part: string) {
+  let shared: Extract<AnimationTrack, { type: 'keys' }> | undefined;
+  for (const track of clip.tracks) {
+    if (track.type !== 'keys' || track.property !== 'model.part' || track.locked || track.part !== part || !track.targets.includes(entity)) continue;
+    if (track.targets.length === 1) return track;
+    shared ??= track;
+  }
+  return shared;
+}
+
+/**
+ * Curseurs d'articulations (lot AR-3, docs/105): keys at `time` the share (0..1) of each named part
+ * of an entity's model, on the track of that part (made when missing, from its rest at 0 s, as
+ * `keyPose` does). Undefined when the clip has no room left for a new track.
+ */
+export function keyModelParts(clip: AnimationClip, entity: string, shares: ReadonlyMap<string, number>, time: number): AnimationClip | undefined {
+  let next = clip;
+  const t = clampTime(time, clip.duration);
+  for (const [part, raw] of shares) {
+    const share = Math.round(Math.min(1, Math.max(0, raw)) * 1000) / 1000;
+    const track = partTrack(next, entity, part);
+    if (track) next = updateTrack(next, track.id, item => (item.type === 'keys' ? setKey(item, t, share) : item));
+    else {
+      if (next.tracks.length >= ANIMATION_LIMITS.tracks) return undefined;
+      next = addTrack(next, {
+        id: trackId(next, `${entity}-${part}`), type: 'keys', enabled: true, targets: [entity], property: 'model.part', part,
+        keys: t > SAME_TIME ? [{ t: 0, v: 0 }, { t, v: share }] : [{ t: 0, v: share }],
+      });
+    }
+  }
+  return next;
+}
+
 // ---- Collective settings ------------------------------------------------------------------------
 
 /** Sets how the targets of the given tracks are shifted in time (a row of lamps, a chase). */

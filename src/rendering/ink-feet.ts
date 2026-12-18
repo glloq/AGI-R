@@ -83,11 +83,16 @@ export interface ShellBox {
 
 type ShellEntity = Pick<Entity, 'structure' | 'position' | 'size' | 'tilt'> & { readonly colliders?: Entity['colliders'] };
 
-/** The boxes of the walls and pillars standing in the room (their colliders when they have some). */
+/**
+ * The boxes of the walls and pillars standing in the room (their colliders when they have some),
+ * and of the lintels over the doorways (not the frames, lintels with colliders): a lintel goes on
+ * from the wall in its plane, over the side of the doorway only (RENDU-1b).
+ */
 export function shellOf(entities: readonly ShellEntity[]): ShellBox[] {
   const boxes: ShellBox[] = [];
   for (const entity of entities) {
-    if ((entity.structure !== 'wall' && entity.structure !== 'pillar') || entity.tilt) continue;
+    const lintel = entity.structure === 'lintel' && !entity.colliders;
+    if ((entity.structure !== 'wall' && entity.structure !== 'pillar' && !lintel) || entity.tilt) continue;
     const { position, size } = entity;
     const parts = entity.colliders ?? [{ min: [0, 0, 0], max: [1, 1, 1] }];
     for (const { min, max } of parts) {
@@ -103,10 +108,10 @@ export function shellOf(entities: readonly ShellEntity[]): ShellBox[] {
  * vertex), its outward normal. Returns the y, z, w of `agiFoot` per vertex (see {@link FOOT}).
  *
  * Its ends are where it is seen to end: a wall across one end hides it up to its own side, and
- * the line is drawn there, in the corner of the room. A wall going on in the same plane and a
- * free end (the side of an opening, a piece over a doorway) take no vertical line.
+ * the line is drawn there, in the corner of the room. A free end (the side of a doorway or of an
+ * opening) takes its line too (RENDU-1b); only a wall going on in the same plane takes none.
  */
-export function rimOf(positions: readonly number[], normal: readonly number[], shell: readonly ShellBox[]): number[] {
+export function rimOf(positions: readonly number[], normal: readonly number[], shell: readonly ShellBox[], ceiling?: number): number[] {
   const count = positions.length / 3;
   const out = new Array<number>(count * 3).fill(0);
   if (Math.abs(normal[1]!) >= 0.5 || count === 0) return out;
@@ -134,10 +139,9 @@ export function rimOf(positions: readonly number[], normal: readonly number[], s
     };
     const tall = (box: ShellBox) => box.min[1]! <= low + EPS && box.max[1]! >= top - EPS;
     // A box standing in front of the face, through its plane, hides the face where it stands:
-    // the face's end is a corner of the room there. Only such a corner takes a vertical line
-    // (greg, 2026-12-09): a free end (the side of an opening, a piece over a doorway) and a wall
-    // going on in the same plane take none. The walls of the plan meet at right angles: a wall
-    // across the face is one turned by more than 20°, found once when the decor is built.
+    // the face's end is a corner of the room there, and its line is drawn at the corner. The walls
+    // of the plan meet at right angles: a wall across the face is one turned by more than 20°,
+    // found once when the decor is built.
     let cornerStart = false;
     let cornerEnd = false;
     for (let moved = true; moved && start < end;) {
@@ -158,16 +162,108 @@ export function rimOf(positions: readonly number[], normal: readonly number[], s
       }
     }
     if (start >= end - EPS) return out;
-    if (!cornerStart) start = undefined;
-    if (!cornerEnd) end = undefined;
+    // A free end is an edge of the wall too (RENDU-1b, greg 2026-12-17): the side of a doorway or
+    // of an opening takes its line, like the corner. Only a wall going on in the same plane, as
+    // high as the face (a seam between two pieces), leaves it out: the piece over a doorway or
+    // under a duct does not hide the side of the opening.
+    // (A face cut in bands, `rimCuts`, finds the piece over a doorway as high as its band.)
+    const goesOn = (box: ShellBox) => {
+      const [near, far] = reach(box);
+      return near < -EPS && Math.abs(far) <= EPS && tall(box);
+    };
+    if (!cornerStart && shell.some(box => goesOn(box) && box.min[along]! < a - EPS && box.max[along]! >= a - EPS)) start = undefined;
+    if (!cornerEnd && shell.some(box => goesOn(box) && box.max[along]! > b + EPS && box.min[along]! <= b + EPS)) end = undefined;
   }
   for (let i = 0; i < count; i++) {
     const t = positions[i * 3 + along]!;
-    out[i * 3] = top - positions[i * 3 + 1]! + RIM;
+    out[i * 3] = (ceiling ?? top) - positions[i * 3 + 1]! + RIM;
     if (wide && start !== undefined) out[i * 3 + 1] = t - start + RIM;
     if (wide && end !== undefined) out[i * 3 + 2] = end - t + RIM;
   }
   return out;
+}
+
+/** The horizontal axis a vertical face runs along (x or z), from its normal. */
+const alongOf = (normal: readonly number[]) => (Math.abs(normal[0]!) >= Math.abs(normal[2]!) ? 2 : 0);
+
+/**
+ * Heights where a wall face must be cut for its end lines (RENDU-1b): beside the end, a piece
+ * going on in the same plane over part of the height only (the lintel over a doorway, the wall
+ * over or under a duct's hole). The side of the opening takes its line below, the wall goes on
+ * above without one: each band of the face measures its ends on its own (`rimOf`).
+ */
+export function rimCuts(positions: readonly number[], normal: readonly number[], shell: readonly ShellBox[]): number[] {
+  const count = positions.length / 3;
+  if (Math.abs(normal[1]!) >= 0.5 || count === 0) return [];
+  const along = alongOf(normal);
+  const across = along === 2 ? 0 : 2;
+  const side = Math.sign(normal[across]!) || 1;
+  let a = Infinity, b = -Infinity, low = Infinity, top = -Infinity, plane = 0;
+  for (let i = 0; i < count; i++) {
+    a = Math.min(a, positions[i * 3 + along]!);
+    b = Math.max(b, positions[i * 3 + along]!);
+    low = Math.min(low, positions[i * 3 + 1]!);
+    top = Math.max(top, positions[i * 3 + 1]!);
+    plane += positions[i * 3 + across]! / count;
+  }
+  if (b - a < RIM_MIN_FACE) return [];
+  const cuts = new Set<number>();
+  for (const box of shell) {
+    const one = side * (box.min[across]! - plane);
+    const two = side * (box.max[across]! - plane);
+    if (!(Math.min(one, two) < -EPS && Math.abs(Math.max(one, two)) <= EPS)) continue;
+    const beside = (box.max[along]! >= a - EPS && box.min[along]! < a - EPS) || (box.min[along]! <= b + EPS && box.max[along]! > b + EPS);
+    if (!beside) continue;
+    for (const y of [box.min[1]!, box.max[1]!]) if (y > low + EPS && y < top - EPS) cuts.add(Math.round(y * 1000) / 1000);
+  }
+  return [...cuts].sort((x, y) => x - y);
+}
+
+/**
+ * A flat vertical face (`positions` and `uvs` of its triangles) cut at the heights `cuts`: one
+ * copy per band, its texture placed as on the whole face (the face is a rectangle, its UVs an
+ * affine map of its plane).
+ */
+export function splitBands(positions: readonly number[], uvs: readonly number[], normal: readonly number[], cuts: readonly number[]) {
+  const count = positions.length / 3;
+  const along = alongOf(normal);
+  let low = Infinity, top = -Infinity;
+  for (let i = 0; i < count; i++) {
+    low = Math.min(low, positions[i * 3 + 1]!);
+    top = Math.max(top, positions[i * 3 + 1]!);
+  }
+  // The affine map (t, y) → uv from three corners not in a line.
+  const t = (i: number) => positions[i * 3 + along]!;
+  const y = (i: number) => positions[i * 3 + 1]!;
+  let map: ((t: number, y: number) => [number, number]) | undefined;
+  for (let i = 1; i < count && !map; i++) {
+    for (let j = i + 1; j < count && !map; j++) {
+      const det = (t(i) - t(0)) * (y(j) - y(0)) - (t(j) - t(0)) * (y(i) - y(0));
+      if (Math.abs(det) < 1e-9) continue;
+      const solve = (k: number) => {
+        const du = uvs[i * 2 + k]! - uvs[k]!, dv = uvs[j * 2 + k]! - uvs[k]!;
+        const ct = (du * (y(j) - y(0)) - dv * (y(i) - y(0))) / det;
+        const cy = (dv * (t(i) - t(0)) - du * (t(j) - t(0))) / det;
+        return (tt: number, yy: number) => uvs[k]! + ct * (tt - t(0)) + cy * (yy - y(0));
+      };
+      const u = solve(0), v = solve(1);
+      map = (tt, yy) => [u(tt, yy), v(tt, yy)];
+    }
+  }
+  const edges = [low, ...cuts.filter(cut => cut > low && cut < top), top];
+  const bands: { positions: number[]; uvs: number[] }[] = [];
+  for (let k = 0; k + 1 < edges.length; k++) {
+    const from = edges[k]!, to = edges[k + 1]!;
+    const bandPositions = [...positions];
+    const bandUvs = [...uvs];
+    for (let i = 0; i < count; i++) {
+      const height = y(i) <= low + EPS ? from : to;
+      bandPositions[i * 3 + 1] = height;
+      if (map) [bandUvs[i * 2], bandUvs[i * 2 + 1]] = map(t(i), height);
+    }
+    bands.push({ positions: bandPositions, uvs: bandUvs });
+  }
+  return bands;
 }
 
 const VERTEX_ANCHOR = '#include <begin_vertex>';

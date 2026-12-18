@@ -1,11 +1,11 @@
 import { Plane, Vector2, Vector3, type WebGLRenderer } from 'three';
-import { AssetViewportScene, type DisplayMode, type ViewPreset } from '../../rendering/mesh-asset/viewport-scene';
+import { AssetViewportScene, jointPoint, type DisplayMode, type JointGizmo, type PivotView, type ViewPreset } from '../../rendering/mesh-asset/viewport-scene';
 import { nodesBounds } from '../../content/mesh-asset-edit';
 import { cross, edgeEnds, edgeKey, faceCenter, faceNormal, shownMesh, sub, type EditableMesh, type Vec3 } from '../../geometry/mesh';
 import { edgeRingSides, edgesOfFaces, knifeSegments, loopCutMirror, loopCutShares, LOOP_CUT_MOST, mirroredShares, slideEdges, type CutPlane } from '../../geometry/edges';
-import { invert, transformPoint } from '../../geometry/matrix';
-import { subtree, worldMatrix } from '../../content/mesh-asset';
-import { partOfNode, posedMatrices } from '../../content/mesh-asset-parts';
+import { invert, multiply, transformPoint } from '../../geometry/matrix';
+import { localMatrix, subtree, worldMatrix } from '../../content/mesh-asset';
+import { localBounds, partAmount, partOfNode, posedMatrices } from '../../content/mesh-asset-parts';
 import { mirroredCuts, type MeshEditorModel } from './model';
 import { mountViewTools, type ToolDrag } from './view-tools';
 import { mountCameraBar } from '../editor-camera-bar';
@@ -208,10 +208,33 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
 
   /** The edge lit under the pointer in edge mode (`node:key`, '' for none). */
   let hoveredEdge = '';
+  /**
+   * Liaisons in the view (lot AR-4, docs/105): each part's frame at its 0 (its carrier as posed),
+   * its ends, where it stands now, and a circle sized to what it carries.
+   */
+  function jointViews(pose: ReadonlyMap<string, number[]> | undefined): PivotView[] {
+    const { asset, selection } = model;
+    return asset.config.parts.flatMap(part => {
+      const node = asset.nodes.find(item => item.id === part.node);
+      if (!node) return [];
+      const parent = node.parent === undefined ? undefined : pose?.get(node.parent) ?? worldMatrix(asset, node.parent);
+      const frame = parent ? multiply(parent, localMatrix(node)) : localMatrix(node);
+      const box = localBounds(asset, node.id);
+      const extent = box ? Math.max(...box.max.map((value, k) => Math.max(Math.abs(value), Math.abs(box.min[k]!)))) : 0.2;
+      const share = model.preview.get(part.id);
+      return [{
+        node: part.node, axis: part.axis, kind: part.kind, travel: part.travel, active: part.node === selection.active,
+        id: part.id, ...(part.min === undefined ? {} : { min: part.min }), amount: share === undefined ? 0 : partAmount(part, share), frame,
+        radius: Math.min(1.5, Math.max(0.03, extent * 0.45)),
+      }];
+    });
+  }
+
   function sync() {
     const { selection } = model;
     // Assemblage and En jeu choose whole elements: no face, edge or point lit.
     const nodesOnly = model.mode === 'assemble' || model.mode === 'game';
+    const pose = model.preview.size ? posedMatrices(model.asset, model.preview) : undefined;
     scene.setPictures(pictures.provider(model.asset, model.resolve));
     scene.sync(model.asset, {
       nodes: new Set(selection.nodes), ...(selection.active ? { active: selection.active } : {}),
@@ -219,13 +242,20 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       edges: new Set(nodesOnly ? [] : model.edges),
       showVertices: (model.mode === 'model' || model.mode === 'paint') && model.element === 'vertex',
       showEdges: model.mode === 'model' || model.mode === 'uv' || (model.mode === 'paint' && model.element !== 'face'),
-      // Moving parts (M10): their pivots in Mouvement, and the « Essayer » pose.
-      ...(model.mode === 'configure' && model.asset.config.parts.length ? {
-        pivots: model.asset.config.parts.map(part => ({ node: part.node, axis: part.axis, kind: part.kind, travel: part.travel, active: part.node === selection.active })),
-      } : {}),
-      ...(model.preview.size ? { pose: posedMatrices(model.asset, model.preview) } : {}),
+      // Moving parts (M10): their pivots, circles and segments (lot AR-4) in Assemblage and
+      // Mouvement, and the « Essayer » pose.
+      ...(pose ? { pose } : {}),
+      ...((model.mode === 'configure' || model.mode === 'assemble') && model.asset.config.parts.length ? { pivots: jointViews(pose) } : {}),
       hiddenFaces: model.hiddenFaces,
     }, model.resolve);
+    // Diagnostic for tests (lot AR-4): where each joint's handle is on screen (local px).
+    if (scene.joints.length) {
+      const view = size();
+      host.dataset.meshJoints = scene.joints.map(joint => {
+        const at = scene.screenOf(jointPoint(joint, joint.amount), view);
+        return `${joint.id}:${Math.round(at.x)},${Math.round(at.y)}`;
+      }).join(';');
+    } else delete host.dataset.meshJoints;
     const hidden = model.hiddenCount();
     if (hidden) host.dataset.meshHiddenFaces = String(hidden); else delete host.dataset.meshHiddenFaces;
     host.dataset.meshPosed = String(model.preview.size > 0);
@@ -406,7 +436,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   }
 
   // ——— Pointer ———
-  type Drag = { kind: 'orbit' | 'pan' | 'box' | 'move' | 'push' | 'tool' | 'brush' | 'knife' | 'loopcut' | 'pose' | 'slide'; x: number; y: number; moved: boolean; add: boolean; middle?: boolean; part?: string; base?: number; along?: Vector2; perPixel?: number; start?: Snap; plane?: Plane; from?: Vector3; key: string; ground?: boolean; normal?: Vec3; screen?: Vector2; tool?: ToolDrag };
+  type Drag = { kind: 'orbit' | 'pan' | 'box' | 'move' | 'push' | 'tool' | 'brush' | 'knife' | 'loopcut' | 'pose' | 'slide' | 'joint'; joint?: JointGizmo; x: number; y: number; moved: boolean; add: boolean; middle?: boolean; part?: string; base?: number; along?: Vector2; perPixel?: number; start?: Snap; plane?: Plane; from?: Vector3; key: string; ground?: boolean; normal?: Vec3; screen?: Vector2; tool?: ToolDrag };
   let drag: Drag | undefined;
   /** One touch of the brush under the pointer (a stroke shares one step of history). */
   function brushAt(x: number, y: number, key: string) {
@@ -789,6 +819,57 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
    * a degree to the right (at least 60 pixels for the whole travel), so that a door opens under
    * the hand whatever the view.
    */
+  /** The joint whose circle, segment or handle is within 10 px of the pointer (lot AR-4). */
+  function jointAt(x: number, y: number): JointGizmo | undefined {
+    if (!synced) sync();
+    const view = size();
+    const at = local(x, y);
+    let best: { joint: JointGizmo; distance: number } | undefined;
+    const near = (joint: JointGizmo, a: Vector3, b: Vector3) => {
+      const p = scene.screenOf(a, view);
+      const q = scene.screenOf(b, view);
+      if (p.behind || q.behind) return;
+      const d = new Vector2(q.x - p.x, q.y - p.y);
+      const t = d.lengthSq() ? Math.max(0, Math.min(1, ((at.x - p.x) * d.x + (at.y - p.y) * d.y) / d.lengthSq())) : 0;
+      const distance = Math.hypot(at.x - (p.x + d.x * t), at.y - (p.y + d.y * t));
+      if (distance <= 10 && (!best || distance < best.distance)) best = { joint, distance };
+    };
+    for (const joint of scene.joints) {
+      const span = joint.max - joint.min;
+      const steps = joint.kind === 'turn' ? Math.max(4, Math.ceil(Math.abs(span) / 10)) : 1;
+      for (let k = 0; k < steps; k++) near(joint, jointPoint(joint, joint.min + (span * k) / steps), jointPoint(joint, joint.min + (span * (k + 1)) / steps));
+      // The handle counts a little more: grabbing where the part stands.
+      near(joint, jointPoint(joint, joint.amount), jointPoint(joint, joint.amount));
+    }
+    return best?.joint;
+  }
+
+  /**
+   * The share of a joint under the pointer (lot AR-4): a turn reads the angle of the pointer on
+   * its circle's plane (unwrapped near where it stands), a slide the nearest point of its axis.
+   * Steps of 1 % (Ctrl: free), as when a piece is dragged.
+   */
+  function jointShare(joint: JointGizmo, x: number, y: number, free: boolean): number | undefined {
+    const ray = scene.ray(ndc(x, y));
+    let amount: number;
+    if (joint.kind === 'turn') {
+      const point = ray.intersectPlane(new Plane().setFromNormalAndCoplanarPoint(joint.axis, joint.origin), new Vector3());
+      if (!point) return undefined;
+      const v = point.sub(joint.origin);
+      const angle = (Math.atan2(joint.axis.dot(new Vector3().crossVectors(joint.ref, v)), joint.ref.dot(v)) * 180) / Math.PI;
+      amount = angle + 360 * Math.round((joint.amount - angle) / 360);
+    } else {
+      const far = 1000;
+      const on = new Vector3();
+      ray.distanceSqToSegment(joint.origin.clone().addScaledVector(joint.axis, -far), joint.origin.clone().addScaledVector(joint.axis, far), undefined, on);
+      amount = on.sub(joint.origin).dot(joint.axis);
+    }
+    const span = joint.max - joint.min;
+    if (!span) return undefined;
+    const share = Math.min(1, Math.max(0, (amount - joint.min) / span));
+    return free ? share : Math.round(share * 100) / 100;
+  }
+
   function poseStart(x: number, y: number, key: string): Drag | undefined {
     const found = hit(x, y);
     const part = found ? partOfNode(model.asset, found.node) : undefined;
@@ -883,6 +964,16 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
         return;
       }
     }
+    // A circle or a segment of a joint (lot AR-4): dragged, it turns or slides its part.
+    if ((model.mode === 'configure' || model.mode === 'assemble') && (tools.tool === 'select' || tools.tool === 'move') && !add) {
+      const joint = jointAt(event.clientX, event.clientY);
+      if (joint) {
+        interacting = true;
+        drag = { kind: 'joint', x: event.clientX, y: event.clientY, moved: true, add, key, joint };
+        host.dataset.meshJointDrag = joint.id;
+        return;
+      }
+    }
     // Mouvement, « Sélection »: a moving part grabbed in the view is posed (docs/53 § 7.6 quater).
     if (model.mode === 'configure' && tools.tool === 'select' && !event.shiftKey && !add) {
       const grabbed = poseStart(event.clientX, event.clientY, key);
@@ -957,6 +1048,14 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     }
     if (drag.kind === 'brush') {
       brushAt(event.clientX, event.clientY, drag.key);
+      return;
+    }
+    if (drag.kind === 'joint' && drag.joint) {
+      const share = jointShare(drag.joint, event.clientX, event.clientY, event.ctrlKey || event.metaKey);
+      if (share !== undefined && model.posePart(drag.joint.id, share, drag.key)) {
+        const part = model.asset.config.parts.find(item => item.id === drag!.joint!.id);
+        if (part) drag.joint = { ...drag.joint, amount: partAmount(part, share) };
+      }
       return;
     }
     const dx = event.clientX - drag.x;
@@ -1048,6 +1147,10 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       delete host.dataset.meshSliding;
       if (current.moved) model.endSlide();
       else if (event.type === 'pointerup') click(event.clientX, event.clientY, current.add);
+    }
+    else if (current.kind === 'joint') {
+      delete host.dataset.meshJointDrag;
+      model.seal();
     }
     else if (current.kind === 'pose') {
       delete host.dataset.meshPosing;

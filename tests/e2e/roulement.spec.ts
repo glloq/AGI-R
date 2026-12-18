@@ -15,13 +15,17 @@ test('Complexe : en roulant, le sol de l’accueil se fait entendre ; à l’arr
   await goTo(page, 2.2, 4);
   await page.clock.runFor(1500);
   await expect(canvas).toHaveAttribute('data-rolling', 'none');
+  await expect(canvas).toHaveAttribute('data-motors', '0.00,0.00');
   await page.keyboard.down('w');
   try {
     await page.clock.runFor(600);
     await expect(canvas).toHaveAttribute('data-rolling', /^(concrete|metal|grate|tile|wood|carpet|rubber)$/);
+    // SONS-1 (note 59): the two track motors sing while it drives straight, as loud as each other.
+    await expect(canvas).toHaveAttribute('data-motors', /^(0\.0[1-9]|0\.[1-9]\d),\1$/);
   } finally {
     await page.keyboard.up('w');
   }
   await page.clock.runFor(1500);
   await expect(canvas).toHaveAttribute('data-rolling', 'none');
+  await expect(canvas).toHaveAttribute('data-motors', '0.00,0.00');
 });

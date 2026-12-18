@@ -152,7 +152,7 @@ test('schéma v31 : une salle d’avant se relit à l’identique ; les réglage
 
   const refused = (mechanism: Record<string, unknown>) => roomSchema.safeParse(animatedRoom({ entities: [logic('x', mechanism)], links: [], animations: { clips: [], cameras: [] } })).error?.issues.map(issue => issue.message) ?? [];
   expect(refused({ type: 'count', min: 4, max: 4 })).toEqual(['Compteur : le maximum doit dépasser le minimum.']);
-  expect(refused({ type: 'game-state', read: 'objective', step: 'inconnue' })).toEqual(['État du jeu : choisissez une étape des objectifs du niveau (Réglages niveau › Objectifs).']);
+  expect(refused({ type: 'game-state', read: 'objective', step: 'inconnue' })).toEqual(['État du jeu : choisissez une étape des objectifs du niveau (Réglages du niveau › Objectifs).']);
   expect(refused({ type: 'game-state', read: 'started', step: 'x' })).toEqual(['État du jeu : une étape ne se choisit que pour « objectif atteint ».']);
   expect(refused({ type: 'game-state', read: 'complete' })).toEqual([]);
 });

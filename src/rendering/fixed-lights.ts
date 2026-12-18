@@ -105,16 +105,19 @@ float agiFixedRoomAt( vec3 p ) {
   p.z += agiFixedStoreys.w * ( step( agiFixedStoreys.x, p.y ) + step( agiFixedStoreys.y, p.y ) );
   vec2 uv = ( p.xz - agiFixedRoomBox.xy ) / agiFixedRoomBox.zw;
   if ( agiFixedRoomOn < 0.5 || uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0 ) return 0.0;
-  return mod( floor( texture2D( agiFixedRoomMap, uv ).r * 255.0 + 0.5 ), ${DUCT_CELL.toFixed(1)} );
+  return floor( texture2D( agiFixedRoomMap, uv ).r * 255.0 + 0.5 );
 }
 vec3 agiFixedLight( vec3 point, vec3 normal, vec3 cell ) {
   vec3 sum = vec3( 0.0 );
   if ( agiFixedCount == 0 ) return sum;
-  float room = agiFixedRoomAt( cell + normal * ${AHEAD.toFixed(2)} );
+  float agiCell = agiFixedRoomAt( cell + normal * ${AHEAD.toFixed(2)} );
+  float room = mod( agiCell, ${DUCT_CELL.toFixed(1)} );
   for ( int i = 0; i < agiFixedCount; i ++ ) {
     vec3 color = agiFixedColor[ i ];
     vec4 shape = agiFixedShape[ i ];
     if ( room > 0.5 && shape.w > 0.5 && abs( room - shape.w ) > 0.5 ) continue;
+    // A strip light of a duct lights only over its duct (RENDU-3, room-mask.ts \`DUCT_LIGHT_MARK\`).
+    if ( fract( shape.w ) > 0.3 && agiCell < ${(DUCT_CELL - 0.5).toFixed(1)} ) continue;
     vec3 toLight = agiFixedPosition[ i ] - point;
     float away = length( toLight );
     if ( shape.x > 0.0 && away >= shape.x ) continue;

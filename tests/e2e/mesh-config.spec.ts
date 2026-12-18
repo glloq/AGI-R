@@ -38,11 +38,13 @@ test('Config Mesh : type dans l’arborescence, réglages par type, annulation, 
   // The mark sits left of the name.
   expect(await tree.locator('[data-tree-item="desk"] > .scene-tree-row').evaluate(row => [...row.children].findIndex(child => child.hasAttribute('data-mesh-kind')) < [...row.children].findIndex(child => child.classList.contains('scene-tree-label')))).toBe(true);
 
-  // The section comes right before « Apparence ».
+  // « Physique et collisions » (docs/103) : folded, just before « Place et taille ».
   await selectEntity(page, 'desk');
   const section = page.locator('[data-mesh-config]');
   await expect(section).toBeVisible();
-  expect(await section.evaluate(node => (node.nextElementSibling as HTMLElement | null)?.hasAttribute('data-appearance'))).toBe(true);
+  expect(await section.evaluate(node => [...node.parentElement!.querySelectorAll(':scope > details')].filter(item => !(item as HTMLElement).hidden).at(-2) === node)).toBe(true);
+  await expect(section).not.toHaveAttribute('open', '');
+  await section.locator(':scope > summary').click();
   await expect(section.locator('[data-mesh-setting="lod"]')).toBeVisible();
   await expect(section.locator('[data-mesh-setting="robot"]')).toBeChecked();
 
@@ -77,6 +79,8 @@ test('Config Mesh : type dans l’arborescence, réglages par type, annulation, 
   // The whole salle at once: shadows off for all that accept it, the locked LOD untouched.
   await tree.locator('[data-tree-select-all="salle"]').click();
   await expect(page.locator('[data-mesh-summary]')).toContainText('objets');
+  // The group takes the folds of its active object's kind (docs/103): opened here.
+  await section.evaluate(details => { (details as HTMLDetailsElement).open = true; });
   await section.locator('[data-mesh-setting="receive"]').uncheck();
   room = await downloadRoom(page);
   const table = room.entities.find((entity: { id: string }) => entity.id === 'table');
@@ -94,6 +98,7 @@ test('Config Mesh : contour noir retiré d’un objet (GR-6), annulable, export�
   const canvas = page.locator('canvas[data-robot-model]');
   await selectEntity(page, 'desk');
   const section = page.locator('[data-mesh-config]');
+  await section.locator(':scope > summary').click();
   const outline = section.locator('[data-mesh-setting="outline"]');
   await expect(outline).toBeChecked();
   const outlined = async () => Number(await canvas.getAttribute('data-outline'));

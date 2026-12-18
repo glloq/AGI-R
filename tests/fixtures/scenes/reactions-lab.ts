@@ -3,7 +3,7 @@ import { type Room } from '../../../src/content/room';
 import { roomSchema } from '../../../src/content/room-migrations';
 
 /**
- * Reactions (docs/45, ADR 0078): what the atelier « Automatiser » writes as « Quand… seulement
+ * Reactions (docs/45, ADR 0078): what the atelier « Orchestrer » writes as « Quand… seulement
  * si… faire… », stored as written and played by the runner. No wire, no backstage block.
  * West: the switch of « Sas » — the lamp, a second, the door, three seconds, the door shut, the
  * lamp off. Centre: a memory counts the presses of the yellow switch; at three, the green lamp,

@@ -65,7 +65,19 @@ export const MAX_DARK_RECTS = 16;
  * little of it). A door leaf shuts it as it closes. At most {@link MAX_SPILLS} openings.
  */
 export const SPILL = { radius: 1.6, share: 0.85, wide: 3, wideShare: 0.12 } as const;
-export const MAX_SPILLS = 8;
+export const MAX_SPILLS = 12;
+/**
+ * The halo of an opening follows its shape (lot RENDU-3, note 85 of greg): the light falls off
+ * with the distance to the opening's rectangle, not to its centre, over a reach that grows with
+ * its size: a low hole lights a small patch around itself, a door about the old disc.
+ */
+export const spillReach = (largest: number) => 0.6 + 0.5 * largest;
+/**
+ * Added to the room of a strip light inside a duct (lot RENDU-3, note 86): it lights only the
+ * fragments over a duct of the grid (\`DUCT_CELL\`); a face of the room outside the duct gets its
+ * light only through the duct's mouths and grates, as a halo (\`ductLightSpills\`).
+ */
+export const DUCT_LIGHT_MARK = 0.4;
 
 /**
  * The inside of a closed duct is black (greg, 2026-12-10): the room's ambience does not reach it,
@@ -125,15 +137,27 @@ export function ductBoxes(entities: readonly Piece[]): DuctDarkBox[] {
   }).slice(0, MAX_DUCT_BOXES);
 }
 
+/** The volumes of every duct side, lit by its strips or dark (\`ductBoxes\` keeps the dark ones). */
+export function ductShells(entities: readonly Piece[]): DuctDarkBox[] {
+  return entities.flatMap(item => item.mechanism?.type === 'zone' && item.mechanism.duct && ZONE.test(item.id) ? boxesOf(item) : []).slice(0, MAX_DUCT_BOXES);
+}
+
+interface Mouth {
+  readonly x: number;
+  readonly z: number;
+  readonly box: DuctDarkBox;
+  readonly alongX: boolean;
+  /** Where the room in front of it is looked for (x, z). */
+  readonly front: readonly [number, number];
+  readonly hatch?: string;
+}
+
 /**
- * The mouths of the dark ducts on a room, with that room's light (pure): the ends of each side
- * that open neither on another side nor on a solid piece of the duct (a cap), with the hatch
- * that shuts it, if any.
+ * The open ends of some boxes of a room's ducts (pure): the ends of each side that open neither
+ * on another side nor on a solid piece of the duct (a cap), with the hatch that shuts it, if any.
  */
-export function ductSpills(plan: Pick<FloorPlan, 'rooms'>, entities: readonly Piece[], dark: readonly boolean[] = [], fold: StoreyFold = FLAT): DuctSpill[] {
-  const tints = roomTints(plan, dark);
+function mouthsOf(entities: readonly Piece[], boxes: readonly DuctDarkBox[]): Mouth[] {
   const zones = entities.filter(item => item.mechanism?.type === 'zone' && item.mechanism.duct && ZONE.test(item.id));
-  const boxes = ductBoxes(entities);
   // Each box of each volume (one per side, or the parts of a whole duct's volume, v92) and its duct.
   const all = zones.flatMap(boxesOf);
   const owners = zones.flatMap(item => boxesOf(item).map(() => ZONE.exec(item.id)![1]!));
@@ -142,7 +166,7 @@ export function ductSpills(plan: Pick<FloorPlan, 'rooms'>, entities: readonly Pi
     const pieces = entities.filter(item => item.id.startsWith(`plan-duct-${duct}-`));
     const alongX = box.halfX > box.halfZ;
     const y = box.bottom + MOUTH_HEIGHT;
-    return ([1, -1] as const).flatMap((way): DuctSpill[] => {
+    return ([1, -1] as const).flatMap((way): Mouth[] => {
       const [x, z] = alongX ? [box.x + way * box.halfX, box.z] : [box.x, box.z + way * box.halfZ];
       const step = (distance: number) => alongX ? [x + way * distance, z] as const : [x, z + way * distance] as const;
       // On another side of a duct: a bend or a branch, not a mouth.
@@ -151,14 +175,61 @@ export function ductSpills(plan: Pick<FloorPlan, 'rooms'>, entities: readonly Pi
       // Closed by a solid piece of its duct (a cap).
       const [cx, cz] = step(0.025);
       if (pieces.some(item => item.solid !== false && !/-(zone|hatch|light|ramp)-\d+$/.test(item.id) && boxesOf(item).some(part => within(part, cx, y, cz)))) return [];
-      const [rx, rz] = step(0.4);
-      const room = plan.rooms.findIndex(item => roomStorey(item) === storeyAt(fold, y) && inRoom(item, rx, rz));
-      const tint = room < 0 ? [1, 1, 1] as const : tints[room]!;
-      if (luma(tint) < 0.02) return [];
       const hatch = pieces.find(item => /-hatch-\d+$/.test(item.id) && Math.hypot(item.position[0] - x, item.position[2] - z) < 0.3);
-      return [{ x, y, z, tint, ...(hatch ? { hatch: hatch.id } : {}) }];
+      return [{ x, z, box, alongX, front: step(0.4), ...(hatch ? { hatch: hatch.id } : {}) }];
     });
+  });
+}
+
+/** The mouths of the dark ducts on a lit room, with that room's light (pure). */
+export function ductSpills(plan: Pick<FloorPlan, 'rooms'>, entities: readonly Piece[], dark: readonly boolean[] = [], fold: StoreyFold = FLAT): DuctSpill[] {
+  const tints = roomTints(plan, dark);
+  return mouthsOf(entities, ductBoxes(entities)).flatMap(({ x, z, box, front, hatch }): DuctSpill[] => {
+    const y = box.bottom + MOUTH_HEIGHT;
+    const room = plan.rooms.findIndex(item => roomStorey(item) === storeyAt(fold, y) && inRoom(item, front[0], front[1]));
+    const tint = room < 0 ? [1, 1, 1] as const : tints[room]!;
+    if (luma(tint) < 0.02) return [];
+    return [{ x, y, z, tint, ...(hatch ? { hatch } : {}) }];
   }).slice(0, MAX_DUCT_SPILLS);
+}
+
+/** Light of a duct's strips seen from outside, through a mouth or a grate (r, g, b). */
+const STRIP_SPILL = [0.55, 0.6, 0.65] as const;
+
+/**
+ * The halos of the lit ducts in a dark room (lot RENDU-3, note 86 of greg): their strips light
+ * only the inside of the duct; the room gets their light only round the duct's open mouths and
+ * its grates, as the halo of an opening (\`Spill\`). Pure.
+ */
+export function ductLightSpills(plan: Pick<FloorPlan, 'rooms'>, entities: readonly Piece[], dark: readonly boolean[] = [], fold: StoreyFold = FLAT): Spill[] {
+  const lit = new Set(entities.flatMap(item => /^plan-duct-(.+)-light-\d+$/.exec(item.id)?.[1] ?? []));
+  if (!lit.size) return [];
+  const litBoxes = ductShells(entities).filter(box => !ductBoxes(entities).some(other => other.x === box.x && other.z === box.z && other.bottom === box.bottom));
+  const darkRoomAt = (x: number, y: number, z: number) => plan.rooms.findIndex((item, index) => !!dark[index] && roomStorey(item) === storeyAt(fold, y) && inRoom(item, x, z));
+  const found: Spill[] = [];
+  for (const { x, z, box, alongX, front, hatch } of mouthsOf(entities, litBoxes)) {
+    const room = darkRoomAt(front[0], box.bottom + 0.1, front[1]);
+    if (room < 0) continue;
+    const half = (box.top - box.bottom) / 2;
+    const side = alongX ? box.halfZ : box.halfX;
+    found.push({
+      x, z: foldZ(fold, box.bottom + 0.01, z), y: box.bottom + half, half: alongX ? [0, half, side] : [side, half, 0],
+      reach: spillReach(Math.max(2 * half, 2 * side)), tint: STRIP_SPILL, room: room + 1, ...(hatch ? { leaf: hatch } : {}),
+    });
+  }
+  // The grates on the roof of a lit duct.
+  for (const item of entities) {
+    const duct = /^plan-duct-(.+)-opening-\d+$/.exec(item.id)?.[1];
+    if (duct === undefined || !lit.has(duct) || !item.colliders) continue;
+    const top = item.position[1] + item.size[1] / 2;
+    const room = darkRoomAt(item.position[0], top + 0.05, item.position[2]);
+    if (room < 0) continue;
+    found.push({
+      x: item.position[0], z: foldZ(fold, top, item.position[2]), y: top, half: [item.size[0] / 2, 0, item.size[2] / 2],
+      reach: spillReach(Math.max(item.size[0], item.size[2])), tint: STRIP_SPILL, room: room + 1,
+    });
+  }
+  return found;
 }
 
 /** The ambience of each room of a plan, as `darkTints` gives it (white: unchanged). */
@@ -171,6 +242,12 @@ const luma = (tint: readonly number[]) => 0.2126 * tint[0]! + 0.7152 * tint[1]! 
 export interface Spill {
   readonly x: number;
   readonly z: number;
+  /** Height of the opening's centre (m). */
+  readonly y: number;
+  /** Half sizes of the opening's box (x, y, z): a flat rectangle across a wall, or a grate on a roof. */
+  readonly half: readonly [number, number, number];
+  /** How far its halo reaches from that box (m). */
+  readonly reach: number;
   /** The light of the lit side (the tint of its room). */
   readonly tint: readonly [number, number, number];
   /** The entity of the leaf that shuts it (`plan-door-…`), for a door that has one. */
@@ -197,7 +274,15 @@ export function spills(plan: Pick<FloorPlan, 'rooms' | 'doors'>, dark: readonly 
     if (Math.abs(luma(a) - luma(b)) < 0.1) continue;
     const kind = door.kind ?? 'passage';
     const lit = luma(a) > luma(b);
-    found.push({ x: door.x, z: door.z + storey * fold.stride, tint: lit ? a : b, room: rooms[lit ? 1 : 0]! + 1, ...(kind === 'door' || kind === 'sliding' ? { leaf: `plan-door-${door.id}` } : {}) });
+    // The opening's rectangle: across X when the rooms lie on either side along X.
+    const acrossX = roomAt(door.x + 0.3, door.z, storey) !== roomAt(door.x - 0.3, door.z, storey);
+    const width = door.width ?? 0.9;
+    const height = door.height ?? 2.1;
+    const floor = storey ? storeyFloor(plan as Storeyed, storey) : 0;
+    found.push({
+      x: door.x, z: door.z + storey * fold.stride, y: floor + height / 2, half: acrossX ? [0, height / 2, width / 2] : [width / 2, height / 2, 0],
+      reach: spillReach(Math.max(width, height)), tint: lit ? a : b, room: rooms[lit ? 1 : 0]! + 1, ...(kind === 'door' || kind === 'sliding' ? { leaf: `plan-door-${door.id}` } : {}),
+    });
     if (found.length === MAX_SPILLS) break;
   }
   return found;
@@ -406,7 +491,10 @@ export const roomMaskUniforms = {
   agiSpotRooms: { value: new Float32Array(0) },
   /** Openings that spill light (`spills`): x, z, the room lit (index + 1), how open (w); and the light of their lit side. */
   agiSpills: { value: new Float32Array(0) },
+  /** r, g, b, and 1 / reach² (\`Spill.reach\`). */
   agiSpillTints: { value: new Float32Array(0) },
+  /** The box of each opening: height of its centre, half sizes x, y, z (\`Spill\`). */
+  agiSpillShapes: { value: new Float32Array(0) },
   /** Dark boxes of the ducts (`ductBoxes`): x, z, half x, half z; bottom, top (two vec4 each). */
   agiDucts: { value: new Float32Array(0) },
   /** Mouths of the ducts on a lit room (`ductSpills`): x, y, z, how open (w); and their light. */
@@ -449,7 +537,8 @@ uniform vec3 agiDarkTints[ ${DARK} ];
 #ifdef ${SPILLS}
 uniform float agiDarkIds[ ${DARK} ];
 uniform vec4 agiSpills[ ${SPILLS} ];
-uniform vec3 agiSpillTints[ ${SPILLS} ];
+uniform vec4 agiSpillTints[ ${SPILLS} ];
+uniform vec4 agiSpillShapes[ ${SPILLS} ];
 #endif
 vec3 agiAmbientAt( vec3 at, float slack ) {
   vec2 p = agiFlat( at ).xz;
@@ -467,11 +556,13 @@ vec3 agiAmbientAt( vec3 at, float slack ) {
   }
 #ifdef ${SPILLS}
   for ( int i = 0; i < ${SPILLS}; i ++ ) {
-    vec2 agiAway = p - agiSpills[ i ].xy;
-    float agiFar = dot( agiAway, agiAway );
-    float agiNear = max( 0.0, 1.0 - agiFar * ${(1 / SPILL.radius ** 2).toFixed(4)} );
-    float agiWide = max( 0.0, 1.0 - agiFar * ${(1 / (SPILL.radius * SPILL.wide) ** 2).toFixed(4)} );
-    tint = max( tint, agiSpillTints[ i ] * ( ( agiNear * agiNear * ${SPILL.share.toFixed(2)} + agiWide * ${SPILL.wideShare.toFixed(2)} ) * agiSpills[ i ].w
+    // Distance to the opening's box (RENDU-3): its rectangle, not its centre.
+    vec3 agiAway = max( abs( vec3( p.x, at.y, p.y ) - vec3( agiSpills[ i ].x, agiSpillShapes[ i ].x, agiSpills[ i ].y ) ) - agiSpillShapes[ i ].yzw, 0.0 );
+    float agiFar = dot( agiAway, agiAway ) * agiSpillTints[ i ].w;
+    float agiNear = max( 0.0, 1.0 - agiFar );
+    float agiWide = max( 0.0, 1.0 - agiFar * ${(1 / SPILL.wide ** 2).toFixed(4)} );
+    // The wide light grows with the opening: a door gives it whole, a low hole a little.
+    tint = max( tint, agiSpillTints[ i ].rgb * ( ( agiNear * agiNear * ${SPILL.share.toFixed(2)} + agiWide * ${SPILL.wideShare.toFixed(2)} * min( 1.0, ${(1 / SPILL.radius ** 2).toFixed(4)} / agiSpillTints[ i ].w ) ) * agiSpills[ i ].w
       // Only in the room the opening leads to: not through the walls into the rooms around.
       * step( abs( agiRoom - agiSpills[ i ].z ), 0.5 ) ) );
   }
@@ -607,7 +698,9 @@ function maskedLights() {
   return chunk
     .replace(start, start + rooms(`float agiFragmentCell = agiCellAt( vAgiWorld + inverseTransformDirection( normal, viewMatrix ) * ${AHEAD.toFixed(2)} );\nfloat agiFragmentRoom = mod( agiFragmentCell, ${DUCT_CELL.toFixed(1)} );${DUCT_AIR}`))
     // A light of another room is cut: no shadow lookup (\`visible\`) and no lighting term for it.
-    .replace(point, point + rooms('\t\tdirectLight.color *= agiLit( agiPointRooms[ i ], agiFragmentRoom );\n\t\tdirectLight.visible = directLight.visible && agiLit( agiPointRooms[ i ], agiFragmentRoom ) > 0.5;' + ductCut('agiPointRooms[ i ]')))
+    .replace(point, point + rooms('\t\tdirectLight.color *= agiLit( agiPointRooms[ i ], agiFragmentRoom );\n\t\tdirectLight.visible = directLight.visible && agiLit( agiPointRooms[ i ], agiFragmentRoom ) > 0.5;' + ductCut('agiPointRooms[ i ]')
+      // A strip light of a duct (RENDU-3) lights only over its duct: the room gets it through the mouths.
+      + `\n\t\tif ( fract( agiPointRooms[ i ] ) > 0.3 && agiFragmentCell < ${(DUCT_CELL - 0.5).toFixed(1)} ) directLight.color = vec3( 0.0 );`))
     .replace(spot, `${spot}
 		if ( fract( agiSpotRooms[ i ] ) > 0.1 ) {
 			vec3 agiTo = spotLight.position - geometryPosition;
@@ -728,6 +821,7 @@ export class RoomLightMask {
   readonly spills: readonly Spill[] = [];
   private readonly spillData = new Float32Array(0);
   private readonly spillTints = new Float32Array(0);
+  private readonly spillShapes = new Float32Array(0);
   /** Dark boxes of the ducts (`ductBoxes`), and their mouths on a lit room (`ductSpills`, lot GR-11). */
   readonly ducts: readonly DuctDarkBox[] = [];
   readonly ductSpills: readonly DuctSpill[] = [];
@@ -756,7 +850,8 @@ export class RoomLightMask {
   constructor(plan: Storeyed & Partial<Pick<FloorPlan, 'doors'>> | undefined, dark?: readonly boolean[], private readonly exact = false, entities: readonly Piece[] = []) {
     if (!plan) return;
     this.ducts = ductBoxes(entities);
-    this.grid = roomGrid(plan, this.ducts);
+    // Every duct marks its cells, lit ones too: their strips light only there (RENDU-3).
+    this.grid = roomGrid(plan, ductShells(entities));
     const fold = this.grid.fold;
     this.dark = new Float32Array(darkRects(plan, dark, fold));
     this.tints = new Float32Array(darkTints(plan, dark));
@@ -769,9 +864,10 @@ export class RoomLightMask {
     }
     // Only between rooms whose ambience the mask changes.
     if (this.dark.length) {
-      this.spills = spills({ rooms: plan.rooms, doors: plan.doors ?? [] }, dark, fold);
+      this.spills = [...spills({ ...plan, rooms: plan.rooms, doors: plan.doors ?? [] }, dark, fold), ...ductLightSpills(plan, entities, dark, fold)].slice(0, MAX_SPILLS);
       this.spillData = new Float32Array(this.spills.flatMap(item => [item.x, item.z, item.room, item.leaf ? 0 : 1]));
-      this.spillTints = new Float32Array(this.spills.flatMap(item => [...item.tint]));
+      this.spillTints = new Float32Array(this.spills.flatMap(item => [...item.tint, 1 / item.reach ** 2]));
+      this.spillShapes = new Float32Array(this.spills.flatMap(item => [item.y, ...item.half]));
     }
     this.storeys.set(fold.levels[0] ?? 1e6, fold.levels[1] ?? 1e6, 1e6, fold.stride);
     const texture = new T.DataTexture(this.grid.data, this.grid.columns, this.grid.rows, T.RedFormat, T.UnsignedByteType);
@@ -843,6 +939,7 @@ export class RoomLightMask {
     roomMaskUniforms.agiDuctSpillTints.value = this.ductSpillTints;
     roomMaskUniforms.agiSpills.value = this.spillData;
     roomMaskUniforms.agiSpillTints.value = this.spillTints;
+    roomMaskUniforms.agiSpillShapes.value = this.spillShapes;
     // The light arrays always match the lights of this render (their sizes are in the shaders).
     const points: number[] = [];
     const spots: number[] = [];
@@ -853,7 +950,7 @@ export class RoomLightMask {
       // limit of its room, and lights through a door the robot stands in (lot GR-5d, docs/61).
       const free = light === halo && light.castShadow;
       const room = this.grid && !free ? gridRoom(this.grid, this.position.x, this.position.z, this.position.y) : 0;
-      ((light as T.PointLight).isPointLight ? points : spots).push(room + (light === halo ? HALO_MARK : 0));
+      ((light as T.PointLight).isPointLight ? points : spots).push(room + (light === halo ? HALO_MARK : light.userData.agiDuctLight ? DUCT_LIGHT_MARK : 0));
     }
     if (roomMaskUniforms.agiPointRooms.value.length !== points.length) roomMaskUniforms.agiPointRooms.value = new Float32Array(points.length);
     if (roomMaskUniforms.agiSpotRooms.value.length !== spots.length) roomMaskUniforms.agiSpotRooms.value = new Float32Array(spots.length);

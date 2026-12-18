@@ -1,3 +1,4 @@
+import { withoutOldShell } from '../content/plan-from-shell';
 import { mountCatalog } from './studio-catalog';
 import { mountToolsTab } from './tools-tab';
 import { mountStudioTools } from './studio-tools';
@@ -14,6 +15,8 @@ import type { AutomationEditor } from './automation-editor';
 import type { TerminalEditor } from './terminal-editor';
 import type { SoundEditor } from './sound-editor';
 import type { MeshEditor } from './mesh-editor';
+import { NEW_SCENE_STYLES } from '../content/new-scene-styles';
+import { planPreviewSvg } from './plan-preview';
 import { buildTemplate, roomTemplates, type TemplateId } from '../content/room-templates';
 import { imagePicker } from './image-picker';
 import { describeError } from '../content/validation-messages';
@@ -22,6 +25,7 @@ import type { Entity, Room } from '../content/room';
 import type { CensusRoots } from '../rendering/resource-census';
 import type { EditLight } from '../rendering/view';
 import { mountViewAids } from './view-aids';
+import { lazyPart } from './lab-outdated';
 import type { ModelManifest } from '../content/model-manifest';
 import type { startSession } from './session';
 
@@ -64,10 +68,12 @@ export function mountLabEditing(lab: LabEditingHost) {
   const editor = mountSandboxEditor(host, stage, host.querySelector<HTMLButtonElement>('[data-edit-mode]')!, {
     session: lab.session,
     rebuild: lab.rebuild,
-    // From the inspector: « Automatiser », on a reaction of the selection or a new one.
+    // From the inspector: « Orchestrer », on a reaction of the selection or a new one.
     reactions: request => void (async () => { await (await automationMode())?.reactions(request); })(),
     // From the inspector: « Meshs », on the model that draws the selection (lot C1).
     openMeshes: entity => void (async () => { await (await meshesMode())?.openEntity(entity); })(),
+    // From the assembly panel: the whole assembly as one mechanism asset (lot MA-1).
+    openMeshesAssembly: (instance, members) => void (async () => { await (await meshesMode())?.openAssembly(instance, members); })(),
     // The route tool on (key T or a model): the « Outils » tab shows its panel (lots TR-5, OU-1).
     routesOpened: () => {
       host.querySelector<HTMLButtonElement>('[data-left-tab="tools"]')?.click();
@@ -131,25 +137,27 @@ export function mountLabEditing(lab: LabEditingHost) {
   const lightingPanel = mountLightingPanel(host, editor);
   // « Réglages niveau » (docs/33): one modal with tabs, loaded on its first opening.
   let levelDialog: LevelDialog | undefined;
-  let levelLoading: Promise<LevelDialog> | undefined;
+  const levelLoading = lazyPart(() => import('./level-dialog').then(({ mountLevelDialog }) => mountLevelDialog(host, editor, {
+    openPlan: () => floorPlan.open(),
+    openLights: () => void lightingPanel.open(),
+    test: () => { if (editor.editing) host.querySelector<HTMLButtonElement>('[data-edit-mode]')!.click(); },
+    export: () => host.querySelector<HTMLDialogElement>('[data-export]')!.showModal(),
+    view: editView,
+    ...(lab.resources ? { resources: lab.resources } : {}),
+    openRobot: () => settings.showRobot(true),
+  })));
   let disposed = false;
-  async function openLevel(tab?: LevelTab, part?: LightPart) {
+  /** `dock`: in the inspector's place, beside the view (from the scene tree, lot CONSTRUIRE-3). */
+  async function openLevel(tab?: LevelTab, part?: LightPart, dock = false) {
     if (!editor.editing) await editor.edit();
-    levelLoading ??= import('./level-dialog').then(({ mountLevelDialog }) => mountLevelDialog(host, editor, {
-      openPlan: () => floorPlan.open(),
-      openLights: () => void lightingPanel.open(),
-      test: () => { if (editor.editing) host.querySelector<HTMLButtonElement>('[data-edit-mode]')!.click(); },
-      export: () => host.querySelector<HTMLDialogElement>('[data-export]')!.showModal(),
-      view: editView,
-      ...(lab.resources ? { resources: lab.resources } : {}),
-      openRobot: () => settings.showRobot(true),
-    }));
-    levelDialog = await levelLoading;
+    const loaded = await levelLoading();
+    if (!loaded) return;
+    levelDialog = loaded;
     if (disposed) {
       levelDialog.dispose();
       return;
     }
-    levelDialog.open(tab, part);
+    levelDialog.open(tab, part, dock);
   }
   // Left panel, second tab: the scene as an assembly tree (links made with K or « Lier »).
   const sceneTreePanel = mountSceneTree(host.querySelector<HTMLElement>('[data-scene-tree]')!, editor, () => {
@@ -159,42 +167,44 @@ export function mountLabEditing(lab: LabEditingHost) {
     const count = linked.entities.filter((entity, index) => entity.parent !== room.entities[index]!.parent).length;
     if (count && editor.commit(linked)) editor.report(`${count} objet(s) liés à ce qui les porte.`);
     else if (!count) editor.report('Tous les objets en contact sont déjà liés.');
-  }, part => void openLevel('ambience', part), () => {
+  }, part => void openLevel('ambience', part, true), () => {
     // The robot row: its settings for the level in the inspector (greg 2026-12-11).
     settings.showRobot(true);
   }, {
     robotShown: () => settings.robotShown,
     // « Niveau », the root of the tree (lot C5): settings by tab, the 2D plan, the routes.
-    openTab: tab => void openLevel(tab),
+    openTab: tab => void openLevel(tab, undefined, true),
     openPlan: () => floorPlan.open(),
     selectRoute: id => editor.selectRoute(id),
   });
   host.querySelector<HTMLButtonElement>('[data-open-level]')!.onclick = () => void openLevel();
   let sounds: SoundEditor | undefined;
-  let soundsLoading: Promise<SoundEditor> | undefined;
+  const soundsLoading = lazyPart(() => import('./sound-editor').then(({ mountSoundEditor }) => mountSoundEditor({ host, editor })));
   // Mode « Animer » (docs/39): dock, library and inspector of the animations, loaded on first use.
   let animation: AnimationEditor | undefined;
-  let animationLoading: Promise<AnimationEditor> | undefined;
-  /** « Animer », loaded; one atelier at a time: asking for this one closes « Automatiser ». */
+  // Each atelier loads on first use; a failed load is forgotten and told (lab-outdated.ts).
+  const animationLoading = lazyPart(() => import('./animation-editor').then(({ mountAnimationEditor }) => mountAnimationEditor({
+    host, editor, session: lab.session,
+    ...(lab.modelManifest ? { modelManifest: lab.modelManifest } : {}),
+    restart: start => lab.rebuild(lab.session().world.room, false, start),
+    editLight: editView,
+    // From an animation to its wiring: « Orchestrer », on the block that commands it.
+    automate: select => void (async () => {
+      const mode = await automationMode();
+      if (!mode) return;
+      await mode.setOn(true);
+      if (select !== undefined) editor.select(select);
+    })(),
+  })));
+  /** « Animer », loaded; one atelier at a time: asking for this one closes « Orchestrer ». */
   async function animationMode() {
     sounds?.setOn(false);
     if (automation?.on) await automation.setOn(false);
     if (terminals?.on) await terminals.setOn(false);
     if (meshes?.on) await meshes.setOn(false);
-    animationLoading ??= import('./animation-editor').then(({ mountAnimationEditor }) => mountAnimationEditor({
-      host, editor, session: lab.session,
-      ...(lab.modelManifest ? { modelManifest: lab.modelManifest } : {}),
-      restart: start => lab.rebuild(lab.session().world.room, false, start),
-      editLight: editView,
-      // From an animation to its wiring: « Automatiser », on the block that commands it.
-      automate: select => void (async () => {
-        const mode = await automationMode();
-        if (!mode) return;
-        await mode.setOn(true);
-        if (select !== undefined) editor.select(select);
-      })(),
-    }));
-    animation = await animationLoading;
+    const loaded = await animationLoading();
+    if (!loaded) return undefined;
+    animation = loaded;
     if (disposed) {
       animation.dispose();
       return undefined;
@@ -202,28 +212,34 @@ export function mountLabEditing(lab: LabEditingHost) {
     return animation;
   }
   host.querySelector<HTMLButtonElement>('[data-animate-mode]')!.onclick = async () => { await (await animationMode())?.toggle(); };
-  // Atelier « Automatiser » (docs/41 § 5): the wiring as a graph, loaded on first use.
+  // Atelier « Orchestrer » (docs/41 § 5): the wiring as a graph, loaded on first use.
   let automation: AutomationEditor | undefined;
-  let automationLoading: Promise<AutomationEditor> | undefined;
+  const automationLoading = lazyPart(() => import('./automation-editor').then(({ mountAutomationEditor }) => mountAutomationEditor({
+    host, editor, session: lab.session,
+    // From the wiring to what is written in time: « Animer », on the animation a block commands.
+    animate: clip => void (async () => {
+      const mode = await animationMode();
+      if (!mode) return;
+      await mode.setOn(true);
+      if (clip !== undefined) mode.open(clip);
+    })(),
+    // « Logique du niveau » (docs/62): a terminal opens in « ZIA », the objectives in the level's settings.
+    terminal: entity => void terminalsMode().then(page => page?.open(entity)),
+    // A dialogue node of the graph (DG-1): « ZIA », section « Dialogues », on that dialogue (DG-2 adds `openDialogue`).
+    dialogue: id => void terminalsMode().then(page => {
+      if (page && 'openDialogue' in page && typeof page.openDialogue === 'function') (page.openDialogue as (id: string) => void)(id);
+      else void page?.setOn(true);
+    }),
+    objectives: () => void openLevel('objectives'),
+  })));
   async function automationMode() {
     sounds?.setOn(false);
     if (animation?.on) await animation.setOn(false);
     if (terminals?.on) await terminals.setOn(false);
     if (meshes?.on) await meshes.setOn(false);
-    automationLoading ??= import('./automation-editor').then(({ mountAutomationEditor }) => mountAutomationEditor({
-      host, editor, session: lab.session,
-      // From the wiring to what is written in time: « Animer », on the animation a block commands.
-      animate: clip => void (async () => {
-        const mode = await animationMode();
-        if (!mode) return;
-        await mode.setOn(true);
-        if (clip !== undefined) mode.open(clip);
-      })(),
-      // « Logique du niveau » (docs/62): a terminal opens in « ZIA », the objectives in the level's settings.
-      terminal: entity => void terminalsMode().then(page => page?.open(entity)),
-      objectives: () => void openLevel('objectives'),
-    }));
-    automation = await automationLoading;
+    const loaded = await automationLoading();
+    if (!loaded) return undefined;
+    automation = loaded;
     if (disposed) {
       automation.dispose();
       return undefined;
@@ -233,14 +249,15 @@ export function mountLabEditing(lab: LabEditingHost) {
   host.querySelector<HTMLButtonElement>('[data-automate-mode]')!.onclick = async () => { await (await automationMode())?.toggle(); };
   // Page « ZIA » (docs/47 § 12): the programs of the room's consoles, loaded on first use.
   let terminals: TerminalEditor | undefined;
-  let terminalsLoading: Promise<TerminalEditor> | undefined;
+  const terminalsLoading = lazyPart(() => import('./terminal-editor').then(({ mountTerminalEditor }) => mountTerminalEditor({ host, editor, session: lab.session })));
   async function terminalsMode() {
     sounds?.setOn(false);
     if (animation?.on) await animation.setOn(false);
     if (automation?.on) await automation.setOn(false);
     if (meshes?.on) await meshes.setOn(false);
-    terminalsLoading ??= import('./terminal-editor').then(({ mountTerminalEditor }) => mountTerminalEditor({ host, editor, session: lab.session }));
-    terminals = await terminalsLoading;
+    const loaded = await terminalsLoading();
+    if (!loaded) return undefined;
+    terminals = loaded;
     if (disposed) {
       terminals.dispose();
       return undefined;
@@ -250,17 +267,18 @@ export function mountLabEditing(lab: LabEditingHost) {
   host.querySelector<HTMLButtonElement>('[data-terminals-mode]')!.onclick = async () => { await (await terminalsMode())?.toggle(); };
   // Atelier « Meshs » (docs/53): the room's assets made, modelled and published, loaded on first use.
   let meshes: MeshEditor | undefined;
-  let meshesLoading: Promise<MeshEditor> | undefined;
+  const meshesLoading = lazyPart(() => import('./mesh-editor').then(({ mountMeshEditor }) => mountMeshEditor({
+    host, editor, session: lab.session,
+    published: async id => { await lab.modelPublished?.(id); },
+  })));
   async function meshesMode() {
     sounds?.setOn(false);
     if (animation?.on) await animation.setOn(false);
     if (automation?.on) await automation.setOn(false);
     if (terminals?.on) await terminals.setOn(false);
-    meshesLoading ??= import('./mesh-editor').then(({ mountMeshEditor }) => mountMeshEditor({
-      host, editor, session: lab.session,
-      published: async id => { await lab.modelPublished?.(id); },
-    }));
-    meshes = await meshesLoading;
+    const loaded = await meshesLoading();
+    if (!loaded) return undefined;
+    meshes = loaded;
     if (disposed) {
       meshes.dispose();
       return undefined;
@@ -274,8 +292,9 @@ export function mountLabEditing(lab: LabEditingHost) {
     if (automation?.on) await automation.setOn(false);
     if (terminals?.on) await terminals.setOn(false);
     if (meshes?.on) await meshes.setOn(false);
-    soundsLoading ??= import('./sound-editor').then(({ mountSoundEditor }) => mountSoundEditor({ host, editor }));
-    sounds = await soundsLoading;
+    const loaded = await soundsLoading();
+    if (!loaded) return;
+    sounds = loaded;
     if (disposed) sounds.dispose();
     else if (editor.editing) sounds.toggle();
   };
@@ -404,7 +423,8 @@ export function mountLabEditing(lab: LabEditingHost) {
       const room = editor.document;
       if (!room) return false;
       try {
-        const done = editor.commitPlan(applyFloorPlan(room, plan));
+        // A room without plan loses its old shell: the plan's walls take their place (lot BUGS-1).
+        const done = editor.commitPlan(applyFloorPlan(withoutOldShell(room), plan));
         if (done) editor.report('Structure reconstruite depuis le plan d’étage (Ctrl+Z pour revenir).');
         return done;
       } catch (error) {
@@ -422,9 +442,44 @@ export function mountLabEditing(lab: LabEditingHost) {
       editor.openDuct(id);
     },
   });
+  // « Nouvelle scène » compacte (lot CONSTRUIRE-2, notes 77-78) : un style de départ en un clic,
+  // son plan dessiné dessous ; « Créer ce plan » le construit, « Modifier ce plan… » l'ouvre en 2D.
+  const styles = host.querySelector<HTMLElement>('[data-new-styles]')!;
+  const preview = host.querySelector<HTMLElement>('[data-new-preview]')!;
+  const summary = host.querySelector<HTMLElement>('[data-new-summary]')!;
+  let style = NEW_SCENE_STYLES[0]!;
+  let stylePlan = style.make();
+  const showStyle = () => {
+    stylePlan = style.make();
+    preview.innerHTML = planPreviewSvg(stylePlan);
+    summary.textContent = style.summary;
+    for (const button of styles.querySelectorAll<HTMLButtonElement>('[data-new-style]')) button.setAttribute('aria-pressed', String(button.dataset.newStyle === style.id));
+    newRoomDialog.dataset.newStyle = style.id;
+  };
+  styles.replaceChildren(...NEW_SCENE_STYLES.map(item => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.newStyle = item.id;
+    button.textContent = item.label;
+    button.title = item.summary;
+    button.onclick = () => { style = item; showStyle(); };
+    return button;
+  }));
+  showStyle();
+  host.querySelector<HTMLButtonElement>('[data-new-create]')!.onclick = async () => {
+    try {
+      const room = floorPlanRoom(stylePlan, `salle-${style.id}`, style.label);
+      newRoomDialog.close();
+      guide.textContent = 'Nouvelle salle : glissez des éléments du catalogue dans la vue, réglez-les dans l’inspecteur, puis « Jouer ».';
+      lab.authored({ id: room.id, guide: `${room.title} : salle créée depuis un style de départ.` });
+      await edit(room);
+    } catch (error) {
+      summary.textContent = describeError(error);
+    }
+  };
   host.querySelector<HTMLButtonElement>('[data-open-floor-plan]')!.onclick = () => {
     newRoomDialog.close();
-    floorPlan.open();
+    floorPlan.open(undefined, { plan: stylePlan, title: style.label });
   };
   host.querySelector<HTMLButtonElement>('[data-new-room-close]')!.onclick = () => newRoomDialog.close();
   // Header « Plan » : edits the plan of the room being edited, or starts a new one.

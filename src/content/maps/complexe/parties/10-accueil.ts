@@ -39,7 +39,7 @@ export default {
     // A camera on its mount (CM-1), high on the south wall: it sweeps the hall and follows R-01.
     put('security-camera', 'accueil-camera', 'Caméra de l’accueil', [3.8, 6.775], {
       position: [3.8, 2.3, 6.775], yaw: 2,
-      mechanism: { type: 'security-camera', range: 6, halfAngle: 0.35, yaw: -0.3, pitch: 0.55, sweep: 0.7, period: 10, track: true, cone: true, tilt: 0.35, coneColor: 'amber' },
+      mechanism: { type: 'security-camera', range: 6, halfAngle: 0.35, yaw: -0.3, pitch: 0.55, sweep: 0.7, period: 10, track: true, cone: false, tilt: 0.35, coneColor: 'amber' },
     });
     // Plates over the two doors (AF-2), seen from the hall.
     for (const [id, text, z] of [['rouge', 'SALLE ROUGE', 1.75], ['sombre', 'PIÈCE SOMBRE', 5.25]] as const) {

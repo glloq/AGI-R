@@ -26,6 +26,8 @@ export type ReactionRoom = Pick<Room, 'entities' | 'links'> & {
   readonly terminals?: readonly { readonly id: string; readonly label?: string }[] | undefined;
   readonly motions?: readonly Motion[] | undefined;
   readonly ziaReplies?: readonly ZiaReply[] | undefined;
+  /** Lot DG-1: the dialogues an action may start. */
+  readonly dialogues?: readonly { readonly id: string; readonly label: string }[] | undefined;
   readonly ziaKeywords?: ZiaKeywords | undefined;
 };
 
@@ -156,16 +158,17 @@ export function triggerText(room: ReactionRoom, trigger: Trigger): string {
     case 'turns-off': return `${entityName(room, trigger.entity)} ${detects(entityOf(room, trigger.entity)) ? 'ne détecte plus' : 'passe à non'}`;
     case 'held': return `${entityName(room, trigger.entity)} ${detects(entityOf(room, trigger.entity)) ? 'détecte' : 'est à oui'} depuis ${seconds(trigger.seconds)}`;
     case 'changes': return `${entityName(room, trigger.entity)} change`;
-    case 'reaches': return `${entityName(room, trigger.entity)} ${trigger.compare === 'equal' ? `atteint ${plainNumber(trigger.value)}` : `passe à ${compared(trigger.compare, trigger.value)}`}`;
+    case 'reaches': return `${entityName(room, trigger.entity)} ${trigger.compare === 'equal' ? `atteint ${plainNumber(trigger.value)}` : compared(trigger.compare, trigger.value)}`;
     case 'clip-starts': return `${clipName(room, trigger.clip)} commence`;
     case 'clip-ends': return `${clipName(room, trigger.clip)} se termine`;
     case 'level-starts': return 'le niveau commence';
     case 'objectives-done': return 'tous les objectifs sont atteints';
     case 'memory-changes': return `${memoryName(room, trigger.memory)} change`;
-    case 'memory-reaches': return `${memoryName(room, trigger.memory)} ${trigger.compare === 'equal' ? `atteint ${plainNumber(trigger.value)}` : `passe à ${compared(trigger.compare, trigger.value)}`}`;
+    case 'memory-reaches': return `${memoryName(room, trigger.memory)} ${trigger.compare === 'equal' ? `atteint ${plainNumber(trigger.value)}` : compared(trigger.compare, trigger.value)}`;
     case 'memory-step': return `${memoryName(room, trigger.memory)} passe à ${quoted(trigger.step)}`;
     case 'message': return `le message ${quoted(trigger.message)} est envoyé`;
     case 'every': return `toutes les ${seconds(trigger.seconds)}`;
+    case 'stat-reaches': return `« ${PLAY_STATS[trigger.stat].label} » (partie) ${trigger.compare === 'equal' ? `atteint ${plainNumber(trigger.value)}` : compared(trigger.compare, trigger.value)}`;
     case 'terminal': return `${terminalName(room, trigger.terminal)} ${terminalEventWords[trigger.event]}${trigger.detail ? ` ${quoted(trigger.detail)}` : ''}`;
     case 'capsule': return `${entityName(room, trigger.entity)} ${capsuleEventWords[trigger.event]}`;
   }
@@ -257,6 +260,7 @@ export function stepText(room: ReactionRoom, step: Step): string {
     case 'camera-back': return 'Rendre la vue au joueur';
     case 'robot': return robotText(room, step.action);
     case 'zia': return ziaStepText(room, step);
+    case 'dialogue': return `Lancer le dialogue ${quoted(room.dialogues?.find(item => item.id === step.dialogue)?.label ?? step.dialogue)}`;
     case 'scores': return step.board === undefined ? 'Afficher les scores sur chaque tableau' : `Afficher les scores sur ${entityName(room, step.board)}`;
     case 'zia-network': return step.value === 'rooms' ? 'Rendre à chaque pièce son réseau de ZIA' : `Mettre le réseau de ZIA ${ZIA_NETWORK_WORDS[step.value as ZiaNetwork]} partout`;
   }
@@ -454,7 +458,7 @@ export function stepFamily(step: Step): StepFamily {
     case 'sound': return 'sound';
     case 'say': return 'say';
     case 'send': return 'send';
-    case 'terminal': case 'zia': case 'zia-network': return 'terminal';
+    case 'terminal': case 'zia': case 'zia-network': case 'dialogue': return 'terminal';
     case 'scores': return 'say';
     default: return 'control';
   }

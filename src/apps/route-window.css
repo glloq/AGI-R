@@ -122,9 +122,9 @@
 .duct-side select { min-width: 0; max-width: 100%; }
 .duct-side p, .duct-side small { overflow-wrap: anywhere; }
 .duct-side h4 { margin: 4px 0; }
-.duct-presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.duct-preset { display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 58px; margin: 0; padding: 6px 2px; font-size: 11px; line-height: 1.15; text-align: center; }
-.duct-preset .route-tool-picture { width: 40px; height: 26px; }
+.duct-presets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.duct-preset { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 46px; margin: 0; padding: 4px 2px; font-size: 10.5px; line-height: 1.1; text-align: center; }
+.duct-preset .route-tool-picture { width: 32px; height: 20px; }
 .duct-preset small { font-size: 10px; color: var(--muted); }
 .duct-preset[aria-pressed="true"] { outline: 2px solid var(--accent, #4fb3a8); }
 .duct-new, .duct-chosen { display: grid; gap: 4px; }
@@ -158,3 +158,57 @@
 .route-presets.route-model-tiles { grid-template-columns: repeat(3, 1fr); }
 .route-model-tiles button { flex-direction: column; justify-content: flex-start; gap: 2px; height: auto; min-height: 62px; padding: 4px 2px 3px; white-space: normal; overflow-wrap: anywhere; hyphens: auto; text-align: center; font-size: 10.5px; line-height: 1.1; cursor: grab; }
 .route-model-tiles img { width: 40px; height: 40px; border-radius: 3px; background: #20262b; object-fit: contain; }
+/* CONDUITS-1: the draw button is the step to take, shown first. */
+/* Lot CD-7: how to lay a duct, first; the next duct's settings folded under its kind. */
+.duct-howto { margin: 0; padding: 6px 8px; border-left: 3px solid #d8a23a; background: rgba(216, 162, 58, 0.1); font-size: 12px; line-height: 1.35; }
+.duct-settings { display: grid; gap: 6px; }
+.duct-settings > summary { cursor: pointer; font-weight: 600; }
+.duct-settings > summary small { margin-left: 4px; font-weight: 400; color: var(--muted); }
+.duct-settings[open] { padding-bottom: 4px; }
+.duct-settings[open] > summary { margin-bottom: 4px; }
+/* « Pièces » (lot PIECES-1): the room tool's side. */
+.room-side { display: grid; gap: 8px; min-width: 0; max-width: 100%; }
+.room-side p, .room-side small { overflow-wrap: anywhere; }
+.room-side h4 { margin: 4px 0; }
+.room-side .room-chosen { display: grid; gap: 6px; }
+.room-side .room-chosen label, .room-side .room-storey { display: grid; grid-template-columns: 5.5em minmax(0, 1fr); align-items: center; gap: 6px; }
+.room-side .room-chosen input, .room-side select { min-width: 0; max-width: 100%; }
+.room-side .room-size { margin: 0; opacity: .8; font-size: .9em; }
+.room-side .room-free { display: flex; flex-wrap: wrap; gap: 4px; }
+.room-side .room-free button { flex: 1 1 auto; height: 28px; margin: 0; padding: 0 6px; font-size: 12px; white-space: nowrap; }
+.room-side .room-free button[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
+/* Lot CONDUITS-2: the two gauges of a duct. */
+.duct-gauges { display: flex; gap: 4px; }
+.duct-gauges button { flex: 1; height: 28px; margin: 0; padding: 0 6px; font-size: 12px; white-space: nowrap; }
+.duct-gauges button[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
+/* The rooms of the storey: the name, then its size apart (no « Quai6 × 6 m »). */
+.room-side [data-room-item] .route-item-name { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; width: 100%; }
+.room-side [data-room-item] .route-item-name small { flex: none; opacity: .75; }
+/* PIECES-4 à 6 : barre des étages, hauteur libre, lien des pièces collées. */
+.room-side .room-storeys { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.room-side .room-storeys-title { font-size: 12px; opacity: .8; margin-right: 2px; }
+.room-side .room-storeys button { height: 26px; margin: 0; padding: 0 8px; font-size: 12px; }
+.room-side .room-storeys button[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
+.room-side .room-storeys [data-room-storey-add] { border-style: dashed; }
+.room-side .room-height-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px; }
+.room-side .room-height-pair select { padding-left: 4px; padding-right: 2px; }
+.room-side .room-link { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; font-size: 12px; }
+.room-side .room-chosen .room-check { display: flex; gap: 6px; align-items: center; }
+.room-side .room-chosen [hidden] { display: none; }
+/* PIECES-9 : le reste de la pièce choisie (style en images, revêtements, lumière, plinthes et réseau). */
+.room-side .room-card { display: grid; gap: 4px; }
+.room-side .room-card-part { border-top: 1px solid rgba(255, 255, 255, .12); padding-top: 4px; }
+.room-side .room-card-part > summary { cursor: pointer; font-size: 12px; font-weight: 700; padding: 2px 0; }
+.room-side .room-card-part[open] > summary { margin-bottom: 4px; }
+.room-side .room-card-part > b { display: block; font-size: 12px; margin: 6px 0 2px; }
+.room-side .room-card, .room-side .room-card-part, .room-side .room-card-part > * { min-width: 0; max-width: 100%; }
+.room-side .floor-plan-theme-cards { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
+.room-side .surface-preset-grid { grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); }
+.room-side .room-level { display: grid; gap: 4px; }
+.room-side .room-level > b { font-size: 12px; margin-top: 6px; }
+.room-side .room-level label.room-check { display: flex; gap: 6px; align-items: center; font-size: 12px; }
+.room-side .room-level label:not(.room-check) { display: grid; grid-template-columns: minmax(0, 1fr) 5em; align-items: center; gap: 6px; font-size: 12px; }
+/* PIECES-15 : trémies, taille et garde-corps dans la liste. */
+.room-side .room-well { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.room-side .room-well input[type="number"] { width: 4.2em; }
+.room-side .room-well .room-check { display: flex; gap: 4px; align-items: center; font-size: 12px; }

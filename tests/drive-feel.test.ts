@@ -4,7 +4,7 @@ import { NEUTRAL_MOOD } from '../src/runtime/robot-mood';
 import type { RobotMotion } from '../src/runtime/world';
 
 const motion = (patch: Partial<RobotMotion> = {}): RobotMotion => ({
-  wheel: 0, forward: 0, lateral: 0, turn: 0, sliding: false, teeter: 0, tipping: false, lean: [0, 0], spin: 0, grip: 1, friction: 1, rough: 0.2, damping: 0.6, ...patch,
+  wheel: 0, forward: 0, lateral: 0, turn: 0, sliding: false, lost: false, boost: false, teeter: 0, tipping: false, lean: [0, 0], spin: 0, grip: 1, friction: 1, rough: 0.2, damping: 0.6, ...patch,
 });
 const facts = (now: number, patch: Partial<{ airborne: boolean; heading: number; lean: number }> = {}) => ({ now, airborne: false, heading: 0, lean: 1, ...patch });
 /** Plays `frames` frames at 20 images a second from `from`, returns the last pose. */

@@ -9,3 +9,11 @@
 ## Grain des matières (branche dot/lab-grain-meshs, 2026-12-16)
 
 Grain opt-in, préparé à la demande : quatre recettes RGBA 64² partagées par vue, soit au plus 85,3 Kio de texels (mipmaps comprises, hors mémoire du pilote). Une lecture logique en plus sur un fragment de matière activée et perturbation locale de la normale, aucun passage supplémentaire, aucune géométrie. Le GLB embarque les paramètres, pas les images de grain. Les autres matériaux gardent leur shader. Sans mesure matérielle, aucun gain ou objectif FPS n'est déclaré qualifié. Voir [le rapport](../status/2026-12-16-grain-lab.md).
+
+## Grain léger par défaut des revêtements (2026-12-18)
+
+Murs, sols et plafonds intégrés sans grain choisi reçoivent un grain léger (`src/rendering/surfaces/grain-lite.ts`) : une lecture de la même image 64² aux coordonnées de la face, qui fait varier le ton et la rugosité. Pas de dérivées ni de normale inclinée, aucune image ni matière en plus (même clé, budget « PC modeste » de Complexe inchangé à 100 %). Coupé en Éco comme le relief. Banc B01 en rendu logiciel (SwiftShader, 4 cœurs) : Normal 7,0 → 6,4 images/s, Éco inchangé (18,0 → 18,6) ; le grain complet par défaut coûtait 7,1 → 4,5 et a été écarté. Voir [le rapport](../status/2026-12-18-grain-par-defaut.md).
+
+## Contour par assemblage (RENDU-1, 2026-12-16)
+
+Le contour lit le numéro d'assemblage dans le stencil (état des appels existants, aucune passe). Le décor fixe contouré reste fusionné en une classe d'encre (`rendering/ink-classes.ts`, chaque classe en plus coûte ses lots et une coque, +3 appels dans le hall de Complexe) ; capsule en une coque reposée, tête de R-01 et lueur en une. Budget « PC modeste » de Complexe inchangé (100 %). Mesures et options (1 à 4 classes) : [le rapport](../status/2026-12-16-rendu-1.md).
