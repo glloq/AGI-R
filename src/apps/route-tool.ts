@@ -33,6 +33,10 @@ export interface RouteHost extends FloorLineHost, EquipmentHost, Partial<Pick<Du
   draw?(asset: RouteAsset, presetId: string): void;
   /** The tool was turned on (key T, a card): the catalogue shows « Tracés », where its models and list are. */
   opened?(): void;
+  /** Objects hidden in the editor while a tool works (« Pièces »: the storeys above the one shaped); [] shows them again. */
+  hideForTool?(ids: readonly string[]): void;
+  /** Brings the camera's pivot to a height (« Pièces »: the storey chosen). */
+  viewHeight?(y: number): void;
 }
 
 const assetOf = (profile: RouteProfile): RouteAsset => (profile === 'floor-line' ? 'marking' : profile);
@@ -342,13 +346,14 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     guides: segments => { roomGuides = segments; guides(); },
     project: host.project,
     ...(host.handles ? { handles: (list: readonly PointHandle[]) => { roomBalls = list; balls(); } } : {}),
+    ...(host.hideForTool ? { hide: (ids: readonly string[]) => host.hideForTool!(ids) } : {}),
+    ...(host.viewHeight ? { viewHeight: (y: number) => host.viewHeight!(y) } : {}),
   });
   sq<HTMLElement>('.route-side-main').append(roomTool.element);
   if (typeof IntersectionObserver !== 'undefined') new IntersectionObserver(() => {
     if (roomsOpen && !roomTool.element.getClientRects().length) {
       roomsOpen = false;
       trapsOpen = false;
-    trapsOpen = false;
       renderSide();
     }
   }).observe(roomTool.element);
