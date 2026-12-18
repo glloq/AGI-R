@@ -26,7 +26,7 @@ export function comparisonSummary(mechanism: Extract<Mechanism, { type: 'compare
 const operations = { add: 'A + B', subtract: 'A − B', multiply: 'A × B', min: 'le plus petit', max: 'le plus grand' } as const;
 
 /**
- * The setting of a mechanism in a few characters, as the graph of the atelier « Automatiser »
+ * The setting of a mechanism in a few characters, as the graph of the atelier « Orchestrer »
  * writes it on a node (docs/44, B1): what the block does, not the name of its type. Undefined
  * when the type has nothing to say beyond its name and its inputs.
  */

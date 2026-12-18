@@ -22,7 +22,7 @@ function without<T extends object>(item: T, ...fields: (keyof T)[]): T {
 }
 
 /**
- * The fields of « ZIA écrit » and « Réseau de ZIA » in « Automatiser » (lots Z-3 to Z-7): her
+ * The fields of « ZIA écrit » and « Réseau de ZIA » in « Orchestrer » (lots Z-3 to Z-7): her
  * words (written, or a line of an intent), her mood, a picture, and up to four answers, each the
  * message it sends to the reactions (« Quand « … » est envoyé »).
  */

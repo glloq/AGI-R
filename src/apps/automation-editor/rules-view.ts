@@ -32,7 +32,7 @@ const fieldNames: Readonly<Record<FieldKind, string>> = {
 };
 
 /**
- * The view « Règles » of the atelier « Automatiser » (docs/44, A7, A8 and D2): the wiring of the
+ * The view « Règles » of the atelier « Orchestrer » (docs/44, A7, A8 and D2): the wiring of the
  * room read back as whole sentences, puzzle by puzzle, with what looks unfinished on top. While
  * the room is edited a sentence opens into its own form: the settings it says (durations,
  * thresholds, values) are changed where they are said, what it commands is chosen again, or the

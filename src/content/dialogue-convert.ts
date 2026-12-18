@@ -4,16 +4,16 @@ import type { Reaction, Step } from './reactions';
 import type { Room } from './room';
 
 /**
- * Lot DG-4 (docs/98, greg's answer 941): an exchange of ZIA (a reaction of Automatiser where she
+ * Lot DG-4 (docs/98, greg's answer 941): an exchange of ZIA (a reaction of Orchestrer where she
  * speaks) becomes a dialogue. Its words, waits, moods and branches become nodes; an answer whose
  * follow-up only speaks (a reaction started by that answer alone) is taken into the dialogue too.
  * The reaction keeps its trigger and only « Lancer le dialogue ». An exchange that also changes the
- * level (a memory, the network, a door…) is not converted: that part is Automatiser's.
+ * level (a memory, the network, a door…) is not converted: that part is Orchestrer's.
  */
 export interface Conversion {
   readonly room: Room;
   readonly dialogue: Dialogue;
-  /** The follow-up reactions taken into the dialogue (removed from Automatiser). */
+  /** The follow-up reactions taken into the dialogue (removed from Orchestrer). */
   readonly absorbed: readonly string[];
 }
 

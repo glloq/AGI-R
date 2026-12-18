@@ -1,10 +1,10 @@
-// « Logique du niveau » (docs/62, lot PM-1) : dans « Automatiser », la colonne de gauche liste tout
+// « Logique du niveau » (docs/62, lot PM-1) : dans « Orchestrer », la colonne de gauche liste tout
 // ce qui programme le niveau (réactions, câblage, animations, terminal, mémoires, messages,
 // objectifs), se filtre sur l'objet choisi et ouvre chaque ligne là où elle se modifie.
 import { expect, test, type Page } from '@playwright/test';
 import { automationWithoutGraph, fixtureRoom, frameSelection, openTestRoom, selectEntity } from './helpers';
 
-// « Automatiser » opens here on « Réactions » or « Câblage » as these tests expect (it opens on « Graphe » otherwise).
+// « Orchestrer » opens here on « Réactions » or « Câblage » as these tests expect (it opens on « Graphe » otherwise).
 test.beforeEach(({ page }) => automationWithoutGraph(page));
 
 async function openAutomatiser(page: Page, scene: string) {
@@ -69,7 +69,7 @@ test('logique du niveau : liste de tout ce qui programme le niveau, filtre par o
   await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Construire' }).click();
   await expect(page.locator('.studio-shell')).not.toHaveAttribute('data-automate', /./);
   await expect(tab).toBeHidden();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Automatiser' }).click();
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Orchestrer' }).click();
   await expect(page.locator('[data-left-tab="tree"]')).toHaveAttribute('aria-selected', 'true');
   await tab.click();
 });
@@ -80,7 +80,7 @@ test('logique du niveau : une règle du câblage s’ouvre dans « Câblage avan
   if (await page.locator('[data-left-tab="logic"]').getAttribute('aria-selected') !== 'true') await page.locator('[data-left-tab="logic"]').click();
   const rules = index.locator('[data-logic-section="rule"] [data-logic-line]');
   await expect(rules.first()).toBeVisible();
-  await page.locator('[data-auto-view="reactions"]').click();
+  await page.locator('[data-auto-view="reactions"]').dispatchEvent('click');
   await expect(page.locator('[data-auto-dock]')).toHaveAttribute('data-view', 'reactions');
   await rules.first().click();
   await expect(page.locator('[data-auto-dock]')).toHaveAttribute('data-view', 'wiring');
@@ -357,7 +357,7 @@ test('création guidée · Complexe conserve les cibles hors de la pièce et exc
   const scope = page.locator('.auto-preview .auto-scope');
   await expect(scope).toContainText('Étage de ZIA');
   const list = page.locator('[data-rx-list] [data-rx-reaction]');
-  await page.locator('[data-auto-view="reactions"]').click();
+  await page.locator('[data-auto-view="reactions"]').dispatchEvent('click');
   const before = await list.count();
   const filter = guide.getByRole('searchbox');
   await filter.fill('JINGLE accueil');

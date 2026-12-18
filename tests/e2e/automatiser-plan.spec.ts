@@ -1,10 +1,10 @@
-// Lot PV-1 (docs/91) : dans « Automatiser », le plan 2D du niveau remplace la vue 3D pendant
+// Lot PV-1 (docs/91) : dans « Orchestrer », le plan 2D du niveau remplace la vue 3D pendant
 // l'édition (la vue est prêtée : elle ne dessine plus), avec les objets reliés et leurs fils ; un
 // clic sur le plan choisit l'objet et son nœud. La vue 3D revient au test et par le bouton.
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, openTestRoom, switchMode } from './helpers';
 
-test('Automatiser sur le plan 2D : objets reliés, fils, clic qui choisit, vue 3D prêtée', async ({ page }) => {
+test('Orchestrer sur le plan 2D : objets reliés, fils, clic qui choisit, vue 3D prêtée', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.addInitScript(() => localStorage.setItem('agi-r-automation-plan', 'on'));
   await openTestRoom(page, fixtureRoom('salles/laboratoire'));
@@ -12,7 +12,7 @@ test('Automatiser sur le plan 2D : objets reliés, fils, clic qui choisit, vue 3
   await expect(view).toHaveAttribute('data-robot-position', /,/);
   const shell = page.locator('.studio-shell');
   await switchMode(page);
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Automatiser' }).click();
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Orchestrer' }).click();
   await expect(shell).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
 
   // The plan covers the view, the 3D view is lent (no frame while the plan is shown).
@@ -40,7 +40,7 @@ test('Automatiser sur le plan 2D : objets reliés, fils, clic qui choisit, vue 3
   await expect(plan).toHaveAttribute('data-plan-selected', 'manivelle');
 
   // PV-2: in « Réactions », the reaction open shows its objects, from what starts it to what it commands.
-  await page.locator('[data-auto-view="reactions"]').click();
+  await page.locator('[data-auto-view="reactions"]').dispatchEvent('click');
   await expect(plan).toHaveAttribute('data-plan-reaction', '');
   await page.locator('[data-rx-reaction="faisceau"]').click();
   await expect(plan).toHaveAttribute('data-plan-reaction', 'detecteur > plan-door-porte-technique');
@@ -53,7 +53,7 @@ test('Automatiser sur le plan 2D : objets reliés, fils, clic qui choisit, vue 3
   await expect(plan).toHaveAttribute('data-plan-reaction', 'lecteur > plan-door-porte-technique');
   await page.keyboard.press('Control+z');
   await expect(plan).toHaveAttribute('data-plan-reaction', 'detecteur > plan-door-porte-technique');
-  await page.locator('[data-auto-view="wiring"]').click();
+  await page.locator('[data-auto-view="wiring"]').dispatchEvent('click');
   await expect(plan).toHaveAttribute('data-plan-reaction', '');
   await expect(plan).toHaveAttribute('data-plan-wires', '3');
 

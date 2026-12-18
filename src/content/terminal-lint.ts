@@ -189,7 +189,7 @@ export function lintTerminals(room: LintRoom): LintItem[] {
     items.push({ level: 'error', terminal: program.id, path: ['terminals', index + 1], message: `Un seul terminal par niveau : « ${program.label} » est en trop (le terminal du niveau est « ${programs[0]!.label} »). Supprimez-le ou fusionnez son contenu.` });
   });
 
-  // What the whole room sends and listens to (reactions, terminals), and what Automatiser orders.
+  // What the whole room sends and listens to (reactions, terminals), and what Orchestrer orders.
   const roomSends = new Set<string>();
   const roomListens = new Set<string>();
   const orders: { terminal: string; op: string; target?: string | undefined }[] = [];
@@ -259,7 +259,7 @@ export function lintTerminals(room: LintRoom): LintItem[] {
         }
       }
       if (!command.enabled && !ordered('enable-command', command.id) && !effects.some(effect => effect.do === 'enable-command' && effect.command === command.id)) {
-        add('warning', ['commands', c, 'enabled'], `« ${command.name} » est désactivée et rien ne l’active (ni effet, ni Automatiser).`);
+        add('warning', ['commands', c, 'enabled'], `« ${command.name} » est désactivée et rien ne l’active (ni effet, ni Orchestrer).`);
       }
       if (command.help === 'hidden' && program.help.mode !== 'off' && command.description === undefined) {
         add('suggestion', ['commands', c, 'description'], `Commande secrète « ${command.name} » : notez où le joueur la découvre (description).`);

@@ -121,7 +121,7 @@ export function withoutDialogue(room: Room, id: string): Room {
   return { ...rest, ...(dialogues.length ? { dialogues } : {}), ...(reactions ? { reactions } : {}) } as Room;
 }
 
-/** The reactions of Automatiser that start a dialogue. */
+/** The reactions of Orchestrer that start a dialogue. */
 export function dialogueStarters(room: Pick<Room, 'reactions'>, id: string) {
   return (room.reactions ?? []).filter(reaction => reaction.do.some(step => step.do === 'dialogue' && step.dialogue === id));
 }

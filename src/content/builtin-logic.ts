@@ -4,7 +4,7 @@ import type { Room } from './room';
  * What a placed object does by itself (docs/97, AUTO-1, greg's rule « aucune logique cachée »):
  * the behaviours written in its own fields in « Construire » (trap tiles, moving platforms,
  * springboards, conveyors, the start capsule), read here in the words of a reaction so that
- * « Automatiser » lists them with the rest. Read only: they are still set in the object's sheet.
+ * « Orchestrer » lists them with the rest. Read only: they are still set in the object's sheet.
  */
 export interface BuiltinBehaviour {
   readonly entity: string;

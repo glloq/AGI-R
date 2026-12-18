@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, openTestRoom, selectEntity } from './helpers';
 
-test('mesures Automatiser sur la salle réactions', async ({ page }, info) => {
+test('mesures Orchestrer sur la salle réactions', async ({ page }, info) => {
   test.setTimeout(120000);
   await page.setViewportSize({ width: 1366, height: 768 });
   const start = Date.now();
@@ -15,7 +15,7 @@ test('mesures Automatiser sur la salle réactions', async ({ page }, info) => {
     console.log(width, await dock.evaluate(el => [el.clientWidth, el.clientHeight, document.documentElement.scrollWidth]));
   }
   const before = Date.now();
-  await page.locator('[data-auto-view="wiring"]').click();
+  await page.locator('[data-auto-view="wiring"]').dispatchEvent('click');
   await expect(page.locator('[data-auto-graph]')).toBeVisible();
   console.log('Câblage (ms)', Date.now() - before);
   const search = page.locator('[data-logic-search]');
@@ -39,12 +39,12 @@ test('Focus et retour préservent les colonnes et le zoom du câblage', async ({
   expect(await width()).toBeGreaterThan(initial);
   await focus.press('Space');
   expect(await width()).toBe(initial);
-  await page.locator('[data-auto-view="wiring"]').click();
+  await page.locator('[data-auto-view="wiring"]').dispatchEvent('click');
   await page.locator('[data-auto-zoom="in"]').click();
   const percent = page.locator('[data-auto-zoom="reset"]');
   await expect(percent).not.toHaveText('100 %');
   const zoom = await percent.innerText();
-  await page.locator('[data-auto-view="reactions"]').click();
+  await page.locator('[data-auto-view="reactions"]').dispatchEvent('click');
   await page.locator('[data-auto-back]').click();
   await expect(page.locator('[data-auto-graph]')).toBeVisible();
   await expect(percent).toHaveText(zoom);
@@ -226,7 +226,7 @@ test('recherche d’action : capacité exacte, refus caméra, son nommé et annu
 
 test('le bilan du montage conserve la sélection et les fils du Canvas', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/lampe'), { atelier: 'automatiser', start: 'sandbox' });
-  await page.locator('[data-auto-view="wiring"]').click();
+  await page.locator('[data-auto-view="wiring"]').dispatchEvent('click');
   const graph = page.locator('[data-auto-graph]');
   await selectEntity(page, 'lamp-switch');
   await graph.press('Control+a');
@@ -249,7 +249,7 @@ test('isoler un montage conserve les ports natifs et restaure le cadrage', async
   const entities = scene.entities as { id: string }[];
   const other = { ...entities.find(entity => entity.id === 'lamp-switch'), id: 'outside', label: 'Autre interrupteur' };
   await openTestRoom(page, { ...scene, entities: [...entities, other] }, { atelier: 'automatiser', start: 'sandbox' });
-  await page.locator('[data-auto-view="wiring"]').click();
+  await page.locator('[data-auto-view="wiring"]').dispatchEvent('click');
   const graph = page.locator('[data-auto-graph]');
   const ports = async () => {
     await graph.dispatchEvent('diagnostic');
@@ -277,7 +277,7 @@ test('isoler un montage conserve les ports natifs et restaure le cadrage', async
 
 test('aperçu de la copie du montage, annulation puis copie en un seul geste annulable', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/lampe'), { atelier: 'automatiser', start: 'sandbox' });
-  await page.locator('[data-auto-view="wiring"]').click();
+  await page.locator('[data-auto-view="wiring"]').dispatchEvent('click');
   const graph = page.locator('[data-auto-graph]');
   await selectEntity(page, 'lamp-switch');
   await graph.press('Shift+ArrowRight');
@@ -306,7 +306,7 @@ test('montage replié · choisir une branche sur le Canvas, couper, annuler puis
   const extras = ['est', 'ouest'].map((id, i) => ({ ...lamp, mechanism: { ...lamp.mechanism, shadows: false }, id, label: id, position: [i ? -2 : 2, 2, 0] }));
   const links = ['centre-lamp', 'est', 'ouest'].map(to => ({ from: 'lamp-switch', to, input: 'in' }));
   await openTestRoom(page, { ...scene, entities: [...entities, ...extras], links }, { atelier: 'automatiser', start: 'sandbox' });
-  await page.locator('[data-auto-view="wiring"]').click();
+  await page.locator('[data-auto-view="wiring"]').dispatchEvent('click');
   const graph = page.locator('[data-auto-graph]');
   const fold = page.locator('[data-auto-fold]');
   await selectEntity(page, 'lamp-switch');
@@ -339,7 +339,7 @@ test('montage · copie facultative d’une réaction locale et annulation commun
   const reaction = { id: 'flash', label: 'Flash', when: [{ on: 'activated', entity: 'lamp-switch' }],
     do: [{ do: 'set', entity: 'centre-lamp', input: 'in', value: true }] };
   await openTestRoom(page, { ...fixtureRoom('salles/lampe'), links: [], reactions: [reaction] }, { atelier: 'automatiser', start: 'sandbox' });
-  await page.locator('[data-auto-view="wiring"]').click();
+  await page.locator('[data-auto-view="wiring"]').dispatchEvent('click');
   const graph = page.locator('[data-auto-graph]');
   await selectEntity(page, 'lamp-switch');
   await graph.press('Control+a');

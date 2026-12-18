@@ -44,7 +44,7 @@ const HOPS = 64;
 const WAIT_FACES = { thinking: 'thinking', scanning: 'scanning', loading: 'loading' } as const satisfies Record<string, FaceId>;
 
 /**
- * Dialogues of the level's AIs (lot DG-1, docs/98): started by Automatiser (« Lancer le dialogue »),
+ * Dialogues of the level's AIs (lot DG-1, docs/98): started by Orchestrer (« Lancer le dialogue »),
  * they walk their graph — messages, questions, waits, moods, faces — until they end. Deterministic
  * and saved with the world, like ZIA. A dialogue started while it runs is ignored.
  */

@@ -140,7 +140,7 @@ function subjectsOf(sources: readonly RuleSource[]): Subject[] {
 }
 
 /**
- * The sentence of the atelier « Automatiser » (docs/44, lot AT-14): « Quand [conditions] alors
+ * The sentence of the atelier « Orchestrer » (docs/44, lot AT-14): « Quand [conditions] alors
  * [actions], sinon [action] ». It only gathers what the author chose into a `Rule`; writing it is
  * `writeRule`, and what was written is read back from the wiring — the bar remembers nothing.
  */

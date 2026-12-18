@@ -32,7 +32,7 @@ describe('« Réagir » : humeurs de R-01 au choix de l’auteur (v50)', () => {
     expect(roomSchema.safeParse(reaction('strain')).success).toBe(false);
   });
 
-  test('chaque humeur a ses mots dans Animer et Automatiser, une durée, et se joue', () => {
+  test('chaque humeur a ses mots dans Animer et Orchestrer, une durée, et se joue', () => {
     for (const mood of animationMoods) {
       expect(MOODS[mood], mood).toMatch(/^\p{Lu}/u);
       expect(robotMoodWords[mood], mood).toMatch(/^\p{Ll}/u);

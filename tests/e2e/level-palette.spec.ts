@@ -4,7 +4,7 @@
 import { expect, test } from '@playwright/test';
 import { automationWithoutGraph, fixtureRoom, openTestRoom, selectEntity } from './helpers';
 
-// « Automatiser » opens here on « Réactions » or « Câblage » as these tests expect (it opens on « Graphe » otherwise).
+// « Orchestrer » opens here on « Réactions » or « Câblage » as these tests expect (it opens on « Graphe » otherwise).
 test.beforeEach(({ page }) => automationWithoutGraph(page));
 
 test('Construire : la palette du niveau sous la couleur ; un clic colore l’objet ; la palette fixée dans Meshs la remplace', async ({ page }) => {
@@ -140,7 +140,7 @@ test('Réagir : « Changer la couleur » d’un objet propose la palette du nive
   await openTestRoom(page, fixtureRoom('salles/mouvements'), { start: 'sandbox' });
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.locator('[data-edit-mode]').click();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Automatiser' }).click();
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Orchestrer' }).click();
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
   const card = page.locator('[data-rx-card]');
   await page.locator('[data-rx-reaction="open-gate"]').click();

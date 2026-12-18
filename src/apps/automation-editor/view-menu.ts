@@ -1,5 +1,5 @@
 /**
- * PM-6 (docs/62 § 3): a right click on an object of the 3D view, in « Automatiser », opens a short
+ * PM-6 (docs/62 § 3): a right click on an object of the 3D view, in « Orchestrer », opens a short
  * menu of what can be programmed with it — a reaction started by it, a reaction that commands it,
  * and what already commands it (the filter of « Logique du niveau »). A right drag still turns the
  * camera: the menu opens only for a click that did not move.

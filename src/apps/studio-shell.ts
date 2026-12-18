@@ -41,7 +41,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
         <div class="studio-ateliers" role="group" aria-label="Ateliers" data-edit-only>
           <button class="has-icon" type="button" data-atelier-build aria-pressed="true" title="Construire : pièces, objets, matières, lumières et réglages des mécanismes">${icon('walls')}<span>Construire</span></button>
           <button class="has-icon" type="button" data-animate-mode aria-pressed="false" title="Animer : l’atelier d’animation de la salle (comportements, timeline, robot, séquences et cinématiques)">${icon('film')}<span>Animer</span></button>
-          <button class="has-icon" type="button" data-automate-mode aria-pressed="false" title="Automatiser : le câblage de la salle en graphe — ce qui déclenche quoi, de gauche à droite">${icon('chain')}<span>Automatiser</span></button>
+          <button class="has-icon" type="button" data-automate-mode aria-pressed="false" title="Orchestrer : toute la logique du niveau en un graphe, ce qui déclenche quoi, de gauche à droite">${icon('chain')}<span>Orchestrer</span></button>
           <button class="has-icon" type="button" data-terminals-mode aria-pressed="false" title="ZIA : programmer l’IA du niveau et son terminal — dialogues, commandes, indices, réactions, test sans la salle 3D">${icon('terminal')}<span>ZIA</span></button>
           <button class="has-icon" type="button" data-meshes-mode aria-pressed="false" title="Meshs : créer et modifier des objets 3D low-poly (primitives, kit, modèles importés), les peindre, les vérifier et les publier dans le catalogue">${icon('mesh')}<span>Meshs</span></button>
           <button class="has-icon" type="button" data-sounds-mode aria-pressed="false" title="Sons : les sons des objets, des actions du robot, des haut-parleurs et des ambiances sur un plan sonore ; portée, murs, variantes">${icon('sound')}<span>Sons</span></button>
@@ -181,7 +181,7 @@ ${floorPlanMarkup}
           ${inspector}
         </aside>
         <section class="anim-dock" data-anim-dock aria-label="Animation" hidden></section>
-        <section class="auto-dock" data-auto-dock aria-label="Automatismes" hidden></section>
+        <section class="auto-dock" data-auto-dock aria-label="Orchestrer" hidden></section>
         <section class="term-dock" data-term-dock aria-label="ZIA" hidden></section>
         <section class="sound-dock" data-sound-dock data-atelier-keys aria-label="Sons" hidden></section>
         <section class="mesh-dock" data-mesh-dock data-atelier-keys aria-label="Meshs" hidden></section>
@@ -229,7 +229,7 @@ ${floorPlanMarkup}
       if (event.isTrusted && remembered.includes(tab.dataset.leftTab!)) remember('left-tab', tab.dataset.leftTab);
     };
     tab.onkeydown = event => {
-      // Only the tabs on screen: the catalogue leaves in the mode « Animer », « Animations » outside it, « Logique » outside « Automatiser ».
+      // Only the tabs on screen: the catalogue leaves in the mode « Animer », « Animations » outside it, « Logique » outside « Orchestrer ».
       const shown = leftTabs.filter(other => other.offsetParent !== null);
       const step = tabStep(event.key, shown.indexOf(tab), shown.length);
       const next = step === undefined ? undefined : shown[step];

@@ -130,7 +130,7 @@ test('Mixte suit le rôle de la sélection, efface les filtres et crée une réa
 test('Câblage distingue le nombre carré et la sortie oui/non ronde du comparateur', async ({ page }, info) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await openTestRoom(page, fixtureRoom('salles/combinaisons'), { atelier: 'automatiser', start: 'sandbox' });
-  await page.locator('[data-auto-view="wiring"]').click();
+  await page.locator('[data-auto-view="wiring"]').dispatchEvent('click');
   await page.locator('[data-auto-dock] [data-auto-focus]').click();
   await page.locator('[data-auto-group]').selectOption({ index: 2 });
   const canvas = page.locator('[data-auto-graph]');
@@ -247,8 +247,10 @@ test('hauteur du panneau, annulation du glisser et retour par les onglets', asyn
   await dock.locator('[data-auto-view="reactions"]').press('ArrowLeft');
   await expect(dock.locator('[data-auto-view="mixed"]')).toBeFocused();
   await expect(dock.locator('[data-auto-mixed]')).toBeVisible();
+  // Réactions and Câblage have no tab once left (AUTO-4e.7): End stays on « Graphe ».
   await page.keyboard.press('End');
-  await expect(dock.locator('[data-auto-graph]')).toBeVisible();
+  await expect(dock.locator('[data-auto-view="reactions"]')).toBeHidden();
+  await expect(dock.locator('[data-auto-mixed]')).toBeVisible();
 });
 
 test('centre entier, inspecteur et vue 3D agrandie dans le volet partagent une seule scène', async ({ page }, info) => {
@@ -293,7 +295,7 @@ test('la vue 3D agrandie sélectionne une porte sans la modifier et restaure les
   await openTestRoom(page, fixtureRoom('salles/reactions'), { edit: true, start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
   await page.locator('[data-tool-mode="move"]').click();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Automatiser' }).click();
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Orchestrer' }).click();
   await expect(canvas).toHaveAttribute('data-edit-tool', 'select');
   await page.locator('[data-left-tab="tree"]').click();
   await selectEntity(page, 'free-door');
@@ -335,7 +337,7 @@ test('Complexe · seule la vue 3D suit la pièce, toutes les règles restent acc
   const hidden = () => canvas.evaluate(el => Number(el.getAttribute('data-edit-hidden')));
   const before = await hidden();
   const targets = () => page.locator('[data-auto-to] option').evaluateAll(options => options.map(option => (option as HTMLOptionElement).value));
-  await page.locator('[data-auto-view="wiring"]').click();
+  await page.locator('[data-auto-view="wiring"]').dispatchEvent('click');
   const allTargets = await targets();
   expect(allTargets.length).toBeGreaterThan(1);
   await page.locator('[data-auto-view="mixed"]').click();
@@ -350,7 +352,7 @@ test('Complexe · seule la vue 3D suit la pièce, toutes les règles restent acc
   await expect(scope).toContainText('Étage de ZIA');
   expect(await keys()).toEqual(initial);
   await expect.poll(async () => Number((await canvas.getAttribute('data-edit-focus'))?.split(',')[1])).toBeGreaterThan(2);
-  await page.locator('[data-auto-view="wiring"]').click();
+  await page.locator('[data-auto-view="wiring"]').dispatchEvent('click');
   expect(await targets()).toEqual(allTargets);
   await page.locator('[data-auto-view="mixed"]').click();
   await page.locator('[data-auto-camera]').click();

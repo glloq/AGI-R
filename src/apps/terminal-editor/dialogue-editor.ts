@@ -17,7 +17,7 @@ import { area, button, choice, field, h, input, type Pair } from './dom';
  * a graph of nodes. Left, the level's dialogues and the palette of nodes; centre, one tab per open
  * dialogue (as in Meshs) and its graph — drag a node to move it, drag from an output (the dot on the
  * right) onto a node to link them, onto the background to unlink; right, the settings of the chosen
- * node, or of the dialogue when no node is chosen. When it starts is Automatiser's (« Lancer le
+ * node, or of the dialogue when no node is chosen. When it starts is Orchestrer's (« Lancer le
  * dialogue »): this tab only says what the AI says and how the conversation goes on.
  */
 export interface DialogueEditorHost {
@@ -47,7 +47,7 @@ const KIND_ICONS: Readonly<Record<DialogueNodeKind, string>> = { start: '▶', s
 /** Their short words in the toolbar. */
 const KIND_SHORT: Readonly<Record<DialogueNodeKind, string>> = { start: 'Départ', say: 'Message', choice: 'Choix', typed: 'Texte', wait: 'Attente', mood: 'Humeur', face: 'Visage', if: 'Condition', end: 'Fin' };
 const KIND_HINTS: Readonly<Record<DialogueNodeKind, string>> = {
-  start: 'Où le dialogue commence quand Automatiser le lance',
+  start: 'Où le dialogue commence quand Orchestrer le lance',
   say: 'L’IA dit une phrase : au téléphone, en notification ou par un haut-parleur',
   choice: 'Une question au téléphone, 1 à 4 réponses : une sortie par réponse',
   typed: 'Une question au téléphone : le joueur écrit, une sortie par groupe de mots, plus « autre chose »',
@@ -69,7 +69,7 @@ function svg<K extends keyof SVGElementTagNameMap>(name: K, attributes: Record<s
 /** One line of a node, in the graph. */
 export function dialogueNodePreview(node: DialogueNode): string {
   switch (node.kind) {
-    case 'start': return 'lancé par Automatiser';
+    case 'start': return 'lancé par Orchestrer';
     case 'say': return `${DIALOGUE_CHANNELS[node.channel]} : ${node.text ?? node.say ?? ''}`;
     case 'choice': case 'typed': return node.text;
     case 'wait': return `${node.seconds} s, ${DIALOGUE_WAIT_LOOKS[node.look]}`;
@@ -139,7 +139,7 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
     state.open = [...state.open, made.id];
     state.current = made.id;
     state.node = undefined;
-    commitDialogue(made, made.id, 'Nouveau dialogue : un départ, un message, une fin. Automatiser le lance (« Lancer le dialogue »).');
+    commitDialogue(made, made.id, 'Nouveau dialogue : un départ, un message, une fin. Orchestrer le lance (« Lancer le dialogue »).');
   }, 'Un nouveau dialogue de l’IA choisie : un départ, un message, une fin', { dlgAdd: '' });
   add.classList.add('dlg-tool-main');
   const palette = h('div', { className: 'dlg-palette', role: 'group' });
@@ -173,7 +173,7 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
   toolbar.setAttribute('aria-label', 'Outils du dialogue');
   toolbar.dataset.dlgToolbar = '';
   library.append(
-    h('p', { className: 'term-hint', textContent: 'Ce que disent ZIA et les autres IA, en nœuds. Quand ça commence : Automatiser (« Lancer le dialogue »).' }),
+    h('p', { className: 'term-hint', textContent: 'Ce que disent ZIA et les autres IA, en nœuds. Quand ça commence : Orchestrer (« Lancer le dialogue »).' }),
     list);
 
   // Centre: the tabs of the open dialogues, then the graph.
@@ -470,7 +470,7 @@ function renderNode(dialogue: Dialogue, node: DialogueNode, state: DialogueEdito
       table.append(h('li', {}, h('b', { textContent: out.label }), ` → ${next ? `« ${next} »` : node.kind === 'end' ? 'fin' : 'fin du dialogue'} · envoie `,
         input(out.send ?? '', value => commit(sendOut(dialogue, node.id, node.kind === 'end' ? 'next' : out.key, message(value)), dialogue.id), 'text', `Message envoyé par « ${out.label} »`, `dlg-send-${out.key}`)));
     }
-    box.append(h('h4', { textContent: 'Sorties' }), table, h('p', { className: 'term-hint', textContent: 'Un message envoyé est entendu par Automatiser (« Quand le message … est envoyé »).' }));
+    box.append(h('h4', { textContent: 'Sorties' }), table, h('p', { className: 'term-hint', textContent: 'Un message envoyé est entendu par Orchestrer (« Quand le message … est envoyé »).' }));
   }
   if (node.kind !== 'start') box.append(button('Retirer ce nœud', () => { state.node = undefined; commit(removeNode(dialogue, node.id), dialogue.id, `Nœud « ${node.id} » retiré.`); }, 'Retirer ce nœud (Suppr)', { dlgRemove: '' }));
   settings.append(box);
@@ -491,8 +491,8 @@ function renderDialogueSettings(room: Room, dialogue: Dialogue, state: DialogueE
       delete rest.who;
       commit(value === 'zia' ? rest : { ...rest, who: value as AiCastId }, dialogue.id);
     }, 'IA qui parle', 'dlg-dialogue-who')),
-    h('h4', { textContent: 'Lancé par (Automatiser)' }),
-    starters.length ? h('ul', {}, ...starters.map(reaction => h('li', { textContent: reaction.label }))) : h('p', { className: 'term-hint', textContent: 'Aucune réaction ne le lance encore : dans Automatiser, ajoutez l’action « Lancer le dialogue ».' }),
+    h('h4', { textContent: 'Lancé par (Orchestrer)' }),
+    starters.length ? h('ul', {}, ...starters.map(reaction => h('li', { textContent: reaction.label }))) : h('p', { className: 'term-hint', textContent: 'Aucune réaction ne le lance encore : dans Orchestrer, ajoutez l’action « Lancer le dialogue ».' }),
     h('h4', { textContent: 'Envoie à la logique' }),
     sends.length ? h('ul', {}, ...sends.map(item => h('li', { textContent: `${item.message} (${item.from})` }))) : h('p', { className: 'term-hint', textContent: 'Aucun message : réglez « envoie » sur une sortie.' }),
     h('p', { className: 'term-hint', textContent: 'Choisissez un nœud pour le régler. Glissez une sortie (point à droite) sur un nœud pour les relier.' }),
@@ -501,7 +501,7 @@ function renderDialogueSettings(room: Room, dialogue: Dialogue, state: DialogueE
       if (!current) return;
       state.open = state.open.filter(id => id !== dialogue.id);
       state.current = state.open[0];
-      if (host.commit(withoutDialogue(current, dialogue.id))) host.report(`Dialogue « ${dialogue.label} » supprimé${starters.length ? ' (et son action dans Automatiser)' : ''}. Annuler le remet.`);
+      if (host.commit(withoutDialogue(current, dialogue.id))) host.report(`Dialogue « ${dialogue.label} » supprimé${starters.length ? ' (et son action dans Orchestrer)' : ''}. Annuler le remet.`);
     }, 'Supprimer ce dialogue (Annuler le remet)', { dlgDelete: '' }));
   settings.append(box);
 }

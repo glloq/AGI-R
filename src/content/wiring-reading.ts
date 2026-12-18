@@ -379,7 +379,7 @@ export function ruleSentences(room: ReadRoom): SentenceGroup[] {
 }
 
 /**
- * The rules an animation takes part in (docs/41, AT-20), in the words of « Automatiser »: those
+ * The rules an animation takes part in (docs/41, AT-20), in the words of « Orchestrer »: those
  * that command it — the wires into its controllers — and those that read it — every other rule
  * whose condition goes back to one of its blocks (a reading block, or the signal of a controller).
  */

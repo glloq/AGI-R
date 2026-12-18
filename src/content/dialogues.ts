@@ -8,7 +8,7 @@ import { conditionSchema } from './reactions';
 /**
  * Dialogues of the level's AIs (lot DG-1, docs/98, greg 2026-12-17): the logic of ZIA and the
  * other AIs as a graph of nodes — a start, messages on a channel (phone, notification, speaker),
- * questions (choices or typed words), waits, moods, faces, an end. No trigger here: Automatiser
+ * questions (choices or typed words), waits, moods, faces, an end. No trigger here: Orchestrer
  * starts a dialogue (`{ do: 'dialogue', dialogue }`), and the outputs of the nodes send the level's
  * messages it listens to (`send`). Optional field of the level, no schema bump.
  */
@@ -107,7 +107,7 @@ export function nodeExits(nodes: readonly DialogueNode[]) {
 export const speakerOf = (dialogue: Pick<Dialogue, 'who'>, node: { readonly who?: AiCastId | undefined }): AiCastId => node.who ?? dialogue.who ?? 'zia';
 
 /**
- * For Automatiser (docs/97, contract with its thread): each dialogue, its name, its AI and the
+ * For Orchestrer (docs/97, contract with its thread): each dialogue, its name, its AI and the
  * level's messages its outputs send, with the label of the output.
  */
 export function dialogueLinks(room: { readonly dialogues?: readonly Dialogue[] | undefined }) {
