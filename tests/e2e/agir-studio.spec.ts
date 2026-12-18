@@ -31,10 +31,11 @@ test('crée une salle depuis un modèle, y glisse des éléments du catalogue et
   await page.getByLabel('Rechercher', { exact: true }).fill('caisse');
   await page.locator('[data-catalog-item="kit:cargo-crate"]').dragTo(canvas, { targetPosition: { x: box.width * 0.5, y: box.height * 0.8 } });
   await expect(canvas).toHaveAttribute('data-edit-selection', 'cargo-crate-1');
-  // A ceiling light dropped on the floor is refused (red preview, explanation).
+  // A ceiling light dropped on the floor goes to the ceiling straight above (lot LAMPES-1: the
+  // editor hides the ceilings, greg 2026-12-18).
   await page.getByLabel('Rechercher', { exact: true }).fill('plafonnier');
   await page.locator('[data-catalog-item="ceiling-light"]').dragTo(canvas, { targetPosition: { x: box.width * 0.5, y: box.height * 0.85 } });
-  await expect(page.locator('[data-edit-message]')).toContainText('au plafond');
+  await expect(canvas).toHaveAttribute('data-edit-selection', 'ceiling-light-1');
   // Materials are not in the catalogue: they are settings of the selection, in the inspector.
   await page.getByLabel('Rechercher', { exact: true }).fill('carrelage');
   await expect(page.locator('[data-catalog-item^="material:"]')).toHaveCount(0);
@@ -52,7 +53,10 @@ test('crée une salle depuis un modèle, y glisse des éléments du catalogue et
   const floor = room.entities.find((entity: { id: string }) => entity.id === 'floor');
   expect(floor.surface.faces.top.material).toBe('tiles');
   expect(floor.surface.material).toBe('concrete');
-  expect(room.entities.some((entity: { id: string }) => entity.id === 'ceiling-light-1')).toBe(false);
+  // The ceiling light hangs under the ceiling, its top against it.
+  const lamp = room.entities.find((entity: { id: string }) => entity.id === 'ceiling-light-1');
+  const ceiling = room.entities.find((entity: { id: string }) => entity.id === 'ceiling');
+  expect(lamp.position[1] + lamp.size[1] / 2).toBeCloseTo(ceiling.position[1] - ceiling.size[1] / 2, 2);
 });
 
 test('vise une cible avec le spot, place le départ du robot, puis joue la salle', async ({ page }) => {
