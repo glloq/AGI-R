@@ -1,4 +1,5 @@
 // Lab research only. Run: node tools/compoui/phonemes.mjs /tmp/agi-r-parle
+import { listeningTest } from './voyelles.mjs';
 import { syllables, syllableTiming } from '../../src/apps/sound-editor/catalogue/syllables.ts';
 import { speech } from '../../src/apps/sound-editor/catalogue/speech.ts';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -139,3 +140,5 @@ for (const formants of [false, true]) {
     permutation.flatMap(i => [norm(stimuli[i], .5), new Float32Array(rate)]))));
 }
 writeFileSync(join(dir, 'syllabes-cle.txt'), permutation.map(i => syllables[i][0]).join(' '));
+
+listeningTest(dir, wave);

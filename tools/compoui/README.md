@@ -10,6 +10,30 @@ node tools/compoui/phonemes.mjs /tmp/agi-r-parle
 
 Le script réutilise le ZzFX d’AGI-R, sans moteur de synthèse tiers. Il génère 18 stimuli (9 par méthode) et 2 planches WAV pour les écouter rapidement. Sur chaque planche : a, i, ou, u, sa, cha, pa, ta, ka. A reprend les recettes de catalogue/speech.ts sans traitement supplémentaire. B = même source ZzFX, trois résonances parallèles pour les voyelles et une bande de bruit pour les consonnes. Les paramètres sont des amorces de réglage, pas des mesures reprises d’un corpus. En B, on filtre les échantillons une seule fois à la création ; pas de chaînes de filtres simultanées en jeu.
 
+## Comparer les voyelles et les attaques
+
+Ouvrir **AGI-R-ecoute.html** dans le dossier produit par la commande ci-dessus. Ce fichier autonome contient les sons et fonctionne hors ligne. Le fichier ecoute.html du dépôt est le gabarit. Commencer à faible volume, écouter puis choisir « i » (lit), « u » (lune), « ou » (roue) ou « Indécis ». La réponse avance d’un essai. Les 18 cibles restent masquées jusqu’à « Révéler et comparer les versions ». On peut révéler directement pour une comparaison libre. Aucune réponse ne sort du navigateur.
+
+Après révélation, comparer chaque ligne puis chaque colonne. Les voyelles et /pi py pu/ reprennent exactement les essais. Les deux variantes expérimentales changent un seul paramètre ZzFX sur une copie. Le lecteur du jeu, les niveaux et les recettes du Lab restent inchangés.
+
+| Série | Filtre ZzFX pour /i y u/ | Courbure | Écart /i y/ | Écart /y u/ |
+|---|---|---|---:|---:|
+| Lab | −1150, −875, −380 | 1 | 4,19 dB | 19,65 dB |
+| Filtre | −1450, −700, −320 | 1 | 10,90 dB | 17,19 dB |
+| Courbure | identique au Lab | 1,4 · 0,55 · 0,85 | 6,70 dB | 18,49 dB |
+
+Les écarts comparent la part d’énergie à partir de 1,8 kHz, en dB relatifs au total (DFT, fenêtre de Hann de 1 024 échantillons au centre du noyau). La piste Filtre augmente l’écart /i y/ mais réduit un peu celui de /y u/. Les deux restent à tester. Une brillance différente ne démontre pas la reconnaissance. Le filtre unique ne règle pas indépendamment plusieurs formants.
+
+Même onde, départ à 138 Hz, glissement −0,035, graine 107, noyau de 183 ms à 0,12 RMS. Pour les syllabes de 206 ms, même /p/ de 23 ms et même rapport de niveau que dans /pi/ pour l’attaque de référence. Le raccord est une juxtaposition sans coarticulation. Même RMS ne garantit pas même sonie. Mélange reproductible de graine 107, clé dans voyelles-cle.json, fichiers numérotés essai-01.wav à essai-18.wav.
+
+Les comparaisons supplémentaires devant /a/ se font après révélation. Attaque à 0,09 RMS puis même /a/ à 0,12 RMS. Les durées restent propres à chaque consonne et identiques entre versions (92, 107, 23, 26, 32 ms). Filtre /s ʃ p t k/ du Lab 2600, 1450, −475, 2350, 1175. Essai 3500, 1200, /p/ inchangé, 3300, 1700. La part d’énergie à partir de 5 kHz (Hann, 256 échantillons centraux) passe de 86,85 à 99,08 % pour /s/, de 44,22 à 43,39 % pour /ʃ/, de 72,26 à 98,18 % pour /t/ et de 43,70 à 47,97 % pour /k/. Le /p/ témoin reste à 0,04 %. Vérifier que les attaques les plus brillantes restent naturelles et distinctes. Les résonances du banc A/B restent une comparaison séparée.
+
+Après npm ci avec Chromium disponible dans Playwright, vérifier les PCM, les niveaux, la clé, les lectures hors ligne et les 27 boutons de comparaison. AGI_R_CHROMIUM permet de préciser le chemin d’un navigateur local.
+
+```sh
+node tools/compoui/verifier-ecoute.mjs /tmp/agi-r-parle
+```
+
 ## Viser un inventaire de travail de 36
 
 - **12 voyelles orales :** /i y u e ø o ɛ œ ɔ a ɑ ə/.
