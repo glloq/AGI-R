@@ -18,11 +18,11 @@ describe('ascenseurs entre étages', () => {
     const room = plan.rooms[0]!;
     const made = addLift(plan, 0, room.x + 1, room.z + 1, used => nextId('ascenseur', used));
     if ('reason' in made) throw new Error(made.reason);
-    expect(made.plan.lifts).toEqual([{ id: 'ascenseur-1', storey: 1, x: room.x + 1, z: room.z + 1, width: 1.2, depth: 1.2 }]);
+    expect(made.plan.lifts).toEqual([{ id: 'ascenseur-1', storey: 1, x: room.x + 1, z: room.z + 1, width: 1.2, depth: 1.2, mode: 'auto' }]);
     expect(checkFloorPlan(made.plan)).toEqual([]);
     const built = floorPlanRoom(made.plan, 'salle-test', 'Test');
     const deck = built.entities.find(entity => entity.id === 'plan-lift-ascenseur-1')!;
-    expect(deck.mechanism).toMatchObject({ type: 'elevator', mode: 'cycle', travel: storeyElevation(made.plan, 1) });
+    expect(deck.mechanism).toMatchObject({ type: 'elevator', mode: 'auto', travel: storeyElevation(made.plan, 1) });
     // Nothing of the upper floor stays over the shaft.
     const top = storeyElevation(made.plan, 1);
     const over = built.entities.filter(entity => (entity.structure === 'floor' || entity.structure === 'ceiling') && entity.id !== deck.id
@@ -82,7 +82,8 @@ describe('boutons d’appel aux paliers (ESC-4)', () => {
       expect(Math.abs(button.position[0] - (room.x + 1)) > 0.6 || Math.abs(button.position[2] - (room.z + 1)) > 0.6).toBe(true);
     }
     // The cycle lift has none.
-    expect(floorPlanRoom(made.plan, 'salle-test', 'Test').entities.some(entity => entity.id.includes('-appel-'))).toBe(false);
+    const cycle = { ...made.plan, lifts: made.plan.lifts!.map(lift => ({ ...lift, mode: 'cycle' as const })) };
+    expect(floorPlanRoom(cycle, 'salle-test', 'Test').entities.some(entity => entity.id.includes('-appel-'))).toBe(false);
   });
 });
 

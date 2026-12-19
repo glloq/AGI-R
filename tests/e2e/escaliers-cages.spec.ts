@@ -35,12 +35,14 @@ test('Escaliers et ascenseurs : cages sur plusieurs étages, humain ou robot, re
   await expect(side).toBeVisible();
   // Only the ways between storeys: no room drawing here, the catalogue's ramps and lifts below.
   await expect(side.locator('[data-room-mode="room"]')).toBeHidden();
-  await expect(side.locator('[data-room-mode="core"]')).toBeVisible();
+  await expect(side.locator('[data-room-mode="core"]:not([data-room-core-preset])')).toBeVisible();
   await expect(left.locator('[data-equipment-model="lift"]')).toBeVisible();
 
   // A human lift from the ground floor to « Étage 2 » (storeys added), beside the technical room.
-  await side.locator('[data-room-mode="core"]').click();
-  await side.locator('[data-room-core-kind]').selectOption('lift');
+  // Its own button (ESC-5): « Ascenseur à étages », the stairwell types hidden.
+  await side.locator('[data-room-core-preset="lift"]').click();
+  await expect(side.locator('[data-room-core-preset="lift"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(side.locator('[data-room-core-kind-box]')).toBeHidden();
   await side.locator('[data-room-core-climber]').selectOption('human');
   await side.locator('[data-room-core-to]').selectOption('2');
   await expect(side.locator('[data-room-core-need]')).toContainText('2,24 × 2,24 m');
@@ -51,6 +53,7 @@ test('Escaliers et ascenseurs : cages sur plusieurs étages, humain ou robot, re
   await expect(side.locator('[data-room-message]')).toContainText('Ascenseur (humain) créé');
 
   // A robot stairwell round a square core, ground floor to « Étage 1 », beside the hall.
+  await side.locator('[data-room-mode="core"]:not([data-room-core-preset])').click();
   await side.locator('[data-room-core-kind]').selectOption('around');
   await side.locator('[data-room-core-climber]').selectOption('robot');
   await side.locator('[data-room-core-to]').selectOption('1');
@@ -160,7 +163,7 @@ test('Escaliers : aperçu avant le clic, molette pour tourner, cage posée d’u
   await expect(view).toHaveAttribute('data-room-chosen-stairs', /^escalier-\d+ \+x human /);
 
   // A stair core laid with one click east of the technical room, against its wall.
-  await side.locator('[data-room-mode="core"]').click();
+  await side.locator('[data-room-mode="core"]:not([data-room-core-preset])').click();
   await side.locator('[data-room-core-kind]').selectOption('around');
   await side.locator('[data-room-core-climber]').selectOption('robot');
   await side.locator('[data-room-core-to]').selectOption('1');

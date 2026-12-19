@@ -58,13 +58,13 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   // the ways between storeys (stair cores, stairs, lifts) drawn above by the room tool (ESC-1).
   stairs: {
     name: 'Escaliers et ascenseurs',
-    help: 'Escaliers, rampes et ascenseurs posés dans une pièce pour changer de hauteur. Les cages d’escalier et ascenseurs entre étages se tracent au-dessus, dans la vue.',
+    help: 'Ci-dessous : escaliers, rampes et plateformes posés dans une pièce pour changer de hauteur. Pour relier des étages : « Ascenseur à étages » ou « Cage d’escalier » au-dessus, un clic dans la vue.',
     types: ['elevator'],
     models: [
       { value: 'stairs', label: 'Escalier' },
       { value: 'kit:stairs', label: 'Escalier du kit' },
       { value: 'prefab:ramp', label: 'Rampe' },
-      { value: 'lift', label: 'Ascenseur' },
+      { value: 'lift', label: 'Plateforme élévatrice' },
     ],
     next: 'do',
     unlinked: 'Va et vient seul',

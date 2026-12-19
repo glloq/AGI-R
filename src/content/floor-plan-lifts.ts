@@ -133,7 +133,7 @@ export function addLift(plan: FloorPlan, from: number, x: number, z: number, nex
   const storey = from + 1 < count ? from + 1 : from;
   const lifts = plan.lifts ?? [];
   const id = nextId(lifts);
-  const next = { ...plan, lifts: [...lifts, { id, storey, x: round(x), z: round(z), width: 1.2, depth: 1.2 }] } as FloorPlan;
+  const next = { ...plan, lifts: [...lifts, { id, storey, x: round(x), z: round(z), width: 1.2, depth: 1.2, mode: 'auto' }] } as FloorPlan;
   const issue = liftProblems(next).find(item => item.startsWith(`Ascenseur ${id} `));
   return issue ? { reason: issue } : { plan: next, id };
 }
