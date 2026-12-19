@@ -7,6 +7,8 @@
 .level-head h2 { margin: 0; font-size: 1.15rem; }
 .level-tabs { display: flex; gap: 2px; overflow-x: auto; padding: 0 16px; border-bottom: 1px solid var(--line); }
 .level-tabs [role="tab"] { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; padding: 8px 12px; white-space: nowrap; color: var(--muted); }
+.level-tabs .level-tab-control { margin-left: 10px; position: relative; }
+.level-tabs .level-tab-control::before { content: ""; position: absolute; left: -6px; top: 8px; bottom: 8px; border-left: 1px solid var(--line); }
 .level-tabs [role="tab"][aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
 .level-panel { overflow: auto; padding: 8px 20px 16px; }
 .level-panel:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

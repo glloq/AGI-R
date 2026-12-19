@@ -806,3 +806,7 @@
 .auto-abilities [draggable="true"] { cursor: grab; }
 /* AUTO-4e.2: « Règles » docked in the right panel flows under the header instead of covering the centre. */
 .auto-reaction-body > .auto-rules { position: static; inset: auto; overflow: visible; padding: 4px 6px 8px; }
+
+/* ORCHESTRER-1 (docs/103) : à droite, l'objet choisi par son nom, ce qu'il fait et ses liens ;
+   son apparence, sa physique, sa place et son coût restent dans « Construire ». */
+.studio-shell[data-automate] .sandbox-editor :is([data-appearance], [data-object-ambiance], [data-reading-group], [data-mesh-config], [data-transform], [data-resource-cost], [data-structure-hint]) { display: none !important; }

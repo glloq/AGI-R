@@ -39,7 +39,7 @@ const cap = (key: string, label: string): KeyHint => {
   const row = ROWS.findIndex(keys => keys.includes(key));
   return { key, label, row, col: ROWS[row]!.indexOf(key) + SHIFT[row]! };
 };
-const MODE_LABELS: Readonly<Record<RobotModeId, string>> = { compact: 'Compact', tall: 'Tank', humanoid: 'Humain' };
+const MODE_LABELS: Readonly<Record<RobotModeId, string>> = { compact: 'Compact', tall: 'Tank', humanoid: 'Humanoïde' };
 const MODE_ORDER: readonly RobotModeId[] = ['compact', 'tall', 'humanoid'];
 
 /** The caps of each corner, and the notes under them, from what the level and the robot allow now. */
@@ -60,7 +60,7 @@ export function keyHints(source: KeyHintSource): { left: KeyHint[]; right: KeyHi
   if (source.can('projector') && source.photo) notes.push('P : projeter');
   if (source.can('notebook')) notes.push('M : carnet');
   if (source.zia) notes.push('C : téléphone de ZIA');
-  if (source.can('lamp')) notes.push('F maintenu : boost');
+  if (source.can('lamp')) notes.push('F maintenu : boost 8 m');
   if (source.can('boost')) notes.push('Maj maintenue : boost moteur');
   if (source.can('zoom')) notes.push('+ − ou molette : zoom (curseur à droite)');
   return { left, right, notes };

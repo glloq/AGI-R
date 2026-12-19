@@ -75,7 +75,7 @@ test('Animer : composer un geste de R-01, le voir sur le robot, le jouer dans un
   await expect(page.locator('[data-anim-robot-row][data-do="gesture"] [data-key="robot.0.t"]')).toHaveValue('0');
   // The inspector shows the action and its track first: the animation's settings are folded below.
   const settings = page.locator('[data-anim-clip-settings]');
-  if (!await settings.evaluate(element => (element as HTMLDetailsElement).open)) await settings.locator('summary').click();
+  if (!await settings.evaluate(element => (element as HTMLDetailsElement).open)) await settings.locator(':scope > summary').click();
   await settings.locator('[data-key="clip.autoplay"]').check();
 
   // Previewed from the timeline: the robot of the view makes the gesture, then rests.

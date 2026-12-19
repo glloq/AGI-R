@@ -49,6 +49,8 @@ test('Meshs : créer, modeler, peindre, enregistrer, publier, réutiliser dans l
   await page.locator('[data-mesh-asset-label]').dispatchEvent('change');
 
   // Modelling: a click on the framed box picks a face, « Extruder » adds its four sides.
+  // « Textures » (not available in this version) is hidden, not greyed (MESHS-2).
+  await expect(page.locator('[data-mesh-mode="textures"]')).toBeHidden();
   await page.locator('[data-mesh-mode="model"]').click();
   const view = page.locator('[data-mesh-view]');
   await view.focus();
