@@ -3,9 +3,13 @@ import type { LiftPanel } from '../runtime/world';
 /**
  * Floor panel of a lift (lot ESC-3, greg 2026-12-18): shown at the right of the view while R-01
  * rides an auto lift with floors. One button per floor it serves, from the top; the floors of the
- * decor it never reaches (`fake`) stay greyed and answer « Accès refusé ». Written only when the
+ * decor it never reaches (`fake`) stay greyed and answer « Accès refusé »: under the served ones
+ * for a basement (« -1 », « Sous-sol »), above them otherwise. Written only when the
  * panel changes (after a tick), never per frame.
  */
+/** A fake floor under the served ones (ESC-4): « -1 », « -2 », « Sous-sol », « SS1 », « Cave »… */
+export const isBasement = (label: string) => /^\s*(-\s*\d|sous|ss\s*\d|cave|parking\s*-)/i.test(label);
+
 export function mountLiftPanelHud(host: HTMLElement, call: (entity: string, stop: number) => void) {
   const panel = document.createElement('div');
   panel.className = 'lift-panel';
@@ -53,8 +57,10 @@ export function mountLiftPanelHud(host: HTMLElement, call: (entity: string, stop
         if (floor.here) item.setAttribute('aria-current', 'true');
         return item;
       });
-      // From the top, as on a real panel: the unreachable floors above the served ones.
-      panel.replaceChildren(title, ...fake.reverse(), ...floors.reverse(), note);
+      // From the top, as on a real panel; each list is written from the bottom up.
+      const below = fake.filter(item => isBasement(item.dataset.liftFake!));
+      const above = fake.filter(item => !below.includes(item));
+      panel.replaceChildren(title, ...above.reverse(), ...floors.reverse(), ...below.reverse(), note);
       return true;
     },
     describe() {

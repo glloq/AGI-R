@@ -1,7 +1,8 @@
-import { HeadMotor, robotPoseSound } from '../audio/robot-mechanics';
+import { robotPoseSound } from '../audio/robot-mechanics';
 import { actionSoundEvent, resolvedActionSound } from '../audio/action-sounds';
 import { DoorMotion, doorSeconds } from '../rendering/door-motion';
 import { trackSpeeds } from '../audio/track-motors';
+import { axisRate } from '../audio/head-servo';
 import { soundBarriers, soundPath } from '../audio/occlusion';
 import { PerspectiveCamera, Vector2, Vector3, type WebGLRenderer } from 'three';
 import { levelNeeds } from '../content/level-needs';
@@ -1250,7 +1251,8 @@ export function startSession(
   }
   /** The start capsule was asked to open by itself (lot BUGS-1): once per level. */
   let capsuleAutoOpened = false;
-  const headMotor = new HeadMotor();
+  // SONS-7: the angular speed of the head's two servos (turning, looking up or down) this tick.
+  const servoRates: [number, number] = [0, 0];
   let mechanicalCount = 0;
   function playRobotMechanic(sound: Parameters<typeof sounds.robotMechanic>[0], rate?: number) {
     const played = sounds.robotMechanic(sound, rate);
@@ -1261,7 +1263,7 @@ export function startSession(
     sounds.prepareRobotMechanics();
     const beforeMode = world.body.mode;
     const beforeNeck = world.body.head;
-    const beforeYaw = world.body.aim[0];
+    const beforeAim = [...world.body.aim];
     // The start capsule opens by itself at the first tick the level plays, the robot's boot over
     // (lot BUGS-1, greg 2026-12-16): no click to wait for, its door ends its move in the game's view.
     if (!capsuleAutoOpened && world.capsules.starting === 'closed') {
@@ -1365,8 +1367,10 @@ export function startSession(
     });
     const poseSound = robotPoseSound(beforeMode, world.body.mode, world.body.head - beforeNeck);
     if (poseSound) playRobotMechanic(poseSound);
-    if (beforeMode !== world.body.mode) headMotor.reset();
-    else if (headMotor.step(world.body.aim[0] - beforeYaw, seconds)) playRobotMechanic('turn');
+    // SONS-7: the synthesised servo replaces the recorded turn (a change of mode keeps its own recording).
+    for (const axis of [0, 1] as const) {
+      servoRates[axis] = beforeMode !== world.body.mode ? 0 : axisRate(world.body.aim[axis] - beforeAim[axis]!, seconds);
+    }
     // Sounds and moods the animations asked for during this tick (presentation only).
     const animation = world.animation;
     if (animation?.cues.length) {
@@ -1563,8 +1567,9 @@ export function startSession(
     const tracked = running && world.body.mode !== 'humanoid';
     const [leftTrack, rightTrack] = tracked ? trackSpeeds(world.motion.wheel, world.motion.turn) : [0, 0];
     sounds.motors(leftTrack, rightTrack, tracked && world.motion.boost);
+    sounds.servos(running ? servoRates : [0, 0]);
+    expose('servos', `${Math.round(sounds.servoPitches[0])},${Math.round(sounds.servoPitches[1])}`);
     if (sounds.robotMechanicsReady) expose('robotMechanicsReady', 'true');
-    if (running) expose('recordedTrackMotor', sounds.recordedTrackMotorActive ? 'true' : 'false');
     expose('motors', `${sounds.motorGains[0].toFixed(2)},${sounds.motorGains[1].toFixed(2)}`);
     expose('rolling', sounds.rollingKind ?? 'none');
     expose('rollingSound', sounds.rollingSound ?? 'none');

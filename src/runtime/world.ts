@@ -321,6 +321,8 @@ export class World {
   charging?: string;
   /** Source entity of each elevator `in` port (signal mode). */
   private readonly liftInputs = new Map<string, string>();
+  /** Landing call buttons (lot ESC-4): button id → lift, stop, and its last signal (undefined: not read yet). */
+  private readonly liftCalls = new Map<string, { lift: string; stop: number; last?: boolean }>();
   private readonly gripper = new Gripper();
   private readonly traction = new TrackedDrive();
   /** Neck height, head lamp and optional battery of R-01. */
@@ -618,6 +620,10 @@ export class World {
     this.elevators = new Elevators(this.room.entities);
     for (const link of links) {
       if (this.room.entities.some(entity => entity.id === link.to && entity.mechanism?.type === 'elevator')) this.liftInputs.set(link.to, link.from);
+    }
+    for (const entity of this.room.entities) {
+      if (entity.mechanism?.type !== 'elevator') continue;
+      (entity.mechanism.calls ?? []).forEach((button, stop) => { if (button) this.liftCalls.set(button, { lift: entity.id, stop }); });
     }
     this.plates = this.room.entities.filter(entity => entity.mechanism?.type === 'plate');
     this.zones = this.room.entities.filter(entity => entity.mechanism?.type === 'zone');
@@ -2081,7 +2087,22 @@ export class World {
     };
   }
 
+  /** A landing button pressed (its signal rising) calls its lift to its floor (lot ESC-4). */
+  private answerLiftCalls() {
+    for (const [button, call] of this.liftCalls) {
+      const on = this.signals.get(button) === true;
+      // Read first after a start or a restore: a button already lit is not a new call.
+      if (on && call.last === false) {
+        const entity = this.room.entities.find(item => item.id === call.lift);
+        const point = entity ? this.elevators.points(entity)[call.stop] : undefined;
+        if (point !== undefined) this.elevators.call(call.lift, point);
+      }
+      call.last = on;
+    }
+  }
+
   private moveElevators(seconds: number) {
+    if (this.liftCalls.size) this.answerLiftCalls();
     const footprint = (entity: Entity) => this.liftFootprint(entity);
     const carried = new Map<string, Entity[]>();
     let shifted = false;

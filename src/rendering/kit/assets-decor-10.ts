@@ -346,7 +346,7 @@ const showerStall: Builder = ({ body }, { size, color }) => {
   }
 };
 
-/** Changing room bench: slatted seat on steel legs, shoe rack, back board with hooks, a towel, top shelf. */
+/** Changing room bench: slatted seat on steel legs, shoe rack, back board with hooks, top shelf (lot HABILLAGE-2: bag and linen are `dressed-changing-bench`). */
 const changingBench: Builder = ({ body }, { size, color }) => {
   const [w, h, d] = size;
   const c = shades(color);
@@ -366,7 +366,6 @@ const changingBench: Builder = ({ body }, { size, color }) => {
     const x = (-0.4 + 0.16 * i) * w;
     rod(body, [x, y0 + 0.78 * h, -0.44 * d], [x, y0 + 0.8 * h, -0.3 * d], half, steel);
   }
-  put(body, [0.18, 0.3], [0.48, 0.79], [-0.32, -0.29], white);
 };
 
 /** Washroom sign: blue plate with the man and woman pictograms and a divider. */

@@ -80,3 +80,20 @@ describe('panneau d’étages en jeu', () => {
     expect(world.apply({ type: 'call-lift', entity: 'lift-cycle', stop: 0 })).toBe(false);
   });
 });
+
+describe('appels aux paliers (ESC-4)', () => {
+  it('un bouton de palier appelle l’ascenseur, qui attend là où on le laisse', () => {
+    const base = elevatorRoom();
+    const room = { ...base, entities: base.entities.map(entity => entity.id === 'lift-auto' && entity.mechanism?.type === 'elevator'
+      ? { ...entity, mechanism: { ...entity.mechanism, stops: [0.42], calls: ['', 'call-mid', ''] } } : entity)
+      .concat([{ id: 'call-mid', label: 'Appel', position: [-1.8, 0.45, 0.1], size: [0.18, 0.14, 0.18], color: '#e48a3c', solid: false,
+        mechanism: { type: 'timed-button', seconds: 1 } } as Entity]) };
+    const world = new World(room);
+    world.player.splice(0, 3, -1.8, 0, 0.55);
+    for (let i = 0; i < 3; i++) world.drive(0, 0, 1 / 30);
+    expect(world.apply({ type: 'interact', entity: 'call-mid' })).toBe(true);
+    for (let i = 0; i < 400; i++) world.drive(0, 0, 1 / 30);
+    const lift = world.room.entities.find(entity => entity.id === 'lift-auto')!;
+    expect(world.position(lift)[1] + lift.size[1] / 2).toBeCloseTo(0.48, 2);
+  });
+});

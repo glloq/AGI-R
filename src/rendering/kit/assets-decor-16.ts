@@ -539,7 +539,7 @@ const greenhouseFan: Builder = ({ body }, { size, color }) => {
   }
 };
 
-/** Plant trolley on casters: galvanised base, two wire shelves, push bars, sixteen potted plants, some in flower. */
+/** Plant trolley on casters: galvanised base, two wire shelves, push bars (lot HABILLAGE-2: the plants are `dressed-plant-trolley`). */
 const plantTrolley: Builder = ({ body }, { size, color }) => {
   const [w, h, d] = size;
   const c = shades(color);
@@ -554,22 +554,7 @@ const plantTrolley: Builder = ({ body }, { size, color }) => {
   for (const s of shelves) put(body, [-0.47, 0.47], [s, s + 0.012], [-0.47, 0.47], c.light);
   const half = Math.min(0.012, 0.02 * w, 0.02 * d);
   for (const sz of [-1, 1]) rod(body, [-0.45 * w, h / 2 - 2 * half, sz * 0.47 * d], [0.45 * w, h / 2 - 2 * half, sz * 0.47 * d], half, black);
-  const ps = Math.min(0.17, 0.36 * w, 0.3 * d);
-  const levels: [number, number[]][] = [[b0 + 0.025, [-0.25, 0.25]], [0.412, [-0.25, 0.25]], [0.692, [0]]];
-  levels.forEach(([lv, zs], k) => {
-    const yl = y0 + lv * h;
-    const room = (k < 2 ? (shelves[k]! - lv) : (1 - lv)) * h - 0.03 * h;
-    const ph = Math.min(0.14, 0.4 * room);
-    const fh = Math.min(0.22, room - ph);
-    for (const sx of [-1, 1]) for (const zf of zs) {
-      const x = sx * 0.22 * w;
-      const z = zf * d;
-      body.frustum([x, yl + ph / 2, z], [0.8 * ps, ph, 0.8 * ps], [ps, ps], black);
-      const i = k + (sx > 0 ? 1 : 0) + Math.round(zf * 3);
-      mound(body, x, z, yl + ph, 1.5 * ps, fh);
-      if (i % 3 === 0) flatQuad(body, x, z, yl + ph + fh + skin, 0.3 * ps, 0.3 * ps, 0.4, flower, true);
-    }
-  });
+
 };
 
 /** Nutrient station: solution tank with a sight tube, wall panel with three dosing pumps and a lit pH display, bottles. */

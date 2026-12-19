@@ -489,6 +489,8 @@ const mechanisms = z.discriminatedUnion('type', [
     fake: z.optional(z.array(text(1, 16)).check(z.maxLength(8))),
     /** Names of the floors it serves, bottom to top (lot ESC-3: its panel). */
     labels: z.optional(z.array(text(1, 40)).check(z.maxLength(18))),
+    /** Call button of each floor, bottom to top (lot ESC-4, `auto`): its signal rising calls the lift there. */
+    calls: z.optional(z.array(z.union([id, z.literal('')])).check(z.maxLength(18))),
   }),
   /**
    * Light source. Its colour is the entity colour; without input link it follows `on`. By default
