@@ -2,6 +2,7 @@
 // `:has()` (older Firefox has none), its left tabs answer the keyboard, and the costliest
 // profile is named for what it is.
 import { expect, test } from '@playwright/test';
+import { hooks } from './ui';
 
 test('Lab : classes à la place de :has(), onglets de gauche au clavier, profil « Qualité »', async ({ page }) => {
   await page.goto('./?page=studio&scene=complexe');
@@ -16,8 +17,8 @@ test('Lab : classes à la place de :has(), onglets de gauche au clavier, profil 
     .filter(button => button.matches(':has(> .icon)') !== button.classList.contains('has-icon'))
     .map(button => button.outerHTML.slice(0, 120)));
   expect(await forgotten()).toEqual([]);
-  await page.getByRole('button', { name: 'Éditer' }).click();
-  await expect(page.getByRole('button', { name: 'Tester' })).toBeVisible({ timeout: 30_000 });
+  await page.locator(hooks.editer).click();
+  await expect(page.locator(hooks.tester)).toBeVisible({ timeout: 30_000 });
   expect(await forgotten()).toEqual([]);
 
   // Tabs of the left panel: one stop in the Tab order, the arrows move between them.

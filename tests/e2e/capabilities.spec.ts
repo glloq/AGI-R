@@ -1,12 +1,13 @@
 // Capacités du robot réglées par niveau (docs/30-parametres-niveau.md § 3 bis).
 import { expect, test, type Page } from '@playwright/test';
 import { fixtureRoom, openRobotSettings, openTestRoom } from './helpers';
+import { hooks } from './ui';
 
 async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Exporter', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Exporter la scène' });
-  await dialog.getByRole('button', { name: 'Exporter le niveau' }).click();
+  await page.locator(hooks.open.exporter).click();
+  const dialog = page.locator(hooks.dialog.exporter);
+  await dialog.locator(hooks.exportNiveau).click();
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   const { readFileSync } = await import('node:fs');
   return JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
@@ -35,10 +36,10 @@ test('Studio : les réglages du robot (inspecteur) règlent une capacité, expor
   await openTestRoom(page, fixtureRoom('salles/switch'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.locator(hooks.editer).click();
   // « Réglages niveau » no longer has a Robot tab: the robot is set in the inspector.
-  await page.getByRole('button', { name: 'Réglages du niveau', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: /^Réglages du niveau/ });
+  await page.locator(hooks.open.reglagesNiveau).click();
+  const dialog = page.locator(hooks.dialog.reglagesNiveau);
   await expect(dialog.getByRole('tab', { name: 'Robot' })).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   const robot = await openRobotSettings(page);
@@ -49,7 +50,7 @@ test('Studio : les réglages du robot (inspecteur) règlent une capacité, expor
   await block.getByLabel(/^Saut/).selectOption('disk');
   await expect(block.locator('[data-capability-state="jump"]')).toHaveText('Au départ : à installer');
   // The check tab warns: no floppy of the room grants the jump; its button comes back to the robot.
-  await page.getByRole('button', { name: 'Réglages du niveau', exact: true }).click();
+  await page.locator(hooks.open.reglagesNiveau).click();
   await expect(dialog.getByRole('tab', { name: /^Vérification \(\d+\)$/ })).toBeVisible();
   await dialog.getByRole('tab', { name: /^Vérification/ }).click();
   const issue = dialog.locator('.level-issues li', { hasText: 'Saut « par disquette » : aucune disquette de la salle ne l’accorde' });
@@ -62,7 +63,7 @@ test('Studio : les réglages du robot (inspecteur) règlent une capacité, expor
   await block.getByLabel(/^Saut/).selectOption('');
   expect((await downloadRoom(page)).settings).toEqual({ capabilities: { lamp: 'off' } });
   // The modal reopens on the last tab used (« Vérification »).
-  await page.getByRole('button', { name: 'Réglages du niveau', exact: true }).click();
+  await page.locator(hooks.open.reglagesNiveau).click();
   await expect(dialog.getByRole('tab', { name: /^Vérification/ })).toHaveAttribute('aria-selected', 'true');
   // Play from the modal: the edited room forbids the lamp.
   await dialog.getByRole('button', { name: 'Tester le niveau' }).click();

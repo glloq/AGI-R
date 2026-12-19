@@ -3,6 +3,7 @@
 // (lot BUGS-1, greg 2026-12-16 : il repliait le volet) et ne le replie que poussé bien au-delà de
 // son minimum ; la largeur se règle aussi au séparateur, tout est retrouvé au rechargement.
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { hooks } from './ui';
 
 /** Grabs the edge button and slides it `dx` pixels (negative: to the left). */
 async function slide(page: Page, edge: Locator, dx: number) {
@@ -90,7 +91,7 @@ test('ZIA : les mêmes volets ; Construire garde les siens, au glisser aussi', a
   expect(main.width).toBeGreaterThan(1000);
 
   // Construire: the inspector's button, slid to the right, narrows the inspector; far, it folds it.
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Construire' }).click();
+  await page.locator(hooks.atelier.construire).click();
   const inspectorEdge = page.locator('[data-toggle-panel="right"]');
   const panel = page.locator('[data-panel="right"]');
   await expect(inspectorEdge).toBeVisible({ timeout: 20_000 });

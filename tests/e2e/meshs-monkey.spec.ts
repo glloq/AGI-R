@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { hooks } from './ui';
 // Every read of an element has a timeout: a panel drawn again can take away the element just
 // counted, and a read without a timeout would then wait until the end of the test.
 // Robustesse de l'atelier Meshs (docs/53) : 120 actions au hasard (graine fixe) — primitives, boutons
@@ -17,8 +18,8 @@ test('Meshs : l’atelier résiste à 120 actions au hasard', async ({ page }) =
   page.on('dialog', dialog => void (next() < 0.5 ? dialog.accept() : dialog.dismiss()));
   await page.goto('./?page=sandbox');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('group', { name: 'Fichier de la salle' }).getByRole('button', { name: 'Éditer' }).click();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Meshs' }).click();
+  await page.locator(hooks.editer).click();
+  await page.locator(hooks.atelier.meshs).click();
   await expect(page.locator('[data-mesh-dock]')).toBeVisible();
   const dock = page.locator('[data-mesh-dock]');
   const view = page.locator('[data-mesh-view]');
@@ -30,8 +31,8 @@ test('Meshs : l’atelier résiste à 120 actions au hasard', async ({ page }) =
     if (!await view.isVisible()) {
       log.push(`(atelier fermé après : ${log[log.length - 1]})`);
       closed.push(log[log.length - 2] ?? '');
-      if (!await page.getByRole('group', { name: 'Ateliers' }).isVisible()) await page.getByRole('group', { name: 'Fichier de la salle' }).getByRole('button', { name: 'Éditer' }).click().catch(() => undefined);
-      await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Meshs' }).click().catch(() => undefined);
+      if (!await page.locator(hooks.ateliers).isVisible()) await page.locator(hooks.editer).click().catch(() => undefined);
+      await page.locator(hooks.atelier.meshs).click().catch(() => undefined);
       if (!await view.isVisible()) { log.push('(impossible de rouvrir)'); break; }
     }
     try {

@@ -3,12 +3,13 @@
 // l'objet (une étape d'historique), un code tapé place le point, Échap rend la couleur d'avant.
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, openTestRoom, selectEntity } from './helpers';
+import { hooks } from './ui';
 
 test('Construire : la roue colore l’objet, un code tapé place le point, Échap annule', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await openTestRoom(page, fixtureRoom('salles/materials'), { start: 'sandbox' });
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('group', { name: 'Fichier de la salle' }).getByRole('button', { name: 'Éditer' }).click();
+  await page.locator(hooks.editer).click();
   await selectEntity(page, 'materials-1-crate');
   const field = page.locator('[data-sandbox-editor] input[type="color"]:visible').first();
   const before = await field.inputValue();
@@ -59,7 +60,7 @@ test('Construire : la roue colore l’objet, un code tapé place le point, Écha
 test('palette du niveau dans la fenêtre ; un clic dehors la ferme en gardant la couleur, sauf si Réglages du Lab le refuse', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await openTestRoom(page, fixtureRoom('salles/materials'), { start: 'sandbox' });
-  await page.getByRole('group', { name: 'Fichier de la salle' }).getByRole('button', { name: 'Éditer' }).click();
+  await page.locator(hooks.editer).click();
   await selectEntity(page, 'materials-1-crate');
   const panel = page.locator('[data-sandbox-editor]');
   const row = panel.locator('[data-level-palette]:visible').first();
@@ -94,7 +95,7 @@ test('palette du niveau dans la fenêtre ; un clic dehors la ferme en gardant la
 test('la fenêtre se déplace par son titre et garde sa place ; elle marche dans une fenêtre modale', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await openTestRoom(page, fixtureRoom('salles/materials'), { start: 'sandbox' });
-  await page.getByRole('group', { name: 'Fichier de la salle' }).getByRole('button', { name: 'Éditer' }).click();
+  await page.locator(hooks.editer).click();
   await selectEntity(page, 'materials-1-crate');
   const field = page.locator('[data-sandbox-editor] input[type="color"]:visible').first();
   await field.click();

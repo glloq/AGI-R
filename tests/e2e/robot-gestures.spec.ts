@@ -3,6 +3,7 @@
 // l'aperçu de l'atelier, puis en jeu.
 import { expect, test } from '@playwright/test';
 import { automationWithoutGraph, fixtureRoom, openTestRoom, switchMode } from './helpers';
+import { hooks } from './ui';
 
 // « Orchestrer » opens here on « Réactions » or « Câblage » as these tests expect (it opens on « Graphe » otherwise).
 test.beforeEach(({ page }) => automationWithoutGraph(page));
@@ -122,7 +123,7 @@ test('Orchestrer : une réaction fait faire un geste de R-01, et « Essayer » l
   await expect(template).toHaveValue('s-incline');
 
   // « Orchestrer »: the action « Faire agir R-01 » offers the verb « geste », with the room's gestures.
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Orchestrer' }).click();
+  await page.locator(hooks.atelier.orchestrer).click();
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
   await page.locator('[data-rx-reaction="present"]').click();
   const card = page.locator('[data-rx-card]');

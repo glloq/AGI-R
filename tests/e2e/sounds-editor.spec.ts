@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { hooks } from './ui';
 
 test('Sons : le plan sélectionne une source et la préécoute se ferme avec l’atelier', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
@@ -30,7 +31,7 @@ test('Sons : le plan sélectionne une source et la préécoute se ferme avec l�
   await left.getByRole('tab', { name: 'Bibliothèque' }).click();
   await left.getByRole('button', { name: 'Écouter Choc', exact: true }).click();
   await expect(right.getByRole('status').filter({ hasText: 'Préécoute · Choc' })).toBeVisible();
-  await page.getByRole('button', { name: 'Construire', exact: true }).click();
+  await page.locator(hooks.atelier.construire).click();
   await expect(dock).toBeHidden();
   // The Lab's panels are the catalogue and the inspector of « Construire » again.
   await expect(left).toBeHidden();
@@ -318,7 +319,7 @@ test('Sons : la ligne de budget « Sons » remplace celle du niveau et détaille
   await expect(details.locator('[data-sound-measure="speakers"]')).toContainText('4 / 8');
 
   // Leaving the atelier: the level's line is back.
-  await page.getByRole('button', { name: 'Construire', exact: true }).click();
+  await page.locator(hooks.atelier.construire).click();
   await expect(line).toBeHidden();
   await expect(level).toBeVisible();
 });

@@ -2,14 +2,15 @@
 // 2026-12-10), pièce dessinée sur le filigrane, appliqué à la salle puis rouvert.
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, openTestRoom } from './helpers';
+import { hooks } from './ui';
 
 test('plan : un étage ajouté au-dessus, dessiné sur le filigrane du rez-de-chaussée, gardé par la salle', async ({ page }) => {
   test.setTimeout(process.env.CI ? 120_000 : 60_000);
   await openTestRoom(page, fixtureRoom('salles/lampe'), { edit: true });
-  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  await page.locator(hooks.open.plan).click();
   // Note 20: the plan of an open level is looked at only; « Nouveau niveau depuis ce plan » edits it.
   await page.locator('[data-plan-fork]').click();
-  const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
+  const dialog = page.locator(hooks.dialog.plan);
   const plan = dialog.locator('canvas[data-plan-canvas]');
   await expect(plan).toHaveAttribute('data-plan-rooms', '1');
   const storeys = dialog.getByRole('group', { name: 'Étage affiché' });
@@ -59,7 +60,7 @@ test('plan : un étage ajouté au-dessus, dessiné sur le filigrane du rez-de-ch
   await dialog.getByRole('button', { name: 'Créer la salle' }).click();
   await expect(dialog).toBeHidden();
   // Opened again: the two storeys are there.
-  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  await page.locator(hooks.open.plan).click();
   // Note 20: the plan of an open level is looked at only; « Nouveau niveau depuis ce plan » edits it.
   await page.locator('[data-plan-fork]').click();
   await expect(storeys.locator('[data-plan-storey]')).toHaveCount(2);

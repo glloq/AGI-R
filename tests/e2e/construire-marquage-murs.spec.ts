@@ -2,6 +2,7 @@
 // les plafonds, posées avec l'outil des bordures ; elles ne bloquent pas le robot.
 import { expect, test, type Locator } from '@playwright/test';
 import { fixtureRoom, openTestRoom, openTool } from './helpers';
+import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -20,7 +21,7 @@ test('Marquage : bande peinte posée sur un mur, changée en flèches, sans boî
   const view = page.locator('canvas[data-robot-model]');
   await expect(view).toHaveAttribute('data-tubes', '828');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'marking');
   for (const id of ['bande-murale', 'bande-hachuree-murale', 'fleches-murales', 'bande-plafond']) await expect(left.locator(`[data-catalog-route="barrier:${id}"]`)).toBeVisible();
   const tubes = async () => Number(await view.getAttribute('data-tubes'));
@@ -53,7 +54,7 @@ test('Tracés : « Tracé libre » lance l’outil de la famille montrée sans c
   const view = page.locator('canvas[data-robot-model]');
   await expect(view).toHaveAttribute('data-tubes', '828');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Tuyaux');
   await expect(left.locator('[data-route-family]')).toHaveText('Tuyaux');
   // The pipes of the room first, then the others; the families to come greyed in the same rail.

@@ -4,6 +4,7 @@
 // toujours la vue ; un clic molette ne choisit rien.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { editorTool, selectEntity } from './helpers';
+import { hooks } from './ui';
 
 /** The turn of the navigation cube, which follows the camera (yaw and pitch). */
 const turn = (cube: Locator) => cube.evaluate(element => (element as HTMLElement).style.transform);
@@ -147,8 +148,8 @@ test('Meshs : le clic molette tourne autour de l’asset, outil Vue comme Sélec
   await page.goto('./?page=sandbox');
   // The shaders of the first frame can take several seconds on a software renderer.
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/, { timeout: 30_000 });
-  await page.getByRole('group', { name: 'Fichier de la salle' }).getByRole('button', { name: 'Éditer' }).click();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Meshs' }).click();
+  await page.locator(hooks.editer).click();
+  await page.locator(hooks.atelier.meshs).click();
   await expect(page.locator('[data-mesh-dock]')).toBeVisible();
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   const viewport = page.locator('[data-mesh-viewport]');

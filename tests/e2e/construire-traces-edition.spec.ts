@@ -3,6 +3,7 @@
 // supprimer le point choisi seulement, supprimer le tracé.
 import { expect, test, type Locator } from '@playwright/test';
 import { fixtureRoom, openTestRoom, openTool } from './helpers';
+import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -25,7 +26,7 @@ test('barre d’édition des tracés : valider, point ajouté, point retiré seu
   // Key T turns the tool on: the « Outils » tab shows its panel (rail, models, list).
   await view.focus();
   await page.keyboard.press('t');
-  await expect(left.getByRole('tab', { name: 'Outils' })).toHaveAttribute('aria-selected', 'true');
+  await expect(left.locator(hooks.leftTab.outils)).toHaveAttribute('aria-selected', 'true');
   await expect(left.locator('[data-tools-open]')).toBeVisible();
   await expect(left.locator('[data-route-tool="marking"]')).toHaveAttribute('aria-pressed', 'true');
   const win = page.locator('[data-route-panel]');

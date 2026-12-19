@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { faceTowards, goTo, openFiles } from './helpers';
+import { hooks } from './ui';
 
 test('carte Complexe exportée pour le jeu : fichier réduit, rouvert puis joué avec les mêmes noms de commandes', async ({ page }) => {
   // Three loads of the level (Studio, the file in edition, then in play) and a walk: 25 to 29 s
@@ -17,7 +18,7 @@ test('carte Complexe exportée pour le jeu : fichier réduit, rouvert puis joué
   await expect(canvas).toHaveAttribute('data-robot-position', /,/, load);
   const exporting = await openFiles(page, 'Exporter');
   const pending = page.waitForEvent('download');
-  await exporting.getByRole('button', { name: 'Exporter pour le jeu' }).click();
+  await exporting.locator(hooks.exportJeu).click();
   const download = await pending;
   await exporting.getByRole('button', { name: 'Fermer' }).click();
   expect(download.suggestedFilename()).toBe('carte-complexe-jeu.json');

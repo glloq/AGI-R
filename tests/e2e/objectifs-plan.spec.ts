@@ -3,13 +3,14 @@
 // ajoute une étape avec lui.
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, openTestRoom } from './helpers';
+import { hooks } from './ui';
 
 test('objectifs sur le plan : parcours numéroté, une étape ajoutée par un clic sur le plan', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openTestRoom(page, fixtureRoom('salles/laboratoire'));
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('button', { name: 'Éditer' }).click();
-  await page.getByRole('button', { name: 'Réglages du niveau', exact: true }).click();
+  await page.locator(hooks.editer).click();
+  await page.locator(hooks.open.reglagesNiveau).click();
   const settings = page.locator('dialog.level-dialog');
   await settings.getByRole('tab', { name: 'Objectifs' }).click();
   const plan = settings.locator('[data-level-route-plan]');

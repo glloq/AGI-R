@@ -3,6 +3,7 @@
 // le code du clavier change la note posée à côté (réponse 136).
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, openTestRoom, openTool } from './helpers';
+import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -10,11 +11,11 @@ test('énigmes : le code se pose en un clic, la note près du clavier suit le no
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Catalogue' }).click();
+  await left.locator(hooks.leftTab.catalogue).click();
   await left.getByRole('group', { name: 'Parties du catalogue' }).getByRole('button', { name: 'Assemblages' }).click();
   await left.locator('[data-catalog-section="assemblies/portes"] > summary').click();
   await left.locator('[data-catalog-item="prefab:door-vault"]').click();
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Actionneurs');
   await expect(left.locator('[data-route-family]')).toHaveText('Actionneurs');
   const side = left.locator('[data-equipment-side]');
@@ -27,12 +28,12 @@ test('énigmes : le code se pose en un clic, la note près du clavier suit le no
   await answer.press('Tab');
   await expect(side.locator('[data-equipment-item]').filter({ hasText: 'Code 7319' })).toHaveCount(1);
   // The note by the keypad: chosen in the tree, its text is the new code.
-  await left.getByRole('tab', { name: 'Arborescence' }).click();
+  await left.locator(hooks.leftTab.arborescence).click();
   const note = page.locator('[data-tree-item$="-code"]').first();
   await note.click();
   await expect(page.getByRole('textbox', { name: /^Texte \(/ })).toHaveValue(/COFFRE\n7319/);
   // The ready puzzles are no longer cards of the tools (AC-4): the actuators are single pieces.
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Actionneurs');
   await expect(side.locator('[data-equipment-model^="prefab:door-pattern"]')).toHaveCount(0);
   await expect(side.locator('[data-equipment-model="kit:digicode"]')).toHaveCount(1);
@@ -44,7 +45,7 @@ test('énigmes : la récompense se choisit dans la fiche, la réussite se note d
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   // The mini-games have their own family since lot MJ-1 (docs/86).
   await openTool(left, 'Mini-jeux');
   const side = left.locator('[data-equipment-side]');

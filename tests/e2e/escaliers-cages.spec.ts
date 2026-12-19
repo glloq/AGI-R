@@ -3,6 +3,7 @@
 // angles déjà dessinés », « on ne voit pas l'emplacement final du mur avant de relâcher »).
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fixtureRoom, openTestRoom, openTool } from './helpers';
+import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -29,7 +30,7 @@ test('Escaliers et ascenseurs : cages sur plusieurs étages, humain ou robot, re
   await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'stairs');
   const side = left.locator('[data-room-side]');
   await expect(side).toBeVisible();
@@ -76,7 +77,7 @@ test('Pièces : angles et lignes au sol de l’étage, accroche, mur fantôme pe
   await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'rooms');
   const side = left.locator('[data-room-side]');
   await side.locator('[data-room-mode="room"]').click();
@@ -106,7 +107,7 @@ test('Pièces : hauteur d’étage fixe, une grande pièce traverse l’étage d
   await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'rooms');
   const side = left.locator('[data-room-side]');
   // A storey over the technical room only.
@@ -138,7 +139,7 @@ test('Escaliers : aperçu avant le clic, molette pour tourner, cage posée d’u
   await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'rooms');
   const side = left.locator('[data-room-side]');
   await side.locator('[data-room-item="hall"]').click();

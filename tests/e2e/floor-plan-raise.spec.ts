@@ -3,12 +3,13 @@
 // réglage « Sol » d'un sol choisi.
 import { expect, test, type Page } from '@playwright/test';
 import { entityCount, fixtureRoom, openTestRoom, selectEntity } from './helpers';
+import { hooks } from './ui';
 
 async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Exporter', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Exporter la scène' });
-  await dialog.getByRole('button', { name: 'Exporter le niveau' }).click();
+  await page.locator(hooks.open.exporter).click();
+  const dialog = page.locator(hooks.dialog.exporter);
+  await dialog.locator(hooks.exportNiveau).click();
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   const { readFileSync } = await import('node:fs');
   return JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
@@ -30,10 +31,10 @@ test('plan : une pièce au sol surélevé, ses marches et son seuil ; l’inspec
   await floor.locator('[data-plan-room-raise="estrade"]').selectOption('0.5');
   await expect(page.locator('[data-plan-element="room:estrade"] [data-plan-room-raise="estrade"]')).toHaveValue('0.5');
   // In the plan: the control room back on the ground, its stairs and sill go.
-  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  await page.locator(hooks.open.plan).click();
   // Note 20: the plan of an open level is looked at only; « Nouveau niveau depuis ce plan » edits it.
   await page.locator('[data-plan-fork]').click();
-  const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
+  const dialog = page.locator(hooks.dialog.plan);
   const plan = dialog.locator('canvas[data-plan-canvas]');
   await expect(plan).toHaveAttribute('data-plan-rooms', '3');
   const box = (await plan.boundingBox())!;
