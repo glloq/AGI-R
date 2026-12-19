@@ -1,4 +1,5 @@
 import type { AiCastId } from '../ai-cast';
+import type { ZiaMood } from '../zia';
 
 /**
  * La voix de chaque IA (VOIX-1, docs/109, greg 2026-12-19) : une des cinq voix de base du testeur
@@ -42,13 +43,15 @@ export interface AiVoice {
   readonly grain?: number | undefined;
   readonly pauses?: number | undefined;
   readonly melody?: number | undefined;
+  /** VOIX-2 (docs/112) : force de l'humeur sur la voix (0 : jamais, 1 : absent, 2 : très marquée). */
+  readonly mood?: number | undefined;
   /** Muette : ses messages restent écrits, sans voix. */
   readonly mute?: boolean | undefined;
 }
 
 /** Bornes des réglages (schéma du niveau et curseurs du Lab). */
 export const VOICE_LIMITS = {
-  rate: [1, 6], pitch: [0.4, 2.5], tone: [0.3, 2], artic: [0.3, 2], grain: [0, 2], pauses: [0.2, 3], melody: [0, 3],
+  rate: [1, 6], pitch: [0.4, 2.5], tone: [0.3, 2], artic: [0.3, 2], grain: [0, 2], pauses: [0.2, 3], melody: [0, 3], mood: [0, 2],
 } as const satisfies Record<string, readonly [number, number]>;
 export type VoiceKnob = keyof typeof VOICE_LIMITS;
 
@@ -69,3 +72,29 @@ export const VOICE_SAMPLE: Readonly<Record<AiCastId, string>> = {
   gris: 'Je te vois. Tout va bien, pousse le cube.',
   roux: 'Salut ! Tu veux essayer ? Vite, tourne à gauche !',
 };
+
+/** Les réglages qu'une humeur fait varier (facteurs, 1 = sans effet). */
+export type MoodKnob = 'rate' | 'pitch' | 'melody' | 'grain' | 'pauses' | 'artic';
+
+/**
+ * La voix selon l'humeur (VOIX-2, docs/112) : chaque humeur de `ZIA_MOODS` pousse débit, hauteur,
+ * mélodie, souffle, pauses et articulation de l'IA qui parle, à la force réglée par l'auteur
+ * (`AiVoice.mood`, facteur ^ force). Calme : la voix telle quelle.
+ */
+export const MOOD_VOICE: Readonly<Record<ZiaMood, Partial<Record<MoodKnob, number>>>> = {
+  neutral: {},
+  happy: { rate: 1.08, pitch: 1.08, melody: 1.5 },
+  mischief: { rate: 1.12, pitch: 1.06, melody: 1.7, pauses: 0.85 },
+  proud: { rate: 0.92, pitch: 0.96, melody: 1.25, pauses: 1.15, artic: 1.1 },
+  curious: { rate: 0.97, pitch: 1.07, melody: 1.6 },
+  concerned: { rate: 1.1, pitch: 1.04, melody: 0.6, grain: 1.3 },
+  sulky: { rate: 0.85, pitch: 0.92, melody: 0.4, pauses: 1.3 },
+  sleepy: { rate: 0.7, pitch: 0.88, melody: 0.5, pauses: 1.6, grain: 1.4, artic: 0.8 },
+  angry: { rate: 1.18, pitch: 0.95, melody: 0.8, pauses: 0.8, grain: 1.2, artic: 1.35 },
+};
+
+/** Le facteur d'un réglage pour une humeur, à la force de la voix. */
+export function moodFactor(voice: AiVoice, mood: ZiaMood | undefined, knob: MoodKnob) {
+  const factor = mood ? MOOD_VOICE[mood][knob] : undefined;
+  return factor === undefined ? 1 : factor ** (voice.mood ?? 1);
+}

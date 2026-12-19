@@ -1020,7 +1020,8 @@ export function startSession(
           if (gain <= 0) return;
           void import('../audio/speech').then(({ renderSpeech, SPEECH_RATE }) => {
             if (signal.aborted) return;
-            const samples = renderSpeech(text, voice);
+            // VOIX-2 (docs/112): the level's lexicon, and her mood in her voice.
+            const samples = renderSpeech(text, voice, { mood: post.mood ?? world.zia.moodOf(who), lexicon: world.room.settings?.lexicon });
             if (samples && sounds.speech(samples, SPEECH_RATE, gain, muffled, 0.25)) expose('ziaSpoken', `${sounds.spoken}:${who}`);
           });
         },
