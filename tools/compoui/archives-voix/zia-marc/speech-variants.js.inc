@@ -9,6 +9,7 @@ const firstContextCandidates=Object.freeze([
  {id:'in-fin',base:'in',context:'fin-groupe',label:'IN · « C’est loin »',phrase:'C’est loin.',phones:'s ai | l w in .',tailNas:1.10,f2:.96},
  {id:'on-fin',base:'on',context:'fin-groupe',label:'ON · « C’est bon »',phrase:'C’est bon.',phones:'s ai | b on .',tailNas:1.16,f2:1.04},
  {id:'eu-occl',base:'eu',context:'avant-occlusive',label:'EU · « Mode neutre »',phrase:'Mode neutre.',phones:'m o d | n eu t r .',samplePhones:'n eu t .',tailNas:1,f1:.94,f2:1},
+ {id:'r-entre-voyelles',base:'r',context:'entre-voyelles',label:'R · « Une erreur »',phrase:'Une erreur.',phones:'u n | e r oeu r .',samplePhones:'a r a .',tailNas:1,f2:1,rBreath:.68},
 ]);
 function registerSpeechVariants(canonical,variants){
  const bases=new Set(canonical), ids=new Set(bases), contextsSeen=new Set();
@@ -22,6 +23,8 @@ function registerSpeechVariants(canonical,variants){
   if(contextsSeen.has(localKey))throw Error('Contexte automatique déjà occupé : '+localKey);
   if((x.f1!==undefined&&(!Number.isFinite(x.f1)||x.f1<.88||x.f1>1.12))||!Number.isFinite(x.tailNas)||x.tailNas<.65||x.tailNas>1.3||!Number.isFinite(x.f2)||x.f2<.88||x.f2>1.12)
    throw Error('Réglage hors plage : '+x.id);
+  if(x.rBreath!==undefined&&(x.base!=='r'||x.context!=='entre-voyelles'||!Number.isFinite(x.rBreath)||x.rBreath<.45||x.rBreath>1))
+   throw Error('Souffle de R hors plage ou hors contexte : '+x.id);
   ids.add(x.id);contextsSeen.add(localKey);
   const entry=Object.freeze({...x});
   result.set(x.base,Object.freeze([...(result.get(x.base)??[]),entry]));

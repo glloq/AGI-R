@@ -71,3 +71,23 @@ justifie d'examiner les formants, pas d'appliquer ces réglages tels quels à un
   OU. Aucun nouveau son U. Ne pas toucher I/OU par simple extrapolation.
 - Durée, voyelle orale témoin et mots sans occlusive inchangés à l'échantillon.
   Aucun filtre par image, effet additionnel, ou fichier audio livré au jeu.
+
+## 06 h Paris — R entre voyelles (41/64)
+
+`node audit-r-context.mjs` : compare les mêmes cinq voix à ×1 et ×2,5 sur
+six contextes cibles (dont deux R dans « Le robot apparaît ») et six témoins
+(« bruit », « porte », lettre après silence, etc.). Les suites phonétiques
+sont explicites : on mesure le rendu du R et non le transcripteur.
+Chaque rendu compare son résidu aléatoire au même rendu sans souffle.
+
+- **R entre deux voyelles, souffle central ×0,68** : candidat à écouter.
+  Sur 70 segments, le résidu central perd −3,35 dB en médiane et au moins 2 dB
+  sur chacun. Conservation du résidu aux bords : au moins 94 % à l'attaque
+  et 91 % à la sortie, chiffres sur l'énergie RMS. Signal voisé sans souffle
+  et durée inchangés exactement ; 180 témoins hors contexte identiques.
+- ×0,52 donne −5,68 dB mais fait davantage baisser le souffle des bords
+  (jusqu'à 87 % en sortie) : réserve pour écoute, pas dans le banc.
+- ×0,82 conserve davantage les bords, réduction centrale plus faible
+  (−1,72 dB) : non retenu. Aucun ajustement du R près d'une consonne.
+- Ceci cible un grésillement mesuré, pas un jugement sur la prononciation.
+  Comparer « Une erreur » et « ara » dans le banc. Par défaut, le R ne change pas.

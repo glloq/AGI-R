@@ -115,3 +115,6 @@ Les réglages AN/IN/ON de fin de groupe ont été révisés après comparaison d
 contrastes. Le banc compte 40 entrées : EU fermé avant occlusive est le quatrième
 candidat. Les réglages optionnels restent désactivés dans la lecture normale.
 `VARIANTES.md` donne les résultats, témoins, limites et commandes de reproduction.
+
+À 41 entrées, le cinquième candidat isole la réduction du souffle du R entre
+voyelles, sans toucher les autres R. Il reste désactivé dans la lecture normale.
