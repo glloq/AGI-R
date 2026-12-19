@@ -230,6 +230,12 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       // Buttons and switches.
       { value: 'kit:wall-button', label: 'Bouton mural' },
       { value: 'kit:wall-switch', label: 'Interrupteur mural' },
+      // Lot AC-8 (docs/93): three shapes of button, a toggle and a flat switch.
+      { value: 'kit:button-square', label: 'Bouton carré' },
+      { value: 'kit:button-triangle', label: 'Bouton triangle' },
+      { value: 'kit:button-round', label: 'Bouton rond' },
+      { value: 'kit:toggle-switch', label: 'Interrupteur à bascule' },
+      { value: 'kit:flat-switch', label: 'Interrupteur plat' },
       { value: 'kit:emergency-stop', label: 'Arrêt d’urgence' },
       { value: 'switch', label: 'Interrupteur' },
       { value: 'timed-button', label: 'Bouton temporisé' },

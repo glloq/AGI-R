@@ -42,7 +42,7 @@ let miniAdvancedOpen = false;
 import { cameraDiagrams } from './camera-panel';
 import { PUSH_SPEED, PUSH_STEP, PUSH_STEP_RANGE, PushBlocks } from '../runtime/push-blocks';
 import { FRAME_STYLES } from '../content/opening-frame';
-import { applyFloorPlan, applyRoomTheme, editLamp, LAMP_LOOK_SPECS, leadsNowhere, OPENING_DEFAULTS, planLamps, restyleDoor, type DoorFrame, roomHeight, roomRaise, ROOM_RAISES, withRoomHeight, withRoomRaise, type LampLook } from '../content/floor-plan';
+import { applyFloorPlan, applyRoomTheme, editLamp, LAMP_LOOK_SPECS, leadsNowhere, OPENING_DEFAULTS, planLamps, restyleDoor, robotLeaf, type DoorFrame, roomHeight, roomRaise, ROOM_RAISES, withRoomHeight, withRoomRaise, type LampLook } from '../content/floor-plan';
 import { PILLAR_LOOKS, ROOM_THEMES, type PillarShape, type RoomTheme } from '../content/floor-plan-data';
 import { clampDuctHeight, DUCT_ELEVATIONS, DUCT_FIT_TEXT, DUCT_HEIGHTS, DUCT_LOOKS, ductClimbs, ductElevation, ductFit, ductLevels, ductHeight, ductLook, type DuctLook } from '../content/floor-plan-ducts';
 import { planElementLabel, planElementOf, type PlanElement } from '../content/floor-plan-element';
@@ -1409,7 +1409,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const withDoor = (patch: (item: FloorPlan['doors'][number]) => FloorPlan['doors'][number], said: string) =>
       commit(current => ({ ...current, doors: current.doors.map(item => (item.id === door.id ? patch(item) : item)) }), said);
     const picker = doorPicker(pick => commit(current => restyleDoor(current, door.id, pick), 'Porte du plan changée'), { captions: true });
-    picker.set({ kind: door.kind, look: door.look, motion: door.motion, flip: door.flip }, nowhere);
+    picker.set({ kind: door.kind, look: door.look, motion: door.motion, flip: door.flip, tint: door.tint }, nowhere);
     picker.element.dataset.inspectorDoorPicker = '';
     const size = (key: 'width' | 'height', label: string) => {
       const input = el('input', { type: 'number', min: '0.4', max: key === 'width' ? '8' : '7.5', step: '0.05', value: String(door[key]) });
@@ -1426,7 +1426,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       if (next.frame === 'none') delete next.frame;
       return next as typeof item;
     }, 'Encadrement changé');
-    const leaf = door.kind === 'door' || door.kind === 'sliding';
+    // AC-5: a low passage shut by a robot flap or a grille opens like a door.
+    const leaf = door.kind === 'door' || door.kind === 'sliding' || robotLeaf(plan, door);
     const auto = leaf && !nowhere ? checkbox('S’ouvre à l’approche (décochée : attend un signal à câbler)', door.auto ?? false, value => withDoor(item => ({ ...item, auto: value }), value ? 'La porte s’ouvre à l’approche' : 'La porte attend un signal')) : undefined;
     auto?.querySelector('input')?.setAttribute('data-inspector-door-auto', '');
     // AC-3b (docs/93): the door drawn part-way open in the view, both leaves, the document unchanged.

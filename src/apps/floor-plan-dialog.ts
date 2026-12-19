@@ -1021,7 +1021,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       // Kinds and looks in pictures, as the wall allows: with a room behind, what opens; on an
       // outside wall, what stays shut (a door, a bricked doorway, a flap…).
       const kind = doorPicker(pick => change(restyleDoor(plan, opening.id, pick)), { label: 'Type d’ouverture' });
-      kind.set({ kind: opening.kind, look: opening.look, motion: opening.motion, flip: opening.flip }, leadsNowhere(plan, opening));
+      kind.set({ kind: opening.kind, look: opening.look, motion: opening.motion, flip: opening.flip, tint: opening.tint }, leadsNowhere(plan, opening));
       kind.element.dataset.planDoorKind = '';
       const number = (field: 'width' | 'height', label: string, min: number) => {
         const input = el('input', { type: 'number', min: String(min), max: field === 'width' ? '8' : '7.5', step: '0.05', value: String(opening[field]), ariaLabel: label });

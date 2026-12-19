@@ -52,7 +52,7 @@ export const catalogFamilies: readonly CatalogFamily[] = [
   },
   {
     id: 'controls', label: 'Commandes', sections: [
-      { id: 'boutons', label: 'Boutons et interrupteurs', items: [group('switch', 'kit:wall-switch', 'kit:emergency-stop'), group('timed-button', 'kit:wall-button', 'kit:door-opener'), 'counter', 'step-button', 'selector'] },
+      { id: 'boutons', label: 'Boutons et interrupteurs', items: [group('switch', 'kit:wall-switch', 'kit:toggle-switch', 'kit:flat-switch', 'kit:emergency-stop'), group('timed-button', 'kit:wall-button', 'kit:button-square', 'kit:button-triangle', 'kit:button-round', 'kit:door-opener'), 'counter', 'step-button', 'selector'] },
       { id: 'leviers', label: 'Leviers et manivelles', items: ['lever', group('crank', 'kit:padlock-dial'), 'gear', 'kit:padlock-body'] },
       { id: 'claviers', label: 'Claviers, terminaux et consoles', items: [group('terminal', 'kit:digicode'), group('keypad', 'kit:keypad'), 'ai-console'] },
       { id: 'sol', label: 'Plaques, zones et blocs', items: ['plate', 'weight-plate', 'zone', 'pit', 'checkpoint', 'push-block', 'lift', 'conveyor', 'floor-belt'] },
@@ -256,7 +256,11 @@ export const functionalKit: Readonly<Partial<Record<KitAssetId, Default>>> = {
   'airlock-door': rise, 'rollup-door': rise, portcullis: rise, 'robot-flap': rise, 'vent-cover': rise,
   'tilt-hatch': swing('+y', '-z'), 'floor-hatch': swing('-z', '+y'), drawbridge: swing('-y', '+z'), 'barrier-arm': swing('-x', '+y'),
   'wall-switch': fixed({ type: 'switch', initial: false }), 'emergency-stop': fixed({ type: 'switch', initial: false }),
-  'wall-button': fixed({ type: 'timed-button', seconds: 3 }), 'door-opener': fixed({ type: 'timed-button', seconds: 6 }),
+  'wall-button': fixed({ type: 'timed-button', seconds: 3 }),
+  // AC-8: the shaped buttons press like the wall button; the toggle and the flat switch stay on.
+  'button-square': fixed({ type: 'timed-button', seconds: 3 }), 'button-triangle': fixed({ type: 'timed-button', seconds: 3 }), 'button-round': fixed({ type: 'timed-button', seconds: 3 }),
+  'toggle-switch': fixed({ type: 'switch', initial: false }), 'flat-switch': fixed({ type: 'switch', initial: false }),
+  'door-opener': fixed({ type: 'timed-button', seconds: 6 }),
   handwheel: fixed({ type: 'crank', axis: 'z', stops: 4 }), 'padlock-dial': fixed({ type: 'crank', axis: 'x', stops: 10 }),
   digicode: fixed({ type: 'terminal', prompt: 'Code ?', answers: ['1234'] }), keypad: fixed({ type: 'keypad', digits: 3 }),
   intercom: announcement, 'pa-horn': announcement, 'wall-speaker': announcement, 'ceiling-speaker': announcement,
