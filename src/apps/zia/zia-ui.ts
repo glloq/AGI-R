@@ -29,6 +29,8 @@ export interface ZiaUiOptions {
   type?(text: string): void;
   /** A beep of ZIA; `from`: the speaker it comes out of (its reach and the walls on the way count, SO-U7). */
   sound(event: 'zia-message' | 'zia-network', from?: string): void;
+  /** VOIX-1 (docs/109): says her words aloud in the voice of the AI that writes; `from` as for `sound`. */
+  speak?(post: ZiaPost, from?: string): void;
   expose(value: string): void;
   /** Asks for a frame (a click changed what shows). */
   wake(): void;
@@ -340,6 +342,7 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
     }
     bubbles.append(node);
     options.sound('zia-message', speaker.id);
+    options.speak?.(post, speaker.id);
     const [x, y, z] = speaker.position;
     floating.push({ post, node, at: [x, y + Math.max(0.25, speaker.size[1] / 2 + 0.15), z], until: world.seconds + readSeconds(text, false) });
   }
@@ -399,6 +402,7 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
           if (post.via === 'speaker') addBubble(post);
           else {
             options.sound('zia-message');
+            options.speak?.(post);
             if (phone.hidden) {
               unread++;
               notifying = { post, until: world.seconds + readSeconds(ziaText(post), !!post.choices) };
