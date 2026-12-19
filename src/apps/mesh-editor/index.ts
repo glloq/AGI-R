@@ -8,6 +8,8 @@ import type { MeshDraft } from '../../loading/mesh-asset-store';
 import type { MeshAsset } from '../../content/mesh-asset';
 import type { Entity } from '../../content/room';
 import { kitAssetFor } from '../../content/asset-kit';
+import { kitGameSetup } from '../../content/pieces';
+import { modelRoles, type ModelRole } from '../../content/model-manifest';
 import { kitAssets } from '../../content/kit-catalog';
 import { button, h } from '../terminal-editor/dom';
 import { mountInspector } from './inspector';
@@ -884,7 +886,10 @@ export function mountMeshEditor(lab: MeshEditorHost) {
       const made = editableFromKit(kit, entity.color);
       return opened(undefined, () => {
         model.create(`${kitAssets[kit].label} (copie)`);
-        model.addKit(made.mesh, made.label, made.indicator);
+        // En jeu starts from the object as the level has it: solid or not, its collision boxes.
+        const kitGame = kitGameSetup(kit);
+        const role = (modelRoles as readonly string[]).includes(entity.mechanism?.type ?? '') ? entity.mechanism!.type as ModelRole : kitGame.role;
+        model.addKit(made.mesh, made.label, made.indicator, { solid: entity.solid === true, role, size: entity.size, ...(entity.colliders ? { colliders: entity.colliders } : {}) });
         return `Copie éditable de « ${kitAssets[kit].label} », le modèle de « ${name} ». Modifiez-la, puis « Publier » : « ${name} » prendra le nouveau modèle.${forWhom}`;
       });
     });

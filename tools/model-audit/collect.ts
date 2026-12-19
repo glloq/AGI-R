@@ -10,6 +10,7 @@ import { campaignRooms } from '../../src/content/campaign';
 import { type Mechanism } from '../../src/content/room';
 import { roomSchema } from '../../src/content/room-migrations';
 import { buildKitAsset, KIT_TRIANGLE_BUDGET, kitSoups } from '../../src/rendering/kit/build';
+import { loadAllKitAssets } from '../../src/rendering/kit/decor-lots';
 import { Mesher } from '../../src/rendering/kit/mesher';
 import { LOWPOLY_ROBOT_BUDGET, LowPolyRobot } from '../../src/rendering/robot-lowpoly';
 import { audit, type Audit, type Soup, type V3 } from './geometry';
@@ -141,6 +142,8 @@ function lowPolyRobot(): ModelRecord {
 
 export async function collect() {
   instrument();
+  // Decor lots load on demand: without them every decor object is audited as its 12-triangle box.
+  await loadAllKitAssets();
   const { counts, rooms } = await usage();
   const models = [...kitModels(counts), lowPolyRobot()];
   return { rooms, models };

@@ -13,6 +13,7 @@ import { panelFor } from '../../content/mesh-asset-pictures';
 import { movingSections } from '../../content/moving-catalog';
 import { prefabLibrary } from '../../content/prefabs';
 import { dressings } from '../../content/dressed-prefabs';
+import { kitGameSetup } from '../../content/pieces';
 import { assetKind } from './kind';
 import type { MeshAsset } from '../../content/mesh-asset';
 
@@ -243,7 +244,7 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
       const [{ editableFromKit }, { loadKitAssets }] = await Promise.all([import('../../rendering/mesh-asset/kit-source'), import('../../rendering/kit/decor-lots')]);
       await loadKitAssets([id]);
       const made = editableFromKit(id, hex(model.color));
-      model.addKit(made.mesh, made.label, made.indicator);
+      model.addKit(made.mesh, made.label, made.indicator, kitGameSetup(id));
     } catch (error) {
       actions.status(describeError(error));
     }

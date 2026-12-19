@@ -1,6 +1,7 @@
 import type { Entity, Room } from './room';
 import type { VariantId } from './sound-cues';
 import type { PhysicsMaterialId } from './physics-materials';
+import { kitFinish, type KitAssetId, type KitFinish } from './asset-kit';
 import { floorPreset, presetMaterial, ROLL_SOUNDS, type RollSound } from './surface-presets';
 
 /**
@@ -26,13 +27,17 @@ const PHYSICS_FAMILY: Readonly<Record<PhysicsMaterialId, SoundFamily>> = {
   ice: 'tile', plastic: 'rubber', gravel: 'concrete', custom: 'concrete',
 };
 
+/** The physical material a kit model's finish stands for (ASSETS-2, docs/116): painted or bare metal, wood-like matte, plastic gloss. */
+const FINISH_PHYSICS: Readonly<Record<KitFinish, PhysicsMaterialId>> = { metal: 'metal', paint: 'metal', matte: 'wood', gloss: 'plastic' };
+
 /**
  * The family of an object: the material of its faces (what it looks like it is made of), else
- * its physical material, else concrete. A wall, a crate, a ramp, a floor: the same rule.
+ * its physical material, else the finish of its kit model (a wardrobe knocks like wood, a washing
+ * machine like plastic: ASSETS-2), else concrete. A wall, a crate, a ramp, a floor: the same rule.
  */
-export function entityFamily(entity: Pick<Entity, 'physics' | 'surface'> | undefined): SoundFamily {
+export function entityFamily(entity: Pick<Entity, 'physics' | 'surface' | 'model'> | undefined): SoundFamily {
   if (entity?.surface?.material) return surfaceFamily(entity.surface.material);
-  const physics = entity?.physics?.material;
+  const physics = entity?.physics?.material ?? (entity?.model ? FINISH_PHYSICS[kitFinish(entity.model as KitAssetId)] : undefined);
   return physics ? PHYSICS_FAMILY[physics] : 'concrete';
 }
 
