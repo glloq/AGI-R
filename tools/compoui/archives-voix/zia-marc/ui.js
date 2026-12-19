@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 const text=$('text'),phones=$('phones'),audio=$('audio'),speed=$('speed'),status=$('status');
 const dictionary=Object.assign(Object.create(null),{
  as:'a',a:'a',ai:'e',ont:'on',avons:'a v on',allez:'a l e',allons:'a l on',ils:'i l',en:'an',y:'i',alarme:'a l a r m',amis:'a m i',ami:'a m i',arrivent:'a r i v',entendu:'an t an d u',entendez:'an t an d e',
- attendez:'a t an d e',allumée:'a l u m e',doucement:'d ou s schwa m an',derrière:'d ai r j ai r',appuie:'a p hui i',rien:'r j in',encore:'an k or r',avez:'a v e',compris:'k on p r i',maintenant:'m in t n an',attends:'a t an',fou:'f ou',prêt:'p r ai',prête:'p r ai t',
+ attendez:'a t an d e',allumée:'a l u m e',arrive:'a r i v',doucement:'d ou s schwa m an',derrière:'d ai r j ai r',appuie:'a p hui i',rien:'r j in',encore:'an k or r',avez:'a v e',compris:'k on p r i',maintenant:'m in t n an',attends:'a t an',fou:'f ou',prêt:'p r ai',prête:'p r ai t',
  le:'l schwa',la:'l a',les:'l e',un:'un',une:'u n',des:'d e',du:'d u',de:'d schwa',ce:'s schwa',cette:'s ai t',ces:'s e',mes:'m e',tes:'t e',ses:'s e',nos:'n o',vos:'v o',leurs:'l oeu r',
  et:'e',moteurs:'m or t oeu r',est:'ai',sont:'s on',il:'i l',elle:'ai l',ils:'i l',elles:'ai l',je:'zh schwa',tu:'t u',on:'on',nous:'n ou',vous:'v ou',
  me:'m schwa',te:'t schwa',se:'s schwa',pas:'p a',ne:'n schwa',non:'n on',oui:'w i',ça:'s a',va:'v a',fait:'f ai',fais:'f ai',
@@ -192,7 +192,7 @@ function render(tokens,mode=$('version').value,match=false){
   cursor-=ms(overlap);parts.push([cursor,buf]);cursor+=buf.length;last=t;
  }
  if(!tokens.some(t=>!gap(t)))throw Error('Écris du texte ou saisis au moins un phonème.');
- const pcm=natural?naturalPCM(tokens,features(),mode!=='natural',['spoken3','spoken4','spokenFr','spokenFit','spokenMarc','ziaVoices'].includes(mode),['spoken4','spokenFr','spokenFit','spokenMarc','ziaVoices'].includes(mode),['spokenFr','spokenFit','spokenMarc','ziaVoices'].includes(mode),['spokenFit','spokenMarc','ziaVoices'].includes(mode),(mode==='spokenMarc'||mode==='ziaVoices'),mode==='ziaVoices'?ziaVariant[voice.value]:null,mode==='ziaVoices'&&$('cleanR').checked):new Float32Array(cursor+ms(30/rate));
+ const pcm=natural?naturalPCM(tokens,features(),mode!=='natural',['spoken3','spoken4','spokenFr','spokenFit','spokenMarc','ziaVoices'].includes(mode),['spoken4','spokenFr','spokenFit','spokenMarc','ziaVoices'].includes(mode),['spokenFr','spokenFit','spokenMarc','ziaVoices'].includes(mode),['spokenFit','spokenMarc','ziaVoices'].includes(mode),(mode==='spokenMarc'||mode==='ziaVoices'),mode==='ziaVoices'?ziaVariant[voice.value]:null,mode==='ziaVoices'&&$('cleanR').checked,mode==='ziaVoices'&&$('lessRadio').checked):new Float32Array(cursor+ms(30/rate));
  for(const [at,x] of parts)for(let i=0;i<x.length;i++)pcm[at+i]+=x[i];
  const data=new ArrayBuffer(44+pcm.length*2), dv=new DataView(data);
  function ascii(k,s){for(let i=0;i<s.length;i++)dv.setUint8(k+i,s.charCodeAt(i));}
@@ -248,7 +248,7 @@ $('stop').onclick=()=>{audio.pause();audio.currentTime=0;};
 audio.onplay=()=>{$('stop').disabled=false;};
 audio.onpause=audio.onended=()=>{$('stop').disabled=true;};
 audio.onloadedmetadata=playSpeed;
-function stale(){$('cleanR').disabled=$('version').value!=='ziaVoices';audio.pause();audio.hidden=true;labels();invalidateTimes();setStatus('Réglage prêt. Clique sur Écouter.');}
+function stale(){$('lessRadio').disabled=$('cleanR').disabled=$('version').value!=='ziaVoices';audio.pause();audio.hidden=true;labels();invalidateTimes();setStatus('Réglage prêt. Clique sur Écouter.');}
 $('version').onchange=()=>{
  drafts.set(activeMode+':'+activeVoice,uiDraft());activeMode=$('version').value;
  preset();if(drafts.has(activeMode+':'+activeVoice))applyDraft(drafts.get(activeMode+':'+activeVoice));
@@ -264,7 +264,7 @@ voice.onchange=()=>{
 };
 $('voiceReset').onclick=()=>{preset();stale();};
 for(const b of document.querySelectorAll('[data-voice]'))b.onclick=()=>{if(voice.value!==b.dataset.voice){voice.value=b.dataset.voice;voice.onchange();}};
-$('cleanR').onchange=stale;
+$('lessRadio').onchange=$('cleanR').onchange=stale;
 sharedRate.onclick=()=>{
  const locked=!lockRate();
  sharedRate.setAttribute('aria-pressed',String(locked));

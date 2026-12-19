@@ -56,7 +56,7 @@ function metropolitanTokens(tokens){return tokens.map(metropolitanPhone);}
 function frenchTarget(p){
  return (metropolitanTargets[p]??resonances[p]??natSon[p]??[380,1340,2460]);
 }
-function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit=false,marc=false,zia=null,cleanR=false){
+function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit=false,marc=false,zia=null,cleanR=false,lessRadio=false){
  if(fr)tokens=metropolitanTokens(tokens);
  const items=v2?spokenPlan(tokens,settings,v4):natPlan(tokens,settings);
  const total=items.reduce((n,x)=>n+x.count,0);
@@ -64,6 +64,10 @@ function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit
  const rng=seededRandom(3219);
  // Pitch is never reset at a phoneme boundary; only the articulation changes.
  let phase=0,dc=0,noisePrev=0,voiced=0,noiseGain=0,pitch=0,off=0,elapsed=0;
+ // The tilt only touches the voiced carrier; consonant bursts bypass both poles.
+ const radioLoCoeff=1-Math.exp(-2*Math.PI*650/ZZFX_RATE);
+ const radioMidCoeff=1-Math.exp(-2*Math.PI*2750/ZZFX_RATE);
+ let radioLo=0,radioMid=0;
  let noiseLow=0,voicePrev=0,colouring=0,lip=0,marcLo=0,marcMid=0;
  const banks=[105,145,220,105,1250,180,1580].map(bw=>({r:Math.exp(-Math.PI*bw/ZZFX_RATE),y1:0,y2:0,a:0,x1:0,x2:0}));
  function tick(k,x){
@@ -77,7 +81,7 @@ function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit
  const colour=Math.max(.82,Math.min(1.16,Math.pow(settings.profiles.tone*settings.tone,.36)));
  for(const it of items){
   if(it.silence){off+=it.count;elapsed=0;voiced=0;noiseGain=0;dc=0;noiseLow=0;voicePrev=0;
-   for(const b of banks)b.y1=b.y2=b.x1=b.x2=0;lip=0;marcLo=marcMid=0;
+   for(const b of banks)b.y1=b.y2=b.x1=b.x2=0;lip=0;marcLo=marcMid=radioLo=radioMid=0;
    continue;
   }
   const {p,pre,post,count}=it;
@@ -93,6 +97,8 @@ function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit
   const rAir=softenR?(frSilentNeighbour?.55:.32):1;
   const stop=stops.has(p), fric=frication[p], glide=natGlide.has(p), nasal=natNasal.has(p);
   const quiet=natWeak.has(p);
+  const radioMix=lessRadio?(it.vowel?1:quiet||glide?.62:frR?.83:0):0;
+  if(!radioMix)radioLo=radioMid=0;
   const pitchAmp=Math.min(1.65,Math.max(0,settings.melody*(zia?.melody??1)));
   let f1=0,f2=0,f3=0;
   for(let i=0;i<count;i++){
@@ -159,7 +165,12 @@ function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit
     const edgeVoice=natVoicedFric.has(p)?.73:1;
     const balanced=edgeVoice*(oral+n*bass*.65+signal*.002-anti*.12*colouring);
     lip+=.099*(balanced-lip);
-    const oralOut=balanced-.95*lip;
+    let oralOut=balanced-.95*lip;
+    if(radioMix){
+     radioLo+=radioLoCoeff*(oralOut-radioLo);radioMid+=radioMidCoeff*(oralOut-radioMid);
+     const edge=natSmooth(Math.min(i,count-i-1)/ms(4));
+     oralOut+=edge*radioMix*(.38*radioLo-.49*(radioMid-radioLo));
+    }
     const fricLevel=p==='ch'||p==='s'?.42:p==='f'?.29:natVoicedFric.has(p)?.205:.24;
     let colored=oralOut+(breath*(stop?.48:fricLevel)+noiseLow*noiseGain*(stop||fric?0:.027))*consonantStrength;
     if(marc){

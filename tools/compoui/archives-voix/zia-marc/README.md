@@ -38,3 +38,8 @@ sont amorties sur 7 ms ; aucun changement de durée ni de réglage des deux tém
 friction du R français : plus d'atténuation entre voyelles, moins près d'une consonne
 sourde. Le voisement et les durées sont inchangés. Décocher restitue la version
 précédente. Les modes historiques ne sont pas modifiés.
+
+**Timbre moins radio** rééquilibre le bas et le médium de la composante voisée avec deux
+filtres simples. Le bruit des fricatives et les attaques ne passent pas dans ces filtres.
+Le contrôle est indépendant de **R plus doux** et peut être coupé pour une comparaison
+à niveau et débit identiques. Les exemples principaux sont des phrases courtes du jeu.

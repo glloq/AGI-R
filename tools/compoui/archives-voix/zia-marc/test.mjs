@@ -27,16 +27,21 @@ try{
  await page.locator('#sharedRate').click();
  assert.equal(await page.locator('#speed').isDisabled(),false);
  assert.equal(await page.evaluate(()=>features().rate),1.15);
+ const chips=await page.locator('.example').allTextContents();
+ assert.ok(chips.length>=6&&chips.every(s=>s.split(' ').length>=3&&/[.!?]$/.test(s)));
+ await page.locator('.example').first().click();
+ assert.equal(await page.locator('#text').inputValue(),chips[0]);
+ assert.equal(await page.locator('#lessRadio').isChecked(),true);
  const results=await page.evaluate(async(audioFiles)=>{
   const must=(cond,msg)=>{if(!cond)throw Error(msg);};
   const signature=async r=>Array.from(new Uint8Array(await r.blob.arrayBuffer()),x=>String.fromCharCode(x)).join('');
   const sentence='Bonjour. Vous avez entendu l’alarme ?';
   const tokens=transcribe(sentence).tokens;
-  const samples=[], variants=[], noise=[], rNoise=[];
+  const samples=[], variants=[], noise=[], rNoise=[], radioRatio=[];
   const controls=['zia','ronds','points1','points2','smiley'];
   for(const id of controls){
    voice.value=id; preset();
-   $('cleanR').checked=false;
+   $('cleanR').checked=false;$('lessRadio').checked=false;
    const out=await signature(render(tokens,'ziaVoices',true));
    if(audioFiles){
     sharedRate.setAttribute('aria-pressed','true');
@@ -63,7 +68,7 @@ try{
     const ch=naturalPCM(['ch','ou'],settings,true,true,true,true,true,true,v),j=naturalPCM(['zh','ou'],settings,true,true,true,true,true,true,v);
     must(ch.some((x,i)=>x!==j[i]),'CH / J fusionnés : '+id);
    }
-   $("cleanR").checked=true;
+   $("cleanR").checked=true;$("lessRadio").checked=true;
    for(const rate of [50,100,250,500])for(const phone of Object.keys(recipes)){
     speed.value=rate;
     const c=render(['a',phone,'i'],'ziaVoices');must(c.seconds>0&&c.blob.size>44,'Rendu invalide : '+[id,rate,phone]);
@@ -90,21 +95,36 @@ try{
     rNoise.push(ratio);
    }
   }
-  $('cleanR').checked=true;
   const rDemos=[];
-  if(audioFiles)for(const [id,line] of [['zia','Le robot arrive.'],['points2','Prends la clé.'],['smiley','Ouvre la porte.']]){
-   voice.value=id; preset();speed.value=100;
-   const tokens=transcribe(line).tokens;
-   let time=null;
-   for(const clean of [false,true]){
-    $('cleanR').checked=clean;const result=render(tokens,'ziaVoices',true);
-    if(time!==null)must(time===result.seconds,'R duration changed');
-    time=result.seconds;rDemos.push(btoa(await signature(result)));
+  for(const [id,line] of [['zia','Le robot arrive.'],['points2','Ouvre la porte rouge.'],['smiley','Tourne à droite.']]){
+   voice.value=id; preset();speed.value=100;$('cleanR').checked=true;
+   const tokens=transcribe(line).tokens,v=ziaVariant[id]??null,o=features();
+   const synth=(t,soft)=>naturalPCM(t,o,true,true,true,true,true,true,v,true,soft);
+   const before=synth(tokens,false),after=synth(tokens,true);
+   const stop=['p','t','k','f','s','ch'];
+   const protectedBefore=synth(stop,false), protectedAfter=synth(stop,true);
+   must(protectedBefore.every((x,i)=>x===protectedAfter[i]),'Attacks or fricatives altered');
+   must(before.length===after.length&&before.some((x,i)=>x!==after[i]),'Timbre not applied or rhythm changed');
+   const energy=input=>{
+    let lo=0,mid=0,a=0,b=0;
+    for(const x of input){
+     lo+=(1-Math.exp(-2*Math.PI*650/ZZFX_RATE))*(x-lo);
+     mid+=(1-Math.exp(-2*Math.PI*2750/ZZFX_RATE))*(x-mid);
+     a+=lo*lo;b+=(mid-lo)**2;
+    }
+    return b/a;
+   };
+   const db=10*Math.log10(energy(after)/energy(before));
+   must(db<-.3&&db> -5,'Mid/bass balance out of bounds: '+db);
+   radioRatio.push([id,db]);
+   if(audioFiles)for(const clean of [false,true]){
+    $('lessRadio').checked=clean;const result=render(tokens,'ziaVoices',true);
+    rDemos.push(btoa(await signature(result)));
    }
   }
   must(variants.every((v,i)=>variants.slice(i+1).every(u=>v.some((x,j)=>x!==u[j]))),'Variantes identiques à hauteur égale');
   const wave=ziaExcitationTable();must(wave.length===129&&wave[0]===wave.at(-1)&&Math.max(...wave)>.8,'Table ZzFX non valable');
-  return {checks:5*4*36,noise,samples,rNoise,rDemos};
+  return {checks:5*4*36,noise,samples,rNoise,rDemos,radioRatio};
  },!!samplesDir);
  if(samplesDir)results.samples.forEach((s,i)=>writeFileSync(join(samplesDir,i+'.wav'),Buffer.from(s,'base64')));
  if(samplesDir)results.rDemos.forEach((s,i)=>writeFileSync(join(samplesDir,'r'+i+'.wav'),Buffer.from(s,'base64')));
