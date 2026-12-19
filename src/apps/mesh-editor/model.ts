@@ -3,10 +3,10 @@ import {
   ASSET_CLIP_KEYS, ASSET_CLIP_LIMIT, ASSET_PART_LIMIT, assetFamilies, budgetAdvice, checkMeshAsset, keepClipParts, meshOf, migrateMeshAsset, newMeshAsset, summarize, subtree, worldMatrix, type AssetClip, type AssetMaterial, type AssetNode, type AssetPart, type AssetResolver, type MeshAsset,
   withoutNegativeZero,
 } from '../../content/mesh-asset';
-import { clipDuration, clipShares, modelledShare, pivotPoint, type PivotPreset } from '../../content/mesh-asset-parts';
+import { clipDuration, clipShares, modelledShare, partOfNode, pivotPoint, type PivotPreset } from '../../content/mesh-asset-parts';
 import {
   addMaterial, addMeshNode, applyTransform, arrayCircular, arrayLinear, dropToGround, duplicateNodes, editMesh, groupNodes, makeIndependent, materialUses,
-  booleanNodes, mergeNodes, mirrorNode, nodesBounds, originToBase, removeMaterial, removeNodes, reparent, rotateNodes, scaleNodes, separateFaces, setProtected, shareMaterials,
+  attachTo, booleanNodes, mergeNodes, mirrorNode, nodesBounds, originToBase, removeMaterial, removeNodes, reparent, rotateNodes, scaleNodes, separateFaces, setProtected, shareMaterials,
   colliderAround, setColliders, setPivot, toNodeSpace, ungroup, updateMaterial, updateNode, worldAxesOf,
 } from '../../content/mesh-asset-edit';
 import { manifestColliders } from '../../content/mesh-asset-colliders';
@@ -742,6 +742,40 @@ export class MeshEditorModel {
       if (parent && this.node(parent)?.kind !== 'group') throw new Error('Seul un groupe peut contenir des éléments.');
       return reparent(asset, id, parent, true);
     });
+  }
+
+  /**
+   * Attaches an element to another (undefined: the fixed body), keeping where it is: it follows
+   * every move of the other (lot AR-6). Any element can carry one: a mesh gets a joint around it.
+   */
+  attach(id: string | undefined, target: string | undefined) {
+    const node = this.node(id);
+    if (!node) return this.report('Choisissez d’abord l’élément à accrocher.');
+    const other = target === undefined ? undefined : this.node(target);
+    return this.apply('Accrocher', asset => {
+      const made = attachTo(asset, node.id, target);
+      return { asset: made.asset, message: other ? `« ${node.label} » suit maintenant « ${other.label} » dans ses mouvements.` : `« ${node.label} » est fixé au corps de l’asset.` };
+    });
+  }
+
+  /**
+   * In Mouvement, what a click in the view chooses (lot AR-6): the joint the element moves with
+   * (its moving part's element, the arm for a bolt on the arm), else the element itself.
+   */
+  jointOf(id: string) {
+    return partOfNode(this.asset, id)?.node ?? id;
+  }
+
+  /** Puts the active element's pivot on a point of the asset (world), without moving it (« Pivot » tool, click). */
+  pivotAt(point: Vec3) {
+    const refusal = this.pivotRefusal();
+    if (refusal) { this.report(refusal); return false; }
+    const id = this.selection.active!;
+    const at = point.map(value => Math.round(value * 1000) / 1000) as Vec3;
+    return this.apply('Placer le pivot', asset => ({
+      asset: setPivot(asset, id, transformPoint(invert(worldMatrix(asset, id)), at)),
+      message: `Pivot placé en ${at.map(value => value.toFixed(3).replace('.', ',')).join(' · ')} : la pièce tourne autour de ce point.`,
+    }));
   }
 
   merge() {
@@ -2421,6 +2455,13 @@ export class MeshEditorModel {
     if (refusal) { this.report(refusal); return false; }
     const id = this.selection.active!;
     return this.apply('Déplacer le pivot', asset => setPivot(asset, id, toNodeSpace(asset, id, delta)), key);
+  }
+
+  /** Every part back to its modelled pose in the view (« Tout au repos »); never saved. */
+  restAll() {
+    this.clipShown = undefined;
+    this.preview.clear();
+    this.emit('preview');
   }
 
   /** Shows a part at a share of its travel (0: rest) in the view. Never saved, never in the history. */

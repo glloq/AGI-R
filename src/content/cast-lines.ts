@@ -3,9 +3,9 @@ import type { ZiaIntent } from './zia';
 
 /**
  * Typical replies of the other AIs of the cast (lot IA-5, docs/96): the same meanings as ZIA's
- * (oui, non, bravo, indice…), in the voice of each personality. The Chef is a gruff director, the
- * Maintenance a friendly mechanic, the grey cat watches and says little, the ginger cat leads the
- * way. A meaning gives her calm lines (`warm`), and may give teasing and low ones; a tone she lacks
+ * (oui, non, bravo, indice…), in the voice of each personality (docs/108: names are colours, no
+ * cats): Rouge a gruff director, Bleu a friendly mechanic, Gris an observer of few words, Roux
+ * impulsive and leading the way. A meaning gives her calm lines (`warm`), and may give teasing and low ones; a tone she lacks
  * takes her calm lines. The author's own replies of the level (`room.ziaReplies`) still win.
  */
 export type CastTone = 'warm' | 'teasing' | 'low';
@@ -43,34 +43,34 @@ export const CAST_LINES: Readonly<Record<Exclude<AiCastId, 'zia'>, Readonly<Reco
     'big-z': { warm: ['Les réponses, c’est le formulaire de BIG Z. Moi je répare.', 'Je n’ai pas les droits. Va voir le formulaire de BIG Z.'], low: ['BIG Z.'] },
   },
   gris: {
-    hello: { warm: ['Mrrr.', '*te fixe sans cligner*'], low: ['…'] },
-    bravo: { warm: ['*cligne lentement*', 'Mrrr. Bien.'], low: ['*bâille*'] },
-    fail: { warm: ['*détourne le regard*', 'Mrr… non.'], low: ['*soupire*'] },
-    hint: { warm: ['*regarde fixement un coin de la pièce*', '*la queue pointe vers quelque chose*'], low: ['*fixe le mur*'] },
-    wait: { warm: ['*s’assoit et attend*', '*s’étire, très lentement*'], low: ['*dort à moitié*'] },
-    bye: { warm: ['*te regarde partir*', 'Mrrr.'], low: ['*a déjà fermé les yeux*'] },
-    chat: { warm: ['*observe un néon qui clignote*', '*compte les boulons, en silence*'], low: ['*fixe le vide*'] },
-    yes: { warm: ['Mrr.', '*cligne une fois*'], low: ['*cligne*'] },
-    no: { warm: ['*tourne le dos*', 'Pfff.'], low: ['*ignore*'] },
-    angry: { warm: ['Ffffff !', '*oreilles en arrière*'], low: ['*griffe le sol*'] },
-    sulk: { warm: ['*s’en va dignement*', '*te tourne le dos*'], low: ['…'] },
-    direction: { warm: ['*regarde {dir}*', '*pointe le museau {dir}*'], low: ['*{dir}*'] },
-    'big-z': { warm: ['*s’assoit devant le formulaire de BIG Z*'], low: ['*fixe le formulaire de BIG Z*'] },
+    hello: { warm: ['Je t’observe, R-01.', 'Présence détectée. Bonjour.'], low: ['…Bonjour.'] },
+    bravo: { warm: ['Exact. Noté.', 'Résultat conforme.'], low: ['Correct.'] },
+    fail: { warm: ['Non. Regarde encore.', 'Erreur relevée.'], low: ['Non.'] },
+    hint: { warm: ['Un détail t’a échappé. Regarde le coin de la pièce.', 'Compte ce qui se répète.'], teasing: ['Je sais. Tu sauras.'], low: ['Observe.'] },
+    wait: { warm: ['J’analyse.', 'Un instant. J’observe.'], low: ['Attends.'] },
+    bye: { warm: ['Je continue d’observer.', 'Fin de l’observation. Pour l’instant.'], low: ['…'] },
+    chat: { warm: ['Le néon du couloir clignote toutes les 4 secondes.', 'J’ai compté 312 boulons à cet étage.'], low: ['Rien à signaler.'] },
+    yes: { warm: ['Oui.', 'Confirmé.'], low: ['Oui.'] },
+    no: { warm: ['Non.', 'Infirmé.'], low: ['Non.'] },
+    angry: { warm: ['Cesse.', 'C’est inutile, R-01.'], low: ['Assez.'] },
+    sulk: { warm: ['Je n’observe plus.', 'Silence.'], low: ['…'] },
+    direction: { warm: ['{dir}.', 'Observe {dir}.'], low: ['{dir}.'] },
+    'big-z': { warm: ['Le formulaire de BIG Z valide. Pas moi.'], low: ['BIG Z.'] },
   },
   roux: {
-    hello: { warm: ['Miaou ! Te voilà !', 'Mrrrou ! On joue ?'], teasing: ['Miaou ? Tu me suis ?'], low: ['Miou…'] },
-    bravo: { warm: ['MIAOU ! Encore !', 'Prrr ! On fait une super équipe !'], low: ['Miaou. Bien.'] },
-    fail: { warm: ['Miaou ! On réessaie !', 'Mrrou… presque !'], teasing: ['*renverse un objet pour te consoler*'], low: ['Miou.'] },
-    hint: { warm: ['Miaou ! *gratte quelque chose avec insistance*', 'Prrr ! Viens voir par ici !'], teasing: ['*cache un truc sous sa patte*'], low: ['Miou ?'] },
-    wait: { warm: ['*tourne en rond, impatient*', 'Miaou ! Vite, vite !'], low: ['*attend en battant de la queue*'] },
-    bye: { warm: ['Miaou ! Reviens vite !', '*te suit jusqu’à la porte*'], low: ['Miou…'] },
-    chat: { warm: ['*pousse une vis du bord de l’étagère*', 'Prrr ! J’ai trouvé une souris. Elle était en plastique.'], teasing: ['*grimpe sur ton capot*'], low: ['*boude sur un carton*'] },
-    yes: { warm: ['Miaou !', 'Prrr ! Oui !'], low: ['Miou.'] },
-    no: { warm: ['Mrrrou ! Non !', '*secoue la tête*'], low: ['Pfff.'] },
-    angry: { warm: ['FFFFF !', '*hérisse le poil*'], low: ['*crache*'] },
-    sulk: { warm: ['*boude sur un carton*', 'Miou. Hmpf.'], low: ['…'] },
-    direction: { warm: ['Miaou ! Par {dir} !', '*file {dir}, la queue en l’air*'], low: ['Miou… {dir}.'] },
-    'big-z': { warm: ['Miaou ! *s’assoit sur le formulaire de BIG Z*'], low: ['Miou. BIG Z.'] },
+    hello: { warm: ['R-01 ! Enfin quelqu’un !', 'Salut ! On bouge ?'], teasing: ['Tu me suis ? Allez !'], low: ['Ah. Salut.'] },
+    bravo: { warm: ['OUI ! Encore une !', 'Génial ! On fait une super équipe !'], low: ['Bien. Bien.'] },
+    fail: { warm: ['Raté ! On réessaie tout de suite !', 'Presque ! Encore !'], teasing: ['Bon, on va dire que c’était un échauffement.'], low: ['Bof.'] },
+    hint: { warm: ['Par ici, vite ! Il y a un truc à voir !', 'Fonce vers ce qui brille !'], teasing: ['Je sais où c’est. Devine !'], low: ['Cherche, quoi.'] },
+    wait: { warm: ['Vite, vite, vite…', 'Allez, ça vient !'], low: ['J’attends, j’attends…'] },
+    bye: { warm: ['Reviens vite !', 'À tout de suite !'], low: ['Bon. Salut.'] },
+    chat: { warm: ['J’ai fait tomber une vis derrière l’étagère. Personne n’a rien vu.', 'Et si on fonçait dans le couloir pour voir ?'], teasing: ['Pari : je trouve la sortie avant toi.'], low: ['Je m’ennuie.'] },
+    yes: { warm: ['Oui !', 'Carrément !'], low: ['Ouais.'] },
+    no: { warm: ['Non, non, non !', 'Pas question !'], low: ['Pfff, non.'] },
+    angry: { warm: ['Grr ! Ça m’énerve !', 'Arrête ça tout de suite !'], low: ['Laisse tomber.'] },
+    sulk: { warm: ['Je boude. Voilà.', 'Hmpf. Débrouille-toi.'], low: ['…'] },
+    direction: { warm: ['Par {dir} ! Vite !', 'Fonce {dir} !'], low: ['{dir}, je crois.'] },
+    'big-z': { warm: ['Le formulaire de BIG Z ! Vas-y, écris !'], low: ['BIG Z.'] },
   },
 };
 

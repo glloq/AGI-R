@@ -5,8 +5,8 @@ import { direct } from './complexe-kit';
 
 test('DG-2 : un nouveau dialogue est valide, ajouté au niveau, et ses nœuds s’ajoutent après une sortie', () => {
   const room = direct();
-  const made = newDialogue(room, 'Le Chef râle', 'noir');
-  expect(made).toMatchObject({ id: 'le-chef-rale', who: 'noir' });
+  const made = newDialogue(room, 'Rouge râle', 'noir');
+  expect(made).toMatchObject({ id: 'rouge-rale', who: 'noir' });
   expect(dialogueSchema.safeParse(made).success).toBe(true);
   // After « message → fin »: the choice takes the place, and leads to « fin ».
   const added = addNode(made, 'choice', { node: 'message', key: 'next' })!;
@@ -21,7 +21,7 @@ test('DG-2 : un nouveau dialogue est valide, ajouté au niveau, et ses nœuds s�
   expect(places.get(added.id)![0]).toBeGreaterThan(places.get('message')![0]);
   expect(addNode(made, 'start')).toBeUndefined();
   const next = withDialogue(room, added.dialogue)!;
-  expect(next.dialogues?.map(item => item.id)).toContain('le-chef-rale');
+  expect(next.dialogues?.map(item => item.id)).toContain('rouge-rale');
 });
 
 test('DG-2 : relier, détacher, envoyer, déplacer, renommer, retirer', () => {

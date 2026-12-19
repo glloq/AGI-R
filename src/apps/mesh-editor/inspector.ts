@@ -765,10 +765,11 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
     tryout.oninput = () => { stopMotion(); heading.delete(part.id); model.setPreview(part.id, Number(tryout.value)); reading.textContent = amountText(Number(tryout.value)); };
     const carrier = node?.parent !== undefined ? partOfNode(model.asset, node.parent) : undefined;
     const inside = new Set(subtree(model.asset, part.node));
-    const carriers = model.asset.config.parts.filter(other => other.id !== part.id && !inside.has(other.node) && model.node(other.node)?.kind === 'group');
+    // Any other part can carry it (lot AR-6): a mesh first gets a joint around it.
+    const carriers = model.asset.config.parts.filter(other => other.id !== part.id && !inside.has(other.node));
     const hung = choice([['', 'Le corps (fixe)'], ...carriers.map(other => [other.id, `${other.id} · ${model.node(other.node)?.label ?? ''}`] as Pair)], carrier?.id ?? '', value => {
       const target = model.asset.config.parts.find(other => other.id === value);
-      model.parent(part.node, target?.node);
+      model.attach(part.node, target?.node);
     }, 'Accrochée à : la pièce qui la porte, elle suit ses mouvements (un avant-bras suit le bras)');
     hung.dataset.meshField = field('carrier');
     const limits = part.kind === 'turn' ? { step: 5, min: -3600, max: 3600 } : { step: 0.05, min: -10, max: 10 };
