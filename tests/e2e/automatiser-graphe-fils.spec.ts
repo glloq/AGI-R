@@ -2,6 +2,7 @@
 // un fil « tant que » (câblage) ou une réaction « quand », dont la fiche s'ouvre à droite.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fixtureRoom, openTestRoom, selectEntity } from './helpers';
+import { hooks } from './ui';
 
 async function pull(page: Page, from: Locator, to: Locator) {
   const a = (await from.locator('[data-graph-port]').boundingBox())!;
@@ -161,7 +162,7 @@ test('l’atelier s’ouvre sur le Graphe ; Réactions et Câblage n’ont plus 
   await expect(page.locator('[data-logic-graph]')).toBeVisible();
   await expect(page.locator('[data-auto-view="reactions"]')).toBeHidden();
   await expect(page.locator('[data-auto-view="wiring"]')).toBeHidden();
-  await expect(page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Orchestrer' })).toBeVisible();
+  await expect(page.locator(hooks.atelier.orchestrer)).toBeVisible();
 });
 
 test('graphe · montage : Maj+clic choisit plusieurs objets, Isoler, puis Dupliquer avec leurs fils (AUTO-4e.6)', async ({ page }) => {

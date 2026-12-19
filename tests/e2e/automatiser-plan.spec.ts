@@ -3,6 +3,7 @@
 // clic sur le plan choisit l'objet et son nœud. La vue 3D revient au test et par le bouton.
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, openTestRoom, switchMode } from './helpers';
+import { hooks } from './ui';
 
 test('Orchestrer sur le plan 2D : objets reliés, fils, clic qui choisit, vue 3D prêtée', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -12,7 +13,7 @@ test('Orchestrer sur le plan 2D : objets reliés, fils, clic qui choisit, vue 3D
   await expect(view).toHaveAttribute('data-robot-position', /,/);
   const shell = page.locator('.studio-shell');
   await switchMode(page);
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Orchestrer' }).click();
+  await page.locator(hooks.atelier.orchestrer).click();
   await expect(shell).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
 
   // The plan covers the view, the 3D view is lent (no frame while the plan is shown).
@@ -74,7 +75,7 @@ test('Orchestrer sur le plan 2D : objets reliés, fils, clic qui choisit, vue 3D
   await expect(view).toHaveAttribute('data-robot-position', /,/);
   await switchMode(page);
   await expect(plan).toBeVisible();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Construire' }).click();
+  await page.locator(hooks.atelier.construire).click();
   await expect(shell).not.toHaveAttribute('data-automate', /./);
   await expect(view).not.toHaveAttribute('data-lent', 'true');
 });

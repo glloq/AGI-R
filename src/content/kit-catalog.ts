@@ -510,6 +510,12 @@ const kitAssetLabels = {
   'uv-lamp': { label: 'Lampe UV murale', size: [0.5, 0.1, 0.1], category: 'mécanisme' },
   'wall-switch': { label: 'Interrupteur mural bas', size: [0.1, 0.14, 0.035], category: 'mécanisme' },
   'wall-button': { label: 'Bouton poussoir mural', size: [0.1, 0.1, 0.05], category: 'mécanisme' },
+  // Lot AC-8 (docs/93): one mechanism, three shapes of button; a toggle and a flat switch.
+  'button-square': { label: 'Bouton carré', size: [0.1, 0.1, 0.05], category: 'mécanisme' },
+  'button-triangle': { label: 'Bouton triangle', size: [0.1, 0.1, 0.05], category: 'mécanisme' },
+  'button-round': { label: 'Bouton rond', size: [0.1, 0.1, 0.05], category: 'mécanisme' },
+  'toggle-switch': { label: 'Interrupteur à bascule', size: [0.08, 0.12, 0.07], category: 'mécanisme' },
+  'flat-switch': { label: 'Interrupteur plat', size: [0.12, 0.12, 0.025], category: 'mécanisme' },
   'padlock-body': { label: 'Cadenas à molettes (corps)', size: [0.26, 0.26, 0.1], category: 'mécanisme' },
   'padlock-dial': { label: 'Molette chiffrée de cadenas', size: [0.065, 0.07, 0.07], category: 'mécanisme' },
   digicode: { label: 'Digicode à écran', size: [0.16, 0.24, 0.05], category: 'mécanisme' },

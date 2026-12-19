@@ -1,6 +1,7 @@
 // Optique photographique (docs/27) : disquettes photo, photo d'une projection.
 import { expect, test, type Page } from '@playwright/test';
 import { aim, approachPrompt, east, face, fixtureRoom, followSignals, openTestRoom, robotPosition, ROOM_SCHEMA_VERSION, selectEntity, signalState, stationFrame, turnSteps, west } from './helpers';
+import { hooks } from './ui';
 
 /** Heading from the robot towards a floor point. */
 async function headingTo(page: Page, x: number, z: number) {
@@ -116,7 +117,7 @@ test('disquette photo de la campagne : sa photo survit au rechargement du naviga
 test('Studio : une disquette photo reçoit une photo d’auteur et une protection en écriture', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/photo-floppy'));
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.locator(hooks.editer).click();
   await selectEntity(page, 'photo-floppy-1-blank');
   const panel = page.locator('[data-panel="right"]');
   await panel.getByLabel('Photo enregistrée').selectOption('img-moire-7-a');
@@ -125,9 +126,9 @@ test('Studio : une disquette photo reçoit une photo d’auteur et une protectio
   await panel.getByLabel('Code lu par un lecteur photo').press('Tab');
   await panel.getByLabel('Protégée en écriture').check();
   const pending = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Exporter', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Exporter la scène' });
-  await dialog.getByRole('button', { name: 'Exporter le niveau' }).click();
+  await page.locator(hooks.open.exporter).click();
+  const dialog = page.locator(hooks.dialog.exporter);
+  await dialog.locator(hooks.exportNiveau).click();
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   const { readFileSync } = await import('node:fs');
   const room = JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
@@ -186,7 +187,7 @@ test('photo et miroir : la photo réfléchie atteint le lecteur caché, deux mir
 test('Studio : un capteur de lumière propose « voit le projecteur du robot »', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/photo-double-mirror'));
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.locator(hooks.editer).click();
   await selectEntity(page, 'photo-double-mirror-1-sensor');
   const option = page.locator('[data-panel="right"] input[data-field="projector"]');
   await expect(option).toBeChecked();

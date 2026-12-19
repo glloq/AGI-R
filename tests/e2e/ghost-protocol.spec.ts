@@ -1,12 +1,13 @@
 // Ghost Protocol (docs/31-ghost-protocol.md) : anciens codes, archives statiques jamais chargées.
 import { expect, test, type Page } from '@playwright/test';
 import { fixtureRoom, openTestRoom } from './helpers';
+import { hooks } from './ui';
 
 async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Exporter', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Exporter la scène' });
-  await dialog.getByRole('button', { name: 'Exporter le niveau' }).click();
+  await page.locator(hooks.open.exporter).click();
+  const dialog = page.locator(hooks.dialog.exporter);
+  await dialog.locator(hooks.exportNiveau).click();
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   const { readFileSync } = await import('node:fs');
   return JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
@@ -46,9 +47,9 @@ test('Studio : Ghost Protocol se règle dans « Réglages niveau » et les ancie
   await openTestRoom(page, fixtureRoom('salles/archives'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('button', { name: 'Éditer' }).click();
-  await page.getByRole('button', { name: 'Réglages du niveau', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: /^Réglages du niveau/ });
+  await page.locator(hooks.editer).click();
+  await page.locator(hooks.open.reglagesNiveau).click();
+  const dialog = page.locator(hooks.dialog.reglagesNiveau);
   await dialog.getByRole('tab', { name: 'Ghost Protocol' }).click();
   const block = dialog.locator('[data-level-ghost]');
   await expect(block).toContainText('Terminaux configurés : Terminal du relais.');

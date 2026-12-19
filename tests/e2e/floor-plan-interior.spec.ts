@@ -1,13 +1,14 @@
 // Plan d'étage : murs intérieurs validés par Entrée, formes de pilier, chatière sur l'extérieur (ADR 0083).
 import { expect, test, type Page } from '@playwright/test';
 import { openTestRoom, selectEntity, shelllessRoom } from './helpers';
+import { hooks } from './ui';
 
 /** The room as it is, from « Exporter » in the header. */
 async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Exporter', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Exporter la scène' });
-  await dialog.getByRole('button', { name: 'Exporter le niveau' }).click();
+  await page.locator(hooks.open.exporter).click();
+  const dialog = page.locator(hooks.dialog.exporter);
+  await dialog.locator(hooks.exportNiveau).click();
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   const { readFileSync } = await import('node:fs');
   return JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
@@ -21,10 +22,10 @@ test('plan : un mur intérieur tracé dans une pièce et validé par Entrée, un
   await selectEntity(page, 'pillar');
   const view = page.locator('canvas[data-robot-model]');
   await expect(view).toHaveAttribute('data-edit-selection', 'pillar');
-  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  await page.locator(hooks.open.plan).click();
   // Note 20: the plan of an open level is looked at only; « Nouveau niveau depuis ce plan » edits it.
   await page.locator('[data-plan-fork]').click();
-  const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
+  const dialog = page.locator(hooks.dialog.plan);
   const plan = dialog.locator('canvas[data-plan-canvas]');
   await expect(plan).toHaveAttribute('data-plan-rooms', '1');
   // Every tool keeps the plan where it is: the hint stays on one line.
@@ -122,10 +123,10 @@ test('plan : un mur intérieur tracé dans une pièce et validé par Entrée, un
 test('plan : un mur tracé d’un mur à l’autre ferme un coin et crée une seconde pièce (PL-9)', async ({ page }) => {
   test.setTimeout(process.env.CI ? 120_000 : 45_000);
   await openTestRoom(page, shelllessRoom('salles/lampe'), { edit: true });
-  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  await page.locator(hooks.open.plan).click();
   // Note 20: the plan of an open level is looked at only; « Nouveau niveau depuis ce plan » edits it.
   await page.locator('[data-plan-fork]').click();
-  const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
+  const dialog = page.locator(hooks.dialog.plan);
   const plan = dialog.locator('canvas[data-plan-canvas]');
   await expect(plan).toHaveAttribute('data-plan-rooms', '1');
   await dialog.getByRole('button', { name: 'Murs', exact: true }).click();

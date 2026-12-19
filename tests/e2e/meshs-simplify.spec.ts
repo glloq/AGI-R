@@ -2,6 +2,7 @@
 // gardés et écart permis, une étape ; trop serré, rien n'est fait et c'est dit.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { showMeshControl } from './helpers';
+import { hooks } from './ui';
 
 async function reveal(page: Page, control: Locator) {
   await showMeshControl(page, control);
@@ -13,8 +14,8 @@ test('Meshs : Simplifier une icosphère, annuler, écart trop serré', async ({ 
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./?page=sandbox');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('group', { name: 'Fichier de la salle' }).getByRole('button', { name: 'Éditer' }).click();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Meshs' }).click();
+  await page.locator(hooks.editer).click();
+  await page.locator(hooks.atelier.meshs).click();
   await expect(page.locator('[data-mesh-dock]')).toBeVisible();
   const message = page.locator('[data-mesh-message]');
   const status = page.locator('[data-mesh-status]');

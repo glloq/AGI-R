@@ -4,6 +4,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { automationWithoutGraph, fixtureRoom, openTestRoom, selectEntity, switchMode } from './helpers';
+import { hooks } from './ui';
 
 // « Orchestrer » opens here on « Réactions » or « Câblage » as these tests expect (it opens on « Graphe » otherwise).
 test.beforeEach(({ page }) => automationWithoutGraph(page));
@@ -19,7 +20,7 @@ async function openReactions(page: Page, scene: string, size = { width: 1440, he
   await openTestRoom(page, fixtureRoom(`salles/${scene}`), { start: 'sandbox' });
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await switchMode(page);
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Orchestrer' }).click();
+  await page.locator(hooks.atelier.orchestrer).click();
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
 }
 
@@ -102,13 +103,13 @@ test('réactions : liste par énigme, fiche lue en phrase, nouvelle réaction de
   await page.keyboard.press('Delete');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-selection', 'free-lamp');
   // The preview has no deletion tool. Exercise the original rejection in Construire.
-  const ateliers = page.getByRole('group', { name: 'Ateliers' });
-  await ateliers.getByRole('button', { name: 'Construire' }).click();
+  const ateliers = page.locator(hooks.ateliers);
+  await ateliers.locator(hooks.atelier.construire).click();
   await page.locator('canvas[data-robot-model]').press('Delete');
   await expect(page.locator('[data-edit-message]')).toContainText('est utilisé par');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-selection', 'free-lamp');
 
-  await ateliers.getByRole('button', { name: 'Orchestrer' }).click();
+  await ateliers.locator(hooks.atelier.orchestrer).click();
   // 7. « Câblage avancé »: the graph and its tools; back to the reactions, kept for the next visit.
   await page.locator('[data-auto-view="wiring"]').dispatchEvent('click');
   await expect(dock).toHaveAttribute('data-view', 'wiring');
@@ -260,7 +261,7 @@ test('réactions : sélection, « + action » à sa place, dupliquer, glisser, i
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit');
 
   // 6. « Construire »: the inspector says which reactions name the object, and opens them.
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Construire' }).click();
+  await page.locator(hooks.atelier.construire).click();
   await expect(page.locator('.studio-shell')).not.toHaveAttribute('data-automate', /./);
   await selectEntity(page, 'hall-door');
   const inspector = page.locator('[data-object-reactions]');
@@ -273,7 +274,7 @@ test('réactions : sélection, « + action » à sa place, dupliquer, glisser, i
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
   await expect(page.locator('[data-rx-sentence]')).toContainText('Quand on actionne « Interrupteur du sas »');
   // A new reaction from the inspector: started by the free switch.
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Construire' }).click();
+  await page.locator(hooks.atelier.construire).click();
   await selectEntity(page, 'free-switch');
   await page.locator('[data-object-reactions] [data-new-reaction]').first().click();
   await expect(page.locator('[data-rx-sentence]')).toContainText('Quand on actionne « Interrupteur libre » :', { timeout: 20_000 });

@@ -2,6 +2,7 @@
 // conduit prolongé depuis son bout, son style gardé pour les suivants, un conduit supprimé de la liste.
 import { expect, test, type Locator } from '@playwright/test';
 import { entityCount, fixtureRoom, openTestRoom, openTool } from './helpers';
+import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -20,7 +21,7 @@ test('Conduits : prolongé depuis son bout, style gardé pour le suivant, suppri
   await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'ducts');
   const side = left.locator('[data-duct-side]');
 
@@ -65,7 +66,7 @@ test('Conduits : un tracé fini d’un clic sur un autre conduit s’y raccorde 
   await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'ducts');
   const side = left.locator('[data-duct-side]');
   // A first point in the south room, then a click on the roof of « conduit-1 » (x = 0): the duct
@@ -87,7 +88,7 @@ test('Conduits : un côté mis en pente en degrés, tout le conduit monté puis 
   await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'ducts');
   const side = left.locator('[data-duct-side]');
   // From the south room through its west wall into the void (its far end closed).

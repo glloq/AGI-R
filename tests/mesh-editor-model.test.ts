@@ -4,6 +4,7 @@ import { bounds } from '../src/geometry/mesh';
 import { nodesBounds } from '../src/content/mesh-asset-edit';
 import { triangleCount } from '../src/geometry/triangulate';
 import { editableFromKit } from '../src/rendering/mesh-asset/kit-source';
+import { kitGameSetup } from '../src/content/pieces';
 
 /** The atelier's state and commands, without DOM nor WebGL (docs/53 § 6–9). */
 function editor() {
@@ -202,6 +203,28 @@ describe('atelier Meshs : modèle d’édition', () => {
     model.addKit(kit.mesh, kit.label, kit.indicator);
     expect(model.asset.materials.filter(material => material.emissive !== undefined)).toHaveLength(1);
     expect(model.summary().materials).toBe(2);
+  });
+
+  test('kit AGI-R seul : En jeu reprend la solidité, le rôle et les boîtes du kit (ASSETS-1)', () => {
+    const model = editor();
+    const kit = editableFromKit('table');
+    model.addKit(kit.mesh, kit.label, kit.indicator, kitGameSetup('table'));
+    expect(model.asset.config.solid).toBe(true);
+    expect(model.asset.nodes.filter(node => node.collider)).toHaveLength(5);
+    const report = model.colliders();
+    expect(report.boxes).toHaveLength(5);
+    expect(report.outside).toBe(0);
+    // Added to an asset that already holds something, it is a piece: En jeu does not change.
+    const rug = editableFromKit('rug');
+    model.addKit(rug.mesh, rug.label, rug.indicator, kitGameSetup('rug'));
+    expect(model.asset.config.solid).toBe(true);
+    const flat = editor();
+    flat.addKit(rug.mesh, rug.label, rug.indicator, kitGameSetup('rug'));
+    expect(flat.asset.config.solid).toBe(false);
+    const lever = editor();
+    const made = editableFromKit('lever');
+    lever.addKit(made.mesh, made.label, made.indicator, kitGameSetup('lever'));
+    expect(lever.asset.config.role).toBe('lever');
   });
 
   test('Peinture et matériaux : peindre, pipette, même couleur, matériau partagé', () => {

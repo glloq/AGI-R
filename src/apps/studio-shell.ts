@@ -38,7 +38,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
           <button class="has-icon studio-run" type="button" data-edit-mode aria-pressed="false">${icon('edit')}<span>Éditer</span></button>
           <output class="studio-file-status" data-edit-status role="status"></output>
         </div>
-        <div class="studio-ateliers" role="group" aria-label="Ateliers" data-edit-only>
+        <div class="studio-ateliers" role="group" aria-label="Ateliers" data-ateliers data-edit-only>
           <button class="has-icon" type="button" data-atelier-build aria-pressed="true" title="Construire : pièces, objets, matières, lumières et réglages des mécanismes">${icon('walls')}<span>Construire</span></button>
           <button class="has-icon" type="button" data-animate-mode aria-pressed="false" title="Animer : l’atelier d’animation de la salle (comportements, timeline, robot, séquences et cinématiques)">${icon('film')}<span>Animer</span></button>
           <button class="has-icon" type="button" data-automate-mode aria-pressed="false" title="Orchestrer : toute la logique du niveau en un graphe, ce qui déclenche quoi, de gauche à droite">${icon('chain')}<span>Orchestrer</span></button>

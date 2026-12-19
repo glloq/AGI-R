@@ -3,6 +3,7 @@
 // ouvre « Orchestrer » sur ce qui déclenche le haut-parleur.
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, openTestRoom, openTool } from './helpers';
+import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -11,7 +12,7 @@ test('rail : haut-parleurs et caméras de la salle, ajout d’un modèle, « Orc
   await openTestRoom(page, fixtureRoom('salles/haut-parleurs'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Haut-parleurs');
   await expect(left.locator('[data-route-family]')).toHaveText('Haut-parleurs');
   await expect(left.locator('.route-free')).toBeHidden();
@@ -53,7 +54,7 @@ test('rail : objets et socles de la salle dans « Actionneurs », chacun avec sa
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await openTestRoom(page, fixtureRoom('salles/inventory'), { atelier: 'construire' });
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Actionneurs');
   await expect(left.locator('[data-route-family]')).toHaveText('Actionneurs');
   const side = left.locator('[data-equipment-side]');
@@ -75,7 +76,7 @@ test('rail : affiches et papiers, une affiche à titre ajoutée, les indices sig
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await openTestRoom(page, fixtureRoom('salles/haut-parleurs'), { atelier: 'construire' });
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Affiches et papiers');
   const side = left.locator('[data-equipment-side]');
   await expect(side.locator('[data-equipment-item="printer-code-1-sheet"]')).toContainText('CODE · 2718');
@@ -101,7 +102,7 @@ test('rail : écrans plats, un écran à texte ajouté (CO-2, EC-1)', async ({ p
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await openTestRoom(page, fixtureRoom('salles/haut-parleurs'), { atelier: 'construire' });
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Écrans');
   await expect(left.locator('[data-route-family]')).toHaveText('Écrans');
   const side = left.locator('[data-equipment-side]');
@@ -121,7 +122,7 @@ test('rail : industrie et escaliers, un convoyeur et un ascenseur ajoutés (CO-5
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await openTestRoom(page, fixtureRoom('salles/haut-parleurs'), { atelier: 'construire' });
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   const side = left.locator('[data-equipment-side]');
   await openTool(left, 'Industrie');
   await side.locator('[data-equipment-model="conveyor"]').click();
@@ -137,7 +138,7 @@ test('Électrique : prises et boîtiers en décor mural, ajoutés au centre de l
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await openTestRoom(page, fixtureRoom('salles/haut-parleurs'), { atelier: 'construire' });
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   const decor = left.locator('[data-route-decor-box]');
   await openTool(left, 'pipe');
   await expect(decor).toBeHidden();

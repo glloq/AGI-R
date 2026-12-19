@@ -122,8 +122,9 @@ export const DOOR_LOOK_SPECS: Record<DoorLook, { readonly label: string; readonl
   barn: { label: 'Grange', model: 'barn-door', kinds: ['door', 'sliding'], motions: ['slide', 'slide2'] },
   elevator: { label: 'Ascenseur', model: 'elevator-doors', kinds: ['door', 'sliding'], motions: ['slide2', 'slide'] },
   bricked: { label: 'Murée', model: 'bricked-doorway', kinds: ['door', 'sliding'], nowhere: true },
-  flap: { label: 'Chatière', model: 'robot-flap', kinds: ['crawl'], nowhere: true },
-  vent: { label: 'Grille d’aération', model: 'vent-cover', kinds: ['crawl'], nowhere: true },
+  // Lot AC-5 (docs/93): with a room behind, the flap and the grille open (rise, sink or slide), auto or on a signal.
+  flap: { label: 'Trappe robot', model: 'robot-flap', kinds: ['crawl'], motions: ['up', 'down', 'slide'] },
+  vent: { label: 'Grille d’aération', model: 'vent-cover', kinds: ['crawl'], motions: ['up', 'slide', 'down'] },
   hatch: { label: 'Trappe basculante', model: 'tilt-hatch', kinds: ['crawl'], nowhere: true },
 };
 
@@ -144,6 +145,9 @@ export function doorMotion(door: { readonly kind: OpeningKind; readonly motion?:
   const before: DoorMotion = door.kind === 'sliding' ? 'slide' : 'up';
   return !door.motion && allowed.includes(before) ? before : allowed[0]!;
 }
+
+/** Colours offered for a robot flap or a hatch (lot AC-5, question 747): yellow, red, blue, green, grey. */
+export const ROBOT_HATCH_TINTS: readonly (readonly [string, string])[] = [['#e2b13c', 'Jaune'], ['#d84a3a', 'Rouge'], ['#3a8fd8', 'Bleu'], ['#3fa05a', 'Vert'], ['#8d979c', 'Gris']];
 
 /** Default look of a shut low passage: the robot flap. A door has none (a plain panel). */
 export const DEFAULT_CRAWL_LOOK: DoorLook = 'flap';

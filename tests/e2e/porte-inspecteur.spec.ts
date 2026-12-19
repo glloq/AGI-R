@@ -28,3 +28,22 @@ test('porte du plan : tous ses réglages dans l’inspecteur, qu’on clique le 
   await page.locator('[data-inspector-door="porte-escalier"] [data-inspector-door-remove]').click();
   await expect(page.locator('[data-inspector-door="porte-escalier"]')).toHaveCount(0);
 });
+
+// Lot AC-5 (docs/93): a low passage with a room behind is open, or shut by a robot flap or a grille
+// that opens (rises, sinks, slides), in one of five colours.
+test('passage bas du plan : trappe robot choisie dans l’inspecteur, puis sa couleur et son ouverture', async ({ page }) => {
+  await openTestRoom(page, fixtureRoom('salles/hangar'), { edit: true });
+  await selectEntity(page, 'plan-lintel-porte-reserve');
+  const section = page.locator('[data-inspector-door="porte-reserve"]');
+  await expect(section.locator('[data-door-look="open"]')).toHaveAttribute('aria-pressed', 'true');
+  await section.locator('[data-door-look="flap"]').click();
+  // The flap is a leaf now: selected by itself, its colours and motions offered.
+  await selectEntity(page, 'plan-door-porte-reserve');
+  const leaf = page.locator('[data-inspector-door="porte-reserve"]');
+  await expect(leaf.locator('[data-door-look="flap"]')).toHaveAttribute('aria-pressed', 'true');
+  await leaf.locator('[data-door-tint="#3fa05a"]').click();
+  await expect(page.locator('[data-inspector-door="porte-reserve"] [data-door-tint="#3fa05a"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('[data-inspector-door="porte-reserve"] [data-door-motion="slide"]').click();
+  await expect(page.locator('[data-inspector-door="porte-reserve"] [data-door-motion="slide"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-inspector-door="porte-reserve"] [data-inspector-door-auto]')).toBeVisible();
+});

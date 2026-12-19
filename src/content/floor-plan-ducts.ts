@@ -980,10 +980,19 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
     // At a wall mouth (PL-25), the leaf stands in the hole, flush with the room's face.
     const flush = mouths.some(mouth => mouth.end === end) ? -way * 0.016 : 0;
     const at: Point = axis === 'x' ? [round(point[0] + flush), point[1]] : [point[0], round(point[1] + flush)];
+    // Lot AC-5 (docs/93): a grille or a robot flap facing the room, in its colour, sliding the chosen way.
+    const style = duct.hatchStyle?.[end] ?? {};
+    const model = style.look === 'grate' ? 'vent-cover' : style.look === 'flap' ? 'robot-flap' : undefined;
+    // Seen from the room (facing -way along the axis), its right is +across for way +1 on z, -across on x.
+    const right = (axis === 'x' ? -way : way) as 1 | -1;
+    const sideways = style.slide === 'left' ? -right : style.slide === 'right' ? right : 0;
+    const across = round(DUCT.width * 0.95 * sideways);
+    const travel: [number, number, number] = sideways ? (axis === 'x' ? [0, 0, across] : [across, 0, 0]) : [0, round(height * 0.95 * (style.slide === 'down' ? -1 : 1)), 0];
     entities.push({
-      id: `plan-duct-${duct.id}-hatch-${end + 1}`, label: `Trappe ${end + 1} · conduit ${duct.id}`, structure: 'door', solid: true,
+      id: `plan-duct-${duct.id}-hatch-${end + 1}`, label: `${model === 'vent-cover' ? 'Grille' : model ? 'Trappe robot' : 'Trappe'} ${end + 1} · conduit ${duct.id}`, structure: 'door', solid: true,
       position: [at[0], round((end ? levels.at(-1)! : levels[0]!) + height / 2), at[1]], size: side.axis === 'x' ? [0.03, height, DUCT.width] : [DUCT.width, height, 0.03],
-      color: '#a3abb0', mechanism: { type: 'door', travel: [0, round(height * 0.95), 0] },
+      ...(model ? { model, ...(axis === 'x' ? { yaw: way > 0 ? 1 : 3 } : way > 0 ? {} : { yaw: 2 }) } : {}),
+      color: style.tint ?? (model === 'robot-flap' ? '#d8822e' : model ? '#b9c2c7' : '#a3abb0'), mechanism: { type: 'door', travel },
     } as Entity);
   });
   // Self-opening hatches (lot CD-3): a volume round each, a metre on every side, drives its leaf.

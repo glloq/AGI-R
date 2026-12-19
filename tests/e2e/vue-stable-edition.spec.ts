@@ -1,15 +1,16 @@
 // Lot BUGS-1 (greg 2026-12-16) : déplacer le départ du robot dans le Lab ne recharge plus la vue 3D
 // et ne déplace plus la caméra de travail (avant : nouvelle vue, caméra recentrée sur la salle).
 import { expect, test } from '@playwright/test';
+import { hooks } from './ui';
 
 test('déplacer le départ du robot garde la même vue et la caméra', async ({ page }) => {
   await page.goto('./?page=studio&scene=noir');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('button', { name: 'Nouvelle scène' }).click();
+  await page.locator(hooks.open.nouvelleScene).click();
   await page.locator('[data-new-template]').evaluate(details => { (details as HTMLDetailsElement).open = true; });
   await page.getByLabel(/^Modèle de salle/).selectOption('optics-lab');
-  await page.getByRole('button', { name: 'Créer et éditer' }).click();
+  await page.locator(hooks.creerEtEditer).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Laboratoire optique');
   // Plan view: the screen maps the floor.
   await page.locator('[data-view="plan"]').click();

@@ -3,6 +3,7 @@ import { POINT_COLORS } from './point-marks';
 import type { Entity, FloorPlan, Room } from '../content/room';
 import { floorPlanSchema } from '../content/room';
 import { applyFloorPlan } from '../content/floor-plan';
+import { ROBOT_HATCH_TINTS } from '../content/floor-plan-data';
 import { DUCT_FIT_TEXT, DUCT_HEIGHTS, DUCT_LEVELS, DUCT_LOOKS, DUCT, ductFit, ductHeight, ductLevels, ductLook, junctionAt, portalPlacement, type DuctLook, type PlanDuct } from '../content/floor-plan-ducts';
 import { extendDuct, insertDuctPoint, interpretDuct, moveDuct, removeDuct, moveDuctPoint, restyleDuct, setDuctHeight, nextId, removeDuctPoint, setDuctLayout, setDuctOpenings } from '../content/floor-plan-ops';
 import { storeyCount, storeyElevation, storeyLabel, storeyPlan, withStorey } from '../content/floor-plan-storeys';
@@ -382,6 +383,31 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
   const END_KINDS = { open: 'Ouvert', hatch: 'Trappe commandée', auto: 'Trappe automatique', key: 'Trappe à clé', cap: 'Fermé' } as const;
   const END_ICONS = { open: '◯', hatch: '▮', auto: '⇆', key: '🔑', cap: '■' } as const;
 
+  /** Lot AC-5 (docs/93): the look, the way and the colour of an end's hatch, in icons. */
+  const HATCH_LOOKS = [['', '▮', 'Panneau'], ['grate', '▤', 'Grille'], ['flap', '🤖', 'Trappe robot']] as const;
+  const HATCH_WAYS = [['', '↑', 'Monte'], ['down', '↓', 'Descend'], ['left', '←', 'À gauche'], ['right', '→', 'À droite']] as const;
+  function hatchStyleRows(duct: PlanDuct, end: 0 | 1) {
+    const style = duct.hatchStyle?.[end] ?? {};
+    const row = (label: string, key: 'look' | 'slide', values: readonly (readonly [string, string, string])[]) => `<div class="duct-ends" role="group" aria-label="${label}">${values.map(([value, icon, name]) => `<button type="button" data-duct-hatch-${key}="${value}" data-duct-hatch-end="${end}" aria-pressed="${(style[key] ?? '') === value}" title="${label} : ${name}"><b aria-hidden="true">${icon}</b>${name}</button>`).join('')}</div>`;
+    const tints = [['', 'D’origine'] as const, ...ROBOT_HATCH_TINTS].map(([value, name]) => `<button type="button" class="duct-tint" data-duct-hatch-tint="${value}" data-duct-hatch-end="${end}" aria-pressed="${(style.tint ?? '') === value}" title="Couleur : ${name}" aria-label="Couleur : ${name}" style="background:${value || 'linear-gradient(135deg,#d8822e 50%,#b9c2c7 50%)'}"></button>`).join('');
+    return `${row('Aspect de la trappe', 'look', HATCH_LOOKS)}${row('Ouverture', 'slide', HATCH_WAYS)}<div class="duct-row duct-tints" role="group" aria-label="Couleur">${tints}</div>`;
+  }
+  function setHatchStyle(end: 0 | 1, key: 'look' | 'slide' | 'tint', value: string) {
+    const duct = chosen();
+    if (!duct) return;
+    edit(duct.storey ?? 0, storeyOnly => ({ plan: { ...storeyOnly, ducts: storeyOnly.ducts.map(item => {
+      if (item.id !== duct.id) return item;
+      const styles = [{ ...item.hatchStyle?.[0] }, { ...item.hatchStyle?.[1] }] as [NonNullable<PlanDuct['hatchStyle']>[0], NonNullable<PlanDuct['hatchStyle']>[1]];
+      const own = styles[end] as Record<string, string | undefined>;
+      if (value) own[key] = value;
+      else delete own[key];
+      const next = { ...item, hatchStyle: styles };
+      if (!styles.some(style => Object.keys(style).length)) delete (next as { hatchStyle?: unknown }).hatchStyle;
+      return next;
+    }) } }));
+    refresh();
+  }
+
   /** What the click on the chosen duct is about (lot CONDUITS-3): an end, a point, a side, or nothing yet. */
   function partCard(whole: FloorPlan, duct: PlanDuct) {
     const last = duct.points.length - 1;
@@ -394,6 +420,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
       return `<section class="duct-part" data-duct-part="end-${end}"><h5>${end ? 'Arrivée' : 'Départ'} du conduit · ${metres(ductLevels(duct)[point] ?? 0)} du sol</h5>
         ${joined ? `<p class="hint" data-duct-joined>Raccordé au conduit « ${escape(joined.duct.id)} » : R-01 passe de l’un à l’autre.</p>` : `<div class="duct-ends" role="group" aria-label="Ce bout">${kinds.map(value => `<button type="button" data-duct-end-kind="${value}" aria-pressed="${current === value}"><b aria-hidden="true">${END_ICONS[value]}</b>${END_KINDS[value]}</button>`).join('')}</div>
         ${current === 'hatch' && host.automate ? `<button type="button" class="duct-automate" data-duct-automate="${end}" title="Ouvre « Orchestrer » sur une réaction qui commande cette trappe">⚡ Commander la trappe</button>` : ''}
+        ${current === 'hatch' || current === 'auto' || current === 'key' ? hatchStyleRows(duct, end) : ''}
         ${current === 'key' ? `<label class="duct-row">Objet <select data-duct-key="${end}" title="L’objet que R-01 pose dans le lecteur, à côté de la trappe">${keyChoices(duct.hatchKey?.[end] ?? '')}</select></label>` : ''}
         ${current === 'auto' ? '<small class="duct-fit">Elle s’ouvre quand R-01 arrive à moins d’un mètre, et se referme derrière lui.</small>' : ''}
         ${current === 'cap' ? (jump ? `<div class="duct-row" data-duct-jump="${end}"><span>Téléporte vers « ${escape(jump.to)} »</span><button type="button" data-duct-jump-remove="${end}" title="Retirer cette téléportation">×</button></div>` : `<button type="button" data-duct-add-jump="${end}" aria-pressed="${picking?.end === end}" title="Puis cliquez dans la vue le point d’un autre conduit où R-01 ressort">＋ Téléporter R-01 ailleurs</button>`) : ''}`}
@@ -572,6 +599,9 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     for (const select of all<HTMLSelectElement>('[data-duct-fall-to]')) select.onchange = () => setFallTo(Number(select.dataset.ductFallTo), select.value);
     for (const button of all<HTMLButtonElement>('[data-duct-fall-remove]')) button.onclick = () => removeFall(Number(button.dataset.ductFallRemove));
     for (const button of all<HTMLButtonElement>('[data-duct-jump-remove]')) button.onclick = () => removeJump(Number(button.dataset.ductJumpRemove) as 0 | 1);
+    for (const key of ['look', 'slide', 'tint'] as const) {
+      for (const button of all<HTMLButtonElement>(`[data-duct-hatch-${key}]`)) button.onclick = () => setHatchStyle(Number(button.dataset.ductHatchEnd) as 0 | 1, key, button.getAttribute(`data-duct-hatch-${key}`) ?? '');
+    }
     for (const select of all<HTMLSelectElement>('[data-duct-key]')) select.onchange = () => setEnd(Number(select.dataset.ductKey) as 0 | 1, 'key', select.value);
     for (const button of all<HTMLButtonElement>('[data-duct-automate]')) button.onclick = () => {
       const current = chosen();

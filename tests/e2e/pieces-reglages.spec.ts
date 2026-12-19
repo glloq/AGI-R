@@ -4,6 +4,7 @@
 // et leur côté, un pilier ou un mur choisi dans la vue se règle et se supprime.
 import { expect, test, type Locator } from '@playwright/test';
 import { fixtureRoom, openTestRoom, openTool } from './helpers';
+import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -22,7 +23,7 @@ test('Pièces : style en images, plinthes et réseau, pilier rond posé et régl
   await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'rooms');
   const side = left.locator('[data-room-side]');
 
@@ -77,7 +78,7 @@ test('Pièces : une pièce en L tracée angle par angle dans la vue (PIECES-11)'
   await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'rooms');
   const side = left.locator('[data-room-side]');
   await expect(side.locator('[data-room-item]')).toHaveCount(2);
@@ -105,7 +106,7 @@ test('Pièces : tout le niveau, un style pour toutes les pièces, murs plus épa
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'rooms');
   const side = left.locator('[data-room-side]');
   const level = side.locator('[data-room-level]');
@@ -130,7 +131,7 @@ test('Pièces : largeur en chiffres, étage ouvert sur le dessous, trémie avec 
   await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'rooms');
   const side = left.locator('[data-room-side]');
   // The hall 7 m wide: only its side moves (the technical room keeps 6 m).

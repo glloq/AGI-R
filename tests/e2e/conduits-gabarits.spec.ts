@@ -1,6 +1,7 @@
 // Lot CONDUITS-2 (note 36 de greg) : deux gabarits de conduit et leur intérieur, depuis l'outil « Conduits ».
 import { expect, test } from '@playwright/test';
 import { entityCount, fixtureRoom, openTestRoom, openTool } from './helpers';
+import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -8,7 +9,7 @@ test('Conduits : gabarit « Tank levé », intérieur câbles et tuyaux et point
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'ducts');
   const side = left.locator('[data-duct-side]');
   await expect(side).toBeVisible();

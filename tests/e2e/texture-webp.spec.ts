@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { openFiles, readLevelFile, selectEntity } from './helpers';
+import { hooks } from './ui';
 
 const FILES = ['affiche.png', 'brique.png', 'cafe.png', 'logo.png', 'texte.png', 'icone.png', 'chat.jpg'];
 
@@ -9,10 +10,10 @@ test('les images importées sont allégées sans changer un seul pixel', async (
   test.setTimeout(90_000);
   await page.goto('./?page=studio&scene=noir');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('button', { name: 'Nouvelle scène' }).click();
+  await page.locator(hooks.open.nouvelleScene).click();
   await page.locator('[data-new-template]').evaluate(details => { (details as HTMLDetailsElement).open = true; });
   await page.getByLabel(/^Modèle de salle/).selectOption('empty');
-  await page.getByRole('button', { name: 'Créer et éditer' }).click();
+  await page.locator(hooks.creerEtEditer).click();
   await openFiles(page, 'Ressources');
   if (process.env.AGI_R_CPU_SLOWDOWN) {
     const session = await page.context().newCDPSession(page);
@@ -72,10 +73,10 @@ test('le fichier pour le jeu réduit une image trop grande à 1024 px en gardant
   test.setTimeout(90_000);
   await page.goto('./?page=studio&scene=noir');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('button', { name: 'Nouvelle scène' }).click();
+  await page.locator(hooks.open.nouvelleScene).click();
   await page.locator('[data-new-template]').evaluate(details => { (details as HTMLDetailsElement).open = true; });
   await page.getByLabel(/^Modèle de salle/).selectOption('empty');
-  await page.getByRole('button', { name: 'Créer et éditer' }).click();
+  await page.locator(hooks.creerEtEditer).click();
   const resources = await openFiles(page, 'Ressources');
   // A 2048 × 1365 poster with a readable code: the size a creator may bring from a camera or a scan.
   const poster = await page.evaluate(() => {
@@ -102,7 +103,7 @@ test('le fichier pour le jeu réduit une image trop grande à 1024 px en gardant
 
   const exporting = await openFiles(page, 'Exporter');
   const pending = page.waitForEvent('download');
-  await exporting.getByRole('button', { name: 'Exporter pour le jeu' }).click();
+  await exporting.locator(hooks.exportJeu).click();
   const download = await pending;
   expect(download.suggestedFilename()).toMatch(/-jeu\.agir$/);
   const level = readLevelFile((await download.path())!);

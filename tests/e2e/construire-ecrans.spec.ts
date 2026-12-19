@@ -2,6 +2,7 @@
 // une image fixe, une petite vidéo (images qui défilent) ou rien, réglé dans l’inspecteur.
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, openTestRoom, openTool } from './helpers';
+import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -10,7 +11,7 @@ test('écran plat : visage de ZIA, puis image fixe, puis petite vidéo de deux i
   await openTestRoom(page, fixtureRoom('salles/haut-parleurs'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Écrans');
   const side = left.locator('[data-equipment-side]');
   await side.locator('[data-equipment-model="zia:video-conference-screen"]').click();
@@ -48,7 +49,7 @@ test('plan lumineux : posé depuis « Écrans » pour une IA ; le tableau des sc
   await openTestRoom(page, fixtureRoom('salles/haut-parleurs'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Écrans');
   const side = left.locator('[data-equipment-side]');
   // The wall of screens and the score board are no longer offered to the AIs (greg, 2026-12-19).

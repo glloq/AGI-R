@@ -3,12 +3,13 @@
 // renderer de la salle (aucun second contexte WebGL) et ne dessine rien au repos.
 import { expect, test, type Page } from '@playwright/test';
 import { showMeshControl } from './helpers';
+import { hooks } from './ui';
 
 async function openMeshs(page: Page) {
   await page.goto('./?page=sandbox');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('group', { name: 'Fichier de la salle' }).getByRole('button', { name: 'Éditer' }).click();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Meshs' }).click();
+  await page.locator(hooks.editer).click();
+  await page.locator(hooks.atelier.meshs).click();
   await expect(page.locator('[data-mesh-dock]')).toBeVisible();
 }
 
@@ -23,15 +24,15 @@ test('Meshs : créer, modeler, peindre, enregistrer, publier, réutiliser dans l
   await page.goto('./?page=sandbox');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('group', { name: 'Fichier de la salle' }).getByRole('button', { name: 'Éditer' }).click();
+  await page.locator(hooks.editer).click();
   const roomItems = () => page.locator('[data-tree-item]').evaluateAll(items => items.map(item => (item as HTMLElement).dataset.treeItem).join(','));
   // The room's tree is drawn before it is read (the room's state is compared at the end).
   // Complexe's editing part is loaded on demand: on a busy runner the tree may take over 10 s.
   await expect(page.locator('[data-tree-item]').first()).toBeAttached({ timeout: 30_000 });
   const before = await roomItems();
-  const ateliers = page.getByRole('group', { name: 'Ateliers' });
-  await ateliers.getByRole('button', { name: 'Meshs' }).click();
-  await expect(ateliers.getByRole('button', { name: 'Meshs' })).toHaveAttribute('aria-pressed', 'true');
+  const ateliers = page.locator(hooks.ateliers);
+  await ateliers.locator(hooks.atelier.meshs).click();
+  await expect(ateliers.locator(hooks.atelier.meshs)).toHaveAttribute('aria-pressed', 'true');
   // The room's own canvas is lent (no second WebGL context), the room's session suspended.
   await expect(page.locator('[data-mesh-viewport] canvas')).toHaveCount(1);
   await expect(page.locator('[data-mesh-viewport] canvas[data-robot-model]')).toHaveAttribute('data-lent', 'true');
@@ -110,18 +111,17 @@ test('Meshs : créer, modeler, peindre, enregistrer, publier, réutiliser dans l
   await expect(mine).toHaveCount(1);
 
   // « Tester » sets the atelier aside and gives the canvas back; « Éditer » brings it back.
-  const file = page.getByRole('group', { name: 'Fichier de la salle' });
-  await file.getByRole('button', { name: 'Tester' }).click();
+  await page.locator(hooks.tester).click();
   await expect(page.locator('[data-mesh-dock]')).toBeHidden();
   await expect(canvas).toHaveAttribute('data-lent', 'false');
-  await file.getByRole('button', { name: 'Éditer' }).click();
+  await page.locator(hooks.editer).click();
   await expect(page.locator('[data-mesh-dock]')).toBeVisible();
   await expect(status(page)).toHaveAttribute('data-triangles', '20');
 
   // Back to « Construire »: the room as it was, the model in « Mes modèles ».
   await page.locator('[data-atelier-build]').click();
   await expect(page.locator('[data-mesh-dock]')).toBeHidden();
-  await expect(ateliers.getByRole('button', { name: 'Construire' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(ateliers.locator(hooks.atelier.construire)).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.stage canvas[data-robot-model]')).toHaveAttribute('data-lent', 'false');
   expect(await roomItems()).toBe(before);
   await page.locator('[data-catalog-family="models"]').click();

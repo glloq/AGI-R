@@ -3,12 +3,13 @@
 // l'inactivité ; l'onglet « Robot » de « Réglages niveau » n'existe plus.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fixtureRoom, openRobotSettings, openTestRoom, selectEntity } from './helpers';
+import { hooks } from './ui';
 
 async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Exporter', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Exporter la scène' });
-  await dialog.getByRole('button', { name: 'Exporter le niveau' }).click();
+  await page.locator(hooks.open.exporter).click();
+  const dialog = page.locator(hooks.dialog.exporter);
+  await dialog.locator(hooks.exportNiveau).click();
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   const { readFileSync } = await import('node:fs');
   return JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
@@ -35,12 +36,12 @@ test('départ du robot : de la capsule au départ direct et retour, l’essai su
   expect(room.entities.find((entity: { id: string }) => entity.id === 'capsule-depart').mechanism.start).toBe(false);
   expect(room.spawn[2]).toBeGreaterThan(1);
   if (process.env.AGI_R_SHOTS) await page.screenshot({ path: `${process.env.AGI_R_SHOTS}/robot-inspecteur-direct.png` });
-  await page.getByRole('button', { name: 'Tester', exact: true }).click();
+  await page.locator(hooks.tester).click();
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await expect(status).not.toHaveText(/Cliquez pour commencer/);
 
   // Back to the capsule, the station this time: R-01 starts closed in it.
-  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.locator(hooks.editer).click();
   const again = await openRobotSettings(page);
   await again.locator('[data-robot-start="capsule"]').check();
   await again.locator('[data-robot-capsule]').selectOption('capsule-station');
@@ -52,7 +53,7 @@ test('départ du robot : de la capsule au départ direct et retour, l’essai su
   await expect(page.locator('[data-robot-settings]')).toHaveCount(0);
   await expect(tree).toHaveAttribute('aria-selected', 'false');
   await selectEntity(page, '');
-  await page.getByRole('button', { name: 'Tester', exact: true }).click();
+  await page.locator(hooks.tester).click();
   // R-01 starts closed in it, and it opens by itself (lot BUGS-1).
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-capsule-auto-open', 'true');
 });

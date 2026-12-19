@@ -2,6 +2,7 @@
 // revient avec « Éditer » ; « Animer » et « Orchestrer » replient leur panneau (outils de test à déplier).
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, openTestRoom } from './helpers';
+import { hooks } from './ui';
 
 for (const [width, height] of [[1440, 900], [1366, 768]] as const) {
   test(`« Tester » depuis Animer, Orchestrer et Terminaux en ${width} × ${height} : le jeu prend la place, l'atelier revient avec « Éditer »`, async ({ page }) => {
@@ -9,9 +10,8 @@ for (const [width, height] of [[1440, 900], [1366, 768]] as const) {
     await openTestRoom(page, fixtureRoom('salles/terminals'), { start: 'sandbox' });
     const canvas = page.locator('canvas[data-robot-model]');
     await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-    const file = page.getByRole('group', { name: 'Fichier de la salle' });
-    const ateliers = page.getByRole('group', { name: 'Ateliers' });
-    await file.getByRole('button', { name: 'Éditer' }).click();
+    const ateliers = page.locator(hooks.ateliers);
+    await page.locator(hooks.editer).click();
     const shell = page.locator('.studio-shell');
     // The view takes at least 80 % of the window below the top bar.
     const gameFills = async () => {
@@ -23,8 +23,8 @@ for (const [width, height] of [[1440, 900], [1366, 768]] as const) {
     for (const [name, fold] of [['Animer', '[data-anim-collapse]'], ['Orchestrer', '[data-auto-collapse]'], ['ZIA', ''], ['Meshs', '']] as const) {
       await ateliers.getByRole('button', { name }).click();
       await expect(ateliers.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
-      await file.getByRole('button', { name: 'Tester' }).click();
-      await expect(file.getByRole('button', { name: 'Éditer' })).toBeVisible();
+      await page.locator(hooks.tester).click();
+      await expect(page.locator(hooks.editer)).toBeVisible();
       await gameFills();
       if (fold) {
         // Folded by default; the test tools unfold on demand, and fold again.
@@ -42,11 +42,11 @@ for (const [width, height] of [[1440, 900], [1366, 768]] as const) {
         await expect(shell).not.toHaveAttribute(flag, /.*/);
       }
       // « Éditer » brings the atelier back as it was.
-      await file.getByRole('button', { name: 'Éditer' }).click();
+      await page.locator(hooks.editer).click();
       await expect(ateliers.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
       if (!fold) await expect(page.locator(docks[name]![0])).toBeVisible();
-      await ateliers.getByRole('button', { name: 'Construire' }).click();
-      await expect(ateliers.getByRole('button', { name: 'Construire' })).toHaveAttribute('aria-pressed', 'true');
+      await ateliers.locator(hooks.atelier.construire).click();
+      await expect(ateliers.locator(hooks.atelier.construire)).toHaveAttribute('aria-pressed', 'true');
     }
   });
 }

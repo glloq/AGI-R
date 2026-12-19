@@ -77,6 +77,12 @@ export const calculations = ['add', 'subtract', 'multiply', 'min', 'max'] as con
 /** How a timer answers its input (v31). */
 export const timerModes = ['hold', 'pulse', 'repeat'] as const;
 const color = z.string().check(z.regex(/^#[0-9a-f]{6}$/i));
+/** Look and way of a duct's hatch (lot AC-5): every field optional, `{}` the plain rising panel. */
+const hatchStyle = z.strictObject({
+  look: z.optional(z.enum(['grate', 'flap'])),
+  slide: z.optional(z.enum(['down', 'left', 'right'])),
+  tint: z.optional(color),
+});
 /** Bundled images must exist in the library; imported textures are checked when loaded. */
 const knownPicture = (id: string) => !IMAGE_ID.test(id) || bundledImage(id) !== undefined || POSTER_ID.test(id);
 const surfaceId = z.string().check(z.refine(id => isSurfaceMaterial(id) && knownPicture(id), 'Matériau de surface inconnu.'));
@@ -949,6 +955,12 @@ export const floorPlanSchema = z.strictObject({
      */
     hatchKey: z.optional(z.tuple([text(0, 64), text(0, 64)])),
     /**
+     * How each end's hatch looks and opens (lot AC-5, docs/93): a `grate` or a robot `flap` (absent:
+     * a plain panel), sliding `up` (absent), `down`, `left` or `right` as seen from the room, in its
+     * `tint`. Only where `hatch` is set; a floor hatch keeps its look. Optional, no migration.
+     */
+    hatchStyle: z.optional(z.tuple([hatchStyle, hatchStyle])),
+    /**
      * Inside height (v65, PL-10b; free from 0.23 to 1.5 m since v68, PL-10c); absent, 0.34 (R-01
      * folded up). Under 0.30, R-01 does not get in.
      */
@@ -1136,6 +1148,8 @@ export const floorPlanSchema = z.strictObject({
     motion: z.optional(z.enum(DOOR_MOTIONS)),
     /** The other way (AC-1): a swinging leaf opens into the other room, a sliding one slides the other way. */
     flip: z.optional(z.literal(true)),
+    /** Colour of the leaf (lot AC-5, docs/93), the robot flaps above all; absent, its model's own. Optional, no migration. */
+    tint: z.optional(color),
   })).check(z.maxLength(64)),
 });
 export type FloorPlan = z.output<typeof floorPlanSchema>;

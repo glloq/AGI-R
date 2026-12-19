@@ -3,14 +3,15 @@
 // entoure le mesh porteur), poser le pivot d'un clic sur l'asset.
 import { expect, test } from '@playwright/test';
 import { showMeshControl } from './helpers';
+import { hooks } from './ui';
 
 test('Meshs : Mouvement depuis zéro — Tourne, axe, Accrochée à, pivot d’un clic', async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1366, height: 768 });
   page.on('dialog', dialog => void dialog.accept());
   await page.goto('./?page=studio&scene=noir');
-  await page.getByRole('group', { name: 'Fichier de la salle' }).getByRole('button', { name: 'Éditer' }).click();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Meshs' }).click();
+  await page.locator(hooks.editer).click();
+  await page.locator(hooks.atelier.meshs).click();
   await expect(page.locator('[data-mesh-dock]')).toBeVisible();
   const message = page.locator('[data-mesh-message]');
   const host = page.locator('[data-mesh-viewport]');

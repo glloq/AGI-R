@@ -2,6 +2,7 @@
 // Roux) ; un écran dit laquelle il montre, l'onglet ZIA dit qui est qui.
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, openTestRoom, openTool } from './helpers';
+import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -10,7 +11,7 @@ test('inspecteur : un écran du kit montre Roux, sans teinte de ZIA', async ({ p
   await openTestRoom(page, fixtureRoom('salles/haut-parleurs'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Écrans');
   const side = left.locator('[data-equipment-side]');
   await side.locator('[data-equipment-model="zia:monitor"]').click();
@@ -92,7 +93,7 @@ test('IA-3 : dans un échange, Rouge écrit à la place de ZIA (sans affection, 
   await page.setViewportSize({ width: 1440, height: 900 });
   await openTestRoom(page, fixtureRoom('salles/bureaux'), { start: 'sandbox' });
   await page.locator('[data-edit-mode]').click();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'ZIA' }).click();
+  await page.locator(hooks.atelier.zia).click();
   const dock = page.locator('[data-term-dock]');
   await dock.locator('[data-term-tab="exchanges"]').click();
   await dock.locator('[data-zia-add-exchange]').click();

@@ -2,6 +2,7 @@
 // depuis l'outil « Pièces » d'Outils › Architecture. Même donnée que le plan 2D.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fixtureRoom, openTestRoom, openTool } from './helpers';
+import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -29,7 +30,7 @@ test('Pièces : une pièce tracée dans la vue, déplacée, un pilier posé, ren
   await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'rooms');
   const side = left.locator('[data-room-side]');
   await expect(side).toBeVisible();
@@ -78,7 +79,7 @@ test('Pièces : une cloison glissée dans une pièce ; l’escalier refusé sans
   await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'rooms');
   const side = left.locator('[data-room-side]');
   await expect(view).toHaveAttribute('data-room-partitions', '');
@@ -102,7 +103,7 @@ test('Pièces : grille du tracé, objets cachés, mur en ligne brisée angle par
   await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'rooms');
   const side = left.locator('[data-room-side]');
   // The plan's grid, chosen here; the objects hidden while drawing, then shown again.
