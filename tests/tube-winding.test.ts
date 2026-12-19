@@ -41,7 +41,6 @@ describe('orientation des faces des câbles et tuyaux', () => {
     ['plinthe', barrierSchema.parse({ id: 'b', profile: 'barrier', kind: 'plinth', height: 0.08, radius: 0.008, points: [[0, 0, 0, 5], [2, 0, 0, 5]] })],
     ['cordon', barrierSchema.parse({ id: 'b', profile: 'barrier', kind: 'cord', points: [[0, 0, 0, 3], [1.5, 0, 0, 3]] })],
     ['main courante', barrierSchema.parse({ id: 'b', profile: 'barrier', kind: 'handrail', points: [[0, 0.9, 0, 5], [3, 0.9, 0, 5]] })],
-    ['veilleuses', glowSchema.parse({ id: 'g', profile: 'glow', points: [[0, 0, 0, 3], [2, 0, 0, 3]] })],
     ['bandeau LED', glowSchema.parse({ id: 'g', profile: 'glow', kind: 'strip', points: [[0, 2, 0, 5], [2, 2, 0, 5]] })],
   ])('%s : toutes les faces regardent vers l’extérieur', (_, tube) => {
     const mesh = tube.profile === 'glow' ? glowMesh([tube]) : tubesMesh([tube]);

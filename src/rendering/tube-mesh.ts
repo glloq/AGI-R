@@ -696,26 +696,17 @@ function addBarrier(builder: TubeBuilder, barrier: Barrier) {
 export const GLOW = { dot: 0.6, strip: 0.35 } as const;
 
 /**
- * A glowing line (v71, docs/60 § 7, lot TR-3): night lights (short discs standing off their
- * surface) every `spacing` metres, or a flat strip on the surface. Off any surface: along `up`.
+ * A glowing line (v71, docs/60 § 7, lot TR-3): night lights every `spacing` metres, or a flat strip
+ * on the surface. Off any surface: along `up`. Since lot LUMIERE-2 (greg's note 31) a night light is
+ * no longer a little cylinder (16 triangles) but one quad turned to the camera (`glowDots`, drawn by
+ * `glow-dots.ts`, 2 triangles); only the strips are built here.
  */
 function addGlow(builder: TubeBuilder, glow: Glow) {
+  if (glow.kind === 'dots') return;
   const color = linear(TUBE_HEX.glow[glow.color]);
   const base = glow.points.map(centre);
   const normalOf = (index: number): V3 => faceOf(glow.points[index]!) ?? [0, 1, 0];
   const { radius } = glow;
-  if (glow.kind === 'dots') {
-    for (const { at, part } of spaced(base, glow.spacing)) {
-      const normal = normalOf(part);
-      const u = across(normal, [0, 1, 0]);
-      const w = cross(normal, u);
-      const ring = (point: V3): Ring => ({ at: point, u, w, stretch: 1 });
-      const top = ring(add(at, scale(normal, radius * GLOW.dot)));
-      builder.segment(ring(at), top, PROFILES.pipe.whole, radius, color, color);
-      builder.cap(top, PROFILES.pipe.whole, radius, normal, color);
-    }
-    return;
-  }
   const thick = GLOW.strip;
   const flat: Profile = {
     closed: false,
@@ -729,6 +720,29 @@ function addGlow(builder: TubeBuilder, glow: Glow) {
     const w = cross(along, u);
     builder.segment({ at: a, u, w, stretch: 1 }, { at: b, u, w, stretch: 1 }, flat, radius, color, color);
   }
+}
+
+/** One night light of a glowing line: its centre (off its surface), its radius (m) and its colour (linear). */
+export interface GlowDot {
+  readonly at: readonly [number, number, number];
+  readonly radius: number;
+  readonly color: readonly [number, number, number];
+}
+
+/** The night lights of the glowing lines (`kind: 'dots'`), one point each, every `spacing` metres. */
+export function glowDots(tubes: readonly Tube[]): GlowDot[] {
+  const dots: GlowDot[] = [];
+  for (const glow of tubes) {
+    if (glow.profile !== 'glow' || glow.kind !== 'dots') continue;
+    const color = linear(TUBE_HEX.glow[glow.color]);
+    const base = glow.points.map(centre);
+    for (const { at, part } of spaced(base, glow.spacing)) {
+      const normal = faceOf(glow.points[part]!) ?? [0, 1, 0];
+      // Where the top of the old cylinder was: the light stands off its wall as before.
+      dots.push({ at: add(at, scale(normal, glow.radius * GLOW.dot)), radius: glow.radius, color });
+    }
+  }
+  return dots;
 }
 
 /** Every glowing line of a level as one mesh (an unlit material: one draw call for them all). */
@@ -755,4 +769,4 @@ export function tubesMesh(tubes: readonly Tube[]): LineMesh {
 }
 
 /** Triangles of one tube, for the tests and the Resource Monitor. */
-export const tubeTriangles = (tube: Tube) => (tube.profile === 'glow' ? glowMesh([tube]) : tubesMesh([tube])).triangles;
+export const tubeTriangles = (tube: Tube) => (tube.profile === 'glow' ? glowMesh([tube]).triangles + glowDots([tube]).length * 2 : tubesMesh([tube]).triangles);

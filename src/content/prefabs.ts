@@ -7,6 +7,7 @@ import { doorPrefabs2 } from './door-prefabs-2';
 import { speakerPrefabs } from './speaker-prefabs';
 import { surveillancePrefabs } from './surveillance-prefabs';
 import { dressedPrefabs } from './dressed-prefabs';
+import { electricCabinetPrefab } from './electric-cabinet-prefab';
 import { currentRoomSchema, type Entity, type Room } from './room';
 import { degreesOf, describePositions } from './positions';
 
@@ -75,6 +76,8 @@ export const prefabLibrary: Readonly<Record<string, Prefab>> = {
   'puzzle-lights': lightsPrefab,
   // Lot MJ-2 (docs/86): the arcade mini-games.
   'arcade-cabinet': arcadeCabinetPrefab,
+  // Lot ARMOIRE-1 (note 71): rotary switches of several positions in an electrical cabinet.
+  'electric-cabinet': electricCabinetPrefab,
   console: {
     label: 'Console avec interrupteur et voyant',
     entities: [

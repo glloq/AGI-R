@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { BARRIER_KIND_STYLES, barrierSchema, glowSchema, routeIssues, routesOf, type Barrier } from '../src/content/route-schema';
 import { barrierBodies, withSolidBodies } from '../src/content/tube-solid';
 import { BARRIER_PRESETS, GLOW_PRESETS } from '../src/content/route-presets';
-import { BARRIER, GLOW, glowMesh, tubesMesh, tubeTriangles } from '../src/rendering/tube-mesh';
+import { BARRIER, GLOW, glowDots, glowMesh, tubesMesh, tubeTriangles } from '../src/rendering/tube-mesh';
+import { DOT_TRIANGLES, glowDotsGeometry } from '../src/rendering/glow-dots';
 
 const barrier = (input: Partial<Barrier> & Pick<Barrier, 'points'>): Barrier => barrierSchema.parse({ id: 'bordure-1', profile: 'barrier', ...input });
 
@@ -124,13 +125,22 @@ describe('styles de bordures (v79, docs/67, lot TR-8)', () => {
 describe('balisage lumineux (v71, docs/60 § 7, lot TR-3)', () => {
   const glow = (input: Record<string, unknown>) => glowSchema.parse({ id: 'balisage-1', profile: 'glow', ...input });
 
-  it('veilleuses : une par espacement le long des points ; hors du maillage des tubes', () => {
-    const one = glowMesh([glow({ points: [[0, 0, 0, 3], [1, 0, 0, 3]], spacing: 1 })]).triangles;
-    const four = glowMesh([glow({ points: [[0, 0, 0, 3], [3, 0, 0, 3]], spacing: 1 })]).triangles;
-    // 2 lights, then 4: the same count each.
-    expect(four).toBe(2 * one);
+  it('veilleuses : une par espacement le long des points, un sprite chacune (LUMIERE-2, note 31)', () => {
+    const one = glowDots([glow({ points: [[0, 0, 0, 3], [1, 0, 0, 3]], spacing: 1 })]);
+    const four = glowDots([glow({ points: [[0, 0, 0, 3], [3, 0, 0, 3]], spacing: 1 })]);
+    expect(one).toHaveLength(2);
+    expect(four).toHaveLength(4);
+    // Out of the meshes of tubes and strips: only their sprites.
+    expect(glowMesh([glow({ points: [[0, 0, 0, 3], [3, 0, 0, 3]] })]).triangles).toBe(0);
     expect(tubesMesh([glow({ points: [[0, 0, 0, 3], [3, 0, 0, 3]] })]).triangles).toBe(0);
-    expect(tubeTriangles(glow({ points: [[0, 0, 0, 3], [3, 0, 0, 3]], spacing: 1 }))).toBe(four);
+    expect(tubeTriangles(glow({ points: [[0, 0, 0, 3], [3, 0, 0, 3]], spacing: 1 }))).toBe(4 * DOT_TRIANGLES);
+    // Off its wall where the top of the old cylinder was.
+    expect(Math.hypot(...four[0]!.at)).toBeCloseTo(four[0]!.radius * GLOW.dot, 6);
+    const geometry = glowDotsGeometry(four);
+    expect(geometry.getAttribute('position').count).toBe(16);
+    expect(geometry.getIndex()!.count / 3).toBe(4 * DOT_TRIANGLES);
+    // The bounds hold the whole disc, not only the centres.
+    expect(geometry.boundingBox!.min.x).toBeLessThan(-four[0]!.radius + 1e-6);
   });
 
   it('bandeau : une bande à plat sur sa surface, quelques triangles par partie ; faces vers l’extérieur', () => {
