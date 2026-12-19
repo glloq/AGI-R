@@ -1,4 +1,4 @@
-import { Box3, BoxGeometry, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3, type BufferGeometry, type Object3D, type Vector3Tuple } from 'three';
+import { Box3, BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, SRGBColorSpace, Vector3, type Object3D, type Vector3Tuple } from 'three';
 import { createOverheatLed, disposeLed, placeOnBack } from './overheat-led';
 import type { RobotModeId } from '../content/robot-modes';
 import { robotDimensions } from '../runtime/robot';
@@ -13,6 +13,8 @@ import type { RobotRig } from './robot-rig';
 
 /** The beta R-01 (greg's Blender model, converted by tools/robot-beta/convert.mjs), under the game's folder. */
 export const BETA_ROBOT_FILE = 'robot/r01-beta.glb';
+/** The trainee's straitjacket (greg's AGIR_R4_traineeVest, tools/robot-beta/convert-vest.mjs), in the hull's frame: fetched only for a trainee. */
+export const BETA_VEST_FILE = 'robot/r01-vest.glb';
 /** Its triangle budget (docs: robot-beta/blender-export-r01.md), grousers included. */
 export const BETA_ROBOT_BUDGET = 3000;
 
@@ -89,9 +91,11 @@ const LEG_KEYS = ['tilt', 'hip', 'shin', 'lift', 'ahead', 'lean'] as const;
  */
 /** The nodes of the arms and the gripper's fingers in the export (tools/robot-beta/convert.mjs). */
 const ARM_NODE = /^(PIVOT_(shoulder|elbow|wrist|finger)_|SLIDE_ram_|arm_|finger_)/;
-/** The trainee's box: a margin round the arms, the colour of cardboard. */
-const TRAINEE_MARGIN = 0.012;
-const TRAINEE_CARDBOARD = 0xb48a58;
+/** The trainee's straitjacket (lot ROBOT-3b): canvas cloth, its print on the back. */
+const VEST_CLOTH = '#e6e0cf';
+const VEST_INK = '#26292c';
+/** The print on the flat back panel of the jacket (hull's frame, m: +Z is the back). */
+const VEST_PRINT = { x: 0.086, low: -0.016, high: 0.13, z: 0.2435 };
 
 export class BetaRobot implements RobotRig {
   readonly group = new Group();
@@ -134,10 +138,12 @@ export class BetaRobot implements RobotRig {
   private upperStart = 0;
   /** Indices of the hull before its arms (lot ROBOT-3); 0: no arms in the model. */
   private hullCount = 0;
-  /** The arms' bounds, in the hull's frame. */
-  private readonly armBox = new Box3();
-  /** The trainee's cardboard box over the arms (lot ROBOT-3), made the first time. */
-  private box: Mesh | undefined;
+  /** The trainee's straitjacket over the arms (lot ROBOT-3b), fetched the first time. */
+  private vest: Mesh | undefined;
+  private vestLoading = false;
+  private trainee_ = false;
+  /** Where the straitjacket's bytes come from (set by `loadBetaRobot`; tests give the file). */
+  vestBytes: (() => Promise<ArrayBuffer | undefined>) | undefined;
   private upperBase = new Float32Array(0);
   private lowerBase = new Float32Array(0);
   private readonly upperTop = new Vector3();
@@ -239,15 +245,11 @@ export class BetaRobot implements RobotRig {
       bins.delete('SLIDE_shins|false|true');
       bins.set('SLIDE_shins|false|false', upperBin);
     }
-    // The arms, after the rest of the hull in one mesh: a trainee's box hides them (lot ROBOT-3).
+    // The arms, after the rest of the hull in one mesh: a trainee's straitjacket hides them (lot ROBOT-3b).
     const hull = bins.get(`${this.chassis.name}|false|false`);
     const arms = bins.get(`${this.chassis.name}|false|true`);
     if (arms) {
       bins.delete(`${this.chassis.name}|false|true`);
-      for (const geometry of arms.geometries) {
-        geometry.computeBoundingBox();
-        this.armBox.union(geometry.boundingBox!);
-      }
       if (hull) {
         this.hullCount = hull.geometries.reduce((sum, geometry) => sum + (geometry.index ? geometry.index.count : geometry.getAttribute('position').count), 0);
         hull.geometries.push(...arms.geometries);
@@ -748,40 +750,120 @@ export class BetaRobot implements RobotRig {
   }
 
   /**
-   * A trainee (lot ROBOT-3, note 43): a low-poly cardboard box over the arms, which are no longer
-   * drawn (their part of the hull mesh is cut off); only the gripper is refused by the World.
+   * A trainee (lot ROBOT-3, note 43; ROBOT-3b, greg 2026-12-19): a straitjacket over the arms,
+   * printed TRAINEE / SUPERVISED TRAINING on the back. It is fetched the first time only (a level
+   * without trainee loads and draws nothing more); once it is there, the arms are no longer drawn
+   * (their part of the hull mesh is cut off). Only the gripper is refused by the World.
    */
   trainee(on: boolean) {
-    const hull = this.chassis.getObjectByName(`${this.chassis.name}_mesh`) as Mesh | undefined;
-    if (hull && this.hullCount) hull.geometry.setDrawRange(0, on ? this.hullCount : Infinity);
-    if (!on && !this.box) return;
-    if (!this.box && !this.armBox.isEmpty()) {
-      const size = this.armBox.getSize(new Vector3()).addScalar(TRAINEE_MARGIN * 2);
-      const geometry = new BoxGeometry(size.x, size.y, size.z);
-      this.geometries.add(geometry);
-      const cardboard = new MeshStandardMaterial({ color: TRAINEE_CARDBOARD, roughness: 0.95, metalness: 0 });
-      this.materials.push(cardboard);
-      this.box = new Mesh(geometry, cardboard);
-      this.box.name = 'trainee_box';
-      this.box.castShadow = true;
-      this.box.receiveShadow = true;
-      this.armBox.getCenter(this.box.position);
-      this.chassis.add(this.box);
+    this.trainee_ = on;
+    if (on && !this.vest && !this.vestLoading && this.vestBytes) {
+      this.vestLoading = true;
+      void this.vestBytes()
+        .then(async bytes => {
+          if (!bytes) return;
+          const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+          const gltf = await new GLTFLoader().parseAsync(bytes.slice(0), '');
+          let source: Mesh | undefined;
+          gltf.scene.traverse(child => { if (child instanceof Mesh && !source) source = child; });
+          if (source) this.wearVest(source.geometry as BufferGeometry);
+          gltf.scene.traverse(child => { if (child instanceof Mesh) child.geometry.dispose(); });
+        })
+        .catch(() => undefined)
+        .finally(() => { this.vestLoading = false; });
     }
-    if (this.box) this.box.visible = on;
+    const worn = on && !!this.vest;
+    const hull = this.chassis.getObjectByName(`${this.chassis.name}_mesh`) as Mesh | undefined;
+    if (hull && this.hullCount) hull.geometry.setDrawRange(0, worn ? this.hullCount : Infinity);
+    if (this.vest) this.vest.visible = on;
+  }
+
+  /** Builds the straitjacket's mesh: the jacket and its print, one geometry, one draw call. */
+  wearVest(source: BufferGeometry) {
+    if (this.vest) return;
+    const jacket = toFloat(source.clone());
+    jacket.deleteAttribute('uv');
+    const count = jacket.getAttribute('position').count;
+    // The cloth reads a plain corner of the canvas; the print quad maps the whole canvas.
+    const uvs = new Float32Array(count * 2).fill(0.01);
+    jacket.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
+    const { x, low, high, z } = VEST_PRINT;
+    const print = new BufferGeometry();
+    print.setAttribute('position', new Float32BufferAttribute([-x, low, z, x, low, z, x, high, z, -x, high, z], 3));
+    print.setAttribute('normal', new Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
+    print.setAttribute('uv', new Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+    print.setIndex([0, 1, 2, 0, 2, 3]);
+    const geometry = merge([jacket, print]);
+    this.geometries.add(geometry);
+    const material = new MeshStandardMaterial({ color: VEST_CLOTH, roughness: 0.95, metalness: 0 });
+    const texture = vestPrint((high - low) / (2 * x));
+    if (texture) {
+      material.color.set(0xffffff);
+      material.map = texture;
+    }
+    patchTones(material);
+    this.materials.push(material);
+    this.vest = new Mesh(geometry, material);
+    this.vest.name = 'trainee_vest';
+    this.vest.castShadow = true;
+    this.vest.receiveShadow = true;
+    this.chassis.add(this.vest);
+    this.trainee(this.trainee_);
   }
 
   get isTrainee() {
-    return this.box?.visible === true;
+    return this.trainee_;
+  }
+
+  get vestWorn() {
+    return this.vest?.visible === true;
   }
 
   dispose() {
     if (this.led) disposeLed(this.led);
     for (const grousers of this.grousers) grousers.dispose();
     for (const geometry of this.geometries) geometry.dispose();
-    for (const material of this.materials) material.dispose();
+    for (const material of this.materials) {
+      material.map?.dispose();
+      material.dispose();
+    }
     this.group.removeFromParent();
   }
+}
+
+/**
+ * The straitjacket's canvas: cloth all over, TRAINEE in large stencil letters and SUPERVISED
+ * TRAINING under it, as printed on the back of a work jacket. `aspect`: height / width of the
+ * back panel. Undefined without a DOM (unit tests): the jacket is then plain cloth.
+ */
+function vestPrint(aspect: number) {
+  if (typeof document === 'undefined') return undefined;
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = Math.round(256 * aspect);
+  const context = canvas.getContext('2d');
+  if (!context) return undefined;
+  const { width, height } = canvas;
+  context.fillStyle = VEST_CLOTH;
+  context.fillRect(0, 0, width, height);
+  context.fillStyle = VEST_INK;
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  const fit = (text: string, size: number, y: number, weight: string) => {
+    context.font = `${weight} ${size}px Impact, 'Arial Black', sans-serif`;
+    const scale = Math.min(1, (width * 0.9) / context.measureText(text).width);
+    context.save();
+    context.translate(width / 2, y);
+    context.scale(scale, 1);
+    context.fillText(text, 0, 0);
+    context.restore();
+  };
+  fit('TRAINEE', Math.round(height * 0.36), height * 0.4, '900');
+  context.fillRect(width * 0.08, height * 0.63, width * 0.84, Math.max(2, height * 0.025));
+  fit('SUPERVISED TRAINING', Math.round(height * 0.13), height * 0.77, '700');
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
 }
 
 /** Plain float positions and normals (the quantized ones merge badly and patch no shader). */
@@ -848,6 +930,9 @@ export async function loadBetaRobot(url: string): Promise<BetaRobot | undefined>
     return undefined;
   }
   const gltf = await new GLTFLoader().parseAsync(bytes.slice(0), '');
-  return new BetaRobot(gltf.scene);
+  const robot = new BetaRobot(gltf.scene);
+  const vestUrl = url.replace(BETA_ROBOT_FILE, BETA_VEST_FILE);
+  robot.vestBytes = () => fetch(vestUrl).then(response => (response.ok ? response.arrayBuffer() : undefined));
+  return robot;
 }
 let file: Promise<ArrayBuffer | undefined> | undefined;
