@@ -1557,7 +1557,6 @@ export function startSession(
     const [leftTrack, rightTrack] = tracked ? trackSpeeds(world.motion.wheel, world.motion.turn) : [0, 0];
     sounds.motors(leftTrack, rightTrack, tracked && world.motion.boost);
     if (sounds.robotMechanicsReady) expose('robotMechanicsReady', 'true');
-    if (running) expose('recordedTrackMotor', sounds.recordedTrackMotorActive ? 'true' : 'false');
     expose('motors', `${sounds.motorGains[0].toFixed(2)},${sounds.motorGains[1].toFixed(2)}`);
     expose('rolling', sounds.rollingKind ?? 'none');
     expose('rollingSound', sounds.rollingSound ?? 'none');

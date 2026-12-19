@@ -13,8 +13,6 @@
 export const TRACK_HALF_GAUGE = 0.16;
 
 export const MOTOR = {
-  /** The wave of a motor: a triangle, round, where a saw buzzed (SONS-2). */
-  wave: 'triangle' as OscillatorType,
   /** Pitch at rest and what full speed adds (Hz): the whine of a small toy motor. */
   base: 150,
   span: 230,
@@ -48,39 +46,15 @@ export const MOTOR = {
 
 /**
  * SONS-6 (greg, 2026-12-18: « petit moteur électrique voiture télécommandée au max pour les
- * chevilles ») : the motors of the tracks rev like a small RC car pushed to the max. The recorded
- * loop climbs much higher with speed, a thin whine of the motor's windings rides on top of it, the
- * motors spin up quickly when the robot starts and wind down for a moment when it stops (the pitch
- * glides down while the sound fades), a start pulls harder for an instant, and reversing a track
- * clacks its gears.
+ * chevilles ») : how the motors of the tracks move. They spin up quickly when the robot starts and
+ * wind down for a moment when it stops (the pitch glides down while the sound fades), a start
+ * pulls harder for an instant, the track links clatter, and reversing a track clacks its gears.
  */
-/** SONS-6b (greg, 2026-12-19: « le bruit du moteur est trop agressif ») : rate, whine and pull toned down. */
 export const RC = {
-  /** Playback rate of the recorded loop: at the slowest, what full speed adds, boost, backwards. */
-  rate: 0.68,
-  rateSpan: 0.5,
-  rateBoost: 1.1,
-  rateReverse: 0.9,
-  /** Where the loop's rate falls to while the motor winds down. */
-  rateIdle: 0.5,
-  /** Low-pass over the recorded loop (Hz): its cutoff at rest and what full speed opens (SONS-6b). */
-  softLow: 900,
-  softSpan: 1100,
   /** Time constants (s): rising quickly, winding down slower (pitch), fading (loudness). */
   spinUp: 0.07,
   spinDown: 0.24,
   fadeOut: 0.16,
-  /** The whine of the windings: pitch at rest and what full speed adds (Hz), boost, loudness. */
-  whineBase: 260,
-  whineSpan: 520,
-  whineBoost: 1.1,
-  whineGain: 0.03,
-  /** Band-pass of the whine: centre as a multiple of the pitch, resonance. */
-  whineBright: 2,
-  whineQ: 7,
-  /** The reducer's second stage: its whine at this share of the motor's, this share as loud (SONS-6d). */
-  reducer: 0.38,
-  reducerGain: 1.2,
   /** A start pulls harder: extra loudness for this share of a sudden rise of the level. */
   strain: 0.35,
   /**
@@ -102,16 +76,37 @@ export const RC = {
   clackSeconds: 0.04,
 } as const;
 
-/** The playback rate of the recorded motor loop at a motor level (SONS-6). */
-export function recordedRate(level: number, reverse: boolean, boost: boolean) {
-  if (level <= 0) return RC.rateIdle;
-  return (RC.rate + RC.rateSpan * Math.sqrt(level)) * (reverse ? RC.rateReverse : 1) * (boost ? RC.rateBoost : 1);
-}
+/**
+ * SONS-6e (greg, 2026-12-19 1 h 44 : « ça sonne comme un coup de vent… il manque les engrenages et
+ * l'effet moteur électrique pour jouet ») : a toy's small brushed motor behind a gearbox, all
+ * synthesised, built like the real thing. The rotor turns at `spin` (Hz); its three-pole
+ * commutator buzzes at 3 × spin; the pinion (10 teeth) whines at 10 × spin, wobbling once a turn;
+ * the reducer's slower stage growls at 2.5 × spin. The brushes' crackle (SONS-2b) stays under it.
+ */
+export const TOY = {
+  /** Rotor speed (Hz): creeping, and what full speed adds; boost and backwards factors. */
+  spin: 60,
+  spinSpan: 200,
+  boost: 1.2,
+  reverse: 0.9,
+  /** The commutator's buzz: harmonic of the rotor, loudness, low-pass as a multiple of its pitch. */
+  buzz: 3,
+  buzzGain: 0.026,
+  buzzBright: 3,
+  /** The pinion's whine: harmonic, loudness, how much it wobbles once a turn (0 to 1). */
+  pinion: 10,
+  pinionGain: 0.008,
+  wobble: 0.6,
+  /** The reducer's growl: harmonic, loudness, low-pass (Hz). */
+  reducer: 2.5,
+  reducerGain: 0.02,
+  reducerLow: 1400,
+} as const;
 
-/** The whine of the windings at a motor level (SONS-6): pitch (Hz), band-pass centre, loudness. */
-export function whineLevel(level: number, reverse: boolean, boost: boolean) {
-  const pitch = (RC.whineBase + RC.whineSpan * Math.sqrt(Math.max(0, level))) * (boost ? RC.whineBoost : 1) * (reverse ? MOTOR.reverse : 1);
-  return { pitch, centre: pitch * RC.whineBright, gain: level > 0 ? RC.whineGain * (0.3 + 0.7 * level) : 0 };
+/** What the toy motor of one track plays at a motor level: rotor speed and its voices' pitches. */
+export function toyMotor(level: number, reverse: boolean, boost: boolean) {
+  const spin = (TOY.spin + TOY.spinSpan * Math.sqrt(Math.max(0, level))) * (boost ? TOY.boost : 1) * (reverse ? TOY.reverse : 1);
+  return { spin, buzz: spin * TOY.buzz, pinion: spin * TOY.pinion, reducer: spin * TOY.reducer };
 }
 
 /** Links in the shared clatter sample (one second long at rate 1). */

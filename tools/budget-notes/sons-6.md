@@ -1,4 +1,4 @@
-# SONS-6 : +2 ko gz environ au jeu
+# SONS-6 : +0,9 ko gz (sous le seuil de 1,5 ko ; note gardée pour l’historique) au jeu
 
 Quoi : servos de la tête et pas de l'humanoïde (`src/audio/robot-servos.ts`), sifflement, ralenti
 et clac des moteurs de chenilles (`track-motors.ts`, `sound-player.ts`).

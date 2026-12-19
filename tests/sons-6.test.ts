@@ -1,17 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { CLATTER_LINKS, GearWatch, RC, clatterRate, clatterSamples, motorStrain, recordedRate, whineLevel } from '../src/audio/track-motors';
+import { CLATTER_LINKS, GearWatch, RC, TOY, clatterRate, clatterSamples, motorStrain, toyMotor } from '../src/audio/track-motors';
 
-describe('SONS-6: track motors of a small RC car pushed to the max', () => {
-  it('revs the loop much higher at full speed, boost higher still, winding down at rest', () => {
-    expect(recordedRate(1, false, false)).toBeGreaterThan(1.1);
-    expect(recordedRate(1, false, true)).toBeGreaterThan(recordedRate(1, false, false));
-    expect(recordedRate(1, true, false)).toBeLessThan(recordedRate(1, false, false));
-    expect(recordedRate(0, false, false)).toBe(RC.rateIdle);
-  });
-  it('whines thin and high with speed', () => {
-    expect(whineLevel(0, false, false).gain).toBe(0);
-    expect(whineLevel(1, false, false).pitch).toBeGreaterThan(whineLevel(0.2, false, false).pitch);
-    expect(whineLevel(1, false, false).pitch).toBeLessThan(800);
+describe('SONS-6: track motors of a toy with a gearbox', () => {
+  it('turns a toy motor faster with speed, its gearbox following the rotor (SONS-6e)', () => {
+    const slow = toyMotor(0.1, false, false), fast = toyMotor(1, false, false);
+    expect(fast.spin).toBeGreaterThan(slow.spin);
+    expect(fast.buzz).toBeCloseTo(fast.spin * TOY.buzz);
+    expect(fast.pinion).toBeCloseTo(fast.spin * TOY.pinion);
+    expect(fast.reducer).toBeCloseTo(fast.spin * TOY.reducer);
+    expect(toyMotor(1, false, true).spin).toBeGreaterThan(fast.spin);
+    expect(toyMotor(1, true, false).spin).toBeLessThan(fast.spin);
   });
   it('pulls harder on a sudden start only', () => {
     expect(motorStrain(0, 1)).toBeCloseTo(1 + RC.strain);

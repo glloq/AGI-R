@@ -8,7 +8,7 @@ import { CUE_ASSETS, type Decay, type NoiseLayer, type SynthAsset, type ToneLaye
 import { isVariant, type Cue, type SoundKey, type VariantId } from './cues';
 import { climbPitch, ROLL_RECIPES, rollLevel } from './rolling';
 import type { RobotMechanicalSound } from './robot-mechanics';
-import { GearWatch, MOTOR, RC, clatterRate, clatterSamples, crackleSamples, motorLevel, motorStrain, recordedRate, whineLevel } from './track-motors';
+import { GearWatch, MOTOR, RC, TOY, clatterRate, clatterSamples, crackleSamples, motorLevel, motorStrain, toyMotor } from './track-motors';
 import type { RollSound } from '../content/surface-presets';
 import { onMasterVolume, playedVolume } from './volume';
 import { AUDIO_PROFILES, type AudioProfile, type SoundPriority } from '../content/audio-profiles';
@@ -41,6 +41,15 @@ let decoding: Promise<typeof import('./sample-decode')> | undefined;
 const loadDecoder = () => decoding ??= import('./sample-decode');
 import type { BankVariant } from '../content/sound-bank';
 import type { DecodableFile } from './sample-decode';
+
+/** One track's toy motor and gearbox (SONS-6e), with the clatter of its links. */
+interface ToyMotorVoice {
+  readonly buzz: OscillatorNode; readonly buzzFilter: BiquadFilterNode; readonly buzzOut: GainNode;
+  readonly pinion: OscillatorNode; readonly pinionOut: GainNode; readonly wobble: OscillatorNode; readonly wobbleDepth: GainNode;
+  readonly reducer: OscillatorNode; readonly reducerFilter: BiquadFilterNode; readonly reducerOut: GainNode;
+  readonly crackle: AudioBufferSourceNode; readonly gritFilter: BiquadFilterNode; readonly grit: GainNode;
+  readonly clatter: AudioBufferSourceNode; readonly clatterFilter: BiquadFilterNode; readonly clatterOut: GainNode;
+}
 
 /** Layers of triggered sounds sounding at once, whatever the profile (each layer is a voice). */
 export const EFFECT_VOICES = 32;
@@ -295,14 +304,11 @@ export class SoundPlayer {
   lastMuffled = false;
   private rolling: RollingVoice | undefined;
   /** The two track motors (SONS-1): a tone through a low-pass each, built on the first move. */
-  private motorVoices: { readonly tone: OscillatorNode; readonly filter: BiquadFilterNode; readonly out: GainNode; readonly crackle: AudioBufferSourceNode; readonly gritFilter: BiquadFilterNode; readonly grit: GainNode }[] | undefined;
+  private motorVoices: ToyMotorVoice[] | undefined;
   /** The shared crackle of the motors (SONS-2b), made on the first move. */
   private robotRecording: RobotRecording | undefined;
   private robotPreparing = false;
-  private recordedMotors: { source: AudioBufferSourceNode; filter: BiquadFilterNode; gain: GainNode }[] | undefined;
   private crackleSample: AudioBuffer | undefined;
-  /** SONS-6: the whine of the motors' windings (one per track), on top of the loop or the synth. */
-  private whineVoices: { readonly tone: AudioBufferSourceNode; readonly filter: BiquadFilterNode; readonly out: GainNode; readonly gear: BiquadFilterNode; readonly gearOut: GainNode; readonly clatter: AudioBufferSourceNode; readonly clatterFilter: BiquadFilterNode; readonly clatterOut: GainNode }[] | undefined;
   private clatterSample: AudioBuffer | undefined;
   /** SONS-6: the levels of the two motors at the last frame (a start pulls), their gears, the time. */
   private readonly motorBefore: [number, number] = [0, 0];
@@ -877,7 +883,6 @@ export class SoundPlayer {
   }
 
   get robotMechanicsReady() { return Boolean(this.robotRecording); }
-  get recordedTrackMotorActive() { return this.recordedMotors !== undefined && this.motorGains.some(gain => gain > 0); }
 
   /** Load after play starts, never in the editor or while sound is disabled. */
   prepareRobotMechanics() {
@@ -909,73 +914,62 @@ export class SoundPlayer {
     return true;
   }
 
-  private recordedTrackMotors(recording: RobotRecording, levels: ReturnType<typeof motorLevel>[], loud: boolean, boost: boolean) {
-    if (!loud && !this.recordedMotors) return;
-    const context = loud ? this.ensure() : this.context;
-    if (!context || !this.master) return;
-    if (loud && !this.recordedMotors) {
-      this.stopMotors();
-      const [offset, duration] = recording.segments.motor;
-      this.recordedMotors = [0, 1].map(side => {
-        const source = context.createBufferSource();
-        const gain = context.createGain();
-        gain.gain.value = 0;
-        source.buffer = recording.buffer;
-        source.loop = true;
-        source.loopStart = offset;
-        source.loopEnd = offset + duration;
-        // SONS-6b (greg: « trop agressif ») : the recording's hiss rounded off by a gentle low-pass.
-        const filter = context.createBiquadFilter();
-        filter.type = 'lowpass';
-        filter.Q.value = 0.5;
-        filter.frequency.value = RC.softLow;
-        source.connect(filter).connect(gain).connect(this.master!);
-        source.start(0, offset + side * duration * 0.37);
-        return { source, filter, gain };
-      });
-    }
-    const now = context.currentTime;
-    this.recordedMotors?.forEach(({ source, filter, gain }, side) => {
-      const level = levels[side]!;
-      filter.frequency.setTargetAtTime(RC.softLow + RC.softSpan * level.level, now, 0.08);
-      // SONS-6: spins up quickly, a start pulls harder, winds down (lower and fading) when it stops.
-      const rising = level.level >= this.motorBefore[side]!;
-      gain.gain.setTargetAtTime(level.gain * 3 * motorStrain(this.motorBefore[side]!, level.level), now, level.gain ? 0.045 : RC.fadeOut);
-      source.playbackRate.setTargetAtTime(recordedRate(level.level, level.reverse, boost), now, rising && level.gain ? RC.spinUp : RC.spinDown);
-    });
-  }
-
   /**
    * The electric motors of the tracks (SONS-1, note 59): `left` and `right` the speeds of the two
    * tracks (m/s, signed). Called each frame; the voices are built on the first move, then only
-   * their pitch, filter and loudness follow each track.
+   * their pitch, filter and loudness follow each track. SONS-6e: a toy's brushed motor and its
+   * gearbox (commutator buzz, pinion whine wobbling once a turn, reducer growl, brushes' crackle),
+   * over the clatter of the track links.
    */
   motors(left: number, right: number, boost = false) {
     const levels = this.enabled() ? [motorLevel(left, boost), motorLevel(right, boost)] : [motorLevel(0), motorLevel(0)];
     const loud = levels[0]!.gain > 0 || levels[1]!.gain > 0;
-    if (this.robotRecording) this.recordedTrackMotors(this.robotRecording, levels, loud, boost);
     this.motorGains[0] = levels[0]!.gain;
     this.motorGains[1] = levels[1]!.gain;
-    this.windings(levels, loud, boost, [left, right]);
     const before = [this.motorBefore[0], this.motorBefore[1]] as const;
     this.motorBefore[0] = levels[0]!.level;
     this.motorBefore[1] = levels[1]!.level;
-    if (this.robotRecording) return;
-    if (!loud && !this.motorVoices) return;
     const context = loud ? this.ensure() : this.context;
+    const now = context?.currentTime ?? 0;
+    const seconds = this.motorTime === undefined ? 0 : Math.max(0, Math.min(0.25, now - this.motorTime));
+    this.motorTime = now;
     if (!context || !this.master) return;
+    for (const side of [0, 1] as const) {
+      if (this.gears[side].step(this.enabled() ? [left, right][side]! : 0, seconds)) this.clack();
+    }
+    if (!loud && !this.motorVoices) return;
+    const master = this.master;
     const voices = this.motorVoices ??= [0, 1].map(side => {
-      const tone = context.createOscillator();
-      tone.type = MOTOR.wave;
-      // The two motors are not quite the same: a hair apart, alive without beating (SONS-2).
-      if (tone.detune) tone.detune.value = side ? MOTOR.detune : -MOTOR.detune;
-      const filter = context.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.Q.value = MOTOR.q;
-      const out = context.createGain();
-      out.gain.value = 0;
-      tone.connect(filter).connect(out).connect(this.master!);
-      tone.start();
+      const oscillator = (type: OscillatorType) => {
+        const tone = context.createOscillator();
+        tone.type = type;
+        // The two motors are not quite the same: a hair apart, alive without beating (SONS-2).
+        if (tone.detune) tone.detune.value = side ? MOTOR.detune : -MOTOR.detune;
+        tone.start();
+        return tone;
+      };
+      const silent = () => { const gain = context.createGain(); gain.gain.value = 0; return gain; };
+      // The commutator's buzz.
+      const buzz = oscillator('sawtooth');
+      const buzzFilter = context.createBiquadFilter();
+      buzzFilter.type = 'lowpass';
+      buzzFilter.Q.value = MOTOR.q;
+      const buzzOut = silent();
+      buzz.connect(buzzFilter).connect(buzzOut).connect(master);
+      // The pinion's whine, its loudness wobbling once a turn of the rotor.
+      const pinion = oscillator('triangle');
+      const pinionOut = silent();
+      const wobble = oscillator('sine');
+      const wobbleDepth = silent();
+      wobble.connect(wobbleDepth).connect(pinionOut.gain);
+      pinion.connect(pinionOut).connect(master);
+      // The reducer's growl.
+      const reducer = oscillator('square');
+      const reducerFilter = context.createBiquadFilter();
+      reducerFilter.type = 'lowpass';
+      reducerFilter.frequency.value = TOY.reducerLow;
+      const reducerOut = silent();
+      reducer.connect(reducerFilter).connect(reducerOut).connect(master);
       // SONS-2b: the brushes' crackle, each motor from its own place in the shared sample.
       const crackle = context.createBufferSource();
       crackle.buffer = this.crackleBuffer(context);
@@ -983,60 +977,9 @@ export class SoundPlayer {
       const gritFilter = context.createBiquadFilter();
       gritFilter.type = 'bandpass';
       gritFilter.Q.value = 0.8;
-      const grit = context.createGain();
-      grit.gain.value = 0;
-      crackle.connect(gritFilter).connect(grit).connect(this.master!);
+      const grit = silent();
+      crackle.connect(gritFilter).connect(grit).connect(master);
       crackle.start(0, side * 0.23);
-      return { tone, filter, out, crackle, gritFilter, grit };
-    });
-    const now = context.currentTime;
-    voices.forEach((voice, side) => {
-      const level = levels[side]!;
-      const fade = level.gain ? 0.05 : RC.fadeOut;
-      voice.out.gain.setTargetAtTime(level.gain * motorStrain(before[side]!, level.level), now, fade);
-      voice.grit.gain.setTargetAtTime(level.grit, now, fade);
-      // SONS-6: the pitch rises quickly and glides down while the motor winds down.
-      const pace = level.gain && level.level >= before[side]! ? RC.spinUp : RC.spinDown;
-      voice.tone.frequency.setTargetAtTime(level.pitch, now, pace);
-      voice.filter.frequency.setTargetAtTime(level.cutoff, now, pace);
-      if (level.gain === 0) return;
-      voice.gritFilter.frequency.setTargetAtTime(level.gritCentre, now, 0.06);
-    });
-  }
-
-  /**
-   * SONS-6: the thin whine of the motors' windings, the RC car's voice, over the recorded loop or
-   * the synth; and the clack of the gears when a track drives again the other way.
-   */
-  private windings(levels: readonly ReturnType<typeof motorLevel>[], loud: boolean, boost: boolean, speeds: readonly [number, number]) {
-    const context = loud ? this.ensure() : this.context;
-    const now = context?.currentTime ?? 0;
-    const seconds = this.motorTime === undefined ? 0 : Math.max(0, Math.min(0.25, now - this.motorTime));
-    this.motorTime = now;
-    if (!context || !this.master) return;
-    for (const side of [0, 1] as const) {
-      if (this.gears[side].step(this.enabled() ? speeds[side] : 0, seconds)) this.clack();
-    }
-    if (!loud && !this.whineVoices) return;
-    const voices = this.whineVoices ??= [0, 1].map(side => {
-      // SONS-6c: the gears' whine is noise through a narrow band (as recorded gears sound), not a tone.
-      const tone = context.createBufferSource();
-      tone.buffer = this.noiseBuffer(context);
-      tone.loop = true;
-      const filter = context.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.Q.value = RC.whineQ;
-      const out = context.createGain();
-      out.gain.value = 0;
-      tone.connect(filter).connect(out).connect(this.master!);
-      // SONS-6d (greg: « moteur électrique avec réducteur ») : the reducer's slower stage, lower.
-      const gear = context.createBiquadFilter();
-      gear.type = 'bandpass';
-      gear.Q.value = RC.whineQ;
-      const gearOut = context.createGain();
-      gearOut.gain.value = 0;
-      tone.connect(gear).connect(gearOut).connect(this.master!);
-      tone.start(0, side * 0.11);
       // SONS-6c: the links of the track clattering, as fast as the track runs.
       const clatter = context.createBufferSource();
       clatter.buffer = this.clatterBuffer(context);
@@ -1044,26 +987,34 @@ export class SoundPlayer {
       const clatterFilter = context.createBiquadFilter();
       clatterFilter.type = 'bandpass';
       clatterFilter.Q.value = RC.clatterQ;
-      const clatterOut = context.createGain();
-      clatterOut.gain.value = 0;
-      clatter.connect(clatterFilter).connect(clatterOut).connect(this.master!);
+      const clatterOut = silent();
+      clatter.connect(clatterFilter).connect(clatterOut).connect(master);
       clatter.start(0, side * 0.37);
-      return { tone, filter, out, gear, gearOut, clatter, clatterFilter, clatterOut };
+      return { buzz, buzzFilter, buzzOut, pinion, pinionOut, wobble, wobbleDepth, reducer, reducerFilter, reducerOut, crackle, gritFilter, grit, clatter, clatterFilter, clatterOut };
     });
     voices.forEach((voice, side) => {
       const level = levels[side]!;
-      const whine = whineLevel(level.level, level.reverse, boost);
-      const rising = level.gain && level.level >= this.motorBefore[side]!;
-      voice.out.gain.setTargetAtTime(whine.gain, now, level.gain ? 0.05 : RC.fadeOut);
-      voice.gearOut.gain.setTargetAtTime(whine.gain * RC.reducerGain, now, level.gain ? 0.05 : RC.fadeOut);
-      voice.gear.frequency.setTargetAtTime(whine.pitch * RC.reducer, now, rising ? RC.spinUp : RC.spinDown);
-      voice.clatterOut.gain.setTargetAtTime(level.gain ? RC.clatterGain * (0.35 + 0.65 * level.level) : 0, now, level.gain ? 0.04 : 0.08);
-      if (level.gain) {
-        voice.clatter.playbackRate.setTargetAtTime(clatterRate(speeds[side]!), now, 0.05);
-        voice.clatterFilter.frequency.setTargetAtTime(RC.clatterLow + RC.clatterSpan * level.level, now, 0.05);
-      }
-      // The narrow band sits on the gears' pitch: it rises with the motor and glides down after.
-      voice.filter.frequency.setTargetAtTime(whine.pitch, now, rising ? RC.spinUp : RC.spinDown);
+      const on = level.gain > 0;
+      const fade = on ? 0.05 : RC.fadeOut;
+      // A start pulls harder; the motor spins up quickly and winds down (lower, fading) when it stops.
+      const pull = level.gain / MOTOR.gain * motorStrain(before[side]!, level.level);
+      const pace = on && level.level >= before[side]! ? RC.spinUp : RC.spinDown;
+      const toy = toyMotor(level.level, level.reverse, boost);
+      voice.buzzOut.gain.setTargetAtTime(TOY.buzzGain * pull, now, fade);
+      voice.pinionOut.gain.setTargetAtTime(TOY.pinionGain * pull, now, fade);
+      voice.wobbleDepth.gain.setTargetAtTime(TOY.pinionGain * pull * TOY.wobble, now, fade);
+      voice.reducerOut.gain.setTargetAtTime(TOY.reducerGain * pull, now, fade);
+      voice.grit.gain.setTargetAtTime(level.grit, now, fade);
+      voice.buzz.frequency.setTargetAtTime(toy.buzz, now, pace);
+      voice.buzzFilter.frequency.setTargetAtTime(toy.buzz * TOY.buzzBright, now, pace);
+      voice.pinion.frequency.setTargetAtTime(toy.pinion, now, pace);
+      voice.wobble.frequency.setTargetAtTime(toy.spin, now, pace);
+      voice.reducer.frequency.setTargetAtTime(toy.reducer, now, pace);
+      voice.clatterOut.gain.setTargetAtTime(on ? RC.clatterGain * (0.35 + 0.65 * level.level) : 0, now, on ? 0.04 : 0.08);
+      if (!on) return;
+      voice.gritFilter.frequency.setTargetAtTime(level.gritCentre, now, 0.06);
+      voice.clatter.playbackRate.setTargetAtTime(clatterRate([left, right][side]!), now, 0.05);
+      voice.clatterFilter.frequency.setTargetAtTime(RC.clatterLow + RC.clatterSpan * level.level, now, 0.05);
     });
   }
 
@@ -1096,26 +1047,19 @@ export class SoundPlayer {
   }
 
   private stopMotors() {
-    for (const { source, filter, gain } of this.recordedMotors ?? []) {
-      try { source.stop(); } catch { /* already stopped */ }
-      source.disconnect(); filter.disconnect(); gain.disconnect();
-    }
-    this.recordedMotors = undefined;
-    for (const voice of this.whineVoices ?? []) {
-      try { voice.tone.stop(); voice.clatter.stop(); } catch { /* already stopped */ }
-      for (const node of [voice.tone, voice.filter, voice.out, voice.gear, voice.gearOut, voice.clatter, voice.clatterFilter, voice.clatterOut]) node.disconnect();
-    }
-    this.whineVoices = undefined;
-    this.motorBefore[0] = this.motorBefore[1] = 0;
-    this.motorTime = undefined;
     const voices = this.motorVoices;
     this.motorVoices = undefined;
     this.motorGains[0] = this.motorGains[1] = 0;
+    this.motorBefore[0] = this.motorBefore[1] = 0;
+    this.motorTime = undefined;
     for (const voice of voices ?? []) {
-      try { voice.tone.stop(); voice.crackle.stop(); } catch { /* already stopped */ }
-      for (const node of [voice.tone, voice.filter, voice.out, voice.crackle, voice.gritFilter, voice.grit]) node.disconnect();
+      for (const source of [voice.buzz, voice.pinion, voice.wobble, voice.reducer, voice.crackle, voice.clatter]) {
+        try { source.stop(); } catch { /* already stopped */ }
+      }
+      for (const node of Object.values(voice)) node.disconnect();
     }
   }
+
 
   /** Plays the family's own rolling sound at `level` (0 to 1); false while its samples are not made yet. */
   private rollSound(sound: VariantId, level: number, climb: number) {
