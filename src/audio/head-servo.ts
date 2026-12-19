@@ -19,9 +19,9 @@ export const SERVO = {
   full: 3,
   /** Loudness share of the slowest move (a fast one is at 1). */
   soft: 0.55,
-  /** Pitch of a knock's body (Hz) on a slow move and on a fast one; the second axis a little lower. */
-  body: 120,
-  bodyFast: 165,
+  /** Pitch of a knock's body (Hz) on a slow move and on a fast one (SONS-7e : « pas aussi grave »); the second axis a little lower. */
+  body: 230,
+  bodyFast: 310,
   second: 0.82,
   /** How far the body's pitch drops during a knock, and how long a knock lasts (s). */
   drop: 0.6,
@@ -29,7 +29,7 @@ export const SERVO = {
   /** Loudness of a knock, and of its noise (the gears' contact), muffled under `muffle` Hz. */
   gain: 0.06,
   contact: 0.35,
-  muffle: 650,
+  muffle: 1200,
 } as const;
 
 export type ServoAxis = 0 | 1;

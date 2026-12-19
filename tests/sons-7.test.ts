@@ -9,11 +9,11 @@ describe('SONS-7: head servos knock low and muffled, quicker as the head turns f
     expect(fast.level).toBeGreaterThan(slow.level);
     expect(servoVoice(40, 0)).toEqual(fast);
   });
-  it('stays low: no knock body above 200 Hz (« éviter les bruits aigus »)', () => {
+  it('stays low: no knock body above 350 Hz (« éviter les bruits aigus »)', () => {
     for (const rate of [0.2, 1, 3, 10]) for (const axis of [0, 1] as const) {
-      expect(servoVoice(rate, axis).pitch).toBeLessThanOrEqual(200);
+      expect(servoVoice(rate, axis).pitch).toBeLessThanOrEqual(350);
     }
-    expect(SERVO.muffle).toBeLessThanOrEqual(1000);
+    expect(SERVO.muffle).toBeLessThanOrEqual(1500);
   });
   it('knocks quicker on a long fast sweep, not on a slow one', () => {
     const sweep = new ServoSweep();
