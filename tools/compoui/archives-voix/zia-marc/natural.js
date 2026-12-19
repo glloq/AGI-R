@@ -130,7 +130,10 @@ function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit
    const ag=stop?(natVoicedStops.has(p)?(u<closure?.19:.06):0):fric?(natVoicedFric.has(p)?(attack?.56:.42):0):quiet?.57:glide?.72:p==='r'?(frSilentNeighbour?.18:frR?.52:.43):1;
    const burst=u<closure?0:Math.exp(-(u-closure)*(p==='p'||p==='b'?20:15))*Math.min(1,(u-closure)*34);
    const ng=(stop?burst*.85:fric?(.66+.34*Math.sin(Math.PI*u))*(natVoicedFric.has(p)?(attack?.56:.70):1):p==='r'?(frSilentNeighbour?.48:frR?.24:.32):.024)*settings.grain*(zia?(stop||fric?1:p==='r'?zia.roughR:zia.breath):1);
-   const ramp=Math.min(1,i/ms(5),(total-(off+i))/ms(8));
+   // The resonators may still carry energy after excitation drops; mute the
+   // rendered edge before the silence resets their state.
+   const endRamp=zia&&!post?natSmooth((count-i-1)/ms(7)):1;
+   const ramp=Math.min(1,i/ms(5),(total-(off+i))/ms(8))*endRamp;
    const tail=!post?Math.min(1,(count-i)/ms(v4?17:13)):1;
    const consonantLead=v4&&fric?natSmooth(i/ms(5)):1;
    voiced+=.065*(ag*tail-voiced);noiseGain+=.14*(ng*tail*consonantLead-noiseGain);

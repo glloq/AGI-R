@@ -19,6 +19,14 @@ try{
  await page.locator('#version').selectOption('spokenMarc');
  assert.doesNotMatch(await page.locator('#voice-note').textContent(),/variante/);
  await page.locator('#version').selectOption('ziaVoices');
+ await page.locator('#sharedRate').click();
+ assert.equal(await page.locator('#speed').isDisabled(),true);
+ assert.equal(await page.evaluate(()=>features().rate),1);
+ await page.locator('[data-voice="smiley"]').click();
+ assert.equal(await page.evaluate(()=>features().rate),1);
+ await page.locator('#sharedRate').click();
+ assert.equal(await page.locator('#speed').isDisabled(),false);
+ assert.equal(await page.evaluate(()=>features().rate),1.15);
  const results=await page.evaluate(async(audioFiles)=>{
   const must=(cond,msg)=>{if(!cond)throw Error(msg);};
   const signature=async r=>Array.from(new Uint8Array(await r.blob.arrayBuffer()),x=>String.fromCharCode(x)).join('');
@@ -29,7 +37,11 @@ try{
   for(const id of controls){
    voice.value=id; preset();
    const out=await signature(render(tokens,'ziaVoices',true));
-   if(audioFiles)samples.push(btoa(out));
+   if(audioFiles){
+    sharedRate.setAttribute('aria-pressed','true');
+    samples.push(btoa(await signature(render(tokens,'ziaVoices',true))));
+    sharedRate.setAttribute('aria-pressed','false');
+   }
    const prev=await signature(render(tokens,'spokenMarc',true));
    if(id==='zia'||id==='points1')must(out===prev,'Témoin modifié : '+id);
    else{
@@ -38,6 +50,10 @@ try{
     const settings={...o, f:1,rate:1};
     const raw=naturalPCM(tokens,settings,true,true,true,true,true,true,v);
     variants.push(raw);
+    const plan=spokenPlan(metropolitanTokens(tokens),settings,true);
+    let at=0;
+    for(const segment of plan){if(segment.silence&&at>0)must(raw[at-1]===0&&raw[at]===0,'Discontinuité en bord de pause : '+id);at+=segment.count;}
+    must(raw[at-1]===0,'Fin abrupte : '+id);
     const renderNoise=(grain,variation)=>naturalPCM(['a'],{...settings,grain},true,true,true,true,true,true,variation);
     const baseOff=renderNoise(0,null),baseOn=renderNoise(1,null),off=renderNoise(0,v),on=renderNoise(1,v);
     const delta=(a,b)=>Math.sqrt(a.reduce((sum,x,i)=>sum+(x-b[i])**2,0)/a.length);

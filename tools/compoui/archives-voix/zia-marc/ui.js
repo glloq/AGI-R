@@ -104,18 +104,20 @@ const factor=()=>5**(Number(pitchControl.value)/100);
 const format=n=>new Intl.NumberFormat('fr',{maximumFractionDigits:2}).format(n);
 const expertKeys=['tone','artic','grain','pauses','melody'];
 const controls=()=>Object.fromEntries(expertKeys.map(key=>[key,Number($(key).value)/100]));
+const sharedRate=$('sharedRate');
+const lockRate=()=>sharedRate.getAttribute('aria-pressed')==='true';
 let activeVoice=voice.value;let activeMode=$('version').value;
 const drafts=new Map();
 const settingIds=['speed','pitch','tempoMode',...expertKeys];
 function readSettings(){
- return {voice:voice.value,profiles:voices[voice.value],rate:Number(speed.value)/100,f:factor(),strict:tempoMode.value==='strict',...controls()};
+ return {voice:voice.value,profiles:voices[voice.value],rate:lockRate()?1:Number(speed.value)/100,f:factor(),strict:!lockRate()&&tempoMode.value==='strict',...controls()};
 }
 const features=readSettings;
 function uiDraft(){return Object.fromEntries(settingIds.map(key=>[key,$(key).value]));}
 function applyDraft(d){for(const key of settingIds)$(key).value=d[key];playSpeed();}
 function labels(){
  for(const b of document.querySelectorAll('[data-voice]'))b.setAttribute('aria-pressed',String(b.dataset.voice===voice.value));
- for(const b of document.querySelectorAll('[data-speed]'))b.setAttribute('aria-pressed',String(b.dataset.speed===speed.value));
+ for(const b of document.querySelectorAll('[data-speed]'))b.setAttribute('aria-pressed',String(!lockRate()&&b.dataset.speed===speed.value));
 }
 function invalidateTimes(){$('duration').textContent='';}
 
@@ -205,7 +207,7 @@ function render(tokens,mode=$('version').value,match=false){
 }
 function playSpeed(){
  audio.playbackRate=1;
- $('rate').textContent='×'+new Intl.NumberFormat('fr',{maximumFractionDigits:2}).format(Number(speed.value)/100);
+ $('rate').textContent='×'+new Intl.NumberFormat('fr',{maximumFractionDigits:2}).format(lockRate()?1:Number(speed.value)/100);
  $('pitchValue').textContent='×'+format(factor());
  pitchControl.setAttribute('aria-valuetext','×'+format(factor()));
  $('amplitudeNote').textContent=Number(speed.value)>=500 || factor()>=2.5 || factor()<=.4 ? 'Réglage extrême : à tester sur des phrases courtes.' : ''; 
@@ -253,16 +255,23 @@ $('version').onchange=()=>{
  if(!manual)regenerate();stale();
 };
 tempoMode.onchange=speed.oninput=pitchControl.oninput=()=>{playSpeed();stale();};
- $('version').addEventListener('change',()=>{if(!manual)regenerate();});
  $('gameRules').onchange=$('frRules').onchange=()=>{if(!manual)regenerate();stale();if(manual)setStatus('Tes phonèmes manuels sont conservés. « Repartir du texte » réapplique les règles.');};
 voice.onchange=()=>{
  drafts.set(activeMode+':'+activeVoice,uiDraft());activeVoice=voice.value;
- if(drafts.has(activeMode+':'+activeVoice)){applyDraft(drafts.get(activeMode+':'+activeVoice));$('voice-note').textContent=voices[activeVoice].note;}
+ if(drafts.has(activeMode+':'+activeVoice)){preset();applyDraft(drafts.get(activeMode+':'+activeVoice));}
  else preset();
  stale();
 };
 $('voiceReset').onclick=()=>{preset();stale();};
 for(const b of document.querySelectorAll('[data-voice]'))b.onclick=()=>{if(voice.value!==b.dataset.voice){voice.value=b.dataset.voice;voice.onchange();}};
+sharedRate.onclick=()=>{
+ const locked=!lockRate();
+ sharedRate.setAttribute('aria-pressed',String(locked));
+ speed.disabled=tempoMode.disabled=locked;
+ for(const b of document.querySelectorAll('[data-speed]'))b.disabled=locked;
+ playSpeed();stale();
+ setStatus(locked?'Débit ×1 et consonnes protégées pour tout le monde. Clique à nouveau pour retrouver les débits propres à chaque voix.':'Débits propres à chaque voix rétablis.');
+};
 for(const b of document.querySelectorAll('[data-speed]'))b.onclick=()=>{speed.value=b.dataset.speed;playSpeed();stale();};
 for(const key of expertKeys)$(key).oninput=()=>{playSpeed();stale();};
 text.oninput=()=>{regenerate();stale();};
