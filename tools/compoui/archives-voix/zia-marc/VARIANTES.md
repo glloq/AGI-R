@@ -83,7 +83,7 @@ Chaque rendu compare son résidu aléatoire au même rendu sans souffle.
 - **R entre deux voyelles, souffle central ×0,68** : candidat à écouter.
   Sur 70 segments, le résidu central perd −3,35 dB en médiane et au moins 2 dB
   sur chacun. Conservation du résidu aux bords : au moins 94 % à l'attaque
-  et 91 % à la sortie, chiffres sur l'énergie RMS. Signal voisé sans souffle
+  et 91 % à la sortie, chiffres sur l'amplitude RMS. Signal voisé sans souffle
   et durée inchangés exactement ; 180 témoins hors contexte identiques.
 - ×0,52 donne −5,68 dB mais fait davantage baisser le souffle des bords
   (jusqu'à 87 % en sortie) : réserve pour écoute, pas dans le banc.
@@ -91,3 +91,25 @@ Chaque rendu compare son résidu aléatoire au même rendu sans souffle.
   (−1,72 dB) : non retenu. Aucun ajustement du R près d'une consonne.
 - Ceci cible un grésillement mesuré, pas un jugement sur la prononciation.
   Comparer « Une erreur » et « ara » dans le banc. Par défaut, le R ne change pas.
+
+## 07 h Paris — Contraste de voisement P/B, T/D, K/G (44/64)
+
+`node audit-occlusives.mjs` produit 1 080 comparaisons sur cinq voix, à
+×1, ×2,5 et ×4,5 : syllabes, phrases porteuses et deux cadres réservés au
+contrôle. Trois réglages renforcent le milieu de la fermeture des consonnes
+voisées sans déplacer leur relâchement. Le principe du voisement est décrit par
+[Temporal control and compensation for perturbed voicing feedback, 2014](https://pmc.ncbi.nlm.nih.gov/articles/PMC4032409/) ;
+l'amplitude choisie ici n'est pas mesurée dans un corpus.
+
+- **B, D et G suivis d’une voyelle, ×1,30 au centre de la fermeture** :
+  trois candidats, un par phonème pour comparer chaque paire à l'écoute.
+  En contexte réservé, +2,24 dB médian pour chaque consonne. Le relâchement
+  bruité reste identique à la précision Float32 (tolérance 10⁻⁶), la durée
+  ne change pas. Les échantillons de P/T/K et les 270 contrôles avant R ou pause
+  restent identiques. À 8–20 ms dans la voyelle suivante, différence de signal
+  <0,01 % RMS pour ce réglage sur les cas testés.
+- ×1,15 a un effet plus faible (environ +1,2 dB) ; ×1,45 en réserve
+  si ×1,30 est imperceptible. Un bourdonnement plus fort n'est pas
+  nécessairement une meilleure articulation : comparer avant de valider.
+- N’agit pas sur la distinction B/D/G entre eux, ni sur celle de P/T/K entre
+  eux. Ces autres indices d'articulation ne sont pas déclarés corrigés.

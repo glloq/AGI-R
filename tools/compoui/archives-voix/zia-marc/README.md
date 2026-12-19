@@ -118,3 +118,6 @@ candidat. Les réglages optionnels restent désactivés dans la lecture normale.
 
 À 41 entrées, le cinquième candidat isole la réduction du souffle du R entre
 voyelles, sans toucher les autres R. Il reste désactivé dans la lecture normale.
+
+À 44 entrées, le banc comprend trois candidats B/D/G avant voyelle,
+conservés pour écoute comparative. P/T/K et la lecture normale sont inchangés.

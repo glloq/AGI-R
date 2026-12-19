@@ -2,6 +2,7 @@ const SPEECH_SLOT_LIMIT=64;
 const contexts=Object.freeze({
  'fin-groupe':it=>it.clauseEnd&&!it.post,
  'avant-occlusive':it=>stops.has(it.post),
+ 'avant-voyelle':it=>vowelCodes.has(it.post),
  'entre-voyelles':it=>vowelCodes.has(it.pre)&&vowelCodes.has(it.post),
 });
 const firstContextCandidates=Object.freeze([
@@ -10,6 +11,9 @@ const firstContextCandidates=Object.freeze([
  {id:'on-fin',base:'on',context:'fin-groupe',label:'ON · « C’est bon »',phrase:'C’est bon.',phones:'s ai | b on .',tailNas:1.16,f2:1.04},
  {id:'eu-occl',base:'eu',context:'avant-occlusive',label:'EU · « Mode neutre »',phrase:'Mode neutre.',phones:'m o d | n eu t r .',samplePhones:'n eu t .',tailNas:1,f1:.94,f2:1},
  {id:'r-entre-voyelles',base:'r',context:'entre-voyelles',label:'R · « Une erreur »',phrase:'Une erreur.',phones:'u n | e r oeu r .',samplePhones:'a r a .',tailNas:1,f2:1,rBreath:.68},
+ {id:'b-avant-voyelle',base:'b',context:'avant-voyelle',label:'B · « Baisse le levier »',phrase:'Baisse le levier.',phones:'b ai s | l schwa | l schwa v j e .',samplePhones:'b ai .',tailNas:1,f2:1,stopVoice:1.30},
+ {id:'d-avant-voyelle',base:'d',context:'avant-voyelle',label:'D · « Deux portes »',phrase:'Deux portes.',phones:'d eu | p or r t .',samplePhones:'d eu .',tailNas:1,f2:1,stopVoice:1.30},
+ {id:'g-avant-voyelle',base:'g',context:'avant-voyelle',label:'G · « Garde la lumière »',phrase:'Garde la lumière.',phones:'g a r d | l a | l u m j ai r .',samplePhones:'g a .',tailNas:1,f2:1,stopVoice:1.30},
 ]);
 function registerSpeechVariants(canonical,variants){
  const bases=new Set(canonical), ids=new Set(bases), contextsSeen=new Set();
@@ -25,6 +29,8 @@ function registerSpeechVariants(canonical,variants){
    throw Error('Réglage hors plage : '+x.id);
   if(x.rBreath!==undefined&&(x.base!=='r'||x.context!=='entre-voyelles'||!Number.isFinite(x.rBreath)||x.rBreath<.45||x.rBreath>1))
    throw Error('Souffle de R hors plage ou hors contexte : '+x.id);
+  if(x.stopVoice!==undefined&&(!natVoicedStops.has(x.base)||x.context!=='avant-voyelle'||!Number.isFinite(x.stopVoice)||x.stopVoice<1||x.stopVoice>1.5))
+   throw Error('Voisement d’occlusive hors plage ou hors contexte : '+x.id);
   ids.add(x.id);contextsSeen.add(localKey);
   const entry=Object.freeze({...x});
   result.set(x.base,Object.freeze([...(result.get(x.base)??[]),entry]));

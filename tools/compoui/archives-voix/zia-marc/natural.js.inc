@@ -104,6 +104,7 @@ function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit
   // Keep more airflow next to an unvoiced consonant, where voicing alone will not mark the R.
   const softenR=cleanR&&frR;
   const rCentreBreath=contextual?.rBreath;
+  const closureBoost=(contextual?.stopVoice??1)-1;
   const rAir=softenR?(frSilentNeighbour?.55:.32):1;
   const stop=stops.has(p), fric=frication[p], glide=natGlide.has(p), nasal=natNasal.has(p);
   const quiet=natWeak.has(p);
@@ -165,7 +166,9 @@ function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit
    dc+=.018*(g-dc);
    // Closure first, then a short burst. Fricatives cross into the following vowel.
    const closure=v4?(p==='p'||p==='b'?.61:p==='k'||p==='g'?.55:.59):v2?(p==='p'||p==='b'?.65:p==='k'||p==='g'?.57:.62):.61;
-   const ag=stop?(natVoicedStops.has(p)?(u<closure?.19:.06):0):fric?(natVoicedFric.has(p)?(attack?.56:.42):0):quiet?.57:glide?.72:p==='r'?(frSilentNeighbour?.18:frR?.52:.43):1;
+   // Keep the existing closure/release timing; reinforce only mid-closure voicing.
+   const closureVoicing=closureBoost&&u<closure?closureBoost*natSmooth(Math.min(u,closure-u)/.15):0;
+   const ag=stop?(natVoicedStops.has(p)?(u<closure?.19*(1+closureVoicing):.06):0):fric?(natVoicedFric.has(p)?(attack?.56:.42):0):quiet?.57:glide?.72:p==='r'?(frSilentNeighbour?.18:frR?.52:.43):1;
    const burst=u<closure?0:Math.exp(-(u-closure)*(p==='p'||p==='b'?20:15))*Math.min(1,(u-closure)*34);
    const ng=(stop?burst*.85:fric?(.66+.34*Math.sin(Math.PI*u))*(natVoicedFric.has(p)?(attack?.56:.70):1):p==='r'?(frSilentNeighbour?.48:frR?.24:.32):.024)*settings.grain*(zia?(stop||fric?1:p==='r'?zia.roughR:zia.breath):1)*rAir;
    // The resonators may still carry energy after excitation drops; mute the
