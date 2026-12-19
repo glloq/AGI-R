@@ -37,9 +37,9 @@ export const MOTOR = {
    * motor's loudness, and its filter's centre as a multiple of the pitch (and its bounds, Hz).
    */
   grit: 0.55,
-  gritBright: 7,
-  gritLow: 1200,
-  gritHigh: 3200,
+  gritBright: 5,
+  gritLow: 800,
+  gritHigh: 2000,
   /** Clicks of the crackle per second (the rest a faint hiss). */
   crackles: 900,
 } as const;
@@ -61,10 +61,10 @@ export const RC = {
    * SONS-6c (greg: « beaucoup plus réaliste », synthèse seulement) : the links of the tracks
    * clatter over the sprockets, one click per link, as fast as the track runs.
    */
-  link: 0.03,
-  clatterGain: 0.13,
-  clatterLow: 700,
-  clatterSpan: 1100,
+  link: 0.1,
+  clatterGain: 0.2,
+  clatterLow: 380,
+  clatterSpan: 520,
   clatterQ: 1.1,
   /** A track's speed (m/s) under which it is not driving (no clack). */
   clackSpeed: 0.12,
@@ -85,17 +85,17 @@ export const RC = {
  */
 export const TOY = {
   /** Rotor speed (Hz): creeping, and what full speed adds; boost and backwards factors. */
-  spin: 60,
-  spinSpan: 200,
+  spin: 40,
+  spinSpan: 110,
   boost: 1.2,
   reverse: 0.9,
   /** The commutator's buzz: harmonic of the rotor, loudness, low-pass as a multiple of its pitch. */
   buzz: 3,
   buzzGain: 0.026,
-  buzzBright: 3,
+  buzzBright: 2.2,
   /** The pinion's whine: harmonic, loudness, how much it wobbles once a turn (0 to 1). */
-  pinion: 10,
-  pinionGain: 0.008,
+  pinion: 6,
+  pinionGain: 0.005,
   wobble: 0.6,
   /** The reducer's growl: harmonic, loudness, low-pass (Hz). */
   reducer: 2.5,
@@ -110,7 +110,7 @@ export function toyMotor(level: number, reverse: boolean, boost: boolean) {
 }
 
 /** Links in the shared clatter sample (one second long at rate 1). */
-export const CLATTER_LINKS = 40;
+export const CLATTER_LINKS = 12;
 
 /** The clatter's playback rate at a track speed (m/s): one click per link passing. */
 export function clatterRate(speed: number) {
@@ -127,10 +127,10 @@ export function clatterSamples(rate: number): Float32Array {
   const data = new Float32Array(frames);
   let seed = 2468013;
   const next = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
-  const click = Math.ceil(rate * 0.004);
+  const click = Math.ceil(rate * 0.009);
   for (let link = 0; link < CLATTER_LINKS; link++) {
-    const at = Math.floor((link + (next() - 0.5) * 0.25) / CLATTER_LINKS * frames + frames) % frames;
-    const height = (link % 8 === 0 ? 1 : 0.55) * (0.7 + 0.3 * next());
+    const at = Math.floor((link + (next() - 0.5) * 0.08) / CLATTER_LINKS * frames + frames) % frames;
+    const height = (link % 4 === 0 ? 1 : 0.6) * (0.85 + 0.15 * next());
     for (let i = 0; i < click; i++) data[(at + i) % frames]! += (next() * 2 - 1) * height * Math.exp(-i / (click / 4));
   }
   return data;
