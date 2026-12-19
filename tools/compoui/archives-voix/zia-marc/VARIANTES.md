@@ -113,3 +113,22 @@ l'amplitude choisie ici n'est pas mesurée dans un corpus.
   nécessairement une meilleure articulation : comparer avant de valider.
 - N’agit pas sur la distinction B/D/G entre eux, ni sur celle de P/T/K entre
   eux. Ces autres indices d'articulation ne sont pas déclarés corrigés.
+
+## 08 h Paris — Contraste V/F et J/CH (46/64)
+
+`node audit-fric-context.mjs` : 540 comparaisons, cinq voix, débits ×1/×2,5/×4,5,
+syllabes et phrases (« On va vite », « Place le jeton », « La joue est rouge »).
+La [recherche de Chottin et al. (2026)](https://pubmed.ncbi.nlm.nih.gov/42241102/)
+motive la distinction périodique/apériodique, mais emploie une autre mesure.
+Ici, on soustrait un rendu à souffle nul à la même synthèse pour isoler le résidu.
+
+- **V et J devant voyelle : souffle central ×0,80**. Variantes pour l’écoute,
+  désactivées par défaut. Résidu médian −1,93 dB au centre pour chaque
+  consonne, au moins 93,8 % de l'amplitude RMS du souffle à l'attaque et
+  94 % en sortie ; le signal sans souffle est identique échantillon par
+  échantillon. Durées inchangées. 585 contrôles F/CH ou hors contexte identiques.
+- À ×0,70 le souffle baisse davantage (−3,09 dB) mais les bords tombent à
+  environ 91 % ; conservé dans l'audit seulement. ×0,90, −0,91 dB : écarté.
+- Écouter surtout « vous/fou » et « joue/chou » au même volume et au même débit.
+  Une proportion de souffle différente ne prouve pas une meilleure reconnaissance.
+  Aucun son **Z/S** ou semi-voyelle modifié ici.

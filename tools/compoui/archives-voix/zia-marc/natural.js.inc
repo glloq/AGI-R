@@ -103,7 +103,8 @@ function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit
   // Soften the turbulent part of the French uvular R, not the voiced carrier.
   // Keep more airflow next to an unvoiced consonant, where voicing alone will not mark the R.
   const softenR=cleanR&&frR;
-  const rCentreBreath=contextual?.rBreath;
+  const centreBreath=contextual?.rBreath??contextual?.fricAir;
+  const centreWidth=contextual?.fricAir===undefined?.33:.38;
   const closureBoost=(contextual?.stopVoice??1)-1;
   const rAir=softenR?(frSilentNeighbour?.55:.32):1;
   const stop=stops.has(p), fric=frication[p], glide=natGlide.has(p), nasal=natNasal.has(p);
@@ -178,9 +179,9 @@ function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit
    const tail=!post?Math.min(1,(count-i)/ms(v4?17:13)):1;
    const consonantLead=v4&&fric?natSmooth(i/ms(sibilant?7:5)):1;
    const hissTail=sibilant?natSmooth((count-i-1)/ms(6)):1;
-   // An intervocalic candidate softens the middle, not the onset/exit cues.
-   const rContour=rCentreBreath===undefined?1:1+(rCentreBreath-1)*natSmooth(Math.min(u,1-u)/.33);
-   voiced+=.065*(ag*tail-voiced);noiseGain+=.14*(ng*tail*consonantLead*hissGain*hissTail*airTint*rContour-noiseGain);
+   // Soften the middle of a selected consonant, not the onset/exit cues.
+   const consonantAir=centreBreath===undefined?1:1+(centreBreath-1)*natSmooth(Math.min(u,1-u)/centreWidth);
+   voiced+=.065*(ag*tail-voiced);noiseGain+=.14*(ng*tail*consonantLead*hissGain*hissTail*airTint*consonantAir-noiseGain);
    const g0=g-dc;
    let signal=(v3?(.84*g0+.22*(g0-voicePrev)):v2?(.80*g0+.30*(g0-voicePrev)):g0)*voiced;voicePrev=g0;
    // Soften the high harmonics in voiced excitation, not the consonant noise mix.

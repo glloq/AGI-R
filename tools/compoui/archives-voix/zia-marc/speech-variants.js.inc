@@ -14,6 +14,8 @@ const firstContextCandidates=Object.freeze([
  {id:'b-avant-voyelle',base:'b',context:'avant-voyelle',label:'B · « Baisse le levier »',phrase:'Baisse le levier.',phones:'b ai s | l schwa | l schwa v j e .',samplePhones:'b ai .',tailNas:1,f2:1,stopVoice:1.30},
  {id:'d-avant-voyelle',base:'d',context:'avant-voyelle',label:'D · « Deux portes »',phrase:'Deux portes.',phones:'d eu | p or r t .',samplePhones:'d eu .',tailNas:1,f2:1,stopVoice:1.30},
  {id:'g-avant-voyelle',base:'g',context:'avant-voyelle',label:'G · « Garde la lumière »',phrase:'Garde la lumière.',phones:'g a r d | l a | l u m j ai r .',samplePhones:'g a .',tailNas:1,f2:1,stopVoice:1.30},
+ {id:'v-avant-voyelle',base:'v',context:'avant-voyelle',label:'V · « On va vite »',phrase:'On va vite.',phones:'on | v a | v i t .',samplePhones:'v ou .',contrastPhones:'f ou .',contrastLabel:'Fou (F)',tailNas:1,f2:1,fricAir:.80},
+ {id:'zh-avant-voyelle',base:'zh',context:'avant-voyelle',label:'J · « Le jeu démarre »',phrase:'Le jeu démarre.',phones:'l schwa | zh eu | d e m a r .',samplePhones:'zh ou .',contrastPhones:'ch ou .',contrastLabel:'Chou (CH)',tailNas:1,f2:1,fricAir:.80},
 ]);
 function registerSpeechVariants(canonical,variants){
  const bases=new Set(canonical), ids=new Set(bases), contextsSeen=new Set();
@@ -31,6 +33,8 @@ function registerSpeechVariants(canonical,variants){
    throw Error('Souffle de R hors plage ou hors contexte : '+x.id);
   if(x.stopVoice!==undefined&&(!natVoicedStops.has(x.base)||x.context!=='avant-voyelle'||!Number.isFinite(x.stopVoice)||x.stopVoice<1||x.stopVoice>1.5))
    throw Error('Voisement d’occlusive hors plage ou hors contexte : '+x.id);
+  if(x.fricAir!==undefined&&(!natVoicedFric.has(x.base)||x.context!=='avant-voyelle'||!Number.isFinite(x.fricAir)||x.fricAir<.60||x.fricAir>1))
+   throw Error('Souffle de fricative hors plage ou hors contexte : '+x.id);
   ids.add(x.id);contextsSeen.add(localKey);
   const entry=Object.freeze({...x});
   result.set(x.base,Object.freeze([...(result.get(x.base)??[]),entry]));

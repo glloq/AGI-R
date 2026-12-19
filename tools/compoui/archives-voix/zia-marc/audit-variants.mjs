@@ -6,15 +6,20 @@ const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefin
 try {
  const page=await b.newPage({offline:true});
  await page.goto(new URL('./AGI-R-voix-ZIA.html',import.meta.url).href);
- assert.match(await page.locator('#speechSlots').textContent(),/44 \/ 64/);
+ assert.match(await page.locator('#speechSlots').textContent(),/46 \/ 64/);
  await page.locator('#speechBank summary').click();await page.getByRole('button',{name:'Variante : AN · « Ça dépend »',exact:true}).click();
  await page.waitForFunction(()=>!document.querySelector('#audio').paused);
+ for(const label of ['Syllabe · variante : V · « On va vite »','Variante : J · « Le jeu démarre »','Fou (F) : V · « On va vite »','Chou (CH) : J · « Le jeu démarre »']){
+  const src=await page.locator('#audio').getAttribute('src');
+  await page.getByRole('button',{name:label,exact:true}).click();
+  await page.waitForFunction(old=>{const a=document.querySelector('#audio');return a.src!==old&&!a.paused;},src);
+ }
  const results=await page.evaluate(()=>{
   const must=(condition,msg)=>{if(!condition)throw Error(msg);};
   const base=Object.keys(recipes);
   const create=n=>base.slice(0,n).map((key,i)=>({id:'ct-'+i,base:key,context:'avant-occlusive',tailNas:.95,f2:1}));
   must(registerSpeechVariants(base,create(28)).size===64,'Capacity too small');
-  for(const rows of [[{id:'xx',base:'p',context:'avant-voyelle',tailNas:1,f2:1,stopVoice:1.3}],create(29),[...create(2),create(2)[0]],[{id:'xx',base:'unknown',context:'fin-groupe',tailNas:1,f2:1}],[{id:'xx',base:'r',context:'fin-groupe',tailNas:1,f2:1,rBreath:.68}],[{id:'xx',base:'eu',context:'avant-occlusive',tailNas:1,f1:.3,f2:1}]]){
+  for(const rows of [[{id:'xx',base:'f',context:'avant-voyelle',tailNas:1,f2:1,fricAir:.8}],[{id:'xx',base:'p',context:'avant-voyelle',tailNas:1,f2:1,stopVoice:1.3}],create(29),[...create(2),create(2)[0]],[{id:'xx',base:'unknown',context:'fin-groupe',tailNas:1,f2:1}],[{id:'xx',base:'r',context:'fin-groupe',tailNas:1,f2:1,rBreath:.68}],[{id:'xx',base:'eu',context:'avant-occlusive',tailNas:1,f1:.3,f2:1}]]){
    let caught=false;try{registerSpeechVariants(base,rows);}catch{caught=true;}
    must(caught,'Invalid registration accepted');
   }

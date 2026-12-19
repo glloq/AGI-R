@@ -121,3 +121,6 @@ voyelles, sans toucher les autres R. Il reste désactivé dans la lecture normal
 
 À 44 entrées, le banc comprend trois candidats B/D/G avant voyelle,
 conservés pour écoute comparative. P/T/K et la lecture normale sont inchangés.
+
+À 46 entrées, V et J ont chacun un essai à bruit central réduit devant voyelle.
+Les témoins F et CH, ainsi que l'attaque et la sortie des sons, servent au contrôle.
