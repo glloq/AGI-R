@@ -2,7 +2,7 @@ import { robotPoseSound } from '../audio/robot-mechanics';
 import { actionSoundEvent, resolvedActionSound } from '../audio/action-sounds';
 import { DoorMotion, doorSeconds } from '../rendering/door-motion';
 import { trackSpeeds } from '../audio/track-motors';
-import { ServoTeeth } from '../audio/head-servo';
+import { axisRate } from '../audio/head-servo';
 import { soundBarriers, soundPath } from '../audio/occlusion';
 import { PerspectiveCamera, Vector2, Vector3, type WebGLRenderer } from 'three';
 import { levelNeeds } from '../content/level-needs';
@@ -1245,8 +1245,8 @@ export function startSession(
   }
   /** The start capsule was asked to open by itself (lot BUGS-1): once per level. */
   let capsuleAutoOpened = false;
-  // SONS-7: the head's two servos (turning, looking up or down) click over their teeth as it moves.
-  const servoTeeth = [new ServoTeeth(), new ServoTeeth()] as const;
+  // SONS-7: the angular speed of the head's two servos (turning, looking up or down) this tick.
+  const servoRates: [number, number] = [0, 0];
   let mechanicalCount = 0;
   function playRobotMechanic(sound: Parameters<typeof sounds.robotMechanic>[0], rate?: number) {
     const played = sounds.robotMechanic(sound, rate);
@@ -1363,10 +1363,7 @@ export function startSession(
     if (poseSound) playRobotMechanic(poseSound);
     // SONS-7: the synthesised servo replaces the recorded turn (a change of mode keeps its own recording).
     for (const axis of [0, 1] as const) {
-      const delta = beforeMode !== world.body.mode ? 0 : world.body.aim[axis] - beforeAim[axis]!;
-      for (const delay of servoTeeth[axis].step(delta, seconds)) {
-        if (sounds.servoClick(axis, delay)) expose('servoClicks', String(sounds.servoClicks));
-      }
+      servoRates[axis] = beforeMode !== world.body.mode ? 0 : axisRate(world.body.aim[axis] - beforeAim[axis]!, seconds);
     }
     // Sounds and moods the animations asked for during this tick (presentation only).
     const animation = world.animation;
@@ -1563,6 +1560,8 @@ export function startSession(
     const tracked = running && world.body.mode !== 'humanoid';
     const [leftTrack, rightTrack] = tracked ? trackSpeeds(world.motion.wheel, world.motion.turn) : [0, 0];
     sounds.motors(leftTrack, rightTrack, tracked && world.motion.boost);
+    sounds.servos(running ? servoRates : [0, 0]);
+    expose('servos', `${Math.round(sounds.servoClicks[0])},${Math.round(sounds.servoClicks[1])}`);
     if (sounds.robotMechanicsReady) expose('robotMechanicsReady', 'true');
     expose('motors', `${sounds.motorGains[0].toFixed(2)},${sounds.motorGains[1].toFixed(2)}`);
     expose('rolling', sounds.rollingKind ?? 'none');

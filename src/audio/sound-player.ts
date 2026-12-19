@@ -8,7 +8,7 @@ import { CUE_ASSETS, type Decay, type NoiseLayer, type SynthAsset, type ToneLaye
 import { isVariant, type Cue, type SoundKey, type VariantId } from './cues';
 import { climbPitch, ROLL_RECIPES, rollLevel } from './rolling';
 import type { RobotMechanicalSound } from './robot-mechanics';
-import { SERVO, type ServoAxis } from './head-servo';
+import { SERVO, servoAxis, servoRate, servoSamples } from './head-servo';
 import { GearWatch, MOTOR, RC, TOY, clatterRate, clatterSamples, crackleSamples, motorLevel, motorStrain, toyMotor } from './track-motors';
 import type { RollSound } from '../content/surface-presets';
 import { onMasterVolume, playedVolume } from './volume';
@@ -317,8 +317,11 @@ export class SoundPlayer {
   private motorTime: number | undefined;
   /** Gear clacks played (diagnostics and tests; SONS-6). */
   clacks = 0;
-  /** Clicks of the head's servos played (diagnostics and tests; SONS-7). */
-  servoClicks = 0;
+  /** SONS-7: the head's two servos (turning, looking up or down), a looped click train each. */
+  private servoVoices: { readonly train: AudioBufferSourceNode; readonly out: GainNode }[] | undefined;
+  private servoSample: AudioBuffer | undefined;
+  /** Clicks per second of each head servo now (diagnostics and tests; SONS-7). */
+  readonly servoClicks: [number, number] = [0, 0];
   /** Loudness of the left and right motors (diagnostics and tests; SONS-1). */
   readonly motorGains: [number, number] = [0, 0];
   /** The family's own rolling sound being looped (A9). */
@@ -1047,30 +1050,41 @@ export class SoundPlayer {
   }
 
   /**
-   * SONS-7: one click of a head servo's gear tooth on `axis` (0 turning, 1 looking up or down),
-   * `delay` seconds from now: a short high ping on the axis's note with a tiny tick at its start.
+   * SONS-7: the head's two servos, `rates` the angular speed (rad/s) of each axis (turning, looking
+   * up or down). Called each frame; each rattles over its teeth as fast as its axis turns, spinning
+   * up and down with it.
    */
-  servoClick(axis: ServoAxis, delay = 0) {
-    if (!this.enabled()) return false;
-    const context = this.ensure();
-    if (!context || !this.master || !this.roomForEffect(1, 5)) return false;
-    wake(context);
-    const instance: Instance = { priority: 5, voices: new Set() };
-    this.instances.push(instance);
-    const start = context.currentTime + 0.003 + Math.max(0, delay);
-    const end = start + SERVO.seconds;
-    const tone = context.createOscillator();
-    tone.type = 'triangle';
-    tone.frequency.value = SERVO.notes[axis] * (0.98 + this.random() * 0.04);
-    const out = context.createGain();
-    out.gain.setValueAtTime(SERVO.gain, start);
-    out.gain.exponentialRampToValueAtTime(0.0005, end);
-    tone.connect(out).connect(this.master);
-    tone.start(start);
-    tone.stop(end + 0.01);
-    this.track(this.effects, tone, [out], instance);
-    this.servoClicks++;
-    return true;
+  servos(rates: readonly [number, number]) {
+    const axes = rates.map(rate => servoAxis(this.enabled() ? rate : 0));
+    const moving = axes.some(axis => axis.gain > 0);
+    this.servoClicks[0] = axes[0]!.clicks;
+    this.servoClicks[1] = axes[1]!.clicks;
+    if (!moving && !this.servoVoices) return;
+    const context = moving ? this.ensure() : this.context;
+    if (!context || !this.master) return;
+    const master = this.master;
+    const voices = this.servoVoices ??= [0, 1].map(axis => {
+      if (!this.servoSample) {
+        const samples = servoSamples(context.sampleRate);
+        this.servoSample = context.createBuffer(1, samples.length, context.sampleRate);
+        this.servoSample.getChannelData(0).set(samples);
+      }
+      const train = context.createBufferSource();
+      train.buffer = this.servoSample;
+      train.loop = true;
+      train.playbackRate.value = SERVO.idle;
+      const out = context.createGain();
+      out.gain.value = 0;
+      train.connect(out).connect(master);
+      train.start(0, axis * 0.41);
+      return { train, out };
+    });
+    const now = context.currentTime;
+    voices.forEach((voice, axis) => {
+      const { clicks, gain } = axes[axis]!;
+      voice.out.gain.setTargetAtTime(gain, now, gain ? SERVO.spinUp / 3 : SERVO.fade);
+      voice.train.playbackRate.setTargetAtTime(clicks ? servoRate(clicks, axis as 0 | 1) : SERVO.idle, now, clicks ? SERVO.spinUp : SERVO.spinDown);
+    });
   }
 
   private clack() {
@@ -1078,6 +1092,12 @@ export class SoundPlayer {
   }
 
   private stopMotors() {
+    for (const voice of this.servoVoices ?? []) {
+      try { voice.train.stop(); } catch { /* already stopped */ }
+      voice.train.disconnect(); voice.out.disconnect();
+    }
+    this.servoVoices = undefined;
+    this.servoClicks[0] = this.servoClicks[1] = 0;
     const voices = this.motorVoices;
     this.motorVoices = undefined;
     this.motorGains[0] = this.motorGains[1] = 0;
@@ -1359,6 +1379,7 @@ export class SoundPlayer {
     this.noiseSample = undefined;
     this.crackleSample = undefined;
     this.clatterSample = undefined;
+    this.servoSample = undefined;
     this.muffle?.disconnect();
     this.muffle = undefined;
     for (const echo of this.echoes.values()) for (const node of [echo.delay, echo.feedback, echo.send]) node.disconnect();
