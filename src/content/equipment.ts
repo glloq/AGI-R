@@ -240,6 +240,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       { value: 'kit:digicode', label: 'Digicode (code à taper)' },
       { value: 'kit:keypad', label: 'Clavier à chiffres' },
       { value: 'kit:handwheel', label: 'Volant à crans' },
+      { value: 'prefab:electric-cabinet', label: 'Armoire électrique à commutateurs' },
       // Detection.
       { value: 'zone', label: 'Zone de détection (invisible)' },
       { value: 'plate', label: 'Plaque au sol' },
