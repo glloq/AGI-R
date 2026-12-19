@@ -22,9 +22,9 @@ test('Conduits : tracé point par point en 3D, Page↑ monte le point suivant (C
   await left.getByRole('tab', { name: 'Outils' }).click();
   await openTool(left, 'ducts');
   const side = left.locator('[data-duct-side]');
-  // Lot CD-7: ready to lay at once, the settings folded under one line.
+  // Lot CD-7: ready to lay at once; CONDUITS-3: the next duct's style in one card.
   await expect(side.locator('[data-duct-howto]')).toBeVisible();
-  await expect(side.locator('[data-duct-settings]')).not.toHaveAttribute('open', '');
+  await expect(side.locator('[data-duct-style="next"]')).toBeVisible();
 
   const [first, second] = await screen(view, [[-1.2, 0, -0.6], [-1.2, 0, -3.4]]);
   await page.mouse.click(first![0], first![1]);
@@ -36,7 +36,7 @@ test('Conduits : tracé point par point en 3D, Page↑ monte le point suivant (C
   await page.keyboard.press('Enter');
   await expect(view).toHaveAttribute('data-duct-selected', 'conduit-2');
   await expect(view).toHaveAttribute('data-duct-levels', '0,0.1');
-  await expect(side.getByRole('heading', { name: /Modifier le conduit/ })).toBeVisible();
+  await expect(side.getByRole('heading', { name: 'Conduit « conduit-2 »' })).toBeVisible();
 });
 
 test('Conduits : glisser au sol pose un conduit droit, jusque dans le vide (CD-7)', async ({ page }) => {

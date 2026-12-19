@@ -122,11 +122,6 @@
 .duct-side select { min-width: 0; max-width: 100%; }
 .duct-side p, .duct-side small { overflow-wrap: anywhere; }
 .duct-side h4 { margin: 4px 0; }
-.duct-presets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
-.duct-preset { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 46px; margin: 0; padding: 4px 2px; font-size: 10.5px; line-height: 1.1; text-align: center; }
-.duct-preset .route-tool-picture { width: 32px; height: 20px; }
-.duct-preset small { font-size: 10px; color: var(--muted); }
-.duct-preset[aria-pressed="true"] { outline: 2px solid var(--accent, #4fb3a8); }
 .duct-new, .duct-chosen { display: grid; gap: 4px; }
 .duct-new label { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
 .duct-new .duct-check { justify-content: flex-start; }
@@ -161,11 +156,26 @@
 /* CONDUITS-1: the draw button is the step to take, shown first. */
 /* Lot CD-7: how to lay a duct, first; the next duct's settings folded under its kind. */
 .duct-howto { margin: 0; padding: 6px 8px; border-left: 3px solid #d8a23a; background: rgba(216, 162, 58, 0.1); font-size: 12px; line-height: 1.35; }
-.duct-settings { display: grid; gap: 6px; }
-.duct-settings > summary { cursor: pointer; font-weight: 600; }
-.duct-settings > summary small { margin-left: 4px; font-weight: 400; color: var(--muted); }
-.duct-settings[open] { padding-bottom: 4px; }
-.duct-settings[open] > summary { margin-bottom: 4px; }
+/* Lot CONDUITS-3: one « Style » card (next duct or chosen one), the chosen duct by its ends and places. */
+.duct-style, .duct-part, .duct-extras { display: grid; gap: 4px; padding: 6px; border: 1px solid #2c3c45; border-radius: 6px; background: #141e24; }
+.duct-style h4, .duct-part h5, .duct-extras h5 { margin: 0 0 2px; }
+.duct-gauges { display: flex; flex-wrap: wrap; gap: 4px; }
+.duct-gauges button { flex: 1 1 0; min-width: 0; margin: 0; white-space: normal; }
+.duct-looks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
+.duct-look { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 0; margin: 0; padding: 3px 1px; font-size: 9.5px; line-height: 1.05; text-align: center; white-space: normal; }
+.duct-look i { display: block; width: 22px; height: 14px; border-radius: 3px; background: var(--look); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.25); }
+.duct-look[aria-pressed="true"], .duct-ends button[aria-pressed="true"], .duct-gauges button[aria-pressed="true"], .duct-end-pick[aria-pressed="true"] { outline: 2px solid var(--accent, #4fb3a8); }
+.duct-ends { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
+.duct-ends button { display: flex; align-items: center; gap: 4px; min-height: 0; margin: 0; padding: 3px 4px; font-size: 11px; line-height: 1.1; text-align: left; white-space: normal; }
+.duct-ends button b { flex: none; width: 1.1em; text-align: center; }
+.duct-chosen-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.duct-chosen-head .duct-remove { flex: none; margin: 0; padding: 2px 8px; }
+.duct-end-picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
+.duct-end-pick { margin: 0; padding: 3px 4px; font-size: 11px; line-height: 1.1; white-space: normal; text-align: left; }
+.duct-side .duct-check { display: flex; align-items: center; gap: 6px; }
+.duct-side .route-list li { display: flex; gap: 3px; }
+.duct-side .route-list li .route-item { flex: 1 1 auto; min-width: 0; }
+.route-item-remove { flex: none; margin: 0; padding: 0 6px; color: var(--danger, #e06c6c); }
 /* « Pièces » (lot PIECES-1): the room tool's side. */
 .room-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; max-width: 100%; }
 .room-side p, .room-side small { overflow-wrap: anywhere; }

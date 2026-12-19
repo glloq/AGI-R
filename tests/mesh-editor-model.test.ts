@@ -71,6 +71,57 @@ describe('atelier Meshs : modèle d’édition', () => {
     expect(nodesBounds(model.asset, [made!])!.min[1]).toBeCloseTo(before.min[1], 6);
   });
 
+  test('Maj + D : la face choisie est copiée dans le même mesh, choisie, et suit le déplacement en une seule étape', () => {
+    const model = editor();
+    model.addPrimitive('box');
+    model.setMode('model');
+    const id = model.selection.active!;
+    model.selectElements(id, [top(model)], []);
+    expect(model.duplicateHere('dup-1')).toBe(true);
+    expect(model.activeMesh!.faces).toHaveLength(7);
+    const copy = model.selection.faces;
+    expect(copy).toHaveLength(1);
+    expect(copy[0]).not.toBe(top(model));
+    expect(model.moveSelection([0, 0.5, 0], 'dup-1')).toBe(true);
+    model.seal();
+    const moved = model.activeMesh!.faces.find(face => face.id === copy[0])!;
+    for (const v of moved.verts) expect(model.activeMesh!.positions[v * 3 + 1]).toBeCloseTo(0.7, 6);
+    // The original is still there, and one « Annuler » removes copy and move together.
+    expect(bounds(model.activeMesh!)!.max[1]).toBeCloseTo(0.7, 6);
+    model.undo();
+    expect(model.activeMesh!.faces).toHaveLength(6);
+  });
+
+  test('Ctrl + C / Ctrl + V : des faces collées dans un autre onglet gardent leur place et leur matériau ; des éléments aussi', () => {
+    const source = editor();
+    source.addPrimitive('box');
+    source.moveNodes([1, 0, 0]);
+    source.setMode('model');
+    const id = source.selection.active!;
+    source.selectElements(id, [top(source)], []);
+    expect(source.copy()).toBe(true);
+    // Another tab: another model of the page, another asset.
+    const target = editor();
+    target.addPrimitive('box');
+    target.setMode('model');
+    expect(target.canPaste).toBe(true);
+    expect(target.paste()).toBe(true);
+    expect(target.asset.nodes).toHaveLength(1);
+    expect(target.activeMesh!.faces).toHaveLength(7);
+    const pasted = target.activeMesh!.faces.find(face => face.id === target.selection.faces[0])!;
+    const xs = pasted.verts.map(v => target.activeMesh!.positions[v * 3]!);
+    expect(Math.min(...xs)).toBeGreaterThan(0.7);
+    expect(target.asset.materials).toHaveLength(1);
+    // Elements: copied in Assemblage, pasted as new elements at the same place.
+    source.setMode('assemble');
+    source.select([id]);
+    expect(source.copy()).toBe(true);
+    target.setMode('assemble');
+    expect(target.paste()).toBe(true);
+    expect(target.asset.nodes).toHaveLength(2);
+    expect(nodesBounds(target.asset, [target.selection.active!])!.min[0]).toBeCloseTo(nodesBounds(source.asset, [id])!.min[0], 6);
+  });
+
   test('un glissement (même clé) ne fait qu’une étape d’annulation', () => {
     const model = editor();
     model.addPrimitive('box');
