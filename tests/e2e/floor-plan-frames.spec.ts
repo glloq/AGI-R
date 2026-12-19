@@ -18,6 +18,8 @@ test('plan : une porte posée a un encadrement, choisi en bois dans sa barre', a
   // One room of 6 × 5 m (x −3..3, z −2.5..2.5).
   await openTestRoom(page, shelllessRoom('salles/lampe'), { edit: true });
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  // Note 20: the plan of an open level is looked at only; « Nouveau niveau depuis ce plan » edits it.
+  await page.locator('[data-plan-fork]').click();
   const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
   const plan = dialog.locator('canvas[data-plan-canvas]');
   await expect(plan).toHaveAttribute('data-plan-rooms', '1');
@@ -33,7 +35,7 @@ test('plan : une porte posée a un encadrement, choisi en bois dans sa barre', a
   await frame.selectOption('wood');
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
   await expect(dialog.locator('[data-plan-context] [data-plan-door-frame]')).toHaveValue('wood');
-  await dialog.getByRole('button', { name: 'Appliquer à la salle en cours' }).click();
+  await dialog.getByRole('button', { name: 'Créer la salle' }).click();
   await expect(dialog).toBeHidden();
   const room = await downloadRoom(page);
   expect(room.floorPlan.doors[0]).toMatchObject({ id: 'porte-1', kind: 'door', frame: 'wood' });

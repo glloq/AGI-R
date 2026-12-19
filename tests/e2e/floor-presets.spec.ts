@@ -18,6 +18,8 @@ test('plan : choisir le sol siliconé en image, le régler dans son modal, la da
   // One room of 6 × 5 m (x −3..3, z −2.5..2.5).
   await openTestRoom(page, fixtureRoom('salles/lampe'), { edit: true });
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  // Note 20: the plan of an open level is looked at only; « Nouveau niveau depuis ce plan » edits it.
+  await page.locator('[data-plan-fork]').click();
   const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
   const plan = dialog.locator('canvas[data-plan-canvas]');
   await expect(plan).toHaveAttribute('data-plan-rooms', '1');
@@ -67,7 +69,7 @@ test('plan : choisir le sol siliconé en image, le régler dans son modal, la da
   await expect(page.getByRole('dialog', { name: 'Régler le plafond' })).toContainText('Plafond ·');
   await page.getByRole('dialog', { name: 'Régler le plafond' }).locator('[data-finish-close]').click();
 
-  await dialog.getByRole('button', { name: 'Appliquer à la salle en cours' }).click();
+  await dialog.getByRole('button', { name: 'Créer la salle' }).click();
   await expect(dialog).toBeHidden();
   const room = await downloadRoom(page);
   expect(room.floorPlan.rooms[0].floor).toMatchObject({ material: 'resin', rotation: 90, scale: 1.5, emission: 0.3, relief: 0.6 });
@@ -81,6 +83,8 @@ test('plan : lampes du plafond en presets (suspensions réglées, puis plafond l
   test.setTimeout(process.env.CI ? 120_000 : 60_000);
   await openTestRoom(page, fixtureRoom('salles/lampe'), { edit: true });
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  // Note 20: the plan of an open level is looked at only; « Nouveau niveau depuis ce plan » edits it.
+  await page.locator('[data-plan-fork]').click();
   const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
   const plan = dialog.locator('canvas[data-plan-canvas]');
   await expect(plan).toHaveAttribute('data-plan-rooms', '1');
@@ -100,7 +104,7 @@ test('plan : lampes du plafond en presets (suspensions réglées, puis plafond l
   await panel.locator('[data-fixture-layout]').selectOption('line');
   await expect(panel.locator('[data-fixture-layout]')).toHaveValue('line');
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
-  await dialog.getByRole('button', { name: 'Appliquer à la salle en cours' }).click();
+  await dialog.getByRole('button', { name: 'Créer la salle' }).click();
   await expect(dialog).toBeHidden();
   let room = await downloadRoom(page);
   expect(room.floorPlan.rooms[0].fixtures).toEqual({ kind: 'pendant', look: 'dish', drop: 1, layout: 'line' });
@@ -110,10 +114,12 @@ test('plan : lampes du plafond en presets (suspensions réglées, puis plafond l
 
   // The whole ceiling as a LED panel: no lamp of the grid, its underside glows.
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  // Note 20: the plan of an open level is looked at only; « Nouveau niveau depuis ce plan » edits it.
+  await page.locator('[data-plan-fork]').click();
   await dialog.getByRole('button', { name: 'Main', exact: true }).click();
   await page.mouse.click(box.x + box.width / 2 - 2 * scale, box.y + box.height / 2 + 1.8 * scale);
   await dialog.locator('[data-plan-context] [data-ceiling-lights] [data-fixture-kind="glow"]').click();
-  await dialog.getByRole('button', { name: 'Appliquer à la salle en cours' }).click();
+  await dialog.getByRole('button', { name: 'Créer la salle' }).click();
   await expect(dialog).toBeHidden();
   room = await downloadRoom(page);
   expect((room.entities as { id: string }[]).some(item => item.id.startsWith('plan-light-'))).toBe(false);

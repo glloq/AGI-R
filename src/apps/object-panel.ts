@@ -1240,7 +1240,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       }
     };
     const open = el('button', { type: 'button', className: 'inspector-open-meshes', title: 'Ouvrir le plan d’étage sur cet élément, choisi' },
-      el('span', { className: 'open-meshes-kind' }, planElementLabel(plan, element)), el('span', { className: 'open-meshes-action' }, 'Modifier dans le plan ›'));
+      el('span', { className: 'open-meshes-kind' }, planElementLabel(plan, element)), el('span', { className: 'open-meshes-action' }, 'Voir dans le plan ›'));
     open.dataset.openPlanElement = '';
     open.hidden = !actions.openPlan;
     open.onclick = () => actions.openPlan?.(element);
