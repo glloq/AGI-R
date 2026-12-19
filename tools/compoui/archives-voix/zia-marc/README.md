@@ -1,0 +1,31 @@
+# Banc de voix ZIA : français parlé + ZzFX
+
+Essai autonome sur COMPOUI, sans modification du joueur, du Lab publié ni de la banque de sons.
+Deux témoins repris de la passe MARC‑Fr : **ZIA** et **Yeux points 1**. Trois variantes :
+**Yeux ronds** (plus sombre, débit posé), **Yeux points 2** (médium mat et direct) et
+**Smiley** (plus clair, intonation plus mobile). Les noms sont des cibles d'écoute, non des choix définitifs.
+
+Les trois variantes utilisent une table de 128 échantillons créée par le ZzFX natif d’AGI-R
+comme source périodique. Les transitions et résonances restent celles d’une synthèse source-filtre
+française, avec une couleur propre à chaque voix : ce n'est pas du ZzFX pur. Le bruit ajouté hors
+consonnes est réduit, sans réduire la source de bruit des fricatives et des attaques de P/T/K.
+Le profil, les exceptions de prononciation et les six réglages MARC‑Fr restent disponibles.
+Les 36 entrées du banc sont conservées ; les fusions du profil France restent inchangées.
+
+Aucun échantillon humain ni dépendance audio supplémentaire n'est embarqué. Le lecteur travaille
+sur une phrase à la fois, sans traitement audio continu côté jeu. Le coût in-game est donc nul
+tant que ce banc n'est pas intégré ; ce n'est pas un benchmark d'une future intégration.
+
+Depuis la racine du dépôt (Node 24) :
+
+```sh
+node tools/compoui/archives-voix/zia-marc/build.mjs
+node tools/compoui/archives-voix/zia-marc/test.mjs
+```
+
+Ouvrir le fichier généré `AGI-R-voix-ZIA.html` dans le même dossier. Le test utilise Playwright
+et un Chromium installé (`CHROMIUM_PATH` permet de choisir le binaire). Il vérifie hors ligne
+les 5 voix, 36 entrées et 4 débits, les deux témoins, ainsi que l'absence de requêtes réseau.
+Pour juger la compréhension, essayer « Fou, vous. Chou, joue. Pas, tas, cas. »
+puis « Bonjour. Vous avez entendu l’alarme ? », sans regarder les mots pendant l'écoute.
+Le naturel et la préférence de voix restent à valider à l'oreille.
