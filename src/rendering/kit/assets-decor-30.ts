@@ -47,8 +47,8 @@ const flatSwitch: Builder = ({ body, light: lamp }, { size, color }) => {
   const c = shades(color);
   const put = fitted(size);
   put(body, [-0.5, 0.5], [0, 1], [-0.5, 0.1], white);
-  put(lamp, [-0.36, 0.36], [0.14, 0.86], [0.1, 0.5], c.light);
-  body.face([0, 0.2 * h, 0.5 * d + skin], [0.2 * w, 0.04 * h, 0], 2, 1, ink);
+  put(lamp, [-0.36, 0.36], [0.14, 0.86], [0.1, 0.4], c.light);
+  body.face([0, 0.2 * h, 0.4 * d + skin], [0.2 * w, 0.04 * h, 0], 2, 1, ink);
   body.face([0, -0.44 * h, 0.1 * d + skin], [0.3 * w, 0.03 * h, 0], 2, 1, c.dark);
 };
 

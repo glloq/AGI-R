@@ -89,7 +89,10 @@ describe('AC-8 : boutons en formes et interrupteurs', () => {
   it('chaque modèle est léger, se pose au mur et marche dès qu’il est posé', async () => {
     await loadKitAssets(models);
     for (const model of models) {
-      const { triangles } = buildKitAsset(model, { size: [...kitAssets[model].size] as [number, number, number], color: '#3a8fd8' });
+      const size = [...kitAssets[model].size] as [number, number, number];
+      const { triangles, body, light } = buildKitAsset(model, { size, color: '#3a8fd8' });
+      // Inside its reference box (the kit pack refuses an asset that pokes out).
+      for (const [index, value] of [...body.positions, ...light.positions].entries()) expect(Math.abs(value), `${model} axe ${index % 3}`).toBeLessThanOrEqual(size[index % 3]! / 2 + 1e-6);
       expect(triangles, model).toBeGreaterThan(10);
       expect(triangles, model).toBeLessThan(200);
       const piece = createPiece({ entities: [] } as never, `kit:${model}`, 0, 0);
