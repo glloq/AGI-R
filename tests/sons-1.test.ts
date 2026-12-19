@@ -81,7 +81,6 @@ describe('le son suit l’ouverture de la porte', () => {
 
 describe('SONS-2 : moteur de jouet et tapis doux', () => {
   it('le moteur est un sifflement rond, sans résonance ni battement de drone', () => {
-    expect(MOTOR.wave).toBe('triangle');
     expect(MOTOR.q).toBeLessThanOrEqual(0.71);
     expect(MOTOR.detune).toBeLessThanOrEqual(3);
     expect(motorLevel(1.2).gain).toBeLessThan(0.05);

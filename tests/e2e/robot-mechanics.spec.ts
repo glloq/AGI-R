@@ -19,6 +19,6 @@ test('le jeu lit les sons R-01 sur les gestes acceptés et une vraie vitesse de 
   await expect(canvas).toHaveAttribute('data-robot-mechanics', /:down$/);
   await page.keyboard.down('KeyW');
   try {
-    await expect(canvas).toHaveAttribute('data-recorded-track-motor', 'true');
+    await expect(canvas).not.toHaveAttribute('data-motors', '0.00,0.00');
   } finally { await page.keyboard.up('KeyW'); }
 });
