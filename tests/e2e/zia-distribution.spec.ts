@@ -1,11 +1,11 @@
-// Lots IA-1 et IA-2 (docs/96, greg 2026-12-17) : plusieurs IA (ZIA, Chef, Maintenance, Chat gris,
-// Chat roux) ; un écran dit laquelle il montre, l'onglet ZIA dit qui est qui.
+// Lots IA-1 et IA-2 (docs/96, greg 2026-12-17) : plusieurs IA (ZIA, Rouge, Bleu, Gris,
+// Roux) ; un écran dit laquelle il montre, l'onglet ZIA dit qui est qui.
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, openTestRoom, openTool } from './helpers';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
-test('inspecteur : un écran du kit montre le Chat roux, sans teinte de ZIA', async ({ page }) => {
+test('inspecteur : un écran du kit montre Roux, sans teinte de ZIA', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await openTestRoom(page, fixtureRoom('salles/haut-parleurs'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
@@ -23,7 +23,7 @@ test('inspecteur : un écran du kit montre le Chat roux, sans teinte de ZIA', as
   await expect(page.locator('[data-zia-section] [data-zia-who="roux"]')).toHaveAttribute('aria-pressed', 'true');
   // Her own colours: ZIA's tints are gone.
   await expect(page.locator('[data-zia-section] [data-zia-tint]')).toHaveCount(0);
-  await expect(side.locator(`[data-equipment-item="${id}"] [data-equipment-tags]`)).toHaveText('IA · Chat roux');
+  await expect(side.locator(`[data-equipment-item="${id}"] [data-equipment-tags]`)).toHaveText('IA · Roux');
   await expect(view).toHaveAttribute('data-zia-screens', new RegExp(`${id}:(neutral|friendly|blink)`));
   await page.screenshot({ path: test.info().outputPath('ia-inspecteur.png') });
   // Back to ZIA: her tints again, and her digital eyes on demand (IA-4).
@@ -42,7 +42,7 @@ test('onglet ZIA : la distribution compte les écrans de chacune et change qui u
     ...fixture, title: 'Distribution',
     entities: [...fixture.entities,
       { id: 'ecran-zia', label: 'Écran de ZIA', position: [0.7, 0.9, 0.6], size: [0.5, 0.4, 0.2], color: '#2c343a', solid: true, model: 'monitor', zia: { tint: 'green' } },
-      { id: 'ecran-chef', label: 'Écran du Chef', position: [-0.6, 1.4, -2.94], size: [1.4, 0.95, 0.12], color: '#2c343a', solid: true, model: 'video-conference-screen', zia: { tint: 'green', who: 'noir' } },
+      { id: 'ecran-chef', label: 'Écran de Rouge', position: [-0.6, 1.4, -2.94], size: [1.4, 0.95, 0.12], color: '#2c343a', solid: true, model: 'video-conference-screen', zia: { tint: 'green', who: 'noir' } },
     ],
   };
   await openTestRoom(page, room, { atelier: 'terminaux' });
@@ -64,7 +64,7 @@ test('onglet ZIA : la distribution compte les écrans de chacune et change qui u
   await expect(bar.locator('[data-cast-who="zia"]')).toHaveAttribute('data-cast-shown', '1');
 });
 
-test('en jeu : le Chef et ZIA sur deux écrans, chacune avec son visage', async ({ page }) => {
+test('en jeu : Rouge et ZIA sur deux écrans, chacune avec son visage', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   const { readFileSync } = await import('node:fs');
   const fixture = JSON.parse(readFileSync('tests/e2e/fixtures/veilleuse.json', 'utf8'));
@@ -87,7 +87,7 @@ test('en jeu : le Chef et ZIA sur deux écrans, chacune avec son visage', async 
   expect(errors).toEqual([]);
 });
 
-test('IA-3 : dans un échange, le Chef écrit à la place de ZIA (sans affection, qui reste à ZIA)', async ({ page }) => {
+test('IA-3 : dans un échange, Rouge écrit à la place de ZIA (sans affection, qui reste à ZIA)', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await openTestRoom(page, fixtureRoom('salles/bureaux'), { start: 'sandbox' });
@@ -106,25 +106,25 @@ test('IA-3 : dans un échange, le Chef écrit à la place de ZIA (sans affection
   await page.screenshot({ path: test.info().outputPath('ia-echange-chef.png') });
 });
 
-test('IA-3 en jeu : la notification du Chat roux porte son nom et sa couleur, puis ZIA reprend la sienne', async ({ page }) => {
+test('IA-3 en jeu : la notification de Roux porte son nom et sa couleur, puis ZIA reprend la sienne', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   const { readFileSync } = await import('node:fs');
   const fixture = JSON.parse(readFileSync('tests/e2e/fixtures/veilleuse.json', 'utf8'));
   const room = {
-    ...fixture, title: 'Le Chat roux écrit',
+    ...fixture, title: 'Roux écrit',
     entities: [...fixture.entities,
       { id: 'ecran-roux', label: 'Écran', position: [0.7, 0.9, 0.6], size: [0.5, 0.4, 0.2], color: '#2c343a', solid: true, model: 'monitor', zia: { tint: 'green', who: 'roux' } },
     ],
     reactions: [
       { id: 'roux', label: 'Le chat', when: [{ on: 'level-starts' }], rerun: 'ignore',
-        do: [{ do: 'zia', who: 'roux', text: 'Miaou. Je surveille la station.', mood: 'mischief' }, { do: 'wait', seconds: 12 }, { do: 'zia', text: 'C’était le chat. Ici ZIA.' }] },
+        do: [{ do: 'zia', who: 'roux', text: 'Ici Roux. Je surveille la station.', mood: 'mischief' }, { do: 'wait', seconds: 12 }, { do: 'zia', text: 'C’était Roux. Ici ZIA.' }] },
     ],
   };
   await openTestRoom(page, room, { start: 'sandbox' });
   const notify = page.locator('[data-zia-notify]');
-  await expect(notify).toContainText('Miaou');
+  await expect(notify).toContainText('Ici Roux');
   await expect(notify).toHaveAttribute('data-who', 'roux');
-  await expect(notify.locator('.zia-notify-name')).toHaveText('Chat roux');
+  await expect(notify.locator('.zia-notify-name')).toHaveText('Roux');
   await page.waitForTimeout(400);
   await page.screenshot({ path: test.info().outputPath('ia-notification-roux.png') });
   await expect(notify).toContainText('Ici ZIA', { timeout: 20_000 });

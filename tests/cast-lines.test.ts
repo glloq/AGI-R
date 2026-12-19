@@ -31,7 +31,7 @@ test('IA-5 : une réplique type prend la voix de qui parle ; ZIA garde les sienn
   expect(ziaSays('yes', 'neutral', 0, own, undefined, 'gris')!.text).toBe('Oui du niveau.');
 });
 
-test('Complexe IA-5 : le Chat gris et la Maintenance saluent avec leurs propres mots', async () => {
+test('Complexe IA-5 : Gris et Bleu saluent avec leurs propres mots', async () => {
   const { World } = await import('../src/runtime/world');
   const { direct, settle } = await import('./complexe-kit');
   const world = new World(direct());

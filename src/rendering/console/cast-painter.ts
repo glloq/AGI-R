@@ -4,8 +4,8 @@ import type { FaceFrame } from '../../runtime/face-motion';
 import type { drawMark } from './face-painter';
 
 /**
- * Faces of the other AIs of the cast (lot IA-1, docs/96): Chef (noir), Maintenance (bleu), Chat
- * gris, Chat roux. Ported from greg's bench « ZIA Lab V18 »: round or feline eyes whose pupil
+ * Faces of the other AIs of the cast (lot IA-1, docs/96): Rouge (id noir), Bleu, Gris,
+ * Roux. Ported from greg's bench « ZIA Lab V18 »: round or feline eyes whose pupil
  * follows the gaze inside its contour, and a moustache of the V6 geometry instead of a mouth. They
  * read the same `FaceFrame` as ZIA's painter (same units: a 256 × 192 screen scaled by `size / 76`),
  * so the screen, its motion and its cadence stay the ones of ZIA. Loaded on demand, only by a
@@ -49,7 +49,7 @@ const compiled = Object.fromEntries(Object.entries(shapes).map(([name, shape]) =
 
 /**
  * Moustache numbers per emotion of greg's bench « ZIA Lab V18 » (hundredths; delivery gains,
- * character deltas and signature already applied, the Chef's ends clamped so that they always
+ * character deltas and signature already applied, Rouge's ends clamped so that they always
  * descend): width, mass, tip drop, asymmetry, centre lift, tension, curl, pinch, end, lobe, ruffle.
  */
 const HAIR_EMOTIONS = ['happy', 'proud', 'amused', 'relieved', 'curious', 'thinking', 'skeptical', 'confused', 'bored', 'sad', 'tired', 'angry', 'furious', 'worried', 'surprised', 'alert', 'panic'] as const;
