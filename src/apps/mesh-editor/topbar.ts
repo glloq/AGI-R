@@ -22,7 +22,7 @@ import type { MeshViewport } from './viewport';
 type Priority = 1 | 2 | 3;
 interface Entry { readonly element: HTMLElement; readonly priority: Priority }
 
-export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport, hooks: { separateToTab(): void } = { separateToTab() { /* no tabs */ } }) {
+export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport, hooks: { separateToTab(): void; duplicateHere?(): void; paste?(): void } = { separateToTab() { /* no tabs */ } }) {
   const bar = h('div', { className: 'editor-topbar mesh-topbar', role: 'toolbar', ariaLabel: 'Réglages de la vue' });
   bar.dataset.meshViewBar = '';
   // The tools of the mode: a pane of their own (tab « Outils » of the left column, docs/106), all
@@ -359,6 +359,12 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport, hook
           }[model.element]));
         }
         // Prepare an assembly that moves (docs/106): a piece cut off, its reference point placed.
+        // Copier / coller (docs/106 § MESHS-5): the copy follows the pointer until a click.
+        if (elements || model.canPaste) {
+          add(1, group(...(elements ? [act('Dupliquer', () => hooks.duplicateHere?.(), 'Copier les faces choisies sur place ; la copie suit la souris, clic pour la poser (Maj + D)', 'duplicate-elements'),
+            act('Copier', () => model.copy(), 'Garder les faces choisies pour les coller ici ou dans un autre onglet (Ctrl + C)', 'copy')] : []),
+          ...(model.canPaste ? [act('Coller', () => hooks.paste?.(), 'Coller ce qui a été copié dans cet élément ; il suit la souris, clic pour le poser (Ctrl + V)', 'paste')] : [])));
+        }
         if (elements) {
           add(1, group(act('Séparer', () => model.separate(), 'Les faces choisies (ou celles que ferment les points, les arêtes) deviennent un élément', 'separate'),
             act('Séparer › onglet', () => hooks.separateToTab(), 'Séparer (P), puis modifier la pièce seule dans un onglet (« Rendre à l’assemblage » la remet)', 'separate-tab')));
@@ -527,7 +533,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport, hook
     // Mouvement: the tools follow the chosen element, its part, what carries it and the tool.
     const motion = model.mode === 'configure' ? [model.selection.active ?? '', model.active?.parent ?? '', JSON.stringify(model.asset.config.parts.find(part => part.node === model.selection.active) ?? null), model.asset.config.parts.length, model.asset.nodes.length, viewport.tools.tool] : [];
     const paint = model.mode === 'paint' ? [model.color, model.paletteOnly, model.paintObject, model.paintMirror, model.mirrorAxis, model.palette.level.map(item => item.color).join(), model.palette.fixed] : model.mode === 'model' ? [model.modelMirror, model.mirrorAxis] : model.mode === 'optimize' ? [model.offPalette()] : [];
-    return [model.mode, model.element, ...paint, ...motion, selection.nodes.length, model.active?.kind ?? '', !!model.activeMesh, selection.faces.length > 0, Math.min(3, selection.vertices.length), model.edges.length > 0, model.asset.nodes.length > 0, model.hiddenCount(), bar.clientWidth].join('|');
+    return [model.mode, model.element, ...paint, ...motion, selection.nodes.length, model.active?.kind ?? '', !!model.activeMesh, selection.faces.length > 0, Math.min(3, selection.vertices.length), model.edges.length > 0, model.asset.nodes.length > 0, model.hiddenCount(), model.canPaste, bar.clientWidth].join('|');
   };
 
   function draw(force = false) {

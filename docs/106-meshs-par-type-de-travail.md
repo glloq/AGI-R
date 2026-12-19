@@ -52,3 +52,22 @@ gardé pendant la visite, pas d'un jour à l'autre). À revoir si greg préfère
   ajoute ce qu'il couvre (Maj ou Ctrl : retire), la molette règle son rayon (Ctrl + molette : zoom),
   Échap revient à Sélection. Seul ce qui est vu est pris (comme le rectangle, Rayons X pour tout).
   La coupe en boucle passe sur **Ctrl + R** (et son bouton), C étant pris par le cercle.
+
+## MESHS-5 : copier, coller, dupliquer (greg, 2026-12-19 1 h 41)
+
+Les deux usages à la fois, sans conflit de touches :
+
+- **Maj + D** (comme Blender) : copie sur place. En Modélisation avec des points, arêtes ou faces
+  choisis, les faces qu'ils ferment sont copiées dans le même mesh ; ailleurs, les éléments choisis.
+  La copie, choisie, **suit la souris** dans le plan face à la vue (pas de 1 cm, Ctrl : libre) ; un
+  clic la pose, Entrée aussi ; Échap ou clic droit la laisse à sa place (Ctrl + Z la retire). Copie
+  et déplacement ne font qu'une étape d'« Annuler ».
+- **Ctrl + C / Ctrl + V** : un presse-papiers commun à tous les onglets de Meshs. Les faces sont
+  gardées en coordonnées du monde avec leurs matériaux ; collées dans le mesh en cours de
+  modélisation (sinon dans un nouvel élément), à la même place, puis elles suivent la souris comme
+  Maj + D. Des éléments copiés en Assemblage sont collés comme nouveaux éléments (copie liée →
+  géométrie propre ; un matériau identique est réutilisé, sinon ajouté).
+- Ctrl + D (copie indépendante décalée) et Alt + D (copie liée) restent.
+- Boutons dans Outils (Modélisation) : « Dupliquer », « Copier », « Coller ».
+- Code : `src/content/mesh-clipboard.ts` (pur, testé), `model.duplicateHere/copy/paste`,
+  `viewport.grab`.

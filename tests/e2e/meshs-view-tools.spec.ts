@@ -342,3 +342,44 @@ test('Meshs : sélection au cercle (C, molette = rayon, Maj retire), P sépare d
   await expect(page.locator('[data-mesh-title]')).toContainText('(séparé)');
   await expect(page.locator('[data-mesh-apply-piece]')).toBeVisible();
 });
+
+test('Meshs : Maj + D duplique la face choisie qui suit la souris ; Ctrl + C / Ctrl + V la collent', async ({ page }) => {
+  await openMeshs(page, 1366, 768);
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
+  await page.locator('[data-mesh-primitive="box"]').dblclick();
+  await page.locator('[data-mesh-mode="model"]').click();
+  const view = page.locator('[data-mesh-view]');
+  await view.focus();
+  await page.keyboard.press('f');
+  await page.locator('.editor-camera').getByRole('button', { name: 'Vue de dessus' }).press('Enter');
+  const box = (await view.boundingBox())!;
+  const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const status = page.locator('[data-mesh-status]');
+  await page.mouse.click(centre.x, centre.y);
+  await expect(status).toContainText('1 face(s)');
+  await expect(status).toHaveAttribute('data-triangles', '12');
+  // Maj + D: the copy is made and follows the pointer; a click drops it.
+  await view.focus();
+  await page.keyboard.press('Shift+D');
+  await expect(viewport(page)).toHaveAttribute('data-mesh-grab', '');
+  await expect(status).toHaveAttribute('data-triangles', '14');
+  await page.mouse.move(centre.x + 40, centre.y, { steps: 4 });
+  await page.mouse.move(centre.x + 120, centre.y, { steps: 4 });
+  await page.mouse.click(centre.x + 120, centre.y);
+  await expect(viewport(page)).not.toHaveAttribute('data-mesh-grab', /.*/);
+  await expect(page.locator('[data-mesh-message]')).toContainText('Copie posée');
+  await expect(page.locator('[data-mesh-fact="size"]')).not.toHaveText('0.40 × 0.40 × 0.40 m');
+  // Ctrl + C, Ctrl + V: pasted at its place, following the pointer; Échap leaves it there.
+  await view.focus();
+  await page.keyboard.press('Control+c');
+  await expect(page.locator('[data-mesh-message]')).toContainText('copiée');
+  await page.keyboard.press('Control+v');
+  await expect(viewport(page)).toHaveAttribute('data-mesh-grab', '');
+  await page.keyboard.press('Escape');
+  await expect(viewport(page)).not.toHaveAttribute('data-mesh-grab', /.*/);
+  await expect(status).toHaveAttribute('data-triangles', '16');
+  // The buttons of the tools pane do the same.
+  await page.locator('[data-mesh-left-tab="tools"]').click();
+  await expect(page.locator('[data-mesh-tools] [data-mesh-action="paste"]')).toBeVisible();
+  await expect(page.locator('[data-mesh-tools] [data-mesh-action="duplicate-elements"]')).toBeVisible();
+});
