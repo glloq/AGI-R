@@ -11,7 +11,7 @@ d'évolution », 2026-12-16) est terminé. Ce document dit, pour chaque note enc
 | 31 | Un sprite par point lumineux | Fait | LUMIERE-2 : veilleuses en sprites face caméra (`glow-dots.ts`), 16 → 2 triangles par point |
 | 69 | Bruits du robot dans Matières | Fait | SONS-4 (PR 269) |
 | 71 | Boutons à plusieurs positions dans des armoires électriques | Fait (1re forme) | ARMOIRE-1 : « Armoire électrique à commutateurs » dans Actionneurs (3 commutateurs 0/I/II) |
-| 20 | Retirer l'édition du plan 2D | Prête, pas faite | Réponse 840 : seulement quand l'outil 3D fait tout. Depuis PIECES-9 à 20, l'outil Pièces a tous les contrôles du plan 2D (carte de pièce, styles, plinthes, sol surélevé, mur brisé, grille, calques). Reste le retrait lui-même : bouton « Plan » de l'en-tête, outils d'édition de la fenêtre du plan, et environ 24 fichiers de tests navigateur qui passent par elle ; le plan reste la vue au choix des ateliers (docs/91, réponse 680) et le départ d'un niveau (« Nouvelle scène »). Lot à part, à lancer sur un oui de greg. |
+| 20 | Retirer l'édition du plan 2D | Fait | PLAN-20 (docs/status/2026-12-19-plan-20.md) : le plan d'un niveau ouvert se consulte, il se modifie dans Outils › Pièces ; éditeur complet gardé pour démarrer un niveau |
 | 11 | Découpe booléenne par formes | Reportée | Réponse 844 : temps réel trop cher ; « calculée une fois » à l'import, chantier Meshs |
 | 37 | Conduit à tapis qui monte et tourne en virage relevé | Reportée | Le fil « Simplifier la pose des conduits » (docs/110) refait les conduits : à faire après lui |
 | 44 | Cinématique de sortie de boîte avec d'autres robots | Reportée | Demande Animer + Orchestrer en séquence ; Orchestrer change encore (fil Automatiser) |
