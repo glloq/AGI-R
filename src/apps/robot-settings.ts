@@ -258,15 +258,15 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
     };
     const folding = el('label', { className: 'inline', title: 'Devant un conduit ou une cage d’escalier du tank, E replie le robot (tank compact), puis le redresse une fois sorti. À décocher pour une énigme où le joueur doit y penser seul.' },
       fold, ' Repli automatique : E devant un conduit ou une cage d’escalier');
-    // ROBOT-3 (note 43): a trainee R-01, its arms under a cardboard box; the gripper is refused.
+    // ROBOT-3b (greg, 2026-12-19): a trainee R-01, its arms under a straitjacket; the gripper is refused.
     const trainee = el('input', { type: 'checkbox', checked: room.settings?.trainee === true });
     trainee.dataset.robotTrainee = '';
     trainee.onchange = () => {
       commit(withSettings(latest(), { trainee: trainee.checked ? true : undefined }));
       host.refresh();
     };
-    const apprentice = el('label', { className: 'inline', title: 'Les bras sont rangés dans une boîte en carton : la pince est refusée (G), le reste marche (tête, saut, modes, lampe).' },
-      trainee, ' Robot stagiaire : bras dans une boîte en carton, sans pince');
+    const apprentice = el('label', { className: 'inline', title: 'Les bras sont pris dans une camisole marquée TRAINEE / SUPERVISED TRAINING au dos : la pince est refusée (G), le reste marche (tête, saut, modes, lampe).' },
+      trainee, ' Robot stagiaire : camisole sur les bras, sans pince');
     return [grid, folding, apprentice,
       hint('Tank compact : tête repliée à l’avant du châssis, le robot passe plus bas ; toujours en vue robot, la tête regarde 30° en bas, 85° en haut et 12° sur les côtés. Tank debout : le robot actuel. Humanoïde : les yeux à hauteur de table. Le tank compact existe partout (conduits, batterie faible). Le sélecteur apparaît en haut à gauche du joueur (touches 1, 2, 3 ou clic).')];
   }
