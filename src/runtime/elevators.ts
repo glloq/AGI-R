@@ -62,6 +62,11 @@ export class Elevators {
     if (!lift || lift.config.mode !== 'auto') return false;
     const point = stopsOf(lift.config).find(value => Math.abs(value - offset) < 1e-6);
     if (point === undefined) return false;
+    // Already there: its doors stay open a while longer (its pause starts again).
+    if (Math.abs(point - lift.state.offset) < 1e-6 && lift.state.direction === 0) {
+      lift.state.wait = lift.config.dwell;
+      return true;
+    }
     lift.state.goal = point;
     lift.state.direction = point > lift.state.offset ? 1 : point < lift.state.offset ? -1 : 0;
     lift.state.wait = 0;
@@ -113,7 +118,8 @@ export class Elevators {
 
   private target({ entity, config, state }: (typeof this.lifts)[number], seconds: number, context: ElevatorContext) {
     if (config.mode === 'signal') return context.input(entity.id) ? config.travel : 0;
-    if (config.stops?.length) return this.multiStop({ entity, config, state }, seconds, context);
+    // Stops, landing buttons or a floor called from the panel: the lift of several floors (ESC-3, ESC-4).
+    if (config.stops?.length || config.calls?.length || state.goal !== undefined) return this.multiStop({ entity, config, state }, seconds, context);
     if (state.direction !== 0) return state.direction > 0 ? config.travel : 0;
     const atTop = state.offset >= config.travel - 1e-9;
     if (config.mode === 'auto') {
@@ -159,7 +165,8 @@ export class Elevators {
         state.wait = config.dwell;
         return undefined;
       }
-      if (atBottom) return undefined;
+      // With landing buttons (ESC-4) it waits where it was left: it is called back from any floor.
+      if (atBottom || config.calls?.some(Boolean)) return undefined;
       state.wait = Math.max(0, state.wait - seconds);
       if (state.wait > 0) return undefined;
       state.direction = -1;
