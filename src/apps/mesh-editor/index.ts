@@ -149,7 +149,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
   });
   let leased: ReturnType<typeof startSession> | undefined;
   // The bar over the top of the view: the view's settings; the tools of the mode go to the left column.
-  const topBar = mountTopBar(model, viewport, { separateToTab: () => separateToTab() });
+  const topBar = mountTopBar(model, viewport, { separateToTab: () => separateToTab(), duplicateHere: () => duplicateHere(), paste: () => pasteHere() });
   view.append(topBar.element);
   const inspector = mountInspector(model, { measured: () => viewport.scene.measured, publish: () => void publish(), save: () => void save() });
   const left = mountLibrary(model, library, {
@@ -349,6 +349,17 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     });
   }
 
+  /** Maj + D: a copy in place, then it follows the pointer until a click (docs/106 § MESHS-5). */
+  let grabs = 0;
+  function duplicateHere() {
+    const step = `duplicate-${++grabs}`;
+    if (model.duplicateHere(step)) viewport.grab(step);
+  }
+  /** Ctrl + V: the clipboard (from this tab or another one), then it follows the pointer. */
+  function pasteHere() {
+    const step = `paste-${++grabs}`;
+    if (model.paste(step)) viewport.grab(step);
+  }
   /** « Séparer › onglet » (P): the choice becomes an element, then that piece opens in its own tab. */
   function separateToTab() {
     const made = model.separate();
@@ -608,10 +619,14 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     if (control && !ctrl && !event.altKey && /^(tab|enter| |delete|backspace|arrow\w+|home|end|pageup|pagedown)$/.test(key)) return;
     // A key point of a clip's curves being dragged takes Échap (the value given back).
     if (target?.closest('[data-dragging]')) return;
+    // A copy following the pointer is dropped where it is before any other key acts.
+    if (viewport.grabbing && !/^(escape|enter|control|meta|shift|alt)$/.test(key)) viewport.finish();
     let handled = true;
     if (ctrl && key === 'z' && !event.shiftKey) model.undo();
     else if (ctrl && (key === 'y' || (key === 'z' && event.shiftKey))) model.redo();
     else if (ctrl && key === 's') void save();
+    else if (ctrl && key === 'c' && !event.shiftKey) model.copy();
+    else if (ctrl && key === 'v' && !event.shiftKey) pasteHere();
     else if (ctrl && key === 'd') model.duplicate(false);
     else if (event.altKey && key === 'd') model.duplicate(true);
     else if (ctrl && key === 'g') model.group();
@@ -621,6 +636,8 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     else if (ctrl && key === 'b' && model.mode === 'model' && model.element !== 'face') model.bevel(topBar.bevelWidth(), topBar.bevelSegments());
     else if (event.altKey && key === 'z') topBar.press('xray');
     else if (ctrl || event.altKey) handled = false;
+    // Maj + D: a copy in place that follows the pointer, as in Blender (docs/106 § MESHS-5).
+    else if (key === 'd' && event.shiftKey) duplicateHere();
     else if (key === 'delete' || key === 'backspace') { if (model.mode === 'assemble') model.remove(); else model.deleteElements(); }
     else if (key === 'escape') { if (viewport.tools.tool === 'circle') viewport.tools.setTool('select'); else if (!viewport.cancel()) model.select([]); }
     else if (key === 'enter' && viewport.finish()) { /* the knife's line cut */ }
