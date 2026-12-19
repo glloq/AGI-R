@@ -493,6 +493,45 @@ export class SoundPlayer {
     return true;
   }
 
+  /** The AI voice speaking now (VOIX-1): one at a time, a new message cuts the previous one. */
+  private speaking: AudioBufferSourceNode | undefined;
+  /** Messages spoken since the session started (diagnostics and tests; VOIX-1). */
+  spoken = 0;
+
+  /**
+   * What an AI says, in her voice (VOIX-1, docs/109): samples made by `audio/speech.ts`, played
+   * once after `delay` seconds (her chime first), through the wall filter when `muffled`.
+   */
+  speech(samples: Float32Array, rate: number, volume = 1, muffled = false, delay = 0) {
+    if (!this.enabled() || !samples.length) return false;
+    const context = this.ensure();
+    if (!context || !this.master) return false;
+    wake(context);
+    this.stopSpeech();
+    const buffer = context.createBuffer(1, samples.length, rate);
+    buffer.copyToChannel(samples as Float32Array<ArrayBuffer>, 0);
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    const gain = context.createGain();
+    gain.gain.value = Math.min(1, Math.max(0, volume));
+    source.connect(gain).connect(this.out(context, muffled));
+    source.onended = () => {
+      gain.disconnect();
+      if (this.speaking === source) this.speaking = undefined;
+    };
+    source.start(context.currentTime + 0.005 + Math.max(0, delay));
+    this.speaking = source;
+    this.spoken++;
+    return true;
+  }
+
+  stopSpeech() {
+    const source = this.speaking;
+    this.speaking = undefined;
+    if (!source) return;
+    try { source.stop(); } catch { /* already stopped */ }
+  }
+
   /**
    * A speaker's tune (digits 0–9, one note each), after its chime. The subtitle writes the same
    * digits: silent browsers and players without sound lose nothing. `tune` says how it sounds
@@ -1380,6 +1419,7 @@ export class SoundPlayer {
 
   stop() {
     this.cancelTunes();
+    this.stopSpeech();
     this.stopRolling();
     this.stopMotors();
     this.stopLoops();

@@ -20,6 +20,7 @@ import { announcementNote, diskNote, soundClueNote, Notebook, photoNote, reading
 import { mountAnnouncementHud } from './announcement-hud';
 import type { ZiaUi } from './zia/zia-ui';
 import { levelUsesZia } from '../runtime/zia';
+import { voiceOf } from '../content/voix/voices';
 import { openPlayerHistory, type PlayEnding } from './player-history-store';
 import { shownStats } from '../content/play-stats';
 import { mountNotebookDialog } from './notebook-dialog';
@@ -1007,6 +1008,21 @@ export function startSession(
           const speaker = from ? entityById.get(from) : undefined;
           const { gain, muffled } = speaker ? soundPath(speaker, world.player, audioBarriers, openForAudio) : { gain: 1, muffled: false };
           if (gain > 0 && sounds.play(resolvedActionSound(world.room, event), undefined, gain, undefined, muffled)) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
+        },
+        speak: (post, from) => {
+          // VOIX-1 (docs/109): her words aloud, in the voice of the AI that writes; the phonemes load on the first one.
+          const who = post.who ?? 'zia';
+          const voice = voiceOf(world.room.settings?.voices, who);
+          const text = post.text;
+          if (voice.mute || !text || options.editable || options.autopilot || !soundEnabled()) return;
+          const speaker = from ? entityById.get(from) : undefined;
+          const { gain, muffled } = speaker ? soundPath(speaker, world.player, audioBarriers, openForAudio) : { gain: 1, muffled: false };
+          if (gain <= 0) return;
+          void import('../audio/speech').then(({ renderSpeech, SPEECH_RATE }) => {
+            if (signal.aborted) return;
+            const samples = renderSpeech(text, voice);
+            if (samples && sounds.speech(samples, SPEECH_RATE, gain, muffled, 0.25)) expose('ziaSpoken', `${sounds.spoken}:${who}`);
+          });
         },
         expose: value => expose('zia', value),
         wake,

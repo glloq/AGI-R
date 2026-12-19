@@ -59,3 +59,25 @@ test('Conduits : prolongé depuis son bout, style gardé pour le suivant, suppri
   await page.keyboard.press('Control+z');
   await expect(side.locator('[data-duct-item="conduit-2"]')).toHaveCount(1);
 });
+
+test('Conduits : un tracé fini d’un clic sur un autre conduit s’y raccorde (CONDUITS-4)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('tab', { name: 'Outils' }).click();
+  await openTool(left, 'ducts');
+  const side = left.locator('[data-duct-side]');
+  // A first point in the south room, then a click on the roof of « conduit-1 » (x = 0): the duct
+  // ends square on its middle line, finished at once.
+  const [start, onDuct] = await screen(view, [[-2, 0, -1], [0, 0.39, -1.2]]);
+  await page.mouse.click(start![0], start![1]);
+  await expect(view).toHaveAttribute('data-duct-draft', '1');
+  await page.mouse.click(onDuct![0], onDuct![1]);
+  await expect(view).toHaveAttribute('data-duct-selected', 'conduit-2');
+  await expect(view).toHaveAttribute('data-duct-points', '-2 -1,0 -1');
+  await expect(side.locator('[data-duct-message]')).toContainText('Raccordé à « conduit-1 »');
+  // Its arrival says so, in place of the kinds of end.
+  await side.locator('[data-duct-pick-end="1"]').click();
+  await expect(side.locator('[data-duct-joined]')).toContainText('conduit-1');
+});

@@ -435,3 +435,19 @@
 .kw-map-edges path { fill: none; stroke: #4f6a78; stroke-width: 1.3; }
 .kw-map-edges .kw-map-after { stroke-dasharray: 4 3; stroke: #a77ee0; }
 .zia-keyword.is-picked, .is-picked { outline: 2px solid #a77ee0; outline-offset: 2px; }
+/* VOIX-1 (docs/109): the voice of the chosen AI, folded under the cast. */
+.voice-panel summary { font-size: 11px; opacity: .85; cursor: pointer; }
+.voice-panel[open] summary { color: var(--cast-ink, inherit); opacity: 1; }
+.voice-panel { display: grid; gap: 3px; font-size: 11px; min-width: 0; }
+.voice-panel > * { min-width: 0; }
+.voice-row { display: flex; gap: 6px; align-items: center; }
+.voice-row select { flex: 1; min-width: 0; max-width: 100%; font-size: 11px; }
+.voice-knobs { display: grid; gap: 1px; }
+.voice-knobs.voice-off { opacity: .45; }
+.voice-knob { display: grid !important; grid-template-columns: 96px minmax(0, 1fr); gap: 4px; align-items: center; margin: 0; }
+.voice-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.voice-knob input[data-own="true"] { accent-color: var(--cast-ink, currentColor); }
+.voice-value { font-weight: normal; font-variant-numeric: tabular-nums; opacity: .75; }
+.voice-knob input { width: 100%; min-width: 0; margin: 0; }
+.voice-sample { width: 100%; box-sizing: border-box; font: inherit; font-size: 11px; resize: vertical; }
+.voice-actions { display: flex; gap: 6px; }

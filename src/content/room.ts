@@ -8,6 +8,7 @@ import { bundledImage } from './image-library';
 import { faceIds } from './console-faces';
 import { isZiaScreenModel, ziaTints } from './zia-screens';
 import { aiCastIds } from './ai-cast';
+import { VOICE_LIMITS, voiceBases } from './voix/voices';
 import { scoreSettingsSchema } from './score-board';
 import { ziaRepliesSchema } from './zia';
 import { MINI_GAME_IDS, WINDOW_FRAMES, WINDOW_SIZES } from './mini-games';
@@ -1237,6 +1238,14 @@ export const roomDocumentSchema = z.strictObject({
   settings: z.optional(z.strictObject({
     actionSounds: z.optional(z.partialRecord(z.enum(Object.keys(ACTION_SOUNDS) as (keyof typeof ACTION_SOUNDS)[]), soundAssignment)),
     audio: z.optional(z.partialRecord(z.enum(CUES), soundRecipe)),
+    /** VOIX-1 (docs/109): the voice of each AI of the cast (absent: her base voice, `content/voix/voices.ts`). */
+    voices: z.optional(z.partialRecord(z.enum(aiCastIds), z.strictObject({
+      base: z.optional(z.enum(voiceBases)),
+      rate: z.optional(num(...VOICE_LIMITS.rate)), pitch: z.optional(num(...VOICE_LIMITS.pitch)),
+      tone: z.optional(num(...VOICE_LIMITS.tone)), artic: z.optional(num(...VOICE_LIMITS.artic)),
+      grain: z.optional(num(...VOICE_LIMITS.grain)), pauses: z.optional(num(...VOICE_LIMITS.pauses)),
+      melody: z.optional(num(...VOICE_LIMITS.melody)), mute: z.optional(z.boolean()),
+    }))),
     soundLibrary: z.optional(z.partialRecord(variantId, z.strictObject({
       label: text(1, 60), base: z.enum(CUES), recipe: soundRecipe,
       /**
