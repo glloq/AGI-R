@@ -56,7 +56,7 @@ function metropolitanTokens(tokens){return tokens.map(metropolitanPhone);}
 function frenchTarget(p){
  return (metropolitanTargets[p]??resonances[p]??natSon[p]??[380,1340,2460]);
 }
-function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit=false,marc=false,zia=null){
+function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit=false,marc=false,zia=null,cleanR=false){
  if(fr)tokens=metropolitanTokens(tokens);
  const items=v2?spokenPlan(tokens,settings,v4):natPlan(tokens,settings);
  const total=items.reduce((n,x)=>n+x.count,0);
@@ -87,6 +87,10 @@ function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit
    trail=(fr?metropolitanTargets[post]:null)??resonances[post]??natSon[post];
   const attack=phoneFit?attackProfile[p]:null;
   const frR=fr&&p==='r', frSilentNeighbour=frR&&((post&&['p','t','k','f','s','ch'].includes(post))||(pre&&['p','t','k','f','s','ch'].includes(pre)));
+  // Soften the turbulent part of the French uvular R, not the voiced carrier.
+  // Keep more airflow next to an unvoiced consonant, where voicing alone will not mark the R.
+  const softenR=cleanR&&frR;
+  const rAir=softenR?(frSilentNeighbour?.55:.32):1;
   const stop=stops.has(p), fric=frication[p], glide=natGlide.has(p), nasal=natNasal.has(p);
   const quiet=natWeak.has(p);
   const pitchAmp=Math.min(1.65,Math.max(0,settings.melody*(zia?.melody??1)));
@@ -129,7 +133,7 @@ function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit
    const closure=v4?(p==='p'||p==='b'?.61:p==='k'||p==='g'?.55:.59):v2?(p==='p'||p==='b'?.65:p==='k'||p==='g'?.57:.62):.61;
    const ag=stop?(natVoicedStops.has(p)?(u<closure?.19:.06):0):fric?(natVoicedFric.has(p)?(attack?.56:.42):0):quiet?.57:glide?.72:p==='r'?(frSilentNeighbour?.18:frR?.52:.43):1;
    const burst=u<closure?0:Math.exp(-(u-closure)*(p==='p'||p==='b'?20:15))*Math.min(1,(u-closure)*34);
-   const ng=(stop?burst*.85:fric?(.66+.34*Math.sin(Math.PI*u))*(natVoicedFric.has(p)?(attack?.56:.70):1):p==='r'?(frSilentNeighbour?.48:frR?.24:.32):.024)*settings.grain*(zia?(stop||fric?1:p==='r'?zia.roughR:zia.breath):1);
+   const ng=(stop?burst*.85:fric?(.66+.34*Math.sin(Math.PI*u))*(natVoicedFric.has(p)?(attack?.56:.70):1):p==='r'?(frSilentNeighbour?.48:frR?.24:.32):.024)*settings.grain*(zia?(stop||fric?1:p==='r'?zia.roughR:zia.breath):1)*rAir;
    // The resonators may still carry energy after excitation drops; mute the
    // rendered edge before the silence resets their state.
    const endRamp=zia&&!post?natSmooth((count-i-1)/ms(7)):1;
@@ -141,7 +145,7 @@ function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit
    const signal=(v3?(.84*g0+.22*(g0-voicePrev)):v2?(.80*g0+.30*(g0-voicePrev)):g0)*voiced;voicePrev=g0;
    const noise=rng()*2-1;
    noiseLow+=.29*(noise-noiseLow);
-   const rTexture=v2&&p==='r'?(fr?.93+.07*Math.sin(2*Math.PI*24*i/ZZFX_RATE):.70+.30*Math.sin(2*Math.PI*31*i/ZZFX_RATE)):1;
+   const rTexture=v2&&p==='r'&&!softenR?(fr?.93+.07*Math.sin(2*Math.PI*24*i/ZZFX_RATE):.70+.30*Math.sin(2*Math.PI*31*i/ZZFX_RATE)):1;
    const noiseInput=(noise-(fric||stop?.70:.24)*noisePrev)*noiseGain*rTexture;
    const breath=tick(4,noiseInput)*(attack?1-attack[2]:1)+(attack?attack[2]*tick(6,noiseInput):0);
    noisePrev=noise;

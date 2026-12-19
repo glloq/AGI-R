@@ -33,3 +33,8 @@ Le naturel et la préférence de voix restent à valider à l'oreille.
 **Comparer à ×1** fixe le débit et garde la protection des consonnes lorsque l’on change de
 personnage, sans écraser son réglage. Les transitions vers une pause des trois variantes
 sont amorties sur 7 ms ; aucun changement de durée ni de réglage des deux témoins.
+
+**R plus doux** (coché par défaut en mode cinq voix) atténue seulement le bruit de
+friction du R français : plus d'atténuation entre voyelles, moins près d'une consonne
+sourde. Le voisement et les durées sont inchangés. Décocher restitue la version
+précédente. Les modes historiques ne sont pas modifiés.
