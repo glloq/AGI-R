@@ -45,6 +45,10 @@ test('Sons : « Optimiser le niveau » réunit les doublons et retire l’inutil
   await page.locator('[data-sound-diagnostic]').click();
   const diagnostic = page.locator('.sound-diagnostic');
   await expect(diagnostic).toHaveAttribute('data-diagnostic', '2:1');
+  // The pointer left where the diagnostic was opened may rest on the sounds' budget line (its
+  // place depends on the fonts): its details, opened on hover, would cover the button. Away first.
+  await page.mouse.move(2, 2);
+  await expect(page.locator('#sound-cost-popover')).toBeHidden();
   await diagnostic.locator('[data-optimize-sounds]').click();
   const form = dialog.locator('[data-optimize-dialog]');
   await expect(form.locator('tr').nth(1)).toContainText('Sons de la bibliothèque20');
