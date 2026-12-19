@@ -36,7 +36,7 @@ export const MOTOR = {
    * grésillement/frottement roulement »): a sparse crackle under each motor, its share of the
    * motor's loudness, and its filter's centre as a multiple of the pitch (and its bounds, Hz).
    */
-  grit: 0.55,
+  grit: 0.25,
   gritBright: 5,
   gritLow: 800,
   gritHigh: 2000,
@@ -79,7 +79,8 @@ export const RC = {
 /**
  * SONS-6e (greg, 2026-12-19 1 h 44 : « ça sonne comme un coup de vent… il manque les engrenages et
  * l'effet moteur électrique pour jouet ») : a toy's small brushed motor behind a gearbox, all
- * synthesised, built like the real thing. The rotor turns at `spin` (Hz); its three-pole
+ * synthesised, built like the real thing. SONS-6g (greg 1 h 56 : « moteur moins agressif ») : round
+ * waves only (triangle and sine), closed filters, a fainter crackle. The rotor turns at `spin` (Hz); its three-pole
  * commutator buzzes at 3 × spin; the pinion (10 teeth) whines at 10 × spin, wobbling once a turn;
  * the reducer's slower stage growls at 2.5 × spin. The brushes' crackle (SONS-2b) stays under it.
  */
@@ -91,16 +92,16 @@ export const TOY = {
   reverse: 0.9,
   /** The commutator's buzz: harmonic of the rotor, loudness, low-pass as a multiple of its pitch. */
   buzz: 3,
-  buzzGain: 0.026,
-  buzzBright: 2.2,
+  buzzGain: 0.022,
+  buzzBright: 1.6,
   /** The pinion's whine: harmonic, loudness, how much it wobbles once a turn (0 to 1). */
   pinion: 6,
-  pinionGain: 0.005,
+  pinionGain: 0.0035,
   wobble: 0.6,
   /** The reducer's growl: harmonic, loudness, low-pass (Hz). */
   reducer: 2.5,
-  reducerGain: 0.02,
-  reducerLow: 1400,
+  reducerGain: 0.016,
+  reducerLow: 600,
 } as const;
 
 /** What the toy motor of one track plays at a motor level: rotor speed and its voices' pitches. */

@@ -950,21 +950,21 @@ export class SoundPlayer {
       };
       const silent = () => { const gain = context.createGain(); gain.gain.value = 0; return gain; };
       // The commutator's buzz.
-      const buzz = oscillator('sawtooth');
+      const buzz = oscillator('triangle');
       const buzzFilter = context.createBiquadFilter();
       buzzFilter.type = 'lowpass';
       buzzFilter.Q.value = MOTOR.q;
       const buzzOut = silent();
       buzz.connect(buzzFilter).connect(buzzOut).connect(master);
       // The pinion's whine, its loudness wobbling once a turn of the rotor.
-      const pinion = oscillator('triangle');
+      const pinion = oscillator('sine');
       const pinionOut = silent();
       const wobble = oscillator('sine');
       const wobbleDepth = silent();
       wobble.connect(wobbleDepth).connect(pinionOut.gain);
       pinion.connect(pinionOut).connect(master);
       // The reducer's growl.
-      const reducer = oscillator('square');
+      const reducer = oscillator('triangle');
       const reducerFilter = context.createBiquadFilter();
       reducerFilter.type = 'lowpass';
       reducerFilter.frequency.value = TOY.reducerLow;
