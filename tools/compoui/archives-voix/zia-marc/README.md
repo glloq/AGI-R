@@ -49,3 +49,14 @@ Les boutons sont numérotés et le texte reste masqué sauf si on choisit **Voir
 Leurs transcriptions fixes couvrent les 34 sons distincts de ce profil France (â/a et
 un/in sont fusionnés). Les trois phrases de la comparaison timbre restent disponibles
 en texte libre et n'imposent aucun traitement supplémentaire au jeu.
+
+**S et CH plus doux** réduit la friction et arrondit sa fin sans changer les durées, les
+résonances distinctives ni les attaques de P/T/K. Le S baisse davantage avant un T/K/P
+ou en fin de groupe. Dans les 20 phrases × 5 voix, l’audit du bruit aigu seul (rendu
+avec grain moins rendu sans grain, même graine et mêmes paramètres) place S puis CH
+en tête, devant F et Z ; ce constat ne prétend pas identifier la perception de chaque auditeur.
+
+`node tools/compoui/archives-voix/zia-marc/audit-frication.mjs` refait cette mesure.
+Les fichiers `.js.inc` sont des fragments de script classique, lus par `build.mjs` et
+testés dans le HTML généré. Ils ne sont volontairement pas traités comme des modules
+JavaScript indépendants. Les points d’entrée JavaScript autonomes restent lintés.

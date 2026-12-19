@@ -56,7 +56,7 @@ function metropolitanTokens(tokens){return tokens.map(metropolitanPhone);}
 function frenchTarget(p){
  return (metropolitanTargets[p]??resonances[p]??natSon[p]??[380,1340,2460]);
 }
-function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit=false,marc=false,zia=null,cleanR=false,lessRadio=false){
+function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit=false,marc=false,zia=null,cleanR=false,lessRadio=false,softSibilants=false){
  if(fr)tokens=metropolitanTokens(tokens);
  const items=v2?spokenPlan(tokens,settings,v4):natPlan(tokens,settings);
  const total=items.reduce((n,x)=>n+x.count,0);
@@ -97,6 +97,10 @@ function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit
   const rAir=softenR?(frSilentNeighbour?.55:.32):1;
   const stop=stops.has(p), fric=frication[p], glide=natGlide.has(p), nasal=natNasal.has(p);
   const quiet=natWeak.has(p);
+  // S has the strongest high-frequency noise; CH follows. Preserve their different
+  // resonance targets and keep the stop burst and all other consonants unchanged.
+  const sibilant=softSibilants&&(p==='s'||p==='ch');
+  const hissGain=sibilant?(p==='ch'?.80:!post||stops.has(post)?.61:.69):1;
   const radioMix=lessRadio?(it.vowel?1:quiet||glide?.62:frR?.83:0):0;
   if(!radioMix)radioLo=radioMid=0;
   const pitchAmp=Math.min(1.65,Math.max(0,settings.melody*(zia?.melody??1)));
@@ -145,8 +149,9 @@ function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit
    const endRamp=zia&&!post?natSmooth((count-i-1)/ms(7)):1;
    const ramp=Math.min(1,i/ms(5),(total-(off+i))/ms(8))*endRamp;
    const tail=!post?Math.min(1,(count-i)/ms(v4?17:13)):1;
-   const consonantLead=v4&&fric?natSmooth(i/ms(5)):1;
-   voiced+=.065*(ag*tail-voiced);noiseGain+=.14*(ng*tail*consonantLead-noiseGain);
+   const consonantLead=v4&&fric?natSmooth(i/ms(sibilant?7:5)):1;
+   const hissTail=sibilant?natSmooth((count-i-1)/ms(6)):1;
+   voiced+=.065*(ag*tail-voiced);noiseGain+=.14*(ng*tail*consonantLead*hissGain*hissTail-noiseGain);
    const g0=g-dc;
    const signal=(v3?(.84*g0+.22*(g0-voicePrev)):v2?(.80*g0+.30*(g0-voicePrev)):g0)*voiced;voicePrev=g0;
    const noise=rng()*2-1;

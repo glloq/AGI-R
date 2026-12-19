@@ -63,7 +63,7 @@ try{
   const controls=['zia','ronds','points1','points2','smiley'];
   for(const id of controls){
    voice.value=id; preset();
-   $('cleanR').checked=false;$('lessRadio').checked=false;
+   $('cleanR').checked=false;$('lessRadio').checked=false;$('softSibilants').checked=false;
    const out=await signature(render(tokens,'ziaVoices',true));
    if(audioFiles){
     sharedRate.setAttribute('aria-pressed','true');
@@ -90,7 +90,7 @@ try{
     const ch=naturalPCM(['ch','ou'],settings,true,true,true,true,true,true,v),j=naturalPCM(['zh','ou'],settings,true,true,true,true,true,true,v);
     must(ch.some((x,i)=>x!==j[i]),'CH / J fusionnés : '+id);
    }
-   $("cleanR").checked=true;$("lessRadio").checked=true;
+   $("cleanR").checked=true;$("lessRadio").checked=true;$("softSibilants").checked=true;
    for(const rate of [50,100,250,500])for(const phone of Object.keys(recipes)){
     speed.value=rate;
     const c=render(['a',phone,'i'],'ziaVoices');must(c.seconds>0&&c.blob.size>44,'Rendu invalide : '+[id,rate,phone]);
@@ -144,13 +144,27 @@ try{
     rDemos.push(btoa(await signature(result)));
    }
   }
+  const sDemos=[];
+  voice.value='zia';preset();speed.value=100;
+  $('cleanR').checked=true;$('lessRadio').checked=true;
+  const legacy=naturalPCM(['p','a','t','f','v','k'],features(),true,true,true,true,true,true,null,true,true,false);
+  const control=naturalPCM(['p','a','t','f','v','k'],features(),true,true,true,true,true,true,null,true,true,true);
+  must(legacy.every((x,i)=>x===control[i]),'Non-target phonemes changed');
+  if(audioFiles)for(const no of [2,12,18]){
+   const tokens=phraseExamples[no-1][1].split(' ');
+   for(const flag of [false,true]){
+    $('softSibilants').checked=flag;
+    sDemos.push(btoa(await signature(render(tokens,'ziaVoices',true))));
+   }
+  }
   must(variants.every((v,i)=>variants.slice(i+1).every(u=>v.some((x,j)=>x!==u[j]))),'Variantes identiques à hauteur égale');
   const wave=ziaExcitationTable();must(wave.length===129&&wave[0]===wave.at(-1)&&Math.max(...wave)>.8,'Table ZzFX non valable');
-  return {checks:5*4*36,phraseRenders:phraseExamples.length*5,phonesCovered:found.size,noise,samples,rNoise,rDemos,radioRatio};
+  return {checks:5*4*36,phraseRenders:phraseExamples.length*5,phonesCovered:found.size,noise,samples,rNoise,rDemos,sDemos,radioRatio};
  },!!samplesDir);
  if(samplesDir)results.samples.forEach((s,i)=>writeFileSync(join(samplesDir,i+'.wav'),Buffer.from(s,'base64')));
  if(samplesDir)results.rDemos.forEach((s,i)=>writeFileSync(join(samplesDir,'r'+i+'.wav'),Buffer.from(s,'base64')));
- delete results.samples;delete results.rDemos;
+ if(samplesDir)results.sDemos.forEach((s,i)=>writeFileSync(join(samplesDir,'s'+i+'.wav'),Buffer.from(s,'base64')));
+ delete results.samples;delete results.rDemos;delete results.sDemos;
  assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
  console.log(JSON.stringify({...results,samplesDir}));
 }finally{await b.close()}
