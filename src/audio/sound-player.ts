@@ -1106,9 +1106,9 @@ export class SoundPlayer {
       bright.type = 'lowpass';
       bright.frequency.value = SERVO.bright;
       bright.connect(master);
-      // The tiny motor's whine: a saw, rich in harmonics, as a real servo buzzes.
+      // The tiny motor's hum: a triangle, round and soft (SONS-7c, the saw sounded like a drill).
       const tone = context.createOscillator();
-      tone.type = 'sawtooth';
+      tone.type = 'triangle';
       tone.frequency.value = SERVO.start;
       const toneOut = context.createGain();
       toneOut.gain.value = 0;

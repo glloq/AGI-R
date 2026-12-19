@@ -2,8 +2,10 @@
  * SONS-7 (greg, 2026-12-19 2 h 04 à 2 h 13) : the head's servos, one per axis (turning, looking up
  * or down), heard like a real hobby servo: no repeated note, but the high continuous whine of its
  * tiny motor and gears, spinning up fast to a plateau as soon as the axis moves, holding there, and
- * winding down when it stops (« ça monte assez vite en tours jusqu'à un palier »). A few numbers and
- * pure functions; the voices are in `sound-player.ts`.
+ * winding down when it stops (« ça monte assez vite en tours jusqu'à un palier »).
+ * SONS-7c (22 h 30, « trop agressif type perceuse, plus doux/moins aigu ») : a rounder triangle hum,
+ * about an octave and a half lower, gently filtered, with little grind. A few numbers and pure
+ * functions; the voices are in `sound-player.ts`.
  */
 
 export const SERVO = {
@@ -14,9 +16,9 @@ export const SERVO = {
    * en fonction de la vitesse de rotation ») its plateau for the slowest move and for a fast one,
    * and what a long sweep adds once it has run `long` seconds.
    */
-  start: 380,
-  slow: 750,
-  plateau: 2300,
+  start: 220,
+  slow: 380,
+  plateau: 950,
   sweep: 0.22,
   long: 0.6,
   /** Angular speed (rad/s) of a fast move. */
@@ -26,16 +28,16 @@ export const SERVO = {
   /** The second axis a little higher. */
   second: 1.12,
   /** Spin-up to the plateau and wind-down (time constants, s); the fade a little slower. */
-  spinUp: 0.035,
-  spinDown: 0.07,
-  fade: 0.09,
+  spinUp: 0.06,
+  spinDown: 0.1,
+  fade: 0.12,
   /** Loudness of the whine, and the share of the gears' grind (noise around `grind` × the pitch). */
-  gain: 0.014,
-  grind: 3,
-  grindShare: 0.8,
-  grindQ: 3,
-  /** Low-pass over the whine (Hz): bright but not piercing. */
-  bright: 7000,
+  gain: 0.02,
+  grind: 2,
+  grindShare: 0.2,
+  grindQ: 1.5,
+  /** Low-pass over the whine (Hz): SONS-7c (greg 22 h 30 : « trop agressif type perceuse ») muffled, soft. */
+  bright: 2200,
 } as const;
 
 export type ServoAxis = 0 | 1;

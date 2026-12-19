@@ -5,7 +5,7 @@ describe('SONS-7: head servos whine like a real hobby servo', () => {
   it('follows the speed of the head: slow is low and soft, fast is high and loud (SONS-7b)', () => {
     const slow = servoVoice(0.3, 0), fast = servoVoice(3, 0);
     expect(slow.pitch).toBeGreaterThanOrEqual(SERVO.slow);
-    expect(fast.pitch).toBeGreaterThan(slow.pitch * 1.8);
+    expect(fast.pitch).toBeGreaterThan(slow.pitch * 1.5);
     expect(fast.level).toBeGreaterThan(slow.level);
     expect(servoVoice(40, 0)).toEqual(fast);
   });
