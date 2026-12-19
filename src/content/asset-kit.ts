@@ -783,7 +783,8 @@ type Collider = { min: [number, number, number]; max: [number, number, number] }
 /**
  * Collision layout of furniture R-01 can drive under, matching the procedural visuals (tabletop
  * and frame, four legs; chair legs, seat and back). Fractions of the entity box, so they follow
- * resizing. Undefined: the asset collides as its whole box.
+ * resizing. Undefined: the asset collides as its whole box. The Studio also offers the boxes
+ * measured on the builders (`kitCollidersFor`, kit-colliders.ts), which the game never loads.
  */
 export function kitColliders(asset: KitAssetId, size: readonly [number, number, number]): Collider[] | undefined {
   const [w, , d] = size;

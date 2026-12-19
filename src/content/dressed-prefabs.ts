@@ -1,4 +1,5 @@
-import { kitColliders, kitColors, type KitAssetId } from './asset-kit';
+import { kitColors, type KitAssetId } from './asset-kit';
+import { kitCollidersFor } from './kit-colliders';
 import type { Prefab } from './prefabs';
 import type { Entity } from './room';
 
@@ -229,6 +230,64 @@ export const dressings: Readonly<Record<string, Dressing>> = {
       return box('plant', 'Plante en pot', [x * w, 0.925 * h, z * d], [size, Math.min(0.3, 0.4 * h), size]);
     })),
   },
+  // ASSETS-3 (docs/116): furniture already bare, dressed with objects of the kit an author used to
+  // place one by one (the front of each piece of furniture is +z, where the person stands).
+  'dressed-desk': {
+    label: 'Bureau garni', base: 'desk', baseLabel: 'Bureau à caisson', size: [1.4, 0.75, 0.7], color: '#c8b08a',
+    items: ([w, h, d]) => [
+      box('monitor', 'Écran', [-0.05 * w, h, -0.22 * d], [Math.min(0.5, 0.36 * w), Math.min(0.4, 0.55 * h), Math.min(0.2, 0.28 * d)]),
+      box('desk-lamp', 'Lampe de bureau', [-0.4 * w, h, -0.25 * d], [Math.min(0.2, 0.14 * w), Math.min(0.4, 0.55 * h), Math.min(0.2, 0.28 * d)]),
+      box('desk-phone', 'Téléphone de bureau', [0.3 * w, h, -0.2 * d], [Math.min(0.22, 0.15 * w), 0.1, Math.min(0.2, 0.28 * d)]),
+      box('file-stack', 'Pile de dossiers', [0.3 * w, h, 0.2 * d], [Math.min(0.32, 0.22 * w), Math.min(0.18, 0.24 * h), Math.min(0.25, 0.35 * d)]),
+      box('mug', 'Tasse', [0.05 * w, h, 0.25 * d], [0.11, 0.1, 0.09]),
+    ],
+  },
+  'dressed-workbench': {
+    label: 'Établi garni', base: 'workbench', baseLabel: 'Établi', size: [1.2, 0.9, 0.6], color: '#8a6440',
+    items: ([w, h, d]) => [
+      box('bench-vise', 'Étau', [-0.38 * w, h, 0.25 * d], [Math.min(0.22, 0.18 * w), Math.min(0.18, 0.2 * h), Math.min(0.3, 0.5 * d)]),
+      box('toolbox', 'Caisse à outils', [0.25 * w, h, -0.25 * d], [Math.min(0.4, 0.33 * w), Math.min(0.25, 0.28 * h), Math.min(0.2, 0.33 * d)]),
+      box('hammer', 'Marteau', [-0.05 * w, h, 0.15 * d], [Math.min(0.3, 0.25 * w), 0.035, Math.min(0.11, 0.18 * d)]),
+      box('adjustable-wrench', 'Clé à molette', [0.3 * w, h, 0.2 * d], [Math.min(0.25, 0.2 * w), 0.02, Math.min(0.07, 0.12 * d)]),
+      box('screwdriver', 'Tournevis', [-0.1 * w, h, -0.2 * d], [Math.min(0.2, 0.17 * w), 0.025, 0.025]),
+    ],
+  },
+  'dressed-kitchen-counter': {
+    label: 'Plan de cuisine garni', base: 'kitchen-counter', baseLabel: 'Plan de travail', size: [1.2, 0.9, 0.6], color: '#9fb0b8',
+    // The sink is on the right (x 0.06 to 0.42 of the width): everything stays clear of it.
+    items: ([w, h, d]) => [
+      box('coffee-machine', 'Machine à café', [-0.4 * w, h, -0.15 * d], [Math.min(0.25, 0.2 * w), Math.min(0.35, 0.39 * h), Math.min(0.3, 0.5 * d)]),
+      box('thermos', 'Thermos', [-0.18 * w, h, -0.25 * d], [0.09, Math.min(0.3, 0.33 * h), 0.09]),
+      box('mug', 'Tasse', [-0.18 * w, h, 0.15 * d], [0.11, 0.1, 0.09]),
+      box('mug', 'Tasse', [0.42 * w, h, 0.1 * d], [0.11, 0.1, 0.09], '#c0392b'),
+    ],
+  },
+  'dressed-coffee-table': {
+    label: 'Table basse garnie', base: 'coffee-table', baseLabel: 'Table basse', size: [1, 0.42, 0.55], color: '#6e5033',
+    items: ([w, h, d]) => [
+      box('book-stack', 'Pile de livres', [-0.28 * w, h, -0.1 * d], [Math.min(0.26, 0.26 * w), 0.12, Math.min(0.2, 0.36 * d)]),
+      box('playing-cards', 'Jeu de cartes étalé', [0.12 * w, h, 0.05 * d], [Math.min(0.36, 0.36 * w), 0.012, Math.min(0.16, 0.29 * d)]),
+      box('mug', 'Tasse', [0.38 * w, h, -0.2 * d], [0.11, 0.1, 0.09]),
+    ],
+  },
+  'dressed-canteen-table': {
+    label: 'Table de cantine garnie', base: 'canteen-table', baseLabel: 'Table de cantine à bancs', size: [1.8, 0.75, 1.4], color: '#e8d9a8',
+    // The top spans the middle half of the depth; the benches are on either side.
+    items: ([w, h, d]) => [
+      box('meal-tray', 'Plateau-repas', [-0.25 * w, h, -0.1 * d], [Math.min(0.45, 0.25 * w), 0.08, Math.min(0.35, 0.25 * d)]),
+      box('meal-tray', 'Plateau-repas', [0.22 * w, h, 0.1 * d], [Math.min(0.45, 0.25 * w), 0.08, Math.min(0.35, 0.25 * d)], undefined, 2),
+      box('mug', 'Tasse', [0, h, 0], [0.11, 0.1, 0.09]),
+    ],
+  },
+  'dressed-reception-counter': {
+    label: 'Comptoir d’accueil garni', base: 'reception-counter', baseLabel: 'Comptoir d’accueil', size: [1.6, 1.1, 0.7], color: '#7a5c3e',
+    // On the staff's desk behind the ledge (back half, 70 % of the height), turned to the staff.
+    items: ([w, h, d]) => [
+      box('monitor', 'Écran', [0.2 * w, 0.7 * h, -0.3 * d], [Math.min(0.5, 0.31 * w), Math.min(0.4, 0.36 * h), Math.min(0.2, 0.28 * d)], undefined, 2),
+      box('desk-phone', 'Téléphone de bureau', [-0.4 * w, 0.7 * h, -0.25 * d], [Math.min(0.22, 0.14 * w), 0.1, Math.min(0.2, 0.28 * d)], undefined, 2),
+      box('mug', 'Tasse', [-0.05 * w, 0.7 * h, -0.4 * d], [0.11, 0.1, 0.09]),
+    ],
+  },
 };
 
 export interface DressedPlacement {
@@ -267,7 +326,7 @@ export function dressedEntities(key: string, placement: DressedPlacement): Entit
   const [cx, cy, cz] = placement.position;
   const floor = cy - world[1] / 2;
   const baseId = placement.baseId ?? `${placement.prefix}-base`;
-  const colliders = kitColliders(dressing.base, local);
+  const colliders = kitCollidersFor(dressing.base, local);
   const base = {
     id: baseId, label: placement.label ?? dressing.baseLabel, position: [...placement.position], size: [...world],
     color: placement.color ?? dressing.color, solid: true, model: dressing.base,

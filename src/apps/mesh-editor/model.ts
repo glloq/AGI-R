@@ -10,7 +10,7 @@ import {
   colliderAround, setColliders, setPivot, toNodeSpace, ungroup, updateMaterial, updateNode, worldAxesOf,
 } from '../../content/mesh-asset-edit';
 import { manifestColliders } from '../../content/mesh-asset-colliders';
-import { MODEL_LIMITS } from '../../content/model-manifest';
+import { MODEL_LIMITS, type ModelRole } from '../../content/model-manifest';
 import { DEFAULT_DENSITY, panelMesh } from '../../content/mesh-asset-pictures';
 import { invert, transformPoint } from '../../geometry/matrix';
 import { copyFaces, copyNodes, pasteClip, type MeshClip } from '../../content/mesh-clipboard';
@@ -557,10 +557,16 @@ export class MeshEditorModel {
    * A kit element as an editable copy: its body takes the current material, its indicator
    * (lamp, screen) an emissive material, added once if the asset has none.
    */
-  addKit(mesh: EditableMesh, label: string, indicator: boolean) {
+  /**
+   * `game` (ASSETS-1, docs/116): what the kit object is in play (solid, role, collision boxes in
+   * fractions of its box). Taken only when the object starts an empty asset: added to another
+   * asset, it is a piece of it and En jeu stays the author's.
+   */
+  addKit(mesh: EditableMesh, label: string, indicator: boolean, game?: { solid: boolean; role: ModelRole; size: readonly number[]; colliders?: readonly { min: readonly number[]; max: readonly number[] }[] }) {
     const box = bounds(mesh);
     const lift = box ? -box.min[1] : 0;
     return this.apply(`Ajouter ${label}`, asset => {
+      const alone = asset.nodes.length === 0;
       let next = asset;
       let light = next.materials.findIndex(material => material.emissive !== undefined);
       if (indicator && light < 0) {
@@ -571,7 +577,26 @@ export class MeshEditorModel {
       const body = Math.min(this.material, next.materials.length - 1);
       const remapped = { ...mesh, faces: mesh.faces.map(face => ({ ...face, material: face.material === 1 && indicator ? light : body })) };
       const made = addMeshNode(next, remapped, label, { position: [0, lift, 0] });
-      return { asset: made.asset, select: { nodes: [made.id], active: made.id, faces: [], vertices: [] }, message: `« ${label} » ajouté : une copie éditable, l’original du kit ne change pas.` };
+      let result = made.asset;
+      const notes: string[] = [];
+      if (alone && game && box) {
+        result = { ...result, config: { ...result.config, solid: game.solid, role: game.role } };
+        // The boxes are fractions of the kit object's box, centred on the mesh origin (lifted to the floor).
+        const span = [...game.size] as Vec3;
+        const low: Vec3 = [-span[0] / 2, lift - span[1] / 2, -span[2] / 2];
+        for (const collider of game.colliders ?? []) {
+          const size = [0, 1, 2].map(k => Math.max(0.01, (collider.max[k]! - collider.min[k]!) * span[k]!)) as Vec3;
+          const center = [0, 1, 2].map(k => Math.round((low[k]! + (collider.min[k]! + collider.max[k]!) / 2 * span[k]!) * 1e6) / 1e6) as Vec3;
+          const count = result.nodes.filter(node => node.collider).length;
+          const box3 = addMeshNode(result, buildPrimitive('box', { w: size[0], h: size[1], d: size[2] }), `Collision ${count + 1}`, { position: center });
+          result = setColliders(box3.asset, [box3.id], true);
+        }
+        if (!game.solid) notes.push('non solide (le robot passe dessus ou dessous)');
+        if (game.colliders?.length) notes.push(`${game.colliders.length} boîtes de collision du kit (le robot passe dessous)`);
+        if (game.role !== 'decor') notes.push(`rôle « ${game.role} »`);
+      }
+      const extra = notes.length ? ` En jeu reprend le kit : ${notes.join(', ')}.` : '';
+      return { asset: result, select: { nodes: [made.id], active: made.id, faces: [], vertices: [] }, message: `« ${label} » ajouté : une copie éditable, l’original du kit ne change pas.${extra}` };
     });
   }
 
