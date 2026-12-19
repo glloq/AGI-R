@@ -7,7 +7,8 @@ import {
 import { DIALOGUE_CHANNELS, DIALOGUE_LIMITS, DIALOGUE_NODE_WORDS, DIALOGUE_WAIT_LOOKS, dialogueLinks, speakerOf, type Dialogue, type DialogueNode, type DialogueNodeKind } from '../../content/dialogues';
 import type { Room } from '../../content/room';
 import { artworkIds, artworkNames } from '../../content/surface-materials';
-import { ZIA_DIRECTIONS, ZIA_MOODS, ziaDirections, ziaMoods } from '../../content/zia';
+import { ZIA_DIRECTIONS, ZIA_MOODS, ziaDirections, ziaMoods, ziaReplyChoices } from '../../content/zia';
+import { ziaSays } from '../../content/zia-lines';
 import { mountDialogueTest } from './dialogue-test';
 import { conditionEditor } from './dialogue-condition';
 import { area, button, choice, field, h, input, type Pair } from './dom';
@@ -411,7 +412,15 @@ function renderNode(dialogue: Dialogue, node: DialogueNode, state: DialogueEdito
     case 'say':
       box.append(
         field('Canal', choice(Object.entries(DIALOGUE_CHANNELS), node.channel, value => patch('channel', value), 'Canal', 'dlg-channel')),
-        field('Texte', area(node.text ?? '', value => patch('text', value.trim().slice(0, 200) || undefined), 3, 'Texte', 'dlg-text')),
+        // docs/108 § 4: free text or one of the typical replies, said in the voice of who speaks.
+        field('Ce qu’elle dit', choice([['', 'texte libre'], ...ziaReplyChoices(host.room()?.ziaReplies)], node.say ?? '', value => {
+          const copy = { ...node } as Record<string, unknown>;
+          if (value) { copy.say = value; delete copy.text; } else { delete copy.say; copy.text = node.text ?? '…'; }
+          set(copy as DialogueNode);
+        }, 'Réplique type', 'dlg-say')),
+        node.say !== undefined
+          ? h('p', { className: 'zia-sample', textContent: `ex. « ${ziaSays(node.say, node.mood ?? 'neutral', 0, host.room()?.ziaReplies, node.direction, speaker)?.text ?? node.say} »` })
+          : field('Texte', area(node.text ?? '', value => patch('text', value.trim().slice(0, 200) || undefined), 3, 'Texte', 'dlg-text')),
         field('Humeur', choice([['', 'inchangée'], ...ziaMoods.map(id => [id, ZIA_MOODS[id].label] as const)], node.mood ?? '', value => patch('mood', value || undefined), 'Humeur du message', 'dlg-say-mood')),
         field('Image', choice([['', 'aucune'], ...artworkIds.map(id => [id, artworkNames[id]] as const)], node.image ?? '', value => patch('image', value || undefined), 'Image', 'dlg-image')),
         field('Direction', choice([['', 'aucune'], ...ziaDirections.map(id => [id, `${ZIA_DIRECTIONS[id].symbol} ${ZIA_DIRECTIONS[id].words}`] as const)], node.direction ?? '', value => patch('direction', value || undefined), 'Direction', 'dlg-direction')),
