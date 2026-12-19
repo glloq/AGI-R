@@ -118,6 +118,9 @@ describe('matériaux physiques (ADR 0132)', () => {
       expect(roomSchema.safeParse({ ...shell, entities: [...shell.entities, piece] }).success, asset).toBe(true);
     }
     expect(createPiece(shell, 'kit:platform-block').physics).toEqual({ material: 'metal' });
+    // Finalisation (docs/103): a chair is wooden when it is solid.
+    const chair = createPiece(shell, 'kit:chair');
+    if (chair.solid) expect(chair.physics).toEqual({ material: 'wood' });
   });
 
   it('le matériau d’un sol du plan survit à la reconstruction du plan', () => {
