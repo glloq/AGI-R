@@ -132,3 +132,46 @@ test('Pièces : hauteur d’étage fixe, une grande pièce traverse l’étage d
   await expect(view).toHaveAttribute('data-room-heights', /local 2\.6 0/);
   await page.screenshot({ path: test.info().outputPath('hauteur-etage.png') });
 });
+
+test('Escaliers : aperçu avant le clic, molette pour tourner, cage posée d’un clic contre un mur (ESC-2)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 120_000);
+  await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('tab', { name: 'Outils' }).click();
+  await openTool(left, 'rooms');
+  const side = left.locator('[data-room-side]');
+  await side.locator('[data-room-item="hall"]').click();
+  await side.locator('[data-room-storey-add]').click();
+  await openTool(left, 'stairs');
+  await side.locator('[data-room-storey-pick="0"]').click();
+
+  // Simple stairs: seen under the pointer, turned with the wheel, laid the way shown.
+  await side.locator('[data-room-mode="stairs"]').click();
+  const [[sx, sy]] = await screen(view, [[-2.5, 0, 1.5]]) as [[number, number]];
+  await page.mouse.move(sx - 20, sy);
+  await page.mouse.move(sx, sy, { steps: 3 });
+  await expect(view).toHaveAttribute('data-room-preview', '+x ok');
+  await page.mouse.wheel(0, 100);
+  await expect(view).toHaveAttribute('data-room-preview', /^\+z /);
+  await page.mouse.wheel(0, -100);
+  await expect(view).toHaveAttribute('data-room-preview', '+x ok');
+  await page.mouse.click(sx, sy);
+  await expect(view).toHaveAttribute('data-room-chosen-stairs', /^escalier-\d+ \+x human /);
+
+  // A stair core laid with one click east of the technical room, against its wall.
+  await side.locator('[data-room-mode="core"]').click();
+  await side.locator('[data-room-core-kind]').selectOption('around');
+  await side.locator('[data-room-core-climber]').selectOption('robot');
+  await side.locator('[data-room-core-to]').selectOption('1');
+  const [[cx, cy]] = await screen(view, [[5.2, 0, -2]]) as [[number, number]];
+  await page.mouse.move(cx - 20, cy);
+  await page.mouse.move(cx, cy, { steps: 3 });
+  await expect(view).toHaveAttribute('data-room-preview', '+x ok');
+  await page.mouse.wheel(0, 100);
+  await expect(view).toHaveAttribute('data-room-preview', /^\+z /);
+  await page.mouse.wheel(0, -100);
+  await page.mouse.click(cx, cy);
+  await expect(view).toHaveAttribute('data-room-cores', /^cage-1 around robot 0 1$/);
+  await page.screenshot({ path: test.info().outputPath('apercu-escaliers.png') });
+});

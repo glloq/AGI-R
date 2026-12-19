@@ -33,9 +33,9 @@ describe('touches PC dans les coins de la vue robot (docs/69, clavier HJ-3)', ()
   const caps = (hints: readonly { key: string; label: string }[]) => hints.map(hint => `${hint.key} ${hint.label}`);
   it('à gauche forme, vue et conduite à leur place sur le clavier, à droite les actions que le niveau permet', () => {
     const all = keyHints({ modes: ['compact', 'tall', 'humanoid'], neck: true, turn: true, lean: true, photo: true, can: () => true });
-    expect(caps(all.left)).toEqual(['1 Compact', '2 Tank', '3 Humain', 'A Vue', 'Z Avancer', 'E Photo', 'Q Gauche', 'S Reculer', 'D Droite']);
+    expect(caps(all.left)).toEqual(['1 Compact', '2 Tank', '3 Humanoïde', 'A Vue', 'Z Avancer', 'E Photo', 'Q Gauche', 'S Reculer', 'D Droite']);
     expect(caps(all.right)).toEqual(['R ↺ objet', 'T ↻ objet', 'G Saisir', 'F Lampe', 'H Tête ↑', 'B Tête ↓', 'V Tête ←', 'N Tête →']);
-    expect(all.notes).toEqual(['P : projeter', 'M : carnet', 'F maintenu : boost', 'Maj maintenue : boost moteur', '+ − ou molette : zoom (curseur à droite)']);
+    expect(all.notes).toEqual(['P : projeter', 'M : carnet', 'F maintenu : boost 8 m', 'Maj maintenue : boost moteur', '+ − ou molette : zoom (curseur à droite)']);
     // Z above S, 1 above A and Z, A left of Z: the keyboard's own places.
     const at = (key: string) => all.left.find(hint => hint.key === key)!;
     expect([at('Z').row, at('S').row, at('1').row]).toEqual([1, 2, 0]);

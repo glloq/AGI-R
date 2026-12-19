@@ -67,3 +67,26 @@ describe('identifiants des cages', () => {
     expect(second.id).toBe('cage-2');
   });
 });
+
+describe('cage posée d’un clic, tournée (ESC-2)', () => {
+  it('prend la taille qu’il faut, se colle au mur voisin et monte dans le sens choisi', async () => {
+    const { coreRectAt, nextDirection, overlapsRooms } = await import('../src/content/stair-cores');
+    const plan = base();
+    const need = coreNeeds('around', 'robot');
+    // Pointer 0,4 m east of the room's east wall: slid against it, outside the room.
+    const rect = coreRectAt(plan, [room.x + room.width + need.length / 2 + 0.4, room.z + 2.5], need, '+x');
+    expect(rect.x).toBeCloseTo(room.x + room.width);
+    expect(rect.width).toBeCloseTo(need.length);
+    expect(overlapsRooms(plan, rect)).toBe(false);
+    for (const direction of ['+x', '-x'] as const) {
+      const made = addCore(plan, { kind: 'around', climber: 'robot', from: 0, to: 1, rect, link: 'passage', direction });
+      if ('reason' in made) throw new Error(made.reason);
+      expect(made.plan.stairs.find(item => item.core === made.id)!.direction).toBe(direction);
+    }
+    // Turned a quarter: along Z.
+    expect(nextDirection('+x')).toBe('+z');
+    expect(nextDirection('+x', -1)).toBe('-z');
+    const turned = coreRectAt(plan, [room.x + room.width + 2, room.z + 2.5], need, '+z');
+    expect(turned.depth).toBeCloseTo(need.length);
+  });
+});

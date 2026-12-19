@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
-import { Box3, type Mesh } from 'three';
+import { describe, expect, it, vi } from 'vitest';
+import { Box3, Vector3, type Mesh } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { consoleRoom } from './fixtures/scenes/console-lab';
 import { roomSchema } from '../src/content/room-migrations';
-import { BETA_ROBOT_FILE, BetaRobot } from '../src/rendering/robot-beta';
+import { BETA_ROBOT_FILE, BETA_VEST_FILE, BetaRobot } from '../src/rendering/robot-beta';
 import { World } from '../src/runtime/world';
 
 async function robot() {
@@ -24,22 +24,44 @@ describe('ROBOT-3 : R-01 stagiaire', () => {
     expect(world.apply({ type: 'jump' })).toBe(true);
   });
 
-  it('une boîte en carton couvre les bras, qui ne sont plus dessinés ; décoché, tout revient', async () => {
+  it('la camisole couvre les bras, qui ne sont plus dessinés ; décoché, tout revient', async () => {
     const r01 = await robot();
     const hull = r01.group.getObjectByName('CHASSIS_mesh') as Mesh;
     const full = hull.geometry.index!.count;
-    expect(r01.group.getObjectByName('trainee_box')).toBeUndefined();
+    // Sans stagiaire, la camisole n'est jamais demandée.
+    let asked = 0;
+    const bytes = readFileSync(`public/${BETA_VEST_FILE}`);
+    r01.vestBytes = async () => {
+      asked++;
+      return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+    };
+    r01.trainee(false);
+    expect(asked).toBe(0);
     r01.trainee(true);
-    const box = r01.group.getObjectByName('trainee_box') as Mesh;
-    expect(box.visible).toBe(true);
+    // Les bras restent dessinés tant que la camisole n'est pas arrivée.
+    expect(hull.geometry.drawRange.count).toBe(Infinity);
+    await vi.waitFor(() => expect(r01.group.getObjectByName('trainee_vest')).toBeDefined());
+    r01.trainee(true);
+    expect(asked).toBe(1);
+    const vest = r01.group.getObjectByName('trainee_vest') as Mesh;
+    expect(vest.parent?.name).toBe('CHASSIS');
+    expect(vest.visible).toBe(true);
+    expect(r01.vestWorn).toBe(true);
     expect(hull.geometry.drawRange.count).toBeGreaterThan(0);
     expect(hull.geometry.drawRange.count).toBeLessThan(full);
-    // The box holds every arm vertex the hull no longer draws.
-    r01.group.updateMatrixWorld(true);
-    const bounds = new Box3().setFromObject(box);
-    expect(bounds.getSize(box.position.clone()).length()).toBeGreaterThan(0.05);
+    // Camisole (124 triangles) et inscription du dos (2 triangles) : un seul maillage.
+    expect(vest.geometry.index!.count / 3).toBe(126);
+    // Elle couvre les bras : sa boîte contient la partie de la caisse qui n'est plus dessinée.
+    const arms = new Box3();
+    const position = hull.geometry.getAttribute('position');
+    const index = hull.geometry.index!;
+    const point = new Vector3();
+    for (let i = hull.geometry.drawRange.count; i < full; i++) arms.expandByPoint(point.fromBufferAttribute(position, index.getX(i)));
+    vest.geometry.computeBoundingBox();
+    const jacket = vest.geometry.boundingBox!.clone().expandByScalar(0.03);
+    expect(jacket.containsBox(arms)).toBe(true);
     r01.trainee(false);
-    expect(box.visible).toBe(false);
+    expect(vest.visible).toBe(false);
     expect(hull.geometry.drawRange.count).toBe(Infinity);
     r01.dispose();
   });

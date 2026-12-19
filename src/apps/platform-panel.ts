@@ -5,7 +5,7 @@ import { withFormChange } from '../content/forms';
 import { platformChoice, PLATFORM_EDGES, PLATFORM_KINDS, PLATFORM_MOUNTS, PLATFORM_STYLES, PLATFORM_TINTS, railable, type PlatformMount } from '../geometry/platform';
 import { againstWall, nearestWall, withCeilingRods } from '../content/platform-anchors';
 import { rampsOf, withLinkedRamps } from '../content/platform-ramps';
-import { platformPathGroup, platformRampsGroup, type RoomEdit } from './ramp-panel';
+import { platformFold, platformPathGroup, platformRampsGroup, type RoomEdit } from './ramp-panel';
 import { PLATFORM_RAIL_PRESETS, railOf, railPreset, withRail, withRailRefit } from '../content/platform-rails';
 import { barrierPicture } from './barrier-pictures';
 import { presetSwatch } from './route-tool';
@@ -204,7 +204,7 @@ export function platformSection(entity: Entity, update: Update, room?: Room, edi
   if (ramps) section.append(ramps);
   const path = platformPathGroup(entity, room, edit);
   if (path) section.append(path);
-  section.append(movementSection(entity, update, room, redraw, animate), trapSection(entity, update, room, redraw), springSection(entity, update, redraw));
+  section.append(movementSection(entity, update, room, redraw, animate, true), trapSection(entity, update, room, redraw), springSection(entity, update, redraw));
   return section;
 }
 
@@ -233,9 +233,9 @@ const metres = (value: number) => `${String(Math.round(value * 100) / 100).repla
  * itself, on a signal, or when R-01 stands on it. The points are offsets from its place, drawn in
  * blue in the view; the engine plays them as a clip (`route-clips.ts`) that carries R-01.
  */
-export function movementSection(entity: Entity, update: Update, room: Room | undefined, redraw: (next: Entity) => void, animate?: (clip: string) => void): HTMLElement {
+export function movementSection(entity: Entity, update: Update, room: Room | undefined, redraw: (next: Entity) => void, animate?: (clip: string) => void, folded = false): HTMLElement {
   const route = entity.route;
-  const box = el('div', { className: 'platform-movement' });
+  const box = platformFold('platform-movement', 'Mouvement', !folded || Boolean(route));
   box.dataset.platformMovement = route?.mode ?? 'none';
   const write = (change: (current: Route | undefined) => Route | undefined, live = false) => {
     let next: Entity | undefined;
@@ -269,7 +269,7 @@ export function movementSection(entity: Entity, update: Update, room: Room | und
   const row = el('div', { className: 'platform-choices', role: 'group' }, ...buttons);
   row.setAttribute('aria-label', 'Mouvement');
   row.dataset.platform = 'move';
-  box.append(el('h4', {}, 'Mouvement'), row);
+  box.append(row);
   if (!route) return box;
   // Lot PF-5 (answers 705, 729): the same route in « Animer », its points editable there too.
   if (animate) {
@@ -398,9 +398,9 @@ const SPRINGS = [0.5, 1, 1.5] as const;
  * platform under « Piège », and alone for a springboard of the catalogue (a plain block).
  */
 export function springSection(entity: Entity, update: Update, redraw?: (next: Entity) => void): HTMLElement {
-  const box = el('div', { className: 'platform-movement platform-spring' });
+  // Alone (a springboard of the catalogue) or set: open ; an unused option of a platform: folded.
+  const box = platformFold('platform-movement platform-spring', 'Tremplin', Boolean(entity.spring) || !entity.form);
   box.dataset.platformSpring = entity.spring ? String(entity.spring.height) : 'none';
-  box.append(el('h4', {}, 'Tremplin'));
   if (entity.route || entity.trap) {
     box.append(el('p', { className: 'hint' }, 'Un tremplin ne bouge pas : choisissez « Fixe » et aucun piège pour en faire un.'));
     return box;
@@ -433,9 +433,8 @@ export function springSection(entity: Entity, update: Update, redraw?: (next: En
 
 function trapSection(entity: Entity, update: Update, room: Room | undefined, redraw: (next: Entity) => void): HTMLElement {
   const trap = entity.trap;
-  const box = el('div', { className: 'platform-movement platform-trap' });
+  const box = platformFold('platform-movement platform-trap', 'Piège', Boolean(trap));
   box.dataset.platformTrap = trap?.kind ?? 'none';
-  box.append(el('h4', {}, 'Piège'));
   if (entity.route) {
     box.append(el('p', { className: 'hint' }, 'Une plateforme mobile ne peut pas être un piège : choisissez « Fixe » pour en faire un.'));
     return box;
