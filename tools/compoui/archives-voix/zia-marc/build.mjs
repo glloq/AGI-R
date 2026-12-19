@@ -41,6 +41,7 @@ const pronunciation=readFileSync(new URL('./pronunciation.js',import.meta.url),'
 const readout=readFileSync(new URL('./readout.js',import.meta.url),'utf8');
 const vowelFit=readFileSync(new URL('./vowel-fit.js',import.meta.url),'utf8');
 const marc=readFileSync(new URL('./marc-fit.js',import.meta.url),'utf8');
+const examples=readFileSync(new URL('./examples.js',import.meta.url),'utf8');
 const source=readFileSync(new URL('./zia-source.js',import.meta.url),'utf8');
-writeFileSync(new URL('./AGI-R-voix-ZIA.html',import.meta.url),page.replace('<!-- SCRIPT -->',()=>'<script>\n'+native+'\nconst recipes='+JSON.stringify(recipes)+';\nconst retouch='+JSON.stringify(retouch)+';\n'+clarity+'\n'+natural+'\n'+prosody+'\n'+pronunciation+'\n'+readout+'\n'+vowelFit+'\n'+marc+'\n'+source+'\n'+ui+'\n</script>'));
+writeFileSync(new URL('./AGI-R-voix-ZIA.html',import.meta.url),page.replace('<!-- SCRIPT -->',()=>'<script>\n'+native+'\nconst recipes='+JSON.stringify(recipes)+';\nconst retouch='+JSON.stringify(retouch)+';\n'+clarity+'\n'+natural+'\n'+prosody+'\n'+pronunciation+'\n'+readout+'\n'+vowelFit+'\n'+marc+'\n'+source+'\n'+examples+'\n'+ui+'\n</script>'));
 console.log('Recettes intégrées :',Object.keys(recipes).length);

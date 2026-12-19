@@ -1,0 +1,23 @@
+// Fixed transcriptions let this bank test the voice rather than the spelling rules.
+const phraseExamples=Object.freeze([
+ ['Ouvre la porte rouge.','ou v r | l a | p or r t | r ou zh .'],
+ ['Avance vers le sas.','a v an s | v ai r | l schwa | s a s .'],
+ ['Tourne à droite.','t ou r n | a | d r w a t .'],
+ ['Le robot arrive.','l schwa | r o b o | a r i v .'],
+ ['Vous avez entendu l’alarme ?','v ou z | a v e | an t an d u | l a l a r m ?'],
+ ['La lumière est allumée.','l a | l u m j ai r | ai t | a l u m e .'],
+ ['Prends la clé.','p r an | l a | k l e .'],
+ ['Coupe le moteur !','k ou p | l schwa | m or t oeu r !'],
+ ['Le voyant bleu clignote.','l schwa | v w a j an | b l eu | k l i gn or t .'],
+ ['On gagne du temps.','on | g a gn | d u | t an .'],
+ ['C’est une fuite d’air.','s ai t | u n | f hui i t | d ai r .'],
+ ['Ferme la grille à gauche.','f ai r m | l a | g r i j | a | g o ch .'],
+ ['Le chat joue près du cube.','l schwa | ch a | zh ou | p r ai | d u | k u b .'],
+ ['La pompe souffle encore.','l a | p on p | s ou f l | an k or r .'],
+ ['Le frein tient bien.','l schwa | f r in | t j in | b j in .'],
+ ['Pose les deux pinces ici.','p o z | l e | d eu | p in s | i s i .'],
+ ['Ça vibre, mais tout va bien.','s a | v i b r , m ai | t ou | v a | b j in .'],
+ ['Le cœur du système chauffe.','l schwa | k oeu r | d u | s i s t ai m | ch o f .'],
+ ['Le réseau répond déjà.','l schwa | r e z o | r e p on | d e zh a .'],
+ ['Tu vois les huit boulons ?','t u | v w a | l e | hui i | b ou l on ?'],
+]);

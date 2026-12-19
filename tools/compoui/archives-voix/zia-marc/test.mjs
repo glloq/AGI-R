@@ -28,15 +28,37 @@ try{
  assert.equal(await page.locator('#speed').isDisabled(),false);
  assert.equal(await page.evaluate(()=>features().rate),1.15);
  const chips=await page.locator('.example').allTextContents();
- assert.ok(chips.length>=6&&chips.every(s=>s.split(' ').length>=3&&/[.!?]$/.test(s)));
+ assert.deepEqual(chips,Array.from({length:20},(_,i)=>String(i+1).padStart(2,'0')));
+ const draft=await page.locator('#text').inputValue(), phonesDraft=await page.locator('#phones').inputValue();
+ const url=await page.locator('#audio').getAttribute('src');
  await page.locator('.example').first().click();
- assert.equal(await page.locator('#text').inputValue(),chips[0]);
+ await page.waitForFunction(old=>{const a=document.querySelector('#audio');return a.src!==old&&!a.paused&&a.currentTime>0;},url);
+ assert.equal(await page.locator('#text').inputValue(),draft);
+ assert.equal(await page.locator('#phones').inputValue(),phonesDraft);
+ assert.equal(await page.locator('#exampleText').isHidden(),true);
+ assert.equal(await page.locator('#exampleText').textContent(),'');
+ await page.locator('#revealExample').click();
+ assert.equal(await page.locator('#exampleText').textContent(),'Ouvre la porte rouge.');
+ await page.locator('.example').nth(1).press('Enter');
+ assert.equal(await page.locator('#exampleText').isHidden(),true);
+ assert.match(await page.locator('#status').textContent(),/02/);
  assert.equal(await page.locator('#lessRadio').isChecked(),true);
  const results=await page.evaluate(async(audioFiles)=>{
   const must=(cond,msg)=>{if(!cond)throw Error(msg);};
   const signature=async r=>Array.from(new Uint8Array(await r.blob.arrayBuffer()),x=>String.fromCharCode(x)).join('');
   const sentence='Bonjour. Vous avez entendu l’alarme ?';
   const tokens=transcribe(sentence).tokens;
+  const found=new Set();
+  for(const [line,code] of phraseExamples){
+   const sequence=code.split(' ');
+   must(sequence.every(t=>Object.hasOwn(recipes,t)||gap(t)),'Unknown token in '+line);
+   for(const p of sequence)if(!gap(p))found.add(p);
+   for(const character of Object.keys(voices)){
+    voice.value=character;preset();
+    must(render(sequence,'ziaVoices').seconds>0,'Invalid phrase: '+line);
+   }
+  }
+  must(found.size===34&&Object.keys(recipes).filter(k=>!found.has(k)).sort().join('/')==='aa/un','Coverage insufficient');
   const samples=[], variants=[], noise=[], rNoise=[], radioRatio=[];
   const controls=['zia','ronds','points1','points2','smiley'];
   for(const id of controls){
@@ -124,7 +146,7 @@ try{
   }
   must(variants.every((v,i)=>variants.slice(i+1).every(u=>v.some((x,j)=>x!==u[j]))),'Variantes identiques à hauteur égale');
   const wave=ziaExcitationTable();must(wave.length===129&&wave[0]===wave.at(-1)&&Math.max(...wave)>.8,'Table ZzFX non valable');
-  return {checks:5*4*36,noise,samples,rNoise,rDemos,radioRatio};
+  return {checks:5*4*36,phraseRenders:phraseExamples.length*5,phonesCovered:found.size,noise,samples,rNoise,rDemos,radioRatio};
  },!!samplesDir);
  if(samplesDir)results.samples.forEach((s,i)=>writeFileSync(join(samplesDir,i+'.wav'),Buffer.from(s,'base64')));
  if(samplesDir)results.rDemos.forEach((s,i)=>writeFileSync(join(samplesDir,'r'+i+'.wav'),Buffer.from(s,'base64')));

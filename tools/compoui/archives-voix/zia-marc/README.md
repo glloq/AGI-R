@@ -43,3 +43,9 @@ précédente. Les modes historiques ne sont pas modifiés.
 filtres simples. Le bruit des fricatives et les attaques ne passent pas dans ces filtres.
 Le contrôle est indépendant de **R plus doux** et peut être coupé pour une comparaison
 à niveau et débit identiques. Les exemples principaux sont des phrases courtes du jeu.
+
+Les 20 phrases test démarrent au clic (ou avec Entrée) sans effacer le texte libre.
+Les boutons sont numérotés et le texte reste masqué sauf si on choisit **Voir le texte**.
+Leurs transcriptions fixes couvrent les 34 sons distincts de ce profil France (â/a et
+un/in sont fusionnés). Les trois phrases de la comparaison timbre restent disponibles
+en texte libre et n'imposent aucun traitement supplémentaire au jeu.

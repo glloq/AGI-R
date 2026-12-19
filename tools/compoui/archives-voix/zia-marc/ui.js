@@ -222,9 +222,9 @@ function preset(){
  playSpeed();
 }
 function setStatus(message,error=false){status.textContent=message;status.className=error?'error':'';}
-async function speak(){
+async function speak(example=null){
  try{
-  const tokens=phones.value.toLocaleLowerCase('fr').trim().split(/\s+/).filter(Boolean);
+  const tokens=example?example[1].split(' '):phones.value.toLocaleLowerCase('fr').trim().split(/\s+/).filter(Boolean);
   const invalid=tokens.filter(t=>!(Object.hasOwn(recipes,t)||gap(t)));
   if(invalid.length){phones.closest('details').open=true;throw Error('Code inconnu : '+[...new Set(invalid)].slice(0,8).join(', ')+'.');}
   const n=tokens.filter(t=>!gap(t)).length;
@@ -235,7 +235,7 @@ async function speak(){
   previousUrl=URL.createObjectURL(result.blob);
   audio.src=previousUrl;audio.hidden=false;playSpeed();
   $('duration').textContent=format(result.seconds)+' s';
-  setStatus(manual?'Prononciation corrigée.':[
+  setStatus(example?'Phrase test '+String(selectedExample+1).padStart(2,'0')+'.':manual?'Prononciation corrigée.':[
    n+' phonèmes.',
    info.uncertain.length?'À vérifier : '+info.uncertain.slice(0,5).join(', ')+(info.uncertain.length>5?'…':'.'):'',
    info.dropped.length?'Caractères ignorés : '+info.dropped.slice(0,5).join(' ')+'.':'',
@@ -243,7 +243,7 @@ async function speak(){
   try{await audio.play();}catch(e){if(e.name!=='AbortError')setStatus('Le rendu est prêt. Lance-le avec le lecteur audio.');}
  }catch(e){setStatus(e.message,true);}
 }
-$('speak').onclick=speak;
+$('speak').onclick=()=>speak();
 $('stop').onclick=()=>{audio.pause();audio.currentTime=0;};
 audio.onplay=()=>{$('stop').disabled=false;};
 audio.onpause=audio.onended=()=>{$('stop').disabled=true;};
@@ -278,7 +278,30 @@ for(const key of expertKeys)$(key).oninput=()=>{playSpeed();stale();};
 text.oninput=()=>{regenerate();stale();};
 phones.oninput=()=>{manual=true;stale();};
 $('regen').onclick=()=>{regenerate();setStatus('Prononciation recalculée depuis le texte.');};
-for(const button of document.querySelectorAll('.example'))button.onclick=()=>{text.value=button.textContent;regenerate();stale();text.focus();};
+let selectedExample=-1;
+const phraseBox=$('phraseExamples'),reveal=$('revealExample'),exampleText=$('exampleText');
+function showExample(open){
+ exampleText.hidden=!open;
+ exampleText.textContent=open?phraseExamples[selectedExample][0]:'';
+ reveal.setAttribute('aria-expanded',String(open));
+ reveal.textContent=open?'Masquer le texte':'Voir le texte';
+}
+reveal.onclick=()=>showExample(exampleText.hidden);
+for(const [i,example] of phraseExamples.entries()){
+ const number=String(i+1).padStart(2,'0');
+ const button=document.createElement('button');
+ button.type='button';button.className='example';button.textContent=number;
+ button.setAttribute('aria-label','Écouter la phrase '+number);button.setAttribute('aria-pressed','false');
+ button.onclick=()=>{
+  if(selectedExample!==i)showExample(false);
+  selectedExample=i;reveal.disabled=false;
+  for(const [j,b] of [...phraseBox.children].entries())b.setAttribute('aria-pressed',String(i===j));
+  window.speechSynthesis?.cancel();
+  for(const id of ['testAudio','referenceAudio','marcAudio'])$(id).pause();
+  void speak(example);
+ };
+ phraseBox.append(button);
+}
 text.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();speak();}});
 $('guide').textContent=Object.keys(recipes).join(' · ');
 regenerate();preset();labels();
