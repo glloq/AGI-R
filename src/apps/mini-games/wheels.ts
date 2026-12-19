@@ -26,7 +26,7 @@ export const wheelsGame: ArcadeGame<WheelsState> = {
   init(level, seed, tune) {
     const next = random(seed);
     const secret = Array.from({ length: 3 + level }, () => Math.floor(next() * 10));
-    return { phase: 'ready', secret, digits: secret.map(() => 0), hints: secret.map(() => undefined), tries: 0, lives: tune?.lives ?? [7, 6, 5, 5][level]!, cursor: 0 };
+    return { phase: 'ready', secret, digits: secret.map(() => 0), hints: secret.map(() => undefined), tries: 0, lives: tune?.lives ?? [8, 7, 6, 5, 5, 5][level + 1]!, cursor: 0 };
   },
   step(state, input) {
     const turn = (index: number, by: number) => { state.digits[index] = (state.digits[index]! + by + 10) % 10; };

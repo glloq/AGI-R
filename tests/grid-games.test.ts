@@ -4,6 +4,7 @@ import { createClosedRoom } from '../src/content/room-builder';
 import { roomSchema } from '../src/content/room-migrations';
 import { insertPrefab } from '../src/content/prefabs';
 import { equipmentOf } from '../src/content/equipment';
+import { MINI_GAME_SIZES } from '../src/content/mini-games';
 
 describe('mini-jeu « Tuyaux » (lot E-7a)', () => {
   it('tourner une tuile : un quart dans le sens des aiguilles d’une montre', () => {
@@ -13,7 +14,7 @@ describe('mini-jeu « Tuyaux » (lot E-7a)', () => {
   });
 
   it('chaque tirage est résoluble, jamais déjà résolu, et le même pour une même graine', () => {
-    for (const size of [3, 4, 5, 6]) for (let seed = 0; seed < 150; seed++) {
+    for (const size of MINI_GAME_SIZES) for (let seed = 0; seed < 150; seed++) {
       const solution = pipeSolution(size, seed);
       const puzzle = pipePuzzle(size, seed);
       expect(pipesSolved(solution), `${size}/${seed}`).toBe(true);
@@ -72,7 +73,7 @@ function lightsAnswer(grid: PipeGrid): number[] | undefined {
 
 describe('mini-jeux « Taquin » et « Interrupteurs » (lot E-7b)', () => {
   it('taquin : chaque tirage est un mélange résoluble, jamais déjà en ordre, le même pour une graine', () => {
-    for (const size of [3, 4, 5, 6]) for (let seed = 0; seed < 100; seed++) {
+    for (const size of MINI_GAME_SIZES) for (let seed = 0; seed < 100; seed++) {
       const grid = gridPuzzle('sliding', size, seed);
       expect([...grid.tiles].sort((a, b) => a - b)).toEqual(Array.from({ length: size * size }, (_, i) => i));
       expect(slidingSolved(grid), `${size}/${seed}`).toBe(false);
@@ -99,7 +100,7 @@ describe('mini-jeux « Taquin » et « Interrupteurs » (lot E-7b)', () => {
   });
 
   it('interrupteurs : chaque tirage se résout, jamais déjà allumé, et les bons interrupteurs allument tout', () => {
-    for (const size of [3, 4, 5, 6]) for (let seed = 0; seed < 100; seed++) {
+    for (const size of MINI_GAME_SIZES) for (let seed = 0; seed < 100; seed++) {
       let grid = gridPuzzle('lights', size, seed);
       expect(lightsSolved(grid), `${size}/${seed}`).toBe(false);
       const presses = lightsAnswer(grid);

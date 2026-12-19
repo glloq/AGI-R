@@ -3,7 +3,7 @@
  * (`init`, `step`) and a drawing; this module reads the keys and the pointer, steps the game at
  * most 30 times a second (docs/03: no extra frame), and draws the start, lost and won screens.
  */
-import { MINI_GAMES, type MiniGameId } from '../../content/mini-games';
+import { MINI_GAMES, levelOf, type MiniGameId } from '../../content/mini-games';
 import { MINI_GAME_RULES } from '../../content/mini-game-rules';
 import { keepRecord, recordOf, secondsWords } from './records';
 import { beep, note, stepBeep, type Tally } from './beeps';
@@ -33,7 +33,7 @@ export interface Tune { readonly lives?: number | undefined; readonly goal?: num
 export interface ArcadeGame<S extends ArcadeState> {
   readonly width: number;
   readonly height: number;
-  /** `level` 0 (easy) … 3 (expert); the same seed always gives the same game; `tune`: the author's lives and goal (MJ-3). */
+  /** `level` -1 (discovery), 0 (easy) … 3 (expert), 4 (master) (JEUX-3); the same seed always gives the same game; `tune`: the author's lives and goal (MJ-3). */
   init(level: number, seed: number, tune?: Tune): S;
   /** Advances `seconds` (at most 0.05); sets `phase` to won or lost. */
   step(state: S, input: ArcadeInput, seconds: number): void;
@@ -63,7 +63,7 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
   return (context: MiniGameContext) => {
     const about = MINI_GAMES[id], rules = MINI_GAME_RULES[id];
     // MJ-6: two losses in a row offer « Plus facile » (one level down, while the window is open).
-    let level = Math.min(3, Math.max(0, context.settings.size - 3));
+    let level = levelOf(context.settings.size);
     let losses = 0;
     const canvas = stageCanvas(game.width, game.height, id);
     canvas.setAttribute('aria-label', `Mini-jeu « ${about.label} » : ${rules.rule.toLowerCase()}. ${rules.hint}`);
@@ -120,7 +120,8 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
 
     const tick = (time: number) => {
       frame = 0;
-      if (state.phase !== 'play' || pausedGame) return;
+      // JEUX-2: a game taken out of the page (the Lab sheet drawn again) stops at once.
+      if (state.phase !== 'play' || pausedGame || !canvas.isConnected) return;
       // 30 frames a second at most: the 3D view behind keeps its own cadence.
       const seconds = last ? Math.min(0.1, (time - last) / 1000) : 1 / 30;
       if (seconds < 1 / 31) { frame = requestAnimationFrame(tick); return; }
@@ -146,7 +147,7 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
       if ((state.phase as Phase) === 'won' && !won) { won = true; context.win(); }
       if ((state.phase as Phase) === 'lost') {
         losses++;
-        if (losses >= 2 && level > 0 && !context.settings.strict) context.easier?.(() => { level--; losses = 0; context.easier?.(undefined); state = fresh(); show(); });
+        if (losses >= 2 && level > -1 && !context.settings.strict) context.easier?.(() => { level--; losses = 0; context.easier?.(undefined); state = fresh(); show(); });
       }
       show();
       if (state.phase === 'play') frame = requestAnimationFrame(tick);
@@ -308,9 +309,12 @@ export function arcadePreview<S extends ArcadeState>(game: ArcadeGame<S>) {
     canvas.height = game.height;
     const g = canvas.getContext('2d');
     if (!g) return;
-    const state = game.init(Math.min(3, Math.max(0, settings.size - 3)), settings.seed, { lives: settings.lives, goal: settings.goal });
+    const state = game.init(levelOf(settings.size), settings.seed, { lives: settings.lives, goal: settings.goal });
+    // JEUX-1: what the level asks, read before the game moves (« Cibles : 0 / 8 · Manquées : 0 / 3 »).
+    const start = game.status(state);
     state.phase = 'play';
     run(game, state, NO_INPUT, 1.5);
     game.draw(g, state, palette);
+    return start;
   };
 }
