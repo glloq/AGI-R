@@ -71,6 +71,12 @@
 .zia-bubble::after { content: ""; position: absolute; left: var(--tip, 12px); width: 10px; height: 10px; background: inherit; border: inherit; border-width: 0 1px 1px 0; }
 .zia-bubble[data-side="above"]::after { bottom: -6px; transform: rotate(45deg); }
 .zia-bubble[data-side="below"]::after { top: -6px; transform: rotate(-135deg); }
+.zia-bubble { display: flex; gap: 6px; align-items: flex-start; }
+.zia-bubble-body { min-width: 0; }
+/* Lot ZIA-NOEUDS-5: her face in the bubble; smaller farther away (--zia-scale, from the bottom, where the tip is). */
+.zia-bubble-avatar { width: 26px; height: 26px; border-color: var(--zia-ink, #a6ff3a); }
+.zia-bubble-avatar canvas { width: 22px; height: 22px; }
+.zia-bubble > * { zoom: var(--zia-scale, 1); }
 .zia-bubble-name { display: block; font-size: .68rem; letter-spacing: .08em; color: #a6ff3a; }
 .zia-bubble-text { margin: 0; }
 @keyframes zia-float { 50% { margin-top: -5px; } }

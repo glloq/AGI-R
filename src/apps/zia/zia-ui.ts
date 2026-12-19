@@ -194,6 +194,8 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
   let painted = '';
   let notifyPainted = '';
   const floating: { post: ZiaPost; node: HTMLElement; at: readonly [number, number, number]; until: number }[] = [];
+  /** Lot ZIA-NOEUDS-5: how far the bubble stands out of its speaker, toward the player (m). */
+  const BUBBLE_OUT = 0.35;
   /** Pictures painted once per message, kept while the phone lists them. */
   const pictures = new Map<number, HTMLCanvasElement>();
   let paintArtwork: typeof import('../../rendering/surfaces/artworks').paintArtwork | undefined;
@@ -333,7 +335,15 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
     const node = el('div', 'zia-bubble');
     node.dataset.ziaBubble = String(post.seq);
     node.setAttribute('role', 'status');
-    node.append(el('strong', 'zia-bubble-name', aiCast[post.who ?? 'zia'].name), words('zia-bubble-text', post, text));
+    // Lot ZIA-NOEUDS-5: the face of who speaks, in the mood of her words, beside her name.
+    const who = post.who ?? 'zia';
+    const avatar = el('span', 'zia-avatar zia-bubble-avatar');
+    const face = faceCanvas(40);
+    avatar.append(face);
+    const look = ZIA_MOODS[post.mood ?? zia.moodOf(who)].face;
+    if (who === 'zia') paint(face, look); else paintCast(face, who, look, () => options.wake());
+    node.append(avatar, el('div', 'zia-bubble-body'));
+    node.lastElementChild!.append(el('strong', 'zia-bubble-name', aiCast[who].name), words('zia-bubble-text', post, text));
     if (post.who) {
       node.style.setProperty('--zia-ink', aiCast[post.who].ink);
       node.dataset.who = post.who;
@@ -354,7 +364,15 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
         floating.splice(i, 1);
         continue;
       }
-      const at = options.project(item.at);
+      // Lot ZIA-NOEUDS-5 (greg 2026-12-18): close to the speaker, stood out of it toward the player so
+      // a speaker on a wall keeps its bubble in the room; drawn smaller farther away, always facing him.
+      const dx = world.player[0] - item.at[0];
+      const dz = world.player[2] - item.at[2];
+      const far = Math.hypot(dx, dz);
+      const out = far > 0.01 ? Math.min(BUBBLE_OUT, far / 2) / far : 0;
+      const at = options.project([item.at[0] + dx * out, item.at[1], item.at[2] + dz * out]);
+      const scale = Math.min(1.15, Math.max(0.75, 3 / Math.max(0.5, far)));
+      item.node.style.setProperty('--zia-scale', scale.toFixed(2));
       item.node.hidden = !at;
       if (!at) continue;
       // Above the speaker, or under it when it is near the top of the view; always inside the view.
