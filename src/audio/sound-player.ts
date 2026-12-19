@@ -8,6 +8,7 @@ import { CUE_ASSETS, type Decay, type NoiseLayer, type SynthAsset, type ToneLaye
 import { isVariant, type Cue, type SoundKey, type VariantId } from './cues';
 import { climbPitch, ROLL_RECIPES, rollLevel } from './rolling';
 import type { RobotMechanicalSound } from './robot-mechanics';
+import { SERVO, type ServoAxis } from './head-servo';
 import { GearWatch, MOTOR, RC, TOY, clatterRate, clatterSamples, crackleSamples, motorLevel, motorStrain, toyMotor } from './track-motors';
 import type { RollSound } from '../content/surface-presets';
 import { onMasterVolume, playedVolume } from './volume';
@@ -316,6 +317,8 @@ export class SoundPlayer {
   private motorTime: number | undefined;
   /** Gear clacks played (diagnostics and tests; SONS-6). */
   clacks = 0;
+  /** Clicks of the head's servos played (diagnostics and tests; SONS-7). */
+  servoClicks = 0;
   /** Loudness of the left and right motors (diagnostics and tests; SONS-1). */
   readonly motorGains: [number, number] = [0, 0];
   /** The family's own rolling sound being looped (A9). */
@@ -1040,6 +1043,33 @@ export class SoundPlayer {
     source.start(start, this.random() * 0.2);
     source.stop(start + seconds + 0.01);
     this.track(this.effects, source, [filter, out], instance);
+    return true;
+  }
+
+  /**
+   * SONS-7: one click of a head servo's gear tooth on `axis` (0 turning, 1 looking up or down),
+   * `delay` seconds from now: a short high ping on the axis's note with a tiny tick at its start.
+   */
+  servoClick(axis: ServoAxis, delay = 0) {
+    if (!this.enabled()) return false;
+    const context = this.ensure();
+    if (!context || !this.master || !this.roomForEffect(1, 5)) return false;
+    wake(context);
+    const instance: Instance = { priority: 5, voices: new Set() };
+    this.instances.push(instance);
+    const start = context.currentTime + 0.003 + Math.max(0, delay);
+    const end = start + SERVO.seconds;
+    const tone = context.createOscillator();
+    tone.type = 'triangle';
+    tone.frequency.value = SERVO.notes[axis] * (0.98 + this.random() * 0.04);
+    const out = context.createGain();
+    out.gain.setValueAtTime(SERVO.gain, start);
+    out.gain.exponentialRampToValueAtTime(0.0005, end);
+    tone.connect(out).connect(this.master);
+    tone.start(start);
+    tone.stop(end + 0.01);
+    this.track(this.effects, tone, [out], instance);
+    this.servoClicks++;
     return true;
   }
 
