@@ -1,6 +1,7 @@
 // At rest the session loop sleeps between two passes instead of waking at every refresh of the
 // screen (docs/engine/11 § 9), and an input wakes it at once.
 import { expect, test } from '@playwright/test';
+import { hooks } from './ui';
 
 test('repos : la boucle se réveille par passe, pas à chaque rafraîchissement, et la molette la réveille', async ({ page }) => {
   await page.addInitScript(() => {
@@ -13,7 +14,7 @@ test('repos : la boucle se réveille par passe, pas à chaque rafraîchissement,
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-shader-warmup', 'done', { timeout: 60_000 });
   // Edit mode: no mood animation of the robot, so nothing draws while nothing is touched.
-  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.locator(hooks.editer).click();
   await expect(canvas).toHaveAttribute('data-render-state', 'idle', { timeout: 30_000 });
   await page.mouse.move(0, 0);
   await page.waitForTimeout(500);

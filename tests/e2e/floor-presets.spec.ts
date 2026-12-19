@@ -2,12 +2,13 @@
 // petit modal « Régler… » (couleur, motif, finition) dont les réglages vont jusqu'à la dalle 3D.
 import { expect, test, type Page } from '@playwright/test';
 import { fixtureRoom, openTestRoom } from './helpers';
+import { hooks } from './ui';
 
 async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Exporter', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Exporter la scène' });
-  await dialog.getByRole('button', { name: 'Exporter le niveau' }).click();
+  await page.locator(hooks.open.exporter).click();
+  const dialog = page.locator(hooks.dialog.exporter);
+  await dialog.locator(hooks.exportNiveau).click();
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   const { readFileSync } = await import('node:fs');
   return JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
@@ -17,8 +18,8 @@ test('plan : choisir le sol siliconé en image, le régler dans son modal, la da
   test.setTimeout(process.env.CI ? 120_000 : 60_000);
   // One room of 6 × 5 m (x −3..3, z −2.5..2.5).
   await openTestRoom(page, fixtureRoom('salles/lampe'), { edit: true });
-  await page.getByRole('button', { name: 'Plan', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
+  await page.locator(hooks.open.plan).click();
+  const dialog = page.locator(hooks.dialog.plan);
   const plan = dialog.locator('canvas[data-plan-canvas]');
   await expect(plan).toHaveAttribute('data-plan-rooms', '1');
   await dialog.getByRole('button', { name: 'Main', exact: true }).click();
@@ -80,8 +81,8 @@ test('plan : choisir le sol siliconé en image, le régler dans son modal, la da
 test('plan : lampes du plafond en presets (suspensions réglées, puis plafond lumineux)', async ({ page }) => {
   test.setTimeout(process.env.CI ? 120_000 : 60_000);
   await openTestRoom(page, fixtureRoom('salles/lampe'), { edit: true });
-  await page.getByRole('button', { name: 'Plan', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
+  await page.locator(hooks.open.plan).click();
+  const dialog = page.locator(hooks.dialog.plan);
   const plan = dialog.locator('canvas[data-plan-canvas]');
   await expect(plan).toHaveAttribute('data-plan-rooms', '1');
   await dialog.getByRole('button', { name: 'Main', exact: true }).click();
@@ -109,7 +110,7 @@ test('plan : lampes du plafond en presets (suspensions réglées, puis plafond l
   expect(lamps.every(item => item.model === 'pendant-dish' && item.size[1] === 1)).toBe(true);
 
   // The whole ceiling as a LED panel: no lamp of the grid, its underside glows.
-  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  await page.locator(hooks.open.plan).click();
   await dialog.getByRole('button', { name: 'Main', exact: true }).click();
   await page.mouse.click(box.x + box.width / 2 - 2 * scale, box.y + box.height / 2 + 1.8 * scale);
   await dialog.locator('[data-plan-context] [data-ceiling-lights] [data-fixture-kind="glow"]').click();

@@ -3,6 +3,7 @@
 // comme modèle articulé ; placé dans la salle, le rig des modèles importés trouve la pièce.
 import { expect, test } from '@playwright/test';
 import { selectEntity, showMeshControl } from './helpers';
+import { hooks } from './ui';
 
 test('Meshs : rendre une porte mobile, placer son pivot, essayer, publier, la retrouver articulée dans la salle', async ({ page }) => {
   test.setTimeout(120_000);
@@ -11,8 +12,8 @@ test('Meshs : rendre une porte mobile, placer son pivot, essayer, publier, la re
   await page.goto('./?page=sandbox');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('group', { name: 'Fichier de la salle' }).getByRole('button', { name: 'Éditer' }).click();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Meshs' }).click();
+  await page.locator(hooks.editer).click();
+  await page.locator(hooks.atelier.meshs).click();
   await expect(page.locator('[data-mesh-dock]')).toBeVisible();
   const message = page.locator('[data-mesh-message]');
   const host = page.locator('[data-mesh-viewport]');
@@ -98,8 +99,8 @@ test('Meshs : crans d’une pièce commandée par un nombre — tapés, essayés
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./?page=sandbox');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('group', { name: 'Fichier de la salle' }).getByRole('button', { name: 'Éditer' }).click();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Meshs' }).click();
+  await page.locator(hooks.editer).click();
+  await page.locator(hooks.atelier.meshs).click();
   await expect(page.locator('[data-mesh-dock]')).toBeVisible();
   const host = page.locator('[data-mesh-viewport]');
   await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
@@ -134,8 +135,8 @@ test('Meshs : « Ouvrir » et « Fermer » jouent la pièce dans sa durée, comm
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./?page=sandbox');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('group', { name: 'Fichier de la salle' }).getByRole('button', { name: 'Éditer' }).click();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Meshs' }).click();
+  await page.locator(hooks.editer).click();
+  await page.locator(hooks.atelier.meshs).click();
   await expect(page.locator('[data-mesh-dock]')).toBeVisible();
   const host = page.locator('[data-mesh-viewport]');
   const inspector = page.locator('[data-mesh-inspector]');
@@ -185,8 +186,8 @@ test('Meshs : un clip enchaîne deux pièces — clés, parts, jouer, publier ; 
   await page.goto('./?page=sandbox');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('group', { name: 'Fichier de la salle' }).getByRole('button', { name: 'Éditer' }).click();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Meshs' }).click();
+  await page.locator(hooks.editer).click();
+  await page.locator(hooks.atelier.meshs).click();
   await expect(page.locator('[data-mesh-dock]')).toBeVisible();
   const message = page.locator('[data-mesh-message]');
   const host = page.locator('[data-mesh-viewport]');

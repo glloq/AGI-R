@@ -2,6 +2,7 @@
 // la cadence ne tient pas, jamais autrement ; le joueur la coupe dans « Réglages ».
 import { expect, test } from '@playwright/test';
 import { FIRST_VISIT, fixtureRoom, installSlowDrawing, openTestRoom, settings, slowDrawing } from './helpers';
+import { hooks } from './ui';
 
 // The storage of a first visit: the rest of the suite switches the option off (playwright.config.ts).
 test.use({ storageState: FIRST_VISIT });
@@ -55,13 +56,13 @@ test('un niveau qui interdit la résolution adaptative garde tous ses pixels sou
   await openTestRoom(page, fixtureRoom('salles/switch'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-shader-warmup', 'done', { timeout: 20_000 });
-  await page.getByRole('button', { name: 'Éditer' }).click();
-  await page.getByRole('button', { name: 'Réglages du niveau', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: /^Réglages du niveau/ });
+  await page.locator(hooks.editer).click();
+  await page.locator(hooks.open.reglagesNiveau).click();
+  const dialog = page.locator(hooks.dialog.reglagesNiveau);
   await dialog.getByRole('tab', { name: 'Moteur & performances' }).click();
   await dialog.locator('[data-engine-setting="adaptiveResolution"]').selectOption('off');
   await dialog.getByRole('button', { name: 'Fermer' }).click();
-  await page.getByRole('button', { name: 'Tester' }).click();
+  await page.locator(hooks.tester).click();
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await slowDrawing(page, 80);
   await canvas.focus();

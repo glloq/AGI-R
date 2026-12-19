@@ -3,6 +3,7 @@
 // n'a plus de bouton « Tracé ».
 import { expect, test, type Locator } from '@playwright/test';
 import { fixtureRoom, openTestRoom, openTool } from './helpers';
+import { hooks } from './ui';
 
 // The « Tracés » window sits over the left of the view: a wider page keeps the clicked points clear of it.
 test.use({ viewport: { width: 1680, height: 960 } });
@@ -39,7 +40,7 @@ test('catalogue : objets et assemblages ; outils : un tuyau se pose point par po
   await left.locator('[data-catalog-section="moving/ascenseurs"] > summary').click();
   await expect(left.locator('[data-catalog-section="moving/ascenseurs"] [data-catalog-item="lift"]')).toBeVisible();
   // « Outils » (lot OU-1): named tiles by group, the tools to come greyed.
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   const home = left.locator('[data-tools-home]');
   // greg's 4 families (lot OUTILS-1, notes 18, 22, 24 to 27), always on the left (OUTILS-2, 2026-12-18).
   const families = left.locator('[data-tool-family]');

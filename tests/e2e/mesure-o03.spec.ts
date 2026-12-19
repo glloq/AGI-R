@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, openTestRoom, selectEntity } from './helpers';
+import { hooks } from './ui';
 
 test('mesures Orchestrer sur la salle réactions', async ({ page }, info) => {
   test.setTimeout(120000);
@@ -50,7 +51,7 @@ test('Focus et retour préservent les colonnes et le zoom du câblage', async ({
   await expect(percent).toHaveText(zoom);
   await expect(page.locator('[data-auto-view="wiring"]')).toBeFocused();
   await focus.click();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Construire' }).click();
+  await page.locator(hooks.atelier.construire).click();
   await expect(dock).toBeHidden();
   await expect(page.locator('[data-panel="left"]')).toBeVisible();
   await expect(page.locator('[data-panel="right"]')).toBeVisible();

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { automationWithoutGraph, fixtureRoom, openFiles, openTestRoom, selectEntity } from './helpers';
+import { hooks } from './ui';
 
 // These tests start on « Réactions » or « Câblage » and open « Graphe » themselves.
 test.beforeEach(({ page }) => automationWithoutGraph(page));
@@ -33,7 +34,7 @@ test('Mixte et Focus sur quatre formats, panneau replié et retour sans vue rés
   await expect(mixed).toBeHidden();
   await page.locator('[data-auto-collapse]').click();
   await expect(mixed).toBeVisible();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Construire' }).click();
+  await page.locator(hooks.atelier.construire).click();
   await expect(mixed.locator('button')).toHaveCount(0);
   await expect(page.locator('.stage canvas[data-robot-model]')).toHaveCount(1);
 });
@@ -285,7 +286,7 @@ test('centre entier, inspecteur et vue 3D agrandie dans le volet partagent une s
   await enlarge.click();
   await expect(right.getByRole('button', { name: 'Agrandir la vue 3D' })).toHaveAttribute('aria-pressed', 'false');
   expect((await right.locator('.stage').boundingBox())!.height).toBeLessThan(small + 2);
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Construire' }).click();
+  await page.locator(hooks.atelier.construire).click();
   await expect(page.locator('.studio-center .stage')).toBeVisible();
   await expect(page.locator('.editor-topbar')).toBeVisible();
 });
@@ -295,7 +296,7 @@ test('la vue 3D agrandie sélectionne une porte sans la modifier et restaure les
   await openTestRoom(page, fixtureRoom('salles/reactions'), { edit: true, start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
   await page.locator('[data-tool-mode="move"]').click();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Orchestrer' }).click();
+  await page.locator(hooks.atelier.orchestrer).click();
   await expect(canvas).toHaveAttribute('data-edit-tool', 'select');
   await page.locator('[data-left-tab="tree"]').click();
   await selectEntity(page, 'free-door');
@@ -319,7 +320,7 @@ test('la vue 3D agrandie sélectionne une porte sans la modifier et restaure les
   await expect(canvas).toHaveAttribute('data-edit-selection', 'free-door');
   await canvas.press('Delete');
   await expect(canvas).toHaveAttribute('data-edit-selection', 'free-door');
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Construire' }).click();
+  await page.locator(hooks.atelier.construire).click();
   await expect(canvas).toHaveAttribute('data-edit-tool', 'move');
 });
 
@@ -360,7 +361,7 @@ test('Complexe · seule la vue 3D suit la pièce, toutes les règles restent acc
   await expect.poll(hidden).toBe(before);
   await scope.click();
   await expect.poll(hidden).toBeGreaterThan(before);
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Construire' }).click();
+  await page.locator(hooks.atelier.construire).click();
   await expect.poll(hidden).toBe(before);
 });
 

@@ -1,11 +1,12 @@
 // CONSTRUIRE-2 (notes 77 et 78 de greg) : « Nouvelle scène » compacte, styles en boutons, plan dessous.
 import { expect, test } from '@playwright/test';
+import { hooks } from './ui';
 
 test('« Nouvelle scène » : un style choisi montre son plan, se crée ou s’ouvre dans le plan 2D', async ({ page }) => {
   await page.goto('./?page=studio&scene=noir');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('button', { name: 'Nouvelle scène' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Nouvelle scène' });
+  await page.locator(hooks.open.nouvelleScene).click();
+  const dialog = page.locator(hooks.dialog.nouvelleScene);
   // Compact: the room models stay folded; the first style is drawn.
   await expect(dialog.getByLabel(/^Modèle de salle/)).toBeHidden();
   await expect(dialog.locator('[data-plan-preview-rooms]')).toHaveAttribute('data-plan-preview-rooms', '1');
@@ -23,10 +24,10 @@ test('« Nouvelle scène » : un style choisi montre son plan, se crée ou s’o
   await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
 
   // « Modifier ce plan… » : the chosen style opened in the 2D plan, named after it.
-  await page.getByRole('button', { name: 'Nouvelle scène' }).click();
+  await page.locator(hooks.open.nouvelleScene).click();
   await dialog.getByRole('button', { name: 'Deux pièces et une porte' }).click();
   await dialog.getByRole('button', { name: 'Modifier ce plan…' }).click();
-  const plan = page.getByRole('dialog', { name: 'Plan d’étage' });
+  const plan = page.locator(hooks.dialog.plan);
   await expect(plan).toBeVisible();
   await expect(plan.locator('[data-plan-title]')).toHaveValue('Deux pièces et une porte');
   await plan.getByRole('button', { name: 'Créer la salle' }).click();

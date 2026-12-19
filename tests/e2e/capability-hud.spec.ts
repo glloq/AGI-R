@@ -2,15 +2,16 @@
 // avec « Réglages niveau » du Lab et l'atelier « Orchestrer ».
 import { expect, test, type Page } from '@playwright/test';
 import { automationWithoutGraph, fixtureRoom, openRobotSettings, openTestRoom } from './helpers';
+import { hooks } from './ui';
 
 // « Orchestrer » opens here on « Réactions » or « Câblage » as these tests expect (it opens on « Graphe » otherwise).
 test.beforeEach(({ page }) => automationWithoutGraph(page));
 
 async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Exporter', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Exporter la scène' });
-  await dialog.getByRole('button', { name: 'Exporter le niveau' }).click();
+  await page.locator(hooks.open.exporter).click();
+  const dialog = page.locator(hooks.dialog.exporter);
+  await dialog.locator(hooks.exportNiveau).click();
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   const { readFileSync } = await import('node:fs');
   return JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
@@ -93,7 +94,7 @@ test('Lab : les réglages du robot (inspecteur) règlent les états de départ, 
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await expect(canvas).toHaveAttribute('data-capabilities', START);
-  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.locator(hooks.editer).click();
   // Editing: the bar steps aside with the other play controls.
   await expect(page.locator('[data-capability-hud]')).toBeHidden();
   const robot = await openRobotSettings(page);
@@ -114,16 +115,16 @@ test('Lab : les réglages du robot (inspecteur) règlent les états de départ, 
   expect(room.settings.capabilityStates).toEqual({ zoom: { hidden: true }, gripper: { hidden: true } });
 
   // The reaction that repairs the lamp reads as a sentence in « Orchestrer ».
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Orchestrer' }).click();
+  await page.locator(hooks.atelier.orchestrer).click();
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
   await page.locator('[data-rx-reaction="repair-lamp"]').click();
   await expect(page.locator('[data-rx-card] [data-rx-sentence]')).toContainText('Réparer la capacité « Lampe »');
   await expect(page.locator('[data-rx-card] [data-key="do.0.subject"]')).toHaveValue('k:lamp');
   await expect(page.locator('[data-rx-card] [data-key="do.0.verb"] option')).toHaveText(['Faire connaître', 'Cacher', 'Mettre en panne', 'Réparer', 'Couper', 'Rétablir', 'Installer']);
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Construire' }).click();
+  await page.locator(hooks.atelier.construire).click();
 
   // Testing the level: the same runtime, the edited start states.
-  await page.getByRole('button', { name: 'Tester', exact: true }).click();
+  await page.locator(hooks.tester).click();
   await expect(robot).toBeHidden();
   await expect(canvas).toHaveAttribute('data-capabilities', 'camera:locked lamp:available');
   await expect(page.locator('[data-capability-hud] [data-capability="gripper"]')).toBeHidden();

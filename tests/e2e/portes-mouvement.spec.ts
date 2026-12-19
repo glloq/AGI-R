@@ -3,12 +3,13 @@
 // le long de son mur depuis la vue (elle n'est plus bloquée « appartient au plan d'étage »).
 import { expect, test, type Page } from '@playwright/test';
 import { entityCount, fixtureRoom, frameSelection, openTestRoom, selectEntity, openTool } from './helpers';
+import { hooks } from './ui';
 
 async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Exporter', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Exporter la scène' });
-  await dialog.getByRole('button', { name: 'Exporter le niveau' }).click();
+  await page.locator(hooks.open.exporter).click();
+  const dialog = page.locator(hooks.dialog.exporter);
+  await dialog.locator(hooks.exportNiveau).click();
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   const { readFileSync } = await import('node:fs');
   return JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
@@ -75,7 +76,7 @@ test('outil Portes et trappes : une porte vitrée à deux vantaux posée d’un 
   const [x, y] = anchor.split(',').map(Number) as [number, number];
   await selectEntity(page, '');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   // greg's order (2026-12-18): rooms, lights, ducts, then doors and hatches.
   await expect(left.locator('[data-tools-home] button:visible').nth(3)).toHaveAccessibleName(/Portes et trappes/);
   await openTool(left, 'Portes et trappes');

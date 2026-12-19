@@ -2,6 +2,7 @@
 // while drawing and the duct keeps those heights; the menu reads in three steps.
 import { expect, test, type Locator } from '@playwright/test';
 import { fixtureRoom, openTestRoom, openTool } from './helpers';
+import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -19,7 +20,7 @@ test('Conduits : tracé point par point en 3D, Page↑ monte le point suivant (C
   await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'ducts');
   const side = left.locator('[data-duct-side]');
   // Lot CD-7: ready to lay at once; CONDUITS-3: the next duct's style in one card.
@@ -44,7 +45,7 @@ test('Conduits : glisser au sol pose un conduit droit, jusque dans le vide (CD-7
   await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await left.locator('[data-tool-tile="ducts"]').click();
   const side = left.locator('[data-duct-side]');
   await expect(side.locator('[data-duct-howto]')).toBeVisible();

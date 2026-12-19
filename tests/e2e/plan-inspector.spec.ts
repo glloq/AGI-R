@@ -3,6 +3,7 @@
 // sol d'une pièce se renomme, son cadenas s'ouvre et reste ouvert jusqu'à ce qu'on le referme.
 import { expect, test } from '@playwright/test';
 import { entityCount, fixtureRoom, openTestRoom, selectEntity } from './helpers';
+import { hooks } from './ui';
 
 test('inspecteur : un conduit et une pièce du plan se règlent en 3D ; « Modifier dans le plan » ; cadenas', async ({ page }) => {
   test.setTimeout(process.env.CI ? 120_000 : 60_000);
@@ -20,7 +21,7 @@ test('inspecteur : un conduit et une pièce du plan se règlent en 3D ; « Modif
   await selectEntity(page, 'plan-duct-conduit-hall-hatch-1');
   // « Modifier dans le plan »: the plan opens with the duct chosen.
   await page.locator('[data-plan-element="duct:conduit-hall"] [data-open-plan-element]').click();
-  const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
+  const dialog = page.locator(hooks.dialog.plan);
   const plan = dialog.locator('canvas[data-plan-canvas]');
   await expect(plan).toHaveAttribute('data-plan-selection', 'duct:conduit-hall');
   await expect(dialog.locator('[data-plan-context]')).toContainText('Conduit');

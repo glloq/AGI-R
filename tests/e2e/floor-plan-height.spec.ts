@@ -2,12 +2,13 @@
 // dans l'inspecteur 3D, « Plafond (m) » d'un sol choisi.
 import { expect, test, type Page } from '@playwright/test';
 import { openTestRoom, selectEntity, shelllessRoom } from './helpers';
+import { hooks } from './ui';
 
 async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Exporter', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Exporter la scène' });
-  await dialog.getByRole('button', { name: 'Exporter le niveau' }).click();
+  await page.locator(hooks.open.exporter).click();
+  const dialog = page.locator(hooks.dialog.exporter);
+  await dialog.locator(hooks.exportNiveau).click();
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   const { readFileSync } = await import('node:fs');
   return JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
@@ -17,8 +18,8 @@ test('plan : la hauteur sous plafond d’une pièce, dans le plan puis dans l’
   test.setTimeout(process.env.CI ? 120_000 : 60_000);
   // One room of 6 × 5 m (x −3..3, z −2.5..2.5), 2,6 m high.
   await openTestRoom(page, shelllessRoom('salles/lampe'), { edit: true });
-  await page.getByRole('button', { name: 'Plan', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
+  await page.locator(hooks.open.plan).click();
+  const dialog = page.locator(hooks.dialog.plan);
   const plan = dialog.locator('canvas[data-plan-canvas]');
   await expect(plan).toHaveAttribute('data-plan-rooms', '1');
   await dialog.getByRole('button', { name: 'Main', exact: true }).click();

@@ -3,6 +3,7 @@
 // et la barre du haut, qui montre les outils du mode et de la sélection et replie le reste dans « ⋯ ».
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { showMeshControl } from './helpers';
+import { hooks } from './ui';
 
 async function openMeshs(page: Page, width = 1280, height = 720) {
   await page.setViewportSize({ width, height });
@@ -10,8 +11,8 @@ async function openMeshs(page: Page, width = 1280, height = 720) {
   // of a local assertion to show its view): Meshs does not depend on the room.
   await page.goto('./?page=sandbox&scene=noir');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/, { timeout: 30_000 });
-  await page.getByRole('group', { name: 'Fichier de la salle' }).getByRole('button', { name: 'Éditer' }).click();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Meshs' }).click();
+  await page.locator(hooks.editer).click();
+  await page.locator(hooks.atelier.meshs).click();
   await expect(page.locator('[data-mesh-dock]')).toBeVisible();
 }
 

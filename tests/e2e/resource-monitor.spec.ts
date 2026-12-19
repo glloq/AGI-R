@@ -1,15 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { ROOM_SCHEMA_VERSION } from './helpers';
+import { hooks } from './ui';
 
 // Resource Monitor (docs/51, ADR 0095): barre permanente du Lab, survol, fenêtre « Analyser et
 // optimiser », profil de conception enregistré dans le niveau, confirmation consciente à l'export.
 
 async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Exporter', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Exporter la scène' });
-  await dialog.getByRole('button', { name: 'Exporter le niveau' }).click();
+  await page.locator(hooks.open.exporter).click();
+  const dialog = page.locator(hooks.dialog.exporter);
+  await dialog.locator(hooks.exportNiveau).click();
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   return JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
 }
@@ -48,7 +49,7 @@ test('moniteur de ressources : barre « PC modeste », survol, verdict en phrase
 
   // Editing: the same level gives the same estimate (static decor counted as merged batches).
   const played = await percent(page);
-  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.locator(hooks.editer).click();
   await expect.poll(async () => Math.abs(await percent(page) - played)).toBeLessThanOrEqual(10);
 
   // The modal: three tabs, the real plan, the measures.
@@ -96,7 +97,7 @@ test('moniteur de ressources : barre « PC modeste », survol, verdict en phrase
 test('moniteur de ressources : « Ouvrir » sélectionne l’élément, l’export d’un niveau hors budget demande confirmation', async ({ page }) => {
   await page.goto('./?page=studio&scene=complexe');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.locator(hooks.editer).click();
   await page.locator('[data-resource-bar] [data-open-resources]').click();
   const dialog = page.getByRole('dialog', { name: /Ressources du niveau/ });
   await dialog.getByRole('tab', { name: 'Éléments' }).click();
@@ -129,8 +130,8 @@ test('moniteur de ressources : « Ouvrir » sélectionne l’élément, l’expo
   await dialog.locator('[data-resource-profile]').selectOption('ultra-low');
   await expect(page.locator('[data-resource-bar]')).toHaveAttribute('data-state', 'over');
   await dialog.getByRole('button', { name: 'Fermer' }).click();
-  await page.getByRole('button', { name: 'Exporter', exact: true }).click();
-  const exporting = page.getByRole('dialog', { name: 'Exporter la scène' });
+  await page.locator(hooks.open.exporter).click();
+  const exporting = page.locator(hooks.dialog.exporter);
   const report = exporting.locator('[data-resource-export]');
   await expect(report).toContainText('Budget « Très vieux PC »');
   await expect(report).toContainText(/Poids à télécharger (mesuré|estimé)/);
@@ -145,6 +146,6 @@ test('moniteur de ressources : « Ouvrir » sélectionne l’élément, l’expo
   expect((await pending).suggestedFilename()).toMatch(/-jeu\.json$/);
   // Closing resets the confirmation.
   await exporting.getByRole('button', { name: 'Fermer' }).click();
-  await page.getByRole('button', { name: 'Exporter', exact: true }).click();
+  await page.locator(hooks.open.exporter).click();
   await expect(exporting.locator('[data-room-game-export]')).toHaveText('Exporter pour le jeu');
 });

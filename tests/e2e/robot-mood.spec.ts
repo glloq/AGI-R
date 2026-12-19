@@ -1,6 +1,7 @@
 // Humeurs de R-01 (docs/36-animations-robot.md) : présentation seulement, jamais le jeu.
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, goTo, openRobotSettings, openTestRoom, stationFrame, untilPlayable } from './helpers';
+import { hooks } from './ui';
 
 /**
  * A mood ends on the first frame drawn after its time. Normal draws the image of Qualité
@@ -57,7 +58,7 @@ test('le délai d’inactivité se règle dans les réglages du robot (inspecteu
   await openTestRoom(page, fixtureRoom('salles/archives'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.locator(hooks.editer).click();
   const robot = await openRobotSettings(page);
   await robot.locator('[data-robot-group="idle"] > summary').click();
   const delay = robot.locator('[data-idle-delay]');
@@ -66,9 +67,9 @@ test('le délai d’inactivité se règle dans les réglages du robot (inspecteu
   await delay.press('Tab');
   await expect(robot.getByText(/Sans touche ni souris pendant 45 s/)).toBeVisible();
   const pending = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Exporter', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Exporter la scène' });
-  await dialog.getByRole('button', { name: 'Exporter le niveau' }).click();
+  await page.locator(hooks.open.exporter).click();
+  const dialog = page.locator(hooks.dialog.exporter);
+  await dialog.locator(hooks.exportNiveau).click();
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   const { readFileSync } = await import('node:fs');
   const room = JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));

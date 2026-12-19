@@ -2,13 +2,14 @@
 // dans l'inspecteur (ADR 0085).
 import { expect, test, type Page } from '@playwright/test';
 import { openTestRoom, selectEntity, shelllessRoom } from './helpers';
+import { hooks } from './ui';
 
 /** The room as it is, from « Exporter » in the header. */
 async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Exporter', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Exporter la scène' });
-  await dialog.getByRole('button', { name: 'Exporter le niveau' }).click();
+  await page.locator(hooks.open.exporter).click();
+  const dialog = page.locator(hooks.dialog.exporter);
+  await dialog.locator(hooks.exportNiveau).click();
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   const { readFileSync } = await import('node:fs');
   return JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
@@ -35,8 +36,8 @@ test('plan : lampes au plafond en images, posées, changées, retirées ; le mê
   expect(lamp.mechanism?.style).toBe('bulb');
 
   // The plan: a room of 6 × 5 m (x −3..3, z −2.5..2.5), lit by its generated lamps.
-  await page.getByRole('button', { name: 'Plan', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
+  await page.locator(hooks.open.plan).click();
+  const dialog = page.locator(hooks.dialog.plan);
   const plan = dialog.locator('canvas[data-plan-canvas]');
   await dialog.getByRole('button', { name: 'Lumière', exact: true }).click();
   await dialog.getByRole('button', { name: 'Éclairer toutes les pièces' }).click();

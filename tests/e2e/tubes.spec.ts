@@ -2,6 +2,7 @@
 // une salle qui s'ouvre quand même si leur module ne se télécharge pas.
 import { expect, test, type Page } from '@playwright/test';
 import { fixtureRoom, openTestRoom } from './helpers';
+import { hooks } from './ui';
 
 /** Opens the qualification scene and returns its view once a frame is drawn. */
 async function open(page: Page) {
@@ -33,7 +34,7 @@ test('câbles et tuyaux : la salle chargée en un appel de dessin, la salle tien
   await context.close();
 
   // Edit view: the tubes are drawn too.
-  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.locator(hooks.editer).click();
   await expect(view).toHaveAttribute('data-tubes', '828');
 });
 
@@ -49,10 +50,10 @@ test('câble de signal : il s’allume en vert avec l’interrupteur, lisible à
   const canvas = page.locator('canvas[data-robot-model]');
   await page.goto('./?page=studio');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('button', { name: 'Charger' }).click();
+  await page.locator(hooks.open.charger).click();
   await page.locator('[data-room-file]').setInputFiles({ name: 'signal.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(room)) });
   await expect(canvas).toHaveAttribute('data-tubes', /^[1-9]/);
-  await page.getByRole('button', { name: 'Tester', exact: true }).click();
+  await page.locator(hooks.tester).click();
   await expect(page.locator('[data-sandbox-editor]')).toBeHidden();
   await canvas.focus();
   await expect(page.locator('[data-status]')).toContainText('Interrupteur');

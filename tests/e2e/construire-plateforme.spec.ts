@@ -3,6 +3,7 @@
 // son style et ses bords en images ; l'aide au saut la suit.
 import { expect, test, type Page } from '@playwright/test';
 import { fixtureRoom, frameSelection, openTestRoom, openTool } from './helpers';
+import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -16,7 +17,7 @@ test('plateforme : un clic la pose, sa fiche en images la change, l’aide au sa
   await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
   const canvas = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Plateformes');
   const side = left.locator('[data-equipment-side]');
   await side.locator('[data-equipment-model="form:platform"]').click();
@@ -55,7 +56,7 @@ test('plateforme mobile : seule, plusieurs points tracés en bleu, circuit, puis
   await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
   const canvas = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Plateformes');
   await left.locator('[data-equipment-side] [data-equipment-model="form:platform"]').click();
   await expect(canvas).toHaveAttribute('data-edit-selection', /^forme-platform-\d+$/);
@@ -102,7 +103,7 @@ test('plateforme mobile : les points se tirent dans la vue, chaque point a sa vi
   await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
   const canvas = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Plateformes');
   await left.locator('[data-equipment-side] [data-equipment-model="form:platform"]').click();
   await expect(canvas).toHaveAttribute('data-edit-selection', /^forme-platform-\d+$/);
@@ -150,7 +151,7 @@ test('piège : la plateforme s’effondre ou tombe sur signal, un trou noir se p
   await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
   const canvas = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Plateformes');
   const side = left.locator('[data-equipment-side]');
   await side.locator('[data-equipment-model="form:platform"]').click();
@@ -191,7 +192,7 @@ test('tremplin : sa carte le pose, sa fiche « Tremplin » règle 0,5 / 1 / 1,5 
   await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
   const canvas = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Plateformes');
   const side = left.locator('[data-equipment-side]');
   await side.locator('[data-equipment-model="prefab:springboard"]').click();
@@ -224,7 +225,7 @@ test('parcours en un clic : le pont sur un trou pose quai, pont mobile, trou noi
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Plateformes');
   const side = left.locator('[data-equipment-side]');
   const before = await side.locator('[data-equipment-item]').count();
@@ -244,7 +245,7 @@ test('plateformes : glisser une image dans la vue, plateforme humaine sur pieds,
   await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
   const canvas = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Plateformes');
   const side = left.locator('[data-equipment-side]');
   const human = side.locator('[data-equipment-model="form:platform:human"]');
@@ -281,7 +282,7 @@ test('rampe liée : ajoutée depuis la fiche de la plateforme, réglée, elle su
   await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
   const canvas = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Plateformes');
   const side = left.locator('[data-equipment-side]');
   await side.locator('[data-equipment-model="form:platform"]').click();
@@ -315,7 +316,7 @@ test('tapis roulant : prolongé tout droit puis en virage depuis sa fiche', asyn
   await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
   const canvas = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Plateformes');
   await left.locator('[data-equipment-side] [data-equipment-model="floor-belt"]').click();
   const belt = page.locator('[data-form-settings="belt"]');
@@ -341,7 +342,7 @@ test('plateforme mobile : « Ouvrir dans Animer » montre son trajet, réglable 
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Plateformes');
   await left.locator('[data-equipment-side] [data-equipment-model="form:platform"]').click();
   const sheet = page.locator('[data-form-settings="platform"]');
@@ -365,7 +366,7 @@ test('plateforme : rambarde de l’outil (barreaux) sur les côtés libres, puis
   await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
   const canvas = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Plateformes');
   await left.locator('[data-equipment-side] [data-equipment-model="form:platform:human"]').click();
   const sheet = page.locator('[data-form-settings="platform"]');

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fixtureRoom, openTestRoom } from './helpers';
+import { hooks } from './ui';
 
 /** Records what the boot card shows (label and transmissions), even for very short loads. */
 async function watchBoot(page: Page) {
@@ -20,9 +21,9 @@ const bootSeen = (page: Page) => page.evaluate(() => (window as unknown as { boo
 
 async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Exporter', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Exporter la scène' });
-  await dialog.getByRole('button', { name: 'Exporter le niveau' }).click();
+  await page.locator(hooks.open.exporter).click();
+  const dialog = page.locator(hooks.dialog.exporter);
+  await dialog.locator(hooks.exportNiveau).click();
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   const { readFileSync } = await import('node:fs');
   return JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
@@ -56,7 +57,7 @@ test('niveau : messages de chargement dès le premier chargement, journaux conso
   expect(logs[1]).toEqual({ type: 'warning', text: expect.stringContaining('ouvert sans l’ancien superviseur') });
   // Edit mode writes nothing (the room is rebuilt for the editor).
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.locator(hooks.editer).click();
   await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
   await page.waitForTimeout(500);
   expect(logs).toHaveLength(2);
@@ -70,9 +71,9 @@ test('Réglages niveau : onglets au clavier, chargement et Browser Protocol édi
   await openTestRoom(page, fixtureRoom('salles/archives'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('button', { name: 'Éditer' }).click();
-  await page.getByRole('button', { name: 'Réglages du niveau', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: /^Réglages du niveau/ });
+  await page.locator(hooks.editer).click();
+  await page.locator(hooks.open.reglagesNiveau).click();
+  const dialog = page.locator(hooks.dialog.reglagesNiveau);
   await expect(dialog).toBeVisible();
   // At least three quarters of the page.
   const box = (await dialog.boundingBox())!;
@@ -127,28 +128,28 @@ test('Réglages niveau : onglets au clavier, chargement et Browser Protocol édi
   expect(room.settings.browserProtocol.cookies).toEqual([{ id: 'cookie-1', on: { type: 'enter' }, name: 'agi-r-cookie-1', value: 'R01-B2-ALPHA' }]);
   expect(room.settings.browserProtocol.console).toHaveLength(1);
   // Ctrl+Z in the modal undoes the last change (the cookie value).
-  await page.getByRole('button', { name: 'Réglages du niveau', exact: true }).click();
+  await page.locator(hooks.open.reglagesNiveau).click();
   await dialog.getByRole('tab', { name: 'Browser Protocol' }).focus();
   await page.keyboard.press('Control+z');
   await expect(dialog.locator('[data-browser-cookie="cookie-1"]').getByLabel('Valeur')).toHaveValue('R01-ARCHIVE');
   // Footer: export opens the export dialog, then the level is played from the modal.
   await dialog.getByRole('button', { name: 'Exporter…' }).click();
-  await expect(page.getByRole('dialog', { name: 'Exporter la scène' })).toBeVisible();
-  await page.getByRole('dialog', { name: 'Exporter la scène' }).getByRole('button', { name: 'Fermer' }).click();
+  await expect(page.locator(hooks.dialog.exporter)).toBeVisible();
+  await page.locator(hooks.dialog.exporter).getByRole('button', { name: 'Fermer' }).click();
   room = await downloadRoom(page);
   expect(room.settings.browserProtocol.cookies[0].value).toBe('R01-ARCHIVE');
-  await page.getByRole('button', { name: 'Réglages du niveau', exact: true }).click();
+  await page.locator(hooks.open.reglagesNiveau).click();
   await dialog.getByRole('button', { name: 'Tester le niveau' }).click();
-  await expect(page.getByRole('button', { name: 'Éditer' })).toBeVisible();
+  await expect(page.locator(hooks.editer)).toBeVisible();
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
 });
 
 test('Réglages niveau, Chargement : couleurs et animation de la boule du Neural Boot, aperçu plein écran (lot NB)', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/archives'));
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('button', { name: 'Éditer' }).click();
-  await page.getByRole('button', { name: 'Réglages du niveau', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: /^Réglages du niveau/ });
+  await page.locator(hooks.editer).click();
+  await page.locator(hooks.open.reglagesNiveau).click();
+  const dialog = page.locator(hooks.dialog.reglagesNiveau);
   await dialog.getByRole('tab', { name: 'Chargement' }).click();
   await expect(dialog.getByRole('heading', { name: 'Neural Boot du jeu' })).toBeVisible();
   await dialog.locator('[data-boot-color="Lumière du cube"] select').selectOption('Bleu');
