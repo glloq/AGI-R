@@ -44,6 +44,8 @@ export function complexeRoom(): Room {
       capabilities: { lamp: 'start', jump: 'start', boost: 'start', camera: 'off', projector: 'off', gripper: 'off' },
       robotModes: { allowed: ['compact', 'tall', 'humanoid'], start: 'tall' },
       idleReactions: { enabled: true, delay: 30 },
+      // VOIX-2 (docs/112): the level's lexicon, shown in « Prononciation du niveau » of the ZIA tab (sounds between bars).
+      lexicon: [{ word: 'Hmm', say: '/m m m/' }],
       loading: { title: 'Complexe', mode: 'mix', transmissions: [{ id: 'complexe-1', text: 'Station technique : alimentation partielle, éclairage de secours.' }] },
       // Atelier Sons (SO-7): one variant of the level, on the push of a crate (each variant weighs
       // in the « PC modeste » budget of audio settings: two put the level at 90 %).
