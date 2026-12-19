@@ -1,7 +1,7 @@
 import { aiCast, aiCastIds, type AiCastId } from '../../content/ai-cast';
 import { consoleFaces, faceIds } from '../../content/console-faces';
 import {
-  addNode, dialogueLayout, dialogueStarters, DIALOGUE_NODE_SIZE, freeOut, linkOut, moveNode, newDialogue, nodeOuts, removeNode, replaceNode, sendOut,
+  addNode, dialogueLayout, dialogueStarters, DIALOGUE_NODE_SIZE, freeOut, incomingCounts, linkOut, moveNode, newDialogue, NODE_FAMILIES, nodeFamily, nodeOuts, removeNode, replaceNode, sendOut,
   withDialogue, withoutDialogue,
 } from '../../content/dialogue-edit';
 import { DIALOGUE_CHANNELS, DIALOGUE_LIMITS, DIALOGUE_NODE_WORDS, DIALOGUE_WAIT_LOOKS, dialogueLinks, speakerOf, type Dialogue, type DialogueNode, type DialogueNodeKind } from '../../content/dialogues';
@@ -10,6 +10,7 @@ import { artworkIds, artworkNames } from '../../content/surface-materials';
 import { ZIA_DIRECTIONS, ZIA_MOODS, ziaDirections, ziaMoods, ziaReplyChoices } from '../../content/zia';
 import { ziaSays } from '../../content/zia-lines';
 import { mountDialogueTest } from './dialogue-test';
+import { paintCastFace } from './cast-bar';
 import { conditionEditor } from './dialogue-condition';
 import { area, button, choice, field, h, input, type Pair } from './dom';
 
@@ -42,6 +43,8 @@ export interface DialogueEditorState {
 
 const SVG = 'http://www.w3.org/2000/svg';
 const { width: W, row: ROW, head: HEAD } = DIALOGUE_NODE_SIZE;
+/** Height of the coloured band at the top of a node. */
+const BAND = 20;
 const PALETTE: readonly DialogueNodeKind[] = ['say', 'choice', 'typed', 'wait', 'mood', 'face', 'if', 'end'];
 /** Toolbar signs of the node kinds (greg 2026-12-18: create in a click, read at a glance). */
 const KIND_ICONS: Readonly<Record<DialogueNodeKind, string>> = { start: '▶', say: '💬', choice: '☰', typed: '⌨', wait: '⏱', mood: '☺', face: '◉', if: '⑂', end: '■' };
@@ -58,6 +61,25 @@ const KIND_HINTS: Readonly<Record<DialogueNodeKind, string>> = {
   if: 'Lit la logique du niveau (humeur, affection, mémoires, parties du joueur) : sortie « oui » ou « non »',
   end: 'Le dialogue s’arrête ; peut envoyer un message à la logique',
 };
+/**
+ * The faces of the AIs as small pictures, for the head of the nodes (docs/108 § 4: the head and the
+ * colour of who speaks, top left). Painted once, the page redrawn when they are ready.
+ */
+const castIcons = new Map<AiCastId, string>();
+let castIconsLoading = false;
+function castIcon(who: AiCastId, ready: () => void) {
+  if (!castIconsLoading) {
+    castIconsLoading = true;
+    void Promise.all(aiCastIds.map(id => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 96;
+      canvas.height = 66;
+      return paintCastFace(canvas, id).then(() => { castIcons.set(id, canvas.toDataURL()); });
+    })).then(ready, () => undefined);
+  }
+  return castIcons.get(who);
+}
+
 /** Pan and zoom of each dialogue's graph, kept while the Lab is open. */
 const views = new Map<string, { pan: [number, number]; scale: number }>();
 
@@ -116,7 +138,7 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
   const list = h('ul', { className: 'zia-exchange-list dlg-list' });
   list.dataset.dlgList = '';
   for (const item of all) {
-    const colour = aiCast[item.who ?? 'zia'].colour;
+    const colour = aiCast[item.who ?? 'zia'].ink;
     const entry = button(item.label, () => openDialogue(item.id), `Ouvrir « ${item.label} » (${aiCast[item.who ?? 'zia'].name})`, { dlgOpen: item.id });
     const dot = h('span', { className: 'dlg-dot' });
     dot.style.background = colour;
@@ -161,6 +183,19 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
     tool.disabled = !dialogue;
     palette.append(tool);
   }
+  // docs/108 § 4: join a node already there (two answers, one follow-up) without dragging.
+  const linkTo = h('select');
+  linkTo.setAttribute('aria-label', 'Relier le nœud choisi à…');
+  linkTo.title = 'Relier une sortie libre du nœud choisi à un nœud déjà posé (plusieurs réponses peuvent mener à la même suite)';
+  linkTo.dataset.dlgLinkTo = '';
+  const linkable = chosenNode && nodeOuts(chosenNode).length ? chosenNode : undefined;
+  linkTo.append(new Option('⇢ Relier à…', ''), ...(dialogue && linkable ? dialogue.nodes.filter(node => node.id !== linkable.id && node.kind !== 'start').map(node => new Option(`${DIALOGUE_NODE_WORDS[node.kind]} · ${node.id}`, node.id)) : []));
+  linkTo.disabled = !linkable;
+  linkTo.onchange = () => {
+    if (!dialogue || !linkable || !linkTo.value) return;
+    const out = freeOut(linkable) ?? nodeOuts(linkable)[0]!;
+    commitDialogue(linkOut(dialogue, linkable.id, out.key, linkTo.value), dialogue.id, `« ${linkable.id} » (${out.label}) mène maintenant à « ${linkTo.value} ».`);
+  };
   const fit = button('⤢', () => { if (dialogue) { views.delete(dialogue.id); host.refresh(); } }, 'Tout voir : le graphe entier dans la vue', { dlgFit: '' });
   const remove = button('🗑', () => {
     if (!dialogue || !chosenNode || chosenNode.kind === 'start') return;
@@ -170,7 +205,7 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
   remove.disabled = !chosenNode || chosenNode.kind === 'start';
   const play = button('▶', () => { state.node = undefined; host.refresh(); }, 'Jouer la conversation à droite, comme en jeu', { dlgToolTest: '' });
   play.disabled = !dialogue || !chosenNode;
-  const toolbar = h('div', { className: 'dlg-toolbar', role: 'toolbar' }, palette, h('span', { className: 'term-spring' }), fit, remove, play);
+  const toolbar = h('div', { className: 'dlg-toolbar', role: 'toolbar' }, palette, h('span', { className: 'term-spring' }), linkTo, fit, remove, play);
   toolbar.setAttribute('aria-label', 'Outils du dialogue');
   toolbar.dataset.dlgToolbar = '';
   library.append(
@@ -232,6 +267,7 @@ function drawGraph(dialogue: Dialogue, state: DialogueEditorState, host: Dialogu
   ghost.style.display = 'none';
   layer.append(edges, nodes, ghost);
   const byId = new Map(dialogue.nodes.map(item => [item.id, item]));
+  const arrows = incomingCounts(dialogue);
   const toGraph = (event: PointerEvent): [number, number] => {
     const box = root.getBoundingClientRect();
     return [(event.clientX - box.left - view.pan[0]) / view.scale, (event.clientY - box.top - view.pan[1]) / view.scale];
@@ -258,10 +294,36 @@ function drawGraph(dialogue: Dialogue, state: DialogueEditorState, host: Dialogu
     if (node.id === state.node) group.classList.add('is-selected');
     if (node.kind === 'start') group.classList.add('is-start');
     const speaker = speakerOf(dialogue, 'who' in node ? node : {});
+    // docs/108 § 4: a band in the colour of the kind of message, the head of who speaks at its left.
+    const family = nodeFamily(node);
+    group.dataset.dlgFamily = family;
+    group.dataset.dlgWho = speaker;
     group.append(svg('rect', { width: W, height, rx: 5 }));
-    group.append(svg('rect', { width: 5, height, rx: 2, fill: aiCast[speaker].colour, class: 'dlg-who' }));
-    const title = svg('text', { x: 12, y: 16, class: 'term-node-title' });
+    const band = svg('path', { d: `M0 ${BAND} V5 Q0 0 5 0 H${W - 5} Q${W} 0 ${W} 5 V${BAND} Z`, class: 'dlg-band' });
+    band.style.fill = NODE_FAMILIES[family].colour;
+    group.append(band);
+    const head = svg('g', { class: 'dlg-head', transform: 'translate(3 1)' });
+    const frame = svg('rect', { width: 26, height: 18, rx: 3 });
+    frame.style.fill = aiCast[speaker].background;
+    frame.style.stroke = aiCast[speaker].ink;
+    head.append(frame);
+    const icon = castIcon(speaker, host.refresh);
+    if (icon) head.append(svg('image', { href: icon, x: 1, y: 1, width: 24, height: 16 }));
+    const who = svg('title');
+    who.textContent = aiCast[speaker].name;
+    head.append(who);
+    group.append(head);
+    const title = svg('text', { x: 34, y: 14, class: 'term-node-title dlg-band-title' });
     title.textContent = `${DIALOGUE_NODE_WORDS[node.kind]} · ${node.id}`;
+    const arriving = arrows.get(node.id) ?? 0;
+    if (arriving > 1) {
+      const joined = svg('text', { x: W - 6, y: 14, 'text-anchor': 'end', class: 'dlg-joined' });
+      joined.textContent = `⇢${arriving}`;
+      const tip = svg('title');
+      tip.textContent = `${arriving} flèches arrivent ici : plusieurs réponses rejoignent la même suite`;
+      joined.append(tip);
+      group.append(joined);
+    }
     const body = svg('text', { x: 12, y: 33, class: 'term-node-text' });
     const preview = dialogueNodePreview(node);
     body.textContent = preview.length > 28 ? `${preview.slice(0, 27)}…` : preview;

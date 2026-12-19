@@ -33,7 +33,7 @@ export function mountDialogueTest(dialogue: Dialogue, keywords: ZiaKeywords | un
   const line = (text: string, kind: string, who?: AiCastId) => {
     const item = h('li', { className: `dlg-test-${kind}` });
     if (who) {
-      item.style.borderColor = aiCast[who].colour;
+      item.style.borderColor = aiCast[who].ink;
       item.append(h('b', { textContent: `${aiCast[who].name} ` }));
     }
     item.append(text);

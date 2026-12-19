@@ -37,7 +37,7 @@ export const castScreens = (room: Room | undefined) => (room?.entities ?? []).fi
 
 /** Paints the face of `who` at rest on `canvas`, as the screens of the game draw it. */
 export function paintCastFace(canvas: HTMLCanvasElement, who: AiCastId) {
-  void loadPainters().then(({ cast, motion, paint, marks }) => {
+  return loadPainters().then(({ cast, motion, paint, marks }) => {
     const member = aiCast[who];
     const colours = { ink: member.ink, background: member.background };
     const face = new motion.FaceMotion();
@@ -78,7 +78,7 @@ export function mountCastBar(host: CastBarHost) {
     button.onclick = () => choose(id);
     buttons.set(id, { button, count });
     cards.append(button);
-    paintCastFace(canvas, id);
+    void paintCastFace(canvas, id);
   }
 
   function choose(id: AiCastId) {

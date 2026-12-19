@@ -99,7 +99,7 @@ Les programmes du terminal (`room.terminals` : accueil, fils, blocs, commandes, 
 |---|---|---|
 | ZIA-NOEUDS-1 | Noms ZIA, Rouge, Bleu, Gris, Roux partout (Lab, jeu, Complexe, répliques sans chats) | fait |
 | ZIA-NOEUDS-2 | Volet gauche par IA : sections ZIA réorganisées, partie terminal retirée | fait (terminal retiré ; réplique type dans Message) |
-| ZIA-NOEUDS-3 | Nœuds lisibles : couleur par type, tête de l'IA, nombre de flèches entrantes, « Relier au nœud… » | à faire |
+| ZIA-NOEUDS-3 | Nœuds lisibles : couleur par type, tête de l'IA, nombre de flèches entrantes, « Relier au nœud… » | fait |
 | ZIA-NOEUDS-4 | Aperçu de la fenêtre du joueur dans l'inspecteur (téléphone, notification, haut-parleur) | à faire |
 | ZIA-NOEUDS-5 | Fenêtre du haut-parleur dans le monde : près du HP, tournée vers le joueur | à faire |
 | ZIA-NOEUDS-6 | « Quand le joueur écrit » en nœuds (mots-clés convertis) | à faire |

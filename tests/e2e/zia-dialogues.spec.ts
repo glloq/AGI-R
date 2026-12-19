@@ -158,8 +158,19 @@ test('greg 2026-12-18 : distribution condensée à gauche, barre d’outils au-d
   await expect(graph.locator('[data-dlg-edge="message:next"]')).toHaveCount(1);
   await toolbar.locator('[data-dlg-tool-remove]').click();
   await expect(graph.locator('[data-dlg-node]')).toHaveCount(3);
+  // ZIA-NOEUDS-3 (docs/108 § 4): the band says the kind of message, the head who speaks; « Relier à… »
+  // joins a node already there, which then counts its arrows.
+  await expect(graph.locator('[data-dlg-node="message"]')).toHaveAttribute('data-dlg-family', 'text');
+  await expect(graph.locator('[data-dlg-node="message"]')).toHaveAttribute('data-dlg-who', 'roux');
+  await graph.locator('[data-dlg-node="message"]').click();
+  await toolbar.locator('[data-dlg-palette-add="choice"]').click();
+  await toolbar.locator('[data-dlg-link-to]').selectOption('fin');
+  await expect(graph.locator('[data-dlg-edge="question:choice.0"]')).toHaveCount(1);
+  await toolbar.locator('[data-dlg-link-to]').selectOption('fin');
+  await expect(graph.locator('[data-dlg-edge="question:choice.1"]')).toHaveCount(1);
+  await expect(graph.locator('[data-dlg-node="fin"] .dlg-joined')).toHaveText(/^⇢2/);
   await toolbar.locator('[data-dlg-fit]').click();
-  await expect(graph.locator('[data-dlg-node]')).toHaveCount(3);
+  await expect(graph.locator('[data-dlg-node]')).toHaveCount(4);
   // The graph takes the height left under the toolbar.
   const main = (await page.locator('.term-main').boundingBox())!;
   const box = (await graph.boundingBox())!;

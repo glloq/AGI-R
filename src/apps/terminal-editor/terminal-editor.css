@@ -351,7 +351,7 @@
 /* greg 2026-12-18: the toolbar over the graph, to make a dialogue and its nodes in one click. */
 .dlg-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 3px 4px; margin-bottom: 4px; border: 1px solid #263844; border-radius: 0 6px 6px 6px; background: #0c151b; }
 .dlg-tool-group { display: flex; gap: 2px; }
-.dlg-tool-group select { width: auto; max-width: 8em; padding: 2px 4px; height: 26px; }
+.dlg-toolbar select, .dlg-tool-group select { width: auto; max-width: 8em; padding: 2px 4px; height: 26px; }
 .dlg-toolbar button { display: inline-flex; align-items: center; gap: 3px; height: 26px; padding: 0 6px; }
 .dlg-toolbar .dlg-tool-main { font-weight: 600; border-color: var(--accent); }
 .dlg-tool-icon { font-size: 14px; line-height: 1; }
@@ -368,6 +368,11 @@
 .dlg-tab[aria-selected="true"] { background: #172833; border-color: var(--accent); }
 .dlg-tab button { background: none; border: 0; padding: 3px 7px; color: inherit; }
 .dlg-node.is-start rect:first-child { stroke: var(--accent); }
+/* docs/108 § 4: the band of the kind of message, the head of who speaks, the arrows that join. */
+.dlg-node .dlg-head rect { stroke-width: 1.2; }
+.term-node-title.dlg-band-title { fill: #0b141a; font-weight: 700; }
+.dlg-joined { fill: #0b141a; font-size: 11px; font-weight: 700; }
+.dlg-node.is-selected .dlg-band { filter: brightness(1.2); }
 .dlg-port { fill: #0a1218; stroke: #7fb8a0; stroke-width: 1.5; }
 .dlg-port.is-out { cursor: crosshair; }
 .dlg-port.is-linked { fill: #7fb8a0; }
