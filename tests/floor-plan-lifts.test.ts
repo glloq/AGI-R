@@ -85,3 +85,15 @@ describe('boutons d’appel aux paliers (ESC-4)', () => {
     expect(floorPlanRoom(made.plan, 'salle-test', 'Test').entities.some(entity => entity.id.includes('-appel-'))).toBe(false);
   });
 });
+
+it('les boutons de palier sont reconstruits avec le plan, jamais en double (ESC-4)', async () => {
+  const { applyFloorPlan } = await import('../src/content/floor-plan');
+  const plan = twoStoreys();
+  const room = plan.rooms[0]!;
+  const made = addLift(plan, 0, room.x + 1, room.z + 1, used => nextId('ascenseur', used));
+  if ('reason' in made) throw new Error(made.reason);
+  const auto = { ...made.plan, lifts: made.plan.lifts!.map(lift => ({ ...lift, mode: 'auto' as const })) };
+  const once = floorPlanRoom(auto, 'salle-test', 'Test');
+  const twice = applyFloorPlan(applyFloorPlan(once, auto), auto);
+  expect(twice.entities.filter(entity => entity.id.includes('-appel-')).length).toBe(4);
+});

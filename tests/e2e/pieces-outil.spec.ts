@@ -96,3 +96,28 @@ test('Pièces : une cloison glissée dans une pièce ; l’escalier refusé sans
   await expect(side.locator('[data-room-message]')).toContainText('ajoutez d’abord un étage');
   await expect(view).toHaveAttribute('data-room-stairs', '');
 });
+
+test('Pièces : grille du tracé, objets cachés, mur en ligne brisée angle par angle (contrôles du plan 2D)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.getByRole('tab', { name: 'Outils' }).click();
+  await openTool(left, 'rooms');
+  const side = left.locator('[data-room-side]');
+  // The plan's grid, chosen here; the objects hidden while drawing, then shown again.
+  await side.locator('[data-room-grid]').selectOption('0.5');
+  await expect(side.locator('[data-room-message]')).toContainText('50 cm');
+  await side.locator('[data-room-layer="objects"]').check();
+  await expect(side).not.toHaveAttribute('data-room-hidden', '0');
+  await side.locator('[data-room-layer="objects"]').uncheck();
+  await expect(side).toHaveAttribute('data-room-hidden', '0');
+  // A wall in an L inside the hall (x −3..3, z 0..6), west of the duct (x 0): three clicks, then Entrée.
+  await side.locator('[data-room-mode="partition"]').click();
+  const corners = await screen(view, [[-2, 0, 2], [-1, 0, 2], [-1, 0, 4.5]]);
+  for (const [x, y] of corners) await page.mouse.click(x, y);
+  await expect(view).toHaveAttribute('data-room-path', '-2 2;-1 2;-1 4.5');
+  await page.keyboard.press('Enter');
+  await expect(view).toHaveAttribute('data-room-partitions', /^mur-\d+$/);
+  await expect(side.locator('[data-room-message]')).toContainText('Mur intérieur posé');
+});

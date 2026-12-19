@@ -194,6 +194,8 @@
 .room-side .room-height-pair select { padding-left: 4px; padding-right: 2px; }
 .room-side .room-link { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; font-size: 12px; }
 .room-side .room-link input { width: 5.5em; min-width: 0; }
+.room-side .room-layers { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 12px; }
+.room-side .room-layers label { display: inline-flex; align-items: center; gap: 4px; }
 .room-side .room-chosen .room-check { display: flex; gap: 6px; align-items: center; }
 .room-side .room-chosen [hidden] { display: none; }
 /* PIECES-9 : le reste de la pièce choisie (style en images, revêtements, lumière, plinthes et réseau). */
