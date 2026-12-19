@@ -6,7 +6,7 @@ const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefin
 try {
  const page=await b.newPage({offline:true});
  await page.goto(new URL('./AGI-R-voix-ZIA.html',import.meta.url).href);
- assert.match(await page.locator('#speechSlots').textContent(),/39 \/ 64/);
+ assert.match(await page.locator('#speechSlots').textContent(),/40 \/ 64/);
  await page.locator('#speechBank summary').click();await page.getByRole('button',{name:'Variante : AN · « Ça dépend »',exact:true}).click();
  await page.waitForFunction(()=>!document.querySelector('#audio').paused);
  const results=await page.evaluate(()=>{
@@ -27,7 +27,7 @@ try {
     const bank=registerSpeechVariants(base,[c]),x=through(c.phones,null),y=through(c.phones,bank);
     must(x.length===y.length&&x.some((z,i)=>z!==y[i]),'Nasal candidate had no safe impact '+c.id);
     // Where rules do not match, waveforms remain byte-for-byte identical.
-    const noon='l schwa | p '+c.base+' t | a .';
+    const noon='l schwa | p '+c.base+' s | a .';
     const a=through(noon,null), b=through(noon,bank);
     must(a.every((z,i)=>z===b[i]),'Rule escaped its context '+c.id);
     count++;

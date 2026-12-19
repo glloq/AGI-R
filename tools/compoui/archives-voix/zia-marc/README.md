@@ -110,3 +110,8 @@ acoustique motivée par [Carignan, J. Phonetics, 2014](https://www.sciencedirect
 Les gains et seuils précis restent des hypothèses de synthèse, pas des mesures du
 corpus ou une preuve que l’accent est corrigé. Les entrées sélectionnées seront
 conservées à part ; variantes non probantes ou douteuses clairement marquées.
+
+Les réglages AN/IN/ON de fin de groupe ont été révisés après comparaison de
+contrastes. Le banc compte 40 entrées : EU fermé avant occlusive est le quatrième
+candidat. Les réglages optionnels restent désactivés dans la lecture normale.
+`VARIANTES.md` donne les résultats, témoins, limites et commandes de reproduction.

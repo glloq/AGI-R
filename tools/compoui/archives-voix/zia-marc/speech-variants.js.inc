@@ -5,9 +5,10 @@ const contexts=Object.freeze({
  'entre-voyelles':it=>vowelCodes.has(it.pre)&&vowelCodes.has(it.post),
 });
 const firstContextCandidates=Object.freeze([
- {id:'an-fin',base:'an',context:'fin-groupe',label:'AN · « Ça dépend »',phrase:'Ça dépend.',phones:'s a | d e p an .',tailNas:.86,f2:.98},
- {id:'in-fin',base:'in',context:'fin-groupe',label:'IN · « C’est loin »',phrase:'C’est loin.',phones:'s ai | l w in .',tailNas:.90,f2:1.04},
- {id:'on-fin',base:'on',context:'fin-groupe',label:'ON · « C’est bon »',phrase:'C’est bon.',phones:'s ai | b on .',tailNas:.84,f2:.96},
+ {id:'an-fin',base:'an',context:'fin-groupe',label:'AN · « Ça dépend »',phrase:'Ça dépend.',phones:'s a | d e p an .',tailNas:1.14,f2:1.02},
+ {id:'in-fin',base:'in',context:'fin-groupe',label:'IN · « C’est loin »',phrase:'C’est loin.',phones:'s ai | l w in .',tailNas:1.10,f2:.96},
+ {id:'on-fin',base:'on',context:'fin-groupe',label:'ON · « C’est bon »',phrase:'C’est bon.',phones:'s ai | b on .',tailNas:1.16,f2:1.04},
+ {id:'eu-occl',base:'eu',context:'avant-occlusive',label:'EU · « Mode neutre »',phrase:'Mode neutre.',phones:'m o d | n eu t r .',samplePhones:'n eu t .',tailNas:1,f1:.94,f2:1},
 ]);
 function registerSpeechVariants(canonical,variants){
  const bases=new Set(canonical), ids=new Set(bases), contextsSeen=new Set();
@@ -19,7 +20,7 @@ function registerSpeechVariants(canonical,variants){
    throw Error('Variante de phonème invalide : '+x.id);
   const localKey=x.base+':'+x.context;
   if(contextsSeen.has(localKey))throw Error('Contexte automatique déjà occupé : '+localKey);
-  if(!Number.isFinite(x.tailNas)||x.tailNas<.65||x.tailNas>1.3||!Number.isFinite(x.f2)||x.f2<.88||x.f2>1.12)
+  if((x.f1!==undefined&&(!Number.isFinite(x.f1)||x.f1<.88||x.f1>1.12))||!Number.isFinite(x.tailNas)||x.tailNas<.65||x.tailNas>1.3||!Number.isFinite(x.f2)||x.f2<.88||x.f2>1.12)
    throw Error('Réglage hors plage : '+x.id);
   ids.add(x.id);contextsSeen.add(localKey);
   const entry=Object.freeze({...x});

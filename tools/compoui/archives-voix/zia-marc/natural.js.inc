@@ -141,7 +141,10 @@ function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit
     f1=target[0]+enter*((lead?.[0]??target[0]*.78)-target[0])+leave*((trail?.[0]??target[0]*.85)-target[0]);
     f2=target[1]+enter*((lead?.[1]??transposeHint(pre)??target[1])-target[1])+leave*((trail?.[1]??transposeHint(post)??target[1])-target[1]);
     f3=target[2]+enter*((lead?.[2]??target[2])-target[2])+leave*((trail?.[2]??target[2])-target[2]);
-    if(contextual)f2*=1+(contextual.f2-1)*natSmooth((u-.38)/.47);
+    if(contextual){
+     if(contextual.f1!==undefined)f1*=1+(contextual.f1-1)*natSmooth((u-.12)/.5);
+     f2*=1+(contextual.f2-1)*natSmooth((u-.38)/.47);
+    }
     tune(0,f1*colour*(zia?.throat[0]??1));tune(1,f2*colour*(zia?.throat[1]??1));tune(2,f3*colour*(zia?.throat[2]??1));tune(3,nasal&&it.vowel?(fr?252:280):255);
     const stopCentre=places[p]?.[0]??2400;
     const centre=stop?stopCentre+((p==='k'||p==='g')?((trail?.[1]??1500)-1500)*.35:0):(fric?.[0]??(frR?1330:1050));

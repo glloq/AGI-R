@@ -24,3 +24,50 @@ Les trois sont désactivés dans les phrases par défaut. Le banc permet de comp
 3. Isoler les cas R, attaques P/T/K B/D/G et semi-voyelles seulement si les contrôles montrent un défaut nouveau. Distinguer transcriptions erronées, source, filtres, jonctions et rythme.
 4. Tester sur des phrases jamais utilisées au réglage, garder le témoin, les candidats, et les rejets/inconclusifs. Ne pas prendre une mesure spectrale pour une validation de compréhension ou d'accent.
 5. Pour une intégration future, rendre un buffer mono par phrase et par préréglage, mettre en cache seulement les répliques réellement utilisées et mesurer CPU/RAM sur une machine modeste. Ne pas ajouter la chaîne au jeu avant validation.
+
+## 04 h Paris — Contraste AN/IN/ON, avant sélection
+
+`audit-nasals.mjs` compare le profil spectral des derniers 32 % environ de la voyelle
+(centrés à 79 %), à énergie normalisée, entre chaque nasale et une voyelle orale
+dans le même contexte. 12 paires, 5 voix, ×1/×2,5, son seul, mot, phrase, contrôle interne.
+Une série séparée remplace le préfixe de la phrase par « Répète », « Essaie » ou « J’ai noté ».
+Les mêmes mots sont réutilisés : ce contrôle teste le contexte inédit, pas de nouveaux mots.
+Un contraste plus grand est un indice acoustique, pas une preuve de naturel ou d’intelligibilité.
+
+| Variante | AN en phrase initiale / inédite | IN | ON | Décision |
+|---|---:|---:|---:|---|
+| Première série : pôle réduit et F2 ajusté | −2,42 % / non testé | −4,66 % / non testé | −0,50 % / non testé | AN et IN écartés pour ce critère ; ON sans gain démontré |
+| Pôle augmenté seul | +1,62 % / +1,58 % | +0,27 % / +0,27 % | +0,73 % / +0,66 % | AN à garder en repli, IN/ON pas assez stables |
+| Miroir : pôle augmenté et sens de F2 inversé | +2,81 % / +2,68 % | +1,37 % / +3,42 % | +2,75 % / +1,58 % | AN prioritaire à écouter ; IN/ON en réserve |
+
+AN miroir : `tailNas:1.14, f2:1.02`, 38/40 profils mieux séparés sur les phrases de contrôle
+(seuil ±0,2 %), 1 moins séparé. IN miroir : `1.10, .96`, 26/40 mieux et 12 moins.
+ON miroir : `1.16, 1.04`, 27/40 mieux et 12 moins. Aucun réglage hors contexte :
+durées inchangées, témoins oraux et nasales non finales identiques échantillon par échantillon.
+`AGI_R_NASAL_MODE=pole|miroir` choisit l'alternative ; `AGI_R_NASAL_HELD_OUT=1`
+choisit les préfixes de contrôle. Sortie détaillée si `AGI_R_AUDIT_FULL=1`.
+Les réglages miroir sont une expérience, pas une prescription phonétique : inspiration
+pour séparer le pôle nasal et F2, [Carignan 2014](https://www.sciencedirect.com/science/article/abs/pii/S0095447014000527).
+
+
+## 05 h Paris — Voyelles orales avant une occlusive (40/64)
+
+`node audit-orales.mjs` : 1 500 comparaisons, cinq voix, débits ×1 et ×2,5.
+`AGI_R_ORAL_HOLDOUT=1 node audit-orales.mjs` : 120 comparaisons avec de vrais
+segments « Mode neutre », « Deux portes », « Je veux partir » et « Neutre ».
+Le segment opposé est un contrefactuel phonétique, pas forcément un mot.
+L'étude [Georgeton et al. (2012)](https://aclanthology.org/F12-1.pdf#page=171)
+justifie d'examiner les formants, pas d'appliquer ces réglages tels quels à une voix.
+
+- **EU fermé avant occlusive, F1 ×0,94** : candidat (désactivé par défaut).
+  Distance médiane en phrases +9,44 % face à ŒU et +8,91 % face au schwa ;
+  en contrôle indépendant respectivement +9,11 % (10/10) et +21,85 % (9/10).
+  Le contrôle avec É écarte un rapprochement spectral sur 19/20 cas (+81,72 % médian,
+  pourcentage amplifié par la faible distance de départ). Ce n'est pas un gain de compréhension mesuré.
+- F1 ×0,90 : contraste encore plus marqué, conservé dans le script pour écoute,
+  non retenu comme candidat par prudence. Ajouter +4 % de F2 au réglage doux
+  n'améliore pas les résultats de manière régulière.
+- **U** : F2 −4 % rapproche U de I ; +4 % sépare un peu I mais dégrade un peu
+  OU. Aucun nouveau son U. Ne pas toucher I/OU par simple extrapolation.
+- Durée, voyelle orale témoin et mots sans occlusive inchangés à l'échantillon.
+  Aucun filtre par image, effet additionnel, ou fichier audio livré au jeu.

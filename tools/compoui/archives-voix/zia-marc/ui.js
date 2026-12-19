@@ -325,11 +325,12 @@ for(const item of firstContextCandidates){
  const label=document.createElement('strong');label.textContent=item.label;
  row.append(label);
  const candidate=registerSpeechVariants(Object.keys(recipes),[item]);
+ const short=item.samplePhones??item.base, shortLabel=item.samplePhones?'Syllabe':'Son seul';
  for(const [text,bank,phones] of [['Témoin',null,item.phones],['Variante',candidate,item.phones],
-  ['Son seul',null,item.base],['Son seul · variante',candidate,item.base]]){
+  [shortLabel,null,short],[shortLabel+' · variante',candidate,short]]){
   const button=document.createElement('button');button.type='button';button.textContent=text;
   button.setAttribute('aria-label',text+' : '+item.label);
-  button.onclick=()=>void speak(null,{phones,bank,label:text+' · '+(phones===item.base?item.label:item.phrase)});
+  button.onclick=()=>void speak(null,{phones,bank,label:text+' · '+(phones===short?item.label:item.phrase)});
   row.append(button);
  }
  $('variantRows').append(row);
