@@ -230,3 +230,6 @@
 .room-side .room-lift-stops { display: flex; flex-wrap: wrap; gap: 4px 10px; width: 100%; font-size: 12px; }
 .room-side .room-lift-stops label { display: inline-flex; gap: 4px; align-items: center; }
 .room-side .room-lift-fake { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px; align-items: center; width: 100%; font-size: 12px; }
+/* Lot AC-5: colour swatches of a robot flap or grille. */
+.door-picker .door-picker-tint { width: 20px; min-height: 20px; border: 1px solid #4c565b; }
+.duct-tints .duct-tint { width: 20px; height: 20px; min-height: 20px; padding: 0; border: 1px solid #4c565b; border-radius: 4px; }

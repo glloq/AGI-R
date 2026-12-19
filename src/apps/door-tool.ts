@@ -133,8 +133,10 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
       say('Cliquez plus près du milieu d’un mur.');
       return;
     }
-    const next = withStorey(whole, found.storey, result.plan);
+    const posed = withStorey(whole, found.storey, result.plan);
     const before = new Set(whole.doors.map(door => door.id));
+    // AC-5: the colour chosen for a robot flap or grille goes with it.
+    const next = pick.tint && pick.kind === 'crawl' ? { ...posed, doors: posed.doors.map(door => (before.has(door.id) || !door.look ? door : { ...door, tint: pick.tint })) } : posed;
     const added = next.doors.find(door => !before.has(door.id));
     try {
       if (!host.commitPlan(applyFloorPlan(room, next))) return;

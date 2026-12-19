@@ -66,7 +66,7 @@ describe('aspects des portes du plan (ADR 0084)', () => {
     // With a room behind: only what opens; on the outside: what stays shut too; the tool: everything.
     expect(doorLooksFor('door', false)).not.toContain('bricked');
     expect(doorLooksFor('door', true)).toContain('bricked');
-    expect(doorLooksFor('crawl', false)).toEqual([]);
+    expect(doorLooksFor('crawl', false)).toEqual(['flap', 'vent']);
     expect(doorLooksFor('crawl', true)).toEqual(['flap', 'vent', 'hatch']);
     expect(doorLooksFor('door', undefined)).toContain('bricked');
     expect(openingKindsFor(false)).toEqual(['passage', 'door', 'sliding', 'arch', 'crawl']);

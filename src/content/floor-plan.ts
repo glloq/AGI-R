@@ -362,8 +362,15 @@ const floorId = (roomId: string, index: number) => (index ? `plan-floor-${roomId
 
 /** Whether an opening has a lintel above it (an arch goes up to the ceiling). */
 const hasLintel = (plan: FloorPlan, door: PlanDoor, base = 0, top = plan.height) => door.kind !== 'arch' && base + door.height < top - 0.01;
-/** Whether an opening has a leaf that opens on a signal. */
-const hasLeaf = isLeaf;
+/**
+ * Whether an opening has a leaf that opens on a signal: a door, a sliding door, or (lot AC-5,
+ * docs/93) a low passage with a room behind shut by a robot flap or a grille (not where a duct runs through).
+ */
+const hasLeafIn = (plan: FloorPlan, segments: readonly Segment[]) => (door: PlanDoor) => isLeaf(door) || robotLeaf(plan, door, segments);
+/** A low passage of the robot shut by a leaf that opens (lot AC-5): its look a flap or a grille, a room behind. */
+export function robotLeaf(plan: FloorPlan, door: PlanDoor, segments: readonly Segment[] = planSegments(plan)) {
+  return door.kind === 'crawl' && (door.look === 'flap' || door.look === 'vent') && !leadsNowhere(plan, door, segments) && !ductThrough(plan, door, segments);
+}
 
 /** What the ducts of a plan need to know of it (floor-plan-ducts.ts does not import this module). */
 export function ductSurroundings(plan: FloorPlan, segments: readonly Segment[] = planSegments(plan)): DuctSurroundings {
@@ -659,6 +666,7 @@ function structureCount(plan: FloorPlan, segments: readonly Segment[]) {
   const openings = segments.filter(item => item.kind === 'door');
   const lintels = openings.filter(item => hasLintel(plan, item.door!, doorBase(item.door!, segments), segmentHeight(plan, item))).length;
   const climbs = doorClimbs(plan, segments).reduce((sum, climb) => sum + 1 + climb.steps.length, 0);
+  const hasLeaf = hasLeafIn(plan, segments);
   const leaves = new Set(openings.filter(item => hasLeaf(item.door!) || (item.door!.kind === 'crawl' && leadsNowhere(plan, item.door!, segments) && !ductThrough(plan, item.door!, segments))).map(item => item.door!.id)).size;
   const zones = plan.doors.filter(door => hasLeaf(door) && door.auto && !leadsNowhere(plan, door, segments)).length;
   const partitions = plan.partitions.reduce((sum, partition) => sum + partitionBoxes(plan, partition, segments).length, 0);
@@ -821,7 +829,7 @@ function wallSurface(plan: FloorPlan, position: Vec3, size: Vec3): NonNullable<E
  * A door of the plan given another kind or look (ADR 0084): a new kind takes its usual height (an
  * arch goes up to the ceiling); a look that does not fit the kind is dropped.
  */
-export function restyleDoor(plan: FloorPlan, doorId: string, pick: { readonly kind: OpeningKind; readonly look?: DoorLook | undefined; readonly motion?: DoorMotion | undefined; readonly flip?: boolean | undefined }): FloorPlan {
+export function restyleDoor(plan: FloorPlan, doorId: string, pick: { readonly kind: OpeningKind; readonly look?: DoorLook | undefined; readonly motion?: DoorMotion | undefined; readonly flip?: boolean | undefined; readonly tint?: string | undefined }): FloorPlan {
   return { ...plan, doors: plan.doors.map(door => {
     if (door.id !== doorId) return door;
     const height = pick.kind === door.kind ? door.height : pick.kind === 'arch' ? plan.height : Math.min(OPENING_DEFAULTS[pick.kind].height, round(plan.height - 0.2));
@@ -830,7 +838,10 @@ export function restyleDoor(plan: FloorPlan, doorId: string, pick: { readonly ki
     const flip = pick.flip ?? door.flip;
     const next: typeof door = { ...door, kind: pick.kind, height, look: pick.look, motion, flip: flip || undefined };
     if (!pick.look || !DOOR_LOOK_SPECS[pick.look].kinds.includes(pick.kind)) delete next.look;
-    if (!motion || !doorMotionsFor(next.look).includes(motion) || pick.kind === 'crawl' || pick.kind === 'passage' || pick.kind === 'arch') delete next.motion;
+    if (pick.tint !== undefined) next.tint = pick.tint || undefined;
+    if (!next.tint) delete next.tint;
+    // AC-5: a low passage keeps a motion only with a robot flap or a grille.
+    if (!motion || !doorMotionsFor(next.look).includes(motion) || (pick.kind === 'crawl' && !next.look) || pick.kind === 'passage' || pick.kind === 'arch') delete next.motion;
     if (!next.flip) delete next.flip;
     return next;
   }) };
@@ -1020,11 +1031,12 @@ function storeyFloorEntities(plan: FloorPlan, roofHoles: Readonly<Record<string,
       id: `plan-door-${door.id}`, label: `${look.label} condamnée · ${room?.label ?? '?'}`, structure: 'door', solid: true,
       position: first.axis === 'x' ? [middle, round(doorBase(door, segments) + door.height / 2), first.line] : [first.line, round(doorBase(door, segments) + door.height / 2), middle],
       size: first.axis === 'x' ? [to - from, door.height, thickness] : [thickness, door.height, to - from],
-      ...looked(look.model, first), color: kitColors[look.model] ?? '#d8822e',
+      ...looked(look.model, first), color: door.tint ?? kitColors[look.model] ?? '#d8822e',
     } as Entity);
   }
   // Door leaves: one per door, closed in the opening. A door rises (into the lintel and the
   // ceiling); a sliding door slides along the wall. Both open while their signal is on.
+  const hasLeaf = hasLeafIn(plan, segments);
   for (const door of plan.doors.filter(hasLeaf)) {
     const pieces = segments.filter(item => item.door === door);
     if (!pieces.length) continue;
@@ -1041,7 +1053,8 @@ function storeyFloorEntities(plan: FloorPlan, roofHoles: Readonly<Record<string,
     const id = doorLook(door, nowhere);
     const look = id ? DOOR_LOOK_SPECS[id] : undefined;
     // A kit look: its model, turned to the room, in its own colour; else a plain panel.
-    const drawn = look ? { ...looked(look.model, first), color: kitColors[look.model] ?? '#7f8f99' } : { color: '#7f8f99' };
+    // AC-5: a leaf may carry its own colour (`tint`), the robot flaps above all.
+    const drawn = look ? { ...looked(look.model, first), color: door.tint ?? kitColors[look.model] ?? '#7f8f99' } : { color: door.tint ?? '#7f8f99' };
     const named = look ? ` ${look.label.toLowerCase()}` : '';
     if (nowhere) {
       // Leads nowhere: a shut leaf, no mechanism (nothing opens it, nothing wires to it).
@@ -1052,7 +1065,7 @@ function storeyFloorEntities(plan: FloorPlan, roofHoles: Readonly<Record<string,
       } as Entity);
       continue;
     }
-    const label = `Porte${named} · ${first.before?.label ?? '?'} / ${first.after?.label ?? '?'}`;
+    const label = `${door.kind === 'crawl' ? look?.label ?? 'Trappe' : `Porte${named}`} · ${first.before?.label ?? '?'} / ${first.after?.label ?? '?'}`;
     entities.push(...doorLeaves(door, doorMotion(door, id), first, { position, size, travel }).map((leaf, index) => ({
       id: index ? `plan-leaf-${door.id}` : `plan-door-${door.id}`, label: index ? `${label} (2e vantail)` : label, structure: 'door', solid: true,
       position: leaf.position, size: leaf.size, ...drawn, mechanism: leaf.mechanism,
@@ -1326,6 +1339,7 @@ export function floorPlanLinks(input: FloorPlanInput): { from: string; to: strin
   // Closets under stairs (greg 2026-12-11, answer 284): each low door obeys its approach volume.
   if (storeyCount(plan) > 1) return [...Array.from({ length: storeyCount(plan) }, (_, storey) => floorPlanLinks({ ...storeyPlan(plan, storey), stairs: [] })).flat(), ...closetLinks(plan)];
   const segments = planSegments(plan);
+  const hasLeaf = hasLeafIn(plan, segments);
   const doors = plan.doors.filter(door => hasLeaf(door) && door.auto && doorPlacement(plan, door) && !leadsNowhere(plan, door, segments))
     .map(door => ({ from: `plan-zone-${door.id}`, to: `plan-door-${door.id}` }));
   // AC-1: the second leaf of a double door follows the first (its zone, a wire or a reaction).

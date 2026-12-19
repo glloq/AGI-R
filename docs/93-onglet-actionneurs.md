@@ -1,7 +1,7 @@
 # L'onglet « Actionneurs » et les portes (lots AC)
 
-Date : 2026-12-13. Statut : AC-1 à AC-4 et AC-3b livrés (docs/status/2026-12-13-ac-1.md, docs/status/2026-12-13-ac-3-ac-4.md,
-docs/status/2026-12-14-ac-3b.md). Reste : AC-5 à AC-12 (§ 5 : où reprendre).
+Date : 2026-12-13. Statut : AC-1 à AC-4, AC-3b, AC-5 et AC-8 livrés (docs/status/2026-12-13-ac-1.md, docs/status/2026-12-13-ac-3-ac-4.md,
+docs/status/2026-12-14-ac-3b.md, docs/status/2026-12-19-ac-5-ac-8.md). Reste : AC-6, AC-7, AC-9 à AC-12 (§ 5 : où reprendre).
 
 Demande de greg (2026-12-13, 19 h 13) : la famille « Énigmes » des Outils ne lui plaît pas. Ce
 sont surtout des **actionneurs** spécifiques déjà câblés (code, boutons dans l'ordre, caisse à
@@ -146,8 +146,11 @@ Fait et sur main :
   opposé au robot (inverser `swing.toward` selon le côté), le garder ouvert tant que le robot est dans la zone
   du battant, puis le refermer (même durée que `seconds`). S'inspirer de `pushPivot` (caisses) pour le contact.
   Option « verrouillée » = entrée booléenne déjà présente sur les portes.
-- **AC-5 accès robot** : passages bas et bouts de conduit (ouvert, grille, trappe coulissante colorée).
-- **AC-8** formes de boutons, **AC-10** ouvrants à gonds (réutiliser `swing`), **AC-9** objets ronds,
+- ~~AC-5~~ et ~~AC-8~~ : faits le 2026-12-19 (docs/status/2026-12-19-ac-5-ac-8.md). Passage bas : `look` flap/vent
+  avec une pièce derrière = vantail (`robotLeaf`, `src/content/floor-plan.ts`), `motion` up/down/slide + `flip`, `tint`.
+  Bout de conduit : `hatchStyle` (`look`, `slide`, `tint`) dans `src/content/floor-plan-ducts.ts`. Boutons : lot 30 du kit
+  (`src/rendering/kit/assets-decor-30.ts`).
+- **AC-10** ouvrants à gonds (réutiliser `swing`), **AC-9** objets ronds,
   **AC-7** portes spéciales, **AC-11** variables, **AC-12** mains (spec de greg, réponse 749).
 - Poids du jeu : ~459 ko pour une cible de 450 (greg) : réutiliser le code des portes (`swing`, `doorLeaves`)
   plutôt que d'en ajouter ; le code du Lab reste dans `src/apps`.
