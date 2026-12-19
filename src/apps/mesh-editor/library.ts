@@ -12,6 +12,7 @@ import type { PickedImage } from './picture-picker';
 import { panelFor } from '../../content/mesh-asset-pictures';
 import { movingSections } from '../../content/moving-catalog';
 import { prefabLibrary } from '../../content/prefabs';
+import { dressings } from '../../content/dressed-prefabs';
 import { assetKind } from './kind';
 import type { MeshAsset } from '../../content/mesh-asset';
 
@@ -207,7 +208,8 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
   /** An animated assembly of the catalogue: opens as a new mechanism, in a tab of its own (lot MA-1). */
   function assemblyItem(key: string) {
     const label = prefabLibrary[key]!.label;
-    return item(label, () => { remember(`assembly:${key}`); actions.assembly(key); }, `${label} : un nouveau mécanisme, ses pièces éditables, ce qui bouge en pièce mobile (onglet à part)`, { meshAssembly: key });
+    const hint = key in dressings ? 'un nouvel assemblage, le meuble et chaque objet posé dessus éditables (onglet à part)' : 'un nouveau mécanisme, ses pièces éditables, ce qui bouge en pièce mobile (onglet à part)';
+    return item(label, () => { remember(`assembly:${key}`); actions.assembly(key); }, `${label} : ${hint}`, { meshAssembly: key });
   }
 
   /** Lot AR-2: the articulated workshop arm, a new mechanism whose joints show how « liaisons » work. */
@@ -227,6 +229,7 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
       ...(Object.keys(primitives) as PrimitiveId[]).map(id => ({ key: `shape:${id}`, label: primitives[id].label, where: familyLabel[primitives[id].family], source: 'shapes' as const, kind: 'object' as const, make: () => primitiveItem(id) })),
       ...(['text', 'image'] as const).map(panel => ({ key: `panel:${panel}`, label: panel === 'text' ? 'Panneau texte' : 'Panneau image', where: 'Panneaux forme affiche écriteau étiquette', source: 'shapes' as const, kind: 'object' as const, make: () => panelItem(panel) })),
       ...kitAssetIds.map(id => ({ key: `kit:${id}`, label: kitAssets[id].label, where: `${kitGroupOf(id)} ${kitAssets[id].category} kit`, source: 'kit' as const, kind: 'object' as const, make: () => kitItem(id, true) })),
+      ...Object.keys(dressings).map(key => ({ key: `assembly:${key}`, label: prefabLibrary[key]!.label, where: 'Mobilier garni assemblage d’objets fixes meuble kit', source: 'kit' as const, kind: 'assembly' as const, make: () => assemblyItem(key) })),
       ...animatedAssemblies().map(key => ({ key: `assembly:${key}`, label: prefabLibrary[key]!.label, where: 'Assemblages animés mécanisme porte kit', source: 'kit' as const, kind: 'animated' as const, make: () => assemblyItem(key) })),
       { key: 'rigged:robot-arm', label: 'Bras robotisé articulé', where: 'Assemblages animés mécanisme bras robot articulé liaison kit', source: 'kit' as const, kind: 'animated' as const, make: () => riggedArmItem() },
       ...library.list.map(record => ({ key: `mine:${record.id}`, label: record.asset.label, where: 'Mes créations', source: 'mine' as const, kind: kindOf(record.asset), make: () => mineRow(record) })),
@@ -267,8 +270,8 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
     for (const chip of chips.querySelectorAll<HTMLElement>('[data-mesh-filter]')) chip.setAttribute('aria-pressed', String(chip.dataset.meshFilter === filter));
     for (const tab of kindTabs.querySelectorAll<HTMLElement>('[data-mesh-type]')) tab.setAttribute('aria-selected', String(tab.dataset.meshType === kind));
     element.dataset.meshLibraryType = kind;
-    // Sources that hold something of this kind (Assemblages: « Mes créations » only).
-    const sources: Record<Kind, readonly Filter[]> = { object: ['shapes', 'kit', 'mine', 'models'], assembly: ['mine'], animated: ['kit', 'mine'] };
+    // Sources that hold something of this kind (Assemblages: the kit's dressed furniture and « Mes créations »).
+    const sources: Record<Kind, readonly Filter[]> = { object: ['shapes', 'kit', 'mine', 'models'], assembly: ['kit', 'mine'], animated: ['kit', 'mine'] };
     for (const chip of chips.querySelectorAll<HTMLElement>('[data-mesh-filter]')) chip.hidden = chip.dataset.meshFilter !== 'all' && !sources[kind].includes(chip.dataset.meshFilter as Filter);
     if (filter !== 'all' && !sources[kind].includes(filter)) filter = 'all';
     const query = search.value.trim();
@@ -319,9 +322,13 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
       const assemblies = animatedAssemblies();
       parts.push(section('assemblies', 'Assemblages animés du kit', [riggedArmItem(), ...assemblies.map(assemblyItem)]));
     }
+    if (kind === 'assembly' && shows('kit')) {
+      // Lot HABILLAGE-1: the kit's bare furniture with its objects, opened as an editable assembly.
+      parts.push(section('dressed', 'Mobilier garni du kit', Object.keys(dressings).map(assemblyItem)));
+    }
     if (shows('mine')) parts.push(section('mine', 'Mes créations', mine.map(mineRow)));
     if (kind === 'object' && shows('models')) parts.push(section('models', 'Modèles importés', models.map(modelItem)));
-    if (kind === 'assembly' && !mine.length) {
+    if (kind === 'assembly' && !mine.length && filter === 'mine') {
       parts.push(h('p', { className: 'mesh-empty', textContent: 'Aucun assemblage enregistré. Pour en faire un : ajoutez plusieurs pièces (onglet « Objets ») dans un asset, puis « Enregistrer ».' }));
     }
     sections.replaceChildren(...parts);

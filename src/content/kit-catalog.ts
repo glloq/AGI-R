@@ -442,8 +442,8 @@ const kitAssetLabels = {
   // Lot 18 : quartiers du personnel, dortoir et buanderie (docs/38).
   'bunk-bed': { label: 'Lit superposé', size: [2, 1.75, 1], category: 'décor' },
   wardrobe: { label: 'Armoire penderie', size: [1, 2, 0.6], category: 'décor' },
-  nightstand: { label: 'Table de chevet', size: [0.45, 0.6, 0.4], category: 'décor' },
-  dresser: { label: 'Commode', size: [1, 0.85, 0.5], category: 'décor' },
+  nightstand: { label: 'Table de chevet', size: [0.45, 0.42, 0.4], category: 'décor' },
+  dresser: { label: 'Commode', size: [1, 0.72, 0.5], category: 'décor' },
   footlocker: { label: 'Cantine de pied de lit', size: [0.8, 0.42, 0.45], category: 'décor' },
   'shoe-rack': { label: 'Meuble à chaussures', size: [0.8, 0.55, 0.3], category: 'décor' },
   'laundry-hamper': { label: 'Panier à linge', size: [0.45, 0.6, 0.35], category: 'décor' },

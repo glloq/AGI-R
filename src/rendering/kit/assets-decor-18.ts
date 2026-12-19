@@ -1,7 +1,7 @@
 import type { KitAssetId } from '../../content/asset-kit';
 import { mix, rgb, type Mesher, type RGB, type Vec3 } from './mesher';
 import {
-  black, caster, darkSteel, digit, fitted, glass, paper, rod, shades, skin, steel, white, wood,
+  black, caster, darkSteel, digit, fitted, paper, rod, shades, skin, steel, white, wood,
   type Builder,
 } from './parts';
 
@@ -113,60 +113,46 @@ const wardrobe: Builder = ({ body }, { size, color }) => {
   textLines(body, -0.245 * w, y0 + 0.585 * h, zf + 2 * skin, 0.09 * w, 0.03 * h, 2, ink);
 };
 
-/** Bedside table: legs, drawer with knob, open niche with books, reading lamp, a book and a glass of water on top. */
+/** Bedside table: legs, drawer with knob, open niche with books (lot HABILLAGE-1: lamp, book and glass on top are `dressed-nightstand`). */
 const nightstand: Builder = ({ body }, { size, color }) => {
   const [w, h, d] = size;
   const c = shades(color);
   const put = fitted(size);
   const y0 = -h / 2;
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(body, mirrored(sx, 0.42, 0.5), [0, 0.1], sz > 0 ? [0.37, 0.45] : [-0.5, -0.42], c.dark);
-  put(body, [-0.5, 0.5], [0.1, 0.66], [-0.5, 0.45], c.base);
-  put(body, [-0.5, 0.5], [0.66, 0.7], [-0.5, 0.5], c.dark);
+  const k = 1 / 0.7;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(body, mirrored(sx, 0.42, 0.5), [0, 0.1 * k], sz > 0 ? [0.37, 0.45] : [-0.5, -0.42], c.dark);
+  put(body, [-0.5, 0.5], [0.1 * k, 0.66 * k], [-0.5, 0.45], c.base);
+  put(body, [-0.5, 0.5], [0.66 * k, 1], [-0.5, 0.5], c.dark);
   const zf = 0.45 * d + skin;
-  body.face([0, y0 + 0.555 * h, zf], [0.9 * w, 0.15 * h, 0], 2, 1, c.light);
-  body.prism([0, y0 + 0.555 * h, 0], 2, zf, zf + Math.min(0.02, 0.03 * d), Math.min(0.012, 0.03 * w, 0.02 * h), 6, steel);
-  body.face([0, y0 + 0.29 * h, zf], [0.88 * w, 0.3 * h, 0], 2, 1, rgb('#3b2a1c'));
+  body.face([0, y0 + 0.555 * k * h, zf], [0.9 * w, 0.15 * k * h, 0], 2, 1, c.light);
+  body.prism([0, y0 + 0.555 * k * h, 0], 2, zf, zf + Math.min(0.02, 0.03 * d), Math.min(0.012, 0.03 * w, 0.02 * h), 6, steel);
+  body.face([0, y0 + 0.29 * k * h, zf], [0.88 * w, 0.3 * k * h, 0], 2, 1, rgb('#3b2a1c'));
   [[-0.32, 0.22, denim], [-0.24, 0.25, red], [-0.16, 0.2, towelYellow], [-0.08, 0.24, white]].forEach(([x, hh, col]) =>
-    body.face([(x as number) * w, y0 + (0.15 + (hh as number) / 2) * h, zf + skin], [0.07 * w, (hh as number) * h, 0], 2, 1, col as RGB));
-  const top = y0 + 0.7 * h;
-  const lr = Math.min(0.05, 0.12 * w, 0.12 * d);
-  body.prism([-0.25 * w, 0, -0.1 * d], 1, top, top + 0.03 * h, lr, 8, darkSteel);
-  const half = Math.min(0.006, 0.015 * w, 0.015 * d);
-  rod(body, [-0.25 * w, top + 0.03 * h, -0.1 * d], [-0.25 * w, top + 0.18 * h, -0.1 * d], half, darkSteel);
-  const sw = Math.min(0.16, 0.4 * w, 0.5 * d);
-  body.frustum([-0.25 * w, top + 0.22 * h, -0.1 * d], [sw, 0.1 * h, sw], [0.6 * sw, 0.6 * sw], paper);
-  put(body, [0.0, 0.42], [0.7, 0.74], [-0.35, 0.15], navy);
-  body.face([0.21 * w, y0 + 0.74 * h + skin, -0.1 * d], [0.3 * w, 0, 0.4 * d], 1, 1, rgb('#3e5d82'));
-  const gr = Math.min(0.03, 0.08 * w, 0.08 * d);
-  body.prism([0.3 * w, 0, 0.32 * d], 1, top, top + 0.14 * h, gr, 8, glass);
-  body.disc([0.3 * w, top + 0.09 * h, 0.32 * d], 1, 0.9 * gr, 8, rgb('#8cc4dc'), 1);
+    body.face([(x as number) * w, y0 + (0.15 + (hh as number) / 2) * k * h, zf + skin], [0.07 * w, (hh as number) * k * h, 0], 2, 1, col as RGB));
 };
 
-/** Chest of drawers: plinth, six drawers with knobs, the top right one pulled out with folded clothes, framed photo on top. */
+/** Chest of drawers: plinth, six drawers with knobs, the top right one pulled out with folded clothes (lot HABILLAGE-1: what stands on top is `dressed-dresser`). */
 const dresser: Builder = ({ body }, { size, color }) => {
   const [w, h, d] = size;
   const c = shades(color);
   const put = fitted(size);
   const y0 = -h / 2;
-  put(body, [-0.48, 0.48], [0, 0.04], [-0.48, 0.28], c.dark);
-  put(body, [-0.5, 0.5], [0.04, 0.82], [-0.5, 0.3], c.base);
-  put(body, [-0.5, 0.5], [0.82, 0.85], [-0.5, 0.33], c.dark);
+  const k = 1 / 0.85;
+  put(body, [-0.48, 0.48], [0, 0.04 * k], [-0.48, 0.28], c.dark);
+  put(body, [-0.5, 0.5], [0.04 * k, 0.82 * k], [-0.5, 0.3], c.base);
+  put(body, [-0.5, 0.5], [0.82 * k, 1], [-0.5, 0.33], c.dark);
   const zf = 0.3 * d + skin;
   const kr = Math.min(0.012, 0.02 * w, 0.03 * h);
   for (const [row, y] of [0.17, 0.43, 0.69].entries()) for (const s of [-1, 1]) {
     if (row === 2 && s > 0) continue;
-    body.face([s * 0.25 * w, y0 + y * h, zf], [0.47 * w, 0.24 * h, 0], 2, 1, c.light);
-    body.prism([s * 0.25 * w, y0 + y * h, 0], 2, zf, zf + Math.min(0.02, 0.05 * d), kr, 6, darkSteel);
+    body.face([s * 0.25 * w, y0 + y * k * h, zf], [0.47 * w, 0.24 * k * h, 0], 2, 1, c.light);
+    body.prism([s * 0.25 * w, y0 + y * k * h, 0], 2, zf, zf + Math.min(0.02, 0.05 * d), kr, 6, darkSteel);
   }
-  body.face([0.25 * w, y0 + 0.69 * h, zf], [0.47 * w, 0.24 * h, 0], 2, 1, rgb('#2a1f15'));
-  put(body, [0.03, 0.47], [0.58, 0.76], [0.1, 0.47], c.base);
-  put(body, [0.025, 0.475], [0.57, 0.81], [0.47, 0.5], c.light);
-  put(body, [0.06, 0.24], [0.76, 0.79], [0.14, 0.44], denim);
-  put(body, [0.26, 0.44], [0.76, 0.785], [0.14, 0.44], rgb('#9a9fa3'));
-  put(body, [-0.4, -0.16], [0.85, 0.99], [-0.25, -0.2], darkSteel);
-  body.face([-0.28 * w, y0 + 0.92 * h, -0.2 * d + skin], [0.18 * w, 0.1 * h, 0], 2, 1, rgb('#9cc7d9'));
-  body.face([-0.28 * w, y0 + 0.9 * h, -0.2 * d + 2 * skin], [0.1 * w, 0.05 * h, 0], 2, 1, rgb('#5b7a3c'));
-  put(body, [0.1, 0.34], [0.85, 0.9], [-0.3, 0.2], white);
+  body.face([0.25 * w, y0 + 0.69 * k * h, zf], [0.47 * w, 0.24 * k * h, 0], 2, 1, rgb('#2a1f15'));
+  put(body, [0.03, 0.47], [0.58 * k, 0.76 * k], [0.1, 0.47], c.base);
+  put(body, [0.025, 0.475], [0.57 * k, 0.81 * k], [0.47, 0.5], c.light);
+  put(body, [0.06, 0.24], [0.76 * k, 0.79 * k], [0.14, 0.44], denim);
+  put(body, [0.26, 0.44], [0.76 * k, 0.785 * k], [0.14, 0.44], rgb('#9a9fa3'));
 };
 
 /** Footlocker: olive trunk on runners, lid, metal corners, two straps, latch, end handles, name plate. */
