@@ -12,6 +12,8 @@ test('onglet ZIA, Dialogues : créer un dialogue, ajouter une question, relier, 
   await openTestRoom(page, { ...fixture, title: 'Dialogues' }, { atelier: 'terminaux' });
   await page.locator('[data-term-tab="ia-dialogues"]').click();
   await expect(page.locator('[data-dlg-add]')).toBeVisible({ timeout: 20_000 });
+  // ZIA-FIN: nothing open, the right column sums up the level's dialogues instead of staying empty.
+  await expect(page.locator('[data-dlg-level] h3')).toHaveText(/^Dialogues du niveau/);
   await page.locator('[data-dlg-new-who]').selectOption('gris');
   await page.locator('[data-dlg-add]').click();
   const graph = page.locator('[data-dlg-graph]');

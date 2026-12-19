@@ -17,8 +17,8 @@ test('onglet ZIA : la voix de Roux se règle, s’essaie et revient à sa base',
   await expect(bar).toBeVisible({ timeout: 20_000 });
   await bar.locator('[data-cast-who="roux"]').click();
   const panel = bar.locator('[data-voice-panel]');
-  await panel.locator('summary').click();
-  await expect(panel.locator('summary')).toHaveText('Voix de Roux');
+  await panel.locator(':scope > summary').click();
+  await expect(panel.locator(':scope > summary')).toHaveText('Voix de Roux');
   await expect(panel.locator('[data-voice-base]')).toHaveValue('smiley');
   // Ses curseurs partent de sa base (débit ×3,35 de la voix claire).
   await expect(panel.locator('[data-voice-knob="rate"]')).toHaveValue('3.35');
@@ -27,7 +27,7 @@ test('onglet ZIA : la voix de Roux se règle, s’essaie et revient à sa base',
   await panel.locator('[data-voice-knob="melody"]').dispatchEvent('change');
   // Une autre IA puis Roux : ses réglages restent.
   await bar.locator('[data-cast-who="zia"]').click();
-  await expect(panel.locator('summary')).toHaveText('Voix de ZIA');
+  await expect(panel.locator(':scope > summary')).toHaveText('Voix de ZIA');
   await expect(panel.locator('[data-voice-base]')).toHaveValue('zia');
   await bar.locator('[data-cast-who="roux"]').click();
   await expect(panel.locator('[data-voice-base]')).toHaveValue('ronds');
@@ -59,4 +59,27 @@ test('en jeu : ZIA dit son message, une IA muette reste écrite', async ({ page 
   await expect(page.locator('[data-zia-notify]')).toContainText('Moi je parle.', { timeout: 15_000 });
   // Gris est muette : le message suivant dit est celui de Bleu.
   await expect(view).toHaveAttribute('data-zia-spoken', '2:bleu', { timeout: 15_000 });
+});
+
+test('onglet ZIA : un mot deviné de la phrase d’essai passe dans la prononciation du niveau (VOIX-2)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, { ...await veilleuse(), title: 'Lexique' }, { atelier: 'terminaux' });
+  const bar = page.locator('[data-cast-bar]');
+  await expect(bar).toBeVisible({ timeout: 20_000 });
+  const panel = bar.locator('[data-voice-panel]');
+  await panel.locator(':scope > summary').first().click();
+  await panel.locator('[data-voice-sample]').fill('Bonjour Zorglub, touche C.');
+  const lexicon = panel.locator('[data-voice-lexicon]');
+  await lexicon.locator('summary').click();
+  await lexicon.locator('[data-voice-guessed] button', { hasText: 'zorglub' }).click();
+  await expect(lexicon.locator('[data-lexicon-word]')).toHaveValue('zorglub');
+  await lexicon.locator('[data-lexicon-say]').fill('zorglube');
+  await lexicon.locator('[data-lexicon-add]').click();
+  await expect(lexicon.locator('[data-lexicon-entry="zorglub"]')).toBeVisible();
+  await expect(lexicon.locator('summary')).toHaveText('Prononciation du niveau (1)');
+  await expect(lexicon.locator('[data-voice-guessed] button', { hasText: 'zorglub' })).toHaveCount(0);
+  await panel.locator('[data-voice-mood]').selectOption('sleepy');
+  await panel.locator('[data-voice-listen]').click();
+  await expect(panel).toHaveAttribute('data-voice-played', '1');
+  await page.screenshot({ path: test.info().outputPath('voix-lexique.png') });
 });

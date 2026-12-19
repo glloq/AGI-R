@@ -1727,3 +1727,12 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .view-cube-axis[data-view-axis="z"]::before { transform: rotateY(90deg); }
 /* Renaming in the tree (right click, CONSTRUIRE-3). */
 .scene-tree-rename { width: 100%; min-width: 0; font: inherit; padding: 0 3px; }
+/* Note 20: the plan of a level being edited is looked at only; it changes in Outils › Pièces. */
+.floor-plan[data-plan-read-only] .floor-plan-group:not(:first-child),
+.floor-plan[data-plan-read-only] [data-plan-undo],
+.floor-plan[data-plan-read-only] [data-plan-redo],
+.floor-plan[data-plan-read-only] [data-plan-panel],
+.floor-plan[data-plan-read-only] [data-plan-create],
+.floor-plan[data-plan-read-only] [data-plan-tool-panel] { display: none; }
+.floor-plan-read-only { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--muted, #9fb0ba); }
+.floor-plan-read-only[hidden] { display: none; }

@@ -1,11 +1,10 @@
-import { withoutOldShell } from '../content/plan-from-shell';
 import { mountCatalog } from './studio-catalog';
 import { mountToolsTab } from './tools-tab';
 import { mountStudioTools } from './studio-tools';
 import { mountObjectPanel } from './object-panel';
 import { mountMeshPanel } from './mesh-panel';
 import { mountFloorPlan } from './floor-plan-dialog';
-import { applyFloorPlan, floorPlanRoom } from '../content/floor-plan';
+import { floorPlanRoom } from '../content/floor-plan';
 import { mountSceneTree } from './scene-tree';
 import { inferParents } from '../content/hierarchy';
 import { mountLightingPanel, type LightPart } from './lighting-panel';
@@ -419,19 +418,6 @@ export function mountLabEditing(lab: LabEditingHost) {
       lab.authored({ id: room.id, guide: `${room.title} : salle construite depuis le plan d’étage.` });
       await edit(room);
     },
-    apply: plan => {
-      const room = editor.document;
-      if (!room) return false;
-      try {
-        // A room without plan loses its old shell: the plan's walls take their place (lot BUGS-1).
-        const done = editor.commitPlan(applyFloorPlan(withoutOldShell(room), plan));
-        if (done) editor.report('Structure reconstruite depuis le plan d’étage (Ctrl+Z pour revenir).');
-        return done;
-      } catch (error) {
-        editor.report(describeError(error));
-        return false;
-      }
-    },
     // The ambient light of the level, as the tree's « Lumière globale » opens it (réponse 178).
     openAmbience: () => { if (editor.editing) void openLevel('ambience', 'ambient'); },
     // « Éditer en 3D » on a duct's card (lot CD-2, réponse 387): Outils › Conduits, the duct chosen.
@@ -440,6 +426,13 @@ export function mountLabEditing(lab: LabEditingHost) {
       host.querySelector<HTMLButtonElement>('[data-left-tab="tools"]')?.click();
       toolsTab.showPanel();
       editor.openDuct(id);
+    },
+    // Note 20: the plan of a level is changed in the 3D view, in Outils › Architecture › Pièces.
+    openRoomsTool: () => {
+      if (!editor.editing) return;
+      host.querySelector<HTMLButtonElement>('[data-left-tab="tools"]')?.click();
+      host.querySelector<HTMLButtonElement>('[data-left-tools] [data-tool-family="architecture"]')?.click();
+      host.querySelector<HTMLButtonElement>('[data-left-tools] [data-tool-tile="rooms"]')?.click();
     },
   });
   // « Nouvelle scène » compacte (lot CONSTRUIRE-2, notes 77-78) : un style de départ en un clic,

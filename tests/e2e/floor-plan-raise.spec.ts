@@ -32,6 +32,8 @@ test('plan : une pièce au sol surélevé, ses marches et son seuil ; l’inspec
   await expect(page.locator('[data-plan-element="room:estrade"] [data-plan-room-raise="estrade"]')).toHaveValue('0.5');
   // In the plan: the control room back on the ground, its stairs and sill go.
   await page.locator(hooks.open.plan).click();
+  // Note 20: the plan of an open level is looked at only; « Nouveau niveau depuis ce plan » edits it.
+  await page.locator('[data-plan-fork]').click();
   const dialog = page.locator(hooks.dialog.plan);
   const plan = dialog.locator('canvas[data-plan-canvas]');
   await expect(plan).toHaveAttribute('data-plan-rooms', '3');
@@ -45,7 +47,7 @@ test('plan : une pièce au sol surélevé, ses marches et son seuil ; l’inspec
   if (process.env.AGI_R_SAVE_PHOTOS) await dialog.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/raised-plan.png` });
   await raise.selectOption('0');
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
-  await dialog.getByRole('button', { name: 'Appliquer à la salle en cours' }).click();
+  await dialog.getByRole('button', { name: 'Créer la salle' }).click();
   await expect(dialog).toBeHidden();
   const room = await downloadRoom(page);
   const rooms = room.floorPlan.rooms as { id: string; raise?: number }[];
