@@ -131,3 +131,6 @@ manuels et les phrases d'exemple restent intacts. Le banc reste à 46/64.
 « Écoute à l’aveugle » compare des répliques inédites de jeu à niveau et débit
 comparables, sans toucher la lecture normale. La sélection est détaillée dans
 `VARIANTES.md` et vérifiée par `audit-ecoute.mjs`.
+
+Budget et plan du pilote : [INTEGRATION-ZIA.md](INTEGRATION-ZIA.md).
+Rejouer les mesures avec `audit-budget-voix.mjs` après construction du banc.
