@@ -23,6 +23,9 @@ import { NO_OUTLINE, OUTLINE_WHOLE, inkedFoot, outlinedEntity } from '../outline
 import { patchTones } from '../bd-tones';
 import { FOOT, FOOT_ITEMS, footOf, patchFeet, rimCuts, rimOf, setFoot, splitBands, type ShellBox } from '../ink-feet';
 
+/** Kit models whose light part is a lever drawn up, turned down while on (lot AC-8). */
+const FLIPPED_WHEN_ON = new Set<string>(['toggle-switch']);
+
 /** Mechanisms whose state is a functional clue: their indicator must light up when active. */
 export const emissiveMechanisms: ReadonlySet<string> = new Set(
   Object.entries(mechanismTraits).flatMap(([type, traits]) => traits.showsState ? [type] : []),
@@ -382,7 +385,12 @@ export class KitLibrary {
       light.castShadow = cast && parts.whole;
       light.receiveShadow = receivesShadow(entity);
       group.add(light);
-      indicator = on => { light.material = on ? active : inactive; };
+      // A toggle's bat is its light part, drawn up: on, it is mirrored down (lot AC-8, no rebuild).
+      const flips = FLIPPED_WHEN_ON.has(kitAssetFor(entity));
+      indicator = on => {
+        light.material = on ? active : inactive;
+        if (flips) light.scale.y = on ? -1 : 1;
+      };
     }
     group.rotation.y = visualQuarterTurns(entity) * Math.PI / 2;
     // A prop lying on a side: Rz·Rx·Ry, i.e. Euler order ZXY.

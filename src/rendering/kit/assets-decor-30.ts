@@ -23,7 +23,7 @@ const shapedButton = (sides: number, phase: number, scale = 1): Builder => ({ bo
   body.face([0, -h / 2 + 0.06 * h, -0.1 * d + skin], [0.4 * w, 0.05 * h, 0], 2, 1, ink);
 };
 
-/** Toggle switch: a dark plate, a round boss and a steel bat leaning up; the tip is the `light` part. */
+/** Toggle switch: a dark plate, a round boss and a bat leaning up while off, down while on. */
 const toggleSwitch: Builder = ({ body, light: lamp }, { size, color }) => {
   const [w, h, d] = size;
   const c = shades(color);
@@ -36,7 +36,8 @@ const toggleSwitch: Builder = ({ body, light: lamp }, { size, color }) => {
   const tilt = 0.45;
   const [cs, sn] = [Math.cos(tilt), Math.sin(tilt)];
   const reach = Math.min(0.5 * d, 0.3 * h);
-  body.orientedBox([0, sn * reach / 2, -0.05 * d + cs * reach / 2], [[1, 0, 0], [0, cs, -sn], [0, sn, cs]], [0.05 * s, 0.05 * s, reach / 2], steel);
+  // The bat and its tip are the `light` part: lit while on, and turned upside down (scene.ts, `FLIPPED_WHEN_ON`).
+  lamp.orientedBox([0, sn * reach / 2, -0.05 * d + cs * reach / 2], [[1, 0, 0], [0, cs, -sn], [0, sn, cs]], [0.05 * s, 0.05 * s, reach / 2], c.base);
   lamp.prism([0, sn * reach, -0.05 * d + cs * reach - 0.05 * s], 2, 0, 0.1 * s, 0.09 * s, 6, c.light);
 };
 

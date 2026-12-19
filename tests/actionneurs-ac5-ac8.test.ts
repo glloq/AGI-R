@@ -98,3 +98,23 @@ describe('AC-8 : boutons en formes et interrupteurs', () => {
     }
   });
 });
+
+describe('AC-8 : le levier de l’interrupteur à bascule bascule', () => {
+  it('le levier est la partie témoin, dessinée vers le haut : allumée, la vue la retourne vers le bas', async () => {
+    await loadKitAssets(['toggle-switch']);
+    const { light } = buildKitAsset('toggle-switch', { size: [0.08, 0.12, 0.07], color: '#c0392b' });
+    const ys = light.positions.filter((_, index) => index % 3 === 1);
+    expect(light.triangles).toBeGreaterThan(10);
+    expect(Math.max(...ys)).toBeGreaterThan(0.02);
+    expect(Math.min(...ys)).toBeGreaterThan(-0.01);
+    const { KitLibrary } = await import('../src/rendering/kit/scene');
+    const kit = new KitLibrary();
+    const made = kit.instantiate({ id: 'bascule', label: 'Bascule', position: [0, 1, 0], size: [0.08, 0.12, 0.07], color: '#c0392b', model: 'toggle-switch', mechanism: { type: 'switch', initial: false } } as never);
+    const bat = made.object.children.find(child => child.userData.agirIndicator)!;
+    made.indicator!(true);
+    expect(bat.scale.y).toBe(-1);
+    made.indicator!(false);
+    expect(bat.scale.y).toBe(1);
+    kit.dispose();
+  });
+});
