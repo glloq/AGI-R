@@ -41,7 +41,7 @@ describe('SONS-6: servos of R-01', () => {
 
 describe('SONS-6: track motors of a small RC car pushed to the max', () => {
   it('revs the loop much higher at full speed, boost higher still, winding down at rest', () => {
-    expect(recordedRate(1, false, false)).toBeGreaterThan(1.5);
+    expect(recordedRate(1, false, false)).toBeGreaterThan(1.1);
     expect(recordedRate(1, false, true)).toBeGreaterThan(recordedRate(1, false, false));
     expect(recordedRate(1, true, false)).toBeLessThan(recordedRate(1, false, false));
     expect(recordedRate(0, false, false)).toBe(RC.rateIdle);
@@ -49,7 +49,7 @@ describe('SONS-6: track motors of a small RC car pushed to the max', () => {
   it('whines thin and high with speed', () => {
     expect(whineLevel(0, false, false).gain).toBe(0);
     expect(whineLevel(1, false, false).pitch).toBeGreaterThan(whineLevel(0.2, false, false).pitch);
-    expect(whineLevel(1, false, false).pitch).toBeGreaterThan(1500);
+    expect(whineLevel(1, false, false).pitch).toBeLessThan(800);
   });
   it('pulls harder on a sudden start only', () => {
     expect(motorStrain(0, 1)).toBeCloseTo(1 + RC.strain);

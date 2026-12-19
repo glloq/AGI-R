@@ -54,28 +54,32 @@ export const MOTOR = {
  * glides down while the sound fades), a start pulls harder for an instant, and reversing a track
  * clacks its gears.
  */
+/** SONS-6b (greg, 2026-12-19: « le bruit du moteur est trop agressif ») : rate, whine and pull toned down. */
 export const RC = {
   /** Playback rate of the recorded loop: at the slowest, what full speed adds, boost, backwards. */
   rate: 0.68,
-  rateSpan: 0.9,
-  rateBoost: 1.16,
+  rateSpan: 0.5,
+  rateBoost: 1.1,
   rateReverse: 0.9,
   /** Where the loop's rate falls to while the motor winds down. */
   rateIdle: 0.5,
+  /** Low-pass over the recorded loop (Hz): its cutoff at rest and what full speed opens (SONS-6b). */
+  softLow: 900,
+  softSpan: 1100,
   /** Time constants (s): rising quickly, winding down slower (pitch), fading (loudness). */
   spinUp: 0.07,
   spinDown: 0.24,
   fadeOut: 0.16,
   /** The whine of the windings: pitch at rest and what full speed adds (Hz), boost, loudness. */
-  whineBase: 480,
-  whineSpan: 1500,
-  whineBoost: 1.18,
-  whineGain: 0.011,
+  whineBase: 260,
+  whineSpan: 520,
+  whineBoost: 1.1,
+  whineGain: 0.004,
   /** Band-pass of the whine: centre as a multiple of the pitch, resonance. */
   whineBright: 2,
-  whineQ: 1.6,
+  whineQ: 0.8,
   /** A start pulls harder: extra loudness for this share of a sudden rise of the level. */
-  strain: 0.9,
+  strain: 0.35,
   /** A track's speed (m/s) under which it is not driving (no clack). */
   clackSpeed: 0.12,
   /** A reversal clacks only if the track drove the other way this recently (s). */

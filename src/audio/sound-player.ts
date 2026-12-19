@@ -300,7 +300,7 @@ export class SoundPlayer {
   /** The shared crackle of the motors (SONS-2b), made on the first move. */
   private robotRecording: RobotRecording | undefined;
   private robotPreparing = false;
-  private recordedMotors: { source: AudioBufferSourceNode; gain: GainNode }[] | undefined;
+  private recordedMotors: { source: AudioBufferSourceNode; filter: BiquadFilterNode; gain: GainNode }[] | undefined;
   private crackleSample: AudioBuffer | undefined;
   /** SONS-6: the whine of the motors' windings (one per track), on top of the loop or the synth. */
   private whineVoices: { readonly tone: OscillatorNode; readonly filter: BiquadFilterNode; readonly out: GainNode }[] | undefined;
@@ -920,17 +920,23 @@ export class SoundPlayer {
         source.loop = true;
         source.loopStart = offset;
         source.loopEnd = offset + duration;
-        source.connect(gain).connect(this.master!);
+        // SONS-6b (greg: « trop agressif ») : the recording's hiss rounded off by a gentle low-pass.
+        const filter = context.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.Q.value = 0.5;
+        filter.frequency.value = RC.softLow;
+        source.connect(filter).connect(gain).connect(this.master!);
         source.start(0, offset + side * duration * 0.37);
-        return { source, gain };
+        return { source, filter, gain };
       });
     }
     const now = context.currentTime;
-    this.recordedMotors?.forEach(({ source, gain }, side) => {
+    this.recordedMotors?.forEach(({ source, filter, gain }, side) => {
       const level = levels[side]!;
+      filter.frequency.setTargetAtTime(RC.softLow + RC.softSpan * level.level, now, 0.08);
       // SONS-6: spins up quickly, a start pulls harder, winds down (lower and fading) when it stops.
       const rising = level.level >= this.motorBefore[side]!;
-      gain.gain.setTargetAtTime(level.gain * 4.1 * motorStrain(this.motorBefore[side]!, level.level), now, level.gain ? 0.045 : RC.fadeOut);
+      gain.gain.setTargetAtTime(level.gain * 3.5 * motorStrain(this.motorBefore[side]!, level.level), now, level.gain ? 0.045 : RC.fadeOut);
       source.playbackRate.setTargetAtTime(recordedRate(level.level, level.reverse, boost), now, rising && level.gain ? RC.spinUp : RC.spinDown);
     });
   }
@@ -1010,7 +1016,8 @@ export class SoundPlayer {
     if (!loud && !this.whineVoices) return;
     const voices = this.whineVoices ??= [0, 1].map(side => {
       const tone = context.createOscillator();
-      tone.type = 'square';
+      // SONS-6b: a soft triangle, the square was too harsh (greg).
+      tone.type = 'triangle';
       if (tone.detune) tone.detune.value = side ? 6 : -6;
       const filter = context.createBiquadFilter();
       filter.type = 'bandpass';
@@ -1134,9 +1141,9 @@ export class SoundPlayer {
   }
 
   private stopMotors() {
-    for (const { source, gain } of this.recordedMotors ?? []) {
+    for (const { source, filter, gain } of this.recordedMotors ?? []) {
       try { source.stop(); } catch { /* already stopped */ }
-      source.disconnect(); gain.disconnect();
+      source.disconnect(); filter.disconnect(); gain.disconnect();
     }
     this.recordedMotors = undefined;
     for (const voice of this.whineVoices ?? []) {
