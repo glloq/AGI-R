@@ -17,6 +17,25 @@ const irregularFrench=Object.assign(Object.create(null),{
  rapide:'r a p i d',efficace:'e f i k a s',électrique:'e l ai k t r i k',électriques:'e l ai k t r i k',
  garde:'g a r d',veux:'v eu',vingtième:'v in t j ai m',nordest:'n or r ai s t',
 });
+const tioLexical=Object.assign(Object.create(null),{
+ activation:'a k t i v a s j on',attention:'a t an s j on',fonction:'f on k s j on',
+ station:'s t a s j on',transition:'t r an z i s j on',interaction:'in t ai r a k s j on',
+ question:'k ai s t j on',gestion:'zh ai s t j on',suggestion:'s u g zh ai s t j on',
+ bastion:'b a s t j on',mixtion:'m i k s t j on',étions:'e t j on',
+});
+function pronounceTion(word,previous){
+ if(!/tions?$/.test(word))return null;
+ const conjugation=word.endsWith('tions')&&['nous'].includes(previous);
+ if(conjugation&&word==='portions')return ['p or r t j on',false];
+ const lex=word==='étions'?word:word.replace(/s$/,'');
+ if(Object.hasOwn(tioLexical,lex))return [tioLexical[lex],false];
+ const stem=word.replace(/tions?$/,'');
+ if(!stem)return null;
+ // French noun suffix normally /sjɔ̃/. Preserve the T after S/X
+ // and in a conservative verb context; mark the guessed stem for review.
+ const stemPhones=guessed(stem,true);
+ return [[...stemPhones,(conjugation||/[sx]$/.test(stem))?'t':'s','j','on'].join(' '),true];
+}
 const numberWords = ['zéro','un','deux','trois','quatre','cinq','six','sept','huit','neuf','dix','onze','douze','treize','quatorze','quinze','seize'];
 const numberTens=['','','vingt','trente','quarante','cinquante','soixante'];
 function expandFrenchNumber(token,legacy){

@@ -28,10 +28,10 @@ const graph=[
  ['ch','ch'],['gn','gn'],['ph','f'],['th','t'],['sh','ch'],['qu','k'],['ou','ou'],['oi','w a'],['au','o'],['eu','eu'],['ai','ai'],['ei','ai'],
 ];
 const letters={a:'a',à:'a',â:'aa',ä:'a',b:'b',ç:'s',d:'d',e:'schwa',é:'e',è:'ai',ê:'ai',ë:'ai',f:'f',h:'',i:'i',î:'i',ï:'i',j:'zh',k:'k',l:'l',m:'m',n:'n',o:'or',ô:'o',ö:'eu',p:'p',q:'k',r:'r',t:'t',u:'u',ù:'u',û:'u',ü:'u',v:'v',w:'w',x:'k s',y:'i',ÿ:'i',z:'z',œ:'oeu'};
-function guessed(w){
- if(w.length>3&&w.endsWith('er'))w=w.slice(0,-2)+'é';
- if(w.length>3&&w.endsWith('ez'))w=w.slice(0,-2)+'é';
- if(w.length>3)w=w.replace(/[sxzd]$/,'');
+function guessed(w,asStem=false){
+ if(!asStem&&w.length>3&&w.endsWith('er'))w=w.slice(0,-2)+'é';
+ if(!asStem&&w.length>3&&w.endsWith('ez'))w=w.slice(0,-2)+'é';
+ if(!asStem&&w.length>3)w=w.replace(/[sxzd]$/,'');
  let out=[];
  for(let i=0;i<w.length;){
   const tail=w.slice(i), c=w[i], next=w[i+1]||'', last=i+1===w.length;
@@ -43,8 +43,8 @@ function guessed(w){
    else if(c==='g')v=/^[eiéèêy]/.test(next)?'zh':'g';
    else if(c==='c')v=/^[eiéèêy]/.test(next)?'s':'k';
    else if(c==='s')v=vowels.test(w[i-1]||'')&&vowels.test(next)?'z':'s';
-   else if(last&&c==='e'&&out.length)v='';
-   else if(last&&c==='t'&&w.length>3)v='';
+   else if(!asStem&&last&&c==='e'&&out.length)v='';
+   else if(!asStem&&last&&c==='t'&&w.length>3)v='';
    else v=letters[c]||'';
    i++;if(next===c&&!vowels.test(c))i++;
   }
@@ -70,7 +70,7 @@ function transcribe(value,legacy=false,contextual=true,technical=true,naturalLin
   const readout=technical&&contextual?readPhoneToken(w):null;
   if(!/^\p{L}+$/u.test(w)&&!readout){dropped.add(w);continue;}
   let p;
-  const special=readout?[readout,false]:contextual?contextualFrench(w,words,wi):null;
+  const special=readout?[readout,false]:contextual?(pronounceTion(w,words[wi-1])??contextualFrench(w,words,wi)):null;
   if(special){p=special[0].split(' ');if(special[1])uncertain.add(w);}
   else if(Object.hasOwn(dictionary,w))p=dictionary[w].split(' ');
   else{uncertain.add(w);p=guessed(w);}

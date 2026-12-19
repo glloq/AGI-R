@@ -174,3 +174,18 @@ sonie humaine. Chromium hors ligne à 430 px, transport clavier, révélation
 après les deux écoutes, saisie libre et phonèmes manuels intacts, aucun accès
 réseau. Les écoutes servent à décider si les améliorations sont perceptibles ;
 aucun score de compréhension instrumentale n'est présenté comme un avis humain.
+
+## Retour d'écoute — terminaison « -tion »
+
+Le transcripteur traite la finale nominale `-tion(s)` comme /sjɔ̃/ :
+« activation », « fonction », « station », « transitions ». Il conserve /tjɔ̃/
+après S/X dans les cas usuels (« question », « gestion », « bastion »)
+et après « nous » pour les formes verbales prévues (« nous portions »),
+distinctes de « deux portions ». Le cas de « étions » est explicite.
+Règle générale et exceptions : [OQLF, prononciation de TIO](https://vitrinelinguistique.oqlf.gouv.qc.ca/23921/la-prononciation/prononciation-de-mots-particuliers/prononciation-des-mots-formes-avec-les-lettres-tio).
+Déclenchement en fin de mot seulement, via les règles françaises existantes.
+Les débuts de mots hors lexique restent signalés comme estimés : ce n'est pas
+un analyseur grammatical complet. Aucun son ajouté ; le banc reste à 46/64.
+
+`node audit-tion.mjs` : 14 transcriptions, sept témoins hors finale,
+45 synthèses sur cinq voix à trois débits, et lancement depuis le texte libre.

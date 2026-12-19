@@ -134,3 +134,6 @@ comparables, sans toucher la lecture normale. La sélection est détaillée dans
 
 Budget et plan du pilote : [INTEGRATION-ZIA.md](INTEGRATION-ZIA.md).
 Rejouer les mesures avec `audit-budget-voix.mjs` après construction du banc.
+
+Les finales « -tion(s) » du texte libre utilisent les phonèmes existants ;
+le T est conservé dans « question », « gestion » et les exceptions documentées.
