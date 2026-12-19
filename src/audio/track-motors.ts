@@ -46,6 +46,85 @@ export const MOTOR = {
   crackles: 900,
 } as const;
 
+/**
+ * SONS-6 (greg, 2026-12-18: « petit moteur électrique voiture télécommandée au max pour les
+ * chevilles ») : the motors of the tracks rev like a small RC car pushed to the max. The recorded
+ * loop climbs much higher with speed, a thin whine of the motor's windings rides on top of it, the
+ * motors spin up quickly when the robot starts and wind down for a moment when it stops (the pitch
+ * glides down while the sound fades), a start pulls harder for an instant, and reversing a track
+ * clacks its gears.
+ */
+export const RC = {
+  /** Playback rate of the recorded loop: at the slowest, what full speed adds, boost, backwards. */
+  rate: 0.68,
+  rateSpan: 0.9,
+  rateBoost: 1.16,
+  rateReverse: 0.9,
+  /** Where the loop's rate falls to while the motor winds down. */
+  rateIdle: 0.5,
+  /** Time constants (s): rising quickly, winding down slower (pitch), fading (loudness). */
+  spinUp: 0.07,
+  spinDown: 0.24,
+  fadeOut: 0.16,
+  /** The whine of the windings: pitch at rest and what full speed adds (Hz), boost, loudness. */
+  whineBase: 480,
+  whineSpan: 1500,
+  whineBoost: 1.18,
+  whineGain: 0.011,
+  /** Band-pass of the whine: centre as a multiple of the pitch, resonance. */
+  whineBright: 2,
+  whineQ: 1.6,
+  /** A start pulls harder: extra loudness for this share of a sudden rise of the level. */
+  strain: 0.9,
+  /** A track's speed (m/s) under which it is not driving (no clack). */
+  clackSpeed: 0.12,
+  /** A reversal clacks only if the track drove the other way this recently (s). */
+  clackWithin: 0.8,
+  /** The clack: loudness, band-pass centre (Hz), length (s). */
+  clackGain: 0.09,
+  clackCentre: 1500,
+  clackSeconds: 0.04,
+} as const;
+
+/** The playback rate of the recorded motor loop at a motor level (SONS-6). */
+export function recordedRate(level: number, reverse: boolean, boost: boolean) {
+  if (level <= 0) return RC.rateIdle;
+  return (RC.rate + RC.rateSpan * Math.sqrt(level)) * (reverse ? RC.rateReverse : 1) * (boost ? RC.rateBoost : 1);
+}
+
+/** The whine of the windings at a motor level (SONS-6): pitch (Hz), band-pass centre, loudness. */
+export function whineLevel(level: number, reverse: boolean, boost: boolean) {
+  const pitch = (RC.whineBase + RC.whineSpan * Math.sqrt(Math.max(0, level))) * (boost ? RC.whineBoost : 1) * (reverse ? MOTOR.reverse : 1);
+  return { pitch, centre: pitch * RC.whineBright, gain: level > 0 ? RC.whineGain * (0.3 + 0.7 * level) : 0 };
+}
+
+/** Extra loudness of a motor whose level jumped from `before` to `after` in one frame (a start pulls). */
+export function motorStrain(before: number, after: number) {
+  return 1 + RC.strain * Math.max(0, Math.min(1, (after - before) * 4));
+}
+
+/**
+ * Watches one track's direction (SONS-6): when it drives again the other way than it last drove
+ * (within `RC.clackWithin` seconds), its gears clack once.
+ */
+export class GearWatch {
+  private direction = 0;
+  private idle = 0;
+
+  step(speed: number, seconds: number) {
+    if (Math.abs(speed) < RC.clackSpeed) {
+      this.idle += seconds;
+      if (this.idle > RC.clackWithin) this.direction = 0;
+      return false;
+    }
+    this.idle = 0;
+    const direction = Math.sign(speed);
+    const clack = this.direction !== 0 && direction !== this.direction;
+    this.direction = direction;
+    return clack;
+  }
+}
+
 /** The speeds of the left and right tracks (m/s) from the robot's speed and turn rate (left positive). */
 export function trackSpeeds(wheel: number, turn: number, half = TRACK_HALF_GAUGE): [number, number] {
   return [wheel - turn * half, wheel + turn * half];

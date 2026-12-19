@@ -2,6 +2,7 @@ import { HeadMotor, robotPoseSound } from '../audio/robot-mechanics';
 import { actionSoundEvent, resolvedActionSound } from '../audio/action-sounds';
 import { DoorMotion, doorSeconds } from '../rendering/door-motion';
 import { trackSpeeds } from '../audio/track-motors';
+import { ServoWatch, StrideWatch, headRate } from '../audio/robot-servos';
 import { soundBarriers, soundPath } from '../audio/occlusion';
 import { PerspectiveCamera, Vector2, Vector3, type WebGLRenderer } from 'three';
 import { levelNeeds } from '../content/level-needs';
@@ -1245,6 +1246,11 @@ export function startSession(
   /** The start capsule was asked to open by itself (lot BUGS-1): once per level. */
   let capsuleAutoOpened = false;
   const headMotor = new HeadMotor();
+  // SONS-6: the head's servo heard all along its move, a tick when it stops; the humanoid's steps.
+  const servoWatch = new ServoWatch();
+  const strideWatch = new StrideWatch();
+  let servoRate = 0;
+  let strideCount = 0;
   let mechanicalCount = 0;
   function playRobotMechanic(sound: Parameters<typeof sounds.robotMechanic>[0], rate?: number) {
     const played = sounds.robotMechanic(sound, rate);
@@ -1256,6 +1262,7 @@ export function startSession(
     const beforeMode = world.body.mode;
     const beforeNeck = world.body.head;
     const beforeYaw = world.body.aim[0];
+    const beforeAim = [...world.body.aim];
     // The start capsule opens by itself at the first tick the level plays, the robot's boot over
     // (lot BUGS-1, greg 2026-12-16): no click to wait for, its door ends its move in the game's view.
     if (!capsuleAutoOpened && world.capsules.starting === 'closed') {
@@ -1361,6 +1368,13 @@ export function startSession(
     if (poseSound) playRobotMechanic(poseSound);
     if (beforeMode !== world.body.mode) headMotor.reset();
     else if (headMotor.step(world.body.aim[0] - beforeYaw, seconds)) playRobotMechanic('turn');
+    // SONS-6: the servo follows the head (a change of mode has its own recorded sound).
+    servoRate = beforeMode !== world.body.mode ? 0
+      : headRate(world.body.aim.map((value, axis) => value - beforeAim[axis]!), world.body.head - beforeNeck, seconds);
+    if (servoWatch.step(servoRate, seconds) === 'tick') sounds.servoTick();
+    const legs = world.body.mode === 'humanoid' ? Math.hypot(world.motion.forward, world.motion.lateral) : 0;
+    const leg = strideWatch.step(legs, seconds);
+    if (leg !== undefined && sounds.stride(leg, legs)) expose('strides', String(++strideCount));
     // Sounds and moods the animations asked for during this tick (presentation only).
     const animation = world.animation;
     if (animation?.cues.length) {
@@ -1556,6 +1570,8 @@ export function startSession(
     const tracked = running && world.body.mode !== 'humanoid';
     const [leftTrack, rightTrack] = tracked ? trackSpeeds(world.motion.wheel, world.motion.turn) : [0, 0];
     sounds.motors(leftTrack, rightTrack, tracked && world.motion.boost);
+    sounds.servo(running ? servoRate : 0);
+    expose('servo', sounds.servoGain.toFixed(3));
     if (sounds.robotMechanicsReady) expose('robotMechanicsReady', 'true');
     if (running) expose('recordedTrackMotor', sounds.recordedTrackMotorActive ? 'true' : 'false');
     expose('motors', `${sounds.motorGains[0].toFixed(2)},${sounds.motorGains[1].toFixed(2)}`);
