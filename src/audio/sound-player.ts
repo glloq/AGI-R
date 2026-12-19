@@ -985,7 +985,8 @@ export class SoundPlayer {
       clatter.buffer = this.clatterBuffer(context);
       clatter.loop = true;
       const clatterFilter = context.createBiquadFilter();
-      clatterFilter.type = 'bandpass';
+      // A low-pass: the links knock muffled (SONS-6j).
+      clatterFilter.type = 'lowpass';
       clatterFilter.Q.value = RC.clatterQ;
       const clatterOut = silent();
       clatter.connect(clatterFilter).connect(clatterOut).connect(master);

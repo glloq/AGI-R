@@ -62,10 +62,10 @@ export const RC = {
    * clatter over the sprockets, one click per link, as fast as the track runs.
    */
   link: 0.1,
-  clatterGain: 0.3,
-  clatterLow: 170,
-  clatterSpan: 230,
-  clatterQ: 0.7,
+  clatterGain: 0.22,
+  clatterLow: 260,
+  clatterSpan: 200,
+  clatterQ: 0.5,
   /** A track's speed (m/s) under which it is not driving (no clack). */
   clackSpeed: 0.12,
   /** A reversal clacks only if the track drove the other way this recently (s). */
@@ -132,7 +132,9 @@ export function clatterSamples(rate: number): Float32Array {
   for (let link = 0; link < CLATTER_LINKS; link++) {
     const at = Math.floor((link + (next() - 0.5) * 0.08) / CLATTER_LINKS * frames + frames) % frames;
     const height = (link % 4 === 0 ? 1 : 0.6) * (0.85 + 0.15 * next());
-    for (let i = 0; i < click; i++) data[(at + i) % frames]! += (next() * 2 - 1) * height * Math.exp(-i / (click / 3));
+    // SONS-6j (greg: « assourdis ») : a soft rise, no sharp edge, a muffled knock.
+    const rise = click * 0.2;
+    for (let i = 0; i < click; i++) data[(at + i) % frames]! += (next() * 2 - 1) * height * Math.min(1, i / rise) * Math.exp(-i / (click / 3));
   }
   return data;
 }
