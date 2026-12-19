@@ -2,6 +2,7 @@
 // (bras non dessinés, camisole chargée seulement pour un stagiaire), la pince refusée ; réglé dans les réglages du robot, vu à l'essai.
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, openRobotSettings, openTestRoom } from './helpers';
+import { hooks } from './ui';
 
 test('robot stagiaire : la case des réglages du robot met la camisole, l’essai la montre', async ({ page }) => {
   test.setTimeout(process.env.CI ? 150_000 : 90_000);
@@ -9,13 +10,13 @@ test('robot stagiaire : la case des réglages du robot met la camisole, l’essa
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await expect(canvas).toHaveAttribute('data-robot-trainee', 'false');
-  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.locator(hooks.editer).click();
   const dialog = await openRobotSettings(page);
   const box = dialog.locator('[data-robot-trainee]');
   await expect(box).not.toBeChecked();
   await box.check();
   await expect(box).toBeChecked();
-  await page.getByRole('button', { name: 'Tester', exact: true }).click();
+  await page.locator(hooks.tester).click();
   await expect(dialog).toBeHidden();
   await expect(canvas).toHaveAttribute('data-robot-trainee', 'true');
   await expect(canvas).toHaveAttribute('data-robot-skin', 'beta', { timeout: 20_000 });

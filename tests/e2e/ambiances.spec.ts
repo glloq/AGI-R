@@ -3,13 +3,14 @@
 // ceux de la salle avec leur portée, à part des haut-parleurs.
 import { expect, test } from '@playwright/test';
 import { openTool } from './helpers';
+import { hooks } from './ui';
 
 test.use({ storageState: { cookies: [], origins: [{ origin: 'http://127.0.0.1:4173', localStorage: [{ name: 'agi-r-adaptive-resolution', value: 'off' }, { name: 'agi-r-lab-robot-boot', value: 'off' }] }] } });
 
 test('Ambiances sonores : un clic sur un modèle pose un son continu, listé avec sa portée', async ({ page }) => {
   await page.goto('./?page=studio&scene=noir&edit=1&atelier=construire');
   const left = page.locator('[data-panel="left"]');
-  await expect(left.getByRole('tab', { name: 'Outils' })).toHaveAttribute('aria-selected', 'true', { timeout: 30_000 });
+  await expect(left.locator(hooks.leftTab.outils)).toHaveAttribute('aria-selected', 'true', { timeout: 30_000 });
   await openTool(left, 'Ambiances sonores');
   await expect(left.locator('[data-route-family]')).toHaveText('Ambiances sonores');
   const side = left.locator('[data-equipment-side]');

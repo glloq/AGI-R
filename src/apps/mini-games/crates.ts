@@ -7,7 +7,10 @@ import { random } from '../../content/grid-games';
 import { arcade, arcadePreview, clear, block, orb, type ArcadeGame, type ArcadeState } from './arcade';
 
 /** `#` wall, `.` goal, `$` crate, `*` crate on a goal, `@` probe, `+` probe on a goal. */
+/** By level, from « Découverte » (-1, one crate) to « Maître » (4, four crates and 41 to 56 moves) (JEUX-3). */
 export const CRATE_BOARDS: readonly (readonly string[])[][] = [
+  [['#######', '#     #', '#@ $ .#', '#     #', '#######'],
+    ['#####', '# . #', '#   #', '# $ #', '# @ #', '#####']],
   [['#######', '#     #', '# @$. #', '#     #', '#######'],
     ['######', '#  . #', '#  $ #', '#  @ #', '######']],
   [['########', '#      #', '# $  . #', '# @$ . #', '#      #', '########'],
@@ -16,6 +19,8 @@ export const CRATE_BOARDS: readonly (readonly string[])[][] = [
     ['#######', '#. #  #', '#  $  #', '#.$@  #', '##   ##', '#######']],
   [['########', '#.  #  #', '#  $$ .#', '# #@ $ #', '#.     #', '########'],
     ['#########', '#   #   #', '# $ # $ #', '#. $@$ .#', '#   #   #', '#.  #  .#', '#########']],
+  [['########', '#. #  .#', '# $$ $ #', '#  #   #', '# $@ # #', '#.   #.#', '########'],
+    ['#########', '#   #   #', '# $$#$$ #', '#   @   #', '##.# #.##', '#.     .#', '#########']],
 ];
 
 export interface CratesState extends ArcadeState { cols: number; walls: boolean[]; goals: boolean[]; crates: number[]; at: number; moves: number; undo: { crates: number[]; at: number }[] }
@@ -63,7 +68,7 @@ export const cratesGame: ArcadeGame<CratesState> = {
   width: W, height: H,
   init(level, seed) {
     const next = random(seed);
-    const boards = CRATE_BOARDS[level]!;
+    const boards = CRATE_BOARDS[level + 1]!;
     return board(boards[Math.floor(next() * boards.length)]!, next() < 0.5);
   },
   step(state, input) {

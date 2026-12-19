@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, openTestRoom } from './helpers';
+import { hooks } from './ui';
 
 test('le filtre pièce du plan laisse accessibles les autres circuits du niveau', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'automatiser', start: 'sandbox' });
@@ -61,10 +62,9 @@ test('les objectifs qui écoutent la même porte restent distincts et les mémoi
 test('Bilan lit World en pause, sans modifier la simulation ou créer de forçage', async ({ page }) => {
   test.setTimeout(120000);
   await openTestRoom(page, fixtureRoom('salles/reactions'), { atelier: 'automatiser', start: 'sandbox' });
-  const file = page.getByRole('group', { name: 'Fichier de la salle' });
   const snapshot = page.locator('[data-auto-snapshot]');
   await expect(snapshot).toBeHidden();
-  await file.getByRole('button', { name: 'Tester' }).click();
+  await page.locator(hooks.tester).click();
   await page.locator('[data-auto-collapse]').click();
   const pause = page.locator('[data-auto-pause]');
   await pause.click();
@@ -77,6 +77,6 @@ test('Bilan lit World en pause, sans modifier la simulation ou créer de forçag
   await expect(dialog).toContainText('Forçages · 0');
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   await expect(pause).toHaveAttribute('aria-pressed', 'true');
-  await file.getByRole('button', { name: 'Éditer' }).click();
+  await page.locator(hooks.editer).click();
   await expect(snapshot).toBeHidden();
 });

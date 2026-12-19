@@ -1,4 +1,5 @@
-import { kitColliders, kitColors, type KitAssetId } from './asset-kit';
+import { kitColors, type KitAssetId } from './asset-kit';
+import { kitCollidersFor } from './kit-colliders';
 import { kitPhysics } from './physics-authoring';
 import { kitAssets } from './kit-catalog';
 import { functionalDefault, kitLightColor } from './catalog-sections';
@@ -6,6 +7,7 @@ import type { Entity, Room } from './room';
 import { createModelPiece, knownModel } from './model-pieces';
 import { createFormPiece, withFormChange } from './forms';
 import { SOUND_LOOPS, type SoundLoopKind } from './sound-loops';
+import { modelRoles, type ModelRole } from './model-manifest';
 
 /** Names of the continuous sounds (the atelier Sons gives them the same). */
 export const AMBIENCE_LABELS: Record<SoundLoopKind, string> = {
@@ -217,7 +219,7 @@ export const pieceKinds = Object.keys(pieces) as PieceKind[];
 /** Raised decor sits at a fixed height instead of on the floor. */
 const raised: Partial<Record<KitAssetId, number>> = {
   vent: 1.4, girder: 2.1, 'wall-ac': 2, 'hanging-cables': 2, 'truss-beam': 2.3, 'duct-straight': 2.2, 'duct-elbow': 2.2, 'hanging-neon': 2, 'ceiling-projector': 2.2, 'grow-lamp': 2.1, 'dome-camera': 2.34,
-  'chain-hoist': 1.8,
+  'chain-hoist': 1.8, cobweb: 2.1,
 };
 /** Flat floor covers: the robot drives over them. */
 const flat: readonly KitAssetId[] = ['rug', 'floor-tape', 'manhole-cover', 'drain-grate', 'fallen-ceiling-tile', 'playing-cards',
@@ -302,7 +304,7 @@ export function createPiece(room: Pick<Room, 'entities'>, choice: string, x = 0.
     }
     // Raised decor (vents, girders) and flat floor covers (rugs) never block the robot.
     const solid = raised[asset] === undefined && !flat.includes(asset);
-    const colliders = solid ? kitColliders(asset, info.size) : undefined;
+    const colliders = solid ? kitCollidersFor(asset, info.size) : undefined;
     return {
       id: freeId(room, asset), label: info.label, position: [x, raised[asset] ?? info.size[1] / 2, z], size: [...info.size],
       color: kitColors[asset] ?? '#7d8f99', solid, model: asset, ...(colliders ? { colliders } : {}),
@@ -329,6 +331,21 @@ export function createPiece(room: Pick<Room, 'entities'>, choice: string, x = 0.
 
 /** Whether a kit decor asset is a flat floor cover R-01 drives over (catalogue filter). */
 export const isFlatDecor = (asset: KitAssetId) => flat.includes(asset);
+
+/**
+ * What a kit object is in play, as the catalogue adds it (ASSETS-1, docs/116): solid or not (flat
+ * covers and raised decor are not), its collision boxes (`kitCollidersFor`) and the model role its
+ * first mechanism matches. Meshs › En jeu starts from it when a kit object is opened alone, so a
+ * table published from Meshs keeps room for R-01 under it.
+ */
+export function kitGameSetup(asset: KitAssetId): { solid: boolean; role: ModelRole; size: readonly number[]; colliders?: { min: number[]; max: number[] }[] } {
+  const info = kitAssets[asset];
+  const mechanism = functionalDefault(asset);
+  const solid = mechanism ? mechanism.type === 'door' : raised[asset] === undefined && !flat.includes(asset);
+  const role = (info.mechanisms as readonly string[]).find(type => type !== 'decor' && (modelRoles as readonly string[]).includes(type)) as ModelRole | undefined;
+  const colliders = solid && !mechanism ? kitCollidersFor(asset, info.size) : undefined;
+  return { solid, role: role ?? 'decor', size: info.size, ...(colliders ? { colliders } : {}) };
+}
 
 /** Palette entries for a select: built-in pieces, then low-poly decor (`kit:<asset>`). */
 export function pieceOptions(): [value: string, label: string][] {
@@ -368,7 +385,8 @@ export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any'
     'kit:climate-controller', 'kit:garden-tools-rack', 'kit:greenhouse-fan', 'kit:irrigation-manifold', 'kit:laundry-chute',
     'kit:mimic-board', 'kit:patrol-clipboard', 'kit:cctv-camera', 'kit:hotline-phone', 'kit:fire-alarm-panel', 'kit:strobe-siren',
     'kit:solar-inverter', 'kit:downpipe',
-    'kit:mechanical-counter', 'kit:uv-lamp', 'kit:wall-switch', 'kit:wall-button', 'kit:digicode', 'kit:screw-socket',
+    'kit:mechanical-counter', 'kit:uv-lamp', 'kit:wall-switch', 'kit:wall-button', 'kit:digicode',
+    'kit:button-square', 'kit:button-triangle', 'kit:button-round', 'kit:toggle-switch', 'kit:flat-switch', 'kit:screw-socket',
     'kit:vent-cover', 'kit:lamp-wall'].includes(choice)) return 'wall';
   if (['kit:cable-tray', 'kit:girder', 'kit:hanging-cables', 'kit:truss-beam', 'kit:duct-straight', 'kit:duct-elbow', 'kit:hanging-neon', 'kit:ceiling-projector', 'kit:grow-lamp', 'kit:dome-camera',
     'kit:chain-hoist', 'kit:led-panel', 'kit:downlight', 'kit:cage-lamp', 'kit:neon-tube', 'kit:twin-tube', 'kit:lamp-strip', 'kit:lamp-bulb',

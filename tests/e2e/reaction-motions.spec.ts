@@ -4,6 +4,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { automationWithoutGraph, fixtureRoom, openTestRoom, selectEntity } from './helpers';
+import { hooks } from './ui';
 
 // « Orchestrer » opens here on « Réactions » or « Câblage » as these tests expect (it opens on « Graphe » otherwise).
 test.beforeEach(({ page }) => automationWithoutGraph(page));
@@ -19,7 +20,7 @@ async function openReactions(page: Page, size = { width: 1440, height: 900 }) {
   await openTestRoom(page, fixtureRoom('salles/mouvements'), { start: 'sandbox' });
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.locator('[data-edit-mode]').click();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Orchestrer' }).click();
+  await page.locator(hooks.atelier.orchestrer).click();
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
 }
 

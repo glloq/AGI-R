@@ -30,7 +30,7 @@ const play = <S extends { phase: string }>(state: S) => { state.phase = 'play'; 
 
 describe('mini-jeux d’arcade (MJ-2)', () => {
   it('Cibles : toucher chaque cible gagne, les laisser s’éteindre perd', () => {
-    for (const level of [0, 3]) {
+    for (const level of [-1, 0, 3, 4]) {
       const won = play(targetGame.init(level, 7));
       run(targetGame, won, state => input({ taps: state.targets.map(({ x, y }) => ({ x, y })) }), 60);
       expect(won.phase).toBe('won');
@@ -42,7 +42,7 @@ describe('mini-jeux d’arcade (MJ-2)', () => {
   });
 
   it('Paires : retourner chaque paire gagne, les cartes différentes se recachent', () => {
-    for (let level = 0; level < 4; level++) {
+    for (let level = -1; level <= 4; level++) {
       const state = play(pairsGame.init(level, 11));
       expect(state.kinds.length % 2).toBe(0);
       const first = state.kinds.findIndex((kind, index) => kind !== state.kinds[0] && index > 0);
@@ -162,7 +162,7 @@ describe('fenêtre et catalogue des mini-jeux (MJ-1)', () => {
 
 describe('mini-jeux MJ-3', () => {
   it('Molettes : suivre les flèches trouve le code dans les essais, valider au hasard perd', () => {
-    for (let level = 0; level < 4; level++) {
+    for (let level = -1; level <= 4; level++) {
       const state = play(wheelsGame.init(level, 31));
       const low = state.secret.map(() => 0), high = state.secret.map(() => 9);
       // Halving each wheel by its arrow: four tries at most for a digit.
@@ -180,7 +180,7 @@ describe('mini-jeux MJ-3', () => {
   });
 
   it('Labyrinthe : le chemin existe jusqu’à la sortie, les murs arrêtent', () => {
-    for (let level = 0; level < 4; level++) {
+    for (let level = -1; level <= 4; level++) {
       const state = play(mazeGame.init(level, 77));
       // Walk the maze by the right hand rule: a perfect maze always leads out.
       const sides = [1, 2, 4, 8] as const;
@@ -227,7 +227,7 @@ describe('mini-jeux MJ-3', () => {
   });
 
   it('Détecteur : la première case est sûre, ouvrir toutes les cases sûres gagne, toucher une fuite perd', () => {
-    for (let level = 0; level < 4; level++) {
+    for (let level = -1; level <= 4; level++) {
       const state = play(detectorGame.init(level, 13));
       open(state, 0);
       expect(state.leaks![0]).toBe(false);

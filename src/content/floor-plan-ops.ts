@@ -128,7 +128,7 @@ function opening(plan: FloorPlan, segment: Segment, centre: number, width: numbe
   const at = segment.axis === 'x' ? { x: centre, z: segment.line } : { x: segment.line, z: centre };
   // The chosen look, when it fits (a flap needs a low passage leading nowhere; a bricked doorway too).
   const fits = look && doorLook({ kind, look }, outside) === look;
-  const next = floorPlanSchema.parse({ ...plan, doors: [...plan.doors, { id, ...at, kind, width, height, ...(fits ? { look } : {}), ...(motion && (kind === 'door' || kind === 'sliding') && doorMotionsFor(fits ? look : undefined).includes(motion) ? { motion } : {}), ...(flip && kind !== 'crawl' ? { flip: true as const } : {}), ...(OPENING_FRAMES[kind] !== 'none' ? { frame: OPENING_FRAMES[kind] } : {}) }] });
+  const next = floorPlanSchema.parse({ ...plan, doors: [...plan.doors, { id, ...at, kind, width, height, ...(fits ? { look } : {}), ...(motion && (kind === 'door' || kind === 'sliding' || (kind === 'crawl' && fits)) && doorMotionsFor(fits ? look : undefined).includes(motion) ? { motion } : {}), ...(flip && (kind !== 'crawl' || fits) ? { flip: true as const } : {}), ...(OPENING_FRAMES[kind] !== 'none' ? { frame: OPENING_FRAMES[kind] } : {}) }] });
   const problem = problemOf(next);
   if (problem) return { kind: 'invalid', reason: problem.replace(/^La porte \d+/, 'L’ouverture'), segment: shown };
   return note ? { kind: 'opening', segment: shown, plan: next, id, note } : { kind: 'opening', segment: shown, plan: next, id };

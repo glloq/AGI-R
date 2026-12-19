@@ -2,6 +2,7 @@
 // mur, un tuyau à angle droit du sol au mur, déplacer un point, changer le diamètre, annuler.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { fixtureRoom, openTestRoom, selectEntity, openTool } from './helpers';
+import { hooks } from './ui';
 
 // The « Tracés » window sits over the left of the view: a wider page keeps the clicked points clear of it.
 test.use({ viewport: { width: 1680, height: 960 } });
@@ -10,7 +11,7 @@ async function open(page: Page) {
   await openTestRoom(page, fixtureRoom('salles/cables-et-tuyaux'));
   const view = page.locator('canvas[data-robot-model]');
   await expect(view).toHaveAttribute('data-tubes', '828');
-  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.locator(hooks.editer).click();
   await expect(page.locator('.editor-tools')).toBeVisible();
   return view;
 }
@@ -18,9 +19,9 @@ async function open(page: Page) {
 /** The room as it is, from « Exporter » in the header. */
 async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Exporter', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Exporter la scène' });
-  await dialog.getByRole('button', { name: 'Exporter le niveau' }).click();
+  await page.locator(hooks.open.exporter).click();
+  const dialog = page.locator(hooks.dialog.exporter);
+  await dialog.locator(hooks.exportNiveau).click();
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   const { readFileSync } = await import('node:fs');
   return JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
@@ -135,7 +136,7 @@ test('tracé : canalisation à angle droit, plan 2D avec les tracés de la salle
   // The floor plan shows the room's 25 routes (17 cables, 7 pipes, the new busbar).
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  await page.locator(hooks.open.plan).click();
   await expect(page.locator('[data-plan-canvas]')).toHaveAttribute('data-plan-routes', '25');
   if (process.env.AGI_R_SAVE_PHOTOS) await page.locator('[data-plan-canvas]').screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plan-routes.png` });
 });
@@ -211,7 +212,7 @@ test('tracé : le premier tube d’une salle qui n’en avait pas est dessiné a
   await openTestRoom(page, fixtureRoom('salles/reveil'));
   const view = page.locator('canvas[data-robot-model]');
   await expect(view).not.toHaveAttribute('data-tubes', /./);
-  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.locator(hooks.editer).click();
   await expect(page.locator('.editor-tools')).toBeVisible();
   await view.focus();
   await page.keyboard.press('t');

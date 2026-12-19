@@ -2,16 +2,17 @@
 // de Meshs, s'ouvre en un mécanisme éditable : ses pièces en copies, ce qui bouge en pièce mobile.
 import { expect, test } from '@playwright/test';
 import { editorTool, selectEntity } from './helpers';
+import { hooks } from './ui';
 
 test('assemblage animé : de Construire vers Meshs, puis depuis la bibliothèque', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 120_000);
   await page.goto('./?page=studio&scene=noir');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('button', { name: 'Nouvelle scène' }).click();
+  await page.locator(hooks.open.nouvelleScene).click();
   await page.locator('[data-new-template]').evaluate(details => { (details as HTMLDetailsElement).open = true; });
   await page.getByLabel(/^Modèle de salle/).selectOption('empty');
-  await page.getByRole('button', { name: 'Créer et éditer' }).click();
+  await page.locator(hooks.creerEtEditer).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Salle vide');
   await page.locator('[data-view="plan"]').click();
   const box = (await canvas.boundingBox())!;

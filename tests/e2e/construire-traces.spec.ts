@@ -2,6 +2,7 @@
 // depuis la fenêtre « Tracés » ; un tuyau qui finit sur un autre s'y raccorde en té.
 import { expect, test, type Locator } from '@playwright/test';
 import { fixtureRoom, openTestRoom, openTool } from './helpers';
+import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -21,7 +22,7 @@ test('tracés : points de passage tapés, ajoutés, retirés ; un tuyau raccord�
   const view = page.locator('canvas[data-robot-model]');
   await expect(view).toHaveAttribute('data-tubes', '828');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
 
   // A fire pipe: from the floor to the north wall.
   await openTool(left, 'pipe');
@@ -78,7 +79,7 @@ test('tracés : point levé à Maj, glissé à sa hauteur, décalé aux flèches
   const view = page.locator('canvas[data-robot-model]');
   await expect(view).toHaveAttribute('data-tubes', '828');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   // A cable on the floor, two points.
   await openTool(left, 'cable');
   await left.locator('[data-catalog-route="cable:cable-sol"]').click();

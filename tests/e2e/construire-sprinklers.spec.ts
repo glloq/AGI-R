@@ -3,6 +3,7 @@
 // « Retirer » enlève ; chaque fois une étape d'annulation.
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, openTestRoom, openTool } from './helpers';
+import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -12,7 +13,7 @@ test('sprinklers : générés depuis un tuyau, régénérés, annulés puis reti
   const view = page.locator('canvas[data-robot-model]');
   await expect(view).toHaveAttribute('data-tubes', '828');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'pipe');
   await left.locator('[data-route-item="sud-1"]').click();
   await expect(view).toHaveAttribute('data-tube-selected', 'sud-1');

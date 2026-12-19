@@ -3,6 +3,7 @@
 // objectifs), se filtre sur l'objet choisi et ouvre chaque ligne là où elle se modifie.
 import { expect, test, type Page } from '@playwright/test';
 import { automationWithoutGraph, fixtureRoom, frameSelection, openTestRoom, selectEntity } from './helpers';
+import { hooks } from './ui';
 
 // « Orchestrer » opens here on « Réactions » or « Câblage » as these tests expect (it opens on « Graphe » otherwise).
 test.beforeEach(({ page }) => automationWithoutGraph(page));
@@ -66,10 +67,10 @@ test('logique du niveau : liste de tout ce qui programme le niveau, filtre par o
   // Le choix d'onglet est retenu ; en quittant l'atelier, la colonne revient à l'arborescence.
   await page.locator('[data-left-tab="tree"]').click();
   await expect(page.locator('[data-scene-tree]')).toBeVisible();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Construire' }).click();
+  await page.locator(hooks.atelier.construire).click();
   await expect(page.locator('.studio-shell')).not.toHaveAttribute('data-automate', /./);
   await expect(tab).toBeHidden();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Orchestrer' }).click();
+  await page.locator(hooks.atelier.orchestrer).click();
   await expect(page.locator('[data-left-tab="tree"]')).toHaveAttribute('aria-selected', 'true');
   await tab.click();
 });

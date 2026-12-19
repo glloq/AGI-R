@@ -1,6 +1,7 @@
 // Sandbox : mécanismes et contrôles.
 import { expect, test } from '@playwright/test';
 import { approachPrompt, east, editorTool, entityCount, face, faceTowards, fixtureRoom, frameSelection, goTo, openFiles, openRobotSettings, openTestRoom, robotPosition, selectEntity, selectStation, setProfile, settings, stationFrame, turnSteps, untilPlayable, west } from './helpers';
+import { hooks } from './ui';
 
 test('cesse de soumettre des images quand la scène est immobile puis reprend au mouvement', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/switch'), { start: 'sandbox' });
@@ -531,7 +532,7 @@ test('édite la salle dans la vue 3D : sélection, glisser sur la grille, quart 
   await openTestRoom(page, fixtureRoom('salles/materials'), { start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.locator(hooks.editer).click();
   const panel = page.locator('[data-sandbox-editor]');
   await expect(panel).toBeVisible();
   const editCanvas = page.locator('canvas[data-robot-model]');
@@ -594,10 +595,10 @@ test('édite la salle dans la vue 3D : sélection, glisser sur la grille, quart 
   // The door shows the same link from its side.
   await selectEntity(page, 'door-1');
   await expect(panel.locator('[data-connections] [data-connection-input="in"]')).toContainText('Interrupteur');
-  await page.getByRole('button', { name: 'Tester' }).click();
+  await page.locator(hooks.tester).click();
   await expect(panel).toBeHidden();
   await expect(page.locator('.editor-topbar')).toBeHidden();
-  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.locator(hooks.editer).click();
   await selectEntity(page, 'materials-1-crate');
   await expect(panel.getByLabel('X (m)')).toHaveValue(String(moved));
   await expect(panel.getByLabel('Largeur')).toHaveValue('0.6');
@@ -897,10 +898,10 @@ test('démo Hangar, terrain accidenté : chenille basse dans le dévers, châssi
     await page.clock.runFor(100);
     return canvas.getAttribute('data-robot-position');
   }).toMatch(/,/);
-  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.locator(hooks.editer).click();
   const robot = await openRobotSettings(page);
   await robot.locator('[data-level-capabilities]').getByLabel(/^Saut/).selectOption('start');
-  await page.getByRole('button', { name: 'Tester', exact: true }).click();
+  await page.locator(hooks.tester).click();
   await expect(robot).toBeHidden();
   await expect.poll(async () => {
     await page.clock.runFor(100);

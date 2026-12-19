@@ -2,6 +2,7 @@
 // plinthe, main courante — dans le maillage des tubes ; une rambarde solide arrête le robot.
 import { expect, test, type Locator } from '@playwright/test';
 import { fixtureRoom, openTestRoom, openTool } from './helpers';
+import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -21,7 +22,7 @@ test('bordures : rambarde et cordon posés depuis le catalogue, dans le maillage
   const view = page.locator('canvas[data-robot-model]');
   await expect(view).toHaveAttribute('data-tubes', '828');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   // OUTILS-2: the family « Déco et construction » on the left shows its tools on top.
   await left.locator('[data-tool-family="deco"]').click();
   await expect(left.getByRole('button', { name: 'Bordures et rambardes' })).toBeVisible();
@@ -74,7 +75,7 @@ test('balisage lumineux : veilleuses au sol et bandeau, un seul maillage non éc
   await expect(view).toHaveAttribute('data-tubes', '828');
   await expect(view).toHaveAttribute('data-glow', '0');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   // OUTILS-2: the glowing lines are reached from « Lampes », which stays lit in its row.
   await openTool(left, 'Lampes');
   await left.locator('[data-equipment-glow="veilleuses"]').click();
@@ -110,10 +111,10 @@ test('balisage de signal : un bandeau s’allume avec l’interrupteur, éteint 
   // The lighter example map first, as `openTestRoom` does (the default one is Complexe, the crash test map).
   await page.goto('./?page=studio&scene=noir');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('button', { name: 'Charger' }).click();
+  await page.locator(hooks.open.charger).click();
   await page.locator('[data-room-file]').setInputFiles({ name: 'signal.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(room)) });
   await expect(canvas).toHaveAttribute('data-glow', /^[1-9]/);
-  await page.getByRole('button', { name: 'Tester', exact: true }).click();
+  await page.locator(hooks.tester).click();
   await expect(page.locator('[data-sandbox-editor]')).toBeHidden();
   await canvas.focus();
   await expect(page.locator('[data-status]')).toContainText('Interrupteur');

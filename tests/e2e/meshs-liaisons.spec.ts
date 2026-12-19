@@ -3,6 +3,7 @@
 // min/max ; publié et posé dans la salle, Animer montre un curseur par articulation qui pose une clé.
 import { expect, test } from '@playwright/test';
 import { selectEntity } from './helpers';
+import { hooks } from './ui';
 
 test('bras articulé : liaisons réglées dans Meshs, curseurs d’articulations dans Animer', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 120_000);
@@ -10,8 +11,8 @@ test('bras articulé : liaisons réglées dans Meshs, curseurs d’articulations
   await page.goto('./?page=sandbox');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('group', { name: 'Fichier de la salle' }).getByRole('button', { name: 'Éditer' }).click();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Meshs' }).click();
+  await page.locator(hooks.editer).click();
+  await page.locator(hooks.atelier.meshs).click();
   await expect(page.locator('[data-mesh-dock]')).toBeVisible();
   const message = page.locator('[data-mesh-message]');
 

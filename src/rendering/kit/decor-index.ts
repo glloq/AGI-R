@@ -32,4 +32,5 @@ export const DECOR_LOTS: Readonly<Record<number, readonly string[]>> = {
   26: ['pa-horn', 'wall-speaker', 'ceiling-speaker'],
   29: ['letter-tray', 'architect-lamp', 'breaker-panel', 'electric-meter', 'junction-box', 'pedestal-fan', 'extractor-fan', 'manhole-cover', 'drain-grate', 'bench-vise', 'tool-pegboard', 'hammer', 'adjustable-wrench', 'screwdriver', 'hand-truck', 'welding-cart', 'hanging-cables', 'fallen-ceiling-tile', 'rubble-pile', 'alarm-clock', 'thermos', 'boombox', 'playing-cards', 'desk-globe'],
   27: ['round-column', 'plinth-column', 'octagonal-column', 'capsule-crate'],
+  30: ['button-square', 'button-triangle', 'button-round', 'toggle-switch', 'flat-switch'],
 };

@@ -3,6 +3,7 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { approachPrompt, fixtureRoom, openTestRoom, ROOM_SCHEMA_VERSION } from './helpers';
+import { hooks } from './ui';
 
 test('Lab : un objectif écrit dans les réglages est suivi en essai et expliqué par « Pourquoi ? »', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/switch'));
@@ -16,8 +17,8 @@ test('Lab : un objectif écrit dans les réglages est suivi en essai et expliqu�
   await diagnostic.getByRole('button', { name: 'Fermer' }).click();
 
   // Written in the level settings: one step, the door of the first cell must open.
-  await page.getByRole('button', { name: 'Éditer' }).click();
-  await page.getByRole('button', { name: 'Réglages du niveau', exact: true }).click();
+  await page.locator(hooks.editer).click();
+  await page.locator(hooks.open.reglagesNiveau).click();
   const settings = page.locator('dialog.level-dialog');
   await settings.getByRole('tab', { name: 'Objectifs' }).click();
   await settings.locator('[data-objective-add]').click();
@@ -51,11 +52,11 @@ test('Lab : un objectif écrit dans les réglages est suivi en essai et expliqu�
   await diagnostic.getByRole('button', { name: 'Fermer' }).click();
 
   // Back in the editor, the exported room carries the objective at the current schema version.
-  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.locator(hooks.editer).click();
   const pending = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Exporter', exact: true }).click();
-  const exporter = page.getByRole('dialog', { name: 'Exporter la scène' });
-  await exporter.getByRole('button', { name: 'Exporter le niveau' }).click();
+  await page.locator(hooks.open.exporter).click();
+  const exporter = page.locator(hooks.dialog.exporter);
+  await exporter.locator(hooks.exportNiveau).click();
   await exporter.getByRole('button', { name: 'Fermer' }).click();
   const room = JSON.parse(readFileSync((await (await pending).path())!, 'utf8')) as { schemaVersion: number; objectives?: unknown };
   expect(room.schemaVersion).toBe(ROOM_SCHEMA_VERSION);

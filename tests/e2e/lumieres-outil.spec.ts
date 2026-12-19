@@ -3,14 +3,15 @@
 // recharger la vue, et un modèle changé dans l'inspecteur qui prend sa propre taille.
 import { expect, test, type Page } from '@playwright/test';
 import { fixtureRoom, openTestRoom, openTool } from './helpers';
+import { hooks } from './ui';
 
 type Saved = { entities: { id: string; model?: string; position: number[]; size: number[]; color: string; mechanism?: { type: string; style?: string; intensity?: number } }[] };
 
 async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Exporter', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Exporter la scène' });
-  await dialog.getByRole('button', { name: 'Exporter le niveau' }).click();
+  await page.locator(hooks.open.exporter).click();
+  const dialog = page.locator(hooks.dialog.exporter);
+  await dialog.locator(hooks.exportNiveau).click();
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   const { readFileSync } = await import('node:fs');
   return JSON.parse(readFileSync((await (await pending).path())!, 'utf8')) as Saved;
@@ -19,7 +20,7 @@ async function downloadRoom(page: Page) {
 test('« Lampes » : toutes les lampes par endroit, posées sans recharger la vue, veilleuses et bandeau à un clic', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/lampe'), { atelier: 'construire' });
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'light');
   const side = left.locator('[data-equipment-side]');
   await expect(side.locator('[data-equipment-group]')).toHaveCount(5);

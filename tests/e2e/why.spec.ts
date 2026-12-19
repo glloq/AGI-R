@@ -2,6 +2,7 @@
 // et ce qui le bloque, lu dans le monde en cours d'essai, puis au départ du niveau en édition.
 import { expect, test } from '@playwright/test';
 import { approachPrompt, fixtureRoom, openTestRoom, selectEntity } from './helpers';
+import { hooks } from './ui';
 
 test('Lab : « Pourquoi ? » nomme ce qui bloque une porte, en essai puis en édition', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/switch'));
@@ -35,7 +36,7 @@ test('Lab : « Pourquoi ? » nomme ce qui bloque une porte, en essai puis en éd
   await dialog.getByRole('button', { name: 'Fermer' }).click();
 
   // In the editor the question is asked of the level as it starts, for the selection.
-  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.locator(hooks.editer).click();
   await expect(open).toBeHidden();
   await selectEntity(page, 'switch-1-gate');
   const start = page.locator('[data-why]');

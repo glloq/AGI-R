@@ -1,4 +1,5 @@
-import { kitAssetFor, kitColliders } from '../content/asset-kit';
+import { kitAssetFor } from '../content/asset-kit';
+import { kitCollidersFor } from '../content/kit-colliders';
 import { chosenLod, lodLabels, meshKind, toKind, toLod, type CollisionLod } from '../content/mesh-config';
 import { bakeColliders, type BakedLod } from '../content/collision-bake';
 import { localSize, orientationMatrix, visualQuarterTurns } from '../content/room-edit';
@@ -46,7 +47,7 @@ type Collider = NonNullable<Entity['colliders']>[number];
 /** The model's own boxes (« primitives combinées »): a kit preset for a static kit prop. */
 export function compoundBoxes(entity: Entity): Collider[] | undefined {
   if (!entity.solid || entity.mechanism || entity.grippable || !entity.model || entity.importedModel) return entity.importedModel ? entity.colliders : undefined;
-  return kitColliders(entity.model, entity.size);
+  return kitCollidersFor(entity.model, entity.size);
 }
 
 /**

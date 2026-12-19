@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { showMeshControl } from './helpers';
+import { hooks } from './ui';
 
 test('Meshs publie une zone granuleuse ; Construire ajuste cette zone sur une copie', async ({ page }) => {
   test.setTimeout(120_000);
@@ -8,7 +9,7 @@ test('Meshs publie une zone granuleuse ; Construire ajuste cette zone sur une co
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (/WebGLProgram|Shader Error/.test(message.text())) errors.push(message.text()); });
   await page.goto('./?page=studio&scene=noir&edit=1');
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Meshs' }).click();
+  await page.locator(hooks.atelier.meshs).click();
   await expect(page.locator('[data-mesh-welcome]')).toBeVisible({ timeout: 15_000 });
   await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
   await page.locator('[data-mesh-primitive="box"]').dblclick();

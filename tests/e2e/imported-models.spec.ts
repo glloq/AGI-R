@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { approachPrompt, fixtureRoom, openFiles, openTestRoom, readLevelFile } from './helpers';
+import { hooks } from './ui';
 
 const fixture = (name: string) => readFileSync(`tests/fixtures/models/${name}`);
 
@@ -19,11 +20,11 @@ async function newEmptyRoom(page: Page) {
   await page.goto('./?page=studio&scene=noir');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('button', { name: 'Nouvelle scène' }).click();
+  await page.locator(hooks.open.nouvelleScene).click();
   await page.locator('[data-new-template]').evaluate(details => { (details as HTMLDetailsElement).open = true; });
   await page.getByLabel(/^Modèle de salle/).selectOption('empty');
   await page.getByLabel('Largeur (m)').fill('4');
-  await page.getByRole('button', { name: 'Créer et éditer' }).click();
+  await page.locator(hooks.creerEtEditer).click();
   await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
   return canvas;
 }
@@ -32,7 +33,7 @@ async function newEmptyRoom(page: Page) {
 async function exportFile(page: Page) {
   const dialog = await openFiles(page, 'Exporter');
   const pending = page.waitForEvent('download');
-  await dialog.getByRole('button', { name: 'Exporter le niveau' }).click();
+  await dialog.locator(hooks.exportNiveau).click();
   const download = await pending;
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   return { name: download.suggestedFilename(), ...readLevelFile((await download.path())!) };

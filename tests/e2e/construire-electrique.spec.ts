@@ -2,6 +2,7 @@
 // passe-câble au sol (rampe basse que le robot franchit), posés comme les autres câbles.
 import { expect, test, type Locator } from '@playwright/test';
 import { fixtureRoom, openTestRoom, openTool } from './helpers';
+import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -20,7 +21,7 @@ test('Électrique : passe-câble au sol posé, changé en chemin de câbles, une
   const view = page.locator('canvas[data-robot-model]');
   await expect(view).toHaveAttribute('data-tubes', '828');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'cable');
   for (const id of ['chemin-de-cables', 'chemin-mural', 'passe-cable']) await expect(left.locator(`[data-catalog-route="cable:${id}"]`)).toBeVisible();
   const tubes = async () => Number(await view.getAttribute('data-tubes'));

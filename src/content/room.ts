@@ -11,7 +11,7 @@ import { aiCastIds } from './ai-cast';
 import { VOICE_LIMITS, voiceBases } from './voix/voices';
 import { scoreSettingsSchema } from './score-board';
 import { ziaRepliesSchema } from './zia';
-import { MINI_GAME_IDS, WINDOW_FRAMES, WINDOW_SIZES } from './mini-games';
+import { MINI_GAME_IDS, MINI_GAME_SIZES, WINDOW_FRAMES, WINDOW_SIZES } from './mini-games';
 import { ziaKeywordsSchema } from './zia-keywords';
 import { dialoguesSchema } from './dialogues';
 import { statsSettingsSchema } from './play-stats';
@@ -77,6 +77,12 @@ export const calculations = ['add', 'subtract', 'multiply', 'min', 'max'] as con
 /** How a timer answers its input (v31). */
 export const timerModes = ['hold', 'pulse', 'repeat'] as const;
 const color = z.string().check(z.regex(/^#[0-9a-f]{6}$/i));
+/** Look and way of a duct's hatch (lot AC-5): every field optional, `{}` the plain rising panel. */
+const hatchStyle = z.strictObject({
+  look: z.optional(z.enum(['grate', 'flap'])),
+  slide: z.optional(z.enum(['down', 'left', 'right'])),
+  tint: z.optional(color),
+});
 /** Bundled images must exist in the library; imported textures are checked when loaded. */
 const knownPicture = (id: string) => !IMAGE_ID.test(id) || bundledImage(id) !== undefined || POSTER_ID.test(id);
 const surfaceId = z.string().check(z.refine(id => isSurfaceMaterial(id) && knownPicture(id), 'Matériau de surface inconnu.'));
@@ -136,9 +142,12 @@ const mechanisms = z.discriminatedUnion('type', [
      * grid starts again each time it is opened (otherwise it keeps its state).
      */
     grid: z.optional(z.strictObject({
-      /** MJ-2 (docs/86): the arcade games join the grid games (`size` is then their level, 3 to 6). */
+      /**
+       * MJ-2 (docs/86): the arcade games join the grid games (`size` is then their level). JEUX-3
+       * (docs/115): 2 to 7, six levels from « Découverte » to « Maître » (3 to 6 before: still valid).
+       */
       game: z.enum(MINI_GAME_IDS),
-      size: int(3, 6),
+      size: int(MINI_GAME_SIZES[0], MINI_GAME_SIZES[MINI_GAME_SIZES.length - 1]!),
       seed: int(0, 999999),
       reset: z.optional(z.literal(true)),
       /** MJ-3 (docs/86, greg answer 563): the world keeps running during the game (paused otherwise). */
@@ -946,6 +955,12 @@ export const floorPlanSchema = z.strictObject({
      */
     hatchKey: z.optional(z.tuple([text(0, 64), text(0, 64)])),
     /**
+     * How each end's hatch looks and opens (lot AC-5, docs/93): a `grate` or a robot `flap` (absent:
+     * a plain panel), sliding `up` (absent), `down`, `left` or `right` as seen from the room, in its
+     * `tint`. Only where `hatch` is set; a floor hatch keeps its look. Optional, no migration.
+     */
+    hatchStyle: z.optional(z.tuple([hatchStyle, hatchStyle])),
+    /**
      * Inside height (v65, PL-10b; free from 0.23 to 1.5 m since v68, PL-10c); absent, 0.34 (R-01
      * folded up). Under 0.30, R-01 does not get in.
      */
@@ -1120,6 +1135,8 @@ export const floorPlanSchema = z.strictObject({
     motion: z.optional(z.enum(DOOR_MOTIONS)),
     /** The other way (AC-1): a swinging leaf opens into the other room, a sliding one slides the other way. */
     flip: z.optional(z.literal(true)),
+    /** Colour of the leaf (lot AC-5, docs/93), the robot flaps above all; absent, its model's own. Optional, no migration. */
+    tint: z.optional(color),
   })).check(z.maxLength(64)),
 });
 export type FloorPlan = z.output<typeof floorPlanSchema>;

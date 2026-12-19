@@ -3,13 +3,14 @@
 // le plan 2D : le réseau de chaque pièce (un clic le change), son terminal, ses haut-parleurs.
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, openTestRoom } from './helpers';
+import { hooks } from './ui';
 
 test('atelier ZIA : pleine largeur, trois colonnes, lieux sur le plan, réseau d’une pièce changé d’un clic', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await openTestRoom(page, fixtureRoom('salles/bureaux'), { start: 'sandbox' });
   await page.locator('[data-edit-mode]').click();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'ZIA' }).click();
+  await page.locator(hooks.atelier.zia).click();
   const shell = page.locator('.studio-shell');
   const dock = page.locator('[data-term-dock]');
   await expect(shell).toHaveAttribute('data-terminals', 'edit', { timeout: 20_000 });
@@ -45,7 +46,7 @@ test('répliques de ZIA : les siennes, une réécrite, une nouvelle, puis « ZIA
   await page.setViewportSize({ width: 1440, height: 900 });
   await openTestRoom(page, fixtureRoom('salles/bureaux'), { start: 'sandbox' });
   await page.locator('[data-edit-mode]').click();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'ZIA' }).click();
+  await page.locator(hooks.atelier.zia).click();
   const dock = page.locator('[data-term-dock]');
   await dock.locator('[data-term-tab="replies"]').click();
   const cards = dock.locator('[data-zia-reply]');
@@ -83,7 +84,7 @@ test('échanges de ZIA (ZA-1, ZA-2) : un échange créé, sa phrase, une questio
   await page.setViewportSize({ width: 1440, height: 900 });
   await openTestRoom(page, fixtureRoom('salles/bureaux'), { start: 'sandbox' });
   await page.locator('[data-edit-mode]').click();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'ZIA' }).click();
+  await page.locator(hooks.atelier.zia).click();
   const dock = page.locator('[data-term-dock]');
   // The page opens on the dialogues (ZIA-NOEUDS-2); her exchanges are one section away.
   await dock.locator('[data-term-tab="exchanges"]').click();
@@ -121,7 +122,7 @@ test('mots-clés de ZIA (ZA-3) : les courants en un clic, une phrase essayée', 
   await page.setViewportSize({ width: 1440, height: 900 });
   await openTestRoom(page, fixtureRoom('salles/bureaux'), { start: 'sandbox' });
   await page.locator('[data-edit-mode]').click();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'ZIA' }).click();
+  await page.locator(hooks.atelier.zia).click();
   const dock = page.locator('[data-term-dock]');
   await dock.locator('[data-term-tab="keywords"]').click();
   await dock.locator('[data-zia-common-keywords]').click();
@@ -156,7 +157,7 @@ test('humeurs et affection (ZA-4) : ses visages, une bulle qui fait monter l’a
   await page.setViewportSize({ width: 1440, height: 900 });
   await openTestRoom(page, fixtureRoom('salles/bureaux'), { start: 'sandbox' });
   await page.locator('[data-edit-mode]').click();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'ZIA' }).click();
+  await page.locator(hooks.atelier.zia).click();
   const dock = page.locator('[data-term-dock]');
   await dock.locator('[data-term-tab="exchanges"]').click();
   await dock.locator('[data-zia-add-exchange]').click();

@@ -2,6 +2,7 @@
 // depuis l'outil « Pièges de téléportation » d'Outils › Interactions.
 import { expect, test, type Locator } from '@playwright/test';
 import { fixtureRoom, openTestRoom, openTool } from './helpers';
+import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -20,7 +21,7 @@ test('Pièges de téléportation : posé dans le passage, arrivée cliquée, tou
   await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'teleport');
   const side = left.locator('[data-teleport-side]');
   await expect(side).toBeVisible();

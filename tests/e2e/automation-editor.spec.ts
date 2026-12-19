@@ -3,6 +3,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { automationWithoutGraph, fixtureRoom, openFiles, openTestRoom, selectEntity, switchMode } from './helpers';
+import { hooks } from './ui';
 
 // These tests are about « Réactions » and « Câblage avancé » (the atelier opens on « Graphe » otherwise).
 test.beforeEach(({ page }) => automationWithoutGraph(page));
@@ -34,7 +35,7 @@ test('atelier « Orchestrer » : graphe du câblage, règle en phrase, bloc, fil
   const shell = page.locator('.studio-shell');
   const graph = page.locator('[data-auto-graph]');
   const status = page.locator('[data-auto-message]');
-  const ateliers = page.getByRole('group', { name: 'Ateliers' });
+  const ateliers = page.locator(hooks.ateliers);
   const ports = async () => {
     await graph.dispatchEvent('diagnostic');
     return JSON.parse((await graph.getAttribute('data-ports'))!) as Ports;
@@ -48,12 +49,12 @@ test('atelier « Orchestrer » : graphe du câblage, règle en phrase, bloc, fil
   // 1. The atelier belongs to the editor; it rearranges the window around the graph.
   await switchMode(page);
   await expect(ateliers.getByRole('button')).toHaveText(['Construire', 'Animer', 'Orchestrer', 'ZIA', 'Meshs', 'Sons']);
-  await ateliers.getByRole('button', { name: 'Orchestrer' }).click();
+  await ateliers.locator(hooks.atelier.orchestrer).click();
   await expect(shell).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
-  await expect(ateliers.getByRole('button', { name: 'Orchestrer' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(ateliers.getByRole('button', { name: 'Construire' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(ateliers.locator(hooks.atelier.orchestrer)).toHaveAttribute('aria-pressed', 'true');
+  await expect(ateliers.locator(hooks.atelier.construire)).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('[data-left-tab="catalog"]')).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Plan', exact: true })).toBeHidden();
+  await expect(page.locator(hooks.open.plan)).toBeHidden();
   // The switch and its lamp are one puzzle; the two markings, wired to nothing, wait in « Non reliés ».
   await expect(graph).toHaveAttribute('data-nodes', '4');
   await expect(graph).toHaveAttribute('data-edges', '1');
@@ -204,14 +205,14 @@ test('atelier « Orchestrer » : graphe du câblage, règle en phrase, bloc, fil
   // 9. Back to the editor, then « Construire » closes the atelier.
   await switchMode(page);
   await expect(shell).toHaveAttribute('data-automate', 'edit');
-  await ateliers.getByRole('button', { name: 'Animer' }).click();
+  await ateliers.locator(hooks.atelier.animer).click();
   await expect(shell).toHaveAttribute('data-animate', 'edit', { timeout: 20_000 });
   await expect(shell).not.toHaveAttribute('data-automate');
   await expect(page.locator('[data-auto-dock]')).toBeHidden();
-  await ateliers.getByRole('button', { name: 'Orchestrer' }).click();
+  await ateliers.locator(hooks.atelier.orchestrer).click();
   await expect(shell).toHaveAttribute('data-automate', 'edit');
   await expect(shell).not.toHaveAttribute('data-animate');
-  await ateliers.getByRole('button', { name: 'Construire' }).click();
+  await ateliers.locator(hooks.atelier.construire).click();
   await expect(shell).not.toHaveAttribute('data-automate');
   await expect(page.locator('[data-auto-dock]')).toBeHidden();
   await expect(page.locator('[data-left-tab="catalog"]')).toBeVisible();
@@ -256,7 +257,7 @@ async function openAtelier(page: Page, scene: string) {
   await openTestRoom(page, fixtureRoom(`salles/${scene}`), { start: 'sandbox' });
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await switchMode(page);
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Orchestrer' }).click();
+  await page.locator(hooks.atelier.orchestrer).click();
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
 }
 /** What the graph says of itself, and a click on a node wherever it stands (the graph is scrolled to it). */
@@ -1686,7 +1687,7 @@ test('pont entre « Orchestrer » et « Animer » : d’un contrôleur à son an
   await page.locator('[data-auto-read]').click();
 
   // 6. An animation nothing is wired to: « Logique » says which sentence does it all at once.
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Animer' }).click();
+  await page.locator(hooks.atelier.animer).click();
   await expect(shell).toHaveAttribute('data-animate', 'edit');
   await clip.selectOption('chenillard');
   await page.locator('[data-anim-tab="logic"]').click();
@@ -1856,7 +1857,7 @@ test('atelier « Orchestrer » en trois colonnes : réglages sur toute la hauteu
   await openTestRoom(page, fixtureRoom('salles/lampe'), { start: 'sandbox' });
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await switchMode(page);
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Orchestrer' }).click();
+  await page.locator(hooks.atelier.orchestrer).click();
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
   const box = async (selector: string) => (await page.locator(selector).first().boundingBox())!;
   let [left, side, dock] = [await box('.studio-left'), await box('.studio-right'), await box('[data-auto-dock]')];

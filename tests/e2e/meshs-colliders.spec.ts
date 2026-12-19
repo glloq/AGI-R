@@ -3,14 +3,15 @@
 // l'élément la rend visible ou boîte ; publiée, le manifeste porte la boîte.
 import { expect, test } from '@playwright/test';
 import { showMeshControl } from './helpers';
+import { hooks } from './ui';
 
 test('Meshs : boîte de collision autour d’un élément, case de l’élément, publication', async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./?page=sandbox');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('group', { name: 'Fichier de la salle' }).getByRole('button', { name: 'Éditer' }).click();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Meshs' }).click();
+  await page.locator(hooks.editer).click();
+  await page.locator(hooks.atelier.meshs).click();
   await expect(page.locator('[data-mesh-dock]')).toBeVisible();
   const message = page.locator('[data-mesh-message]');
   const status = page.locator('[data-mesh-status]');

@@ -2,12 +2,13 @@
 // l'inspecteur ; publier ce modèle le donne à l'objet, en une étape d'annulation de la salle.
 import { expect, test, type Page } from '@playwright/test';
 import { readLevelFile, selectEntity } from './helpers';
+import { hooks } from './ui';
 
 async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Exporter', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Exporter la scène' });
-  await dialog.getByRole('button', { name: 'Exporter le niveau' }).click();
+  await page.locator(hooks.open.exporter).click();
+  const dialog = page.locator(hooks.dialog.exporter);
+  await dialog.locator(hooks.exportNiveau).click();
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   // With an imported model the level is the binary « .agir » (ADR 0100).
   return readLevelFile((await (await pending).path())!).room;
