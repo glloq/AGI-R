@@ -205,3 +205,21 @@ test('ZIA-NOEUDS-4 : l’inspecteur montre ce que voit le joueur (canal, visage 
   await graph.click({ position: { x: 5, y: 5 } });
   await expect(page.locator('[data-dlg-test-screen] [data-dlg-preview]').first()).toBeVisible();
 });
+
+test('ZIA-NOEUDS-7 : une conversation toute faite en un clic (oui / non qui rejoint la même fin)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const { readFileSync } = await import('node:fs');
+  const fixture = JSON.parse(readFileSync('tests/e2e/fixtures/veilleuse.json', 'utf8'));
+  await openTestRoom(page, { ...fixture, title: 'Modèles' }, { atelier: 'terminaux' });
+  await page.locator('[data-term-tab="ia-dialogues"]').click();
+  await expect(page.locator('[data-dlg-add]')).toBeVisible({ timeout: 20_000 });
+  await page.locator('[data-dlg-new-who]').selectOption('bleu');
+  await page.locator('[data-dlg-template]').selectOption('oui-non');
+  await page.locator('[data-dlg-add]').click();
+  const graph = page.locator('[data-dlg-graph]');
+  await expect(graph.locator('[data-dlg-node]')).toHaveCount(5);
+  await expect(graph.locator('[data-dlg-node="question"]')).toHaveAttribute('data-dlg-family', 'question');
+  await expect(graph.locator('[data-dlg-node="merci"]')).toHaveAttribute('data-dlg-who', 'bleu');
+  await expect(graph.locator('[data-dlg-node="fin"] .dlg-joined')).toHaveText(/^⇢2/);
+  await expect(page.locator('[data-dlg-tab]')).toContainText('Question oui / non');
+});

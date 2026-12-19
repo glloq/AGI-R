@@ -12,6 +12,7 @@ import { ziaSays } from '../../content/zia-lines';
 import { mountDialogueTest } from './dialogue-test';
 import { paintCastFace } from './cast-bar';
 import { playerPreview } from './player-preview';
+import { DIALOGUE_TEMPLATES, dialogueFromTemplate } from '../../content/dialogue-templates';
 import { conditionEditor } from './dialogue-condition';
 import { area, button, choice, field, h, input, type Pair } from './dom';
 
@@ -68,6 +69,9 @@ const KIND_HINTS: Readonly<Record<DialogueNodeKind, string>> = {
  */
 const castIcons = new Map<AiCastId, string>();
 let castIconsLoading = false;
+/** The template chosen last for « ＋ Dialogue » (kept while the page redraws). */
+let lastTemplate = '';
+
 function castIcon(who: AiCastId, ready: () => void) {
   if (!castIconsLoading) {
     castIconsLoading = true;
@@ -159,13 +163,28 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
     const current = host.room();
     if (!current) return;
     if ((current.dialogues ?? []).length >= DIALOGUE_LIMITS.dialogues) { host.report(`Au plus ${DIALOGUE_LIMITS.dialogues} dialogues par niveau.`); return; }
-    const made = newDialogue(current, `Dialogue ${(current.dialogues ?? []).length + 1}`, who.value as AiCastId);
+    // ZIA-NOEUDS-7: a whole conversation from a template, or the bare one.
+    const template = DIALOGUE_TEMPLATES.find(item => item.id === model.value);
+    const made = (template && dialogueFromTemplate(current, template.id, who.value as AiCastId)) || newDialogue(current, `Dialogue ${(current.dialogues ?? []).length + 1}`, who.value as AiCastId);
     state.open = [...state.open, made.id];
     state.current = made.id;
     state.node = undefined;
-    commitDialogue(made, made.id, 'Nouveau dialogue : un départ, un message, une fin. Orchestrer le lance (« Lancer le dialogue »).');
+    commitDialogue(made, made.id, template
+      ? `« ${template.label} » : ${template.summary} Orchestrer le lance (« Lancer le dialogue »).`
+      : 'Nouveau dialogue : un départ, un message, une fin. Orchestrer le lance (« Lancer le dialogue »).');
   }, 'Un nouveau dialogue de l’IA choisie : un départ, un message, une fin', { dlgAdd: '' });
   add.classList.add('dlg-tool-main');
+  const model = h('select');
+  model.setAttribute('aria-label', 'Modèle du nouveau dialogue');
+  model.title = 'Une conversation toute faite, en nœuds, à reprendre';
+  model.dataset.dlgTemplate = '';
+  model.append(new Option('vide', ''), ...DIALOGUE_TEMPLATES.map(item => {
+    const option = new Option(item.label, item.id);
+    option.title = item.summary;
+    return option;
+  }));
+  model.value = lastTemplate;
+  model.onchange = () => { lastTemplate = model.value; };
   const palette = h('div', { className: 'dlg-palette', role: 'group' });
   palette.setAttribute('aria-label', 'Ajouter un nœud');
   palette.dataset.dlgPalette = '';
@@ -229,7 +248,7 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
     tabs.append(tab);
   }
   // A new dialogue opens as one more tab: its button ends the row of tabs, as in Meshs.
-  tabs.append(h('span', { className: 'term-spring' }), h('div', { className: 'dlg-tool-group dlg-new' }, who, add));
+  tabs.append(h('span', { className: 'term-spring' }), h('div', { className: 'dlg-tool-group dlg-new' }, who, model, add));
   panel.append(tabs, toolbar);
   if (!dialogue) {
     panel.append(h('p', { className: 'term-hint', textContent: all.length ? 'Ouvrez un dialogue à gauche.' : 'Aucun dialogue : « ＋ Dialogue » en haut en crée un.' }));
