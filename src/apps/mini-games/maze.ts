@@ -9,7 +9,8 @@ import { arcade, arcadePreview, clear, block, orb, type ArcadeGame, type ArcadeS
 export interface MazeState extends ArcadeState { cols: number; rows: number; open: number[]; at: number; steps: number; repeat: number }
 
 const W = 480, H = 360;
-const SIZES = [[8, 6], [12, 9], [16, 12], [20, 15]] as const;
+/** By level, from « Découverte » (-1) to « Maître » (4) (JEUX-3). */
+const SIZES = [[6, 4], [8, 6], [12, 9], [16, 12], [20, 15], [24, 18]] as const;
 const MOVES = [[1, 0, -1, 4], [2, 1, 0, 8], [4, 0, 1, 1], [8, -1, 0, 2]] as const;
 
 /** A perfect maze by a depth first walk (iterative: no deep recursion on 300 cells). */
@@ -47,7 +48,7 @@ const cellSize = (state: MazeState) => Math.floor(Math.min((W - 20) / state.cols
 export const mazeGame: ArcadeGame<MazeState> = {
   width: W, height: H,
   init(level, seed) {
-    const [cols, rows] = SIZES[level]!;
+    const [cols, rows] = SIZES[level + 1]!;
     return { phase: 'ready', cols, rows, open: carve(cols, rows, seed), at: 0, steps: 0, repeat: 0 };
   },
   step(state, input, seconds) {

@@ -10,8 +10,9 @@ import { mix } from './stage';
 export interface DetectorState extends ArcadeState { cols: number; rows: number; count: number; seed: number; leaks: boolean[] | undefined; opened: boolean[]; marked: boolean[]; touched: number; lives: number; cursor: number; marking: boolean }
 
 const W = 480, H = 360, BAR = 36;
-const SIZES = [[6, 5], [8, 6], [10, 7], [12, 8]] as const;
-const SHARE = [0.12, 0.14, 0.16, 0.18];
+/** By level, from « Découverte » (-1) to « Maître » (4) (JEUX-3). */
+const SIZES = [[5, 4], [6, 5], [8, 6], [10, 7], [12, 8], [14, 9]] as const;
+const SHARE = [0.1, 0.12, 0.14, 0.16, 0.18, 0.2];
 const COLORS = ['', '#4fb3e8', '#6fdc8c', '#f2c94c', '#f2994a', '#e5604f', '#bb6bd9', '#e8eef1', '#e8eef1'];
 
 const around = (state: DetectorState, cell: number) => {
@@ -59,9 +60,9 @@ const origin = (state: DetectorState) => { const size = cellSize(state); return 
 export const detectorGame: ArcadeGame<DetectorState> = {
   width: W, height: H,
   init(level, seed, tune) {
-    const [cols, rows] = SIZES[level]!;
+    const [cols, rows] = SIZES[level + 1]!;
     const cells = cols * rows;
-    return { phase: 'ready', cols, rows, count: Math.round(cells * SHARE[level]!), seed, leaks: undefined, opened: new Array<boolean>(cells).fill(false), marked: new Array<boolean>(cells).fill(false), touched: 0, lives: tune?.lives ?? 1, cursor: 0, marking: false };
+    return { phase: 'ready', cols, rows, count: Math.round(cells * SHARE[level + 1]!), seed, leaks: undefined, opened: new Array<boolean>(cells).fill(false), marked: new Array<boolean>(cells).fill(false), touched: 0, lives: tune?.lives ?? 1, cursor: 0, marking: false };
   },
   step(state, input) {
     const n = state.cols;

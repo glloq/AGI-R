@@ -56,10 +56,23 @@ export const MINI_GAMES: Readonly<Record<MiniGameId, MiniGameInfo>> = {
   bricks: { label: 'Briques', kind: 'arcade', group: 'Arcade', prompt: 'Percer le pare-feu', lives: 'Balles' },
 };
 
+/**
+ * JEUX-3 (docs/115): the sizes an author can choose, from the simplest to the hardest. A grid
+ * game takes it as the side of its grid (2 × 2 … 7 × 7); an arcade game as its level.
+ */
+export const MINI_GAME_SIZES = [2, 3, 4, 5, 6, 7] as const;
+
 /** Words of the size of a game: « 4 × 4 » for a grid, a level for an arcade game. */
-export const LEVEL_WORDS = ['Facile', 'Moyen', 'Difficile', 'Expert'] as const;
+export const LEVEL_WORDS = ['Découverte', 'Facile', 'Moyen', 'Difficile', 'Expert', 'Maître'] as const;
+
+/**
+ * The level an arcade game is built at: -1 (« Découverte ») … 4 (« Maître »). Facile stays 0 and
+ * Expert 3, as before JEUX-3: a screen saved then plays the same game.
+ */
+export const levelOf = (size: number) => Math.min(4, Math.max(-1, Math.round(size) - 3));
+
 export const sizeWords = (game: MiniGameId, size: number) =>
-  MINI_GAMES[game].kind === 'grid' ? `${size} × ${size}` : LEVEL_WORDS[Math.min(3, Math.max(0, size - 3))]!;
+  MINI_GAMES[game].kind === 'grid' ? `${size} × ${size}` : LEVEL_WORDS[levelOf(size) + 1]!;
 
 /** The look of the window's frame (« type de fenêtre »). */
 export const WINDOW_FRAMES = ['console', 'arcade', 'tablet', 'plain'] as const;

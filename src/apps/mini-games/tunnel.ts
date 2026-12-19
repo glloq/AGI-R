@@ -13,8 +13,8 @@ export interface TunnelState extends ArcadeState { level: number; y: number; vy:
 const W = 480, H = 360, SLICE = 24, X = 110, RADIUS = 9, GRAVITY = 520, PUSH = -210;
 
 function addSlice(state: TunnelState) {
-  const gap = Math.max(110, 230 - 20 * state.level - 40 * (state.time / state.duration));
-  state.center = Math.max(gap / 2 + 10, Math.min(H - gap / 2 - 10, state.center + (state.next() - 0.5) * (18 + 4 * state.level)));
+  const gap = Math.max(110, 230 - 20 * Math.min(3, state.level) - 40 * (state.time / state.duration));
+  state.center = Math.max(gap / 2 + 10, Math.min(H - gap / 2 - 10, state.center + (state.next() - 0.5) * (18 + 4 * Math.min(3, state.level))));
   state.slices.push({ top: state.center - gap / 2, bottom: state.center + gap / 2 });
 }
 
@@ -26,7 +26,7 @@ export function sliceAt(state: TunnelState, x: number) {
 export const tunnelGame: ArcadeGame<TunnelState> = {
   width: W, height: H,
   init(level, seed, tune) {
-    const state: TunnelState = { phase: 'ready', level, y: H / 2, vy: 0, scroll: 0, time: 0, duration: tune?.goal ?? 15 + 5 * level, hits: 0, lives: tune?.lives ?? 3, grace: 0, slices: [], center: H / 2, next: random(seed) };
+    const state: TunnelState = { phase: 'ready', level, y: H / 2, vy: 0, scroll: 0, time: 0, duration: tune?.goal ?? 15 + 5 * level, hits: 0, lives: tune?.lives ?? (level > 3 ? 2 : 3), grace: 0, slices: [], center: H / 2, next: random(seed) };
     // A straight start, then the duct winds.
     for (let i = 0; i < W / SLICE + 2; i++) {
       if (i < 8) state.slices.push({ top: H / 2 - 120, bottom: H / 2 + 120 });
@@ -40,7 +40,7 @@ export const tunnelGame: ArcadeGame<TunnelState> = {
     const flap = input.taps.length > 0 || input.pressed.has(' ') || input.pressed.has('arrowup') || input.pressed.has('z') || input.pressed.has('w');
     state.vy = flap ? PUSH : Math.min(320, state.vy + GRAVITY * seconds);
     state.y += state.vy * seconds;
-    state.scroll += (110 + 15 * state.level) * seconds;
+    state.scroll += (110 + 15 * Math.min(3, state.level)) * seconds;
     while (state.slices.length * SLICE < state.scroll + W + SLICE) addSlice(state);
     const slice = sliceAt(state, X);
     if (slice && state.grace <= 0 && (state.y - RADIUS < slice.top || state.y + RADIUS > slice.bottom)) {
