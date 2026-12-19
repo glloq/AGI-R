@@ -11,6 +11,7 @@ import { ZIA_DIRECTIONS, ZIA_MOODS, ziaDirections, ziaMoods, ziaReplyChoices } f
 import { ziaSays } from '../../content/zia-lines';
 import { mountDialogueTest } from './dialogue-test';
 import { paintCastFace } from './cast-bar';
+import { playerPreview } from './player-preview';
 import { conditionEditor } from './dialogue-condition';
 import { area, button, choice, field, h, input, type Pair } from './dom';
 
@@ -470,6 +471,13 @@ function renderNode(dialogue: Dialogue, node: DialogueNode, state: DialogueEdito
     box.append(field('Qui', choice(castChoices(dialogue), ('who' in node ? node.who : undefined) ?? '', value => patch('who', value || undefined), 'Qui parle', 'dlg-who')));
   }
   const speaker = speakerOf(dialogue, 'who' in node ? node : {});
+  // Lot ZIA-NOEUDS-4: what the player sees of this node, with the face and colour of who speaks.
+  if (node.kind === 'say') {
+    const text = node.say !== undefined ? ziaSays(node.say, node.mood ?? 'neutral', 0, host.room()?.ziaReplies, node.direction, speaker)?.text ?? node.say : node.text ?? '';
+    box.prepend(playerPreview({ who: speaker, channel: node.channel, text, mood: node.mood, image: node.image, symbol: node.direction ? ZIA_DIRECTIONS[node.direction].symbol : undefined }));
+  } else if (node.kind === 'choice' || node.kind === 'typed') {
+    box.prepend(playerPreview({ who: speaker, channel: 'phone', text: node.text, ...(node.kind === 'choice' ? { choices: node.choices.map(item => item.label) } : { typed: true }) }));
+  }
   switch (node.kind) {
     case 'say':
       box.append(

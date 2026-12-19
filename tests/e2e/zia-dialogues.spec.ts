@@ -176,3 +176,32 @@ test('greg 2026-12-18 : distribution condensée à gauche, barre d’outils au-d
   const box = (await graph.boundingBox())!;
   expect(main.y + main.height - (box.y + box.height)).toBeLessThan(40);
 });
+
+test('ZIA-NOEUDS-4 : l’inspecteur montre ce que voit le joueur (canal, visage et couleur de l’IA), l’essai aussi', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const { readFileSync } = await import('node:fs');
+  const fixture = JSON.parse(readFileSync('tests/e2e/fixtures/veilleuse.json', 'utf8'));
+  await openTestRoom(page, { ...fixture, title: 'Aperçu' }, { atelier: 'terminaux' });
+  await page.locator('[data-term-tab="ia-dialogues"]').click();
+  await expect(page.locator('[data-dlg-add]')).toBeVisible({ timeout: 20_000 });
+  await page.locator('[data-dlg-new-who]').selectOption('roux');
+  await page.locator('[data-dlg-add]').click();
+  const graph = page.locator('[data-dlg-graph]');
+  // A message: a notification by default, Roux's face and colour.
+  await graph.locator('[data-dlg-node="message"]').click();
+  const inspector = page.locator('[data-dlg-inspector="message"]');
+  await expect(inspector.locator('[data-dlg-preview="notify"]')).toHaveAttribute('data-who', 'roux');
+  await expect(inspector.locator('[data-dlg-preview] .dlg-pv-name')).toHaveText('Roux');
+  // Through a speaker: a bubble by it, no answer.
+  await inspector.locator('[data-term-key="dlg-channel"]').selectOption('speaker');
+  await expect(page.locator('[data-dlg-inspector="message"] [data-dlg-preview="speaker"] .dlg-pv-bubble')).toBeVisible();
+  // A question: always on the phone, its answers under her words.
+  await page.locator('[data-dlg-palette-add="choice"]').click();
+  const question = page.locator('[data-dlg-inspector="question"] [data-dlg-preview="phone"]');
+  await expect(question.locator('.dlg-pv-choice')).toHaveCount(2);
+  await page.screenshot({ path: test.info().outputPath('apercu-joueur.png') });
+  // Nothing chosen: the test shows the last message as the player sees it.
+  await page.keyboard.press('Escape');
+  await graph.click({ position: { x: 5, y: 5 } });
+  await expect(page.locator('[data-dlg-test-screen] [data-dlg-preview]').first()).toBeVisible();
+});

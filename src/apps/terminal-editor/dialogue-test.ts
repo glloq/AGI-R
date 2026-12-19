@@ -1,11 +1,12 @@
 import { aiCast, type AiCastId } from '../../content/ai-cast';
 import { consoleFaces } from '../../content/console-faces';
 import { DIALOGUE_CHANNELS, type Dialogue } from '../../content/dialogues';
-import { ZIA_MOODS, type ZiaReply } from '../../content/zia';
+import { ZIA_DIRECTIONS, ZIA_MOODS, type ZiaReply } from '../../content/zia';
 import { ziaSays } from '../../content/zia-lines';
 import type { ZiaKeywords } from '../../content/zia-keywords';
 import { Dialogues, DIALOGUE_SILENT, type DialogueHost } from '../../runtime/dialogues';
 import { button, h } from './dom';
+import { playerPreview } from './player-preview';
 
 /**
  * « Essayer la conversation » (lot DG-3, docs/98, greg 2026-12-17): with no node chosen, the
@@ -20,6 +21,9 @@ export function mountDialogueTest(dialogue: Dialogue, keywords: ZiaKeywords | un
   const answers = h('div', { className: 'dlg-test-answers' });
   answers.dataset.dlgTestAnswers = '';
   const element = h('section', { className: 'dlg-test' });
+  // Lot ZIA-NOEUDS-4: the last message as the player sees it (face, colour, channel).
+  const screen = h('div', { className: 'dlg-test-screen' });
+  screen.dataset.dlgTestScreen = '';
   const truth = h('input', { type: 'checkbox', checked: true });
   truth.dataset.dlgTestTruth = '';
   element.dataset.dlgTest = dialogue.id;
@@ -49,6 +53,7 @@ export function mountDialogueTest(dialogue: Dialogue, keywords: ZiaKeywords | un
       line(`${said}${step.image ? ' 🖼' : ''}`, 'say', who);
       log.lastElementChild!.prepend(h('small', { textContent: `${DIALOGUE_CHANNELS[channel]} · ` }));
       asked.set(seq, { who, choices: step.choices });
+      screen.replaceChildren(playerPreview({ who, channel, text: said, mood: step.mood, image: step.image, symbol: step.direction ? ZIA_DIRECTIONS[step.direction].symbol : undefined, choices: step.choices?.map(item => item.label), typed: dialogue.nodes.find(node => node.id === runner.state.runs[0]?.node)?.kind === 'typed' }));
       return seq;
     },
     answered: id => chosen.get(id),
@@ -108,6 +113,7 @@ export function mountDialogueTest(dialogue: Dialogue, keywords: ZiaKeywords | un
   const restart = () => {
     stop();
     log.replaceChildren();
+    screen.replaceChildren();
     chosen.clear();
     asked.clear();
     seq = 0;
@@ -121,7 +127,7 @@ export function mountDialogueTest(dialogue: Dialogue, keywords: ZiaKeywords | un
   element.append(
     h('h4', { textContent: 'Essayer la conversation' }),
     h('p', { className: 'term-hint', textContent: 'Le dialogue joué comme en jeu, avec un bon réseau. Rien du niveau ne change.' }),
-    log, answers,
+    screen, log, answers,
     h('label', { className: 'term-hint' }, truth, ' Les conditions sont vraies (sinon : « non »)'),
     button('Recommencer', restart, 'Rejouer le dialogue depuis le départ', { dlgTestRestart: '' }));
   restart();
