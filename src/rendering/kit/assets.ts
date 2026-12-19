@@ -587,6 +587,7 @@ function pipe(axis: Axis): Builder {
   };
 }
 
+/** Shelf: four posts and four empty boards (lot HABILLAGE-1: what stands on it is an assembly, `dressed-shelf`). */
 const shelf: Builder = ({ body }, { size: [w, h, d], color }) => {
   const c = shades(color);
   const post = 0.06 * Math.min(w, d);
@@ -597,10 +598,6 @@ const shelf: Builder = ({ body }, { size: [w, h, d], color }) => {
   for (let i = 0; i < boards; i++) {
     const y = -h / 2 + 0.06 * h + i * (0.88 * h) / (boards - 1);
     body.box([0, y, 0], [w - 2 * post, 0.03 * h, d - 2 * post], c.base);
-    if (i < boards - 1) {
-      const fill = [white, hazard, c.dark, wood][i]!;
-      body.box([-0.2 * w + i * 0.12 * w, y + 0.09 * h, 0], [0.26 * w, 0.15 * h, 0.6 * d], fill);
-    }
   }
 };
 

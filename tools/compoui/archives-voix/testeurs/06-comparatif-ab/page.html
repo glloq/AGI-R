@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AGI-R • Atelier des voix ZzFX</title>
+<style>
+:root{color-scheme:dark;--base:#14191c;--panel:#1c2429;--line:#45545e;--text:#eff4f6;--sub:#c0cdd4;--accent:#f9c878}
+*{box-sizing:border-box}body{margin:0;background:var(--base);color:var(--text);font:16px/1.45 system-ui,sans-serif}
+main{width:min(100%,720px);margin:0 auto;padding:24px 16px}h1{font-size:clamp(1.35rem,5vw,2rem);margin:.3rem 0}.eyebrow{font-size:.77rem;letter-spacing:.13em;color:var(--accent);font-weight:750}
+p,.hint{color:var(--sub);margin:.45rem 0 .85rem}.box{padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:8px;margin-top:18px}
+label,summary{font-weight:650}summary{cursor:pointer}textarea{font:inherit;display:block;width:100%;margin-top:.4rem;padding:.65rem;resize:vertical;min-height:4rem;background:#111719;color:var(--text);border:1px solid var(--line);border-radius:5px}
+button,input,select{font:inherit}select{max-width:100%;padding:.4rem;border-radius:4px}button{background:#242f34;color:var(--text);border:1px solid #6b7b84;border-radius:5px;padding:.44rem .72rem;cursor:pointer}button:disabled{opacity:.48;cursor:default}
+.primary{background:var(--accent);color:#171a1a;font-weight:750;border-color:var(--accent);padding:.55rem .95rem}button:focus-visible,textarea:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid #8ce2d2;outline-offset:3px}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:.7rem}.speed{display:inline-flex;align-items:center;gap:.45rem}.speed input{width:7rem;accent-color:var(--accent)}output{min-width:3rem;color:var(--accent)}small{font-size:.84rem;color:var(--sub)}
+#status{min-height:1.55em;margin-bottom:0}#status.error{color:#ffb6a5}.head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+audio{width:100%;margin-top:.65rem;height:40px}[hidden]{display:none!important}.hint{font-size:.88rem}code{color:#98e6d9}#guide{overflow-wrap:anywhere}
+.voice-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;margin-top:12px}.voice-cell{border:1px solid var(--line);border-radius:5px;padding:8px}.voice-cell label{display:flex;justify-content:space-between;gap:8px}.voice-cell input{width:100%;margin:7px 0;accent-color:var(--accent)}.voice-cell small{display:block}main{width:min(100%,1020px)}.work{display:grid;grid-template-columns: minmax(0,1.12fr) minmax(0,1fr);gap:10px;align-items:start}.work>.box{margin:0}.work .box h2{margin:0 0 .45rem;font-size:1.04rem}.transport{position:sticky;top:0;z-index:2;background:#182025;border:1px solid #54636e;border-radius:8px;padding:10px;margin:12px 0;box-shadow:0 6px 16px #0005}.compare{display:grid;grid-template-columns:1fr 1fr;gap:8px}.compare button{text-align:left;min-width:0;width:100%}.compare small{display:block;color:inherit;opacity:.85;font-size:.73rem;line-height:1.25;margin-top:3px}.compare .primary{padding:.44rem .72rem}.compare .current{outline:2px solid #95dacf}.chips{margin:.25rem 0 .35rem}.chips button{font-size:.82rem;padding:.2rem .4rem}.chips button[aria-pressed=true]{border-color:#f9c878;color:#f9c878}.top-select{display:flex;flex-direction:column;gap:5px;margin-bottom:8px}.axis{display:grid;grid-template-columns:minmax(5.5rem,auto) minmax(0,1fr) 4rem;gap:6px;align-items:center;margin:.45rem 0}.axis input{min-width:0;width:100%;accent-color:var(--accent);height:28px}.axis output{text-align:right}.axes{display:grid;gap:0}.voice-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:7px}.voice-cell{padding:7px 8px}.voice-cell input{margin:3px 0}textarea{min-height:110px}.is-open{color:var(--accent)}.toolbar-footer{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:6px}.toolbar-footer p{margin:0;min-height:0;font-size:.82rem}.empty-hint:empty{display:none}@media(max-width:680px){.work{grid-template-columns:1fr}.transport{top:0}main{padding-top:12px}} </style></head>
+<body><main>
+<div class="eyebrow">AGI-R / BANQUE PARLÉ</div><h1>Atelier des voix ZzFX</h1>
+<p>Règle B et compare-le à A sur le même texte et les mêmes phonèmes.</p>
+<section class="transport" aria-label="Comparaison des voix">
+<div class="compare">
+<button id="playA" type="button">▶ Écouter A <small id="labelA">Référence</small></button>
+<button id="speak" class="primary" type="button">▶ Écouter B <small id="labelB">Réglages en cours</small></button>
+</div>
+<div class="row"><button id="pinA" type="button">Copier B → A</button><button id="stop" type="button" disabled>■ Arrêter</button><small id="abDur"></small></div>
+<p id="status" role="status">A contient le réglage de départ. Ajuste B, puis écoute les deux.</p>
+<audio id="audio" controls preload="metadata" hidden></audio>
+</section>
+<div class="work">
+<div class="box"><div class="head"><h2><label for="text">Texte à tester</label></h2><small><span id="count">0</span>/160</small></div>
+<textarea id="text" rows="4" maxlength="160" spellcheck="false">Ouvre le sas. Prends le cube brun.</textarea>
+<div class="row chips" aria-label="Exemples"><small>Exemples :</small><button class="example" type="button">Chou. Joue.</button><button class="example" type="button">Pas. Cas.</button><button class="example" type="button">Prends le cube brun.</button></div>
+<details class="box"><summary>Corriger la prononciation</summary><p class="hint">Les codes sont séparés par des espaces. <code>|</code> marque un espace entre mots, <code>:</code> une pause. Exemple : <code>v a | v i t</code>. Tes corrections sont utilisées dès la prochaine écoute.</p>
+<label for="phones">Phonèmes</label><textarea id="phones" rows="3" maxlength="700" spellcheck="false"></textarea>
+<div class="row"><button id="regen" type="button">Repartir du texte</button></div>
+<details><summary>Codes disponibles</summary><p id="guide"></p></details>
+</details><p class="hint">Hors ligne. La conversion du texte reste approximative sur les noms et les liaisons.</p>
+</div>
+<section class="box" aria-label="Réglages de B"><h2>Voix B</h2>
+<div class="top-select"><label for="voice">Personnage</label><select id="voice"><option value="zia">ZIA · nette</option><option value="ronds">Moustachu · yeux ronds</option><option value="points1">Moustachu · yeux points 1</option><option value="points2">Moustachu · yeux points 2</option><option value="smiley">Smiley · bouche ZIA</option></select><small id="voice-note"></small></div>
+<div class="axes">
+<div class="axis"><label for="speed">Débit</label><input id="speed" type="range" min="50" max="500" step="5" value="150"><output id="rate" for="speed">×1,5</output></div>
+<div class="row chips" aria-label="Débits rapides"><button data-speed="100" type="button" aria-pressed="false">×1</button><button data-speed="150" type="button" aria-pressed="false">×1,5</button><button data-speed="250" type="button" aria-pressed="false">×2,5</button><button data-speed="500" type="button" aria-pressed="false">×5</button></div>
+<div class="axis"><label for="pitch">Hauteur</label><input id="pitch" type="range" min="-100" max="100" step="1" value="0"><output id="pitchValue" for="pitch">×1</output></div>
+</div>
+<p class="hint empty-hint" id="amplitudeNote"></p>
+<details open><summary>Expression</summary><div class="voice-grid"><div class="voice-cell"><label for="tone">Timbre<output id="toneValue" for="tone">100 %</output></label><input id="tone" type="range" min="65" max="145" step="5" value="100"></div><div class="voice-cell"><label for="artic">Articulation<output id="articValue" for="artic">100 %</output></label><input id="artic" type="range" min="70" max="145" step="5" value="100"></div><div class="voice-cell"><label for="grain">Grain<output id="grainValue" for="grain">100 %</output></label><input id="grain" type="range" min="45" max="160" step="5" value="100"></div><div class="voice-cell"><label for="pauses">Pauses<output id="pausesValue" for="pauses">100 %</output></label><input id="pauses" type="range" min="45" max="170" step="5" value="100"></div><div class="voice-cell"><label for="melody">Mélodie<output id="melodyValue" for="melody">100 %</output></label><input id="melody" type="range" min="0" max="150" step="5" value="100"></div></div></details>
+<details><summary>Options de synthèse</summary><div class="top-select"><label for="tempoMode">Mode débit</label><select id="tempoMode"><option value="protected">Consonnes protégées</option><option value="strict">Strict</option></select><label for="profile">Banque de sons</label><select id="profile"><option value="new">J · Œ · P · K retouchés</option><option value="old">Version précédente</option></select></div></details>
+<div class="row"><button id="voiceReset" type="button">Réinitialiser ce personnage</button></div>
+</section></div></main><!-- SCRIPT --></body></html>

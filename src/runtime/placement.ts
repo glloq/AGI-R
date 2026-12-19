@@ -148,11 +148,15 @@ export function slideOn(room: Pick<Room, 'entities'>, entity: Entity, hit: Surfa
   return blocker ? { entity: placed, valid: false, reason: `Chevauche « ${blocker.label} ».` } : { entity: placed, valid: true };
 }
 
-/** First solid body that a new entity would overlap (touching faces are allowed). */
+/**
+ * First solid body that a new entity would overlap (touching faces are allowed). An object attached
+ * to a piece of furniture (`parent`, a carton on a shelf, lot HABILLAGE-1) stands in its box.
+ */
 export function overlapping(room: Pick<Room, 'entities'>, entity: Entity) {
   const bodies = collisionBodies([entity]);
   for (const other of collisionBodies(room.entities)) {
     if (other.id === entity.id || !(other.solid || entity.solid)) continue;
+    if (entity.parent !== undefined && other.id === entity.parent) continue;
     if (!other.solid) continue;
     for (const body of bodies) {
       if ([0, 1, 2].every(axis => Math.abs(body.position[axis]! - other.position[axis]!) < (body.size[axis]! + other.size[axis]!) / 2 - 2e-3)) {

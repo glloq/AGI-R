@@ -1,6 +1,8 @@
 import { Box3, Vector3 } from 'three';
 import { beforeAll, describe, expect, test } from 'vitest';
-import { migrateMeshAsset, subtree, type MeshAsset } from '../src/content/mesh-asset';
+import { migrateMeshAsset, newMeshAsset, subtree, worldMatrix, type MeshAsset } from '../src/content/mesh-asset';
+import { addMeshNode, attachTo, wrapInJoint } from '../src/content/mesh-asset-edit';
+import { buildPrimitive } from '../src/geometry/primitives';
 import { bakeLimits, partAmount, partLayout, posedMatrices } from '../src/content/mesh-asset-parts';
 import { modelMotions } from '../src/content/model-manifest';
 import { keyModelParts, newClip, partTrack } from '../src/content/animation/edit';
@@ -60,7 +62,13 @@ describe('bras robotisé articulé (AR-2)', () => {
     const all = new Box3();
     for (const node of asset.nodes.filter(item => !item.parent)) all.union(posedBox(asset, node.id, new Map()));
     expect(all.min.y).toBeCloseTo(0, 4);
-    expect(all.max.y).toBeCloseTo(1.2 * 0.8 + 1.2 * 0.035 * 1.2, 1);
+    // The upper arm a third shorter than the decor's, the forearm as long (greg 2026-12-18).
+    const groups = (label: string) => asset.nodes.find(node => node.label === `Liaison · ${label}`)!.position;
+    const length = (v: readonly number[]) => Math.hypot(v[0]!, v[1]!, v[2]!);
+    const decorUpper = Math.hypot(0.05 * 0.6 - (-0.3 + Math.min(0.12, 0.2)), 0.56 * 1.2);
+    expect(length(groups('Avant-bras'))).toBeCloseTo(decorUpper * 2 / 3, 4);
+    expect(length(groups('Poignet'))).toBeCloseTo(Math.hypot(0.25 * 0.6, 0.24 * 1.2), 4);
+    expect(all.max.y).toBeCloseTo(0.24 * 1.2 + 0.56 * 1.2 * 2 / 3 + 1.2 * 0.036, 2);
   });
 });
 
@@ -124,5 +132,55 @@ describe('curseurs d’articulations dans Animer (AR-3)', () => {
     expect(second.tracks).toHaveLength(2);
     expect(partTrack(second, 'bras', 'epaule')!.keys.map(key => key.v)).toEqual([0, 1, 0.5]);
     expect(partTrack(second, 'bras', 'coude')!.keys).toEqual([{ t: 0, v: 0 }, { t: 1.5, v: 1 }]);
+  });
+});
+
+describe('accrocher une pièce à une autre (AR-6)', () => {
+  const two = () => {
+    let asset = newMeshAsset('ast-00000000000000a6', 'Accroche', NOW);
+    const a = addMeshNode(asset, buildPrimitive('box', {}), 'Bras', { position: [0, 1, 0] });
+    asset = { ...a.asset, nodes: a.asset.nodes.map(node => (node.id === a.id ? { ...node, rotation: [0, 0, 30] as [number, number, number], scale: [2, 1, 1] as [number, number, number] } : node)) };
+    const b = addMeshNode(asset, buildPrimitive('box', {}), 'Avant-bras', { position: [1, 2, 0] });
+    asset = b.asset;
+    asset = { ...asset, config: { ...asset.config, role: 'articulated', parts: [{ id: 'bras', node: a.id, kind: 'turn', axis: 'z', travel: 45, input: 'value', seconds: 0.4 }] } };
+    return { asset, arm: a.id, fore: b.id };
+  };
+  const where = (asset: MeshAsset, id: string) => worldMatrix(asset, id).map(value => Math.round(value * 1e4) / 1e4 + 0);
+
+  test('accrochée à un mesh : une liaison l’entoure, la pièce mobile passe à la liaison, rien ne bouge', () => {
+    const { asset, arm, fore } = two();
+    const made = attachTo(asset, fore, arm);
+    const joint = made.carrier!;
+    const group = made.asset.nodes.find(node => node.id === joint)!;
+    expect(group.kind).toBe('group');
+    expect(group.label).toBe('Liaison · Bras');
+    expect(made.asset.nodes.find(node => node.id === arm)!.parent).toBe(joint);
+    expect(made.asset.nodes.find(node => node.id === fore)!.parent).toBe(joint);
+    expect(made.asset.config.parts[0]!.node).toBe(joint);
+    // The scale stays on the arm: the forearm is not stretched.
+    expect(group.scale).toEqual([1, 1, 1]);
+    expect(where(made.asset, arm)).toEqual(where(asset, arm));
+    expect(where(made.asset, fore)).toEqual(where(asset, fore));
+    // The forearm follows the arm's turn.
+    const posed = posedMatrices(made.asset, new Map([['bras', 1]]));
+    expect(posed.get(fore)!.map(value => Math.round(value * 1e6) / 1e6)).not.toEqual(where(asset, fore));
+    // Attached again to the same: nothing new; to the body: back at the root, same place.
+    expect(attachTo(made.asset, fore, joint).asset.nodes.length).toBe(made.asset.nodes.length);
+    const freed = attachTo(made.asset, fore, undefined).asset;
+    expect(freed.nodes.find(node => node.id === fore)!.parent).toBeUndefined();
+    expect(where(freed, fore)).toEqual(where(asset, fore));
+  });
+
+  test('refusé : s’accrocher à soi-même ou à ce qu’on porte', () => {
+    const { asset, arm, fore } = two();
+    const made = attachTo(asset, fore, arm);
+    expect(() => attachTo(made.asset, arm, arm)).toThrow();
+    expect(() => attachTo(made.asset, made.carrier!, fore)).toThrow();
+  });
+
+  test('wrapInJoint sur un groupe ne change rien', () => {
+    const { asset, arm } = two();
+    const wrapped = wrapInJoint(asset, arm);
+    expect(wrapInJoint(wrapped.asset, wrapped.id).asset).toBe(wrapped.asset);
   });
 });

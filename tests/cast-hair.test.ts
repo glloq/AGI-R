@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { hairPose } from '../src/rendering/console/cast-painter';
 import { FaceMotion } from '../src/runtime/face-motion';
 
-test('IA-5 : la moustache prend la pose de l’émotion montrée (banc V18) ; le Chef garde les pointes vers le bas', () => {
+test('IA-5 : la moustache prend la pose de l’émotion montrée (banc V18) ; Rouge garde les pointes vers le bas', () => {
   expect(hairPose('noir', 'neutral').every(value => value === 0)).toBe(true);
   const happy = hairPose('noir', 'happy'), angry = hairPose('noir', 'angry'), sad = hairPose('noir', 'sad');
   expect(angry).not.toEqual(happy);

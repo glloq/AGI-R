@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AGI-R · Écoute à l’aveugle</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:6vh 16px;background:#101d25;color:#edf5f4;font:16px/1.5 system-ui}
+main{max-width:650px;margin:auto}header,nav{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+header{font:bold 13px monospace;letter-spacing:.12em;color:#8ae2ce}h1{font-size:clamp(25px,5vw,36px);margin:26px 0 6px;line-height:1.2}
+p{color:#c3d3da;margin:8px 0 20px}section{background:#192e3b;border:1px solid #3a5362;padding:clamp(14px,4vw,28px);border-radius:16px}
+button{cursor:pointer;border-radius:9px;background:#223e4f;color:inherit;border:1px solid #527184;font:inherit;padding:10px 14px}
+button:hover,button[aria-pressed=true]{background:#96e5d3;color:#10242b}button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}#play{display:block;width:100%;background:#ffcb85;color:#1e2830;font-weight:bold;font-size:20px;margin:16px 0}
+#choices{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 20px}#choices button{padding:12px 3px}
+#choices button:last-child{grid-column:1/-1}#reveal{width:100%;margin:16px 0}small{color:#bbd0db}table{width:100%;border-collapse:collapse;text-align:left;font-size:clamp(13px,3vw,16px)}
+td,th{border-bottom:1px solid #47616c;padding:7px 2px}td button{padding:6px 10px}progress{accent-color:#89e1c9;max-width:42%}
+#compare{margin:20px 0} .line{display:grid;grid-template-columns:1fr repeat(3,minmax(0,1fr));gap:5px;align-items:center;margin:6px 0}
+.line button{padding:10px 0;font-size:clamp(12px,3vw,15px)} .line b{color:#ffcb85} .line button.active{background:#96e5d3;color:#10242b}
+</style>
+<main>
+<header><span>AGI-R / PARLÉ</span><span>ESSAI LOCAL</span></header>
+<h1>Quelle voyelle entendez-vous ?</h1>
+<p>Commencez à faible volume. Certains sons commencent par un « p ». Jugez la voyelle finale, même si elle vous semble artificielle. Vous pouvez réécouter.</p>
+<section id="panel">
+<nav><strong id="step" aria-live="polite"></strong><progress id="progress" aria-label="Réponses"></progress></nav>
+<button id="play">▶ Écouter</button>
+<div id="choices" role="group" aria-label="Voyelle perçue">
+<button value="i">i · lit</button><button value="y">u · lune</button><button value="u">ou · roue</button><button value="?">Indécis</button>
+</div>
+<nav><button id="prev">← Retour</button><button id="next">Suivant →</button></nav>
+</section>
+<button id="reveal">Révéler et comparer les versions</button>
+<div id="result" hidden>
+<h2 tabindex="-1">Comparer les versions</h2>
+<p>Lab reprend les sons actuels. Filtre et Courbure modifient chacun un seul réglage. Comparez de gauche à droite pour une même cible, puis de haut en bas pour entendre les contrastes.</p>
+<div id="compare"></div>
+<h2>Vos réponses</h2>
+<p>Les cibles sont indiquées en alphabet phonétique. /y/ correspond au « u » de lune et /u/ au « ou » de roue. Les trois séries sont expérimentales.</p>
+<table><thead><tr><th>Essai</th><th>Choix</th><th>Cible</th><th>Série</th></tr></thead><tbody></tbody></table>
+</div>
+<p id="error" role="alert"></p>
+<small>Une lecture par clic. Aucun envoi de données. Fermer la page efface les réponses. L’ordre est identique à chaque ouverture.</small>
+</main>
+<script>
+const trials = /*TRIALS*/[];
+const attacks = /*ATTACKS*/[];
+const get = id => document.getElementById(id);
+const choices = [...get('choices').children], answers = Array(trials.length).fill('');
+const sound = new Audio();
+let index = 0;
+function listen(i, list = trials, active) {
+  document.querySelector('.active')?.classList.remove('active');
+  active?.classList.add('active');
+  sound.pause();
+  sound.src = 'data:audio/wav;base64,' + list[i].data;
+  get('error').textContent = '';
+  sound.play().catch(error => {
+    if (error.name !== 'AbortError') get('error').textContent = 'Lecture impossible. Ouvrez le fichier téléchargé dans un navigateur récent.';
+  });
+}
+function show() {
+  get('step').textContent = 'Essai ' + (index + 1) + ' / ' + trials.length;
+  get('progress').max = trials.length;
+  get('progress').value = answers.filter(Boolean).length;
+  get('prev').disabled = !index;
+  get('next').disabled = index === trials.length - 1;
+  for (const button of choices) button.setAttribute('aria-pressed', String(button.value === answers[index]));
+}
+get('play').onclick = () => listen(index);
+get('prev').onclick = () => { index--; show(); get('play').focus(); };
+get('next').onclick = () => { index++; show(); get('play').focus(); };
+for (const button of choices) button.onclick = () => {
+  answers[index] = button.value;
+  show();
+  if (index < trials.length - 1) get('next').click();
+  else get('reveal').focus();
+};
+get('reveal').onclick = () => {
+  get('panel').hidden = get('reveal').hidden = true;
+  const result = get('result');
+  result.hidden = false;
+  function compare(list, labels, title) {
+    const heading = document.createElement('h3');
+    heading.textContent = title;
+    get('compare').append(heading);
+    for (const [target, spelling] of Object.entries(labels)) {
+      const line = document.createElement('div');
+      line.className = 'line';
+      const name = document.createElement('b');
+      name.textContent = spelling + ' /' + target + '/';
+      line.append(name);
+      for (const method of ['Lab', 'Filtre', 'Courbure']) {
+        const i = list.findIndex(item => item.target === target && item.method === method);
+        if (i < 0) continue;
+        const button = document.createElement('button');
+        button.textContent = '▶ ' + method;
+        button.setAttribute('aria-label', spelling + ' · ' + method);
+        button.onclick = () => listen(i, list, button);
+        line.append(button);
+      }
+      get('compare').append(line);
+    }
+  }
+  compare(trials, {i:'i', y:'u', u:'ou'}, 'Voyelles seules');
+  compare(trials, {pi:'pi', py:'pu', pu:'pou'}, 'Même attaque /p/');
+  compare(attacks, {sa:'sa', ʃa:'cha', pa:'pa', ta:'ta', ka:'ka'}, 'Attaques devant /a/ · pa reste fixe');
+  trials.forEach((trial, i) => {
+    const row = result.querySelector('tbody').insertRow();
+    const play = document.createElement('button');
+    play.textContent = '▶ ' + (i + 1);
+    play.onclick = () => listen(i);
+    row.insertCell().append(play);
+    row.insertCell().textContent = ({i:'i', y:'u', u:'ou', '?':'Indécis'})[answers[i]] || '—';
+    row.insertCell().textContent = '/' + trial.target + '/';
+    row.insertCell().textContent = trial.method;
+  });
+  result.querySelector('h2').focus();
+};
+if (trials.length) show();
+else get('panel').textContent = 'Générez AGI-R-ecoute.html avec phonemes.mjs.';
+</script>
+</html>

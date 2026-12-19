@@ -27,7 +27,10 @@ export const MAX_SOUND_DEPTH = 3;
  * and pitch; `repeat` times in all (1 by default), `every` seconds apart (the timeline of the
  * atelier's compositor, greg 2026-12-13).
  */
-export interface SoundPart { readonly ref: VariantId | Cue; readonly delay?: number; readonly gain?: number; readonly pitch?: number; readonly repeat?: number; readonly every?: number }
+/** Optional non-destructive edit, in fractions: trim > 0 cuts the start, < 0 cuts the end. Fades
+ * are fractions of the remaining sound. Not applied to nested compositions. */
+export interface SoundEdges { readonly trim?: number; readonly fadeIn?: number; readonly fadeOut?: number }
+export interface SoundPart extends SoundEdges { readonly ref: VariantId | Cue; readonly delay?: number; readonly gain?: number; readonly pitch?: number; readonly repeat?: number; readonly every?: number; /** Authoring row, omitted from player exports. */ readonly lane?: number }
 
 /** Whether a part names a sound of the engine rather than one of the bank. */
 export const isEngineCue = (ref: string): ref is Cue => (CUES as readonly string[]).includes(ref);
@@ -78,6 +81,9 @@ export function soundBankIssues(library: Readonly<Partial<Record<VariantId, Bank
   for (const [id, variant] of Object.entries(library ?? {}) as [VariantId, BankVariant | undefined][]) {
     for (const part of variant?.parts ?? []) {
       if (!isEngineCue(part.ref) && !library?.[part.ref]) issues.push({ id, message: `${id} : composant introuvable ${part.ref}.` });
+      if (!isEngineCue(part.ref) && (part.trim || part.fadeIn || part.fadeOut) && library?.[part.ref]?.parts) {
+        issues.push({ id, message: `${id} : coupe et fondus non pris en charge sur une composition imbriquée (${part.ref}).` });
+      }
     }
     const hits = (variant?.parts ?? []).reduce((sum, part) => sum + (part.repeat ?? 1), 0);
     if (hits > MAX_SOUND_HITS) issues.push({ id, message: `${id} : au plus ${MAX_SOUND_HITS} sons joués en tout (pistes et répétitions).` });

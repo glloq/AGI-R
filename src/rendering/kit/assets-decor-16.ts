@@ -13,7 +13,6 @@ import {
  */
 
 export const soil = rgb('#4a3526');
-const terracotta = rgb('#c0643a');
 const leaf = grass;
 export const leafLight = rgb('#6fb55a');
 export const growLed = rgb('#e06be0');
@@ -53,7 +52,7 @@ function leafPlate(m: Mesher, base: Vec3, heading: number, tilt: number, length:
 
 // ——— Growing ———
 
-/** Grow shelf: four steel levels, trays of seedlings, LED bars that light magenta under each shelf. */
+/** Grow shelf: four steel levels, LED bars that light magenta under each shelf (lot HABILLAGE-1: the trays are `dressed-grow-shelf`). */
 const growShelf: Builder = ({ body, light: lamp }, { size, color }) => {
   const [w, h, d] = size;
   const c = shades(color);
@@ -67,17 +66,6 @@ const growShelf: Builder = ({ body, light: lamp }, { size, color }) => {
     for (const sz of [-1, 1]) {
       put(body, [-0.44, 0.44], [above - 0.025, above], mirrored(sz, 0.1, 0.2), darkSteel);
       lamp.face([0, y0 + (above - 0.025) * h - skin, sz * 0.15 * d], [0.86 * w, 0, 0.08 * d], 1, -1, growLed);
-    }
-    const yT = y0 + (s + 0.05) * h;
-    for (const sx of [-1, 1]) {
-      const xc = sx * 0.24 * w;
-      put(body, mirrored(sx, 0.02, 0.46), [s + 0.02, s + 0.05], [-0.42, 0.42], black);
-      body.face([xc, yT + skin, 0], [0.42 * w, 0, 0.8 * d], 1, 1, soil);
-      for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
-        const g = 0.7 + 0.15 * ((i * 3 + j + k) % 3) + 0.1 * k;
-        const r = Math.min(0.035 * w, 0.09 * d) * g;
-        flatQuad(body, xc + (i - 1.5) * 0.1 * w, (j - 1) * 0.26 * d, yT + 2 * skin, r, r, 0.4 * (i + j), (i + j + k) % 2 ? leaf : leafLight, true);
-      }
     }
   });
 };
@@ -157,7 +145,7 @@ const hoseReel: Builder = ({ body }, { size, color }) => {
   rod(body, [-0.2 * w, yh, zf], [-0.36 * w, yh, zf], 1.5 * hh, black);
 };
 
-/** Potting bench: slatted top with a soil heap, three pots, a trowel; back board and shelf; pots stacked underneath. */
+/** Potting bench: slatted top, back board and shelf, low shelf (lot HABILLAGE-1: soil, pots and trowel are `dressed-potting-bench`). */
 const pottingBench: Builder = ({ body }, { size, color }) => {
   const [w, h, d] = size;
   const c = shades(color);
@@ -173,22 +161,6 @@ const pottingBench: Builder = ({ body }, { size, color }) => {
   put(body, [-0.46, 0.46], [0.67, 0.85], [-0.45, -0.42], c.base);
   put(body, [-0.5, 0.5], [0.85, 0.88], [-0.5, -0.25], c.base);
   put(body, [-0.46, 0.46], [0.12, 0.15], [-0.4, 0.4], c.base);
-  body.frustum([-0.25 * w, yt + 2 * skin + 0.04 * h, 0.05 * d], [0.35 * w, 0.08 * h, 0.5 * d], [0.12 * w, 0.15 * d], soil);
-  const r = Math.min(0.07, 0.05 * w, 0.14 * d);
-  const ph = Math.min(0.12, 0.1 * h);
-  [0.1, 0.22, 0.34].forEach((x, i) => {
-    const ys = pot(body, x * w, 0.12 * d, yt + 2 * skin, r, ph, terracotta, 6);
-    if (i === 1) mound(body, x * w, 0.12 * d, ys, 1.4 * r, Math.min(0.1, 0.08 * h));
-  });
-  const tt = Math.min(0.004, 0.01 * h);
-  body.box([0.05 * w, yt + 2 * skin + tt / 2, -0.28 * d], [0.08 * w, tt, 0.06 * d], steel);
-  rod(body, [0.09 * w, yt + 2 * skin + 0.012, -0.28 * d], [0.2 * w, yt + 2 * skin + 0.012, -0.28 * d], Math.min(0.012, 0.03 * d), wood);
-  const yS = y0 + 0.88 * h;
-  for (const x of [-0.3, -0.15]) pot(body, x * w, -0.38 * d, yS, Math.min(0.05, 0.1 * d, 0.07 * w), Math.min(0.08, 0.09 * h), terracotta, 6);
-  const ys0 = y0 + 0.15 * h;
-  const rt = Math.min(0.08, 0.06 * w, 0.18 * d);
-  body.prism([-0.25 * w, 0, 0], 1, ys0, ys0 + 0.25 * h, 0.72 * rt, 8, terracotta, 0.92 * rt);
-  for (let k = 0; k < 4; k++) body.prism([-0.25 * w, 0, 0], 1, ys0 + (0.04 + 0.055 * k) * h, ys0 + (0.065 + 0.055 * k) * h, (0.8 + 0.035 * k) * rt, 8, terracotta);
 };
 
 /** Bags of potting compost: two lying side by side, one across on top and open, a little spill. */

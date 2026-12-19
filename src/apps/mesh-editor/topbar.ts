@@ -5,6 +5,7 @@ import { button, h } from '../terminal-editor/dom';
 import { icon } from '../icons';
 import { editPivotShown, setEditPivotShown } from '../edit-pivot-pref';
 import { pivotPresets, type PivotPreset } from '../../content/mesh-asset-parts';
+import { subtree } from '../../content/mesh-asset';
 import { meshModes, type ElementMode, type MeshEditorModel } from './model';
 import type { PaletteSwatch } from '../../content/mesh-palette';
 import type { MeshViewport } from './viewport';
@@ -441,10 +442,61 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport, hook
         }
         break;
       }
-      case 'configure':
-        add(3, hint(nodes ? 'Réglez sa pièce mobile dans l’inspecteur (à droite) ; outil « Pivot » de la vue (G) pour placer son axe.' : 'Choisissez l’élément qui bouge (porte, couvercle, levier…) dans la vue ou dans « Éléments ».'));
-        add(2, group(act('Origine', () => model.originToBase(), 'Origine au centre de la base', 'origin')));
+      case 'configure': {
+        // Lot AR-6 (docs/105 § 9): the verbs of an articulated assembly, in the order of the work —
+        // what moves and how, what it hangs on, where it turns.
+        const node = nodes === 1 ? model.active : undefined;
+        const parts = model.asset.config.parts;
+        const part = node ? parts.find(item => item.node === node.id) : undefined;
+        const title = (text: string) => h('span', { className: 'mesh-note mesh-tools-label', textContent: text });
+        if (!node) add(1, hint(nodes ? 'Un seul élément à la fois.' : 'Cliquez la pièce qui bouge dans la vue (Alt + clic : un élément qu’elle porte), ou choisissez-la dans « Éléments ».'));
+        else {
+          // 1. What moves, and how.
+          if (!part) {
+            const make = (kind: 'turn' | 'slide') => () => {
+              if (!model.addPart(node.id)) return;
+              const made = model.asset.config.parts.find(item => item.node === node.id);
+              if (made && kind === 'slide') model.updatePart(made.id, { kind, travel: 0.5 });
+            };
+            add(1, group(title('Rendre mobile'), act('Tourne', make('turn'), 'La pièce tourne autour de son pivot (une porte, un bras, un couvercle)', 'part-make-turn'),
+              act('Glisse', make('slide'), 'La pièce glisse le long d’un axe (un tiroir, une pince, un piston)', 'part-make-slide')));
+          } else {
+            const pressed = (control: HTMLElement, on: boolean) => { control.setAttribute('aria-pressed', String(on)); return control; };
+            add(1, group(title(`Pièce « ${part.id} »`),
+              pressed(act('Tourne', () => model.updatePart(part.id, { kind: 'turn', ...(part.kind === 'turn' ? {} : { travel: 90, min: undefined }) }), 'Elle tourne autour de son pivot', 'part-kind-turn'), part.kind === 'turn'),
+              pressed(act('Glisse', () => model.updatePart(part.id, { kind: 'slide', ...(part.kind === 'slide' ? {} : { travel: 0.5, min: undefined }) }), 'Elle glisse le long de l’axe', 'part-kind-slide'), part.kind === 'slide')));
+            add(1, group(title('Axe'), ...(['x', 'y', 'z'] as const).map(axis => pressed(act(axis.toUpperCase(), () => model.updatePart(part.id, { axis }),
+              `${part.kind === 'turn' ? 'Tourne autour' : 'Glisse le long'} de son axe ${axis.toUpperCase()} (${axis === 'x' ? 'rouge' : axis === 'y' ? 'vert' : 'bleu'})`, `part-axis-${axis}`), part.axis === axis))));
+          }
+          // 2. What it hangs on: it follows every move of that element (a forearm on the arm).
+          const inside = new Set(subtree(model.asset, node.id));
+          const carrier = h('select', { title: 'Accrochée à : l’élément qui la porte ; elle suit tous ses mouvements' });
+          carrier.setAttribute('aria-label', 'Accrochée à');
+          carrier.dataset.meshTool = 'attach-to';
+          carrier.append(h('option', { value: '', textContent: 'Le corps (fixe)' }));
+          for (const other of model.asset.nodes) {
+            if (inside.has(other.id) || other.collider) continue;
+            const moving = parts.find(item => item.node === other.id);
+            carrier.append(h('option', { value: other.id, textContent: moving ? `${other.label} (mobile)` : other.label }));
+          }
+          carrier.value = node.parent ?? '';
+          carrier.onchange = () => { model.attach(node.id, carrier.value || undefined); viewport.focus(); };
+          add(1, group(title('Accrochée à'), carrier));
+          // 3. Where it turns: a side of its box, or a click on the asset (« Pivot » tool).
+          const where = h('select', { title: 'Où placer le pivot' });
+          where.setAttribute('aria-label', 'Pivot');
+          where.dataset.meshTool = 'motion-pivot-preset';
+          for (const item of pivotPresets) where.append(h('option', { value: item.id, textContent: item.label }));
+          const picking = viewport.tools.tool === 'pivot';
+          const pick = act(picking ? 'Clic : actif' : 'D’un clic', () => viewport.tools.setTool(viewport.tools.tool === 'pivot' ? 'select' : 'pivot'),
+            'Pivot d’un clic : cliquez sur l’asset, le pivot se pose au coin le plus proche (Alt : au point exact) ; les flèches l’ajustent. Recliquez ce bouton pour revenir à la sélection.', 'pivot-click');
+          pick.setAttribute('aria-pressed', String(picking));
+          add(1, group(title('Pivot'), where, act('Placer', () => model.placePivot(node.id, where.value as PivotPreset), 'Le pivot sur ce côté de la boîte de l’élément, sans le déplacer', 'motion-pivot-place'), pick));
+        }
+        if (parts.length) add(2, group(act('Tout au repos', () => model.restAll(), 'Chaque pièce revient à sa pose modelée (la vue seulement)', 'parts-rest')));
+        add(3, group(act('Origine', () => model.originToBase(), 'Origine de l’asset au centre de sa base', 'origin')));
         break;
+      }
       case 'game':
         add(3, hint('Rôle, solidité, collisions et publication : dans l’inspecteur (à droite).'));
         if (model.asset.nodes.length) add(2, group(act('Tout', () => model.selectAll(), 'Tout choisir (A)', 'select-all')));
@@ -472,8 +524,10 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport, hook
   /** What the bar's content depends on: a drag that only moves geometry redraws nothing. */
   const context = () => {
     const { selection } = model;
+    // Mouvement: the tools follow the chosen element, its part, what carries it and the tool.
+    const motion = model.mode === 'configure' ? [model.selection.active ?? '', model.active?.parent ?? '', JSON.stringify(model.asset.config.parts.find(part => part.node === model.selection.active) ?? null), model.asset.config.parts.length, model.asset.nodes.length, viewport.tools.tool] : [];
     const paint = model.mode === 'paint' ? [model.color, model.paletteOnly, model.paintObject, model.paintMirror, model.mirrorAxis, model.palette.level.map(item => item.color).join(), model.palette.fixed] : model.mode === 'model' ? [model.modelMirror, model.mirrorAxis] : model.mode === 'optimize' ? [model.offPalette()] : [];
-    return [model.mode, model.element, ...paint, selection.nodes.length, model.active?.kind ?? '', !!model.activeMesh, selection.faces.length > 0, Math.min(3, selection.vertices.length), model.edges.length > 0, model.asset.nodes.length > 0, model.hiddenCount(), bar.clientWidth].join('|');
+    return [model.mode, model.element, ...paint, ...motion, selection.nodes.length, model.active?.kind ?? '', !!model.activeMesh, selection.faces.length > 0, Math.min(3, selection.vertices.length), model.edges.length > 0, model.asset.nodes.length > 0, model.hiddenCount(), bar.clientWidth].join('|');
   };
 
   function draw(force = false) {
@@ -533,6 +587,8 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport, hook
     draw(true);
   });
   resize.observe(bar);
+  // Mouvement shows whether « Pivot d’un clic » is on.
+  viewport.tools.onTool(() => { if (model.mode === 'configure') draw(); });
 
   return {
     element: bar,

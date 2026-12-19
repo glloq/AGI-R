@@ -262,6 +262,7 @@ const tvStand: Builder = ({ body, light }, { size: [w, h, d] }) => {
   light.face([0, y0 + 0.72 * h, -0.04 * d], [0.86 * w, 0.46 * h, 2 * skin], 2, 1, rgb('#203a4a'));
 };
 
+/** Heavy storage rack: blue posts, hazard beams, four empty decks (lot HABILLAGE-1: the boxes are `dressed-storage-rack`). */
 const storageRack: Builder = ({ body }, { size: [w, h, d], color }) => {
   const c = shades(color);
   const post = 0.05 * Math.min(w, d) + 0.02;
@@ -271,8 +272,6 @@ const storageRack: Builder = ({ body }, { size: [w, h, d], color }) => {
     const y = -h / 2 + 0.04 * h + i * 0.31 * h;
     for (const z of [-1, 1]) body.box([0, y, z * (d - post) / 2], [w - 2 * post, 0.03 * h, post], hazard);
     body.box([0, y + 0.02 * h, 0], [w - 2 * post, 0.01 * h, d - 2 * post], c.dark);
-    if (i === levels - 1) continue;
-    for (let b = 0; b < 3; b++) body.box([(-0.3 + b * 0.3) * w, y + 0.11 * h, 0], [0.26 * w, 0.17 * h, 0.75 * d], rgb(['#b78a55', '#a0784a', '#c9a06a'][(b + i) % 3]!));
   }
 };
 
@@ -393,19 +392,13 @@ const sofa: Builder = ({ body }, { size, color }) => {
 
 const bookcase: Builder = ({ body }, { size: [w, h, d], color }) => {
   const c = shades(color);
-  // Back panel and shelves fit between the two sides; the books stand on the shelves.
+  // Back panel and shelves fit between the two sides; the books are an assembly (lot HABILLAGE-1, `dressed-bookcase`).
   body.box([0, 0, -0.45 * d], [0.88 * w, h, 0.1 * d], c.dark);
   for (const side of [-1, 1]) body.box([side * 0.47 * w, 0, 0], [0.06 * w, h, d], c.base);
   const shelves = 5;
-  const colors = ['#8c2f39', '#2a6f97', '#c9a227', '#3d5a40', '#6d597a', '#b56576'];
   for (let i = 0; i < shelves; i++) {
     const y = -h / 2 + i * h / (shelves - 1) * 0.96 + 0.02 * h;
     body.box([0, y, 0.05 * d], [0.88 * w, 0.03 * h, 0.9 * d], c.base);
-    if (i === shelves - 1) continue;
-    for (let b = 0; b < 6; b++) {
-      const bw = 0.11 * w;
-      body.box([-0.36 * w + b * 0.145 * w, y + 0.085 * h, 0], [bw, 0.14 * h, 0.8 * d], rgb(colors[(b + i) % colors.length]!));
-    }
   }
 };
 

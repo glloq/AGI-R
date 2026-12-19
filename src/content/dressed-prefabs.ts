@@ -1,0 +1,222 @@
+import { kitColliders, kitColors, type KitAssetId } from './asset-kit';
+import type { Prefab } from './prefabs';
+import type { Entity } from './room';
+
+/*
+ * Mobilier habillé (lot HABILLAGE-1, greg 2026-12-18): the kit's furniture is bare (an empty shelf, a
+ * bench with nothing on it); what used to be modelled on it (cartons, books, trays, pots, a lamp)
+ * is now made of other kit objects, placed on top as an assembly of the catalogue. One click in
+ * Construire chooses the whole assembly, a double-click one object; « Ouvrir l'assemblage dans
+ * Meshs » makes it an editable asset. Each dressing is written for any size of its base: a level
+ * (or a room model) that stretches the furniture gets the objects at the right heights.
+ */
+
+type Vec3 = [number, number, number];
+
+/** An object on the furniture: its kit model, where its bottom centre stands and its size (in the furniture's frame). */
+export interface DressingItem {
+  readonly model: KitAssetId;
+  readonly label: string;
+  /** x and z from the furniture's centre, y = height of the object's bottom above the floor. */
+  readonly at: Vec3;
+  readonly size: Vec3;
+  readonly color?: string;
+  /** Quarter turns of the object in the furniture's frame. */
+  readonly yaw?: number;
+}
+
+export interface Dressing {
+  /** Name of the assembly in the catalogue. */
+  readonly label: string;
+  readonly base: KitAssetId;
+  readonly baseLabel: string;
+  /** Size and colour of the furniture in the catalogue (a level may use others). */
+  readonly size: Vec3;
+  readonly color: string;
+  readonly items: (size: Vec3) => readonly DressingItem[];
+}
+
+const r = (value: number) => Math.round(value * 1e4) / 1e4 || 0;
+const kraft = '#b78a55';
+const box = (model: KitAssetId, label: string, at: Vec3, size: Vec3, color?: string, yaw?: number): DressingItem => {
+  const tint = color ?? (model === 'cardboard-box' ? kraft : undefined);
+  return { model, label, at: at.map(r) as Vec3, size: size.map(r) as Vec3, ...(tint ? { color: tint } : {}), ...(yaw ? { yaw } : {}) };
+};
+
+/** Every dressing of the kit, by prefab key (`dressed-<furniture>`). */
+export const dressings: Readonly<Record<string, Dressing>> = {
+  'dressed-shelf': {
+    label: 'Étagère garnie', base: 'shelf', baseLabel: 'Étagère', size: [1, 1.8, 0.4], color: '#7c8a6c',
+    items: ([w, h, d]) => {
+      // Tops of the boards (shelf builder: four boards 3 % of the height thick, 6 % to 94 %).
+      const top = (i: number) => 0.06 * h + i * 0.88 * h / 3 + 0.015 * h;
+      // Objects of the kit always loaded: a room with this shelf downloads no decor lot.
+      return [
+        box('cargo-crate', 'Caisse', [-0.2 * w, top(0), 0], [0.28 * w, 0.15 * h, 0.65 * d]),
+        box('toolbox', 'Caisse à outils', [-0.08 * w, top(1), 0], [0.4 * w, 0.13 * h, 0.5 * d], '#e2b13c'),
+        box('cable-reel', 'Touret de câble', [0.06 * w, top(2), 0], [0.26 * w, 0.15 * h, 0.6 * d], '#4a3a2a'),
+      ];
+    },
+  },
+  'dressed-storage-rack': {
+    label: 'Rayonnage garni de cartons', base: 'storage-rack', baseLabel: 'Rayonnage lourd', size: [1.8, 2, 0.6], color: '#2f6db3',
+    items: ([w, h, d]) => [0, 1, 2].flatMap(level => [0, 1, 2].map(b =>
+      box('cardboard-box', 'Carton', [(-0.3 + 0.3 * b) * w, 0.04 * h + level * 0.31 * h + 0.025 * h, 0], [0.26 * w, 0.17 * h, 0.75 * d]))),
+  },
+  'dressed-bookcase': {
+    label: 'Bibliothèque garnie', base: 'bookcase', baseLabel: 'Bibliothèque', size: [0.9, 1.9, 0.35], color: '#6e5033',
+    items: ([w, h, d]) => [0, 1, 2, 3].flatMap(i => {
+      const top = 0.02 * h + i * 0.24 * h + 0.015 * h;
+      const z = 0.05 * d;
+      const left = i % 2 === 0;
+      return [
+        box('book-stack', 'Pile de livres', [(left ? -0.2 : 0.2) * w, top, z], [0.38 * w, 0.13 * h, 0.75 * d], ['#8c2f39', '#2a6f97', '#3d5a40', '#6d597a'][i]),
+        box('file-stack', 'Pile de dossiers', [(left ? 0.22 : -0.22) * w, top, z], [0.34 * w, 0.08 * h, 0.75 * d], ['#c9a227', '#b56576', '#2a6f97', '#c9a227'][i]),
+      ];
+    }),
+  },
+  'dressed-dry-store-shelf': {
+    label: 'Étagère de réserve garnie', base: 'dry-store-shelf', baseLabel: 'Étagère de réserve', size: [1.2, 1.8, 0.5], color: '#9aa3a8',
+    items: ([w, h, d]) => {
+      const top = (y: number) => (y + 0.015) * h;
+      // Cartons and a drum: one merged lot with the furniture's (Complexe stays in its « PC modeste »
+      // budget), and no reinforced crate (a level's « Caisse à pousser » keeps its model to itself in Meshs).
+      return [
+        box('cardboard-box', 'Carton de farine', [0, top(0.06), -0.02 * d], [0.7 * w, 0.2 * h, 0.8 * d]),
+        box('cardboard-box', 'Carton', [-0.25 * w, top(0.34), -0.02 * d], [0.4 * w, 0.19 * h, 0.8 * d]),
+        box('cardboard-box', 'Carton', [0.2 * w, top(0.34), -0.02 * d], [0.36 * w, 0.16 * h, 0.8 * d]),
+        box('cardboard-box', 'Carton', [0, top(0.62), -0.02 * d], [0.5 * w, 0.22 * h, 0.8 * d]),
+        box('barrel', 'Bidon d’huile', [-0.25 * w, top(0.9), 0], [Math.min(0.24, 0.3 * w, 0.6 * d), 0.085 * h, Math.min(0.24, 0.3 * w, 0.6 * d)], '#d9b42f'),
+      ];
+    },
+  },
+  'dressed-grow-shelf': {
+    label: 'Étagère de culture garnie', base: 'grow-shelf', baseLabel: 'Étagère de culture à LED', size: [1.2, 1.8, 0.5], color: '#c9ced2',
+    items: ([w, h, d]) => [0.05, 0.38, 0.71].flatMap(s => [-1, 1].map(side =>
+      box('seedling-tray', 'Plaque de semis', [side * 0.24 * w, (s + 0.02) * h, 0], [0.44 * w, Math.min(0.12, 0.08 * h), 0.84 * d]))),
+  },
+  'dressed-potting-bench': {
+    label: 'Établi de rempotage garni', base: 'potting-bench', baseLabel: 'Établi de rempotage', size: [1.4, 1.3, 0.6], color: '#8a6440',
+    items: ([w, h, d]) => [
+      box('soil-bags', 'Sacs de terreau', [-0.22 * w, 0.67 * h, 0.08 * d], [0.4 * w, 0.12 * h, 0.5 * d]),
+      box('terracotta-pots', 'Pots en terre cuite', [0.25 * w, 0.67 * h, 0.1 * d], [0.3 * w, 0.2 * h, 0.5 * d]),
+      box('watering-can', 'Arrosoir', [0.2 * w, 0.88 * h, -0.38 * d], [0.22 * w, 0.12 * h, 0.2 * d]),
+      box('terracotta-pots', 'Pots en terre cuite', [-0.22 * w, 0.15 * h, 0], [0.3 * w, 0.3 * h, 0.6 * d]),
+    ],
+  },
+  'dressed-harvest-cart': {
+    label: 'Chariot de récolte garni', base: 'harvest-cart', baseLabel: 'Chariot de récolte', size: [0.6, 1, 1.2], color: '#2a6fb8',
+    items: ([w, h, d]) => {
+      // Platform top: casters 2r high, then a deck 4 % of the height (harvest cart builder).
+      const caster = Math.min(0.05, 0.05 * h, 0.08 * Math.min(w, d));
+      const deck = 2 * caster + 0.04 * h;
+      return [-0.25, 0.25].map(z => box('harvest-crates', 'Caisses de récolte', [0, deck, z * d], [0.9 * w, 0.44 * h, 0.46 * d], '#2e7d4f'));
+    },
+  },
+  'dressed-lab-bench': {
+    label: 'Paillasse garnie', base: 'lab-bench', baseLabel: 'Paillasse de laboratoire', size: [1.8, 1.5, 0.75], color: '#d9dde0',
+    items: ([w, h, d]) => [
+      box('specimen-jars', 'Bocaux d’échantillons', [0.24 * w, 0.8 * h, -0.4 * d], [0.3 * w, Math.min(0.18, 0.12 * h), 0.14 * d]),
+      box('beaker-rack', 'Portoir à béchers', [-0.27 * w, 0.6 * h, -0.4 * d], [0.22 * w, Math.min(0.2, 0.13 * h), 0.14 * d]),
+      box('test-tube-rack', 'Portoir à tubes à essai', [0.05 * w, 0.6 * h, -0.38 * d], [Math.min(0.25, 0.14 * w), Math.min(0.14, 0.09 * h), Math.min(0.08, 0.12 * d)]),
+      box('researcher-notebook', 'Carnet ouvert', [-0.2 * w, 0.6 * h, 0.15 * d], [Math.min(0.3, 0.17 * w), 0.02, Math.min(0.22, 0.3 * d)]),
+    ],
+  },
+  'dressed-conference-table': {
+    label: 'Table de conférence garnie', base: 'conference-table', baseLabel: 'Table de conférence', size: [2.4, 0.75, 1.1], color: '#8a6a4a',
+    items: ([w, h, d]) => [
+      box('desk-phone', 'Téléphone de conférence', [0, h, 0], [0.22, 0.1, 0.2], '#2c343a'),
+      box('carafe-tray', 'Plateau carafe et verres', [0.3 * w, h, 0], [0.3, 0.25, 0.3]),
+      ...([[-0.3, 0.3], [0.05, 0.32], [-0.1, -0.3]] as const).map(([x, z]) =>
+        box('researcher-notebook', 'Bloc-notes', [x * w, h, z * d], [0.15, 0.015, 0.2])),
+    ],
+  },
+  'dressed-prep-table': {
+    label: 'Table de préparation garnie', base: 'prep-table', baseLabel: 'Table de préparation', size: [1.4, 1, 0.7], color: '#c3ccd1',
+    items: ([w, h, d]) => [
+      box('stockpot', 'Marmite', [0.28 * w, 0.85 * h, 0.05 * d], [Math.min(0.3, 0.2 * w), Math.min(0.3, 0.25 * h), Math.min(0.3, 0.4 * d)]),
+      box('bread-crates', 'Caisses de pain', [-0.15 * w, 0.18 * h, 0], [0.45 * w, 0.4 * h, 0.7 * d]),
+    ],
+  },
+  'dressed-nightstand': {
+    label: 'Table de chevet garnie', base: 'nightstand', baseLabel: 'Table de chevet', size: [0.45, 0.42, 0.4], color: '#9a7650',
+    items: ([w, h, d]) => [
+      box('desk-lamp', 'Lampe de chevet', [-0.25 * w, h, -0.1 * d], [Math.min(0.16, 0.4 * w), 0.24, Math.min(0.16, 0.4 * d)], '#e8e1cf'),
+      box('book-stack', 'Livre', [0.21 * w, h, -0.1 * d], [0.4 * w, 0.05, 0.5 * d], '#3e5d82'),
+      box('mug', 'Verre d’eau', [0.3 * w, h, 0.32 * d], [0.07, 0.08, 0.06], '#8cc4dc'),
+    ],
+  },
+  'dressed-dresser': {
+    label: 'Commode garnie', base: 'dresser', baseLabel: 'Commode', size: [1, 0.72, 0.5], color: '#b08a5c',
+    items: ([w, h, d]) => [
+      box('alarm-clock', 'Réveil', [-0.28 * w, h, -0.22 * d], [0.12, 0.14, 0.06]),
+      box('instant-photo', 'Photo', [-0.05 * w, h, -0.05 * d], [0.088, 0.006, 0.107]),
+      box('book-stack', 'Livres', [0.22 * w, h, -0.05 * d], [0.24 * w, 0.08, 0.5 * d], '#9a9fa3'),
+    ],
+  },
+};
+
+export interface DressedPlacement {
+  /** Ids: `<prefix>-base` for the furniture (or `baseId`), `<prefix>-<n>` for the objects. */
+  readonly prefix: string;
+  /** The furniture's own id, when a level keeps the one it had before it was dressed. */
+  readonly baseId?: string;
+  /** Centre of the furniture's box, in the room. */
+  readonly position: Vec3;
+  /** Size of the furniture in the room (world axes, as entities store it); the catalogue's by default. */
+  readonly size?: Vec3;
+  readonly yaw?: number;
+  readonly color?: string;
+  readonly label?: string;
+  /** The assembly the entities belong to (`<prefab>-<n>`, lot OU-3). */
+  readonly assembly?: string;
+}
+
+const turn = ([x, z]: [number, number], yaw: number): [number, number] => {
+  // A quarter turn takes the local front (+z) to +x, like the view's rotation.y = yaw · π/2.
+  let [a, b] = [x, z];
+  for (let k = 0; k < ((yaw % 4) + 4) % 4; k++) [a, b] = [b, -a];
+  return [r(a), r(b)];
+};
+
+/**
+ * The furniture and its objects as entities of a room: the furniture solid, the objects not (decor
+ * on top of it, like a paper on a table, `parent` the furniture so the Studio moves them together).
+ */
+export function dressedEntities(key: string, placement: DressedPlacement): Entity[] {
+  const dressing = dressings[key];
+  if (!dressing) throw new Error(`Habillage inconnu : ${key}`);
+  const yaw = placement.yaw ?? 0;
+  const world = placement.size ?? dressing.size;
+  const local: Vec3 = yaw % 2 ? [world[2], world[1], world[0]] : [...world];
+  const [cx, cy, cz] = placement.position;
+  const floor = cy - world[1] / 2;
+  const baseId = placement.baseId ?? `${placement.prefix}-base`;
+  const colliders = kitColliders(dressing.base, local);
+  const base = {
+    id: baseId, label: placement.label ?? dressing.baseLabel, position: [...placement.position], size: [...world],
+    color: placement.color ?? dressing.color, solid: true, model: dressing.base,
+    ...(yaw ? { yaw } : {}), ...(colliders ? { colliders } : {}), ...(placement.assembly ? { assembly: placement.assembly } : {}),
+  } as Entity;
+  const items = dressing.items(local).map((item, index) => {
+    const [dx, dz] = turn([item.at[0], item.at[2]], yaw);
+    const itemYaw = (yaw + (item.yaw ?? 0)) % 4;
+    const size: Vec3 = itemYaw % 2 ? [item.size[2], item.size[1], item.size[0]] : [...item.size];
+    return {
+      id: `${placement.prefix}-${index + 1}`, label: item.label, position: [r(cx + dx), r(floor + item.at[1] + item.size[1] / 2), r(cz + dz)], size,
+      // Not solid (decor on the furniture) but casting its shadow like the furniture: it was part of
+      // its mesh before, and it joins the furniture's merged batches instead of opening new ones.
+      color: item.color ?? kitColors[item.model] ?? '#8fa3ad', solid: false, castShadow: true, model: item.model, parent: baseId,
+      ...(itemYaw ? { yaw: itemYaw } : {}), ...(placement.assembly ? { assembly: placement.assembly } : {}),
+    } as Entity;
+  });
+  return [base, ...items];
+}
+
+/** The dressings as prefabs of the catalogue (« Assemblages › Mobilier garni »), standing on the floor at the origin. */
+export const dressedPrefabs: Readonly<Record<string, Prefab>> = Object.fromEntries(Object.entries(dressings).map(([key, dressing]) => {
+  const entities = dressedEntities(key, { prefix: 'x', position: [0, dressing.size[1] / 2, 0] });
+  // Prefab ids are local (insertPrefab scopes them): drop the placeholder prefix.
+  const local = (id: string) => id.slice(2);
+  return [key, { label: dressing.label, entities: entities.map(entity => ({ ...entity, id: local(entity.id), ...(entity.parent ? { parent: local(entity.parent) } : {}) })) }];
+}));

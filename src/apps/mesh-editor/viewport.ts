@@ -233,6 +233,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
         node: part.node, axis: part.axis, kind: part.kind, travel: part.travel, active: part.node === selection.active,
         id: part.id, ...(part.min === undefined ? {} : { min: part.min }), amount: share === undefined ? 0 : partAmount(part, share), frame,
         radius: Math.min(1.5, Math.max(0.03, extent * 0.45)),
+        ...(box ? { centre: box.min.map((value, k) => (value + box.max[k]!) / 2) } : {}),
       }];
     });
   }
@@ -323,6 +324,20 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     return { ...found, vertex, edge, edgeNear };
   }
 
+  /**
+   * Where a click of « Pivot » puts the pivot, in the asset's space at rest: the corner under the
+   * pointer (14 px) unless `exact`, else the point hit. A posed part is taken back to its rest.
+   */
+  function pivotPoint(found: NonNullable<ReturnType<typeof hit>>, exact: boolean): Vec3 {
+    const mesh = model.meshOf(found.node);
+    const rest = worldMatrix(model.asset, found.node);
+    if (mesh && found.vertex !== undefined && !exact) {
+      const v = found.vertex;
+      return transformPoint(rest, [mesh.positions[v * 3]!, mesh.positions[v * 3 + 1]!, mesh.positions[v * 3 + 2]!]);
+    }
+    return transformPoint(rest, scene.toNodeSpace(found.node, found.point));
+  }
+
   /** The top-level node to select for a hit (a click on a group's child selects the group in Assemblage). */
   function selectable(id: string) {
     if (model.mode !== 'assemble') return id;
@@ -364,8 +379,19 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       if (found?.face !== undefined) model.fillAt(found.node, found.face);
       return;
     }
+    // « Pivot » (lot AR-6): a click on the asset puts the chosen element's pivot there, on a
+    // corner when one is near (Alt: the point itself).
+    if (tools.tool === 'pivot' && found && !add && !model.pivotRefusal()) {
+      model.pivotAt(pivotPoint(found, alt));
+      return;
+    }
     if (!found) {
       if (!add) model.select([]);
+      return;
+    }
+    // Mouvement: a click chooses the joint the element moves with (Alt: the element itself).
+    if (model.mode === 'configure' && !alt) {
+      model.select([model.jointOf(found.node)], add);
       return;
     }
     if (model.mode === 'assemble' || model.mode === 'game' || model.mode === 'configure' && !model.selection.active || found.face === undefined || !model.meshOf(found.node)) {
@@ -849,21 +875,21 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     const view = size();
     const at = local(x, y);
     let best: { joint: JointGizmo; distance: number } | undefined;
-    const near = (joint: JointGizmo, a: Vector3, b: Vector3) => {
+    const near = (joint: JointGizmo, a: Vector3, b: Vector3, reach = 10) => {
       const p = scene.screenOf(a, view);
       const q = scene.screenOf(b, view);
       if (p.behind || q.behind) return;
       const d = new Vector2(q.x - p.x, q.y - p.y);
       const t = d.lengthSq() ? Math.max(0, Math.min(1, ((at.x - p.x) * d.x + (at.y - p.y) * d.y) / d.lengthSq())) : 0;
       const distance = Math.hypot(at.x - (p.x + d.x * t), at.y - (p.y + d.y * t));
-      if (distance <= 10 && (!best || distance < best.distance)) best = { joint, distance };
+      if (distance <= reach && (!best || distance < best.distance)) best = { joint, distance: distance - (reach - 10) };
     };
     for (const joint of scene.joints) {
       const span = joint.max - joint.min;
       const steps = joint.kind === 'turn' ? Math.max(4, Math.ceil(Math.abs(span) / 10)) : 1;
       for (let k = 0; k < steps; k++) near(joint, jointPoint(joint, joint.min + (span * k) / steps), jointPoint(joint, joint.min + (span * (k + 1)) / steps));
-      // The handle counts a little more: grabbing where the part stands.
-      near(joint, jointPoint(joint, joint.amount), jointPoint(joint, joint.amount));
+      // The handle's ring (lot AR-5) counts more: grabbing where the part stands.
+      near(joint, jointPoint(joint, joint.amount), jointPoint(joint, joint.amount), 16);
     }
     return best?.joint;
   }
@@ -1206,7 +1232,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     else if (current.kind === 'pose') {
       delete host.dataset.meshPosing;
       if (current.moved) model.seal();
-      else if (event.type === 'pointerup') click(event.clientX, event.clientY, current.add);
+      else if (event.type === 'pointerup') click(event.clientX, event.clientY, current.add, event.altKey);
     }
     else if (current.kind === 'loopcut') {
       const placed = loop;
@@ -1236,7 +1262,8 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       // Alt + clic: a loop of edges (Ctrl + Alt: a ring); Maj then adds to the choice.
       const ring = event.ctrlKey || event.metaKey;
       if (event.altKey && model.element === 'edge' && model.mode === 'model') click(event.clientX, event.clientY, event.shiftKey, true, ring);
-      else click(event.clientX, event.clientY, current.add);
+      // Mouvement: Alt + clic chooses the element itself, not its joint; « Pivot »: the exact point.
+      else click(event.clientX, event.clientY, current.add, event.altKey && (model.mode === 'configure' || tools.tool === 'pivot'));
     }
     if (current.kind === 'orbit' || current.kind === 'pan') scene.showPivot(false);
     if (current.kind === 'move' || current.kind === 'push' || current.kind === 'brush') model.seal();

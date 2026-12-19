@@ -1249,6 +1249,8 @@ export const roomDocumentSchema = z.strictObject({
       parts: z.optional(list(z.strictObject({
         ref: z.union([variantId, z.enum(CUES)]), delay: z.optional(num(0, 4)), gain: z.optional(num(0, 1)), pitch: z.optional(num(0.25, 4)),
         repeat: z.optional(z.int().check(z.minimum(1), z.maximum(MAX_PART_REPEAT))), every: z.optional(num(0.02, 2)),
+        lane: z.optional(z.int().check(z.minimum(0), z.maximum(MAX_SOUND_PARTS - 1))),
+        trim: z.optional(num(-0.49, 0.49)), fadeIn: z.optional(num(0, 0.5)), fadeOut: z.optional(num(0, 0.5)),
       }), 1, MAX_SOUND_PARTS)),
       /** Priority of the sound (A2, 0 a clue … 5 a decoration); absent, its base cue's. */
       priority: z.optional(z.int().check(z.minimum(0), z.maximum(5))),
@@ -1286,7 +1288,7 @@ export const roomDocumentSchema = z.strictObject({
      */
     capabilityStates: z.optional(capabilityStartSchema),
     /**
-     * A trainee R-01 (lot ROBOT-3, note 43): its arms under a cardboard box, the gripper refused
+     * A trainee R-01 (lot ROBOT-3, note 43): its arms under a straitjacket (ROBOT-3b), the gripper refused
      * (as `capabilities.gripper: 'off'`); the rest works. Absent: the arms are free.
      */
     trainee: z.optional(z.literal(true)),

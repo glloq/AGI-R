@@ -154,8 +154,8 @@ test('dialogue de ZIA (DG-1) : section Dialogues, envoyeur des messages, alerte 
   const dialogues = logic.sections.find(section => section.system === 'dialogue')!;
   expect(dialogues.lines.map(line => line.key)).toContain('chat-roux-caisse');
   const message = logic.sections.find(section => section.system === 'message')!.lines.find(line => line.key === 'roux-caisse-oui');
-  expect(message?.detail).toContain('dialogue « Le Chat roux veut une caisse »');
-  expect(logic.warnings.some(item => item.text.includes('Le Chat roux veut une caisse'))).toBe(false);
+  expect(message?.detail).toContain('dialogue « Roux veut une caisse »');
+  expect(logic.warnings.some(item => item.text.includes('Roux veut une caisse'))).toBe(false);
   const alone = { ...room, reactions: (room.reactions ?? []).filter(reaction => reaction.id !== 'ia-roux-oui') };
-  expect(levelLogic(alone).warnings.some(item => item.text === 'Le dialogue « Le Chat roux veut une caisse » n’est lancé par aucune réaction.')).toBe(true);
+  expect(levelLogic(alone).warnings.some(item => item.text === 'Le dialogue « Roux veut une caisse » n’est lancé par aucune réaction.')).toBe(true);
 });

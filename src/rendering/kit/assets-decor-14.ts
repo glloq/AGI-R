@@ -1,7 +1,7 @@
 import type { KitAssetId } from '../../content/asset-kit';
 import { mix, rgb, type Mesher, type RGB, type Vec3 } from './mesher';
 import {
-  black, caster, darkSteel, digit, fitted, paper, rod, shades, skin, steel, stroke, white, wood,
+  black, caster, darkSteel, digit, fitted, paper, rod, shades, skin, stroke, white,
   type Builder,
 } from './parts';
 
@@ -275,28 +275,14 @@ const dishwasherHood: Builder = ({ body }, { size, color }) => {
   body.face([0.1 * w, y0 + 0.7 * h, 0.48 * d + skin], [0.12 * w, 0.06 * h, 0], 2, 1, black);
 };
 
-/** Stainless prep table: upstand, undershelf with pans, chopping board, knife, vegetables and a mixing bowl. */
+/** Stainless prep table: upstand and undershelf (lot HABILLAGE-1: board, knife, vegetables, bowl and pans are `dressed-prep-table`). */
 const prepTable: Builder = ({ body }, { size, color }) => {
-  const [w, h, d] = size;
   const c = shades(color);
   const put = fitted(size);
-  const y0 = -h / 2;
   put(body, [-0.5, 0.5], [0.8, 0.85], [-0.5, 0.5], c.base);
   put(body, [-0.5, 0.5], [0.85, 0.93], [-0.5, -0.47], c.base);
   for (const x of [-1, 1]) for (const z of [-1, 1]) put(body, mirrored(x, 0.44, 0.47), [0, 0.8], mirrored(z, 0.42, 0.46), inoxDark);
   put(body, [-0.44, 0.44], [0.15, 0.18], [-0.42, 0.42], c.base);
-  for (const x of [-0.25, 0.1]) put(body, [x - 0.14, x + 0.14], [0.18, 0.25], [-0.3, 0.3], inoxDark);
-  // On the top: chopping board and knife, a pepper, a cabbage, a mixing bowl.
-  const top = y0 + 0.85 * h;
-  const bt = Math.min(0.02, 0.02 * h);
-  body.box([-0.15 * w, top + bt / 2, 0.05 * d], [0.32 * w, bt, 0.5 * d], wood);
-  const kh = Math.min(0.004, 0.004 * h);
-  rod(body, [-0.22 * w, top + bt + kh, 0.12 * d], [-0.02 * w, top + bt + kh, -0.02 * d], kh, steel);
-  rod(body, [-0.02 * w, top + bt + 2 * kh, -0.02 * d], [0.04 * w, top + bt + 2 * kh, -0.06 * d], 2 * kh, black);
-  const vr = Math.min(0.045, 0.05 * w, 0.08 * d, 0.06 * h);
-  body.sphere([-0.3 * w, top + bt + vr, -0.1 * d], vr, 6, 4, () => food[3]!);
-  body.sphere([0.06 * w, top + vr, 0.3 * d], vr, 6, 4, () => food[1]!);
-  vessel(body, 0.3 * w, 0.05 * d, top, top + Math.min(0.1, 0.12 * h), Math.min(0.15, 0.12 * w, 0.2 * d), 10, inox, inoxDark, 0.4, food[2]!, Math.min(0.08, 0.06 * w, 0.1 * d));
 };
 
 /** Cold room door leaf: thick insulated slab, gaskets, heavy latch handle outside, red safety release inside, thermometer. */
@@ -327,43 +313,12 @@ const coldRoomDoor: Builder = ({ body }, { size, color }) => {
   body.prism([0.39 * w, y0 + 0.5 * h, 0], 2, -0.5 * d, -0.42 * d, Math.min(0.025, 0.04 * w, 0.02 * h), 8, rgb('#c0392b'));
 };
 
-/** Dry store shelving: chrome posts, four shelves, flour sacks, big tins, cartons and an oil drum. */
+/** Dry store shelving: chrome posts and four shelves (lot HABILLAGE-1: sacks, tins, cartons and drum are `dressed-dry-store-shelf`). */
 const dryStoreShelf: Builder = ({ body }, { size, color }) => {
-  const [w, h, d] = size;
   const c = shades(color);
   const put = fitted(size);
-  const y0 = -h / 2;
   for (const x of [-1, 1]) for (const z of [-1, 1]) put(body, mirrored(x, 0.48, 0.5), [0, 1], mirrored(z, 0.46, 0.5), inox);
-  const shelves = [0.06, 0.34, 0.62, 0.9];
-  for (const y of shelves) put(body, [-0.48, 0.48], [y, y + 0.015], [-0.48, 0.48], c.base);
-  const lift = (y: number) => y0 + (y + 0.015) * h;
-  // Bottom: three flour sacks lying down.
-  for (let i = 0; i < 3; i++) {
-    const x = (-0.3 + 0.3 * i) * w;
-    const yb = lift(shelves[0]!);
-    const sh = Math.min(0.16 * h, 0.2);
-    body.hexahedron([
-      [x - 0.13 * w, yb, -0.4 * d], [x + 0.13 * w, yb, -0.4 * d], [x - 0.1 * w, yb + sh, -0.32 * d], [x + 0.1 * w, yb + sh, -0.32 * d],
-      [x - 0.13 * w, yb, 0.4 * d], [x + 0.13 * w, yb, 0.4 * d], [x - 0.1 * w, yb + sh, 0.32 * d], [x + 0.1 * w, yb + sh, 0.32 * d],
-    ], rgb('#e6dcc3'));
-    body.face([x, yb + 0.55 * sh, 0.36 * d + skin], [0.12 * w, 0.3 * sh, 0], 2, 1, rgb('#2a5f9e'));
-  }
-  // Second shelf: six big tins.
-  const tr = Math.min(0.075, 0.06 * w, 0.18 * d);
-  for (let i = 0; i < 6; i++) {
-    const x = (-0.38 + 0.152 * i) * w;
-    const yb = lift(shelves[1]!);
-    body.prism([x, 0, 0], 1, yb, yb + Math.min(0.18, 0.13 * h), tr, 8, inox);
-    body.face([x, yb + Math.min(0.09, 0.065 * h), tr * Math.cos(Math.PI / 8) + skin], [0.7 * tr, Math.min(0.1, 0.07 * h), 0], 2, 1, i % 2 ? food[0]! : food[3]!);
-  }
-  // Third shelf: cartons.
-  for (const [x0, x1, top] of [[-0.46, -0.12, 0.22], [-0.1, 0.18, 0.18], [0.2, 0.46, 0.24]] as const) {
-    put(body, [x0, x1], [shelves[2]! + 0.015, shelves[2]! + top], [-0.42, 0.38], rgb('#b88a5a'));
-  }
-  // Top: an oil drum and a stack of trays.
-  const yt = lift(shelves[3]!);
-  body.prism([-0.25 * w, 0, 0], 1, yt, h / 2 - 0.005 * h, Math.min(0.12, 0.15 * w, 0.3 * d), 8, rgb('#d9b42f'));
-  put(body, [0.05, 0.45], [shelves[3]! + 0.015, 0.97], [-0.35, 0.35], inoxDark);
+  for (const y of [0.06, 0.34, 0.62, 0.9]) put(body, [-0.48, 0.48], [y, y + 0.015], [-0.48, 0.48], c.base);
 };
 
 /** Wall chalkboard menu: wooden frame, title, four dishes with two-digit prices, chalk tray. */
