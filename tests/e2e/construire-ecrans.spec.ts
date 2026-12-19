@@ -43,7 +43,7 @@ test('écran plat : visage de ZIA, puis image fixe, puis petite vidéo de deux i
   await expect(page.locator('[data-screen-section] [data-screen-image]')).toHaveCount(0);
 });
 
-test('tableau des scores : posé depuis « Écrans », réglé dans l’inspecteur, noir puis allumé à l’essai (Z-13)', async ({ page }) => {
+test('plan lumineux : posé depuis « Écrans » pour une IA ; le tableau des scores reste réglable dans l’inspecteur (ZIA-NOEUDS-9, Z-13)', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await openTestRoom(page, fixtureRoom('salles/haut-parleurs'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
@@ -51,10 +51,15 @@ test('tableau des scores : posé depuis « Écrans », réglé dans l’inspecte
   await left.getByRole('tab', { name: 'Outils' }).click();
   await openTool(left, 'Écrans');
   const side = left.locator('[data-equipment-side]');
-  await side.locator('[data-equipment-model="scores:video-conference-screen"]').click();
+  // The wall of screens and the score board are no longer offered to the AIs (greg, 2026-12-19).
+  await expect(side.locator('[data-equipment-model="zia:monitor-wall"]')).toHaveCount(0);
+  await expect(side.locator('[data-equipment-model="scores:video-conference-screen"]')).toHaveCount(0);
+  await side.locator('[data-equipment-model="zia:screen-plane"]').click();
   const id = (await view.getAttribute('data-edit-selection'))!;
-  expect(id).toMatch(/^tableau-scores/);
-  await expect(side.locator(`[data-equipment-item="${id}"] [data-equipment-tags]`)).toContainText('Tableau des scores');
+  expect(id).not.toBe('');
+  await expect(page.locator('[data-screen-section] [data-screen-show]')).toHaveValue('zia');
+  // Its glass still takes a score board, set in the inspector.
+  await page.locator('[data-screen-section] [data-screen-show]').selectOption('scores');
   const settings = page.locator('[data-screen-section] [data-score-settings]');
   await expect(page.locator('[data-screen-section] [data-screen-show]')).toHaveValue('scores');
   // greg's lines by default, in their order; a click adds one at the end.

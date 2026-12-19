@@ -364,7 +364,7 @@ export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any'
     'kit:urinal', 'kit:hand-dryer', 'kit:towel-dispenser', 'kit:soap-dispenser', 'kit:restroom-sign', 'kit:dry-riser',
     'kit:industrial-window', 'kit:airlock-panel', 'kit:badge-reader', 'kit:intercom', 'kit:pass-through-hatch',
     'kit:cobweb', 'kit:menu-board', 'kit:pan-rack', 'kit:range-hood',
-    'kit:video-conference-screen', 'kit:room-booking-panel', 'kit:logo-wall', 'kit:staff-mailboxes',
+    'kit:video-conference-screen', 'kit:room-booking-panel', 'kit:screen-plane', 'kit:logo-wall', 'kit:staff-mailboxes',
     'kit:climate-controller', 'kit:garden-tools-rack', 'kit:greenhouse-fan', 'kit:irrigation-manifold', 'kit:laundry-chute',
     'kit:mimic-board', 'kit:patrol-clipboard', 'kit:cctv-camera', 'kit:hotline-phone', 'kit:fire-alarm-panel', 'kit:strobe-siren',
     'kit:solar-inverter', 'kit:downpipe',

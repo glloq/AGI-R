@@ -12,6 +12,7 @@ import { isZiaScreenModel, ziaColours, ziaTints, ziaTintWords } from '../content
 import { aiCast, aiCastIds, castOf } from '../content/ai-cast';
 import { DEFAULT_SCORE_LINES, SCORE_ROWS, SCORE_WHEN_WORDS, scoreLineIds, scoreLineLabel, scoreWhen, type ScoreLineId, type ScoreSettings } from '../content/score-board';
 import { DEFAULT_SCORE_TITLE } from '../runtime/zia-screen';
+import { GREET_REACH, screenGreets, withScreenGreeting } from '../content/screen-greet';
 import type { Entity, FloorPlan, Mechanism, Room } from '../content/room';
 import { roomSize } from '../content/room-edit';
 import { artworkIds, artworkNames, type artworkIds as ArtworkIds } from '../content/surface-materials';
@@ -81,7 +82,6 @@ type Artwork = (typeof ArtworkIds)[number];
  * (entity-fields.ts). Every change applies at once through the editor: schema validation and one
  * undo step; there is no « Apply » button.
  * `openLevel`: opens « Réglages niveau » (every setting of the level, docs/33).
- * `openTerminal`: opens the page « ZIA » on an object — its program, or the creation panel on it (docs/48, U1).
  */
 /** The opening of the plan a generated part belongs to (its leaf, frame, lintel, sill, steps or zone). */
 export function planDoorOf(plan: Pick<FloorPlan, 'doors'>, id: string) {
@@ -91,7 +91,7 @@ export function planDoorOf(plan: Pick<FloorPlan, 'doors'>, id: string) {
   return match[1] === 'step' ? plan.doors.find(item => match[2]!.startsWith(`${item.id}-`)) : plan.doors.find(item => item.id === match[2]);
 }
 
-export function mountObjectPanel(container: HTMLElement, editor: Editor, actions: { openPlan?: (focus?: PlanElement) => void; planSlot?: HTMLElement; openLevel?: (tab?: LevelTab) => void; openTerminal?: (entity: string) => void; arm?: (tool: 'aim' | 'spawn') => void; reading?: HTMLElement; addStation?: () => void; animate?: (clip?: string) => void } = {}) {
+export function mountObjectPanel(container: HTMLElement, editor: Editor, actions: { openPlan?: (focus?: PlanElement) => void; planSlot?: HTMLElement; openLevel?: (tab?: LevelTab) => void; arm?: (tool: 'aim' | 'spawn') => void; reading?: HTMLElement; addStation?: () => void; animate?: (clip?: string) => void } = {}) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let shown = '';
   /** The tab over a wall, floor or ceiling (q. 891), kept from one choice to the next. */
@@ -263,60 +263,6 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     return section;
   }
 
-  /**
-   * The level's terminal (docs/48, U1): one program per level, on a Console AGI-R or a terminal.
-   * From the object: open it, program this object, or move the program here.
-   */
-  function levelTerminalCard(entity: Entity) {
-    const room = editor.document;
-    if (!actions.openTerminal || !room) return undefined;
-    const program = room.terminals?.[0];
-    const here = room.terminals?.find(item => item.entity === entity.id);
-    const card = el('div', { className: 'level-terminal' }, el('h4', {}, 'Terminal du niveau'));
-    card.dataset.levelTerminal = here ? 'here' : program ? 'elsewhere' : 'none';
-    const action = (label: string, title: string, key: string, run: () => void) => {
-      const item = el('button', { type: 'button', title }, label);
-      item.dataset.levelTerminalAction = key;
-      item.onclick = run;
-      return item;
-    };
-    const open = () => actions.openTerminal!(entity.id);
-    if (here) {
-      card.append(el('p', { className: 'hint' }, `Cet objet est le terminal du niveau : programme « ${here.label} » (dialogues, commandes, indices, réactions).`),
-        action('Ouvrir le terminal du niveau', 'Page « ZIA » : le programme de cet objet', 'open', open));
-    } else if (program) {
-      const holder = room.entities.find(item => item.id === program.entity)?.label ?? program.entity;
-      card.append(el('p', { className: 'hint' }, `Un seul terminal par niveau : le programme « ${program.label} » est sur « ${holder} ».`),
-        action('Ouvrir le terminal du niveau', 'Page « ZIA »', 'open', () => actions.openTerminal!(program.entity)),
-        action('Déplacer le programme ici', 'Le programme quitte « ' + holder + ' » pour cet objet (Ctrl+Z pour revenir)', 'move', () => void moveHere(program.id)));
-    } else {
-      card.append(el('p', { className: 'hint' }, 'Cet objet peut devenir le terminal du niveau (un seul par niveau) : un programme depuis un modèle, modifiable sans code.'),
-        action('Programmer…', 'Page « ZIA » : choisir un rôle pour cet objet', 'program', open));
-      // A plain terminal's question, at once a password program (never with Ghost codes: they stay as they are).
-      const plain = entity.mechanism?.type === 'terminal' ? entity.mechanism : undefined;
-      if (plain && !plain.ghost) card.append(action('Convertir en mot de passe', 'Sa question, ses réponses et son indice deviennent le terminal du niveau (Ctrl+Z pour revenir)', 'convert', () => void convert()));
-    }
-    async function convert() {
-      const { addPasswordProgram } = await import('../content/terminal-roles');
-      const current = editor.document;
-      if (!current) return;
-      try {
-        if (editor.commit(addPasswordProgram(current, entity.id).room, entity.id)) {
-          editor.report(`« ${entity.label} » est maintenant le terminal du niveau : un mot de passe, avec sa question et ses réponses.`);
-          open();
-        }
-      } catch (error) { editor.report((error as Error).message); }
-    }
-    async function moveHere(id: string) {
-      const { moveProgram } = await import('../content/terminal-edit');
-      const current = editor.document;
-      if (!current) return;
-      try {
-        redraw(() => { if (editor.commit(moveProgram(current, id, entity.id), entity.id)) editor.report(`Le terminal du niveau est maintenant « ${entity.label} ».`); }, '[data-level-terminal-action="open"]');
-      } catch (error) { editor.report((error as Error).message); }
-    }
-    return card;
-  }
 
   /** ZIA on a screen of the kit (lot Z-2, docs/72): shown or not, her tint, her eyes, her reaction. */
   /**
@@ -509,9 +455,25 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       section.append(
         checkbox('Suit le robot des yeux', zia.gaze, on => set({ gaze: on })),
         checkbox('Réagit quand le robot s’approche (3 m)', zia.react, on => set({ react: on })),
+        greetSwitch(entity),
         el('p', { className: 'hint' }, 'Son visage reste figé hors de portée : au plus 3 écrans de ZIA bougent à la fois, les plus proches du robot.'));
     }
     return section;
+  }
+
+  /**
+   * ZIA-NOEUDS-8: « Saluer R-01 à l'approche » lays a presence zone and a reaction of the « ZIA »
+   * group (shown in Orchestrer, no hidden logic); off, both go.
+   */
+  function greetSwitch(entity: Entity) {
+    const room = editor.document;
+    const box = checkbox(`Salue R-01 à l’approche (${GREET_REACH} m, une fois ; réglable dans Orchestrer)`, room ? screenGreets(room, entity) : false, on => {
+      const current = editor.document;
+      const next = current && withScreenGreeting(current, entity.id, on);
+      if (next) editor.commit(next, entity.id);
+    });
+    box.dataset.ziaGreet = '';
+    return box;
   }
 
   async function consoleSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'ai-console' }>) {
@@ -572,8 +534,6 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       const current = (item.mechanism as typeof mechanism).accepts.filter(id => id !== disk.id);
       return { ...item, mechanism: { ...(item.mechanism as typeof mechanism), accepts: on ? [...current, disk.id] : current } };
     })));
-    const card = levelTerminalCard(entity);
-    if (card) section.append(card);
     section.append(power, field('Visage de repos', idle), field('Message d’accueil', greeting), count, grid);
     if (accepts.length) section.append(el('h4', {}, 'Disquettes acceptées'), ...accepts);
     return section;
@@ -733,16 +693,15 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       el('summary', {}, 'Ghost Protocol : anciens codes'),
       el('p', { className: 'hint' }, `Codes d’une ancienne installation fictive : le terminal répond par un message sans rien ouvrir. ${enabled ? 'Activé pour ce niveau.' : 'Inactif tant que le niveau ne l’active pas (« Réglages du niveau », onglet Ghost Protocol).'}`),
       field('Anciens codes (un par ligne, 4 au plus)', decoys), field('Message (sinon celui du niveau)', decoyMessage));
-    const card = levelTerminalCard(entity);
     // A programmed terminal plays its program: its question and answers stay in the file but do
     // nothing, so they are not shown (docs/48, U1). Ghost Protocol is left as it is.
     if (editor.document?.terminals?.some(item => item.entity === entity.id)) {
       const note = el('p', { className: 'hint' }, 'La question et les réponses simples sont remplacées par le programme du terminal du niveau (elles restent dans le fichier).');
       note.dataset.terminalProgrammed = '';
-      return el('section', {}, el('h3', {}, 'Terminal'), ...(card ? [card] : []), note, ghost);
+      return el('section', {}, el('h3', {}, 'Terminal'), note, ghost);
     }
     if (mechanism.grid) return gridSection(entity, mechanism, prompt);
-    return el('section', {}, el('h3', {}, 'Terminal'), ...(card ? [card] : []), field('Question', prompt),
+    return el('section', {}, el('h3', {}, 'Terminal'), field('Question', prompt),
       el('div', { className: 'answers-field' }, el('span', {}, 'Réponses acceptées'), answers, add),
       field('Indice facultatif', hint), field('Tester une réponse', trial), verdict, ghost);
   }

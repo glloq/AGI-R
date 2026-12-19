@@ -46,7 +46,9 @@ test('chaque objet des salles du Lab et de la campagne a un type permis, et chaq
   const kinds: MeshKind[] = ['visual', 'simple', 'geometric', 'trigger'];
   for (const { key, room } of await rooms()) {
     // A zone the wiring or an objective reads stays one (the editor refuses to drop it).
-    const linkedFrom = new Set([...room.links.map(link => link.from), ...(room.objectives?.steps.map(step => step.signal) ?? [])]);
+    // ZIA-NOEUDS-8: so does a zone a reaction listens to (a screen's « Salue R-01 »).
+    const heard = (room.reactions ?? []).flatMap(reaction => reaction.when.flatMap(trigger => ('entity' in trigger ? [trigger.entity] : [])));
+    const linkedFrom = new Set([...room.links.map(link => link.from), ...(room.objectives?.steps.map(step => step.signal) ?? []), ...heard]);
     for (const entity of room.entities) expect(allowedKinds(entity, room), `${key} · ${entity.id}`).toContain(meshKind(entity));
     // Every entity that may take a kind takes it at once: the room stays valid.
     for (const kind of kinds) {

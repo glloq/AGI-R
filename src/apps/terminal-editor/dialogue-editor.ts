@@ -1,14 +1,18 @@
 import { aiCast, aiCastIds, type AiCastId } from '../../content/ai-cast';
 import { consoleFaces, faceIds } from '../../content/console-faces';
 import {
-  addNode, dialogueLayout, dialogueStarters, DIALOGUE_NODE_SIZE, freeOut, linkOut, moveNode, newDialogue, nodeOuts, removeNode, replaceNode, sendOut,
+  addNode, dialogueLayout, dialogueStarters, DIALOGUE_NODE_SIZE, freeOut, incomingCounts, linkOut, moveNode, newDialogue, NODE_FAMILIES, nodeFamily, nodeOuts, removeNode, replaceNode, sendOut,
   withDialogue, withoutDialogue,
 } from '../../content/dialogue-edit';
 import { DIALOGUE_CHANNELS, DIALOGUE_LIMITS, DIALOGUE_NODE_WORDS, DIALOGUE_WAIT_LOOKS, dialogueLinks, speakerOf, type Dialogue, type DialogueNode, type DialogueNodeKind } from '../../content/dialogues';
 import type { Room } from '../../content/room';
 import { artworkIds, artworkNames } from '../../content/surface-materials';
-import { ZIA_DIRECTIONS, ZIA_MOODS, ziaDirections, ziaMoods } from '../../content/zia';
+import { ZIA_DIRECTIONS, ZIA_MOODS, ziaDirections, ziaMoods, ziaReplyChoices } from '../../content/zia';
+import { ziaSays } from '../../content/zia-lines';
 import { mountDialogueTest } from './dialogue-test';
+import { paintCastFace } from './cast-bar';
+import { playerPreview } from './player-preview';
+import { DIALOGUE_TEMPLATES, dialogueFromTemplate } from '../../content/dialogue-templates';
 import { conditionEditor } from './dialogue-condition';
 import { area, button, choice, field, h, input, type Pair } from './dom';
 
@@ -41,6 +45,8 @@ export interface DialogueEditorState {
 
 const SVG = 'http://www.w3.org/2000/svg';
 const { width: W, row: ROW, head: HEAD } = DIALOGUE_NODE_SIZE;
+/** Height of the coloured band at the top of a node. */
+const BAND = 20;
 const PALETTE: readonly DialogueNodeKind[] = ['say', 'choice', 'typed', 'wait', 'mood', 'face', 'if', 'end'];
 /** Toolbar signs of the node kinds (greg 2026-12-18: create in a click, read at a glance). */
 const KIND_ICONS: Readonly<Record<DialogueNodeKind, string>> = { start: '▶', say: '💬', choice: '☰', typed: '⌨', wait: '⏱', mood: '☺', face: '◉', if: '⑂', end: '■' };
@@ -57,6 +63,28 @@ const KIND_HINTS: Readonly<Record<DialogueNodeKind, string>> = {
   if: 'Lit la logique du niveau (humeur, affection, mémoires, parties du joueur) : sortie « oui » ou « non »',
   end: 'Le dialogue s’arrête ; peut envoyer un message à la logique',
 };
+/**
+ * The faces of the AIs as small pictures, for the head of the nodes (docs/108 § 4: the head and the
+ * colour of who speaks, top left). Painted once, the page redrawn when they are ready.
+ */
+const castIcons = new Map<AiCastId, string>();
+let castIconsLoading = false;
+/** The template chosen last for « ＋ Dialogue » (kept while the page redraws). */
+let lastTemplate = '';
+
+function castIcon(who: AiCastId, ready: () => void) {
+  if (!castIconsLoading) {
+    castIconsLoading = true;
+    void Promise.all(aiCastIds.map(id => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 96;
+      canvas.height = 66;
+      return paintCastFace(canvas, id).then(() => { castIcons.set(id, canvas.toDataURL()); });
+    })).then(ready, () => undefined);
+  }
+  return castIcons.get(who);
+}
+
 /** Pan and zoom of each dialogue's graph, kept while the Lab is open. */
 const views = new Map<string, { pan: [number, number]; scale: number }>();
 
@@ -115,7 +143,7 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
   const list = h('ul', { className: 'zia-exchange-list dlg-list' });
   list.dataset.dlgList = '';
   for (const item of all) {
-    const colour = aiCast[item.who ?? 'zia'].colour;
+    const colour = aiCast[item.who ?? 'zia'].ink;
     const entry = button(item.label, () => openDialogue(item.id), `Ouvrir « ${item.label} » (${aiCast[item.who ?? 'zia'].name})`, { dlgOpen: item.id });
     const dot = h('span', { className: 'dlg-dot' });
     dot.style.background = colour;
@@ -135,13 +163,28 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
     const current = host.room();
     if (!current) return;
     if ((current.dialogues ?? []).length >= DIALOGUE_LIMITS.dialogues) { host.report(`Au plus ${DIALOGUE_LIMITS.dialogues} dialogues par niveau.`); return; }
-    const made = newDialogue(current, `Dialogue ${(current.dialogues ?? []).length + 1}`, who.value as AiCastId);
+    // ZIA-NOEUDS-7: a whole conversation from a template, or the bare one.
+    const template = DIALOGUE_TEMPLATES.find(item => item.id === model.value);
+    const made = (template && dialogueFromTemplate(current, template.id, who.value as AiCastId)) || newDialogue(current, `Dialogue ${(current.dialogues ?? []).length + 1}`, who.value as AiCastId);
     state.open = [...state.open, made.id];
     state.current = made.id;
     state.node = undefined;
-    commitDialogue(made, made.id, 'Nouveau dialogue : un départ, un message, une fin. Orchestrer le lance (« Lancer le dialogue »).');
+    commitDialogue(made, made.id, template
+      ? `« ${template.label} » : ${template.summary} Orchestrer le lance (« Lancer le dialogue »).`
+      : 'Nouveau dialogue : un départ, un message, une fin. Orchestrer le lance (« Lancer le dialogue »).');
   }, 'Un nouveau dialogue de l’IA choisie : un départ, un message, une fin', { dlgAdd: '' });
   add.classList.add('dlg-tool-main');
+  const model = h('select');
+  model.setAttribute('aria-label', 'Modèle du nouveau dialogue');
+  model.title = 'Une conversation toute faite, en nœuds, à reprendre';
+  model.dataset.dlgTemplate = '';
+  model.append(new Option('vide', ''), ...DIALOGUE_TEMPLATES.map(item => {
+    const option = new Option(item.label, item.id);
+    option.title = item.summary;
+    return option;
+  }));
+  model.value = lastTemplate;
+  model.onchange = () => { lastTemplate = model.value; };
   const palette = h('div', { className: 'dlg-palette', role: 'group' });
   palette.setAttribute('aria-label', 'Ajouter un nœud');
   palette.dataset.dlgPalette = '';
@@ -160,6 +203,19 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
     tool.disabled = !dialogue;
     palette.append(tool);
   }
+  // docs/108 § 4: join a node already there (two answers, one follow-up) without dragging.
+  const linkTo = h('select');
+  linkTo.setAttribute('aria-label', 'Relier le nœud choisi à…');
+  linkTo.title = 'Relier une sortie libre du nœud choisi à un nœud déjà posé (plusieurs réponses peuvent mener à la même suite)';
+  linkTo.dataset.dlgLinkTo = '';
+  const linkable = chosenNode && nodeOuts(chosenNode).length ? chosenNode : undefined;
+  linkTo.append(new Option('⇢ Relier à…', ''), ...(dialogue && linkable ? dialogue.nodes.filter(node => node.id !== linkable.id && node.kind !== 'start').map(node => new Option(`${DIALOGUE_NODE_WORDS[node.kind]} · ${node.id}`, node.id)) : []));
+  linkTo.disabled = !linkable;
+  linkTo.onchange = () => {
+    if (!dialogue || !linkable || !linkTo.value) return;
+    const out = freeOut(linkable) ?? nodeOuts(linkable)[0]!;
+    commitDialogue(linkOut(dialogue, linkable.id, out.key, linkTo.value), dialogue.id, `« ${linkable.id} » (${out.label}) mène maintenant à « ${linkTo.value} ».`);
+  };
   const fit = button('⤢', () => { if (dialogue) { views.delete(dialogue.id); host.refresh(); } }, 'Tout voir : le graphe entier dans la vue', { dlgFit: '' });
   const remove = button('🗑', () => {
     if (!dialogue || !chosenNode || chosenNode.kind === 'start') return;
@@ -169,7 +225,7 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
   remove.disabled = !chosenNode || chosenNode.kind === 'start';
   const play = button('▶', () => { state.node = undefined; host.refresh(); }, 'Jouer la conversation à droite, comme en jeu', { dlgToolTest: '' });
   play.disabled = !dialogue || !chosenNode;
-  const toolbar = h('div', { className: 'dlg-toolbar', role: 'toolbar' }, palette, h('span', { className: 'term-spring' }), fit, remove, play);
+  const toolbar = h('div', { className: 'dlg-toolbar', role: 'toolbar' }, palette, h('span', { className: 'term-spring' }), linkTo, fit, remove, play);
   toolbar.setAttribute('aria-label', 'Outils du dialogue');
   toolbar.dataset.dlgToolbar = '';
   library.append(
@@ -192,7 +248,7 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
     tabs.append(tab);
   }
   // A new dialogue opens as one more tab: its button ends the row of tabs, as in Meshs.
-  tabs.append(h('span', { className: 'term-spring' }), h('div', { className: 'dlg-tool-group dlg-new' }, who, add));
+  tabs.append(h('span', { className: 'term-spring' }), h('div', { className: 'dlg-tool-group dlg-new' }, who, model, add));
   panel.append(tabs, toolbar);
   if (!dialogue) {
     panel.append(h('p', { className: 'term-hint', textContent: all.length ? 'Ouvrez un dialogue à gauche.' : 'Aucun dialogue : « ＋ Dialogue » en haut en crée un.' }));
@@ -231,6 +287,7 @@ function drawGraph(dialogue: Dialogue, state: DialogueEditorState, host: Dialogu
   ghost.style.display = 'none';
   layer.append(edges, nodes, ghost);
   const byId = new Map(dialogue.nodes.map(item => [item.id, item]));
+  const arrows = incomingCounts(dialogue);
   const toGraph = (event: PointerEvent): [number, number] => {
     const box = root.getBoundingClientRect();
     return [(event.clientX - box.left - view.pan[0]) / view.scale, (event.clientY - box.top - view.pan[1]) / view.scale];
@@ -257,10 +314,36 @@ function drawGraph(dialogue: Dialogue, state: DialogueEditorState, host: Dialogu
     if (node.id === state.node) group.classList.add('is-selected');
     if (node.kind === 'start') group.classList.add('is-start');
     const speaker = speakerOf(dialogue, 'who' in node ? node : {});
+    // docs/108 § 4: a band in the colour of the kind of message, the head of who speaks at its left.
+    const family = nodeFamily(node);
+    group.dataset.dlgFamily = family;
+    group.dataset.dlgWho = speaker;
     group.append(svg('rect', { width: W, height, rx: 5 }));
-    group.append(svg('rect', { width: 5, height, rx: 2, fill: aiCast[speaker].colour, class: 'dlg-who' }));
-    const title = svg('text', { x: 12, y: 16, class: 'term-node-title' });
+    const band = svg('path', { d: `M0 ${BAND} V5 Q0 0 5 0 H${W - 5} Q${W} 0 ${W} 5 V${BAND} Z`, class: 'dlg-band' });
+    band.style.fill = NODE_FAMILIES[family].colour;
+    group.append(band);
+    const head = svg('g', { class: 'dlg-head', transform: 'translate(3 1)' });
+    const frame = svg('rect', { width: 26, height: 18, rx: 3 });
+    frame.style.fill = aiCast[speaker].background;
+    frame.style.stroke = aiCast[speaker].ink;
+    head.append(frame);
+    const icon = castIcon(speaker, host.refresh);
+    if (icon) head.append(svg('image', { href: icon, x: 1, y: 1, width: 24, height: 16 }));
+    const who = svg('title');
+    who.textContent = aiCast[speaker].name;
+    head.append(who);
+    group.append(head);
+    const title = svg('text', { x: 34, y: 14, class: 'term-node-title dlg-band-title' });
     title.textContent = `${DIALOGUE_NODE_WORDS[node.kind]} · ${node.id}`;
+    const arriving = arrows.get(node.id) ?? 0;
+    if (arriving > 1) {
+      const joined = svg('text', { x: W - 6, y: 14, 'text-anchor': 'end', class: 'dlg-joined' });
+      joined.textContent = `⇢${arriving}`;
+      const tip = svg('title');
+      tip.textContent = `${arriving} flèches arrivent ici : plusieurs réponses rejoignent la même suite`;
+      joined.append(tip);
+      group.append(joined);
+    }
     const body = svg('text', { x: 12, y: 33, class: 'term-node-text' });
     const preview = dialogueNodePreview(node);
     body.textContent = preview.length > 28 ? `${preview.slice(0, 27)}…` : preview;
@@ -407,11 +490,26 @@ function renderNode(dialogue: Dialogue, node: DialogueNode, state: DialogueEdito
     box.append(field('Qui', choice(castChoices(dialogue), ('who' in node ? node.who : undefined) ?? '', value => patch('who', value || undefined), 'Qui parle', 'dlg-who')));
   }
   const speaker = speakerOf(dialogue, 'who' in node ? node : {});
+  // Lot ZIA-NOEUDS-4: what the player sees of this node, with the face and colour of who speaks.
+  if (node.kind === 'say') {
+    const text = node.say !== undefined ? ziaSays(node.say, node.mood ?? 'neutral', 0, host.room()?.ziaReplies, node.direction, speaker)?.text ?? node.say : node.text ?? '';
+    box.prepend(playerPreview({ who: speaker, channel: node.channel, text, mood: node.mood, image: node.image, symbol: node.direction ? ZIA_DIRECTIONS[node.direction].symbol : undefined }));
+  } else if (node.kind === 'choice' || node.kind === 'typed') {
+    box.prepend(playerPreview({ who: speaker, channel: 'phone', text: node.text, ...(node.kind === 'choice' ? { choices: node.choices.map(item => item.label) } : { typed: true }) }));
+  }
   switch (node.kind) {
     case 'say':
       box.append(
         field('Canal', choice(Object.entries(DIALOGUE_CHANNELS), node.channel, value => patch('channel', value), 'Canal', 'dlg-channel')),
-        field('Texte', area(node.text ?? '', value => patch('text', value.trim().slice(0, 200) || undefined), 3, 'Texte', 'dlg-text')),
+        // docs/108 § 4: free text or one of the typical replies, said in the voice of who speaks.
+        field('Ce qu’elle dit', choice([['', 'texte libre'], ...ziaReplyChoices(host.room()?.ziaReplies)], node.say ?? '', value => {
+          const copy = { ...node } as Record<string, unknown>;
+          if (value) { copy.say = value; delete copy.text; } else { delete copy.say; copy.text = node.text ?? '…'; }
+          set(copy as DialogueNode);
+        }, 'Réplique type', 'dlg-say')),
+        node.say !== undefined
+          ? h('p', { className: 'zia-sample', textContent: `ex. « ${ziaSays(node.say, node.mood ?? 'neutral', 0, host.room()?.ziaReplies, node.direction, speaker)?.text ?? node.say} »` })
+          : field('Texte', area(node.text ?? '', value => patch('text', value.trim().slice(0, 200) || undefined), 3, 'Texte', 'dlg-text')),
         field('Humeur', choice([['', 'inchangée'], ...ziaMoods.map(id => [id, ZIA_MOODS[id].label] as const)], node.mood ?? '', value => patch('mood', value || undefined), 'Humeur du message', 'dlg-say-mood')),
         field('Image', choice([['', 'aucune'], ...artworkIds.map(id => [id, artworkNames[id]] as const)], node.image ?? '', value => patch('image', value || undefined), 'Image', 'dlg-image')),
         field('Direction', choice([['', 'aucune'], ...ziaDirections.map(id => [id, `${ZIA_DIRECTIONS[id].symbol} ${ZIA_DIRECTIONS[id].words}`] as const)], node.direction ?? '', value => patch('direction', value || undefined), 'Direction', 'dlg-direction')),

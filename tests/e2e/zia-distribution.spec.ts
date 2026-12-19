@@ -94,6 +94,7 @@ test('IA-3 : dans un échange, Rouge écrit à la place de ZIA (sans affection, 
   await page.locator('[data-edit-mode]').click();
   await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'ZIA' }).click();
   const dock = page.locator('[data-term-dock]');
+  await dock.locator('[data-term-tab="exchanges"]').click();
   await dock.locator('[data-zia-add-exchange]').click();
   const thread = dock.locator('[data-zia-thread]');
   const who = thread.locator('select[data-zia-who]').first();

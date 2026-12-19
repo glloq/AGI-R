@@ -63,6 +63,9 @@ test('ZIA : notification en haut, téléphone et réponse, image, réseau coupé
   await expect(bubble).toBeVisible();
   await expect(bubble).toHaveCSS('pointer-events', 'none');
   await expect(bubble).toHaveCSS('box-shadow', 'none');
+  // ZIA-NOEUDS-5: her face in the bubble, drawn to the player's distance.
+  await expect(bubble.locator('.zia-bubble-avatar canvas')).toHaveCount(1);
+  expect(Number(await bubble.evaluate(node => getComputedStyle(node).getPropertyValue('--zia-scale')))).toBeGreaterThanOrEqual(0.75);
   // Her beep comes out of that speaker (SO-U7).
   await expect(view).toHaveAttribute('data-sound-cues', /:chime$/);
   // Neither C nor the icon opens the phone without network.

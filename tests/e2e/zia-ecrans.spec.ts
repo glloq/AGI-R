@@ -25,7 +25,13 @@ test('écran de ZIA : posé depuis le rail, teinte réglée, son visage dans la 
   await section.locator('[data-zia-tint="amber"]').click();
   await expect(section.locator('[data-zia-tint="amber"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(side.locator(`[data-equipment-item="${id}"] [data-equipment-tags]`)).toHaveText('ZIA · Ambre');
+  // ZIA-NOEUDS-8: « Salue R-01 à l'approche » lays its zone and its reaction (Orchestrer shows them).
+  const greet = section.locator('[data-zia-greet] input');
+  await greet.check();
+  await expect(page.locator('[data-zia-section] [data-zia-greet] input')).toBeChecked();
   await page.screenshot({ path: test.info().outputPath('zia-ecran.png') });
+  await page.locator('[data-zia-section] [data-zia-greet] input').uncheck();
+  await expect(page.locator('[data-zia-section] [data-zia-greet] input')).not.toBeChecked();
   // Back to the kit's drawing (lot EC-1, « Ce que montre l’écran »): no face on that screen any more.
   await page.locator('[data-screen-section] [data-screen-show]').selectOption('kit');
   await expect(page.locator('[data-zia-tint]')).toHaveCount(0);

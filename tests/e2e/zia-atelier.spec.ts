@@ -13,28 +13,17 @@ test('atelier ZIA : pleine largeur, trois colonnes, lieux sur le plan, réseau d
   const shell = page.locator('.studio-shell');
   const dock = page.locator('[data-term-dock]');
   await expect(shell).toHaveAttribute('data-terminals', 'edit', { timeout: 20_000 });
-  // ZIA opens on her exchanges (ZA-1); a terminal section offers to program the terminal.
-  await dock.locator('[data-term-tab="general"]').click();
-  await dock.locator('[data-term-template]').selectOption('riddle');
-  await dock.locator('[data-term-entity]').selectOption('terminal');
-  await dock.locator('[data-term-create-program]').click();
+  // ZIA-NOEUDS-2 (docs/108 § 6): the page opens on the AIs' dialogues; the old terminal left it.
+  await expect(dock.locator('[data-term-tab="ia-dialogues"]')).toHaveAttribute('aria-current', 'true');
+  await expect(dock.locator('[data-term-tab="general"]')).toHaveCount(0);
+  await expect(dock.locator('[data-term-sections]')).toHaveCount(0);
   // The page covers the room: no 3D view beside it.
   const box = (await dock.boundingBox())!;
   expect(box.x).toBeLessThan(40);
   expect(box.width).toBeGreaterThan(1300);
-  // Centre: the graph; right: the settings of the node chosen.
-  await dock.locator('[data-term-tab="dialogues"]').click();
-  const graph = (await dock.locator('.term-graph-box').boundingBox())!;
-  expect(graph.height).toBeGreaterThan(400);
-  await expect(dock.locator('[data-term-settings]')).toContainText('Sorties');
-  // Commands: the list at the centre, the form on the right.
-  await dock.locator('[data-term-tab="commands"]').click();
-  await expect(dock.locator('[data-term-settings] [data-term-fiche^="commands:"]')).toBeVisible();
-  await expect(dock.locator('[data-term-panel] [data-term-sentences="commands"]')).toBeVisible();
-  // Her places: the rooms of the plan, her terminal.
+  // Her places: the rooms of the plan.
   const places = dock.locator('[data-zia-places]');
   await expect(places.locator('[data-zia-place-room]').first()).toBeVisible();
-  await expect(places.locator('[data-zia-place="terminal"]')).toHaveCount(1);
   const first = places.locator('[data-zia-place-room]').first();
   await expect(first).toHaveAttribute('data-network', '3');
   await first.click();
@@ -58,11 +47,6 @@ test('répliques de ZIA : les siennes, une réécrite, une nouvelle, puis « ZIA
   await page.locator('[data-edit-mode]').click();
   await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'ZIA' }).click();
   const dock = page.locator('[data-term-dock]');
-  // ZIA opens on her exchanges (ZA-1); a terminal section offers to program the terminal.
-  await dock.locator('[data-term-tab="general"]').click();
-  await dock.locator('[data-term-template]').selectOption('riddle');
-  await dock.locator('[data-term-entity]').selectOption('terminal');
-  await dock.locator('[data-term-create-program]').click();
   await dock.locator('[data-term-tab="replies"]').click();
   const cards = dock.locator('[data-zia-reply]');
   for (const id of ['yes', 'no', 'angry', 'sulk', 'direction', 'big-z']) await expect(dock.locator(`[data-zia-reply="${id}"]`)).toBeVisible();
@@ -83,14 +67,14 @@ test('répliques de ZIA : les siennes, une réécrite, une nouvelle, puis « ZIA
   await settings.getByLabel('Nom de la réplique').fill('Bien vu');
   await settings.getByLabel('Nom de la réplique').blur();
   await expect(dock.locator('[data-zia-reply="replique"]')).toContainText('Bien vu');
-  // In a conversation: « ZIA répond », the reply chosen among hers and the level's.
-  await dock.locator('[data-term-tab="dialogues"]').click();
-  await dock.getByLabel('Type du nouveau nœud').selectOption('zia');
-  await dock.locator('[data-term-add-node]').click();
+  // In a dialogue (docs/108 § 4): the Message node says one of the typical replies.
+  await dock.locator('[data-term-tab="ia-dialogues"]').click();
+  await dock.locator('[data-dlg-add]').click();
+  await dock.locator('[data-dlg-node="message"]').click();
   const say = settings.getByLabel('Réplique type');
   await expect(say).toBeVisible();
   await say.selectOption('replique');
-  await expect(dock.locator('.term-graph-box')).toContainText('replique');
+  await expect(dock.locator('[data-dlg-graph]')).toContainText('replique');
   await page.screenshot({ path: test.info().outputPath('zia-repliques.png') });
 });
 
@@ -101,6 +85,8 @@ test('échanges de ZIA (ZA-1, ZA-2) : un échange créé, sa phrase, une questio
   await page.locator('[data-edit-mode]').click();
   await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'ZIA' }).click();
   const dock = page.locator('[data-term-dock]');
+  // The page opens on the dialogues (ZIA-NOEUDS-2); her exchanges are one section away.
+  await dock.locator('[data-term-tab="exchanges"]').click();
   await expect(dock.locator('[data-term-tab="exchanges"]')).toHaveAttribute('aria-current', 'true');
   // A new exchange: one line, edited in place.
   await dock.locator('[data-zia-add-exchange]').click();
@@ -140,6 +126,13 @@ test('mots-clés de ZIA (ZA-3) : les courants en un clic, une phrase essayée', 
   await dock.locator('[data-term-tab="keywords"]').click();
   await dock.locator('[data-zia-common-keywords]').click();
   await expect(dock.locator('[data-zia-keyword]')).toHaveCount(21);
+  // ZIA-NOEUDS-6: the same keywords in nodes, from « Le joueur écrit »; a click shows the card.
+  const map = dock.locator('[data-kw-map]');
+  await expect(map.locator('[data-kw-map-start]')).toHaveCount(1);
+  await expect(map.locator('[data-kw-map-entry]')).toHaveCount(21);
+  await expect(map.locator('[data-kw-map-other]')).toHaveCount(1);
+  await map.locator('[data-kw-map-entry="merci"]').click();
+  await expect(dock.locator('[data-zia-keyword="merci"]')).toHaveClass(/is-picked/);
   await dock.locator('[data-zia-keyword-try]').fill('Merci ZIA');
   await expect(dock.locator('[data-zia-keyword-result]')).toContainText('mot-clé « merci »');
   // ZA-6: a conversation as the player: insults escalate (one answer each, in turn).
@@ -165,6 +158,7 @@ test('humeurs et affection (ZA-4) : ses visages, une bulle qui fait monter l’a
   await page.locator('[data-edit-mode]').click();
   await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'ZIA' }).click();
   const dock = page.locator('[data-term-dock]');
+  await dock.locator('[data-term-tab="exchanges"]').click();
   await dock.locator('[data-zia-add-exchange]').click();
   await dock.locator('[data-zia-affection="0"]').selectOption('10');
   await dock.locator('[data-term-tab="moods"]').click();

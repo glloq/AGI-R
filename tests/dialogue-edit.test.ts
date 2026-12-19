@@ -61,3 +61,21 @@ test('DG-2 : renommer un dialogue suit dans Orchestrer ; le supprimer retire « 
   // Invalid: refused.
   expect(withDialogue(room, { ...roux, nodes: [] })).toBeUndefined();
 });
+
+test('ZIA-NOEUDS-3 : une couleur par type de message, et les flèches qui rejoignent une même suite sont comptées', async () => {
+  const { nodeFamily, incomingCounts, linkOut: link } = await import('../src/content/dialogue-edit');
+  expect(nodeFamily({ kind: 'say', id: 'a', at: [0, 0], channel: 'phone', text: 'x' })).toBe('text');
+  expect(nodeFamily({ kind: 'say', id: 'a', at: [0, 0], channel: 'notify', text: 'x', image: 'zia-photo' } as never)).toBe('image');
+  expect(nodeFamily({ kind: 'choice', id: 'q', at: [0, 0], text: 'x', choices: [{ label: 'Oui' }] } as never)).toBe('question');
+  expect(nodeFamily({ kind: 'end', id: 'f', at: [0, 0], send: 'ok' })).toBe('written');
+  expect(nodeFamily({ kind: 'wait', id: 'w', at: [0, 0], seconds: 1, look: 'none' } as never)).toBe('control');
+  const dialogue = {
+    id: 'd', label: 'D', nodes: [
+      { kind: 'start', id: 'depart', at: [0, 0], next: 'q' },
+      { kind: 'choice', id: 'q', at: [1, 0], text: 'Alors ?', choices: [{ label: 'Oui', next: 'fin' }, { label: 'Non' }] },
+      { kind: 'end', id: 'fin', at: [2, 0] },
+    ],
+  } as never;
+  expect(incomingCounts(dialogue).get('fin')).toBe(1);
+  expect(incomingCounts(link(dialogue, 'q', 'choice.1', 'fin')).get('fin')).toBe(2);
+});

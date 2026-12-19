@@ -222,6 +222,18 @@ const roomBookingPanel: Builder = ({ body, light: lamp }, { size, color }) => {
   body.face([0, y0 + 0.24 * h, z + skin], [0.62 * w, 0.12 * h, 0], 2, 1, rgb('#2e9e5b'));
 };
 
+/**
+ * A bare lit plane (greg 2026-12-18, ZIA-NOEUDS-9): a screen of any size, a thin edge and its glass
+ * almost to the border, where an AI shows her face or an image.
+ */
+const screenPlane: Builder = ({ body }, { size, color }) => {
+  const [w, h, d] = size;
+  const c = shades(color);
+  const put = fitted(size);
+  put(body, [-0.5, 0.5], [0, 1], [-0.5, 0.3], c.dark);
+  body.face([0, 0, 0.3 * d + skin], [0.98 * w, 0.98 * h, 0], 2, 1, rgb('#0b1218'));
+};
+
 /** Round tray with a water carafe and four upturned glasses on coasters. */
 const carafeTray: Builder = ({ body }, { size, color }) => {
   const [w, h, d] = size;
@@ -600,7 +612,7 @@ const entranceMat: Builder = ({ body }, { size, color }) => {
 
 export const decorLot15Builders = {
   'conference-table': conferenceTable, 'meeting-chair': meetingChair, 'ceiling-projector': ceilingProjector, flipchart,
-  'video-conference-screen': videoConferenceScreen, lectern, 'room-booking-panel': roomBookingPanel, 'carafe-tray': carafeTray,
+  'video-conference-screen': videoConferenceScreen, lectern, 'room-booking-panel': roomBookingPanel, 'screen-plane': screenPlane, 'carafe-tray': carafeTray,
   'brochure-rack': brochureRack, 'waiting-bench': waitingBench, turnstile, 'visitor-register': visitorRegister,
   'logo-wall': logoWall, 'site-model': siteModel, 'directory-totem': directoryTotem, 'staff-mailboxes': staffMailboxes,
   'umbrella-stand': umbrellaStand, 'desk-phone': deskPhone, 'trophy-cabinet': trophyCabinet, 'entrance-mat': entranceMat,
