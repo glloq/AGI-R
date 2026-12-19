@@ -132,3 +132,25 @@ Ici, on soustrait un rendu à souffle nul à la même synthèse pour isoler le r
 - Écouter surtout « vous/fou » et « joue/chou » au même volume et au même débit.
   Une proportion de souffle différente ne prouve pas une meilleure reconnaissance.
   Aucun son **Z/S** ou semi-voyelle modifié ici.
+
+## 09 h Paris — Liaisons et rythme, aucun son ajouté (46/64)
+
+Option **Liaisons ciblées**, désactivée par défaut : neutralise les liaisons
+erronées avant « et » et une courte liste de mots à y disjonctif (« yaourts »,
+« yachts »), et autorise quelques h muets vérifiés après déterminant (« hélices »,
+« hélicoptères »). Les groupes numériques (« deux et trois »), le texte libre
+et les mots en h aspiré servent de tests, conformément aux
+[contextes de liaisons interdites de l’OQLF](https://vitrinelinguistique.oqlf.gouv.qc.ca/23552/la-prononciation/liaisons/contextes-de-liaisons-interdites).
+Ce n'est pas un dictionnaire intégral du h ou du y et cela ne corrige pas la
+prononciation lexicale des mots concernés. Une saisie phonétique manuelle
+est conservée. Aucune option appliquée aux phrases figées.
+`node audit-enchainements.mjs` : cinq cas modifiés, 18 témoins, 75 paires de
+rendus sur 5 voix à ×1, ×2,5 et ×4,5, et contrôle de la case dans Chromium.
+
+**Schwa supprimé automatiquement : écarté**, même dans le contexte prudent
+voyelle + clitique + attaque simple. Sur six phrases ciblées, retirer la
+syllabe faisait changer le régime d'accentuation du moteur : selon le cas,
+jusqu'à ~24 ms gagnées ou ~62 ms ajoutées malgré le phonème en moins.
+Ni voix plus naturelle ni rythme mieux maîtrisé ne sont démontrés.
+Reprendre ce point seulement en préservant la structure et les durées des
+autres syllabes ; ne pas effacer de schwas en masse.

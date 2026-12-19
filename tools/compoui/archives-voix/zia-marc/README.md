@@ -124,3 +124,6 @@ conservés pour écoute comparative. P/T/K et la lecture normale sont inchangés
 
 À 46 entrées, V et J ont chacun un essai à bruit central réduit devant voyelle.
 Les témoins F et CH, ainsi que l'attaque et la sortie des sons, servent au contrôle.
+
+« Liaisons ciblées » est une option séparée pour le texte libre. Les phonèmes
+manuels et les phrases d'exemple restent intacts. Le banc reste à 46/64.

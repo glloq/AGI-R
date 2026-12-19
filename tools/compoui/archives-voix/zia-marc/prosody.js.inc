@@ -8,6 +8,13 @@ function joinFrench(word,next){
  if(Object.hasOwn(liaisonDet,word))return liaisonDet[word];
  return vowelVerb.has(next)&&Object.hasOwn(liaisonPro,word)?liaisonPro[word]:'';
 }
+const nonLinkGlide=new Set(['yaourt','yaourts','yacht','yachts','yéti','yétis','yoga','oui','onze','onzième','huit','huitième','et']);
+const prosodyMuteH=new Set(['hélicoptère','hélicoptères','hélice','hélices']);
+function naturalJoin(word,next){
+ if(nonLinkGlide.has(next)||word==='et')return '';
+ if(prosodyMuteH.has(next)&&Object.hasOwn(liaisonDet,word))return liaisonDet[word];
+ return joinFrench(word,next);
+}
 const rhythmVowels={a:82,aa:87,ai:79,e:72,eu:74,i:76,in:91,an:94,on:93,un:91,o:82,oeu:75,or:82,ou:84,schwa:44,u:78};
 const rhythmConsonants={j:36,w:39,hui:39,l:47,m:49,n:48,gn:58,r:55,p:46,t:49,k:53,b:44,d:43,g:49,s:74,z:65,ch:81,zh:70,f:69,v:61};
 function spokenPlan(tokens,settings,v4=false,flow=false){

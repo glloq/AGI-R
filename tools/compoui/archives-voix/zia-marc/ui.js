@@ -54,9 +54,10 @@ function guessed(w){
 }
 const punctuation={'|':24,',':70,';':110,':':120,'.':175,'?':165,'!':185,'…':220};
 const gap=t=>Object.hasOwn(punctuation,t);
-function transcribe(value,legacy=false,contextual=true,technical=true){
+function transcribe(value,legacy=false,contextual=true,technical=true,naturalLinks=false){
  const out=[], uncertain=new Set(), dropped=new Set();
  const parsed=value.normalize('NFC').toLocaleLowerCase('fr-FR').match(/\p{L}+|[0-9]+|[.!?,;:\n…]|[^\s'’\-–—]/gu)||[];
+ const links=naturalLinks&&contextual&&!legacy;
  const words=technical&&contextual?gameLexemes(value):parsed.flatMap(w=>/^\d+$/.test(w)?expandFrenchNumber(w,!contextual):[w]);
  for(let wi=0;wi<words.length;wi++){
   let w=words[wi];
@@ -74,7 +75,7 @@ function transcribe(value,legacy=false,contextual=true,technical=true){
   else if(Object.hasOwn(dictionary,w))p=dictionary[w].split(' ');
   else{uncertain.add(w);p=guessed(w);}
   if(p.length){
-   const liaison=special&&/^(six|dix|plus|est)$/.test(w)?'':legacy?(/^(les|des|ces|mes|tes|ses|nos|vos|leurs)$/.test(w)&&vowels.test(words[wi+1]??'')?'z':''):joinFrench(w,words[wi+1]);
+   const liaison=special&&/^(six|dix|plus|est)$/.test(w)?'':legacy?(/^(les|des|ces|mes|tes|ses|nos|vos|leurs)$/.test(w)&&vowels.test(words[wi+1]??'')?'z':''):links?naturalJoin(w,words[wi+1]):joinFrench(w,words[wi+1]);
    out.push(...p,...(liaison?[liaison]:[]),'|');
   }
  }
@@ -83,7 +84,7 @@ function transcribe(value,legacy=false,contextual=true,technical=true){
 }
 let info,manual=false,previousUrl='';
 function regenerate(){
- info=transcribe(text.value,!['spoken2','spoken3','spoken4','spokenFr','spokenFit','spokenMarc','ziaVoices'].includes($('version').value),$('frRules').checked,$('gameRules').checked);
+ info=transcribe(text.value,!['spoken2','spoken3','spoken4','spokenFr','spokenFit','spokenMarc','ziaVoices'].includes($('version').value),$('frRules').checked,$('gameRules').checked,$('naturalLinks').checked);
  phones.value=info.tokens.join(' ');
  $('count').textContent=text.value.length;
  $('readout').textContent=info.preview;
@@ -267,7 +268,7 @@ $('version').onchange=()=>{
 };
 electro.onchange=electroMix.oninput=()=>{pitchRange();playSpeed();stale();};
 tempoMode.onchange=speed.oninput=pitchControl.oninput=()=>{playSpeed();stale();};
- $('gameRules').onchange=$('frRules').onchange=()=>{if(!manual)regenerate();stale();if(manual)setStatus('Tes phonèmes manuels sont conservés. « Repartir du texte » réapplique les règles.');};
+ $('naturalLinks').onchange=$('gameRules').onchange=$('frRules').onchange=()=>{if(!manual)regenerate();stale();if(manual)setStatus('Tes phonèmes manuels sont conservés. « Repartir du texte » réapplique les règles.');};
 voice.onchange=()=>{
  drafts.set(activeMode+':'+activeVoice,uiDraft());activeVoice=voice.value;
  if(drafts.has(activeMode+':'+activeVoice)){preset();applyDraft(drafts.get(activeMode+':'+activeVoice));}
