@@ -13,13 +13,14 @@ import { manifestColliders } from '../../content/mesh-asset-colliders';
 import { MODEL_LIMITS } from '../../content/model-manifest';
 import { DEFAULT_DENSITY, panelMesh } from '../../content/mesh-asset-pictures';
 import { invert, transformPoint } from '../../geometry/matrix';
+import { copyFaces, copyNodes, pasteClip, type MeshClip } from '../../content/mesh-clipboard';
 import { bounds, edgeEnds, edgeKey, faceCenter, faceIndex, shownMesh, vertex as vertexOf, verticesOf, type EditableMesh, type MeshFace, type Vec3 } from '../../geometry/mesh';
 import { bevelEdges, bevelVertices } from '../../geometry/bevel';
 import {
   allEdges, connectVertices, dissolveEdges, edgeLoop, edgeRing, edgesOfFaces, edgesOfVertices, facesOfEdges, growSelection, invertSelection, knifeCut, loopCut, loopCuts, loopCutShares, LOOP_CUT_MOST, mirroredLoopCuts, slideEdges, splitEdges, verticesOfEdges, type CutPlane, type LoopCutImage,
 } from '../../geometry/edges';
 import {
-  colorDistance, colorRegion, connectedFaces, GeometryError, deleteFaces, deleteVertices, extrudeFaces, facesOfColor, facesOfMaterial, fillHoles, flattenVertices, flipFaces, insetFaces, mergeByDistance,
+  colorDistance, colorRegion, connectedFaces, GeometryError, deleteFaces, duplicateFaces, deleteVertices, extrudeFaces, facesOfColor, facesOfMaterial, fillHoles, flattenVertices, flipFaces, insetFaces, mergeByDistance,
   mirror, mirrorFollow, mirrorImages, moveAlongNormals, reflect, type MirrorAxis, symmetrize, paintFaces, paintVertices, removeDegenerate, removeIsolated, replaceColor, rotateVertices, scaleVertices, setMaterial, setSmooth, snapColors, translateVertices, unifyWinding,
 } from '../../geometry/operations';
 import { buildPrimitive, primitives, type PrimitiveId } from '../../geometry/primitives';
@@ -64,6 +65,8 @@ export interface MeshSelection {
 }
 
 const EMPTY: MeshSelection = { nodes: [], faces: [], vertices: [] };
+/** Copier / coller: one clipboard for every tab of the atelier (and every model of the page). */
+export const meshClipboard: { clip?: MeshClip } = {};
 const sub3 = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot3 = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
@@ -1578,15 +1581,98 @@ export class MeshEditorModel {
    * « Séparer » (P, docs/106): the chosen faces — or those the chosen points or edges close —
    * become an element of their own, chosen. Returns its id (undefined: refused).
    */
+  /** The faces the choice names: chosen faces, or those the chosen points or edges close. */
+  private chosenFaces(mesh: EditableMesh): number[] {
+    const edges = this.selection.edges ?? [];
+    const chosen = new Set(this.element === 'edge' ? verticesOfEdges(edges) : this.selection.vertices);
+    return this.element === 'face' ? [...this.selection.faces]
+      : this.element === 'edge' ? facesOfEdges(mesh, edges) : mesh.faces.filter(face => face.verts.every(v => chosen.has(v))).map(face => face.id);
+  }
+
+  /** The choice made of `faces` of the active mesh, in the current kind of element. */
+  private chooseFaces(mesh: EditableMesh, faces: readonly number[]): Partial<MeshSelection> {
+    const vertices = verticesOf(mesh, faces);
+    return { faces: [...faces], vertices: this.element === 'vertex' ? vertices : [], edges: this.element === 'edge' ? edgesOfFaces(mesh, faces) : [] };
+  }
+
+  /**
+   * Maj + D (docs/106 § MESHS-5): a copy in place of the choice, as in Blender. In Modélisation
+   * with points, edges or faces chosen, the faces they close are copied inside the same mesh;
+   * otherwise the chosen elements. The copy is chosen (the view then makes it follow the pointer).
+   * `key` merges the copy and its move into one step of « Annuler ».
+   */
+  duplicateHere(key?: string) {
+    const mesh = this.mode === 'model' ? this.activeMesh : undefined;
+    if (mesh && (this.selection.faces.length || this.selection.vertices.length || this.edges.length)) {
+      const faces = this.chosenFaces(mesh);
+      if (!faces.length) return this.report('Choisissez les faces à dupliquer (ou des points, des arêtes qui ferment des faces).'), false;
+      let made: number[] = [];
+      return this.editActive('Dupliquer la sélection', current => {
+        const result = duplicateFaces(current, faces);
+        made = result.faces;
+        return result.mesh;
+      }, key, next => ({ ...this.chooseFaces(next, made) }));
+    }
+    const ids = this.needNodesSafe();
+    if (!ids) return false;
+    return this.apply('Dupliquer', asset => {
+      const made = duplicateNodes(asset, ids, false);
+      return { asset: made.asset, select: { nodes: made.ids, active: made.ids[made.ids.length - 1]!, faces: [], vertices: [] } };
+    }, key);
+  }
+
+  /**
+   * Ctrl + C: keeps the choice in the atelier's clipboard, shared by every tab of Meshs. In
+   * Modélisation with elements chosen, their faces; otherwise the chosen elements.
+   */
+  copy() {
+    try {
+      const mesh = this.mode === 'model' ? this.activeMesh : undefined;
+      if (mesh && this.selection.active && (this.selection.faces.length || this.selection.vertices.length || this.edges.length)) {
+        const faces = this.chosenFaces(mesh);
+        meshClipboard.clip = copyFaces(this.asset, this.selection.active, faces);
+        this.message = `${faces.length} face(s) copiée(s) — Ctrl + V pour coller, ici ou dans un autre onglet.`;
+      } else {
+        const ids = this.needNodesSafe();
+        if (!ids) return false;
+        meshClipboard.clip = copyNodes(this.asset, ids);
+        this.message = `${ids.length} élément(s) copié(s) — Ctrl + V pour coller, ici ou dans un autre onglet.`;
+      }
+      this.emit('change');
+      return true;
+    } catch (error) {
+      this.report(error instanceof Error ? error.message : String(error));
+      return false;
+    }
+  }
+
+  /** Whether Ctrl + V has something to paste. */
+  get canPaste() { return Boolean(meshClipboard.clip); }
+
+  /**
+   * Ctrl + V: the clipboard at the place it was copied from, chosen. Faces go into the mesh being
+   * modelled (Modélisation), else into a new element; elements are added to the asset.
+   */
+  paste(key?: string) {
+    const clip = meshClipboard.clip;
+    if (!clip) return this.report('Rien à coller : copiez d’abord (Ctrl + C) des faces ou des éléments.'), false;
+    const into = this.mode === 'model' && clip.kind === 'faces' && this.activeMesh && this.selection.active && !this.node(this.selection.active)?.locked ? this.selection.active : undefined;
+    return this.apply('Coller', asset => {
+      const pasted = pasteClip(asset, clip, into);
+      if ('faces' in pasted) {
+        const mesh = meshOf(pasted.asset, pasted.asset.nodes.find(node => node.id === pasted.into)!)!;
+        return { asset: pasted.asset, select: { ...this.selection, nodes: [pasted.into], active: pasted.into, faces: [], vertices: [], edges: [], ...this.chooseFaces(mesh, pasted.faces) }, message: `${pasted.faces.length} face(s) collée(s).` };
+      }
+      return { asset: pasted.asset, select: { nodes: pasted.nodes, active: pasted.nodes[pasted.nodes.length - 1]!, faces: [], vertices: [] }, message: `${pasted.nodes.length} élément(s) collé(s).` };
+    }, key);
+  }
+
   separate(): string | undefined {
     let made: string | undefined;
     const ok = this.apply('Séparer', asset => {
       const id = this.needMesh();
       const mesh = this.activeMesh!;
-      const edges = this.selection.edges ?? [];
-      const chosen = new Set(this.element === 'edge' ? verticesOfEdges(edges) : this.selection.vertices);
-      const faces = this.element === 'face' ? this.selection.faces
-        : this.element === 'edge' ? facesOfEdges(mesh, edges) : mesh.faces.filter(face => face.verts.every(v => chosen.has(v))).map(face => face.id);
+      const faces = this.chosenFaces(mesh);
       if (!faces.length) throw new Error('Choisissez les faces à séparer (ou des points, des arêtes qui ferment des faces).');
       if (faces.length === mesh.faces.length) throw new Error('Toutes les faces sont choisies : l’élément est déjà seul.');
       const result = separateFaces(asset, id, faces);

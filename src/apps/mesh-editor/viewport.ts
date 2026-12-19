@@ -488,6 +488,36 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   // ——— Pointer ———
   type Drag = { kind: 'orbit' | 'pan' | 'box' | 'circle' | 'move' | 'push' | 'tool' | 'brush' | 'knife' | 'loopcut' | 'pose' | 'slide' | 'joint'; joint?: JointGizmo; x: number; y: number; moved: boolean; add: boolean; middle?: boolean; part?: string; base?: number; along?: Vector2; perPixel?: number; start?: Snap; plane?: Plane; from?: Vector3; key: string; ground?: boolean; normal?: Vec3; screen?: Vector2; tool?: ToolDrag };
   let drag: Drag | undefined;
+  /**
+   * Maj + D, Ctrl + V (docs/106 § MESHS-5): the copy follows the pointer in the plane facing the
+   * view, by steps of 1 cm (Ctrl: free) ; a click drops it, Échap or the right button leaves it
+   * where it was made.
+   */
+  let grab: { plane: Plane; from?: Vector3; key: string; total: Vector3 } | undefined;
+  let pointer: { x: number; y: number } | undefined;
+  function grabTo(x: number, y: number, free: boolean) {
+    if (!grab) return;
+    const point = scene.ray(ndc(x, y)).intersectPlane(grab.plane, new Vector3());
+    if (!point) return;
+    if (!grab.from) { grab.from = point; return; }
+    const wanted = point.clone().sub(grab.from);
+    const step = free ? 0 : 0.01;
+    const target = wanted.toArray().map(value => (step ? Math.round(value / step) * step : value));
+    const delta = target.map((value, k) => value - grab!.total.getComponent(k)) as Vec3;
+    if (delta.every(value => Math.abs(value) < 1e-9)) return;
+    if (model.moveSelection(delta, grab.key)) grab.total.add(new Vector3(...delta));
+  }
+  function endGrab(keep: boolean) {
+    if (!grab) return false;
+    const current = grab;
+    grab = undefined;
+    delete host.dataset.meshGrab;
+    if (!keep && current.total.lengthSq() > 0) model.moveSelection(current.total.clone().negate().toArray() as Vec3, current.key);
+    model.seal();
+    model.report(keep ? 'Copie posée.' : 'Copie laissée à sa place (Ctrl + Z pour la retirer).');
+    invalidate();
+    return true;
+  }
   /** One touch of the brush under the pointer (a stroke shares one step of history). */
   function brushAt(x: number, y: number, key: string) {
     const found = hit(x, y);
@@ -967,6 +997,13 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   layer.addEventListener('contextmenu', event => event.preventDefault());
   layer.addEventListener('pointerdown', event => {
     layer.focus({ preventScroll: true });
+    if (grab) {
+      event.preventDefault();
+      if (event.button === 0) { grabTo(event.clientX, event.clientY, event.ctrlKey || event.metaKey); endGrab(true); }
+      else if (event.button === 2) endGrab(false);
+      else return;
+      return;
+    }
     if (!attach()) return;
     layer.setPointerCapture(event.pointerId);
     const key = `drag-${++snap}`;
@@ -1094,6 +1131,8 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     showLoop(undefined);
   });
   layer.addEventListener('pointermove', event => {
+    pointer = { x: event.clientX, y: event.clientY };
+    if (grab) { grabTo(event.clientX, event.clientY, event.ctrlKey || event.metaKey); return; }
     if (tools.tool === 'circle' && (model.mode === 'model' || model.mode === 'paint')) {
       const here = local(event.clientX, event.clientY);
       showCircle(here.x, here.y);
@@ -1354,10 +1393,28 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       return url;
     },
     focus() { layer.focus({ preventScroll: true }); },
-    /** Entrée: cuts along the knife's line of points, if one is being drawn. */
-    finish() { return finishPath(); },
+    /** Entrée: drops a copy that follows the pointer, or cuts along the knife's line of points. */
+    finish() { return endGrab(true) || finishPath(); },
+    /**
+     * The chosen copy follows the pointer until a click (Maj + D, Ctrl + V). `key` is the copy's
+     * step of « Annuler »: the move joins it. Returns false when nothing is chosen.
+     */
+    grab(key: string) {
+      endGrab(true);
+      if (!synced) sync();
+      const center = model.transformCenter();
+      if (!center) return false;
+      const normal = scene.camera.getWorldDirection(new Vector3());
+      grab = { plane: new Plane().setFromNormalAndCoplanarPoint(normal, new Vector3(...center)), key, total: new Vector3() };
+      host.dataset.meshGrab = '';
+      if (pointer) grabTo(pointer.x, pointer.y, true);
+      model.report('La copie suit la souris : clic pour la poser (Ctrl : sans pas de 1 cm), Échap ou clic droit pour la laisser en place.');
+      return true;
+    },
+    get grabbing() { return Boolean(grab); },
     /** Échap: drops the knife's line, or stops placing a loop cut (nothing is cut). Returns whether there was one. */
     cancel() {
+      if (endGrab(false)) return true;
       if (dropPath()) { model.report('Couteau : ligne abandonnée.'); return true; }
       if (drag?.kind !== 'loopcut') return false;
       drag = undefined;
