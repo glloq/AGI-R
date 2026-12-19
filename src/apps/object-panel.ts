@@ -12,6 +12,7 @@ import { isZiaScreenModel, ziaColours, ziaTints, ziaTintWords } from '../content
 import { aiCast, aiCastIds, castOf } from '../content/ai-cast';
 import { DEFAULT_SCORE_LINES, SCORE_ROWS, SCORE_WHEN_WORDS, scoreLineIds, scoreLineLabel, scoreWhen, type ScoreLineId, type ScoreSettings } from '../content/score-board';
 import { DEFAULT_SCORE_TITLE } from '../runtime/zia-screen';
+import { GREET_REACH, screenGreets, withScreenGreeting } from '../content/screen-greet';
 import type { Entity, FloorPlan, Mechanism, Room } from '../content/room';
 import { roomSize } from '../content/room-edit';
 import { artworkIds, artworkNames, type artworkIds as ArtworkIds } from '../content/surface-materials';
@@ -454,9 +455,25 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       section.append(
         checkbox('Suit le robot des yeux', zia.gaze, on => set({ gaze: on })),
         checkbox('Réagit quand le robot s’approche (3 m)', zia.react, on => set({ react: on })),
+        greetSwitch(entity),
         el('p', { className: 'hint' }, 'Son visage reste figé hors de portée : au plus 3 écrans de ZIA bougent à la fois, les plus proches du robot.'));
     }
     return section;
+  }
+
+  /**
+   * ZIA-NOEUDS-8: « Saluer R-01 à l'approche » lays a presence zone and a reaction of the « ZIA »
+   * group (shown in Orchestrer, no hidden logic); off, both go.
+   */
+  function greetSwitch(entity: Entity) {
+    const room = editor.document;
+    const box = checkbox(`Salue R-01 à l’approche (${GREET_REACH} m, une fois ; réglable dans Orchestrer)`, room ? screenGreets(room, entity) : false, on => {
+      const current = editor.document;
+      const next = current && withScreenGreeting(current, entity.id, on);
+      if (next) editor.commit(next, entity.id);
+    });
+    box.dataset.ziaGreet = '';
+    return box;
   }
 
   async function consoleSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'ai-console' }>) {
