@@ -36,7 +36,7 @@ export const MOTOR = {
    * grésillement/frottement roulement »): a sparse crackle under each motor, its share of the
    * motor's loudness, and its filter's centre as a multiple of the pitch (and its bounds, Hz).
    */
-  grit: 0.25,
+  grit: 0.12,
   gritBright: 5,
   gritLow: 800,
   gritHigh: 2000,
@@ -92,15 +92,15 @@ export const TOY = {
   reverse: 0.9,
   /** The commutator's buzz: harmonic of the rotor, loudness, low-pass as a multiple of its pitch. */
   buzz: 3,
-  buzzGain: 0.022,
+  buzzGain: 0.011,
   buzzBright: 1.6,
   /** The pinion's whine: harmonic, loudness, how much it wobbles once a turn (0 to 1). */
   pinion: 6,
-  pinionGain: 0.0035,
+  pinionGain: 0.0018,
   wobble: 0.6,
   /** The reducer's growl: harmonic, loudness, low-pass (Hz). */
   reducer: 2.5,
-  reducerGain: 0.016,
+  reducerGain: 0.008,
   reducerLow: 600,
 } as const;
 
