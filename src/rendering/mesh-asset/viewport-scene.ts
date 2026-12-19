@@ -679,6 +679,14 @@ export class AssetViewportScene {
     return { node: id, ...(face === undefined ? {} : { face }), point: hit.point.clone(), distance: hit.distance };
   }
 
+  /** A point of the view (world) in a node's own space, as the node is drawn (posed or not). */
+  toNodeSpace(node: string, point: Vector3): [number, number, number] {
+    const entry = this.nodes.get(node);
+    const p = point.clone();
+    if (entry) p.applyMatrix4(entry.object.matrix.clone().invert());
+    return [p.x, p.y, p.z];
+  }
+
   /** Screen position (CSS px within `size`) of a point of a node's space. */
   project(node: string, point: readonly number[], size: { width: number; height: number }) {
     const entry = this.nodes.get(node);
