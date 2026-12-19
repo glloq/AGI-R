@@ -10,7 +10,7 @@ function joinFrench(word,next){
 }
 const rhythmVowels={a:82,aa:87,ai:79,e:72,eu:74,i:76,in:91,an:94,on:93,un:91,o:82,oeu:75,or:82,ou:84,schwa:44,u:78};
 const rhythmConsonants={j:36,w:39,hui:39,l:47,m:49,n:48,gn:58,r:55,p:46,t:49,k:53,b:44,d:43,g:49,s:74,z:65,ch:81,zh:70,f:69,v:61};
-function spokenPlan(tokens,settings,v4=false){
+function spokenPlan(tokens,settings,v4=false,flow=false){
  const marks=v4?{'|':0,',':91,';':151,':':138,'.':178,'?':188,'!':180,'…':248}:{'|':0,',':125,';':175,':':155,'.':205,'?':205,'!':205,'…':280};
  const raw=[];let clause=[],word=[];
  const addWord=()=>{if(word.length)clause.push(word);word=[];};
@@ -58,7 +58,9 @@ function spokenPlan(tokens,settings,v4=false){
      }
      if(syllableCount===2)base=.75*former+.25*base;
      else if(syllableCount===1&&accented&&edge)base*=1.14;
-     if(false){
+     if(flow&&v){
+      if(p==='schwa'&&!accented&&context[contextOffset+i])base*=.86;
+      else if(accented&&edge&&p!=='schwa')base*=syllableCount===1?.88:.94;
      }
     }
     const min=stops.has(p)?29:fricative.has(p)?33:v4&&p==='schwa'?20:28;

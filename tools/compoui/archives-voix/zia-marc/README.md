@@ -60,3 +60,11 @@ en tête, devant F et Z ; ce constat ne prétend pas identifier la perception de
 Les fichiers `.js.inc` sont des fragments de script classique, lus par `build.mjs` et
 testés dans le HTML généré. Ils ne sont volontairement pas traités comme des modules
 JavaScript indépendants. Les points d’entrée JavaScript autonomes restent lintés.
+
+Deux passes réversibles dans **Options**, indépendantes :
+- **Souffle F et Z** réduit légèrement les deux bruits qui suivent S et CH dans l'audit.
+  La vibration du Z et le contraste F/V restent, ainsi que l'attaque du T.
+- **Enchaînements plus liés** enlève l'atténuation de début quand deux sons voisés
+  s'enchaînent, adoucit la transition du filtre et raccourcit légèrement certains « e »
+  faibles et voyelles finales de groupe. Aucune pause ou consonne n'est supprimée.
+  C'est un essai de rythme, pas une preuve de correction d'accent.

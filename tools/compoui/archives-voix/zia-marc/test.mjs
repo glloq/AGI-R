@@ -63,7 +63,7 @@ try{
   const controls=['zia','ronds','points1','points2','smiley'];
   for(const id of controls){
    voice.value=id; preset();
-   $('cleanR').checked=false;$('lessRadio').checked=false;$('softSibilants').checked=false;
+   $('cleanR').checked=false;$('lessRadio').checked=false;$('softSibilants').checked=false;$('softAir').checked=false;$('flowLink').checked=false;
    const out=await signature(render(tokens,'ziaVoices',true));
    if(audioFiles){
     sharedRate.setAttribute('aria-pressed','true');
@@ -90,7 +90,7 @@ try{
     const ch=naturalPCM(['ch','ou'],settings,true,true,true,true,true,true,v),j=naturalPCM(['zh','ou'],settings,true,true,true,true,true,true,v);
     must(ch.some((x,i)=>x!==j[i]),'CH / J fusionnés : '+id);
    }
-   $("cleanR").checked=true;$("lessRadio").checked=true;$("softSibilants").checked=true;
+   $("cleanR").checked=true;$("lessRadio").checked=true;$("softSibilants").checked=true;$("softAir").checked=true;$("flowLink").checked=true;
    for(const rate of [50,100,250,500])for(const phone of Object.keys(recipes)){
     speed.value=rate;
     const c=render(['a',phone,'i'],'ziaVoices');must(c.seconds>0&&c.blob.size>44,'Rendu invalide : '+[id,rate,phone]);
@@ -157,14 +157,54 @@ try{
     sDemos.push(btoa(await signature(render(tokens,'ziaVoices',true))));
    }
   }
+  const flowMetrics=[];
+  for(const id of controls){
+   voice.value=id; preset();speed.value=100;
+   const o=features(),v=ziaVariant[id]??null;
+   const pcm=(t,g,air,flow)=>naturalPCM(t,{...o,grain:g},true,true,true,true,true,true,v,true,true,true,air,flow);
+   const contrast=['a','f','a','v','a','z','a','t','a'];
+   const baseline=pcm(contrast,0,false,false),airOld=pcm(contrast,1,false,false),airNew=pcm(contrast,1,true,false);
+   const pcmNoAir=pcm(contrast,0,true,false);
+   must(baseline.every((x,i)=>x===pcmNoAir[i]),'Air changed carrier');
+   const d=(a,b,start,len)=>Math.sqrt(a.slice(start,start+len).reduce((s,x,i)=>s+(x-b[start+i])**2,0)/len);
+   let pos=0;
+   for(const segment of spokenPlan(contrast,o,true)){
+    if(['f','z','v','t'].includes(segment.p)){
+     const start=pos+Math.round(.01*ZZFX_RATE),length=segment.count-(start-pos);
+     const ratio=d(airNew,baseline,start,length)/d(airOld,baseline,start,length);
+     must(segment.p==='f'?ratio>.72&&ratio<.87:segment.p==='z'?ratio>.83&&ratio<.95:ratio>.99&&ratio<1.01,'F/Z balance or reference changed '+segment.p+' '+ratio);
+    }
+    pos+=segment.count;
+   }
+   const vowels=['l','a','m','i','n','e'];
+   const former=spokenPlan(vowels,o,true),later=spokenPlan(vowels,o,true,true);
+   const before=pcm(vowels,1,false,false),after=pcm(vowels,1,false,true);
+   const beforeAt=former[0].count,afterAt=later[0].count;
+   const zer=new Float32Array(before.length);
+   const rms=(a,i)=>d(a,zer,i,Math.round(.003*ZZFX_RATE));
+   must(rms(after,afterAt)>rms(before,beforeAt)*1.3,'Voiced join still resets: '+id);
+   must(before.at(-1)===0&&after.at(-1)===0,'Non-silent output tail');
+   must(later.at(-1).count<former.at(-1).count,'Phrase-final length not modified');
+   flowMetrics.push([id,rms(after,afterAt)/rms(before,beforeAt)]);
+  }
+  const flowDemos=[];
+  if(audioFiles)for(const [id,n,axis] of [['zia',14,'softAir'],['points1',5,'flowLink'],['smiley',9,'flowLink']]){
+   voice.value=id;preset();speed.value=100;
+   $('softAir').checked=$('flowLink').checked=false;
+   for(const flag of [false,true]){
+    $(axis).checked=flag;
+    flowDemos.push(btoa(await signature(render(phraseExamples[n-1][1].split(' '),'ziaVoices',true))));
+   }
+  }
   must(variants.every((v,i)=>variants.slice(i+1).every(u=>v.some((x,j)=>x!==u[j]))),'Variantes identiques à hauteur égale');
   const wave=ziaExcitationTable();must(wave.length===129&&wave[0]===wave.at(-1)&&Math.max(...wave)>.8,'Table ZzFX non valable');
-  return {checks:5*4*36,phraseRenders:phraseExamples.length*5,phonesCovered:found.size,noise,samples,rNoise,rDemos,sDemos,radioRatio};
+  return {checks:5*4*36,phraseRenders:phraseExamples.length*5,phonesCovered:found.size,noise,samples,rNoise,rDemos,sDemos,radioRatio,flowDemos,flowMetrics};
  },!!samplesDir);
  if(samplesDir)results.samples.forEach((s,i)=>writeFileSync(join(samplesDir,i+'.wav'),Buffer.from(s,'base64')));
  if(samplesDir)results.rDemos.forEach((s,i)=>writeFileSync(join(samplesDir,'r'+i+'.wav'),Buffer.from(s,'base64')));
  if(samplesDir)results.sDemos.forEach((s,i)=>writeFileSync(join(samplesDir,'s'+i+'.wav'),Buffer.from(s,'base64')));
- delete results.samples;delete results.rDemos;delete results.sDemos;
+ if(samplesDir)results.flowDemos.forEach((s,i)=>writeFileSync(join(samplesDir,'flow'+i+'.wav'),Buffer.from(s,'base64')));
+ delete results.samples;delete results.rDemos;delete results.sDemos;delete results.flowDemos;
  assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
  console.log(JSON.stringify({...results,samplesDir}));
 }finally{await b.close()}
