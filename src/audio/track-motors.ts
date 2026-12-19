@@ -78,6 +78,9 @@ export const RC = {
   /** Band-pass of the whine: centre as a multiple of the pitch, resonance. */
   whineBright: 2,
   whineQ: 7,
+  /** The reducer's second stage: its whine at this share of the motor's, this share as loud (SONS-6d). */
+  reducer: 0.38,
+  reducerGain: 1.2,
   /** A start pulls harder: extra loudness for this share of a sudden rise of the level. */
   strain: 0.35,
   /**

@@ -9,7 +9,6 @@ import { isVariant, type Cue, type SoundKey, type VariantId } from './cues';
 import { climbPitch, ROLL_RECIPES, rollLevel } from './rolling';
 import type { RobotMechanicalSound } from './robot-mechanics';
 import { GearWatch, MOTOR, RC, clatterRate, clatterSamples, crackleSamples, motorLevel, motorStrain, recordedRate, whineLevel } from './track-motors';
-import { SERVO, STRIDE, servoLevel } from './robot-servos';
 import type { RollSound } from '../content/surface-presets';
 import { onMasterVolume, playedVolume } from './volume';
 import { AUDIO_PROFILES, type AudioProfile, type SoundPriority } from '../content/audio-profiles';
@@ -303,18 +302,14 @@ export class SoundPlayer {
   private recordedMotors: { source: AudioBufferSourceNode; filter: BiquadFilterNode; gain: GainNode }[] | undefined;
   private crackleSample: AudioBuffer | undefined;
   /** SONS-6: the whine of the motors' windings (one per track), on top of the loop or the synth. */
-  private whineVoices: { readonly tone: AudioBufferSourceNode; readonly filter: BiquadFilterNode; readonly out: GainNode; readonly clatter: AudioBufferSourceNode; readonly clatterFilter: BiquadFilterNode; readonly clatterOut: GainNode }[] | undefined;
+  private whineVoices: { readonly tone: AudioBufferSourceNode; readonly filter: BiquadFilterNode; readonly out: GainNode; readonly gear: BiquadFilterNode; readonly gearOut: GainNode; readonly clatter: AudioBufferSourceNode; readonly clatterFilter: BiquadFilterNode; readonly clatterOut: GainNode }[] | undefined;
   private clatterSample: AudioBuffer | undefined;
   /** SONS-6: the levels of the two motors at the last frame (a start pulls), their gears, the time. */
   private readonly motorBefore: [number, number] = [0, 0];
   private readonly gears = [new GearWatch(), new GearWatch()] as const;
   private motorTime: number | undefined;
-  /** SONS-6: the head's servo, two tones a few hertz apart through a band-pass, built on its first move. */
-  private servoVoice: { readonly tones: readonly OscillatorNode[]; readonly filter: BiquadFilterNode; readonly out: GainNode } | undefined;
-  /** Loudness of the head servo, gear clacks and servo ticks played (diagnostics and tests; SONS-6). */
-  servoGain = 0;
+  /** Gear clacks played (diagnostics and tests; SONS-6). */
   clacks = 0;
-  servoTicks = 0;
   /** Loudness of the left and right motors (diagnostics and tests; SONS-1). */
   readonly motorGains: [number, number] = [0, 0];
   /** The family's own rolling sound being looped (A9). */
@@ -1034,6 +1029,13 @@ export class SoundPlayer {
       const out = context.createGain();
       out.gain.value = 0;
       tone.connect(filter).connect(out).connect(this.master!);
+      // SONS-6d (greg: « moteur électrique avec réducteur ») : the reducer's slower stage, lower.
+      const gear = context.createBiquadFilter();
+      gear.type = 'bandpass';
+      gear.Q.value = RC.whineQ;
+      const gearOut = context.createGain();
+      gearOut.gain.value = 0;
+      tone.connect(gear).connect(gearOut).connect(this.master!);
       tone.start(0, side * 0.11);
       // SONS-6c: the links of the track clattering, as fast as the track runs.
       const clatter = context.createBufferSource();
@@ -1046,13 +1048,15 @@ export class SoundPlayer {
       clatterOut.gain.value = 0;
       clatter.connect(clatterFilter).connect(clatterOut).connect(this.master!);
       clatter.start(0, side * 0.37);
-      return { tone, filter, out, clatter, clatterFilter, clatterOut };
+      return { tone, filter, out, gear, gearOut, clatter, clatterFilter, clatterOut };
     });
     voices.forEach((voice, side) => {
       const level = levels[side]!;
       const whine = whineLevel(level.level, level.reverse, boost);
       const rising = level.gain && level.level >= this.motorBefore[side]!;
       voice.out.gain.setTargetAtTime(whine.gain, now, level.gain ? 0.05 : RC.fadeOut);
+      voice.gearOut.gain.setTargetAtTime(whine.gain * RC.reducerGain, now, level.gain ? 0.05 : RC.fadeOut);
+      voice.gear.frequency.setTargetAtTime(whine.pitch * RC.reducer, now, rising ? RC.spinUp : RC.spinDown);
       voice.clatterOut.gain.setTargetAtTime(level.gain ? RC.clatterGain * (0.35 + 0.65 * level.level) : 0, now, level.gain ? 0.04 : 0.08);
       if (level.gain) {
         voice.clatter.playbackRate.setTargetAtTime(clatterRate(speeds[side]!), now, 0.05);
@@ -1063,7 +1067,7 @@ export class SoundPlayer {
     });
   }
 
-  /** A short burst of filtered noise (gear clack, servo tick, SONS-6) on the effects budget. */
+  /** A short burst of filtered noise (gear clack, SONS-6) on the effects budget. */
   private burst(centre: number, gain: number, seconds: number, q = 1.4) {
     const context = this.context;
     if (!context || !this.master || !this.enabled() || !this.roomForEffect(1, 5)) return false;
@@ -1091,80 +1095,6 @@ export class SoundPlayer {
     if (this.burst(RC.clackCentre, RC.clackGain, RC.clackSeconds, 2)) this.clacks++;
   }
 
-  /**
-   * SONS-6: the head's servo, `rate` its angular speed (rad/s). Called each frame; whines while the
-   * head turns, looks up or down, leans or slides its neck, louder and higher the faster.
-   */
-  servo(rate: number) {
-    const level = this.enabled() ? servoLevel(rate) : servoLevel(0);
-    this.servoGain = level.gain;
-    if (level.gain === 0 && !this.servoVoice) return;
-    const context = level.gain > 0 ? this.ensure() : this.context;
-    if (!context || !this.master) return;
-    const voice = this.servoVoice ??= (() => {
-      const filter = context.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.Q.value = SERVO.q;
-      const out = context.createGain();
-      out.gain.value = 0;
-      filter.connect(out).connect(this.master!);
-      // Two tones a few hertz apart: the buzz of the servo's gears.
-      const tones = (['sawtooth', 'square'] as const).map(type => {
-        const tone = context.createOscillator();
-        tone.type = type;
-        tone.connect(filter);
-        tone.start();
-        return tone;
-      });
-      return { tones, filter, out };
-    })();
-    const now = context.currentTime;
-    voice.out.gain.setTargetAtTime(level.gain, now, level.gain ? SERVO.attack : SERVO.release);
-    if (level.gain === 0) return;
-    voice.tones[0]!.frequency.setTargetAtTime(level.pitch, now, SERVO.attack);
-    voice.tones[1]!.frequency.setTargetAtTime(level.pitch + SERVO.buzz, now, SERVO.attack);
-    voice.filter.frequency.setTargetAtTime(level.centre, now, SERVO.attack);
-  }
-
-  /** SONS-6: the servo stops on its position, a small tick. */
-  servoTick() {
-    if (this.burst(SERVO.tickCentre, SERVO.tickGain, SERVO.tickSeconds, 1.8)) this.servoTicks++;
-  }
-
-  /** SONS-6: one step of the humanoid, a short servo chirp rising; `leg` 0 left, 1 right. */
-  stride(leg: 0 | 1, speed: number) {
-    if (!this.enabled()) return false;
-    const context = this.ensure();
-    if (!context || !this.master || !this.roomForEffect(1, 5)) return false;
-    wake(context);
-    const instance: Instance = { priority: 5, voices: new Set() };
-    this.instances.push(instance);
-    const level = Math.min(1, Math.abs(speed) / STRIDE.full);
-    const pitch = leg ? STRIDE.right : 1;
-    const start = context.currentTime + 0.003;
-    const end = start + STRIDE.seconds;
-    const tone = context.createOscillator();
-    tone.type = 'sawtooth';
-    tone.frequency.setValueAtTime(STRIDE.from * pitch, start);
-    tone.frequency.exponentialRampToValueAtTime(STRIDE.to * pitch * (1 + 0.15 * level), end);
-    const filter = context.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.value = STRIDE.to * 2;
-    filter.Q.value = SERVO.q;
-    const out = context.createGain();
-    const gain = STRIDE.gain * (0.6 + 0.4 * level);
-    out.gain.setValueAtTime(0.0001, start);
-    out.gain.exponentialRampToValueAtTime(gain, start + 0.015);
-    out.gain.setTargetAtTime(0.0001, end - 0.03, 0.015);
-    tone.connect(filter).connect(out).connect(this.master);
-    tone.start(start);
-    tone.stop(end + 0.05);
-    this.track(this.effects, tone, [filter, out], instance);
-    // The foot set down: the servo's tick at the end of the step.
-    this.burst(SERVO.tickCentre * 0.8, SERVO.tickGain * 0.6 * (0.6 + 0.4 * level), SERVO.tickSeconds);
-    return true;
-  }
-
   private stopMotors() {
     for (const { source, filter, gain } of this.recordedMotors ?? []) {
       try { source.stop(); } catch { /* already stopped */ }
@@ -1173,16 +1103,9 @@ export class SoundPlayer {
     this.recordedMotors = undefined;
     for (const voice of this.whineVoices ?? []) {
       try { voice.tone.stop(); voice.clatter.stop(); } catch { /* already stopped */ }
-      for (const node of [voice.tone, voice.filter, voice.out, voice.clatter, voice.clatterFilter, voice.clatterOut]) node.disconnect();
+      for (const node of [voice.tone, voice.filter, voice.out, voice.gear, voice.gearOut, voice.clatter, voice.clatterFilter, voice.clatterOut]) node.disconnect();
     }
     this.whineVoices = undefined;
-    if (this.servoVoice) {
-      for (const tone of this.servoVoice.tones) { try { tone.stop(); } catch { /* already stopped */ } tone.disconnect(); }
-      this.servoVoice.filter.disconnect();
-      this.servoVoice.out.disconnect();
-      this.servoVoice = undefined;
-    }
-    this.servoGain = 0;
     this.motorBefore[0] = this.motorBefore[1] = 0;
     this.motorTime = undefined;
     const voices = this.motorVoices;
