@@ -9,7 +9,8 @@ import { mix } from './stage';
 export interface PairsState extends ArcadeState { cols: number; rows: number; kinds: number[]; found: boolean[]; open: number[]; wait: number; moves: number; cursor: number }
 
 const W = 480, H = 360;
-const SIZES = [[4, 3], [4, 4], [5, 4], [6, 4]] as const;
+/** By level, from « Découverte » (-1) to « Maître » (4) (JEUX-3). */
+const SIZES = [[3, 2], [4, 3], [4, 4], [5, 4], [6, 4], [6, 5]] as const;
 const COLORS = ['#f2c94c', '#4fb3e8', '#e5604f', '#6fdc8c'];
 
 /** Card `index` at (x, y, w, h). */
@@ -32,7 +33,7 @@ export function flip(state: PairsState, index: number) {
 export const pairsGame: ArcadeGame<PairsState> = {
   width: W, height: H,
   init(level, seed) {
-    const [cols, rows] = SIZES[level]!;
+    const [cols, rows] = SIZES[level + 1]!;
     const next = random(seed);
     const kinds = Array.from({ length: cols * rows }, (_, index) => index >> 1);
     for (let i = kinds.length - 1; i > 0; i--) { const j = Math.floor(next() * (i + 1)); [kinds[i], kinds[j]] = [kinds[j]!, kinds[i]!]; }

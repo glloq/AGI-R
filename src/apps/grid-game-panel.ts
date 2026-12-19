@@ -159,5 +159,10 @@ export function preview(canvas: HTMLCanvasElement, settings: MiniGameSettings, p
   canvas.width = side;
   canvas.height = side;
   const game = settings.game as GridGameId;
-  drawGrid(canvas, game, gridPuzzle(game, settings.size, settings.seed), -1, false, palette);
+  const grid = gridPuzzle(game, settings.size, settings.seed);
+  drawGrid(canvas, game, grid, -1, false, palette);
+  // JEUX-1: what this grid asks, in a few words.
+  return game === 'lights' ? `${grid.tiles.filter(tile => !tile).length} voyants éteints sur ${grid.tiles.length}`
+    : game === 'sliding' ? `${grid.tiles.filter((tile, cell) => tile && tile !== cell + 1).length} fusibles à replacer sur ${grid.tiles.length - 1}`
+      : `${grid.tiles.length} tuyaux à orienter`;
 }

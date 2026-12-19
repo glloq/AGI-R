@@ -12,7 +12,8 @@ import { paletteOf, type MiniGame, type MountMiniGame } from './mini-games/stage
 // Loaded with the window: nothing in the game's first CSS.
 import './mini-game-window.css';
 
-type Preview = (canvas: HTMLCanvasElement, settings: MiniGameSettings, palette: ReturnType<typeof paletteOf>) => void;
+/** Draws the board as first seen; may return what the level means (« Cibles : 0 / 8 · … », JEUX-1). */
+type Preview = (canvas: HTMLCanvasElement, settings: MiniGameSettings, palette: ReturnType<typeof paletteOf>) => string | void;
 const GAMES: Record<MiniGameId, () => Promise<{ mount: MountMiniGame; preview: Preview }>> = {
   pipes: () => import('./grid-game-panel'),
   sliding: () => import('./grid-game-panel'),
@@ -208,5 +209,14 @@ export function openMiniGameWindow(options: MiniGameWindowOptions): MiniGameWind
 /** MJ-4: draws a game as it looks a moment after it starts (the Studio sheet's preview). */
 export async function previewMiniGame(canvas: HTMLCanvasElement, settings: MiniGameSettings) {
   const { preview } = await GAMES[settings.game]();
-  preview(canvas, settings, paletteOf(settings.window));
+  return preview(canvas, settings, paletteOf(settings.window)) ?? '';
+}
+
+/**
+ * JEUX-2: the game itself, small, in the Studio sheet: the same game as in its window, started
+ * fresh with the sheet's settings; winning changes nothing. `status` gets its bottom line.
+ */
+export async function playMiniGameHere(settings: MiniGameSettings, id: string, status: (text: string) => void): Promise<MiniGame> {
+  const { mount } = await GAMES[settings.game]();
+  return mount({ id, settings: { ...settings, reset: true }, palette: paletteOf(settings.window), solved: false, win: () => true, status });
 }

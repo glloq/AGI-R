@@ -11,7 +11,7 @@ import { aiCastIds } from './ai-cast';
 import { VOICE_LIMITS, voiceBases } from './voix/voices';
 import { scoreSettingsSchema } from './score-board';
 import { ziaRepliesSchema } from './zia';
-import { MINI_GAME_IDS, WINDOW_FRAMES, WINDOW_SIZES } from './mini-games';
+import { MINI_GAME_IDS, MINI_GAME_SIZES, WINDOW_FRAMES, WINDOW_SIZES } from './mini-games';
 import { ziaKeywordsSchema } from './zia-keywords';
 import { dialoguesSchema } from './dialogues';
 import { statsSettingsSchema } from './play-stats';
@@ -136,9 +136,12 @@ const mechanisms = z.discriminatedUnion('type', [
      * grid starts again each time it is opened (otherwise it keeps its state).
      */
     grid: z.optional(z.strictObject({
-      /** MJ-2 (docs/86): the arcade games join the grid games (`size` is then their level, 3 to 6). */
+      /**
+       * MJ-2 (docs/86): the arcade games join the grid games (`size` is then their level). JEUX-3
+       * (docs/115): 2 to 7, six levels from « Découverte » to « Maître » (3 to 6 before: still valid).
+       */
       game: z.enum(MINI_GAME_IDS),
-      size: int(3, 6),
+      size: int(MINI_GAME_SIZES[0], MINI_GAME_SIZES[MINI_GAME_SIZES.length - 1]!),
       seed: int(0, 999999),
       reset: z.optional(z.literal(true)),
       /** MJ-3 (docs/86, greg answer 563): the world keeps running during the game (paused otherwise). */

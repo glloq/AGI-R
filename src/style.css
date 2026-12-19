@@ -1671,22 +1671,6 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .grid-game-canvas:focus-visible { outline: 2px solid #4fb3e8; outline-offset: 2px; }
 .grid-game-actions { display: flex; gap: 12px; align-items: center; }
 .grid-game-preview { cursor: default; max-width: 200px; }
-/* MJ-10: window themes in one click, advanced settings folded, the trial button first. */
-.grid-game-settings .grid-game-preview { display: block; width: 100%; max-width: 240px; margin: 2px auto 6px; }
-.mini-game-themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
-.mini-game-theme { display: grid; place-items: end start; min-height: 46px; padding: 4px 6px; font-size: 11px; text-align: left;
-  color: var(--theme-ink, #fff); background: linear-gradient(135deg, var(--theme-bg) 55%, var(--theme-accent) 55% 62%, var(--theme-bg) 62%);
-  border: 3px solid var(--theme-frame); border-radius: 7px; }
-.mini-game-theme[aria-pressed="true"] { outline: 2px solid var(--accent, #4fb3e8); outline-offset: 1px; }
-.grid-game-settings [data-mini-trial].primary { width: 100%; margin: 6px 0; font-weight: 600; border-color: var(--accent, #4fb3e8); }
-.mini-game-choice { display: block; }
-.mini-game-choice[open] { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 4px; }
-.mini-game-choice > summary { grid-column: 1 / -1; }
-.mini-game-choice-item { display: flex; align-items: center; gap: 2px; }
-.mini-game-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 4px; }
-.mini-game-picker button { display: grid; place-items: center; padding: 4px; min-height: 34px; }
-.mini-game-picker button[aria-pressed="true"] { outline: 2px solid var(--accent, #4fb3e8); outline-offset: 1px; background: rgba(79, 179, 232, .16); }
-.mini-game-advanced > summary { cursor: pointer; font-weight: 600; margin: 6px 0; }
 
 
 /* Boot of R-01 (CX-2, RB-1, apps/robot-eyes-boot.ts): the closed eyes and the hidden HUD, shown before
