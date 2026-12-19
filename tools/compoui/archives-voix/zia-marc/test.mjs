@@ -63,7 +63,7 @@ try{
   const controls=['zia','ronds','points1','points2','smiley'];
   for(const id of controls){
    voice.value=id; preset();
-   $('cleanR').checked=false;$('lessRadio').checked=false;$('softSibilants').checked=false;$('softAir').checked=false;$('flowLink').checked=false;
+   $('cleanR').checked=false;$('lessRadio').checked=false;$('softSibilants').checked=false;$('softAir').checked=false;$('flowLink').checked=false;$('softBed').checked=false;
    const out=await signature(render(tokens,'ziaVoices',true));
    if(audioFiles){
     sharedRate.setAttribute('aria-pressed','true');
@@ -90,7 +90,7 @@ try{
     const ch=naturalPCM(['ch','ou'],settings,true,true,true,true,true,true,v),j=naturalPCM(['zh','ou'],settings,true,true,true,true,true,true,v);
     must(ch.some((x,i)=>x!==j[i]),'CH / J fusionnés : '+id);
    }
-   $("cleanR").checked=true;$("lessRadio").checked=true;$("softSibilants").checked=true;$("softAir").checked=true;$("flowLink").checked=true;
+   $("cleanR").checked=true;$("lessRadio").checked=true;$("softSibilants").checked=true;$("softAir").checked=true;$("flowLink").checked=true;$("softBed").checked=true;
    for(const rate of [50,100,250,500])for(const phone of Object.keys(recipes)){
     speed.value=rate;
     const c=render(['a',phone,'i'],'ziaVoices');must(c.seconds>0&&c.blob.size>44,'Rendu invalide : '+[id,rate,phone]);

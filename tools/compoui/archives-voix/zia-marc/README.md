@@ -68,3 +68,12 @@ Deux passes réversibles dans **Options**, indépendantes :
   s'enchaînent, adoucit la transition du filtre et raccourcit légèrement certains « e »
   faibles et voyelles finales de groupe. Aucune pause ou consonne n'est supprimée.
   C'est un essai de rythme, pas une preuve de correction d'accent.
+
+**Fond moins bourdonnant** adoucit légèrement les hautes harmoniques de la source voisée
+avant les filtres de la parole, indépendamment du souffle de S/CH, F/Z et R. Aucun effet
+n'est ajouté aux pauses ni à la branche du bruit voulu des consonnes. Sur cinq phrases
+tenues de côté × cinq voix, le bruit pseudo-aléatoire aigu au milieu des voyelles était
+18,5 dB sous leur composante voisée aiguë (médiane). L’essai à 3 600 Hz abaisse de 1,2 dB
+la bande voisée 2,8–6,8 kHz aux jonctions, pour environ 0,07 dB de variation du corps
+(350–2 100 Hz). Ce sont des mesures, pas une preuve d’absence d’effet radio à l’oreille.
+`node tools/compoui/archives-voix/zia-marc/audit-bed.mjs` refait le comparatif.

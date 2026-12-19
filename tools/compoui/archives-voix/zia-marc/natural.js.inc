@@ -56,7 +56,7 @@ function metropolitanTokens(tokens){return tokens.map(metropolitanPhone);}
 function frenchTarget(p){
  return (metropolitanTargets[p]??resonances[p]??natSon[p]??[380,1340,2460]);
 }
-function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit=false,marc=false,zia=null,cleanR=false,lessRadio=false,softSibilants=false,softAir=false,flow=false){
+function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit=false,marc=false,zia=null,cleanR=false,lessRadio=false,softSibilants=false,softAir=false,flow=false,bed=0){
  if(fr)tokens=metropolitanTokens(tokens);
  const items=v2?spokenPlan(tokens,settings,v4,flow):natPlan(tokens,settings);
  const total=items.reduce((n,x)=>n+x.count,0);
@@ -67,6 +67,8 @@ function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit
  // The tilt only touches the voiced carrier; consonant bursts bypass both poles.
  const radioLoCoeff=1-Math.exp(-2*Math.PI*650/ZZFX_RATE);
  const radioMidCoeff=1-Math.exp(-2*Math.PI*2750/ZZFX_RATE);
+ const sourceDamp=bed?1-Math.exp(-2*Math.PI*(bed===1?3600:bed)/ZZFX_RATE):0;
+ let sourceTone=0;
  let radioLo=0,radioMid=0;
  let noiseLow=0,voicePrev=0,colouring=0,lip=0,marcLo=0,marcMid=0;
  const banks=[105,145,220,105,1250,180,1580].map(bw=>({r:Math.exp(-Math.PI*bw/ZZFX_RATE),y1:0,y2:0,a:0,x1:0,x2:0}));
@@ -81,7 +83,7 @@ function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit
  const colour=Math.max(.82,Math.min(1.16,Math.pow(settings.profiles.tone*settings.tone,.36)));
  for(const it of items){
   if(it.silence){off+=it.count;elapsed=0;voiced=0;noiseGain=0;dc=0;noiseLow=0;voicePrev=0;
-   for(const b of banks)b.y1=b.y2=b.x1=b.x2=0;lip=0;marcLo=marcMid=radioLo=radioMid=0;
+   for(const b of banks)b.y1=b.y2=b.x1=b.x2=0;lip=0;marcLo=marcMid=radioLo=radioMid=sourceTone=0;
    continue;
   }
   const {p,pre,post,count}=it;
@@ -156,7 +158,9 @@ function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit
    const hissTail=sibilant?natSmooth((count-i-1)/ms(6)):1;
    voiced+=.065*(ag*tail-voiced);noiseGain+=.14*(ng*tail*consonantLead*hissGain*hissTail*airTint-noiseGain);
    const g0=g-dc;
-   const signal=(v3?(.84*g0+.22*(g0-voicePrev)):v2?(.80*g0+.30*(g0-voicePrev)):g0)*voiced;voicePrev=g0;
+   let signal=(v3?(.84*g0+.22*(g0-voicePrev)):v2?(.80*g0+.30*(g0-voicePrev)):g0)*voiced;voicePrev=g0;
+   // Soften the high harmonics in voiced excitation, not the consonant noise mix.
+   if(sourceDamp){sourceTone+=sourceDamp*(signal-sourceTone);signal=sourceTone;}
    const noise=rng()*2-1;
    noiseLow+=.29*(noise-noiseLow);
    const rTexture=v2&&p==='r'&&!softenR?(fr?.93+.07*Math.sin(2*Math.PI*24*i/ZZFX_RATE):.70+.30*Math.sin(2*Math.PI*31*i/ZZFX_RATE)):1;
