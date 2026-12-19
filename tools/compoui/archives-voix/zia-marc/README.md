@@ -77,3 +77,14 @@ tenues de côté × cinq voix, le bruit pseudo-aléatoire aigu au milieu des voy
 la bande voisée 2,8–6,8 kHz aux jonctions, pour environ 0,07 dB de variation du corps
 (350–2 100 Hz). Ce sont des mesures, pas une preuve d’absence d’effet radio à l’oreille.
 `node tools/compoui/archives-voix/zia-marc/audit-bed.mjs` refait le comparatif.
+
+**Niveaux équilibrés** réduit les écarts entre voyelles avec une table de gains propre à
+chaque timbre, calculée hors ligne. Correction bornée (−3,2 à +2,6 dB), appliquée
+uniquement à la branche voisée des voyelles avec raccords de 7 ms ; pas de compresseur,
+de nouveau buffer ni de modification des durées. Les consonnes et les pauses sont
+identiques échantillon par échantillon lorsque seul ce réglage change.
+
+Sur huit phrases non utilisées au réglage, jouées par cinq voix à ×1, l’écart médian
+entre les 10e et 90e centiles de niveau des voyelles passe de 11,6 à 6,7 dB, sans prétendre
+mesurer la sonie perçue ni aplatir l’accentuation. Refaire le contrôle avec
+`node tools/compoui/archives-voix/zia-marc/audit-levels.mjs`.

@@ -56,7 +56,7 @@ function metropolitanTokens(tokens){return tokens.map(metropolitanPhone);}
 function frenchTarget(p){
  return (metropolitanTargets[p]??resonances[p]??natSon[p]??[380,1340,2460]);
 }
-function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit=false,marc=false,zia=null,cleanR=false,lessRadio=false,softSibilants=false,softAir=false,flow=false,bed=0){
+function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit=false,marc=false,zia=null,cleanR=false,lessRadio=false,softSibilants=false,softAir=false,flow=false,bed=0,levels=null){
  if(fr)tokens=metropolitanTokens(tokens);
  const items=v2?spokenPlan(tokens,settings,v4,flow):natPlan(tokens,settings);
  const total=items.reduce((n,x)=>n+x.count,0);
@@ -101,6 +101,7 @@ function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit
   const rAir=softenR?(frSilentNeighbour?.55:.32):1;
   const stop=stops.has(p), fric=frication[p], glide=natGlide.has(p), nasal=natNasal.has(p);
   const quiet=natWeak.has(p);
+  const levelDelta=it.vowel?(levels?.[p]??1)-1:0;
   // S has the strongest high-frequency noise; CH follows. Preserve their different
   // resonance targets and keep the stop burst and all other consonants unchanged.
   const sibilant=softSibilants&&(p==='s'||p==='ch');
@@ -192,7 +193,10 @@ function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit
       colored+=blend*(marcTrim[0]*marcLo+marcTrim[1]*(marcMid-marcLo));
      }
     }
-    pcm[off+i]=ramp*colored;
+    // Keep this outside the resonator histories and the noise path so that the next
+    // consonant is byte-for-byte identical. The soft edges avoid gain discontinuities.
+    const lev=levelDelta?levelDelta*natSmooth(Math.min(i,count-i-1)/ms(7)):0;
+    pcm[off+i]=ramp*(colored+lev*oralOut);
    }else if(v2){
     const anti=tick(5,signal);
     colouring+=.075*((nasal?1:0)-colouring);
