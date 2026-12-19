@@ -13,8 +13,6 @@ test('Conduits : gabarit « Tank levé », intérieur câbles et tuyaux et point
   const side = left.locator('[data-duct-side]');
   await expect(side).toBeVisible();
   // The two gauges set the inside height of the next duct.
-  // Folded under « Réglages » since CD-7.
-  await side.locator('[data-duct-settings] > summary').click();
   await expect(side.locator('[data-duct-gauge="compact"]')).toHaveAttribute('aria-pressed', 'true');
   await side.locator('[data-duct-gauge="raised"]').click();
   await expect(side.locator('[data-duct-gauge="raised"]')).toHaveAttribute('aria-pressed', 'true');
@@ -23,10 +21,10 @@ test('Conduits : gabarit « Tank levé », intérieur câbles et tuyaux et point
 
   // The level's duct: its insides chosen, the decor built in the room.
   await side.locator('[data-duct-item="conduit-1"]').click();
-  await side.locator('[data-duct-chosen-fill]').selectOption('both');
-  await expect(side.locator('[data-duct-chosen-fill]')).toHaveValue('both');
-  await side.locator('[data-duct-chosen-leds]').check();
-  await expect(side.locator('[data-duct-chosen-leds]')).toBeChecked();
+  await side.locator('[data-duct-fill]').selectOption('both');
+  await expect(side.locator('[data-duct-fill]')).toHaveValue('both');
+  await side.locator('[data-duct-leds]').check();
+  await expect(side.locator('[data-duct-leds]')).toBeChecked();
   expect(await entityCount(page, 'plan-duct-conduit-1-cables')).toBe(1);
   expect(await entityCount(page, 'plan-duct-conduit-1-leds')).toBe(1);
 });

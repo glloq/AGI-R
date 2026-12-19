@@ -747,5 +747,43 @@ export function removeDuctPoint(input: FloorPlanInput, id: string, index: number
   return setDuctLayout(base, id, { points, ...(levels ? { levels } : {}), ...(fans ? { fans: [...new Set(fans)] } : {}) });
 }
 
+/**
+ * A duct made longer from one of its ends (lot CONDUITS-3, greg 2026-12-19 « édition beaucoup plus
+ * simple »): `added` the new points after that end (the end itself not repeated), `levels` their
+ * heights. The duct keeps its id, ends (hatch, dead end, teleport), openings and fans; laid from its
+ * start, the sides it already had move on by the points added. When the old end now stands in a
+ * straight line, it is taken off (one side instead of two).
+ */
+export function extendDuct(input: FloorPlanInput, id: string, end: 0 | 1, added: readonly Point[], levels: readonly number[]): { plan: FloorPlan } | { reason: string } {
+  const plan = floorPlanSchema.parse(input);
+  const duct = plan.ducts.find(item => item.id === id);
+  if (!duct) return { reason: 'Ce conduit n’existe plus.' };
+  if (!added.length) return { plan };
+  const own = duct.points.map((_, index) => duct.levels?.[index] ?? ductElevation(duct));
+  const tip = end ? own.length - 1 : 0;
+  const extra = added.map((_, index) => levels[index] ?? own[tip] ?? 0);
+  // Its end, the point before it and the first point added in a straight line at one height: the
+  // end is taken off (one side instead of two).
+  const inner = duct.points[end ? tip - 1 : 1]!;
+  const joint = duct.points[tip]!;
+  const next = added[0]!;
+  const straight = (Math.abs(inner[0] - next[0]) < EPS || Math.abs(inner[1] - next[1]) < EPS)
+    && Math.sign(joint[0] - inner[0]) === Math.sign(next[0] - joint[0]) && Math.sign(joint[1] - inner[1]) === Math.sign(next[1] - joint[1])
+    && Math.abs((own[end ? tip - 1 : 1] ?? 0) - (own[tip] ?? 0)) < EPS && Math.abs((extra[0] ?? 0) - (own[tip] ?? 0)) < EPS;
+  const keep = straight ? duct.points.filter((_, index) => index !== tip) : duct.points;
+  const keepLevels = straight ? own.filter((_, index) => index !== tip) : own;
+  const points = end ? [...keep, ...added] : [...[...added].reverse(), ...keep];
+  const allLevels = end ? [...keepLevels, ...extra] : [...[...extra].reverse(), ...keepLevels];
+  // Laid from its start, the sides it had move on by the points added (less one when merged; the
+  // side merged into a longer one keeps its openings, further along).
+  const shift = end ? 0 : straight ? added.length - 1 : added.length;
+  const longer = straight && !end ? Math.hypot(added[0]![0] - joint[0], added[0]![1] - joint[1]) : 0;
+  const openings = duct.openings?.map(item => ({ ...item, side: item.side + shift, ...(longer && item.side === 0 ? { at: round(item.at + longer) } : {}) }));
+  const fans = duct.fans?.map(item => item + shift);
+  const base = { ...plan, ducts: plan.ducts.map(item => (item.id === id ? { ...item, ...(openings ? { openings } : {}) } : item)) };
+  const flat = allLevels.every(value => Math.abs(value) < EPS);
+  return setDuctLayout(base, id, { points, ...(flat && !duct.levels ? {} : { levels: allLevels }), ...(fans ? { fans } : {}) });
+}
+
 /** A duct at another inside height (PL-10b-1). */
 export const setDuctHeight = (input: FloorPlanInput, id: string, height: number) => setDuctLayout(input, id, { height });

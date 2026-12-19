@@ -25,9 +25,8 @@ test('Conduits : tracé dans la vue à angle droit, point glissé, monté au cla
   const side = left.locator('[data-duct-side]');
   await expect(side).toBeVisible();
   await expect(left.locator('[data-route-family]')).toHaveText('Conduits');
-  // The kinds not ready yet stay greyed (« bientôt »); « Conduit simple » is the first chosen.
-  await expect(side.locator('[data-duct-preset][disabled]')).toHaveCount(1);
-  await expect(side.locator('[data-duct-preset="simple"]')).toHaveAttribute('aria-pressed', 'true');
+  // Lot CONDUITS-3: no kinds to choose first, one « Style » card for the next duct.
+  await expect(side.locator('[data-duct-style="next"]')).toBeVisible();
 
   // Laid by clicks on the floor: the second click off both axes adds the corner.
   for (const [x, y] of await screen(view, [[-1.2, 0, -0.6], [-2.6, 0, -3.4]])) await page.mouse.click(x, y);
@@ -62,6 +61,9 @@ test('Conduits : tracé dans la vue à angle droit, point glissé, monté au cla
   await page.keyboard.press('Control+z');
   await expect(view).toHaveAttribute('data-duct-levels', '0.1,0,0');
   await page.screenshot({ path: test.info().outputPath('conduits-3d.png') });
+  // Échap lets the point go first, then the duct (CONDUITS-3).
+  await page.keyboard.press('Escape');
+  await expect(view).toHaveAttribute('data-duct-selected', 'conduit-2');
   await page.keyboard.press('Escape');
   await expect(view).not.toHaveAttribute('data-duct-selected', /./);
 
@@ -85,26 +87,28 @@ test('Conduits : types cul-de-sac et trappe, bouts réglés, plan 2D masqué pui
   await left.getByRole('tab', { name: 'Outils' }).click();
   await openTool(left, 'ducts');
   const side = left.locator('[data-duct-side]');
-  // Ready since CD-2 to CD-3 (réponse 383): all but the key or floppy, set aside by greg (2026-12-12).
-  await expect(side.locator('[data-duct-preset]:not([disabled])')).toHaveCount(8);
-
-  // A dead end: its arrival closed.
-  await side.locator('[data-duct-preset="dead-end"]').click();
-  await expect(side.locator('[data-duct-preset="dead-end"]')).toHaveAttribute('aria-pressed', 'true');
+  // Lot CONDUITS-3: a plain duct laid, then its ends set where they are, no kind chosen before.
   for (const [x, y] of await screen(view, [[-1.2, 0, -0.6], [-2.6, 0, -3.4]])) await page.mouse.click(x, y);
   await page.keyboard.press('Enter');
   await expect(view).toHaveAttribute('data-duct-selected', 'conduit-2');
+  await expect(view).toHaveAttribute('data-duct-ends', 'open,open');
+  // Its arrival chosen by a click on its yellow ball, then closed (a dead end).
+  const [[ax, ay]] = await screen(view, [[-2.6, 0.51, -3.4]]) as [[number, number]];
+  await page.mouse.click(ax, ay);
+  await expect(side.locator('[data-duct-part="end-1"]')).toBeVisible();
+  await side.locator('[data-duct-end-kind="cap"]').click();
   await expect(view).toHaveAttribute('data-duct-ends', 'open,cap');
 
-  // Its start shut by a hatch: ⚡ to command it.
-  await side.locator('[data-duct-end="0"]').selectOption('hatch');
+  // Its start, from the panel: shut by a hatch, ⚡ to command it.
+  await side.locator('[data-duct-pick-end="0"]').click();
+  await side.locator('[data-duct-end-kind="hatch"]').click();
   await expect(view).toHaveAttribute('data-duct-ends', 'hatch,cap');
   await expect(side.locator('[data-duct-automate="0"]')).toBeVisible();
   // Self-opening (CD-3): nothing to wire, so no ⚡; then back to a commanded hatch.
-  await side.locator('[data-duct-end="0"]').selectOption('auto');
+  await side.locator('[data-duct-end-kind="auto"]').click();
   await expect(view).toHaveAttribute('data-duct-ends', 'auto,cap');
   await expect(side.locator('[data-duct-automate="0"]')).toHaveCount(0);
-  await side.locator('[data-duct-end="0"]').selectOption('hatch');
+  await side.locator('[data-duct-end-kind="hatch"]').click();
   await expect(view).toHaveAttribute('data-duct-ends', 'hatch,cap');
 
   // The plan 2D with its ducts hidden, then the duct asked for: shown again, chosen.
@@ -126,39 +130,21 @@ test('Conduits : types cul-de-sac et trappe, bouts réglés, plan 2D masqué pui
 
   // Its points are balls drawn over everything (lot CD-6), whatever « Traits » says.
   await expect(view).toHaveAttribute('data-edit-handles', /^[1-9]/);
-  // A climb: the arrival 25 cm higher, by a ramp on its last side. « ＋ Nouveau conduit » leaves the
-  // chosen duct and shows the types again (lot CD-6).
-  await expect(side.locator('[data-duct-preset]')).toHaveCount(0);
-  await side.locator('[data-duct-new]').click();
-  await side.locator('[data-duct-preset="climb"]').click();
-  await side.locator('[data-duct-rise]').selectOption('0.25');
-  for (const [x, y] of await screen(view, [[2.2, 0, 0.8], [2.2, 0, 4.2]])) await page.mouse.click(x, y);
-  await page.keyboard.press('Enter');
-  await expect(view).toHaveAttribute('data-duct-selected', 'conduit-3');
-  await expect(view).toHaveAttribute('data-duct-levels', '0,0.25');
-
-  // An automatic opening (CD-3): the hatch at its arrival opens as R-01 comes.
-  await side.locator('[data-duct-new]').click();
-  await side.locator('[data-duct-preset="auto"]').click();
-  for (const [x, y] of await screen(view, [[-2.2, 0, 0.8], [-2.2, 0, 4.2]])) await page.mouse.click(x, y);
-  await page.keyboard.press('Enter');
-  await expect(view).toHaveAttribute('data-duct-selected', 'conduit-4');
-  await expect(view).toHaveAttribute('data-duct-ends', 'open,auto');
-
-  // The key or floppy, set aside (greg, 2026-12-12): not offered at an end, and greyed.
-  await expect(side.locator('[data-duct-end="1"] option[value="key"]')).toHaveCount(0);
+  // The key or floppy, set aside (greg, 2026-12-12): not offered at an end.
+  await side.locator('[data-duct-pick-end="1"]').click();
+  await expect(side.locator('[data-duct-end-kind="open"]')).toBeVisible();
+  await expect(side.locator('[data-duct-end-kind="key"]')).toHaveCount(0);
 
   // The whole duct taken out (lot CD-6): its button, then Ctrl+Z brings it back; Suppr with no point chosen too.
   await side.locator('[data-duct-remove]').click();
-  await expect(side.locator('[data-duct-item="conduit-4"]')).toHaveCount(0);
+  await expect(side.locator('[data-duct-item="conduit-2"]')).toHaveCount(0);
   await expect(view).not.toHaveAttribute('data-duct-selected', /./);
   await page.keyboard.press('Control+z');
-  await expect(side.locator('[data-duct-item="conduit-4"]')).toHaveCount(1);
-  await side.locator('[data-duct-item="conduit-4"]').click();
+  await expect(side.locator('[data-duct-item="conduit-2"]')).toHaveCount(1);
+  await side.locator('[data-duct-item="conduit-2"]').click();
   await view.focus();
   await page.keyboard.press('Delete');
-  await expect(side.locator('[data-duct-item="conduit-4"]')).toHaveCount(0);
-  await expect(side.locator('[data-duct-preset="locked"]')).toBeDisabled();
+  await expect(side.locator('[data-duct-item="conduit-2"]')).toHaveCount(0);
 });
 
 test('Conduits : téléportation au point cliqué d’un autre conduit, trou au fond qui y mène (CD-2b)', async ({ page }) => {
@@ -170,26 +156,29 @@ test('Conduits : téléportation au point cliqué d’un autre conduit, trou au 
   await openTool(left, 'ducts');
   const side = left.locator('[data-duct-side]');
 
-  // A teleport: the new duct's arrival closed, then a click on « conduit-1 » where R-01 comes out.
-  await side.locator('[data-duct-preset="teleport"]').click();
   // The same look as « conduit-1 » (no light): a jump between two looks would show.
-  await side.locator('[data-duct-settings] > summary').click();
   await side.locator('[data-duct-light]').uncheck();
   for (const [x, y] of await screen(view, [[-1.2, 0, -0.6], [-2.6, 0, -3.4]])) await page.mouse.click(x, y);
   await page.keyboard.press('Enter');
   await expect(view).toHaveAttribute('data-duct-selected', 'conduit-2');
+  // Its arrival closed (CONDUITS-3: a click on its ball), then « Téléporter » and a click on « conduit-1 ».
+  const [[ax, ay]] = await screen(view, [[-2.6, 0.51, -3.4]]) as [[number, number]];
+  await page.mouse.click(ax, ay);
+  await side.locator('[data-duct-end-kind="cap"]').click();
   await expect(view).toHaveAttribute('data-duct-ends', 'open,cap');
+  await side.locator('[data-duct-add-jump="1"]').click();
   const [[jx, jy]] = await screen(view, [[0, 0.39, 1.5]]) as [[number, number]];
   await page.mouse.click(jx, jy);
   await expect(view).toHaveAttribute('data-duct-jumps', '1>conduit-1');
 
-  // A hole in its floor, on its first side; into the dark, then to « conduit-1 ».
-  await side.locator('[data-duct-add-fall]').click();
-  const [[fx, fy]] = await screen(view, [[-1.2, 0.39, -2]]) as [[number, number]];
+  // A hole in its floor where it is clicked (CONDUITS-3), on its first side; into the dark, then to « conduit-1 ».
+  const [[fx, fy]] = await screen(view, [[-1.2, 0.39, -1.4]]) as [[number, number]];
   await page.mouse.click(fx, fy);
-  await expect(view).toHaveAttribute('data-duct-falls', '0:1.4');
+  await expect(side.locator('[data-duct-part="side-0"]')).toBeVisible();
+  await side.locator('[data-duct-here="fall"]').click();
+  await expect(view).toHaveAttribute('data-duct-falls', '0:0.8');
   await side.locator('[data-duct-fall-to="0"]').selectOption('conduit-1');
-  await expect(view).toHaveAttribute('data-duct-falls', '0:1.4>conduit-1');
+  await expect(view).toHaveAttribute('data-duct-falls', '0:0.8>conduit-1');
   // Taken off again, one by one.
   await side.locator('[data-duct-fall-remove="0"]').click();
   await expect(view).toHaveAttribute('data-duct-falls', '');
@@ -225,14 +214,16 @@ test('Conduits : le conduit entier glissé par sa poignée centrale, habillage e
   await expect(view).toHaveAttribute('data-duct-points', before);
 
   // Its dress, from the tool.
-  await side.locator('[data-duct-chosen-look]').selectOption('galva');
-  await expect(side.locator('[data-duct-chosen-look]')).toHaveValue('galva');
-  const light = side.locator('[data-duct-chosen-light]');
+  // Lot CONDUITS-3: the same « Style » card as for the next duct, on the chosen one.
+  await expect(side.locator('[data-duct-style="chosen"]')).toBeVisible();
+  await side.locator('[data-duct-look="galva"]').click();
+  await expect(side.locator('[data-duct-look="galva"]')).toHaveAttribute('aria-pressed', 'true');
+  const light = side.locator('[data-duct-light]');
   const lit = await light.isChecked();
   await light.setChecked(!lit);
-  await expect(side.locator('[data-duct-chosen-light]')).toBeChecked({ checked: !lit });
-  await side.locator('[data-duct-chosen-height]').selectOption({ index: 0 });
-  await expect(side.locator('[data-duct-chosen-look]')).toHaveValue('galva');
+  await expect(side.locator('[data-duct-light]')).toBeChecked({ checked: !lit });
+  await side.locator('[data-duct-height]').selectOption({ index: 0 });
+  await expect(side.locator('[data-duct-look="galva"]')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('Conduits : grille dans le toit et ventilateur réglés dans la vue 3D, plus dans le plan 2D (greg 2026-12-12)', async ({ page }) => {
@@ -248,16 +239,18 @@ test('Conduits : grille dans le toit et ventilateur réglés dans la vue 3D, plu
   await page.keyboard.press('Enter');
   await expect(view).toHaveAttribute('data-duct-selected', 'conduit-2');
   await expect(view).toHaveAttribute('data-duct-grates', '');
-  // A fan across its side.
-  await side.locator('[data-duct-fan="0"]').check();
-  await expect(view).toHaveAttribute('data-duct-fans', '0');
-  // An opening in its roof, clicked on the duct: a grate at first, then left open.
+  // Lot CONDUITS-3: the duct clicked where to put things. Near its start (the fan sits in the middle
+  // of its side), on its roof (the centre handle floats 12 + 25 cm over it).
   await expect(view).toHaveAttribute('data-duct-centre', /,/);
   const centre = (await view.getAttribute('data-duct-centre'))!.split(',').map(Number);
-  await side.locator('[data-duct-add-grate]').click();
-  // Near its start (the fan is in its middle), on its roof (the centre handle floats 12 + 25 cm over it).
-  const [spot] = await screen(view, [[1.3, centre[1]! - 0.37, -3.5]]);
+  const [spot] = await screen(view, [[1.3, centre[1]! - 0.37, -3.4]]);
   await page.mouse.click(spot![0], spot![1]);
+  await expect(side.locator('[data-duct-part="side-0"]')).toBeVisible();
+  // A fan across that side.
+  await side.locator('[data-duct-here="fan"]').click();
+  await expect(view).toHaveAttribute('data-duct-fans', '0');
+  // An opening in its roof there: a grate at first, then left open.
+  await side.locator('[data-duct-here="grate"]').click();
   await expect(view).toHaveAttribute('data-duct-grates', /^0:[\d.]+#$/);
   await side.locator('[data-duct-grate]').first().uncheck();
   await expect(view).toHaveAttribute('data-duct-grates', /^0:[\d.]+$/);
