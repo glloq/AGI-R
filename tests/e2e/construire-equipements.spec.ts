@@ -105,8 +105,8 @@ test('rail : écrans plats, un écran à texte ajouté (CO-2, EC-1)', async ({ p
   await openTool(left, 'Écrans');
   await expect(left.locator('[data-route-family]')).toHaveText('Écrans');
   const side = left.locator('[data-equipment-side]');
-  // Lot EC-1: flat screens only, no computer, console nor projector; Z-13: the score board among them.
-  await expect(side.locator('[data-equipment-model]')).toHaveCount(7);
+  // Lot EC-1: flat screens only, no computer, console nor projector; ZIA-NOEUDS-9: a plane, no wall of screens nor score board.
+  await expect(side.locator('[data-equipment-model]')).toHaveCount(6);
   await expect(side.locator('[data-equipment-model="photo-projector"]')).toHaveCount(0);
   const before = await side.locator('[data-equipment-item]').count();
   await side.locator('[data-equipment-model="screen-text"]').click();

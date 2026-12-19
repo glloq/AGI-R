@@ -37,6 +37,8 @@ const RECTS = {
   'patient-monitor': ([w, h, d]: Vec3) => ({ center: [-0.12 * w, 0.03 * h, 0.4 * d], width: 0.64 * w, height: 0.58 * h }),
   'video-conference-screen': ([w, h, d]: Vec3) => ({ center: [0, 0, 0.2 * d], width: 0.96 * w, height: 0.76 * h }),
   'room-booking-panel': ([w, h, d]: Vec3) => ({ center: [0, 0, 0.3 * d], width: 0.8 * w, height: 0.82 * h }),
+  // ZIA-NOEUDS-9 (greg 2026-12-18): a bare plane of any size, its glass almost to the edge.
+  'screen-plane': ([w, h, d]: Vec3) => ({ center: [0, 0, 0.5 * d], width: 0.98 * w, height: 0.98 * h }),
   // The middle screen of the wall of nine.
   'monitor-wall': ([w, h, d]: Vec3) => ({ center: [0, 0.1 * h, 0.1 * d], width: 0.94 * w / 3, height: 0.92 * 0.78 * h / 3 }),
 } satisfies Record<string, (size: Vec3) => ZiaScreenRect>;

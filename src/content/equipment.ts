@@ -150,19 +150,19 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   // show a still image or a few images in turn; computers, consoles and projectors stay in the catalogue.
   machine: {
     name: 'Écrans',
-    help: 'Écrans plats : ZIA peut s’y afficher ; sinon une image fixe, une petite vidéo (images qui défilent), le tableau des scores de la partie ou rien. Tout se règle dans l’inspecteur.',
+    help: 'Écrans plats : une IA (ZIA, Rouge, Bleu, Gris, Roux) peut s’y afficher ; sinon une image fixe, une petite vidéo (images qui défilent) ou rien. Le plan lumineux prend la taille qu’on veut. Tout se règle dans l’inspecteur.',
     types: [],
-    assets: ['monitor', 'video-conference-screen', 'tv-stand', 'monitor-wall', 'patient-monitor', 'room-booking-panel'],
+    assets: ['screen-plane', 'monitor', 'video-conference-screen', 'tv-stand', 'patient-monitor', 'room-booking-panel'],
     background: '#06140a',
     models: [
       // Lot Z-2: the screens where ZIA shows her face, the default of a screen laid by this tool.
+      // ZIA-NOEUDS-9 (greg 2026-12-18): a plane of any size first; the wall of screens and the score
+      // board left the list (the score board will be its own, much larger, later).
+      { value: 'zia:screen-plane', label: 'Plan lumineux' },
       { value: 'zia:monitor', label: 'Écran plat' },
       { value: 'zia:video-conference-screen', label: 'Grand écran plat' },
       { value: 'zia:tv-stand', label: 'Écran sur pied' },
       { value: 'zia:room-booking-panel', label: 'Petit écran mural' },
-      { value: 'zia:monitor-wall', label: 'Mur d’écrans' },
-      // Lot Z-13: a large flat screen set as the score board of the play.
-      { value: 'scores:video-conference-screen', label: 'Tableau des scores' },
       { value: 'screen-text', label: 'Écran à texte' },
     ],
   },

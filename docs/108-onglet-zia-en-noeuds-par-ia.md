@@ -105,5 +105,6 @@ Les programmes du terminal (`room.terminals` : accueil, fils, blocs, commandes, 
 | ZIA-NOEUDS-6 | « Quand le joueur écrit » en nœuds (mots-clés convertis) | à faire |
 | ZIA-NOEUDS-7 | Modèles de conversations ; Échanges convertis puis section retirée | à faire |
 | ZIA-NOEUDS-8 | Écran d'une IA face au robot : saluer à l'approche | à faire |
+| ZIA-NOEUDS-9 | « Plan lumineux » dimensionnable dans les Écrans ; mur d'écrans et tableau des scores retirés de la liste des IA (greg, 2026-12-19) | fait |
 
 Chaque lot fusionne sur main dès que ses tests sont verts (règle de greg), avec son compte rendu dans docs/status/ et Complexe adaptée.

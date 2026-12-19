@@ -386,6 +386,7 @@ const kitAssetLabels = {
   'video-conference-screen': { label: 'Écran de visioconférence', size: [1.4, 0.95, 0.12], category: 'mécanisme' },
   lectern: { label: 'Pupitre d’orateur', size: [0.6, 1.2, 0.5], category: 'décor' },
   'room-booking-panel': { label: 'Écran de réservation de salle', size: [0.3, 0.22, 0.04], category: 'mécanisme' },
+  'screen-plane': { label: 'Plan lumineux', size: [1.6, 0.9, 0.03], category: 'mécanisme' },
   'carafe-tray': { label: 'Plateau carafe et verres', size: [0.4, 0.3, 0.4], category: 'décor' },
   'brochure-rack': { label: 'Présentoir à brochures', size: [0.5, 1.4, 0.4], category: 'décor' },
   'waiting-bench': { label: 'Banquette d’attente', size: [1.8, 0.85, 0.65], category: 'décor' },
