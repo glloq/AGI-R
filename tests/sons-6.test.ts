@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SERVO, STRIDE, ServoWatch, StrideWatch, headRate, servoLevel } from '../src/audio/robot-servos';
-import { GearWatch, RC, motorStrain, recordedRate, whineLevel } from '../src/audio/track-motors';
+import { CLATTER_LINKS, GearWatch, RC, clatterRate, clatterSamples, motorStrain, recordedRate, whineLevel } from '../src/audio/track-motors';
 
 describe('SONS-6: servos of R-01', () => {
   it('whines while the head moves, higher and louder the faster, silent at rest', () => {
@@ -64,5 +64,15 @@ describe('SONS-6: track motors of a small RC car pushed to the max', () => {
     expect(gear.step(-1, 0.05)).toBe(false);
     for (let i = 0; i < 30; i++) gear.step(0, 0.05);
     expect(gear.step(1, 0.05)).toBe(false);
+  });
+  it('clatters one click per track link, faster with speed (SONS-6c)', () => {
+    expect(clatterRate(1.2)).toBeCloseTo(1.2 / (RC.link * CLATTER_LINKS));
+    expect(clatterRate(-0.6)).toBeCloseTo(clatterRate(0.6));
+    const samples = clatterSamples(8000);
+    expect(samples.length).toBe(8000);
+    expect(samples).toEqual(clatterSamples(8000));
+    // Clicks, not a hiss: most of the second is silent.
+    const quiet = samples.filter(value => Math.abs(value) < 1e-3).length;
+    expect(quiet / samples.length).toBeGreaterThan(0.7);
   });
 });

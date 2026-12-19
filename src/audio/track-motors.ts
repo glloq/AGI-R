@@ -74,12 +74,21 @@ export const RC = {
   whineBase: 260,
   whineSpan: 520,
   whineBoost: 1.1,
-  whineGain: 0.004,
+  whineGain: 0.03,
   /** Band-pass of the whine: centre as a multiple of the pitch, resonance. */
   whineBright: 2,
-  whineQ: 0.8,
+  whineQ: 7,
   /** A start pulls harder: extra loudness for this share of a sudden rise of the level. */
   strain: 0.35,
+  /**
+   * SONS-6c (greg: « beaucoup plus réaliste », synthèse seulement) : the links of the tracks
+   * clatter over the sprockets, one click per link, as fast as the track runs.
+   */
+  link: 0.03,
+  clatterGain: 0.13,
+  clatterLow: 700,
+  clatterSpan: 1100,
+  clatterQ: 1.1,
   /** A track's speed (m/s) under which it is not driving (no clack). */
   clackSpeed: 0.12,
   /** A reversal clacks only if the track drove the other way this recently (s). */
@@ -100,6 +109,33 @@ export function recordedRate(level: number, reverse: boolean, boost: boolean) {
 export function whineLevel(level: number, reverse: boolean, boost: boolean) {
   const pitch = (RC.whineBase + RC.whineSpan * Math.sqrt(Math.max(0, level))) * (boost ? RC.whineBoost : 1) * (reverse ? MOTOR.reverse : 1);
   return { pitch, centre: pitch * RC.whineBright, gain: level > 0 ? RC.whineGain * (0.3 + 0.7 * level) : 0 };
+}
+
+/** Links in the shared clatter sample (one second long at rate 1). */
+export const CLATTER_LINKS = 40;
+
+/** The clatter's playback rate at a track speed (m/s): one click per link passing. */
+export function clatterRate(speed: number) {
+  return Math.max(0.05, Math.abs(speed) / (RC.link * CLATTER_LINKS));
+}
+
+/**
+ * The clatter of the track links (SONS-6c): `CLATTER_LINKS` short clicks over one second, each a
+ * few milliseconds of decaying noise, slightly uneven in time and height, every eighth (the
+ * sprocket's tooth) a little louder. Deterministic, made once.
+ */
+export function clatterSamples(rate: number): Float32Array {
+  const frames = Math.ceil(rate);
+  const data = new Float32Array(frames);
+  let seed = 2468013;
+  const next = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  const click = Math.ceil(rate * 0.004);
+  for (let link = 0; link < CLATTER_LINKS; link++) {
+    const at = Math.floor((link + (next() - 0.5) * 0.25) / CLATTER_LINKS * frames + frames) % frames;
+    const height = (link % 8 === 0 ? 1 : 0.55) * (0.7 + 0.3 * next());
+    for (let i = 0; i < click; i++) data[(at + i) % frames]! += (next() * 2 - 1) * height * Math.exp(-i / (click / 4));
+  }
+  return data;
 }
 
 /** Extra loudness of a motor whose level jumped from `before` to `after` in one frame (a start pulls). */

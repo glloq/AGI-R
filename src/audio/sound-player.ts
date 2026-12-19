@@ -8,7 +8,7 @@ import { CUE_ASSETS, type Decay, type NoiseLayer, type SynthAsset, type ToneLaye
 import { isVariant, type Cue, type SoundKey, type VariantId } from './cues';
 import { climbPitch, ROLL_RECIPES, rollLevel } from './rolling';
 import type { RobotMechanicalSound } from './robot-mechanics';
-import { GearWatch, MOTOR, RC, crackleSamples, motorLevel, motorStrain, recordedRate, whineLevel } from './track-motors';
+import { GearWatch, MOTOR, RC, clatterRate, clatterSamples, crackleSamples, motorLevel, motorStrain, recordedRate, whineLevel } from './track-motors';
 import { SERVO, STRIDE, servoLevel } from './robot-servos';
 import type { RollSound } from '../content/surface-presets';
 import { onMasterVolume, playedVolume } from './volume';
@@ -303,7 +303,8 @@ export class SoundPlayer {
   private recordedMotors: { source: AudioBufferSourceNode; filter: BiquadFilterNode; gain: GainNode }[] | undefined;
   private crackleSample: AudioBuffer | undefined;
   /** SONS-6: the whine of the motors' windings (one per track), on top of the loop or the synth. */
-  private whineVoices: { readonly tone: OscillatorNode; readonly filter: BiquadFilterNode; readonly out: GainNode }[] | undefined;
+  private whineVoices: { readonly tone: AudioBufferSourceNode; readonly filter: BiquadFilterNode; readonly out: GainNode; readonly clatter: AudioBufferSourceNode; readonly clatterFilter: BiquadFilterNode; readonly clatterOut: GainNode }[] | undefined;
+  private clatterSample: AudioBuffer | undefined;
   /** SONS-6: the levels of the two motors at the last frame (a start pulls), their gears, the time. */
   private readonly motorBefore: [number, number] = [0, 0];
   private readonly gears = [new GearWatch(), new GearWatch()] as const;
@@ -804,6 +805,14 @@ export class SoundPlayer {
     return this.crackleSample = buffer;
   }
 
+  private clatterBuffer(context: AudioContext) {
+    if (this.clatterSample) return this.clatterSample;
+    const samples = clatterSamples(context.sampleRate);
+    const buffer = context.createBuffer(1, samples.length, context.sampleRate);
+    buffer.getChannelData(0).set(samples);
+    return this.clatterSample = buffer;
+  }
+
   private noiseBuffer(context: AudioContext) {
     if (this.noiseSample) return this.noiseSample;
     const frames = Math.ceil(context.sampleRate / 4);
@@ -936,7 +945,7 @@ export class SoundPlayer {
       filter.frequency.setTargetAtTime(RC.softLow + RC.softSpan * level.level, now, 0.08);
       // SONS-6: spins up quickly, a start pulls harder, winds down (lower and fading) when it stops.
       const rising = level.level >= this.motorBefore[side]!;
-      gain.gain.setTargetAtTime(level.gain * 3.5 * motorStrain(this.motorBefore[side]!, level.level), now, level.gain ? 0.045 : RC.fadeOut);
+      gain.gain.setTargetAtTime(level.gain * 3 * motorStrain(this.motorBefore[side]!, level.level), now, level.gain ? 0.045 : RC.fadeOut);
       source.playbackRate.setTargetAtTime(recordedRate(level.level, level.reverse, boost), now, rising && level.gain ? RC.spinUp : RC.spinDown);
     });
   }
@@ -1015,26 +1024,42 @@ export class SoundPlayer {
     }
     if (!loud && !this.whineVoices) return;
     const voices = this.whineVoices ??= [0, 1].map(side => {
-      const tone = context.createOscillator();
-      // SONS-6b: a soft triangle, the square was too harsh (greg).
-      tone.type = 'triangle';
-      if (tone.detune) tone.detune.value = side ? 6 : -6;
+      // SONS-6c: the gears' whine is noise through a narrow band (as recorded gears sound), not a tone.
+      const tone = context.createBufferSource();
+      tone.buffer = this.noiseBuffer(context);
+      tone.loop = true;
       const filter = context.createBiquadFilter();
       filter.type = 'bandpass';
       filter.Q.value = RC.whineQ;
       const out = context.createGain();
       out.gain.value = 0;
       tone.connect(filter).connect(out).connect(this.master!);
-      tone.start();
-      return { tone, filter, out };
+      tone.start(0, side * 0.11);
+      // SONS-6c: the links of the track clattering, as fast as the track runs.
+      const clatter = context.createBufferSource();
+      clatter.buffer = this.clatterBuffer(context);
+      clatter.loop = true;
+      const clatterFilter = context.createBiquadFilter();
+      clatterFilter.type = 'bandpass';
+      clatterFilter.Q.value = RC.clatterQ;
+      const clatterOut = context.createGain();
+      clatterOut.gain.value = 0;
+      clatter.connect(clatterFilter).connect(clatterOut).connect(this.master!);
+      clatter.start(0, side * 0.37);
+      return { tone, filter, out, clatter, clatterFilter, clatterOut };
     });
     voices.forEach((voice, side) => {
       const level = levels[side]!;
       const whine = whineLevel(level.level, level.reverse, boost);
       const rising = level.gain && level.level >= this.motorBefore[side]!;
       voice.out.gain.setTargetAtTime(whine.gain, now, level.gain ? 0.05 : RC.fadeOut);
-      voice.tone.frequency.setTargetAtTime(whine.pitch, now, rising ? RC.spinUp : RC.spinDown);
-      voice.filter.frequency.setTargetAtTime(whine.centre, now, rising ? RC.spinUp : RC.spinDown);
+      voice.clatterOut.gain.setTargetAtTime(level.gain ? RC.clatterGain * (0.35 + 0.65 * level.level) : 0, now, level.gain ? 0.04 : 0.08);
+      if (level.gain) {
+        voice.clatter.playbackRate.setTargetAtTime(clatterRate(speeds[side]!), now, 0.05);
+        voice.clatterFilter.frequency.setTargetAtTime(RC.clatterLow + RC.clatterSpan * level.level, now, 0.05);
+      }
+      // The narrow band sits on the gears' pitch: it rises with the motor and glides down after.
+      voice.filter.frequency.setTargetAtTime(whine.pitch, now, rising ? RC.spinUp : RC.spinDown);
     });
   }
 
@@ -1147,8 +1172,8 @@ export class SoundPlayer {
     }
     this.recordedMotors = undefined;
     for (const voice of this.whineVoices ?? []) {
-      try { voice.tone.stop(); } catch { /* already stopped */ }
-      for (const node of [voice.tone, voice.filter, voice.out]) node.disconnect();
+      try { voice.tone.stop(); voice.clatter.stop(); } catch { /* already stopped */ }
+      for (const node of [voice.tone, voice.filter, voice.out, voice.clatter, voice.clatterFilter, voice.clatterOut]) node.disconnect();
     }
     this.whineVoices = undefined;
     if (this.servoVoice) {
@@ -1435,6 +1460,7 @@ export class SoundPlayer {
     this.stop();
     this.noiseSample = undefined;
     this.crackleSample = undefined;
+    this.clatterSample = undefined;
     this.muffle?.disconnect();
     this.muffle = undefined;
     for (const echo of this.echoes.values()) for (const node of [echo.delay, echo.feedback, echo.send]) node.disconnect();
