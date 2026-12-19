@@ -973,6 +973,19 @@ export const floorPlanSchema = z.strictObject({
      */
     levels: z.optional(z.array(num(0, 2)).check(z.maxLength(16))),
     /**
+     * Its climbs as continuous slopes (lot CONDUITS-5, docs/117, greg 2026-12-19 « angle adapté aux
+     * demandes de l'auteur »): between two points of different heights the whole side slopes, floor,
+     * walls and roof together (a ramp up to 30 cm a metre, steps up to 60), flat only for a duct's
+     * width around each point. Absent: the climb of PL-14a, a short ramp or stairs in the middle.
+     */
+    incline: z.optional(z.literal(true)),
+    /**
+     * Ends left without their way up (lot CONDUITS-5, greg 2026-12-19 « une rampe que je ne veux pas
+     * par défaut »): a raised mouth gets no ramp nor stairs in the room; R-01 reaches it otherwise
+     * (a platform, a crate) or only leaves by it.
+     */
+    rampless: z.optional(z.tuple([z.boolean(), z.boolean()])),
+    /**
      * Fans that block it (PL-14b), by side (0 for the first): one in the middle of each, across
      * its inside; a signal stops it and swings it against the duct's wall, out of the way.
      */
@@ -1434,6 +1447,13 @@ export const roomDocumentSchema = z.strictObject({
      * props without a mechanism: their world box (`size`) and colliders follow, like with `yaw`.
      */
     tilt: z.optional(z.tuple([z.int().check(z.gte(0), z.lte(3)), z.int().check(z.gte(0), z.lte(3))])),
+    /**
+     * A painted box slanted along X or Z (lot CONDUITS-5, a sloping duct's walls and roof): drawn as
+     * the box `rise` metres lower than `size`, its far end along `axis` raised by `rise` (negative:
+     * lowered). `size` stays the world box that holds it, used for collisions. Only for an entity
+     * with a `surface`, without a mechanism.
+     */
+    shear: z.optional(z.strictObject({ axis: z.enum(['x', 'z']), rise: num(-4, 4) })),
     /**
      * Free turn around Y in degrees, on top of `yaw` (whose quarter turns keep `size` as the box
      * before this angle). Only for props without a mechanism, standing upright, not ramps or
@@ -1928,6 +1948,10 @@ export const roomDocumentSchema = z.strictObject({
     }
     if (room.entities[index]!.angle && (mechanism || room.entities[index]!.tilt || shape === 'ramp' || shape === 'stairs')) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'angle'], message: 'Seul un objet sans mécanisme, debout, qui n’est ni rampe ni escalier, tourne d’un angle libre : les mécanismes tournent par quarts de tour.' });
+    }
+    const shear = room.entities[index]!.shear;
+    if (shear && (mechanism || !room.entities[index]!.surface || Math.abs(shear.rise) > size[1] + 1e-9)) {
+      context.addIssue({ code: 'custom', path: ['entities', index, 'shear'], message: 'Seule une boîte peinte, sans mécanisme, s’incline, et de moins que sa hauteur.' });
     }
     if (room.entities[index]!.tilt && (mechanism || shape === 'ramp' || shape === 'stairs')) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'tilt'], message: 'Seul un objet sans mécanisme (décor, bloc) se couche sur le côté : les mécanismes tournent autour de la verticale.' });
