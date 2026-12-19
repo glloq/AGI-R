@@ -41,6 +41,12 @@ test('inspecteur : même ordre pour chaque sorte d’objet, physique repliée en
   await page.locator('[data-tree-item="robot"] > .scene-tree-row').evaluate((row: HTMLElement) => row.click());
   await expect(page.locator('[data-robot-settings]')).toBeVisible();
   await expect(page.locator('[data-room-wiring]')).toBeHidden();
+  // A crate to push: « Masse, inertie et glissade » unfolds its physical properties (finalisation).
+  await selectEntity(page, 'caisse');
+  await page.locator('[data-push-physics]').click();
+  await expect(page.locator('[data-mesh-config]')).toHaveAttribute('open', '');
+  await expect(page.locator('[data-physics]')).toHaveAttribute('open', '');
+  await expect(page.locator('[data-physics]')).toBeInViewport();
 });
 
 test('inspecteur : volets retenus par sorte d’objet', async ({ page }) => {
@@ -62,4 +68,19 @@ test('inspecteur : volets retenus par sorte d’objet', async ({ page }) => {
   await selectEntity(page, 'plan-wall-1');
   await selectEntity(page, 'accueil-chaise-1');
   await expect(physics).not.toHaveAttribute('open', '');
+});
+
+test('Orchestrer : à droite, seulement ce que fait l’objet et ses liens', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await page.goto('./?page=studio&scene=complexe&edit=1&atelier=construire');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-selection', '');
+  await selectEntity(page, 'bouton-rouge');
+  await page.locator('[data-automate-mode]').click();
+  const right = page.locator('[data-panel="right"]');
+  await expect(right.locator('[data-interactions]')).toBeVisible();
+  await expect(right.locator('[data-links]')).toBeVisible();
+  for (const hidden of ['[data-mesh-config]', '[data-transform]', '[data-reading-group]', '[data-resource-cost]']) await expect(right.locator(hidden)).toBeHidden();
+  // Back in « Construire », everything is there again.
+  await page.locator('[data-atelier-build]').click();
+  await expect(right.locator('[data-mesh-config]')).toBeVisible();
 });

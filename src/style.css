@@ -646,6 +646,8 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .decal-group { display: grid; gap: 6px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,.12); }
 .decal-group:first-of-type { border-top: 0; padding-top: 0; }
 .decal-group[hidden] { display: none; }
+details.decal-group:not([open]) { display: block; }
+details.decal-group > summary.decal-group-title { cursor: pointer; }
 .decal-group-title { margin: 0; font-size: .78rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; opacity: .7; }
 .text-plate { display: flex; align-items: center; gap: 8px; }
 /* Values beside the inspector's sliders (text size, channels, durations): inline, not the floating page output. */
@@ -678,6 +680,14 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 /* Always in sight at the top of the left panel, however far its list scrolls (lot LAB-1). */
 .studio-left-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: -12px -12px 8px; padding: 12px 12px 6px; position: sticky; top: -12px; z-index: 4; background: #141f29; }
 .studio-left-tabs button { flex: 1; padding: 5px; font-size: .82rem; }
+/* SONS-5: four tabs of the Sons atelier on one line (docs/103). */
+.sound-left .studio-left-tabs { flex-wrap: nowrap; gap: 3px; overflow-x: auto; }
+.sound-left .studio-left-tabs button { flex: 1 1 auto; min-width: max-content; padding: 5px 3px; font-size: .74rem; white-space: nowrap; }
+.sound-budget-summary { display: grid; gap: 4px; margin-top: 10px; }
+.sound-budget-row { display: flex; justify-content: space-between; gap: 8px; font-size: .85rem; color: var(--muted); }
+.sound-budget-row strong { color: #d3dfe6; font-weight: 600; }
+.sound-budget-row[data-state="near"] strong { color: #e0a14a; }
+.sound-budget-row[data-state="over"] strong { color: #ff7a6a; }
 .studio-left-tabs button[aria-selected="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
 .scene-tree[hidden], [data-left-catalog][hidden] { display: none; }
 .scene-tree-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
@@ -1413,6 +1423,29 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .robot-mode .capability-tip { text-align: left; }
 
 /*
+ * Floor panel of a lift (lot ESC-3): at the right of the view while R-01 rides an auto lift, in
+ * the phosphor style of the robot's controls. Floors from the top; unreachable ones greyed.
+ */
+.lift-panel {
+  position: absolute; right: 12px; top: 50%; transform: translateY(-50%); z-index: 4;
+  display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 6px; max-width: 12em;
+  background: repeating-linear-gradient(0deg, rgba(125, 255, 106, .05) 0 1px, transparent 1px 3px), rgba(4, 14, 8, .78);
+  box-shadow: inset 0 0 0 1px rgba(125, 255, 106, .22), inset 0 0 12px rgba(0, 0, 0, .6);
+  color: #7dff6a; font: 12px/1.2 ui-monospace, monospace;
+}
+.lift-panel[hidden] { display: none; }
+.lift-panel-title { text-align: center; opacity: .8; }
+.lift-panel button {
+  padding: 4px 8px; border: 0; border-radius: 4px; text-align: left; cursor: pointer;
+  color: inherit; background: rgba(125, 255, 106, .08); box-shadow: inset 0 0 0 1px rgba(125, 255, 106, .3); font: inherit;
+}
+.lift-panel button:hover { background: rgba(125, 255, 106, .18); }
+.lift-panel button[data-state="here"] { color: #ffb347; box-shadow: inset 0 0 0 1px rgba(255, 179, 71, .6); }
+.lift-panel button[data-state="goal"] { background: rgba(255, 179, 71, .22); }
+.lift-panel button[data-lift-fake] { color: #6f7c82; box-shadow: inset 0 0 0 1px rgba(111, 124, 130, .35); background: none; }
+.lift-panel-note { margin: 0; min-height: 1.2em; color: #ff5a4f; }
+
+/*
  * Capability HUD (ADR 0087): a discreet phosphor bar at the upper left, one 30 px glyph per known
  * capability the level offers. Colour = state; a padlock over a module not installed. Static (no animation): it is
  * written on state changes only, and costs nothing between them.
@@ -1661,7 +1694,7 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .eyes-boot { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
 .eyes-boot-lid { position: absolute; left: 0; right: 0; top: 0; height: 50.5%; background: #000; }
 .eyes-boot-lid + .eyes-boot-lid { top: auto; bottom: 0; }
-[data-robot-booting] :is(.robot-aim, .photo-frame, .player-corner > *, .robot-head, .robot-view-controls, .photo-slots, .key-hints, .robot-modes, .capability-hud, .capability-hud > *, .announcement, .zia-notify, .zia-bubbles, [data-status], .interact-button, .jump-charge):not([data-boot-shown]) { visibility: hidden !important; }
+[data-robot-booting] :is(.robot-aim, .photo-frame, .player-corner > *, .robot-head, .robot-view-controls, .photo-slots, .key-hints, .robot-modes, .lift-panel, .capability-hud, .capability-hud > *, .announcement, .zia-notify, .zia-bubbles, [data-status], .interact-button, .jump-charge):not([data-boot-shown]) { visibility: hidden !important; }
 [data-robot-booting] [data-boot-shown] { visibility: visible; }
 /* Tabs over a wall, floor or ceiling (q. 891): the aimed face, or the whole room. */
 .surface-tabs { display: flex; gap: 4px; }

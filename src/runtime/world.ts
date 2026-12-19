@@ -85,6 +85,14 @@ export interface TerminalApproach {
   reason?: string;
   still: number;
 }
+/** Floor panel of a lift the robot rides (lot ESC-3). */
+export interface LiftPanel {
+  readonly entity: string;
+  readonly floors: readonly { readonly label: string; readonly here: boolean; readonly goal: boolean }[];
+  /** Floors of the decor the lift never reaches (a bigger complex than the level). */
+  readonly fake: readonly string[];
+}
+
 export type TerminalResult = { readonly ok: true } | { readonly ok: false; readonly reason: string };
 import { RobotProjector, type PhotoContent } from './robot-projector';
 import { contentLuminance } from './optics/photo-content';
@@ -1391,6 +1399,13 @@ export class World {
       }
       return done;
     }
+    if (action.type === 'call-lift') {
+      // Only from the cabin: the panel is inside the lift the robot rides.
+      const entity = this.ridden();
+      if (!entity || entity.id !== action.entity) return false;
+      const point = this.elevators.points(entity)[action.stop];
+      return point !== undefined && this.elevators.call(entity.id, point) && this.changed(true);
+    }
     if (action.type === 'set-step') return this.operated(action.entity, this.setStep(action.entity, action.index));
     if (action.type === 'enter-number') {
       const done = this.operated(action.entity, this.enterNumber(action.entity, action.value));
@@ -2023,16 +2038,51 @@ export class World {
    * below a step). A platform never moves into the robot or a solid, and a ride that would push
    * the robot into the ceiling is refused.
    */
-  private moveElevators(seconds: number) {
-    const footprint = (entity: Entity) => {
-      const [cx, cy, cz] = this.position(entity);
-      return {
-        over: Math.abs(this.player[0] - cx) < entity.size[0] / 2 + robotDimensions.radius &&
-          Math.abs(this.player[2] - cz) < entity.size[2] / 2 + robotDimensions.radius,
-        top: cy + entity.size[1] / 2,
-        bottom: cy - entity.size[1] / 2,
-      };
+  /** The robot over a lift's platform, and the platform's top and bottom heights. */
+  private liftFootprint(entity: Entity) {
+    const [cx, cy, cz] = this.position(entity);
+    return {
+      over: Math.abs(this.player[0] - cx) < entity.size[0] / 2 + robotDimensions.radius &&
+        Math.abs(this.player[2] - cz) < entity.size[2] / 2 + robotDimensions.radius,
+      top: cy + entity.size[1] / 2,
+      bottom: cy - entity.size[1] / 2,
     };
+  }
+
+  /** The auto lift with floors that the robot stands on (lot ESC-3), or undefined. */
+  private ridden() {
+    return this.room.entities.find(entity => {
+      const config = entity.mechanism?.type === 'elevator' ? entity.mechanism : undefined;
+      if (!config || config.mode !== 'auto' || this.elevators.points(entity).length < 2) return false;
+      const { over, top } = this.liftFootprint(entity);
+      return over && Math.abs(this.player[1] - top) < 0.02;
+    });
+  }
+
+  /**
+   * The floor panel shown while the robot rides an auto lift (lot ESC-3): one button per stop, in
+   * order from the bottom, the floors of the decor that it never reaches greyed after them.
+   */
+  get liftPanel(): LiftPanel | undefined {
+    const entity = this.ridden();
+    if (entity?.mechanism?.type !== 'elevator') return undefined;
+    const points = this.elevators.points(entity);
+    const state = this.elevators.state[entity.id];
+    const offset = this.elevators.offset(entity) ?? 0;
+    const labels = entity.mechanism.labels ?? [];
+    return {
+      entity: entity.id,
+      floors: points.map((point, index) => ({
+        label: labels[index] ?? (index === 0 ? 'Bas' : index === points.length - 1 ? 'Haut' : `Arrêt ${index}`),
+        here: Math.abs(point - offset) < 0.02,
+        goal: state?.goal !== undefined && Math.abs(state.goal - point) < 1e-6,
+      })),
+      fake: [...(entity.mechanism.fake ?? [])],
+    };
+  }
+
+  private moveElevators(seconds: number) {
+    const footprint = (entity: Entity) => this.liftFootprint(entity);
     const carried = new Map<string, Entity[]>();
     let shifted = false;
     const moved = this.elevators.advance(seconds, {

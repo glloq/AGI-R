@@ -64,10 +64,25 @@ export function withStoreyLifts(plan: FloorPlan, entities: Entity[]): Entity[] {
     all.push({
       id: `plan-lift-${lift.id}`, label: `Ascenseur · ${lift.id}`, structure: 'floor', solid: true, ...LOOK,
       position: [lift.x, round(bottom + LIFT_DECK / 2), lift.z], size: [lift.width, LIFT_DECK, lift.depth],
-      mechanism: { type: 'elevator', mode: lift.mode ?? 'cycle', travel: round(top - bottom), speed: 0.5, dwell: lift.dwell ?? 3 },
+      mechanism: { type: 'elevator', mode: lift.mode ?? 'cycle', travel: round(top - bottom), speed: 0.5, dwell: lift.dwell ?? 3, ...liftStops(plan, lift, rect, bottom) },
     } as Entity);
   }
   return all;
+}
+
+/** The storeys a lift stops at between its ends (lot ESC-3): those chosen, else every one on its way. */
+export function servedStoreys(lift: PlanLift): number[] {
+  const from = liftFrom(lift);
+  const between = Array.from({ length: Math.max(0, lift.storey - from - 1) }, (_, index) => from + 1 + index);
+  return lift.stops ? between.filter(storey => lift.stops!.includes(storey)) : between;
+}
+
+/** Its stops as heights over its bottom, and the floors of its panel out of reach. */
+function liftStops(plan: FloorPlan, lift: PlanLift, rect: Rect, bottom: number) {
+  const served = servedStoreys(lift);
+  const stops = served.map(storey => round(storeyElevation(plan, storey) + (roomHolding(plan, storey, rect)?.raise ?? 0) - bottom));
+  const labels = [liftFrom(lift), ...served, lift.storey].map(storey => storeyLabel(plan, storey).slice(0, 40));
+  return { ...(stops.length ? { stops } : {}), ...(lift.fake?.length ? { fake: lift.fake } : {}), labels };
 }
 
 /**

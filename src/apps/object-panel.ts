@@ -1595,7 +1595,25 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       // v39 (ADR 0086): one press of E, 2 to 10 cm; 5 cm (the default) is not written.
       rangeField('Pas de E', PUSH_STEP_RANGE[0] * 100, PUSH_STEP_RANGE[1] * 100, 1, Math.round(PushBlocks.step(entity) * 100), value => `${value} cm`,
         centimetres => withMechanism<typeof mechanism>(entity, { step: centimetres / 100 === PUSH_STEP ? undefined : centimetres / 100 })),
-      el('p', { className: 'hint' }, `Le robot le pousse en roulant contre lui (au plus ${PUSH_SPEED} m/s) ; E le pousse d’un pas. Il tombe des rebords, emporte ce qui est posé dessus et pèse sur les plaques de poids.`));
+      el('p', { className: 'hint' }, `Le robot le pousse en roulant contre lui (au plus ${PUSH_SPEED} m/s) ; E le pousse d’un pas. Il tombe des rebords, emporte ce qui est posé dessus et pèse sur les plaques de poids.`),
+      pushPhysicsLink());
+  }
+  /**
+   * The rest of how the block moves (mass, resistance, inertia, slide on ramps) is set in
+   * « Physique et collisions » (folded by default): one button unfolds it and brings it into view,
+   * so the block is set from one place (finalisation, docs/103).
+   */
+  function pushPhysicsLink() {
+    const link = el('button', { type: 'button', className: 'push-physics-link', title: 'Ouvre « Physique et collisions › Propriétés physiques » : masse, résistance, inertie, glissade sur les rampes' }, 'Masse, inertie et glissade ›');
+    link.onclick = () => {
+      const form = link.closest('form') ?? document;
+      const config = form.querySelector<HTMLDetailsElement>('[data-mesh-config]');
+      const physics = form.querySelector<HTMLDetailsElement>('[data-physics]');
+      if (config) config.open = true;
+      if (physics) { physics.open = true; physics.scrollIntoView({ block: 'nearest' }); }
+    };
+    link.dataset.pushPhysics = '';
+    return link;
   }
   function weightPlateSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'weight-plate' }>) {
     return el('section', {}, el('h3', {}, 'Plaque de poids'),

@@ -217,6 +217,9 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
     pickers[0]!.setPicture(id, canvas.toDataURL('image/png'));
   }
 
+  /** The display whose « Support et pose » fold was last set (the author's toggle is kept until another is chosen). */
+  let supportFor: string | undefined;
+
   function fillMaterials(selected: string, allowNone: string) {
     material.replaceChildren(new Option(allowNone, ''));
     for (const [id, info] of Object.entries(surfaceMaterials)) material.add(new Option(info.label, id));
@@ -496,6 +499,12 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
         versoArtwork.value = mechanism.verso?.artwork ?? mechanism.artwork ?? 'landscape';
         light.value = mechanism.light ?? light.options[0]?.value ?? '';
         clue.checked = mechanism.clue;
+        // INSPECTEUR-3b: « Support et pose » waits folded for a display glued to its surface; it
+        // opens by itself on a display that has a support or a back, once per display chosen.
+        if (supportFor !== next!.id) {
+          supportFor = next!.id;
+          root.querySelector<HTMLDetailsElement>('[data-decal-group="support"]')!.open = Boolean(mechanism.support || mechanism.verso);
+        }
       }
       syncDecal();
     },

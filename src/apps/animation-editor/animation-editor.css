@@ -271,3 +271,7 @@ select.is-forced { border-color: #ff9f43; color: #ff9f43; }
 .anim-joints { display: grid; gap: 4px; margin-top: 4px; }
 .anim-joint input[type='range'] { width: 100%; min-width: 0; }
 .anim-joint-value { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+/* ANIMER-1: what the selection cannot animate, folded at the bottom; the clip's rarer settings folded too. */
+.anim-off, .anim-more { margin-top: 6px; }
+.anim-off > summary, .anim-more > summary { cursor: pointer; color: var(--muted); font-size: 0.85em; }
+.anim-off-list, .anim-more[open] { display: grid; gap: 4px; }
