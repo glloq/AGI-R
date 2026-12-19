@@ -88,3 +88,11 @@ Sur huit phrases non utilisées au réglage, jouées par cinq voix à ×1, l’�
 entre les 10e et 90e centiles de niveau des voyelles passe de 11,6 à 6,7 dB, sans prétendre
 mesurer la sonie perçue ni aplatir l’accentuation. Refaire le contrôle avec
 `node tools/compoui/archives-voix/zia-marc/audit-levels.mjs`.
+
+**Voix électronique** : option réversible, propre au préréglage sélectionné. La plage
+naturelle conserve son plafond de 305 Hz (même si le curseur montrait ×5). L'option
+électronique passe à une loi de hauteur directe, jusqu'à environ 900 Hz, et affiche la
+fondamentale nominale. À ×5, le préréglage ZIA vise 765 Hz sans modifier le débit.
+**Couleur synthé** mélange des harmoniques synchrones uniquement à l’excitation voisée.
+Ni bitcrush, ni bruit additionnel, ni nouveau traitement temps réel. Les extrêmes sont
+des effets de personnage : la compréhension doit s’évaluer à l’écoute.

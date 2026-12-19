@@ -56,7 +56,10 @@ function metropolitanTokens(tokens){return tokens.map(metropolitanPhone);}
 function frenchTarget(p){
  return (metropolitanTargets[p]??resonances[p]??natSon[p]??[380,1340,2460]);
 }
-function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit=false,marc=false,zia=null,cleanR=false,lessRadio=false,softSibilants=false,softAir=false,flow=false,bed=0,levels=null){
+function naturalBasePitch(f,variant,electronic){
+ return Math.max(64,Math.min(electronic?.enabled?900:305,153*(electronic?.enabled?f:Math.pow(f,.68))*(variant?.period??1)));
+}
+function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit=false,marc=false,zia=null,cleanR=false,lessRadio=false,softSibilants=false,softAir=false,flow=false,bed=0,levels=null,electronic=null){
  if(fr)tokens=metropolitanTokens(tokens);
  const items=v2?spokenPlan(tokens,settings,v4,flow):natPlan(tokens,settings);
  const total=items.reduce((n,x)=>n+x.count,0);
@@ -79,7 +82,8 @@ function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit
   b.y2=b.y1;b.y1=y;return y;
  }
  function tune(k,hz){const b=banks[k];b.a=2*b.r*Math.cos(hz*2*Math.PI/ZZFX_RATE);}
- const baseF=Math.max(64,Math.min(305,153*Math.pow(settings.f,.68)*(zia?.period??1)));
+ const baseF=naturalBasePitch(settings.f,zia,electronic);
+ const digital=electronic?.enabled?Math.max(0,Math.min(1,electronic.mix??0)):0;
  const colour=Math.max(.82,Math.min(1.16,Math.pow(settings.profiles.tone*settings.tone,.36)));
  for(const it of items){
   if(it.silence){off+=it.count;elapsed=0;voiced=0;noiseGain=0;dc=0;noiseLow=0;voicePrev=0;
@@ -132,6 +136,7 @@ function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit
     }
     const onset=.015*Math.sin(2*Math.PI*5.7*phraseT)+.005*Math.sin(2*Math.PI*13.4*phraseT);
     pitch=baseF*(1+(v2?speakingContour:contour)*pitchAmp+onset*(v2?.48:1));
+    if(electronic?.enabled)pitch=Math.min(900,pitch);
     f1=target[0]+enter*((lead?.[0]??target[0]*.78)-target[0])+leave*((trail?.[0]??target[0]*.85)-target[0]);
     f2=target[1]+enter*((lead?.[1]??transposeHint(pre)??target[1])-target[1])+leave*((trail?.[1]??transposeHint(post)??target[1])-target[1]);
     f3=target[2]+enter*((lead?.[2]??target[2])-target[2])+leave*((trail?.[2]??target[2])-target[2]);
@@ -143,7 +148,14 @@ function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit
     if(v2)tune(5,p==='m'?1070:p==='n'?1460:820);
    }
    phase+=pitch/ZZFX_RATE;phase-=Math.floor(phase);
-   const g=zia?ziaPulse(phase,zia):phase<.43?.5*(1-Math.cos(Math.PI*phase/.43)):phase<.68?Math.cos((phase-.43)/.25*Math.PI/2):0;
+   let g=zia?ziaPulse(phase,zia):phase<.43?.5*(1-Math.cos(Math.PI*phase/.43)):phase<.68?Math.cos((phase-.43)/.25*Math.PI/2):0;
+   if(digital){
+    // Phase-locked harmonics add a clean electronic colour, with no noise layer,
+    // quantization or formant shift. The lowest harmonic remains the fundamental.
+    const theta=phase*2*Math.PI;
+    const edge=.5+.32*Math.sin(theta)+.12*Math.sin(2*theta+.2)+.055*Math.sin(3*theta);
+    g=natMix(g,edge,.43*digital);
+   }
    dc+=.018*(g-dc);
    // Closure first, then a short burst. Fricatives cross into the following vowel.
    const closure=v4?(p==='p'||p==='b'?.61:p==='k'||p==='g'?.55:.59):v2?(p==='p'||p==='b'?.65:p==='k'||p==='g'?.57:.62):.61;

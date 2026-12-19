@@ -43,7 +43,10 @@ main{max-width:1020px;padding-top:12px;padding-bottom:8px}h1{font-size:clamp(1.3
 <section class="box" aria-label="Réglages de la voix">
 <div class="axes">
 <div class="axis"><label for="speed">Débit</label><input id="speed" type="range" min="50" max="1000" step="5" value="380"><output id="rate" for="speed">×3,8</output></div>
-<div class="row chips" aria-label="Débits rapides"><button id="sharedRate" type="button" aria-pressed="false" title="Fixe le débit à ×1 pour tous les personnages, sans écraser leurs réglages">Comparer à ×1</button><button data-speed="100" type="button" aria-pressed="false">×1</button><button data-speed="250" type="button" aria-pressed="false">×2,5</button><button data-speed="400" type="button" aria-pressed="false">×4</button><button data-speed="600" type="button" aria-pressed="false">×6</button><button data-speed="1000" type="button" aria-pressed="false">×10</button></div>
+<div class="row chips" aria-label="Hauteur électronique">
+<label title="Étend la fondamentale jusqu’à environ 900 Hz sans accélérer la lecture"><input id="electronic" type="checkbox"> Voix électronique</label>
+<label title="Ajoute une couleur de synthé sans bruit supplémentaire">Couleur synthé <input id="electronicMix" type="range" min="0" max="100" step="5" value="35" disabled></label>
+</div><div class="row chips" aria-label="Débits rapides"><button id="sharedRate" type="button" aria-pressed="false" title="Fixe le débit à ×1 pour tous les personnages, sans écraser leurs réglages">Comparer à ×1</button><button data-speed="100" type="button" aria-pressed="false">×1</button><button data-speed="250" type="button" aria-pressed="false">×2,5</button><button data-speed="400" type="button" aria-pressed="false">×4</button><button data-speed="600" type="button" aria-pressed="false">×6</button><button data-speed="1000" type="button" aria-pressed="false">×10</button></div>
 <div class="axis"><label for="pitch">Hauteur</label><input id="pitch" type="range" min="-100" max="100" step="1" value="0"><output id="pitchValue" for="pitch">×1</output></div>
 </div>
 <small class="empty-hint" id="amplitudeNote"></small>
