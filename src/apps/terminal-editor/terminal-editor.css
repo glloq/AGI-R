@@ -351,7 +351,7 @@
 /* greg 2026-12-18: the toolbar over the graph, to make a dialogue and its nodes in one click. */
 .dlg-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 3px 4px; margin-bottom: 4px; border: 1px solid #263844; border-radius: 0 6px 6px 6px; background: #0c151b; }
 .dlg-tool-group { display: flex; gap: 2px; }
-.dlg-tool-group select { width: auto; max-width: 8em; padding: 2px 4px; height: 26px; }
+.dlg-toolbar select, .dlg-tool-group select { width: auto; max-width: 8em; padding: 2px 4px; height: 26px; }
 .dlg-toolbar button { display: inline-flex; align-items: center; gap: 3px; height: 26px; padding: 0 6px; }
 .dlg-toolbar .dlg-tool-main { font-weight: 600; border-color: var(--accent); }
 .dlg-tool-icon { font-size: 14px; line-height: 1; }
@@ -368,6 +368,11 @@
 .dlg-tab[aria-selected="true"] { background: #172833; border-color: var(--accent); }
 .dlg-tab button { background: none; border: 0; padding: 3px 7px; color: inherit; }
 .dlg-node.is-start rect:first-child { stroke: var(--accent); }
+/* docs/108 § 4: the band of the kind of message, the head of who speaks, the arrows that join. */
+.dlg-node .dlg-head rect { stroke-width: 1.2; }
+.term-node-title.dlg-band-title { fill: #0b141a; font-weight: 700; }
+.dlg-joined { fill: #0b141a; font-size: 11px; font-weight: 700; }
+.dlg-node.is-selected .dlg-band { filter: brightness(1.2); }
 .dlg-port { fill: #0a1218; stroke: #7fb8a0; stroke-width: 1.5; }
 .dlg-port.is-out { cursor: crosshair; }
 .dlg-port.is-linked { fill: #7fb8a0; }
@@ -386,3 +391,47 @@
 .dlg-test-log .dlg-test-send, .dlg-test-log .dlg-test-end, .dlg-test-log .dlg-test-mood { background: none; color: #9fb6c0; font-size: 12px; }
 .dlg-test-answers { display: flex; flex-wrap: wrap; gap: 4px; }
 .dlg-test-answers input { flex: 1; }
+
+/* Lot ZIA-NOEUDS-4: « Ce que voit le joueur », a small player's view drawn like the game's (apps/zia). */
+.dlg-pv { margin: 0 0 8px; display: grid; gap: 4px; }
+.dlg-pv figcaption { font-size: 12px; color: #9fb6c0; letter-spacing: .04em; }
+.dlg-pv .term-hint { margin: 0; }
+.dlg-pv-screen { --ai-ink: #a6ff3a; position: relative; aspect-ratio: 16 / 10; min-height: 150px; border-radius: 8px; overflow: hidden;
+  background: linear-gradient(180deg, #1d2a31 0%, #2a3a40 55%, #3a4a46 56%, #26332f 100%); border: 1px solid #263844;
+  color: #eaf5ec; font: 12px/1.3 system-ui, sans-serif; }
+.dlg-pv-name { display: block; font-size: 10px; letter-spacing: .08em; color: var(--ai-ink); }
+.dlg-pv-text { margin: 1px 0 0; white-space: pre-line; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; }
+.dlg-pv-text[data-symbol]::before { content: attr(data-symbol); margin-right: 5px; font-size: 1.6em; line-height: 1; vertical-align: -.2em; color: #7dffb0; }
+.dlg-pv-avatar { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border: 2px solid var(--ai-ink); border-radius: 50%; overflow: hidden; background: #041a0b; }
+.dlg-pv-avatar canvas { width: 26px; height: 26px; display: block; border-radius: 50%; }
+.dlg-pv-picture { display: block; margin-top: 4px; padding: 6px; border-radius: 6px; border: 1px dashed var(--ai-ink); font-size: 10px; opacity: .8; text-align: center; }
+.dlg-pv-notify { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); width: 78%; display: flex; gap: 6px; align-items: center;
+  padding: 5px 7px; border-radius: 12px; background: rgba(12, 20, 16, .94); border: 1px solid var(--ai-ink); }
+.dlg-pv-phone { position: absolute; right: 8px; top: 6px; bottom: 6px; width: 54%; display: flex; flex-direction: column; border-radius: 14px;
+  border: 4px solid #1b1f1e; background: #0d1512; overflow: hidden; }
+.dlg-pv-phone-head { display: flex; gap: 6px; align-items: center; padding: 5px 6px; background: #17251d; }
+.dlg-pv-phone-head small { display: block; font-size: 9px; opacity: .75; }
+.dlg-pv-phone-list { flex: 1; display: flex; flex-direction: column; gap: 4px; padding: 6px; overflow: hidden; }
+.dlg-pv-message { align-self: flex-start; max-width: 92%; padding: 4px 7px; border-radius: 3px 10px 10px 10px;
+  background: color-mix(in srgb, var(--ai-ink) 16%, transparent); }
+.dlg-pv-choices { align-self: flex-end; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 3px; }
+.dlg-pv-choice { padding: 2px 7px; border: 1px solid #2f8cff; border-radius: 10px; color: #cfe3ff; font-size: 10px; }
+.dlg-pv-type { margin: 0 6px 6px; padding: 3px 7px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--ai-ink) 40%, transparent); opacity: .7; font-size: 10px; }
+.dlg-pv-speaker { position: absolute; left: 22%; bottom: 22%; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+  background: #11181c; color: #6b7c86; font-size: 16px; }
+.dlg-pv-bubble { position: absolute; left: 14%; bottom: calc(22% + 32px); max-width: 60%; padding: 5px 8px; border-radius: 10px;
+  background: rgba(10, 18, 14, .82); border: 1px solid var(--ai-ink); }
+.dlg-pv-bubble::after { content: ""; position: absolute; left: 22px; bottom: -6px; width: 9px; height: 9px; background: inherit; border: inherit; border-width: 0 1px 1px 0; transform: rotate(45deg); }
+.dlg-test-screen:empty { display: none; }
+
+/* Lot ZIA-NOEUDS-6: « Quand le joueur écrit » in nodes, above the cards of the keywords. */
+.kw-map { flex: none; max-height: 340px; overflow: auto; margin: 6px 0 10px; padding: 4px; border: 1px solid #263844; border-radius: 8px; background: #0b151b; }
+.kw-map svg { display: block; margin: 0 auto 0 0; max-width: 100%; height: auto; }
+.kw-map-node { cursor: pointer; }
+.kw-map-node rect:nth-of-type(1) { fill: #13232c; stroke: #2c4351; }
+.kw-map-node:hover rect:nth-of-type(1) { stroke: #9fb6c0; }
+.kw-map-node text { fill: #d9e6ec; font: 9px system-ui, sans-serif; }
+.kw-map-node .kw-map-title { fill: #9fb6c0; font-weight: 600; }
+.kw-map-edges path { fill: none; stroke: #4f6a78; stroke-width: 1.3; }
+.kw-map-edges .kw-map-after { stroke-dasharray: 4 3; stroke: #a77ee0; }
+.zia-keyword.is-picked, .is-picked { outline: 2px solid #a77ee0; outline-offset: 2px; }

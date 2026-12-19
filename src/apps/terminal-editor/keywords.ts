@@ -7,6 +7,7 @@ import {
 } from '../../content/zia-keywords';
 import { uniqueId } from '../../content/terminal-nodes';
 import { button, choice, field, h, input, lines } from './dom';
+import { renderKeywordMap } from './keyword-map';
 import { AFFECTION_CHOICES, omit, type ExchangesHost } from './exchanges';
 
 /**
@@ -217,9 +218,18 @@ export function renderKeywords(host: ExchangesHost, panel: HTMLElement, settings
   fallback.dataset.ziaKeywordFallback = '';
   const list = h('ol', { className: 'zia-keywords' }, ...rows);
   list.dataset.ziaKeywords = '';
-  panel.append(h('div', { className: 'zia-thread-head' }, h('h3', { textContent: 'Mots-clés : ce que ZIA répond au joueur' }),
+  panel.append(h('div', { className: 'zia-thread-head' }, h('h3', { textContent: 'Quand le joueur écrit : ce que ZIA répond' }),
     h('p', { className: 'term-hint', textContent: 'Quand le réseau est bon, le joueur écrit à ZIA sur le téléphone. Le mot-clé le plus précis répond : une suite de la réponse d’avant (« juste après »), un code exact, puis tous les mots ou une suite de mots, puis un seul mot ou une famille. À précision égale, le premier de la liste. Accents, majuscules et pluriels sont ignorés ; « mot* » veut dire « commence par » ; {fois}, {joueur} et {affection} changent dans ses réponses. ⧉ crée une variante sous condition (affection, humeur, répétition).' })),
   h('div', { className: 'zia-add-bar' }, common, add, addFamily, addSequence, addCode),
+  // Lot ZIA-NOEUDS-6: the same keywords in nodes; a click shows the card that sets it.
+  renderKeywordMap(current, families, id => {
+    const target = id ? list.querySelector<HTMLElement>(`[data-zia-keyword="${CSS.escape(id)}"]`) : fallback;
+    if (!target) return;
+    list.querySelectorAll('.is-picked').forEach(item => item.classList.remove('is-picked'));
+    target.classList.add('is-picked');
+    target.scrollIntoView({ block: 'nearest' });
+    (id ? target.querySelector<HTMLElement>('[data-zia-keyword-words], select') : target)?.focus({ preventScroll: true });
+  }),
   list, current.entries.length ? '' : h('p', { className: 'term-hint', textContent: 'Aucun mot-clé : le téléphone ne propose pas d’écrire.' }),
   field('Quand rien ne correspond, ZIA dit', fallback),
   renderFamilies(current, save));

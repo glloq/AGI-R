@@ -98,12 +98,13 @@ Les programmes du terminal (`room.terminals` : accueil, fils, blocs, commandes, 
 | Lot | Contenu | État |
 |---|---|---|
 | ZIA-NOEUDS-1 | Noms ZIA, Rouge, Bleu, Gris, Roux partout (Lab, jeu, Complexe, répliques sans chats) | fait |
-| ZIA-NOEUDS-2 | Volet gauche par IA : sections ZIA réorganisées, partie terminal retirée | à faire |
-| ZIA-NOEUDS-3 | Nœuds lisibles : couleur par type, tête de l'IA, nombre de flèches entrantes, « Relier au nœud… » | à faire |
-| ZIA-NOEUDS-4 | Aperçu de la fenêtre du joueur dans l'inspecteur (téléphone, notification, haut-parleur) | à faire |
-| ZIA-NOEUDS-5 | Fenêtre du haut-parleur dans le monde : près du HP, tournée vers le joueur | à faire |
-| ZIA-NOEUDS-6 | « Quand le joueur écrit » en nœuds (mots-clés convertis) | à faire |
-| ZIA-NOEUDS-7 | Modèles de conversations ; Échanges convertis puis section retirée | à faire |
-| ZIA-NOEUDS-8 | Écran d'une IA face au robot : saluer à l'approche | à faire |
+| ZIA-NOEUDS-2 | Volet gauche par IA : sections ZIA réorganisées, partie terminal retirée | fait (terminal retiré ; réplique type dans Message) |
+| ZIA-NOEUDS-3 | Nœuds lisibles : couleur par type, tête de l'IA, nombre de flèches entrantes, « Relier au nœud… » | fait |
+| ZIA-NOEUDS-4 | Aperçu de la fenêtre du joueur dans l'inspecteur (téléphone, notification, haut-parleur) | fait |
+| ZIA-NOEUDS-5 | Fenêtre du haut-parleur dans le monde : près du HP, tournée vers le joueur | fait |
+| ZIA-NOEUDS-6 | « Quand le joueur écrit » en nœuds (mots-clés convertis) | fait (vue en nœuds des mots-clés) |
+| ZIA-NOEUDS-7 | Modèles de conversations ; Échanges convertis puis section retirée | fait (modèles de conversations) |
+| ZIA-NOEUDS-8 | Écran d'une IA face au robot : saluer à l'approche | fait |
+| ZIA-NOEUDS-9 | « Plan lumineux » dimensionnable dans les Écrans ; mur d'écrans et tableau des scores retirés de la liste des IA (greg, 2026-12-19) | fait |
 
 Chaque lot fusionne sur main dès que ses tests sont verts (règle de greg), avec son compte rendu dans docs/status/ et Complexe adaptée.

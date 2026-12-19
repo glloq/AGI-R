@@ -215,3 +215,33 @@ export function replaceNode(dialogue: Dialogue, id: string, node: DialogueNode):
   if (node.id !== id) for (const other of next.nodes) for (const out of nodeOuts(other)) if (out.next === id) next = linkOut(next, other.id, out.key, node.id);
   return next;
 }
+
+/**
+ * The family of a node, by what kind of message it is (docs/108 § 4, greg 2026-12-18: one colour per
+ * type of message): plain text, a question with answers, a written answer or a message sent to the
+ * level's logic, an image; everything else steers the conversation.
+ */
+export type NodeFamily = 'text' | 'question' | 'written' | 'image' | 'control';
+export const NODE_FAMILIES: Readonly<Record<NodeFamily, { readonly label: string; readonly colour: string }>> = {
+  text: { label: 'Texte', colour: '#5fb3e8' },
+  question: { label: 'Question / réponses', colour: '#e3a63b' },
+  written: { label: 'Réponse écrite / déclenchement', colour: '#a77ee0' },
+  image: { label: 'Image', colour: '#e07ab3' },
+  control: { label: 'Suite de la conversation', colour: '#6b7c86' },
+};
+export function nodeFamily(node: DialogueNode): NodeFamily {
+  switch (node.kind) {
+    case 'say': return node.image ? 'image' : 'text';
+    case 'choice': return 'question';
+    case 'typed': return 'written';
+    case 'end': return node.send ? 'written' : 'control';
+    default: return 'control';
+  }
+}
+
+/** How many arrows reach each node: two answers that join the same follow-up show it (docs/108 § 4). */
+export function incomingCounts(dialogue: Dialogue): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const node of dialogue.nodes) for (const out of nodeOuts(node)) if (out.next) counts.set(out.next, (counts.get(out.next) ?? 0) + 1);
+  return counts;
+}

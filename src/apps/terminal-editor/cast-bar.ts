@@ -1,4 +1,5 @@
 import { aiCast, aiCastIds, castOf, type AiCastId } from '../../content/ai-cast';
+import type { FaceId } from '../../content/console-faces';
 import type { Entity, Room } from '../../content/room';
 import { isZiaScreenModel, screenColours } from '../../content/zia-screens';
 import { h } from './dom';
@@ -35,15 +36,15 @@ const loadPainters = () => painters ??= Promise.all([
 /** The screens of the level that may show an AI: ZIA's own (`zia`) or a screen of the kit that could. */
 export const castScreens = (room: Room | undefined) => (room?.entities ?? []).filter(entity => entity.zia !== undefined);
 
-/** Paints the face of `who` at rest on `canvas`, as the screens of the game draw it. */
-export function paintCastFace(canvas: HTMLCanvasElement, who: AiCastId) {
-  void loadPainters().then(({ cast, motion, paint, marks }) => {
+/** Paints the face of `who` on `canvas` (at rest, or the expression `look`), as the screens of the game draw it. */
+export function paintCastFace(canvas: HTMLCanvasElement, who: AiCastId, look: FaceId = 'neutral') {
+  return loadPainters().then(({ cast, motion, paint, marks }) => {
     const member = aiCast[who];
     const colours = { ink: member.ink, background: member.background };
     const face = new motion.FaceMotion();
-    face.show('neutral', 0);
+    face.show(look, 0);
     const frame = face.frame(1);
-    paint.paintConsoleScreen(canvas, { mode: 'face', face: 'neutral' }, true, who === 'zia'
+    paint.paintConsoleScreen(canvas, { mode: 'face', face: look }, true, who === 'zia'
       ? (g, cx, cy, size, ink) => motion.paintFaceFrame(g, frame, cx, cy, size, ink, marks)
       : (g, cx, cy, size, ink) => cast.paintCastFrame(g, who, frame, cx, cy, size, ink, colours.background, marks), colours);
   });
@@ -78,7 +79,7 @@ export function mountCastBar(host: CastBarHost) {
     button.onclick = () => choose(id);
     buttons.set(id, { button, count });
     cards.append(button);
-    paintCastFace(canvas, id);
+    void paintCastFace(canvas, id);
   }
 
   function choose(id: AiCastId) {
