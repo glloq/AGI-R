@@ -80,12 +80,12 @@ test('Réglages niveau : onglets au clavier, chargement et Browser Protocol édi
   const viewport = page.viewportSize()!;
   expect(box.width * box.height).toBeGreaterThanOrEqual(0.75 * viewport.width * viewport.height * 0.9);
   // Tabs with the arrow keys.
-  const general = dialog.getByRole('tab', { name: 'Général' });
+  const general = dialog.locator(hooks.levelTab.general);
   await general.click();
   await general.press('ArrowRight');
-  await expect(dialog.getByRole('tab', { name: 'Ambiance' })).toHaveAttribute('aria-selected', 'true');
-  await dialog.getByRole('tab', { name: 'Ambiance' }).press('End');
-  await expect(dialog.getByRole('tab', { name: /^Vérification/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(dialog.locator(hooks.levelTab.ambiance)).toHaveAttribute('aria-selected', 'true');
+  await dialog.locator(hooks.levelTab.ambiance).press('End');
+  await expect(dialog.locator(hooks.levelTab.verification)).toHaveAttribute('aria-selected', 'true');
   await expect(dialog.locator('.level-count')).toHaveText('✓ Aucun problème détecté');
   // Title of the level.
   await general.click();
@@ -93,7 +93,7 @@ test('Réglages niveau : onglets au clavier, chargement et Browser Protocol édi
   await dialog.getByLabel('Titre du niveau').press('Tab');
   await expect(dialog.getByRole('heading', { level: 2 })).toHaveText('Réglages du niveau — « Relais B2 »');
   // Loading screen: two messages, preview in the same order as the boot card.
-  await dialog.getByRole('tab', { name: 'Chargement' }).click();
+  await dialog.locator(hooks.levelTab.chargement).click();
   await dialog.getByLabel(/^Étiquette/).fill('SECTEUR B2');
   await dialog.getByLabel(/^Étiquette/).press('Tab');
   await dialog.getByLabel(/^Messages/).fill('Premier message du niveau.\nSecond message du niveau.');
@@ -150,7 +150,7 @@ test('Réglages niveau, Chargement : couleurs et animation de la boule du Neural
   await page.locator(hooks.editer).click();
   await page.locator(hooks.open.reglagesNiveau).click();
   const dialog = page.locator(hooks.dialog.reglagesNiveau);
-  await dialog.getByRole('tab', { name: 'Chargement' }).click();
+  await dialog.locator(hooks.levelTab.chargement).click();
   await expect(dialog.getByRole('heading', { name: 'Neural Boot du jeu' })).toBeVisible();
   await dialog.locator('[data-boot-color="Lumière du cube"] select').selectOption('Bleu');
   await dialog.locator('[data-boot-color="Boule"] select').selectOption('custom');

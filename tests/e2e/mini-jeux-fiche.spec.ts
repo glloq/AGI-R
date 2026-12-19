@@ -2,12 +2,13 @@
 // se joue dans la fiche (« Jouer ici »), et chaque jeu a six niveaux, de Découverte à Maître.
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, openTestRoom, openTool } from './helpers';
+import { hooks } from './ui';
 
 test('fiche du mini-jeu : mise à jour sur place, jeu jouable dans la fiche, six niveaux', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Mini-jeux');
   const side = left.locator('[data-equipment-side]');
   await side.locator('[data-equipment-model="prefab:arcade-cabinet"]').click();

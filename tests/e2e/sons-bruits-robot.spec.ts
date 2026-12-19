@@ -1,13 +1,14 @@
 // Note 69 de greg : les bruits de R-01 et des interactions du système dans « Matières » aussi.
 import { expect, test } from '@playwright/test';
+import { hooks } from './ui';
 
 test('Sons › Matières : bruits de R-01 et du système, réglés et écoutés comme dans les réglages du robot', async ({ page }) => {
   test.setTimeout(process.env.CI ? 120_000 : 90_000);
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
-  await expect(page.getByRole('region', { name: 'Sons' })).toBeVisible({ timeout: 25_000 });
+  await expect(page.locator(hooks.sons.dock)).toBeVisible({ timeout: 25_000 });
   const left = page.locator('[data-panel="left"] .sound-left');
-  await left.getByRole('tab', { name: 'Matières' }).click();
+  await left.locator(hooks.sons.tab.matieres).click();
   const pane = left.locator('[data-material-sounds]');
   const robot = pane.locator('[data-material-robot="robot"]');
   const system = pane.locator('[data-material-robot="system"]');

@@ -23,7 +23,7 @@ test('Lab : classes à la place de :has(), onglets de gauche au clavier, profil 
 
   // Tabs of the left panel: one stop in the Tab order, the arrows move between them.
   const catalogue = page.getByRole('tab', { name: 'Catalogue' });
-  const tree = page.getByRole('tab', { name: 'Arborescence' });
+  const tree = page.locator(hooks.leftTab.arborescence);
   await expect(catalogue).toHaveAttribute('tabindex', '0');
   await expect(tree).toHaveAttribute('tabindex', '-1');
   const yaw = await canvas.getAttribute('data-orbit-yaw');

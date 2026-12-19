@@ -1,12 +1,13 @@
 import { expect, test } from '@playwright/test';
+import { hooks } from './ui';
 
 test('Sons : composer un son sur la ligne de temps, pistes glissées et répétées, écouté puis rouvert', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
-  const dock = page.getByRole('region', { name: 'Sons' });
+  const dock = page.locator(hooks.sons.dock);
   await expect(dock).toBeVisible({ timeout: 25_000 });
   const left = page.locator('[data-panel="left"] .sound-left');
-  await left.getByRole('tab', { name: 'Création' }).click();
+  await left.locator(hooks.sons.tab.creation).click();
   await left.locator('[data-new-composite]').click();
   const form = page.locator('dialog[open] [data-timeline-composer]');
   await expect(form).toBeVisible();
@@ -37,7 +38,7 @@ test('Sons : composer un son sur la ligne de temps, pistes glissées et répét�
   await form.getByRole('button', { name: 'Enregistrer dans le niveau' }).click();
   await expect(form).toBeHidden();
   // In the level's bank: reopened on the timeline, the same tracks.
-  await left.getByRole('tab', { name: 'Bibliothèque' }).click();
+  await left.locator(hooks.sons.tab.bibliotheque).click();
   await left.getByRole('button', { name: 'Cadence du banc', exact: true }).click();
   await expect(form).toBeVisible();
   await expect(form.locator('[data-timeline-lane]')).toHaveCount(2);
@@ -49,7 +50,7 @@ test('Sons : catalogue et inspecteur du modal reprennent les volets du Lab', asy
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
   const left = page.locator('[data-panel="left"] .sound-left');
-  await left.getByRole('tab', { name: 'Création' }).click({ timeout: 25_000 });
+  await left.locator(hooks.sons.tab.creation).click({ timeout: 25_000 });
   await left.locator('[data-new-composite]').click();
   const form = page.locator('dialog[open] [data-timeline-composer]');
   await form.locator('[data-timeline-empty-choice="0"]').selectOption('click');
@@ -81,7 +82,7 @@ test('Sons : catalogue et inspecteur du modal reprennent les volets du Lab', asy
   await form.getByLabel('Nom du son').fill('Piste avec deux sons');
   await form.getByRole('button', { name: 'Enregistrer dans le niveau' }).click();
   await expect(form).toBeHidden();
-  await left.getByRole('tab', { name: 'Bibliothèque' }).click();
+  await left.locator(hooks.sons.tab.bibliotheque).click();
   await left.getByRole('button', { name: 'Piste avec deux sons', exact: true }).click();
   await expect(form.locator('[data-timeline-lane]')).toHaveCount(2);
   await expect(strip.locator('.timeline-block')).toHaveCount(2);
@@ -93,7 +94,7 @@ test('Sons : le réglage ZzFX du compositeur enregistre une copie native et lais
   const left = page.locator('[data-panel="left"] .sound-left');
   const dialog = page.locator('dialog[open].sound-recipe');
   const save = dialog.getByRole('button', { name: 'Enregistrer dans le niveau' });
-  await left.getByRole('tab', { name: 'Création' }).click({ timeout: 25_000 });
+  await left.locator(hooks.sons.tab.creation).click({ timeout: 25_000 });
   await left.locator('[data-new-zzfx]').click();
   await dialog.getByLabel('Nom du son').fill('Bip témoin');
   const original = await dialog.locator('[data-zzfx-code]').inputValue();
@@ -155,7 +156,7 @@ test('Sons : le réglage ZzFX du compositeur enregistre une copie native et lais
   await save.click();
   await expect(dialog).toBeHidden();
 
-  await left.getByRole('tab', { name: 'Bibliothèque' }).click();
+  await left.locator(hooks.sons.tab.bibliotheque).click();
   await left.getByRole('button', { name: 'Montage du bip', exact: true }).click();
   await dialog.locator('[data-timeline-block="1:0"]').focus();
   await expect(block.locator('.compo-edge-start.compo-edge-trim')).toBeVisible();
@@ -172,7 +173,7 @@ test('Sons : dézoomer jusqu’à 30 s, répéter dans le budget et retrouver le
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
   const left = page.locator('[data-panel="left"] .sound-left');
-  await left.getByRole('tab', { name: 'Création' }).click({ timeout: 25_000 });
+  await left.locator(hooks.sons.tab.creation).click({ timeout: 25_000 });
   await left.locator('[data-new-composite]').click();
   const form = page.locator('dialog[open] [data-timeline-composer]');
   await form.locator('[data-timeline-empty-choice="0"]').selectOption('click');
@@ -201,7 +202,7 @@ test('Sons : dézoomer jusqu’à 30 s, répéter dans le budget et retrouver le
   await expect(extent).toHaveText('20,00 s');
   await form.getByLabel('Nom du son').fill('Répétition cadrée');
   await form.getByRole('button', { name: 'Enregistrer dans le niveau' }).click();
-  await left.getByRole('tab', { name: 'Bibliothèque' }).click();
+  await left.locator(hooks.sons.tab.bibliotheque).click();
   await left.getByRole('button', { name: 'Répétition cadrée', exact: true }).click();
   await expect(strip.locator('.timeline-block')).toHaveCount(16);
   await expect(extent).not.toHaveText('20,00 s');
@@ -211,7 +212,7 @@ test('Sons : repère d’écoute, pause réelle et reprise sans relancer le mont
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
   const left = page.locator('[data-panel="left"] .sound-left');
-  await left.getByRole('tab', { name: 'Création' }).click({ timeout: 25_000 });
+  await left.locator(hooks.sons.tab.creation).click({ timeout: 25_000 });
   await left.locator('[data-new-composite]').click();
   const dialog = page.locator('dialog[open]');
   await dialog.locator('[data-timeline-empty-choice="0"]').selectOption('click');
@@ -245,13 +246,13 @@ test('Sons : repère d’écoute, pause réelle et reprise sans relancer le mont
 test('Sons : titre et commandes restent lisibles sur un écran étroit', async ({ page }) => {
   await page.setViewportSize({ width: 430, height: 820 });
   await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
-  const studio = page.getByRole('region', { name: 'Sons' });
+  const studio = page.locator(hooks.sons.dock);
   await expect(studio).toBeVisible({ timeout: 25_000 });
-  const create = page.locator('[data-panel="left"] .sound-left').getByRole('tab', { name: 'Création' });
+  const create = page.locator('[data-panel="left"] .sound-left').locator(hooks.sons.tab.creation);
   if (!await create.isVisible()) await page.getByRole('button', { name: 'Sources et bibliothèque' }).click();
   await create.click();
   await page.locator('[data-new-composite]').click();
-  const dialog = page.getByRole('dialog', { name: 'Atelier ZzFX' });
+  const dialog = page.locator(hooks.sons.zzfx);
   await expect(dialog.getByRole('heading', { name: 'Atelier ZzFX' })).toBeVisible();
   await expect(dialog.getByLabel('Nom du son')).toBeVisible();
   await expect(dialog.getByRole('group', { name: 'Outils de montage' })).toBeVisible();
@@ -266,9 +267,9 @@ test('Sons : rogner et fondre un son intégré sans le convertir', async ({ page
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
   const catalogue = page.locator('[data-panel="left"] .sound-left');
-  await catalogue.getByRole('tab', { name: 'Création' }).click({ timeout: 25_000 });
+  await catalogue.locator(hooks.sons.tab.creation).click({ timeout: 25_000 });
   await catalogue.locator('[data-new-composite]').click();
-  const dialog = page.getByRole('dialog', { name: 'Atelier ZzFX' });
+  const dialog = page.locator(hooks.sons.zzfx);
   await dialog.locator('[data-timeline-empty-choice="0"]').selectOption('thud');
   const clip = dialog.locator('[data-timeline-block="0:0"]');
   const before = (await clip.boundingBox())!.width;
@@ -285,7 +286,7 @@ test('Sons : rogner et fondre un son intégré sans le convertir', async ({ page
   await expect(dialog).toHaveAttribute('data-timeline-played', '1');
   await dialog.getByLabel('Nom du son').fill('Choc édité');
   await dialog.getByRole('button', { name: 'Enregistrer dans le niveau' }).click();
-  await catalogue.getByRole('tab', { name: 'Bibliothèque' }).click();
+  await catalogue.locator(hooks.sons.tab.bibliotheque).click();
   await catalogue.getByRole('button', { name: 'Choc édité', exact: true }).click();
   await expect(dialog.locator('[data-timeline-sound="0"]')).toHaveValue('thud');
   await expect(clip.locator('.compo-edge-end.compo-edge-fade')).toBeVisible();
@@ -295,9 +296,9 @@ test('Sons : pistes silencieuses et création rapide ZzFX avec nom incrémenté'
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
   const studio = page.locator('[data-panel="left"] .sound-left');
-  await studio.getByRole('tab', { name: 'Création' }).click({ timeout: 25_000 });
+  await studio.locator(hooks.sons.tab.creation).click({ timeout: 25_000 });
   await studio.locator('[data-new-composite]').click();
-  const dialog = page.getByRole('dialog', { name: 'Atelier ZzFX' });
+  const dialog = page.locator(hooks.sons.zzfx);
   await expect(dialog.locator('[data-timeline-empty-choice]')).toHaveCount(1);
   await expect(dialog.locator('.timeline-block')).toHaveCount(0);
   await expect(dialog.locator('[data-timeline-listen]')).toBeDisabled();
@@ -336,7 +337,7 @@ test('Sons : pistes silencieuses et création rapide ZzFX avec nom incrémenté'
   await expect(dialog.getByRole('status', { name: 'Messages du compositeur' })).toContainText('enregistré dans la bibliothèque');
   await dialog.getByLabel('Nom du son').fill('Montage sans piste fantôme');
   await dialog.getByRole('button', { name: 'Enregistrer dans le niveau' }).click();
-  await studio.getByRole('tab', { name: 'Bibliothèque' }).click();
+  await studio.locator(hooks.sons.tab.bibliotheque).click();
   await expect(studio.getByRole('button', { name: 'Bobine rapide', exact: true })).toBeVisible();
   await studio.getByRole('button', { name: 'Montage sans piste fantôme', exact: true }).click();
   await expect(dialog.locator('[data-timeline-lane]')).toHaveCount(1);
@@ -347,12 +348,12 @@ test('Sons : pistes silencieuses et création rapide ZzFX avec nom incrémenté'
 test('Sons : créer un ZzFX sur écran étroit avec écoute et enregistrement à portée', async ({ page }) => {
   await page.setViewportSize({ width: 430, height: 760 });
   await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
-  await expect(page.getByRole('region', { name: 'Sons' })).toBeVisible({ timeout: 25_000 });
-  const create = page.locator('[data-panel="left"] .sound-left').getByRole('tab', { name: 'Création' });
+  await expect(page.locator(hooks.sons.dock)).toBeVisible({ timeout: 25_000 });
+  const create = page.locator('[data-panel="left"] .sound-left').locator(hooks.sons.tab.creation);
   if (!await create.isVisible()) await page.getByRole('button', { name: 'Sources et bibliothèque' }).click();
   await create.click();
   await page.locator('[data-new-composite]').click();
-  const compo = page.getByRole('dialog', { name: 'Atelier ZzFX' });
+  const compo = page.locator(hooks.sons.zzfx);
   const newSound = compo.getByRole('button', { name: 'Nouveau ZzFX', exact: true });
   if (!await newSound.isVisible()) await compo.locator('[data-cols-toggle="left"]').click();
   await newSound.click();
@@ -370,9 +371,9 @@ test('Sons : catalogue filtrable, écoute à part et raccourci vers les sons uti
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
   const studio = page.locator('[data-panel="left"] .sound-left');
-  await studio.getByRole('tab', { name: 'Création' }).click({ timeout: 25_000 });
+  await studio.locator(hooks.sons.tab.creation).click({ timeout: 25_000 });
   await studio.locator('[data-new-composite]').click();
-  const dialog = page.getByRole('dialog', { name: 'Atelier ZzFX' });
+  const dialog = page.locator(hooks.sons.zzfx);
   const catalogue = dialog.getByRole('region', { name: 'Catalogue du compositeur' });
   await catalogue.getByRole('combobox', { name: 'Famille de sons' }).selectOption({ label: 'Robot' });
   const search = catalogue.getByRole('searchbox');
@@ -397,9 +398,9 @@ test('Sons : glisser une poignée, annuler puis déplacer le bloc sans quitter l
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
   const studio = page.locator('[data-panel="left"] .sound-left');
-  await studio.getByRole('tab', { name: 'Création' }).click({ timeout: 25_000 });
+  await studio.locator(hooks.sons.tab.creation).click({ timeout: 25_000 });
   await studio.locator('[data-new-composite]').click();
-  const dialog = page.getByRole('dialog', { name: 'Atelier ZzFX' });
+  const dialog = page.locator(hooks.sons.zzfx);
   await dialog.locator('[data-timeline-empty-choice="0"]').selectOption('thud');
   const clip = dialog.locator('[data-timeline-block="0:0"]');
   const grip = clip.getByRole('button', { name: 'Rognage au début', exact: true });
@@ -436,9 +437,9 @@ test('Sons : banque de 411 recettes, écoute sans écriture et montage récupér
   page.on('request', request => { if (/\.(?:ogg|mp3|wav|opus)(?:\?|$)/i.test(request.url())) fetchedAudio.push(request.url()); });
   await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
   const studio = page.locator('[data-panel="left"] .sound-left');
-  await studio.getByRole('tab', { name: 'Création' }).click({ timeout: 25_000 });
+  await studio.locator(hooks.sons.tab.creation).click({ timeout: 25_000 });
   await studio.locator('[data-new-composite]').click();
-  const dialog = page.getByRole('dialog', { name: 'Atelier ZzFX' });
+  const dialog = page.locator(hooks.sons.zzfx);
   const left = dialog.getByRole('region', { name: 'Catalogue du compositeur' });
   const bank = left.getByRole('region', { name: 'Banque de recettes ZzFX' });
   const search = left.getByRole('searchbox');
@@ -456,10 +457,10 @@ test('Sons : banque de 411 recettes, écoute sans écriture et montage récupér
   await expect(dialog.locator('.timeline-block')).toHaveCount(1);
   await dialog.getByRole('button', { name: 'Fermer le compositeur' }).click();
   await page.getByRole('dialog', { name: 'Composition non enregistrée' }).getByRole('button', { name: 'Abandonner' }).click();
-  await studio.getByRole('tab', { name: 'Bibliothèque' }).click();
+  await studio.locator(hooks.sons.tab.bibliotheque).click();
   await expect(studio.getByRole('button', { name: relay, exact: true })).toHaveCount(0);
 
-  await studio.getByRole('tab', { name: 'Création' }).click();
+  await studio.locator(hooks.sons.tab.creation).click();
   await studio.locator('[data-new-composite]').click();
   await search.fill(relay);
   const first = bank.getByRole('button', { name: relay, exact: true });
@@ -479,7 +480,7 @@ test('Sons : banque de 411 recettes, écoute sans écriture et montage récupér
   await dialog.getByLabel('Nom du son').fill('Montage banque ZzFX');
   await dialog.getByRole('button', { name: 'Enregistrer dans le niveau' }).click();
   await expect(dialog).toBeHidden();
-  await studio.getByRole('tab', { name: 'Bibliothèque' }).click();
+  await studio.locator(hooks.sons.tab.bibliotheque).click();
   await expect(studio.getByRole('button', { name: relay, exact: true })).toBeVisible();
   await expect(studio.getByRole('button', { name: neural + ' · réglé', exact: true })).toBeVisible();
   await expect(studio.getByRole('button', { name: neural, exact: true })).toHaveCount(0);
@@ -495,9 +496,9 @@ test('Sons : le fantôme annonce le chevauchement et Dupliquer garde les réglag
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
   const studio = page.locator('[data-panel="left"] .sound-left');
-  await studio.getByRole('tab', { name: 'Création' }).click({ timeout: 25_000 });
+  await studio.locator(hooks.sons.tab.creation).click({ timeout: 25_000 });
   await studio.locator('[data-new-composite]').click();
-  const dialog = page.getByRole('dialog', { name: 'Atelier ZzFX' });
+  const dialog = page.locator(hooks.sons.zzfx);
   await dialog.locator('[data-timeline-empty-choice="0"]').selectOption('thud');
   const strip = dialog.locator('[data-timeline-lane="0"] .timeline-strip');
   const left = dialog.getByRole('region', { name: 'Catalogue du compositeur' });
@@ -537,11 +538,11 @@ test('Sons : Échap protège le montage et le brouillon survit au rechargement',
   await page.goto(url);
   const studio = page.locator('[data-panel="left"] .sound-left');
   async function open() {
-    await studio.getByRole('tab', { name: 'Création' }).click({ timeout: 25_000 });
+    await studio.locator(hooks.sons.tab.creation).click({ timeout: 25_000 });
     await studio.locator('[data-new-composite]').click();
   }
   await open();
-  const dialog = page.getByRole('dialog', { name: 'Atelier ZzFX' });
+  const dialog = page.locator(hooks.sons.zzfx);
   const confirm = page.getByRole('dialog', { name: 'Composition non enregistrée' });
   await expect(dialog.getByText('Modifications non enregistrées', { exact: true })).toBeHidden();
   await dialog.getByLabel('Nom du son').fill('Brouillon relais');
@@ -559,7 +560,7 @@ test('Sons : Échap protège le montage et le brouillon survit au rechargement',
   await dialog.getByRole('button', { name: 'Fermer le compositeur' }).click();
   await confirm.getByRole('button', { name: 'Garder en brouillon' }).click();
   await expect(dialog).toBeHidden();
-  await studio.getByRole('tab', { name: 'Bibliothèque' }).click();
+  await studio.locator(hooks.sons.tab.bibliotheque).click();
   await expect(studio.getByRole('button', { name: 'Brouillon relais', exact: true })).toHaveCount(0);
   await expect(studio.getByRole('button', { name: 'Relais attraction', exact: true })).toHaveCount(0);
 
@@ -572,7 +573,7 @@ test('Sons : Échap protège le montage et le brouillon survit au rechargement',
   await dialog.getByRole('button', { name: 'Fermer le compositeur' }).click();
   await confirm.getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await expect(dialog).toBeHidden();
-  await studio.getByRole('tab', { name: 'Bibliothèque' }).click();
+  await studio.locator(hooks.sons.tab.bibliotheque).click();
   await expect(studio.getByRole('button', { name: 'Brouillon relais', exact: true })).toBeVisible();
   await open();
   await expect(dialog.getByLabel('Nom du son')).toHaveValue('Son composé');
@@ -584,9 +585,9 @@ test('Sons : déplacement entre pistes et historique des gestes de montage', asy
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
   const studio = page.locator('[data-panel="left"] .sound-left');
-  await studio.getByRole('tab', { name: 'Création' }).click({ timeout: 25_000 });
+  await studio.locator(hooks.sons.tab.creation).click({ timeout: 25_000 });
   await studio.locator('[data-new-composite]').click();
-  const dialog = page.getByRole('dialog', { name: 'Atelier ZzFX' });
+  const dialog = page.locator(hooks.sons.zzfx);
   await dialog.locator('[data-timeline-empty-choice="0"]').selectOption('thud');
   await dialog.getByRole('button', { name: 'Ajouter une piste vide' }).click();
   const track1 = dialog.locator('[data-timeline-lane="0"]');
@@ -633,9 +634,9 @@ test('Sons : Muet et Solo affectent l’écoute mais pas le montage sauvegardé'
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
   const studio = page.locator('[data-panel="left"] .sound-left');
-  await studio.getByRole('tab', { name: 'Création' }).click({ timeout: 25_000 });
+  await studio.locator(hooks.sons.tab.creation).click({ timeout: 25_000 });
   await studio.locator('[data-new-composite]').click();
-  const dialog = page.getByRole('dialog', { name: 'Atelier ZzFX' });
+  const dialog = page.locator(hooks.sons.zzfx);
   await dialog.locator('[data-timeline-empty-choice="0"]').selectOption('click');
   await dialog.getByRole('button', { name: 'Ajouter une piste vide' }).click();
   await dialog.locator('[data-timeline-empty-choice="1"]').selectOption('thud');
@@ -655,7 +656,7 @@ test('Sons : Muet et Solo affectent l’écoute mais pas le montage sauvegardé'
   await expect(gain).toHaveValue('67');
   await dialog.getByLabel('Nom du son').fill('Mix à deux pistes');
   await dialog.getByRole('button', { name: 'Enregistrer dans le niveau' }).click();
-  await studio.getByRole('tab', { name: 'Bibliothèque' }).click();
+  await studio.locator(hooks.sons.tab.bibliotheque).click();
   await studio.getByRole('button', { name: 'Mix à deux pistes', exact: true }).click();
   await expect(gain).toHaveValue('67');
   await expect(dialog.locator('.timeline-block')).toHaveCount(2);
@@ -667,9 +668,9 @@ test('Sons : un bloc s’aligne sur le précédent et son départ reste éditabl
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
   const studio = page.locator('[data-panel="left"] .sound-left');
-  await studio.getByRole('tab', { name: 'Création' }).click({ timeout: 25_000 });
+  await studio.locator(hooks.sons.tab.creation).click({ timeout: 25_000 });
   await studio.locator('[data-new-composite]').click();
-  const dialog = page.getByRole('dialog', { name: 'Atelier ZzFX' });
+  const dialog = page.locator(hooks.sons.zzfx);
   await dialog.locator('[data-timeline-empty-choice="0"]').selectOption('thud');
   const strip = dialog.locator('[data-timeline-lane="0"] .timeline-strip');
   const left = dialog.getByRole('region', { name: 'Catalogue du compositeur' });
@@ -701,9 +702,9 @@ test('Sons : remplacer un bloc depuis le catalogue sans déplacer ses voisins', 
   await page.locator('[data-edit-mode]').click({ timeout: 25_000 });
   await page.locator('[data-sounds-mode]').click({ timeout: 25_000 });
   const studio = page.locator('[data-panel="left"] .sound-left');
-  await studio.getByRole('tab', { name: 'Création' }).click();
+  await studio.locator(hooks.sons.tab.creation).click();
   await studio.getByRole('button', { name: 'Composer un son' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Atelier ZzFX' });
+  const dialog = page.locator(hooks.sons.zzfx);
   const catalogue = dialog.locator('.compo-catalogue');
   const search = catalogue.getByRole('searchbox');
   const replace = dialog.getByRole('button', { name: 'Remplacer le son' });
@@ -736,7 +737,7 @@ test('Sons : remplacer un bloc depuis le catalogue sans déplacer ses voisins', 
   await expect(second).toHaveText('Relais attraction');
   await dialog.getByLabel('Nom du son', { exact: true }).first().fill('Essai remplacement');
   await dialog.getByRole('button', { name: 'Enregistrer dans le niveau' }).click();
-  await studio.getByRole('tab', { name: 'Bibliothèque' }).click();
+  await studio.locator(hooks.sons.tab.bibliotheque).click();
   await studio.getByRole('button', { name: 'Essai remplacement', exact: true }).click();
   await expect(sound).toHaveValue('click');
   await dialog.locator('[data-timeline-block="1:0"]').focus();
@@ -753,9 +754,9 @@ test('Sons : Parlé à la demande, audition, glisser, remplacer, régler et rouv
   await page.locator('[data-edit-mode]').click({ timeout: 25_000 });
   await page.locator('[data-sounds-mode]').click({ timeout: 25_000 });
   const studio = page.locator('[data-panel="left"] .sound-left');
-  await studio.getByRole('tab', { name: 'Création' }).click();
+  await studio.locator(hooks.sons.tab.creation).click();
   await studio.getByRole('button', { name: 'Composer un son' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Atelier ZzFX' });
+  const dialog = page.locator(hooks.sons.zzfx);
   const bank = dialog.locator('.compo-bank');
   const search = dialog.locator('.compo-catalogue').getByRole('searchbox');
   expect(chunks).toHaveLength(0);
@@ -777,7 +778,7 @@ test('Sons : Parlé à la demande, audition, glisser, remplacer, régler et rouv
   await dialog.getByRole('button', { name: 'Appliquer à ce bloc' }).click();
   await dialog.getByLabel('Nom du son').fill('Essai nasal');
   await dialog.getByRole('button', { name: 'Enregistrer dans le niveau' }).click();
-  await studio.getByRole('tab', { name: 'Bibliothèque' }).click();
+  await studio.locator(hooks.sons.tab.bibliotheque).click();
   await expect(studio.getByRole('button', { name: /pain/ })).toHaveCount(0);
   await studio.getByRole('button', { name: 'Essai nasal', exact: true }).click();
   await expect(frequency).toHaveValue('155');
@@ -792,9 +793,9 @@ test('Sons : syllabes, essai indépendant, insertion atomique, limite et réouve
   await page.locator('[data-edit-mode]').click({ timeout: 25_000 });
   await page.locator('[data-sounds-mode]').click({ timeout: 25_000 });
   const studio = page.locator('[data-panel="left"] .sound-left');
-  await studio.getByRole('tab', { name: 'Création' }).click();
+  await studio.locator(hooks.sons.tab.creation).click();
   await studio.getByRole('button', { name: 'Composer un son' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Atelier ZzFX' });
+  const dialog = page.locator(hooks.sons.zzfx);
   await dialog.getByLabel('Famille de sons').selectOption({ label: 'Parlé' });
   await dialog.getByText('Syllabes · 2 blocs').click();
   const model = dialog.getByLabel('Modèle de syllabe');
@@ -820,7 +821,7 @@ test('Sons : syllabes, essai indépendant, insertion atomique, limite et réouve
   await expect(blocks).toHaveCount(2);
   await dialog.getByLabel('Nom du son').fill('Syllabe pu');
   await dialog.getByRole('button', { name: 'Enregistrer dans le niveau' }).click();
-  await studio.getByRole('tab', { name: 'Bibliothèque' }).click();
+  await studio.locator(hooks.sons.tab.bibliotheque).click();
   await expect(studio.getByText('/ʃ/ · ch · chat', { exact: true })).toHaveCount(0);
   await expect(studio.getByText('/t/ · t · tas', { exact: true })).toHaveCount(0);
   await studio.getByRole('button', { name: 'Syllabe pu', exact: true }).click();
