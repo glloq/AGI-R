@@ -26,4 +26,5 @@ it('Caisses : chaque plateau a une solution, en miroir aussi', () => {
   const out = CRATE_BOARDS.map(level => level.map(rows => [solve(board(rows)), solve(board(rows, true))]));
 
   for (const level of out) for (const [a, b] of level) { expect(a).toBeGreaterThan(0); expect(b).toBe(a); }
-});
+  // Six levels since JEUX-3: every board solved twice takes ~4.5 s alone, more under the full suite.
+}, 30_000);
