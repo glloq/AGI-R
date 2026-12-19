@@ -11,8 +11,10 @@ async function press(page: Page, control: Locator) {
 test('Meshs : Différence, Intersection en gardant l’outil, refus d’un seul élément', async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./?page=sandbox');
-  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  // The lighter example map: the default Complexe can take most of the 90 s of this test to draw
+  // on a slow runner (CI on 2026-12-19), and the booleans do not depend on the room.
+  await page.goto('./?page=sandbox&scene=noir');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/, { timeout: 30_000 });
   await page.getByRole('group', { name: 'Fichier de la salle' }).getByRole('button', { name: 'Éditer' }).click();
   await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Meshs' }).click();
   await expect(page.locator('[data-mesh-dock]')).toBeVisible();
