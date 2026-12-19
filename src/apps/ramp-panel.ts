@@ -29,6 +29,16 @@ function choice(label: string, inner: string, pressed: boolean, click: () => voi
 const arrow = (side: RampSide) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="8" y="8" width="8" height="8"/><path d="${({ north: 'M12 2v5', south: 'M12 22v-5', west: 'M2 12h5', east: 'M22 12h-5' } as const)[side]}" stroke-width="3"/></svg>`;
 
 /**
+ * An option of a platform's sheet (docs/103, INSPECTEUR-3): a fold, open when the platform uses
+ * it, so a plain platform shows its shape first and its unused options in one line each.
+ */
+export function platformFold(className: string, title: string, open: boolean): HTMLElement {
+  const fold = el('details', { className: `${className} platform-fold` }, el('summary', {}, title)) as HTMLDetailsElement;
+  fold.open = open;
+  return fold;
+}
+
+/**
  * « Rampes » of a platform's sheet (lot PF-4, docs/92): a ramp added on a side, from the floor
  * to the deck, tied to the platform (it follows its height); the ramps already there listed.
  */
@@ -36,9 +46,8 @@ export function platformRampsGroup(entity: Entity, room: Room | undefined, edit:
   if (!room || !edit || entity.route) return undefined;
   const ramps = rampsOf(room, entity.id);
   const taken = new Set(ramps.map(ramp => sideOfSlope(ramp.slope!)));
-  const box = el('div', { className: 'platform-ramps' });
+  const box = platformFold('platform-ramps', 'Rampes', ramps.length > 0);
   box.dataset.platformRamps = String(ramps.length);
-  box.append(el('h4', {}, 'Rampes'));
   const add = (Object.keys(RAMP_SIDES) as RampSide[]).map(side => {
     const b = choice(RAMP_SIDES[side].label, arrow(side), taken.has(side), () => {
       if (taken.has(side)) {

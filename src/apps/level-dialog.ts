@@ -32,16 +32,18 @@ type Loading = NonNullable<Settings['loading']>;
 
 export type LevelTab = 'general' | 'ambience' | 'ghost' | 'browser' | 'loading' | 'engine' | 'objectives' | 'stats' | 'checks';
 
-const TABS: readonly { id: LevelTab; label: string }[] = [
-  { id: 'general', label: 'Général' },
-  { id: 'ambience', label: 'Ambiance' },
-  { id: 'ghost', label: 'Ghost Protocol' },
-  { id: 'browser', label: 'Browser Protocol' },
-  { id: 'loading', label: 'Chargement' },
-  { id: 'engine', label: 'Moteur & performances' },
-  { id: 'objectives', label: 'Objectifs' },
-  { id: 'stats', label: 'Statistiques' },
-  { id: 'checks', label: 'Vérification' },
+// Order of the norm (docs/103): what the level is (Général, Ambiance, Objectifs, Chargement),
+// then its two protocols, then the control tabs, set apart by a thin line.
+const TABS: readonly { id: LevelTab; label: string; hint: string; control?: boolean }[] = [
+  { id: 'general', label: 'Général', hint: 'Titre, consigne, sortie du niveau' },
+  { id: 'ambience', label: 'Ambiance', hint: 'Lumière, sons et vue de l’éditeur' },
+  { id: 'objectives', label: 'Objectifs', hint: 'Étapes que le joueur doit prouver' },
+  { id: 'loading', label: 'Chargement', hint: 'Écran de chargement et transmissions' },
+  { id: 'ghost', label: 'Ghost Protocol', hint: 'Fantôme de démonstration rejoué dans le niveau' },
+  { id: 'browser', label: 'Browser Protocol', hint: 'Navigateur ouvert depuis le terminal du niveau' },
+  { id: 'engine', label: 'Moteur & performances', hint: 'Ombres, profils, budget de rendu', control: true },
+  { id: 'stats', label: 'Statistiques', hint: 'Ce que le niveau contient et ce qu’il coûte', control: true },
+  { id: 'checks', label: 'Vérification', hint: 'Problèmes trouvés dans le niveau', control: true },
 ];
 
 export type LevelDialogActions = {
@@ -137,10 +139,12 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
   });
 
   const tabs = new Map<LevelTab, HTMLButtonElement>();
-  for (const { id, label } of TABS) {
+  for (const { id, label, hint: tip, control } of TABS) {
     const tab = el('button', { type: 'button', id: `level-tab-${id}` }, label);
     tab.setAttribute('role', 'tab');
     tab.dataset.levelTab = id;
+    tab.title = tip;
+    if (control && !TABS.some(other => other.control && tabs.has(other.id))) tab.classList.add('level-tab-control');
     tab.onclick = () => show(id);
     tabs.set(id, tab);
     tablist.append(tab);

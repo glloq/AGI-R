@@ -49,7 +49,7 @@ main.is-studio:has(> .studio-shell[data-meshes]) { padding-bottom: 0; }
 .mesh-modes { display: flex; flex-wrap: nowrap; gap: 2px; height: 32px; align-items: center; padding: 0 6px; overflow-x: auto; border-bottom: 1px solid var(--line); background: #0f1820; }
 .mesh-modes button { border-radius: 5px; white-space: nowrap; }
 .mesh-modes button[aria-pressed="true"] { background: #273942; color: var(--accent); border-color: #4f8f80; }
-.mesh-modes .mesh-mode-off { opacity: .6; }
+.mesh-modes button[hidden] { display: none; }
 
 .mesh-body { flex: 1; min-height: 0; display: grid; grid-template-columns: clamp(170px, 19%, 250px) minmax(0, 1fr) clamp(200px, 22%, 300px); }
 .mesh-left, .mesh-right { min-height: 0; overflow: hidden; background: #101921; }

@@ -63,3 +63,18 @@ test('inspecteur : volets retenus par sorte d’objet', async ({ page }) => {
   await selectEntity(page, 'accueil-chaise-1');
   await expect(physics).not.toHaveAttribute('open', '');
 });
+
+test('Orchestrer : à droite, seulement ce que fait l’objet et ses liens', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await page.goto('./?page=studio&scene=complexe&edit=1&atelier=construire');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-selection', '');
+  await selectEntity(page, 'bouton-rouge');
+  await page.locator('[data-automate-mode]').click();
+  const right = page.locator('[data-panel="right"]');
+  await expect(right.locator('[data-interactions]')).toBeVisible();
+  await expect(right.locator('[data-links]')).toBeVisible();
+  for (const hidden of ['[data-mesh-config]', '[data-transform]', '[data-reading-group]', '[data-resource-cost]']) await expect(right.locator(hidden)).toBeHidden();
+  // Back in « Construire », everything is there again.
+  await page.locator('[data-atelier-build]').click();
+  await expect(right.locator('[data-mesh-config]')).toBeVisible();
+});

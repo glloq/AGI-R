@@ -1275,7 +1275,7 @@ export const roomDocumentSchema = z.strictObject({
      */
     capabilityStates: z.optional(capabilityStartSchema),
     /**
-     * A trainee R-01 (lot ROBOT-3, note 43): its arms under a cardboard box, the gripper refused
+     * A trainee R-01 (lot ROBOT-3, note 43): its arms under a straitjacket (ROBOT-3b), the gripper refused
      * (as `capabilities.gripper: 'off'`); the rest works. Absent: the arms are free.
      */
     trainee: z.optional(z.literal(true)),
