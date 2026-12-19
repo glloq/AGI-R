@@ -135,8 +135,10 @@ export const floorPlanMarkup = `
       <output data-plan-summary></output>
       <div class="floor-plan-layers" data-plan-layers></div>
       <span class="floor-plan-actions">
+        <span class="floor-plan-read-only" data-plan-read-only-note hidden>Le plan d’un niveau se consulte ici ; il se modifie dans la vue 3D.
+          <button type="button" data-plan-open-rooms title="Ferme le plan et ouvre Outils › Architecture › Pièces, où pièces, murs, portes et étages se modifient en direct">Modifier dans l’outil Pièces</button>
+          <button type="button" data-plan-fork title="Repart de ce plan pour un nouveau niveau : le plan redevient modifiable, « Créer la salle » le construit">Nouveau niveau depuis ce plan</button></span>
         <button type="button" data-plan-create>Créer la salle</button>
-        <button type="button" data-plan-apply title="Reconstruit murs, sols, plafonds, piliers, lumières et portes de la salle en cours ; le contenu reste">Appliquer à la salle en cours</button>
       </span>
     </footer>
   </dialog>`;

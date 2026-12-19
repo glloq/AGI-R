@@ -47,12 +47,13 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   /** The room being edited, if any (its plan is loaded when the dialog opens). */
   current(): Room | undefined;
   create(room: Room): Promise<void> | void;
-  apply(plan: FloorPlan): boolean;
   build(plan: FloorPlan, id: string, title: string): Room;
   /** Opens the ambient light of the level (the tree's « Lumière globale »), the plan closed. */
   openAmbience?(): void;
   /** Opens a duct in the 3D view's « Conduits » tool (lot CD-2, réponse 387), the plan closed. */
   editDuct3d?(id: string): void;
+  /** Opens Outils › Architecture › Pièces in the 3D view, the plan closed (note 20). */
+  openRoomsTool?(): void;
 }) {
   const dialog = host.querySelector<HTMLDialogElement>('[data-floor-plan]')!;
   const q = <T extends Element>(selector: string) => dialog.querySelector<T>(selector)!;
@@ -113,7 +114,23 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   const problems = q<HTMLUListElement>('[data-plan-problems]');
   const summary = q<HTMLOutputElement>('[data-plan-summary]');
   const create = q<HTMLButtonElement>('[data-plan-create]');
-  const apply = q<HTMLButtonElement>('[data-plan-apply]');
+  const readOnlyNote = q<HTMLElement>('[data-plan-read-only-note]');
+  /**
+   * Note 20 of greg (2026-12-16, réponse 840; done 2026-12-19 once the room tool had every control):
+   * the plan of a level being edited is only looked at here; it is changed in the 3D view (Outils ›
+   * Pièces). The plan stays a full editor to start a level (« Nouvelle scène », or « Nouveau niveau
+   * depuis ce plan »).
+   */
+  let readOnly = false;
+  /** The level opened had a plan of its own (a fork then goes on with the hand, else with the pen). */
+  let hadPlan = false;
+  function setReadOnly(on: boolean) {
+    readOnly = on;
+    dialog.toggleAttribute('data-plan-read-only', on);
+    readOnlyNote.hidden = !on;
+    title.readOnly = on;
+    if (on) setMode('hand');
+  }
   const title = q<HTMLInputElement>('[data-plan-title]');
   const openingWidth = q<HTMLInputElement>('[data-plan-opening-width]');
   const autoDoor = q<HTMLInputElement>('[data-plan-auto]');
@@ -319,7 +336,6 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     canvas.dataset.planSelection = selection ? selection.kind === 'wall' ? `wall:${selection.run.axis}:${fixed(selection.run.line)}` : `${selection.kind}:${selection.id}` : '';
     create.disabled = issues.length > 0;
     renderStoreys();
-    apply.disabled = issues.length > 0 || !actions.current();
     height.value = String(plan.height);
     wall.value = String(plan.wall);
     shadows.checked = Boolean(plan.ambience?.shadows);
@@ -332,11 +348,16 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     undoButton.disabled = !history.canUndo;
     redoButton.disabled = !history.canRedo;
     buildContext();
+    // Looked at only (note 20): the card of the chosen element reads, its fields do not change.
+    if (readOnly) for (const field of context.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLButtonElement>('input, select, button, textarea')) {
+      if (!field.matches('[data-plan-duct-3d]')) field.disabled = true;
+    }
     draw();
   }
 
   /** A finished change: validated by the schema, one undo step. */
   function change(next: unknown) {
+    if (readOnly) return;
     const parsed = floorPlanSchema.safeParse(next);
     if (!parsed.success) {
       problems.replaceChildren(el('li', { textContent: 'Valeur hors limites : vérifiez les dimensions (1 à 100 m, hauteur 2 à 8 m).' }));
@@ -427,6 +448,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   }
   /** A tool picked by the author: its settings take the column, so another tool drops the selection. */
   function pickTool(next: Tool) {
+    if (readOnly && next !== 'hand') return;
     if (next !== 'hand' && selection) {
       selection = undefined;
       setMode(next);
@@ -665,6 +687,11 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       return;
     }
     selection = pick(...point);
+    // Looked at only: the hand chooses, nothing moves.
+    if (readOnly) {
+      refresh();
+      return;
+    }
     const chosen = room();
     const post = pillar();
     const inner = partition();
@@ -1309,6 +1336,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     refresh();
   }
   function addStorey() {
+    if (readOnly) return;
     whole = full();
     const count = storeyCount(whole);
     const labels = whole.storeys ?? [{ label: storeyLabel(whole, 0) }];
@@ -1318,6 +1346,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     goToStorey(count);
   }
   function removeStorey() {
+    if (readOnly) return;
     const count = storeyCount(whole);
     if (count < 2 || storey !== count - 1) return;
     const keep = (item: { readonly storey?: number | undefined }) => (item.storey ?? 0) !== storey;
@@ -1338,7 +1367,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     corner.setStoreys(indexes.map(index => storeyLabel(whole, index)), {
       titles: indexes.map(index => `Dessiner ${storeyLabel(whole, index)} (${rooms[index]} pièce${rooms[index]! > 1 ? 's' : ''})`),
       empty: new Set(indexes.filter(index => !rooms[index])),
-      canAdd: count < MAX_STOREY + 1,
+      canAdd: !readOnly && count < MAX_STOREY + 1,
     });
     corner.show(storey);
   }
@@ -1353,8 +1382,15 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       problems.replaceChildren(el('li', { textContent: error instanceof Error ? error.message : String(error) }));
     }
   };
-  apply.onclick = () => {
-    if (actions.apply(full())) dialog.close();
+  q<HTMLButtonElement>('[data-plan-open-rooms]').onclick = () => {
+    dialog.close();
+    actions.openRoomsTool?.();
+  };
+  q<HTMLButtonElement>('[data-plan-fork]').onclick = () => {
+    setReadOnly(false);
+    setMode(hadPlan ? 'hand' : 'rect');
+    history.clear();
+    refresh();
   };
   q<HTMLButtonElement>('[data-plan-close]').onclick = () => dialog.close();
 
@@ -1377,11 +1413,13 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       routes = existing ? routesOf(current?.routes) : [];
       objects = existing ? (current?.entities ?? []).filter(item => !item.id.startsWith('plan-')) : [];
       title.value = start?.title ?? current?.title ?? 'Plan d’étage';
+      hadPlan = existing !== undefined;
+      setReadOnly(current !== undefined);
       selection = undefined;
       stroke = undefined;
       refusal = '';
       history.clear();
-      setMode(existing ? 'hand' : 'rect');
+      setMode(existing || readOnly ? 'hand' : 'rect');
       setKind('passage');
       setPanel(undefined);
       if (focus && existing) {

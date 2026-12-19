@@ -12,7 +12,7 @@ test('inspecteur : un conduit et une pièce du plan se règlent en 3D ; « Modif
   await selectEntity(page, 'plan-duct-conduit-hall-2');
   const section = page.locator('[data-plan-element="duct:conduit-hall"]');
   await expect(section).toBeVisible();
-  await expect(section.locator('[data-open-plan-element]')).toContainText('Modifier dans le plan');
+  await expect(section.locator('[data-open-plan-element]')).toContainText('Voir dans le plan');
   if (process.env.AGI_R_SAVE_PHOTOS) await page.locator('[data-sandbox-editor]').screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plan-inspector.png` });
   await section.locator('[data-plan-duct-hatch="0"]').check();
   await expect(page.locator('[data-edit-message], [data-edit-status]').first()).toBeAttached();
@@ -24,8 +24,11 @@ test('inspecteur : un conduit et une pièce du plan se règlent en 3D ; « Modif
   const plan = dialog.locator('canvas[data-plan-canvas]');
   await expect(plan).toHaveAttribute('data-plan-selection', 'duct:conduit-hall');
   await expect(dialog.locator('[data-plan-context]')).toContainText('Conduit');
-  await dialog.locator('[data-plan-close]').click();
+  // Note 20: looked at only; « Modifier dans l'outil Pièces » closes it on the room tool of the 3D view.
+  await expect(dialog.locator('[data-plan-read-only-note]')).toBeVisible();
+  await dialog.locator('[data-plan-open-rooms]').click();
   await expect(dialog).toBeHidden();
+  await expect(page.locator('[data-left-tools] [data-tool-tile="rooms"]')).toHaveAttribute('aria-pressed', 'true');
   // The hall's floor: renamed from the inspector; its lock opens and stays open.
   await selectEntity(page, 'plan-floor-hall');
   const floor = page.locator('[data-plan-element="room:hall"]');

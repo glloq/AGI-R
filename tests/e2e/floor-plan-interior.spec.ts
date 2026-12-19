@@ -22,6 +22,8 @@ test('plan : un mur intérieur tracé dans une pièce et validé par Entrée, un
   const view = page.locator('canvas[data-robot-model]');
   await expect(view).toHaveAttribute('data-edit-selection', 'pillar');
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  // Note 20: the plan of an open level is looked at only; « Nouveau niveau depuis ce plan » edits it.
+  await page.locator('[data-plan-fork]').click();
   const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
   const plan = dialog.locator('canvas[data-plan-canvas]');
   await expect(plan).toHaveAttribute('data-plan-rooms', '1');
@@ -121,6 +123,8 @@ test('plan : un mur tracé d’un mur à l’autre ferme un coin et crée une se
   test.setTimeout(process.env.CI ? 120_000 : 45_000);
   await openTestRoom(page, shelllessRoom('salles/lampe'), { edit: true });
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  // Note 20: the plan of an open level is looked at only; « Nouveau niveau depuis ce plan » edits it.
+  await page.locator('[data-plan-fork]').click();
   const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
   const plan = dialog.locator('canvas[data-plan-canvas]');
   await expect(plan).toHaveAttribute('data-plan-rooms', '1');

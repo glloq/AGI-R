@@ -36,6 +36,8 @@ test('plan : lampes au plafond en images, posées, changées, retirées ; le mê
 
   // The plan: a room of 6 × 5 m (x −3..3, z −2.5..2.5), lit by its generated lamps.
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  // Note 20: the plan of an open level is looked at only; « Nouveau niveau depuis ce plan » edits it.
+  await page.locator('[data-plan-fork]').click();
   const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
   const plan = dialog.locator('canvas[data-plan-canvas]');
   await dialog.getByRole('button', { name: 'Lumière', exact: true }).click();

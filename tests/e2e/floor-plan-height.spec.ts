@@ -18,6 +18,8 @@ test('plan : la hauteur sous plafond d’une pièce, dans le plan puis dans l’
   // One room of 6 × 5 m (x −3..3, z −2.5..2.5), 2,6 m high.
   await openTestRoom(page, shelllessRoom('salles/lampe'), { edit: true });
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  // Note 20: the plan of an open level is looked at only; « Nouveau niveau depuis ce plan » edits it.
+  await page.locator('[data-plan-fork]').click();
   const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
   const plan = dialog.locator('canvas[data-plan-canvas]');
   await expect(plan).toHaveAttribute('data-plan-rooms', '1');
@@ -32,7 +34,7 @@ test('plan : la hauteur sous plafond d’une pièce, dans le plan puis dans l’
   await ceiling.press('Tab');
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
   if (process.env.AGI_R_SAVE_PHOTOS) await dialog.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/room-height-plan.png` });
-  await dialog.getByRole('button', { name: 'Appliquer à la salle en cours' }).click();
+  await dialog.getByRole('button', { name: 'Créer la salle' }).click();
   await expect(dialog).toBeHidden();
   let room = await downloadRoom(page);
   const id = room.floorPlan.rooms[0].id as string;

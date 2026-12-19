@@ -169,6 +169,8 @@ test('Plan d’étage : la palette du niveau sous la couleur du sol (modal « R�
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  // Note 20: the plan of an open level is looked at only; « Nouveau niveau depuis ce plan » edits it.
+  await page.locator('[data-plan-fork]').click();
   const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
   const plan = dialog.locator('canvas[data-plan-canvas]');
   await expect(plan).toHaveAttribute('data-plan-rooms', '1');
@@ -188,10 +190,12 @@ test('Plan d’étage : la palette du niveau sous la couleur du sol (modal « R�
   await expect(finish).toBeVisible();
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
   await finish.locator('[data-finish-close]').click();
-  await dialog.locator('[data-plan-apply]').click();
+  await dialog.locator('[data-plan-create]').click();
   await expect(dialog).toBeHidden();
   // Opened again: the room keeps it.
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  // Note 20: the plan of an open level is looked at only; « Nouveau niveau depuis ce plan » edits it.
+  await page.locator('[data-plan-fork]').click();
   await dialog.locator('[data-plan-mode="hand"]').click();
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await dialog.locator('[data-plan-context] [data-surface-tune="floor"]').click();

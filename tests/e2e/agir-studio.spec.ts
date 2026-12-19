@@ -1459,6 +1459,8 @@ test('plan d’étage : étage de bureau en 2D, murs verrouillés en 3D, plafond
   // The header « Plan » button of the editor opens the plan (also reachable from « Nouvelle scène »).
   await page.getByRole('button', { name: 'Éditer' }).click();
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  // Note 20: the plan of an open level is looked at only; « Nouveau niveau depuis ce plan » edits it.
+  await page.locator('[data-plan-fork]').click();
   const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
   const plan = dialog.locator('canvas[data-plan-canvas]');
   // Five ready plans, under the level's settings (« ⚙ Niveau » in the header).
@@ -1514,6 +1516,10 @@ test('plan d’étage : étage de bureau en 2D, murs verrouillés en 3D, plafond
   await expect(level).toContainText(/Plan d’étage : \d+ pièce/);
   await level.getByRole('button', { name: 'Ouvrir le plan d’étage…' }).click();
   await expect(plan).toHaveAttribute('data-plan-rooms', '8');
+  // Note 20: looked at only (no pen, no « Créer »), until « Nouveau niveau depuis ce plan ».
+  await expect(dialog.getByRole('button', { name: 'Pièce rectangle' })).toBeHidden();
+  await expect(dialog.locator('[data-plan-read-only-note]')).toBeVisible();
+  await dialog.locator('[data-plan-fork]').click();
   const box = (await plan.boundingBox())!;
   // The plan spans x −10..10 and z −7..7 around its centre: the corridor ends at x = 8.
   const scale = Math.min(box.width / 20, box.height / 14);
@@ -1596,7 +1602,7 @@ test('plan d’étage : étage de bureau en 2D, murs verrouillés en 3D, plafond
   await page.mouse.move(at(0, 0).x, at(0, 0).y);
   await page.mouse.wheel(0, -200);
   await expect.poll(async () => Number(await plan.getAttribute('data-plan-scale'))).toBeGreaterThan(zoom);
-  await dialog.getByRole('button', { name: 'Appliquer à la salle en cours' }).click();
+  await dialog.getByRole('button', { name: 'Créer la salle' }).click();
   await expect(dialog).toBeHidden();
   const rebuilt = await downloadRoom(page);
   expect(rebuilt.floorPlan.rooms).toHaveLength(10);
@@ -1622,6 +1628,8 @@ test('plan d’étage : modèles, piliers, styles avec lumières, lumière du ni
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  // Note 20: the plan of an open level is looked at only; « Nouveau niveau depuis ce plan » edits it.
+  await page.locator('[data-plan-fork]').click();
   const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
   const plan = dialog.locator('canvas[data-plan-canvas]');
   // A new plan starts with the rectangle tool; the hall model brings its six pillars and lights.
