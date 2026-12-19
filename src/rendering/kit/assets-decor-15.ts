@@ -230,8 +230,8 @@ const screenPlane: Builder = ({ body }, { size, color }) => {
   const [w, h, d] = size;
   const c = shades(color);
   const put = fitted(size);
-  put(body, [-0.5, 0.5], [0, 1], [-0.5, 0.5], c.dark);
-  body.face([0, 0, 0.5 * d + skin], [0.98 * w, 0.98 * h, 0], 2, 1, rgb('#0b1218'));
+  put(body, [-0.5, 0.5], [0, 1], [-0.5, 0.3], c.dark);
+  body.face([0, 0, 0.3 * d + skin], [0.98 * w, 0.98 * h, 0], 2, 1, rgb('#0b1218'));
 };
 
 /** Round tray with a water carafe and four upturned glasses on coasters. */
