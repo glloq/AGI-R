@@ -252,6 +252,9 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
   panel.append(tabs, toolbar);
   if (!dialogue) {
     panel.append(h('p', { className: 'term-hint', textContent: all.length ? 'Ouvrez un dialogue à gauche.' : 'Aucun dialogue : « ＋ Dialogue » en haut en crée un.' }));
+    // ZIA-FIN (docs/103): nothing open, the right column sums up the level's dialogues, as Sons
+    // shows its budget: who speaks, how many nodes, and what launches each one.
+    settings.append(levelDialogues(room, all, id => { if (!state.open.includes(id)) state.open = [...state.open, id]; state.current = id; state.node = undefined; host.refresh(); }));
     return;
   }
   const box = h('div', { className: 'term-graph-box dlg-graph-box' });
@@ -572,6 +575,26 @@ function renderNode(dialogue: Dialogue, node: DialogueNode, state: DialogueEdito
   }
   if (node.kind !== 'start') box.append(button('Retirer ce nœud', () => { state.node = undefined; commit(removeNode(dialogue, node.id), dialogue.id, `Nœud « ${node.id} » retiré.`); }, 'Retirer ce nœud (Suppr)', { dlgRemove: '' }));
   settings.append(box);
+}
+
+/** The level's dialogues in a few lines: the right column when none is open. */
+function levelDialogues(room: Room, all: readonly Dialogue[], open: (id: string) => void) {
+  const box = h('section', { className: 'dlg-inspector' });
+  box.dataset.dlgLevel = '';
+  box.append(h('h3', { textContent: `Dialogues du niveau (${all.length})` }));
+  if (!all.length) {
+    box.append(h('p', { className: 'term-hint', textContent: 'Un dialogue est une conversation en nœuds : messages, choix, réponse écrite, humeur. « ＋ Dialogue » en crée un ; Orchestrer le lance (« Lancer le dialogue »).' }));
+    return box;
+  }
+  const list = h('ul', { className: 'dlg-level-list' });
+  for (const dialogue of all) {
+    const starters = dialogueStarters(room, dialogue.id).length;
+    const row = h('li', {}, button(dialogue.label, () => open(dialogue.id), `Ouvrir « ${dialogue.label} »`, { dlgLevelOpen: dialogue.id }),
+      h('span', { className: 'term-hint', textContent: ` ${aiCast[dialogue.who ?? 'zia'].name} · ${dialogue.nodes.length} nœud(s) · ${starters ? `lancé par ${starters} réaction(s)` : 'pas encore lancé'}` }));
+    list.append(row);
+  }
+  box.append(list);
+  return box;
 }
 
 function renderDialogueSettings(room: Room, dialogue: Dialogue, state: DialogueEditorState, host: DialogueEditorHost, commit: Commit, settings: HTMLElement) {
