@@ -85,6 +85,8 @@ test('échanges de ZIA (ZA-1, ZA-2) : un échange créé, sa phrase, une questio
   await page.locator('[data-edit-mode]').click();
   await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'ZIA' }).click();
   const dock = page.locator('[data-term-dock]');
+  // The page opens on the dialogues (ZIA-NOEUDS-2); her exchanges are one section away.
+  await dock.locator('[data-term-tab="exchanges"]').click();
   await expect(dock.locator('[data-term-tab="exchanges"]')).toHaveAttribute('aria-current', 'true');
   // A new exchange: one line, edited in place.
   await dock.locator('[data-zia-add-exchange]').click();
@@ -149,6 +151,7 @@ test('humeurs et affection (ZA-4) : ses visages, une bulle qui fait monter l’a
   await page.locator('[data-edit-mode]').click();
   await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'ZIA' }).click();
   const dock = page.locator('[data-term-dock]');
+  await dock.locator('[data-term-tab="exchanges"]').click();
   await dock.locator('[data-zia-add-exchange]').click();
   await dock.locator('[data-zia-affection="0"]').selectOption('10');
   await dock.locator('[data-term-tab="moods"]').click();
