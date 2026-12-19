@@ -8,7 +8,7 @@ import { CUE_ASSETS, type Decay, type NoiseLayer, type SynthAsset, type ToneLaye
 import { isVariant, type Cue, type SoundKey, type VariantId } from './cues';
 import { climbPitch, ROLL_RECIPES, rollLevel } from './rolling';
 import type { RobotMechanicalSound } from './robot-mechanics';
-import { SERVO, type servoVoice } from './head-servo';
+import { SERVO, servoKnocks, type servoVoice } from './head-servo';
 import { GearWatch, MOTOR, RC, TOY, clatterRate, clatterSamples, crackleSamples, motorLevel, motorStrain, toyMotor } from './track-motors';
 import type { RollSound } from '../content/surface-presets';
 import { onMasterVolume, playedVolume } from './volume';
@@ -317,10 +317,14 @@ export class SoundPlayer {
   private motorTime: number | undefined;
   /** Gear clacks played (diagnostics and tests; SONS-6). */
   clacks = 0;
-  /** SONS-7: the head's two servos (turning, looking up or down), a looped click train each. */
-  private servoVoices: { readonly tone: OscillatorNode; readonly toneOut: GainNode; readonly grind: AudioBufferSourceNode; readonly grindFilter: BiquadFilterNode; readonly grindOut: GainNode; readonly bright: BiquadFilterNode }[] | undefined;
-  /** Pitch of each head servo now, 0 still (diagnostics and tests; SONS-7). */
-  readonly servoPitches: [number, number] = [0, 0];
+  /** SONS-7d: the head servos' muffled bus, audio clock of the last call and knock phase per axis. */
+  private servoBus: BiquadFilterNode | undefined;
+  private servoClock: number | undefined;
+  private readonly servoPhase: [number, number] = [1, 1];
+  /** Servo knocks played (diagnostics and tests; SONS-7d). */
+  servoKnockCount = 0;
+  /** Knocks per second of each head servo now, 0 still (diagnostics and tests; SONS-7d). */
+  readonly servoTicks: [number, number] = [0, 0];
   /** Loudness of the left and right motors (diagnostics and tests; SONS-1). */
   readonly motorGains: [number, number] = [0, 0];
   /** The family's own rolling sound being looped (A9). */
@@ -1088,59 +1092,63 @@ export class SoundPlayer {
   }
 
   /**
-   * SONS-7: the head's two servos, `rates` the angular speed (rad/s) of each axis (turning, looking
-   * up or down). Called each frame; each whines high while its axis moves, spinning up fast to its
-   * plateau and winding down when it stops.
+   * SONS-7d: the head's two servos (turning, looking up or down), a train of small low knocks each,
+   * quicker as the axis turns faster. Called each frame; the knocks follow the audio clock, so a
+   * frame rate above or below the game's never doubles or drops them.
    */
   servos(axes: readonly ReturnType<typeof servoVoice>[]) {
-    const pitches = [0, 1].map(axis => this.enabled() ? axes[axis]?.pitch ?? 0 : 0);
-    const moving = pitches.some(pitch => pitch > 0);
-    this.servoPitches[0] = pitches[0]!;
-    this.servoPitches[1] = pitches[1]!;
-    if (!moving && !this.servoVoices) return;
+    const voices = [0, 1].map(axis => this.enabled() ? axes[axis] : undefined);
+    this.servoTicks[0] = voices[0]?.ticks ?? 0;
+    this.servoTicks[1] = voices[1]?.ticks ?? 0;
+    const moving = voices.some(voice => (voice?.ticks ?? 0) > 0);
     const context = moving ? this.ensure() : this.context;
     if (!context || !this.master) return;
-    const master = this.master;
-    const voices = this.servoVoices ??= [0, 1].map(axis => {
-      const bright = context.createBiquadFilter();
-      bright.type = 'lowpass';
-      bright.frequency.value = SERVO.bright;
-      bright.connect(master);
-      // The tiny motor's hum: a triangle, round and soft (SONS-7c, the saw sounded like a drill).
-      const tone = context.createOscillator();
-      tone.type = 'triangle';
-      tone.frequency.value = SERVO.start;
-      const toneOut = context.createGain();
-      toneOut.gain.value = 0;
-      tone.connect(toneOut).connect(bright);
-      tone.start();
-      // The gears' grind: noise in a band above the whine, following it.
-      const grind = context.createBufferSource();
-      grind.buffer = this.noiseBuffer(context);
-      grind.loop = true;
-      const grindFilter = context.createBiquadFilter();
-      grindFilter.type = 'bandpass';
-      grindFilter.Q.value = SERVO.grindQ;
-      grindFilter.frequency.value = SERVO.start * SERVO.grind;
-      const grindOut = context.createGain();
-      grindOut.gain.value = 0;
-      grind.connect(grindFilter).connect(grindOut).connect(bright);
-      grind.start(0, axis * 0.07);
-      return { tone, toneOut, grind, grindFilter, grindOut, bright };
-    });
     const now = context.currentTime;
+    const seconds = this.servoClock === undefined ? 0 : Math.min(0.1, Math.max(0, now - this.servoClock));
+    this.servoClock = now;
+    if (!moving) {
+      this.servoPhase[0] = this.servoPhase[1] = 1;
+      return;
+    }
+    if (!this.servoBus) {
+      this.servoBus = context.createBiquadFilter();
+      this.servoBus.type = 'lowpass';
+      this.servoBus.frequency.value = SERVO.muffle;
+      this.servoBus.Q.value = 0.5;
+      this.servoBus.connect(this.master);
+    }
     voices.forEach((voice, axis) => {
-      const pitch = pitches[axis]!;
-      const on = pitch > 0;
-      const level = axes[axis]?.level ?? 0;
-      voice.toneOut.gain.setTargetAtTime(on ? SERVO.gain * level : 0, now, on ? SERVO.spinUp / 2 : SERVO.fade);
-      voice.grindOut.gain.setTargetAtTime(on ? SERVO.gain * level * SERVO.grindShare * 4 : 0, now, on ? SERVO.spinUp / 2 : SERVO.fade);
-      // Spins up fast to its plateau, winds down to its start when the axis stops.
-      const target = on ? pitch : SERVO.start * (axis ? SERVO.second : 1);
-      const pace = on ? SERVO.spinUp : SERVO.spinDown;
-      voice.tone.frequency.setTargetAtTime(target, now, pace);
-      voice.grindFilter.frequency.setTargetAtTime(target * SERVO.grind, now, pace);
+      const knocks = servoKnocks(this.servoPhase[axis]!, voice?.ticks ?? 0, seconds || 1 / 60);
+      this.servoPhase[axis] = knocks.phase;
+      for (const at of knocks.at) this.knock(context, now + at, voice!.pitch, voice!.level);
     });
+  }
+
+  /** One servo knock: a short low thud whose pitch drops, and a muffled touch of gear contact. */
+  private knock(context: AudioContext, start: number, pitch: number, level: number) {
+    const bus = this.servoBus!;
+    const end = start + SERVO.seconds;
+    const thud = context.createOscillator();
+    thud.type = 'sine';
+    thud.frequency.setValueAtTime(pitch * (1.1 + this.random() * 0.1), start);
+    thud.frequency.exponentialRampToValueAtTime(pitch * SERVO.drop, end);
+    const thudOut = context.createGain();
+    thudOut.gain.setValueAtTime(0.0001, start);
+    thudOut.gain.exponentialRampToValueAtTime(SERVO.gain * level, start + 0.004);
+    thudOut.gain.exponentialRampToValueAtTime(0.0001, end);
+    thud.connect(thudOut).connect(bus);
+    const contact = context.createBufferSource();
+    contact.buffer = this.noiseBuffer(context);
+    const contactOut = context.createGain();
+    contactOut.gain.setValueAtTime(SERVO.gain * SERVO.contact * level, start);
+    contactOut.gain.exponentialRampToValueAtTime(0.0001, start + SERVO.seconds / 2);
+    contact.connect(contactOut).connect(bus);
+    thud.start(start);
+    thud.stop(end + 0.01);
+    contact.start(start, this.random() * 0.2);
+    contact.stop(start + SERVO.seconds / 2 + 0.01);
+    thud.onended = () => { thud.disconnect(); thudOut.disconnect(); contact.disconnect(); contactOut.disconnect(); };
+    this.servoKnockCount++;
   }
 
   private clack() {
@@ -1148,12 +1156,10 @@ export class SoundPlayer {
   }
 
   private stopMotors() {
-    for (const voice of this.servoVoices ?? []) {
-      try { voice.tone.stop(); voice.grind.stop(); } catch { /* already stopped */ }
-      for (const node of Object.values(voice)) node.disconnect();
-    }
-    this.servoVoices = undefined;
-    this.servoPitches[0] = this.servoPitches[1] = 0;
+    this.servoBus?.disconnect();
+    this.servoBus = undefined;
+    this.servoClock = undefined;
+    this.servoTicks[0] = this.servoTicks[1] = 0;
     const voices = this.motorVoices;
     this.motorVoices = undefined;
     this.motorGains[0] = this.motorGains[1] = 0;

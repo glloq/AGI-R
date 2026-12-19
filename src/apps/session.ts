@@ -1390,7 +1390,7 @@ export function startSession(
     for (const axis of [0, 1] as const) {
       servoRates[axis] = beforeMode !== world.body.mode ? 0 : axisRate(world.body.aim[axis] - beforeAim[axis]!, seconds);
     }
-    // SONS-7b: slow, low and soft; fast, high and loud; a long sweep climbs higher.
+    // SONS-7b/7d: slow, sparse soft knocks; fast, a quick louder train; a long sweep quicker still.
     servoAxes = servoSweep.step(servoRates, seconds);
     // Sounds and moods the animations asked for during this tick (presentation only).
     const animation = world.animation;
@@ -1589,7 +1589,7 @@ export function startSession(
     const [leftTrack, rightTrack] = tracked ? trackSpeeds(world.motion.wheel, world.motion.turn) : [0, 0];
     sounds.motors(leftTrack, rightTrack, tracked && world.motion.boost);
     sounds.servos(running ? servoAxes : []);
-    expose('servos', `${Math.round(sounds.servoPitches[0])},${Math.round(sounds.servoPitches[1])}`);
+    expose('servos', `${Math.round(sounds.servoTicks[0])},${Math.round(sounds.servoTicks[1])}`);
     if (sounds.robotMechanicsReady) expose('robotMechanicsReady', 'true');
     expose('motors', `${sounds.motorGains[0].toFixed(2)},${sounds.motorGains[1].toFixed(2)}`);
     expose('rolling', sounds.rollingKind ?? 'none');
