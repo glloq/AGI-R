@@ -339,6 +339,39 @@ for(const item of firstContextCandidates){
  $('variantRows').append(row);
 }
 
+const comparisonBank=registerSpeechVariants(Object.keys(recipes),firstContextCandidates.filter(x=>shortlist.includes(x.id)));
+const listeningSession=listeningLines.map(()=>({variant:Math.random()<.5?'A':'B',heard:new Set(),vote:null}));
+let listeningIndex=0,listenRevealed=false;
+const listenVoteButtons=[['A','preferA'],['B','preferB'],['Pareil','preferSame']];
+function updateListening(){
+ const state=listeningSession[listeningIndex],ready=state.heard.size===2,answer=$('listenAnswer');
+ $('listenReveal').disabled=!ready;
+ $('listenReveal').setAttribute('aria-expanded',String(listenRevealed));
+ $('listenReveal').textContent=listenRevealed?'Masquer':'Révéler';
+ answer.hidden=!listenRevealed;
+ answer.textContent=listenRevealed?listeningLines[listeningIndex][0]+' Variante : '+state.variant+'.'+(state.vote?' Ton choix : '+state.vote+'.':''):'';
+ for(const [vote,id] of listenVoteButtons){
+  $(id).disabled=!ready||listenRevealed;$(id).setAttribute('aria-pressed',String(state.vote===vote));
+ }
+ for(const [index,button] of [...$('listeningPhrases').children].entries())button.setAttribute('aria-pressed',String(index===listeningIndex));
+ $('listenProgress').textContent=listeningSession.filter(x=>x.vote!==null).length+' / '+listeningLines.length+' comparaisons notées sur cette page.';
+}
+for(const [i] of listeningLines.entries()){
+ const button=document.createElement('button');button.type='button';button.textContent=String(i+1).padStart(2,'0');
+ button.setAttribute('aria-label','Réplique '+(i+1));
+ button.onclick=()=>{listeningIndex=i;listenRevealed=false;audio.pause();updateListening();};
+ $('listeningPhrases').append(button);
+}
+for(const side of ['A','B'])$('listen'+side).onclick=async()=>{
+ const state=listeningSession[listeningIndex],id=listeningIndex,src=audio.src;
+ await speak(null,{phones:listeningLines[id][1],bank:side===state.variant?comparisonBank:null,label:'Réplique '+(id+1)+' · '+side});
+ if(audio.src!==src)state.heard.add(side);
+ updateListening();
+};
+for(const [vote,id] of listenVoteButtons)$(id).onclick=()=>{listeningSession[listeningIndex].vote=vote;updateListening();};
+$('listenReveal').onclick=()=>{listenRevealed=!listenRevealed;updateListening();};
+updateListening();
+
 const contrast=[
  [['chou','ch ou'],['joue','zh ou']],
  [['fou','f ou'],['vous','v ou']],

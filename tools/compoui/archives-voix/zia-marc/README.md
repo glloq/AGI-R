@@ -127,3 +127,7 @@ Les témoins F et CH, ainsi que l'attaque et la sortie des sons, servent au cont
 
 « Liaisons ciblées » est une option séparée pour le texte libre. Les phonèmes
 manuels et les phrases d'exemple restent intacts. Le banc reste à 46/64.
+
+« Écoute à l’aveugle » compare des répliques inédites de jeu à niveau et débit
+comparables, sans toucher la lecture normale. La sélection est détaillée dans
+`VARIANTES.md` et vérifiée par `audit-ecoute.mjs`.

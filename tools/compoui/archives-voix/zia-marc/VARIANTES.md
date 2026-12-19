@@ -154,3 +154,23 @@ jusqu'à ~24 ms gagnées ou ~62 ms ajoutées malgré le phonème en moins.
 Ni voix plus naturelle ni rythme mieux maîtrisé ne sont démontrés.
 Reprendre ce point seulement en préservant la structure et les durées des
 autres syllabes ; ne pas effacer de schwas en masse.
+
+## 10 h Paris — Sélection mise à l’écoute, sans nouveau son (46/64)
+
+« Écoute à l’aveugle » sépare le test de l’atelier de voix. Huit nouvelles
+répliques, phonèmes fixés pour ne pas tester simultanément le transcripteur.
+Chaque phrase oppose le témoin sans variantes à la combinaison de huit
+candidats : **AN, EU, R, B, D, G, V et J**. Les deux nasales moins régulières
+**IN et ON** restent écoutables séparément dans le banc, pas dans la sélection.
+Le côté témoin change aléatoirement indépendamment pour chaque phrase ; aucun
+choix n'est transmis ni enregistré au-delà de la page. « Pareil » reste possible.
+Les liaisons ciblées du texte libre ne sont pas incluses dans cet A/B.
+
+`node audit-ecoute.mjs` : 120 paires (huit phrases × cinq voix × trois débits
+×1, ×2,5 et ×4,5). Tous les candidats entrent effectivement en jeu sur les
+segments annoncés. Les durées de chaque paire correspondent à l'échantillon ;
+plus grand écart RMS mesuré 0,022 dB après normalisation, pas une mesure de
+sonie humaine. Chromium hors ligne à 430 px, transport clavier, révélation
+après les deux écoutes, saisie libre et phonèmes manuels intacts, aucun accès
+réseau. Les écoutes servent à décider si les améliorations sont perceptibles ;
+aucun score de compréhension instrumentale n'est présenté comme un avis humain.

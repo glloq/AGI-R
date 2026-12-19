@@ -17,6 +17,19 @@ const firstContextCandidates=Object.freeze([
  {id:'v-avant-voyelle',base:'v',context:'avant-voyelle',label:'V · « On va vite »',phrase:'On va vite.',phones:'on | v a | v i t .',samplePhones:'v ou .',contrastPhones:'f ou .',contrastLabel:'Fou (F)',tailNas:1,f2:1,fricAir:.80},
  {id:'zh-avant-voyelle',base:'zh',context:'avant-voyelle',label:'J · « Le jeu démarre »',phrase:'Le jeu démarre.',phones:'l schwa | zh eu | d e m a r .',samplePhones:'zh ou .',contrastPhones:'ch ou .',contrastLabel:'Chou (CH)',tailNas:1,f2:1,fricAir:.80},
 ]);
+// Stronger acoustic candidates for the comparative preview, not production defaults.
+const shortlist=Object.freeze(['an-fin','eu-occl','r-entre-voyelles','b-avant-voyelle','d-avant-voyelle',
+ 'g-avant-voyelle','v-avant-voyelle','zh-avant-voyelle']);
+const listeningLines=Object.freeze([
+ ['Baisse la lampe. Elle descend.', 'b ai s | l a | l an p . ai l | d e s an .', ['an-fin','b-avant-voyelle','d-avant-voyelle']],
+ ['Il y a deux portes au fond.', 'i l | j | a | d eu | p or r t | o | f on .', ['eu-occl','d-avant-voyelle']],
+ ['Le jeton vert arrive.', 'l schwa | zh schwa t on | v ai r | a r i v .', ['zh-avant-voyelle','v-avant-voyelle','r-entre-voyelles']],
+ ['Garde la porte ouverte.', 'g a r d | l a | p or r t | ou v ai r t .', ['g-avant-voyelle','v-avant-voyelle']],
+ ['Déplace le bloc vers le banc.', 'd e p l a s | l schwa | b l or k | v ai r | l schwa | b an .', ['an-fin','b-avant-voyelle','d-avant-voyelle','v-avant-voyelle']],
+ ['La lumière est éteinte.', 'l a | l u m j ai r | ai t | e t in t .', ['r-entre-voyelles']],
+ ['J’ai gardé le jeu en mode neutre.', 'zh e | g a r d e | l schwa | zh eu | an | m o d | n eu t r .', ['zh-avant-voyelle','g-avant-voyelle','d-avant-voyelle','eu-occl']],
+ ['Au signal, vérifie le sas.', 'o | s i gn a l , v e r i f i | l schwa | s a s .', ['v-avant-voyelle','r-entre-voyelles']],
+]);
 function registerSpeechVariants(canonical,variants){
  const bases=new Set(canonical), ids=new Set(bases), contextsSeen=new Set();
  if(bases.size!==36||canonical.length!==36)throw Error('Le banc attend 36 identifiants de base distincts.');

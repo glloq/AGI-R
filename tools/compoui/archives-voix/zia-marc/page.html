@@ -44,6 +44,13 @@ main{max-width:1020px;padding-top:12px;padding-bottom:8px}h1{font-size:clamp(1.3
 <p><label><input id="naturalLinks" type="checkbox"> Liaisons ciblées (essai sur le texte libre)</label></p>
 <div id="variantRows"></div></details>
 </section>
+<details class="box" id="listeningLab"><summary>Écoute à l’aveugle · répliques inédites</summary>
+<p><small>La version d’essai change de côté d’une phrase à l’autre. Avant de révéler le texte, note ce que tu as compris. Choisis ensuite l’écoute la plus claire, ou « Pareil ». Les résultats ne sont pas envoyés.</small></p>
+<div class="row chips small-row" id="listeningPhrases" role="group" aria-label="Répliques à comparer"></div>
+<div class="row small-row" role="group" aria-label="Lecture comparative"><button type="button" id="listenA">▶ A</button><button type="button" id="listenB">▶ B</button><button type="button" id="listenReveal" aria-expanded="false" aria-controls="listenAnswer" disabled>Révéler</button></div>
+<div class="row small-row" role="group" aria-label="Préférence d’écoute"><small>Plus clair :</small><button type="button" id="preferA" aria-pressed="false" disabled>A</button><button type="button" id="preferB" aria-pressed="false" disabled>B</button><button type="button" id="preferSame" aria-pressed="false" disabled>Pareil</button></div>
+<p id="listenAnswer" hidden></p><p><small id="listenProgress" aria-live="polite"></small></p>
+</details>
 <section class="box" aria-label="Réglages de la voix">
 <div class="axes">
 <div class="axis"><label for="speed">Débit</label><input id="speed" type="range" min="50" max="1000" step="5" value="380"><output id="rate" for="speed">×3,8</output></div>
