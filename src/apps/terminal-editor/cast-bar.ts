@@ -2,6 +2,7 @@ import { aiCast, aiCastIds, castOf, type AiCastId } from '../../content/ai-cast'
 import type { Entity, Room } from '../../content/room';
 import { isZiaScreenModel, screenColours } from '../../content/zia-screens';
 import { h } from './dom';
+import { mountVoicePanel } from './voice-panel';
 
 /**
  * « Distribution » (lot IA-2, docs/96, greg 2026-12-17): who is who. greg 2026-12-18: condensed at
@@ -60,7 +61,9 @@ export function mountCastBar(host: CastBarHost) {
   detail.dataset.castDetail = '';
   const caption = h('p', { className: 'cast-caption' });
   caption.dataset.castCaption = '';
-  const element = h('section', { className: 'cast-bar', ariaLabel: 'Distribution' }, cards, caption, detail);
+  // VOIX-1 (docs/109): the voice of the chosen AI, folded under her screens.
+  const voice = mountVoicePanel(host);
+  const element = h('section', { className: 'cast-bar', ariaLabel: 'Distribution' }, cards, caption, detail, voice.element);
   element.dataset.castBar = '';
   const buttons = new Map<AiCastId, { button: HTMLButtonElement; count: HTMLElement }>();
 
@@ -132,6 +135,7 @@ export function mountCastBar(host: CastBarHost) {
     fold.ontoggle = () => { listOpen = fold.open; };
     // greg 2026-12-18: no text under the cast; the chosen card says who is set, the fold lists the screens.
     detail.replaceChildren(...(screens.length ? [fold] : []));
+    voice.render(chosen);
   }
 
   // Drawn by the page's own render (the room is not there yet when the page is built).

@@ -1,0 +1,62 @@
+// VOIX-1 (docs/109, greg 2026-12-19) : les IA disent leurs messages avec les phonèmes de COMPOUI,
+// chacune dans sa voix ; l'onglet ZIA règle la voix de l'IA choisie sous la Distribution.
+import { expect, test } from '@playwright/test';
+import { openTestRoom } from './helpers';
+
+test.use({ viewport: { width: 1680, height: 960 } });
+
+const veilleuse = async () => {
+  const { readFileSync } = await import('node:fs');
+  return JSON.parse(readFileSync('tests/e2e/fixtures/veilleuse.json', 'utf8'));
+};
+
+test('onglet ZIA : la voix de Roux se règle, s’essaie et revient à sa base', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, { ...await veilleuse(), title: 'Voix' }, { atelier: 'terminaux' });
+  const bar = page.locator('[data-cast-bar]');
+  await expect(bar).toBeVisible({ timeout: 20_000 });
+  await bar.locator('[data-cast-who="roux"]').click();
+  const panel = bar.locator('[data-voice-panel]');
+  await panel.locator('summary').click();
+  await expect(panel.locator('summary')).toHaveText('Voix de Roux');
+  await expect(panel.locator('[data-voice-base]')).toHaveValue('smiley');
+  // Ses curseurs partent de sa base (débit ×3,35 de la voix claire).
+  await expect(panel.locator('[data-voice-knob="rate"]')).toHaveValue('3.35');
+  await panel.locator('[data-voice-base]').selectOption('ronds');
+  await panel.locator('[data-voice-knob="melody"]').fill('2');
+  await panel.locator('[data-voice-knob="melody"]').dispatchEvent('change');
+  // Une autre IA puis Roux : ses réglages restent.
+  await bar.locator('[data-cast-who="zia"]').click();
+  await expect(panel.locator('summary')).toHaveText('Voix de ZIA');
+  await expect(panel.locator('[data-voice-base]')).toHaveValue('zia');
+  await bar.locator('[data-cast-who="roux"]').click();
+  await expect(panel.locator('[data-voice-base]')).toHaveValue('ronds');
+  await expect(panel.locator('[data-voice-knob="melody"]')).toHaveValue('2');
+  await expect(panel.locator('[data-voice-knob="melody"]')).toHaveAttribute('data-own', 'true');
+  await panel.locator('[data-voice-listen]').click();
+  await expect(panel).toHaveAttribute('data-voice-played', '1');
+  await page.screenshot({ path: test.info().outputPath('voix-roux.png') });
+  await panel.locator('[data-voice-reset]').click();
+  await expect(panel.locator('[data-voice-base]')).toHaveValue('smiley');
+  await expect(panel.locator('[data-voice-knob="melody"]')).toHaveAttribute('data-own', 'false');
+});
+
+test('en jeu : ZIA dit son message, une IA muette reste écrite', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const fixture = await veilleuse();
+  const room = {
+    ...fixture, title: 'Voix en jeu',
+    settings: { ...fixture.settings, voices: { gris: { mute: true } } },
+    reactions: [
+      { id: 'bonjour', label: 'Bonjour', when: [{ on: 'level-starts' }], rerun: 'ignore',
+        do: [{ do: 'zia', text: 'Bonjour R-01.' }, { do: 'wait', seconds: 1 }, { do: 'zia', who: 'gris', text: 'Je reste muette.' }, { do: 'wait', seconds: 1 }, { do: 'zia', who: 'bleu', text: 'Moi je parle.' }] },
+    ],
+  };
+  await openTestRoom(page, room, { start: 'sandbox' });
+  const view = page.locator('canvas[data-robot-model]');
+  await expect(page.locator('[data-zia-notify]')).toContainText('Bonjour R-01.');
+  await expect(view).toHaveAttribute('data-zia-spoken', '1:zia', { timeout: 15_000 });
+  await expect(page.locator('[data-zia-notify]')).toContainText('Moi je parle.', { timeout: 15_000 });
+  // Gris est muette : le message suivant dit est celui de Bleu.
+  await expect(view).toHaveAttribute('data-zia-spoken', '2:bleu', { timeout: 15_000 });
+});
