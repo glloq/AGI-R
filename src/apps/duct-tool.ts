@@ -9,7 +9,7 @@ import { storeyCount, storeyElevation, storeyLabel, storeyPlan, withStorey } fro
 import { planElementOf } from '../content/floor-plan-element';
 import { surfaceHit } from '../content/tube-route';
 import { alongAxis, onLevel } from '../content/tube-points';
-import { clampLevel, ductBase, ductCentre, ductHandles, ductMiddles, ductOutline, HANDLE_LIFT, movedPoints, sideAt, snapTo, squareCorner } from '../content/duct-edit';
+import { clampLevel, joinPoints, ductBase, ductCentre, ductHandles, ductMiddles, ductOutline, HANDLE_LIFT, movedPoints, sideAt, snapTo, squareCorner } from '../content/duct-edit';
 import { DUCT_FILLS, DUCT_GAUGES, ductGauge, type DuctFill, type DuctGauge } from '../content/duct-fill';
 
 /*
@@ -826,20 +826,39 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     return found?.kind === 'duct' && hit ? { id: found.id, at: [hit.at[0], hit.at[2]] } : undefined;
   }
 
-  /** The place of the chosen duct's roof under a client point, side by side at its heights (lot CONDUITS-3). */
-  function roofPlace(x: number, y: number): { side: number; at: Point } | undefined {
+  /**
+   * Where a client point meets the roof of `duct`, side by side at its heights (lot CONDUITS-3):
+   * the point of the plan and how far along the ray (to keep the nearest of several ducts).
+   */
+  function roofHit(duct: PlanDuct, x: number, y: number): { at: Point; far: number } | undefined {
     const whole = plan();
-    const duct = chosen();
-    if (!whole || !duct) return undefined;
+    if (!whole) return undefined;
     const { origin, direction } = ray(x, y);
     const levels = ductLevels(duct);
     for (let side = 0; side < duct.points.length - 1; side++) {
       const roof = ductBase(whole, duct) + Math.max(levels[side] ?? 0, levels[side + 1] ?? 0) + ductHeight(duct) + DUCT.shell;
       const at = onLevel(origin, direction, roof, 0.01);
-      const found = at && sideAt([duct.points[side]!, duct.points[side + 1]!], at);
-      if (at && found) return placeOn(duct.id, at);
+      if (at && sideAt([duct.points[side]!, duct.points[side + 1]!], at)) return { at, far: (roof - origin[1]) / direction[1] };
     }
     return undefined;
+  }
+  /** The place of the chosen duct's roof under a client point (lot CONDUITS-3). */
+  function roofPlace(x: number, y: number): { side: number; at: Point } | undefined {
+    const duct = chosen();
+    const hit = duct && roofHit(duct, x, y);
+    return duct && hit ? placeOn(duct.id, hit.at) : undefined;
+  }
+  /** The duct under a client point, its surfaces first, else the nearest roof of the storey (lot CONDUITS-4). */
+  function ductAt(x: number, y: number, storey: number): { id: string; at: Point } | undefined {
+    const found = ductUnder(x, y);
+    if (found) return found;
+    let best: { id: string; at: Point; far: number } | undefined;
+    for (const duct of ducts()) {
+      if ((duct.storey ?? 0) !== storey) continue;
+      const hit = roofHit(duct, x, y);
+      if (hit && (!best || hit.far < best.far)) best = { id: duct.id, ...hit };
+    }
+    return best && { id: best.id, at: best.at };
   }
 
   /** The side of the chosen duct under a point of the plan (lot CONDUITS-3), its shell included. */
@@ -881,6 +900,29 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
       if (drawing) {
         if (event.detail >= 2 && drawing.points.length >= 2) {
           finish();
+          return true;
+        }
+        // Another duct clicked (lot CONDUITS-4): the tracing ends square on its side and joins it.
+        const target = drawing.points.length ? ductAt(event.clientX, event.clientY, drawing.storey) : undefined;
+        const other = target && target.id !== drawing.extend?.id ? ducts().find(item => item.id === target.id && (item.storey ?? 0) === drawing!.storey) : undefined;
+        const spot = other && target ? sideAt(other.points, target.at, DUCT.width / 2 + DUCT.shell + 0.12) : undefined;
+        if (other && target && spot) {
+          const joined = joinPoints(drawing.points.at(-1)!, [other.points[spot.side]!, other.points[spot.side + 1]!], target.at);
+          if (!joined) {
+            say(`Raccord impossible ici : arrivez sur « ${other.id} » par le travers, loin de ses bouts.`);
+            refresh();
+            return true;
+          }
+          drawing.points.push(...joined);
+          drawing.levels.push(...joined.map(() => drawing!.level));
+          const name = other.id;
+          finish();
+          if (!drawing) say(`Raccordé à « ${name} » : R-01 passe de l’un à l’autre.`, 'info');
+          else {
+            drawing.points.splice(-joined.length);
+            drawing.levels.splice(-joined.length);
+          }
+          refresh();
           return true;
         }
         const found = floorAt(event.clientX, event.clientY);

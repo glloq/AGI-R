@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { clampLevel, ductHandles, ductMiddles, ductOutline, HANDLE_LIFT, movedPoints, snapTo, squareCorner } from '../src/content/duct-edit';
-import { DUCT } from '../src/content/floor-plan-ducts';
-import { extendDuct, moveDuctPoint } from '../src/content/floor-plan-ops';
+import { clampLevel, joinPoints, ductHandles, ductMiddles, ductOutline, HANDLE_LIFT, movedPoints, snapTo, squareCorner } from '../src/content/duct-edit';
+import { DUCT, junctionAt } from '../src/content/floor-plan-ducts';
+import { extendDuct, interpretDuct, moveDuctPoint } from '../src/content/floor-plan-ops';
 import { floorPlanSchema } from '../src/content/room';
 import { singleRoomPlan } from '../src/content/floor-plan';
 import { complexePlan } from './fixtures/maps/complexe-v1';
@@ -62,6 +62,23 @@ describe('conduits réglés dans la vue (lot CD-1, docs/81)', () => {
     expect(around?.points).toEqual([[-2.5, 1.5], [-2.5, 0], [0, 0]]);
     expect(around?.openings?.[0]).toMatchObject({ side: 1, at: 1.5, face: 'top' });
     expect(around?.capped).toEqual([false, true]);
+  });
+
+  it('raccorde un tracé au côté d’un autre conduit, à angle droit et loin de ses bouts (CONDUITS-4)', () => {
+    const side = [[-2.5, 0], [2.5, 0]] as const;
+    // Straight in front: one point on its middle line.
+    expect(joinPoints([0.5, -1.5], side, [1.2, 0.1])).toEqual([[0.5, 0]]);
+    // Off its length: a corner, then the click, kept clear of its ends.
+    expect(joinPoints([4, -1.5], side, [2.4, 0.1])).toEqual([[1.85, -1.5], [1.85, 0]]);
+    // On its line, or a side too short: no join.
+    expect(joinPoints([3, 0], side, [1, 0])).toBeUndefined();
+    expect(joinPoints([0, -1], [[0, 0], [1, 0]], [0.5, 0])).toBeUndefined();
+    // The duct laid that way is joined (the engine's PL-14c junction).
+    const base = floorPlanSchema.parse({ ...singleRoomPlan(6, 4), ducts: [{ id: 'conduit-1', points: [[-2.5, 0], [2.5, 0]] }] });
+    const made = interpretDuct(base, [[0.5, -1.5], ...joinPoints([0.5, -1.5], side, [1.2, 0.1])!]);
+    expect(made.kind).toBe('duct');
+    const laid = made.kind === 'duct' ? made.plan.ducts.at(-1)! : undefined;
+    expect(laid && junctionAt(laid, 1, made.kind === 'duct' ? made.plan.ducts : [])?.duct.id).toBe('conduit-1');
   });
 
   it('les conduits de Complexe ont tous leurs croix', () => {
