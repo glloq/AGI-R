@@ -1,10 +1,15 @@
 // Lot P-0 (docs/73, greg 2026-12-10, question 158) : la plateforme paramétrique. Une carte du rail
 // « Plateformes » la pose ; l'inspecteur règle sa hauteur (selon ce que R-01 peut faire), sa forme,
 // son style et ses bords en images ; l'aide au saut la suit.
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { fixtureRoom, frameSelection, openTestRoom, openTool } from './helpers';
 
 test.use({ viewport: { width: 1680, height: 960 } });
+
+/** A platform's options are folds, open only when used (docs/103, INSPECTEUR-3): open them to set one. */
+const unfold = (page: Page) => page.locator('details.platform-fold').evaluateAll(folds => {
+  for (const fold of folds) (fold as HTMLDetailsElement).open = true;
+});
 
 test('plateforme : un clic la pose, sa fiche en images la change, l’aide au saut la mesure', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
@@ -58,6 +63,7 @@ test('plateforme mobile : seule, plusieurs points tracés en bleu, circuit, puis
   const move = sheet.locator('[data-platform-movement]');
   await expect(move).toHaveAttribute('data-platform-movement', 'none');
   // No button, lever or plate in this room: « Sur signal » says what to place first.
+  await unfold(page);
   await expect(move.locator('[data-platform-move="signal"]')).toBeDisabled();
 
   await move.locator('[data-platform-move="cycle"]').click();
@@ -101,6 +107,7 @@ test('plateforme mobile : les points se tirent dans la vue, chaque point a sa vi
   await left.locator('[data-equipment-side] [data-equipment-model="form:platform"]').click();
   await expect(canvas).toHaveAttribute('data-edit-selection', /^forme-platform-\d+$/);
   const sheet = page.locator('[data-form-settings="platform"]');
+  await unfold(page);
   await sheet.locator('[data-platform-move="cycle"]').click();
   await expect(sheet.locator('[data-route-point="0:x"]')).toHaveValue('2');
 
@@ -152,6 +159,7 @@ test('piège : la plateforme s’effondre ou tombe sur signal, un trou noir se p
   const trap = sheet.locator('[data-platform-trap]');
   await expect(trap).toHaveAttribute('data-platform-trap', 'none');
   // No button, lever or plate in this room: « Sur signal » says what to place first.
+  await unfold(page);
   await expect(trap.locator('[data-platform-trap-kind="signal"]')).toBeDisabled();
   await expect(trap.locator('[data-platform-trap-kind="appear"]')).toBeDisabled();
   await trap.locator('[data-platform-trap-kind="collapse"]').click();
@@ -161,6 +169,7 @@ test('piège : la plateforme s’effondre ou tombe sur signal, un trou noir se p
   await trap.locator('[data-trap="after"]').fill('2.5');
   await expect(side.locator('[data-equipment-item]').last()).toContainText('s’effondre');
   // A moving platform is never a trap: choosing a movement drops it, « Fixe » gives it back.
+  await unfold(page);
   await sheet.locator('[data-platform-move="cycle"]').click();
   await expect(sheet.locator('[data-platform-trap]')).toContainText('ne peut pas être un piège');
   await sheet.locator('[data-platform-move="none"]').click();
@@ -199,6 +208,7 @@ test('tremplin : sa carte le pose, sa fiche « Tremplin » règle 0,5 / 1 / 1,5 
   await expect(side.locator('[data-equipment-item]').last()).toContainText('Lance R-01 à 1,5 m');
   // A parametric platform has the same sheet, under « Piège ».
   await side.locator('[data-equipment-model="form:platform"]').click();
+  await unfold(page);
   await expect(page.locator('[data-form-settings="platform"] .platform-spring [data-spring-height="none"]')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('[data-form-settings="platform"] .platform-spring [data-spring-height="0.5"]').click();
   await expect(page.locator('[data-form-settings="platform"] .platform-spring [data-spring-height="0.5"]')).toHaveAttribute('aria-pressed', 'true');
@@ -278,6 +288,7 @@ test('rampe liée : ajoutée depuis la fiche de la plateforme, réglée, elle su
   await expect(canvas).toHaveAttribute('data-edit-selection', /^forme-platform-\d+$/);
   const platformId = (await canvas.getAttribute('data-edit-selection'))!;
   const sheet = page.locator('[data-form-settings="platform"]');
+  await unfold(page);
   await sheet.locator('[data-ramp-side="north"]').click();
   await expect(canvas).toHaveAttribute('data-edit-selection', /^rampe-\d+$/);
   const ramp = page.locator('[data-form-settings="ramp"]');
@@ -290,6 +301,7 @@ test('rampe liée : ajoutée depuis la fiche de la plateforme, réglée, elle su
   await expect(sheet.locator('[data-platform-ramps]')).toHaveAttribute('data-platform-ramps', '1');
   await sheet.locator('[data-platform-height="0.48"]').click();
   await expect(sheet.locator('[data-platform-height="0.48"]')).toHaveAttribute('aria-pressed', 'true');
+  await unfold(page);
   await sheet.locator('[data-ramp-side="north"]').click();
   await expect(canvas).toHaveAttribute('data-edit-selection', /^rampe-\d+$/);
   await expect(page.locator('[data-form-settings="ramp"]')).toContainText('Montée 48 cm');
@@ -333,6 +345,7 @@ test('plateforme mobile : « Ouvrir dans Animer » montre son trajet, réglable 
   await openTool(left, 'Plateformes');
   await left.locator('[data-equipment-side] [data-equipment-model="form:platform"]').click();
   const sheet = page.locator('[data-form-settings="platform"]');
+  await unfold(page);
   await sheet.locator('[data-platform-move="cycle"]').click();
   const id = (await page.locator('canvas[data-robot-model]').getAttribute('data-edit-selection'))!;
   await sheet.locator(`[data-platform-animate="${id}"]`).click();

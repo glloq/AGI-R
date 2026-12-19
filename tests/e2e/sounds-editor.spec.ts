@@ -332,6 +332,11 @@ test('Sons : l’inspecteur range les sons par usage, une portée par objet, la 
   const left = page.locator('[data-panel="left"] .sound-left');
   const right = page.locator('[data-panel="right"] .sound-right');
   await expect(right).toContainText('Choisissez une source sur le plan ou dans l’arbre');
+  // Nothing chosen: the column shows the level's sound budget, one line per measure (SONS-5).
+  await expect(right.locator('[data-sound-budget-row="continuous"]')).toContainText('Sons continus');
+  // The four tabs of the left panel stand on one line.
+  const tops = await left.locator('.studio-left-tabs [role="tab"]').evaluateAll(tabs => tabs.map(tab => Math.round(tab.getBoundingClientRect().top)));
+  expect(new Set(tops).size).toBe(1);
 
   // The door of the red room: its name as the title, one block per usage (when the sound plays).
   await dock.locator('.sound-pins button[data-sound-source="plan-door-porte-rouge"]').click();

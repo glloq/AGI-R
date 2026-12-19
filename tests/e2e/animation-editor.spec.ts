@@ -131,7 +131,7 @@ test.describe('atelier d’animation', () => {
     // 11. A trigger: the animation no longer starts with the level, a controller starts it from the switch of the room.
     // The inspector shows the selected keys and their track first: the animation's own settings are folded below.
     const settings = page.locator('[data-anim-clip-settings]');
-    if (!await settings.evaluate(element => (element as HTMLDetailsElement).open)) await settings.locator('summary').click();
+    if (!await settings.evaluate(element => (element as HTMLDetailsElement).open)) await settings.locator(':scope > summary').click();
     const autoplay = settings.locator('[data-key="clip.autoplay"]');
     await expect(autoplay).toBeChecked();
     await autoplay.uncheck();
