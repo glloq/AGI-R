@@ -61,6 +61,24 @@ export function sideModes(stairs: Pick<Stairs, 'sides'>, rooms: FloorPlan['rooms
   });
 }
 
+/**
+ * Colliders given in a form's own frame, as fractions of the world box once the form is turned by
+ * `yaw` quarter turns (as `orientationMatrix`: one turn takes +X to −Z). Unturned, a rail going down
+ * −X, +Z or −Z kept the slope of +X: R-01 met it rising the other way (greg 2026-12-18).
+ */
+export function turnedColliders(colliders: readonly { min: readonly [number, number, number]; max: readonly [number, number, number] }[], yaw: number) {
+  const turns = ((yaw % 4) + 4) % 4;
+  const round = (value: number) => Math.round(value * 1e6) / 1e6;
+  return colliders.map(({ min, max }) => {
+    let [a, b] = [[min[0] - 0.5, min[1], min[2] - 0.5], [max[0] - 0.5, max[1], max[2] - 0.5]];
+    for (let turn = 0; turn < turns; turn++) [a, b] = [[a[2]!, a[1]!, -a[0]!], [b[2]!, b[1]!, -b[0]!]];
+    return {
+      min: [round(Math.min(a[0]!, b[0]!) + 0.5), min[1], round(Math.min(a[2]!, b[2]!) + 0.5)] as [number, number, number],
+      max: [round(Math.max(a[0]!, b[0]!) + 0.5), max[1], round(Math.max(a[2]!, b[2]!) + 0.5)] as [number, number, number],
+    };
+  });
+}
+
 /** Quarter turns of a form rising along +X so that it rises the way of the flight. */
 const yawOf = (alongX: boolean, sign: number) => alongX ? (sign > 0 ? 0 : 2) : (sign > 0 ? 3 : 1);
 
@@ -95,7 +113,8 @@ export function stairTrims(stairs: Stairs, flight: Flight, rooms: FloorPlan['roo
         surface: { material: 'panels', tint: '#8c949a' }, castShadow: false,
         form: { shape: 'stair-rail', params: { l: run, h: rise, r: TRIM.rail, kind: 0 } }, yaw,
         position: [x, round(bottom + height / 2), z], size: alongX ? [run, height, TRIM.railDepth] : [TRIM.railDepth, height, run],
-        colliders: stairRailColliders({ l: run, h: rise, r: TRIM.rail, kind: 0 }),
+        // Fractions of the world box: the form's frame (rising towards +X) turned like the rail.
+        colliders: turnedColliders(stairRailColliders({ l: run, h: rise, r: TRIM.rail, kind: 0 }), yaw),
       } as Entity);
     }
     if (mode === 'wall') {

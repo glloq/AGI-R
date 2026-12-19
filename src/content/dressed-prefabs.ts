@@ -3,7 +3,7 @@ import type { Prefab } from './prefabs';
 import type { Entity } from './room';
 
 /*
- * Mobilier habillé (lot HABILLAGE-1, greg 2026-12-18): the kit's furniture is bare (an empty shelf, a
+ * Mobilier habillé (lots HABILLAGE-1 et -2, greg 2026-12-18): the kit's furniture is bare (an empty shelf, a
  * bench with nothing on it); what used to be modelled on it (cartons, books, trays, pots, a lamp)
  * is now made of other kit objects, placed on top as an assembly of the catalogue. One click in
  * Construire chooses the whole assembly, a double-click one object; « Ouvrir l'assemblage dans
@@ -153,6 +153,81 @@ export const dressings: Readonly<Record<string, Dressing>> = {
       box('instant-photo', 'Photo', [-0.05 * w, h, -0.05 * d], [0.088, 0.006, 0.107]),
       box('book-stack', 'Livres', [0.22 * w, h, -0.05 * d], [0.24 * w, 0.08, 0.5 * d], '#9a9fa3'),
     ],
+  },
+  // Lot HABILLAGE-2.
+  'dressed-detergent-shelf': {
+    label: 'Étagère à lessive garnie', base: 'detergent-shelf', baseLabel: 'Étagère à produits de lessive', size: [0.9, 1.6, 0.4], color: '#a9b3b8',
+    items: ([w, h, d]) => {
+      const top = (y: number) => (y + 0.02) * h;
+      return [
+        box('jerrycan', 'Bidon de lessive', [-0.28 * w, top(0.04), 0], [0.2 * w, 0.2 * h, 0.4 * d], '#2a6fb8'),
+        box('jerrycan', 'Bidon de lessive', [-0.04 * w, top(0.04), 0.05 * d], [0.2 * w, 0.2 * h, 0.4 * d], '#e8742a'),
+        box('cardboard-box', 'Baril de poudre', [0.3 * w, top(0.04), -0.05 * d], [0.26 * w, 0.17 * h, 0.55 * d]),
+        box('cardboard-box', 'Boîte de lessive', [-0.3 * w, top(0.34), -0.05 * d], [0.2 * w, 0.18 * h, 0.5 * d]),
+        box('cardboard-box', 'Boîte de lessive', [-0.06 * w, top(0.34), -0.05 * d], [0.2 * w, 0.18 * h, 0.5 * d]),
+        box('jerrycan', 'Assouplissant', [0.3 * w, top(0.34), 0], [0.16 * w, 0.14 * h, 0.35 * d], '#c94d8a'),
+        box('folded-linen', 'Chiffons pliés', [-0.2 * w, top(0.64), 0], [0.4 * w, 0.14 * h, 0.7 * d], '#5f8fb8'),
+      ];
+    },
+  },
+  'dressed-cleaning-cart': {
+    label: 'Chariot de ménage garni', base: 'cleaning-cart', baseLabel: 'Chariot de ménage', size: [0.9, 1, 0.5], color: '#2a6f97',
+    items: ([w, h, d]) => [
+      box('jerrycan', 'Bidon de détergent', [0.2 * w, 0.15 * h, 0], [0.2 * w, 0.3 * h, 0.34 * d], '#2a6fb8'),
+      box('pill-bottles', 'Flacons de produit', [0.08 * w, 0.66 * h, 0.1 * d], [0.12 * w, 0.18 * h, 0.16 * d], '#2a6fb8'),
+      box('pill-bottles', 'Flacons de produit', [0.28 * w, 0.66 * h, 0.1 * d], [0.12 * w, 0.18 * h, 0.16 * d], '#3f8f4a'),
+    ],
+  },
+  'dressed-treatment-cart': {
+    label: 'Chariot de soins garni', base: 'treatment-cart', baseLabel: 'Chariot de soins', size: [0.65, 1, 0.48], color: '#5a8fb0',
+    items: ([w, h, d]) => [
+      box('cardboard-box', 'Boîte de gants', [-0.25 * w, 0.91 * h, -0.175 * d], [0.3 * w, 0.06 * h, 0.25 * d]),
+      box('stethoscope', 'Stéthoscope', [0.15 * w, 0.91 * h, -0.15 * d], [Math.min(0.22, 0.4 * w), 0.03, Math.min(0.18, 0.4 * d)]),
+      box('pill-bottles', 'Flacons de médicaments', [0.2 * w, 0.91 * h, 0.25 * d], [0.16, 0.11, 0.07]),
+    ],
+  },
+  'dressed-plant-trolley': {
+    label: 'Chariot à plantes garni', base: 'plant-trolley', baseLabel: 'Chariot à plantes', size: [0.56, 1.8, 1.3], color: '#a9b3b8',
+    items: ([w, h, d]) => {
+      // Levels (plant trolley builder): deck over the casters, then two wire shelves.
+      const caster = Math.min(0.05, 0.03 * h, 0.08 * Math.min(w, d));
+      const deck = 2 * caster / h + 0.025;
+      const levels: [number, number, number[]][] = [[deck, 0.4, [-0.25, 0.25]], [0.412, 0.68, [-0.25, 0.25]], [0.692, 1, [0]]];
+      return levels.flatMap(([from, to, zs], k) => [-1, 1].flatMap(sx => zs.map(z => {
+        const size = Math.min(0.26, 0.42 * w, 0.4 * d);
+        return box(k === 1 && sx > 0 ? 'plant-cactus' : 'plant', 'Plante en pot', [sx * 0.22 * w, from * h, z * d], [size, Math.min(0.45, 0.85 * (to - from) * h), size]);
+      })));
+    },
+  },
+  'dressed-tray-return': {
+    label: 'Chariot de débarrassage garni', base: 'tray-return', baseLabel: 'Chariot de débarrassage', size: [0.7, 1.6, 0.6], color: '#c3ccd1',
+    items: ([w, h, d]) => {
+      const caster = Math.min(0.04, 0.08 * Math.min(w, d), 0.03 * h);
+      const yb = 2 * caster / h;
+      const span = 0.97 - yb - 0.03;
+      return [0, 2, 4, 6].map(i => box('meal-tray', 'Plateau-repas', [0, (yb + 0.03 + span * (i + 0.5) / 8) * h, 0], [0.86 * w, Math.min(0.08, 0.5 * span * h / 8), 0.94 * d]));
+    },
+  },
+  'dressed-changing-bench': {
+    label: 'Banc de vestiaire garni', base: 'changing-bench', baseLabel: 'Banc de vestiaire à patères', size: [1.2, 1.8, 0.45], color: '#c9ced2',
+    items: ([w, h, d]) => [
+      box('backpack', 'Sac à dos', [0.3 * w, 0.26 * h, 0.1 * d], [Math.min(0.32, 0.27 * w), Math.min(0.42, 0.25 * h), Math.min(0.2, 0.45 * d)]),
+      box('folded-linen', 'Serviettes pliées', [-0.25 * w, 0.97 * h, -0.2 * d], [0.33 * w, Math.min(0.15, 0.08 * h), 0.55 * d]),
+    ],
+  },
+  'dressed-laundry-sink': {
+    label: 'Bac à laver garni', base: 'laundry-sink', baseLabel: 'Bac à laver', size: [0.7, 0.9, 0.6], color: '#a9b3b8',
+    items: ([w, h, d]) => [
+      box('jerrycan', 'Bidon de lessive', [0.15 * w, 0.18 * h, 0], [0.3 * w, 0.3 * h, 0.3 * d], '#2a6fb8'),
+      box('folded-linen', 'Linge plié', [-0.24 * w, 0.18 * h, 0], [0.28 * w, Math.min(0.08, 0.1 * h), 0.55 * d], '#e8eef0'),
+    ],
+  },
+  'dressed-ebb-flow-table': {
+    label: 'Table à marée garnie', base: 'ebb-flow-table', baseLabel: 'Table à marée', size: [1.6, 0.72, 1], color: '#2c343a',
+    items: ([w, h, d]) => [-0.3, 0, 0.3].flatMap(x => [-0.22, 0.22].map(z => {
+      const size = Math.min(0.18, 0.12 * w, 0.2 * d);
+      return box('plant', 'Plante en pot', [x * w, 0.925 * h, z * d], [size, Math.min(0.3, 0.4 * h), size]);
+    })),
   },
 };
 

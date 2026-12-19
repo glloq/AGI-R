@@ -41,6 +41,12 @@ test('inspecteur : même ordre pour chaque sorte d’objet, physique repliée en
   await page.locator('[data-tree-item="robot"] > .scene-tree-row').evaluate((row: HTMLElement) => row.click());
   await expect(page.locator('[data-robot-settings]')).toBeVisible();
   await expect(page.locator('[data-room-wiring]')).toBeHidden();
+  // A crate to push: « Masse, inertie et glissade » unfolds its physical properties (finalisation).
+  await selectEntity(page, 'caisse');
+  await page.locator('[data-push-physics]').click();
+  await expect(page.locator('[data-mesh-config]')).toHaveAttribute('open', '');
+  await expect(page.locator('[data-physics]')).toHaveAttribute('open', '');
+  await expect(page.locator('[data-physics]')).toBeInViewport();
 });
 
 test('inspecteur : volets retenus par sorte d’objet', async ({ page }) => {

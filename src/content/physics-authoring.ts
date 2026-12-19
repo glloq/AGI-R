@@ -84,4 +84,11 @@ export const PHYSICS_HELP = {
 export const kitPhysics: Readonly<Record<string, PhysicsMaterialId>> = {
   'platform-block': 'metal', 'platform-plate': 'metal', 'floor-grating': 'metal', locker: 'metal', 'filing-cabinet': 'metal',
   'server-rack': 'metal', barrel: 'metal', tank: 'metal', generator: 'metal', 'cargo-crate': 'wood', pallet: 'wood', workbench: 'wood',
+  // Finalisation (docs/103): the furniture takes the material it looks made of.
+  chair: 'wood', table: 'wood', desk: 'wood', shelf: 'wood', bookcase: 'wood', 'coffee-table': 'wood', 'tv-stand': 'wood',
+  'drafting-table': 'wood', 'coat-rack': 'wood', 'cardboard-box': 'wood', 'stacked-boxes': 'wood', 'stacked-chairs': 'plastic',
+  'office-chair': 'plastic', 'trash-bin': 'plastic', 'mop-bucket': 'plastic', 'cleaning-cart': 'plastic',
+  'storage-rack': 'metal', toolbox: 'metal', 'tool-pegboard': 'metal', 'hand-truck': 'metal', 'welding-cart': 'metal', 'gas-bottle': 'metal',
+  jerrycan: 'metal', 'fire-extinguisher': 'metal', fridge: 'metal', 'vending-machine': 'metal', 'drill-press': 'metal', compressor: 'metal',
+  pump: 'metal', transformer: 'metal', 'battery-rack': 'metal', stepladder: 'metal', 'hospital-bed': 'metal', stretcher: 'metal',
 };

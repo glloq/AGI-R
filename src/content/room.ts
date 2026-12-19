@@ -480,6 +480,17 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('elevator'), mode: z.enum(['signal', 'cycle', 'auto']),
     travel: pos(10), speed: z._default(pos(5), 0.5), dwell: z._default(num(0, 30), 1.5),
+    /**
+     * Stops between the bottom and the top (lot ESC-3, optional; heights over the bottom, m). `cycle`
+     * waits at each one on the way; `auto` rises to the stop called (the floor panel), else to the top.
+     */
+    stops: z.optional(z.array(num(0.05, 100)).check(z.maxLength(16))),
+    /** Floors shown on its panel that it never serves (lot ESC-3: a bigger building, out of reach). */
+    fake: z.optional(z.array(text(1, 16)).check(z.maxLength(8))),
+    /** Names of the floors it serves, bottom to top (lot ESC-3: its panel). */
+    labels: z.optional(z.array(text(1, 40)).check(z.maxLength(18))),
+    /** Call button of each floor, bottom to top (lot ESC-4, `auto`): its signal rising calls the lift there. */
+    calls: z.optional(z.array(z.union([id, z.literal('')])).check(z.maxLength(18))),
   }),
   /**
    * Light source. Its colour is the entity colour; without input link it follows `on`. By default
@@ -1039,6 +1050,10 @@ export const floorPlanSchema = z.strictObject({
     from: z.optional(z.int().check(z.minimum(0), z.maximum(MAX_STOREY - 1))),
     /** The stair core it belongs to (lot ESC-1). */
     core: z.optional(id),
+    /** The storeys between `from` and `storey` where it stops (lot ESC-3); absent, every one. */
+    stops: z.optional(z.array(z.int().check(z.minimum(1), z.maximum(MAX_STOREY - 1))).check(z.maxLength(MAX_STOREY))),
+    /** Floors of its panel out of reach (lot ESC-3): « -2 », « Toit »… */
+    fake: z.optional(z.array(text(1, 16)).check(z.maxLength(8))),
   })).check(z.maxLength(12))),
   stairs: z._default(z.array(z.strictObject({
     id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(MAX_STOREY - 1))), x: coordinate, z: coordinate,
