@@ -28,7 +28,7 @@ interface Section { readonly id: Tab; readonly label: string; readonly hint: str
 const ziaSections: readonly Section[] = [
   { id: 'ia-dialogues', label: 'Dialogues', hint: 'Ce que disent ZIA et les autres IA, en nœuds : messages, questions, attentes, humeurs. Orchestrer les lance' },
   { id: 'exchanges', label: 'Échanges', hint: 'Ce que ZIA dit et quand : phrases, questions et réponses du joueur, en conversation' },
-  { id: 'keywords', label: 'Mots-clés', hint: 'Ce que ZIA répond aux mots que le joueur lui écrit sur le téléphone' },
+  { id: 'keywords', label: 'Quand le joueur écrit', hint: 'Ce que ZIA répond aux mots que le joueur lui écrit sur le téléphone' },
   { id: 'moods', label: 'Humeurs et affection', hint: 'Ses humeurs, son visage, son ton ; son affection pour R-01 et ce qui la change' },
   { id: 'templates', label: 'Modèles en un clic', hint: 'Des échanges complets à placer : bonjour, question oui/non, indices, taquinerie, bravo, coupure réseau, photo, direction, bouderie' },
   { id: 'replies', label: 'Répliques types', hint: 'Oui, non, énervée, boude, direction, BIG Z… et les vôtres : des phrases de même sens, réutilisables' },

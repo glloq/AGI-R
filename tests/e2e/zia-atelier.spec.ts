@@ -126,6 +126,13 @@ test('mots-clés de ZIA (ZA-3) : les courants en un clic, une phrase essayée', 
   await dock.locator('[data-term-tab="keywords"]').click();
   await dock.locator('[data-zia-common-keywords]').click();
   await expect(dock.locator('[data-zia-keyword]')).toHaveCount(21);
+  // ZIA-NOEUDS-6: the same keywords in nodes, from « Le joueur écrit »; a click shows the card.
+  const map = dock.locator('[data-kw-map]');
+  await expect(map.locator('[data-kw-map-start]')).toHaveCount(1);
+  await expect(map.locator('[data-kw-map-entry]')).toHaveCount(21);
+  await expect(map.locator('[data-kw-map-other]')).toHaveCount(1);
+  await map.locator('[data-kw-map-entry="merci"]').click();
+  await expect(dock.locator('[data-zia-keyword="merci"]')).toHaveClass(/is-picked/);
   await dock.locator('[data-zia-keyword-try]').fill('Merci ZIA');
   await expect(dock.locator('[data-zia-keyword-result]')).toContainText('mot-clé « merci »');
   // ZA-6: a conversation as the player: insults escalate (one answer each, in turn).
