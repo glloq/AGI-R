@@ -429,49 +429,16 @@ const foldedLinen: Builder = ({ body }, { size, color }) => {
   stack(0.25 * w, 5, 0.6 * h, [rgb('#c9ced2'), rgb('#efe6c8'), c.base], 0.46);
 };
 
-/** One jug of detergent on y: body, cap, handle and label. */
-function jug(m: Mesher, x: number, z: number, y: number, jw: number, jh: number, jd: number, col: RGB) {
-  m.box([x, y + jh / 2, z], [jw, jh, jd], col);
-  m.prism([x - 0.25 * jw, 0, z], 1, y + jh, y + jh + 0.15 * jh, 0.18 * jw, 6, white);
-  m.box([x + 0.2 * jw, y + jh + 0.08 * jh, z], [0.35 * jw, 0.16 * jh, 0.25 * jd], col);
-  m.face([x, y + 0.45 * jh, z + jd / 2 + skin], [0.7 * jw, 0.4 * jh, 0], 2, 1, white);
-}
-
-/** Steel shelving with detergent jugs, powder boxes, a spray bottle, cloths and a box of tablets. */
+/** Steel shelving, four levels (lot HABILLAGE-2: jugs, boxes and cloths are `dressed-detergent-shelf`). */
 const detergentShelf: Builder = ({ body }, { size, color }) => {
-  const [w, h, d] = size;
   const c = shades(color);
   const put = fitted(size);
-  const y0 = -h / 2;
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(body, mirrored(sx, 0.47, 0.5), [0, 1], mirrored(sz, 0.44, 0.5), c.dark);
   const levels = [0.04, 0.34, 0.64, 0.94];
   for (const y of levels) put(body, [-0.47, 0.47], [y, y + 0.02], [-0.5, 0.5], c.base);
-  const jw = Math.min(0.14, 0.15 * w);
-  const jh = Math.min(0.24, 0.17 * h);
-  const jd = Math.min(0.1, 0.3 * d);
-  const y1 = y0 + 0.06 * h;
-  jug(body, -0.3 * w, 0, y1, jw, jh, jd, rgb('#2a6fb8'));
-  jug(body, -0.1 * w, 0.05 * d, y1, jw, jh, jd, rgb('#2a6fb8'));
-  jug(body, 0.12 * w, 0, y1, jw, jh, jd, orange);
-  put(body, [0.24, 0.44], [0.06, 0.24], [-0.3, 0.2], rgb('#e8eef0'));
-  body.face([0.34 * w, y0 + 0.15 * h, 0.2 * d + skin], [0.16 * w, 0.1 * h, 0], 2, 1, rgb('#2a6fb8'));
-  const y2 = y0 + 0.36 * h;
-  for (const [i, x] of [-0.32, -0.08].entries()) {
-    put(body, [x - 0.1, x + 0.1], [0.36, 0.54], [-0.3, 0.2], i ? rgb('#3f8f4a') : orange);
-    body.face([x * w, y0 + 0.47 * h, 0.2 * d + skin], [0.14 * w, 0.07 * h, 0], 2, 1, white);
-  }
-  const sr = Math.min(0.035, 0.05 * w, 0.1 * d);
-  body.prism([0.18 * w, 0, 0.05 * d], 1, y2, y2 + 0.13 * h, sr, 8, rgb('#7fc4e8'));
-  body.box([0.18 * w, y2 + 0.15 * h, 0.05 * d + 0.3 * sr], [1.4 * sr, 0.04 * h, 2.2 * sr], white);
-  jug(body, 0.36 * w, 0, y2, 0.8 * jw, 0.8 * jh, jd, rgb('#c94d8a'));
-  const y3 = y0 + 0.66 * h;
-  for (const [k, col] of [towelBlue, white, towelYellow, white].entries()) put(body, [-0.42, -0.02], [0.66 + 0.035 * k, 0.695 + 0.035 * k], [-0.35 + 0.01 * k, 0.35 - 0.01 * k], col);
-  body.prism([0.15 * w, 0, 0], 1, y3, y3 + 0.18 * h, Math.min(0.12, 0.12 * w, 0.4 * d), 8, rgb('#d8dde0'));
-  body.prism([0.15 * w, 0, 0], 1, y3 + 0.18 * h, y3 + 0.19 * h, Math.min(0.12, 0.12 * w, 0.4 * d) * 0.95, 8, rgb('#2a6fb8'));
-  put(body, [-0.3, 0.3], [0.96, 0.995], [-0.3, 0.3], rgb('#3f8f4a'));
 };
 
-/** Utility sink: deep steel tub on legs, mixer tap with hot and cold handles, soap bar, bucket on the low shelf. */
+/** Utility sink: deep steel tub on legs, mixer tap with hot and cold handles, soap bar, low shelf (lot HABILLAGE-2: what stands on the shelf is `dressed-laundry-sink`). */
 const laundrySink: Builder = ({ body }, { size, color }) => {
   const [w, h, d] = size;
   const c = shades(color);
@@ -499,10 +466,7 @@ const laundrySink: Builder = ({ body }, { size, color }) => {
     body.box([s * 0.1 * w, y0 + 0.92 * h, zt], [2.5 * half, 0.04 * h, 2.5 * half], col);
   }
   put(body, [0.25, 0.38], [0.84, 0.87], [-0.5 + tz + 0.01, -0.5 + 2 * tz + 0.04], rgb('#e8d6a8'));
-  const br = Math.min(0.13, 0.2 * w, 0.25 * d);
-  body.prism([0.15 * w, 0, 0], 1, y0 + 0.18 * h, y0 + 0.4 * h, 0.8 * br, 10, rgb('#2a6fb8'), br);
-  body.disc([0.15 * w, y0 + 0.4 * h + skin, 0], 1, 0.9 * br, 10, rgb('#1d4f86'), 1);
-  put(body, [-0.38, -0.1], [0.18, 0.21], [-0.3, 0.3], white);
+
 };
 
 /** Clothes rail on casters: two uprights, a top bar, hangers with a lab coat, overalls and jackets, boots on the low bar. */

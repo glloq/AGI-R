@@ -447,7 +447,7 @@ const handBasin: Builder = ({ body }, { size, color }) => {
   }
 };
 
-/** Treatment trolley: five drawers with coloured handles, rimmed top, glove box and kidney dish. */
+/** Treatment trolley: five drawers with coloured handles, rimmed top (lot HABILLAGE-2: what lies on top is `dressed-treatment-cart`). */
 const treatmentCart: Builder = ({ body }, { size, color }) => {
   const [w, h, d] = size;
   const c = shades(color);
@@ -469,9 +469,7 @@ const treatmentCart: Builder = ({ body }, { size, color }) => {
   }
   for (const z of [[-0.32, -0.28], [0.28, 0.32]] as const) put(body, [0.46, 0.48], [0.78, 0.82], z, darkSteel);
   put(body, [0.48, 0.5], [0.78, 0.82], [-0.32, 0.32], black);
-  put(body, [-0.4, -0.1], [0.91, 0.97], [-0.3, -0.05], rgb('#7fb0d8'));
-  body.face([-0.25 * w, y0 + 0.97 * h + skin, -0.175 * d], [0.16 * w, 0, 0.06 * d], 1, 1, white);
-  put(body, [0.05, 0.35], [0.91, 0.93], [-0.1, 0.2], steel);
+
 };
 
 /** Wall X-ray viewer: two lit panes, a chest film with a swallowed key, a hand film. */

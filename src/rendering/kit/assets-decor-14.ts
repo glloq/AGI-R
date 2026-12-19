@@ -154,7 +154,7 @@ const trayStack: Builder = ({ body }, { size, color }) => {
   }
 };
 
-/** Tray return trolley: side panels, eight runners, four trays left with plates, cups and cutlery. */
+/** Tray return trolley: side panels, eight runners (lot HABILLAGE-2: the trays left on it are `dressed-tray-return`). */
 const trayReturn: Builder = ({ body }, { size, color }) => {
   const [w, h, d] = size;
   const c = shades(color);
@@ -171,16 +171,6 @@ const trayReturn: Builder = ({ body }, { size, color }) => {
   for (let i = 0; i < levels; i++) {
     const y = yb + 0.03 + span * (i + 0.5) / levels;
     for (const side of [-1, 1]) runner(body, side * 0.44 * w, 0.02 * w, y0 + y * h, 0.96 * d, inoxDark);
-    if (i % 2 === 0) {
-      const yt = y0 + y * h;
-      body.box([0, yt + 0.006 * h, 0], [0.86 * w, 0.012 * h, 0.94 * d], rgb('#7b5a3c'));
-      const top = yt + 0.012 * h;
-      const pr = Math.min(0.1, 0.16 * w, 0.18 * d);
-      body.prism([-0.15 * w, 0, 0.05 * d], 1, top, top + 0.012 * h, 0.8 * pr, 10, plate, pr);
-      body.face([-0.15 * w, top + 0.012 * h + skin, 0.05 * d], [0.8 * pr, 0, 0.6 * pr], 1, 1, food[i / 2 % 4]!);
-      if (i < 6) body.prism([0.25 * w, 0, -0.2 * d], 1, top, top + 0.05 * h, Math.min(0.03, 0.06 * w), 8, white, 0.8 * Math.min(0.03, 0.06 * w));
-      body.face([0.22 * w, top + skin, 0.25 * d], [0.2 * w, 0, 0.02 * d], 1, 1, inox);
-    }
   }
 };
 
