@@ -1,20 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { SERVO, axisRate, servoPitch } from '../src/audio/head-servo';
+import { SERVO, ServoSweep, axisRate, servoVoice } from '../src/audio/head-servo';
 
 describe('SONS-7: head servos whine like a real hobby servo', () => {
-  it('jumps to a high plateau as soon as an axis moves, a fast move a little higher', () => {
-    const slow = servoPitch(0.3, 0), fast = servoPitch(2.5, 0);
-    expect(slow).toBeGreaterThanOrEqual(SERVO.plateau);
-    expect(fast).toBeGreaterThan(slow);
-    expect(fast).toBeLessThan(SERVO.plateau * 1.2);
-    expect(servoPitch(40, 0)).toBeCloseTo(fast);
+  it('follows the speed of the head: slow is low and soft, fast is high and loud (SONS-7b)', () => {
+    const slow = servoVoice(0.3, 0), fast = servoVoice(3, 0);
+    expect(slow.pitch).toBeGreaterThanOrEqual(SERVO.slow);
+    expect(fast.pitch).toBeGreaterThan(slow.pitch * 1.8);
+    expect(fast.level).toBeGreaterThan(slow.level);
+    expect(servoVoice(40, 0)).toEqual(fast);
+  });
+  it('climbs higher on a long fast sweep, not on a slow one', () => {
+    const sweep = new ServoSweep();
+    const first = sweep.step([3, 0], 1 / 30)[0];
+    let last = first;
+    for (let i = 0; i < 30; i++) last = sweep.step([3, 0], 1 / 30)[0];
+    expect(last.pitch).toBeGreaterThan(first.pitch * 1.15);
+    expect(sweep.step([0, 0], 1 / 30)[0].pitch).toBe(0);
+    expect(sweep.step([3, 0], 1 / 30)[0].pitch).toBeCloseTo(first.pitch, 0);
   });
   it('gives the second axis its own, higher pitch', () => {
-    expect(servoPitch(1, 1)).toBeGreaterThan(servoPitch(1, 0));
+    expect(servoVoice(1, 1).pitch).toBeGreaterThan(servoVoice(1, 0).pitch);
   });
   it('stays silent at rest or on a jitter', () => {
-    expect(servoPitch(0, 0)).toBe(0);
-    expect(servoPitch(SERVO.quiet / 2, 1)).toBe(0);
+    expect(servoVoice(0, 0)).toEqual({ pitch: 0, level: 0 });
+    expect(servoVoice(SERVO.quiet / 2, 1).pitch).toBe(0);
     expect(axisRate(0.1, 0)).toBe(0);
     expect(axisRate(-0.1, 0.1)).toBeCloseTo(1);
   });

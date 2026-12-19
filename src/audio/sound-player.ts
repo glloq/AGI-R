@@ -8,7 +8,7 @@ import { CUE_ASSETS, type Decay, type NoiseLayer, type SynthAsset, type ToneLaye
 import { isVariant, type Cue, type SoundKey, type VariantId } from './cues';
 import { climbPitch, ROLL_RECIPES, rollLevel } from './rolling';
 import type { RobotMechanicalSound } from './robot-mechanics';
-import { SERVO, servoPitch } from './head-servo';
+import { SERVO, type servoVoice } from './head-servo';
 import { GearWatch, MOTOR, RC, TOY, clatterRate, clatterSamples, crackleSamples, motorLevel, motorStrain, toyMotor } from './track-motors';
 import type { RollSound } from '../content/surface-presets';
 import { onMasterVolume, playedVolume } from './volume';
@@ -1092,8 +1092,8 @@ export class SoundPlayer {
    * up or down). Called each frame; each whines high while its axis moves, spinning up fast to its
    * plateau and winding down when it stops.
    */
-  servos(rates: readonly [number, number]) {
-    const pitches = [0, 1].map(axis => this.enabled() ? servoPitch(rates[axis]!, axis as 0 | 1) : 0);
+  servos(axes: readonly ReturnType<typeof servoVoice>[]) {
+    const pitches = [0, 1].map(axis => this.enabled() ? axes[axis]?.pitch ?? 0 : 0);
     const moving = pitches.some(pitch => pitch > 0);
     this.servoPitches[0] = pitches[0]!;
     this.servoPitches[1] = pitches[1]!;
@@ -1132,8 +1132,9 @@ export class SoundPlayer {
     voices.forEach((voice, axis) => {
       const pitch = pitches[axis]!;
       const on = pitch > 0;
-      voice.toneOut.gain.setTargetAtTime(on ? SERVO.gain : 0, now, on ? SERVO.spinUp / 2 : SERVO.fade);
-      voice.grindOut.gain.setTargetAtTime(on ? SERVO.gain * SERVO.grindShare * 4 : 0, now, on ? SERVO.spinUp / 2 : SERVO.fade);
+      const level = axes[axis]?.level ?? 0;
+      voice.toneOut.gain.setTargetAtTime(on ? SERVO.gain * level : 0, now, on ? SERVO.spinUp / 2 : SERVO.fade);
+      voice.grindOut.gain.setTargetAtTime(on ? SERVO.gain * level * SERVO.grindShare * 4 : 0, now, on ? SERVO.spinUp / 2 : SERVO.fade);
       // Spins up fast to its plateau, winds down to its start when the axis stops.
       const target = on ? pitch : SERVO.start * (axis ? SERVO.second : 1);
       const pace = on ? SERVO.spinUp : SERVO.spinDown;
