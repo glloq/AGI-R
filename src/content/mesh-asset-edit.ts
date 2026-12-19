@@ -166,6 +166,42 @@ export function ungroup(asset: MeshAsset, id: string): MeshAsset {
 }
 
 /**
+ * Puts a joint (a group) around an element, at its origin and turn, the element inside at the
+ * same place (lot AR-6, docs/105 § 9): what is attached to the joint follows the element. A
+ * moving part of the element passes to the joint, which turns about the same pivot.
+ */
+export function wrapInJoint(asset: MeshAsset, id: string): { asset: MeshAsset; id: string } {
+  const node = nodeOf(asset, id);
+  if (node.kind === 'group') return { asset, id };
+  if (node.collider) throw new Error('Une boîte de collision ne porte pas d’éléments.');
+  room(asset, 1);
+  const joint = nextNodeId(asset);
+  const group: AssetNode = {
+    id: joint, label: `Liaison · ${node.label}`.slice(0, 40), kind: 'group', position: node.position, rotation: node.rotation, scale: [1, 1, 1],
+    ...(node.parent !== undefined ? { parent: node.parent } : {}),
+  };
+  // The scale stays on the element: what is attached to the joint is not stretched.
+  const inside: AssetNode = { ...node, parent: joint, position: [0, 0, 0], rotation: [0, 0, 0] };
+  const at = asset.nodes.findIndex(item => item.id === id);
+  const nodes = [...asset.nodes.slice(0, at), group, inside, ...asset.nodes.slice(at + 1)];
+  const parts = asset.config.parts.map(part => (part.node === id ? { ...part, node: joint } : part));
+  return { asset: validate({ ...asset, nodes, config: { ...asset.config, parts } }), id: joint };
+}
+
+/**
+ * Attaches an element to another (undefined: to the fixed body), keeping where it is: it then
+ * follows every move of the other (a forearm on an arm). Any element can carry: an element that is
+ * not a group first gets a joint around it (`wrapInJoint`).
+ */
+export function attachTo(asset: MeshAsset, id: string, target: string | undefined): { asset: MeshAsset; carrier?: string } {
+  if (target === undefined) return { asset: nodeOf(asset, id).parent === undefined ? asset : reparent(asset, id, undefined) };
+  if (target === id || subtree(asset, id).includes(target)) throw new Error('Un élément ne peut pas s’accrocher à lui-même ni à ce qu’il porte.');
+  const wrapped = wrapInJoint(asset, target);
+  if (nodeOf(wrapped.asset, id).parent === wrapped.id) return { asset: wrapped.asset, carrier: wrapped.id };
+  return { asset: reparent(wrapped.asset, id, wrapped.id), carrier: wrapped.id };
+}
+
+/**
  * Edits the geometry of a mesh node. A linked duplicate first gets its own copy (copy-on-write);
  * editing a mesh that others link to changes them all (they are instances of it).
  */

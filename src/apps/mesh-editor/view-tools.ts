@@ -73,7 +73,8 @@ export function mountViewTools(model: MeshEditorModel, scene: AssetViewportScene
   palette.innerHTML = TOOLS.map(item => `<button class="has-icon" type="button" data-mesh-view-tool="${item.id}" aria-label="${item.label}" title="${item.title}">${icon(item.icon)}</button>`).join('')
     + `<button type="button" class="editor-keep has-icon" data-mesh-keep aria-pressed="false" aria-label="Garder les proportions" title="Garder les proportions : les poignées de l’outil Échelle changent les trois axes ensemble" hidden>${icon('ratio')}</button>`;
   const keepButton = palette.querySelector<HTMLButtonElement>('[data-mesh-keep]')!;
-  let listener: ((tool: ViewTool) => void) | undefined;
+  const listeners: ((tool: ViewTool) => void)[] = [];
+  const tell = () => { for (const listener of listeners) listener(tool); };
 
   /** The gizmo the tool shows: « Pivot » uses the arrows. */
   function gizmoTool() {
@@ -121,7 +122,7 @@ export function mountViewTools(model: MeshEditorModel, scene: AssetViewportScene
     }
     update();
     invalidate();
-    listener?.(tool);
+    tell();
   }
 
   for (const button of palette.querySelectorAll<HTMLButtonElement>('[data-mesh-view-tool]')) button.onclick = () => setTool(button.dataset.meshViewTool as ViewTool);
@@ -245,7 +246,7 @@ export function mountViewTools(model: MeshEditorModel, scene: AssetViewportScene
     draw() {
       if (!toolsOf(model.mode).includes(tool)) {
         tool = 'select';
-        listener?.(tool);
+        tell();
       }
       draw();
     },
@@ -255,7 +256,8 @@ export function mountViewTools(model: MeshEditorModel, scene: AssetViewportScene
     },
     start,
     hover,
-    onTool(callback: (tool: ViewTool) => void) { listener = callback; },
+    /** Called after each change of tool (the view, the « Outils » pane). */
+    onTool(callback: (tool: ViewTool) => void) { listeners.push(callback); },
   };
 }
 
