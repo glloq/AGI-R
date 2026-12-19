@@ -96,3 +96,17 @@ fondamentale nominale. À ×5, le préréglage ZIA vise 765 Hz sans modifier le 
 **Couleur synthé** mélange des harmoniques synchrones uniquement à l’excitation voisée.
 Ni bitcrush, ni bruit additionnel, ni nouveau traitement temps réel. Les extrêmes sont
 des effets de personnage : la compréhension doit s’évaluer à l’écoute.
+
+## Banc de 64 entrées au maximum
+
+36 identifiants canoniques, 28 places au maximum pour des variantes contextuelles.
+Le profil France conserve ses deux fusions. Les variantes sont testables une par une
+sans créer de nouvelles pistes, sans fichier audio et sans changer de débit ; les
+trois premières entrées sont des essais de fin de groupe AN/IN/ON, désactivées par défaut.
+Bornes et doublons contrôlés par le registre ; à 64, les ajouts seront refusés.
+
+La séparation des résonances orales et de la composante nasale suit une piste
+acoustique motivée par [Carignan, J. Phonetics, 2014](https://www.sciencedirect.com/science/article/abs/pii/S0095447014000527).
+Les gains et seuils précis restent des hypothèses de synthèse, pas des mesures du
+corpus ou une preuve que l’accent est corrigé. Les entrées sélectionnées seront
+conservées à part ; variantes non probantes ou douteuses clairement marquées.

@@ -1,0 +1,39 @@
+import {createRequire} from 'node:module';
+import assert from 'node:assert/strict';
+const root=new URL(process.env.AGI_R_ROOT??'../../../../',import.meta.url);
+const {chromium}=createRequire(new URL('package.json',root))('playwright');
+const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox','--mute-audio','--disable-gpu']});
+try {
+ const page=await b.newPage({offline:true});
+ await page.goto(new URL('./AGI-R-voix-ZIA.html',import.meta.url).href);
+ assert.match(await page.locator('#speechSlots').textContent(),/39 \/ 64/);
+ await page.locator('#speechBank summary').click();await page.getByRole('button',{name:'Variante : AN · « Ça dépend »',exact:true}).click();
+ await page.waitForFunction(()=>!document.querySelector('#audio').paused);
+ const results=await page.evaluate(()=>{
+  const must=(condition,msg)=>{if(!condition)throw Error(msg);};
+  const base=Object.keys(recipes);
+  const create=n=>base.slice(0,n).map((key,i)=>({id:'ct-'+i,base:key,context:'avant-occlusive',tailNas:.95,f2:1}));
+  must(registerSpeechVariants(base,create(28)).size===64,'Capacity too small');
+  for(const rows of [create(29),[...create(2),create(2)[0]],[{id:'xx',base:'unknown',context:'fin-groupe',tailNas:1,f2:1}]]){
+   let caught=false;try{registerSpeechVariants(base,rows);}catch{caught=true;}
+   must(caught,'Invalid registration accepted');
+  }
+  let count=0;
+  for(const id of Object.keys(voices))for(const rate of [100,250]){
+   voice.value=id; preset();speed.value=rate;
+   const o=features(),v=ziaVariant[id]??null;
+   const through=(code,bank)=>naturalPCM(metropolitanTokens(code.split(' ')),o,true,true,true,true,true,true,v,true,true,true,true,true,1,levelBalance[id],null,bank);
+   for(const c of firstContextCandidates){
+    const bank=registerSpeechVariants(base,[c]),x=through(c.phones,null),y=through(c.phones,bank);
+    must(x.length===y.length&&x.some((z,i)=>z!==y[i]),'Nasal candidate had no safe impact '+c.id);
+    // Where rules do not match, waveforms remain byte-for-byte identical.
+    const noon='l schwa | p '+c.base+' t | a .';
+    const a=through(noon,null), b=through(noon,bank);
+    must(a.every((z,i)=>z===b[i]),'Rule escaped its context '+c.id);
+    count++;
+   }
+  }
+  return {canonical:base.length,candidates:firstContextCandidates.length,pairedTests:count};
+ });
+ console.log(JSON.stringify(results));
+}finally{await b.close()}

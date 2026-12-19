@@ -59,7 +59,7 @@ function frenchTarget(p){
 function naturalBasePitch(f,variant,electronic){
  return Math.max(64,Math.min(electronic?.enabled?900:305,153*(electronic?.enabled?f:Math.pow(f,.68))*(variant?.period??1)));
 }
-function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit=false,marc=false,zia=null,cleanR=false,lessRadio=false,softSibilants=false,softAir=false,flow=false,bed=0,levels=null,electronic=null){
+function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit=false,marc=false,zia=null,cleanR=false,lessRadio=false,softSibilants=false,softAir=false,flow=false,bed=0,levels=null,electronic=null,contextBank=null){
  if(fr)tokens=metropolitanTokens(tokens);
  const items=v2?spokenPlan(tokens,settings,v4,flow):natPlan(tokens,settings);
  const total=items.reduce((n,x)=>n+x.count,0);
@@ -91,6 +91,7 @@ function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit
    continue;
   }
   const {p,pre,post,count}=it;
+  const contextual=contextBank?.pick(it);
   const fit=phoneFit?vowelFit[p]:null, marcTrim=marc?marcFit[p]:null;
   const target=fit?.slice(0,3)??(fr?frenchTarget(p):(resonances[p]??natSon[p]??[380,1340,2460]));
   const lead=(fr?metropolitanTargets[pre]:null)??resonances[pre]??natSon[pre],
@@ -140,6 +141,7 @@ function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit
     f1=target[0]+enter*((lead?.[0]??target[0]*.78)-target[0])+leave*((trail?.[0]??target[0]*.85)-target[0]);
     f2=target[1]+enter*((lead?.[1]??transposeHint(pre)??target[1])-target[1])+leave*((trail?.[1]??transposeHint(post)??target[1])-target[1]);
     f3=target[2]+enter*((lead?.[2]??target[2])-target[2])+leave*((trail?.[2]??target[2])-target[2]);
+    if(contextual)f2*=1+(contextual.f2-1)*natSmooth((u-.38)/.47);
     tune(0,f1*colour*(zia?.throat[0]??1));tune(1,f2*colour*(zia?.throat[1]??1));tune(2,f3*colour*(zia?.throat[2]??1));tune(3,nasal&&it.vowel?(fr?252:280):255);
     const stopCentre=places[p]?.[0]??2400;
     const centre=stop?stopCentre+((p==='k'||p==='g')?((trail?.[1]??1500)-1500)*.35:0):(fric?.[0]??(frR?1330:1050));
@@ -188,7 +190,8 @@ function naturalPCM(tokens,settings,v2=false,v3=false,v4=false,fr=false,phoneFit
     colouring+=.075*((nasal?1:0)-colouring);
     const oral=a*(fit?.[3]??(nasal?.35:1.04))+b*(fit?.[4]??(nasal?.56:1.23))+c*(fit?.[5]??.92);
     const edgeVoice=natVoicedFric.has(p)?.73:1;
-    const balanced=edgeVoice*(oral+n*bass*.65+signal*.002-anti*.12*colouring);
+    const nasalTail=contextual&&nasal&&it.vowel?1+(contextual.tailNas-1)*natSmooth((u-.50)/.45):1;
+    const balanced=edgeVoice*(oral+n*bass*.65*nasalTail+signal*.002-anti*.12*colouring);
     lip+=.099*(balanced-lip);
     let oralOut=balanced-.95*lip;
     if(radioMix){

@@ -176,7 +176,9 @@ function clip(name,contour=0,clear=false,prev=null,next=null){
  if(cache.size>=150)cache.delete(cache.keys().next().value);
  cache.set(key,out);return out;
 }
-function render(tokens,mode=$('version').value,match=false){
+const experimentalSpeechBank=registerSpeechVariants(Object.keys(recipes),firstContextCandidates);
+function render(tokens,mode=$('version').value,match=false,contextOverride=undefined){
+ const contextBank=contextOverride===undefined?($('useContextVariants').checked?experimentalSpeechBank:null):contextOverride;
  const natural=['natural','spoken2','spoken3','spoken4','spokenFr','spokenFit','spokenMarc','ziaVoices'].includes(mode),clear=mode==='clear';
  const parts=[];let cursor=0,last=null;
  const {rate,profiles,pauses,melody}=features();
@@ -198,7 +200,7 @@ function render(tokens,mode=$('version').value,match=false){
   cursor-=ms(overlap);parts.push([cursor,buf]);cursor+=buf.length;last=t;
  }
  if(!tokens.some(t=>!gap(t)))throw Error('Écris du texte ou saisis au moins un phonème.');
- const pcm=natural?naturalPCM(tokens,features(),mode!=='natural',['spoken3','spoken4','spokenFr','spokenFit','spokenMarc','ziaVoices'].includes(mode),['spoken4','spokenFr','spokenFit','spokenMarc','ziaVoices'].includes(mode),['spokenFr','spokenFit','spokenMarc','ziaVoices'].includes(mode),['spokenFit','spokenMarc','ziaVoices'].includes(mode),(mode==='spokenMarc'||mode==='ziaVoices'),mode==='ziaVoices'?ziaVariant[voice.value]:null,mode==='ziaVoices'&&$('cleanR').checked,mode==='ziaVoices'&&$('lessRadio').checked,mode==='ziaVoices'&&$('softSibilants').checked,mode==='ziaVoices'&&$('softAir').checked,mode==='ziaVoices'&&$('flowLink').checked,mode==='ziaVoices'&&$('softBed').checked?1:0,mode==='ziaVoices'&&$('balancedLevels').checked?levelBalance[voice.value]:null,digitalSettings()):new Float32Array(cursor+ms(30/rate));
+ const pcm=natural?naturalPCM(tokens,features(),mode!=='natural',['spoken3','spoken4','spokenFr','spokenFit','spokenMarc','ziaVoices'].includes(mode),['spoken4','spokenFr','spokenFit','spokenMarc','ziaVoices'].includes(mode),['spokenFr','spokenFit','spokenMarc','ziaVoices'].includes(mode),['spokenFit','spokenMarc','ziaVoices'].includes(mode),(mode==='spokenMarc'||mode==='ziaVoices'),mode==='ziaVoices'?ziaVariant[voice.value]:null,mode==='ziaVoices'&&$('cleanR').checked,mode==='ziaVoices'&&$('lessRadio').checked,mode==='ziaVoices'&&$('softSibilants').checked,mode==='ziaVoices'&&$('softAir').checked,mode==='ziaVoices'&&$('flowLink').checked,mode==='ziaVoices'&&$('softBed').checked?1:0,mode==='ziaVoices'&&$('balancedLevels').checked?levelBalance[voice.value]:null,digitalSettings(),mode==='ziaVoices'?contextBank:null):new Float32Array(cursor+ms(30/rate));
  for(const [at,x] of parts)for(let i=0;i<x.length;i++)pcm[at+i]+=x[i];
  const data=new ArrayBuffer(44+pcm.length*2), dv=new DataView(data);
  function ascii(k,s){for(let i=0;i<s.length;i++)dv.setUint8(k+i,s.charCodeAt(i));}
@@ -231,20 +233,20 @@ function preset(){
  playSpeed();
 }
 function setStatus(message,error=false){status.textContent=message;status.className=error?'error':'';}
-async function speak(example=null){
+async function speak(example=null,variantDemo=null){
  try{
-  const tokens=example?example[1].split(' '):phones.value.toLocaleLowerCase('fr').trim().split(/\s+/).filter(Boolean);
+  const tokens=variantDemo?variantDemo.phones.split(' '):example?example[1].split(' '):phones.value.toLocaleLowerCase('fr').trim().split(/\s+/).filter(Boolean);
   const invalid=tokens.filter(t=>!(Object.hasOwn(recipes,t)||gap(t)));
   if(invalid.length){phones.closest('details').open=true;throw Error('Code inconnu : '+[...new Set(invalid)].slice(0,8).join(', ')+'.');}
   const n=tokens.filter(t=>!gap(t)).length;
   if(n>110||tokens.length>165)throw Error('Phrase trop longue pour un essai : vise 110 phonèmes maximum.');
-  const result=render(tokens);
+  const result=variantDemo?render(tokens,'ziaVoices',true,variantDemo.bank):render(tokens);
   audio.pause();
   if(previousUrl)URL.revokeObjectURL(previousUrl);
   previousUrl=URL.createObjectURL(result.blob);
   audio.src=previousUrl;audio.hidden=false;playSpeed();
   $('duration').textContent=format(result.seconds)+' s';
-  setStatus(example?'Phrase test '+String(selectedExample+1).padStart(2,'0')+'.':manual?'Prononciation corrigée.':[
+  setStatus(variantDemo?variantDemo.label:example?'Phrase test '+String(selectedExample+1).padStart(2,'0')+'.':manual?'Prononciation corrigée.':[
    n+' phonèmes.',
    info.uncertain.length?'À vérifier : '+info.uncertain.slice(0,5).join(', ')+(info.uncertain.length>5?'…':'.'):'',
    info.dropped.length?'Caractères ignorés : '+info.dropped.slice(0,5).join(' ')+'.':'',
@@ -315,6 +317,23 @@ for(const [i,example] of phraseExamples.entries()){
 text.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();speak();}});
 $('guide').textContent=Object.keys(recipes).join(' · ');
 regenerate();preset();labels();
+
+$('speechSlots').textContent=experimentalSpeechBank.size+' / '+SPEECH_SLOT_LIMIT;
+$('useContextVariants').onchange=stale;
+for(const item of firstContextCandidates){
+ const row=document.createElement('div');row.className='row small-row';
+ const label=document.createElement('strong');label.textContent=item.label;
+ row.append(label);
+ const candidate=registerSpeechVariants(Object.keys(recipes),[item]);
+ for(const [text,bank,phones] of [['Témoin',null,item.phones],['Variante',candidate,item.phones],
+  ['Son seul',null,item.base],['Son seul · variante',candidate,item.base]]){
+  const button=document.createElement('button');button.type='button';button.textContent=text;
+  button.setAttribute('aria-label',text+' : '+item.label);
+  button.onclick=()=>void speak(null,{phones,bank,label:text+' · '+(phones===item.base?item.label:item.phrase)});
+  row.append(button);
+ }
+ $('variantRows').append(row);
+}
 
 const contrast=[
  [['chou','ch ou'],['joue','zh ou']],
