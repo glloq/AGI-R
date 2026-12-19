@@ -1245,7 +1245,11 @@ export const roomDocumentSchema = z.strictObject({
       tone: z.optional(num(...VOICE_LIMITS.tone)), artic: z.optional(num(...VOICE_LIMITS.artic)),
       grain: z.optional(num(...VOICE_LIMITS.grain)), pauses: z.optional(num(...VOICE_LIMITS.pauses)),
       melody: z.optional(num(...VOICE_LIMITS.melody)), mute: z.optional(z.boolean()),
+      /** VOIX-2 (docs/112): how much her mood changes her voice (absent: 1). */
+      mood: z.optional(num(...VOICE_LIMITS.mood)),
     }))),
+    /** VOIX-2 (docs/112): how the AIs say some words of this level (before the game's lexicon, `content/voix/transcribe.ts`). */
+    lexicon: z.optional(list(z.strictObject({ word: text(1, 40), say: text(1, 120) }), 1, 200)),
     soundLibrary: z.optional(z.partialRecord(variantId, z.strictObject({
       label: text(1, 60), base: z.enum(CUES), recipe: soundRecipe,
       /**

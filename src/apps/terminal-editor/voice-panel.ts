@@ -4,6 +4,8 @@ import {
   DEFAULT_VOICE_BASE, VOICE_BASE_LABELS, VOICE_LIMITS, VOICE_SAMPLE, voiceBases, voiceOf,
   type AiVoice, type VoiceBase, type VoiceKnob,
 } from '../../content/voix/voices';
+import { transcribe, type SpokenWord } from '../../content/voix/transcribe';
+import { ZIA_MOODS, ziaMoods, type ZiaMood } from '../../content/zia';
 import { audioContext, wake } from '../../audio/context';
 import { h } from './dom';
 
@@ -12,6 +14,9 @@ import { h } from './dom';
  * voix de l'IA choisie — une des cinq voix de base de COMPOUI, puis débit, hauteur, timbre,
  * articulation, souffle, pauses, mélodie — et un essai sur une phrase qu'on peut changer. Rangé dans
  * `settings.voices` du niveau ; les messages de cette IA sont dits dans cette voix en jeu.
+ * VOIX-2 (docs/112) : le curseur « Humeur » (combien l'humeur change la voix), l'humeur d'essai, et
+ * « Prononciation du niveau » : les mots devinés de la phrase d'essai, à corriger d'un clic dans le
+ * lexique du niveau (`settings.lexicon`, commun à toutes les IA).
  * Le panneau est construit une fois : un redessin de la page ne remet que ses valeurs.
  */
 
@@ -29,6 +34,7 @@ const KNOBS: readonly { readonly key: VoiceKnob; readonly label: string; readonl
   { key: 'grain', label: 'Souffle', hint: 'Souffle et grain de la voix', step: 0.01 },
   { key: 'pauses', label: 'Pauses', hint: 'Longueur des pauses entre mots et phrases', step: 0.01 },
   { key: 'melody', label: 'Mélodie', hint: 'Intonation : 0 = monocorde', step: 0.01 },
+  { key: 'mood', label: 'Humeur', hint: 'Combien son humeur change sa voix : 0 = jamais, 2 = très marquée', step: 0.05 },
 ];
 
 type Profiles = typeof import('../../content/voix/phonemes-fr')['VOICE_PROFILES'];
@@ -73,15 +79,21 @@ export function mountVoicePanel(host: VoicePanelHost) {
   const listen = h('button', { type: 'button', textContent: '▶ Écouter', title: 'Dire la phrase d’essai dans cette voix' });
   listen.dataset.voiceListen = '';
   listen.onclick = () => void play();
+  const trialMood = h('select', { title: 'L’humeur dans laquelle dire la phrase d’essai' });
+  trialMood.dataset.voiceMood = '';
+  trialMood.setAttribute('aria-label', 'Humeur d’essai');
+  for (const mood of ziaMoods) trialMood.append(h('option', { value: mood, textContent: ZIA_MOODS[mood].label }));
   const reset = h('button', { type: 'button', textContent: 'Voix de base', title: 'Oublier les réglages : la voix de base de cette IA' });
   reset.dataset.voiceReset = '';
   reset.onclick = () => clear();
   const summary = h('summary');
+  const lexicon = mountLexicon(host, () => sample.value, text => void play(text));
+  sample.addEventListener('input', () => lexicon.render());
   const element = h('details', { className: 'voice-panel' }, summary,
     h('label', { className: 'voice-row' }, h('span', { textContent: 'Voix' }), base),
     knobs,
     h('label', { className: 'voice-row voice-mute' }, mute, h('span', { textContent: 'Muette (messages seulement écrits)' })),
-    sample, h('div', { className: 'voice-actions' }, listen, reset));
+    sample, h('div', { className: 'voice-actions' }, listen, trialMood, reset), lexicon.element);
   element.dataset.voicePanel = '';
   element.ontoggle = () => {
     if (element.open && !profiles) void import('../../content/voix/phonemes-fr').then(module => { profiles = module.VOICE_PROFILES; render(who); });
@@ -112,10 +124,10 @@ export function mountVoicePanel(host: VoicePanelHost) {
     write(undefined, `${aiCast[who].name} reprend sa voix de base.`);
   }
 
-  async function play() {
+  async function play(text = sample.value) {
     const voice = voiceOf(host.room()?.settings?.voices, who);
     const { renderSpeech, SPEECH_RATE } = await import('../../audio/speech');
-    const samples = renderSpeech(sample.value, voice);
+    const samples = renderSpeech(text, voice, { mood: trialMood.value as ZiaMood, lexicon: host.room()?.settings?.lexicon });
     const context = audioContext();
     if (!samples || !context) {
       host.report(samples ? 'Pas de son dans ce navigateur.' : 'Écris une phrase à dire.');
@@ -151,7 +163,68 @@ export function mountVoicePanel(host: VoicePanelHost) {
       input.dataset.own = String(voice[key] !== undefined);
     }
     if (!sampleOwn) sample.value = VOICE_SAMPLE[who];
+    lexicon.render();
   }
 
+  return { element, render };
+}
+
+/**
+ * « Prononciation du niveau » (VOIX-2, docs/112) : les mots que la phrase d'essai fait deviner (un
+ * clic les met dans le lexique), puis le lexique du niveau, mot par mot, chacun avec son essai.
+ */
+function mountLexicon(host: VoicePanelHost, sampleText: () => string, say: (text: string) => void) {
+  const summary = h('summary');
+  const guessed = h('div', { className: 'voice-guessed' });
+  guessed.dataset.voiceGuessed = '';
+  const list = h('div', { className: 'voice-lexicon-list' });
+  const word = h('input', { type: 'text', maxLength: 40, placeholder: 'Mot (R-01)' });
+  word.dataset.lexiconWord = '';
+  const spoken = h('input', { type: 'text', maxLength: 120, placeholder: 'Se dit (èr zéro un)' });
+  spoken.dataset.lexiconSay = '';
+  const add = h('button', { type: 'button', textContent: '+', title: 'Ajouter ce mot au lexique du niveau' });
+  add.dataset.lexiconAdd = '';
+  const element = h('details', { className: 'voice-lexicon' }, summary, guessed, list,
+    h('div', { className: 'voice-lexicon-row' }, word, spoken, add),
+    h('small', { className: 'voice-hint', textContent: 'Écris le mot comme il se dit (« èr zéro un »), ou ses sons entre barres (« /ai r/ »). Vaut pour toutes les IA du niveau.' }));
+  element.dataset.voiceLexicon = '';
+
+  const entries = (): readonly SpokenWord[] => host.room()?.settings?.lexicon ?? [];
+  function write(next: readonly SpokenWord[], said: string) {
+    const room = host.room();
+    if (!room) return;
+    const { lexicon: _old, ...settings } = room.settings ?? {};
+    void _old;
+    const clean = next.filter(entry => entry.word.trim() && entry.say.trim()).map(entry => ({ word: entry.word.trim(), say: entry.say.trim() })).slice(0, 200);
+    if (host.commit({ ...room, settings: clean.length ? { ...settings, lexicon: clean } : settings } as Room)) host.report(said);
+  }
+  add.onclick = () => {
+    const entry = { word: word.value.trim(), say: spoken.value.trim() };
+    if (!entry.word || !entry.say) { host.report('Écris le mot et comment il se dit.'); return; }
+    write([...entries().filter(known => known.word.toLocaleLowerCase('fr') !== entry.word.toLocaleLowerCase('fr')), entry], `« ${entry.word} » ajouté à la prononciation du niveau.`);
+    word.value = spoken.value = '';
+  };
+
+  function render() {
+    const known = entries();
+    summary.textContent = `Prononciation du niveau${known.length ? ` (${known.length})` : ''}`;
+    const unsure = transcribe(sampleText(), known).uncertain.filter(w => w.length > 2).slice(0, 12);
+    guessed.replaceChildren(...(unsure.length ? [h('span', { textContent: 'Mots devinés : ' }), ...unsure.map(w => {
+      const chip = h('button', { type: 'button', className: 'voice-chip', textContent: w, title: 'Corriger la prononciation de ce mot' });
+      chip.onclick = () => { word.value = w; spoken.value ||= w; element.open = true; spoken.focus(); spoken.select(); };
+      return chip;
+    })] : []));
+    if (list.contains(document.activeElement)) return;
+    list.replaceChildren(...known.map((entry, at) => {
+      const inputs = [h('input', { type: 'text', maxLength: 40, value: entry.word }), h('input', { type: 'text', maxLength: 120, value: entry.say })] as const;
+      const change = () => write(known.map((other, i) => i === at ? { word: inputs[0].value, say: inputs[1].value } : other), 'Prononciation modifiée.');
+      for (const input of inputs) input.onchange = change;
+      const row = h('div', { className: 'voice-lexicon-row' }, ...inputs,
+        h('button', { type: 'button', textContent: '▶', title: 'Écouter ce mot', onclick: () => say(entry.word) }),
+        h('button', { type: 'button', textContent: '✕', title: 'Retirer ce mot', onclick: () => write(known.filter((_, i) => i !== at), `« ${entry.word} » retiré.`) }));
+      row.dataset.lexiconEntry = entry.word;
+      return row;
+    }));
+  }
   return { element, render };
 }

@@ -1,7 +1,8 @@
 import type { AiVoice, VoiceBase } from '../content/voix/voices';
-import { MAX_SPOKEN_PHONEMES } from '../content/voix/voices';
+import { MAX_SPOKEN_PHONEMES, moodFactor, VOICE_LIMITS } from '../content/voix/voices';
+import type { ZiaMood } from '../content/zia';
 import { PHONEMES_FR, VOICE_PROFILES, type Phoneme, type VoiceProfile } from '../content/voix/phonemes-fr';
-import { isSpeechPause, SPEECH_PAUSES, transcribe } from '../content/voix/transcribe';
+import { isSpeechPause, SPEECH_PAUSES, transcribe, type SpokenWord } from '../content/voix/transcribe';
 import { ZZFX_RATE, zzfxSamples } from './zzfx';
 
 /**
@@ -31,14 +32,20 @@ interface Settings {
   readonly melody: number;
 }
 
-/** Les réglages effectifs d'une voix : ceux de l'auteur, sinon ceux de sa base. */
-function settingsOf(voice: AiVoice & { readonly base: VoiceBase }): Settings {
+/** Les réglages effectifs d'une voix : ceux de l'auteur, sinon ceux de sa base, puis l'humeur (VOIX-2). */
+function settingsOf(voice: AiVoice & { readonly base: VoiceBase }, mood?: ZiaMood): Settings {
   const profile = VOICE_PROFILES[voice.base] ?? VOICE_PROFILES.zia!;
+  const clamp = (value: number, [min, max]: readonly [number, number]) => Math.min(max, Math.max(min, value));
+  const rounded = (value: number) => Math.round(value * 1000) / 1000;
   return {
     profile,
-    rate: voice.rate ?? profile.rate / 100,
-    f: voice.pitch ?? 1 + profile.pitch / 100,
-    tone: voice.tone ?? 1, artic: voice.artic ?? 1, grain: voice.grain ?? 1, pauses: voice.pauses ?? 1, melody: voice.melody ?? 1,
+    rate: rounded(clamp((voice.rate ?? profile.rate / 100) * moodFactor(voice, mood, 'rate'), VOICE_LIMITS.rate)),
+    f: rounded(clamp((voice.pitch ?? 1 + profile.pitch / 100) * moodFactor(voice, mood, 'pitch'), VOICE_LIMITS.pitch)),
+    tone: voice.tone ?? 1,
+    artic: rounded((voice.artic ?? 1) * moodFactor(voice, mood, 'artic')),
+    grain: rounded((voice.grain ?? 1) * moodFactor(voice, mood, 'grain')),
+    pauses: (voice.pauses ?? 1) * moodFactor(voice, mood, 'pauses'),
+    melody: (voice.melody ?? 1) * moodFactor(voice, mood, 'melody'),
   };
 }
 
@@ -99,8 +106,8 @@ function clip(name: string, s: Settings, contour: number) {
 }
 
 /** Les échantillons d'une suite de phonèmes (codes inconnus ignorés), ou undefined si rien à dire. */
-export function renderPhonemes(tokens: readonly string[], voice: AiVoice & { readonly base: VoiceBase }): Float32Array | undefined {
-  const s = settingsOf(voice);
+export function renderPhonemes(tokens: readonly string[], voice: AiVoice & { readonly base: VoiceBase }, mood?: ZiaMood): Float32Array | undefined {
+  const s = settingsOf(voice, mood);
   const known = tokens.filter(token => isSpeechPause(token) || RECIPES.has(token));
   const parts: (readonly [number, Float32Array])[] = [];
   let cursor = 0;
@@ -146,7 +153,13 @@ export function renderPhonemes(tokens: readonly string[], voice: AiVoice & { rea
   return pcm;
 }
 
-/** Ce que dit une IA, dans sa voix : le texte transcrit puis rendu. */
-export function renderSpeech(text: string, voice: AiVoice & { readonly base: VoiceBase }) {
-  return renderPhonemes(transcribe(text).tokens, voice);
+/** Ce qui change la façon de dire (VOIX-2) : l'humeur de l'IA et le lexique du niveau. */
+export interface SpeechContext {
+  readonly mood?: ZiaMood | undefined;
+  readonly lexicon?: readonly SpokenWord[] | undefined;
+}
+
+/** Ce que dit une IA, dans sa voix : le texte transcrit (lexique du niveau compris) puis rendu dans son humeur. */
+export function renderSpeech(text: string, voice: AiVoice & { readonly base: VoiceBase }, context: SpeechContext = {}) {
+  return renderPhonemes(transcribe(text, context.lexicon).tokens, voice, context.mood);
 }
