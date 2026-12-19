@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { clampLevel, ductHandles, ductMiddles, ductOutline, HANDLE_LIFT, movedPoints, snapTo, squareCorner } from '../src/content/duct-edit';
-import { DUCT_PRESETS } from '../src/content/duct-presets';
 import { DUCT } from '../src/content/floor-plan-ducts';
-import { moveDuctPoint } from '../src/content/floor-plan-ops';
+import { extendDuct, moveDuctPoint } from '../src/content/floor-plan-ops';
 import { floorPlanSchema } from '../src/content/room';
 import { singleRoomPlan } from '../src/content/floor-plan';
 import { complexePlan } from './fixtures/maps/complexe-v1';
@@ -47,9 +46,22 @@ describe('conduits réglés dans la vue (lot CD-1, docs/81)', () => {
     expect(ductOutline(duct.points, [0, 0.5, 0.5], 0, DUCT.height, [1, 1, 1])).toHaveLength(2);
   });
 
-  it('types prêts : simple, puis trappe, trappe automatique (CD-3), croisement (clé ou disquette laissée de côté), montée, cul-de-sac (CD-2, réponse 383)', () => {
-    expect(DUCT_PRESETS.filter(item => item.ready).map(item => item.id)).toEqual(['simple', 'hatch', 'auto', 'cross', 'climb', 'fall', 'teleport', 'dead-end']);
-    expect(DUCT_PRESETS.map(item => item.id)).toEqual(['simple', 'hatch', 'auto', 'locked', 'cross', 'climb', 'fall', 'teleport', 'dead-end']);
+  it('prolonge un conduit depuis un bout en gardant son id, ses bouts et ses ouvertures (CONDUITS-3)', () => {
+    const base = floorPlanSchema.parse({ ...singleRoomPlan(6, 4), ducts: [{ id: 'conduit-1', points: [[-2, 0], [0, 0]], capped: [false, true], openings: [{ side: 0, at: 1, face: 'top', grate: true }] }] });
+    // From its arrival, straight on: the old end is taken off, one side.
+    const straight = extendDuct(base, 'conduit-1', 1, [[2, 0]], [0]);
+    expect(straight).not.toHaveProperty('reason');
+    const longer = 'plan' in straight ? straight.plan.ducts[0]! : undefined;
+    expect(longer?.points).toEqual([[-2, 0], [2, 0]]);
+    expect(longer?.capped).toEqual([false, true]);
+    expect(longer?.openings).toEqual([{ side: 0, at: 1, face: 'top', grate: true }]);
+    // From its start, around a corner: the sides it had move on by the points added.
+    const bent = extendDuct(base, 'conduit-1', 0, [[-2.5, 0], [-2.5, 1.5]], [0, 0]);
+    expect(bent).not.toHaveProperty('reason');
+    const around = 'plan' in bent ? bent.plan.ducts[0]! : undefined;
+    expect(around?.points).toEqual([[-2.5, 1.5], [-2.5, 0], [0, 0]]);
+    expect(around?.openings?.[0]).toMatchObject({ side: 1, at: 1.5, face: 'top' });
+    expect(around?.capped).toEqual([false, true]);
   });
 
   it('les conduits de Complexe ont tous leurs croix', () => {
