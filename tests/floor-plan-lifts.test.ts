@@ -63,3 +63,25 @@ describe('ascenseur entre étages en jeu', () => {
     expect(highest).toBeGreaterThan(top - 0.1);
   });
 });
+
+describe('boutons d’appel aux paliers (ESC-4)', () => {
+  it('un ascenseur à la demande a un bouton par étage, du côté qui a de la place', () => {
+    const plan = twoStoreys();
+    const room = plan.rooms[0]!;
+    const made = addLift(plan, 0, room.x + 1, room.z + 1, used => nextId('ascenseur', used));
+    if ('reason' in made) throw new Error(made.reason);
+    const auto = { ...made.plan, lifts: made.plan.lifts!.map(lift => ({ ...lift, mode: 'auto' as const })) };
+    const built = floorPlanRoom(auto, 'salle-test', 'Test');
+    const deck = built.entities.find(entity => entity.id === 'plan-lift-ascenseur-1')!;
+    expect(deck.mechanism).toMatchObject({ calls: ['plan-lift-ascenseur-1-appel-0', 'plan-lift-ascenseur-1-appel-1'] });
+    const buttons = built.entities.filter(entity => entity.mechanism?.type === 'timed-button');
+    expect(buttons.map(entity => entity.id)).toEqual(['plan-lift-ascenseur-1-appel-0', 'plan-lift-ascenseur-1-appel-1']);
+    // Each on its floor, outside the shaft.
+    expect(buttons[1]!.position[1]).toBeCloseTo(storeyElevation(auto, 1) + 0.45, 3);
+    for (const button of buttons) {
+      expect(Math.abs(button.position[0] - (room.x + 1)) > 0.6 || Math.abs(button.position[2] - (room.z + 1)) > 0.6).toBe(true);
+    }
+    // The cycle lift has none.
+    expect(floorPlanRoom(made.plan, 'salle-test', 'Test').entities.some(entity => entity.id.includes('-appel-'))).toBe(false);
+  });
+});

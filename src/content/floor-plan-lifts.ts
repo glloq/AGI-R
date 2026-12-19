@@ -10,7 +10,8 @@ import type { Rect } from './plan-rects';
  * engine's `elevator` stands on the floor below and travels up to the floor above. No mechanism
  * of its own: R-01 rides it in every mode, the folded tank too (what stairs of humans refuse it).
  * - `cycle` (default): up and down by itself, waiting `dwell` at each floor;
- * - `auto`: rises while R-01 stands on it, comes back down after it leaves.
+ * - `auto`: rises while R-01 stands on it; a panel in the cabin and a call button on each floor
+ *   (ESC-3, ESC-4) send it to the floor chosen, and it waits where it was left.
  */
 export type PlanLift = NonNullable<FloorPlan['lifts']>[number];
 
@@ -59,13 +60,17 @@ export function withStoreyLifts(plan: FloorPlan, entities: Entity[]): Entity[] {
     const above = roomHolding(plan, lift.storey, rect)!;
     const bottom = round(storeyElevation(plan, from) + (below.raise ?? 0));
     const top = round(storeyElevation(plan, lift.storey) + (above.raise ?? 0));
+    // A call button on each floor it serves (ESC-4), for the lift « à la demande » only.
+    const calls = (lift.mode ?? 'cycle') === 'auto' ? [from, ...servedStoreys(lift), lift.storey].map((storey, index) => landingButton(plan, lift, rect, storey, index)) : [];
     // The slabs of every storey it goes through (ESC-1), not only the last.
     all = cutSlabs(all, rect, round(top + 0.02), round(storeyElevation(plan, from + 1) - 1.2));
     all.push({
       id: `plan-lift-${lift.id}`, label: `Ascenseur · ${lift.id}`, structure: 'floor', solid: true, ...LOOK,
       position: [lift.x, round(bottom + LIFT_DECK / 2), lift.z], size: [lift.width, LIFT_DECK, lift.depth],
-      mechanism: { type: 'elevator', mode: lift.mode ?? 'cycle', travel: round(top - bottom), speed: 0.5, dwell: lift.dwell ?? 3, ...liftStops(plan, lift, rect, bottom) },
+      mechanism: { type: 'elevator', mode: lift.mode ?? 'cycle', travel: round(top - bottom), speed: 0.5, dwell: lift.dwell ?? 3, ...liftStops(plan, lift, rect, bottom),
+        ...(calls.length ? { calls: calls.map(call => call?.id ?? '') } : {}) },
     } as Entity);
+    for (const call of calls) if (call) all.push(...call.parts);
   }
   return all;
 }
@@ -75,6 +80,38 @@ export function servedStoreys(lift: PlanLift): number[] {
   const from = liftFrom(lift);
   const between = Array.from({ length: Math.max(0, lift.storey - from - 1) }, (_, index) => from + 1 + index);
   return lift.stops ? between.filter(storey => lift.stops!.includes(storey)) : between;
+}
+
+/** Room left between the lift and its room's walls on each side, and where a button would stand there. */
+const BUTTON_GAP = 0.55;
+
+/**
+ * The call button of a floor (lot ESC-4, greg 2026-12-18: « boutons d'étage »): a small post beside
+ * the shaft, on the side with the most room, at the end of that side so it does not bar the way in.
+ * Undefined when no side leaves room for it.
+ */
+function landingButton(plan: FloorPlan, lift: PlanLift, rect: Rect, storey: number, index: number) {
+  const room = roomHolding(plan, storey, rect);
+  const box = room && roomRects(room).find(item => rect.x >= item.x - 1e-6 && rect.z >= item.z - 1e-6 &&
+    rect.x + rect.width <= item.x + item.width + 1e-6 && rect.z + rect.depth <= item.z + item.depth + 1e-6);
+  if (!room || !box) return undefined;
+  const sides = [
+    { room: box.x + box.width - rect.x - rect.width, at: (d: number): [number, number] => [rect.x + rect.width + d, rect.z + rect.depth - 0.2] },
+    { room: rect.x - box.x, at: (d: number): [number, number] => [rect.x - d, rect.z + 0.2] },
+    { room: box.z + box.depth - rect.z - rect.depth, at: (d: number): [number, number] => [rect.x + 0.2, rect.z + rect.depth + d] },
+    { room: rect.z - box.z, at: (d: number): [number, number] => [rect.x + rect.width - 0.2, rect.z - d] },
+  ].sort((a, b) => b.room - a.room);
+  if (sides[0]!.room < BUTTON_GAP) return undefined;
+  const [x, z] = sides[0]!.at(0.3);
+  const floor = storeyElevation(plan, storey) + (room.raise ?? 0);
+  const id = `plan-lift-${lift.id}-appel-${index}`;
+  const name = storeyLabel(plan, storey).slice(0, 30);
+  const parts: Entity[] = [
+    { id: `${id}-socle`, label: `Socle de l’appel · ${name}`, position: [round(x), round(floor + 0.19), round(z)], size: [0.3, 0.38, 0.3], color: '#5a6f79', solid: true } as Entity,
+    { id, label: `Appel de l’ascenseur · ${name}`, position: [round(x), round(floor + 0.45), round(z)], size: [0.16, 0.14, 0.16], color: '#e48a3c', solid: false,
+      mechanism: { type: 'timed-button', seconds: 1 } } as Entity,
+  ];
+  return { id, parts };
 }
 
 /** Its stops as heights over its bottom, and the floors of its panel out of reach. */
