@@ -17,8 +17,9 @@ le modèle au chargement.
 
 | Mesure | Où |
 | --- | --- |
-| Genou | bout avant de la cuisse (`thigh_l`, boîte de son maillage) |
+| Genou | centre du rond du bout de la cuisse (`thigh_l`, cercle ajusté, RIG-6) = barre du tibia |
 | Pied, pivot du tibia | bas du cube gris du pied (`foot_l`, matériau `Material.001`) |
+| Cheville (`PIVOT_ankle_L/R`, RIG-8) | centre du cube du pied (`foot_l`) ; le cube = base du vérin, il penche avec le tibia |
 | Haut du tibia | haut de `knees_slider_l` |
 | Course du tibia | `agirMax` de `SLIDE_knee_L` (12 cm par défaut) |
 | Hanches | origine de `thigh_l` |
@@ -28,3 +29,9 @@ le modèle au chargement.
 Les réglages de mouvement (inclinaisons, durées, ressorts) sont en tête de
 `src/rendering/robot-beta.ts` : `SWAY`, `SWAY_SPRING`, `CHANGE_SECONDS`, `WINDOWS`,
 `LEAN_RANGE`, `HUMANOID_LEAN`, `KNEE_BEND`, `SHIN_TILT`.
+
+## Bras (RIG-5b)
+Chaque pièce mobile du bras doit avoir son origine sur sa charnière (greg). Une exception dans
+AGIR_R3 : le coude plie au milieu des deux demi-cylindres, que l'export ne marque pas ; sa
+position est écrite dans `PIVOTS` (`at: { source: [...] }`, repère de l'export). Au nouveau
+maillage, si l'origine d'une pièce marque ce point, remettre `at: '<pièce>'`.

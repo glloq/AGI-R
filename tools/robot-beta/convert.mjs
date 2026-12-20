@@ -41,15 +41,24 @@ const PIVOTS = [
   { name: 'CHASSIS', parent: 'R01', at: [0, 0.1, 0] },
   { name: 'PIVOT_hip_L', parent: 'CHASSIS', at: 'thigh_l', axis: 'x', min: -100, max: 10, side: true },
   { name: 'PIVOT_shin_L', parent: 'PIVOT_track_L', at: 'foot_l', axis: 'x', min: -20, max: 20, side: true },
+  // RIG-8 (greg 2026-12-20 7 h 24) : le pied (cube tourné, caché dans la chenille) est la base du
+  // vérin du tibia ; la cheville est en son centre, le tibia tourne autour avec lui.
+  { name: 'PIVOT_ankle_L', parent: 'PIVOT_track_L', at: { center: 'foot_l' }, axis: 'x', min: -20, max: 20, side: true },
   { name: 'SLIDE_knee_L', parent: 'PIVOT_shin_L', at: 'knees_slider_l', axis: 'y', min: 0, max: 0.12, side: true },
   { name: 'PIVOT_neck_lift', parent: 'CHASSIS', at: 'pivot_cylinder_head', axis: 'x', min: 0, max: 90 },
   { name: 'SLIDE_neck', parent: 'PIVOT_neck_lift', at: 'piston_head_pivot', axis: 'z', min: -0.1, max: 0.14 },
   { name: 'PIVOT_head_yaw', parent: 'SLIDE_neck', at: 'head_yaw_pitch', axis: 'y', min: -90, max: 90 },
   { name: 'PIVOT_head_pitch', parent: 'PIVOT_head_yaw', at: 'head_yaw_pitch', axis: 'x', min: -30, max: 85 },
-  { name: 'PIVOT_shoulder_L_yaw', parent: 'CHASSIS', at: 'shoulder_pitch_yaw_l', axis: 'x', min: -90, max: 180, side: true },
-  { name: 'PIVOT_shoulder_L_pitch', parent: 'PIVOT_shoulder_L_yaw', at: 'shoulder_pitch_yaw_l', axis: 'z', min: -10, max: 90, side: true },
-  { name: 'PIVOT_elbow_L', parent: 'PIVOT_shoulder_L_pitch', at: 'arm_fore_l', axis: 'x', min: 0, max: 180, side: true },
-  { name: 'SLIDE_ram_L', parent: 'PIVOT_elbow_L', at: 'slide_arm_l', axis: 'z', min: 0, max: 0.06, side: true },
+  // Bras (RIG-5, greg 2026-12-20) : plaque ronde sur l'axe X du flanc ; l'épaule tourne le bras
+  // autour de son long axe (Z, axe vertical quand le bras est levé) ; la tige du vérin d'épaule
+  // (avec le demi-cylindre du haut) sort du bras ; le coude plie au milieu des deux
+  // demi-cylindres ; l'avant-bras coulisse sur son vérin ; le poignet tourne au bout.
+  { name: 'PIVOT_shoulder_L_yaw', parent: 'CHASSIS', at: 'shoulder_pitch_yaw_l', axis: 'x', min: -190, max: 190, side: true },
+  { name: 'PIVOT_shoulder_L_pitch', parent: 'PIVOT_shoulder_L_yaw', at: 'arm_upper_l', axis: 'z', min: 0, max: 180, side: true },
+  { name: 'SLIDE_reach_L', parent: 'PIVOT_shoulder_L_pitch', at: 'pivot_elbow_l', axis: 'z', min: 0, max: 0.06, side: true },
+  // Milieu des deux demi-cylindres du coude (repère de l'export, mesuré sur AGIR_R3).
+  { name: 'PIVOT_elbow_L', parent: 'SLIDE_reach_L', at: { source: [2.7447, 1.1939, -3.5939] }, axis: 'x', min: 0, max: 90, side: true },
+  { name: 'SLIDE_ram_L', parent: 'PIVOT_elbow_L', at: 'slide_arm_l', axis: 'z', min: -0.06, max: 0, side: true },
   { name: 'PIVOT_wrist_L', parent: 'SLIDE_ram_L', at: 'pivot_wrist_l', axis: 'z', min: -180, max: 180, side: true },
   { name: 'PIVOT_finger_L_A1', parent: 'PIVOT_wrist_L', at: 'finger_a1_l', axis: 'x', min: -10, max: 60, side: true },
   { name: 'PIVOT_finger_L_A2', parent: 'PIVOT_finger_L_A1', at: 'finger_a2_l', axis: 'x', min: 0, max: 80, side: true },
@@ -66,15 +75,17 @@ const PARTS = {
   // Tibia télescopique (greg, 2026-12-15) : le cube gris du pied reste en bas, le haut du tibia
   // (knees_slider) monte avec le genou ; les deux penchent ensemble autour du pied.
   knees_slider_l: ['SLIDE_knee_L', 'leg_L_shin_upper'],
-  foot_l: ['PIVOT_track_L', 'leg_L_foot'],
+  foot_l: ['PIVOT_ankle_L', 'leg_L_foot'],
   pivot_cylinder_head: ['PIVOT_neck_lift', 'neck_cylinder'],
   piston_head_pivot: ['SLIDE_neck', 'neck_piston'],
   head_yaw_pitch: ['PIVOT_head_pitch', 'head_shell'],
   head_light: ['PIVOT_head_pitch', 'head_shell'],
   head_light_glow_front: ['PIVOT_head_pitch', 'head_shell'],
-  shoulder_pitch_yaw_l: ['PIVOT_shoulder_L_pitch', 'arm_L_shoulder'],
+  shoulder_pitch_yaw_l: ['PIVOT_shoulder_L_yaw', 'arm_L_shoulder'],
   arm_upper_l: ['PIVOT_shoulder_L_pitch', 'arm_L_upper'],
-  pivot_elbow_l: ['PIVOT_shoulder_L_pitch', 'arm_L_upper'],
+  // La tige du vérin d'épaule et le demi-cylindre du haut du coude : une pièce, qui sort du bras.
+  pivot_elbow_l: ['SLIDE_reach_L', 'arm_L_rod'],
+  // Le demi-cylindre du bas et la base de l'avant-bras : ils plient au coude.
   arm_fore_l: ['PIVOT_elbow_L', 'arm_L_fore'],
   slide_arm_l: ['SLIDE_ram_L', 'arm_L_ram'],
   pivot_wrist_l: ['PIVOT_wrist_L', 'hand_L_palm'],
@@ -158,6 +169,20 @@ if (unknown.length) throw new Error(`Pièces inconnues (${unknown.length}) : ${u
 const missing = Object.keys(PARTS).filter(name => !byName.has(name) && !byName.has(name.replace(/_l$/, '_r')));
 if (missing.length) console.warn(`Pièces de PARTS absentes de l'export : ${missing.join(', ')} (le jeu fera sans).`);
 
+/** Volume signé d'une pièce dans son propre repère : négatif si ses faces regardent vers l'intérieur. */
+function signedVolume(piece) {
+  let volume = 0;
+  for (const primitive of piece.mesh.primitives) {
+    const positions = read(primitive.attributes.POSITION);
+    const indices = primitive.indices === undefined ? positions.map((_, k) => k).slice(0, positions.length / 3) : read(primitive.indices);
+    for (let k = 0; k < indices.length; k += 3) {
+      const [a, b, c] = indices.slice(k, k + 3).map(i => positions.slice(i * 3, i * 3 + 3));
+      volume += (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6;
+    }
+  }
+  return volume;
+}
+
 // --- Repère du jeu : chenilles au sol et centrées, avant vers −Z, en mètres ----------------------
 function bounds(piece) {
   const min = [Infinity, Infinity, Infinity];
@@ -190,7 +215,27 @@ for (const pivot of PIVOTS) {
     const name = side ? pivot.name.replace('_L', `_${side}`) : pivot.name;
     const parent = side && pivot.parent?.includes('_L') ? pivot.parent.replace('_L', `_${side}`) : pivot.parent;
     let at = pivot.at;
-    if (typeof at === 'string') {
+    if (at.center) {
+      // Le centre d'une pièce (sans ses matériaux rangés ailleurs, SPLIT), repère du jeu.
+      const piece = byName.get(side === 'R' ? at.center.replace(/_l$/, '_r') : at.center);
+      if (!piece) throw new Error(`Charnière ${name} : pièce « ${at.center} » absente de l'export.`);
+      const min = [Infinity, Infinity, Infinity];
+      const max = [-Infinity, -Infinity, -Infinity];
+      const matrix = multiply(NORMALIZE, piece.world);
+      for (const primitive of piece.mesh.primitives) {
+        if (SPLIT[at.center]?.[gltf.materials?.[primitive.material]?.name]) continue;
+        const positions = read(primitive.attributes.POSITION);
+        for (let k = 0; k < positions.length; k += 3) {
+          const p = apply(matrix, positions.slice(k, k + 3));
+          for (let axis = 0; axis < 3; axis++) { min[axis] = Math.min(min[axis], p[axis]); max[axis] = Math.max(max[axis], p[axis]); }
+        }
+      }
+      at = min.map((value, axis) => (value + max[axis]) / 2);
+    } else if (at.source) {
+      // Un point du repère de l'export (côté gauche ; le droit en miroir sur X).
+      const [x, y, z] = at.source;
+      at = apply(NORMALIZE, [side === 'R' ? -x : x, y, z]);
+    } else if (typeof at === 'string') {
       const source = byName.get(side === 'R' ? at.replace(/_l$/, '_r') : at);
       if (!source) throw new Error(`Charnière ${name} : pièce « ${at} » absente de l'export.`);
       at = apply(NORMALIZE, [source.world[12], source.world[13], source.world[14]]);
@@ -215,7 +260,11 @@ for (const piece of pieces) {
   const piecePart = partName.replace('_L', `_${side}`);
   const matrix = multiply(NORMALIZE, piece.world);
   const normals = normalMatrix(matrix);
-  const flip = det3(matrix) < 0;
+  // RIG-6 (greg 2026-12-20 : « les cuisses apparaissent transparentes ») : une pièce fermée dont
+  // le volume signé est négatif a ses faces à l'envers dans l'export ; on les retourne ici.
+  const inside = signedVolume(piece) < 0;
+  if (inside) console.warn(`Pièce « ${piece.name} » : faces à l'envers dans l'export, retournées.`);
+  const flip = (det3(matrix) < 0) !== inside;
   // Le crampon unique est répété par le moteur : il est centré sur lui-même et à plat.
   const grouser = piecePart === 'track_grouser';
   const norms = [0, 4, 8].map(k => Math.hypot(piece.world[k], piece.world[k + 1], piece.world[k + 2]));
@@ -242,7 +291,7 @@ for (const piece of pieces) {
       const p = apply(pieceMatrix, positions.slice(k, k + 3));
       if (!grouser) for (let axis = 0; axis < 3; axis++) p[axis] -= pivot.at[axis];
       target.positions.push(...p);
-      const n = apply(scaleOnly, normalData.slice(k, k + 3), 0);
+      const n = apply(scaleOnly, normalData.slice(k, k + 3), 0).map(value => (inside ? -value : value));
       const length = Math.hypot(...n) || 1;
       target.normals.push(...n.map(value => value / length));
       target.colors.push(...color);
