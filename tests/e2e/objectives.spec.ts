@@ -20,7 +20,7 @@ test('Lab : un objectif écrit dans les réglages est suivi en essai et expliqu�
   await page.locator(hooks.editer).click();
   await page.locator(hooks.open.reglagesNiveau).click();
   const settings = page.locator('dialog.level-dialog');
-  await settings.getByRole('tab', { name: 'Objectifs' }).click();
+  await settings.locator(hooks.levelTab.objectifs).click();
   await settings.locator('[data-objective-add]').click();
   const step = settings.locator('[data-objective-step="etape-1"]');
   await step.locator('[data-objective-signal]').selectOption('switch-1-gate');

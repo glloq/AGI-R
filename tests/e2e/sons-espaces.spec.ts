@@ -1,13 +1,14 @@
 import { expect, test } from '@playwright/test';
+import { hooks } from './ui';
 
 test('Sons : bibliothèque cherchée et favoris, diagnostic du niveau (audio v2, A8)', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./studio/?page=studio&scene=acoustic-lab&atelier=sons');
-  const dock = page.getByRole('region', { name: 'Sons' });
+  const dock = page.locator(hooks.sons.dock);
   await expect(dock).toBeVisible({ timeout: 25_000 });
   const left = page.locator('[data-panel="left"] .sound-left');
   await expect(left.getByRole('tab')).toHaveText(['Sources', 'Bibliothèque', 'Création', 'Matières']);
-  await left.getByRole('tab', { name: 'Bibliothèque' }).click();
+  await left.locator(hooks.sons.tab.bibliotheque).click();
   await left.locator('[data-library-search]').fill('vérin');
   await expect(left.locator('.sound-library-list .sound-library-row')).toHaveCount(2);
   await left.locator('[data-library-search]').fill('');
@@ -29,13 +30,13 @@ test('Sons : bibliothèque cherchée et favoris, diagnostic du niveau (audio v2,
 test('Sons : « Optimiser le niveau » réunit les doublons et retire l’inutile, avant/après, annulable', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
-  const dock = page.getByRole('region', { name: 'Sons' });
+  const dock = page.locator(hooks.sons.dock);
   await expect(dock).toBeVisible({ timeout: 25_000 });
   const left = page.locator('[data-panel="left"] .sound-left');
   const dialog = page.getByRole('dialog', { name: 'Édition du son' });
   // Two ZzFX sounds of the same preset, never played.
   for (const name of ['Bip A', 'Bip B']) {
-    await left.getByRole('tab', { name: 'Création' }).click();
+    await left.locator(hooks.sons.tab.creation).click();
     await left.locator('[data-new-zzfx]').click();
     await dialog.getByLabel('Nom du son').fill(name);
     await dialog.getByRole('button', { name: 'Enregistrer dans le niveau' }).click();

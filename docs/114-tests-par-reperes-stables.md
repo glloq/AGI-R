@@ -39,13 +39,19 @@ visent.
    un résumé, un compte), et les contrôles propres à un seul scénario. Un nouveau test vise de
    préférence un repère ; un nouveau contrôle reçoit un `data-*` quand il est visé par un test.
 
+## Après une fusion de main
+
+Un scénario arrivé de main qui vise encore un mot déjà converti fait échouer
+`tests/e2e-reperes.test.ts`. `node tools/e2e-reperes.mjs` le réécrit (idempotent) ; en cas de conflit
+sur un fichier de test, prendre la version de main puis lancer l'outil.
+
 ## Lots
 
 | Lot | Contenu | État |
 | --- | --- | --- |
-| TESTS-5a | Haut du Lab : ateliers, Éditer/Tester, Charger/Exporter/Nouvelle scène/Plan/Réglages, leurs fenêtres, onglets du volet gauche. 492 lignes dans 109 fichiers (codemod), helpers, libelles.spec.ts, garde-fou. | fait |
-| TESTS-5b | Onglets et fenêtres de Meshs et de Sons (« Création », « Bibliothèque », « Atelier ZzFX », région « Sons »). | à faire |
-| TESTS-5c | « Fermer » des fenêtres (90), inspecteur et réglages du niveau (onglets « Ambiance », « Vérification »). | à faire |
+| TESTS-5a | Haut du Lab : ateliers, Éditer/Tester, Charger/Exporter/Nouvelle scène/Plan/Réglages, leurs fenêtres, onglets du volet gauche. 633 lignes dans 119 fichiers (codemod), helpers, libelles.spec.ts, garde-fou. | fait (PR 320) |
+| TESTS-5b | Sons (région, onglets du volet gauche avec `data-sound-tab`, fenêtre « Atelier ZzFX »), onglets de « Réglages du niveau » (`data-level-tab`), « Arborescence ». 139 lignes dans 25 fichiers. Outil `tools/e2e-reperes.mjs`. | fait |
+| TESTS-5c | « Fermer » des fenêtres (90), inspecteur, onglets de Meshs. | à faire |
 | TESTS-5d | `getByLabel` les plus fréquents (415). | à faire |
 
 Les ateliers ZIA et Orchestrer sont travaillés par d'autres fils : leurs contrôles internes passent

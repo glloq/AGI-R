@@ -36,7 +36,7 @@ test('Réglages du niveau : l’onglet Statistiques choisit ce qui est enregistr
   await openTestRoom(page, { ...fixture, title: 'Statistiques' }, { edit: true });
   await page.locator(hooks.open.reglagesNiveau).click();
   const dialog = page.locator(hooks.dialog.reglagesNiveau);
-  await dialog.getByRole('tab', { name: 'Statistiques' }).click();
+  await dialog.locator(hooks.levelTab.statistiques).click();
   const shown = dialog.locator('[data-stat-show="high-drops"]');
   await expect(shown).not.toBeChecked();
   await shown.check();

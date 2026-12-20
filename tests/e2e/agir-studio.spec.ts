@@ -80,7 +80,7 @@ test('vise une cible avec le spot, place le départ du robot, puis joue la salle
   await canvas.click({ position: { x: box.width * 0.5, y: box.height * 0.6 } });
   await expect(canvas).not.toHaveAttribute('data-studio-tool', 'aim');
   // The robot's row of the scene tree opens its settings; « Placer le départ » arms the start.
-  await page.getByRole('tab', { name: 'Arborescence' }).click();
+  await page.locator(hooks.leftTab.arborescence).click();
   await page.locator('[data-tree-item="robot"] > .scene-tree-row').click();
   await page.locator('[data-robot-settings] [data-robot-place]').click();
   await expect(canvas).toHaveAttribute('data-studio-tool', 'spawn');
@@ -141,7 +141,7 @@ test('le catalogue montre des vignettes ; un tableau au mur se règle par images
   await selectEntity(page, '');
   await settings.getByRole('button', { name: 'Réglages du niveau…' }).click();
   const level = page.locator(hooks.dialog.reglagesNiveau);
-  await level.getByRole('tab', { name: 'Général' }).click();
+  await level.locator(hooks.levelTab.general).click();
   await level.getByLabel('Largeur (m)').fill('8');
   await level.getByRole('button', { name: 'Redimensionner' }).click();
   await level.getByRole('button', { name: 'Fermer' }).click();
@@ -409,7 +409,7 @@ test('panneau droit contextuel : interaction, lumière et ambiance de la salle',
   await expect(settings.getByRole('heading', { name: /Niveau/ }).first()).toBeVisible();
   await settings.getByRole('button', { name: 'Réglages du niveau…' }).click();
   const level = page.locator(hooks.dialog.reglagesNiveau);
-  await level.getByRole('tab', { name: 'Ambiance' }).click();
+  await level.locator(hooks.levelTab.ambiance).click();
   await level.getByLabel('Lumière ambiante').fill('1.2');
   await level.getByLabel('Lumière ambiante').dispatchEvent('change');
   await level.getByRole('button', { name: 'Fermer' }).click();
@@ -614,7 +614,7 @@ test('arborescence de la salle : repliée, liaisons déduites, K lie au dernier 
   await openTestRoom(page, fixtureRoom('salles/bureaux'));
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.editer).click();
-  await page.getByRole('tab', { name: 'Arborescence' }).click();
+  await page.locator(hooks.leftTab.arborescence).click();
   const tree = page.getByRole('tree', { name: 'Arborescence de la salle' });
   // Collapsed by default: office 2 of the plan holds its furniture but its branch is closed.
   const office = tree.locator('[data-tree-item="room:bureau-2"]');
@@ -663,7 +663,7 @@ test('style de salle : habille sol, murs, plafond et lumière en une étape annu
   await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
   await page.locator(hooks.open.reglagesNiveau).click();
   const level = page.locator(hooks.dialog.reglagesNiveau);
-  await level.getByRole('tab', { name: 'Général' }).click();
+  await level.locator(hooks.levelTab.general).click();
   await level.getByLabel('Style de la salle').selectOption('boiler-room');
   await level.getByRole('button', { name: 'Appliquer le style' }).click();
   // The editor's message shows in the modal's footer too.
@@ -873,7 +873,7 @@ test('lampes et murs : le plafonnier d’une pièce n’éclaire pas la pièce v
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Lampe et mur');
   await expect(canvas).toHaveAttribute('data-room-mask', /^[1-9]\d*$/);
   // Seen from above, ceilings hidden: the west half is lit, the east half stays in the dark.
-  await page.getByRole('tab', { name: 'Arborescence' }).click();
+  await page.locator(hooks.leftTab.arborescence).click();
   // Ceilings are hidden from the start in the editor (2026-12-09).
   await expect(page.getByRole('button', { name: 'Masquer les plafonds' })).toHaveAttribute('aria-pressed', 'true');
   await page.locator('[data-view="plan"]').click();
@@ -1101,7 +1101,7 @@ test('langage lumineux : la veilleuse et le clignotement se règlent dans l’on
   await page.locator(hooks.editer).click();
   await page.locator(hooks.open.reglagesNiveau).click();
   const level = page.locator(hooks.dialog.reglagesNiveau);
-  await level.getByRole('tab', { name: 'Ambiance' }).click();
+  await level.locator(hooks.levelTab.ambiance).click();
   const block = level.locator('[data-light-language]');
   await expect(block).toContainText('on les trouve dans le noir');
   await expect(block.locator('[data-night-glow]')).toHaveValue('0');
@@ -1113,7 +1113,7 @@ test('langage lumineux : la veilleuse et le clignotement se règlent dans l’on
   expect(exported.settings.lightLanguage).toEqual({ nightGlow: 0.2, blink: false });
   // Back to the defaults: the block leaves the document.
   await page.locator(hooks.open.reglagesNiveau).click();
-  await level.getByRole('tab', { name: 'Ambiance' }).click();
+  await level.locator(hooks.levelTab.ambiance).click();
   await level.locator('[data-light-language] [data-night-glow]').fill('0');
   await level.locator('[data-light-language] [data-blink]').check();
   await level.getByRole('button', { name: 'Fermer' }).click();
@@ -1171,7 +1171,7 @@ test('lampe sans ombre : éclairée au sommet en Éco, allumée sans compiler de
   await page.locator(hooks.editer).click();
   await page.locator(hooks.open.reglagesNiveau).click();
   const level = page.locator(hooks.dialog.reglagesNiveau);
-  await level.getByRole('tab', { name: 'Ambiance' }).click();
+  await level.locator(hooks.levelTab.ambiance).click();
   await level.getByRole('button', { name: 'Sources lumineuses de la salle…' }).click();
   const panel = page.getByRole('dialog', { name: 'Sources lumineuses' });
   await panel.getByLabel('Lampe centrale : ombre portée').uncheck();
@@ -1221,7 +1221,7 @@ test('sources lumineuses : toutes les lumières, ombres par profil, réglage imm
   await expect(page.locator('.studio-actions').getByRole('button', { name: 'Éclairage' })).toHaveCount(0);
   await page.locator(hooks.open.reglagesNiveau).click();
   const level = page.locator(hooks.dialog.reglagesNiveau);
-  await level.getByRole('tab', { name: 'Ambiance' }).click();
+  await level.locator(hooks.levelTab.ambiance).click();
   await expect(level.locator('[data-shadow-profile="eco"]')).toHaveText('Économique : Lampe centrale, lampe du robot');
   await level.getByRole('button', { name: 'Sources lumineuses de la salle…' }).click();
   await expect(level).toBeHidden();
@@ -1267,10 +1267,10 @@ test('lumière globale : trois soleils d’ambiance sans ombre, visibles dans l�
   await page.locator(hooks.editer).click();
   await page.locator(hooks.open.reglagesNiveau).click();
   const level = page.locator(hooks.dialog.reglagesNiveau);
-  await level.getByRole('tab', { name: 'Ambiance' }).click();
+  await level.locator(hooks.levelTab.ambiance).click();
   await level.getByLabel('Vue en édition').selectOption('lit');
   await level.getByRole('button', { name: 'Fermer' }).click();
-  await page.getByRole('tab', { name: 'Arborescence' }).click();
+  await page.locator(hooks.leftTab.arborescence).click();
   const tree = page.getByRole('tree', { name: 'Arborescence de la salle' });
   // One row for the light of the level, then every lamp of the level under it (LUMIERE-1).
   const globalRow = tree.locator('[data-tree-item="global-light"] > .scene-tree-row');
@@ -1279,7 +1279,7 @@ test('lumière globale : trois soleils d’ambiance sans ombre, visibles dans l�
   await expect(tree.locator('[data-tree-item^="light-source:"]').first()).toBeVisible();
   // The row opens « Réglages niveau » on the tab « Ambiance », in the inspector's place.
   await globalRow.click();
-  await expect(level.getByRole('tab', { name: 'Ambiance' })).toHaveAttribute('aria-selected', 'true');
+  await expect(level.locator(hooks.levelTab.ambiance)).toHaveAttribute('aria-selected', 'true');
   const fill = level.locator('[data-light-part="fill"]');
   // Opened from the tree, the settings sit in the inspector's place, the view shows the light being set (CONSTRUIRE-3).
   await expect(level).toHaveClass(/level-docked/);
@@ -1489,7 +1489,7 @@ test('plan d’étage : étage de bureau en 2D, murs verrouillés en 3D, plafond
   // Its appearance is still set here (material of its faces).
   await expect(page.locator('[data-surface-fields]')).toBeVisible();
   // The tree is grouped by rooms; the eye of a room hides everything in it (editor only).
-  await page.getByRole('tab', { name: 'Arborescence' }).click();
+  await page.locator(hooks.leftTab.arborescence).click();
   const office = page.locator('[data-tree-item="room:bureau-1"]');
   await expect(office).toContainText('Bureau 1');
   await expect(page.locator('[data-tree-item="room:shared"]')).toContainText('Murs partagés');
@@ -1513,7 +1513,7 @@ test('plan d’étage : étage de bureau en 2D, murs verrouillés en 3D, plafond
   // the corridor, a door to it, applied to this room.
   await page.locator(hooks.open.reglagesNiveau).click();
   const level = page.locator(hooks.dialog.reglagesNiveau);
-  await level.getByRole('tab', { name: 'Général' }).click();
+  await level.locator(hooks.levelTab.general).click();
   await expect(level).toContainText(/Plan d’étage : \d+ pièce/);
   await level.getByRole('button', { name: 'Ouvrir le plan d’étage…' }).click();
   await expect(plan).toHaveAttribute('data-plan-rooms', '8');
@@ -1698,13 +1698,13 @@ test('plan d’étage : modèles, piliers, styles avec lumières, lumière du ni
   expect(room.links.some((link: { to: string }) => link.to === 'plan-door-porte-3')).toBe(false);
   // The tree: « Niveau » at the root (lot C5), the robot first after its plan and settings (its
   // start), then a ceiling unlocked to be edited by hand.
-  await page.getByRole('tab', { name: 'Arborescence' }).click();
+  await page.locator(hooks.leftTab.arborescence).click();
   const tree = page.locator('[data-scene-tree]');
   await expect(tree.locator('[data-tree-item]').first()).toHaveAttribute('data-tree-item', 'level');
   await expect(tree.locator('[data-tree-item]:not([data-tree-item^="level"])').first()).toHaveAttribute('data-tree-item', 'robot');
   await selectEntity(page, 'plan-ceiling-hall');
   await expect(page.locator('[data-transform]').getByLabel('Y (m)')).toBeDisabled();
-  await page.getByRole('tab', { name: 'Arborescence' }).click();
+  await page.locator(hooks.leftTab.arborescence).click();
   const lock = page.locator('[data-tree-item="plan-ceiling-hall"] > .scene-tree-row .scene-tree-lock');
   await expect(lock).toHaveAttribute('data-locked', 'true');
   await lock.click();

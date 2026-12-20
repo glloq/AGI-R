@@ -1,12 +1,13 @@
 import { expect, test } from '@playwright/test';
+import { hooks } from './ui';
 
 test('Sons : un son ZzFX généré, muté par variantes, verrouillé, enregistré puis rouvert (audio v2, A3)', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
-  const dock = page.getByRole('region', { name: 'Sons' });
+  const dock = page.locator(hooks.sons.dock);
   await expect(dock).toBeVisible({ timeout: 25_000 });
   const left = page.locator('[data-panel="left"] .sound-left');
-  await left.getByRole('tab', { name: 'Création' }).click();
+  await left.locator(hooks.sons.tab.creation).click();
   await left.locator('[data-new-zzfx]').click();
   const dialog = page.getByRole('dialog', { name: 'Édition du son' });
   const designer = dialog.locator('[data-zzfx-designer]');
@@ -30,7 +31,7 @@ test('Sons : un son ZzFX généré, muté par variantes, verrouillé, enregistr�
   await dialog.getByRole('button', { name: 'Enregistrer dans le niveau' }).click();
   await expect(dialog).toBeHidden();
   // In the bank of the level: listed with the variants, reopened in the designer, same sound.
-  await left.getByRole('tab', { name: 'Bibliothèque' }).click();
+  await left.locator(hooks.sons.tab.bibliotheque).click();
   await left.getByRole('button', { name: 'Alarme du banc', exact: true }).click();
   await expect(designer).toBeVisible();
   await expect(designer.locator('[data-zzfx-code]')).toHaveValue(code);

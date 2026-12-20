@@ -52,7 +52,7 @@ test('Studio : les réglages du robot (inspecteur) règlent une capacité, expor
   // The check tab warns: no floppy of the room grants the jump; its button comes back to the robot.
   await page.locator(hooks.open.reglagesNiveau).click();
   await expect(dialog.getByRole('tab', { name: /^Vérification \(\d+\)$/ })).toBeVisible();
-  await dialog.getByRole('tab', { name: /^Vérification/ }).click();
+  await dialog.locator(hooks.levelTab.verification).click();
   const issue = dialog.locator('.level-issues li', { hasText: 'Saut « par disquette » : aucune disquette de la salle ne l’accorde' });
   await issue.getByRole('button', { name: 'Régler le robot (inspecteur)' }).click();
   await expect(dialog).toBeHidden();
@@ -64,7 +64,7 @@ test('Studio : les réglages du robot (inspecteur) règlent une capacité, expor
   expect((await downloadRoom(page)).settings).toEqual({ capabilities: { lamp: 'off' } });
   // The modal reopens on the last tab used (« Vérification »).
   await page.locator(hooks.open.reglagesNiveau).click();
-  await expect(dialog.getByRole('tab', { name: /^Vérification/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(dialog.locator(hooks.levelTab.verification)).toHaveAttribute('aria-selected', 'true');
   // Play from the modal: the edited room forbids the lamp.
   await dialog.getByRole('button', { name: 'Tester le niveau' }).click();
   await expect(dialog).toBeHidden();

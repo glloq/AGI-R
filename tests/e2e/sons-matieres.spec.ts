@@ -1,13 +1,14 @@
 import { expect, test } from '@playwright/test';
+import { hooks } from './ui';
 
 test('Sons : onglet « Matières » (une ligne par famille, changée seulement si voulu) et couche « Bruit au sol » du plan (A9)', async ({ page }) => {
   test.setTimeout(process.env.CI ? 120_000 : 90_000);
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
-  const dock = page.getByRole('region', { name: 'Sons' });
+  const dock = page.locator(hooks.sons.dock);
   await expect(dock).toBeVisible({ timeout: 25_000 });
   const left = page.locator('[data-panel="left"] .sound-left');
-  await left.getByRole('tab', { name: 'Matières' }).click();
+  await left.locator(hooks.sons.tab.matieres).click();
   const pane = left.locator('[data-material-sounds]');
   await expect(pane.locator('[data-material-family]')).toHaveCount(7);
   await expect(pane.locator('[data-material-family="metal"]')).toContainText(/\d+ objets?/);

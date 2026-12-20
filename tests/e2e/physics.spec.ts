@@ -43,7 +43,7 @@ test('physique : « Propriétés physiques » règle un sol et un bloc, s’annu
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.editer).click();
-  await page.getByRole('tab', { name: 'Arborescence' }).click();
+  await page.locator(hooks.leftTab.arborescence).click();
 
   // A floor tile: the section sits in « Config Mesh », with its preset and no block setting.
   await selectEntity(page, 'sol-huile');
