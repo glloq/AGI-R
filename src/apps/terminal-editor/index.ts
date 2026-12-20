@@ -89,7 +89,20 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     report: text => report(text),
   });
   // Lot IA-2 (docs/96): who is who; greg 2026-12-18: condensed at the top of the left column.
-  const castBar = mountCastBar({ room: () => room(), commit: candidate => commitRoom(candidate), report: text => report(text), chosen: () => render() });
+  const castBar = mountCastBar({ room: () => room(), commit: candidate => commitRoom(candidate), report: text => report(text), chosen: who => { followWho(who); render(); } });
+  // ZUX-9 (docs/126): another face chosen, the graph shows one of her dialogues (an open tab of
+  // hers, else her first), never another AI's beside her list.
+  function followWho(who: AiCastId) {
+    const all = room()?.dialogues ?? [];
+    const owner = (id: string | undefined) => all.find(item => item.id === id)?.who ?? 'zia';
+    if (dialogueState.current && owner(dialogueState.current) === who) return;
+    const next = dialogueState.open.find(id => owner(id) === who) ?? all.find(item => (item.who ?? 'zia') === who)?.id;
+    dialogueState.node = undefined;
+    dialogueState.testFrom = undefined;
+    if (!next) { dialogueState.current = undefined; return; }
+    if (!dialogueState.open.includes(next)) dialogueState.open = [...dialogueState.open, next];
+    dialogueState.current = next;
+  }
   // ZUX-5 (docs/126): the tools of the AI chosen above; ZIA's own sections only when she is chosen.
   const group = h('h4', { className: 'zia-group', textContent: 'ZIA' });
   group.dataset.ziaGroup = '';

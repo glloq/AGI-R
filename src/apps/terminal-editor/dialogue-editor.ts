@@ -45,6 +45,10 @@ export interface DialogueEditorHost {
 /** What the author has open: kept by the page across redraws. */
 export interface DialogueEditorState {
   open: string[];
+  /** ZUX-9: the page has been drawn once (the first dialogue may choose the AI only then). */
+  seen?: boolean;
+  /** ZUX-8: the test plays from this node instead of the start (once, then from the start again). */
+  testFrom?: string | undefined;
   current?: string | undefined;
   node?: string | undefined;
 }
@@ -99,6 +103,11 @@ const fitAll = new Set<string>();
 const READABLE = 0.85;
 /** ZUX-1: the chosen node takes the keyboard after the redraw (Suppr, Ctrl+D, Échap work at once). */
 let focusChosen = false;
+/** ZUX-7: the node chosen by the keyboard is brought into view after the redraw. */
+let revealChosen = false;
+/** ZUX-7: a double click on a node puts the cursor in its words (inspector). */
+let editChosen = false;
+let lastClick: { id: string; at: number } | undefined;
 const ZOOM = { min: 0.3, max: 2.5 } as const;
 
 function svg<K extends keyof SVGElementTagNameMap>(name: K, attributes: Record<string, string | number> = {}) {
@@ -129,17 +138,23 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
   const all = room.dialogues ?? [];
   state.open = state.open.filter(id => all.some(item => item.id === id));
   if (state.current && !all.some(item => item.id === state.current)) state.current = undefined;
-  if (!state.current && state.open.length) state.current = state.open[0];
-  // ZUX-3: nothing open yet, the chosen AI's first dialogue opens; if she has none, the level's
-  // first, and its AI becomes the chosen one (the list and the graph speak of the same AI).
-  if (!state.current && all.length) {
-    const first = all.find(item => (item.who ?? 'zia') === (host.who?.() ?? 'zia')) ?? all[0]!;
+  const chosenAi = host.who?.() ?? 'zia';
+  // ZUX-9: an open tab of the chosen AI, else her first dialogue.
+  if (!state.current) state.current = state.open.find(id => (all.find(item => item.id === id)?.who ?? 'zia') === chosenAi)
+    ?? all.find(item => (item.who ?? 'zia') === chosenAi)?.id;
+  if (state.current && !state.open.includes(state.current)) state.open = [...state.open, state.current];
+  // ZUX-3: the very first time, if the chosen AI has none, the level's first dialogue opens and its
+  // AI becomes the chosen one (the list and the graph speak of the same AI).
+  if (!state.seen && !state.current && all.length) {
+    const first = all[0]!;
     state.current = first.id;
     state.open = [first.id];
-    if ((first.who ?? 'zia') !== (host.who?.() ?? 'zia')) host.adopt?.(first.who ?? 'zia');
+    host.adopt?.(first.who ?? 'zia');
   }
+  state.seen = true;
   const dialogue = all.find(item => item.id === state.current);
   if (dialogue && !dialogue.nodes.some(node => node.id === state.node)) state.node = undefined;
+  if (state.node) state.testFrom = undefined;
 
   const commitDialogue = (next: Dialogue, previous = next.id, words?: string) => {
     const current = host.room();
@@ -257,7 +272,12 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
     commitDialogue(removeNode(dialogue, chosenNode.id), dialogue.id, `Nœud « ${chosenNode.id} » retiré.`);
   }, 'Retirer le nœud choisi (Suppr)', { dlgToolRemove: '' });
   remove.disabled = !chosenNode || chosenNode.kind === 'start';
-  const play = button('▶', () => { state.node = undefined; host.refresh(); }, 'Jouer la conversation à droite, comme en jeu', { dlgToolTest: '' });
+  // ZUX-8 (docs/126): ▶ plays from the chosen node (its branch, without replaying the beginning).
+  const play = button('▶', () => {
+    state.testFrom = chosenNode && chosenNode.kind !== 'start' ? chosenNode.id : undefined;
+    state.node = undefined;
+    host.refresh();
+  }, chosenNode && chosenNode.kind !== 'start' ? `Essayer à droite à partir de « ${chosenNode.id} », comme en jeu` : 'Jouer la conversation à droite, comme en jeu', { dlgToolTest: '' });
   play.disabled = !dialogue || !chosenNode;
   const toolbar = h('div', { className: 'dlg-toolbar', role: 'toolbar' }, palette, h('span', { className: 'term-spring' }), linkTo, copy, tidy, fit, remove, play);
   toolbar.setAttribute('aria-label', 'Outils du dialogue');
@@ -286,7 +306,9 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
   tabs.append(h('span', { className: 'term-spring' }), h('div', { className: 'dlg-tool-group dlg-new' }, models, add));
   panel.append(tabs, toolbar);
   if (!dialogue) {
-    panel.append(h('p', { className: 'term-hint', textContent: all.length ? 'Ouvrez un dialogue à gauche.' : 'Aucun dialogue : « ＋ Dialogue » en haut en crée un.' }));
+    const empty = h('p', { className: 'term-hint', textContent: shown.length ? 'Ouvrez un dialogue à gauche.' : `${aiCast[chosenWho].name} n’a pas encore de dialogue : « ${add.textContent} » en crée un vide, « Modèles… » une conversation toute faite.` });
+    empty.dataset.dlgEmpty = chosenWho;
+    panel.append(empty);
     // ZIA-FIN (docs/103): nothing open, the right column sums up the level's dialogues, as Sons
     // shows its budget: who speaks, how many nodes, and what launches each one.
     settings.append(levelDialogues(room, all, id => { if (!state.open.includes(id)) state.open = [...state.open, id]; state.current = id; state.node = undefined; host.refresh(); }));
@@ -305,6 +327,12 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
   const node = dialogue.nodes.find(item => item.id === state.node);
   if (node) renderNode(dialogue, node, state, host, commitDialogue, settings);
   else renderDialogueSettings(room, dialogue, state, host, commitDialogue, settings);
+  // ZUX-7: double-clicked, the node's words take the cursor (its text, else its first setting).
+  if (editChosen && node) {
+    editChosen = false;
+    const words = ['dlg-text', 'dlg-say', 'dlg-choice-0', 'dlg-seconds', 'dlg-mood', 'dlg-face'].map(key => settings.querySelector<HTMLElement>(`[data-term-key="${key}"]`)).find(Boolean);
+    requestAnimationFrame(() => { words?.focus({ preventScroll: false }); if (words instanceof HTMLTextAreaElement) words.select(); });
+  }
 }
 
 type Commit = (next: Dialogue, previous?: string, words?: string) => boolean;
@@ -313,7 +341,7 @@ function drawGraph(dialogue: Dialogue, state: DialogueEditorState, host: Dialogu
   const fresh = !views.has(dialogue.id);
   const view = views.get(dialogue.id) ?? { pan: [30, 30] as [number, number], scale: 1 };
   views.set(dialogue.id, view);
-  const root = svg('svg', { class: 'term-graph dlg-graph', role: 'application', tabindex: 0, 'aria-label': 'Graphe du dialogue : glisser un nœud pour le déplacer, glisser une sortie sur un nœud pour les relier, double clic sur le fond pour ajouter un message, molette pour zoomer, glisser le fond pour se déplacer' });
+  const root = svg('svg', { class: 'term-graph dlg-graph', role: 'application', tabindex: 0, 'aria-label': 'Graphe du dialogue : glisser un nœud pour le déplacer, glisser une sortie sur un nœud pour les relier, double clic sur le fond pour ajouter un message, double clic sur un nœud pour écrire ses mots, flèches gauche et droite pour suivre la conversation, molette pour zoomer, glisser le fond pour se déplacer' });
   root.dataset.dlgGraph = dialogue.id;
   // The page gives the keyboard back to the graph after a redraw (same key).
   root.dataset.termKey = 'dlg-graph';
@@ -488,10 +516,28 @@ function drawGraph(dialogue: Dialogue, state: DialogueEditorState, host: Dialogu
       const dy = (event.clientY - drag.y) / view.scale;
       drag = undefined;
       if (moved) commit(moveNode(dialogue, id, [start[0] + dx, start[1] + dy]), dialogue.id);
-      else { state.node = id; focusChosen = true; host.refresh(); }
+      else {
+        // ZUX-7: the graph is redrawn after the first click, so a double click is two clicks close in time.
+        const now = event.timeStamp;
+        if (lastClick && lastClick.id === id && now - lastClick.at < 450) editChosen = true;
+        lastClick = { id, at: now };
+        state.node = id;
+        focusChosen = !editChosen;
+        host.refresh();
+      }
     });
     group.addEventListener('keydown', event => {
       if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); state.node = id; focusChosen = true; host.refresh(); }
+      // ZUX-7 (docs/126): the arrows follow the conversation, → its next node, ← the one before.
+      if ((event.key === 'ArrowRight' || event.key === 'ArrowLeft') && !event.ctrlKey && !event.altKey) {
+        const here = byId.get(id)!;
+        const to = event.key === 'ArrowRight'
+          ? nodeOuts(here).find(out => out.next && byId.has(out.next))?.next
+          : dialogue.nodes.find(other => nodeOuts(other).some(out => out.next === id))?.id;
+        event.preventDefault();
+        event.stopPropagation();
+        if (to) { state.node = to; focusChosen = true; revealChosen = true; host.refresh(); }
+      }
       if ((event.key === 'Delete' || event.key === 'Backspace') && byId.get(id)?.kind !== 'start') {
         event.preventDefault();
         event.stopPropagation();
@@ -504,8 +550,20 @@ function drawGraph(dialogue: Dialogue, state: DialogueEditorState, host: Dialogu
   // ZUX-1 (docs/126): the first time a dialogue shows, it opens readable — the whole graph if it
   // fits at that zoom, else from its start, the rest a drag away; « Tout voir » shrinks it to fit.
   const whole = fitAll.delete(dialogue.id);
-
   if (fresh) requestAnimationFrame(() => fitView(whole));
+  else if (revealChosen && state.node) {
+    revealChosen = false;
+    const place = places.get(state.node);
+    requestAnimationFrame(() => {
+      const [width, height] = [root.clientWidth, root.clientHeight];
+      if (!place || !width) return;
+      const [sx, sy] = [place[0] * view.scale + view.pan[0], place[1] * view.scale + view.pan[1]];
+      if (sx < 10 || sy < 10 || sx + W * view.scale > width - 10 || sy + HEAD * view.scale > height - 10) {
+        view.pan = [width / 2 - (place[0] + W / 2) * view.scale, height / 2 - (place[1] + HEAD / 2) * view.scale];
+        transform();
+      }
+    });
+  }
   function fitView(all: boolean) {
     const width = root.clientWidth;
     const height = root.clientHeight;
@@ -749,6 +807,19 @@ function levelDialogues(room: Room, all: readonly Dialogue[], open: (id: string)
   return box;
 }
 
+/** ZUX-8: the test of the dialogue, from the start or from the node ▶ was pressed on. */
+function testFrom(dialogue: Dialogue, state: DialogueEditorState, host: DialogueEditorHost): Node[] {
+  const room = host.room();
+  const from = state.testFrom && dialogue.nodes.some(node => node.id === state.testFrom) ? state.testFrom : undefined;
+  const played: Dialogue = from ? { ...dialogue, nodes: dialogue.nodes.map(node => node.kind === 'start' ? { ...node, next: from } : node) } : dialogue;
+  const test = mountDialogueTest(played, room?.ziaKeywords, room?.ziaReplies).element;
+  if (!from) return [test];
+  const note = h('p', { className: 'dlg-test-from' }, `Essai à partir de « ${from} ». `,
+    button('Depuis le départ', () => { state.testFrom = undefined; host.refresh(); }, 'Rejouer la conversation depuis son départ', { dlgTestStart: '' }));
+  note.dataset.dlgTestFrom = from;
+  return [note, test];
+}
+
 function renderDialogueSettings(room: Room, dialogue: Dialogue, state: DialogueEditorState, host: DialogueEditorHost, commit: Commit, settings: HTMLElement) {
   const box = h('section', { className: 'dlg-inspector' });
   box.dataset.dlgDialogue = dialogue.id;
@@ -766,7 +837,7 @@ function renderDialogueSettings(room: Room, dialogue: Dialogue, state: DialogueE
     h('h4', { textContent: 'Lancé par (Orchestrer)' }),
     starters.length ? h('ul', {}, ...starters.map(reaction => h('li', { textContent: reaction.label }))) : h('p', { className: 'term-hint', textContent: 'Aucune réaction ne le lance encore : dans Orchestrer, ajoutez l’action « Lancer le dialogue ».' }),
     // Lot DG-3: nothing chosen, the inspector plays the dialogue.
-    mountDialogueTest(dialogue, room.ziaKeywords, room.ziaReplies).element,
+    ...testFrom(dialogue, state, host),
     h('h4', { textContent: 'Envoie à la logique' }),
     sends.length ? h('ul', {}, ...sends.map(item => h('li', { textContent: `${item.message} (${item.from})` }))) : h('p', { className: 'term-hint', textContent: 'Aucun message : réglez « envoie » sur une sortie.' }),
     h('p', { className: 'term-hint', textContent: 'Choisissez un nœud pour le régler. Glissez une sortie (point à droite) sur un nœud pour les relier, ou dans le vide pour y ajouter le nœud suivant.' }),
