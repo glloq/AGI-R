@@ -1032,7 +1032,7 @@ export function startSession(
             if (signal.aborted) return;
             // VOIX-2 (docs/112): the level's lexicon, and her mood in her voice.
             const samples = renderSpeech(text, voice, { mood: post.mood ?? world.zia.moodOf(who), lexicon: world.room.settings?.lexicon });
-            if (samples && sounds.speech(samples, SPEECH_RATE, gain, muffled, 0.25)) expose('ziaSpoken', `${sounds.spoken}:${who}`);
+            if (samples && sounds.speech(samples, SPEECH_RATE, gain * (voice.volume ?? 1), muffled, 0.25)) expose('ziaSpoken', `${sounds.spoken}:${who}`);
           });
         },
         expose: value => expose('zia', value),

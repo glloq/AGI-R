@@ -66,9 +66,9 @@ describe('ouvertures des conduits (PL-21)', () => {
     expect(other.player[2]).toBeCloseTo(-2, 1);
   });
 
-  it('refuse une ouverture près d’un bout, sur une pente, une grille en bas ; un point ajouté la garde', () => {
+  it('refuse une ouverture près d’un bout ou sur une pente, accepte une grille en bas (grille piège, CONDUITS-8) ; un point ajouté la garde', () => {
     expect(checkFloorPlan(room({ openings: [{ side: 0, at: 0.2, face: 'top' }] })).join(' ')).toMatch(/trop près/);
-    expect(checkFloorPlan(room({ openings: [{ side: 0, at: 4, face: 'bottom', grate: true }] })).join(' ')).toMatch(/grille/);
+    expect(checkFloorPlan(room({ openings: [{ side: 0, at: 4, face: 'bottom', grate: true }] }))).toEqual([]);
     expect(setDuctOpenings(room({}), 'c1', [{ side: 3, at: 1, face: 'top' }])).toHaveProperty('reason');
     const added = insertDuctPoint(room({ openings: [{ side: 0, at: 6, face: 'top' }] }), 'c1', 0, [-2, 1]);
     if ('reason' in added) throw new Error(added.reason);

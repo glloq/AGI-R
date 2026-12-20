@@ -1,4 +1,4 @@
-import { masterVolume, MAX_VOLUME } from '../audio/volume';
+import { masterVolume, MAX_VOLUME, voiceVolume } from '../audio/volume';
 import { profileRecord, storedProfile, type StoredProfile } from '../core/profile-advisor';
 
 /** The game controls, shown in the « Aide » window of every page. */
@@ -190,6 +190,7 @@ const PREFERENCES = [
 
 /** Their check boxes, for the « Réglages » dialog of the Player and of the Lab. */
 export const preferenceFields = `<label>Volume général <input type="range" data-volume min="0" max="${MAX_VOLUME * 100}" step="10"> <output data-volume-value></output></label>
+        <label>Voix des IA <input type="range" data-voice-volume min="0" max="${MAX_VOLUME * 100}" step="10"> <output data-voice-volume-value></output></label>
         ` + PREFERENCES.map(({ data, label }) => `<label class="inline"><input type="checkbox" data-${data}> ${label}</label>`).join('\n        ');
 
 /** Shows each preference as it is kept and keeps what the player changes. */
@@ -199,13 +200,20 @@ export function wirePreferences(host: HTMLElement) {
     box.checked = value();
     box.onchange = () => value(box.checked);
   }
-  const volume = host.querySelector<HTMLInputElement>('[data-volume]');
-  const shown = host.querySelector<HTMLOutputElement>('[data-volume-value]');
+  wireVolume(host, 'volume', masterVolume);
+  // VOIX-3 (greg 2026-12-20): the AIs' voices on their own.
+  wireVolume(host, 'voice-volume', voiceVolume);
+}
+
+/** A volume slider of « Réglages » (`data-<name>`, its value in `data-<name>-value`), kept as it moves. */
+function wireVolume(host: HTMLElement, name: string, keep: (set?: number) => number) {
+  const volume = host.querySelector<HTMLInputElement>(`[data-${name}]`);
+  const shown = host.querySelector<HTMLOutputElement>(`[data-${name}-value]`);
   if (!volume) return;
   const show = () => { if (shown) shown.textContent = `${volume.value} %`; };
-  volume.value = String(Math.round(masterVolume() * 100));
+  volume.value = String(Math.round(keep() * 100));
   show();
-  volume.oninput = () => { masterVolume(Number(volume.value) / 100); show(); };
+  volume.oninput = () => { keep(Number(volume.value) / 100); show(); };
 }
 
 /**

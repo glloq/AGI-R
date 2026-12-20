@@ -1,10 +1,11 @@
 import { kitAssetIds, type KitAssetId } from '../../content/asset-kit';
 import { kitAssets } from '../../content/kit-catalog';
 import type { AssetNode } from '../../content/mesh-asset';
-import { primitiveDefaults, primitives, type PrimitiveId } from '../../geometry/primitives';
+import { primitives, type PrimitiveId } from '../../geometry/primitives';
+import { catalogImage } from '../plan/kit-pictures';
 import type { StoredModel } from '../../loading/model-store';
 import { describeError } from '../../content/validation-messages';
-import { kitGroupOf, kitGroups, noteRecent, readRecent, RECENT_KEY, searchEntries, type Searchable } from './library-index';
+import { kitFamilies, kitGroupOf, kitGroups, noteRecent, readRecent, RECENT_KEY, searchEntries, type Searchable } from './library-index';
 import { button, h } from '../terminal-editor/dom';
 import type { MeshEditorModel } from './model';
 import type { AssetLibrary } from './persistence';
@@ -44,6 +45,10 @@ export interface LibraryActions {
   riggedArm(): void;
   /** Panneau image (lot MR-6): an image of the Lab's store, or a new one imported into it. */
   pickImage(): Promise<PickedImage | undefined>;
+  /** A shape added at once, its settings in a window over the view (docs/128). */
+  shape(id: PrimitiveId): void;
+  /** Closes the shape window, the shape kept as it is. */
+  close?(): void;
   /** A tab of the column chosen by hand (remembered for the mode). */
   chose?(view: LeftView): void;
 }
@@ -81,21 +86,33 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
     return chip;
   }));
   const storage = (() => { try { return window.localStorage; } catch { return undefined; } })();
+  // Pictures (default) or a compact list (docs/128): kept by the browser.
+  const DISPLAY_KEY = 'agi-r.meshs.library-display';
+  let display: 'tiles' | 'list' = (() => { try { return storage?.getItem(DISPLAY_KEY) === 'list' ? 'list' : 'tiles'; } catch { return 'tiles'; } })();
+  const displayToggle = button('', () => {
+    display = display === 'tiles' ? 'list' : 'tiles';
+    try { storage?.setItem(DISPLAY_KEY, display); } catch { /* kept for this visit */ }
+    showDisplay();
+  }, undefined, { meshDisplay: '' });
+  function showDisplay() {
+    element.dataset.meshDisplay = display;
+    displayToggle.textContent = display === 'tiles' ? '☰' : '▦';
+    displayToggle.title = display === 'tiles' ? 'Montrer en liste compacte' : 'Montrer avec les images';
+    displayToggle.setAttribute('aria-label', displayToggle.title);
+  }
   let recent = readRecent(storage);
   /** An entry used: first of « Récents » (kept by the browser). */
   function remember(key: string) {
     recent = noteRecent(recent, key);
     try { storage?.setItem(RECENT_KEY, JSON.stringify(recent)); } catch { /* full or refused: kept for this visit */ }
   }
-  const params = h('div', { className: 'mesh-params' });
-  params.dataset.meshParams = '';
   const sections = h('div', { className: 'mesh-library-sections' });
   const tree = h('ul', { className: 'mesh-tree', role: 'tree', ariaLabel: 'Éléments de l’asset' });
   tree.dataset.meshTree = '';
   // One part at a time (greg, 2026-12-18): what to add, what the asset holds, or the tools of the
   // work being done (the mode's own tools, drawn by the top bar module into `tools`).
   const panes: Record<LeftView, HTMLElement> = {
-    library: h('div', { className: 'mesh-library' }, kindTabs, search, chips, sections),
+    library: h('div', { className: 'mesh-library' }, kindTabs, h('div', { className: 'mesh-search-row' }, search, displayToggle), chips, sections),
     tree: h('div', { className: 'mesh-tree-box' }, tree),
     tools: h('div', { className: 'mesh-tools-box' }, tools),
   };
@@ -120,41 +137,36 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
     for (const [key, pane] of Object.entries(panes)) pane.hidden = key !== id;
   }
   show(view);
+  showDisplay();
   const open = new Set(['recent', 'primitives']);
-  let chosen: PrimitiveId | undefined;
-  let values: Record<string, number> = {};
+  /** Kit groups folded by hand (the first group of a family is otherwise unfolded). */
+  const closed = new Set<string>();
+  let kitFamily = '';
   let models: StoredModel[] = [];
 
   function section(id: string, title: string, items: HTMLElement[], count = items.length) {
-    const box = h('details', { className: 'mesh-section', open: open.has(id) }, h('summary', { textContent: `${title} (${count})` }), h('div', { className: 'mesh-items' }, ...items));
+    const box = h('details', { className: 'mesh-section', open: open.has(id) }, h('summary', { textContent: `${title} (${count})` }), h('div', { className: 'mesh-items mesh-tiles' }, ...items));
     box.dataset.meshSection = id;
     box.addEventListener('toggle', () => { if (box.open) open.add(id); else open.delete(id); });
     return box;
   }
 
-  function item(label: string, action: () => void, title?: string, data?: Record<string, string>) {
-    const control = button(label, action, title, data);
+  /**
+   * One entry: its picture (rendered by the catalogue's renderer, `picture` a catalogue value, or
+   * an image address, or a glyph) above its name; a row in the compact list (docs/128).
+   */
+  function item(label: string, action: () => void, title?: string, data?: Record<string, string>, picture?: string) {
+    const control = button('', action, title, data);
     control.className = 'mesh-item';
     control.dataset.search = label;
+    let image: HTMLElement;
+    if (picture && /^(kit|prefab|shape):/.test(picture)) image = catalogImage(picture);
+    else if (picture && /^(data:|blob:|https?:|\/)/.test(picture)) image = h('img', { src: picture, alt: '' });
+    else image = h('span', { textContent: picture ?? '◆' });
+    image.classList.add('mesh-item-picture');
+    image.setAttribute('aria-hidden', 'true');
+    control.append(image, h('span', { className: 'mesh-item-label', textContent: label }));
     return control;
-  }
-
-  /** The parameters of the chosen primitive, then « Ajouter ». */
-  function drawParams() {
-    if (!chosen) { params.replaceChildren(); params.remove(); return; }
-    const spec = primitives[chosen];
-    const fields = spec.params.map(param => {
-      const control = h('input', { type: 'number', min: String(param.min), max: String(param.max), step: String(param.step), value: String(values[param.key] ?? param.value) });
-      control.setAttribute('aria-label', param.label);
-      control.dataset.meshParam = param.key;
-      control.onchange = () => { values[param.key] = Number(control.value); };
-      return h('label', { className: 'mesh-field' }, h('span', { textContent: param.label }), control);
-    });
-    const add = button('Ajouter', () => { if (model.addPrimitive(chosen!, values)) remember(`shape:${chosen!}`); }, `Ajouter ${spec.label} avec ces paramètres, posé au sol`, { meshAddPrimitive: '' });
-    add.className = 'primary';
-    params.replaceChildren(h('strong', { textContent: spec.label }), ...fields, h('div', { className: 'mesh-row' }, add, button('×', () => { chosen = undefined; drawParams(); }, 'Fermer les paramètres')));
-    // Below the list of its section: choosing an item never moves the items above the pointer.
-    (sections.querySelector(`[data-mesh-section="${spec.family}"]`) ?? sections).append(params);
   }
 
   function primitiveItems(family: 'primitives' | 'profiles' | 'mechanical') {
@@ -162,12 +174,10 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
   }
 
   function primitiveItem(id: PrimitiveId) {
-    const control = item(primitives[id].label, () => {
-      chosen = id;
-      values = primitiveDefaults(id);
-      drawParams();
-    }, `${primitives[id].label} : régler ses paramètres puis « Ajouter » (double-clic : ajouter tel quel)`, { meshPrimitive: id });
-    control.ondblclick = () => { if (model.addPrimitive(id)) remember(`shape:${id}`); };
+    const control = item(primitives[id].label, () => { remember(`shape:${id}`); actions.shape(id); },
+      `${primitives[id].label} : ajouté dans la vue, réglé en direct dans sa fenêtre puis « Valider » (double-clic : ajouté tel quel)`, { meshPrimitive: id }, `shape:${id}`);
+    // The click before already added the shape and opened its window: the double-click keeps it as it is.
+    control.ondblclick = () => { actions.close?.(); };
     return control;
   }
 
@@ -176,7 +186,7 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
     const label = kind === 'text' ? 'Panneau texte' : 'Panneau image…';
     return item(label, () => { remember(`panel:${kind}`); void addPanel(kind); }, kind === 'text'
       ? 'Un panneau avec un texte court (écrit à la taille vue en jeu, réglable dans Apparence)'
-      : 'Un panneau avec une image du Lab ou importée : réduite et convertie selon sa taille en jeu', { meshPanel: kind });
+      : 'Un panneau avec une image du Lab ou importée : réduite et convertie selon sa taille en jeu', { meshPanel: kind }, kind === 'text' ? 'Aa' : '▣');
   }
 
   async function addPanel(kind: 'text' | 'image') {
@@ -186,7 +196,7 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
   }
 
   function kitItem(id: KitAssetId, where = false) {
-    const control = item(kitAssets[id].label, () => { remember(`kit:${id}`); void addKit(id); }, `${kitAssets[id].label} (${kitGroupOf(id) || kitAssets[id].category}) : une copie éditable, au sol`, { meshKit: id });
+    const control = item(kitAssets[id].label, () => { remember(`kit:${id}`); void addKit(id); }, `${kitAssets[id].label} (${kitGroupOf(id) || kitAssets[id].category}) : une copie éditable, au sol`, { meshKit: id }, `kit:${id}`);
     if (where) {
       control.classList.add('mesh-item-wide');
       control.append(h('small', { className: 'mesh-item-where', textContent: kitGroupOf(id) }));
@@ -210,17 +220,17 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
   function assemblyItem(key: string) {
     const label = prefabLibrary[key]!.label;
     const hint = key in dressings ? 'un nouvel assemblage, le meuble et chaque objet posé dessus éditables (onglet à part)' : 'un nouveau mécanisme, ses pièces éditables, ce qui bouge en pièce mobile (onglet à part)';
-    return item(label, () => { remember(`assembly:${key}`); actions.assembly(key); }, `${label} : ${hint}`, { meshAssembly: key });
+    return item(label, () => { remember(`assembly:${key}`); actions.assembly(key); }, `${label} : ${hint}`, { meshAssembly: key }, `prefab:${key}`);
   }
 
   /** Lot AR-2: the articulated workshop arm, a new mechanism whose joints show how « liaisons » work. */
   function riggedArmItem() {
     const label = 'Bras robotisé articulé';
-    return item(label, () => { remember('rigged:robot-arm'); actions.riggedArm(); }, `${label} : le bras d’atelier en pièces accrochées l’une à l’autre (tourelle, bras, avant-bras, poignet, doigts), axes et angles min/max réglés, curseurs dans Animer`, { meshRiggedArm: '' });
+    return item(label, () => { remember('rigged:robot-arm'); actions.riggedArm(); }, `${label} : le bras d’atelier en pièces accrochées l’une à l’autre (tourelle, bras, avant-bras, poignet, doigts), axes et angles min/max réglés, curseurs dans Animer`, { meshRiggedArm: '' }, 'kit:robot-arm');
   }
 
   function modelItem(stored: StoredModel) {
-    return item(stored.label, () => { remember(`model:${stored.id}`); void actions.editModel(stored); }, `Modifier une copie éditable de « ${stored.label} » (le modèle d’origine ne change pas)`, { meshModel: stored.id });
+    return item(stored.label, () => { remember(`model:${stored.id}`); void actions.editModel(stored); }, `Modifier une copie éditable de « ${stored.label} » (le modèle d’origine ne change pas)`, { meshModel: stored.id }, '⬚');
   }
 
   /** Every entry of the library as one searchable list, with the control that uses it. */
@@ -284,7 +294,6 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
       const results = h('div', { className: 'mesh-results' }, ...(found.length ? found.map(entry => entry.make()) : [h('p', { className: 'mesh-empty', textContent: 'Rien ne correspond. Essayez un autre mot, un autre onglet, ou « Tout ».' })]));
       results.dataset.meshResults = String(found.length);
       sections.replaceChildren(h('h4', { textContent: `Résultats (${found.length}${found.length === 60 ? '+' : ''})` }), results);
-      if (chosen) drawParams();
       return;
     }
     const parts: HTMLElement[] = [];
@@ -293,7 +302,7 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
       // Named by their key, not by the attributes of their own section: one control per entry.
       const items = recent.map(key => all.get(key)).filter(entry => entry !== undefined).map(entry => {
         const control = entry.make();
-        for (const name of ['meshPrimitive', 'meshKit', 'meshAsset', 'meshModel', 'meshPanel', 'meshAssembly']) delete control.dataset[name];
+        for (const name of ['meshPrimitive', 'meshKit', 'meshAsset', 'meshModel', 'meshPanel', 'meshAssembly', 'meshRiggedArm']) delete control.dataset[name];
         control.dataset.meshRecent = entry.key;
         return control;
       });
@@ -303,19 +312,31 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
       parts.push(section('primitives', 'Primitives', primitiveItems('primitives')), section('profiles', 'Profilés', primitiveItems('profiles')), section('mechanical', 'Pièces mécaniques', primitiveItems('mechanical')), section('panels', 'Panneaux', [panelItem('text'), panelItem('image')]));
     }
     if (kind === 'object' && shows('kit')) {
-      // The kit as the catalogue of « Construire » sorts it: one folded group per section.
-      const groups = kitGroups().map(group => {
+      // The kit as the catalogue of « Construire » sorts it (docs/128): one family at a time, chosen
+      // by its chip, its sections as folded groups of pictures (the first one unfolded).
+      const families = kitFamilies();
+      if (!families.some(family => family.id === kitFamily)) kitFamily = families[0]?.id ?? '';
+      const familyChips = h('div', { className: 'mesh-kit-families', role: 'group', ariaLabel: 'Famille du kit' }, ...families.map(family => {
+        const chip = button(family.label, () => { kitFamily = family.id; draw(); }, `Kit : ${family.label} (${family.count} éléments)`, { meshKitFamily: family.id });
+        chip.setAttribute('aria-pressed', String(family.id === kitFamily));
+        return chip;
+      }));
+      const shown = kitGroups().filter(group => group.id.split('/')[0] === kitFamily);
+      const groups = shown.map((group, index) => {
         const key = `kit/${group.id}`;
-        const box = h('details', { className: 'mesh-subsection', open: open.has(key) }, h('summary', { textContent: `${group.label} (${group.items.length})` }));
+        if (index === 0 && !closed.has(key)) open.add(key);
+        const name = group.label.includes(' › ') ? group.label.slice(group.label.indexOf(' › ') + 3) : group.label.replace(/^Autres · /, '');
+        const box = h('details', { className: 'mesh-subsection', open: open.has(key) }, h('summary', { textContent: `${name} (${group.items.length})` }));
         box.dataset.meshKitGroup = group.id;
         // Drawn when unfolded only: 500 buttons stay unbuilt until asked for.
-        const fill = () => { if (box.childElementCount === 1) box.append(h('div', { className: 'mesh-items' }, ...group.items.map(id => kitItem(id)))); };
+        const fill = () => { if (box.childElementCount === 1) box.append(h('div', { className: 'mesh-items mesh-tiles' }, ...group.items.map(id => kitItem(id)))); };
         if (box.open) fill();
-        box.addEventListener('toggle', () => { if (box.open) { open.add(key); fill(); } else open.delete(key); });
+        box.addEventListener('toggle', () => { if (box.open) { open.add(key); closed.delete(key); fill(); } else { open.delete(key); closed.add(key); } });
         return box;
       });
+      if (filter === 'kit') open.add('kit');
       const kit = section('kit', 'Kit AGI-R', [], kitAssetIds.length);
-      kit.querySelector('.mesh-items')!.replaceWith(h('div', { className: 'mesh-subsections' }, ...groups));
+      kit.querySelector('.mesh-items')!.replaceWith(h('div', { className: 'mesh-subsections' }, familyChips, ...groups));
       parts.push(kit);
     }
     if (kind === 'animated' && shows('kit')) {
@@ -333,7 +354,6 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
       parts.push(h('p', { className: 'mesh-empty', textContent: 'Aucun assemblage enregistré. Pour en faire un : ajoutez plusieurs pièces (onglet « Objets ») dans un asset, puis « Enregistrer ».' }));
     }
     sections.replaceChildren(...parts);
-    if (chosen) drawParams();
   }
 
   /** The elements of the asset, as a tree (indent = depth), with visibility and lock. */

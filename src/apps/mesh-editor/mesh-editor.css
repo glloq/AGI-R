@@ -79,9 +79,6 @@ main.is-studio:has(> .studio-shell[data-meshes]) { padding-bottom: 0; }
 .mesh-section > summary { cursor: pointer; padding: 2px 0; color: #d3dfe6; }
 .mesh-items { display: flex; flex-wrap: wrap; gap: 3px; padding: 3px 0 5px; }
 .mesh-item { flex: 1 1 calc(50% - 3px); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mesh-params { display: grid; gap: 3px; }
-.mesh-params:empty { display: none; }
-.mesh-params { margin-bottom: 5px; padding: 5px; border: 1px solid #2c4a55; border-radius: 6px; background: #13232c; }
 .mesh-asset-row { display: grid; grid-template-columns: 32px auto auto auto minmax(0, 1fr); gap: 2px 3px; align-items: center; width: 100%; }
 .mesh-asset-row > :first-child { grid-row: span 2; }
 .mesh-asset-row > span:nth-child(2) { grid-column: 2 / -1; }
@@ -285,3 +282,29 @@ main.is-studio:has(> .studio-shell[data-meshes]) { padding-bottom: 0; }
 .mesh-joint-name { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mesh-joint input[type="range"] { width: 100%; min-width: 0; }
 .mesh-part-value { font-variant-numeric: tabular-nums; color: #ffb84d; white-space: nowrap; min-width: 4.5em; text-align: right; }
+
+/* Library with pictures (docs/128): tiles of a picture above a name; « ☰ » gives a compact list. */
+.mesh-search-row { display: flex; gap: 3px; }
+.mesh-search-row input { flex: 1 1 auto; min-width: 0; }
+.mesh-dock .mesh-search-row [data-mesh-display] { flex: none; width: 26px; padding: 0; }
+.mesh-item { display: flex; align-items: center; gap: 5px; }
+.mesh-item-picture { flex: none; width: 18px; height: 18px; object-fit: contain; display: inline-grid; place-items: center; font-size: .7rem; color: #8fa3ad; }
+.mesh-item-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mesh-left[data-mesh-display="tiles"] .mesh-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 4px; }
+.mesh-left[data-mesh-display="tiles"] .mesh-tiles > .mesh-item { flex-direction: column; justify-content: flex-start; gap: 2px; min-width: 0; height: auto; padding: 3px 2px; text-align: center; white-space: normal; }
+.mesh-left[data-mesh-display="tiles"] .mesh-tiles > .mesh-item .mesh-item-picture { width: 100%; height: 46px; border-radius: 4px; background: radial-gradient(circle at 50% 40%, #22343e, #121d24); font-size: 1.1rem; }
+.mesh-left[data-mesh-display="tiles"] .mesh-tiles > .mesh-item .mesh-item-label { width: 100%; font-size: .68rem; line-height: 1.15; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.mesh-left[data-mesh-display="tiles"] .mesh-tiles > .mesh-asset-row { grid-column: 1 / -1; }
+.mesh-results .mesh-item-picture { width: 24px; height: 24px; }
+/* The window of a shape's settings, over the 3D view (shape-window.ts). */
+.mesh-shape-window { width: 250px; }
+.mesh-shape-hint { margin: 0; color: #9fb2bc; font-size: 11px; line-height: 1.35; }
+.mesh-shape-field { display: grid; grid-template-columns: minmax(0, 1fr) 58px; gap: 2px 6px; align-items: center; }
+.mesh-shape-field > span { grid-column: 1 / -1; color: #c9d6dc; }
+.mesh-shape-field input[type="range"] { width: 100%; margin: 0; }
+.mesh-shape-field input[type="number"] { width: 58px; height: 22px; padding: 0 3px; }
+.mesh-shape-actions { display: flex; justify-content: flex-end; gap: 6px; }
+.mesh-kit-families { display: flex; flex-wrap: wrap; gap: 2px; padding: 2px 0 4px; }
+.mesh-dock .mesh-kit-families button { min-height: 20px; padding: 0 6px; border-radius: 10px; font-size: .7rem; }
+.mesh-kit-families button[aria-pressed="true"] { background: #273942; color: var(--accent); border-color: #4f8f80; }
+.mesh-left[data-mesh-display="tiles"] .mesh-subsections { padding-left: 0; }

@@ -28,13 +28,15 @@ Il veut garder une cohérence globale : voir vite la logique de tout le niveau, 
 | ORCH-6 | Volet gauche « Par type / Par pièce » (mémorisé, clé `agi-r-logic-group`) : par pièce, « Tout le niveau » puis une famille repliable par pièce ; une ligne qui nomme deux pièces est dans les deux. |
 | ORCH-7 | Sur le graphe, l'en-tête ne gardait que « Focus » : le bouton passe au bout de la première barre et l'en-tête se replie (une ligne de plus pour le graphe). Il revient à sa place sur Réactions, Câblage et au test. |
 | ORCH-8 | Barre de l'objet choisi en fil d'Ariane : « pièce › objet » ; la pièce est un bouton qui ne montre qu'elle. « Voir tout le niveau » enlève aussi le filtre de pièce. |
+| ORCH-9 | Un nœud de logique cliqué (réaction, message, mémoire, dialogue) éclaire sa chaîne comme un objet : on suit un message du dialogue qui l'envoie à la réaction qui l'attend. Barre « En clair : … · Voir tout le niveau » (`data-mixed-lit`) ; Échap rend tout. |
+| ORCH-10 | ↗ Animer aussi pour une réaction qui joue ou attend une animation (`play`, `wait-clip`) ou qui commande le contrôleur d'une animation : la sortie de boîte de Complexe le montre. |
 
 ## Renvois ↗
 
 | Onglet | Quand | Ce que le clic ouvre |
 | --- | --- | --- |
 | Construire | objet (sa couleur) | sa fiche dans Construire |
-| Animer | objet commandé par une animation, réaction qui anime | Animer, sur l'animation quand elle est connue |
+| Animer | objet commandé par une animation, réaction qui anime, joue ou attend une animation | Animer, sur l'animation quand elle est connue |
 | ZIA | réaction qui lance un dialogue ou fait parler une IA, dialogue, terminal | ZIA, sur le dialogue ou le terminal |
 | Sons | objet qui a des sons, réaction qui joue un son | Sons, l'objet choisi |
 

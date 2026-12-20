@@ -9,6 +9,13 @@ let current: number | undefined;
 
 export const MAX_VOLUME = 2;
 
+/**
+ * Gain of the master at 100 % volume. It was 0.6, which left the recipes (0.06 to 0.2) around
+ * −30 dBFS: too quiet on laptop speakers. The limiter after it keeps several sounds from clipping.
+ */
+export const MASTER_GAIN = 2;
+
+
 function clamp(value: number) {
   return Number.isFinite(value) ? Math.min(MAX_VOLUME, Math.max(0, value)) : 1;
 }
@@ -61,4 +68,37 @@ export function playedVolume(): number {
 export function onMasterVolume(listener: (volume: number) => void) {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
+}
+
+const VOICE_KEY = 'agi-r-voice-volume';
+let voices: number | undefined;
+
+/**
+ * Loudness of the AIs' voices before any setting (VOIX-3, greg 2026-12-20: « très fort par
+ * défaut »). The speech is made with peaks at 0.85, then went through the master (×2): about four
+ * times louder than the loudest effects. At this level her words sit with the game's sounds.
+ */
+export const SPEECH_LEVEL = 0.3;
+
+/**
+ * « Voix des IA » in « Réglages » (VOIX-3): the player's own volume for the AIs' voices, 0 to 2
+ * (100 % = 1), on top of the overall volume, kept by the browser. Read when a message is spoken.
+ */
+export function voiceVolume(set?: number): number {
+  if (set !== undefined) {
+    voices = clamp(set);
+    try { localStorage.setItem(VOICE_KEY, String(voices)); } catch { /* this page only */ }
+    return voices;
+  }
+  if (voices === undefined) {
+    let saved: string | null = null;
+    try { saved = localStorage.getItem(VOICE_KEY); } catch { /* storage refused */ }
+    voices = saved === null ? 1 : clamp(Number(saved));
+  }
+  return voices;
+}
+
+/** The gain of a spoken message before the master: base level × the player's voice volume × the author's volume of that AI. */
+export function speechGain(authorVolume = 1): number {
+  return SPEECH_LEVEL * voiceVolume() * Math.max(0, authorVolume);
 }

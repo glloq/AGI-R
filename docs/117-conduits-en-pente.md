@@ -103,3 +103,77 @@ Lots prévus, dans cet ordre :
   aux bouches, aux coudes et à côté d'un côté plat.
 - Le contrôle « côté trop court » ne compte plus de palier pour une pente continue.
 - Piste suivante : une facette intermédiaire (pente moyenne) au pli quand l'écart de pente est grand.
+
+## 9. CONDUITS-8 (2026-12-20) : grilles pièges
+
+- `ducts[].openings[]` en bas avec `grate: true` (refusé jusque-là) : une **grille piège** sur le trou.
+  Une trappe (porte à charnière, `floor-hatch`) bascule vers le bas, commandée par un volume qui
+  déborde de 25 cm de chaque côté (`plan-duct-<id>-opening-<n>-sensor` → `-trap`, `trapGrateLinks`).
+  R-01 tombe dans la pièce dessous (conduit en hauteur) ou dans le noir (déconnexion, ou conduit
+  choisi), comme par un trou.
+- Outil : bouton « Grille piège » sur un côté (1 m de long, `TRAP_LENGTH` : R-01 ne la franchit pas
+  d'élan ; un trou de 60 cm se traverse à pleine vitesse), case « Piège » sur la ligne d'un trou.
+- Poignée 3 axes : une flèche pressée sans glisser vaut un clic sur le conduit dessous.
+- Grilles de vue et de lumière : la grille du toit (PL-21) reste posée par « Grille ».
+- Limite : dans le noir, la porte de déconnexion est au milieu du trou ; R-01 y passe même si la grille
+  ne s'ouvrait pas (elle s'ouvre toujours à son arrivée).
+
+## 10. CONDUITS-10 (2026-12-20) : culs-de-sac
+
+- **Pente glissante** (`ducts[].slick`, numéros de côtés, champ optionnel sans montée de schéma) : la
+  montée du côté reste une rampe lisse, jamais des marches, jusqu'à 60 cm par mètre, en matériau
+  physique `oily` (adhérence 0,25). La validation des rampes (room.ts) admet 60 cm par mètre pour une
+  rampe glissante (adhérence ≤ celle d'un tapis arrêté), comme sous un tapis. Mesuré : à 39 cm par
+  mètre, R-01 monte d'environ 54 cm puis redescend au pied ; à 26 cm par mètre il monte encore
+  (l'effet commence vers 20°).
+- **Cul-de-sac à ventilateur** : sur un bout « Fermé », case « Ventilateur au fond » = ventilateur
+  (PL-14b) sur le dernier côté, au milieu du côté.
+- **Cul-de-sac fermé** : existait (bout « Fermé », `capped`).
+- Outil : case « Pente glissante » dans la fiche d'un côté qui monte ; l'option de pente affiche
+  « (glissante) » au lieu de « (marches) » au-delà de 16°.
+
+## 11. CONDUITS-9 (2026-12-20) : tapis côté par côté
+
+- `ducts[].beltSides` (champ optionnel) : vitesse du tapis de chaque côté, sans signe (le sens reste
+  celui de `belt`) ; un côté au-delà de la liste garde la vitesse du conduit, 0 = pas de tapis sur ce
+  côté (ni virage relevé à ses coins). La montée d'un côté porte sa vitesse (`sideBelt`).
+- Outil : « Tapis ici » dans la fiche d'un côté d'un conduit à tapis : comme le conduit, aucun, 0,5,
+  0,8, 1,4 ou 2,2 m/s (accélération). Le moteur fait déjà passer R-01 d'un tapis à l'autre avec
+  l'accélération du tapis (2 m/s²).
+- Virages relevés : existaient (TAPIS-37) ; ils restent tant que les deux côtés du coin ont un tapis.
+
+## 12. CONDUITS-7b (2026-12-20) : plis adoucis
+
+- `softenDuctPoint` (floor-plan-ops) : à un point entre deux côtés en ligne droite qui montent de
+  pentes différentes, deux points à 80 cm de part et d'autre (moins si les côtés sont courts, 30 cm
+  au moins) reliés par la pente moyenne ; chaque pli tourne moitié moins. Recommencer adoucit encore.
+- Outil : bouton « ◠ Adoucir » dans la fiche d'un tel point.
+- `insertDuctPoint`, `removeDuctPoint`, `extendDuct` et `softenDuctPoint` recalent maintenant
+  `slick` et `beltSides` (numéros de côtés) comme les ventilateurs et ouvertures.
+
+## 13. CONDUITS-11 (2026-12-20) : largeur au choix
+
+- `ducts[].width` (champ optionnel, 0,5 à 1,2 m ; absent 0,6) : intérieur, coque, rampes, trous des
+  murs, trappes, ventilateurs et volumes suivent (`ductSpan(duct)` remplace les constantes HALF/OUTER
+  dans chaque fonction de floor-plan-ducts.ts).
+- Un embranchement ou une téléportation relie deux conduits de même largeur (refus sinon).
+- Outil : « Largeur intérieure » dans la carte Style (prochain conduit ou conduit choisi :
+  `setDuctWidth`). Proposées : 50, 60, 80, 100, 120 cm.
+- Limite : le tracé fantôme pendant le dessin (`ductOutline`) garde la largeur de 60 cm.
+
+## 14. CONDUITS-12 (2026-12-20) : tracer les montées en 3D, conduit suspendu, pentes sans marches
+
+Retours de greg (2026-12-20, 15 h 25) : « si je monte le conduit en hauteur il ne faut pas créer de
+support dessous », « tracer des montées et descentes dans le volume 3D », « pas besoin d'escaliers
+dans un conduit », « bien placer les lumières ».
+
+- Conduit en hauteur : son sol est une dalle de 5 cm (`DUCT_SLAB`) au lieu d'un socle jusqu'au sol.
+- Pente continue : jamais de marches ; une rampe lisse jusqu'à 60 cm par mètre, `open: true`
+  (plaque en pente, rien dessous). La validation des rampes admet 60 cm/m pour une rampe ouverte
+  dessous (mesuré : R-01 replié et debout montent 52 cm/m).
+- Lumière d'un côté en pente : courte (30 cm), à la hauteur du milieu du côté, sous le toit.
+- Tracé : le point suivant se pose sur le plan de sa hauteur (le curseur reste sous la boule) ;
+  **Maj tenu** : le point reste sur place et monte ou descend avec la souris, clic pour le poser ;
+  fiche du tracé : hauteur du point suivant (▼ liste ▲) et pente du côté en cours, en rouge avec la
+  longueur nécessaire si elle dépasse 30°.
+- GIF du geste et de R-01 dans la montée : /mnt/project-files/conduits-3d/montee-3d.gif.

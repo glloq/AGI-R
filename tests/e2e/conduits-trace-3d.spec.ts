@@ -27,7 +27,7 @@ test('Conduits : tracé point par point en 3D, Page↑ monte le point suivant (C
   await expect(side.locator('[data-duct-howto]')).toBeVisible();
   await expect(side.locator('[data-duct-style="next"]')).toBeVisible();
 
-  const [first, second] = await screen(view, [[-1.2, 0, -0.6], [-1.2, 0, -3.4]]);
+  const [first, second] = await screen(view, [[-1.2, 0, -0.6], [-1.2, 0.1, -3.4]]);
   await page.mouse.click(first![0], first![1]);
   await page.keyboard.press('PageUp');
   await page.keyboard.press('PageUp');

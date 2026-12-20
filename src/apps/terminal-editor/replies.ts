@@ -1,4 +1,4 @@
-import { aiCast } from '../../content/ai-cast';
+import { aiCast, type AiCastId } from '../../content/ai-cast';
 import { CAST_LINES } from '../../content/cast-lines';
 import type { Room } from '../../content/room';
 import type { Step } from '../../content/reactions';
@@ -20,6 +20,8 @@ export interface RepliesHost {
   report(text: string): void;
   chosen(): string | undefined;
   choose(id: string | undefined): void;
+  /** ZUX-10: the AI chosen above; the replies are shown in her voice. */
+  who?(): AiCastId;
 }
 
 const isIntent = (id: string): id is ZiaIntent => id in ZIA_INTENTS;
@@ -36,6 +38,10 @@ export function replyUses(room: Room, id: string): string[] {
     }
   };
   for (const reaction of room.reactions ?? []) walk(reaction.do, `Orchestrer : ${reaction.label ?? reaction.id}`);
+  // ZUX-10: the dialogues of the ZIA tab (a message node « Ce qu'elle dit »).
+  for (const dialogue of room.dialogues ?? []) {
+    for (const node of dialogue.nodes) if (node.kind === 'say' && node.say === id) uses.push(`Dialogue « ${dialogue.label} » › ${node.id}`);
+  }
   for (const program of room.terminals ?? []) {
     for (const dialogue of program.dialogues) {
       for (const node of dialogue.nodes) if (node.type === 'zia' && node.say === id) uses.push(`Conversation « ${dialogue.label} » › ${node.id}`);
@@ -65,19 +71,23 @@ export function renderReplies(host: RepliesHost, panel: HTMLElement, settings: H
     if (put([...own, { id, label: 'Nouvelle réplique', lines: ['…'] }], 'Réplique ajoutée : écrivez ses phrases à droite.')) host.choose(id);
   };
 
-  panel.append(h('p', { className: 'term-note', textContent: 'Les répliques types de ZIA : plusieurs phrases de même sens, une tirée à chaque fois selon son humeur. Elles servent dans les conversations (bloc « ZIA répond ») et dans Orchestrer (« ZIA écrit »). Réécrivez les siennes pour ce niveau, ou ajoutez les vôtres. ZIA ne valide jamais une solution : la réponse d’une énigme passe par le formulaire de BIG Z.' }));
+  const who = host.who?.() ?? 'zia';
+  const name = aiCast[who].name;
+  /** Her lines for a meaning of hers (ZIA's own, or the cast's, IA-5). */
+  const linesOf = (intent: ZiaIntent) => who === 'zia' ? ziaOwnLines(intent) : CAST_LINES[who][intent].warm;
+  panel.append(h('p', { className: 'term-note', textContent: `Les répliques types de ${name} : plusieurs phrases de même sens, une tirée à chaque fois selon son humeur. Elles servent dans les dialogues (« Ce qu’elle dit » d’un message) et dans Orchestrer (« Une IA écrit »). Chaque IA dit le même sens avec sa voix ; une réplique réécrite pour ce niveau vaut pour toutes. Aucune IA ne valide une solution : la réponse d’une énigme passe par le formulaire de BIG Z.` }));
   const list = h('ul', { className: 'term-cards zia-replies' });
   list.dataset.ziaReplies = '';
   const chosen = host.chosen() ?? 'yes';
   for (const [id, label] of ziaReplyChoices(own)) {
     const mine = own.find(reply => reply.id === id);
-    const sample = mine?.lines ?? (isIntent(id) ? ziaOwnLines(id) : []);
+    const sample = mine?.lines ?? (isIntent(id) ? linesOf(id) : []);
     const card = button('', () => host.choose(id), 'Régler cette réplique (à droite)', { ziaReply: id });
     card.className = 'term-card zia-reply-card';
     card.setAttribute('aria-pressed', String(id === chosen));
     card.append(
       h('strong', { textContent: mine ? mine.label : capital(ZIA_INTENTS[id as ZiaIntent]) }),
-      h('span', { className: 'term-badge', textContent: mine ? (isIntent(id) ? 'réécrite' : 'à vous') : 'à elle' }),
+      h('span', { className: 'term-badge', textContent: mine ? (isIntent(id) ? 'réécrite' : 'à vous') : `voix de ${name}` }),
       h('span', { className: 'term-note', textContent: sample.slice(0, 2).map(line => `« ${line} »`).join(' ') }),
     );
     void label;
@@ -92,21 +102,25 @@ export function renderReplies(host: RepliesHost, panel: HTMLElement, settings: H
   const uses = replyUses(room, chosen);
   if (!mine && isIntent(chosen)) {
     fiche.append(h('h3', { textContent: capital(ZIA_INTENTS[chosen]) }), h('p', { className: 'term-note', textContent: `Sa réplique, la même dans tous les niveaux${ZIA_INTENT_MOODS[chosen] ? ` ; elle la rend ${ZIA_MOODS[ZIA_INTENT_MOODS[chosen]!].label}` : ''}.${chosen === 'direction' ? ' « {dir} » devient la direction choisie (à gauche, tout droit…), sa flèche s’affiche en grand.' : ''}` }));
-    for (const [tone, mood] of [['Calme ou joyeuse', 'neutral'], ['Taquine ou curieuse', 'mischief'], ['Vexée, inquiète ou fatiguée', 'sulky']] as const) {
-      fiche.append(h('h4', { textContent: tone }), h('ul', {}, ...ziaOwnLines(chosen, mood).map(line => h('li', { textContent: line }))));
+    // ZUX-10: the chosen AI's lines first, in her three tones.
+    for (const [tone, mood, key] of [['Calme ou joyeuse', 'neutral', 'warm'], ['Taquine ou curieuse', 'mischief', 'teasing'], ['Vexée, inquiète ou fatiguée', 'sulky', 'low']] as const) {
+      const said = who === 'zia' ? ziaOwnLines(chosen, mood) : CAST_LINES[who][chosen][key] ?? CAST_LINES[who][chosen].warm;
+      fiche.append(h('h4', { textContent: `${name}, ${tone.toLowerCase()}` }), h('ul', {}, ...said.map(line => h('li', { textContent: line }))));
     }
     // Lot IA-5: the same meaning in the voice of the other AIs of the cast.
     const others = h('ul', { className: 'zia-cast-lines' });
     others.dataset.ziaCastLines = chosen;
-    for (const [who, lines] of Object.entries(CAST_LINES) as [keyof typeof CAST_LINES, (typeof CAST_LINES)[keyof typeof CAST_LINES]][]) {
-      const item = h('li', {}, h('b', { textContent: `${aiCast[who].name} : ` }), lines[chosen].warm.map(line => `« ${line} »`).join(' '));
-      item.style.borderLeft = `3px solid ${aiCast[who].ink}`;
+    const voices: [AiCastId, readonly string[]][] = [['zia', ziaOwnLines(chosen)], ...(Object.entries(CAST_LINES) as [Exclude<AiCastId, 'zia'>, (typeof CAST_LINES)[keyof typeof CAST_LINES]][]).map(([id, lines]) => [id, lines[chosen].warm] as [AiCastId, readonly string[]])];
+    for (const [speaker, said] of voices) {
+      if (speaker === who) continue;
+      const item = h('li', {}, h('b', { textContent: `${aiCast[speaker].name} : ` }), said.slice(0, 3).map(line => `« ${line} »`).join(' '));
+      item.style.borderLeft = `3px solid ${aiCast[speaker].ink}`;
       others.append(item);
     }
     fiche.append(h('h4', { textContent: 'Dans la bouche des autres IA' }), others,
-      h('p', { className: 'term-hint', textContent: 'Quand un message, une bulle de dialogue ou « ZIA écrit » fait parler Rouge, Bleu, Gris ou Roux, la réplique prend sa voix. Une réplique réécrite pour ce niveau vaut pour toutes.' }));
+      h('p', { className: 'term-hint', textContent: 'Quand un message de dialogue ou « Une IA écrit » fait parler une IA, la réplique prend sa voix. Une réplique réécrite pour ce niveau vaut pour toutes.' }));
     fiche.append(button('Réécrire pour ce niveau', () => {
-      put([...own, { id: chosen, label: capital(ZIA_INTENTS[chosen]), lines: [...ziaOwnLines(chosen)], ...(ZIA_INTENT_MOODS[chosen] ? { mood: ZIA_INTENT_MOODS[chosen] } : {}) }], 'Réplique copiée dans le niveau : changez ses phrases.');
+      put([...own, { id: chosen, label: capital(ZIA_INTENTS[chosen]), lines: [...linesOf(chosen)], ...(ZIA_INTENT_MOODS[chosen] ? { mood: ZIA_INTENT_MOODS[chosen] } : {}) }], 'Réplique copiée dans le niveau : changez ses phrases.');
     }, 'Ses phrases deviennent celles du niveau, à modifier', { ziaReplyRewrite: '' }));
   } else if (mine) {
     const index = own.indexOf(mine);

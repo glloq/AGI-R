@@ -1,5 +1,5 @@
 import { DOOR_LOOK_SPECS, doorLook, doorMotion, doorMotionsFor, DOOR_MOTION_LABELS, type DoorMotion, ROOM_LIGHT_MODES, type RoomLightMode, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, OPENING_FRAMES, type DoorFrame, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, SKIRTING_STYLES, type SkirtingStyle, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme } from './floor-plan-data';
-import { DUCT_DECK, autoHatchLinks, ductEnds, isHatchReader, keyHatchLinks, ductEntities, ductFootprint, ductProblem, ductRamps, junctionAt, portalEntities, portalPlacement, wallHoles, type DuctSurroundings } from './floor-plan-ducts';
+import { DUCT_DECK, autoHatchLinks, trapGrateLinks, ductEnds, isHatchReader, keyHatchLinks, ductEntities, ductFootprint, ductProblem, ductRamps, junctionAt, portalEntities, portalPlacement, wallHoles, type DuctSurroundings } from './floor-plan-ducts';
 import { kitColors } from './asset-kit';
 import { FRAME_SIZES, frameFor } from './opening-frame';
 import { crossStoreyProblems, fallRoofHoles, stairsShape, storeyBelow, withOpeningFalls, storeyCount, storeyElevation, storeyEntities, storeyLabel, storeyPlan, withStairs, withStoreyFalls, withStoreyPortals } from './floor-plan-storeys';
@@ -1348,7 +1348,7 @@ export function floorPlanLinks(input: FloorPlanInput): { from: string; to: strin
   // Self-opening hatches (lot CD-3); an end joined to another duct has no hatch.
   const hatches = autoHatchLinks(plan.ducts.map(duct => ({ ...duct, hatch: duct.hatch?.map((on, end) => on && !junctionAt(duct, end as 0 | 1, plan.ducts)) as [boolean, boolean] | undefined })));
   const keyed = keyHatchLinks(plan.ducts.map(duct => ({ ...duct, hatch: duct.hatch?.map((on, end) => on && !junctionAt(duct, end as 0 | 1, plan.ducts)) as [boolean, boolean] | undefined })));
-  return [...doors, ...leaves, ...hatches, ...keyed];
+  return [...doors, ...leaves, ...hatches, ...keyed, ...trapGrateLinks(plan.ducts)];
 }
 
 /** Whether R-01 (a disc of `margin` m) would stand in a pillar or an interior wall at (x, z). */
