@@ -57,7 +57,7 @@ test('Lab : un objectif écrit dans les réglages est suivi en essai et expliqu�
   await page.locator(hooks.open.exporter).click();
   const exporter = page.locator(hooks.dialog.exporter);
   await exporter.locator(hooks.exportNiveau).click();
-  await exporter.getByRole('button', { name: 'Fermer' }).click();
+  await exporter.locator(hooks.fermer).click();
   const room = JSON.parse(readFileSync((await (await pending).path())!, 'utf8')) as { schemaVersion: number; objectives?: unknown };
   expect(room.schemaVersion).toBe(ROOM_SCHEMA_VERSION);
   expect(room.objectives).toEqual({ order: 'sequence', steps: [{ id: 'etape-1', signal: 'switch-1-gate', expected: true, label: 'Ouvrir la première porte' }] });

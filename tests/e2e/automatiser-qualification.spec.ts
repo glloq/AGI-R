@@ -61,7 +61,7 @@ test('les feuilles survivent au fichier, la recherche et les raccourcis ne suive
   for await (const chunk of stream) chunks.push(chunk as Buffer);
   const saved = JSON.parse(Buffer.concat(chunks).toString('utf8'));
   expect(saved.logicSheets).toEqual(sheets);
-  await files.getByRole('button', { name: 'Fermer' }).click();
+  await files.locator(hooks.fermer).click();
   await openTestRoom(page, saved, { atelier: 'automatiser', start: 'sandbox' });
   await expect(recent).toHaveCount(0);
   await expect(page.locator('[data-logic-search]')).toHaveValue('');

@@ -77,6 +77,7 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
   const heading = el('h2', { id: 'level-dialog-title' }, 'Réglages du niveau');
   const close = button('Fermer', () => dialog.close(), 'Fermer les réglages du niveau (Échap)');
   close.dataset.levelClose = '';
+  close.dataset.close = '';
   const tablist = el('div', { className: 'level-tabs' });
   tablist.setAttribute('role', 'tablist');
   tablist.setAttribute('aria-label', 'Réglages du niveau');

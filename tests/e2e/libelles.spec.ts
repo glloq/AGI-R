@@ -25,7 +25,8 @@ test('les boutons du Lab portent les mots que lit l’auteur, et leurs repères 
   await expect(exporting).toHaveAccessibleName('Exporter la scène');
   await expect(exporting.locator(hooks.exportNiveau)).toHaveText('Exporter le niveau');
   await expect(exporting.locator(hooks.exportJeu)).toHaveText('Exporter pour le jeu');
-  await exporting.getByRole('button', { name: 'Fermer' }).click();
+  await expect(exporting.locator(hooks.fermer)).toHaveText('Fermer');
+  await exporting.locator(hooks.fermer).click();
 
   await page.locator(hooks.open.nouvelleScene).click();
   const fresh = page.locator(hooks.dialog.nouvelleScene);

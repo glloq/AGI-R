@@ -129,7 +129,7 @@ test('Studio : une disquette photo reçoit une photo d’auteur et une protectio
   await page.locator(hooks.open.exporter).click();
   const dialog = page.locator(hooks.dialog.exporter);
   await dialog.locator(hooks.exportNiveau).click();
-  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await dialog.locator(hooks.fermer).click();
   const { readFileSync } = await import('node:fs');
   const room = JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
   expect(room.schemaVersion).toBe(ROOM_SCHEMA_VERSION);

@@ -316,8 +316,10 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       row.append(el('small', {}, `${storeyLabel(room.floorPlan ?? {}, floorOf(room, entity))} · ${percent}`));
       list.append(row);
     }
+    const close = button('Fermer', () => coverage.close());
+    close.dataset.close = '';
     coverage.replaceChildren(
-      el('header', {}, el('h2', {}, 'Sources audibles'), button('Fermer', () => coverage.close())),
+      el('header', {}, el('h2', {}, 'Sources audibles'), close),
       el('p', {}, `${storeyLabel(room.floorPlan ?? {}, listener.storey)} · Volume relatif maximal par source si elle se déclenche.`),
       audible.length ? list : el('p', {}, 'Aucune source audible à ce point.'),
     );

@@ -21,7 +21,7 @@ const exportRoom = async (page: Page) => {
   const stream = await (await pending).createReadStream();
   const chunks: Buffer[] = [];
   for await (const chunk of stream) chunks.push(chunk as Buffer);
-  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await dialog.locator(hooks.fermer).click();
   return JSON.parse(Buffer.concat(chunks).toString('utf8')) as { entities: { id: string; label: string; backstage?: boolean; mechanism?: { type: string } }[]; links: { from: string; to: string; input: string }[] };
 };
 type Ports = Record<string, { out?: [number, number]; in: Record<string, [number, number]> }>;

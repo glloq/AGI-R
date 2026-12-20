@@ -57,6 +57,7 @@ export function createDialog(host: HTMLElement, monitor: ResourceMonitor, action
   panel.setAttribute('role', 'tabpanel');
   panel.tabIndex = 0;
   const close = el('button', { type: 'button' }, 'Fermer');
+  close.dataset.close = '';
   close.onclick = () => dialog.close();
   const state = {
     tab: 'summary' as MonitorTab,

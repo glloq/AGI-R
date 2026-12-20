@@ -71,13 +71,13 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
           <p class="hint">Un seul fichier : il contient la salle et ses textures et modèles importés.</p>
           <p><button type="button" data-edit-scene title="La salle en cours s’ouvre dans le plan 2D ; « Revenir au Studio 3D » la rapporte ici">Plan 2D et fichiers</button></p>
         </details>
-        <form method="dialog"><button>Fermer</button></form>
+        <form method="dialog"><button data-close>Fermer</button></form>
       </dialog>
       <dialog class="studio-modal" data-assets aria-label="Ressources">
         <h2>Ressources</h2>
         <p class="hint">Textures et modèles 3D de ce navigateur, pour construire. Ceux qu’un niveau utilise partent dans son fichier à l’export.</p>
         ${files.assets}
-        <form method="dialog"><button>Fermer</button></form>
+        <form method="dialog"><button data-close>Fermer</button></form>
       </dialog>
       <dialog class="studio-modal" data-export aria-label="Exporter la scène">
         <h2>Exporter la scène</h2>
@@ -87,7 +87,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
           <button type="button" data-room-game-export title="La salle sans ce qui ne sert qu’à l’édition : scénarios de test des terminaux, positions des nœuds de leurs graphes">Exporter pour le jeu</button>
           <button type="button" data-open-campaign title="Les niveaux du jeu, la salle de départ et où mène chaque sortie : le jeu complet à publier (.zip)">Assembler le jeu…</button></p>
         ${files.export}
-        <form method="dialog"><button>Fermer</button></form>
+        <form method="dialog"><button data-close>Fermer</button></form>
       </dialog>
       <dialog class="studio-modal new-scene" data-new-room aria-label="Nouvelle scène">
         <h2>Nouvelle scène</h2>
@@ -96,7 +96,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
         <p class="hint" data-new-summary></p>
         <p class="actions"><button type="button" data-new-create>Créer ce plan</button>
           <button type="button" data-open-floor-plan title="Le plan choisi ouvert dans le plan 2D : pièces, murs, portes, conduits, étages">Modifier ce plan…</button>
-          <button type="button" data-new-room-close>Fermer</button></p>
+          <button type="button" data-new-room-close data-close>Fermer</button></p>
         <details class="new-template" data-new-template>
           <summary>Depuis un modèle de salle 3D…</summary>
           <form data-new-room-form>
@@ -118,7 +118,7 @@ ${floorPlanMarkup}
         <div data-why-objectives hidden></div>
         <label>Objet <select data-why-target></select></label>
         <div data-why-live></div>
-        <form method="dialog"><button>Fermer</button></form>
+        <form method="dialog"><button data-close>Fermer</button></form>
       </dialog>
       <dialog class="studio-modal" data-help aria-label="Aide">
         <h2>Aide</h2>
@@ -126,7 +126,7 @@ ${floorPlanMarkup}
         ${controlsHelp}
         <h3>En édition</h3>
         <p>Outils à droite de la vue : main (déplacer la vue sans rien choisir), sélection (par défaut : un clic choisit, glisser tourne la vue), déplacement (flèches), rotation (anneaux), échelle (poignées, « Garder les proportions » juste dessous). Clic : choisir un objet ou une face (<kbd>Maj</kbd>+clic : plusieurs) · <kbd>R</kbd> : tourner du pas de rotation · <kbd>Suppr</kbd> · <kbd>Ctrl</kbd>+<kbd>Z</kbd>/<kbd>Y</kbd> (ou les flèches de l’en-tête). La barre au-dessus de la vue règle le pas de la grille (5 cm par défaut) et de la rotation (10° par défaut) et porte les actions sur la sélection : copier (<kbd>Ctrl</kbd>+<kbd>C</kbd>), coller (<kbd>Ctrl</kbd>+<kbd>V</kbd>), supprimer (<kbd>Suppr</kbd>), lier (<kbd>K</kbd>), libérer (<kbd>Maj</kbd>+<kbd>K</kbd>), cacher (<kbd>Ctrl</kbd>+<kbd>H</kbd>), tout montrer (<kbd>Alt</kbd>+<kbd>H</kbd>), bloquer le déplacement. <kbd>F</kbd> cadre la sélection, <kbd>I</kbd> l’isole. Vue : glisser dans le vide ou clic molette maintenu pour tourner autour du pivot, clic droit ou <kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> pour déplacer, <kbd>Maj</kbd> + clic droit pour l’autre mode (« Caméra au sol / libre » : hauteur bloquée ou non), molette pour zoomer ; cube : clic sur une face, glisser pour tourner ; curseurs du zoom (à gauche) et de la hauteur de la caméra (à droite).</p>
-        <form method="dialog"><button>Fermer</button></form>
+        <form method="dialog"><button data-close>Fermer</button></form>
       </dialog>
       <dialog class="studio-modal" data-settings aria-label="Réglages du Lab">
         <h2>Réglages du Lab</h2>
@@ -141,7 +141,7 @@ ${floorPlanMarkup}
         <label class="inline" title="Écran noir, lignes Z OIS, icônes une à une (moins de 4 s) : comme dans le jeu"><input type="checkbox" data-lab-robot-boot> Démarrage de R-01 quand le Lab teste un niveau</label>
         <label class="inline" title="Sinon, seule la croix (ou Entrée, Échap) la ferme : pratique pour regarder la vue 3D en choisissant"><input type="checkbox" data-color-close-outside> Fermer la fenêtre des couleurs au clic en dehors</label>
         <output data-load-details></output>
-        <form method="dialog"><button>Fermer</button></form>
+        <form method="dialog"><button data-close>Fermer</button></form>
       </dialog>
       <div class="studio-body" data-studio-body>
         <aside class="panel studio-left" data-panel="left" aria-label="Catalogue">

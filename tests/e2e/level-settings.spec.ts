@@ -24,7 +24,7 @@ async function downloadRoom(page: Page) {
   await page.locator(hooks.open.exporter).click();
   const dialog = page.locator(hooks.dialog.exporter);
   await dialog.locator(hooks.exportNiveau).click();
-  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await dialog.locator(hooks.fermer).click();
   const { readFileSync } = await import('node:fs');
   return JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
 }
@@ -119,7 +119,7 @@ test('Réglages niveau : onglets au clavier, chargement et Browser Protocol édi
   expect((await context.cookies()).some(item => item.name === 'agi-r-cookie-1')).toBe(true);
   await dialog.getByRole('button', { name: 'Effacer les cookies du jeu' }).click();
   await expect(dialog.locator('[data-game-cookies]')).toContainText('Aucun cookie du jeu.');
-  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await dialog.locator(hooks.fermer).click();
   let room = await downloadRoom(page);
   expect(room.title).toBe('Relais B2');
   expect(room.settings.loading).toEqual({ title: 'SECTEUR B2', mode: 'mix', transmissions: [
@@ -166,7 +166,7 @@ test('Réglages niveau, Chargement : couleurs et animation de la boule du Neural
   await page.keyboard.press('Escape');
   await expect(preview).toHaveCount(0);
   await expect(dialog).toBeVisible();
-  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await dialog.locator(hooks.fermer).click();
   const room = await downloadRoom(page);
   expect(room.settings.loading.boot).toEqual({ light: 'Bleu', orb: '#ff8800', effect: 'fireflies', rays: true });
 });

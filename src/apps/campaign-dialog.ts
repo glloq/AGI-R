@@ -8,6 +8,13 @@ import { readRoom } from '../content/room-migrations';
 import { describeError } from '../content/validation-messages';
 import { Journey } from '../runtime/journey';
 import { el } from './dom';
+
+/** « Fermer » of the window, with its stable hook (`data-close`, docs/114). */
+const closeButton = () => {
+  const close = el('button', {}, 'Fermer');
+  close.dataset.close = '';
+  return close;
+};
 import { download } from './layout';
 
 /**
@@ -79,7 +86,7 @@ export function mountCampaignDialog(host: HTMLElement, context: CampaignDialogCo
     files, archive, levels, goal, check,
     el('p', { className: 'actions' }, exportButton),
     status,
-    el('form', { method: 'dialog' }, el('button', {}, 'Fermer')),
+    el('form', { method: 'dialog' }, closeButton()),
   );
   host.append(dialog);
 

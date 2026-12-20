@@ -9,7 +9,7 @@ async function downloadRoom(page: Page) {
   await page.locator(hooks.open.exporter).click();
   const dialog = page.locator(hooks.dialog.exporter);
   await dialog.locator(hooks.exportNiveau).click();
-  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await dialog.locator(hooks.fermer).click();
   // With an imported model the level is the binary « .agir » (ADR 0100).
   return readLevelFile((await (await pending).path())!).room;
 }
