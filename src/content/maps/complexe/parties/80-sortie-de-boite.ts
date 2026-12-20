@@ -1,73 +1,75 @@
 // Complexe, lot SORTIE-1 (greg's note 44, docs/123): R-01 leaves its capsule a trainee, its arms in
-// the straitjacket (lot ROBOT-3). The workshop's robots are parked in the south-west corner, by the
-// arcade: as R-01 comes up to them (a presence zone), the AGV drives out, the drone it carries flies
-// over R-01 and pulls the straitjacket off; both go back to their place. The cinematic is a clip of
-// « Animer »: the two robots, R-01 placed, two camera shots, and the action of R-01 that takes the
-// straitjacket off as the drone pulls it (the gripper comes back). The reaction of « Orchestrer »
-// plays it, then says so. The straitjacket is in the clip (its time), never in a wait of the reaction
-// that could run apart from it.
+// the straitjacket (lot ROBOT-3). SORTIE-2 (greg 2026-12-20: « un ou deux robots industriels »): an
+// unboxing station in the south-west corner, by the arcade — two workshop robot arms, one on each
+// side of a marked spot. As R-01 drives onto the spot (a presence zone: the player's step), both arms
+// lean in on it, grip, and pull the straitjacket off as they rise; then they go back up.
+// The cinematic is a clip of « Animer »: the two arms (a rotation around their foot), R-01, two
+// camera shots, and the action of R-01 that takes the straitjacket off as the arms pull (the gripper
+// comes back). The reaction of « Orchestrer » plays it, then says so. The straitjacket is in the clip
+// (its time), never in a wait of the reaction that could run apart from it.
 // Nothing hidden: the zone, the reaction and its clip are in Orchestrer's list, the clip's tracks in
-// Animer. (A zone rather than a button: it draws nothing, and the hall is at its « PC modeste » budget.)
+// Animer. The arms are the kit's workshop arm (one object each): the articulated arm of Meshs (the
+// imported GLB) costs ≈ 28 objects to draw, the hall is at its « PC modeste » budget. (A zone
+// rather than a button: it draws nothing.)
 import type { AnimationCamera, AnimationClip } from '../../../animation/schema';
 import type { Entity, Room } from '../../../room';
 import type { ComplexePart } from '../commun';
 
 export const CALL_ZONE = 'zone-atelier';
-export const AGV = 'atelier-agv';
-export const DRONE = 'atelier-drone';
+export const ARM_WEST = 'atelier-bras-ouest';
+export const ARM_EAST = 'atelier-bras-est';
 export const UNBOX_CLIP = 'sortie-de-boite';
 export const UNBOX_REACTION = 'sortie-de-boite';
-/** Where the clip's drone pulls the straitjacket off (s, clip time). */
+/** When the arms pull the straitjacket off (s, clip time). */
 export const UNBOX_AT = 3.6;
-/** Where R-01 stands for it (x, z: the middle of the zone that calls the robots) and the length of the whole cinematic (s). */
+/** Where R-01 stands for it (x, z: the middle of the zone, between the arms) and the length of the whole cinematic (s). */
 export const UNBOX_SPOT: [number, number] = [0.9, 5.35];
 export const UNBOX_SECONDS = 8;
 
-/** The AGV's place, in the south-west corner west of the arcade, and the drone on its back. */
-const AGV_AT: [number, number, number] = [0.55, 0.225, 6.5];
-const DRONE_AT: [number, number, number] = [0.55, 0.53, 6.5];
-
-
-const robot = (id: string, label: string, model: 'agv' | 'drone', position: [number, number, number], size: [number, number, number], color: string): Entity =>
-  // Not solid: parked or driving, they never block R-01 (nor a walk of the tests past them).
-  ({ id, label, model, position, size, color, solid: false }) as Entity;
-
-/** The AGV's trip, as offsets from its place: out of its corner towards R-01, back the same way. */
-const AGV_OUT = [0.25, 0, -0.25];
-const agvKeys = [
-  { t: 1, v: [0, 0, 0] }, { t: 2.4, v: AGV_OUT, ease: 'ease-in-out' },
-  { t: 5.8, v: AGV_OUT }, { t: 7.4, v: [0, 0, 0], ease: 'ease-in-out' },
-];
-/** The drone rides on the AGV, lifts off over R-01 (straitjacket off at UNBOX_AT), climbs with it, lands back. */
+/** The kit's workshop arm: its box, and its foot in it (the turret's axis, a fifth of the width in from its −x side). */
+const ARM_SIZE: [number, number, number] = [0.6, 1.2, 0.5];
+const FOOT = -0.5 * ARM_SIZE[0] + 0.2 * ARM_SIZE[0];
+/** Feet 60 cm from R-01: leaning 30° in, the fingers come down at the straitjacket's shoulders. */
+const REACH = 0.6;
+const LEAN = 30;
 const [sx, sz] = UNBOX_SPOT;
-const over: [number, number, number] = [sx - DRONE_AT[0], 0.7, sz - DRONE_AT[2]];
-const droneKeys = [
-  ...agvKeys.slice(0, 2),
-  { t: 3.2, v: over, ease: 'ease-in-out' },
-  { t: UNBOX_AT, v: over },
-  { t: 4.6, v: [over[0], over[1] + 0.5, over[2]], ease: 'ease-out' },
-  { t: 5.8, v: AGV_OUT, ease: 'ease-in-out' },
-  ...agvKeys.slice(3),
-];
+
+/** One arm, its foot at `REACH` from the spot on side `side` (−1 west, +1 east), its gripper towards R-01. */
+const arm = (id: string, label: string, side: -1 | 1): Entity =>
+  // Not solid: they stand by the spot, R-01 (and the walks of the tests) drive past them.
+  ({ id, label, model: 'robot-arm', position: [sx + side * (REACH + FOOT), ARM_SIZE[1] / 2, sz], size: ARM_SIZE, color: '#e07b24', solid: false,
+    ...(side > 0 ? { yaw: 2 } : {}) }) as Entity;
+
+/** Leans in (gripper down on R-01), holds, rises past rest as it pulls, then settles back: angle about z, + raises the west arm's gripper. */
+const leanKeys = (side: -1 | 1) => {
+  const at = (degrees: number) => [0, 0, -side * degrees];
+  return [
+    { t: 0.8, v: at(0) }, { t: 2.6, v: at(-LEAN), ease: 'ease-in-out' },
+    { t: UNBOX_AT, v: at(-LEAN) }, { t: 4.4, v: at(12), ease: 'ease-out' },
+    { t: 6.4, v: at(0), ease: 'ease-in-out' },
+  ];
+};
+/** Rotation around the arm's foot (offset from its centre). */
+const pivot = (side: -1 | 1) => [-side * FOOT, -ARM_SIZE[1] / 2, 0];
 
 export const unboxCameras: AnimationCamera[] = [
   { id: 'sortie-large', label: 'Sortie de boîte · plan large', position: [3.2, 1.6, 3.4], target: [0.8, 0.4, 5.7], fov: 55, roll: 0, orbit: 0 },
-  { id: 'sortie-serre', label: 'Sortie de boîte · R-01 et le drone', position: [2.2, 0.9, 4.3], target: [0.9, 0.75, 5.4], fov: 50, roll: 0, orbit: 0 },
+  { id: 'sortie-serre', label: 'Sortie de boîte · R-01 entre les bras', position: [1.6, 0.85, 4.2], target: [0.9, 0.45, 5.35], fov: 50, roll: 0, orbit: 0 },
 ];
 
 export const unboxClip = {
-  id: UNBOX_CLIP, label: 'Sortie de boîte : les robots de l’atelier', folder: 'Complexe', duration: UNBOX_SECONDS,
+  id: UNBOX_CLIP, label: 'Sortie de boîte : les bras de l’atelier', folder: 'Complexe', duration: UNBOX_SECONDS,
   // The player watches: nothing to drive, the camera held (not skippable: R-01 acts in it).
   cinematic: { lock: 'all', skippable: false },
   markers: [{ t: UNBOX_AT, label: 'Camisole retirée' }],
   tracks: [
-    { id: 'agv', label: 'AGV de l’atelier', type: 'keys', targets: [AGV], property: 'motion.offset', keys: agvKeys },
-    { id: 'drone', label: 'Drone de l’atelier', type: 'keys', targets: [DRONE], property: 'motion.offset', keys: droneKeys, path: 'smooth' },
+    { id: 'bras-ouest', label: 'Bras ouest', type: 'keys', targets: [ARM_WEST], property: 'transform.rotation', pivot: pivot(-1), keys: leanKeys(-1) },
+    { id: 'bras-est', label: 'Bras est', type: 'keys', targets: [ARM_EAST], property: 'transform.rotation', pivot: pivot(1), keys: leanKeys(1) },
     // R-01 stays where the zone stopped it (the camera held, nothing to drive): it looks up at the
-    // drone, is freed, then is relieved. Instant actions: none of them holds the clip.
+    // arms, is freed, then is relieved. Instant actions: none of them holds the clip.
     { id: 'r01', label: 'R-01', type: 'robot', actions: [
-      { t: 2.8, do: 'look', yaw: 0, pitch: 35 },
-      // The moment the drone pulls the straitjacket off: R-01's arms and gripper are free.
+      { t: 2.4, do: 'look', yaw: 0, pitch: 25 },
+      // The moment the arms pull the straitjacket off: R-01's arms and gripper are free.
       { t: UNBOX_AT, do: 'straitjacket', on: false },
       { t: 4.8, do: 'look', yaw: 0, pitch: 0 },
       { t: 5, do: 'react', mood: 'relief' },
@@ -81,11 +83,8 @@ export const unboxClip = {
 
 export default {
   entities: ({ add, put }) => {
-    put('zone', CALL_ZONE, 'Zone · appel des robots de l’atelier', UNBOX_SPOT, { position: [UNBOX_SPOT[0], 0.3, UNBOX_SPOT[1]], size: [0.5, 0.6, 0.5] });
-    add(
-      robot(AGV, 'Robot de l’atelier (AGV)', 'agv', AGV_AT, [0.8, 0.45, 0.6], '#e0a526'),
-      robot(DRONE, 'Drone de l’atelier', 'drone', DRONE_AT, [0.5, 0.15, 0.5], '#d9dde0'),
-    );
+    put('zone', CALL_ZONE, 'Zone · poste de déballage', UNBOX_SPOT, { position: [UNBOX_SPOT[0], 0.3, UNBOX_SPOT[1]], size: [0.5, 0.6, 0.5] });
+    add(arm(ARM_WEST, 'Bras de déballage ouest', -1), arm(ARM_EAST, 'Bras de déballage est', 1));
   },
   finish: room => ({
     ...room,
@@ -101,9 +100,9 @@ export default {
   }),
 } satisfies ComplexePart;
 
-/** The reaction of « Orchestrer »: R-01 in the zone plays the clip, which frees it; then a word. */
+/** The reaction of « Orchestrer »: R-01 on the spot plays the clip, which frees it; then a word. */
 export const unboxReaction = {
-  id: UNBOX_REACTION, label: 'Les robots de l’atelier ôtent la camisole de R-01', group: 'Sortie de boîte',
+  id: UNBOX_REACTION, label: 'Les bras de l’atelier ôtent la camisole de R-01', group: 'Sortie de boîte',
     when: [{ on: 'turns-on', entity: CALL_ZONE }],
     once: true,
     do: [

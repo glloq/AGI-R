@@ -1,6 +1,6 @@
 // Lot SORTIE-1 (note 44 de greg, docs/123) : dans Complexe, R-01 sort de sa capsule en stagiaire
-// (camisole) ; il roule vers les robots de l'atelier garés au sud-ouest, l'AGV sort, le drone vole
-// au-dessus de lui et lui ôte la camisole (clip d'« Animer » joué par une réaction d'« Orchestrer »),
+// (camisole) ; il roule au poste de déballage au sud-ouest, entre deux bras d'atelier qui se penchent
+// au-dessus de lui et lui ôtent la camisole (clip d'« Animer » joué par une réaction d'« Orchestrer »),
 // puis la pince est rendue.
 import { expect, test } from '@playwright/test';
 import { goTo, untilPlayable } from './helpers';
@@ -28,7 +28,7 @@ test('Complexe : les robots de l’atelier ôtent la camisole de R-01, la pince 
     if (!value?.startsWith('sortie-de-boite')) await page.clock.runFor(100);
     return value;
   }, { timeout: 20_000, intervals: [50] }).toMatch(/^sortie-de-boite:all/);
-  // The cinematic: R-01 placed, the AGV out, the drone over it pulls the straitjacket off. With
+  // The cinematic: R-01 placed, the two arms lean in and pull the straitjacket off. With
   // AGI_R_SAVE_PHOTOS, a picture every quarter of a second (the frames of the report's GIF).
   if (photos) {
     for (let frame = 0; frame < 60 && await canvas.getAttribute('data-cinematic') !== 'none'; frame++) {

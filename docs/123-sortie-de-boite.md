@@ -34,20 +34,24 @@ Complexe, en enchaînant un clip d'« Animer » et une réaction d'« Orchestrer
 
 - R-01 démarre **stagiaire** (camisole), la pince réglée « dès le début » (refusée tant que la
   camisole est là).
-- Dans le coin sud-ouest de l'accueil, à gauche de la borne d'arcade : les **robots de l'atelier**,
-  un AGV jaune et le drone qu'il porte (modèles du kit, non solides).
-- Une **zone de présence** devant eux (`zone-atelier`) : R-01 y entre, la réaction « Les robots de
-  l'atelier ôtent la camisole de R-01 » (groupe « Sortie de boîte », une fois par partie) joue le
-  clip `sortie-de-boite` puis dit « Bras libérés : la pince répond (G). ».
-- Le clip (8 s, cinématique qui prend toute la main) : l'AGV sort de son coin, le drone décolle,
-  vient au-dessus de R-01 ; à 3,6 s (repère « Camisole retirée ») l'action de R-01 ôte la camisole ;
-  le drone remonte puis se repose sur l'AGV qui rentre. Deux plans de caméra (large, serré), R-01
-  lève la tête vers le drone puis est soulagé, trois sons.
+- Dans le coin sud-ouest de l'accueil, à gauche de la borne d'arcade : le **poste de déballage**,
+  deux **bras d'atelier** (modèle `robot-arm` du kit, non solides), un de chaque côté, leurs pieds à
+  60 cm du poste (SORTIE-2, greg 2026-12-20 : « un ou deux robots industriels », déclenché par le
+  joueur à une étape choisie).
+- Une **zone de présence** entre eux (`zone-atelier`) : R-01 y entre (c'est l'étape du joueur), la
+  réaction « Les bras de l'atelier ôtent la camisole de R-01 » (groupe « Sortie de boîte », une
+  fois par partie) joue le clip `sortie-de-boite` puis dit « Bras libérés : la pince répond (G). ».
+- Le clip (8 s, cinématique qui prend toute la main) : les deux bras se penchent de 30° sur R-01
+  (rotation autour de leur pied, une piste « Rotation » par bras, pivot au pied) ; à 3,6 s (repère
+  « Camisole retirée ») l'action de R-01 ôte la camisole pendant que les bras remontent (12° au-delà
+  du repos), puis ils reviennent. Deux plans de caméra (large, serré), R-01 lève la tête puis est
+  soulagé, trois sons.
+- Première version (SORTIE-1, PR 336) : un AGV et un drone. Remplacés par les bras en SORTIE-2.
 
 Pourquoi la camisole est dans le clip et pas dans la réaction : les actions de R-01 qui prennent du
 temps (aller à un point, s'orienter) retiennent le clip ; une attente de la réaction (« attendre
 3,6 s ») partait alors en avance sur l'image. Dans le clip, l'action tombe toujours au moment du
-drone. Le clip ne déplace plus R-01 : une première version le faisait rouler jusqu'à sa place, mais
+bras. Le clip ne déplace plus R-01 : une première version le faisait rouler jusqu'à sa place, mais
 l'action « aller à » échouait en tank levé (le robot oscillait), la zone l'arrête déjà au bon endroit.
 
 ## Budget « PC modeste »
@@ -59,14 +63,17 @@ salles), l'AGV et le drone l'auraient porté à 108 %. Gagné pour rester à 100
   (`capsulePose`), ils sont dessinés en un seul objet, et ses vérins et biellettes (jamais visibles)
   ne sont plus créés : 5 objets de moins (capsule-visual.ts).
 - **Zone plutôt que bouton** pour appeler les robots : une zone ne dessine rien.
+- **Bras du kit plutôt que bras articulé** : le bras articulé de Meshs (GLB importé, une pièce par
+  liaison et par matière) coûte ≈ 28 objets à lui seul (mesuré : 152 % avec deux bras). Le bras du
+  kit est un seul objet ; deux bras animés coûtent autant que l'AGV et le drone (accueil à 100 %).
 - **Étage de ZIA** : il passait à 101 % avec la camisole. Le cône posé sur la plateforme mobile est
   retiré (question 1520 à greg ; le transport d'un objet par la plateforme reste vérifié sur
   l'ancienne carte, tests/complexe-v1.test.ts).
 
 ## Limites
 
-- Les robots de l'atelier sont des modèles du kit animés par déplacement : pas d'hélices qui
-  tournent ni de bras qui saisissent (le rigging des mains de R-01 n'est pas fait, note 52).
-- La camisole s'envole d'elle-même vers le haut ; elle n'est pas portée par le drone (ce serait un
-  objet de plus à dessiner pendant la scène).
-- Le drone vise le milieu de la zone : R-01 arrêté au bord de la zone le voit à 20-25 cm de côté.
+- Les bras sont d'une pièce : ils se penchent d'un bloc, coude et pince ne plient pas. Un bras
+  articulé léger (une seule géométrie à os, un objet) serait un lot à part.
+- La camisole s'envole d'elle-même vers le haut ; elle n'est pas portée par les pinces (ce serait
+  un objet de plus à dessiner pendant la scène).
+- Les bras visent le milieu de la zone : R-01 arrêté au bord de la zone est 20-25 cm à côté.
