@@ -15,6 +15,11 @@ Complexe (fil de la camisole).
 | 4 | Noms des plans de caméra, des actions et des sons qui se chevauchent | Timeline | ANIMER-2b |
 | 5 | Boutons « M / S / V » en lettres, à deviner | En-têtes de pistes | ANIMER-2b |
 | 6 | « 5/32 pistes » peu clair | En-têtes de pistes | ANIMER-2b |
+| 7 | Choisir une piste ne choisit pas son objet : « Enregistrer » et l'inspecteur restent sur l'ancien | En-têtes de pistes | ANIMER-3 |
+| 8 | Une piste nommée (« AGV de l'atelier ») ne dit pas ce qu'elle anime | En-têtes de pistes | ANIMER-3 |
+| 9 | « Toute la pose » d'un bras crée 6 pistes « Pièce articulée » identiques, en vrac | Timeline | ANIMER-3 |
+| 10 | Curseurs d'articulations : la valeur (« 20 ° ») recouvre le nom de l'articulation | Inspecteur | ANIMER-3 |
+| 11 | Aucun objet articulé dans Complexe pour essayer les curseurs | Complexe | ANIMER-3 |
 
 Les lots suivants s'ajoutent ici au fil de la passe.
 
@@ -42,3 +47,24 @@ dépendre de `level-logic.ts` (pas de cycle avec `wiring-reading.ts`).
 
 Rien de choisi dans la vue : les réglages de l'animation ouverte viennent en tête de la colonne de
 droite, l'invite « Sélectionnez un ou plusieurs objets… » passe dessous (elle prenait le haut).
+
+## ANIMER-3 — pistes et articulations
+
+- Clic sur le nom d'une piste de clés ou de comportement : son premier objet est aussi choisi dans
+  la vue (s'il ne l'est pas déjà), l'inspecteur et « Enregistrer » agissent sur lui.
+- En-tête d'une piste de clés nommée : la propriété à la suite (« AGV de l'atelier · Déplacement ») ;
+  sous un groupe au nom de l'objet, l'objet n'est pas répété.
+- Piste d'articulation : « Articulation « coude » » au lieu de « Pièce articulée » (`trackTitle`).
+  Les pistes créées par les curseurs vont dans un groupe au nom de l'objet (champ `group` déjà
+  présent dans le schéma, aucune migration), repliable dans la timeline.
+- Curseurs d'articulations : nom, curseur, valeur sur trois colonnes nettes (la valeur recouvrait le nom).
+- Complexe, partie `93-bras-anime.ts` : le bras robotique du jeu dans le coin nord-ouest de la
+  salle rouge salue en boucle (animation « Bras de la salle rouge : salut », 5 pistes d'articulation
+  groupées, démarre avec le niveau). Budget « PC modeste » de Complexe : 96 % → 124 % (permis
+  jusqu'à 300 % pour ce fil).
+
+## ANIMER-4 — place de la vue
+
+Double-clic sur le bord du panneau : il prend la hauteur que demande son contenu (les pistes de
+l'animation ouverte, ou l'onglet ouvert), la vue garde le reste. Dans Complexe, « Sortie de boîte »
+passe de 60 % à 43 % de la hauteur : la vue gagne environ 110 px à 1366 × 768.

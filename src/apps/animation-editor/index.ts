@@ -92,7 +92,7 @@ function loadPrefs(): Prefs {
 }
 
 const markup = `
-  <div class="anim-resize" data-anim-resize role="separator" aria-orientation="horizontal" aria-label="Hauteur du panneau d’animation" tabindex="0" title="Glisser pour changer la hauteur du panneau"></div>
+  <div class="anim-resize" data-anim-resize role="separator" aria-orientation="horizontal" aria-label="Hauteur du panneau d’animation" tabindex="0" title="Glisser pour changer la hauteur du panneau ; double-clic : l’ajuster à son contenu"></div>
   <header class="anim-bar">
     <select data-anim-clip aria-label="Animation ouverte" title="Animation ouverte"></select>
     <button type="button" class="has-icon" data-anim-new aria-label="Nouvelle animation" title="Nouvelle animation">${icon('plus')}</button>
@@ -359,7 +359,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     const open = findClip(current.animations, clipId);
     if (!open || (!pending.size && !pendingParts.size) || !current.animations) return current;
     let posed: AnimationClip | undefined = pending.size ? keyPose(open, pending, time) : open;
-    for (const [entity, shares] of pendingParts) posed = posed && keyModelParts(posed, entity, shares, time);
+    for (const [entity, shares] of pendingParts) posed = posed && keyModelParts(posed, entity, shares, time, entityOf(entity)?.label);
     return posed ? { ...current, animations: updateClip(current.animations, open.id, () => posed) } : current;
   }
 
@@ -1039,7 +1039,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     keyParts(entity, shares) {
       const current = clip();
       if (!current) { report('Ouvrez ou créez une animation avant de poser une clé.'); return false; }
-      const posed = keyModelParts(current, entity, shares, time);
+      const posed = keyModelParts(current, entity, shares, time, entityOf(entity)?.label);
       if (!posed) { report(`Une animation a au plus ${ANIMATION_LIMITS.tracks} pistes.`); return false; }
       for (const part of shares.keys()) pendingParts.get(entity)?.delete(part);
       if (!pendingParts.get(entity)?.size) pendingParts.delete(entity);
@@ -1265,11 +1265,18 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       const without = (source: AnimationTrack, key: 'solo' | 'locked') => { const rest = { ...source }; delete rest[key]; return rest; };
       // Two tracks may write the same property: the name says whose, and what kind of track it is.
       const targeted = current.type === 'keys' || current.type === 'behaviour';
-      const whose = !targeted || current.label ? '' : current.targets.length === 1 ? bench.entityLabel(current.targets[0]!) : `${current.targets.length} objets`;
-      const name = button(trackTitle(current), () => setTrack(current.id),
+      // A named track of keys says what it moves (ANIMER-3: « AGV de l’atelier · Déplacement »).
+      const whose = !targeted ? '' : current.label ? (current.type === 'keys' ? properties[current.property].label : '') : current.targets.length === 1 ? bench.entityLabel(current.targets[0]!) : `${current.targets.length} objets`;
+      const name = button(trackTitle(current), () => {
+        setTrack(current.id);
+        // Its object is chosen in the view too (ANIMER-3): « Enregistrer » and the inspector act on it at once.
+        const targets = current.type === 'keys' || current.type === 'behaviour' ? current.targets : [];
+        if (targets[0] && entityOf(targets[0]) && !bench.selected().some(entity => targets.includes(entity.id))) editor.select(targets[0]);
+      },
         targeted ? `${current.type === 'behaviour' ? `Comportement « ${findBehaviour(current.behaviour)?.label ?? current.behaviour} »` : 'Clés'} · ${current.targets.map(bench.entityLabel).join(', ')}` : trackTitle(current));
       name.className = 'anim-head-name';
-      if (whose) name.append(el('small', {}, ` · ${whose}`));
+      // Under a group named after its object, the object is not said again.
+      if (whose && whose !== current.group) name.append(el('small', {}, ` · ${whose}`));
       line.append(
         // Icons, not letters (ANIMER-2b): an open eye plays, a crossed one is muted.
         flag('Muette', current.enabled ? 'eye' : 'eyeOff', !current.enabled, current.enabled ? 'La piste joue. Clic : la rendre muette (gardée, mais ne joue pas)' : 'Muette : la piste est gardée mais ne joue pas. Clic : la refaire jouer', source => ({ ...source, enabled: !source.enabled })),
@@ -1522,6 +1529,22 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     const move = (moveEvent: PointerEvent) => { prefs.share = clampShare(startShare + (startY - moveEvent.clientY) / available); applyLayout(); };
     grip.addEventListener('pointermove', move, { signal });
     grip.addEventListener('pointerup', () => { grip.removeEventListener('pointermove', move); savePrefs(); }, { once: true, signal });
+  }, { signal });
+  // Double click on the edge (ANIMER-4): the panel takes the height its content needs (the tracks
+  // of the open animation, or the open tab), the view gets the rest.
+  grip.addEventListener('dblclick', () => {
+    if (dockFolded()) return;
+    const available = applyLayout();
+    const now = dock.getBoundingClientRect().height;
+    const tracks = q('.anim-tracks');
+    const pane = dock.querySelector<HTMLElement>('.anim-pane:not([hidden])');
+    const extra = prefs.tab === 'timeline'
+      ? RULER + Math.max(1, rows().length) * ROW + 8 - tracks.clientHeight
+      : pane ? pane.scrollHeight - pane.clientHeight : 0;
+    prefs.share = clampShare((now + extra) / available);
+    savePrefs();
+    applyLayout();
+    report(`Panneau ajusté à son contenu (${Math.round(prefs.share * 100)} % de la hauteur). Glisser le bord pour le régler à la main.`);
   }, { signal });
   grip.addEventListener('keydown', event => {
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
