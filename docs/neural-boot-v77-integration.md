@@ -6,7 +6,7 @@ Base auditée : main, commit 86dd6798d115cbfd59e5a02986a9ce217e2d4c53.
 Branche de préparation : feature/neural-boot-v77. Aucun remplacement du boot courant à ce stade.
 Références à conserver intactes :
 - public/demos/AGI-R_NeuralBoot_V77_optim.html : laboratoire (86 036 octets, 28 679 gzip niveau 9, blob db01d2ea5cf71b9656d6693033095d017bebd059).
-- public/demos/AGI-R_NeuralBoot_V77_runtime.html : runtime (76 435 octets, 25 578 gzip niveau 9, blob b86dcfec75b3483eb6037101755a460cb80920f2).
+- public/demos/AGI-R_NeuralBoot_V77_runtime.html : runtime (78 511 octets, 26 122 gzip niveau 9, blob 7c415b00229d1a332a7c944caf20bffcf0a67d1a) ; modifié le 2026-12-20 pour la zone d'envoi autour du cube (BOOT-2, docs/121, ADR 0193), avant : 76 435 octets, blob b86dcfec75b3483eb6037101755a460cb80920f2.
 Les deux blobs ont été vérifiés après dépôt. Ne pas copier le laboratoire dans le chemin de production, ni maintenir deux implémentations divergentes : extraire les modules depuis le runtime, puis conserver les HTML comme références historiques de comparaison.
 
 ## État d'implémentation (2026-12-12, lots NB-1 et NB-2)

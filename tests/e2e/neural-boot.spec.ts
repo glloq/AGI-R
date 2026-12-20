@@ -48,6 +48,34 @@ test('le mini-monde est dessiné avant que Three.js soit demandé, le cube reste
   expect(errors).toEqual([]);
 });
 
+test('la zone autour du cube : on y attend, et on est envoyé seul dans le monde dès que la salle est prête (BOOT-2, docs/121)', async ({ page }) => {
+  // The room's file is held back: the boot waits, the player waits in the zone.
+  let release = () => {};
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route(/\/game\/levels\/[^/?]+\.json(\?.*)?$/, async route => {
+    await held;
+    await route.continue();
+  });
+  await page.goto('./');
+  await expect.poll(() => page.evaluate(() => Number(document.documentElement.dataset.neuralFirstFrame ?? 0))).toBeGreaterThan(0);
+  const note = () => page.evaluate(() => {
+    const element = document.querySelector('#neural-boot')?.shadowRoot?.getElementById('zoneNote');
+    return element && !element.hidden ? element.dataset.state ?? null : null;
+  });
+  await page.locator('body').focus().catch(() => undefined);
+  // Pushed back by the closed cube, the ball stays in the zone: the note says it waits there.
+  await page.keyboard.down('KeyW');
+  await expect.poll(note, { timeout: 30_000 }).toBe('inside');
+  await page.keyboard.up('KeyW');
+  await page.waitForTimeout(500);
+  expect(await page.locator('#neural-boot').count()).toBe(1);
+  // No key held: the room ready, the player is sent into it alone.
+  release();
+  await expect(page.locator('#neural-boot')).toHaveCount(0, { timeout: 60_000 });
+  await untilPlayable(page);
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-held', 'false');
+});
+
 test('la salle ne joue pas avant le transfert : le robot attend sous le mini-monde', async ({ page }) => {
   await page.goto('./');
   const canvas = page.locator('canvas[data-robot-model]');

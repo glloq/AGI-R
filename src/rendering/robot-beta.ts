@@ -1,3 +1,4 @@
+import { sliceGap } from '../loading/browser';
 import { Box3, BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, SRGBColorSpace, Vector3, type Object3D, type Vector3Tuple } from 'three';
 import { createOverheatLed, disposeLed, placeOnBack } from './overheat-led';
 import type { RobotModeId } from '../content/robot-modes';
@@ -930,6 +931,8 @@ export async function loadBetaRobot(url: string): Promise<BetaRobot | undefined>
     return undefined;
   }
   const gltf = await new GLTFLoader().parseAsync(bytes.slice(0), '');
+  // Behind the Neural Boot (BOOT-1): the file read, a frame of the boot before the model is fitted.
+  await sliceGap();
   const robot = new BetaRobot(gltf.scene);
   const vestUrl = url.replace(BETA_ROBOT_FILE, BETA_VEST_FILE);
   robot.vestBytes = () => fetch(vestUrl).then(response => (response.ok ? response.arrayBuffer() : undefined));

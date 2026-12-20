@@ -427,8 +427,36 @@ const painters: Record<ProceduralMaterialId, Paint> = {
   },
 };
 
-/** Paints one repeat of a procedural surface material. */
+/**
+ * Pictures painted ahead behind the Neural Boot (docs/121, BOOT-1): taken once by the room's
+ * build, which then finds them ready instead of painting them inside its own frozen task.
+ */
+const prepainted = new Map<string, HTMLCanvasElement>();
+
+/**
+ * Paints the pictures of `ids` ahead, one per slice of work, `gap` letting the boot draw between
+ * two. A later prepaint drops the pictures that were never taken (no picture kept for nothing).
+ */
+export async function prepaintSurfaces(ids: Iterable<ProceduralMaterialId>, gap: () => Promise<void>, size = 256) {
+  prepainted.clear();
+  for (const id of new Set(ids)) {
+    prepainted.set(`${id}:${size}`, paint(id, size));
+    await gap();
+  }
+}
+
+/** Paints one repeat of a procedural surface material (the one painted ahead when there is one). */
 export function paintSurface(id: ProceduralMaterialId, size = 256): HTMLCanvasElement {
+  const key = `${id}:${size}`;
+  const ready = prepainted.get(key);
+  if (ready) {
+    prepainted.delete(key);
+    return ready;
+  }
+  return paint(id, size);
+}
+
+function paint(id: ProceduralMaterialId, size: number): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   const context = canvas.getContext('2d');
