@@ -3,7 +3,6 @@
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, openTestRoom, openTool } from './helpers';
 import { hooks } from './ui';
-import { hooks } from './ui';
 
 test('fiche du mini-jeu : mise à jour sur place, jeu jouable dans la fiche, six niveaux', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
