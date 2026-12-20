@@ -17,17 +17,10 @@ const settle = (robot: BetaRobot) => {
   robot.snap();
   robot.group.updateMatrixWorld(true);
 };
-/** The knee (front end of the left thigh) and the top of the left sleeve, in the world. */
+/** The knee seen from the left thigh and from the shin's cross bar (RIG-6), in the world. */
 const kneeGap = (robot: BetaRobot) => {
-  robot.group.updateMatrixWorld(true);
-  const thigh = robot.group.getObjectByName('PIVOT_hip_L_mesh') as Mesh;
-  thigh.geometry.computeBoundingBox();
-  const knee = thigh.localToWorld(new Vector3(0, 0, thigh.geometry.boundingBox!.min.z));
-  const sleeve = robot.group.getObjectByName('SLIDE_shins_mesh') as Mesh;
-  sleeve.geometry.computeBoundingBox();
-  const box = sleeve.geometry.boundingBox!;
-  const top = sleeve.localToWorld(new Vector3(0, box.max.y, (box.min.z + box.max.z) / 2));
-  return { y: knee.y - top.y, z: knee.z - top.z, knee };
+  const { thigh, shin } = robot.kneePoints();
+  return { y: thigh.y - shin.y, z: thigh.z - shin.z, knee: thigh };
 };
 const eye = (robot: BetaRobot) => robot.group.getObjectByName('EMPTY_eye')!.getWorldPosition(new Vector3());
 
@@ -67,11 +60,11 @@ test('R-01 bêta : le tank haut lève le cou (yeux à 34 cm), l’humanoïde se 
   robot.setPose({ left: { lift: 0, pitch: 0 }, right: { lift: 0, pitch: 0 }, chassis: { lift: 0, roll: 0, pitch: 0 } });
   robot.group.updateMatrixWorld(true);
   expect(eye(robot).y).toBeCloseTo(robotDimensions.eyeHeight + HUMANOID_LIFT, 1);
-  // greg (2026-12-15): the hull above the feet leaning back a little (~10°), the head level, the
+  // greg (2026-12-15): the hull above the feet leaning back a little (~6° since 2026-12-20), the head level, the
   // knees bent (~160°, forward of the hips) on the tops of the sleeves, the feet still on the tracks.
   const hull = robot.group.getObjectByName('CHASSIS')!;
-  expect(hull.rotation.x).toBeGreaterThan(Math.PI / 2 + 0.1);
-  expect(hull.rotation.x).toBeLessThan(Math.PI / 2 + 0.25);
+  expect(hull.rotation.x).toBeGreaterThan(Math.PI / 2 + 0.05);
+  expect(hull.rotation.x).toBeLessThan(Math.PI / 2 + 0.15);
   expect(Math.abs(eye(robot).z)).toBeLessThan(0.13);
   const gap = kneeGap(robot);
   expect(Math.abs(gap.y)).toBeLessThan(0.005);
@@ -79,7 +72,7 @@ test('R-01 bêta : le tank haut lève le cou (yeux à 34 cm), l’humanoïde se 
   const hip = robot.group.getObjectByName('PIVOT_hip_L')!.getWorldPosition(new Vector3());
   const bend = Math.atan2(hip.z - gap.knee.z, hip.y - gap.knee.y);
   expect(bend).toBeGreaterThan(0.25);
-  expect(bend).toBeLessThan(0.45);
+  expect(bend).toBeLessThan(0.5);
   const thighs = new Box3().setFromObject(robot.group.getObjectByName('PIVOT_hip_L_mesh')!);
   const shins = new Box3().setFromObject(robot.group.getObjectByName('SLIDE_shins_mesh')!);
   expect(thighs.max.y - thighs.min.y).toBeGreaterThan(thighs.max.z - thighs.min.z);
@@ -235,7 +228,7 @@ test('RIG-1 : quoi que fasse la caisse, le genou reste sur le tibia et le tibia 
   robot.dispose();
 });
 
-test('RIG-2 : la caisse recule à l’accélération, plonge au freinage, penche dans les virages, puis se pose ; les jambes suivent', async () => {
+test('RIG-2/6 : la caisse recule à l’accélération (depuis les pieds), plonge au freinage, penche dans les virages, puis se pose ; les jambes suivent', async () => {
   const { robot } = await load();
   const flat = { left: { lift: 0, pitch: 0 }, right: { lift: 0, pitch: 0 }, chassis: { lift: 0, roll: 0, pitch: 0 } };
   const hull = robot.group.getObjectByName('CHASSIS')!;
@@ -258,8 +251,20 @@ test('RIG-2 : la caisse recule à l’accélération, plonge au freinage, penche
       };
       for (let i = 0; i < 10; i++) step(0);
       const rest = hull.rotation.x;
-      let back = 0, forward = 0, roll = 0;
-      for (let i = 0; i < 5; i++) { step(6); back = Math.max(back, hull.rotation.x - rest); }
+      // RIG-6: the sway starts from the feet: the shins lean with the hull, the knees hardly bend.
+      const shins = robot.group.getObjectByName('SLIDE_shins_mesh')!.parent!;
+      const hip = robot.group.getObjectByName('PIVOT_hip_L')!;
+      const kneeAngle = () => hull.rotation.x + hip.rotation.x - shins.rotation.x;
+      const restShin = shins.rotation.x, restKnee = kneeAngle();
+      let back = 0, forward = 0, roll = 0, shinBack = 0, kneeMoved = 0;
+      for (let i = 0; i < 5; i++) {
+        step(6);
+        back = Math.max(back, hull.rotation.x - rest);
+        shinBack = Math.max(shinBack, shins.rotation.x - restShin);
+        kneeMoved = Math.max(kneeMoved, Math.abs(kneeAngle() - restKnee));
+      }
+      expect(shinBack, mode).toBeGreaterThan(back * 0.7);
+      expect(kneeMoved, mode).toBeLessThan(back * 0.3);
       for (let i = 0; i < 10; i++) step(0, 1.5);
       roll = hull.rotation.z;
       for (let i = 0; i < 5; i++) { step(-8); forward = Math.min(forward, hull.rotation.x - rest); }
@@ -391,7 +396,7 @@ test('RIG-5 : bras articulés dans la caisse, limites par mode, pas d’appel de
   robot.dispose();
 });
 
-test('RIG-5b : pour se dresser, les bras se lèvent devant, s’ouvrent, puis redescendent coudes devant', async () => {
+test('RIG-5b : pour se dresser, les bras se lèvent devant à l’horizontale, s’ouvrent, puis redescendent coudes devant', async () => {
   const { robot } = await load();
   const realNow = performance.now;
   let clock = 1000;
@@ -408,9 +413,9 @@ test('RIG-5b : pour se dresser, les bras se lèvent devant, s’ouvrent, puis re
       const pose = robot.armPose('L', {})!;
       seen.push({ plate: pose.plate, shoulder: pose.shoulder });
     }
-    // The shoulder only turns the arm while it is raised (plate at −180°, upwards).
-    for (const pose of seen) if (pose.shoulder > 1 && pose.shoulder < 179) expect(pose.plate).toBeCloseTo(-180, 0);
-    expect(Math.min(...seen.map(pose => pose.plate))).toBeCloseTo(-180, 0);
+    // The shoulder only turns the arm while it is raised forwards (plate at −90°, level).
+    for (const pose of seen) if (pose.shoulder > 1 && pose.shoulder < 179) expect(pose.plate).toBeCloseTo(-90, 0);
+    expect(Math.min(...seen.map(pose => pose.plate))).toBeCloseTo(-90, 0);
     expect(robot.armPose('L', {})).toMatchObject({ plate: 0, shoulder: 180, elbow: 50 });
   } finally {
     performance.now = realNow;

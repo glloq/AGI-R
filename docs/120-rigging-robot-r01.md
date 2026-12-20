@@ -75,14 +75,29 @@ gauche en degrés ou mètres, le droit en miroir ; nœuds posés par `tools/robo
   bas) et épaule fixe ; en humanoïde, tout est libre.
 - Repos par mode (`ARM_REST`) : replié le long de la caisse en tank ; en humanoïde, bras
   pendants, épaule tournée de 180°, coude plié de 50° devant.
-- Passage tank → humanoïde (`armsTo`, 1,6 s) : bras rentrés, levés par l'avant (plaque −180°),
-  ouverts par l'épaule, redescendus par l'avant, puis coude au repos ; l'inverse pour se
+- Passage tank → humanoïde (`armsTo`, 1,6 s) : bras rentrés, levés devant à l'horizontale (plaque −90°),
+  ouverts par l'épaule autour de son axe (alors l'axe avant-arrière, Y de Blender), redescendus, puis coude au repos ; l'inverse pour se
   recoucher. Pendant ce trajet, seules les limites des articulations comptent.
 
 Rendu : les bras restent fusionnés à la caisse (aucun appel de dessin en plus) ; `armPose`
 déplace leurs sommets sur le CPU quand la pose change (pose × repos⁻¹ de chaque pièce).
 Les limites vivent dans le code ; les extras du GLB les reprennent pour information.
 Pas fait : la prise d'objets (note 52), qui choisira `reach` ou `ram` selon la distance.
+
+## RIG-6 — genoux sur la barre, balancement depuis les pieds (fait, greg 2026-12-20 5 h 23 – 6 h 31)
+- Genou : la barre en croix du haut du tibia est l'axe du genou. Le point du tibia = milieu de la
+  barre (sommets extrêmes en X de l'étage haut) ; le point de la cuisse = centre du rond de son
+  bout (cercle ajusté sur les sommets de l'avant, `kneeRound`) ; `fitLegs` les fait coïncider (au
+  lieu du bout de la cuisse et du haut du tibia, 3,4 cm plus loin : la barre sortait de la cuisse).
+- Balancement : sur ses jambes (tank levé, humanoïde), le tangage de `SWAY` tourne caisse et
+  tibias ensemble autour des pieds (`footSway`) ; le genou ne plie presque plus.
+- Cuisses : faces à l'envers dans l'export (volume signé négatif) ; `convert.mjs` retourne toute
+  pièce fermée dans ce cas et le signale.
+- Tank levé : cuisse plus penchée (`TALL_RELAX` 0,06 → 0,15) : elle ne rentre plus dans la caisse
+  (0 sommet dedans, 12 avant) ; la caisse monte de 1,4 cm, le piston du cou garde les yeux à 34 cm.
+- Humanoïde : caisse plus droite (`HUMANOID_LEAN` 0,17 → 0,10) ; les tibias sortent de toute leur
+  course (12 cm) pour lever le robot.
+- Bras : pour se dresser, levés devant à l'horizontale (plaque −90°), puis ouverts.
 
 ## Banc d'essai
 

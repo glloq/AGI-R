@@ -166,6 +166,20 @@ if (unknown.length) throw new Error(`Pièces inconnues (${unknown.length}) : ${u
 const missing = Object.keys(PARTS).filter(name => !byName.has(name) && !byName.has(name.replace(/_l$/, '_r')));
 if (missing.length) console.warn(`Pièces de PARTS absentes de l'export : ${missing.join(', ')} (le jeu fera sans).`);
 
+/** Volume signé d'une pièce dans son propre repère : négatif si ses faces regardent vers l'intérieur. */
+function signedVolume(piece) {
+  let volume = 0;
+  for (const primitive of piece.mesh.primitives) {
+    const positions = read(primitive.attributes.POSITION);
+    const indices = primitive.indices === undefined ? positions.map((_, k) => k).slice(0, positions.length / 3) : read(primitive.indices);
+    for (let k = 0; k < indices.length; k += 3) {
+      const [a, b, c] = indices.slice(k, k + 3).map(i => positions.slice(i * 3, i * 3 + 3));
+      volume += (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6;
+    }
+  }
+  return volume;
+}
+
 // --- Repère du jeu : chenilles au sol et centrées, avant vers −Z, en mètres ----------------------
 function bounds(piece) {
   const min = [Infinity, Infinity, Infinity];
@@ -227,7 +241,11 @@ for (const piece of pieces) {
   const piecePart = partName.replace('_L', `_${side}`);
   const matrix = multiply(NORMALIZE, piece.world);
   const normals = normalMatrix(matrix);
-  const flip = det3(matrix) < 0;
+  // RIG-6 (greg 2026-12-20 : « les cuisses apparaissent transparentes ») : une pièce fermée dont
+  // le volume signé est négatif a ses faces à l'envers dans l'export ; on les retourne ici.
+  const inside = signedVolume(piece) < 0;
+  if (inside) console.warn(`Pièce « ${piece.name} » : faces à l'envers dans l'export, retournées.`);
+  const flip = (det3(matrix) < 0) !== inside;
   // Le crampon unique est répété par le moteur : il est centré sur lui-même et à plat.
   const grouser = piecePart === 'track_grouser';
   const norms = [0, 4, 8].map(k => Math.hypot(piece.world[k], piece.world[k + 1], piece.world[k + 2]));
@@ -254,7 +272,7 @@ for (const piece of pieces) {
       const p = apply(pieceMatrix, positions.slice(k, k + 3));
       if (!grouser) for (let axis = 0; axis < 3; axis++) p[axis] -= pivot.at[axis];
       target.positions.push(...p);
-      const n = apply(scaleOnly, normalData.slice(k, k + 3), 0);
+      const n = apply(scaleOnly, normalData.slice(k, k + 3), 0).map(value => (inside ? -value : value));
       const length = Math.hypot(...n) || 1;
       target.normals.push(...n.map(value => value / length));
       target.colors.push(...color);
