@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { Box3, type Mesh, Quaternion, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { BETA_ROBOT_BUDGET, BETA_ROBOT_FILE, BetaRobot, HIP_SWING } from '../src/rendering/robot-beta';
+import { BETA_ROBOT_BUDGET, BETA_ROBOT_FILE, BetaRobot } from '../src/rendering/robot-beta';
 import { robotDimensions } from '../src/runtime/robot';
 import { HEAD, HUMANOID_LIFT } from '../src/runtime/robot-body';
 
@@ -266,14 +266,18 @@ test('RIG-2/6 : la caisse recule à l’accélération (depuis les pieds), plong
       expect(shinBack, mode).toBeGreaterThan(back * 0.7);
       expect(kneeMoved, mode).toBeLessThan(back * 0.3);
       for (let i = 0; i < 10; i++) step(0, 1.5);
-      roll = hull.rotation.z;
+      roll = hull.rotation.z + robot.group.getObjectByName('BODY_ankles')!.rotation.z;
       // RIG-7: cruising, it leans where it goes: forwards, gently in the tall tank, more standing.
       const cruise = hull.rotation.x - rest;
       expect(cruise, mode).toBeLessThan(mode === 'humanoid' ? -0.05 : -0.02);
-      // RIG-7: the hips swing (±10°) against the hull's roll: the thigh stays upright in its plane.
-      const thighUp = new Vector3(1, 0, 0).applyQuaternion(hip.getWorldQuaternion(new Quaternion()));
-      expect(Math.abs(thighUp.y), mode).toBeLessThan(Math.abs(Math.sin(roll)) * 0.5 + 1e-3);
-      expect(Math.abs(hip.rotation.z), mode).toBeLessThanOrEqual(HIP_SWING + 1e-9);
+      // RIG-8: on its legs, the roll turns the body above the ankles (hull and legs together): the
+      // thigh and the shins lean alike, a foot stays on its track, the other track rises with its foot.
+      const thighSide = new Vector3(1, 0, 0).applyQuaternion(hip.getWorldQuaternion(new Quaternion()));
+      const shinSide = new Vector3(1, 0, 0).applyQuaternion(shins.getWorldQuaternion(new Quaternion()));
+      expect(thighSide.distanceTo(shinSide), mode).toBeLessThan(0.01);
+      expect(Math.abs(thighSide.y), mode).toBeGreaterThan(0.5 * Math.abs(Math.sin(roll)));
+      const tracks = ['PIVOT_track_L', 'PIVOT_track_R'].map(name => robot.group.getObjectByName(name)!.position.y);
+      expect(Math.abs(tracks[0]! - tracks[1]!), mode).toBeGreaterThan(0.005);
       for (let i = 0; i < 5; i++) { step(-8); forward = Math.min(forward, hull.rotation.x - rest); }
       expect(back, mode).toBeGreaterThan(0.04);
       expect(forward, mode).toBeLessThan(-0.04);

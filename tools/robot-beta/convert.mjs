@@ -41,6 +41,9 @@ const PIVOTS = [
   { name: 'CHASSIS', parent: 'R01', at: [0, 0.1, 0] },
   { name: 'PIVOT_hip_L', parent: 'CHASSIS', at: 'thigh_l', axis: 'x', min: -100, max: 10, side: true },
   { name: 'PIVOT_shin_L', parent: 'PIVOT_track_L', at: 'foot_l', axis: 'x', min: -20, max: 20, side: true },
+  // RIG-8 (greg 2026-12-20 7 h 24) : le pied (cube tourné, caché dans la chenille) est la base du
+  // vérin du tibia ; la cheville est en son centre, le tibia tourne autour avec lui.
+  { name: 'PIVOT_ankle_L', parent: 'PIVOT_track_L', at: { center: 'foot_l' }, axis: 'x', min: -20, max: 20, side: true },
   { name: 'SLIDE_knee_L', parent: 'PIVOT_shin_L', at: 'knees_slider_l', axis: 'y', min: 0, max: 0.12, side: true },
   { name: 'PIVOT_neck_lift', parent: 'CHASSIS', at: 'pivot_cylinder_head', axis: 'x', min: 0, max: 90 },
   { name: 'SLIDE_neck', parent: 'PIVOT_neck_lift', at: 'piston_head_pivot', axis: 'z', min: -0.1, max: 0.14 },
@@ -72,7 +75,7 @@ const PARTS = {
   // Tibia télescopique (greg, 2026-12-15) : le cube gris du pied reste en bas, le haut du tibia
   // (knees_slider) monte avec le genou ; les deux penchent ensemble autour du pied.
   knees_slider_l: ['SLIDE_knee_L', 'leg_L_shin_upper'],
-  foot_l: ['PIVOT_track_L', 'leg_L_foot'],
+  foot_l: ['PIVOT_ankle_L', 'leg_L_foot'],
   pivot_cylinder_head: ['PIVOT_neck_lift', 'neck_cylinder'],
   piston_head_pivot: ['SLIDE_neck', 'neck_piston'],
   head_yaw_pitch: ['PIVOT_head_pitch', 'head_shell'],
@@ -212,7 +215,23 @@ for (const pivot of PIVOTS) {
     const name = side ? pivot.name.replace('_L', `_${side}`) : pivot.name;
     const parent = side && pivot.parent?.includes('_L') ? pivot.parent.replace('_L', `_${side}`) : pivot.parent;
     let at = pivot.at;
-    if (at.source) {
+    if (at.center) {
+      // Le centre d'une pièce (sans ses matériaux rangés ailleurs, SPLIT), repère du jeu.
+      const piece = byName.get(side === 'R' ? at.center.replace(/_l$/, '_r') : at.center);
+      if (!piece) throw new Error(`Charnière ${name} : pièce « ${at.center} » absente de l'export.`);
+      const min = [Infinity, Infinity, Infinity];
+      const max = [-Infinity, -Infinity, -Infinity];
+      const matrix = multiply(NORMALIZE, piece.world);
+      for (const primitive of piece.mesh.primitives) {
+        if (SPLIT[at.center]?.[gltf.materials?.[primitive.material]?.name]) continue;
+        const positions = read(primitive.attributes.POSITION);
+        for (let k = 0; k < positions.length; k += 3) {
+          const p = apply(matrix, positions.slice(k, k + 3));
+          for (let axis = 0; axis < 3; axis++) { min[axis] = Math.min(min[axis], p[axis]); max[axis] = Math.max(max[axis], p[axis]); }
+        }
+      }
+      at = min.map((value, axis) => (value + max[axis]) / 2);
+    } else if (at.source) {
       // Un point du repère de l'export (côté gauche ; le droit en miroir sur X).
       const [x, y, z] = at.source;
       at = apply(NORMALIZE, [side === 'R' ? -x : x, y, z]);

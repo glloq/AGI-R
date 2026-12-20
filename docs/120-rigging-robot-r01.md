@@ -100,12 +100,23 @@ Pas fait : la prise d'objets (note 52), qui choisira `reach` ou `ram` selon la d
 - Bras : pour se dresser, levés devant à l'horizontale (plaque −90°), puis ouverts.
 
 ## RIG-7 — hanches à 3 axes, pencher vers où l'on va (fait, greg 2026-12-20 6 h 48 – 6 h 49)
-- Hanches : en plus de l'ouverture (X), ±10° sur Y et Z (`HIP_SWING`). `fitLegs` les tourne
-  contre le roulis et la torsion de la caisse : la cuisse reste dans le plan de sa jambe.
+- Hanches : la première version tournait les cuisses de ±10° sur Y et Z (`HIP_SWING`), mais les
+  deux cuisses sont un seul maillage : retirée en RIG-8, le roulis passe aux chevilles.
 - Pencher vers où l'on va (`LEAN_INTO`) : en roulant, la caisse penche en avant (tank levé
   0,025 rad par m/s, humanoïde 0,06) et dans le virage (tank levé au plus 0,06 rad, humanoïde 0,12) ;
   le compact garde l'ancien roulis vers l'extérieur. Le recul à l'accélération et la plongée au
   freinage restent, par-dessus.
+
+## RIG-8 — chevilles, tibia à 3 pièces (fait, greg 2026-12-20 6 h 21 – 6 h 31)
+- Tibia en 3 pièces, comme l'export : base du vérin (le cube gris du pied, lié à la chenille),
+  partie du milieu (glisse de moitié), tige finale avec la barre du genou (glisse en entier).
+- Le cube du pied (`foot_l`) n'est plus fixé à la chenille : nouvelle charnière `PIVOT_ankle_L/R`
+  au centre du cube (convertisseur), il penche avec le tibia ; plus de carré qui sort de la chenille.
+- Chevilles 3 axes : groupe `BODY_ankles` (ordre YZX) qui porte caisse et tibias. En tank levé et
+  humanoïde, le roulis et la torsion de la caisse passent à ce groupe : tout le robot tourne autour
+  des chevilles, les cuisses restent alignées avec les tibias (genou toujours sur la barre) ; la
+  chenille du côté haut se lève d'autant (`trackBase`).
+- Mesure (banc d'essai, virages tank levé et humanoïde) : écart barre-centre du genou 0 mm en 3D.
 
 ## Banc d'essai
 

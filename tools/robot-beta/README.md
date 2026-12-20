@@ -19,6 +19,7 @@ le modèle au chargement.
 | --- | --- |
 | Genou | bout avant de la cuisse (`thigh_l`, boîte de son maillage) |
 | Pied, pivot du tibia | bas du cube gris du pied (`foot_l`, matériau `Material.001`) |
+| Cheville (`PIVOT_ankle_L/R`, RIG-8) | centre du cube du pied (`foot_l`) ; le cube = base du vérin, il penche avec le tibia |
 | Haut du tibia | haut de `knees_slider_l` |
 | Course du tibia | `agirMax` de `SLIDE_knee_L` (12 cm par défaut) |
 | Hanches | origine de `thigh_l` |

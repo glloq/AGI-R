@@ -1,5 +1,5 @@
 import { sliceGap } from '../loading/browser';
-import { Box3, BufferGeometry, CanvasTexture, Euler, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, SRGBColorSpace, Vector3, type Object3D, type Vector3Tuple } from 'three';
+import { Box3, BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, SRGBColorSpace, Vector3, type Object3D, type Vector3Tuple } from 'three';
 import { createOverheatLed, disposeLed, placeOnBack } from './overheat-led';
 import type { RobotModeId } from '../content/robot-modes';
 import { robotDimensions } from '../runtime/robot';
@@ -71,8 +71,6 @@ const ease = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const HUMANOID_LEAN = 0.1;
 /** …and the knees stay bent, about 160° between thigh and shin (rad off straight). */
 const KNEE_BEND = 0.35;
-/** The hips' swing on their two other axes (greg 2026-12-20: ±10°), rad. */
-export const HIP_SWING = 10 * Math.PI / 180;
 /** Steps of the stand-up table: the legs' joints measured along the change of mode. */
 const STAND_STEPS = 12;
 /** Humanoid shins lean forward about the feet (greg, 2026-12-15: 10-15°), rad (−: top forward). */
@@ -226,6 +224,39 @@ export class BetaRobot implements RobotRig {
   /** The hull's mesh (arms included), as merged here. */
   private hullMesh: Mesh | undefined;
   /**
+   * RIG-8: on its legs, the hull's roll and twist turn the body above the ankles instead (hull and
+   * legs together); the legs are then solved in that body's frame. Called before each solve: what
+   * the hull gained since (mood, crouch) moves down too.
+   */
+  private ankles() {
+    const legs = Math.max(0, Math.min(1, Math.max(this.pose.stand, this.pose.relax)));
+    const hull = this.chassis.rotation;
+    if (legs > 0 && (hull.y || hull.z)) {
+      this.body.rotation.y += hull.y * legs;
+      this.body.rotation.z += hull.z * legs;
+      hull.y *= 1 - legs;
+      hull.z *= 1 - legs;
+    }
+    const turn = this.body.rotation;
+    if (!turn.y && !turn.z) return;
+    // About the ankles: the body is placed so that their middle stays where it was...
+    const ankle = this.shins.position;
+    this.bodyTurn.setFromEuler(turn);
+    this.at.copy(ankle).applyQuaternion(this.bodyTurn);
+    this.body.position.set(ankle.x - this.at.x, ankle.y - this.at.y, ankle.z - this.at.z);
+    // ...then raised so that the lower foot stays on its track; the other track rises with its foot.
+    const half = Math.abs(this.rest.get(this.tracks[0]!)!.x - this.rest.get(this.tracks[1]!)!.x) / 2;
+    const rise = half * Math.sin(turn.z);
+    this.body.position.y += Math.abs(rise);
+    const sides = this.rest.get(this.tracks[0]!)!.x < 0 ? [-1, 1] : [1, -1];
+    for (const [index, track] of this.tracks.entries()) {
+      const up = sides[index]! * rise;
+      track.position.y = (this.trackBase[index] ?? this.rest.get(track)!.y) + Math.abs(rise) + up;
+      // The twist turns the feet on the tracks (the ankles): the tracks stay under the robot.
+    }
+  }
+
+  /**
    * RIG-6: the centre of the round knee end of a thigh (its frame): a circle fitted (least
    * squares) through the vertices of its front end, in the leg's plane (Y, Z).
    */
@@ -257,7 +288,9 @@ export class BetaRobot implements RobotRig {
   kneePoints() {
     this.group.updateMatrixWorld(true);
     const thigh = this.hips[0] ? this.hips[0].localToWorld(this.knee.clone()) : new Vector3();
-    const shin = this.shins.localToWorld(this.upperTop.clone().setY(this.upperTop.y + this.slideNow));
+    // The bar crosses both legs: its point at the thigh's side.
+    const side = this.shins.worldToLocal(thigh.clone()).x;
+    const shin = this.shins.localToWorld(this.upperTop.clone().setY(this.upperTop.y + this.slideNow).setX(side));
     return { thigh, shin };
   }
 
@@ -276,9 +309,14 @@ export class BetaRobot implements RobotRig {
   private trainee_ = false;
   /** Where the straitjacket's bytes come from (set by `loadBetaRobot`; tests give the file). */
   vestBytes: (() => Promise<ArrayBuffer | undefined>) | undefined;
-  private readonly hipTurn = new Quaternion();
-  private readonly hipEuler = new Euler();
-  private readonly axisX = new Vector3(1, 0, 0);
+  /**
+   * RIG-8 (greg 2026-12-20 6 h 48 – 7 h 21): above the ankles (where the feet meet the tracks),
+   * hull and legs roll and twist together, three axes at each end of the legs: the knees never
+   * leave the shins. The tracks follow the feet (the one a roll lifts rises with it).
+   */
+  private readonly body = new Group();
+  private readonly bodyTurn = new Quaternion();
+  private readonly trackBase: number[] = [];
   /** The hull's sway taken from the feet (rad, RIG-6): the shins lean with it. */
   private footSway = 0;
   /** The knee in the thigh's frame (the shin's cross bar, RIG-6), for `fitLegs`. */
@@ -294,6 +332,8 @@ export class BetaRobot implements RobotRig {
   };
   private readonly motion = { speed: 0, turn: 0, accel: 0, last: 0, swaying: false };
   private lowerBase = new Float32Array(0);
+  /** Vertices of the feet at the start of the shins' mesh (RIG-8): they lean, never slide. */
+  private footCount = 0;
   private readonly upperTop = new Vector3();
   private slideNow = NaN;
   private suspension: SuspensionPose | undefined;
@@ -333,6 +373,8 @@ export class BetaRobot implements RobotRig {
     const max = Number(knees[0]!.userData.agirMax);
     this.stroke = max > 0 && max < 0.5 ? max : SHIN_STROKE;
     const shinPivots = ['L', 'R'].map(side => scene.getObjectByName(`PIVOT_shin_${side}`)).filter((node): node is Object3D => !!node);
+    // RIG-8: the feet (base of the shins' rams, the turned cube in the track): they lean with the shins.
+    const ankles = ['L', 'R'].map(side => scene.getObjectByName(`PIVOT_ankle_${side}`)).filter((node): node is Object3D => !!node);
     this.shins.name = 'SLIDE_shins';
     this.root.add(this.shins);
     // The head turns about a frame kept level: inserted between the piston and the yaw hinge.
@@ -355,7 +397,7 @@ export class BetaRobot implements RobotRig {
     // for both shins, one for the grousers of both tracks. Ten draw calls, as many as the low-poly
     // robot (Complexe is near its « PC modeste » budget).
     const moving = new Set<Object3D>([this.root, this.chassis, ...this.tracks, this.neck, this.piston, this.pitch, this.hips[0]!, this.shins]);
-    const ownerOf = (node: Object3D) => (node === this.hips[1] ? this.hips[0]! : knees.includes(node) || shinPivots.includes(node) ? this.shins : node);
+    const ownerOf = (node: Object3D) => (node === this.hips[1] ? this.hips[0]! : knees.includes(node) || shinPivots.includes(node) || ankles.includes(node) ? this.shins : node);
     const meshes: Mesh[] = [];
     scene.traverse(child => { if (child instanceof Mesh) meshes.push(child); });
     scene.updateMatrixWorld(true);
@@ -378,8 +420,10 @@ export class BetaRobot implements RobotRig {
       const isGlow = !geometry.getAttribute('color');
       geometry.applyMatrix4(new Matrix4().copy(owner.matrixWorld).invert().multiply(mesh.matrixWorld));
       let upper = false;
+      let foot = false;
       for (let node: Object3D | null = mesh.parent; node && node !== owner; node = node.parent) {
         if (knees.includes(node)) upper = true;
+        if (ankles.includes(node)) foot = true;
         // The arms and their fingers (merged with the hull): last in its mesh, so a trainee drops them.
         if (owner === this.chassis && !isGlow && ARM_NODE.test(node.name)) upper = true;
       }
@@ -388,12 +432,21 @@ export class BetaRobot implements RobotRig {
         while (joint !== owner && !(/^(PIVOT_|SLIDE_)/.test(joint.name) && ARM_NODE.test(joint.name))) joint = joint.parent!;
         armSegments.push(joint);
       }
-      const key = `${owner.name}|${isGlow}|${upper}`;
+      const key = `${owner.name}|${isGlow}|${upper}${foot ? '|foot' : ''}`;
       const bin = bins.get(key) ?? { owner, glow: isGlow, geometries: [], name: isGlow ? `${owner.name}_glow` : `${owner.name}_mesh` };
       bin.geometries.push(toFloat(geometry));
       bins.set(key, bin);
     }
-    // The shins: the upper parts after the lower ones, in one mesh (their vertices slide).
+    // The shins: the feet first (they do not slide), the lower parts, then the upper ones, in one
+    // mesh (their vertices slide).
+    const feet = bins.get('SLIDE_shins|false|false|foot');
+    if (feet) {
+      bins.delete('SLIDE_shins|false|false|foot');
+      const sleeves = bins.get('SLIDE_shins|false|false');
+      this.footCount = feet.geometries.reduce((sum, geometry) => sum + geometry.getAttribute('position').count, 0);
+      if (sleeves) sleeves.geometries.unshift(...feet.geometries);
+      else bins.set('SLIDE_shins|false|false', feet);
+    }
     const lower = bins.get('SLIDE_shins|false|false');
     const upperBin = bins.get('SLIDE_shins|false|true');
     if (lower && upperBin) {
@@ -447,7 +500,8 @@ export class BetaRobot implements RobotRig {
       eyes.position.copy(middle);
     }
     this.eyes = eyes;
-    // The shins lean about the bottom of the feet' cubes: the group sits there.
+    // The shins lean about the ankles (RIG-8: the centre of the feet's turned cubes, in the
+    // tracks); without them, about the bottom of the shins' cubes. The group sits there.
     const shinMesh = this.shins.getObjectByName('SLIDE_shins_mesh') as Mesh | undefined;
     if (shinMesh) {
       const position = shinMesh.geometry.getAttribute('position');
@@ -455,11 +509,15 @@ export class BetaRobot implements RobotRig {
       const point = new Vector3();
       for (let i = 0; i < (this.upperStart || position.count); i++) box.expandByPoint(point.fromBufferAttribute(position, i));
       const pivot = new Vector3(0, box.min.y, (box.min.z + box.max.z) / 2);
+      if (ankles[0]) {
+        const at = this.shins.worldToLocal(ankles[0].getWorldPosition(new Vector3()));
+        pivot.set(0, at.y, at.z);
+      }
       shinMesh.geometry.translate(-pivot.x, -pivot.y, -pivot.z);
       this.shins.position.copy(pivot);
       const top = new Box3();
-      this.lowerBase = new Float32Array(this.upperStart);
-      for (let i = 0; i < this.upperStart; i++) this.lowerBase[i] = position.getY(i);
+      this.lowerBase = new Float32Array(Math.max(0, this.upperStart - this.footCount));
+      for (let i = 0; i < this.lowerBase.length; i++) this.lowerBase[i] = position.getY(this.footCount + i);
       this.upperBase = new Float32Array(position.count - this.upperStart);
       for (let i = this.upperStart; i < position.count; i++) {
         this.upperBase[i - this.upperStart] = position.getY(i);
@@ -516,6 +574,10 @@ export class BetaRobot implements RobotRig {
     }
     this.triangles = Math.round(triangles);
     for (const node of [this.chassis, ...this.tracks, this.piston, this.shins]) this.rest.set(node, node.position.clone());
+    this.body.name = 'BODY_ankles';
+    this.body.rotation.order = 'YZX';
+    this.root.add(this.body);
+    this.body.add(this.chassis, this.shins);
     this.placeGrousers();
 
     // Calibration: in the tall tank (neck upright), how far the piston slides for eyes at 34 cm.
@@ -733,9 +795,12 @@ export class BetaRobot implements RobotRig {
     this.suspension = pose;
     const sides = [pose.left, pose.right];
     for (const [index, track] of this.tracks.entries()) {
-      track.position.y = this.rest.get(track)!.y + sides[index]!.lift;
+      track.position.y = this.trackBase[index] = this.rest.get(track)!.y + sides[index]!.lift;
+      track.position.z = this.rest.get(track)!.z;
       track.rotation.x = sides[index]!.pitch;
     }
+    this.body.position.set(0, 0, 0);
+    this.body.rotation.set(0, 0, 0);
     const rest = this.rest.get(this.chassis)!;
     // Standing, the hull rides on the shins: the suspension's sway fades, its bounce slides them.
     const up = this.pose.stand;
@@ -772,6 +837,7 @@ export class BetaRobot implements RobotRig {
    */
   private fitLegs(asked = this.pose.lean, slideWant = this.pose.shin) {
     if (!this.upperBase.length) return;
+    this.ankles();
     // The sway from the feet (RIG-6) leans the shins with the hull.
     const want = asked + this.footSway;
     const hip = this.hips[0]!;
@@ -836,13 +902,7 @@ export class BetaRobot implements RobotRig {
       tk = kz - hz;
     }
     const angle = Math.atan2(tk, ty) - Math.atan2(this.knee.z, this.knee.y) - a;
-    // RIG-7 (greg 2026-12-20 6 h 48): the hips turn on three axes. Besides opening the legs
-    // (X), they swing them ±10° on the other two, so that when the hull rolls or twists over its
-    // legs (inertia, turning), the thighs stay in the legs' plane, their knees over the shins.
-    this.turn.copy(this.chassis.quaternion).invert().multiply(this.hipTurn.setFromAxisAngle(this.axisX, a + angle));
-    this.hipEuler.setFromQuaternion(this.turn, 'XYZ');
-    const swing = (value: number) => Math.max(-HIP_SWING, Math.min(HIP_SWING, value));
-    for (const each of this.hips) each.rotation.set(this.hipEuler.x, swing(this.hipEuler.y), swing(this.hipEuler.z));
+    for (const each of this.hips) each.rotation.x = angle;
     this.shinsAt(slide, lean);
   }
 
@@ -855,7 +915,7 @@ export class BetaRobot implements RobotRig {
     if (!mesh || !this.upperBase.length) return;
     const position = mesh.geometry.getAttribute('position');
     // Three stages: the foot stays, the middle (telescopic) part rises half way, the knee part all the way.
-    for (let i = 0; i < this.lowerBase.length; i++) position.setY(i, this.lowerBase[i]! + slide / 2);
+    for (let i = 0; i < this.lowerBase.length; i++) position.setY(this.footCount + i, this.lowerBase[i]! + slide / 2);
     for (let i = 0; i < this.upperBase.length; i++) position.setY(this.upperStart + i, this.upperBase[i]! + slide);
     position.needsUpdate = true;
     mesh.geometry.computeBoundingBox();
