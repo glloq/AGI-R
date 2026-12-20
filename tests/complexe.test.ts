@@ -140,7 +140,7 @@ describe('Complexe, carte légère (CX-1)', () => {
     const room = direct();
     const plan = floorPlanSchema.parse(complexePlan());
     expect(storeyFall(plan, plan.portals.find(portal => portal.id === 'chute-sombre')!)).toBeDefined();
-    expect(plan.ducts.find(duct => duct.id === 'conduit-chute')!.levels).toEqual([0, 0.4, 0.4]);
+    expect(plan.ducts.find(duct => duct.id === 'conduit-chute')).toMatchObject({ levels: [0, 0.4, 0.4], incline: true });
     const fall = new World(room);
     fall.placeRobot(5, 6.3, 0);
     fall.player[1] = up;

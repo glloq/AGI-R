@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampLevel, joinPoints, ductHandles, ductMiddles, ductOutline, HANDLE_LIFT, movedPoints, snapTo, squareCorner } from '../src/content/duct-edit';
+import { clampLevel, joinPoints, ductHandles, ductMiddles, ductOutline, HANDLE_LIFT, movedGroup, movedPoints, snapTo, squareCorner } from '../src/content/duct-edit';
 import { DUCT, junctionAt } from '../src/content/floor-plan-ducts';
 import { extendDuct, interpretDuct, moveDuctPoint } from '../src/content/floor-plan-ops';
 import { floorPlanSchema } from '../src/content/room';
@@ -115,5 +115,21 @@ describe('conduit retiré (lot CD-6)', () => {
     expect(after.portals.some(portal => portal.from === target.id || portal.to === target.id)).toBe(false);
     expect(after.ducts.some(item => item.openings?.some(opening => opening.to === target.id))).toBe(false);
     expect(floorPlanSchema.safeParse(after).success).toBe(true);
+  });
+});
+
+describe('points déplacés ensemble (CONDUITS-6)', () => {
+  const points: [number, number][] = [[0, 0], [2, 0], [2, 2], [4, 2]];
+  const levels = [0, 0, 0.4, 0.4];
+  it('le long de Y : seules les hauteurs des points pris changent', () => {
+    expect(movedGroup(points, levels, [1, 2], 'y', 0.2)).toEqual({ points, levels: [0, 0.2, 0.6, 0.4] });
+  });
+  it('le long de X : le côté pris bouge, ses voisins suivent en travers, chaque côté reste droit', () => {
+    const { points: moved } = movedGroup(points, levels, [1, 2], 'x', 0.5);
+    expect(moved).toEqual([[0, 0], [2.5, 0], [2.5, 2], [4, 2]]);
+  });
+  it('le long de Z : un point pris tire ses voisins pour garder les angles droits', () => {
+    const { points: moved } = movedGroup(points, levels, [2], 'z', 1);
+    expect(moved).toEqual([[0, 0], [2, 0], [2, 3], [4, 3]]);
   });
 });

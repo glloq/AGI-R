@@ -54,3 +54,52 @@ L'ascenseur à boutons sur plusieurs étages est traité dans un autre fil.
 
 - Conduit en pente dans Complexe quand un matériau existant le permet.
 - Vrai puits vertical (échelle, plateforme) : voir le fil ascenseur.
+
+## 5. CONDUITS-5b (2026-12-20) : Complexe et pied de pente
+
+- Le conduit de l'étage de ZIA dans Complexe (`conduit-chute`) monte ses 40 cm en pente continue.
+- Pied de pente : un robot est une boîte ; son avant monte alors que son arrière est encore sous le toit
+  plat. Dans un conduit de 34 cm, R-01 replié (28 cm) restait coincé. Le toit est relevé de
+  `pente × 40 cm` sur les 40 cm avant le bas de la pente (`SLOPE_LEAD`).
+- Le toit en pente (non solide) projette son ombre comme le reste de la coque : il est dessiné dans le
+  même lot fusionné, aucun objet de plus (Complexe reste à 100 % de « PC modeste »).
+
+## 6. Suite demandée par greg (2026-12-20, 8 h)
+
+Lots prévus, dans cet ordre :
+
+1. **CONDUITS-6, poser et déplacer** : hauteur de départ choisie avant de tracer ; sélection de
+   plusieurs points (Maj + clic, ou un côté entier) ; poignée 3 axes visible par défaut sur la
+   sélection (X, Y, Z), pour déplacer un conduit entier ou une partie.
+2. **CONDUITS-7, transitions douces** : entre deux pentes différentes, une suite de facettes (pas
+   d'arête brutale pour le joueur ni la caméra) ; plusieurs pentes sur un même côté.
+3. **CONDUITS-8, grilles** : grille de vue/lumière (déjà posée d'un clic) et grille piège qui cède quand
+   R-01 roule dessus (chute ou déconnexion).
+4. **CONDUITS-9, tapis** : conduit à tapis roulant (montée, descente ou plat), succession
+   d'accélérations ; virages relevés vers l'intérieur.
+5. **CONDUITS-10, culs-de-sac** : fermé (existe), à ventilateur (bout fermé + ventilateur), pente trop
+   raide où R-01 glisse et repart en arrière.
+6. Tailles : largeur et hauteur intérieures au choix (hauteur déjà réglable de 23 cm à 1,5 m).
+
+## 7. CONDUITS-6 (2026-12-20) : poser et déplacer
+
+- **Départ à** (outil Conduits, avant de tracer) : hauteur du premier point, du sol à 2 m ; Page↑ Page↓
+  pendant le tracé règlent toujours le point suivant.
+- Les nouveaux conduits n'ont **pas de rampe d'accès** à leurs bouches (`rampless: [true, true]`) :
+  avant, un conduit posé en hauteur était refusé faute de place pour sa rampe. La case « Rampe d'accès
+  dans la pièce » de la fiche d'un bout la remet.
+- **Poignée 3 axes** (celle de l'outil Déplacer de la vue) visible dès qu'un conduit est choisi : sur sa
+  poignée centrale elle déplace tout le conduit (X, Z au pas de la grille, Y par 5 cm) ; sur des points
+  pris elle ne déplace qu'eux. Elle remplace la flèche verte de CONDUITS-5.
+- **Maj + clic** sur un point : pris avec les autres (boules orange) ; Échap les lâche. Les voisins non
+  pris suivent en travers pour que chaque côté reste selon X ou Z (`movedGroup`, duct-edit.ts).
+- Schéma : `ducts[].elevation` accepte jusqu'à 2 m comme ses points (un conduit monté d'un bloc
+  au-delà de 1 m était refusé par le schéma) ; assouplissement, sans migration.
+
+## 8. CONDUITS-7 (2026-12-20) : pentes qui s'enchaînent
+
+- Deux côtés en ligne droite qui montent ou descendent tous les deux se rejoignent au point, sans palier
+  plat entre eux : une pente douce passe directement à une plus raide (un seul pli). Un palier reste
+  aux bouches, aux coudes et à côté d'un côté plat.
+- Le contrôle « côté trop court » ne compte plus de palier pour une pente continue.
+- Piste suivante : une facette intermédiaire (pente moyenne) au pli quand l'écart de pente est grand.

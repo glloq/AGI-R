@@ -983,10 +983,10 @@ export const floorPlanSchema = z.strictObject({
      */
     belt: z.optional(num(-3, 3)),
     /**
-     * Height of its inside floor above the room's (v66, PL-10b-2), on a slab, with a ramp (up to
+     * Height of its inside floor above the room's (v66, PL-10b-2; up to 2 m like its points, CONDUITS-6), on a slab, with a ramp (up to
      * 30 cm) or stairs at each mouth; absent, on the floor.
      */
-    elevation: z.optional(num(0.05, 1)),
+    elevation: z.optional(num(0.05, 2)),
     /**
      * Height of its inside floor at each of its points (v70, PL-14a), from 0 to 2 m: between two
      * points of different heights it climbs, by a ramp (up to 30 cm) or stairs in the middle of
