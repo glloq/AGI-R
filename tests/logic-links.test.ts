@@ -48,4 +48,11 @@ describe('renvois du graphe d’Orchestrer vers les onglets', () => {
     expect([...voices]).toEqual(expect.arrayContaining(['zia', 'gris', 'roux']));
     for (const node of graph.nodes.filter(item => item.system === 'object')) expect(nodeVoices(room, node)).toEqual([]);
   });
+
+  it('Complexe : la sortie de boîte joue son animation, la réaction renvoie vers Animer', () => {
+    const room = complexeRoom();
+    const graph = logicGraph(room);
+    const animer = graph.nodes.filter(node => node.system === 'reaction' && nodeJumps(room, node).some(jump => jump.tab === 'animer' && jump.clip));
+    expect(animer.length).toBeGreaterThan(0);
+  });
 });

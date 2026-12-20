@@ -66,6 +66,12 @@ export function nodeJumps(room: LinkRoom, node: Pick<LogicGraphNode, 'system' | 
     const reaction = room.reactions?.find(item => item.id === open.id);
     if (reaction) walk(reaction.do, step => {
       if (step.do === 'animate' || step.do === 'motion') add({ tab: 'animer', title: 'Le mouvement dans Animer', entity: step.entity });
+      else if (step.do === 'play' || step.do === 'wait-clip') add({ tab: 'animer', title: 'L’animation jouée, dans Animer', clip: step.clip });
+      else if (step.do === 'set' || step.do === 'pulse' || step.do === 'toggle') {
+        // A controller of an animation, commanded: that animation.
+        const target = room.entities.find(item => item.id === step.entity)?.mechanism;
+        if (target?.type === 'animation') add({ tab: 'animer', title: 'L’animation commandée, dans Animer', clip: target.clip });
+      }
       else if (step.do === 'sound') add({ tab: 'sons', title: 'Le son joué, dans Sons' });
       else if (step.do === 'dialogue') add({ tab: 'zia', title: 'Le dialogue lancé, dans ZIA', dialogue: step.dialogue });
       else if (step.do === 'zia' || step.do === 'terminal' || step.do === 'zia-network') add({ tab: 'zia', title: 'Ce que disent les IA, dans ZIA' });
