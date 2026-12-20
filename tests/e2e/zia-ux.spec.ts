@@ -215,3 +215,15 @@ test('ZUX-10 : les répliques types dans la voix de l’IA choisie, et les dialo
   await expect(fiche.locator('[data-zia-cast-lines]')).toContainText('ZIA');
   await expect(fiche).toContainText('Dialogue « Oui de Bleu » › oui');
 });
+
+test('ZUX-12 : la liste signale un dialogue que rien ne lance', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const { readFileSync } = await import('node:fs');
+  const fixture = JSON.parse(readFileSync('tests/e2e/fixtures/veilleuse.json', 'utf8'));
+  const dialogue = (id: string) => ({ id, label: id, nodes: [{ kind: 'start', id: 'depart', next: 'fin' }, { kind: 'end', id: 'fin' }] });
+  const reactions = [...(fixture.reactions ?? []), { id: 'lance-a', label: 'Lance A', when: [{ on: 'level-starts' }], do: [{ do: 'dialogue', dialogue: 'lance' }] }];
+  await openTestRoom(page, { ...fixture, title: 'Pas lancé', dialogues: [dialogue('lance'), dialogue('oublie')], reactions }, { atelier: 'terminaux' });
+  await page.locator('[data-term-tab="ia-dialogues"]').click();
+  await expect(page.locator('[data-dlg-idle="oublie"]')).toBeVisible();
+  await expect(page.locator('[data-dlg-idle="lance"]')).toHaveCount(0);
+});
