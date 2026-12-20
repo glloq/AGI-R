@@ -219,7 +219,7 @@
 .term-preview-fold .term-preview-head h3 { display: none; }
 
 /* Atelier ZIA (lot ZA-1, docs/85): her exchanges, read as conversations. */
-.zia-group { margin: 6px 4px 0; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: #8aa3b0; }
+.zia-group { margin: 6px 4px 0; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--cast-ink, #8aa3b0); }
 .zia-library { display: grid; gap: 6px; }
 .zia-exchange-add { display: grid; gap: 4px; padding: 4px; border-radius: 6px; background: #142532; }
 .zia-exchange-add button { background: var(--accent); color: #0b141a; border: 0; border-radius: 5px; padding: 5px 8px; font-weight: 600; }
@@ -480,3 +480,4 @@
 .zia-old-models > summary { cursor: pointer; color: #9fb6c0; margin: 6px 0; }
 /* ZUX-3: the rarely used settings of a message, folded. */
 .dlg-more > summary { cursor: pointer; color: #9fb6c0; margin: 6px 0; }
+.zia-own { margin: 2px 4px 6px; font-size: 11px; }

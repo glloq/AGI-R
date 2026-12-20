@@ -75,3 +75,22 @@ test('ZUX-2 : la liste suit l’IA choisie, ouvrir un dialogue la choisit, les m
   await expect(graph.locator('[data-dlg-node="indice"]')).toHaveAttribute('data-dlg-who', 'gris');
   await expect(list).toHaveAttribute('data-dlg-list', 'gris');
 });
+
+test('ZUX-5 : les outils propres à ZIA ne se montrent que quand ZIA est choisie', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const { readFileSync } = await import('node:fs');
+  const fixture = JSON.parse(readFileSync('tests/e2e/fixtures/veilleuse.json', 'utf8'));
+  await openTestRoom(page, { ...fixture, title: 'Outils par IA' }, { atelier: 'terminaux' });
+  await page.locator('[data-term-tab="keywords"]').click();
+  await expect(page.locator('[data-term-panel]')).toHaveAttribute('data-term-view', 'keywords');
+  await expect(page.locator('[data-zia-own]')).toBeHidden();
+  // Bleu chosen: her dialogues; ZIA's own sections step aside, the page goes back to the dialogues.
+  await page.locator('[data-cast-who="bleu"]').click();
+  await expect(page.locator('[data-term-tab="keywords"]')).toBeHidden();
+  await expect(page.locator('[data-term-tab="moods"]')).toBeHidden();
+  await expect(page.locator('[data-term-panel]')).toHaveAttribute('data-term-view', 'ia-dialogues');
+  await expect(page.locator('[data-zia-own]')).toBeVisible();
+  await expect(page.locator('[data-zia-group]')).toHaveText('Bleu');
+  await page.locator('[data-cast-who="zia"]').click();
+  await expect(page.locator('[data-term-tab="keywords"]')).toBeVisible();
+});

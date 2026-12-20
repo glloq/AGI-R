@@ -66,3 +66,10 @@ tous lancés par Orchestrer. Quand Rouge se fâche (après avoir recadré Roux, 
 Bleu pose une question au téléphone ; ses deux réponses rejoignent la même suite. « Oui » → Gris
 demande d'écrire où est la caisse (« rouge » → Roux remercie) ; « Non » → Rouge grogne par le
 haut-parleur. Le graphe de Bleu n'a pas de places : il s'ouvre rangé par profondeur.
+
+## ZUX-5 — Les outils de l'IA choisie
+
+- Le titre du groupe de sections prend le nom et la couleur de l'IA choisie en haut.
+- « Échanges », « Quand le joueur écrit » et « Humeurs et affection » sont propres à ZIA (décisions
+  901-902) : ils ne se montrent que quand ZIA est choisie ; sinon une ligne le dit et la page revient
+  aux dialogues. Dialogues, Modèles et Répliques types restent pour toutes.
