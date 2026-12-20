@@ -115,3 +115,15 @@ Les volets repliés « Écrans et qui ils montrent » et « Voix de <IA> » quit
 de gauche : ils passent sous la liste des dialogues (`[data-cast-extras]`), au-dessus des Lieux de
 ZIA. Ouvrir la voix (une dizaine de curseurs) ne repousse plus les sections et la liste hors de
 l'écran ; en haut restent les visages et la ligne de l'IA choisie.
+
+## ZUX-12 — Dialogues que rien ne lance
+
+Dans la liste de gauche, un dialogue qu'aucune réaction d'Orchestrer ne lance porte la marque
+« pas lancé » (infobulle : ajouter l'action « Lancer le dialogue » dans Orchestrer). Avant, il
+fallait l'ouvrir pour le lire dans « Lancé par ».
+
+## Suite possible
+
+- Recherche de nœud (« Aller à… ») dans les grands graphes.
+- Sélection de plusieurs nœuds (déplacer ou copier une branche entière).
+- Retirer la section « Échanges » quand plus aucun niveau publié n'en a (choix DG-4).

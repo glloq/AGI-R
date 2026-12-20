@@ -192,6 +192,12 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
     dot.style.background = colour;
     entry.prepend(dot);
     if (item.id === state.current) entry.setAttribute('aria-current', 'true');
+    // ZUX-12 (docs/126): a dialogue nothing launches says so in the list (Orchestrer, « Lancer le dialogue »).
+    if (!dialogueStarters(room, item.id).length) {
+      const idle = h('span', { className: 'dlg-idle', textContent: 'pas lancé', title: 'Aucune réaction ne le lance : dans Orchestrer, ajoutez l’action « Lancer le dialogue »' });
+      idle.dataset.dlgIdle = item.id;
+      entry.append(idle);
+    }
     list.append(h('li', {}, entry));
   }
   const others = all.length - all.filter(item => ownerOf(item) === chosenWho).length;
