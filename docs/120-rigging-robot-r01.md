@@ -52,32 +52,37 @@ de l'actuel. Le poids du jeu ne monte pas : le rig vit dans `src/rendering/robot
 - Course du tibia lue sur le modèle (`agirMax` de `SLIDE_knee_L`) ; procédure du nouvel export
   dans `tools/robot-beta/README.md`.
 
-## RIG-5 — bras (fait, greg 2026-12-20 2 h 46 et 2 h 50)
+## RIG-5 / RIG-5b — bras (fait ; corrigé d'après les GIF de greg, 2026-12-20 5 h 03)
 Chaîne par côté, depuis la caisse (`ARM_JOINTS` en tête de `robot-beta.ts`, valeurs du bras
-gauche en degrés ou mètres, le droit en miroir) :
+gauche en degrés ou mètres, le droit en miroir ; nœuds posés par `tools/robot-beta/convert.mjs`) :
 
-| Articulation | Nœud de l'export | Course |
-|---|---|---|
-| `plate` (plaque ronde, axe à 90° du flanc) | `PIVOT_shoulder_{S}_yaw` | ±190° |
-| `shoulder` (ouvre le bras vers l'avant) | `PIVOT_shoulder_{S}_pitch` | 0 → 180° |
-| `reach` (vérin d'épaule : la tige pousse le coude) | `PIVOT_elbow_{S}` (glisse) | 0 → 6 cm |
-| `elbow` | `PIVOT_elbow_{S}` | −90 → 90° |
-| `ram` (avant-bras sur son vérin) | `SLIDE_ram_{S}` | 0 → 6 cm |
-| `wrist` | `PIVOT_wrist_{S}` | ±180° |
-| `fingerA1` / `fingerA2` | `PIVOT_finger_{S}_A1/A2` | 0 → 180° / 0 → 90° |
-| `fingerB1` / `fingerB2` | `PIVOT_finger_{S}_B1/B2` | −180 → 0° / −90 → 0° |
+| Articulation | Nœud | Axe au repos | Course |
+|---|---|---|---|
+| `plate` (plaque ronde) | `PIVOT_shoulder_{S}_yaw` (origine de la plaque) | X | ±190° |
+| `shoulder` (tourne le bras sur son long axe) | `PIVOT_shoulder_{S}_pitch` (origine de `arm_upper`) | Z (vertical bras levé) | 0 → 180° |
+| `reach` (tige du vérin d'épaule + demi-cylindre du haut) | `SLIDE_reach_{S}` | Z | 0 → 6 cm |
+| `elbow` | `PIVOT_elbow_{S}` (milieu des deux demi-cylindres) | X | 0 → 90° (depuis replié) |
+| `ram` (avant-bras sur son vérin) | `SLIDE_ram_{S}` | Z | 0 → 6 cm |
+| `wrist` | `PIVOT_wrist_{S}` | Z | ±180° |
+| `fingerA1` / `fingerA2` | `PIVOT_finger_{S}_A1/A2` | X | 0 → 180° / 0 → 90° |
+| `fingerB1` / `fingerB2` | `PIVOT_finger_{S}_B1/B2` | X | 0 → 180° / 0 → 90° |
 
-Limites par mode (`MODE_ARMS`) : en compact et tank levé, plaque de 0 à −120° (bras vers le bas
-seulement) et coude de 0 à 90° ; en humanoïde, plaque ±190° (380°) et coude de −90 à 0° : le coude
-plie devant comme un bras humain. Au changement de mode la pose est ramenée dans les nouvelles
-limites. Les deux vérins (`reach`, `ram`) sont libres : le choix selon la distance de l'objet
-viendra avec la prise d'objets (note 52, pas faite).
+- Doigts : au repos ils pendent, à leur ouverture max ; ils se lèvent vers l'avant. Aucun vérin ne
+  sort tant qu'ils pendent : `armPose` les lève d'abord à 90° (`FINGERS_UP`).
+- Vérin d'épaule : la tige (pièce `pivot_elbow` de l'export, avec le demi-cylindre du haut)
+  coulisse dans le bras, sans déformation (la première version étirait des sommets).
+- Limites par mode (`MODE_ARMS`) : en compact et tank levé, plaque de 0 à −120° (bras vers le
+  bas) et épaule fixe ; en humanoïde, tout est libre.
+- Repos par mode (`ARM_REST`) : replié le long de la caisse en tank ; en humanoïde, bras
+  pendants, épaule tournée de 180°, coude plié de 50° devant.
+- Passage tank → humanoïde (`armsTo`, 1,6 s) : bras rentrés, levés par l'avant (plaque −180°),
+  ouverts par l'épaule, redescendus par l'avant, puis coude au repos ; l'inverse pour se
+  recoucher. Pendant ce trajet, seules les limites des articulations comptent.
 
 Rendu : les bras restent fusionnés à la caisse (aucun appel de dessin en plus) ; `armPose`
-déplace leurs sommets sur le CPU, une fois par changement de pose (pose × repos⁻¹ de chaque
-segment, la moitié éloignée de la tige d'épaule s'allonge de `reach`). Les limites vivent dans le
-code : les `agirMin/agirMax` du GLB ne sont pas lus pour les bras (le GLB reste identique).
-API : `armPose(side, pose)`, `armLimits(side)` ; `holdObject` ferme les deux doigts à 30°.
+déplace leurs sommets sur le CPU quand la pose change (pose × repos⁻¹ de chaque pièce).
+Les limites vivent dans le code ; les extras du GLB les reprennent pour information.
+Pas fait : la prise d'objets (note 52), qui choisira `reach` ou `ram` selon la distance.
 
 ## Banc d'essai
 

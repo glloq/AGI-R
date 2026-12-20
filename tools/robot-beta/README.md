@@ -28,3 +28,9 @@ le modèle au chargement.
 Les réglages de mouvement (inclinaisons, durées, ressorts) sont en tête de
 `src/rendering/robot-beta.ts` : `SWAY`, `SWAY_SPRING`, `CHANGE_SECONDS`, `WINDOWS`,
 `LEAN_RANGE`, `HUMANOID_LEAN`, `KNEE_BEND`, `SHIN_TILT`.
+
+## Bras (RIG-5b)
+Chaque pièce mobile du bras doit avoir son origine sur sa charnière (greg). Une exception dans
+AGIR_R3 : le coude plie au milieu des deux demi-cylindres, que l'export ne marque pas ; sa
+position est écrite dans `PIVOTS` (`at: { source: [...] }`, repère de l'export). Au nouveau
+maillage, si l'origine d'une pièce marque ce point, remettre `at: '<pièce>'`.

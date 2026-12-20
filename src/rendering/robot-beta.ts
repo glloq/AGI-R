@@ -115,41 +115,58 @@ const LEG_KEYS = ['tilt', 'hip', 'shin', 'lift', 'ahead', 'lean'] as const;
  * with the hinge that moves them now: a dozen draw calls for the whole robot.
  */
 /** The nodes of the arms and the gripper's fingers in the export (tools/robot-beta/convert.mjs). */
-const ARM_NODE = /^(PIVOT_(shoulder|elbow|wrist|finger)_|SLIDE_ram_|arm_|finger_)/;
+const ARM_NODE = /^(PIVOT_(shoulder|elbow|wrist|finger)_|SLIDE_(ram|reach)_|arm_|finger_)/;
 /**
- * RIG-5 (greg 2026-12-20) : the arms, from the hull. A round plate turns about an axis square to
- * the hull's side; the shoulder on it opens the arm up to 180° (forwards without turning the
- * plate); the shoulder is a ram whose rod reaches the elbow (`reach`); the elbow opens 90°; the
- * forearm is a second ram (`ram`); the wrist turns 360° at its end; two fingers of two phalanges
- * (180° and 90°). Each joint is one of the export's hinges (its axis read in the extras; `reach`
- * slides the elbow along the upper rod). Left-hand values in degrees or metres, the right arm is
- * the mirror; `sign` turns a joint the way greg describes it (the shoulder opens outwards).
+ * RIG-5 (greg 2026-12-20, corrigé à 5 h 03) : the arms, from the hull. A round plate turns about
+ * the hull's X axis; the arm turns on the plate about its own long axis (the shoulder: Z, upright
+ * when the arm is raised), opening up to 180°; the rod of the shoulder's ram comes out of the
+ * upper arm with the upper half of the elbow (`reach`); the elbow bends at the middle of its two
+ * half-cylinders, opening 90° from folded; the forearm slides on its ram (`ram`); the wrist turns
+ * 360° at its end; two fingers of two phalanges hang at rest, which is their widest: they lift
+ * towards the front (180°, then 90° for the second phalanx). Left-hand values in degrees or
+ * metres, the right arm is the mirror; `sign` turns a joint the way greg describes it.
  */
 export const ARM_JOINTS = {
   plate: { node: 'PIVOT_shoulder_{S}_yaw', min: -190, max: 190, sign: 1 },
-  shoulder: { node: 'PIVOT_shoulder_{S}_pitch', min: 0, max: 180, sign: -1, axis: 'y' },
-  reach: { node: 'PIVOT_elbow_{S}', min: 0, max: 0.06, sign: 1, slide: true },
-  elbow: { node: 'PIVOT_elbow_{S}', min: -90, max: 90, sign: 1 },
-  ram: { node: 'SLIDE_ram_{S}', min: 0, max: 0.06, sign: 1 },
+  shoulder: { node: 'PIVOT_shoulder_{S}_pitch', min: 0, max: 180, sign: 1 },
+  reach: { node: 'SLIDE_reach_{S}', min: 0, max: 0.06, sign: 1 },
+  elbow: { node: 'PIVOT_elbow_{S}', min: 0, max: 90, sign: 1 },
+  ram: { node: 'SLIDE_ram_{S}', min: 0, max: 0.06, sign: -1 },
   wrist: { node: 'PIVOT_wrist_{S}', min: -180, max: 180, sign: 1 },
   fingerA1: { node: 'PIVOT_finger_{S}_A1', min: 0, max: 180, sign: 1 },
-  fingerA2: { node: 'PIVOT_finger_{S}_A2', min: 0, max: 90, sign: 1 },
-  fingerB1: { node: 'PIVOT_finger_{S}_B1', min: -180, max: 0, sign: 1 },
-  fingerB2: { node: 'PIVOT_finger_{S}_B2', min: -90, max: 0, sign: 1 },
+  fingerA2: { node: 'PIVOT_finger_{S}_A2', min: 0, max: 90, sign: -1 },
+  fingerB1: { node: 'PIVOT_finger_{S}_B1', min: 0, max: 180, sign: 1 },
+  fingerB2: { node: 'PIVOT_finger_{S}_B2', min: 0, max: 90, sign: 1 },
 } as const;
+/** greg: the fingers lift towards the front (90°) before either ram comes out. */
+export const FINGERS_UP = 90;
 export type ArmJoint = keyof typeof ARM_JOINTS;
 /** An arm's pose: degrees for the hinges, metres for the rams; a joint left out keeps its value. */
 export type ArmPose = Partial<Record<ArmJoint, number>>;
 /**
  * Limits of each mode (greg 2026-12-20): in the tanks the plate only turns the arm down (120°)
- * and the elbow bends one way; standing, the plate goes all the way round (380°) and the elbow
- * bends the other way, so that it folds in front like a person's.
+ * and the arm keeps its turn (its elbow bends one way); standing, the plate goes all the way
+ * round (380°) and the shoulder may turn the arm, so that the elbow folds in front.
  */
 const MODE_ARMS: Record<RobotModeId, Partial<Record<ArmJoint, readonly [number, number]>>> = {
-  compact: { plate: [-120, 0], elbow: [0, 90] },
-  tall: { plate: [-120, 0], elbow: [0, 90] },
-  humanoid: { plate: [-190, 190], elbow: [-90, 0] },
+  compact: { plate: [-120, 0], shoulder: [0, 0] },
+  tall: { plate: [-120, 0], shoulder: [0, 0] },
+  humanoid: {},
 };
+/** The arms at rest in each mode: folded along the hull; standing, hanging, elbows bent in front. */
+const ARM_REST: Record<RobotModeId, ArmPose> = {
+  compact: { plate: 0, shoulder: 0, reach: 0, elbow: 0, ram: 0, wrist: 0 },
+  tall: { plate: 0, shoulder: 0, reach: 0, elbow: 0, ram: 0, wrist: 0 },
+  humanoid: { plate: 0, shoulder: 180, reach: 0, elbow: 50, ram: 0, wrist: 0 },
+};
+/**
+ * greg (2026-12-20 5 h 03): to stand, the arms are raised (forwards), opened (the shoulder turns
+ * them) and only then brought down, so the elbows end up in front; the other way to lie down.
+ * Steps of the path, by share of its duration.
+ */
+const ARM_RAISED = -180;
+const ARM_PATH_SECONDS = 1.6;
+
 /** The trainee's straitjacket (lot ROBOT-3b): canvas cloth, its print on the back. */
 const VEST_CLOTH = '#e6e0cf';
 const VEST_INK = '#26292c';
@@ -202,8 +219,6 @@ export class BetaRobot implements RobotRig {
     pose: Record<'L' | 'R', Record<ArmJoint, number>>;
     segments: { node: Object3D; inverse: Matrix4 }[];
     owner: Uint8Array; start: number; base: Float32Array; normals: Float32Array | undefined; dirty: boolean;
-    /** Vertices of each upper rod's far half (they come out with the shoulder's ram), per side, and the rod's direction. */
-    stretch: Int8Array; rods: Record<'L' | 'R', Vector3>;
   } | undefined;
   /** Indices of the hull before its arms (lot ROBOT-3); 0: no arms in the model. */
   private hullCount = 0;
@@ -533,6 +548,7 @@ export class BetaRobot implements RobotRig {
   /** The joints straight at the target pose (no blend): at load, and for tests. */
   snap() {
     this.change = undefined;
+    this.stepArms(Infinity);
     Object.assign(this.pose, this.target);
     this.legs(this.pose.stand);
     this.applyMode();
@@ -541,7 +557,7 @@ export class BetaRobot implements RobotRig {
 
   get moving() {
     const { pose, target } = this;
-    return !!this.change || this.motion.swaying || this.striking() > 0 || performance.now() < this.strikeEnd || POSE_KEYS.some(key => Math.abs(pose[key] - target[key]) > 1e-3);
+    return !!this.change || !!this.armPath || this.motion.swaying || this.striking() > 0 || performance.now() < this.strikeEnd || POSE_KEYS.some(key => Math.abs(pose[key] - target[key]) > 1e-3);
   }
 
   /** When the taps of the head on a control began, and when they end (performance.now, ms). */
@@ -568,19 +584,21 @@ export class BetaRobot implements RobotRig {
     return phase < 0.35 ? Math.sin((phase / 0.35) * Math.PI / 2) : Math.cos(((phase - 0.35) / 0.65) * Math.PI / 2);
   }
 
+  /** The arms' way to their rest pose after a change of mode (RIG-5b): poses passed through, eased one after the other. */
+  private armPath: { keys: Record<ArmJoint, number>[]; start: number; seconds: number } | undefined;
   /** The change of mode under way (RIG-3): where each key started, when, which way, how long. */
   private change: { from: Record<(typeof POSE_KEYS)[number], number>; start: number; seconds: number; standing: boolean } | undefined;
 
   mode(mode: RobotModeId) {
     const changed = mode !== this.current;
+    const from = this.current;
     this.current = mode;
     this.retarget();
-    // The plate's reach depends on the mode (RIG-5): an arm beyond it comes back within.
-    if (changed && this.arms) for (const side of ['L', 'R'] as const) this.armPose(side, this.arms.pose[side]);
+    if (changed) this.armsTo(mode, from);
     if (changed && this.last) {
-      const from = { neck: this.pose.neck, piston: this.pose.piston, stand: this.pose.stand, relax: this.pose.relax };
-      const standing = Math.abs(this.target.stand - from.stand) > 1e-3;
-      this.change = { from, start: performance.now(), seconds: standing ? CHANGE_SECONDS.stand : CHANGE_SECONDS.other, standing };
+      const start = { neck: this.pose.neck, piston: this.pose.piston, stand: this.pose.stand, relax: this.pose.relax };
+      const standing = Math.abs(this.target.stand - start.stand) > 1e-3;
+      this.change = { from: start, start: performance.now(), seconds: standing ? CHANGE_SECONDS.stand : CHANGE_SECONDS.other, standing };
     }
   }
 
@@ -618,6 +636,7 @@ export class BetaRobot implements RobotRig {
         this.pose[key] = Math.abs(gap) < 1e-4 ? this.target[key] : this.pose[key] + gap * k;
       }
     }
+    this.stepArms(now);
     this.legs(this.pose.stand);
     this.applyMode();
     // The suspension of the last image again (applyMode places the hull without it).
@@ -859,9 +878,8 @@ export class BetaRobot implements RobotRig {
         const node = this.chassis.getObjectByName(spec.node.replace('{S}', side));
         if (!node) continue;
         const data = node.userData as { agirAxis?: string };
-        const fixed = 'axis' in spec ? spec.axis : undefined;
-        const axis = fixed ?? (data.agirAxis === 'y' || data.agirAxis === 'z' ? data.agirAxis : 'x');
-        const slide = 'slide' in spec ? spec.slide : node.name.startsWith('SLIDE_');
+        const axis = data.agirAxis === 'y' || data.agirAxis === 'z' ? data.agirAxis : 'x';
+        const slide = node.name.startsWith('SLIDE_');
         nodes.set(`${side}.${joint}`, { node, axis, slide, min: spec.min, max: spec.max, side, rest: node.position.clone(), restTurn: node.quaternion.clone() });
       }
     }
@@ -879,32 +897,12 @@ export class BetaRobot implements RobotRig {
     }
     const position = hull.geometry.getAttribute('position');
     const normal = hull.geometry.getAttribute('normal');
-    // The upper rods: from the shoulder to the elbow, in the hull's frame; their far half stretches.
-    const stretch = new Int8Array(total);
-    const rods = { L: new Vector3(), R: new Vector3() };
-    for (const side of ['L', 'R'] as const) {
-      const shoulder = nodes.get(`${side}.shoulder`)?.node;
-      const elbow = nodes.get(`${side}.elbow`)?.node;
-      if (!shoulder || !elbow || !index.has(shoulder)) continue;
-      const from = new Vector3().setFromMatrixPosition(this.relative(shoulder));
-      const to = new Vector3().setFromMatrixPosition(this.relative(elbow));
-      const length = to.distanceTo(from);
-      if (length < 1e-4) continue;
-      rods[side].subVectors(to, from).normalize();
-      const own = index.get(shoulder)!;
-      const point = new Vector3();
-      for (let i = 0; i < total; i++) {
-        if (owner[i] !== own) continue;
-        point.fromArray(position.array as Float32Array, (start + i) * 3).sub(from);
-        if (point.dot(rods[side]) > length / 2) stretch[i] = side === 'L' ? 1 : 2;
-      }
-    }
     const zero = () => Object.fromEntries(Object.keys(ARM_JOINTS).map(joint => [joint, 0])) as Record<ArmJoint, number>;
     this.arms = {
       nodes, segments: list, owner, start,
       base: (position.array as Float32Array).slice(start * 3, (start + total) * 3),
       normals: normal ? (normal.array as Float32Array).slice(start * 3, (start + total) * 3) : undefined,
-      pose: { L: zero(), R: zero() }, dirty: false, stretch, rods,
+      pose: { L: zero(), R: zero() }, dirty: false,
     };
   }
 
@@ -944,6 +942,13 @@ export class BetaRobot implements RobotRig {
         arms.dirty = true;
       }
     }
+    // greg: no ram comes out while the fingers hang (they would hit the arm): they lift first.
+    const own = arms.pose[side];
+    if (own.reach > 0 || own.ram > 0) {
+      for (const finger of ['fingerA1', 'fingerB1'] as const) {
+        if (limits[finger] && own[finger] < FINGERS_UP) { own[finger] = FINGERS_UP; arms.dirty = true; }
+      }
+    }
     this.placeArms();
     return { ...arms.pose[side] };
   }
@@ -963,10 +968,7 @@ export class BetaRobot implements RobotRig {
       // The right arm is built as the mirror of the left: turns about Y and Z go the other way.
       const mirror = entry.side === 'R' && entry.axis !== 'x' && !entry.slide ? -1 : 1;
       const value = arms.pose[entry.side][joint] * mirror * ARM_JOINTS[joint].sign;
-      if (joint === 'reach') {
-        // The shoulder's ram: the elbow comes out along the upper rod.
-        if (entry.rest.lengthSq() > 0) entry.node.position.addScaledVector(entry.rest.clone().normalize(), value);
-      } else if (entry.slide) entry.node.position.addScaledVector(axes[entry.axis].clone().applyQuaternion(entry.restTurn), value);
+      if (entry.slide) entry.node.position.addScaledVector(axes[entry.axis].clone().applyQuaternion(entry.restTurn), value);
       else entry.node.quaternion.multiply(this.turn.setFromAxisAngle(axes[entry.axis], value * Math.PI / 180));
     }
     const hull = this.hullMesh!;
@@ -978,8 +980,6 @@ export class BetaRobot implements RobotRig {
     for (let i = 0; i < arms.owner.length; i++) {
       const s = arms.owner[i]!;
       point.fromArray(arms.base, i * 3);
-      const rod = arms.stretch[i];
-      if (rod) point.addScaledVector(arms.rods[rod === 1 ? 'L' : 'R'], arms.pose[rod === 1 ? 'L' : 'R'].reach);
       point.applyMatrix4(moves[s]!);
       position.setXYZ(arms.start + i, point.x, point.y, point.z);
       if (normal && arms.normals) {
@@ -991,6 +991,55 @@ export class BetaRobot implements RobotRig {
     if (normal) normal.needsUpdate = true;
     hull.geometry.computeBoundingSphere();
     this.boxes = undefined;
+  }
+
+  /**
+   * The arms' way to the rest of a new mode (RIG-5b, greg 2026-12-20 5 h 03). Standing up, they are
+   * raised forwards, opened by the shoulders, then brought down (elbows in front); lying down, the
+   * same backwards. Without a previous image (a level that starts), they are put there at once.
+   */
+  private armsTo(mode: RobotModeId, from: RobotModeId) {
+    const arms = this.arms;
+    if (!arms) return;
+    const now = { ...arms.pose.L };
+    const rest = { ...now, ...ARM_REST[mode] };
+    const tucked = { reach: 0, ram: 0, elbow: 0, wrist: 0 };
+    const keys: Record<ArmJoint, number>[] = [now];
+    const add = (pose: ArmPose) => keys.push({ ...keys[keys.length - 1]!, ...pose });
+    if ((mode === 'humanoid') !== (from === 'humanoid')) {
+      const turn = mode === 'humanoid' ? ARM_REST.humanoid.shoulder! : 0;
+      add({ ...tucked });
+      add({ plate: ARM_RAISED });
+      add({ shoulder: turn });
+      add({ plate: 0 });
+    }
+    keys.push(rest);
+    this.armPath = { keys, start: performance.now(), seconds: this.last ? ARM_PATH_SECONDS * (keys.length - 1) / 5 : 0 };
+    if (!this.last) this.stepArms(Infinity);
+  }
+
+  /** Moves the arms along their way (`armsTo`), within the joints' own limits; the mode's apply at the end. */
+  private stepArms(now: number) {
+    const path = this.armPath;
+    const arms = this.arms;
+    if (!path || !arms) return;
+    const steps = path.keys.length - 1;
+    const t = path.seconds > 0 ? Math.min(1, (now - path.start) / 1000 / path.seconds) : 1;
+    const at = Math.min(steps - 1, Math.floor(t * steps));
+    const k = t >= 1 ? 1 : ease(t * steps - at);
+    const a = path.keys[at]!;
+    const b = path.keys[at + 1]!;
+    for (const side of ['L', 'R'] as const) {
+      for (const joint of Object.keys(ARM_JOINTS) as ArmJoint[]) {
+        if (joint.startsWith('finger')) continue;
+        const value = a[joint] + (b[joint] - a[joint]) * k;
+        if (arms.pose[side][joint] !== value) { arms.pose[side][joint] = value; arms.dirty = true; }
+      }
+    }
+    if (t >= 1) {
+      this.armPath = undefined;
+      for (const side of ['L', 'R'] as const) this.armPose(side, arms.pose[side]);
+    } else this.placeArms();
   }
 
   holdObject(held: boolean) {

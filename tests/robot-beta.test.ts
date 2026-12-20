@@ -297,7 +297,7 @@ test('RIG-3 : du tank levé à l’humanoïde, une séquence douce ; le cou gard
     robot.pointHead(0.52, 0, 0);
     let frames = 0;
     let lastEye = -Infinity;
-    while (robot.moving && frames < 40) {
+    while (robot.moving && frames < 60) {
       clock += 50;
       frames++;
       robot.setPose(flat);
@@ -311,9 +311,9 @@ test('RIG-3 : du tank levé à l’humanoïde, une séquence douce ; le cou gard
       expect(eye(robot).y).toBeGreaterThan(lastEye - 0.01);
       lastEye = eye(robot).y;
     }
-    // About the change's duration (0.85 s at 20 images/s), then still.
-    expect(frames).toBeGreaterThanOrEqual(16);
-    expect(frames).toBeLessThanOrEqual(20);
+    // The arms' way down (RIG-5b, 1.6 s at 20 images/s; the legs take 0.85 s), then still.
+    expect(frames).toBeGreaterThanOrEqual(30);
+    expect(frames).toBeLessThanOrEqual(34);
   } finally {
     performance.now = realNow;
   }
@@ -330,50 +330,90 @@ test('RIG-5 : bras articulés dans la caisse, limites par mode, pas d’appel de
   let meshes = 0;
   robot.group.traverse(node => { if ((node as Mesh).isMesh) meshes++; });
   // Every joint of greg's arm is found on both sides.
-  const limits = robot.armLimits('L');
-  for (const joint of ['plate', 'shoulder', 'reach', 'elbow', 'ram', 'wrist', 'fingerA1', 'fingerA2', 'fingerB1', 'fingerB2']) {
-    expect(limits[joint as keyof typeof limits], joint).toBeDefined();
-  }
-  // Tall: the plate only turns the arm down (120°), the elbow bends one way.
-  expect(robot.armPose('L', { plate: 170, elbow: -60 })).toMatchObject({ plate: 0, elbow: 0 });
-  expect(robot.armPose('L', { plate: -200, elbow: 120 })).toMatchObject({ plate: -120, elbow: 90 });
-  // Humanoid: all the way round, the elbow the other way (it folds in front).
-  robot.mode('humanoid');
-  settle(robot);
-  expect(robot.armPose('R', { plate: 400, elbow: 60 })).toMatchObject({ plate: 190, elbow: 0 });
-  // The tall pose kept on the left is clamped to the new mode.
-  expect(robot.armPose('L', {})).toMatchObject({ plate: -120, elbow: 0 });
-  // Back to rest: the vertices are those of the model.
   for (const side of ['L', 'R'] as const) {
-    robot.armPose(side, { plate: 0, shoulder: 0, reach: 0, elbow: 0, ram: 0, wrist: 0, fingerA1: 0, fingerA2: 0, fingerB1: 0, fingerB2: 0 });
+    const limits = robot.armLimits(side);
+    for (const joint of ['plate', 'shoulder', 'reach', 'elbow', 'ram', 'wrist', 'fingerA1', 'fingerA2', 'fingerB1', 'fingerB2']) {
+      expect(limits[joint as keyof typeof limits], `${side} ${joint}`).toBeDefined();
+    }
   }
-  let drift = 0;
-  for (let i = 0; i < rest.length; i++) drift = Math.max(drift, Math.abs((position.array as Float32Array)[i]! - rest[i]!));
-  expect(drift).toBeLessThan(1e-5);
-  // Each joint moves some vertices, only arm ones, and never to NaN; the shoulder's ram stretches the rod.
+  // Tall: the plate only turns the arm down (120°), the arm keeps its turn, the elbow opens 90°.
+  expect(robot.armPose('L', { plate: 170, shoulder: 90, elbow: 120 })).toMatchObject({ plate: 0, shoulder: 0, elbow: 90 });
+  expect(robot.armPose('L', { plate: -200, elbow: 0 })).toMatchObject({ plate: -120 });
+  robot.armPose('L', { plate: 0 });
+  // A ram does not come out while the fingers hang: they lift first (greg).
+  expect(robot.armPose('L', { ram: 0.03 })).toMatchObject({ ram: 0.03, fingerA1: 90, fingerB1: 90 });
+  robot.armPose('L', { ram: 0, fingerA1: 0, fingerB1: 0 });
+  // Back to rest: the vertices are those of the model.
+  const drift = () => {
+    let most = 0;
+    for (let i = 0; i < rest.length; i++) most = Math.max(most, Math.abs((position.array as Float32Array)[i]! - rest[i]!));
+    return most;
+  };
+  expect(drift()).toBeLessThan(1e-5);
+  // Each joint moves some vertices, only arm ones, never to NaN.
   const moved = (joint: string, value: number) => {
     robot.armPose('L', { [joint]: value });
     const now = position.array as Float32Array;
-    let count = 0;
-    let far = 0;
-    for (let i = 0; i < rest.length; i++) {
-      expect(Number.isFinite(now[i]!)).toBe(true);
-      const d = Math.abs(now[i]! - rest[i]!);
-      if (d > 1e-5) count++;
-      far = Math.max(far, d);
+    const shifts: number[][] = [];
+    for (let i = 0; i < rest.length; i += 3) {
+      for (let k = 0; k < 3; k++) expect(Number.isFinite(now[i + k]!)).toBe(true);
+      const d = [0, 1, 2].map(k => now[i + k]! - rest[i + k]!);
+      if (Math.hypot(...d) > 1e-5) shifts.push(d);
     }
-    robot.armPose('L', { [joint]: 0 });
-    return { count, far };
+    robot.armPose('L', { [joint]: 0, fingerA1: 0, fingerB1: 0 });
+    return shifts;
   };
-  for (const [joint, value] of [['plate', 90], ['shoulder', 90], ['reach', 0.05], ['elbow', -45], ['ram', 0.05], ['wrist', 90], ['fingerA1', 90], ['fingerA2', 45], ['fingerB1', -90], ['fingerB2', -45]] as const) {
-    const { count, far } = moved(joint, value);
-    expect(count, joint).toBeGreaterThan(0);
-    expect(count, joint).toBeLessThan(rest.length / 2);
-    expect(far, joint).toBeLessThan(0.5);
+  for (const [joint, value] of [['plate', -90], ['reach', 0.05], ['elbow', 45], ['ram', 0.05], ['wrist', 90], ['fingerA1', 90], ['fingerA2', 45], ['fingerB1', 90], ['fingerB2', 45]] as const) {
+    const shifts = moved(joint, value);
+    expect(shifts.length, joint).toBeGreaterThan(0);
+    expect(shifts.length * 3, joint).toBeLessThan(rest.length / 2);
   }
-  expect(moved('reach', 0.06).far).toBeGreaterThan(0.04);
+  // The shoulder's ram slides its rod and the elbow out without bending anything (greg: no
+  // deformation at the rod's exit): the parts that move all move by the same 5 cm.
+  const rod = moved('reach', 0.05);
+  expect(drift()).toBeLessThan(1e-5);
+  const sliding = rod.filter(d => Math.abs(Math.hypot(...d) - 0.05) < 1e-4);
+  expect(sliding.length).toBeGreaterThan(0);
+  // Standing: the arms raised, opened and brought down; elbows bent in front.
+  robot.mode('humanoid');
+  settle(robot);
+  expect(robot.armPose('L', {})).toMatchObject({ plate: 0, shoulder: 180, elbow: 50 });
+  expect(robot.armPose('R', { plate: 400 })).toMatchObject({ plate: 190 });
+  expect(moved('shoulder', 90).length).toBeGreaterThan(0);
+  robot.armPose('L', { shoulder: 180 });
+  // Back to the tank: folded again.
+  robot.mode('tall');
+  settle(robot);
+  expect(robot.armPose('L', {})).toMatchObject({ plate: 0, shoulder: 0, elbow: 0 });
   let after = 0;
   robot.group.traverse(node => { if ((node as Mesh).isMesh) after++; });
   expect(after).toBe(meshes);
+  robot.dispose();
+});
+
+test('RIG-5b : pour se dresser, les bras se lèvent devant, s’ouvrent, puis redescendent coudes devant', async () => {
+  const { robot } = await load();
+  const realNow = performance.now;
+  let clock = 1000;
+  performance.now = () => clock;
+  try {
+    robot.mode('tall');
+    settle(robot);
+    robot.update([0, 0, 0], 0);
+    robot.mode('humanoid');
+    const seen: { plate: number; shoulder: number }[] = [];
+    for (let frame = 0; frame < 60 && robot.moving; frame++) {
+      clock += 50;
+      robot.update([0, 0, 0], 0);
+      const pose = robot.armPose('L', {})!;
+      seen.push({ plate: pose.plate, shoulder: pose.shoulder });
+    }
+    // The shoulder only turns the arm while it is raised (plate at −180°, upwards).
+    for (const pose of seen) if (pose.shoulder > 1 && pose.shoulder < 179) expect(pose.plate).toBeCloseTo(-180, 0);
+    expect(Math.min(...seen.map(pose => pose.plate))).toBeCloseTo(-180, 0);
+    expect(robot.armPose('L', {})).toMatchObject({ plate: 0, shoulder: 180, elbow: 50 });
+  } finally {
+    performance.now = realNow;
+  }
   robot.dispose();
 });

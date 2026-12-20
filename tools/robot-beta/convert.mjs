@@ -46,10 +46,16 @@ const PIVOTS = [
   { name: 'SLIDE_neck', parent: 'PIVOT_neck_lift', at: 'piston_head_pivot', axis: 'z', min: -0.1, max: 0.14 },
   { name: 'PIVOT_head_yaw', parent: 'SLIDE_neck', at: 'head_yaw_pitch', axis: 'y', min: -90, max: 90 },
   { name: 'PIVOT_head_pitch', parent: 'PIVOT_head_yaw', at: 'head_yaw_pitch', axis: 'x', min: -30, max: 85 },
-  { name: 'PIVOT_shoulder_L_yaw', parent: 'CHASSIS', at: 'shoulder_pitch_yaw_l', axis: 'x', min: -90, max: 180, side: true },
-  { name: 'PIVOT_shoulder_L_pitch', parent: 'PIVOT_shoulder_L_yaw', at: 'shoulder_pitch_yaw_l', axis: 'z', min: -10, max: 90, side: true },
-  { name: 'PIVOT_elbow_L', parent: 'PIVOT_shoulder_L_pitch', at: 'arm_fore_l', axis: 'x', min: 0, max: 180, side: true },
-  { name: 'SLIDE_ram_L', parent: 'PIVOT_elbow_L', at: 'slide_arm_l', axis: 'z', min: 0, max: 0.06, side: true },
+  // Bras (RIG-5, greg 2026-12-20) : plaque ronde sur l'axe X du flanc ; l'épaule tourne le bras
+  // autour de son long axe (Z, axe vertical quand le bras est levé) ; la tige du vérin d'épaule
+  // (avec le demi-cylindre du haut) sort du bras ; le coude plie au milieu des deux
+  // demi-cylindres ; l'avant-bras coulisse sur son vérin ; le poignet tourne au bout.
+  { name: 'PIVOT_shoulder_L_yaw', parent: 'CHASSIS', at: 'shoulder_pitch_yaw_l', axis: 'x', min: -190, max: 190, side: true },
+  { name: 'PIVOT_shoulder_L_pitch', parent: 'PIVOT_shoulder_L_yaw', at: 'arm_upper_l', axis: 'z', min: 0, max: 180, side: true },
+  { name: 'SLIDE_reach_L', parent: 'PIVOT_shoulder_L_pitch', at: 'pivot_elbow_l', axis: 'z', min: 0, max: 0.06, side: true },
+  // Milieu des deux demi-cylindres du coude (repère de l'export, mesuré sur AGIR_R3).
+  { name: 'PIVOT_elbow_L', parent: 'SLIDE_reach_L', at: { source: [2.7447, 1.1939, -3.5939] }, axis: 'x', min: 0, max: 90, side: true },
+  { name: 'SLIDE_ram_L', parent: 'PIVOT_elbow_L', at: 'slide_arm_l', axis: 'z', min: -0.06, max: 0, side: true },
   { name: 'PIVOT_wrist_L', parent: 'SLIDE_ram_L', at: 'pivot_wrist_l', axis: 'z', min: -180, max: 180, side: true },
   { name: 'PIVOT_finger_L_A1', parent: 'PIVOT_wrist_L', at: 'finger_a1_l', axis: 'x', min: -10, max: 60, side: true },
   { name: 'PIVOT_finger_L_A2', parent: 'PIVOT_finger_L_A1', at: 'finger_a2_l', axis: 'x', min: 0, max: 80, side: true },
@@ -72,9 +78,11 @@ const PARTS = {
   head_yaw_pitch: ['PIVOT_head_pitch', 'head_shell'],
   head_light: ['PIVOT_head_pitch', 'head_shell'],
   head_light_glow_front: ['PIVOT_head_pitch', 'head_shell'],
-  shoulder_pitch_yaw_l: ['PIVOT_shoulder_L_pitch', 'arm_L_shoulder'],
+  shoulder_pitch_yaw_l: ['PIVOT_shoulder_L_yaw', 'arm_L_shoulder'],
   arm_upper_l: ['PIVOT_shoulder_L_pitch', 'arm_L_upper'],
-  pivot_elbow_l: ['PIVOT_shoulder_L_pitch', 'arm_L_upper'],
+  // La tige du vérin d'épaule et le demi-cylindre du haut du coude : une pièce, qui sort du bras.
+  pivot_elbow_l: ['SLIDE_reach_L', 'arm_L_rod'],
+  // Le demi-cylindre du bas et la base de l'avant-bras : ils plient au coude.
   arm_fore_l: ['PIVOT_elbow_L', 'arm_L_fore'],
   slide_arm_l: ['SLIDE_ram_L', 'arm_L_ram'],
   pivot_wrist_l: ['PIVOT_wrist_L', 'hand_L_palm'],
@@ -190,7 +198,11 @@ for (const pivot of PIVOTS) {
     const name = side ? pivot.name.replace('_L', `_${side}`) : pivot.name;
     const parent = side && pivot.parent?.includes('_L') ? pivot.parent.replace('_L', `_${side}`) : pivot.parent;
     let at = pivot.at;
-    if (typeof at === 'string') {
+    if (at.source) {
+      // Un point du repère de l'export (côté gauche ; le droit en miroir sur X).
+      const [x, y, z] = at.source;
+      at = apply(NORMALIZE, [side === 'R' ? -x : x, y, z]);
+    } else if (typeof at === 'string') {
       const source = byName.get(side === 'R' ? at.replace(/_l$/, '_r') : at);
       if (!source) throw new Error(`Charnière ${name} : pièce « ${at} » absente de l'export.`);
       at = apply(NORMALIZE, [source.world[12], source.world[13], source.world[14]]);
