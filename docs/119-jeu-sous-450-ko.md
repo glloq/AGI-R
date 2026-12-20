@@ -21,7 +21,14 @@ demande (ADR 0191).
   import dynamique (`audio/sound-loader.ts`). Le jeu le demande dès son départ, en parallèle du
   niveau ; une session créée avant son arrivée est muette (`silentSounds`) puis prend le vrai
   lecteur. Le Lab l'attend avec ses familles (`loadStudioFamilies`). **473,0 → 463,6 ko.**
-- Suite (pistes mesurées, à faire dans l'ordre du gain) : photo et optique en famille à la demande
-  (~12 ko, niveaux sans projecteur ni capteur photo) ; modèles de la borne d'arcade et des mini-jeux
-  (~4 ko) ; aides d'édition de `view.ts`/`session.ts` hors du jeu (~4 ko) ; logique des mots-clés
-  de ZIA séparée de son schéma (~2 ko).
+- **OPTIM-2b** : la borne d'arcade (builder et triangles Blender) passe dans le lot de décor 31,
+  chargé avec les salles qui en ont une ; ses faces d'écran et de fronton, utiles dès la première
+  image, vont dans `content/arcade-cabinet-faces.ts`. **463,6 → 461,9 ko.**
+- **OPTIM-2c** : le jeu et le Lab sont construits à part (`vite build --mode game` puis
+  `--mode studio`, même dossier). Construits ensemble, leurs chunks communs portaient dans le jeu
+  les exports dont seul le Lab se sert (un module partagé est gardé entier pour les deux) : environ
+  25 ko gz. **461,9 → 436,4 ko**, Neural Boot 25,7 → 24,8 ko. Le Lab n'a plus de fichier commun
+  avec le jeu dans le cache du navigateur (deux produits, ADR 0101 DP1).
+- Pistes restantes (mesurées, gain exclusif) : photo et optique (~8-12 ko, imbriquées dans
+  `world.ts`, `view.ts`, `session.ts`) ; lignes de ZIA (`zia-lines`, `cast-lines`, 4,5 ko) ;
+  décalques et affiches (`decal.ts`, `artworks.ts`, 5 ko) ; écrans de console (2,9 ko).

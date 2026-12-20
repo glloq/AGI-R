@@ -38,6 +38,7 @@ const loaders: Readonly<Record<number, () => Promise<Readonly<Record<string, Bui
   27: () => import('./assets-decor-27').then(module => module.decorLot27Builders),
   29: () => import('./assets-decor-29').then(module => module.decorLot29Builders),
   30: () => import('./assets-decor-30').then(module => module.decorLot30Builders),
+  31: () => import('./assets-decor-31').then(module => module.decorLot31Builders),
 };
 
 const lotOf = new Map<string, number>(Object.entries(DECOR_LOTS).flatMap(([lot, ids]) => ids.map(id => [id, Number(lot)] as const)));

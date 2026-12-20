@@ -30,7 +30,8 @@ export const PARTS = [
 const partOf = path => PARTS.find(([pattern]) => pattern.test(path))?.[1] ?? 'contenu';
 
 if (!args.includes('--no-build')) {
-  execFileSync('npx', ['vite', 'build', '--sourcemap', '--outDir', OUT, '--emptyOutDir', '--logLevel', 'error'], { stdio: 'inherit' });
+  // The game is built alone, as `npm run build` does (lot OPTIM-2, ADR 0191).
+  execFileSync('npx', ['vite', 'build', '--mode', 'game', '--sourcemap', '--outDir', OUT, '--emptyOutDir', '--logLevel', 'error'], { stdio: 'inherit' });
 }
 if (!existsSync(join(OUT, 'index.html'))) throw new Error(`${OUT}/index.html absent : lancer sans --no-build.`);
 

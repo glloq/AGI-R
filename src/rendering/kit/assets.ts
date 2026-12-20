@@ -1,8 +1,7 @@
 import type { KitAssetId } from '../../content/asset-kit';
 import { mix, rgb, type Axis, type Mesher, type RGB, type Vec3 } from './mesher';
 import { OPEN_UNDERSIDE, STAIR_RISER } from '../../runtime/terrain';
-import { ARCADE_CABINET_TRIANGLES } from '../../content/arcade-cabinet-model';
-import { arcadeScreenLayout, consoleScreenRect, terminalScreenLayout } from './console-layout';
+import { consoleScreenRect, terminalScreenLayout } from './console-layout';
 import {
   black, darkSteel, fitted, glass, hazard, shades, skin, steel, white, wood,
   type Builder,
@@ -439,33 +438,6 @@ const terminal: Builder = ({ body, light }, { size: [w, h, d], color }) => {
   light.quad(corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1), c.light, axes[2]);
 };
 
-
-/**
- * MJ-12 (docs/86 § 11): the arcade cabinet, greg's Blender model (arcades.glb, 178 triangles,
- * tools/arcade-cabinet/convert.mjs) stretched to the entity box. The colour of the entity (that of
- * the game chosen, set by the sheet) paints the sides, the top, the marquee and the buttons; the
- * rest is dark. Front +Z: deep base with the sloped control panel (stick on the left, two buttons),
- * screen face leaning back above it, lit marquee under the overhang.
- */
-const arcadeCabinet: Builder = ({ body, light }, { size: [w, h, d], color }) => {
-  const c = shades(color);
-  const place = (x: number, y: number, z: number): Vec3 => [x * w / 1000, y * h / 1000, z * d / 1000];
-  const parts = ARCADE_CABINET_TRIANGLES;
-  body.facets(parts.side, place, c.base);
-  body.facets(parts.top, place, c.base);
-  body.facets(parts.dark, place, c.dark);
-  body.facets(parts.panel, place, mix(c.dark, black, 0.35));
-  body.facets(parts.screen, place, darkSteel);
-  body.facets(parts.stick, place, darkSteel);
-  light.facets(parts.marquee, place, c.light);
-  light.facets(parts.knob, place, c.light);
-  light.facets(parts.button, place, c.light);
-  // Screen glass just in front of the screen face.
-  const { axes, half, center } = arcadeScreenLayout([w, h, d]);
-  const corner = (a: number, b: number): Vec3 => [0, 1, 2].map(k =>
-    center[k]! + axes[0][k]! * a * 0.9 * half[0] + axes[1][k]! * b * 0.86 * half[1] + axes[2][k]! * (half[2] + skin)) as Vec3;
-  light.quad(corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1), rgb(color, 0.45), axes[2]);
-};
 
 /**
  * AGI-R console (concept « Terminal v2 »): olive chassis under a wide-toothed gear crown, cream
@@ -1168,7 +1140,7 @@ export const kitBuilders: Record<KitAssetId, Builder> = {
   block, 'switch-panel': switchPanel, 'push-button': pushButton, 'logic-unit': logicUnit,
   'signal-lamp': signalLamp, 'blast-door': blastDoor, shutter, crank, lever, gear, mirror, projector, 'slide-projector': slideProjector,
   receiver, 'filter-frame': filterFrame, module: moduleCartridge, socket, 'floor-plate': floorPlate,
-  'cargo-crate': cargoCrate, terminal, 'arcade-cabinet': arcadeCabinet, 'ai-console': aiConsole, floppy, 'exit-hatch': exitHatch, beacon, barrel, pillar,
+  'cargo-crate': cargoCrate, terminal, 'ai-console': aiConsole, floppy, 'exit-hatch': exitHatch, beacon, barrel, pillar,
   'pipe-vertical': pipe(1), 'pipe-horizontal': ({ body, light }, spec) =>
     pipe(spec.size[0] >= spec.size[2] ? 0 : 2)({ body, light }, spec),
   shelf, workbench, locker, 'server-rack': serverRack, vent, 'cable-reel': cableReel,

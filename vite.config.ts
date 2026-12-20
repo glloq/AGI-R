@@ -36,7 +36,19 @@ const labAddresses: Connect.NextHandleFunction = (request, response, next) => {
   response.end(readFileSync('public/404.html'));
 };
 
-export default defineConfig(({ command, isPreview }) => ({
+/**
+ * Two products, two builds (ADR 0101 DP1, DP10; lot OPTIM-2, ADR 0191): `npm run build` builds the
+ * game (`--mode game`, the root index.html) then the Studio and the Lab (`--mode studio`,
+ * studio/index.html) into the same folder. Built together, the chunks the two share carried the
+ * Lab's exports of every shared module into the game's download (about 25 kB gz). Any other mode
+ * builds both at once, as before.
+ */
+const PRODUCTS: Readonly<Record<string, Record<string, string>>> = {
+  game: { game: 'index.html' },
+  studio: { studio: 'studio/index.html' },
+};
+
+export default defineConfig(({ command, isPreview, mode }) => ({
   // A branch preview is published under /AGI-R/apercu/<branche>/ with its own storage (docs/90).
   base: process.env.AGI_R_BASE || (command === 'build' || isPreview ? '/AGI-R/' : '/'),
   define: {
@@ -64,10 +76,12 @@ export default defineConfig(({ command, isPreview }) => ({
   // Module worker: the encoder loads its codec with a dynamic import (ADR 0099).
   worker: { format: 'es' },
   build: {
+    // The Studio's pass adds its pages beside the game's.
+    emptyOutDir: mode !== 'studio',
     rollupOptions: {
       // Two products, two entries (ADR 0101 DP1, DP10): the game at the root (index.html), the Studio
       // and the Lab under studio/ (studio/index.html).
-      input: { game: 'index.html', studio: 'studio/index.html' },
+      input: PRODUCTS[mode] ?? { game: 'index.html', studio: 'studio/index.html' },
       output: {
         // Name the shared renderer chunk so bundle budgets stay readable across builds. The game's
         // reactions get their own name too: left to the bundler, their chunk was named after

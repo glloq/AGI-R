@@ -1,6 +1,6 @@
 import type { Entity } from './room';
 import { isZiaScreenModel, ziaScreenRect } from './zia-screens';
-import { ARCADE_MARQUEE_FACE, ARCADE_SCREEN_FACE } from './arcade-cabinet-model';
+import { ARCADE_MARQUEE_FACE, ARCADE_SCREEN_FACE } from './arcade-cabinet-faces';
 
 type Vec3 = readonly [number, number, number];
 
