@@ -277,3 +277,14 @@ select.is-forced { border-color: #ff9f43; color: #ff9f43; }
 .anim-off, .anim-more { margin-top: 6px; }
 .anim-off > summary, .anim-more > summary { cursor: pointer; color: var(--muted); font-size: 0.85em; }
 .anim-off-list, .anim-more[open] { display: grid; gap: 4px; }
+/* A narrow panel (three columns at 1366 px, ANIMER-5): the gestures of R-01 go under the actions,
+   full width, instead of a third column where their lists were cut to a letter. */
+@container (max-width: 900px) {
+  .anim-pane[data-anim-pane="robot"] { flex-wrap: wrap; overflow: auto; align-content: flex-start; gap: 0 12px; }
+  .anim-robot-palette { flex: 0 0 210px; overflow: visible; }
+  .anim-robot-kinds { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); }
+  .anim-robot-kinds button { font-size: .76rem; padding: 3px 5px; }
+  .anim-robot-list { flex: 1 1 0; overflow: visible; }
+  .anim-robot-fields { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+  .anim-gestures { flex: 1 1 100%; overflow: visible; border-left: 0; border-top: 1px solid var(--line); }
+}

@@ -12,6 +12,7 @@ test('Animer : qui lance l’animation, pistes lisibles, bras articulé, panneau
 
   // « Sortie de boîte » is played by a reaction of Orchestrer: said in Logique, no remark in Diagnostic.
   await clip.selectOption('sortie-de-boite');
+  await expect(page.locator('[data-anim-clip-row="sortie-de-boite"] [data-anim-started-by="1"]')).toHaveCount(1);
   await page.locator('[data-anim-tab="logic"]').click();
   await expect(page.locator('[data-anim-starter="reaction"]')).toHaveCount(1);
   await page.locator('[data-anim-tab="diagnostic"]').click();

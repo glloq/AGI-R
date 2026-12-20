@@ -68,3 +68,11 @@ droite, l'invite « Sélectionnez un ou plusieurs objets… » passe dessous (el
 Double-clic sur le bord du panneau : il prend la hauteur que demande son contenu (les pistes de
 l'animation ouverte, ou l'onglet ouvert), la vue garde le reste. Dans Complexe, « Sortie de boîte »
 passe de 60 % à 43 % de la hauteur : la vue gagne environ 110 px à 1366 × 768.
+
+## ANIMER-5 — onglet Robot étroit, lien avec Orchestrer dans la liste
+
+- Panneau étroit (trois colonnes à 1366 px) : les gestes de R-01 passent sous les actions, sur toute
+  la largeur ; leurs listes se lisent (« Modèle : Salut ») au lieu d'une lettre ; boutons des
+  actions sur deux colonnes qui tiennent.
+- Liste des animations : badge ⚡ sur une animation lancée par une réaction d'Orchestrer ou le
+  terminal (infobulle : lesquelles). Supprimer une telle animation le dit dans la confirmation.
