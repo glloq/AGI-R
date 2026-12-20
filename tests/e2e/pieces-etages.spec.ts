@@ -120,7 +120,10 @@ test('Pièces : escalier posé, choisi, réglé, glissé et supprimé dans la vu
   await side.locator('[data-room-mode="lift"]').click();
   const [[lx, ly]] = await screen(view, [[1.5, 0, 4.5]]) as [[number, number]];
   await page.mouse.click(lx, ly);
-  await expect(view).toHaveAttribute('data-room-lifts', /^ascenseur-1 1 1\.5 4\.5 cycle$/);
+  // On demand by default (ESC-5): call buttons and floor panel; back and forth when chosen.
+  await expect(view).toHaveAttribute('data-room-lifts', /^ascenseur-1 1 1\.5 4\.5 auto$/);
+  await side.locator('[data-room-lift-mode="ascenseur-1"]').selectOption('cycle');
+  await expect(view).toHaveAttribute('data-room-lifts', / cycle$/);
   await side.locator('[data-room-lift-mode="ascenseur-1"]').selectOption('auto');
   await expect(view).toHaveAttribute('data-room-lifts', / auto$/);
   // Fake floors on its panel (ESC-3): kept in the plan, shown again once the list is redrawn.
