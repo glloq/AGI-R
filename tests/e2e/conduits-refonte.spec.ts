@@ -191,3 +191,40 @@ test('Conduits : une grille piège posée d’un clic sur le conduit, remise en 
   await expect(view).toHaveAttribute('data-duct-falls', /^0:[\d.]+$/);
   expect(await entityCount(page, 'plan-duct-conduit-2-opening-1-trap')).toBe(0);
 });
+
+test('Conduits : une pente glissante et un ventilateur au fond d’un cul-de-sac (CONDUITS-10)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.locator(hooks.leftTab.outils).click();
+  await openTool(left, 'ducts');
+  const side = left.locator('[data-duct-side]');
+  // In the technical room, clear of its walls: a dead end with a fan (on a flat side), then without.
+  const [c, d] = await screen(view, [[2.2, 0, -0.8], [2.2, 0, -3.4]]);
+  await page.mouse.click(c![0], c![1]);
+  await page.mouse.click(d![0], d![1]);
+  await page.keyboard.press('Enter');
+  await expect(view).toHaveAttribute('data-duct-selected', 'conduit-2');
+  await side.locator('[data-duct-pick-end="1"]').click();
+  await side.locator('[data-duct-end-kind="cap"]').click();
+  await side.locator('[data-duct-end-fan="1"]').check();
+  await expect(view).toHaveAttribute('data-duct-fans', '0');
+  expect(await entityCount(page, 'plan-duct-conduit-2-fan-1')).toBe(1);
+  await side.locator('[data-duct-end-fan="1"]').uncheck();
+  await expect(view).toHaveAttribute('data-duct-fans', '');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(view).not.toHaveAttribute('data-duct-selected', /./);
+  const [a, b] = await screen(view, [[-1, 0, -2], [-5, 0, -2]]);
+  await page.mouse.click(a![0], a![1]);
+  await page.mouse.click(b![0], b![1]);
+  await page.keyboard.press('Enter');
+  await expect(view).toHaveAttribute('data-duct-selected', 'conduit-3');
+  // Its side up by 25°, slippery: a smooth oily ramp instead of steps.
+  const [spot] = await screen(view, [[-2.1, 0.39, -2]]);
+  await page.mouse.click(spot![0], spot![1]);
+  await side.locator('[data-duct-slope="0"]').selectOption('25');
+  await side.locator('[data-duct-slick="0"]').check();
+  await expect(view).toHaveAttribute('data-duct-slick', '0');
+});

@@ -117,3 +117,27 @@ Lots prévus, dans cet ordre :
 - Grilles de vue et de lumière : la grille du toit (PL-21) reste posée par « Grille ».
 - Limite : dans le noir, la porte de déconnexion est au milieu du trou ; R-01 y passe même si la grille
   ne s'ouvrait pas (elle s'ouvre toujours à son arrivée).
+
+## 10. CONDUITS-10 (2026-12-20) : culs-de-sac
+
+- **Pente glissante** (`ducts[].slick`, numéros de côtés, champ optionnel sans montée de schéma) : la
+  montée du côté reste une rampe lisse, jamais des marches, jusqu'à 60 cm par mètre, en matériau
+  physique `oily` (adhérence 0,25). La validation des rampes (room.ts) admet 60 cm par mètre pour une
+  rampe glissante (adhérence ≤ celle d'un tapis arrêté), comme sous un tapis. Mesuré : à 39 cm par
+  mètre, R-01 monte d'environ 54 cm puis redescend au pied ; à 26 cm par mètre il monte encore
+  (l'effet commence vers 20°).
+- **Cul-de-sac à ventilateur** : sur un bout « Fermé », case « Ventilateur au fond » = ventilateur
+  (PL-14b) sur le dernier côté, au milieu du côté.
+- **Cul-de-sac fermé** : existait (bout « Fermé », `capped`).
+- Outil : case « Pente glissante » dans la fiche d'un côté qui monte ; l'option de pente affiche
+  « (glissante) » au lieu de « (marches) » au-delà de 16°.
+
+## 11. CONDUITS-9 (2026-12-20) : tapis côté par côté
+
+- `ducts[].beltSides` (champ optionnel) : vitesse du tapis de chaque côté, sans signe (le sens reste
+  celui de `belt`) ; un côté au-delà de la liste garde la vitesse du conduit, 0 = pas de tapis sur ce
+  côté (ni virage relevé à ses coins). La montée d'un côté porte sa vitesse (`sideBelt`).
+- Outil : « Tapis ici » dans la fiche d'un côté d'un conduit à tapis : comme le conduit, aucun, 0,5,
+  0,8, 1,4 ou 2,2 m/s (accélération). Le moteur fait déjà passer R-01 d'un tapis à l'autre avec
+  l'accélération du tapis (2 m/s²).
+- Virages relevés : existaient (TAPIS-37) ; ils restent tant que les deux côtés du coin ont un tapis.

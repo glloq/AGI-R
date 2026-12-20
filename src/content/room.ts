@@ -35,7 +35,7 @@ import { validateReactionClips } from './reaction-clips';
 import { routeClip, routeLength } from './route-clips';
 import { meshIssues, meshSchema } from './mesh-config';
 import { SOUND_FAMILIES } from './material-sounds';
-import { physicsIssues, physicsSchema } from './physics-materials';
+import { physicsIssues, physicsSchema, resolveSurface, STOPPED_BELT } from './physics-materials';
 import { terminalScenariosSchema, terminalsSchema, validateTerminals } from './terminals';
 import { MIGRATION_ORDER, SCHEMA_BASE_VERSION } from './schema-version';
 
@@ -983,6 +983,12 @@ export const floorPlanSchema = z.strictObject({
      */
     belt: z.optional(num(-3, 3)),
     /**
+     * Its belt's speed side by side (lot CONDUITS-9, greg 2026-12-20 « succession d'accélérations »),
+     * in m/s without a sign (the way is `belt`'s): one value a side from the first, a side past the
+     * list keeps `belt`'s speed; 0 leaves that side without belt.
+     */
+    beltSides: z.optional(z.array(num(0, 3)).check(z.maxLength(15))),
+    /**
      * Height of its inside floor above the room's (v66, PL-10b-2; up to 2 m like its points, CONDUITS-6), on a slab, with a ramp (up to
      * 30 cm) or stairs at each mouth; absent, on the floor.
      */
@@ -1011,6 +1017,12 @@ export const floorPlanSchema = z.strictObject({
      * its inside; a signal stops it and swings it against the duct's wall, out of the way.
      */
     fans: z.optional(z.array(z.int().check(z.minimum(0), z.maximum(14))).check(z.maxLength(15))),
+    /**
+     * Slippery climbs (lot CONDUITS-10, greg 2026-12-20 « cul de sac monté trop abrupte qui fait
+     * glisser le robot »), by side: its climb is a smooth ramp, never steps, even past 30 cm a
+     * metre (60 at most); its tracks slip on it, R-01 starts up then slides back down.
+     */
+    slick: z.optional(z.array(z.int().check(z.minimum(0), z.maximum(14))).check(z.maxLength(15))),
     /**
      * Ends closed by a wall (PL-14d, a dead end): no mouth there, and it may stand outside the
      * rooms; a teleport (`portals[].fromEnd`) may send R-01 back elsewhere from it.
@@ -2023,9 +2035,11 @@ export const roomDocumentSchema = z.strictObject({
       const run = size[slope[1] === 'x' ? 0 : 2];
       // The robot footprint reaches 0.2 m up the slope: steeper than 0.3 it would face a wall.
       // A ramp under a belt (greg 2026-12-11, stairwell of the tank) goes up to the stairs' slope.
-      const steepest = mechanism?.type === 'conveyor' ? STAIRS_MAX_SLOPE : 0.3;
+      // A slippery ramp (lot CONDUITS-10) too: R-01 is not meant to climb it, it slides back.
+      const slippery = mechanism?.type === 'conveyor' || resolveSurface(room.entities[index]!.physics).grip <= STOPPED_BELT.grip + 1e-9;
+      const steepest = slippery ? STAIRS_MAX_SLOPE : 0.3;
       if (size[1] / run > steepest + 1e-9) {
-        context.addIssue({ code: 'custom', path: ['entities', index, 'size'], message: mechanism?.type === 'conveyor' ? 'Rampe à tapis trop raide : 60 cm de montée par mètre au maximum.' : 'Rampe trop raide : 30 cm de montée par mètre au maximum.' });
+        context.addIssue({ code: 'custom', path: ['entities', index, 'size'], message: slippery ? 'Rampe à tapis ou glissante trop raide : 60 cm de montée par mètre au maximum.' : 'Rampe trop raide : 30 cm de montée par mètre au maximum.' });
       }
     }
     if (shape === 'stairs' && slope) {

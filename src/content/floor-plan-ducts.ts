@@ -1,4 +1,4 @@
-import { climbConveyor, ductBeltEntities } from './duct-belt';
+import { climbConveyor, ductBeltEntities, sideBelt } from './duct-belt';
 import { ductFillEntities } from './duct-fill';
 import { intersection, normalize, subtractAll, type Point, type Rect } from './plan-rects';
 import { frameFor } from './opening-frame';
@@ -118,7 +118,7 @@ export const DUCT_DECK = 0.05;
 export const ductTop = (duct: { readonly height?: number; readonly elevation?: number }) => round(ductElevation(duct) + ductHeight(duct) + DUCT.shell);
 /** The heights a point of a duct may be laid at (PL-14a), up to 2 m. */
 export const DUCT_LEVELS = [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 2] as const;
-type Levelled = Pick<PlanDuct, 'points' | 'elevation' | 'levels'> & { readonly incline?: true | undefined };
+type Levelled = Pick<PlanDuct, 'points' | 'elevation' | 'levels'> & { readonly incline?: true | undefined; readonly slick?: readonly number[] | undefined };
 /** Height of a duct's inside floor at each of its points (PL-14a): its `levels`, or its elevation. */
 export const ductLevels = (duct: Levelled) => duct.points.map((_, index) => duct.levels?.[index] ?? ductElevation(duct));
 /** Whether a duct climbs or goes down somewhere (PL-14a). */
@@ -164,6 +164,7 @@ export function sideClimb(duct: Levelled, index: number): SideClimb | undefined 
   const [from, to] = side.axis === 'x' ? [side.from[0], side.to[0]] : [side.from[1], side.to[1]];
   const up = (Math.sign(to - from) * (b > a ? 1 : -1)) as 1 | -1;
   const across = side.axis === 'x' ? side.from[1] : side.from[0];
+  const slick = duct.slick?.includes(index) ?? false;
   const rectOf = (start: number, end: number) => side.axis === 'x'
     ? { x: start, z: round(across - HALF), width: round(end - start), depth: round(HALF * 2) }
     : { x: round(across - HALF), z: start, width: round(HALF * 2), depth: round(end - start) };
@@ -177,11 +178,13 @@ export function sideClimb(duct: Levelled, index: number): SideClimb | undefined 
     const [lowMargin, highMargin] = from <= to ? [fromMargin, toMargin] : [toMargin, fromMargin];
     const [start, end] = [round(Math.min(from, to) + lowMargin), round(Math.max(from, to) - highMargin)];
     const run = Math.max(EPS, end - start);
-    const stairs = (high - low) / run > DUCT_CLIMB.ramp + EPS;
+    // A slippery climb (lot CONDUITS-10) stays a smooth ramp, however steep.
+    const stairs = !slick && (high - low) / run > DUCT_CLIMB.ramp + EPS;
     return { index, start, end, low, high, stairs, up, rect: rectOf(start, end), shell: [start, end], incline: true };
   }
-  const stairs = high - low > DUCT_CLIMB.ramp + EPS;
-  const run = Math.ceil((high - low) / (stairs ? DUCT_CLIMB.stairsSlope : DUCT_CLIMB.rampSlope) / 0.05 - EPS) * 0.05;
+  const steep = high - low > DUCT_CLIMB.ramp + EPS;
+  const stairs = steep && !slick;
+  const run = Math.ceil((high - low) / (steep ? DUCT_CLIMB.stairsSlope : DUCT_CLIMB.rampSlope) / 0.05 - EPS) * 0.05;
   const middle = (from + to) / 2;
   const [start, end] = [round(middle - run / 2), round(middle + run / 2)];
   return { index, start, end, low, high, stairs, up, rect: rectOf(start, end), shell: [round(start - EXIT_CLEAR), round(end + EXIT_CLEAR)] };
@@ -955,11 +958,14 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
     const climb = sideClimb(duct, index);
     if (!climb) return;
     const axis = sides[index]!.axis;
+    const slick = !climb.stairs && (duct.slick?.includes(index) ?? false);
     entities.push({
-      id: `plan-duct-${duct.id}-climb-${index + 1}`, label: `${climb.stairs ? 'Marches' : 'Rampe'} intérieures · conduit ${duct.id}`,
+      id: `plan-duct-${duct.id}-climb-${index + 1}`, label: `${climb.stairs ? 'Marches' : slick ? 'Pente glissante' : 'Rampe'} intérieures · conduit ${duct.id}`,
       structure: 'floor', solid: false, shape: climb.stairs ? 'stairs' : 'ramp', slope: `${climb.up > 0 ? '+' : '-'}${axis}`, color: look.tint,
       // A belt duct (lot TAPIS-37): the belt goes up or down with it.
-      ...(duct.belt ? { mechanism: climbConveyor(sides, index, duct.belt) } : {}),
+      ...(duct.belt && climbConveyor(sides, index, sideBelt(duct, index)) ? { mechanism: climbConveyor(sides, index, sideBelt(duct, index)) } : {}),
+      // A slippery climb (lot CONDUITS-10): oily metal, the tracks slip, R-01 slides back down.
+      ...(slick ? { physics: { material: 'oily' } } : {}),
       position: [round(climb.rect.x + climb.rect.width / 2), round((climb.low + climb.high) / 2), round(climb.rect.z + climb.rect.depth / 2)],
       size: [climb.rect.width, round(climb.high - climb.low), climb.rect.depth],
     } as Entity);
@@ -1099,7 +1105,7 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
   // Its belt (lot TAPIS-37): on its floor, up its climbs, round its banked corners.
   if (duct.belt) {
     entities.push(...ductBeltEntities({
-      id: duct.id, speed: duct.belt, sides, half: HALF,
+      id: duct.id, speed: duct.belt, sideSpeeds: duct.beltSides, sides, half: HALF,
       climb: index => sideClimb(duct, index), level: (index, along) => levelAlong(duct, index, along),
       plate: level => (level <= EPS ? PLATE : 0),
       cuts: [...bottoms.map(item => item.place.inside), ...parentInside, ...exits.map(exit => exit.rect)],
