@@ -7,6 +7,7 @@ import { button, el, hint } from '../dom';
 import { icon } from '../icons';
 import { download } from '../layout';
 import { confirmNear } from './confirm';
+import { clipStarters } from '../../content/animation/clip-starters';
 import { importAnimationFile } from './library-import';
 import { checkField, iconButton, keepFocus, numberField, section, selectField, textField, vectorInput } from './fields';
 import { aidLabels, aidNames, type Panel, type Workbench } from './workbench';
@@ -41,6 +42,10 @@ export function mountLibrary(root: HTMLElement, bench: Workbench): Panel {
     const consequences = [
       users.length ? `${users.length} bloc(s) de signal qui la commandent ou la lisent (${users.map(entity => entity.label).join(', ')}) seront supprimés avec leurs liens.` : '',
       references.length ? `${references.length} animation(s) qui la lancent, l’attendent ou la contiennent perdront cette référence.` : '',
+      // Orchestrer and the terminal name it too (ANIMER-5): said before it goes.
+      ...(clipStarters(bench.room() ?? {}).get(clip.id) ?? []).map(starter => (starter.kind === 'reaction'
+        ? `La réaction « ${starter.label} » d’Orchestrer la lance : elle nommera une animation absente.`
+        : `Le programme « ${starter.label} » du terminal la lance : il nommera une animation absente.`)),
     ].filter(Boolean);
     const go = () => {
       // The room as it is when the author says yes.
@@ -54,6 +59,8 @@ export function mountLibrary(root: HTMLElement, bench: Workbench): Panel {
     else go();
   }
 
+  /** Who starts each clip from Orchestrer or the terminal, read once per drawing of the list. */
+  let starters_: ReturnType<typeof clipStarters> | undefined;
   function clipRow(clip: AnimationClip) {
     const open = bench.clip()?.id === clip.id;
     const line = el('div', { className: `anim-clip-row${open ? ' is-open' : ''}` });
@@ -65,6 +72,13 @@ export function mountLibrary(root: HTMLElement, bench: Workbench): Panel {
     if (clip.autoplay) badges.append(el('small', { className: 'anim-badge', title: 'Démarre avec le niveau' }, 'auto'));
     if (clip.loop !== 'none') badges.append(el('small', { className: 'anim-badge', title: clip.loop === 'loop' ? 'En boucle' : 'Aller-retour' }, clip.loop === 'loop' ? '∞' : '⇄'));
     if (clip.cinematic) badges.append(el('small', { className: 'anim-badge', title: 'Cinématique' }, 'ciné'));
+    // Started from Orchestrer or the terminal (ANIMER-5): seen in the list, its tab « Logique » says by what.
+    const starters = (starters_ ??= clipStarters(bench.room() ?? {})).get(clip.id);
+    if (starters?.length) {
+      const badge = el('small', { className: 'anim-badge', title: `${starters.map(starter => `${starter.kind === 'reaction' ? 'Réaction' : 'Terminal'} « ${starter.label} »`).join('\n')}\nLancée depuis Orchestrer ou le terminal (onglet « Logique »).` }, '⚡');
+      badge.dataset.animStartedBy = String(starters.length);
+      badges.append(badge);
+    }
     const trash = iconButton(icon('trash'), 'Supprimer', () => remove(clip, trash));
     line.append(name, badges,
       iconButton(icon('copy'), 'Dupliquer', () => {
@@ -259,6 +273,7 @@ export function mountLibrary(root: HTMLElement, bench: Workbench): Panel {
           root.append(hint('Le niveau joue. « Éditer » rouvre la bibliothèque d’animations.'));
           return;
         }
+        starters_ = undefined;
         root.append(clipsSection(), routesSection(), camerasSection(), aidsSection(), reuseSection());
       });
     },

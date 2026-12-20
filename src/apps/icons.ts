@@ -50,6 +50,9 @@ const paths = {
   /** Crossed move arrows: an object the editor does not move (floor-plan structure). */
   moveOff: '<path d="M12 3v18M3 12h18"/><path d="M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/><path d="M4 4l16 16"/>',
   eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  /** Tracks of « Animer » (ANIMER-2b): locked, played alone. */
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  solo: '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1"/><rect x="17" y="14" width="4" height="6" rx="1"/>',
   eyeOff: '<path d="M3 3l18 18"/><path d="M10.6 5.1A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7a9.8 9.8 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
   /** Robot view: camera shutter, projector, lean the head left or right, keep a photo in memory. */
   leanLeft: '<path d="M7 7.5A7 7 0 1 1 5 12"/><path d="M3.5 6.5L7 7.5l-1 3.6"/><path d="M9 15.5l6-3.5"/>',

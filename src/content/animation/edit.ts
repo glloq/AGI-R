@@ -187,7 +187,9 @@ export function moveTrack(clip: AnimationClip, id: string, delta: number): Anima
 export function trackTitle(track: AnimationTrack): string {
   if (track.label) return track.label;
   switch (track.type) {
-    case 'keys': case 'behaviour': return properties[track.property].label;
+    // A joint says which one (ANIMER-3): six « Pièce articulée » rows could not be told apart.
+    case 'keys': return track.property === 'model.part' && track.part ? `Articulation « ${track.part} »` : properties[track.property].label;
+    case 'behaviour': return properties[track.property].label;
     case 'signal': return `Signal « ${track.channel} »`;
     case 'events': return 'Événements';
     case 'camera': return 'Caméra';
@@ -563,9 +565,9 @@ export function partTrack(clip: AnimationClip, entity: string, part: string) {
 /**
  * Curseurs d'articulations (lot AR-3, docs/105): keys at `time` the share (0..1) of each named part
  * of an entity's model, on the track of that part (made when missing, from its rest at 0 s, as
- * `keyPose` does). Undefined when the clip has no room left for a new track.
+ * `keyPose` does), in `group` when given (the model's name). Undefined when the clip has no room left for a new track.
  */
-export function keyModelParts(clip: AnimationClip, entity: string, shares: ReadonlyMap<string, number>, time: number): AnimationClip | undefined {
+export function keyModelParts(clip: AnimationClip, entity: string, shares: ReadonlyMap<string, number>, time: number, group?: string): AnimationClip | undefined {
   let next = clip;
   const t = clampTime(time, clip.duration);
   for (const [part, raw] of shares) {
@@ -576,6 +578,8 @@ export function keyModelParts(clip: AnimationClip, entity: string, shares: Reado
       if (next.tracks.length >= ANIMATION_LIMITS.tracks) return undefined;
       next = addTrack(next, {
         id: trackId(next, `${entity}-${part}`), type: 'keys', enabled: true, targets: [entity], property: 'model.part', part,
+        // The joints of one model sit together in the timeline, folded under its name (ANIMER-3).
+        ...(group ? { group: group.slice(0, 40) } : {}),
         keys: t > SAME_TIME ? [{ t: 0, v: 0 }, { t, v: share }] : [{ t: 0, v: share }],
       });
     }

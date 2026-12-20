@@ -22,7 +22,7 @@ import { TICK_SECONDS } from '../../core/clock';
 import { trackValueAt } from '../../runtime/animation/compile';
 import type { CameraPose } from '../../runtime/animation/engine';
 import type { EditLight } from '../../rendering/view';
-import { button, el } from '../dom';
+import { button, el, hint } from '../dom';
 import { icon } from '../icons';
 import type { PoseHooks } from '../sandbox-editor';
 import { cameraPreset } from '../editor-camera-bar';
@@ -39,6 +39,7 @@ import { ROW, RULER, Timeline, type TimelineRow } from './timeline';
 import type { Aid, Editor, Session, Workbench } from './workbench';
 import { trackConflicts } from './conflicts';
 import { mountBudget } from './budget';
+import { itemText } from './item-text';
 
 /** What the Lab gives the animation mode: its editor, its running session and a way to replay the room. */
 export interface AnimationEditorHost {
@@ -91,7 +92,7 @@ function loadPrefs(): Prefs {
 }
 
 const markup = `
-  <div class="anim-resize" data-anim-resize role="separator" aria-orientation="horizontal" aria-label="Hauteur du panneau d’animation" tabindex="0" title="Glisser pour changer la hauteur du panneau"></div>
+  <div class="anim-resize" data-anim-resize role="separator" aria-orientation="horizontal" aria-label="Hauteur du panneau d’animation" tabindex="0" title="Glisser pour changer la hauteur du panneau ; double-clic : l’ajuster à son contenu"></div>
   <header class="anim-bar">
     <select data-anim-clip aria-label="Animation ouverte" title="Animation ouverte"></select>
     <button type="button" class="has-icon" data-anim-new aria-label="Nouvelle animation" title="Nouvelle animation">${icon('plus')}</button>
@@ -358,7 +359,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     const open = findClip(current.animations, clipId);
     if (!open || (!pending.size && !pendingParts.size) || !current.animations) return current;
     let posed: AnimationClip | undefined = pending.size ? keyPose(open, pending, time) : open;
-    for (const [entity, shares] of pendingParts) posed = posed && keyModelParts(posed, entity, shares, time);
+    for (const [entity, shares] of pendingParts) posed = posed && keyModelParts(posed, entity, shares, time, entityOf(entity)?.label);
     return posed ? { ...current, animations: updateClip(current.animations, open.id, () => posed) } : current;
   }
 
@@ -809,6 +810,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     snap: () => prefs.snap,
     clipDuration: id => findClip(room()?.animations, id)?.duration,
     label: (kind, id) => (kind === 'camera' ? animations().cameras.find(item => item.id === id)?.label : kind === 'behaviour' ? findBehaviour(id)?.label : kind === 'gesture' ? animations().gestures?.find(item => item.id === id)?.label : findClip(room()?.animations, id)?.label) ?? id,
+    itemText: item => itemText(item, { entity: id => entityOf(id)?.label ?? id, clip: id => findClip(room()?.animations, id)?.label ?? id }),
     gestureLength: id => {
       const gesture = animations().gestures?.find(item => item.id === id);
       return gesture ? gestureDuration(gesture) : undefined;
@@ -1037,7 +1039,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     keyParts(entity, shares) {
       const current = clip();
       if (!current) { report('Ouvrez ou créez une animation avant de poser une clé.'); return false; }
-      const posed = keyModelParts(current, entity, shares, time);
+      const posed = keyModelParts(current, entity, shares, time, entityOf(entity)?.label);
       if (!posed) { report(`Une animation a au plus ${ANIMATION_LIMITS.tracks} pistes.`); return false; }
       for (const part of shares.keys()) pendingParts.get(entity)?.delete(part);
       if (!pendingParts.get(entity)?.size) pendingParts.delete(entity);
@@ -1179,6 +1181,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     const current = clip();
     const clips = animations().clips;
     clipSelect.replaceChildren(...(clips.length ? clips.map(item => new Option(item.label, item.id, false, item.id === clipId)) : [new Option(editing ? 'Aucune animation' : 'Test du niveau', '')]));
+    // Its name is cut in a narrow bar: the whole name on hover (ANIMER-6).
+    clipSelect.title = `Animation ouverte : ${clips.find(item => item.id === clipId)?.label ?? 'aucune'}`;
     clipSelect.disabled = !editing || !clips.length;
     const running = preview?.running === true;
     for (const control of dock.querySelectorAll<HTMLButtonElement>('[data-anim-go]')) control.disabled = !editing || !current;
@@ -1237,7 +1241,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   }
 
   function renderHeads() {
-    heads.replaceChildren(el('div', { className: 'anim-head-ruler' }, clip() ? `${clip()!.tracks.length}/${ANIMATION_LIMITS.tracks} pistes` : ''));
+    heads.replaceChildren(el('div', { className: 'anim-head-ruler' }, clip() ? `${clip()!.tracks.length} piste${clip()!.tracks.length > 1 ? 's' : ''} (${ANIMATION_LIMITS.tracks} au plus)` : ''));
     const current = room();
     const conflicts = current && clipId ? trackConflicts(current, clipId, bench.entityLabel) : undefined;
     for (const item of rows()) {
@@ -1252,9 +1256,10 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       const line = el('div', { className: `anim-head${current.id === activeTrack ? ' is-active' : ''}${current.enabled ? '' : ' is-muted'}` });
       line.dataset.animTrack = current.id;
       line.dataset.type = current.type;
-      const flag = (label: string, text: string, pressed: boolean, title: string, change: (track: AnimationTrack) => AnimationTrack) => {
-        const node = button(text, () => changeClip(open => updateTrack(open, current.id, change)), title);
-        node.className = 'anim-flag';
+      const flag = (label: string, glyph: Parameters<typeof icon>[0], pressed: boolean, title: string, change: (track: AnimationTrack) => AnimationTrack) => {
+        const node = button('', () => changeClip(open => updateTrack(open, current.id, change)), title);
+        node.innerHTML = icon(glyph);
+        node.className = 'anim-flag has-icon';
         node.setAttribute('aria-label', label);
         node.setAttribute('aria-pressed', String(pressed));
         return node;
@@ -1262,15 +1267,23 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       const without = (source: AnimationTrack, key: 'solo' | 'locked') => { const rest = { ...source }; delete rest[key]; return rest; };
       // Two tracks may write the same property: the name says whose, and what kind of track it is.
       const targeted = current.type === 'keys' || current.type === 'behaviour';
-      const whose = !targeted || current.label ? '' : current.targets.length === 1 ? bench.entityLabel(current.targets[0]!) : `${current.targets.length} objets`;
-      const name = button(trackTitle(current), () => setTrack(current.id),
+      // A named track of keys says what it moves (ANIMER-3: « AGV de l’atelier · Déplacement »).
+      const whose = !targeted ? '' : current.label ? (current.type === 'keys' ? (current.property === 'model.part' ? 'Articulation' : properties[current.property].label) : '') : current.targets.length === 1 ? bench.entityLabel(current.targets[0]!) : `${current.targets.length} objets`;
+      const name = button(trackTitle(current), () => {
+        setTrack(current.id);
+        // Its object is chosen in the view too (ANIMER-3): « Enregistrer » and the inspector act on it at once.
+        const targets = current.type === 'keys' || current.type === 'behaviour' ? current.targets : [];
+        if (targets[0] && entityOf(targets[0]) && !bench.selected().some(entity => targets.includes(entity.id))) editor.select(targets[0]);
+      },
         targeted ? `${current.type === 'behaviour' ? `Comportement « ${findBehaviour(current.behaviour)?.label ?? current.behaviour} »` : 'Clés'} · ${current.targets.map(bench.entityLabel).join(', ')}` : trackTitle(current));
       name.className = 'anim-head-name';
-      if (whose) name.append(el('small', {}, ` · ${whose}`));
+      // Under a group named after its object, the object is not said again.
+      if (whose && whose !== current.group) name.append(el('small', {}, ` · ${whose}`));
       line.append(
-        flag('Muette', 'M', !current.enabled, 'Muette : la piste est gardée mais ne joue pas', source => ({ ...source, enabled: !source.enabled })),
-        flag('Solo', 'S', current.solo === true, 'Solo : seules les pistes solo jouent', source => (source.solo ? without(source, 'solo') : { ...source, solo: true })),
-        flag('Verrou', 'V', current.locked === true, 'Verrouillée : la piste ne se modifie plus', source => (source.locked ? without(source, 'locked') : { ...source, locked: true })),
+        // Icons, not letters (ANIMER-2b): an open eye plays, a crossed one is muted.
+        flag('Muette', current.enabled ? 'eye' : 'eyeOff', !current.enabled, current.enabled ? 'La piste joue. Clic : la rendre muette (gardée, mais ne joue pas)' : 'Muette : la piste est gardée mais ne joue pas. Clic : la refaire jouer', source => ({ ...source, enabled: !source.enabled })),
+        flag('Solo', 'solo', current.solo === true, 'Solo : seules les pistes solo jouent', source => (source.solo ? without(source, 'solo') : { ...source, solo: true })),
+        flag('Verrou', 'lock', current.locked === true, 'Verrouillée : la piste ne se modifie plus', source => (source.locked ? without(source, 'locked') : { ...source, locked: true })),
         name,
       );
       const clash = conflicts?.get(current.id);
@@ -1290,6 +1303,13 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
         line.append(add);
       }
       heads.append(line);
+    }
+    // No track yet (ANIMER-7): the ways to make one, where the tracks will be.
+    if (clip() && !clip()!.tracks.length) {
+      const empty = hint('Aucune piste. Choisissez un objet, puis ◆ à côté d’une propriété (colonne de droite), « Enregistrer » ou un comportement. « + Piste… » ajoute une piste vide.');
+      empty.classList.add('anim-heads-empty');
+      empty.dataset.animNoTrack = '';
+      heads.append(empty);
     }
     heads.style.minHeight = `${RULER + Math.max(1, rows().length) * ROW + 4}px`;
   }
@@ -1394,7 +1414,12 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     if (!current) return;
     if (animations().clips.length >= ANIMATION_LIMITS.clips) return report(`Une salle a au plus ${ANIMATION_LIMITS.clips} animations.`);
     const made = newClip(current.animations, `Animation ${animations().clips.length + 1}`);
-    if (changeAnimations(addClip(current.animations, made), `« ${made.label} » créée. Sélectionnez un objet, puis « Enregistrer » pour poser ses clés, ou l’onglet « Comportements ».`)) openClip(made.id);
+    // What to do next, said for what is chosen now (ANIMER-7): no « Sélectionnez un objet » with one chosen.
+    const picked = bench.selected();
+    const next = picked.length
+      ? `${picked.length === 1 ? `« ${picked[0]!.label} » est choisi` : `${picked.length} objets sont choisis`} : ◆ à côté d’une propriété (à droite) pose une clé, « Enregistrer » garde ce que vous faites dans la vue.`
+      : 'Choisissez un objet, puis ◆ à côté d’une propriété (à droite) ou « Enregistrer » ; ou l’onglet « Comportements ».';
+    if (changeAnimations(addClip(current.animations, made), `« ${made.label} » créée. ${next}`)) openClip(made.id);
   };
   for (const control of dock.querySelectorAll<HTMLButtonElement>('[data-anim-go]')) {
     control.onclick = () => {
@@ -1518,6 +1543,22 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     const move = (moveEvent: PointerEvent) => { prefs.share = clampShare(startShare + (startY - moveEvent.clientY) / available); applyLayout(); };
     grip.addEventListener('pointermove', move, { signal });
     grip.addEventListener('pointerup', () => { grip.removeEventListener('pointermove', move); savePrefs(); }, { once: true, signal });
+  }, { signal });
+  // Double click on the edge (ANIMER-4): the panel takes the height its content needs (the tracks
+  // of the open animation, or the open tab), the view gets the rest.
+  grip.addEventListener('dblclick', () => {
+    if (dockFolded()) return;
+    const available = applyLayout();
+    const now = dock.getBoundingClientRect().height;
+    const tracks = q('.anim-tracks');
+    const pane = dock.querySelector<HTMLElement>('.anim-pane:not([hidden])');
+    const extra = prefs.tab === 'timeline'
+      ? RULER + Math.max(1, rows().length) * ROW + 8 - tracks.clientHeight
+      : pane ? pane.scrollHeight - pane.clientHeight : 0;
+    prefs.share = clampShare((now + extra) / available);
+    savePrefs();
+    applyLayout();
+    report(`Panneau ajusté à son contenu (${Math.round(prefs.share * 100)} % de la hauteur). Glisser le bord pour le régler à la main.`);
   }, { signal });
   grip.addEventListener('keydown', event => {
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;

@@ -4,7 +4,7 @@ import { animationAdvice } from '../../content/animation/advice';
 import type { Easing } from '../../content/animation/easing';
 import {
   deleteItems, duplicateItems, duplicateTrack, moveItems, moveTrack, removeTracks, renameClip, replaceItem, resizeClip, reverseItems, scaleItems, setKeyComponent, setStagger, setTargets,
-  timedItems, trackTitle, updateTrack,
+  partTrack, timedItems, trackTitle, updateTrack,
 } from '../../content/animation/edit';
 import { functionalOn, properties, propertyIds, type PropertyId } from '../../content/animation/properties';
 import { animationCues, type AnimationClip, type AnimationEvent, type AnimationTrack, type Stagger } from '../../content/animation/schema';
@@ -143,7 +143,14 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
       slider.onchange = () => { bench.keyParts(entity.id, new Map([[joint.id, Number(slider.value)]])); };
       const axis = range.axis.toUpperCase();
       const name = el('span', { className: 'anim-prop-name', title: `${joint.label}. Réglé dans Meshs › Mouvement › Pièces mobiles.` }, `${joint.id} · ${axis}`);
-      const line = el('div', { className: 'anim-prop anim-joint' }, name, slider, reading);
+      // ◆ as on every other property (ANIMER-8); filled when the joint has a key at the play head.
+      const track = clip ? partTrack(clip, entity.id, joint.id) : undefined;
+      const keyed = track?.keys.some(key => Math.abs(key.t - bench.time()) < 1e-3) === true;
+      const key = button('◆', () => { bench.keyParts(entity.id, new Map([[joint.id, shares.get(joint.id)!]])); }, keyed ? 'Clé posée ici : clic pour la remplacer par la position du curseur' : 'Poser une clé de cette articulation à la tête de lecture');
+      key.className = `anim-key${keyed ? ' is-keyed' : ''}`;
+      key.disabled = !clip;
+      key.dataset.animJointKey = joint.id;
+      const line = el('div', { className: 'anim-prop anim-joint' }, name, slider, reading, key);
       line.dataset.animJointLine = joint.id;
       box.append(line);
     }
@@ -633,11 +640,14 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
         const item = itemSection(clip);
         if (item) root.append(item);
         if (track) root.append(trackSection(clip, track));
-        root.append(selectionSection(clip));
+        // Nothing selected: the animation's settings come first, the hint to select an object after (ANIMER-2c).
+        const picked = bench.selected().length > 0;
+        if (picked) root.append(selectionSection(clip));
         const settings = clipSection(clip);
         // The clip settings fold away while a track or an item is being edited.
         settings.open = !track && !item;
         root.append(settings);
+        if (!picked) root.append(selectionSection(clip));
       });
       curveFocus.restore();
     },
