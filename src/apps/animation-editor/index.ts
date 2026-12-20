@@ -39,6 +39,7 @@ import { ROW, RULER, Timeline, type TimelineRow } from './timeline';
 import type { Aid, Editor, Session, Workbench } from './workbench';
 import { trackConflicts } from './conflicts';
 import { mountBudget } from './budget';
+import { itemText } from './item-text';
 
 /** What the Lab gives the animation mode: its editor, its running session and a way to replay the room. */
 export interface AnimationEditorHost {
@@ -809,6 +810,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     snap: () => prefs.snap,
     clipDuration: id => findClip(room()?.animations, id)?.duration,
     label: (kind, id) => (kind === 'camera' ? animations().cameras.find(item => item.id === id)?.label : kind === 'behaviour' ? findBehaviour(id)?.label : kind === 'gesture' ? animations().gestures?.find(item => item.id === id)?.label : findClip(room()?.animations, id)?.label) ?? id,
+    itemText: item => itemText(item, { entity: id => entityOf(id)?.label ?? id, clip: id => findClip(room()?.animations, id)?.label ?? id }),
     gestureLength: id => {
       const gesture = animations().gestures?.find(item => item.id === id);
       return gesture ? gestureDuration(gesture) : undefined;
@@ -1237,7 +1239,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   }
 
   function renderHeads() {
-    heads.replaceChildren(el('div', { className: 'anim-head-ruler' }, clip() ? `${clip()!.tracks.length}/${ANIMATION_LIMITS.tracks} pistes` : ''));
+    heads.replaceChildren(el('div', { className: 'anim-head-ruler' }, clip() ? `${clip()!.tracks.length} piste${clip()!.tracks.length > 1 ? 's' : ''} (${ANIMATION_LIMITS.tracks} au plus)` : ''));
     const current = room();
     const conflicts = current && clipId ? trackConflicts(current, clipId, bench.entityLabel) : undefined;
     for (const item of rows()) {
@@ -1252,9 +1254,10 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       const line = el('div', { className: `anim-head${current.id === activeTrack ? ' is-active' : ''}${current.enabled ? '' : ' is-muted'}` });
       line.dataset.animTrack = current.id;
       line.dataset.type = current.type;
-      const flag = (label: string, text: string, pressed: boolean, title: string, change: (track: AnimationTrack) => AnimationTrack) => {
-        const node = button(text, () => changeClip(open => updateTrack(open, current.id, change)), title);
-        node.className = 'anim-flag';
+      const flag = (label: string, glyph: Parameters<typeof icon>[0], pressed: boolean, title: string, change: (track: AnimationTrack) => AnimationTrack) => {
+        const node = button('', () => changeClip(open => updateTrack(open, current.id, change)), title);
+        node.innerHTML = icon(glyph);
+        node.className = 'anim-flag has-icon';
         node.setAttribute('aria-label', label);
         node.setAttribute('aria-pressed', String(pressed));
         return node;
@@ -1268,9 +1271,10 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       name.className = 'anim-head-name';
       if (whose) name.append(el('small', {}, ` · ${whose}`));
       line.append(
-        flag('Muette', 'M', !current.enabled, 'Muette : la piste est gardée mais ne joue pas', source => ({ ...source, enabled: !source.enabled })),
-        flag('Solo', 'S', current.solo === true, 'Solo : seules les pistes solo jouent', source => (source.solo ? without(source, 'solo') : { ...source, solo: true })),
-        flag('Verrou', 'V', current.locked === true, 'Verrouillée : la piste ne se modifie plus', source => (source.locked ? without(source, 'locked') : { ...source, locked: true })),
+        // Icons, not letters (ANIMER-2b): an open eye plays, a crossed one is muted.
+        flag('Muette', current.enabled ? 'eye' : 'eyeOff', !current.enabled, current.enabled ? 'La piste joue. Clic : la rendre muette (gardée, mais ne joue pas)' : 'Muette : la piste est gardée mais ne joue pas. Clic : la refaire jouer', source => ({ ...source, enabled: !source.enabled })),
+        flag('Solo', 'solo', current.solo === true, 'Solo : seules les pistes solo jouent', source => (source.solo ? without(source, 'solo') : { ...source, solo: true })),
+        flag('Verrou', 'lock', current.locked === true, 'Verrouillée : la piste ne se modifie plus', source => (source.locked ? without(source, 'locked') : { ...source, locked: true })),
         name,
       );
       const clash = conflicts?.get(current.id);

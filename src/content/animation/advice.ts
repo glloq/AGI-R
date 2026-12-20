@@ -4,6 +4,7 @@ import type { AnimationClip, Animations } from './schema';
 import { gestureDuration } from './gesture';
 import type { Step } from '../reactions';
 import { roomObstacles, routeBlocks, standsIn, type SolidLike } from './robot-route-check';
+import { clipStarters } from './clip-starters';
 
 /**
  * What an author should know about the animations of a room, said in their words, each remark
@@ -35,7 +36,9 @@ type EntityLike = AnimationTarget & {
 interface RoomLike {
   readonly spawn?: readonly number[];
   /** Reactions: the objects their mouvements move are no fixed obstacle for the route. */
-  readonly reactions?: readonly { readonly do: readonly Step[] }[] | undefined;
+  readonly reactions?: readonly { readonly id?: string; readonly label?: string; readonly enabled?: boolean | undefined; readonly do: readonly Step[] }[] | undefined;
+  /** Programs of the terminal: one may start an animation too. */
+  readonly terminals?: readonly { readonly id?: string; readonly label?: string }[] | undefined;
   readonly entities: readonly EntityLike[];
   readonly links: readonly { readonly from: string; readonly to: string; readonly input?: string | undefined }[];
   readonly animations?: Animations | undefined;
@@ -135,6 +138,8 @@ export function animationAdvice(room: RoomLike, robot?: RobotReach): AnimationAd
   if (!animations) return [];
   const entities = new Map(room.entities.map(entity => [entity.id, entity]));
   const started = startedByClips(animations);
+  // A reaction of « Orchestrer » or the terminal starting it counts too (ANIMER-2a): no false « never ».
+  for (const [clip, by] of clipStarters(room)) if (by.some(starter => !starter.off)) started.add(clip);
   // The fixed solids a route may cross (only when the editor gave the robot's body).
   const body = robot?.radius !== undefined && robot.height !== undefined && robot.step !== undefined ? { radius: robot.radius, height: robot.height, step: robot.step } : undefined;
   const obstacles = body && room.spawn ? roomObstacles({ ...room, spawn: room.spawn, entities: room.entities.filter((entity): entity is EntityLike & SolidLike => entity.position !== undefined && entity.size !== undefined) }, body) : undefined;

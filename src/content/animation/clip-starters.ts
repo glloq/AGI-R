@@ -1,0 +1,51 @@
+/**
+ * Who starts an animation outside « Animer » (lot ANIMER-2a, docs/127): a reaction of
+ * « Orchestrer » (« Jouer l’animation »), or a program of the terminal. Read from the shape of the
+ * data, like « Logique du niveau » (level-logic.ts): an action has `do` and names its `clip`, a
+ * node of a program has `type: 'animation'`. Without it, « Animer » said « elle ne jouera jamais »
+ * of an animation a reaction plays (Complexe › « Sortie de boîte »). Editor code only.
+ */
+
+export interface ClipStarter {
+  readonly kind: 'reaction' | 'terminal';
+  /** Id of the reaction, or of the terminal program. */
+  readonly id: string;
+  readonly label: string;
+  /** A reaction switched off starts nothing while it stays so. */
+  readonly off?: boolean;
+}
+
+interface StarterRoom {
+  readonly reactions?: readonly { readonly id?: string; readonly label?: string; readonly enabled?: boolean | undefined }[] | undefined;
+  readonly terminals?: readonly { readonly id?: string; readonly label?: string }[] | undefined;
+}
+
+const starts = new Set(['play', 'resume', 'rewind']);
+
+function walk(value: unknown, found: Set<string>): void {
+  if (Array.isArray(value)) { for (const item of value) walk(item, found); return; }
+  if (!value || typeof value !== 'object') return;
+  const o = value as Record<string, unknown>;
+  if (typeof o.clip === 'string' && ((typeof o.do === 'string' && starts.has(o.do)) || o.type === 'animation')) found.add(o.clip);
+  for (const inner of Object.values(o)) if (inner && typeof inner === 'object') walk(inner, found);
+}
+
+/** Clip id → what starts it from « Orchestrer » or the terminal, in document order. */
+export function clipStarters(room: StarterRoom): Map<string, ClipStarter[]> {
+  const out = new Map<string, ClipStarter[]>();
+  const add = (clip: string, starter: ClipStarter) => {
+    const list = out.get(clip);
+    if (list) list.push(starter); else out.set(clip, [starter]);
+  };
+  for (const reaction of room.reactions ?? []) {
+    const found = new Set<string>();
+    walk(reaction, found);
+    for (const clip of found) add(clip, { kind: 'reaction', id: reaction.id ?? '', label: reaction.label ?? reaction.id ?? '', ...(reaction.enabled === false ? { off: true } : {}) });
+  }
+  for (const program of room.terminals ?? []) {
+    const found = new Set<string>();
+    walk(program, found);
+    for (const clip of found) add(clip, { kind: 'terminal', id: program.id ?? '', label: program.label ?? program.id ?? '' });
+  }
+  return out;
+}

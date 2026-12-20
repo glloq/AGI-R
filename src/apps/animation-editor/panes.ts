@@ -5,6 +5,7 @@ import { ANIMATION_LIMITS, type AnimationClip } from '../../content/animation/sc
 import { createPiece } from '../../content/pieces';
 import { ports, signalKind, type Entity, type Room } from '../../content/room';
 import { clipSentences } from '../../content/wiring-reading';
+import { clipStarters } from '../../content/animation/clip-starters';
 import { button, el, hint } from '../dom';
 import { checkField, keepFocus, selectField, selectInput, spoken } from './fields';
 import { paramField, type BehaviourTrack } from './params';
@@ -314,7 +315,7 @@ export function mountLogic(root: HTMLElement, bench: Workbench): Panel {
   function summary(room: Room, clip: AnimationClip, users: readonly Entity[]) {
     const { commands, reads } = clipSentences(room, clip.id);
     const box = el('div', { className: 'anim-logic-summary' }, heading('En phrases, comme dans « Orchestrer »'));
-    box.dataset.animLogicSummary = String(commands.length + reads.length);
+    box.dataset.animLogicSummary = String(commands.length + reads.length + (clipStarters(room).get(clip.id)?.length ?? 0));
     const list = el('ul', {});
     const line = (kind: 'command' | 'read', sentence: (typeof commands)[number]) => {
       const go = button(sentence.text, () => bench.automate(sentence.edge.to), 'Voir cette règle dans « Orchestrer »');
@@ -323,6 +324,15 @@ export function mountLogic(root: HTMLElement, bench: Workbench): Panel {
       list.append(item);
     };
     for (const sentence of commands) line('command', sentence);
+    // Reactions and terminal programs that start it (ANIMER-2a): said too, each a way to its atelier.
+    for (const starter of clipStarters(room).get(clip.id) ?? []) {
+      const text = starter.kind === 'reaction' ? `La réaction « ${starter.label} » la lance` : `Le programme « ${starter.label} » du terminal la lance`;
+      const go = button(starter.off ? `${text} (réaction désactivée)` : text, () => bench.automate(), starter.kind === 'reaction' ? 'Voir dans « Orchestrer »' : 'Ce programme se règle dans l’atelier du terminal');
+      const item = el('li', {}, go);
+      item.dataset.animRule = 'starter';
+      item.dataset.animStarter = starter.kind;
+      list.append(item);
+    }
     for (const sentence of reads) line('read', sentence);
     if (list.childElementCount) box.append(list);
     else box.append(hint(users.length
@@ -351,7 +361,9 @@ export function mountLogic(root: HTMLElement, bench: Workbench): Panel {
         left.dataset.animControllers = '';
         left.append(checkField('logic.autoplay', 'Démarre avec le niveau', clip.autoplay, autoplay => bench.changeClip(current => ({ ...current, autoplay })),
           'Cochée : l’animation part seule au début du niveau ; un contrôleur peut encore l’arrêter, la mettre en pause ou la relancer. Décochée : elle attend un contrôleur ou une autre animation.'));
-        if (!controllers.length) left.append(hint(clip.autoplay
+        const started = (clipStarters(room).get(clip.id) ?? []).some(starter => !starter.off);
+        if (!controllers.length && started) left.append(hint('Lancée par une réaction ou le terminal (voir les phrases ci-dessus) : un contrôleur n’est utile que pour la relier à un bouton ou à un capteur.'));
+        else if (!controllers.length) left.append(hint(clip.autoplay
           ? 'Aucun contrôleur : rien ne l’arrête. Un contrôleur relie des boutons, capteurs ou blocs logiques aux commandes de l’animation.'
           : 'Aucun contrôleur : rien ne la démarre. Ajoutez-en un et reliez « Démarrer » à un bouton ou à un capteur.'));
         for (const entity of controllers) left.append(controller(room, clip, entity));

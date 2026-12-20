@@ -633,11 +633,14 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
         const item = itemSection(clip);
         if (item) root.append(item);
         if (track) root.append(trackSection(clip, track));
-        root.append(selectionSection(clip));
+        // Nothing selected: the animation's settings come first, the hint to select an object after (ANIMER-2c).
+        const picked = bench.selected().length > 0;
+        if (picked) root.append(selectionSection(clip));
         const settings = clipSection(clip);
         // The clip settings fold away while a track or an item is being edited.
         settings.open = !track && !item;
         root.append(settings);
+        if (!picked) root.append(selectionSection(clip));
       });
       curveFocus.restore();
     },

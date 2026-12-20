@@ -111,6 +111,7 @@
 .anim-head-name small { color: var(--muted); font-size: .72rem; }
 .anim-flag { width: 20px; height: 20px; padding: 0 !important; font-size: .68rem !important; line-height: 1; border-radius: 4px; flex: none; }
 .anim-flag[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
+.anim-flag svg { width: 13px; height: 13px; }
 .anim-canvas { min-width: 0; overflow: hidden; }
 .anim-canvas canvas { display: block; touch-action: none; }
 
