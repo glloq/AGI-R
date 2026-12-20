@@ -45,7 +45,8 @@ test('onglet ZIA, Dialogues : créer un dialogue, ajouter une question, relier, 
   // Nothing chosen: the dialogue's settings say what it sends.
   await page.keyboard.press('Escape');
   const box = (await graph.boundingBox())!;
-  await page.mouse.click(box.x + box.width - 20, box.y + box.height - 20);
+  // The bottom left: the zoom (ZUX-1) sits bottom right.
+  await page.mouse.click(box.x + 20, box.y + box.height - 20);
   await expect(page.locator('[data-dlg-dialogue]')).toContainText('dit-oui');
   await page.screenshot({ path: test.info().outputPath('zia-dialogues.png') });
   // One undo step takes the message back.

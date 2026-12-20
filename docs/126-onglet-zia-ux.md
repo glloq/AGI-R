@@ -1,0 +1,38 @@
+# 126 — L'onglet ZIA plus simple à utiliser (lots ZUX)
+
+Demande de greg (2026-12-20, 8 h 24) : « continuer amélioration UX sur onglet Orchestrer et ZIA et
+Animer pour les 7 prochaines heures ». Ce document porte la partie ZIA (Orchestrer et Animer ont leurs
+propres fils). Cap fixé le 2026-12-19 (docs/108) : une seule logique en nœuds par IA, l'IA choisie en
+haut à gauche, l'aperçu joueur dans l'inspecteur, plus rien du vieux terminal.
+
+## Audit rapide (main 533b1cc, Complexe, écran 1366 × 768)
+
+| # | Friction relevée | Lot |
+|---|---|---|
+| 1 | Le graphe s'ouvre « tout voir » : sur un dialogue de 12 nœuds, zoom 43 %, texte illisible | ZUX-1 |
+| 2 | Molette : le zoom part du coin du graphe, pas du pointeur ; aucun repère du zoom ni bouton | ZUX-1 |
+| 3 | Barre d'outils : icônes seules (💬 ☰ ⌨ ⏱ ☺ ◉ ⑂ ■) sous 700 px de large | ZUX-1 |
+| 4 | Après un clic sur un nœud, Suppr ne fait rien (le dessin refait perd le focus) | ZUX-1 |
+| 5 | Pas de copie de nœud : refaire deux branches qui se ressemblent = tout ressaisir | ZUX-1 |
+| 6 | Un graphe déplacé à la main ne se range plus | ZUX-1 |
+| 7 | La liste montre tous les dialogues, quelle que soit l'IA choisie en haut | ZUX-2 |
+| 8 | Deux sélecteurs « ZIA / vide » à côté de « ＋ Dialogue » : on ne sait pas ce qu'ils font | ZUX-2 |
+| 9 | « Modèles en un clic » crée encore des Échanges (ancien format) ; les modèles de dialogue sont cachés dans le sélecteur « vide » | ZUX-2 |
+| 10 | Inspecteur, rien de choisi : l'essai prend toute la hauteur, le nom du dialogue est sous la ligne de flottaison | ZUX-3 |
+
+## ZUX-1 — Un graphe lisible et rapide à modifier
+
+- À l'ouverture, le graphe s'affiche **lisible** (zoom ≥ 85 %) : entier s'il tient, sinon à partir
+  du départ, le reste à un glisser. « ⤢ Tout voir » (ou touche F) le rétrécit en entier.
+- Zoom en bas à droite, comme une carte : − / valeur en % (clic = 100 %) / +. La molette zoome
+  autour du pointeur. Touches du graphe : + − 0 F.
+- **Double clic sur le fond** : un message à cet endroit (relié après le nœud choisi si sa sortie
+  est libre).
+- **⧉ Dupliquer** (Ctrl+D) : la copie mène aux mêmes suites (deux réponses qui rejoignent la même fin
+  en un geste). **▦ Ranger** : les nœuds en colonnes depuis le départ (Annuler remet les places).
+- Le nœud choisi garde le clavier : Suppr le retire, Ctrl+D le copie, Échap le désélectionne.
+- Les mots de la barre d'outils restent visibles jusqu'à 560 px de large (la barre passe sur deux
+  lignes au besoin).
+
+Données : aucune nouvelle. `duplicateNode` et `tidyDialogue` (src/content/dialogue-edit.ts) ne
+produisent que des dialogues valides du schéma existant.

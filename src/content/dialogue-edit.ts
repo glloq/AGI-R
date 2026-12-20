@@ -245,3 +245,26 @@ export function incomingCounts(dialogue: Dialogue): Map<string, number> {
   for (const node of dialogue.nodes) for (const out of nodeOuts(node)) if (out.next) counts.set(out.next, (counts.get(out.next) ?? 0) + 1);
   return counts;
 }
+
+/**
+ * ZUX-1 (docs/126): a copy of node `id`, beside it, under a free name. Its outputs lead where the
+ * original's lead (two branches that join the same follow-up in one gesture); nothing leads to it
+ * yet. The start is never copied.
+ */
+export function duplicateNode(dialogue: Dialogue, id: string): { dialogue: Dialogue; id: string } | undefined {
+  const node = dialogue.nodes.find(item => item.id === id);
+  if (!node || node.kind === 'start' || dialogue.nodes.length >= DIALOGUE_LIMITS.nodes) return undefined;
+  const copyId = freeId(id, dialogue.nodes.map(item => item.id));
+  const at = dialogueLayout(dialogue).get(id) ?? [0, 0];
+  const taken = [...dialogueLayout(dialogue).values()];
+  let place: [number, number] = [at[0] + 30, at[1] + 70];
+  while (taken.some(([x, y]) => Math.abs(x - place[0]) < 20 && Math.abs(y - place[1]) < 40)) place = [place[0] + 30, place[1] + 70];
+  const copy = { ...structuredClone(node), id: copyId, at: [Math.round(place[0]), Math.round(place[1])] as [number, number] };
+  return { dialogue: { ...dialogue, nodes: [...dialogue.nodes, copy as DialogueNode] }, id: copyId };
+}
+
+/** ZUX-1: every node back to its place by depth from the start (the « Ranger » button). */
+export function tidyDialogue(dialogue: Dialogue): Dialogue {
+  return { ...dialogue, nodes: dialogue.nodes.map(node => { const rest = { ...node }; delete rest.at; return rest; }) };
+}
+

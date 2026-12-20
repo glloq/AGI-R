@@ -1,7 +1,7 @@
 import { aiCast, aiCastIds, type AiCastId } from '../../content/ai-cast';
 import { consoleFaces, faceIds } from '../../content/console-faces';
 import {
-  addNode, dialogueLayout, dialogueStarters, DIALOGUE_NODE_SIZE, freeOut, incomingCounts, linkOut, moveNode, newDialogue, NODE_FAMILIES, nodeFamily, nodeOuts, removeNode, replaceNode, sendOut,
+  addNode, dialogueLayout, dialogueStarters, DIALOGUE_NODE_SIZE, duplicateNode, freeOut, incomingCounts, linkOut, moveNode, newDialogue, NODE_FAMILIES, nodeFamily, nodeOuts, removeNode, replaceNode, sendOut, tidyDialogue,
   withDialogue, withoutDialogue,
 } from '../../content/dialogue-edit';
 import { DIALOGUE_CHANNELS, DIALOGUE_LIMITS, DIALOGUE_NODE_WORDS, DIALOGUE_WAIT_LOOKS, dialogueLinks, speakerOf, type Dialogue, type DialogueNode, type DialogueNodeKind } from '../../content/dialogues';
@@ -87,6 +87,13 @@ function castIcon(who: AiCastId, ready: () => void) {
 
 /** Pan and zoom of each dialogue's graph, kept while the Lab is open. */
 const views = new Map<string, { pan: [number, number]; scale: number }>();
+/** ZUX-1: the next drawing of these dialogues shows the whole graph (« Tout voir »), however small. */
+const fitAll = new Set<string>();
+/** ZUX-1: the zoom the graph opens at, readable (greg 2026-12-20: tiny nodes at 1366 px). */
+const READABLE = 0.85;
+/** ZUX-1: the chosen node takes the keyboard after the redraw (Suppr, Ctrl+D, Échap work at once). */
+let focusChosen = false;
+const ZOOM = { min: 0.3, max: 2.5 } as const;
 
 function svg<K extends keyof SVGElementTagNameMap>(name: K, attributes: Record<string, string | number> = {}) {
   const node = document.createElementNS(SVG, name);
@@ -216,7 +223,24 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
     const out = freeOut(linkable) ?? nodeOuts(linkable)[0]!;
     commitDialogue(linkOut(dialogue, linkable.id, out.key, linkTo.value), dialogue.id, `« ${linkable.id} » (${out.label}) mène maintenant à « ${linkTo.value} ».`);
   };
-  const fit = button('⤢', () => { if (dialogue) { views.delete(dialogue.id); host.refresh(); } }, 'Tout voir : le graphe entier dans la vue', { dlgFit: '' });
+  const fit = button('⤢', () => { if (dialogue) { views.delete(dialogue.id); fitAll.add(dialogue.id); host.refresh(); } }, 'Tout voir : le graphe entier dans la vue (touche F sur le graphe)', { dlgFit: '' });
+  // ZUX-1 (docs/126): copy the chosen node (its outputs lead to the same follow-ups), tidy the graph.
+  const copy = button('⧉', () => duplicate(), 'Dupliquer le nœud choisi : la copie mène aux mêmes suites (Ctrl+D)', { dlgToolCopy: '' });
+  copy.disabled = !chosenNode || chosenNode.kind === 'start';
+  const tidy = button('▦', () => {
+    if (!dialogue) return;
+    views.delete(dialogue.id);
+    commitDialogue(tidyDialogue(dialogue), dialogue.id, 'Graphe rangé : chaque nœud en colonne selon sa distance au départ. Annuler remet les places.');
+  }, 'Ranger le graphe : les nœuds en colonnes depuis le départ (Annuler remet les places)', { dlgToolTidy: '' });
+  tidy.disabled = !dialogue || !dialogue.nodes.some(node => node.at);
+  function duplicate() {
+    if (!dialogue || !chosenNode || chosenNode.kind === 'start') return;
+    const made = duplicateNode(dialogue, chosenNode.id);
+    if (!made) { host.report(`Au plus ${DIALOGUE_LIMITS.nodes} nœuds par dialogue.`); return; }
+    state.node = made.id;
+    focusChosen = true;
+    commitDialogue(made.dialogue, dialogue.id, `« ${chosenNode.id} » copié en « ${made.id} » : ses sorties mènent aux mêmes suites ; reliez une sortie à lui.`);
+  }
   const remove = button('🗑', () => {
     if (!dialogue || !chosenNode || chosenNode.kind === 'start') return;
     state.node = undefined;
@@ -225,7 +249,7 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
   remove.disabled = !chosenNode || chosenNode.kind === 'start';
   const play = button('▶', () => { state.node = undefined; host.refresh(); }, 'Jouer la conversation à droite, comme en jeu', { dlgToolTest: '' });
   play.disabled = !dialogue || !chosenNode;
-  const toolbar = h('div', { className: 'dlg-toolbar', role: 'toolbar' }, palette, h('span', { className: 'term-spring' }), linkTo, fit, remove, play);
+  const toolbar = h('div', { className: 'dlg-toolbar', role: 'toolbar' }, palette, h('span', { className: 'term-spring' }), linkTo, copy, tidy, fit, remove, play);
   toolbar.setAttribute('aria-label', 'Outils du dialogue');
   toolbar.dataset.dlgToolbar = '';
   library.append(
@@ -258,7 +282,7 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
     return;
   }
   const box = h('div', { className: 'term-graph-box dlg-graph-box' });
-  box.append(drawGraph(dialogue, state, host, commitDialogue));
+  box.append(...drawGraph(dialogue, state, host, commitDialogue));
   panel.append(box);
 
   // Right: the chosen node, or the dialogue.
@@ -273,7 +297,7 @@ function drawGraph(dialogue: Dialogue, state: DialogueEditorState, host: Dialogu
   const fresh = !views.has(dialogue.id);
   const view = views.get(dialogue.id) ?? { pan: [30, 30] as [number, number], scale: 1 };
   views.set(dialogue.id, view);
-  const root = svg('svg', { class: 'term-graph dlg-graph', role: 'application', 'aria-label': 'Graphe du dialogue : glisser un nœud pour le déplacer, glisser une sortie sur un nœud pour les relier, molette pour zoomer, glisser le fond pour se déplacer' });
+  const root = svg('svg', { class: 'term-graph dlg-graph', role: 'application', tabindex: 0, 'aria-label': 'Graphe du dialogue : glisser un nœud pour le déplacer, glisser une sortie sur un nœud pour les relier, double clic sur le fond pour ajouter un message, molette pour zoomer, glisser le fond pour se déplacer' });
   root.dataset.dlgGraph = dialogue.id;
   const defs = svg('defs');
   const marker = svg('marker', { id: 'dlg-arrow', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' });
@@ -414,10 +438,10 @@ function drawGraph(dialogue: Dialogue, state: DialogueEditorState, host: Dialogu
       const dy = (event.clientY - drag.y) / view.scale;
       drag = undefined;
       if (moved) commit(moveNode(dialogue, id, [start[0] + dx, start[1] + dy]), dialogue.id);
-      else { state.node = id; host.refresh(); }
+      else { state.node = id; focusChosen = true; host.refresh(); }
     });
     group.addEventListener('keydown', event => {
-      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); state.node = id; host.refresh(); }
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); state.node = id; focusChosen = true; host.refresh(); }
       if ((event.key === 'Delete' || event.key === 'Backspace') && byId.get(id)?.kind !== 'start') {
         event.preventDefault();
         event.stopPropagation();
@@ -427,20 +451,42 @@ function drawGraph(dialogue: Dialogue, state: DialogueEditorState, host: Dialogu
     });
   }
 
-  // The first time a dialogue shows, the whole graph fits in view (at most full size).
-  if (fresh) requestAnimationFrame(() => {
+  // ZUX-1 (docs/126): the first time a dialogue shows, it opens readable — the whole graph if it
+  // fits at that zoom, else from its start, the rest a drag away; « Tout voir » shrinks it to fit.
+  const whole = fitAll.delete(dialogue.id);
+  if (focusChosen && state.node) {
+    focusChosen = false;
+    requestAnimationFrame(() => root.querySelector<SVGGElement>(`[data-dlg-node="${CSS.escape(state.node ?? '')}"]`)?.focus({ preventScroll: true }));
+  }
+  if (fresh) requestAnimationFrame(() => fitView(whole));
+  function fitView(all: boolean) {
     const width = root.clientWidth;
     const height = root.clientHeight;
-    if (!width || !height) return;
+    if (!width || !height || !dialogue.nodes.length) return;
     const xs = dialogue.nodes.map(node => places.get(node.id)![0]);
     const ys = dialogue.nodes.map(node => places.get(node.id)![1]);
     const bottoms = dialogue.nodes.map(node => places.get(node.id)![1] + nodeHeight(node));
     const [left, top] = [Math.min(...xs), Math.min(...ys)];
-    view.scale = Math.max(0.3, Math.min(1, (width - 60) / (Math.max(...xs) + W - left), (height - 60) / (Math.max(...bottoms) - top)));
-    view.pan = [30 - left * view.scale, 30 - top * view.scale];
+    const [spanX, spanY] = [Math.max(...xs) + W - left, Math.max(...bottoms) - top];
+    const fits = Math.min(1, (width - 60) / spanX, (height - 60) / spanY);
+    view.scale = Math.max(all ? ZOOM.min : READABLE, fits);
+    const start = dialogue.nodes.find(node => node.kind === 'start');
+    const anchor: readonly [number, number] = start ? places.get(start.id)! : [left, top];
+    // Centred when it fits; else the start at the left, at mid-height when the graph is too tall.
+    const x = spanX * view.scale <= width - 60 ? (width - spanX * view.scale) / 2 - left * view.scale : 30 - anchor[0] * view.scale;
+    const y = spanY * view.scale <= height - 60 ? (height - spanY * view.scale) / 2 - top * view.scale : height / 2 - (anchor[1] + HEAD / 2) * view.scale;
+    view.pan = [x, y];
     transform();
-  });
-  // The background: pan, wheel zoom, a click un-chooses the node.
+  }
+  /** Zooms by `factor`, the point (`cx`, `cy`) of the view staying under the pointer. */
+  function zoomAt(factor: number, cx = root.clientWidth / 2, cy = root.clientHeight / 2) {
+    const scale = Math.max(ZOOM.min, Math.min(ZOOM.max, view.scale * factor));
+    const [gx, gy] = [(cx - view.pan[0]) / view.scale, (cy - view.pan[1]) / view.scale];
+    view.scale = scale;
+    view.pan = [cx - gx * scale, cy - gy * scale];
+    transform();
+  }
+  // The background: pan, wheel zoom, a click un-chooses the node, a double click adds a message there.
   let panning: { x: number; y: number; pan: [number, number]; moved: boolean } | undefined;
   root.addEventListener('pointerdown', event => {
     if (event.target !== root) return;
@@ -460,12 +506,55 @@ function drawGraph(dialogue: Dialogue, state: DialogueEditorState, host: Dialogu
     panning = undefined;
     if (click && state.node) { state.node = undefined; host.refresh(); }
   });
+  root.addEventListener('dblclick', event => {
+    if (event.target !== root) return;
+    const [gx, gy] = toGraph(event as PointerEvent);
+    const source = dialogue.nodes.find(node => node.id === state.node);
+    const out = source ? freeOut(source) : undefined;
+    const made = addNode(dialogue, 'say', source && out && !out.next ? { node: source.id, key: out.key } : undefined);
+    if (!made) { host.report(`Au plus ${DIALOGUE_LIMITS.nodes} nœuds par dialogue.`); return; }
+    state.node = made.id;
+    focusChosen = true;
+    commit(moveNode(made.dialogue, made.id, [gx - W / 2, gy - HEAD / 2]), dialogue.id,
+      source && out && !out.next ? `Message ajouté après « ${source.id} » (${out.label}).` : 'Message ajouté ici : glissez une sortie sur lui pour le relier.');
+  });
   root.addEventListener('wheel', event => {
     event.preventDefault();
-    view.scale = Math.max(0.3, Math.min(2.5, view.scale * (event.deltaY < 0 ? 1.12 : 1 / 1.12)));
-    transform();
+    const box = root.getBoundingClientRect();
+    zoomAt(event.deltaY < 0 ? 1.12 : 1 / 1.12, event.clientX - box.left, event.clientY - box.top);
+    label.textContent = `${Math.round(view.scale * 100)} %`;
   }, { passive: false });
-  return root;
+  // The keys of the graph: F (see all), + and - (zoom), 0 (full size), Ctrl+D (copy the chosen node).
+  root.addEventListener('keydown', event => {
+    if (event.ctrlKey && event.key.toLowerCase() === 'd' && state.node) {
+      event.preventDefault();
+      event.stopPropagation();
+      const made = duplicateNode(dialogue, state.node);
+      if (made) { const from = state.node; state.node = made.id; focusChosen = true; commit(made.dialogue, dialogue.id, `« ${from} » copié en « ${made.id} ».`); }
+      return;
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === 'Escape' && state.node) { event.preventDefault(); state.node = undefined; host.refresh(); return; }
+    if (event.key === 'f' || event.key === 'F') fitView(true);
+    else if (event.key === '+' || event.key === '=') zoomAt(1.2);
+    else if (event.key === '-') zoomAt(1 / 1.2);
+    else if (event.key === '0') zoomAt(1 / view.scale);
+    else return;
+    event.preventDefault();
+    label.textContent = `${Math.round(view.scale * 100)} %`;
+  });
+  // ZUX-1: the zoom at a glance, bottom right of the graph, as on a map.
+  const label = h('button', { type: 'button', className: 'dlg-zoom-value', title: 'Taille réelle (touche 0)' });
+  label.dataset.dlgZoom = '';
+  const zoomBy = (factor: number) => { zoomAt(factor); label.textContent = `${Math.round(view.scale * 100)} %`; };
+  label.onclick = () => zoomBy(1 / view.scale);
+  const bar = h('div', { className: 'dlg-zoom', role: 'group' },
+    button('−', () => zoomBy(1 / 1.2), 'Dézoomer (touche -)', { dlgZoomOut: '' }), label, button('+', () => zoomBy(1.2), 'Zoomer (touche +)', { dlgZoomIn: '' }));
+  bar.setAttribute('aria-label', 'Zoom du graphe');
+  const showScale = () => { label.textContent = `${Math.round(view.scale * 100)} %`; };
+  showScale();
+  requestAnimationFrame(showScale);
+  return [root, bar] as const;
 }
 
 const castChoices = (dialogue: Dialogue): Pair[] => [['', `IA du dialogue (${aiCast[dialogue.who ?? 'zia'].name})`], ...aiCastIds.map(id => [id, aiCast[id].name] as const)];
