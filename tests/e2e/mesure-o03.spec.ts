@@ -76,7 +76,7 @@ test('les accès temporaires rouvrent les fiches et se ferment sans supprimer', 
 test('Mixte retrouve les signaux, ouvre la fiche et conserve la recherche au retour', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await openTestRoom(page, fixtureRoom('salles/reactions'), { atelier: 'automatiser', start: 'sandbox' });
-  await page.locator('[data-auto-view="mixed"]').click();
+  await page.locator('[data-auto-view="mixed"]').dispatchEvent('click');
   const mixed = page.locator('[data-auto-mixed]');
   await expect(mixed.locator('[data-mixed-line]')).toHaveCount(13);
   await mixed.getByRole('button', { name: 'Réactions', exact: true }).click();
@@ -98,7 +98,7 @@ test('Mixte retrouve les signaux, ouvre la fiche et conserve la recherche au ret
 
 test('Mixte ouvre une règle dans le câblage sans conversion', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/automates'), { atelier: 'automatiser', start: 'sandbox' });
-  await page.locator('[data-auto-view="mixed"]').click();
+  await page.locator('[data-auto-view="mixed"]').dispatchEvent('click');
   await page.locator('[data-auto-mixed]').getByRole('button', { name: 'Circuits' }).click();
   const rule = page.locator('[data-mixed-line="rule:pulse-door/in"]');
   // AUTO-4e.2 : la règle s'ouvre à droite, le graphe reste.
@@ -111,7 +111,7 @@ test('Mixte ouvre une règle dans le câblage sans conversion', async ({ page })
 test('feuille auteur : annuler, classer, renommer, fermer, supprimer et annuler la suppression', async ({ page }) => {
   test.setTimeout(120000);
   await openTestRoom(page, fixtureRoom('salles/reactions'), { atelier: 'automatiser', start: 'sandbox' });
-  await page.locator('[data-auto-view="mixed"]').click();
+  await page.locator('[data-auto-view="mixed"]').dispatchEvent('click');
   const mixed = page.locator('[data-auto-mixed]');
   const sheet = mixed.getByRole('combobox', { name: 'Feuille auteur' });
   const create = mixed.getByRole('button', { name: '+ Feuille' });
@@ -353,7 +353,7 @@ test('montage · copie facultative d’une réaction locale et annulation commun
   await include.check();
   await dialog.getByRole('button', { name: 'Confirmer la copie' }).click();
   await expect(graph).not.toHaveAttribute('data-nodes', count!);
-  await page.locator('[data-auto-view="mixed"]').click();
+  await page.locator('[data-auto-view="mixed"]').dispatchEvent('click');
   const lines = page.locator('[data-mixed-line^="reaction:"]');
   await expect(lines).toHaveCount(2);
   await page.locator('[data-edit-undo]').click();

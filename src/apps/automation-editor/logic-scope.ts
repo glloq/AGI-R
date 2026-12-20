@@ -45,6 +45,9 @@ export function mountScope(root: HTMLElement, draw: () => void) {
           : (line.system === 'memory' ? 'Mémoire · ' : 'Message · ') + line.label, line.system + ':' + line.key))));
     },
     active: () => !!(part.value || signal.value),
+    /** The piece shown alone ('' : every piece), for the bands of the graph (ORCH-3). */
+    piece: () => part.value,
+    setPiece(id: string) { part.value = [...part.options].some(item => item.value === id) ? id : ''; },
     clear() { part.value = signal.value = ''; },
     includes(line: LogicLine) {
       if (part.value && !places(line).has(part.value)) return false;

@@ -8,6 +8,9 @@ import { filterLogic, objectLogic, type LevelLogic, type LogicLine, type LogicSy
 import { button, el, glyph } from './reaction-dom';
 import { linesGraph } from '../../content/logic-graph';
 import { drawLogicGraph } from './logic-graph-view';
+import { logicTabColours, logicTabWords, nodeJumps, nodeTab, nodeVoices, type LogicJump } from '../../content/logic-links';
+import { aiCast } from '../../content/ai-cast';
+import { planRoomGroups } from '../../content/room-groups';
 import { graphConnection } from '../../content/graph-connect';
 import { ABILITY_DRAG } from './abilities-panel';
 import { palette } from '../../content/wiring-palette';
@@ -26,9 +29,9 @@ const origin: Record<LogicSystem, string> = {
  * selects the object in the view (and its card shows in the right panel).
  */
 /** `wire`: a « tant que » wire pulled in the graph (AUTO-4c), through the wiring's own rules. */
-export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, commit: (room: Room) => boolean, create: LogicIndexHost['create'], select?: (id: string) => void,
+export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, commit: (room: Room) => boolean, create: LogicIndexHost['create'], select?: (id: string | undefined) => void,
   wire?: (from: string, to: string, input: string) => void, addBlock?: (block: string) => void, make?: (what: string) => void,
-  montage?: { readonly pick: (id: string) => void; readonly duplicate: (ids: readonly string[]) => void }) {
+  montage?: { readonly pick: (id: string) => void; readonly duplicate: (ids: readonly string[]) => void }, go?: (jump: LogicJump) => void) {
   const search = el('input', { type: 'search', placeholder: 'Objet, action, signal…', 'aria-label': 'Chercher dans la synthèse' });
   const result = el('div', { class: 'mixed-lines', 'data-logic-graph': '' });
   let room: Room | undefined;
@@ -51,7 +54,9 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
   }
   block.onchange = () => { const id = block.value; block.value = ''; if (id) addBlock?.(id); };
   block.hidden = !addBlock;
-  const context = el('div', { class: 'mixed-context', hidden: '' }, name, related, when, command, block);
+  // ORCH-4 (docs/125): the object chosen in « Construire » lights its chain; one click shows the whole level again.
+  const everything = button('Voir tout le niveau', { 'data-mixed-all': '', title: 'Quitter la sélection et le filtre de pièce : toute la logique en clair' }, () => { scope.setPiece(''); select?.(undefined); draw(); });
+  const context = el('div', { class: 'mixed-context', hidden: '' }, el('span', { class: 'mixed-focus', text: 'En clair :' }), name, related, when, command, block, everything);
   // AUTO-4e.3 (docs/97): what « Réactions » created on its own (memory, state link, puzzle model),
   // created here; its card opens at the right, the graph kept.
   const add = el('select', { 'aria-label': 'Créer', 'data-mixed-new': '', title: 'Créer une réaction, une mémoire, un lien d’état ou une énigme toute prête' });
@@ -78,6 +83,8 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
   const sheets = mountSheets(root, commit, draw);
   sheets.bar.append(search);
   let names: ReadonlyMap<string, string>;
+  /** Bands of the graph folded by the author (ORCH-3), kept while the atelier is open. */
+  const foldedLanes = new Set<string>();
   let current: LevelLogic | undefined;
   let selected: string | undefined;
   let family: LogicSystem | undefined;
@@ -94,6 +101,14 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     search.focus();
   });
   filters.append(count, reset);
+  // ORCH-3: which colour is which atelier, once, above the graph.
+  const legend = el('div', { class: 'logic-legend', 'data-logic-legend': '', title: 'La couleur d’un nœud dit quel onglet l’écrit ; ses pastilles ↗ ouvrent les autres onglets qu’il touche' });
+  for (const tab of ['construire', 'animer', 'orchestrer', 'zia', 'sons'] as const) {
+    const item = el('span', {}, el('i'), logicTabWords[tab]);
+    item.style.setProperty('--tab', logicTabColours[tab]);
+    legend.append(item);
+  }
+  filters.append(legend);
 
   function draw() {
     if (!current) return;
@@ -116,7 +131,12 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     const graph = linesGraph(room ?? { entities: [] }, lines, builtins, [...new Set([...(selected ? [selected] : []), ...group])]);
     // The keyboard stays on its node when the graph is drawn again (a selection, an edit).
     const focused = result.contains(document.activeElement) ? (document.activeElement as HTMLElement).closest<HTMLElement>('[data-graph-node]')?.dataset.graphNode : undefined;
-    drawLogicGraph(result, graph, id => {
+    const pieces = new Map((room && planRoomGroups(room)?.groups || []).map(item => [item.id, item.label]));
+    drawLogicGraph(result, graph, id => dress(graph.nodes.find(item => item.id === id)!, cardFor(id)), selected ? 'object:' + selected : undefined, {
+      pieces, only: scope.piece() || undefined, onPiece: piece => { scope.setPiece(scope.piece() === piece ? '' : piece); draw(); },
+      folded: foldedLanes, onFold: piece => { if (!foldedLanes.delete(piece)) foldedLanes.add(piece); draw(); },
+    });
+    function cardFor(id: string) {
       const line = byId.get(id);
       if (line && line.system !== 'builtin') return buttonFor(line);
       const node = graph.nodes.find(item => item.id === id)!;
@@ -133,11 +153,45 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
       const item = node.entity ? room?.entities.find(entity => entity.id === node.entity) : undefined;
       if (item?.mechanism && wire) box.append(el('span', { class: 'logic-port', 'data-graph-port': item.id, title: 'Tirer vers un autre objet : « tant que » (fil) ou « quand » (réaction)' }));
       return box;
-    }, selected ? 'object:' + selected : undefined);
+    }
     if (!lines.length) result.replaceChildren(el('p', { text: !current.total ? 'Aucune logique. Sélectionnez un mécanisme dans la scène ou ouvrez Réactions.'
       : reset.hidden ? 'Feuille vide. Utilisez Modifier pour ajouter des réactions ou des liens.' : 'Aucun résultat. Effacez les filtres pour élargir la recherche.' }));
     root.scrollTop = 0;
     if (focused) result.querySelector<HTMLElement>(`[data-graph-node="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+  }
+  /** ORCH-3 (docs/125): the colour of the atelier that writes the node, and a jump to each other atelier it touches. */
+  function dress(node: Parameters<typeof nodeTab>[0] & Parameters<typeof nodeJumps>[1], card: HTMLElement) {
+    const tab = nodeTab(node);
+    card.dataset.tab = tab;
+    card.style.setProperty('--tab', logicTabColours[tab]);
+    // ORCH-3/5: one row of marks. The AIs it makes speak or listens to, each in her colour (a click
+    // opens ZIA, as its ↗ ZIA would), then a ↗ to each other atelier it touches.
+    const voices = room ? nodeVoices(room, node) : [];
+    const jumps = room && go ? nodeJumps(room, node) : [];
+    const zia = jumps.find(jump => jump.tab === 'zia');
+    const row = el('span', { class: 'logic-jumps' });
+    const link = (chip: HTMLElement, jump: LogicJump) => {
+      chip.setAttribute('role', 'link');
+      chip.dataset.graphJump = jump.tab;
+      chip.addEventListener('click', event => { event.stopImmediatePropagation(); event.preventDefault(); go!(jump); }, { capture: true });
+    };
+    for (const who of voices) {
+      const mark = el('span', { class: 'logic-voice', 'data-graph-voice': who, text: aiCast[who].name, title: `${aiCast[who].name} parle ou est écoutée ici` + (zia ? ' · ' + zia.title : '') });
+      mark.style.setProperty('--voice', aiCast[who].ink);
+      mark.style.setProperty('--voice-bg', aiCast[who].background);
+      if (zia) link(mark, zia);
+      row.append(mark);
+    }
+    if (voices.length) card.dataset.voices = voices.join(' ');
+    for (const jump of jumps) {
+      if (jump === zia && voices.length) continue;
+      const chip = el('span', { title: jump.title, text: '↗ ' + logicTabWords[jump.tab] });
+      chip.style.setProperty('--tab', logicTabColours[jump.tab]);
+      link(chip, jump);
+      row.append(chip);
+    }
+    if (row.childElementCount) card.append(row);
+    return card;
   }
   function buttonFor(line: LogicLine) {
     const card = button('', { 'data-mixed-line': line.system + ':' + line.key }, () => open(line));
@@ -299,6 +353,8 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
   search.oninput = related.onchange = draw;
   return {
     search,
+    /** The first row of the graph's bars (ORCH-7: « Focus » sits there while editing). */
+    bar: sheets.bar,
     fill(next: Room, logic: LevelLogic, id?: string, picked: readonly string[] = []) {
       room = next;
       const changed = current !== logic;
@@ -313,7 +369,10 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
       roles = entity ? objectLogic(logic, entity.id) : undefined;
       if (entity && roles) {
         const previous = related.value;
-        name.textContent = name.title = entity.label;
+        // ORCH-8 (docs/125): where it stands, Niveau › pièce › objet; a click on the piece shows that piece alone.
+        const piece = planRoomGroups(next)?.groups.find(group => group.members.includes(entity.id));
+        name.replaceChildren(...(piece ? [button(piece.label, { class: 'mixed-crumb', 'data-mixed-piece': piece.id, title: 'Ne montrer que la logique de cette pièce' }, () => { scope.setPiece(piece.id); draw(); }), ' › '] : []), entity.label);
+        name.title = (piece ? piece.label + ' › ' : '') + entity.label;
         related.replaceChildren(new Option('Sans filtre', ''), new Option('Tout ce qui le concerne', 'all'),
           new Option('Le commandent · ' + roles.commanded.length, 'commanded'),
           new Option('Il déclenche · ' + roles.starts.length, 'starts'),
