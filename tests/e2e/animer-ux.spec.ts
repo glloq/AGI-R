@@ -47,4 +47,9 @@ test('Animer : qui lance l’animation, pistes lisibles, bras articulé, panneau
   await page.locator('[data-anim-resize]').dblclick();
   await expect(page.locator('[data-anim-message]')).toContainText('Panneau ajusté');
   expect((await dock.boundingBox())!.height).toBeLessThan(before);
+
+  // A new animation with the arm chosen: the message names it, the empty timeline says what to do (ANIMER-7).
+  await page.locator('[data-anim-new]').click();
+  await expect(page.locator('[data-anim-message]')).toContainText('« Bras de la salle rouge » est choisi');
+  await expect(page.locator('[data-anim-no-track]')).toBeVisible();
 });

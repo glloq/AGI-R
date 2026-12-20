@@ -22,7 +22,7 @@ import { TICK_SECONDS } from '../../core/clock';
 import { trackValueAt } from '../../runtime/animation/compile';
 import type { CameraPose } from '../../runtime/animation/engine';
 import type { EditLight } from '../../rendering/view';
-import { button, el } from '../dom';
+import { button, el, hint } from '../dom';
 import { icon } from '../icons';
 import type { PoseHooks } from '../sandbox-editor';
 import { cameraPreset } from '../editor-camera-bar';
@@ -1304,6 +1304,13 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       }
       heads.append(line);
     }
+    // No track yet (ANIMER-7): the ways to make one, where the tracks will be.
+    if (clip() && !clip()!.tracks.length) {
+      const empty = hint('Aucune piste. Choisissez un objet, puis ◆ à côté d’une propriété (colonne de droite), « Enregistrer » ou un comportement. « + Piste… » ajoute une piste vide.');
+      empty.classList.add('anim-heads-empty');
+      empty.dataset.animNoTrack = '';
+      heads.append(empty);
+    }
     heads.style.minHeight = `${RULER + Math.max(1, rows().length) * ROW + 4}px`;
   }
 
@@ -1407,7 +1414,12 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     if (!current) return;
     if (animations().clips.length >= ANIMATION_LIMITS.clips) return report(`Une salle a au plus ${ANIMATION_LIMITS.clips} animations.`);
     const made = newClip(current.animations, `Animation ${animations().clips.length + 1}`);
-    if (changeAnimations(addClip(current.animations, made), `« ${made.label} » créée. Sélectionnez un objet, puis « Enregistrer » pour poser ses clés, ou l’onglet « Comportements ».`)) openClip(made.id);
+    // What to do next, said for what is chosen now (ANIMER-7): no « Sélectionnez un objet » with one chosen.
+    const picked = bench.selected();
+    const next = picked.length
+      ? `${picked.length === 1 ? `« ${picked[0]!.label} » est choisi` : `${picked.length} objets sont choisis`} : ◆ à côté d’une propriété (à droite) pose une clé, « Enregistrer » garde ce que vous faites dans la vue.`
+      : 'Choisissez un objet, puis ◆ à côté d’une propriété (à droite) ou « Enregistrer » ; ou l’onglet « Comportements ».';
+    if (changeAnimations(addClip(current.animations, made), `« ${made.label} » créée. ${next}`)) openClip(made.id);
   };
   for (const control of dock.querySelectorAll<HTMLButtonElement>('[data-anim-go]')) {
     control.onclick = () => {

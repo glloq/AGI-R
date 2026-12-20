@@ -83,3 +83,9 @@ passe de 60 % à 43 % de la hauteur : la vue gagne environ 110 px à 1366 × 768
   déclenche la réaction (la zone d'appel des robots pour « Sortie de boîte ») : le graphe montre la
   zone et sa réaction, l'inspecteur « Il déclenche (1) ».
 - Barre du panneau : le nom entier de l'animation ouverte en infobulle de sa liste (coupé à 120 px).
+
+## ANIMER-7 — nouvelle animation
+
+- « + » avec un objet choisi : le message le nomme et dit quoi faire (◆ d'une propriété, « Enregistrer »),
+  au lieu de « Sélectionnez un objet ».
+- Timeline sans piste : la colonne des pistes dit les trois façons d'en faire une.

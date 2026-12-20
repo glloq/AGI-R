@@ -288,3 +288,4 @@ select.is-forced { border-color: #ff9f43; color: #ff9f43; }
   .anim-robot-fields { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
   .anim-gestures { flex: 1 1 100%; overflow: visible; border-left: 0; border-top: 1px solid var(--line); }
 }
+.anim-heads-empty { margin: 4px 8px; font-size: .76rem; }
