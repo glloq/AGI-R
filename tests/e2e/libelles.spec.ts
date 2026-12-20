@@ -35,11 +35,21 @@ test('les boutons du Lab portent les mots que lit l’auteur, et leurs repères 
 
   await page.locator(hooks.open.reglagesNiveau).click();
   await expect(page.locator(hooks.dialog.reglagesNiveau)).toHaveAccessibleName(/^Réglages du niveau/);
+  for (const [key, name] of Object.entries({ general: 'Général', ambiance: 'Ambiance', objectifs: 'Objectifs', chargement: 'Chargement', moteur: 'Moteur & performances', statistiques: 'Statistiques', verification: /^Vérification/ })) {
+    await expect(page.locator(hooks.levelTab[key as keyof typeof hooks.levelTab])).toHaveText(name);
+  }
   await page.locator('[data-level-close]').click();
 
   await page.locator(hooks.open.plan).click();
   await expect(page.locator(hooks.dialog.plan)).toHaveAccessibleName('Plan d’étage');
   await page.keyboard.press('Escape');
+
+  await page.locator(hooks.atelier.sons).click();
+  await expect(page.locator(hooks.sons.dock)).toHaveAccessibleName('Sons');
+  for (const [key, name] of Object.entries({ sources: 'Sources', bibliotheque: 'Bibliothèque', creation: 'Création', matieres: 'Matières' })) {
+    await expect(page.locator(hooks.sons.left).locator(hooks.sons.tab[key as keyof typeof hooks.sons.tab])).toHaveText(name);
+  }
+  await page.locator(hooks.atelier.construire).click();
 
   await page.locator(hooks.tester).click();
   await expect(page.locator(hooks.editer)).toContainText('Éditer');

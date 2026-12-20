@@ -12,7 +12,7 @@ test('objectifs sur le plan : parcours numéroté, une étape ajoutée par un cl
   await page.locator(hooks.editer).click();
   await page.locator(hooks.open.reglagesNiveau).click();
   const settings = page.locator('dialog.level-dialog');
-  await settings.getByRole('tab', { name: 'Objectifs' }).click();
+  await settings.locator(hooks.levelTab.objectifs).click();
   const plan = settings.locator('[data-level-route-plan]');
   await expect(plan).toBeVisible();
   // The laboratory's two steps: the beam on the detector, then the photo on the reader.

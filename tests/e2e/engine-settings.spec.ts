@@ -57,7 +57,7 @@ test('Lab : « Moteur & performances » règle le filtrage des ombres sans compi
   await expect(canvas).toHaveAttribute('data-shadow-filter', 'fast');
   await page.locator(hooks.open.reglagesNiveau).click();
   const dialog = page.locator(hooks.dialog.reglagesNiveau);
-  await dialog.getByRole('tab', { name: 'Moteur & performances' }).click();
+  await dialog.locator(hooks.levelTab.moteur).click();
   // Computed per profile from the level data.
   const shadows = dialog.locator('[data-engine-table="shadows"]');
   await expect(shadows.getByRole('row', { name: /^Filtrage/ })).toContainText('rapide (1 lecture) rapide (1 lecture) doux (5 lectures)'.split(' ').slice(0, 3).join(' '));
@@ -120,7 +120,7 @@ test('Lab : l’ombre de la lampe du robot suit la politique du niveau dans tous
   await page.locator(hooks.editer).click();
   await page.locator(hooks.open.reglagesNiveau).click();
   const dialog = page.locator(hooks.dialog.reglagesNiveau);
-  await dialog.getByRole('tab', { name: 'Moteur & performances' }).click();
+  await dialog.locator(hooks.levelTab.moteur).click();
   await dialog.locator('[data-engine-setting="lampShadow"]').selectOption('required');
   await expect(canvas).toHaveAttribute('data-shadow-lights', '0,0,1');
   await expect(dialog.locator('[data-engine-table="shadows"]').getByRole('row', { name: /^Ombre de la lampe du robot/ }).getByRole('cell')).toHaveText(['oui', 'oui', 'oui']);
@@ -144,14 +144,14 @@ test('Lab : l’ombre d’indice garde sa forme avec une lecture comme avec cinq
   // The edit view's work light shows no shadow: light every lamp, so the clue's shadow is drawn.
   await page.locator(hooks.open.reglagesNiveau).click();
   const dialog = page.locator(hooks.dialog.reglagesNiveau);
-  await dialog.getByRole('tab', { name: 'Ambiance' }).click();
+  await dialog.locator(hooks.levelTab.ambiance).click();
   await dialog.locator('select', { has: page.locator('option[value="lit"]') }).selectOption('lit');
   await expect(canvas).toHaveAttribute('data-edit-light', 'lit');
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   await page.waitForTimeout(600);
   const fast = await canvas.screenshot();
   await page.locator(hooks.open.reglagesNiveau).click();
-  await dialog.getByRole('tab', { name: 'Moteur & performances' }).click();
+  await dialog.locator(hooks.levelTab.moteur).click();
   await expect(dialog.getByText('Cette salle a un spot d’indice')).toBeVisible();
   await dialog.locator('[data-engine-setting="softShadows"]').selectOption('required');
   await expect(canvas).toHaveAttribute('data-shadow-filter', 'soft');
@@ -189,7 +189,7 @@ test('reflets dans l’éditeur : aucun sous la lumière de travail (OP-9), bât
   await expect(canvas).toHaveAttribute('data-reflective-materials', '0', { timeout: 20_000 });
   await page.locator(hooks.open.reglagesNiveau).click();
   const dialog = page.locator(hooks.dialog.reglagesNiveau);
-  await dialog.getByRole('tab', { name: 'Ambiance' }).click();
+  await dialog.locator(hooks.levelTab.ambiance).click();
   await dialog.locator('select', { has: page.locator('option[value="lit"]') }).selectOption('lit');
   await expect(canvas).toHaveAttribute('data-edit-light', 'lit');
   // The lit preview shows the game's image: the environment is built then, without another gesture.
