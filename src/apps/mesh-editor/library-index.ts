@@ -21,6 +21,19 @@ const otherLabels: Record<string, string> = { structure: 'Structure', mécanisme
 
 let groups: readonly KitGroup[] | undefined;
 
+/** The families of the kit's groups (the part of their id before « / »), in order, with their size. */
+export function kitFamilies(): { id: string; label: string; count: number }[] {
+  const list: { id: string; label: string; count: number }[] = [];
+  for (const group of kitGroups()) {
+    const id = group.id.split('/')[0]!;
+    const label = id === 'autres' ? 'Autres' : group.label.split(' › ')[0]!;
+    const known = list.find(item => item.id === id);
+    if (known) known.count += group.items.length;
+    else list.push({ id, label, count: group.items.length });
+  }
+  return list;
+}
+
 /** The kit in the catalogue's order; elements the catalogue does not list, by category, at the end. */
 export function kitGroups(): readonly KitGroup[] {
   if (groups) return groups;

@@ -25,6 +25,8 @@ test('Meshs › bibliothèque : chercher, Entrée ajoute le premier résultat, r
   await expect(page.locator('[data-mesh-section="primitives"]')).toHaveCount(0);
   const kit = page.locator('[data-mesh-section="kit"]');
   if (!await kit.evaluate(element => (element as HTMLDetailsElement).open)) await kit.locator('summary').first().click();
+  // One family of the kit at a time (docs/128): « Décor », then its section « Bureau ».
+  await page.locator('[data-mesh-kit-family="decor"]').click();
   const office = page.locator('[data-mesh-kit-group="decor/bureau"]');
   await office.locator('summary').click();
   await expect(office.locator('[data-mesh-kit="office-chair"]')).toBeVisible();
