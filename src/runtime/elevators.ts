@@ -13,7 +13,12 @@ export interface ElevatorState {
   goal?: number;
   /** Way it was going when it stopped between the ends (cycle mode with stops). */
   heading?: -1 | 1;
+  /** Seconds its landing doors have been shut before it leaves a floor (lot ASC-1). */
+  closing?: number;
 }
+
+/** How long a lift with landing doors waits, doors shut, before it leaves a floor (s, lot ASC-1). */
+export const DOORS_CLOSE = 1.2;
 
 export interface ElevatorContext {
   /** Signal-mode input (`in` port). */
@@ -24,6 +29,8 @@ export interface ElevatorContext {
   blocked(entity: Entity, offset: number): boolean;
   /** Called once the platform moved by `delta` (carries what rests on it). */
   moved?(entity: Entity, delta: number): void;
+  /** Its landing doors all shut (lot ASC-1): absent, a lift never waits for them. */
+  shut?(entity: Entity): boolean;
 }
 
 /**
@@ -45,6 +52,11 @@ export class Elevators {
 
   offset(entity: Entity) {
     return this.lifts.find(lift => lift.entity === entity)?.state.offset;
+  }
+
+  /** The same by the lift's id. */
+  offsetOf(id: string) {
+    return this.lifts.find(lift => lift.entity.id === id)?.state.offset;
   }
 
   /** The heights it stops at (lot ESC-3): the bottom, its stops, the top. */
@@ -73,6 +85,23 @@ export class Elevators {
     return true;
   }
 
+  /**
+   * What each floor shows of the cabin (lot ASC-1): the doors and lamps of a landing are on while
+   * the cabin waits at that floor, not called elsewhere; off as soon as it is.
+   */
+  landings() {
+    return this.lifts.flatMap(({ config, state }) => {
+      if (!config.landings?.length) return [];
+      const points = stopsOf(config);
+      const waiting = state.direction === 0 && state.goal === undefined;
+      return config.landings.flatMap((ids, index) => {
+        const point = points[index];
+        const here = waiting && point !== undefined && Math.abs(point - state.offset) < 1e-6;
+        return ids.map(id => [id, here] as const);
+      });
+    });
+  }
+
   atTop() {
     return this.lifts.map(({ entity, config, state }) => [entity.id, state.offset >= config.travel - 1e-6] as const);
   }
@@ -99,6 +128,12 @@ export class Elevators {
       const { entity, config, state } = lift;
       const target = this.target(lift, seconds, context);
       if (target === undefined || Math.abs(target - state.offset) < 1e-9) continue;
+      // Lot ASC-1: at a floor, it leaves once its landing doors are shut and have had time to close.
+      if (config.landings?.length && context.shut && stopsOf(config).some(point => Math.abs(point - state.offset) < 1e-6)) {
+        state.closing = context.shut(entity) ? (state.closing ?? 0) + seconds : 0;
+        if (state.closing < DOORS_CLOSE - 1e-9) continue;
+      }
+      delete state.closing;
       const step = Math.sign(target - state.offset) * Math.min(Math.abs(target - state.offset), config.speed * seconds);
       const next = state.offset + step;
       if (context.blocked(entity, next)) continue;
@@ -157,7 +192,8 @@ export class Elevators {
       if (state.direction !== 0) return state.direction > 0 ? config.travel : 0;
       const atBottom = state.offset <= 1e-9;
       const riding = context.rider(entity);
-      if (riding && state.offset < config.travel - 1e-9 && atBottom) {
+      // A cabin with landing doors (lot ASC-1) goes where its panel sends it, as a real one.
+      if (riding && state.offset < config.travel - 1e-9 && atBottom && !config.landings?.length) {
         state.direction = 1;
         return config.travel;
       }

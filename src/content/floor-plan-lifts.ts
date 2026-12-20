@@ -60,17 +60,29 @@ export function withStoreyLifts(plan: FloorPlan, entities: Entity[]): Entity[] {
     const above = roomHolding(plan, lift.storey, rect)!;
     const bottom = round(storeyElevation(plan, from) + (below.raise ?? 0));
     const top = round(storeyElevation(plan, lift.storey) + (above.raise ?? 0));
+    const floors = [from, ...servedStoreys(lift), lift.storey];
+    // Lot ASC-1 (greg 2026-12-20: « une box fermée comme un vrai ascenseur »): a lift of a core is a
+    // cabin behind lift doors, with a call button and a « présent » lamp on each landing.
+    const doors = (lift.mode ?? 'cycle') === 'auto' && lift.core ? floors.map(storey => landingDoors(plan, lift, storey, all)) : undefined;
+    const boxed = doors?.some(list => list.length) ? doors : undefined;
     // A call button on each floor it serves (ESC-4), for the lift « à la demande » only.
-    const calls = (lift.mode ?? 'cycle') === 'auto' ? [from, ...servedStoreys(lift), lift.storey].map((storey, index) => landingButton(plan, lift, rect, storey, index)) : [];
+    const calls = (lift.mode ?? 'cycle') === 'auto' ? floors.map((storey, index) => boxed?.[index]?.length
+      ? wallButton(plan, lift, storey, index, boxed[index]![0]!) : landingButton(plan, lift, rect, storey, index)) : [];
+    const lamps = boxed ? floors.map((storey, index) => boxed[index]!.map((door, nth) => landingLamp(plan, lift, storey, door, nth))) : [];
     // The slabs of every storey it goes through (ESC-1), not only the last.
     all = cutSlabs(all, rect, round(top + 0.02), round(storeyElevation(plan, from + 1) - 1.2));
     all.push({
       id: `plan-lift-${lift.id}`, label: `Ascenseur · ${lift.id}`, structure: 'floor', solid: true, ...LOOK,
       position: [lift.x, round(bottom + LIFT_DECK / 2), lift.z], size: [lift.width, LIFT_DECK, lift.depth],
       mechanism: { type: 'elevator', mode: lift.mode ?? 'cycle', travel: round(top - bottom), speed: 0.5, dwell: lift.dwell ?? 3, ...liftStops(plan, lift, rect, bottom),
-        ...(calls.length ? { calls: calls.map(call => call?.id ?? '') } : {}) },
+        ...(calls.length ? { calls: calls.map(call => call?.id ?? '') } : {}),
+        ...(boxed ? { landings: boxed.map((list, index) => [...list.map(door => `plan-door-${door.id}`), ...lamps[index]!.map(lamp => lamp.id)]) } : {}) },
     } as Entity);
     for (const call of calls) if (call) all.push(...call.parts);
+    if (boxed) {
+      all.push(...lamps.flat());
+      all.push(...cabin(plan, lift, rect, bottom, floors, boxed.flat()));
+    }
   }
   return all;
 }
@@ -113,6 +125,112 @@ function landingButton(plan: FloorPlan, lift: PlanLift, rect: Rect, storey: numb
       mechanism: { type: 'timed-button', seconds: 1 } } as Entity,
   ];
   return { id, parts };
+}
+
+type Landing = NonNullable<FloorPlan['doors']>[number];
+const CABIN = { wall: 0.04, height: 2.25, color: '#b9c2c8' } as const;
+
+/** Where a door stands on the outline of a rectangle: the side it is on, its outward normal (x, z). */
+function sideOf(rect: Rect, door: { x: number; z: number }): [number, number] | undefined {
+  const eps = 0.02;
+  const alongZ = door.z > rect.z - eps && door.z < rect.z + rect.depth + eps;
+  const alongX = door.x > rect.x - eps && door.x < rect.x + rect.width + eps;
+  if (alongZ && Math.abs(door.x - rect.x) < eps) return [-1, 0];
+  if (alongZ && Math.abs(door.x - rect.x - rect.width) < eps) return [1, 0];
+  if (alongX && Math.abs(door.z - rect.z) < eps) return [0, -1];
+  if (alongX && Math.abs(door.z - rect.z - rect.depth) < eps) return [0, 1];
+  return undefined;
+}
+
+/** The core's room on a storey (its shaft there). */
+function shaftOf(plan: FloorPlan, lift: PlanLift, storey: number) {
+  return plan.rooms.find(room => room.core === lift.core && (room.storey ?? 0) === storey);
+}
+
+/** The doors into the lift on a floor (lot ASC-1): on its shaft's walls, built with a leaf; two at most. */
+function landingDoors(plan: FloorPlan, lift: PlanLift, storey: number, built: readonly Entity[]): Landing[] {
+  const shaft = shaftOf(plan, lift, storey);
+  if (!shaft) return [];
+  const rect = roomRects(shaft)[0]!;
+  return plan.doors.filter(door => (door.storey ?? 0) === storey && sideOf(rect, door) && built.some(entity => entity.id === `plan-door-${door.id}`)).slice(0, 2);
+}
+
+/** A point on the face of the landing's wall outside the shaft: `along` the wall from the door's middle, `out` off it. */
+function onLanding(plan: FloorPlan, lift: PlanLift, storey: number, door: Landing, along: number, out: number): [number, number] {
+  const rect = roomRects(shaftOf(plan, lift, storey)!)[0]!;
+  const [nx, nz] = sideOf(rect, door)!;
+  const face = plan.wall / 2 + out;
+  return [round(door.x + nx * face + (nx ? 0 : along)), round(door.z + nz * face + (nz ? 0 : along))];
+}
+
+/** Floor height of a storey at the lift (its room's raised floor included). */
+const floorAt = (plan: FloorPlan, lift: PlanLift, storey: number) => storeyElevation(plan, storey) + (shaftOf(plan, lift, storey)?.raise ?? 0);
+
+/**
+ * The « présent » lamp over a landing door (lot ASC-1, greg: « un voyant au-dessus pour indiquer si
+ * l'ascenseur est présent ou non comme en réel »): lit while the cabin waits at that floor.
+ */
+function landingLamp(plan: FloorPlan, lift: PlanLift, storey: number, door: Landing, nth: number): Entity {
+  const [x, z] = onLanding(plan, lift, storey, door, 0, 0.02);
+  const across = sideOf(roomRects(shaftOf(plan, lift, storey)!)[0]!, door)![0] !== 0;
+  const name = storeyLabel(plan, storey).slice(0, 24);
+  return {
+    id: `plan-lift-${lift.id}-voyant-${storey}${nth ? `-${nth}` : ''}`, label: `Voyant « présent » · ${name}`, structure: 'pillar', solid: false, color: '#5be36b',
+    position: [x, round(floorAt(plan, lift, storey) + door.height + 0.14), z], size: across ? [0.04, 0.08, 0.34] : [0.34, 0.08, 0.04],
+    mechanism: { type: 'lamp' },
+  } as Entity;
+}
+
+/** The call button of a landing (lot ASC-1): on the wall beside its door, at R-01's height. */
+function wallButton(plan: FloorPlan, lift: PlanLift, storey: number, index: number, door: Landing) {
+  const rect = roomRects(shaftOf(plan, lift, storey)!)[0]!;
+  const across = sideOf(rect, door)![0] !== 0;
+  const [x, z] = onLanding(plan, lift, storey, door, door.width / 2 + 0.22, 0.025);
+  const [px, pz] = onLanding(plan, lift, storey, door, door.width / 2 + 0.22, 0.01);
+  const floor = floorAt(plan, lift, storey);
+  const id = `plan-lift-${lift.id}-appel-${index}`;
+  const name = storeyLabel(plan, storey).slice(0, 30);
+  const flat = (along: number, high: number, deep: number): [number, number, number] => (across ? [deep, high, along] : [along, high, deep]);
+  const parts: Entity[] = [
+    { id: `${id}-socle`, label: `Plaque de l’appel · ${name}`, position: [px, round(floor + 0.45), pz], size: flat(0.16, 0.26, 0.02), color: '#8d989f', solid: false, structure: 'pillar' } as Entity,
+    { id, label: `Appel de l’ascenseur · ${name}`, position: [x, round(floor + 0.45), z], size: flat(0.08, 0.08, 0.03), color: '#e48a3c', solid: false, structure: 'pillar',
+      mechanism: { type: 'timed-button', seconds: 1 } } as Entity,
+  ];
+  return { id, parts };
+}
+
+/**
+ * The cabin (lot ASC-1): walls on the sides without a landing door and a roof, riding the platform
+ * (`parent`, content/lift-cabin.ts). As high as the lowest room it serves allows.
+ */
+function cabin(plan: FloorPlan, lift: PlanLift, rect: Rect, bottom: number, floors: readonly number[], doors: readonly Landing[]): Entity[] {
+  const open = new Set<string>();
+  for (const door of doors) {
+    const shaft = roomRects(shaftOf(plan, lift, door.storey ?? 0)!)[0]!;
+    open.add(String(sideOf(shaft, door)));
+  }
+  const room = Math.min(...floors.map(storey => shaftOf(plan, lift, storey)?.height ?? plan.height));
+  const height = round(Math.max(1.2, Math.min(CABIN.height, room - LIFT_DECK - 0.12)));
+  const { wall } = CABIN;
+  const floor = bottom + LIFT_DECK;
+  const y = round(floor + height / 2);
+  const inset = 0.005;
+  const parent = `plan-lift-${lift.id}`;
+  const sides: { n: [number, number]; position: [number, number, number]; size: [number, number, number] }[] = [
+    { n: [-1, 0], position: [rect.x + inset + wall / 2, y, lift.z], size: [wall, height, rect.depth - 2 * inset] },
+    { n: [1, 0], position: [rect.x + rect.width - inset - wall / 2, y, lift.z], size: [wall, height, rect.depth - 2 * inset] },
+    { n: [0, -1], position: [lift.x, y, rect.z + inset + wall / 2], size: [rect.width - 2 * inset - 2 * wall, height, wall] },
+    { n: [0, 1], position: [lift.x, y, rect.z + rect.depth - inset - wall / 2], size: [rect.width - 2 * inset - 2 * wall, height, wall] },
+  ];
+  const look = { color: CABIN.color, surface: { material: 'brushed-metal', tint: CABIN.color } };
+  const walls = sides.filter(side => !open.has(String(side.n))).map((side, index) => ({
+    id: `${parent}-cabine-${index}`, label: `Paroi de la cabine · ${lift.id}`, structure: 'pillar', solid: true, parent, ...look,
+    position: side.position.map(round), size: side.size.map(round),
+  }) as Entity);
+  return [...walls, {
+    id: `${parent}-toit`, label: `Toit de la cabine · ${lift.id}`, structure: 'pillar', solid: false, parent, ...look,
+    position: [lift.x, round(floor + height + wall / 2), lift.z], size: [round(rect.width - 2 * inset), wall, round(rect.depth - 2 * inset)],
+  } as Entity];
 }
 
 /** Its stops as heights over its bottom, and the floors of its panel out of reach. */

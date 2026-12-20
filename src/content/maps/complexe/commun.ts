@@ -4,6 +4,7 @@
 import { ROOM_THEMES, type RoomLightMode, type RoomTheme } from '../../floor-plan-data';
 import { floorPlanSchema, type Entity, type FloorPlanInput, type Room } from '../../room';
 import { storeyElevation } from '../../floor-plan-storeys';
+import { addCore } from '../../stair-cores';
 import type { TubePoint } from '../../route-schema';
 import { content, type DemoParts } from '../../demos/demo-kit';
 import { createFormPiece, withFormChange } from '../../forms';
@@ -48,8 +49,20 @@ export const MANUAL_DOORS = [
 /** The tank's stairwell (ES-3 to ES-5): switchbacks on belts, in the hall's north-west corner. */
 const CAGE = { id: 'cage', x: 4.1, z: 0.45, direction: '-x', width: 1, steps: 'switchback', belt: true } as const;
 
-/** The plan: three rooms below, ZIA's storey above, two ducts joined by a fall into the dark. */
+/**
+ * The lift (lot ASC-1, docs/130): a robot's cabin in a shaft against the south wall, from the hall
+ * up to ZIA's storey, behind lift doors, with a call button and a « présent » lamp on each landing.
+ */
+export const LIFT_SHAFT = { x: 4.2, z: 7, width: 1.24, depth: 1.24 } as const;
+
+/** The plan: three rooms below, ZIA's storey above, two ducts joined by a fall into the dark, a lift. */
 export function complexePlan(): FloorPlanInput {
+  const made = addCore(floorPlanSchema.parse(basePlan()), { kind: 'lift', climber: 'robot', from: 0, to: 1, rect: LIFT_SHAFT, link: 'door' });
+  if ('reason' in made) throw new Error(made.reason);
+  return made.plan;
+}
+
+function basePlan(): FloorPlanInput {
   return {
     version: 1, height: HEIGHT, wall: WALL,
     ambience: { level: 0.8, shadows: false },

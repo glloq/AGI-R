@@ -25,6 +25,7 @@ export default {
       'Salle rouge : la caisse sur la plaque.',
       'Pièce sombre : [F] la lampe, le sol.',
       'La cage du tank monte à l’étage.',
+      'Ascenseur au sud : [E] l’appelle.',
     ], [7.4, 1.3, 6.92], '-z', 1.4));
     // A welcome jingle (SO-U4): an ambience speaker played once when the level starts, so the Plan
     // sonore shows its four types of points (interaction, continu, ZIA, ambiance). High on the north
