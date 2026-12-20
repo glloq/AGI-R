@@ -49,8 +49,8 @@ export const worldSnapshotSchema = z.strictObject({
   player: position,
   heading: finite,
   /** `slip` (ADR 0132): the real velocity (x, z) while it lags behind the tracks; absent: it follows them. */
-  /** `lost` (lot ROBOT): seconds left without control after a spin or a stumble; absent: in control. */
-  drive: z.strictObject({ speed: finite, angularSpeed: finite, slip: z.optional(z.tuple([finite, finite])), lost: z.optional(positive) }),
+  /** `lost` (lot ROBOT): seconds left of a spin or a stumble; absent: in control. `calm`: seconds before another can start. */
+  drive: z.strictObject({ speed: finite, angularSpeed: finite, slip: z.optional(z.tuple([finite, finite])), lost: z.optional(positive), calm: z.optional(positive) }),
   outputs: z.record(id, z.union([z.boolean(), finite])),
   counts: z.record(id, z.int().check(z.gte(0))),
   levers: z.record(id, z.int().check(z.gte(0))),
