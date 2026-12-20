@@ -195,3 +195,23 @@ test('ZUX-9 : choisir une IA montre un de ses dialogues dans le graphe, ou dit q
   await page.locator('[data-cast-who="zia"]').click();
   await expect(page.locator('[data-dlg-graph]')).toHaveAttribute('data-dlg-graph', 'a-zia');
 });
+
+test('ZUX-10 : les répliques types dans la voix de l’IA choisie, et les dialogues qui les utilisent', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const { readFileSync } = await import('node:fs');
+  const fixture = JSON.parse(readFileSync('tests/e2e/fixtures/veilleuse.json', 'utf8'));
+  const dialogues = [{ id: 'oui-bleu', label: 'Oui de Bleu', who: 'bleu', nodes: [
+    { kind: 'start', id: 'depart', next: 'oui' }, { kind: 'say', id: 'oui', channel: 'notify', say: 'yes', next: 'fin' }, { kind: 'end', id: 'fin' }] }];
+  await openTestRoom(page, { ...fixture, title: 'Répliques par IA', dialogues }, { atelier: 'terminaux' });
+  await page.locator('[data-cast-who="bleu"]').click();
+  await page.locator('[data-term-tab="replies"]').click();
+  const card = page.locator('[data-zia-reply="yes"]');
+  await expect(card).toContainText('Bleu');
+  await card.click();
+  const fiche = page.locator('[data-zia-reply-fiche="yes"]');
+  await expect(fiche.locator('h4').first()).toContainText('Bleu');
+  // The others: ZIA among them, not Bleu herself.
+  await expect(fiche.locator('[data-zia-cast-lines] li')).toHaveCount(4);
+  await expect(fiche.locator('[data-zia-cast-lines]')).toContainText('ZIA');
+  await expect(fiche).toContainText('Dialogue « Oui de Bleu » › oui');
+});
