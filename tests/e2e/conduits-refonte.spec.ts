@@ -228,3 +228,34 @@ test('Conduits : une pente glissante et un ventilateur au fond d’un cul-de-sac
   await side.locator('[data-duct-slick="0"]').check();
   await expect(view).toHaveAttribute('data-duct-slick', '0');
 });
+
+test('Conduits : un pli de pente adouci d’un clic (CONDUITS-7b)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.locator(hooks.leftTab.outils).click();
+  await openTool(left, 'ducts');
+  const side = left.locator('[data-duct-side]');
+  const [c, d] = await screen(view, [[2.2, 0, -0.8], [2.2, 0, -3.4]]);
+  await page.mouse.click(c![0], c![1]);
+  await page.mouse.click(d![0], d![1]);
+  await page.keyboard.press('Enter');
+  await expect(view).toHaveAttribute('data-duct-selected', 'conduit-2');
+  // A point in the middle, then its second side up by 10°: a crease at the point.
+  const [mid] = await screen(view, [[2.2, 0.39, -2.1]]);
+  await page.mouse.click(mid![0], mid![1]);
+  await side.locator('[data-duct-here="point"]').click();
+  await expect(view).toHaveAttribute('data-duct-points', /^[^,]+,[^,]+,[^,]+$/);
+  await side.locator('[data-duct-remove-point]').waitFor();
+  const [second] = await screen(view, [[2.2, 0.39, -2.9]]);
+  await page.mouse.click(second![0], second![1]);
+  await side.locator('[data-duct-slope="1"]').selectOption('10');
+  await expect(view).toHaveAttribute('data-duct-levels', /^0,0,0\.\d+$/);
+  // The point again: « Adoucir » gives two gentler creases.
+  const handles = (await view.getAttribute('data-duct-handles'))!.split(';').map(item => item.split(',').map(Number));
+  await page.mouse.click(handles[1]![0]!, handles[1]![1]!);
+  await expect(side.locator('[data-duct-part="point-1"]')).toBeVisible();
+  await side.locator('[data-duct-soften]').click();
+  await expect(view).toHaveAttribute('data-duct-points', /^[^,]+,[^,]+,[^,]+,[^,]+$/);
+});

@@ -696,6 +696,25 @@ export function setDuctOpenings(input: FloorPlanInput, id: string, openings: Non
   }) }));
 }
 
+/**
+ * Its slippery sides and belt speeds by side (lots CONDUITS-9, 10) once its sides are laid again:
+ * `from` names, for each new side, the old side it continues (undefined: a new side).
+ */
+function withSideExtras(plan: FloorPlan, id: string, count: number, from: (side: number) => number | undefined): FloorPlan {
+  return { ...plan, ducts: plan.ducts.map(duct => {
+    if (duct.id !== id || (!duct.slick && !duct.beltSides)) return duct;
+    const sides = Array.from({ length: count }, (_, side) => from(side));
+    const slick = duct.slick ? sides.flatMap((old, side) => (old !== undefined && duct.slick!.includes(old) ? [side] : [])) : [];
+    const all = Math.abs(duct.belt ?? 0);
+    const belts = duct.beltSides ? sides.map(old => (old === undefined ? all : duct.beltSides![old] ?? all)) : [];
+    while (belts.length && Math.abs(belts.at(-1)! - all) < 1e-6) belts.pop();
+    const next = { ...duct, slick, beltSides: belts } as Record<string, unknown>;
+    if (!slick.length) delete next.slick;
+    if (!belts.length) delete next.beltSides;
+    return next as typeof duct;
+  }) };
+}
+
 /** A point added on a side of a duct (PL-19), where it was clicked: the side is cut in two, at the height of its start. */
 export function insertDuctPoint(input: FloorPlanInput, id: string, side: number, at: Point): { plan: FloorPlan; index: number } | { reason: string } {
   const duct = floorPlanSchema.parse(input).ducts.find(item => item.id === id);
@@ -715,7 +734,9 @@ export function insertDuctPoint(input: FloorPlanInput, id: string, side: number,
   // Openings (PL-21): those after the new point move one side on, or onto its second half.
   const cut = Math.abs(t - (alongX ? a[0] : a[1]));
   const openings = duct.openings?.map(item => (item.side > side ? { ...item, side: item.side + 1 } : item.side === side && item.at > cut ? { ...item, side: side + 1, at: Math.round((item.at - cut) * 1000) / 1000 } : item));
-  const made = setDuctLayout(openings ? { ...floorPlanSchema.parse(input), ducts: floorPlanSchema.parse(input).ducts.map(item => item.id === id ? { ...item, openings } : item) } : input, id, { points, ...(levels ? { levels } : {}), ...(fans ? { fans } : {}) });
+  const parsed = floorPlanSchema.parse(input);
+  const extras = withSideExtras(parsed, id, points.length - 1, next => (next <= side ? next : next - 1));
+  const made = setDuctLayout(openings ? { ...extras, ducts: extras.ducts.map(item => item.id === id ? { ...item, openings } : item) } : extras, id, { points, ...(levels ? { levels } : {}), ...(fans ? { fans } : {}) });
   return 'reason' in made ? made : { plan: made.plan, index: side + 1 };
 }
 
@@ -742,7 +763,7 @@ export function removeDuctPoint(input: FloorPlanInput, id: string, index: number
     if (item.side < index) return [item];
     return [{ ...item, side: item.side - 1, ...(item.side === index ? { at: Math.round((item.at + firstLength) * 1000) / 1000 } : {}) }];
   });
-  const plan = floorPlanSchema.parse(input);
+  const plan = withSideExtras(floorPlanSchema.parse(input), id, points.length - 1, next => (next < gone ? next : next + 1));
   const base = openings ? { ...plan, ducts: plan.ducts.map(item => item.id === id ? { ...item, openings } : item) } : plan;
   return setDuctLayout(base, id, { points, ...(levels ? { levels } : {}), ...(fans ? { fans: [...new Set(fans)] } : {}) });
 }
@@ -780,10 +801,45 @@ export function extendDuct(input: FloorPlanInput, id: string, end: 0 | 1, added:
   const longer = straight && !end ? Math.hypot(added[0]![0] - joint[0], added[0]![1] - joint[1]) : 0;
   const openings = duct.openings?.map(item => ({ ...item, side: item.side + shift, ...(longer && item.side === 0 ? { at: round(item.at + longer) } : {}) }));
   const fans = duct.fans?.map(item => item + shift);
-  const base = { ...plan, ducts: plan.ducts.map(item => (item.id === id ? { ...item, ...(openings ? { openings } : {}) } : item)) };
+  const extras = withSideExtras(plan, id, points.length - 1, side => (side - shift >= 0 && side - shift < duct.points.length - 1 ? side - shift : undefined));
+  const base = { ...extras, ducts: extras.ducts.map(item => (item.id === id ? { ...item, ...(openings ? { openings } : {}) } : item)) };
   const flat = allLevels.every(value => Math.abs(value) < EPS);
   return setDuctLayout(base, id, { points, ...(flat && !duct.levels ? {} : { levels: allLevels }), ...(fans ? { fans } : {}) });
 }
 
 /** A duct at another inside height (PL-10b-1). */
 export const setDuctHeight = (input: FloorPlanInput, id: string, height: number) => setDuctLayout(input, id, { height });
+
+/** How far from a point its softened crease starts on each side (lot CONDUITS-7b, m). */
+export const SOFTEN_REACH = 0.8;
+/**
+ * The crease at point `index` of a duct softened (lot CONDUITS-7b, greg 2026-12-20 « succession de
+ * plans pas trop brute pour joueur/caméra »): where two sides in a straight line climb at different
+ * grades, the point gives way to two points `SOFTEN_REACH` on each side of it, joined by a slope
+ * of the mean grade; each crease turns by half as much. Done again, it softens further.
+ */
+export function softenDuctPoint(input: FloorPlanInput, id: string, index: number): { plan: FloorPlan; index: number } | { reason: string } {
+  const plan = floorPlanSchema.parse(input);
+  const duct = plan.ducts.find(item => item.id === id);
+  const [a, p, b] = [duct?.points[index - 1], duct?.points[index], duct?.points[index + 1]];
+  if (!duct || !a || !p || !b) return { reason: 'Choisissez un point entre deux côtés du conduit.' };
+  const axis = Math.abs(a[1] - p[1]) < EPS && Math.abs(p[1] - b[1]) < EPS ? 0 : Math.abs(a[0] - p[0]) < EPS && Math.abs(p[0] - b[0]) < EPS ? 1 : undefined;
+  if (axis === undefined) return { reason: 'Un coin ne s’adoucit pas : seulement un point entre deux côtés en ligne droite.' };
+  const levels = duct.points.map((_, at) => duct.levels?.[at] ?? ductElevation(duct));
+  const [first, second] = [Math.abs(p[axis] - a[axis]), Math.abs(b[axis] - p[axis])];
+  const [g1, g2] = [(levels[index]! - levels[index - 1]!) / first, (levels[index + 1]! - levels[index]!) / second];
+  if (Math.abs(g1 - g2) < 0.02) return { reason: 'Les deux côtés montent déjà de la même pente : rien à adoucir.' };
+  const reach = round(Math.min(SOFTEN_REACH, first - 0.6, second - 0.6));
+  if (reach < 0.3 - EPS) return { reason: 'Côtés trop courts pour adoucir ce point : il faut 90 cm de chaque côté.' };
+  const way = Math.sign(b[axis] - p[axis]);
+  const at = (shift: number): Point => (axis === 0 ? [round(p[0] + shift), p[1]] : [p[0], round(p[1] + shift)]);
+  const points = [...duct.points.slice(0, index), at(-way * reach), at(way * reach), ...duct.points.slice(index + 1)];
+  const next = [...levels.slice(0, index), round(levels[index]! - g1 * reach), round(levels[index]! + g2 * reach), ...levels.slice(index + 1)];
+  // The sides after the point move on by one; the new middle side continues the first one.
+  const fans = duct.fans?.map(item => (item >= index ? item + 1 : item));
+  const openings = duct.openings?.map(item => (item.side >= index ? { ...item, side: item.side + 1, ...(item.side === index ? { at: round(Math.max(0, item.at - reach)) } : {}) } : item));
+  const extras = withSideExtras(plan, id, points.length - 1, side => (side < index ? side : side === index ? index - 1 : side - 1));
+  const base = { ...extras, ducts: extras.ducts.map(item => (item.id === id ? { ...item, incline: true as const, ...(openings ? { openings } : {}) } : item)) };
+  const made = setDuctLayout(base, id, { points, levels: next, ...(fans ? { fans } : {}) });
+  return 'reason' in made ? made : { plan: made.plan, index };
+}

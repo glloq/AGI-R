@@ -5,7 +5,7 @@ import { floorPlanSchema } from '../content/room';
 import { applyFloorPlan } from '../content/floor-plan';
 import { ROBOT_HATCH_TINTS } from '../content/floor-plan-data';
 import { DUCT_FIT_TEXT, DUCT_HEIGHTS, DUCT_LEVELS, DUCT_LOOKS, DUCT, ductFit, ductHeight, ductLevels, ductLook, junctionAt, portalPlacement, TRAP_LENGTH, type DuctLook, type PlanDuct } from '../content/floor-plan-ducts';
-import { extendDuct, insertDuctPoint, interpretDuct, moveDuct, removeDuct, moveDuctPoint, restyleDuct, setDuctHeight, nextId, removeDuctPoint, setDuctLayout, setDuctOpenings } from '../content/floor-plan-ops';
+import { extendDuct, insertDuctPoint, interpretDuct, moveDuct, removeDuct, moveDuctPoint, restyleDuct, setDuctHeight, nextId, removeDuctPoint, setDuctLayout, setDuctOpenings, softenDuctPoint } from '../content/floor-plan-ops';
 import { storeyCount, storeyElevation, storeyLabel, storeyPlan, withStorey } from '../content/floor-plan-storeys';
 import { planElementOf } from '../content/floor-plan-element';
 import { surfaceHit } from '../content/tube-route';
@@ -499,7 +499,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     if (point !== undefined) {
       return `<section class="duct-part" data-duct-part="point-${point}"><h5>Point ${point + 1} · ${metres(ductLevels(duct)[point] ?? 0)} du sol</h5>
         <label class="duct-row">Hauteur <select data-duct-point-level>${levelChoices(ductLevels(duct)[point] ?? 0)}</select></label>
-        <div class="duct-actions"><button type="button" data-duct-floor-point title="Remet le point au sol (Ctrl+clic sur sa boule)">⤓ Au sol</button><button type="button" data-duct-remove-point title="Retire le point (Suppr) : un point en ligne droite ; un coin se déplace">− Point</button></div>
+        <div class="duct-actions"><button type="button" data-duct-floor-point title="Remet le point au sol (Ctrl+clic sur sa boule)">⤓ Au sol</button><button type="button" data-duct-remove-point title="Retire le point (Suppr) : un point en ligne droite ; un coin se déplace">− Point</button>${creased(duct, point) ? '<button type="button" data-duct-soften title="Deux plis moitié moins marqués à la place de celui-ci : une pente moyenne entre les deux (encore une fois : plus doux)">◠ Adoucir</button>' : ''}</div>
       </section>`;
     }
     if (place) {
@@ -656,6 +656,8 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     };
     const floorButton = q<HTMLButtonElement>('[data-duct-floor-point]');
     if (floorButton) floorButton.onclick = () => { if (point !== undefined) setLevel(point, 0); };
+    const softenButton = q<HTMLButtonElement>('[data-duct-soften]');
+    if (softenButton) softenButton.onclick = () => soften();
     const removeButton = q<HTMLButtonElement>('[data-duct-remove-point]');
     if (removeButton) removeButton.onclick = () => removePoint();
     const removeDuctButton = q<HTMLButtonElement>('[data-duct-remove]');
@@ -1035,6 +1037,27 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     refresh();
   }
 
+  /** Whether point `index` of a duct is a crease between two sides in a straight line climbing differently (lot CONDUITS-7b). */
+  function creased(duct: PlanDuct, index: number) {
+    const [a, p, b] = [duct.points[index - 1], duct.points[index], duct.points[index + 1]];
+    if (!a || !p || !b) return false;
+    const axis = Math.abs(a[1] - p[1]) < 1e-6 && Math.abs(p[1] - b[1]) < 1e-6 ? 0 : Math.abs(a[0] - p[0]) < 1e-6 && Math.abs(p[0] - b[0]) < 1e-6 ? 1 : undefined;
+    if (axis === undefined) return false;
+    const levels = ductLevels(duct);
+    const grade = (from: number, to: number) => (levels[to]! - levels[from]!) / Math.max(1e-6, Math.abs(duct.points[to]![axis] - duct.points[from]![axis]));
+    return Math.abs(grade(index - 1, index) - grade(index, index + 1)) >= 0.02;
+  }
+  /** The crease at the chosen point softened (lot CONDUITS-7b). */
+  function soften() {
+    const duct = chosen();
+    if (!duct || point === undefined) return;
+    const index = point;
+    if (edit(duct.storey ?? 0, storey => softenDuctPoint(storey, duct.id, index))) {
+      point = undefined;
+      say('Pli adouci : deux plis plus doux à la place. Recommencez sur l’un d’eux pour adoucir encore.', 'info');
+    }
+    refresh();
+  }
   function removePoint() {
     const duct = chosen();
     if (!duct || point === undefined) return;
