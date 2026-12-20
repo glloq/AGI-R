@@ -130,6 +130,19 @@ Pas fait : la prise d'objets (note 52), qui choisira `reach` ou `ram` selon la d
   long et plat surtout). Elles sont maintenant écrites multipliées par l'échelle.
 - Couleurs : les panneaux gris du châssis passent en jaune, ses deux flancs en noir (`RECOLOR`).
 
+## RIG-10 — bras du tank levé coude en haut, pince (fait, greg 2026-12-20 19 h 54)
+- Tank levé : comme en humanoïde, le bras est tourné d'un demi-tour sur la plaque et d'un demi-tour
+  sur la charnière d'épaule (180° / 180°) : replié le long de la caisse, le coude est en haut et
+  l'avant-bras s'ouvre vers le bas. La plaque lève le bras de 180° (replié) à 60° (haut, devant).
+- Passage compact ↔ tank levé : bras ouverts sur les côtés par la charnière (90°), demi-tour de la
+  plaque (le bras tourne sur lui-même, rien ne frôle la caisse), repli coude en haut. Tank levé ↔
+  humanoïde : les bras gardent ce tour, seuls les coudes plient.
+- Pince : `hand(côté, ouvrir, fermer)`. Doigts levés le long de l'avant-bras (90°), ouverture en
+  les écartant (A vers le haut, B vers le bas, jusqu'à 90° chacun), fermeture par les deuxièmes
+  phalanges l'une vers l'autre. Contact des bouts mesuré sur l'export : 12° de fermeture doigts
+  joints, + 2,4° par degré d'écart (`fingerContact`) ; `armPose` arrête les phalanges là. Un vérin
+  qui sort lève la paire en gardant son écart. Objet porté : pince un peu ouverte, phalanges fermées.
+
 ## Banc d'essai
 
 Hors dépôt (scripts de fil) : une page Vite qui charge `public/robot/r01-beta.glb`, joue des
