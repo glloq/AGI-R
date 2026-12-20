@@ -41,8 +41,9 @@ avant de toucher le relevé (sinon la hauteur du relevé le sortait de la fenêt
 
 ## 5. Limites et suites
 
-- R-01 garde son cap quand le tapis le fait tourner (il glisse de côté). Le faire pivoter avec le
-  virage serait un changement du moteur des convoyeurs, à voir si greg le veut.
+- **TAPIS-37b** : R-01 pivote avec le tapis. Son cap suit le changement de sens du tapis qui le
+  porte (`World.turnWithBelt`) : 45° puis 90° dans un coin, jamais un demi-tour (un tapis inversé
+  ne le fait pas tourner). Vaut pour tous les tapis à coins, ceux des conduits et ceux de Plateformes.
 - Complexe n'a pas de tapis en conduit : la carte est à 100 % du budget « PC modeste ». Pour tester :
   Complexe, Outils › Conduits, choisir « conduit-chute » (étage de ZIA, il monte de 40 cm) et mettre
   « Tapis roulant : vers l'arrivée » ; pour le virage, tracer un conduit à coin n'importe où.

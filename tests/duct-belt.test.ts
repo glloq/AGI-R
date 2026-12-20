@@ -58,6 +58,8 @@ describe('conduit à tapis roulant (TAPIS-37)', () => {
     const world = new World(roomSchema.parse({ ...base, settings: { ...base.settings, robotModes: { allowed: ['compact', 'tall'], start: 'compact' } } }));
     world.player[0] = -3.7;
     world.player[2] = -2;
+    // Face au sens du tapis (+x) : le virage le fait pivoter avec lui, face à +z (TAPIS-37b).
+    world.heading = -Math.PI / 2;
     let highest = 0;
     for (let i = 0; i < 900 && world.player[2] < 2; i++) {
       world.step(0, 0, 1 / 30);
@@ -66,6 +68,7 @@ describe('conduit à tapis roulant (TAPIS-37)', () => {
     expect(highest).toBeGreaterThan(0.45);
     expect(world.player[2]).toBeGreaterThan(2);
     expect(Math.abs(world.player[0] - 1)).toBeLessThan(0.3);
+    expect(Math.cos(world.heading)).toBeLessThan(-0.97);
   });
 
   it('à l’envers, le ramène du bout fermé jusqu’en bas de la pente, à la bouche', async () => {

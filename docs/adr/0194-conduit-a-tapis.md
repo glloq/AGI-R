@@ -11,7 +11,9 @@ migration). Le plan le construit avec ce que le moteur sait déjà faire :
 - le « virage relevé » = deux rampes non solides du kit sur la moitié extérieure du coin.
 
 Écarté : un vrai virage courbe (maillage ou cisaillement en quart de cercle), un convoyeur courbe
-dans le moteur, ou un cap de R-01 qui suit le virage : plus de code moteur et de poids pour un effet
-que les rampes donnent déjà. À reprendre si greg veut que R-01 pivote avec le tapis.
+dans le moteur : plus de code moteur et de poids pour un effet que les rampes donnent déjà.
+
+Complément TAPIS-37b (même jour) : le cap de R-01 suit le changement de sens de ce qui le porte
+(somme des tapis de l'image), limité à moins de 120° par image pour ne jamais le retourner.
 
 Revenir en arrière : retirer `belt` d'un conduit ; rien d'autre n'est stocké.
