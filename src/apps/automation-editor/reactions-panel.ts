@@ -1,6 +1,7 @@
 import { actionSearch } from './action-search';
 import { animationCues } from '../../content/animation/schema';
 import { ZIA_MOODS, ziaMoods } from '../../content/zia';
+import { aiCast, aiCastIds, type AiCastId } from '../../content/ai-cast';
 import { heardChoices } from '../../content/zia-keywords';
 import { PLAY_STATS, statIds, type StatId } from '../../content/play-stats';
 import { historyEndings, historyEndingWords, historyTermCounters, historyTermWords, type HistoryTermCounter } from '../../content/player-history';
@@ -154,7 +155,7 @@ const pickGroups: readonly { readonly label: string; readonly picks: readonly Pi
     { id: 'memory', label: 'Changer une mémoire', hint: 'oui / non, compter, étape', icon: 'memory', family: 'memory' },
     { id: 'send', label: 'Envoyer un message', hint: 'à d’autres réactions et aux terminaux', icon: 'send', family: 'send' },
     { id: 'terminal', label: 'Commander un terminal', hint: 'faire dire, dialogue, commande, indice…', icon: 'terminal', family: 'terminal' },
-    { id: 'zia', label: 'ZIA écrit', hint: 'message, humeur, réponses, image', icon: 'message', family: 'terminal' },
+    { id: 'zia', label: 'Une IA écrit', hint: 'ZIA, Rouge, Bleu, Gris ou Roux : message, humeur, réponses', icon: 'message', family: 'terminal' },
     { id: 'zia-network', label: 'Réseau de ZIA', hint: 'coupure, retour', icon: 'terminal', family: 'terminal' },
     { id: 'dialogue', label: 'Lancer un dialogue', hint: 'dessiné dans l’onglet ZIA', icon: 'message', family: 'terminal' },
     { id: 'clip', label: 'Une animation', hint: 'jouer, arrêter, attendre', icon: 'film', family: 'clip' },
@@ -625,6 +626,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if ('clip' in trigger) return `c:${trigger.clip}`;
     if (trigger.on === 'terminal') return `t:${trigger.terminal}`;
     if (trigger.on === 'stat-reaches') return `s:${trigger.stat}`;
+    if (trigger.on === 'mood-becomes') return trigger.who && trigger.who !== 'zia' ? `z:${trigger.who}` : 'z:zia';
     return trigger.on === 'message' ? 'msg' : trigger.on === 'every' ? 'time' : 'level';
   }
   function memoryTriggers(memory: Memory): [string, string, () => Trigger][] {
@@ -642,6 +644,11 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if (kind === 't') return terminalEvents.map(event => [event, terminalEventWords[event], () => ({ on: 'terminal', terminal: id, event })]);
     if (kind === 'msg') return [['message', 'est envoyé', () => ({ on: 'message', message: knownMessages()[0] ?? 'signal' })]];
     if (kind === 'time') return [['every', 'toutes les…', () => ({ on: 'every', seconds: 2 })]];
+    // Lot ORCH-IA (docs/124): « Humeur de Rouge » devient boudeuse…
+    if (kind === 'z') {
+      const who = (aiCastIds as readonly string[]).includes(id) ? id as AiCastId : 'zia';
+      return ziaMoods.map(mood => [`mood-${mood}`, `devient ${ZIA_MOODS[mood].label}`, () => (who === 'zia' ? { on: 'mood-becomes', mood } : { on: 'mood-becomes', mood, who })] as [string, string, () => Trigger]);
+    }
     if (kind === 's') return [['stat-reaches', 'atteint…', () => ({ on: 'stat-reaches', stat: id as StatId, compare: 'at-least', value: 1 })]];
     return [['level-starts', 'commence', () => ({ on: 'level-starts' })], ['objectives-done', 'est résolu (tous les objectifs)', () => ({ on: 'objectives-done' })]];
   }
@@ -656,7 +663,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       { group: 'Objets', options: objectOptions(item => objectTriggers(item).length > 0) },
       { group: 'Mémoires', options: memoryOptions() },
       { group: 'Animations', options: clipOptions() },
-      { group: 'ZIA', options: terminalOptions() },
+      { group: 'Les IA', options: [...aiCastIds.map(who => [`z:${who}`, `Humeur de ${aiCast[who].name}`] as [string, string]), ...terminalOptions()] },
       { group: 'Statistiques de la partie', options: statIds.map(stat => [`s:${stat}`, PLAY_STATS[stat].label] as [string, string]) },
       { group: 'Autres', options: [['level', 'le niveau'], ['msg', 'un message'], ['time', 'le temps qui passe']] },
     ], subject, value => { const first = triggerEvents(value)[0]; if (first) set(first[2]()); }, 'Ce qui déclenche'));
@@ -682,7 +689,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     return row;
   }
 
-  function termSubject(term: Term) { return 'entity' in term ? `e:${term.entity}` : 'memory' in term ? `m:${term.memory}` : 'ziaMood' in term ? 'z:mood' : 'ziaAffection' in term ? 'z:affection' : 'ziaHeard' in term ? `z:heard:${term.ziaHeard}` : 'played' in term ? `h:${term.played}` : 'stat' in term ? `s:${term.stat}` : 'lastEnding' in term ? 'h:ending' : `c:${term.clip}`; }
+  function termSubject(term: Term) { return 'entity' in term ? `e:${term.entity}` : 'memory' in term ? `m:${term.memory}` : 'ziaMood' in term ? (term.who && term.who !== 'zia' ? `z:mood:${term.who}` : 'z:mood') : 'ziaAffection' in term ? 'z:affection' : 'ziaHeard' in term ? `z:heard:${term.ziaHeard}` : 'played' in term ? `h:${term.played}` : 'stat' in term ? `s:${term.stat}` : 'lastEnding' in term ? 'h:ending' : `c:${term.clip}`; }
   function termChoices(subject: string): [string, string, () => Term][] {
     const [kind, id = ''] = subject.split(/:(.*)/s) as [string, string?];
     if (kind === 'e') { const entity = entityOf(id); return entity ? objectTerms(entity).map(choice => [choice.value, choice.label, choice.make]) : []; }
@@ -692,7 +699,11 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if (kind === 'h') return comparisons.map(mode => [mode, `${comparisonWords[mode]}…`, () => ({ played: id as HistoryTermCounter, compare: mode, value: 1 })] as [string, string, () => Term]);
     if (kind === 'z' && id.startsWith('heard:')) return comparisons.map(mode => [mode, `${comparisonWords[mode]}…`, () => ({ ziaHeard: id.slice(6), compare: mode, value: 1 })] as [string, string, () => Term]);
     if (kind === 'z' && id === 'affection') return comparisons.map(mode => [mode, `${comparisonWords[mode]}…`, () => ({ ziaAffection: mode, value: 50 })] as [string, string, () => Term]);
-    if (kind === 'z') return [true, false].flatMap(is => ziaMoods.map(mood => [`${is ? '' : 'not-'}${mood}`, `${is ? 'est' : 'n’est pas'} ${ZIA_MOODS[mood].label}`, () => ({ ziaMood: mood, is })] as [string, string, () => Term]));
+    // Lot ORCH-IA (docs/124): « Humeur de Rouge » reads her own mood (`z:mood:<who>`); ZIA's writes no `who`.
+    if (kind === 'z') {
+      const who = id.startsWith('mood:') ? id.slice(5) as AiCastId : 'zia';
+      return [true, false].flatMap(is => ziaMoods.map(mood => [`${is ? '' : 'not-'}${mood}`, `${is ? 'est' : 'n’est pas'} ${ZIA_MOODS[mood].label}`, () => (who === 'zia' ? { ziaMood: mood, is } : { ziaMood: mood, is, who })] as [string, string, () => Term]));
+    }
     const memory = memories().find(item => item.id === id);
     if (!memory) return [];
     if (memory.kind === 'flag') return [['yes', 'est à oui', () => ({ memory: id, is: true })], ['no', 'est à non', () => ({ memory: id, is: false })]];
@@ -720,7 +731,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
         { group: 'Objets', options: objectOptions(item => objectTerms(item).length > 0) },
         { group: 'Mémoires', options: memoryOptions() },
         { group: 'Animations', options: clipOptions() },
-        { group: 'ZIA', options: [['z:mood', 'Humeur de ZIA'], ['z:affection', 'Affection de ZIA (0 à 100)'],
+        { group: 'Les IA', options: [...aiCastIds.map(who => [who === 'zia' ? 'z:mood' : `z:mood:${who}`, `Humeur de ${aiCast[who].name}`] as [string, string]), ['z:affection', 'Affection de ZIA (0 à 100)'],
           ...heardChoices(room?.ziaKeywords).map(([id, label]) => [`z:heard:${id}`, `ZIA a entendu : ${label}`] as [string, string])] },
         { group: 'Statistiques de la partie', options: statIds.map(stat => [`s:${stat}`, PLAY_STATS[stat].label] as [string, string]) },
         { group: 'Le joueur (ses parties de ce niveau)', options: [...historyTermCounters.map(counter => [`h:${counter}`, `Nombre de ${historyTermWords[counter]}`] as [string, string]), ['h:ending', 'Fin de la partie précédente']] },
@@ -965,7 +976,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       { group: 'Sons et textes', options: [['sound', 'Jouer un son'], ['say', 'Afficher un message au joueur'], ['scores', 'Afficher les scores']] },
       { group: 'Capacités du robot', options: capabilityCatalog.map(item => [`k:${item.id}`, item.label] as const) },
       { group: 'Messages', options: [['send', 'Envoyer un message']] },
-      { group: 'ZIA', options: [['zia', 'ZIA écrit'], ['zia-network', 'Réseau de ZIA'], ...(room?.dialogues?.length || step.do === 'dialogue' ? [['dialogue', 'Lancer un dialogue'] as const] : []), ...terminalOptions()] },
+      { group: 'Les IA', options: [['zia', 'Une IA écrit'], ['zia-network', 'Réseau de ZIA'], ...(room?.dialogues?.length || step.do === 'dialogue' ? [['dialogue', 'Lancer un dialogue'] as const] : []), ...terminalOptions()] },
       { group: 'Déroulement', options: [...control, ['stop-reaction', 'Arrêter une réaction']] },
     ], subject, value => {
       const next = subjectStep(value, 'entity' in step ? step.entity : host.selected());

@@ -1,3 +1,4 @@
+import type { AiCastId } from '../content/ai-cast';
 import { Dialogues, DIALOGUE_SILENT, type DialogueHost } from './dialogues';
 import { swingBodies } from '../content/door-swing';
 import { capsuleBodies, capsuleDock, capsuleExitHeading, insideCapsule, onCapsuleContacts, type CapsuleMechanism } from '../content/capsule';
@@ -914,7 +915,7 @@ export class World {
         this.changes++;
       },
       // Z-10: « ZIA répond » in a dialogue shares her mood with her messages.
-      ziaMood: () => this.zia.state.mood,
+      ziaMood: (who?: AiCastId) => this.zia.moodOf(who ?? 'zia'),
       ziaAffection: () => this.zia.affection, ziaHeard: (id: string) => this.zia.heard(id),
       history: () => this.history,
       stat: (id: StatId) => this.stats.value(id),
@@ -959,7 +960,7 @@ export class World {
       ziaNetwork: (value: ZiaNetwork | 'rooms') => { this.zia.setNetwork(value); this.changes++; },
       dialogue: (id: string) => { if (this.dialogues.start(id)) this.changes++; },
       scores: (board: string | undefined) => this.showScores(board),
-      ziaMood: () => this.zia.state.mood,
+      ziaMood: (who?: AiCastId) => this.zia.moodOf(who ?? 'zia'),
       ziaAffection: () => this.zia.affection, ziaHeard: (id: string) => this.zia.heard(id),
       history: () => this.history,
       stat: (id: StatId) => this.stats.value(id),

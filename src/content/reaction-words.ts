@@ -14,6 +14,7 @@ import { ZIA_DIRECTIONS, ZIA_INTENTS, ZIA_MOODS, ZIA_NETWORK_WORDS, type ZiaInte
 import { heardName, type ZiaKeywords } from './zia-keywords';
 import { historyEndingWords, historyTermWords } from './player-history';
 import { PLAY_STATS } from './play-stats';
+import { aiCast } from './ai-cast';
 
 /**
  * Reactions in words (docs/45 § 9): the sentence on top of a card, the choices of its lists,
@@ -132,7 +133,7 @@ export function objectTriggers(entity: Pick<Entity, 'id' | 'mechanism'>): Choice
 }
 
 /** The value of a trigger among its object's choices (`objectTriggers`). */
-export const triggerChoice = (trigger: Trigger) => (trigger.on === 'capsule' ? `capsule-${trigger.event}` : trigger.on === 'terminal' ? trigger.event : trigger.on);
+export const triggerChoice = (trigger: Trigger) => (trigger.on === 'capsule' ? `capsule-${trigger.event}` : trigger.on === 'terminal' ? trigger.event : trigger.on === 'mood-becomes' ? `mood-${trigger.mood}` : trigger.on);
 
 /** The states a condition reads from an object. */
 export function objectTerms(entity: Pick<Entity, 'id' | 'mechanism'>): Choice<Term>[] {
@@ -171,6 +172,7 @@ export function triggerText(room: ReactionRoom, trigger: Trigger): string {
     case 'stat-reaches': return `« ${PLAY_STATS[trigger.stat].label} » (partie) ${trigger.compare === 'equal' ? `atteint ${plainNumber(trigger.value)}` : compared(trigger.compare, trigger.value)}`;
     case 'terminal': return `${terminalName(room, trigger.terminal)} ${terminalEventWords[trigger.event]}${trigger.detail ? ` ${quoted(trigger.detail)}` : ''}`;
     case 'capsule': return `${entityName(room, trigger.entity)} ${capsuleEventWords[trigger.event]}`;
+    case 'mood-becomes': return `${aiCast[trigger.who ?? 'zia'].name} devient ${ZIA_MOODS[trigger.mood].label}`;
   }
 }
 
@@ -184,7 +186,7 @@ export function termText(room: ReactionRoom, term: Term): string {
   if ('stat' in term) return `${PLAY_STATS[term.stat].label} de la partie ${compared(term.compare, term.value)}`;
   if ('played' in term) return `le joueur compte ${comparisonWords[term.compare]} ${plainNumber(term.value)} ${historyTermWords[term.played]}`;
   if ('lastEnding' in term) return `la partie précédente ${term.is ? 'a fini' : 'n’a pas fini'} : ${historyEndingWords[term.lastEnding]}`;
-  if ('ziaMood' in term) return `ZIA ${term.is ? 'est' : 'n’est pas'} ${ZIA_MOODS[term.ziaMood].label}`;
+  if ('ziaMood' in term) return `${aiCast[term.who ?? 'zia'].name} ${term.is ? 'est' : 'n’est pas'} ${ZIA_MOODS[term.ziaMood].label}`;
   if ('ziaAffection' in term) return `l’affection de ZIA ${compared(term.ziaAffection, term.value)}`;
   if ('ziaHeard' in term) return `ZIA a entendu ${heardName(room.ziaKeywords, term.ziaHeard)} ${comparisonWords[term.compare]} ${plainNumber(term.value)} fois`;
   if ('clip' in term) return `${clipName(room, term.clip)} est ${term.is === 'running' ? 'en cours' : term.is === 'done' ? 'terminée' : 'au repos'}`;
@@ -273,9 +275,11 @@ export function ziaReplyWords(say: string, replies: readonly ZiaReply[] | undefi
   return own ? `dit ${quoted(own.label)}` : `dit une réplique absente (${say})`;
 }
 
-/** « ZIA écrit « Bonjour » (joyeuse, 2 réponses, image) ». */
+/** « ZIA écrit « Bonjour » (joyeuse, 2 réponses, image) », « Rouge écrit … ». */
 function ziaStepText(room: ReactionRoom, step: Extract<Step, { do: 'zia' }>) {
-  const what = step.text ? `ZIA écrit ${quoted(step.text)}` : step.say ? `ZIA ${ziaReplyWords(step.say, room.ziaReplies)}${step.direction ? ` ${ZIA_DIRECTIONS[step.direction].symbol}` : ''}` : 'ZIA change d’humeur';
+  // Lot ORCH-IA (docs/124): the AI of the cast who writes is named (« Rouge écrit … »).
+  const who = aiCast[step.who ?? 'zia'].name;
+  const what = step.text ? `${who} écrit ${quoted(step.text)}` : step.say ? `${who} ${ziaReplyWords(step.say, room.ziaReplies)}${step.direction ? ` ${ZIA_DIRECTIONS[step.direction].symbol}` : ''}` : `${who} change d’humeur`;
   const extras = [
     step.mood ? ZIA_MOODS[step.mood].label : '',
     step.choices?.length ? `${step.choices.length} réponse${step.choices.length > 1 ? 's' : ''}` : '',
@@ -446,7 +450,7 @@ export function triggerFamily(trigger: Trigger): TriggerFamily {
   if ('entity' in trigger) return 'object';
   if ('memory' in trigger) return 'memory';
   if ('clip' in trigger) return 'clip';
-  if (trigger.on === 'terminal') return 'terminal';
+  if (trigger.on === 'terminal' || trigger.on === 'mood-becomes') return 'terminal';
   return trigger.on === 'message' ? 'message' : trigger.on === 'every' ? 'time' : 'level';
 }
 /** What an action does, by family: the icon of a « Faire » line and the entries of « + action ». */

@@ -1,3 +1,4 @@
+import { aiCast, aiCastIds, type AiCastId } from '../../content/ai-cast';
 import { artworkIds } from '../../content/surface-materials';
 import type { Step } from '../../content/reactions';
 import { ZIA_DIRECTIONS, ZIA_LIMITS, ZIA_MOODS, ZIA_NETWORK_WORDS, ziaDirections, ziaMoods, ziaReplyChoices, type ZiaNetwork } from '../../content/zia';
@@ -22,7 +23,7 @@ function without<T extends object>(item: T, ...fields: (keyof T)[]): T {
 }
 
 /**
- * The fields of « ZIA écrit » and « Réseau de ZIA » in « Orchestrer » (lots Z-3 to Z-7): her
+ * The fields of « Une IA écrit » (ZIA or another AI of the cast, lot ORCH-IA) and « Réseau de ZIA » in « Orchestrer » (lots Z-3 to Z-7): her
  * words (written, or a line of an intent), her mood, a picture, and up to four answers, each the
  * message it sends to the reactions (« Quand « … » est envoyé »).
  */
@@ -36,18 +37,27 @@ export function ziaFields(context: FieldsContext, step: Step): { inline: (Node |
     return { inline, below };
   }
   if (step.do !== 'zia') return undefined;
+  // Lot ORCH-IA (docs/124): who of the cast writes, first; absent is ZIA (no field written for her).
+  const who: AiCastId = step.who ?? 'zia';
+  const name = aiCast[who].name;
+  const speaker = select(`${key}.who`, aiCastIds.map(id => [id, aiCast[id].name] as const), who,
+    value => put(value === 'zia' ? without(step, 'who') : { ...step, who: value as AiCastId }), 'Qui parle');
+  speaker.dataset.rxWho = who;
+  speaker.style.color = aiCast[who].ink;
+  speaker.style.background = aiCast[who].background;
+  inline.push(speaker);
   const words = step.text !== undefined ? 'text' : step.say ? 'say' : 'none';
   inline.push(select(`${key}.words`, [['text', 'écrit'], ['say', 'dit une réplique type'], ['none', '(rien : change d’humeur)']], words, value => {
     const rest = without(step, 'text', 'say', 'direction');
     put(value === 'text' ? { ...rest, text: 'Bonjour R-01 !' } : value === 'say' ? { ...rest, say: 'hello' } : rest);
-  }, 'Ce que dit ZIA'));
-  if (words === 'text') inline.push(textField(`${key}.text`, step.text ?? '', text => put(text ? { ...step, text } : without(step, 'text')), { label: 'Message de ZIA', max: 200 }));
+  }, `Ce que dit ${name}`));
+  if (words === 'text') inline.push(textField(`${key}.text`, step.text ?? '', text => put(text ? { ...step, text } : without(step, 'text')), { label: `Message de ${name}`, max: 200 }));
   if (words === 'say') {
     inline.push(select(`${key}.say`, ziaReplyChoices(context.room.ziaReplies), step.say ?? 'hello', value => put(value === 'direction' ? { ...step, say: value, direction: step.direction ?? 'ahead' } : without({ ...step, say: value }, 'direction')), 'Réplique type'));
     if (step.say === 'direction') inline.push(select(`${key}.direction`, ziaDirections.map(way => [way, `${ZIA_DIRECTIONS[way].symbol} ${ZIA_DIRECTIONS[way].words}`] as const), step.direction ?? 'ahead', value => put({ ...step, direction: value as ZiaStep['direction'] }), 'Direction montrée'));
   }
   const mood = select(`${key}.mood`, [['', 'humeur inchangée'], ...ziaMoods.map(item => [item, ZIA_MOODS[item].label] as const)], step.mood ?? '',
-    value => put(value ? { ...step, mood: value as ZiaStep['mood'] } : without(step, 'mood')), 'Humeur de ZIA');
+    value => put(value ? { ...step, mood: value as ZiaStep['mood'] } : without(step, 'mood')), `Humeur de ${name}`);
   const picture = select(`${key}.image`, [['', 'sans image'], ...artworkIds.map(item => [item, PICTURE_WORDS[item]] as const)], step.image ?? '',
     value => put(value ? { ...step, image: value as ZiaStep['image'] } : without(step, 'image')), 'Image envoyée');
   below.push(el('div', { class: 'rx-row rx-sub' }, 'Humeur ', mood, ' · image ', picture));
@@ -74,5 +84,6 @@ export function ziaFields(context: FieldsContext, step: Step): { inline: (Node |
     })));
   }
   if (choices.length) below.push(el('p', { class: 'rx-note', text: 'Les réponses se choisissent sur le téléphone (touche C), avec un réseau bon ou moyen. Sans réseau, la question attend.' }));
+  if (who !== 'zia') below.push(el('p', { class: 'rx-note', 'data-rx-who-note': who, text: `${name} a sa propre humeur (lue par la condition « Humeur de ${name} ») et ses répliques types à elle ; l’affection pour R-01 reste celle de ZIA.` }));
   return { inline, below };
 }
