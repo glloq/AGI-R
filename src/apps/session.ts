@@ -2,7 +2,7 @@ import { robotPoseSound } from '../audio/robot-mechanics';
 import { actionSoundEvent, resolvedActionSound } from '../audio/action-sounds';
 import { DoorMotion, doorSeconds } from '../rendering/door-motion';
 import { trackSpeeds } from '../audio/track-motors';
-import { axisRate } from '../audio/head-servo';
+import { ServoSweep, axisRate } from '../audio/head-servo';
 import { soundBarriers, soundPath } from '../audio/occlusion';
 import { PerspectiveCamera, Vector2, Vector3, type WebGLRenderer } from 'three';
 import { levelNeeds } from '../content/level-needs';
@@ -1279,6 +1279,8 @@ export function startSession(
   let capsuleAutoOpened = false;
   // SONS-7: the angular speed of the head's two servos (turning, looking up or down) this tick.
   const servoRates: [number, number] = [0, 0];
+  const servoSweep = new ServoSweep();
+  let servoAxes = servoSweep.step([0, 0], 0);
   let mechanicalCount = 0;
   function playRobotMechanic(sound: Parameters<typeof sounds.robotMechanic>[0], rate?: number) {
     const played = sounds.robotMechanic(sound, rate);
@@ -1397,6 +1399,8 @@ export function startSession(
     for (const axis of [0, 1] as const) {
       servoRates[axis] = beforeMode !== world.body.mode ? 0 : axisRate(world.body.aim[axis] - beforeAim[axis]!, seconds);
     }
+    // SONS-7b/7d: slow, sparse soft knocks; fast, a quick louder train; a long sweep quicker still.
+    servoAxes = servoSweep.step(servoRates, seconds);
     // Sounds and moods the animations asked for during this tick (presentation only).
     const animation = world.animation;
     if (animation?.cues.length) {
@@ -1593,8 +1597,8 @@ export function startSession(
     const tracked = running && world.body.mode !== 'humanoid';
     const [leftTrack, rightTrack] = tracked ? trackSpeeds(world.motion.wheel, world.motion.turn) : [0, 0];
     sounds.motors(leftTrack, rightTrack, tracked && world.motion.boost);
-    sounds.servos(running ? servoRates : [0, 0]);
-    expose('servos', `${Math.round(sounds.servoPitches[0])},${Math.round(sounds.servoPitches[1])}`);
+    sounds.servos(running ? servoAxes : []);
+    expose('servos', `${Math.round(sounds.servoTicks[0])},${Math.round(sounds.servoTicks[1])}`);
     if (sounds.robotMechanicsReady) expose('robotMechanicsReady', 'true');
     expose('motors', `${sounds.motorGains[0].toFixed(2)},${sounds.motorGains[1].toFixed(2)}`);
     expose('rolling', sounds.rollingKind ?? 'none');
