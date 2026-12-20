@@ -423,9 +423,9 @@ test('panneau droit contextuel : interaction, lumière et ambiance de la salle',
   // A door of the 2D plan (the storeroom's, opened by a reaction).
   await selectEntity(page, 'plan-door-porte-reserve');
   await expect(settings.getByRole('heading', { name: 'Porte', exact: true })).toBeVisible();
-  // Its kind and look in pictures (ADR 0084): a room behind, so the five kinds.
+  // Its kind and look in pictures (ADR 0084), in five tabs by how it opens (PORTES-1).
   await expect(settings.getByRole('heading', { name: 'Portes et ouvertures' })).toBeVisible();
-  await expect(settings.locator('[data-inspector-door-picker] [data-opening-kind]')).toHaveCount(5);
+  await expect(settings.locator('[data-inspector-door-picker] [data-door-family]')).toHaveCount(5);
   await expect(settings.getByRole('combobox', { name: /^Ouverture/ })).toHaveValue('east');
   await settings.getByRole('combobox', { name: /^Ouverture/ }).selectOption('up');
   // A light shows its lighting section.

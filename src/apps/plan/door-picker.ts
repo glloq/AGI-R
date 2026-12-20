@@ -194,14 +194,17 @@ export function doorPicker(choose: (pick: DoorPick) => void, options: { readonly
       button.setAttribute('aria-pressed', String(kind === pick.kind));
       button.onclick = () => {
         // A look kept when it fits the new kind (a wooden door that rises, then slides).
-        const look = pick.look && DOOR_LOOK_SPECS[pick.look].kinds.includes(kind) ? pick.look : undefined;
-        set({ kind, look, flip: pick.flip }, where);
+        const fits = pick.look && DOOR_LOOK_SPECS[pick.look].kinds.includes(kind) && (kind !== 'sliding' || doorMotionsFor(pick.look).some(motion => motion.startsWith('slide')));
+        const look = fits ? pick.look : undefined;
+        // PORTES-1: a sliding door slides, a door takes its look's own motion.
+        set({ kind, look, motion: kind === 'sliding' ? 'slide' : undefined, flip: pick.flip }, where);
         choose(pick);
       };
       kinds.append(button);
     });
     // Looks: a leaf (a plain panel, or a kit model); a low passage only when shut (or not yet placed).
-    const offered = doorLooksFor(pick.kind, where);
+    // PORTES-1 (docs/129): a sliding door only in a look that slides (never a bulkhead door).
+    const offered = doorLooksFor(pick.kind, where).filter(look => pick.kind !== 'sliding' || doorMotionsFor(look).some(motion => motion.startsWith('slide')));
     const leaf = pick.kind === 'door' || pick.kind === 'sliding';
     // AC-5: with a room behind, a low passage is open, or shut by a robot flap or a grille that opens.
     const crawl = pick.kind === 'crawl';
@@ -219,7 +222,11 @@ export function doorPicker(choose: (pick: DoorPick) => void, options: { readonly
       button.onclick = () => {
         // A motion kept when the new look allows it (AC-1).
         const look = value === PLAIN || value === OPEN ? undefined : value;
-        set({ kind: pick.kind, look, motion: pick.motion && doorMotionsFor(look).includes(pick.motion) ? pick.motion : undefined, flip: pick.flip }, where);
+        const motion = pick.motion && doorMotionsFor(look).includes(pick.motion) ? pick.motion : undefined;
+        // PORTES-1: the kind follows how the leaf now opens (a look that only swings is no sliding door).
+        const opens = leaf ? doorMotion({ kind: pick.kind, motion }, look) : undefined;
+        const kind = leaf && where !== true && opens ? (opens.startsWith('slide') ? 'sliding' : 'door') : pick.kind;
+        set({ kind, look, motion: motion ?? (kind !== pick.kind ? opens : undefined), flip: pick.flip }, where);
         choose(pick);
       };
       looks.append(button);
@@ -235,7 +242,9 @@ export function doorPicker(choose: (pick: DoorPick) => void, options: { readonly
         button.dataset.doorMotion = motion;
         button.setAttribute('aria-pressed', String(motion === current));
         button.onclick = () => {
-          set({ ...pick, motion }, where);
+          // PORTES-1: the kind follows the motion (a door that slides is a sliding door), but on an outside wall.
+          const kind = leaf && where !== true ? (motion.startsWith('slide') ? 'sliding' : 'door') : pick.kind;
+          set({ ...pick, kind, motion }, where);
           choose(pick);
         };
         motions.append(button);
