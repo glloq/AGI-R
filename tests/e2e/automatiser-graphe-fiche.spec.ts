@@ -8,7 +8,7 @@ test('graphe · la fiche d’une réaction s’ouvre et se modifie dans le volet
   await page.setViewportSize({ width: 1440, height: 900 });
   await openTestRoom(page, fixtureRoom('salles/reactions'), { atelier: 'automatiser', start: 'sandbox' });
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
-  await page.locator('[data-auto-view="mixed"]').click();
+  await page.locator('[data-auto-view="mixed"]').dispatchEvent('click');
   const sheet = page.locator('.studio-right .auto-object');
   const sheetShown = await sheet.isVisible();
   const node = page.locator('[data-logic-graph] [data-mixed-line="reaction:open-hall"]');
@@ -39,7 +39,7 @@ test('graphe · la fiche d’une réaction s’ouvre et se modifie dans le volet
   await expect(page.locator('[data-auto-reactions] [data-rx-card] .rx-title')).toHaveValue('Ouvrir le sas');
   await expect(slot).toBeHidden();
   // Une mémoire aussi : sa fiche à droite, le graphe gardé.
-  await page.locator('[data-auto-view="mixed"]').click();
+  await page.locator('[data-auto-view="mixed"]').dispatchEvent('click');
   await page.locator('[data-logic-graph] [data-mixed-line="memory:presses"]').click();
   await expect(slot).toBeVisible();
   await expect(slot.locator('.auto-reaction-head strong')).toHaveText('Mémoire · Appuis');

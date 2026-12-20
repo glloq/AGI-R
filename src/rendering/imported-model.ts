@@ -275,6 +275,11 @@ export class ModelRig {
       .map(([id, share]) => `${id}=${share.toFixed(2)}`).join(' ');
   }
 
+  /** The node of part `id` (what holds a straitjacket taken by it, lot SORTIE-3). */
+  partNode(id: string): Object3D | undefined {
+    return this.parts.find(state => state.part.id === id)?.node;
+  }
+
   /** Puts part or clip `id` at a share of its travel at once (importer test sliders). */
   pose(id: string, share: number) {
     for (const state of this.parts) if (state.part.id === id) this.place(state, share);

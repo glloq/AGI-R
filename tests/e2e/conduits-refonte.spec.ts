@@ -99,7 +99,8 @@ test('Conduits : un côté mis en pente en degrés, tout le conduit monté puis 
   await expect(view).toHaveAttribute('data-duct-selected', 'conduit-2');
   await expect(view).toHaveAttribute('data-duct-ends', 'open,cap');
   // Its side clicked, sloping up 10°: 3,3 m of slope (4 m less a duct's width at each point) → 58 cm.
-  const [spot] = await screen(view, [[-2, 0.39, -2]]);
+  // Clicked away from the three arrows on its handle (lot CONDUITS-6: they point to +X, +Y, +Z).
+  const [spot] = await screen(view, [[-4.2, 0.39, -2]]);
   await page.mouse.click(spot![0], spot![1]);
   await side.locator('[data-duct-slope="0"]').selectOption('10');
   await expect(view).toHaveAttribute('data-duct-levels', '0,0.58');
@@ -112,4 +113,55 @@ test('Conduits : un côté mis en pente en degrés, tout le conduit monté puis 
   await expect(view).toHaveAttribute('data-duct-levels', '0,0.58');
   // The green arrow over its handle drawn, to lift it in the view.
   await expect(view).toHaveAttribute('data-duct-lift', /,/);
+});
+
+test('Conduits : départ en hauteur, tout le conduit monté par la flèche Y, un point pris avec Maj descendu seul (CONDUITS-6)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.locator(hooks.leftTab.outils).click();
+  await openTool(left, 'ducts');
+  const side = left.locator('[data-duct-side]');
+  // The next duct starts 30 cm above the floor.
+  await side.locator('[data-duct-start]').selectOption('0.3');
+  const [a, b] = await screen(view, [[2.5, 0, -3.4], [0.8, 0, -3.4]]);
+  await page.mouse.click(a![0], a![1]);
+  await page.mouse.click(b![0], b![1]);
+  await page.keyboard.press('Enter');
+  await expect(view).toHaveAttribute('data-duct-selected', 'conduit-2');
+  await expect(view).toHaveAttribute('data-duct-levels', '0.3,0.3');
+  const arrow = async (axis: 'x' | 'y' | 'z') => {
+    await expect(view).toHaveAttribute('data-duct-gizmo', /y:/);
+    const found = (await view.getAttribute('data-duct-gizmo'))!.split(';').find(item => item.startsWith(`${axis}:`))!;
+    return found.slice(2).split(',').map(Number) as [number, number];
+  };
+  const levels = async () => (await view.getAttribute('data-duct-levels'))!.split(',').map(Number);
+  // The three arrows on the whole duct: Y dragged up, the whole duct goes up.
+  let [x, y] = await arrow('y');
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y - 60, { steps: 6 });
+  await page.mouse.up();
+  await expect(view).not.toHaveAttribute('data-duct-levels', '0.3,0.3');
+  const [up0, up1] = await levels();
+  expect(up0).toBeGreaterThan(0.3);
+  expect(up1).toBe(up0);
+  // Its far end taken with Maj + clic, then Y dragged down: that point alone goes down.
+  const handles = (await view.getAttribute('data-duct-handles'))!.split(';').map(item => item.split(',').map(Number));
+  await page.keyboard.down('Shift');
+  await page.mouse.click(handles[1]![0]!, handles[1]![1]!);
+  await page.keyboard.up('Shift');
+  await expect(view).toHaveAttribute('data-duct-picked', '1');
+  [x, y] = await arrow('y');
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 8, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(async () => (await levels())[1]).toBeLessThan(up1!);
+  expect((await levels())[0]).toBe(up0);
+  // Échap lets the point go: the arrows come back on the whole duct.
+  await view.focus();
+  await page.keyboard.press('Escape');
+  await expect(view).not.toHaveAttribute('data-duct-picked', /./);
 });

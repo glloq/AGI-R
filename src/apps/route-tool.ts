@@ -25,7 +25,7 @@ export type RouteProfile = 'floor-line' | TubeProfile;
 type Method = 'draw' | 'connect';
 
 /** What « Tracé » needs of the editor: the floor-line tool's needs, and the surfaces tubes are laid on. */
-export interface RouteHost extends FloorLineHost, EquipmentHost, Partial<Pick<DuctHost, 'commitPlan' | 'openPlan' | 'handles'>> {
+export interface RouteHost extends FloorLineHost, EquipmentHost, Partial<Pick<DuctHost, 'commitPlan' | 'openPlan' | 'handles' | 'gizmo'>> {
   /** Shows the 3D view again when the plan 2D stands in its place (lot PV-3): the ducts are set in 3D. */
   show3d?(): void;
   surfaces(): readonly Entity[];
@@ -333,6 +333,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     surfaces: host.surfaces,
     ...(host.openPlan ? { openPlan: host.openPlan } : {}),
     ...(host.automate ? { automate: host.automate } : {}),
+    ...(host.gizmo ? { gizmo: host.gizmo } : {}),
   });
   sq<HTMLElement>('.route-side-main').append(ductTool.element);
   // « Portes et trappes » (lot AC-3, docs/93): an opening laid by a click on a wall of the view.

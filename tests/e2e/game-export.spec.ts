@@ -18,11 +18,11 @@ test('carte Complexe exportée pour le jeu : fichier réduit, rouvert puis joué
   await expect(canvas).toHaveAttribute('data-robot-position', /,/, load);
   const exporting = await openFiles(page, 'Exporter');
   const pending = page.waitForEvent('download');
-  const button = exporting.locator(hooks.exportJeu);
-  await button.click();
-  // Complexe may go over its « PC modeste » budget to show what is new (greg, 2026-12-20: up to
-  // 300 %): the first click then only warns, the second exports.
-  if ((await button.textContent())?.includes('malgré')) await button.click();
+  await exporting.locator(hooks.exportJeu).click();
+  // Complexe is over its « PC modeste » budget since SORTIE-3 (the imported arm of the unboxing
+  // station; greg allows it, 2026-12-20): the first click warns, the second exports.
+  await expect(exporting.locator(hooks.exportJeu)).toHaveText('Exporter malgré le dépassement');
+  await exporting.locator(hooks.exportJeu).click();
   const download = await pending;
   await exporting.locator(hooks.fermer).click();
   expect(download.suggestedFilename()).toBe('carte-complexe-jeu.json');

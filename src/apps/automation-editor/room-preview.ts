@@ -6,7 +6,7 @@ import { previewScope } from './preview-scope';
  * `below`: shown under the view in the right panel while it is there (AUTO-2, docs/97): what the
  * selected object does, what drives it and what it drives — the inspector of « Orchestrer ».
  */
-export function roomPreview(shell: HTMLElement, open: HTMLButtonElement, lab: AutomationEditorHost, signal: AbortSignal, below?: HTMLElement) {
+export function roomPreview(shell: HTMLElement, lab: AutomationEditorHost, signal: AbortSignal, below?: HTMLElement) {
   const stage = shell.querySelector<HTMLElement>('.studio-center .stage')!;
   const home = document.createComment('Vue du Lab');
   stage.before(home);
@@ -104,13 +104,6 @@ export function roomPreview(shell: HTMLElement, open: HTMLButtonElement, lab: Au
     const folded = preview.hasAttribute('data-folded');
     fold(false);
     grow(folded || !preview.hasAttribute('data-big'));
-  };
-  // The « Vue 3D » button of the dock: shows the view, in large, in the right panel.
-  open.onclick = () => {
-    fold(false);
-    grow(true);
-    preview.scrollIntoView({ block: 'nearest' });
-    big.focus();
   };
   function set(enabled: boolean) {
     if (enabled === active) return;

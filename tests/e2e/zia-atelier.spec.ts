@@ -109,6 +109,7 @@ test('échanges de ZIA (ZA-1, ZA-2) : un échange créé, sa phrase, une questio
   await expect(dock.locator('[data-zia-exchange][aria-current="true"]')).toBeFocused();
   // A template in one click opens as an exchange.
   await dock.locator('[data-term-tab="templates"]').click();
+  await dock.locator('[data-zia-old-models] > summary').click();
   await dock.locator('[data-zia-template="sulk"]').click();
   await expect(dock.locator('[data-term-tab="exchanges"]')).toHaveAttribute('aria-current', 'true');
   await expect(thread.locator('[data-zia-text]').first()).toHaveValue('Je te suis utile, au moins ?');

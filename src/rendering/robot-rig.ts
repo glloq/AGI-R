@@ -1,4 +1,4 @@
-import type { Group, Vector3Tuple } from 'three';
+import type { Group, Object3D, Vector3Tuple } from 'three';
 import type { RobotModeId } from '../content/robot-modes';
 import type { SuspensionPose } from '../runtime/suspension';
 import type { MoodPose } from '../runtime/robot-mood';
@@ -33,6 +33,8 @@ export interface RobotRig {
   readonly vestWorn?: boolean;
   /** The straitjacket is flying off (lot SORTIE-1): every frame is drawn until it is gone. */
   readonly vestFlying?: boolean;
+  /** Lot SORTIE-3: the straitjacket's gesture (pulled in vain, held by `holder`, let go); `key` changes with each gesture. */
+  jacketGesture?(gesture: { mode: 'tug' | 'take' | 'drop'; key: string } | undefined, holder: Object3D | undefined): void;
   update(position: Vector3Tuple, heading: number, spin?: number): void;
   outline(points?: number[]): number[];
   readonly beltPhases: readonly number[];

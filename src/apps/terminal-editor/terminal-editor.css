@@ -219,7 +219,7 @@
 .term-preview-fold .term-preview-head h3 { display: none; }
 
 /* Atelier ZIA (lot ZA-1, docs/85): her exchanges, read as conversations. */
-.zia-group { margin: 6px 4px 0; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: #8aa3b0; }
+.zia-group { margin: 6px 4px 0; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--cast-ink, #8aa3b0); }
 .zia-library { display: grid; gap: 6px; }
 .zia-exchange-add { display: grid; gap: 4px; padding: 4px; border-radius: 6px; background: #142532; }
 .zia-exchange-add button { background: var(--accent); color: #0b141a; border: 0; border-radius: 5px; padding: 5px 8px; font-weight: 600; }
@@ -358,7 +358,7 @@
 .dlg-tool-word { font-size: 12px; }
 .term-panel[data-term-view="ia-dialogues"] { container-type: inline-size; flex: 1; min-height: 0; }
 .term-panel[data-term-view="ia-dialogues"] .dlg-graph { height: 100%; }
-@container (max-width: 700px) { .dlg-tool-word { display: none; } }
+@container (max-width: 560px) { .dlg-tool-word { display: none; } }
 .dlg-palette button:disabled, .dlg-toolbar button:disabled { opacity: .4; }
 .dlg-tabs { display: flex; align-items: flex-end; gap: 2px; flex-wrap: wrap; margin-bottom: 0; }
 .dlg-new { padding-bottom: 3px; }
@@ -461,3 +461,27 @@
 .voice-guessed { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; opacity: .85; }
 .voice-chip { font-size: 10px; padding: 0 5px; border-radius: 8px; }
 .voice-hint { opacity: .65; font-size: 10px; }
+/* ZUX-1 (docs/126): zoom of the dialogue graph, bottom right, as on a map. */
+.dlg-graph-box { position: relative; }
+.dlg-graph:focus { outline: none; }
+.dlg-zoom { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 2px; padding: 2px; border: 1px solid #263844; border-radius: 6px; background: #0c151bdd; }
+.dlg-zoom button { min-width: 26px; height: 24px; padding: 0 6px; font-size: 12px; }
+.dlg-zoom .dlg-zoom-value { min-width: 52px; font-variant-numeric: tabular-nums; }
+/* ZUX-2 (docs/126): the chosen AI's dialogues on the left, the models as cards. */
+.dlg-list-head { display: flex; align-items: center; gap: 6px; margin: 4px 0 2px; padding-left: 6px; border-left: 3px solid var(--cast-ink, var(--accent)); font-size: 12px; }
+.dlg-list-head .dlg-list-all { margin-left: auto; padding: 1px 6px; font-size: 11px; }
+.dlg-new .dlg-tool-main { border-color: var(--cast-ink, var(--accent)); }
+.dlg-models { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.dlg-model { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid #263844; border-radius: 6px; background: #0c151b; }
+.dlg-model h4 { margin: 0; font-size: 13px; }
+.dlg-model p { margin: 0; flex: 1; }
+.dlg-model-strip { display: flex; flex-wrap: wrap; gap: 3px; }
+.dlg-model-chip { display: inline-grid; place-items: center; width: 22px; height: 18px; border-radius: 3px; font-size: 11px; color: #0b141a; }
+.zia-old-models > summary { cursor: pointer; color: #9fb6c0; margin: 6px 0; }
+/* ZUX-3: the rarely used settings of a message, folded. */
+.dlg-more > summary { cursor: pointer; color: #9fb6c0; margin: 6px 0; }
+.zia-own { margin: 2px 4px 6px; font-size: 11px; }
+/* ZUX-6: a wire dropped on the background offers the next node there. */
+.dlg-drop-menu { position: absolute; z-index: 3; display: flex; flex-direction: column; gap: 2px; min-width: 140px; padding: 6px; border: 1px solid var(--accent); border-radius: 6px; background: #0c151bf2; box-shadow: 0 4px 14px #0008; font-size: 12px; }
+.dlg-drop-menu b { margin: 0 2px 2px; color: #9fb6c0; font-weight: 600; }
+.dlg-drop-menu button { display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 6px; text-align: left; }

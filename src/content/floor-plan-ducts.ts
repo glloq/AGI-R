@@ -140,6 +140,8 @@ export interface SideClimb {
 
 /** The steepest slope of a duct's climb (lot CONDUITS-5): its ramp up to 30 cm a metre, steps up to 60. */
 export const DUCT_STEEPEST = 0.6;
+/** Length before the low end of a continuous slope where its roof is raised (lot CONDUITS-5): R-01 folded, end to end. */
+const SLOPE_LEAD = 0.4;
 /** The slope of a climb (rise over run), 0 when flat. */
 export const climbGrade = (climb: Pick<SideClimb, 'start' | 'end' | 'low' | 'high'>) => (climb.high - climb.low) / Math.max(EPS, climb.end - climb.start);
 
@@ -159,7 +161,12 @@ export function sideClimb(duct: Levelled, index: number): SideClimb | undefined 
   // A continuous slope (lot CONDUITS-5): the whole side but a duct's width at each point; its roof
   // follows it, so no roof stands higher around it.
   if (duct.incline) {
-    const [start, end] = [round(Math.min(from, to) + OUTER), round(Math.max(from, to) - OUTER)];
+    // Lot CONDUITS-7 (greg 2026-12-20, « transition entre d'autres pentes »): where the side runs on
+    // straight into another slope, no landing between them: the two slopes meet at the point.
+    const slopes = (other: number) => sides[other] !== undefined && sides[other]!.axis === side.axis && Math.abs(levels[other]! - levels[other + 1]!) > EPS;
+    const [fromMargin, toMargin] = [slopes(index - 1) ? 0 : OUTER, slopes(index + 1) ? 0 : OUTER];
+    const [lowMargin, highMargin] = from <= to ? [fromMargin, toMargin] : [toMargin, fromMargin];
+    const [start, end] = [round(Math.min(from, to) + lowMargin), round(Math.max(from, to) - highMargin)];
     const run = Math.max(EPS, end - start);
     const stairs = (high - low) / run > DUCT_CLIMB.ramp + EPS;
     return { index, start, end, low, high, stairs, up, rect: rectOf(start, end), shell: [start, end], incline: true };
@@ -372,7 +379,7 @@ export function ductProblem(duct: Pick<PlanDuct, 'points' | 'height' | 'elevatio
     if (!climb) continue;
     const [a, b] = side.axis === 'x' ? [side.from[0], side.to[0]] : [side.from[1], side.to[1]];
     if (climb.incline && climbGrade(climb) > DUCT_STEEPEST + EPS) return `monte trop raide sur son côté ${index + 1} : ${Math.round((climb.high - climb.low) * 100)} cm sur ${Math.round((climb.end - climb.start) * 100)} cm, ${Math.round(DUCT_STEEPEST * 100)} cm par mètre au plus. Allongez le côté ou baissez la pente.`;
-    const room = (climb.shell[1] - climb.shell[0]) + 2 * OUTER;
+    const room = climb.incline ? climb.shell[1] - climb.shell[0] : (climb.shell[1] - climb.shell[0]) + 2 * OUTER;
     if (room > Math.abs(b - a) + EPS) return `a un côté trop court pour ${climb.stairs ? 'les marches' : 'la rampe'} qui vont de ${Math.round(climb.low * 100)} à ${Math.round(climb.high * 100)} cm : il lui faut ${Math.round(room * 100)} cm.`;
     const reach = side.axis === 'x' ? { ...climb.rect, x: climb.shell[0], width: round(climb.shell[1] - climb.shell[0]) } : { ...climb.rect, z: climb.shell[0], depth: round(climb.shell[1] - climb.shell[0]) };
     // A continuous slope goes through walls (lot CONDUITS-5): their hole follows it.
@@ -832,7 +839,11 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
     if (climb.incline) {
       const axis = sides[index]!.axis;
       const [low, high] = axis === 'x' ? [rect.x, rect.x + rect.width] : [rect.z, rect.z + rect.depth];
-      const cuts = [low, ...[climb.start, climb.end].filter(cut => cut > low + EPS && cut < high - EPS), high];
+      // Its low end: the roof raised over R-01's length before the slope, so that its front
+      // climbing (or its back still on the slope coming down) does not lift it into a flat roof.
+      const [kickFrom, kickTo] = climb.up > 0 ? [climb.start - SLOPE_LEAD, climb.start] : [climb.end, climb.end + SLOPE_LEAD];
+      const kick = round(climbGrade(climb) * SLOPE_LEAD);
+      const cuts = [low, ...[climb.start, climb.end, kickFrom, kickTo].filter(cut => cut > low + EPS && cut < high - EPS).sort((a, b) => a - b).filter((cut, i, all) => !i || cut > all[i - 1]! + EPS), high];
       const grade = climbGrade(climb) * climb.up;
       const at = (along: number) => round(climb.up > 0 ? climb.low + (along - climb.start) * climbGrade(climb) : climb.high - (along - climb.start) * climbGrade(climb));
       return cuts.slice(1).map((to, i) => {
@@ -844,7 +855,8 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
           return { rect: piece, floor: climb.low, top: round(near + height), climb: true, lean: { axis, from: near, rise: round(grade * (to - from)) } };
         }
         const level = levelAlong(duct, index, middle);
-        return { rect: piece, floor: level, top: round(level + height), climb: false };
+        const kicked = middle > kickFrom - EPS && middle < kickTo + EPS;
+        return { rect: piece, floor: level, top: round(level + height + (kicked ? kick : 0)), climb: false };
       });
     }
     const axis = sides[index]!.axis;
@@ -861,12 +873,13 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
     });
   };
   // A slanted piece of a sloping side (lot CONDUITS-5): an entity of its own, sheared; its roof is
-  // not solid (the slope's ramp carries R-01, the duct's volume keeps it folded).
+  // not solid (the slope's ramp carries R-01, the duct's volume keeps it folded) but casts its
+  // shadow like the rest of the shell: drawn in the same merged batch, no object more to draw.
   const slanted = (rect: Rect, lean: { axis: 'x' | 'z'; rise: number }, bottom: number, thick: number, label: 'Paroi' | 'Toit') => {
     const span = round(thick + Math.abs(lean.rise));
     const base = Math.min(bottom, bottom + lean.rise);
     entities.push({
-      id: `plan-duct-${duct.id}-${++count}`, label: `${label} en pente · conduit ${duct.id}`, structure: 'wall', solid: label === 'Paroi', color: look.wall.tint,
+      id: `plan-duct-${duct.id}-${++count}`, label: `${label} en pente · conduit ${duct.id}`, structure: 'wall', solid: label === 'Paroi', ...(label === 'Toit' ? { castShadow: true } : {}), color: look.wall.tint,
       surface: { ...finish(look.wall), faces: { bottom: finish(look.roof) } },
       position: [round(rect.x + rect.width / 2), round(base + span / 2), round(rect.z + rect.depth / 2)], size: [rect.width, span, rect.depth],
       shear: { axis: lean.axis, rise: lean.rise },

@@ -31,7 +31,8 @@ describe('Complexe, carte légère (CX-1)', () => {
     }
     // Far under the former map (275 objects): a light map for an old PC.
     // SORTIE-1 : zone d'appel, AGV et drone de la sortie de boîte (le cône de l'étage est retiré).
-    expect(room.entities.length).toBeLessThanOrEqual(135);
+    // ANIMER-3 : le bras qui salue dans la salle rouge (articulations groupées dans Animer).
+    expect(room.entities.length).toBeLessThanOrEqual(136);
     // Several objects of one model (atelier Meshs: « Cet objet seul » or « Tous »).
     expect(room.entities.filter(entity => entity.model === room.entities.find(item => item.id === 'accueil-chaise-1')!.model)).toHaveLength(4);
     // Cables, pipes, floor lines and painted traces; the yellow floor pipe is solid.
@@ -140,7 +141,7 @@ describe('Complexe, carte légère (CX-1)', () => {
     const room = direct();
     const plan = floorPlanSchema.parse(complexePlan());
     expect(storeyFall(plan, plan.portals.find(portal => portal.id === 'chute-sombre')!)).toBeDefined();
-    expect(plan.ducts.find(duct => duct.id === 'conduit-chute')!.levels).toEqual([0, 0.4, 0.4]);
+    expect(plan.ducts.find(duct => duct.id === 'conduit-chute')).toMatchObject({ levels: [0, 0.4, 0.4], incline: true });
     const fall = new World(room);
     fall.placeRobot(5, 6.3, 0);
     fall.player[1] = up;

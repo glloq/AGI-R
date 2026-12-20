@@ -7,6 +7,8 @@ import type { Room } from '../../content/room';
 import { filterLogic, logicRoleWords, objectLogic, type LevelLogic, type LogicLine, type LogicOpen, type LogicSystem } from '../../content/level-logic';
 import type { IconName } from '../icons';
 import { button, el, glyph } from './reaction-dom';
+import { logicTabColours, nodeTab } from '../../content/logic-links';
+import { planRoomGroups } from '../../content/room-groups';
 
 /** What the page « Logique » needs from the atelier: the room, the selection, and where a line opens. */
 export interface LogicIndexHost {
@@ -19,6 +21,26 @@ export interface LogicIndexHost {
   create(mode: 'when' | 'do', chosen?: { readonly when?: Trigger; readonly step?: Step }): void;
   guided(room: Room, selectionId: string, reaction: Reaction): void;
 }
+
+const GROUP_KEY = 'agi-r-logic-group';
+
+/** ORCH-6: the lines by piece of the plan (a line naming objects of two pieces shows in both); « Tout le niveau » first. */
+function piecesOf(room: Room, lines: readonly LogicLine[]): [string, string, LogicLine[]][] {
+  const groups = planRoomGroups(room)?.groups ?? [];
+  const owner = new Map<string, string>();
+  for (const group of groups) for (const id of group.members) owner.set(id, group.id);
+  const bands = new Map<string, LogicLine[]>([['', []], ...groups.map(group => [group.id, []] as [string, LogicLine[]])]);
+  for (const line of lines) {
+    const places = new Set([...line.objects.keys()].map(id => owner.get(id)).filter((id): id is string => id !== undefined));
+    if (!places.size) places.add('');
+    for (const id of places) bands.get(id)?.push(line);
+  }
+  const titles = new Map(groups.map(group => [group.id, group.label]));
+  return [...bands].filter(([, items]) => items.length).map(([id, items]) => [id, id ? titles.get(id)! : 'Tout le niveau', items]);
+}
+
+/** ORCH-2: up to this many lines, the list of « Logique » opens every family (it fits). */
+const SHORT = 16;
 
 export const systemIcons: Readonly<Record<LogicSystem, IconName>> = {
   builtin: 'sliders', reaction: 'bolt', rule: 'chain', animation: 'film', terminal: 'terminal', dialogue: 'message', memory: 'memory', message: 'message', objective: 'flag',
@@ -90,8 +112,26 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
   let room: Room | undefined;
   let logic: LevelLogic | undefined;
   let selected: string | undefined;
-  /** Sections folded by the author, kept while the atelier is open. */
-  const folded = new Set<LogicSystem>();
+  /**
+   * Sections opened by the author, kept while the atelier is open. ORCH-2 (docs/125, greg
+   * 2026-12-20: « très long et brouillon quand tout est ouvert par défaut »): folded under their
+   * count by default; open on a search, or on the lines of the object chosen.
+   */
+  const opened = new Map<string, boolean>();
+  /**
+   * ORCH-6 (docs/125): the list sorted by family (« Par type ») or by piece of the plan (« Par
+   * pièce »), as the graph's bands and the tree sort the level. Remembered on this computer.
+   */
+  let byPiece = (() => { try { return localStorage.getItem(GROUP_KEY) === 'piece'; } catch { return false; } })();
+  const groupBar = el('div', { class: 'logic-group', role: 'group', 'aria-label': 'Ranger la logique' });
+  const groupButtons = (['type', 'piece'] as const).map(mode => button(mode === 'type' ? 'Par type' : 'Par pièce', { 'data-logic-group': mode,
+    title: mode === 'type' ? 'Ranger par famille : réactions, liens, animations, dialogues…' : 'Ranger par pièce du plan, comme le graphe et l’arborescence' }, () => {
+    byPiece = mode === 'piece';
+    try { localStorage.setItem(GROUP_KEY, mode); } catch { /* This visit only. */ }
+    renderResults();
+  }));
+  groupBar.append(...groupButtons);
+  head.append(groupBar);
   const name = (id: string) => room?.entities.find(entity => entity.id === id)?.label ?? id;
 
   const lineButton = (line: LogicLine, context?: string) => {
@@ -102,6 +142,9 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
         el('span', { class: 'logic-line-label', text: `${line.system === 'reaction' && line.group ? `${line.group} · ` : ''}${line.label}${line.off ? ' (désactivée)' : ''}` }),
         el('small', { text: context ?? line.detail })));
     if (line.off) node.dataset.off = '';
+    // ORCH-2: the colour of the atelier that writes it, as in the graph; the whole text on hover.
+    node.style.setProperty('--tab', logicTabColours[nodeTab({ system: line.system === 'builtin' ? 'object' : line.system })]);
+    node.title = `${openWords[line.open.at]}\n${context ?? line.detail}`;
     return node;
   };
 
@@ -168,16 +211,17 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
     if (!logic) return;
     // A native details toggle is dispatched later. Capture the user's folded sections
     // before replacing their DOM, but never remember the forced-open search results.
-    if (!root.hasAttribute('data-logic-searching')) {
-      for (const box of list.querySelectorAll<HTMLDetailsElement>('details[data-logic-section]')) {
-        const system = box.dataset.logicSection as LogicSystem;
-        if (box.open) folded.delete(system); else folded.add(system);
-      }
+    if (!root.hasAttribute('data-logic-searching') && !root.hasAttribute('data-logic-narrowed')) {
+      for (const box of list.querySelectorAll<HTMLDetailsElement>('details[data-logic-fold]')) opened.set(box.dataset.logicFold!, box.open);
     }
     const searching = !!search.value.trim();
     root.toggleAttribute('data-logic-searching', searching);
+    root.toggleAttribute('data-logic-narrowed', !!(only.checked && selected !== undefined));
     const names = searching && room ? { names: objectNames(logic, room) } : {};
     const sections = filterLogic(logic, { ...names, object: only.checked ? selected : undefined, words: search.value });
+    // A short level shows everything; past SHORT lines, each family stays folded under its count.
+    const narrowed = searching || (only.checked && selected !== undefined);
+    const short = logic.total <= SHORT;
     const count = sections.reduce((sum, section) => sum + section.lines.length, 0);
     total.textContent = count === logic.total ? `(${count})` : `${count} / ${logic.total}`;
     if (!logic.total) {
@@ -195,14 +239,24 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
       }
       return;
     }
+    for (const item of groupButtons) item.setAttribute('aria-pressed', String((item.dataset.logicGroup === 'piece') === byPiece));
+    const fold = (key: string, box: HTMLDetailsElement) => {
+      box.dataset.logicFold = key;
+      box.open = narrowed || (opened.get(key) ?? short);
+      if (!narrowed) box.ontoggle = () => { if (box.isConnected) opened.set(key, box.open); };
+      return box;
+    };
+    if (byPiece && room) {
+      list.replaceChildren(...piecesOf(room, sections.flatMap(section => section.lines)).map(([id, title, lines]) => {
+        const box = fold('piece:' + id, el('details', { class: 'logic-section', 'data-logic-piece': id }));
+        box.append(el('summary', { title: id ? 'La logique qui nomme un objet de cette pièce' : 'Ce qui ne tient pas dans une seule pièce : début du niveau, mémoires, messages, dialogues' },
+          glyph('roomRect'), ` ${title} `, el('small', { text: `${lines.length}` })), ...lines.map(line => lineButton(line)));
+        return box;
+      }));
+      return;
+    }
     list.replaceChildren(...sections.map(section => {
-      const box = el('details', { class: 'logic-section', 'data-logic-section': section.system });
-      box.open = searching || !folded.has(section.system);
-      if (!searching) box.ontoggle = () => {
-        if (!box.isConnected) return;
-        if (box.open) folded.delete(section.system);
-        else folded.add(section.system);
-      };
+      const box = fold(section.system, el('details', { class: 'logic-section', 'data-logic-section': section.system }));
       const summaryNode = el('summary', { title: systemHelp[section.system] });
       summaryNode.append(glyph(systemIcons[section.system], section.system), ` ${section.title} `, el('small', { text: `${section.lines.length}` }));
       box.append(summaryNode, ...section.lines.map(line => lineButton(line)));
@@ -249,7 +303,7 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
     reset() {
       search.value = '';
       root.removeAttribute('data-logic-searching');
-      folded.clear();
+      opened.clear();
       only.checked = true;
       room = undefined;
       logic = undefined;
