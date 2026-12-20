@@ -18,7 +18,7 @@ présent ou non, comme en réel ».
 
 - **Gaine** : un ascenseur à étages posé par « ⇅ Ascenseur à étages » (Outils › Architecture ›
   Escaliers et ascenseurs) a une gaine à la taille de la cabine (1,24 m en robot, 1,64 m en
-  humain), nommée « Gaine d'ascenseur (…) », éclairée par un plafonnier plat.
+  humain), nommée « Ascenseur (…) », éclairée par un plafonnier plat.
 - **Portes** : chaque pièce voisine est reliée par une porte de l'aspect « Ascenseur » (2 vantaux
   coulissants, cadre métal, pas d'ouverture automatique). Elle s'ouvre quand la cabine attend à
   cet étage, se ferme dès qu'on l'appelle ailleurs ; la cabine part 1,2 s après (portes fermées).

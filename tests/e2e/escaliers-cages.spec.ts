@@ -46,7 +46,7 @@ test('Escaliers et ascenseurs : cages sur plusieurs étages, humain ou robot, re
   await expect(side.locator('[data-room-core-kind-box]')).toBeHidden();
   await side.locator('[data-room-core-climber]').selectOption('human');
   await side.locator('[data-room-core-to]').selectOption('2');
-  await expect(side.locator('[data-room-core-need]')).toContainText('2,24 × 2,24 m');
+  await expect(side.locator('[data-room-core-need]')).toContainText('1,64 × 1,64 m');
   const [a, b] = await screen(view, [[3.1, 0, -3.6], [5.6, 0, -1]]) as [[number, number], [number, number]];
   await drag(page, a, b);
   await expect(view).toHaveAttribute('data-room-cores', /^cage-1 lift human 0 2$/);

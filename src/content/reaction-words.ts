@@ -57,6 +57,8 @@ export const detects = (entity: Pick<Entity, 'mechanism'> | undefined) =>
 /** The inputs of an object that a reaction can command: those no wire holds (« une entrée a un seul maître »). */
 export function commandableInputs(room: ReactionRoom, entity: Pick<Entity, 'id' | 'mechanism'>): [string, 'boolean' | 'number'][] {
   if (!entity.mechanism || isLogic(entity.mechanism.type)) return [];
+  // A lift's landing doors and lamps (lot ASC-1) follow its cabin: nothing else commands them.
+  if (room.entities.some(item => item.mechanism?.type === 'elevator' && item.mechanism.landings?.some(ids => ids.includes(entity.id)))) return [];
   const inputs = ports[entity.mechanism.type].inputs ?? {};
   return Object.entries(inputs).filter(([input]) => !room.links.some(link => link.to === entity.id && (link.input ?? 'in') === input));
 }

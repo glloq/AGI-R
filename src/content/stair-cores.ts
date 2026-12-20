@@ -152,7 +152,7 @@ export function addCore(whole: FloorPlan, spec: CoreSpec): { plan: FloorPlan; id
     const clean = kept && spec.kind === 'lift' ? { ...kept, fixtures: { kind: 'glow' } } as FloorPlan['rooms'][number] : kept;
     const made = roomOfRects(own, [rect], clean);
     if (made.kind !== 'room') return { reason: made.kind === 'invalid' ? made.reason : `${name} : pièce impossible ici.` };
-    const tagged = floorPlanSchema.parse({ ...made.plan, rooms: made.plan.rooms.map(room => room.id === made.id ? { ...room, label: `${spec.kind === 'lift' ? 'Gaine d’ascenseur' : 'Cage d’escalier'} (${storeyLabel(plan, storey).toLowerCase()})`.slice(0, 40), core: id } : room) });
+    const tagged = floorPlanSchema.parse({ ...made.plan, rooms: made.plan.rooms.map(room => room.id === made.id ? { ...room, label: `${spec.kind === 'lift' ? 'Ascenseur' : 'Cage d’escalier'} (${storeyLabel(plan, storey).toLowerCase()})`.slice(0, 40), core: id } : room) });
     const linked = linkRoom(tagged, made.id, spec.kind === 'lift' && spec.link !== 'none' ? 'door' : spec.link);
     // Lot ASC-1: into a lift, lift doors (two sliding leaves) that open only when the cabin is there.
     if (spec.kind === 'lift') {

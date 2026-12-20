@@ -21,7 +21,7 @@ describe('Complexe, carte légère (CX-1)', () => {
     expect(checkFloorPlan(plan)).toEqual([]);
     // Lot ASC-1: the lift's shaft (a room of a core on each storey) apart.
     expect(plan.rooms.filter(item => !item.core).map(item => [item.id, item.light, item.storey ?? 0])).toEqual([['accueil', 'warm', 0], ['rouge', 'emergency', 0], ['sombre', 'dark', 0], ['zia', 'cold', 1]]);
-    expect(plan.rooms.filter(item => item.core).map(item => item.label)).toEqual(['Gaine d’ascenseur (rez-de-chaussée)', 'Gaine d’ascenseur (étage de zia)']);
+    expect(plan.rooms.filter(item => item.core).map(item => item.label)).toEqual(['Ascenseur (rez-de-chaussée)', 'Ascenseur (étage de zia)']);
     expect(plan.rooms.find(item => item.id === 'zia')).toMatchObject({ x: 0, z: 0, width: 9, depth: 7, height: 4.5 });
     const room = complexeRoom();
     expect(darkRooms(room.floorPlan!, room.entities)).toEqual([false, true, true, false, false, false]);
