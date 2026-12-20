@@ -982,6 +982,8 @@ export const floorPlanSchema = z.strictObject({
      * way. It goes up and down its climbs and round its corners, which are banked (« virage relevé »).
      */
     belt: z.optional(num(-3, 3)),
+    /** Its inside width (lot CONDUITS-11, greg 2026-12-20 « plusieurs tailles »), 0,5 to 1,2 m; absent 0,6. */
+    width: z.optional(num(0.5, 1.2)),
     /**
      * Its belt's speed side by side (lot CONDUITS-9, greg 2026-12-20 « succession d'accélérations »),
      * in m/s without a sign (the way is `belt`'s): one value a side from the first, a side past the
