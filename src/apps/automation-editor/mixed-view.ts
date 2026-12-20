@@ -79,7 +79,13 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     draw();
   });
   const groupBar = el('div', { class: 'mixed-context mixed-montage', 'data-mixed-montage': '', hidden: '' }, groupName, copy, isolate);
-  root.append(filters, context, groupBar, result);
+  // ORCH-9: the line lit, and the way back to the whole level.
+  let lit: string | undefined;
+  const litName = el('strong');
+  const unlit = button('Voir tout le niveau', { 'data-mixed-unlit': '', title: 'Toute la logique en clair (Échap)' }, () => { lit = undefined; draw(); });
+  const litBar = el('div', { class: 'mixed-context', 'data-mixed-lit': '', hidden: '' }, el('span', { class: 'mixed-focus', text: 'En clair :' }), litName, unlit);
+  result.addEventListener('keydown', event => { if (event.key === 'Escape' && lit && !pulling) { lit = undefined; draw(); } });
+  root.append(filters, context, litBar, groupBar, result);
   const sheets = mountSheets(root, commit, draw);
   sheets.bar.append(search);
   let names: ReadonlyMap<string, string>;
@@ -119,20 +125,25 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     const lines = sections.filter(section => !family || section.system === family).flatMap(section => section.lines)
       .filter(line => (!matching || matching.has(line)) && sheets.includes(line) && scope.includes(line))
       .filter(line => !isolated || [...line.objects.keys()].some(id => isolated!.has(id)));
+    const byKey = new Map(lines.map(line => [line.system + ':' + line.key, line]));
     groupBar.hidden = group.length < 2 && !isolated;
+    const litLine = !selected && lit ? byKey.get(lit) : undefined;
+    if (!litLine) lit = selected ? lit : undefined;
+    litBar.hidden = !litLine;
+    if (litLine) litName.textContent = litName.title = litLine.group && litLine.system === 'reaction' ? `${litLine.group} · ${litLine.label}` : litLine.label;
     groupName.textContent = isolated ? `Montage isolé · ${isolated.size} objets` : `${group.length} objets choisis`;
     isolate.textContent = isolated ? 'Tout montrer' : 'Isoler';
     isolate.setAttribute('aria-pressed', String(!!isolated));
     copy.hidden = group.length < 2;
     reset.hidden = !family && !role && !scope.active() && !search.value;
     count.textContent = lines.length + ' / ' + current.total;
-    const byId = new Map(lines.map(line => [line.system + ':' + line.key, line]));
+    const byId = byKey;
     const builtins = current.sections.find(section => section.system === 'builtin')?.lines ?? [];
     const graph = linesGraph(room ?? { entities: [] }, lines, builtins, [...new Set([...(selected ? [selected] : []), ...group])]);
     // The keyboard stays on its node when the graph is drawn again (a selection, an edit).
     const focused = result.contains(document.activeElement) ? (document.activeElement as HTMLElement).closest<HTMLElement>('[data-graph-node]')?.dataset.graphNode : undefined;
     const pieces = new Map((room && planRoomGroups(room)?.groups || []).map(item => [item.id, item.label]));
-    drawLogicGraph(result, graph, id => dress(graph.nodes.find(item => item.id === id)!, cardFor(id)), selected ? 'object:' + selected : undefined, {
+    drawLogicGraph(result, graph, id => dress(graph.nodes.find(item => item.id === id)!, cardFor(id)), selected ? 'object:' + selected : lit && graph.nodes.some(node => node.id === lit) ? lit : undefined, {
       pieces, only: scope.piece() || undefined, onPiece: piece => { scope.setPiece(scope.piece() === piece ? '' : piece); draw(); },
       folded: foldedLanes, onFold: piece => { if (!foldedLanes.delete(piece)) foldedLanes.add(piece); draw(); },
     });
@@ -194,7 +205,9 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     return card;
   }
   function buttonFor(line: LogicLine) {
-    const card = button('', { 'data-mixed-line': line.system + ':' + line.key }, () => open(line));
+    const id = line.system + ':' + line.key;
+    // ORCH-9 (docs/125): a line clicked lights its chain as an object does (what starts it, what it does).
+    const card = button('', { 'data-mixed-line': id }, () => { lit = id; open(line); draw(); });
     card.append(el('small', {}, glyph(systemIcons[line.system]), origin[line.system] + scope.label(line),
       line.off ? el('b', { text: 'Désactivée' }) : undefined),
       el('strong', { text: line.group ? line.group + ' · ' + line.label : line.label }),
@@ -362,6 +375,7 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
       const regroup = nextGroup.join(' ') !== group.join(' ');
       group = nextGroup;
       if (!changed && selected === id && !regroup) return;
+      if (id && id !== selected) lit = undefined;
       selected = id;
       current = logic;
       const entity = id && next.entities.find(item => item.id === id);

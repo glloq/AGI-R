@@ -56,6 +56,15 @@ test('Orchestrer · en-tête allégé, bandes par pièce, sélection qui reste n
   // ORCH-7 : sur le graphe, « Focus » est dans la première barre et l'en-tête est replié.
   await expect(dock.locator('.sheet-bar [data-auto-focus]')).toBeVisible();
   await expect(dock.locator('.auto-head')).toBeHidden();
+  // ORCH-9 : un message cliqué éclaire sa chaîne (le dialogue qui l'envoie, la réaction qui l'attend) ; Échap rend tout.
+  const message = graph.locator('[data-mixed-line^="message:"]').first();
+  await message.click();
+  await expect(message).toHaveAttribute('data-chosen', '');
+  await expect(page.locator('[data-mixed-lit]')).toBeVisible();
+  await expect.poll(() => graph.locator('.logic-node[data-dim]').count()).toBeGreaterThan(5);
+  await graph.locator('[data-mixed-line^="message:"][data-chosen]').press('Escape');
+  await expect(graph.locator('.logic-node[data-dim]')).toHaveCount(0);
+  await expect(page.locator('[data-mixed-lit]')).toBeHidden();
   // Renvoi ↗ ZIA d'une réaction qui lance un dialogue : l'onglet ZIA s'ouvre.
   const chip = graph.locator('[data-mixed-line^="reaction:"] [data-graph-jump="zia"]').first();
   await chip.scrollIntoViewIfNeeded();
