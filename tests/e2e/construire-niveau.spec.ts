@@ -2,13 +2,14 @@
 // réglages par onglet, tracés — puis le robot, la lumière globale et les pièces.
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, openTestRoom } from './helpers';
+import { hooks } from './ui';
 
 test('arborescence : « Niveau » ouvre le plan 2D, un onglet des réglages et choisit un tracé', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await openTestRoom(page, fixtureRoom('salles/cables-et-tuyaux'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   await expect(view).toHaveAttribute('data-tubes', '828');
-  await page.getByRole('tab', { name: 'Arborescence' }).click();
+  await page.locator(hooks.leftTab.arborescence).click();
   const tree = page.getByRole('tree', { name: 'Arborescence de la salle' });
   const level = tree.locator(':scope > [data-tree-item="level"]');
   await expect(level).toHaveAttribute('aria-expanded', 'true');
@@ -21,15 +22,15 @@ test('arborescence : « Niveau » ouvre le plan 2D, un onglet des réglages et c
   // The settings: one row per tab; « Objectifs » opens the level dialog on that tab.
   await tree.locator('[data-tree-item="level:settings"] > .scene-tree-row').click();
   await tree.locator('[data-tree-item="level:tab:objectives"] > .scene-tree-row').click();
-  const dialog = page.getByRole('dialog', { name: /Réglages du niveau/ });
+  const dialog = page.locator(hooks.dialog.reglagesNiveau);
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('tab', { name: 'Objectifs' })).toHaveAttribute('aria-selected', 'true');
+  await expect(dialog.locator(hooks.levelTab.objectifs)).toHaveAttribute('aria-selected', 'true');
   // In the inspector's place, not a modal (CONSTRUIRE-3, note 16); « Agrandir » gives the large window.
   await expect(dialog).toHaveClass(/level-docked/);
   await expect(page.locator('[data-panel="right"]')).toHaveAttribute('data-level-docked', '');
   await dialog.getByRole('button', { name: 'Agrandir les réglages' }).click();
   await expect(dialog).not.toHaveClass(/level-docked/);
-  await expect(dialog.getByRole('tab', { name: 'Objectifs' })).toHaveAttribute('aria-selected', 'true');
+  await expect(dialog.locator(hooks.levelTab.objectifs)).toHaveAttribute('aria-selected', 'true');
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   await expect(page.locator('[data-panel="right"]')).not.toHaveAttribute('data-level-docked', '');
   // No « Robot » tab any more (greg 2026-12-11): the robot's row opens its settings in the inspector.
@@ -53,7 +54,7 @@ test('arborescence : « Niveau » ouvre le plan 2D, un onglet des réglages et c
 
 test('clic droit dans l’arborescence : renommer un objet et le niveau (CONSTRUIRE-3, note 17)', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/lampe'), { atelier: 'construire' });
-  await page.getByRole('tab', { name: 'Arborescence' }).click();
+  await page.locator(hooks.leftTab.arborescence).click();
   const tree = page.getByRole('tree', { name: 'Arborescence de la salle' });
   await page.getByLabel('Rechercher dans le niveau').fill('crate-east');
   const crate = tree.locator('[data-tree-item="crate-east"] > .scene-tree-row');

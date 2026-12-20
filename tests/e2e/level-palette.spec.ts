@@ -88,7 +88,7 @@ test('palette fixée tenue : « hors palette » sous la couleur, « Vérificatio
   // « Vérification »: the crate is listed; « Tout ramener à la palette » in one step.
   await page.locator(hooks.open.reglagesNiveau).click();
   const dialog = page.locator(hooks.dialog.reglagesNiveau);
-  await dialog.getByRole('tab', { name: /^Vérification/ }).click();
+  await dialog.locator(hooks.levelTab.verification).click();
   const issue = dialog.locator('.level-issues li', { hasText: /#ff00ff.* hors de la palette fixée/ });
   await expect(issue).toHaveCount(1);
   await issue.locator('[data-level-fix="palette"]').click();

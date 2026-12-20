@@ -11,7 +11,7 @@ test('Sons : le plan sélectionne une source et la préécoute se ferme avec l�
     };
   });
   await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
-  const dock = page.getByRole('region', { name: 'Sons' });
+  const dock = page.locator(hooks.sons.dock);
   await expect(dock).toBeVisible({ timeout: 25_000 });
   expect((await page.locator('.studio-top').boundingBox())!.height).toBeLessThan(60);
   // The sources hold the Lab's left panel, the inspector its right one (lot SO-U1).
@@ -28,7 +28,7 @@ test('Sons : le plan sélectionne une source et la préécoute se ferme avec l�
   await expect(right.locator('.sound-selection')).toHaveText(source!);
 
   // The library holds every sound ready to use, whatever the family shown on the plan.
-  await left.getByRole('tab', { name: 'Bibliothèque' }).click();
+  await left.locator(hooks.sons.tab.bibliotheque).click();
   await left.getByRole('button', { name: 'Écouter Choc', exact: true }).click();
   await expect(right.getByRole('status').filter({ hasText: 'Préécoute · Choc' })).toBeVisible();
   await page.locator(hooks.atelier.construire).click();
@@ -43,10 +43,10 @@ test('Sons : le plan sélectionne une source et la préécoute se ferme avec l�
 test('Sons : l’éditeur règle la décroissance, le passe-bande, six couches et la variation (SO-V5)', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
-  const dock = page.getByRole('region', { name: 'Sons' });
+  const dock = page.locator(hooks.sons.dock);
   await expect(dock).toBeVisible({ timeout: 25_000 });
   const library = page.locator('[data-panel="left"] .sound-left');
-  await library.getByRole('tab', { name: 'Bibliothèque' }).click();
+  await library.locator(hooks.sons.tab.bibliotheque).click();
   await library.locator('.sound-library-row button').first().click();
   const editor = page.getByRole('dialog', { name: 'Édition du son' });
   await editor.getByText('Réglages avancés', { exact: true }).click();
@@ -78,7 +78,7 @@ test('Sons : panneaux du Lab réglables et fermables, étage et zoom dans le coi
   await page.setViewportSize({ width: 1366, height: 768 });
   // Complexe has two storeys: the chips « RDC » and « +1 ».
   await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
-  const dock = page.getByRole('region', { name: 'Sons' });
+  const dock = page.locator(hooks.sons.dock);
   await expect(dock).toBeVisible({ timeout: 25_000 });
   const map = dock.locator('.sound-map');
   await expect(dock.locator('.sound-pins button').first()).toBeVisible();
@@ -138,7 +138,7 @@ test('Sons : panneaux du Lab réglables et fermables, étage et zoom dans le coi
 test('Sons : sources en arbre par étage et par pièce, nœud « Robot », onglet « Ajouter » (SO-U2)', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
-  const dock = page.getByRole('region', { name: 'Sons' });
+  const dock = page.locator(hooks.sons.dock);
   await expect(dock).toBeVisible({ timeout: 25_000 });
   await expect(dock.locator('.sound-pins button').first()).toBeVisible();
   const left = page.locator('[data-panel="left"] .sound-left');
@@ -183,7 +183,7 @@ test('Sons : sources en arbre par étage et par pièce, nœud « Robot », ongle
   await expect(right.locator('.sound-selection')).toHaveText('Caméra de l’accueil');
 
   // The library lists every family; « Ajouter » starts the placement of a speaker of the chosen kind.
-  await left.getByRole('tab', { name: 'Bibliothèque' }).click();
+  await left.locator(hooks.sons.tab.bibliotheque).click();
   await expect(left.locator('.sound-library h3')).toHaveText(['Objets', 'Robot', 'Annonces', 'Variantes du niveau']);
   await page.locator('[data-sound-add]').click();
   await page.locator('.sound-add').getByRole('button', { name: 'Haut-parleur d’ambiance' }).click();
@@ -198,7 +198,7 @@ test('Sons : sources en arbre par étage et par pièce, nœud « Robot », ongle
 test('Sons : types de points en couleurs sur le plan, filtres cumulables, « Son continu » (SO-U4)', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
-  const dock = page.getByRole('region', { name: 'Sons' });
+  const dock = page.locator(hooks.sons.dock);
   await expect(dock).toBeVisible({ timeout: 25_000 });
   await expect(dock.locator('.sound-pins button').first()).toBeVisible();
   const left = page.locator('[data-panel="left"] .sound-left');
@@ -275,7 +275,7 @@ test('Sons : types de points en couleurs sur le plan, filtres cumulables, « Son
 test('Sons : la ligne de budget « Sons » remplace celle du niveau et détaille ses mesures (SO-U5)', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
-  const dock = page.getByRole('region', { name: 'Sons' });
+  const dock = page.locator(hooks.sons.dock);
   await expect(dock).toBeVisible({ timeout: 25_000 });
   await expect(dock.locator('.sound-pins button').first()).toBeVisible();
   const level = page.locator('[data-resource-bar]');
@@ -327,7 +327,7 @@ test('Sons : la ligne de budget « Sons » remplace celle du niveau et détaille
 test('Sons : l’inspecteur range les sons par usage, une portée par objet, la préécoute en pied (SO-U3)', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
-  const dock = page.getByRole('region', { name: 'Sons' });
+  const dock = page.locator(hooks.sons.dock);
   await expect(dock).toBeVisible({ timeout: 25_000 });
   await expect(dock.locator('.sound-pins button').first()).toBeVisible();
   const left = page.locator('[data-panel="left"] .sound-left');
@@ -403,7 +403,7 @@ test('Sons : l’inspecteur range les sons par usage, une portée par objet, la 
 test('Sons : la portée montre où le son s’entend, direct dans la pièce, assourdi derrière les murs (SO-U9)', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
-  const dock = page.getByRole('region', { name: 'Sons' });
+  const dock = page.locator(hooks.sons.dock);
   await expect(dock).toBeVisible({ timeout: 25_000 });
   const left = page.locator('[data-panel="left"] .sound-left');
   const right = page.locator('[data-panel="right"] .sound-right');
@@ -489,7 +489,7 @@ test('Sons : la portée montre où le son s’entend, direct dans la pièce, ass
 test('Sons : le son traverse les planchers, visible sur l’autre étage et réglable par source (SO-U10)', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
-  const dock = page.getByRole('region', { name: 'Sons' });
+  const dock = page.locator(hooks.sons.dock);
   await expect(dock).toBeVisible({ timeout: 25_000 });
   const left = page.locator('[data-panel="left"] .sound-left');
   const right = page.locator('[data-panel="right"] .sound-right');
@@ -558,7 +558,7 @@ test('Sons : le son traverse les planchers, visible sur l’autre étage et rég
 test('Sons : une modification ne refait que ce qu’elle change — zones, plan et arbre gardés (SO-U11)', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
-  const dock = page.getByRole('region', { name: 'Sons' });
+  const dock = page.locator(hooks.sons.dock);
   await expect(dock).toBeVisible({ timeout: 25_000 });
   const left = page.locator('[data-panel="left"] .sound-left');
   const right = page.locator('[data-panel="right"] .sound-right');
@@ -631,7 +631,7 @@ test('Sons : une modification ne refait que ce qu’elle change — zones, plan 
 test('Sons : le compositeur de mélodie, modèles, clavier, durées et instrument (SO-M2)', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
-  const dock = page.getByRole('region', { name: 'Sons' });
+  const dock = page.locator(hooks.sons.dock);
   await expect(dock).toBeVisible({ timeout: 25_000 });
   await dock.locator('.sound-pins button[aria-label="Jingle d’accueil"]').click();
   const right = page.locator('[data-panel="right"] .sound-right');
@@ -670,7 +670,7 @@ test('Sons : le compositeur de mélodie, modèles, clavier, durées et instrumen
 test('Sons : silences dans la mélodie et notes tapées au clavier de l’ordinateur (SO-M4)', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
-  const dock = page.getByRole('region', { name: 'Sons' });
+  const dock = page.locator(hooks.sons.dock);
   await expect(dock).toBeVisible({ timeout: 25_000 });
   await dock.locator('.sound-pins button[aria-label="Jingle d’accueil"]').click();
   const composer = page.locator('[data-panel="right"] [data-tune-composer]');
@@ -703,7 +703,7 @@ test('Sons : silences dans la mélodie et notes tapées au clavier de l’ordina
 test('Sons : une musique d’ambiance de 24 notes, rangée sur plusieurs lignes (SO-M5)', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
-  const dock = page.getByRole('region', { name: 'Sons' });
+  const dock = page.locator(hooks.sons.dock);
   await expect(dock).toBeVisible({ timeout: 25_000 });
   await dock.locator('.sound-pins button[aria-label="Jingle d’accueil"]').click();
   const composer = page.locator('[data-panel="right"] [data-tune-composer]');
@@ -728,7 +728,7 @@ test('Sons : une musique d’ambiance de 24 notes, rangée sur plusieurs lignes 
 test('Sons : son continu d’un objet, choisi dans l’inspecteur et essayé (SO-U6)', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
-  const dock = page.getByRole('region', { name: 'Sons' });
+  const dock = page.locator(hooks.sons.dock);
   await expect(dock).toBeVisible({ timeout: 25_000 });
   const left = page.locator('[data-panel="left"] .sound-left');
   const source = left.locator('.sound-source-list button', { hasText: 'Ventilation de l’étage' });
@@ -766,7 +766,7 @@ function arpeggio() {
 test('Sons : une partition MIDI importée devient la mélodie du haut-parleur (SO-U8a)', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
-  const dock = page.getByRole('region', { name: 'Sons' });
+  const dock = page.locator(hooks.sons.dock);
   await expect(dock).toBeVisible({ timeout: 25_000 });
   await dock.locator('.sound-pins button[aria-label="Jingle d’accueil"]').click();
   const composer = page.locator('[data-panel="right"] [data-tune-composer]');
