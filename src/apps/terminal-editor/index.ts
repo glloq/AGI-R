@@ -111,7 +111,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
   const columns = h('div', { className: 'term-columns' });
   // The Lab's three parts, the same controls as Construire and Animer (q. 800): widths and folds remembered.
   threeColumns(columns,
-    h('div', { className: 'term-left' }, castBar.element, group, ziaNav, ziaOwn, library, places.element),
+    h('div', { className: 'term-left' }, castBar.element, group, ziaNav, ziaOwn, library, castBar.extras, places.element),
     h('div', { className: 'term-main' }, panel), inspector,
     { key: 'zia', left: { label: 'Les IA et leurs outils', min: 190, max: 420 }, right: { label: 'Réglages et aperçu', min: 280, max: 560 } });
 

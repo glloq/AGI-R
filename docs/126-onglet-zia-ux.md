@@ -108,3 +108,10 @@ Bleu »), la fiche ses trois tons d'abord, puis le même sens dans la bouche des
 comprise). « Utilisée par » compte enfin les messages des dialogues (« Ce qu'elle dit »), plus
 seulement Orchestrer et les vieux programmes de terminal. « Réécrire pour ce niveau » part des
 phrases de l'IA choisie.
+
+## ZUX-11 — Écrans et voix sous les sections
+
+Les volets repliés « Écrans et qui ils montrent » et « Voix de <IA> » quittent le haut de la colonne
+de gauche : ils passent sous la liste des dialogues (`[data-cast-extras]`), au-dessus des Lieux de
+ZIA. Ouvrir la voix (une dizaine de curseurs) ne repousse plus les sections et la liste hors de
+l'écran ; en haut restent les visages et la ligne de l'IA choisie.
