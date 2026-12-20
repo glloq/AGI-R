@@ -66,4 +66,15 @@ describe('renvois du graphe d’Orchestrer vers les onglets', () => {
     expect(moods.length).toBeGreaterThan(0);
     expect(nodeVoices(room, moods[0]!).length).toBe(1);
   });
+
+  it('Complexe : hors des pièces, la logique se range par énigme (« ZIA », « IA ») (ORCH-12)', () => {
+    const graph = logicGraph(complexeRoom());
+    const topics = new Set(graph.nodes.map(node => node.topic).filter(Boolean));
+    expect(topics.has('ZIA')).toBe(true);
+    expect(topics.has('IA')).toBe(true);
+    // Un instant qui ne lance que des réactions de ZIA va dans sa bande ; le début du niveau reste commun.
+    expect(graph.nodes.find(node => node.id === 'event:stat:bumps')?.topic).toBe('ZIA');
+    expect(graph.nodes.find(node => node.id === 'event:level-starts')?.topic).toBeUndefined();
+    expect(graph.nodes.every(node => !(node.piece && node.topic))).toBe(true);
+  });
 });

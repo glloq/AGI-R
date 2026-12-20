@@ -41,6 +41,8 @@ export interface LogicGraphNode {
   /** The object, for an object's node (selected in the view when chosen). */
   readonly entity?: string | undefined;
   readonly piece?: string | undefined;
+  /** ORCH-12 (docs/125): for a node of no piece, the puzzle it belongs to (« ZIA », « IA »…), its band. */
+  readonly topic?: string | undefined;
   readonly off?: boolean | undefined;
   readonly column: number;
 }
@@ -139,7 +141,16 @@ export function linesGraph(room: GraphRoom, lines: readonly LogicLine[], builtin
     const near = new Set(edges.filter(item => item.from === node.id || item.to === node.id).map(item => pieceOf.get(item.from === node.id ? item.to : item.from)).filter(Boolean));
     if (near.size === 1) pieceOf.set(node.id, [...near][0]);
   }
-  return { nodes: list.map(node => ({ ...node, piece: pieceOf.get(node.id) })), edges };
+  // ORCH-12: what stays out of every piece is grouped by its puzzle (the reaction's group), and a
+  // dialogue, a message or a memory joins the puzzle of the lines it links, when they share one.
+  const topicOf = new Map<string, string>();
+  for (const node of list) if (pieceOf.get(node.id) === undefined && node.system === 'reaction' && node.line?.group) topicOf.set(node.id, node.line.group);
+  for (let pass = 0; pass < 2; pass++) for (const node of list) {
+    if (pieceOf.get(node.id) !== undefined || topicOf.has(node.id)) continue;
+    const near = new Set(edges.filter(item => item.from === node.id || item.to === node.id).map(item => topicOf.get(item.from === node.id ? item.to : item.from)).filter(Boolean));
+    if (near.size === 1) topicOf.set(node.id, [...near][0]!);
+  }
+  return { nodes: list.map(node => ({ ...node, piece: pieceOf.get(node.id), topic: topicOf.get(node.id) })), edges };
 }
 
 /** The whole level as a graph (tests, and the first drawing before any filter). */

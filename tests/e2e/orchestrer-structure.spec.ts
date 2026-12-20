@@ -23,6 +23,9 @@ test('Orchestrer · en-tête allégé, bandes par pièce, sélection qui reste n
   await expect(graph.locator('.logic-columns')).toContainText('Agit sur');
   const lanes = graph.locator('[data-graph-lane]');
   await expect(lanes.first()).toHaveAttribute('data-graph-lane', '');
+  // ORCH-12 : « Tout le niveau » est découpé par énigme ; ces bandes n'ont pas « Seulement cette pièce ».
+  await expect(graph.locator('[data-graph-lane="topic:ZIA"]')).toContainText('Tout le niveau · ZIA');
+  await expect(graph.locator('[data-graph-lane="topic:ZIA"] [data-graph-lane-only]')).toHaveCount(0);
   expect(await lanes.count()).toBeGreaterThan(2);
   const all = await graph.locator('[data-graph-node]').count();
   // Une bande repliée cache ses nœuds, un second clic les rend.
@@ -31,7 +34,7 @@ test('Orchestrer · en-tête allégé, bandes par pièce, sélection qui reste n
   await graph.locator('[data-graph-lane-fold=""]').click();
   await expect.poll(() => graph.locator('[data-graph-node]').count()).toBe(all);
   // « Seulement cette pièce » ne garde que sa bande, et revient au niveau entier.
-  await lanes.nth(1).locator('[data-graph-lane-only]').click();
+  await graph.locator('[data-graph-lane-only]').first().click();
   await expect(lanes).toHaveCount(1);
   await lanes.first().locator('[data-graph-lane-only]').click();
   await expect.poll(() => graph.locator('[data-graph-node]').count()).toBe(all);

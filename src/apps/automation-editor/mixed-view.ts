@@ -219,7 +219,9 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
   function buttonFor(line: LogicLine) {
     const id = line.system + ':' + line.key;
     // ORCH-9 (docs/125): a line clicked lights its chain as an object does (what starts it, what it does).
-    const card = button('', { 'data-mixed-line': id }, () => { lit = id; open(line); draw(); });
+    // ORCH-12: a message is no sheet of its own: its click only lights who sends it and who waits for it
+    // (it used to open the first reaction met, or « Objectifs » when only ZIA sends it).
+    const card = button('', { 'data-mixed-line': id }, () => { lit = id; if (line.system !== 'message') open(line); draw(); });
     card.append(el('small', {}, glyph(systemIcons[line.system]), origin[line.system] + scope.label(line),
       line.off ? el('b', { text: 'Désactivée' }) : undefined),
       el('strong', { text: line.group ? line.group + ' · ' + line.label : line.label }),

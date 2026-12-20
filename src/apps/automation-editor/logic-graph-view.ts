@@ -68,6 +68,7 @@ export function drawLogicGraph(root: HTMLElement, graph: LogicGraph, card: (id: 
   for (const column of used) {
     const head = document.createElement('span');
     head.textContent = LOGIC_COLUMNS[column]!;
+    head.title = LOGIC_COLUMNS[column]!;
     head.style.left = x(column) + 'px';
     head.style.width = W + 'px';
     heads.append(head);
@@ -75,8 +76,11 @@ export function drawLogicGraph(root: HTMLElement, graph: LogicGraph, card: (id: 
   plane.append(heads);
   // Bands: « Tout le niveau » (no piece) first, then the pieces in the plan's order.
   const known = lanes?.pieces ?? new Map<string, string>();
-  const laneOf = (node: LogicGraphNode) => node.piece !== undefined && known.has(node.piece) ? node.piece : '';
-  const bands = ['', ...known.keys()].map(id => ({ id, nodes: graph.nodes.filter(node => laneOf(node) === id) })).filter(band => band.nodes.length);
+  // ORCH-12 (docs/125): « Tout le niveau » is cut by puzzle (« ZIA », « IA »…), each band foldable.
+  const laneOf = (node: LogicGraphNode) => node.piece !== undefined && known.has(node.piece) ? node.piece : node.topic ? 'topic:' + node.topic : '';
+  const topics = [...new Set(graph.nodes.map(laneOf).filter(id => id.startsWith('topic:')))];
+  const bandName = (id: string) => id.startsWith('topic:') ? `Tout le niveau · ${id.slice(6)}` : id ? known.get(id)! : 'Tout le niveau';
+  const bands = ['', ...topics, ...known.keys()].map(id => ({ id, nodes: graph.nodes.filter(node => laneOf(node) === id) })).filter(band => band.nodes.length);
   const banded = bands.length > 1 || (bands.length === 1 && bands[0]!.id !== '');
   const box = new Map<string, { x: number; y: number; h: number }>();
   let top = heads.offsetHeight || 24;
@@ -89,7 +93,7 @@ export function drawLogicGraph(root: HTMLElement, graph: LogicGraph, card: (id: 
       head.style.width = width + 'px';
       const shut = !!lanes?.folded?.has(band.id);
       const name = document.createElement('strong');
-      name.textContent = (shut ? '▸ ' : '▾ ') + (band.id ? known.get(band.id)! : 'Tout le niveau');
+      name.textContent = (shut ? '▸ ' : '▾ ') + bandName(band.id);
       if (lanes?.onFold) {
         name.setAttribute('role', 'button');
         name.tabIndex = 0;
@@ -104,7 +108,7 @@ export function drawLogicGraph(root: HTMLElement, graph: LogicGraph, card: (id: 
       const lit = chosen ? band.nodes.filter(node => chain.has(node.id)).length : 0;
       count.textContent = `${band.nodes.length} nœud${band.nodes.length > 1 ? 's' : ''}${lit ? ` · ${lit} liés à la sélection` : ''}`;
       head.append(name, count);
-      if (band.id && lanes?.onPiece) {
+      if (band.id && !band.id.startsWith('topic:') && lanes?.onPiece) {
         const alone = lanes.only === band.id;
         const button = document.createElement('button');
         button.type = 'button';
