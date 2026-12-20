@@ -131,3 +131,13 @@ Lots prévus, dans cet ordre :
 - **Cul-de-sac fermé** : existait (bout « Fermé », `capped`).
 - Outil : case « Pente glissante » dans la fiche d'un côté qui monte ; l'option de pente affiche
   « (glissante) » au lieu de « (marches) » au-delà de 16°.
+
+## 11. CONDUITS-9 (2026-12-20) : tapis côté par côté
+
+- `ducts[].beltSides` (champ optionnel) : vitesse du tapis de chaque côté, sans signe (le sens reste
+  celui de `belt`) ; un côté au-delà de la liste garde la vitesse du conduit, 0 = pas de tapis sur ce
+  côté (ni virage relevé à ses coins). La montée d'un côté porte sa vitesse (`sideBelt`).
+- Outil : « Tapis ici » dans la fiche d'un côté d'un conduit à tapis : comme le conduit, aucun, 0,5,
+  0,8, 1,4 ou 2,2 m/s (accélération). Le moteur fait déjà passer R-01 d'un tapis à l'autre avec
+  l'accélération du tapis (2 m/s²).
+- Virages relevés : existaient (TAPIS-37) ; ils restent tant que les deux côtés du coin ont un tapis.

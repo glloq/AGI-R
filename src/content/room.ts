@@ -983,6 +983,12 @@ export const floorPlanSchema = z.strictObject({
      */
     belt: z.optional(num(-3, 3)),
     /**
+     * Its belt's speed side by side (lot CONDUITS-9, greg 2026-12-20 « succession d'accélérations »),
+     * in m/s without a sign (the way is `belt`'s): one value a side from the first, a side past the
+     * list keeps `belt`'s speed; 0 leaves that side without belt.
+     */
+    beltSides: z.optional(z.array(num(0, 3)).check(z.maxLength(15))),
+    /**
      * Height of its inside floor above the room's (v66, PL-10b-2; up to 2 m like its points, CONDUITS-6), on a slab, with a ramp (up to
      * 30 cm) or stairs at each mouth; absent, on the floor.
      */

@@ -35,6 +35,14 @@ test('Conduits : un tapis roulant au fond, virage relevé (TAPIS-37)', async ({ 
   await expect.poll(() => entityCount(page, 'plan-duct-conduit-2-belt-1')).toBe(1);
   await expect.poll(() => entityCount(page, 'plan-duct-conduit-2-bank-2')).toBe(1);
   if (process.env.TAPIS_CAPTURE) await page.screenshot({ path: process.env.TAPIS_CAPTURE });
+  // Lot CONDUITS-9: its first side faster, an acceleration before the turn.
+  const [spot] = await screen(view, [[1.6, 0.39, -3.4]]);
+  await page.mouse.click(spot![0], spot![1]);
+  await side.locator('[data-duct-side-belt="0"]').selectOption('2.2');
+  await expect(view).toHaveAttribute('data-duct-belt-sides', '2.2');
+  await side.locator('[data-duct-side-belt="0"]').selectOption('0');
+  await expect(view).toHaveAttribute('data-duct-belt-sides', '0');
+  await expect.poll(() => entityCount(page, 'plan-duct-conduit-2-bank-1')).toBe(0);
   // Back to none: no belt left.
   await belt.selectOption('0');
   await expect.poll(() => entityCount(page, 'plan-duct-conduit-2-belt-1')).toBe(0);

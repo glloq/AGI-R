@@ -75,6 +75,8 @@ const RISE_ARROW = 0.35;
 /** The slopes offered for a side (lot CONDUITS-5), in degrees: a ramp up to 16° (30 cm a metre), steps up to 30°. */
 const SLOPES = [30, 25, 16, 10, 5, 0, -5, -10, -16, -25, -30] as const;
 /** Heights offered for the first point of the next duct (lot CONDUITS-6), in metres above its floor. */
+/** The fastest belt speed offered for a side (lot CONDUITS-9), an acceleration (m/s). */
+const BELT_BOOST = 2.2;
 const START_LEVELS = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.75, 1, 1.5, 2] as const;
 const DRAFT = [0.95, 0.76, 0.19] as const;
 const LIFT = [0.3, 0.85, 0.35] as const;
@@ -370,6 +372,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
         view.dataset.ductGrates = (stored.openings ?? []).filter(item => item.face === 'top').map(item => `${item.side}:${item.at}${item.grate ? '#' : ''}`).join(',');
         view.dataset.ductFans = (stored.fans ?? []).join(',');
         view.dataset.ductSlick = (stored.slick ?? []).join(',');
+        view.dataset.ductBeltSides = (stored.beltSides ?? []).join(',');
       } else {
         delete view.dataset.ductPoints;
         delete view.dataset.ductLevels;
@@ -379,6 +382,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
         delete view.dataset.ductGrates;
         delete view.dataset.ductFans;
         delete view.dataset.ductSlick;
+        delete view.dataset.ductBeltSides;
       }
     }
   }
@@ -509,6 +513,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
       const choices = [...new Set([...SLOPES, now])].sort((a, b) => b - a);
       return `<section class="duct-part" data-duct-part="side-${side}"><h5>Ici, côté ${side + 1}</h5>
         <label class="duct-row" title="La suite du conduit monte ou descend avec ce côté ; au-delà de 16°, des marches ; 30° au plus">Pente <select data-duct-slope="${side}">${choices.map(value => `<option value="${value}"${value === now ? ' selected' : ''}>${value === 0 ? 'à plat' : `${value > 0 ? 'monte' : 'descend'} de ${Math.abs(value)}°${Math.abs(value) > 16 ? (slick ? ' (glissante)' : ' (marches)') : ''}`}</option>`).join('')}</select></label>
+        ${duct.belt ? sideBeltRow(duct, side) : ''}
         ${Math.abs(rise) > 1e-6 ? `<label class="duct-check" title="Une rampe lisse et huilée, jamais de marches : au-delà de 20° environ, R-01 commence à monter puis glisse en arrière (cul-de-sac)"><input type="checkbox" data-duct-slick="${side}"${slick ? ' checked' : ''}> Pente glissante</label>` : ''}
         <div class="duct-ends" role="group" aria-label="Ajouter ici">
           <button type="button" data-duct-here="fall" title="Un trou au fond : R-01 tombe dans la pièce s’il y a 50 cm dessous, sinon dans le noir"><b aria-hidden="true">⇣</b>Trou (chute)</button>
@@ -533,6 +538,18 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     return rows.length ? `<section class="duct-extras" data-duct-extras><h5>Sur ce conduit (${rows.length})</h5>${rows.join('')}</section>` : '';
   }
 
+  /**
+   * The belt's speed on one side (lot CONDUITS-9, greg 2026-12-20 « succession d'accélérations ») :
+   * the duct's, none, or its own, side after side.
+   */
+  function sideBeltRow(duct: PlanDuct, side: number) {
+    const all = Math.abs(duct.belt ?? 0);
+    const now = duct.beltSides?.[side] ?? all;
+    const options: [number, string][] = [[all, `comme le conduit (${String(all).replace('.', ',')} m/s)`], [0, 'aucun sur ce côté'],
+      ...[...new Set([...Object.values(DUCT_BELT_SPEEDS), BELT_BOOST])].filter(value => value !== all).map(value => [value, `${String(value).replace('.', ',')} m/s${value === BELT_BOOST ? ' (accélération)' : ''}`] as [number, string])];
+    if (!options.some(([value]) => value === now)) options.push([now, `${String(now).replace('.', ',')} m/s`]);
+    return `<label class="duct-row" title="Chaque côté peut aller plus vite ou plus lentement que le reste du tapis, ou ne pas en avoir : R-01 accélère ou ralentit en passant de l’un à l’autre">Tapis ici <select data-duct-side-belt="${side}">${options.map(([value, label]) => `<option value="${value}"${value === now ? ' selected' : ''}>${escape(label)}</option>`).join('')}</select></label>`;
+  }
   /**
    * Its belt (lot TAPIS-37, note 37 de greg): none, or a speed one way or the other. It goes up and
    * down with the duct and round its corners, banked.
@@ -681,6 +698,15 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     for (const box of all<HTMLInputElement>('[data-duct-end-fan]')) box.onchange = () => {
       if (!duct) return;
       setFan(box.dataset.ductEndFan === '1' ? duct.points.length - 2 : 0, box.checked);
+    };
+    for (const select of all<HTMLSelectElement>('[data-duct-side-belt]')) select.onchange = () => {
+      const side = Number(select.dataset.ductSideBelt);
+      patchDuct(item => {
+        const all = Math.abs(item.belt ?? 0);
+        const speeds = item.points.slice(1).map((_, index) => (index === side ? Number(select.value) : item.beltSides?.[index] ?? all));
+        while (speeds.length && Math.abs(speeds.at(-1)! - all) < 1e-6) speeds.pop();
+        return { ...item, beltSides: speeds.length ? speeds : undefined };
+      });
     };
     for (const box of all<HTMLInputElement>('[data-duct-slick]')) box.onchange = () => {
       const side = Number(box.dataset.ductSlick);

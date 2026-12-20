@@ -1,4 +1,4 @@
-import { climbConveyor, ductBeltEntities } from './duct-belt';
+import { climbConveyor, ductBeltEntities, sideBelt } from './duct-belt';
 import { ductFillEntities } from './duct-fill';
 import { intersection, normalize, subtractAll, type Point, type Rect } from './plan-rects';
 import { frameFor } from './opening-frame';
@@ -963,7 +963,7 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
       id: `plan-duct-${duct.id}-climb-${index + 1}`, label: `${climb.stairs ? 'Marches' : slick ? 'Pente glissante' : 'Rampe'} intérieures · conduit ${duct.id}`,
       structure: 'floor', solid: false, shape: climb.stairs ? 'stairs' : 'ramp', slope: `${climb.up > 0 ? '+' : '-'}${axis}`, color: look.tint,
       // A belt duct (lot TAPIS-37): the belt goes up or down with it.
-      ...(duct.belt ? { mechanism: climbConveyor(sides, index, duct.belt) } : {}),
+      ...(duct.belt && climbConveyor(sides, index, sideBelt(duct, index)) ? { mechanism: climbConveyor(sides, index, sideBelt(duct, index)) } : {}),
       // A slippery climb (lot CONDUITS-10): oily metal, the tracks slip, R-01 slides back down.
       ...(slick ? { physics: { material: 'oily' } } : {}),
       position: [round(climb.rect.x + climb.rect.width / 2), round((climb.low + climb.high) / 2), round(climb.rect.z + climb.rect.depth / 2)],
@@ -1105,7 +1105,7 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
   // Its belt (lot TAPIS-37): on its floor, up its climbs, round its banked corners.
   if (duct.belt) {
     entities.push(...ductBeltEntities({
-      id: duct.id, speed: duct.belt, sides, half: HALF,
+      id: duct.id, speed: duct.belt, sideSpeeds: duct.beltSides, sides, half: HALF,
       climb: index => sideClimb(duct, index), level: (index, along) => levelAlong(duct, index, along),
       plate: level => (level <= EPS ? PLATE : 0),
       cuts: [...bottoms.map(item => item.place.inside), ...parentInside, ...exits.map(exit => exit.rect)],
