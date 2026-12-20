@@ -58,3 +58,11 @@ produisent que des dialogues valides du schéma existant.
 - À l'ouverture, le premier dialogue de l'IA choisie s'ouvre ; si elle n'en a pas, le premier du
   niveau, et son IA devient l'IA choisie (liste, graphe et voix parlent de la même IA).
 - Section Modèles : la colonne de droite résume les dialogues du niveau (un clic en ouvre un).
+
+## ZUX-4 — Complexe : une conversation par IA
+
+`parties/99-zux-dialogues.ts` : chaque IA a au moins un dialogue (ZIA 3, Roux 1, Bleu, Gris, Rouge),
+tous lancés par Orchestrer. Quand Rouge se fâche (après avoir recadré Roux, parties/99-orchestrer-ia),
+Bleu pose une question au téléphone ; ses deux réponses rejoignent la même suite. « Oui » → Gris
+demande d'écrire où est la caisse (« rouge » → Roux remercie) ; « Non » → Rouge grogne par le
+haut-parleur. Le graphe de Bleu n'a pas de places : il s'ouvre rangé par profondeur.
