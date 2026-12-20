@@ -146,9 +146,9 @@ ${floorPlanMarkup}
       <div class="studio-body" data-studio-body>
         <aside class="panel studio-left" data-panel="left" aria-label="Catalogue">
           <div class="studio-left-tabs" role="tablist" aria-label="Panneau de gauche">
-            <button type="button" role="tab" data-left-tab="tools" aria-selected="false" data-animate-hide title="Outils guidés : tracés, affiches, écrans, haut-parleurs, caméras, plateformes, objets et socles">Outils</button>
-            <button type="button" role="tab" data-left-tab="catalog" aria-selected="true" data-animate-hide>Catalogue</button>
             <button type="button" role="tab" data-left-tab="tree" aria-selected="false">Arborescence</button>
+            <button type="button" role="tab" data-left-tab="catalog" aria-selected="true" data-animate-hide>Catalogue</button>
+            <button type="button" role="tab" data-left-tab="tools" aria-selected="false" data-animate-hide title="Outils guidés : tracés, affiches, écrans, haut-parleurs, caméras, plateformes, objets et socles">Outils</button>
             <button type="button" role="tab" data-left-tab="animations" aria-selected="false" data-animate-only>Animations</button>
             <button type="button" role="tab" data-left-tab="abilities" aria-selected="false" data-automate-only title="Capacités de l’objet choisi : ce qu’il signale, ce qu’il sait faire, ce qu’il fait seul">Capacités</button>
             <button type="button" role="tab" data-left-tab="logic" aria-selected="false" data-automate-only title="Logique du niveau : réactions, câblage, animations, terminal, mémoires, messages et objectifs, en une liste">Logique</button>
