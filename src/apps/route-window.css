@@ -129,6 +129,10 @@
 .duct-drawing, .duct-actions { display: flex; flex-wrap: wrap; gap: 4px; }
 .duct-gestures { margin: 4px 0 0; padding-left: 18px; font-size: 12px; }
 .duct-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.duct-draw-height { flex-wrap: wrap; justify-content: flex-start; }
+.duct-draw-height > span { flex: 1 0 100%; }
+.duct-draw-height > select { flex: 1; min-width: 0; }
+[data-duct-draw-slope][data-kind="error"] { color: #ff8a80; }
 .duct-automate { padding: 2px 6px; }
 /* Lot TT-1: the editing of a route in the left panel, under its tool (no window over the view). */
 .route-edit-panel { display: grid; gap: 6px; margin: 6px 0 8px; padding: 8px; border: 1px solid #33454f; border-radius: 6px; background: #16222a; }
