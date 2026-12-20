@@ -96,6 +96,20 @@ const robotShapes = [
    * note 44): the gripper follows. Instant, it never holds the clip.
    */
   { do: z.literal('straitjacket'), on: z.boolean() },
+  /**
+   * Gestures of the straitjacket (lot SORTIE-3, greg's unboxing scene): pulled in vain (it stretches
+   * and snaps back), taken off by `part` of `entity` (it follows that part; the gripper comes back),
+   * let go (it falls and is gone). Instant, they never hold the clip.
+   */
+  { do: z.literal('jacket-tug') },
+  { do: z.literal('jacket-take'), entity: id, part: text(1, 64) },
+  { do: z.literal('jacket-drop') },
+  /**
+   * R-01 turned by what carries it (lot SORTIE-3: a turntable): to `heading` (degrees, the world's
+   * heading, the shortest way, whatever way it came on) in `seconds` along `ease`, its place turning
+   * around `about` (x, z). Drives nothing, never holds the clip.
+   */
+  { do: z.literal('carried'), heading: num(-360, 360), seconds: num(0.1, 30), ease: z._default(easing, 'ease-in-out'), about: z.tuple([coordinate, coordinate]) },
 ] as const;
 const robotAction = z.discriminatedUnion('do', robotShapes.map(shape => z.strictObject({ t: time, ...shape })) as unknown as [z.ZodMiniObject, ...z.ZodMiniObject[]]) as unknown as z.ZodMiniType<RobotActionAt>;
 /** The same actions without a time: one action of R-01 in a reaction (docs/46 § 6.8). */

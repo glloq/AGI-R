@@ -38,6 +38,7 @@ import type { TerminalProgram } from '../content/terminals';
 import type { ProgramFace } from './console-screen';
 import { reactionClips, type ReactionClips } from '../content/reaction-clips';
 import type { animationCues } from '../content/animation/schema';
+import { ease, type Easing } from '../content/animation/easing';
 import { defaultPositions, positionAt } from '../content/positions';
 import type { OpticalElement } from './optics/elements';
 import { hasOptics } from './optics/has-optics';
@@ -235,6 +236,15 @@ export interface RobotMotion {
 export const DIM_AMBIENT = 0.6;
 
 /** A place R-01 stood safely (lot P-3), copied so that a snapshot never shares the world's arrays. */
+/** A gesture of the straitjacket (lot SORTIE-3), at the world's time `at`. */
+export interface JacketGesture {
+  readonly mode: 'tug' | 'take' | 'drop';
+  readonly at: number;
+  /** `take`: the entity and the part (of its imported model) that hold it now. */
+  readonly entity?: string;
+  readonly part?: string;
+}
+
 type SafePlace = { position: Position; heading: number };
 const copyPlace = (place: SafePlace): SafePlace => ({ position: [...place.position] as Position, heading: place.heading });
 
@@ -333,6 +343,10 @@ export class World {
   private readonly gripper = new Gripper();
   /** The trainee's straitjacket is worn (lots ROBOT-3, SORTIE-1): the gripper is refused. */
   private jacket: boolean;
+  /** The straitjacket's last gesture (lot SORTIE-3): pulled in vain, taken by a part, dropped; the view draws it. */
+  private gesture: JacketGesture | undefined;
+  /** R-01 turned by what carries it (a turntable, lot SORTIE-3): heading and place turn over time. */
+  private spin: { readonly turn: number; readonly seconds: number; readonly ease: Easing; elapsed: number; done: number; readonly about: readonly [number, number] } | undefined;
   private readonly traction = new TrackedDrive();
   /** Neck height, head lamp and optional battery of R-01. */
   readonly body: RobotBody;
@@ -1365,6 +1379,55 @@ export class World {
    */
   get straitjacket() {
     return this.jacket;
+  }
+
+  /**
+   * The straitjacket's last gesture (lot SORTIE-3, greg's scene): `tug` pulled in vain (a gag: it
+   * stretches and snaps back), `take` taken off by a part of another entity (it follows that part),
+   * `drop` let go (it falls and is gone). `at` is the world's time of the gesture. Presentation only:
+   * the gripper follows the straitjacket worn or not, never the gesture.
+   */
+  get jacketGesture(): JacketGesture | undefined {
+    return this.gesture;
+  }
+
+  /** A gesture of the straitjacket; `take` also takes it off (the gripper comes back). */
+  private jacketMove(mode: JacketGesture['mode'], entity?: string, part?: string) {
+    if (mode === 'take') this.wearJacket(false);
+    this.gesture = { mode, at: this.time, ...(entity ? { entity } : {}), ...(part ? { part } : {}) };
+    this.changes++;
+    return true;
+  }
+
+  /**
+   * R-01 turned by what carries it (lot SORTIE-3: the turntable of the unboxing station): its
+   * heading turns to `heading` degrees (the shortest way) in `seconds`, and its place turns around
+   * `about` (x, z) with it, as the turntable's visual turns. It drives nothing; it never holds a clip.
+   */
+  private carryTurn(heading: number, seconds: number, ease: Easing, about: readonly [number, number]) {
+    const wanted = heading * Math.PI / 180 - this.heading;
+    const turn = Math.atan2(Math.sin(wanted), Math.cos(wanted));
+    this.spin = { turn, seconds: Math.max(1e-3, seconds), ease, elapsed: 0, done: 0, about };
+    return true;
+  }
+
+  private spinOn(seconds: number) {
+    const spin = this.spin!;
+    spin.elapsed = Math.min(spin.seconds, spin.elapsed + seconds);
+    const share = ease(spin.ease, spin.elapsed / spin.seconds);
+    const delta = spin.turn * share - spin.done;
+    spin.done += delta;
+    // Heading 0 faces −Z and grows to the left (atan2(−x, −z)): a turn of +delta turns the place the same way.
+    const [cx, cz] = spin.about;
+    const dx = this.player[0] - cx;
+    const dz = this.player[2] - cz;
+    const cos = Math.cos(delta);
+    const sin = Math.sin(delta);
+    this.player[0] = cx + dx * cos + dz * sin;
+    this.player[2] = cz - dx * sin + dz * cos;
+    this.heading = Math.atan2(Math.sin(this.heading + delta), Math.cos(this.heading + delta));
+    this.changes++;
+    if (spin.elapsed >= spin.seconds) this.spin = undefined;
   }
 
   /** Takes the straitjacket off or puts it back; its gripper follows at once. True when it changed. */
@@ -2488,6 +2551,10 @@ export class World {
           case 'interact': return this.interact(action.entity);
           case 'grip': { const result = this.toggleGrip(); return result === 'picked' || result === 'placed'; }
           case 'straitjacket': this.wearJacket(action.on); return true;
+          case 'jacket-tug': return this.jacketMove('tug');
+          case 'jacket-take': return this.jacketMove('take', action.entity, action.part);
+          case 'jacket-drop': return this.jacketMove('drop');
+          case 'carried': return this.carryTurn(action.heading, action.seconds, action.ease, action.about);
           default: return false;
         }
       },
@@ -3355,6 +3422,7 @@ export class World {
     if (this.routes.length) this.steerRoutes(seconds);
     if (this.traps.length) this.steerTraps(seconds);
     if (this.animation && !this.animation.idle) this.animation.step(seconds);
+    if (this.spin) this.spinOn(seconds);
     if (this.elevators.count) this.moveElevators(seconds);
     if (this.conveyors.count) this.moveConveyors(seconds);
     // Awake blocks (ADR 0132): gliding, falling, sliding down a ramp. None awake: nothing runs.

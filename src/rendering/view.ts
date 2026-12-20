@@ -1256,6 +1256,10 @@ export class View {
     // SORTIE-1: an action of R-01 takes it off (the jacket flies off) or puts it back.
     const trainee = world.straitjacket;
     this.rig.trainee?.(trainee);
+    // Lot SORTIE-3: pulled in vain, held by a part of an articulated model, let go.
+    const gesture = world.jacketGesture;
+    const holder = gesture?.mode !== 'tug' && gesture?.entity && gesture.part ? this.dynamic.find(item => item.entity.id === gesture.entity)?.rig?.partNode(gesture.part) : undefined;
+    this.rig.jacketGesture?.(gesture ? { mode: gesture.mode, key: `${gesture.mode}@${gesture.at}` } : undefined, holder);
     if (this.renderer.domElement.dataset.robotTrainee !== String(trainee)) this.renderer.domElement.dataset.robotTrainee = String(trainee);
     const vest = String(this.rig.vestWorn === true);
     if (this.renderer.domElement.dataset.robotVest !== vest) this.renderer.domElement.dataset.robotVest = vest;

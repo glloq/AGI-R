@@ -298,6 +298,10 @@ export function robotText(room: ReactionRoom, action: RobotCommand): string {
     case 'interact': return `R-01 actionne ${entityName(room, action.entity)}`;
     case 'grip': return 'R-01 saisit ou pose';
     case 'straitjacket': return action.on ? 'R-01 remet sa camisole (pince refusée)' : 'La camisole de R-01 est retirée (bras et pince rendus)';
+    case 'jacket-tug': return 'La camisole de R-01 est tirée sans succès';
+    case 'jacket-take': return `${entityName(room, action.entity)} prend la camisole de R-01 (bras et pince rendus)`;
+    case 'jacket-drop': return 'La camisole est lâchée';
+    case 'carried': return `R-01 tourne jusqu’au cap ${plainNumber(action.heading)}° avec ce qui le porte`;
     case 'react': return `R-01 réagit (${robotMoodWords[action.mood]})`;
     case 'gesture': return `R-01 fait le geste « ${room.animations?.gestures?.find(gesture => gesture.id === action.gesture)?.label ?? action.gesture} »`;
   }

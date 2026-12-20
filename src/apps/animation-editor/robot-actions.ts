@@ -3,7 +3,8 @@ import { robotActionLabels } from '../../content/animation/words';
 import { animationMoods, type AnimationTrack, type RobotAction } from '../../content/animation/schema';
 import { ports } from '../../content/room';
 import { el } from '../dom';
-import { checkField, numberField, selectField, vectorInput } from './fields';
+import { checkField, numberField, selectField, textField, vectorInput } from './fields';
+import { easings, easingLabels } from '../../content/animation/easing';
 import type { Workbench } from './workbench';
 
 /**
@@ -23,7 +24,13 @@ export const ROBOT_HINTS: Record<RobotAction['do'], string> = {
   react: 'Une réaction visible : oui, non, surprise, victoire…',
   gesture: 'Un geste composé dans le volet « Robot » › Gestes (tête, cou, coque, chenilles). Visuel seulement : l’animation n’attend pas sa fin.',
   straitjacket: 'Retire la camisole d’un R-01 stagiaire (ses bras et sa pince reviennent) ou la remet. Le moment où d’autres robots la lui ôtent.',
+  'jacket-tug': 'Un essai raté : la camisole s’étire vers l’arrière et R-01 est tiré, puis tout revient (le gag du premier essai).',
+  'jacket-take': 'La camisole est prise par une pièce d’un modèle articulé (une pince) : elle la suit, R-01 retrouve ses bras et sa pince.',
+  'jacket-drop': 'La camisole tenue est lâchée : elle tombe (dans une boîte, un trou) et disparaît.',
+  carried: 'R-01 tourne avec ce qui le porte (un plateau tournant) : son cap tourne jusqu’au cap demandé (par le plus court) et sa place tourne autour d’un point, sans rouler. Mêmes durée et courbe que la rotation du plateau.',
 };
+
+const models = (bench: Workbench) => (bench.room()?.entities ?? []).filter(entity => entity.importedModel);
 export const MOODS: Record<typeof animationMoods[number], string> = {
   yes: 'Oui', no: 'Non', answer: 'Réponse', wrong: 'Erreur', surprise: 'Surprise', victory: 'Victoire',
   ghost: 'Fausse piste', grabbed: 'Objet saisi', discouraged: 'Découragé', bump: 'Choc', proud: 'Fier',
@@ -48,6 +55,10 @@ export function defaultAction(bench: Workbench, kind: RobotAction['do'], t: numb
     case 'react': return { t, do: 'react', mood: 'yes' };
     case 'gesture': { const first = bench.animations().gestures?.[0]; return first ? { t, do: 'gesture', gesture: first.id } : 'Composez d’abord un geste : volet « Robot » › Gestes › Nouveau geste.'; }
     case 'straitjacket': return { t, do: 'straitjacket', on: false };
+    case 'jacket-tug': return { t, do: 'jacket-tug' };
+    case 'jacket-take': { const model = models(bench)[0]; return model ? { t, do: 'jacket-take', entity: model.id, part: 'pince' } : 'Posez d’abord un modèle articulé (Meshs › Publier) : sa pièce tiendra la camisole.'; }
+    case 'jacket-drop': return { t, do: 'jacket-drop' };
+    case 'carried': { const start = bench.robotStart().position; return { t, do: 'carried', heading: 180, seconds: 2, ease: 'ease-in-out', about: [start[0], start[2]] }; }
   }
 }
 
@@ -68,6 +79,10 @@ export function actionSummary(bench: Workbench, action: RobotAction): string {
     case 'react': return MOODS[action.mood];
     case 'gesture': return `« ${bench.animations().gestures?.find(gesture => gesture.id === action.gesture)?.label ?? `${action.gesture} (absent)`} »`;
     case 'straitjacket': return action.on ? 'remise' : 'retirée';
+    case 'jacket-tug': return 'essai raté';
+    case 'jacket-take': return `prise par « ${bench.entityLabel(action.entity)} » (${action.part})`;
+    case 'jacket-drop': return 'lâchée';
+    case 'carried': return `tourne jusqu’au cap ${action.heading}° en ${action.seconds} s autour de X ${action.about[0]} · Z ${action.about[1]}`;
   }
 }
 
@@ -123,6 +138,24 @@ export function actionFields(bench: Workbench, box: HTMLElement, track: RobotTra
     case 'straitjacket':
       box.append(selectField(`${prefix}.on`, 'Camisole', action.on ? 'on' : 'off', [['off', 'Retirée (bras libres)'], ['on', 'Remise']], value => set({ ...action, on: value === 'on' }),
         'Sans effet sur un R-01 qui n’est pas stagiaire (Réglages du robot).', locked));
+      break;
+    case 'jacket-take': {
+      const items = models(bench).map(entity => [entity.id, entity.label] as const);
+      const known = items.some(([id]) => id === action.entity);
+      box.append(
+        selectField(`${prefix}.entity`, 'Prise par', action.entity, known ? items : [...items, [action.entity, `${action.entity} (absent)`] as const], entity => set({ ...action, entity }), 'Le modèle articulé dont une pièce tient la camisole.', locked),
+        textField(`${prefix}.part`, 'Pièce (Meshs › liaisons)', action.part, 64, part => { if (part) set({ ...action, part }); }, locked),
+      );
+      break;
+    }
+    case 'jacket-tug': case 'jacket-drop': break;
+    case 'carried':
+      box.append(
+        numberField(`${prefix}.heading`, 'Cap d’arrivée', action.heading, { min: -360, max: 360, step: 5, unit: '°', disabled: locked }, heading => set({ ...action, heading })),
+        numberField(`${prefix}.seconds`, 'Durée', action.seconds, { min: 0.1, max: 30, step: 0.1, unit: 's', disabled: locked }, seconds => set({ ...action, seconds })),
+        el('label', { className: 'anim-field' }, el('span', {}, 'Autour de X, Z (m)'), vectorInput(`${prefix}.about`, action.about, { min: -100, max: 100, step: 0.05, disabled: locked }, about => set({ ...action, about: [about[0]!, about[1]!] }))),
+        selectField(`${prefix}.ease`, 'Courbe', action.ease, easings.map(item => [item, easingLabels[item]] as const), easeKind => set({ ...action, ease: easeKind }), 'La même que celle des clés du plateau.', locked),
+      );
       break;
     case 'grip': break;
   }
