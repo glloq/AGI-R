@@ -401,7 +401,7 @@ function drawGraph(dialogue: Dialogue, state: DialogueEditorState, host: Dialogu
       const port = svg('circle', { cx: W, cy, r: 6, class: `dlg-port is-out${out.next ? ' is-linked' : ''}` });
       port.dataset.dlgOut = `${node.id}:${out.key}`;
       const tip = svg('title');
-      tip.textContent = `Sortie « ${out.label} » : glisser sur un nœud pour la relier${out.next ? `, sur le fond pour la détacher (mène à « ${out.next} »)` : ''}`;
+      tip.textContent = `Sortie « ${out.label} » : glisser sur un nœud pour la relier, sur le fond pour ajouter un nœud là${out.next ? ` ou la détacher (mène à « ${out.next} »)` : ''}`;
       port.append(tip);
       group.append(words, port);
       wirePort(port, node.id, out.key, [x + W, y + cy]);
@@ -409,6 +409,37 @@ function drawGraph(dialogue: Dialogue, state: DialogueEditorState, host: Dialogu
     wireNode(group, node.id, [x, y]);
     nodes.append(group);
   }
+
+  /** ZUX-6: the menu of a wire dropped on the background: a node of each kind, or « Détacher ». */
+  function dropMenu(id: string, key: string, at: [number, number], event: PointerEvent) {
+    menu?.remove();
+    const linked = nodeOuts(byId.get(id)!).find(out => out.key === key)?.next;
+    const items = PALETTE.map(kind => {
+      const item = button('', () => {
+        menu?.remove();
+        const made = addNode(dialogue, kind, { node: id, key });
+        if (!made) { host.report(`Au plus ${DIALOGUE_LIMITS.nodes} nœuds par dialogue.`); return; }
+        state.node = made.id;
+        focusChosen = true;
+        commit(moveNode(made.dialogue, made.id, [at[0] + 10, at[1] - HEAD / 2]), dialogue.id, `${DIALOGUE_NODE_WORDS[kind]} ajouté après « ${id} ».`);
+      }, `${DIALOGUE_NODE_WORDS[kind]} : ${KIND_HINTS[kind]}`, { dlgDropAdd: kind });
+      item.append(h('span', { className: 'dlg-tool-icon', textContent: KIND_ICONS[kind] }), h('span', { textContent: KIND_SHORT[kind] }));
+      return item;
+    });
+    if (linked) items.push(button('✂ Détacher', () => { menu?.remove(); commit(linkOut(dialogue, id, key, undefined), dialogue.id, `Sortie de « ${id} » détachée : le dialogue s’arrête là.`); },
+      `Détacher la sortie (elle mène à « ${linked} »)`, { dlgDropUnlink: '' }));
+    items.push(button('Annuler', () => menu?.remove(), 'Fermer ce menu (Échap)', { dlgDropCancel: '' }));
+    const box = root.getBoundingClientRect();
+    const element = h('div', { className: 'dlg-drop-menu', role: 'menu' }, h('b', { textContent: 'Ajouter ici' }), ...items);
+    element.dataset.dlgDropMenu = `${id}:${key}`;
+    element.style.left = `${Math.min(event.clientX - box.left, box.width - 150)}px`;
+    element.style.top = `${Math.min(event.clientY - box.top, box.height - 290)}px`;
+    element.onkeydown = keyed => { if (keyed.key === 'Escape') { keyed.stopPropagation(); element.remove(); } };
+    menu = element;
+    root.parentElement?.append(element);
+    element.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
+  }
+  let menu: HTMLElement | undefined;
 
   function wirePort(port: SVGCircleElement, id: string, key: string, from: [number, number]) {
     port.addEventListener('pointerdown', event => {
@@ -429,8 +460,9 @@ function drawGraph(dialogue: Dialogue, state: DialogueEditorState, host: Dialogu
         if (Math.hypot(tx - from[0], ty - from[1]) < 8) return;
         const hit = document.elementFromPoint(up.clientX, up.clientY)?.closest<SVGGElement>('[data-dlg-node]');
         const to = hit?.dataset.dlgNode;
-        const next = linkOut(dialogue, id, key, to);
-        commit(next, dialogue.id, to ? `« ${id} » mène à « ${to} ».` : `Sortie de « ${id} » détachée : le dialogue s’arrête là.`);
+        // ZUX-6 (docs/126): dropped on the background, a small menu makes the next node right there.
+        if (!to) { dropMenu(id, key, [tx, ty], up); return; }
+        commit(linkOut(dialogue, id, key, to), dialogue.id, `« ${id} » mène à « ${to} ».`);
       };
     });
   }
@@ -504,6 +536,7 @@ function drawGraph(dialogue: Dialogue, state: DialogueEditorState, host: Dialogu
   // The background: pan, wheel zoom, a click un-chooses the node, a double click adds a message there.
   let panning: { x: number; y: number; pan: [number, number]; moved: boolean } | undefined;
   root.addEventListener('pointerdown', event => {
+    menu?.remove();
     if (event.target !== root) return;
     panning = { x: event.clientX, y: event.clientY, pan: [...view.pan] as [number, number], moved: false };
     root.setPointerCapture(event.pointerId);
@@ -736,7 +769,7 @@ function renderDialogueSettings(room: Room, dialogue: Dialogue, state: DialogueE
     mountDialogueTest(dialogue, room.ziaKeywords, room.ziaReplies).element,
     h('h4', { textContent: 'Envoie à la logique' }),
     sends.length ? h('ul', {}, ...sends.map(item => h('li', { textContent: `${item.message} (${item.from})` }))) : h('p', { className: 'term-hint', textContent: 'Aucun message : réglez « envoie » sur une sortie.' }),
-    h('p', { className: 'term-hint', textContent: 'Choisissez un nœud pour le régler. Glissez une sortie (point à droite) sur un nœud pour les relier.' }),
+    h('p', { className: 'term-hint', textContent: 'Choisissez un nœud pour le régler. Glissez une sortie (point à droite) sur un nœud pour les relier, ou dans le vide pour y ajouter le nœud suivant.' }),
     button('Supprimer ce dialogue', () => {
       const current = host.room();
       if (!current) return;

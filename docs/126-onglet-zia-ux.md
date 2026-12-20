@@ -73,3 +73,10 @@ haut-parleur. Le graphe de Bleu n'a pas de places : il s'ouvre rangé par profon
 - « Échanges », « Quand le joueur écrit » et « Humeurs et affection » sont propres à ZIA (décisions
   901-902) : ils ne se montrent que quand ZIA est choisie ; sinon une ligne le dit et la page revient
   aux dialogues. Dialogues, Modèles et Répliques types restent pour toutes.
+
+## ZUX-6 — Lâcher un fil dans le vide
+
+Une sortie glissée puis lâchée sur le fond ouvre un petit menu « Ajouter ici » : un nœud de chaque
+sorte, créé à cet endroit et relié (il prend la place de la suite d'avant, qu'il continue) ; « ✂
+Détacher » si la sortie menait déjà quelque part ; Échap ou « Annuler » ferme sans rien changer.
+Avant, lâcher dans le vide détachait la sortie sans prévenir.

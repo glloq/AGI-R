@@ -481,3 +481,7 @@
 /* ZUX-3: the rarely used settings of a message, folded. */
 .dlg-more > summary { cursor: pointer; color: #9fb6c0; margin: 6px 0; }
 .zia-own { margin: 2px 4px 6px; font-size: 11px; }
+/* ZUX-6: a wire dropped on the background offers the next node there. */
+.dlg-drop-menu { position: absolute; z-index: 3; display: flex; flex-direction: column; gap: 2px; min-width: 140px; padding: 6px; border: 1px solid var(--accent); border-radius: 6px; background: #0c151bf2; box-shadow: 0 4px 14px #0008; font-size: 12px; }
+.dlg-drop-menu b { margin: 0 2px 2px; color: #9fb6c0; font-weight: 600; }
+.dlg-drop-menu button { display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 6px; text-align: left; }

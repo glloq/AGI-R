@@ -94,3 +94,38 @@ test('ZUX-5 : les outils propres à ZIA ne se montrent que quand ZIA est choisie
   await page.locator('[data-cast-who="zia"]').click();
   await expect(page.locator('[data-term-tab="keywords"]')).toBeVisible();
 });
+
+test('ZUX-6 : une sortie lâchée dans le vide propose le nœud suivant, là', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const { readFileSync } = await import('node:fs');
+  const fixture = JSON.parse(readFileSync('tests/e2e/fixtures/veilleuse.json', 'utf8'));
+  await openTestRoom(page, { ...fixture, title: 'Fil lâché' }, { atelier: 'terminaux' });
+  await page.locator('[data-term-tab="ia-dialogues"]').click();
+  await page.locator('[data-dlg-add]').click();
+  const graph = page.locator('[data-dlg-graph]');
+  await expect(graph.locator('[data-dlg-node]')).toHaveCount(3);
+  const drop = async (out: string) => {
+    const from = (await graph.locator(`[data-dlg-out="${out}"]`).boundingBox())!;
+    const box = (await graph.boundingBox())!;
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height - 90, { steps: 6 });
+    await page.mouse.up();
+  };
+  // A linked output: the menu offers « Détacher » too; a question made there takes its place.
+  await drop('message:next');
+  const menu = page.locator('[data-dlg-drop-menu]');
+  await expect(menu).toBeVisible();
+  await expect(menu.locator('[data-dlg-drop-unlink]')).toBeVisible();
+  await menu.locator('[data-dlg-drop-add="choice"]').click();
+  await expect(graph.locator('[data-dlg-node]')).toHaveCount(4);
+  await expect(graph.locator('[data-dlg-edge="message:next"]')).toHaveCount(1);
+  await expect(page.locator('[data-dlg-inspector="question"]')).toBeVisible();
+  // Échap closes it without change.
+  await drop('question:choice.1');
+  await expect(menu).toBeVisible();
+  await expect(menu.locator('[data-dlg-drop-unlink]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(graph.locator('[data-dlg-node]')).toHaveCount(4);
+});
