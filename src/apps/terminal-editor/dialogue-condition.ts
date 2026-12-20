@@ -3,11 +3,12 @@ import { comparisons, comparisonWords, REACTION_LIMITS, type Condition, type Ter
 import { conditionText } from '../../content/reaction-words';
 import type { Room } from '../../content/room';
 import { ZIA_MOODS, ziaMoods } from '../../content/zia';
+import { aiCast, aiCastIds, type AiCastId } from '../../content/ai-cast';
 import { button, choice, h, input, type Pair } from './dom';
 
 /**
  * The condition of a « Condition » node of a dialogue (lot DG-4a, greg's answer 945): what a
- * dialogue reads most — ZIA's mood and affection, the level's memories, the player's earlier plays.
+ * dialogue reads most — the mood of each AI of the cast (ORCH-IA), ZIA's affection, the level's memories, the player's earlier plays.
  * A term about anything else (an object, a statistic, a word heard) stays as Orchestrer wrote it.
  */
 export function conditionEditor(room: Room, condition: Condition, set: (next: Condition) => void) {
@@ -20,12 +21,13 @@ export function conditionEditor(room: Room, condition: Condition, set: (next: Co
   }
   const memories = room.memories ?? [];
   const subjects: Pair[] = [
-    ['mood', 'Humeur de ZIA'], ['affection', 'Affection de ZIA (0 à 100)'], ['ending', 'Fin de la partie précédente'],
+    ...aiCastIds.map(who => [who === 'zia' ? 'mood' : `mood:${who}`, `Humeur de ${aiCast[who].name}`] as const), ['affection', 'Affection de ZIA (0 à 100)'], ['ending', 'Fin de la partie précédente'],
     ...historyTermCounters.map(counter => [`played:${counter}`, `Nombre de ${historyTermWords[counter]}`] as const),
     ...memories.filter(memory => memory.kind !== 'steps').map(memory => [`memory:${memory.id}`, `Mémoire « ${memory.label} »`] as const),
   ];
   const make = (subject: string): Term | undefined => {
     if (subject === 'mood') return { ziaMood: 'happy', is: true };
+    if (subject.startsWith('mood:')) return { ziaMood: 'happy', is: true, who: subject.slice(5) as AiCastId };
     if (subject === 'affection') return { ziaAffection: 'at-least', value: 50 };
     if (subject === 'ending') return { lastEnding: 'won', is: true };
     if (subject.startsWith('played:')) return { played: subject.slice(7) as (typeof historyTermCounters)[number], compare: 'at-least', value: 1 };
@@ -34,7 +36,7 @@ export function conditionEditor(room: Room, condition: Condition, set: (next: Co
     if (memory) return { memory: memory.id, compare: 'at-least', value: 1 };
     return undefined;
   };
-  const subjectOf = (term: Term) => 'ziaMood' in term ? 'mood' : 'ziaAffection' in term ? 'affection' : 'lastEnding' in term ? 'ending'
+  const subjectOf = (term: Term) => 'ziaMood' in term ? (term.who && term.who !== 'zia' ? `mood:${term.who}` : 'mood') : 'ziaAffection' in term ? 'affection' : 'lastEnding' in term ? 'ending'
     : 'played' in term ? `played:${term.played}` : 'memory' in term && !('step' in term) ? `memory:${term.memory}` : undefined;
   const compares: Pair[] = comparisons.map(mode => [mode, comparisonWords[mode]] as const);
   const list = h('ol', { className: 'dlg-terms' });

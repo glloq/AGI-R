@@ -1,3 +1,4 @@
+import type { AiCastId } from '../content/ai-cast';
 import * as z from 'zod/mini';
 import { compareValue, termHolds, type Memory, type TerminalEvent, type TerminalOp } from '../content/reactions';
 import {
@@ -61,7 +62,7 @@ export interface TerminalHost {
   /** Published on the bus and to Orchestrer's triggers. */
   event(event: TerminalEvent, detail?: string): void;
   /** Z-10: ZIA's mood (shared with her messages), its change, and the author's typical replies. Absent: calm, none. */
-  ziaMood?(): ZiaMood;
+  ziaMood?(who?: AiCastId): ZiaMood;
   /** ZA-4: her affection for R-01. */
   ziaAffection?(): number;
   /** ZA-6: how often she heard a keyword or a family. */
@@ -398,7 +399,7 @@ export class TerminalEngine {
       const reader = {
         signal: (id: string) => this.host.signal(id), memory: (id: string) => this.host.memory(id),
         declared: (id: string) => this.host.declared(id), clip: (id: string) => this.host.clip(id),
-        ziaMood: () => this.host.ziaMood?.() ?? 'neutral', history: () => this.host.history?.(), stat: (id: StatId) => this.host.stat?.(id) ?? 0,
+        ziaMood: (who?: AiCastId) => this.host.ziaMood?.(who) ?? 'neutral', history: () => this.host.history?.(), stat: (id: StatId) => this.host.stat?.(id) ?? 0,
         ziaAffection: () => this.host.ziaAffection?.() ?? 50, ziaHeard: (id: string) => this.host.ziaHeard?.(id) ?? 0,
       };
       return { value: 'ziaMood' in term ? reader.ziaMood() : 'ziaAffection' in term ? reader.ziaAffection() : 'ziaHeard' in term ? reader.ziaHeard(term.ziaHeard) : 'stat' in term ? reader.stat(term.stat) : 'played' in term ? historyTermValue(reader.history(), term.played) : reader.history()?.history.ending ?? 'none', holds: termHolds(term, reader) };
