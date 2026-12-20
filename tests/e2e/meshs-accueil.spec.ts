@@ -2,6 +2,7 @@
 // modifiée dans son onglet, choix « cet objet seul / tous » pour un modèle partagé du niveau.
 import { expect, test, type Page } from '@playwright/test';
 import { readLevelFile, selectEntity, showMeshControl } from './helpers';
+import { hooks } from './ui';
 
 const status = (page: Page) => page.locator('[data-mesh-status]');
 const tabs = (page: Page) => page.locator('[data-mesh-tab]');
@@ -77,9 +78,9 @@ test('objet au modèle partagé : « cet objet seul » ou « tous », la publica
   await expect(page.locator('[data-mesh-message]')).toContainText('« Chaise » est maintenant dessiné par ce modèle.', { timeout: 20_000 });
   await page.locator('[data-atelier-build]').click();
   const pending = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Exporter', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Exporter la scène' });
-  await dialog.getByRole('button', { name: 'Exporter le niveau' }).click();
+  await page.locator(hooks.open.exporter).click();
+  const dialog = page.locator(hooks.dialog.exporter);
+  await dialog.locator(hooks.exportNiveau).click();
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   const room = readLevelFile((await (await pending).path())!).room;
   const model = (id: string) => room.entities.find((entity: { id: string }) => entity.id === id).importedModel;

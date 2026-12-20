@@ -2,6 +2,7 @@
 // l'actif creusé, augmenté ou réduit par l'autre ; une étape d'historique ; « Garder l'outil ».
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { showMeshControl } from './helpers';
+import { hooks } from './ui';
 
 async function press(page: Page, control: Locator) {
   await showMeshControl(page, control);
@@ -15,8 +16,8 @@ test('Meshs : Différence, Intersection en gardant l’outil, refus d’un seul 
   // on a slow runner (CI on 2026-12-19), and the booleans do not depend on the room.
   await page.goto('./?page=sandbox&scene=noir');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/, { timeout: 30_000 });
-  await page.getByRole('group', { name: 'Fichier de la salle' }).getByRole('button', { name: 'Éditer' }).click();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Meshs' }).click();
+  await page.locator(hooks.editer).click();
+  await page.locator(hooks.atelier.meshs).click();
   await expect(page.locator('[data-mesh-dock]')).toBeVisible();
   const message = page.locator('[data-mesh-message]');
   const status = page.locator('[data-mesh-status]');

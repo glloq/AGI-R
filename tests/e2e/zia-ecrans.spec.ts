@@ -2,6 +2,7 @@
 // posé depuis le rail, réglé dans l'inspecteur (teinte, regard, réaction), animé dans la vue.
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, openTestRoom, openTool } from './helpers';
+import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -10,7 +11,7 @@ test('écran de ZIA : posé depuis le rail, teinte réglée, son visage dans la 
   await openTestRoom(page, fixtureRoom('salles/haut-parleurs'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Écrans');
   const side = left.locator('[data-equipment-side]');
   await side.locator('[data-equipment-model="zia:monitor"]').click();

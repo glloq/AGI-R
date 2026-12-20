@@ -4,6 +4,7 @@
 // d'étage court le long de son mur (AC-2, docs/93). La vue 3D reste celle par défaut (réponse 680).
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, openTestRoom, switchMode } from './helpers';
+import { hooks } from './ui';
 
 test('Construire sur le plan 2D : choisir, glisser, annuler, tourner, vue 3D prêtée', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -104,10 +105,10 @@ test('Construire sur le plan 2D : choisir, glisser, annuler, tourner, vue 3D pr�
   // An atelier with its own view sets the plan aside; back in Construire it comes back.
   await aid.click();
   await expect(plan).toBeVisible();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Orchestrer' }).click();
+  await page.locator(hooks.atelier.orchestrer).click();
   await expect(shell).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
   await expect(plan).toBeHidden();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Construire' }).click();
+  await page.locator(hooks.atelier.construire).click();
   await expect(plan).toBeVisible();
   // Tester: the game plays in 3D.
   await switchMode(page);

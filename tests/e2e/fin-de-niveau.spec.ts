@@ -2,6 +2,7 @@
 // choisit celles qui sont enregistrées et celles du tableau de fin de niveau.
 import { expect, test } from '@playwright/test';
 import { openTestRoom } from './helpers';
+import { hooks } from './ui';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -33,9 +34,9 @@ test('Réglages du niveau : l’onglet Statistiques choisit ce qui est enregistr
   const { readFileSync } = await import('node:fs');
   const fixture = JSON.parse(readFileSync('tests/e2e/fixtures/veilleuse.json', 'utf8'));
   await openTestRoom(page, { ...fixture, title: 'Statistiques' }, { edit: true });
-  await page.getByRole('button', { name: 'Réglages du niveau', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: /^Réglages du niveau/ });
-  await dialog.getByRole('tab', { name: 'Statistiques' }).click();
+  await page.locator(hooks.open.reglagesNiveau).click();
+  const dialog = page.locator(hooks.dialog.reglagesNiveau);
+  await dialog.locator(hooks.levelTab.statistiques).click();
   const shown = dialog.locator('[data-stat-show="high-drops"]');
   await expect(shown).not.toBeChecked();
   await shown.check();

@@ -1127,7 +1127,12 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     { id: 'library', label: 'Bibliothèque', pane: el('div', { className: 'sound-tab-pane' }, library) },
     { id: 'create', label: 'Création', pane: creationPane() },
     { id: 'materials', label: 'Matières', pane: materials.pane },
-  ].map(tab => ({ ...tab, button: el('button', { type: 'button', role: 'tab' }, tab.label) }));
+  ].map(tab => {
+    const button = el('button', { type: 'button', role: 'tab' }, tab.label);
+    // Stable hook of the tab for the e2e suite (docs/114): the label may change.
+    button.dataset.soundTab = tab.id;
+    return { ...tab, button };
+  });
   const chooseTab = (chosen: typeof tabs[number], keep = false) => {
     for (const tab of tabs) {
       tab.button.setAttribute('aria-selected', String(tab === chosen));

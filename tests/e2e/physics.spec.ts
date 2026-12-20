@@ -2,12 +2,13 @@
 // matériau d'un sol et la dynamique d'un bloc (annulable), le diagnostic se lit dans la vue.
 import { expect, test, type Page } from '@playwright/test';
 import { fixtureRoom, openTestRoom, robotPosition, selectEntity, untilPlayable } from './helpers';
+import { hooks } from './ui';
 
 async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Exporter', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Exporter la scène' });
-  await dialog.getByRole('button', { name: 'Exporter le niveau' }).click();
+  await page.locator(hooks.open.exporter).click();
+  const dialog = page.locator(hooks.dialog.exporter);
+  await dialog.locator(hooks.exportNiveau).click();
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   const { readFileSync } = await import('node:fs');
   return JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
@@ -41,8 +42,8 @@ test('physique : « Propriétés physiques » règle un sol et un bloc, s’annu
   await openTestRoom(page, fixtureRoom('salles/physique'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('button', { name: 'Éditer' }).click();
-  await page.getByRole('tab', { name: 'Arborescence' }).click();
+  await page.locator(hooks.editer).click();
+  await page.locator(hooks.leftTab.arborescence).click();
 
   // A floor tile: the section sits in « Config Mesh », with its preset and no block setting.
   await selectEntity(page, 'sol-huile');
@@ -95,7 +96,7 @@ test('physique : « Propriétés physiques » règle un sol et un bloc, s’annu
   await expect(section).toHaveCount(0);
 
   // The diagnostic of the movement: asked in « Mesures », read over the view while playing.
-  await page.getByRole('button', { name: 'Tester' }).click();
+  await page.locator(hooks.tester).click();
   await page.locator('[data-resource-bar] [data-open-resources]').click();
   const dialog = page.getByRole('dialog', { name: /Ressources du niveau/ });
   await dialog.getByRole('tab', { name: 'Mesures' }).click();

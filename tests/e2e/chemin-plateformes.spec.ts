@@ -2,6 +2,7 @@
 // la fiche (à niveau ou d'un saut plus haut), chaque partie sur pieds ou contre un mur d'elle-même.
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, openTestRoom, openTool } from './helpers';
+import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -9,7 +10,7 @@ test('chemin de plateformes : posé, prolongé plus haut, puis raccourci depuis 
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Plateformes');
   const side = left.locator('[data-equipment-side]');
   const before = await side.locator('[data-equipment-item]').count();

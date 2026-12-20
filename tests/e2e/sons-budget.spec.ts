@@ -1,12 +1,13 @@
 import { expect, test } from '@playwright/test';
+import { hooks } from './ui';
 
 test('Sons : budget des lectures, refus sans perte et réouverture', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
   const left = page.locator('[data-panel="left"] .sound-left');
-  await left.getByRole('tab', { name: 'Création' }).click({ timeout: 25_000 });
+  await left.locator(hooks.sons.tab.creation).click({ timeout: 25_000 });
   await left.getByRole('button', { name: 'Composer un son' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Atelier ZzFX' });
+  const dialog = page.locator(hooks.sons.zzfx);
   const meter = dialog.locator('.compo-budget summary');
   const message = dialog.getByRole('status', { name: 'Messages du compositeur' });
   await dialog.getByLabel('Famille de sons').selectOption({ label: 'Parlé' });
@@ -57,7 +58,7 @@ test('Sons : budget des lectures, refus sans perte et réouverture', async ({ pa
   await dialog.getByRole('button', { name: 'Enregistrer dans le niveau' }).click();
   await expect(dialog).toBeHidden();
   await page.setViewportSize({ width: 1366, height: 768 });
-  await left.getByRole('tab', { name: 'Bibliothèque' }).click();
+  await left.locator(hooks.sons.tab.bibliotheque).click();
   await left.getByRole('button', { name: 'Paire répétée', exact: true }).click();
   await expect(meter).toContainText('2/8 blocs · 32/32 lectures');
   await expect(count).toHaveValue('16');

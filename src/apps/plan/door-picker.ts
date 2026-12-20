@@ -1,16 +1,20 @@
 import { kitImage } from './kit-pictures';
-import { DOOR_LOOK_SPECS, DOOR_MOTION_LABELS, doorLooksFor, doorMotion, doorMotionsFor, OPENING_DEFAULTS, openingKindsFor, type DoorLook, type DoorMotion, type OpeningKind } from '../../content/floor-plan-data';
+import { DOOR_LOOK_SPECS, DOOR_MOTION_LABELS, doorLooksFor, doorMotion, doorMotionsFor, OPENING_DEFAULTS, openingKindsFor, ROBOT_HATCH_TINTS, type DoorLook, type DoorMotion, type OpeningKind } from '../../content/floor-plan-data';
 
 /** What the picker chooses: the kind of opening and, for a leaf or a shut low passage, its look. */
 export interface DoorPick {
   readonly kind: OpeningKind; readonly look?: DoorLook | undefined;
   /** Lot AC-1 (docs/93): how the leaf opens, among those of its look; `flip` the other way. */
   readonly motion?: DoorMotion | undefined; readonly flip?: boolean | undefined;
+  /** Lot AC-5: the colour of a robot flap or grille ('' for its own). */
+  readonly tint?: string | undefined;
 }
 
 /** Short names under the tiles (the full name is in the tooltip). */
 const KIND_NAMES: Record<OpeningKind, string> = { passage: 'Passage', door: 'Porte', sliding: 'Coulissante', arch: 'Arche', crawl: 'Passage bas' };
 const PLAIN = 'plain';
+/** Lot AC-5: a low passage left open (no flap) with a room behind. */
+const OPEN = 'open';
 
 /**
  * Pictogram of a kind of opening, or of the plain panel: the wall seen from the front, the opening
@@ -171,7 +175,11 @@ export function doorPicker(choose: (pick: DoorPick) => void, options: { readonly
   motions.className = 'door-picker-row';
   motions.setAttribute('role', 'group');
   motions.setAttribute('aria-label', 'Ouverture');
-  element.append(kinds, looks, motions);
+  const tints = document.createElement('div');
+  tints.className = 'door-picker-row door-picker-tints';
+  tints.setAttribute('role', 'group');
+  tints.setAttribute('aria-label', 'Couleur');
+  element.append(kinds, looks, motions, tints);
   let pick: DoorPick = { kind: 'passage' };
   let where: boolean | undefined;
 
@@ -195,20 +203,22 @@ export function doorPicker(choose: (pick: DoorPick) => void, options: { readonly
     // Looks: a leaf (a plain panel, or a kit model); a low passage only when shut (or not yet placed).
     const offered = doorLooksFor(pick.kind, where);
     const leaf = pick.kind === 'door' || pick.kind === 'sliding';
-    const values: (DoorLook | typeof PLAIN)[] = leaf ? [PLAIN, ...offered] : pick.kind === 'crawl' && where !== false ? offered : [];
-    const chosen = pick.look ?? (leaf ? PLAIN : 'flap');
+    // AC-5: with a room behind, a low passage is open, or shut by a robot flap or a grille that opens.
+    const crawl = pick.kind === 'crawl';
+    const values: (DoorLook | typeof PLAIN | typeof OPEN)[] = leaf ? [PLAIN, ...offered] : crawl && where === false ? [OPEN, ...offered] : crawl ? offered : [];
+    const chosen = pick.look ?? (leaf ? PLAIN : crawl && where === false ? OPEN : 'flap');
     looks.replaceChildren();
     looks.hidden = !values.length;
     for (const value of values) {
-      const spec = value === PLAIN ? undefined : DOOR_LOOK_SPECS[value];
-      const label = spec?.label ?? 'Panneau lisse';
+      const spec = value === PLAIN || value === OPEN ? undefined : DOOR_LOOK_SPECS[value];
+      const label = spec?.label ?? (value === OPEN ? 'Ouvert' : 'Panneau lisse');
       const note = spec?.nowhere && where === undefined ? ' (sur un mur extérieur seulement)' : '';
-      const button = tile(label, `Aspect : ${label}${note}`, value === PLAIN ? openingPicture(PLAIN) : kitImage(DOOR_LOOK_SPECS[value].model), captions);
+      const button = tile(label, `Aspect : ${label}${note}`, spec ? kitImage(spec.model) : openingPicture(value === OPEN ? 'crawl' : PLAIN), captions);
       button.dataset.doorLook = value;
       button.setAttribute('aria-pressed', String(value === chosen));
       button.onclick = () => {
         // A motion kept when the new look allows it (AC-1).
-        const look = value === PLAIN ? undefined : value;
+        const look = value === PLAIN || value === OPEN ? undefined : value;
         set({ kind: pick.kind, look, motion: pick.motion && doorMotionsFor(look).includes(pick.motion) ? pick.motion : undefined, flip: pick.flip }, where);
         choose(pick);
       };
@@ -216,7 +226,8 @@ export function doorPicker(choose: (pick: DoorPick) => void, options: { readonly
     }
     // AC-1: how the leaf opens, the look's own motions only (a barn door never rises), and the other way.
     motions.replaceChildren();
-    motions.hidden = !leaf || where === true;
+    const robotLeaf = crawl && (pick.look === 'flap' || pick.look === 'vent');
+    motions.hidden = !(leaf || robotLeaf) || where === true;
     if (!motions.hidden) {
       const current = doorMotion(pick, pick.look);
       for (const motion of doorMotionsFor(pick.look)) {
@@ -238,6 +249,26 @@ export function doorPicker(choose: (pick: DoorPick) => void, options: { readonly
         choose(pick);
       };
       motions.append(flip);
+    }
+    // AC-5 (question 747): the colour of a robot flap or grille, five colours and its own.
+    tints.replaceChildren();
+    tints.hidden = !robotLeaf;
+    if (robotLeaf) {
+      for (const [value, name] of [['', 'D’origine'] as const, ...ROBOT_HATCH_TINTS]) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.title = `Couleur : ${name}`;
+        button.setAttribute('aria-label', button.title);
+        button.dataset.doorTint = value;
+        button.className = 'door-picker-tint';
+        button.style.background = value || 'linear-gradient(135deg, #d8822e 50%, #b9c2c7 50%)';
+        button.setAttribute('aria-pressed', String((pick.tint ?? '') === value));
+        button.onclick = () => {
+          set({ ...pick, tint: value }, where);
+          choose(pick);
+        };
+        tints.append(button);
+      }
     }
   }
 

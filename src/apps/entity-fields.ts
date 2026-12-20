@@ -5,7 +5,8 @@ import { artworkIds, artworkNames, faces, finishDefaults, markingSymbols, surfac
 import { faceFrame, faceSurface, largestFace } from '../rendering/surfaces/geometry';
 import { type UvPlacement } from '../content/uv';
 import { openUvDialog } from './uv-dialog';
-import { kitColliders, kitColors, type KitAssetId } from '../content/asset-kit';
+import { kitColors, type KitAssetId } from '../content/asset-kit';
+import { kitCollidersFor } from '../content/kit-colliders';
 import { kitAssets } from '../content/kit-catalog';
 import { appearanceChoices, functionalDefault } from '../content/catalog-sections';
 import { pieceMount } from '../content/pieces';
@@ -447,7 +448,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
         if (choices.others.length) appearance.append(groupOf('Autres modèles compatibles', choices.others));
         appearance.value = appearance.dataset.loaded = next!.model!;
       }
-      const preset = next?.model && next.solid && !next.mechanism ? kitColliders(next.model, next.size) : undefined;
+      const preset = next?.model && next.solid && !next.mechanism ? kitCollidersFor(next.model, next.size) : undefined;
       if (collidersLabel && colliders) {
         collidersLabel.hidden = !preset;
         colliders.checked = Boolean(next?.colliders);
@@ -591,7 +592,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
         }
       }
       if (collidersLabel && colliders && !collidersLabel.hidden && next.model) {
-        const preset = kitColliders(next.model, next.size);
+        const preset = kitCollidersFor(next.model, next.size);
         if (colliders.checked && preset) next.colliders = preset;
         else delete next.colliders;
       }

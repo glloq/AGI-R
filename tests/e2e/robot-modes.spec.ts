@@ -2,6 +2,7 @@
 // vue robot imposée et bridée en tank compact (tête repliée), « Réglages niveau » du Lab.
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, openRobotSettings, openTestRoom } from './helpers';
+import { hooks } from './ui';
 
 test('jeu : trois modes en haut à gauche, M et clic, poutre basse, vue robot bridée en compact', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/modes'), { start: 'sandbox' });
@@ -96,7 +97,7 @@ test('le tank compact existe partout (réponse 343) ; les réglages du robot (in
   // A level that sets no mode: the tall tank, and the compact one beside it.
   await expect(page.locator('[data-mode-selector]')).toBeVisible();
   await expect(canvas).toHaveAttribute('data-robot-modes', 'compact tall:active');
-  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.locator(hooks.editer).click();
   const dialog = await openRobotSettings(page);
   await expect(dialog.locator('[data-robot-mode-icon="tall"]')).toHaveAttribute('data-state', 'active');
   await expect(dialog.locator('[data-robot-mode-icon="compact"]')).toHaveAttribute('data-state', 'available');
@@ -115,7 +116,7 @@ test('le tank compact existe partout (réponse 343) ; les réglages du robot (in
   await dialog.locator('[data-robot-auto-fold]').uncheck();
   await expect(dialog.locator('[data-robot-auto-fold]')).not.toBeChecked();
   await dialog.locator('[data-robot-auto-fold]').check();
-  await page.getByRole('button', { name: 'Tester', exact: true }).click();
+  await page.locator(hooks.tester).click();
   await expect(dialog).toBeHidden();
   await expect(canvas).toHaveAttribute('data-robot-modes', 'compact tall:active humanoid');
   await expect(page.locator('[data-mode-selector]')).toBeVisible();

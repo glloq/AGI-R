@@ -2,6 +2,7 @@
 // « Conduits » de l'onglet Outils. Même donnée que le plan 2D : un conduit tracé ici y apparaît.
 import { expect, test, type Locator } from '@playwright/test';
 import { fixtureRoom, openTestRoom, openTool } from './helpers';
+import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -20,7 +21,7 @@ test('Conduits : tracé dans la vue à angle droit, point glissé, monté au cla
   await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'ducts');
   const side = left.locator('[data-duct-side]');
   await expect(side).toBeVisible();
@@ -75,8 +76,8 @@ test('Conduits : tracé dans la vue à angle droit, point glissé, monté au cla
   await expect(left.locator('[data-tools-open]')).toBeHidden();
   await expect(view).not.toHaveAttribute('data-duct-points', /./);
   // The same ducts in the plan 2D.
-  await page.getByRole('button', { name: 'Plan', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Plan d’étage' }).locator('canvas[data-plan-canvas]')).toHaveAttribute('data-plan-ducts', '2');
+  await page.locator(hooks.open.plan).click();
+  await expect(page.locator(hooks.dialog.plan).locator('canvas[data-plan-canvas]')).toHaveAttribute('data-plan-ducts', '2');
 });
 
 test('Conduits : types cul-de-sac et trappe, bouts réglés, plan 2D masqué puis « Éditer en 3D » (CD-2)', async ({ page }) => {
@@ -84,7 +85,7 @@ test('Conduits : types cul-de-sac et trappe, bouts réglés, plan 2D masqué pui
   await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'ducts');
   const side = left.locator('[data-duct-side]');
   // Lot CONDUITS-3: a plain duct laid, then its ends set where they are, no kind chosen before.
@@ -112,8 +113,8 @@ test('Conduits : types cul-de-sac et trappe, bouts réglés, plan 2D masqué pui
   await expect(view).toHaveAttribute('data-duct-ends', 'hatch,cap');
 
   // The plan 2D with its ducts hidden, then the duct asked for: shown again, chosen.
-  await page.getByRole('button', { name: 'Plan', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
+  await page.locator(hooks.open.plan).click();
+  const dialog = page.locator(hooks.dialog.plan);
   const plan = dialog.locator('canvas[data-plan-canvas]');
   await dialog.locator('[data-plan-layers] [data-layer="ducts"]').click();
   await expect(plan).toHaveAttribute('data-plan-ducts-shown', 'false');
@@ -152,7 +153,7 @@ test('Conduits : téléportation au point cliqué d’un autre conduit, trou au 
   await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'ducts');
   const side = left.locator('[data-duct-side]');
 
@@ -191,7 +192,7 @@ test('Conduits : le conduit entier glissé par sa poignée centrale, habillage e
   await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'ducts');
   const side = left.locator('[data-duct-side]');
   await side.locator('[data-duct-item="conduit-1"]').click();
@@ -231,7 +232,7 @@ test('Conduits : grille dans le toit et ventilateur réglés dans la vue 3D, plu
   await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
   const left = page.locator('[data-panel="left"]');
-  await left.getByRole('tab', { name: 'Outils' }).click();
+  await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'ducts');
   const side = left.locator('[data-duct-side]');
   // A straight duct in the middle of the south room (x −3..3, z −4..0), clear of its walls.
@@ -255,8 +256,8 @@ test('Conduits : grille dans le toit et ventilateur réglés dans la vue 3D, plu
   await side.locator('[data-duct-grate]').first().uncheck();
   await expect(view).toHaveAttribute('data-duct-grates', /^0:[\d.]+$/);
   // The plan 2D shows the duct; a click on it only offers the 3D view.
-  await page.getByRole('button', { name: 'Plan', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
+  await page.locator(hooks.open.plan).click();
+  const dialog = page.locator(hooks.dialog.plan);
   await expect(dialog.locator('[data-plan-mode="duct"]')).toHaveCount(0);
   await expect(dialog.locator('canvas[data-plan-canvas]')).toHaveAttribute('data-plan-ducts', /[1-9]/);
   await dialog.locator('[data-plan-close]').click();

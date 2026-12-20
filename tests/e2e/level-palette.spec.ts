@@ -3,6 +3,7 @@
 // remplace les couleurs les plus utilisées.
 import { expect, test } from '@playwright/test';
 import { automationWithoutGraph, fixtureRoom, openTestRoom, selectEntity, showMeshControl } from './helpers';
+import { hooks } from './ui';
 
 // « Orchestrer » opens here on « Réactions » or « Câblage » as these tests expect (it opens on « Graphe » otherwise).
 test.beforeEach(({ page }) => automationWithoutGraph(page));
@@ -11,7 +12,7 @@ test('Construire : la palette du niveau sous la couleur ; un clic colore l’obj
   await page.setViewportSize({ width: 1920, height: 1080 });
   await openTestRoom(page, fixtureRoom('salles/materials'), { start: 'sandbox' });
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('group', { name: 'Fichier de la salle' }).getByRole('button', { name: 'Éditer' }).click();
+  await page.locator(hooks.editer).click();
   const panel = page.locator('[data-sandbox-editor]');
   await selectEntity(page, 'materials-1-crate');
   // The first palette row shown (body colour, or the material's tint), and its field.
@@ -30,7 +31,7 @@ test('Construire : la palette du niveau sous la couleur ; un clic colore l’obj
   await expect(field).toHaveValue(before);
 
   // Fixed in Meshs: two colours only; Construire shows them.
-  const atelier = page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Meshs' });
+  const atelier = page.locator(hooks.atelier.meshs);
   await atelier.click();
   await page.locator('[data-mesh-mode="paint"]').click();
   const bar = page.locator('[data-mesh-tools]');
@@ -55,10 +56,10 @@ test('palette fixée tenue : « hors palette » sous la couleur, « Vérificatio
   await page.setViewportSize({ width: 1920, height: 1080 });
   await openTestRoom(page, fixtureRoom('salles/materials'), { start: 'sandbox' });
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('group', { name: 'Fichier de la salle' }).getByRole('button', { name: 'Éditer' }).click();
+  await page.locator(hooks.editer).click();
   const panel = page.locator('[data-sandbox-editor]');
   // Fixed in Meshs: the level colours as they are, plus #123456.
-  const atelier = page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Meshs' });
+  const atelier = page.locator(hooks.atelier.meshs);
   await atelier.click();
   await page.locator('[data-mesh-mode="paint"]').click();
   const bar = page.locator('[data-mesh-tools]');
@@ -85,9 +86,9 @@ test('palette fixée tenue : « hors palette » sous la couleur, « Vérificatio
   await expect(row.locator('.level-palette-off')).toBeVisible();
 
   // « Vérification »: the crate is listed; « Tout ramener à la palette » in one step.
-  await page.getByRole('button', { name: 'Réglages du niveau', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: /^Réglages du niveau/ });
-  await dialog.getByRole('tab', { name: /^Vérification/ }).click();
+  await page.locator(hooks.open.reglagesNiveau).click();
+  const dialog = page.locator(hooks.dialog.reglagesNiveau);
+  await dialog.locator(hooks.levelTab.verification).click();
   const issue = dialog.locator('.level-issues li', { hasText: /#ff00ff.* hors de la palette fixée/ });
   await expect(issue).toHaveCount(1);
   await issue.locator('[data-level-fix="palette"]').click();
@@ -140,7 +141,7 @@ test('Réagir : « Changer la couleur » d’un objet propose la palette du nive
   await openTestRoom(page, fixtureRoom('salles/mouvements'), { start: 'sandbox' });
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.locator('[data-edit-mode]').click();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Orchestrer' }).click();
+  await page.locator(hooks.atelier.orchestrer).click();
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
   const card = page.locator('[data-rx-card]');
   await page.locator('[data-rx-reaction="open-gate"]').click();
@@ -167,11 +168,11 @@ test('Plan d’étage : la palette du niveau sous la couleur du sol (modal « R�
   await page.setViewportSize({ width: 1440, height: 900 });
   await openTestRoom(page, fixtureRoom('salles/lampe'));
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('button', { name: 'Éditer' }).click();
-  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  await page.locator(hooks.editer).click();
+  await page.locator(hooks.open.plan).click();
   // Note 20: the plan of an open level is looked at only; « Nouveau niveau depuis ce plan » edits it.
   await page.locator('[data-plan-fork]').click();
-  const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
+  const dialog = page.locator(hooks.dialog.plan);
   const plan = dialog.locator('canvas[data-plan-canvas]');
   await expect(plan).toHaveAttribute('data-plan-rooms', '1');
   // The hand, a click in the room: its bar, « Régler… » of the floor (MS-1, docs/78) with its colour.
@@ -193,7 +194,7 @@ test('Plan d’étage : la palette du niveau sous la couleur du sol (modal « R�
   await dialog.locator('[data-plan-create]').click();
   await expect(dialog).toBeHidden();
   // Opened again: the room keeps it.
-  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  await page.locator(hooks.open.plan).click();
   // Note 20: the plan of an open level is looked at only; « Nouveau niveau depuis ce plan » edits it.
   await page.locator('[data-plan-fork]').click();
   await dialog.locator('[data-plan-mode="hand"]').click();

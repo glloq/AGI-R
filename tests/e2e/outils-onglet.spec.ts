@@ -3,6 +3,7 @@
 // the author last chose; the 4 families stay on the left, a family shows its tools on top, a tool
 // opens its panel below, and a family chosen again opens its tool last used.
 import { expect, test } from '@playwright/test';
+import { hooks } from './ui';
 
 test.use({ storageState: { cookies: [], origins: [{ origin: 'http://127.0.0.1:4173', localStorage: [{ name: 'agi-r-adaptive-resolution', value: 'off' }, { name: 'agi-r-lab-robot-boot', value: 'off' }] }] } });
 
@@ -11,7 +12,7 @@ test('onglet Outils : ouvert au premier lancement, puis le dernier choisi ; fami
   const left = page.locator('[data-panel="left"]');
   const tabs = left.getByRole('tab');
   await expect(tabs.filter({ visible: true })).toHaveText(['Outils', 'Catalogue', 'Arborescence']);
-  const tools = left.getByRole('tab', { name: 'Outils' });
+  const tools = left.locator(hooks.leftTab.outils);
   await expect(tools).toHaveAttribute('aria-selected', 'true', { timeout: 30_000 });
   const home = left.locator('[data-tools-home]');
   await expect(home).toBeVisible();
@@ -32,8 +33,8 @@ test('onglet Outils : ouvert au premier lancement, puis le dernier choisi ; fami
   await expect(left.locator('[data-route-family]')).toHaveText('Haut-parleurs');
   await expect(left.locator('[data-route-side]')).toBeVisible();
   // The author's last tab comes back with the page.
-  await left.getByRole('tab', { name: 'Catalogue' }).click();
+  await left.locator(hooks.leftTab.catalogue).click();
   await page.reload();
-  await expect(left.getByRole('tab', { name: 'Catalogue' })).toHaveAttribute('aria-selected', 'true', { timeout: 30_000 });
+  await expect(left.locator(hooks.leftTab.catalogue)).toHaveAttribute('aria-selected', 'true', { timeout: 30_000 });
   await expect(left.locator('[data-left-tools]')).toBeHidden();
 });

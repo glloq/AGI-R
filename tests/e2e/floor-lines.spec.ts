@@ -2,6 +2,7 @@
 // une salle qui s'ouvre quand même si leur module ne se télécharge pas.
 import { expect, test, type Page } from '@playwright/test';
 import { faceTowards, fixtureRoom, goTo, openTestRoom, untilPlayable } from './helpers';
+import { hooks } from './ui';
 
 /** Opens the qualification scene and returns its view once a frame is drawn. */
 async function open(page: Page) {
@@ -34,7 +35,7 @@ test('lignes au sol : toutes les lignes en un appel de dessin, la salle tient sa
   await context.close();
 
   // Edit view: the lines are drawn too (every entity is its own object there).
-  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.locator(hooks.editer).click();
   await expect(view).toHaveAttribute('data-floor-lines', '183');
 });
 

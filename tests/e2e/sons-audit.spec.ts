@@ -1,16 +1,17 @@
 import { expect, test, type Locator } from '@playwright/test';
+import { hooks } from './ui';
 
 test('Atelier à 430 px : clavier, modèle, transport et brouillon', async ({ page }) => {
   await page.setViewportSize({ width: 430, height: 820 });
   await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
   const left = page.locator('[data-panel="left"] .sound-left');
-  await expect(page.getByRole('region', { name: 'Sons' })).toBeVisible({ timeout: 25_000 });
-  const create = left.getByRole('tab', { name: 'Création' });
+  await expect(page.locator(hooks.sons.dock)).toBeVisible({ timeout: 25_000 });
+  const create = left.locator(hooks.sons.tab.creation);
   if (!await create.isVisible()) await page.getByRole('button', { name: 'Sources et bibliothèque' }).press('Enter');
   await create.press('Enter');
   const open = left.locator('[data-new-composite]');
   await open.press('Enter');
-  const dialog = page.getByRole('dialog', { name: 'Atelier ZzFX' });
+  const dialog = page.locator(hooks.sons.zzfx);
   const family = dialog.getByLabel('Famille de sons');
   const tabTo = async (target: Locator, reverse = false) => {
     await expect(target).toBeVisible();

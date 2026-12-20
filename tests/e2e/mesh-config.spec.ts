@@ -2,12 +2,13 @@
 // annulation, sélection d'une salle entière et vue des collisions.
 import { expect, test, type Page } from '@playwright/test';
 import { fixtureRoom, openTestRoom, selectEntity } from './helpers';
+import { hooks } from './ui';
 
 async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Exporter', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Exporter la scène' });
-  await dialog.getByRole('button', { name: 'Exporter le niveau' }).click();
+  await page.locator(hooks.open.exporter).click();
+  const dialog = page.locator(hooks.dialog.exporter);
+  await dialog.locator(hooks.exportNiveau).click();
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   const { readFileSync } = await import('node:fs');
   return JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
@@ -17,8 +18,8 @@ test('Config Mesh : type dans l’arborescence, réglages par type, annulation, 
   await openTestRoom(page, fixtureRoom('salles/config-mesh'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('button', { name: 'Éditer' }).click();
-  await page.getByRole('tab', { name: 'Arborescence' }).click();
+  await page.locator(hooks.editer).click();
+  await page.locator(hooks.leftTab.arborescence).click();
   const tree = page.getByRole('tree', { name: 'Arborescence de la salle' });
 
   // « Niveau » is the root (lot C5): its plan and settings, then the robot, the global light and

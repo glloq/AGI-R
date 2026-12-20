@@ -4,13 +4,14 @@
 // palette.
 import { expect, test, type Page } from '@playwright/test';
 import { showMeshControl } from './helpers';
+import { hooks } from './ui';
 
 async function openMeshs(page: Page) {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto('./?page=sandbox');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('group', { name: 'Fichier de la salle' }).getByRole('button', { name: 'Éditer' }).click();
-  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Meshs' }).click();
+  await page.locator(hooks.editer).click();
+  await page.locator(hooks.atelier.meshs).click();
   await expect(page.locator('[data-mesh-dock]')).toBeVisible();
 }
 
@@ -232,7 +233,7 @@ test('Meshs : palette fixée du niveau (v52) — fixer, ajouter, retirer, gardé
   await expect(level.locator('[data-mesh-paint-swatch]')).toHaveCount(computed + 1);
 
   // Kept with the room: closed and opened again, the palette is still the fixed one.
-  const atelier = page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Meshs' });
+  const atelier = page.locator(hooks.atelier.meshs);
   await atelier.click();
   await expect(page.locator('[data-mesh-dock]')).toBeHidden();
   await atelier.click();

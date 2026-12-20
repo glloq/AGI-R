@@ -12,6 +12,7 @@ const migrationOrder = readFileSync('src/content/schema-version.ts', 'utf8');
 export const ROOM_SCHEMA_VERSION = Number(/SCHEMA_BASE_VERSION = (\d+)/.exec(migrationOrder)![1])
   + (/MIGRATION_ORDER[^=]*= \[([^\]]*)\]/.exec(migrationOrder)![1]!.match(/['"][^'"]+['"]/g) ?? []).length;
 import { resolveLabScene } from '../../src/content/lab-catalog';
+import { hooks } from './ui';
 
 export const east = -Math.PI / 2;
 export const west = Math.PI / 2;
@@ -272,9 +273,9 @@ export async function faceTowards(page: Page, x: number, z: number, prompt?: str
 }
 
 /** Opens the « Réglages » dialog of a page (« Réglages du Lab » in AGI-R Studio, HJ-2), runs `change`, then closes it. */
-export async function settings(page: Page, change: (dialog: ReturnType<Page['getByRole']>) => Promise<unknown>) {
-  await page.getByRole('button', { name: /^Réglages( du Lab)?$/ }).click();
-  const dialog = page.getByRole('dialog', { name: /^Réglages( du Lab)?$/ });
+export async function settings(page: Page, change: (dialog: Locator) => Promise<unknown>) {
+  await page.locator(hooks.open.reglagesLab).click();
+  const dialog = page.locator(hooks.dialog.reglagesLab);
   await change(dialog);
   await dialog.getByRole('button', { name: 'Fermer' }).click();
 }
@@ -285,9 +286,9 @@ export async function setProfile(page: Page, profile: 'eco' | 'normal' | 'fluid'
 
 /** Opens a file dialog of the header (« Charger », « Exporter » or « Ressources »: imported textures and models). */
 export async function openFiles(page: Page, name: 'Charger' | 'Exporter' | 'Ressources') {
-  const dialog = page.getByRole('dialog', { name: name === 'Charger' ? 'Charger une scène' : name === 'Exporter' ? 'Exporter la scène' : 'Ressources' });
+  const dialog = page.locator(name === 'Charger' ? hooks.dialog.charger : name === 'Exporter' ? hooks.dialog.exporter : 'dialog[data-assets]');
   // « Ressources » opens from the top of the catalogue (edit mode), the others from the header.
-  const opener = name === 'Ressources' ? page.getByRole('button', { name: 'Textures et modèles importés…' }) : page.getByRole('button', { name, exact: true });
+  const opener = name === 'Ressources' ? page.getByRole('button', { name: 'Textures et modèles importés…' }) : page.locator(name === 'Charger' ? hooks.open.charger : hooks.open.exporter);
   if (!await dialog.isVisible()) await opener.click();
   return dialog;
 }
@@ -301,8 +302,8 @@ export async function selectStation(page: Page, key: string) {
 
 /** « Charger » (header): picks a scene, and a station of it, then closes the dialog. */
 export async function chooseScene(page: Page, scene: string, station?: string) {
-  const dialog = page.getByRole('dialog', { name: 'Charger une scène' });
-  if (!await dialog.isVisible()) await page.getByRole('button', { name: 'Charger', exact: true }).click();
+  const dialog = page.locator(hooks.dialog.charger);
+  if (!await dialog.isVisible()) await page.locator(hooks.open.charger).click();
   // « Charger » condensed (lot OUTILS-2): a click on the level's name opens it and closes the window.
   if (!station) {
     await dialog.locator(`[data-load-level="${scene}"]`).click();
@@ -532,8 +533,8 @@ export async function openTestRoom(page: Page, room: { readonly title: string } 
   await until(() => page.evaluate(() => (document.querySelector('[data-edit-status]')?.textContent ?? '').includes('ouverte en édition')));
   if (await dialog.isVisible()) await dialog.getByRole('button', { name: 'Fermer' }).click();
   if (atelier) {
-    const name = { construire: 'Construire', animer: 'Animer', automatiser: 'Orchestrer', terminaux: 'ZIA', meshs: 'Meshs', sons: 'Sons' }[atelier];
-    const button = page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name });
+    const key = ({ construire: 'construire', animer: 'animer', automatiser: 'orchestrer', terminaux: 'zia', meshs: 'meshs', sons: 'sons' } as const)[atelier];
+    const button = page.locator(hooks.atelier[key]);
     // The bar is rebuilt with the loaded room: click again until the atelier is the pressed one.
     await expect(async () => {
       if (await button.getAttribute('aria-pressed') !== 'true') await button.click();
