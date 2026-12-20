@@ -2,6 +2,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { ROOM_SCHEMA_VERSION, approachPrompt, editorTool, fixtureRoom, frameSelection, openFiles, openTestRoom, selectEntity, switchMode } from './helpers';
+import { hooks } from './ui';
 
 /**
  * Screenshots of the interface: attached to the test, and written to AGI_R_ANIM_SHOTS when it is
@@ -40,7 +41,7 @@ const exportRoom = async (page: Page) => {
   const stream = await (await pending).createReadStream();
   const chunks: Buffer[] = [];
   for await (const chunk of stream) chunks.push(chunk as Buffer);
-  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await dialog.locator(hooks.fermer).click();
   return Buffer.concat(chunks).toString('utf8');
 };
 
@@ -210,7 +211,7 @@ test.describe('atelier d’animation', () => {
     expect(JSON.parse(await exportRoom(page))).toEqual(room);
 
     // 19. The real level (a loaded room opens in the editor: « Tester » plays it): R-01 presses the switch, the animation plays.
-    if (await load.isVisible()) await load.getByRole('button', { name: 'Fermer' }).click();
+    if (await load.isVisible()) await load.locator(hooks.fermer).click();
     if (await page.locator('[data-edit-mode]').getAttribute('aria-pressed') === 'true') await switchMode(page);
     await expect(page.locator('.studio-shell')).toHaveAttribute('data-mode', 'play');
     await again.focus();

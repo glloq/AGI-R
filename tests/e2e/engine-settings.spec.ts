@@ -9,7 +9,7 @@ async function downloadRoom(page: Page) {
   await page.locator(hooks.open.exporter).click();
   const dialog = page.locator(hooks.dialog.exporter);
   await dialog.locator(hooks.exportNiveau).click();
-  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await dialog.locator(hooks.fermer).click();
   const { readFileSync } = await import('node:fs');
   return JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
 }
@@ -65,7 +65,7 @@ test('Lab : « Moteur & performances » règle le filtrage des ombres sans compi
   await expect(dialog.locator('[data-engine-table="lights"]')).toBeVisible();
   await expect(dialog.locator('[data-engine-table="live"]')).toContainText('rapide (1 lecture)');
   await expect(dialog.locator('[data-engine-summary]')).toHaveAttribute('data-engine-summary', 'ok');
-  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await dialog.locator(hooks.fermer).click();
   await page.waitForTimeout(400);
   const fast = await canvas.screenshot();
 
@@ -90,7 +90,7 @@ test('Lab : « Moteur & performances » règle le filtrage des ombres sans compi
   await expect(dialog.getByRole('tab', { name: /^Vérification \(\d+\)$/ })).toBeVisible();
   await page.waitForTimeout(400);
   expect(await page.evaluate(() => (window as unknown as { __programs: { programs: number } }).__programs.programs)).toBe(programs);
-  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await dialog.locator(hooks.fermer).click();
   await page.waitForTimeout(400);
   const soft = await canvas.screenshot();
   // The room itself does not change (the shadows of this view are compared in the clue test below).
@@ -102,7 +102,7 @@ test('Lab : « Moteur & performances » règle le filtrage des ombres sans compi
   await page.locator(hooks.open.reglagesNiveau).click();
   await dialog.locator('[data-engine-setting="softShadows"]').selectOption('auto');
   await expect(canvas).toHaveAttribute('data-shadow-filter', 'fast');
-  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await dialog.locator(hooks.fermer).click();
   await page.waitForTimeout(400);
   expect(await difference(page, fast, await canvas.screenshot(), 8)).toBeLessThan(0.002);
   const room = await downloadRoom(page);
@@ -128,7 +128,7 @@ test('Lab : l’ombre de la lampe du robot suit la politique du niveau dans tous
   await expect(canvas).toHaveAttribute('data-shadow-lights', '0,0,0');
   await dialog.locator('[data-engine-setting="adaptiveResolution"]').selectOption('off');
   await expect(dialog.locator('[data-engine-alerts]')).toContainText('Résolution adaptative désactivée');
-  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await dialog.locator(hooks.fermer).click();
   expect((await downloadRoom(page)).settings).toEqual({ engine: { lampShadow: 'off', adaptiveResolution: 'off' } });
 });
 
@@ -147,7 +147,7 @@ test('Lab : l’ombre d’indice garde sa forme avec une lecture comme avec cinq
   await dialog.locator(hooks.levelTab.ambiance).click();
   await dialog.locator('select', { has: page.locator('option[value="lit"]') }).selectOption('lit');
   await expect(canvas).toHaveAttribute('data-edit-light', 'lit');
-  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await dialog.locator(hooks.fermer).click();
   await page.waitForTimeout(600);
   const fast = await canvas.screenshot();
   await page.locator(hooks.open.reglagesNiveau).click();
@@ -155,7 +155,7 @@ test('Lab : l’ombre d’indice garde sa forme avec une lecture comme avec cinq
   await expect(dialog.getByText('Cette salle a un spot d’indice')).toBeVisible();
   await dialog.locator('[data-engine-setting="softShadows"]').selectOption('required');
   await expect(canvas).toHaveAttribute('data-shadow-filter', 'soft');
-  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await dialog.locator(hooks.fermer).click();
   await page.waitForTimeout(600);
   const soft = await canvas.screenshot();
   // Only the edge of the shadows differs: the clue's outline stays where it was. The filter did

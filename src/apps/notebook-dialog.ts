@@ -16,7 +16,7 @@ export function mountNotebookDialog(host: HTMLElement, canvas: HTMLCanvasElement
     <h2>Carnet du robot</h2>
     <p class="hint" data-notebook-empty>Rien de noté pour l’instant. Le carnet garde les questions des terminaux, les indices dépliés, les disquettes lues et le texte des indices photographiés (vue robot, E).</p>
     <div data-notebook-list></div>
-    <form method="dialog"><button>Fermer</button></form>`;
+    <form method="dialog"><button data-close>Fermer</button></form>`;
   const list = dialog.querySelector<HTMLElement>('[data-notebook-list]')!;
   const empty = dialog.querySelector<HTMLElement>('[data-notebook-empty]')!;
 

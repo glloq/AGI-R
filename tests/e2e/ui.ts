@@ -48,6 +48,12 @@ export const hooks = {
     reglagesLab: 'dialog[data-settings]',
     aide: 'dialog[data-help]',
   },
+  /**
+   * « Fermer » of a window (`data-close`; the plan 2D has only its corner button), the visible one:
+   * scope it to the window (`dialog.locator(hooks.fermer)`). The red cross that the Lab adds to
+   * the corner of its windows is `[data-modal-cross]`.
+   */
+  fermer: ':is([data-close], [data-plan-close]):visible',
   /** Buttons of the « Exporter » window. */
   exportNiveau: '[data-room-export]',
   exportJeu: '[data-room-game-export]',

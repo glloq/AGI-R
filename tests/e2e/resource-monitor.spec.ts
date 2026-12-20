@@ -145,7 +145,7 @@ test('moniteur de ressources : « Ouvrir » sélectionne l’élément, l’expo
   await exporting.locator('[data-room-game-export]').click();
   expect((await pending).suggestedFilename()).toMatch(/-jeu\.json$/);
   // Closing resets the confirmation.
-  await exporting.getByRole('button', { name: 'Fermer' }).click();
+  await exporting.locator(hooks.fermer).click();
   await page.locator(hooks.open.exporter).click();
   await expect(exporting.locator('[data-room-game-export]')).toHaveText('Exporter pour le jeu');
 });

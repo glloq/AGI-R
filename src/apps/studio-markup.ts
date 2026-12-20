@@ -24,7 +24,7 @@ export const catalogMarkup = `
 
 export const lightingPanelMarkup = `
       <dialog class="studio-floating" data-lighting aria-label="Sources lumineuses">
-        <header><h2>Sources lumineuses</h2><button type="button" data-lighting-close aria-label="Fermer les sources lumineuses">Fermer</button></header>
+        <header><h2>Sources lumineuses</h2><button type="button" data-lighting-close data-close aria-label="Fermer les sources lumineuses">Fermer</button></header>
         <div data-lighting-body></div>
       </dialog>`;
 

@@ -8,7 +8,7 @@ async function downloadRoom(page: Page) {
   await page.locator(hooks.open.exporter).click();
   const dialog = page.locator(hooks.dialog.exporter);
   await dialog.locator(hooks.exportNiveau).click();
-  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await dialog.locator(hooks.fermer).click();
   const { readFileSync } = await import('node:fs');
   return JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
 }
@@ -62,7 +62,7 @@ test('Studio : Ghost Protocol se règle dans « Réglages niveau » et les ancie
   // Decoys kept while the level is off: the check tab says they are dormant.
   await dialog.locator(hooks.levelTab.verification).click();
   await expect(dialog.locator('.level-issues')).toContainText('Anciens codes en sommeil');
-  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await dialog.locator(hooks.fermer).click();
   const room = await downloadRoom(page);
   expect(room.settings.ghostProtocol.enabled).toBe(false);
   expect(room.entities.find((entity: { id: string }) => entity.id === 'terminal').mechanism.ghost.answers).toEqual(['R01-B2-ALPHA', 'RELAIS-7741']);

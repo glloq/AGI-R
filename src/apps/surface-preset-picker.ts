@@ -162,6 +162,7 @@ export function openSurfaceFinish(use: SurfaceUse, start: PlanFinish, change: (n
     openSurfaceFinish(use, finish, change, room);
   };
   const done = el('button', { type: 'button', className: 'primary' }, 'Fermer');
+  done.dataset.close = '';
   done.dataset.finishClose = '';
   done.onclick = () => close();
   dialog.append(

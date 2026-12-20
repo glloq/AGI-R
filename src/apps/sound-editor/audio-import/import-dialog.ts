@@ -89,7 +89,9 @@ export async function openSoundImport(host: ImportHost, file: File) {
     original = await decodeOriginal(bytes);
   } catch (error) {
     status.textContent = error instanceof Error ? error.message : 'Fichier illisible.';
-    dialog.querySelector('form')!.append(button('Fermer', () => dialog.close()));
+    const close = button('Fermer', () => dialog.close());
+    close.dataset.close = '';
+    dialog.querySelector('form')!.append(close);
     return;
   }
   const room = host.room();

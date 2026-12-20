@@ -227,13 +227,13 @@ export function layout(host: HTMLElement, title: string, mode: string, controls 
       <dialog class="studio-modal" data-help aria-label="Aide">
         <h2>Aide</h2>
         ${controlsHelp}
-        <form method="dialog"><button>Fermer</button></form>
+        <form method="dialog"><button data-close>Fermer</button></form>
       </dialog>
       <dialog class="studio-modal" data-settings aria-label="Réglages">
         <h2>Réglages</h2>
         ${profileField}
         ${preferenceFields}
-        <form method="dialog"><button>Fermer</button></form>
+        <form method="dialog"><button data-close>Fermer</button></form>
       </dialog>
       <div class="stage">
         <span class="robot-aim" aria-hidden="true">+</span>

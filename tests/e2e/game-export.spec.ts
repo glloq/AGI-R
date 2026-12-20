@@ -20,7 +20,7 @@ test('carte Complexe exportée pour le jeu : fichier réduit, rouvert puis joué
   const pending = page.waitForEvent('download');
   await exporting.locator(hooks.exportJeu).click();
   const download = await pending;
-  await exporting.getByRole('button', { name: 'Fermer' }).click();
+  await exporting.locator(hooks.fermer).click();
   expect(download.suggestedFilename()).toBe('carte-complexe-jeu.json');
   const text = readFileSync((await download.path())!, 'utf8');
   const level = JSON.parse(text);

@@ -94,7 +94,7 @@ test('palette fixée tenue : « hors palette » sous la couleur, « Vérificatio
   await issue.locator('[data-level-fix="palette"]').click();
   await expect(page.locator('[data-edit-message]')).toContainText(/couleur\(s\) ramenée\(s\) à la palette du niveau/);
   await expect(dialog.locator('.level-issues li', { hasText: '#ff00ff' })).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await dialog.locator(hooks.fermer).click();
   await selectEntity(page, 'materials-1-crate');
   const snapped = await panel.locator('[data-level-palette]:visible').first().locator('xpath=preceding-sibling::input[@type="color"][1]').inputValue();
   expect(snapped).not.toBe('#ff00ff');

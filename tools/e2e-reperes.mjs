@@ -43,6 +43,12 @@ for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.spec.ts'))) {
     const soundTabs = { Sources: 'sources', 'Bibliothèque': 'bibliotheque', 'Création': 'creation', 'Matières': 'matieres' };
     r(/(\bstudio|\bleft|\blibrary|\bcatalogue|\.sound-left'\))\.getByRole\('tab', \{ name: '(Sources|Bibliothèque|Création|Matières)'(?:, exact: true)? \}\)/g, (_, v, a) => `${v}.locator(hooks.sons.tab.${soundTabs[a]})`);
   }
+  // TESTS-5c: « Fermer » of a window, scoped to it (not on the page: several windows have one).
+  // Only on a window whose « Fermer » carries `data-close` (hooks.dialog.*, openFiles), the variable
+  // being bound to that window in the same file.
+  const windows = new Set([...s.matchAll(/const ([a-zA-Z]+) = (?:page\.locator\(hooks\.dialog\.[a-zA-Z]+\)|await openFiles\(page, '(?:Charger|Exporter|Ressources)'\));/g)].map(m => m[1]));
+  const bound = [...s.matchAll(/const ([a-zA-Z]+) = /g)].map(m => m[1]);
+  r(/\b([a-zA-Z]+)\.getByRole\('button', \{ name: 'Fermer'(?:, exact: true)? \}\)/g, (all, v) => windows.has(v) && bound.filter(b => b === v).length === [...s.matchAll(new RegExp(`const ${v} = (?:page\\.locator\\(hooks\\.dialog|await openFiles)`, 'g'))].length ? `${v}.locator(hooks.fermer)` : all);
   if (s !== before) {
     if (!/from '\.\/ui'/.test(s)) {
       const lines = s.split('\n'); let last = -1;

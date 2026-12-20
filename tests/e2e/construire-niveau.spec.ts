@@ -31,7 +31,7 @@ test('arborescence : « Niveau » ouvre le plan 2D, un onglet des réglages et c
   await dialog.getByRole('button', { name: 'Agrandir les réglages' }).click();
   await expect(dialog).not.toHaveClass(/level-docked/);
   await expect(dialog.locator(hooks.levelTab.objectifs)).toHaveAttribute('aria-selected', 'true');
-  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await dialog.locator(hooks.fermer).click();
   await expect(page.locator('[data-panel="right"]')).not.toHaveAttribute('data-level-docked', '');
   // No « Robot » tab any more (greg 2026-12-11): the robot's row opens its settings in the inspector.
   await expect(tree.locator('[data-tree-item="level:tab:robot"]')).toHaveCount(0);

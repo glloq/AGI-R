@@ -51,7 +51,8 @@ sur un fichier de test, prendre la version de main puis lancer l'outil.
 | --- | --- | --- |
 | TESTS-5a | Haut du Lab : ateliers, Éditer/Tester, Charger/Exporter/Nouvelle scène/Plan/Réglages, leurs fenêtres, onglets du volet gauche. 633 lignes dans 119 fichiers (codemod), helpers, libelles.spec.ts, garde-fou. | fait (PR 320) |
 | TESTS-5b | Sons (région, onglets du volet gauche avec `data-sound-tab`, fenêtre « Atelier ZzFX »), onglets de « Réglages du niveau » (`data-level-tab`), « Arborescence ». 139 lignes dans 25 fichiers. Outil `tools/e2e-reperes.mjs`. | fait |
-| TESTS-5c | « Fermer » des fenêtres (90), inspecteur, onglets de Meshs. | à faire |
+| TESTS-5c | « Fermer » des fenêtres : `data-close` sur les boutons « Fermer » du Lab (hors Orchestrer et mini-jeux, travaillés ailleurs), `hooks.fermer` visé dans la fenêtre ; 64 lignes, seulement sur les fenêtres de `hooks.dialog.*` (l'outil vérifie que la variable vise bien l'une d'elles). | fait |
+| TESTS-5e | Inspecteur, onglets de Meshs, fenêtres d'Orchestrer et des mini-jeux quand leurs fils auront fusionné. | à faire |
 | TESTS-5d | `getByLabel` les plus fréquents (415). | à faire |
 
 Les ateliers ZIA et Orchestrer sont travaillés par d'autres fils : leurs contrôles internes passent

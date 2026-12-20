@@ -81,7 +81,7 @@ test('objet au modèle partagé : « cet objet seul » ou « tous », la publica
   await page.locator(hooks.open.exporter).click();
   const dialog = page.locator(hooks.dialog.exporter);
   await dialog.locator(hooks.exportNiveau).click();
-  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await dialog.locator(hooks.fermer).click();
   const room = readLevelFile((await (await pending).path())!).room;
   const model = (id: string) => room.entities.find((entity: { id: string }) => entity.id === id).importedModel;
   expect(model('accueil-chaise-1')).toMatch(/\S/);

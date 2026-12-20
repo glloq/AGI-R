@@ -8,7 +8,7 @@ async function downloadRoom(page: Page) {
   await page.locator(hooks.open.exporter).click();
   const dialog = page.locator(hooks.dialog.exporter);
   await dialog.locator(hooks.exportNiveau).click();
-  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await dialog.locator(hooks.fermer).click();
   const { readFileSync } = await import('node:fs');
   return JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
 }
@@ -41,7 +41,7 @@ test('Studio : les réglages du robot (inspecteur) règlent une capacité, expor
   await page.locator(hooks.open.reglagesNiveau).click();
   const dialog = page.locator(hooks.dialog.reglagesNiveau);
   await expect(dialog.getByRole('tab', { name: 'Robot' })).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await dialog.locator(hooks.fermer).click();
   const robot = await openRobotSettings(page);
   const block = robot.locator('[data-level-capabilities]');
   await expect(block).toBeVisible();

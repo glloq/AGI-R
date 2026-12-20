@@ -61,7 +61,7 @@ test('un niveau qui interdit la résolution adaptative garde tous ses pixels sou
   const dialog = page.locator(hooks.dialog.reglagesNiveau);
   await dialog.locator(hooks.levelTab.moteur).click();
   await dialog.locator('[data-engine-setting="adaptiveResolution"]').selectOption('off');
-  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await dialog.locator(hooks.fermer).click();
   await page.locator(hooks.tester).click();
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await slowDrawing(page, 80);

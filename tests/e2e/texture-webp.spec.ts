@@ -96,7 +96,7 @@ test('le fichier pour le jeu réduit une image trop grande à 1024 px en gardant
   await expect(status).toContainText('1 texture(s) importée(s)', { timeout: 60_000 });
   await expect(status).toContainText('réduite(s) à 1024 px dans le fichier pour le jeu');
   const id = (await page.locator('[data-texture-list] li').first().textContent())!.match(/tex-[0-9a-f]{16}/)![0];
-  await resources.getByRole('button', { name: 'Fermer' }).click();
+  await resources.locator(hooks.fermer).click();
   await selectEntity(page, 'north');
   await page.locator('[data-surface-face]').selectOption('');
   await page.locator(`.image-picker[data-picker="surface-material"] button[data-value="${id}"]`).click();
@@ -107,7 +107,7 @@ test('le fichier pour le jeu réduit une image trop grande à 1024 px en gardant
   const download = await pending;
   expect(download.suggestedFilename()).toMatch(/-jeu\.agir$/);
   const level = readLevelFile((await download.path())!);
-  await exporting.getByRole('button', { name: 'Fermer' }).click();
+  await exporting.locator(hooks.fermer).click();
   await expect(page.locator('[data-edit-status]')).toContainText('affiche-grande 2048×1365 → 1024×683');
   // Same id (the room names it), smaller picture, proportions kept.
   expect(level.images).toHaveLength(1);

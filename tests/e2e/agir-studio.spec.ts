@@ -9,7 +9,7 @@ async function downloadRoom(page: Page) {
   await page.locator(hooks.open.exporter).click();
   const dialog = page.locator(hooks.dialog.exporter);
   await dialog.locator(hooks.exportNiveau).click();
-  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await dialog.locator(hooks.fermer).click();
   const { readFileSync } = await import('node:fs');
   return JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
 }
@@ -215,7 +215,7 @@ test('exporte la salle en JSON puis la rouvre en édition depuis les fenêtres d
   const exporting = await openFiles(page, 'Exporter');
   const pending = page.waitForEvent('download');
   await exporting.locator(hooks.exportNiveau).click();
-  await exporting.getByRole('button', { name: 'Fermer' }).click();
+  await exporting.locator(hooks.fermer).click();
   const { readFileSync } = await import('node:fs');
   const text = readFileSync((await (await pending).path())!, 'utf8');
   // « materials » is now a station of the « Lumières et marquages » room.
@@ -710,7 +710,7 @@ test('exporte le niveau et ses images en un seul fichier, puis la rouvre dans un
   ]);
   await expect(page.locator('[data-texture-status]')).toContainText('2 texture(s) importée(s)');
   const ids = (await page.locator('[data-texture-list] li').allTextContents()).map(text => text.match(/tex-[0-9a-f]{16}/)![0]);
-  await loading.getByRole('button', { name: 'Fermer' }).click();
+  await loading.locator(hooks.fermer).click();
   for (const [entity, texture] of [['floor', ids[0]!], ['north', ids[1]!]] as const) {
     await selectEntity(page, entity);
     await page.locator('[data-surface-face]').selectOption('');
@@ -721,7 +721,7 @@ test('exporte le niveau et ses images en un seul fichier, puis la rouvre dans un
   // One level file (ADR 0096): the room carries its images, nothing else to send.
   await exporting.locator(hooks.exportNiveau).click();
   const download = await pending;
-  await exporting.getByRole('button', { name: 'Fermer' }).click();
+  await exporting.locator(hooks.fermer).click();
   // Binary level file (ADR 0100): the images travel as bytes, not base64.
   expect(download.suggestedFilename()).toMatch(/\.agir$/);
   const level = readLevelFile((await download.path())!);

@@ -153,7 +153,7 @@ export function mountSettingsPanel(corner: HTMLElement, source: () => CornerSour
     const columns = commandColumns(source());
     help.innerHTML = `<h2>Commandes du robot</h2><div class="commands-grid">${columns.map(column => `<section><h3>${column.title}</h3>${column.rows.map(row =>
       `<p><span>${row.label}</span><span>${row.keys.map(key => `<kbd>${key}</kbd>`).join('')}${row.also ? ` ${row.also}` : ''}</span></p>`).join('')}</section>`).join('')}</div>
-      <p class="hint">Seulement ce que R-01 sait faire ici. Touches lues par position (QWERTY : W A S D).</p><form method="dialog"><button>Fermer</button></form>`;
+      <p class="hint">Seulement ce que R-01 sait faire ici. Touches lues par position (QWERTY : W A S D).</p><form method="dialog"><button data-close>Fermer</button></form>`;
     help.showModal();
   };
   corner.append(panel);
