@@ -284,7 +284,6 @@ test('recherche au clavier, sections repliées et extension au niveau sans perdr
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-selection', 'hall-switch');
   await expect(rows.first()).toBeVisible();
   await page.screenshot({ path: info.outputPath('logique-recherche.jpg') });
-  await page.locator('[data-auto-collapse]').click();
   await search.press('Enter');
   const title = page.locator('[data-rx-card] .rx-title');
   await expect(title).toHaveValue('Alarme');

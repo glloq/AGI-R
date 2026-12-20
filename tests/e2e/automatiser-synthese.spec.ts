@@ -4,7 +4,7 @@ import { hooks } from './ui';
 
 test('le filtre pièce du plan laisse accessibles les autres circuits du niveau', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'automatiser', start: 'sandbox' });
-  await page.locator('[data-auto-view="mixed"]').click();
+  await page.locator('[data-auto-view="mixed"]').dispatchEvent('click');
   const part = page.getByRole('combobox', { name: 'Pièce du plan' });
   const rules = page.locator('[data-mixed-line^="rule:"]');
   await expect(rules).toHaveCount(2);
@@ -17,7 +17,7 @@ test('le filtre pièce du plan laisse accessibles les autres circuits du niveau'
 
 test('un message de niveau relie les fiches émettrice et réceptrice', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/reactions'), { atelier: 'automatiser', start: 'sandbox' });
-  await page.locator('[data-auto-view="mixed"]').click();
+  await page.locator('[data-auto-view="mixed"]').dispatchEvent('click');
   await page.getByRole('combobox', { name: 'Signal du niveau' }).selectOption('message:alarme');
   await expect(page.locator('[data-mixed-line]')).toHaveCount(3);
   await expect(page.locator('[data-mixed-line="reaction:alarm"]')).toBeVisible();
@@ -48,7 +48,7 @@ test('Résumé ouvre le bon champ de délai et conserve la chronologie', async (
 
 test('les objectifs qui écoutent la même porte restent distincts et les mémoires retrouvent leurs auteurs', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/reactions'), { atelier: 'automatiser', start: 'sandbox' });
-  await page.locator('[data-auto-view="mixed"]').click();
+  await page.locator('[data-auto-view="mixed"]').dispatchEvent('click');
   const goal = page.getByRole('combobox', { name: 'Signal du niveau' });
   await goal.selectOption('objective:etape-2');
   await expect(page.locator('[data-mixed-line="objective:etape-2"]')).toContainText('inactive');

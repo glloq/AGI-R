@@ -12,7 +12,7 @@ test('Mixte et Focus sur quatre formats, panneau replié et retour sans vue rés
   const mixed = dock.locator('[data-auto-mixed]');
   const focus = dock.locator('[data-auto-focus]');
   await expect(mixed.locator('button')).toHaveCount(0);
-  await page.locator('[data-auto-view="mixed"]').click();
+  await page.locator('[data-auto-view="mixed"]').dispatchEvent('click');
   await expect(mixed.locator('[data-mixed-line]')).toHaveCount(13);
   for (const [width, height] of [[1366, 768], [1440, 900], [1920, 1080], [1024, 600]] as const) {
     await page.setViewportSize({ width, height });
@@ -26,13 +26,13 @@ test('Mixte et Focus sur quatre formats, panneau replié et retour sans vue rés
     await expect.poll(async () => (await dimensions())[0]).toBeGreaterThan(initial[0]!);
     const wide = await dimensions();
     console.log(width, initial, wide);
-    await expect(page.locator('[data-auto-plan-toggle]')).toBeInViewport();
+    await expect(focus).toBeInViewport();
     await focus.click();
     await expect.poll(dimensions).toEqual(initial);
   }
-  await page.locator('[data-auto-collapse]').click();
-  await expect(mixed).toBeHidden();
-  await page.locator('[data-auto-collapse]').click();
+  // ORCH-1 (docs/125): nothing folds the graph while editing; the 3D view stays in the inspector.
+  await expect(page.locator('[data-auto-collapse]')).toBeHidden();
+  await expect(page.locator('[data-auto-plan-toggle], [data-auto-camera]')).toHaveCount(0);
   await expect(mixed).toBeVisible();
   await page.locator(hooks.atelier.construire).click();
   await expect(mixed.locator('button')).toHaveCount(0);
@@ -65,7 +65,7 @@ test('les feuilles survivent au fichier, la recherche et les raccourcis ne suive
   await openTestRoom(page, saved, { atelier: 'automatiser', start: 'sandbox' });
   await expect(recent).toHaveCount(0);
   await expect(page.locator('[data-logic-search]')).toHaveValue('');
-  await page.locator('[data-auto-view="mixed"]').click();
+  await page.locator('[data-auto-view="mixed"]').dispatchEvent('click');
   await page.getByRole('combobox', { name: 'Feuille auteur' }).selectOption('portes');
   await expect(page.locator('[data-mixed-line]')).toHaveCount(1);
   await expect(page.locator('[data-mixed-line="reaction:open-hall"]')).toBeVisible();
@@ -75,7 +75,7 @@ test('Complexe conserve ses lignes après un aller-retour par une pièce du plan
   test.setTimeout(180000);
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./?page=studio&scene=complexe&edit=1&atelier=automatiser');
-  await page.locator('[data-auto-view="mixed"]').click();
+  await page.locator('[data-auto-view="mixed"]').dispatchEvent('click');
   const lines = page.locator('[data-mixed-line]');
   const keys = () => lines.evaluateAll(items => items.map(item => item.getAttribute('data-mixed-line')));
   await expect(lines.first()).toBeVisible();
@@ -95,7 +95,7 @@ test('Complexe conserve ses lignes après un aller-retour par une pièce du plan
 test('Mixte suit le rôle de la sélection, efface les filtres et crée une réaction annulable', async ({ page }, info) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await openTestRoom(page, fixtureRoom('salles/reactions'), { atelier: 'automatiser', start: 'sandbox' });
-  await page.locator('[data-auto-view="mixed"]').click();
+  await page.locator('[data-auto-view="mixed"]').dispatchEvent('click');
   const mixed = page.locator('[data-auto-mixed]');
   const role = mixed.getByRole('combobox', { name: 'Rôle de la sélection' });
   const cards = mixed.locator('[data-mixed-line]');
@@ -124,7 +124,6 @@ test('Mixte suit le rôle de la sélection, efface les filtres et crée une réa
   await mixed.locator('[data-mixed-create="when"]').click();
   await expect(page.locator('[data-rx-card] [data-key="label"]')).toHaveValue('Quand Interrupteur du sas');
   await page.locator('[data-edit-undo]').click();
-  await page.locator('[data-auto-back]').click();
   await expect(cards).toHaveCount(13);
 });
 
@@ -219,39 +218,20 @@ test('fiche au clavier · espace, sections, liste et recherche sans perdre la r�
   await page.screenshot({ path: info.outputPath('fiche-1366.jpg') });
 });
 
-test('hauteur du panneau, annulation du glisser et retour par les onglets', async ({ page }) => {
+test('en édition, le graphe garde le centre : ni poignée ni repli, retour par les onglets (ORCH-1)', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/reactions'), { atelier: 'automatiser', start: 'sandbox' });
   const dock = page.locator('[data-auto-dock]');
-  await dock.locator('[data-auto-plan-toggle]').click();
-  const grip = dock.locator('[data-auto-resize]');
-  const height = () => dock.evaluate(el => Math.round(el.getBoundingClientRect().height));
-  await grip.press('Home');
-  const min = await height();
-  await expect(grip).toHaveAttribute('aria-valuemin', String(min));
-  await grip.press('End');
-  const max = await height();
-  expect(max).toBeGreaterThan(min);
-  await expect(grip).toHaveAttribute('aria-valuemax', String(max));
-  await grip.press('ArrowDown');
-  expect(await height()).toBeLessThan(max);
-  const previous = await height();
-  const box = (await grip.boundingBox())!;
-  await page.mouse.move(box.x + 30, box.y + 3);
-  await page.mouse.down();
-  await page.mouse.move(box.x + 30, box.y + 80);
-  expect(await height()).toBeLessThan(previous);
-  await grip.dispatchEvent('pointercancel');
-  await page.mouse.up();
-  expect(await height()).toBe(previous);
-  await dock.locator('[data-auto-collapse]').press('Enter');
-  await expect(grip).toBeHidden();
+  await expect(dock.locator('[data-auto-resize]')).toBeHidden();
+  await expect(dock.locator('[data-auto-collapse]')).toBeHidden();
+  // « Réactions » open in large: its tab, « Graphe » and « ← » show, to come back.
+  await expect(dock.locator('[data-auto-view="reactions"]')).toBeVisible();
+  await expect(dock.locator('[data-auto-back]')).toBeVisible();
   await dock.locator('[data-auto-view="reactions"]').press('ArrowLeft');
-  await expect(dock.locator('[data-auto-view="mixed"]')).toBeFocused();
   await expect(dock.locator('[data-auto-mixed]')).toBeVisible();
-  // Réactions and Câblage have no tab once left (AUTO-4e.7): End stays on « Graphe ».
-  await page.keyboard.press('End');
+  // On the graph, nothing but « Focus » in the head.
+  await expect(dock.locator('.auto-views')).toBeHidden();
+  await expect(dock.locator('[data-auto-back]')).toBeHidden();
   await expect(dock.locator('[data-auto-view="reactions"]')).toBeHidden();
-  await expect(dock.locator('[data-auto-mixed]')).toBeVisible();
 });
 
 test('centre entier, inspecteur et vue 3D agrandie dans le volet partagent une seule scène', async ({ page }, info) => {
@@ -271,7 +251,7 @@ test('centre entier, inspecteur et vue 3D agrandie dans le volet partagent une s
   await page.screenshot({ path: info.outputPath('centre.jpg') });
   // AUTO-2 (greg, 2026-12-17): no floating window, the view grows in the right panel.
   const small = (await right.locator('.stage').boundingBox())!.height;
-  const open = dock.locator('[data-auto-camera]');
+  const open = right.getByRole('button', { name: 'Agrandir la vue 3D' });
   await open.click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   const enlarge = right.getByRole('button', { name: 'Réduire la vue 3D' });
@@ -302,9 +282,8 @@ test('la vue 3D agrandie sélectionne une porte sans la modifier et restaure les
   await selectEntity(page, 'free-door');
   // The object's sheet sits under the view, in the right panel, even behind « Arborescence ».
   await expect(page.locator('.studio-right [data-logic-summary]')).toContainText('Porte libre');
-  const open = page.locator('[data-auto-camera]');
-  await open.click();
   const preview = page.locator('.auto-preview');
+  await preview.getByRole('button', { name: 'Agrandir la vue 3D' }).click();
   await preview.getByRole('button', { name: 'Cadrer' }).click();
   let anchor = '';
   await expect.poll(async () => {
@@ -327,7 +306,7 @@ test('la vue 3D agrandie sélectionne une porte sans la modifier et restaure les
 test('Complexe · seule la vue 3D suit la pièce, toutes les règles restent accessibles', async ({ page }, info) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('./?page=studio&scene=complexe&edit=1&atelier=automatiser');
-  await page.locator('[data-auto-view="mixed"]').click();
+  await page.locator('[data-auto-view="mixed"]').dispatchEvent('click');
   await page.locator('[data-left-tab="tree"]').click();
   const canvas = page.locator('canvas[data-robot-model]');
   const rows = page.locator('[data-mixed-line]');
@@ -341,7 +320,7 @@ test('Complexe · seule la vue 3D suit la pièce, toutes les règles restent acc
   await page.locator('[data-auto-view="wiring"]').dispatchEvent('click');
   const allTargets = await targets();
   expect(allTargets.length).toBeGreaterThan(1);
-  await page.locator('[data-auto-view="mixed"]').click();
+  await page.locator('[data-auto-view="mixed"]').dispatchEvent('click');
   const scope = page.locator('.auto-preview .auto-scope');
   await selectEntity(page, 'caisse');
   await expect(scope).toContainText('Salle rouge');
@@ -355,8 +334,8 @@ test('Complexe · seule la vue 3D suit la pièce, toutes les règles restent acc
   await expect.poll(async () => Number((await canvas.getAttribute('data-edit-focus'))?.split(',')[1])).toBeGreaterThan(2);
   await page.locator('[data-auto-view="wiring"]').dispatchEvent('click');
   expect(await targets()).toEqual(allTargets);
-  await page.locator('[data-auto-view="mixed"]').click();
-  await page.locator('[data-auto-camera]').click();
+  await page.locator('[data-auto-view="mixed"]').dispatchEvent('click');
+  await page.locator('.auto-preview').getByRole('button', { name: 'Agrandir la vue 3D' }).click();
   await scope.click();
   await expect.poll(hidden).toBe(before);
   await scope.click();

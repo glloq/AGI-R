@@ -746,20 +746,16 @@ test('atelier « Orchestrer » : phrase à plusieurs conditions, seuil, « N foi
   await expect(badge).toHaveText('1');
   await expect(graph).toHaveAttribute('data-nodes', '29');
 
-  // The split layout is available with the 2D plan.
-  await page.locator('[data-auto-plan-toggle]').click();
+  // 6. The level plays; « Atelier en grand » (only while testing since ORCH-1) keeps the graph tall.
   const height = async (selector: string) => (await page.locator(selector).boundingBox())!.height;
+  await switchMode(page);
+  await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'test');
   const before = await height('[data-auto-graph]');
   await page.locator('[data-auto-big]').click();
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-auto-large', '');
-  await expect.poll(() => height('.stage')).toBeLessThanOrEqual(112);
-  expect(await height('[data-auto-graph]')).toBeGreaterThan(before + 150);
+  await expect.poll(() => height('[data-auto-graph]')).toBeGreaterThan(before + 60);
   expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
   await shot(page, testInfo, '11-grand');
-
-  // 6. The level plays, the graph still large: two presses light the beacon, and it stays.
-  await switchMode(page);
-  await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'test');
   expect(await height('[data-auto-graph]')).toBeGreaterThan(300);
   // « Pourquoi ce nœud ? »: while it is on, a click explains and forces nothing.
   const why = page.locator('[data-auto-why]');
@@ -794,7 +790,7 @@ test('atelier « Orchestrer » : phrase à plusieurs conditions, seuil, « N foi
   await switchMode(page);
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit');
   await expect(why).toBeHidden();
-  await page.locator('[data-auto-big]').click();
+  // Editing, the graph has the centre: never « en grand » there.
   await expect(page.locator('.studio-shell')).not.toHaveAttribute('data-auto-large', '');
 });
 
@@ -1860,14 +1856,9 @@ test('atelier « Orchestrer » en trois colonnes : réglages sur toute la hauteu
   await page.locator(hooks.atelier.orchestrer).click();
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
   const box = async (selector: string) => (await page.locator(selector).first().boundingBox())!;
-  let [left, side, dock] = [await box('.studio-left'), await box('.studio-right'), await box('[data-auto-dock]')];
+  const [left, side, dock] = [await box('.studio-left'), await box('.studio-right'), await box('[data-auto-dock]')];
   expect(Math.abs(side.height - left.height)).toBeLessThanOrEqual(2);
   expect(dock.x + dock.width).toBeLessThanOrEqual(side.x);
-  await page.locator('[data-auto-plan-toggle]').click();
-  await page.locator('button[data-auto-wide]').click();
-  await expect(page.locator('button[data-auto-wide]')).toHaveAttribute('aria-pressed', 'true');
-  [left, side, dock] = [await box('.studio-left'), await box('.studio-right'), await box('[data-auto-dock]')];
-  expect(Math.abs(dock.x + dock.width - (side.x + side.width))).toBeLessThanOrEqual(2);
-  expect(side.y + side.height).toBeLessThanOrEqual(dock.y);
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('agi-r.automation-editor.v1') ?? '{}').wide)).toBe(true);
+  // ORCH-1 (docs/125): editing, the graph keeps the centre; « Élargir » only serves while the level plays.
+  await expect(page.locator('button[data-auto-wide]')).toBeHidden();
 });

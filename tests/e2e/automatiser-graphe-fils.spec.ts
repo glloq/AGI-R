@@ -17,7 +17,7 @@ test('graphe · tirer d’un objet à un autre : fil « tant que » ou réaction
   await page.setViewportSize({ width: 1440, height: 900 });
   await openTestRoom(page, fixtureRoom('salles/reactions'), { atelier: 'automatiser', start: 'sandbox' });
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
-  await page.locator('[data-auto-view="mixed"]').click();
+  await page.locator('[data-auto-view="mixed"]').dispatchEvent('click');
   const graph = page.locator('[data-logic-graph]');
   const sw = graph.locator('[data-graph-object="hall-switch"]');
   const door = graph.locator('[data-graph-object="hall-door"]');
@@ -66,7 +66,7 @@ test('graphe · une capacité glissée dans le graphe crée sa réaction, fiche 
   await page.setViewportSize({ width: 1440, height: 900 });
   await openTestRoom(page, fixtureRoom('salles/reactions'), { atelier: 'automatiser', start: 'sandbox' });
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
-  await page.locator('[data-auto-view="mixed"]').click();
+  await page.locator('[data-auto-view="mixed"]').dispatchEvent('click');
   await page.locator('[data-left-tab="abilities"]').click();
   const chip = page.locator('[data-auto-abilities] [data-ability-general="level-starts"]');
   await expect(chip).toBeVisible();
@@ -81,7 +81,7 @@ test('graphe · un bloc logique branché sur l’objet choisi, puis tiré vers c
   await page.setViewportSize({ width: 1440, height: 900 });
   await openTestRoom(page, fixtureRoom('salles/reactions'), { atelier: 'automatiser', start: 'sandbox' });
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
-  await page.locator('[data-auto-view="mixed"]').click();
+  await page.locator('[data-auto-view="mixed"]').dispatchEvent('click');
   await selectEntity(page, 'free-switch');
   const graph = page.locator('[data-logic-graph]');
   await expect(graph.locator('[data-graph-object="free-switch"]')).toBeVisible();
@@ -103,7 +103,7 @@ test('graphe · « + Nouveau » crée mémoire, lien d’état et énigme toute 
   await page.setViewportSize({ width: 1440, height: 900 });
   await openTestRoom(page, fixtureRoom('salles/reactions'), { atelier: 'automatiser', start: 'sandbox' });
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
-  await page.locator('[data-auto-view="mixed"]').click();
+  await page.locator('[data-auto-view="mixed"]').dispatchEvent('click');
   const add = page.locator('[data-mixed-new]');
   const slot = page.locator('.studio-right .auto-reaction-slot');
   // Une mémoire : sa fiche à droite, le graphe reste.
@@ -129,7 +129,7 @@ test('graphe · au clavier : flèches, L pour tirer un fil, F2 ouvre la fiche (A
   await page.setViewportSize({ width: 1440, height: 900 });
   await openTestRoom(page, fixtureRoom('salles/reactions'), { atelier: 'automatiser', start: 'sandbox' });
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
-  await page.locator('[data-auto-view="mixed"]').click();
+  await page.locator('[data-auto-view="mixed"]').dispatchEvent('click');
   const graph = page.locator('[data-logic-graph]');
   const sw = graph.locator('[data-graph-object="hall-switch"]');
   await sw.focus();
