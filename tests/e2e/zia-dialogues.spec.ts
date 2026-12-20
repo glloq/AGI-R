@@ -14,7 +14,7 @@ test('onglet ZIA, Dialogues : créer un dialogue, ajouter une question, relier, 
   await expect(page.locator('[data-dlg-add]')).toBeVisible({ timeout: 20_000 });
   // ZIA-FIN: nothing open, the right column sums up the level's dialogues instead of staying empty.
   await expect(page.locator('[data-dlg-level] h3')).toHaveText(/^Dialogues du niveau/);
-  await page.locator('[data-dlg-new-who]').selectOption('gris');
+  await page.locator('[data-cast-who="gris"]').click();
   await page.locator('[data-dlg-add]').click();
   const graph = page.locator('[data-dlg-graph]');
   await expect(graph.locator('[data-dlg-node]')).toHaveCount(3);
@@ -45,7 +45,8 @@ test('onglet ZIA, Dialogues : créer un dialogue, ajouter une question, relier, 
   // Nothing chosen: the dialogue's settings say what it sends.
   await page.keyboard.press('Escape');
   const box = (await graph.boundingBox())!;
-  await page.mouse.click(box.x + box.width - 20, box.y + box.height - 20);
+  // The bottom left: the zoom (ZUX-1) sits bottom right.
+  await page.mouse.click(box.x + 20, box.y + box.height - 20);
   await expect(page.locator('[data-dlg-dialogue]')).toContainText('dit-oui');
   await page.screenshot({ path: test.info().outputPath('zia-dialogues.png') });
   // One undo step takes the message back.
@@ -147,7 +148,7 @@ test('greg 2026-12-18 : distribution condensée à gauche, barre d’outils au-d
   expect((await bar.boundingBox())!.height).toBeLessThan(90);
   // The face chosen there is the AI of a new dialogue.
   await bar.locator('[data-cast-who="roux"]').click();
-  await expect(page.locator('[data-dlg-new-who]')).toHaveValue('roux');
+  await expect(page.locator('[data-dlg-list]')).toHaveAttribute('data-dlg-list', 'roux');
   await page.locator('[data-dlg-add]').click();
   const graph = page.locator('[data-dlg-graph]');
   await expect(graph.locator('[data-dlg-node]')).toHaveCount(3);
@@ -186,7 +187,7 @@ test('ZIA-NOEUDS-4 : l’inspecteur montre ce que voit le joueur (canal, visage 
   await openTestRoom(page, { ...fixture, title: 'Aperçu' }, { atelier: 'terminaux' });
   await page.locator('[data-term-tab="ia-dialogues"]').click();
   await expect(page.locator('[data-dlg-add]')).toBeVisible({ timeout: 20_000 });
-  await page.locator('[data-dlg-new-who]').selectOption('roux');
+  await page.locator('[data-cast-who="roux"]').click();
   await page.locator('[data-dlg-add]').click();
   const graph = page.locator('[data-dlg-graph]');
   // A message: a notification by default, Roux's face and colour.
@@ -215,9 +216,10 @@ test('ZIA-NOEUDS-7 : une conversation toute faite en un clic (oui / non qui rejo
   await openTestRoom(page, { ...fixture, title: 'Modèles' }, { atelier: 'terminaux' });
   await page.locator('[data-term-tab="ia-dialogues"]').click();
   await expect(page.locator('[data-dlg-add]')).toBeVisible({ timeout: 20_000 });
-  await page.locator('[data-dlg-new-who]').selectOption('bleu');
-  await page.locator('[data-dlg-template]').selectOption('oui-non');
-  await page.locator('[data-dlg-add]').click();
+  // ZUX-2: the models are cards of the « Modèles » section, for the AI chosen above.
+  await page.locator('[data-cast-who="bleu"]').click();
+  await page.locator('[data-dlg-open-models]').click();
+  await page.locator('[data-dlg-model-make="oui-non"]').click();
   const graph = page.locator('[data-dlg-graph]');
   await expect(graph.locator('[data-dlg-node]')).toHaveCount(5);
   await expect(graph.locator('[data-dlg-node="question"]')).toHaveAttribute('data-dlg-family', 'question');
