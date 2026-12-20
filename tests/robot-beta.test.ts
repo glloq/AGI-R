@@ -279,3 +279,43 @@ test('RIG-2 : la caisse recule à l’accélération, plonge au freinage, penche
   }
   robot.dispose();
 });
+
+test('RIG-3 : du tank levé à l’humanoïde, une séquence douce ; le cou garde son attitude, le genou reste sur le tibia', async () => {
+  const { robot } = await load();
+  const flat = { left: { lift: 0, pitch: 0 }, right: { lift: 0, pitch: 0 }, chassis: { lift: 0, roll: 0, pitch: 0 } };
+  const neck = robot.group.getObjectByName('PIVOT_neck_lift')!;
+  const hull = robot.group.getObjectByName('CHASSIS')!;
+  const realNow = performance.now;
+  let clock = 1000;
+  performance.now = () => clock;
+  try {
+    robot.mode('tall');
+    robot.pointHead(0.02, 0, 0);
+    settle(robot);
+    robot.update([0, 0, 0], 0);
+    robot.mode('humanoid');
+    robot.pointHead(0.52, 0, 0);
+    let frames = 0;
+    let lastEye = -Infinity;
+    while (robot.moving && frames < 40) {
+      clock += 50;
+      frames++;
+      robot.setPose(flat);
+      robot.update([0, 0, 0], 0);
+      robot.group.updateMatrixWorld(true);
+      const gap = kneeGap(robot);
+      expect(Math.hypot(gap.y, gap.z)).toBeLessThan(0.003);
+      // The neck stays upright in the room while the hull stands up around it.
+      expect(Math.abs(neck.rotation.x + hull.rotation.x - Math.PI / 2)).toBeLessThan(0.35);
+      // The eyes rise without going back down.
+      expect(eye(robot).y).toBeGreaterThan(lastEye - 0.01);
+      lastEye = eye(robot).y;
+    }
+    // About the change's duration (0.85 s at 20 images/s), then still.
+    expect(frames).toBeGreaterThanOrEqual(16);
+    expect(frames).toBeLessThanOrEqual(20);
+  } finally {
+    performance.now = realNow;
+  }
+  robot.dispose();
+});
