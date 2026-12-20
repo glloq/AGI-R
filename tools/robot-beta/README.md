@@ -17,7 +17,7 @@ le modèle au chargement.
 
 | Mesure | Où |
 | --- | --- |
-| Genou | bout avant de la cuisse (`thigh_l`, boîte de son maillage) |
+| Genou | centre du rond du bout de la cuisse (`thigh_l`, cercle ajusté, RIG-6) = barre du tibia |
 | Pied, pivot du tibia | bas du cube gris du pied (`foot_l`, matériau `Material.001`) |
 | Cheville (`PIVOT_ankle_L/R`, RIG-8) | centre du cube du pied (`foot_l`) ; le cube = base du vérin, il penche avec le tibia |
 | Haut du tibia | haut de `knees_slider_l` |
