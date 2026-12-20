@@ -1,3 +1,4 @@
+import type { AiCastId } from '../content/ai-cast';
 import * as z from 'zod/mini';
 import {
   compareValue, memoryStart, REACTION_LIMITS, termHolds, type ClipCommand, type Condition, type Memory, type Reaction, type Step, type Term,
@@ -51,7 +52,7 @@ export interface ReactionHost {
   /** Lot Z-13: a score board (absent: every one) comes on. */
   scores?(board: string | undefined): void;
   /** Her mood, read by the condition « Humeur de ZIA » (Z-10). */
-  ziaMood?(): ZiaMood;
+  ziaMood?(who?: AiCastId): ZiaMood;
   /** The player's history of this level, read by the conditions « Le joueur… » (Z-11). */
   history?(): HistoryReader | undefined;
   /** A statistic of this play (Z-12). */
@@ -321,7 +322,7 @@ export class Reactions {
     memory: id => this.state.memories[id],
     declared: id => this.memories.get(id),
     clip: id => this.host.clipStatus(id),
-    ziaMood: () => this.host.ziaMood?.() ?? 'neutral',
+    ziaMood: who => this.host.ziaMood?.(who) ?? 'neutral',
     history: () => this.host.history?.(),
     stat: id => this.host.stat?.(id) ?? 0,
     ziaAffection: () => this.host.ziaAffection?.() ?? 50,
@@ -482,6 +483,13 @@ export class Reactions {
         last[`stat:${key}`] = value;
         const meets = (item: unknown) => typeof item === 'number' && compareValue(trigger.compare, item, trigger.value);
         return meets(value) && !meets(prior);
+      }
+      case 'mood-becomes': {
+        // ORCH-IA: fired when her mood turns into this one (not at the first look, where nothing changed).
+        const value = this.host.ziaMood?.(trigger.who ?? 'zia') ?? 'neutral';
+        const prior = last[`mood:${key}`];
+        last[`mood:${key}`] = value;
+        return prior !== undefined && prior !== value && value === trigger.mood;
       }
       case 'every': {
         const phase = (this.state.clocks[key] ?? 0) + seconds;

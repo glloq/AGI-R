@@ -236,7 +236,7 @@ export class Zia {
     const text = typed.trim().slice(0, ZIA_KEYWORD_LIMITS.typed);
     if (!text || this.network(robot) < ZIA_ANSWER_NETWORK) return undefined;
     const memory = { heard: this.state.heard ?? {}, seq: this.state.seq, last: this.state.lastKeyword };
-    const reading: TermReader | undefined = reader && { ...reader, ziaMood: () => this.state.mood, ziaAffection: () => this.affection };
+    const reading: TermReader | undefined = reader && { ...reader, ziaMood: (who?: AiCastId) => this.moodOf(who ?? 'zia'), ziaAffection: () => this.affection };
     const answer = answerTyped(keywords, text, memory, reading);
     const next = remember(memory, answer);
     if (Object.keys(next.heard).length) this.state.heard = next.heard;
