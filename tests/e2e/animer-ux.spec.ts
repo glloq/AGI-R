@@ -17,6 +17,14 @@ test('Animer : qui lance l’animation, pistes lisibles, bras articulé, panneau
   await expect(page.locator('[data-anim-starter="reaction"]')).toHaveCount(1);
   await page.locator('[data-anim-tab="diagnostic"]').click();
   await expect(page.locator('[data-advice-fix="autoplay"]')).toHaveCount(0);
+  // The sentence opens Orchestrer on the zone that triggers the reaction (ANIMER-6), then back.
+  await page.locator('[data-anim-tab="logic"]').click();
+  await page.locator('[data-anim-starter="reaction"] button').click();
+  await expect(page.locator('[data-automate-mode]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-selection', 'zone-atelier');
+  await page.locator('[data-animate-mode]').click();
+  await expect(page.locator('[data-anim-dock]')).toBeVisible();
+  await clip.selectOption('sortie-de-boite');
 
   // A named track of keys says what it moves; its name chooses its object in the view.
   await page.locator('[data-anim-tab="timeline"]').click();

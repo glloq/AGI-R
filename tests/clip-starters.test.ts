@@ -15,6 +15,8 @@ test('a reaction or a terminal program playing a clip is read as its starter', (
   };
   const starters = clipStarters(room);
   expect(starters.get('a')).toEqual([{ kind: 'reaction', id: 'r1', label: 'Ouvre' }]);
+  const zone = { reactions: [{ id: 'z', label: 'Zone', when: [{ on: 'turns-on', entity: 'zone-1' }], do: [{ do: 'play', clip: 'a' }] }] };
+  expect(clipStarters(zone).get('a')![0]!.entity).toBe('zone-1');
   expect(starters.has('b')).toBe(false);
   expect(starters.get('c')).toEqual([{ kind: 'reaction', id: 'r2', label: 'Éteinte', off: true }]);
   expect(starters.get('d')).toEqual([{ kind: 'terminal', id: 't1', label: 'Console' }]);

@@ -327,7 +327,7 @@ export function mountLogic(root: HTMLElement, bench: Workbench): Panel {
     // Reactions and terminal programs that start it (ANIMER-2a): said too, each a way to its atelier.
     for (const starter of clipStarters(room).get(clip.id) ?? []) {
       const text = starter.kind === 'reaction' ? `La réaction « ${starter.label} » la lance` : `Le programme « ${starter.label} » du terminal la lance`;
-      const go = button(starter.off ? `${text} (réaction désactivée)` : text, () => bench.automate(), starter.kind === 'reaction' ? 'Voir dans « Orchestrer »' : 'Ce programme se règle dans l’atelier du terminal');
+      const go = button(starter.off ? `${text} (réaction désactivée)` : text, () => bench.automate(starter.entity), starter.kind === 'reaction' ? `Voir dans « Orchestrer »${starter.entity ? `, sur « ${bench.entityLabel(starter.entity)} » qui la déclenche` : ''}` : 'Ce programme se règle dans l’atelier du terminal');
       const item = el('li', {}, go);
       item.dataset.animRule = 'starter';
       item.dataset.animStarter = starter.kind;

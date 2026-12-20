@@ -11,12 +11,14 @@ export interface ClipStarter {
   /** Id of the reaction, or of the terminal program. */
   readonly id: string;
   readonly label: string;
+  /** The first object its trigger listens to (a zone, a button): where « Orchestrer » opens on it. */
+  readonly entity?: string;
   /** A reaction switched off starts nothing while it stays so. */
   readonly off?: boolean;
 }
 
 interface StarterRoom {
-  readonly reactions?: readonly { readonly id?: string; readonly label?: string; readonly enabled?: boolean | undefined }[] | undefined;
+  readonly reactions?: readonly { readonly id?: string; readonly label?: string; readonly enabled?: boolean | undefined; readonly when?: readonly unknown[] }[] | undefined;
   readonly terminals?: readonly { readonly id?: string; readonly label?: string }[] | undefined;
 }
 
@@ -40,7 +42,8 @@ export function clipStarters(room: StarterRoom): Map<string, ClipStarter[]> {
   for (const reaction of room.reactions ?? []) {
     const found = new Set<string>();
     walk(reaction, found);
-    for (const clip of found) add(clip, { kind: 'reaction', id: reaction.id ?? '', label: reaction.label ?? reaction.id ?? '', ...(reaction.enabled === false ? { off: true } : {}) });
+    const listened = (reaction.when ?? []).map(trigger => (trigger as { entity?: unknown }).entity).find((entity): entity is string => typeof entity === 'string');
+    for (const clip of found) add(clip, { kind: 'reaction', id: reaction.id ?? '', label: reaction.label ?? reaction.id ?? '', ...(listened ? { entity: listened } : {}), ...(reaction.enabled === false ? { off: true } : {}) });
   }
   for (const program of room.terminals ?? []) {
     const found = new Set<string>();

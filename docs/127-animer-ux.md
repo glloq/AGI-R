@@ -76,3 +76,10 @@ passe de 60 % à 43 % de la hauteur : la vue gagne environ 110 px à 1366 × 768
   actions sur deux colonnes qui tiennent.
 - Liste des animations : badge ⚡ sur une animation lancée par une réaction d'Orchestrer ou le
   terminal (infobulle : lesquelles). Supprimer une telle animation le dit dans la confirmation.
+
+## ANIMER-6 — vers Orchestrer au bon endroit
+
+- Onglet Logique : la phrase « La réaction « … » la lance » ouvre Orchestrer sur l'objet qui
+  déclenche la réaction (la zone d'appel des robots pour « Sortie de boîte ») : le graphe montre la
+  zone et sa réaction, l'inspecteur « Il déclenche (1) ».
+- Barre du panneau : le nom entier de l'animation ouverte en infobulle de sa liste (coupé à 120 px).

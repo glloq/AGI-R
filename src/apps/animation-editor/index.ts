@@ -1181,6 +1181,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     const current = clip();
     const clips = animations().clips;
     clipSelect.replaceChildren(...(clips.length ? clips.map(item => new Option(item.label, item.id, false, item.id === clipId)) : [new Option(editing ? 'Aucune animation' : 'Test du niveau', '')]));
+    // Its name is cut in a narrow bar: the whole name on hover (ANIMER-6).
+    clipSelect.title = `Animation ouverte : ${clips.find(item => item.id === clipId)?.label ?? 'aucune'}`;
     clipSelect.disabled = !editing || !clips.length;
     const running = preview?.running === true;
     for (const control of dock.querySelectorAll<HTMLButtonElement>('[data-anim-go]')) control.disabled = !editing || !current;
