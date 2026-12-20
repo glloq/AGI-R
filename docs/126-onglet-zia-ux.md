@@ -100,3 +100,11 @@ Choisir un visage en haut à gauche montre dans le graphe un dialogue de cette I
 ouverts, sinon son premier dialogue). Si elle n'en a pas, le centre le dit (« Gris n'a pas encore de
 dialogue… ») au lieu de laisser le graphe d'une autre IA à côté de sa liste. Seule la toute première
 ouverture de la page choisit l'IA d'après le premier dialogue du niveau (ZUX-3).
+
+## ZUX-10 — Répliques types dans la voix de l'IA choisie
+
+« Répliques types » parle de l'IA choisie en haut : chaque carte montre ses phrases (« voix de
+Bleu »), la fiche ses trois tons d'abord, puis le même sens dans la bouche des quatre autres (ZIA
+comprise). « Utilisée par » compte enfin les messages des dialogues (« Ce qu'elle dit »), plus
+seulement Orchestrer et les vieux programmes de terminal. « Réécrire pour ce niveau » part des
+phrases de l'IA choisie.
