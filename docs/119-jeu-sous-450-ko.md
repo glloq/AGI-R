@@ -29,6 +29,16 @@ demande (ADR 0191).
   les exports dont seul le Lab se sert (un module partagé est gardé entier pour les deux) : environ
   25 ko gz. **461,9 → 436,4 ko**, Neural Boot 25,7 → 24,8 ko. Le Lab n'a plus de fichier commun
   avec le jeu dans le cache du navigateur (deux produits, ADR 0101 DP1).
-- Pistes restantes (mesurées, gain exclusif) : photo et optique (~8-12 ko, imbriquées dans
-  `world.ts`, `view.ts`, `session.ts`) ; lignes de ZIA (`zia-lines`, `cast-lines`, 4,5 ko) ;
-  décalques et affiches (`decal.ts`, `artworks.ts`, 5 ko) ; écrans de console (2,9 ko).
+- **OPTIM-2d** (demande de greg, 2026-12-20) : photo et optique en famille à la demande
+  (`runtime/photo-kit.ts`, famille `photo` de `families.ts`) : faisceaux, miroirs et lentilles,
+  projections photo, photos lues. Une salle qui a un mécanisme optique ou photo (miroir, lentille,
+  projecteur, récepteur, projecteur fixe, matrice, lecteur photo, capteur de lumière) l'attend avant
+  de démarrer ; les autres la reçoivent en parallèle dès le départ du jeu (`preloadFamily`), avant
+  que le joueur puisse prendre une photo ou allumer le projecteur ; jusque-là, l'appareil et le
+  projecteur refusent l'action. Restent dans le jeu : la tête de lecture (`photo-sight`), l'état du
+  projecteur (`robot-projector`), la photo du robot (`robot-photo`), les plafonds (`optics/limits.ts`)
+  et le test « a de l'optique » (`optics/has-optics.ts`). **main 437,2 → 431,7 ko** (main avait
+  repris 0,8 ko depuis OPTIM-2c).
+- Pistes restantes (mesurées, gain exclusif) : lignes de ZIA (`zia-lines`, `cast-lines`, 4,5 ko) ;
+  décalques et affiches (`decal.ts`, `artworks.ts`, 5 ko) ; écrans de console (2,9 ko) ; la photo du
+  robot (`robot-photo.ts`, 3,3 ko, état partagé entre les salles, gros changement).

@@ -1,6 +1,6 @@
 import { Vector3, type PerspectiveCamera } from 'three';
 import type { RobotPhoto } from '../rendering/robot-photo';
-import { frameThrow, photographedClues, photographedImages } from '../runtime/photo-match';
+import { family } from '../runtime/families';
 import { clampThrow, firstPhotoSurface, photoFrame, PHOTO_FRAME } from '../runtime/photo-sight';
 import { projectedInFrame, type PhotoContent } from '../runtime/robot-projector';
 import type { World } from '../runtime/world';
@@ -24,8 +24,8 @@ export function capturePhoto(world: World, gl: WebGLRenderingContext | WebGL2Ren
     return [((point.x + 1) / 2 * gl.drawingBufferWidth - crop.x) / crop.width, ((1 - point.y) / 2 * gl.drawingBufferHeight - crop.y) / crop.height];
   };
   const eye = camera.position.toArray() as Vec3;
-  const images = photographedImages(world, eye, project);
-  const shotThrow = clampThrow(frameThrow(camera.fov, crop.width, gl.drawingBufferHeight));
+  const images = family('photo').photographedImages(world, eye, project);
+  const shotThrow = clampThrow(family('photo').frameThrow(camera.fov, crop.width, gl.drawingBufferHeight));
   const projector = world.projector;
   const projected = projector.on ? projector.projected : undefined;
   // The projection lands on a surface in front of the robot: it is in the photo.
@@ -39,7 +39,7 @@ export function capturePhoto(world: World, gl: WebGLRenderingContext | WebGL2Ren
   const taken = photo.capture(gl, content);
   if (!taken) return undefined;
   // The notebook keeps the text of the clues the photo shows (revealed markings, panels).
-  const clues = photographedClues(world, eye, project);
+  const clues = family('photo').photographedClues(world, eye, project);
   // Where each clue lies in the photo (0..1, its box corners projected): readability checks
   // measure the contrast of the captured pixels inside it.
   const boxes = clues.flatMap(clue => {

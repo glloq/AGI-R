@@ -2,6 +2,7 @@ import { registerFamily } from './families';
 import { Terminals } from './terminals';
 import { PushBlocks } from './push-blocks';
 import { AnimationEngine } from './animation/engine';
+import * as PhotoKit from './photo-kit';
 
 /**
  * Every family of mechanisms, registered when this module is imported (lot OP-1): for the unit
@@ -10,3 +11,4 @@ import { AnimationEngine } from './animation/engine';
 registerFamily('terminals', Terminals);
 registerFamily('blocks', PushBlocks);
 registerFamily('animation', AnimationEngine);
+registerFamily('photo', PhotoKit);

@@ -13,7 +13,7 @@ import { hasFloorLines, loadFloorLines, startSession } from './session';
 import { hasCapsule, loadCapsuleVisual } from '../rendering/capsule-loader';
 
 /** The families of mechanisms a visit uses (lot OP-1, docs/61), loaded by the game before `mountPlayer`. */
-export { loadFamilies } from '../runtime/families';
+export { loadFamilies, preloadFamily } from '../runtime/families';
 import { modelCache, type ModelReader } from './active-models';
 import { chooseStart, gameMenuMarkup, wirePauseMenu } from './game-menu';
 import type { KitPack } from '../rendering/kit/pack';

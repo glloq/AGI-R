@@ -1,7 +1,7 @@
 import './style.css';
 import { wireBootPage } from './loading/boot-page';
 import { fetchGamePackage, type FetchedFile } from './loading/game-package-fetch';
-import { loadFamilies, loadSoundPlayer, mountPlayer } from './apps/player';
+import { loadFamilies, loadSoundPlayer, mountPlayer, preloadFamily } from './apps/player';
 import { bootConfig, mountNeuralBoot, type NeuralBoot } from './loading/neural-boot';
 import { rotateLore, type LoreRotation } from './loading/neural-boot-lore';
 import type { BootUpdate } from './loading/browser';
@@ -71,6 +71,8 @@ export async function startGame(input: { base: URL; manifest?: Promise<FetchedFi
     showBoot({ state: 'loading', text: 'Chargement de la campagne…' });
     // OPTIM-2: the sound player arrives in parallel with the level, never before its first image.
     void loadSoundPlayer().catch(() => undefined);
+    // OPTIM-2d: the robot's camera and projector, wanted only once the player uses them.
+    preloadFamily('photo');
     const { manifest, rooms } = await fetchGamePackage(input.base, (loaded, total) => {
       showBoot({ state: 'loading', text: `Chargement des salles… ${loaded}/${total}` });
     }, { manifest: input.manifest });

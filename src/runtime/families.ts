@@ -1,6 +1,8 @@
 import type { Terminals } from './terminals';
 import type { PushBlocks } from './push-blocks';
 import type { AnimationEngine } from './animation/engine';
+import type * as PhotoKit from './photo-kit';
+import { OPTICAL_TYPES } from './optics/has-optics';
 
 /**
  * Families of mechanisms loaded on demand (ADR 0101 DP4, lot OP-1, docs/61). The world asks the
@@ -16,6 +18,12 @@ export interface MechanismFamilies {
   readonly blocks: typeof PushBlocks;
   /** Clips, cameras and the moves of R-01 played by reactions (docs/46): their engine, about 8 kB gz (lot OP-6). */
   readonly animation: typeof AnimationEngine;
+  /**
+   * Photo and optics (lot OPTIM-2d, docs/119): beams, mirrors, photo projections, about 6 kB gz. The
+   * game asks for it as it starts (`preloadFamily`), and waits for it before a room that has an
+   * optical or photo mechanism.
+   */
+  readonly photo: typeof PhotoKit;
 }
 export type FamilyId = keyof MechanismFamilies;
 
@@ -25,9 +33,10 @@ const loaders: { readonly [K in FamilyId]: () => Promise<MechanismFamilies[K]> }
   terminals: () => import('./terminals').then(module => module.Terminals),
   blocks: () => import('./push-blocks').then(module => module.PushBlocks),
   animation: () => import('./animation/engine').then(module => module.AnimationEngine),
+  photo: () => import('./photo-kit'),
 };
 
-const names: Readonly<Record<FamilyId, string>> = { terminals: 'terminaux programmables', blocks: 'caisses à pousser et plaques de poids', animation: 'animations et réactions' };
+const names: Readonly<Record<FamilyId, string>> = { terminals: 'terminaux programmables', blocks: 'caisses à pousser et plaques de poids', animation: 'animations et réactions', photo: 'photo et optique' };
 
 /** Registers a family already in hand (tests, a module imported statically). */
 export function registerFamily<K extends FamilyId>(id: K, code: MechanismFamilies[K]) {
@@ -49,6 +58,8 @@ const routed = (room: unknown) => {
   return Array.isArray(entities) && entities.some(entity => entity && typeof entity === 'object' && ('route' in entity || 'trap' in entity));
 };
 
+const PHOTO_MECHANISMS = new RegExp(`"type":"(${[...OPTICAL_TYPES, 'photo-projector', 'photo-matrix', 'photo-reader', 'light-sensor'].join('|')})"`);
+
 /** The families a room document needs (read before validation: the document is not trusted yet). */
 export function familiesOf(room: unknown): FamilyId[] {
   const found: FamilyId[] = [];
@@ -63,6 +74,9 @@ export function familiesOf(room: unknown): FamilyId[] {
   };
   const animations = listed('animations');
   const reactions = room && typeof room === 'object' ? (room as { reactions?: unknown }).reactions : undefined;
+  // Mechanisms that trace light or read projections from the first tick (not the robot's camera
+  // and projector: those wait for the player, the family arrives before).
+  if (PHOTO_MECHANISMS.test(JSON.stringify(room ?? null))) found.push('photo');
   if ((Array.isArray(animations?.clips) && animations.clips.length > 0) || (Array.isArray(animations?.cameras) && animations.cameras.length > 0)
     || (Array.isArray(reactions) && reactions.length > 0) || routed(room)) found.push('animation');
   return found;
@@ -82,4 +96,7 @@ export async function loadFamilies(rooms: Iterable<unknown>) {
 }
 
 /** Every family (the Studio and the Lab, whose rooms can use them all). */
+/** Starts loading a family without waiting for it (the game, at its start). */
+export const preloadFamily = (id: FamilyId) => { void load(id).catch(() => undefined); };
+
 export const loadAllFamilies = () => Promise.all((Object.keys(loaders) as FamilyId[]).map(load)).then(() => undefined);
