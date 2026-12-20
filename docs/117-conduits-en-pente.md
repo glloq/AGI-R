@@ -103,3 +103,17 @@ Lots prévus, dans cet ordre :
   aux bouches, aux coudes et à côté d'un côté plat.
 - Le contrôle « côté trop court » ne compte plus de palier pour une pente continue.
 - Piste suivante : une facette intermédiaire (pente moyenne) au pli quand l'écart de pente est grand.
+
+## 9. CONDUITS-8 (2026-12-20) : grilles pièges
+
+- `ducts[].openings[]` en bas avec `grate: true` (refusé jusque-là) : une **grille piège** sur le trou.
+  Une trappe (porte à charnière, `floor-hatch`) bascule vers le bas, commandée par un volume qui
+  déborde de 25 cm de chaque côté (`plan-duct-<id>-opening-<n>-sensor` → `-trap`, `trapGrateLinks`).
+  R-01 tombe dans la pièce dessous (conduit en hauteur) ou dans le noir (déconnexion, ou conduit
+  choisi), comme par un trou.
+- Outil : bouton « Grille piège » sur un côté (1 m de long, `TRAP_LENGTH` : R-01 ne la franchit pas
+  d'élan ; un trou de 60 cm se traverse à pleine vitesse), case « Piège » sur la ligne d'un trou.
+- Poignée 3 axes : une flèche pressée sans glisser vaut un clic sur le conduit dessous.
+- Grilles de vue et de lumière : la grille du toit (PL-21) reste posée par « Grille ».
+- Limite : dans le noir, la porte de déconnexion est au milieu du trou ; R-01 y passe même si la grille
+  ne s'ouvrait pas (elle s'ouvre toujours à son arrivée).
