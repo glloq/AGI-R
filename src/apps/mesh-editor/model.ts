@@ -544,6 +544,28 @@ export class MeshEditorModel {
     return this.addMesh(buildPrimitive(id, values, { color: this.color }), primitives[id].label, at, `Ajouter ${primitives[id].label}`);
   }
 
+  /**
+   * The shape a shape window (docs/128) is setting: its mesh made again with these parameters, its
+   * colour kept, its base kept on the same height. `key` merges the whole setting into one undo
+   * step. Returns the new mesh (to know whether someone else changed it meanwhile).
+   */
+  reshape(node: string, id: PrimitiveId, values: Readonly<Record<string, number>>, key: string): EditableMesh | undefined {
+    const current = this.asset.nodes.find(item => item.id === node);
+    const before = current?.mesh;
+    if (!current || !before) return undefined;
+    const color = before.faces[0]?.color ?? this.color;
+    const material = before.faces[0]?.material;
+    const built = buildPrimitive(id, values, { color });
+    const mesh = material === undefined ? built : { ...built, faces: built.faces.map(face => ({ ...face, material })) };
+    const lift = (item: EditableMesh) => -(bounds(item)?.min[1] ?? 0);
+    const y = current.position[1] - lift(before) + lift(mesh);
+    const done = this.apply(`Régler ${primitives[id].label}`, asset => {
+      const next = editMesh(asset, node, () => mesh);
+      return { asset: y === current.position[1] ? next : updateNode(next, node, { position: [current.position[0], y, current.position[2]] }), message: `${primitives[id].label} : réglages appliqués.` };
+    }, key);
+    return done ? this.asset.nodes.find(item => item.id === node)?.mesh : undefined;
+  }
+
   addMesh(mesh: EditableMesh, label: string, at: Vec3 = [0, 0, 0], action = `Ajouter ${label}`) {
     const box = bounds(mesh);
     const lift = box ? -box.min[1] : 0;

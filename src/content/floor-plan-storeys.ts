@@ -284,7 +284,7 @@ export function storeyFall(plan: FloorPlan, portal: FloorPlan['portals'][number]
   const lower = plan.ducts.find(duct => duct.id === portal.to);
   if (!upper || !lower || !upper.capped?.[portal.fromEnd] || storeyOf(lower) >= storeyOf(upper)) return undefined;
   const end = ductEnds(upper)[portal.fromEnd]!;
-  const hole = capHole(end);
+  const hole = capHole(end, upper);
   const under = insideUnder(lower, hole);
   if (!under) return undefined;
   const levels = ductLevels(upper);
