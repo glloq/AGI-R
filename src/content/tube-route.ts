@@ -73,11 +73,30 @@ export interface SurfaceHit {
   readonly distance: number;
 }
 
-/** The nearest surface a ray meets among `entities` (their boxes), with its outward normal. */
+/**
+ * A ray on an entity: on each of its colliders when it has some (greg 2026-12-20: a duct round a
+ * room is one entity whose box covers the room, its colliders only its walls), else on its box.
+ */
+function entityHit(origin: Vec3, direction: Vec3, entity: Entity): { t: number; normal: V3 } | undefined {
+  if (!entity.colliders?.length) return rayBox(origin, direction, entity);
+  let best: { t: number; normal: V3 } | undefined;
+  for (const collider of entity.colliders) {
+    const size = [0, 1, 2].map(axis => entity.size[axis]! * (collider.max[axis]! - collider.min[axis]!)) as [number, number, number];
+    // Its centre in the entity's frame, turned with it.
+    const offset = [0, 1, 2].map(axis => entity.size[axis]! * ((collider.min[axis]! + collider.max[axis]!) / 2 - 0.5));
+    const radians = (entity.angle ?? 0) * Math.PI / 180;
+    const [ox, oy, oz] = [offset[0]! * Math.cos(radians) + offset[2]! * Math.sin(radians), offset[1]!, -offset[0]! * Math.sin(radians) + offset[2]! * Math.cos(radians)];
+    const hit = rayBox(origin, direction, { position: [entity.position[0] + ox, entity.position[1] + oy, entity.position[2] + oz], size, angle: entity.angle });
+    if (hit && (!best || hit.t < best.t)) best = hit;
+  }
+  return best;
+}
+
+/** The nearest surface a ray meets among `entities` (their boxes, or their colliders), with its outward normal. */
 export function surfaceHit(entities: readonly Entity[], origin: Vec3, direction: Vec3): SurfaceHit | undefined {
   let best: SurfaceHit | undefined;
   for (const entity of entities) {
-    const hit = rayBox(origin, direction, entity);
+    const hit = entityHit(origin, direction, entity);
     if (!hit || (best && hit.t >= best.distance)) continue;
     const at: V3 = [origin[0] + direction[0] * hit.t, origin[1] + direction[1] * hit.t, origin[2] + direction[2] * hit.t];
     best = { at, normal: hit.normal, face: faceFor(hit.normal), entity, distance: hit.t };
