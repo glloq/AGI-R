@@ -45,13 +45,15 @@ export interface AiVoice {
   readonly melody?: number | undefined;
   /** VOIX-2 (docs/112) : force de l'humeur sur la voix (0 : jamais, 1 : absent, 2 : très marquée). */
   readonly mood?: number | undefined;
+  /** VOIX-3 : volume de cette IA (×, 0 à 2 ; absent : 1), en plus du réglage « Voix des IA » du joueur. */
+  readonly volume?: number | undefined;
   /** Muette : ses messages restent écrits, sans voix. */
   readonly mute?: boolean | undefined;
 }
 
 /** Bornes des réglages (schéma du niveau et curseurs du Lab). */
 export const VOICE_LIMITS = {
-  rate: [1, 6], pitch: [0.4, 2.5], tone: [0.3, 2], artic: [0.3, 2], grain: [0, 2], pauses: [0.2, 3], melody: [0, 3], mood: [0, 2],
+  rate: [1, 6], pitch: [0.4, 2.5], tone: [0.3, 2], artic: [0.3, 2], grain: [0, 2], pauses: [0.2, 3], melody: [0, 3], mood: [0, 2], volume: [0, 2],
 } as const satisfies Record<string, readonly [number, number]>;
 export type VoiceKnob = keyof typeof VOICE_LIMITS;
 
