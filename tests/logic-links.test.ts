@@ -55,4 +55,26 @@ describe('renvois du graphe d’Orchestrer vers les onglets', () => {
     const animer = graph.nodes.filter(node => node.system === 'reaction' && nodeJumps(room, node).some(jump => jump.tab === 'animer' && jump.clip));
     expect(animer.length).toBeGreaterThan(0);
   });
+
+  it('Complexe : « Quand… » a ses instants sans objet, dont le début du niveau et l’humeur d’une IA (ORCH-11)', () => {
+    const room = complexeRoom();
+    const graph = logicGraph(room);
+    const start = graph.nodes.find(node => node.id === 'event:level-starts');
+    expect(start?.label).toBe('Début du niveau');
+    expect(graph.edges.filter(edge => edge.from === 'event:level-starts').length).toBeGreaterThan(1);
+    const moods = graph.nodes.filter(node => node.id.startsWith('event:mood:'));
+    expect(moods.length).toBeGreaterThan(0);
+    expect(nodeVoices(room, moods[0]!).length).toBe(1);
+  });
+
+  it('Complexe : hors des pièces, la logique se range par énigme (« ZIA », « IA ») (ORCH-12)', () => {
+    const graph = logicGraph(complexeRoom());
+    const topics = new Set(graph.nodes.map(node => node.topic).filter(Boolean));
+    expect(topics.has('ZIA')).toBe(true);
+    expect(topics.has('IA')).toBe(true);
+    // Un instant qui ne lance que des réactions de ZIA va dans sa bande ; le début du niveau reste commun.
+    expect(graph.nodes.find(node => node.id === 'event:stat:bumps')?.topic).toBe('ZIA');
+    expect(graph.nodes.find(node => node.id === 'event:level-starts')?.topic).toBeUndefined();
+    expect(graph.nodes.every(node => !(node.piece && node.topic))).toBe(true);
+  });
 });

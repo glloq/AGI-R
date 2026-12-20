@@ -128,8 +128,9 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     const byKey = new Map(lines.map(line => [line.system + ':' + line.key, line]));
     groupBar.hidden = group.length < 2 && !isolated;
     const litLine = !selected && lit ? byKey.get(lit) : undefined;
-    if (!litLine) lit = selected ? lit : undefined;
-    litBar.hidden = !litLine;
+    const litEvent = !selected && lit?.startsWith('event:') ? lit : undefined;
+    if (!litLine && !litEvent) lit = selected ? lit : undefined;
+    litBar.hidden = !litLine && !litEvent;
     if (litLine) litName.textContent = litName.title = litLine.group && litLine.system === 'reaction' ? `${litLine.group} · ${litLine.label}` : litLine.label;
     groupName.textContent = isolated ? `Montage isolé · ${isolated.size} objets` : `${group.length} objets choisis`;
     isolate.textContent = isolated ? 'Tout montrer' : 'Isoler';
@@ -140,6 +141,11 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     const byId = byKey;
     const builtins = current.sections.find(section => section.system === 'builtin')?.lines ?? [];
     const graph = linesGraph(room ?? { entities: [] }, lines, builtins, [...new Set([...(selected ? [selected] : []), ...group])]);
+    if (litEvent) {
+      const shownEvent = graph.nodes.find(node => node.id === litEvent);
+      if (shownEvent) litName.textContent = litName.title = shownEvent.label;
+      else { lit = undefined; litBar.hidden = true; }
+    }
     // The keyboard stays on its node when the graph is drawn again (a selection, an edit).
     const focused = result.contains(document.activeElement) ? (document.activeElement as HTMLElement).closest<HTMLElement>('[data-graph-node]')?.dataset.graphNode : undefined;
     const pieces = new Map((room && planRoomGroups(room)?.groups || []).map(item => [item.id, item.label]));
@@ -151,6 +157,12 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
       const line = byId.get(id);
       if (line && line.system !== 'builtin') return buttonFor(line);
       const node = graph.nodes.find(item => item.id === id)!;
+      if (node.system === 'event') {
+        // ORCH-11: an instant with no object; a click lights the reactions it starts.
+        const card = button('', { 'data-graph-event': id, title: 'Les réactions que cet instant lance' }, () => { lit = id; draw(); });
+        card.append(el('small', {}, glyph('clock'), 'Quand'), el('strong', { text: node.label }), el('span', { text: node.detail }));
+        return card;
+      }
       const box = button('', { 'data-graph-object': node.entity ?? '', ...(line ? { 'data-mixed-line': id } : {}), title: 'Choisir l’objet dans la vue (Maj+clic : en choisir plusieurs)' }, () => node.entity && select?.(node.entity));
       box.addEventListener('click', event => {
         if (!event.shiftKey || !node.entity || !montage) return;
@@ -207,7 +219,9 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
   function buttonFor(line: LogicLine) {
     const id = line.system + ':' + line.key;
     // ORCH-9 (docs/125): a line clicked lights its chain as an object does (what starts it, what it does).
-    const card = button('', { 'data-mixed-line': id }, () => { lit = id; open(line); draw(); });
+    // ORCH-12: a message is no sheet of its own: its click only lights who sends it and who waits for it
+    // (it used to open the first reaction met, or « Objectifs » when only ZIA sends it).
+    const card = button('', { 'data-mixed-line': id }, () => { lit = id; if (line.system !== 'message') open(line); draw(); });
     card.append(el('small', {}, glyph(systemIcons[line.system]), origin[line.system] + scope.label(line),
       line.off ? el('b', { text: 'Désactivée' }) : undefined),
       el('strong', { text: line.group ? line.group + ' · ' + line.label : line.label }),

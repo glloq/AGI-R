@@ -1,6 +1,23 @@
 import type { Room } from './room';
 import { levelLogic, type LogicLine, type LogicSystem } from './level-logic';
 import { planRoomGroups } from './room-groups';
+import type { Reaction } from './reactions';
+import { PLAY_STATS } from './play-stats';
+import { aiCast } from './ai-cast';
+
+const plural = (value: number) => (Number.isInteger(value) ? String(value) : value.toFixed(1).replace('.', ','));
+/** The node of an instant that names no object, or nothing (an object's trigger is drawn by the object). */
+function eventOf(trigger: Reaction['when'][number]): { id: string; label: string; detail: string } | undefined {
+  if (trigger.on === 'level-starts') return { id: 'event:level-starts', label: 'Début du niveau', detail: 'Une fois, quand la partie commence' };
+  if (trigger.on === 'objectives-done') return { id: 'event:objectives-done', label: 'Objectifs atteints', detail: 'Tous les objectifs du niveau sont faits' };
+  if (trigger.on === 'every') return { id: 'event:every:' + trigger.seconds, label: `Toutes les ${plural(trigger.seconds)} s`, detail: 'Horloge du niveau' };
+  if (trigger.on === 'stat-reaches') return { id: 'event:stat:' + trigger.stat, label: PLAY_STATS[trigger.stat].label, detail: 'Statistique de la partie' };
+  if (trigger.on === 'mood-becomes') {
+    const who = trigger.who ?? 'zia';
+    return { id: 'event:mood:' + who, label: `Humeur de ${aiCast[who].name}`, detail: 'Quand son humeur change' };
+  }
+  return undefined;
+}
 
 /**
  * The level's logic as one graph (AUTO-4, docs/97, greg's answer 921). Each line of « Logique du
@@ -14,7 +31,8 @@ export type LogicEdgeKind = 'when' | 'do' | 'wire' | 'builtin';
 export interface LogicGraphNode {
   /** `<system>:<key>` for a line (as `data-mixed-line`), `object:<id>` for an object. */
   readonly id: string;
-  readonly system: LogicSystem | 'object';
+  /** `event`: ORCH-11, an instant that belongs to no object (the level starts, a clock, a mood, a statistic). */
+  readonly system: LogicSystem | 'object' | 'event';
   readonly label: string;
   readonly detail: string;
   /** What the object does by itself, when it does something. */
@@ -23,13 +41,15 @@ export interface LogicGraphNode {
   /** The object, for an object's node (selected in the view when chosen). */
   readonly entity?: string | undefined;
   readonly piece?: string | undefined;
+  /** ORCH-12 (docs/125): for a node of no piece, the puzzle it belongs to (« ZIA », « IA »…), its band. */
+  readonly topic?: string | undefined;
   readonly off?: boolean | undefined;
   readonly column: number;
 }
 export interface LogicGraphEdge { readonly from: string; readonly to: string; readonly kind: LogicEdgeKind }
 export interface LogicGraph { readonly nodes: readonly LogicGraphNode[]; readonly edges: readonly LogicGraphEdge[] }
 
-type GraphRoom = Pick<Room, 'entities' | 'floorPlan'>;
+type GraphRoom = Pick<Room, 'entities' | 'floorPlan'> & { readonly reactions?: Room['reactions'] };
 
 /** `extra`: objects shown even when no line names them (the selection, to pull a first wire from it). */
 export function linesGraph(room: GraphRoom, lines: readonly LogicLine[], builtins: readonly LogicLine[] = [], extra: readonly string[] = []): LogicGraph {
@@ -59,6 +79,16 @@ export function linesGraph(room: GraphRoom, lines: readonly LogicLine[], builtin
     return key;
   };
   for (const id of extra) if (entity.has(id)) object(id);
+  // ORCH-11 (docs/125): what starts a reaction without any object (the level starts, a clock, an
+  // AI's mood, a statistic of the play) is a node of its own in « Quand… », so that column tells
+  // every reaction's start, not only the objects'.
+  const reactionsById = new Map((room.reactions ?? []).map(item => [item.id, item]));
+  const event = (trigger: Reaction['when'][number]) => {
+    const made = eventOf(trigger);
+    if (!made) return undefined;
+    if (!nodes.has(made.id)) nodes.set(made.id, { id: made.id, system: 'event', label: made.label, detail: made.detail, builtin: [] });
+    return made.id;
+  };
   const lineId = (line: LogicLine) => `${line.system}:${line.key}`;
   const shown = new Map(lines.map(line => [lineId(line), line]));
   for (const line of lines) {
@@ -73,6 +103,10 @@ export function linesGraph(room: GraphRoom, lines: readonly LogicLine[], builtin
       if (!entity.has(id) || (line.system === 'builtin' && id === line.key)) continue;
       if (roles.has('listens') || (roles.has('reads') && !roles.has('commands'))) edge(object(id), key, kind);
       if (roles.has('commands')) edge(key, object(id), kind === 'when' ? 'do' : kind);
+    }
+    if (line.system === 'reaction') for (const trigger of reactionsById.get(line.key)?.when ?? []) {
+      const from = event(trigger);
+      if (from) edge(from, key, 'when');
     }
     // « Lancer le dialogue » (DG-1): the reaction starts the dialogue's node.
     for (const id of line.dialogues ?? []) if (shown.has('dialogue:' + id)) edge(key, 'dialogue:' + id, 'do');
@@ -107,7 +141,16 @@ export function linesGraph(room: GraphRoom, lines: readonly LogicLine[], builtin
     const near = new Set(edges.filter(item => item.from === node.id || item.to === node.id).map(item => pieceOf.get(item.from === node.id ? item.to : item.from)).filter(Boolean));
     if (near.size === 1) pieceOf.set(node.id, [...near][0]);
   }
-  return { nodes: list.map(node => ({ ...node, piece: pieceOf.get(node.id) })), edges };
+  // ORCH-12: what stays out of every piece is grouped by its puzzle (the reaction's group), and a
+  // dialogue, a message or a memory joins the puzzle of the lines it links, when they share one.
+  const topicOf = new Map<string, string>();
+  for (const node of list) if (pieceOf.get(node.id) === undefined && node.system === 'reaction' && node.line?.group) topicOf.set(node.id, node.line.group);
+  for (let pass = 0; pass < 2; pass++) for (const node of list) {
+    if (pieceOf.get(node.id) !== undefined || topicOf.has(node.id)) continue;
+    const near = new Set(edges.filter(item => item.from === node.id || item.to === node.id).map(item => topicOf.get(item.from === node.id ? item.to : item.from)).filter(Boolean));
+    if (near.size === 1) topicOf.set(node.id, [...near][0]!);
+  }
+  return { nodes: list.map(node => ({ ...node, piece: pieceOf.get(node.id), topic: topicOf.get(node.id) })), edges };
 }
 
 /** The whole level as a graph (tests, and the first drawing before any filter). */

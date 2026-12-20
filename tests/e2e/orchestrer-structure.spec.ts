@@ -23,6 +23,9 @@ test('Orchestrer · en-tête allégé, bandes par pièce, sélection qui reste n
   await expect(graph.locator('.logic-columns')).toContainText('Agit sur');
   const lanes = graph.locator('[data-graph-lane]');
   await expect(lanes.first()).toHaveAttribute('data-graph-lane', '');
+  // ORCH-12 : « Tout le niveau » est découpé par énigme ; ces bandes n'ont pas « Seulement cette pièce ».
+  await expect(graph.locator('[data-graph-lane="topic:ZIA"]')).toContainText('Tout le niveau · ZIA');
+  await expect(graph.locator('[data-graph-lane="topic:ZIA"] [data-graph-lane-only]')).toHaveCount(0);
   expect(await lanes.count()).toBeGreaterThan(2);
   const all = await graph.locator('[data-graph-node]').count();
   // Une bande repliée cache ses nœuds, un second clic les rend.
@@ -31,7 +34,7 @@ test('Orchestrer · en-tête allégé, bandes par pièce, sélection qui reste n
   await graph.locator('[data-graph-lane-fold=""]').click();
   await expect.poll(() => graph.locator('[data-graph-node]').count()).toBe(all);
   // « Seulement cette pièce » ne garde que sa bande, et revient au niveau entier.
-  await lanes.nth(1).locator('[data-graph-lane-only]').click();
+  await graph.locator('[data-graph-lane-only]').first().click();
   await expect(lanes).toHaveCount(1);
   await lanes.first().locator('[data-graph-lane-only]').click();
   await expect.poll(() => graph.locator('[data-graph-node]').count()).toBe(all);
@@ -65,6 +68,14 @@ test('Orchestrer · en-tête allégé, bandes par pièce, sélection qui reste n
   await graph.locator('[data-mixed-line^="message:"][data-chosen]').press('Escape');
   await expect(graph.locator('.logic-node[data-dim]')).toHaveCount(0);
   await expect(page.locator('[data-mixed-lit]')).toBeHidden();
+  // ORCH-11 : les déclencheurs sans objet (début du niveau…) ont leur carte dans « Quand… », reliée à la réaction.
+  const start = graph.locator('[data-graph-event="event:level-starts"]');
+  await expect(start).toBeVisible();
+  await start.click();
+  await expect(page.locator('[data-mixed-lit]')).toBeVisible();
+  await expect.poll(() => graph.locator('.logic-node[data-dim]').count()).toBeGreaterThan(3);
+  await page.locator('[data-mixed-unlit]').click();
+  await expect(graph.locator('.logic-node[data-dim]')).toHaveCount(0);
   // Renvoi ↗ ZIA d'une réaction qui lance un dialogue : l'onglet ZIA s'ouvre.
   const chip = graph.locator('[data-mixed-line^="reaction:"] [data-graph-jump="zia"]').first();
   await chip.scrollIntoViewIfNeeded();
