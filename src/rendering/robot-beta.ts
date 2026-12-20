@@ -1,5 +1,5 @@
 import { sliceGap } from '../loading/browser';
-import { Box3, BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, SRGBColorSpace, Vector3, type Object3D, type Vector3Tuple } from 'three';
+import { Box3, BufferGeometry, CanvasTexture, Euler, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, SRGBColorSpace, Vector3, type Object3D, type Vector3Tuple } from 'three';
 import { createOverheatLed, disposeLed, placeOnBack } from './overheat-led';
 import type { RobotModeId } from '../content/robot-modes';
 import { robotDimensions } from '../runtime/robot';
@@ -42,6 +42,16 @@ const LEAN_RANGE = [-0.75, 0.35] as const;
  */
 const SWAY = { accel: 0.04, turn: 0.07, twist: 0.035, pitch: 0.12, roll: 0.07, yaw: 0.08, landing: 2.2 } as const;
 const SWAY_SPRING = { frequency: 7.5, damping: 0.42 } as const;
+/**
+ * RIG-7 (greg 2026-12-20 6 h 49): on its legs, the robot leans where it goes, gently in the tall
+ * tank, more standing: forwards with its speed (rad per m/s) and into a turn (rad per m/s × rad/s,
+ * at most `roll`). The compact tank keeps its old lean out of the turns.
+ */
+const LEAN_INTO: Record<RobotModeId, { forward: number; turn: number; roll: number }> = {
+  compact: { forward: 0, turn: -SWAY.turn, roll: SWAY.roll },
+  tall: { forward: 0.025, turn: 0.03, roll: 0.06 },
+  humanoid: { forward: 0.06, turn: 0.06, roll: 0.12 },
+};
 /** Smoothing of the speed read from the positions (s): the world moves in steps. */
 const SPEED_SMOOTH = 0.08;
 /** Share of the shins' stroke folded away while a humanoid jump charges (the knees bend). */
@@ -61,6 +71,8 @@ const ease = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const HUMANOID_LEAN = 0.1;
 /** …and the knees stay bent, about 160° between thigh and shin (rad off straight). */
 const KNEE_BEND = 0.35;
+/** The hips' swing on their two other axes (greg 2026-12-20: ±10°), rad. */
+export const HIP_SWING = 10 * Math.PI / 180;
 /** Steps of the stand-up table: the legs' joints measured along the change of mode. */
 const STAND_STEPS = 12;
 /** Humanoid shins lean forward about the feet (greg, 2026-12-15: 10-15°), rad (−: top forward). */
@@ -264,6 +276,9 @@ export class BetaRobot implements RobotRig {
   private trainee_ = false;
   /** Where the straitjacket's bytes come from (set by `loadBetaRobot`; tests give the file). */
   vestBytes: (() => Promise<ArrayBuffer | undefined>) | undefined;
+  private readonly hipTurn = new Quaternion();
+  private readonly hipEuler = new Euler();
+  private readonly axisX = new Vector3(1, 0, 0);
   /** The hull's sway taken from the feet (rad, RIG-6): the shins lean with it. */
   private footSway = 0;
   /** The knee in the thigh's frame (the shin's cross bar, RIG-6), for `fitLegs`. */
@@ -821,7 +836,13 @@ export class BetaRobot implements RobotRig {
       tk = kz - hz;
     }
     const angle = Math.atan2(tk, ty) - Math.atan2(this.knee.z, this.knee.y) - a;
-    for (const each of this.hips) each.rotation.x = angle;
+    // RIG-7 (greg 2026-12-20 6 h 48): the hips turn on three axes. Besides opening the legs
+    // (X), they swing them ±10° on the other two, so that when the hull rolls or twists over its
+    // legs (inertia, turning), the thighs stay in the legs' plane, their knees over the shins.
+    this.turn.copy(this.chassis.quaternion).invert().multiply(this.hipTurn.setFromAxisAngle(this.axisX, a + angle));
+    this.hipEuler.setFromQuaternion(this.turn, 'XYZ');
+    const swing = (value: number) => Math.max(-HIP_SWING, Math.min(HIP_SWING, value));
+    for (const each of this.hips) each.rotation.set(this.hipEuler.x, swing(this.hipEuler.y), swing(this.hipEuler.z));
     this.shinsAt(slide, lean);
   }
 
@@ -1165,12 +1186,14 @@ export class BetaRobot implements RobotRig {
     motion.turn += (turn / seconds - motion.turn) * k;
     motion.accel += ((motion.speed - before) / seconds - motion.accel) * k;
     const clamp = (value: number, limit: number) => Math.max(-limit, Math.min(limit, value));
-    // Speeding up (forward is −Z): the hull lags, nose up; braking, it dips. Turning left (heading
-    // up), it leans out to the right and twists behind the tracks.
-    this.sway.pitch.update(clamp(motion.accel * SWAY.accel, SWAY.pitch), seconds);
-    this.sway.roll.update(clamp(-motion.speed * motion.turn * SWAY.turn, SWAY.roll), seconds);
+    // Speeding up (forward is −Z): the hull lags, nose up; braking, it dips; on its legs it leans
+    // forwards with its speed. Turning left (heading up), it leans into the turn (the compact
+    // tank, out of it) and twists behind the tracks.
+    const lean = LEAN_INTO[this.current];
+    this.sway.pitch.update(clamp(motion.accel * SWAY.accel - motion.speed * lean.forward, SWAY.pitch), seconds);
+    this.sway.roll.update(clamp(motion.speed * motion.turn * lean.turn, lean.roll), seconds);
     this.sway.twist.update(clamp(-motion.turn * SWAY.twist, SWAY.yaw), seconds);
-    const still = Math.abs(motion.accel) < 0.05 && Math.abs(motion.turn) < 0.05;
+    const still = Math.abs(motion.accel) < 0.05 && Math.abs(motion.turn) < 0.05 && Math.abs(motion.speed) < 0.05;
     motion.swaying = !still || !(['pitch', 'roll', 'twist'] as const).every(key => this.sway[key].settled(0, 2e-3));
     if (!motion.swaying) for (const spring of Object.values(this.sway)) spring.reset(0);
   }

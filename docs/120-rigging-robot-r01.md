@@ -99,6 +99,14 @@ Pas fait : la prise d'objets (note 52), qui choisira `reach` ou `ram` selon la d
   course (12 cm) pour lever le robot.
 - Bras : pour se dresser, levés devant à l'horizontale (plaque −90°), puis ouverts.
 
+## RIG-7 — hanches à 3 axes, pencher vers où l'on va (fait, greg 2026-12-20 6 h 48 – 6 h 49)
+- Hanches : en plus de l'ouverture (X), ±10° sur Y et Z (`HIP_SWING`). `fitLegs` les tourne
+  contre le roulis et la torsion de la caisse : la cuisse reste dans le plan de sa jambe.
+- Pencher vers où l'on va (`LEAN_INTO`) : en roulant, la caisse penche en avant (tank levé
+  0,025 rad par m/s, humanoïde 0,06) et dans le virage (tank levé au plus 0,06 rad, humanoïde 0,12) ;
+  le compact garde l'ancien roulis vers l'extérieur. Le recul à l'accélération et la plongée au
+  freinage restent, par-dessus.
+
 ## Banc d'essai
 
 Hors dépôt (scripts de fil) : une page Vite qui charge `public/robot/r01-beta.glb`, joue des
