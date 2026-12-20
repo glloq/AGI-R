@@ -1023,6 +1023,8 @@ export const floorPlanSchema = z.strictObject({
      * falls through, into the room when 50 cm or more are free under it (laid high, or upstairs
      * over a room), else into the dark: to the duct `to` (at `toAt` on its middle line, absent:
      * halfway along it), or, without `to`, a « déconnexion » that sends R-01 back to its start.
+     * `bottom` with `grate` (lot CONDUITS-8): a trap grate over the hole, swinging down as R-01
+     * rolls onto it.
      */
     openings: z.optional(z.array(z.strictObject({
       side: z.int().check(z.minimum(0), z.maximum(14)), at: num(0, 100), face: z.enum(['top', 'bottom']),

@@ -165,3 +165,29 @@ test('Conduits : départ en hauteur, tout le conduit monté par la flèche Y, un
   await page.keyboard.press('Escape');
   await expect(view).not.toHaveAttribute('data-duct-picked', /./);
 });
+
+test('Conduits : une grille piège posée d’un clic sur le conduit, remise en simple trou (CONDUITS-8)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.locator(hooks.leftTab.outils).click();
+  await openTool(left, 'ducts');
+  const side = left.locator('[data-duct-side]');
+  const [a, b] = await screen(view, [[-1, 0, -2], [-5, 0, -2]]);
+  await page.mouse.click(a![0], a![1]);
+  await page.mouse.click(b![0], b![1]);
+  await page.keyboard.press('Enter');
+  await expect(view).toHaveAttribute('data-duct-selected', 'conduit-2');
+  // In the room, on its first side: a trap grate, 1 m long, that gives way under R-01.
+  const [spot] = await screen(view, [[-2.1, 0.39, -2]]);
+  await page.mouse.click(spot![0], spot![1]);
+  await expect(side.locator('[data-duct-part="side-0"]')).toBeVisible();
+  await side.locator('[data-duct-here="trap"]').click();
+  await expect(view).toHaveAttribute('data-duct-falls', /^0:[\d.]+ piège$/);
+  expect(await entityCount(page, 'plan-duct-conduit-2-opening-1-trap')).toBe(1);
+  // A plain hole again.
+  await side.locator('[data-duct-trap="0"]').uncheck();
+  await expect(view).toHaveAttribute('data-duct-falls', /^0:[\d.]+$/);
+  expect(await entityCount(page, 'plan-duct-conduit-2-opening-1-trap')).toBe(0);
+});
