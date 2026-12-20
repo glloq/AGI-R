@@ -26,6 +26,14 @@ test('Animer : qui lance l’animation, pistes lisibles, bras articulé, panneau
   await expect(page.locator('[data-anim-dock]')).toBeVisible();
   await clip.selectOption('sortie-de-boite');
 
+  // The actions of R-01 stay in their column at 1366 px (ANIMER-9: long names spilled over the list).
+  await page.locator('[data-anim-tab="robot"]').click();
+  const spilled = await page.locator('.anim-robot-palette').evaluate(palette => {
+    const right = palette.getBoundingClientRect().right;
+    return [...palette.querySelectorAll('.anim-robot-kinds button')].filter(button => button.getBoundingClientRect().right > right + 1).length;
+  });
+  expect(spilled).toBe(0);
+
   await page.locator('[data-anim-tab="timeline"]').click();
 
   // The red room's arm: one « Articulation » track per joint, under the arm's name.

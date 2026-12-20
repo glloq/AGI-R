@@ -104,3 +104,6 @@ Chaque curseur d'articulation a son ◆, comme les autres propriétés de l'insp
   passaient sur les secondes de la règle : chacun est coupé avant le repère suivant, sur le fond de
   la règle.
 - Une piste d'articulation nommée (« Bras · Base ») dit « Articulation » au lieu de « Pièce articulée ».
+- Volet Robot à 1366 px : les boutons d'actions aux noms longs (« Camisole tirée sans succès »)
+  débordaient sur la liste des actions (colonne de grille à sa largeur de contenu). Deux colonnes
+  bornées, noms sur deux lignes ; le test e2e vérifie qu'aucun bouton ne dépasse.

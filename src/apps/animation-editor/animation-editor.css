@@ -282,9 +282,10 @@ select.is-forced { border-color: #ff9f43; color: #ff9f43; }
    full width, instead of a third column where their lists were cut to a letter. */
 @container (max-width: 900px) {
   .anim-pane[data-anim-pane="robot"] { flex-wrap: wrap; overflow: auto; align-content: flex-start; gap: 0 12px; }
-  .anim-robot-palette { flex: 0 0 210px; overflow: visible; }
-  .anim-robot-kinds { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); }
-  .anim-robot-kinds button { font-size: .76rem; padding: 3px 5px; }
+  .anim-robot-palette { flex: 0 0 210px; overflow: visible; grid-template-columns: minmax(0, 1fr); }
+  /* Two columns that never spill over the list (ANIMER-9: « Camisole tirée sans succès » did). */
+  .anim-robot-kinds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .anim-robot-kinds button { font-size: .76rem; padding: 3px 5px; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
   .anim-robot-list { flex: 1 1 0; overflow: visible; }
   .anim-robot-fields { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
   .anim-gestures { flex: 1 1 100%; overflow: visible; border-left: 0; border-top: 1px solid var(--line); }
