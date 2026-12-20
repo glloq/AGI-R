@@ -1033,6 +1033,8 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     if (on && !editor.editing) testSnapshot(host, lab.session().world, tools.chosen);
   };
   const focusButton = q<HTMLButtonElement>('[data-auto-focus]');
+  /** Where « Focus » goes back to in the head (before « Élargir »). */
+  const headHome = q<HTMLButtonElement>('[data-auto-wide]');
   function focusColumns(enabled: boolean) {
     shell.toggleAttribute('data-auto-focus', enabled);
     focusButton.setAttribute('aria-pressed', String(enabled));
@@ -1066,6 +1068,14 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       q<HTMLButtonElement>(`[data-auto-view="${previous.mode}"]`).focus();
     } finally { returning = false; }
   };
+  // ORCH-7 (docs/125): on the graph the head would hold « Focus » alone; it goes to the end of the
+  // graph's first bar and the head folds away, a row more for the graph.
+  function placeFocus(shownView = currentView()) {
+    const onGraph = shownView === 'mixed' && editor.editing && !!mixed;
+    if (onGraph && focusButton.parentElement !== mixed!.bar) mixed!.bar.append(focusButton);
+    else if (!onGraph && focusButton.parentElement !== headHome.parentElement) headHome.before(focusButton);
+    q('.auto-head').toggleAttribute('data-empty', onGraph);
+  }
   function applyView() {
     const shownView = currentView();
     dock.dataset.view = shownView;
@@ -1077,6 +1087,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     }
     // ORCH-1 (docs/125): the graph is the atelier; its tab and « ← » show only while « Réactions » or « Câblage » is open in large, to come back.
     q<HTMLElement>('.auto-views').hidden = back.hidden = shownView === 'mixed';
+    placeFocus(shownView);
   }
   for (const tab of dock.querySelectorAll<HTMLButtonElement>('[data-auto-view]')) {
     tab.onclick = () => {
@@ -1217,6 +1228,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
         }
       });
       mixed.fill(current, index(current), chosen, editing ? editor.selectedIds : []);
+      placeFocus();
     }
     if (editing) {
       reactionsPanel.selection(chosen);

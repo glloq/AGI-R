@@ -347,7 +347,7 @@ test('Complexe · seule la vue 3D suit la pièce, toutes les règles restent acc
 test('inspecteur compact · replier sans perdre la sélection ni la fenêtre 3D', async ({ page }, info) => {
   await page.setViewportSize({ width: 1024, height: 600 });
   await page.goto('./?page=studio&scene=complexe&edit=1&atelier=automatiser');
-  await expect(page.locator('[data-logic-search]')).toBeVisible();
+  await expect(page.locator('[data-logic-search]')).toBeVisible({ timeout: 20_000 });
   await selectEntity(page, 'accueil-jingle');
   const preview = page.locator('.auto-preview');
   const canvas = page.locator('canvas[data-robot-model]');

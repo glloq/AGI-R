@@ -8,6 +8,7 @@ import { filterLogic, logicRoleWords, objectLogic, type LevelLogic, type LogicLi
 import type { IconName } from '../icons';
 import { button, el, glyph } from './reaction-dom';
 import { logicTabColours, nodeTab } from '../../content/logic-links';
+import { planRoomGroups } from '../../content/room-groups';
 
 /** What the page « Logique » needs from the atelier: the room, the selection, and where a line opens. */
 export interface LogicIndexHost {
@@ -19,6 +20,23 @@ export interface LogicIndexHost {
   /** A new reaction from the object selected: started by it, or commanding it. */
   create(mode: 'when' | 'do', chosen?: { readonly when?: Trigger; readonly step?: Step }): void;
   guided(room: Room, selectionId: string, reaction: Reaction): void;
+}
+
+const GROUP_KEY = 'agi-r-logic-group';
+
+/** ORCH-6: the lines by piece of the plan (a line naming objects of two pieces shows in both); « Tout le niveau » first. */
+function piecesOf(room: Room, lines: readonly LogicLine[]): [string, string, LogicLine[]][] {
+  const groups = planRoomGroups(room)?.groups ?? [];
+  const owner = new Map<string, string>();
+  for (const group of groups) for (const id of group.members) owner.set(id, group.id);
+  const bands = new Map<string, LogicLine[]>([['', []], ...groups.map(group => [group.id, []] as [string, LogicLine[]])]);
+  for (const line of lines) {
+    const places = new Set([...line.objects.keys()].map(id => owner.get(id)).filter((id): id is string => id !== undefined));
+    if (!places.size) places.add('');
+    for (const id of places) bands.get(id)?.push(line);
+  }
+  const titles = new Map(groups.map(group => [group.id, group.label]));
+  return [...bands].filter(([, items]) => items.length).map(([id, items]) => [id, id ? titles.get(id)! : 'Tout le niveau', items]);
 }
 
 /** ORCH-2: up to this many lines, the list of « Logique » opens every family (it fits). */
@@ -99,7 +117,21 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
    * 2026-12-20: « très long et brouillon quand tout est ouvert par défaut »): folded under their
    * count by default; open on a search, or on the lines of the object chosen.
    */
-  const opened = new Map<LogicSystem, boolean>();
+  const opened = new Map<string, boolean>();
+  /**
+   * ORCH-6 (docs/125): the list sorted by family (« Par type ») or by piece of the plan (« Par
+   * pièce »), as the graph's bands and the tree sort the level. Remembered on this computer.
+   */
+  let byPiece = (() => { try { return localStorage.getItem(GROUP_KEY) === 'piece'; } catch { return false; } })();
+  const groupBar = el('div', { class: 'logic-group', role: 'group', 'aria-label': 'Ranger la logique' });
+  const groupButtons = (['type', 'piece'] as const).map(mode => button(mode === 'type' ? 'Par type' : 'Par pièce', { 'data-logic-group': mode,
+    title: mode === 'type' ? 'Ranger par famille : réactions, liens, animations, dialogues…' : 'Ranger par pièce du plan, comme le graphe et l’arborescence' }, () => {
+    byPiece = mode === 'piece';
+    try { localStorage.setItem(GROUP_KEY, mode); } catch { /* This visit only. */ }
+    renderResults();
+  }));
+  groupBar.append(...groupButtons);
+  head.append(groupBar);
   const name = (id: string) => room?.entities.find(entity => entity.id === id)?.label ?? id;
 
   const lineButton = (line: LogicLine, context?: string) => {
@@ -180,10 +212,7 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
     // A native details toggle is dispatched later. Capture the user's folded sections
     // before replacing their DOM, but never remember the forced-open search results.
     if (!root.hasAttribute('data-logic-searching') && !root.hasAttribute('data-logic-narrowed')) {
-      for (const box of list.querySelectorAll<HTMLDetailsElement>('details[data-logic-section]')) {
-        const system = box.dataset.logicSection as LogicSystem;
-        opened.set(system, box.open);
-      }
+      for (const box of list.querySelectorAll<HTMLDetailsElement>('details[data-logic-fold]')) opened.set(box.dataset.logicFold!, box.open);
     }
     const searching = !!search.value.trim();
     root.toggleAttribute('data-logic-searching', searching);
@@ -210,12 +239,24 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
       }
       return;
     }
+    for (const item of groupButtons) item.setAttribute('aria-pressed', String((item.dataset.logicGroup === 'piece') === byPiece));
+    const fold = (key: string, box: HTMLDetailsElement) => {
+      box.dataset.logicFold = key;
+      box.open = narrowed || (opened.get(key) ?? short);
+      if (!narrowed) box.ontoggle = () => { if (box.isConnected) opened.set(key, box.open); };
+      return box;
+    };
+    if (byPiece && room) {
+      list.replaceChildren(...piecesOf(room, sections.flatMap(section => section.lines)).map(([id, title, lines]) => {
+        const box = fold('piece:' + id, el('details', { class: 'logic-section', 'data-logic-piece': id }));
+        box.append(el('summary', { title: id ? 'La logique qui nomme un objet de cette pièce' : 'Ce qui ne tient pas dans une seule pièce : début du niveau, mémoires, messages, dialogues' },
+          glyph('roomRect'), ` ${title} `, el('small', { text: `${lines.length}` })), ...lines.map(line => lineButton(line)));
+        return box;
+      }));
+      return;
+    }
     list.replaceChildren(...sections.map(section => {
-      const box = el('details', { class: 'logic-section', 'data-logic-section': section.system });
-      box.open = narrowed || (opened.get(section.system) ?? short);
-      if (!narrowed) box.ontoggle = () => {
-        if (box.isConnected) opened.set(section.system, box.open);
-      };
+      const box = fold(section.system, el('details', { class: 'logic-section', 'data-logic-section': section.system }));
       const summaryNode = el('summary', { title: systemHelp[section.system] });
       summaryNode.append(glyph(systemIcons[section.system], section.system), ` ${section.title} `, el('small', { text: `${section.lines.length}` }));
       box.append(summaryNode, ...section.lines.map(line => lineButton(line)));

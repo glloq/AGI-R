@@ -823,7 +823,7 @@
 .logic-graph[data-focused] .logic-node[data-dim]:hover, .logic-graph[data-focused] .logic-node[data-dim]:focus-visible { opacity: 1; }
 .logic-graph-wires path[data-dim] { opacity: .18; }
 .logic-jumps { display: flex; flex-wrap: wrap; gap: 4px; }
-.logic-jumps [data-graph-jump] { padding: 0 6px; border-radius: 9px; font-size: .7rem; color: #0e171d; background: var(--tab); cursor: pointer; }
+.logic-jumps [data-graph-jump]:not(.logic-voice) { padding: 0 6px; border-radius: 9px; font-size: .7rem; color: #0e171d; background: var(--tab); cursor: pointer; }
 .logic-jumps [data-graph-jump]:hover { filter: brightness(1.15); text-decoration: underline; }
 .mixed-focus { color: #a7e6d9; font-size: .75rem; }
 .mixed-lines .logic-graph-legend, .logic-legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: .72rem; color: var(--muted); }
@@ -833,3 +833,17 @@
 .logic-sections .logic-line small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .logic-lane strong[role="button"] { cursor: pointer; }
 .logic-lane[data-folded] { opacity: .8; }
+/* ORCH-5: the AIs of a node, each in her ink (ZIA vert, Rouge, Bleu, Gris, Roux). */
+.logic-jumps .logic-voice { padding: 0 6px; border-radius: 3px; font-size: .7rem; font-weight: 600; color: var(--voice); background: var(--voice-bg); border: 1px solid var(--voice); }
+.logic-jumps .logic-voice::before { content: "● "; }
+.logic-jumps .logic-voice[role="link"] { cursor: pointer; }
+.logic-jumps .logic-voice[role="link"]:hover { text-decoration: underline; }
+/* ORCH-6: « Par type / Par pièce » above the list. */
+.logic-group { display: inline-flex; border: 1px solid #33485a; border-radius: 6px; overflow: hidden; align-self: flex-start; }
+.logic-group button { padding: 2px 10px; border: 0; border-radius: 0; background: #101c25; color: var(--muted); font-size: .78rem; }
+.logic-group button[aria-pressed="true"] { background: #2a3d49; color: #fff; font-weight: 600; }
+.logic-group button + button { border-left: 1px solid #33485a; }
+.auto-head[data-empty] { display: none; }
+.sheet-bar [data-auto-focus] { margin-left: auto; }
+.sheet-bar [data-auto-focus][aria-pressed="true"] { background: #24554d; border-color: #58cbb6; color: white; }
+.mixed-context .mixed-crumb { padding: 0 6px; font-size: .78rem; background: none; border: 1px solid #3a5568; color: #cfe; }

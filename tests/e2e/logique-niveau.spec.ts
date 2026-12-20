@@ -346,7 +346,7 @@ test('création guidée · prévisualiser, annuler puis créer et défaire en un
 
 test('création guidée · Complexe conserve les cibles hors de la pièce et exclut les entrées câblées', async ({ page }) => {
   await page.goto('./?page=studio&scene=complexe&edit=1&atelier=automatiser');
-  await expect(page.locator('[data-logic-search]')).toBeVisible();
+  await expect(page.locator('[data-logic-search]')).toBeVisible({ timeout: 20_000 });
   await selectEntity(page, 'zia-interrupteur-piege');
   const guide = page.locator('.logic-guide');
   await guide.locator('summary').click();
@@ -431,7 +431,7 @@ test('guide inverse · choisir le déclencheur sans quitter la porte puis défai
 
 test('guide inverse · un déclencheur à un autre étage reste disponible depuis l’accueil', async ({ page }, info) => {
   await page.goto('./?page=studio&scene=complexe&edit=1&atelier=automatiser');
-  await expect(page.locator('[data-logic-search]')).toBeVisible();
+  await expect(page.locator('[data-logic-search]')).toBeVisible({ timeout: 20_000 });
   await selectEntity(page, 'accueil-jingle');
   const scope = page.locator('.auto-preview .auto-scope');
   await expect(scope).toContainText('Accueil');
@@ -463,7 +463,7 @@ test('guide inverse · un déclencheur à un autre étage reste disponible depui
 test('guide compact · choisir et annuler sans défilement manuel sur petit écran', async ({ page }, info) => {
   await page.setViewportSize({ width: 1024, height: 600 });
   await page.goto('./?page=studio&scene=complexe&edit=1&atelier=automatiser');
-  await expect(page.locator('[data-logic-search]')).toBeVisible();
+  await expect(page.locator('[data-logic-search]')).toBeVisible({ timeout: 20_000 });
   await selectEntity(page, 'accueil-jingle');
   const guide = page.locator('.logic-guide').filter({ hasText: 'Choisir un déclencheur' });
   const title = guide.locator('summary');

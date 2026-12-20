@@ -1,6 +1,8 @@
 import type { Room } from './room';
 import type { Step } from './reactions';
 import type { LogicGraphNode } from './logic-graph';
+import { aiCastIds, type AiCastId } from './ai-cast';
+import { speakerOf } from './dialogues';
 
 /**
  * ORCH-3 (docs/125, greg 2026-12-20): each node of the graph of « Orchestrer » says, by a colour,
@@ -26,7 +28,7 @@ export const logicTabColours: Readonly<Record<LogicTab, string>> = {
   construire: '#7fb0e6', animer: '#c79af5', orchestrer: '#f0b45a', sons: '#6fd08c', zia: '#5fd3e0',
 };
 
-type LinkRoom = Pick<Room, 'entities'> & { readonly reactions?: Room['reactions'] };
+type LinkRoom = Pick<Room, 'entities'> & { readonly reactions?: Room['reactions']; readonly dialogues?: Room['dialogues'] };
 
 function walk(steps: readonly Step[], visit: (step: Step) => void) {
   for (const step of steps) {
@@ -72,4 +74,33 @@ export function nodeJumps(room: LinkRoom, node: Pick<LogicGraphNode, 'system' | 
   const order: readonly LogicTab[] = ['construire', 'animer', 'orchestrer', 'zia', 'sons'];
   const own = nodeTab(node);
   return order.filter(tab => tab !== own && found.has(tab)).map(tab => found.get(tab)!);
+}
+
+/**
+ * ORCH-5 (docs/125): the AIs a node makes speak or listens to, in the cast's order — who writes in
+ * a reaction (« Une IA écrit »), whose mood starts it, who speaks in a dialogue. The graph shows
+ * them as small marks of their colour, so the five AIs read apart at a glance.
+ */
+export function nodeVoices(room: LinkRoom, node: Pick<LogicGraphNode, 'system' | 'line'>): readonly AiCastId[] {
+  const found = new Set<AiCastId>();
+  const open = node.line?.open;
+  if (open?.at === 'reaction' && node.line?.system === 'reaction') {
+    const reaction = room.reactions?.find(item => item.id === open.id);
+    if (reaction) {
+      const when = reaction.when as { readonly on?: string; readonly who?: AiCastId };
+      if (when.on === 'mood-becomes') found.add(when.who ?? 'zia');
+      walk(reaction.do, step => {
+        if (step.do === 'zia') found.add(step.who ?? 'zia');
+        else if (step.do === 'dialogue') for (const who of dialogueVoices(room, step.dialogue)) found.add(who);
+      });
+    }
+  }
+  if (open?.at === 'dialogue') for (const who of dialogueVoices(room, open.id)) found.add(who);
+  return aiCastIds.filter(id => found.has(id));
+}
+
+function dialogueVoices(room: LinkRoom, id: string): AiCastId[] {
+  const dialogue = room.dialogues?.find(item => item.id === id);
+  if (!dialogue) return [];
+  return [...new Set(dialogue.nodes.filter(item => item.kind !== 'if' && item.kind !== 'end' && item.kind !== 'start').map(item => speakerOf(dialogue, item as { readonly who?: AiCastId })))];
 }

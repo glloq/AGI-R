@@ -1,4 +1,4 @@
-// Lot OU-1 (greg 2026-12-11, questions 300 to 307), then OUTILS-2 (greg 2026-12-18): the « Outils »
+// Order Arborescence | Catalogue | Outils since PR 340. Lot OU-1 (greg 2026-12-11, questions 300 to 307), then OUTILS-2 (greg 2026-12-18): the « Outils »
 // tab of the left panel, apart from the catalogue. It opens first at the first launch, then the tab
 // the author last chose; the 4 families stay on the left, a family shows its tools on top, a tool
 // opens its panel below, and a family chosen again opens its tool last used.
@@ -11,7 +11,7 @@ test('onglet Outils : ouvert au premier lancement, puis le dernier choisi ; fami
   await page.goto('./?page=studio&scene=noir&edit=1&atelier=construire');
   const left = page.locator('[data-panel="left"]');
   const tabs = left.getByRole('tab');
-  await expect(tabs.filter({ visible: true })).toHaveText(['Outils', 'Catalogue', 'Arborescence']);
+  await expect(tabs.filter({ visible: true })).toHaveText(['Arborescence', 'Catalogue', 'Outils']);
   const tools = left.locator(hooks.leftTab.outils);
   await expect(tools).toHaveAttribute('aria-selected', 'true', { timeout: 30_000 });
   const home = left.locator('[data-tools-home]');

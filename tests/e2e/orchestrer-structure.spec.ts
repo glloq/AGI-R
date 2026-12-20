@@ -39,8 +39,23 @@ test('Orchestrer · en-tête allégé, bandes par pièce, sélection qui reste n
   await selectEntity(page, 'caisse');
   await expect(graph.locator('[data-chosen]')).toHaveCount(1);
   await expect.poll(() => graph.locator('.logic-node[data-dim]').count()).toBeGreaterThan(5);
+  // ORCH-8 : la pièce de l'objet, dans la barre, ne montre que cette pièce ; « Voir tout le niveau » rend tout.
+  await page.locator('[data-mixed-piece]').click();
+  await expect(lanes).toHaveCount(1);
   await page.locator('[data-mixed-all]').click();
   await expect(graph.locator('.logic-node[data-dim]')).toHaveCount(0);
+  await expect.poll(() => graph.locator('[data-graph-node]').count()).toBe(all);
+  // ORCH-5 : les IA d'un nœud, dans leur couleur (Roux veut une caisse).
+  await expect(graph.locator('[data-graph-voice="roux"]').first()).toBeVisible();
+  // ORCH-6 : le volet gauche se range aussi par pièce, « Tout le niveau » en tête.
+  await page.locator('[data-logic-group="piece"]').click();
+  await expect(page.locator('details[data-logic-piece]').first()).toHaveAttribute('data-logic-piece', '');
+  expect(await page.locator('details[data-logic-piece]').count()).toBeGreaterThan(2);
+  await page.locator('[data-logic-group="type"]').click();
+  await expect(page.locator('details[data-logic-section="reaction"]')).toBeVisible();
+  // ORCH-7 : sur le graphe, « Focus » est dans la première barre et l'en-tête est replié.
+  await expect(dock.locator('.sheet-bar [data-auto-focus]')).toBeVisible();
+  await expect(dock.locator('.auto-head')).toBeHidden();
   // Renvoi ↗ ZIA d'une réaction qui lance un dialogue : l'onglet ZIA s'ouvre.
   const chip = graph.locator('[data-mixed-line^="reaction:"] [data-graph-jump="zia"]').first();
   await chip.scrollIntoViewIfNeeded();

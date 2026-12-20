@@ -1,6 +1,6 @@
 // ORCH-3 (docs/125) : couleur de l'onglet qui écrit un nœud et renvois ↗ vers les autres onglets.
 import { describe, expect, it } from 'vitest';
-import { nodeJumps, nodeTab } from '../src/content/logic-links';
+import { nodeJumps, nodeTab, nodeVoices } from '../src/content/logic-links';
 import { logicGraph } from '../src/content/logic-graph';
 import { complexeRoom } from '../src/content/maps/complexe';
 import type { LogicLine } from '../src/content/level-logic';
@@ -39,5 +39,13 @@ describe('renvois du graphe d’Orchestrer vers les onglets', () => {
     const withZia = graph.nodes.filter(node => node.system === 'reaction' && nodeJumps(room, node).some(jump => jump.tab === 'zia'));
     expect(withZia.length).toBeGreaterThan(0);
     for (const node of graph.nodes.filter(item => item.system === 'object')) expect(nodeJumps(room, node).some(jump => jump.tab === 'construire')).toBe(false);
+  });
+
+  it('Complexe : les nœuds disent quelles IA parlent (ORCH-5)', () => {
+    const room = complexeRoom();
+    const graph = logicGraph(room);
+    const voices = new Set(graph.nodes.flatMap(node => nodeVoices(room, node)));
+    expect([...voices]).toEqual(expect.arrayContaining(['zia', 'gris', 'roux']));
+    for (const node of graph.nodes.filter(item => item.system === 'object')) expect(nodeVoices(room, node)).toEqual([]);
   });
 });
