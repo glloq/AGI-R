@@ -81,3 +81,28 @@ describe('bout surélevé sans rampe (CONDUITS-5)', () => {
     expect(floorPlanEntities(bare).filter(item => /-ramp-\d$/.test(item.id))).toHaveLength(0);
   });
 });
+
+describe('pentes qui se suivent en ligne droite (CONDUITS-7)', () => {
+  const chained = () => floorPlanSchema.parse({
+    ...singleRoomPlan(10, 8),
+    ducts: [{ id: 'conduit-1', points: [[-4, 0], [0, 0], [4, 0]], levels: [0, 0.3, 0.9], incline: true, capped: [false, true] }],
+  });
+  it('se rejoignent au point, sans palier : la pente douce passe à la plus raide', () => {
+    const plan = chained();
+    const [first, second] = [sideClimb(plan.ducts[0]!, 0)!, sideClimb(plan.ducts[0]!, 1)!];
+    expect(first).toMatchObject({ start: -3.65, end: 0 });
+    expect(second).toMatchObject({ start: 0, end: 3.65 });
+    expect(climbGrade(second)).toBeGreaterThan(climbGrade(first));
+    expect(checkFloorPlan(plan)).toEqual([]);
+  });
+  it('R-01 replié les monte d’un trait', async () => {
+    const { World } = await import('../src/runtime/world');
+    const base = floorPlanRoom(chained(), 'conduit', 'Conduit');
+    const world = new World(roomSchema.parse({ ...base, settings: { ...base.settings, robotModes: { allowed: ['compact', 'tall'], start: 'compact' } } }));
+    world.player[0] = -4.6;
+    world.player[2] = 0;
+    for (let i = 0; i < 900 && world.player[0] < 3.4; i++) world.step(1, 0, 1 / 30);
+    expect(world.player[0]).toBeGreaterThan(3.3);
+    expect(world.player[1]).toBeGreaterThan(0.8);
+  });
+});

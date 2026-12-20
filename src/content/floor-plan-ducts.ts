@@ -161,7 +161,12 @@ export function sideClimb(duct: Levelled, index: number): SideClimb | undefined 
   // A continuous slope (lot CONDUITS-5): the whole side but a duct's width at each point; its roof
   // follows it, so no roof stands higher around it.
   if (duct.incline) {
-    const [start, end] = [round(Math.min(from, to) + OUTER), round(Math.max(from, to) - OUTER)];
+    // Lot CONDUITS-7 (greg 2026-12-20, « transition entre d'autres pentes »): where the side runs on
+    // straight into another slope, no landing between them: the two slopes meet at the point.
+    const slopes = (other: number) => sides[other] !== undefined && sides[other]!.axis === side.axis && Math.abs(levels[other]! - levels[other + 1]!) > EPS;
+    const [fromMargin, toMargin] = [slopes(index - 1) ? 0 : OUTER, slopes(index + 1) ? 0 : OUTER];
+    const [lowMargin, highMargin] = from <= to ? [fromMargin, toMargin] : [toMargin, fromMargin];
+    const [start, end] = [round(Math.min(from, to) + lowMargin), round(Math.max(from, to) - highMargin)];
     const run = Math.max(EPS, end - start);
     const stairs = (high - low) / run > DUCT_CLIMB.ramp + EPS;
     return { index, start, end, low, high, stairs, up, rect: rectOf(start, end), shell: [start, end], incline: true };
@@ -374,7 +379,7 @@ export function ductProblem(duct: Pick<PlanDuct, 'points' | 'height' | 'elevatio
     if (!climb) continue;
     const [a, b] = side.axis === 'x' ? [side.from[0], side.to[0]] : [side.from[1], side.to[1]];
     if (climb.incline && climbGrade(climb) > DUCT_STEEPEST + EPS) return `monte trop raide sur son côté ${index + 1} : ${Math.round((climb.high - climb.low) * 100)} cm sur ${Math.round((climb.end - climb.start) * 100)} cm, ${Math.round(DUCT_STEEPEST * 100)} cm par mètre au plus. Allongez le côté ou baissez la pente.`;
-    const room = (climb.shell[1] - climb.shell[0]) + 2 * OUTER;
+    const room = climb.incline ? climb.shell[1] - climb.shell[0] : (climb.shell[1] - climb.shell[0]) + 2 * OUTER;
     if (room > Math.abs(b - a) + EPS) return `a un côté trop court pour ${climb.stairs ? 'les marches' : 'la rampe'} qui vont de ${Math.round(climb.low * 100)} à ${Math.round(climb.high * 100)} cm : il lui faut ${Math.round(room * 100)} cm.`;
     const reach = side.axis === 'x' ? { ...climb.rect, x: climb.shell[0], width: round(climb.shell[1] - climb.shell[0]) } : { ...climb.rect, z: climb.shell[0], depth: round(climb.shell[1] - climb.shell[0]) };
     // A continuous slope goes through walls (lot CONDUITS-5): their hole follows it.

@@ -95,3 +95,11 @@ Lots prévus, dans cet ordre :
   pris suivent en travers pour que chaque côté reste selon X ou Z (`movedGroup`, duct-edit.ts).
 - Schéma : `ducts[].elevation` accepte jusqu'à 2 m comme ses points (un conduit monté d'un bloc
   au-delà de 1 m était refusé par le schéma) ; assouplissement, sans migration.
+
+## 8. CONDUITS-7 (2026-12-20) : pentes qui s'enchaînent
+
+- Deux côtés en ligne droite qui montent ou descendent tous les deux se rejoignent au point, sans palier
+  plat entre eux : une pente douce passe directement à une plus raide (un seul pli). Un palier reste
+  aux bouches, aux coudes et à côté d'un côté plat.
+- Le contrôle « côté trop court » ne compte plus de palier pour une pente continue.
+- Piste suivante : une facette intermédiaire (pente moyenne) au pli quand l'écart de pente est grand.
