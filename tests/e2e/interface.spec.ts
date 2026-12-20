@@ -28,7 +28,7 @@ test('Lab : classes à la place de :has(), onglets de gauche au clavier, profil 
   await expect(tree).toHaveAttribute('tabindex', '-1');
   const yaw = await canvas.getAttribute('data-orbit-yaw');
   await catalogue.focus();
-  // Order Arborescence | Catalogue | Outils since PR 340.
+  // Order since PR 340: Arborescence | Catalogue | Outils.
   await page.keyboard.press('ArrowLeft');
   await expect(tree).toBeFocused();
   await expect(tree).toHaveAttribute('aria-selected', 'true');
@@ -38,8 +38,9 @@ test('Lab : classes à la place de :has(), onglets de gauche au clavier, profil 
   await expect(page.locator('[data-left-catalog]')).toBeHidden();
   // Buttons of the tree rows (lock, eye) are built on demand: they carry the class too.
   expect(await forgotten()).toEqual([]);
-  // « Outils » is the last tab since PR 340: End goes there, the arrow back to the catalogue.
-  await page.keyboard.press('End');
+  // « Outils » comes after the catalogue (PR 340): two steps right, the arrow back to the catalogue.
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
   const tools = page.getByRole('tab', { name: 'Outils' });
   await expect(tools).toBeFocused();
   await expect(page.locator('[data-left-tools]')).toBeVisible();
