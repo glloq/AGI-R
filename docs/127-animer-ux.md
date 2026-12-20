@@ -94,3 +94,13 @@ passe de 60 % à 43 % de la hauteur : la vue gagne environ 110 px à 1366 × 768
 
 Chaque curseur d'articulation a son ◆, comme les autres propriétés de l'inspecteur : il pose une clé
 à la tête de lecture ; plein quand l'articulation a déjà une clé à cet instant.
+
+## ANIMER-9 — Sortie de boîte lisible dans la timeline
+
+- Les gestes de la camisole et du plateau tournant (SORTIE-3) s'écrivaient avec leur id (`carried`,
+  `jacket-take`) : « Porté, cap −41° », « Camisole prise par « Bras… » », « Camisole tirée »,
+  « Camisole lâchée ». Un test refuse désormais toute action de R-01 écrite avec son id.
+- Les noms des repères rapprochés (« 1er essai (raté) » / « Camisole prise ») se chevauchaient et
+  passaient sur les secondes de la règle : chacun est coupé avant le repère suivant, sur le fond de
+  la règle.
+- Une piste d'articulation nommée (« Bras · Base ») dit « Articulation » au lieu de « Pièce articulée ».

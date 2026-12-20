@@ -320,12 +320,22 @@ export class Timeline {
       context.lineTo(Math.round(end) + 0.5, height);
       context.stroke();
     }
-    for (const marker of clip.markers ?? []) {
+    // Markers (lot ANIMER-9): each name is cut before the next marker and drawn on the ruler's
+    // colour, so close markers and the ruler's seconds never write over each other.
+    const markers = [...(clip.markers ?? [])].sort((a, b) => a.t - b.t);
+    markers.forEach((marker, index) => {
       const x = this.xOf(marker.t);
       context.fillStyle = COLOURS.marker;
       context.fillRect(Math.round(x), 12, 2, height - 12);
-      context.fillText(marker.label, x + 5, 18);
-    }
+      const next = markers[index + 1];
+      const room = (next ? this.xOf(next.t) : width) - x - 10;
+      const label = fitText(context, marker.label, room);
+      if (!label) return;
+      context.fillStyle = COLOURS.row;
+      context.fillRect(x + 3, 11, context.measureText(label).width + 4, 13);
+      context.fillStyle = COLOURS.marker;
+      context.fillText(label, x + 5, 18);
+    });
     // Items.
     rows.forEach((row, position) => {
       const y = RULER + position * ROW + ROW / 2 - 0.5;

@@ -1268,7 +1268,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       // Two tracks may write the same property: the name says whose, and what kind of track it is.
       const targeted = current.type === 'keys' || current.type === 'behaviour';
       // A named track of keys says what it moves (ANIMER-3: « AGV de l’atelier · Déplacement »).
-      const whose = !targeted ? '' : current.label ? (current.type === 'keys' ? properties[current.property].label : '') : current.targets.length === 1 ? bench.entityLabel(current.targets[0]!) : `${current.targets.length} objets`;
+      const whose = !targeted ? '' : current.label ? (current.type === 'keys' ? (current.property === 'model.part' ? 'Articulation' : properties[current.property].label) : '') : current.targets.length === 1 ? bench.entityLabel(current.targets[0]!) : `${current.targets.length} objets`;
       const name = button(trackTitle(current), () => {
         setTrack(current.id);
         // Its object is chosen in the view too (ANIMER-3): « Enregistrer » and the inspector act on it at once.

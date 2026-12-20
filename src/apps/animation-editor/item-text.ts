@@ -26,6 +26,10 @@ export function itemText(item: { readonly do: string }, names: ItemNames): strin
     case 'react': return MOODS[action.mood];
     case 'gesture': return 'Geste';
     case 'straitjacket': return action.on ? 'Camisole remise' : 'Camisole ôtée';
+    case 'jacket-tug': return 'Camisole tirée';
+    case 'jacket-take': return `Camisole prise par « ${names.entity(action.entity)} »`;
+    case 'jacket-drop': return 'Camisole lâchée';
+    case 'carried': return `Porté, cap ${action.heading}°`;
     case 'sound': return cueLabels[action.cue];
     case 'play': return `Lance « ${names.clip(action.clip)} »`;
     case 'stop': return `Arrête « ${names.clip(action.clip)} »`;
