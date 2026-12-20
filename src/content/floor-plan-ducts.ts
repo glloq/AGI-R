@@ -92,6 +92,15 @@ export const autoHatchLinks = (ducts: readonly PlanDuct[]) => ducts.flatMap(duct
   .filter(end => duct.hatch?.[end] && duct.hatchAuto?.[end] && !duct.hatchKey?.[end])
   .map(end => ({ from: `plan-duct-${duct.id}-approach-${end + 1}`, to: `plan-duct-${duct.id}-hatch-${end + 1}` })));
 
+/** How far before a trap grate R-01 sets it swinging (lot CONDUITS-8, m). */
+const TRAP_AHEAD = 0.25;
+/** A trap grate's length as laid by the tool (lot CONDUITS-8): R-01 cannot roll across it. */
+export const TRAP_LENGTH = 1;
+
+/** The wires of the trap grates of a plan's ducts (lot CONDUITS-8): R-01 on the grate opens it. */
+export const trapGrateLinks = (ducts: readonly PlanDuct[]) => ducts.flatMap(duct => (duct.openings ?? []).flatMap((opening, index) => (opening.face === 'bottom' && opening.grate
+  ? [{ from: `plan-duct-${duct.id}-opening-${index + 1}-sensor`, to: `plan-duct-${duct.id}-opening-${index + 1}-trap` }] : [])));
+
 /** The wires of the hatches opened by an object (lot CD-4): each reader drives its leaf. */
 export const keyHatchLinks = (ducts: readonly PlanDuct[]) => ducts.flatMap(duct => ([0, 1] as const)
   .filter(end => duct.hatch?.[end] && duct.hatchKey?.[end])
@@ -573,7 +582,6 @@ function openingProblem(duct: Pick<PlanDuct, 'points' | 'elevation' | 'levels' |
     if (climb && along + half > climb.shell[0] - EPS && along - half < climb.shell[1] + EPS) return `${name} sur sa pente : posez-la sur une partie à plat.`;
     if (duct.fans?.includes(opening.side) && Math.abs(opening.at - length / 2) < half + DUCT.width) return `${name} sur son ventilateur : éloignez-la.`;
     if (opening.face === 'top' && (opening.to || opening.toAt)) return `${name} en haut qui mène ailleurs : seule une ouverture en bas fait tomber R-01.`;
-    if (opening.face === 'bottom' && opening.grate) return `${name} en bas avec une grille : la grille est pour une ouverture en haut.`;
     if (opening.to && (opening.to === (duct as { id?: string }).id || !(around.ducts ?? []).some(item => item.id === opening.to))) return `${name} qui mène au conduit ${opening.to}, qui n’existe pas sur cet étage.`;
     if (opening.to && openingFall(place, around) !== 'dark') return `${name} en bas qui mène à un conduit : R-01 tombe déjà dans la pièce dessous.`;
     const slabs = wallSlabs(around);
@@ -1155,6 +1163,22 @@ function openingEntities(duct: PlanDuct, places: readonly OpeningPlace[], bottom
       } as Entity);
     }
     const bottom = bottoms.find(item => item.place === place);
+    // A trap grate (lot CONDUITS-8, greg 2026-12-20 « les grilles pièges quand le robot roule
+    // dessus »): over the hole, a grate R-01 rolls onto; it swings down at once and R-01 falls.
+    if (opening.face === 'bottom' && opening.grate) {
+      const hinge = `-${place.axis}` as '-x' | '-z';
+      entities.push({
+        id: `${key}-trap`, label: `Grille piège · conduit ${duct.id}`, structure: 'door', solid: true, model: 'floor-hatch',
+        position: [round(inside.x + inside.width / 2), round(place.level - 0.021), round(inside.z + inside.depth / 2)], size: [inside.width, 0.04, inside.depth],
+        color: look.wall.tint, mechanism: { type: 'door', travel: [0, 0, 0], swing: { hinge, toward: '-y' } },
+      } as Entity);
+      entities.push({
+        id: `${key}-sensor`, label: `Capteur · grille piège · conduit ${duct.id}`, structure: 'trigger', solid: false,
+        position: [round(inside.x + inside.width / 2), round(place.level + height / 2), round(inside.z + inside.depth / 2)],
+        // A little ahead of the grate both ways: it starts swinging as R-01 reaches it.
+        size: place.axis === 'x' ? [round(inside.width + TRAP_AHEAD * 2), height, round(inside.depth * 0.8)] : [round(inside.width * 0.8), height, round(inside.depth + TRAP_AHEAD * 2)], color: '#ff5c5c', mechanism: { type: 'zone' },
+      } as Entity);
+    }
     if (bottom?.fall !== 'dark') continue;
     entities.push({
       id: `${key}-dark`, label: `Trou noir · conduit ${duct.id}`, structure: 'floor', solid: false, color: '#000000', castShadow: false,
