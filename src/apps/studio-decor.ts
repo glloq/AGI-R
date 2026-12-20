@@ -1,4 +1,6 @@
 import { loadAllKitAssets } from '../rendering/kit/decor-lots';
+import { loadAllFamilies } from '../runtime/families';
+import { loadSoundPlayer } from '../audio/sound-loader';
 
 let loading: Promise<void> | undefined;
 
@@ -8,5 +10,8 @@ let loading: Promise<void> | undefined;
  */
 export const loadStudioDecor = () => loading ??= loadAllKitAssets();
 
-/** Every family of mechanisms (lot OP-1, docs/61): a room of the Studio and the Lab can use them all. */
-export { loadAllFamilies as loadStudioFamilies } from '../runtime/families';
+/**
+ * Every family of mechanisms (lot OP-1, docs/61): a room of the Studio and the Lab can use them all;
+ * with the sound player (OPTIM-2), so that a Lab session sounds from its first frame.
+ */
+export const loadStudioFamilies = () => Promise.all([loadAllFamilies(), loadSoundPlayer()]).then(() => undefined);

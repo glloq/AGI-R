@@ -102,9 +102,8 @@ writeFileSync(output, `// Généré par tools/arcade-cabinet/convert.mjs depuis 
 export const ARCADE_CABINET_TRIANGLES = {
 ${lines.join('\n')}
 } as const;
-
-/** Bords bas et haut de la face d'écran (boîte unité, y et z ; elle couvre toute la largeur). */
-export const ARCADE_SCREEN_FACE = { bottom: [${r(bottom[1])}, ${r(bottom[2])}], top: [${r(top[1])}, ${r(top[2])}] } as const;
 `);
+// The faces live apart (src/content/arcade-cabinet-faces.ts, OPTIM-2b): the game needs them at once, the triangles on demand.
+console.log(`ARCADE_SCREEN_FACE (src/content/arcade-cabinet-faces.ts) : { bottom: [${r(bottom[1])}, ${r(bottom[2])}], top: [${r(top[1])}, ${r(top[2])}] }`);
 const count = Object.values(out).reduce((s, l) => s + l.length / 9, 0);
 console.log(`${output} : ${count} triangles`, Object.fromEntries(Object.entries(out).map(([k, l]) => [k, l.length / 9])));

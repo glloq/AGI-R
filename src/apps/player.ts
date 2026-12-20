@@ -16,6 +16,8 @@ export { loadFamilies } from '../runtime/families';
 import { modelCache, type ModelReader } from './active-models';
 import { chooseStart, gameMenuMarkup, wirePauseMenu } from './game-menu';
 import type { KitPack } from '../rendering/kit/pack';
+/** OPTIM-2 (docs/119): the game asks for the sound player as it starts, beside the level. */
+export { loadSoundPlayer } from '../audio/sound-loader';
 
 /**
  * Sources of the author's browser a player may follow: the kit pack activated in the Studio and
