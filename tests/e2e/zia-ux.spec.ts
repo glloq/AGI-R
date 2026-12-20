@@ -129,3 +129,48 @@ test('ZUX-6 : une sortie lâchée dans le vide propose le nœud suivant, là', a
   await expect(menu).toHaveCount(0);
   await expect(graph.locator('[data-dlg-node]')).toHaveCount(4);
 });
+
+test('ZUX-7 : flèches qui suivent la conversation, double clic = écrire les mots du nœud', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const { readFileSync } = await import('node:fs');
+  const fixture = JSON.parse(readFileSync('tests/e2e/fixtures/veilleuse.json', 'utf8'));
+  await openTestRoom(page, { ...fixture, title: 'Clavier' }, { atelier: 'terminaux' });
+  await page.locator('[data-term-tab="ia-dialogues"]').click();
+  await page.locator('[data-dlg-add]').click();
+  const graph = page.locator('[data-dlg-graph]');
+  await graph.locator('[data-dlg-node="depart"]').click();
+  await expect(page.locator('[data-dlg-inspector="depart"]')).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('[data-dlg-inspector="message"]')).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('[data-dlg-inspector="fin"]')).toBeVisible();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.locator('[data-dlg-inspector="message"]')).toBeVisible();
+  // A double click on the message: its text takes the cursor.
+  await page.keyboard.press('Escape');
+  await graph.locator('[data-dlg-node="message"]').dblclick();
+  await expect(page.locator('[data-dlg-inspector="message"] [data-term-key="dlg-text"]')).toBeFocused();
+});
+
+test('ZUX-8 : ▶ essaie la conversation à partir du nœud choisi', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const { readFileSync } = await import('node:fs');
+  const fixture = JSON.parse(readFileSync('tests/e2e/fixtures/veilleuse.json', 'utf8'));
+  const dialogues = [{ id: 'essai', label: 'Essai', nodes: [
+    { kind: 'start', id: 'depart', next: 'un' },
+    { kind: 'say', id: 'un', channel: 'notify', text: 'Premier message.', next: 'deux' },
+    { kind: 'say', id: 'deux', channel: 'notify', text: 'Deuxième message.', next: 'fin' },
+    { kind: 'end', id: 'fin' }] }];
+  await openTestRoom(page, { ...fixture, title: 'Essai depuis', dialogues }, { atelier: 'terminaux' });
+  await page.locator('[data-term-tab="ia-dialogues"]').click();
+  const graph = page.locator('[data-dlg-graph]');
+  await graph.locator('[data-dlg-node="deux"]').click();
+  await page.locator('[data-dlg-tool-test]').click();
+  await expect(page.locator('[data-dlg-test-from]')).toHaveAttribute('data-dlg-test-from', 'deux');
+  const log = page.locator('[data-dlg-test-log]');
+  await expect(log).toContainText('Deuxième message.');
+  await expect(log).not.toContainText('Premier message.');
+  await page.locator('[data-dlg-test-start]').click();
+  await expect(page.locator('[data-dlg-test-from]')).toHaveCount(0);
+  await expect(log).toContainText('Premier message.');
+});

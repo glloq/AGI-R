@@ -80,3 +80,16 @@ Une sortie glissée puis lâchée sur le fond ouvre un petit menu « Ajouter ici
 sorte, créé à cet endroit et relié (il prend la place de la suite d'avant, qu'il continue) ; « ✂
 Détacher » si la sortie menait déjà quelque part ; Échap ou « Annuler » ferme sans rien changer.
 Avant, lâcher dans le vide détachait la sortie sans prévenir.
+
+## ZUX-7 — Clavier et double clic
+
+- Flèches → / ← sur un nœud choisi : le nœud suivant / celui d'avant dans la conversation ; le graphe
+  se décale pour le montrer.
+- Double clic sur un nœud : le curseur va dans ses mots (texte du message, question, première
+  réponse ; sinon son premier réglage). Le graphe se redessine au premier clic : le double clic est
+  reconnu à l'heure des deux clics (`event.timeStamp`), pas à celle de leur traitement.
+
+## ZUX-8 — Essayer à partir d'un nœud
+
+▶ avec un nœud choisi joue la conversation à droite **à partir de ce nœud** (« Essai à partir de
+« deux » », bouton « Depuis le départ »). Choisir un autre nœud remet l'essai au départ.
