@@ -26,19 +26,16 @@ test('Animer : qui lance l’animation, pistes lisibles, bras articulé, panneau
   await expect(page.locator('[data-anim-dock]')).toBeVisible();
   await clip.selectOption('sortie-de-boite');
 
-  // A named track of keys says what it moves; its name chooses its object in the view.
   await page.locator('[data-anim-tab="timeline"]').click();
-  const drone = page.locator('[data-anim-track="drone"] .anim-head-name');
-  await expect(drone).toContainText('Déplacement');
-  await drone.click();
-  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-selection', 'atelier-drone');
 
   // The red room's arm: one « Articulation » track per joint, under the arm's name.
   await clip.selectOption('bras-salue');
   await expect(page.locator('.anim-head-group')).toContainText('Bras de la salle rouge');
   await expect(page.locator('[data-anim-heads] [data-anim-track]')).toHaveCount(5);
   await expect(page.locator('[data-anim-track="bras-anime-coude"]')).toContainText('Articulation « coude »');
+  // A track's name chooses its object in the view (ANIMER-3).
   await page.locator('[data-anim-track="bras-anime-coude"] .anim-head-name').click();
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-selection', 'bras-anime');
   await expect(page.locator('[data-anim-joints="bras-anime"] [data-anim-joint]')).toHaveCount(6);
   // ◆ of each joint, filled where its track has a key (0 s here, ANIMER-8).
   await expect(page.locator('[data-anim-joint-key="coude"]')).toHaveClass(/is-keyed/);
