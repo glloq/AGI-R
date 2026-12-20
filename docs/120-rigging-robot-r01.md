@@ -46,11 +46,38 @@ de l'actuel. Le poids du jeu ne monte pas : le rig vit dans `src/rendering/robot
   tord pareil. Les jambes suivent par `fitLegs`, la caméra ne bouge pas (elle lit le monde).
 - Réglages en tête de `robot-beta.ts` : `SWAY`, `SWAY_SPRING`, `SPEED_SMOOTH`.
 
-## Suite prévue
-- **RIG-3 — transitions** : changements de mode sans trou ni croisement, mesurés à chaque image.
-- **RIG-4 — prêt pour le maillage final** : contrôle automatique d'un nouvel export (noms,
-  charnières, longueur de cuisse, course du tibia, budget) et calibrage lu sur le modèle, pas en
-  dur.
+## RIG-3 / RIG-4 — transitions, prêt pour le maillage final (fait)
+- Changement de mode en séquence (`CHANGE_SECONDS`, `WINDOWS`) : piston d'abord, jambes au
+  milieu, cou avec les jambes ; genou sur le tibia à chaque image.
+- Course du tibia lue sur le modèle (`agirMax` de `SLIDE_knee_L`) ; procédure du nouvel export
+  dans `tools/robot-beta/README.md`.
+
+## RIG-5 — bras (fait, greg 2026-12-20 2 h 46 et 2 h 50)
+Chaîne par côté, depuis la caisse (`ARM_JOINTS` en tête de `robot-beta.ts`, valeurs du bras
+gauche en degrés ou mètres, le droit en miroir) :
+
+| Articulation | Nœud de l'export | Course |
+|---|---|---|
+| `plate` (plaque ronde, axe à 90° du flanc) | `PIVOT_shoulder_{S}_yaw` | ±190° |
+| `shoulder` (ouvre le bras vers l'avant) | `PIVOT_shoulder_{S}_pitch` | 0 → 180° |
+| `reach` (vérin d'épaule : la tige pousse le coude) | `PIVOT_elbow_{S}` (glisse) | 0 → 6 cm |
+| `elbow` | `PIVOT_elbow_{S}` | −90 → 90° |
+| `ram` (avant-bras sur son vérin) | `SLIDE_ram_{S}` | 0 → 6 cm |
+| `wrist` | `PIVOT_wrist_{S}` | ±180° |
+| `fingerA1` / `fingerA2` | `PIVOT_finger_{S}_A1/A2` | 0 → 180° / 0 → 90° |
+| `fingerB1` / `fingerB2` | `PIVOT_finger_{S}_B1/B2` | −180 → 0° / −90 → 0° |
+
+Limites par mode (`MODE_ARMS`) : en compact et tank levé, plaque de 0 à −120° (bras vers le bas
+seulement) et coude de 0 à 90° ; en humanoïde, plaque ±190° (380°) et coude de −90 à 0° : le coude
+plie devant comme un bras humain. Au changement de mode la pose est ramenée dans les nouvelles
+limites. Les deux vérins (`reach`, `ram`) sont libres : le choix selon la distance de l'objet
+viendra avec la prise d'objets (note 52, pas faite).
+
+Rendu : les bras restent fusionnés à la caisse (aucun appel de dessin en plus) ; `armPose`
+déplace leurs sommets sur le CPU, une fois par changement de pose (pose × repos⁻¹ de chaque
+segment, la moitié éloignée de la tige d'épaule s'allonge de `reach`). Les limites vivent dans le
+code : les `agirMin/agirMax` du GLB ne sont pas lus pour les bras (le GLB reste identique).
+API : `armPose(side, pose)`, `armLimits(side)` ; `holdObject` ferme les deux doigts à 30°.
 
 ## Banc d'essai
 

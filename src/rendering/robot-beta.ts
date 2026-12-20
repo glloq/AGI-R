@@ -114,6 +114,40 @@ const LEG_KEYS = ['tilt', 'hip', 'shin', 'lift', 'ahead', 'lean'] as const;
  */
 /** The nodes of the arms and the gripper's fingers in the export (tools/robot-beta/convert.mjs). */
 const ARM_NODE = /^(PIVOT_(shoulder|elbow|wrist|finger)_|SLIDE_ram_|arm_|finger_)/;
+/**
+ * RIG-5 (greg 2026-12-20) : the arms, from the hull. A round plate turns about an axis square to
+ * the hull's side; the shoulder on it opens the arm up to 180° (forwards without turning the
+ * plate); the shoulder is a ram whose rod reaches the elbow (`reach`); the elbow opens 90°; the
+ * forearm is a second ram (`ram`); the wrist turns 360° at its end; two fingers of two phalanges
+ * (180° and 90°). Each joint is one of the export's hinges (its axis read in the extras; `reach`
+ * slides the elbow along the upper rod). Left-hand values in degrees or metres, the right arm is
+ * the mirror; `sign` turns a joint the way greg describes it (the shoulder opens outwards).
+ */
+export const ARM_JOINTS = {
+  plate: { node: 'PIVOT_shoulder_{S}_yaw', min: -190, max: 190, sign: 1 },
+  shoulder: { node: 'PIVOT_shoulder_{S}_pitch', min: 0, max: 180, sign: -1, axis: 'y' },
+  reach: { node: 'PIVOT_elbow_{S}', min: 0, max: 0.06, sign: 1, slide: true },
+  elbow: { node: 'PIVOT_elbow_{S}', min: -90, max: 90, sign: 1 },
+  ram: { node: 'SLIDE_ram_{S}', min: 0, max: 0.06, sign: 1 },
+  wrist: { node: 'PIVOT_wrist_{S}', min: -180, max: 180, sign: 1 },
+  fingerA1: { node: 'PIVOT_finger_{S}_A1', min: 0, max: 180, sign: 1 },
+  fingerA2: { node: 'PIVOT_finger_{S}_A2', min: 0, max: 90, sign: 1 },
+  fingerB1: { node: 'PIVOT_finger_{S}_B1', min: -180, max: 0, sign: 1 },
+  fingerB2: { node: 'PIVOT_finger_{S}_B2', min: -90, max: 0, sign: 1 },
+} as const;
+export type ArmJoint = keyof typeof ARM_JOINTS;
+/** An arm's pose: degrees for the hinges, metres for the rams; a joint left out keeps its value. */
+export type ArmPose = Partial<Record<ArmJoint, number>>;
+/**
+ * Limits of each mode (greg 2026-12-20): in the tanks the plate only turns the arm down (120°)
+ * and the elbow bends one way; standing, the plate goes all the way round (380°) and the elbow
+ * bends the other way, so that it folds in front like a person's.
+ */
+const MODE_ARMS: Record<RobotModeId, Partial<Record<ArmJoint, readonly [number, number]>>> = {
+  compact: { plate: [-120, 0], elbow: [0, 90] },
+  tall: { plate: [-120, 0], elbow: [0, 90] },
+  humanoid: { plate: [-190, 190], elbow: [-90, 0] },
+};
 /** The trainee's straitjacket (lot ROBOT-3b): canvas cloth, its print on the back. */
 const VEST_CLOTH = '#e6e0cf';
 const VEST_INK = '#26292c';
@@ -137,7 +171,6 @@ export class BetaRobot implements RobotRig {
   private readonly hips: Object3D[];
   /** Both telescopic shins (one mesh): they slide up out of the feet, which stay on the tracks. */
   private readonly shins = new Group();
-  private readonly fingers: Object3D[];
   private readonly eyes: Object3D | undefined;
   private readonly eyesScale: number;
   private readonly rest = new Map<Object3D, Vector3>();
@@ -159,6 +192,17 @@ export class BetaRobot implements RobotRig {
   /** Shins mesh: the lower part (grey cube) stays on the foot; vertices from `upperStart` (the upper
    * shin, under the knee) slide along the leaning shin. */
   private upperStart = 0;
+  /** The hull's mesh (arms included), as merged here. */
+  private hullMesh: Mesh | undefined;
+  /** RIG-5: the arms' joints, their vertices in the hull mesh (moved on the processor: no draw call more). */
+  private arms: {
+    nodes: Map<string, { node: Object3D; axis: 'x' | 'y' | 'z'; slide: boolean; min: number; max: number; side: 'L' | 'R'; rest: Vector3; restTurn: Quaternion }>;
+    pose: Record<'L' | 'R', Record<ArmJoint, number>>;
+    segments: { node: Object3D; inverse: Matrix4 }[];
+    owner: Uint8Array; start: number; base: Float32Array; normals: Float32Array | undefined; dirty: boolean;
+    /** Vertices of each upper rod's far half (they come out with the shoulder's ram), per side, and the rod's direction. */
+    stretch: Int8Array; rods: Record<'L' | 'R', Vector3>;
+  } | undefined;
   /** Indices of the hull before its arms (lot ROBOT-3); 0: no arms in the model. */
   private hullCount = 0;
   /** The trainee's straitjacket over the arms (lot ROBOT-3b), fetched the first time. */
@@ -221,7 +265,6 @@ export class BetaRobot implements RobotRig {
     const shinPivots = ['L', 'R'].map(side => scene.getObjectByName(`PIVOT_shin_${side}`)).filter((node): node is Object3D => !!node);
     this.shins.name = 'SLIDE_shins';
     this.root.add(this.shins);
-    this.fingers = ['L', 'R'].flatMap(side => ['A1', 'B1'].map(finger => find(`PIVOT_finger_${side}_${finger}`)));
     // The head turns about a frame kept level: inserted between the piston and the yaw hinge.
     this.level.position.copy(this.yaw.position);
     this.yaw.position.set(0, 0, 0);
@@ -249,6 +292,8 @@ export class BetaRobot implements RobotRig {
     let grouser: BufferGeometry | undefined;
     let triangles = 0;
     const bins = new Map<string, { owner: Object3D; glow: boolean; geometries: BufferGeometry[]; name: string }>();
+    // RIG-5: the hinge that moves each arm geometry (in the order they join the hull mesh).
+    const armSegments: Object3D[] = [];
     for (const mesh of meshes) {
       const geometry = (mesh.geometry as BufferGeometry).clone();
       // KHR_mesh_quantization: the positions are normalized integers, scaled by the mesh node.
@@ -268,6 +313,11 @@ export class BetaRobot implements RobotRig {
         // The arms and their fingers (merged with the hull): last in its mesh, so a trainee drops them.
         if (owner === this.chassis && !isGlow && ARM_NODE.test(node.name)) upper = true;
       }
+      if (owner === this.chassis && upper) {
+        let joint: Object3D = mesh.parent!;
+        while (joint !== owner && !(/^(PIVOT_|SLIDE_)/.test(joint.name) && ARM_NODE.test(joint.name))) joint = joint.parent!;
+        armSegments.push(joint);
+      }
       const key = `${owner.name}|${isGlow}|${upper}`;
       const bin = bins.get(key) ?? { owner, glow: isGlow, geometries: [], name: isGlow ? `${owner.name}_glow` : `${owner.name}_mesh` };
       bin.geometries.push(toFloat(geometry));
@@ -285,12 +335,16 @@ export class BetaRobot implements RobotRig {
       bins.set('SLIDE_shins|false|false', upperBin);
     }
     // The arms, after the rest of the hull in one mesh: a trainee's straitjacket hides them (lot ROBOT-3b).
+    let armStart = -1;
+    let armCounts: number[] = [];
     const hull = bins.get(`${this.chassis.name}|false|false`);
     const arms = bins.get(`${this.chassis.name}|false|true`);
     if (arms) {
       bins.delete(`${this.chassis.name}|false|true`);
       if (hull) {
         this.hullCount = hull.geometries.reduce((sum, geometry) => sum + (geometry.index ? geometry.index.count : geometry.getAttribute('position').count), 0);
+        armStart = hull.geometries.reduce((sum, geometry) => sum + geometry.getAttribute('position').count, 0);
+        armCounts = arms.geometries.map(geometry => geometry.getAttribute('position').count);
         hull.geometries.push(...arms.geometries);
       } else bins.set(`${this.chassis.name}|false|false`, arms);
     }
@@ -305,8 +359,10 @@ export class BetaRobot implements RobotRig {
       mesh.castShadow = !bin.glow;
       mesh.receiveShadow = true;
       bin.owner.add(mesh);
+      if (bin.owner === this.chassis && !bin.glow) this.hullMesh = mesh;
       if (bin.glow && bin.owner === this.pitch) eyes = mesh;
     }
+    if (armStart >= 0) this.rigArms(armSegments, armStart, armCounts);
     // Drop the loader's meshes (their geometry was copied above).
     for (const mesh of meshes) {
       mesh.removeFromParent();
@@ -517,6 +573,8 @@ export class BetaRobot implements RobotRig {
     const changed = mode !== this.current;
     this.current = mode;
     this.retarget();
+    // The plate's reach depends on the mode (RIG-5): an arm beyond it comes back within.
+    if (changed && this.arms) for (const side of ['L', 'R'] as const) this.armPose(side, this.arms.pose[side]);
     if (changed && this.last) {
       const from = { neck: this.pose.neck, piston: this.pose.piston, stand: this.pose.stand, relax: this.pose.relax };
       const standing = Math.abs(this.target.stand - from.stand) > 1e-3;
@@ -789,9 +847,154 @@ export class BetaRobot implements RobotRig {
     this.placeGrousers();
   }
 
+  /** RIG-5: the arms' joints and the vertices each one carries, read once from the model. */
+  private rigArms(segments: Object3D[], start: number, counts: number[]) {
+    const hull = this.hullMesh;
+    if (!hull) return;
+    const nodes = new Map<string, { node: Object3D; axis: 'x' | 'y' | 'z'; slide: boolean; min: number; max: number; side: 'L' | 'R'; rest: Vector3; restTurn: Quaternion }>();
+    for (const side of ['L', 'R'] as const) {
+      for (const [joint, spec] of Object.entries(ARM_JOINTS)) {
+        const node = this.chassis.getObjectByName(spec.node.replace('{S}', side));
+        if (!node) continue;
+        const data = node.userData as { agirAxis?: string };
+        const fixed = 'axis' in spec ? spec.axis : undefined;
+        const axis = fixed ?? (data.agirAxis === 'y' || data.agirAxis === 'z' ? data.agirAxis : 'x');
+        const slide = 'slide' in spec ? spec.slide : node.name.startsWith('SLIDE_');
+        nodes.set(`${side}.${joint}`, { node, axis, slide, min: spec.min, max: spec.max, side, rest: node.position.clone(), restTurn: node.quaternion.clone() });
+      }
+    }
+    // Each segment's rest frame in the hull's: a vertex moves by pose × rest⁻¹.
+    const inverseIn = (node: Object3D) => this.relative(node).invert();
+    const list: { node: Object3D; inverse: Matrix4 }[] = [];
+    const index = new Map<Object3D, number>();
+    const total = counts.reduce((sum, count) => sum + count, 0);
+    const owner = new Uint8Array(total);
+    let at = 0;
+    for (const [i, node] of segments.entries()) {
+      if (!index.has(node)) { index.set(node, list.length); list.push({ node, inverse: inverseIn(node) }); }
+      owner.fill(index.get(node)!, at, at + counts[i]!);
+      at += counts[i]!;
+    }
+    const position = hull.geometry.getAttribute('position');
+    const normal = hull.geometry.getAttribute('normal');
+    // The upper rods: from the shoulder to the elbow, in the hull's frame; their far half stretches.
+    const stretch = new Int8Array(total);
+    const rods = { L: new Vector3(), R: new Vector3() };
+    for (const side of ['L', 'R'] as const) {
+      const shoulder = nodes.get(`${side}.shoulder`)?.node;
+      const elbow = nodes.get(`${side}.elbow`)?.node;
+      if (!shoulder || !elbow || !index.has(shoulder)) continue;
+      const from = new Vector3().setFromMatrixPosition(this.relative(shoulder));
+      const to = new Vector3().setFromMatrixPosition(this.relative(elbow));
+      const length = to.distanceTo(from);
+      if (length < 1e-4) continue;
+      rods[side].subVectors(to, from).normalize();
+      const own = index.get(shoulder)!;
+      const point = new Vector3();
+      for (let i = 0; i < total; i++) {
+        if (owner[i] !== own) continue;
+        point.fromArray(position.array as Float32Array, (start + i) * 3).sub(from);
+        if (point.dot(rods[side]) > length / 2) stretch[i] = side === 'L' ? 1 : 2;
+      }
+    }
+    const zero = () => Object.fromEntries(Object.keys(ARM_JOINTS).map(joint => [joint, 0])) as Record<ArmJoint, number>;
+    this.arms = {
+      nodes, segments: list, owner, start,
+      base: (position.array as Float32Array).slice(start * 3, (start + total) * 3),
+      normals: normal ? (normal.array as Float32Array).slice(start * 3, (start + total) * 3) : undefined,
+      pose: { L: zero(), R: zero() }, dirty: false, stretch, rods,
+    };
+  }
+
+  /** A node's matrix in the hull's frame (its chain of local matrices up to the hull). */
+  private relative(node: Object3D) {
+    const out = new Matrix4();
+    for (let at: Object3D | null = node; at && at !== this.chassis; at = at.parent) {
+      at.updateMatrix();
+      out.premultiply(at.matrix);
+    }
+    return out;
+  }
+
+  /** The joints an arm has, with their limits in the current mode (left-hand values). */
+  armLimits(side: 'L' | 'R' = 'L') {
+    const limits: Partial<Record<ArmJoint, readonly [number, number]>> = {};
+    for (const joint of Object.keys(ARM_JOINTS) as ArmJoint[]) {
+      const entry = this.arms?.nodes.get(`${side}.${joint}`);
+      if (!entry) continue;
+      const mode = MODE_ARMS[this.current][joint];
+      limits[joint] = mode ? [Math.max(entry.min, mode[0]), Math.min(entry.max, mode[1])] : [entry.min, entry.max];
+    }
+    return limits;
+  }
+
+  /** Poses an arm (RIG-5), within the limits of the mode; returns the pose kept. */
+  armPose(side: 'L' | 'R', pose: ArmPose) {
+    const arms = this.arms;
+    if (!arms) return undefined;
+    const limits = this.armLimits(side);
+    for (const [joint, value] of Object.entries(pose) as [ArmJoint, number][]) {
+      const limit = limits[joint];
+      if (!limit || !Number.isFinite(value)) continue;
+      const kept = Math.max(limit[0], Math.min(limit[1], value));
+      if (kept !== arms.pose[side][joint]) {
+        arms.pose[side][joint] = kept;
+        arms.dirty = true;
+      }
+    }
+    this.placeArms();
+    return { ...arms.pose[side] };
+  }
+
+  /** The arms' vertices at their pose, when it changed (one pass over a few hundred vertices). */
+  private placeArms() {
+    const arms = this.arms;
+    if (!arms?.dirty) return;
+    arms.dirty = false;
+    const axes = { x: new Vector3(1, 0, 0), y: new Vector3(0, 1, 0), z: new Vector3(0, 0, 1) };
+    for (const entry of arms.nodes.values()) {
+      entry.node.position.copy(entry.rest);
+      entry.node.quaternion.copy(entry.restTurn);
+    }
+    for (const [key, entry] of arms.nodes) {
+      const joint = key.slice(2) as ArmJoint;
+      // The right arm is built as the mirror of the left: turns about Y and Z go the other way.
+      const mirror = entry.side === 'R' && entry.axis !== 'x' && !entry.slide ? -1 : 1;
+      const value = arms.pose[entry.side][joint] * mirror * ARM_JOINTS[joint].sign;
+      if (joint === 'reach') {
+        // The shoulder's ram: the elbow comes out along the upper rod.
+        if (entry.rest.lengthSq() > 0) entry.node.position.addScaledVector(entry.rest.clone().normalize(), value);
+      } else if (entry.slide) entry.node.position.addScaledVector(axes[entry.axis].clone().applyQuaternion(entry.restTurn), value);
+      else entry.node.quaternion.multiply(this.turn.setFromAxisAngle(axes[entry.axis], value * Math.PI / 180));
+    }
+    const hull = this.hullMesh!;
+    const position = hull.geometry.getAttribute('position');
+    const normal = hull.geometry.getAttribute('normal');
+    const moves = arms.segments.map(({ node, inverse }) => this.relative(node).multiply(inverse));
+    const turns = moves.map(move => new Matrix4().extractRotation(move));
+    const point = new Vector3();
+    for (let i = 0; i < arms.owner.length; i++) {
+      const s = arms.owner[i]!;
+      point.fromArray(arms.base, i * 3);
+      const rod = arms.stretch[i];
+      if (rod) point.addScaledVector(arms.rods[rod === 1 ? 'L' : 'R'], arms.pose[rod === 1 ? 'L' : 'R'].reach);
+      point.applyMatrix4(moves[s]!);
+      position.setXYZ(arms.start + i, point.x, point.y, point.z);
+      if (normal && arms.normals) {
+        point.fromArray(arms.normals, i * 3).applyMatrix4(turns[s]!);
+        normal.setXYZ(arms.start + i, point.x, point.y, point.z);
+      }
+    }
+    position.needsUpdate = true;
+    if (normal) normal.needsUpdate = true;
+    hull.geometry.computeBoundingSphere();
+    this.boxes = undefined;
+  }
+
   holdObject(held: boolean) {
-    // The fingers close on what the robot carries (A inwards, B the other way).
-    for (const [index, finger] of this.fingers.entries()) finger.rotation.x = held ? (index % 2 ? -0.5 : 0.5) : 0;
+    // The fingers close on what the robot carries (A inwards, B the other way); the hold itself
+    // (which object, how) waits for note 52.
+    for (const side of ['L', 'R'] as const) this.armPose(side, { fingerA1: held ? 30 : 0, fingerB1: held ? -30 : 0 });
   }
 
   /** The pose of both tracks and belts last placed: the grousers are placed again when it changes. */
