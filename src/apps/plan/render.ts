@@ -1,6 +1,6 @@
 import { doorClimbs, doorPlacement, ductThrough, floorPlanEntities, LAMP_LOOK_SPECS, leadsNowhere, partitionBoxes, planLamps, planSegments, roomArea, roomAt, roomRaise, roomRects, THEME_LIGHTS, type OpeningKind, type WallRun } from '../../content/floor-plan';
 import { stairsShape } from '../../content/floor-plan-storeys';
-import { ductClimbs, ductElevation, ductEnds, ductLevels, sideClimb, ductFootprint, ductMiddle, ductRamps, DUCT, openingPlaces, portalArrow } from '../../content/floor-plan-ducts';
+import { ductClimbs, ductElevation, ductEnds, ductLevels, sideClimb, ductFootprint, ductMiddle, ductRamps, ductWidth, DUCT, openingPlaces, portalArrow } from '../../content/floor-plan-ducts';
 import type { Stroke } from '../../content/floor-plan-ops';
 import type { FloorPlan } from '../../content/room';
 import { collisionBodies } from '../../content/collision-bodies';
@@ -302,7 +302,7 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
       // A dead end (PL-14d): a thick bar across its closed end.
       if (end.kind === 'cap') {
         const [px, pz] = at(...end.point);
-        const half = DUCT.width / 2 * view.scale + 2;
+        const half = ductWidth(duct) / 2 * view.scale + 2;
         ctx.strokeStyle = '#ffd98a';
         ctx.lineWidth = 4;
         ctx.beginPath();

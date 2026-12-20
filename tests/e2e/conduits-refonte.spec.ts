@@ -213,6 +213,11 @@ test('Conduits : une pente glissante et un ventilateur au fond d’un cul-de-sac
   expect(await entityCount(page, 'plan-duct-conduit-2-fan-1')).toBe(1);
   await side.locator('[data-duct-end-fan="1"]').uncheck();
   await expect(view).toHaveAttribute('data-duct-fans', '');
+  // Lot CONDUITS-11: this duct 80 cm wide.
+  const width = left.locator('[data-duct-style="chosen"] [data-duct-width]');
+  await width.selectOption('0.8');
+  await expect(width).toHaveValue('0.8');
+  await expect(view).toHaveAttribute('data-duct-width', '0.8');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await expect(view).not.toHaveAttribute('data-duct-selected', /./);

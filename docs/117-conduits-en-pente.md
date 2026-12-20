@@ -141,3 +141,22 @@ Lots prévus, dans cet ordre :
   0,8, 1,4 ou 2,2 m/s (accélération). Le moteur fait déjà passer R-01 d'un tapis à l'autre avec
   l'accélération du tapis (2 m/s²).
 - Virages relevés : existaient (TAPIS-37) ; ils restent tant que les deux côtés du coin ont un tapis.
+
+## 12. CONDUITS-7b (2026-12-20) : plis adoucis
+
+- `softenDuctPoint` (floor-plan-ops) : à un point entre deux côtés en ligne droite qui montent de
+  pentes différentes, deux points à 80 cm de part et d'autre (moins si les côtés sont courts, 30 cm
+  au moins) reliés par la pente moyenne ; chaque pli tourne moitié moins. Recommencer adoucit encore.
+- Outil : bouton « ◠ Adoucir » dans la fiche d'un tel point.
+- `insertDuctPoint`, `removeDuctPoint`, `extendDuct` et `softenDuctPoint` recalent maintenant
+  `slick` et `beltSides` (numéros de côtés) comme les ventilateurs et ouvertures.
+
+## 13. CONDUITS-11 (2026-12-20) : largeur au choix
+
+- `ducts[].width` (champ optionnel, 0,5 à 1,2 m ; absent 0,6) : intérieur, coque, rampes, trous des
+  murs, trappes, ventilateurs et volumes suivent (`ductSpan(duct)` remplace les constantes HALF/OUTER
+  dans chaque fonction de floor-plan-ducts.ts).
+- Un embranchement ou une téléportation relie deux conduits de même largeur (refus sinon).
+- Outil : « Largeur intérieure » dans la carte Style (prochain conduit ou conduit choisi :
+  `setDuctWidth`). Proposées : 50, 60, 80, 100, 120 cm.
+- Limite : le tracé fantôme pendant le dessin (`ductOutline`) garde la largeur de 60 cm.

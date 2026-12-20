@@ -1,7 +1,7 @@
 import { checkFloorPlan, doorLook, doorMotionsFor, type DoorMotion, doorPlacement, lampProblem, mayLeadNowhere, OPENING_DEFAULTS, OPENING_FRAMES, partitionProblem, partitionRoom, planSegments, roomAt, roomRects, withRects, type DoorLook, type LampLook, type OpeningKind, type Segment } from './floor-plan';
 import { area, closePath, connected, contains, cut, intersection, narrowest, polygonProblem, polygonRects, regions, subtractAll, touching, type Barrier, type Point, type Rect } from './plan-rects';
 import type { DuctFill } from './duct-fill';
-import { DUCT, ductElevation, ductFootprint, ductHeight, ductSides, junctionAt, levelAlong, OUTER, type DuctLook } from './floor-plan-ducts';
+import { DUCT, ductElevation, ductFootprint, ductHeight, ductSides, ductSpan, junctionAt, levelAlong, type DuctLook } from './floor-plan-ducts';
 
 const grown = (rect: Rect, by: number): Rect => ({ x: rect.x - by, z: rect.z - by, width: rect.width + by * 2, depth: rect.depth + by * 2 });
 import { floorPlanSchema, type FloorPlan, type FloorPlanInput } from './room';
@@ -431,8 +431,11 @@ export function interpretPolygon(input: FloorPlanInput, corners: readonly Point[
  * as wide as the duct is put in that wall (or one already there is used); corners repeated or in
  * line are dropped. `hatches` shuts its ends (a leaf that opens on a signal).
  */
-export function interpretDuct(input: FloorPlanInput, corners: readonly Point[], hatches?: readonly [boolean, boolean], height: number = DUCT.height, elevation = 0, style: { readonly look?: DuctLook | undefined; readonly light?: boolean | undefined; readonly levels?: readonly number[] | undefined; readonly fans?: readonly number[] | undefined; readonly capped?: readonly [boolean, boolean] | undefined; readonly incline?: boolean | undefined; readonly rampless?: readonly [boolean, boolean] | undefined } = {}): Stroke {
+export function interpretDuct(input: FloorPlanInput, corners: readonly Point[], hatches?: readonly [boolean, boolean], height: number = DUCT.height, elevation = 0, style: { readonly look?: DuctLook | undefined; readonly light?: boolean | undefined; readonly levels?: readonly number[] | undefined; readonly fans?: readonly number[] | undefined; readonly capped?: readonly [boolean, boolean] | undefined; readonly incline?: boolean | undefined; readonly rampless?: readonly [boolean, boolean] | undefined; readonly width?: number | undefined } = {}): Stroke {
   const plan = floorPlanSchema.parse(input);
+  // Its width (lot CONDUITS-11): the usual one unless chosen.
+  const wide = style.width !== undefined && Math.abs(style.width - DUCT.width) > EPS ? { width: round(style.width) } : {};
+  const { HALF, OUTER } = ductSpan(wide);
   const points: Point[] = [];
   for (const corner of corners) {
     const last = points.at(-1);
@@ -452,8 +455,8 @@ export function interpretDuct(input: FloorPlanInput, corners: readonly Point[], 
         contains(grown(ductFootprint(other)[index]!, 0.15), point[0], point[1]));
       if (!side) continue;
       points[end] = axis === 'x' ? [side.from[0], point[1]] : [point[0], side.from[1]];
-      if (!junctionAt({ points: points as [number, number][] }, end ? 1 : 0, [other])) {
-        return { kind: 'invalid', reason: `Embranchement trop près d’un coude ou d’un bout du conduit ${other.id} : posez-le à ${Math.round((OUTER + DUCT.width / 2) * 100)} cm au moins de ses coudes et de ses bouts.`, points };
+      if (!junctionAt({ points: points as [number, number][], ...wide }, end ? 1 : 0, [other])) {
+        return { kind: 'invalid', reason: `Embranchement trop près d’un coude ou d’un bout du conduit ${other.id} : posez-le à ${Math.round((OUTER + HALF) * 100)} cm au moins de ses coudes et de ses bouts.`, points };
       }
       break;
     }
@@ -496,7 +499,7 @@ export function interpretDuct(input: FloorPlanInput, corners: readonly Point[], 
   // Its heights at each point (PL-14a): kept when they still match its points; one height everywhere is its elevation.
   const levels = style.levels && style.levels.length === points.length && new Set(style.levels.map(round)).size > 1 ? style.levels.map(round) : undefined;
   if (style.levels && style.levels.length === points.length && !levels) elevation = round(style.levels[0]!);
-  const shape = { points: points as [number, number][], elevation: elevation > EPS ? elevation : undefined, levels, ...(style.incline && levels ? { incline: true as const } : {}) };
+  const shape = { ...wide, points: points as [number, number][], elevation: elevation > EPS ? elevation : undefined, levels, ...(style.incline && levels ? { incline: true as const } : {}) };
   // The walls it crosses straight through: a low passage there, unless one already spans the duct;
   // it opens from the floor to the top of its inside there.
   const doors = [...plan.doors];
@@ -513,7 +516,7 @@ export function interpretDuct(input: FloorPlanInput, corners: readonly Point[], 
       if (across < segment.from - EPS || across > segment.to + EPS || crossed.has(segment.line)) continue;
       crossed.add(segment.line);
       const top = round(levelAlong(shape, index, segment.line) + height);
-      const spanned = segment.door?.kind === 'crawl' && segment.door.height >= top - EPS && segments.some(item => item.door === segment.door && item.from <= across - DUCT.width / 2 + EPS && item.to >= across + DUCT.width / 2 - EPS);
+      const spanned = segment.door?.kind === 'crawl' && segment.door.height >= top - EPS && segments.some(item => item.door === segment.door && item.from <= across - HALF + EPS && item.to >= across + HALF - EPS);
       if (spanned) continue;
       if (segment.door?.kind === 'crawl') {
         // A low passage too low for this duct: raised to its height.
@@ -525,7 +528,7 @@ export function interpretDuct(input: FloorPlanInput, corners: readonly Point[], 
     }
   }
   const id = nextId('conduit', plan.ducts);
-  const duct = { id, points: points as [number, number][], ...(hatches?.some(Boolean) ? { hatch: [hatches[0], hatches[1]] as [boolean, boolean] } : {}), ...(Math.abs(height - DUCT.height) > EPS ? { height: round(height) } : {}), ...(elevation > EPS && !levels ? { elevation: round(elevation) } : {}), ...(levels ? { levels } : {}), ...(style.incline && levels ? { incline: true as const } : {}), ...(style.rampless?.some(Boolean) ? { rampless: [style.rampless[0], style.rampless[1]] as [boolean, boolean] } : {}), ...(style.fans?.length ? { fans: [...style.fans] } : {}), ...(capped.some(Boolean) ? { capped } : {}),
+  const duct = { id, ...wide, points: points as [number, number][], ...(hatches?.some(Boolean) ? { hatch: [hatches[0], hatches[1]] as [boolean, boolean] } : {}), ...(Math.abs(height - DUCT.height) > EPS ? { height: round(height) } : {}), ...(elevation > EPS && !levels ? { elevation: round(elevation) } : {}), ...(levels ? { levels } : {}), ...(style.incline && levels ? { incline: true as const } : {}), ...(style.rampless?.some(Boolean) ? { rampless: [style.rampless[0], style.rampless[1]] as [boolean, boolean] } : {}), ...(style.fans?.length ? { fans: [...style.fans] } : {}), ...(capped.some(Boolean) ? { capped } : {}),
     ...(style.look && style.look !== 'alu' ? { look: style.look } : {}), ...(style.light ? { light: true } : {}) };
   const result = attempt(() => ({ ...plan, doors, ducts: [...plan.ducts, duct] }));
   if ('reason' in result) return { kind: 'invalid', reason: result.reason.replace(/^Le conduit \d+/, 'Le conduit'), points };
@@ -623,7 +626,7 @@ export function removeDuct(input: FloorPlanInput, id: string): FloorPlan {
   };
 }
 
-type DuctLayoutChange = { readonly capped?: readonly [boolean, boolean]; readonly height?: number; readonly elevation?: number; readonly levels?: readonly number[]; readonly points?: readonly Point[]; readonly fans?: readonly number[] };
+type DuctLayoutChange = { readonly capped?: readonly [boolean, boolean]; readonly height?: number; readonly elevation?: number; readonly levels?: readonly number[]; readonly points?: readonly Point[]; readonly fans?: readonly number[]; readonly width?: number };
 
 function layoutInStorey(plan: FloorPlan, id: string, change: DuctLayoutChange): { plan: FloorPlan } | { reason: string } {
   const index = plan.ducts.findIndex(item => item.id === id);
@@ -632,7 +635,7 @@ function layoutInStorey(plan: FloorPlan, id: string, change: DuctLayoutChange): 
   // Without it (nor its teleports, put back after) while it is drawn again.
   const without = { ...plan, ducts: plan.ducts.filter(item => item !== duct), portals: plan.portals.filter(item => item.from !== id && item.to !== id) };
   const made = interpretDuct(without, change.points ?? duct.points, duct.hatch, change.height ?? ductHeight(duct), change.elevation ?? ductElevation(duct), {
-    look: duct.look, light: duct.light, fans: change.fans ?? duct.fans, capped: change.capped ?? duct.capped, incline: duct.incline, rampless: duct.rampless,
+    look: duct.look, light: duct.light, fans: change.fans ?? duct.fans, capped: change.capped ?? duct.capped, incline: duct.incline, rampless: duct.rampless, width: change.width ?? duct.width,
     // One height for the whole duct clears its heights at the points (PL-14a).
     levels: change.levels ?? (change.elevation === undefined ? duct.levels : undefined),
   });
@@ -641,7 +644,7 @@ function layoutInStorey(plan: FloorPlan, id: string, change: DuctLayoutChange): 
   // edited dead end lost its « Impasse » and its teleport was refused).
   const shaped = made.plan.ducts.at(-1)!;
   const rebuilt = { ...duct, ...shaped, id } as typeof duct;
-  for (const key of ['height', 'elevation', 'levels', 'fans', 'capped'] as const) if (!(key in shaped)) delete (rebuilt as Record<string, unknown>)[key];
+  for (const key of ['height', 'elevation', 'levels', 'fans', 'capped', 'width'] as const) if (!(key in shaped)) delete (rebuilt as Record<string, unknown>)[key];
   const ducts = [...plan.ducts];
   ducts[index] = rebuilt;
   return attempt(() => ({ ...made.plan, ducts, portals: plan.portals }));
@@ -806,6 +809,9 @@ export function extendDuct(input: FloorPlanInput, id: string, end: 0 | 1, added:
   const flat = allLevels.every(value => Math.abs(value) < EPS);
   return setDuctLayout(base, id, { points, ...(flat && !duct.levels ? {} : { levels: allLevels }), ...(fans ? { fans } : {}) });
 }
+
+/** A duct at another inside width (lot CONDUITS-11). */
+export const setDuctWidth = (input: FloorPlanInput, id: string, width: number) => setDuctLayout(input, id, { width });
 
 /** A duct at another inside height (PL-10b-1). */
 export const setDuctHeight = (input: FloorPlanInput, id: string, height: number) => setDuctLayout(input, id, { height });
