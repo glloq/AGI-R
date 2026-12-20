@@ -89,3 +89,8 @@ passe de 60 % à 43 % de la hauteur : la vue gagne environ 110 px à 1366 × 768
 - « + » avec un objet choisi : le message le nomme et dit quoi faire (◆ d'une propriété, « Enregistrer »),
   au lieu de « Sélectionnez un objet ».
 - Timeline sans piste : la colonne des pistes dit les trois façons d'en faire une.
+
+## ANIMER-8 — ◆ des articulations
+
+Chaque curseur d'articulation a son ◆, comme les autres propriétés de l'inspecteur : il pose une clé
+à la tête de lecture ; plein quand l'articulation a déjà une clé à cet instant.

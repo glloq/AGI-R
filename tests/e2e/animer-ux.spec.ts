@@ -40,6 +40,9 @@ test('Animer : qui lance l’animation, pistes lisibles, bras articulé, panneau
   await expect(page.locator('[data-anim-track="bras-anime-coude"]')).toContainText('Articulation « coude »');
   await page.locator('[data-anim-track="bras-anime-coude"] .anim-head-name').click();
   await expect(page.locator('[data-anim-joints="bras-anime"] [data-anim-joint]')).toHaveCount(6);
+  // ◆ of each joint, filled where its track has a key (0 s here, ANIMER-8).
+  await expect(page.locator('[data-anim-joint-key="coude"]')).toHaveClass(/is-keyed/);
+  await expect(page.locator('[data-anim-joint-key="poignet"]')).not.toHaveClass(/is-keyed/);
 
   // Double click on the panel's edge: it takes the height of its five tracks, the view the rest.
   const dock = page.locator('[data-anim-dock]');
