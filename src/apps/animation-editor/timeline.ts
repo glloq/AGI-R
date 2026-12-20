@@ -22,6 +22,8 @@ export interface TimelineHost {
   clipDuration(id: string): number | undefined;
   /** Name of a camera, an entity, a clip or a gesture of R-01 shown on an item. */
   label(kind: 'camera' | 'clip' | 'behaviour' | 'gesture', id: string): string;
+  /** Short name of an action of R-01 or of an event, in the author's words (ANIMER-2b). */
+  itemText(item: { readonly do: string }): string;
   /** Seconds a gesture of R-01 lasts (undefined: no such gesture), drawn as a bar after its action. */
   gestureLength(id: string): number | undefined;
   scrub(time: number): void;
@@ -30,6 +32,16 @@ export interface TimelineHost {
   move(delta: number): void;
   /** Double click on a track at `time`: add an item there. */
   add(track: string, time: number): void;
+}
+
+/** `text` cut with « … » to fit `width` pixels; empty when not even a letter and the dots fit. */
+export function fitText(context: Pick<CanvasRenderingContext2D, 'measureText'>, text: string, width: number): string {
+  if (context.measureText(text).width <= width) return text;
+  for (let end = text.length - 1; end > 0; end--) {
+    const cut = `${text.slice(0, end).trimEnd()}…`;
+    if (context.measureText(cut).width <= width) return end >= 2 ? cut : '';
+  }
+  return '';
 }
 
 export const RULER = 24;
@@ -308,12 +320,22 @@ export class Timeline {
       context.lineTo(Math.round(end) + 0.5, height);
       context.stroke();
     }
-    for (const marker of clip.markers ?? []) {
+    // Markers (lot ANIMER-9): each name is cut before the next marker and drawn on the ruler's
+    // colour, so close markers and the ruler's seconds never write over each other.
+    const markers = [...(clip.markers ?? [])].sort((a, b) => a.t - b.t);
+    markers.forEach((marker, index) => {
       const x = this.xOf(marker.t);
       context.fillStyle = COLOURS.marker;
       context.fillRect(Math.round(x), 12, 2, height - 12);
-      context.fillText(marker.label, x + 5, 18);
-    }
+      const next = markers[index + 1];
+      const room = (next ? this.xOf(next.t) : width) - x - 10;
+      const label = fitText(context, marker.label, room);
+      if (!label) return;
+      context.fillStyle = COLOURS.row;
+      context.fillRect(x + 3, 11, context.measureText(label).width + 4, 13);
+      context.fillStyle = COLOURS.marker;
+      context.fillText(label, x + 5, 18);
+    });
     // Items.
     rows.forEach((row, position) => {
       const y = RULER + position * ROW + ROW / 2 - 0.5;
@@ -368,9 +390,12 @@ export class Timeline {
             context.strokeStyle = '#132129';
             context.stroke();
           }
+          // Room for a name: up to the next item of the track (ANIMER-2b: names no longer overlap).
+          const next = items[index + 1];
+          const space = next ? this.xOf(next.t + shift(index + 1)) - x - 16 : Infinity;
           if (track.type === 'camera') {
             context.fillStyle = COLOURS.text;
-            context.fillText(this.host.label('camera', (item as unknown as { camera: string }).camera), x + 10, y);
+            context.fillText(fitText(context, this.host.label('camera', (item as unknown as { camera: string }).camera), space - 2), x + 10, y);
           } else if (track.type === 'robot' && (item as { do?: string }).do === 'gesture') {
             // A gesture plays on while the clip goes on: its length is a bar after the action, its name on it.
             const id = (item as unknown as { gesture: string }).gesture;
@@ -382,10 +407,14 @@ export class Timeline {
               context.globalAlpha /= 0.35;
             }
             context.fillStyle = length === undefined ? COLOURS.wait : COLOURS.text;
-            context.fillText(length === undefined ? `${id} (absent)` : this.host.label('gesture', id), x + 9, y);
+            context.fillText(fitText(context, length === undefined ? `${id} (absent)` : this.host.label('gesture', id), space), x + 9, y);
           } else if (track.type === 'robot' || track.type === 'events') {
-            context.fillStyle = COLOURS.dim;
-            context.fillText(String((item as unknown as { do: string }).do), x + 9, y);
+            // Its name in words, not its id in the data.
+            const text = fitText(context, this.host.itemText(item as unknown as { do: string }), space);
+            if (text) {
+              context.fillStyle = COLOURS.dim;
+              context.fillText(text, x + 9, y);
+            }
           }
         });
       }

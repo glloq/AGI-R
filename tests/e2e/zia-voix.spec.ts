@@ -16,7 +16,7 @@ test('onglet ZIA : la voix de Roux se règle, s’essaie et revient à sa base',
   const bar = page.locator('[data-cast-bar]');
   await expect(bar).toBeVisible({ timeout: 20_000 });
   await bar.locator('[data-cast-who="roux"]').click();
-  const panel = bar.locator('[data-voice-panel]');
+  const panel = page.locator('[data-cast-extras] [data-voice-panel]');
   await panel.locator(':scope > summary').click();
   await expect(panel.locator(':scope > summary')).toHaveText('Voix de Roux');
   await expect(panel.locator('[data-voice-base]')).toHaveValue('smiley');
@@ -66,7 +66,7 @@ test('onglet ZIA : un mot deviné de la phrase d’essai passe dans la prononcia
   await openTestRoom(page, { ...await veilleuse(), title: 'Lexique' }, { atelier: 'terminaux' });
   const bar = page.locator('[data-cast-bar]');
   await expect(bar).toBeVisible({ timeout: 20_000 });
-  const panel = bar.locator('[data-voice-panel]');
+  const panel = page.locator('[data-cast-extras] [data-voice-panel]');
   await panel.locator(':scope > summary').first().click();
   await panel.locator('[data-voice-sample]').fill('Bonjour Zorglub, touche C.');
   const lexicon = panel.locator('[data-voice-lexicon]');

@@ -812,7 +812,7 @@
 
 /* ORCH-3/4 (docs/125): named columns, one band per piece, the colour of the atelier that writes each node. */
 .logic-graph .logic-columns { position: sticky; top: -4px; z-index: 3; height: 24px; background: #111d25; }
-.logic-columns span { position: absolute; top: 3px; font-size: .72rem; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: #8fa3b1; }
+.logic-columns span { position: absolute; top: 3px; font-size: .72rem; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: #8fa3b1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .logic-lane { position: absolute; left: 0; display: flex; align-items: center; gap: 10px; height: 24px; padding: 0 8px; border-radius: 5px; background: #1b2c37; border-left: 3px solid #7fb0e6; box-sizing: border-box; }
 .logic-lane strong { font-size: .8rem; color: #dce8ef; }
 .logic-lane small { color: var(--muted); font-size: .72rem; flex: 1; }
@@ -847,3 +847,4 @@
 .sheet-bar [data-auto-focus] { margin-left: auto; }
 .sheet-bar [data-auto-focus][aria-pressed="true"] { background: #24554d; border-color: #58cbb6; color: white; }
 .mixed-context .mixed-crumb { padding: 0 6px; font-size: .78rem; background: none; border: 1px solid #3a5568; color: #cfe; }
+.mixed-lines [data-graph-event] { --accent: #f0b45a; border-style: solid solid solid double; }

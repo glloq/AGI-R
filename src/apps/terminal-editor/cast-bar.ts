@@ -64,7 +64,11 @@ export function mountCastBar(host: CastBarHost) {
   caption.dataset.castCaption = '';
   // VOIX-1 (docs/109): the voice of the chosen AI, folded under her screens.
   const voice = mountVoicePanel(host);
-  const element = h('section', { className: 'cast-bar', ariaLabel: 'Distribution' }, cards, caption, detail, voice.element);
+  const element = h('section', { className: 'cast-bar', ariaLabel: 'Distribution' }, cards, caption);
+  // ZUX-11 (docs/126): her screens and her voice, folded, under the sections of the page (the
+  // page places them): opening the voice no longer pushes the sections down.
+  const extras = h('section', { className: 'cast-extras', ariaLabel: 'Écrans et voix de l’IA choisie' }, detail, voice.element);
+  extras.dataset.castExtras = '';
   element.dataset.castBar = '';
   const buttons = new Map<AiCastId, { button: HTMLButtonElement; count: HTMLElement }>();
 
@@ -140,5 +144,5 @@ export function mountCastBar(host: CastBarHost) {
   }
 
   // Drawn by the page's own render (the room is not there yet when the page is built).
-  return { element, render, chosen: () => chosen, choose: (id: AiCastId) => { chosen = id; render(); } };
+  return { element, extras, render, chosen: () => chosen, choose: (id: AiCastId) => { chosen = id; render(); } };
 }

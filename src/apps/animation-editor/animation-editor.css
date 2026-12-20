@@ -111,6 +111,7 @@
 .anim-head-name small { color: var(--muted); font-size: .72rem; }
 .anim-flag { width: 20px; height: 20px; padding: 0 !important; font-size: .68rem !important; line-height: 1; border-radius: 4px; flex: none; }
 .anim-flag[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
+.anim-flag svg { width: 13px; height: 13px; }
 .anim-canvas { min-width: 0; overflow: hidden; }
 .anim-canvas canvas { display: block; touch-action: none; }
 
@@ -270,8 +271,23 @@ select.is-forced { border-color: #ff9f43; color: #ff9f43; }
 /* Curseurs d'articulations (lot AR-3, docs/105): one slider per joint of the selected model. */
 .anim-joints { display: grid; gap: 4px; margin-top: 4px; }
 .anim-joint input[type='range'] { width: 100%; min-width: 0; }
-.anim-joint-value { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+.anim-prop.anim-joint { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 3.8em auto; }
+.anim-key.is-keyed { background: #d7a464; color: #132129; }
+.anim-joint-value { position: static; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
 /* ANIMER-1: what the selection cannot animate, folded at the bottom; the clip's rarer settings folded too. */
 .anim-off, .anim-more { margin-top: 6px; }
 .anim-off > summary, .anim-more > summary { cursor: pointer; color: var(--muted); font-size: 0.85em; }
 .anim-off-list, .anim-more[open] { display: grid; gap: 4px; }
+/* A narrow panel (three columns at 1366 px, ANIMER-5): the gestures of R-01 go under the actions,
+   full width, instead of a third column where their lists were cut to a letter. */
+@container (max-width: 900px) {
+  .anim-pane[data-anim-pane="robot"] { flex-wrap: wrap; overflow: auto; align-content: flex-start; gap: 0 12px; }
+  .anim-robot-palette { flex: 0 0 210px; overflow: visible; grid-template-columns: minmax(0, 1fr); }
+  /* Two columns that never spill over the list (ANIMER-9: « Camisole tirée sans succès » did). */
+  .anim-robot-kinds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .anim-robot-kinds button { font-size: .76rem; padding: 3px 5px; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  .anim-robot-list { flex: 1 1 0; overflow: visible; }
+  .anim-robot-fields { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+  .anim-gestures { flex: 1 1 100%; overflow: visible; border-left: 0; border-top: 1px solid var(--line); }
+}
+.anim-heads-empty { margin: 4px 8px; font-size: .76rem; }
