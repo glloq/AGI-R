@@ -7,6 +7,7 @@ import {
 import { transcribe, type SpokenWord } from '../../content/voix/transcribe';
 import { ZIA_MOODS, ziaMoods, type ZiaMood } from '../../content/zia';
 import { audioContext, wake } from '../../audio/context';
+import { MASTER_GAIN, playedVolume, speechGain } from '../../audio/volume';
 import { h } from './dom';
 
 /**
@@ -27,6 +28,7 @@ export interface VoicePanelHost {
 }
 
 const KNOBS: readonly { readonly key: VoiceKnob; readonly label: string; readonly hint: string; readonly step: number }[] = [
+  { key: 'volume', label: 'Volume', hint: 'Plus fort ou plus doux que les autres IA (×) ; le joueur règle aussi « Voix des IA »', step: 0.05 },
   { key: 'rate', label: 'Débit', hint: 'Vitesse de parole (×)', step: 0.05 },
   { key: 'pitch', label: 'Hauteur', hint: 'Plus grave ou plus aiguë (×)', step: 0.01 },
   { key: 'tone', label: 'Timbre', hint: 'Voix plus sombre ou plus brillante', step: 0.01 },
@@ -139,7 +141,11 @@ export function mountVoicePanel(host: VoicePanelHost) {
     buffer.copyToChannel(samples as Float32Array<ArrayBuffer>, 0);
     const source = context.createBufferSource();
     source.buffer = buffer;
-    source.connect(context.destination);
+    // VOIX-3: as loud as in the game (base level, « Voix des IA », her volume, overall volume).
+    const gain = context.createGain();
+    gain.gain.value = speechGain(voice.volume) * MASTER_GAIN * playedVolume();
+    source.connect(gain).connect(context.destination);
+    source.onended = () => gain.disconnect();
     source.start();
     trying = source;
     element.dataset.voicePlayed = String(Number(element.dataset.voicePlayed ?? 0) + 1);

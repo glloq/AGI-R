@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { MASTER_GAIN, SoundPlayer } from '../src/audio/sound-player';
-import { masterVolume, MAX_VOLUME, playedVolume, soundMuted } from '../src/audio/volume';
+import { masterVolume, MAX_VOLUME, playedVolume, soundMuted, SPEECH_LEVEL, speechGain, voiceVolume } from '../src/audio/volume';
 
 class Node {
   readonly feeds: Node[] = [];
@@ -35,13 +35,13 @@ function audio() {
     createBiquadFilter = make('filter');
     createOscillator = make('oscillator');
     createBufferSource = make('buffer');
-    createBuffer = (_channels: number, frames: number) => ({ duration: frames / 48_000, getChannelData: () => new Float32Array(frames) });
+    createBuffer = (_channels: number, frames: number) => ({ duration: frames / 48_000, getChannelData: () => new Float32Array(frames), copyToChannel() {} });
     close = async () => {};
   });
   return { made, destination };
 }
 
-afterEach(() => { vi.unstubAllGlobals(); soundMuted(false); masterVolume(1); });
+afterEach(() => { vi.unstubAllGlobals(); soundMuted(false); masterVolume(1); voiceVolume(1); });
 
 test('Volume général : le maître vaut MASTER_GAIN × volume, passe par un limiteur, et suit le réglage', () => {
   masterVolume(1);
@@ -83,5 +83,24 @@ test('Son coupé (JOUEUR-1) : le maître passe à 0 puis revient au volume chois
   expect(master.gain.target).toBe(0);
   soundMuted(false);
   expect(master.gain.target).toBeCloseTo(MASTER_GAIN * 0.8);
+  player.dispose();
+});
+
+test('Voix des IA (VOIX-3) : plus douces par défaut, réglées par le joueur et par l’auteur pour chaque IA', () => {
+  // Speech peaks at 0.85 before the master: the base level brings it near the loudest effects.
+  expect(SPEECH_LEVEL).toBeLessThanOrEqual(0.35);
+  expect(speechGain()).toBeCloseTo(SPEECH_LEVEL);
+  expect(speechGain(0.5)).toBeCloseTo(SPEECH_LEVEL * 0.5);
+  expect(voiceVolume(9)).toBe(MAX_VOLUME);
+  voiceVolume(0.5);
+  expect(speechGain(2)).toBeCloseTo(SPEECH_LEVEL);
+  const { made } = audio();
+  const player = new SoundPlayer(() => true);
+  expect(player.speech(new Float32Array(100), 22_050, 0.8)).toBe(true);
+  const gains = made.filter(node => node.kind === 'gain');
+  expect(gains.at(-1)!.gain.value).toBeCloseTo(0.8 * SPEECH_LEVEL * 0.5);
+  voiceVolume(0);
+  player.speech(new Float32Array(100), 22_050, 1);
+  expect(made.filter(node => node.kind === 'gain').at(-1)!.gain.value).toBe(0);
   player.dispose();
 });

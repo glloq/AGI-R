@@ -11,16 +11,12 @@ import type { RobotMechanicalSound } from './robot-mechanics';
 import { SERVO, servoKnocks, type servoVoice } from './head-servo';
 import { GearWatch, MOTOR, RC, TOY, clatterRate, clatterSamples, crackleSamples, motorLevel, motorStrain, toyMotor } from './track-motors';
 import type { RollSound } from '../content/surface-presets';
-import { onMasterVolume, playedVolume } from './volume';
+import { MASTER_GAIN, onMasterVolume, playedVolume, speechGain } from './volume';
 import { AUDIO_PROFILES, type AudioProfile, type SoundPriority } from '../content/audio-profiles';
 import { audioContext, holdAudioContext, wake } from './context';
 import { CUE_GAP_MS, CUE_PRIORITY, SAME_CUE_BURST } from './priorities';
 import { PcmCache, type PcmScope } from './pcm-cache';
-/**
- * Gain of the master at 100 % volume. It was 0.6, which left the recipes (0.06 to 0.2) around
- * −30 dBFS: too quiet on laptop speakers. The limiter after it keeps several sounds from clipping.
- */
-export const MASTER_GAIN = 2;
+export { MASTER_GAIN } from './volume';
 /** Loudness of a family's own rolling sound at full speed (A9). */
 const ROLL_SOUND_GAIN = 0.5;
 /** The rub of the tracks under the motors (SONS-1, note 59): the motors are heard first. */
@@ -505,6 +501,8 @@ export class SoundPlayer {
   /**
    * What an AI says, in her voice (VOIX-1, docs/109): samples made by `audio/speech.ts`, played
    * once after `delay` seconds (her chime first), through the wall filter when `muffled`.
+   * `volume`: the distance and the author's volume of that AI; VOIX-3 adds the base level of the
+   * voices and the player's « Voix des IA » (`speechGain`).
    */
   speech(samples: Float32Array, rate: number, volume = 1, muffled = false, delay = 0) {
     if (!this.enabled() || !samples.length) return false;
@@ -517,7 +515,7 @@ export class SoundPlayer {
     const source = context.createBufferSource();
     source.buffer = buffer;
     const gain = context.createGain();
-    gain.gain.value = Math.min(1, Math.max(0, volume));
+    gain.gain.value = Math.min(2, Math.max(0, volume)) * speechGain();
     source.connect(gain).connect(this.out(context, muffled));
     source.onended = () => {
       gain.disconnect();
