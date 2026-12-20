@@ -11,7 +11,8 @@ import { applyFloorPlan, DOOR_MOTION_LABELS, doorLook, doorMotion, OPENING_DEFAU
 import { interpretStroke } from '../content/floor-plan-ops';
 import { storeyCount, storeyElevation, storeyPlan, withStorey } from '../content/floor-plan-storeys';
 import { pickHit } from '../runtime/editor-pick';
-import { doorPicker, type DoorPick } from './plan/door-picker';
+import type { DoorPick } from './plan/door-picker';
+import { doorTabs } from './plan/door-tabs';
 
 export interface DoorHost {
   room(): Room | undefined;
@@ -35,7 +36,7 @@ function doorWords(door: FloorPlan['doors'][number]): string {
 
 export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
   let open = false;
-  let pick: DoorPick = { kind: 'door' };
+  let pick: DoorPick = { kind: 'door', motion: 'swing' };
   let message: string | undefined;
   let messageKind: 'error' | 'info' = 'info';
 
@@ -44,19 +45,19 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
   element.dataset.doorSide = '';
   element.hidden = true;
   element.innerHTML = `
-    <p class="route-equipment-help">Choisissez la porte en images, puis cliquez sur un mur dans la vue : elle s’y pose, entre deux pièces ou fermée sur un mur extérieur. Taille humaine : automatique par défaut. Passage bas : pour R-01.</p>
+    <p class="route-equipment-help">Choisissez une famille, puis un modèle : chaque modèle ne s’ouvre que comme il se doit. Cliquez ensuite sur un mur dans la vue pour poser la porte.</p>
     <div data-door-tool-picker></div>
     <p class="route-message" data-door-tool-message hidden></p>
     <section class="route-list"><h4 data-door-tool-title></h4><ul data-door-tool-list></ul></section>`;
   // Built on the first opening: its pictures are rendered then, not with the catalogue's (OP-11).
-  let picker: ReturnType<typeof doorPicker> | undefined;
+  let picker: ReturnType<typeof doorTabs> | undefined;
   function ensurePicker() {
     if (picker) return;
-    picker = doorPicker(next => {
+    picker = doorTabs(next => {
       pick = next;
       say('Cliquez sur un mur dans la vue pour poser cette ouverture.', 'info');
       refresh();
-    }, { label: 'Taille et type d’ouverture' });
+    }, { label: 'Familles de portes' });
     picker.set(pick, undefined);
     element.querySelector('[data-door-tool-picker]')!.append(picker.element);
   }

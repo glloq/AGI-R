@@ -109,8 +109,10 @@ test('plan : un mur intérieur tracé dans une pièce et validé par Entrée, un
   // The inspector of the bricked door, chosen in the view: the same pictures, as its wall allows.
   await selectEntity(page, 'plan-door-porte-2');
   const inspector = page.locator('[data-inspector-door-picker]');
-  await expect(inspector.locator('[data-opening-kind]')).toHaveCount(2);
   await expect(inspector).toHaveAttribute('data-look', 'bricked');
+  // PORTES-1: on an outside wall the « Passages » tab holds the bricked doorway only; a door is on hinges.
+  await expect(inspector.locator('[data-door-look]')).toHaveCount(1);
+  await inspector.locator('[data-door-family="swing"]').click();
   await inspector.locator('[data-door-look="wood"]').click();
   await expect(page.locator('[data-inspector-door-picker]')).toHaveAttribute('data-look', 'wood');
   await expect(view).toHaveAttribute('data-edit-selection', 'plan-door-porte-2');

@@ -21,10 +21,15 @@ test('porte du plan : aspect bois, mouvement battant puis double, déplacée le 
   await selectEntity(page, 'plan-door-porte-reunion');
   const picker = page.locator('[data-inspector-door-picker]');
   await expect(picker).toBeVisible();
-  // A plain panel allows every motion; the wooden look only swings or slides (never rises).
-  await expect(picker.locator('[data-door-motion]')).toHaveCount(6);
+  // PORTES-1 (docs/129): the doors in five tabs by how they open; a plain panel that rises is a « Montante ».
+  await expect(picker.locator('[data-door-family]')).toHaveCount(5);
+  await expect(picker.locator('[data-door-family="lift"]')).toHaveAttribute('aria-selected', 'true');
+  await expect(picker.locator('[data-door-motion]')).toHaveCount(2);
+  // On hinges: the wooden door, never the airlock; the wooden door then swings (one or two leaves), never rises.
+  await picker.locator('[data-door-family="swing"]').click();
+  await expect(picker.locator('[data-door-look="airlock"]')).toHaveCount(0);
   await picker.locator('[data-door-look="wood"]').click();
-  await expect(page.locator('[data-inspector-door-picker] [data-door-motion]')).toHaveCount(3);
+  await expect(page.locator('[data-inspector-door-picker] [data-door-motion]')).toHaveCount(2);
   await expect(page.locator('[data-inspector-door-picker] [data-door-motion="up"]')).toHaveCount(0);
   await expect(page.locator('[data-inspector-door-picker] [data-door-motion="swing"]')).toHaveAttribute('aria-pressed', 'true');
   if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/porte-mouvement.png` });
@@ -83,6 +88,9 @@ test('outil Portes et trappes : une porte vitrée à deux vantaux posée d’un 
   const side = left.locator('[data-door-side]');
   await expect(side).toBeVisible();
   if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/outil-portes-avant.png` });
+  // PORTES-1: the glass doors that slide are in « Coulissantes »; the bulkhead door is not there.
+  await side.locator('[data-door-family="slide"]').click();
+  await expect(side.locator('[data-door-look="bulkhead"]')).toHaveCount(0);
   await side.locator('[data-door-look="glass"]').click();
   await expect(side.locator('[data-door-motion="up"]')).toHaveCount(0);
   await side.locator('[data-door-motion="slide2"]').click();
@@ -93,6 +101,6 @@ test('outil Portes et trappes : une porte vitrée à deux vantaux posée d’un 
   if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/outil-portes-posee.png` });
   const room = await downloadRoom(page);
   const added = room.floorPlan.doors.at(-1);
-  expect(added).toMatchObject({ kind: 'door', look: 'glass', motion: 'slide2', z: 1 });
+  expect(added).toMatchObject({ kind: 'sliding', look: 'glass', motion: 'slide2', z: 1 });
   expect(room.entities.some((entity: { id: string }) => entity.id === `plan-leaf-${added.id}`)).toBe(true);
 });

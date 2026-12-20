@@ -1,0 +1,18 @@
+/* Lot PORTES-1 (docs/129): the doors in tabs, by how they open, the models in large pictures. */
+.door-tabs { display: grid; gap: 6px; min-width: 0; }
+.door-tabs-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 3px; }
+.door-tabs-bar button { height: auto; min-height: 24px; padding: 3px 4px; border: 1px solid #34424c; border-radius: 5px; background: #161c20; color: #9fb1b8; font-size: 11.5px; white-space: nowrap; }
+.door-tabs-bar button[aria-selected='true'] { background: #f2c68f; border-color: #f2c68f; color: #161c20; font-weight: 600; }
+.door-tabs-bar button[aria-selected='true'].door-tabs-own::after { color: #161c20; }
+.door-tabs-bar button.door-tabs-own::after { content: ' •'; color: #f2c68f; }
+.door-tabs-hint { margin: 0; font-size: 11px; line-height: 1.3; color: #9fb1b8; }
+.door-tabs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 5px; }
+.door-tabs-grid button, .door-tabs-motions button { display: grid; justify-items: center; align-content: start; gap: 3px; height: auto; min-height: 0; padding: 4px 3px; border: 1px solid #34424c; border-radius: 6px; background: #1b2126; color: inherit; font-size: 11px; line-height: 1.15; white-space: normal; text-align: center; }
+.door-tabs-grid img { width: 100%; max-width: 88px; aspect-ratio: 1; height: auto; display: block; border-radius: 4px; background: #12171b; object-fit: contain; }
+.door-tabs-title { margin: 2px 0 0; font-size: 11.5px; color: #c9d4da; }
+.door-tabs-title[hidden], .door-tabs-motions[hidden], .door-tabs .door-picker-tints[hidden] { display: none; }
+.door-tabs-motions { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 5px; }
+.door-tabs-motions img { width: 44px; height: 44px; display: block; border-radius: 3px; }
+.door-tabs [aria-pressed='true'] { border-color: #f2c68f; box-shadow: 0 0 0 2px #f2c68f inset; }
+.door-tabs .door-picker-tints { display: flex; flex-wrap: wrap; gap: 4px; }
+.door-tabs .door-picker-tint { width: 22px; height: 22px; min-height: 22px; padding: 0; border: 1px solid #4c565b; border-radius: 4px; }

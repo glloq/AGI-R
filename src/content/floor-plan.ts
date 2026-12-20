@@ -832,7 +832,9 @@ function wallSurface(plan: FloorPlan, position: Vec3, size: Vec3): NonNullable<E
 export function restyleDoor(plan: FloorPlan, doorId: string, pick: { readonly kind: OpeningKind; readonly look?: DoorLook | undefined; readonly motion?: DoorMotion | undefined; readonly flip?: boolean | undefined; readonly tint?: string | undefined }): FloorPlan {
   return { ...plan, doors: plan.doors.map(door => {
     if (door.id !== doorId) return door;
-    const height = pick.kind === door.kind ? door.height : pick.kind === 'arch' ? plan.height : Math.min(OPENING_DEFAULTS[pick.kind].height, round(plan.height - 0.2));
+    // PORTES-1: a door that becomes a sliding door (or back) keeps its height: only the motion changes.
+    const leaves = (kind: OpeningKind) => kind === 'door' || kind === 'sliding';
+    const height = pick.kind === door.kind || (leaves(pick.kind) && leaves(door.kind)) ? door.height : pick.kind === 'arch' ? plan.height : Math.min(OPENING_DEFAULTS[pick.kind].height, round(plan.height - 0.2));
     // AC-1: the motion chosen, else the door's own while its kind stays; dropped when the look refuses it.
     const motion = pick.motion ?? (pick.kind === door.kind ? door.motion : undefined);
     const flip = pick.flip ?? door.flip;

@@ -38,12 +38,12 @@ import { cameraDiagrams } from './camera-panel';
 import { PUSH_SPEED, PUSH_STEP, PUSH_STEP_RANGE, PushBlocks } from '../runtime/push-blocks';
 import { FRAME_STYLES } from '../content/opening-frame';
 import { applyFloorPlan, applyRoomTheme, editLamp, LAMP_LOOK_SPECS, leadsNowhere, OPENING_DEFAULTS, planLamps, restyleDoor, robotLeaf, type DoorFrame, roomHeight, roomRaise, ROOM_RAISES, withRoomHeight, withRoomRaise, type LampLook } from '../content/floor-plan';
-import { PILLAR_LOOKS, ROOM_THEMES, type PillarShape, type RoomTheme } from '../content/floor-plan-data';
+import { DOOR_LOOK_SPECS, doorMotionsFor, PILLAR_LOOKS, ROOM_THEMES, type DoorLook, type PillarShape, type RoomTheme } from '../content/floor-plan-data';
 import { clampDuctHeight, DUCT_ELEVATIONS, DUCT_FIT_TEXT, DUCT_HEIGHTS, DUCT_LOOKS, ductClimbs, ductElevation, ductFit, ductLevels, ductHeight, ductLook, type DuctLook } from '../content/floor-plan-ducts';
 import { planElementLabel, planElementOf, type PlanElement } from '../content/floor-plan-element';
 import { restyleDuct, setDuctLayout } from '../content/floor-plan-ops';
 import { lampPicker } from './plan/lamp-picker';
-import { doorPicker } from './plan/door-picker';
+import { doorTabs } from './plan/door-tabs';
 import { formSection } from './form-panel';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
@@ -58,6 +58,24 @@ const FACE_GROUND: Partial<Record<Face, readonly [number, number]>> = { east: [1
  * one on the side of the face (the other one as `other`); `flip` shows the other side. A face
  * clicked on top or none: the first room of the wall.
  */
+
+/** Kit door models that move one way only, beyond the looks of the plan (PORTES-1, docs/129). */
+const MODEL_ONLY_SWINGS = new Set(['vault-door', 'porthole-door', 'low-gate']);
+const MODEL_ONLY_SLIDES = new Set(['elevator-leaf']);
+/**
+ * Whether a door drawn with this kit model may slide (or rise) and may swing: as the look of the
+ * plan that uses it allows; every motion for a model the plan does not know (or none).
+ */
+export function doorModelMotions(model: string | undefined): { readonly slide: boolean; readonly swing: boolean } {
+  if (!model) return { slide: true, swing: true };
+  if (MODEL_ONLY_SWINGS.has(model)) return { slide: false, swing: true };
+  if (MODEL_ONLY_SLIDES.has(model)) return { slide: true, swing: false };
+  const look = (Object.keys(DOOR_LOOK_SPECS) as DoorLook[]).find(id => DOOR_LOOK_SPECS[id].model === model && DOOR_LOOK_SPECS[id].motions);
+  if (!look) return { slide: true, swing: true };
+  const motions = doorMotionsFor(look);
+  return { slide: motions.some(item => !item.startsWith('swing')), swing: motions.some(item => item.startsWith('swing')) };
+}
+
 export function aimedRoom(plan: NonNullable<Room['floorPlan']>, ids: readonly string[], entity: Pick<Entity, 'position'>, face: Face | undefined, flip = false) {
   const found = ids.map(id => plan.rooms.find(room => room.id === id)).filter((room): room is FloorPlanRoom => room !== undefined);
   if (!found.length) return undefined;
@@ -1238,7 +1256,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     };
     const withDoor = (patch: (item: FloorPlan['doors'][number]) => FloorPlan['doors'][number], said: string) =>
       commit(current => ({ ...current, doors: current.doors.map(item => (item.id === door.id ? patch(item) : item)) }), said);
-    const picker = doorPicker(pick => commit(current => restyleDoor(current, door.id, pick), 'Porte du plan changée'), { captions: true });
+    const picker = doorTabs(pick => commit(current => restyleDoor(current, door.id, pick), 'Porte du plan changée'));
     picker.set({ kind: door.kind, look: door.look, motion: door.motion, flip: door.flip, tint: door.tint }, nowhere);
     picker.element.dataset.inspectorDoorPicker = '';
     const size = (key: 'width' | 'height', label: string) => {
@@ -1293,9 +1311,14 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   function doorSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'door' }>) {
     type Swing = NonNullable<typeof mechanism.swing>;
     const motion = el('select', {});
-    motion.add(new Option('Coulisse ou monte', 'slide'));
-    motion.add(new Option('Pivote sur des gonds', 'swing'));
-    motion.value = mechanism.swing ? 'swing' : 'slide';
+    // PORTES-1 (docs/129): a kit door only moves as its model does (an airlock never swings on hinges).
+    const fits = doorModelMotions(entity.model);
+    const now = mechanism.swing ? 'swing' : 'slide';
+    for (const [value, label] of [['slide', 'Coulisse ou monte'], ['swing', 'Pivote sur des gonds']] as const) {
+      if (fits[value] || value === now) motion.add(new Option(fits[value] ? label : `${label} (ne va pas avec ce modèle)`, value));
+    }
+    motion.value = now;
+    motion.disabled = motion.options.length < 2;
     motion.dataset.field = 'door-motion';
     motion.onchange = () => withMechanism<typeof mechanism>(entity, motion.value === 'swing'
       ? { swing: { hinge: '-x', toward: '-z' } }
