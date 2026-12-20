@@ -319,3 +319,61 @@ test('RIG-3 : du tank levé à l’humanoïde, une séquence douce ; le cou gard
   }
   robot.dispose();
 });
+
+test('RIG-5 : bras articulés dans la caisse, limites par mode, pas d’appel de dessin en plus', async () => {
+  const { robot } = await load();
+  robot.mode('tall');
+  settle(robot);
+  const hull = (robot as unknown as { hullMesh: Mesh }).hullMesh;
+  const position = hull.geometry.getAttribute('position');
+  const rest = Float32Array.from(position.array as Float32Array);
+  let meshes = 0;
+  robot.group.traverse(node => { if ((node as Mesh).isMesh) meshes++; });
+  // Every joint of greg's arm is found on both sides.
+  const limits = robot.armLimits('L');
+  for (const joint of ['plate', 'shoulder', 'reach', 'elbow', 'ram', 'wrist', 'fingerA1', 'fingerA2', 'fingerB1', 'fingerB2']) {
+    expect(limits[joint as keyof typeof limits], joint).toBeDefined();
+  }
+  // Tall: the plate only turns the arm down (120°), the elbow bends one way.
+  expect(robot.armPose('L', { plate: 170, elbow: -60 })).toMatchObject({ plate: 0, elbow: 0 });
+  expect(robot.armPose('L', { plate: -200, elbow: 120 })).toMatchObject({ plate: -120, elbow: 90 });
+  // Humanoid: all the way round, the elbow the other way (it folds in front).
+  robot.mode('humanoid');
+  settle(robot);
+  expect(robot.armPose('R', { plate: 400, elbow: 60 })).toMatchObject({ plate: 190, elbow: 0 });
+  // The tall pose kept on the left is clamped to the new mode.
+  expect(robot.armPose('L', {})).toMatchObject({ plate: -120, elbow: 0 });
+  // Back to rest: the vertices are those of the model.
+  for (const side of ['L', 'R'] as const) {
+    robot.armPose(side, { plate: 0, shoulder: 0, reach: 0, elbow: 0, ram: 0, wrist: 0, fingerA1: 0, fingerA2: 0, fingerB1: 0, fingerB2: 0 });
+  }
+  let drift = 0;
+  for (let i = 0; i < rest.length; i++) drift = Math.max(drift, Math.abs((position.array as Float32Array)[i]! - rest[i]!));
+  expect(drift).toBeLessThan(1e-5);
+  // Each joint moves some vertices, only arm ones, and never to NaN; the shoulder's ram stretches the rod.
+  const moved = (joint: string, value: number) => {
+    robot.armPose('L', { [joint]: value });
+    const now = position.array as Float32Array;
+    let count = 0;
+    let far = 0;
+    for (let i = 0; i < rest.length; i++) {
+      expect(Number.isFinite(now[i]!)).toBe(true);
+      const d = Math.abs(now[i]! - rest[i]!);
+      if (d > 1e-5) count++;
+      far = Math.max(far, d);
+    }
+    robot.armPose('L', { [joint]: 0 });
+    return { count, far };
+  };
+  for (const [joint, value] of [['plate', 90], ['shoulder', 90], ['reach', 0.05], ['elbow', -45], ['ram', 0.05], ['wrist', 90], ['fingerA1', 90], ['fingerA2', 45], ['fingerB1', -90], ['fingerB2', -45]] as const) {
+    const { count, far } = moved(joint, value);
+    expect(count, joint).toBeGreaterThan(0);
+    expect(count, joint).toBeLessThan(rest.length / 2);
+    expect(far, joint).toBeLessThan(0.5);
+  }
+  expect(moved('reach', 0.06).far).toBeGreaterThan(0.04);
+  let after = 0;
+  robot.group.traverse(node => { if ((node as Mesh).isMesh) after++; });
+  expect(after).toBe(meshes);
+  robot.dispose();
+});
