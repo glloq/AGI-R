@@ -60,7 +60,7 @@ test('Studio : Ghost Protocol se règle dans « Réglages niveau » et les ancie
   await expect(dialog.locator('[data-ghost-preview]')).toHaveText('Accepté : la sortie du terminal s’active.');
   await block.getByLabel('Activer pour ce niveau').uncheck();
   // Decoys kept while the level is off: the check tab says they are dormant.
-  await dialog.getByRole('tab', { name: /^Vérification/ }).click();
+  await dialog.locator(hooks.levelTab.verification).click();
   await expect(dialog.locator('.level-issues')).toContainText('Anciens codes en sommeil');
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   const room = await downloadRoom(page);

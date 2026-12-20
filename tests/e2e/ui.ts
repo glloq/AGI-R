@@ -59,6 +59,28 @@ export const hooks = {
     catalogue: '[data-left-tab="catalog"]',
     arborescence: '[data-left-tab="tree"]',
   },
+  /** Tabs of « Réglages du niveau » (`data-level-tab`). */
+  levelTab: {
+    general: '[data-level-tab="general"]',
+    ambiance: '[data-level-tab="ambience"]',
+    objectifs: '[data-level-tab="objectives"]',
+    chargement: '[data-level-tab="loading"]',
+    moteur: '[data-level-tab="engine"]',
+    statistiques: '[data-level-tab="stats"]',
+    verification: '[data-level-tab="checks"]',
+  },
+  /** Atelier Sons: its dock (region « Sons »), the tabs of its left panel, the ZzFX composer window. */
+  sons: {
+    dock: '[data-sound-dock]',
+    left: '[data-panel="left"] .sound-left',
+    tab: {
+      sources: '[data-sound-tab="sources"]',
+      bibliotheque: '[data-sound-tab="library"]',
+      creation: '[data-sound-tab="create"]',
+      matieres: '[data-sound-tab="materials"]',
+    },
+    zzfx: 'dialog:has([data-timeline-composer])',
+  },
 } as const;
 
 export type Atelier = keyof typeof hooks.atelier;

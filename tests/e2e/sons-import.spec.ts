@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { hooks } from './ui';
 
 /** A stereo 44,1 kHz 16-bit WAV: 0,3 s of silence, 1 s of a 440 Hz tone, 0,3 s of silence. */
 function wav() {
@@ -20,10 +21,10 @@ function wav() {
 test('Sons : un WAV importé, traité, encodé en Opus, relu, gardé avec sa licence (audio v2, A4)', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
-  const dock = page.getByRole('region', { name: 'Sons' });
+  const dock = page.locator(hooks.sons.dock);
   await expect(dock).toBeVisible({ timeout: 25_000 });
   const left = page.locator('[data-panel="left"] .sound-left');
-  await left.getByRole('tab', { name: 'Bibliothèque' }).click();
+  await left.locator(hooks.sons.tab.bibliotheque).click();
   const original = wav();
   await left.locator('[data-sound-import-file]').setInputFiles({ name: 'verin.wav', mimeType: 'audio/wav', buffer: original });
   const dialog = page.getByRole('dialog', { name: 'Édition du son' });

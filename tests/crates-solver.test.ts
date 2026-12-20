@@ -26,5 +26,6 @@ it('Caisses : chaque plateau a une solution, en miroir aussi', () => {
   const out = CRATE_BOARDS.map(level => level.map(rows => [solve(board(rows)), solve(board(rows, true))]));
 
   for (const level of out) for (const [a, b] of level) { expect(a).toBeGreaterThan(0); expect(b).toBe(a); }
-  // Six levels since JEUX-3: every board solved twice takes ~4.5 s alone, more under the full suite.
+// Six levels per game since JEUX-1 (docs/115): the search over every board, mirrored too, takes
+// about 5 s on a CI runner, the default limit. The search is the check itself: it gets room.
 }, 30_000);

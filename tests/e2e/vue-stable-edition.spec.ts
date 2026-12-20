@@ -19,7 +19,7 @@ test('déplacer le départ du robot garde la même vue et la caméra', async ({ 
   await canvas.evaluate(element => { (element as HTMLCanvasElement & { keptView?: boolean }).keptView = true; });
   const before = await canvas.getAttribute('data-robot-position');
   const orbit = await canvas.getAttribute('data-orbit-pitch');
-  await page.getByRole('tab', { name: 'Arborescence' }).click();
+  await page.locator(hooks.leftTab.arborescence).click();
   await page.locator('[data-tree-item="robot"] > .scene-tree-row').click();
   await page.locator('[data-robot-settings] [data-robot-place]').click();
   await expect(canvas).toHaveAttribute('data-studio-tool', 'spawn');

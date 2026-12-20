@@ -1,12 +1,13 @@
 import { expect, test } from '@playwright/test';
+import { hooks } from './ui';
 
 test('Sons : déplacement groupé de deux blocs, refus et historique', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
   const studio = page.locator('[data-panel="left"] .sound-left');
-  await studio.getByRole('tab', { name: 'Bibliothèque' }).click({ timeout: 25_000 });
+  await studio.locator(hooks.sons.tab.bibliotheque).click({ timeout: 25_000 });
   await studio.getByRole('button', { name: 'Parlé · expérimental' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Atelier ZzFX' });
+  const dialog = page.locator(hooks.sons.zzfx);
   await dialog.getByText('Syllabes · 2 blocs').click();
   const insert = dialog.getByTitle('Insérer la syllabe');
   await insert.click();
