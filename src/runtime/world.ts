@@ -6,7 +6,7 @@ import { Gripper, gripHeight } from './gripper';
 import { collisionBodies, routeBodies } from '../content/collision-bodies';
 import { ambience } from '../content/engine-settings';
 import { Consoles } from './consoles';
-import { fixedProjectorFrame, PhotoProjectors, shareProjections } from './photo-projectors';
+import type { PhotoProjectors } from './photo-projectors';
 import { BOOST_PULL, slopeFactor, TrackedDrive } from './tracked-drive';
 import type { PushBlocks } from './push-blocks';
 import { PUSH_SPEED } from './push-limits';
@@ -31,7 +31,7 @@ import { SCORE_RANGE, scoreRows } from '../content/score-board';
 import { isZiaScreenModel } from '../content/zia-screens';
 import type { Terminals } from './terminals';
 import type { GameVariables } from './terminals-state';
-import { family } from './families';
+import { family, familyLoaded } from './families';
 import type { TerminalHost } from './terminal-engine';
 import { worldEventKey, type WorldEvent } from './world-events';
 import type { TerminalProgram } from '../content/terminals';
@@ -39,9 +39,10 @@ import type { ProgramFace } from './console-screen';
 import { reactionClips, type ReactionClips } from '../content/reaction-clips';
 import type { animationCues } from '../content/animation/schema';
 import { defaultPositions, positionAt } from '../content/positions';
-import { hasOptics, opticalScene, type OpticalElement } from './optics/elements';
-import { followRay, photoProjections, lights as photoLights, projectorFrame, type PhotoScene, type ProjectorFrame, type VirtualProjector } from './optics/photo-path';
-import { traceOptics, type OpticalResult } from './optics/trace';
+import type { OpticalElement } from './optics/elements';
+import { hasOptics } from './optics/has-optics';
+import type { PhotoScene, ProjectorFrame, VirtualProjector } from './optics/photo-path';
+import type { OpticalResult } from './optics/trace';
 import { intersectTurnedBox } from '../core/segment';
 import { CommandBus, EventBus } from '../core/bus';
 import { SandboxCheck, type ExpectedSignal } from '../core/sandbox-check';
@@ -95,9 +96,6 @@ export interface LiftPanel {
 
 export type TerminalResult = { readonly ok: true } | { readonly ok: false; readonly reason: string };
 import { RobotProjector, type PhotoContent } from './robot-projector';
-import { contentLuminance } from './optics/photo-content';
-import { matches } from './optics/spectrum';
-import { FRAMES } from './photo-match';
 import { bundledImage } from '../content/image-library';
 import { PROJECTOR_THROW, robotSight } from './photo-sight';
 import { screenFace } from '../content/terminal-screen';
@@ -148,6 +146,15 @@ export interface SharedProjection {
 
 const NO_FLIP = [false, false] as const;
 const NO_RECEIVERS: ReadonlySet<string> = new Set();
+/** No beam: the optics of a room without optical mechanism (OPTIM-2d: no need of the photo family). */
+const NO_OPTICS: OpticalResult = { segments: [], receivers: new Set(), ends: [] };
+/** The fixed projectors of a room without any, while the photo family is not loaded (OPTIM-2d). */
+const NO_SLIDES = {
+  entities: [], disk: () => undefined, holding: () => undefined, set: () => {}, state: {},
+  restore: (state: Record<string, string | null>) => Object.keys(state).length === 0,
+} as unknown as PhotoProjectors;
+/** The photo and optics family (OPTIM-2d, docs/119), loaded before any room that traces light. */
+const photo = () => family('photo');
 const NO_PROJECTIONS: readonly SharedProjection[] = [];
 const NO_PROJECTORS: readonly VirtualProjector[] = [];
 /** How near a source is to being read by a photo reader, in the order an author fixes it. */
@@ -408,7 +415,7 @@ export class World {
   /** What powers each fixed projector that asks for it (`controlled`). */
   private readonly slidePower = new Map<string, string>();
   private signals = new Map<string, Signal>();
-  private optics: OpticalResult = traceOptics([], []);
+  private optics: OpticalResult = NO_OPTICS;
   /** Whether a body of the room emits, bends, filters or receives light (else nothing is traced). */
   private optical = false;
   /** A forced signal changed since the last commit: the graph must be read again. */
@@ -570,7 +577,9 @@ export class World {
     this.layers = meshRegistry(this.bodies);
     this.pushables = this.layers.robot.filter(body => body.mechanism?.type === 'push-block');
     this.consoles = new Consoles(this.room.entities);
-    this.slides = new PhotoProjectors(this.room.entities);
+    // A room with a fixed projector needs the photo family before it starts (families.ts).
+    this.slides = familyLoaded('photo') || this.room.entities.some(entity => entity.mechanism?.type === 'photo-projector')
+      ? new (photo().PhotoProjectors)(this.room.entities) : NO_SLIDES;
     for (const { id } of this.slides.entities) {
       const power = links.find(link => link.to === id && link.input === 'in');
       if (power) this.slidePower.set(id, power.from);
@@ -1425,6 +1434,8 @@ export class World {
     if (action.type === 'grip') return this.toggleGrip();
     // Camera and projector capabilities (docs/30 § 3 bis); the photo memory is the projector's
     // view of the carried photo floppies (see `projector` above).
+    // The camera and the projector wait for the photo family (OPTIM-2d), there long before the player.
+    if ((action.type === 'photo' || action.type === 'projector') && !familyLoaded('photo')) return false;
     if (action.type === 'photo') { const taken = this.can('camera') && this.changed(this.projector.takePhoto(action.content)); if (taken) this.stats.add('photos'); return taken; }
     if (action.type === 'memorize') return this.changed(this.projector.memorize());
     if (action.type === 'photo-undo') return this.changed(this.projector.undo(action.slot));
@@ -1525,7 +1536,7 @@ export class World {
   get projectorFrame() {
     const [yaw, pitch, roll] = this.body.aim;
     const { eye, direction, up } = robotSight(this, { height: this.body.head, yaw, pitch, roll });
-    return projectorFrame(eye, direction, up, this.projector.throwRatio, this.projector.projected?.aspect ?? 4 / 3);
+    return photo().projectorFrame(eye, direction, up, this.projector.throwRatio, this.projector.projected?.aspect ?? 4 / 3);
   }
 
   /**
@@ -1549,7 +1560,7 @@ export class World {
     if (!this.active(entity.id)) return undefined;
     const disk = this.slides.disk(entity.id);
     const content = disk ? this.projector.disks.get(disk)?.content : undefined;
-    return disk && content ? { entity: entity.id, disk, content, flip: NO_FLIP, frame: fixedProjectorFrame(entity, this.position(entity), content.aspect) } : undefined;
+    return disk && content ? { entity: entity.id, disk, content, flip: NO_FLIP, frame: photo().fixedProjectorFrame(entity, this.position(entity), content.aspect) } : undefined;
   }
 
   /** The projections of one source: itself and its images in the optics, recomputed when its frame or the scene changed. */
@@ -1559,7 +1570,7 @@ export class World {
     const slot = source.entity ?? '';
     const cached = this.projectionCache.get(slot);
     if (cached?.key === key) return cached.projectors;
-    const projectors = photoProjections(this.photoScene, frame);
+    const projectors = photo().photoProjections(this.photoScene, frame);
     this.projectionCache.set(slot, { key, projectors });
     return projectors;
   }
@@ -1580,6 +1591,8 @@ export class World {
    * exactly these, with the photo of their source; the sensors read exactly these.
    */
   get sharedProjections(): readonly SharedProjection[] {
+    // The robot's projector waits for the photo family (OPTIM-2d): nothing projects before it.
+    if (!familyLoaded('photo')) return NO_PROJECTIONS;
     if (!this.slides.entities.length) {
       // The robot alone: its cached list, wrapped once per list (matrices ask every tick).
       const projectors = this.projections;
@@ -1596,12 +1609,13 @@ export class World {
     const sources = this.photoSources();
     if (!sources.length) return NO_PROJECTIONS;
     const scene = this.projectionScene();
-    return shareProjections(sources.map(source => this.sourceProjections(source, scene)))
+    return photo().shareProjections(sources.map(source => this.sourceProjections(source, scene)))
       .map(({ source, item }) => ({ source: sources[source]!, projection: item }));
   }
 
   /** The projections alone, whatever their source (what lights a sensor). */
   get projections(): readonly VirtualProjector[] {
+    if (!familyLoaded('photo')) return NO_PROJECTORS;
     // The robot alone (every room without a lit fixed projector): its own list, as cached.
     if (!this.slides.entities.length) {
       const robot = this.projector.on ? this.projector.projected : undefined;
@@ -1616,6 +1630,7 @@ export class World {
    * source that projects.
    */
   private readProjectedPhoto() {
+    if (!familyLoaded('photo')) return;
     // A photo without a code reads nothing: its frame is not even computed.
     const code = this.projector.on ? this.projector.projected?.code : undefined;
     if (code) {
@@ -1631,7 +1646,7 @@ export class World {
 
   /** What the centre of a projection meets. */
   private photoTarget(frame: ProjectorFrame) {
-    const end = followRay(this.photoScene, frame.origin, frame.forward).hit;
+    const end = photo().followRay(this.photoScene, frame.origin, frame.forward).hit;
     return end ? this.entities.get(end.entity) ?? this.bodies.find(entity => entity.id === end.entity) : undefined;
   }
 
@@ -1706,9 +1721,9 @@ export class World {
     }
     const wanted = sensor.mechanism?.type === 'light-sensor' ? sensor.mechanism.spectrum : undefined;
     return points.some(point => projections.some(projection => {
-      const lit = photoLights(this.photoScene, projection, point, [sensor.id]);
+      const lit = photo().photoLights(this.photoScene, projection, point, [sensor.id]);
       // A coloured sensor wants the light of its colour (through the filters).
-      return lit !== undefined && (!wanted || matches(lit.rgb, wanted));
+      return lit !== undefined && (!wanted || photo().matches(lit.rgb, wanted));
     }));
   }
 
@@ -1721,7 +1736,7 @@ export class World {
     const mechanism = matrix.mechanism;
     if (mechanism?.type !== 'photo-matrix') return false;
     const projections = this.sharedProjections;
-    const frame = FRAMES[mechanism.facing];
+    const frame = photo().FRAMES[mechanism.facing];
     const axis = mechanism.facing[1] === 'x' ? 0 : mechanism.facing[1] === 'y' ? 1 : 2;
     const [w, h, d] = matrix.size;
     const extent: [number, number] = axis === 0 ? [d, h] : axis === 1 ? [w, d] : [w, h];
@@ -1735,9 +1750,9 @@ export class World {
         const y = (0.5 - (row + 0.5) / mechanism.rows) * extent[1];
         const point = [0, 1, 2].map(k => centre[k]! + frame.right[k]! * x + frame.up[k]! * y + frame.normal[k]! * (matrix.size[axis]! / 2 + 0.01)) as Position;
         const lit = projections.some(({ source, projection }) => {
-          const hit = photoLights(this.photoScene, projection, point, [matrix.id]);
+          const hit = photo().photoLights(this.photoScene, projection, point, [matrix.id]);
           if (!hit) return false;
-          const brightness = (contentLuminance(source.content, hit.slide, source.flip) ?? 1) * Math.max(...hit.rgb);
+          const brightness = (photo().contentLuminance(source.content, hit.slide, source.flip) ?? 1) * Math.max(...hit.rgb);
           return brightness >= 0.5;
         });
         if (lit === (want === '1')) continue;
@@ -1775,7 +1790,7 @@ export class World {
       const fixed = this.slides.entities.map((entity): Reason => {
         const disk = this.slides.disk(entity.id);
         const content = disk ? this.projector.disks.get(disk)?.content : undefined;
-        return { ...of(content, this.active(entity.id), () => fixedProjectorFrame(entity, this.position(entity), content!.aspect)), source: entity.id };
+        return { ...of(content, this.active(entity.id), () => photo().fixedProjectorFrame(entity, this.position(entity), content!.aspect)), source: entity.id };
       });
       // The source that is nearest to being read speaks; the robot first when they are level.
       const rank = (reason: Reason) => (READER_STEPS as readonly string[]).indexOf(reason.reason);
@@ -1947,12 +1962,12 @@ export class World {
       return;
     }
     // Validation excludes immediate feedback from detectors to optical controls.
-    const scene = opticalScene(this.bodies, id => {
+    const scene = photo().opticalScene(this.bodies, id => {
       const value = direct.get(id);
       const offset = this.gripper.angle(id, this.heading);
       return offset ? Number(value ?? 0) + offset : value;
     }, entity => this.position(entity, direct), this.gripper.held, (id, port) => this.inputValue(id, port, direct), entity => this.blocks.angle(entity));
-    this.optics = traceOptics(scene.elements, scene.sources);
+    this.optics = photo().traceOptics(scene.elements, scene.sources);
     this.photoOptics = scene.elements.filter(element => ['mirror', 'lens', 'filter', 'splitter', 'prism'].includes(element.kind)) as typeof this.photoOptics;
     this.apertures = scene.elements.filter(element => element.kind === 'aperture') as typeof this.apertures;
     this.signals = this.optics.receivers.size ? this.graph.evaluate(outputs, this.optics.receivers) : direct;

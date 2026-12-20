@@ -5,3 +5,5 @@
 - **Déjà fait (ne pas refaire)** : OP-1 (familles, terminaux à la demande, −7,7 ko) ; OP-6 (moteur des animations à la demande, −7,8 ko) ; famille `blocks` à la demande (ADR 0151) ; OP-8 (lumière sans effet sautée : +9 % d'images/s sur Complexe Normal).
 - **Pistes restantes** : OP-3, famille optique et photo à la demande (~8 ko pour une visite sans optique, moyen : `world.ts` l'appelle à chaque pas) ; découper `world.ts` par familles (plateformes, pièges, ascenseurs) chargées selon les besoins du niveau.
 - **Revu le** : 2026-12-10.
+
+- **OPTIM-2d** (2026-12-20, docs/119) : photo et optique en famille `photo` à la demande (attendue seulement par les salles qui ont un mécanisme optique ou photo) : jeu 437,2 → 431,7 ko.

@@ -8,7 +8,8 @@ import { PerspectiveCamera, Vector2, Vector3, type WebGLRenderer } from 'three';
 import { levelNeeds } from '../content/level-needs';
 import { adaptiveResolutionAllowed } from '../content/engine-settings';
 import { floorFor, ResolutionGovernor } from '../core/resolution-governor';
-import { PHOTO_LIMITS } from '../runtime/optics/photo-path';
+import { PHOTO_LIMITS } from '../runtime/optics/limits';
+import { familyLoaded } from '../runtime/families';
 import { economyLoading, LoadingGovernor } from '../core/loading';
 import { BOOT_BREATH_MS, bootPacing, loadingMode, reportBoot } from '../loading/browser';
 import { firstPhotoSurface, photoFrame, robotSight } from '../runtime/photo-sight';
@@ -1766,7 +1767,8 @@ export function startSession(
       }
       if (capturePending && !view.transitioning) {
         capturePending = false;
-        if (firstPerson && allowed('camera')) {
+        // OPTIM-2d: the camera waits for the photo family (there long before the player can shoot).
+        if (firstPerson && allowed('camera') && familyLoaded('photo')) {
           const marker = photoTarget()?.mechanism;
           const shot = capturePhoto(world, view.renderer.getContext(), view.camera, photo, marker?.type === 'photo-clue' ? marker.code : undefined);
           captureFailed = !shot;

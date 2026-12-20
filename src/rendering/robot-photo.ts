@@ -1,8 +1,10 @@
 import { CanvasTexture, SpotLight, SRGBColorSpace, type Scene } from 'three';
 import { firstPhotoSurface, photoFrame, projectedImageSize, projectorConeAngle } from '../runtime/photo-sight';
-import { PHOTO_LIMITS, slideRay, type SlidePoint, type VirtualProjector } from '../runtime/optics/photo-path';
+import type { SlidePoint, VirtualProjector } from '../runtime/optics/photo-path';
+import { PHOTO_LIMITS } from '../runtime/optics/limits';
+import { family } from '../runtime/families';
 import { installProjectionClip, OPTIC_LAYER } from './projection-clip';
-import { snapProjection, type Snap } from '../runtime/photo-match';
+import type { Snap } from '../runtime/photo-match';
 import type { PhotoSource, World } from '../runtime/world';
 import type { PhotoContent } from '../runtime/robot-projector';
 
@@ -493,7 +495,7 @@ export class PhotoProjection {
       // Auto-alignment, for the robot only (a fixed projector is aimed by the author): straight
       // from the projector, or through mirrors for screens asking for it.
       const snap = fromRobot && (direct || !snapped)
-        ? snapProjection(world, { aspect, throwRatio: projection.throwRatio, images }, projection.origin, projection.forward, this.snapped, { up: projection.up, through: !direct })
+        ? family('photo').snapProjection(world, { aspect, throwRatio: projection.throwRatio, images }, projection.origin, projection.forward, this.snapped, { up: projection.up, through: !direct })
         : undefined;
       if (snap && !snapped) {
         snapped = snap;
@@ -551,7 +553,7 @@ function nearestCrossing(projection: VirtualProjector) {
   const plane = projection.plane!;
   let nearest = Infinity;
   for (const point of projection.clip ?? [[0, 0] as const]) {
-    const ray = slideRay(projection, point);
+    const ray = family('photo').slideRay(projection, point);
     const denominator = plane.normal[0] * ray[0] + plane.normal[1] * ray[1] + plane.normal[2] * ray[2];
     if (Math.abs(denominator) < 1e-9) continue;
     const t = -(plane.normal[0] * projection.origin[0] + plane.normal[1] * projection.origin[1] + plane.normal[2] * projection.origin[2] + plane.offset) / denominator;
