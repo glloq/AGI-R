@@ -1,0 +1,625 @@
+{
+ "schemaVersion": 100,
+ "id": "conduit-autour",
+ "title": "Conduit autour de la pièce",
+ "spawn": [
+  0,
+  0,
+  0
+ ],
+ "lighting": {
+  "ambient": 1.2,
+  "ambientColor": "#eef2f8",
+  "sun": false,
+  "ground": "#5a5450",
+  "fill": {
+   "intensity": 1.8,
+   "color": "#e4ecff",
+   "azimuth": 15,
+   "elevation": 35
+  },
+  "contact": true
+ },
+ "entities": [
+  {
+   "id": "plan-floor-piece-1",
+   "label": "Sol · Pièce",
+   "position": [
+    0,
+    -0.075,
+    0
+   ],
+   "size": [
+    12,
+    0.15,
+    10
+   ],
+   "color": "#7d8589",
+   "solid": true,
+   "surface": {
+    "material": "concrete",
+    "tint": "#7d8589"
+   },
+   "structure": "floor"
+  },
+  {
+   "id": "plan-ceiling-piece-1",
+   "label": "Plafond · Pièce",
+   "position": [
+    0,
+    2.675,
+    0
+   ],
+   "size": [
+    12,
+    0.15,
+    10
+   ],
+   "color": "#c9ccc8",
+   "solid": true,
+   "surface": {
+    "material": "ceiling-tiles"
+   },
+   "castShadow": false,
+   "structure": "ceiling"
+  },
+  {
+   "id": "plan-wall-1",
+   "label": "Mur · Pièce",
+   "position": [
+    0,
+    1.3,
+    -5
+   ],
+   "size": [
+    12.15,
+    2.6,
+    0.15
+   ],
+   "color": "#d9d4ca",
+   "solid": true,
+   "surface": {
+    "material": "concrete",
+    "tint": "#8a9399",
+    "faces": {
+     "south": {
+      "material": "plaster",
+      "tint": "#d9d4ca"
+     }
+    }
+   },
+   "structure": "wall"
+  },
+  {
+   "id": "plan-wall-2",
+   "label": "Mur · Pièce",
+   "position": [
+    0,
+    1.3,
+    5
+   ],
+   "size": [
+    12.15,
+    2.6,
+    0.15
+   ],
+   "color": "#d9d4ca",
+   "solid": true,
+   "surface": {
+    "material": "concrete",
+    "tint": "#8a9399",
+    "faces": {
+     "north": {
+      "material": "plaster",
+      "tint": "#d9d4ca"
+     }
+    }
+   },
+   "structure": "wall"
+  },
+  {
+   "id": "plan-wall-3",
+   "label": "Mur · Pièce",
+   "position": [
+    -6,
+    1.3,
+    0
+   ],
+   "size": [
+    0.15,
+    2.6,
+    9.85
+   ],
+   "color": "#d9d4ca",
+   "solid": true,
+   "surface": {
+    "material": "concrete",
+    "tint": "#8a9399",
+    "faces": {
+     "north": {
+      "material": "plaster",
+      "tint": "#d9d4ca"
+     },
+     "south": {
+      "material": "plaster",
+      "tint": "#d9d4ca"
+     },
+     "east": {
+      "material": "plaster",
+      "tint": "#d9d4ca"
+     }
+    }
+   },
+   "structure": "wall"
+  },
+  {
+   "id": "plan-wall-4",
+   "label": "Mur · Pièce",
+   "position": [
+    6,
+    1.3,
+    0
+   ],
+   "size": [
+    0.15,
+    2.6,
+    9.85
+   ],
+   "color": "#d9d4ca",
+   "solid": true,
+   "surface": {
+    "material": "concrete",
+    "tint": "#8a9399",
+    "faces": {
+     "north": {
+      "material": "plaster",
+      "tint": "#d9d4ca"
+     },
+     "south": {
+      "material": "plaster",
+      "tint": "#d9d4ca"
+     },
+     "west": {
+      "material": "plaster",
+      "tint": "#d9d4ca"
+     }
+    }
+   },
+   "structure": "wall"
+  },
+  {
+   "id": "plan-duct-conduit-1-1",
+   "label": "Coque · conduit conduit-1",
+   "position": [
+    0,
+    0.195,
+    -0.425
+   ],
+   "size": [
+    10.7,
+    0.39,
+    7.85
+   ],
+   "color": "#a7b0b5",
+   "solid": true,
+   "surface": {
+    "material": "panels",
+    "tint": "#a7b0b5",
+    "scale": 0.5,
+    "faces": {
+     "bottom": {
+      "material": "plaster",
+      "tint": "#eef2f4",
+      "scale": 0.6
+     }
+    }
+   },
+   "colliders": [
+    {
+     "min": [
+      0,
+      0,
+      0.0063694267515923345
+     ],
+     "max": [
+      0.004672897196261666,
+      0.8717948717948718,
+      0.08280254777070063
+     ]
+    },
+    {
+     "min": [
+      0,
+      0,
+      0.08917197452229296
+     ],
+     "max": [
+      0.004672897196261666,
+      0.8717948717948718,
+      1
+     ]
+    },
+    {
+     "min": [
+      0.06074766355140182,
+      0,
+      0.08917197452229296
+     ],
+     "max": [
+      0.06542056074766349,
+      0.8717948717948718,
+      1
+     ]
+    },
+    {
+     "min": [
+      0,
+      0.8717948717948718,
+      0.08917197452229296
+     ],
+     "max": [
+      0.06542056074766357,
+      1,
+      1
+     ]
+    },
+    {
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      1,
+      0.8717948717948718,
+      0.0063694267515923345
+     ]
+    },
+    {
+     "min": [
+      0,
+      0,
+      0.08280254777070058
+     ],
+     "max": [
+      0.004672897196261666,
+      0.8717948717948718,
+      0.0891719745222929
+     ]
+    },
+    {
+     "min": [
+      0.06074766355140182,
+      0,
+      0.08280254777070058
+     ],
+     "max": [
+      0.9392523364485983,
+      0.8717948717948718,
+      0.0891719745222929
+     ]
+    },
+    {
+     "min": [
+      0.9953271028037383,
+      0,
+      0.08280254777070058
+     ],
+     "max": [
+      1,
+      0.8717948717948718,
+      0.0891719745222929
+     ]
+    },
+    {
+     "min": [
+      0,
+      0.8717948717948718,
+      0
+     ],
+     "max": [
+      1,
+      1,
+      0.08917197452229302
+     ]
+    },
+    {
+     "min": [
+      0.9345794392523366,
+      0,
+      0.08917197452229296
+     ],
+     "max": [
+      0.9392523364485983,
+      0.8717948717948718,
+      1
+     ]
+    },
+    {
+     "min": [
+      0.9953271028037383,
+      0,
+      0.0063694267515923345
+     ],
+     "max": [
+      1,
+      0.8717948717948718,
+      0.08280254777070063
+     ]
+    },
+    {
+     "min": [
+      0.9953271028037383,
+      0,
+      0.08917197452229296
+     ],
+     "max": [
+      1,
+      0.8717948717948718,
+      1
+     ]
+    }
+   ],
+   "structure": "wall"
+  },
+  {
+   "id": "plan-duct-conduit-1-2",
+   "label": "Coque · conduit conduit-1",
+   "position": [
+    5,
+    0.365,
+    -0.075
+   ],
+   "size": [
+    0.7,
+    0.05,
+    7.15
+   ],
+   "color": "#a7b0b5",
+   "solid": true,
+   "surface": {
+    "material": "panels",
+    "tint": "#a7b0b5",
+    "scale": 0.5,
+    "faces": {
+     "bottom": {
+      "material": "plaster",
+      "tint": "#eef2f4",
+      "scale": 0.6
+     }
+    }
+   },
+   "structure": "wall"
+  },
+  {
+   "id": "plan-duct-conduit-1-3",
+   "label": "Fond · conduit conduit-1",
+   "position": [
+    0,
+    0.005,
+    -0.4
+   ],
+   "size": [
+    10.6,
+    0.01,
+    7.8
+   ],
+   "color": "#8f989e",
+   "solid": true,
+   "surface": {
+    "material": "panels",
+    "tint": "#a7b0b5",
+    "scale": 0.5,
+    "faces": {
+     "top": {
+      "material": "tread-plate",
+      "tint": "#8f989e",
+      "scale": 0.6
+     }
+    }
+   },
+   "colliders": [
+    {
+     "min": [
+      0,
+      0,
+      0.07692307692307689
+     ],
+     "max": [
+      0.05660377358490563,
+      1,
+      1
+     ]
+    },
+    {
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      1,
+      1,
+      0.07692307692307694
+     ]
+    },
+    {
+     "min": [
+      0.9433962264150944,
+      0,
+      0.07692307692307689
+     ],
+     "max": [
+      1,
+      1,
+      1
+     ]
+    }
+   ],
+   "structure": "floor"
+  },
+  {
+   "id": "plan-duct-conduit-1-4",
+   "label": "Fond de l’impasse · conduit conduit-1",
+   "position": [
+    -5,
+    0.17,
+    3.475
+   ],
+   "size": [
+    0.7,
+    0.34,
+    0.05
+   ],
+   "color": "#a7b0b5",
+   "solid": true,
+   "surface": {
+    "material": "panels",
+    "tint": "#a7b0b5",
+    "scale": 0.5
+   },
+   "structure": "wall"
+  },
+  {
+   "id": "plan-duct-conduit-1-5",
+   "label": "Fond de l’impasse · conduit conduit-1",
+   "position": [
+    5,
+    0.17,
+    3.475
+   ],
+   "size": [
+    0.7,
+    0.34,
+    0.05
+   ],
+   "color": "#a7b0b5",
+   "solid": true,
+   "surface": {
+    "material": "panels",
+    "tint": "#a7b0b5",
+    "scale": 0.5
+   },
+   "structure": "wall"
+  },
+  {
+   "id": "plan-duct-conduit-1-zone-1",
+   "label": "Volume · conduit conduit-1",
+   "position": [
+    0,
+    0.17,
+    -0.4
+   ],
+   "size": [
+    10.6,
+    0.34,
+    7.8
+   ],
+   "color": "#9be15d",
+   "solid": false,
+   "colliders": [
+    {
+     "min": [
+      0,
+      0,
+      0.077
+     ],
+     "max": [
+      0.057,
+      1,
+      1
+     ]
+    },
+    {
+     "min": [
+      0,
+      0,
+      0
+     ],
+     "max": [
+      1,
+      1,
+      0.077
+     ]
+    },
+    {
+     "min": [
+      0.943,
+      0,
+      0.077
+     ],
+     "max": [
+      1,
+      1,
+      1
+     ]
+    }
+   ],
+   "structure": "trigger",
+   "mechanism": {
+    "type": "zone",
+    "duct": true
+   }
+  }
+ ],
+ "floorPlan": {
+  "version": 1,
+  "height": 2.6,
+  "wall": 0.15,
+  "rooms": [
+   {
+    "id": "piece-1",
+    "label": "Pièce",
+    "x": -6,
+    "z": -5,
+    "width": 12,
+    "depth": 10,
+    "floor": {
+     "material": "concrete",
+     "tint": "#7d8589"
+    },
+    "ceiling": {
+     "material": "ceiling-tiles"
+    },
+    "walls": {
+     "material": "plaster",
+     "tint": "#d9d4ca"
+    }
+   }
+  ],
+  "pillars": [],
+  "lamps": [],
+  "partitions": [],
+  "ducts": [
+   {
+    "id": "conduit-1",
+    "points": [
+     [
+      -5,
+      3.5
+     ],
+     [
+      -5,
+      -4
+     ],
+     [
+      5,
+      -4
+     ],
+     [
+      5,
+      3.5
+     ]
+    ],
+    "capped": [
+     true,
+     true
+    ]
+   }
+  ],
+  "portals": [],
+  "stairs": [],
+  "doors": []
+ },
+ "links": []
+}

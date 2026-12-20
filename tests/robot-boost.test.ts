@@ -73,12 +73,36 @@ describe('boost du robot (lot ROBOT)', () => {
     const before = world.controlLosses;
     drive(world, 1, 1, 1, true);
     expect(world.controlLosses).toBeGreaterThan(before);
-    const heading = world.heading;
-    // Out of control the keys do nothing for a moment, the hull keeps spinning.
-    if (world.motion.lost) {
-      drive(world, 0.1, 1, -1, true);
-      expect(world.heading).not.toBe(heading);
-    }
+  });
+
+  /** Ice, full boost, then a tight bend until the tank spins out; returns the world at that tick. */
+  const spinning = () => {
+    const world = new World(room([tile('glace', 'ice', [0, 0])], [0, 0.02, 5]));
+    drive(world, 2.5, 1, 0, true);
+    for (let tick = 0; tick < 60 && !world.motion.lost; tick++) world.drive(1, 1, TICK, true);
+    expect(world.motion.lost).toBe(true);
+    return world;
+  };
+
+  it('en toupie les touches répondent encore (greg 2026-12-20) : contre-braquer arrête la vrille plus tôt', () => {
+    const hands = spinning();
+    const steer = World.restore(room([tile('glace', 'ice', [0, 0])], [0, 0.02, 5]), hands.snapshot())!;
+    const spin = Math.abs(hands.snapshot().drive.angularSpeed);
+    drive(hands, 0.3, 1, 0, true);
+    const into = hands.snapshot().drive.angularSpeed;
+    drive(steer, 0.3, 1, -Math.sign(into), true);
+    // Hands off the spin still shows; counter-steering takes it down faster.
+    expect(Math.abs(into)).toBeGreaterThan(spin * 0.5);
+    expect(Math.abs(steer.snapshot().drive.angularSpeed)).toBeLessThan(Math.abs(into));
+  });
+
+  it('en toupie le joueur garde l’accélérateur, et une vrille n’en enchaîne pas une autre aussitôt', () => {
+    const world = spinning();
+    const losses = world.controlLosses;
+    const [x, , z] = world.player;
+    drive(world, 1.5, 1, 1, true);
+    expect(Math.hypot(world.player[0] - x, world.player[2] - z)).toBeGreaterThan(1);
+    expect(world.controlLosses).toBe(losses);
   });
 
   it('l’humanoïde trébuche au lieu de tourner sur lui-même', () => {

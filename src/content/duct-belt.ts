@@ -35,6 +35,8 @@ export interface DuctBeltInput {
   readonly id: string;
   /** m/s along the duct: positive from its first point to its last. */
   readonly speed: number;
+  /** Speed of each side without a sign (lot CONDUITS-9); a side past it runs at `speed`. */
+  readonly sideSpeeds?: readonly number[] | undefined;
   readonly sides: readonly Side[];
   /** Half the inside width. */
   readonly half: number;
@@ -74,9 +76,12 @@ export function ductBeltEntities(input: DuctBeltInput): Entity[] {
   if (Math.abs(speed) < 0.05 || !sides.length) return [];
   const entities: Entity[] = [];
   let count = 0;
+  const speedOf = (index: number) => input.sideSpeeds?.[index] ?? Math.abs(speed);
   sides.forEach((side, index) => {
     const axis = side.axis;
     const way = beltWay(sides, index, speed);
+    // A side without belt (lot CONDUITS-9): its plain floor.
+    if (speedOf(index) < 0.05) return;
     const thick = DUCT_BELT_THICK[index % 2]!;
     const climb = input.climb(index);
     const pieces = subtractAll([insideOf(sides, index, half)], [...input.cuts, ...(climb ? [climb.rect] : [])]);
@@ -89,7 +94,7 @@ export function ductBeltEntities(input: DuctBeltInput): Entity[] {
       entities.push({
         id: `plan-duct-${id}-belt-${++count}`, label: `Tapis roulant · conduit ${id}`, structure: 'floor', solid: true, color: FRAME,
         position: [round(rect.x + rect.width / 2), round(base + thick / 2), round(rect.z + rect.depth / 2)], size: [rect.width, thick, rect.depth],
-        mechanism: { type: 'conveyor', axis, speed: round(way * Math.abs(speed)), acceleration: 2, on: true },
+        mechanism: { type: 'conveyor', axis, speed: round(way * speedOf(index)), acceleration: 2, on: true },
       } as Entity);
     }
   });
@@ -97,7 +102,7 @@ export function ductBeltEntities(input: DuctBeltInput): Entity[] {
   // the side it comes from) and towards the outer wall behind the side it leaves by.
   let bank = 0;
   for (let index = 0; index + 1 < sides.length; index++) {
-    if (!turns(sides, index, index + 1)) continue;
+    if (!turns(sides, index, index + 1) || speedOf(index) < 0.05 || speedOf(index + 1) < 0.05) continue;
     const [inSide, outSide] = speed > 0 ? [sides[index]!, sides[index + 1]!] : [sides[index + 1]!, sides[index]!];
     const corner = sides[index]!.to;
     const comeWay = beltWay(sides, speed > 0 ? index : index + 1, speed);
@@ -135,6 +140,10 @@ export function climbConveyor(sides: readonly Side[], index: number, speed: numb
   if (Math.abs(speed) < 0.05) return undefined;
   return { type: 'conveyor' as const, axis: sides[index]!.axis, speed: round(beltWay(sides, index, speed) * Math.abs(speed)), acceleration: 2, on: true };
 }
+
+/** Speed of a duct's belt on side `index` (lot CONDUITS-9), signed like `belt`: its side's own, or `belt`'s. */
+export const sideBelt = (duct: { readonly belt?: number | undefined; readonly beltSides?: readonly number[] | undefined }, index: number) =>
+  Math.sign(duct.belt ?? 0) * (duct.beltSides?.[index] ?? Math.abs(duct.belt ?? 0));
 
 /** Whether a duct carries a belt. */
 export const hasBelt = (duct: { readonly belt?: number | undefined }) => Math.abs(duct.belt ?? 0) >= 0.05 - EPS;

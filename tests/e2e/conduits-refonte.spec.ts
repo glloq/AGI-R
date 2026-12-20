@@ -125,7 +125,7 @@ test('Conduits : départ en hauteur, tout le conduit monté par la flèche Y, un
   const side = left.locator('[data-duct-side]');
   // The next duct starts 30 cm above the floor.
   await side.locator('[data-duct-start]').selectOption('0.3');
-  const [a, b] = await screen(view, [[2.5, 0, -3.4], [0.8, 0, -3.4]]);
+  const [a, b] = await screen(view, [[2.5, 0, -3.4], [0.8, 0.3, -3.4]]);
   await page.mouse.click(a![0], a![1]);
   await page.mouse.click(b![0], b![1]);
   await page.keyboard.press('Enter');
@@ -190,4 +190,121 @@ test('Conduits : une grille piège posée d’un clic sur le conduit, remise en 
   await side.locator('[data-duct-trap="0"]').uncheck();
   await expect(view).toHaveAttribute('data-duct-falls', /^0:[\d.]+$/);
   expect(await entityCount(page, 'plan-duct-conduit-2-opening-1-trap')).toBe(0);
+});
+
+test('Conduits : une pente glissante et un ventilateur au fond d’un cul-de-sac (CONDUITS-10)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.locator(hooks.leftTab.outils).click();
+  await openTool(left, 'ducts');
+  const side = left.locator('[data-duct-side]');
+  // In the technical room, clear of its walls: a dead end with a fan (on a flat side), then without.
+  const [c, d] = await screen(view, [[2.2, 0, -0.8], [2.2, 0, -3.4]]);
+  await page.mouse.click(c![0], c![1]);
+  await page.mouse.click(d![0], d![1]);
+  await page.keyboard.press('Enter');
+  await expect(view).toHaveAttribute('data-duct-selected', 'conduit-2');
+  await side.locator('[data-duct-pick-end="1"]').click();
+  await side.locator('[data-duct-end-kind="cap"]').click();
+  await side.locator('[data-duct-end-fan="1"]').check();
+  await expect(view).toHaveAttribute('data-duct-fans', '0');
+  expect(await entityCount(page, 'plan-duct-conduit-2-fan-1')).toBe(1);
+  await side.locator('[data-duct-end-fan="1"]').uncheck();
+  await expect(view).toHaveAttribute('data-duct-fans', '');
+  // Lot CONDUITS-11: this duct 80 cm wide.
+  const width = left.locator('[data-duct-style="chosen"] [data-duct-width]');
+  await width.selectOption('0.8');
+  await expect(width).toHaveValue('0.8');
+  await expect(view).toHaveAttribute('data-duct-width', '0.8');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(view).not.toHaveAttribute('data-duct-selected', /./);
+  const [a, b] = await screen(view, [[-1, 0, -2], [-5, 0, -2]]);
+  await page.mouse.click(a![0], a![1]);
+  await page.mouse.click(b![0], b![1]);
+  await page.keyboard.press('Enter');
+  await expect(view).toHaveAttribute('data-duct-selected', 'conduit-3');
+  // Its side up by 25°, slippery: a smooth oily ramp instead of steps.
+  const [spot] = await screen(view, [[-2.1, 0.39, -2]]);
+  await page.mouse.click(spot![0], spot![1]);
+  await side.locator('[data-duct-slope="0"]').selectOption('25');
+  await side.locator('[data-duct-slick="0"]').check();
+  await expect(view).toHaveAttribute('data-duct-slick', '0');
+});
+
+test('Conduits : un pli de pente adouci d’un clic (CONDUITS-7b)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.locator(hooks.leftTab.outils).click();
+  await openTool(left, 'ducts');
+  const side = left.locator('[data-duct-side]');
+  const [c, d] = await screen(view, [[2.2, 0, -0.8], [2.2, 0, -3.4]]);
+  await page.mouse.click(c![0], c![1]);
+  await page.mouse.click(d![0], d![1]);
+  await page.keyboard.press('Enter');
+  await expect(view).toHaveAttribute('data-duct-selected', 'conduit-2');
+  // A point in the middle, then its second side up by 10°: a crease at the point.
+  const [mid] = await screen(view, [[2.2, 0.39, -2.1]]);
+  await page.mouse.click(mid![0], mid![1]);
+  await side.locator('[data-duct-here="point"]').click();
+  await expect(view).toHaveAttribute('data-duct-points', /^[^,]+,[^,]+,[^,]+$/);
+  await side.locator('[data-duct-remove-point]').waitFor();
+  const [second] = await screen(view, [[2.2, 0.39, -2.9]]);
+  await page.mouse.click(second![0], second![1]);
+  await side.locator('[data-duct-slope="1"]').selectOption('10');
+  await expect(view).toHaveAttribute('data-duct-levels', /^0,0,0\.\d+$/);
+  // The point again: « Adoucir » gives two gentler creases.
+  const handles = (await view.getAttribute('data-duct-handles'))!.split(';').map(item => item.split(',').map(Number));
+  await page.mouse.click(handles[1]![0]!, handles[1]![1]!);
+  await expect(side.locator('[data-duct-part="point-1"]')).toBeVisible();
+  await side.locator('[data-duct-soften]').click();
+  await expect(view).toHaveAttribute('data-duct-points', /^[^,]+,[^,]+,[^,]+,[^,]+$/);
+});
+
+test('Conduits : une montée tracée dans la vue 3D, Maj + souris pour la hauteur (CONDUITS-12)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.locator(hooks.leftTab.outils).click();
+  await openTool(left, 'ducts');
+  const [a, b] = await screen(view, [[-2.4, 0, -2.9], [2.4, 0, -2.9]]);
+  // First point on the floor, then the pointer on the second one.
+  await page.mouse.click(a![0], a![1]);
+  await page.mouse.move(b![0], b![1], { steps: 4 });
+  // Maj held: the point stays there and rises with the pointer.
+  await page.keyboard.down('Shift');
+  for (let i = 1; i <= 8; i++) await page.mouse.move(b![0], b![1] - i * 15);
+  const level = Number((await left.locator('[data-duct-draw-height]').inputValue()));
+  expect(level).toBeGreaterThan(0.3);
+  await expect(left.locator('[data-duct-draw-slope]')).toContainText('monte');
+  await page.mouse.click(b![0], b![1] - 120);
+  await page.keyboard.up('Shift');
+  await page.keyboard.press('Enter');
+  await expect(view).toHaveAttribute('data-duct-selected', 'conduit-2');
+  const levels = (await view.getAttribute('data-duct-levels'))!.split(',').map(Number);
+  expect(levels[0]).toBe(0);
+  expect(levels.at(-1)).toBeCloseTo(level);
+  const points = (await view.getAttribute('data-duct-points'))!.split(',');
+  expect(points.at(-1)).toBe('2.4 -2.9');
+});
+
+test('Conduits : un conduit qui fait le tour de la pièce laisse tracer au milieu (greg 2026-12-20)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/conduit-autour'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.locator(hooks.leftTab.outils).click();
+  await openTool(left, 'ducts');
+  // Inside the U of conduit-1 (its shell is one entity whose box covers the room): a new duct.
+  const [a, b] = await screen(view, [[-2, 0, 1], [2, 0, 1]]);
+  await page.mouse.click(a![0], a![1]);
+  await page.mouse.click(b![0], b![1]);
+  await page.keyboard.press('Enter');
+  await expect(view).toHaveAttribute('data-duct-selected', 'conduit-2');
+  await expect(view).toHaveAttribute('data-duct-points', '-2 1,2 1');
 });

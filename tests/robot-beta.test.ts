@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { Box3, type Mesh, Quaternion, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { BETA_ROBOT_BUDGET, BETA_ROBOT_FILE, BetaRobot } from '../src/rendering/robot-beta';
+import { BETA_ROBOT_BUDGET, BETA_ROBOT_FILE, BetaRobot, fingerContact } from '../src/rendering/robot-beta';
 import { robotDimensions } from '../src/runtime/robot';
 import { HEAD, HUMANOID_LIFT } from '../src/runtime/robot-body';
 
@@ -327,8 +327,8 @@ test('RIG-3 : du tank levé à l’humanoïde, une séquence douce ; le cou gard
       expect(eye(robot).y).toBeGreaterThan(lastEye - 0.01);
       lastEye = eye(robot).y;
     }
-    // The arms' way down (RIG-5b, 1.6 s at 20 images/s; the legs take 0.85 s), then still.
-    expect(frames).toBeGreaterThanOrEqual(30);
+    // The legs take 0.85 s (the arms keep their turn from the tall tank, RIG-10), then still.
+    expect(frames).toBeGreaterThanOrEqual(15);
     expect(frames).toBeLessThanOrEqual(34);
   } finally {
     performance.now = realNow;
@@ -338,7 +338,7 @@ test('RIG-3 : du tank levé à l’humanoïde, une séquence douce ; le cou gard
 
 test('RIG-5 : bras articulés dans la caisse, limites par mode, pas d’appel de dessin en plus', async () => {
   const { robot } = await load();
-  robot.mode('tall');
+  robot.mode('compact');
   settle(robot);
   const hull = (robot as unknown as { hullMesh: Mesh }).hullMesh;
   const position = hull.geometry.getAttribute('position');
@@ -352,7 +352,8 @@ test('RIG-5 : bras articulés dans la caisse, limites par mode, pas d’appel de
       expect(limits[joint as keyof typeof limits], `${side} ${joint}`).toBeDefined();
     }
   }
-  // Tall: the plate only turns the arm down (120°), the arm keeps its turn, the elbow opens 90°.
+  // Compact (the export's pose): the plate only turns the arm down (120°), the arm keeps its turn,
+  // the elbow opens 90°.
   expect(robot.armPose('L', { plate: 170, shoulder: 90, elbow: 120 })).toMatchObject({ plate: 0, shoulder: 0, elbow: 90 });
   expect(robot.armPose('L', { plate: -200, elbow: 0 })).toMatchObject({ plate: -120 });
   robot.armPose('L', { plate: 0 });
@@ -393,30 +394,48 @@ test('RIG-5 : bras articulés dans la caisse, limites par mode, pas d’appel de
   // Standing: the arms raised, opened and brought down; elbows bent in front.
   robot.mode('humanoid');
   settle(robot);
-  expect(robot.armPose('L', {})).toMatchObject({ plate: 0, shoulder: 180, elbow: 50 });
+  expect(robot.armPose('L', {})).toMatchObject({ plate: 180, shoulder: 180, elbow: 50 });
+  // RIG-9: hanging at the side, the forearm bent in front (the robot's front is −Z).
+  robot.group.updateMatrixWorld(true);
+  const at = (name: string) => robot.group.worldToLocal(robot.group.getObjectByName(name)!.getWorldPosition(new Vector3()));
+  const [shoulderAt, elbowAt, wristAt] = ['PIVOT_shoulder_L_pitch', 'PIVOT_elbow_L', 'PIVOT_wrist_L'].map(at) as [Vector3, Vector3, Vector3];
+  expect(elbowAt.y).toBeLessThan(shoulderAt.y - 0.03);
+  expect(wristAt.z).toBeLessThan(elbowAt.z - 0.02);
   expect(robot.armPose('R', { plate: 400 })).toMatchObject({ plate: 190 });
   expect(moved('shoulder', 90).length).toBeGreaterThan(0);
   robot.armPose('L', { shoulder: 180 });
-  // Back to the tank: folded again.
+  // RIG-10, tall tank: the arm keeps that turn (elbow on top), folded along the hull; the plate
+  // raises it up and forwards, 120° at most.
   robot.mode('tall');
   settle(robot);
+  expect(robot.armPose('L', {})).toMatchObject({ plate: 180, shoulder: 180, elbow: 0 });
+  expect(robot.armPose('L', { plate: 0, shoulder: 0 })).toMatchObject({ plate: 60, shoulder: 180 });
+  robot.armPose('L', { plate: 180, elbow: 60 });
+  robot.group.updateMatrixWorld(true);
+  const [tallElbow, tallWrist] = ['PIVOT_elbow_L', 'PIVOT_wrist_L'].map(at) as [Vector3, Vector3];
+  expect(tallWrist.y, 'the forearm opens downwards from the elbow').toBeLessThan(tallElbow.y - 0.02);
+  robot.armPose('L', { elbow: 0 });
+  // Back to compact: folded again.
+  robot.mode('compact');
+  settle(robot);
   expect(robot.armPose('L', {})).toMatchObject({ plate: 0, shoulder: 0, elbow: 0 });
+  expect(drift()).toBeLessThan(1e-5);
   let after = 0;
   robot.group.traverse(node => { if ((node as Mesh).isMesh) after++; });
   expect(after).toBe(meshes);
   robot.dispose();
 });
 
-test('RIG-5b : pour se dresser, les bras se lèvent devant à l’horizontale, s’ouvrent, puis redescendent coudes devant', async () => {
+test('RIG-10 : en dépliant le compact, les bras s’ouvrent sur la charnière, tournent sur la plaque, puis se replient coude en haut', async () => {
   const { robot } = await load();
   const realNow = performance.now;
   let clock = 1000;
   performance.now = () => clock;
   try {
-    robot.mode('tall');
+    robot.mode('compact');
     settle(robot);
     robot.update([0, 0, 0], 0);
-    robot.mode('humanoid');
+    robot.mode('tall');
     const seen: { plate: number; shoulder: number }[] = [];
     for (let frame = 0; frame < 60 && robot.moving; frame++) {
       clock += 50;
@@ -424,12 +443,43 @@ test('RIG-5b : pour se dresser, les bras se lèvent devant à l’horizontale, s
       const pose = robot.armPose('L', {})!;
       seen.push({ plate: pose.plate, shoulder: pose.shoulder });
     }
-    // The shoulder only turns the arm while it is raised forwards (plate at −90°, level).
-    for (const pose of seen) if (pose.shoulder > 1 && pose.shoulder < 179) expect(pose.plate).toBeCloseTo(-90, 0);
-    expect(Math.min(...seen.map(pose => pose.plate))).toBeCloseTo(-90, 0);
-    expect(robot.armPose('L', {})).toMatchObject({ plate: 0, shoulder: 180, elbow: 50 });
+    // The plate only turns the arm on itself once it is open sideways (hinge at 90°).
+    for (const pose of seen) if (pose.plate > 1 && pose.plate < 179) expect(pose.shoulder).toBeCloseTo(90, 0);
+    expect(seen.some(pose => pose.plate > 90)).toBe(true);
+    expect(robot.armPose('L', {})).toMatchObject({ plate: 180, shoulder: 180, elbow: 0 });
+    // Tall to humanoid: the arms keep that turn, only the elbows bend.
+    robot.mode('humanoid');
+    for (let frame = 0; frame < 60 && robot.moving; frame++) {
+      clock += 50;
+      robot.update([0, 0, 0], 0);
+      expect(robot.armPose('L', {})!.plate).toBe(180);
+    }
+    expect(robot.armPose('L', {})).toMatchObject({ plate: 180, shoulder: 180, elbow: 50 });
   } finally {
     performance.now = realNow;
   }
+  robot.dispose();
+});
+
+test('RIG-10 : la pince s’ouvre en écartant les doigts, se ferme par les phalanges sans qu’elles se croisent', async () => {
+  const { robot } = await load();
+  robot.mode('tall');
+  settle(robot);
+  // Wide open: A up, B down, about the forearm's line; shut together: tips meet, no further.
+  expect(robot.hand('L', 1, 0)).toMatchObject({ fingerA1: 180, fingerB1: 0, fingerA2: 0, fingerB2: 0 });
+  expect(robot.hand('L', 0, 1)).toMatchObject({ fingerA1: 90, fingerB1: 90, fingerA2: fingerContact(0), fingerB2: fingerContact(0) });
+  // A phalanx asked past the contact is stopped there.
+  expect(robot.armPose('L', { fingerA2: 90, fingerB2: 90 })).toMatchObject({ fingerA2: fingerContact(0), fingerB2: fingerContact(0) });
+  // A ram lifts the pair, keeping its spread.
+  robot.armPose('L', { fingerA1: 20, fingerB1: 0, fingerA2: 0, fingerB2: 0 });
+  expect(robot.armPose('L', { ram: 0.03 })).toMatchObject({ fingerA1: 100, fingerB1: 80 });
+  robot.armPose('L', { ram: 0 });
+  // Carrying: the hand shuts on the object, and lets go after.
+  robot.holdObject(true);
+  const held = robot.armPose('L', {})!;
+  expect(held.fingerA1 - held.fingerB1).toBeGreaterThan(30);
+  expect(held.fingerA2).toBeCloseTo(fingerContact((held.fingerA1 - held.fingerB1) / 2), 5);
+  robot.holdObject(false);
+  expect(robot.armPose('L', {})).toMatchObject({ fingerA1: 0, fingerB1: 0, fingerA2: 0, fingerB2: 0 });
   robot.dispose();
 });

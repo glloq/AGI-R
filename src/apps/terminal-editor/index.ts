@@ -166,7 +166,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
       renderTemplates(exchanges, old, id => { exchange = id; tab = 'exchanges'; render(); });
       panel.append(old);
     }
-    else renderReplies({ room: () => room(), commit: candidate => commitRoom(candidate), report: text => report(text), chosen: () => reply, choose: id => { reply = id; render(); } }, panel, settings);
+    else renderReplies({ room: () => room(), commit: candidate => commitRoom(candidate), report: text => report(text), chosen: () => reply, choose: id => { reply = id; render(); }, who: () => castBar.chosen() }, panel, settings);
   }
 
   function render() {

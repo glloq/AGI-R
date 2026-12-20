@@ -31,10 +31,17 @@ const SLIP_END = 1e-4;
  * tracks no longer hold like on concrete: the robot drifts in bends (`drift`) and may lose control.
  */
 export const BOOST_PULL = 2;
-/** Seconds without control after a loss of control (a spin of the tank, a stumble of the humanoid). */
+/** Seconds a loss of control lasts (a spin of the tank, a stumble of the humanoid). */
 export const LOST_SECONDS = { tracks: 0.9, legs: 1.1 } as const;
 /** Turn rate (rad/s) a tank that loses control spins at, the way it skids. */
 const SPIN_OUT = 3.2;
+/**
+ * Out of control the player still drives (greg 2026-12-20: the spin must show, never lock the
+ * keys): this share of the usual turn and pull answers. Counter-steering stops the spin sooner.
+ */
+export const LOST_CONTROL = 0.5;
+/** Seconds after a loss of control during which another cannot start (no chain of spins). */
+export const CALM_SECONDS = 1.2;
 
 export interface DriveState {
   speed: number;
@@ -43,6 +50,8 @@ export interface DriveState {
   slip?: [number, number];
   /** Seconds left without control after a loss of control (lot ROBOT); absent: in control. */
   lost?: number;
+  /** Seconds left before another loss of control can start; absent: none pending. */
+  calm?: number;
 }
 
 /**
@@ -63,22 +72,26 @@ export class TrackedDrive {
   private before = 0;
   /** Seconds left without control (a spin, a stumble; lot ROBOT). */
   lost = 0;
+  /** Seconds left before another loss of control can start (no chain of spins). */
+  calm = 0;
   /** Share of the adherence kept this tick (the mode's `drift` above the normal top speed; 1 otherwise). */
   hold = 1;
 
   get state(): DriveState {
     const state: DriveState = this.sliding ? { speed: this.speed, angularSpeed: this.angularSpeed, slip: [this.vx, this.vz] } : { speed: this.speed, angularSpeed: this.angularSpeed };
     if (this.lost > 0) state.lost = this.lost;
+    if (this.calm > 0) state.calm = this.calm;
     return state;
   }
 
-  restore({ speed, angularSpeed, slip, lost }: DriveState) {
+  restore({ speed, angularSpeed, slip, lost, calm }: DriveState) {
     this.speed = speed;
     this.angularSpeed = angularSpeed;
     this.sliding = slip !== undefined;
     this.vx = slip?.[0] ?? 0;
     this.vz = slip?.[1] ?? 0;
     this.lost = lost ?? 0;
+    this.calm = calm ?? 0;
   }
 
   /** Caps the forward or backward speed (pushing a block, ADR 0086): it picks up again from there. */
@@ -92,6 +105,7 @@ export class TrackedDrive {
     this.vx = this.vz = 0;
     this.sliding = false;
     this.lost = 0;
+    this.calm = 0;
   }
 
   /** Speed of the tracks (m/s, signed) and real velocity (world x, z) of the last tick. */
@@ -113,19 +127,19 @@ export class TrackedDrive {
    */
   advance(throttle: number, steering: number, seconds: number, factor = 1, pull = 1) {
     this.before = this.speed;
-    if (this.lost > 0) {
-      // Out of control (lot ROBOT): the keys do nothing; the tracks run down, the spin dies out.
-      this.lost = Math.max(0, this.lost - seconds);
-      this.speed = approach(this.speed, 0, 2 * seconds);
-      this.angularSpeed = approach(this.angularSpeed, 0, 3 * seconds);
-      return { speed: this.speed, turn: this.angularSpeed * seconds };
-    }
+    if (this.calm > 0) this.calm = Math.max(0, this.calm - seconds);
+    // Out of control (lot ROBOT, greg 2026-12-20): the spin goes on and dies out, but the keys
+    // still answer at LOST_CONTROL: the player steers out of it and keeps going.
+    const share = this.lost > 0 ? LOST_CONTROL : 1;
+    if (this.lost > 0) this.lost = Math.max(0, this.lost - seconds);
     const targetTurn = -steering * maxTurnSpeed;
     const braking = Math.abs(targetTurn) < Math.abs(this.angularSpeed);
     let targetSpeed = throttle * robotDimensions.speed * (throttle < 0 ? 0.65 : 1);
     if (factor !== 1) targetSpeed *= factor;
-    this.speed = approach(this.speed, targetSpeed, (throttle === 0 ? 5 : 3 * pull) * seconds);
-    this.angularSpeed = approach(this.angularSpeed, targetTurn, (braking ? angularBraking : 6) * seconds);
+    this.speed = approach(this.speed, targetSpeed, (throttle === 0 ? 5 : 3 * pull) * share * seconds);
+    // Hands off, the spin dies out slowly, as it did before (it shows); steering brings it back sooner.
+    const turnRate = share < 1 && steering === 0 ? 3 : (braking ? angularBraking : 6) * share;
+    this.angularSpeed = approach(this.angularSpeed, targetTurn, turnRate * seconds);
     return { speed: this.speed, turn: this.angularSpeed * seconds };
   }
 
@@ -178,11 +192,13 @@ export class TrackedDrive {
    * Loss of control (lot ROBOT): faster than the mode's normal top speed and skidding sideways
    * (`lateral`, m/s, to the right) past what the mode holds, the tank spins out the way it skids,
    * the humanoid stumbles (the tracks stop, no spin). On a slippery floor (`grip` below 1) it
-   * goes sooner. Returns true when control was lost now.
+   * goes sooner. The keys still answer, at LOST_CONTROL, and none can follow for CALM_SECONDS
+   * after. Returns true when control was lost now.
    */
   loseControl(lateral: number, profile: RobotDriveProfile, grip = 1) {
-    if (this.lost > 0 || Math.abs(lateral) <= profile.spinOut * (0.6 + 0.4 * Math.min(1, grip))) return false;
+    if (this.lost > 0 || this.calm > 0 || Math.abs(lateral) <= profile.spinOut * (0.6 + 0.4 * Math.min(1, grip))) return false;
     this.lost = LOST_SECONDS[profile.gait];
+    this.calm = LOST_SECONDS[profile.gait] + CALM_SECONDS;
     if (profile.gait === 'tracks') this.angularSpeed = Math.sign(lateral) * -SPIN_OUT;
     else this.speed = 0;
     return true;
