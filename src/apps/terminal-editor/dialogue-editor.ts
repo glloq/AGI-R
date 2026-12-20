@@ -34,6 +34,8 @@ export interface DialogueEditorHost {
   who?(): AiCastId;
   /** The toolbar's choice of AI changes the Distribution's. */
   choose?(who: AiCastId): void;
+  /** ZUX-3: makes `who` the chosen AI without redrawing the page (it is being drawn). */
+  adopt?(who: AiCastId): void;
   /** ZUX-2: shows the « Modèles » section (the conversations ready to take). */
   showModels?(): void;
   /** ZUX-2: back to the dialogues (a model just made one). */
@@ -128,7 +130,14 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
   state.open = state.open.filter(id => all.some(item => item.id === id));
   if (state.current && !all.some(item => item.id === state.current)) state.current = undefined;
   if (!state.current && state.open.length) state.current = state.open[0];
-  if (!state.current && all[0]) { state.current = all[0].id; state.open = [all[0].id]; }
+  // ZUX-3: nothing open yet, the chosen AI's first dialogue opens; if she has none, the level's
+  // first, and its AI becomes the chosen one (the list and the graph speak of the same AI).
+  if (!state.current && all.length) {
+    const first = all.find(item => (item.who ?? 'zia') === (host.who?.() ?? 'zia')) ?? all[0]!;
+    state.current = first.id;
+    state.open = [first.id];
+    if ((first.who ?? 'zia') !== (host.who?.() ?? 'zia')) host.adopt?.(first.who ?? 'zia');
+  }
   const dialogue = all.find(item => item.id === state.current);
   if (dialogue && !dialogue.nodes.some(node => node.id === state.node)) state.node = undefined;
 
@@ -586,14 +595,15 @@ function renderNode(dialogue: Dialogue, node: DialogueNode, state: DialogueEdito
   const box = h('section', { className: 'dlg-inspector' });
   box.dataset.dlgInspector = node.id;
   box.append(h('h3', { textContent: `${DIALOGUE_NODE_WORDS[node.kind]} « ${node.id} »` }), h('p', { className: 'term-hint', textContent: KIND_HINTS[node.kind] }));
-  box.append(field('Nom du nœud', input(node.id, value => {
+  // ZUX-3 (docs/126): what the node says first; who speaks next; its name (a technical word) last.
+  const nameField = field('Nom du nœud', input(node.id, value => {
     const id = message(value).slice(0, 40);
     if (!id || dialogue.nodes.some(item => item.id === id)) { host.report('Ce nom est vide ou déjà pris.'); return; }
     set({ ...node, id });
-  }, 'text', 'Nom du nœud', 'dlg-id')));
-  if ('who' in node || (node.kind !== 'start' && node.kind !== 'end')) {
-    box.append(field('Qui', choice(castChoices(dialogue), ('who' in node ? node.who : undefined) ?? '', value => patch('who', value || undefined), 'Qui parle', 'dlg-who')));
-  }
+  }, 'text', 'Nom du nœud', 'dlg-id'));
+  const whoField = 'who' in node || (node.kind !== 'start' && node.kind !== 'end')
+    ? field('Qui', choice(castChoices(dialogue), ('who' in node ? node.who : undefined) ?? '', value => patch('who', value || undefined), 'Qui parle', 'dlg-who'))
+    : undefined;
   const speaker = speakerOf(dialogue, 'who' in node ? node : {});
   // Lot ZIA-NOEUDS-4: what the player sees of this node, with the face and colour of who speaks.
   if (node.kind === 'say') {
@@ -603,9 +613,13 @@ function renderNode(dialogue: Dialogue, node: DialogueNode, state: DialogueEdito
     box.prepend(playerPreview({ who: speaker, channel: 'phone', text: node.text, ...(node.kind === 'choice' ? { choices: node.choices.map(item => item.label) } : { typed: true }) }));
   }
   switch (node.kind) {
-    case 'say':
+    case 'say': {
+      const extras = h('details', { className: 'dlg-more', open: Boolean(node.image || node.direction) },
+        h('summary', { textContent: `Image et direction${node.image || node.direction ? ' ●' : ''}` }),
+        field('Image', choice([['', 'aucune'], ...artworkIds.map(id => [id, artworkNames[id]] as const)], node.image ?? '', value => patch('image', value || undefined), 'Image', 'dlg-image')),
+        field('Direction', choice([['', 'aucune'], ...ziaDirections.map(id => [id, `${ZIA_DIRECTIONS[id].symbol} ${ZIA_DIRECTIONS[id].words}`] as const)], node.direction ?? '', value => patch('direction', value || undefined), 'Direction', 'dlg-direction')));
+      extras.dataset.dlgMore = '';
       box.append(
-        field('Canal', choice(Object.entries(DIALOGUE_CHANNELS), node.channel, value => patch('channel', value), 'Canal', 'dlg-channel')),
         // docs/108 § 4: free text or one of the typical replies, said in the voice of who speaks.
         field('Ce qu’elle dit', choice([['', 'texte libre'], ...ziaReplyChoices(host.room()?.ziaReplies)], node.say ?? '', value => {
           const copy = { ...node } as Record<string, unknown>;
@@ -615,11 +629,12 @@ function renderNode(dialogue: Dialogue, node: DialogueNode, state: DialogueEdito
         node.say !== undefined
           ? h('p', { className: 'zia-sample', textContent: `ex. « ${ziaSays(node.say, node.mood ?? 'neutral', 0, host.room()?.ziaReplies, node.direction, speaker)?.text ?? node.say} »` })
           : field('Texte', area(node.text ?? '', value => patch('text', value.trim().slice(0, 200) || undefined), 3, 'Texte', 'dlg-text')),
+        field('Canal', choice(Object.entries(DIALOGUE_CHANNELS), node.channel, value => patch('channel', value), 'Canal', 'dlg-channel')),
+        h('p', { className: 'term-hint', textContent: node.channel === 'speaker' ? 'Une bulle près du haut-parleur de la pièce de R-01, sans réponse.' : node.channel === 'phone' ? 'Sur le téléphone ; sans réseau, il attend.' : 'En notification ; sans réseau, près d’un haut-parleur proche, sinon elle attend.' }),
         field('Humeur', choice([['', 'inchangée'], ...ziaMoods.map(id => [id, ZIA_MOODS[id].label] as const)], node.mood ?? '', value => patch('mood', value || undefined), 'Humeur du message', 'dlg-say-mood')),
-        field('Image', choice([['', 'aucune'], ...artworkIds.map(id => [id, artworkNames[id]] as const)], node.image ?? '', value => patch('image', value || undefined), 'Image', 'dlg-image')),
-        field('Direction', choice([['', 'aucune'], ...ziaDirections.map(id => [id, `${ZIA_DIRECTIONS[id].symbol} ${ZIA_DIRECTIONS[id].words}`] as const)], node.direction ?? '', value => patch('direction', value || undefined), 'Direction', 'dlg-direction')),
-        h('p', { className: 'term-hint', textContent: node.channel === 'speaker' ? 'Une bulle près du haut-parleur de la pièce de R-01, sans réponse.' : node.channel === 'phone' ? 'Sur le téléphone ; sans réseau, il attend.' : 'En notification ; sans réseau, près d’un haut-parleur proche, sinon elle attend.' }));
+        extras);
       break;
+    }
     case 'choice': {
       box.append(field('Question', area(node.text, value => value.trim() && patch('text', value.trim().slice(0, 200)), 2, 'Question', 'dlg-text')));
       const rows = h('ol', { className: 'dlg-outs' });
@@ -663,6 +678,8 @@ function renderNode(dialogue: Dialogue, node: DialogueNode, state: DialogueEdito
     }
     case 'start': case 'end': break;
   }
+  if (whoField) box.append(whoField);
+  box.append(nameField);
   // The outputs: where each leads, and the message it sends to the level's logic.
   const outs = node.kind === 'end' ? [{ key: 'next', label: 'fin', send: node.send }] : nodeOuts(node);
   if (outs.length) {
@@ -704,8 +721,7 @@ function renderDialogueSettings(room: Room, dialogue: Dialogue, state: DialogueE
   box.dataset.dlgDialogue = dialogue.id;
   const starters = dialogueStarters(room, dialogue.id);
   const sends = dialogueLinks({ dialogues: [dialogue] })[0]?.sends ?? [];
-  // Lot DG-3: nothing chosen, the inspector plays the dialogue first.
-  box.append(mountDialogueTest(dialogue, room.ziaKeywords, room.ziaReplies).element);
+  // ZUX-3 (docs/126): its name, its AI and what launches it in a few lines, then the test (DG-3).
   box.append(
     h('h3', { textContent: `Dialogue « ${dialogue.label} »` }),
     field('Nom', input(dialogue.label, value => value.trim() && commit({ ...dialogue, label: value.trim().slice(0, 40) }, dialogue.id), 'text', 'Nom du dialogue', 'dlg-label')),
@@ -716,6 +732,8 @@ function renderDialogueSettings(room: Room, dialogue: Dialogue, state: DialogueE
     }, 'IA qui parle', 'dlg-dialogue-who')),
     h('h4', { textContent: 'Lancé par (Orchestrer)' }),
     starters.length ? h('ul', {}, ...starters.map(reaction => h('li', { textContent: reaction.label }))) : h('p', { className: 'term-hint', textContent: 'Aucune réaction ne le lance encore : dans Orchestrer, ajoutez l’action « Lancer le dialogue ».' }),
+    // Lot DG-3: nothing chosen, the inspector plays the dialogue.
+    mountDialogueTest(dialogue, room.ziaKeywords, room.ziaReplies).element,
     h('h4', { textContent: 'Envoie à la logique' }),
     sends.length ? h('ul', {}, ...sends.map(item => h('li', { textContent: `${item.message} (${item.from})` }))) : h('p', { className: 'term-hint', textContent: 'Aucun message : réglez « envoie » sur une sortie.' }),
     h('p', { className: 'term-hint', textContent: 'Choisissez un nœud pour le régler. Glissez une sortie (point à droite) sur un nœud pour les relier.' }),
@@ -733,7 +751,7 @@ function renderDialogueSettings(room: Room, dialogue: Dialogue, state: DialogueE
  * ZUX-2 (docs/126): « Modèles » — the conversations ready to take, as cards, for the AI chosen
  * above. One click makes the dialogue in her voice and opens it in the graph.
  */
-export function renderDialogueModels(host: DialogueEditorHost, state: DialogueEditorState, panel: HTMLElement) {
+export function renderDialogueModels(host: DialogueEditorHost, state: DialogueEditorState, panel: HTMLElement, settings?: HTMLElement) {
   const who = host.who?.() ?? 'zia';
   const cards = h('div', { className: 'dlg-models' });
   cards.dataset.dlgModels = who;
@@ -765,4 +783,14 @@ export function renderDialogueModels(host: DialogueEditorHost, state: DialogueEd
     h('h3', { textContent: `Modèles de dialogue pour ${aiCast[who].name}` }),
     h('p', { className: 'term-hint', textContent: 'Une conversation toute faite, en nœuds, dans la voix de l’IA choisie en haut à gauche. Elle s’ouvre dans le graphe : changez ses phrases, ajoutez des branches.' }),
     cards);
+  // Right: the level's dialogues, to see what is there already.
+  const room = host.room();
+  if (settings && room) settings.append(levelDialogues(room, room.dialogues ?? [], id => {
+    if (!state.open.includes(id)) state.open = [...state.open, id];
+    state.current = id;
+    state.node = undefined;
+    const who = room.dialogues?.find(item => item.id === id)?.who ?? 'zia';
+    host.adopt?.(who);
+    host.showDialogues?.();
+  }));
 }

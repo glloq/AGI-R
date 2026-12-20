@@ -128,14 +128,14 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     const exchanges = { room: () => room(), commit: (candidate: Room) => commitRoom(candidate), report: (text: string) => report(text), chosen: () => exchange, choose: (id: string | undefined) => { exchange = id; render(); },
       openDialogue: (id: string) => { openDialogue(id); render(); } };
     const dialogueHost = { room: () => room(), commit: (candidate: Room) => commitRoom(candidate), report: (text: string) => report(text), refresh: () => render(), who: () => castBar.chosen(), choose: (who: AiCastId) => { castBar.choose(who); render(); },
-      showModels: () => { tab = 'templates'; render(); }, showDialogues: () => { tab = 'ia-dialogues'; render(); } };
+      adopt: (who: AiCastId) => castBar.choose(who), showModels: () => { tab = 'templates'; render(); }, showDialogues: () => { tab = 'ia-dialogues'; render(); } };
     if (tab === 'ia-dialogues') renderDialogueEditor(dialogueHost, dialogueState, library, panel, settings);
     else if (tab === 'exchanges') { renderExchangeList(exchanges, library); renderExchange(exchanges, panel, settings); }
     else if (tab === 'moods') renderMoods({ ...exchanges, open: id => { exchange = id; tab = 'exchanges'; render(); } }, panel, settings);
     else if (tab === 'keywords') renderKeywords(exchanges, panel, settings);
     else if (tab === 'templates') {
       // ZUX-2 (docs/126): the dialogue models first; the old exchange models stay under, folded.
-      renderDialogueModels(dialogueHost, dialogueState, panel);
+      renderDialogueModels(dialogueHost, dialogueState, panel, settings);
       const old = h('details', { className: 'zia-old-models' }, h('summary', { textContent: 'Modèles d’échanges (ancien format, sans nœuds)' }));
       old.dataset.ziaOldModels = '';
       renderTemplates(exchanges, old, id => { exchange = id; tab = 'exchanges'; render(); });

@@ -48,3 +48,13 @@ produisent que des dialogues valides du schéma existant.
   suite de nœuds en pastilles colorées, résumé, « Créer pour <IA> ») ; un clic crée le dialogue dans
   la voix de l'IA choisie et l'ouvre dans le graphe. Les anciens modèles d'échanges restent dessous,
   repliés, tant que des niveaux ont des échanges (choix DG-4).
+
+## ZUX-3 — Inspecteur : l'essentiel d'abord
+
+- Rien de choisi : nom du dialogue, IA qui parle et « Lancé par » en tête, puis l'essai de la
+  conversation (DG-3), puis ce qu'il envoie à la logique.
+- Message choisi : aperçu joueur, puis **ce qu'elle dit** (réplique type ou texte), canal, humeur ;
+  « Image et direction » replié (ouvert s'il y en a) ; « Qui » et le nom du nœud en bas.
+- À l'ouverture, le premier dialogue de l'IA choisie s'ouvre ; si elle n'en a pas, le premier du
+  niveau, et son IA devient l'IA choisie (liste, graphe et voix parlent de la même IA).
+- Section Modèles : la colonne de droite résume les dialogues du niveau (un clic en ouvre un).
