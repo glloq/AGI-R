@@ -66,7 +66,8 @@ import { robotModeIds, robotModeRefusal, type RobotModeId } from '../content/rob
 import { estimateTextureMemory } from '../rendering/texture-memory';
 import { GpuTimer } from '../rendering/gpu-timer';
 import { cueForSignal, resolveCue } from '../audio/cues';
-import { SoundPlayer } from '../audio/sound-player';
+import type { SoundPlayer } from '../audio/sound-player';
+import { loadedSoundPlayer, loadSoundPlayer, silentSounds, type SessionSounds } from '../audio/sound-loader';
 import { loopPriority } from '../audio/priorities';
 import { LoopHearing } from '../audio/loop-hearing';
 import { audioProfileOf } from '../content/audio-profiles';
@@ -354,10 +355,18 @@ export function startSession(
 
   // Sound cues by mechanism type (none in the editor, nor for a benchmark's autopilot).
   // Caps of the level's profile (A1): those the atelier Sons shows the author.
-  const sounds = new SoundPlayer(() => !options.editable && !options.autopilot && soundEnabled(), world.room.settings?.audio, world.room.settings?.soundLibrary, Math.random,
-    { profile: audioProfileOf(designProfileOf(world.room.settings)), files: world.room.settings?.soundFiles });
-  // The level's generated sounds (ZzFX, A3) made once at its start, not at their first play.
-  if (!options.editable && !options.autopilot) void sounds.prepare();
+  // OPTIM-2 (docs/119): the player arrives on demand; silent for the few frames before it does.
+  const makeSounds = (Player: typeof SoundPlayer) => {
+    const made = new Player(() => !options.editable && !options.autopilot && soundEnabled(), world.room.settings?.audio, world.room.settings?.soundLibrary, Math.random,
+      { profile: audioProfileOf(designProfileOf(world.room.settings)), files: world.room.settings?.soundFiles });
+    // The level's generated sounds (ZzFX, A3) made once at its start, not at their first play.
+    if (!options.editable && !options.autopilot) void made.prepare();
+    return made;
+  };
+  const ready = loadedSoundPlayer();
+  let soundsDisposed = false;
+  let sounds: SessionSounds = ready ? makeSounds(ready) : silentSounds();
+  if (!ready) void loadSoundPlayer().then(Player => { if (!soundsDisposed) sounds = makeSounds(Player); }, () => undefined);
   const audioBarriers = soundBarriers(world.room.entities);
   // SONS-1 (note 61): a door lets the sound through as far as its leaf is drawn open, eased like
   // the view's (the next room rises with the opening, and falls to its least once it is shut).
@@ -2521,6 +2530,7 @@ export function startSession(
       controller.abort();
       suspend();
       gpuTimer?.dispose();
+      soundsDisposed = true;
       sounds.dispose();
       view.dispose();
       if (ownsWorld) world.dispose(); else world.leave();
