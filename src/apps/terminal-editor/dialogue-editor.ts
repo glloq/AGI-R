@@ -45,6 +45,8 @@ export interface DialogueEditorHost {
 /** What the author has open: kept by the page across redraws. */
 export interface DialogueEditorState {
   open: string[];
+  /** ZUX-9: the page has been drawn once (the first dialogue may choose the AI only then). */
+  seen?: boolean;
   /** ZUX-8: the test plays from this node instead of the start (once, then from the start again). */
   testFrom?: string | undefined;
   current?: string | undefined;
@@ -136,15 +138,20 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
   const all = room.dialogues ?? [];
   state.open = state.open.filter(id => all.some(item => item.id === id));
   if (state.current && !all.some(item => item.id === state.current)) state.current = undefined;
-  if (!state.current && state.open.length) state.current = state.open[0];
-  // ZUX-3: nothing open yet, the chosen AI's first dialogue opens; if she has none, the level's
-  // first, and its AI becomes the chosen one (the list and the graph speak of the same AI).
-  if (!state.current && all.length) {
-    const first = all.find(item => (item.who ?? 'zia') === (host.who?.() ?? 'zia')) ?? all[0]!;
+  const chosenAi = host.who?.() ?? 'zia';
+  // ZUX-9: an open tab of the chosen AI, else her first dialogue.
+  if (!state.current) state.current = state.open.find(id => (all.find(item => item.id === id)?.who ?? 'zia') === chosenAi)
+    ?? all.find(item => (item.who ?? 'zia') === chosenAi)?.id;
+  if (state.current && !state.open.includes(state.current)) state.open = [...state.open, state.current];
+  // ZUX-3: the very first time, if the chosen AI has none, the level's first dialogue opens and its
+  // AI becomes the chosen one (the list and the graph speak of the same AI).
+  if (!state.seen && !state.current && all.length) {
+    const first = all[0]!;
     state.current = first.id;
     state.open = [first.id];
-    if ((first.who ?? 'zia') !== (host.who?.() ?? 'zia')) host.adopt?.(first.who ?? 'zia');
+    host.adopt?.(first.who ?? 'zia');
   }
+  state.seen = true;
   const dialogue = all.find(item => item.id === state.current);
   if (dialogue && !dialogue.nodes.some(node => node.id === state.node)) state.node = undefined;
   if (state.node) state.testFrom = undefined;
@@ -299,7 +306,9 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
   tabs.append(h('span', { className: 'term-spring' }), h('div', { className: 'dlg-tool-group dlg-new' }, models, add));
   panel.append(tabs, toolbar);
   if (!dialogue) {
-    panel.append(h('p', { className: 'term-hint', textContent: all.length ? 'Ouvrez un dialogue à gauche.' : 'Aucun dialogue : « ＋ Dialogue » en haut en crée un.' }));
+    const empty = h('p', { className: 'term-hint', textContent: shown.length ? 'Ouvrez un dialogue à gauche.' : `${aiCast[chosenWho].name} n’a pas encore de dialogue : « ${add.textContent} » en crée un vide, « Modèles… » une conversation toute faite.` });
+    empty.dataset.dlgEmpty = chosenWho;
+    panel.append(empty);
     // ZIA-FIN (docs/103): nothing open, the right column sums up the level's dialogues, as Sons
     // shows its budget: who speaks, how many nodes, and what launches each one.
     settings.append(levelDialogues(room, all, id => { if (!state.open.includes(id)) state.open = [...state.open, id]; state.current = id; state.node = undefined; host.refresh(); }));

@@ -174,3 +174,24 @@ test('ZUX-8 : ▶ essaie la conversation à partir du nœud choisi', async ({ pa
   await expect(page.locator('[data-dlg-test-from]')).toHaveCount(0);
   await expect(log).toContainText('Premier message.');
 });
+
+test('ZUX-9 : choisir une IA montre un de ses dialogues dans le graphe, ou dit qu’elle n’en a pas', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const { readFileSync } = await import('node:fs');
+  const fixture = JSON.parse(readFileSync('tests/e2e/fixtures/veilleuse.json', 'utf8'));
+  const dialogue = (id: string, who?: string) => ({ id, label: id, ...(who ? { who } : {}), nodes: [
+    { kind: 'start', id: 'depart', next: 'fin' }, { kind: 'end', id: 'fin' }] });
+  await openTestRoom(page, { ...fixture, title: 'Graphe par IA', dialogues: [dialogue('a-zia'), dialogue('b-roux', 'roux')] }, { atelier: 'terminaux' });
+  await page.locator('[data-term-tab="ia-dialogues"]').click();
+  await expect(page.locator('[data-dlg-graph]')).toHaveAttribute('data-dlg-graph', 'a-zia');
+  await page.locator('[data-cast-who="roux"]').click();
+  await expect(page.locator('[data-dlg-graph]')).toHaveAttribute('data-dlg-graph', 'b-roux');
+  // Gris has none: no other AI's graph, a line says how to make one.
+  await page.locator('[data-cast-who="gris"]').click();
+  await expect(page.locator('[data-dlg-graph]')).toHaveCount(0);
+  await expect(page.locator('[data-dlg-empty]')).toHaveAttribute('data-dlg-empty', 'gris');
+  await expect(page.locator('[data-cast-who="gris"]')).toHaveAttribute('aria-pressed', 'true');
+  // Back to ZIA: her tab, still open.
+  await page.locator('[data-cast-who="zia"]').click();
+  await expect(page.locator('[data-dlg-graph]')).toHaveAttribute('data-dlg-graph', 'a-zia');
+});

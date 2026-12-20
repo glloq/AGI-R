@@ -93,3 +93,10 @@ Avant, lâcher dans le vide détachait la sortie sans prévenir.
 
 ▶ avec un nœud choisi joue la conversation à droite **à partir de ce nœud** (« Essai à partir de
 « deux » », bouton « Depuis le départ »). Choisir un autre nœud remet l'essai au départ.
+
+## ZUX-9 — Le graphe suit l'IA choisie
+
+Choisir un visage en haut à gauche montre dans le graphe un dialogue de cette IA (un de ses onglets
+ouverts, sinon son premier dialogue). Si elle n'en a pas, le centre le dit (« Gris n'a pas encore de
+dialogue… ») au lieu de laisser le graphe d'une autre IA à côté de sa liste. Seule la toute première
+ouverture de la page choisit l'IA d'après le premier dialogue du niveau (ZUX-3).
