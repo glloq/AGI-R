@@ -63,8 +63,9 @@ export function complexePlan(): FloorPlanInput {
       // From the hall through the east wall into the dark room; its hatch in the hall opens by
       // itself as R-01 comes (lot CD-3).
       { id: 'conduit-sombre', points: [[7.2, 6.3], [12.2, 6.3]], hatch: [true, false], hatchAuto: [true, false] },
-      // Upstairs: out through the east wall, up 40 cm (PL-19), closed over the dark room (a fall, PL-6c).
-      { id: 'conduit-chute', storey: 1, points: [[5.4, 6.3], [8.2, 6.3], [10.6, 6.3]], levels: [0, 0.4, 0.4], capped: [false, true] },
+      // Upstairs: out through the east wall, up 40 cm in one continuous slope (PL-19, CONDUITS-5: walls
+      // and roof slanted, no ramp in the middle), closed over the dark room (a fall, PL-6c).
+      { id: 'conduit-chute', storey: 1, points: [[5.4, 6.3], [8.2, 6.3], [10.6, 6.3]], levels: [0, 0.4, 0.4], incline: true, capped: [false, true] },
     ],
     portals: [{ id: 'chute-sombre', from: 'conduit-chute', fromEnd: 1, to: 'conduit-sombre' }],
     lamps: [{ id: 'rouge-1', x: 11, z: 1.75 }],

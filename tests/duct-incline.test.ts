@@ -52,11 +52,11 @@ describe('conduit en pente continue (CONDUITS-5)', () => {
 });
 
 describe('R-01 dans un conduit en pente continue (CONDUITS-5)', () => {
-  it('monte puis redescend à travers deux murs, replié, sans se bloquer', async () => {
+  it.each([['à sa hauteur', undefined], ['dans un conduit de 34 cm (le toit relevé avant la pente)', 0.34]] as const)('monte puis redescend à travers deux murs, replié, sans se bloquer, %s', async (_, height) => {
     const { World } = await import('../src/runtime/world');
     const { climbingDuctPlan } = await import('./fixtures/scenes/climbing-duct-lab');
     const input = climbingDuctPlan() as ReturnType<typeof climbingDuctPlan> & { ducts: { incline?: true }[] };
-    const plan = floorPlanSchema.parse({ ...input, ducts: input.ducts.map(duct => ({ ...duct, incline: true })) });
+    const plan = floorPlanSchema.parse({ ...input, ducts: input.ducts.map(duct => ({ ...duct, incline: true, ...(height ? { height } : {}) })) });
     expect(checkFloorPlan(plan)).toEqual([]);
     const base = floorPlanRoom(plan, 'conduit', 'Conduit');
     const world = new World(roomSchema.parse({ ...base, settings: { ...base.settings, robotModes: { allowed: ['compact', 'tall'], start: 'compact' } } }));
