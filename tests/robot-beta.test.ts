@@ -209,3 +209,113 @@ test('R-01 bêta (lot ROBOT) : LED de surchauffe derrière la tête, vérin qui 
   expect(standing - down).toBeGreaterThan(0.05);
   robot.dispose();
 });
+
+test('RIG-1 : quoi que fasse la caisse, le genou reste sur le tibia et le tibia dans sa course', async () => {
+  const { robot } = await load();
+  const internals = robot as unknown as { upperTop: Vector3 };
+  for (const mode of ['compact', 'tall', 'humanoid'] as const) {
+    robot.mode(mode);
+    robot.pointHead(mode === 'humanoid' ? 0.52 : 0, 0, 0);
+    settle(robot);
+    // Bounces, a hard landing, the hull left high above the tracks, one track on a step.
+    for (const [lift, left, right, pitch] of [[0, 0, 0, 0], [0.3, -0.05, -0.05, 0], [-0.1, 0, 0, 0.1], [0.05, 0.04, -0.03, -0.1], [0.6, 0, 0, 0]] as const) {
+      robot.setPose({ left: { lift: left, pitch: 0 }, right: { lift: right, pitch: 0 }, chassis: { lift, roll: 0.05, pitch } });
+      robot.group.updateMatrixWorld(true);
+      const gap = kneeGap(robot);
+      expect(Math.hypot(gap.y, gap.z), `${mode} ${lift}`).toBeLessThan(0.003);
+      expect(robot.shinSlide).toBeGreaterThanOrEqual(0);
+      expect(robot.shinSlide).toBeLessThanOrEqual(0.12 + 1e-9);
+      // The top of the shins stays under the head (standing, under the hips too).
+      const top = (robot.group.getObjectByName('SLIDE_shins') as Mesh).localToWorld(internals.upperTop.clone().setY(internals.upperTop.y + robot.shinSlide));
+      const hip = robot.group.getObjectByName('PIVOT_hip_L')!.getWorldPosition(new Vector3());
+      if (mode === 'humanoid') expect(top.y).toBeLessThan(hip.y + 0.01);
+      if (mode !== 'compact') expect(top.y).toBeLessThan(eye(robot).y);
+    }
+  }
+  robot.dispose();
+});
+
+test('RIG-2 : la caisse recule à l’accélération, plonge au freinage, penche dans les virages, puis se pose ; les jambes suivent', async () => {
+  const { robot } = await load();
+  const flat = { left: { lift: 0, pitch: 0 }, right: { lift: 0, pitch: 0 }, chassis: { lift: 0, roll: 0, pitch: 0 } };
+  const hull = robot.group.getObjectByName('CHASSIS')!;
+  const realNow = performance.now;
+  let clock = 1000;
+  performance.now = () => clock;
+  let z = 0, heading = 0, speed = 0;
+  try {
+    for (const mode of ['tall', 'humanoid'] as const) {
+      robot.mode(mode);
+      settle(robot);
+      const step = (accel: number, turn = 0) => {
+        clock += 50;
+        speed = Math.max(0, Math.min(1.3, speed + accel * 0.05));
+        heading += turn * 0.05;
+        z -= speed * 0.05;
+        robot.setPose(flat);
+        robot.update([0, 0, z], heading);
+        robot.group.updateMatrixWorld(true);
+      };
+      for (let i = 0; i < 10; i++) step(0);
+      const rest = hull.rotation.x;
+      let back = 0, forward = 0, roll = 0;
+      for (let i = 0; i < 5; i++) { step(6); back = Math.max(back, hull.rotation.x - rest); }
+      for (let i = 0; i < 10; i++) step(0, 1.5);
+      roll = hull.rotation.z;
+      for (let i = 0; i < 5; i++) { step(-8); forward = Math.min(forward, hull.rotation.x - rest); }
+      expect(back, mode).toBeGreaterThan(0.04);
+      expect(forward, mode).toBeLessThan(-0.04);
+      // Turning left at speed, the hull leans out (to the right: −Z roll).
+      expect(roll, mode).toBeLessThan(-0.02);
+      const gap = kneeGap(robot);
+      expect(Math.hypot(gap.y, gap.z), mode).toBeLessThan(0.003);
+      expect(robot.moving).toBe(true);
+      for (let i = 0; i < 60; i++) step(0);
+      expect(Math.abs(hull.rotation.x - rest), mode).toBeLessThan(0.002);
+      expect(robot.moving, mode).toBe(false);
+    }
+  } finally {
+    performance.now = realNow;
+  }
+  robot.dispose();
+});
+
+test('RIG-3 : du tank levé à l’humanoïde, une séquence douce ; le cou garde son attitude, le genou reste sur le tibia', async () => {
+  const { robot } = await load();
+  const flat = { left: { lift: 0, pitch: 0 }, right: { lift: 0, pitch: 0 }, chassis: { lift: 0, roll: 0, pitch: 0 } };
+  const neck = robot.group.getObjectByName('PIVOT_neck_lift')!;
+  const hull = robot.group.getObjectByName('CHASSIS')!;
+  const realNow = performance.now;
+  let clock = 1000;
+  performance.now = () => clock;
+  try {
+    robot.mode('tall');
+    robot.pointHead(0.02, 0, 0);
+    settle(robot);
+    robot.update([0, 0, 0], 0);
+    robot.mode('humanoid');
+    robot.pointHead(0.52, 0, 0);
+    let frames = 0;
+    let lastEye = -Infinity;
+    while (robot.moving && frames < 40) {
+      clock += 50;
+      frames++;
+      robot.setPose(flat);
+      robot.update([0, 0, 0], 0);
+      robot.group.updateMatrixWorld(true);
+      const gap = kneeGap(robot);
+      expect(Math.hypot(gap.y, gap.z)).toBeLessThan(0.003);
+      // The neck stays upright in the room while the hull stands up around it.
+      expect(Math.abs(neck.rotation.x + hull.rotation.x - Math.PI / 2)).toBeLessThan(0.35);
+      // The eyes rise without going back down.
+      expect(eye(robot).y).toBeGreaterThan(lastEye - 0.01);
+      lastEye = eye(robot).y;
+    }
+    // About the change's duration (0.85 s at 20 images/s), then still.
+    expect(frames).toBeGreaterThanOrEqual(16);
+    expect(frames).toBeLessThanOrEqual(20);
+  } finally {
+    performance.now = realNow;
+  }
+  robot.dispose();
+});
