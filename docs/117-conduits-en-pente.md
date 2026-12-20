@@ -1,0 +1,56 @@
+# 117 — Conduits en pente continue, hauteur à la souris, rampe en option (CONDUITS-5)
+
+Fil « Refondre la pose des conduits », demande de greg du 2026-12-19 (22 h 10 UTC) :
+
+> je n'arrive pas non plus a gerer les conduites en 3D (c'est parfait comme ca pour la gestion sur un
+> plan !) on ne peut que gerer la hauteur arrivé ou depart mais ca ajoute une rampe (que je ne veut pas
+> par defaut) + les monté desente sont très mal géré dans les conduits ; il faut qu'on puisse gerer la
+> monté et descente si on le souhaite (adapter mesh murs conduits pour eviter de doubler le mesh, il
+> faut utiliser un angle adapté aux demandes de l'hauteur) ; il faudrait permettre l'utilisation de
+> l'outils translation pour gerer la hauteur ? ; il faut aussi bien gerer l'ajout de grilles, culs de
+> sac, monté/descente droite dans les conduite.
+
+L'ascenseur à boutons sur plusieurs étages est traité dans un autre fil.
+
+## 1. Constat
+
+- Une montée (PL-14a, `sideClimb`) était une rampe courte (≤ 0,3) ou des marches (≤ 0,6) **au milieu
+  du côté**, le toit relevé autour : deux coques l'une dans l'autre, d'où l'impression de « mesh
+  doublé ».
+- Monter un bout (`levels` > 0 à un bout ouvert) ajoutait d'office une rampe ou des marches dans la
+  pièce (`ductRamps`).
+- La hauteur ne se réglait qu'en choisissant un point puis ▲▼ / Page↑↓.
+
+## 2. Choix faits
+
+1. **Pente continue** (`ducts[].incline: true`, champ facultatif, sans migration) : la montée d'un
+   côté occupe toute sa longueur (moins l'épaisseur des coudes) ; sol = rampe (≤ 0,3) ou marches
+   (≤ 0,6, `DUCT_STEEPEST`), **murs et toit inclinés du même angle**. Tout conduit tracé dans
+   l'outil 3D est en pente continue ; une case « Montées en pente continue » le rend à l'ancien
+   modèle. Les anciens conduits ne changent pas.
+2. **Murs et toit inclinés sans maillage nouveau** : un champ moteur facultatif `entities[].shear`
+   (`{ axis: 'x'|'z', rise }`) cisaille une boîte à surface (`surfacePatches`, faces planes, normales
+   du dessus/dessous penchées). Une paroi en pente = 1 entité solide (collisions : sa boîte
+   englobante, sous le toit), un toit en pente = 1 entité non solide. ADR 0189.
+3. **Pente d'un côté en degrés** : la fiche d'un côté (clic sur le conduit) a un choix −30° à +30°
+   (au-delà de 16° : marches). Le point d'arrivée du côté monte ou descend, les suivants suivent.
+4. **Rampe d'accès en option** : un bout surélevé ouvert sur une pièce n'a plus de rampe tant que la
+   case « Rampe d'accès dans la pièce » (fiche du bout) n'est pas cochée (`ducts[].rampless`
+   [départ, arrivée], facultatif ; pour les nouveaux conduits les deux sont sans rampe).
+5. **« Outil translation » pour la hauteur** : une flèche verte au-dessus de la poignée centrale se
+   glisse vers le haut ou le bas : tout le conduit suit (par 5 cm, 0 à 2 m). Aussi ▲▼ en tête de la
+   fiche et Page↑/Page↓ sans point choisi. Un point choisi garde Page↑/Page↓ pour lui seul.
+6. Grilles, trous (chute), ventilateurs, culs-de-sac : déjà posés d'un clic sur le côté ou le bout
+   (CONDUITS-3). « Montée/descente droite » = côté en pente continue ; une chute verticale = « Trou ».
+
+## 3. Limites
+
+- Le moteur garde 0,6 de pente au plus (marches) : au-delà, refus « monte trop raide ».
+- Une pente qui traverse un mur : le trou du mur couvre la hauteur sur son épaisseur.
+- Complexe n'a pas encore de conduit en pente (budget PC modeste à 100 %) : à tester dans
+  « Plan : conduit de ventilation ».
+
+## 4. Pistes
+
+- Conduit en pente dans Complexe quand un matériau existant le permet.
+- Vrai puits vertical (échelle, plateforme) : voir le fil ascenseur.
