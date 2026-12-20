@@ -2502,6 +2502,9 @@ export class World {
    */
   private moveConveyors(seconds: number) {
     let shifted = false;
+    // Lot TAPIS-37b: where R-01 is carried this tick, to turn it with the belt round a corner.
+    let carriedX = 0;
+    let carriedZ = 0;
     const locate = (item: Entity) => this.position(item);
     const { outputs, ran } = this.conveyors.advance(seconds, {
       input: (id, port) => this.inputValue(id, port),
@@ -2523,8 +2526,8 @@ export class World {
           : this.player[1] > top - 0.02 && this.player[1] < top + 0.07;
         if (this.fall === 0 && on && over(this.player[0], this.player[2])) {
           occupied = true;
-          if (dx !== 0 && this.canStand(this.player[0] + dx, this.player[2])) { this.player[0] += dx; this.moving = true; }
-          if (dz !== 0 && this.canStand(this.player[0], this.player[2] + dz)) { this.player[2] += dz; this.moving = true; }
+          if (dx !== 0 && this.canStand(this.player[0] + dx, this.player[2])) { this.player[0] += dx; this.moving = true; carriedX += dx; }
+          if (dz !== 0 && this.canStand(this.player[0], this.player[2] + dz)) { this.player[2] += dz; this.moving = true; carriedZ += dz; }
         }
         const cargo = this.blocks.cargo(belt, locate);
         if (cargo.length) occupied = true;
@@ -2558,6 +2561,31 @@ export class World {
     if (shifted) this.commitOutputs(this.blocks.signals(), true);
     this.commitOutputs(outputs);
     if (ran) this.changes++;
+    this.turnWithBelt(carriedX, carriedZ);
+  }
+
+  /** Way R-01 was carried the tick before (radians, as the heading), while a belt carries it. */
+  private carriedWay: number | undefined;
+
+  /**
+   * Lot TAPIS-37b (greg 2026-12-20): a belt that turns turns R-01 with it. Its heading follows the
+   * change of the way it is carried (round a corner of two belts: by 45° then 90°), never a
+   * reversal (a belt run the other way does not spin it round).
+   */
+  private turnWithBelt(dx: number, dz: number) {
+    if (Math.hypot(dx, dz) < 1e-4) {
+      this.carriedWay = undefined;
+      return;
+    }
+    const way = Math.atan2(-dx, -dz);
+    const before = this.carriedWay;
+    this.carriedWay = way;
+    if (before === undefined) return;
+    const delta = Math.atan2(Math.sin(way - before), Math.cos(way - before));
+    if (Math.abs(delta) < 1e-3 || Math.abs(delta) > 2.1) return;
+    const heading = this.heading;
+    this.heading = Math.atan2(Math.sin(heading + delta), Math.cos(heading + delta));
+    if (this.pushables.length && !this.turnClear()) this.heading = heading;
   }
 
   /** Cameras look after R-01 has moved: what each sees is this tick's picture (docs/engine/29). */

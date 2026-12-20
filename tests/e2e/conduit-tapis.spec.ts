@@ -1,0 +1,41 @@
+// Lot TAPIS-37 (note 37 de greg, docs/122) : un conduit à tapis roulant, choisi dans la fiche du
+// conduit (Outils › Conduits) ; ses virages sont relevés.
+import { expect, test, type Locator } from '@playwright/test';
+import { entityCount, fixtureRoom, openTestRoom, openTool } from './helpers';
+import { hooks } from './ui';
+
+test.use({ viewport: { width: 1680, height: 960 } });
+
+async function screen(view: Locator, points: readonly (readonly [number, number, number])[]) {
+  await view.evaluate((canvas, value) => {
+    delete (canvas as HTMLCanvasElement).dataset.tubeProbeScreen;
+    canvas.parentElement!.dataset.tubeProbe = value;
+  }, points.map(point => point.join(',')).join(';'));
+  await expect(view).toHaveAttribute('data-tube-probe-screen', /,/);
+  return (await view.getAttribute('data-tube-probe-screen'))!.split(';').map(pair => pair.split(',').map(Number) as [number, number]);
+}
+
+test('Conduits : un tapis roulant au fond, virage relevé (TAPIS-37)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.locator(hooks.leftTab.outils).click();
+  await openTool(left, 'ducts');
+  const side = left.locator('[data-duct-side]');
+  // A duct with a corner in the south room.
+  for (const [x, y] of await screen(view, [[2.5, 0, -3.4], [-1.5, 0, -3.4], [-1.5, 0, -1.4]])) await page.mouse.click(x, y);
+  await page.keyboard.press('Enter');
+  await expect(view).toHaveAttribute('data-duct-selected', 'conduit-2');
+  const belt = side.locator('[data-duct-belt]');
+  await expect(belt).toHaveValue('0');
+  await belt.selectOption('0.8');
+  await expect(belt).toHaveValue('0.8');
+  // Its belts and the two strips of its banked turn are in the level.
+  await expect.poll(() => entityCount(page, 'plan-duct-conduit-2-belt-1')).toBe(1);
+  await expect.poll(() => entityCount(page, 'plan-duct-conduit-2-bank-2')).toBe(1);
+  if (process.env.TAPIS_CAPTURE) await page.screenshot({ path: process.env.TAPIS_CAPTURE });
+  // Back to none: no belt left.
+  await belt.selectOption('0');
+  await expect.poll(() => entityCount(page, 'plan-duct-conduit-2-belt-1')).toBe(0);
+});

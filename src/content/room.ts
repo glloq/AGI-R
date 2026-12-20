@@ -977,6 +977,12 @@ export const floorPlanSchema = z.strictObject({
     /** Small LED points under its roof, a soft glow without a light (lot CONDUITS-2). */
     leds: z.optional(z.literal(true)),
     /**
+     * A conveyor belt along its floor (lot TAPIS-37, note 37 de greg, docs/122), optional, no
+     * migration: its speed in m/s, positive from the first point to the last, negative the other
+     * way. It goes up and down its climbs and round its corners, which are banked (« virage relevé »).
+     */
+    belt: z.optional(num(-3, 3)),
+    /**
      * Height of its inside floor above the room's (v66, PL-10b-2), on a slab, with a ramp (up to
      * 30 cm) or stairs at each mouth; absent, on the floor.
      */
