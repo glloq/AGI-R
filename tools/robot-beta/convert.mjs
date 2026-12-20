@@ -152,9 +152,11 @@ function walk(index, parent) {
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 for (const root of gltf.scenes[gltf.scene ?? 0].nodes) walk(root, IDENTITY);
 const byName = new Map(pieces.map(piece => [piece.name, piece]));
-for (const piece of pieces) {
-  if (piece.mesh && !PARTS[leftOf(piece.name)]) throw new Error(`Pièce inconnue : « ${piece.name} ». L'ajouter à PARTS.`);
-}
+// Toutes les pièces inconnues d'un coup : un nouvel export se range en une fois (docs/120 § RIG-4).
+const unknown = pieces.filter(piece => piece.mesh && !PARTS[leftOf(piece.name)]).map(piece => piece.name);
+if (unknown.length) throw new Error(`Pièces inconnues (${unknown.length}) : ${unknown.map(name => `« ${name} »`).join(', ')}. Les ajouter à PARTS (pièce → charnière qui la porte).`);
+const missing = Object.keys(PARTS).filter(name => !byName.has(name) && !byName.has(name.replace(/_l$/, '_r')));
+if (missing.length) console.warn(`Pièces de PARTS absentes de l'export : ${missing.join(', ')} (le jeu fera sans).`);
 
 // --- Repère du jeu : chenilles au sol et centrées, avant vers −Z, en mètres ----------------------
 function bounds(piece) {
