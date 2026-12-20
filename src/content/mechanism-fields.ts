@@ -208,7 +208,7 @@ export const mechanismFields: MechanismFields = {
     speed: { kind: 'number', label: 'Vitesse', unit: 'm/s', min: 0.05, max: 5, step: 0.05 },
     dwell: seconds('Pause en haut et en bas', 0, 30),
     // ESC-3: set from the floor plan's lift (its storeys and panel), in « Escaliers et ascenseurs ».
-    stops: custom('Arrêts'), fake: custom('Arrêts'), labels: custom('Arrêts'), calls: custom('Arrêts'),
+    stops: custom('Arrêts'), fake: custom('Arrêts'), labels: custom('Arrêts'), calls: custom('Arrêts'), landings: custom('Arrêts'),
   },
   light: {
     kind: custom('Éclairage'), style: custom('Éclairage'), intensity: custom('Éclairage'), range: custom('Éclairage'), angle: custom('Éclairage'),

@@ -71,7 +71,8 @@ function cageIn(rect: Rect, kind: 'landing' | 'around', climber: Climber, rise: 
 
 /** What a core of this kind needs as a footprint (m), for the author. */
 export function coreNeeds(kind: CoreKind, climber: Climber, rise = 2.76, flights = 1): { length: number; across: number } {
-  if (kind === 'lift') return { length: round(LIFT[climber] + 2 * MARGIN + 0.6), across: round(LIFT[climber] + 2 * MARGIN + 0.6) };
+  // Lot ASC-1: the shaft holds the cabin, no more (its buttons and lamps are outside, on the landings).
+  if (kind === 'lift') return { length: round(LIFT[climber] + 2 * MARGIN), across: round(LIFT[climber] + 2 * MARGIN) };
   if (kind === 'straight') {
     const run = climber === 'human' ? Math.ceil(rise / HUMAN_STEP.riser - 1e-6) * HUMAN_STEP.tread : Math.ceil(rise / STAIRS_SLOPE / 0.05 - 1e-6) * 0.05;
     // Several storeys: two lanes side by side (scissors), 80 cm each at least.
@@ -146,12 +147,19 @@ export function addCore(whole: FloorPlan, spec: CoreSpec): { plan: FloorPlan; id
       return common && common.width > 1e-3 && common.depth > 1e-3;
     }))) return { reason: `${name} : le rectangle empiète sur une pièce de ${storeyLabel(plan, storey)} ; tracez-le à côté des pièces.` };
     model ??= own.rooms[0] ?? plan.rooms[0];
-    const clean = model && (Object.fromEntries(Object.entries(model).filter(([key]) => key !== 'storey' && key !== 'open' && key !== 'core')) as FloorPlan['rooms'][number]);
+    const kept = model && (Object.fromEntries(Object.entries(model).filter(([key]) => key !== 'storey' && key !== 'open' && key !== 'core')) as FloorPlan['rooms'][number]);
+    // A lift's shaft (lot ASC-1) is lit by a flat panel: nothing hangs in the cabin's way.
+    const clean = kept && spec.kind === 'lift' ? { ...kept, fixtures: { kind: 'glow' } } as FloorPlan['rooms'][number] : kept;
     const made = roomOfRects(own, [rect], clean);
     if (made.kind !== 'room') return { reason: made.kind === 'invalid' ? made.reason : `${name} : pièce impossible ici.` };
-    const tagged = floorPlanSchema.parse({ ...made.plan, rooms: made.plan.rooms.map(room => room.id === made.id ? { ...room, label: `Cage d’escalier (${storeyLabel(plan, storey).toLowerCase()})`.slice(0, 40), core: id } : room) });
-    const linked = linkRoom(tagged, made.id, spec.link);
-    plan = withStorey(plan, storey, linked.plan);
+    const tagged = floorPlanSchema.parse({ ...made.plan, rooms: made.plan.rooms.map(room => room.id === made.id ? { ...room, label: `${spec.kind === 'lift' ? 'Ascenseur' : 'Cage d’escalier'} (${storeyLabel(plan, storey).toLowerCase()})`.slice(0, 40), core: id } : room) });
+    const linked = linkRoom(tagged, made.id, spec.kind === 'lift' && spec.link !== 'none' ? 'door' : spec.link);
+    // Lot ASC-1: into a lift, lift doors (two sliding leaves) that open only when the cabin is there.
+    if (spec.kind === 'lift') {
+      const before = new Set(tagged.doors.map(door => door.id));
+      const doors = linked.plan.doors.map(door => (before.has(door.id) ? door : { ...door, kind: 'door' as const, look: 'elevator' as const, motion: 'slide2' as const, auto: false, frame: 'metal' as const }));
+      plan = withStorey(plan, storey, floorPlanSchema.parse({ ...linked.plan, doors }));
+    } else plan = withStorey(plan, storey, linked.plan);
   }
   // What climbs in it.
   if (spec.kind === 'lift') {

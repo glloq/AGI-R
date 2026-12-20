@@ -58,6 +58,7 @@ import { NEUTRAL_SURFACE, resolveSurface, STOPPED_BELT, type SurfacePhysics } fr
 import { meshRegistry, type MeshRegistry, type SightLayer } from './mesh-registry';
 import { sampleTracks, type TrackSamples } from './suspension';
 import { Elevators } from './elevators';
+import { liftRiders } from '../content/lift-cabin';
 import { carriedByRoutes, routeClipId, routeClips, TRAP_DROP, TRAP_SHAKE, trapClipId } from '../content/route-clips';
 import { BOOST_LAMP_POWER, DEFAULT_LAMP_POWER, illuminates, illumination, LAMP_POWERS, lampPower, lightEmitter, robotLampEmitter, type Illumination } from './lighting';
 import { headSight } from './head-sight';
@@ -279,6 +280,8 @@ export class World {
   private readonly routes: Entity[];
   /** Objects placed on a moving platform (by their parent link): the platform each one rides. */
   private readonly carriedBy: ReadonlyMap<string, string>;
+  /** The walls and roof of each lift's cabin (lot ASC-1): child → lift. */
+  private readonly liftRiders: ReadonlyMap<string, string>;
   /** Seconds an `auto` platform still waits at its end once R-01 left it. */
   private readonly routeWaits = new Map<string, number>();
   /** Trap platforms (v97, lot P-3), and for each: fallen or not, and seconds R-01 stood on it or since it fell. */
@@ -645,6 +648,9 @@ export class World {
       this.animatedBodies.set(id, this.bodies.filter(body => body.id === id || (this.carriedBy.get(body.id) === id && body.solid && body.mechanism === undefined && !body.grippable)));
     }
     this.elevators = new Elevators(this.room.entities);
+    this.liftRiders = liftRiders(this.room.entities);
+    // Lot ASC-1: the doors and lamps of the floor where the cabin waits start open and lit.
+    for (const [id, here] of this.elevators.landings()) this.outputs.set(id, here);
     for (const link of links) {
       if (this.room.entities.some(entity => entity.id === link.to && entity.mechanism?.type === 'elevator')) this.liftInputs.set(link.to, link.from);
     }
@@ -661,11 +667,11 @@ export class World {
     this.lights = this.room.entities.filter(entity => entity.mechanism?.type === 'light');
     this.lightSensors = this.room.entities.filter(entity => entity.mechanism?.type === 'light-sensor');
     this.matrices = this.room.entities.filter(entity => entity.mechanism?.type === 'photo-matrix');
-    this.movingBodies = this.bodies.filter(entity => entity.solid && (entity.mechanism !== undefined || entity.grippable === true || entity.mount !== undefined || this.animatedBodies.has(entity.id) || this.carriedBy.has(entity.id)));
+    this.movingBodies = this.bodies.filter(entity => entity.solid && (entity.mechanism !== undefined || entity.grippable === true || entity.mount !== undefined || this.animatedBodies.has(entity.id) || this.carriedBy.has(entity.id) || this.liftRiders.has(entity.id)));
     const moving = new Set(this.movingBodies);
     this.still = new Set(this.bodies.filter(entity => entity.solid && !moving.has(entity)));
     // Not on a carriage, not moved by an animation, and no mechanism that travels by itself.
-    this.placed = new Set(this.movingBodies.filter(entity => entity.mount === undefined && !this.animatedBodies.has(entity.id) && !this.carriedBy.has(entity.id) &&
+    this.placed = new Set(this.movingBodies.filter(entity => entity.mount === undefined && !this.animatedBodies.has(entity.id) && !this.carriedBy.has(entity.id) && !this.liftRiders.has(entity.id) &&
       entity.mechanism?.type !== 'elevator' && entity.mechanism?.type !== 'door' && entity.mechanism?.type !== 'slider'));
     this.decals = this.room.entities.filter(entity => entity.mechanism?.type === 'decal');
     for (const decal of this.decals) {
@@ -2109,6 +2115,9 @@ export class World {
       base += ride[1];
       z += ride[2];
     }
+    // A wall of a cabin (lot ASC-1) rides its lift.
+    const cabin = mechanism ? undefined : this.liftRiders.get(entity.id);
+    if (cabin !== undefined) base += this.elevators.offsetOf(cabin) ?? 0;
     const y = mechanism?.type === 'elevator' ? base + (this.elevators.offset(entity) ?? 0) : base;
     // A hinged door turns about its hinge as drawn: its place stays the closed one (the view
     // turns it; its collision states are bodies of their own, content/door-swing.ts).
@@ -2215,8 +2224,17 @@ export class World {
     }
   }
 
+  /** The solid walls of a lift's cabin (lot ASC-1). */
+  private cabinOf(lift: Entity) {
+    if (!this.liftRiders.size) return [];
+    return this.movingBodies.filter(body => this.liftRiders.get(body.id) === lift.id);
+  }
+
   private moveElevators(seconds: number) {
     if (this.liftCalls.size) this.answerLiftCalls();
+    // Lot ASC-1: a landing's doors close as soon as the cabin is called away (refused while R-01 stands in them).
+    const landings = this.elevators.landings();
+    if (landings.length) this.commitOutputs(landings);
     const footprint = (entity: Entity) => this.liftFootprint(entity);
     const carried = new Map<string, Entity[]>();
     let shifted = false;
@@ -2232,7 +2250,7 @@ export class World {
         const delta = offset - current;
         // Blocks resting on the platform ride with it: they move too, and must not hit anything.
         const cargo = this.blocks.cargo(entity, item => this.position(item));
-        const riding = [entity, ...cargo];
+        const riding = [entity, ...cargo, ...this.cabinOf(entity)];
         const hits = (item: Entity) => {
           const [cx, cy, cz] = this.position(item);
           const moved = [cx, cy + delta, cz];
@@ -2262,6 +2280,7 @@ export class World {
         }
         return false;
       },
+      shut: entity => entity.mechanism?.type !== 'elevator' || !(entity.mechanism.landings ?? []).some(ids => ids.some(id => this.outputs.get(id) === true)),
       moved: (entity, delta) => {
         const cargo = carried.get(entity.id) ?? [];
         if (!cargo.length) return;
@@ -2271,7 +2290,7 @@ export class World {
     });
     if (shifted) this.commitOutputs(this.blocks.signals(), true);
     if (moved) {
-      this.commitOutputs(this.elevators.atTop(), true);
+      this.commitOutputs([...this.elevators.atTop(), ...this.elevators.landings()], true);
       this.changes++;
     }
   }

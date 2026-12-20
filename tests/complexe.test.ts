@@ -19,10 +19,12 @@ describe('Complexe, carte légère (CX-1)', () => {
   it('a un accueil sur deux étages, deux portes à bouton vers une salle rouge et une pièce sombre, et reste légère', () => {
     const plan = floorPlanSchema.parse(complexePlan());
     expect(checkFloorPlan(plan)).toEqual([]);
-    expect(plan.rooms.map(item => [item.id, item.light, item.storey ?? 0])).toEqual([['accueil', 'warm', 0], ['rouge', 'emergency', 0], ['sombre', 'dark', 0], ['zia', 'cold', 1]]);
+    // Lot ASC-1: the lift's shaft (a room of a core on each storey) apart.
+    expect(plan.rooms.filter(item => !item.core).map(item => [item.id, item.light, item.storey ?? 0])).toEqual([['accueil', 'warm', 0], ['rouge', 'emergency', 0], ['sombre', 'dark', 0], ['zia', 'cold', 1]]);
+    expect(plan.rooms.filter(item => item.core).map(item => item.label)).toEqual(['Ascenseur (rez-de-chaussée)', 'Ascenseur (étage de zia)']);
     expect(plan.rooms.find(item => item.id === 'zia')).toMatchObject({ x: 0, z: 0, width: 9, depth: 7, height: 4.5 });
     const room = complexeRoom();
-    expect(darkRooms(room.floorPlan!, room.entities)).toEqual([false, true, true, false]);
+    expect(darkRooms(room.floorPlan!, room.entities)).toEqual([false, true, true, false, false, false]);
     // The two doors of the hall open by hand: E on the button beside each (a link, no self-opening zone).
     for (const [door, button] of [['porte-rouge', 'bouton-rouge'], ['porte-sombre', 'bouton-sombre']]) {
       expect(plan.doors.find(item => item.id === door)).toMatchObject({ x: 9, kind: 'door', auto: false });
@@ -32,7 +34,8 @@ describe('Complexe, carte légère (CX-1)', () => {
     // Far under the former map (275 objects): a light map for an old PC.
     // SORTIE-1 : zone d'appel, AGV et drone de la sortie de boîte (le cône de l'étage est retiré).
     // ANIMER-3 : le bras qui salue dans la salle rouge (articulations groupées dans Animer).
-    expect(room.entities.length).toBeLessThanOrEqual(136);
+    // ASC-1 : l'ascenseur fermé (gaine sur 2 étages, portes, cabine, appels, voyants) : 41 objets.
+    expect(room.entities.length).toBeLessThanOrEqual(177);
     // Several objects of one model (atelier Meshs: « Cet objet seul » or « Tous »).
     expect(room.entities.filter(entity => entity.model === room.entities.find(item => item.id === 'accueil-chaise-1')!.model)).toHaveLength(4);
     // Cables, pipes, floor lines and painted traces; the yellow floor pipe is solid.

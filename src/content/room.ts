@@ -501,6 +501,12 @@ const mechanisms = z.discriminatedUnion('type', [
     labels: z.optional(z.array(text(1, 40)).check(z.maxLength(18))),
     /** Call button of each floor, bottom to top (lot ESC-4, `auto`): its signal rising calls the lift there. */
     calls: z.optional(z.array(z.union([id, z.literal('')])).check(z.maxLength(18))),
+    /**
+     * What each floor shows of the cabin (lot ASC-1, docs/130), bottom to top: the landing doors and
+     * the « présent » lamps that are on while the cabin waits there, off as soon as it is called away.
+     * The lift leaves once they are shut. Optional, no migration.
+     */
+    landings: z.optional(z.array(z.array(id).check(z.maxLength(4))).check(z.maxLength(18))),
   }),
   /**
    * Light source. Its colour is the entity colour; without input link it follows `on`. By default

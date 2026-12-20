@@ -22,9 +22,9 @@ test('Sons : les sources de Complexe sont rangées par étage puis par pièce du
   expect(between.label).toBe('Entre deux pièces');
   expect(between.sources.every(entity => entity.mechanism?.type === 'door')).toBe(true);
   expect(ground.at(-1)).toBe('Entre deux pièces');
-  // Upstairs: ZIA's room, with her speaker.
+  // Upstairs: ZIA's room, with her speaker; the lift's doors (lot ASC-1) between two rooms.
   const upstairs = groups.filter(group => group.storey === 1);
-  expect(upstairs.map(group => group.label)).toEqual(['Étage de ZIA']);
+  expect(upstairs.map(group => group.label)).toEqual(['Étage de ZIA', 'Entre deux pièces']);
   expect(upstairs[0]!.sources.some(entity => entity.mechanism?.type === 'speaker')).toBe(true);
   expect(new Set(groups.map(group => group.key)).size).toBe(groups.length);
 });

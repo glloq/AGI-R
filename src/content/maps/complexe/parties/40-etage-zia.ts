@@ -53,7 +53,7 @@ export default {
     add(up(piece(structure, 'switch', 'zia-interrupteur-piege', 'Interrupteur de la dalle', [2.7, 4])));
     // A springboard (P-4): R-01 driving on is thrown 1 m up.
     add(platform('zia-tremplin', 'Tremplin', [4.4, 5.6], { w: 0.7, d: 0.7, h: 0.07, style: 4, edge: 2 }, { spring: { height: 1 } } as Partial<Entity>));
-    add(up(board('panneau-zia', 'Étage de ZIA', ['Haut-parleur [E] : coupure réseau.', 'Trois blocs : sautez, [Espace]', 'tenu pour un saut chargé.', 'Au sud-ouest : dalles piégées.', 'Le conduit à l’est : la chute', 'vers la pièce sombre.'], [4.5, 1.3, 6.92], '-z', 1.6)));
+    add(up(board('panneau-zia', 'Étage de ZIA', ['Haut-parleur [E] : coupure réseau.', 'Trois blocs : sautez, [Espace]', 'tenu pour un saut chargé.', 'Au sud-ouest : dalles piégées.', 'Le conduit à l’est : la chute', 'vers la pièce sombre.'], [2.9, 1.3, 6.92], '-z', 1.6)));
   },
   links: [{ from: 'terminal', to: 'sortie', input: 'in' }],
   reactions: [
