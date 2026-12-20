@@ -131,8 +131,8 @@ const LEG_KEYS = ['tilt', 'hip', 'shin', 'lift', 'ahead', 'lean'] as const;
 const ARM_NODE = /^(PIVOT_(shoulder|elbow|wrist|finger)_|SLIDE_(ram|reach)_|arm_|finger_)/;
 /**
  * RIG-5 (greg 2026-12-20, corrigé à 5 h 03) : the arms, from the hull. A round plate turns about
- * the hull's X axis; the arm turns on the plate about its own long axis (the shoulder: Z, upright
- * when the arm is raised), opening up to 180°; the rod of the shoulder's ram comes out of the
+ * the hull's X axis; the arm turns only on the plate's hinge at its top (the shoulder, RIG-9: the
+ * hinge's pin is upright in the folded pose, Z in Blender), opening up to 180°; the rod of the shoulder's ram comes out of the
  * upper arm with the upper half of the elbow (`reach`); the elbow bends at the middle of its two
  * half-cylinders, opening 90° from folded; the forearm slides on its ram (`ram`); the wrist turns
  * 360° at its end; two fingers of two phalanges hang at rest, which is their widest: they lift
@@ -141,7 +141,7 @@ const ARM_NODE = /^(PIVOT_(shoulder|elbow|wrist|finger)_|SLIDE_(ram|reach)_|arm_
  */
 export const ARM_JOINTS = {
   plate: { node: 'PIVOT_shoulder_{S}_yaw', min: -190, max: 190, sign: 1 },
-  shoulder: { node: 'PIVOT_shoulder_{S}_pitch', min: 0, max: 180, sign: 1 },
+  shoulder: { node: 'PIVOT_shoulder_{S}_pitch', min: 0, max: 180, sign: -1 },
   reach: { node: 'SLIDE_reach_{S}', min: 0, max: 0.06, sign: 1 },
   elbow: { node: 'PIVOT_elbow_{S}', min: 0, max: 90, sign: 1 },
   ram: { node: 'SLIDE_ram_{S}', min: 0, max: 0.06, sign: -1 },
@@ -170,12 +170,12 @@ const MODE_ARMS: Record<RobotModeId, Partial<Record<ArmJoint, readonly [number, 
 const ARM_REST: Record<RobotModeId, ArmPose> = {
   compact: { plate: 0, shoulder: 0, reach: 0, elbow: 0, ram: 0, wrist: 0 },
   tall: { plate: 0, shoulder: 0, reach: 0, elbow: 0, ram: 0, wrist: 0 },
-  humanoid: { plate: 0, shoulder: 180, reach: 0, elbow: 50, ram: 0, wrist: 0 },
+  humanoid: { plate: -180, shoulder: 180, reach: 0, elbow: 50, ram: 0, wrist: 0 },
 };
 /**
- * greg (2026-12-20 5 h 03 and 5 h 25): to stand, the arms are raised forwards (level), opened
- * by the shoulder about its hinge (then the robot's front-back axis, Y in Blender), and only then
- * brought down, so the elbows end up in front; the other way to lie down.
+ * greg (2026-12-20 5 h 03, 5 h 25, 15 h 21): to stand, the arms are raised forwards (level, plate
+ * −90°), opened sideways on the shoulder hinge (90°), then lowered at the sides (plate −180°,
+ * hinge 180°): plate and hinge each turned half a turn, the elbows bend in front.
  */
 const ARM_RAISED = -90;
 const ARM_PATH_SECONDS = 1.6;
@@ -1156,15 +1156,19 @@ export class BetaRobot implements RobotRig {
     const tucked = { reach: 0, ram: 0, elbow: 0, wrist: 0 };
     const keys: Record<ArmJoint, number>[] = [now];
     const add = (pose: ArmPose) => keys.push({ ...keys[keys.length - 1]!, ...pose });
-    if ((mode === 'humanoid') !== (from === 'humanoid')) {
-      const turn = mode === 'humanoid' ? ARM_REST.humanoid.shoulder! : 0;
+    if (mode === 'humanoid' && from !== 'humanoid') {
+      // Raised forwards, opened sideways on the shoulder hinge, lowered at the sides (rest).
       add({ ...tucked });
       add({ plate: ARM_RAISED });
-      add({ shoulder: turn });
+      add({ shoulder: 90 });
+    } else if (from === 'humanoid' && mode !== 'humanoid') {
+      add({ ...tucked });
+      add({ plate: ARM_RAISED, shoulder: 90 });
+      add({ shoulder: 0 });
       add({ plate: 0 });
     }
     keys.push(rest);
-    this.armPath = { keys, start: performance.now(), seconds: this.last ? ARM_PATH_SECONDS * (keys.length - 1) / 5 : 0 };
+    this.armPath = { keys, start: performance.now(), seconds: this.last ? ARM_PATH_SECONDS * (keys.length - 1) / 4 : 0 };
     if (!this.last) this.stepArms(Infinity);
   }
 

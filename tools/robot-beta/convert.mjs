@@ -54,7 +54,7 @@ const PIVOTS = [
   // (avec le demi-cylindre du haut) sort du bras ; le coude plie au milieu des deux
   // demi-cylindres ; l'avant-bras coulisse sur son vérin ; le poignet tourne au bout.
   { name: 'PIVOT_shoulder_L_yaw', parent: 'CHASSIS', at: 'shoulder_pitch_yaw_l', axis: 'x', min: -190, max: 190, side: true },
-  { name: 'PIVOT_shoulder_L_pitch', parent: 'PIVOT_shoulder_L_yaw', at: 'arm_upper_l', axis: 'z', min: 0, max: 180, side: true },
+  { name: 'PIVOT_shoulder_L_pitch', parent: 'PIVOT_shoulder_L_yaw', at: 'arm_upper_l', axis: 'y', min: 0, max: 180, side: true },
   { name: 'SLIDE_reach_L', parent: 'PIVOT_shoulder_L_pitch', at: 'pivot_elbow_l', axis: 'z', min: 0, max: 0.06, side: true },
   // Milieu des deux demi-cylindres du coude (repère de l'export, mesuré sur AGIR_R3).
   { name: 'PIVOT_elbow_L', parent: 'SLIDE_reach_L', at: { source: [2.7447, 1.1939, -3.5939] }, axis: 'x', min: 0, max: 90, side: true },
@@ -104,6 +104,13 @@ const SPLIT = {
 const simple = name => name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_');
 /** Nom simplifié côté gauche (le côté droit se range comme son miroir). */
 const leftOf = name => name.replace(/_r$/, '_l');
+/**
+ * Couleurs propres à une pièce (RIG-9, greg 2026-12-20 15 h 21) : le châssis passe du gris au jaune,
+ * ses deux flancs (faces tournées vers la gauche ou la droite) en noir.
+ */
+const RECOLOR = {
+  chassis: { 'Material.001': normal => (Math.abs(normal[0]) > 0.7 ? '#22292e' : '#f2b632') },
+};
 
 // --- Lecture du GLB ---------------------------------------------------------------------------
 const [input, output = 'public/robot/r01-beta.glb'] = process.argv.slice(2);
@@ -286,6 +293,7 @@ for (const piece of pieces) {
     const indices = primitive.indices === undefined ? positions.map((_, k) => k).slice(0, positions.length / 3) : read(primitive.indices);
     const base = target.positions.length / 3;
     const color = linear(look.color);
+    const recolor = RECOLOR[leftOf(piece.name.toLowerCase())]?.[material];
     const scaleOnly = grouser ? normalMatrix(pieceMatrix) : normals;
     for (let k = 0; k < positions.length; k += 3) {
       const p = apply(pieceMatrix, positions.slice(k, k + 3));
@@ -294,7 +302,7 @@ for (const piece of pieces) {
       const n = apply(scaleOnly, normalData.slice(k, k + 3), 0).map(value => (inside ? -value : value));
       const length = Math.hypot(...n) || 1;
       target.normals.push(...n.map(value => value / length));
-      target.colors.push(...color);
+      target.colors.push(...(recolor ? linear(recolor(n.map(value => value / length))) : color));
     }
     for (let k = 0; k < indices.length; k += 3) {
       const [a, b, c] = indices.slice(k, k + 3);
@@ -362,6 +370,14 @@ function primitiveOf(target) {
   const high = [0, 1, 2].map(axis => Math.max(...positions.filter((_, k) => k % 3 === axis)));
   const offset = low.map((value, axis) => (value + high[axis]) / 2);
   const extent = low.map((value, axis) => Math.max(1e-6, (high[axis] - value) / 2));
+  // RIG-9 : le nœud étire les positions (échelle inégale par axe) ; Three.js tourne les normales par
+  // l'inverse de cette échelle. On les écrit donc déjà multipliées par l'échelle : sinon un maillage
+  // plat et long (le châssis) a ses faces éclairées de travers.
+  for (let k = 0; k < normals.length; k += 4) {
+    const n = [0, 1, 2].map(axis => normals[k + axis] * extent[axis]);
+    const length = Math.hypot(...n) || 1;
+    for (let axis = 0; axis < 3; axis++) normals[k + axis] = Math.max(-127, Math.min(127, Math.round((n[axis] / length) * 127)));
+  }
   const quantized = [];
   for (let k = 0; k < positions.length; k += 3) {
     for (let axis = 0; axis < 3; axis++) quantized.push(Math.round(((positions[k + axis] - offset[axis]) / extent[axis]) * 32767));

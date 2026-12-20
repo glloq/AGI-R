@@ -118,6 +118,18 @@ Pas fait : la prise d'objets (note 52), qui choisira `reach` ou `ram` selon la d
   chenille du côté haut se lève d'autant (`trackBase`).
 - Mesure (banc d'essai, virages tank levé et humanoïde) : écart barre-centre du genou 0 mm en 3D.
 
+## RIG-9 — bras sur leur charnière, châssis jaune (fait, greg 2026-12-20 15 h 21)
+- Épaule : le bras ne tourne que sur la charnière de la plaque qui tient son haut (cylindre à
+  l'origine de `arm_upper`, axe vertical dans la pose repliée, Z de Blender). `PIVOT_shoulder_L_pitch`
+  passe de l'axe long du bras à cet axe (convertisseur).
+- Passage vers l'humanoïde : bras levés devant (plaque −90°), ouverts sur les côtés par la charnière
+  (90°), puis plaque et charnière ensemble jusqu'à −180° / 180° : bras pendants, coudes pliés devant.
+  Le retour refait le chemin à l'envers. Repos humanoïde : plaque −180°, épaule 180°, coude 50°.
+- Normales : le convertisseur compresse les positions avec une échelle par axe sur le nœud ; les
+  normales étaient écrites sans cette échelle, donc tournées de travers à l'affichage (châssis
+  long et plat surtout). Elles sont maintenant écrites multipliées par l'échelle.
+- Couleurs : les panneaux gris du châssis passent en jaune, ses deux flancs en noir (`RECOLOR`).
+
 ## Banc d'essai
 
 Hors dépôt (scripts de fil) : une page Vite qui charge `public/robot/r01-beta.glb`, joue des
