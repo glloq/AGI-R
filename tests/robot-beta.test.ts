@@ -393,7 +393,13 @@ test('RIG-5 : bras articulés dans la caisse, limites par mode, pas d’appel de
   // Standing: the arms raised, opened and brought down; elbows bent in front.
   robot.mode('humanoid');
   settle(robot);
-  expect(robot.armPose('L', {})).toMatchObject({ plate: 0, shoulder: 180, elbow: 50 });
+  expect(robot.armPose('L', {})).toMatchObject({ plate: -180, shoulder: 180, elbow: 50 });
+  // RIG-9: hanging at the side, the forearm bent in front (the robot's front is −Z).
+  robot.group.updateMatrixWorld(true);
+  const at = (name: string) => robot.group.worldToLocal(robot.group.getObjectByName(name)!.getWorldPosition(new Vector3()));
+  const [shoulderAt, elbowAt, wristAt] = ['PIVOT_shoulder_L_pitch', 'PIVOT_elbow_L', 'PIVOT_wrist_L'].map(at) as [Vector3, Vector3, Vector3];
+  expect(elbowAt.y).toBeLessThan(shoulderAt.y - 0.03);
+  expect(wristAt.z).toBeLessThan(elbowAt.z - 0.02);
   expect(robot.armPose('R', { plate: 400 })).toMatchObject({ plate: 190 });
   expect(moved('shoulder', 90).length).toBeGreaterThan(0);
   robot.armPose('L', { shoulder: 180 });
@@ -424,10 +430,11 @@ test('RIG-5b : pour se dresser, les bras se lèvent devant à l’horizontale, s
       const pose = robot.armPose('L', {})!;
       seen.push({ plate: pose.plate, shoulder: pose.shoulder });
     }
-    // The shoulder only turns the arm while it is raised forwards (plate at −90°, level).
-    for (const pose of seen) if (pose.shoulder > 1 && pose.shoulder < 179) expect(pose.plate).toBeCloseTo(-90, 0);
-    expect(Math.min(...seen.map(pose => pose.plate))).toBeCloseTo(-90, 0);
-    expect(robot.armPose('L', {})).toMatchObject({ plate: 0, shoulder: 180, elbow: 50 });
+    // RIG-9: the arm only turns on its shoulder hinge once raised forwards (plate at −90°, level):
+    // it opens sideways (90°), then plate and hinge turn on together to lower it at the side.
+    for (const pose of seen) if (pose.shoulder > 1) expect(pose.plate).toBeLessThan(-89);
+    for (const pose of seen) if (pose.shoulder > 1 && pose.shoulder < 89) expect(pose.plate).toBeCloseTo(-90, 0);
+    expect(robot.armPose('L', {})).toMatchObject({ plate: -180, shoulder: 180, elbow: 50 });
   } finally {
     performance.now = realNow;
   }
