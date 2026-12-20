@@ -34,6 +34,10 @@ export interface DialogueEditorHost {
   who?(): AiCastId;
   /** The toolbar's choice of AI changes the Distribution's. */
   choose?(who: AiCastId): void;
+  /** ZUX-2: shows the « Modèles » section (the conversations ready to take). */
+  showModels?(): void;
+  /** ZUX-2: back to the dialogues (a model just made one). */
+  showDialogues?(): void;
 }
 
 /** What the author has open: kept by the page across redraws. */
@@ -69,8 +73,8 @@ const KIND_HINTS: Readonly<Record<DialogueNodeKind, string>> = {
  */
 const castIcons = new Map<AiCastId, string>();
 let castIconsLoading = false;
-/** The template chosen last for « ＋ Dialogue » (kept while the page redraws). */
-let lastTemplate = '';
+/** ZUX-2: the left list shows every AI's dialogues, not only the chosen one's. */
+let listAll = false;
 
 function castIcon(who: AiCastId, ready: () => void) {
   if (!castIconsLoading) {
@@ -139,59 +143,56 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
     if (host.commit(made) && words) host.report(words);
     return true;
   };
+  // ZUX-2: opening a dialogue chooses its AI above (her voice, her screens, her list).
+  const follow = (id: string) => {
+    const who = ownerOf(all.find(item => item.id === id) ?? { id, label: '', nodes: [] });
+    if (host.choose && who !== (host.who?.() ?? 'zia')) host.choose(who); else host.refresh();
+  };
   const openDialogue = (id: string) => {
     if (!state.open.includes(id)) state.open = [...state.open, id];
     state.current = id;
     state.node = undefined;
-    host.refresh();
+    follow(id);
   };
 
-  // Left: the dialogues, then the palette.
+  // Left (ZUX-2, docs/126): the chosen AI's dialogues — choose a face above, work with her words.
+  const chosenWho = host.who?.() ?? 'zia';
+  const ownerOf = (item: Dialogue) => item.who ?? 'zia';
+  const shown = listAll ? all : all.filter(item => ownerOf(item) === chosenWho);
   const list = h('ul', { className: 'zia-exchange-list dlg-list' });
-  list.dataset.dlgList = '';
-  for (const item of all) {
-    const colour = aiCast[item.who ?? 'zia'].ink;
-    const entry = button(item.label, () => openDialogue(item.id), `Ouvrir « ${item.label} » (${aiCast[item.who ?? 'zia'].name})`, { dlgOpen: item.id });
+  list.dataset.dlgList = listAll ? 'all' : chosenWho;
+  for (const item of shown) {
+    const colour = aiCast[ownerOf(item)].ink;
+    const entry = button(item.label, () => openDialogue(item.id), `Ouvrir « ${item.label} » (${aiCast[ownerOf(item)].name})`, { dlgOpen: item.id });
     const dot = h('span', { className: 'dlg-dot' });
     dot.style.background = colour;
     entry.prepend(dot);
     if (item.id === state.current) entry.setAttribute('aria-current', 'true');
     list.append(h('li', {}, entry));
   }
+  const others = all.length - all.filter(item => ownerOf(item) === chosenWho).length;
+  const allToggle = button(listAll ? `Seulement ${aiCast[chosenWho].name}` : `Toutes les IA (${all.length})`, () => { listAll = !listAll; host.refresh(); },
+    listAll ? `Ne montrer que les dialogues de ${aiCast[chosenWho].name}` : 'Montrer les dialogues de toutes les IA', { dlgListAll: String(listAll) });
+  allToggle.classList.add('dlg-list-all');
+  allToggle.hidden = !listAll && !others;
+  const listHead = h('div', { className: 'dlg-list-head' }, h('b', { textContent: listAll ? `Dialogues des IA (${all.length})` : `Dialogues de ${aiCast[chosenWho].name} (${shown.length})` }), allToggle);
+  listHead.dataset.dlgListHead = '';
+  listHead.style.setProperty('--cast-ink', aiCast[chosenWho].ink);
   // Centre, top (greg 2026-12-18): a toolbar to make a dialogue and its nodes in one click.
-  const who = h('select');
-  who.setAttribute('aria-label', 'IA du nouveau dialogue');
-  who.title = 'IA du nouveau dialogue (celle choisie en haut à gauche)';
-  who.dataset.dlgNewWho = '';
-  for (const id of aiCastIds) who.append(new Option(aiCast[id].name, id));
-  who.value = host.who?.() ?? 'zia';
-  who.onchange = () => host.choose?.(who.value as AiCastId);
-  const add = button('＋ Dialogue', () => {
+  // ZUX-2: the AI of a new dialogue is the face chosen above; its models are in « Modèles ».
+  const add = button(`＋ Dialogue de ${aiCast[chosenWho].name}`, () => {
     const current = host.room();
     if (!current) return;
     if ((current.dialogues ?? []).length >= DIALOGUE_LIMITS.dialogues) { host.report(`Au plus ${DIALOGUE_LIMITS.dialogues} dialogues par niveau.`); return; }
-    // ZIA-NOEUDS-7: a whole conversation from a template, or the bare one.
-    const template = DIALOGUE_TEMPLATES.find(item => item.id === model.value);
-    const made = (template && dialogueFromTemplate(current, template.id, who.value as AiCastId)) || newDialogue(current, `Dialogue ${(current.dialogues ?? []).length + 1}`, who.value as AiCastId);
+    const made = newDialogue(current, `Dialogue ${(current.dialogues ?? []).length + 1}`, chosenWho);
     state.open = [...state.open, made.id];
     state.current = made.id;
     state.node = undefined;
-    commitDialogue(made, made.id, template
-      ? `« ${template.label} » : ${template.summary} Orchestrer le lance (« Lancer le dialogue »).`
-      : 'Nouveau dialogue : un départ, un message, une fin. Orchestrer le lance (« Lancer le dialogue »).');
-  }, 'Un nouveau dialogue de l’IA choisie : un départ, un message, une fin', { dlgAdd: '' });
+    commitDialogue(made, made.id, 'Nouveau dialogue : un départ, un message, une fin. Orchestrer le lance (« Lancer le dialogue »).');
+  }, `Un nouveau dialogue de ${aiCast[chosenWho].name} : un départ, un message, une fin (choisissez une autre IA en haut à gauche)`, { dlgAdd: '' });
   add.classList.add('dlg-tool-main');
-  const model = h('select');
-  model.setAttribute('aria-label', 'Modèle du nouveau dialogue');
-  model.title = 'Une conversation toute faite, en nœuds, à reprendre';
-  model.dataset.dlgTemplate = '';
-  model.append(new Option('vide', ''), ...DIALOGUE_TEMPLATES.map(item => {
-    const option = new Option(item.label, item.id);
-    option.title = item.summary;
-    return option;
-  }));
-  model.value = lastTemplate;
-  model.onchange = () => { lastTemplate = model.value; };
+  add.style.setProperty('--cast-ink', aiCast[chosenWho].ink);
+  const models = button('Modèles…', () => host.showModels?.(), 'Une conversation toute faite (bonjour, oui / non, indice, photo…), à reprendre', { dlgOpenModels: '' });
   const palette = h('div', { className: 'dlg-palette', role: 'group' });
   palette.setAttribute('aria-label', 'Ajouter un nœud');
   palette.dataset.dlgPalette = '';
@@ -254,7 +255,8 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
   toolbar.dataset.dlgToolbar = '';
   library.append(
     h('p', { className: 'term-hint', textContent: 'Ce que disent ZIA et les autres IA, en nœuds. Quand ça commence : Orchestrer (« Lancer le dialogue »).' }),
-    list);
+    listHead, list);
+  if (!shown.length) library.append(h('p', { className: 'term-hint', textContent: `${aiCast[chosenWho].name} n’a pas encore de dialogue : « ${add.textContent} » ou « Modèles… » en haut.` }));
 
   // Centre: the tabs of the open dialogues, then the graph.
   const tabs = h('div', { className: 'dlg-tabs', role: 'tablist' });
@@ -262,7 +264,7 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
   for (const id of state.open) {
     const item = all.find(entry => entry.id === id)!;
     const tab = h('div', { className: 'dlg-tab', role: 'tab' },
-      button(item.label, () => { state.current = id; state.node = undefined; host.refresh(); }, `Onglet « ${item.label} »`, { dlgTab: id }),
+      button(item.label, () => { state.current = id; state.node = undefined; follow(id); }, `Onglet « ${item.label} »`, { dlgTab: id }),
       button('×', () => {
         state.open = state.open.filter(other => other !== id);
         if (state.current === id) { state.current = state.open[0]; state.node = undefined; }
@@ -272,7 +274,7 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
     tabs.append(tab);
   }
   // A new dialogue opens as one more tab: its button ends the row of tabs, as in Meshs.
-  tabs.append(h('span', { className: 'term-spring' }), h('div', { className: 'dlg-tool-group dlg-new' }, who, model, add));
+  tabs.append(h('span', { className: 'term-spring' }), h('div', { className: 'dlg-tool-group dlg-new' }, models, add));
   panel.append(tabs, toolbar);
   if (!dialogue) {
     panel.append(h('p', { className: 'term-hint', textContent: all.length ? 'Ouvrez un dialogue à gauche.' : 'Aucun dialogue : « ＋ Dialogue » en haut en crée un.' }));
@@ -284,6 +286,11 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
   const box = h('div', { className: 'term-graph-box dlg-graph-box' });
   box.append(...drawGraph(dialogue, state, host, commitDialogue));
   panel.append(box);
+  // ZUX-1: the node just chosen (or made) takes the keyboard at once.
+  if (focusChosen) {
+    focusChosen = false;
+    if (state.node) box.querySelector<SVGGElement>(`[data-dlg-node="${CSS.escape(state.node)}"]`)?.focus({ preventScroll: true });
+  }
 
   // Right: the chosen node, or the dialogue.
   const node = dialogue.nodes.find(item => item.id === state.node);
@@ -299,6 +306,8 @@ function drawGraph(dialogue: Dialogue, state: DialogueEditorState, host: Dialogu
   views.set(dialogue.id, view);
   const root = svg('svg', { class: 'term-graph dlg-graph', role: 'application', tabindex: 0, 'aria-label': 'Graphe du dialogue : glisser un nœud pour le déplacer, glisser une sortie sur un nœud pour les relier, double clic sur le fond pour ajouter un message, molette pour zoomer, glisser le fond pour se déplacer' });
   root.dataset.dlgGraph = dialogue.id;
+  // The page gives the keyboard back to the graph after a redraw (same key).
+  root.dataset.termKey = 'dlg-graph';
   const defs = svg('defs');
   const marker = svg('marker', { id: 'dlg-arrow', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' });
   marker.append(svg('path', { d: 'M0 0 L10 5 L0 10 z', fill: '#7fb8a0' }));
@@ -454,10 +463,7 @@ function drawGraph(dialogue: Dialogue, state: DialogueEditorState, host: Dialogu
   // ZUX-1 (docs/126): the first time a dialogue shows, it opens readable — the whole graph if it
   // fits at that zoom, else from its start, the rest a drag away; « Tout voir » shrinks it to fit.
   const whole = fitAll.delete(dialogue.id);
-  if (focusChosen && state.node) {
-    focusChosen = false;
-    requestAnimationFrame(() => root.querySelector<SVGGElement>(`[data-dlg-node="${CSS.escape(state.node ?? '')}"]`)?.focus({ preventScroll: true }));
-  }
+
   if (fresh) requestAnimationFrame(() => fitView(whole));
   function fitView(all: boolean) {
     const width = root.clientWidth;
@@ -535,6 +541,13 @@ function drawGraph(dialogue: Dialogue, state: DialogueEditorState, host: Dialogu
     }
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === 'Escape' && state.node) { event.preventDefault(); state.node = undefined; host.refresh(); return; }
+    if ((event.key === 'Delete' || event.key === 'Backspace') && state.node && byId.get(state.node)?.kind !== 'start') {
+      event.preventDefault();
+      const gone = state.node;
+      state.node = undefined;
+      commit(removeNode(dialogue, gone), dialogue.id, `Nœud « ${gone} » retiré.`);
+      return;
+    }
     if (event.key === 'f' || event.key === 'F') fitView(true);
     else if (event.key === '+' || event.key === '=') zoomAt(1.2);
     else if (event.key === '-') zoomAt(1 / 1.2);
@@ -714,4 +727,42 @@ function renderDialogueSettings(room: Room, dialogue: Dialogue, state: DialogueE
       if (host.commit(withoutDialogue(current, dialogue.id))) host.report(`Dialogue « ${dialogue.label} » supprimé${starters.length ? ' (et son action dans Orchestrer)' : ''}. Annuler le remet.`);
     }, 'Supprimer ce dialogue (Annuler le remet)', { dlgDelete: '' }));
   settings.append(box);
+}
+
+/**
+ * ZUX-2 (docs/126): « Modèles » — the conversations ready to take, as cards, for the AI chosen
+ * above. One click makes the dialogue in her voice and opens it in the graph.
+ */
+export function renderDialogueModels(host: DialogueEditorHost, state: DialogueEditorState, panel: HTMLElement) {
+  const who = host.who?.() ?? 'zia';
+  const cards = h('div', { className: 'dlg-models' });
+  cards.dataset.dlgModels = who;
+  for (const template of DIALOGUE_TEMPLATES) {
+    const make = button(`Créer pour ${aiCast[who].name}`, () => {
+      const current = host.room();
+      if (!current) return;
+      if ((current.dialogues ?? []).length >= DIALOGUE_LIMITS.dialogues) { host.report(`Au plus ${DIALOGUE_LIMITS.dialogues} dialogues par niveau.`); return; }
+      const made = dialogueFromTemplate(current, template.id, who);
+      const next = made && withDialogue(current, made);
+      if (!made || !next) { host.report('Ce modèle ne tient pas dans ce niveau.'); return; }
+      state.open = [...state.open.filter(id => id !== made.id), made.id];
+      state.current = made.id;
+      state.node = undefined;
+      if (host.commit(next)) host.report(`« ${template.label} » pour ${aiCast[who].name} : ${template.summary} Orchestrer le lance (« Lancer le dialogue »).`);
+      host.showDialogues?.();
+    }, `${template.summary} (dans la voix de ${aiCast[who].name})`, { dlgModelMake: template.id });
+    const nodes = template.nodes.filter(node => node.kind !== 'start' && node.kind !== 'end');
+    const strip = h('div', { className: 'dlg-model-strip' }, ...nodes.map(node => {
+      const chip = h('span', { className: 'dlg-model-chip', textContent: KIND_ICONS[node.kind], title: DIALOGUE_NODE_WORDS[node.kind] });
+      chip.style.background = NODE_FAMILIES[nodeFamily(node)].colour;
+      return chip;
+    }));
+    const card = h('article', { className: 'dlg-model' }, h('h4', { textContent: template.label }), strip, h('p', { className: 'term-hint', textContent: template.summary }), make);
+    card.dataset.dlgModel = template.id;
+    cards.append(card);
+  }
+  panel.append(
+    h('h3', { textContent: `Modèles de dialogue pour ${aiCast[who].name}` }),
+    h('p', { className: 'term-hint', textContent: 'Une conversation toute faite, en nœuds, dans la voix de l’IA choisie en haut à gauche. Elle s’ouvre dans le graphe : changez ses phrases, ajoutez des branches.' }),
+    cards);
 }

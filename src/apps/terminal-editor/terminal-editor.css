@@ -467,3 +467,14 @@
 .dlg-zoom { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 2px; padding: 2px; border: 1px solid #263844; border-radius: 6px; background: #0c151bdd; }
 .dlg-zoom button { min-width: 26px; height: 24px; padding: 0 6px; font-size: 12px; }
 .dlg-zoom .dlg-zoom-value { min-width: 52px; font-variant-numeric: tabular-nums; }
+/* ZUX-2 (docs/126): the chosen AI's dialogues on the left, the models as cards. */
+.dlg-list-head { display: flex; align-items: center; gap: 6px; margin: 4px 0 2px; padding-left: 6px; border-left: 3px solid var(--cast-ink, var(--accent)); font-size: 12px; }
+.dlg-list-head .dlg-list-all { margin-left: auto; padding: 1px 6px; font-size: 11px; }
+.dlg-new .dlg-tool-main { border-color: var(--cast-ink, var(--accent)); }
+.dlg-models { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.dlg-model { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid #263844; border-radius: 6px; background: #0c151b; }
+.dlg-model h4 { margin: 0; font-size: 13px; }
+.dlg-model p { margin: 0; flex: 1; }
+.dlg-model-strip { display: flex; flex-wrap: wrap; gap: 3px; }
+.dlg-model-chip { display: inline-grid; place-items: center; width: 22px; height: 18px; border-radius: 3px; font-size: 11px; color: #0b141a; }
+.zia-old-models > summary { cursor: pointer; color: #9fb6c0; margin: 6px 0; }

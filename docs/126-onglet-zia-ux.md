@@ -36,3 +36,15 @@ haut à gauche, l'aperçu joueur dans l'inspecteur, plus rien du vieux terminal.
 
 Données : aucune nouvelle. `duplicateNode` et `tidyDialogue` (src/content/dialogue-edit.ts) ne
 produisent que des dialogues valides du schéma existant.
+
+## ZUX-2 — Le volet gauche suit l'IA choisie
+
+- La liste de gauche ne montre que les dialogues de l'IA choisie en haut (« Dialogues de Roux (2) ») ;
+  « Toutes les IA (N) » les montre tous. Ouvrir un dialogue, ou cliquer son onglet, choisit son IA en
+  haut : sa voix, ses écrans et sa liste suivent.
+- Plus de sélecteurs « ZIA / vide » : « ＋ Dialogue de <IA> » (bordure à sa couleur) crée un dialogue
+  vide pour l'IA choisie ; « Modèles… » ouvre la section **Modèles**.
+- Section « Modèles » (ex « Modèles en un clic ») : les conversations toutes faites en cartes (nom,
+  suite de nœuds en pastilles colorées, résumé, « Créer pour <IA> ») ; un clic crée le dialogue dans
+  la voix de l'IA choisie et l'ouvre dans le graphe. Les anciens modèles d'échanges restent dessous,
+  repliés, tant que des niveaux ont des échanges (choix DG-4).

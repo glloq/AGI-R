@@ -43,3 +43,35 @@ test('ZUX-1 : graphe lisible à 1366 px, zoom, double clic, copie et retrait au 
   await page.locator('[data-dlg-tool-tidy]').click();
   await expect(page.locator('[data-dlg-tool-tidy]')).toBeDisabled();
 });
+
+test('ZUX-2 : la liste suit l’IA choisie, ouvrir un dialogue la choisit, les modèles en cartes', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const { readFileSync } = await import('node:fs');
+  const fixture = JSON.parse(readFileSync('tests/e2e/fixtures/veilleuse.json', 'utf8'));
+  const dialogue = (id: string, who?: string) => ({ id, label: id, ...(who ? { who } : {}), nodes: [
+    { kind: 'start', id: 'depart', next: 'fin' }, { kind: 'end', id: 'fin' }] });
+  await openTestRoom(page, { ...fixture, title: 'Liste par IA', dialogues: [dialogue('a-zia'), dialogue('b-roux', 'roux'), dialogue('c-roux', 'roux')] }, { atelier: 'terminaux' });
+  await page.locator('[data-term-tab="ia-dialogues"]').click();
+  const list = page.locator('[data-dlg-list]');
+  // The first dialogue opens; ZIA is chosen: her one dialogue only.
+  await expect(list).toHaveAttribute('data-dlg-list', 'zia');
+  await expect(list.locator('[data-dlg-open]')).toHaveCount(1);
+  await page.locator('[data-cast-who="roux"]').click();
+  await expect(list.locator('[data-dlg-open]')).toHaveCount(2);
+  await expect(page.locator('[data-dlg-add]')).toContainText('Roux');
+  // Every AI at once, then opening ZIA's dialogue chooses ZIA again.
+  await page.locator('[data-dlg-list-all]').click();
+  await expect(list.locator('[data-dlg-open]')).toHaveCount(3);
+  await list.locator('[data-dlg-open="a-zia"]').click();
+  await expect(page.locator('[data-cast-who="zia"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('[data-dlg-list-all]').click();
+  await expect(list.locator('[data-dlg-open]')).toHaveCount(1);
+  // A model for Gris: a card, one click, the dialogue opens in the graph in her name.
+  await page.locator('[data-cast-who="gris"]').click();
+  await page.locator('[data-dlg-open-models]').click();
+  await expect(page.locator('[data-dlg-model]')).not.toHaveCount(0);
+  await page.locator('[data-dlg-model-make="indice"]').click();
+  const graph = page.locator('[data-dlg-graph]');
+  await expect(graph.locator('[data-dlg-node="indice"]')).toHaveAttribute('data-dlg-who', 'gris');
+  await expect(list).toHaveAttribute('data-dlg-list', 'gris');
+});

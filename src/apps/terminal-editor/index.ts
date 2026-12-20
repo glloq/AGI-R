@@ -1,6 +1,7 @@
 import { mountCastBar } from './cast-bar';
 import './terminal-editor.css';
 import type { Room } from '../../content/room';
+import type { AiCastId } from '../../content/ai-cast';
 import type { mountSandboxEditor } from '../sandbox-editor';
 import type { startSession } from '../session';
 import { button, h } from './dom';
@@ -9,7 +10,7 @@ import { renderReplies } from './replies';
 import { renderExchange, renderExchangeList, renderTemplates } from './exchanges';
 import { renderKeywords } from './keywords';
 import { renderMoods } from './moods';
-import { renderDialogueEditor, type DialogueEditorState } from './dialogue-editor';
+import { renderDialogueEditor, renderDialogueModels, type DialogueEditorState } from './dialogue-editor';
 import { threeColumns } from '../panel-columns';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
@@ -30,7 +31,7 @@ const ziaSections: readonly Section[] = [
   { id: 'exchanges', label: 'Échanges', hint: 'Ce que ZIA dit et quand : phrases, questions et réponses du joueur, en conversation' },
   { id: 'keywords', label: 'Quand le joueur écrit', hint: 'Ce que ZIA répond aux mots que le joueur lui écrit sur le téléphone' },
   { id: 'moods', label: 'Humeurs et affection', hint: 'Ses humeurs, son visage, son ton ; son affection pour R-01 et ce qui la change' },
-  { id: 'templates', label: 'Modèles en un clic', hint: 'Des échanges complets à placer : bonjour, question oui/non, indices, taquinerie, bravo, coupure réseau, photo, direction, bouderie' },
+  { id: 'templates', label: 'Modèles', hint: 'Des conversations toutes faites, en nœuds, pour l’IA choisie : bonjour, oui / non, indice, photo, direction, bouderie, réponse écrite' },
   { id: 'replies', label: 'Répliques types', hint: 'Oui, non, énervée, boude, direction, BIG Z… et les vôtres : des phrases de même sens, réutilisables' },
 ];
 
@@ -88,7 +89,7 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     report: text => report(text),
   });
   // Lot IA-2 (docs/96): who is who; greg 2026-12-18: condensed at the top of the left column.
-  const castBar = mountCastBar({ room: () => room(), commit: candidate => commitRoom(candidate), report: text => report(text), chosen: () => { if (tab === 'ia-dialogues') render(); } });
+  const castBar = mountCastBar({ room: () => room(), commit: candidate => commitRoom(candidate), report: text => report(text), chosen: () => { if (tab === 'ia-dialogues' || tab === 'templates') render(); } });
   const columns = h('div', { className: 'term-columns' });
   // The Lab's three parts, the same controls as Construire and Animer (q. 800): widths and folds remembered.
   threeColumns(columns,
@@ -126,11 +127,20 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     panel.dataset.termView = tab;
     const exchanges = { room: () => room(), commit: (candidate: Room) => commitRoom(candidate), report: (text: string) => report(text), chosen: () => exchange, choose: (id: string | undefined) => { exchange = id; render(); },
       openDialogue: (id: string) => { openDialogue(id); render(); } };
-    if (tab === 'ia-dialogues') renderDialogueEditor({ room: () => room(), commit: candidate => commitRoom(candidate), report: text => report(text), refresh: () => render(), who: () => castBar.chosen(), choose: who => { castBar.choose(who); render(); } }, dialogueState, library, panel, settings);
+    const dialogueHost = { room: () => room(), commit: (candidate: Room) => commitRoom(candidate), report: (text: string) => report(text), refresh: () => render(), who: () => castBar.chosen(), choose: (who: AiCastId) => { castBar.choose(who); render(); },
+      showModels: () => { tab = 'templates'; render(); }, showDialogues: () => { tab = 'ia-dialogues'; render(); } };
+    if (tab === 'ia-dialogues') renderDialogueEditor(dialogueHost, dialogueState, library, panel, settings);
     else if (tab === 'exchanges') { renderExchangeList(exchanges, library); renderExchange(exchanges, panel, settings); }
     else if (tab === 'moods') renderMoods({ ...exchanges, open: id => { exchange = id; tab = 'exchanges'; render(); } }, panel, settings);
     else if (tab === 'keywords') renderKeywords(exchanges, panel, settings);
-    else if (tab === 'templates') renderTemplates(exchanges, panel, id => { exchange = id; tab = 'exchanges'; render(); });
+    else if (tab === 'templates') {
+      // ZUX-2 (docs/126): the dialogue models first; the old exchange models stay under, folded.
+      renderDialogueModels(dialogueHost, dialogueState, panel);
+      const old = h('details', { className: 'zia-old-models' }, h('summary', { textContent: 'Modèles d’échanges (ancien format, sans nœuds)' }));
+      old.dataset.ziaOldModels = '';
+      renderTemplates(exchanges, old, id => { exchange = id; tab = 'exchanges'; render(); });
+      panel.append(old);
+    }
     else renderReplies({ room: () => room(), commit: candidate => commitRoom(candidate), report: text => report(text), chosen: () => reply, choose: id => { reply = id; render(); } }, panel, settings);
   }
 
