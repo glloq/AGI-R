@@ -93,8 +93,7 @@ export function nodeVoices(room: LinkRoom, node: Pick<LogicGraphNode, 'system' |
   if (open?.at === 'reaction' && node.line?.system === 'reaction') {
     const reaction = room.reactions?.find(item => item.id === open.id);
     if (reaction) {
-      const when = reaction.when as { readonly on?: string; readonly who?: AiCastId };
-      if (when.on === 'mood-becomes') found.add(when.who ?? 'zia');
+      for (const when of reaction.when) if (when.on === 'mood-becomes') found.add(when.who ?? 'zia');
       walk(reaction.do, step => {
         if (step.do === 'zia') found.add(step.who ?? 'zia');
         else if (step.do === 'dialogue') for (const who of dialogueVoices(room, step.dialogue)) found.add(who);
@@ -102,6 +101,9 @@ export function nodeVoices(room: LinkRoom, node: Pick<LogicGraphNode, 'system' |
     }
   }
   if (open?.at === 'dialogue') for (const who of dialogueVoices(room, open.id)) found.add(who);
+  // ORCH-11: « Humeur de Roux », an instant of the graph.
+  const mood = (node as { readonly id?: string }).id?.match(/^event:mood:(.+)$/)?.[1];
+  if (mood && (aiCastIds as readonly string[]).includes(mood)) found.add(mood as AiCastId);
   return aiCastIds.filter(id => found.has(id));
 }
 

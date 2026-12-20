@@ -16,6 +16,7 @@ const LANE_GAP = 18;
  */
 export const LOGIC_COLUMNS = ['Quand… (ce qui déclenche)', 'Logique', 'Signaux et dialogues', 'Agit sur'] as const;
 export function logicColumn(node: Pick<LogicGraphNode, 'id' | 'system'>, graph: LogicGraph): number {
+  if (node.system === 'event') return 0;
   if (node.system === 'object') return graph.edges.some(edge => edge.to === node.id) ? 3 : 0;
   if (node.system === 'memory' || node.system === 'message' || node.system === 'dialogue') return 2;
   return 1;

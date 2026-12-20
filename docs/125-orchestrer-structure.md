@@ -30,6 +30,7 @@ Il veut garder une cohérence globale : voir vite la logique de tout le niveau, 
 | ORCH-8 | Barre de l'objet choisi en fil d'Ariane : « pièce › objet » ; la pièce est un bouton qui ne montre qu'elle. « Voir tout le niveau » enlève aussi le filtre de pièce. |
 | ORCH-9 | Un nœud de logique cliqué (réaction, message, mémoire, dialogue) éclaire sa chaîne comme un objet : on suit un message du dialogue qui l'envoie à la réaction qui l'attend. Barre « En clair : … · Voir tout le niveau » (`data-mixed-lit`) ; Échap rend tout. |
 | ORCH-10 | ↗ Animer aussi pour une réaction qui joue ou attend une animation (`play`, `wait-clip`) ou qui commande le contrôleur d'une animation : la sortie de boîte de Complexe le montre. |
+| ORCH-11 | Les déclencheurs sans objet (début du niveau, « toutes les N s », chocs/chutes, humeur d'une IA, objectifs atteints) ont leur carte dans « Quand… », reliée à la réaction qu'ils lancent ; un clic éclaire cette chaîne (`data-graph-event`). |
 
 ## Renvois ↗
 

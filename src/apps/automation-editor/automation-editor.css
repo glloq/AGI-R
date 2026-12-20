@@ -847,3 +847,4 @@
 .sheet-bar [data-auto-focus] { margin-left: auto; }
 .sheet-bar [data-auto-focus][aria-pressed="true"] { background: #24554d; border-color: #58cbb6; color: white; }
 .mixed-context .mixed-crumb { padding: 0 6px; font-size: .78rem; background: none; border: 1px solid #3a5568; color: #cfe; }
+.mixed-lines [data-graph-event] { --accent: #f0b45a; border-style: solid solid solid double; }

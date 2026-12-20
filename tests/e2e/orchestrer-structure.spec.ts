@@ -65,6 +65,14 @@ test('Orchestrer · en-tête allégé, bandes par pièce, sélection qui reste n
   await graph.locator('[data-mixed-line^="message:"][data-chosen]').press('Escape');
   await expect(graph.locator('.logic-node[data-dim]')).toHaveCount(0);
   await expect(page.locator('[data-mixed-lit]')).toBeHidden();
+  // ORCH-11 : les déclencheurs sans objet (début du niveau…) ont leur carte dans « Quand… », reliée à la réaction.
+  const start = graph.locator('[data-graph-event="event:level-starts"]');
+  await expect(start).toBeVisible();
+  await start.click();
+  await expect(page.locator('[data-mixed-lit]')).toBeVisible();
+  await expect.poll(() => graph.locator('.logic-node[data-dim]').count()).toBeGreaterThan(3);
+  await page.locator('[data-mixed-unlit]').click();
+  await expect(graph.locator('.logic-node[data-dim]')).toHaveCount(0);
   // Renvoi ↗ ZIA d'une réaction qui lance un dialogue : l'onglet ZIA s'ouvre.
   const chip = graph.locator('[data-mixed-line^="reaction:"] [data-graph-jump="zia"]').first();
   await chip.scrollIntoViewIfNeeded();
