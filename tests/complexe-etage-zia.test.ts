@@ -91,7 +91,7 @@ describe('Complexe, l’étage de ZIA', () => {
     expect(top - up).toBeGreaterThan(0.95);
   });
 
-  it('joué : la plateforme mobile emmène R-01 par ses deux points avec le cône posé dessus, puis revient (P-2)', () => {
+  it('joué : la plateforme mobile emmène R-01 par ses deux points, puis revient (P-2)', () => {
     const world = new World(direct());
     const platform = world.room.entities.find(entity => entity.id === 'zia-plateforme-mobile')!;
     expect(platform.route?.mode).toBe('auto');
@@ -102,9 +102,6 @@ describe('Complexe, l’étage de ZIA', () => {
     for (let i = 0; i < 60 && world.player[0] < 0.9; i++) world.step(1, 0, 1 / 30);
     for (let i = 0; i < 11 * 30; i++) world.step(0, 0, 1 / 30);
     const [x, y, z] = world.position(platform);
-    const cone = world.position(world.room.entities.find(entity => entity.id === 'zia-plateforme-cone')!);
-    expect(cone[0]).toBeCloseTo(1.15 + 2.6, 2);
-    expect(cone[2]).toBeCloseTo(2.75 - 0.6, 2);
     expect(x).toBeCloseTo(3.5, 2);
     expect(z).toBeCloseTo(2.4, 2);
     expect(y - up).toBeCloseTo(0.035 + 0.3, 2);

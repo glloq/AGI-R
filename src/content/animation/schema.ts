@@ -91,6 +91,11 @@ const robotShapes = [
   { do: z.literal('react'), mood: z.enum(animationMoods) },
   /** An author's gesture of the room (`animations.gestures`, docs/36 § 12): presentation only, it never holds the clip. */
   { do: z.literal('gesture'), gesture: id },
+  /**
+   * A trainee's straitjacket (lot ROBOT-3) taken off (`on: false`) or put back (lot SORTIE-1, greg's
+   * note 44): the gripper follows. Instant, it never holds the clip.
+   */
+  { do: z.literal('straitjacket'), on: z.boolean() },
 ] as const;
 const robotAction = z.discriminatedUnion('do', robotShapes.map(shape => z.strictObject({ t: time, ...shape })) as unknown as [z.ZodMiniObject, ...z.ZodMiniObject[]]) as unknown as z.ZodMiniType<RobotActionAt>;
 /** The same actions without a time: one action of R-01 in a reaction (docs/46 § 6.8). */

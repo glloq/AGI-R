@@ -51,8 +51,11 @@ export class RobotCapabilities {
   private readonly shown = new Map<CapabilityId, CapabilityHudState>();
   private readonly initial: CapabilityStates;
   private changes = 0;
+  /** The level's sources, which a straitjacket taken off can change (lot SORTIE-1, `setSources`). */
+  private sources: CapabilitySources | undefined;
 
   constructor(private readonly setup: CapabilitySetup) {
+    this.sources = setup.sources;
     for (const id of capabilityIds) {
       // Only what the level offers is in the bar; a module installed earlier in the visit too.
       if (capabilityKnownAtStart(id, setup.sources, setup.campaign, setup.start, setup.acquired)) this.known.add(id);
@@ -73,14 +76,14 @@ export class RobotCapabilities {
 
   status(id: CapabilityId): CapabilityStatus {
     return capabilityStatus(id, {
-      room: this.setup.sources, campaign: this.setup.campaign, acquired: this.setup.acquired, faulty: this.faulty, suspended: this.suspended,
+      room: this.sources, campaign: this.setup.campaign, acquired: this.setup.acquired, faulty: this.faulty, suspended: this.suspended,
     });
   }
 
   /** Left at the engine default by the level and the campaign: usable, but out of the bar. */
   isDefault(id: CapabilityId) {
-    const { sources, campaign, start } = this.setup;
-    return (sources?.[id] ?? campaign?.[id]) === undefined && !start?.[id]?.faulty;
+    const { campaign, start } = this.setup;
+    return (this.sources?.[id] ?? campaign?.[id]) === undefined && !start?.[id]?.faulty;
   }
 
   isKnown(id: CapabilityId) {
@@ -127,6 +130,23 @@ export class RobotCapabilities {
     if (this.signature(id) === before) return false;
     this.changes++;
     this.announce(id);
+    return true;
+  }
+
+  /**
+   * The level's sources change while playing (lot SORTIE-1: a trainee's straitjacket taken off
+   * gives its gripper back). A capability the new sources offer becomes known, as it would have
+   * been at the start; the HUD hears of every difference. True when something changed.
+   */
+  setSources(next: CapabilitySources | undefined): boolean {
+    const before = capabilityIds.map(id => this.hudState(id) + this.status(id)).join();
+    this.sources = next;
+    for (const id of capabilityIds) {
+      if (capabilityKnownAtStart(id, next, this.setup.campaign, this.setup.start, this.setup.acquired)) this.known.add(id);
+    }
+    if (capabilityIds.map(id => this.hudState(id) + this.status(id)).join() === before) return false;
+    this.changes++;
+    for (const id of capabilityIds) this.announce(id);
     return true;
   }
 

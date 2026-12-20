@@ -107,6 +107,8 @@ export const worldSnapshotSchema = z.strictObject({
   capabilities: z.optional(z.array(z.enum(capabilityIds)).check(z.maxLength(capabilityIds.length))),
   /** Capabilities known, faulty or switched off by reactions (ADR 0087); absent: the level's start states. */
   capabilityStates: z.optional(capabilityStatesSchema),
+  /** The trainee's straitjacket, when an action of R-01 changed it (lot SORTIE-1); absent: as the level starts. */
+  straitjacket: z.optional(z.boolean()),
   /** Robot projector and its photo slots (logical contents); absent in older snapshots: off, empty. */
   projector: z.optional(projectorSchema),
   /**

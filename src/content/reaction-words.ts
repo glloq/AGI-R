@@ -297,6 +297,7 @@ export function robotText(room: ReactionRoom, action: RobotCommand): string {
     case 'lamp': return `R-01 ${action.on ? 'allume' : 'éteint'} sa lampe`;
     case 'interact': return `R-01 actionne ${entityName(room, action.entity)}`;
     case 'grip': return 'R-01 saisit ou pose';
+    case 'straitjacket': return action.on ? 'R-01 remet sa camisole (pince refusée)' : 'La camisole de R-01 est retirée (bras et pince rendus)';
     case 'react': return `R-01 réagit (${robotMoodWords[action.mood]})`;
     case 'gesture': return `R-01 fait le geste « ${room.animations?.gestures?.find(gesture => gesture.id === action.gesture)?.label ?? action.gesture} »`;
   }

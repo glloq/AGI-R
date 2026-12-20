@@ -30,7 +30,8 @@ describe('Complexe, carte légère (CX-1)', () => {
       expect(room.entities.some(entity => entity.id === `plan-zone-${door}`)).toBe(false);
     }
     // Far under the former map (275 objects): a light map for an old PC.
-    expect(room.entities.length).toBeLessThanOrEqual(130);
+    // SORTIE-1 : zone d'appel, AGV et drone de la sortie de boîte (le cône de l'étage est retiré).
+    expect(room.entities.length).toBeLessThanOrEqual(135);
     // Several objects of one model (atelier Meshs: « Cet objet seul » or « Tous »).
     expect(room.entities.filter(entity => entity.model === room.entities.find(item => item.id === 'accueil-chaise-1')!.model)).toHaveLength(4);
     // Cables, pipes, floor lines and painted traces; the yellow floor pipe is solid.
@@ -38,8 +39,9 @@ describe('Complexe, carte légère (CX-1)', () => {
     for (const profile of ['floor-line', 'cable', 'pipe', 'barrier']) expect(profiles).toContain(profile);
     expect(room.routes!.find(route => route.id === 'tuyau-sol')!.bodies?.length).toBeGreaterThan(0);
     for (const look of ['tray', 'protector']) expect(room.routes!.some(route => route.profile === 'cable' && route.look === look)).toBe(true);
-    // « Animer »: the alarm lamp of the red room.
-    expect(room.animations?.clips).toHaveLength(1);
+    // « Animer »: the alarm lamp of the red room, and the unboxing cinematic (SORTIE-1).
+    expect(room.animations?.clips.map(clip => clip.id)).toContain('sortie-de-boite');
+    expect(room.animations?.clips).toHaveLength(2);
     // Posters and plates all in the shared atlas, drawn in one batch.
     const fixed = fixedPosters(room);
     for (const entity of room.entities.filter(item => /^(affiche|plaque-porte)-/.test(item.id))) expect(fixed.has(entity.id), entity.id).toBe(true);

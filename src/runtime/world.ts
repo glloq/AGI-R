@@ -331,6 +331,8 @@ export class World {
   /** Landing call buttons (lot ESC-4): button id → lift, stop, and its last signal (undefined: not read yet). */
   private readonly liftCalls = new Map<string, { lift: string; stop: number; last?: boolean }>();
   private readonly gripper = new Gripper();
+  /** The trainee's straitjacket is worn (lots ROBOT-3, SORTIE-1): the gripper is refused. */
+  private jacket: boolean;
   private readonly traction = new TrackedDrive();
   /** Neck height, head lamp and optional battery of R-01. */
   readonly body: RobotBody;
@@ -560,8 +562,9 @@ export class World {
     }
     this.globals = options.globals ?? new Map();
     this.acquired = options.acquired ?? new Set();
+    this.jacket = this.room.settings?.trainee === true;
     this.capabilities = new RobotCapabilities({
-      sources: this.room.settings?.trainee ? { ...this.room.settings.capabilities, gripper: 'off' } : this.room.settings?.capabilities, start: this.room.settings?.capabilityStates, campaign: options.campaign, acquired: this.acquired,
+      sources: this.jacketSources(), start: this.room.settings?.capabilityStates, campaign: options.campaign, acquired: this.acquired,
     });
     this.player = [...this.room.spawn];
     this.body = new RobotBody(this.room.battery);
@@ -1139,6 +1142,7 @@ export class World {
       ...(this.slides.entities.length ? { photoProjectors: this.slides.state } : {}),
       ...(this.acquired.size ? { capabilities: [...this.acquired].sort() } : {}),
       ...(this.capabilities.snapshot ? { capabilityStates: this.capabilities.snapshot } : {}),
+      ...(this.jacket !== (this.room.settings?.trainee === true) ? { straitjacket: this.jacket } : {}),
       ...(this.objectiveCheck ? { objectives: [...this.objectiveCheck.proven] } : {}),
       projector: this.projector.state,
       ...(this.animation && !this.animation.idle ? { animations: this.animation.snapshot() } : {}),
@@ -1309,6 +1313,8 @@ export class World {
     // (the set is shared with the other rooms of the visit), and a lamp saved on where it is not
     // available is off.
     for (const id of state.capabilities ?? []) this.acquired.add(id);
+    this.jacket = state.straitjacket ?? this.room.settings?.trainee === true;
+    this.capabilities.setSources(this.jacketSources());
     this.capabilities.restore(state.capabilityStates);
     this.enforceCapabilities();
     this.syncActivity();
@@ -1340,6 +1346,35 @@ export class World {
     this.capabilities.setActive('lamp', this.body.lamp);
     this.capabilities.setActive('projector', this.projector.on);
     this.capabilities.setActive('gripper', this.gripper.held !== undefined);
+  }
+
+  /**
+   * The level's capability sources as the straitjacket leaves them: worn (a trainee, lot ROBOT-3),
+   * the gripper is refused whatever the level says; taken off, the level's own sources again.
+   */
+  private jacketSources() {
+    const sources = this.room.settings?.capabilities;
+    return this.jacket ? { ...sources, gripper: 'off' as const } : sources;
+  }
+
+  /**
+   * A trainee's straitjacket over R-01's arms (lot ROBOT-3) is worn now. A level starts with it as
+   * its settings say (`trainee`); an action of R-01 takes it off or puts it back (lot SORTIE-1,
+   * greg's note 44: the cinematic where other robots free its arms), in a clip of « Animer » or a
+   * reaction of « Orchestrer ».
+   */
+  get straitjacket() {
+    return this.jacket;
+  }
+
+  /** Takes the straitjacket off or puts it back; its gripper follows at once. True when it changed. */
+  private wearJacket(on: boolean) {
+    if (this.jacket === on) return false;
+    this.jacket = on;
+    this.capabilities.setSources(this.jacketSources());
+    // An object held stays held (putting it down needs no gripper), as with any capability taken away.
+    this.changes++;
+    return true;
   }
 
   /** A capability changed by a reaction (ADR 0087); its consequences follow at once. */
@@ -2452,6 +2487,7 @@ export class World {
           case 'lamp': return this.body.lamp === action.on || this.perform({ type: 'lamp' }) === true;
           case 'interact': return this.interact(action.entity);
           case 'grip': { const result = this.toggleGrip(); return result === 'picked' || result === 'placed'; }
+          case 'straitjacket': this.wearJacket(action.on); return true;
           default: return false;
         }
       },

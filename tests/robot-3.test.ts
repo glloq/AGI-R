@@ -4,7 +4,7 @@ import { Box3, Vector3, type Mesh } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { consoleRoom } from './fixtures/scenes/console-lab';
 import { roomSchema } from '../src/content/room-migrations';
-import { BETA_ROBOT_FILE, BETA_VEST_FILE, BetaRobot } from '../src/rendering/robot-beta';
+import { BETA_ROBOT_FILE, BETA_VEST_FILE, BetaRobot, DOFF_MS } from '../src/rendering/robot-beta';
 import { World } from '../src/runtime/world';
 
 async function robot() {
@@ -60,9 +60,16 @@ describe('ROBOT-3 : R-01 stagiaire', () => {
     vest.geometry.computeBoundingBox();
     const jacket = vest.geometry.boundingBox!.clone().expandByScalar(0.03);
     expect(jacket.containsBox(arms)).toBe(true);
+    // Retirée : les bras reviennent tout de suite, la camisole s'envole DOFF_MS puis disparaît.
+    r01.trainee(false);
+    expect(hull.geometry.drawRange.count).toBe(Infinity);
+    expect(r01.vestFlying).toBe(true);
+    const start = performance.now();
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(start + DOFF_MS + 10);
     r01.trainee(false);
     expect(vest.visible).toBe(false);
-    expect(hull.geometry.drawRange.count).toBe(Infinity);
+    expect(r01.vestFlying).toBe(false);
+    clock.mockRestore();
     r01.dispose();
   });
 });

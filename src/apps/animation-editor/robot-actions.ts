@@ -22,6 +22,7 @@ export const ROBOT_HINTS: Record<RobotAction['do'], string> = {
   grip: 'La pince saisit ce qui est devant elle, ou pose ce qu’elle tient.',
   react: 'Une réaction visible : oui, non, surprise, victoire…',
   gesture: 'Un geste composé dans le volet « Robot » › Gestes (tête, cou, coque, chenilles). Visuel seulement : l’animation n’attend pas sa fin.',
+  straitjacket: 'Retire la camisole d’un R-01 stagiaire (ses bras et sa pince reviennent) ou la remet. Le moment où d’autres robots la lui ôtent.',
 };
 export const MOODS: Record<typeof animationMoods[number], string> = {
   yes: 'Oui', no: 'Non', answer: 'Réponse', wrong: 'Erreur', surprise: 'Surprise', victory: 'Victoire',
@@ -46,6 +47,7 @@ export function defaultAction(bench: Workbench, kind: RobotAction['do'], t: numb
     case 'grip': return { t, do: 'grip' };
     case 'react': return { t, do: 'react', mood: 'yes' };
     case 'gesture': { const first = bench.animations().gestures?.[0]; return first ? { t, do: 'gesture', gesture: first.id } : 'Composez d’abord un geste : volet « Robot » › Gestes › Nouveau geste.'; }
+    case 'straitjacket': return { t, do: 'straitjacket', on: false };
   }
 }
 
@@ -65,6 +67,7 @@ export function actionSummary(bench: Workbench, action: RobotAction): string {
     case 'grip': return 'saisit ou pose';
     case 'react': return MOODS[action.mood];
     case 'gesture': return `« ${bench.animations().gestures?.find(gesture => gesture.id === action.gesture)?.label ?? `${action.gesture} (absent)`} »`;
+    case 'straitjacket': return action.on ? 'remise' : 'retirée';
   }
 }
 
@@ -117,6 +120,10 @@ export function actionFields(bench: Workbench, box: HTMLElement, track: RobotTra
       box.append(selectField(`${prefix}.gesture`, 'Geste', action.gesture, items, gesture => set({ ...action, gesture }), known ? '' : 'Ce geste n’existe plus : l’action ne fait rien.', locked));
       break;
     }
+    case 'straitjacket':
+      box.append(selectField(`${prefix}.on`, 'Camisole', action.on ? 'on' : 'off', [['off', 'Retirée (bras libres)'], ['on', 'Remise']], value => set({ ...action, on: value === 'on' }),
+        'Sans effet sur un R-01 qui n’est pas stagiaire (Réglages du robot).', locked));
+      break;
     case 'grip': break;
   }
 }

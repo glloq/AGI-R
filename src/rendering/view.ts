@@ -408,6 +408,10 @@ export class View {
   private lastCameraTime: number | undefined;
   /** True while the orbit camera is still easing towards its placement (frames continue). */
   settling = false;
+  /** A presentation of R-01 runs on its own clock (the straitjacket flying off, lot SORTIE-1): draw every frame. */
+  get robotBusy() {
+    return this.rig.vestFlying === true;
+  }
   private shadowsDirty = true;
   /** Shadow maps of pushed blocks, redrawn at most 5 times a second while they slide (ADR 0086). */
   private readonly pushedShadows = new PushedShadows();
@@ -1248,8 +1252,9 @@ export class View {
     this.rig.crouch(look.charge ?? 0);
     this.rig.holdObject(Boolean(world.heldObject));
     this.rig.warn?.(Boolean(world.body.overheated) && (!this.blinks || blinkOn(world.seconds)));
-    // ROBOT-3b: a trainee level hides the arms under a straitjacket (the gripper is refused).
-    const trainee = Boolean(world.room.settings?.trainee);
+    // ROBOT-3b: a trainee level hides the arms under a straitjacket (the gripper is refused); lot
+    // SORTIE-1: an action of R-01 takes it off (the jacket flies off) or puts it back.
+    const trainee = world.straitjacket;
     this.rig.trainee?.(trainee);
     if (this.renderer.domElement.dataset.robotTrainee !== String(trainee)) this.renderer.domElement.dataset.robotTrainee = String(trainee);
     const vest = String(this.rig.vestWorn === true);
