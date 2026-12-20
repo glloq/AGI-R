@@ -11,6 +11,7 @@ import { planElementOf } from '../content/floor-plan-element';
 import { surfaceHit } from '../content/tube-route';
 import { alongAxis, onLevel } from '../content/tube-points';
 import { clampLevel, DUCT_LEVEL_RANGE, joinPoints, ductBase, ductCentre, ductHandles, ductMiddles, ductOutline, HANDLE_LIFT, movedPoints, sideAt, snapTo, squareCorner } from '../content/duct-edit';
+import { DUCT_BELT_SPEEDS } from '../content/duct-belt';
 import { DUCT_FILLS, DUCT_GAUGES, ductGauge, type DuctFill, type DuctGauge } from '../content/duct-fill';
 
 /*
@@ -468,6 +469,19 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     return rows.length ? `<section class="duct-extras" data-duct-extras><h5>Sur ce conduit (${rows.length})</h5>${rows.join('')}</section>` : '';
   }
 
+  /**
+   * Its belt (lot TAPIS-37, note 37 de greg): none, or a speed one way or the other. It goes up and
+   * down with the duct and round its corners, banked.
+   */
+  function beltRow(duct: PlanDuct) {
+    const now = duct.belt ?? 0;
+    const names = { slow: 'lent', normal: 'normal', fast: 'rapide' } as const;
+    const options = [['0', 'aucun'], ...([1, -1] as const).flatMap(way => (Object.keys(DUCT_BELT_SPEEDS) as (keyof typeof DUCT_BELT_SPEEDS)[])
+      .map(key => [String(way * DUCT_BELT_SPEEDS[key]), `${way > 0 ? 'vers l’arrivée' : 'vers le départ'}, ${names[key]}`]))];
+    if (now && !options.some(([value]) => Number(value) === now)) options.push([String(now), `${now > 0 ? 'vers l’arrivée' : 'vers le départ'}, ${Math.abs(now)} m/s`]);
+    return `<label class="duct-row" title="Un tapis roulant au fond du conduit : il monte et descend avec lui, et ses virages sont relevés (R-01 est porté dans le tournant)">Tapis roulant <select data-duct-belt>${options.map(([value, label]) => `<option value="${value}"${Number(value) === now ? ' selected' : ''}>${escape(label!)}</option>`).join('')}</select></label>`;
+  }
+
   function render() {
     element.hidden = !open;
     if (!open) return;
@@ -481,6 +495,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
         <div class="duct-end-picks">${ends}</div>
         <div class="duct-row duct-lift" title="Tout le conduit monte ou descend (Page↑ Page↓ sans point choisi, ou la flèche verte au-dessus de sa poignée)">Hauteur ${metres(Math.min(...ductLevels(duct)))}<span><button type="button" data-duct-raise="-1" aria-label="Descendre le conduit">▼</button><button type="button" data-duct-raise="1" aria-label="Monter le conduit">▲</button></span></div>
         <label class="duct-check" title="Coché : entre deux points de hauteurs différentes, tout le côté penche (sol, murs et toit). Décoché : une rampe ou des marches au milieu du côté"><input type="checkbox" data-duct-incline${duct.incline ? ' checked' : ''}> Montées en pente continue</label>
+        ${beltRow(duct)}
         ${partCard(whole, duct)}
         ${extrasCard(whole, duct)}
         ${host.openPlan ? '<button type="button" class="duct-plan-link" data-duct-open-plan title="Ouvre le plan 2D sur ce conduit (il y est seulement montré)">Voir dans le plan 2D ›</button>' : ''}
@@ -577,6 +592,8 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     }
     for (const select of all<HTMLSelectElement>('[data-duct-slope]')) select.onchange = () => setSlope(Number(select.dataset.ductSlope), Number(select.value));
     for (const button of all<HTMLButtonElement>('[data-duct-raise]')) button.onclick = () => shiftLevels(Number(button.dataset.ductRaise) * 0.05);
+    const beltSelect = q<HTMLSelectElement>('[data-duct-belt]');
+    if (beltSelect) beltSelect.onchange = () => patchDuct(item => ({ ...item, belt: Number(beltSelect.value) || undefined }));
     const inclineBox = q<HTMLInputElement>('[data-duct-incline]');
     if (inclineBox) inclineBox.onchange = () => patchDuct(item => ({ ...item, incline: inclineBox.checked ? true : undefined }));
     for (const box of all<HTMLInputElement>('[data-duct-ramp]')) box.onchange = () => {

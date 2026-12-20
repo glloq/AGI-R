@@ -1,3 +1,4 @@
+import { climbConveyor, ductBeltEntities } from './duct-belt';
 import { ductFillEntities } from './duct-fill';
 import { intersection, normalize, subtractAll, type Point, type Rect } from './plan-rects';
 import { frameFor } from './opening-frame';
@@ -936,6 +937,8 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
     entities.push({
       id: `plan-duct-${duct.id}-climb-${index + 1}`, label: `${climb.stairs ? 'Marches' : 'Rampe'} intérieures · conduit ${duct.id}`,
       structure: 'floor', solid: false, shape: climb.stairs ? 'stairs' : 'ramp', slope: `${climb.up > 0 ? '+' : '-'}${axis}`, color: look.tint,
+      // A belt duct (lot TAPIS-37): the belt goes up or down with it.
+      ...(duct.belt ? { mechanism: climbConveyor(sides, index, duct.belt) } : {}),
       position: [round(climb.rect.x + climb.rect.width / 2), round((climb.low + climb.high) / 2), round(climb.rect.z + climb.rect.depth / 2)],
       size: [climb.rect.width, round(climb.high - climb.low), climb.rect.depth],
     } as Entity);
@@ -1072,6 +1075,15 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
   }
   // Its insides (lot CONDUITS-2): cables, pipes, LED points, decor gathered by kind.
   entities.push(...ductFillEntities(duct, sides, levels, height, HALF));
+  // Its belt (lot TAPIS-37): on its floor, up its climbs, round its banked corners.
+  if (duct.belt) {
+    entities.push(...ductBeltEntities({
+      id: duct.id, speed: duct.belt, sides, half: HALF,
+      climb: index => sideClimb(duct, index), level: (index, along) => levelAlong(duct, index, along),
+      plate: level => (level <= EPS ? PLATE : 0),
+      cuts: [...bottoms.map(item => item.place.inside), ...parentInside, ...exits.map(exit => exit.rect)],
+    }));
+  }
   entities.push(...openingEntities(duct, places, bottoms, around));
   // The volume: the inside of each side, from mouth to mouth; one zone for the whole duct whose
   // parts are the sides (v92, PL-29), by 12 sides at most.
