@@ -59,7 +59,7 @@ export interface LogicWarning { readonly text: string; readonly open?: LogicOpen
 export interface LevelLogic { readonly sections: readonly LogicSection[]; readonly warnings: readonly LogicWarning[]; readonly total: number }
 
 export const logicSystemTitles: Readonly<Record<LogicSystem, string>> = {
-  builtin: 'Intégré aux objets', reaction: 'Réactions', rule: 'Liens d’état (câblage)', animation: 'Animations', terminal: 'Terminal', dialogue: 'Dialogues de ZIA',
+  builtin: 'Intégré aux objets', reaction: 'Réactions', rule: 'Liens d’état (câblage)', animation: 'Animations', terminal: 'Terminal', dialogue: 'Dialogues des IA',
   memory: 'Mémoires', message: 'Messages', objective: 'Objectifs',
 };
 

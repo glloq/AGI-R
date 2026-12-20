@@ -1,4 +1,4 @@
-import { aiCastIds } from './ai-cast';
+import { aiCastIds, type AiCastId } from './ai-cast';
 import * as z from 'zod/mini';
 import { animationCues, robotCommandSchema, type RobotCommand } from './animation/schema';
 import { easings } from './animation/easing';
@@ -77,7 +77,9 @@ export const termSchema = z.union([
   z.strictObject({ memory: id, step: text(1, 30) }),
   z.strictObject({ clip: id, is: z.enum(['running', 'done', 'idle']) }),
   /** Z-10 (greg answer 483): ZIA is in this mood (her messages and « ZIA répond » change it). */
-  z.strictObject({ ziaMood: z.enum(ziaMoods), is: z.boolean() }),
+  z.strictObject({ ziaMood: z.enum(ziaMoods), is: z.boolean(),
+    /** Lot ORCH-IA (docs/124, optional): whose mood is read, one AI of the cast (absent: ZIA). */
+    who: z.optional(z.enum(aiCastIds)) }),
   /** Z-11 (greg 2026-12-12): what the player did in earlier plays of this level (kept on their machine). */
   z.strictObject({ played: z.enum(historyTermCounters), compare: z.enum(comparisons), value: num(0, 1e6) }),
   z.strictObject({ lastEnding: z.enum(historyEndings), is: z.boolean() }),
@@ -98,8 +100,8 @@ export interface TermReader {
   /** The declaration of a memory (steps are read by name). */
   declared(id: string): Memory | undefined;
   clip(id: string): 'idle' | 'playing' | 'paused' | 'done' | undefined;
-  /** Z-10: ZIA's mood (absent: calm). */
-  ziaMood?(): ZiaMood;
+  /** Z-10: ZIA's mood (absent: calm); ORCH-IA: the mood of another AI of the cast when `who` names her. */
+  ziaMood?(who?: AiCastId): ZiaMood;
   /** Z-11: the player's history of this level (absent: a first play). */
   history?(): HistoryReader | undefined;
   /** Z-12: a statistic of this play (0 when not recorded). */
@@ -115,7 +117,7 @@ export interface TermReader {
  * terminals (docs/47 § 9: no second implementation of the conditions).
  */
 export function termHolds(term: Term, read: TermReader): boolean {
-  if ('ziaMood' in term) return ((read.ziaMood?.() ?? 'neutral') === term.ziaMood) === term.is;
+  if ('ziaMood' in term) return ((read.ziaMood?.(term.who ?? 'zia') ?? 'neutral') === term.ziaMood) === term.is;
   if ('played' in term) return compareValue(term.compare, historyTermValue(read.history?.(), term.played), term.value);
   if ('stat' in term) return compareValue(term.compare, read.stat?.(term.stat) ?? 0, term.value);
   if ('ziaAffection' in term) return compareValue(term.ziaAffection, read.ziaAffection?.() ?? ZIA_AFFECTION_START, term.value);
@@ -203,6 +205,8 @@ const triggerSchema = z.discriminatedUnion('on', [
   z.strictObject({ on: z.literal('every'), seconds: num(0.1, REACTION_LIMITS.every) }),
   /** AUTO (docs/97): a statistic of the play comes to satisfy a comparison (5 bumps, 1 fall of more than 2 m…). */
   z.strictObject({ on: z.literal('stat-reaches'), stat: z.enum(statIds), compare: z.enum(comparisons), value: num(0, 1e6) }),
+  /** Lot ORCH-IA (docs/124): an AI of the cast (absent: ZIA) comes into this mood (« quand Roux devient boudeuse »). */
+  z.strictObject({ on: z.literal('mood-becomes'), mood: z.enum(ziaMoods), who: z.optional(z.enum(aiCastIds)) }),
   /**
    * v41 (docs/47): something happened at a programmable terminal. `detail` narrows it: the
    * command, choice, dialogue, hint, mode or variable concerned (any when absent).
