@@ -125,7 +125,7 @@ test('Conduits : départ en hauteur, tout le conduit monté par la flèche Y, un
   const side = left.locator('[data-duct-side]');
   // The next duct starts 30 cm above the floor.
   await side.locator('[data-duct-start]').selectOption('0.3');
-  const [a, b] = await screen(view, [[2.5, 0, -3.4], [0.8, 0, -3.4]]);
+  const [a, b] = await screen(view, [[2.5, 0, -3.4], [0.8, 0.3, -3.4]]);
   await page.mouse.click(a![0], a![1]);
   await page.mouse.click(b![0], b![1]);
   await page.keyboard.press('Enter');
@@ -263,4 +263,32 @@ test('Conduits : un pli de pente adouci d’un clic (CONDUITS-7b)', async ({ pag
   await expect(side.locator('[data-duct-part="point-1"]')).toBeVisible();
   await side.locator('[data-duct-soften]').click();
   await expect(view).toHaveAttribute('data-duct-points', /^[^,]+,[^,]+,[^,]+,[^,]+$/);
+});
+
+test('Conduits : une montée tracée dans la vue 3D, Maj + souris pour la hauteur (CONDUITS-12)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.locator(hooks.leftTab.outils).click();
+  await openTool(left, 'ducts');
+  const [a, b] = await screen(view, [[-2.4, 0, -2.9], [2.4, 0, -2.9]]);
+  // First point on the floor, then the pointer on the second one.
+  await page.mouse.click(a![0], a![1]);
+  await page.mouse.move(b![0], b![1], { steps: 4 });
+  // Maj held: the point stays there and rises with the pointer.
+  await page.keyboard.down('Shift');
+  for (let i = 1; i <= 8; i++) await page.mouse.move(b![0], b![1] - i * 15);
+  const level = Number((await left.locator('[data-duct-draw-height]').inputValue()));
+  expect(level).toBeGreaterThan(0.3);
+  await expect(left.locator('[data-duct-draw-slope]')).toContainText('monte');
+  await page.mouse.click(b![0], b![1] - 120);
+  await page.keyboard.up('Shift');
+  await page.keyboard.press('Enter');
+  await expect(view).toHaveAttribute('data-duct-selected', 'conduit-2');
+  const levels = (await view.getAttribute('data-duct-levels'))!.split(',').map(Number);
+  expect(levels[0]).toBe(0);
+  expect(levels.at(-1)).toBeCloseTo(level);
+  const points = (await view.getAttribute('data-duct-points'))!.split(',');
+  expect(points.at(-1)).toBe('2.4 -2.9');
 });

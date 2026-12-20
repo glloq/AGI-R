@@ -66,6 +66,8 @@ const EPS = 1e-6;
 const round = (value: number) => Math.round(value * 1000) / 1000;
 const HALF = DUCT.width / 2;
 export const OUTER = HALF + DUCT.shell;
+/** Thickness of a raised duct's floor (greg 2026-12-20: no support under it, it hangs), m. */
+export const DUCT_SLAB = 0.05;
 /** Inside widths offered for a duct (lot CONDUITS-11, greg 2026-12-20 « plusieurs tailles »), m. */
 export const DUCT_WIDTHS = [0.5, 0.6, 0.8, 1, 1.2] as const;
 /** A duct's inside width (lot CONDUITS-11): its own, or the usual 60 cm. */
@@ -187,9 +189,9 @@ export function sideClimb(duct: Levelled, index: number): SideClimb | undefined 
     const [fromMargin, toMargin] = [slopes(index - 1) ? 0 : OUTER, slopes(index + 1) ? 0 : OUTER];
     const [lowMargin, highMargin] = from <= to ? [fromMargin, toMargin] : [toMargin, fromMargin];
     const [start, end] = [round(Math.min(from, to) + lowMargin), round(Math.max(from, to) - highMargin)];
-    const run = Math.max(EPS, end - start);
-    // A slippery climb (lot CONDUITS-10) stays a smooth ramp, however steep.
-    const stairs = !slick && (high - low) / run > DUCT_CLIMB.ramp + EPS;
+    // Never steps (greg 2026-12-20 « pas besoin d'escaliers dans un conduit, tout reste plat »): a
+    // smooth ramp up to 60 cm a metre, open underneath (no block under it); slippery or not.
+    const stairs = false;
     return { index, start, end, low, high, stairs, up, rect: rectOf(start, end), shell: [start, end], incline: true };
   }
   const steep = high - low > DUCT_CLIMB.ramp + EPS;
@@ -944,11 +946,13 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
         if (part) box(part, rise + height, round(top), 'Paroi');
       }
     }
-    // A raised duct stands on a slab (its floor), cut by the walls like its roof; under a climb,
-    // the slab of its lower floor carries the ramp or stairs. On the ground, a metal plate of its
-    // look (PL-10c): inside, nothing of the room shows but past its mouths.
+    // A raised duct hangs in the air (greg 2026-12-20 « il ne faut pas créer de support dessous »):
+    // its floor is a thin slab, cut by the walls like its roof; under a climb, the slab of its lower
+    // floor carries the ramp or stairs. On the ground, a metal plate of its look (PL-10c): inside,
+    // nothing of the room shows but past its mouths.
     for (const piece of normalize(subtractAll([footprint(sides, index, OUTER)], [...slabs, ...parentOuter, ...roomFalls]))) {
-      for (const part of parts(index, piece)) if (part.floor > EPS) box(part.rect, 0, part.floor, 'Socle', 'floor');
+      // Under a continuous slope, its open ramp is the floor: nothing more.
+      for (const part of parts(index, piece)) if (part.floor > EPS && !(part.climb && part.lean)) box(part.rect, round(Math.max(0, part.floor - DUCT_SLAB)), round(Math.min(part.floor, DUCT_SLAB)), 'Socle', 'floor');
     }
     // The plate runs on through the walls it crosses (PL-10d, PL-16: the hole of the wall is its own).
     for (const piece of normalize(subtractAll([footprint(sides, index, HALF)], [...parentInside, ...floorHoles]))) {
@@ -989,6 +993,8 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
       ...(duct.belt && climbConveyor(sides, index, sideBelt(duct, index)) ? { mechanism: climbConveyor(sides, index, sideBelt(duct, index)) } : {}),
       // A slippery climb (lot CONDUITS-10): oily metal, the tracks slip, R-01 slides back down.
       ...(slick ? { physics: { material: 'oily' } } : {}),
+      // A continuous slope: a sloped plate, nothing under it (greg 2026-12-20).
+      ...(climb.incline ? { open: true } : {}),
       position: [round(climb.rect.x + climb.rect.width / 2), round((climb.low + climb.high) / 2), round(climb.rect.z + climb.rect.depth / 2)],
       size: [climb.rect.width, round(climb.high - climb.low), climb.rect.depth],
     } as Entity);
@@ -1114,10 +1120,16 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
   if (duct.light) {
     sides.forEach((side, index) => {
       const length = Math.hypot(side.to[0] - side.from[0], side.to[1] - side.from[1]);
-      const strip = round(Math.min(1.2, length * 0.6));
+      // On a slope, a short strip lowered by half its rise: it stays under the sloping roof.
+      const climb = sideClimb(duct, index);
+      const grade = climb?.incline ? climbGrade(climb) : 0;
+      const strip = round(grade > EPS ? Math.min(0.3, length * 0.6) : Math.min(1.2, length * 0.6));
+      const middle = side.axis === 'x' ? (side.from[0] + side.to[0]) / 2 : (side.from[1] + side.to[1]) / 2;
       entities.push({
         id: `plan-duct-${duct.id}-light-${index + 1}`, label: `Lumière · conduit ${duct.id}`, structure: 'light', solid: false, castShadow: false,
-        position: [round((side.from[0] + side.to[0]) / 2), round(Math.max(levels[index]!, levels[index + 1]!) + height - 0.02), round((side.from[1] + side.to[1]) / 2)],
+        // Under its roof where it is (greg 2026-12-20 « bien placer les lumières »): on a slope, at
+        // the height of its middle, not of its higher end.
+        position: [round((side.from[0] + side.to[0]) / 2), round(levelAlong(duct, index, middle) + height - 0.02 - grade * strip / 2), round((side.from[1] + side.to[1]) / 2)],
         size: side.axis === 'x' ? [strip, 0.03, 0.1] : [0.1, 0.03, strip], color: '#dff0ff',
         mechanism: { type: 'light', kind: 'point', style: 'strip', intensity: 0.8, range: 1.6, on: true, shadows: false },
       } as Entity);

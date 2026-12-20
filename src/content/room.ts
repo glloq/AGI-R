@@ -2037,8 +2037,10 @@ export const roomDocumentSchema = z.strictObject({
       const run = size[slope[1] === 'x' ? 0 : 2];
       // The robot footprint reaches 0.2 m up the slope: steeper than 0.3 it would face a wall.
       // A ramp under a belt (greg 2026-12-11, stairwell of the tank) goes up to the stairs' slope.
-      // A slippery ramp (lot CONDUITS-10) too: R-01 is not meant to climb it, it slides back.
-      const slippery = mechanism?.type === 'conveyor' || resolveSurface(room.entities[index]!.physics).grip <= STOPPED_BELT.grip + 1e-9;
+      // A slippery ramp (lot CONDUITS-10) too: R-01 is not meant to climb it, it slides back. And a
+      // ramp open underneath (a duct's slope, greg 2026-12-20 « pas besoin d'escaliers dans un
+      // conduit ») : measured, R-01 folded or standing climbs 52 cm a metre of it.
+      const slippery = mechanism?.type === 'conveyor' || room.entities[index]!.open === true || resolveSurface(room.entities[index]!.physics).grip <= STOPPED_BELT.grip + 1e-9;
       const steepest = slippery ? STAIRS_MAX_SLOPE : 0.3;
       if (size[1] / run > steepest + 1e-9) {
         context.addIssue({ code: 'custom', path: ['entities', index, 'size'], message: slippery ? 'Rampe à tapis ou glissante trop raide : 60 cm de montée par mètre au maximum.' : 'Rampe trop raide : 30 cm de montée par mètre au maximum.' });

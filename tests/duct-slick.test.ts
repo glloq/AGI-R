@@ -32,7 +32,7 @@ describe('pente glissante (CONDUITS-10)', () => {
   it('reste une rampe lisse, huilée, au-delà de 30 cm par mètre, et la salle reste valide', () => {
     const slick = plan(true);
     expect(sideClimb(slick.ducts[0]!, 0)!.stairs).toBe(false);
-    expect(sideClimb(plan(false).ducts[0]!, 0)!.stairs).toBe(true);
+    expect(sideClimb(plan(false).ducts[0]!, 0)!.stairs).toBe(false);
     expect(checkFloorPlan(slick)).toEqual([]);
     const ramp = floorPlanEntities(slick).find(item => item.id === 'plan-duct-conduit-1-climb-1')!;
     expect(ramp).toMatchObject({ shape: 'ramp', physics: { material: 'oily' } });
@@ -40,7 +40,7 @@ describe('pente glissante (CONDUITS-10)', () => {
     expect(() => roomSchema.parse(floorPlanRoom(slick, 'pente', 'Pente'))).not.toThrow();
   });
 
-  it('R-01 monte les marches, mais glisse en arrière sur la pente glissante', async () => {
+  it('R-01 monte la rampe, mais glisse en arrière sur la pente glissante', async () => {
     const steps = await climb(false);
     expect(steps.highest).toBeGreaterThan(0.85);
     const slick = await climb(true);

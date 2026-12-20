@@ -160,3 +160,20 @@ Lots prévus, dans cet ordre :
 - Outil : « Largeur intérieure » dans la carte Style (prochain conduit ou conduit choisi :
   `setDuctWidth`). Proposées : 50, 60, 80, 100, 120 cm.
 - Limite : le tracé fantôme pendant le dessin (`ductOutline`) garde la largeur de 60 cm.
+
+## 14. CONDUITS-12 (2026-12-20) : tracer les montées en 3D, conduit suspendu, pentes sans marches
+
+Retours de greg (2026-12-20, 15 h 25) : « si je monte le conduit en hauteur il ne faut pas créer de
+support dessous », « tracer des montées et descentes dans le volume 3D », « pas besoin d'escaliers
+dans un conduit », « bien placer les lumières ».
+
+- Conduit en hauteur : son sol est une dalle de 5 cm (`DUCT_SLAB`) au lieu d'un socle jusqu'au sol.
+- Pente continue : jamais de marches ; une rampe lisse jusqu'à 60 cm par mètre, `open: true`
+  (plaque en pente, rien dessous). La validation des rampes admet 60 cm/m pour une rampe ouverte
+  dessous (mesuré : R-01 replié et debout montent 52 cm/m).
+- Lumière d'un côté en pente : courte (30 cm), à la hauteur du milieu du côté, sous le toit.
+- Tracé : le point suivant se pose sur le plan de sa hauteur (le curseur reste sous la boule) ;
+  **Maj tenu** : le point reste sur place et monte ou descend avec la souris, clic pour le poser ;
+  fiche du tracé : hauteur du point suivant (▼ liste ▲) et pente du côté en cours, en rouge avec la
+  longueur nécessaire si elle dépasse 30°.
+- GIF du geste et de R-01 dans la montée : /mnt/project-files/conduits-3d/montee-3d.gif.
