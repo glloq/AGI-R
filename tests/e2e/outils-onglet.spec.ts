@@ -11,7 +11,6 @@ test('onglet Outils : ouvert au premier lancement, puis le dernier choisi ; fami
   await page.goto('./?page=studio&scene=noir&edit=1&atelier=construire');
   const left = page.locator('[data-panel="left"]');
   const tabs = left.getByRole('tab');
-  // PR 340: Arborescence | Catalogue | Outils, Outils still chosen at the first launch.
   await expect(tabs.filter({ visible: true })).toHaveText(['Arborescence', 'Catalogue', 'Outils']);
   const tools = left.locator(hooks.leftTab.outils);
   await expect(tools).toHaveAttribute('aria-selected', 'true', { timeout: 30_000 });
