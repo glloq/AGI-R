@@ -1,4 +1,5 @@
-import { breathe, nextPaint, reportBoot } from '../loading/browser';
+import { bootPacing, breathe, nextPaint, reportBoot, sliceGap } from '../loading/browser';
+import { prepaintRoom } from '../rendering/surfaces/prepaint';
 import { RobotPhoto, type DiskRecord } from '../rendering/robot-photo';
 import { openCheckpointStore, readCheckpoint, readPhotoBlob, writeCheckpoint } from './checkpoint-store';
 import { photoBlobKey, type Checkpoint } from '../runtime/checkpoint';
@@ -279,7 +280,9 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     // The workshop capsule's drawing (ADR 0148), only for a visit that has one.
     if (journey.roomDocuments.some(hasCapsule)) await loadCapsuleVisual().catch(() => undefined);
     if (lifecycle.signal.aborted) return;
-    // Behind the Neural Boot: the mini-world moves a moment before the room's construction freezes it.
+    // Behind the Neural Boot: the room's surface pictures painted one by one (BOOT-1), then the
+    // mini-world moves a moment before the room's construction freezes it.
+    if (bootPacing()) await prepaintRoom(journey.active.room, sliceGap);
     await breathe();
     if (lifecycle.signal.aborted) return;
     try {
@@ -325,6 +328,7 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     opening = true;
     left.setPaused(true);
     await nextPaint();
+    if (bootPacing()) await prepaintRoom(world.room, sliceGap);
     await breathe();
     let replacement: ReturnType<typeof startSession>;
     try {

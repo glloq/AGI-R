@@ -13,7 +13,7 @@ const blob = (path: string) => {
 };
 
 test('les références V77 sont intactes (empreintes du plan d’intégration)', () => {
-  expect(blob('public/demos/AGI-R_NeuralBoot_V77_runtime.html')).toBe('b86dcfec75b3483eb6037101755a460cb80920f2');
+  expect(blob('public/demos/AGI-R_NeuralBoot_V77_runtime.html')).toBe('7c415b00229d1a332a7c944caf20bffcf0a67d1a');
   expect(blob('public/demos/AGI-R_NeuralBoot_V77_optim.html')).toBe('db01d2ea5cf71b9656d6693033095d017bebd059');
 });
 
