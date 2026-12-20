@@ -140,8 +140,8 @@ const definitions = [
     impact: { physics: false, shadows: false, puzzles: false }, neutral: [0, 0], additive: true, unavailable: visualOnly,
   },
   {
-    id: 'model.part', label: 'Pièce articulée', type: 'number', min: 0, max: 1, step: 0.01, control: 'slider',
-    description: 'Course d’une pièce ou d’un clip du modèle importé (0 : repos, 1 : bout de course).',
+    id: 'model.part', label: 'Pièce articulée', type: 'number', min: -1, max: 1, step: 0.01, control: 'slider',
+    description: 'Course d’une pièce ou d’un clip du modèle importé (0 : repos, 1 : bout de course, négatif : l’autre sens, pour une liaison qui tourne des deux côtés du repos).',
     keyframes: true, procedural: true, easings: 'all', domain: 'visual',
     impact: { physics: false, shadows: true, puzzles: false }, neutral: 0, additive: false,
     unavailable: entity => (entity.importedModel ? undefined : 'Réservé aux modèles importés articulés.'),

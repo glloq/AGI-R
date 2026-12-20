@@ -1,4 +1,4 @@
-# 123 — Sortie de boîte : d'autres robots ôtent la camisole de R-01 (note 44)
+# 123 — Sortie de boîte : un bras d'atelier ôte la camisole de R-01 (note 44)
 
 Lot SORTIE-1, 20 décembre 2026. Note 44 du plan global de greg : « retirer la boîte en jeu par une
 cinématique avec d'autres robots ». La boîte des notes 43 et 44 est devenue la camisole TRAINEE du
@@ -17,6 +17,44 @@ Complexe, en enchaînant un clip d'« Animer » et une réaction d'« Orchestrer
   rétrécit), ses bras réapparaissent et la **pince** suit le réglage du niveau (« dès le début » :
   elle entre dans la barre des capacités). Remise, la pince est refusée de nouveau.
 - Sans effet sur un R-01 qui n'est pas stagiaire (Réglages du robot).
+
+## SORTIE-3 : la scène de greg (20 décembre 2026)
+
+greg n'aime pas les animations d'objets entiers (AGV + drone de SORTIE-1, bras du kit penchés de
+SORTIE-2, PR 337 fermée) : il veut un robot articulé aux mouvements crédibles. Sa scène : R-01
+roule sur un plateau, le plateau le bloque par les chenilles, le lève et le tourne ; un bras à pince
+attrape la camisole par le dessus et la tire vers l'arrière, un premier essai raté (le gag : la
+seule fois où la camisole se déforme), un second plus fort ; petite pause, il la fait tourner sans
+montrer l'intérieur, puis la jette dans un bac. Premier essai fait ici ; greg fera la sienne avec
+son propre robot d'assemblage animé.
+
+Nouvelles actions de R-01 (Animer › piste Robot, Orchestrer › action Robot) :
+
+- **« Porté : tourner »** (`{ do: 'carried', heading, seconds, ease, about }`) : R-01 tourne jusqu'au
+  cap voulu (par le plus court, d'où qu'il arrive) et sa place tourne autour de `about`, comme sur un
+  plateau tournant ; il ne roule pas, l'action ne retient pas le clip. La rotation du plateau est une
+  piste « Rotation » (visuelle) de même durée et courbe ; sa levée une piste « Déplacement » (objet
+  solide : il porte R-01).
+- **« Camisole tirée sans succès »** (`jacket-tug`) : elle s'étire vers l'arrière, marque un temps et
+  revient avec un petit rebond (0,9 s).
+- **« Camisole prise par une pièce »** (`jacket-take`, `entity`, `part`) : retirée (pince rendue),
+  elle suit rigidement la pièce d'un modèle articulé qui la tient, telle qu'elle était à la prise.
+- **« Camisole lâchée »** (`jacket-drop`) : elle tombe tout droit (0,6 s) et disparaît.
+
+« Pièce articulée » (`model.part`) accepte maintenant −1 à 1 : une liaison qui tourne des deux
+côtés du repos (le bras d'atelier importé, 1 = 100°).
+
+Dans Complexe (`parties/80-sortie-de-boite.ts`) : plateau (0,9 ; 5,4) avec sa zone, bras importé
+(`agi-r-bras.glb`, échelle 0,5, pied en (0,3 ; 6,1)), bac « Bac de pièces de robot ». Les poses
+du bras (base, épaule, coude, poignet) sont calculées une fois contre son fichier pour mettre la
+pince sur le haut de la camisole, pince vers le bas ; clip de 15,5 s, deux plans de caméra, sons.
+Budget : l'accueil passe à 127 % « PC modeste » (le bras importé ≈ 28 objets) ; greg accepte jusqu'à
+200-300 % pour tester (réponse 1521, 2026-12-20).
+
+Limites : pas de mâchoires visibles sur le plateau (le blocage par les chenilles est celui de la
+cinématique) ; la camisole ne tourne pas sur elle-même, c'est le bras qui la montre (base et poignet) ;
+le cap d'arrivée est fixe (dos au bras), le plateau tourne de 166° (chemin habituel depuis le
+nord-est).
 
 ## Données
 

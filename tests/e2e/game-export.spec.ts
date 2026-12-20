@@ -19,6 +19,10 @@ test('carte Complexe exportée pour le jeu : fichier réduit, rouvert puis joué
   const exporting = await openFiles(page, 'Exporter');
   const pending = page.waitForEvent('download');
   await exporting.locator(hooks.exportJeu).click();
+  // Complexe is over its « PC modeste » budget since SORTIE-3 (the imported arm of the unboxing
+  // station; greg allows it, 2026-12-20): the first click warns, the second exports.
+  await expect(exporting.locator(hooks.exportJeu)).toHaveText('Exporter malgré le dépassement');
+  await exporting.locator(hooks.exportJeu).click();
   const download = await pending;
   await exporting.locator(hooks.fermer).click();
   expect(download.suggestedFilename()).toBe('carte-complexe-jeu.json');

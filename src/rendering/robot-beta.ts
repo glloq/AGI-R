@@ -18,6 +18,9 @@ export const BETA_ROBOT_FILE = 'robot/r01-beta.glb';
 export const BETA_VEST_FILE = 'robot/r01-vest.glb';
 /** How long the straitjacket takes to fly off R-01 when other robots free its arms (lot SORTIE-1), ms. */
 export const DOFF_MS = 900;
+/** Lot SORTIE-3: the straitjacket pulled in vain (stretch, beat, snap back), and falling once let go (s). */
+export const TUG_SECONDS = 0.9;
+export const DROP_SECONDS = 0.6;
 /** Its triangle budget (docs: robot-beta/blender-export-r01.md), grousers included. */
 export const BETA_ROBOT_BUDGET = 3000;
 
@@ -1369,7 +1372,7 @@ export class BetaRobot implements RobotRig {
       this.vest.visible = true;
       return;
     }
-    if (!this.vest.visible) return;
+    if (!this.vest.visible || this.gripped) return;
     const now = performance.now();
     this.doffing ??= now;
     const t = Math.min(1, (now - this.doffing) / DOFF_MS);
@@ -1389,6 +1392,76 @@ export class BetaRobot implements RobotRig {
 
   /** Start of the jacket's flight off the robot (ms, `performance.now`), while it flies. */
   private doffing: number | undefined;
+  /** Lot SORTIE-3: the straitjacket's gesture being drawn, when it started (ms), and its hold. */
+  private gestureKey: string | undefined;
+  private gestureStart = 0;
+  private gripped: { readonly offset: Matrix4; readonly world: Matrix4 } | undefined;
+  private dropping = false;
+  private readonly scratch = new Matrix4();
+
+  /**
+   * Lot SORTIE-3 (greg's unboxing scene): a gesture of the straitjacket. `tug`: pulled backwards in
+   * vain, it stretches and snaps back (the gag of the first try; the only time it bends). `take`:
+   * held by `holder` (a part of another model), it follows it rigidly as it was when taken. `drop`:
+   * let go, it falls and is gone. Presentation only, on its own clock (TUG_MS, DROP_MS).
+   */
+  jacketGesture(gesture: { mode: 'tug' | 'take' | 'drop'; key: string } | undefined, holder: Object3D | undefined) {
+    const vest = this.vest;
+    if (!vest) return;
+    const now = performance.now();
+    if (gesture?.key !== this.gestureKey) {
+      this.gestureKey = gesture?.key;
+      this.gestureStart = now;
+      if (gesture?.mode === 'take') {
+        // Held where it is now: its world place against the holder's, kept as long as it holds.
+        this.doffing = undefined;
+        vest.visible = true;
+        this.chassis.updateWorldMatrix(true, true);
+        holder?.updateWorldMatrix(true, false);
+        const world = vest.matrixWorld.clone();
+        const offset = holder ? holder.matrixWorld.clone().invert().multiply(world) : new Matrix4();
+        this.gripped = { offset, world };
+      }
+      this.dropping = gesture?.mode === 'drop' && this.gripped !== undefined;
+      if (!gesture) this.gripped = undefined;
+    }
+    const t = (now - this.gestureStart) / 1000;
+    if (gesture?.mode === 'tug' && this.trainee_) {
+      // Stretched backwards (+z, the back), held a beat, then snapped back with a small wobble.
+      const pull = t < TUG_SECONDS * 0.45 ? Math.sin((t / (TUG_SECONDS * 0.45)) * Math.PI / 2)
+        : t < TUG_SECONDS ? Math.cos(((t - TUG_SECONDS * 0.45) / (TUG_SECONDS * 0.55)) * Math.PI * 2.5) * Math.exp(-4 * (t - TUG_SECONDS * 0.45)) : 0;
+      vest.position.set(0, 0.025 * pull, 0.07 * pull);
+      vest.rotation.set(-0.12 * pull, 0, 0);
+      vest.scale.set(1 - 0.04 * pull, 1 + 0.05 * pull, 1 + 0.3 * pull);
+      this.tugging = t < TUG_SECONDS;
+      return;
+    }
+    this.tugging = false;
+    if (!this.gripped) return;
+    const place = this.gripped.world;
+    if (gesture?.mode === 'take' && holder) {
+      holder.updateWorldMatrix(true, false);
+      place.multiplyMatrices(holder.matrixWorld, this.gripped.offset);
+    }
+    if (this.dropping) {
+      const fall = Math.min(t, DROP_SECONDS);
+      // Straight down from where it was let go, a little turn as it falls; gone at the end.
+      this.scratch.makeTranslation(0, -4.9 * fall * fall, 0).multiply(place);
+      if (t >= DROP_SECONDS) {
+        vest.visible = false;
+        this.gripped = undefined;
+        this.dropping = false;
+        return;
+      }
+    } else this.scratch.copy(place);
+    vest.visible = true;
+    // Back into the chassis' frame, which carries the vest.
+    this.chassis.updateWorldMatrix(true, false);
+    this.scratch.premultiply(this.chassis.matrixWorld.clone().invert());
+    this.scratch.decompose(vest.position, vest.quaternion, vest.scale);
+  }
+
+  private tugging = false;
 
   /** Builds the straitjacket's mesh: the jacket and its print, one geometry, one draw call. */
   wearVest(source: BufferGeometry) {
@@ -1428,7 +1501,7 @@ export class BetaRobot implements RobotRig {
   }
 
   get vestFlying() {
-    return this.doffing !== undefined;
+    return this.doffing !== undefined || this.tugging || this.gripped !== undefined;
   }
 
   get vestWorn() {
