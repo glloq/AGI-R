@@ -1,0 +1,41 @@
+// Passe UX de l'onglet Animer (lots ANIMER-2 à 4, docs/127), sur Complexe : l'animation lancée par
+// une réaction n'est plus « jamais lancée », la timeline parle en mots, une piste choisit son objet,
+// les articulations du bras sont groupées, le panneau s'ajuste à son contenu.
+import { expect, test } from '@playwright/test';
+
+test('Animer : qui lance l’animation, pistes lisibles, bras articulé, panneau ajusté', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 120_000 : 90_000);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./?page=studio&scene=complexe&atelier=animer');
+  await expect(page.locator('[data-animate-mode]')).toHaveAttribute('aria-pressed', 'true', { timeout: 30_000 });
+  const clip = page.locator('[data-anim-clip]');
+
+  // « Sortie de boîte » is played by a reaction of Orchestrer: said in Logique, no remark in Diagnostic.
+  await clip.selectOption('sortie-de-boite');
+  await page.locator('[data-anim-tab="logic"]').click();
+  await expect(page.locator('[data-anim-starter="reaction"]')).toHaveCount(1);
+  await page.locator('[data-anim-tab="diagnostic"]').click();
+  await expect(page.locator('[data-advice-fix="autoplay"]')).toHaveCount(0);
+
+  // A named track of keys says what it moves; its name chooses its object in the view.
+  await page.locator('[data-anim-tab="timeline"]').click();
+  const drone = page.locator('[data-anim-track="drone"] .anim-head-name');
+  await expect(drone).toContainText('Déplacement');
+  await drone.click();
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-selection', 'atelier-drone');
+
+  // The red room's arm: one « Articulation » track per joint, under the arm's name.
+  await clip.selectOption('bras-salue');
+  await expect(page.locator('.anim-head-group')).toContainText('Bras de la salle rouge');
+  await expect(page.locator('[data-anim-heads] [data-anim-track]')).toHaveCount(5);
+  await expect(page.locator('[data-anim-track="bras-anime-coude"]')).toContainText('Articulation « coude »');
+  await page.locator('[data-anim-track="bras-anime-coude"] .anim-head-name').click();
+  await expect(page.locator('[data-anim-joints="bras-anime"] [data-anim-joint]')).toHaveCount(6);
+
+  // Double click on the panel's edge: it takes the height of its five tracks, the view the rest.
+  const dock = page.locator('[data-anim-dock]');
+  const before = (await dock.boundingBox())!.height;
+  await page.locator('[data-anim-resize]').dblclick();
+  await expect(page.locator('[data-anim-message]')).toContainText('Panneau ajusté');
+  expect((await dock.boundingBox())!.height).toBeLessThan(before);
+});
