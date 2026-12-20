@@ -18,6 +18,7 @@ import { MeshEditorModel, meshModes, type MeshMode } from './model';
 import { AssetLibrary, download, exportForBlender, importGlb, newAssetId, nowIso, publishAsset } from './persistence';
 import { DraftKeeper } from '../draft-keeper';
 import { mountViewport } from './viewport';
+import { mountShapeWindow } from './shape-window';
 import { mountTopBar } from './topbar';
 import { ask } from './ask';
 import { assetKind, assetKinds, kindIcon } from './kind';
@@ -154,6 +155,8 @@ export function mountMeshEditor(lab: MeshEditorHost) {
   // The bar over the top of the view: the view's settings; the tools of the mode go to the left column.
   const topBar = mountTopBar(model, viewport, { separateToTab: () => separateToTab(), duplicateHere: () => duplicateHere(), paste: () => pasteHere() });
   view.append(topBar.element);
+  // The settings of a shape just added, over the view (docs/128).
+  const shapeWindow = mountShapeWindow(view, model);
   const inspector = mountInspector(model, { measured: () => viewport.scene.measured, publish: () => void publish(), save: () => void save() });
   const left = mountLibrary(model, library, {
     open: id => openFromLibrary(id),
@@ -173,6 +176,8 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     status: text => model.report(text),
     editPiece: node => void editPiece(node),
     assembly: key => void openPrefab(key),
+    shape: id => { shapeWindow.open(id); },
+    close: () => shapeWindow.close(),
     riggedArm: () => void openRiggedArm(),
     pickImage: async () => (await import('./picture-picker')).pickImage(dock),
     chose: view => leftViews.set(model.mode, view),

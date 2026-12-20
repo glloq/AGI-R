@@ -35,3 +35,13 @@ describe('bibliothèque', () => {
     expect(readRecent({ getItem: () => '["kit:desk", 4, "<script>"]' })).toEqual(['kit:desk']);
   });
 });
+
+describe('familles du kit (docs/128)', () => {
+  test('une puce par famille, dans l’ordre du catalogue, qui compte tout le kit', async () => {
+    const { kitFamilies, kitGroups } = await import('../src/apps/mesh-editor/library-index');
+    const families = kitFamilies();
+    expect(families.map(family => family.id)).toEqual([...new Set(kitGroups().map(group => group.id.split('/')[0]))]);
+    expect(families.find(family => family.id === 'decor')?.label).toBe('Décor');
+    expect(families.reduce((sum, family) => sum + family.count, 0)).toBe(kitGroups().reduce((sum, group) => sum + group.items.length, 0));
+  });
+});

@@ -1,4 +1,7 @@
-import { AmbientLight, Box3, DirectionalLight, Group, Mesh, PerspectiveCamera, type Material, Scene, Vector3, WebGLRenderer, type Object3D } from 'three';
+import { AmbientLight, Box3, DirectionalLight, Group, Mesh, MeshStandardMaterial, PerspectiveCamera, type Material, Scene, Vector3, WebGLRenderer, type Object3D } from 'three';
+import { buildPrimitive, primitives, type PrimitiveId } from '../geometry/primitives';
+import { compileMesh } from '../geometry/compile';
+import { geometryOf } from './mesh-asset/three-asset';
 import { createPiece } from '../content/pieces';
 import { insertPrefab } from '../content/prefabs';
 import { buildTemplate, type TemplateId } from '../content/room-templates';
@@ -52,6 +55,14 @@ function stillPiece(value: string) {
 /** The objects a catalogue entry would add, built with the same kit as the game. */
 function build(value: string, kit: KitLibrary): Object3D | undefined {
   const group = new Group();
+  if (value.startsWith('shape:')) {
+    // A shape of the Meshs library (docs/128) at its default parameters, in the Lab's steel grey.
+    const id = value.slice(6) as PrimitiveId;
+    if (!primitives[id]) return undefined;
+    const { geometry } = geometryOf(compileMesh(buildPrimitive(id, {}, { color: 0x8fa3ad }), { materialColor: () => 0x8fa3ad }));
+    group.add(new Mesh(geometry, new MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.6 })));
+    return group;
+  }
   if (value.startsWith('form:')) {
     // A parametric form (lot FP-1) at its default parameters, as the room will build it.
     const built = buildFormTemplate(formKey(createPiece(empty, value, 0, 0))!);
@@ -152,7 +163,7 @@ export async function renderThumbnails(values: readonly string[], ready: (value:
       // A form owns its geometry and material (the kit's stay shared). Its material is released
       // with the batch, not now: disposed alone it took its shader program with it, and the next
       // form linked the same program again (NL-2: 13 programs for 3 distinct ones).
-      if (value.startsWith('form:')) object.traverse(node => { if (node instanceof Mesh) { node.geometry.dispose(); formMaterials.add(node.material as Material); } });
+      if (value.startsWith('form:') || value.startsWith('shape:')) object.traverse(node => { if (node instanceof Mesh) { node.geometry.dispose(); formMaterials.add(node.material as Material); } });
       cache.set(value, url);
       ready(value, url);
       marks.thumbnailsDrawn = String(Number(marks.thumbnailsDrawn ?? 0) + 1);
