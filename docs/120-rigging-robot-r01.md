@@ -52,32 +52,71 @@ de l'actuel. Le poids du jeu ne monte pas : le rig vit dans `src/rendering/robot
 - Course du tibia lue sur le modèle (`agirMax` de `SLIDE_knee_L`) ; procédure du nouvel export
   dans `tools/robot-beta/README.md`.
 
-## RIG-5 — bras (fait, greg 2026-12-20 2 h 46 et 2 h 50)
+## RIG-5 / RIG-5b — bras (fait ; corrigé d'après les GIF de greg, 2026-12-20 5 h 03)
 Chaîne par côté, depuis la caisse (`ARM_JOINTS` en tête de `robot-beta.ts`, valeurs du bras
-gauche en degrés ou mètres, le droit en miroir) :
+gauche en degrés ou mètres, le droit en miroir ; nœuds posés par `tools/robot-beta/convert.mjs`) :
 
-| Articulation | Nœud de l'export | Course |
-|---|---|---|
-| `plate` (plaque ronde, axe à 90° du flanc) | `PIVOT_shoulder_{S}_yaw` | ±190° |
-| `shoulder` (ouvre le bras vers l'avant) | `PIVOT_shoulder_{S}_pitch` | 0 → 180° |
-| `reach` (vérin d'épaule : la tige pousse le coude) | `PIVOT_elbow_{S}` (glisse) | 0 → 6 cm |
-| `elbow` | `PIVOT_elbow_{S}` | −90 → 90° |
-| `ram` (avant-bras sur son vérin) | `SLIDE_ram_{S}` | 0 → 6 cm |
-| `wrist` | `PIVOT_wrist_{S}` | ±180° |
-| `fingerA1` / `fingerA2` | `PIVOT_finger_{S}_A1/A2` | 0 → 180° / 0 → 90° |
-| `fingerB1` / `fingerB2` | `PIVOT_finger_{S}_B1/B2` | −180 → 0° / −90 → 0° |
+| Articulation | Nœud | Axe au repos | Course |
+|---|---|---|---|
+| `plate` (plaque ronde) | `PIVOT_shoulder_{S}_yaw` (origine de la plaque) | X | ±190° |
+| `shoulder` (tourne le bras sur son long axe) | `PIVOT_shoulder_{S}_pitch` (origine de `arm_upper`) | Z (vertical bras levé) | 0 → 180° |
+| `reach` (tige du vérin d'épaule + demi-cylindre du haut) | `SLIDE_reach_{S}` | Z | 0 → 6 cm |
+| `elbow` | `PIVOT_elbow_{S}` (milieu des deux demi-cylindres) | X | 0 → 90° (depuis replié) |
+| `ram` (avant-bras sur son vérin) | `SLIDE_ram_{S}` | Z | 0 → 6 cm |
+| `wrist` | `PIVOT_wrist_{S}` | Z | ±180° |
+| `fingerA1` / `fingerA2` | `PIVOT_finger_{S}_A1/A2` | X | 0 → 180° / 0 → 90° |
+| `fingerB1` / `fingerB2` | `PIVOT_finger_{S}_B1/B2` | X | 0 → 180° / 0 → 90° |
 
-Limites par mode (`MODE_ARMS`) : en compact et tank levé, plaque de 0 à −120° (bras vers le bas
-seulement) et coude de 0 à 90° ; en humanoïde, plaque ±190° (380°) et coude de −90 à 0° : le coude
-plie devant comme un bras humain. Au changement de mode la pose est ramenée dans les nouvelles
-limites. Les deux vérins (`reach`, `ram`) sont libres : le choix selon la distance de l'objet
-viendra avec la prise d'objets (note 52, pas faite).
+- Doigts : au repos ils pendent, à leur ouverture max ; ils se lèvent vers l'avant. Aucun vérin ne
+  sort tant qu'ils pendent : `armPose` les lève d'abord à 90° (`FINGERS_UP`).
+- Vérin d'épaule : la tige (pièce `pivot_elbow` de l'export, avec le demi-cylindre du haut)
+  coulisse dans le bras, sans déformation (la première version étirait des sommets).
+- Limites par mode (`MODE_ARMS`) : en compact et tank levé, plaque de 0 à −120° (bras vers le
+  bas) et épaule fixe ; en humanoïde, tout est libre.
+- Repos par mode (`ARM_REST`) : replié le long de la caisse en tank ; en humanoïde, bras
+  pendants, épaule tournée de 180°, coude plié de 50° devant.
+- Passage tank → humanoïde (`armsTo`, 1,6 s) : bras rentrés, levés devant à l'horizontale (plaque −90°),
+  ouverts par l'épaule autour de son axe (alors l'axe avant-arrière, Y de Blender), redescendus, puis coude au repos ; l'inverse pour se
+  recoucher. Pendant ce trajet, seules les limites des articulations comptent.
 
 Rendu : les bras restent fusionnés à la caisse (aucun appel de dessin en plus) ; `armPose`
-déplace leurs sommets sur le CPU, une fois par changement de pose (pose × repos⁻¹ de chaque
-segment, la moitié éloignée de la tige d'épaule s'allonge de `reach`). Les limites vivent dans le
-code : les `agirMin/agirMax` du GLB ne sont pas lus pour les bras (le GLB reste identique).
-API : `armPose(side, pose)`, `armLimits(side)` ; `holdObject` ferme les deux doigts à 30°.
+déplace leurs sommets sur le CPU quand la pose change (pose × repos⁻¹ de chaque pièce).
+Les limites vivent dans le code ; les extras du GLB les reprennent pour information.
+Pas fait : la prise d'objets (note 52), qui choisira `reach` ou `ram` selon la distance.
+
+## RIG-6 — genoux sur la barre, balancement depuis les pieds (fait, greg 2026-12-20 5 h 23 – 6 h 31)
+- Genou : la barre en croix du haut du tibia est l'axe du genou. Le point du tibia = milieu de la
+  barre (sommets extrêmes en X de l'étage haut) ; le point de la cuisse = centre du rond de son
+  bout (cercle ajusté sur les sommets de l'avant, `kneeRound`) ; `fitLegs` les fait coïncider (au
+  lieu du bout de la cuisse et du haut du tibia, 3,4 cm plus loin : la barre sortait de la cuisse).
+- Balancement : sur ses jambes (tank levé, humanoïde), le tangage de `SWAY` tourne caisse et
+  tibias ensemble autour des pieds (`footSway`) ; le genou ne plie presque plus.
+- Cuisses : faces à l'envers dans l'export (volume signé négatif) ; `convert.mjs` retourne toute
+  pièce fermée dans ce cas et le signale.
+- Tank levé : cuisse plus penchée (`TALL_RELAX` 0,06 → 0,15) : elle ne rentre plus dans la caisse
+  (0 sommet dedans, 12 avant) ; la caisse monte de 1,4 cm, le piston du cou garde les yeux à 34 cm.
+- Humanoïde : caisse plus droite (`HUMANOID_LEAN` 0,17 → 0,10) ; les tibias sortent de toute leur
+  course (12 cm) pour lever le robot.
+- Bras : pour se dresser, levés devant à l'horizontale (plaque −90°), puis ouverts.
+
+## RIG-7 — hanches à 3 axes, pencher vers où l'on va (fait, greg 2026-12-20 6 h 48 – 6 h 49)
+- Hanches : la première version tournait les cuisses de ±10° sur Y et Z (`HIP_SWING`), mais les
+  deux cuisses sont un seul maillage : retirée en RIG-8, le roulis passe aux chevilles.
+- Pencher vers où l'on va (`LEAN_INTO`) : en roulant, la caisse penche en avant (tank levé
+  0,025 rad par m/s, humanoïde 0,06) et dans le virage (tank levé au plus 0,06 rad, humanoïde 0,12) ;
+  le compact garde l'ancien roulis vers l'extérieur. Le recul à l'accélération et la plongée au
+  freinage restent, par-dessus.
+
+## RIG-8 — chevilles, tibia à 3 pièces (fait, greg 2026-12-20 6 h 21 – 6 h 31)
+- Tibia en 3 pièces, comme l'export : base du vérin (le cube gris du pied, lié à la chenille),
+  partie du milieu (glisse de moitié), tige finale avec la barre du genou (glisse en entier).
+- Le cube du pied (`foot_l`) n'est plus fixé à la chenille : nouvelle charnière `PIVOT_ankle_L/R`
+  au centre du cube (convertisseur), il penche avec le tibia ; plus de carré qui sort de la chenille.
+- Chevilles 3 axes : groupe `BODY_ankles` (ordre YZX) qui porte caisse et tibias. En tank levé et
+  humanoïde, le roulis et la torsion de la caisse passent à ce groupe : tout le robot tourne autour
+  des chevilles, les cuisses restent alignées avec les tibias (genou toujours sur la barre) ; la
+  chenille du côté haut se lève d'autant (`trackBase`).
+- Mesure (banc d'essai, virages tank levé et humanoïde) : écart barre-centre du genou 0 mm en 3D.
 
 ## Banc d'essai
 
