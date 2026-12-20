@@ -135,6 +135,20 @@ function glow(gauge: number) {
   return f;
 }
 
+/**
+ * The shell and the lid in one geometry, the lid at rest on its hinge: a capsule that opens only at
+ * the front never moves its lid (lot SORTIE-1), one object drawn instead of two.
+ */
+function sealed() {
+  const whole = shell();
+  const top = lid();
+  for (let i = 0; i < top.positions.length; i += 3) {
+    whole.positions.push(top.positions[i]!, top.positions[i + 1]! + CAPSULE_REFERENCE.hinge, top.positions[i + 2]! - 0.6);
+  }
+  whole.colors.push(...top.colors);
+  return whole;
+}
+
 /** What the capsule's pose is made of, as the World gives it (`Capsules.pose`). */
 export interface CapsuleVisualPose {
   readonly lift: number;
@@ -148,7 +162,7 @@ export interface CapsuleVisualPose {
 export class CapsuleMaterials {
   readonly body = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.05, side: T.DoubleSide });
   readonly lit = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide });
-  private shared?: { shell: T.BufferGeometry; lid: T.BufferGeometry; facade: T.BufferGeometry; post: T.BufferGeometry };
+  private shared?: { shell: T.BufferGeometry; lid: T.BufferGeometry; facade: T.BufferGeometry; post: T.BufferGeometry; sealed: T.BufferGeometry };
 
   constructor() {
     this.body.name = 'capsule';
@@ -159,7 +173,7 @@ export class CapsuleMaterials {
   geometries() {
     this.shared ??= {
       shell: shell().geometry(), lid: lid().geometry(), facade: facade().geometry(),
-      post: new T.BoxGeometry(1, 1, 1).translate(0, 0.5, 0),
+      post: new T.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), sealed: sealed().geometry(),
     };
     return this.shared;
   }
@@ -202,14 +216,19 @@ export class CapsuleVisual {
     this.object.add(inner);
     this.object.rotation.y = ((entity.yaw ?? 0) % 4) * Math.PI / 2;
     this.object.name = entity.id;
-    inner.add(mesh(parts.shell, materials.body), this.lid);
+    // A capsule that opens only at the front never lifts nor turns its lid (`capsulePose`): its shell
+    // and lid are one object, and it has no posts nor struts to draw (lot SORTIE-1: five objects
+    // fewer, the hall of Complexe at its budget).
+    const lifts = entity.mechanism?.type !== 'capsule' || entity.mechanism.opening !== 'facade';
+    inner.add(mesh(lifts ? parts.shell : parts.sealed, materials.body), this.lid);
     this.lid.position.set(0, CAPSULE_REFERENCE.hinge, -0.6);
-    this.lid.add(mesh(parts.lid, materials.body), this.facade);
+    if (lifts) this.lid.add(mesh(parts.lid, materials.body));
+    this.lid.add(this.facade);
     this.facade.position.set(0, 0, 1.2);
     this.facade.add(mesh(parts.facade, materials.body));
     this.glow = mesh(new T.BufferGeometry(), materials.lit);
     this.facade.add(this.glow);
-    for (const x of [-0.525, 0.525]) {
+    for (const x of lifts ? [-0.525, 0.525] : []) {
       const post = mesh(parts.post, materials.body);
       post.position.set(x, CAPSULE_REFERENCE.hinge, -0.55);
       const strut = mesh(parts.post, materials.body);

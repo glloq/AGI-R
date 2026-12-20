@@ -31,6 +31,8 @@ export interface RobotRig {
   trainee?(on: boolean): void;
   /** The straitjacket is there and drawn (it is fetched the first time a trainee asks it). */
   readonly vestWorn?: boolean;
+  /** The straitjacket is flying off (lot SORTIE-1): every frame is drawn until it is gone. */
+  readonly vestFlying?: boolean;
   update(position: Vector3Tuple, heading: number, spin?: number): void;
   outline(points?: number[]): number[];
   readonly beltPhases: readonly number[];

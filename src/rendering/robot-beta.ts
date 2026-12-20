@@ -16,6 +16,8 @@ import type { RobotRig } from './robot-rig';
 export const BETA_ROBOT_FILE = 'robot/r01-beta.glb';
 /** The trainee's straitjacket (greg's AGIR_R4_traineeVest, tools/robot-beta/convert-vest.mjs), in the hull's frame: fetched only for a trainee. */
 export const BETA_VEST_FILE = 'robot/r01-vest.glb';
+/** How long the straitjacket takes to fly off R-01 when other robots free its arms (lot SORTIE-1), ms. */
+export const DOFF_MS = 900;
 /** Its triangle budget (docs: robot-beta/blender-export-r01.md), grousers included. */
 export const BETA_ROBOT_BUDGET = 3000;
 
@@ -776,8 +778,37 @@ export class BetaRobot implements RobotRig {
     const worn = on && !!this.vest;
     const hull = this.chassis.getObjectByName(`${this.chassis.name}_mesh`) as Mesh | undefined;
     if (hull && this.hullCount) hull.geometry.setDrawRange(0, worn ? this.hullCount : Infinity);
-    if (this.vest) this.vest.visible = on;
+    if (!this.vest) return;
+    // Lot SORTIE-1: taken off while worn, the jacket flies up off the robot and shrinks away in
+    // DOFF_MS (the arms are drawn at once, under it). Presentation only: the World freed them already.
+    if (on) {
+      this.doffing = undefined;
+      this.vest.position.set(0, 0, 0);
+      this.vest.scale.setScalar(1);
+      this.vest.rotation.set(0, 0, 0);
+      this.vest.visible = true;
+      return;
+    }
+    if (!this.vest.visible) return;
+    const now = performance.now();
+    this.doffing ??= now;
+    const t = Math.min(1, (now - this.doffing) / DOFF_MS);
+    if (t >= 1) {
+      this.doffing = undefined;
+      this.vest.visible = false;
+      this.vest.position.set(0, 0, 0);
+      this.vest.scale.setScalar(1);
+      this.vest.rotation.set(0, 0, 0);
+      return;
+    }
+    // Pulled up (eased in), a quarter turn, smaller as it goes.
+    this.vest.position.set(0, 0.55 * t * t, -0.05 * t);
+    this.vest.rotation.set(0, t * Math.PI / 2, 0.2 * t);
+    this.vest.scale.setScalar(1 - 0.6 * t);
   }
+
+  /** Start of the jacket's flight off the robot (ms, `performance.now`), while it flies. */
+  private doffing: number | undefined;
 
   /** Builds the straitjacket's mesh: the jacket and its print, one geometry, one draw call. */
   wearVest(source: BufferGeometry) {
@@ -814,6 +845,10 @@ export class BetaRobot implements RobotRig {
 
   get isTrainee() {
     return this.trainee_;
+  }
+
+  get vestFlying() {
+    return this.doffing !== undefined;
   }
 
   get vestWorn() {

@@ -14,7 +14,7 @@ d'évolution », 2026-12-16) est terminé. Ce document dit, pour chaque note enc
 | 20 | Retirer l'édition du plan 2D | Fait | PLAN-20 (docs/status/2026-12-19-plan-20.md) : le plan d'un niveau ouvert se consulte, il se modifie dans Outils › Pièces ; éditeur complet gardé pour démarrer un niveau |
 | 11 | Découpe booléenne par formes | Reportée | Réponse 844 : temps réel trop cher ; « calculée une fois » à l'import, chantier Meshs |
 | 37 | Conduit à tapis qui monte et tourne en virage relevé | Reportée | Le fil « Simplifier la pose des conduits » (docs/110) refait les conduits : à faire après lui |
-| 44 | Cinématique de sortie de boîte avec d'autres robots | Reportée | Demande Animer + Orchestrer en séquence ; Orchestrer change encore (fil Automatiser) |
+| 44 | Cinématique de sortie de boîte avec d'autres robots | Fait | SORTIE-1 (docs/123) : action « Camisole du stagiaire » de R-01 (Animer et Orchestrer), drone et AGV de l'atelier dans Complexe |
 | 52 | Gestion des bras | Reportée | Le robot bêta a ses bras (RB-BETA, ROBOT-3 stagiaire) ; le jeu des bras (saisir, tourner) est un chantier de game design à cadrer avec greg |
 | 72 | Circuits logiques que le joueur emporte | Reportée | Gros chantier de game design, après les niveaux simples |
 

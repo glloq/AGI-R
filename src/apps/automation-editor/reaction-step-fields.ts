@@ -382,7 +382,7 @@ function shotFields(context: FieldsContext, step: Shot) {
   return { inline, below };
 }
 
-export const robotVerbs = ['goto', 'turn', 'look', 'head', 'jump', 'lamp', 'interact', 'grip', 'react', 'gesture'] as const;
+export const robotVerbs = ['goto', 'turn', 'look', 'head', 'jump', 'lamp', 'interact', 'grip', 'react', 'gesture', 'straitjacket'] as const;
 export function robotDefault(verb: (typeof robotVerbs)[number], room: Room): RobotCommand {
   switch (verb) {
     case 'goto': return { do: 'goto', to: [room.spawn[0], room.spawn[2]], timeout: 12, otherwise: 'continue' };
@@ -396,6 +396,8 @@ export function robotDefault(verb: (typeof robotVerbs)[number], room: Room): Rob
     case 'react': return { do: 'react', mood: 'yes' };
     // Offered only when the room has gestures (made in « Animer » › Robot › Gestes).
     case 'gesture': return { do: 'gesture', gesture: room.animations?.gestures?.[0]?.id ?? 'geste' };
+    // Lot SORTIE-1 (note 44): other robots free a trainee's arms.
+    case 'straitjacket': return { do: 'straitjacket', on: false };
   }
 }
 function robotFields(context: FieldsContext, step: Robot) {
@@ -417,6 +419,7 @@ function robotFields(context: FieldsContext, step: Robot) {
     case 'head': inline.push(select(`${key}.direction`, [['up', 'lever'], ['down', 'baisser']], action.direction, direction => set({ ...action, direction: direction as 'up' | 'down' }), 'Sens')); break;
     case 'jump': inline.push(' force ', numberField(`${key}.power`, action.power, power => set({ ...action, power: Math.max(0, Math.min(1, power)) }), { min: 0, max: 1, step: 0.1, label: 'Force (0 à 1)' })); break;
     case 'lamp': inline.push(select(`${key}.on`, [['on', 'allumer'], ['off', 'éteindre']], action.on ? 'on' : 'off', value => set({ ...action, on: value === 'on' }), 'Lampe')); break;
+    case 'straitjacket': inline.push(select(`${key}.on`, [['off', 'retirée (bras et pince rendus)'], ['on', 'remise']], action.on ? 'on' : 'off', value => set({ ...action, on: value === 'on' }), 'Camisole')); break;
     case 'interact':
       inline.push(...targetField(context, 'entity', action.entity, room.entities.filter(item => item.mechanism), target => set({ ...action, entity: target.id }), target => (target.mechanism ? undefined : 'rien à actionner')));
       break;

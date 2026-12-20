@@ -39,8 +39,8 @@ export default {
     // A moving platform (P-2, P-2b): R-01 drives on, it leaves to the east, then rises 30 cm northwards.
     add(platform('zia-plateforme-mobile', 'Plateforme mobile', [0.9, 3], { w: 0.8, d: 0.8, h: 0.07, style: 4, edge: 2 },
       { route: { points: [[2.6, 0, 0], [2.6, 0.3, -0.6]], mode: 'auto', speed: 0.5, dwell: 2, legs: [{ wait: 1 }, { speed: 0.3 }] } } as Partial<Entity>));
-    const cone = piece(structure, 'kit:traffic-cone', 'zia-plateforme-cone', 'Cône sur la plateforme', [1.15, 2.75], { solid: false, parent: 'zia-plateforme-mobile' });
-    add(up({ ...cone, position: [cone.position[0], 0.07 + cone.size[1] / 2, cone.position[2]], size: [0.18, cone.size[1], 0.18] }));
+    // (Its cone, an object carried along, left with lot SORTIE-1: the storey at its « PC modeste »
+    // budget once R-01 wears the trainee's straitjacket; the carrying stays checked on tests/fixtures/maps/complexe-v1.ts.)
     // Traps (P-3, P-3b): a hole into the dark in the south-west corner, three tiles over it, a
     // checkpoint north of it, the switch of two of the tiles.
     add(up(piece(structure, 'pit', 'zia-trou-noir', 'Trou noir', [1.4, 5.6], { size: [1.4, 0.1, 2.3] })));
