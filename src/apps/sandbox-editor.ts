@@ -312,6 +312,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     showRoutes: routes => host.session().edit.routes(routes),
     guides: segments => host.session().edit.guides(segments),
     handles: list => host.session().edit.handles(list),
+    // The duct tool's three move arrows (lot CONDUITS-6): the view's own gizmo.
+    gizmo: (center, hot) => host.session().edit.gizmo(center ? 'move' : undefined, center, hot),
     show3d: () => document.querySelector<HTMLButtonElement>('[data-aid="plan"][aria-pressed="true"]')?.click(),
     grid: () => Number(gridStep.value) || 0.01,
     blocked: (origin, direction, distance) => (draft?.entities ?? []).some(item => {

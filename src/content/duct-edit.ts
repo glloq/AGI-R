@@ -70,6 +70,27 @@ export function movedPoints(points: readonly Point[], index: number, to: Point):
 }
 
 /**
+ * Several points of a duct moved together along one axis (lot CONDUITS-6, the 3-axis handle):
+ * along Y their heights change; along X or Z they move, and each neighbour left behind follows
+ * across so that its side stays along X or Z (as `movedPoints` does for one point).
+ */
+export function movedGroup(points: readonly Point[], levels: readonly number[], indices: readonly number[], axis: 'x' | 'y' | 'z', by: number): { points: [number, number][]; levels: number[] } {
+  const set = new Set(indices);
+  const round = (value: number) => Math.round(value * 1000) / 1000;
+  if (axis === 'y') return { points: points.map(point => [point[0], point[1]] as [number, number]), levels: levels.map((value, index) => (set.has(index) ? round(value + by) : value)) };
+  const [dx, dz] = axis === 'x' ? [by, 0] : [0, by];
+  const moved = points.map((point, index) => (set.has(index) ? [round(point[0] + dx), round(point[1] + dz)] : [point[0], point[1]]) as [number, number]);
+  for (const index of set) {
+    for (const near of [index - 1, index + 1]) {
+      if (set.has(near) || !moved[near]) continue;
+      if (Math.abs(points[near]![1] - points[index]![1]) < EPS) moved[near]![1] = moved[index]![1];
+      else if (Math.abs(points[near]![0] - points[index]![0]) < EPS) moved[near]![0] = moved[index]![0];
+    }
+  }
+  return { points: moved, levels: [...levels] };
+}
+
+/**
  * What a click at `to` adds to a duct being drawn: the point, after a corner when it is off both
  * axes of the last one (the longer way first), since a duct's sides run along X or Z.
  */

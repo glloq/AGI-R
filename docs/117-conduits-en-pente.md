@@ -80,3 +80,18 @@ Lots prévus, dans cet ordre :
 5. **CONDUITS-10, culs-de-sac** : fermé (existe), à ventilateur (bout fermé + ventilateur), pente trop
    raide où R-01 glisse et repart en arrière.
 6. Tailles : largeur et hauteur intérieures au choix (hauteur déjà réglable de 23 cm à 1,5 m).
+
+## 7. CONDUITS-6 (2026-12-20) : poser et déplacer
+
+- **Départ à** (outil Conduits, avant de tracer) : hauteur du premier point, du sol à 2 m ; Page↑ Page↓
+  pendant le tracé règlent toujours le point suivant.
+- Les nouveaux conduits n'ont **pas de rampe d'accès** à leurs bouches (`rampless: [true, true]`) :
+  avant, un conduit posé en hauteur était refusé faute de place pour sa rampe. La case « Rampe d'accès
+  dans la pièce » de la fiche d'un bout la remet.
+- **Poignée 3 axes** (celle de l'outil Déplacer de la vue) visible dès qu'un conduit est choisi : sur sa
+  poignée centrale elle déplace tout le conduit (X, Z au pas de la grille, Y par 5 cm) ; sur des points
+  pris elle ne déplace qu'eux. Elle remplace la flèche verte de CONDUITS-5.
+- **Maj + clic** sur un point : pris avec les autres (boules orange) ; Échap les lâche. Les voisins non
+  pris suivent en travers pour que chaque côté reste selon X ou Z (`movedGroup`, duct-edit.ts).
+- Schéma : `ducts[].elevation` accepte jusqu'à 2 m comme ses points (un conduit monté d'un bloc
+  au-delà de 1 m était refusé par le schéma) ; assouplissement, sans migration.
