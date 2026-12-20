@@ -292,3 +292,19 @@ test('Conduits : une montée tracée dans la vue 3D, Maj + souris pour la hauteu
   const points = (await view.getAttribute('data-duct-points'))!.split(',');
   expect(points.at(-1)).toBe('2.4 -2.9');
 });
+
+test('Conduits : un conduit qui fait le tour de la pièce laisse tracer au milieu (greg 2026-12-20)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/conduit-autour'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.locator(hooks.leftTab.outils).click();
+  await openTool(left, 'ducts');
+  // Inside the U of conduit-1 (its shell is one entity whose box covers the room): a new duct.
+  const [a, b] = await screen(view, [[-2, 0, 1], [2, 0, 1]]);
+  await page.mouse.click(a![0], a![1]);
+  await page.mouse.click(b![0], b![1]);
+  await page.keyboard.press('Enter');
+  await expect(view).toHaveAttribute('data-duct-selected', 'conduit-2');
+  await expect(view).toHaveAttribute('data-duct-points', '-2 1,2 1');
+});
