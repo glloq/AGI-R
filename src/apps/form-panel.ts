@@ -6,7 +6,8 @@ import { platformSection, springSection } from './platform-panel';
 import { beltSection, pitSection, rampSection, type RoomEdit } from './ramp-panel';
 import { isFloorBelt } from '../content/belt-chain';
 import { isIndustrialConveyor } from '../content/conveyor-size';
-import { conveyorSection } from './conveyor-panel';
+import { conveyorSection, lineSection } from './conveyor-panel';
+import { lineOfPiece } from '../content/conveyor-line';
 
 type Update = (id: string, change: (entity: Entity) => Entity, live?: boolean) => void;
 
@@ -24,6 +25,8 @@ export function formSection(entity: Entity, update: Update, room?: Room, edit?: 
   if (!form && entity.shape === 'ramp' && entity.slope && !entity.mechanism) return rampSection(entity, update, room, edit);
   // A hole into the dark (lot PF-2b): its own fall time or the level's.
   if (!form && entity.mechanism?.type === 'zone' && entity.mechanism.pit) return pitSection(entity, update, room);
+  // A piece of a conveyor line laid by points (lot CONVOYEURS-1): the line's dressing, width, speed.
+  if (!form && room && entity.mechanism?.type === 'conveyor' && lineOfPiece(room, entity)) return lineSection(entity, room, edit);
   // A floor belt (lot PF-6): laid on by pieces, its line's speed and way.
   if (!form && isFloorBelt(entity)) return beltSection(entity, update, room, edit);
   // An industrial conveyor (lot TAPIS-1): ready sizes, length, width, height in metres.

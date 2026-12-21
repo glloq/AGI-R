@@ -65,9 +65,9 @@ test('rail : objets et socles de la salle dans « Actionneurs », chacun avec sa
   await side.locator('[data-equipment-model="module"]').click();
   await expect(side.locator('[data-equipment-item]')).toHaveCount(before + 1);
   await expect(side.locator('[data-equipment-pair][data-warn]').last()).toHaveText('Aucun socle ne l’attend');
-  await side.locator('[data-equipment-model="prefab:door-fuse"]').click();
-  // The fuse, the box that takes it, and the button behind the door (all actuators, AC-4).
-  await expect(side.locator('[data-equipment-item]')).toHaveCount(before + 4);
+  await side.locator('[data-equipment-model="kit:fuse-box"]').click();
+  // The box comes with the fuse it takes, no door around it (lot ACT-1, greg 2026-12-21).
+  await expect(side.locator('[data-equipment-item]')).toHaveCount(before + 3);
   await expect(side.locator('[data-equipment-pair]', { hasText: 'Attend « Fusible' }).last()).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('objets.png') });
 });

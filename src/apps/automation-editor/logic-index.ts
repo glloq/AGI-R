@@ -75,7 +75,7 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
   only.checked = true;
   const onlyLabel = el('label', { class: 'logic-only', 'data-logic-only-label': '' }, only, el('span', { 'data-logic-only-name': '' }));
   const head = el('div', { class: 'logic-head' },
-    el('p', { class: 'logic-title' }, el('strong', { text: 'Logique du niveau' }), ' ', el('small', { 'data-logic-total': '', role: 'status' })),
+    el('p', { class: 'logic-title' }, el('strong', { text: 'Toutes les lignes' }), ' ', el('small', { 'data-logic-total': '', role: 'status' })),
     search, onlyLabel);
   const summary = el('div', { class: 'logic-summary', 'data-logic-summary': '', 'aria-live': 'polite' });
   const warnings = el('details', { class: 'logic-warnings', 'data-logic-warnings': '' });

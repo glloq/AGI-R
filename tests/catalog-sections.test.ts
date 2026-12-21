@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { appearanceChoices, catalogFamilies, decorFunction, functionalDefault, functionalKit, hiddenEntries, itemValues } from '../src/content/catalog-sections';
 import { kitAssetFits, type KitAssetId } from '../src/content/asset-kit';
 import { kitAssets } from '../src/content/kit-catalog';
-import { createPiece, pieceOptions } from '../src/content/pieces';
+import { createPiece, pieceOptions, socketCompanion } from '../src/content/pieces';
 import { buildTemplate } from '../src/content/room-templates';
 import { prefabLibrary } from '../src/content/prefabs';
 import { mechanismSchema } from '../src/content/room';
@@ -47,7 +47,10 @@ describe('catalogue sections (docs/engine/31)', () => {
       const piece = createPiece(empty, `kit:${asset}`);
       expect(piece.mechanism?.type, asset).toBe(functionalDefault(asset)!.type);
       expect(piece.solid, asset).toBe(piece.mechanism?.type === 'door');
-      const parsed = roomSchema.safeParse({ ...empty, entities: [...empty.entities, piece] });
+      // A socket comes with its object (lot ACT-1): alone, it would wait for nothing.
+      const companion = socketCompanion(empty, piece, 0, 0);
+      expect(companion === undefined, asset).toBe(piece.mechanism?.type !== 'socket');
+      const parsed = roomSchema.safeParse({ ...empty, entities: [...empty.entities, piece, ...companion ? [companion] : []] });
       expect(parsed.success, `${asset} ${parsed.error?.issues[0]?.message}`).toBe(true);
     }
     // Decor stays decor.

@@ -1,0 +1,54 @@
+import { button, el } from './reaction-dom';
+import type { LogicSummary, LogicTarget } from './mixed-view';
+
+/**
+ * « Sommaire » of « Orchestrer » (ORCH-G1, docs/131): the parts of the level whose logic the graph
+ * can show, each with its count: the whole level, the pieces in the order of the plan, the puzzles
+ * (a reaction's `group`), the author's sheets, and the object chosen in « Construire », which no
+ * longer greys the graph on arrival: « Voir » lights its chain.
+ */
+export function mountLogicSummary(root: HTMLElement, host: { show(target: LogicTarget): void; newSheet(): void }) {
+  root.classList.add('logic-sommaire');
+  const row = (label: string, count: string, attrs: Record<string, string>, target: LogicTarget, current: boolean, title?: string) => {
+    const item = button('', { ...attrs, class: 'logic-sommaire-row', ...(title ? { title } : {}) }, () => host.show(target));
+    item.append(el('span', { text: label }), el('small', { text: count }));
+    if (current) item.setAttribute('aria-current', 'true');
+    return item;
+  };
+  const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
+  return {
+    fill(summary: LogicSummary | undefined) {
+      if (!summary) { root.replaceChildren(); return; }
+      const { shown } = summary;
+      const whole = !shown.overview && !shown.piece && !shown.topic && !shown.sheet;
+      const parts: HTMLElement[] = [
+        el('h3', { text: 'Sommaire' }),
+        row('Vue d’ensemble', String(summary.pieces.length), { 'data-summary': 'overview' }, { kind: 'overview' }, !!shown.overview, 'Le plan des pièces : ce qui s’y déclenche et ce qui passe de l’une à l’autre'),
+        row('Tout le niveau', String(summary.total), { 'data-summary': 'level' }, { kind: 'level' }, whole, 'Toute la logique du niveau dans le graphe'),
+      ];
+      if (summary.pieces.length) {
+        parts.push(el('h4', { text: 'Pièces' }));
+        for (const piece of summary.pieces) parts.push(row(piece.label, piece.count + (piece.builtin ? ` · ⚙ ${piece.builtin}` : ''),
+          { 'data-summary-piece': piece.id }, { kind: 'piece', id: piece.id }, shown.piece === piece.id,
+          `${plural(piece.count, 'réaction ou lien')}${piece.builtin ? `, ${piece.builtin} intégré(s) aux objets` : ''} : seulement cette pièce dans le graphe`));
+      }
+      if (summary.topics.length) {
+        parts.push(el('h4', { text: 'Énigmes' }));
+        for (const topic of summary.topics) parts.push(row(topic.name, String(topic.count), { 'data-summary-topic': topic.name },
+          { kind: 'topic', name: topic.name }, shown.topic === topic.name, 'Les réactions de cette énigme, et les messages, mémoires et dialogues qu’elles partagent'));
+      }
+      parts.push(el('h4', { text: 'Feuilles' }));
+      for (const sheet of summary.sheets) parts.push(row(sheet.label, String(sheet.count), { 'data-summary-sheet': sheet.id },
+        { kind: 'sheet', id: sheet.id }, shown.sheet === sheet.id, 'Votre feuille : les réactions et liens que vous y avez rangés'));
+      parts.push(button('+ Nouvelle feuille', { class: 'logic-sommaire-new', 'data-summary-new-sheet': '', title: 'Ranger des réactions et des liens dans une feuille à vous' }, () => host.newSheet()));
+      if (summary.object) {
+        const object = summary.object;
+        const card = el('div', { class: 'logic-sommaire-object', 'data-summary-chosen': object.id });
+        card.append(el('strong', { text: object.label }), el('small', { text: [object.piece, plural(object.count, 'logique')].filter(Boolean).join(' · ') }));
+        if (!object.shown) card.append(button('Voir', { 'data-summary-object': '', title: 'Éclairer sa chaîne dans le graphe' }, () => host.show({ kind: 'object' })));
+        parts.push(el('h4', { text: 'Objet choisi' }), card);
+      }
+      root.replaceChildren(...parts);
+    },
+  };
+}

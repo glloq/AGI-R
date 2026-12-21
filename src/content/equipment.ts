@@ -223,16 +223,19 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   actuator: {
     name: 'Actionneurs',
     help: 'Ce que R-01 utilise pour actionner quelque chose : objets à ramasser et socles, boutons, interrupteurs, leviers, digicode, zones de détection, caisses à pousser. Ce qu’ils commandent se règle dans « Orchestrer ».',
-    types: ['item', 'socket', 'switch', 'timed-button', 'step-button', 'lever', 'crank', 'selector', 'keypad', 'terminal', 'zone', 'plate', 'weight-plate', 'light-sensor', 'facing-sensor', 'push-block'],
+    types: ['item', 'socket', 'switch', 'timed-button', 'step-button', 'counter', 'lever', 'crank', 'selector', 'keypad', 'terminal', 'zone', 'plate', 'weight-plate', 'light-sensor', 'facing-sensor', 'push-block'],
     models: [
-      // Collectables (greg: floppy, card; key and fuse will go to the humanoid mode later).
+      // Objects and their sockets (lot ACT-1, greg 2026-12-21): the actuator alone, no safe, door or
+      // cabinet around it; a socket posed alone comes with its object.
       { value: 'floppy', label: 'Disquette' },
-      { value: 'prefab:model-safe', label: 'Carte d’accès + lecteur' },
-      { value: 'prefab:door-key', label: 'Clé + serrure (mode humanoïde plus tard)' },
-      { value: 'prefab:door-fuse', label: 'Fusible + boîte (mode humanoïde plus tard)' },
-      { value: 'module', label: 'Module à transporter' },
+      { value: 'kit:card-reader', label: 'Lecteur de carte (fente) + carte' },
+      { value: 'kit:access-card', label: 'Carte d’accès' },
+      { value: 'kit:fuse-box', label: 'Boîte à fusible + fusible' },
+      { value: 'kit:fuse', label: 'Fusible' },
+      { value: 'kit:keyhole', label: 'Serrure + clé' },
+      { value: 'module', label: 'Module d’énergie (à saisir)' },
+      { value: 'kit:module-dock', label: 'Socle + module d’énergie' },
       { value: 'portable', label: 'Objet à saisir' },
-      { value: 'socket', label: 'Socle' },
       // Buttons and switches.
       { value: 'kit:wall-button', label: 'Bouton mural' },
       { value: 'kit:wall-switch', label: 'Interrupteur mural' },
@@ -243,22 +246,27 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       { value: 'kit:toggle-switch', label: 'Interrupteur à bascule' },
       { value: 'kit:flat-switch', label: 'Interrupteur plat' },
       { value: 'kit:emergency-stop', label: 'Arrêt d’urgence' },
+      // Lot ACT-2: drawn again (kit lot 32); the lever, crank and selector turn their handle alone.
       { value: 'switch', label: 'Interrupteur' },
       { value: 'timed-button', label: 'Bouton temporisé' },
       { value: 'step-button', label: 'Bouton à crans' },
       { value: 'lever', label: 'Levier' },
       { value: 'crank', label: 'Manivelle' },
       { value: 'selector', label: 'Sélecteur rotatif' },
+      // Lot ACT-4 (kit lot 33): new actuators on the mechanisms the engine plays.
+      { value: 'counter', label: 'Bouton compteur (N appuis)' },
+      { value: 'kit:pull-handle', label: 'Poignée à tirer' },
+      { value: 'kit:thumbwheel', label: 'Molette crantée' },
       { value: 'kit:digicode', label: 'Digicode (code à taper)' },
       { value: 'kit:keypad', label: 'Clavier à chiffres' },
       { value: 'kit:handwheel', label: 'Volant à crans' },
-      { value: 'prefab:electric-cabinet', label: 'Armoire électrique à commutateurs' },
       // Detection.
       { value: 'zone', label: 'Zone de détection (invisible)' },
       { value: 'plate', label: 'Plaque au sol' },
+      { value: 'kit:foot-pedal', label: 'Pédale au sol' },
       { value: 'weight-plate', label: 'Plaque de poids' },
       { value: 'light-sensor', label: 'Capteur de lumière' },
-      { value: 'facing-sensor', label: 'Capteur d’orientation' },
+      { value: 'facing-sensor', label: 'Cible à viser (orientation)' },
       // Pushed by R-01.
       { value: 'push-block', label: 'Caisse à pousser' },
     ],
