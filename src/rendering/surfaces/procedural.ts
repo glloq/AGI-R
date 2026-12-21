@@ -32,6 +32,53 @@ const wrapped = (g: CanvasRenderingContext2D, size: number, x: number, y: number
   }
 };
 
+/** Three neighbouring yarns of a carpet: the tint of the surface multiplies them, so they follow it. */
+const YARNS = [[116, 121, 145], [124, 126, 147], [111, 121, 142]] as const;
+/** The shade between the loops. */
+const PILE_SHADE = [70, 73, 90] as const;
+
+/**
+ * Carpet pile: staggered rows of small slanted loops, light on one side and dark on the other, over
+ * the shade between them. Broad soft waves (whole periods: seamless) lay the pile one way or the
+ * other, as if walked on. `squares` paints four carpet tiles instead, the pile turned a quarter
+ * between neighbours. All of it is in the picture: nothing more per frame. Written pixel by pixel
+ * (wrapped at the edges): thousands of canvas ellipses took five times longer.
+ */
+const pile = (g: CanvasRenderingContext2D, size: number, rnd: () => number, squares = false) => {
+  const image = g.createImageData(size, size);
+  const data = image.data;
+  for (let i = 0; i < data.length; i += 4) {
+    for (let k = 0; k < 3; k++) data[i + k] = PILE_SHADE[k]!;
+    data[i + 3] = 255;
+  }
+  const cells = Math.max(8, Math.round(size / 8) * 2);
+  const step = size / cells;
+  const wave = Math.PI * 2 / size;
+  const reach = Math.ceil(step * 0.7);
+  for (let row = 0; row < cells; row++) for (let column = 0; column < cells; column++) {
+    const x = (column + (row % 2 ? 0.75 : 0.25) + (rnd() - 0.5) * 0.5) * step;
+    const y = (row + 0.5 + (rnd() - 0.5) * 0.5) * step;
+    const across = squares && (column < cells / 2) !== (row < cells / 2);
+    const nap = squares ? (across ? -0.035 : 0.035)
+      : 0.022 * Math.sin((x + 2 * y) * wave + 1.3 * Math.sin(y * wave)) + 0.02 * Math.sin((2 * x - y) * wave + 2);
+    const tone = 1 + nap + (rnd() - 0.5) * 0.22;
+    const yarn = YARNS[Math.floor(rnd() * YARNS.length)]!;
+    const lean = (across ? -0.75 : 0.75) + (rnd() - 0.5) * 1.1;
+    const cos = Math.cos(lean);
+    const sin = Math.sin(lean);
+    for (let py = Math.floor(y) - reach; py <= y + reach; py++) for (let px = Math.floor(x) - reach; px <= x + reach; px++) {
+      const dx = (px + 0.5 - x) / step;
+      const dy = (py + 0.5 - y) / step;
+      const cover = Math.min(1, 2.5 * (1 - Math.hypot((dx * cos + dy * sin) / 0.7, (dy * cos - dx * sin) / 0.48)));
+      if (cover <= 0) continue;
+      const light = tone * (1.05 - 0.3 * dx - 0.5 * dy);
+      const at = (((py + size) % size) * size + (px + size) % size) * 4;
+      for (let k = 0; k < 3; k++) data[at + k] = data[at + k]! + (yarn[k]! * light - data[at + k]!) * cover;
+    }
+  }
+  g.putImageData(image, 0, 0);
+};
+
 /** One texture repeat per material; tiling edges match so repeats are seamless. */
 const painters: Record<ProceduralMaterialId, Paint> = {
   concrete(g, size, rnd) {
@@ -176,11 +223,17 @@ const painters: Record<ProceduralMaterialId, Paint> = {
       g.fill();
     }
   },
-  carpet(g, size, rnd) {
-    g.fillStyle = '#6b6f86';
-    g.fillRect(0, 0, size, size);
-    speckle(g, size, rnd, size * 10, 0.25);
-    speckle(g, size, rnd, size * 6, 0.12, true);
+  carpet: (g, size, rnd) => pile(g, size, rnd),
+  'carpet-tiles'(g, size, rnd) {
+    pile(g, size, rnd, true);
+    // A thin joint around each of the four tiles, half of it on each edge of the picture.
+    g.fillStyle = 'rgba(24,26,38,0.4)';
+    const joint = Math.max(1, size / 128);
+    for (const at of [0, size / 2 - joint / 2, size - joint / 2]) {
+      const width = at && at < size / 2 ? joint : joint / 2;
+      g.fillRect(at, 0, width, size);
+      g.fillRect(0, at, size, width);
+    }
   },
   wallpaper(g, size, rnd) {
     g.fillStyle = '#e6dcc6';
