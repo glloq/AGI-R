@@ -177,7 +177,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
     name: 'Garniture',
     help: 'Meubles garnis d’objets du kit, rangés par pièce : glissez-en un dans la vue (ou cliquez pour le poser au centre), puis choisissez sa garniture dans l’inspecteur (nue, rangée, clairsemée, en désordre). Un meuble nu du Catalogue se garnit aussi.',
     types: [],
-    assets: Object.values(dressings).map(dressing => dressing.base),
+    assets: Object.values(dressings).map(dressing => dressing.base).filter(base => !base.startsWith('form:')),
     models: DRESSING_ROOMS.flatMap(([group, keys]) => keys.map(key => ({ value: `prefab:${key}`, label: dressings[key]!.baseLabel, group }))),
   },
   // Lot CO-5: what moves in a workshop, from the engine's conveyor and articulated parts.
@@ -348,6 +348,7 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
     || (family === 'ambience' && ambient(entity))
     || (entity.mechanism && types.includes(entity.mechanism.type) && !(family === 'speaker' && ambient(entity)) && !(family === 'display' && screen(entity)) && !(family === 'actuator' && (plumbing(entity) || game(entity))))
     || (entity.model !== undefined && assets?.includes(entity.model)) || (background !== undefined && screen(entity))
+    || (family === 'furnishing' && entity.form?.shape === 'shelving')
     || (family === 'platform' && (entity.form?.shape === 'platform' || (entity.mechanism?.type === 'zone' && ((entity.mechanism as { pit?: boolean }).pit === true || (entity.mechanism as { checkpoint?: boolean }).checkpoint === true))))
       // OUTILS-2: a stair or a ramp posed in the room (not those the plan builds).
       || (family === 'stairs' && entity.structure === undefined && (entity.shape === 'stairs' || entity.shape === 'ramp'))

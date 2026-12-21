@@ -1,5 +1,8 @@
 import { kitColors, type KitAssetId } from './asset-kit';
 import { kitCollidersFor } from './kit-colliders';
+import { shelvingBoards } from '../geometry/shelving';
+
+import { primitiveDefaults, type PrimitiveId } from '../geometry/primitives';
 import type { Prefab } from './prefabs';
 import type { Entity, Room } from './room';
 
@@ -33,18 +36,20 @@ export interface DressingItem {
 /** Another way to fill the same furniture (outil Déco › Garniture, « Arrangement »). */
 export interface Arrangement {
   readonly label: string;
-  readonly items: (size: Vec3) => readonly DressingItem[];
+  readonly items: (size: Vec3, params?: Readonly<Record<string, number>>) => readonly DressingItem[];
 }
 
 export interface Dressing {
   /** Name of the assembly in the catalogue. */
   readonly label: string;
-  readonly base: KitAssetId;
+  /** A bare model of the kit, or a parametric form (`form:shelving`, lot MEUBLES-1). */
+  readonly base: KitAssetId | `form:${string}`;
   readonly baseLabel: string;
   /** Size and colour of the furniture in the catalogue (a level may use others). */
   readonly size: Vec3;
   readonly color: string;
-  readonly items: (size: Vec3) => readonly DressingItem[];
+  /** The objects for the furniture's local size (and its form's parameters, for a parametric one). */
+  readonly items: (size: Vec3, params?: Readonly<Record<string, number>>) => readonly DressingItem[];
   /** Name of `items` among the arrangements, when there are others. */
   readonly arrangement?: string;
   /** Other arrangements of the same furniture (a workbench for electronics, a welding station…). */
@@ -63,6 +68,46 @@ const box = (model: KitAssetId, label: string, at: Vec3, size: Vec3, color?: str
 /** An object standing on the floor beside the furniture, solid (a station's cart, a gas bottle). */
 const beside = (model: KitAssetId, label: string, at: [number, number], size: Vec3, color?: string): DressingItem =>
   ({ ...box(model, label, [at[0], 0, at[1]], size, color), solid: true });
+
+
+/** An object of a shelving's arrangement at its own size, scaled down to fit a board. */
+type Stock = readonly [model: KitAssetId, label: string, size: Vec3, color?: string];
+/** Most objects a parametric shelving carries, whatever its size (the budget of a modest PC). */
+export const SHELVING_MAX_ITEMS = 11;
+
+/**
+ * The objects of a parametric shelving (lot MEUBLES-1): on each board, as many as its width holds,
+ * cycling through the arrangement's stock board by board, each scaled to the board's clearance and
+ * depth; never more than `SHELVING_MAX_ITEMS` in all. The garnish follows the size and the boards.
+ */
+const stocked = (levels: readonly (readonly Stock[])[]) => ([w, h, d]: Vec3, params: Readonly<Record<string, number>> = {}): DressingItem[] => {
+  const boards = shelvingBoards({ ...params, h });
+  // The top of a low shelving takes objects too; a tall one keeps its top bare.
+  const used = h <= 1.3 ? boards : boards.slice(0, -1);
+  const inner = w - 0.08;
+  const items: DressingItem[] = [];
+  used.forEach((top, level) => {
+    const clearance = (boards[level + 1] ?? top + 0.55) - top - 0.055;
+    if (clearance < 0.08) return;
+    const stock = levels[level % levels.length]!;
+    let x = -inner / 2;
+    let k = 0;
+    for (;;) {
+      if (items.length >= SHELVING_MAX_ITEMS) return;
+      const [model, label, [sx, sy, sz], color] = stock[k % stock.length]!;
+      const scale = Math.min(1, clearance / sy, (0.85 * d) / sz);
+      const width = sx * scale;
+      if (x + width > inner / 2 + 1e-6) return;
+      items.push(box(model, label, [x + width / 2, top, 0], [width, sy * scale, sz * scale], color));
+      x += width + 0.04;
+      k++;
+    }
+  });
+  return items;
+};
+const CARTON: Stock = ['cardboard-box', 'Carton', [0.4, 0.3, 0.3]];
+const ARCHIVES: Stock = ['archive-boxes', 'Boîtes d’archives', [0.4, 0.4, 0.35]];
+const BIN: Stock = ['parts-bin', 'Bac de pièces détachées', [0.5, 0.25, 0.35]];
 
 /** Every dressing of the kit, by prefab key (`dressed-<furniture>`). */
 export const dressings: Readonly<Record<string, Dressing>> = {
@@ -579,6 +624,18 @@ export const dressings: Readonly<Record<string, Dressing>> = {
       box('mug', 'Gobelet', [0, h, -0.38 * d], [0.11, 0.1, 0.09], '#7fd4ff'),
     ],
   },
+  // Lot MEUBLES-1 (docs/134): one parametric shelving, its width, height, boards, back and style in
+  // the inspector; the garnish follows them.
+  'dressed-shelving': {
+    label: 'Étagère réglable garnie', base: 'form:shelving', baseLabel: 'Étagère réglable', size: [1.2, 1.8, 0.45], color: '#8a949c', arrangement: 'Cartons',
+    items: stocked([[CARTON, ARCHIVES], [ARCHIVES, CARTON]]),
+    more: [
+      { label: 'Bacs de pièces', items: stocked([[BIN]]) },
+      { label: 'Caisses et bidons', items: stocked([[['cargo-crate', 'Caisse renforcée', [0.45, 0.45, 0.45]]], [['jerrycan', 'Jerrican', [0.36, 0.46, 0.17], '#c0392b'], ['jerrycan', 'Jerrican', [0.36, 0.46, 0.17], '#3d5a40']], [CARTON]]) },
+      { label: 'Atelier', items: stocked([[['toolbox', 'Caisse à outils', [0.4, 0.25, 0.2], '#e2b13c'], BIN], [['cable-reel', 'Touret de câble', [0.36, 0.6, 0.6], '#4a3a2a'], CARTON]]) },
+      { label: 'Archives', items: stocked([[ARCHIVES], [['file-stack', 'Pile de dossiers', [0.32, 0.18, 0.25], '#c9a227'], ['book-stack', 'Pile de livres', [0.3, 0.26, 0.22], '#2a6f97']]]) },
+    ],
+  },
 };
 
 /**
@@ -601,7 +658,7 @@ export const DRESSING_ROOMS: readonly (readonly [string, readonly string[]])[] =
   ['Salle de contrôle', ['dressed-site-map-table', 'dressed-bookcase']],
   ['Archives', ['dressed-mobile-shelving', 'dressed-binder-shelf', 'dressed-card-catalog', 'dressed-tambour-cabinet']],
   ['Atelier', ['dressed-workbench', 'dressed-table', 'dressed-shelf', 'dressed-chemical-cabinet']],
-  ['Stockage', ['dressed-storage-rack', 'dressed-pallet', 'dressed-dry-store-shelf', 'dressed-locker']],
+  ['Stockage', ['dressed-shelving', 'dressed-storage-rack', 'dressed-pallet', 'dressed-dry-store-shelf', 'dressed-locker']],
   ['Robotique', ['dressed-robot-lockers']],
   ['Électricité et serveurs', ['dressed-server-rack', 'dressed-battery-rack']],
   ['Labo et soins', ['dressed-lab-bench', 'dressed-optical-table', 'dressed-treatment-cart']],
@@ -619,14 +676,14 @@ export const DRESSING_ROOMS: readonly (readonly [string, readonly string[]])[] =
 const LEAN = [3, -4, 1, 5, -2, -5, 2, 4, -3, 6, -1];
 
 /** The objects of a garnish, in the furniture's frame (`size` = its local size). */
-export function garnishItems(dressing: Dressing, size: Vec3, garnish: Garnish = 'tidy', arrangement = 0): readonly DressingItem[] {
+export function garnishItems(dressing: Dressing, size: Vec3, garnish: Garnish = 'tidy', arrangement = 0, params?: Readonly<Record<string, number>>): readonly DressingItem[] {
   if (garnish === 'none') return [];
   const chosen = arrangementsOf(dressing)[arrangement] ?? arrangementsOf(dressing)[0]!;
   const lean = (item: DressingItem, index: number, factor: number): DressingItem => {
     const angle = item.solid ? 0 : Math.max(-20, Math.min(20, LEAN[index % LEAN.length]! * factor));
     return angle ? { ...item, angle } : item;
   };
-  const items = chosen.items(size);
+  const items = chosen.items(size, params);
   if (garnish === 'tidy') return items.map((item, index) => lean(item, index, 1));
   if (garnish === 'sparse') return (items.length < 2 ? items : items.filter((_, index) => index % 2 === 0)).map((item, index) => lean(item, index, 1));
   // En désordre: each object slid sideways (a fixed pattern, the same every time), kept on its
@@ -665,6 +722,8 @@ export interface DressedPlacement {
   readonly garnish?: Garnish;
   /** Which of its arrangements (`arrangementsOf`), the first by default. */
   readonly arrangement?: number;
+  /** The parameters of a parametric furniture (its form's), its defaults when absent. */
+  readonly params?: Readonly<Record<string, number>>;
 }
 
 const turn = ([x, z]: [number, number], yaw: number): [number, number] => {
@@ -687,13 +746,17 @@ export function dressedEntities(key: string, placement: DressedPlacement): Entit
   const [cx, cy, cz] = placement.position;
   const floor = cy - world[1] / 2;
   const baseId = placement.baseId ?? `${placement.prefix}-base`;
-  const colliders = kitCollidersFor(dressing.base, local);
+  // A parametric furniture (lot MEUBLES-1) is a form: its parameters, the kit's block as its model.
+  const shape = dressing.base.startsWith('form:') ? dressing.base.slice(5) : undefined;
+  const params = shape ? { ...primitiveDefaults(shape as PrimitiveId), ...placement.params } : undefined;
+  const colliders = shape ? undefined : kitCollidersFor(dressing.base as KitAssetId, local);
   const base = {
     id: baseId, label: placement.label ?? dressing.baseLabel, position: [...placement.position], size: [...world],
-    color: placement.color ?? dressing.color, solid: true, model: dressing.base,
+    color: placement.color ?? dressing.color, solid: true, model: shape ? 'block' : dressing.base,
+    ...(shape ? { form: { shape, params } } : {}),
     ...(yaw ? { yaw } : {}), ...(colliders ? { colliders } : {}), ...(placement.assembly ? { assembly: placement.assembly } : {}),
   } as Entity;
-  const items = garnishItems(dressing, local, placement.garnish, placement.arrangement).map((item, index) => {
+  const items = garnishItems(dressing, local, placement.garnish, placement.arrangement, params).map((item, index) => {
     const [dx, dz] = turn([item.at[0], item.at[2]], yaw);
     const itemYaw = (yaw + (item.yaw ?? 0)) % 4;
     const size: Vec3 = itemYaw % 2 ? [item.size[2], item.size[1], item.size[0]] : [...item.size];
@@ -722,6 +785,12 @@ export function dressingKeyOf(model: string | undefined) {
   return model ? Object.keys(dressings).find(key => dressings[key]!.base === model) : undefined;
 }
 
+/** The dressing of an entity: its parametric form's (lot MEUBLES-1), else its kit model's. */
+export function dressingKeyFor(entity: Pick<Entity, 'model' | 'form'> | undefined) {
+  if (!entity) return undefined;
+  return entity.form ? dressingKeyOf(`form:${entity.form.shape}`) : dressingKeyOf(entity.model);
+}
+
 /** The objects of `base`'s garnish: on it (`parent`), decor, of the same assembly. */
 export const garnishOn = (room: Pick<Room, 'entities'>, base: Entity) => base.assembly
   ? room.entities.filter(entity => entity.parent === base.id && entity.assembly === base.assembly)
@@ -733,14 +802,14 @@ export const garnishOn = (room: Pick<Room, 'entities'>, base: Entity) => base.as
  */
 export function garnishBase(room: Pick<Room, 'entities'>, entity: Entity | undefined): Entity | undefined {
   if (!entity) return undefined;
-  if (dressingKeyOf(entity.model)) return entity;
+  if (dressingKeyFor(entity)) return entity;
   const parent = entity.parent ? room.entities.find(other => other.id === entity.parent) : undefined;
-  return parent && dressingKeyOf(parent.model) && garnishOn(room, parent).includes(entity) ? parent : undefined;
+  return parent && dressingKeyFor(parent) && garnishOn(room, parent).includes(entity) ? parent : undefined;
 }
 
 const placementOf = (base: Entity, prefix: string, garnish: Garnish, assembly: string, arrangement = 0): DressedPlacement => ({
   prefix, baseId: base.id, position: [...base.position] as Vec3, size: [...base.size] as Vec3, assembly, garnish, arrangement,
-  ...(base.yaw ? { yaw: base.yaw } : {}),
+  ...(base.yaw ? { yaw: base.yaw } : {}), ...(base.form ? { params: base.form.params } : {}),
 });
 
 /**
@@ -748,7 +817,7 @@ const placementOf = (base: Entity, prefix: string, garnish: Garnish, assembly: s
  * when its objects were moved or changed by hand (the arrangement then the nearest by its objects).
  */
 export function garnishOf(room: Pick<Room, 'entities'>, base: Entity): { readonly garnish: Garnish | 'custom'; readonly arrangement: number } {
-  const key = dressingKeyOf(base.model);
+  const key = dressingKeyFor(base);
   const on = garnishOn(room, base);
   if (!key || !on.length) return { garnish: 'none', arrangement: 0 };
   const same = (a: readonly number[], b: readonly number[]) => a.every((value, axis) => Math.abs(value - b[axis]!) < 2e-3);
@@ -775,7 +844,7 @@ export function garnishOf(room: Pick<Room, 'entities'>, base: Entity): { readonl
  */
 export function regarnish(room: Room, baseId: string, garnish: Garnish, arrangement = 0): Room {
   const base = room.entities.find(entity => entity.id === baseId);
-  const key = dressingKeyOf(base?.model);
+  const key = dressingKeyFor(base);
   if (!base || !key) throw new Error(`Pas de garniture pour cet objet : ${baseId}`);
   const removed = new Set(garnishOn(room, base).map(entity => entity.id));
   const kept = room.entities.filter(entity => !removed.has(entity.id));

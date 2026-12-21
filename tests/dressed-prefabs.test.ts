@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'vitest';
-import { DRESSING_ROOMS, arrangementsOf, dressedEntities, dressedPrefabs, dressings, garnishBase, garnishOf, regarnish } from '../src/content/dressed-prefabs';
+import { buildShelving, shelvingBoards } from '../src/geometry/shelving';
+import { formSize, withFormChange } from '../src/content/forms';
+import { DRESSING_ROOMS, SHELVING_MAX_ITEMS, arrangementsOf, dressedEntities, dressingKeyFor, dressedPrefabs, dressings, garnishBase, garnishOf, garnishOn, regarnish } from '../src/content/dressed-prefabs';
 import { prefabEntities } from '../src/content/assembly-motion';
 import { insertPrefab } from '../src/content/prefabs';
 import { createClosedRoom } from '../src/content/room-builder';
@@ -18,7 +20,7 @@ describe('mobilier garni', () => {
   test('chaque assemblage et chaque arrangement : un meuble nu solide, des objets du kit dessus (dans sa boîte) ou solides au sol à côté, valides', () => {
     for (const key of Object.keys(dressings)) {
       const placed = insertPrefab(createClosedRoom('r', 'Salle', { width: 6, depth: 6, height: 3 }), key, [0, 0, 0]);
-      const baseId = placed.entities.find(entity => entity.assembly === `${key}-1` && entity.model === dressings[key]!.base)!.id;
+      const baseId = placed.entities.find(entity => entity.assembly === `${key}-1` && dressingKeyFor(entity) === key)!.id;
       arrangementsOf(dressings[key]!).forEach((arrangement, index) => {
         const room = currentRoomSchema.parse(regarnish(placed, baseId, 'tidy', index));
         const base = room.entities.find(entity => entity.id === baseId)!;
@@ -138,5 +140,52 @@ describe('arrangements (outil Déco › Garniture)', () => {
   test('le poste de soudure : chariot, bouteille et extincteur solides au sol, avec leurs collisions', () => {
     const items = dressedEntities('dressed-workbench', { prefix: 'p', position: [0, 0.45, 0], arrangement: 3 }).filter(item => item.solid);
     expect(items.map(item => item.model).sort()).toEqual(['fire-extinguisher', 'gas-bottle', 'welding-cart', 'workbench'].sort());
+  });
+});
+
+/** Lot MEUBLES-1 (docs/134): a parametric shelving whose garnish follows its size and boards. */
+describe('étagère réglable (MEUBLES-1)', () => {
+  const placed = () => {
+    const room = insertPrefab(createClosedRoom('r', 'Salle', { width: 8, depth: 8, height: 3 }), 'dressed-shelving', [0, 0, 0]);
+    return { room, base: room.entities.find(entity => entity.form?.shape === 'shelving')! };
+  };
+
+  test('posée depuis l’outil : une forme réglable, ses objets sur les tablettes, reconnue « Rangée »', () => {
+    const { room, base } = placed();
+    expect(base.model).toBe('block');
+    expect(base.form!.params.n).toBe(4);
+    const items = garnishOn(room, base);
+    expect(items.length).toBeGreaterThan(3);
+    // On the boards: each object's bottom on one of the tops.
+    const tops = shelvingBoards({ ...base.form!.params, h: base.size[1] }).map(top => base.position[1] - base.size[1] / 2 + top);
+    for (const item of items) expect(tops.some(top => Math.abs(item.position[1] - item.size[1] / 2 - top) < 1e-3), item.label).toBe(true);
+    expect(garnishOf(room, base)).toEqual({ garnish: 'tidy', arrangement: 0 });
+  });
+
+  test('plus large ou plus de tablettes : plus d’objets, jamais plus que le plafond PC modeste', () => {
+    const count = (params: Record<string, number>, arrangement = 0) => dressedEntities('dressed-shelving', { prefix: 'e', position: [0, (params.h ?? 1.8) / 2, 0], size: [params.w ?? 1.2, params.h ?? 1.8, 0.45], params, arrangement }).length - 1;
+    expect(count({ w: 2.4 })).toBeGreaterThan(count({ w: 1.2 }));
+    expect(count({ n: 6 })).toBeGreaterThan(count({ n: 3 }));
+    arrangementsOf(dressings['dressed-shelving']!).forEach((_, arrangement) => expect(count({ w: 3, h: 3, n: 8 }, arrangement)).toBeLessThanOrEqual(SHELVING_MAX_ITEMS));
+  });
+
+  test('réglée dans l’inspecteur puis regarnie : la garniture suit la nouvelle taille, l’arrangement gardé', () => {
+    const { room, base } = placed();
+    const before = regarnish(room, base.id, 'tidy', 1);
+    const wider = { ...before, entities: before.entities.map(entity => (entity.id === base.id ? withFormChange(entity, { param: ['w', 2.4] }) : entity)) };
+    const after = currentRoomSchema.parse(regarnish(wider, base.id, 'tidy', 1));
+    const shelf = after.entities.find(entity => entity.id === base.id)!;
+    expect(shelf.size[0]).toBeCloseTo(2.4);
+    expect(garnishOn(after, shelf).length).toBeGreaterThan(garnishOn(before, base).length);
+    expect(garnishOf(after, shelf)).toEqual({ garnish: 'tidy', arrangement: 1 });
+    for (const item of garnishOn(after, shelf)) expect(inside(item, shelf, 0) && inside(item, shelf, 2), item.label).toBe(true);
+  });
+
+  test('4 styles, fond et côtés : la forme se construit, sa boîte suit les cotes', () => {
+    for (const style of [0, 1, 2, 3]) for (const back of [0, 1]) {
+      const mesh = buildShelving({ w: 1.5, h: 2, d: 0.5, n: 5, back, sides: back, style });
+      expect(mesh.faces.length).toBeGreaterThan(0);
+    }
+    expect(formSize({ shape: 'shelving', params: { w: 1.5, h: 2, d: 0.5, n: 5 } })).toEqual([1.5, 2, 0.5]);
   });
 });
