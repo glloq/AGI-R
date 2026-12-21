@@ -147,9 +147,10 @@ test('Sons : sources en arbre par étage et par pièce, nœud « Robot », ongle
   // Storey, room, source: the rooms of the floor plan, each with its count.
   await expect(tree.getByRole('heading')).toHaveText(['Rez-de-chaussée', 'Étage de ZIA']);
   const hall = tree.locator('details').filter({ has: page.locator('summary', { hasText: 'Accueil' }) });
-  await expect(hall.locator('summary small')).toHaveText('10');
+  // CAMERAS-2 : la caméra boule et le dôme de l’accueil (12 sources).
+  await expect(hall.locator('summary small')).toHaveText('12');
   await expect(hall.getByRole('button')).toHaveText(['Trappe 1 · conduit conduit-sombre', 'Appel de l’ascenseur · Rez-de-chaussée', 'Bouton de la salle rouge', 'Bouton de la pièce sombre',
-    'Jingle d’accueil', 'Caméra de l’accueil', 'Écran Taquin', 'Écran Interrupteurs', 'Écran Tuyaux', 'Borne d’arcade']);
+    'Jingle d’accueil', 'Caméra de l’accueil', 'Caméra boule de l’accueil', 'Dôme tournant de l’accueil', 'Écran Taquin', 'Écran Interrupteurs', 'Écran Tuyaux', 'Borne d’arcade']);
   await expect(tree.locator('details').filter({ has: page.locator('summary', { hasText: 'Entre deux pièces' }) }).getByRole('button')).toHaveCount(4);
   // A folded room stays folded; a search opens what it finds; choosing a source on the plan opens its room.
   await hall.locator('summary').click();
