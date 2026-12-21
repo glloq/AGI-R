@@ -33,15 +33,17 @@ const wrapped = (g: CanvasRenderingContext2D, size: number, x: number, y: number
 };
 
 /** Three neighbouring yarns of a carpet: the tint of the surface multiplies them, so they follow it. */
-const YARNS = [[116, 121, 145], [124, 126, 147], [111, 121, 142]] as const;
+const YARNS = [[125, 130, 156], [133, 135, 158], [120, 130, 153]] as const;
 /** The shade between the loops. */
-const PILE_SHADE = [70, 73, 90] as const;
+const PILE_SHADE = [38, 40, 51] as const;
 
 /**
  * Carpet pile: staggered rows of small slanted loops, light on one side and dark on the other, over
  * the shade between them. Broad soft waves (whole periods: seamless) lay the pile one way or the
  * other, as if walked on. `squares` paints four carpet tiles instead, the pile turned a quarter
- * between neighbours. All of it is in the picture: nothing more per frame. Written pixel by pixel
+ * between neighbours. Depth comes from three things: each loop has a height (the low ones darker and
+ * partly hidden: the higher loop wins a pixel), its flanks fall into the shade, and it throws a
+ * shadow down and to the right on the lower loops. All of it is in the picture: nothing more per frame. Written pixel by pixel
  * (wrapped at the edges): thousands of canvas ellipses took five times longer.
  */
 const pile = (g: CanvasRenderingContext2D, size: number, rnd: () => number, squares = false) => {
@@ -51,17 +53,19 @@ const pile = (g: CanvasRenderingContext2D, size: number, rnd: () => number, squa
     for (let k = 0; k < 3; k++) data[i + k] = PILE_SHADE[k]!;
     data[i + 3] = 255;
   }
-  const cells = Math.max(8, Math.round(size / 8) * 2);
+  const heights = new Float32Array(size * size);
+  const cells = Math.max(8, Math.round(size / 9.2) * 2);
   const step = size / cells;
   const wave = Math.PI * 2 / size;
-  const reach = Math.ceil(step * 0.7);
+  const reach = Math.ceil(step * 0.92);
   for (let row = 0; row < cells; row++) for (let column = 0; column < cells; column++) {
     const x = (column + (row % 2 ? 0.75 : 0.25) + (rnd() - 0.5) * 0.5) * step;
     const y = (row + 0.5 + (rnd() - 0.5) * 0.5) * step;
     const across = squares && (column < cells / 2) !== (row < cells / 2);
     const nap = squares ? (across ? -0.035 : 0.035)
       : 0.022 * Math.sin((x + 2 * y) * wave + 1.3 * Math.sin(y * wave)) + 0.02 * Math.sin((2 * x - y) * wave + 2);
-    const tone = 1 + nap + (rnd() - 0.5) * 0.22;
+    const tall = rnd();
+    const tone = 1 + nap + (tall - 0.5) * 0.3 + (rnd() - 0.5) * 0.1;
     const yarn = YARNS[Math.floor(rnd() * YARNS.length)]!;
     const lean = (across ? -0.75 : 0.75) + (rnd() - 0.5) * 1.1;
     const cos = Math.cos(lean);
@@ -69,12 +73,21 @@ const pile = (g: CanvasRenderingContext2D, size: number, rnd: () => number, squa
     for (let py = Math.floor(y) - reach; py <= y + reach; py++) for (let px = Math.floor(x) - reach; px <= x + reach; px++) {
       const dx = (px + 0.5 - x) / step;
       const dy = (py + 0.5 - y) / step;
-      const cover = Math.min(1, 2.5 * (1 - Math.hypot((dx * cos + dy * sin) / 0.7, (dy * cos - dx * sin) / 0.48)));
-      if (cover <= 0) continue;
-      const light = tone * (1.05 - 0.3 * dx - 0.5 * dy);
-      const at = (((py + size) % size) * size + (px + size) % size) * 4;
-      for (let k = 0; k < 3; k++) data[at + k] = data[at + k]! + (yarn[k]! * light - data[at + k]!) * cover;
+      const dome = 1 - ((dx * cos + dy * sin) / 0.92) ** 2 - ((dy * cos - dx * sin) / 0.48) ** 2;
+      if (dome <= 0) continue;
+      const pixel = ((py + size) % size) * size + (px + size) % size;
+      const height = Math.sqrt(dome) * (0.6 + 0.4 * tall);
+      if (height <= heights[pixel]!) continue;
+      heights[pixel] = height;
+      const light = tone * (0.45 + 0.6 * Math.sqrt(dome) - 0.25 * dx - 0.45 * dy);
+      for (let k = 0; k < 3; k++) data[pixel * 4 + k] = yarn[k]! * light;
     }
+  }
+  // The shadow a higher loop throws on its neighbour, one pixel down and to the right.
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const drop = heights[((y + size - 1) % size) * size + (x + size - 1) % size]! - heights[y * size + x]!;
+    if (drop <= 0) continue;
+    for (let k = 0; k < 3; k++) data[(y * size + x) * 4 + k]! *= 1 - 0.45 * drop;
   }
   g.putImageData(image, 0, 0);
 };
