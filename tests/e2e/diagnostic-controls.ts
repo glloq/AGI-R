@@ -1,12 +1,13 @@
-import { microPath, syncPath } from '../production-paths';
+import { factoryPath, microPath, syncPath } from '../production-paths';
 import { expect, type Locator } from '@playwright/test';
 import { blackBoxRound } from '../../src/content/black-box';
 import { faultRound } from '../../src/content/fault-finder';
 import { blackPath, faultPath } from '../diagnostic-paths';
 
 export const diagnostics = [
-  { generation: 'g0', game: 'black-box', other: 'lights' },
   { generation: 'g2', game: 'fault-finder', other: 'pipes' },
+  { generation: 'g0', game: 'black-box', other: 'lights' },
+  { generation: 'g2', game: 'factory-flow', other: 'pipes' },
   { generation: 'g3', game: 'microcode', other: 'classifier' },
   { generation: 'g2', game: 'synchronizer', other: 'pipes' },
 ] as const;
@@ -14,7 +15,8 @@ export const diagnostics = [
 export async function solveDiagnostic(board: Locator, game: string, level: number, seed: number) {
   await expect(board).toHaveAttribute('data-mini-phase', 'ready');
   await board.click();
-  const keys = game === 'microcode' ? microPath(level, seed)
+  const keys = game === 'factory-flow' ? factoryPath(level, seed)
+    : game === 'microcode' ? microPath(level, seed)
     : game === 'synchronizer' ? syncPath(level, seed)
     : game === 'black-box' ? blackPath(blackBoxRound(level, seed)) : faultPath(faultRound(level, seed));
   for (const key of keys) await board.press(key);

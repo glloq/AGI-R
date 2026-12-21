@@ -19,6 +19,7 @@ const GAMES: Record<MiniGameId, () => Promise<{ mount: MountMiniGame; preview: P
   'fault-finder': () => import('./mini-games/fault-finder'),
   'microcode': () => import('./mini-games/microcode'),
   'synchronizer': () => import('./mini-games/synchronizer'),
+  'factory-flow': () => import('./mini-games/factory-flow'),
   classifier: () => import('./mini-games/classifier'),
   pipes: () => import('./grid-game-panel'),
   sliding: () => import('./grid-game-panel'),

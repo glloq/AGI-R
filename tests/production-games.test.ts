@@ -1,4 +1,6 @@
-import { syncPath } from './production-paths';
+import { factoryRound, simulate } from '../src/content/factory-flow';
+import { factoryGame } from '../src/apps/mini-games/factory-flow';
+import { factoryPath, syncPath } from './production-paths';
 import { pulse, syncRound } from '../src/content/synchronizer';
 import { synchronizerGame } from '../src/apps/mini-games/synchronizer';
 import { expect, it } from 'vitest';
@@ -70,6 +72,35 @@ for (const level of [-1, 0, 1, 2, 3, 4]) {
     const s = synchronizerGame.init(level, 11);
     s.phase = 'play';
     for (let i = 0; i < 3; i++) press(synchronizerGame, s, 'Enter');
+    expect(s.phase).toBe('lost');
+  });
+}
+
+for (const level of [-1, 0, 1, 2, 3, 4]) {
+  it('Factory Flow · quotas, coût, blocages et témoins au niveau ' + level, () => {
+    for (let seed = 1; seed <= 128; seed++) {
+      const { round, witness } = factoryRound(level, seed);
+      expect(factoryRound(level, seed)).toEqual({ round, witness });
+      const s = factoryGame.init(level, seed);
+      s.phase = 'play';
+      const target = { error: '', delivered: round.lots * round.docks.length };
+      expect(simulate(round, round.docks, s.waits).error).toContain('Bouchon');
+      expect(simulate(round, s.routes, witness).error).toContain('Quai');
+      expect(simulate({ ...round, budget: 0 }, round.docks, witness).error).toContain('Coût');
+      expect(simulate(round, round.docks, witness)).toEqual(target);
+      expect(simulate(round, round.docks, [witness[1]!, witness[0]!, ...witness.slice(2)])).toEqual(target);
+      let row = 0;
+      for (const k of factoryPath(level, seed)) {
+        if (seed % 2) press(factoryGame, s, k);
+        else if (k === 'ArrowDown') row++;
+        else if (k === 'Enter') tap(factoryGame, s, 390, 320);
+        else tap(factoryGame, s, k === 'q' ? 101 : 182, 100 + 47 * row);
+      }
+      expect(s.phase).toBe('won');
+    }
+    const s = factoryGame.init(level, 7);
+    s.phase = 'play';
+    for (let i = 0; i < 3; i++) press(factoryGame, s, 'Enter');
     expect(s.phase).toBe('lost');
   });
 }

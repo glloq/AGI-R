@@ -1,3 +1,4 @@
+import { factoryRound } from '../src/content/factory-flow';
 import { mod, shift, syncRound } from '../src/content/synchronizer';
 import { microRound } from '../src/content/microcode';
 
@@ -17,4 +18,16 @@ export function syncPath(level: number, seed: number) {
     shift(round, i, steps);
   });
   return [...path, 'Enter'];
+}
+
+export function factoryPath(level: number, seed: number) {
+  const { round, witness } = factoryRound(level, seed);
+  const n = witness.length;
+  const keys: string[] = [];
+  round.docks.forEach((d, i) => {
+    if (i) keys.push('ArrowDown');
+    for (let j = 0; j < (d - i + n) % n; j++) keys.push('q');
+    for (let j = 0; j < witness[i]!; j++) keys.push('d');
+  });
+  return [...keys, 'Enter'];
 }
