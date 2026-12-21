@@ -57,12 +57,12 @@ const cameraBracket: Builder = ({ body }, { size, color }) => {
 const ballCamera: Builder = ({ body, light: lamp }, { size, color }) => {
   const [w, h, d] = size;
   const c = shades(color);
-  const r = 0.48 * Math.min(w, h, d);
+  const r = 0.44 * Math.min(w, h, d);
   body.sphere([0, 0, 0], r, 10, 6, (_, ring) => (ring >= 4 ? c.light : c.base));
   body.prism([0, -0.92 * r, 0], 1, -h / 2, -0.8 * r, 0.3 * r, 6, darkSteel);
   const lr = 0.36 * r;
-  body.prism([0, 0.05 * r, 0], 2, 0.6 * r, 1.08 * r, lr, 10, black);
-  body.disc([0, 0.05 * r, 1.08 * r + skin], 2, 0.62 * lr, 10, lensBlue, 1);
+  body.prism([0, 0.05 * r, 0], 2, 0.6 * r, 1.1 * r, lr, 10, black);
+  body.disc([0, 0.05 * r, 1.1 * r + skin], 2, 0.62 * lr, 10, lensBlue, 1);
   lamp.disc([0.5 * r, -0.35 * r, Math.sqrt(Math.max(0, r * r - 0.37 * r * r)) + skin], 2, Math.min(0.006, 0.06 * r), 6, ledRed, 1);
 };
 

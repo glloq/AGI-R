@@ -75,3 +75,20 @@ describe('styles de caméra (CAMERAS-2)', () => {
     expect(cameras.map(entity => entity.model).sort()).toEqual(['ball-camera', 'ptz-dome', 'security-camera']);
   });
 });
+
+describe('modèles des styles de caméra (CAMERAS-2)', () => {
+  it('restent dans leur boîte de référence (pack de kit)', async () => {
+    const { buildKitAsset } = await import('../src/rendering/kit/build');
+    const { kitAssets } = await import('../src/content/kit-catalog');
+    const { loadKitAssets } = await import('../src/rendering/kit/decor-lots');
+    await loadKitAssets(['ball-camera', 'ptz-dome']);
+    for (const asset of ['ball-camera', 'ptz-dome'] as const) {
+      const size = kitAssets[asset].size as [number, number, number];
+      const raw = buildKitAsset(asset, { size, color: '#e8eef0' }, true);
+      expect(raw.body.positions.length).toBeGreaterThan(108);
+      for (const mesher of [raw.body, raw.light]) mesher.positions.forEach((value, i) => {
+        expect(Math.abs(value)).toBeLessThanOrEqual(size[i % 3]! / 2 + 1e-6);
+      });
+    }
+  });
+});
