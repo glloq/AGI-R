@@ -58,9 +58,9 @@ export interface ReactionHost {
   /** A statistic of this play (Z-12). */
   stat?(id: StatId): number;
   /** Her affection for R-01 (ZA-4). */
-  ziaAffection?(): number;
+  ziaAffection?(who?: AiCastId): number;
   /** ZA-6: how often she heard a keyword or a family. */
-  ziaHeard?(id: string): number;
+  ziaHeard?(id: string, who?: AiCastId): number;
 }
 
 /** What the runner needs of the clips made from the reactions (content/reaction-clips.ts). */
@@ -325,8 +325,8 @@ export class Reactions {
     ziaMood: who => this.host.ziaMood?.(who) ?? 'neutral',
     history: () => this.host.history?.(),
     stat: id => this.host.stat?.(id) ?? 0,
-    ziaAffection: () => this.host.ziaAffection?.() ?? 50,
-    ziaHeard: id => this.host.ziaHeard?.(id) ?? 0,
+    ziaAffection: who => this.host.ziaAffection?.(who) ?? 50,
+    ziaHeard: (id, who) => this.host.ziaHeard?.(id, who) ?? 0,
   };
 
   private term(term: Term): boolean {

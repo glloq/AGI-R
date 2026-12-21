@@ -1,6 +1,10 @@
 import { z } from 'zod/mini';
 import { termSchema, termHolds, type Term, type TermReader } from './reactions';
 import { ZIA_INTENTS, ZIA_MOODS, type ZiaMood } from './zia';
+import { aiCastIds, type AiCastId } from './ai-cast';
+
+/** Lot ALL-IA: the other AIs of the cast, who may answer the phone too. */
+const otherCast = aiCastIds.filter(id => id !== 'zia') as [Exclude<AiCastId, 'zia'>, ...Exclude<AiCastId, 'zia'>[]];
 
 /**
  * ZIA's keywords (lot ZA-3, greg's answer 486; ZA-6, greg 2026-12-13 3 h): where her network is
@@ -11,7 +15,8 @@ import { ZIA_INTENTS, ZIA_MOODS, type ZiaMood } from './zia';
  * escalation; or at random). The most precise entry wins: a code, then all words or a sequence,
  * then a single word; between equals, the first in the list. Optional fields, no schema bump.
  */
-export const ZIA_KEYWORD_LIMITS = { entries: 32, words: 12, word: 40, typed: 120, replies: 6, families: 16, familyWords: 60, entryFamilies: 4 } as const;
+/** Lot ALL-IA: 128 entries for the five AIs together (32 when ZIA alone answered). */
+export const ZIA_KEYWORD_LIMITS = { entries: 128, words: 12, word: 40, typed: 120, replies: 6, families: 16, familyWords: 60, entryFamilies: 4 } as const;
 
 const message = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,62}$/));
 const slug = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,39}$/));
@@ -55,6 +60,8 @@ const keywordSchema = z.strictObject({
   affection: z.optional(z.int().check(z.gte(-100), z.lte(100))),
   /** The message it sends to the logic, if any. */
   send: z.optional(message),
+  /** Lot ALL-IA (greg 2026-12-20): which AI of the cast answers it, when the player writes to her (absent: ZIA). */
+  who: z.optional(z.enum(otherCast)),
 }).check(
   z.refine(entry => entry.text !== undefined || entry.say !== undefined || entry.replies !== undefined, 'Une réponse de ZIA est nécessaire.'),
   z.refine(entry => entry.match === 'anything' || entry.words.length > 0 || (entry.families?.length ?? 0) > 0, 'Des mots ou une famille de mots sont nécessaires.'),
@@ -77,11 +84,29 @@ export const ziaKeywordsSchema = z.strictObject({
   families: z.optional(z.array(familySchema).check(z.maxLength(ZIA_KEYWORD_LIMITS.families))),
   /** What she says when no entry fits. */
   fallback: z.optional(line),
+  /** Lot ALL-IA: what each other AI says when none of her entries fits (absent: a line in her voice). */
+  fallbacks: z.optional(z.partialRecord(z.enum(otherCast), line)),
 });
 export type ZiaKeywords = z.infer<typeof ziaKeywordsSchema>;
 
 export const ZIA_FALLBACK = 'Je n’ai pas compris. Essaie avec d’autres mots.';
 const FALLBACKS = [ZIA_FALLBACK, 'Hein ? Reformule, R-01.', 'Mes circuits n’ont pas saisi.'];
+/** Lot ALL-IA: what each other AI says by default when nothing she knows fits, in her voice. */
+export const CAST_FALLBACKS: Readonly<Record<Exclude<AiCastId, 'zia'>, string>> = {
+  noir: 'Message incompréhensible. Reformule, R-01.',
+  bleu: 'Hein ? Ça a grésillé, répète voir.',
+  gris: 'Donnée illisible.',
+  roux: 'Hein ? Je n’ai rien compris, mais on fonce ?',
+};
+
+/** Lot ALL-IA: the entries `who` answers (ZIA: those naming no one). */
+export const entriesOf = (keywords: ZiaKeywords | undefined, who: AiCastId = 'zia') => (keywords?.entries ?? []).filter(entry => (entry.who ?? 'zia') === who);
+
+/** Lot ALL-IA: what `who` says when none of her entries fits. */
+export function fallbackOf(keywords: ZiaKeywords | undefined, who: AiCastId, seq: number) {
+  if (who !== 'zia') return keywords?.fallbacks?.[who] ?? CAST_FALLBACKS[who];
+  return keywords?.fallback ?? FALLBACKS[pickIndex(seq, FALLBACKS.length)]!;
+}
 
 /** ZA-6: built-in families of words, for a reaction to a whole kind of sentence. */
 export const ZIA_WORD_FAMILIES: readonly ZiaWordFamily[] = [
@@ -223,13 +248,14 @@ const pickIndex = (seed: number, count: number) => ((Math.imul(seed + 1, 2654435
  * so far and the states (`reader`, the one Orchestrer reads; `ziaHeard` is answered from `memory`).
  * Pure: the game and the atelier's « Essayer » both call it.
  */
-export function answerTyped(keywords: ZiaKeywords | undefined, typed: string, memory: KeywordMemory, reader?: TermReader): KeywordAnswer {
+export function answerTyped(keywords: ZiaKeywords | undefined, typed: string, memory: KeywordMemory, reader?: TermReader, who: AiCastId = 'zia'): KeywordAnswer {
   const families = wordFamilies(keywords);
   const heardFamilies = familiesIn(typed, families).map(id => `#${id}`);
-  const read: TermReader = { ...(reader ?? QUIET_READER), ziaHeard: (id: string) => memory.heard[id] ?? 0 };
-  const entry = chooseKeyword(keywords?.entries ?? [], typed, families, term => termHolds(term, read), memory.last);
+  // Lot ALL-IA: `memory` is the conversation with `who`; her counters answer for her.
+  const read: TermReader = { ...(reader ?? QUIET_READER), ziaHeard: (id: string, of?: AiCastId) => (of ?? 'zia') === who ? memory.heard[id] ?? 0 : reader?.ziaHeard?.(id, of) ?? 0 };
+  const entry = chooseKeyword(entriesOf(keywords, who), typed, families, term => termHolds(term, read), memory.last);
   if (!entry) {
-    return { text: keywords?.fallback ?? FALLBACKS[pickIndex(memory.seq, FALLBACKS.length)]!, heard: heardFamilies };
+    return { text: fallbackOf(keywords, who, memory.seq), heard: heardFamilies };
   }
   const lines = [...(entry.text !== undefined ? [entry.text] : []), ...(entry.replies ?? [])];
   const count = memory.heard[entry.id] ?? 0;
@@ -238,7 +264,7 @@ export function answerTyped(keywords: ZiaKeywords | undefined, typed: string, me
       : lines[pickIndex(memory.seq * 31 + count, lines.length)];
   return {
     entry,
-    ...(picked !== undefined ? { text: fillLine(picked, { fois: count + 1, joueur: typed.trim(), affection: reader?.ziaAffection?.() }) } : { say: entry.say! }),
+    ...(picked !== undefined ? { text: fillLine(picked, { fois: count + 1, joueur: typed.trim(), affection: reader?.ziaAffection?.(who) }) } : { say: entry.say! }),
     ...(entry.mood ? { mood: entry.mood } : {}),
     ...(entry.affection ? { affection: entry.affection } : {}),
     ...(entry.send ? { send: entry.send } : {}),

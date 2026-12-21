@@ -88,7 +88,7 @@ test('en jeu : Rouge et ZIA sur deux écrans, chacune avec son visage', async ({
   expect(errors).toEqual([]);
 });
 
-test('IA-3 : dans un échange, Rouge écrit à la place de ZIA (sans affection, qui reste à ZIA)', async ({ page }) => {
+test('IA-3 : dans un échange, Rouge écrit à la place de ZIA (avec sa propre affection, lot ALL-IA)', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await openTestRoom(page, fixtureRoom('salles/bureaux'), { start: 'sandbox' });
@@ -104,7 +104,7 @@ test('IA-3 : dans un échange, Rouge écrit à la place de ZIA (sans affection, 
   await who.selectOption('noir');
   await expect(thread.locator('select[data-zia-who]').first()).toHaveValue('noir');
   await expect(thread.locator('.zia-bubble[data-who="noir"]')).toHaveCount(1);
-  await expect(thread.locator('[data-zia-affection]')).toHaveCount(0);
+  await expect(thread.locator('[data-zia-affection]')).toHaveCount(1);
   await page.screenshot({ path: test.info().outputPath('ia-echange-chef.png') });
 });
 

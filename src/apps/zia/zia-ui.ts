@@ -3,7 +3,8 @@ import { consoleFaces, type FaceId } from '../../content/console-faces';
 import { ZIA_ANSWER_NETWORK, ZIA_MOODS, ZIA_NETWORK_WORDS, type ZiaNetwork } from '../../content/zia';
 import { paintFace } from '../../rendering/console/face-painter';
 import type { ZiaPost } from '../../runtime/zia';
-import { aiCast, type AiCastId } from '../../content/ai-cast';
+import { aiCast, aiCastIds, type AiCastId } from '../../content/ai-cast';
+import { entriesOf } from '../../content/zia-keywords';
 import type { World } from '../../runtime/world';
 
 /**
@@ -26,7 +27,8 @@ export interface ZiaUiOptions {
   project(point: readonly [number, number, number]): readonly [number, number] | undefined;
   answer(seq: number, choice: number): void;
   /** ZA-3: the player writes to her (only offered when the level has keywords). */
-  type?(text: string): void;
+  /** ZA-3; lot ALL-IA: `to` is the AI of the cast the player writes to. */
+  type?(text: string, to: AiCastId): void;
   /** A beep of ZIA; `from`: the speaker it comes out of (its reach and the walls on the way count, SO-U7). */
   sound(event: 'zia-message' | 'zia-network', from?: string): void;
   /** VOIX-1 (docs/109): says her words aloud in the voice of the AI that writes; `from` as for `sound`. */
@@ -177,10 +179,16 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
     const text = typingInput.value.trim();
     if (!text) return;
     typingInput.value = '';
-    options.type?.(text);
+    options.type?.(text, recipient());
   };
   typing.hidden = true;
-  phone.append(phoneHead, list, typing, phoneFoot);
+  // Lot ALL-IA (greg 2026-12-20): every AI of the cast who has words to answer can be written to.
+  const toRow = el('div', 'zia-phone-to');
+  toRow.dataset.ziaToRow = '';
+  toRow.hidden = true;
+  /** The AI the player picked to write to (absent: the last one who wrote). */
+  let chosenTo: AiCastId | undefined;
+  phone.append(phoneHead, list, toRow, typing, phoneFoot);
   // ---- Bubbles by the speakers ---------------------------------------------------------------
   const bubbles = el('div', 'zia-bubbles');
   host.append(notify, phone, bubbles);
@@ -245,13 +253,27 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
     return canvas;
   }
 
+  /** Lot ALL-IA: the AIs who answer the player's words (those the level gave words to). */
+  function writable() {
+    return aiCastIds.filter(who => entriesOf(world.room.ziaKeywords, who).length > 0);
+  }
+
+  /** Who the player writes to: their pick, else the last AI who wrote (when she answers), else the first who does. */
+  function recipient(): AiCastId {
+    const can = writable();
+    if (chosenTo && can.includes(chosenTo)) return chosenTo;
+    const lastWho = zia.state.posts.filter(post => post.via === 'network').at(-1)?.who ?? 'zia';
+    return can.includes(lastWho) ? lastWho : can[0] ?? 'zia';
+  }
+
   function renderPhone() {
     const posts = zia.state.posts.filter(post => post.via === 'network');
     const last = posts.at(-1);
-    const key = `${network}|${mood()}|${zia.affection}|${posts.length}|${last?.seq ?? 0}|${posts.map(post => post.answered ?? '').join(',')}|${last ? typed(last, ziaText(last)).length : 0}|${paintArtwork ? 1 : 0}`;
+    const to = recipient();
+    const key = `${to}|${writable().join(',')}|${zia.moodOf(to)}|${zia.affectionOf(to)}|${network}|${mood()}|${zia.affection}|${posts.length}|${last?.seq ?? 0}|${posts.map(post => post.answered ?? '').join(',')}|${last ? typed(last, ziaText(last)).length : 0}|${paintArtwork ? 1 : 0}`;
     if (key === phoneShown) return false;
     phoneShown = key;
-    phoneMood.textContent = `${ZIA_MOODS[mood()].label} · ♥ ${zia.affection} · réseau ${network >= 0 ? ZIA_NETWORK_WORDS[network as ZiaNetwork] : '?'}`;
+    phoneMood.textContent = `${to === 'zia' ? '' : `${aiCast[to].name} : `}${ZIA_MOODS[zia.moodOf(to)].label} · ♥ ${zia.affectionOf(to)} · réseau ${network >= 0 ? ZIA_NETWORK_WORDS[network as ZiaNetwork] : '?'}`;
     phoneBars.innerHTML = bars(network);
     const canAnswer = network >= ZIA_ANSWER_NETWORK;
     list.replaceChildren(...posts.flatMap(post => {
@@ -286,7 +308,20 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
       }
       return items;
     }));
-    typing.hidden = !(options.type && canAnswer && (world.room.ziaKeywords?.entries.length ?? 0) > 0);
+    const can = writable();
+    typing.hidden = !(options.type && canAnswer && can.length > 0);
+    typingInput.placeholder = `Écrire à ${aiCast[to].name}…`;
+    typingInput.setAttribute('aria-label', `Écrire à ${aiCast[to].name}`);
+    typing.dataset.ziaType = to;
+    toRow.hidden = typing.hidden || can.length < 2;
+    toRow.replaceChildren(...(toRow.hidden ? [] : can.map(who => {
+      const pick = button('zia-phone-to-pick', `Écrire à ${aiCast[who].name}`, aiCast[who].name);
+      pick.dataset.ziaTo = who;
+      pick.style.setProperty('--zia-ink', aiCast[who].ink);
+      pick.setAttribute('aria-pressed', String(who === to));
+      pick.onclick = () => { chosenTo = who; phoneShown = '-'; renderPhone(); typingInput.focus(); };
+      return pick;
+    })));
     phoneFoot.textContent = network === 0 ? 'Aucun réseau : ZIA ne peut parler que par un haut-parleur.'
       : network === 1 ? 'Réseau faible : ZIA écrit, mais on ne peut pas lui répondre.'
         : posts.length ? '' : 'Aucun message pour l’instant.';

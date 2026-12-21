@@ -1,6 +1,7 @@
 import type { Room } from './room';
 import type { Reaction, Step, Trigger } from './reactions';
 import type { ZiaMood } from './zia';
+import type { AiCastId } from './ai-cast';
 import { uniqueId } from './terminal-nodes';
 
 /**
@@ -56,6 +57,15 @@ export interface Exchange {
  * ZIA's exchanges in the level's order: every reaction in which she speaks (or in the group « ZIA »).
  * One started only by an answer of another exchange is that exchange's follow-up.
  */
+/** Lot ALL-IA: who of the cast an exchange belongs to — who writes its first message (absent: ZIA). */
+export function exchangeOwner(reaction: Reaction): AiCastId {
+  for (const { step } of walkSteps(reaction.do)) if (step.do === 'zia') return step.who ?? 'zia';
+  return 'zia';
+}
+
+/** Lot ALL-IA: `who` in a message step (nothing for ZIA, the default). */
+const by = (who: AiCastId | undefined) => (who && who !== 'zia' ? { who } : {});
+
 export function ziaExchanges(room: Pick<Room, 'reactions'>): Exchange[] {
   const reactions = room.reactions ?? [];
   const mine = reactions.filter(reaction => speaks(reaction) || reaction.group === ZIA_GROUP);
@@ -125,9 +135,9 @@ export function withReaction<R extends Pick<Room, 'reactions'>>(room: R, reactio
 }
 
 /** A new exchange: ZIA says one line when `when` happens (once, by default). */
-export function newExchange<R extends Pick<Room, 'reactions' | 'entities'>>(room: R, label: string, when: Trigger, text = 'Bonjour, R-01.', mood?: ZiaMood): { room: R; id: string } {
-  const id = uniqueId(`zia-${label}`, ids(room));
-  const step: ZiaStep = { do: 'zia', text, ...(mood ? { mood } : {}) };
+export function newExchange<R extends Pick<Room, 'reactions' | 'entities'>>(room: R, label: string, when: Trigger, text = 'Bonjour, R-01.', mood?: ZiaMood, who?: AiCastId): { room: R; id: string } {
+  const id = uniqueId(`${who && who !== 'zia' ? who : 'zia'}-${label}`, ids(room));
+  const step: ZiaStep = { do: 'zia', text, ...(mood ? { mood } : {}), ...by(who) };
   return { room: withReaction(room, { id, label, group: ZIA_GROUP, when: [when], do: [step], rerun: 'ignore', once: true }), id };
 }
 
@@ -135,7 +145,7 @@ export function newExchange<R extends Pick<Room, 'reactions' | 'entities'>>(room
  * ZIA asks a question at `path` (the step there and after move down): her words and one button per
  * answer, each answer a message that starts a new follow-up exchange where she replies.
  */
-export function addQuestion<R extends Pick<Room, 'reactions' | 'entities'>>(room: R, exchange: string, path: StepPath, question: string, answers: readonly { label: string; reply: string; mood?: ZiaMood; affection?: number }[]): R {
+export function addQuestion<R extends Pick<Room, 'reactions' | 'entities'>>(room: R, exchange: string, path: StepPath, question: string, answers: readonly { label: string; reply: string; mood?: ZiaMood; affection?: number }[], who?: AiCastId): R {
   const parent = room.reactions?.find(item => item.id === exchange);
   if (!parent) throw new Error('Échange introuvable.');
   let next: R = room;
@@ -146,10 +156,10 @@ export function addQuestion<R extends Pick<Room, 'reactions' | 'entities'>>(room
     choices.push({ label: answer.label, send: message });
     next = withReaction(next, {
       id: message, label: `${parent.label} : ${answer.label}`, group: parent.group ?? ZIA_GROUP,
-      when: [{ on: 'message', message }], do: [{ do: 'zia', text: answer.reply, ...(answer.mood ? { mood: answer.mood } : {}), ...(answer.affection ? { affection: answer.affection } : {}) }], rerun: 'ignore',
+      when: [{ on: 'message', message }], do: [{ do: 'zia', text: answer.reply, ...(answer.mood ? { mood: answer.mood } : {}), ...(answer.affection ? { affection: answer.affection } : {}), ...by(who) }], rerun: 'ignore',
     });
   }
-  const ask: ZiaStep = { do: 'zia', text: question, choices };
+  const ask: ZiaStep = { do: 'zia', text: question, choices, ...by(who) };
   const current = next.reactions!.find(item => item.id === exchange)!;
   return withReaction(next, { ...current, do: insertStep(current.do, path, ask) });
 }
@@ -163,7 +173,7 @@ export function addAnswer<R extends Pick<Room, 'reactions' | 'entities'>>(room: 
   const message = uniqueId(`${exchange}-${label}`, [...ids(room), ...(room.reactions ?? []).flatMap(answerMessages)]);
   const withChild = withReaction(room, {
     id: message, label: `${parent.label} : ${label}`, group: parent.group ?? ZIA_GROUP,
-    when: [{ on: 'message', message }], do: [{ do: 'zia', text: reply }], rerun: 'ignore',
+    when: [{ on: 'message', message }], do: [{ do: 'zia', text: reply, ...by(step.who) }], rerun: 'ignore',
   });
   return withReaction(withChild, { ...parent, do: replaceStep(parent.do, path, { ...step, choices: [...(step.choices ?? []), { label, send: message }] }) });
 }

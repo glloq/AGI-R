@@ -25,6 +25,7 @@ const id = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/));
 /** One message of ZIA as the world keeps it. */
 /** Lot IA-3: the AIs of the cast other than ZIA. */
 const otherCast = aiCastIds.filter(id => id !== 'zia') as [Exclude<AiCastId, 'zia'>, ...Exclude<AiCastId, 'zia'>[]];
+const heardSchema = z.record(z.string().check(z.regex(/^#?[a-z][a-z0-9-]{0,39}$/)), z.int().check(z.gte(0), z.lte(999)));
 const ziaMessage = {
   seq: z.int().check(z.gte(1)),
   text: z.optional(z.string().check(z.maxLength(200))),
@@ -166,7 +167,10 @@ export const worldSnapshotSchema = z.strictObject({
     moods: z.optional(z.partialRecord(z.enum(otherCast), z.enum(ziaMoods))),
     affection: z.optional(z.int().check(z.gte(0), z.lte(100))),
     lastKeyword: z.optional(z.string().check(z.regex(/^[a-z][a-z0-9-]{0,39}$/))),
-    heard: z.optional(z.record(z.string().check(z.regex(/^#?[a-z][a-z0-9-]{0,39}$/)), z.int().check(z.gte(0), z.lte(999)))),
+    heard: z.optional(heardSchema),
+    /** Lot ALL-IA: the affection and the conversation counters of the other AIs of the cast. */
+    affections: z.optional(z.partialRecord(z.enum(otherCast), z.int().check(z.gte(0), z.lte(100)))),
+    heardBy: z.optional(z.partialRecord(z.enum(otherCast), heardSchema)),
     override: z.optional(z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)])),
     posts: z.array(z.strictObject({ ...ziaMessage, at: positive, via: z.enum(['network', 'speaker']), speaker: z.optional(id), answered: z.optional(z.int().check(z.gte(0), z.lt(ZIA_LIMITS.choices))) })).check(z.maxLength(ZIA_LIMITS.history)),
     pending: z.array(z.strictObject(ziaMessage)).check(z.maxLength(ZIA_LIMITS.pending)),
@@ -248,4 +252,4 @@ export type WorldAction =
   /** Answers message `seq` of ZIA with its choice `choice` (lot Z-6): refused without her network. */
   | { readonly type: 'zia-answer'; readonly seq: number; readonly choice: number }
   /** ZA-3: the player writes to ZIA on the phone (her keywords answer). */
-  | { readonly type: 'zia-type'; readonly text: string };
+  | { readonly type: 'zia-type'; readonly text: string; readonly to?: AiCastId | undefined };
