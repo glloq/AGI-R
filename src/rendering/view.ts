@@ -223,8 +223,12 @@ export class View {
   private readonly suspension = new SuspensionRig();
   private readonly sun = new T.DirectionalLight('#fff1db', 2.4);
   private readonly roomLights: RoomLights;
-  /** Soft glows round the lit lamps (GR-13): one draw call. */
-  private lampGlows: LampGlows;
+  /**
+   * Soft glows round the lit lamps (GR-13): one draw call. Built only while the Lab's « Halos »
+   * button shows them: the game and « Tester » draw none (greg, 2026-12-21, a white halo round each lamp).
+   */
+  private lampGlows?: LampGlows;
+  private glowsShown = false;
   /** The glows of the lamps and of the head lamp; those of the indicators are added to them (GR-15). */
   private baseGlows: readonly GlowLamp[];
   /** Which rooms of the plan are dark, as the view was built (lot LAMPES-1). */
@@ -552,8 +556,6 @@ export class View {
     // No glow on the robot's head lamp: seen from behind in third person it flashed white round the
     // head (greg, 2026-12-12); its beam shows where it lights.
     this.baseGlows = this.roomLights.glowLamps();
-    this.lampGlows = new LampGlows(this.baseGlows);
-    this.scene.add(this.lampGlows.mesh);
     this.binder = new AnimationBinder(this.roomLights);
     this.animated = animatedEntities(world.room);
     const dark = world.room.floorPlan ? darkRooms(world.room.floorPlan, world.room.entities) : [];
@@ -1197,7 +1199,7 @@ export class View {
     }
     // Glows follow their lamps (switched, dimmed, tinted): a frame only when one changed.
     this.syncIndicatorGlows();
-    if (this.lampGlows.update()) {
+    if (this.lampGlows?.update()) {
       this.changes++;
       this.expose('lampGlows', String(this.lampGlows.lit));
       this.expose('indicatorGlows', String(this.lampGlows.indicators));
@@ -2075,9 +2077,7 @@ export class View {
     canvas.dataset.lightEdits = String(Number(canvas.dataset.lightEdits ?? 0) + 1);
     this.applyShadowPlan();
     this.baseGlows = this.roomLights.glowLamps();
-    this.lampGlows.dispose();
-    this.lampGlows = new LampGlows([...this.baseGlows, ...this.glowing.map(item => indicatorGlow(item))]);
-    this.scene.add(this.lampGlows.mesh);
+    this.buildGlows();
     this.invalidateShadows();
     this.changes++;
     // Same lights per kind (a colour, a power, a reach, a lamp past the budget): no program changes.
@@ -2846,9 +2846,35 @@ export class View {
     const items = this.dynamic.filter(item => item.indicator && item.entity.mechanism?.type !== 'light');
     if (items.length === this.glowing.length && items.every((item, index) => item === this.glowing[index])) return;
     this.glowing = items;
-    this.lampGlows.dispose();
-    this.lampGlows = new LampGlows([...this.baseGlows, ...items.map(item => indicatorGlow(item))]);
-    this.scene.add(this.lampGlows.mesh);
+    this.buildGlows();
+  }
+
+  /** The glows again, from the lamps and the lit indicators; none while they are hidden. */
+  private buildGlows() {
+    this.lampGlows?.dispose();
+    this.lampGlows = undefined;
+    if (this.glowsShown) {
+      this.lampGlows = new LampGlows([...this.baseGlows, ...this.glowing.map(item => indicatorGlow(item))]);
+      this.scene.add(this.lampGlows.mesh);
+    } else {
+      this.expose('lampGlows', '0');
+      this.expose('indicatorGlows', '0');
+    }
+    this.changes++;
+  }
+
+  /** Lab only: the glows of the lamps and indicators shown or hidden (« Halos », hidden by default). */
+  setGlows(on: boolean) {
+    const shown = on && this.editable;
+    this.renderer.domElement.dataset.glowsShown = String(shown);
+    if (shown === this.glowsShown) return;
+    this.glowsShown = shown;
+    this.buildGlows();
+  }
+
+  /** The lamp or indicator whose shown glow a picking ray goes through nearest, with its distance. */
+  glowAt(origin: readonly number[], direction: readonly number[]) {
+    return this.lampGlows?.hit(new T.Vector3().fromArray(origin), new T.Vector3().fromArray(direction).normalize());
   }
   dispose() {
     this.outlines.dispose();
@@ -2874,7 +2900,7 @@ export class View {
     this.capsuleMaterials?.dispose();
     this.binder.dispose();
     this.roomLights.dispose();
-    this.lampGlows.dispose();
+    this.lampGlows?.dispose();
     this.editBatches?.dispose();
     this.lampBeam?.dispose();
     this.roomMask.dispose();
@@ -2938,13 +2964,13 @@ export class View {
 }
 
 /** The glow of an object's indicator, at the heart of its indicator parts (the whole object without any), lit with it. */
-function indicatorGlow(item: { readonly entity: { readonly color: string }; readonly object: T.Object3D; readonly lit?: boolean }): GlowLamp {
+function indicatorGlow(item: { readonly entity: { readonly id: string; readonly color: string }; readonly object: T.Object3D; readonly lit?: boolean }): GlowLamp {
   const parts: T.Object3D[] = [];
   item.object.traverse(node => { if ((node as T.Mesh).isMesh && node.userData.agirIndicator) parts.push(node); });
   const box = new T.Box3();
   const position = new T.Vector3();
   return {
-    color: new T.Color(item.entity.color), power: 1, ...INDICATOR_GLOW, indicator: true, moving: true, position,
+    id: item.entity.id, color: new T.Color(item.entity.color), power: 1, ...INDICATOR_GLOW, indicator: true, moving: true, position,
     get level() {
       if (!item.lit || !item.object.parent) return 0;
       box.makeEmpty();

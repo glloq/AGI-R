@@ -2434,6 +2434,10 @@ export function startSession(
       },
       /** The lines of links, of the jump aid and of the animation shown or hidden. */
       linesOn: (on: boolean) => view.setEditLines(on),
+      /** The glows of the lamps and indicators shown in the editor view (« Halos », hidden by default). */
+      glowsOn: (on: boolean) => view.setGlows(on),
+      /** The lamp or indicator whose shown glow a picking ray goes through, with its distance (a click on a halo chooses its lamp). */
+      glowAt: (origin: readonly number[], direction: readonly number[]) => view.glowAt(origin, direction),
       /** Lot C2: the editor camera slides on the ground (default) or in the plane of the screen. */
       get cameraStyle() { return cameraStyle; },
       set cameraStyle(style: 'ground' | 'free') { cameraStyle = style; },
