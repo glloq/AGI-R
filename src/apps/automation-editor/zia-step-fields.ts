@@ -2,7 +2,7 @@ import { aiCast, aiCastIds, type AiCastId } from '../../content/ai-cast';
 import { artworkIds } from '../../content/surface-materials';
 import type { Step } from '../../content/reactions';
 import { ZIA_DIRECTIONS, ZIA_LIMITS, ZIA_MOODS, ZIA_NETWORK_WORDS, ziaDirections, ziaMoods, ziaReplyChoices, type ZiaNetwork } from '../../content/zia';
-import { button, el, select, textField } from './reaction-dom';
+import { button, el, numberField, select, textField } from './reaction-dom';
 import type { FieldsContext } from './reaction-step-fields';
 
 type ZiaStep = Extract<Step, { do: 'zia' }>;
@@ -60,7 +60,12 @@ export function ziaFields(context: FieldsContext, step: Step): { inline: (Node |
     value => put(value ? { ...step, mood: value as ZiaStep['mood'] } : without(step, 'mood')), `Humeur de ${name}`);
   const picture = select(`${key}.image`, [['', 'sans image'], ...artworkIds.map(item => [item, PICTURE_WORDS[item]] as const)], step.image ?? '',
     value => put(value ? { ...step, image: value as ZiaStep['image'] } : without(step, 'image')), 'Image envoyée');
-  below.push(el('div', { class: 'rx-row rx-sub' }, 'Humeur ', mood, ' · image ', picture));
+  // ORCH-IA-2 (ALL-IA): each AI has her own affection for R-01; the step moves it (−100 to +100).
+  const affection = numberField(`${key}.affection`, step.affection ?? 0, value => {
+    const next = Math.max(-100, Math.min(100, Math.round(value)));
+    put(next ? { ...step, affection: next } : without(step, 'affection'));
+  }, { min: -100, max: 100, step: 5, label: `Affection de ${name} (+/−)` });
+  below.push(el('div', { class: 'rx-row rx-sub' }, 'Humeur ', mood, ' · affection ', affection, ' · image ', picture));
   // The answers: a label shown on the phone, the message it sends.
   const choices = step.choices ?? [];
   choices.forEach((choice, index) => {
@@ -84,6 +89,6 @@ export function ziaFields(context: FieldsContext, step: Step): { inline: (Node |
     })));
   }
   if (choices.length) below.push(el('p', { class: 'rx-note', text: 'Les réponses se choisissent sur le téléphone (touche C), avec un réseau bon ou moyen. Sans réseau, la question attend.' }));
-  if (who !== 'zia') below.push(el('p', { class: 'rx-note', 'data-rx-who-note': who, text: `${name} a sa propre humeur (lue par la condition « Humeur de ${name} ») et ses répliques types à elle ; l’affection pour R-01 reste celle de ZIA.` }));
+  if (who !== 'zia') below.push(el('p', { class: 'rx-note', 'data-rx-who-note': who, text: `${name} a sa propre humeur, sa propre affection pour R-01 et ses répliques types à elle (conditions et déclencheurs du groupe « ${name} »).` }));
   return { inline, below };
 }

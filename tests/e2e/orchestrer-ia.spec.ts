@@ -6,7 +6,7 @@ import { hooks } from './ui';
 
 test.beforeEach(({ page }) => automationWithoutGraph(page));
 
-test('Orchestrer : qui parle, humeur de chaque IA en condition et en déclencheur', async ({ page }) => {
+test('Orchestrer : qui parle, humeur, affection et mots entendus de chaque IA', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openTestRoom(page, fixtureRoom('salles/reactions'), { start: 'sandbox' });
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
@@ -32,4 +32,15 @@ test('Orchestrer : qui parle, humeur de chaque IA en condition et en déclencheu
   await card.locator('[data-key="when.0.subject"]').selectOption('z:gris');
   await card.locator('[data-key="when.0.event"]').selectOption('mood-curious');
   await expect(sentence).toContainText('Quand Gris devient curieuse');
+  // ORCH-IA-2: each AI's affection (action, condition, trigger) and the words she heard.
+  await card.locator('[data-key="do.0.affection"]').fill('10');
+  await card.locator('[data-key="do.0.affection"]').press('Tab');
+  await expect(sentence).toContainText('affection +10');
+  await card.locator('[data-key="if.0.subject"]').selectOption('z:affection:bleu');
+  await expect(sentence).toContainText('l’affection de Bleu');
+  await card.locator('[data-key="if.0.subject"]').selectOption('z:heard@gris:#merci');
+  await expect(sentence).toContainText('Gris a entendu');
+  await card.locator('[data-key="when.0.subject"]').selectOption('z:roux');
+  await card.locator('[data-key="when.0.event"]').selectOption('affection-reaches');
+  await expect(sentence).toContainText('Quand l’affection de Roux vaut au moins 70');
 });

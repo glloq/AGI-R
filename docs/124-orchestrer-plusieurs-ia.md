@@ -39,3 +39,20 @@ sinon Bleu apaise. Une seule fois.
 
 - Une rangée de visages (comme dans l'onglet ZIA) au lieu de la liste « Qui parle ».
 - Un nœud du graphe d'Orchestrer teinté de la couleur de l'IA qui parle.
+
+## 2. Affection et mots entendus de chaque IA (lot ORCH-IA-2, 2026-12-21)
+
+Après le lot ALL-IA (PR 365 : chaque IA a son affection, ses mots-clés et son téléphone), greg :
+« ajouter la gestion des 5 ZIA dans Orchestrer ». Ce qui restait propre à ZIA dans Orchestrer :
+
+| Où | Après |
+|---|---|
+| Conditions | un groupe par IA (ZIA, Rouge, Bleu, Gris, Roux) : « Humeur de », « Affection de (0 à 100) », « <IA> a entendu : » ses mots-clés et les familles de mots (champ `who` des termes `ziaAffection`, `ziaHeard`, posé par ALL-IA) |
+| Déclencheurs | sujet « <IA> (humeur, affection) » : « devient <humeur> » ou **« a une affection qui atteint… »** (`{ on: 'affection-reaches', compare, value, who? }`, ne part qu'au passage du seuil, jamais au premier regard) |
+| « Une IA écrit » | champ **« affection +/− »** (−100 à +100), sur l'affection de l'IA qui parle ; la phrase dit « (affection +10) » |
+
+Reste commun aux cinq : le réseau (c'est celui du lieu).
+
+Complexe (`parties/99-orchestrer-ia.ts`) : écrire deux fois « merci » à Roux au téléphone (C, choisir
+« Roux ») fait passer son affection à 60 ; elle le dit, puis Bleu répond selon ce qu'elle a entendu
+elle-même (merci ou pas).

@@ -56,3 +56,17 @@ test('assemblage animé : de Construire vers Meshs, puis depuis la bibliothèque
   await expect(tabs).toHaveCount(count + 1);
   await expect(page.locator('[data-mesh-message]')).toContainText('2 pièce(s) mobile(s)');
 });
+
+// Lot BRAS-JAUNE (greg 2026-12-21) : le bras jaune des animations du jeu, ouvert avec ses liaisons.
+test('bras robotique jaune : depuis la bibliothèque de Meshs, six liaisons', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 120_000);
+  await page.goto('./?page=studio&scene=noir&edit=1&atelier=meshs');
+  await page.locator('[data-mesh-filter="kit"]').click();
+  await page.locator('[data-mesh-type="animated"]').click();
+  const section = page.locator('[data-mesh-section="assemblies"]');
+  if (!await section.locator('[data-mesh-yellow-arm]').isVisible()) await section.locator('summary').click();
+  await section.locator('[data-mesh-yellow-arm]').click();
+  await expect(page.locator('[data-mesh-title]')).toContainText('Bras robotique jaune', { timeout: 20_000 });
+  await expect(page.locator('[data-mesh-message]')).toContainText('6 liaisons');
+  await expect(page.locator('.mesh-kind-badge')).toHaveAttribute('data-kind', 'mechanism');
+});

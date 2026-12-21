@@ -132,6 +132,11 @@ test('rail : industrie et escaliers, un convoyeur et un ascenseur ajoutés (CO-5
   await expect(sheet.locator('[data-conveyor-format="standard"]')).toHaveAttribute('aria-pressed', 'true');
   await sheet.locator('[data-conveyor-format="long"]').click();
   await expect(page.locator('[data-form-settings="conveyor"] [data-conveyor-format="long"]')).toHaveAttribute('aria-pressed', 'true');
+  // BRAS-JAUNE (greg 2026-12-21): the yellow arm of the animations, alone.
+  const items = await side.locator('[data-equipment-item]').count();
+  await side.locator('[data-equipment-model="prefab:robot-arm"]').click();
+  await expect(side.locator('[data-equipment-item]')).toHaveCount(items + 1);
+  await expect(side.locator('[data-equipment-item]').last()).toContainText('Bras robotique jaune');
   // OUTILS-2 (greg 2026-12-18): the lifts in Architecture › « Escaliers et ascenseurs ».
   await openTool(left, 'Escaliers et ascenseurs');
   await expect(left.locator('[data-tool-family="architecture"]')).toHaveAttribute('aria-pressed', 'true');

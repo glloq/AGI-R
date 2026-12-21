@@ -42,6 +42,12 @@ const pressAt = ROBOT_ARM_POSES.findIndex(pose => pose.label === 'Bouton') + 1;
  * be linked to a door. The arm only draws the pose; the logic reads the selector.
  */
 export const robotArmPrefabs: Readonly<Record<string, Prefab>> = {
+  // Lot BRAS-JAUNE (greg 2026-12-21): the yellow arm alone, as Complexe's animations use it: its
+  // joints are « Articulation » tracks in Animer, its liaisons opened in Meshs.
+  'robot-arm': {
+    label: 'Bras robotique jaune articulé',
+    entities: [{ ...robotArmEntity('arm', [0, 0, 0]), label: 'Bras robotique jaune' }],
+  },
   'robot-arm-cell': {
     label: 'Cellule robotisée : bras, grille et sélecteur de poses',
     entities: [

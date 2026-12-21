@@ -174,6 +174,7 @@ export function triggerText(room: ReactionRoom, trigger: Trigger): string {
     case 'stat-reaches': return `« ${PLAY_STATS[trigger.stat].label} » (partie) ${trigger.compare === 'equal' ? `atteint ${plainNumber(trigger.value)}` : compared(trigger.compare, trigger.value)}`;
     case 'terminal': return `${terminalName(room, trigger.terminal)} ${terminalEventWords[trigger.event]}${trigger.detail ? ` ${quoted(trigger.detail)}` : ''}`;
     case 'capsule': return `${entityName(room, trigger.entity)} ${capsuleEventWords[trigger.event]}`;
+    case 'affection-reaches': return `l’affection de ${aiCast[trigger.who ?? 'zia'].name} ${trigger.compare === 'equal' ? `atteint ${plainNumber(trigger.value)}` : compared(trigger.compare, trigger.value)}`;
     case 'mood-becomes': return `${aiCast[trigger.who ?? 'zia'].name} devient ${ZIA_MOODS[trigger.mood].label}`;
   }
 }
@@ -284,6 +285,7 @@ function ziaStepText(room: ReactionRoom, step: Extract<Step, { do: 'zia' }>) {
   const what = step.text ? `${who} écrit ${quoted(step.text)}` : step.say ? `${who} ${ziaReplyWords(step.say, room.ziaReplies)}${step.direction ? ` ${ZIA_DIRECTIONS[step.direction].symbol}` : ''}` : `${who} change d’humeur`;
   const extras = [
     step.mood ? ZIA_MOODS[step.mood].label : '',
+    step.affection ? `affection ${step.affection > 0 ? '+' : '−'}${Math.abs(step.affection)}` : '',
     step.choices?.length ? `${step.choices.length} réponse${step.choices.length > 1 ? 's' : ''}` : '',
     step.image ? 'une image' : '',
   ].filter(Boolean);
@@ -452,7 +454,7 @@ export function triggerFamily(trigger: Trigger): TriggerFamily {
   if ('entity' in trigger) return 'object';
   if ('memory' in trigger) return 'memory';
   if ('clip' in trigger) return 'clip';
-  if (trigger.on === 'terminal' || trigger.on === 'mood-becomes') return 'terminal';
+  if (trigger.on === 'terminal' || trigger.on === 'mood-becomes' || trigger.on === 'affection-reaches') return 'terminal';
   return trigger.on === 'message' ? 'message' : trigger.on === 'every' ? 'time' : 'level';
 }
 /** What an action does, by family: the icon of a « Faire » line and the entries of « + action ». */
