@@ -426,6 +426,10 @@ export class View {
   get robotBusy() {
     return this.rig.vestFlying === true;
   }
+  /** Whether R-01 wears its straitjacket: it is fetched late, a still picture must then be drawn again. */
+  get vestWorn() {
+    return this.rig.vestWorn === true;
+  }
   private shadowsDirty = true;
   /** Shadow maps of pushed blocks, redrawn at most 5 times a second while they slide (ADR 0086). */
   private readonly pushedShadows = new PushedShadows();
