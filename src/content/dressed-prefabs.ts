@@ -1,7 +1,7 @@
 import { kitColors, type KitAssetId } from './asset-kit';
 import { kitCollidersFor } from './kit-colliders';
 import type { Prefab } from './prefabs';
-import type { Entity } from './room';
+import type { Entity, Room } from './room';
 
 /*
  * Mobilier habillé (lots HABILLAGE-1 et -2, greg 2026-12-18): the kit's furniture is bare (an empty shelf, a
@@ -24,6 +24,16 @@ export interface DressingItem {
   readonly color?: string;
   /** Quarter turns of the object in the furniture's frame. */
   readonly yaw?: number;
+  /** Free turn in degrees on top of `yaw` (set by the garnish: nothing stands perfectly straight). */
+  readonly angle?: number;
+  /** Standing on the floor beside the furniture (a station's cart or bottle): solid, it blocks R-01. */
+  readonly solid?: boolean;
+}
+
+/** Another way to fill the same furniture (outil Déco › Garniture, « Arrangement »). */
+export interface Arrangement {
+  readonly label: string;
+  readonly items: (size: Vec3) => readonly DressingItem[];
 }
 
 export interface Dressing {
@@ -35,7 +45,14 @@ export interface Dressing {
   readonly size: Vec3;
   readonly color: string;
   readonly items: (size: Vec3) => readonly DressingItem[];
+  /** Name of `items` among the arrangements, when there are others. */
+  readonly arrangement?: string;
+  /** Other arrangements of the same furniture (a workbench for electronics, a welding station…). */
+  readonly more?: readonly Arrangement[];
 }
+
+/** Every arrangement of a dressing, its own `items` first. */
+export const arrangementsOf = (dressing: Dressing): readonly Arrangement[] => [{ label: dressing.arrangement ?? 'Standard', items: dressing.items }, ...(dressing.more ?? [])];
 
 const r = (value: number) => Math.round(value * 1e4) / 1e4 || 0;
 const kraft = '#b78a55';
@@ -43,11 +60,20 @@ const box = (model: KitAssetId, label: string, at: Vec3, size: Vec3, color?: str
   const tint = color ?? (model === 'cardboard-box' ? kraft : undefined);
   return { model, label, at: at.map(r) as Vec3, size: size.map(r) as Vec3, ...(tint ? { color: tint } : {}), ...(yaw ? { yaw } : {}) };
 };
+/** An object standing on the floor beside the furniture, solid (a station's cart, a gas bottle). */
+const beside = (model: KitAssetId, label: string, at: [number, number], size: Vec3, color?: string): DressingItem =>
+  ({ ...box(model, label, [at[0], 0, at[1]], size, color), solid: true });
 
 /** Every dressing of the kit, by prefab key (`dressed-<furniture>`). */
 export const dressings: Readonly<Record<string, Dressing>> = {
   'dressed-shelf': {
     label: 'Étagère garnie', base: 'shelf', baseLabel: 'Étagère', size: [1, 1.8, 0.4], color: '#7c8a6c',
+    arrangement: 'Atelier',
+    more: [{
+      label: 'Bacs de pièces',
+      items: ([w, h, d]) => [0, 1, 2].flatMap(i => [-1, 1].map(side =>
+        box('parts-bin', 'Bac de pièces détachées', [side * 0.24 * w, 0.06 * h + i * 0.88 * h / 3 + 0.015 * h, 0], [Math.min(0.5, 0.42 * w), Math.min(0.25, 0.13 * h), Math.min(0.35, 0.85 * d)]))),
+    }],
     items: ([w, h, d]) => {
       // Tops of the boards (shelf builder: four boards 3 % of the height thick, 6 % to 94 %).
       const top = (i: number) => 0.06 * h + i * 0.88 * h / 3 + 0.015 * h;
@@ -61,6 +87,25 @@ export const dressings: Readonly<Record<string, Dressing>> = {
   },
   'dressed-storage-rack': {
     label: 'Rayonnage garni de cartons', base: 'storage-rack', baseLabel: 'Rayonnage lourd', size: [1.8, 2, 0.6], color: '#2f6db3',
+    arrangement: 'Cartons',
+    more: [{
+      label: 'Bacs de pièces',
+      items: ([w, h, d]) => [0, 1, 2].flatMap(level => [-1, 1].map(side =>
+        box('parts-bin', 'Bac de pièces détachées', [side * 0.22 * w, 0.04 * h + level * 0.31 * h + 0.025 * h, 0], [Math.min(0.5, 0.27 * w), Math.min(0.25, 0.13 * h), Math.min(0.35, 0.6 * d)]))),
+    }, {
+      label: 'Caisses et bidons',
+      items: ([w, h, d]) => {
+        const top = (level: number) => 0.04 * h + level * 0.31 * h + 0.025 * h;
+        const crate = Math.min(0.45, 0.25 * w, 0.17 * h, 0.8 * d);
+        return [
+          box('cargo-crate', 'Caisse renforcée', [-0.25 * w, top(0), 0], [crate, crate, crate]),
+          box('cargo-crate', 'Caisse renforcée', [0.22 * w, top(0), 0], [crate, crate, crate]),
+          ...[-0.3, 0, 0.3].map(x => box('jerrycan', 'Jerrican', [x * w, top(1), 0], [Math.min(0.36, 0.2 * w), Math.min(0.46, 0.23 * h), Math.min(0.17, 0.4 * d)], '#c0392b')),
+          box('archive-boxes', 'Boîtes d’archives', [-0.2 * w, top(2), 0], [Math.min(0.4, 0.22 * w), Math.min(0.4, 0.2 * h), Math.min(0.35, 0.6 * d)]),
+          box('archive-boxes', 'Boîtes d’archives', [0.2 * w, top(2), 0], [Math.min(0.4, 0.22 * w), Math.min(0.4, 0.2 * h), Math.min(0.35, 0.6 * d)]),
+        ];
+      },
+    }],
     items: ([w, h, d]) => [0, 1, 2].flatMap(level => [0, 1, 2].map(b =>
       box('cardboard-box', 'Carton', [(-0.3 + 0.3 * b) * w, 0.04 * h + level * 0.31 * h + 0.025 * h, 0], [0.26 * w, 0.17 * h, 0.75 * d]))),
   },
@@ -116,6 +161,16 @@ export const dressings: Readonly<Record<string, Dressing>> = {
   },
   'dressed-lab-bench': {
     label: 'Paillasse garnie', base: 'lab-bench', baseLabel: 'Paillasse de laboratoire', size: [1.8, 1.5, 0.75], color: '#d9dde0',
+    arrangement: 'Chimie',
+    more: [{
+      label: 'Biologie',
+      items: ([w, h, d]) => [
+        box('centrifuge', 'Centrifugeuse', [-0.3 * w, 0.6 * h, -0.15 * d], [Math.min(0.45, 0.25 * w), Math.min(0.35, 0.23 * h), Math.min(0.5, 0.6 * d)]),
+        box('microscope', 'Microscope', [0.05 * w, 0.6 * h, -0.2 * d], [0.22, Math.min(0.34, 0.22 * h), Math.min(0.28, 0.37 * d)]),
+        box('petri-dishes', 'Boîtes de Petri', [0.25 * w, 0.6 * h, 0.15 * d], [0.12, 0.06, 0.12]),
+        box('specimen-jars', 'Bocaux d’échantillons', [0.3 * w, 0.6 * h, -0.3 * d], [Math.min(0.4, 0.22 * w), Math.min(0.25, 0.16 * h), Math.min(0.15, 0.2 * d)]),
+      ],
+    }],
     items: ([w, h, d]) => [
       box('specimen-jars', 'Bocaux d’échantillons', [0.24 * w, 0.8 * h, -0.4 * d], [0.3 * w, Math.min(0.18, 0.12 * h), 0.14 * d]),
       box('beaker-rack', 'Portoir à béchers', [-0.27 * w, 0.6 * h, -0.4 * d], [0.22 * w, Math.min(0.2, 0.13 * h), 0.14 * d]),
@@ -234,6 +289,26 @@ export const dressings: Readonly<Record<string, Dressing>> = {
   // place one by one (the front of each piece of furniture is +z, where the person stands).
   'dressed-desk': {
     label: 'Bureau garni', base: 'desk', baseLabel: 'Bureau à caisson', size: [1.4, 0.75, 0.7], color: '#c8b08a',
+    arrangement: 'Administratif',
+    more: [{
+      label: 'Informatique',
+      items: ([w, h, d]) => [
+        box('monitor', 'Écran', [-0.2 * w, h, -0.22 * d], [Math.min(0.5, 0.32 * w), Math.min(0.4, 0.55 * h), Math.min(0.2, 0.28 * d)]),
+        box('monitor', 'Écran', [0.15 * w, h, -0.22 * d], [Math.min(0.5, 0.32 * w), Math.min(0.4, 0.55 * h), Math.min(0.2, 0.28 * d)]),
+        box('computer-tower', 'Unité centrale', [0.42 * w, h, 0], [Math.min(0.2, 0.13 * w), Math.min(0.45, 0.6 * h), Math.min(0.45, 0.64 * d)]),
+        box('headset', 'Casque-micro d’opérateur', [-0.35 * w, h, 0.2 * d], [0.2, 0.22, 0.1]),
+        box('mug', 'Tasse', [0.05 * w, h, 0.25 * d], [0.11, 0.1, 0.09]),
+      ],
+    }, {
+      label: 'Chercheur',
+      items: ([w, h, d]) => [
+        box('book-stack', 'Pile de livres', [-0.32 * w, h, -0.15 * d], [Math.min(0.3, 0.21 * w), Math.min(0.26, 0.35 * h), Math.min(0.22, 0.31 * d)], '#8c2f39'),
+        box('desk-globe', 'Globe terrestre', [0.35 * w, h, -0.2 * d], [Math.min(0.3, 0.21 * w), Math.min(0.45, 0.6 * h), Math.min(0.3, 0.43 * d)]),
+        box('researcher-notebook', 'Carnet ouvert', [0, h, 0.15 * d], [Math.min(0.22, 0.16 * w), 0.02, Math.min(0.16, 0.23 * d)]),
+        box('instant-photo', 'Photo instantanée', [-0.12 * w, h, 0.25 * d], [0.088, 0.006, 0.107]),
+        box('desk-lamp', 'Lampe de bureau', [0.05 * w, h, -0.3 * d], [Math.min(0.2, 0.14 * w), Math.min(0.4, 0.55 * h), Math.min(0.2, 0.28 * d)]),
+      ],
+    }],
     items: ([w, h, d]) => [
       box('monitor', 'Écran', [-0.05 * w, h, -0.22 * d], [Math.min(0.5, 0.36 * w), Math.min(0.4, 0.55 * h), Math.min(0.2, 0.28 * d)]),
       box('desk-lamp', 'Lampe de bureau', [-0.4 * w, h, -0.25 * d], [Math.min(0.2, 0.14 * w), Math.min(0.4, 0.55 * h), Math.min(0.2, 0.28 * d)]),
@@ -244,6 +319,37 @@ export const dressings: Readonly<Record<string, Dressing>> = {
   },
   'dressed-workbench': {
     label: 'Établi garni', base: 'workbench', baseLabel: 'Établi', size: [1.2, 0.9, 0.6], color: '#8a6440',
+    arrangement: 'Mécanique',
+    more: [{
+      label: 'Électronique',
+      items: ([w, h, d]) => [
+        box('soldering-station', 'Station de soudage', [-0.3 * w, h, -0.1 * d], [Math.min(0.25, 0.21 * w), 0.12, Math.min(0.18, 0.3 * d)]),
+        box('circuit-card', 'Carte électronique', [0, h, 0.2 * d], [0.16, 0.012, 0.1]),
+        box('circuit-card', 'Carte électronique', [0.12 * w, h, 0.25 * d], [0.16, 0.012, 0.1], '#1f6f43'),
+        box('power-strip', 'Multiprise', [0.15 * w, h, -0.3 * d], [Math.min(0.35, 0.29 * w), 0.04, 0.07]),
+        box('desk-lamp', 'Lampe de bureau', [0.4 * w, h, -0.2 * d], [0.2, Math.min(0.4, 0.45 * h), 0.2]),
+      ],
+    }, {
+      label: 'Réparation de robot',
+      items: ([w, h, d]) => [
+        box('robot-head', 'Tête de robot démontée', [-0.3 * w, h, 0], [Math.min(0.3, 0.25 * w), 0.28, Math.min(0.3, 0.5 * d)]),
+        box('spare-track', 'Chenille de rechange', [0.05 * w, h, 0.05 * d], [0.12, 0.08, Math.min(0.4, 0.66 * d)]),
+        box('servo-motor', 'Servomoteur', [0.22 * w, h, 0.25 * d], [0.07, 0.055, 0.04]),
+        box('battery-pack', 'Pack batterie de robot', [0.32 * w, h, -0.25 * d], [Math.min(0.3, 0.25 * w), 0.15, Math.min(0.2, 0.33 * d)]),
+        box('servo-motor', 'Servomoteur', [0.3 * w, h, 0.1 * d], [0.07, 0.055, 0.04]),
+      ],
+    }, {
+      label: 'Poste de soudure',
+      // A station: the bench, its cart of bottles on the right, a gas bottle and an extinguisher on the left.
+      items: ([w, h, d]) => [
+        box('bench-vise', 'Étau', [-0.3 * w, h, 0.25 * d], [Math.min(0.22, 0.18 * w), Math.min(0.18, 0.2 * h), Math.min(0.3, 0.5 * d)]),
+        box('hammer', 'Marteau', [0.1 * w, h, 0.1 * d], [Math.min(0.3, 0.25 * w), 0.035, Math.min(0.11, 0.18 * d)]),
+        box('pipe-flange', 'Bride de conduite', [0.3 * w, h, -0.15 * d], [0.2, 0.36, Math.min(0.36, 0.6 * d)]),
+        beside('welding-cart', 'Chariot de soudure', [w / 2 + 0.3, 0], [0.5, 1.1, 0.6]),
+        beside('gas-bottle', 'Bouteille de gaz', [-w / 2 - 0.2, -0.1 * d], [0.3, 0.6, 0.3]),
+        beside('fire-extinguisher', 'Extincteur', [-w / 2 - 0.15, 0.3 * d], [0.18, 0.55, 0.16]),
+      ],
+    }],
     items: ([w, h, d]) => [
       box('bench-vise', 'Étau', [-0.38 * w, h, 0.25 * d], [Math.min(0.22, 0.18 * w), Math.min(0.18, 0.2 * h), Math.min(0.3, 0.5 * d)]),
       box('toolbox', 'Caisse à outils', [0.25 * w, h, -0.25 * d], [Math.min(0.4, 0.33 * w), Math.min(0.25, 0.28 * h), Math.min(0.2, 0.33 * d)]),
@@ -288,7 +394,258 @@ export const dressings: Readonly<Record<string, Dressing>> = {
       box('mug', 'Tasse', [-0.05 * w, 0.7 * h, -0.4 * d], [0.11, 0.1, 0.09]),
     ],
   },
+  // Outil Déco (greg 2026-12-21, « couvrir tous les besoins industriels »): more bare furniture of
+  // the kit, each with several arrangements.
+  'dressed-pallet': {
+    label: 'Palette chargée', base: 'pallet', baseLabel: 'Palette', size: [1.2, 0.15, 0.8], color: '#b08a5c', arrangement: 'Cartons',
+    items: ([w, h, d]) => [
+      box('stacked-boxes', 'Pile de cartons', [-0.15 * w, h, 0], [Math.min(0.8, 0.66 * w), 0.9, Math.min(0.6, 0.75 * d)]),
+      box('cardboard-box', 'Carton', [0.33 * w, h, 0.1 * d], [Math.min(0.4, 0.28 * w), 0.3, Math.min(0.3, 0.4 * d)]),
+    ],
+    more: [{
+      label: 'Caisses',
+      items: ([w, h, d]) => {
+        const crate = Math.min(0.45, 0.38 * w, 0.56 * d);
+        return [
+          box('cargo-crate', 'Caisse renforcée', [-0.24 * w, h, 0], [crate, crate, crate]),
+          box('cargo-crate', 'Caisse renforcée', [0.24 * w, h, 0], [crate, crate, crate]),
+          box('robot-crate', 'Caisse d’expédition de robot', [-0.05 * w, h + crate, 0], [0.9 * crate, 0.75 * crate, 0.9 * crate]),
+        ];
+      },
+    }, {
+      label: 'Fûts',
+      items: ([w, h, d]) => [-1, 1].flatMap(x => [-1, 1].map(z =>
+        box('barrel', 'Fût', [x * 0.25 * w, h, z * 0.25 * d], [Math.min(0.38, 0.32 * w), 0.6, Math.min(0.38, 0.47 * d)], ['#2a6f97', '#c0392b'][(x + z + 2) / 2 % 2]))),
+    }, {
+      label: 'Bidons',
+      items: ([w, h, d]) => [-0.33, 0, 0.33].flatMap(x => [-1, 1].map(z =>
+        box('jerrycan', 'Jerrican', [x * w, h, z * 0.22 * d], [Math.min(0.36, 0.3 * w), 0.46, Math.min(0.17, 0.25 * d)], z < 0 ? '#c0392b' : '#3d5a40'))),
+    }],
+  },
+  'dressed-table': {
+    label: 'Table d’atelier garnie', base: 'table', baseLabel: 'Table', size: [1.2, 0.75, 0.7], color: '#8a6a4a', arrangement: 'Atelier',
+    items: ([w, h, d]) => [
+      box('parts-bin', 'Bac de pièces détachées', [-0.25 * w, h, 0], [Math.min(0.5, 0.4 * w), 0.25, Math.min(0.35, 0.5 * d)]),
+      box('toolbox', 'Caisse à outils', [0.25 * w, h, -0.15 * d], [Math.min(0.4, 0.33 * w), 0.25, Math.min(0.2, 0.28 * d)], '#c0392b'),
+      box('hammer', 'Marteau', [0.2 * w, h, 0.2 * d], [Math.min(0.3, 0.25 * w), 0.035, 0.11]),
+      box('screwdriver', 'Tournevis', [0, h, -0.25 * d], [Math.min(0.2, 0.17 * w), 0.025, 0.025]),
+    ],
+    more: [{
+      label: 'Électronique',
+      items: ([w, h, d]) => [
+        box('monitor', 'Écran', [-0.2 * w, h, -0.25 * d], [Math.min(0.5, 0.4 * w), 0.4, Math.min(0.2, 0.28 * d)]),
+        box('soldering-station', 'Station de soudage', [0.3 * w, h, -0.2 * d], [Math.min(0.25, 0.2 * w), 0.12, Math.min(0.18, 0.26 * d)]),
+        box('circuit-card', 'Carte électronique', [0.1 * w, h, 0.2 * d], [0.16, 0.012, 0.1]),
+        box('screwdriver', 'Tournevis', [-0.25 * w, h, 0.25 * d], [Math.min(0.2, 0.17 * w), 0.025, 0.025]),
+      ],
+    }, {
+      label: 'Pause',
+      items: ([w, h, d]) => [
+        box('boombox', 'Radio-cassette portable', [-0.25 * w, h, -0.25 * d], [Math.min(0.5, 0.4 * w), 0.25, 0.14]),
+        box('thermos', 'Thermos', [0.05 * w, h, -0.25 * d], [0.09, 0.3, 0.09]),
+        box('meal-tray', 'Plateau-repas abandonné', [0.3 * w, h, 0.15 * d], [Math.min(0.45, 0.37 * w), 0.08, Math.min(0.35, 0.5 * d)]),
+        box('playing-cards', 'Jeu de cartes étalé', [-0.15 * w, h, 0.22 * d], [Math.min(0.4, 0.33 * w), 0.012, Math.min(0.18, 0.26 * d)]),
+      ],
+    }],
+  },
+  'dressed-chemical-cabinet': {
+    label: 'Armoire à produits garnie', base: 'chemical-cabinet', baseLabel: 'Armoire à produits inflammables', size: [0.6, 1, 0.5], color: '#e2b13c',
+    items: ([w, h, d]) => [
+      box('jerrycan', 'Jerrican', [-0.2 * w, h, 0], [Math.min(0.36, 0.45 * w), 0.46, Math.min(0.17, 0.34 * d)], '#c0392b'),
+      box('jerrycan', 'Jerrican', [0.25 * w, h, 0.1 * d], [Math.min(0.36, 0.45 * w), 0.46, Math.min(0.17, 0.34 * d)], '#3d5a40', 1),
+      beside('fire-extinguisher', 'Extincteur', [w / 2 + 0.13, 0.1 * d], [0.18, 0.55, 0.16]),
+    ],
+  },
+  'dressed-locker': {
+    label: 'Casier garni', base: 'locker', baseLabel: 'Casier', size: [0.6, 1.8, 0.45], color: '#5a7d8c',
+    items: ([w, h, d]) => [
+      box('cardboard-box', 'Carton', [-0.1 * w, h, 0], [Math.min(0.4, 0.66 * w), 0.3, Math.min(0.3, 0.66 * d)]),
+      box('backpack', 'Sac à dos', [0.2 * w, h, 0.05 * d], [Math.min(0.32, 0.5 * w), 0.45, Math.min(0.2, 0.44 * d)]),
+    ],
+  },
+  'dressed-tambour-cabinet': {
+    label: 'Armoire à rideau garnie', base: 'tambour-cabinet', baseLabel: 'Armoire à rideau', size: [1, 1, 0.45], color: '#9aa3a8', arrangement: 'Bureau',
+    items: ([w, h, d]) => [
+      box('archive-boxes', 'Boîtes d’archives', [-0.25 * w, h, 0], [Math.min(0.4, 0.4 * w), 0.4, Math.min(0.35, 0.78 * d)]),
+      box('fax-machine', 'Télécopieur', [0.22 * w, h, 0], [Math.min(0.36, 0.36 * w), 0.14, Math.min(0.32, 0.7 * d)]),
+    ],
+    more: [{
+      label: 'Atelier',
+      items: ([w, h, d]) => [
+        box('toolbox', 'Caisse à outils', [-0.22 * w, h, 0], [Math.min(0.4, 0.4 * w), 0.25, Math.min(0.2, 0.44 * d)], '#e2b13c'),
+        box('cable-reel', 'Touret de câble', [0.25 * w, h, 0], [Math.min(0.36, 0.36 * w), 0.6, Math.min(0.6, 0.9 * d)], '#4a3a2a'),
+      ],
+    }],
+  },
+  // Outil Déco (greg 2026-12-21 11 h 39, « plus de meubles, adaptés au contexte de la pièce »).
+  'dressed-site-map-table': {
+    label: 'Table à plans garnie', base: 'site-map-table', baseLabel: 'Table à plans du site', size: [1.4, 0.95, 1], color: '#6b5a45',
+    items: ([w, h, d]) => [
+      box('researcher-notebook', 'Carnet ouvert', [-0.3 * w, h, 0.3 * d], [0.22, 0.02, 0.16]),
+      box('instant-photo', 'Photo instantanée', [0.1 * w, h, 0.05 * d], [0.088, 0.006, 0.107]),
+      box('instant-photo', 'Photo instantanée', [0.18 * w, h, -0.1 * d], [0.088, 0.006, 0.107]),
+      box('desk-lamp', 'Lampe de bureau', [0.4 * w, h, -0.35 * d], [0.2, 0.4, 0.2]),
+      box('mug', 'Tasse', [-0.4 * w, h, -0.35 * d], [0.11, 0.1, 0.09]),
+    ],
+  },
+  'dressed-optical-table': {
+    label: 'Table optique garnie', base: 'optical-table', baseLabel: 'Table optique', size: [1.4, 0.8, 0.9], color: '#2c343a',
+    items: ([w, h, d]) => [
+      box('microscope', 'Microscope', [-0.3 * w, h, -0.2 * d], [0.22, 0.34, 0.28]),
+      box('precision-balance', 'Balance de précision', [0, h, -0.25 * d], [0.2, 0.06, 0.26]),
+      box('researcher-notebook', 'Carnet ouvert', [0.25 * w, h, 0.2 * d], [0.22, 0.02, 0.16]),
+      box('petri-dishes', 'Boîtes de Petri', [-0.05 * w, h, 0.25 * d], [0.12, 0.06, 0.12]),
+      box('desk-lamp', 'Lampe de bureau', [0.4 * w, h, -0.3 * d], [0.2, 0.4, 0.2]),
+    ],
+  },
+  'dressed-card-catalog': {
+    label: 'Meuble à fiches garni', base: 'card-catalog', baseLabel: 'Meuble à fiches', size: [0.8, 1.1, 0.5], color: '#8a6440',
+    items: ([w, h, d]) => [
+      box('file-stack', 'Pile de dossiers', [-0.2 * w, h, 0], [Math.min(0.32, 0.4 * w), 0.18, Math.min(0.25, 0.5 * d)], '#c9a227'),
+      box('rubber-stamp', 'Tampon et encreur', [0.15 * w, h, 0.2 * d], [0.12, 0.1, 0.08]),
+      box('desk-lamp', 'Lampe de bureau', [0.3 * w, h, -0.15 * d], [0.2, 0.4, 0.2]),
+    ],
+  },
+  'dressed-office-safe': {
+    label: 'Coffre-fort garni', base: 'office-safe', baseLabel: 'Coffre-fort', size: [0.55, 0.75, 0.55], color: '#5a6066',
+    items: ([w, h, d]) => [
+      box('file-stack', 'Pile de dossiers', [-0.1 * w, h, 0], [Math.min(0.32, 0.58 * w), 0.18, Math.min(0.25, 0.45 * d)], '#b56576'),
+      box('alarm-clock', 'Réveil mécanique', [0.25 * w, h, 0.25 * d], [0.12, 0.14, 0.06]),
+    ],
+  },
+  'dressed-binder-shelf': {
+    label: 'Étagère de classeurs garnie', base: 'binder-shelf', baseLabel: 'Étagère de classeurs', size: [1, 1.2, 0.35], color: '#9aa3a8',
+    items: ([w, h, d]) => [
+      box('archive-boxes', 'Boîtes d’archives', [-0.25 * w, h, 0], [Math.min(0.4, 0.4 * w), 0.4, Math.min(0.35, 0.95 * d)]),
+      box('archive-boxes', 'Boîtes d’archives', [0.2 * w, h, 0], [Math.min(0.4, 0.4 * w), 0.4, Math.min(0.35, 0.95 * d)]),
+    ],
+  },
+  'dressed-mobile-shelving': {
+    label: 'Rayonnages d’archives garnis', base: 'mobile-shelving', baseLabel: 'Rayonnages mobiles d’archives', size: [1.8, 2, 1.2], color: '#9aa3a8',
+    items: ([w, h, d]) => [-0.3, 0, 0.3].map((x, i) =>
+      box('archive-boxes', 'Boîtes d’archives', [x * w, h, (i - 1) * 0.15 * d], [Math.min(0.4, 0.22 * w), 0.4, Math.min(0.35, 0.3 * d)])),
+  },
+  'dressed-wardrobe': {
+    label: 'Armoire penderie garnie', base: 'wardrobe', baseLabel: 'Armoire penderie', size: [1, 2, 0.6], color: '#b08a5c',
+    items: ([w, h, d]) => [
+      box('cardboard-box', 'Carton', [-0.2 * w, h, 0], [Math.min(0.4, 0.4 * w), 0.3, Math.min(0.3, 0.5 * d)]),
+      box('cardboard-box', 'Carton', [0.25 * w, h, 0.05 * d], [Math.min(0.4, 0.36 * w), 0.25, Math.min(0.3, 0.5 * d)]),
+      beside('laundry-hamper', 'Panier à linge', [w / 2 + 0.25, 0.1 * d], [0.45, 0.6, 0.35]),
+    ],
+  },
+  'dressed-seed-cabinet': {
+    label: 'Meuble à graines garni', base: 'seed-cabinet', baseLabel: 'Meuble à graines', size: [0.8, 1, 0.4], color: '#8a6440',
+    items: ([w, h, d]) => [
+      box('watering-can', 'Arrosoir', [-0.2 * w, h, 0], [Math.min(0.45, 0.5 * w), 0.3, Math.min(0.18, 0.45 * d)], '#3d5a40'),
+      box('microgreens-trays', 'Plateaux de micro-pousses', [0.2 * w, h, 0], [Math.min(0.55, 0.45 * w), 0.3, Math.min(0.3, 0.75 * d)]),
+    ],
+  },
+  'dressed-shoe-rack': {
+    label: 'Meuble à chaussures garni', base: 'shoe-rack', baseLabel: 'Meuble à chaussures', size: [0.8, 0.55, 0.3], color: '#c9ced2',
+    items: ([w, h, d]) => [
+      box('backpack', 'Sac à dos', [-0.2 * w, h, 0], [Math.min(0.32, 0.4 * w), 0.45, Math.min(0.2, 0.66 * d)], '#2a6f97'),
+      box('headset', 'Casque-micro d’opérateur', [0.25 * w, h, 0], [0.2, 0.22, Math.min(0.1, 0.33 * d)]),
+    ],
+  },
+  'dressed-battery-rack': {
+    label: 'Rack de batteries garni', base: 'battery-rack', baseLabel: 'Rack de batteries', size: [0.8, 0.45, 0.4], color: '#2c343a',
+    items: ([w, h, d]) => [
+      box('battery-pack', 'Pack batterie de robot', [-0.2 * w, h, 0], [Math.min(0.3, 0.37 * w), 0.15, Math.min(0.2, 0.5 * d)]),
+      box('battery-pack', 'Pack batterie de robot', [0.2 * w, h, 0.05 * d], [Math.min(0.3, 0.37 * w), 0.15, Math.min(0.2, 0.5 * d)]),
+      box('power-strip', 'Multiprise', [0, h, -0.35 * d], [Math.min(0.35, 0.44 * w), 0.04, 0.07]),
+    ],
+  },
+  'dressed-server-rack': {
+    label: 'Baie serveur garnie', base: 'server-rack', baseLabel: 'Baie serveur', size: [0.6, 2, 0.7], color: '#2c343a',
+    items: ([w, h, d]) => [
+      box('cardboard-box', 'Carton', [0, h, 0.05 * d], [Math.min(0.4, 0.66 * w), 0.3, Math.min(0.3, 0.43 * d)]),
+      box('computer-tower', 'Unité centrale', [0.1 * w, h, -0.25 * d], [0.2, 0.45, Math.min(0.45, 0.3 * d)]),
+      beside('fire-extinguisher', 'Extincteur', [w / 2 + 0.13, 0.3 * d], [0.18, 0.55, 0.16]),
+    ],
+  },
+  'dressed-robot-lockers': {
+    label: 'Casiers de robots garnis', base: 'robot-lockers', baseLabel: 'Casiers de robots', size: [1.2, 1, 0.5], color: '#5a7d8c',
+    items: ([w, h, d]) => [
+      box('robot-head', 'Tête de robot démontée', [-0.3 * w, h, 0], [Math.min(0.3, 0.25 * w), 0.28, Math.min(0.3, 0.6 * d)]),
+      box('battery-pack', 'Pack batterie de robot', [0.05 * w, h, 0.1 * d], [Math.min(0.3, 0.25 * w), 0.15, Math.min(0.2, 0.4 * d)]),
+      box('spare-track', 'Chenille de rechange', [0.35 * w, h, 0], [0.12, 0.08, Math.min(0.4, 0.8 * d)]),
+    ],
+  },
+  'dressed-sink-counter': {
+    label: 'Meuble vasque garni', base: 'sink-counter', baseLabel: 'Meuble vasque double', size: [1.4, 0.95, 0.55], color: '#d9dde0',
+    items: ([w, h, d]) => [
+      box('soap-dispenser', 'Distributeur de savon', [-0.25 * w, h, -0.4 * d], [0.12, 0.2, 0.1]),
+      box('soap-dispenser', 'Distributeur de savon', [0.25 * w, h, -0.4 * d], [0.12, 0.2, 0.1]),
+      box('mug', 'Gobelet', [0, h, -0.38 * d], [0.11, 0.1, 0.09], '#7fd4ff'),
+    ],
+  },
 };
+
+/**
+ * Garnitures (outil Déco › Garniture, greg 2026-12-21): one piece of furniture, several ways of
+ * filling it, chosen in the inspector after the furniture is dropped in the view. « Rangée » is
+ * the dressing written above; the others are drawn from it, so a new piece of furniture gets them
+ * all for free and no level stores which one it has (the objects on it say so, `garnishOf`).
+ */
+export type Garnish = 'none' | 'tidy' | 'sparse' | 'messy';
+export const GARNISHES: readonly { readonly key: Garnish; readonly label: string; readonly help: string }[] = [
+  { key: 'none', label: 'Nue', help: 'le meuble seul, sans objet dessus' },
+  { key: 'tidy', label: 'Rangée', help: 'tous les objets, bien alignés' },
+  { key: 'sparse', label: 'Clairsemée', help: 'un objet sur deux : moins d’objets à dessiner' },
+  { key: 'messy', label: 'En désordre', help: 'objets décalés, le dernier tombé par terre devant le meuble' },
+];
+
+/** Where each piece of furniture is found, the headings of the tool « Garniture ». */
+export const DRESSING_ROOMS: readonly (readonly [string, readonly string[]])[] = [
+  ['Bureau et accueil', ['dressed-desk', 'dressed-conference-table', 'dressed-reception-counter', 'dressed-coffee-table', 'dressed-office-safe']],
+  ['Salle de contrôle', ['dressed-site-map-table', 'dressed-bookcase']],
+  ['Archives', ['dressed-mobile-shelving', 'dressed-binder-shelf', 'dressed-card-catalog', 'dressed-tambour-cabinet']],
+  ['Atelier', ['dressed-workbench', 'dressed-table', 'dressed-shelf', 'dressed-chemical-cabinet']],
+  ['Stockage', ['dressed-storage-rack', 'dressed-pallet', 'dressed-dry-store-shelf', 'dressed-locker']],
+  ['Robotique', ['dressed-robot-lockers']],
+  ['Électricité et serveurs', ['dressed-server-rack', 'dressed-battery-rack']],
+  ['Labo et soins', ['dressed-lab-bench', 'dressed-optical-table', 'dressed-treatment-cart']],
+  ['Serre', ['dressed-grow-shelf', 'dressed-potting-bench', 'dressed-harvest-cart', 'dressed-plant-trolley', 'dressed-ebb-flow-table', 'dressed-seed-cabinet']],
+  ['Cuisine et cantine', ['dressed-kitchen-counter', 'dressed-prep-table', 'dressed-canteen-table', 'dressed-tray-return']],
+  ['Chambre et vestiaire', ['dressed-nightstand', 'dressed-dresser', 'dressed-wardrobe', 'dressed-changing-bench', 'dressed-shoe-rack']],
+  ['Entretien et sanitaires', ['dressed-detergent-shelf', 'dressed-cleaning-cart', 'dressed-laundry-sink', 'dressed-sink-counter']],
+];
+
+/**
+ * Nothing stands perfectly straight (greg 2026-12-21): each object turned a few degrees, a fixed
+ * pattern so a garnish is the same every time; three times more when it is in a mess. Objects
+ * standing beside the furniture (solid) stay square to it: their collisions stay simple.
+ */
+const LEAN = [3, -4, 1, 5, -2, -5, 2, 4, -3, 6, -1];
+
+/** The objects of a garnish, in the furniture's frame (`size` = its local size). */
+export function garnishItems(dressing: Dressing, size: Vec3, garnish: Garnish = 'tidy', arrangement = 0): readonly DressingItem[] {
+  if (garnish === 'none') return [];
+  const chosen = arrangementsOf(dressing)[arrangement] ?? arrangementsOf(dressing)[0]!;
+  const lean = (item: DressingItem, index: number, factor: number): DressingItem => {
+    const angle = item.solid ? 0 : Math.max(-20, Math.min(20, LEAN[index % LEAN.length]! * factor));
+    return angle ? { ...item, angle } : item;
+  };
+  const items = chosen.items(size);
+  if (garnish === 'tidy') return items.map((item, index) => lean(item, index, 1));
+  if (garnish === 'sparse') return (items.length < 2 ? items : items.filter((_, index) => index % 2 === 0)).map((item, index) => lean(item, index, 1));
+  // En désordre: each object slid sideways (a fixed pattern, the same every time), kept on its
+  // board, turned more; with three objects or more, the last one on the furniture fell on the
+  // floor in front of it.
+  const [w, , d] = size;
+  const last = items.reduce((found, item, index) => (item.solid ? found : index), -1);
+  return items.map((item, index) => {
+    if (item.solid) return item;
+    const fallen = items.length >= 3 && index === last;
+    if (fallen) {
+      // Turned a quarter on the floor, in front (+z), its long side along the furniture.
+      return lean({ ...item, at: [r(Math.max(-w / 2 + item.size[2] / 2, Math.min(w / 2 - item.size[2] / 2, item.at[0]))), 0, r(d / 2 + item.size[0] / 2 + 0.04)] as Vec3, yaw: ((item.yaw ?? 0) + 1) % 4 }, index, 3);
+    }
+    const room = Math.max(0, w / 2 - item.size[0] / 2 - Math.abs(item.at[0]));
+    const shift = [0.6, -0.8, 0.3, -0.4, 0.9][index % 5]! * Math.min(0.08 * w, room);
+    return lean({ ...item, at: [r(item.at[0] + Math.sign(item.at[0] || 1) * shift), item.at[1], item.at[2]] as Vec3 }, index, 3);
+  });
+}
 
 export interface DressedPlacement {
   /** Ids: `<prefix>-base` for the furniture (or `baseId`), `<prefix>-<n>` for the objects. */
@@ -304,6 +661,10 @@ export interface DressedPlacement {
   readonly label?: string;
   /** The assembly the entities belong to (`<prefab>-<n>`, lot OU-3). */
   readonly assembly?: string;
+  /** How the furniture is filled (outil Déco › Garniture); « Rangée » by default. */
+  readonly garnish?: Garnish;
+  /** Which of its arrangements (`arrangementsOf`), the first by default. */
+  readonly arrangement?: number;
 }
 
 const turn = ([x, z]: [number, number], yaw: number): [number, number] => {
@@ -332,7 +693,7 @@ export function dressedEntities(key: string, placement: DressedPlacement): Entit
     color: placement.color ?? dressing.color, solid: true, model: dressing.base,
     ...(yaw ? { yaw } : {}), ...(colliders ? { colliders } : {}), ...(placement.assembly ? { assembly: placement.assembly } : {}),
   } as Entity;
-  const items = dressing.items(local).map((item, index) => {
+  const items = garnishItems(dressing, local, placement.garnish, placement.arrangement).map((item, index) => {
     const [dx, dz] = turn([item.at[0], item.at[2]], yaw);
     const itemYaw = (yaw + (item.yaw ?? 0)) % 4;
     const size: Vec3 = itemYaw % 2 ? [item.size[2], item.size[1], item.size[0]] : [...item.size];
@@ -340,8 +701,9 @@ export function dressedEntities(key: string, placement: DressedPlacement): Entit
       id: `${placement.prefix}-${index + 1}`, label: item.label, position: [r(cx + dx), r(floor + item.at[1] + item.size[1] / 2), r(cz + dz)], size,
       // Not solid (decor on the furniture) but casting its shadow like the furniture: it was part of
       // its mesh before, and it joins the furniture's merged batches instead of opening new ones.
-      color: item.color ?? kitColors[item.model] ?? '#8fa3ad', solid: false, castShadow: true, model: item.model, parent: baseId,
-      ...(itemYaw ? { yaw: itemYaw } : {}), ...(placement.assembly ? { assembly: placement.assembly } : {}),
+      color: item.color ?? kitColors[item.model] ?? '#8fa3ad', solid: item.solid === true, castShadow: true, model: item.model, parent: baseId,
+      ...(itemYaw ? { yaw: itemYaw } : {}), ...(item.angle ? { angle: item.angle } : {}), ...(placement.assembly ? { assembly: placement.assembly } : {}),
+      ...(item.solid ? (colliders => (colliders ? { colliders } : {}))(kitCollidersFor(item.model, item.size)) : {}),
     } as Entity;
   });
   return [base, ...items];
@@ -354,3 +716,89 @@ export const dressedPrefabs: Readonly<Record<string, Prefab>> = Object.fromEntri
   const local = (id: string) => id.slice(2);
   return [key, { label: dressing.label, entities: entities.map(entity => ({ ...entity, id: local(entity.id), ...(entity.parent ? { parent: local(entity.parent) } : {}) })) }];
 }));
+
+/** The dressing of a piece of furniture of the kit (its bare model), if it has one. */
+export function dressingKeyOf(model: string | undefined) {
+  return model ? Object.keys(dressings).find(key => dressings[key]!.base === model) : undefined;
+}
+
+/** The objects of `base`'s garnish: on it (`parent`), decor, of the same assembly. */
+export const garnishOn = (room: Pick<Room, 'entities'>, base: Entity) => base.assembly
+  ? room.entities.filter(entity => entity.parent === base.id && entity.assembly === base.assembly)
+  : [];
+
+/**
+ * The furniture whose garnish `entity` belongs to: itself when it is a dressed model of the kit,
+ * or the furniture it stands on when it is one of its objects.
+ */
+export function garnishBase(room: Pick<Room, 'entities'>, entity: Entity | undefined): Entity | undefined {
+  if (!entity) return undefined;
+  if (dressingKeyOf(entity.model)) return entity;
+  const parent = entity.parent ? room.entities.find(other => other.id === entity.parent) : undefined;
+  return parent && dressingKeyOf(parent.model) && garnishOn(room, parent).includes(entity) ? parent : undefined;
+}
+
+const placementOf = (base: Entity, prefix: string, garnish: Garnish, assembly: string, arrangement = 0): DressedPlacement => ({
+  prefix, baseId: base.id, position: [...base.position] as Vec3, size: [...base.size] as Vec3, assembly, garnish, arrangement,
+  ...(base.yaw ? { yaw: base.yaw } : {}),
+});
+
+/**
+ * The garnish on `base` now: one of `GARNISHES` and the arrangement it is drawn from, or `custom`
+ * when its objects were moved or changed by hand (the arrangement then the nearest by its objects).
+ */
+export function garnishOf(room: Pick<Room, 'entities'>, base: Entity): { readonly garnish: Garnish | 'custom'; readonly arrangement: number } {
+  const key = dressingKeyOf(base.model);
+  const on = garnishOn(room, base);
+  if (!key || !on.length) return { garnish: 'none', arrangement: 0 };
+  const same = (a: readonly number[], b: readonly number[]) => a.every((value, axis) => Math.abs(value - b[axis]!) < 2e-3);
+  const arrangements = arrangementsOf(dressings[key]!);
+  let nearest = 0;
+  let best = -1;
+  for (let arrangement = 0; arrangement < arrangements.length; arrangement++) {
+    for (const { key: garnish } of GARNISHES) {
+      if (garnish === 'none') continue;
+      const items = dressedEntities(key, placementOf(base, 'x', garnish, base.assembly!, arrangement)).slice(1);
+      if (items.length === on.length && items.every((item, index) => item.model === on[index]!.model && same(item.position, on[index]!.position) && same(item.size, on[index]!.size))) return { garnish, arrangement };
+      const shared = new Set(items.map(item => item.model)).size && on.filter(entity => items.some(item => item.model === entity.model)).length;
+      if (shared > best) [best, nearest] = [shared, arrangement];
+    }
+  }
+  return { garnish: 'custom', arrangement: nearest };
+}
+
+/**
+ * The room with `garnish` on the furniture `baseId` (outil Déco › Garniture): its old objects
+ * removed (only those of its garnish, never what was put on it by hand), the new ones added; the
+ * furniture itself keeps its id, place, size, colour and links. A bare piece of the kit gets an
+ * assembly of its own (`dressed-<meuble>-<n>`), so one click chooses it with its objects.
+ */
+export function regarnish(room: Room, baseId: string, garnish: Garnish, arrangement = 0): Room {
+  const base = room.entities.find(entity => entity.id === baseId);
+  const key = dressingKeyOf(base?.model);
+  if (!base || !key) throw new Error(`Pas de garniture pour cet objet : ${baseId}`);
+  const removed = new Set(garnishOn(room, base).map(entity => entity.id));
+  const kept = room.entities.filter(entity => !removed.has(entity.id));
+  const taken = new Set(kept.flatMap(entity => [entity.id, entity.assembly ?? '']));
+  let assembly = base.assembly;
+  if (!assembly) {
+    let serial = 1;
+    while (taken.has(`${key}-${serial}`)) serial++;
+    assembly = `${key}-${serial}`;
+  }
+  // The objects' ids: `<furniture>-g-<n>`, or a short free prefix when the furniture's id is long.
+  let prefix = `${baseId}-g`;
+  if (prefix.length > 58) {
+    let serial = 1;
+    while (kept.some(entity => entity.id.startsWith(`deco-${serial}-`))) serial++;
+    prefix = `deco-${serial}`;
+  }
+  while (kept.some(entity => entity.id.startsWith(`${prefix}-`))) prefix += 'g';
+  const items = garnish === 'none' ? [] : dressedEntities(key, placementOf(base, prefix, garnish, assembly, arrangement)).slice(1);
+  const furniture: Entity = garnish === 'none' && !base.assembly ? base : { ...base, assembly };
+  return {
+    ...room,
+    entities: kept.flatMap(entity => (entity.id === baseId ? [furniture, ...items] : [entity])),
+    links: room.links.filter(link => !removed.has(link.from) && !removed.has(link.to)),
+  };
+}
