@@ -23,6 +23,9 @@ import { NO_OUTLINE, OUTLINE_WHOLE, inkedFoot, outlinedEntity } from '../outline
 import { patchTones } from '../bd-tones';
 import { FOOT, FOOT_ITEMS, footOf, patchFeet, RIM, rimCuts, rimOf, setFoot, splitBands, type ShellBox } from '../ink-feet';
 
+/** Group data: the handle a turning control turns instead of the whole object (lot ACT-2, view.ts). */
+export const TURNING_PART = 'agirTurningPart';
+
 /** Kit models whose light part is a lever drawn up, turned down while on (lot AC-8). */
 const FLIPPED_WHEN_ON = new Set<string>(['toggle-switch']);
 
@@ -45,6 +48,8 @@ interface Parts {
   light?: BufferGeometry;
   /** The whole visual acts as indicator (plain blocks such as photo readers). */
   whole: boolean;
+  /** The handle the view turns alone (lot ACT-2), in the body's material. */
+  turn?: BufferGeometry;
 }
 
 /** How the static decor is cut for the lamps lit at the vertices (docs/engine/22). */
@@ -297,7 +302,9 @@ export class KitLibrary {
     if (cached) return cached;
     // Turned visuals are modelled in their local size, then rotated by the instance.
     const size = visualQuarterTurns(entity) || entity.tilt ? localSize(entity) : [...entity.size] as [number, number, number];
-    const { body, light } = buildKitAsset(asset, { size, color: entity.color, mechanism: entity.mechanism, slope: entity.slope, riser: entity.riser, open: entity.open });
+    // A control that turns keeps its handle apart (lot ACT-2): the view turns it alone.
+    const turns = entity.mechanism !== undefined && 'axis' in entity.mechanism && mechanismTraits[entity.mechanism.type].rotates === true;
+    const { body, light, turn } = buildKitAsset(asset, { size, color: entity.color, mechanism: entity.mechanism, slope: entity.slope, riser: entity.riser, open: entity.open }, false, turns);
     const emissive = clue;
     // Free relief of the body (lot GR-1), except a body drawn whole as a clue light (below).
     if (!emissive || light.triangles) shadeRelief(body, size[1]);
@@ -317,7 +324,8 @@ export class KitLibrary {
       lightGeometry?.dispose();
       parts = { body: merged.geometry(), whole: false };
     }
-    for (const geometry of [parts.body, parts.light]) if (geometry) this.owned.add(geometry);
+    if (turn.triangles) parts = { ...parts, turn: geometryOf(turn) };
+    for (const geometry of [parts.body, parts.light, parts.turn]) if (geometry) this.owned.add(geometry);
     this.cache.set(key, parts);
     return parts;
   }
@@ -370,14 +378,22 @@ export class KitLibrary {
     const parts = this.parts(entity);
     const group = new Group();
     group.name = entity.id;
-    // Body and indicator never move apart: one outline for both.
-    group.userData[OUTLINE_WHOLE] = true;
+    // Body and indicator never move apart: one outline for both. A turning handle moves alone: each
+    // mesh then wears its own outline, which turns with it.
+    if (!parts.turn) group.userData[OUTLINE_WHOLE] = true;
     const cast = castsShadow(entity);
     if (parts.body) {
       const mesh = new Mesh(parts.body, this.body(kitFinish(kitAssetFor(entity))));
       mesh.castShadow = cast;
       mesh.receiveShadow = receivesShadow(entity);
       group.add(mesh);
+    }
+    if (parts.turn) {
+      const handle = new Mesh(parts.turn, this.body(kitFinish(kitAssetFor(entity))));
+      handle.castShadow = cast;
+      handle.receiveShadow = receivesShadow(entity);
+      group.add(handle);
+      group.userData[TURNING_PART] = handle;
     }
     let indicator: Indicator | undefined;
     if (parts.light) {

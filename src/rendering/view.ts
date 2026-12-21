@@ -4,7 +4,7 @@ import { fullLook, type GraphicsProfile } from '../core/graphics-profiles';
 import { DEFAULT_REFLECTIONS, operated } from '../content/room';
 import { ACTIVE_GLOW, blinkOn, blinkPhase, blinks, nightGlow } from '../content/light-language';
 import { BOOT_SLICE_MS, bootPacing, nextPaint, sliceGap } from '../loading/browser';
-import { castsShadow, drawnInPlay, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, markStanding, receivesShadow, type Indicator } from './kit/scene';
+import { castsShadow, drawnInPlay, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, markStanding, receivesShadow, TURNING_PART, type Indicator } from './kit/scene';
 import { fixedPosters } from '../content/static-entity';
 import { PushedShadows } from './pushed-shadows';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
@@ -89,7 +89,7 @@ import { surfacePreviewOptions } from './surfaces/surface-preview';
 import { mechanismTraits } from '../content/mechanism-traits';
 import type { World } from '../runtime/world';
 import type { Entity } from '../content/room';
-import { localSize } from '../content/room-edit';
+import { localSize, visualQuarterTurns } from '../content/room-edit';
 import { consoleScreen, insertedDisk, screenKey } from '../runtime/console-screen';
 import { animatedZiaScreens, changesAlone, flatScreenView } from '../runtime/zia-screen';
 import { ZIA_MOODS } from '../content/zia';
@@ -1048,8 +1048,13 @@ export class View {
       }
       if (mechanism && 'axis' in mechanism && mechanismTraits[mechanism.type].rotates) {
         const angle = world.angle(entity.id);
-        if (object.rotation[mechanism.axis] !== angle) {
-          object.rotation[mechanism.axis] = angle;
+        // A control drawn with its own handle (lot ACT-2) turns the handle alone; its mount stays.
+        // The handle lives in the frame of the turned model: a quarter turn swaps the world's x and z.
+        const handle = object.userData[TURNING_PART] as T.Object3D | undefined;
+        const turning = handle ?? object;
+        const axis = handle && mechanism.axis !== 'y' && visualQuarterTurns(entity) % 2 ? (mechanism.axis === 'x' ? 'z' : 'x') : mechanism.axis;
+        if (turning.rotation[axis] !== angle) {
+          turning.rotation[axis] = angle;
           this.shadowsDirty ||= castsShadow(entity);
         }
         // A gimbal mirror also pitches around its horizontal axis (lot O6, same frame as the optics).

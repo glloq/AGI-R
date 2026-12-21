@@ -424,24 +424,14 @@ const emergencyStop: Builder = ({ body, light }, { size, color }) => {
   const put = fitted(size);
   const y0 = -h / 2;
   const front = -0.05 * d;
-  put(body, [-0.5, 0.5], [0, 0.78], [-0.5, -0.05], hazard);
+  // Lot ACT-1 (greg 2026-12-21): the yellow box alone, without the glass guard over the button.
+  put(body, [-0.5, 0.5], [0, 1], [-0.5, -0.05], hazard);
   const k = Math.min(w, h);
-  const at: Vec3 = [0, y0 + 0.45 * h, 0];
+  const at: Vec3 = [0, y0 + 0.55 * h, 0];
   body.prism(at, 2, front, 0.05 * d, 0.3 * k, 10, black);
   body.prism(at, 2, 0.05 * d, 0.15 * d, 0.18 * k, 8, steel);
-  light.prism(at, 2, 0.15 * d, 0.35 * d, 0.4 * k, 10, c.base, 0.3 * k);
-  body.face([0, y0 + 0.1 * h, front + skin], [0.7 * w, 0.06 * h, 0], 2, 1, black);
-  // Guard lifted 30° above horizontal from the top front edge.
-  const hinge: Vec3 = [0, y0 + 0.78 * h, front];
-  const angle = Math.PI / 6;
-  const v: Vec3 = [0, Math.sin(angle), Math.cos(angle)];
-  const n: Vec3 = [0, Math.cos(angle), -Math.sin(angle)];
-  const length = Math.min(0.38 * h, (0.48 * d - front) / Math.cos(angle));
-  const thick = Math.min(0.004, 0.02 * h);
-  body.orientedBox([0, hinge[1] + v[1] * length / 2 + n[1] * thick / 2, hinge[2] + v[2] * length / 2 + n[2] * thick / 2],
-    [[1, 0, 0], v, n], [0.46 * w, length / 2, thick / 2], glass);
-  const rod = Math.min(0.008, 0.04 * k);
-  body.prism([0, hinge[1] - rod, hinge[2] - 0.75 * rod], 0, -0.48 * w, 0.48 * w, rod, 6, darkSteel);
+  light.prism(at, 2, 0.15 * d, 0.45 * d, 0.4 * k, 10, c.base, 0.3 * k);
+  body.face([0, y0 + 0.12 * h, front + skin], [0.7 * w, 0.06 * h, 0], 2, 1, black);
 };
 
 /* ---------- Lot 2 : bureau, atelier, technique, abandon (docs/38) ---------- */

@@ -151,6 +151,9 @@ export const kitColors: Readonly<Record<string, string>> = {
   'pendant-cone': '#2f4f5f', 'pendant-globe': '#e8eef0', 'led-panel': '#e3e6e2', 'twin-tube': '#e3e6e2', 'cage-lamp': '#3a4148',
   'neon-tube': '#e3e6e2', downlight: '#d9dde0', 'pendant-dish': '#2f5a4a', 'pendant-batten': '#3a4148',
   'button-square': '#3a8fd8', 'button-triangle': '#e2b13c', 'button-round': '#d84a3a', 'toggle-switch': '#c0392b', 'flat-switch': '#58d8a0',
+  'switch-box': '#e1a555', 'timer-button': '#3a8fd8', 'step-button-panel': '#58d8a0', 'wall-lever': '#d84a3a', 'wall-crank': '#e2b13c',
+  'selector-knob': '#e1a555', 'scale-plate': '#59c3a6', 'photo-sensor': '#f2d24b', 'aim-target': '#d84a3a', 'power-cell': '#58d8a0',
+  'module-dock': '#58d8a0', 'card-reader': '#58d8a0',
 };
 
 /**
@@ -734,6 +737,19 @@ export const kitAssetRules = {
   'button-round': { mechanisms: ['timed-button', 'counter', 'step-button', 'switch'], decor: true },
   'toggle-switch': { mechanisms: ['switch'], decor: true },
   'flat-switch': { mechanisms: ['switch', 'timed-button'], decor: true },
+  // Lot 32 (lot ACT-2, greg 2026-12-21): the actuators of the « Actionneurs » tool drawn again.
+  'switch-box': { mechanisms: ['switch', 'counter'], decor: true },
+  'timer-button': { mechanisms: ['timed-button', 'counter', 'switch'], decor: true },
+  'step-button-panel': { mechanisms: ['step-button', 'counter'], decor: true },
+  'wall-lever': { mechanisms: ['lever'], decor: true },
+  'wall-crank': { mechanisms: ['crank'], decor: true },
+  'selector-knob': { mechanisms: ['selector'], decor: true },
+  'scale-plate': { mechanisms: ['weight-plate', 'plate'], decor: true },
+  'photo-sensor': { mechanisms: ['light-sensor'], decor: true },
+  'aim-target': { mechanisms: ['facing-sensor'], decor: true },
+  'power-cell': { mechanisms: ['item'], decor: true },
+  'module-dock': { mechanisms: ['socket'], decor: true },
+  'card-reader': { mechanisms: ['socket', 'lamp'], decor: true },
 } as const satisfies Record<string, KitAssetRule>;
 
 export type KitAssetId = keyof typeof kitAssetRules;
@@ -750,11 +766,12 @@ const lightAssets: Record<Extract<Mechanism, { type: 'light' }>['style'], KitAss
 };
 
 const defaults: Partial<Record<MechanismType, KitAssetId>> = {
-  switch: 'switch-panel', counter: 'push-button', 'timed-button': 'push-button', 'step-button': 'push-button', selector: 'valve', keypad: 'keypad',
-  lamp: 'signal-lamp', door: 'blast-door', crank: 'crank', lever: 'lever', gear: 'gear',
+  // Lot ACT-2 (greg 2026-12-21): the controls of the « Actionneurs » tool in their new look.
+  switch: 'switch-box', counter: 'push-button', 'timed-button': 'timer-button', 'step-button': 'step-button-panel', selector: 'selector-knob', keypad: 'keypad',
+  lamp: 'signal-lamp', door: 'blast-door', crank: 'wall-crank', lever: 'wall-lever', gear: 'gear',
   mirror: 'mirror', lens: 'lens', aperture: 'optical-diaphragm', splitter: 'beam-splitter', prism: 'prism', 'photo-matrix': 'photodiode-array', projector: 'projector', 'photo-projector': 'slide-projector', receiver: 'receiver', 'optical-filter': 'filter-frame',
-  item: 'module', 'ai-console': 'ai-console', socket: 'socket', plate: 'floor-plate', 'weight-plate': 'floor-plate',
-  'push-block': 'cargo-crate', terminal: 'terminal', exit: 'exit-hatch', 'facing-sensor': 'beacon', elevator: 'lift-platform', 'light-sensor': 'light-sensor',
+  item: 'power-cell', 'ai-console': 'ai-console', socket: 'module-dock', plate: 'floor-plate', 'weight-plate': 'scale-plate',
+  'push-block': 'cargo-crate', terminal: 'terminal', exit: 'exit-hatch', 'facing-sensor': 'aim-target', elevator: 'lift-platform', 'light-sensor': 'photo-sensor',
 };
 for (const type of logicMechanisms) defaults[type] = 'logic-unit';
 
@@ -939,6 +956,9 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   'pendant-cone': 'paint', 'pendant-globe': 'gloss', 'led-panel': 'matte', 'twin-tube': 'matte', 'cage-lamp': 'paint',
   'neon-tube': 'matte', downlight: 'matte', 'pendant-dish': 'gloss', 'pendant-batten': 'paint',
   'button-square': 'gloss', 'button-triangle': 'gloss', 'button-round': 'gloss', 'toggle-switch': 'metal', 'flat-switch': 'gloss',
+  'switch-box': 'gloss', 'timer-button': 'gloss', 'step-button-panel': 'gloss', 'wall-lever': 'metal', 'wall-crank': 'metal',
+  'selector-knob': 'gloss', 'scale-plate': 'metal', 'photo-sensor': 'gloss', 'aim-target': 'gloss', 'power-cell': 'metal',
+  'module-dock': 'metal', 'card-reader': 'gloss',
 };
 
 export function kitFinish(asset: KitAssetId): KitFinish {

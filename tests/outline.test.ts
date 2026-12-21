@@ -1,7 +1,11 @@
 import { BoxGeometry, BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, NotEqualStencilFunc, PlaneGeometry, ReplaceStencilOp } from 'three';
-import { expect, test } from 'vitest';
+import { beforeAll, expect, test } from 'vitest';
+import { loadAllKitAssets } from '../src/rendering/kit/decor-lots';
 import type { Entity } from '../src/content/room';
-import { KitLibrary } from '../src/rendering/kit/scene';
+import { KitLibrary, TURNING_PART } from '../src/rendering/kit/scene';
+
+// The controls of « Actionneurs » are drawn by a decor lot (lot ACT-2): the game loads it with the room.
+beforeAll(loadAllKitAssets);
 import { NO_OUTLINE, OUTLINE_NORMAL, OUTLINE_WHOLE, OUTLINE_WIDTH, Outlines, outlinedEntity, outlineNormals, unionHull } from '../src/rendering/outline';
 
 const hullsOf = (mesh: Mesh) => mesh.children.filter(child => child.userData.agirOutlineHull) as Mesh[];
@@ -192,5 +196,25 @@ test('RENDU-1 : un assemblage écrit son numéro dans le stencil, sa coque n’e
   expect(outlines.material.stencilRef).toBe(idOf(other));
   expect(outlines.material.stencilWriteMask).toBe(0);
   outlines.dispose();
+  kit.dispose();
+});
+
+test('un levier (lot ACT-2) : sa poignée tourne seule et porte sa propre coque ; la platine reste', () => {
+  const kit = new KitLibrary();
+  const lever = { id: 'levier', label: 'Levier', position: [0, 0.9, 0], size: [0.16, 0.36, 0.16], color: '#d84a3a', solid: false, mechanism: { type: 'lever', axis: 'x', detents: [-0.6, 0, 0.6] } } as unknown as Entity;
+  const { object } = kit.instantiate(lever);
+  const handle = object.userData[TURNING_PART] as Mesh;
+  expect(handle.isMesh).toBe(true);
+  expect(object.children.filter(child => (child as Mesh).isMesh)).toHaveLength(3);
+  expect(object.userData[OUTLINE_WHOLE]).toBeUndefined();
+  const outlines = new Outlines();
+  outlines.add(object);
+  // The handle's hull hangs under the handle: it turns with it.
+  expect(handle.children.length).toBe(1);
+  outlines.dispose();
+  // Posed as decor (no axis), the same model is one piece again.
+  const still = kit.instantiate({ ...lever, id: 'levier-2', model: 'wall-lever', mechanism: undefined } as unknown as Entity).object;
+  expect(still.userData[TURNING_PART]).toBeUndefined();
+  expect(still.children.filter(child => (child as Mesh).isMesh)).toHaveLength(1);
   kit.dispose();
 });

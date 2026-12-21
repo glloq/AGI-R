@@ -4,7 +4,7 @@ import { createClosedRoom } from '../content/room-builder';
 import { ports, type Room } from '../content/room';
 import { roomSchema } from '../content/room-migrations';
 import { kitAssets } from '../content/kit-catalog';
-import { createPiece } from '../content/pieces';
+import { createPiece, socketCompanion } from '../content/pieces';
 import { mountPlan } from './studio-plan';
 import { collidersMarkup, displayBehaviourMarkup, entityFieldsMarkup, type Choice } from './entity-fields';
 
@@ -209,7 +209,11 @@ export function mountEditor(host: HTMLElement, input: HTMLTextAreaElement, textu
   }
   host.querySelector<HTMLButtonElement>('[data-add]')!.onclick = () => {
     const next = read();
-    if (next) update({ ...next, entities: [...next.entities, createPiece(next, piece.value)] });
+    if (!next) return;
+    const added = createPiece(next, piece.value);
+    // A socket comes with its object when the room has none (lot ACT-1).
+    const companion = socketCompanion(next, added, added.position[0] + 0.4, added.position[2]);
+    update({ ...next, entities: [...next.entities, added, ...companion ? [companion] : []] });
   };
   const prefabForm = host.querySelector<HTMLFormElement>('[data-prefab]')!;
   const prefabSelection = prefabForm.elements.namedItem('prefab') as HTMLSelectElement;
