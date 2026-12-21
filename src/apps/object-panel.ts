@@ -109,6 +109,7 @@ export function planDoorOf(plan: Pick<FloorPlan, 'doors'>, id: string) {
 export function mountObjectPanel(container: HTMLElement, editor: Editor, actions: { openPlan?: (focus?: PlanElement) => void; planSlot?: HTMLElement; openLevel?: (tab?: LevelTab) => void; arm?: (tool: 'aim' | 'spawn') => void; reading?: HTMLElement; addStation?: () => void; animate?: (clip?: string) => void; editLight?: { get(): EditLight; set(mode: EditLight): void }; openLights?: () => void } = {}) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let shown = '';
+  let editingMiniGame = false;
   /** The tab over a wall, floor or ceiling (q. 891), kept from one choice to the next. */
   let surfaceTab: 'face' | 'room' = 'face';
   /** The wall whose other side is shown in « Face visée ». */
@@ -716,7 +717,17 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       return el('section', {}, el('h3', {}, 'Terminal'), note, ghost);
     }
     // The mini-game sheet (docs/86, JEUX-1/2 docs/115) lives in its own module.
-    if (mechanism.grid) return miniGameSheet({ document: () => editor.document, update: (id, change) => update(id, change) }, entity, mechanism, prompt);
+    if (mechanism.grid) return miniGameSheet({
+      document: () => editor.document,
+      update(id, change) {
+        // The sheet redraws itself in place. Remember the resulting entity, otherwise
+        // undo returns to the old cached key and leaves the new game on screen.
+        editingMiniGame = true;
+        try { update(id, change); }
+        finally { editingMiniGame = false; }
+        if (editor.selection?.id === id) shown = currentKey();
+      },
+    }, entity, mechanism, prompt);
     return el('section', {}, el('h3', {}, 'Terminal'), field('Question', prompt),
       el('div', { className: 'answers-field' }, el('span', {}, 'Réponses acceptées'), answers, add),
       field('Indice facultatif', hint), field('Tester une réponse', trial), verdict, ghost);
@@ -2043,6 +2054,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     if (editor.selection?.structure) void render(true);
   });
   const stop = editor.onChange(() => {
+    if (editingMiniGame) return;
     // Another choice (an object) closes the robot's settings.
     if (robotShown && editor.selection) {
       robotShown = false;
@@ -2052,7 +2064,13 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       lightShown = undefined;
       for (const listener of lightListeners) listener(undefined);
     }
-    void render();
+    // Keyboard undo can leave focus in the game sheet. A different title needs
+    // the corresponding controls even while a field of the previous one has focus.
+    const mechanism = editor.selection?.mechanism;
+    const sheet = container.querySelector<HTMLElement>('[data-grid-settings]');
+    const changedGame = !!sheet && mechanism?.type === 'terminal' && (sheet.dataset.gridSettings !== mechanism.grid?.game
+      || sheet.dataset.gridGeneration !== (mechanism.grid?.generation ?? ''));
+    void render(changedGame);
   });
   return {
     render: () => render(true),

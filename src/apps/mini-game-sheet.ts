@@ -349,6 +349,7 @@ export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism
     field('Taille de la fenêtre', choice(WINDOW_SIZES, WINDOW_SIZE_WORDS, look.size, 'size')),
     trial, ...(ids.length > 1 ? [choices] : []), advanced);
   section.dataset.gridSettings = grid.game;
+  section.dataset.gridGeneration = grid.generation ?? '';
   refresh();
   return section;
 }
