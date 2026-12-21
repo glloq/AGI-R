@@ -1068,7 +1068,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     const node = (event.target as HTMLElement).closest<HTMLElement>('[data-mixed-line^="reaction:"]');
     if (!node || event.shiftKey) { lastPress = undefined; return; }
     const id = node.dataset.mixedLine!, at = event.timeStamp;
-    const again = lastPress?.id === id && at - lastPress.at < 450;
+    const again = lastPress?.id === id && at - lastPress.at < 600;
     lastPress = again ? undefined : { id, at };
     if (again) setTimeout(openBig);
   }, { capture: true, signal });

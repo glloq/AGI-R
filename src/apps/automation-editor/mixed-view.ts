@@ -79,8 +79,9 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
   const result = el('div', { class: 'mixed-lines', 'data-logic-graph': '' });
   let room: Room | undefined;
   const count = el('output', { 'aria-label': 'Résultats affichés' });
-  const families = el('div', { class: 'mixed-families', role: 'group', 'aria-label': 'Type de logique' });
-  const filters = el('div', { class: 'mixed-filters' }, families);
+  // ORCH-G7 (docs/131): no more « Tout / Réactions / Circuits »: a sheet reads both, the summary
+  // chooses the part of the level.
+  const filters = el('div', { class: 'mixed-filters' });
   const related = el('select', { 'aria-label': 'Rôle de la sélection' });
   const when = button('+ Quand…', { 'data-mixed-create': 'when' }, () => create('when'));
   const command = button('+ Commander', { 'data-mixed-create': 'do' }, () => create('do'));
@@ -110,7 +111,7 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
   add.append(models);
   add.onchange = () => { const what = add.value; add.value = ''; if (what) make?.(what); };
   add.hidden = !make;
-  families.before(add);
+  filters.prepend(add);
   // AUTO-4e.6 (docs/97): a montage in the graph. Maj+clic picks several objects (the selection of
   // the room, as in « Câblage »); they are duplicated with their wires (Ctrl+D) or isolated.
   let group: readonly string[] = [];
@@ -183,8 +184,18 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
   /** ORCH-G5: an author sheet waiting for the reactions made from its palette. */
   let adopting: { sheet: string; before: ReadonlySet<string> } | undefined;
   root.append(filters, context, litBar, groupBar, result);
-  const sheets = mountSheets(root, commit, draw);
+  const sheets = mountSheets(root, commit, id => {
+    // ORCH-G7: a sheet saved opens as its tab; a sheet deleted closes its tab.
+    const known = new Set(sheets.sheets().map(sheet => 'sheet:' + sheet.id));
+    for (const tab of [...openTabs]) if (tab.startsWith('sheet:') && !known.has(tab)) openTabs.splice(openTabs.indexOf(tab), 1);
+    if (id) show({ kind: 'sheet', id }); else draw();
+  });
+  /** ORCH-G7: above an author's sheet, its references and « Modifier la feuille ». */
+  const sheetNote = el('output', { 'data-sheet-note': '' });
+  const sheetActions = el('div', { class: 'sheet-actions', 'data-sheet-actions': '', hidden: '' }, sheetNote,
+    button('Modifier la feuille', { 'data-sheet-edit': '', title: 'Renommer la feuille, choisir ses chaînes, la supprimer' }, () => sheets.edit(activeTab.slice(6))));
   root.prepend(tabsBar);
+  tabsBar.after(sheetActions);
   /** ORCH-G6 (docs/131): the plan of the rooms with their logic, a tab always there. */
   const overview = mountOverview(root, {
     piece: id => show({ kind: 'piece', id }),
@@ -205,15 +216,11 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
   let topic: string | undefined;
   const listeners = new Set<() => void>();
   const lighting = () => quiet ? undefined : selected;
-  let family: LogicSystem | undefined;
   let roles: ReturnType<typeof objectLogic> | undefined;
-  const choices = [['Tout', undefined], ['Réactions', 'reaction'], ['Circuits', 'rule']] as const;
-  const tabs = choices.map(([title, system]) => button(title, {}, () => { family = system; draw(); }));
-  families.append(...tabs);
   const scope = mountScope(filters, draw);
   const reset = button('Effacer', { title: 'Effacer les filtres de la feuille' }, () => {
     search.value = related.value = '';
-    family = topic = undefined;
+    topic = undefined;
     scope.clear();
     draw();
     search.focus();
@@ -280,6 +287,8 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     root.toggleAttribute('data-sheet-on', !!activeTab);
     canvas.element.hidden = !activeTab || activeTab === OVERVIEW;
     overview.shown = activeTab === OVERVIEW;
+    sheetActions.hidden = !activeTab.startsWith('sheet:');
+    if (!sheetActions.hidden) sheetNote.textContent = sheets.note(activeTab.slice(6));
     for (const part of [filters, result, sheets.bar]) part.hidden = !!activeTab;
     if (activeTab) {
       context.hidden = litBar.hidden = groupBar.hidden = true;
@@ -288,13 +297,12 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
       for (const listener of listeners) listener();
       return;
     }
-    tabs.forEach((tab, i) => tab.setAttribute('aria-pressed', String(choices[i]![1] === family)));
     const role = related.value;
     const matching = roles && (role === 'commanded' || role === 'starts' || role === 'read') ? new Set(roles[role]) : undefined;
     const sections = filterLogic(current, { names, words: search.value, object: role === 'all' ? lighting() : undefined });
     const inTopic = topicFilter(current, topic);
-    const lines = sections.filter(section => !family || section.system === family).flatMap(section => section.lines)
-      .filter(line => (!matching || matching.has(line)) && sheets.includes(line) && scope.includes(line) && inTopic(line))
+    const lines = sections.flatMap(section => section.lines)
+      .filter(line => (!matching || matching.has(line)) && scope.includes(line) && inTopic(line))
       .filter(line => !isolated || [...line.objects.keys()].some(id => isolated!.has(id)));
     const byKey = new Map(lines.map(line => [line.system + ':' + line.key, line]));
     groupBar.hidden = group.length < 2 && !isolated;
@@ -309,7 +317,7 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     isolate.textContent = isolated ? 'Tout montrer' : 'Isoler';
     isolate.setAttribute('aria-pressed', String(!!isolated));
     copy.hidden = group.length < 2;
-    reset.hidden = !family && !role && !scope.active() && !search.value && !topic;
+    reset.hidden = !role && !scope.active() && !search.value && !topic;
     count.textContent = lines.length + ' / ' + current.total;
     const byId = byKey;
     const builtins = current.sections.find(section => section.system === 'builtin')?.lines ?? [];
@@ -618,7 +626,7 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
         const previous = related.value;
         // ORCH-8 (docs/125): where it stands, Niveau › pièce › objet; a click on the piece shows that piece alone.
         const piece = planRoomGroups(next)?.groups.find(group => group.members.includes(entity.id));
-        name.replaceChildren(...(piece ? [button(piece.label, { class: 'mixed-crumb', 'data-mixed-piece': piece.id, title: 'Ne montrer que la logique de cette pièce' }, () => { scope.setPiece(piece.id); draw(); }), ' › '] : []), entity.label);
+        name.replaceChildren(...(piece ? [button(piece.label, { class: 'mixed-crumb', 'data-mixed-piece': piece.id, title: 'Ouvrir la feuille de cette pièce' }, () => show({ kind: 'piece', id: piece.id })), ' › '] : []), entity.label);
         name.title = (piece ? piece.label + ' › ' : '') + entity.label;
         related.replaceChildren(new Option('Sans filtre', ''), new Option('Tout ce qui le concerne', 'all'),
           new Option('Le commandent · ' + roles.commanded.length, 'commanded'),
@@ -634,6 +642,8 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
         names = objectNames(logic, next);
         scope.fill(next, logic);
         sheets.fill(next, logic);
+        // The sheets no longer draw (ORCH-G7): a sheet just saved has opened its tab, else draw here.
+        draw();
         if (adopting) {
           const { sheet, before } = adopting;
           adopting = undefined;

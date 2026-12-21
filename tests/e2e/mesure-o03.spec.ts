@@ -79,9 +79,8 @@ test('Mixte retrouve les signaux, ouvre la fiche et conserve la recherche au ret
   await page.locator('[data-auto-view="mixed"]').dispatchEvent('click');
   const mixed = page.locator('[data-auto-mixed]');
   await expect(mixed.locator('[data-mixed-line]')).toHaveCount(13);
-  await mixed.getByRole('button', { name: 'Réactions', exact: true }).click();
-  await expect(mixed.locator('[data-mixed-line]')).toHaveCount(6);
-  await mixed.getByRole('button', { name: 'Tout', exact: true }).click();
+  // Un clic dans l'atelier (la légende), puis Ctrl+F va à la recherche du graphe.
+  await mixed.locator('[data-logic-legend]').click();
   await page.keyboard.press('Control+f');
   const search = mixed.getByRole('searchbox');
   await expect(search).toBeFocused();
@@ -99,7 +98,6 @@ test('Mixte retrouve les signaux, ouvre la fiche et conserve la recherche au ret
 test('Mixte ouvre une règle dans le câblage sans conversion', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/automates'), { atelier: 'automatiser', start: 'sandbox' });
   await page.locator('[data-auto-view="mixed"]').dispatchEvent('click');
-  await page.locator('[data-auto-mixed]').getByRole('button', { name: 'Circuits' }).click();
   const rule = page.locator('[data-mixed-line="rule:pulse-door/in"]');
   // AUTO-4e.2 : la règle s'ouvre à droite, le graphe reste.
   await rule.click();
@@ -113,43 +111,47 @@ test('feuille auteur : annuler, classer, renommer, fermer, supprimer et annuler 
   await openTestRoom(page, fixtureRoom('salles/reactions'), { atelier: 'automatiser', start: 'sandbox' });
   await page.locator('[data-auto-view="mixed"]').dispatchEvent('click');
   const mixed = page.locator('[data-auto-mixed]');
-  const sheet = mixed.getByRole('combobox', { name: 'Feuille auteur' });
-  const create = mixed.getByRole('button', { name: '+ Feuille' });
+  // ORCH-G7 : les feuilles se créent du sommaire et s'ouvrent en onglet ; « Modifier la feuille » au-dessus.
+  const sheets = page.locator('[data-summary-sheet]');
+  const create = page.locator('[data-summary-new-sheet]');
   const dialog = mixed.getByRole('dialog');
   const save = dialog.getByRole('button', { name: 'Enregistrer' });
   const title = dialog.getByRole('textbox');
-  const change = mixed.getByRole('button', { name: 'Modifier', exact: true });
+  const change = page.locator('[data-sheet-edit]');
+  const nodes = mixed.locator('[data-sheet-canvas] [data-kind="do"]');
   await create.click();
   await save.click();
   await expect(dialog.getByRole('alert')).toContainText('nom');
   await title.press('Escape');
-  await expect(sheet.locator('option')).toHaveCount(1);
+  await expect(sheets).toHaveCount(0);
   await create.click();
   await title.fill('Portes');
   await dialog.getByRole('checkbox', { name: /open-hall/ }).check();
   await save.click();
   await expect(dialog).toHaveCount(0);
-  const id = await sheet.inputValue();
-  expect(id).toMatch(/^f-/);
-  await expect(mixed.locator('[data-mixed-line]')).toHaveCount(1);
+  const tab = mixed.locator('[data-sheet-tab^="sheet:f-"]');
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+  const id = (await tab.getAttribute('data-sheet-tab'))!.slice(6);
+  await expect(nodes).toHaveCount(1);
+  await expect(page.locator('[data-sheet-note]')).toHaveText('1 référence(s)');
   await change.click();
   await title.fill('Sas');
   await save.click();
-  await expect(sheet).toHaveValue(id);
-  await expect(sheet.locator('option:checked')).toHaveText('Sas');
-  await mixed.getByRole('button', { name: 'Fermer', exact: true }).click();
-  await expect(mixed.locator('[data-mixed-line]')).toHaveCount(13);
-  await sheet.selectOption(id);
+  await expect(tab).toHaveText('Sas');
+  await mixed.locator(`[data-sheet-tab-close="sheet:${id}"]`).click();
+  await expect(mixed.locator('[data-logic-graph] [data-mixed-line]')).toHaveCount(13);
+  await page.locator(`[data-summary-sheet="${id}"]`).click();
   await change.click();
   await dialog.getByRole('button', { name: 'Supprimer la feuille' }).click();
   await dialog.getByRole('button', { name: /Confirmer/ }).click();
-  await expect(sheet.locator('option')).toHaveCount(1);
-  await expect(mixed.locator('[data-mixed-line="reaction:open-hall"]')).toBeVisible();
+  await expect(sheets).toHaveCount(0);
+  await expect(tab).toHaveCount(0);
+  await expect(mixed.locator('[data-logic-graph] [data-mixed-line="reaction:open-hall"]')).toBeVisible();
   await page.locator('[data-edit-undo]').click();
-  await sheet.selectOption(id);
-  await expect(mixed.locator('[data-mixed-line]')).toHaveCount(1);
+  await page.locator(`[data-summary-sheet="${id}"]`).click();
+  await expect(nodes).toHaveCount(1);
   await page.locator('[data-edit-redo]').click();
-  await expect(sheet.locator('option')).toHaveCount(1);
+  await expect(sheets).toHaveCount(0);
 });
 
 test('les connexions de la sélection distinguent la source de sa lampe', async ({ page }) => {

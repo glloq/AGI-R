@@ -624,9 +624,7 @@
 .mixed-filters { position: sticky; top: 0; z-index: 1; padding: 6px 0; background: #141f29; }
 .mixed-filters select { flex: 1 1 105px; min-width: 0; max-width: 230px; }
 .mixed-filters output { margin-left: auto; white-space: nowrap; }
-.mixed-families { display: flex; gap: 2px; }
-.mixed-families button, .mixed-filters > button, .mixed-context button { padding: 4px 8px; }
-.mixed-families button[aria-pressed="true"] { border-color: #58cbb6; background: #24554d; }
+.mixed-filters > button, .mixed-context button { padding: 4px 8px; }
 .mixed-context { padding: 5px 7px; margin-bottom: 6px; border-radius: 5px; background: #20383d; }
 .mixed-context strong { flex: 1 1 100px; font-size: .81rem; color: #a7e6d9; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .mixed-context select { min-width: 0; max-width: 100%; }
@@ -942,3 +940,5 @@
 .overview-cards h4 { margin: 10px 0 4px; color: #8fa3b8; font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; }
 .overview-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .overview-note, .overview-empty { color: #8fa3b8; font-size: .8rem; }
+.sheet-actions { display: flex; align-items: center; gap: 8px; padding: 4px 8px; color: #8fa3b8; font-size: .8rem; }
+.sheet-actions[hidden] { display: none; }
