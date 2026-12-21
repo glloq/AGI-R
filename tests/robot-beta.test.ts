@@ -405,11 +405,11 @@ test('RIG-5 : bras articulés dans la caisse, limites par mode, pas d’appel de
   expect(moved('shoulder', 90).length).toBeGreaterThan(0);
   robot.armPose('L', { shoulder: 180 });
   // RIG-10, tall tank: the arm keeps that turn (elbow on top), folded along the hull; the plate
-  // raises it up and forwards, 120° at most.
+  // swings it up, forwards and down in front (RIG-11, −120° at most).
   robot.mode('tall');
   settle(robot);
   expect(robot.armPose('L', {})).toMatchObject({ plate: 180, shoulder: 180, elbow: 0 });
-  expect(robot.armPose('L', { plate: 0, shoulder: 0 })).toMatchObject({ plate: 60, shoulder: 180 });
+  expect(robot.armPose('L', { plate: -200, shoulder: 0 })).toMatchObject({ plate: -120, shoulder: 180 });
   robot.armPose('L', { plate: 180, elbow: 60 });
   robot.group.updateMatrixWorld(true);
   const [tallElbow, tallWrist] = ['PIVOT_elbow_L', 'PIVOT_wrist_L'].map(at) as [Vector3, Vector3];
@@ -481,5 +481,60 @@ test('RIG-10 : la pince s’ouvre en écartant les doigts, se ferme par les phal
   expect(held.fingerA2).toBeCloseTo(fingerContact((held.fingerA1 - held.fingerB1) / 2), 5);
   robot.holdObject(false);
   expect(robot.armPose('L', {})).toMatchObject({ fingerA1: 0, fingerB1: 0, fingerA2: 0, fingerB2: 0 });
+  robot.dispose();
+});
+
+test('RIG-11 : le bras va chercher l’objet, le tient dans la pince en roulant, le pose où il va', async () => {
+  const { robot } = await load();
+  const realNow = performance.now;
+  let clock = 1000;
+  performance.now = () => clock;
+  try {
+    for (const mode of ['tall', 'humanoid', 'compact'] as const) {
+      robot.mode(mode);
+      settle(robot);
+      for (let i = 0; i < 40; i++) { clock += 50; robot.update([0, 0, 0], 0); }
+      const lying: [number, number, number] = [0.06, 0.03, -0.3];
+      robot.grip({ kind: 'take', at: lying, size: [0.05, 0.05, 0.05] });
+      expect(robot.moving).toBe(true);
+      // Until the hand shuts, the thing stays where it lay; the hand gets there.
+      clock += 300;
+      robot.update([0, 0, 0], 0);
+      expect(robot.heldPoint()).toEqual(lying);
+      clock += 150;
+      robot.update([0, 0, 0], 0);
+      const shut = new Vector3(...robot.heldPoint()!);
+      // Tanks: the hand gets there (its arm's plane is 3 cm beside); standing, the floor is out of
+      // the arms' reach and the thing slides up into the hand.
+      if (mode !== 'humanoid') expect(shut.distanceTo(new Vector3(...lying)), `${mode}: the hand reaches the thing`).toBeLessThan(0.05);
+      // Carried: in the hand, ahead of the robot, and it moves with the robot.
+      for (let i = 0; i < 20; i++) { clock += 50; robot.update([0, 0, 0], 0); }
+      const carried = new Vector3(...robot.heldPoint()!);
+      expect(carried.z, mode).toBeLessThan(-0.1);
+      robot.group.position.x = 1;
+      expect(robot.heldPoint()![0] - carried.x).toBeCloseTo(1, 5);
+      robot.group.position.x = 0;
+      // Put down: in the hand until it opens, then where the game puts it.
+      const landing: [number, number, number] = [-0.05, 0.03, -0.28];
+      robot.grip({ kind: 'put', at: landing, size: [0.05, 0.05, 0.05] });
+      clock += 300;
+      robot.update([0, 0, 0], 0);
+      expect(robot.heldPoint()).toBeDefined();
+      clock += 350;
+      robot.update([0, 0, 0], 0);
+      expect(robot.heldPoint()).toBeUndefined();
+      for (let i = 0; i < 20; i++) { clock += 50; robot.update([0, 0, 0], 0); }
+      expect(robot.moving).toBe(false);
+    }
+    // A wide thing is taken with both hands.
+    robot.mode('tall');
+    settle(robot);
+    robot.grip({ kind: 'take', at: [0, 0.05, -0.3], size: [0.2, 0.1, 0.15] });
+    for (let i = 0; i < 20; i++) { clock += 50; robot.update([0, 0, 0], 0); }
+    expect(robot.armPose('L', {})!.fingerA2).toBeGreaterThan(0);
+    expect(robot.armPose('R', {})!.fingerA2).toBeGreaterThan(0);
+  } finally {
+    performance.now = realNow;
+  }
   robot.dispose();
 });

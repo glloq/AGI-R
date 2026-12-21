@@ -143,6 +143,23 @@ Pas fait : la prise d'objets (note 52), qui choisira `reach` ou `ram` selon la d
   joints, + 2,4° par degré d'écart (`fingerContact`) ; `armPose` arrête les phalanges là. Un vérin
   qui sort lève la paire en gardant son écart. Objet porté : pince un peu ouverte, phalanges fermées.
 
+## RIG-11 — prise d'objets avec les bras (fait, greg 2026-12-21 5 h 23)
+- Le jeu décide toujours seul ce qui est pris et où c'est posé (`Gripper`, inchangé) ; les bras
+  ne font que le montrer. La vue (`drawHeld`) dit au modèle « pris là », « posé là »
+  (`RobotRig.grip`) et dessine l'objet où le modèle le tient (`heldPoint`).
+- Atteinte (`robot-grip.ts`, `reachPose`) : recherche sur la plaque, le coude et les deux vérins
+  (grille grossière puis pas divisés par deux), une fois par geste. Un vérin ne sort que s'il
+  rapproche la main d'environ 2 cm, celui de l'épaule avant celui de l'avant-bras.
+- Geste : main ouverte jusqu'à l'objet (0,35 s), pince fermée (0,15 s), retour en pose de
+  transport (0,35 s), vers le point où le jeu tient l'objet. Poser : l'inverse, la main s'ouvre
+  au-dessus de la place visée. Ouverture de la pince selon la largeur ; au-delà de 12 cm, les deux
+  mains. Porté, l'objet suit la main, donc l'inertie et les secousses de la caisse.
+- Tank levé : la plaque descend maintenant jusqu'à −120° devant (bras coude en haut qui va au sol).
+- Limite : en humanoïde, le sol est hors de portée des bras (épaules à ~42 cm) ; l'objet glisse
+  jusqu'à la main pendant qu'elle se ferme. S'accroupir pour ramasser : pas fait.
+- Coût : aucun appel de dessin ; ~600 poses essayées par geste (une fois), rien à chaque image
+  hors du placement de la main.
+
 ## Banc d'essai
 
 Hors dépôt (scripts de fil) : une page Vite qui charge `public/robot/r01-beta.glb`, joue des

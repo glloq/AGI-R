@@ -10,7 +10,9 @@ import type { MoodPose } from '../runtime/robot-mood';
 import { patchTones } from './bd-tones';
 import { patchFeet } from './ink-feet';
 import { OUTLINE_RIGID } from './outline';
-import type { RobotRig } from './robot-rig';
+import type { GripEvent, RobotRig } from './robot-rig';
+import { BOTH_HANDS_WIDTH, GRIP_SECONDS, gripKeys, handOpening, reachPose, sampleGrip, type GripKey } from './robot-grip';
+import { gripHeight, gripReach } from '../runtime/gripper';
 
 /** The beta R-01 (greg's Blender model, converted by tools/robot-beta/convert.mjs), under the game's folder. */
 export const BETA_ROBOT_FILE = 'robot/r01-beta.glb';
@@ -170,11 +172,12 @@ export type ArmPose = Partial<Record<ArmJoint, number>>;
  * Limits of each mode (greg 2026-12-20). Compact: folded, the plate only turns the arm down (120°).
  * Tall and humanoid (RIG-10, greg 19 h 54): the arm turned half a turn on its plate and on its
  * shoulder hinge (180°, 180°), so the elbow sits on top and opens from above; in the tall tank the
- * plate raises the arm from along the hull (180°) up and forwards (60°), standing it goes all round.
+ * plate swings the arm from along the hull (180°) up, forwards (0°) and down in front (−120°, RIG-11:
+ * to reach the floor ahead), standing it goes all round.
  */
 const MODE_ARMS: Record<RobotModeId, Partial<Record<ArmJoint, readonly [number, number]>>> = {
   compact: { plate: [-120, 0], shoulder: [0, 0] },
-  tall: { plate: [60, 180], shoulder: [180, 180] },
+  tall: { plate: [-120, 180], shoulder: [180, 180] },
   humanoid: {},
 };
 /** The arms at rest in each mode: folded along the hull; standing, hanging, elbows bent in front. */
@@ -190,6 +193,7 @@ const ARM_REST: Record<RobotModeId, ArmPose> = {
  */
 const ARM_OPEN = 90;
 const ARM_PATH_SECONDS = 1.6;
+const AXES = { x: new Vector3(1, 0, 0), y: new Vector3(0, 1, 0), z: new Vector3(0, 0, 1) } as const;
 
 /** The trainee's straitjacket (lot ROBOT-3b): canvas cloth, its print on the back. */
 const VEST_CLOTH = '#e6e0cf';
@@ -701,7 +705,7 @@ export class BetaRobot implements RobotRig {
 
   get moving() {
     const { pose, target } = this;
-    return !!this.change || !!this.armPath || this.motion.swaying || this.striking() > 0 || performance.now() < this.strikeEnd || POSE_KEYS.some(key => Math.abs(pose[key] - target[key]) > 1e-3);
+    return !!this.change || !!this.armPath || !!this.gesture || this.motion.swaying || this.striking() > 0 || performance.now() < this.strikeEnd || POSE_KEYS.some(key => Math.abs(pose[key] - target[key]) > 1e-3);
   }
 
   /** When the taps of the head on a control began, and when they end (performance.now, ms). */
@@ -781,6 +785,7 @@ export class BetaRobot implements RobotRig {
       }
     }
     this.stepArms(now);
+    this.stepGrip(now);
     this.legs(this.pose.stand);
     this.applyMode();
     // The suspension of the last image again (applyMode places the hull without it).
@@ -1123,24 +1128,158 @@ export class BetaRobot implements RobotRig {
     return { ...arms.pose[side] };
   }
 
+  /** Puts an arm's hinges and rams at a pose (the nodes only, not the hull's vertices). */
+  private poseNodes(side: 'L' | 'R', pose: Record<ArmJoint, number>) {
+    const arms = this.arms!;
+    for (const [key, entry] of arms.nodes) {
+      if (entry.side !== side) continue;
+      const joint = key.slice(2) as ArmJoint;
+      entry.node.position.copy(entry.rest);
+      entry.node.quaternion.copy(entry.restTurn);
+      // The right arm is built as the mirror of the left: turns about Y and Z go the other way.
+      const mirror = entry.side === 'R' && entry.axis !== 'x' && !entry.slide ? -1 : 1;
+      const value = pose[joint] * mirror * ARM_JOINTS[joint].sign;
+      if (entry.slide) entry.node.position.addScaledVector(AXES[entry.axis].clone().applyQuaternion(entry.restTurn), value);
+      else entry.node.quaternion.multiply(this.turn.setFromAxisAngle(AXES[entry.axis], value * Math.PI / 180));
+    }
+  }
+
+  /**
+   * Where a hand holds (RIG-11), in the hull's frame: between the second phalanges, a little past
+   * their hinges, for the nodes as they are posed now.
+   */
+  private handPoint(side: 'L' | 'R') {
+    const at = (finger: string) => new Vector3().setFromMatrixPosition(this.relative(this.arms!.nodes.get(`${side}.${finger}`)!.node));
+    const first = at('fingerA1').add(at('fingerB1')).multiplyScalar(0.5);
+    const second = at('fingerA2').add(at('fingerB2')).multiplyScalar(0.5);
+    return second.add(second.clone().sub(first).multiplyScalar(0.6));
+  }
+
+  /** A hand's place for a pose of its arm, in the hull's frame (the nodes are posed back after). */
+  private handFor(side: 'L' | 'R', pose: ArmPose): [number, number, number] {
+    const arms = this.arms!;
+    this.poseNodes(side, { ...arms.pose[side], ...pose });
+    const point = this.handPoint(side);
+    this.poseNodes(side, arms.pose[side]);
+    return [point.x, point.y, point.z];
+  }
+
+  /** The robot's frame to the hull's (and back), as the last image left them. */
+  private hullFrame() {
+    this.group.updateWorldMatrix(true, true);
+    return this.chassis.matrixWorld;
+  }
+
+  /**
+   * The gesture of the arms around what the robot carries (RIG-11, greg 2026-12-21): taken where
+   * it lay, held in the hand while carried (it follows the hull's sway), put down where it goes.
+   */
+  private gesture: { keys: GripKey[]; start: number; handover: number; sides: ('L' | 'R')[]; kind: 'take' | 'put'; at: Vector3 } | undefined;
+  /** The arms that carry something, and the hand's opening on it. */
+  private carrying: { sides: ('L' | 'R')[]; open: number; mode: RobotModeId } | undefined;
+
+  grip(event: GripEvent) {
+    const arms = this.arms;
+    if (!arms || this.trainee_) return;
+    const toHull = this.hullFrame().clone().invert();
+    const world = new Vector3(...event.at);
+    const target = world.clone().applyMatrix4(toHull);
+    const width = Math.max(event.size[0], event.size[2]);
+    // Each arm moves in its own upright plane: one hand, the nearer; both, a wide thing between.
+    const shoulder = (side: 'L' | 'R') => new Vector3().setFromMatrixPosition(this.relative(arms.nodes.get(`${side}.plate`)!.node));
+    const sides: ('L' | 'R')[] = width > BOTH_HANDS_WIDTH ? ['L', 'R']
+      : event.kind === 'put' && this.carrying ? this.carrying.sides
+        : [Math.abs(shoulder('L').x - target.x) < Math.abs(shoulder('R').x - target.x) ? 'L' : 'R'];
+    const open = event.kind === 'put' && this.carrying ? this.carrying.open : handOpening(width, sides.length);
+    const plans = sides.map(side => {
+      const limits = this.armLimits(side);
+      const fixed = { shoulder: arms.pose[side].shoulder, wrist: 0 };
+      const at = (point: Vector3) => [shoulder(side).x, point.y, point.z] as const;
+      const reach = reachPose(pose => this.handFor(side, pose), at(target), limits, fixed).pose;
+      const after = event.kind === 'take' ? reachPose(pose => this.handFor(side, pose), at(this.carryPoint()), limits, fixed).pose : { ...ARM_REST[this.current] };
+      return { side, ...gripKeys(event.kind, { ...arms.pose[side] }, reach, after, open) };
+    });
+    this.gesture = { keys: plans[0]!.keys, start: performance.now(), handover: plans[0]!.handover, sides, kind: event.kind, at: world };
+    this.plans = new Map(plans.map(plan => [plan.side, plan.keys]));
+    this.carrying = event.kind === 'take' ? { sides, open, mode: this.current } : undefined;
+  }
+  private plans = new Map<'L' | 'R', GripKey[]>();
+
+  /** Where the carried thing is held, in the hull's frame: where the game holds it, ahead of R-01. */
+  private carryPoint() {
+    this.group.updateWorldMatrix(true, true);
+    return new Vector3(0, gripHeight, -gripReach).applyMatrix4(this.group.matrixWorld).applyMatrix4(this.chassis.matrixWorld.clone().invert());
+  }
+
+  private stepGrip(now: number) {
+    const gesture = this.gesture;
+    const arms = this.arms;
+    if (!arms) return;
+    if (!gesture) {
+      // Carried through a change of mode: the hands go back to holding once the arms are there.
+      const carrying = this.carrying;
+      if (carrying && carrying.mode !== this.current && !this.armPath) {
+        carrying.mode = this.current;
+        for (const side of carrying.sides) {
+          const limits = this.armLimits(side);
+          const fixed = { shoulder: arms.pose[side].shoulder, wrist: 0 };
+          const point = this.carryPoint();
+          const hold = reachPose(pose => this.handFor(side, pose), [this.shoulderX(side), point.y, point.z], limits, fixed).pose;
+          this.armPose(side, hold);
+          this.hand(side, carrying.open, 1);
+        }
+      }
+      return;
+    }
+    const t = (now - gesture.start) / 1000;
+    let done = true;
+    for (const side of gesture.sides) {
+      const state = sampleGrip(this.plans.get(side)!, t);
+      this.armPose(side, state.arm);
+      this.hand(side, state.open, state.close);
+      done &&= state.done;
+    }
+    if (done) {
+      this.gesture = undefined;
+      if (gesture.kind === 'put') for (const side of gesture.sides) this.armPose(side, { fingerA1: 0, fingerB1: 0, fingerA2: 0, fingerB2: 0 });
+    }
+  }
+
+  private shoulderX(side: 'L' | 'R') {
+    return new Vector3().setFromMatrixPosition(this.relative(this.arms!.nodes.get(`${side}.plate`)!.node)).x;
+  }
+
+  /**
+   * Where the view draws the carried thing now (world), or nothing: where the game puts it. Taking,
+   * it stays where it lay until the hand shuts; putting down, it leaves the hand when it opens.
+   */
+  heldPoint(): Vector3Tuple | undefined {
+    const gesture = this.gesture;
+    const sides = gesture?.sides ?? this.carrying?.sides;
+    if (!sides || !this.arms || this.trainee_) return undefined;
+    const frame = this.hullFrame();
+    const point = new Vector3();
+    for (const side of sides) point.add(this.handPoint(side));
+    point.multiplyScalar(1 / sides.length).applyMatrix4(frame);
+    if (gesture) {
+      // The hand does not always get there (too far, too low): the thing slides between where it
+      // lies and the hand while the hand shuts on it, or opens and lets it go.
+      const t = (performance.now() - gesture.start) / 1000;
+      const shut = (t - GRIP_SECONDS.reach) / GRIP_SECONDS.hand;
+      const letGo = (t - gesture.handover) / GRIP_SECONDS.hand;
+      if (gesture.kind === 'take' && shut < 1) return gesture.at.clone().lerp(point, Math.max(0, shut) ** 2).toArray();
+      if (gesture.kind === 'put' && letGo >= 1) return undefined;
+      if (gesture.kind === 'put' && letGo > 0) return point.lerp(gesture.at, letGo).toArray();
+    }
+    return point.toArray();
+  }
+
   /** The arms' vertices at their pose, when it changed (one pass over a few hundred vertices). */
   private placeArms() {
     const arms = this.arms;
     if (!arms?.dirty) return;
     arms.dirty = false;
-    const axes = { x: new Vector3(1, 0, 0), y: new Vector3(0, 1, 0), z: new Vector3(0, 0, 1) };
-    for (const entry of arms.nodes.values()) {
-      entry.node.position.copy(entry.rest);
-      entry.node.quaternion.copy(entry.restTurn);
-    }
-    for (const [key, entry] of arms.nodes) {
-      const joint = key.slice(2) as ArmJoint;
-      // The right arm is built as the mirror of the left: turns about Y and Z go the other way.
-      const mirror = entry.side === 'R' && entry.axis !== 'x' && !entry.slide ? -1 : 1;
-      const value = arms.pose[entry.side][joint] * mirror * ARM_JOINTS[joint].sign;
-      if (entry.slide) entry.node.position.addScaledVector(axes[entry.axis].clone().applyQuaternion(entry.restTurn), value);
-      else entry.node.quaternion.multiply(this.turn.setFromAxisAngle(axes[entry.axis], value * Math.PI / 180));
-    }
+    for (const side of ['L', 'R'] as const) this.poseNodes(side, arms.pose[side]);
     const hull = this.hullMesh!;
     const position = hull.geometry.getAttribute('position');
     const normal = hull.geometry.getAttribute('normal');
@@ -1227,6 +1366,9 @@ export class BetaRobot implements RobotRig {
     // it; the hold itself (which object, how) waits for note 52.
     if (held === this.held) return;
     this.held = held;
+    // RIG-11: the view gives the gestures (`grip`); this is only for a thing held without one.
+    if (this.gesture || (held && this.carrying)) return;
+    if (!held) this.carrying = undefined;
     for (const side of ['L', 'R'] as const) {
       if (held) this.hand(side, HAND_HOLD.open, HAND_HOLD.close);
       else this.armPose(side, { fingerA1: 0, fingerB1: 0, fingerA2: 0, fingerB2: 0 });

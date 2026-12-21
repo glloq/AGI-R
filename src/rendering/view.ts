@@ -63,7 +63,7 @@ import { TransformGizmo } from './transform-gizmo';
 import { checkpointMarker, PIT_SIGN, pitMarker } from './floor-markers';
 import { orbitLook, placeOrbit, roomInterior, type Interior, type Orbit } from '../runtime/orbit-camera';
 import { LowPolyRobot } from './robot-lowpoly';
-import type { RobotRig } from './robot-rig';
+import type { GripEvent, RobotRig } from './robot-rig';
 import { robotDimensions } from '../runtime/robot';
 import * as T from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
@@ -209,6 +209,11 @@ export class View {
   private readonly lowPoly = new LowPolyRobot();
   /** The robot drawn: the low-poly one at first, the beta model once loaded (robot-beta.ts). */
   private rig: RobotRig = this.lowPoly;
+  /**
+   * RIG-11: the carried thing as the arms show it. `held` is the one the game holds (as last seen),
+   * `drawn` the one drawn at the hand (until the hand lets it go), `event` the gesture to start.
+   */
+  private readonly gripView: { held?: string; drawn?: string; event?: GripEvent & { id: string } } = {};
   /** First person: the eye's offset from the robot, eased for a while after a change of mode. */
   private readonly eyeOffset = new T.Vector3();
   private eyeMode: string | undefined;
@@ -1030,6 +1035,12 @@ export class View {
           this.changes++;
         }
       }
+      // RIG-11: a thing taken starts from where it was drawn; a thing put down goes where it lands.
+      if (!this.editable && this.rig.grip) {
+        const held = world.heldObject?.id;
+        if (entity.id === held && this.gripView.held !== held) this.gripView.event = { id: held, kind: 'take', at: object.position.toArray(), size: [...entity.size] };
+        else if (entity.id === this.gripView.held && held !== entity.id) this.gripView.event = { id: entity.id, kind: 'put', at: [x, y, z], size: [...entity.size] };
+      }
       if (object.position.x !== x || object.position.y !== y || object.position.z !== z) {
         object.position.set(x, y, z);
         // A block pushed in play: its shadow map at most 5 times a second, exact at rest (ADR 0086).
@@ -1251,6 +1262,7 @@ export class View {
     const direction = new T.Vector3(...sight.direction);
     this.rig.crouch(look.charge ?? 0);
     this.rig.holdObject(Boolean(world.heldObject));
+    this.drawHeld(world);
     this.rig.warn?.(Boolean(world.body.overheated) && (!this.blinks || blinkOn(world.seconds)));
     // ROBOT-3b: a trainee level hides the arms under a straitjacket (the gripper is refused); lot
     // SORTIE-1: an action of R-01 takes it off (the jacket flies off) or puts it back.
@@ -2896,6 +2908,32 @@ export class View {
     });
     // The context stays for the next view (renderer-pool.ts); this view's resources are freed above.
     releaseRenderer(this.renderer);
+  }
+
+  /** RIG-11: starts the arms' gesture of the image, then draws the carried thing in the hand. */
+  private drawHeld(world: World) {
+    const grip = this.gripView;
+    const rig = this.rig;
+    if (!rig.grip || !rig.heldPoint || this.editable) return;
+    const event = grip.event;
+    if (event) {
+      grip.event = undefined;
+      rig.grip(event);
+      grip.drawn = event.id;
+    }
+    grip.held = world.heldObject?.id;
+    if (!grip.drawn) return;
+    const point = rig.heldPoint();
+    const item = this.dynamic.find(entry => entry.entity.id === grip.drawn);
+    if (!point || !item) {
+      if (grip.drawn !== grip.held) grip.drawn = undefined;
+      return;
+    }
+    if (item.object.position.distanceToSquared(new T.Vector3(...point)) > 1e-10) {
+      item.object.position.set(...point);
+      this.shadowsDirty ||= castsShadow(item.entity);
+      this.changes++;
+    }
   }
 }
 
