@@ -184,6 +184,12 @@ export function lineEntities(line: ConveyorLine): Entity[] {
  * again from its points, keeping their ids, so that the wires and reactions to them stay. Wires
  * to a piece that no longer exists are dropped. A line with a problem is refused (`reason`).
  */
+const SOUND_FIELDS = ['soundCues', 'soundGain', 'soundReach', 'soundTransmission', 'soundLoop', 'soundEvents'] as const;
+/** The sound settings of a piece (atelier Sons), to keep through a redraw of its line. */
+function soundOf(entity: Entity): Partial<Entity> {
+  return Object.fromEntries(SOUND_FIELDS.filter(field => entity[field] !== undefined).map(field => [field, entity[field]]));
+}
+
 export function withConveyorLine(room: Room, line: ConveyorLine): { room: Room } | { reason: string } {
   const problem = lineProblem(line);
   if (problem) return { reason: problem };
@@ -192,11 +198,14 @@ export function withConveyorLine(room: Room, line: ConveyorLine): { room: Room }
   if (!lines.some(item => item.id === line.id) && lines.length >= LINE_LIMITS.lines) return { reason: `Au plus ${LINE_LIMITS.lines} lignes de convoyeurs par niveau.` };
   // Settings the author gave a piece in the inspector or Orchestrer stay with it.
   const old = new Map(room.entities.filter(entity => isLinePiece(line, entity)).map(entity => [entity.id, entity]));
-  const kept = pieces.map(piece => {
+  const kept = pieces.map((piece, index) => {
     const was = old.get(piece.id);
-    if (!was || was.mechanism?.type !== 'conveyor' || piece.mechanism?.type !== 'conveyor') return piece;
+    // SONS-CACHES: a line is one machine, its first piece sounds for all (the others set silent,
+    // shown so in Sons); a piece keeps the sound settings the author gave it.
+    const sound = was ? soundOf(was) : index > 0 ? { soundGain: 0 } : {};
+    if (!was || was.mechanism?.type !== 'conveyor' || piece.mechanism?.type !== 'conveyor') return { ...piece, ...sound } as Entity;
     const { on, approach, acceleration } = was.mechanism;
-    return { ...piece, mechanism: { ...piece.mechanism, on, acceleration, ...(approach !== undefined ? { approach } : {}) } } as Entity;
+    return { ...piece, ...sound, mechanism: { ...piece.mechanism, on, acceleration, ...(approach !== undefined ? { approach } : {}) } } as Entity;
   });
   const ids = new Set(kept.map(piece => piece.id));
   const gone = new Set([...old.keys()].filter(id => !ids.has(id)));

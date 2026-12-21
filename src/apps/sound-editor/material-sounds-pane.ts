@@ -85,6 +85,16 @@ export function materialSoundsPane(host: MaterialPaneHost) {
   function refresh() {
     const room = host.room();
     if (!room) { rows.replaceChildren(); robot.replaceChildren(); return; }
+    // What is open now, read from the page: a toggle event comes later than the click, and a
+    // redraw in between would otherwise shut a list just opened (SONS-CACHES, CI).
+    for (const group of robot.querySelectorAll<HTMLDetailsElement>('details[data-material-robot]')) {
+      const id = group.dataset.materialRobot!;
+      if (group.open) robotOpen.add(id); else robotOpen.delete(id);
+    }
+    for (const list of rows.querySelectorAll<HTMLDetailsElement>('details[data-material-objects]')) {
+      const family = list.dataset.materialObjects as SoundFamily;
+      if (list.open) opened.add(family); else opened.delete(family);
+    }
     // Note 69: R-01 and the system first, folded lists (kept open or shut through a redraw).
     robot.replaceChildren(...(host.actions ? ([['robot', 'Bruits de R-01', ROBOT_NOISES], ['system', 'Interactions du système', SYSTEM_NOISES]] as const).map(([id, label, keys]) => {
       const group = tagged(el('details', { className: 'material-row material-robot', open: robotOpen.has(id) },

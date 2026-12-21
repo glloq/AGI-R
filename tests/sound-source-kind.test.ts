@@ -54,7 +54,7 @@ test('Sons : une source est « réglée » dès qu’un son, un volume, une port
   expect(soundTuned({ ...plain, soundReach: 4 })).toBe(true);
   expect(soundTuned({ ...plain, soundCues: { click: 'silent' } })).toBe(true);
   expect(soundTuned({ ...plain, soundTransmission: { wall: 0, openDoor: 1 } })).toBe(true);
-  expect(room.entities.filter(soundTuned).map(entity => entity.id).sort()).toEqual(['accueil-jingle', 'bouton-rouge', 'plan-stairs-cage-volee-2', 'zia-haut-parleur', 'zia-ventilation']);
+  expect(room.entities.filter(soundTuned).map(entity => entity.id).sort()).toEqual(['accueil-jingle', 'bouton-rouge', 'convoyeur-hall-2', 'convoyeur-hall-3', 'convoyeur-hall-4', 'convoyeur-hall-5', 'plan-stairs-cage-volee-1', 'plan-stairs-cage-volee-2', 'plan-stairs-cage-volee-3', 'zia-haut-parleur', 'zia-ventilation']);
 });
 
 test('Sons : chaque son d’une source a son usage, dit par le moment où il joue (SO-U3)', () => {

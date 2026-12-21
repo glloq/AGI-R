@@ -28,3 +28,30 @@ test('une vue utilise ses propres copies des ressources partagées et les libèr
   expect(copies).toBe(3);
   expect(released).toEqual([]);
 });
+
+test('deux matériaux réglés pareil, venus de deux modèles, ne font plus qu’un matériau dans la vue', () => {
+  const zone = (grainZone: string) => {
+    const material = new MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.6, metalness: 0.1, name: grainZone });
+    material.userData = { agirMaterialGrain: { level: 'fin' }, agirGrainZone: grainZone };
+    return material;
+  };
+  const shiny = new MeshStandardMaterial({ vertexColors: true, roughness: 0.2 });
+  const glowing = new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.1, emissive: 0x00ff00 });
+  glowing.userData = { agirMaterialGrain: { level: 'fin' } };
+  const patched = new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.1 });
+  patched.userData = { agirMaterialGrain: { level: 'fin' } };
+  patched.onBeforeCompile = () => undefined;
+  const geometry = new BoxGeometry();
+  const lease = new ResourceLease();
+  const first = lease.adopt(new Mesh(geometry, zone('a'))) as Mesh;
+  const second = lease.adopt(new Mesh(geometry, [zone('b'), shiny, glowing, patched])) as Mesh;
+  const [same, other, lit, custom] = second.material as MeshStandardMaterial[];
+  expect(same).toBe(first.material);
+  expect(other).not.toBe(first.material);
+  expect(lit).not.toBe(first.material);
+  expect(custom).not.toBe(first.material);
+  let disposed = 0;
+  (first.material as MeshStandardMaterial).addEventListener('dispose', () => disposed++);
+  lease.dispose();
+  expect(disposed).toBe(1);
+});

@@ -70,9 +70,16 @@ test('palette du niveau dans la fenêtre ; un clic dehors la ferme en gardant la
   const picker = page.locator('[data-color-picker]');
   const palette = picker.locator('[data-color-palette] [data-color-swatch]');
   await expect(palette).toHaveCount(levelColors.length);
-  const chosen = levelColors.find(color => color !== '#ffffff') ?? levelColors[0]!;
+  let chosen = levelColors.find(color => color !== '#ffffff') ?? levelColors[0]!;
   await picker.locator(`[data-color-palette] [data-color-swatch="${chosen}"]`).click();
   await expect(field).toHaveValue(chosen);
+  // The theme's palette (greg, 2026-12-21): folded, 32 colours and the 6 glowing ones.
+  await picker.locator('[data-color-theme] > summary').click();
+  await expect(picker.locator('[data-color-theme-colors] [data-color-swatch]')).toHaveCount(32);
+  await expect(picker.locator('[data-color-glows] [data-color-swatch]')).toHaveCount(6);
+  await picker.locator('[data-color-theme-colors] [data-color-swatch="#2a6f97"]').click();
+  await expect(field).toHaveValue('#2a6f97');
+  chosen = '#2a6f97';
   // A press outside (the left panel): closed, the colour kept.
   await page.getByRole('tab', { name: 'Catalogue' }).click();
   await expect(picker).toBeHidden();

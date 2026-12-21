@@ -41,10 +41,18 @@ async function difference(page: Page, a: Buffer, b: Buffer, threshold = 24) {
 
 test('Lab : « Moteur & performances » règle le filtrage des ombres sans compiler de shader', async ({ page }) => {
   await page.addInitScript(() => {
-    const stats = { programs: 0 };
+    const stats = { programs: 0, markings: [] as string[] };
     Object.defineProperty(window, '__programs', { value: stats });
     const link = WebGL2RenderingContext.prototype.linkProgram;
-    WebGL2RenderingContext.prototype.linkProgram = function (...rest) { stats.programs++; return link.apply(this, rest); };
+    WebGL2RenderingContext.prototype.linkProgram = function (...rest) {
+      stats.programs++;
+      // Marking materials (posters, painted documents) are compiled once their picture is drawn.
+      for (const shader of this.getAttachedShaders(rest[0]) ?? []) {
+        const name = /#define SHADER_NAME (marking:\S+)/.exec(this.getShaderSource(shader) ?? '')?.[1];
+        if (name) { stats.markings.push(name); break; }
+      }
+      return link.apply(this, rest);
+    };
   });
   await openTestRoom(page, fixtureRoom('salles/switch'));
   const canvas = page.locator('canvas[data-robot-model]');
@@ -53,6 +61,7 @@ test('Lab : « Moteur & performances » règle le filtrage des ombres sans compi
   // Normal profile: shadows read once per pixel; no sun in the standard light (ADR 0137).
   await expect(canvas).toHaveAttribute('data-shadow-filter', 'fast');
   await expect(canvas).toHaveAttribute('data-shadow-lights', /^\d+,0,/);
+  const markingsBefore = await page.evaluate(() => (window as unknown as { __programs: { markings: string[] } }).__programs.markings.length);
   await page.locator(hooks.editer).click();
   await expect(canvas).toHaveAttribute('data-shadow-filter', 'fast');
   await page.locator(hooks.open.reglagesNiveau).click();
@@ -72,8 +81,10 @@ test('Lab : « Moteur & performances » règle le filtrage des ombres sans compi
   // Soft shadows required: same shaders, another uniform; the level check warns about the cost.
   await page.locator(hooks.open.reglagesNiveau).click();
   // The edit view still compiles the two marking materials of the scene a second or two after it
-  // is drawn (without any setting change): count once the number of programs has stopped moving,
-  // so that only what the setting compiles is measured.
+  // is drawn (without any setting change, their pictures first): wait for both, then count once the
+  // number of programs has stopped moving, so that only what the setting compiles is measured.
+  await expect.poll(() => page.evaluate(from => (window as unknown as { __programs: { markings: string[] } }).__programs.markings.slice(from)
+    .filter(name => name === 'marking:decal-1' || name === 'marking:document-1').length, markingsBefore), { timeout: 20_000 }).toBe(2);
   const count = () => page.evaluate(() => (window as unknown as { __programs: { programs: number } }).__programs.programs);
   let programs = await count();
   await expect.poll(async () => {

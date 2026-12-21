@@ -9,7 +9,10 @@ import { planCorner, storeyChip } from './plan-corner';
 import { planObjects } from './plan-objects';
 import { reachLayer, type ReachItem } from './reach-layer';
 import { soundBudget } from './sound-budget';
-import { ambienceReaction, cuesOf, soundKindOf, soundKinds, soundTuned, usageOf, type SoundKind } from './source-kind';
+import { ambienceReaction, cuesOf, isSoundSource, soundKindOf, soundKinds, soundTuned, usageOf, type SoundKind } from './source-kind';
+import { scriptedSounds, withScriptedCue } from './scripted-sounds';
+import { animationCues, type AnimationCue } from '../../content/animation/cues';
+import { loopKindOf, playsLoop } from '../../content/sound-loops';
 import { roomOwners, sourceGroups } from './source-tree';
 import { groundReach, storeyReach } from './storey-reach';
 import { synthControls } from './synth-controls';
@@ -157,6 +160,8 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   let placingNoise = false;
   /** The node « Robot » of the tree is open: the inspector shows the sounds of its actions. */
   let robot = false;
+  /** With `robot`: the node open is « Sons programmés » (animations, reactions, gestures), not the robot's. */
+  let scripted = false;
   const folded = new Set<string>();
   let owners: ReturnType<typeof roomOwners>;
   let placing = false;
@@ -923,6 +928,8 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   const editSource = barButton('Éditer le son', 'sliders', () => {
     const source = editor.selection;
     const cue = source && cuesOf(source)[0];
+    // A conveyor or a machine without a sound on its signal: its machine sound (SONS-CACHES).
+    if (source && !cue) inspector.querySelector<HTMLButtonElement>('[data-sound-field="machine"]')?.focus();
     if (!cue || !source) return;
     if (cuesOf(source).length === 1) {
       const effective = resolveCue(cue, source.soundCues?.[cue]);
@@ -1055,10 +1062,20 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   let gagTurn = 0;
   const robotNode = glyphButton('Robot · actions, chocs, roulement', 'robot', () => {
     robot = true;
+    scripted = false;
     setPlacement(false);
     draw();
   });
   robotNode.classList.add('sound-robot-node');
+  // « Sons programmés » (SONS-CACHES): the sounds written in clips, reactions, terminals and gestures.
+  const scriptedNode = glyphButton('Sons programmés · animations, réactions', 'loop', () => {
+    robot = true;
+    scripted = true;
+    setPlacement(false);
+    draw();
+  });
+  scriptedNode.classList.add('sound-robot-node');
+  scriptedNode.dataset.scriptedSounds = '';
   // « Ajouter » : the points one can put on the plan, by their full names.
   const addPoint = (label: string, kind: typeof placingKind, title: string, noise = false) => {
     const control = glyphButton(label, soundKinds.find(part => part.id === kind)!.glyph, () => {
@@ -1125,7 +1142,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   // Left panel of the Lab: the sources shown, the library and the points to add, one tab each.
   const tabs = [
     { id: 'sources', label: 'Sources', pane: el('div', { className: 'sound-tab-pane sound-sources' },
-      search, el('div', { className: 'sound-filter-status' }, resultCount, clearFilters), robotNode, sources) },
+      search, el('div', { className: 'sound-filter-status' }, resultCount, clearFilters), robotNode, scriptedNode, sources) },
     { id: 'library', label: 'Bibliothèque', pane: el('div', { className: 'sound-tab-pane' }, library) },
     { id: 'create', label: 'Création', pane: creationPane() },
     { id: 'materials', label: 'Matières', pane: materials.pane },
@@ -1215,7 +1232,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       barrierKey = nextBarriers;
       owners = roomOwners(room);
       // The second leaf of a double door sounds with the first: one source per door.
-      kinds = new Map(room.entities.filter(entity => cuesOf(entity).length > 0 && !(isPlanDoorLeaf(entity) && entity.id.startsWith('plan-leaf-'))).map(entity => [entity.id, soundKindOf(room, entity)]));
+      kinds = new Map(room.entities.filter(entity => isSoundSource(entity) && !(isPlanDoorLeaf(entity) && entity.id.startsWith('plan-leaf-'))).map(entity => [entity.id, soundKindOf(room, entity)]));
       for (const { kind } of kindButtons) {
         let total = 0;
         for (const value of kinds.values()) if (value === kind) total++;
@@ -1309,7 +1326,8 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
         sources.scrollTop = listScroll;
         if (!entries.length) sources.textContent = 'Aucune source correspondante.';
       }
-      robotNode.setAttribute('aria-pressed', String(robot));
+      robotNode.setAttribute('aria-pressed', String(robot && !scripted));
+      scriptedNode.setAttribute('aria-pressed', String(robot && scripted));
       if (listedSelection !== selected?.id) {
         listedSelection = selected?.id;
         const row = sources.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
@@ -1319,13 +1337,13 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
         }
       }
       const cues = selected ? cuesOf(selected) : [];
-      const active = !robot && cues.length > 0 && entries.some(entity => entity.id === selected?.id) ? selected : undefined;
-      sourceName.textContent = robot ? 'Robot' : active ? active.label ?? active.id : '';
+      const active = !robot && !!selected && isSoundSource(selected) && entries.some(entity => entity.id === selected?.id) ? selected : undefined;
+      sourceName.textContent = robot ? (scripted ? 'Sons programmés' : 'Robot') : active ? active.label ?? active.id : '';
       const activeKind = active && soundKinds.find(kind => kind.id === kindOf(active));
       if (activeKind) sourceType.dataset.kind = activeKind.id;
       else delete sourceType.dataset.kind;
       sourceType.hidden = !active && !robot;
-      sourceType.textContent = robot ? 'Sons des actions du robot, pour tout le niveau' : active
+      sourceType.textContent = robot ? (scripted ? 'Sons joués par les animations, les réactions, le terminal et les gestes de R-01, là où est le robot' : 'Sons des actions du robot, pour tout le niveau') : active
         ? `${activeKind?.label ?? ''} · ${active.mechanism?.type === 'speaker' ? 'Haut-parleur' : 'Mécanisme'}${storeyTotal < 2 ? '' : ` · ${storeyLabel(room.floorPlan ?? {}, floorOf(room, active))}`}`
         : '';
       locate.hidden = !active;
@@ -1399,10 +1417,35 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
       else delete eventActions.dataset.kind;
       eventActions.hidden = robot;
       if (!active) eventActions.textContent = 'Choisissez une source sur le plan ou dans l’arbre pour régler ses sons.';
+      // A conveyor or a machine with no sound on its signal (SONS-CACHES): it only hums while it runs.
+      else if (!cues.length) eventActions.append(el('h3', {}, 'Son de la source'), el('p', { className: 'sound-source-type' },
+        active.mechanism?.type === 'conveyor' ? 'Aucun son de manœuvre : le tapis fait son bruit tant qu’il défile (bruit de fond ci-dessous, son de machine pour le remplacer).'
+          : 'Aucun son de manœuvre : seulement son bruit en marche, réglé ci-dessous.'));
       inspector.replaceChildren();
       // Nothing chosen: the column says what the level's sounds cost (SONS-5, docs/103).
       if (!active && !robot) inspector.append(budgetSummary(room));
-      if (robot) {
+      if (robot && scripted) {
+        const found = scriptedSounds(room);
+        if (!found.length) inspector.append(el('p', { className: 'sound-source-type' }, 'Aucune animation, réaction ou geste ne joue de son dans ce niveau.'));
+        else inspector.append(el('p', { className: 'sound-source-type' }, 'Chaque son écrit dans une séquence. Le choix ici change la séquence ; « Modifier » change ce son pour tout le niveau.'));
+        let atelier = '';
+        found.forEach((sound, index) => {
+          if (sound.atelier !== atelier) { atelier = sound.atelier; inspector.append(el('h3', {}, atelier)); }
+          const select = keyed(el('select', { ariaLabel: `Son de ${sound.owner}` }, ...animationCues.map(cue => el('option', { value: cue, selected: cue === sound.cue }, labels[cue]))), `scripted:${index}`);
+          select.dataset.scriptedSound = sound.path.join('.');
+          select.onchange = () => {
+            const latest = editor.document;
+            if (latest) editor.commit(withScriptedCue(latest, sound, select.value as AnimationCue));
+          };
+          const play = keyed(glyphButton('', 'sound', () => listen(sound.cue)), `scripted-play:${index}`);
+          play.setAttribute('aria-label', `Écouter ${labels[sound.cue]}`);
+          play.title = `Écouter ${labels[sound.cue]}`;
+          const edit = keyed(glyphButton('', 'sliders', () => editCue(sound.cue)), `scripted-edit:${index}`);
+          edit.setAttribute('aria-label', `Modifier le son ${labels[sound.cue]}`);
+          edit.title = `Modifier ${labels[sound.cue]} pour ce niveau (tous les objets qui le jouent)`;
+          inspector.append(el('div', { className: 'sound-usage' }, field(sound.owner, select), play, edit));
+        });
+      } else if (robot) {
         for (const event of Object.keys(ACTION_SOUNDS)) inspector.append(actionSoundRow(room, event as ActionSound, keyed));
         // The rolling of its tracks and the knock of what it meets follow the floor and the obstacle.
         const materialsTab = keyed(glyphButton('Roulement et chocs par matière', 'sliders', () => chooseTab(tabs.find(tab => tab.id === 'materials')!, true)), 'robot-materials');
@@ -1426,7 +1469,9 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
         onPlan.setAttribute('aria-label', 'Régler la portée sur le plan');
         onPlan.title = 'Régler la portée sur le plan : un cercle à tirer autour de la source';
         // A continuous sound of the object (SO-U6): heard within its reach while the level runs.
-        const loop = keyed(el('select', {}, el('option', { value: '' }, 'Aucun'),
+        // A conveyor rubs by itself (SONS-1): its « none » is that rub, said as such.
+        const usual = active.mechanism?.type === 'conveyor' && !active.soundEvents?.run ? `D’office · ${SOUND_LOOP_LABELS.tapis}` : 'Aucun';
+        const loop = keyed(el('select', {}, el('option', { value: '' }, usual),
           ...SOUND_LOOPS.map(kind => el('option', { value: kind }, SOUND_LOOP_LABELS[kind]))), 'loop');
         loop.value = active.soundLoop?.kind ?? '';
         loop.onchange = () => {
@@ -1437,14 +1482,14 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
           update(changed);
         };
         const tryLoop = keyed(glyphButton('Écouter 3 s', 'sound', () => {
-          const kind = active.soundLoop?.kind;
+          const kind = playsLoop(active) ? loopKindOf(active) : undefined;
           if (!kind) return;
           player.loops([{ id: 'preview', kind, gain: (active.soundLoop?.gain ?? 1) * level.valueAsNumber / 100, muffled: false }]);
           stop.disabled = false;
           status.textContent = `Préécoute · ${SOUND_LOOP_LABELS[kind]}`;
           window.setTimeout(() => player.loops([]), 3000);
         }), 'loop-play');
-        tryLoop.disabled = !active.soundLoop;
+        tryLoop.disabled = !playsLoop(active) || (!active.soundLoop && !!active.soundEvents?.run);
         inspector.append(el('h3', {}, 'Bruit de fond'), el('div', { className: 'sound-field-row' }, field('En boucle', loop), tryLoop));
         // The three phases of a machine (audio v2, A5): made from an industrial component.
         if (active.mechanism && active.mechanism.type !== 'speaker') {

@@ -38,3 +38,6 @@
 .color-picker-triple label { display: flex; align-items: center; gap: 2px; }
 .color-picker-triple input { -moz-appearance: textfield; appearance: textfield; text-align: right; }
 .color-picker-triple input::-webkit-inner-spin-button, .color-picker-triple input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.color-picker-theme > summary { cursor: pointer; color: #b9c9cf; }
+.color-picker-theme[open] { display: flex; flex-direction: column; gap: 5px; }
+.color-picker-theme-grid { display: grid; grid-template-columns: repeat(8, 16px); gap: 4px; margin-top: 4px; }
