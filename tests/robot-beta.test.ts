@@ -395,7 +395,7 @@ test('RIG-5 : bras articulés dans la caisse, limites par mode, pas d’appel de
   // Standing: the arms raised, opened and brought down; elbows bent in front.
   robot.mode('humanoid');
   settle(robot);
-  expect(robot.armPose('L', {})).toMatchObject({ plate: -180, shoulder: 180, elbow: 50 });
+  expect(robot.armPose('L', {})).toMatchObject({ plate: -190, shoulder: 180, elbow: 150, reach: 0.02, ram: 0, fingerA1: 90, fingerB1: 90 });
   // RIG-9: hanging at the side, the forearm bent in front (the robot's front is −Z).
   robot.group.updateMatrixWorld(true);
   const at = (name: string) => robot.group.worldToLocal(robot.group.getObjectByName(name)!.getWorldPosition(new Vector3()));
@@ -455,7 +455,7 @@ test('RIG-10 : en se levant, les bras s’ouvrent sur la charnière, tournent su
     // The plate only turns the arm on itself once it is open sideways (hinge at 90°).
     for (const pose of seen) if (pose.plate < -1 && pose.plate > -179) expect(pose.shoulder).toBeCloseTo(90, 0);
     expect(seen.some(pose => pose.plate < -90)).toBe(true);
-    expect(robot.armPose('L', {})).toMatchObject({ plate: -180, shoulder: 180, elbow: 50 });
+    expect(robot.armPose('L', {})).toMatchObject({ plate: -190, shoulder: 180, elbow: 150, fingerA1: 90 });
   } finally {
     performance.now = realNow;
   }
@@ -506,9 +506,9 @@ test('RIG-11 : le bras va chercher l’objet, le tient dans la pince en roulant,
       frame(GRIP_SECONDS.hand * 1000 + 50);
       const shut = new Vector3(...robot.heldPoint()!);
       // Tall tank: the compact's gesture, elbow on top, hinge folded (0°). Standing: both rams out
-      // and the knees bent, the hand comes down to ~20 cm from the thing (the elbow opens 90° at most):
-      // the thing slides up the rest (RIG-11b, greg 2026-12-21 5 h 53).
-      expect(shut.distanceTo(new Vector3(...lying)), `${mode}: the hand reaches the thing`).toBeLessThan(mode === 'tall' ? 0.08 : 0.15);
+      // and the knees bent, the bust bowed and the elbow nearly straight: the hand gets there too
+      // (RIG-11b, greg 2026-12-21 5 h 53 and 6 h 42-46).
+      expect(shut.distanceTo(new Vector3(...lying)), `${mode}: the hand reaches the thing`).toBeLessThan(0.08);
       if (mode === 'tall') expect(robot.armPose('R', {})!.shoulder).toBe(0);
       else {
         expect(robot.armPose('R', {})).toMatchObject({ reach: 0.06, ram: 0.06 });
@@ -532,7 +532,7 @@ test('RIG-11 : le bras va chercher l’objet, le tient dans la pince en roulant,
       for (let i = 0; i < 40; i++) frame();
       expect(robot.moving).toBe(false);
       // Home again, as the mode holds its arms (the tall tank: the compact's folded pose).
-      expect(robot.armPose('R', {})).toMatchObject(mode === 'tall' ? { plate: 0, shoulder: 0 } : { plate: -180, shoulder: 180 });
+      expect(robot.armPose('R', {})).toMatchObject(mode === 'tall' ? { plate: 0, shoulder: 0 } : { plate: -190, shoulder: 180, elbow: 150, fingerA1: 90 });
     }
     // Compact: no arms to use (greg 2026-12-21 5 h 53). The thing is where the game puts it; once
     // the tank stands up, the arms come out and take it in hand.

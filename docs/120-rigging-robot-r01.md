@@ -161,12 +161,13 @@ Pas fait : la prise d'objets (note 52), qui choisira `reach` ou `ram` selon la d
     charnière à 0°) au repos ; prise = le geste du compact, la plaque descend le bras devant
     (−150° au plus), coude en haut, l'avant-bras descend sur l'objet. Limites : plaque −150..0,
     charnière 0. Plus de passage par le côté entre compact et tank levé.
-  - Humanoïde : les deux vérins à fond (`GRIP_FIXED`), les genoux plient (`pickLegs` : caisse
-    −20 cm, 0,6 rad, tibias rentrés, mesurés comme la charge du saut) et le buste se penche encore
-    d'1 rad (`PICK.lean`, buste presque à l'horizontale) pendant la descente de la main. Repos des
-    bras à plaque −180° (même pose que 180°) pour que la plaque tourne le bras vers l'avant sans
-    butée ; plaque −190..−60 pendant la prise. La main arrive à ~11 cm de l'objet (coude à 90° au
-    plus) : l'objet monte le reste.
+  - Humanoïde (5 h 53, 6 h 42, 6 h 46) : au repos, haut du bras un peu reculé (plaque −190°),
+    coude presque ouvert (150°, le coude s'ouvre jusqu'à 180° debout, 90° en tank), avant-bras
+    presque vertical un peu en avant, vérin d'épaule sorti de 2 cm, vérin d'avant-bras rentré,
+    doigts dans l'axe de l'avant-bras (90°). Prise : les deux vérins à fond (`GRIP_RAMS`), les
+    genoux plient (`pickLegs` : caisse −20 cm, 0,6 rad, tibias rentrés, mesurés comme la charge du
+    saut) et le buste se penche encore de 0,5 rad (`PICK.lean`) ; plaque −190..−60 (le bras va vers
+    l'avant sans butée). La main arrive sur l'objet.
   - `armsTo` part de la charnière réelle (un bras retourné repasse par le côté).
 - Coût : aucun appel de dessin ; ~600 poses essayées par geste (une fois), rien à chaque image
   hors du placement de la main.
