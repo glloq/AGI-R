@@ -31,7 +31,12 @@ test('Complexe : départ dans la capsule ouverte devant, les yeux de R-01 démar
   await expect(canvas).toHaveAttribute('data-robot-boot', /on|done/);
   await page.clock.runFor(3000);
   await expect(canvas).toHaveAttribute('data-robot-boot', 'done');
-  // The first move opens the capsule; R-01 drives out east and stands up (the tall tank, CX-2):
+  // The capsule opened under the boot: its door ends its move as the game's view arrives
+  // (greg, 2026-12-20), nothing left to wait for with the controls in hand.
+  await expect(canvas).toHaveAttribute('data-capsule-under-boot', 'true');
+  await page.clock.runFor(200);
+  await expect(page.locator('[data-status]')).not.toHaveText(/Ouverture de la capsule/);
+  // R-01 drives out east and stands up (the tall tank, CX-2):
   // the outside view comes back, where the status names what E reaches.
   await goTo(page, 2.2, 4);
   await expect(canvas).toHaveAttribute('data-robot-modes', /tall:active/);

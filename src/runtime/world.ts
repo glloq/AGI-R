@@ -840,6 +840,18 @@ export class World {
   }
 
   /**
+   * The start capsule under R-01's boot (greg, 2026-12-20): the simulation is held, but its door
+   * opens so that it ends its move as the boot hands over to the game's view. `begin`: start it
+   * now (once). Returns whether the capsule moved.
+   */
+  openStartUnderBoot(seconds: number, begin: boolean) {
+    if (begin && this.capsules.begin()) this.changes++;
+    if (this.capsules.starting !== 'opening') return false;
+    this.stepCapsules(seconds);
+    return true;
+  }
+
+  /**
    * The capsules at each tick: the start one opens, R-01 docked and still on an open one takes
    * energy from its reserve, and once out of the start capsule it stands up as the level asks.
    */
