@@ -127,6 +127,11 @@ test('rail : industrie et escaliers, un convoyeur et un ascenseur ajoutés (CO-5
   await openTool(left, 'Industrie');
   await side.locator('[data-equipment-model="conveyor"]').click();
   await expect(side.locator('[data-equipment-item]').last()).toContainText('0,6 m/s selon x');
+  // TAPIS-1: its sheet, a ready size in one click (the sheet redraws with it pressed).
+  const sheet = page.locator('[data-form-settings="conveyor"]');
+  await expect(sheet.locator('[data-conveyor-format="standard"]')).toHaveAttribute('aria-pressed', 'true');
+  await sheet.locator('[data-conveyor-format="long"]').click();
+  await expect(page.locator('[data-form-settings="conveyor"] [data-conveyor-format="long"]')).toHaveAttribute('aria-pressed', 'true');
   // OUTILS-2 (greg 2026-12-18): the lifts in Architecture › « Escaliers et ascenseurs ».
   await openTool(left, 'Escaliers et ascenseurs');
   await expect(left.locator('[data-tool-family="architecture"]')).toHaveAttribute('aria-pressed', 'true');

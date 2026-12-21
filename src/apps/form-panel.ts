@@ -5,6 +5,8 @@ import { el } from './dom';
 import { platformSection, springSection } from './platform-panel';
 import { beltSection, pitSection, rampSection, type RoomEdit } from './ramp-panel';
 import { isFloorBelt } from '../content/belt-chain';
+import { isIndustrialConveyor } from '../content/conveyor-size';
+import { conveyorSection } from './conveyor-panel';
 
 type Update = (id: string, change: (entity: Entity) => Entity, live?: boolean) => void;
 
@@ -24,6 +26,8 @@ export function formSection(entity: Entity, update: Update, room?: Room, edit?: 
   if (!form && entity.mechanism?.type === 'zone' && entity.mechanism.pit) return pitSection(entity, update, room);
   // A floor belt (lot PF-6): laid on by pieces, its line's speed and way.
   if (!form && isFloorBelt(entity)) return beltSection(entity, update, room, edit);
+  // An industrial conveyor (lot TAPIS-1): ready sizes, length, width, height in metres.
+  if (!form && isIndustrialConveyor(entity)) return conveyorSection(entity, update);
   // A springboard of the catalogue (lot P-4): a plain block, its sheet « Tremplin » alone.
   if (!form) return entity.spring ? springSection(entity, update) : undefined;
   // A platform (lot P-0): its own sheet, in pictures.
