@@ -11,6 +11,12 @@ export interface KitParts {
   readonly body: Mesher;
   /** Functional indicator: rendered with a state material (dim when inactive, emissive when active). */
   readonly light: Mesher;
+  /**
+   * The handle of a control that turns (lot ACT-2: lever, crank, selector), drawn like the body but
+   * turned alone about the centre of the box by the view while its mount stays still. Optional:
+   * a model drawn with none turns whole, as before.
+   */
+  readonly turn?: Mesher;
 }
 
 export interface KitSpec {

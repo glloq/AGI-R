@@ -22,8 +22,8 @@ function at(world: World, x: number, z: number) {
 }
 
 describe('armoire électrique à commutateurs (ARMOIRE-1, note 71)', () => {
-  it('dans « Actionneurs », un groupe valide dont la logique est montrée', () => {
-    expect(EQUIPMENT.actuator.models.map(model => model.value)).toContain('prefab:electric-cabinet');
+  it('hors d’« Actionneurs » (greg 2026-12-21, lot ACT-1), un groupe du catalogue valide dont la logique est montrée', () => {
+    expect(EQUIPMENT.actuator.models.map(model => model.value)).not.toContain('prefab:electric-cabinet');
     const placed = room();
     expect(roomSchema.safeParse(placed).success).toBe(true);
     expect(placed.entities.filter(entity => entity.assembly === 'electric-cabinet-1')).toHaveLength(prefabLibrary['electric-cabinet']!.entities.length);

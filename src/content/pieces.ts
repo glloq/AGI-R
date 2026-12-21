@@ -1,4 +1,4 @@
-import { kitColors, type KitAssetId } from './asset-kit';
+import { kitAssetFor, kitColors, type KitAssetId } from './asset-kit';
 import { kitCollidersFor } from './kit-colliders';
 import { kitPhysics } from './physics-authoring';
 import { kitAssets } from './kit-catalog';
@@ -26,7 +26,8 @@ const pieces = {
   block: { label: 'Bloc', solid: true },
   portable: { label: 'Objet à saisir', solid: false, grippable: true },
   'portable-mirror': { label: 'Miroir à saisir', solid: false, grippable: true, mechanism: { type: 'mirror', axis: 'y' } },
-  switch: { label: 'Interrupteur', solid: false, mechanism: { type: 'switch', initial: false } },
+  // Lot ACT-2 (greg 2026-12-21): the controls take the size of their new models (kit lot 32).
+  switch: { label: 'Interrupteur', solid: false, size: [0.12, 0.18, 0.06], y: 0.4, mechanism: { type: 'switch', initial: false } },
   lamp: { label: 'Voyant', solid: false, mechanism: { type: 'lamp' } },
   door: { label: 'Porte verticale', solid: true, mechanism: { type: 'door', travel: [0, 0.9, 0] } },
   ramp: { label: 'Rampe', solid: false, shape: 'ramp', slope: '-z', size: [0.8, 0.3, 1.4], y: 0.15 },
@@ -49,7 +50,7 @@ const pieces = {
     mechanism: { type: 'light', kind: 'point', style: 'ceiling', intensity: 4, range: 4 } },
   'spot-light': { label: 'Spot à ombre', solid: false, size: [0.2, 0.2, 0.3], y: 1.1,
     mechanism: { type: 'light', kind: 'spot', style: 'spot', intensity: 6, range: 6, angle: 0.5, pitch: -0.1, shadows: true } },
-  'light-sensor': { label: 'Capteur de lumière', solid: false, size: [0.18, 0.12, 0.18], y: 0.06,
+  'light-sensor': { label: 'Capteur de lumière', solid: false, size: [0.14, 0.14, 0.12], y: 0.07,
     mechanism: { type: 'light-sensor', robotLamp: true } },
   decal: { label: 'Marquage', solid: false, size: [0.4, 0.4, 0.01], y: 0.6,
     mechanism: { type: 'decal', facing: '+z', content: 'symbol', symbol: 'arrow', clue: false, reveal: 'always' } },
@@ -145,19 +146,19 @@ const pieces = {
   laser: { label: 'Émetteur laser', solid: false, size: [0.18, 0.16, 0.3], y: 0.08, model: 'laser-emitter',
     mechanism: { type: 'projector', radians: 0, range: 6, controlled: false } },
   // Mechanisms and logic with sensible defaults: every engine contract is reachable from the palette.
-  lever: { label: 'Levier', solid: false, size: [0.1, 0.4, 0.1], y: 0.2, mechanism: { type: 'lever', axis: 'x', detents: [-0.6, 0, 0.6] } },
-  crank: { label: 'Manivelle', solid: false, size: [0.3, 0.1, 0.1], y: 0.4, mechanism: { type: 'crank', axis: 'z', stops: 8 } },
+  lever: { label: 'Levier', solid: false, size: [0.16, 0.36, 0.16], y: 0.2, mechanism: { type: 'lever', axis: 'x', detents: [-0.6, 0, 0.6] } },
+  crank: { label: 'Manivelle', solid: false, size: [0.26, 0.26, 0.14], y: 0.4, mechanism: { type: 'crank', axis: 'z', stops: 8 } },
   gear: { label: 'Engrenage', solid: false, size: [0.4, 0.4, 0.08], y: 0.5, mechanism: { type: 'gear', axis: 'z', ratio: 2, offset: 0 } },
   slider: { label: 'Coulisse', solid: true, size: [0.3, 0.34, 0.12], y: 0.3, mechanism: { type: 'slider', travel: [0, 0.6, 0], positions: { start: 0, step: 50 }, blocksLight: true } },
-  'timed-button': { label: 'Bouton temporisé', solid: false, size: [0.18, 0.14, 0.18], y: 0.4, mechanism: { type: 'timed-button', seconds: 4 } },
+  'timed-button': { label: 'Bouton temporisé', solid: false, size: [0.16, 0.16, 0.08], y: 0.4, mechanism: { type: 'timed-button', seconds: 4 } },
   // Multi-step controls (v18, docs/35): they send a number.
-  selector: { label: 'Sélecteur rotatif', solid: false, size: [0.3, 0.3, 0.12], y: 0.6, mechanism: { type: 'selector', axis: 'z', labels: ['Arrêt', 'Lent', 'Rapide'] } },
-  'step-button': { label: 'Bouton à crans', solid: false, size: [0.18, 0.14, 0.18], y: 0.4, mechanism: { type: 'step-button', count: 3 } },
+  selector: { label: 'Sélecteur rotatif', solid: false, size: [0.18, 0.18, 0.08], y: 0.6, mechanism: { type: 'selector', axis: 'z', labels: ['Arrêt', 'Lent', 'Rapide'] } },
+  'step-button': { label: 'Bouton à crans', solid: false, size: [0.14, 0.2, 0.07], y: 0.4, mechanism: { type: 'step-button', count: 3 } },
   keypad: { label: 'Clavier à chiffres', solid: false, size: [0.2, 0.3, 0.05], y: 0.9, mechanism: { type: 'keypad', digits: 3 } },
-  counter: { label: 'Compteur', solid: false, size: [0.18, 0.14, 0.18], y: 0.4, mechanism: { type: 'counter', presses: 3 } },
+  counter: { label: 'Compteur', solid: false, size: [0.14, 0.2, 0.07], y: 0.4, mechanism: { type: 'counter', presses: 3 } },
   'push-block': { label: 'Bloc poussable', solid: true, size: [0.5, 0.5, 0.5], y: 0.25, model: 'cargo-crate', mechanism: { type: 'push-block', weight: 10 } },
   plate: { label: 'Plaque au sol', solid: false, size: [0.6, 0.03, 0.6], y: 0.015, mechanism: { type: 'plate' } },
-  'weight-plate': { label: 'Plaque de poids', solid: false, size: [0.6, 0.03, 0.6], y: 0.015, mechanism: { type: 'weight-plate', threshold: 10 } },
+  'weight-plate': { label: 'Plaque de poids', solid: false, size: [0.6, 0.04, 0.6], y: 0.02, mechanism: { type: 'weight-plate', threshold: 10 } },
   exit: { label: 'Sortie', solid: false, size: [0.65, 0.08, 0.3], y: 0.04, mechanism: { type: 'exit', locked: false } },
   and: { label: 'Porte ET', solid: false, size: [0.15, 0.13, 0.15], y: 0.065, mechanism: { type: 'and' } },
   or: { label: 'Porte OU', solid: false, size: [0.15, 0.13, 0.15], y: 0.065, mechanism: { type: 'or' } },
@@ -200,7 +201,7 @@ const pieces = {
     mechanism: { type: 'security-camera', range: 4, halfAngle: 0.35, yaw: 0, pitch: 0.5, sweep: 0.8, period: 8, track: true, cone: false } },
   speaker: { label: 'Haut-parleur (annonce)', solid: false, size: [0.2, 0.3, 0.14], y: 1.6, model: 'wall-speaker',
     mechanism: { type: 'speaker', message: 'Annonce : à écrire.', tones: '', seconds: 4 } },
-  'facing-sensor': { label: 'Capteur d’orientation', solid: false, size: [0.25, 0.2, 0.12], y: 0.3, mechanism: { type: 'facing-sensor', range: 3, halfAngle: 0.3 } },
+  'facing-sensor': { label: 'Capteur d’orientation', solid: false, size: [0.24, 0.24, 0.06], y: 0.3, mechanism: { type: 'facing-sensor', range: 3, halfAngle: 0.3 } },
   terminal: { label: 'Terminal à questions', solid: false, size: [0.4, 0.38, 0.22], y: 0.19,
     mechanism: { type: 'terminal', prompt: 'Quel est le code ?', answers: ['42'], hint: 'Cherchez un document.' } },
   zone: { label: 'Zone de déclenchement', solid: false, size: [1, 1, 1], y: 0.5, mechanism: { type: 'zone' } },
@@ -208,7 +209,8 @@ const pieces = {
   pit: { label: 'Trou noir', solid: false, size: [1.2, 0.1, 1.2], y: 0.05, mechanism: { type: 'zone', pit: true } },
   // Lot P-3b: where R-01 goes on after a fall, once it went through it.
   checkpoint: { label: 'Point de reprise', solid: false, size: [0.8, 0.5, 0.8], y: 0.25, mechanism: { type: 'zone', checkpoint: true } },
-  module: { label: 'Module transportable', solid: false, size: [0.22, 0.16, 0.18], y: 0.08, mechanism: { type: 'item' } },
+  // Lot ACT-2: a power cell R-01 carries in one hand (PR 371).
+  module: { label: 'Module d’énergie', solid: false, size: [0.11, 0.15, 0.11], y: 0.075, mechanism: { type: 'item' } },
   'surfaced-block': { label: 'Bloc à matériau', solid: true, size: [0.6, 0.6, 0.6], y: 0.3,
     surface: { material: 'brick' } },
 } as const;
@@ -295,6 +297,8 @@ export function createPiece(room: Pick<Room, 'entities'>, choice: string, x = 0.
     // Doors, controls and speakers work as soon as they are added (docs/engine/31); the inspector
     // then tunes the mechanism and may swap the model for another one that fits it.
     const mechanism = functionalDefault(asset);
+    // A socket waits for an object of its kind (lot ACT-1): a free one of the room, or the one posed with it.
+    if (mechanism?.type === 'socket') mechanism.item = socketItemFor(room, asset);
     if (mechanism) {
       return {
         id: freeId(room, asset), label: info.label, position: [x, raised[asset] ?? info.size[1] / 2, z], size: [...info.size],
@@ -329,6 +333,38 @@ export function createPiece(room: Pick<Room, 'entities'>, choice: string, x = 0.
   }) as unknown as Entity;
 }
 
+/**
+ * The object each socket of the kit waits for (lot ACT-1, greg 2026-12-21): the card for the card
+ * reader, the fuse for the fuse box, the key for the lock, the power cell for the other sockets.
+ */
+const SOCKET_ITEMS: Partial<Record<KitAssetId, KitAssetId>> = {
+  'card-reader': 'access-card', 'badge-reader': 'access-card', 'fuse-box': 'fuse', keyhole: 'key',
+};
+const socketItemModel = (socket: KitAssetId): KitAssetId => SOCKET_ITEMS[socket] ?? 'power-cell';
+
+/**
+ * The id of the object a new socket of model `socket` waits for: an object of the right model the
+ * room holds and no socket waits for yet, or else the id the object posed with it will take.
+ */
+export function socketItemFor(room: Pick<Room, 'entities'>, socket: KitAssetId): string {
+  const wanted = socketItemModel(socket);
+  const taken = new Set(room.entities.flatMap(entity => entity.mechanism?.type === 'socket' ? [entity.mechanism.item] : []));
+  const free = room.entities.find(entity => entity.mechanism?.type === 'item' && !entity.mechanism.disk && !taken.has(entity.id) && kitAssetFor(entity) === wanted);
+  return free?.id ?? freeId(room, wanted);
+}
+
+/**
+ * The object to pose with a socket whose object is not in the room yet (lot ACT-1: « le socle ne
+ * fonctionne pas » : a socket alone was refused), at (x, z); undefined when it is already there.
+ */
+export function socketCompanion(room: Pick<Room, 'entities'>, socket: Entity, x: number, z: number): Entity | undefined {
+  if (socket.mechanism?.type !== 'socket') return undefined;
+  const item = socket.mechanism.item;
+  if (room.entities.some(entity => entity.id === item)) return undefined;
+  const piece = createPiece(room, `kit:${socketItemModel(kitAssetFor(socket))}`, x, z);
+  return { ...piece, id: item };
+}
+
 /** Whether a kit decor asset is a flat floor cover R-01 drives over (catalogue filter). */
 export const isFlatDecor = (asset: KitAssetId) => flat.includes(asset);
 
@@ -361,7 +397,7 @@ export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any'
   if (choice.startsWith('ambience:')) return 'any';
   if (choice === 'ceiling-light') return 'ceiling';
   if (['switch', 'lamp', 'decal', 'text-plain', 'spot-light', 'light-sensor', 'document', 'photo', 'lever', 'crank', 'gear', 'timed-button', 'counter', 'selector', 'step-button', 'keypad',
-    'receiver', 'facing-sensor', 'security-camera', 'speaker', 'and', 'or', 'xor', 'not', 'latch', 'signal-timer', 'sequence', 'compare', 'sum', 'number-select', 'to-number', 'count', 'game-state'].includes(choice)) return 'any';
+    'receiver', 'facing-sensor', 'security-camera', 'speaker', 'kit:photo-sensor', 'and', 'or', 'xor', 'not', 'latch', 'signal-timer', 'sequence', 'compare', 'sum', 'number-select', 'to-number', 'count', 'game-state'].includes(choice)) return 'any';
   if (['poster', 'painting', 'plan', 'poster-banner', 'poster-boxed', 'poster-alert', 'poster-info'].includes(choice) || choice.startsWith('poster:')) return 'wall';
   if (choice === 'sheet-a4') return 'any';
   if (choice.startsWith('board-') || choice.startsWith('sign-')) return 'wall';
@@ -387,7 +423,10 @@ export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any'
     'kit:solar-inverter', 'kit:downpipe',
     'kit:mechanical-counter', 'kit:uv-lamp', 'kit:wall-switch', 'kit:wall-button', 'kit:digicode',
     'kit:button-square', 'kit:button-triangle', 'kit:button-round', 'kit:toggle-switch', 'kit:flat-switch', 'kit:screw-socket',
-    'kit:vent-cover', 'kit:lamp-wall'].includes(choice)) return 'wall';
+    'kit:vent-cover', 'kit:lamp-wall',
+    // Lot ACT-1/ACT-2: the wall actuators of the « Actionneurs » tool.
+    'kit:switch-box', 'kit:timer-button', 'kit:step-button-panel', 'kit:wall-lever', 'kit:wall-crank', 'kit:selector-knob', 'kit:aim-target',
+    'kit:card-reader', 'kit:fuse-box', 'kit:keyhole', 'kit:counter-button', 'kit:pull-handle', 'kit:thumbwheel'].includes(choice)) return 'wall';
   if (['kit:cable-tray', 'kit:girder', 'kit:hanging-cables', 'kit:truss-beam', 'kit:duct-straight', 'kit:duct-elbow', 'kit:hanging-neon', 'kit:ceiling-projector', 'kit:grow-lamp', 'kit:dome-camera', 'kit:ptz-dome',
     'kit:chain-hoist', 'kit:led-panel', 'kit:downlight', 'kit:cage-lamp', 'kit:neon-tube', 'kit:twin-tube', 'kit:lamp-strip', 'kit:lamp-bulb',
     'kit:pendant-cone', 'kit:pendant-globe', 'kit:pendant-dish', 'kit:pendant-batten'].includes(choice)) return 'ceiling';
