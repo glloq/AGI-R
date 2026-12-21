@@ -1,6 +1,8 @@
 import type { Entity, Room } from '../content/room';
 import { LINE_DEFAULTS, LINE_LIMITS, LINE_SIDES, lineOfPiece, withConveyorLine, type ConveyorLine } from '../content/conveyor-line';
 import { CONVEYOR_FORMATS, CONVEYOR_LIMITS, conveyorFormat, conveyorSize, withConveyorSize, withConveyorTurned, type ConveyorSize } from '../content/conveyor-size';
+import { withBeltStyle } from '../content/conveyor-look';
+import { beltLookRow } from './belt-look-panel';
 import { el } from './dom';
 
 type Update = (id: string, change: (entity: Entity) => Entity, live?: boolean) => void;
@@ -44,6 +46,7 @@ export function conveyorSection(entity: Entity, update: Update): HTMLElement {
     input.onchange = () => change(item => withConveyorSize(item, { [key]: input.valueAsNumber }));
     section.append(el('label', { className: 'settings-slider form-param' }, label, input, shown));
   }
+  if (entity.mechanism?.type === 'conveyor') section.append(beltLookRow(entity.mechanism, style => change(item => (item.mechanism?.type === 'conveyor' ? { ...item, mechanism: withBeltStyle(item.mechanism, style) } : item))));
   // Lot CONVOYEURS-1: the same dressings as the lines drawn by points.
   const dress = el('div', { className: 'platform-choices', role: 'group' });
   dress.setAttribute('aria-label', 'Habillage');
@@ -87,6 +90,10 @@ export function lineSection(entity: Entity, room: Room, edit: RoomEdit | undefin
     const made = withConveyorLine(current, { ...line, ...next });
     return 'reason' in made ? current : made.room;
   }, entity.id);
+  section.append(beltLookRow(line, style => edit?.(current => {
+    const made = withConveyorLine(current, withBeltStyle(line, style));
+    return 'reason' in made ? current : made.room;
+  }, entity.id)));
   const dress = el('div', { className: 'platform-choices', role: 'group' });
   dress.setAttribute('aria-label', 'Habillage');
   for (const [value, label, help] of LINE_SIDES) {

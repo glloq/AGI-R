@@ -15,6 +15,8 @@ import {
   LINE_DEFAULTS, LINE_LEVELS, LINE_LIMITS, LINE_SIDES, lineOfPiece, lineProblem, nextLineId, squaredPoints, withConveyorLine, withoutConveyorLine,
   type ConveyorLine, type ConveyorSides, type LinePoint,
 } from '../content/conveyor-line';
+import { withBeltStyle, type BeltDesign } from '../content/conveyor-look';
+import { BELT_LOOKS } from '../content/conveyor-look-names';
 import { grabAt, onLevel, type Vec3 } from '../content/points-3d';
 import { movedPoints } from '../content/duct-edit';
 import { pickHit } from '../runtime/editor-pick';
@@ -54,6 +56,7 @@ export function mountConveyorTool(host: ConveyorHost) {
   let width: number = LINE_DEFAULTS.width;
   let speed: number = LINE_DEFAULTS.speed;
   let sides: ConveyorSides | 'bare' = 'bare';
+  let look: BeltDesign = 'chevron';
   let drawing: { points: LinePoint[]; level: number } | undefined;
   let hover: [number, number] | undefined;
   let drag: { pointer: number; index: number; to?: [number, number]; moved: boolean } | undefined;
@@ -97,7 +100,7 @@ export function mountConveyorTool(host: ConveyorHost) {
       return;
     }
     const id = nextLineId(room);
-    const next: ConveyorLine = { id, points, width, speed, ...(sides === 'bare' ? {} : { sides }) };
+    const next: ConveyorLine = { id, points, width, speed, ...(sides === 'bare' ? {} : { sides }), ...(look === 'chevron' ? {} : { look }) };
     if (commit(next, `${id}-1`)) say(`Ligne « ${id} » posée : ${points.length - 1} tronçon(s). Chacun est un convoyeur dans « Orchestrer ».`, 'info');
     render();
   }
@@ -161,6 +164,7 @@ export function mountConveyorTool(host: ConveyorHost) {
       <div class="conveyor-tool-settings">
         <label>Hauteur des points <select data-conveyor-level>${LINE_LEVELS.map(value => `<option value="${value}"${Math.abs(value - level) < 1e-6 ? ' selected' : ''}>${value < 0.1 ? 'Au sol' : cm(value)}</option>`).join('')}${LINE_LEVELS.some(value => Math.abs(value - level) < 1e-6) ? '' : `<option value="${level}" selected>${cm(level)}</option>`}</select></label>
         <span>Largeur</span><div class="route-presets" role="group" aria-label="Largeur">${WIDTHS.map(value => `<button type="button" data-conveyor-width="${value}" aria-pressed="${Math.abs(value - width) < 1e-6}">${cm(value)}</button>`).join('')}</div>
+        <span>Aspect de la bande</span><div class="route-presets" role="group" aria-label="Aspect de la bande">${BELT_LOOKS.map(([value, label, help]) => `<button type="button" data-conveyor-look="${value}" title="${escape(help)}" aria-pressed="${value === look}">${label}</button>`).join('')}</div>
         <span>Habillage</span><div class="route-presets" role="group" aria-label="Habillage">${LINE_SIDES.map(([value, label, help]) => `<button type="button" data-conveyor-dress="${value}" title="${escape(help)}" aria-pressed="${value === sides}">${label}</button>`).join('')}</div>
         <span>Vitesse</span><div class="route-presets" role="group" aria-label="Vitesse">${SPEEDS.map(([value, label]) => `<button type="button" data-conveyor-speed="${value}" aria-pressed="${Math.abs(value - Math.abs(speed)) < 1e-6}">${label}</button>`).join('')}</div>
       </div>
@@ -182,6 +186,12 @@ export function mountConveyorTool(host: ConveyorHost) {
       width = Number(button.dataset.conveyorWidth);
       const current = line();
       if (current && !drawing) commit({ ...current, width });
+      render();
+    };
+    for (const button of element.querySelectorAll<HTMLButtonElement>('[data-conveyor-look]')) button.onclick = () => {
+      look = button.dataset.conveyorLook as BeltDesign;
+      const current = line();
+      if (current && !drawing) commit(withBeltStyle(current, { look: look === 'chevron' ? undefined : look, tint: current.tint }));
       render();
     };
     for (const button of element.querySelectorAll<HTMLButtonElement>('[data-conveyor-dress]')) button.onclick = () => {
@@ -234,6 +244,7 @@ export function mountConveyorTool(host: ConveyorHost) {
       width = current.width ?? LINE_DEFAULTS.width;
       speed = Math.abs(current.speed ?? LINE_DEFAULTS.speed);
       sides = current.sides ?? 'bare';
+      look = current.look ?? 'chevron';
     }
     say(undefined);
     render();

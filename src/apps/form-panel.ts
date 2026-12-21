@@ -1,3 +1,4 @@
+import './form-sheets.css';
 import type { Entity, Room } from '../content/room';
 import { formAxis, formLabel, formParams, formSize, withFormChange, withNaturalSize } from '../content/forms';
 import { localSize } from '../content/room-edit';

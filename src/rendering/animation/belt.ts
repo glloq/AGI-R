@@ -1,78 +1,139 @@
 import * as T from 'three';
+import type { Entity } from '../../content/room';
+import type { BeltDesign } from '../../content/conveyor-look';
+import { BELT_PERIOD, BELT_PIXELS, BELT_ROW, ROLLER_RADIUS, beltPixels } from './belt-patterns';
+import { CONVEYOR_RAIL, conveyorBed, conveyorTrim } from './conveyor-frame';
 
 /**
- * Moving surface of a functional conveyor: one quad on top of the belt whose small chevron
- * texture scrolls by the distance the simulation says the belt has run. No geometry moves, no
- * shadow map is drawn again; one draw call per belt. The chevrons point where the belt carries.
+ * Moving surface of a functional conveyor: one small geometry on top of the bed whose picture
+ * scrolls by the distance the simulation says the belt has run. No geometry moves, no shadow map
+ * is drawn again; one draw call per belt. The design (lot TAPIS-2) is the author's: chevrons,
+ * ribs, steel slats, plastic links, lit arrows, or rollers (half cylinders whose picture goes
+ * round them: they turn). On a bed of the kit the belt goes round a drum at both ends.
  */
-const PERIOD = 0.25;
-const WIDTH = 32;
-const HEIGHT = 16;
+type Conveyor = Extract<NonNullable<Entity['mechanism']>, { type: 'conveyor' }>;
 
-/** Chevron pattern (dark rubber, lighter marks), built once and shared by every belt of the page. */
-let pattern: T.DataTexture | undefined;
-function chevrons() {
-  if (pattern) return pattern;
-  const data = new Uint8Array(WIDTH * HEIGHT * 4);
-  for (let y = 0; y < HEIGHT; y++) {
-    for (let x = 0; x < WIDTH; x++) {
-      // A « > » whose tip points to +u: the mark sits where u + |v − centre| falls in its band.
-      const band = (x + Math.abs(y - (HEIGHT - 1) / 2) * 1.2) % WIDTH;
-      const mark = band >= WIDTH - 7;
-      const shade = mark ? 122 : 30 + ((x * 7 + y * 13) % 5);
-      const at = (y * WIDTH + x) * 4;
-      data[at] = shade;
-      data[at + 1] = mark ? shade - 6 : shade + 2;
-      data[at + 2] = mark ? shade - 34 : shade + 5;
-      data[at + 3] = 255;
-    }
+/** Pictures by design and colour, shared by the belts of the page (each scrolls its own clone). */
+const pictures = new Map<string, T.DataTexture>();
+function picture(design: BeltDesign, tint: string | undefined) {
+  const key = `${design}|${tint ?? ''}`;
+  let map = pictures.get(key);
+  if (!map) {
+    // Colours tried one after the other in the Lab do not pile up.
+    if (pictures.size > 32) pictures.clear();
+    map = new T.DataTexture(beltPixels(design, tint), BELT_PIXELS, BELT_PIXELS, T.RGBAFormat);
+    map.colorSpace = T.SRGBColorSpace;
+    map.wrapS = map.wrapT = T.RepeatWrapping;
+    map.magFilter = T.LinearFilter;
+    map.minFilter = T.LinearMipmapLinearFilter;
+    map.generateMipmaps = true;
+    // Seen at a low angle by R-01: without it the marks melt a metre away.
+    map.anisotropy = 4;
+    pictures.set(key, map);
   }
-  pattern = new T.DataTexture(data, WIDTH, HEIGHT, T.RGBAFormat);
-  pattern.colorSpace = T.SRGBColorSpace;
-  pattern.wrapS = pattern.wrapT = T.RepeatWrapping;
-  pattern.magFilter = T.LinearFilter;
-  pattern.minFilter = T.LinearMipmapLinearFilter;
-  pattern.generateMipmaps = true;
-  pattern.needsUpdate = true;
-  return pattern;
+  return map;
 }
 
-let quad: T.PlaneGeometry | undefined;
-function surface() {
-  if (!quad) {
-    quad = new T.PlaneGeometry(1, 1);
-    // Flat, facing up: u runs along local +x.
-    quad.rotateX(-Math.PI / 2);
+/** Segments of the belt round an end drum, of the visible half of a roller, and rollers at most. */
+const WRAP = 4;
+const ARC = 4;
+const ROLLERS = 48;
+const ROLLER_PITCH = 0.1;
+
+/** The surface laid along local +x, its top at y = 0; `way`: the marks point to +x (1) or −x (−1). */
+export function beltGeometry(design: BeltDesign, length: number, across: number, way: 1 | -1, drum: number, proud: number, trim: readonly [number, number] = [0, 0]) {
+  const along = length - trim[0] - trim[1];
+  const middle = (trim[0] - trim[1]) / 2;
+  const position: number[] = [];
+  const normal: number[] = [];
+  const uv: number[] = [];
+  const index: number[] = [];
+  const period = BELT_PERIOD[design];
+  const rows = BELT_ROW[design] ? Math.max(1, Math.round(across / BELT_ROW[design])) : 1;
+  /** A strip across the belt through points [x, y, normal x, normal y, metres along the picture]. */
+  const strip = (points: readonly (readonly [number, number, number, number, number])[]) => {
+    points.forEach(([x, y, nx, ny, run], i) => {
+      const first = position.length / 3;
+      for (const side of [-0.5, 0.5]) {
+        position.push(x + middle, y, side * across);
+        normal.push(nx, ny, 0);
+        uv.push(way * (run + middle) / period, (side + 0.5) * rows);
+      }
+      if (i) index.push(first - 2, first - 1, first, first, first - 1, first + 1);
+    });
+  };
+  if (design === 'rollers') {
+    const count = Math.max(1, Math.min(ROLLERS, Math.floor(along / ROLLER_PITCH)));
+    const r = ROLLER_RADIUS;
+    // How far down its side a roller is seen: nearly half round in a frame, its back on a plain block.
+    const open = Math.acos(Math.max(0, (r - proud) / r));
+    for (let i = 0; i < count; i++) {
+      const centre = ((i + 0.5) / count - 0.5) * along;
+      strip(Array.from({ length: ARC + 1 }, (_, k) => {
+        const angle = (k / ARC * 2 - 1) * open;
+        const [s, c] = [Math.sin(angle), Math.cos(angle)];
+        return [centre + r * s, r * (c - 1), s, c, r * angle + i * 0.083] as const;
+      }));
+    }
+  } else {
+    const r = Math.min(drum, along / 4);
+    const flat = along / 2 - r;
+    const round = (end: 1 | -1) => Array.from({ length: r > 0 ? WRAP : 0 }, (_, k) => {
+      const angle = (k + 1) / WRAP * Math.PI;
+      const [s, c] = [Math.sin(angle), Math.cos(angle)];
+      return [end * (flat + r * s), r * (c - 1), end * s, c, end * (flat + r * angle)] as const;
+    });
+    strip([...round(-1).reverse(), [-flat, 0, 0, 1, -flat], [flat, 0, 0, 1, flat], ...round(1)]);
   }
-  return quad;
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute('position', new T.Float32BufferAttribute(position, 3));
+  geometry.setAttribute('normal', new T.Float32BufferAttribute(normal, 3));
+  geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+  geometry.setIndex(index);
+  return geometry;
 }
 
 export class BeltVisual {
   readonly mesh: T.Mesh;
   private readonly map: T.Texture;
   private readonly material: T.MeshStandardMaterial;
+  private readonly period: number;
+  /** The marks point where the belt carries at the speed the author set. */
+  private readonly way: 1 | -1;
   private shown = Number.NaN;
 
-  /** Height of the quad over the middle of the entity: its top, or over the nosing line of a slope. */
+  /** Height of the surface over the middle of the entity: its top, or over the nosing line of a slope. */
   private readonly lift: number;
 
-  /** `slope`: a belt up a flight of stairs or a ramp (ES-5), laid along its rise. */
-  constructor(axis: 'x' | 'z', private readonly size: readonly [number, number, number], slope?: '+x' | '-x' | '+z' | '-z') {
-    this.map = chevrons().clone();
+  /** A `slope` (a belt up a flight of stairs or a ramp, ES-5) is laid along its rise. */
+  constructor({ mechanism, size, slope, model, shape }: Pick<Entity, 'size' | 'slope' | 'model' | 'shape'> & { readonly mechanism: Conveyor }) {
+    const { axis, look, tint, speed } = mechanism;
+    const design = look ?? 'chevron';
+    this.way = speed < 0 ? -1 : 1;
+    this.period = BELT_PERIOD[design];
+    this.map = picture(design, tint).clone();
     this.map.needsUpdate = true;
     const run = axis === 'x' ? size[0] : size[2];
     const tilted = slope !== undefined && slope[1] === axis;
     const along = tilted ? Math.hypot(run, size[1]) : run;
     const across = axis === 'x' ? size[2] : size[0];
-    this.map.repeat.set(along / PERIOD, Math.max(1, Math.round(across / 0.3)));
-    this.material = new T.MeshStandardMaterial({ map: this.map, roughness: 0.92, metalness: 0 });
-    this.mesh = new T.Mesh(surface(), this.material);
-    this.mesh.scale.set(along, 1, across * 0.8);
+    const bed = model === 'conveyor' ? conveyorBed(size[1], mechanism.legs, tilted) : undefined;
+    const lit = design === 'arrows';
+    this.material = new T.MeshStandardMaterial({
+      map: this.map, metalness: 0, roughness: design === 'slats' || design === 'rollers' ? 0.45 : design === 'links' ? 0.6 : 0.92,
+      ...(lit ? { emissive: 0xffffff, emissiveMap: this.map, emissiveIntensity: 0.8 } : {}),
+    });
+    const inner = across - 2 * (model === 'conveyor' ? CONVEYOR_RAIL(across) : Math.min(0.05, 0.1 * across));
+    const [low, high] = conveyorTrim(mechanism.sidesOpen, across);
+    const stretch = along / run;
+    this.mesh = new T.Mesh(beltGeometry(design, along, inner, this.way, bed ? bed / 2 : 0, bed ? ROLLER_RADIUS * 0.95 : 0.012, [low * stretch, high * stretch]), this.material);
     // Local +x on world +z for a belt that runs along z.
     if (axis === 'z') this.mesh.rotation.y = -Math.PI / 2;
     // Raised towards the way it rises (turned about the belt's width before its own turn).
     if (tilted) this.mesh.rotation.z = Math.atan2(size[1], run) * (slope[0] === '+' ? 1 : -1);
-    this.lift = tilted ? 0.035 : size[1] / 2 + 0.004;
+    const proud = design === 'rollers' && !bed ? 0.012 : 0.004;
+    // Over the steps of a flight it passes their nosing; on a ramp it lies on it.
+    this.lift = tilted ? (shape === 'stairs' || !bed ? 0.035 : proud) : size[1] / 2 + proud;
     this.mesh.receiveShadow = true;
     this.mesh.name = 'belt';
   }
@@ -83,13 +144,14 @@ export class BeltVisual {
     this.mesh.position.set(position.x, position.y + this.lift, position.z);
     if (travel === this.shown) return false;
     this.shown = travel;
-    // The pattern moves with the belt: a mark at texture u sits at x = (u − offset) × PERIOD.
-    this.map.offset.x = -((travel / PERIOD) % 1);
+    // The picture moves with the belt: a mark at texture u sits at x = way × (u − offset) × period.
+    this.map.offset.x = -((this.way * travel / this.period) % 1);
     return true;
   }
 
   dispose() {
     this.mesh.removeFromParent();
+    this.mesh.geometry.dispose();
     this.map.dispose();
     this.material.dispose();
   }

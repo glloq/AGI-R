@@ -1900,7 +1900,7 @@ export class View {
     const source = glb ?? packed;
     if (!source && (isStatic(entity) || this.fixedPosters.has(entity.id)) && !this.editable && !this.animated.has(entity.id)) {
       if (entity.mechanism?.type === 'conveyor') {
-        const belt = new BeltVisual(entity.mechanism.axis, entity.size, entity.slope);
+        const belt = new BeltVisual({ ...entity, mechanism: entity.mechanism });
         this.scene.add(belt.mesh);
         this.staticBelts.push({ entity, belt });
       }
@@ -1993,7 +1993,7 @@ export class View {
     }
     let belt: BeltVisual | undefined;
     if (entity.mechanism?.type === 'conveyor') {
-      belt = new BeltVisual(entity.mechanism.axis, entity.size, entity.slope);
+      belt = new BeltVisual({ ...entity, mechanism: entity.mechanism });
       this.scene.add(belt.mesh);
     }
     let cone: ViewCone | undefined;

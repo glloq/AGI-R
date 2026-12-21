@@ -1058,7 +1058,7 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
     if (!climb) return;
     const axis = sides[index]!.axis;
     const slick = !climb.stairs && (duct.slick?.includes(index) ?? false);
-    const belt = duct.belt ? climbConveyor(sides, index, sideBelt(duct, index)) : undefined;
+    const belt = duct.belt ? climbConveyor(sides, index, sideBelt(duct, index), duct.beltLook) : undefined;
     // A continuous slope without a belt (CONDUITS-13, greg 2026-12-21 « juste un conduit avec de
     // l'angle »): its plate is the duct's own floor, slanted, not the kit's striped ramp.
     const plate = climb.incline && !belt ? { surface: { ...finish(look.floor), faces: { bottom: finish(look.roof) } }, shear: { axis, rise: round(climb.up * (climb.high - climb.low)) } } : {};
@@ -1217,7 +1217,7 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
   // Its belt (lot TAPIS-37): on its floor, up its climbs, round its banked corners.
   if (duct.belt) {
     entities.push(...ductBeltEntities({
-      id: duct.id, speed: duct.belt, sideSpeeds: duct.beltSides, sides, half: HALF,
+      id: duct.id, speed: duct.belt, sideSpeeds: duct.beltSides, look: duct.beltLook, sides, half: HALF,
       climb: index => sideClimb(duct, index), level: (index, along) => levelAlong(duct, index, along),
       plate: level => (level <= EPS ? PLATE : 0),
       cuts: [...bottoms.map(item => item.place.inside), ...parentInside, ...exits.map(exit => exit.rect)],

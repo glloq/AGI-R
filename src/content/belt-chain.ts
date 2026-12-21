@@ -4,6 +4,7 @@
  * line. Each piece is a plain conveyor (the engine carries R-01 along each); at a corner the new
  * piece covers the end of the previous one, so R-01 is carried round it.
  */
+import { withBeltStyle, type BeltStyle } from './conveyor-look';
 import type { Entity, Room } from './room';
 import { RAMP_SIDES, type RampSide } from './platform-ramps';
 
@@ -133,6 +134,12 @@ function slopedPiece(room: Pick<Room, 'entities'>, belt: Entity, length: number,
   return {
     ...belt, id: freeId(room, 'tapis'), position, size, parent: belt.id, solid: false, shape: 'ramp', slope: `${towards}${axis === 0 ? 'x' : 'z'}`,
   } as Entity;
+}
+
+/** The whole line in another design (lot TAPIS-2). */
+export function withLineStyle(room: Room, belt: Entity, change: BeltStyle): Room {
+  const ids = new Set(beltLine(room, belt).map(item => item.id));
+  return { ...room, entities: room.entities.map(entity => (ids.has(entity.id) ? { ...entity, mechanism: withBeltStyle(entity.mechanism as Conveyor, change) } as Entity : entity)) };
 }
 
 /** The whole line at a new speed (its direction kept), or running the other way (`reverse`). */
