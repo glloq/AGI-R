@@ -90,3 +90,52 @@ test('ARC-00 : gagner dans la fiche et en essai ne conserve ni grille ni record'
   await sheet.locator('[data-mini-trial]').click();
   await expect(page.locator('canvas[data-grid-game="lights"]')).toHaveAttribute('data-grid-moves', '0');
 });
+
+test('ARC-00 : Jouer ici conserve le dernier réglage et reste annulable pendant le chargement', async ({ page }) => {
+  test.setTimeout(180_000);
+  await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
+  const left = page.locator('[data-panel="left"]');
+  await left.locator(hooks.leftTab.outils).click();
+  await openTool(left, 'Mini-jeux');
+  const side = left.locator('[data-equipment-side]');
+  // The initial preview and the playable board share the same dynamic import.
+  const paddle = /\/paddle-[^/]+\.js$/;
+  let release!: () => void;
+  const blocked = new Promise<void>(resolve => { release = resolve; });
+  await page.route(paddle, async route => { await blocked; await route.continue(); });
+  const requested = page.waitForRequest(paddle);
+  await side.locator('[data-equipment-model="prefab:arcade-cabinet"]').click();
+  await side.locator('[data-equipment-item]').filter({ hasText: 'Raquettes moyen' }).click();
+  const sheet = page.locator('[data-grid-settings="paddle"]');
+  const play = sheet.locator('[data-mini-play]');
+  const size = sheet.locator('select[data-grid-size]');
+  try {
+    await requested;
+    await play.click();
+    await expect(play).toHaveText('■ Arrêter');
+    await play.click();
+    await expect(play).toHaveAttribute('aria-pressed', 'false');
+    await play.click();
+    await page.keyboard.press('Escape');
+    await expect(play).toHaveText('▶ Jouer ici');
+    await play.click();
+    await size.focus();
+    await size.selectOption('2');
+    await size.selectOption('7');
+    await expect(play).toHaveAttribute('aria-pressed', 'true');
+  } finally {
+    release();
+  }
+  const board = sheet.locator('[data-mini-stage] canvas[data-mini-game="paddle"]');
+  await expect(board).toHaveAttribute('data-mini-phase', 'ready');
+  await expect(board).toHaveAttribute('data-mini-status', 'Vous 0 · Machine 0 · En 5');
+  await expect(size).toBeFocused();
+  await board.click();
+  await expect(board).toHaveAttribute('data-mini-phase', 'play');
+  await sheet.locator('[data-mini-trial]').click();
+  const dialog = page.locator('dialog[data-mini-game-window="paddle"]');
+  await expect(dialog.locator('canvas')).toBeVisible();
+  // Simulate the inspector being rebuilt while its body-level dialog is still open.
+  await sheet.evaluate(section => section.remove());
+  await expect(dialog).toHaveCount(0);
+});

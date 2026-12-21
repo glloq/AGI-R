@@ -13,6 +13,7 @@ import { MINI_GAME_THEMES, themeOf } from './mini-game-themes';
 import { miniGameIcon } from '../content/mini-game-icons';
 import { MINI_GAME_RULES } from '../content/mini-game-rules';
 import type { Entity, Mechanism } from '../content/room';
+import type { MiniGameWindow } from './mini-game-modal';
 import type { MiniGame } from './mini-games/stage';
 import { el, field } from './dom';
 // Lab only: nothing in the game's first CSS.
@@ -151,10 +152,19 @@ export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism
   trial.dataset.miniTrial = '';
   trial.onclick = () => {
     stop();
-    const current = nextRequest();
+    const current = beginLoad();
     void import('./mini-game-modal').then(({ openMiniGameWindow }) => {
       if (!current()) return;
-      openMiniGameWindow({ id: `trial:${entity.id}`, label: entity.label, title: terminalOf()?.prompt ?? mechanism.prompt, settings: stored(), solved: false, trial: true, win: () => true, closed: () => trial.focus() });
+      trialWindow = openMiniGameWindow({
+        id: `trial:${entity.id}`, label: entity.label, title: terminalOf()?.prompt ?? mechanism.prompt,
+        settings: stored(), solved: false, trial: true, win: () => true,
+        closed: () => {
+          trialWindow = undefined;
+          removal.disconnect();
+          if (current()) { refresh(); trial.focus(); }
+        },
+      });
+      document.removeEventListener('keydown', cancelLoad);
     }).catch(() => failed(current));
   };
   const rule = el('p', { className: 'hint' }, `R-01 appuie sur E devant l’écran : le jeu s’ouvre dans sa fenêtre. ${rules.rule} ; réussi, l’écran donne son signal.`);
@@ -191,7 +201,10 @@ export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism
   const play = el('button', { type: 'button' }, '▶ Jouer ici');
   play.dataset.miniPlay = '';
   play.title = 'Jouer au jeu dans la fiche, avec ses réglages (gagner ne change rien)';
+  // A settings change can arrive before either import resolves.
+  let wantsPlay = false;
   let playing: MiniGame | undefined;
+  let trialWindow: MiniGameWindow | undefined;
   let round = 0;
   function nextRequest() {
     const ticket = ++round;
@@ -203,34 +216,54 @@ export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism
     start.textContent = 'Chargement impossible. Cliquez sur Jouer ici pour réessayer.';
   }
   const removal = new MutationObserver(() => { if (!section.isConnected) stop(); });
-  function stop() {
+  function cancelLoad(event: KeyboardEvent) {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopPropagation();
+    showPreview();
+  }
+  function beginLoad() {
+    removal.observe(document.body, { childList: true, subtree: true });
+    document.addEventListener('keydown', cancelLoad);
+    return nextRequest();
+  }
+  function disposeGame() {
     removal.disconnect();
+    document.removeEventListener('keydown', cancelLoad);
     round++;
+    // A trial belongs to this sheet, even though its dialog lives in document.body.
+    trialWindow?.close();
     playing?.dispose();
     playing = undefined;
     if (!stage.contains(preview)) stage.replaceChildren(preview);
-    play.textContent = '▶ Jouer ici';
-    play.setAttribute('aria-pressed', 'false');
     stage.dataset.miniPlaying = 'false';
   }
+  function stop() {
+    disposeGame();
+    wantsPlay = false;
+    play.textContent = '▶ Jouer ici';
+    play.setAttribute('aria-pressed', 'false');
+  }
   async function playHere(focus: boolean) {
-    stop();
-    const current = nextRequest();
+    disposeGame();
+    wantsPlay = true;
+    play.textContent = '■ Arrêter';
+    play.setAttribute('aria-pressed', 'true');
+    start.textContent = 'Chargement…';
+    const current = beginLoad();
     const settings = stored();
     const mounted = await import('./mini-game-modal').then(({ playMiniGameHere }) =>
       playMiniGameHere(settings, `sheet:${entity.id}`, text => { if (current()) start.textContent = text; }, current)
     ).catch(() => failed(current));
     if (!mounted) return;
     if (!current()) { mounted.dispose(); return; }
-    removal.observe(document.body, { childList: true, subtree: true });
+    document.removeEventListener('keydown', cancelLoad);
     playing = mounted;
     stage.replaceChildren(mounted.element);
-    play.textContent = '■ Arrêter';
-    play.setAttribute('aria-pressed', 'true');
     stage.dataset.miniPlaying = 'true';
     if (focus) mounted.focus();
   }
-  play.onclick = () => { if (playing) { stop(); refresh(); } else void playHere(true); };
+  play.onclick = () => { if (wantsPlay) showPreview(); else void playHere(true); };
 
   /** JEUX-1: everything that shows the settings follows them, in place. */
   function refresh() {
@@ -240,9 +273,16 @@ export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism
     for (const swatch of themes.querySelectorAll<HTMLElement>('[data-mini-theme]')) swatch.setAttribute('aria-pressed', String(swatch.dataset.miniTheme === theme?.id));
     choicesSummary.textContent = choicesWords();
     section.dataset.gridSize = String(now.size);
-    if (playing) { void playHere(false); return; }
+    if (wantsPlay) void playHere(false);
+    else showPreview();
+  }
+
+  function showPreview() {
+    stop();
+    start.textContent = '';
     const current = nextRequest();
-    void import('./mini-game-modal').then(({ previewMiniGame }) => previewMiniGame(preview, now, current)).then(line => {
+    const settings = stored();
+    void import('./mini-game-modal').then(({ previewMiniGame }) => previewMiniGame(preview, settings, current)).then(line => {
       if (current()) start.textContent = line ? `Au départ : ${line}` : '';
     }).catch(() => failed(current));
   }
