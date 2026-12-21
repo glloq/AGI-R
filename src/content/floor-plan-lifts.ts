@@ -70,18 +70,22 @@ export function withStoreyLifts(plan: FloorPlan, entities: Entity[]): Entity[] {
       ? wallButton(plan, lift, storey, index, boxed[index]![0]!) : landingButton(plan, lift, rect, storey, index)) : [];
     const lamps = boxed ? floors.map((storey, index) => boxed[index]!.map((door, nth) => landingLamp(plan, lift, storey, door, nth))) : [];
     // The slabs of every storey it goes through (ESC-1), not only the last.
-    all = cutSlabs(all, rect, round(top + 0.02), round(storeyElevation(plan, from + 1) - 1.2));
+    // Lot ASC-2 (greg: « il reste encore le sol et ça se voit quand on passe à travers »): a cabin's
+    // shaft is open from wall to wall on its way, not only over the platform.
+    const shaft = boxed && shaftOf(plan, lift, from);
+    all = cutSlabs(all, shaft ? roomRects(shaft)[0]! : rect, round(top + 0.02), round(storeyElevation(plan, from + 1) - 1.2));
+    const box = boxed ? cabin(plan, lift, rect, bottom, floors, boxed.flat()) : undefined;
     all.push({
       id: `plan-lift-${lift.id}`, label: `Ascenseur · ${lift.id}`, structure: 'floor', solid: true, ...LOOK,
       position: [lift.x, round(bottom + LIFT_DECK / 2), lift.z], size: [lift.width, LIFT_DECK, lift.depth],
       mechanism: { type: 'elevator', mode: lift.mode ?? 'cycle', travel: round(top - bottom), speed: 0.5, dwell: lift.dwell ?? 3, ...liftStops(plan, lift, rect, bottom),
         ...(calls.length ? { calls: calls.map(call => call?.id ?? '') } : {}),
-        ...(boxed ? { landings: boxed.map((list, index) => [...list.map(door => `plan-door-${door.id}`), ...lamps[index]!.map(lamp => lamp.id)]) } : {}) },
+        ...(boxed ? { landings: boxed.map((list, index) => [...list.map(door => `plan-door-${door.id}`), ...lamps[index]!.map(lamp => lamp.id), ...box!.doors]) } : {}) },
     } as Entity);
     for (const call of calls) if (call) all.push(...call.parts);
     if (boxed) {
       all.push(...lamps.flat());
-      all.push(...cabin(plan, lift, rect, bottom, floors, boxed.flat()));
+      all.push(...box!.entities);
     }
   }
   return all;
@@ -203,7 +207,7 @@ function wallButton(plan: FloorPlan, lift: PlanLift, storey: number, index: numb
  * The cabin (lot ASC-1): walls on the sides without a landing door and a roof, riding the platform
  * (`parent`, content/lift-cabin.ts). As high as the lowest room it serves allows.
  */
-function cabin(plan: FloorPlan, lift: PlanLift, rect: Rect, bottom: number, floors: readonly number[], doors: readonly Landing[]): Entity[] {
+function cabin(plan: FloorPlan, lift: PlanLift, rect: Rect, bottom: number, floors: readonly number[], doors: readonly Landing[]): { entities: Entity[]; doors: string[] } {
   const open = new Set<string>();
   for (const door of doors) {
     const shaft = roomRects(shaftOf(plan, lift, door.storey ?? 0)!)[0]!;
@@ -227,10 +231,19 @@ function cabin(plan: FloorPlan, lift: PlanLift, rect: Rect, bottom: number, floo
     id: `${parent}-cabine-${index}`, label: `Paroi de la cabine · ${lift.id}`, structure: 'pillar', solid: true, parent, ...look,
     position: side.position.map(round), size: side.size.map(round),
   }) as Entity);
-  return [...walls, {
+  // Lot ASC-2 (greg: « une boîte fermée propre qui ne montre pas les déplacements »): the open sides
+  // shut by the cabin's own door while it travels. It sinks under the cabin's floor to open (out of
+  // sight there, and no room needed beside the doorway), as the landing doors open.
+  const leaves = sides.filter(side => open.has(String(side.n))).map((side, index) => ({
+    id: `${parent}-porte-${index}`, label: `Porte de la cabine · ${lift.id}`, structure: 'pillar', solid: true, parent, ...look,
+    position: side.position.map(round), size: side.size.map(round),
+    mechanism: { type: 'door', travel: [0, -round(height + 0.02), 0], seconds: 0.8 },
+  }) as Entity);
+  const roof = {
     id: `${parent}-toit`, label: `Toit de la cabine · ${lift.id}`, structure: 'pillar', solid: false, parent, ...look,
     position: [lift.x, round(floor + height + wall / 2), lift.z], size: [round(rect.width - 2 * inset), wall, round(rect.depth - 2 * inset)],
-  } as Entity];
+  } as Entity;
+  return { entities: [...walls, ...leaves, roof], doors: leaves.map(leaf => leaf.id) };
 }
 
 /** Its stops as heights over its bottom, and the floors of its panel out of reach. */

@@ -49,14 +49,32 @@ présent ou non, comme en réel ».
 Une gaine contre le mur sud de l'accueil (x 4,2 à 5,44), de l'accueil à l'étage de ZIA. Le panneau
 de l'accueil le signale. Le panneau de l'étage de ZIA est passé à gauche (x 2,9) pour laisser la porte.
 
+## Retours de greg du 21 décembre (lot ASC-2)
+
+Demande (2026-12-21 10 h 33 UTC) : « une cinématique avec la caméra derrière la tête du robot le
+temps que ça monte/descende, et idéalement le robot orienté vers la porte ; une porte devant la
+porte pour une boîte fermée propre qui ne montre pas les déplacements ; attention au sol/plafond des
+pièces ascenseur, il reste le sol et ça se voit quand on passe à travers ».
+
+- **Porte de cabine** : le côté ouvert de la cabine a sa propre porte, portée par la plateforme.
+  Elle est ouverte quand la cabine attend à un étage et fermée pendant le trajet ; elle s'efface
+  sous le plancher de la cabine (rien à côté de la baie, invisible depuis le palier). La cabine
+  part une fois ses portes et celles du palier fermées.
+- **Gaine dégagée** : les sols et plafonds sont retirés sur toute la gaine, d'un mur à l'autre, du
+  plancher du bas au plancher du haut (avant : seulement au-dessus de la plateforme, un anneau
+  restait et la cabine le traversait).
+- **Cinématique du trajet** : pendant que la cabine roule, la caméra se place juste derrière la tête
+  de R-01 (`session.ts`, `World.liftRide`) et R-01 pivote seul vers la porte par laquelle il va
+  sortir (2,5 rad/s). À l'arrivée, la vue habituelle reprend.
+
 ## Limites
 
-- Pas de porte de cabine (les portes palières suffisent : entre deux étages, la gaine est fermée).
 - Deux portes au plus par palier. Le bouton est toujours du même côté de la porte (+x ou +z).
 - Coût : +41 objets dans Complexe (gaine sur 2 étages, portes, cabine, appels, voyants).
 
 ## Tests
 
-- `tests/lift-cabin.test.ts` : portes, cabine, bouton et voyant posés ; palier ouvert là où attend
-  la cabine, fermeture avant le départ, parois emportées.
+- `tests/lift-cabin.test.ts` : portes, cabine et sa porte, bouton et voyant posés, gaine sans
+  dalle ; palier ouvert là où attend la cabine, fermeture avant le départ, parois emportées, R-01
+  tourné vers la porte pendant le trajet.
 - Complexe : `tests/complexe.test.ts`, `tests/sound-source-tree.test.ts` (portes de l'étage entre deux pièces).
