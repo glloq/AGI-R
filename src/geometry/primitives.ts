@@ -1,6 +1,7 @@
 import { makeMesh, type EditableMesh } from './mesh';
 import { buildPlatform } from './platform';
 import { buildStairRail } from './stair-rail';
+import { buildShelving } from './shelving';
 
 /**
  * Parametric low-poly primitives (docs/53 § 7.1). Two generators cover almost every shape:
@@ -208,11 +209,11 @@ export interface PrimitiveParam {
 export type PrimitiveId =
   | 'box' | 'plane' | 'cylinder' | 'cone' | 'frustum' | 'prism' | 'pyramid' | 'sphere' | 'icosphere' | 'tube' | 'ring' | 'torus' | 'polygon'
   | 'profile-u' | 'profile-l' | 'profile-t' | 'profile-i' | 'profile-h' | 'square-tube' | 'ramp' | 'gear' | 'wheel' | 'knob' | 'pulley' | 'axle'
-  | 'platform' | 'stair-rail';
+  | 'platform' | 'stair-rail' | 'shelving';
 
 export interface PrimitiveSpec {
   readonly label: string;
-  readonly family: 'primitives' | 'profiles' | 'mechanical' | 'platforms';
+  readonly family: 'primitives' | 'profiles' | 'mechanical' | 'platforms' | 'furniture';
   readonly params: readonly PrimitiveParam[];
   /** Main axis of the generator, turned by the `axis` parameter. */
   readonly axis: Axis;
@@ -288,6 +289,11 @@ export const primitives: Record<PrimitiveId, PrimitiveSpec> = {
   'stair-rail': { label: 'Rampe d’escalier', family: 'profiles', axis: 'x',
     params: [size('l', 'Longueur', 3, 12), size('h', 'Montée', 1.5, 6), size('r', 'Hauteur de la main courante', 0.9, 1.2), count('kind', 'Rambarde, main courante (mur à +Z, à −Z)', 0, 0, 2)],
     build: p => buildStairRail(p) },
+  // Lot MEUBLES-1 (docs/134, greg 2026-12-21): every shelf and rack of a level, in « Outils › Déco ».
+  shelving: { label: 'Étagère réglable', family: 'furniture', axis: 'y',
+    params: [size('w', 'Largeur', 1.2, 3), size('h', 'Hauteur', 1.8, 3), size('d', 'Profondeur', 0.45, 1.2), count('n', 'Tablettes', 4, 2, 8),
+      count('back', 'Fond fermé', 0, 0, 1), count('sides', 'Côtés fermés', 0, 0, 1), count('style', 'Style (gris, lourd, bois, noir)', 0, 0, 3)],
+    build: p => buildShelving(p) },
 };
 
 /** Default parameters of a primitive. */

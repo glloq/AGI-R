@@ -177,21 +177,26 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
     name: 'Garniture',
     help: 'Meubles garnis d’objets du kit, rangés par pièce : glissez-en un dans la vue (ou cliquez pour le poser au centre), puis choisissez sa garniture dans l’inspecteur (nue, rangée, clairsemée, en désordre). Un meuble nu du Catalogue se garnit aussi.',
     types: [],
-    assets: Object.values(dressings).map(dressing => dressing.base),
+    assets: Object.values(dressings).map(dressing => dressing.base).filter(base => !base.startsWith('form:')),
     models: DRESSING_ROOMS.flatMap(([group, keys]) => keys.map(key => ({ value: `prefab:${key}`, label: dressings[key]!.baseLabel, group }))),
   },
   // Lot CO-5: what moves in a workshop, from the engine's conveyor and articulated parts.
   industry: {
     name: 'Industrie',
-    help: 'Convoyeurs qui portent caisses et robot, bras d’atelier (le bras jaune articulé : ses articulations s’animent dans Animer) : de quoi monter une ligne de production.',
+    help: 'Convoyeurs qui portent caisses et robot, bras d’atelier (le bras jaune articulé : ses articulations s’animent dans Animer), robots mobiles (« Déplacement » dans leur fiche les fait suivre des points) : de quoi monter une ligne de production.',
     types: ['conveyor', 'articulated'],
-    assets: ['robot-arm', 'agv'],
+    assets: ['robot-arm', 'agv', 'robot-vacuum', 'quadruped', 'drone'],
     models: [
       { value: 'conveyor', label: 'Convoyeur' },
       // Lot BRAS-JAUNE (greg 2026-12-21): the articulated arm of Complexe's animations, alone.
       { value: 'prefab:robot-arm', label: 'Bras jaune articulé' },
       { value: 'prefab:robot-arm-cell', label: 'Cellule de bras' },
       { value: 'kit:robot-arm', label: 'Bras (décor)' },
+      // Lot ROBOTS-1 (docs/133): robots that travel, « Déplacement » in their sheet.
+      { value: 'kit:agv', label: 'AGV' },
+      { value: 'kit:quadruped', label: 'Quadrupède' },
+      { value: 'kit:robot-vacuum', label: 'Aspirateur' },
+      { value: 'kit:drone', label: 'Drone' },
     ],
     next: 'do',
     unlinked: 'Tourne seul, sans commande',
@@ -348,6 +353,7 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
     || (family === 'ambience' && ambient(entity))
     || (entity.mechanism && types.includes(entity.mechanism.type) && !(family === 'speaker' && ambient(entity)) && !(family === 'display' && screen(entity)) && !(family === 'actuator' && (plumbing(entity) || game(entity))))
     || (entity.model !== undefined && assets?.includes(entity.model)) || (background !== undefined && screen(entity))
+    || (family === 'furnishing' && entity.form?.shape === 'shelving')
     || (family === 'platform' && (entity.form?.shape === 'platform' || (entity.mechanism?.type === 'zone' && ((entity.mechanism as { pit?: boolean }).pit === true || (entity.mechanism as { checkpoint?: boolean }).checkpoint === true))))
       // OUTILS-2: a stair or a ramp posed in the room (not those the plan builds).
       || (family === 'stairs' && entity.structure === undefined && (entity.shape === 'stairs' || entity.shape === 'ramp'))

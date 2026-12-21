@@ -508,7 +508,7 @@ const mechanisms = z.discriminatedUnion('type', [
      * the « présent » lamps that are on while the cabin waits there, off as soon as it is called away.
      * The lift leaves once they are shut. Optional, no migration.
      */
-    landings: z.optional(z.array(z.array(id).check(z.maxLength(4))).check(z.maxLength(18))),
+    landings: z.optional(z.array(z.array(id).check(z.maxLength(8))).check(z.maxLength(18))),
   }),
   /**
    * Light source. Its colour is the entity colour; without input link it follows `on`. By default
@@ -779,7 +779,7 @@ export const ROOM_LIMITS = { entities: 500, links: 150 } as const;
 /** v98, then one per real conversion of `schema-version.ts`, numbered when its branch merges (docs/80 MD-4). */
 export const ROOM_SCHEMA_VERSION = SCHEMA_BASE_VERSION + MIGRATION_ORDER.length;
 /** Points of a moving platform's route after its own place (v93, lot P-2). */
-export const ROUTE_POINTS = 6;
+export const ROUTE_POINTS = 12;
 /** Colours an author may fix as the level's palette (v52, docs/53 § 7.5 bis). */
 export const MAX_LEVEL_PALETTE = 16;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
@@ -1997,7 +1997,7 @@ export const roomDocumentSchema = z.strictObject({
         context.addIssue({ code: 'custom', path: [...where, 'closed'], message: 'Seul un trajet « va-et-vient seul » peut faire une boucle.' });
       }
       if (routeLength(route) < 0.05) context.addIssue({ code: 'custom', path: [...where, 'points'], message: 'Trajet trop court : 5 cm au moins.' });
-      if (routeClip(room.entities[index]!.id, route).duration > ANIMATION_LIMITS.duration) {
+      if (routeClip(room.entities[index]!.id, route, room.entities[index]).duration > ANIMATION_LIMITS.duration) {
         context.addIssue({ code: 'custom', path: where, message: 'Trajet trop long pour sa vitesse.' });
       }
       const animated = room.animations?.clips.some(clip => clip.tracks.some(track => (track.type === 'keys' || track.type === 'behaviour') && track.property === 'motion.offset' && track.targets.includes(room.entities[index]!.id)));

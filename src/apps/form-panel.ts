@@ -1,14 +1,14 @@
-import './form-sheets.css';
 import type { Entity, Room } from '../content/room';
 import { formAxis, formLabel, formParams, formSize, withFormChange, withNaturalSize } from '../content/forms';
 import { localSize } from '../content/room-edit';
 import { el } from './dom';
-import { platformSection, springSection } from './platform-panel';
+import { platformSection, robotSection, springSection } from './platform-panel';
 import { beltSection, pitSection, rampSection, type RoomEdit } from './ramp-panel';
 import { isFloorBelt } from '../content/belt-chain';
 import { isIndustrialConveyor } from '../content/conveyor-size';
 import { conveyorSection, lineSection } from './conveyor-panel';
 import { lineOfPiece } from '../content/conveyor-line';
+import { garnishOf, regarnish } from '../content/dressed-prefabs';
 
 type Update = (id: string, change: (entity: Entity) => Entity, live?: boolean) => void;
 
@@ -32,6 +32,9 @@ export function formSection(entity: Entity, update: Update, room?: Room, edit?: 
   if (!form && isFloorBelt(entity)) return beltSection(entity, update, room, edit);
   // An industrial conveyor (lot TAPIS-1): ready sizes, length, width, height in metres.
   if (!form && isIndustrialConveyor(entity)) return conveyorSection(entity, update);
+  // A mobile robot of the kit (lot ROBOTS-1): how it travels.
+  const robot = form ? undefined : robotSection(entity, update, room, animate);
+  if (robot) return robot;
   // A springboard of the catalogue (lot P-4): a plain block, its sheet « Tremplin » alone.
   if (!form) return entity.spring ? springSection(entity, update) : undefined;
   // A platform (lot P-0): its own sheet, in pictures.
@@ -43,6 +46,10 @@ export function formSection(entity: Entity, update: Update, room?: Room, edit?: 
     section.append(el('p', { className: 'hint' }, 'Forme inconnue de cette version du Studio : la boîte grise la remplace.'));
     return section;
   }
+  // Lot MEUBLES-1 (docs/134): a parametric furniture's garnish follows its size and boards, in the
+  // same undo step, when a value is let go (the slider previews the furniture alone).
+  const garnish = room && edit && form.shape === 'shelving' ? garnishOf(room, entity) : undefined;
+  const follow = garnish && garnish.garnish !== 'none' && garnish.garnish !== 'custom' ? garnish : undefined;
   for (const param of params) {
     const value = form.params[param.key] ?? param.value;
     const counted = param.step === 1;
@@ -56,9 +63,15 @@ export function formSection(entity: Entity, update: Update, room?: Room, edit?: 
     const change = (next: number, live: boolean) => {
       if (!Number.isFinite(next)) return;
       output.textContent = counted ? String(Math.round(next)) : cm(next);
+      if (!live && follow && edit) {
+        edit(current => regarnish({ ...current, entities: current.entities.map(item => (item.id === entity.id ? withFormChange(item, { param: [param.key, next] }) : item)) },
+          entity.id, follow.garnish as Exclude<typeof follow.garnish, 'custom'>, follow.arrangement), entity.id);
+        return;
+      }
       update(entity.id, item => withFormChange(item, { param: [param.key, next] }), live);
     };
     range.oninput = () => { number.value = range.value; change(range.valueAsNumber, true); };
+    if (follow) range.onchange = () => change(range.valueAsNumber, false);
     number.onchange = () => { range.value = number.value; change(number.valueAsNumber, false); };
     section.append(el('label', { className: 'settings-slider form-param' }, param.label, range, output, number));
   }

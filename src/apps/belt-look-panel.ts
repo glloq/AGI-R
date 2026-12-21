@@ -1,3 +1,4 @@
+import './belt-look.css';
 import { BELT_TINTS, type BeltDesign, type BeltStyle } from '../content/conveyor-look';
 import { BELT_LOOKS } from '../content/conveyor-look-names';
 import { BELT_PIXELS, beltPixels } from '../rendering/animation/belt-patterns';
