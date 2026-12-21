@@ -85,7 +85,7 @@ const SHIN_TILT = -0.22;
 const JUMP_DROP = 0.08;
 const JUMP_LEAN = 0.18;
 /** RIG-11b (greg 2026-12-21 5 h 53): standing, how far the hull drops (m) and bows (rad) to pick up. */
-const PICK = { drop: 0.2, bow: 0.6 };
+const PICK = { drop: 0.2, bow: 0.6, lean: 1 };
 /**
  * The tall tank's legs (lot ROBOT, greg 2026-12-16): the thighs a little relaxed (rad, the knees
  * lower) and the shins a little longer (m); the hull rises by what that takes, the neck's piston
@@ -172,21 +172,21 @@ export type ArmJoint = keyof typeof ARM_JOINTS;
 export type ArmPose = Partial<Record<ArmJoint, number>>;
 /**
  * Limits of each mode (greg 2026-12-20). Compact: folded, the plate only turns the arm down (120°).
- * Tall and humanoid (RIG-10, greg 19 h 54): the arm turned half a turn on its plate and on its
- * shoulder hinge (180°, 180°), so the elbow sits on top and opens from above; in the tall tank the
- * plate swings the arm from along the hull (180°) up, forwards (0°) and down in front (−120°, RIG-11:
- * to reach the floor ahead), standing it goes all round.
+ * Tall tank (RIG-11b, greg 2026-12-21 6 h 42): the arms keep the compact's folded pose at rest and
+ * take things with the compact's gesture (the plate swings the arm forward and down, −150° at
+ * most). Humanoid (RIG-10, greg 19 h 54): the arm turned half a turn on its plate and on its
+ * shoulder hinge (180°, 180°), so the elbow sits on top and opens from above; it goes all round.
  */
 const MODE_ARMS: Record<RobotModeId, Partial<Record<ArmJoint, readonly [number, number]>>> = {
   compact: { plate: [-120, 0], shoulder: [0, 0] },
-  tall: { plate: [-150, 180], shoulder: [0, 180] },
+  tall: { plate: [-150, 0], shoulder: [0, 0] },
   humanoid: {},
 };
-/** The arms at rest in each mode: folded along the hull; standing, hanging, elbows bent in front. */
+/** The arms at rest in each mode: folded along the hull (tanks); standing, hanging, elbows bent in front. */
 const ARM_REST: Record<RobotModeId, ArmPose> = {
   compact: { plate: 0, shoulder: 0, reach: 0, elbow: 0, ram: 0, wrist: 0 },
-  tall: { plate: 180, shoulder: 180, reach: 0, elbow: 0, ram: 0, wrist: 0 },
-  humanoid: { plate: 180, shoulder: 180, reach: 0, elbow: 50, ram: 0, wrist: 0 },
+  tall: { plate: 0, shoulder: 0, reach: 0, elbow: 0, ram: 0, wrist: 0 },
+  humanoid: { plate: -180, shoulder: 180, reach: 0, elbow: 50, ram: 0, wrist: 0 },
 };
 /**
  * The way between the two (RIG-10): the arm opens sideways on its shoulder hinge (90°), the plate
@@ -199,19 +199,6 @@ const ARM_PATH_SECONDS = 1.6;
  * RIG-11b (greg 2026-12-21 5 h 53): standing, the arm stretches both rams all the way to go down to
  * a small thing on the floor (the knees bend too, crouch()).
  */
-/**
- * RIG-11b: the tall tank's arm taking a thing, its hinge folded back as in the compact (0°): the
- * plate swings it forward and down, the elbow on top. `turn`: the way from its own rest (plate and
- * hinge at 180°) without sweeping the hull: up and forward, out sideways, over.
- */
-const TALL_GRIP = {
-  plate: [-150, 0] as const,
-  turn: [
-    { plate: 60, shoulder: 180, reach: 0, elbow: 0, ram: 0, wrist: 0 },
-    { plate: -30, shoulder: 90 },
-    { plate: -120, shoulder: 0 },
-  ] as ArmPose[],
-};
 const GRIP_FIXED: Record<RobotModeId, ArmPose> = { compact: {}, tall: {}, humanoid: { reach: 0.06, ram: 0.06 } };
 const AXES = { x: new Vector3(1, 0, 0), y: new Vector3(0, 1, 0), z: new Vector3(0, 0, 1) } as const;
 
@@ -987,7 +974,7 @@ export class BetaRobot implements RobotRig {
       const at = (key: (typeof LEG_KEYS)[number]) => (deep[key] - this.pose[key]) * k;
       this.chassis.position.y += at('lift');
       this.chassis.position.z += at('ahead');
-      this.chassis.rotation.x += at('tilt');
+      this.chassis.rotation.x += at('tilt') - (bend > charge ? PICK.lean * bend * this.pose.stand : 0);
       this.fitLegs(this.pose.lean + at('lean'), this.pose.shin + at('shin'));
       return;
     }
@@ -1229,13 +1216,11 @@ export class BetaRobot implements RobotRig {
       return;
     }
     const plans = sides.map(side => {
-      const { limits, fixed, turn } = this.gripArm(side);
+      const { limits, fixed } = this.gripArm(side);
       const at = (point: Vector3) => [shoulder(side).x, point.y, point.z] as const;
       const reach = reachPose(pose => this.handFor(side, pose), at(target), limits, { ...fixed, ...GRIP_FIXED[this.current] }).pose;
       const after = event.kind === 'take' ? reachPose(pose => this.handFor(side, pose), at(this.carryPoint()), limits, fixed).pose : { ...ARM_REST[this.current] };
-      // The tall tank turns its arm over on the way out (take) and back home (put).
-      const way = event.kind === 'take' ? turn : [...turn].reverse();
-      return { side, ...gripKeys(event.kind, { ...arms.pose[side] }, reach, after, open, way) };
+      return { side, ...gripKeys(event.kind, { ...arms.pose[side] }, reach, after, open) };
     });
     this.gesture = { keys: plans[0]!.keys, start: performance.now(), handover: plans[0]!.handover, sides, kind: event.kind, at: world };
     this.plans = new Map(plans.map(plan => [plan.side, plan.keys]));
@@ -1244,20 +1229,15 @@ export class BetaRobot implements RobotRig {
   private plans = new Map<'L' | 'R', GripKey[]>();
 
   /**
-   * How an arm takes things in this mode: its joints' range, the joints kept, and its way out.
-   * Tall tank (RIG-11b, greg 2026-12-21 5 h 53): the compact's gesture, so the arm turns over on
-   * its shoulder hinge (180° → 0°, out sideways) and its elbow, the other way up, bends down onto
-   * the thing. Standing: the arm as it is, elbow in front.
+   * How an arm takes things in this mode: its joints' range and the joints kept. Tall tank: the
+   * compact's gesture from the compact's folded pose (RIG-11b). Standing: the arm as it is, elbow in
+   * front, the plate turning the hanging arm forward the short way (never round over the head).
    */
   private gripArm(side: 'L' | 'R') {
     const limits = { ...this.armLimits(side) };
-    const tall = this.current === 'tall';
-    if (tall) Object.assign(limits, { plate: TALL_GRIP.plate, shoulder: [0, 0] as const });
-    // Standing, the plate turns the hanging arm forward the short way (never round over the head).
-    if (this.current === 'humanoid') limits.plate = [60, ARM_JOINTS.plate.max];
-    const fixed: ArmPose = { shoulder: tall ? 0 : this.arms!.pose[side].shoulder, wrist: 0 };
-    const turned = this.arms!.pose[side].shoulder > ARM_OPEN;
-    return { limits, fixed, turn: tall && turned ? TALL_GRIP.turn : [] };
+    if (this.current === 'humanoid') limits.plate = [ARM_JOINTS.plate.min, -60];
+    const fixed: ArmPose = { shoulder: this.arms!.pose[side].shoulder, wrist: 0 };
+    return { limits, fixed };
   }
   /** How far the knees bend for the gesture (0 up, 1 the jump's deepest crouch), standing only. */
   private gripBend = 0;
@@ -1276,7 +1256,7 @@ export class BetaRobot implements RobotRig {
     const k = (1 - this.gripBend) * this.pose.stand;
     position.y += (deep.lift - this.pose.lift) * k;
     position.z += (deep.ahead - this.pose.ahead) * k;
-    rotation.x += (deep.tilt - this.pose.tilt) * k;
+    rotation.x += (deep.tilt - this.pose.tilt - PICK.lean) * k;
     frame.copy(this.hullFrame());
     position.y = saved.y;
     position.z = saved.z;
@@ -1303,12 +1283,12 @@ export class BetaRobot implements RobotRig {
         // Folded up: the hands let go, the thing rides where the game puts it.
         if (this.current === 'compact') for (const side of carrying.sides) this.armPose(side, { fingerA1: 0, fingerB1: 0, fingerA2: 0, fingerB2: 0 });
         else if (carrying.sides.length) {
-          // Out again: the arms come to hold it (the tall tank's turning over first).
+          // Out again: the arms come to hold it.
           const point = this.carryPoint();
           const plans = carrying.sides.map(side => {
-            const { limits, fixed, turn } = this.gripArm(side);
+            const { limits, fixed } = this.gripArm(side);
             const hold = reachPose(pose => this.handFor(side, pose), [this.shoulderX(side), point.y, point.z], limits, fixed).pose;
-            const keys = gripKeys('take', { ...arms.pose[side] }, hold, hold, carrying.open, turn).keys.map(key => ({ ...key, open: carrying.open, close: 1 }));
+            const keys = gripKeys('take', { ...arms.pose[side] }, hold, hold, carrying.open).keys.map(key => ({ ...key, open: carrying.open, close: 1 }));
             return { side, keys };
           });
           this.gesture = { keys: plans[0]!.keys, start: now, handover: 0, sides: carrying.sides, kind: 'hold', at: new Vector3() };

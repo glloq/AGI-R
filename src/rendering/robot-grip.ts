@@ -9,7 +9,7 @@ type Limits = Partial<Record<ArmJoint, readonly [number, number]>>;
 type Point = readonly [number, number, number];
 
 /** How long each step of the gesture lasts (s): reach, shut or open the hand, back. */
-export const GRIP_SECONDS = { reach: 0.35, hand: 0.15, back: 0.35, turn: 0.22 } as const;
+export const GRIP_SECONDS = { reach: 0.35, hand: 0.15, back: 0.35 } as const;
 /**
  * The cost of a ram's travel against the hand's miss (m² per metre of ram): the arm stretches a
  * ram only when it brings the hand ~2 cm nearer, the shoulder's ram before the forearm's (greg:
@@ -74,32 +74,25 @@ export interface GripKey { at: number; arm: ArmPose; open: number; close: number
  * pose (the thing joins the hand when it is shut). Putting down: the hand brings it where it goes,
  * opens (the thing stays there), the arm folds back to `after`.
  */
-export function gripKeys(kind: 'take' | 'put', from: ArmPose, reach: ArmPose, after: ArmPose, open: number, turn: readonly ArmPose[] = []): { keys: GripKey[]; handover: number } {
-  const { reach: go, hand, back, turn: step } = GRIP_SECONDS;
-  // Each step of the way keeps the joints it does not name from the step before.
-  const along = (start: ArmPose) => { let arm = start; return turn.map(pose => (arm = { ...arm, ...pose })); };
+export function gripKeys(kind: 'take' | 'put', from: ArmPose, reach: ArmPose, after: ArmPose, open: number): { keys: GripKey[]; handover: number } {
+  const { reach: go, hand, back } = GRIP_SECONDS;
   if (kind === 'take') {
-    // `turn`: the arm's way out before it reaches (RIG-11b, the tall tank turns its arm over).
-    const out = turn.length * step;
     return {
       keys: [
         { at: 0, arm: from, open: 0, close: 0 },
-        ...along(from).map((arm, i) => ({ at: (i + 1) * step, arm, open: 0, close: 0 })),
-        { at: out + go, arm: reach, open, close: 0 },
-        { at: out + go + hand, arm: reach, open, close: 1 },
-        { at: out + go + hand + back, arm: after, open, close: 1 },
+        { at: go, arm: reach, open, close: 0 },
+        { at: go + hand, arm: reach, open, close: 1 },
+        { at: go + hand + back, arm: after, open, close: 1 },
       ],
-      handover: out + go + hand,
+      handover: go + hand,
     };
   }
-  // Putting down, `turn` is the way back home after the hand let go.
   return {
     keys: [
       { at: 0, arm: from, open, close: 1 },
       { at: go, arm: reach, open, close: 1 },
       { at: go + hand, arm: reach, open, close: 0 },
-      ...along(reach).map((arm, i) => ({ at: go + hand + (i + 1) * step, arm, open: 0, close: 0 })),
-      { at: go + hand + turn.length * step + back, arm: after, open: 0, close: 0 },
+      { at: go + hand + back, arm: after, open: 0, close: 0 },
     ],
     handover: go + hand,
   };
