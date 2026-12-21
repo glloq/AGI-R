@@ -22,22 +22,39 @@ export function surfacePatches(entity: Pick<Entity, 'surface' | 'size' | 'positi
 }
 
 /**
- * A slanted box (lot CONDUITS-5, a sloping duct's walls and roof): the box `|rise|` lower than its
- * world box, each point lifted by `rise` times its place along `axis` (−½ to ½): the far end
- * `rise` higher than the near one. An affine shear keeps every face flat; only the top and bottom
- * normals tilt.
+ * A slanted box (lot CONDUITS-5, a sloping duct's walls and roof): along `axis`, its bottom rises
+ * by `rise` from the near end to the far one, its top by `top` (the same when absent: an affine
+ * shear). With a different `top` (CONDUITS-13, a wall whose floor is flat but whose roof climbs),
+ * the side faces are trapezoids: every face stays flat, only the top and bottom normals tilt. The
+ * shape fills the world box `size` exactly.
  */
 function sheared(entity: Pick<Entity, 'surface' | 'size' | 'position'>, shear: NonNullable<Entity['shear']>): FacePatch[] {
   const axis = shear.axis === 'x' ? 0 : 2;
   const length = entity.size[axis]!;
-  const box: Vec3 = [entity.size[0], Math.max(0.001, entity.size[1] - Math.abs(shear.rise)), entity.size[2]];
-  const lean = shear.rise / length;
+  const [low, high] = [shear.rise, shear.top ?? shear.rise];
+  const tall = Math.max(0.001, entity.size[1] - (Math.abs(low) + Math.abs(high)) / 2);
+  const shift = (Math.abs(low) - Math.abs(high)) / 4;
+  const box: Vec3 = [entity.size[0], tall, entity.size[2]];
   return boxPatches({ surface: entity.surface, size: box, position: entity.position }, [0, 0, 0]).map(patch => {
     const positions = patch.positions.slice();
-    for (let at = 0; at < positions.length; at += 3) positions[at + 1] = positions[at + 1]! + lean * positions[at + axis]!;
+    for (let at = 0; at < positions.length; at += 3) {
+      const share = (positions[at + 1]! + tall / 2) / tall;
+      positions[at + 1] = positions[at + 1]! + shift + (low + (high - low) * share) * positions[at + axis]! / length;
+    }
     const normals = patch.normals.slice();
-    if (patch.face === 'top' || patch.face === 'bottom') {
+    if (patch.face !== 'top' && patch.face !== 'bottom') {
+      // Its edges are slanted: the foot and roof lines measure from them, not from a level.
+      const edges: number[] = [];
+      for (let at = 0; at < patch.positions.length; at += 3) {
+        const share = (patch.positions[at + 1]! + tall / 2) / tall;
+        const height = tall + (high - low) * patch.positions[at + axis]! / length;
+        edges.push(share * height, (1 - share) * height);
+      }
+      return { ...patch, positions, normals, edges };
+    }
+    {
       const up = patch.face === 'top' ? 1 : -1;
+      const lean = (patch.face === 'top' ? high : low) / length;
       const size = Math.hypot(lean, 1);
       for (let at = 0; at < normals.length; at += 3) {
         normals[at] = 0;

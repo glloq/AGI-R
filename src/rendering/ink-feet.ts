@@ -81,7 +81,7 @@ export interface ShellBox {
   readonly max: readonly [number, number, number];
 }
 
-type ShellEntity = Pick<Entity, 'structure' | 'position' | 'size' | 'tilt'> & { readonly colliders?: Entity['colliders'] };
+type ShellEntity = Pick<Entity, 'structure' | 'position' | 'size' | 'tilt'> & { readonly colliders?: Entity['colliders']; readonly shear?: Entity['shear'] };
 
 /**
  * The boxes of the walls and pillars standing in the room (their colliders when they have some),
@@ -94,6 +94,10 @@ export function shellOf(entities: readonly ShellEntity[]): ShellBox[] {
     const lintel = entity.structure === 'lintel' && !entity.colliders;
     if ((entity.structure !== 'wall' && entity.structure !== 'pillar' && !lintel) || entity.tilt) continue;
     const { position, size } = entity;
+    if (entity.shear) {
+      boxes.push(...shearEnds(position, size, entity.shear));
+      continue;
+    }
     const parts = entity.colliders ?? [{ min: [0, 0, 0], max: [1, 1, 1] }];
     for (const { min, max } of parts) {
       const at = (axis: number, share: number) => position[axis]! + (share - 0.5) * size[axis]!;
@@ -101,6 +105,27 @@ export function shellOf(entities: readonly ShellEntity[]): ShellBox[] {
     }
   }
   return boxes;
+}
+
+/**
+ * A slanted piece (a sloping duct's wall, CONDUITS-13) seen by its neighbours: a thin slice at each
+ * end, as high as it is there. Its upright box cut their faces in bands and drew broken lines.
+ */
+function shearEnds(position: Entity['position'], size: Entity['size'], shear: NonNullable<Entity['shear']>): ShellBox[] {
+  const axis = shear.axis === 'x' ? 0 : 2;
+  const [low, high] = [shear.rise, shear.top ?? shear.rise];
+  const base = position[1] - size[1] / 2;
+  const SLICE = 0.01;
+  return ([-1, 1] as const).map(end => {
+    const bottom = base + Math.max(0, -low) + (end > 0 ? low : 0);
+    const top = position[1] + size[1] / 2 - Math.max(0, high) + (end > 0 ? high : 0);
+    const tip = position[axis]! + end * size[axis]! / 2;
+    const min: [number, number, number] = [position[0] - size[0] / 2, bottom, position[2] - size[2] / 2];
+    const max: [number, number, number] = [position[0] + size[0] / 2, top, position[2] + size[2] / 2];
+    min[axis] = end > 0 ? tip - SLICE : tip;
+    max[axis] = end > 0 ? tip : tip + SLICE;
+    return { min, max };
+  });
 }
 
 /**
