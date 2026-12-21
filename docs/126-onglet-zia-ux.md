@@ -122,8 +122,44 @@ Dans la liste de gauche, un dialogue qu'aucune réaction d'Orchestrer ne lance p
 « pas lancé » (infobulle : ajouter l'action « Lancer le dialogue » dans Orchestrer). Avant, il
 fallait l'ouvrir pour le lire dans « Lancé par ».
 
+## ALL-IA — Les cinq IA ont les mêmes outils (greg, 2026-12-20 23 h 49)
+
+> « Les 5 ZIA n'ont pas les mêmes outils / capacités / réglages dans le volet de gauche ! Ce que fait
+> ZIA, tous les autres doivent pouvoir le faire (et adapté à leur personnalité). »
+
+ZUX-5 cachait Échanges, Quand le joueur écrit et Humeurs et affection hors de ZIA (réponses 901-902 :
+affection et téléphone propres à ZIA). Cette demande les remplace : les six sections sont là pour
+chaque IA choisie, et chacune lit et écrit les données de cette IA.
+
+- **Affection par IA** : `ZiaState.affections` (Rouge, Bleu, Gris, Roux ; ZIA garde `affection`),
+  `affectionOf(who)`, `setAffectionOf`. Un message (`affection` d'une étape `zia` avec `who`), un
+  nœud Humeur d'un dialogue, un mot-clé changent l'affection de l'IA qui parle. Le ton de ses
+  répliques types suit son affection, comme pour ZIA. La condition `ziaAffection` prend un `who`
+  facultatif (« Affection de Bleu » dans le nœud Condition des dialogues et les phrases d'Orchestrer).
+- **Quand le joueur écrit, par IA** : un mot-clé porte `who` (absent : ZIA) ; `fallbacks` donne la
+  phrase par défaut des autres (sinon une phrase dans leur voix, `CAST_FALLBACKS`). Les compteurs
+  de la conversation sont par IA (`heardBy`), la condition `ziaHeard` prend aussi `who`. Limite
+  relevée de 32 à 128 entrées pour les cinq IA ensemble (champs facultatifs, pas de migration).
+- **Personnalité de base dans sa voix** : `content/cast-keywords.ts`, `commonKeywordsOf(who)` : les
+  mêmes familles et la même logique que ZIA (insultes en escalade jusqu'à bouder, excuses qui
+  réparent, tendresse selon l'affection…), d'autres mots et une autre sensibilité : Rouge directeur
+  bourru dur à contenter (affection × 0,5), Bleu mécano sympa (× 1), Gris observateur laconique
+  (× 0,4), Roux fonceuse qui s'attache vite (× 1,6). Lab seulement (bouton « + Personnalité de base »).
+- **Téléphone du jeu** : quand plusieurs IA ont des mots-clés, leurs noms s'affichent au-dessus du
+  champ (`[data-zia-to]`) ; par défaut le joueur écrit à la dernière IA qui lui a écrit. L'action
+  `zia-type` prend `to`. L'en-tête montre l'humeur et l'affection de l'IA à qui il écrit.
+- **Lab** : Échanges filtrés par IA (propriétaire = qui écrit le premier message ; « + Échange »,
+  « + Bleu dit », la question et ses réponses écrites par elle), affection réglable pour toutes ;
+  Humeurs et affection avec son visage, ses répliques et ce qui change son affection (échanges,
+  mots-clés, nœuds Humeur des dialogues) ; Quand le joueur écrit avec ses entrées, sa phrase par
+  défaut et un essai à son nom.
+- **Complexe** : `parties/99-zia-toutes.ts`. Après une minute, Bleu puis Roux disent qu'on peut leur
+  écrire ; au téléphone (C), choisir un nom au-dessus du champ. Rouge prend le code « rapport » :
+  refusé tant que son affection est sous 55, accepté après deux « merci ».
+
 ## Suite possible
 
 - Recherche de nœud (« Aller à… ») dans les grands graphes.
 - Sélection de plusieurs nœuds (déplacer ou copier une branche entière).
 - Retirer la section « Échanges » quand plus aucun niveau publié n'en a (choix DG-4).
+- Orchestrer : choisir l'IA dans les conditions « Affection » et « A entendu » (le fil Orchestrer ; les données le permettent déjà).

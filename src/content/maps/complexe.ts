@@ -1,6 +1,7 @@
 import { roomSchema } from '../room-migrations';
 import type { Room } from '../room';
 import type { RouteData } from '../room';
+import type { ZiaKeywords } from '../zia-keywords';
 import { withSolidBodies } from '../tube-solid';
 import { content, demoRoom } from '../demos/demo-kit';
 import { COMPLEXE_CODE, complexePlan, type ComplexePart } from './complexe/commun';
@@ -67,7 +68,8 @@ export function complexeRoom(): Room {
       return kit.entities;
     },
     links: PARTS.flatMap(part => part.links ?? []),
-    ziaKeywords: PARTS.find(part => part.ziaKeywords)?.ziaKeywords,
+    // Lot ALL-IA: the words of every AI, from every part that gives some.
+    ziaKeywords: ziaKeywordsOf(PARTS.map(part => part.ziaKeywords)),
     // Lot DG-1 (docs/98): the dialogues of the AIs, started by the reactions.
     dialogues: PARTS.flatMap(part => part.dialogues ?? []),
     // Z-12: a varied end-of-level table for testing (every counter is recorded by default).
@@ -89,3 +91,17 @@ export function complexeRoom(): Room {
   return roomSchema.parse(PARTS.reduce((room, part) => part.finish?.(room) ?? room, built));
 }
 
+/** Lot ALL-IA: the keywords of the parts, in one list (the first fallback of ZIA wins). */
+function ziaKeywordsOf(parts: readonly (ZiaKeywords | undefined)[]): ZiaKeywords | undefined {
+  const given = parts.filter((item): item is ZiaKeywords => item !== undefined);
+  if (!given.length) return undefined;
+  const families = given.flatMap(item => item.families ?? []);
+  const fallback = given.find(item => item.fallback !== undefined)?.fallback;
+  const fallbacks = Object.assign({}, ...given.map(item => item.fallbacks ?? {})) as NonNullable<ZiaKeywords['fallbacks']>;
+  return {
+    entries: given.flatMap(item => item.entries),
+    ...(families.length ? { families } : {}),
+    ...(fallback !== undefined ? { fallback } : {}),
+    ...(Object.keys(fallbacks).length ? { fallbacks } : {}),
+  };
+}

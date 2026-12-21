@@ -68,7 +68,7 @@ const KIND_HINTS: Readonly<Record<DialogueNodeKind, string>> = {
   choice: 'Une question au téléphone, 1 à 4 réponses : une sortie par réponse',
   typed: 'Une question au téléphone : le joueur écrit, une sortie par groupe de mots, plus « autre chose »',
   wait: 'Un temps : l’IA réfléchit, cherche ou ne fait rien',
-  mood: 'Change l’humeur de l’IA (et l’affection, pour ZIA)',
+  mood: 'Change l’humeur de l’IA et son affection pour R-01',
   face: 'Une expression sur ses écrans, quelques secondes',
   if: 'Lit la logique du niveau (humeur, affection, mémoires, parties du joueur) : sortie « oui » ou « non »',
   end: 'Le dialogue s’arrête ; peut envoyer un message à la logique',
@@ -761,7 +761,7 @@ function renderNode(dialogue: Dialogue, node: DialogueNode, state: DialogueEdito
       break;
     case 'mood':
       box.append(field('Humeur', choice([['', 'inchangée'], ...ziaMoods.map(id => [id, ZIA_MOODS[id].label] as const)], node.mood ?? '', value => patch('mood', value || undefined), 'Humeur', 'dlg-mood')));
-      if (speaker === 'zia') box.append(field('Affection', input(node.affection ?? 0, value => { const by = Math.round(Number(value)); if (Math.abs(by) <= 100) patch('affection', by || undefined); }, 'number', 'Affection', 'dlg-affection')));
+      box.append(field('Affection', input(node.affection ?? 0, value => { const by = Math.round(Number(value)); if (Math.abs(by) <= 100) patch('affection', by || undefined); }, 'number', 'Affection', 'dlg-affection')));
       break;
     case 'face':
       box.append(

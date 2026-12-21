@@ -1012,7 +1012,7 @@ export function startSession(
         insert: node => corner.insert(node),
         project: point => view.projectVisible(point),
         answer: (seq, choice) => { queue.push({ type: 'zia-answer', seq, choice }); wake(); },
-        type: text => { queue.push({ type: 'zia-type', text }); wake(); },
+        type: (text, to) => { queue.push({ type: 'zia-type', text, ...(to && to !== 'zia' ? { to } : {}) }); wake(); },
         sound: (event, from) => {
           // Through a speaker (SO-U7), her beep comes out of it: its reach and the walls count.
           const speaker = from ? entityById.get(from) : undefined;

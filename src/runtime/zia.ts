@@ -54,6 +54,10 @@ export interface ZiaState {
   moods?: Partial<Record<Exclude<AiCastId, 'zia'>, ZiaMood>> | undefined;
   /** ZA-4: her affection for R-01 (absent: `ZIA_AFFECTION_START`). */
   affection?: number | undefined;
+  /** Lot ALL-IA (greg 2026-12-20): the affection of each other AI of the cast that changed it (absent: `ZIA_AFFECTION_START`). */
+  affections?: Partial<Record<Exclude<AiCastId, 'zia'>, number>> | undefined;
+  /** Lot ALL-IA: the counters of the player's conversation with each other AI (as `heard` is ZIA's). */
+  heardBy?: Partial<Record<Exclude<AiCastId, 'zia'>, Record<string, number>>> | undefined;
   /** ZA-6: how often each keyword answered and each family was heard (`#id`). */
   heard?: Record<string, number> | undefined;
   /** ZA-7: the keyword that answered last (for her follow-ups). */
@@ -132,11 +136,11 @@ export class Zia {
   /** « ZIA écrit »: a message (or only a mood) arrives where R-01 stands. Returns whether anything shows. */
   post(step: ZiaStep, time: number, robot: Vec3, asked?: string, channel?: 'phone' | 'notify' | 'speaker') {
     const seq = this.state.seq + 1;
-    // Lot IA-3 (greg's answers 901, 902): another AI of the cast speaks with her own mood; the affection is ZIA's.
+    // Lot IA-3: another AI of the cast speaks with her own mood; lot ALL-IA: and her own affection.
     const who = step.who && step.who !== 'zia' ? step.who : undefined;
-    if (step.affection && !who) this.setAffection(this.affection + step.affection);
+    if (step.affection) this.setAffectionOf(who ?? 'zia', this.affectionOf(who ?? 'zia') + step.affection);
     // Her lines take the tone of her affection when the message names no mood (ZA-4).
-    const tone = who ? this.moodOf(who) : affectionTone(this.affection, this.state.mood);
+    const tone = affectionTone(this.affectionOf(who ?? 'zia'), this.moodOf(who ?? 'zia'));
     const said = !step.text && step.say ? ziaSays(step.say, step.mood ?? tone, seq, this.replies, step.direction, who) : undefined;
     const mood = step.mood ?? said?.mood;
     if (mood && who) this.state.moods = { ...this.state.moods, [who]: mood };
@@ -183,12 +187,12 @@ export class Zia {
     return who === 'zia' ? this.state.mood : this.state.moods?.[who] ?? 'neutral';
   }
 
-  /** Lot DG-1: a node changes the mood of an AI of the cast (and ZIA's affection). */
+  /** Lot DG-1: a node changes the mood of an AI of the cast (and her affection, lot ALL-IA). */
   setMood(who: AiCastId, mood: ZiaMood | undefined, affection: number | undefined) {
     if (who === 'zia') {
       if (mood) this.state.mood = mood;
-      if (affection) this.setAffection(this.affection + affection);
     } else if (mood) this.state.moods = { ...this.state.moods, [who]: mood };
+    if (affection) this.setAffectionOf(who, this.affectionOf(who) + affection);
   }
 
   /** Lot DG-1: the answer picked for message `seq`, once the player answered it. */
@@ -205,6 +209,21 @@ export class Zia {
     const next = clampAffection(value);
     if (next === ZIA_AFFECTION_START) delete this.state.affection;
     else this.state.affection = next;
+  }
+
+  /** Lot ALL-IA: the affection of an AI of the cast for R-01, 0 to 100 (ZIA's own for `zia`). */
+  affectionOf(who: AiCastId) {
+    return who === 'zia' ? this.affection : this.state.affections?.[who] ?? ZIA_AFFECTION_START;
+  }
+
+  setAffectionOf(who: AiCastId, value: number) {
+    if (who === 'zia') return this.setAffection(value);
+    const next = clampAffection(value);
+    const rest = { ...this.state.affections };
+    if (next === ZIA_AFFECTION_START) delete rest[who];
+    else rest[who] = next;
+    if (Object.keys(rest).length) this.state.affections = rest;
+    else delete this.state.affections;
   }
 
   /** The logic sets her network everywhere, or gives each room its own back. */
@@ -232,17 +251,28 @@ export class Zia {
    * She answers the first keyword entry the text holds, else her fallback. Returns the message the
    * entry sends to the logic ('' when none), or undefined when refused.
    */
-  type(typed: string, time: number, robot: Vec3, keywords: ZiaKeywords | undefined, reader?: TermReader) {
+  type(typed: string, time: number, robot: Vec3, keywords: ZiaKeywords | undefined, reader?: TermReader, to: AiCastId = 'zia') {
     const text = typed.trim().slice(0, ZIA_KEYWORD_LIMITS.typed);
     if (!text || this.network(robot) < ZIA_ANSWER_NETWORK) return undefined;
-    const memory = { heard: this.state.heard ?? {}, seq: this.state.seq, last: this.state.lastKeyword };
-    const reading: TermReader | undefined = reader && { ...reader, ziaMood: (who?: AiCastId) => this.moodOf(who ?? 'zia'), ziaAffection: () => this.affection };
-    const answer = answerTyped(keywords, text, memory, reading);
+    // Lot ALL-IA: the player writes to one AI of the cast; her entries, counters and affection answer.
+    const other = to === 'zia' ? undefined : to;
+    const memory = { heard: (other ? this.state.heardBy?.[other] : this.state.heard) ?? {}, seq: this.state.seq, last: this.state.lastKeyword };
+    const reading: TermReader | undefined = reader && {
+      ...reader, ziaMood: (who?: AiCastId) => this.moodOf(who ?? 'zia'), ziaAffection: (who?: AiCastId) => this.affectionOf(who ?? 'zia'),
+      ziaHeard: (id: string, who?: AiCastId) => this.heard(id, who),
+    };
+    const answer = answerTyped(keywords, text, memory, reading, to);
     const next = remember(memory, answer);
-    if (Object.keys(next.heard).length) this.state.heard = next.heard;
+    if (Object.keys(next.heard).length) {
+      if (other) this.state.heardBy = { ...this.state.heardBy, [other]: next.heard };
+      else this.state.heard = next.heard;
+    }
     if (answer.entry) this.state.lastKeyword = answer.entry.id;
     else delete this.state.lastKeyword;
-    const step: ZiaStep = { do: 'zia', ...(answer.text !== undefined ? { text: answer.text } : { say: answer.say! }), ...(answer.mood ? { mood: answer.mood } : {}), ...(answer.affection ? { affection: answer.affection } : {}) };
+    const step: ZiaStep = {
+      do: 'zia', ...(answer.text !== undefined ? { text: answer.text } : { say: answer.say! }), ...(answer.mood ? { mood: answer.mood } : {}),
+      ...(answer.affection ? { affection: answer.affection } : {}), ...(other ? { who: other } : {}),
+    };
     this.post(step, time, robot, text);
     // Lot Z-13: no keyword answered (or only « n'importe quoi »): she babbled, the message was for nothing.
     this.babbled = !answer.entry || answer.entry.match === 'anything';
@@ -253,13 +283,13 @@ export class Zia {
   babbled = false;
 
   /** ZA-6: how often a keyword answered (or a family was heard, `#id`). */
-  heard(id: string) {
-    return this.state.heard?.[id] ?? 0;
+  heard(id: string, who: AiCastId = 'zia') {
+    return (who === 'zia' ? this.state.heard : this.state.heardBy?.[who])?.[id] ?? 0;
   }
 
   snapshot(): ZiaState | undefined {
     const state = this.state;
-    if (!state.seq && state.mood === 'neutral' && state.moods === undefined && state.override === undefined && !state.pending.length && state.affection === undefined && state.heard === undefined && state.lastKeyword === undefined) return undefined;
+    if (!state.seq && state.mood === 'neutral' && state.moods === undefined && state.override === undefined && !state.pending.length && state.affection === undefined && state.affections === undefined && state.heard === undefined && state.heardBy === undefined && state.lastKeyword === undefined) return undefined;
     return { ...state, posts: state.posts.map(post => ({ ...post })), pending: state.pending.map(item => ({ ...item })) };
   }
 
