@@ -864,3 +864,22 @@
 .logic-sommaire-object button { grid-row: 1 / span 2; grid-column: 2; }
 /* ORCH-G1: a card docked at the right is the inspector of that node; the level's card comes back when it closes. */
 .studio-right:has(> .auto-below[data-reaction]) > .sandbox-editor { display: none; }
+
+/* ORCH-G2 (docs/131): « Quand / Faire », the card of a reaction over the graph, in three columns. */
+.auto-quand-faire { position: absolute; inset: 6px; z-index: 6; display: flex; flex-direction: column; border: 1px solid #f0b45a; border-radius: 10px; background: #131d29; box-shadow: 0 16px 48px #000c; }
+.auto-quand-faire[hidden] { display: none; }
+.auto-quand-faire-head { display: flex; align-items: baseline; gap: 12px; padding: 8px 12px; border-bottom: 1px solid #2c3a4b; }
+.auto-quand-faire-head strong { font-size: 1.05rem; color: #f0b45a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40%; }
+.auto-quand-faire-head span { flex: 1; color: var(--muted, #8193a6); font-size: .8rem; }
+.auto-quand-faire-body { flex: 1 1 0; min-height: 0; overflow: auto; padding: 10px 12px; }
+.auto-quand-faire-body .rx-jumps { display: none; }
+.auto-quand-faire-body .rx-fields { max-width: none; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.6fr); align-items: start; }
+.auto-quand-faire-body .rx-fields > :not(.rx-block[data-block="when"], .rx-block[data-block="if"], .rx-block[data-block="do"]) { grid-column: 1 / -1; }
+.auto-quand-faire-body .rx-fields > .rx-block[data-block="when"] { grid-column: 1; }
+.auto-quand-faire-body .rx-fields > .rx-block[data-block="if"] { grid-column: 2; }
+.auto-quand-faire-body .rx-fields > .rx-block[data-block="do"] { grid-column: 3; }
+.auto-quand-faire-body .rx-sentence { order: 10; font-size: .95rem; }
+.auto-quand-faire-body .rx-options { order: 11; }
+.auto-reaction-away { margin: 6px 10px; color: var(--muted, #8193a6); font-size: .85rem; }
+.auto-reaction-away[hidden], .auto-reaction-body[hidden] { display: none; }
+.auto-quand-faire-body .rx-block h5 { flex-wrap: wrap; }
