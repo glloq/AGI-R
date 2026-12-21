@@ -64,8 +64,8 @@ test('Tracés : « Tracé libre » lance l’outil de la famille montrée sans c
   // AC-4: « Actionneurs » replaces « Énigmes » and « Objets et socles ». LUMIERE-1b : « Lampes ».
   // AMBIANCES-1: « Ambiances sonores », no tool to come left.
   await expect(left.locator('[data-route-soon]')).toHaveCount(0);
-  // OUTILS-2: « Escaliers et ascenseurs » in Architecture.
-  await expect(left.locator('[data-route-equipment]')).toHaveCount(11);
+  // OUTILS-2: « Escaliers et ascenseurs » in Architecture. DECO-1: « Garniture » in Déco.
+  await expect(left.locator('[data-route-equipment]')).toHaveCount(12);
   const window = page.locator('[data-route-panel]');
   await left.locator('[data-route-free="connect"]').click();
   await expect(page.locator('[data-route-side] [data-route-free="connect"]')).toHaveAttribute('aria-pressed', 'true');
