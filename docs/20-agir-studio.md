@@ -221,7 +221,7 @@ Le panneau droit regroupe, de haut en bas ([docs/34](34-inspecteur-contextuel.md
 - **Type de mesh** : visuel uniquement (gris), collision simplifiée (vert), collision géométrique (bleu), volume déclencheur (jaune).
 - **Collision LOD** : primitive, primitives combinées, enveloppe convexe, mesh simplifié, mesh précis ou automatique. Les trois derniers sont cuits en 12 boîtes au plus depuis le maillage du kit.
 - **Verrouillage du LOD** (cadenas) pour un objet critique d'une énigme.
-- **Comportement physique** : statique ou dynamique (bloc poussé), ou cinématique (lu seulement, quand un mécanisme ou une animation le déplace).
+- **Poussable par R-01** (case du groupe Interaction, POUSSE-1) : le décor devient un bloc poussé, et revient décor décoché. Proposée aussi pour un petit objet du kit posé sans collision (cône, extincteur, pots, chaises… : `src/content/push-presets.ts`), qui devient solide avec sa matière et sa masse réelles et tombe d'un rebord. Sinon, **Comportement physique** est lu seulement : statique, dynamique ou cinématique (quand un mécanisme ou une animation le déplace).
 - **Collisions** avec le robot et avec la caméra.
 - **Interaction** : saisissable par la pince, ce que le robot en fait.
 - **Lasers et projecteur** : « Arrête la lumière ».

@@ -187,3 +187,9 @@ incliné au lieu de la rampe rayée, socle incliné dessous. Détails : docs/sta
 
 CONDUITS-13c : toit à part entre les parois (un seul trait, caché avec « Masquer les plafonds »),
 parois coupées en entier par la vue en coupe, bouton « Téléporteur » direct sur les bouts.
+
+## 16. CONDUITS-14 (2026-12-21) : grille piège dans un seul sens
+
+`openings[].oneWay` (1 vers l'arrivée, −1 vers le départ) : capteur avant la grille du côté
+piégé, minuterie de 2 s en coulisses, une seule porte de téléportation. Dans l'autre sens la grille
+tient. Compte rendu : docs/status/2026-12-21-conduits-14.md.

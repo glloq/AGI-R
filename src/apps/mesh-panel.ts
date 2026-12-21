@@ -185,16 +185,10 @@ export function mountMeshPanel(section: HTMLDetailsElement, editor: Editor, coll
       nodes.push(hint(resolved === 'primitive' ? 'Collision : la boîte de l’objet.' : `Collision : ${boxes} boîte(s)${kind === 'geometric' ? ' calculée(s) depuis le maillage' : ' du modèle'}.${kind === 'geometric' && !geometry ? ' Pas de maillage du kit : recalcul impossible.' : ''}`));
     }
 
-    if (settings.physics) {
+    // A pushed block is chosen with « Poussable par R-01 » (Interaction, POUSSE-1); else its mode is read.
+    if (settings.physics && !settings.pushChoice) {
       const mode = physicsMode(active, room);
-      if (settings.physicsChoice) {
-        nodes.push(select('Comportement physique', [['static', physicsLabels.static], ['dynamic', `${physicsLabels.dynamic} (poussé par le robot)`]], mode, value => apply((entity, current) => {
-          if (!meshSettings(entity, current).physicsChoice || entity.mesh?.lock) return undefined;
-          return toPhysics(entity, value as 'static' | 'dynamic');
-        }, 'Comportement physique')));
-      } else {
-        nodes.push(el('p', { className: 'mesh-readout' }, `Comportement physique : ${physicsLabels[mode]}${mode === 'kinematic' ? ' (déplacé par son mécanisme ou une animation)' : ''}`));
-      }
+      nodes.push(el('p', { className: 'mesh-readout' }, `Comportement physique : ${physicsLabels[mode]}${mode === 'kinematic' ? ' (déplacé par son mécanisme ou une animation)' : ''}`));
     }
 
     // Physical material and block dynamics (ADR 0132), folded: only for what has a surface.
@@ -220,6 +214,12 @@ export function mountMeshPanel(section: HTMLDetailsElement, editor: Editor, coll
         else delete next.grippable;
         return next;
       }, 'Saisissable'), 'grip'));
+    if (settings.pushChoice) handling.push(check('Poussable par R-01', 'Le robot le pousse en roulant contre lui ; il tombe d’un rebord. Masse et matière se règlent dans « Propriétés physiques ». Au plus 15 par pièce sur un PC modeste.',
+      entities, entity => entity.mechanism?.type === 'push-block',
+      on => apply((entity, current) => {
+        if (!meshSettings(entity, current).pushChoice || entity.mesh?.lock) return undefined;
+        return toPhysics(entity, on ? 'dynamic' : 'static');
+      }, 'Poussable par R-01'), 'push'));
     const use = active.mechanism ? MECHANISM_USE[active.mechanism.type] : undefined;
     if (use) handling.push(hint(use));
     if (handling.length) nodes.push(el('fieldset', { className: 'mesh-group' }, el('legend', {}, 'Interaction'), ...handling));

@@ -186,6 +186,13 @@ test('Conduits : une grille piège posée d’un clic sur le conduit, remise en 
   await side.locator('[data-duct-here="trap"]').click();
   await expect(view).toHaveAttribute('data-duct-falls', /^0:[\d.]+ piège$/);
   expect(await entityCount(page, 'plan-duct-conduit-2-opening-1-trap')).toBe(1);
+  // One way only (CONDUITS-14): its pulse timer comes with it, and goes when both ways again.
+  await side.locator('[data-duct-trap-way="0"]').selectOption('1');
+  await expect(view).toHaveAttribute('data-duct-falls', /^0:[\d.]+ piège sens 1$/);
+  expect(await entityCount(page, 'plan-duct-conduit-2-opening-1-timer')).toBe(1);
+  await side.locator('[data-duct-trap-way="0"]').selectOption('0');
+  await expect(view).toHaveAttribute('data-duct-falls', /^0:[\d.]+ piège$/);
+  expect(await entityCount(page, 'plan-duct-conduit-2-opening-1-timer')).toBe(0);
   // A plain hole again.
   await side.locator('[data-duct-trap="0"]').uncheck();
   await expect(view).toHaveAttribute('data-duct-falls', /^0:[\d.]+$/);
