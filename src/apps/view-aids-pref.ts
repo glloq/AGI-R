@@ -5,12 +5,14 @@
  */
 import { descendants } from '../content/hierarchy';
 import type { Entity } from '../content/room';
+import { isDuctRoof } from '../content/floor-plan-ducts';
 
 const KEY = 'agi-r-view-aids';
 
 /** The ceilings of a room (floor-plan ceilings, or large thin slabs up high). */
 export function ceilingsOf(entities: readonly Entity[]): string[] {
-  const ceilings = entities.filter(entity => entity.structure === 'ceiling' || entity.id === 'ceiling' ||
+  // A duct's roof too (CONDUITS-13c, greg 2026-12-21): its inside is seen from above with the rooms'.
+  const ceilings = entities.filter(entity => entity.structure === 'ceiling' || entity.id === 'ceiling' || isDuctRoof(entity.id) ||
     (entity.solid && entity.size[1] <= 0.25 && Math.min(entity.size[0], entity.size[2]) >= 1.5 && entity.position[1] >= 1.8));
   // With what hangs from them (ceiling lights): the inside of the rooms is seen from above.
   return [...new Set([...ceilings.map(entity => entity.id), ...descendants(entities, ceilings.map(entity => entity.id))])];

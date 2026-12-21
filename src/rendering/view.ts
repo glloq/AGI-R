@@ -2278,6 +2278,16 @@ export class View {
       if (box.containsPoint(target)) continue;
       if (ray.intersectBox(box, hit) && hit.distanceTo(from) < length) cut.add(id);
     }
+    // A duct's wall is cut whole (CONDUITS-13c): its pieces in the same plane, short ones included.
+    const ductWalls = this.dynamic.filter(({ entity }) => entity.structure === 'wall' && entity.id.startsWith('plan-duct-'));
+    for (const { entity } of ductWalls.filter(item => cut.has(item.entity.id))) {
+      const thin = entity.size[0] < entity.size[2] ? 0 : 2;
+      const duct = entity.id.replace(/-(roof-)?\d+$/, '');
+      for (const { entity: other } of ductWalls) {
+        const otherThin = other.size[0] < other.size[2] ? 0 : 2;
+        if (otherThin === thin && other.id.replace(/-(roof-)?\d+$/, '') === duct && Math.abs(other.position[thin]! - entity.position[thin]!) < 0.01) cut.add(other.id);
+      }
+    }
     // What hangs on a cut wall (displays, switches, lamps: non-solid) goes with it.
     if (cut.size) {
       const cutBoxes = this.dynamic.filter(item => cut.has(item.entity.id)).map(({ entity }) => {

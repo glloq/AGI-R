@@ -18,7 +18,7 @@ describe('ouvertures des conduits (PL-21)', () => {
   it('en haut : le toit est ouvert ; avec une grille, des barreaux à la place', () => {
     const open = room({ openings: [{ side: 0, at: 4, face: 'top' }] });
     expect(checkFloorPlan(open)).toEqual([]);
-    const roofAt = (plan: FloorPlan, x: number) => floorPlanEntities(plan).some(item => item.id.startsWith('plan-duct-c1') && item.structure === 'wall' &&
+    const roofAt = (plan: FloorPlan, x: number) => collisionBodies(floorPlanEntities(plan)).some(item => item.id.startsWith('plan-duct-c1') && item.structure === 'wall' &&
       Math.abs(item.position[0] - x) < item.size[0] / 2 && item.position[1] + item.size[1] / 2 > 0.38 && item.position[1] - item.size[1] / 2 > 0.3 && Math.abs(item.position[2] - 1) < item.size[2] / 2);
     expect(roofAt(open, 0)).toBe(false);
     const grated = floorPlanEntities(room({ openings: [{ side: 0, at: 4, face: 'top', grate: true }] }));

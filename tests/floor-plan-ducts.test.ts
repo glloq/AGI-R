@@ -35,7 +35,7 @@ const overlap = (a: Entity, b: Entity) => {
  * into its boxes, named as before: « Toit » (a shell thick) or « Paroi ».
  */
 function floorPlanEntities(...args: Parameters<typeof planEntities>): Entity[] {
-  return planEntities(...args).flatMap(entity => (entity.label.startsWith('Coque') ? collisionBodies([entity]).map(body => {
+  return planEntities(...args).flatMap(entity => (entity.label.startsWith('Coque') || (entity.label.startsWith('Toit') && entity.colliders) ? collisionBodies([entity]).map(body => {
     const rest = { ...body } as Entity;
     delete rest.colliders;
     return { ...rest, label: `${Math.abs(body.size[1] - DUCT.shell) < 1e-6 ? 'Toit' : 'Paroi'}${entity.label.slice('Coque'.length)}` } as Entity;
@@ -59,9 +59,11 @@ describe('conduits de ventilation (PL-10)', () => {
     const entities = floorPlanEntities(plan);
     const duct = entities.filter(item => item.id.startsWith('plan-duct-c1-'));
     const walls = duct.filter(item => item.structure === 'wall');
-    // Two side walls and a roof on each side of the low passage crossed, in one shell (PL-18).
-    expect(walls).toHaveLength(6);
-    expect(planEntities(plan).filter(item => item.id.startsWith('plan-duct-c1-') && item.structure === 'wall')).toHaveLength(1);
+    // Two side walls up to the top of the roof, and the roof between them on each side of the low
+    // passage crossed: each wall in one shell, the roof apart (PL-18, CONDUITS-13c: the editor hides
+    // the roof and cuts away one wall).
+    expect(walls).toHaveLength(4);
+    expect(planEntities(plan).filter(item => item.id.startsWith('plan-duct-c1-') && item.structure === 'wall')).toHaveLength(3);
     const solid = entities.filter(item => item.solid && item.structure);
     for (const wall of walls) for (const other of solid.filter(item => item !== wall)) expect(overlap(wall, other), `${wall.id} / ${other.id}`).toBe(false);
     const zone = duct.find(item => item.mechanism?.type === 'zone')!;

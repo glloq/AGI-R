@@ -1498,9 +1498,10 @@ export const roomDocumentSchema = z.strictObject({
      * A painted box slanted along X or Z (lot CONDUITS-5, a sloping duct's walls and roof): drawn as
      * the box `rise` metres lower than `size`, its far end along `axis` raised by `rise` (negative:
      * lowered). `size` stays the world box that holds it, used for collisions. Only for an entity
-     * with a `surface`, without a mechanism.
+     * with a `surface`, without a mechanism. `top` (CONDUITS-13): the rise of its top when it is
+     * not the bottom's (a wall on a flat floor under a roof that already climbs).
      */
-    shear: z.optional(z.strictObject({ axis: z.enum(['x', 'z']), rise: num(-4, 4) })),
+    shear: z.optional(z.strictObject({ axis: z.enum(['x', 'z']), rise: num(-4, 4), top: z.optional(num(-4, 4)) })),
     /**
      * Free turn around Y in degrees, on top of `yaw` (whose quarter turns keep `size` as the box
      * before this angle). Only for props without a mechanism, standing upright, not ramps or
@@ -1997,7 +1998,7 @@ export const roomDocumentSchema = z.strictObject({
       context.addIssue({ code: 'custom', path: ['entities', index, 'angle'], message: 'Seul un objet sans mécanisme, debout, qui n’est ni rampe ni escalier, tourne d’un angle libre : les mécanismes tournent par quarts de tour.' });
     }
     const shear = room.entities[index]!.shear;
-    if (shear && (mechanism || !room.entities[index]!.surface || Math.abs(shear.rise) > size[1] + 1e-9)) {
+    if (shear && (mechanism || !room.entities[index]!.surface || (Math.abs(shear.rise) + Math.abs(shear.top ?? shear.rise)) / 2 > size[1] + 1e-9)) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'shear'], message: 'Seule une boîte peinte, sans mécanisme, s’incline, et de moins que sa hauteur.' });
     }
     if (room.entities[index]!.tilt && (mechanism || shape === 'ramp' || shape === 'stairs')) {

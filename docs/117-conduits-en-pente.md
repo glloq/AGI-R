@@ -177,3 +177,13 @@ dans un conduit », « bien placer les lumières ».
   fiche du tracé : hauteur du point suivant (▼ liste ▲) et pente du côté en cours, en rouge avec la
   longueur nécessaire si elle dépasse 30°.
 - GIF du geste et de R-01 dans la montée : /mnt/project-files/conduits-3d/montee-3d.gif.
+
+## 15. CONDUITS-13 (2026-12-21) : côtés propres des pentes
+
+Retour de greg : les côtés des conduits en pente « pas bien faits du tout » dans Complexe. Parois
+inclinées sans bandes ni traits cassés (encre mesurée sur leurs bords), toit d'un seul trait depuis
+`SLOPE_LEAD` avant la pente (`shear.top` pour les parois au sol plat sous ce toit), sol du conduit
+incliné au lieu de la rampe rayée, socle incliné dessous. Détails : docs/status/2026-12-21-conduits-13.md.
+
+CONDUITS-13c : toit à part entre les parois (un seul trait, caché avec « Masquer les plafonds »),
+parois coupées en entier par la vue en coupe, bouton « Téléporteur » direct sur les bouts.
