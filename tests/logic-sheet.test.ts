@@ -40,3 +40,22 @@ test('feuille de logique : un message envoyé par une chaîne et attendu par une
   const graph = sheetGraph(room, [line('a'), line('b')]);
   expect(graph.edges).toContainEqual({ from: 'reaction:a/do', to: 'reaction:b/when/0', kind: 'message' });
 });
+
+test('portes (ORCH-G4) : un message qui sort de la feuille devient une porte vers l’autre bout', () => {
+  const room = {
+    entities: [], links: [],
+    reactions: [
+      { id: 'a', label: 'A', when: [{ on: 'level-starts' }], do: [{ do: 'send', message: 'pret' }], rerun: 'ignore' },
+      { id: 'b', label: 'B', when: [{ on: 'message', message: 'pret' }], do: [{ do: 'say', text: 'Prêt', seconds: 2 }], rerun: 'ignore' },
+    ],
+  } as unknown as Parameters<typeof sheetGraph>[0];
+  const line = (system: string, key: string, writes: string[] = []) => ({ system, key, label: key, detail: '', objects: new Map(), memories: new Set(), messages: new Set(writes), writes: new Set(writes), open: { at: system, id: key } }) as never;
+  const all = [line('reaction', 'a'), line('reaction', 'b'), line('dialogue', 'd', ['pret'])];
+  const onlyA = sheetGraph(room, [all[0]!], all);
+  expect(onlyA.nodes.find(node => node.id === 'reaction:a/do')!.doors).toEqual([{ dir: 'out', message: 'pret', chain: 'reaction:b', label: 'B' }]);
+  const onlyB = sheetGraph(room, [all[1]!], all);
+  expect(onlyB.nodes.find(node => node.id === 'reaction:b/when/0')!.doors!.map(door => door.chain)).toEqual(['reaction:a', 'dialogue:d']);
+  // Les deux dans la feuille : un fil, pas de porte.
+  const both = sheetGraph(room, [all[0]!, all[1]!], all);
+  expect(both.nodes.find(node => node.id === 'reaction:a/do')!.doors).toBeUndefined();
+});

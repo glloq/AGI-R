@@ -23,7 +23,13 @@ export interface SheetNode {
   /** Rows of text, for the layout (the view measures the real height). */
   readonly rows: number;
   readonly off?: boolean | undefined;
+  /**
+   * ORCH-G4: the doors of the node to chains of other sheets (a message heard elsewhere, a dialogue
+   * of the AIs that sends the message it waits for): `in` comes to it, `out` leaves it.
+   */
+  readonly doors?: readonly SheetDoor[] | undefined;
 }
+export interface SheetDoor { readonly dir: 'in' | 'out'; readonly message: string; readonly chain: string; readonly label: string }
 export interface SheetEdge { readonly from: string; readonly to: string; readonly kind: 'then' | 'while' | 'message' }
 export interface SheetGraph { readonly nodes: readonly SheetNode[]; readonly edges: readonly SheetEdge[]; readonly chains: number }
 
@@ -44,7 +50,11 @@ function sentMessages(steps: readonly Step[], into = new Set<string>()) {
   return into;
 }
 
-export function sheetGraph(room: ReactionRoom, lines: readonly LogicLine[]): SheetGraph {
+/**
+ * `all`: every line of the level, to find the other end of a message that leaves the sheet (ORCH-G4).
+ * Without it, the sheet has no doors.
+ */
+export function sheetGraph(room: ReactionRoom, lines: readonly LogicLine[], all: readonly LogicLine[] = []): SheetGraph {
   const nodes: SheetNode[] = [];
   const edges: SheetEdge[] = [];
   const reactions = new Map((room.reactions ?? []).map(item => [item.id, item]));
@@ -96,7 +106,34 @@ export function sheetGraph(room: ReactionRoom, lines: readonly LogicLine[]): She
     }
   }
   for (const [from, messages] of sends) for (const message of messages) for (const to of hears.get(message) ?? []) edges.push({ from, to, kind: 'message' });
-  return { nodes, edges, chains };
+  // ORCH-G4: the other ends outside the sheet, as doors on the node instead of a wire across the level.
+  const inside = new Set(lines.map(line => line.system + ':' + line.key));
+  const outSenders = new Map<string, SheetDoor[]>();
+  const outHearers = new Map<string, SheetDoor[]>();
+  for (const line of all) {
+    const chain = line.system + ':' + line.key;
+    if (inside.has(chain)) continue;
+    if (line.system === 'reaction') {
+      const reaction = reactions.get(line.key);
+      if (!reaction) continue;
+      for (const message of sentMessages(reaction.do)) outSenders.set(message, [...(outSenders.get(message) ?? []), { dir: 'in', message, chain, label: reaction.label }]);
+      for (const trigger of reaction.when) if (trigger.on === 'message') outHearers.set(trigger.message, [...(outHearers.get(trigger.message) ?? []), { dir: 'out', message: trigger.message, chain, label: reaction.label }]);
+    } else if (line.system === 'dialogue') {
+      for (const message of line.writes ?? []) outSenders.set(message, [...(outSenders.get(message) ?? []), { dir: 'in', message, chain, label: `dialogue « ${line.label} »` }]);
+    }
+  }
+  const withDoors = nodes.map(node => {
+    let doors: SheetDoor[] = [];
+    if (node.kind === 'when') {
+      const reaction = reactions.get(node.chain.slice('reaction:'.length));
+      const trigger = reaction?.when[Number(node.id.split('/').at(-1))];
+      if (trigger?.on === 'message') doors = outSenders.get(trigger.message) ?? [];
+    } else if (node.kind === 'do') {
+      for (const message of sends.get(node.id) ?? []) doors.push(...(outHearers.get(message) ?? []));
+    }
+    return doors.length ? { ...node, doors, rows: node.rows + doors.length } : node;
+  });
+  return { nodes: withDoors, edges, chains };
 }
 
 export const sheetNodeHeight = nodeHeight;

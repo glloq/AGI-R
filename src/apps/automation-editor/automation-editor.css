@@ -920,3 +920,6 @@
 .sheet-builtin { position: absolute; left: 8px; bottom: 8px; max-width: 60%; padding: 4px 8px; border: 1px dashed #3a4b5e; border-radius: 6px; background: #0f1722; color: #8fa3b8; font-size: .8rem; }
 .sheet-builtin summary { cursor: pointer; }
 .sheet-builtin-line { display: block; margin: 3px 0; padding: 2px 6px; border: 0; background: none; color: inherit; text-align: left; font-size: .78rem; }
+/* ORCH-G4: doors of a node to the other end of a message, in another sheet. */
+.sheet-door { display: block; margin: 3px 6px 0; padding: 1px 6px !important; border-radius: 9px; background: #2a2140; color: #d3b3f0; font-size: .72rem; cursor: pointer; }
+.sheet-door:hover, .sheet-door:focus-visible { background: #3a2c58; outline: none; }

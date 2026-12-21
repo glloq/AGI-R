@@ -119,13 +119,39 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
   const tabsBar = el('div', { class: 'sheet-tabs', role: 'tablist', 'aria-label': 'Feuilles de logique', 'data-sheet-tabs': '' });
   const openTabs: string[] = [];
   let activeTab = '';
-  const canvas = mountSheetCanvas(root, { open: chain => {
-    const line = current?.sections.flatMap(section => section.lines).find(item => item.system + ':' + item.key === chain);
-    if (!line) return;
-    lit = chain;
-    canvas.light(chain);
-    open(line);
-  } });
+  const lineOf = (chain: string) => current?.sections.flatMap(section => section.lines).find(item => item.system + ':' + item.key === chain);
+  /** ORCH-G4: the sheet a chain lives in: its first piece, else its puzzle, else the whole level. */
+  function homeOf(line: LogicLine) {
+    const piece = [...scope.places(line)][0];
+    return piece ? 'piece:' + piece : line.group ? 'topic:' + line.group : '';
+  }
+  const canvas = mountSheetCanvas(root, {
+    open: chain => {
+      const line = lineOf(chain);
+      if (!line) return;
+      lit = chain;
+      canvas.light(chain);
+      open(line);
+    },
+    go: chain => {
+      const line = lineOf(chain);
+      if (!line) return;
+      if (line.system === 'dialogue') { open(line); return; }
+      const tab = homeOf(line);
+      if (tab && !openTabs.includes(tab)) openTabs.push(tab);
+      activeTab = tab;
+      lit = chain;
+      draw();
+      if (!tab) open(line);
+    },
+    where: chain => {
+      const line = lineOf(chain);
+      if (!line) return '?';
+      if (line.system === 'dialogue') return 'ZIA';
+      const tab = homeOf(line);
+      return tab ? tabName(tab) : 'Tout le niveau';
+    },
+  });
   root.append(filters, context, litBar, groupBar, result);
   const sheets = mountSheets(root, commit, draw);
   root.prepend(tabsBar);
@@ -204,7 +230,7 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
       below = el('details', { 'data-sheet-builtin': '' }, el('summary', { text: `⚙ Intégré aux objets de la pièce (${builtin.length})` }));
       for (const line of builtin) below.append(button(`${line.label} · ${line.detail}`, { class: 'sheet-builtin-line', title: 'Régler dans Construire' }, () => open(line)));
     }
-    canvas.draw(sheetGraph(room ?? { entities: [], links: [] }, chains), activeTab, below);
+    canvas.draw(sheetGraph(room ?? { entities: [], links: [] }, chains, current!.sections.flatMap(section => section.lines)), activeTab, below);
     canvas.light(lit?.startsWith('reaction:') || lit?.startsWith('rule:') ? lit : undefined);
   }
   function draw() {

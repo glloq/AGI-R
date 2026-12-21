@@ -10,6 +10,10 @@ import { button, el } from './reaction-dom';
 export interface SheetCanvasHost {
   /** The card of a chain (`reaction:<id>` or `rule:<to>/<input>`). */
   open(chain: string): void;
+  /** ORCH-G4: a door followed: the sheet of `chain` opens on it (a dialogue opens the ZIA tab). */
+  go(chain: string): void;
+  /** Where `chain` lives, for the door's words (« Étage de ZIA », « ZIA »…). */
+  where(chain: string): string;
 }
 
 /** Where the author has moved nodes and how each sheet is framed, kept while the Lab is open. */
@@ -129,6 +133,18 @@ export function mountSheetCanvas(root: HTMLElement, host: SheetCanvasHost) {
       title: node.lines.join('\n') });
     if (node.off) box.dataset.off = '';
     box.append(el('small', { text: `${KIND_ICONS[node.kind] ?? ''} ${node.title}` }), ...node.lines.map(text => el('span', { text })));
+    // ORCH-G4: a door to the other end of a message, in another sheet (or the ZIA tab).
+    for (const door of node.doors ?? []) {
+      const where = host.where(door.chain);
+      const item = el('span', { class: 'sheet-door', role: 'link', tabindex: '0', 'data-sheet-door': door.chain, 'data-dir': door.dir,
+        title: door.dir === 'in' ? `Le message « ${door.message} » vient de « ${door.label} » (${where}) : ouvrir` : `Le message « ${door.message} » est attendu par « ${door.label} » (${where}) : ouvrir` },
+      `${door.dir === 'in' ? '← ✉' : '→ ✉'} ${door.message} · ${where}`);
+      const follow = (event: Event) => { event.stopPropagation(); event.preventDefault(); host.go(door.chain); };
+      item.addEventListener('click', follow);
+      item.addEventListener('pointerdown', event => event.stopPropagation());
+      item.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') follow(event); });
+      box.append(item);
+    }
     const place = moved.get(key)?.get(node.id) ?? [node.x, node.y];
     box.style.left = `${place[0]}px`;
     box.style.top = `${place[1]}px`;
