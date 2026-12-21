@@ -40,7 +40,9 @@ describe('assemblage animé → mécanisme', () => {
   });
 
   test('every animated assembly of the catalogue converts, with at least one moving part when it moves rigidly', async () => {
-    const keys = movingSections().flatMap(section => section.items.flatMap(item => (Array.isArray(item) ? item : [item]))).filter((value): value is string => typeof value === 'string' && value.startsWith('prefab:')).map(value => value.slice(7));
+    const keys = movingSections().flatMap(section => section.items.flatMap(item => (Array.isArray(item) ? item : [item]))).filter((value): value is string => typeof value === 'string' && value.startsWith('prefab:')).map(value => value.slice(7))
+      // The yellow arm alone (BRAS-JAUNE): a file of the game, opened by its own rig (bras-jaune.test.ts).
+      .filter(key => key !== 'robot-arm');
     expect(keys.length).toBeGreaterThan(10);
     for (const key of keys) {
       const { asset } = await convert(key);

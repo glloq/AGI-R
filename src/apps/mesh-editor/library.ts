@@ -43,6 +43,8 @@ export interface LibraryActions {
   assembly(key: string): void;
   /** The workshop robot arm cut into its pieces, joints ready (lot AR-2): the example of « liaisons ». */
   riggedArm(): void;
+  /** The game's yellow robot arm (the one of Complexe's animations), its six liaisons ready (lot BRAS-JAUNE). */
+  yellowArm(): void;
   /** Panneau image (lot MR-6): an image of the Lab's store, or a new one imported into it. */
   pickImage(): Promise<PickedImage | undefined>;
   /** A shape added at once, its settings in a window over the view (docs/128). */
@@ -229,6 +231,12 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
     return item(label, () => { remember('rigged:robot-arm'); actions.riggedArm(); }, `${label} : le bras d’atelier en pièces accrochées l’une à l’autre (tourelle, bras, avant-bras, poignet, doigts), axes et angles min/max réglés, curseurs dans Animer`, { meshRiggedArm: '' }, 'kit:robot-arm');
   }
 
+  /** Lot BRAS-JAUNE (greg 2026-12-21): the yellow arm of the game's animations, as a mechanism. */
+  function yellowArmItem() {
+    const label = 'Bras robotique jaune';
+    return item(label, () => { remember('rigged:yellow-arm'); actions.yellowArm(); }, `${label} : le bras des animations du jeu (sortie de boîte, salut de la salle rouge), base, épaule, coude, poignet et deux doigts en liaisons réglées ; « Publier » en fait un modèle, ses curseurs sont dans Animer`, { meshYellowArm: '' }, 'prefab:robot-arm');
+  }
+
   function modelItem(stored: StoredModel) {
     return item(stored.label, () => { remember(`model:${stored.id}`); void actions.editModel(stored); }, `Modifier une copie éditable de « ${stored.label} » (le modèle d’origine ne change pas)`, { meshModel: stored.id }, '⬚');
   }
@@ -241,7 +249,8 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
       ...(['text', 'image'] as const).map(panel => ({ key: `panel:${panel}`, label: panel === 'text' ? 'Panneau texte' : 'Panneau image', where: 'Panneaux forme affiche écriteau étiquette', source: 'shapes' as const, kind: 'object' as const, make: () => panelItem(panel) })),
       ...kitAssetIds.map(id => ({ key: `kit:${id}`, label: kitAssets[id].label, where: `${kitGroupOf(id)} ${kitAssets[id].category} kit`, source: 'kit' as const, kind: 'object' as const, make: () => kitItem(id, true) })),
       ...Object.keys(dressings).map(key => ({ key: `assembly:${key}`, label: prefabLibrary[key]!.label, where: 'Mobilier garni assemblage d’objets fixes meuble kit', source: 'kit' as const, kind: 'assembly' as const, make: () => assemblyItem(key) })),
-      ...animatedAssemblies().map(key => ({ key: `assembly:${key}`, label: prefabLibrary[key]!.label, where: 'Assemblages animés mécanisme porte kit', source: 'kit' as const, kind: 'animated' as const, make: () => assemblyItem(key) })),
+      ...animatedAssemblies().filter(key => key !== 'robot-arm').map(key => ({ key: `assembly:${key}`, label: prefabLibrary[key]!.label, where: 'Assemblages animés mécanisme porte kit', source: 'kit' as const, kind: 'animated' as const, make: () => assemblyItem(key) })),
+      { key: 'rigged:yellow-arm', label: 'Bras robotique jaune', where: 'Assemblages animés mécanisme bras robot articulé liaison jaune animations kit industrie', source: 'kit' as const, kind: 'animated' as const, make: () => yellowArmItem() },
       { key: 'rigged:robot-arm', label: 'Bras robotisé articulé', where: 'Assemblages animés mécanisme bras robot articulé liaison kit', source: 'kit' as const, kind: 'animated' as const, make: () => riggedArmItem() },
       ...library.list.map(record => ({ key: `mine:${record.id}`, label: record.asset.label, where: 'Mes créations', source: 'mine' as const, kind: kindOf(record.asset), make: () => mineRow(record) })),
       ...models.map(stored => ({ key: `model:${stored.id}`, label: stored.label, where: 'Modèles importés', source: 'models' as const, kind: 'object' as const, make: () => modelItem(stored) })),
@@ -342,7 +351,7 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
     if (kind === 'animated' && shows('kit')) {
       // Lot MA-1: the catalogue's animated assemblies (ready doors, hatches, lifts…), as mechanisms.
       const assemblies = animatedAssemblies();
-      parts.push(section('assemblies', 'Assemblages animés du kit', [riggedArmItem(), ...assemblies.map(assemblyItem)]));
+      parts.push(section('assemblies', 'Assemblages animés du kit', [yellowArmItem(), riggedArmItem(), ...assemblies.filter(key => key !== 'robot-arm').map(assemblyItem)]));
     }
     if (kind === 'assembly' && shows('kit')) {
       // Lot HABILLAGE-1: the kit's bare furniture with its objects, opened as an editable assembly.

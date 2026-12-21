@@ -179,6 +179,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     shape: id => { shapeWindow.open(id); },
     close: () => shapeWindow.close(),
     riggedArm: () => void openRiggedArm(),
+    yellowArm: () => void openYellowArm(),
     pickImage: async () => (await import('./picture-picker')).pickImage(dock),
     chose: view => leftViews.set(model.mode, view),
     confirm: async (title, text, yes) => await ask(dock, { title, text, choices: [{ id: 'yes', label: yes, tone: 'danger' }, { id: 'no', label: 'Annuler' }], focus: 'no' }) === 'yes',
@@ -884,6 +885,16 @@ export function mountMeshEditor(lab: MeshEditorHost) {
             return [`Copie éditable du modèle de « ${name} » (« ${stored.label} »).${forWhom}`, ...result.warnings].join(' ');
           });
         }
+        // Lot BRAS-JAUNE: the game's own yellow arm (a bundled file, not in the store), its liaisons rebuilt.
+        const { bundledModel } = await import('../../content/bundled-models');
+        if (bundledModel(wanted)?.manifest.role === 'articulated') {
+          const { loadRiggedYellowArm } = await import('../../rendering/mesh-asset/bundled-arm-rig');
+          const asset = await loadRiggedYellowArm(newAssetId(), nowIso());
+          return opened(undefined, () => {
+            model.open(asset, false);
+            return `Bras robotique jaune, le modèle de « ${name} » : ${asset.config.parts.length} liaisons (Mouvement › Pièces mobiles). « Publier » : « ${name} » prendra le nouveau modèle.${forWhom}`;
+          });
+        }
       }
       const kit = kitAssetFor(entity);
       const [{ editableFromKit }, { loadKitAssets }] = await Promise.all([import('../../rendering/mesh-asset/kit-source'), import('../../rendering/kit/decor-lots')]);
@@ -906,6 +917,11 @@ export function mountMeshEditor(lab: MeshEditorHost) {
    * copies of their models, what moves a moving part; the level does not change.
    */
   async function openAssembly(instance: string, members: readonly Entity[], ref = `assembly:${instance}`) {
+    // Lot BRAS-JAUNE: the yellow arm laid alone is a file of the game: its own rig, liaisons ready.
+    if (members.length === 1 && members[0]!.mechanism?.type === 'articulated' && members[0]!.importedModel) {
+      const { bundledModel } = await import('../../content/bundled-models');
+      if (bundledModel(members[0]!.importedModel)) return openYellowArm();
+    }
     await setOn(true);
     if (!on) return;
     const { assemblyLabel } = await import('../assembly-panel');
@@ -942,8 +958,27 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     });
   }
 
+  /**
+   * Lot BRAS-JAUNE (greg 2026-12-21): the game's yellow robot arm (Complexe's animations), its file
+   * rebuilt as a chain of liaisons (base, épaule, coude, poignet, doigts), in a tab of its own.
+   */
+  async function openYellowArm(say = '') {
+    await setOn(true);
+    if (!on) return;
+    await task(async () => {
+      const { loadRiggedYellowArm } = await import('../../rendering/mesh-asset/bundled-arm-rig');
+      const asset = await loadRiggedYellowArm(newAssetId(), nowIso());
+      return openTab(undefined, () => {
+        model.open(asset, false);
+        setMode('configure');
+        return `${say}Bras robotique jaune : ${asset.config.parts.length} liaisons (Mouvement › Pièces mobiles : axe, min et max, « Essayer »). « Publier » en fait un modèle ; posé dans le niveau, ses curseurs sont dans Animer.`;
+      });
+    });
+  }
+
   /** An animated assembly of the catalogue (« Assemblages animés » of the library), as a mechanism. */
   async function openPrefab(key: string) {
+    if (key === 'robot-arm') return openYellowArm();
     await openAssembly(key, prefabEntities(key), `prefab:${key}`);
   }
 
