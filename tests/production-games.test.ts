@@ -1,3 +1,6 @@
+import { syncPath } from './production-paths';
+import { pulse, syncRound } from '../src/content/synchronizer';
+import { synchronizerGame } from '../src/apps/mini-games/synchronizer';
 import { expect, it } from 'vitest';
 import { NO_INPUT, type ArcadeGame, type ArcadeState } from '../src/apps/mini-games/arcade';
 import { microcodeGame } from '../src/apps/mini-games/microcode';
@@ -42,5 +45,31 @@ for (const level of [-1, 0, 1, 2, 3, 4]) {
     }
     tap(microcodeGame, touch, 310, 266);
     expect(touch.phase).toBe('won');
+  });
+}
+
+for (const level of [-1, 0, 1, 2, 3, 4]) {
+  it('Synchronizer · phases, cycle et témoin au niveau ' + level, () => {
+    for (let seed = 1; seed <= 128; seed++) {
+      const s = synchronizerGame.init(level, seed);
+      s.phase = 'play';
+      const r = s.train;
+      expect(r).toEqual(syncRound(level, seed));
+      expect(r.cycle).toBeLessThanOrEqual(60);
+      expect(r.periods.every((p, i) => r.cycle % p === 0 && !pulse(r, i, r.target))).toBe(true);
+      let row = 0;
+      for (const k of syncPath(level, seed)) {
+        if (seed % 2) press(synchronizerGame, s, k);
+        else if (k === 'ArrowDown') row++;
+        else if (k === 'Enter') tap(synchronizerGame, s, 390, 320);
+        else tap(synchronizerGame, s, k === 'ArrowRight' ? 450 : 390, 80 + 55 * row);
+      }
+      expect(s.phase).toBe('won');
+      expect(r.periods.every((p, i) => r.phases[i] === r.target % p && pulse(r, i, r.target + r.cycle))).toBe(true);
+    }
+    const s = synchronizerGame.init(level, 11);
+    s.phase = 'play';
+    for (let i = 0; i < 3; i++) press(synchronizerGame, s, 'Enter');
+    expect(s.phase).toBe('lost');
   });
 }

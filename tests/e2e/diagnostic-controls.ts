@@ -1,4 +1,4 @@
-import { microRound } from '../../src/content/microcode';
+import { microPath, syncPath } from '../production-paths';
 import { expect, type Locator } from '@playwright/test';
 import { blackBoxRound } from '../../src/content/black-box';
 import { faultRound } from '../../src/content/fault-finder';
@@ -8,12 +8,14 @@ export const diagnostics = [
   { generation: 'g0', game: 'black-box', other: 'lights' },
   { generation: 'g2', game: 'fault-finder', other: 'pipes' },
   { generation: 'g3', game: 'microcode', other: 'classifier' },
+  { generation: 'g2', game: 'synchronizer', other: 'pipes' },
 ] as const;
 
 export async function solveDiagnostic(board: Locator, game: string, level: number, seed: number) {
   await expect(board).toHaveAttribute('data-mini-phase', 'ready');
   await board.click();
-  const keys = game === 'microcode' ? [...microRound(level, seed).witness.map(op => ({ F: 'ArrowUp', L: 'ArrowLeft', R: 'ArrowRight', B: 'b' })[op]), 'Enter']
+  const keys = game === 'microcode' ? microPath(level, seed)
+    : game === 'synchronizer' ? syncPath(level, seed)
     : game === 'black-box' ? blackPath(blackBoxRound(level, seed)) : faultPath(faultRound(level, seed));
   for (const key of keys) await board.press(key);
   await expect(board).toHaveAttribute('data-mini-phase', 'won');

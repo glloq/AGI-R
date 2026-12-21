@@ -20,6 +20,8 @@ export const MINI_GAME_RULES: Readonly<Record<MiniGameId, MiniGameRule>> = {
     hint: 'Flèches ou toucher pour sélectionner. Entrée mesure, Espace accuse. Le défaut inverse toutes les sorties à partir du module en panne.', done: 'Défaut isolé.' },
   'microcode': { rule: 'Programmer le robot pour atteindre le losange sans collision.',
     hint: '↑ avance, ← et → tournent. B avance au mur si disponible. Retour arrière retire, S lit un pas, Entrée exécute. Trois essais.', done: 'Trajet validé.' },
+  'synchronizer': { rule: 'Aligner les impulsions des lignes au top marqué puis tester.',
+    hint: '↑ ↓ choisissent une ligne. ← → ou − et + décalent sa phase. Entrée teste. P indique la période. Trois essais.', done: 'Signaux synchronisés.' },
   classifier: { rule: 'Déduire la règle des exemples puis trier six pièces sans erreur.',
     hint: 'A accepte, R refuse. Entrée continue. XOR signifie un seul des deux critères.', done: 'Les six pièces sont bien classées.' },
   target: { rule: 'Toucher les cibles avant qu’elles ne s’éteignent',
