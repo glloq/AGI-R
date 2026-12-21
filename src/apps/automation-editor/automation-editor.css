@@ -848,3 +848,19 @@
 .sheet-bar [data-auto-focus][aria-pressed="true"] { background: #24554d; border-color: #58cbb6; color: white; }
 .mixed-context .mixed-crumb { padding: 0 6px; font-size: .78rem; background: none; border: 1px solid #3a5568; color: #cfe; }
 .mixed-lines [data-graph-event] { --accent: #f0b45a; border-style: solid solid solid double; }
+
+/* ORCH-G1 (docs/131): « Sommaire » of the logic, above the lines. */
+.logic-sommaire { display: flex; flex-direction: column; gap: 2px; flex: 0 0 auto; max-height: 55%; overflow-y: auto; padding: 0 2px 8px; margin-bottom: 6px; border-bottom: 1px solid #2c3a4b; }
+.logic-sommaire[hidden] { display: none; }
+.logic-sommaire h3 { margin: 2px 0 4px; font-size: .95rem; }
+.logic-sommaire h4 { margin: 8px 0 2px; font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; color: #8fa3b8; }
+.logic-sommaire-row { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; padding: 3px 7px; border: 0; border-radius: 5px; background: none; color: inherit; text-align: left; font-size: .86rem; }
+.logic-sommaire-row:hover { background: #1d2a39; }
+.logic-sommaire-row[aria-current="true"] { background: #f0b45a22; color: #f0b45a; }
+.logic-sommaire-row small { color: #8193a6; white-space: nowrap; }
+.logic-sommaire-new { align-self: flex-start; border: 1px dashed #3a4b5e; background: none; color: #8fa3b8; font-size: .8rem; padding: 2px 8px; border-radius: 5px; }
+.logic-sommaire-object { display: grid; grid-template-columns: 1fr auto; gap: 0 6px; align-items: center; padding: 5px 7px; border: 1px solid #2c3a4b; border-radius: 6px; background: #16212e; }
+.logic-sommaire-object small { grid-column: 1; color: #8193a6; }
+.logic-sommaire-object button { grid-row: 1 / span 2; grid-column: 2; }
+/* ORCH-G1: a card docked at the right is the inspector of that node; the level's card comes back when it closes. */
+.studio-right:has(> .auto-below[data-reaction]) > .sandbox-editor { display: none; }
