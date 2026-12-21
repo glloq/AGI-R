@@ -158,6 +158,11 @@ export interface SideClimb {
   readonly incline?: true;
 }
 
+/** Id of a piece of a duct's roof (CONDUITS-13c): the editor hides it with the ceilings. */
+export const ductRoofId = (id: string, count: number) => `plan-duct-${id}-roof-${count}`;
+/** Whether an entity is a piece of a duct's roof (see {@link ductRoofId}). */
+export const isDuctRoof = (id: string) => /^plan-duct-.+-roof-\d+$/.test(id);
+
 /** A piece of a side whose floor or roof slants (CONDUITS-5, CONDUITS-13): heights at its near end, rises to its far end. */
 type Lean = { readonly axis: 'x' | 'z'; readonly from: number; readonly rise: number; readonly roof: number; readonly roofRise: number };
 
@@ -793,11 +798,18 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
   let count = 0;
   // The shell of the whole duct (PL-18, PL-29): its walls and roof gathered into entities of up to
   // 12 boxes, its plates and slabs likewise; a duct of 3 bends counts 2 or 3 entities, not 8.
-  let shell: { rect: Rect; y: number; height: number }[] | undefined;
+  let shell: { rect: Rect; y: number; height: number; group?: number }[] | undefined;
+  /** Which wall of the duct a shell box belongs to (CONDUITS-13c): the editor cuts one wall away, not both. */
+  let group = 0;
   let deck: { rect: Rect; y: number; height: number }[] | undefined;
+  let roof: { rect: Rect; y: number; height: number }[] | undefined;
   const box = (rect: Rect, y: number, height: number, label: string, structure: 'wall' | 'floor' = 'wall') => {
+    if (roof && label === 'Toit') {
+      roof.push({ rect, y, height });
+      return;
+    }
     if (shell && structure === 'wall') {
-      shell.push({ rect, y, height });
+      shell.push({ rect, y, height, group });
       return;
     }
     if (deck && structure === 'floor') {
@@ -812,7 +824,8 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
     } as Entity);
   };
   // One entity per run of up to 12 boxes: their bounding box, each box a collider painted alone.
-  const shellEntities = (boxes: readonly { rect: Rect; y: number; height: number }[], structure: 'wall' | 'floor' = 'wall') => {
+  // The roof apart from the walls (CONDUITS-13c): « Masquer les plafonds » hides it with the rooms' ceilings.
+  const shellEntities = (boxes: readonly { rect: Rect; y: number; height: number }[], structure: 'wall' | 'floor' = 'wall', top = false) => {
     for (let start = 0; start < boxes.length; start += 12) {
       const chunk = boxes.slice(start, start + 12);
       const low = [Math.min(...chunk.map(item => item.rect.x)), Math.min(...chunk.map(item => item.y)), Math.min(...chunk.map(item => item.rect.z))] as const;
@@ -820,7 +833,7 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
       const size = [0, 1, 2].map(axis => round(high[axis]! - low[axis]!)) as [number, number, number];
       const fraction = (value: number, axis: number) => Math.min(1, Math.max(0, (value - low[axis]!) / size[axis]!));
       entities.push({
-        id: `plan-duct-${duct.id}-${++count}`, label: `${structure === 'wall' ? 'Coque' : chunk.some(item => item.y + item.height > PLATE + EPS) ? 'Socle' : 'Fond'} · conduit ${duct.id}`, structure, solid: true, color: structure === 'wall' ? look.wall.tint : look.floor.tint,
+        id: top ? ductRoofId(duct.id, ++count) : `plan-duct-${duct.id}-${++count}`, label: `${top ? 'Toit' : structure === 'wall' ? 'Coque' : chunk.some(item => item.y + item.height > PLATE + EPS) ? 'Socle' : 'Fond'} · conduit ${duct.id}`, structure, solid: true, color: structure === 'wall' ? look.wall.tint : look.floor.tint,
         surface: structure === 'wall' ? { ...finish(look.wall), faces: { bottom: finish(look.roof) } } : { ...finish(look.wall), faces: { top: finish(look.floor) } },
         position: [0, 1, 2].map(axis => round((low[axis]! + high[axis]!) / 2)), size,
         ...(chunk.length > 1 || size.some((value, axis) => Math.abs(value - [chunk[0]!.rect.width, chunk[0]!.height, chunk[0]!.rect.depth][axis]!) > EPS) ? {
@@ -926,7 +939,7 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
     // The slab under a slope (CONDUITS-13): the hull stays closed below, as under its flat floor.
     const slab = label === 'Socle';
     entities.push({
-      id: `plan-duct-${duct.id}-${++count}`, label: `${label} en pente · conduit ${duct.id}`, structure: slab ? 'floor' : 'wall', solid: label === 'Paroi', ...(label === 'Toit' ? { castShadow: true } : {}), color: look.wall.tint,
+      id: label === 'Toit' ? ductRoofId(duct.id, ++count) : `plan-duct-${duct.id}-${++count}`, label: `${label} en pente · conduit ${duct.id}`, structure: slab ? 'floor' : 'wall', solid: label === 'Paroi', ...(label === 'Toit' ? { castShadow: true } : {}), color: look.wall.tint,
       surface: { ...finish(look.wall), faces: slab ? { top: finish(look.floor), bottom: finish(look.wall) } : { bottom: finish(look.roof) } },
       position: [round(rect.x + rect.width / 2), round(base + span / 2), round(rect.z + rect.depth / 2)], size: [rect.width, span, rect.depth],
       shear: { axis, rise, ...(Math.abs(topRise - rise) > EPS ? { top: topRise } : {}) },
@@ -934,16 +947,24 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
   };
   shell = [];
   deck = [];
+  roof = [];
+  const walls = sides.map((_, index) => sideWalls(sides, index, HALF, OUTER).map(strip => subtractAll([strip], [...lowSlabs, ...parentOuter, ...branchInside, ...mouthSlabs])));
   sides.forEach((_, index) => {
     // The shell runs on through the walls it crosses: their hole is cut around it (PL-18); a low
     // passage (crawl door) still cuts it, its lintel stays above the inside.
-    for (const piece of subtractAll(sideWalls(sides, index, HALF, OUTER), [...lowSlabs, ...parentOuter, ...branchInside, ...mouthSlabs])) {
-      for (const part of parts(index, piece)) {
-        if (part.lean) slanted(part.rect, part.lean.axis, part.lean.from, part.lean.rise, part.lean.roof, part.lean.roofRise, 'Paroi');
-        else box(part.rect, part.floor, round(part.top - part.floor), 'Paroi');
+    // The walls rise to the top of the roof, which lies between them (CONDUITS-13c, greg: one line
+    // along the top of the duct, not two).
+    walls[index]!.forEach((strip, side) => {
+      group = side;
+      for (const piece of strip) {
+        for (const part of parts(index, piece)) {
+          if (part.lean) slanted(part.rect, part.lean.axis, part.lean.from, part.lean.rise, round(part.lean.roof + DUCT.shell), part.lean.roofRise, 'Paroi');
+          else box(part.rect, part.floor, round(part.top + DUCT.shell - part.floor), 'Paroi');
+        }
       }
-    }
-    for (const piece of normalize(subtractAll([footprint(sides, index, OUTER)], [...lowSlabs, ...parentOuter, ...exits.map(exit => exit.outer), ...mouthSlabs, ...(around.roofHoles?.[duct.id] ?? []), ...topHoles]))) {
+      group = 0;
+    });
+    for (const piece of normalize(subtractAll([footprint(sides, index, OUTER)], [...lowSlabs, ...parentOuter, ...exits.map(exit => exit.outer), ...mouthSlabs, ...(around.roofHoles?.[duct.id] ?? []), ...topHoles, ...walls.flat(2)]))) {
       // The roof over a slope is one straight line (CONDUITS-13): its pieces are one slanted slab.
       let run: { rect: Rect; lean: Lean } | undefined;
       const flush = () => {
@@ -990,9 +1011,12 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
       for (const part of parts(index, piece)) if (part.floor <= EPS && !(part.climb && part.lean)) box(part.rect, 0, PLATE, 'Fond', 'floor');
     }
   });
-  shellEntities(shell);
+  // Each wall of the duct apart (all their pieces on the low side, then on the high side).
+  for (const side of [0, 1]) shellEntities(shell.filter(item => (item.group ?? 0) === side));
   shellEntities(deck, 'floor');
+  shellEntities(roof, 'wall', true);
   shell = undefined;
+  roof = undefined;
   deck = undefined;
   // In each low passage it crosses, a raised duct fills the opening under it (a sill).
   const seen = new Set<string>();

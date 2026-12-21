@@ -162,12 +162,12 @@ test('Conduits : téléportation au point cliqué d’un autre conduit, trou au 
   for (const [x, y] of await screen(view, [[-1.2, 0, -0.6], [-2.6, 0, -3.4]])) await page.mouse.click(x, y);
   await page.keyboard.press('Enter');
   await expect(view).toHaveAttribute('data-duct-selected', 'conduit-2');
-  // Its arrival closed (CONDUITS-3: a click on its ball), then « Téléporter » and a click on « conduit-1 ».
+  // Its arrival made a teleporter (a click on its ball, then « Téléporteur » closes it) and a click on « conduit-1 ».
   const [[ax, ay]] = await screen(view, [[-2.6, 0.51, -3.4]]) as [[number, number]];
   await page.mouse.click(ax, ay);
-  await side.locator('[data-duct-end-kind="cap"]').click();
+  await side.locator('[data-duct-end-jump="1"]').click();
   await expect(view).toHaveAttribute('data-duct-ends', 'open,cap');
-  await side.locator('[data-duct-add-jump="1"]').click();
+  await expect(side.locator('[data-duct-jump-hint]')).toBeVisible();
   const [[jx, jy]] = await screen(view, [[0, 0.39, 1.5]]) as [[number, number]];
   await page.mouse.click(jx, jy);
   await expect(view).toHaveAttribute('data-duct-jumps', '1>conduit-1');
@@ -185,6 +185,7 @@ test('Conduits : téléportation au point cliqué d’un autre conduit, trou au 
   await expect(view).toHaveAttribute('data-duct-falls', '');
   await side.locator('[data-duct-jump-remove="1"]').click();
   await expect(view).toHaveAttribute('data-duct-jumps', '');
+  await expect(view).toHaveAttribute('data-duct-ends', 'open,cap');
 });
 
 test('Conduits : le conduit entier glissé par sa poignée centrale, habillage et lumière changés (CD-5)', async ({ page }) => {
