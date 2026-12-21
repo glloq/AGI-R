@@ -390,7 +390,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
         view.dataset.ductPoints = stored.points.map(item => item.join(' ')).join(',');
         view.dataset.ductLevels = ductLevels(stored).join(',');
         view.dataset.ductEnds = `${endKind(stored, 0)},${endKind(stored, 1)}`;
-        view.dataset.ductFalls = (stored.openings ?? []).filter(item => item.face === 'bottom').map(item => `${item.side}:${item.at}${item.to ? `>${item.to}` : ''}${item.grate ? ' piège' : ''}`).join(',');
+        view.dataset.ductFalls = (stored.openings ?? []).filter(item => item.face === 'bottom').map(item => `${item.side}:${item.at}${item.to ? `>${item.to}` : ''}${item.grate ? ' piège' : ''}${item.oneWay ? ` sens ${item.oneWay}` : ''}`).join(',');
         view.dataset.ductJumps = (plan()?.portals ?? []).filter(item => item.from === stored.id && item.fromEnd !== undefined).map(item => `${item.fromEnd}>${item.to}`).join(',');
         view.dataset.ductGrates = (stored.openings ?? []).filter(item => item.face === 'top').map(item => `${item.side}:${item.at}${item.grate ? '#' : ''}`).join(',');
         view.dataset.ductFans = (stored.fans ?? []).join(',');
@@ -560,7 +560,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
   function extrasCard(whole: FloorPlan, duct: PlanDuct) {
     const others = storeyPlan(whole, duct.storey ?? 0).ducts.filter(item => item.id !== duct.id);
     const rows = (duct.openings ?? []).map((opening, index) => (opening.face === 'bottom'
-      ? `<div class="duct-row" data-duct-fall="${index}"><span>${opening.grate ? 'Grille piège' : 'Trou'}, côté ${opening.side + 1}</span><label class="duct-check" title="Une grille au fond qui cède quand R-01 roule dessus (sinon un trou ouvert)"><input type="checkbox" data-duct-trap="${index}"${opening.grate ? ' checked' : ''}> Piège</label><select data-duct-fall-to="${index}" title="Sans pièce dessous : le noir. Déconnexion (retour au départ) ou un conduit où R-01 ressort"><option value="">noir : déconnexion</option>${others.map(item => `<option value="${escape(item.id)}"${opening.to === item.id ? ' selected' : ''}>vers ${escape(item.id)}</option>`).join('')}</select><button type="button" data-duct-fall-remove="${index}" title="Retirer ce trou">×</button></div>`
+      ? `<div class="duct-row" data-duct-fall="${index}"><span>${opening.grate ? 'Grille piège' : 'Trou'}, côté ${opening.side + 1}</span><label class="duct-check" title="Une grille au fond qui cède quand R-01 roule dessus (sinon un trou ouvert)"><input type="checkbox" data-duct-trap="${index}"${opening.grate ? ' checked' : ''}> Piège</label>${opening.grate ? `<select data-duct-trap-way="${index}" title="La grille cède sous R-01 qui va dans ce sens (en marche avant comme en marche arrière) ; dans l’autre sens elle tient et il passe">${([[0, 'dans les deux sens'], [1, 'vers l’arrivée seulement'], [-1, 'vers le départ seulement']] as const).map(([value, label]) => `<option value="${value}"${(opening.oneWay ?? 0) === value ? ' selected' : ''}>${label}</option>`).join('')}</select>` : ''}<select data-duct-fall-to="${index}" title="Sans pièce dessous : le noir. Déconnexion (retour au départ) ou un conduit où R-01 ressort"><option value="">noir : déconnexion</option>${others.map(item => `<option value="${escape(item.id)}"${opening.to === item.id ? ' selected' : ''}>vers ${escape(item.id)}</option>`).join('')}</select><button type="button" data-duct-fall-remove="${index}" title="Retirer ce trou">×</button></div>`
       : `<div class="duct-row" data-duct-top="${index}"><span>Ouverture en haut, côté ${opening.side + 1}</span><label class="duct-check" title="Une grille : on voit à travers, R-01 ne passe pas"><input type="checkbox" data-duct-grate="${index}"${opening.grate ? ' checked' : ''}> Grille</label><button type="button" data-duct-fall-remove="${index}" title="Retirer cette ouverture">×</button></div>`));
     rows.push(...(duct.fans ?? []).map(side => `<div class="duct-row" data-duct-fan-row="${side}"><span>Ventilateur, côté ${side + 1}</span><button type="button" data-duct-fan-remove="${side}" title="Retirer ce ventilateur">×</button></div>`));
     rows.push(...whole.portals.filter(item => item.from === duct.id && item.fromEnd !== undefined).map(item => `<div class="duct-row" data-duct-jump="${item.fromEnd}"><span>${item.fromEnd ? 'Arrivée' : 'Départ'} → « ${escape(item.to)} »</span><button type="button" data-duct-jump-remove="${item.fromEnd}" title="Retirer cette téléportation">×</button></div>`));
@@ -777,6 +777,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
       render();
     };
     for (const box of all<HTMLInputElement>('[data-duct-trap]')) box.onchange = () => setTrap(Number(box.dataset.ductTrap), box.checked);
+    for (const select of all<HTMLSelectElement>('[data-duct-trap-way]')) select.onchange = () => setTrapWay(Number(select.dataset.ductTrapWay), Number(select.value));
     for (const select of all<HTMLSelectElement>('[data-duct-fall-to]')) select.onchange = () => setFallTo(Number(select.dataset.ductFallTo), select.value);
     for (const button of all<HTMLButtonElement>('[data-duct-fall-remove]')) button.onclick = () => removeFall(Number(button.dataset.ductFallRemove));
     for (const button of all<HTMLButtonElement>('[data-duct-jump-remove]')) button.onclick = () => removeJump(Number(button.dataset.ductJumpRemove) as 0 | 1);
@@ -937,7 +938,23 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     const openings = duct.openings.map((item, at) => {
       if (at !== index) return item;
       const next = { ...item, ...(trap ? { grate: true, length: Math.max(item.length ?? 0, TRAP_LENGTH) } : {}) };
-      if (!trap) delete (next as { grate?: unknown }).grate;
+      if (!trap) {
+        delete (next as { grate?: unknown }).grate;
+        delete (next as { oneWay?: unknown }).oneWay;
+      }
+      return next;
+    });
+    edit(duct.storey ?? 0, storeyOnly => setDuctOpenings(storeyOnly, duct.id, openings));
+    refresh();
+  }
+  /** A trap grate that gives way both ways, or only to R-01 going toward the arrival (1) or the start (−1) (lot CONDUITS-14). */
+  function setTrapWay(index: number, way: number) {
+    const duct = chosen();
+    if (!duct?.openings) return;
+    const openings = duct.openings.map((item, at) => {
+      if (at !== index) return item;
+      const next = { ...item, oneWay: way > 0 ? 1 as const : -1 as const };
+      if (!way) delete (next as { oneWay?: unknown }).oneWay;
       return next;
     });
     edit(duct.storey ?? 0, storeyOnly => setDuctOpenings(storeyOnly, duct.id, openings));
