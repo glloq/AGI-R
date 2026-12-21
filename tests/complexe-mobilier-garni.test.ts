@@ -33,11 +33,11 @@ describe('Complexe : l’étagère de la pièce sombre garnie par un assemblage 
   it('outil Déco › Garniture : l’étagère est « Rangée », clairsemée ou en désordre en un clic, l’étagère gardée', () => {
     const room = complexeRoom();
     const shelf = room.entities.find(entity => entity.id === DRESSED_SHELF)!;
-    expect(garnishOf(room, shelf)).toBe('tidy');
+    expect(garnishOf(room, shelf).garnish).toBe('tidy');
     for (const garnish of ['sparse', 'messy', 'none'] as const) {
       const next = currentRoomSchema.parse(regarnish(room, DRESSED_SHELF, garnish));
       expect(next.entities.find(entity => entity.id === DRESSED_SHELF)).toEqual(shelf);
-      expect(garnishOf(next, shelf), garnish).toBe(garnish);
+      expect(garnishOf(next, shelf).garnish, garnish).toBe(garnish);
     }
   });
 

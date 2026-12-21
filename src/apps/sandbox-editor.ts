@@ -1801,11 +1801,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   function showGarnish(current: Entity | undefined) {
     const base = draft ? garnishBase(draft, current) : undefined;
     renderGarnishPanel(garnishPanel, draft, base, {
-      choose: (baseId, garnish) => {
+      choose: (baseId, garnish, arrangement) => {
         if (!draft) return;
         let next: Room;
         try {
-          next = regarnish(draft, baseId, garnish);
+          next = regarnish(draft, baseId, garnish, arrangement);
         } catch (error) {
           message.textContent = describeError(error);
           return;

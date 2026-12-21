@@ -21,6 +21,13 @@ Demande de greg (2026-12-21, fil « Ajouter un outil Déco de meubles garnis »)
 - Complexe, pièce sombre : cliquer l'étagère de réserve garnie, puis section « Garniture » de l'inspecteur.
 - Toute salle : Outils › Déco › Garniture, glisser un meuble, puis changer sa garniture.
 
+## DECO-2 : plus de vie et meubles industriels (greg, 2026-12-21 10 h 50)
+- **Rien n'est parfaitement droit** : chaque objet d'une garniture est tourné de quelques degrés (champ `angle` existant, motif fixe `LEAN`), et trois fois plus en désordre (20° au plus). Les objets solides posés au sol restent d'équerre, pour garder des collisions simples.
+- **Arrangements** : un meuble peut se garnir de plusieurs façons (`Dressing.arrangement` + `more`, `arrangementsOf`). L'inspecteur montre une rangée « arrangement » au-dessus du style. `garnishOf` rend `{ garnish, arrangement }`.
+- **Postes complexes** : un objet `beside` est posé solide au sol à côté du meuble, avec ses collisions du kit (par exemple le chariot, la bouteille de gaz et l'extincteur du poste de soudure).
+- **Nouveaux** : établi (Mécanique, Électronique, Réparation de robot, Poste de soudure) ; étagère (+ Bacs de pièces) ; rayonnage (+ Bacs de pièces, Caisses et bidons) ; palette (Cartons, Caisses, Fûts, Bidons) ; table d'atelier (Atelier, Électronique, Pause) ; armoire à produits (2 jerricans et un extincteur à côté) ; casier ; armoire à rideau (Bureau, Atelier). Il y a 31 meubles en 8 groupes, et 11 objets au plus par arrangement.
+- Tests : tous les arrangements sont vérifiés (objets dans la boîte du meuble ou solides au sol à côté, sans chevauchement, au moins un objet tourné) ; l'e2e passe l'établi en poste de soudure. `npm test` : 491 fichiers verts.
+
 ## Suites possibles
-- Garnitures écrites à la main en plus des tirées (ex. « Pleine », « Bureau de chercheur »), à 8 objets au plus pour les PC modestes.
+- D'autres arrangements et postes (diable chargé, poste de contrôle, quai de chargement), toujours à 8-11 objets au plus pour les PC modestes.
 - Même section pour d'autres assets assemblables de plusieurs façons : il suffit de leur donner une table de variantes comme `dressings`.

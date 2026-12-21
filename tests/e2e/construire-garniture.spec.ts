@@ -15,7 +15,7 @@ test('Déco › Garniture : poser un bureau garni, changer sa garniture dans l�
   await expect(left.locator('[data-tool-family="deco"]')).toHaveAttribute('aria-pressed', 'true');
   const side = left.locator('[data-equipment-side]');
   await expect(side.locator('[data-equipment-group="Bureau et accueil"]')).toBeVisible();
-  await expect(side.locator('[data-equipment-model]')).toHaveCount(26);
+  await expect(side.locator('[data-equipment-model]')).toHaveCount(31);
   await side.locator('[data-equipment-model="prefab:dressed-desk"]').click();
   const item = side.locator('[data-equipment-item]').last();
   await expect(item).toContainText('Bureau');
@@ -35,14 +35,28 @@ test('Déco › Garniture : poser un bureau garni, changer sa garniture dans l�
   await page.locator('[data-garnish-panel] [data-garnish="none"]').click();
   await expect(page.locator('[data-garnish-panel] [data-garnish="none"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-garnish-panel] [data-garnish-state]')).toContainText('0 objet');
+  // Several arrangements (greg 2026-12-21): the workbench becomes a welding station, its cart beside it.
+  await side.locator('[data-equipment-model="prefab:dressed-workbench"]').click();
+  await side.locator('[data-equipment-item]').last().click();
+  await expect(page.locator('[data-garnish-panel] [data-garnish-arrangement="0"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('[data-garnish-panel] [data-garnish-arrangement="3"]').click();
+  await expect(page.locator('[data-garnish-panel] [data-garnish-arrangement="3"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-garnish-panel] [data-garnish="tidy"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-garnish-panel] [data-garnish-state]')).toContainText('6 objets');
   if (process.env.AGI_R_SHOTS) {
+    // Pictures for greg: each furniture with several arrangements, one after the other.
     const view = page.locator('canvas[data-robot-model]');
-    for (const garnish of ['tidy', 'sparse', 'messy']) {
-      await page.locator(`[data-garnish-panel] [data-garnish="${garnish}"]`).click();
-      await view.hover();
-      await page.keyboard.press('f');
-      await page.waitForTimeout(1500);
-      await view.screenshot({ path: `${process.env.AGI_R_SHOTS}/garniture-${garnish}.png` });
+    for (const model of ['workbench', 'pallet', 'table', 'storage-rack']) {
+      await side.locator(`[data-equipment-model="prefab:dressed-${model}"]`).click();
+      await side.locator('[data-equipment-item]').last().click();
+      const count = await page.locator('[data-garnish-panel] [data-garnish-arrangement]').count();
+      for (let index = 0; index < count; index++) {
+        await page.locator(`[data-garnish-panel] [data-garnish-arrangement="${index}"]`).click();
+        await view.hover();
+        await page.keyboard.press('f');
+        await page.waitForTimeout(1200);
+        await view.screenshot({ path: `${process.env.AGI_R_SHOTS}/${model}-${index}.png` });
+      }
     }
   }
 });

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { DRESSING_ROOMS, dressedEntities, dressedPrefabs, dressings, garnishBase, garnishOf, regarnish } from '../src/content/dressed-prefabs';
+import { DRESSING_ROOMS, arrangementsOf, dressedEntities, dressedPrefabs, dressings, garnishBase, garnishOf, regarnish } from '../src/content/dressed-prefabs';
 import { prefabEntities } from '../src/content/assembly-motion';
 import { insertPrefab } from '../src/content/prefabs';
 import { createClosedRoom } from '../src/content/room-builder';
@@ -15,24 +15,35 @@ const inside = (inner: { position: number[]; size: number[] }, outer: { position
   inner.position[axis]! + inner.size[axis]! / 2 <= outer.position[axis]! + outer.size[axis]! / 2 + 0.02;
 
 describe('mobilier garni', () => {
-  test('chaque assemblage : un meuble nu solide, des objets du kit posés dessus (au-dessus ou dans sa boîte), valides', () => {
+  test('chaque assemblage et chaque arrangement : un meuble nu solide, des objets du kit dessus (dans sa boîte) ou solides au sol à côté, valides', () => {
     for (const key of Object.keys(dressings)) {
-      const room = insertPrefab(createClosedRoom('r', 'Salle', { width: 6, depth: 6, height: 3 }), key, [0, 0, 0]);
-      const members = room.entities.filter(entity => entity.assembly === `${key}-1`);
-      const [base, ...items] = members;
-      expect(base!.model, key).toBe(dressings[key]!.base);
-      expect(base!.solid).toBe(true);
-      expect(items.length, key).toBeGreaterThan(1);
-      for (const item of items) {
-        expect(item.solid).toBe(false);
-        expect(item.parent).toBe(base!.id);
-        expect(item.model).not.toBe(base!.model);
-        // Within the furniture's footprint, standing no lower than its feet.
-        expect(inside(item, base!, 0) && inside(item, base!, 2), `${key} ${item.label}`).toBe(true);
-        expect(item.position[1] - item.size[1] / 2).toBeGreaterThanOrEqual(-1e-6);
-        expect(overlapping(room, item), `${key} ${item.label}`).toBeUndefined();
-      }
-      expect(currentRoomSchema.safeParse(room).success).toBe(true);
+      const placed = insertPrefab(createClosedRoom('r', 'Salle', { width: 6, depth: 6, height: 3 }), key, [0, 0, 0]);
+      const baseId = placed.entities.find(entity => entity.assembly === `${key}-1` && entity.model === dressings[key]!.base)!.id;
+      arrangementsOf(dressings[key]!).forEach((arrangement, index) => {
+        const room = currentRoomSchema.parse(regarnish(placed, baseId, 'tidy', index));
+        const base = room.entities.find(entity => entity.id === baseId)!;
+        const items = room.entities.filter(entity => entity.parent === baseId);
+        const where = `${key} › ${arrangement.label}`;
+        expect(base.solid).toBe(true);
+        expect(items.length, where).toBeGreaterThan(1);
+        expect(items.length, where).toBeLessThanOrEqual(11);
+        for (const item of items) {
+          expect(item.assembly).toBe(base.assembly);
+          expect(item.model).not.toBe(base.model);
+          expect(item.position[1] - item.size[1] / 2, `${where} ${item.label}`).toBeGreaterThanOrEqual(-1e-6);
+          if (item.solid) {
+            // Beside the furniture, on the floor, square to it.
+            expect(item.position[1] - item.size[1] / 2, `${where} ${item.label}`).toBeLessThan(1e-6);
+            expect(inside(item, base, 0) && inside(item, base, 2), `${where} ${item.label}`).toBe(false);
+            expect(item.angle).toBeUndefined();
+          } else {
+            // Within the furniture's footprint, a little turned (nothing perfectly straight).
+            expect(inside(item, base, 0) && inside(item, base, 2), `${where} ${item.label}`).toBe(true);
+          }
+          expect(overlapping(room, item), `${where} ${item.label}`).toBeUndefined();
+        }
+        expect(items.some(item => item.angle), where).toBe(true);
+      });
     }
   });
 
@@ -65,10 +76,10 @@ describe('garnitures du mobilier (outil Déco › Garniture)', () => {
   test('posé depuis l’outil, le meuble est « Rangée » ; chaque garniture se reconnaît après coup', () => {
     let level = room();
     const base = baseOf(level);
-    expect(garnishOf(level, base)).toBe('tidy');
+    expect(garnishOf(level, base).garnish).toBe('tidy');
     for (const garnish of ['sparse', 'messy', 'none', 'tidy'] as const) {
       level = currentRoomSchema.parse(regarnish(level, base.id, garnish));
-      expect(garnishOf(level, baseOf(level)), garnish).toBe(garnish);
+      expect(garnishOf(level, baseOf(level)).garnish, garnish).toBe(garnish);
     }
   });
 
@@ -84,7 +95,7 @@ describe('garnitures du mobilier (outil Déco › Garniture)', () => {
     expect(items).toHaveLength(5);
     const bare = regarnish(sparse, base.id, 'none');
     expect(bare.entities.filter(entity => entity.parent === base.id).map(entity => entity.id)).toEqual(['papier']);
-    expect(garnishOf(bare, baseOf(bare))).toBe('none');
+    expect(garnishOf(bare, baseOf(bare)).garnish).toBe('none');
   });
 
   test('un meuble nu du Catalogue se garnit : il prend un assemblage à lui, un clic choisit le tout', () => {
@@ -94,7 +105,7 @@ describe('garnitures du mobilier (outil Déco › Garniture)', () => {
     const base = dressed.entities.find(entity => entity.id === 'bureau')!;
     expect(base.assembly).toBe('dressed-desk-1');
     expect(garnishBase(dressed, dressed.entities.find(entity => entity.parent === 'bureau'))?.id).toBe('bureau');
-    expect(garnishOf(dressed, base)).toBe('tidy');
+    expect(garnishOf(dressed, base).garnish).toBe('tidy');
   });
 
   test('chaque meuble : clairsemée a moins d’objets, en désordre autant, jamais plus de 11 objets', () => {
@@ -109,5 +120,23 @@ describe('garnitures du mobilier (outil Déco › Garniture)', () => {
   test('l’outil Garniture range tous les meubles garnis, une fois chacun', () => {
     const listed = DRESSING_ROOMS.flatMap(([, keys]) => keys);
     expect([...listed].sort()).toEqual(Object.keys(dressings).sort());
+  });
+});
+
+describe('arrangements (outil Déco › Garniture)', () => {
+  test('chaque arrangement se reconnaît après coup, avec sa garniture', () => {
+    const placed = insertPrefab(createClosedRoom('r', 'Salle', { width: 8, depth: 8, height: 3 }), 'dressed-workbench', [0, 0, 0]);
+    const baseId = placed.entities.find(entity => entity.model === 'workbench')!.id;
+    arrangementsOf(dressings['dressed-workbench']!).forEach((_, arrangement) => {
+      for (const garnish of ['tidy', 'sparse', 'messy'] as const) {
+        const room = regarnish(placed, baseId, garnish, arrangement);
+        expect(garnishOf(room, room.entities.find(entity => entity.id === baseId)!), `${arrangement} ${garnish}`).toEqual({ garnish, arrangement });
+      }
+    });
+  });
+
+  test('le poste de soudure : chariot, bouteille et extincteur solides au sol, avec leurs collisions', () => {
+    const items = dressedEntities('dressed-workbench', { prefix: 'p', position: [0, 0.45, 0], arrangement: 3 }).filter(item => item.solid);
+    expect(items.map(item => item.model).sort()).toEqual(['fire-extinguisher', 'gas-bottle', 'welding-cart', 'workbench'].sort());
   });
 });
