@@ -30,7 +30,7 @@ Demande de greg (2026-12-21, fil « Montrer tous les sons des assets dans Sons �
 2. Nœud « Sons programmés » sous « Robot » : les sons des clips (Animer) et des réactions (Orchestrer) ; changer l'un, puis rouvrir Animer pour voir le changement.
 3. En jeu, hall : les convoyeurs frottent quand ils défilent ; dans la cage, un seul moteur pour le tapis montant.
 
-- Fusion de main : `tests/complexe.test.ts` était rouge sur main (205 objets pour un plafond de 199 après CONVOYEURS-1/2 et ACT-4) ; plafond relevé à 205 ici.
+- Fusion de main : `tests/complexe.test.ts` était rouge sur main (205 objets pour un plafond de 199 après CONVOYEURS-1/2 et ACT-4) ; plafond à 205 (PR 387 sur main).
 - Correctif CI : le volet Matières relisait l'état ouvert de ses listes avant de se redessiner (une liste ouverte se refermait quand le redessin passait avant l'événement toggle).
 
 ## Limites
