@@ -173,15 +173,20 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   // Lot CO-5: what moves in a workshop, from the engine's conveyor and articulated parts.
   industry: {
     name: 'Industrie',
-    help: 'Convoyeurs qui portent caisses et robot, bras d’atelier (le bras jaune articulé : ses articulations s’animent dans Animer) : de quoi monter une ligne de production.',
+    help: 'Convoyeurs qui portent caisses et robot, bras d’atelier (le bras jaune articulé : ses articulations s’animent dans Animer), robots mobiles (« Déplacement » dans leur fiche les fait suivre des points) : de quoi monter une ligne de production.',
     types: ['conveyor', 'articulated'],
-    assets: ['robot-arm', 'agv'],
+    assets: ['robot-arm', 'agv', 'robot-vacuum', 'quadruped', 'drone'],
     models: [
       { value: 'conveyor', label: 'Convoyeur' },
       // Lot BRAS-JAUNE (greg 2026-12-21): the articulated arm of Complexe's animations, alone.
       { value: 'prefab:robot-arm', label: 'Bras jaune articulé' },
       { value: 'prefab:robot-arm-cell', label: 'Cellule de bras' },
       { value: 'kit:robot-arm', label: 'Bras (décor)' },
+      // Lot ROBOTS-1 (docs/133): robots that travel, « Déplacement » in their sheet.
+      { value: 'kit:agv', label: 'AGV' },
+      { value: 'kit:quadruped', label: 'Quadrupède' },
+      { value: 'kit:robot-vacuum', label: 'Aspirateur' },
+      { value: 'kit:drone', label: 'Drone' },
     ],
     next: 'do',
     unlinked: 'Tourne seul, sans commande',

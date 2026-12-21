@@ -1,6 +1,7 @@
 import { ROUTE_POINTS, type Entity, type Room } from '../content/room';
 import { ruleSources } from '../content/wiring-rules';
 import { routeClipId, routeLeg } from '../content/route-clips';
+import { firstPoints, mobileRobot, travelling } from '../content/mobile-robots';
 import { withFormChange } from '../content/forms';
 import { platformChoice, PLATFORM_EDGES, PLATFORM_KINDS, PLATFORM_MOUNTS, PLATFORM_STYLES, PLATFORM_TINTS, railable, type PlatformMount } from '../geometry/platform';
 import { againstWall, nearestWall, withCeilingRods } from '../content/platform-anchors';
@@ -226,6 +227,13 @@ const MOVES: Record<Move, { label: string; icon: string; title: string }> = {
   signal: { label: 'Sur signal', icon: '<rect x="2" y="13" width="8" height="4"/><path d="M15 4v6M12 7h6M15 14v6"/>', title: 'Va au dernier point tant qu’un bouton, un levier ou une plaque est actif, revient sinon' },
   auto: { label: 'R-01 dessus', icon: '<rect x="2" y="15" width="10" height="3"/><rect x="4" y="9" width="5" height="5"/><path d="M15 16h6M18 13l3 3-3 3"/>', title: 'Part quand R-01 monte dessus, revient après son départ' },
 };
+/** The same choices in a mobile robot's words (lot ROBOTS-1). */
+const ROBOT_MOVES: Partial<Record<Move, { label: string; title: string }>> = {
+  none: { label: 'À l’arrêt', title: 'Le robot reste en place' },
+  cycle: { label: 'Tout seul', title: 'Suit ses points sans fin : il tourne vers le suivant, accélère, freine, et revient de face' },
+  signal: { label: 'Sur signal', title: 'Va au dernier point tant qu’un bouton, un levier ou une plaque est actif, revient en marche arrière sinon' },
+  auto: { label: 'R-01 dessus', title: 'Part quand R-01 monte dessus, revient en marche arrière après son départ' },
+};
 const metres = (value: number) => `${String(Math.round(value * 100) / 100).replace('.', ',')} m`;
 
 /**
@@ -235,23 +243,28 @@ const metres = (value: number) => `${String(Math.round(value * 100) / 100).repla
  */
 export function movementSection(entity: Entity, update: Update, room: Room | undefined, redraw: (next: Entity) => void, animate?: (clip: string) => void, folded = false): HTMLElement {
   const route = entity.route;
-  const box = platformFold('platform-movement', 'Mouvement', !folded || Boolean(route));
+  const robot = mobileRobot(entity);
+  const box = platformFold('platform-movement', robot ? 'Déplacement' : 'Mouvement', !folded || Boolean(route));
   box.dataset.platformMovement = route?.mode ?? 'none';
   const write = (change: (current: Route | undefined) => Route | undefined, live = false) => {
     let next: Entity | undefined;
     update(entity.id, item => {
       const value = change(item.route);
       // A moving platform is never a trap too (room.ts): choosing a movement drops the trap.
-      const { route: _old, trap: _trap, ...rest } = item;
+      const { route: _old, trap: _trap, ...kept } = item;
       void _old;
+      const rest = robot && value ? travelling(kept) : kept;
       return (next = value ? { ...rest, route: value } : { ...rest, ...(_trap ? { trap: _trap } : {}) });
     }, live);
     if (!live && next) redraw(next);
   };
   const sources = signalSources(entity, room);
-  const buttons = (Object.keys(MOVES) as Move[]).map(move => {
-    const b = el('button', { type: 'button', className: 'platform-choice', title: MOVES[move].title });
-    b.innerHTML = `${svg(MOVES[move].icon)}<span>${MOVES[move].label}</span>`;
+  // A robot that carries nobody has no « R-01 dessus » (kept when a room already says so).
+  const moves = (Object.keys(MOVES) as Move[]).filter(move => move !== 'auto' || !robot || robot.rides || route?.mode === 'auto');
+  const buttons = moves.map(move => {
+    const { icon, label, title } = { ...MOVES[move], ...(robot ? ROBOT_MOVES[move] : {}) };
+    const b = el('button', { type: 'button', className: 'platform-choice', title });
+    b.innerHTML = `${svg(icon)}<span>${label}</span>`;
     b.dataset.platformMove = move;
     b.setAttribute('aria-pressed', String((route?.mode ?? 'none') === move));
     if (move === 'signal' && !sources.length) {
@@ -259,7 +272,7 @@ export function movementSection(entity: Entity, update: Update, room: Room | und
       b.title = 'Posez d’abord un bouton, un levier ou une plaque dans la salle';
     }
     b.onclick = () => write(current => move === 'none' ? undefined : {
-      points: current?.points ?? [[2, 0, 0]], speed: current?.speed ?? 0.6, dwell: current?.dwell ?? 1.5, mode: move,
+      points: current?.points ?? (robot ? firstPoints(entity, robot) : [[2, 0, 0]]), speed: current?.speed ?? robot?.speed ?? 0.6, dwell: current?.dwell ?? 1.5, mode: move,
       ...(current?.legs ? { legs: current.legs } : {}),
       ...(move === 'cycle' && current?.closed ? { closed: true as const } : {}),
       ...(move === 'signal' ? { on: current?.on && sources.some(source => source.entity === current.on) ? current.on : sources[0]!.entity! } : {}),
@@ -270,6 +283,10 @@ export function movementSection(entity: Entity, update: Update, room: Room | und
   row.setAttribute('aria-label', 'Mouvement');
   row.dataset.platform = 'move';
   box.append(row);
+  if (robot && !route) {
+    if (entity.mechanism || entity.grippable) box.append(el('p', { className: 'hint' }, 'Dès qu’il se déplace seul, il ne se pousse plus et ne se prend plus.'));
+    return box;
+  }
   if (!route) return box;
   // Lot PF-5 (answers 705, 729): the same route in « Animer », its points editable there too.
   if (animate) {
@@ -343,7 +360,9 @@ export function movementSection(entity: Entity, update: Update, room: Room | und
     const next = last.map((value, k) => Math.max(k === 1 ? -10 : -20, Math.min(k === 1 ? 10 : 20, Math.round((value + flat[k]!) * 100) / 100))) as [number, number, number];
     return { ...current, points: [...current.points, next] };
   });
-  box.append(el('p', { className: 'hint' }, 'Points en mètres depuis sa place (x gauche-droite, haut, z avant-arrière) : le trajet est tracé en bleu dans la vue.'), list, add);
+  box.append(el('p', { className: 'hint' }, robot
+    ? 'Tirez les points bleus dans la vue (Maj : en hauteur), ou réglez-les ici en mètres depuis sa place. Il s’arrête devant un obstacle.'
+    : 'Points en mètres depuis sa place (x gauche-droite, haut, z avant-arrière) : le trajet est tracé en bleu dans la vue.'), list, add);
 
   const slider = (label: string, key: 'speed' | 'dwell', min: number, max: number, step: number, show: (value: number) => string) => {
     const range = el('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(route[key]) });
@@ -374,6 +393,21 @@ export function movementSection(entity: Entity, update: Update, room: Room | und
 /** What may command a platform: the yes/no outputs of the other objects of the room. */
 function signalSources(entity: Entity, room: Room | undefined) {
   return room ? ruleSources(room).filter(source => source.type === 'boolean' && source.entity !== undefined && source.entity !== entity.id && !source.key.startsWith('@')) : [];
+}
+
+/** Mechanisms a mobile robot may drop to travel: pushed, or taken in hand. */
+const HANDLED = ['push-block', 'item'];
+
+/**
+ * « Déplacement » of a mobile robot of the kit (lot ROBOTS-1, docs/133): the moving platforms'
+ * own route, in its words; undefined for any other object, or one with a mechanism to keep.
+ */
+export function robotSection(entity: Entity, update: Update, room?: Room, animate?: (clip: string) => void): HTMLElement | undefined {
+  if (!mobileRobot(entity) || entity.mount || (entity.mechanism && !HANDLED.includes(entity.mechanism.type))) return undefined;
+  const section = el('section', { className: 'form-settings platform-settings' }, el('h3', {}, 'Robot mobile'));
+  section.dataset.robotSettings = entity.model!;
+  section.append(movementSection(entity, update, room, next => section.replaceWith(robotSection(next, update, room, animate) ?? ''), animate));
+  return section;
 }
 
 type Trap = NonNullable<Entity['trap']>;
