@@ -31,12 +31,14 @@ export const ROOM_LIGHT_TINTS: Record<RoomLightMode, readonly [number, number, n
 export const GLOW_LIFT = 1.25;
 
 /**
- * The colour a room's ambience is multiplied by: its light mode's (EX-1), lifted a notch when its
- * ceiling glows (MS-3); undefined when unchanged (white).
+ * The colour a room's ambience is multiplied by: its light mode's (EX-1), else `fallback` (a dark
+ * room's), lifted a notch when its ceiling glows (MS-3) and scaled by its strength (`lightLevel`);
+ * undefined when unchanged (white: the level's light as it is).
  */
-export function roomTint(room: { readonly light?: RoomLightMode; readonly fixtures?: { readonly kind: string } }): readonly [number, number, number] | undefined {
-  const base = room.light ? ROOM_LIGHT_TINTS[room.light] : undefined;
-  if (room.fixtures?.kind !== 'glow' || room.light === 'dark') return base;
+export function roomTint(room: { readonly light?: RoomLightMode; readonly fixtures?: { readonly kind: string }; readonly lightLevel?: number }, fallback?: readonly [number, number, number]): readonly [number, number, number] | undefined {
+  const base = room.light ? ROOM_LIGHT_TINTS[room.light] : fallback;
+  const lift = (room.fixtures?.kind === 'glow' && room.light !== 'dark' ? GLOW_LIFT : 1) * (room.lightLevel ?? 1);
+  if (lift === 1) return base;
   const [r, g, b] = base ?? [1, 1, 1];
-  return [r * GLOW_LIFT, g * GLOW_LIFT, b * GLOW_LIFT];
+  return [r * lift, g * lift, b * lift];
 }

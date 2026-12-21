@@ -1,4 +1,5 @@
 import { descendants, sceneTree, type TreeNode } from '../content/hierarchy';
+import { ROOM_LIGHT_MODES } from '../content/floor-plan-data';
 import { planRoomGroups } from '../content/room-groups';
 import { icon } from './icons';
 import type { Entity, Room } from '../content/room';
@@ -51,6 +52,10 @@ export interface LevelLinks {
   selectRoute(id: string): void;
   /** Whether the inspector shows the robot's settings (its row is then the chosen one). */
   robotShown?(): boolean;
+  /** Shows the level's light (`''`) or a room's in the inspector (lot LUMIERE-PIECE). */
+  showLight?(target: string): void;
+  /** The light the inspector shows: `''` the level's, a room's id, undefined none. */
+  lightShown?(): string | undefined;
 }
 
 /** The tabs of « Réglages niveau » the root lists, in the dialog's order (level-dialog.ts). */
@@ -179,7 +184,14 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
       const subset = room.entities.filter(entity => inside.has(entity.id));
       // First, the room's lights: one click selects them all (lot LUMIERE-1, note 15).
       const lamps = room.entities.filter(entity => entity.mechanism?.type === 'light' && (inside.has(entity.id) || everything().includes(entity.id))).map(entity => entity.id);
-      list.append(lightRow(`room-light:${id}`, 'Lumières de la pièce', lamps.length ? `${lamps.length} lampe${lamps.length > 1 ? 's' : ''}` : 'aucune', () => { if (lamps.length) editor.selectGroup(lamps); }));
+      // With a plan, its row sets the room's ambience in the inspector (LUMIERE-PIECE); else it chooses the lamps.
+      const planned = room.floorPlan?.rooms.find(item => item.id === id);
+      const count = lamps.length ? `${lamps.length} lampe${lamps.length > 1 ? 's' : ''}` : 'aucune lampe';
+      const lights = lightRow(`room-light:${id}`, planned && level?.showLight ? 'Lumière' : 'Lumières de la pièce', planned && level?.showLight ? (planned.light ? ROOM_LIGHT_MODES[planned.light].label : 'comme le niveau') : count,
+        () => { if (planned && level?.showLight) level.showLight(id); else if (lamps.length) editor.selectGroup(lamps); });
+      if (planned && level?.showLight) lights.title = `Lumière de la pièce (${count}) : couleur, force, lampes du plafond et lampes posées, dans l’inspecteur`;
+      markLight(lights, id);
+      list.append(lights);
       // Roots of the group: members whose support is not in the same room.
       for (const node of sceneTree(subset)) list.append(item(node, selected, active));
       li.append(list);
@@ -410,6 +422,13 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     return mark;
   }
 
+  /** A light row is the chosen one while the inspector shows that light. */
+  function markLight(li: HTMLLIElement, target: string) {
+    const chosen = level?.lightShown?.() === target;
+    li.setAttribute('aria-selected', String(chosen));
+    if (chosen) li.dataset.active = 'true';
+  }
+
   /** A light line of the tree (a source, or the lights of a room). */
   function lightRow(key: string, name: string, kindText: string, onClick: () => void) {
     const child = document.createElement('li');
@@ -455,7 +474,8 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     };
     const label = document.createElement('span');
     label.className = 'scene-tree-label';
-    label.textContent = 'Lumière globale';
+    label.textContent = 'Lumière du niveau';
+    markLight(li, '');
     // One row for the light of the level (ambience, suns, shadow sun: set in the inspector's place),
     // then every light source of the level (lot LUMIERE-1, greg's notes 13 and 14).
     const sources = room.entities.filter(entity => entity.mechanism?.type === 'light');
@@ -463,8 +483,8 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     tag.className = 'scene-tree-kind';
     tag.textContent = `${room.lighting?.sun ? 'Soleil à ombre · ' : ''}${sources.length} source${sources.length > 1 ? 's' : ''}`;
     row.append(toggle, treeMark('sun', 'Lumière'), label, tag);
-    row.title = 'Ciel, soleils d’ambiance et soleil à ombre : réglés à la place de l’inspecteur ; dessous, toutes les lampes du niveau';
-    row.onclick = () => onLight('ambient');
+    row.title = 'La base de toutes les pièces (ciel, soleils, ombres), réglée dans l’inspecteur ; dessous, toutes les lampes du niveau';
+    row.onclick = () => { if (level?.showLight) level.showLight(''); else onLight('ambient'); };
     li.append(row);
     if (open) {
       const group = document.createElement('ul');
@@ -491,7 +511,7 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     // The branch holding the active object opens (its ancestors), the rest keeps its state.
     const byId = new Map(room.entities.map(entity => [entity.id, entity]));
     for (let parent = active ? byId.get(active)?.parent : undefined, depth = 0; parent && depth < 16; parent = byId.get(parent)?.parent, depth++) expanded.add(parent);
-    const key = `${filter.value}|${JSON.stringify(room.entities.map(entity => [entity.id, entity.label, entity.parent ?? '', editor.isHidden(entity.id), editor.isLocked(entity.id), meshKind(entity), entity.position[0], entity.position[2]]))}|${Boolean(room.lighting?.fill)},${room.lighting?.sun ?? true}|${[...selected].join(',')}|${[...expanded].join(',')}|${(room.routes ?? []).map(route => route.id).join(',')}|${room.objectives?.steps.length ?? 0}|${room.floorPlan?.rooms.length ?? -1}|${room.title}|${Boolean(level?.robotShown?.())},${room.entities.some(entity => entity.mechanism?.type === 'capsule' && entity.mechanism.start)}`;
+    const key = `${filter.value}|${JSON.stringify(room.entities.map(entity => [entity.id, entity.label, entity.parent ?? '', editor.isHidden(entity.id), editor.isLocked(entity.id), meshKind(entity), entity.position[0], entity.position[2]]))}|${Boolean(room.lighting?.fill)},${room.lighting?.sun ?? true}|${[...selected].join(',')}|${[...expanded].join(',')}|${(room.routes ?? []).map(route => route.id).join(',')}|${room.objectives?.steps.length ?? 0}|${room.floorPlan?.rooms.length ?? -1}|${room.title}|${Boolean(level?.robotShown?.())},${level?.lightShown?.() ?? '-'},${JSON.stringify(room.floorPlan?.rooms.map(item => item.light ?? '') ?? [])},${room.entities.some(entity => entity.mechanism?.type === 'capsule' && entity.mechanism.start)}`;
     if (!force && key === shown) return;
     shown = key;
     const query = filter.value.trim().toLowerCase();

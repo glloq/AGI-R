@@ -171,6 +171,13 @@ export function mountLabEditing(lab: LabEditingHost) {
     settings.showRobot(true);
   }, {
     robotShown: () => settings.robotShown,
+    // The light of the level and of each room, in the inspector (lot LUMIERE-PIECE).
+    showLight: target => {
+      // The inspector itself shows the light: the level's settings docked in its place step aside.
+      levelDialog?.close();
+      settings.showLight(target);
+    },
+    lightShown: () => settings.lightShown,
     // « Niveau », the root of the tree (lot C5): settings by tab, the 2D plan, the routes.
     openTab: tab => void openLevel(tab, undefined, true),
     openPlan: () => floorPlan.open(),
@@ -304,6 +311,8 @@ export function mountLabEditing(lab: LabEditingHost) {
     openPlan: focus => { if (editor.editing) floorPlan.open(focus); }, planSlot: host.querySelector<HTMLElement>('[data-plan-element-slot]')!, openLevel: tab => void openLevel(tab), arm: kind => tools.arm(kind), reading: host.querySelector<HTMLElement>('[data-reading-slot]')!,
     // The robot's settings (greg 2026-12-11): a recharge station put in the view; its animations in « Animer ».
     addStation: () => catalogAdd('capsule-station'),
+    editLight: editView,
+    openLights: () => void lightingPanel.open(),
     animate: clip => void (async () => {
       const mode = await animationMode();
       if (!mode) return;
@@ -314,6 +323,7 @@ export function mountLabEditing(lab: LabEditingHost) {
   });
   // The robot's row of the tree is the chosen one while the inspector shows its settings.
   const stopRobot = settings.onRobot(() => sceneTreePanel.render());
+  const stopLight = settings.onLight(() => sceneTreePanel.render());
   // Catalogue: drag into the view (surface-aware preview), or click to drop at the view centre.
   function catalogAdd(value: string) {
     if (!editor.editing) {
@@ -523,6 +533,7 @@ export function mountLabEditing(lab: LabEditingHost) {
       meshes?.dispose();
       sounds?.dispose();
       stopRobot();
+      stopLight();
       settings.dispose();
       meshPanel.dispose();
       sceneTreePanel.dispose();
