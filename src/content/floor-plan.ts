@@ -1486,7 +1486,7 @@ export function applyFloorPlan(room: Room, input: FloorPlanInput): Room {
   // approach wires are rebuilt, except for a door the author drives with a signal of their own.
   // A door that now leads nowhere has no mechanism: what was wired to it goes too.
   const shut = new Set(structure.filter(entity => entity.structure === 'door' && !entity.mechanism).map(entity => entity.id));
-  const authored = room.links.filter(link => ids.has(link.from) && ids.has(link.to) && !shut.has(link.to) && !shut.has(link.from) && !link.from.startsWith('plan-zone-') && !/^plan-duct-.+-(?:approach|reader)-\d+$/.test(link.from) && !(link.from.startsWith('plan-stairs-') && link.from.endsWith('-placard-zone')));
+  const authored = room.links.filter(link => ids.has(link.from) && ids.has(link.to) && !shut.has(link.to) && !shut.has(link.from) && !link.from.startsWith('plan-zone-') && !/^plan-duct-.+-(?:approach-\d+|reader-\d+|opening-\d+-(?:sensor|timer))$/.test(link.from) && !(link.from.startsWith('plan-stairs-') && link.from.endsWith('-placard-zone')));
   const driven = new Set(authored.map(link => link.to));
   const approach = floorPlanLinks(plan).filter(link => !driven.has(link.to) && ids.has(link.from) && ids.has(link.to));
   const used = new Set(approach.map(link => link.from));
