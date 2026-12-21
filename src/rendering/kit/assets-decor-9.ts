@@ -60,28 +60,6 @@ const safetyFence: Builder = ({ body }, { size, color }) => {
   warning(body, 0, y0 + 0.65 * h, 0.3 * d + skin, 0.08 * Math.min(w, h));
 };
 
-/** Autonomous mobile robot: low body on wheels, bumpers, rubber deck, lidar, emergency stop, status strip. */
-const agv: Builder = ({ body }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const put = fitted(size);
-  const y0 = -h / 2;
-  const r = Math.min(0.16 * h, 0.12 * d, 0.12 * w);
-  for (const side of [-1, 1]) for (const z of [-0.25 * d, 0.25 * d]) body.prism([0, y0 + r, z], 0, side * 0.44 * w, side * 0.5 * w, r, 10, black);
-  put(body, [-0.44, 0.44], [0.12, 0.75], [-0.46, 0.46], c.base);
-  for (const z of [[0.46, 0.5], [-0.5, -0.46]] as const) put(body, [-0.44, 0.44], [0.12, 0.3], z, black);
-  put(body, [-0.42, 0.42], [0.75, 0.78], [-0.44, 0.44], darkSteel);
-  const zf = 0.46 * d + skin;
-  body.face([0, y0 + 0.5 * h, zf], [0.6 * w, 0.05 * h, 0], 2, 1, green);
-  for (const x of [-0.3, 0.3]) body.face([x * w, y0 + 0.4 * h, zf], [0.12 * w, 0.06 * h, 0], 2, 1, hazard);
-  const rl = 0.08 * Math.min(w, d);
-  body.prism([0.28 * w, 0, 0.3 * d], 1, y0 + 0.78 * h, y0 + 0.9 * h, rl, 10, darkSteel);
-  body.prism([0.28 * w, 0, 0.3 * d], 1, y0 + 0.9 * h, y0 + 0.96 * h, 0.8 * rl, 10, black);
-  const re = 0.05 * Math.min(w, d);
-  body.prism([-0.34 * w, 0, -0.34 * d], 1, y0 + 0.78 * h, y0 + 0.84 * h, 1.3 * re, 8, hazard);
-  body.prism([-0.34 * w, 0, -0.34 * d], 1, y0 + 0.84 * h, y0 + 0.92 * h, re, 8, alarm);
-};
-
 /** Detached robot head: visor with two eyes, mouth grille, ears, antenna, cables out of the neck. */
 const robotHead: Builder = ({ body }, { size, color }) => {
   const [w, h, d] = size;
@@ -124,63 +102,6 @@ const servoMotor: Builder = ({ body }, { size, color }) => {
   put(body, [0.12, 0.2], [0.78, 0.86], [-0.45, 0.45], white);
   put(body, [-0.08, 0.4], [0.78, 0.86], [-0.06, 0.06], white);
   body.disc([0.16 * w, y0 + 0.86 * h + skin, 0], 1, 0.05 * m, 6, darkSteel, 1);
-};
-
-/** Quadcopter drone: body, four arms with motors and two-blade propellers, skids, camera gimbal, navigation lights. */
-const drone: Builder = ({ body }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const put = fitted(size);
-  const y0 = -h / 2;
-  const m = Math.min(w, d);
-  put(body, [-0.14, 0.14], [0.3, 0.62], [-0.2, 0.2], c.base);
-  put(body, [-0.1, 0.1], [0.62, 0.7], [-0.14, 0.14], c.dark);
-  const half = Math.min(0.012, 0.05 * h, 0.02 * m);
-  const rm = 0.05 * m;
-  const L = 0.14 * m;
-  const bw = 0.025 * m;
-  for (const [sx, sz, a] of [[1, 1, 0.4], [-1, 1, -0.5], [-1, -1, 1.1], [1, -1, -1.2]] as const) {
-    const p: Vec3 = [sx * 0.33 * w, y0 + 0.55 * h, sz * 0.33 * d];
-    rod(body, [0, y0 + 0.5 * h, 0], p, half, c.dark);
-    body.prism([p[0], 0, p[2]], 1, y0 + 0.5 * h, y0 + 0.72 * h, rm, 8, black);
-    body.orientedBox([p[0], y0 + 0.75 * h, p[2]], [[Math.cos(a), 0, Math.sin(a)], [0, 1, 0], [-Math.sin(a), 0, Math.cos(a)]], [L, 0.015 * h, bw], darkSteel);
-  }
-  for (const sx of [-0.1, 0.1]) {
-    for (const sz of [-0.12, 0.12]) rod(body, [sx * w, y0 + 0.3 * h, sz * d], [sx * w, y0 + 2 * half, sz * d], 0.6 * half, black);
-    rod(body, [sx * w, y0 + 1.5 * half, -0.25 * d], [sx * w, y0 + 1.5 * half, 0.25 * d], half, black);
-  }
-  put(body, [-0.05, 0.05], [0.18, 0.3], [0.1, 0.2], black);
-  body.disc([0, y0 + 0.24 * h, 0.2 * d + skin], 2, 0.03 * Math.min(m, h), 8, rgb('#3a6f8f'), 1);
-  body.face([0, y0 + 0.46 * h, 0.2 * d + skin], [0.08 * w, 0.06 * h, 0], 2, 1, green);
-  body.face([0, y0 + 0.46 * h, -0.2 * d - skin], [0.08 * w, 0.06 * h, 0], 2, -1, alarm);
-};
-
-/** Quadruped robot standing: body, sensor head, four legs with hip, knee and foot. */
-const quadruped: Builder = ({ body }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const put = fitted(size);
-  const y0 = -h / 2;
-  put(body, [-0.32, 0.32], [0.55, 0.82], [-0.4, 0.4], c.base);
-  put(body, [-0.26, 0.26], [0.82, 0.86], [-0.3, 0.3], c.dark);
-  put(body, [0.32, 0.44], [0.6, 0.8], [-0.3, 0.3], darkSteel);
-  body.face([0.44 * w + skin, y0 + 0.7 * h, 0], [0, 0.14 * h, 0.44 * d], 0, 1, black);
-  for (const z of [-0.1, 0.1]) body.disc([0.44 * w + 2 * skin, y0 + 0.7 * h, z * d], 0, 0.04 * Math.min(h, d), 8, rgb('#3a6f8f'), 1);
-  const half = Math.min(0.03 * h, 0.04 * d, 0.03 * w);
-  const joint = Math.min(1.3 * half, 0.05 * d);
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      const z = sz * 0.45 * d;
-      body.prism([sx * 0.26 * w, y0 + 0.62 * h, 0], 2, sz * 0.4 * d, z, Math.min(0.07 * h, 0.06 * w), 8, darkSteel);
-      const hip: Vec3 = [sx * 0.26 * w, y0 + 0.62 * h, z];
-      const knee: Vec3 = [sx * 0.26 * w + 0.08 * w, y0 + 0.32 * h, z];
-      const foot: Vec3 = [sx * 0.26 * w - 0.02 * w, y0 + joint, z];
-      rod(body, hip, knee, half, c.base);
-      rod(body, knee, foot, 0.7 * half, darkSteel);
-      body.sphere(knee, joint, 6, 3, () => darkSteel);
-      body.sphere(foot, joint, 6, 3, () => black);
-    }
-  }
 };
 
 /** Lidar scanner on a tripod: column, hub, scanning head whose window band lights while it turns. */
@@ -265,21 +186,6 @@ const visionCamera: Builder = ({ body, light: lamp }, { size, color }) => {
   body.face([0, y0 + 0.93 * h, 0.25 * d + skin], [0.08 * w, 0.02 * h, 0], 2, 1, green);
   const half = Math.min(0.004, 0.015 * m);
   rod(body, [0.1 * w, y0 + 0.86 * h, -0.2 * d], [0.06 * m + half, y0 + 0.6 * h, 0], half, black);
-};
-
-/** Robot vacuum cleaner: round body with its bumper skirt, top lid, lidar turret, button and status light. */
-const robotVacuum: Builder = ({ body }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const y0 = -h / 2;
-  const R = 0.49 * Math.min(w, d);
-  body.prism([0, 0, 0], 1, y0, y0 + 0.15 * h, 0.97 * R, 16, black);
-  body.prism([0, 0, 0], 1, y0 + 0.15 * h, y0 + 0.75 * h, R, 16, c.base);
-  body.prism([0, 0, 0], 1, y0 + 0.75 * h, y0 + 0.85 * h, R, 16, c.light, 0.93 * R);
-  body.prism([0, 0, -0.08 * d], 1, y0 + 0.85 * h, h / 2, 0.2 * R, 10, darkSteel);
-  const top = y0 + 0.85 * h + skin;
-  body.disc([0, top, 0.25 * d], 1, 0.08 * R, 8, darkSteel, 1);
-  body.disc([0.12 * w, top, 0.25 * d], 1, 0.03 * R, 6, green, 1);
 };
 
 /** Robot controller cabinet: door with screen, emergency stop and key switch, a signal tower on top that lights. */
@@ -382,9 +288,9 @@ const calibrationTarget: Builder = ({ body }, { size }) => {
 };
 
 export const decorLot9Builders = {
-  'safety-fence': safetyFence, agv, 'robot-head': robotHead, 'servo-motor': servoMotor,
-  drone, quadruped, 'lidar-scanner': lidarScanner, 'teach-pendant': teachPendant, 'ai-compute-rack': aiComputeRack,
+  'safety-fence': safetyFence, 'robot-head': robotHead, 'servo-motor': servoMotor,
+  'lidar-scanner': lidarScanner, 'teach-pendant': teachPendant, 'ai-compute-rack': aiComputeRack,
   'vision-camera': visionCamera,
-  'robot-vacuum': robotVacuum, 'robot-controller': robotController, 'printer-3d': printer3d, 'battery-pack': batteryPack,
+  'robot-controller': robotController, 'printer-3d': printer3d, 'battery-pack': batteryPack,
   'calibration-target': calibrationTarget,
 } satisfies Partial<Record<KitAssetId, Builder>>;

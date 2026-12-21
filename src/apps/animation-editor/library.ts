@@ -226,20 +226,20 @@ export function mountLibrary(root: HTMLElement, bench: Workbench): Panel {
   function routesSection() {
     const room = bench.room()!;
     const moving = room.entities.filter(entity => entity.route);
-    const box = section(`Trajets des plateformes (${moving.length})`);
+    const box = section(`Trajets : plateformes et robots (${moving.length})`);
     box.dataset.animRoutes = '';
     if (!moving.length) {
-      box.append(hint('Aucune plateforme mobile : « Mouvement » dans la fiche d’une plateforme (Construire) en crée une.'));
+      box.append(hint('Aucun trajet : « Mouvement » dans la fiche d’une plateforme, ou « Déplacement » dans celle d’un robot mobile (Construire), en crée un.'));
       return box;
     }
-    box.append(hint('Joués par le moteur. Réglés ici ou dans la fiche de la plateforme (Construire).'));
+    box.append(hint('Joués par le moteur. Réglés ici ou dans la fiche de l’objet (Construire).'));
     const open = bench.routeOpen();
     for (const entity of moving) {
       const line = el('div', { className: `anim-clip-row${open === entity.id ? ' is-open' : ''}` });
       line.dataset.animRouteRow = entity.id;
       const name = button(entity.label, () => bench.setRouteOpen(open === entity.id ? undefined : entity.id), `${entity.route!.points.length} point(s) · ${({ cycle: 'seule', signal: 'sur signal', auto: 'R-01 dessus' } as const)[entity.route!.mode]}`);
       name.className = 'anim-clip-name';
-      line.append(name, el('span', { className: 'anim-badges' }, el('small', { className: 'anim-badge', title: 'Trajet de plateforme' }, 'trajet')));
+      line.append(name, el('span', { className: 'anim-badges' }, el('small', { className: 'anim-badge', title: 'Trajet joué par le moteur' }, 'trajet')));
       box.append(line);
       if (open !== entity.id) continue;
       const update = (id: string, change: (item: Entity) => Entity) => {

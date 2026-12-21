@@ -1,4 +1,5 @@
 import type { AnimationClip } from './animation/schema';
+import { mobileRobot, placedHeading, type MobileRobot } from './mobile-robots';
 
 /**
  * Moving platforms (v93, lot P-2, docs/73): the `route` of a solid prop is played by the one
@@ -51,7 +52,9 @@ const round = (value: number) => Math.round(value * 1000) / 1000;
  * `dwell` at each end; a closed circuit waits `dwell` at its place and loops. Commanded (`signal`,
  * `auto`), it has no wait: the world plays it towards its end or back (`AnimationEngine.follow`).
  */
-export function routeClip(entity: string, route: Route): AnimationClip {
+export function routeClip(entity: string, route: Route, traveller?: Traveller): AnimationClip {
+  const robot = traveller && mobileRobot(traveller);
+  if (robot) return robotClip(entity, route, robot, placedHeading(traveller));
   const stops = routeStops(route);
   const commanded = route.mode !== 'cycle';
   const pingPong = !commanded && !route.closed;
@@ -82,6 +85,83 @@ export function routeClip(entity: string, route: Route): AnimationClip {
     tracks: [{ id: 'trajet', type: 'keys', enabled: true, targets: [entity], property: 'motion.offset', keys }],
   };
 }
+
+/** Time a robot takes to reach its speed, and to stop (s). */
+const RAMP = 0.5;
+
+/**
+ * The clip of a mobile robot on its route (lot ROBOTS-1, docs/133): at each point it stops, turns
+ * on the spot towards the next one, then speeds up, cruises and slows down. Going by itself, it
+ * comes back through its points front first (a loop there and back, no ping-pong, which would play
+ * it in reverse). Commanded, it backs up to its place: the world plays the clip backwards. Its
+ * heading is a rotation of its picture, from the way it was placed; its collision box never turns.
+ */
+function robotClip(entity: string, route: Route, robot: MobileRobot, placed: number): AnimationClip {
+  const commanded = route.mode !== 'cycle';
+  const out = routeStops(route);
+  // Each leg: where it ends, how fast, and the wait there.
+  const legs = out.slice(1).map((to, index) => ({ to, ...(index >= route.points.length ? { speed: route.speed, wait: 0 } : routeLeg(route, index)) }));
+  if (!commanded && !route.closed) {
+    for (let index = route.points.length - 1; index >= 0; index--) legs.push({ to: out[index]!, speed: routeLeg(route, index).speed, wait: index ? routeLeg(route, index - 1).wait : 0 });
+  }
+  const offsets: { t: number; v: number[]; ease?: 'ease-in' | 'ease-out' }[] = [];
+  const turns: { t: number; v: number[]; ease?: 'smoothstep' }[] = [];
+  const flat = (from: readonly number[], to: readonly number[]) => Math.hypot(to[0]! - from[0]!, to[2]! - from[2]!) > 0.01;
+  const way = (from: readonly number[], to: readonly number[]) => Math.atan2(to[0]! - from[0]!, to[2]! - from[2]!) * 180 / Math.PI - placed;
+  const shortest = (angle: number) => ((angle % 360) + 540) % 360 - 180;
+  let at: readonly number[] = out[0]!;
+  let time = 0;
+  const first = legs.findIndex((leg, index) => flat(index ? legs[index - 1]!.to : at, leg.to));
+  // By itself it starts facing its way; commanded, as it was placed (on its dock, along a wall).
+  const start = commanded || first < 0 ? 0 : shortest(way(first ? legs[first - 1]!.to : at, legs[first]!.to));
+  let heading = start;
+  const move = (seconds: number, to: readonly number[], ease?: 'ease-in' | 'ease-out') => {
+    time += seconds;
+    offsets.push({ t: round(time), v: to.map(round), ...(ease ? { ease } : {}) });
+  };
+  const hold = (seconds: number) => { if (seconds > 0.001) move(seconds, at); };
+  const face = (angle: number) => {
+    const by = shortest(angle - heading);
+    if (Math.abs(by) < 0.5) return;
+    turns.push({ t: round(time), v: [0, round(heading), 0] });
+    heading += by;
+    hold(Math.max(0.15, Math.abs(by) / robot.turn));
+    turns.push({ t: round(time), v: [0, round(heading), 0], ease: 'smoothstep' });
+  };
+  offsets.push({ t: 0, v: [0, 0, 0] });
+  turns.push({ t: 0, v: [0, round(start), 0] });
+  if (!commanded) hold(route.dwell);
+  legs.forEach((leg, index) => {
+    const from = at;
+    const length = Math.hypot(...leg.to.map((value, axis) => value - from[axis]!) as [number, number, number]);
+    if (length < 1e-6) return;
+    if (flat(from, leg.to)) face(way(from, leg.to));
+    // A cubic ease leaves at 3 d / t: over a third of speed × time, it meets the cruise without a jolt.
+    const share = Math.min(1 / 3, leg.speed * RAMP / 3 / length);
+    const ramp = 3 * share * length / leg.speed;
+    const point = (part: number) => leg.to.map((value, axis) => from[axis]! + (value - from[axis]!) * part);
+    move(ramp, point(share), 'ease-in');
+    move((1 - 2 * share) * length / leg.speed, point(1 - share));
+    move(ramp, leg.to, 'ease-out');
+    at = leg.to;
+    if (!(commanded && index === legs.length - 1)) hold(leg.wait);
+  });
+  // Round again: facing as it started, so that the loop closes without a jump.
+  if (!commanded) face(start);
+  // Two keys never share a time (a turn that starts where the last one ended).
+  const keys = turns.filter((key, index) => index === 0 || key.t > turns[index - 1]!.t);
+  return {
+    id: routeClipId(entity), label: `Trajet de ${entity}`, duration: Math.max(0.05, round(time)), delay: 0, speed: 1,
+    loop: commanded ? 'none' : 'loop', end: 'hold', autoplay: !commanded, phase: 0, priority: 0,
+    tracks: [
+      { id: 'trajet', type: 'keys', enabled: true, targets: [entity], property: 'motion.offset', keys: offsets },
+      { id: 'cap', type: 'keys', enabled: true, targets: [entity], property: 'transform.rotation', keys },
+    ],
+  };
+}
+
+/** What of an object says how it goes along its route: a mobile robot of the kit, else a platform. */
+type Traveller = Parameters<typeof mobileRobot>[0];
 
 /** A trap platform (v97, lot P-3): falls under R-01 after `after` seconds, or while `on` says yes. */
 export interface Trap {
@@ -143,7 +223,7 @@ function appearClip(entity: string): AnimationClip {
 }
 
 interface RouteRoom {
-  readonly entities: readonly { readonly id: string; readonly route?: Route | undefined; readonly trap?: Trap | undefined }[];
+  readonly entities: readonly (Traveller & { readonly id: string; readonly route?: Route | undefined; readonly trap?: Trap | undefined })[];
 }
 
 interface Carried {
@@ -181,5 +261,5 @@ export function carriedByRoutes(entities: readonly Carried[]): Map<string, strin
 
 /** The clips of every route and trap of the room. */
 export function routeClips(room: RouteRoom): AnimationClip[] {
-  return room.entities.flatMap(entity => entity.route ? [routeClip(entity.id, entity.route)] : entity.trap ? [trapClip(entity.id, entity.trap.kind)] : []);
+  return room.entities.flatMap(entity => entity.route ? [routeClip(entity.id, entity.route, entity)] : entity.trap ? [trapClip(entity.id, entity.trap.kind)] : []);
 }

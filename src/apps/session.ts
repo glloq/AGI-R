@@ -1171,6 +1171,18 @@ export function startSession(
   function cinematicCamera() {
     if (options.editable) return studioCamera;
     if (world.animation?.cameraPose(cinematicPose)) return cinematicPose;
+    // Lot ASC-2 (greg 2026-12-21): riding a closed cabin, the camera stays just behind R-01's head,
+    // looking at the door it will leave by.
+    if (world.liftRide) {
+      const [x, y, z] = world.player;
+      const head = y + world.body.head;
+      const ahead = [-Math.sin(world.heading), -Math.cos(world.heading)] as const;
+      cinematicPose.position = [x - ahead[0] * 0.44, head + 0.5, z - ahead[1] * 0.44];
+      cinematicPose.target = [x + ahead[0] * 2, head + 0.1, z + ahead[1] * 2];
+      cinematicPose.fov = 70;
+      cinematicPose.roll = 0;
+      return cinematicPose;
+    }
     // R-01 in its start capsule (ADR 0148): the picture faces the capsule while it opens and until
     // R-01 has driven out of it; then the usual camera, behind R-01, takes over for good.
     const start = world.capsules.start;
@@ -1731,7 +1743,7 @@ export function startSession(
       const fov = firstPerson ? viewZoom : binoculars ? zoom : terminalFov ?? 60;
       // Same world, camera and view state as the last frame: the image would be identical.
       const signature = continuous ? '' : [
-        world.revision, view.revision, view.consoleKey(world), view.blinkKey(world), view.settling || view.robotBusy ? performance.now() : 0, orbit.yaw.toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), (orbit.tilt ?? 0).toFixed(3), fov, scale, firstPerson, projector.on, photo.revision, photo.projected?.key, projector.keystone.join(','), projector.flip.join(','),
+        world.revision, view.revision, view.consoleKey(world), view.blinkKey(world), view.settling || view.robotBusy ? performance.now() : 0, view.vestWorn, orbit.yaw.toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), (orbit.tilt ?? 0).toFixed(3), fov, scale, firstPerson, projector.on, photo.revision, photo.projected?.key, projector.keystone.join(','), projector.flip.join(','),
         world.body.aim.join(','), projector.throwRatio, charging?.ticks ?? -1, moodPose ? mood.signature(seconds()) : '', feel.active ? seconds().toFixed(3) : '',
         cinematic ? `${cinematic.position.join(',')}|${cinematic.target.join(',')}|${cinematic.fov}|${cinematic.roll}` : '',
       ].join('|');
