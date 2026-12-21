@@ -1,6 +1,7 @@
 import * as z from 'zod/mini';
 import { kitAssetFits, kitAssetFor } from './asset-kit';
 import { fitPhysics } from './physics-materials';
+import { pushPreset } from './push-presets';
 import type { Entity, Room } from './room';
 import { walkSteps } from './reactions';
 
@@ -163,6 +164,12 @@ export function meshSettings(entity: MeshEntity, room?: MovingRoom) {
     /** Static decor may become a pushed block (dynamic) and back. */
     physics: collides,
     physicsChoice: collides && !entity.structure && !entity.angle && !entity.tilt && (isDecor || entity.mechanism?.type === 'push-block') && physicsMode(entity, room) !== 'kinematic' && !entity.spring,
+    /**
+     * « Poussable par R-01 » (POUSSE-1): the same choice, also for a small prop of the kit drawn
+     * without collision (a cone from the catalogue), that pushing makes solid.
+     */
+    pushChoice: !entity.structure && !entity.angle && !entity.tilt && !entity.spring && physicsMode(entity, room) !== 'kinematic'
+      && (entity.mechanism?.type === 'push-block' || (isDecor && (collides || (kind === 'visual' && !!entity.model && kitAssetFits(entity.model, 'push-block'))))),
     robot: collides,
     camera: collides || entity.shape === 'ramp' || entity.shape === 'stairs',
     /** Lasers, projector, sight, lamps: only a solid stops light. */
@@ -278,7 +285,13 @@ export function toPhysics(entity: Convertible, mode: 'static' | 'dynamic', weigh
   // A pushed block carries no face of ZIA (the schema keeps her to the kit's still screens).
   if (mode === 'dynamic') delete (rest as { zia?: unknown }).zia;
   if (mode === 'dynamic') delete (rest as { screen?: unknown }).screen;
-  if (mode === 'dynamic') return fitted(withMesh({ ...rest, solid: true, mechanism: { type: 'push-block', weight } }, { geometric: undefined, lod: undefined }));
+  if (mode === 'dynamic') {
+    // A prop of POUSSE-1 weighs what the real thing weighs, the first time (the author's values stay).
+    const preset = entity.physics ? undefined : pushPreset(entity.model);
+    const mass = preset?.mass;
+    const pushed = { ...rest, solid: true, mechanism: { type: 'push-block' as const, weight: mass ? Math.min(100, Math.max(1, Math.round(mass))) : weight } };
+    return fitted(withMesh(preset ? { ...pushed, physics: preset } : pushed, { geometric: undefined, lod: undefined }));
+  }
   if (entity.mechanism?.type !== 'push-block') return entity;
   const next = { ...rest };
   delete next.mechanism;

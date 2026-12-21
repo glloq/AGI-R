@@ -1050,6 +1050,12 @@ export const floorPlanSchema = z.strictObject({
       side: z.int().check(z.minimum(0), z.maximum(14)), at: num(0, 100), face: z.enum(['top', 'bottom']),
       length: z.optional(num(0.3, 2)), grate: z.optional(z.boolean()),
       to: z.optional(id), toAt: z.optional(z.tuple([coordinate, coordinate])),
+      /**
+       * Lot CONDUITS-14 (greg 2026-12-21 « piège que dans un sens ») : a trap grate that only gives
+       * way to R-01 going toward the duct's arrival (1) or its start (−1); the other way it holds.
+       * Optional, no migration.
+       */
+      oneWay: z.optional(z.union([z.literal(1), z.literal(-1)])),
     })).check(z.maxLength(8))),
   })).check(z.maxLength(8)), []),
   /**

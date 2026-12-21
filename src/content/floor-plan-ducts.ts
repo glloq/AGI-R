@@ -108,9 +108,24 @@ const TRAP_AHEAD = 0.25;
 /** A trap grate's length as laid by the tool (lot CONDUITS-8): R-01 cannot roll across it. */
 export const TRAP_LENGTH = 1;
 
-/** The wires of the trap grates of a plan's ducts (lot CONDUITS-8): R-01 on the grate opens it. */
-export const trapGrateLinks = (ducts: readonly PlanDuct[]) => ducts.flatMap(duct => (duct.openings ?? []).flatMap((opening, index) => (opening.face === 'bottom' && opening.grate
-  ? [{ from: `plan-duct-${duct.id}-opening-${index + 1}-sensor`, to: `plan-duct-${duct.id}-opening-${index + 1}-trap` }] : [])));
+/** How long a one-way trap grate stays open once R-01 went by its sensor (lot CONDUITS-14, s). */
+const TRAP_OPEN = 2;
+/** Length of a one-way trap grate's sensor before the grate, past `TRAP_AHEAD` (lot CONDUITS-14, m). */
+const TRAP_SENSOR = 0.35;
+/** The way along its axis (+1 or −1) R-01 must go for a one-way trap grate to give way, or nothing (both ways). */
+const trapWay = (place: OpeningPlace): 1 | -1 | undefined => place.opening.oneWay ? (place.way * place.opening.oneWay) as 1 | -1 : undefined;
+
+/**
+ * The wires of the trap grates of a plan's ducts (lot CONDUITS-8): R-01 on the grate opens it; a
+ * one-way grate (CONDUITS-14) through its pulse timer.
+ */
+export const trapGrateLinks = (ducts: readonly PlanDuct[]) => ducts.flatMap(duct => (duct.openings ?? []).flatMap((opening, index) => {
+  if (opening.face !== 'bottom' || !opening.grate) return [];
+  const key = `plan-duct-${duct.id}-opening-${index + 1}`;
+  return opening.oneWay
+    ? [{ from: `${key}-sensor`, to: `${key}-timer` }, { from: `${key}-timer`, to: `${key}-trap` }]
+    : [{ from: `${key}-sensor`, to: `${key}-trap` }];
+}));
 
 /** The wires of the hatches opened by an object (lot CD-4): each reader drives its leaf. */
 export const keyHatchLinks = (ducts: readonly PlanDuct[]) => ducts.flatMap(duct => ([0, 1] as const)
@@ -567,6 +582,8 @@ export interface OpeningPlace {
   readonly inside: Rect;
   readonly outer: Rect;
   readonly level: number;
+  /** The way the duct's side runs along `axis` (+1 or −1), toward its arrival. */
+  readonly way: 1 | -1;
 }
 
 export function openingPlaces(duct: Pick<PlanDuct, 'points' | 'elevation' | 'levels' | 'openings'>): OpeningPlace[] {
@@ -584,7 +601,7 @@ export function openingPlaces(duct: Pick<PlanDuct, 'points' | 'elevation' | 'lev
       ? { x: round(along - length / 2), z: round(across - half), width: round(length), depth: round(half * 2) }
       : { x: round(across - half), z: round(along - length / 2), width: round(half * 2), depth: round(length) };
     const centre: Point = side.axis === 'x' ? [along, across] : [across, along];
-    return [{ opening, index: opening.side, axis: side.axis, centre, inside: box(HALF), outer: box(OUTER), level: levelAlong(duct, opening.side, along) }];
+    return [{ opening, index: opening.side, axis: side.axis, centre, inside: box(HALF), outer: box(OUTER), level: levelAlong(duct, opening.side, along), way: (way < 0 ? -1 : 1) as 1 | -1 }];
   });
 }
 
@@ -1286,12 +1303,33 @@ function openingEntities(duct: PlanDuct, places: readonly OpeningPlace[], bottom
         position: [round(inside.x + inside.width / 2), round(place.level - 0.021), round(inside.z + inside.depth / 2)], size: [inside.width, 0.04, inside.depth],
         color: look.wall.tint, mechanism: { type: 'door', travel: [0, 0, 0], swing: { hinge, toward: '-y' } },
       } as Entity);
-      entities.push({
-        id: `${key}-sensor`, label: `Capteur · grille piège · conduit ${duct.id}`, structure: 'trigger', solid: false,
-        position: [round(inside.x + inside.width / 2), round(place.level + height / 2), round(inside.z + inside.depth / 2)],
-        // A little ahead of the grate both ways: it starts swinging as R-01 reaches it.
-        size: place.axis === 'x' ? [round(inside.width + TRAP_AHEAD * 2), height, round(inside.depth * 0.8)] : [round(inside.width * 0.8), height, round(inside.depth + TRAP_AHEAD * 2)], color: '#ff5c5c', mechanism: { type: 'zone' },
-      } as Entity);
+      const caught = trapWay(place);
+      if (caught) {
+        // One way only (lot CONDUITS-14): the sensor stands before the grate on the side R-01 comes
+        // from, and a pulse keeps the grate open while it rolls on; from the other side R-01 crosses
+        // the shut grate first and sets it swinging only behind it.
+        const length = place.axis === 'x' ? inside.width : inside.depth;
+        const near = (place.axis === 'x' ? place.centre[0] : place.centre[1]) - caught * length / 2;
+        const middle = round(near - caught * (TRAP_AHEAD + TRAP_SENSOR) / 2);
+        const span = round(TRAP_AHEAD + TRAP_SENSOR);
+        entities.push({
+          id: `${key}-sensor`, label: `Capteur · grille piège (un sens) · conduit ${duct.id}`, structure: 'trigger', solid: false,
+          position: place.axis === 'x' ? [middle, round(place.level + height / 2), place.centre[1]] : [place.centre[0], round(place.level + height / 2), middle],
+          size: place.axis === 'x' ? [span, height, round(inside.depth * 0.8)] : [round(inside.width * 0.8), height, span], color: '#ff5c5c', mechanism: { type: 'zone' },
+        } as Entity);
+        entities.push({
+          id: `${key}-timer`, label: `Grille piège ouverte · conduit ${duct.id}`, structure: 'trigger', solid: false, backstage: true, color: '#75a6bb',
+          position: [place.centre[0], round(place.level + height / 2), place.centre[1]], size: [0.12, 0.12, 0.12],
+          mechanism: { type: 'signal-timer', seconds: TRAP_OPEN, mode: 'pulse' },
+        } as Entity);
+      } else {
+        entities.push({
+          id: `${key}-sensor`, label: `Capteur · grille piège · conduit ${duct.id}`, structure: 'trigger', solid: false,
+          position: [round(inside.x + inside.width / 2), round(place.level + height / 2), round(inside.z + inside.depth / 2)],
+          // A little ahead of the grate both ways: it starts swinging as R-01 reaches it.
+          size: place.axis === 'x' ? [round(inside.width + TRAP_AHEAD * 2), height, round(inside.depth * 0.8)] : [round(inside.width * 0.8), height, round(inside.depth + TRAP_AHEAD * 2)], color: '#ff5c5c', mechanism: { type: 'zone' },
+        } as Entity);
+      }
     }
     if (bottom?.fall !== 'dark') continue;
     entities.push({
@@ -1303,7 +1341,9 @@ function openingEntities(duct: PlanDuct, places: readonly OpeningPlace[], bottom
     // The way it leads: halfway along the chosen duct, or at its point nearest `toAt`.
     const target = opening.to ? (around.ducts ?? []).find(item => item.id === opening.to) : undefined;
     const arrival = target ? arrivalOn(target, opening.toAt ?? ductMiddle(target)) : undefined;
-    for (const way of [1, -1] as const) {
+    // A one-way trap grate (lot CONDUITS-14) sends R-01 away only the way it gives way.
+    const caught = opening.grate ? trapWay(place) : undefined;
+    for (const way of ([1, -1] as const).filter(item => !caught || item === caught)) {
       const turn = arrival ? [0, 1, 2, 3].find(q => {
         const [x, z] = quarterTurn(place.axis === 'x' ? [way, 0] : [0, way], q);
         return Math.abs(x - arrival.way[0]) < EPS && Math.abs(z - arrival.way[1]) < EPS;
