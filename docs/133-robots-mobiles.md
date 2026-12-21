@@ -50,11 +50,13 @@ Un robot reste un seul objet dessiné, plus son contour.
 ## 4. Dans Complexe
 
 `parties/99-robots-mobiles.ts`, dans l'accueil : l'aspirateur tourne en rond devant les actionneurs, le
-quadrupède patrouille au milieu, le drone décolle du coin nord-est et revient se poser, l'AGV attend au
+quadrupède patrouille entre le passage vers les portes et la piste d'élan, le drone décolle du coin nord-est et revient se poser, l'AGV attend au
 mur sud qu'on monte dessus.
 
 ## 5. Limites, suites possibles
 
 - La boîte de collision ne tourne pas ; un robot ne s'incline pas sur une rampe.
+- Dans un passage étroit, un robot arrêté devant R-01 bloque le chemin tant que R-01 ne recule pas : ne pas
+  faire passer un trajet dans le seul accès à une porte.
 - Un robot suit ses points : il ne cherche pas son chemin et ne contourne pas un obstacle.
 - Suites : suivre R-01 ou aller vers lui, éviter un obstacle, un bruit de moteur par robot, porter une caisse.
