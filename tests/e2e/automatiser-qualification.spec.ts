@@ -66,9 +66,9 @@ test('les feuilles survivent au fichier, la recherche et les raccourcis ne suive
   await expect(recent).toHaveCount(0);
   await expect(page.locator('[data-logic-search]')).toHaveValue('');
   await page.locator('[data-auto-view="mixed"]').dispatchEvent('click');
-  await page.getByRole('combobox', { name: 'Feuille auteur' }).selectOption('portes');
-  await expect(page.locator('[data-mixed-line]')).toHaveCount(1);
-  await expect(page.locator('[data-mixed-line="reaction:open-hall"]')).toBeVisible();
+  await page.locator('[data-summary-sheet="portes"]').click();
+  await expect(page.locator('[data-sheet-canvas] [data-kind="do"]')).toHaveCount(1);
+  await expect(page.locator('[data-sheet-canvas] [data-mixed-line="reaction:open-hall"]').first()).toBeVisible();
 });
 
 test('Complexe conserve ses lignes après un aller-retour par une pièce du plan', async ({ page }, info) => {
@@ -76,19 +76,22 @@ test('Complexe conserve ses lignes après un aller-retour par une pièce du plan
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./?page=studio&scene=complexe&edit=1&atelier=automatiser');
   await page.locator('[data-auto-view="mixed"]').dispatchEvent('click');
-  const lines = page.locator('[data-mixed-line]');
+  const lines = page.locator('[data-logic-graph] [data-mixed-line]');
   const keys = () => lines.evaluateAll(items => items.map(item => item.getAttribute('data-mixed-line')));
   await expect(lines.first()).toBeVisible();
   const all = await keys();
-  const part = page.getByRole('combobox', { name: 'Pièce du plan' });
-  await part.selectOption({ index: 1 });
-  const selected = await keys();
-  console.log(await part.inputValue(), selected.length, all.length);
+  // ORCH-G7 : la pièce s'ouvre en feuille depuis le sommaire ; ses chaînes sont des lignes du niveau.
+  await page.locator('[data-summary-piece="accueil"]').click();
+  const chains = page.locator('[data-sheet-canvas] [data-sheet-node]');
+  await expect(chains.first()).toBeVisible();
+  const selected = [...new Set(await chains.evaluateAll(items => items.map(item => item.getAttribute('data-mixed-line'))))];
+  console.log(selected.length, all.length);
   expect(selected.length).toBeGreaterThan(0);
   expect(selected.length).toBeLessThan(all.length);
   expect(all).toEqual(expect.arrayContaining(selected));
   await page.screenshot({ path: info.outputPath('complexe.jpg') });
-  await part.selectOption('');
+  await page.locator('[data-sheet-tab-close="piece:accueil"]').click();
+  await expect(lines.first()).toBeVisible();
   expect(await keys()).toEqual(all);
 });
 

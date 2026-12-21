@@ -129,6 +129,8 @@ export const OUTLINE_WHOLE = 'agirOutlineWhole';
  * its glow under their hinge): one hull for them, built with their placement (lot RENDU-1).
  */
 export const OUTLINE_RIGID = 'agirOutlineRigid';
+/** A child of an OUTLINE_WHOLE node that moves on its own (a turning handle): left out of the union, it wears its own hull. */
+export const OUTLINE_APART = 'agirOutlineApart';
 const HULL = 'agirOutlineHull';
 /** Number of the assembly a mesh belongs to, written in the stencil buffer by its draws (1-255). */
 const INK_ID = 'agirInkId';
@@ -318,12 +320,13 @@ export class Outlines {
     if (node.userData[HULL] || node.userData[NO_OUTLINE]) return;
     if (node.userData[OUTLINE_WHOLE]) {
       if (hasHull(node)) return;
-      const wearers = node.children.filter((child): child is Mesh => takesInk(child) && unmoved(child) && !child.userData[NO_OUTLINE]);
+      const wearers = node.children.filter((child): child is Mesh => takesInk(child) && unmoved(child) && !child.userData[NO_OUTLINE] && !child.userData[OUTLINE_APART]);
       if (wearers.length > 1) {
         const key = wearers.map(mesh => mesh.geometry.uuid).join('|');
         let geometry = this.unions.get(key);
         if (!geometry) this.unions.set(key, geometry = unionHull(wearers));
         this.attach(node, geometry, wearers, id);
+        for (const child of node.children) if (child.userData[OUTLINE_APART]) this.visit(child, id);
         return;
       }
     }

@@ -1,0 +1,60 @@
+# 132 — Convoyeurs tracés par points 3D (lots CONVOYEURS)
+
+Demande de greg (2026-12-21 10 h 29) : « gérer l'ajout de tapis roulants de façon paramétrique pour
+l'onglet Industrie, avec des points 3D dans l'espace qui utilisent la logique des conduits, mais avec
+juste un support, dans les pièces, plus des options (juste convoyeur nu, avec grilles, avec barre en
+bas pour guider…) ; on devrait pouvoir gérer une usine qui déplace des cubes à la fin (les
+convoyeurs iront dans tous les sens et angles possibles) ».
+
+## Ce qui est fait
+
+### CONVOYEURS-1 : la ligne tracée par points
+
+- Donnée : `room.conveyorLines` (champ facultatif, pas de migration) : `id`, `points` (le dessus
+  de la bande, en mètres, 2 à 24), `width`, `speed` (signe : du premier point vers le dernier),
+  `sides` (habillage), `floor`, `color`. C'est une donnée d'édition : chaque côté entre deux points
+  devient un convoyeur ordinaire du moteur, `<id>-1`, `<id>-2`… (`src/content/conveyor-line.ts`).
+  Le jeu, l'inspecteur et « Orchestrer » ne voient que ces convoyeurs : rien de caché.
+- Tronçon plat : un lit de 10 cm à sa hauteur, sur pieds jusqu'au sol (`mechanism.legs`) ; sous
+  25 cm il descend au sol d'un bloc. Tronçon dont les deux bouts n'ont pas la même hauteur : une
+  pente (convoyeur en rampe), 60 cm par mètre au plus.
+- Virage : un des deux tronçons couvre le carré du coin (le plat après le coin, sinon le plat
+  avant). Ce qui arrive passe le coin en diagonale et ressort centré sur le tronçon suivant ; les
+  deux bandes sont décalées de 4 mm en hauteur pour ne jamais scintiller.
+- Habillage (`mechanism.sides`, aspect seulement) : Nu, Barres de guidage (barre basse sur
+  poteaux), Grilles (deux lisses et des barreaux), Rebords (côtés pleins de 12 cm). Aux virages, le
+  côté tourné vers l'autre tronçon reste ouvert (`mechanism.sidesOpen`). Le même choix existe sur un
+  convoyeur seul du catalogue (fiche « Convoyeur »).
+- Modèle `conveyor` du kit : le lit suit la pente, les pieds descendent sous la boîte de
+  `legs` ; tout reste sous 450 triangles à 8 m (budget du kit : 600).
+- Outil : Outils › Déco › Industrie › « Convoyeur par points » (`src/apps/conveyor-tool.ts`).
+  Hauteur, largeur, habillage et vitesse de la prochaine ligne ; « Tracer un convoyeur » puis des
+  clics au sol à la hauteur choisie (coin à angle droit ajouté seul), Page↑ / Page↓ pour monter ou
+  descendre le point suivant, Entrée ou double-clic pour finir, Échap pour annuler. Une ligne
+  choisie : ses points en boules, une boule glissée se déplace à sa hauteur (les voisins suivent),
+  Page↑ / Page↓ montent le point choisi, Suppr le retire, « Supprimer la ligne ».
+- Inspecteur : un tronçon choisi montre « Convoyeur tracé » (habillage, largeur, vitesse et sens de
+  toute la ligne).
+
+### CONVOYEURS-2 : les caisses portées sur toute la ligne
+
+- Une caisse posée sur un tronçon passe au suivant même s'ils diffèrent de quelques millimètres
+  (`PushBlocks.carry` franchit 2 cm), tourne aux virages, monte et descend les pentes (une pente
+  qui est un convoyeur porte toute caisse, sans réglage de physique), et tombe au bout de la ligne.
+
+## Limites connues, pistes
+
+- Les tronçons vont selon X ou Z (les convoyeurs du moteur portent selon un axe) ; un angle libre
+  dans le plan (45°) demanderait des convoyeurs tournés dans le moteur : lot à part si greg le veut.
+- Chaque tronçon est commandé à part dans « Orchestrer » (marche, sens, vitesse) ; une commande de
+  toute la ligne en un lien est une suite possible.
+- Les points hors des pièces sont acceptés mais l'éditeur masque ce qui est hors pièce.
+- Pas de « + » au milieu d'un côté pour ajouter un point (Suppr en retire, on retrace sinon).
+
+## Tests
+
+- `tests/conveyor-line.test.ts` : génération, refus, liens, R-01 porté (virage, pente), caisses
+  (virage en hauteur, montée, descente).
+- `tests/conveyor-line-kit.test.ts` : budget de triangles du modèle.
+- `tests/complexe-convoyeurs-traces.test.ts` : la ligne du hall de Complexe et sa caisse.
+- `tests/e2e/convoyeurs-traces.spec.ts` : tracé dans le Lab (coin, pente, grilles).

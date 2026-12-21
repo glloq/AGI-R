@@ -42,9 +42,14 @@ test('Orchestrer · en-tête allégé, bandes par pièce, sélection qui reste n
   await selectEntity(page, 'caisse');
   await expect(graph.locator('[data-chosen]')).toHaveCount(1);
   await expect.poll(() => graph.locator('.logic-node[data-dim]').count()).toBeGreaterThan(5);
-  // ORCH-8 : la pièce de l'objet, dans la barre, ne montre que cette pièce ; « Voir tout le niveau » rend tout.
-  await page.locator('[data-mixed-piece]').click();
-  await expect(lanes).toHaveCount(1);
+  // ORCH-8, ORCH-G7 : la pièce de l'objet, dans la barre, ouvre la feuille de cette pièce ;
+  // « Tout le niveau » revient au graphe entier, sans grisage (l'objet attend dans le sommaire) ;
+  // « Voir » l'éclaire de nouveau, « Voir tout le niveau » rend tout.
+  await page.locator('[data-mixed-piece="rouge"]').click();
+  await expect(page.locator('[data-sheet-tab="piece:rouge"]')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('[data-sheet-canvas] [data-mixed-line="reaction:feuille-plaque-message"]').first()).toBeVisible();
+  await page.locator('[data-sheet-tab=""]').click();
+  await page.locator('[data-summary-object]').click();
   await page.locator('[data-mixed-all]').click();
   await expect(graph.locator('.logic-node[data-dim]')).toHaveCount(0);
   await expect.poll(() => graph.locator('[data-graph-node]').count()).toBe(all);

@@ -16,6 +16,49 @@ import { ABILITY_DRAG } from './abilities-panel';
 import { palette } from '../../content/wiring-palette';
 import { reactionModels } from '../../content/reaction-models';
 import type { Step, Trigger } from '../../content/reactions';
+import { sheetGraph } from '../../content/logic-sheet';
+import { mountSheetCanvas } from './logic-sheet-view';
+import { mountOverview } from './logic-overview-view';
+import { logicOverview } from '../../content/logic-overview';
+
+/** ORCH-G6: the tab of the overview of the rooms. */
+const OVERVIEW = 'overview';
+
+/** ORCH-G5: the palette of a sheet: what it makes, its name, what it does. */
+const SHEET_PALETTE: readonly (readonly [string, string, string])[] = [
+  ['reaction', '⚡ Quand…', 'Une nouvelle chaîne Quand → Faire, réglée dans sa fiche à droite'],
+  ['count-presses', 'Σ Compteur', 'Compter des appuis, agir à un nombre'],
+  ['two-plates', 'ET Deux plaques', 'Agir quand deux capteurs sont actifs ensemble'],
+  ['timed-door', '⏱ Minuterie', 'Ouvrir, attendre, refermer'],
+  ['alarm', '✱ Clignoteur', 'Une alarme qui clignote'],
+];
+
+export type LogicTarget = { kind: 'overview' } | { kind: 'level' } | { kind: 'piece'; id: string } | { kind: 'topic'; name: string } | { kind: 'sheet'; id: string } | { kind: 'object' };
+export interface LogicSummary {
+  readonly total: number;
+  readonly pieces: readonly { id: string; label: string; count: number; builtin: number }[];
+  readonly topics: readonly { name: string; count: number }[];
+  readonly sheets: readonly { id: string; label: string; count: number }[];
+  readonly object?: { id: string; label: string; piece?: string | undefined; count: number; shown: boolean } | undefined;
+  readonly shown: { piece: string; topic?: string | undefined; sheet: string; overview?: boolean | undefined };
+}
+
+/**
+ * A puzzle shown alone (ORCH-G1): its reactions and circuits, and the dialogues, messages and memories
+ * they share (the objects come with them as nodes of the graph).
+ */
+function topicFilter(logic: LevelLogic, topic: string | undefined): (line: LogicLine) => boolean {
+  if (!topic) return () => true;
+  const chains = logic.sections.flatMap(section => section.lines).filter(line => (line.system === 'reaction' || line.system === 'rule') && line.group === topic);
+  const messages = new Set(chains.flatMap(line => [...line.messages]));
+  const memories = new Set(chains.flatMap(line => [...line.memories]));
+  const dialogues = new Set(chains.flatMap(line => [...line.dialogues ?? []]));
+  return line => line.system === 'reaction' || line.system === 'rule' ? line.group === topic
+    : line.system === 'message' ? messages.has(line.key)
+      : line.system === 'memory' ? memories.has(line.key)
+        : line.system === 'dialogue' ? dialogues.has(line.key) || [...line.messages].some(item => messages.has(item))
+          : false;
+}
 
 const origin: Record<LogicSystem, string> = {
   builtin: 'Intégré', reaction: 'Réaction', rule: 'Lien continu', animation: 'Animation',
@@ -36,8 +79,9 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
   const result = el('div', { class: 'mixed-lines', 'data-logic-graph': '' });
   let room: Room | undefined;
   const count = el('output', { 'aria-label': 'Résultats affichés' });
-  const families = el('div', { class: 'mixed-families', role: 'group', 'aria-label': 'Type de logique' });
-  const filters = el('div', { class: 'mixed-filters' }, families);
+  // ORCH-G7 (docs/131): no more « Tout / Réactions / Circuits »: a sheet reads both, the summary
+  // chooses the part of the level.
+  const filters = el('div', { class: 'mixed-filters' });
   const related = el('select', { 'aria-label': 'Rôle de la sélection' });
   const when = button('+ Quand…', { 'data-mixed-create': 'when' }, () => create('when'));
   const command = button('+ Commander', { 'data-mixed-create': 'do' }, () => create('do'));
@@ -67,7 +111,7 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
   add.append(models);
   add.onchange = () => { const what = add.value; add.value = ''; if (what) make?.(what); };
   add.hidden = !make;
-  families.before(add);
+  filters.prepend(add);
   // AUTO-4e.6 (docs/97): a montage in the graph. Maj+clic picks several objects (the selection of
   // the room, as in « Câblage »); they are duplicated with their wires (Ctrl+D) or isolated.
   let group: readonly string[] = [];
@@ -85,23 +129,98 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
   const unlit = button('Voir tout le niveau', { 'data-mixed-unlit': '', title: 'Toute la logique en clair (Échap)' }, () => { lit = undefined; draw(); });
   const litBar = el('div', { class: 'mixed-context', 'data-mixed-lit': '', hidden: '' }, el('span', { class: 'mixed-focus', text: 'En clair :' }), litName, unlit);
   result.addEventListener('keydown', event => { if (event.key === 'Escape' && lit && !pulling) { lit = undefined; draw(); } });
+  // ORCH-G3 (docs/131): the sheets open as tabs above the graph; « Tout le niveau » is the map of
+  // links, a piece, a puzzle or an author's sheet is a canvas of nodes (Quand → Seulement si → Faire).
+  const tabsBar = el('div', { class: 'sheet-tabs', role: 'tablist', 'aria-label': 'Feuilles de logique', 'data-sheet-tabs': '' });
+  const openTabs: string[] = [];
+  let activeTab = '';
+  const lineOf = (chain: string) => current?.sections.flatMap(section => section.lines).find(item => item.system + ':' + item.key === chain);
+  /** ORCH-G4: the sheet a chain lives in: its first piece, else its puzzle, else the whole level. */
+  function homeOf(line: LogicLine) {
+    const piece = [...scope.places(line)][0];
+    return piece ? 'piece:' + piece : line.group ? 'topic:' + line.group : '';
+  }
+  const canvas = mountSheetCanvas(root, {
+    open: chain => {
+      const line = lineOf(chain);
+      if (!line) return;
+      lit = chain;
+      canvas.light(chain);
+      open(line);
+    },
+    go: chain => {
+      const line = lineOf(chain);
+      if (!line) return;
+      if (line.system === 'dialogue') { open(line); return; }
+      const tab = homeOf(line);
+      if (tab && !openTabs.includes(tab)) openTabs.push(tab);
+      activeTab = tab;
+      lit = chain;
+      draw();
+      if (!tab) open(line);
+    },
+    where: chain => {
+      const line = lineOf(chain);
+      if (!line) return '?';
+      if (line.system === 'dialogue') return 'ZIA';
+      const tab = homeOf(line);
+      return tab ? tabName(tab) : 'Tout le niveau';
+    },
+    // ORCH-G5 (docs/131): the palette of the sheet. A calculation is a ready-made puzzle of
+    // « Énigmes toutes prêtes » (real reactions and memories, nothing hidden); in an author sheet,
+    // what it makes joins the sheet.
+    ...(make ? {
+      palette: SHEET_PALETTE.flatMap(([what, label, title]) => {
+        if (what === 'reaction') return [{ what, label, title }];
+        const index = reactionModels.findIndex(model => model.id === what);
+        return index < 0 ? [] : [{ what: `model:${index}`, label, title: `${title} · ${reactionModels[index]!.hint}` }];
+      }),
+      make: (what: string) => {
+        if (activeTab.startsWith('sheet:')) adopting = { sheet: activeTab.slice(6), before: new Set((room?.reactions ?? []).map(item => item.id)) };
+        make(what);
+      },
+    } : {}),
+  });
+  /** ORCH-G5: an author sheet waiting for the reactions made from its palette. */
+  let adopting: { sheet: string; before: ReadonlySet<string> } | undefined;
   root.append(filters, context, litBar, groupBar, result);
-  const sheets = mountSheets(root, commit, draw);
+  const sheets = mountSheets(root, commit, id => {
+    // ORCH-G7: a sheet saved opens as its tab; a sheet deleted closes its tab.
+    const known = new Set(sheets.sheets().map(sheet => 'sheet:' + sheet.id));
+    for (const tab of [...openTabs]) if (tab.startsWith('sheet:') && !known.has(tab)) openTabs.splice(openTabs.indexOf(tab), 1);
+    if (id) show({ kind: 'sheet', id }); else draw();
+  });
+  /** ORCH-G7: above an author's sheet, its references and « Modifier la feuille ». */
+  const sheetNote = el('output', { 'data-sheet-note': '' });
+  const sheetActions = el('div', { class: 'sheet-actions', 'data-sheet-actions': '', hidden: '' }, sheetNote,
+    button('Modifier la feuille', { 'data-sheet-edit': '', title: 'Renommer la feuille, choisir ses chaînes, la supprimer' }, () => sheets.edit(activeTab.slice(6))));
+  root.prepend(tabsBar);
+  tabsBar.after(sheetActions);
+  /** ORCH-G6 (docs/131): the plan of the rooms with their logic, a tab always there. */
+  const overview = mountOverview(root, {
+    piece: id => show({ kind: 'piece', id }),
+    topic: name => show({ kind: 'topic', name }),
+    sheet: id => show({ kind: 'sheet', id }),
+  });
   sheets.bar.append(search);
   let names: ReadonlyMap<string, string>;
   /** Bands of the graph folded by the author (ORCH-3), kept while the atelier is open. */
   const foldedLanes = new Set<string>();
   let current: LevelLogic | undefined;
   let selected: string | undefined;
-  let family: LogicSystem | undefined;
+  // ORCH-G1 (docs/131): the object chosen in « Construire » no longer greys the graph when the atelier
+  // opens: it waits in the summary (« Voir »). A choice made in Orchestrer lights its chain as before.
+  let arriving = true;
+  let quiet = false;
+  /** The puzzle shown alone (a reaction's `group`), from the summary. */
+  let topic: string | undefined;
+  const listeners = new Set<() => void>();
+  const lighting = () => quiet ? undefined : selected;
   let roles: ReturnType<typeof objectLogic> | undefined;
-  const choices = [['Tout', undefined], ['Réactions', 'reaction'], ['Circuits', 'rule']] as const;
-  const tabs = choices.map(([title, system]) => button(title, {}, () => { family = system; draw(); }));
-  families.append(...tabs);
   const scope = mountScope(filters, draw);
   const reset = button('Effacer', { title: 'Effacer les filtres de la feuille' }, () => {
     search.value = related.value = '';
-    family = undefined;
+    topic = undefined;
     scope.clear();
     draw();
     search.focus();
@@ -116,31 +235,93 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
   }
   filters.append(legend);
 
+  function tabName(tab: string) {
+    const [kind, ...rest] = tab.split(':');
+    const id = rest.join(':');
+    if (kind === 'piece') return scope.pieces().find(piece => piece.id === id)?.label ?? id;
+    if (kind === 'sheet') return sheets.sheets().find(sheet => sheet.id === id)?.label ?? id;
+    return 'Énigme · ' + id;
+  }
+  function drawTabs() {
+    const tabs = [OVERVIEW, '', ...openTabs].map(tab => {
+      const item = button(tab === OVERVIEW ? '▦ Vue d’ensemble' : tab ? tabName(tab) : '◫ Tout le niveau', { role: 'tab', 'data-sheet-tab': tab, 'aria-selected': String(tab === activeTab),
+        title: tab === OVERVIEW ? 'Les pièces du plan, ce qui s’y déclenche et ce qui passe de l’une à l’autre' : tab ? 'La feuille en nœuds : Quand → Seulement si → Faire' : 'Tous les liens du niveau, par pièce' }, () => { activeTab = tab; draw(); });
+      if (!tab || tab === OVERVIEW) return item;
+      const close = button('×', { class: 'sheet-tab-close', 'data-sheet-tab-close': tab, 'aria-label': 'Fermer la feuille', title: 'Fermer la feuille' }, () => {
+        openTabs.splice(openTabs.indexOf(tab), 1);
+        if (activeTab === tab) activeTab = '';
+        draw();
+      });
+      return el('span', { class: 'sheet-tab' }, item, close);
+    });
+    tabsBar.replaceChildren(...tabs);
+  }
+  /** The chains of a sheet (`piece:`, `topic:`, `sheet:`), from the level's lines. */
+  function tabLines(tab: string) {
+    const [kind, ...rest] = tab.split(':');
+    const id = rest.join(':');
+    const lines = current!.sections.flatMap(section => section.lines);
+    const inside = (line: LogicLine) => kind === 'piece' ? scope.places(line).has(id) : kind === 'topic' ? line.group === id : sheets.has(id, line);
+    return { chains: lines.filter(line => (line.system === 'reaction' || line.system === 'rule') && inside(line)),
+      builtin: kind === 'piece' ? lines.filter(line => line.system === 'builtin' && inside(line)) : [] };
+  }
+  function drawSheet() {
+    const { chains, builtin } = tabLines(activeTab);
+    let below: HTMLElement | undefined;
+    if (builtin.length) {
+      below = el('details', { 'data-sheet-builtin': '' }, el('summary', { text: `⚙ Intégré aux objets de la pièce (${builtin.length})` }));
+      for (const line of builtin) below.append(button(`${line.label} · ${line.detail}`, { class: 'sheet-builtin-line', title: 'Régler dans Construire' }, () => open(line)));
+    }
+    canvas.draw(sheetGraph(room ?? { entities: [], links: [] }, chains, current!.sections.flatMap(section => section.lines)), activeTab, below);
+    canvas.light(lit?.startsWith('reaction:') || lit?.startsWith('rule:') ? lit : undefined);
+  }
+  function drawOverview() {
+    const lines = current!.sections.flatMap(section => section.lines);
+    const now = summary();
+    overview.draw(logicOverview(room?.floorPlan, lines, scope.places), { topics: now?.topics ?? [], sheets: now?.sheets ?? [] });
+  }
   function draw() {
     if (!current) return;
-    tabs.forEach((tab, i) => tab.setAttribute('aria-pressed', String(choices[i]![1] === family)));
+    if (activeTab && activeTab !== OVERVIEW && !openTabs.includes(activeTab)) activeTab = '';
+    drawTabs();
+    root.toggleAttribute('data-sheet-on', !!activeTab);
+    canvas.element.hidden = !activeTab || activeTab === OVERVIEW;
+    overview.shown = activeTab === OVERVIEW;
+    sheetActions.hidden = !activeTab.startsWith('sheet:');
+    if (!sheetActions.hidden) sheetNote.textContent = sheets.note(activeTab.slice(6));
+    for (const part of [filters, result, sheets.bar]) part.hidden = !!activeTab;
+    if (activeTab) {
+      context.hidden = litBar.hidden = groupBar.hidden = true;
+      if (activeTab === OVERVIEW) drawOverview();
+      else drawSheet();
+      for (const listener of listeners) listener();
+      return;
+    }
     const role = related.value;
     const matching = roles && (role === 'commanded' || role === 'starts' || role === 'read') ? new Set(roles[role]) : undefined;
-    const sections = filterLogic(current, { names, words: search.value, object: role === 'all' ? selected : undefined });
-    const lines = sections.filter(section => !family || section.system === family).flatMap(section => section.lines)
-      .filter(line => (!matching || matching.has(line)) && sheets.includes(line) && scope.includes(line))
+    const sections = filterLogic(current, { names, words: search.value, object: role === 'all' ? lighting() : undefined });
+    const inTopic = topicFilter(current, topic);
+    const lines = sections.flatMap(section => section.lines)
+      .filter(line => (!matching || matching.has(line)) && scope.includes(line) && inTopic(line))
       .filter(line => !isolated || [...line.objects.keys()].some(id => isolated!.has(id)));
     const byKey = new Map(lines.map(line => [line.system + ':' + line.key, line]));
     groupBar.hidden = group.length < 2 && !isolated;
-    const litLine = !selected && lit ? byKey.get(lit) : undefined;
-    const litEvent = !selected && lit?.startsWith('event:') ? lit : undefined;
-    if (!litLine && !litEvent) lit = selected ? lit : undefined;
+    const shown = lighting();
+    context.hidden = !shown || !room?.entities.some(item => item.id === shown);
+    const litLine = !shown && lit ? byKey.get(lit) : undefined;
+    const litEvent = !shown && lit?.startsWith('event:') ? lit : undefined;
+    if (!litLine && !litEvent) lit = shown ? lit : undefined;
     litBar.hidden = !litLine && !litEvent;
     if (litLine) litName.textContent = litName.title = litLine.group && litLine.system === 'reaction' ? `${litLine.group} · ${litLine.label}` : litLine.label;
     groupName.textContent = isolated ? `Montage isolé · ${isolated.size} objets` : `${group.length} objets choisis`;
     isolate.textContent = isolated ? 'Tout montrer' : 'Isoler';
     isolate.setAttribute('aria-pressed', String(!!isolated));
     copy.hidden = group.length < 2;
-    reset.hidden = !family && !role && !scope.active() && !search.value;
+    reset.hidden = !role && !scope.active() && !search.value && !topic;
     count.textContent = lines.length + ' / ' + current.total;
     const byId = byKey;
     const builtins = current.sections.find(section => section.system === 'builtin')?.lines ?? [];
-    const graph = linesGraph(room ?? { entities: [] }, lines, builtins, [...new Set([...(selected ? [selected] : []), ...group])]);
+    const graph = linesGraph(room ?? { entities: [] }, lines, builtins, [...new Set([...(shown ? [shown] : []), ...group])]);
     if (litEvent) {
       const shownEvent = graph.nodes.find(node => node.id === litEvent);
       if (shownEvent) litName.textContent = litName.title = shownEvent.label;
@@ -149,17 +330,18 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     // The keyboard stays on its node when the graph is drawn again (a selection, an edit).
     const focused = result.contains(document.activeElement) ? (document.activeElement as HTMLElement).closest<HTMLElement>('[data-graph-node]')?.dataset.graphNode : undefined;
     const pieces = new Map((room && planRoomGroups(room)?.groups || []).map(item => [item.id, item.label]));
-    drawLogicGraph(result, graph, id => dress(graph.nodes.find(item => item.id === id)!, cardFor(id)), selected ? 'object:' + selected : lit && graph.nodes.some(node => node.id === lit) ? lit : undefined, {
+    drawLogicGraph(result, graph, id => dress(graph.nodes.find(item => item.id === id)!, cardFor(id)), shown ? 'object:' + shown : lit && graph.nodes.some(node => node.id === lit) ? lit : undefined, {
       pieces, only: scope.piece() || undefined, onPiece: piece => { scope.setPiece(scope.piece() === piece ? '' : piece); draw(); },
       folded: foldedLanes, onFold: piece => { if (!foldedLanes.delete(piece)) foldedLanes.add(piece); draw(); },
     });
+    for (const listener of listeners) listener();
     function cardFor(id: string) {
       const line = byId.get(id);
       if (line && line.system !== 'builtin') return buttonFor(line);
       const node = graph.nodes.find(item => item.id === id)!;
       if (node.system === 'event') {
         // ORCH-11: an instant with no object; a click lights the reactions it starts.
-        const card = button('', { 'data-graph-event': id, title: 'Les réactions que cet instant lance' }, () => { lit = id; draw(); });
+        const card = button('', { 'data-graph-event': id, title: 'Les réactions que cet instant lance' }, () => { lit = id; if (selected) quiet = true; draw(); });
         card.append(el('small', {}, glyph('clock'), 'Quand'), el('strong', { text: node.label }), el('span', { text: node.detail }));
         return card;
       }
@@ -179,7 +361,7 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     }
     if (!lines.length) result.replaceChildren(el('p', { text: !current.total ? 'Aucune logique. Sélectionnez un mécanisme dans la scène ou ouvrez Réactions.'
       : reset.hidden ? 'Feuille vide. Utilisez Modifier pour ajouter des réactions ou des liens.' : 'Aucun résultat. Effacez les filtres pour élargir la recherche.' }));
-    root.scrollTop = 0;
+    // ORCH-G1 (docs/131): no jump back to the top on a redraw (a click on a node); the graph keeps its place.
     if (focused) result.querySelector<HTMLElement>(`[data-graph-node="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
   }
   /** ORCH-3 (docs/125): the colour of the atelier that writes the node, and a jump to each other atelier it touches. */
@@ -221,7 +403,7 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     // ORCH-9 (docs/125): a line clicked lights its chain as an object does (what starts it, what it does).
     // ORCH-12: a message is no sheet of its own: its click only lights who sends it and who waits for it
     // (it used to open the first reaction met, or « Objectifs » when only ZIA sends it).
-    const card = button('', { 'data-mixed-line': id }, () => { lit = id; if (line.system !== 'message') open(line); draw(); });
+    const card = button('', { 'data-mixed-line': id }, () => { lit = id; if (selected) quiet = true; if (line.system !== 'message') open(line); draw(); });
     card.append(el('small', {}, glyph(systemIcons[line.system]), origin[line.system] + scope.label(line),
       line.off ? el('b', { text: 'Désactivée' }) : undefined),
       el('strong', { text: line.group ? line.group + ' · ' + line.label : line.label }),
@@ -377,8 +559,51 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
       requestAnimationFrame(() => document.querySelector<HTMLElement>('.auto-reaction-slot:not([hidden]) [data-rx-jump="label"], .auto-reaction-slot:not([hidden]) input')?.focus());
     }
   });
-  search.oninput = related.onchange = draw;
+  search.oninput = related.onchange = () => { draw(); root.scrollTop = 0; };
+  /** ORCH-G1: what the summary lists, with what is shown now. */
+  function summary(): LogicSummary | undefined {
+    if (!current || !room) return undefined;
+    const lines = current.sections.flatMap(section => section.lines);
+    const chains = lines.filter(line => line.system === 'reaction' || line.system === 'rule');
+    const pieces = scope.pieces().map(piece => ({
+      ...piece,
+      count: chains.filter(line => scope.places(line).has(piece.id)).length,
+      builtin: lines.filter(line => line.system === 'builtin' && scope.places(line).has(piece.id)).length,
+    }));
+    const topics = new Map<string, number>();
+    for (const line of chains) if (line.group) topics.set(line.group, (topics.get(line.group) ?? 0) + 1);
+    const entity = selected ? room.entities.find(item => item.id === selected) : undefined;
+    const roles = entity ? objectLogic(current, entity.id) : undefined;
+    const pieceOf = entity && (planRoomGroups(room)?.groups.find(item => item.members.includes(entity.id))?.label);
+    return {
+      total: chains.length,
+      pieces,
+      topics: [...topics].map(([name, count]) => ({ name, count })),
+      sheets: sheets.sheets(),
+      object: entity && roles ? { id: entity.id, label: entity.label, piece: pieceOf, count: new Set([...roles.commanded, ...roles.starts, ...roles.read]).size, shown: !quiet } : undefined,
+      shown: { overview: activeTab === OVERVIEW, piece: activeTab.startsWith('piece:') ? activeTab.slice(6) : '', topic: activeTab.startsWith('topic:') ? activeTab.slice(6) : undefined, sheet: activeTab.startsWith('sheet:') ? activeTab.slice(6) : '' },
+    };
+  }
+  /** ORCH-G1: the summary shows one part of the level (one filter at a time), or the object chosen. */
+  function show(target: LogicTarget) {
+    lit = undefined;
+    if (target.kind === 'object') { quiet = false; activeTab = ''; draw(); return; }
+    if (selected) quiet = true;
+    // ORCH-G3: a piece, a puzzle or a sheet opens as a tab of nodes; « Tout le niveau » is the map.
+    const tab = target.kind === 'piece' ? 'piece:' + target.id : target.kind === 'topic' ? 'topic:' + target.name : target.kind === 'sheet' ? 'sheet:' + target.id : target.kind === 'overview' ? OVERVIEW : '';
+    if (tab && tab !== OVERVIEW && !openTabs.includes(tab)) openTabs.push(tab);
+    activeTab = tab;
+    draw();
+    root.scrollTop = 0;
+  }
   return {
+    summary,
+    show,
+    newSheet: () => sheets.create(),
+    /** Called after each drawing (the summary follows the filters). */
+    listen(listener: () => void) { listeners.add(listener); return () => listeners.delete(listener); },
+    /** The atelier opens again: the selection it finds is the one of « Construire » (ORCH-G1). */
+    arrive() { arriving = true; },
     search,
     /** The first row of the graph's bars (ORCH-7: « Focus » sits there while editing). */
     bar: sheets.bar,
@@ -388,18 +613,20 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
       const nextGroup = picked.length > 1 ? picked : [];
       const regroup = nextGroup.join(' ') !== group.join(' ');
       group = nextGroup;
-      if (!changed && selected === id && !regroup) return;
+      const wasQuiet = quiet;
+      if (arriving) { arriving = false; quiet = !!id; }
+      else if (id !== selected) quiet = false;
+      if (!changed && selected === id && !regroup && wasQuiet === quiet) return;
       if (id && id !== selected) lit = undefined;
       selected = id;
       current = logic;
       const entity = id && next.entities.find(item => item.id === id);
-      context.hidden = !entity;
       roles = entity ? objectLogic(logic, entity.id) : undefined;
       if (entity && roles) {
         const previous = related.value;
         // ORCH-8 (docs/125): where it stands, Niveau › pièce › objet; a click on the piece shows that piece alone.
         const piece = planRoomGroups(next)?.groups.find(group => group.members.includes(entity.id));
-        name.replaceChildren(...(piece ? [button(piece.label, { class: 'mixed-crumb', 'data-mixed-piece': piece.id, title: 'Ne montrer que la logique de cette pièce' }, () => { scope.setPiece(piece.id); draw(); }), ' › '] : []), entity.label);
+        name.replaceChildren(...(piece ? [button(piece.label, { class: 'mixed-crumb', 'data-mixed-piece': piece.id, title: 'Ouvrir la feuille de cette pièce' }, () => show({ kind: 'piece', id: piece.id })), ' › '] : []), entity.label);
         name.title = (piece ? piece.label + ' › ' : '') + entity.label;
         related.replaceChildren(new Option('Sans filtre', ''), new Option('Tout ce qui le concerne', 'all'),
           new Option('Le commandent · ' + roles.commanded.length, 'commanded'),
@@ -415,6 +642,15 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
         names = objectNames(logic, next);
         scope.fill(next, logic);
         sheets.fill(next, logic);
+        // The sheets no longer draw (ORCH-G7): a sheet just saved has opened its tab, else draw here.
+        draw();
+        if (adopting) {
+          const { sheet, before } = adopting;
+          adopting = undefined;
+          const made = (next.reactions ?? []).filter(item => !before.has(item.id)).map(item => item.id);
+          // After this notification: the sheet's own commit comes back through `fill`.
+          if (made.length) queueMicrotask(() => sheets.adopt(sheet, made));
+        }
       } else draw();
 
     },

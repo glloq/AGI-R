@@ -285,6 +285,15 @@ export class Mesher {
     this.prims.push({ start, end: this.triangles, solid: false });
   }
 
+  /** Appends every triangle of `other` (a turning handle drawn with the body, lot ACT-2). */
+  append(other: Mesher) {
+    const offset = this.triangles;
+    this.positions.push(...other.positions);
+    this.normals.push(...other.normals);
+    this.colors.push(...other.colors);
+    for (const prim of other.prims) this.prims.push({ start: prim.start + offset, end: prim.end + offset, solid: prim.solid });
+  }
+
   /** Drops the flagged triangles (one flag per triangle); primitive ranges follow. */
   remove(flags: ArrayLike<number>, offset = 0) {
     const count = this.triangles;

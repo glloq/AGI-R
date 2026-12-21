@@ -14,7 +14,7 @@ const PACK_SPACING = 1.6;
 const TOLERANCE = 1.05;
 
 type Axis = 'x' | 'y' | 'z';
-const rotatingAssets = new Set<KitAssetId>(['crank', 'lever', 'gear']);
+const rotatingAssets = new Set<KitAssetId>(['crank', 'lever', 'gear', 'wall-crank', 'wall-lever', 'selector-knob']);
 /** Axis used in the pack for assets that rotate around a mechanism axis. */
 export const PACK_AXIS: Axis = 'z';
 
@@ -22,6 +22,9 @@ function sampleMechanism(asset: KitAssetId): Mechanism | undefined {
   if (asset === 'crank') return { type: 'crank', axis: PACK_AXIS, stops: 4 };
   if (asset === 'lever') return { type: 'lever', axis: PACK_AXIS, detents: [0, 1] };
   if (asset === 'gear') return { type: 'gear', axis: PACK_AXIS, ratio: 1, offset: 0 };
+  if (asset === 'wall-crank') return { type: 'crank', axis: PACK_AXIS, stops: 8 };
+  if (asset === 'wall-lever') return { type: 'lever', axis: PACK_AXIS, detents: [0, 1] };
+  if (asset === 'selector-knob') return { type: 'selector', axis: PACK_AXIS, labels: ['1', '2', '3'] };
   const type = kitAssets[asset].mechanisms[0];
   if (!type) return undefined;
   // Only the type matters for the procedural visual; configuration is not exported.

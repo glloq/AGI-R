@@ -71,29 +71,83 @@ const drillPress: Builder = ({ body }, { size, color }) => {
  * legs every 1,6 m at most, whatever the length; the moving belt itself is the scrolling picture
  * of BeltVisual laid on the bed (no rubber block nor stripes under it any more). A bed too low for
  * legs comes down to the floor (a skirt).
+ * Lot CONVOYEURS-1 (docs/132): a piece of a line drawn by points. `legs` (its mechanism): the bed
+ * is the whole box and its legs go that far under it, down to the floor; on a ramp (`slope`) the
+ * bed follows the slope. `sides`: guide bars, mesh guards or solid sides along both edges. Every
+ * part is a box or a convex block: under 450 triangles at 8 m (the kit's budget is 600).
  */
 const CONVEYOR_LEG_SPAN = 1.6;
-const conveyor: Builder = ({ body }, { size: [w, h, d], color, mechanism }) => {
+const CONVEYOR_SLOPE_BED = 0.08;
+const conveyor: Builder = ({ body }, { size: [w, h, d], color, mechanism, slope }) => {
   const c = shades(color);
   const y0 = -h / 2;
-  const alongX = mechanism && 'axis' in mechanism && (mechanism.axis === 'x' || mechanism.axis === 'z') ? mechanism.axis === 'x' : w >= d;
+  const belt = mechanism?.type === 'conveyor' ? mechanism : undefined;
+  const alongX = slope ? slope[1] === 'x' : belt ? belt.axis === 'x' : w >= d;
   const run = alongX ? w : d;
   const across = alongX ? d : w;
-  const bed = Math.min(0.12, 0.3 * h);
-  const legHeight = h - bed;
-  if (h < 0.2) {
+  const legs = belt?.legs;
+  if (h < 0.2 && legs === undefined && !slope) {
     body.box([0, 0, 0], [w, h, d], c.base);
     return;
   }
-  body.box([0, y0 + h - bed / 2, 0], [w, bed, d], c.base);
+  // The belt's surface at `u` along the run (−run/2 to run/2): the top, or the slope.
+  const rising = slope ? (slope[0] === '+' ? 1 : -1) : 0;
+  const surface = (u: number) => (slope ? y0 + h * (rising > 0 ? u / run + 0.5 : 0.5 - u / run) : h / 2);
+  const bed = slope ? Math.min(CONVEYOR_SLOPE_BED, 0.5 * h + 0.04) : legs !== undefined ? h : Math.min(0.12, 0.3 * h);
+  const floor = y0 - (legs ?? 0);
+  const place = (u: number, y: number, v: number): Vec3 => (alongX ? [u, y, v] : [v, y, u]);
+  /** A block following the surface: from `u0` to `u1` along, `v0` to `v1` across, `below` to `above` the surface. */
+  const strip = (u0: number, u1: number, v0: number, v1: number, below: number, above: number, tone: RGB) => {
+    if (!slope) {
+      const y = (surface(0) + below + surface(0) + above) / 2;
+      body.box(place((u0 + u1) / 2, y, (v0 + v1) / 2), alongX ? [u1 - u0, above - below, v1 - v0] : [v1 - v0, above - below, u1 - u0], tone);
+      return;
+    }
+    const corners: Vec3[] = [];
+    for (let i = 0; i < 8; i++) {
+      const bits = [i & 1, (i >> 1) & 1, (i >> 2) & 1];
+      const u = (alongX ? bits[0] : bits[2]) ? u1 : u0;
+      const v = (alongX ? bits[2] : bits[0]) ? v1 : v0;
+      corners.push(place(u, surface(u) + (bits[1] ? above : below), v));
+    }
+    body.hexahedron(corners, tone);
+  };
+  strip(-run / 2, run / 2, -across / 2, across / 2, -bed, 0, c.base);
   const leg = Math.min(0.05, 0.15 * across, 0.15 * run);
   const inset = leg / 2 + Math.min(0.04, 0.05 * run);
   const pairs = Math.max(2, Math.ceil((run - 2 * inset) / CONVEYOR_LEG_SPAN) + 1);
-  for (let i = 0; i < pairs; i++) {
-    const t = -run / 2 + inset + i * (run - 2 * inset) / (pairs - 1);
-    for (const s of [-1, 1]) {
-      const u = s * (across / 2 - inset);
-      body.box(alongX ? [t, y0 + legHeight / 2, u] : [u, y0 + legHeight / 2, t], [leg, legHeight, leg], darkSteel);
+  const stations = Array.from({ length: pairs }, (_, i) => -run / 2 + inset + i * (run - 2 * inset) / (pairs - 1));
+  for (const t of stations) {
+    const top = surface(t) - bed;
+    if (top - floor < 0.01) continue;
+    for (const s of [-1, 1]) body.box(place(t, (top + floor) / 2, s * (across / 2 - inset)), [leg, top - floor, leg], darkSteel);
+  }
+  const dress = belt?.sides;
+  if (!dress) return;
+  const edge = across / 2;
+  // At a corner of its line, a side stays open where the belt goes on (`sidesOpen`).
+  const open = belt?.sidesOpen ?? [0, 0, 0, 0];
+  for (const s of [-1, 1]) {
+    const [v0, v1] = s < 0 ? [-edge - 0.02, -edge + 0.005] : [edge - 0.005, edge + 0.02];
+    const a = -run / 2 + open[s < 0 ? 0 : 2]!;
+    const b = run / 2 - open[s < 0 ? 1 : 3]!;
+    if (b - a < 0.05) continue;
+    if (dress === 'wall') {
+      // Solid sides, 12 cm over the belt.
+      strip(a, b, v0, v1, -bed, 0.12, c.dark);
+    } else if (dress === 'guide') {
+      // A low guide bar on short posts, at each pair of legs.
+      strip(a, b, v0 - 0.01, v1 + 0.01, 0.05, 0.08, steel);
+      for (const t of stations) if (t > a + 0.01 && t < b - 0.01) strip(t - 0.015, t + 0.015, v0, v1, 0, 0.05, darkSteel);
+    } else {
+      // Mesh guards: two rails and bars at most every 40 cm (ten a side at most).
+      strip(a, b, v0, v1, 0.26, 0.29, steel);
+      strip(a, b, v0, v1, 0.01, 0.04, steel);
+      const bars = Math.min(10, Math.max(2, Math.ceil((b - a) / 0.4) + 1));
+      for (let i = 0; i < bars; i++) {
+        const t = a + 0.01 + i * (b - a - 0.02) / (bars - 1);
+        strip(t - 0.008, t + 0.008, v0 + 0.004, v1 - 0.004, 0.04, 0.26, darkSteel);
+      }
     }
   }
 };
@@ -424,24 +478,14 @@ const emergencyStop: Builder = ({ body, light }, { size, color }) => {
   const put = fitted(size);
   const y0 = -h / 2;
   const front = -0.05 * d;
-  put(body, [-0.5, 0.5], [0, 0.78], [-0.5, -0.05], hazard);
+  // Lot ACT-1 (greg 2026-12-21): the yellow box alone, without the glass guard over the button.
+  put(body, [-0.5, 0.5], [0, 1], [-0.5, -0.05], hazard);
   const k = Math.min(w, h);
-  const at: Vec3 = [0, y0 + 0.45 * h, 0];
+  const at: Vec3 = [0, y0 + 0.55 * h, 0];
   body.prism(at, 2, front, 0.05 * d, 0.3 * k, 10, black);
   body.prism(at, 2, 0.05 * d, 0.15 * d, 0.18 * k, 8, steel);
-  light.prism(at, 2, 0.15 * d, 0.35 * d, 0.4 * k, 10, c.base, 0.3 * k);
-  body.face([0, y0 + 0.1 * h, front + skin], [0.7 * w, 0.06 * h, 0], 2, 1, black);
-  // Guard lifted 30° above horizontal from the top front edge.
-  const hinge: Vec3 = [0, y0 + 0.78 * h, front];
-  const angle = Math.PI / 6;
-  const v: Vec3 = [0, Math.sin(angle), Math.cos(angle)];
-  const n: Vec3 = [0, Math.cos(angle), -Math.sin(angle)];
-  const length = Math.min(0.38 * h, (0.48 * d - front) / Math.cos(angle));
-  const thick = Math.min(0.004, 0.02 * h);
-  body.orientedBox([0, hinge[1] + v[1] * length / 2 + n[1] * thick / 2, hinge[2] + v[2] * length / 2 + n[2] * thick / 2],
-    [[1, 0, 0], v, n], [0.46 * w, length / 2, thick / 2], glass);
-  const rod = Math.min(0.008, 0.04 * k);
-  body.prism([0, hinge[1] - rod, hinge[2] - 0.75 * rod], 0, -0.48 * w, 0.48 * w, rod, 6, darkSteel);
+  light.prism(at, 2, 0.15 * d, 0.45 * d, 0.4 * k, 10, c.base, 0.3 * k);
+  body.face([0, y0 + 0.12 * h, front + skin], [0.7 * w, 0.06 * h, 0], 2, 1, black);
 };
 
 /* ---------- Lot 2 : bureau, atelier, technique, abandon (docs/38) ---------- */

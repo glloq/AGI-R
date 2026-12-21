@@ -624,9 +624,7 @@
 .mixed-filters { position: sticky; top: 0; z-index: 1; padding: 6px 0; background: #141f29; }
 .mixed-filters select { flex: 1 1 105px; min-width: 0; max-width: 230px; }
 .mixed-filters output { margin-left: auto; white-space: nowrap; }
-.mixed-families { display: flex; gap: 2px; }
-.mixed-families button, .mixed-filters > button, .mixed-context button { padding: 4px 8px; }
-.mixed-families button[aria-pressed="true"] { border-color: #58cbb6; background: #24554d; }
+.mixed-filters > button, .mixed-context button { padding: 4px 8px; }
 .mixed-context { padding: 5px 7px; margin-bottom: 6px; border-radius: 5px; background: #20383d; }
 .mixed-context strong { flex: 1 1 100px; font-size: .81rem; color: #a7e6d9; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .mixed-context select { min-width: 0; max-width: 100%; }
@@ -848,3 +846,99 @@
 .sheet-bar [data-auto-focus][aria-pressed="true"] { background: #24554d; border-color: #58cbb6; color: white; }
 .mixed-context .mixed-crumb { padding: 0 6px; font-size: .78rem; background: none; border: 1px solid #3a5568; color: #cfe; }
 .mixed-lines [data-graph-event] { --accent: #f0b45a; border-style: solid solid solid double; }
+
+/* ORCH-G1 (docs/131): « Sommaire » of the logic, above the lines. */
+.logic-sommaire { display: flex; flex-direction: column; gap: 2px; flex: 0 0 auto; max-height: 55%; overflow-y: auto; padding: 0 2px 8px; margin-bottom: 6px; border-bottom: 1px solid #2c3a4b; }
+.logic-sommaire[hidden] { display: none; }
+.logic-sommaire h3 { margin: 2px 0 4px; font-size: .95rem; }
+.logic-sommaire h4 { margin: 8px 0 2px; font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; color: #8fa3b8; }
+.logic-sommaire-row { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; padding: 3px 7px; border: 0; border-radius: 5px; background: none; color: inherit; text-align: left; font-size: .86rem; }
+.logic-sommaire-row:hover { background: #1d2a39; }
+.logic-sommaire-row[aria-current="true"] { background: #f0b45a22; color: #f0b45a; }
+.logic-sommaire-row small { color: #8193a6; white-space: nowrap; }
+.logic-sommaire-new { align-self: flex-start; border: 1px dashed #3a4b5e; background: none; color: #8fa3b8; font-size: .8rem; padding: 2px 8px; border-radius: 5px; }
+.logic-sommaire-object { display: grid; grid-template-columns: 1fr auto; gap: 0 6px; align-items: center; padding: 5px 7px; border: 1px solid #2c3a4b; border-radius: 6px; background: #16212e; }
+.logic-sommaire-object small { grid-column: 1; color: #8193a6; }
+.logic-sommaire-object button { grid-row: 1 / span 2; grid-column: 2; }
+/* ORCH-G1: a card docked at the right is the inspector of that node; the level's card comes back when it closes. */
+.studio-right:has(> .auto-below[data-reaction]) > .sandbox-editor { display: none; }
+
+/* ORCH-G2 (docs/131): « Quand / Faire », the card of a reaction over the graph, in three columns. */
+.auto-quand-faire { position: absolute; inset: 6px; z-index: 6; display: flex; flex-direction: column; border: 1px solid #f0b45a; border-radius: 10px; background: #131d29; box-shadow: 0 16px 48px #000c; }
+.auto-quand-faire[hidden] { display: none; }
+.auto-quand-faire-head { display: flex; align-items: baseline; gap: 12px; padding: 8px 12px; border-bottom: 1px solid #2c3a4b; }
+.auto-quand-faire-head strong { font-size: 1.05rem; color: #f0b45a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40%; }
+.auto-quand-faire-head span { flex: 1; color: var(--muted, #8193a6); font-size: .8rem; }
+.auto-quand-faire-body { flex: 1 1 0; min-height: 0; overflow: auto; padding: 10px 12px; }
+.auto-quand-faire-body .rx-jumps { display: none; }
+.auto-quand-faire-body .rx-fields { max-width: none; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.6fr); align-items: start; }
+.auto-quand-faire-body .rx-fields > :not(.rx-block[data-block="when"], .rx-block[data-block="if"], .rx-block[data-block="do"]) { grid-column: 1 / -1; }
+.auto-quand-faire-body .rx-fields > .rx-block[data-block="when"] { grid-column: 1; }
+.auto-quand-faire-body .rx-fields > .rx-block[data-block="if"] { grid-column: 2; }
+.auto-quand-faire-body .rx-fields > .rx-block[data-block="do"] { grid-column: 3; }
+.auto-quand-faire-body .rx-sentence { order: 10; font-size: .95rem; }
+.auto-quand-faire-body .rx-options { order: 11; }
+.auto-reaction-away { margin: 6px 10px; color: var(--muted, #8193a6); font-size: .85rem; }
+.auto-reaction-away[hidden], .auto-reaction-body[hidden] { display: none; }
+.auto-quand-faire-body .rx-block h5 { flex-wrap: wrap; }
+
+/* ORCH-G3 (docs/131): sheets as tabs, each a canvas of nodes (Quand → Seulement si → Faire). */
+.sheet-tabs { display: flex; flex-wrap: wrap; gap: 4px; align-items: flex-end; padding: 2px 4px 0; border-bottom: 1px solid #2c3a4b; }
+.sheet-tabs[hidden] { display: none; }
+.sheet-tabs > button, .sheet-tab > button:first-child { padding: 4px 10px; border: 1px solid #2c3a4b; border-bottom: 0; border-radius: 6px 6px 0 0; background: #16212e; color: inherit; font-size: .85rem; }
+.sheet-tabs [aria-selected="true"] { background: #1d2a39; color: #f0b45a; border-color: #f0b45a; }
+.sheet-tab { display: inline-flex; align-items: flex-end; }
+.sheet-tab-close { margin-left: -2px; padding: 2px 6px; border: 0; background: none; color: #8193a6; }
+[data-auto-mixed][data-sheet-on] { display: flex; flex-direction: column; overflow: hidden; }
+.sheet-canvas { position: relative; flex: 1 1 0; min-height: 240px; overflow: hidden; margin-top: 4px; border: 1px solid #1f2b39; border-radius: 6px; background: #0c131c radial-gradient(#1c2836 1px, transparent 1px) 0 0 / 20px 20px; cursor: grab; touch-action: none; }
+.sheet-canvas[hidden] { display: none; }
+.sheet-canvas:focus-visible { outline: 2px solid #9de8db; outline-offset: -2px; }
+.sheet-plane { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.sheet-wires { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+.sheet-wires path { fill: none; stroke: #e8913a; stroke-width: 2; }
+.sheet-wires path[data-kind="while"] { stroke: #9fb3c8; stroke-width: 3; }
+.sheet-wires path[data-kind="message"] { stroke: #d3b3f0; stroke-dasharray: 6 4; }
+.sheet-node { position: absolute; display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 0 0 6px; border: 1px solid #2f4155; border-radius: 6px; background: #172331; color: inherit; text-align: left; font-size: .8rem; line-height: 1.3; white-space: normal; overflow-wrap: anywhere; box-shadow: 0 2px 6px #0006; cursor: pointer; }
+.sheet-node small { display: block; padding: 3px 8px; margin-bottom: 3px; border-radius: 6px 6px 0 0; background: var(--sheet-head, #55677b); color: #0b1118; font-weight: 700; font-size: .72rem; }
+.sheet-node span { padding: 0 8px; }
+.sheet-node[data-kind="when"] { --sheet-head: #e8913a; }
+.sheet-node[data-kind="if"] { --sheet-head: #b9a0f0; }
+.sheet-node[data-kind="do"], .sheet-node[data-kind="keep"] { --sheet-head: #6cb4ec; }
+.sheet-node[data-kind="while"] { --sheet-head: #c9d6e3; }
+.sheet-node[data-off] { opacity: .55; }
+.sheet-node[data-chosen] { outline: 2px solid #f0b45a; }
+.sheet-node[data-dim] { opacity: .6; }
+.sheet-node:hover { border-color: #f0b45a; }
+.sheet-columns { position: absolute; left: 0; right: 0; top: 0; height: 24px; pointer-events: none; }
+.sheet-columns span { position: absolute; top: 6px; color: #8fa3b8; font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; }
+.sheet-tools { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 4px; }
+.sheet-tools button { padding: 3px 8px; font-size: .8rem; }
+.sheet-palette { position: absolute; right: 8px; top: 30px; display: flex; flex-direction: column; gap: 4px; padding: 4px; border: 1px solid #2c3a4a; border-radius: 6px; background: #0f1722e6; }
+.sheet-palette[hidden] { display: none; }
+.sheet-palette button { padding: 3px 8px; font-size: .78rem; text-align: left; }
+.sheet-calc { float: right; margin-left: 6px; padding: 0 5px; border-radius: 4px; background: #0b1118; color: #f2d36b; font-size: .68rem; }
+.sheet-empty { position: absolute; inset: 40% 10% auto; text-align: center; color: #8193a6; }
+.sheet-empty[hidden] { display: none; }
+.sheet-builtin { position: absolute; left: 8px; bottom: 8px; max-width: 60%; padding: 4px 8px; border: 1px dashed #3a4b5e; border-radius: 6px; background: #0f1722; color: #8fa3b8; font-size: .8rem; }
+.sheet-builtin summary { cursor: pointer; }
+.sheet-builtin-line { display: block; margin: 3px 0; padding: 2px 6px; border: 0; background: none; color: inherit; text-align: left; font-size: .78rem; }
+/* ORCH-G4: doors of a node to the other end of a message, in another sheet. */
+.sheet-door { display: block; margin: 3px 6px 0; padding: 1px 6px !important; border-radius: 9px; background: #2a2140; color: #d3b3f0; font-size: .72rem; cursor: pointer; }
+.sheet-door:hover, .sheet-door:focus-visible { background: #3a2c58; outline: none; }
+
+/* ORCH-G6 (docs/131): « Vue d'ensemble », the plan of the rooms with their logic. */
+.logic-overview { padding: 12px 16px; overflow: auto; }
+.logic-overview[hidden] { display: none; }
+.overview-plan { position: relative; margin-bottom: 14px; }
+.overview-arrows { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+.overview-arrows path { fill: none; stroke: #d3b3f0; stroke-width: 2; stroke-dasharray: 6 4; pointer-events: stroke; }
+.overview-storey { position: absolute; top: 0; color: #8fa3b8; font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; }
+.overview-room { position: absolute; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; overflow: hidden; padding: 4px 6px; border: 1px solid #4f6a86; border-radius: 4px; background: #16222fcc; color: #cfe0ef; font-size: .72rem; text-align: left; }
+.overview-room strong { font-size: .8rem; }
+.overview-room[data-empty] { opacity: .55; border-style: dashed; }
+.overview-room:hover, .overview-room:focus-visible { border-color: #e8913a; background: #1d2d3dcc; }
+.overview-cards h4 { margin: 10px 0 4px; color: #8fa3b8; font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; }
+.overview-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.overview-note, .overview-empty { color: #8fa3b8; font-size: .8rem; }
+.sheet-actions { display: flex; align-items: center; gap: 8px; padding: 4px 8px; color: #8fa3b8; font-size: .8rem; }
+.sheet-actions[hidden] { display: none; }

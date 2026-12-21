@@ -237,3 +237,11 @@
 /* Lot AC-5: colour swatches of a robot flap or grille. */
 .door-picker .door-picker-tint { width: 20px; min-height: 20px; border: 1px solid #4c565b; }
 .duct-tints .duct-tint { width: 20px; height: 20px; min-height: 20px; padding: 0; border: 1px solid #4c565b; border-radius: 4px; }
+
+/* « Convoyeur par points » of « Industrie » (lot CONVOYEURS-1). */
+.conveyor-tool .conveyor-tool-settings { display: grid; gap: 6px; margin: 6px 0; }
+.conveyor-tool .conveyor-tool-settings select { margin-left: 6px; }
+.conveyor-tool [data-conveyor-draw] { width: 100%; margin: 6px 0; padding: 6px 8px; font-weight: 600; }
+.conveyor-tool [data-conveyor-draw][aria-pressed="true"] { outline: 2px solid #f2b13c; }
+.conveyor-tool .route-error { color: #ff8a7a; }
+.conveyor-tool .conveyor-tool-chosen { display: grid; gap: 6px; margin-top: 6px; }
