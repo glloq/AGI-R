@@ -154,9 +154,19 @@ Pas fait : la prise d'objets (note 52), qui choisira `reach` ou `ram` selon la d
   transport (0,35 s), vers le point où le jeu tient l'objet. Poser : l'inverse, la main s'ouvre
   au-dessus de la place visée. Ouverture de la pince selon la largeur ; au-delà de 12 cm, les deux
   mains. Porté, l'objet suit la main, donc l'inertie et les secousses de la caisse.
-- Tank levé : la plaque descend maintenant jusqu'à −120° devant (bras coude en haut qui va au sol).
-- Limite : en humanoïde, le sol est hors de portée des bras (épaules à ~42 cm) ; l'objet glisse
-  jusqu'à la main pendant qu'elle se ferme. S'accroupir pour ramasser : pas fait.
+- RIG-11b (retour greg 5 h 53) :
+  - Compact : aucun geste, les bras restent repliés ; l'objet est là où le jeu le tient. En se
+    dépliant, les bras viennent le prendre en main (geste « hold »).
+  - Tank levé : le geste du compact, coude en haut. Le bras se retourne d'abord sur sa charnière
+    (plaque 60°/charnière 180° → plaque −30°/charnière 90°, sur le côté → plaque −120°/charnière 0°,
+    3 × 0,22 s, `TALL_GRIP`), puis la plaque le descend devant (−150° au plus) et l'avant-bras
+    descend sur l'objet. Retour à la pose du mode par le même chemin à l'envers après la pose.
+    Limites du tank levé : plaque −150..180, charnière 0..180 (repos inchangé 180/180).
+  - Humanoïde : les deux vérins à fond (`GRIP_FIXED`), les genoux plient et le buste se penche
+    (`pickLegs` : caisse −20 cm, 0,6 rad, tibias rentrés, mesurés comme la charge du saut) pendant
+    la descente de la main ; plaque limitée à 60..190° pour ne jamais passer par-dessus la tête.
+    La main arrive à ~20 cm de l'objet (coude à 90° au plus) : l'objet monte le reste.
+  - `armsTo` part de la charnière réelle (un bras retourné repasse par le côté).
 - Coût : aucun appel de dessin ; ~600 poses essayées par geste (une fois), rien à chaque image
   hors du placement de la main.
 

@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import { Box3, type Mesh, Quaternion, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BETA_ROBOT_BUDGET, BETA_ROBOT_FILE, BetaRobot, fingerContact } from '../src/rendering/robot-beta';
+import { GRIP_SECONDS } from '../src/rendering/robot-grip';
 import { robotDimensions } from '../src/runtime/robot';
 import { HEAD, HUMANOID_LIFT } from '../src/runtime/robot-body';
 
@@ -405,11 +406,12 @@ test('RIG-5 : bras articulés dans la caisse, limites par mode, pas d’appel de
   expect(moved('shoulder', 90).length).toBeGreaterThan(0);
   robot.armPose('L', { shoulder: 180 });
   // RIG-10, tall tank: the arm keeps that turn (elbow on top), folded along the hull; the plate
-  // swings it up, forwards and down in front (RIG-11, −120° at most).
+  // swings it up, forwards and down in front; to take a thing the hinge turns it over (RIG-11b).
   robot.mode('tall');
   settle(robot);
   expect(robot.armPose('L', {})).toMatchObject({ plate: 180, shoulder: 180, elbow: 0 });
-  expect(robot.armPose('L', { plate: -200, shoulder: 0 })).toMatchObject({ plate: -120, shoulder: 180 });
+  expect(robot.armPose('L', { plate: -200, shoulder: -10 })).toMatchObject({ plate: -150, shoulder: 0 });
+  robot.armPose('L', { shoulder: 180 });
   robot.armPose('L', { plate: 180, elbow: 60 });
   robot.group.updateMatrixWorld(true);
   const [tallElbow, tallWrist] = ['PIVOT_elbow_L', 'PIVOT_wrist_L'].map(at) as [Vector3, Vector3];
@@ -489,26 +491,38 @@ test('RIG-11 : le bras va chercher l’objet, le tient dans la pince en roulant,
   const realNow = performance.now;
   let clock = 1000;
   performance.now = () => clock;
+  const frame = (ms = 50) => { clock += ms; robot.update([0, 0, 0], 0); robot.crouch(0); };
   try {
-    for (const mode of ['tall', 'humanoid', 'compact'] as const) {
+    for (const mode of ['tall', 'humanoid'] as const) {
       robot.mode(mode);
       settle(robot);
-      for (let i = 0; i < 40; i++) { clock += 50; robot.update([0, 0, 0], 0); }
+      for (let i = 0; i < 40; i++) frame();
+      const standing = eye(robot).y;
       const lying: [number, number, number] = [0.06, 0.03, -0.3];
       robot.grip({ kind: 'take', at: lying, size: [0.05, 0.05, 0.05] });
       expect(robot.moving).toBe(true);
+      // RIG-11b: the tall tank first turns its arm over on the hinge (out sideways), as folded.
+      const turn = mode === 'tall' ? 3 * GRIP_SECONDS.turn * 1000 : 0;
+      const hinge: number[] = [];
+      for (let t = 0; t < turn; t += 50) { frame(); hinge.push(robot.armPose('R', {})!.shoulder); }
+      if (mode === 'tall') expect(Math.max(...hinge) - Math.min(...hinge), 'the hinge turns the arm over').toBeGreaterThan(170);
       // Until the hand shuts, the thing stays where it lay; the hand gets there.
-      clock += 300;
-      robot.update([0, 0, 0], 0);
+      frame(GRIP_SECONDS.reach * 1000 - 50);
       expect(robot.heldPoint()).toEqual(lying);
-      clock += 150;
-      robot.update([0, 0, 0], 0);
+      frame(GRIP_SECONDS.hand * 1000 + 50);
       const shut = new Vector3(...robot.heldPoint()!);
-      // Tanks: the hand gets there (its arm's plane is 3 cm beside); standing, the floor is out of
-      // the arms' reach and the thing slides up into the hand.
-      if (mode !== 'humanoid') expect(shut.distanceTo(new Vector3(...lying)), `${mode}: the hand reaches the thing`).toBeLessThan(0.05);
+      // Tall tank: the compact's gesture, elbow on top, hinge folded (0°). Standing: both rams out
+      // and the knees bent, the hand comes down to ~20 cm from the thing (the elbow opens 90° at most):
+      // the thing slides up the rest (RIG-11b, greg 2026-12-21 5 h 53).
+      expect(shut.distanceTo(new Vector3(...lying)), `${mode}: the hand reaches the thing`).toBeLessThan(mode === 'tall' ? 0.08 : 0.25);
+      if (mode === 'tall') expect(robot.armPose('R', {})!.shoulder).toBe(0);
+      else {
+        expect(robot.armPose('R', {})).toMatchObject({ reach: 0.06, ram: 0.06 });
+        expect(eye(robot).y, 'the knees bend').toBeLessThan(standing - 0.08);
+      }
       // Carried: in the hand, ahead of the robot, and it moves with the robot.
-      for (let i = 0; i < 20; i++) { clock += 50; robot.update([0, 0, 0], 0); }
+      for (let i = 0; i < 20; i++) frame();
+      expect(eye(robot).y, 'up again').toBeCloseTo(standing, 2);
       const carried = new Vector3(...robot.heldPoint()!);
       expect(carried.z, mode).toBeLessThan(-0.1);
       robot.group.position.x = 1;
@@ -517,20 +531,33 @@ test('RIG-11 : le bras va chercher l’objet, le tient dans la pince en roulant,
       // Put down: in the hand until it opens, then where the game puts it.
       const landing: [number, number, number] = [-0.05, 0.03, -0.28];
       robot.grip({ kind: 'put', at: landing, size: [0.05, 0.05, 0.05] });
-      clock += 300;
-      robot.update([0, 0, 0], 0);
+      frame(300);
       expect(robot.heldPoint()).toBeDefined();
-      clock += 350;
-      robot.update([0, 0, 0], 0);
+      frame(350);
       expect(robot.heldPoint()).toBeUndefined();
-      for (let i = 0; i < 20; i++) { clock += 50; robot.update([0, 0, 0], 0); }
+      for (let i = 0; i < 40; i++) frame();
       expect(robot.moving).toBe(false);
+      // Home again, as the mode holds its arms (the tall tank's turned back over).
+      expect(robot.armPose('R', {})).toMatchObject({ plate: 180, shoulder: 180 });
     }
-    // A wide thing is taken with both hands.
+    // Compact: no arms to use (greg 2026-12-21 5 h 53). The thing is where the game puts it; once
+    // the tank stands up, the arms come out and take it in hand.
+    robot.mode('compact');
+    for (let i = 0; i < 60; i++) frame();
+    robot.grip({ kind: 'take', at: [0.06, 0.03, -0.3], size: [0.05, 0.05, 0.05] });
+    for (let i = 0; i < 10; i++) frame();
+    expect(robot.moving).toBe(false);
+    expect(robot.heldPoint()).toBeUndefined();
+    expect(robot.armPose('R', {})).toMatchObject({ plate: 0, shoulder: 0, elbow: 0, fingerA1: 0 });
     robot.mode('tall');
-    settle(robot);
+    for (let i = 0; i < 100 && robot.moving; i++) frame();
+    expect(robot.heldPoint()![2]).toBeLessThan(-0.1);
+    expect(robot.armPose('R', {})).toMatchObject({ shoulder: 0 });
+    robot.grip({ kind: 'put', at: [0.06, 0.03, -0.3], size: [0.05, 0.05, 0.05] });
+    for (let i = 0; i < 60; i++) frame();
+    // A wide thing is taken with both hands.
     robot.grip({ kind: 'take', at: [0, 0.05, -0.3], size: [0.2, 0.1, 0.15] });
-    for (let i = 0; i < 20; i++) { clock += 50; robot.update([0, 0, 0], 0); }
+    for (let i = 0; i < 30; i++) frame();
     expect(robot.armPose('L', {})!.fingerA2).toBeGreaterThan(0);
     expect(robot.armPose('R', {})!.fingerA2).toBeGreaterThan(0);
   } finally {
