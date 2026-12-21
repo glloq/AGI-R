@@ -8,7 +8,8 @@ import { designBudget, designProfileOf, type BudgetedProfile, type DesignProfile
 import { formatValue, usageState, utilisation, type UsageState } from '../../content/resources/metrics';
 import type { Entity, Room } from '../../content/room';
 import { soundsForPlay } from '../../content/sound-export';
-import { cuesOf, soundKindOf } from './source-kind';
+import { cuesOf, isSoundSource, soundKindOf } from './source-kind';
+import { loopKindOf, playsLoop } from '../../content/sound-loops';
 
 /**
  * What the sounds of a level cost (lot SO-U5), for the line « Sons » of the atelier. Three measures
@@ -71,9 +72,11 @@ export function soundBudget(room: Room): SoundBudget {
     const key = resolveCue(cue, entity.soundCues?.[cue]);
     return key ? soundLayers(room, key) : 0;
   }));
-  const sources = room.entities.filter(entity => cuesOf(entity).length > 0);
+  const sources = room.entities.filter(isSoundSource);
   // Repeated ambiences, and every object with a background noise (SO-U6), mechanism or not (A1).
-  const continuous = [...new Set([...sources.filter(entity => soundKindOf(room, entity) === 'continuous'), ...room.entities.filter(entity => entity.soundLoop || (entity.mechanism && entity.soundEvents?.run))])];
+  // A source at volume 0 holds no voice (a conveyor set silent: SONS-CACHES).
+  const continuous = [...new Set([...sources.filter(entity => soundKindOf(room, entity) === 'continuous'), ...room.entities.filter(playsLoop)])]
+    .filter(entity => entity.soundGain !== 0);
   const speakers = sources.filter(entity => entity.mechanism?.type === 'speaker');
   const replaced = sources.filter(entity => entity.mechanism?.type !== 'speaker' && entity.soundCues !== undefined);
   const cost = audioCost(room);
@@ -82,7 +85,7 @@ export function soundBudget(room: Room): SoundBudget {
 
   // Worst moment: every continuous sound at once, plus the richest sound a gesture can start.
   // A loop holds its noise, and its hum when it has one; the player plays the profile's cap at most.
-  const loopVoices = (entity: Entity) => entity.soundEvents?.run && entity.mechanism ? 1 : entity.soundLoop ? (LOOP_RECIPES[entity.soundLoop.kind].hum ? 2 : 1) : 0;
+  const loopVoices = (entity: Entity) => entity.soundEvents?.run && entity.mechanism ? 1 : playsLoop(entity) ? (LOOP_RECIPES[loopKindOf(entity)].hum ? 2 : 1) : 0;
   const held = continuous.reduce((sum, entity) => sum + heaviest(entity) + loopVoices(entity), 0);
   let richest = { layers: 0, name: '' };
   for (const entity of sources) {
@@ -116,7 +119,7 @@ export function soundBudget(room: Room): SoundBudget {
   const lines: SoundBudgetLine[] = [
     line('continuous', 'Sons continus', continuous.length, own(SOUND_LIMITS.continuous),
       'Sources répétées sans que le joueur agisse : elles occupent des voix en permanence.',
-      `${few(continuous.map(nameOf))} : en retirer une, ou effacer « Répéter toutes les… » pour la jouer une seule fois, ou son « Bruit de fond ».`),
+      `${few(continuous.map(nameOf))} : en retirer une, ou effacer « Répéter toutes les… » pour la jouer une seule fois, ou son « Bruit de fond », ou mettre son volume à 0 (un tapis roulant qui doit se taire). Le jeu n’en joue que ${own(SOUND_LIMITS.continuous) ?? 'quelques-unes'} à la fois, les plus fortes là où est le robot.`),
     line('voices', 'Voix au pire', held + richest.layers, own(SOUND_LIMITS.voices),
       `Estimation : les couches des sons continus (${held}) et celles du son déclenché le plus riche (${richest.layers}${richest.name ? `, ${richest.name}` : ''}). Le lecteur mixe 32 voix d’effets au plus ; au-delà, il coupe les plus anciennes.`,
       'Retirer des couches dans l’éditeur des sons continus, ou réduire leur nombre.'),

@@ -71,6 +71,7 @@ import type { SoundPlayer } from '../audio/sound-player';
 import { loadedSoundPlayer, loadSoundPlayer, silentSounds, type SessionSounds } from '../audio/sound-loader';
 import { loopPriority } from '../audio/priorities';
 import { LoopHearing } from '../audio/loop-hearing';
+import { loopKindOf, playsLoop } from '../content/sound-loops';
 import { audioProfileOf } from '../content/audio-profiles';
 import { designProfileOf } from '../content/resources/profile';
 import { rollOf } from '../audio/rolling';
@@ -383,11 +384,11 @@ export function startSession(
   // The continuous sounds of the objects (SO-U6), followed a few times a second.
   // A machine's « run » phase (A5) is one too, heard while the machine runs.
   // SONS-1 (note 64): a conveyor without a sound of its own hums and rubs softly while it runs.
-  const loopSources = world.room.entities.filter(entity => entity.soundLoop || (entity.mechanism && entity.soundEvents?.run) || entity.mechanism?.type === 'conveyor');
+  const loopSources = world.room.entities.filter(playsLoop);
   // One level per source, kept from one update to the next (A1: no allocation per update).
   // Their paths, worked out again only when R-01 moves or a door changes (A7).
   const hearingLoops = new LoopHearing(loopSources, audioBarriers, openForAudio);
-  const loopLevels = loopSources.map(entity => ({ id: entity.id, kind: entity.soundLoop?.kind ?? (entity.mechanism?.type === 'conveyor' && !entity.soundEvents?.run ? 'tapis' as const : 'machine' as const), gain: 0, muffled: false, priority: loopPriority(entity), sound: entity.soundEvents?.run, rate: 1 }));
+  const loopLevels = loopSources.map(entity => ({ id: entity.id, kind: loopKindOf(entity), gain: 0, muffled: false, priority: loopPriority(entity), sound: entity.soundEvents?.run, rate: 1 }));
   // Conveyors with phases (A5): their start and stop follow their speed, not a signal.
   const belts = world.room.entities.filter(entity => entity.mechanism?.type === 'conveyor' && entity.soundEvents);
   const beltRunning = new Map(belts.map(entity => [entity.id, false]));

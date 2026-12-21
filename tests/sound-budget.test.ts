@@ -15,8 +15,9 @@ test('Sons : le budget de Complexe compte ses sons continus, ses voix au pire, s
   const budget = soundBudget(room);
   expect(budget.profile).toBe('low-spec');
   expect(budget.lines.map(line => line.id)).toEqual(['continuous', 'voices', 'recipes', 'size', 'speakers', 'replaced']);
-  // The ventilation upstairs and the stairwell belt's run phase (audio v2, A5).
-  expect(measure(room, 'continuous')).toMatchObject({ value: 2, text: '2 / 4', percent: 50, state: 'optimal' });
+  // The ventilation upstairs, the stairwell belt's run phase (audio v2, A5) and the two conveyors
+  // of the hall, which rub while they run (SONS-CACHES; the two other flights are set silent).
+  expect(measure(room, 'continuous')).toMatchObject({ value: 4, text: '4 / 4', percent: 100 });
   // The hum (chime, 2 layers) held, plus the richest triggered sound of the level.
   const voices = measure(room, 'voices');
   expect(voices.text).toBe(`${voices.value} / ${SOUND_LIMITS.voices['low-spec']}`);
@@ -36,11 +37,11 @@ test('Sons : le budget de Complexe compte ses sons continus, ses voix au pire, s
   const replaced = { ...room, entities: room.entities.map(entity => entity === door ? { ...door, soundCues: { 'door-open': 'son-carton' as const } } : entity) };
   expect(measure(replaced, 'replaced')).toMatchObject({ value: 2, text: '2', percent: null });
   expect(measure(replaced, 'replaced').detail).toContain(door.label);
-  // The line shows the most loaded measure; nothing to do yet.
-  expect(budget.limiting?.id).toBe('recipes');
-  expect(budget.percent).toBeCloseTo(62.5);
-  expect(budget.state).toBe('optimal');
-  expect(budget.lines.some(line => line.advice)).toBe(false);
+  // The line shows the most loaded measure: the four loops fill « PC modeste » (SONS-CACHES), all heard.
+  expect(budget.limiting?.id).toBe('continuous');
+  expect(budget.percent).toBe(100);
+  expect(budget.state).toBe('near');
+  expect(budget.lines.filter(line => line.advice).map(line => line.id)).toEqual(['continuous']);
 });
 
 test('Sons : trop de sons continus pour le profil : la mesure passe au-dessus de sa limite et nomme les sources', () => {
@@ -50,9 +51,9 @@ test('Sons : trop de sons continus pour le profil : la mesure passe au-dessus de
   const loaded = roomSchema.parse({ ...room, entities: [...room.entities, ...more],
     reactions: [...room.reactions ?? [], ...more.map(entity => ambienceReaction(`ambiance-${entity.id}`, entity, { on: 'level-starts' }, 10))] });
   const continuous = measure(loaded, 'continuous');
-  expect(continuous).toMatchObject({ value: 6, text: '6 / 4', percent: 150, state: 'over' });
+  expect(continuous).toMatchObject({ value: 8, text: '8 / 4', percent: 200, state: 'over' });
   expect(continuous.advice).toContain('Ventilation de l’étage');
-  expect(continuous.advice).toContain('(6)');
+  expect(continuous.advice).toContain('(8)');
   const budget = soundBudget(loaded);
   expect(budget.limiting?.id).toBe('continuous');
   expect(budget.state).toBe('over');
@@ -62,14 +63,14 @@ test('Sons : trop de sons continus pour le profil : la mesure passe au-dessus de
 
   // « PC ancien » : the same level weighs more against smaller limits; « libre » limits nothing.
   const old = roomSchema.parse({ ...room, settings: { ...room.settings, resources: { target: 'ultra-low' } } });
-  expect(measure(old, 'continuous')).toMatchObject({ text: '2 / 2', percent: 100 });
+  expect(measure(old, 'continuous')).toMatchObject({ text: '4 / 2', percent: 200 });
   expect(measure(old, 'speakers')).toMatchObject({ text: '3 / 4', state: 'watch' });
   expect(measure(old, 'speakers').advice).toBeTruthy();
   const free = soundBudget(roomSchema.parse({ ...room, settings: { ...room.settings, resources: { target: 'free' } } }));
   expect(free.state).toBe('free');
   expect(free.percent).toBeNull();
   expect(free.lines.every(line => line.percent === null && line.state === 'free' && !line.advice)).toBe(true);
-  expect(free.lines.find(line => line.id === 'continuous')!.text).toBe('2');
+  expect(free.lines.find(line => line.id === 'continuous')!.text).toBe('4');
 });
 
 test('Sons : les couches d’un son viennent de sa recette du niveau, sinon du son d’origine ; une variante inconnue ne compte pas', () => {
