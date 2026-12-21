@@ -1,0 +1,71 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"></head><body>
+<div class="top"><span class="logo">AGI-R Lab</span><span class="lvl">Complexe</span><span class="btn or">▷ Tester</span>
+<div class="tabs"><span>Construire</span><span>Animer</span><span class="on">Orchestrer</span><span>ZIA</span><span>Meshs</span><span>Sons</span></div></div>
+<div class="main">
+<div class="panel"><h3>Sommaire de la logique</h3>
+<div class="inp muted" style="margin-bottom:8px">Chercher un objet, un message…</div>
+<div class="tree">
+<div class="on"><span>◫ Vue d’ensemble</span></div>
+<h4>Niveau</h4>
+<div><span>Tout le niveau</span><span class="c">6</span></div>
+<h4>Pièces (ordre du plan)</h4>
+<div><span>Accueil</span><span class="c">14</span></div>
+<div><span>Salle rouge</span><span class="c">5<span class="dot"></span></span></div>
+<div><span>Pièce sombre</span><span class="c">3</span></div>
+<div><span>Ascenseur</span><span class="c">2 · ⚙</span></div>
+<div><span>Étage de ZIA</span><span class="c">9</span></div>
+<h4>Énigmes et feuilles</h4>
+<div><span>Portes</span><span class="c">4</span></div>
+<div><span>ZIA</span><span class="c">18</span></div>
+<div><span>IA</span><span class="c">10</span></div>
+<div><span>Sortie de boîte</span><span class="c">1</span></div>
+<div class="muted"><span>+ Nouvelle feuille</span></div>
+<h4>Objet choisi dans Construire</h4>
+<div style="display:block;background:#16212e;border:1px solid #2c3a4b"><span>Bouton de la salle rouge</span><br><span class="small muted">2 chaînes · Salle rouge</span> <span class="btn" style="float:right;padding:1px 6px">Voir</span><br></div>
+<h4>À vérifier</h4>
+<div><span>⚠ Message « zia-code-demande » reçu par rien</span></div>
+</div></div>
+<div class="panel">
+<div class="ptabs"><span class="on">◫ Vue d'ensemble</span><span>Salle rouge ×</span><span>ZIA ×</span><span class="muted">+</span><span style="flex:1"></span><span class="btn">Rez-de-chaussée</span><span class="btn">Étage</span><span class="btn">Tous les étages</span></div>
+<div class="small muted" style="margin-bottom:8px">Chaque pièce montre ce qui s'y déclenche. Un clic ouvre sa feuille ; les flèches montrent les liens entre pièces.</div>
+<div class="canvas" style="top:70px">
+<style>.room{position:absolute;border:2px solid #3a5068;border-radius:8px;background:#152131;padding:10px}.room h5{margin:0 0 6px;font-size:14px}.room .k{font-size:12px;color:#b8c7d6;line-height:1.6}.room.hot{border-color:#f0b45a;box-shadow:0 0 0 3px #f0b45a33}.ico{display:inline-block;min-width:22px;padding:0 5px;border-radius:9px;background:#24364a;margin-right:3px;font-size:11px;text-align:center}</style>
+<div style="position:absolute;left:14px;top:8px;color:#8fa3b8;font-size:11px;letter-spacing:.08em">REZ-DE-CHAUSSÉE</div>
+<div class="room" style="left:20px;top:30px;width:330px;height:250px"><h5>Accueil <span class="muted small">14 chaînes</span></h5><div class="k">
+<span class="ico" style="background:#5a3a14">⚡ 6</span>déclencheurs : boutons, début du niveau, capsule<br>
+<span class="ico" style="background:#3a2a5c">◇ 3</span>logique : 2 compteurs, 1 « si »<br>
+<span class="ico" style="background:#123a5a">▶ 14</span>actions : portes, lampes, textes<br>
+<span class="ico">⚙ 4</span>intégré : capsule, tapis, dalles<br>
+<span class="ico" style="background:#174a52">IA 3</span>ZIA, Roux, Chef</div>
+<div style="position:absolute;bottom:8px;left:10px" class="small muted">▮▮▮▮▮▮▯▯ activité</div></div>
+<div class="room hot" style="left:400px;top:30px;width:240px;height:170px"><h5>Salle rouge <span class="muted small">5 chaînes</span> <span class="dot"></span></h5><div class="k">
+<span class="ico" style="background:#5a3a14">⚡ 3</span>bouton, plaque, message<br><span class="ico" style="background:#3a2a5c">◇ 3</span>ET, compteur, si<br><span class="ico" style="background:#123a5a">▶ 7</span>porte, lampe rouge<br><span class="ico" style="color:#f0b45a">⚠ 1</span>message reçu par rien</div></div>
+<div class="room" style="left:400px;top:225px;width:240px;height:120px"><h5>Pièce sombre <span class="muted small">3</span></h5><div class="k"><span class="ico" style="background:#5a3a14">⚡ 2</span>bouton, terminal (code)<br><span class="ico" style="background:#123a5a">▶ 4</span>porte de sortie, fin</div></div>
+<div class="room" style="left:20px;top:305px;width:150px;height:90px;border-style:dashed"><h5>Ascenseur</h5><div class="k"><span class="ico">⚙ 2</span>portes (intégré)</div></div>
+<div style="position:absolute;left:690px;top:8px;color:#8fa3b8;font-size:11px;letter-spacing:.08em">ÉTAGE</div>
+<div class="room" style="left:690px;top:30px;width:250px;height:200px"><h5>Étage de ZIA <span class="muted small">9 chaînes</span></h5><div class="k"><span class="ico" style="background:#5a3a14">⚡ 4</span>humeurs, mots-clés, écran<br><span class="ico" style="background:#3a2a5c">◇ 2</span>si affection ≥ 60<br><span class="ico" style="background:#174a52">💬 7</span>dialogues des IA ↗ ZIA<br><span class="ico" style="background:#123a5a">▶ 5</span>écrans, lumière</div></div>
+<svg class="w"><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#f0b45a"/></marker></defs>
+<g stroke="#f0b45a" stroke-width="2" fill="none" marker-end="url(#a)"><path d="M690 120 C660 120,670 110,642 110"/><path d="M350 90 C375 90,375 90,398 90"/><path d="M350 250 C375 250,375 270,398 270"/></g></svg>
+<div class="small" style="position:absolute;left:952px;top:96px;color:#f0b45a">✉ zia-rouge</div>
+<div class="small" style="position:absolute;left:340px;top:66px;color:#f0b45a">porte</div>
+<div class="small" style="position:absolute;left:330px;top:284px;color:#f0b45a">✉ code-ok</div>
+<div style="position:absolute;left:14px;top:420px;color:#8fa3b8;font-size:11px;letter-spacing:.08em">TOUT LE NIVEAU ET ÉNIGMES (feuilles qui traversent les pièces)</div>
+<div style="position:absolute;left:20px;top:445px;display:flex;gap:12px">
+<div class="room" style="position:static;width:215px"><h5>Tout le niveau <span class="muted small">6</span></h5><div class="k">début, toutes les 2 s, chocs, chutes, objectifs → fin</div></div>
+<div class="room" style="position:static;width:215px"><h5>Énigme « Portes » <span class="muted small">4</span></h5><div class="k">Accueil · Salle rouge · Pièce sombre</div></div>
+<div class="room" style="position:static;width:215px"><h5>ZIA <span class="muted small">18</span></h5><div class="k">humeurs, affection, mots-clés, dialogues</div></div>
+<div class="room" style="position:static;width:215px;border-style:dashed;color:#8193a6"><h5>+ Nouvelle feuille</h5><div class="k">choisir des chaînes, ou une sélection Maj+clic</div></div>
+</div>
+<div style="position:absolute;left:20px;top:560px;right:20px;border-top:1px solid #23303f;padding-top:10px" class="small muted">Survol d'une pièce : ses objets s'éclairent dans la petite vue 3D à droite. Les pièces sans aucune logique restent grises.</div>
+</div></div>
+<div class="panel">
+<div style="height:150px;border-radius:6px;background:linear-gradient(160deg,#2b3a4c,#121b26);display:flex;align-items:center;justify-content:center;color:#8193a6">vue 3D : la Salle rouge surlignée</div>
+<h3 style="margin-top:10px">Salle rouge</h3>
+<div class="small muted">5 chaînes · 1 lien continu · 2 intégrés</div>
+<h4>Chaînes</h4>
+<div class="tree"><div><span>Bouton → ouvre la salle</span><span class="c">⚡◇▶</span></div><div><span>Plaque + caisse → lampe</span><span class="c">⚡ET▶</span></div><div><span>Rouge répond à ZIA</span><span class="c">✉#◇▶</span></div><div><span>Levier → trappe (tant que)</span><span class="c">═</span></div></div>
+<h4>Reçoit / envoie</h4><div class="small">← ✉ zia-rouge (Étage de ZIA)<br>→ ✉ plaque-ok (Objectifs)<br>↔ Porte industrielle (Accueil)</div>
+<h4>À vérifier</h4><div class="small" style="color:#f0b45a">⚠ « zia-code-demande » reçu par rien</div>
+<div style="margin-top:12px"><span class="btn pri">Ouvrir la feuille</span></div>
+</div>
+</div></body></html>

@@ -1653,6 +1653,15 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 /* « Assemblage » in the inspector (lot OU-3): the actions of its moving pieces, then its pieces. */
 .assembly-panel { display: grid; gap: 6px; margin: 0 0 8px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; }
 .assembly-panel[hidden] { display: none; }
+.garnish-panel { display: grid; gap: 6px; margin: 0 0 8px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; }
+.garnish-panel[hidden] { display: none; }
+.garnish-title { margin: 0; font-size: .95rem; color: var(--accent); }
+.garnish-choices { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
+.garnish-choices button { padding: 4px 6px; font-size: 12px; }
+.garnish-arrangements { display: flex; flex-wrap: wrap; gap: 4px; }
+.garnish-arrangements button { padding: 3px 8px; font-size: 12px; }
+.garnish-arrangements button[aria-pressed="true"], .garnish-choices button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.garnish-panel .hint { margin: 0; font-size: 12px; }
 .assembly-title { margin: 0; font-size: .95rem; color: var(--accent); }
 .assembly-panel .hint { margin: 0; font-size: 12px; }
 .assembly-action { display: grid; gap: 4px; padding-top: 6px; border-top: 1px solid var(--line); }

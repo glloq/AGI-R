@@ -9,8 +9,9 @@ import { aiCast, type AiCastId } from './ai-cast';
 import { puzzleWords } from './puzzles';
 import { kitAssets } from './kit-catalog';
 import type { KitAssetId } from './asset-kit';
+import { DRESSING_ROOMS, dressings } from './dressed-prefabs';
 
-export type EquipmentFamily = 'light' | 'stairs' | 'ambience' | 'speaker' | 'camera' | 'actuator' | 'display' | 'machine' | 'industry' | 'platform' | 'minigame';
+export type EquipmentFamily = 'light' | 'stairs' | 'ambience' | 'speaker' | 'camera' | 'actuator' | 'display' | 'machine' | 'industry' | 'platform' | 'minigame' | 'furnishing';
 
 export interface EquipmentModel {
   readonly value: string;
@@ -99,9 +100,13 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   },
   camera: {
     name: 'Caméras',
-    help: 'Elle balaie son champ et donne un signal quand elle voit R-01.',
+    help: 'Elle balaie son champ et donne un signal quand elle voit R-01. Trois styles : orientable et boule au mur, dôme tournant au plafond ; le style se change dans l’inspecteur (Modèle).',
     types: ['security-camera'],
-    models: [{ value: 'security-camera', label: 'Caméra orientable' }],
+    models: [
+      { value: 'security-camera', label: 'Caméra orientable' },
+      { value: 'kit:ball-camera', label: 'Caméra boule' },
+      { value: 'kit:ptz-dome', label: 'Dôme tournant' },
+    ],
     next: 'when',
     unlinked: 'Ne commande rien encore',
   },
@@ -166,6 +171,15 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       { value: 'screen-text', label: 'Écran à texte' },
     ],
   },
+  // Outil Déco › Garniture (greg 2026-12-21): the kit's furniture, dropped with its objects, by the
+  // room it is found in; how it is filled (bare, tidy, sparse, messy) is chosen in the inspector.
+  furnishing: {
+    name: 'Garniture',
+    help: 'Meubles garnis d’objets du kit, rangés par pièce : glissez-en un dans la vue (ou cliquez pour le poser au centre), puis choisissez sa garniture dans l’inspecteur (nue, rangée, clairsemée, en désordre). Un meuble nu du Catalogue se garnit aussi.',
+    types: [],
+    assets: Object.values(dressings).map(dressing => dressing.base),
+    models: DRESSING_ROOMS.flatMap(([group, keys]) => keys.map(key => ({ value: `prefab:${key}`, label: dressings[key]!.baseLabel, group }))),
+  },
   // Lot CO-5: what moves in a workshop, from the engine's conveyor and articulated parts.
   industry: {
     name: 'Industrie',
@@ -219,16 +233,19 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   actuator: {
     name: 'Actionneurs',
     help: 'Ce que R-01 utilise pour actionner quelque chose : objets à ramasser et socles, boutons, interrupteurs, leviers, digicode, zones de détection, caisses à pousser. Ce qu’ils commandent se règle dans « Orchestrer ».',
-    types: ['item', 'socket', 'switch', 'timed-button', 'step-button', 'lever', 'crank', 'selector', 'keypad', 'terminal', 'zone', 'plate', 'weight-plate', 'light-sensor', 'facing-sensor', 'push-block'],
+    types: ['item', 'socket', 'switch', 'timed-button', 'step-button', 'counter', 'lever', 'crank', 'selector', 'keypad', 'terminal', 'zone', 'plate', 'weight-plate', 'light-sensor', 'facing-sensor', 'push-block'],
     models: [
-      // Collectables (greg: floppy, card; key and fuse will go to the humanoid mode later).
+      // Objects and their sockets (lot ACT-1, greg 2026-12-21): the actuator alone, no safe, door or
+      // cabinet around it; a socket posed alone comes with its object.
       { value: 'floppy', label: 'Disquette' },
-      { value: 'prefab:model-safe', label: 'Carte d’accès + lecteur' },
-      { value: 'prefab:door-key', label: 'Clé + serrure (mode humanoïde plus tard)' },
-      { value: 'prefab:door-fuse', label: 'Fusible + boîte (mode humanoïde plus tard)' },
-      { value: 'module', label: 'Module à transporter' },
+      { value: 'kit:card-reader', label: 'Lecteur de carte (fente) + carte' },
+      { value: 'kit:access-card', label: 'Carte d’accès' },
+      { value: 'kit:fuse-box', label: 'Boîte à fusible + fusible' },
+      { value: 'kit:fuse', label: 'Fusible' },
+      { value: 'kit:keyhole', label: 'Serrure + clé' },
+      { value: 'module', label: 'Module d’énergie (à saisir)' },
+      { value: 'kit:module-dock', label: 'Socle + module d’énergie' },
       { value: 'portable', label: 'Objet à saisir' },
-      { value: 'socket', label: 'Socle' },
       // Buttons and switches.
       { value: 'kit:wall-button', label: 'Bouton mural' },
       { value: 'kit:wall-switch', label: 'Interrupteur mural' },
@@ -239,22 +256,27 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       { value: 'kit:toggle-switch', label: 'Interrupteur à bascule' },
       { value: 'kit:flat-switch', label: 'Interrupteur plat' },
       { value: 'kit:emergency-stop', label: 'Arrêt d’urgence' },
+      // Lot ACT-2: drawn again (kit lot 32); the lever, crank and selector turn their handle alone.
       { value: 'switch', label: 'Interrupteur' },
       { value: 'timed-button', label: 'Bouton temporisé' },
       { value: 'step-button', label: 'Bouton à crans' },
       { value: 'lever', label: 'Levier' },
       { value: 'crank', label: 'Manivelle' },
       { value: 'selector', label: 'Sélecteur rotatif' },
+      // Lot ACT-4 (kit lot 33): new actuators on the mechanisms the engine plays.
+      { value: 'counter', label: 'Bouton compteur (N appuis)' },
+      { value: 'kit:pull-handle', label: 'Poignée à tirer' },
+      { value: 'kit:thumbwheel', label: 'Molette crantée' },
       { value: 'kit:digicode', label: 'Digicode (code à taper)' },
       { value: 'kit:keypad', label: 'Clavier à chiffres' },
       { value: 'kit:handwheel', label: 'Volant à crans' },
-      { value: 'prefab:electric-cabinet', label: 'Armoire électrique à commutateurs' },
       // Detection.
       { value: 'zone', label: 'Zone de détection (invisible)' },
       { value: 'plate', label: 'Plaque au sol' },
+      { value: 'kit:foot-pedal', label: 'Pédale au sol' },
       { value: 'weight-plate', label: 'Plaque de poids' },
       { value: 'light-sensor', label: 'Capteur de lumière' },
-      { value: 'facing-sensor', label: 'Capteur d’orientation' },
+      { value: 'facing-sensor', label: 'Cible à viser (orientation)' },
       // Pushed by R-01.
       { value: 'push-block', label: 'Caisse à pousser' },
     ],

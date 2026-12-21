@@ -1,6 +1,8 @@
 import { stuckPosition } from '../content/stick-to-surface';
 import { describeTransform, parseTransform, type TransformCommand } from '../content/transform-command';
 import { renderAssemblyPanel } from './assembly-panel';
+import { renderGarnishPanel } from './garnish-panel';
+import { garnishBase, regarnish } from '../content/dressed-prefabs';
 import { withCapsuleBattery } from '../content/capsule';
 import { levelPalette, type LevelPalette } from '../content/mesh-palette';
 import { paletteSwatches } from './palette-swatches';
@@ -22,7 +24,7 @@ import { copyEntities, freelyTurnable, tiltEntity, turnEntity } from '../content
 import { worldBox } from '../content/collision-bodies';
 import { attach, carryChildren, descendants, detach, inferParents } from '../content/hierarchy';
 import { describeError } from '../content/validation-messages';
-import { arrowAt, GIZMO_SCALE, hitHorizontal, pickEntity, rayAxis, rayBox, RING_RADIUS, ringAt, scaleBoxes, scaleFactor, snap, type Axis } from '../runtime/editor-pick';
+import { arrowAt, GIZMO_SCALE, hitHorizontal, pickHit, rayAxis, rayBox, RING_RADIUS, ringAt, scaleBoxes, scaleFactor, snap, type Axis } from '../runtime/editor-pick';
 import { defaultOrbit } from '../runtime/orbit-camera';
 import { slideOn, slidesOnSurfaces, surfaceHit } from '../runtime/placement';
 import type { Face } from '../content/surface-materials';
@@ -203,6 +205,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   assemblyPanel.dataset.assemblyPanel = '';
   assemblyPanel.hidden = true;
   q<HTMLElement>('[data-entity-kind]').before(assemblyPanel);
+  // « Garniture » (outil Déco, greg 2026-12-21): how the chosen furniture is filled, above its assembly.
+  const garnishPanel = document.createElement('div');
+  garnishPanel.className = 'garnish-panel';
+  garnishPanel.dataset.garnishPanel = '';
+  garnishPanel.hidden = true;
+  assemblyPanel.before(garnishPanel);
   const transformSummary = q<HTMLElement>('[data-transform-summary]');
   rememberFolds(panel, () => foldKind(entity()));
   let textures: Choice[] = [];
@@ -697,6 +705,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     }
     showSections(current);
     showAssembly(current);
+    showGarnish(current);
     drawHistory();
     showLinks();
     showJumps();
@@ -1354,7 +1363,13 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // Hidden and locked entities are not pickable: what is behind them can be reached.
     const cut = session.edit.cutaway;
     // Picked where the view shows it (an animated pose), dragged from where the room puts it.
-    const picked = pickEntity({ entities: draft!.entities.filter(item => !hidden.has(item.id) && !previewMask?.has(item.id) && !locked.has(item.id) && !cut.has(item.id)).map(shown) }, origin as Vec3, direction as Vec3);
+    const pickable = draft!.entities.filter(item => !hidden.has(item.id) && !previewMask?.has(item.id) && !locked.has(item.id) && !cut.has(item.id)).map(shown);
+    const boxHit = pickHit({ entities: pickable }, origin as Vec3, direction as Vec3);
+    // A shown halo (« Halos » of the view bar) chooses its lamp when it is nearer than the box behind it.
+    const glow = session.edit.glowAt(origin, direction);
+    const glowEntity = glow && pickable.find(item => item.id === glow.id);
+    const boxDistance = boxHit && Math.hypot(...boxHit.point.map((value, axis) => value - origin[axis]!));
+    const picked = glowEntity && (boxDistance === undefined || glow.distance < boxDistance) ? glowEntity : boxHit?.entity;
     const hit = picked && entity(picked.id);
     if (!hit || !picked) return;
     if (event.shiftKey) {
@@ -1779,6 +1794,24 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       },
       ...(host.openMeshes ? { meshes: (item: Entity) => host.openMeshes!(item) } : {}),
       ...(host.openMeshesAssembly ? { meshesAssembly: (instance: string, list: readonly Entity[]) => host.openMeshesAssembly!(instance, list) } : {}),
+    });
+  }
+
+  /** The panel « Garniture » for the furniture chosen, or for the one under the object chosen. */
+  function showGarnish(current: Entity | undefined) {
+    const base = draft ? garnishBase(draft, current) : undefined;
+    renderGarnishPanel(garnishPanel, draft, base, {
+      choose: (baseId, garnish, arrangement) => {
+        if (!draft) return;
+        let next: Room;
+        try {
+          next = regarnish(draft, baseId, garnish, arrangement);
+        } catch (error) {
+          message.textContent = describeError(error);
+          return;
+        }
+        if (commit(next, baseId)) choosePicked(baseId);
+      },
     });
   }
 

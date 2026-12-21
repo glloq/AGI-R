@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as T from 'three';
-import { glowRadius, glowStrength, GLOW_RADIUS, GLOW_STRENGTH, INDICATOR_GLOW, LampGlows, type GlowLamp } from '../src/rendering/lamp-glows';
+import { GLOW_HIT, glowRadius, glowStrength, GLOW_RADIUS, GLOW_STRENGTH, INDICATOR_GLOW, LampGlows, type GlowLamp } from '../src/rendering/lamp-glows';
 
 describe('halos des lampes (GR-13)', () => {
   const lamp = (power: number, level: number, color = '#ffffff') => ({ position: new T.Vector3(1, 2.5, 0), color: new T.Color(color), power, level });
@@ -67,5 +67,23 @@ describe('halos des lampes (GR-13)', () => {
     expect(glow.getW(1)).toBeCloseTo(INDICATOR_GLOW.radius, 5);
     expect(glow.getY(1)).toBeCloseTo(INDICATOR_GLOW.strength * new T.Color('#33ff66').g, 5);
     expect(INDICATOR_GLOW.radius).toBeLessThan(GLOW_RADIUS.base);
+  });
+
+  it('un clic sur un halo allumé choisit sa lampe, un halo éteint laisse passer le clic', () => {
+    const near = { ...lamp(2, 1), id: 'lampe-proche', position: new T.Vector3(0, 2, -3) };
+    const far = { ...lamp(2, 1), id: 'lampe-loin', position: new T.Vector3(0, 2, -6) };
+    const glows = new LampGlows([far, near]);
+    glows.update();
+    const origin = new T.Vector3(0, 2, 0);
+    const ahead = new T.Vector3(0, 0, -1);
+    expect(glows.hit(origin, ahead)).toEqual({ id: 'lampe-proche', distance: 3 });
+    // Beside the bright heart (past GLOW_HIT of the radius): nothing.
+    expect(glows.hit(new T.Vector3(glowRadius(2) * GLOW_HIT + 0.01, 2, 0), ahead)).toBeUndefined();
+    // Behind the eye: nothing.
+    expect(glows.hit(origin, new T.Vector3(0, 0, 1))).toBeUndefined();
+    near.level = 0;
+    glows.update();
+    expect(glows.hit(origin, ahead)?.id).toBe('lampe-loin');
+    glows.dispose();
   });
 });

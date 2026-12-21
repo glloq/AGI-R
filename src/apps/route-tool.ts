@@ -17,6 +17,7 @@ import { mountDuctTool, type DuctHost, type PointHandle } from './duct-tool';
 import { mountDoorTool } from './door-tool';
 import { mountRoomTool } from './room-tool';
 import { mountTeleportTool } from './teleport-tool';
+import { mountConveyorTool } from './conveyor-tool';
 import './route-window.css';
 
 type Guide = Parameters<FloorLineHost['guides']>[0][number];
@@ -89,6 +90,8 @@ const EQUIPMENT_PICTURES: Record<EquipmentFamily, string> = {
   actuator: g('<rect x="14" y="26" width="44" height="12" rx="2"/><circle cx="36" cy="22" r="6"/><path d="M36 4 V12 M31 8 L36 13 L41 8"/>'),
   platform: g('<rect x="8" y="24" width="56" height="8"/><path d="M16 24 V14 H56 V24"/>'),
   minigame: g('<rect x="10" y="6" width="52" height="32" rx="3"/><path d="M18 30 V20 M14 25 H22"/><circle cx="48" cy="20" r="3"/><circle cx="54" cy="27" r="3"/>'),
+  // Déco › Garniture: a shelf with a box and a book on it.
+  furnishing: g('<path d="M14 4 V40 M58 4 V40 M14 16 H58 M14 30 H58"/><rect x="20" y="8" width="12" height="8" fill="#c9d1d6"/><rect x="40" y="21" width="5" height="9"/><rect x="46" y="23" width="5" height="7"/>'),
   industry: g('<rect x="6" y="26" width="60" height="8" rx="4"/><path d="M20 26 V12 L34 8 L44 16"/><rect x="40" y="16" width="10" height="10"/>'),
 };
 
@@ -144,7 +147,7 @@ export const TOOL_GROUPS: readonly { readonly key: ToolFamily; readonly label: s
     // Lot TELEPORT-1 (note 73): the duct's hidden teleport put in a door of the plan.
     { kind: 'teleport', key: 'teleport', name: 'Pièges de téléportation', help: 'dans une porte ou un passage : R-01 qui la traverse ressort ailleurs, sans le voir',
       picture: g('<rect x="14" y="8" width="18" height="30"/><rect x="44" y="8" width="18" height="30" stroke-dasharray="3 3"/><path d="M32 24 Q38 10 44 24" stroke="#c58cff"/>') }] },
-  { key: 'deco', label: 'Déco et construction', short: 'Déco', picture: FAMILY_PICTURES.deco, tools: [family('industry'), ...(['cable', 'pipe', 'barrier', 'marking'] as const).map(route)] },
+  { key: 'deco', label: 'Déco et construction', short: 'Déco', picture: FAMILY_PICTURES.deco, tools: [family('furnishing'), family('industry'), ...(['cable', 'pipe', 'barrier', 'marking'] as const).map(route)] },
 ];
 
 /** The rail button of a tool: what the home tile of « Outils » clicks. */
@@ -222,13 +225,15 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
   ];
   let ductGuides: readonly Guide[] = [];
   let roomGuides: readonly Guide[] = [];
-  const guides = () => host.guides([...lineGuides, ...tubeGuides, ...connectGuides(), ...ductGuides, ...roomGuides]);
+  let conveyorGuides: readonly Guide[] = [];
+  const guides = () => host.guides([...lineGuides, ...tubeGuides, ...connectGuides(), ...ductGuides, ...roomGuides, ...conveyorGuides]);
   // The balls of the three point editors (lot POINTS-1): one list for the view.
   let lineBalls: readonly PointHandle[] = [];
   let tubeBalls: readonly PointHandle[] = [];
   let ductBalls: readonly PointHandle[] = [];
   let roomBalls: readonly PointHandle[] = [];
-  const balls = () => host.handles?.([...lineBalls, ...tubeBalls, ...ductBalls, ...roomBalls]);
+  let conveyorBalls: readonly PointHandle[] = [];
+  const balls = () => host.handles?.([...lineBalls, ...tubeBalls, ...ductBalls, ...roomBalls, ...conveyorBalls]);
 
   /**
    * Lot TT-1 (greg 2026-12-12): no window over the view any more; the editing of the route lives in
@@ -304,6 +309,19 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
   let equipment: EquipmentFamily | undefined;
   const equipmentSide = mountEquipmentSide(host);
   sq<HTMLElement>('.route-side-main').append(equipmentSide.element);
+  // « Convoyeur par points » under « Industrie » (lot CONVOYEURS-1, docs/132).
+  const conveyorTool = mountConveyorTool({
+    room: host.room,
+    commit: room => host.commit(room),
+    ray: host.ray,
+    project: host.project,
+    guides: segments => { conveyorGuides = segments; guides(); },
+    ...(host.handles ? { handles: (list: readonly PointHandle[]) => { conveyorBalls = list; balls(); } } : {}),
+    grid: host.grid,
+    ...(host.select ? { select: (id: string) => host.select!(id) } : {}),
+  });
+  // Above the family's models: the line drawn by points is the first thing offered.
+  equipmentSide.element.before(conveyorTool.element);
   // « Lampes » (LUMIERE-1b): its two glowing lines open the tool of the lines on that model.
   equipmentSide.element.addEventListener('click', event => {
     const glow = (event.target as HTMLElement).closest<HTMLElement>('[data-equipment-glow]');
@@ -637,6 +655,8 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     sq<HTMLButtonElement>('[data-route-teleport]').setAttribute('aria-pressed', String(trapsOpen));
     for (const part of side.querySelectorAll<HTMLElement>('.route-free, .route-side-main > .route-models, .route-side > .route-list')) part.hidden = equipment !== undefined || ductsOpen || doorsOpen || roomsOpen || trapsOpen;
     equipmentSide.element.hidden = equipment === undefined;
+    conveyorTool.setOpen(equipment === 'industry' && !ductsOpen && !doorsOpen && !roomsOpen && !trapsOpen);
+    if (conveyorTool.open) host.show3d?.();
     ductTool.setOpen(ductsOpen);
     // The ducts are set in the 3D view (lot CD-6): the « Plan 2D » in place of the view goes back to 3D.
     if (ductsOpen) host.show3d?.();
@@ -856,13 +876,14 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
       lines.roomChanged();
       tubes.roomChanged();
       ductTool.roomChanged();
+      conveyorTool.roomChanged();
       doorTool.roomChanged();
       roomTool.roomChanged();
       teleportTool.roomChanged();
       render();
     },
     pointerDown(event: PointerEvent, toolName: string) {
-      if (ductTool.pointerDown(event) || doorTool.pointerDown(event) || roomTool.pointerDown(event) || teleportTool.pointerDown(event)) return true;
+      if (conveyorTool.pointerDown(event) || ductTool.pointerDown(event) || doorTool.pointerDown(event) || roomTool.pointerDown(event) || teleportTool.pointerDown(event)) return true;
       if (active && method === 'connect' && event.button === 0 && event.target instanceof HTMLCanvasElement && !event.altKey) {
         // A chosen route's crosses still move its points.
         const owner = profile === 'floor-line' ? lines : tubes;
@@ -895,7 +916,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
       return taken;
     },
     pointerMove(event: PointerEvent) {
-      if (ductTool.pointerMove(event) || roomTool.pointerMove(event)) return true;
+      if (conveyorTool.pointerMove(event) || ductTool.pointerMove(event) || roomTool.pointerMove(event)) return true;
       if (active && method === 'connect' && !event.buttons) {
         const next = objectAt(event.clientX, event.clientY);
         if (next !== hovered) {
@@ -907,12 +928,12 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
       return parts.some(item => item.pointerMove(event));
     },
     pointerUp(event: PointerEvent, keep: boolean) {
-      if (ductTool.pointerUp(event, keep) || roomTool.pointerUp(event, keep)) return true;
+      if (conveyorTool.pointerUp(event, keep) || ductTool.pointerUp(event, keep) || roomTool.pointerUp(event, keep)) return true;
       const parts = active && profile !== 'floor-line' ? [tubes, lines] : [lines, tubes];
       return parts.some(item => item.pointerUp(event, keep));
     },
     keyDown(event: KeyboardEvent) {
-      if (ductTool.keyDown(event) || roomTool.keyDown(event) || teleportTool.keyDown(event)) return true;
+      if (conveyorTool.keyDown(event) || ductTool.keyDown(event) || roomTool.keyDown(event) || teleportTool.keyDown(event)) return true;
       if (active && method === 'connect' && first && event.key === 'Escape') {
         first = undefined;
         render();
@@ -934,6 +955,8 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     ducts: ductTool,
     /** The « Pièces » tool of the side (lot PIECES-1). */
     rooms: roomTool,
+    /** « Convoyeur par points » of « Industrie » (lot CONVOYEURS-1). */
+    conveyors: conveyorTool,
     hide() {
       active = false;
       ductsOpen = false;
@@ -942,6 +965,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
       trapsOpen = false;
     trapsOpen = false;
       ductTool.setOpen(false);
+      conveyorTool.setOpen(false);
       doorTool.setOpen(false);
       roomTool.setOpen(false);
       teleportTool.setOpen(false);

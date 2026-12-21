@@ -36,6 +36,14 @@ export function cameraMountBoxes(size: readonly number[]): { centre: Vec3; size:
   ];
 }
 
+/**
+ * Camera styles (CAMERAS-2, greg 2026-12-21): the dome under the ceiling turns only about the
+ * vertical (its lens already looks down; tilting it would lift the dome off the ceiling) and has
+ * no wall arm. The orientable head and the ball camera pitch and sit on the wall arm.
+ */
+export const cameraHeadPitches = (model: string | undefined) => model !== 'ptz-dome';
+export const cameraWallArm = (model: string | undefined) => model !== 'ptz-dome';
+
 /** A camera bracket of the kit (the old prefabs) already holds this head: no mount of its own. */
 export function hasBracket(camera: Pick<Entity, 'position' | 'size'>, others: Iterable<Pick<Entity, 'model' | 'position'>>) {
   for (const other of others) {

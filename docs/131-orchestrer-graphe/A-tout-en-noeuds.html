@@ -1,0 +1,60 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"></head><body>
+<div class="top"><span class="logo">AGI-R Lab</span><span class="lvl">Complexe</span><span class="btn or">▷ Tester</span>
+<div class="tabs"><span>Construire</span><span>Animer</span><span class="on">Orchestrer</span><span>ZIA</span><span>Meshs</span><span>Sons</span></div></div>
+<div class="main">
+<div class="panel"><h3>Sommaire de la logique</h3>
+<div class="inp muted" style="margin-bottom:8px">Chercher un objet, un message…</div>
+<div class="tree">
+<div><span>◫ Vue d'ensemble</span></div>
+<h4>Niveau</h4>
+<div><span>Tout le niveau</span><span class="c">6</span></div>
+<h4>Pièces (ordre du plan)</h4>
+<div><span>Accueil</span><span class="c">14</span></div>
+<div class="on"><span>Salle rouge</span><span class="c">5<span class="dot"></span></span></div>
+<div><span>Pièce sombre</span><span class="c">3</span></div>
+<div><span>Ascenseur</span><span class="c">2 · ⚙</span></div>
+<div><span>Étage de ZIA</span><span class="c">9</span></div>
+<h4>Énigmes et feuilles</h4>
+<div><span>Portes</span><span class="c">4</span></div>
+<div><span>ZIA</span><span class="c">18</span></div>
+<div><span>IA</span><span class="c">10</span></div>
+<div><span>Sortie de boîte</span><span class="c">1</span></div>
+<div class="muted"><span>+ Nouvelle feuille</span></div>
+<h4>Objet choisi dans Construire</h4>
+<div style="display:block;background:#16212e;border:1px solid #2c3a4b"><span>Bouton de la salle rouge</span><br><span class="small muted">2 chaînes · Salle rouge</span> <span class="btn" style="float:right;padding:1px 6px">Voir</span><br></div>
+<h4>À vérifier</h4>
+<div><span>⚠ Message « zia-code-demande » reçu par rien</span></div>
+</div></div>
+<div class="panel">
+<div class="ptabs"><span class="on">Tout le niveau (une seule toile)</span><span style="flex:1"></span><span class="btn">⌕</span><span class="btn">▦ Ranger</span><span class="btn">− 60 % +</span></div>
+<div class="pal"><span class="btn">⚡ Quand</span><span class="btn">◇ Si</span><span class="btn">ET</span><span class="btn">OU</span><span class="btn">Compteur</span><span class="btn">Comparer</span><span class="btn">Minuterie</span><span class="btn">Ouvrir</span><span class="btn">Afficher</span><span class="btn">Son</span><span class="btn">Attendre</span><span class="btn">IA écrit</span><span class="btn">…40 nœuds</span></div>
+<div class="canvas" style="transform-origin:0 0">
+<div style="position:absolute;left:10px;top:8px;width:930px;height:300px;border:1px dashed #3a5068;border-radius:8px"><span class="small muted" style="margin:4px 8px;display:inline-block">cadre « Salle rouge »</span></div>
+<svg class="w"><g stroke="#e8913a" stroke-width="2" fill="none"><path d="M140 70 L160 70"/><path d="M290 70 L310 70"/><path d="M440 70 L460 70"/><path d="M590 70 L610 70"/><path d="M740 70 L760 70"/><path d="M440 80 C450 80,450 160,460 160"/><path d="M590 160 L610 160"/><path d="M140 220 L160 220"/><path d="M290 220 L310 220"/><path d="M440 220 L460 220"/></g>
+<g stroke="#9fb3c8" stroke-width="1.5" fill="none" stroke-dasharray="3 3"><path d="M760 80 C900 200,700 450,140 480"/><path d="M610 170 C700 300,600 500,300 560"/><path d="M460 230 C500 380,900 420,900 620"/></g></svg>
+<style>.n{width:130px}.n p{font-size:11px}</style>
+<div class="n q" style="left:10px;top:45px"><b>Quand</b><p>Bouton rouge actionné</p></div>
+<div class="n l" style="left:160px;top:45px"><b>Une fois</b><p>par partie</p></div>
+<div class="n f" style="left:310px;top:45px"><b>Ouvrir</b><p>Porte industrielle</p></div>
+<div class="n f" style="left:460px;top:45px"><b>Son</b><p>déverrouillage</p></div>
+<div class="n f" style="left:610px;top:45px"><b>Attendre</b><p>1,5 s</p></div>
+<div class="n l" style="left:760px;top:45px"><b>Si</b><p>Caisse dans la salle</p></div>
+<div class="n f" style="left:460px;top:135px"><b>Afficher</b><p>« La salle rouge… »</p></div>
+<div class="n f" style="left:610px;top:135px"><b>Envoyer</b><p>salle-rouge-ouverte</p></div>
+<div class="n q" style="left:10px;top:195px"><b>Quand</b><p>Plaque active</p></div>
+<div class="n l" style="left:160px;top:195px"><b>ET</b><p></p></div>
+<div class="n f" style="left:310px;top:195px"><b>Allumer</b><p>Lampe rouge</p></div>
+<div class="n f" style="left:460px;top:195px"><b>Envoyer</b><p>plaque-ok</p></div>
+<div style="position:absolute;left:10px;top:330px;width:620px;height:300px;border:1px dashed #3a5068;border-radius:8px"><span class="small muted" style="margin:4px 8px;display:inline-block">cadre « Accueil » (14 chaînes ≈ 70 nœuds)</span></div>
+<div style="position:absolute;left:650px;top:330px;width:290px;height:300px;border:1px dashed #3a5068;border-radius:8px"><span class="small muted" style="margin:4px 8px;display:inline-block">cadre « Étage de ZIA »</span></div>
+<div class="n q" style="left:30px;top:370px"><b>Quand</b><p>début du niveau</p></div><div class="n f" style="left:180px;top:370px"><b>Afficher</b><p>Station…</p></div><div class="n f" style="left:330px;top:370px"><b>Attendre</b><p>2 s</p></div><div class="n z" style="left:480px;top:370px"><b>ZIA écrit</b><p>…</p></div>
+<div class="n q" style="left:30px;top:460px"><b>Quand</b><p>capsule ouverte</p></div><div class="n f" style="left:180px;top:460px"><b>Robot</b><p>se lève</p></div><div class="n f" style="left:330px;top:460px"><b>Caméra</b><p>…</p></div><div class="n f" style="left:480px;top:460px"><b>…</b><p>+11 nœuds</p></div>
+<div class="n q" style="left:30px;top:545px"><b>Quand</b><p>…</p></div><div class="n l" style="left:180px;top:545px"><b>Compteur</b><p>3</p></div><div class="n f" style="left:330px;top:545px"><b>…</b><p></p></div>
+<div class="n z" style="left:670px;top:370px"><b>Humeur</b><p>Roux vexée</p></div><div class="n z" style="left:800px;top:370px;width:120px"><b>Gris écrit</b><p>…</p></div>
+<div class="n l" style="left:670px;top:460px"><b>Si</b><p>affection ≥ 60</p></div><div class="n z" style="left:800px;top:460px;width:120px"><b>Dialogue</b><p>…</p></div>
+</div></div>
+<div class="panel"><div style="height:150px;border-radius:6px;background:linear-gradient(160deg,#2b3a4c,#121b26);display:flex;align-items:center;justify-content:center;color:#8193a6">vue 3D</div>
+<h3 style="margin-top:10px">Nœud « Attendre »</h3><label class="f">Durée</label><div class="inp">1,5 s</div>
+<h4>Pour</h4><div class="small">+ forme la plus libre, proche d'Unreal Blueprint / Unity Visual Scripting ; même outil que ZIA.</div>
+<h4>Contre</h4><div class="small">− Complexe ≈ 300 nœuds au lieu de 83 lignes ; une chaîne de 5 actions = 7 nœuds.<br>− l'ordre « faire de haut en bas » devient des fils à suivre.<br>− refonte du stockage ou conversion lourde ; risque de casser les niveaux.</div></div>
+</div></body></html>

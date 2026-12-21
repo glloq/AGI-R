@@ -19,19 +19,25 @@ export function kitSoups(body: Mesher, light: Mesher, group = 0): Soup[] {
 
 /**
  * Builds an asset and drops the faces no camera can see: those entirely inside the other volumes
- * of the asset. `raw` keeps them (model audit).
+ * of the asset. `raw` keeps them (model audit). The turning handle of a control (lot ACT-2) joins
+ * the body, unless `split` keeps it apart for the view, which turns it alone (`turn`).
  */
-export function buildKitAsset(asset: KitAssetId, spec: KitSpec, raw = false) {
+export function buildKitAsset(asset: KitAssetId, spec: KitSpec, raw = false, split = false) {
   const body = new Mesher();
   const light = new Mesher();
-  kitBuilders[asset]({ body, light }, spec);
+  const turn = new Mesher();
+  kitBuilders[asset]({ body, light, turn }, spec);
   if (!raw) {
     const hidden = hiddenTriangles(kitSoups(body, light));
     const offset = body.triangles;
     body.remove(hidden);
     light.remove(hidden, offset);
   }
-  const triangles = body.triangles + light.triangles;
+  if (!split && turn.triangles) {
+    body.append(turn);
+    turn.remove(new Uint8Array(turn.triangles).fill(1));
+  }
+  const triangles = body.triangles + light.triangles + turn.triangles;
   if (triangles > KIT_TRIANGLE_BUDGET) throw new Error(`Asset ${asset} hors budget : ${triangles} triangles.`);
-  return { body, light, triangles };
+  return { body, light, turn, triangles };
 }

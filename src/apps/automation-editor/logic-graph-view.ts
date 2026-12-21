@@ -47,6 +47,10 @@ export function drawLogicGraph(root: HTMLElement, graph: LogicGraph, card: (id: 
   svg.classList.add('logic-graph-wires');
   svg.setAttribute('aria-hidden', 'true');
   plane.append(svg);
+  // ORCH-G1 (docs/131): the panel that scrolls is an ancestor; a redraw keeps its place (a click no longer
+  // sends the graph back to its top).
+  const scroller = scrollingParent(root);
+  const kept = scroller.scrollTop;
   root.replaceChildren(plane);
   const order = new Map(graph.nodes.map((node, index) => [node.id, index]));
   const chain = new Set<string>();
@@ -178,8 +182,21 @@ export function drawLogicGraph(root: HTMLElement, graph: LogicGraph, card: (id: 
   }
   svg.innerHTML = paths.join('');
   root.scrollLeft = 0;
-  // ORCH-4: the chosen object in view, wherever its band is (the bands above it stay a scroll away).
-  const at = chosen ? box.get(chosen) : undefined;
-  if (at) root.scrollTop = Math.max(0, at.y - 60);
+  scroller.scrollTop = kept;
+  // ORCH-4: the chosen node in view, wherever its band is; it only scrolls when the node is off screen.
+  const at = chosen ? plane.querySelector<HTMLElement>(`[data-graph-node="${CSS.escape(chosen)}"]`) : undefined;
+  if (at) {
+    const frame = scroller.getBoundingClientRect(), node = at.getBoundingClientRect();
+    if (node.top < frame.top || node.bottom > frame.bottom) scroller.scrollTop += node.top - frame.top - 60;
+  }
   return { width, height };
+}
+
+/** The nearest box that scrolls the graph vertically (itself, or the panel around it). */
+function scrollingParent(root: HTMLElement) {
+  for (let node: HTMLElement | null = root; node; node = node.parentElement) {
+    const style = getComputedStyle(node).overflowY;
+    if ((style === 'auto' || style === 'scroll') && node.scrollHeight > node.clientHeight + 1) return node;
+  }
+  return root;
 }

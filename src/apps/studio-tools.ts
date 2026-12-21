@@ -1,4 +1,4 @@
-import { createPiece, pieceMount } from '../content/pieces';
+import { createPiece, pieceMount, socketCompanion } from '../content/pieces';
 import { insertPrefab } from '../content/prefabs';
 import type { Entity } from '../content/room';
 import { describeError } from '../content/validation-messages';
@@ -18,7 +18,7 @@ type Vec3 = [number, number, number];
 
 /** What a drop at the cursor would do: a new entity or a prefab. */
 type Proposal =
-  | { kind: 'entity'; entity: Entity; valid: boolean; reason?: string }
+  | { kind: 'entity'; entity: Entity; valid: boolean; reason?: string; companion?: Entity }
   | { kind: 'prefab'; key: string; at: Vec3; valid: boolean; reason?: string };
 
 /**
@@ -70,10 +70,30 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
       const entity = createPiece(room, choice, hit.point[0], hit.point[2]);
       const placed = placeOn(room, entity, hit, pieceMount(choice), editor.grid);
       // Linked to what it was dropped on (table, wall, ceiling): it follows it in the editor.
-      return { kind: 'entity', ...placed, entity: { ...placed.entity, parent: hit.entity.id } };
+      const proposal: Proposal = { kind: 'entity', ...placed, entity: { ...placed.entity, parent: hit.entity.id } };
+      const companion = placed.valid ? companionOf(placed.entity, hit.normal as Vec3) : undefined;
+      return companion ? { ...proposal, companion } : proposal;
     } catch (error) {
       return { kind: 'entity', entity: createPiece(room, 'block'), valid: false, reason: describeError(error) };
     }
+  }
+
+  /**
+   * The object a socket waits for, posed with it when the room has none (lot ACT-1): on the floor
+   * 45 cm in front of a wall socket, or beside a floor one, so R-01 finds it at once.
+   */
+  function companionOf(socket: Entity, normal: Vec3): Entity | undefined {
+    const room = editor.document;
+    if (!room || socket.mechanism?.type !== 'socket') return undefined;
+    const wall = Math.abs(normal[1]) < 0.5;
+    const [sx, sy, sz] = socket.position;
+    const x = sx! + (wall ? normal[0] * 0.45 : 0.4);
+    const z = sz! + (wall ? normal[2] * 0.45 : 0);
+    const item = socketCompanion(room, socket, Number(x.toFixed(3)), Number(z.toFixed(3)));
+    if (!item) return undefined;
+    const floor = surfaceHit(room, [x, sy! + 0.05, z], [0, -1, 0]);
+    const y = (floor?.point[1] ?? 0) + item.size[1] / 2 + 0.001;
+    return { ...item, position: [item.position[0], Number(y.toFixed(3)), item.position[2]] };
   }
 
   function show(proposal: Proposal | undefined) {
@@ -90,7 +110,7 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
       editor.report(proposal.reason ?? 'Placement impossible ici.');
       return false;
     }
-    if (proposal.kind === 'entity') return editor.commit({ ...room, entities: [...room.entities, proposal.entity] }, proposal.entity.id);
+    if (proposal.kind === 'entity') return editor.commit({ ...room, entities: [...room.entities, proposal.entity, ...proposal.companion ? [proposal.companion] : []] }, proposal.entity.id);
     try {
       const inserted = insertPrefab(room, proposal.key, proposal.at);
       const added = inserted.entities.filter(entity => !room.entities.some(item => item.id === entity.id)).map(entity => entity.id);
@@ -302,7 +322,7 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
       const room = editor.document;
       const proposal = editor.editing ? propose(choice, x, y) : undefined;
       if (!room || !proposal) return undefined;
-      if (proposal.kind === 'entity') return [proposal.entity];
+      if (proposal.kind === 'entity') return [proposal.entity, ...proposal.companion ? [proposal.companion] : []];
       try {
         const inserted = insertPrefab(room, proposal.key, proposal.at);
         return inserted.entities.filter(entity => !room.entities.some(item => item.id === entity.id));

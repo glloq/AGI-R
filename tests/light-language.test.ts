@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { loadAllKitAssets } from '../src/rendering/kit/decor-lots';
 import { Mesh, MeshStandardMaterial, BoxGeometry, Group } from 'three';
 import fixture from './e2e/fixtures/veilleuse.json';
 import { DARK_AMBIENT, defaultReflections } from '../src/content/engine-settings';
@@ -9,6 +10,9 @@ import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 import { glbIndicator, KitLibrary } from '../src/rendering/kit/scene';
 import { roomFingerprint } from '../src/runtime/replay';
 import { World } from '../src/runtime/world';
+
+// The controls of « Actionneurs » are drawn by a decor lot (lot ACT-2): the game loads it with the room.
+beforeAll(loadAllKitAssets);
 
 const room = (patch: Record<string, unknown> = {}) => roomSchema.parse({ ...fixture, ...patch });
 const entity = (value: Room, id: string) => value.entities.find(item => item.id === id)!;

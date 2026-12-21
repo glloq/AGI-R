@@ -1,0 +1,114 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"></head><body>
+<div class="top"><span class="logo">AGI-R Lab</span><span class="lvl">Complexe</span><span class="btn or">▷ Tester</span>
+<div class="tabs"><span>Construire</span><span>Animer</span><span class="on">Orchestrer</span><span>ZIA</span><span>Meshs</span><span>Sons</span></div></div>
+<div class="main">
+<div class="panel"><h3>Sommaire de la logique</h3>
+<div class="inp muted" style="margin-bottom:8px">Chercher un objet, un message…</div>
+<div class="tree">
+<div><span>◫ Vue d'ensemble</span></div>
+<h4>Niveau</h4>
+<div><span>Tout le niveau</span><span class="c">6</span></div>
+<h4>Pièces (ordre du plan)</h4>
+<div><span>Accueil</span><span class="c">14</span></div>
+<div class="on"><span>Salle rouge</span><span class="c">5<span class="dot"></span></span></div>
+<div><span>Pièce sombre</span><span class="c">3</span></div>
+<div><span>Ascenseur</span><span class="c">2 · ⚙</span></div>
+<div><span>Étage de ZIA</span><span class="c">9</span></div>
+<h4>Énigmes et feuilles</h4>
+<div><span>Portes</span><span class="c">4</span></div>
+<div><span>ZIA</span><span class="c">18</span></div>
+<div><span>IA</span><span class="c">10</span></div>
+<div><span>Sortie de boîte</span><span class="c">1</span></div>
+<div class="muted"><span>+ Nouvelle feuille</span></div>
+<h4>Objet choisi dans Construire</h4>
+<div style="display:block;background:#16212e;border:1px solid #2c3a4b"><span>Bouton de la salle rouge</span><br><span class="small muted">2 chaînes · Salle rouge</span> <span class="btn" style="float:right;padding:1px 6px">Voir</span><br></div>
+<h4>À vérifier</h4>
+<div><span>⚠ Message « zia-code-demande » reçu par rien</span></div>
+</div></div>
+<div class="panel">
+<div class="ptabs"><span>◫ Vue d'ensemble</span><span class="on">Salle rouge ×</span><span>ZIA ×</span><span class="muted">+</span>
+<span style="flex:1"></span><span class="btn">⌕ Rechercher</span><span class="btn">▦ Ranger</span><span class="btn">− 90 % +</span></div>
+<div class="pal"><span class="btn" style="border-color:#e8913a;color:#e8913a">⚡ Quand…</span><span class="btn" style="border-color:#9b7be0;color:#b9a0f0">◇ Si</span><span class="btn" style="border-color:#9b7be0;color:#b9a0f0">ET / OU / NON</span><span class="btn" style="border-color:#9b7be0;color:#b9a0f0">Compteur</span><span class="btn" style="border-color:#9b7be0;color:#b9a0f0">Comparer</span><span class="btn" style="border-color:#9b7be0;color:#b9a0f0">Minuterie</span><span class="btn" style="border-color:#5fd3a8;color:#5fd3a8">Mémoire</span><span class="btn" style="border-color:#4ea3e6;color:#4ea3e6">▶ Faire…</span><span class="btn">✉ Message</span></div>
+<div class="canvas">
+<svg class="w">
+<g stroke="#e8913a" stroke-width="2" fill="none">
+<path d="M185 60 C200 60,200 60,215 60"/><path d="M385 60 C400 60,400 60,415 60"/>
+<path d="M185 190 C200 190,200 215,215 215"/><path d="M185 255 C200 255,200 215,215 215"/><path d="M385 215 C400 215 400 215 415 215"/>
+<path d="M185 370 C200 370,200 370,215 370"/><path d="M385 370 C400 370,400 370,415 370"/>
+<path d="M585 360 C600 360,600 345,615 345"/><path d="M585 390 C600 390,600 440,615 440" stroke-dasharray="5 4"/>
+<path d="M585 60 C600 60,600 60,615 60" /><path d="M585 215 C600 215,600 215,615 215"/>
+
+</g>
+<g stroke="#9fb3c8" stroke-width="3" fill="none"><path d="M185 560 C200 560,200 560,215 560"/><path d="M385 560 C400 560,400 560,415 560"/></g>
+</svg>
+<div class="n q" style="left:15px;top:30px"><b>⚡ Quand</b><p><span class="chip">Bouton de la salle rouge ↗</span><br>est actionné</p></div>
+<div class="n l" style="left:215px;top:30px"><b>◇ Seulement si</b><p>une seule fois par partie</p></div>
+<div class="n f" style="left:415px;top:20px"><b>▶ Faire · 3 actions</b><p>1 Ouvrir <span class="chip">Porte industrielle</span><br>2 Afficher « La salle rouge s'ouvre. »<br>3 Son : déverrouillage <span class="chip" style="background:#1f4a35">↗ Sons</span></p></div>
+<div class="n p" style="left:615px;top:45px;width:170px"><b>→ vers Accueil</b><p>la porte est aussi dans Accueil</p></div>
+
+<div class="n q" style="left:15px;top:160px"><b>⚡ Quand</b><p><span class="chip">Plaque salle rouge</span> active</p></div>
+<div class="n q" style="left:15px;top:228px"><b>⚡ Quand</b><p><span class="chip">Caisse</span> posée dessus</p></div>
+<div class="n l" style="left:215px;top:190px"><b>ET · les deux vrais</b><p>2 entrées</p></div>
+<div class="n f" style="left:415px;top:180px"><b>▶ Faire · 2 actions</b><p>1 Allumer <span class="chip">Lampe rouge</span><br>2 Envoyer ✉ « plaque-ok »</p></div>
+<div class="n p" style="left:615px;top:195px"><b>✉ plaque-ok → Niveau</b><p>attendu par Objectifs</p></div>
+
+<div class="n p" style="left:15px;top:335px"><b>← ✉ depuis Étage de ZIA</b><p>message « zia-rouge »</p></div>
+<div class="n l sel" style="left:215px;top:340px"><b>Compteur</b><p>à la 3e fois →</p></div>
+<div class="n l" style="left:415px;top:330px"><b>◇ Si</b><p><span class="chip" style="background:#1f4a35">Oui dits à ZIA</span> ≥ 2<br><span style="float:right">oui ● <br>non ●</span><br></p></div>
+<div class="n z" style="left:615px;top:305px"><b>▶ Faire</b><p>Rouge écrit « Enfin. » <span class="chip" style="background:#174a52">↗ ZIA</span></p></div>
+<div class="n f" style="left:615px;top:410px"><b>▶ Faire (sinon)</b><p>Afficher « Accès refusé »</p></div>
+
+<div style="position:absolute;left:15px;top:500px;color:#8fa3b8;font-size:11px">TANT QUE (lien continu, trait plein)</div>
+<div class="n q" style="left:15px;top:530px;border-style:solid"><b style="background:#c9d6e3;color:#111">Tant que</b><p><span class="chip">Levier rouge</span> abaissé</p></div>
+<div class="n l" style="left:215px;top:530px"><b>Minuterie</b><p>encore 5 s après</p></div>
+<div class="n f" style="left:415px;top:530px"><b>Garder actif</b><p><span class="chip">Trappe rouge</span> ouverte</p></div>
+
+<div style="position:absolute;left:10px;right:10px;bottom:10px;border:1px dashed #3a4b5e;border-radius:6px;padding:6px 10px;color:#8fa3b8;font-size:12px">⚙ Intégré aux objets de la pièce (2) : dalle piégée → interrupteur · tapis roulant toujours en marche &nbsp; <span class="btn" style="padding:1px 6px">Afficher</span> <span class="btn" style="padding:1px 6px">Remplacer par une chaîne</span></div>
+<div class="legend" style="bottom:52px">trait orange = « quand » (instant) · trait gris épais = « tant que » · tirets = sinon</div>
+</div></div>
+<div class="panel">
+<div style="height:150px;border-radius:6px;background:linear-gradient(160deg,#2b3a4c,#121b26);display:flex;align-items:center;justify-content:center;color:#8193a6">vue 3D : objets du nœud surlignés</div>
+<div style="display:flex;gap:6px;margin:8px 0"><span class="btn">Cadrer</span><span class="btn">Agrandir</span></div>
+<h3 style="color:#b9a0f0">Compteur</h3>
+<div class="small muted">Chaîne « Rouge répond à ZIA » · Salle rouge</div>
+<label class="f">Compte</label><div class="inp">les messages « zia-rouge » reçus</div>
+<label class="f">Laisse passer</label><div class="inp">à la 3e fois</div>
+<label class="f">Ensuite</label><div class="inp">repart à zéro</div>
+<label class="f">Valeur gardée dans</label><div class="inp">mémoire « Appels de ZIA » (créée seule)</div>
+<h4>Toute la chaîne en phrase</h4>
+<div style="background:#16212e;border-radius:6px;padding:8px">Quand ZIA envoie « zia-rouge » <b>pour la 3e fois</b>, si « Oui dits à ZIA » ≥ 2 : Rouge écrit « Enfin. », sinon : afficher « Accès refusé ».</div>
+<div style="display:flex;gap:6px;margin-top:10px"><span class="btn pri">▶ Essayer la chaîne</span><span class="btn">⤢ Quand / Faire</span></div>
+<div class="small muted" style="margin-top:8px">Double clic sur un nœud Faire : la fenêtre Quand / Faire.</div>
+</div>
+</div>
+<div style="position:absolute;inset:0;background:#05090ecc"></div>
+<div style="position:absolute;left:150px;top:70px;width:1300px;height:780px;background:#131d29;border:1px solid #f0b45a;border-radius:10px;box-shadow:0 20px 60px #000;padding:16px 20px">
+<style>.col{background:#0f1722;border:1px solid #23303f;border-radius:8px;padding:10px;position:absolute;top:66px;bottom:110px}.card{background:#172331;border:1px solid #2f4155;border-radius:6px;padding:7px 9px;margin-bottom:7px}.step{display:flex;gap:8px;align-items:flex-start;background:#172331;border:1px solid #2f4155;border-left:4px solid #4ea3e6;border-radius:6px;padding:6px 8px;margin-bottom:6px}.h{color:#8193a6;cursor:grab}.num{color:#8193a6;width:16px}.br{margin-left:24px;border-left:2px dashed #9b7be0;padding-left:10px}</style>
+<div style="display:flex;align-items:center;gap:12px"><span style="font-size:18px;font-weight:700">Quand / Faire</span><span class="inp" style="width:300px">Ouvrir la salle rouge</span><span class="small muted">Salle rouge · énigme « Portes »</span><span style="flex:1"></span><span class="btn">Une seule fois par partie ✓</span><span class="btn">Relancée pendant qu'elle joue : ignorer ▾</span><span class="btn">✕</span></div>
+<div class="small muted" style="margin-top:6px">Se lit de gauche à droite : ce qui la lance, ce qui doit être vrai à cet instant, puis ce qu'elle fait de haut en bas.</div>
+<div class="col" style="left:20px;width:330px"><h4 style="color:#e8913a;margin-top:0">⚡ Quand… <span class="muted" style="text-transform:none;letter-spacing:0">un seul suffit</span></h4>
+<div class="card"><span class="chip">Bouton de la salle rouge</span> ⊕<br>est actionné</div>
+<div class="card"><span class="chip">Terminal de sortie</span> ⊕<br>affiche « code bon »</div>
+<div class="btn" style="border-style:dashed">+ ou quand…</div>
+<h4>Familles</h4><div class="small muted" style="line-height:1.8">Objet · Instant (début, toutes les N s) · Message reçu · Mémoire · Animation · IA (humeur, affection, mot-clé) · Terminal · Capsule · Partie (chocs, chutes)</div>
+<div class="small muted" style="margin-top:8px">⊕ = choisir l'objet d'un clic dans la vue 3D</div></div>
+<div class="col" style="left:365px;width:320px"><h4 style="color:#b9a0f0;margin-top:0">◇ Seulement si <span class="muted" style="text-transform:none;letter-spacing:0">facultatif</span></h4>
+<div class="small" style="margin-bottom:6px">Il faut que <span class="btn" style="padding:1px 6px">tout ▾</span> soit vrai :</div>
+<div class="card"><span class="chip" style="background:#1f4a35">Oui dits à ZIA</span> ≥ <span class="inp" style="padding:1px 6px">2</span></div>
+<div class="card"><span class="chip">Lampe rouge</span> est allumée</div>
+<div class="card" style="border-color:#9b7be0;background:#1d1830"><b class="small" style="color:#b9a0f0">au moins un de :</b><br>· humeur de Rouge = fière<br>· affection de Roux ≥ 60</div>
+<div class="btn" style="border-style:dashed">+ condition</div> <div class="btn" style="border-style:dashed">+ groupe « au moins un »</div></div>
+<div class="col" style="left:700px;width:560px"><h4 style="color:#4ea3e6;margin-top:0">▶ Faire… <span class="muted" style="text-transform:none;letter-spacing:0">de haut en bas · glisser ⠿ pour réordonner</span></h4>
+<div class="step"><span class="h">⠿</span><span class="num">1</span><span>Ouvrir <span class="chip">Porte industrielle</span> ⊕</span></div>
+<div class="step" style="border-left-color:#5fd3a8"><span class="h">⠿</span><span class="num">2</span><span>Son : déverrouillage <span class="chip" style="background:#1f4a35">↗ Sons</span></span><span style="flex:1"></span><span class="small muted">en même temps ⇉</span></div>
+<div class="step" style="border-left-color:#8193a6"><span class="h">⠿</span><span class="num">3</span><span>Attendre <span class="inp" style="padding:1px 6px">1,5</span> s</span></div>
+<div class="step" style="border-left-color:#9b7be0"><span class="h">⠿</span><span class="num">4</span><span>Si <span class="chip">Caisse</span> est dans la salle</span></div>
+<div class="br"><div class="step"><span class="num">4a</span><span>Afficher « La salle rouge s'ouvre. » 4 s, sous-titre</span></div><div class="small" style="color:#b9a0f0;margin:2px 0 4px">sinon</div><div class="step" style="border-left-color:#4fd8e8"><span class="num">4b</span><span>Rouge écrit « Ramène la caisse. » <span class="chip" style="background:#174a52">↗ ZIA</span></span></div></div>
+<div class="step"><span class="h">⠿</span><span class="num">5</span><span>Envoyer ✉ « salle-rouge-ouverte »</span><span style="flex:1"></span><span class="small muted">écouté par 1 chaîne ↗</span></div>
+<div class="btn" style="border-style:dashed">+ action</div> <div class="btn" style="border-style:dashed">+ attendre</div> <div class="btn" style="border-style:dashed">+ si / sinon</div> <div class="btn" style="border-style:dashed">+ répéter</div></div>
+<div style="position:absolute;left:20px;right:20px;bottom:16px;height:80px;display:flex;gap:14px;align-items:center">
+<div style="flex:1;background:#0f1722;border:1px solid #23303f;border-radius:8px;padding:10px;font-size:14px">Quand on actionne « Bouton de la salle rouge » ou que le terminal affiche « code bon », si « Oui dits à ZIA » ≥ 2 et … : ouvrir « Porte industrielle », jouer « déverrouillage », attendre 1,5 s, puis …</div>
+<div style="width:150px;height:80px;border-radius:6px;background:linear-gradient(160deg,#2b3a4c,#121b26);display:flex;align-items:center;justify-content:center;color:#8193a6;font-size:11px;text-align:center">3D : objets<br>de la chaîne</div>
+<span class="btn pri" style="padding:10px 14px">▶ Essayer</span><span class="btn" style="padding:10px 14px">Fermer</span></div>
+</div>
+</body></html>

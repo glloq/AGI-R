@@ -129,9 +129,11 @@ function withPlanForPlay(room: Room): Room {
     floorPlan: {
       version: plan.version, height: plan.height, wall: plan.wall, ...(plan.storeys ? { storeys: plan.storeys } : {}),
       // `storey`, `height` and `raise` give each storey's altitude in play (`storeyElevation`).
-      rooms: plan.rooms.map(({ id, label, storey, height, raise, x, z, width, depth, parts, floor, ceiling, walls }) => ({
+      // `light`, `lightLevel` and a glowing ceiling give the room's ambience in play (`roomTint`, LUMIERE-PIECE).
+      rooms: plan.rooms.map(({ id, label, storey, height, raise, x, z, width, depth, parts, floor, ceiling, walls, light, lightLevel, fixtures }) => ({
         id, label, ...(storey ? { storey } : {}), ...(height !== undefined ? { height } : {}), ...(raise ? { raise } : {}),
         x, z, width, depth, parts, floor, ceiling, walls,
+        ...(light ? { light } : {}), ...(lightLevel !== undefined ? { lightLevel } : {}), ...(fixtures?.kind === 'glow' ? { fixtures: { kind: 'glow' as const } } : {}),
       })),
       pillars: [], lamps: [], partitions: [], ducts: [], portals: [], doors: [], stairs: [],
     },

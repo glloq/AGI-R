@@ -232,10 +232,13 @@ export function ductLightSpills(plan: Pick<FloorPlan, 'rooms'>, entities: readon
   return found;
 }
 
+/** The ambience of a dark room without a light mode. */
+const DARKISH = [DARK_PART, DARK_PART, DARK_PART] as const;
+
 /** The ambience of each room of a plan, as `darkTints` gives it (white: unchanged). */
 function roomTints(plan: Pick<FloorPlan, 'rooms'>, dark: readonly boolean[]) {
   return plan.rooms.map((room, index): readonly [number, number, number] =>
-    roomTint(room) ?? (dark[index] ? [DARK_PART, DARK_PART, DARK_PART] : [1, 1, 1]));
+    roomTint(room, dark[index] ? DARKISH : undefined) ?? [1, 1, 1]);
 }
 const luma = (tint: readonly number[]) => 0.2126 * tint[0]! + 0.7152 * tint[1]! + 0.0722 * tint[2]!;
 
@@ -307,7 +310,7 @@ export function darkRects(plan: Pick<FloorPlan, 'rooms'>, dark: readonly boolean
  * the tint of the room's light mode (EX-1), else `DARK_PART` (a dark room without a mode).
  */
 export function darkTints(plan: Pick<FloorPlan, 'rooms'>, dark: readonly boolean[] = []) {
-  return tinted(plan, dark).flatMap(({ room }) => [...(roomTint(room) ?? [DARK_PART, DARK_PART, DARK_PART])]);
+  return tinted(plan, dark).flatMap(({ room, index }) => [...(roomTint(room, dark[index] ? DARKISH : undefined) ?? DARKISH)]);
 }
 
 /**
