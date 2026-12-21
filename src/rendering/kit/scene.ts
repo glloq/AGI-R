@@ -27,6 +27,9 @@ import { FOOT, FOOT_ITEMS, footOf, patchFeet, RIM, rimCuts, rimOf, setFoot, spli
 const FLIPPED_WHEN_ON = new Set<string>(['toggle-switch']);
 
 /** Mechanisms whose state is a functional clue: their indicator must light up when active. */
+/** What a conveyor's look adds to a cache key (lot CONVOYEURS-1): its axis, sides and legs. */
+const dressKey = (entity: Entity) => (entity.mechanism?.type === 'conveyor' ? `|${entity.mechanism.axis}|${entity.mechanism.sides ?? ''}|${entity.mechanism.legs ?? ''}|${entity.mechanism.sidesOpen?.join(',') ?? ''}` : '');
+
 export const emissiveMechanisms: ReadonlySet<string> = new Set(
   Object.entries(mechanismTraits).flatMap(([type, traits]) => traits.showsState ? [type] : []),
 );
@@ -292,7 +295,7 @@ export class KitLibrary {
     const glows = operated(entity);
     // Clue status decides how the indicator is split off: it must be part of the cache key.
     const foot = this.footed(entity);
-    const key = `${asset}|${entity.size.join(',')}|${entity.color}|${axis}|${entity.slope ?? ''}|${clue}|${glows}|${visualQuarterTurns(entity) % 2}|${entity.tilt?.join(',') ?? ''}|${foot}`;
+    const key = `${asset}|${entity.size.join(',')}|${entity.color}|${axis}|${entity.slope ?? ''}|${clue}|${glows}|${visualQuarterTurns(entity) % 2}|${entity.tilt?.join(',') ?? ''}|${foot}${dressKey(entity)}`;
     const cached = this.cache.get(key);
     if (cached) return cached;
     // Turned visuals are modelled in their local size, then rotated by the instance.
@@ -471,10 +474,12 @@ export class KitLibrary {
       const size = quarters || entity.tilt ? localSize(entity) : [...entity.size] as [number, number, number];
       // Repeated props (same asset, size and colour) are meshed once for the whole merge.
       const asset = kitAssetFor(entity);
-      const key = `${asset}|${size.join(',')}|${entity.color}|${entity.slope ?? ''}|${foot}`;
+      const key = `${asset}|${size.join(',')}|${entity.color}|${entity.slope ?? ''}|${foot}${dressKey(entity)}`;
       let geometries = built.get(key);
       if (!geometries) {
-        const { body, light } = buildKitAsset(asset, { size, color: entity.color, slope: entity.slope, riser: entity.riser, open: entity.open });
+        // A conveyor merged with the decor (lot CONVOYEURS-1) keeps its axis, legs and sides.
+        const belt = entity.mechanism?.type === 'conveyor' ? { mechanism: entity.mechanism } : {};
+        const { body, light } = buildKitAsset(asset, { size, color: entity.color, slope: entity.slope, riser: entity.riser, open: entity.open, ...belt });
         shadeRelief(body, size[1]);
         const bodyGeometry = body.geometry(true);
         if (bodyGeometry && foot) setFoot(bodyGeometry, size[1]);
