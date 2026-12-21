@@ -7,7 +7,8 @@
  * operations as the plan's card, so both stay in step.
  */
 import type { FloorPlan, Room } from '../content/room';
-import { applyRoomTheme, ROOM_LIGHT_MODES, SKIRTING_STYLES, type RoomLightMode, type RoomTheme, type SkirtingStyle } from '../content/floor-plan';
+import { applyRoomTheme, SKIRTING_STYLES, type RoomTheme, type SkirtingStyle } from '../content/floor-plan';
+import { roomAmbiencePicker } from './light-inspector';
 import { ROOM_THEMES } from '../content/floor-plan-data';
 import { swatch } from './floor-plan-markup';
 import { surfacePresetPicker } from './surface-preset-picker';
@@ -77,11 +78,12 @@ export function mountRoomCard(host: RoomCardHost) {
       return box;
     };
     const lamps = ceilingLightsPanel(plan, room, patch => host.edit(sp => patchRoom(sp, id, item => ({ ...item, ...patch })), 'Lampes du plafond changées.'));
-    const mode = el('select', { ariaLabel: 'Éclairage de la pièce', title: 'Couleur et force de la lumière dans la pièce : ses lampes et son ambiance' });
-    mode.dataset.roomLight = '';
-    mode.append(new Option('Éclairage du thème', ''), ...Object.entries(ROOM_LIGHT_MODES).map(([value, spec]) => new Option(spec.label, value)));
-    mode.value = room.light ?? '';
-    mode.onchange = () => host.edit(sp => patchRoom(sp, id, item => withField(item, 'light', (mode.value || undefined) as RoomLightMode | undefined)), 'Éclairage de la pièce changé.');
+    // The room's ambience, the same picker as the inspector's « Lumière de la pièce » (LUMIERE-PIECE).
+    const mode = roomAmbiencePicker(room, host.level()?.lighting.ambientColor ?? '#e8f8ff', (patch, done) => host.edit(sp => patchRoom(sp, id, item => {
+      let next = item;
+      for (const [key, value] of Object.entries(patch)) next = withField(next, key as 'light' | 'lightLevel', value as never);
+      return next;
+    }), done));
     const skirting = el('select', { ariaLabel: 'Plinthes de la pièce', title: 'Plinthes au pied des murs : elles s’arrêtent aux ouvertures et autour des conduits' });
     skirting.dataset.roomSkirting = '';
     skirting.append(new Option('Sans plinthes', ''), ...Object.entries(SKIRTING_STYLES).map(([value, spec]) => new Option(`Plinthes ${spec.label.toLowerCase()}`, value)));
@@ -95,7 +97,7 @@ export function mountRoomCard(host: RoomCardHost) {
     const parts: [string, string, boolean, (Node | string)[]][] = [
       ['style', 'Style (sol, murs, plafond)', true, [themes]],
       ['surfaces', 'Revêtements', false, [el('b', {}, 'Sol'), picker('floor'), el('b', {}, 'Murs'), picker('walls'), el('b', {}, 'Plafond'), picker('ceiling')]],
-      ['light', 'Lumière', false, [lamps, el('label', {}, 'Éclairage ', mode)]],
+      ['light', 'Lumière', false, [el('b', {}, 'Ambiance'), mode, el('b', {}, 'Lampes du plafond'), lamps]],
       ['more', 'Plinthes et réseau', false, [el('label', {}, 'Plinthes ', skirting), el('label', {}, 'Réseau de ZIA ', network)]],
     ];
     for (const [key, title, open, children] of parts) {

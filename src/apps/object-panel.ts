@@ -1,4 +1,6 @@
 import { clueUpdates } from '../content/puzzles';
+import { levelLightSettings, roomLightSettings, type LightInspectorHost } from './light-inspector';
+import type { EditLight } from '../rendering/view';
 import { miniGameSheet } from './mini-game-sheet';
 import { notesSuccess, rewardable, rewardsOf, rewardTargets, successMemory, withReward, withSuccessNote } from '../content/puzzle-rewards';
 import { consoleFaces, faceIds, type FaceId } from '../content/console-faces';
@@ -104,7 +106,7 @@ export function planDoorOf(plan: Pick<FloorPlan, 'doors'>, id: string) {
   return match[1] === 'step' ? plan.doors.find(item => match[2]!.startsWith(`${item.id}-`)) : plan.doors.find(item => item.id === match[2]);
 }
 
-export function mountObjectPanel(container: HTMLElement, editor: Editor, actions: { openPlan?: (focus?: PlanElement) => void; planSlot?: HTMLElement; openLevel?: (tab?: LevelTab) => void; arm?: (tool: 'aim' | 'spawn') => void; reading?: HTMLElement; addStation?: () => void; animate?: (clip?: string) => void } = {}) {
+export function mountObjectPanel(container: HTMLElement, editor: Editor, actions: { openPlan?: (focus?: PlanElement) => void; planSlot?: HTMLElement; openLevel?: (tab?: LevelTab) => void; arm?: (tool: 'aim' | 'spawn') => void; reading?: HTMLElement; addStation?: () => void; animate?: (clip?: string) => void; editLight?: { get(): EditLight; set(mode: EditLight): void }; openLights?: () => void } = {}) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let shown = '';
   /** The tab over a wall, floor or ceiling (q. 891), kept from one choice to the next. */
@@ -1876,11 +1878,14 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   let readingOf: string | undefined;
   /** R-01's settings shown instead of the level's summary, until an object is chosen. */
   let robotShown = false;
+  /** The light shown in the inspector (LUMIERE-PIECE): `''` the level's, a room's id, undefined none. */
+  let lightShown: string | undefined;
   /** What the panel shows: the entity (or the room) as it is now. */
   function currentKey() {
     const room = editor.editing ? editor.document : undefined;
     const entity = editor.selection;
     if (room && !entity && robotShown) return `robot|${documentStamp(room)}`;
+    if (room && !entity && lightShown !== undefined) return `light:${lightShown}|${documentStamp(room)}|${JSON.stringify(room.lighting)}|${JSON.stringify(room.floorPlan?.rooms ?? [])}`;
     // The level's terminal (which object holds the program) changes the card of consoles and terminals.
     return room ? `${entity?.id ?? 'room'}|${entity ? JSON.stringify(entity) : documentStamp(room)}|${room.terminals?.map(item => `${item.entity}:${item.label}`).join(',') ?? ''}` : '';
   }
@@ -1890,7 +1895,9 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const key = currentKey();
     if (!force && key === shown) return;
     // A control being used keeps its panel: the next change of selection rebuilds it.
-    const using = container.contains(document.activeElement) || Boolean(reading?.contains(document.activeElement)) || Boolean(actions.planSlot?.contains(document.activeElement));
+    // The light views (LUMIERE-PIECE) are mostly chips: a pressed button does not hold its panel.
+    const pressed = key.startsWith('light:') && document.activeElement instanceof HTMLButtonElement;
+    const using = !pressed && (container.contains(document.activeElement) || Boolean(reading?.contains(document.activeElement)) || Boolean(actions.planSlot?.contains(document.activeElement)));
     if (!force && using && shown.split('|')[0] === key.split('|')[0]) return;
     const previous = shown;
     shown = key;
@@ -1916,6 +1923,15 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         ...(actions.addStation ? { addStation: actions.addStation } : {}),
         ...(actions.animate ? { animate: actions.animate } : {}),
       }));
+      actions.planSlot?.replaceChildren();
+    } else if (!entity && lightShown !== undefined) {
+      // The level's light, or a room's (lot LUMIERE-PIECE): from the « Lumière » rows of the tree.
+      const host: LightInspectorHost = {
+        editor, show: showLight,
+        ...(actions.editLight ? { view: { get: actions.editLight.get, set: mode => { actions.editLight!.set(mode); void render(true); } } } : {}),
+        ...(actions.openLights ? { openLights: actions.openLights } : {}),
+      };
+      body.append(lightShown ? roomLightSettings(room, lightShown, host) : levelLightSettings(room, host));
       actions.planSlot?.replaceChildren();
     } else if (!entity) {
       body.append(el('h2', {}, `Niveau « ${room.title} »`), roomSection(room));
@@ -1985,7 +2001,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     // render then left the panel alone, the field being in use): this body is stale.
     if (shown !== key || currentKey() !== key) return;
     // A field of the same entity taken in hand while pictures were loading keeps its panel too.
-    const inHand = container.contains(document.activeElement) || Boolean(reading?.contains(document.activeElement));
+    const inHand = !(key.startsWith('light:') && document.activeElement instanceof HTMLButtonElement) && (container.contains(document.activeElement) || Boolean(reading?.contains(document.activeElement)));
     if (!force && inHand && previous.split('|')[0] === key.split('|')[0]) return;
     container.replaceChildren(...(body.childElementCount ? [body] : []));
     if (reading) {
@@ -1998,7 +2014,23 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     } else if (readingView) container.append(readingView);
   }
   const robotListeners = new Set<(shown: boolean) => void>();
+  const lightListeners = new Set<(shown: string | undefined) => void>();
+  /** Shows the level's light (`''`) or a room's in the inspector, the selection emptied; undefined leaves it. */
+  function showLight(target: string | undefined) {
+    if (target !== undefined && editor.selection) editor.select(undefined);
+    if (target !== undefined && robotShown) {
+      robotShown = false;
+      for (const listener of robotListeners) listener(false);
+    }
+    lightShown = target;
+    for (const listener of lightListeners) listener(target);
+    void render(true);
+  }
   function showRobot(on: boolean) {
+    if (on && lightShown !== undefined) {
+      lightShown = undefined;
+      for (const listener of lightListeners) listener(undefined);
+    }
     if (on && editor.selection) editor.select(undefined);
     if (robotShown === on) return void render(true);
     robotShown = on;
@@ -2016,6 +2048,10 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       robotShown = false;
       for (const listener of robotListeners) listener(false);
     }
+    if (lightShown !== undefined && editor.selection) {
+      lightShown = undefined;
+      for (const listener of lightListeners) listener(undefined);
+    }
     void render();
   });
   return {
@@ -2023,6 +2059,10 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     /** Shows (or leaves) the robot's settings, the selection emptied. */
     showRobot,
     get robotShown() { return robotShown; },
+    /** Shows the level's light (`''`) or a room's (LUMIERE-PIECE). */
+    showLight,
+    get lightShown() { return lightShown; },
+    onLight(listener: (shown: string | undefined) => void) { lightListeners.add(listener); return () => lightListeners.delete(listener); },
     onRobot(listener: (shown: boolean) => void) { robotListeners.add(listener); return () => robotListeners.delete(listener); },
     dispose: () => { stop(); stopAimed(); container.replaceChildren(); },
   };

@@ -102,6 +102,8 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
   };
   const test = button('Tester le niveau', () => { dialog.close(); actions.test(); }, 'Ferme les réglages et joue la salle éditée');
   const exporter = button('Exporter…', () => { dialog.close(); actions.export(); }, 'Salle JSON, ou avec ses images');
+  test.dataset.levelTest = '';
+  exporter.dataset.levelExport = '';
   dialog.append(
     // « Fermer » at the bottom right, the red cross in the top right corner (lot LAB-1).
     el('header', { className: 'level-head' }, heading),
@@ -218,7 +220,8 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
     const typing = document.activeElement instanceof HTMLElement && panel.contains(document.activeElement) && document.activeElement.matches('input, textarea, select');
     if (!force && (key === shown || typing)) return;
     shown = key;
-    heading.textContent = `Réglages du niveau — « ${room.title} »`;
+    // Docked in the inspector, the title stays on one line (the level's name is in the bar above).
+    heading.textContent = docked ? 'Réglages du niveau' : `Réglages du niveau — « ${room.title} »`;
     for (const [id, tab] of tabs) {
       tab.setAttribute('aria-selected', String(id === current));
       tab.tabIndex = id === current ? 0 : -1;
@@ -322,7 +325,7 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
     const lights = room.entities.filter(entity => entity.mechanism?.type === 'light').length;
     return [
       el('div', { className: 'level-columns' },
-        el('div', {}, ...ambienceControls(room, editor)),
+        el('div', {}, hint('Base de toutes les pièces : une pièce sans réglage propre la copie. Couleur et force de chaque pièce : arborescence › une pièce › « Lumière de la pièce ».'), ...ambienceControls(room, editor)),
         el('div', {},
           el('h3', {}, 'Vue en édition'), field('Vue en édition', mode),
           hint('Outil de l’éditeur seulement : le jeu garde l’éclairage de la salle.'),
@@ -651,6 +654,8 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
       focusPart = part;
       render(true);
       placeOpen(dock);
+      // The title follows where the settings sit (docked: one short line).
+      heading.textContent = docked ? 'Réglages du niveau' : `Réglages du niveau — « ${editor.document?.title ?? ''} »`;
     },
     close() { if (dialog.open) dialog.close(); },
     get isOpen() { return dialog.open; },
