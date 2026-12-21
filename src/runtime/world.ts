@@ -2128,7 +2128,7 @@ export class World {
       z += ride[2];
     }
     // A wall of a cabin (lot ASC-1) rides its lift.
-    const cabin = mechanism ? undefined : this.liftRiders.get(entity.id);
+    const cabin = this.liftRiders.get(entity.id);
     if (cabin !== undefined) base += this.elevators.offsetOf(cabin) ?? 0;
     const y = mechanism?.type === 'elevator' ? base + (this.elevators.offset(entity) ?? 0) : base;
     // A hinged door turns about its hinge as drawn: its place stays the closed one (the view
@@ -2236,6 +2236,34 @@ export class World {
     }
   }
 
+  /**
+   * R-01 riding a cabin with doors on its way (lot ASC-2, greg 2026-12-21: « une cinématique avec
+   * la caméra derrière la tête du robot le temps que ça monte, et le robot tourné vers la porte »):
+   * the lift, and the heading that faces the door it will open on (the floor called, else its own).
+   */
+  get liftRide(): { lift: string; facing: number } | undefined {
+    for (const entity of this.room.entities) {
+      const config = entity.mechanism?.type === 'elevator' ? entity.mechanism : undefined;
+      if (!config?.landings?.length) continue;
+      const state = this.elevators.state[entity.id];
+      if (!state || (state.direction === 0 && state.goal === undefined)) continue;
+      const { over, top } = this.liftFootprint(entity);
+      if (!over || Math.abs(this.player[1] - top) > 0.05) continue;
+      const points = this.elevators.points(entity);
+      const stop = state.goal !== undefined ? points.findIndex(point => Math.abs(point - state.goal!) < 1e-6) : state.direction > 0 ? points.length - 1 : 0;
+      const ids = config.landings[stop] ?? [];
+      // The cabin's door on the side of that floor's landing door (a leaf of it: off its middle).
+      const landing = this.entities.get(ids.find(id => id.startsWith('plan-door-')) ?? '');
+      const own = ids.flatMap(id => (this.liftRiders.get(id) === entity.id ? [this.entities.get(id)!] : []));
+      const away = (item: Entity) => (landing ? Math.hypot(item.position[0] - landing.position[0], item.position[2] - landing.position[2]) : 0);
+      const door = own.sort((a, b) => away(a) - away(b))[0];
+      if (!door) continue;
+      const [cx, , cz] = this.position(entity);
+      return { lift: entity.id, facing: Math.atan2(-(door.position[0] - cx), -(door.position[2] - cz)) };
+    }
+    return undefined;
+  }
+
   /** The solid walls of a lift's cabin (lot ASC-1). */
   private cabinOf(lift: Entity) {
     if (!this.liftRiders.size) return [];
@@ -2301,6 +2329,16 @@ export class World {
       },
     });
     if (shifted) this.commitOutputs(this.blocks.signals(), true);
+    // ASC-2: on its way, R-01 turns to face the door it will leave by.
+    const ride = this.liftRiders.size ? this.liftRide : undefined;
+    if (ride) {
+      const gap = Math.atan2(Math.sin(ride.facing - this.heading), Math.cos(ride.facing - this.heading));
+      const step = Math.sign(gap) * Math.min(Math.abs(gap), 2.5 * seconds);
+      if (step) {
+        this.heading = Math.atan2(Math.sin(this.heading + step), Math.cos(this.heading + step));
+        this.changes++;
+      }
+    }
     if (moved) {
       this.commitOutputs([...this.elevators.atTop(), ...this.elevators.landings()], true);
       this.changes++;

@@ -1171,6 +1171,18 @@ export function startSession(
   function cinematicCamera() {
     if (options.editable) return studioCamera;
     if (world.animation?.cameraPose(cinematicPose)) return cinematicPose;
+    // Lot ASC-2 (greg 2026-12-21): riding a closed cabin, the camera stays just behind R-01's head,
+    // looking at the door it will leave by.
+    if (world.liftRide) {
+      const [x, y, z] = world.player;
+      const head = y + world.body.head;
+      const ahead = [-Math.sin(world.heading), -Math.cos(world.heading)] as const;
+      cinematicPose.position = [x - ahead[0] * 0.44, head + 0.5, z - ahead[1] * 0.44];
+      cinematicPose.target = [x + ahead[0] * 2, head + 0.1, z + ahead[1] * 2];
+      cinematicPose.fov = 70;
+      cinematicPose.roll = 0;
+      return cinematicPose;
+    }
     // R-01 in its start capsule (ADR 0148): the picture faces the capsule while it opens and until
     // R-01 has driven out of it; then the usual camera, behind R-01, takes over for good.
     const start = world.capsules.start;
