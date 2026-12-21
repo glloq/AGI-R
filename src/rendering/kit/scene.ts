@@ -19,7 +19,7 @@ import { shadeRelief } from './relief';
 import type { Mesher } from './mesher';
 import { subdivide, type FaceTest } from '../subdivide';
 import { FIXED_CELL } from '../fixed-lights';
-import { NO_OUTLINE, OUTLINE_WHOLE, inkedFoot, outlinedEntity } from '../outline';
+import { NO_OUTLINE, OUTLINE_APART, OUTLINE_WHOLE, inkedFoot, outlinedEntity } from '../outline';
 import { patchTones } from '../bd-tones';
 import { FOOT, FOOT_ITEMS, footOf, patchFeet, RIM, rimCuts, rimOf, setFoot, splitBands, type ShellBox } from '../ink-feet';
 
@@ -378,9 +378,9 @@ export class KitLibrary {
     const parts = this.parts(entity);
     const group = new Group();
     group.name = entity.id;
-    // Body and indicator never move apart: one outline for both. A turning handle moves alone: each
-    // mesh then wears its own outline, which turns with it.
-    if (!parts.turn) group.userData[OUTLINE_WHOLE] = true;
+    // Body and indicator never move apart: one outline for both. A turning handle moves alone: it
+    // wears its own outline, which turns with it.
+    group.userData[OUTLINE_WHOLE] = true;
     const cast = castsShadow(entity);
     if (parts.body) {
       const mesh = new Mesh(parts.body, this.body(kitFinish(kitAssetFor(entity))));
@@ -393,6 +393,7 @@ export class KitLibrary {
       handle.castShadow = cast;
       handle.receiveShadow = receivesShadow(entity);
       group.add(handle);
+      handle.userData[OUTLINE_APART] = true;
       group.userData[TURNING_PART] = handle;
     }
     let indicator: Indicator | undefined;

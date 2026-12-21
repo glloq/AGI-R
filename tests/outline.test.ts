@@ -199,18 +199,21 @@ test('RENDU-1 : un assemblage écrit son numéro dans le stencil, sa coque n’e
   kit.dispose();
 });
 
-test('un levier (lot ACT-2) : sa poignée tourne seule et porte sa propre coque ; la platine reste', () => {
+test('un levier (lot ACT-2) : sa poignée tourne seule et porte sa propre coque ; la platine et le voyant en partagent une', () => {
   const kit = new KitLibrary();
   const lever = { id: 'levier', label: 'Levier', position: [0, 0.9, 0], size: [0.16, 0.36, 0.16], color: '#d84a3a', solid: false, mechanism: { type: 'lever', axis: 'x', detents: [-0.6, 0, 0.6] } } as unknown as Entity;
   const { object } = kit.instantiate(lever);
   const handle = object.userData[TURNING_PART] as Mesh;
   expect(handle.isMesh).toBe(true);
   expect(object.children.filter(child => (child as Mesh).isMesh)).toHaveLength(3);
-  expect(object.userData[OUTLINE_WHOLE]).toBeUndefined();
+  expect(object.userData[OUTLINE_WHOLE]).toBe(true);
   const outlines = new Outlines();
   outlines.add(object);
-  // The handle's hull hangs under the handle: it turns with it.
+  // The handle's hull hangs under the handle: it turns with it. Plate and light share one hull.
   expect(handle.children.length).toBe(1);
+  let meshes = 0;
+  object.traverse(node => { if ((node as Mesh).isMesh) meshes++; });
+  expect(meshes).toBe(5);
   outlines.dispose();
   // Posed as decor (no axis), the same model is one piece again.
   const still = kit.instantiate({ ...lever, id: 'levier-2', model: 'wall-lever', mechanism: undefined } as unknown as Entity).object;
