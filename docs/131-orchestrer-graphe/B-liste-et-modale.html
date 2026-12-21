@@ -1,0 +1,49 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"></head><body>
+<div class="top"><span class="logo">AGI-R Lab</span><span class="lvl">Complexe</span><span class="btn or">▷ Tester</span>
+<div class="tabs"><span>Construire</span><span>Animer</span><span class="on">Orchestrer</span><span>ZIA</span><span>Meshs</span><span>Sons</span></div></div>
+<div class="main">
+<div class="panel"><h3>Sommaire de la logique</h3>
+<div class="inp muted" style="margin-bottom:8px">Chercher un objet, un message…</div>
+<div class="tree">
+<div><span>◫ Vue d'ensemble</span></div>
+<h4>Niveau</h4>
+<div><span>Tout le niveau</span><span class="c">6</span></div>
+<h4>Pièces (ordre du plan)</h4>
+<div><span>Accueil</span><span class="c">14</span></div>
+<div class="on"><span>Salle rouge</span><span class="c">5<span class="dot"></span></span></div>
+<div><span>Pièce sombre</span><span class="c">3</span></div>
+<div><span>Ascenseur</span><span class="c">2 · ⚙</span></div>
+<div><span>Étage de ZIA</span><span class="c">9</span></div>
+<h4>Énigmes et feuilles</h4>
+<div><span>Portes</span><span class="c">4</span></div>
+<div><span>ZIA</span><span class="c">18</span></div>
+<div><span>IA</span><span class="c">10</span></div>
+<div><span>Sortie de boîte</span><span class="c">1</span></div>
+<div class="muted"><span>+ Nouvelle feuille</span></div>
+<h4>Objet choisi dans Construire</h4>
+<div style="display:block;background:#16212e;border:1px solid #2c3a4b"><span>Bouton de la salle rouge</span><br><span class="small muted">2 chaînes · Salle rouge</span> <span class="btn" style="float:right;padding:1px 6px">Voir</span><br></div>
+<h4>À vérifier</h4>
+<div><span>⚠ Message « zia-code-demande » reçu par rien</span></div>
+</div></div>
+<div class="panel">
+<div class="ptabs"><span class="on">Par pièce</span><span>Par énigme</span><span>Par objet</span><span style="flex:1"></span><span class="btn pri">+ Quand… faire…</span></div>
+<div class="canvas" style="top:46px;background-image:none;padding:12px;overflow:hidden">
+<style>.acc{background:#152131;border:1px solid #2c3a4b;border-radius:8px;margin-bottom:10px}.acc>div:first-child{padding:8px 12px;font-weight:700;display:flex;justify-content:space-between}.row{display:grid;grid-template-columns:260px 200px 1fr 90px;gap:10px;padding:7px 12px;border-top:1px solid #23303f;font-size:12px}.row .q{color:#e8913a}.row .l{color:#b9a0f0}.row .f{color:#9cc9f0}</style>
+<div class="acc"><div><span>▸ Tout le niveau</span><span class="muted small">6 chaînes</span></div></div>
+<div class="acc"><div><span>▸ Accueil</span><span class="muted small">14 chaînes · 4 intégrées</span></div></div>
+<div class="acc" style="border-color:#f0b45a"><div><span>▾ Salle rouge</span><span class="muted small">5 chaînes · ⚠ 1</span></div>
+<div class="row" style="color:#8193a6;font-size:11px"><span>QUAND</span><span>SEULEMENT SI</span><span>FAIRE</span><span></span></div>
+<div class="row"><span class="q">⚡ Bouton de la salle rouge actionné</span><span class="l">une fois par partie</span><span class="f">Ouvrir Porte industrielle · son · afficher (+2)</span><span class="btn">Ouvrir</span></div>
+<div class="row"><span class="q">⚡ Plaque active · Caisse posée</span><span class="l">les deux</span><span class="f">Allumer Lampe rouge · envoyer plaque-ok</span><span class="btn">Ouvrir</span></div>
+<div class="row"><span class="q">✉ zia-rouge (3e fois)</span><span class="l">Oui dits à ZIA ≥ 2</span><span class="f">Rouge écrit « Enfin. » / sinon afficher…</span><span class="btn">Ouvrir</span></div>
+<div class="row"><span class="q">═ Tant que Levier rouge abaissé</span><span class="l">+ 5 s</span><span class="f">Trappe rouge ouverte</span><span class="btn">Ouvrir</span></div>
+<div class="row muted"><span>⚙ Dalle piégée → interrupteur</span><span>intégré</span><span>régler dans Construire ↗</span><span class="btn">Remplacer</span></div></div>
+<div class="acc"><div><span>▸ Pièce sombre</span><span class="muted small">3 chaînes</span></div></div>
+<div class="acc"><div><span>▸ Étage de ZIA</span><span class="muted small">9 chaînes</span></div></div>
+<div class="acc"><div><span>▸ Énigme ZIA (traverse 3 pièces)</span><span class="muted small">18 chaînes</span></div></div>
+<div class="small muted" style="margin-top:10px">« Ouvrir » ou double clic : la fenêtre Quand / Faire (même fenêtre que la solution C). Le graphe actuel reste en option « Carte des liens ».</div>
+</div></div>
+<div class="panel"><div style="height:150px;border-radius:6px;background:linear-gradient(160deg,#2b3a4c,#121b26);display:flex;align-items:center;justify-content:center;color:#8193a6">vue 3D : objets de la ligne</div>
+<h4>Pour</h4><div class="small">+ le plus simple à lire : une ligne = une chaîne.<br>+ peu de travail : réutilise la fiche actuelle en grand.</div>
+<h4>Contre</h4><div class="small">− pas de nœuds de calcul visibles (ET, compteur restent dans la fenêtre).<br>− on ne « voit » pas les liens entre chaînes (messages, mémoires) : il faut lire.<br>− s'écarte de l'onglet ZIA, qui est en nœuds.</div></div>
+</div></body></html>

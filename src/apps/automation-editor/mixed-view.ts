@@ -17,6 +17,33 @@ import { palette } from '../../content/wiring-palette';
 import { reactionModels } from '../../content/reaction-models';
 import type { Step, Trigger } from '../../content/reactions';
 
+export type LogicTarget = { kind: 'level' } | { kind: 'piece'; id: string } | { kind: 'topic'; name: string } | { kind: 'sheet'; id: string } | { kind: 'object' };
+export interface LogicSummary {
+  readonly total: number;
+  readonly pieces: readonly { id: string; label: string; count: number; builtin: number }[];
+  readonly topics: readonly { name: string; count: number }[];
+  readonly sheets: readonly { id: string; label: string; count: number }[];
+  readonly object?: { id: string; label: string; piece?: string | undefined; count: number; shown: boolean } | undefined;
+  readonly shown: { piece: string; topic?: string | undefined; sheet: string };
+}
+
+/**
+ * A puzzle shown alone (ORCH-G1): its reactions and circuits, and the dialogues, messages and memories
+ * they share (the objects come with them as nodes of the graph).
+ */
+function topicFilter(logic: LevelLogic, topic: string | undefined): (line: LogicLine) => boolean {
+  if (!topic) return () => true;
+  const chains = logic.sections.flatMap(section => section.lines).filter(line => (line.system === 'reaction' || line.system === 'rule') && line.group === topic);
+  const messages = new Set(chains.flatMap(line => [...line.messages]));
+  const memories = new Set(chains.flatMap(line => [...line.memories]));
+  const dialogues = new Set(chains.flatMap(line => [...line.dialogues ?? []]));
+  return line => line.system === 'reaction' || line.system === 'rule' ? line.group === topic
+    : line.system === 'message' ? messages.has(line.key)
+      : line.system === 'memory' ? memories.has(line.key)
+        : line.system === 'dialogue' ? dialogues.has(line.key) || [...line.messages].some(item => messages.has(item))
+          : false;
+}
+
 const origin: Record<LogicSystem, string> = {
   builtin: 'Intégré', reaction: 'Réaction', rule: 'Lien continu', animation: 'Animation',
   terminal: 'ZIA', dialogue: 'Dialogue', memory: 'Mémoire', message: 'Message', objective: 'Objectif',
@@ -93,6 +120,14 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
   const foldedLanes = new Set<string>();
   let current: LevelLogic | undefined;
   let selected: string | undefined;
+  // ORCH-G1 (docs/131): the object chosen in « Construire » no longer greys the graph when the atelier
+  // opens: it waits in the summary (« Voir »). A choice made in Orchestrer lights its chain as before.
+  let arriving = true;
+  let quiet = false;
+  /** The puzzle shown alone (a reaction's `group`), from the summary. */
+  let topic: string | undefined;
+  const listeners = new Set<() => void>();
+  const lighting = () => quiet ? undefined : selected;
   let family: LogicSystem | undefined;
   let roles: ReturnType<typeof objectLogic> | undefined;
   const choices = [['Tout', undefined], ['Réactions', 'reaction'], ['Circuits', 'rule']] as const;
@@ -101,7 +136,7 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
   const scope = mountScope(filters, draw);
   const reset = button('Effacer', { title: 'Effacer les filtres de la feuille' }, () => {
     search.value = related.value = '';
-    family = undefined;
+    family = topic = undefined;
     scope.clear();
     draw();
     search.focus();
@@ -121,26 +156,29 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     tabs.forEach((tab, i) => tab.setAttribute('aria-pressed', String(choices[i]![1] === family)));
     const role = related.value;
     const matching = roles && (role === 'commanded' || role === 'starts' || role === 'read') ? new Set(roles[role]) : undefined;
-    const sections = filterLogic(current, { names, words: search.value, object: role === 'all' ? selected : undefined });
+    const sections = filterLogic(current, { names, words: search.value, object: role === 'all' ? lighting() : undefined });
+    const inTopic = topicFilter(current, topic);
     const lines = sections.filter(section => !family || section.system === family).flatMap(section => section.lines)
-      .filter(line => (!matching || matching.has(line)) && sheets.includes(line) && scope.includes(line))
+      .filter(line => (!matching || matching.has(line)) && sheets.includes(line) && scope.includes(line) && inTopic(line))
       .filter(line => !isolated || [...line.objects.keys()].some(id => isolated!.has(id)));
     const byKey = new Map(lines.map(line => [line.system + ':' + line.key, line]));
     groupBar.hidden = group.length < 2 && !isolated;
-    const litLine = !selected && lit ? byKey.get(lit) : undefined;
-    const litEvent = !selected && lit?.startsWith('event:') ? lit : undefined;
-    if (!litLine && !litEvent) lit = selected ? lit : undefined;
+    const shown = lighting();
+    context.hidden = !shown || !room?.entities.some(item => item.id === shown);
+    const litLine = !shown && lit ? byKey.get(lit) : undefined;
+    const litEvent = !shown && lit?.startsWith('event:') ? lit : undefined;
+    if (!litLine && !litEvent) lit = shown ? lit : undefined;
     litBar.hidden = !litLine && !litEvent;
     if (litLine) litName.textContent = litName.title = litLine.group && litLine.system === 'reaction' ? `${litLine.group} · ${litLine.label}` : litLine.label;
     groupName.textContent = isolated ? `Montage isolé · ${isolated.size} objets` : `${group.length} objets choisis`;
     isolate.textContent = isolated ? 'Tout montrer' : 'Isoler';
     isolate.setAttribute('aria-pressed', String(!!isolated));
     copy.hidden = group.length < 2;
-    reset.hidden = !family && !role && !scope.active() && !search.value;
+    reset.hidden = !family && !role && !scope.active() && !search.value && !topic;
     count.textContent = lines.length + ' / ' + current.total;
     const byId = byKey;
     const builtins = current.sections.find(section => section.system === 'builtin')?.lines ?? [];
-    const graph = linesGraph(room ?? { entities: [] }, lines, builtins, [...new Set([...(selected ? [selected] : []), ...group])]);
+    const graph = linesGraph(room ?? { entities: [] }, lines, builtins, [...new Set([...(shown ? [shown] : []), ...group])]);
     if (litEvent) {
       const shownEvent = graph.nodes.find(node => node.id === litEvent);
       if (shownEvent) litName.textContent = litName.title = shownEvent.label;
@@ -149,17 +187,18 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     // The keyboard stays on its node when the graph is drawn again (a selection, an edit).
     const focused = result.contains(document.activeElement) ? (document.activeElement as HTMLElement).closest<HTMLElement>('[data-graph-node]')?.dataset.graphNode : undefined;
     const pieces = new Map((room && planRoomGroups(room)?.groups || []).map(item => [item.id, item.label]));
-    drawLogicGraph(result, graph, id => dress(graph.nodes.find(item => item.id === id)!, cardFor(id)), selected ? 'object:' + selected : lit && graph.nodes.some(node => node.id === lit) ? lit : undefined, {
+    drawLogicGraph(result, graph, id => dress(graph.nodes.find(item => item.id === id)!, cardFor(id)), shown ? 'object:' + shown : lit && graph.nodes.some(node => node.id === lit) ? lit : undefined, {
       pieces, only: scope.piece() || undefined, onPiece: piece => { scope.setPiece(scope.piece() === piece ? '' : piece); draw(); },
       folded: foldedLanes, onFold: piece => { if (!foldedLanes.delete(piece)) foldedLanes.add(piece); draw(); },
     });
+    for (const listener of listeners) listener();
     function cardFor(id: string) {
       const line = byId.get(id);
       if (line && line.system !== 'builtin') return buttonFor(line);
       const node = graph.nodes.find(item => item.id === id)!;
       if (node.system === 'event') {
         // ORCH-11: an instant with no object; a click lights the reactions it starts.
-        const card = button('', { 'data-graph-event': id, title: 'Les réactions que cet instant lance' }, () => { lit = id; draw(); });
+        const card = button('', { 'data-graph-event': id, title: 'Les réactions que cet instant lance' }, () => { lit = id; if (selected) quiet = true; draw(); });
         card.append(el('small', {}, glyph('clock'), 'Quand'), el('strong', { text: node.label }), el('span', { text: node.detail }));
         return card;
       }
@@ -179,7 +218,7 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     }
     if (!lines.length) result.replaceChildren(el('p', { text: !current.total ? 'Aucune logique. Sélectionnez un mécanisme dans la scène ou ouvrez Réactions.'
       : reset.hidden ? 'Feuille vide. Utilisez Modifier pour ajouter des réactions ou des liens.' : 'Aucun résultat. Effacez les filtres pour élargir la recherche.' }));
-    root.scrollTop = 0;
+    // ORCH-G1 (docs/131): no jump back to the top on a redraw (a click on a node); the graph keeps its place.
     if (focused) result.querySelector<HTMLElement>(`[data-graph-node="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
   }
   /** ORCH-3 (docs/125): the colour of the atelier that writes the node, and a jump to each other atelier it touches. */
@@ -221,7 +260,7 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     // ORCH-9 (docs/125): a line clicked lights its chain as an object does (what starts it, what it does).
     // ORCH-12: a message is no sheet of its own: its click only lights who sends it and who waits for it
     // (it used to open the first reaction met, or « Objectifs » when only ZIA sends it).
-    const card = button('', { 'data-mixed-line': id }, () => { lit = id; if (line.system !== 'message') open(line); draw(); });
+    const card = button('', { 'data-mixed-line': id }, () => { lit = id; if (selected) quiet = true; if (line.system !== 'message') open(line); draw(); });
     card.append(el('small', {}, glyph(systemIcons[line.system]), origin[line.system] + scope.label(line),
       line.off ? el('b', { text: 'Désactivée' }) : undefined),
       el('strong', { text: line.group ? line.group + ' · ' + line.label : line.label }),
@@ -377,8 +416,50 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
       requestAnimationFrame(() => document.querySelector<HTMLElement>('.auto-reaction-slot:not([hidden]) [data-rx-jump="label"], .auto-reaction-slot:not([hidden]) input')?.focus());
     }
   });
-  search.oninput = related.onchange = draw;
+  search.oninput = related.onchange = () => { draw(); root.scrollTop = 0; };
+  /** ORCH-G1: what the summary lists, with what is shown now. */
+  function summary(): LogicSummary | undefined {
+    if (!current || !room) return undefined;
+    const lines = current.sections.flatMap(section => section.lines);
+    const chains = lines.filter(line => line.system === 'reaction' || line.system === 'rule');
+    const pieces = scope.pieces().map(piece => ({
+      ...piece,
+      count: chains.filter(line => scope.places(line).has(piece.id)).length,
+      builtin: lines.filter(line => line.system === 'builtin' && scope.places(line).has(piece.id)).length,
+    }));
+    const topics = new Map<string, number>();
+    for (const line of chains) if (line.group) topics.set(line.group, (topics.get(line.group) ?? 0) + 1);
+    const entity = selected ? room.entities.find(item => item.id === selected) : undefined;
+    const roles = entity ? objectLogic(current, entity.id) : undefined;
+    const pieceOf = entity && (planRoomGroups(room)?.groups.find(item => item.members.includes(entity.id))?.label);
+    return {
+      total: chains.length,
+      pieces,
+      topics: [...topics].map(([name, count]) => ({ name, count })),
+      sheets: sheets.sheets(),
+      object: entity && roles ? { id: entity.id, label: entity.label, piece: pieceOf, count: new Set([...roles.commanded, ...roles.starts, ...roles.read]).size, shown: !quiet } : undefined,
+      shown: { piece: scope.piece(), topic, sheet: sheets.current() },
+    };
+  }
+  /** ORCH-G1: the summary shows one part of the level (one filter at a time), or the object chosen. */
+  function show(target: LogicTarget) {
+    if (target.kind === 'object') { quiet = false; lit = undefined; draw(); return; }
+    lit = undefined;
+    topic = target.kind === 'topic' ? target.name : undefined;
+    scope.setPiece(target.kind === 'piece' ? target.id : '');
+    if (selected) quiet = true;
+    if (sheets.current() !== (target.kind === 'sheet' ? target.id : '')) sheets.choose(target.kind === 'sheet' ? target.id : '');
+    else draw();
+    root.scrollTop = 0;
+  }
   return {
+    summary,
+    show,
+    newSheet: () => sheets.create(),
+    /** Called after each drawing (the summary follows the filters). */
+    listen(listener: () => void) { listeners.add(listener); return () => listeners.delete(listener); },
+    /** The atelier opens again: the selection it finds is the one of « Construire » (ORCH-G1). */
+    arrive() { arriving = true; },
     search,
     /** The first row of the graph's bars (ORCH-7: « Focus » sits there while editing). */
     bar: sheets.bar,
@@ -388,12 +469,14 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
       const nextGroup = picked.length > 1 ? picked : [];
       const regroup = nextGroup.join(' ') !== group.join(' ');
       group = nextGroup;
-      if (!changed && selected === id && !regroup) return;
+      const wasQuiet = quiet;
+      if (arriving) { arriving = false; quiet = !!id; }
+      else if (id !== selected) quiet = false;
+      if (!changed && selected === id && !regroup && wasQuiet === quiet) return;
       if (id && id !== selected) lit = undefined;
       selected = id;
       current = logic;
       const entity = id && next.entities.find(item => item.id === id);
-      context.hidden = !entity;
       roles = entity ? objectLogic(logic, entity.id) : undefined;
       if (entity && roles) {
         const previous = related.value;

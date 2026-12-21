@@ -91,6 +91,11 @@ export function mountSheets(root: HTMLElement, commit: (room: Room) => boolean, 
 
   return {
     bar,
+    /** ORCH-G1 (docs/131): the sheets for the summary, and the one shown ('' : none). */
+    sheets: () => (room?.logicSheets ?? []).map(sheet => ({ id: sheet.id, label: sheet.label, count: sheet.refs.length })),
+    current: () => selector.value,
+    choose,
+    create: () => edit(undefined),
     includes: (line: LogicLine) => !keys || keys.has(lineKey(line)),
     fill(next: Room, logic: LevelLogic) {
       const id = pending ?? selector.value;

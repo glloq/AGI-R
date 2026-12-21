@@ -58,6 +58,9 @@ export function mountScope(root: HTMLElement, draw: () => void) {
       const refs = signal.value.startsWith('memory:') ? line.memories : line.messages;
       return refs.has(signal.value.slice(signal.value.indexOf(':') + 1));
     },
+    /** ORCH-G1 (docs/131): the pieces of the plan a line stands in, for the summary's counts. */
+    places,
+    pieces: () => [...names].map(([id, label]) => ({ id, label })),
     label(line: LogicLine) {
       if (line.system === 'message' || line.system === 'memory') return ' · Niveau';
       return names.size ? Array.from(places(line), id => ' · ' + names.get(id)).join('') : '';

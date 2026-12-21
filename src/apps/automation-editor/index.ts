@@ -28,6 +28,7 @@ import { mountReactionsPanel } from './reactions-panel';
 import { mountViewMenu } from './view-menu';
 import { presentationIndex } from './presentation-index';
 import { mountMixed } from './mixed-view';
+import { mountLogicSummary } from './logic-sommaire';
 import { confirmWire } from './confirm-wire';
 import { mountLogicIndex } from './logic-index';
 import type { LogicOpen } from '../../content/level-logic';
@@ -992,6 +993,12 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   }, signal, objectSheet);
   const mixedRoot = q('[data-auto-mixed]');
   let mixed: ReturnType<typeof mountMixed> | undefined;
+  let summaryBound = false;
+  // ORCH-G1 (docs/131): the summary above the lines of the left panel; it drives the graph's filters.
+  const summaryPanel = mountLogicSummary(host.querySelector<HTMLElement>('[data-logic-sommaire]')!, {
+    show: target => mixed?.show(target),
+    newSheet: () => mixed?.newSheet(),
+  });
   let documentSession = editor.documentSession;
   // AUTO-4e.5/4e.7 (docs/97): « Orchestrer » opens on the graph. « Réactions » and « Câblage » have no
   // tab any more: they open « En grand » from the card at the right. `classic` (tests of those views
@@ -1052,6 +1059,8 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     overview = opensOnGraph();
     mixedRoot.replaceChildren();
     mixed = undefined;
+    summaryBound = false;
+    summaryPanel.fill(undefined);
     logicIndex.clearTabs();
     history.length = 0;
     back.disabled = true;
@@ -1227,6 +1236,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
           lab.host.querySelector<HTMLElement>('[data-sounds-mode]')?.click();
         }
       });
+      if (!summaryBound) { summaryBound = true; mixed.listen(() => summaryPanel.fill(mixed?.summary())); }
       mixed.fill(current, index(current), chosen, editing ? editor.selectedIds : []);
       placeFocus();
     }
@@ -1570,6 +1580,8 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       toggle.setAttribute('aria-pressed', 'true');
       dock.hidden = false;
       // The catalogue belongs to « Construire »: the tree stays, to pick objects by name.
+      // ORCH-G1: the selection found on arrival is the one of « Construire »; it waits in the summary.
+      mixed?.arrive();
       leftBefore = host.querySelector<HTMLElement>('[data-left-tab][aria-selected="true"]');
       host.querySelector<HTMLElement>(`[data-left-tab="${prefs.left ?? 'logic'}"]`)?.click();
       shownRoom = undefined;
