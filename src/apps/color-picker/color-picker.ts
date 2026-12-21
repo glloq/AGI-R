@@ -1,5 +1,7 @@
 import './color-picker.css';
 import { closeOutside, fieldPalette } from './field-palette';
+import { GLOW_COLORS } from '../../content/theme-palette';
+import { THEME_COLORS } from '../../content/theme-colors';
 import { hexToRgb, hslToHsv, hsvToHsl, hsvToRgb, parseColor, rgbToHex, rgbToHsv, type Hsv } from './color-math';
 
 /**
@@ -18,6 +20,7 @@ import { hexToRgb, hslToHsv, hsvToHsl, hsvToRgb, parseColor, rgbToHex, rgbToHsv,
 const WHEEL = 152;
 const KEY_PLACE = 'agi-r.color-picker.place';
 const KEY_VALUES = 'agi-r.color-picker.values';
+const KEY_THEME = 'agi-r.color-picker.theme';
 const KEY_RECENT = 'agi-r.color-picker.recent';
 const RECENT = 8;
 const MARGIN = 6;
@@ -85,6 +88,12 @@ export function createColorPicker(doc: Document = document): ColorPicker {
     </div>
     <div class="color-picker-recent" data-color-palette role="group" aria-label="Palette du niveau" title="Palette du niveau (une suggestion : toute couleur reste possible)"></div>
     <div class="color-picker-recent" data-color-recent role="group" aria-label="Couleurs récentes" title="Couleurs récentes"></div>
+    <details class="color-picker-theme" data-color-theme>
+      <summary title="Couleurs conseillées pour tout le jeu (une suggestion : toute couleur reste possible)">Palette du thème</summary>
+      <div class="color-picker-theme-grid" data-color-theme-colors role="group" aria-label="Palette du thème"></div>
+      <div class="color-picker-recent" data-color-glows role="group" aria-label="Couleurs lumineuses"
+        title="Couleurs lumineuses (voyants, lampes) : une couleur lumineuse proche est dessinée comme elles"></div>
+    </details>
     <details class="color-picker-values" data-color-values>
       <summary>Valeurs (hex, RGB, HSL)</summary>
       <label class="color-picker-code">Code <input data-color-code type="text" spellcheck="false" autocomplete="off"
@@ -113,6 +122,9 @@ export function createColorPicker(doc: Document = document): ColorPicker {
   const recentRow = $<HTMLElement>('[data-color-recent]');
   const paletteRow = $<HTMLElement>('[data-color-palette]');
   const values = $<HTMLDetailsElement>('[data-color-values]');
+  const theme = $<HTMLDetailsElement>('[data-color-theme]');
+  theme.open = read(KEY_THEME, (value): value is boolean => typeof value === 'boolean') ?? false;
+  theme.addEventListener('toggle', () => write(KEY_THEME, theme.open));
   const code = $<HTMLInputElement>('[data-color-code]');
   const parts = [...root.querySelectorAll<HTMLInputElement>('[data-color-part]')];
   values.open = read(KEY_VALUES, (value): value is boolean => typeof value === 'boolean') ?? false;
@@ -218,6 +230,8 @@ export function createColorPicker(doc: Document = document): ColorPicker {
       return button;
     }));
   };
+  drawSwatches($<HTMLElement>('[data-color-theme-colors]'), THEME_COLORS, 'Palette du thème');
+  drawSwatches($<HTMLElement>('[data-color-glows]'), GLOW_COLORS, 'Couleur lumineuse');
   const drawRecent = () => drawSwatches(recentRow, recent().map(color => ({ color, label: color })), 'Couleur récente');
   const remember = (color: string) => write(KEY_RECENT, [color, ...recent().filter(item => item !== color)].slice(0, RECENT));
 

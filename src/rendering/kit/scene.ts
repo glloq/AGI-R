@@ -13,6 +13,7 @@ import { staticEntity } from '../../content/static-entity';
 import { mechanismTraits } from '../../content/mechanism-traits';
 import { operated, type Entity } from '../../content/room';
 import { ACTIVE_GLOW } from '../../content/light-language';
+import { snapGlow } from '../../content/theme-palette';
 import { makeWallFinish } from '../wall-finish';
 import { buildKitAsset } from './build';
 import { shadeRelief } from './relief';
@@ -331,7 +332,12 @@ export class KitLibrary {
     for (const [key, material] of this.stateMaterials) if (key.startsWith('idle:')) material.emissiveIntensity = glow;
   }
 
-  stateMaterial(color: string, state: IndicatorState) {
+  /**
+   * `color` near a glowing colour of the theme is drawn as that colour (content/theme-palette.ts):
+   * three ambers of the catalogue that nobody tells apart make one material, not three.
+   */
+  stateMaterial(given: string, state: IndicatorState) {
+    const color = snapGlow(given.toLowerCase());
     const key = `${state}:${color}`;
     let material = this.stateMaterials.get(key);
     if (!material) {

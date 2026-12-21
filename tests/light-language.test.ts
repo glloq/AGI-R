@@ -93,7 +93,8 @@ describe('veilleuse des commandes (kit)', () => {
     const made = kit.instantiate(entity(room(), 'minuterie'));
     const light = indicatorOf(made.object as Group)!;
     made.indicator!(true);
-    expect(emissive(light)).toEqual({ color: '#ffb84d', intensity: ACTIVE_GLOW });
+    // #ffb84d glows as the theme's amber (content/theme-palette.ts): one material for the near ambers.
+    expect(emissive(light)).toEqual({ color: '#e1a555', intensity: ACTIVE_GLOW });
     made.indicator!(false);
     expect(emissive(light).intensity).toBe(0.12);
     kit.dispose();

@@ -394,6 +394,8 @@ export class View {
   }
   private hiddenIds: ReadonlySet<string> = new Set();
   private readonly zoneResources: { dispose(): void }[] = [];
+  /** Fill and edge of the editor's trigger boxes, one pair per colour (not one per zone). */
+  private readonly zoneLooks = new Map<number, { fill: T.MeshBasicMaterial; line: T.LineBasicMaterial }>();
   private cameraReady = false;
   /** Camera move between the third-person view and the robot's eye (or back), and its start pose. */
   private transition?: { start: number; position: T.Vector3; quaternion: T.Quaternion; toRobot: boolean; ms: number };
@@ -1898,9 +1900,14 @@ export class View {
       const colour = entity.mechanism?.type === 'teleport' ? 0xc58cff : 0x4cd9ff;
       const geometry = new T.BoxGeometry(...entity.size);
       const edges = new T.EdgesGeometry(geometry);
-      const fill = new T.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.12, depthWrite: false });
-      const line = new T.LineBasicMaterial({ color: colour });
-      this.zoneResources.push(geometry, edges, fill, line);
+      let look = this.zoneLooks.get(colour);
+      if (!look) {
+        look = { fill: new T.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.12, depthWrite: false }), line: new T.LineBasicMaterial({ color: colour }) };
+        this.zoneLooks.set(colour, look);
+        this.zoneResources.push(look.fill, look.line);
+      }
+      const { fill, line } = look;
+      this.zoneResources.push(geometry, edges);
       const zone = new T.Group();
       zone.name = entity.id;
       zone.add(new T.Mesh(geometry, fill), new T.LineSegments(edges, line));
