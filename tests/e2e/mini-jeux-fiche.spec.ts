@@ -1,4 +1,4 @@
-import { gridPress, lightsSolved } from "../../src/content/grid-games";
+import { gridPress, lightsSolved, type PipeGrid } from '../../src/content/grid-games';
 // JEUX-1, JEUX-2, JEUX-3 (docs/115) : la fiche d'un mini-jeu suit chaque réglage sur place, le jeu
 // se joue dans la fiche (« Jouer ici »), et chaque jeu a six niveaux, de Découverte à Maître.
 import { expect, test } from '@playwright/test';
@@ -71,7 +71,7 @@ test('ARC-00 : gagner dans la fiche et en essai ne conserve ni grille ni record'
     const board = page.locator('canvas[data-grid-game="lights"]');
     await expect(board).toHaveAttribute('data-grid-moves', '0');
     const tiles = (await board.getAttribute('data-grid-tiles'))!.split(',').map(Number);
-    const grid = { size: 2, entry: 0, exit: 0, tiles };
+    const grid: PipeGrid = { size: 2, entry: 0, exit: 0, tiles };
     const presses = Array.from({ length: 16 }, (_, mask) => [0, 1, 2, 3].filter(cell => mask & (1 << cell)))
       .find(set => lightsSolved(set.reduce((state, cell) => gridPress('lights', state, cell), grid)))!;
     for (const cell of presses) {
