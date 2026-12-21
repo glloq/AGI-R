@@ -16,6 +16,8 @@ import { ABILITY_DRAG } from './abilities-panel';
 import { palette } from '../../content/wiring-palette';
 import { reactionModels } from '../../content/reaction-models';
 import type { Step, Trigger } from '../../content/reactions';
+import { sheetGraph } from '../../content/logic-sheet';
+import { mountSheetCanvas } from './logic-sheet-view';
 
 export type LogicTarget = { kind: 'level' } | { kind: 'piece'; id: string } | { kind: 'topic'; name: string } | { kind: 'sheet'; id: string } | { kind: 'object' };
 export interface LogicSummary {
@@ -112,8 +114,21 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
   const unlit = button('Voir tout le niveau', { 'data-mixed-unlit': '', title: 'Toute la logique en clair (Échap)' }, () => { lit = undefined; draw(); });
   const litBar = el('div', { class: 'mixed-context', 'data-mixed-lit': '', hidden: '' }, el('span', { class: 'mixed-focus', text: 'En clair :' }), litName, unlit);
   result.addEventListener('keydown', event => { if (event.key === 'Escape' && lit && !pulling) { lit = undefined; draw(); } });
+  // ORCH-G3 (docs/131): the sheets open as tabs above the graph; « Tout le niveau » is the map of
+  // links, a piece, a puzzle or an author's sheet is a canvas of nodes (Quand → Seulement si → Faire).
+  const tabsBar = el('div', { class: 'sheet-tabs', role: 'tablist', 'aria-label': 'Feuilles de logique', 'data-sheet-tabs': '' });
+  const openTabs: string[] = [];
+  let activeTab = '';
+  const canvas = mountSheetCanvas(root, { open: chain => {
+    const line = current?.sections.flatMap(section => section.lines).find(item => item.system + ':' + item.key === chain);
+    if (!line) return;
+    lit = chain;
+    canvas.light(chain);
+    open(line);
+  } });
   root.append(filters, context, litBar, groupBar, result);
   const sheets = mountSheets(root, commit, draw);
+  root.prepend(tabsBar);
   sheets.bar.append(search);
   let names: ReadonlyMap<string, string>;
   /** Bands of the graph folded by the author (ORCH-3), kept while the atelier is open. */
@@ -151,8 +166,60 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
   }
   filters.append(legend);
 
+  function tabName(tab: string) {
+    const [kind, ...rest] = tab.split(':');
+    const id = rest.join(':');
+    if (kind === 'piece') return scope.pieces().find(piece => piece.id === id)?.label ?? id;
+    if (kind === 'sheet') return sheets.sheets().find(sheet => sheet.id === id)?.label ?? id;
+    return 'Énigme · ' + id;
+  }
+  function drawTabs() {
+    const tabs = ['', ...openTabs].map(tab => {
+      const item = button(tab ? tabName(tab) : '◫ Tout le niveau', { role: 'tab', 'data-sheet-tab': tab, 'aria-selected': String(tab === activeTab),
+        title: tab ? 'La feuille en nœuds : Quand → Seulement si → Faire' : 'Tous les liens du niveau, par pièce' }, () => { activeTab = tab; draw(); });
+      if (!tab) return item;
+      const close = button('×', { class: 'sheet-tab-close', 'data-sheet-tab-close': tab, 'aria-label': 'Fermer la feuille', title: 'Fermer la feuille' }, () => {
+        openTabs.splice(openTabs.indexOf(tab), 1);
+        if (activeTab === tab) activeTab = '';
+        draw();
+      });
+      return el('span', { class: 'sheet-tab' }, item, close);
+    });
+    tabsBar.replaceChildren(...tabs);
+    tabsBar.hidden = !openTabs.length;
+  }
+  /** The chains of a sheet (`piece:`, `topic:`, `sheet:`), from the level's lines. */
+  function tabLines(tab: string) {
+    const [kind, ...rest] = tab.split(':');
+    const id = rest.join(':');
+    const lines = current!.sections.flatMap(section => section.lines);
+    const inside = (line: LogicLine) => kind === 'piece' ? scope.places(line).has(id) : kind === 'topic' ? line.group === id : sheets.has(id, line);
+    return { chains: lines.filter(line => (line.system === 'reaction' || line.system === 'rule') && inside(line)),
+      builtin: kind === 'piece' ? lines.filter(line => line.system === 'builtin' && inside(line)) : [] };
+  }
+  function drawSheet() {
+    const { chains, builtin } = tabLines(activeTab);
+    let below: HTMLElement | undefined;
+    if (builtin.length) {
+      below = el('details', { 'data-sheet-builtin': '' }, el('summary', { text: `⚙ Intégré aux objets de la pièce (${builtin.length})` }));
+      for (const line of builtin) below.append(button(`${line.label} · ${line.detail}`, { class: 'sheet-builtin-line', title: 'Régler dans Construire' }, () => open(line)));
+    }
+    canvas.draw(sheetGraph(room ?? { entities: [], links: [] }, chains), activeTab, below);
+    canvas.light(lit?.startsWith('reaction:') || lit?.startsWith('rule:') ? lit : undefined);
+  }
   function draw() {
     if (!current) return;
+    if (activeTab && !openTabs.includes(activeTab)) activeTab = '';
+    drawTabs();
+    root.toggleAttribute('data-sheet-on', !!activeTab);
+    canvas.element.hidden = !activeTab;
+    for (const part of [filters, result, sheets.bar]) part.hidden = !!activeTab;
+    if (activeTab) {
+      context.hidden = litBar.hidden = groupBar.hidden = true;
+      drawSheet();
+      for (const listener of listeners) listener();
+      return;
+    }
     tabs.forEach((tab, i) => tab.setAttribute('aria-pressed', String(choices[i]![1] === family)));
     const role = related.value;
     const matching = roles && (role === 'commanded' || role === 'starts' || role === 'read') ? new Set(roles[role]) : undefined;
@@ -438,18 +505,19 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
       topics: [...topics].map(([name, count]) => ({ name, count })),
       sheets: sheets.sheets(),
       object: entity && roles ? { id: entity.id, label: entity.label, piece: pieceOf, count: new Set([...roles.commanded, ...roles.starts, ...roles.read]).size, shown: !quiet } : undefined,
-      shown: { piece: scope.piece(), topic, sheet: sheets.current() },
+      shown: { piece: activeTab.startsWith('piece:') ? activeTab.slice(6) : '', topic: activeTab.startsWith('topic:') ? activeTab.slice(6) : undefined, sheet: activeTab.startsWith('sheet:') ? activeTab.slice(6) : '' },
     };
   }
   /** ORCH-G1: the summary shows one part of the level (one filter at a time), or the object chosen. */
   function show(target: LogicTarget) {
-    if (target.kind === 'object') { quiet = false; lit = undefined; draw(); return; }
     lit = undefined;
-    topic = target.kind === 'topic' ? target.name : undefined;
-    scope.setPiece(target.kind === 'piece' ? target.id : '');
+    if (target.kind === 'object') { quiet = false; activeTab = ''; draw(); return; }
     if (selected) quiet = true;
-    if (sheets.current() !== (target.kind === 'sheet' ? target.id : '')) sheets.choose(target.kind === 'sheet' ? target.id : '');
-    else draw();
+    // ORCH-G3: a piece, a puzzle or a sheet opens as a tab of nodes; « Tout le niveau » is the map.
+    const tab = target.kind === 'piece' ? 'piece:' + target.id : target.kind === 'topic' ? 'topic:' + target.name : target.kind === 'sheet' ? 'sheet:' + target.id : '';
+    if (tab && !openTabs.includes(tab)) openTabs.push(tab);
+    activeTab = tab;
+    draw();
     root.scrollTop = 0;
   }
   return {

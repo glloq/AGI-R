@@ -1,0 +1,42 @@
+import { expect, test } from 'vitest';
+import { roomSchema } from '../src/content/room-migrations';
+import { levelLogic } from '../src/content/level-logic';
+import { sheetGraph } from '../src/content/logic-sheet';
+import { complexeRoom } from '../src/content/maps/complexe';
+
+test('feuille de logique (ORCH-G3, docs/131) : chaque chaîne se lit Quand → Seulement si → Faire', () => {
+  const room = roomSchema.parse(complexeRoom());
+  const lines = levelLogic(room).sections.flatMap(section => section.lines).filter(line => line.system === 'reaction' || line.system === 'rule');
+  const graph = sheetGraph(room, lines);
+  const node = (id: string) => graph.nodes.find(item => item.id === id)!;
+  // Le bouton de la salle rouge : son déclencheur, « une seule fois », ses actions, reliés dans l'ordre.
+  expect(node('reaction:bouton-rouge/when/0').lines[0]).toContain('Bouton de la salle rouge');
+  expect(node('reaction:bouton-rouge/if').lines).toContain('une seule fois par partie');
+  expect(node('reaction:bouton-rouge/do').lines[0]).toContain('La salle rouge s’ouvre');
+  expect(graph.edges).toContainEqual({ from: 'reaction:bouton-rouge/when/0', to: 'reaction:bouton-rouge/if', kind: 'then' });
+  expect(graph.edges).toContainEqual({ from: 'reaction:bouton-rouge/if', to: 'reaction:bouton-rouge/do', kind: 'then' });
+  // Colonnes fixes : Quand à gauche, Seulement si au milieu, Faire à droite, même sans condition.
+  for (const item of graph.nodes) expect(item.column).toBe({ when: 0, while: 0, if: 1, do: 2, keep: 2 }[item.kind]);
+  // Un lien « tant que » : sa source et ce qu'il garde.
+  const rule = graph.nodes.find(item => item.kind === 'while')!;
+  expect(graph.edges).toContainEqual({ from: rule.id, to: rule.id.replace(/\/while$/, '/keep'), kind: 'while' });
+  // Une chaîne de plus de 4 actions dit combien il en reste.
+  expect(graph.nodes.some(item => item.kind === 'do' && item.lines.at(-1)!.startsWith('+ '))).toBe(true);
+  // Les chaînes ne se chevauchent pas.
+  const tops = [...new Set(graph.nodes.map(item => item.chain))].map(chain => Math.min(...graph.nodes.filter(item => item.chain === chain).map(item => item.y)));
+  expect(tops).toEqual([...tops].sort((a, b) => a - b));
+  expect(graph.chains).toBe(lines.length);
+});
+
+test('feuille de logique : un message envoyé par une chaîne et attendu par une autre est un fil entre elles', () => {
+  const room = {
+    entities: [], links: [],
+    reactions: [
+      { id: 'a', label: 'A', when: [{ on: 'level-starts' }], do: [{ do: 'repeat', times: 2, steps: [{ do: 'send', message: 'pret' }] }], rerun: 'ignore' },
+      { id: 'b', label: 'B', when: [{ on: 'message', message: 'pret' }], do: [{ do: 'say', text: 'Prêt', seconds: 2 }], rerun: 'ignore' },
+    ],
+  } as unknown as Parameters<typeof sheetGraph>[0];
+  const line = (key: string) => ({ system: 'reaction', key, label: key, detail: '', objects: new Map(), memories: new Set(), messages: new Set(), open: { at: 'reaction', id: key } }) as never;
+  const graph = sheetGraph(room, [line('a'), line('b')]);
+  expect(graph.edges).toContainEqual({ from: 'reaction:a/do', to: 'reaction:b/when/0', kind: 'message' });
+});

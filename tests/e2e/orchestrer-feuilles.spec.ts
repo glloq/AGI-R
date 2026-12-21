@@ -1,0 +1,52 @@
+// ORCH-G3 (docs/131, greg 2026-12-21) : les feuilles de logique en onglets, chacune une toile de nœuds
+// qui se lit Quand → Seulement si → Faire ; un clic ouvre la fiche, deux clics « Quand / Faire ».
+import { expect, test } from '@playwright/test';
+
+test('Orchestrer · feuille d’une pièce en nœuds, onglets, zoom, nœud déplacé puis rangé', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('./?page=studio&scene=complexe&edit=1&atelier=automatiser');
+  await expect(page.locator('[data-logic-graph] [data-graph-node]').first()).toBeVisible({ timeout: 20_000 });
+  // Aucun onglet tant qu'aucune feuille n'est ouverte.
+  await expect(page.locator('[data-sheet-tabs]')).toBeHidden();
+  await page.locator('[data-summary-piece="accueil"]').click();
+  const sheet = page.locator('[data-sheet-canvas]');
+  await expect(sheet).toBeVisible();
+  // La chaîne du bouton de la salle rouge (posé dans l'Accueil) : Quand, Seulement si, Faire, de gauche à droite.
+  await expect(sheet.locator('[data-sheet-node="reaction:bouton-rouge/when/0"]')).toContainText('Bouton de la salle rouge');
+  const x = async (kind: string) => (await sheet.locator(`[data-sheet-node="reaction:bouton-rouge/${kind}"]`).boundingBox())!.x;
+  const [a, b, c] = [await x('when/0'), await x('if'), await x('do')];
+  expect(a).toBeLessThan(b);
+  expect(b).toBeLessThan(c);
+  expect(await sheet.locator('.sheet-wires path').count()).toBeGreaterThan(1);
+  // Un clic : la fiche à droite ; deux clics : « Quand / Faire ».
+  const act = sheet.locator('[data-sheet-node="reaction:bouton-rouge/do"]');
+  await act.click();
+  await expect(page.locator('.auto-reaction-slot [data-rx-sentence]')).toContainText('La salle rouge');
+  await expect(act).toHaveAttribute('data-chosen', '');
+  await sheet.locator('[data-sheet-node="reaction:bouton-rouge/do"]').click();
+  await expect(page.locator('[data-quand-faire]')).toBeVisible();
+  await page.locator('[data-quand-faire-close]').click();
+  // Zoom : − puis la taille réelle.
+  const zoom = sheet.locator('[data-sheet-zoom]');
+  const before = await zoom.textContent();
+  await sheet.locator('[data-sheet-zoom-out]').click();
+  await expect(zoom).not.toHaveText(before!);
+  // Un nœud glissé garde sa place ; « Ranger » le remet dans sa colonne.
+  const node = sheet.locator('[data-sheet-node="reaction:bouton-rouge/if"]');
+  const start = (await node.boundingBox())!;
+  await page.mouse.move(start.x + 20, start.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 80, start.y + 90, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(async () => (await node.boundingBox())!.y).toBeGreaterThan(start.y + 40);
+  await sheet.locator('[data-sheet-tidy]').click();
+  await expect.poll(async () => Math.round((await node.boundingBox())!.x)).toBe(Math.round(start.x));
+  // Une seconde feuille : un onglet de plus ; fermer un onglet rend le graphe des liens.
+  await page.locator('[data-summary-topic="ZIA"]').click();
+  await expect(page.locator('[data-sheet-tab]')).toHaveCount(3);
+  await page.locator('[data-sheet-tab-close="topic:ZIA"]').click();
+  await page.locator('[data-sheet-tab-close="piece:accueil"]').click();
+  await expect(sheet).toBeHidden();
+  await expect(page.locator('[data-logic-graph]')).toBeVisible();
+});

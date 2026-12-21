@@ -1,0 +1,102 @@
+import type { LogicLine } from './level-logic';
+import type { Reaction, Step } from './reactions';
+import { conditionText, stepText, triggerText, type ReactionRoom } from './reaction-words';
+
+/**
+ * A sheet of logic (ORCH-G3, docs/131): the chains of a part of the level drawn as nodes read left
+ * to right, « Quand » → « Seulement si » → « Faire ». A reaction gives one node per trigger, one for
+ * its condition (and « une seule fois »), one for all its actions; a « tant que » link gives its
+ * source and what it keeps. A message sent by a chain and heard by another of the sheet is a wire.
+ * Pure: the nodes are a view of the stored data, nothing is written.
+ */
+export type SheetNodeKind = 'when' | 'if' | 'do' | 'while' | 'keep';
+export interface SheetNode {
+  readonly id: string;
+  readonly kind: SheetNodeKind;
+  /** The line it reads (`reaction:<id>` or `rule:<to>/<input>`), to open its card. */
+  readonly chain: string;
+  readonly title: string;
+  readonly lines: readonly string[];
+  readonly column: 0 | 1 | 2;
+  readonly x: number;
+  readonly y: number;
+  /** Rows of text, for the layout (the view measures the real height). */
+  readonly rows: number;
+  readonly off?: boolean | undefined;
+}
+export interface SheetEdge { readonly from: string; readonly to: string; readonly kind: 'then' | 'while' | 'message' }
+export interface SheetGraph { readonly nodes: readonly SheetNode[]; readonly edges: readonly SheetEdge[]; readonly chains: number }
+
+export const SHEET_NODE = { width: 220, gapX: 70, gapY: 14, chainGap: 30, head: 26, row: 18 } as const;
+/** Actions shown in a « Faire » node before « + N autres » (the window « Quand / Faire » has them all). */
+export const SHEET_DO_ROWS = 4;
+
+const nodeHeight = (rows: number) => SHEET_NODE.head + rows * SHEET_NODE.row + 10;
+const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
+
+/** Messages a list of actions sends, at any depth (« si », « répéter »). */
+function sentMessages(steps: readonly Step[], into = new Set<string>()) {
+  for (const step of steps) {
+    if (step.do === 'send') into.add(step.message);
+    else if (step.do === 'repeat') sentMessages(step.steps, into);
+    else if (step.do === 'if') { sentMessages(step.then, into); if (step.else) sentMessages(step.else, into); }
+  }
+  return into;
+}
+
+export function sheetGraph(room: ReactionRoom, lines: readonly LogicLine[]): SheetGraph {
+  const nodes: SheetNode[] = [];
+  const edges: SheetEdge[] = [];
+  const reactions = new Map((room.reactions ?? []).map(item => [item.id, item]));
+  let top = 0;
+  let chains = 0;
+  const x = (column: number) => column * (SHEET_NODE.width + SHEET_NODE.gapX);
+  /** Places one chain: its columns stacked from `top`, the next chain under the tallest. */
+  function place(chain: string, columns: readonly (readonly Omit<SheetNode, 'x' | 'y' | 'column' | 'chain'>[])[], off?: boolean) {
+    let bottom = top;
+    columns.forEach((list, column) => {
+      let y = top;
+      for (const node of list) {
+        nodes.push({ ...node, chain, column: column as 0 | 1 | 2, x: x(column), y, ...(off ? { off } : {}) });
+        y += nodeHeight(node.rows) + SHEET_NODE.gapY;
+      }
+      bottom = Math.max(bottom, y);
+    });
+    top = bottom - SHEET_NODE.gapY + SHEET_NODE.chainGap;
+    chains++;
+  }
+  const hears = new Map<string, string[]>();
+  const sends = new Map<string, Set<string>>();
+  for (const line of lines) {
+    if (line.system === 'reaction') {
+      const reaction: Reaction | undefined = reactions.get(line.key);
+      if (!reaction) continue;
+      const chain = 'reaction:' + reaction.id;
+      const when = reaction.when.map((trigger, index) => {
+        const id = `${chain}/when/${index}`;
+        if (trigger.on === 'message') hears.set(trigger.message, [...(hears.get(trigger.message) ?? []), id]);
+        return { id, kind: 'when' as const, title: index ? 'ou quand' : 'Quand', lines: [triggerText(room, trigger)], rows: 2 };
+      });
+      const guard = [...(reaction.if ? [conditionText(room, reaction.if)] : []), ...(reaction.once ? ['une seule fois par partie'] : [])];
+      const middle = guard.length ? [{ id: `${chain}/if`, kind: 'if' as const, title: 'Seulement si', lines: guard, rows: Math.min(4, guard.length * 2) }] : [];
+      const shown = reaction.do.slice(0, SHEET_DO_ROWS).map((step, index) => `${index + 1}. ${stepText(room, step)}`);
+      if (reaction.do.length > SHEET_DO_ROWS) shown.push(`+ ${plural(reaction.do.length - SHEET_DO_ROWS, 'autre action')}`);
+      const act = { id: `${chain}/do`, kind: 'do' as const, title: `Faire · ${plural(reaction.do.length, 'action')}`, lines: shown, rows: Math.min(8, shown.length * 2) };
+      // Columns stay put (Quand | Seulement si | Faire), so every chain reads the same way.
+      place(chain, [when, middle, [act]], reaction.enabled === false);
+      for (const item of when) edges.push({ from: item.id, to: middle[0]?.id ?? act.id, kind: 'then' });
+      if (middle[0]) edges.push({ from: middle[0].id, to: act.id, kind: 'then' });
+      sends.set(act.id, sentMessages(reaction.do));
+    } else if (line.system === 'rule') {
+      const chain = 'rule:' + line.key;
+      const source = { id: `${chain}/while`, kind: 'while' as const, title: 'Tant que', lines: [line.detail.replace(/^tant que /, '')], rows: 2 };
+      const keep = { id: `${chain}/keep`, kind: 'keep' as const, title: 'Garder', lines: [line.label], rows: 2 };
+      place(chain, [[source], [], [keep]], line.off);
+      edges.push({ from: source.id, to: keep.id, kind: 'while' });
+    }
+  }
+  for (const [from, messages] of sends) for (const message of messages) for (const to of hears.get(message) ?? []) edges.push({ from, to, kind: 'message' });
+  return { nodes, edges, chains };
+}
+
+export const sheetNodeHeight = nodeHeight;

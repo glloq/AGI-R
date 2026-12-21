@@ -1,0 +1,219 @@
+import { SHEET_NODE, type SheetGraph } from '../../content/logic-sheet';
+import { button, el } from './reaction-dom';
+
+/**
+ * The canvas of a sheet of logic (ORCH-G3, docs/131): the nodes of `sheetGraph` on a plane that
+ * pans and zooms like the graph of the ZIA tab (drag the background, the wheel, − % + at the bottom
+ * right, F to see all, 0 for full size). A node can be dragged; « Ranger » puts every node back in
+ * its column. A click opens the chain's card at the right, two clicks its window « Quand / Faire ».
+ */
+export interface SheetCanvasHost {
+  /** The card of a chain (`reaction:<id>` or `rule:<to>/<input>`). */
+  open(chain: string): void;
+}
+
+/** Where the author has moved nodes and how each sheet is framed, kept while the Lab is open. */
+const moved = new Map<string, Map<string, [number, number]>>();
+const frames = new Map<string, { pan: [number, number]; scale: number }>();
+const KIND_ICONS: Readonly<Record<string, string>> = { when: '⚡', if: '◇', do: '▶', while: '═', keep: '▶' };
+
+export function mountSheetCanvas(root: HTMLElement, host: SheetCanvasHost) {
+  const canvas = el('div', { class: 'sheet-canvas', 'data-sheet-canvas': '', tabindex: '0', role: 'application',
+    'aria-label': 'Feuille de logique : chaque chaîne se lit de gauche à droite, Quand, Seulement si, Faire. Glisser le fond pour se déplacer, molette pour zoomer, F pour tout voir, 0 pour la taille réelle' });
+  const plane = el('div', { class: 'sheet-plane' });
+  const wires = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  wires.classList.add('sheet-wires');
+  wires.setAttribute('aria-hidden', 'true');
+  plane.append(wires);
+  const empty = el('p', { class: 'sheet-empty', 'data-sheet-empty': '', hidden: '' });
+  const zoomLabel = button('100 %', { class: 'sheet-zoom-value', 'data-sheet-zoom': '', title: 'Taille réelle (touche 0)' }, () => zoomAt(1 / frame.scale));
+  const tools = el('div', { class: 'sheet-tools', role: 'group', 'aria-label': 'Vue de la feuille' },
+    button('Ranger', { 'data-sheet-tidy': '', title: 'Remettre chaque nœud dans sa colonne' }, () => { moved.delete(key); draw(graph, key, extra); }),
+    button('Tout voir', { 'data-sheet-fit': '', title: 'Toute la feuille à l’écran (touche F)' }, () => fit()),
+    button('−', { 'data-sheet-zoom-out': '', title: 'Dézoomer (touche -)' }, () => zoomAt(1 / 1.2)), zoomLabel,
+    button('+', { 'data-sheet-zoom-in': '', title: 'Zoomer (touche +)' }, () => zoomAt(1.2)));
+  const columns = el('div', { class: 'sheet-columns', 'aria-hidden': 'true' });
+  for (const [index, word] of ['Quand…', 'Seulement si', 'Faire…'].entries()) {
+    const head = el('span', { text: word });
+    head.dataset.column = String(index);
+    columns.append(head);
+  }
+  canvas.append(plane, columns, empty, tools);
+  root.append(canvas);
+  let graph: SheetGraph = { nodes: [], edges: [], chains: 0 };
+  let key = '';
+  let extra: HTMLElement | undefined;
+  let frame = { pan: [24, 34] as [number, number], scale: 1 };
+  const boxes = new Map<string, HTMLElement>();
+
+  function apply() {
+    plane.style.transform = `translate(${frame.pan[0]}px, ${frame.pan[1]}px) scale(${frame.scale})`;
+    zoomLabel.textContent = `${Math.round(frame.scale * 100)} %`;
+    // The column titles follow the plane horizontally, stay at the top.
+    for (const head of columns.children as HTMLCollectionOf<HTMLElement>) {
+      const column = Number(head.dataset.column);
+      head.style.left = `${frame.pan[0] + column * (SHEET_NODE.width + SHEET_NODE.gapX) * frame.scale}px`;
+      head.style.width = `${SHEET_NODE.width * frame.scale}px`;
+    }
+    frames.set(key, frame);
+  }
+  function zoomAt(factor: number, cx = canvas.clientWidth / 2, cy = canvas.clientHeight / 2) {
+    const scale = Math.min(2, Math.max(0.3, frame.scale * factor));
+    const [gx, gy] = [(cx - frame.pan[0]) / frame.scale, (cy - frame.pan[1]) / frame.scale];
+    frame = { scale, pan: [cx - gx * scale, cy - gy * scale] };
+    apply();
+  }
+  /** `readable`: on opening, never smaller than 85 % (greg, ZUX-1: tiny nodes are unreadable); the rest a drag away. */
+  function fit(readable = false) {
+    const width = plane.scrollWidth || 1, height = plane.scrollHeight || 1;
+    const fits = Math.min(1, Math.max(0.3, Math.min((canvas.clientWidth - 48) / width, (canvas.clientHeight - 60) / height)));
+    const scale = readable ? Math.max(0.85, fits) : fits;
+    frame = { scale, pan: [24, 34] };
+    apply();
+  }
+  function wire() {
+    const paths: string[] = [];
+    let width = 0, height = 0;
+    for (const box of boxes.values()) {
+      width = Math.max(width, box.offsetLeft + box.offsetWidth);
+      height = Math.max(height, box.offsetTop + box.offsetHeight);
+    }
+    for (const edge of graph.edges) {
+      const a = boxes.get(edge.from), b = boxes.get(edge.to);
+      if (!a || !b) continue;
+      const x1 = a.offsetLeft + a.offsetWidth, y1 = a.offsetTop + Math.min(22, a.offsetHeight / 2);
+      const x2 = b.offsetLeft, y2 = b.offsetTop + Math.min(22, b.offsetHeight / 2);
+      const dx = Math.max(36, Math.abs(x2 - x1) / 2);
+      paths.push(`<path data-kind="${edge.kind}" d="M${x1} ${y1} C${x1 + dx} ${y1},${x2 - dx} ${y2},${x2} ${y2}"/>`);
+    }
+    wires.setAttribute('width', String(width + 40));
+    wires.setAttribute('height', String(height + 40));
+    wires.innerHTML = paths.join('');
+    plane.style.width = `${width + 40}px`;
+    plane.style.height = `${height + 40}px`;
+  }
+
+  // Panning: drag the background; the wheel zooms where the pointer is.
+  let panning: { x: number; y: number; pan: [number, number] } | undefined;
+  canvas.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || (event.target as HTMLElement).closest('.sheet-node, .sheet-tools, .sheet-builtin')) return;
+    panning = { x: event.clientX, y: event.clientY, pan: [...frame.pan] as [number, number] };
+    canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener('pointermove', event => {
+    if (!panning) return;
+    frame = { ...frame, pan: [panning.pan[0] + event.clientX - panning.x, panning.pan[1] + event.clientY - panning.y] };
+    apply();
+  });
+  const stopPan = () => { panning = undefined; };
+  canvas.addEventListener('pointerup', stopPan);
+  canvas.addEventListener('pointercancel', stopPan);
+  canvas.addEventListener('wheel', event => {
+    event.preventDefault();
+    const box = canvas.getBoundingClientRect();
+    zoomAt(event.deltaY < 0 ? 1.12 : 1 / 1.12, event.clientX - box.left, event.clientY - box.top);
+  }, { passive: false });
+  canvas.addEventListener('keydown', event => {
+    if ((event.target as HTMLElement).closest('input, select, textarea')) return;
+    if (event.key === 'f' || event.key === 'F') fit();
+    else if (event.key === '+' || event.key === '=') zoomAt(1.2);
+    else if (event.key === '-') zoomAt(1 / 1.2);
+    else if (event.key === '0') zoomAt(1 / frame.scale);
+    else return;
+    event.preventDefault();
+  });
+
+  /** A node: a click opens its chain; dragged more than 4 px, it moves (and keeps its place). */
+  function nodeBox(node: SheetGraph['nodes'][number]) {
+    const box = button('', { class: 'sheet-node', 'data-sheet-node': node.id, 'data-kind': node.kind, 'data-mixed-line': node.chain,
+      title: node.lines.join('\n') });
+    if (node.off) box.dataset.off = '';
+    box.append(el('small', { text: `${KIND_ICONS[node.kind] ?? ''} ${node.title}` }), ...node.lines.map(text => el('span', { text })));
+    const place = moved.get(key)?.get(node.id) ?? [node.x, node.y];
+    box.style.left = `${place[0]}px`;
+    box.style.top = `${place[1]}px`;
+    box.style.width = `${SHEET_NODE.width}px`;
+    let drag: { x: number; y: number; from: [number, number]; moved: boolean } | undefined;
+    box.addEventListener('pointerdown', event => {
+      if (event.button !== 0) return;
+      drag = { x: event.clientX, y: event.clientY, from: [box.offsetLeft, box.offsetTop], moved: false };
+      box.setPointerCapture(event.pointerId);
+    });
+    box.addEventListener('pointermove', event => {
+      if (!drag) return;
+      const dx = (event.clientX - drag.x) / frame.scale, dy = (event.clientY - drag.y) / frame.scale;
+      if (!drag.moved && Math.hypot(dx, dy) * frame.scale < 4) return;
+      drag.moved = true;
+      const at: [number, number] = [Math.round(drag.from[0] + dx), Math.round(drag.from[1] + dy)];
+      box.style.left = `${at[0]}px`;
+      box.style.top = `${at[1]}px`;
+      const sheet = moved.get(key) ?? new Map<string, [number, number]>();
+      sheet.set(node.id, at);
+      moved.set(key, sheet);
+      wire();
+    });
+    box.addEventListener('pointerup', () => { if (drag?.moved) box.dataset.dragged = ''; drag = undefined; });
+    box.addEventListener('click', event => {
+      // A drag is not a click.
+      if (box.dataset.dragged !== undefined) { delete box.dataset.dragged; event.stopImmediatePropagation(); event.preventDefault(); return; }
+      host.open(node.chain);
+    });
+    return box;
+  }
+
+  /** The chains stacked with the real heights of their nodes (the layout only guessed them). */
+  function stack() {
+    const own = moved.get(key);
+    let top = 0;
+    const byChain = new Map<string, SheetGraph['nodes'][number][]>();
+    for (const node of graph.nodes) byChain.set(node.chain, [...(byChain.get(node.chain) ?? []), node]);
+    for (const list of byChain.values()) {
+      let bottom = top;
+      for (const column of [0, 1, 2]) {
+        let y = top;
+        for (const node of list.filter(item => item.column === column)) {
+          const box = boxes.get(node.id)!;
+          if (!own?.has(node.id)) box.style.top = `${y}px`;
+          y += box.offsetHeight + SHEET_NODE.gapY;
+        }
+        bottom = Math.max(bottom, y);
+      }
+      top = bottom - SHEET_NODE.gapY + SHEET_NODE.chainGap;
+    }
+  }
+  /** Draws `next` (the sheet `id`); `below`: the built-in logic of its objects, under the chains. */
+  function draw(next: SheetGraph, id: string, below?: HTMLElement) {
+    const again = id === key;
+    graph = next;
+    key = id;
+    extra = below;
+    boxes.clear();
+    for (const child of [...plane.children]) if (child !== wires) child.remove();
+    for (const node of graph.nodes) {
+      const box = nodeBox(node);
+      plane.append(box);
+      boxes.set(node.id, box);
+    }
+    stack();
+    canvas.querySelector('.sheet-builtin')?.remove();
+    if (below) { below.classList.add('sheet-builtin'); canvas.append(below); }
+    empty.hidden = graph.nodes.length > 0;
+    empty.textContent = 'Aucune réaction ni lien « tant que » ici. « + Nouveau… » ou un objet glissé depuis Capacités en crée un.';
+    wire();
+    if (!again) {
+      const kept = frames.get(id);
+      if (kept) { frame = kept; apply(); } else fit(true);
+    } else apply();
+  }
+  return {
+    element: canvas,
+    draw,
+    /** The chain shown lit (its nodes marked, the others dimmed a little). */
+    light(chain: string | undefined) {
+      for (const box of boxes.values()) {
+        box.toggleAttribute('data-chosen', !!chain && box.dataset.mixedLine === chain);
+        box.toggleAttribute('data-dim', !!chain && box.dataset.mixedLine !== chain);
+      }
+    },
+  };
+}
