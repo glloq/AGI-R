@@ -161,7 +161,7 @@ test('ARC-01 · une borne neuve propose les seuls titres publiés par générati
     await expect(sheet).toHaveAttribute('data-grid-settings', current);
     await expect(sheet).toContainText('Remplacer le catalogue');
     await sheet.locator('[data-mini-apply]').click();
-    const published = { g0: ['lights', 'black-box'], g1: ['paddle'], g2: ['pipes', 'fault-finder'], g3: ['classifier'] };
+    const published = { g0: ['lights', 'black-box'], g1: ['paddle'], g2: ['pipes', 'fault-finder'], g3: ['classifier', 'microcode'] };
     await expect(sheet.locator('button[data-grid-game]')).toHaveCount(published[id].length);
     for (const title of published[id]) await expect(sheet.locator(`button[data-grid-game="${title}"]`)).toBeVisible();
     await expect(sheet).toHaveAttribute('data-grid-settings', game);

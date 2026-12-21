@@ -10,7 +10,7 @@ import { PROFILES, type Generation } from './mini-game-generations';
  * games of lots E-7a and E-7b; the others are small arcade games drawn on a canvas.
  */
 export const MINI_GAME_IDS = ['target', 'pairs', 'lights', 'wheels', 'sliding', 'maze', 'sequence', 'pipes', 'crates', 'shooter', 'crossing', 'rhythm', 'detector', 'dodge', 'tunnel', 'paddle', 'snake', 'bricks'] as const;
-export const ALL_MINI_GAME_IDS = [...MINI_GAME_IDS, 'classifier', 'black-box', 'fault-finder'] as const;
+export const ALL_MINI_GAME_IDS = [...MINI_GAME_IDS, 'classifier', 'black-box', 'fault-finder', 'microcode'] as const;
 export type MiniGameId = typeof ALL_MINI_GAME_IDS[number];
 
 export interface MiniGameInfo {
@@ -34,6 +34,7 @@ export interface MiniGameInfo {
  */
 export const CABINET_COLORS: Readonly<Record<MiniGameId, string>> = {
   'black-box': '#8dffc0', 'fault-finder': '#ffbf63',
+  'microcode': '#65ffda',
   classifier: '#62f6cf', target: '#e5604f', pairs: '#b46cf0', lights: '#f2c230', wheels: '#3fb8a8', sliding: '#5a8de8', maze: '#4fc36a',
   sequence: '#e8508e', pipes: '#2fa4d8', crates: '#c08a3e', shooter: '#ff6a2a', crossing: '#8ad13c', rhythm: '#d14fd8',
   detector: '#3f7fd8', dodge: '#ff9a1f', tunnel: '#22c4c4', paddle: '#f08a24', snake: '#3ccf5a', bricks: '#e8483c',
@@ -43,6 +44,7 @@ export const CABINET_COLORS: Readonly<Record<MiniGameId, string>> = {
 export const MINI_GAMES: Readonly<Record<MiniGameId, MiniGameInfo>> = {
   'black-box': { generation: 'g0', ready: true, label: 'Black Box', kind: 'arcade', group: 'Logique', prompt: 'Identifier la règle cachée' },
   'fault-finder': { generation: 'g2', ready: true, label: 'Fault Finder', kind: 'arcade', group: 'Logique', prompt: 'Localiser le module défaillant' },
+  'microcode': { generation: 'g3', ready: true, label: 'Microcode', kind: 'arcade', group: 'Logique', prompt: 'Programmer le robot' },
   classifier: { generation: 'g3', ready: true, label: 'Classifier', kind: 'arcade', group: 'Logique', prompt: 'Qualifier le tri neuronal' },
   target: { generation: 'g1', label: 'Cibles', kind: 'arcade', group: 'Réflexes', prompt: 'Calibrer le viseur', lives: 'Cibles manquées permises', goal: 'Cibles à toucher' },
   pairs: { generation: 'g1', label: 'Paires', kind: 'arcade', group: 'Mémoire', prompt: 'Apparier les modules' },
