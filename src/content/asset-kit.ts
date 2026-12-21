@@ -146,7 +146,7 @@ export const kitColors: Readonly<Record<string, string>> = {
   'barn-door': '#8a5a3a', 'door-rail': '#3a4148', 'door-opener': '#2f6fd0',
   portcullis: '#3d4247', 'elevator-leaf': '#a9b3b9', 'barrier-arm': '#c0392b', 'barrier-post': '#e0b030', drawbridge: '#8a5a3a',
   'tilt-hatch': '#7d8790', fuse: '#e9e1cf', 'fuse-box': '#8d979e', handwheel: '#c0392b',
-  'security-camera': '#e8eef0', 'camera-bracket': '#8d979e', 'pa-horn': '#d9dde0', 'wall-speaker': '#2c343a', 'ceiling-speaker': '#e8eef0',
+  'security-camera': '#e8eef0', 'camera-bracket': '#8d979e', 'ball-camera': '#e8eef0', 'ptz-dome': '#e8eef0', 'pa-horn': '#d9dde0', 'wall-speaker': '#2c343a', 'ceiling-speaker': '#e8eef0',
   'round-column': '#c9c4b8', 'plinth-column': '#d8d2c4', 'octagonal-column': '#b9b4aa', 'capsule-crate': '#d8d2bf',
   'pendant-cone': '#2f4f5f', 'pendant-globe': '#e8eef0', 'led-panel': '#e3e6e2', 'twin-tube': '#e3e6e2', 'cage-lamp': '#3a4148',
   'neon-tube': '#e3e6e2', downlight: '#d9dde0', 'pendant-dish': '#2f5a4a', 'pendant-batten': '#3a4148',
@@ -709,6 +709,9 @@ export const kitAssetRules = {
   // Lot 25 : caméra de surveillance (docs/38, docs/engine/29) ; l’imprimante du kit sort la feuille.
   'security-camera': { mechanisms: ['security-camera', 'facing-sensor'], decor: true },
   'camera-bracket': DECOR,
+  // CAMERAS-2 : caméra boule (murale) et dôme tournant (plafond).
+  'ball-camera': { mechanisms: ['security-camera', 'facing-sensor'], decor: true },
+  'ptz-dome': { mechanisms: ['security-camera', 'facing-sensor'], decor: true },
   // Lot 26 : haut-parleurs d’annonce (docs/38, docs/engine/30) ; l’interphone du lot 11 parle aussi.
   'pa-horn': { mechanisms: ['speaker', 'lamp'], decor: true },
   'wall-speaker': { mechanisms: ['speaker', 'lamp'], decor: true },
@@ -936,7 +939,7 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   'swing-door': 'paint', 'porthole-door': 'paint', 'low-gate': 'paint', 'barn-door': 'matte', 'door-rail': 'metal', 'door-opener': 'gloss',
   portcullis: 'metal', 'elevator-leaf': 'metal', 'barrier-arm': 'gloss', 'barrier-post': 'paint', drawbridge: 'matte',
   'tilt-hatch': 'paint', fuse: 'gloss', 'fuse-box': 'paint', handwheel: 'paint',
-  'security-camera': 'gloss', 'camera-bracket': 'paint', 'pa-horn': 'paint', 'wall-speaker': 'matte', 'ceiling-speaker': 'paint',
+  'security-camera': 'gloss', 'camera-bracket': 'paint', 'ball-camera': 'gloss', 'ptz-dome': 'gloss', 'pa-horn': 'paint', 'wall-speaker': 'matte', 'ceiling-speaker': 'paint',
   'round-column': 'matte', 'plinth-column': 'matte', 'octagonal-column': 'matte', 'capsule-crate': 'paint',
   'pendant-cone': 'paint', 'pendant-globe': 'gloss', 'led-panel': 'matte', 'twin-tube': 'matte', 'cage-lamp': 'paint',
   'neon-tube': 'matte', downlight: 'matte', 'pendant-dish': 'gloss', 'pendant-batten': 'paint',

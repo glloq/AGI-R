@@ -75,3 +75,20 @@
 .level-dialog.level-docked, .level-dialog.level-docked.level-peek { position: static; width: 100%; height: calc(100vh - 128px - var(--lab-bar, 0px)); max-width: none; margin: 0; border-radius: 6px; }
 .level-dialog.level-docked .level-tabs { flex-wrap: wrap; }
 [data-panel="right"][data-level-docked] > :not(.level-dialog) { display: none; }
+/* Docked in the inspector's width (greg 2026-12-21: « adapter pour utiliser dans le volet inspecteur
+   proprement »): a short title, the parts as small chips on a few lines, one column, the footer
+   reduced to what the bar above the view does not already offer (Tester, Exporter are there). */
+.level-dialog.level-docked .level-head { padding: 8px 12px 2px; }
+.level-dialog.level-docked .level-head h2 { font-size: 1rem; }
+.level-dialog.level-docked .level-tabs { gap: 4px; padding: 4px 12px 8px; overflow: visible; }
+.level-dialog.level-docked .level-tabs [role="tab"] { padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px; font-size: .76rem; }
+.level-dialog.level-docked .level-tabs [role="tab"][aria-selected="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.level-dialog.level-docked .level-tabs .level-tab-control { margin-left: 0; }
+.level-dialog.level-docked .level-tabs .level-tab-control::before { display: none; }
+.level-dialog.level-docked .level-panel { padding: 4px 12px 12px; }
+.level-dialog.level-docked .level-columns { grid-template-columns: minmax(0, 1fr); }
+.level-dialog.level-docked .level-panel :is(input:not([type="checkbox"]):not([type="radio"]):not([type="color"]), select, textarea) { max-width: 100%; min-width: 0; }
+.level-dialog.level-docked .level-panel table { display: block; max-width: 100%; overflow-x: auto; }
+.level-dialog.level-docked .level-foot { padding: 8px 12px; gap: 6px 10px; }
+.level-dialog.level-docked .level-foot-actions { flex-wrap: wrap; }
+.level-dialog.level-docked [data-level-test], .level-dialog.level-docked [data-level-export] { display: none; }

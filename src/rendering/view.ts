@@ -33,7 +33,7 @@ import { AnimationBinder } from './animation/binder';
 import { BeltVisual } from './animation/belt';
 import { coneBox, ViewCone } from './animation/view-cone';
 import { CameraMount, cameraMountMaterial } from './animation/camera-mount';
-import { coneColour, hasBracket } from '../content/camera-aim';
+import { cameraHeadPitches, cameraWallArm, coneColour, hasBracket } from '../content/camera-aim';
 import { frontYaw } from '../runtime/surveillance';
 import { animatedEntities } from '../content/animation/validate';
 import type { AnimationEngine, CameraPose } from '../runtime/animation/engine';
@@ -1024,16 +1024,18 @@ export class View {
       if (this.editable && !item.place && mechanism?.type === 'security-camera') {
         // Lot CM-1: in the editor the head looks where it is aimed (the middle of its sweep, its pitch).
         const yaw = frontYaw(entity) + mechanism.yaw;
-        if (object.rotation.order !== 'YXZ' || object.rotation.y !== yaw || object.rotation.x !== mechanism.pitch) {
-          object.rotation.set(mechanism.pitch, yaw, 0, 'YXZ');
+        const pitch = cameraHeadPitches(entity.model) ? mechanism.pitch : 0;
+        if (object.rotation.order !== 'YXZ' || object.rotation.y !== yaw || object.rotation.x !== pitch) {
+          object.rotation.set(pitch, yaw, 0, 'YXZ');
           this.changes++;
         }
       }
       if (!this.editable && !item.place && mechanism?.type === 'security-camera') {
         // The head turns about its centre: yaw of the sweep, then pitch down (docs/engine/29).
         const pose = world.cameraPose(entity.id);
-        if (pose && (object.rotation.order !== 'YXZ' || object.rotation.y !== pose.yaw || object.rotation.x !== pose.pitch)) {
-          object.rotation.set(pose.pitch, pose.yaw, 0, 'YXZ');
+        const pitch = pose && cameraHeadPitches(entity.model) ? pose.pitch : 0;
+        if (pose && (object.rotation.order !== 'YXZ' || object.rotation.y !== pose.yaw || object.rotation.x !== pitch)) {
+          object.rotation.set(pitch, pose.yaw, 0, 'YXZ');
           this.changes++;
         }
       }
@@ -1989,7 +1991,7 @@ export class View {
       this.scene.add(cone.mesh);
     }
     let mount: CameraMount | undefined;
-    if (entity.mechanism?.type === 'security-camera' && !glb && !hasBracket(entity, this.lineEntities.values())) {
+    if (entity.mechanism?.type === 'security-camera' && !glb && cameraWallArm(entity.model) && !hasBracket(entity, this.lineEntities.values())) {
       mount = new CameraMount(entity.size, this.mountMaterial ??= cameraMountMaterial());
       mount.update(object.position, frontYaw(entity), true);
       this.scene.add(mount.mesh);

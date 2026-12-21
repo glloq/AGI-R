@@ -28,7 +28,8 @@ const room = (id: string, label: string, [x, z, width, depth]: Rect, theme: Room
 const ROOMS = [
   // The hall's whole ceiling as a LED panel (MS-3): no lamp, no live light more.
   room('accueil', 'Accueil', [0, 0, 9, 7], 'office', 'warm', { fixtures: { kind: 'glow' }, ziaNetwork: 2 }),
-  room('rouge', 'Salle rouge', [9, 0, 4, 3.5], 'technical', 'emergency', { ziaNetwork: 1 }),
+  // Its own light at 130 % (LUMIERE-PIECE): tree › Salle rouge › « Lumière de la pièce ».
+  room('rouge', 'Salle rouge', [9, 0, 4, 3.5], 'technical', 'emergency', { ziaNetwork: 1, lightLevel: 1.3 }),
   room('sombre', 'Pièce sombre', [9, 3.5, 4, 3.5], 'storage', 'dark', { ziaNetwork: 0 }),
   // Jointed plastic mats rising up the walls (MS-1, MS-5), enamel shades hanging 90 cm (MS-3).
   room('zia', 'Étage de ZIA', [0, 0, 9, 7], 'lab', 'cold', {

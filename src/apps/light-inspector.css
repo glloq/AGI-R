@@ -1,0 +1,24 @@
+/* Lot LUMIERE-PIECE: the level's light and each room's, in the inspector (light-inspector.ts). */
+.light-inspector { display: grid; gap: 6px; min-width: 0; }
+.light-inspector h2 { margin: 2px 0 0; font-size: 1.05rem; }
+.light-inspector h3 { margin: 8px 0 0; font-size: .85rem; color: #9fc3cf; text-transform: none; }
+.light-inspector .hint { margin: 0; }
+.light-inspector .light-part { display: grid; gap: 4px; }
+.light-inspector .light-part h4 { margin: 6px 0 0; font-size: .8rem; }
+.light-inspector label { min-width: 0; }
+.light-inspector input[type='range'] { width: 100%; min-width: 0; }
+.light-inspector-more { border: 1px solid var(--line, #27414c); border-radius: 6px; padding: 4px 8px; }
+.light-inspector-more > summary { cursor: pointer; font-size: .85rem; }
+.light-inspector-view select { max-width: 100%; }
+.room-ambience { display: grid; gap: 6px; }
+.room-ambience-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.room-ambience-chips button { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: .76rem; }
+.room-ambience-chips [aria-pressed='true'] { border-color: #d7a464; box-shadow: inset 0 0 0 1px #d7a464; }
+.room-ambience-dot { display: inline-block; flex: none; width: .8em; height: .8em; border-radius: 50%; border: 1px solid rgb(255 255 255 / .35); }
+.room-ambience-strength { display: grid; grid-template-columns: 4em 1fr 3.4em; align-items: center; gap: 6px; }
+.room-ambience-strength output { text-align: right; font-size: .8rem; font-variant-numeric: tabular-nums; color: #9fb0ba; }
+.light-inspector-rooms { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.light-inspector-rooms button { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px; width: 100%; padding: 4px 8px; text-align: left; font-size: .82rem; }
+.light-inspector-rooms span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.light-inspector-rooms em { font-style: normal; font-size: .74rem; color: #9fb0ba; }
+.light-inspector .room-ambience-reset, .room-ambience .room-ambience-reset { justify-self: start; width: auto; padding: 3px 10px; font-size: .78rem; }

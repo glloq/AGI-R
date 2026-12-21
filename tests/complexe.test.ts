@@ -40,7 +40,8 @@ describe('Complexe, carte légère (CX-1)', () => {
     // TAPIS-1 : deux convoyeurs d’Industrie au milieu du hall (petit et standard).
     // POUSSE-1 : trois cônes poussables dans le hall. RIG-11 : deux boîtes à saisir près du poste
     // de déballage (une main, deux mains).
-    expect(room.entities.length).toBeLessThanOrEqual(191);
+    // CAMERAS-2 : la caméra boule et le dôme tournant de l’accueil.
+    expect(room.entities.length).toBeLessThanOrEqual(193);
     // Several objects of one model (atelier Meshs: « Cet objet seul » or « Tous »).
     expect(room.entities.filter(entity => entity.model === room.entities.find(item => item.id === 'accueil-chaise-1')!.model)).toHaveLength(4);
     // Cables, pipes, floor lines and painted traces; the yellow floor pipe is solid.
