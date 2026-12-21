@@ -7,8 +7,9 @@ test('Orchestrer · feuille d’une pièce en nœuds, onglets, zoom, nœud dépl
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('./?page=studio&scene=complexe&edit=1&atelier=automatiser');
   await expect(page.locator('[data-logic-graph] [data-graph-node]').first()).toBeVisible({ timeout: 20_000 });
-  // Aucun onglet tant qu'aucune feuille n'est ouverte.
-  await expect(page.locator('[data-sheet-tabs]')).toBeHidden();
+  // Deux onglets fixes (Vue d'ensemble, Tout le niveau) tant qu'aucune feuille n'est ouverte (ORCH-G6).
+  await expect(page.locator('[data-sheet-tabs] [data-sheet-tab]')).toHaveCount(2);
+  await expect(page.locator('[data-sheet-tab=""]')).toHaveAttribute('aria-selected', 'true');
   await page.locator('[data-summary-piece="accueil"]').click();
   const sheet = page.locator('[data-sheet-canvas]');
   await expect(sheet).toBeVisible();
@@ -44,7 +45,7 @@ test('Orchestrer · feuille d’une pièce en nœuds, onglets, zoom, nœud dépl
   await expect.poll(async () => Math.round((await node.boundingBox())!.x)).toBe(Math.round(start.x));
   // Une seconde feuille : un onglet de plus ; fermer un onglet rend le graphe des liens.
   await page.locator('[data-summary-topic="ZIA"]').click();
-  await expect(page.locator('[data-sheet-tab]')).toHaveCount(3);
+  await expect(page.locator('[data-sheet-tab]')).toHaveCount(4);
   await page.locator('[data-sheet-tab-close="topic:ZIA"]').click();
   await page.locator('[data-sheet-tab-close="piece:accueil"]').click();
   await expect(sheet).toBeHidden();

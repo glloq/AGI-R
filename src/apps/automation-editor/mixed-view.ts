@@ -18,6 +18,11 @@ import { reactionModels } from '../../content/reaction-models';
 import type { Step, Trigger } from '../../content/reactions';
 import { sheetGraph } from '../../content/logic-sheet';
 import { mountSheetCanvas } from './logic-sheet-view';
+import { mountOverview } from './logic-overview-view';
+import { logicOverview } from '../../content/logic-overview';
+
+/** ORCH-G6: the tab of the overview of the rooms. */
+const OVERVIEW = 'overview';
 
 /** ORCH-G5: the palette of a sheet: what it makes, its name, what it does. */
 const SHEET_PALETTE: readonly (readonly [string, string, string])[] = [
@@ -28,14 +33,14 @@ const SHEET_PALETTE: readonly (readonly [string, string, string])[] = [
   ['alarm', '✱ Clignoteur', 'Une alarme qui clignote'],
 ];
 
-export type LogicTarget = { kind: 'level' } | { kind: 'piece'; id: string } | { kind: 'topic'; name: string } | { kind: 'sheet'; id: string } | { kind: 'object' };
+export type LogicTarget = { kind: 'overview' } | { kind: 'level' } | { kind: 'piece'; id: string } | { kind: 'topic'; name: string } | { kind: 'sheet'; id: string } | { kind: 'object' };
 export interface LogicSummary {
   readonly total: number;
   readonly pieces: readonly { id: string; label: string; count: number; builtin: number }[];
   readonly topics: readonly { name: string; count: number }[];
   readonly sheets: readonly { id: string; label: string; count: number }[];
   readonly object?: { id: string; label: string; piece?: string | undefined; count: number; shown: boolean } | undefined;
-  readonly shown: { piece: string; topic?: string | undefined; sheet: string };
+  readonly shown: { piece: string; topic?: string | undefined; sheet: string; overview?: boolean | undefined };
 }
 
 /**
@@ -180,6 +185,12 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
   root.append(filters, context, litBar, groupBar, result);
   const sheets = mountSheets(root, commit, draw);
   root.prepend(tabsBar);
+  /** ORCH-G6 (docs/131): the plan of the rooms with their logic, a tab always there. */
+  const overview = mountOverview(root, {
+    piece: id => show({ kind: 'piece', id }),
+    topic: name => show({ kind: 'topic', name }),
+    sheet: id => show({ kind: 'sheet', id }),
+  });
   sheets.bar.append(search);
   let names: ReadonlyMap<string, string>;
   /** Bands of the graph folded by the author (ORCH-3), kept while the atelier is open. */
@@ -225,10 +236,10 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     return 'Énigme · ' + id;
   }
   function drawTabs() {
-    const tabs = ['', ...openTabs].map(tab => {
-      const item = button(tab ? tabName(tab) : '◫ Tout le niveau', { role: 'tab', 'data-sheet-tab': tab, 'aria-selected': String(tab === activeTab),
-        title: tab ? 'La feuille en nœuds : Quand → Seulement si → Faire' : 'Tous les liens du niveau, par pièce' }, () => { activeTab = tab; draw(); });
-      if (!tab) return item;
+    const tabs = [OVERVIEW, '', ...openTabs].map(tab => {
+      const item = button(tab === OVERVIEW ? '▦ Vue d’ensemble' : tab ? tabName(tab) : '◫ Tout le niveau', { role: 'tab', 'data-sheet-tab': tab, 'aria-selected': String(tab === activeTab),
+        title: tab === OVERVIEW ? 'Les pièces du plan, ce qui s’y déclenche et ce qui passe de l’une à l’autre' : tab ? 'La feuille en nœuds : Quand → Seulement si → Faire' : 'Tous les liens du niveau, par pièce' }, () => { activeTab = tab; draw(); });
+      if (!tab || tab === OVERVIEW) return item;
       const close = button('×', { class: 'sheet-tab-close', 'data-sheet-tab-close': tab, 'aria-label': 'Fermer la feuille', title: 'Fermer la feuille' }, () => {
         openTabs.splice(openTabs.indexOf(tab), 1);
         if (activeTab === tab) activeTab = '';
@@ -237,7 +248,6 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
       return el('span', { class: 'sheet-tab' }, item, close);
     });
     tabsBar.replaceChildren(...tabs);
-    tabsBar.hidden = !openTabs.length;
   }
   /** The chains of a sheet (`piece:`, `topic:`, `sheet:`), from the level's lines. */
   function tabLines(tab: string) {
@@ -258,16 +268,23 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     canvas.draw(sheetGraph(room ?? { entities: [], links: [] }, chains, current!.sections.flatMap(section => section.lines)), activeTab, below);
     canvas.light(lit?.startsWith('reaction:') || lit?.startsWith('rule:') ? lit : undefined);
   }
+  function drawOverview() {
+    const lines = current!.sections.flatMap(section => section.lines);
+    const now = summary();
+    overview.draw(logicOverview(room?.floorPlan, lines, scope.places), { topics: now?.topics ?? [], sheets: now?.sheets ?? [] });
+  }
   function draw() {
     if (!current) return;
-    if (activeTab && !openTabs.includes(activeTab)) activeTab = '';
+    if (activeTab && activeTab !== OVERVIEW && !openTabs.includes(activeTab)) activeTab = '';
     drawTabs();
     root.toggleAttribute('data-sheet-on', !!activeTab);
-    canvas.element.hidden = !activeTab;
+    canvas.element.hidden = !activeTab || activeTab === OVERVIEW;
+    overview.shown = activeTab === OVERVIEW;
     for (const part of [filters, result, sheets.bar]) part.hidden = !!activeTab;
     if (activeTab) {
       context.hidden = litBar.hidden = groupBar.hidden = true;
-      drawSheet();
+      if (activeTab === OVERVIEW) drawOverview();
+      else drawSheet();
       for (const listener of listeners) listener();
       return;
     }
@@ -556,7 +573,7 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
       topics: [...topics].map(([name, count]) => ({ name, count })),
       sheets: sheets.sheets(),
       object: entity && roles ? { id: entity.id, label: entity.label, piece: pieceOf, count: new Set([...roles.commanded, ...roles.starts, ...roles.read]).size, shown: !quiet } : undefined,
-      shown: { piece: activeTab.startsWith('piece:') ? activeTab.slice(6) : '', topic: activeTab.startsWith('topic:') ? activeTab.slice(6) : undefined, sheet: activeTab.startsWith('sheet:') ? activeTab.slice(6) : '' },
+      shown: { overview: activeTab === OVERVIEW, piece: activeTab.startsWith('piece:') ? activeTab.slice(6) : '', topic: activeTab.startsWith('topic:') ? activeTab.slice(6) : undefined, sheet: activeTab.startsWith('sheet:') ? activeTab.slice(6) : '' },
     };
   }
   /** ORCH-G1: the summary shows one part of the level (one filter at a time), or the object chosen. */
@@ -565,8 +582,8 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     if (target.kind === 'object') { quiet = false; activeTab = ''; draw(); return; }
     if (selected) quiet = true;
     // ORCH-G3: a piece, a puzzle or a sheet opens as a tab of nodes; « Tout le niveau » is the map.
-    const tab = target.kind === 'piece' ? 'piece:' + target.id : target.kind === 'topic' ? 'topic:' + target.name : target.kind === 'sheet' ? 'sheet:' + target.id : '';
-    if (tab && !openTabs.includes(tab)) openTabs.push(tab);
+    const tab = target.kind === 'piece' ? 'piece:' + target.id : target.kind === 'topic' ? 'topic:' + target.name : target.kind === 'sheet' ? 'sheet:' + target.id : target.kind === 'overview' ? OVERVIEW : '';
+    if (tab && tab !== OVERVIEW && !openTabs.includes(tab)) openTabs.push(tab);
     activeTab = tab;
     draw();
     root.scrollTop = 0;

@@ -927,3 +927,18 @@
 /* ORCH-G4: doors of a node to the other end of a message, in another sheet. */
 .sheet-door { display: block; margin: 3px 6px 0; padding: 1px 6px !important; border-radius: 9px; background: #2a2140; color: #d3b3f0; font-size: .72rem; cursor: pointer; }
 .sheet-door:hover, .sheet-door:focus-visible { background: #3a2c58; outline: none; }
+
+/* ORCH-G6 (docs/131): « Vue d'ensemble », the plan of the rooms with their logic. */
+.logic-overview { padding: 12px 16px; overflow: auto; }
+.logic-overview[hidden] { display: none; }
+.overview-plan { position: relative; margin-bottom: 14px; }
+.overview-arrows { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+.overview-arrows path { fill: none; stroke: #d3b3f0; stroke-width: 2; stroke-dasharray: 6 4; pointer-events: stroke; }
+.overview-storey { position: absolute; top: 0; color: #8fa3b8; font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; }
+.overview-room { position: absolute; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; overflow: hidden; padding: 4px 6px; border: 1px solid #4f6a86; border-radius: 4px; background: #16222fcc; color: #cfe0ef; font-size: .72rem; text-align: left; }
+.overview-room strong { font-size: .8rem; }
+.overview-room[data-empty] { opacity: .55; border-style: dashed; }
+.overview-room:hover, .overview-room:focus-visible { border-color: #e8913a; background: #1d2d3dcc; }
+.overview-cards h4 { margin: 10px 0 4px; color: #8fa3b8; font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; }
+.overview-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.overview-note, .overview-empty { color: #8fa3b8; font-size: .8rem; }
