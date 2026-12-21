@@ -57,7 +57,7 @@ export const catalogFamilies: readonly CatalogFamily[] = [
       { id: 'claviers', label: 'Claviers, terminaux et consoles', items: [group('terminal', 'kit:digicode'), group('keypad', 'kit:keypad'), 'ai-console'] },
       { id: 'sol', label: 'Plaques, zones et blocs', items: [group('plate', 'kit:foot-pedal'), 'weight-plate', 'zone', 'pit', 'checkpoint', 'push-block', 'lift', 'conveyor', 'floor-belt'] },
       { id: 'capsule', label: 'Départ et recharge de R-01', items: ['capsule', 'capsule-station', 'kit:capsule-crate'] },
-      { id: 'capteurs', label: 'Caméras et capteurs', items: ['security-camera', 'kit:camera-bracket', 'facing-sensor', 'kit:badge-reader'] },
+      { id: 'capteurs', label: 'Caméras et capteurs', items: [group('security-camera', 'kit:ball-camera', 'kit:ptz-dome'), 'kit:camera-bracket', 'facing-sensor', 'kit:badge-reader'] },
       { id: 'annonces', label: 'Haut-parleurs', items: [group('speaker', 'kit:pa-horn', 'kit:ceiling-speaker', 'kit:intercom')] },
       { id: 'objets', label: 'Objets à prendre et socles', items: ['module', 'kit:module-dock', 'portable', group('floppy', 'photo-floppy'), ...kit('fuse', 'fuse-box', 'screw-socket', 'access-card', 'card-reader')] },
     ],
@@ -279,6 +279,10 @@ export const functionalKit: Readonly<Partial<Record<KitAssetId, Default>>> = {
   'pull-handle': fixed({ type: 'timed-button', seconds: 3 }), thumbwheel: fixed({ type: 'crank', axis: 'x', stops: 10 }),
   handwheel: fixed({ type: 'crank', axis: 'z', stops: 4 }), 'padlock-dial': fixed({ type: 'crank', axis: 'x', stops: 10 }),
   digicode: fixed({ type: 'terminal', prompt: 'Code ?', answers: ['1234'] }), keypad: fixed({ type: 'keypad', digits: 3 }),
+  // CAMERAS-2: the other camera styles see R-01 like the orientable one (pieces 'security-camera');
+  // the dome under the ceiling looks further down.
+  'ball-camera': fixed({ type: 'security-camera', range: 4, halfAngle: 0.35, yaw: 0, pitch: 0.5, sweep: 0.8, period: 8, track: true, cone: false }),
+  'ptz-dome': fixed({ type: 'security-camera', range: 5, halfAngle: 0.4, yaw: 0, pitch: 0.7, sweep: 1.4, period: 12, track: true, cone: false }),
   intercom: announcement, 'pa-horn': announcement, 'wall-speaker': announcement, 'ceiling-speaker': announcement,
   'uv-lamp': fixed({ type: 'light', kind: 'point', style: 'wall', intensity: 2, range: 1.6, angle: 0.6, yaw: 0, pitch: -Math.PI / 2, on: false, shadows: false }),
   // Lot LAMPES-1 (greg 2026-12-18): every lamp of the kit lights as soon as it is posed (tool « Lampes »).

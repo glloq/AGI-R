@@ -874,6 +874,12 @@ export const floorPlanSchema = z.strictObject({
      */
     light: z.optional(z.enum(['cold', 'warm', 'emergency', 'green', 'dim', 'dark'])),
     /**
+     * Strength of the room's light (lot LUMIERE-PIECE, optional field: no new version): its
+     * ambience and its generated lamps times this, from 0.2 (very dim) to 2 (twice as bright).
+     * Absent: 1, the level's light (or its light mode's) as it is.
+     */
+    lightLevel: z.optional(num(0.2, 2)),
+    /**
      * Skirting boards along the foot of the room's walls (v77, PL-17), in one of
      * `SKIRTING_STYLES`: painted (white, 8 cm), wood (12 cm) or, since MS-1, the floor's
      * own mat rising up the wall under a thin profile (`cove`). Absent: none.

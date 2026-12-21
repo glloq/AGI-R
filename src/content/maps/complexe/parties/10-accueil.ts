@@ -1,4 +1,4 @@
-// Complexe, the hall (ground floor): the capsule, the two manual doors, the furniture, the posters, the jingle and the camera.
+// Complexe, the hall (ground floor): the capsule, the two manual doors, the furniture, the posters, the jingle and the three cameras (orientable, ball, dome).
 import { board, piece, say } from '../../../demos/demo-kit';
 import { HEIGHT, MANUAL_DOORS, WALL, on, type ComplexePart } from '../commun';
 import type { Entity } from '../../../room';
@@ -41,6 +41,16 @@ export default {
     put('security-camera', 'accueil-camera', 'Caméra de l’accueil', [3.8, 6.775], {
       position: [3.8, 2.3, 6.775], yaw: 2,
       mechanism: { type: 'security-camera', range: 6, halfAngle: 0.35, yaw: -0.3, pitch: 0.55, sweep: 0.7, period: 10, track: true, cone: false, tilt: 0.35, coneColor: 'amber' },
+    });
+    // The two other camera styles (CAMERAS-2): a ball camera high on the north wall, looking south
+    // over the table, and a dome turning under the ceiling above the way to the doors.
+    put('kit:ball-camera', 'accueil-camera-boule', 'Caméra boule de l’accueil', [2.6, 0.155], {
+      position: [2.6, 2.3, 0.155],
+      mechanism: { type: 'security-camera', range: 5, halfAngle: 0.35, yaw: 0.3, pitch: 0.6, sweep: 0.6, period: 9, track: true, cone: false, tilt: 0.35, coneColor: 'green' },
+    });
+    put('kit:ptz-dome', 'accueil-camera-dome', 'Dôme tournant de l’accueil', [6.6, 3.2], {
+      position: [6.6, HEIGHT - 0.08, 3.2],
+      mechanism: { type: 'security-camera', range: 5, halfAngle: 0.4, yaw: 0, pitch: 0.7, sweep: 1.4, period: 12, track: true, cone: false, coneColor: 'blue' },
     });
     // Plates over the two doors (AF-2), seen from the hall.
     for (const [id, text, z] of [['rouge', 'SALLE ROUGE', 1.75], ['sombre', 'PIÈCE SOMBRE', 5.25]] as const) {

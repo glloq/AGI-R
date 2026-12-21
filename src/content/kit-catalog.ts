@@ -563,6 +563,9 @@ const kitAssetLabels = {
   // Lot 25 : caméra de surveillance (docs/38, docs/engine/29) ; l’imprimante du kit sort la feuille.
   'security-camera': { label: 'Caméra de surveillance orientable', size: [0.14, 0.12, 0.3], category: 'mécanisme' },
   'camera-bracket': { label: 'Support mural de caméra', size: [0.1, 0.2, 0.26], category: 'mécanisme' },
+  // CAMERAS-2 (greg 2026-12-21) : deux autres styles de caméra qui voient R-01.
+  'ball-camera': { label: 'Caméra boule murale', size: [0.16, 0.16, 0.16], category: 'mécanisme' },
+  'ptz-dome': { label: 'Caméra dôme tournante (plafond)', size: [0.24, 0.16, 0.24], category: 'mécanisme' },
   // Lot 26 : haut-parleurs d’annonce (docs/38, docs/engine/30) ; l’interphone du lot 11 parle aussi.
   'pa-horn': { label: 'Pavillon de sonorisation', size: [0.24, 0.26, 0.34], category: 'mécanisme' },
   'wall-speaker': { label: 'Enceinte murale', size: [0.2, 0.3, 0.14], category: 'mécanisme' },

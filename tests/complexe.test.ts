@@ -41,7 +41,8 @@ describe('Complexe, carte légère (CX-1)', () => {
     // POUSSE-1 : trois cônes poussables dans le hall. RIG-11 : deux boîtes à saisir près du poste
     // de déballage (une main, deux mains). ACT-1/ACT-2 : le mur des actionneurs de l’accueil (levier,
     // manivelle, sélecteur, lecteur et sa carte) : 5 de plus ; ACT-4 : une pédale au sol.
-    expect(room.entities.length).toBeLessThanOrEqual(197);
+    // CAMERAS-2 : la caméra boule et le dôme tournant de l’accueil.
+    expect(room.entities.length).toBeLessThanOrEqual(199);
     // Several objects of one model (atelier Meshs: « Cet objet seul » or « Tous »).
     expect(room.entities.filter(entity => entity.model === room.entities.find(item => item.id === 'accueil-chaise-1')!.model)).toHaveLength(4);
     // Cables, pipes, floor lines and painted traces; the yellow floor pipe is solid.
