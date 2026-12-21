@@ -22,7 +22,7 @@ import { copyEntities, freelyTurnable, tiltEntity, turnEntity } from '../content
 import { worldBox } from '../content/collision-bodies';
 import { attach, carryChildren, descendants, detach, inferParents } from '../content/hierarchy';
 import { describeError } from '../content/validation-messages';
-import { arrowAt, GIZMO_SCALE, hitHorizontal, pickEntity, rayAxis, rayBox, RING_RADIUS, ringAt, scaleBoxes, scaleFactor, snap, type Axis } from '../runtime/editor-pick';
+import { arrowAt, GIZMO_SCALE, hitHorizontal, pickHit, rayAxis, rayBox, RING_RADIUS, ringAt, scaleBoxes, scaleFactor, snap, type Axis } from '../runtime/editor-pick';
 import { defaultOrbit } from '../runtime/orbit-camera';
 import { slideOn, slidesOnSurfaces, surfaceHit } from '../runtime/placement';
 import type { Face } from '../content/surface-materials';
@@ -1354,7 +1354,13 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // Hidden and locked entities are not pickable: what is behind them can be reached.
     const cut = session.edit.cutaway;
     // Picked where the view shows it (an animated pose), dragged from where the room puts it.
-    const picked = pickEntity({ entities: draft!.entities.filter(item => !hidden.has(item.id) && !previewMask?.has(item.id) && !locked.has(item.id) && !cut.has(item.id)).map(shown) }, origin as Vec3, direction as Vec3);
+    const pickable = draft!.entities.filter(item => !hidden.has(item.id) && !previewMask?.has(item.id) && !locked.has(item.id) && !cut.has(item.id)).map(shown);
+    const boxHit = pickHit({ entities: pickable }, origin as Vec3, direction as Vec3);
+    // A shown halo (« Halos » of the view bar) chooses its lamp when it is nearer than the box behind it.
+    const glow = session.edit.glowAt(origin, direction);
+    const glowEntity = glow && pickable.find(item => item.id === glow.id);
+    const boxDistance = boxHit && Math.hypot(...boxHit.point.map((value, axis) => value - origin[axis]!));
+    const picked = glowEntity && (boxDistance === undefined || glow.distance < boxDistance) ? glowEntity : boxHit?.entity;
     const hit = picked && entity(picked.id);
     if (!hit || !picked) return;
     if (event.shiftKey) {

@@ -63,7 +63,7 @@ import { TransformGizmo } from './transform-gizmo';
 import { checkpointMarker, PIT_SIGN, pitMarker } from './floor-markers';
 import { orbitLook, placeOrbit, roomInterior, type Interior, type Orbit } from '../runtime/orbit-camera';
 import { LowPolyRobot } from './robot-lowpoly';
-import type { RobotRig } from './robot-rig';
+import type { GripEvent, RobotRig } from './robot-rig';
 import { robotDimensions } from '../runtime/robot';
 import * as T from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
@@ -209,6 +209,11 @@ export class View {
   private readonly lowPoly = new LowPolyRobot();
   /** The robot drawn: the low-poly one at first, the beta model once loaded (robot-beta.ts). */
   private rig: RobotRig = this.lowPoly;
+  /**
+   * RIG-11: the carried thing as the arms show it. `held` is the one the game holds (as last seen),
+   * `drawn` the one drawn at the hand (until the hand lets it go), `event` the gesture to start.
+   */
+  private readonly gripView: { held?: string; drawn?: string; event?: GripEvent & { id: string } } = {};
   /** First person: the eye's offset from the robot, eased for a while after a change of mode. */
   private readonly eyeOffset = new T.Vector3();
   private eyeMode: string | undefined;
@@ -218,8 +223,12 @@ export class View {
   private readonly suspension = new SuspensionRig();
   private readonly sun = new T.DirectionalLight('#fff1db', 2.4);
   private readonly roomLights: RoomLights;
-  /** Soft glows round the lit lamps (GR-13): one draw call. */
-  private lampGlows: LampGlows;
+  /**
+   * Soft glows round the lit lamps (GR-13): one draw call. Built only while the Lab's « Halos »
+   * button shows them: the game and « Tester » draw none (greg, 2026-12-21, a white halo round each lamp).
+   */
+  private lampGlows?: LampGlows;
+  private glowsShown = false;
   /** The glows of the lamps and of the head lamp; those of the indicators are added to them (GR-15). */
   private baseGlows: readonly GlowLamp[];
   /** Which rooms of the plan are dark, as the view was built (lot LAMPES-1). */
@@ -547,8 +556,6 @@ export class View {
     // No glow on the robot's head lamp: seen from behind in third person it flashed white round the
     // head (greg, 2026-12-12); its beam shows where it lights.
     this.baseGlows = this.roomLights.glowLamps();
-    this.lampGlows = new LampGlows(this.baseGlows);
-    this.scene.add(this.lampGlows.mesh);
     this.binder = new AnimationBinder(this.roomLights);
     this.animated = animatedEntities(world.room);
     const dark = world.room.floorPlan ? darkRooms(world.room.floorPlan, world.room.entities) : [];
@@ -1030,6 +1037,12 @@ export class View {
           this.changes++;
         }
       }
+      // RIG-11: a thing taken starts from where it was drawn; a thing put down goes where it lands.
+      if (!this.editable && this.rig.grip) {
+        const held = world.heldObject?.id;
+        if (entity.id === held && this.gripView.held !== held) this.gripView.event = { id: held, kind: 'take', at: object.position.toArray(), size: [...entity.size] };
+        else if (entity.id === this.gripView.held && held !== entity.id) this.gripView.event = { id: entity.id, kind: 'put', at: [x, y, z], size: [...entity.size] };
+      }
       if (object.position.x !== x || object.position.y !== y || object.position.z !== z) {
         object.position.set(x, y, z);
         // A block pushed in play: its shadow map at most 5 times a second, exact at rest (ADR 0086).
@@ -1191,7 +1204,7 @@ export class View {
     }
     // Glows follow their lamps (switched, dimmed, tinted): a frame only when one changed.
     this.syncIndicatorGlows();
-    if (this.lampGlows.update()) {
+    if (this.lampGlows?.update()) {
       this.changes++;
       this.expose('lampGlows', String(this.lampGlows.lit));
       this.expose('indicatorGlows', String(this.lampGlows.indicators));
@@ -1256,6 +1269,7 @@ export class View {
     const direction = new T.Vector3(...sight.direction);
     this.rig.crouch(look.charge ?? 0);
     this.rig.holdObject(Boolean(world.heldObject));
+    this.drawHeld(world);
     this.rig.warn?.(Boolean(world.body.overheated) && (!this.blinks || blinkOn(world.seconds)));
     // ROBOT-3b: a trainee level hides the arms under a straitjacket (the gripper is refused); lot
     // SORTIE-1: an action of R-01 takes it off (the jacket flies off) or puts it back.
@@ -2068,9 +2082,7 @@ export class View {
     canvas.dataset.lightEdits = String(Number(canvas.dataset.lightEdits ?? 0) + 1);
     this.applyShadowPlan();
     this.baseGlows = this.roomLights.glowLamps();
-    this.lampGlows.dispose();
-    this.lampGlows = new LampGlows([...this.baseGlows, ...this.glowing.map(item => indicatorGlow(item))]);
-    this.scene.add(this.lampGlows.mesh);
+    this.buildGlows();
     this.invalidateShadows();
     this.changes++;
     // Same lights per kind (a colour, a power, a reach, a lamp past the budget): no program changes.
@@ -2839,9 +2851,35 @@ export class View {
     const items = this.dynamic.filter(item => item.indicator && item.entity.mechanism?.type !== 'light');
     if (items.length === this.glowing.length && items.every((item, index) => item === this.glowing[index])) return;
     this.glowing = items;
-    this.lampGlows.dispose();
-    this.lampGlows = new LampGlows([...this.baseGlows, ...items.map(item => indicatorGlow(item))]);
-    this.scene.add(this.lampGlows.mesh);
+    this.buildGlows();
+  }
+
+  /** The glows again, from the lamps and the lit indicators; none while they are hidden. */
+  private buildGlows() {
+    this.lampGlows?.dispose();
+    this.lampGlows = undefined;
+    if (this.glowsShown) {
+      this.lampGlows = new LampGlows([...this.baseGlows, ...this.glowing.map(item => indicatorGlow(item))]);
+      this.scene.add(this.lampGlows.mesh);
+    } else {
+      this.expose('lampGlows', '0');
+      this.expose('indicatorGlows', '0');
+    }
+    this.changes++;
+  }
+
+  /** Lab only: the glows of the lamps and indicators shown or hidden (« Halos », hidden by default). */
+  setGlows(on: boolean) {
+    const shown = on && this.editable;
+    this.renderer.domElement.dataset.glowsShown = String(shown);
+    if (shown === this.glowsShown) return;
+    this.glowsShown = shown;
+    this.buildGlows();
+  }
+
+  /** The lamp or indicator whose shown glow a picking ray goes through nearest, with its distance. */
+  glowAt(origin: readonly number[], direction: readonly number[]) {
+    return this.lampGlows?.hit(new T.Vector3().fromArray(origin), new T.Vector3().fromArray(direction).normalize());
   }
   dispose() {
     this.outlines.dispose();
@@ -2867,7 +2905,7 @@ export class View {
     this.capsuleMaterials?.dispose();
     this.binder.dispose();
     this.roomLights.dispose();
-    this.lampGlows.dispose();
+    this.lampGlows?.dispose();
     this.editBatches?.dispose();
     this.lampBeam?.dispose();
     this.roomMask.dispose();
@@ -2902,16 +2940,42 @@ export class View {
     // The context stays for the next view (renderer-pool.ts); this view's resources are freed above.
     releaseRenderer(this.renderer);
   }
+
+  /** RIG-11: starts the arms' gesture of the image, then draws the carried thing in the hand. */
+  private drawHeld(world: World) {
+    const grip = this.gripView;
+    const rig = this.rig;
+    if (!rig.grip || !rig.heldPoint || this.editable) return;
+    const event = grip.event;
+    if (event) {
+      grip.event = undefined;
+      rig.grip(event);
+      grip.drawn = event.id;
+    }
+    grip.held = world.heldObject?.id;
+    if (!grip.drawn) return;
+    const point = rig.heldPoint();
+    const item = this.dynamic.find(entry => entry.entity.id === grip.drawn);
+    if (!point || !item) {
+      if (grip.drawn !== grip.held) grip.drawn = undefined;
+      return;
+    }
+    if (item.object.position.distanceToSquared(new T.Vector3(...point)) > 1e-10) {
+      item.object.position.set(...point);
+      this.shadowsDirty ||= castsShadow(item.entity);
+      this.changes++;
+    }
+  }
 }
 
 /** The glow of an object's indicator, at the heart of its indicator parts (the whole object without any), lit with it. */
-function indicatorGlow(item: { readonly entity: { readonly color: string }; readonly object: T.Object3D; readonly lit?: boolean }): GlowLamp {
+function indicatorGlow(item: { readonly entity: { readonly id: string; readonly color: string }; readonly object: T.Object3D; readonly lit?: boolean }): GlowLamp {
   const parts: T.Object3D[] = [];
   item.object.traverse(node => { if ((node as T.Mesh).isMesh && node.userData.agirIndicator) parts.push(node); });
   const box = new T.Box3();
   const position = new T.Vector3();
   return {
-    color: new T.Color(item.entity.color), power: 1, ...INDICATOR_GLOW, indicator: true, moving: true, position,
+    id: item.entity.id, color: new T.Color(item.entity.color), power: 1, ...INDICATOR_GLOW, indicator: true, moving: true, position,
     get level() {
       if (!item.lit || !item.object.parent) return 0;
       box.makeEmpty();

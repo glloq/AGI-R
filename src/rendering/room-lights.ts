@@ -421,6 +421,7 @@ export class RoomLights {
    */
   glowLamps(): GlowLamp[] {
     return this.lights.map(item => ({
+      id: item.entity.id,
       position: item.light.position,
       color: item.light.color,
       power: item.capsule ? CAPSULE_LIGHT.intensity : (item.entity.mechanism as { intensity?: number } | undefined)?.intensity ?? 1,

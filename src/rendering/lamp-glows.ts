@@ -26,7 +26,12 @@ export interface GlowLamp {
   readonly strength?: number;
   /** An indicator's glow (counted apart: `data-indicator-glows`). */
   readonly indicator?: boolean;
+  /** The object that glows: a click on its glow chooses it in the Lab (`LampGlows.hit`). */
+  readonly id?: string;
 }
+
+/** Part of a glow's radius that a click hits (the bright heart; the faint rim lets the click through). */
+export const GLOW_HIT = 0.6;
 
 /** The glow of a lit indicator (switch, button, sensor: lot GR-15): a small bright dot of light. */
 export const INDICATOR_GLOW = { radius: 0.09, strength: 0.24 } as const;
@@ -138,6 +143,26 @@ export class LampGlows {
       changed = true;
     }
     return changed;
+  }
+
+  /**
+   * The object whose glow a ray goes through nearest (the Lab picks it like the object itself), with
+   * the distance along the ray to the glow's centre; undefined when no lit glow is on the ray.
+   */
+  hit(origin: T.Vector3, direction: T.Vector3): { id: string; distance: number } | undefined {
+    let best: { id: string; distance: number } | undefined;
+    this.lamps.forEach((lamp, index) => {
+      const glow = this.shown.subarray(index * 4, index * 4 + 4);
+      if (!lamp.id || glow[0]! + glow[1]! + glow[2]! <= 0) return;
+      this.mesh.getMatrixAt(index, MATRIX);
+      PLACE.setFromMatrixPosition(MATRIX).sub(origin);
+      const along = PLACE.dot(direction);
+      if (along <= 0) return;
+      const reach = glow[3]! * GLOW_HIT;
+      if (PLACE.lengthSq() - along * along > reach * reach) return;
+      if (!best || along < best.distance) best = { id: lamp.id, distance: along };
+    });
+    return best;
   }
 
   dispose() {

@@ -9,6 +9,9 @@ import type { MoodPose } from '../runtime/robot-mood';
  * loaded after it). The view calls these in this order at each image: `setPose`, `update`,
  * `crouch`, `holdObject`, then `express`, `closeEyes`, `mode`/`fold` and `pointHead`.
  */
+/** What the arms do with a thing the robot carries (RIG-11). */
+export interface GripEvent { kind: 'take' | 'put'; at: Vector3Tuple; size: Vector3Tuple }
+
 export interface RobotRig {
   readonly group: Group;
   readonly triangles: number;
@@ -23,6 +26,10 @@ export interface RobotRig {
   readonly moving?: boolean;
   pointHead(lift: number, yaw: number, pitch: number, roll?: number): void;
   holdObject(held: boolean): void;
+  /** RIG-11: the arms take a thing where it lay, or put it down where it goes (world, its size). */
+  grip?(event: GripEvent): void;
+  /** Where the carried thing is drawn now (world); nothing: where the game puts it. */
+  heldPoint?(): Vector3Tuple | undefined;
   /** The LED behind the head lit or not (lot ROBOT: it blinks while the lamp overheated). */
   warn?(lit: boolean): void;
   /** The head taps a control (lot ACTIONS-1), `taps` times for a code, turned `yaw` towards it. */

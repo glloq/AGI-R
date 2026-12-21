@@ -251,6 +251,7 @@ export function mount(host: HTMLElement) {
       session.edit.cameraStyle = aids.camera;
       session.edit.infoOn(aids.info);
       session.edit.linesOn(aids.lines);
+      session.edit.glowsOn(aids.glows);
     }
     const pack = activeKit();
     if (pack) session.applyKitPack(pack);
