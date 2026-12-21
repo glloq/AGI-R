@@ -169,11 +169,13 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   // Lot CO-5: what moves in a workshop, from the engine's conveyor and articulated parts.
   industry: {
     name: 'Industrie',
-    help: 'Convoyeurs qui portent caisses et robot, bras d’atelier : de quoi monter une ligne de production.',
+    help: 'Convoyeurs qui portent caisses et robot, bras d’atelier (le bras jaune articulé : ses articulations s’animent dans Animer) : de quoi monter une ligne de production.',
     types: ['conveyor', 'articulated'],
     assets: ['robot-arm', 'agv'],
     models: [
       { value: 'conveyor', label: 'Convoyeur' },
+      // Lot BRAS-JAUNE (greg 2026-12-21): the articulated arm of Complexe's animations, alone.
+      { value: 'prefab:robot-arm', label: 'Bras jaune articulé' },
       { value: 'prefab:robot-arm-cell', label: 'Cellule de bras' },
       { value: 'kit:robot-arm', label: 'Bras (décor)' },
     ],
