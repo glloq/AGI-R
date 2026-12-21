@@ -14,6 +14,8 @@ export const KNOCK_SPEED = 0.6;
 const CONTACT = 1e-6;
 /** A pushed block slides over a lip this high (a lift platform at floor level, a threshold). */
 export const BLOCK_STEP = 0.07;
+/** A block carried by a belt rides over a lip this high (where two belts meet). */
+const CARRY_LIP = 0.02;
 /** Gap under which a block rests on what is below it. */
 const REST = 0.02;
 /** Outward speed of a block tipping off a ledge once its centre is past the edge (m/s, ADR 0132). */
@@ -63,6 +65,8 @@ export class PushBlocks {
   /** Blocks with `physics` (v60): the others move as before, and none of what follows runs for them. */
   private readonly dynamics = new Map<Entity, Dynamic>();
   private readonly slopes: Entity[];
+  /** Some slope is a belt (lot CONVOYEURS-2): blocks rest on it whatever their physics. */
+  private readonly belts: boolean;
   /**
    * Awake blocks and their velocity (ADR 0132): gliding after a push, falling, sliding down a
    * ramp, tipping off a ledge. A block at rest is not in it and costs nothing (« sommeil »).
@@ -98,6 +102,7 @@ export class PushBlocks {
     this.plates = entities.filter(entity => entity.mechanism?.type === 'weight-plate');
     this.solids = entities.filter(entity => entity.solid);
     this.slopes = entities.filter(isSlope);
+    this.belts = this.slopes.some(slope => slope.mechanism?.type === 'conveyor');
     for (const block of this.blocks) {
       const physics = resolveBlock(block.physics);
       if (!physics) continue;
@@ -266,8 +271,10 @@ export class PushBlocks {
         this.under = entity;
       }
     }
-    if (dynamic?.physics.slide) {
+    // A sloped belt (lot CONVOYEURS-2) carries any block up and down it: it rests on its surface.
+    if (dynamic?.physics.slide || this.belts) {
       for (const slope of this.slopes) {
+        if (!dynamic?.physics.slide && slope.mechanism?.type !== 'conveyor') continue;
         const top = surfaceUnderRect(slope, locate(slope), at[0], at[2], sizeX / 2, sizeZ / 2);
         if (top !== undefined && top <= bottom + reach + 1e-6 && top > support) {
           support = top;
@@ -583,11 +590,14 @@ export class PushBlocks {
     while (queue.length) {
       const below = queue.shift()!;
       const at = locate(below);
-      const top = at[1] + this.box(below)[1] / 2;
+      // On a sloped belt (lot CONVOYEURS-2), the surface under each block.
+      const sloped = below === base && isSlope(base) && base.mechanism?.type === 'conveyor';
+      const flatTop = at[1] + this.box(below)[1] / 2;
       for (const block of this.blocks) {
         if (block === base || found.includes(block)) continue;
         const position = locate(block);
-        if (Math.abs(position[1] - this.box(block)[1] / 2 - top) > REST) continue;
+        const top = sloped ? surfaceUnderRect(base, at, position[0], position[2], this.box(block)[0] / 2, this.box(block)[2] / 2) : flatTop;
+        if (top === undefined || Math.abs(position[1] - this.box(block)[1] / 2 - top) > REST) continue;
         if (Math.abs(position[0] - at[0]) >= (this.box(below)[0] + this.box(block)[0]) / 2 - EPSILON ||
             Math.abs(position[2] - at[2]) >= (this.box(below)[2] + this.box(block)[2]) / 2 - EPSILON) continue;
         found.push(block);
@@ -605,7 +615,12 @@ export class PushBlocks {
     const from = locate(block);
     const to: Position = [from[0] + dx, from[1], from[2] + dz];
     const others = this.solids.filter(entity => entity.id !== block.id);
-    if (!free(to, this.box(block)) || others.some(entity => overlaps(to, this.box(block), locate(entity), this.box(entity)))) return false;
+    // Lot CONVOYEURS-1: from one belt to the next, a block rides over a lip of CARRY_LIP (two
+    // pieces of a line meet a few millimetres apart in height); `rest` then puts it on top.
+    const size = this.box(block);
+    const lifted: Position = [to[0], to[1] + CARRY_LIP / 2, to[2]];
+    const shorter: Position = [size[0], Math.max(EPSILON, size[1] - CARRY_LIP), size[2]];
+    if (!free(to, size) || others.some(entity => overlaps(lifted, shorter, locate(entity), this.box(entity)))) return false;
     const dynamic = this.dynamics.get(block);
     to[1] = this.rest(block, to, from[1], locate, dynamic);
     this.positions.set(block.id, to);

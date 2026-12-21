@@ -1,0 +1,242 @@
+/**
+ * Conveyor lines laid by 3D points (lot CONVOYEURS-1, docs/132; greg 2026-12-21 « des points 3D
+ * dans l'espace qui utilisent la logique des conduits, mais avec juste un support »). A line is
+ * edit data (`room.conveyorLines`): its points are the top of the belt; each side between two
+ * points becomes one ordinary conveyor of the engine (`<id>-1`, `<id>-2`…), so the game, the
+ * inspector and « Orchestrer » see plain conveyors and nothing is hidden.
+ *
+ * - Sides run along X or Z (the engine's conveyors carry along an axis); a click off the axes
+ *   gets a corner at right angles, as the ducts do.
+ * - A flat side is a bed 10 cm thick at its height, on legs down to the floor (`legs`); low
+ *   (under 25 cm) it comes down to the floor as one block.
+ * - A side whose ends differ in height is a slope (a ramp-shaped conveyor), 60 cm per metre at
+ *   most, its legs down to the floor too.
+ * - At a corner one of the two sides covers the corner square: what comes in is carried across
+ *   the corner on a diagonal and leaves centred on the next side. A slope never covers it.
+ * Pure (tested in Node).
+ */
+import type { Entity, Room } from './room';
+
+export type ConveyorLine = NonNullable<Room['conveyorLines']>[number];
+export type LinePoint = ConveyorLine['points'][number];
+export type ConveyorSides = NonNullable<ConveyorLine['sides']>;
+type Conveyor = Extract<NonNullable<Entity['mechanism']>, { type: 'conveyor' }>;
+
+/** What a new line takes when nothing is said. */
+export const LINE_DEFAULTS = { width: 0.6, speed: 0.6, color: '#3d4a52' } as const;
+/** Limits of a line, in metres. */
+export const LINE_LIMITS = { width: [0.3, 1.5], height: [0.06, 6], points: 24, lines: 16, steepest: 0.6 } as const;
+/** Thickness of the bed of a belt in the air. */
+export const LINE_BED = 0.1;
+/** Under this height, a flat side is one block down to the floor (no legs). */
+export const LINE_LOW = 0.25;
+/** The heights offered for the next point (m above the floor). */
+export const LINE_LEVELS = [0.06, 0.25, 0.4, 0.6, 0.8, 1, 1.2, 1.6, 2, 2.5] as const;
+/** The dressings of the edges, with their names in the Lab. */
+export const LINE_SIDES: readonly (readonly [ConveyorSides | 'bare', string, string])[] = [
+  ['bare', 'Nu', 'Juste la bande sur ses pieds'],
+  ['guide', 'Barres de guidage', 'Une barre basse de chaque côté qui guide les caisses'],
+  ['grid', 'Grilles', 'Grilles de protection le long des bords'],
+  ['wall', 'Rebords', 'Rebords pleins : rien ne tombe sur les côtés'],
+];
+/** The two pieces at a corner differ by this much in height: their belts never flicker. */
+const CORNER_STEP = 0.004;
+const EPS = 1e-6;
+
+const round = (value: number) => Math.round(value * 1000) / 1000;
+
+/** A side of a line: from point `index` to the next, along `axis`, `way` +1 or −1. */
+export interface LineSide { readonly index: number; readonly axis: 0 | 2; readonly way: 1 | -1; readonly length: number; readonly rise: number }
+
+export function lineSides(points: readonly LinePoint[]): LineSide[] {
+  const sides: LineSide[] = [];
+  for (let index = 0; index + 1 < points.length; index++) {
+    const a = points[index]!;
+    const b = points[index + 1]!;
+    const dx = b[0] - a[0];
+    const dz = b[2] - a[2];
+    const axis = Math.abs(dx) >= Math.abs(dz) ? 0 : 2;
+    const length = Math.abs(axis === 0 ? dx : dz);
+    sides.push({ index, axis, way: (axis === 0 ? dx : dz) < 0 ? -1 : 1, length, rise: b[1] - a[1] });
+  }
+  return sides;
+}
+
+/**
+ * The points with a right-angle corner added where a side is not along X or Z (the corner at the
+ * height of the point before: the slope, if any, comes after it), and points repeated dropped.
+ */
+export function squaredPoints(points: readonly LinePoint[]): LinePoint[] {
+  const out: LinePoint[] = [];
+  for (const point of points) {
+    const last = out.at(-1);
+    const p: LinePoint = [round(point[0]), round(point[1]), round(point[2])];
+    if (!last) { out.push(p); continue; }
+    const dx = Math.abs(p[0] - last[0]);
+    const dz = Math.abs(p[2] - last[2]);
+    if (dx < EPS && dz < EPS) continue;
+    if (dx > EPS && dz > EPS) out.push(dx >= dz ? [p[0], last[1], last[2]] : [last[0], last[1], p[2]]);
+    out.push(p);
+  }
+  return out;
+}
+
+/** What keeps a line from being laid, in the author's words; undefined when it is fine. */
+export function lineProblem(line: Pick<ConveyorLine, 'points'>): string | undefined {
+  const points = line.points;
+  if (points.length < 2) return 'Il faut au moins deux points.';
+  if (points.length > LINE_LIMITS.points) return `Une ligne a au plus ${LINE_LIMITS.points} points.`;
+  const sides = lineSides(points);
+  for (const side of sides) {
+    const a = points[side.index]!;
+    const b = points[side.index + 1]!;
+    if (Math.abs(b[0] - a[0]) > EPS && Math.abs(b[2] - a[2]) > EPS) return `Le tronçon ${side.index + 1} n’est pas droit : ses côtés vont selon X ou Z.`;
+    if (side.length < 0.3) return `Le tronçon ${side.index + 1} est trop court (30 cm au moins).`;
+    if (Math.abs(side.rise) > LINE_LIMITS.steepest * side.length + EPS) return `Le tronçon ${side.index + 1} est trop raide : ${Math.round(LINE_LIMITS.steepest * 100)} cm par mètre au plus.`;
+  }
+  for (let index = 0; index + 1 < sides.length; index++) {
+    const [a, b] = [sides[index]!, sides[index + 1]!];
+    if (a.axis === b.axis && a.way !== b.way) return `Demi-tour au point ${index + 2} : faites un virage en deux coins.`;
+    if (a.axis !== b.axis && Math.abs(a.rise) > EPS && Math.abs(b.rise) > EPS) return `Virage entre deux pentes au point ${index + 2} : mettez un bout plat au virage.`;
+  }
+  return undefined;
+}
+
+const sloped = (side: LineSide) => Math.abs(side.rise) > EPS;
+const turns = (a: LineSide | undefined, b: LineSide | undefined) => Boolean(a && b && a.axis !== b.axis);
+
+/** The id of the piece of side `index` of a line (from 1). */
+export const pieceId = (line: Pick<ConveyorLine, 'id'>, index: number) => `${line.id}-${index + 1}`;
+
+/** Whether an entity is a piece of a line (its id and its kind). */
+export function isLinePiece(line: Pick<ConveyorLine, 'id'>, entity: Entity) {
+  return entity.mechanism?.type === 'conveyor' && entity.model === 'conveyor' && new RegExp(`^${line.id}-\\d+$`).test(entity.id);
+}
+
+/** The pieces of a line: one conveyor per side (none while it has a problem). */
+export function lineEntities(line: ConveyorLine): Entity[] {
+  if (lineProblem(line)) return [];
+  const width = line.width ?? LINE_DEFAULTS.width;
+  const half = width / 2;
+  const speed = line.speed ?? LINE_DEFAULTS.speed;
+  const floor = line.floor ?? 0;
+  const color = line.color ?? LINE_DEFAULTS.color;
+  const sides = lineSides(line.points);
+  return sides.map((side, k) => {
+    const a = line.points[side.index]!;
+    const b = line.points[side.index + 1]!;
+    const before = sides[k - 1];
+    const after = sides[k + 1];
+    // The corner square goes to the flat side after the corner, else to the flat side before it.
+    const coversStart = turns(before, side) && !sloped(side);
+    const coversEnd = turns(side, after) && !sloped(side) && sloped(after!);
+    const start = a[side.axis] - (coversStart ? side.way * half : 0);
+    const end = b[side.axis] + (coversEnd ? side.way * half : 0);
+    const across = side.axis === 0 ? 2 : 0;
+    const position: [number, number, number] = [0, 0, 0];
+    const size: [number, number, number] = [0, 0, 0];
+    position[side.axis] = round((start + end) / 2);
+    size[side.axis] = round(Math.abs(end - start));
+    position[across] = a[across];
+    size[across] = round(width);
+    const mechanism: Conveyor = { type: 'conveyor', axis: side.axis === 0 ? 'x' : 'z', speed: round(side.way * speed), acceleration: 2, on: true };
+    if (line.sides) {
+      mechanism.sides = line.sides;
+      // At a corner, the side facing the other piece stays open over the corner square: towards
+      // the next piece at this one's end, towards the previous one at its start.
+      const open: [number, number, number, number] = [0, 0, 0, 0];
+      const cut = (atEnd: boolean, towards: 1 | -1, length: number) => {
+        const plusEnd = atEnd ? side.way > 0 : side.way < 0;
+        open[(towards > 0 ? 2 : 0) + (plusEnd ? 1 : 0)] = round(length);
+      };
+      if (turns(side, after)) cut(true, after!.way, coversEnd ? width : half);
+      if (turns(before, side)) cut(false, (-before!.way) as 1 | -1, coversStart ? width : half);
+      if (open.some(value => value > 0)) mechanism.sidesOpen = open;
+    }
+    const base = {
+      id: pieceId(line, side.index), label: `Convoyeur ${line.id} · tronçon ${side.index + 1}`, model: 'conveyor', color, position, size, mechanism,
+    } as Entity;
+    if (sloped(side)) {
+      const low = Math.min(a[1], b[1]);
+      const high = Math.max(a[1], b[1]);
+      size[1] = round(high - low);
+      position[1] = round((low + high) / 2);
+      if (low - floor > EPS) mechanism.legs = round(low - floor);
+      const rising = (side.rise > 0 ? side.way : -side.way) > 0 ? '+' : '-';
+      return { ...base, solid: false, shape: 'ramp', slope: `${rising}${side.axis === 0 ? 'x' : 'z'}` } as Entity;
+    }
+    // Pieces after a corner sit a few millimetres higher, so that the two belts never flicker.
+    const top = round(a[1] + (k % 2 ? CORNER_STEP : 0));
+    if (top - floor < LINE_LOW) {
+      size[1] = round(top - floor);
+      position[1] = round(floor + size[1] / 2);
+    } else {
+      size[1] = LINE_BED;
+      position[1] = round(top - LINE_BED / 2);
+      mechanism.legs = round(top - LINE_BED - floor);
+    }
+    return { ...base, solid: true } as Entity;
+  });
+}
+
+/**
+ * The room with `line` laid (added, or put in place of the line of the same id): its pieces made
+ * again from its points, keeping their ids, so that the wires and reactions to them stay. Wires
+ * to a piece that no longer exists are dropped. A line with a problem is refused (`reason`).
+ */
+export function withConveyorLine(room: Room, line: ConveyorLine): { room: Room } | { reason: string } {
+  const problem = lineProblem(line);
+  if (problem) return { reason: problem };
+  const pieces = lineEntities(line);
+  const lines = room.conveyorLines ?? [];
+  if (!lines.some(item => item.id === line.id) && lines.length >= LINE_LIMITS.lines) return { reason: `Au plus ${LINE_LIMITS.lines} lignes de convoyeurs par niveau.` };
+  // Settings the author gave a piece in the inspector or Orchestrer stay with it.
+  const old = new Map(room.entities.filter(entity => isLinePiece(line, entity)).map(entity => [entity.id, entity]));
+  const kept = pieces.map(piece => {
+    const was = old.get(piece.id);
+    if (!was || was.mechanism?.type !== 'conveyor' || piece.mechanism?.type !== 'conveyor') return piece;
+    const { on, approach, acceleration } = was.mechanism;
+    return { ...piece, mechanism: { ...piece.mechanism, on, acceleration, ...(approach !== undefined ? { approach } : {}) } } as Entity;
+  });
+  const ids = new Set(kept.map(piece => piece.id));
+  const gone = new Set([...old.keys()].filter(id => !ids.has(id)));
+  const first = room.entities.findIndex(entity => old.has(entity.id));
+  const others = room.entities.filter(entity => !old.has(entity.id));
+  const at = first < 0 ? others.length : room.entities.slice(0, first).filter(entity => !old.has(entity.id)).length;
+  const entities = [...others.slice(0, at), ...kept, ...others.slice(at)];
+  const nextLines = lines.some(item => item.id === line.id) ? lines.map(item => (item.id === line.id ? line : item)) : [...lines, line];
+  return {
+    room: {
+      ...room, entities, conveyorLines: nextLines,
+      links: gone.size ? room.links.filter(link => !gone.has(link.from) && !gone.has(link.to)) : room.links,
+    },
+  };
+}
+
+/** The room without the line `id` and its pieces. */
+export function withoutConveyorLine(room: Room, id: string): Room {
+  const line = room.conveyorLines?.find(item => item.id === id);
+  if (!line) return room;
+  const gone = new Set(room.entities.filter(entity => isLinePiece(line, entity)).map(entity => entity.id));
+  const lines = (room.conveyorLines ?? []).filter(item => item.id !== id);
+  const { conveyorLines: _drop, ...rest } = room;
+  void _drop;
+  return {
+    ...rest, ...(lines.length ? { conveyorLines: lines } : {}),
+    entities: room.entities.filter(entity => !gone.has(entity.id)),
+    links: room.links.filter(link => !gone.has(link.from) && !gone.has(link.to)),
+  } as Room;
+}
+
+/** A free id for a new line (« convoyeur-1 », « convoyeur-2 »…), never one an object already has. */
+export function nextLineId(room: Pick<Room, 'entities' | 'conveyorLines'>) {
+  let serial = 1;
+  const taken = (id: string) => room.conveyorLines?.some(item => item.id === id) || room.entities.some(entity => entity.id === id || entity.id.startsWith(`${id}-`));
+  while (taken(`convoyeur-${serial}`)) serial++;
+  return `convoyeur-${serial}`;
+}
+
+/** The line a piece belongs to, if any. */
+export function lineOfPiece(room: Pick<Room, 'conveyorLines'>, entity: Entity) {
+  return room.conveyorLines?.find(line => isLinePiece(line, entity));
+}
