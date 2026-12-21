@@ -25,12 +25,12 @@ it('ARC-01 · export, relecture et rejet des combinaisons incompatibles', () => 
   const room = insertPrefab(createClosedRoom('arcade', 'Arcade', { width: 8, depth: 8, height: 3 }), 'arcade-cabinet', [1, 0, 1]);
   const withGrid = (grid: object) => ({ ...room, entities: room.entities.map(e => e.mechanism?.type === 'terminal'
     ? { ...e, mechanism: { ...e.mechanism, grid: { size: 4, seed: 32, ...grid } } } : e) });
-  for (const grid of [{ game: 'paddle', choice: ['pipes', 'snake'] }, ...GENERATIONS.map(generation => ({ generation, game: catalogue(generation)[0] }))]) {
+  for (const grid of [{ generation: 'g0', game: 'lights', window: { size: 'large', accent: '#ffb000' } }, { game: 'paddle', choice: ['pipes', 'snake'] }, ...GENERATIONS.map(generation => ({ generation, game: catalogue(generation)[0] }))]) {
     const level = gameLevel(roomSchema.parse(withGrid(grid)));
     const read = roomSchema.parse(JSON.parse(JSON.stringify(level.room)));
     expect(read.entities.find(e => e.mechanism?.type === 'terminal')?.mechanism).toMatchObject({ grid });
   }
-  for (const grid of [{ game: 'classifier' }, { generation: 'g0', game: 'pipes' }, { generation: 'g1', game: 'snake' },
+  for (const grid of [{ generation: 'g2', game: 'pipes', window: { frame: 'arcade' } }, { game: 'classifier' }, { generation: 'g0', game: 'pipes' }, { generation: 'g1', game: 'snake' },
     { generation: 'g1', game: 'paddle', choice: ['paddle', 'lights'] }, { generation: 'g3', game: 'classifier', choice: ['classifier', 'classifier'] }]) {
     expect(() => roomSchema.parse(withGrid(grid))).toThrow();
   }
@@ -40,7 +40,7 @@ for (const level of [-1, 0, 1, 2, 3, 4]) {
   it('Classifier · règle unique et six inédits au niveau ' + level, () => {
     const rules = hypotheses(level);
     expect(new Set(rules.map(r => r.mask)).size).toBe(rules.length);
-    for (const rule of rules) for (let seed = 0; seed < 32; seed++) {
+    for (const rule of rules) for (let seed = 1; seed <= 32; seed++) {
       const { yes, no, trials } = classifierRound(level, seed, rule);
       const matches = rules.filter(r => yes.every(i => accepts(r, i)) && no.every(i => !accepts(r, i)));
       const all = [...yes, ...no, ...trials];

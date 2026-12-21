@@ -169,7 +169,7 @@ const mechanisms = z.discriminatedUnion('type', [
         frameColor: z.optional(color),
         accent: z.optional(color),
       })),
-    }).check(z.refine(validCatalogue, 'Catalogue incompatible. Choisissez un jeu disponible pour cette génération et des choix distincts incluant ce jeu.'))),
+    }).check(z.refine(validCatalogue, 'Catalogue incompatible. Choisissez un jeu disponible pour cette génération et des choix distincts incluant ce jeu. Restaurez le profil de fenêtre de la génération.'))),
   }),
   z.strictObject({ type: z.literal('boolean-select') }),
   /** v16: number `a`, or `b` while `select` is on (« Sélecteur de nombre »; `angle-select` before). */

@@ -161,6 +161,12 @@ test('ARC-01 · une borne neuve propose un seul titre par génération après co
     await sheet.locator('[data-mini-apply]').click();
     await expect(sheet.locator('button[data-grid-game]')).toHaveCount(1);
     await expect(sheet).toHaveAttribute('data-grid-settings', game);
+    if (id === 'g0') {
+      await page.locator('[data-edit-undo]').click();
+      await expect(select).toHaveValue('g1');
+      await page.locator('[data-edit-redo]').click();
+      await expect(select).toHaveValue('g0');
+    }
     await sheet.locator('[data-mini-play]').click();
     await expect(sheet.locator('canvas[data-grid-game], canvas[data-mini-game]')).toBeVisible();
     await sheet.locator('[data-mini-play]').click();

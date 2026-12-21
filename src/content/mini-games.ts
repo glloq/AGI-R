@@ -114,10 +114,17 @@ export const catalogue = (generation?: Generation): readonly MiniGameId[] => gen
 
 export const defaultGame = (id: Generation) => catalogue(id)[0]!;
 
-export function validCatalogue(grid: { generation?: Generation; game: MiniGameId; choice?: readonly MiniGameId[] }) {
+export function validCatalogue(grid: { generation?: Generation; game: MiniGameId; choice?: readonly MiniGameId[]; window?: MiniGameWindow }) {
   const ids = catalogue(grid.generation);
   const choices = grid.choice;
-  return ids.includes(grid.game) && (!choices || (choices.length >= 2 && choices.every(id => ids.includes(id))
+  if (grid.generation !== undefined && grid.window) {
+    if (!ids.length) return false;
+    const look = gameLook(grid);
+    for (const key of ['frame', 'background', 'accent', 'frameColor'] as const) {
+      if (grid.window[key] !== undefined && grid.window[key] !== look[key]) return false;
+    }
+  }
+  return ids.includes(grid.game) && (!choices || (choices.length >= 2 && choices.length <= MINI_GAME_IDS.length && choices.every(id => ids.includes(id))
     && (grid.generation === undefined || (new Set(choices).size === choices.length && choices.includes(grid.game)))));
 }
 

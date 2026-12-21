@@ -266,8 +266,19 @@ export function clear(g: CanvasRenderingContext2D, width: number, height: number
       b.fillStyle = shade;
       b.fillRect(0, 0, width, height);
     }
-    if (backdrops.size > 24) backdrops.clear();
-    backdrops.set(key, picture);
+    // Bound retained RGBA pixels across sizes and palettes (oldest first).
+    const bytes = (canvas: HTMLCanvasElement) => canvas.width * canvas.height * 4;
+    const limit = 4 * 1024 * 1024;
+    if (bytes(picture) <= limit) {
+      let total = bytes(picture);
+      for (const cached of backdrops.values()) total += bytes(cached);
+      for (const [oldest, cached] of backdrops) {
+        if (total <= limit) break;
+        total -= bytes(cached);
+        backdrops.delete(oldest);
+      }
+      backdrops.set(key, picture);
+    }
   }
   g.drawImage(picture, 0, 0);
 }
