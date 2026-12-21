@@ -1440,7 +1440,7 @@ export function floorPlanRoom(input: FloorPlanInput, id: string, title: string):
  * Rebuilds the structure of a room from a plan: entities marked `structure` are replaced, every
  * other entity, link and setting stays. R-01 moves to the first room if its start is now outside.
  */
-const SOUND_FIELDS = ['soundCues', 'soundGain', 'soundReach', 'soundTransmission', 'soundPurpose', 'soundDecor'] as const;
+const SOUND_FIELDS = ['soundCues', 'soundGain', 'soundReach', 'soundTransmission', 'soundPurpose', 'soundDecor', 'soundLoop', 'soundEvents'] as const;
 
 /** `entity` with the sound settings of `before` (the same object of the plan, redrawn). */
 function withSoundOf(entity: Entity, before: Entity): Entity {
