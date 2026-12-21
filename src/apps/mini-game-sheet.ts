@@ -70,6 +70,9 @@ export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism
       const terminal = item.mechanism as Terminal;
       const prompt = terminal.prompt === MINI_GAMES[before].prompt ? MINI_GAMES[chosen].prompt : terminal.prompt;
       const next = { ...terminal.grid!, game: chosen };
+      if (!converting && generation && next.choice && !next.choice.includes(chosen)) {
+        next.choice = catalogue(generation).filter(id => id === chosen || next.choice!.includes(id));
+      }
       if (converting) {
         next.generation = generation;
         delete next.choice;
@@ -78,7 +81,7 @@ export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism
         if (next.window?.size) next.window = { size: next.window.size };
         else delete next.window;
       }
-      return { ...item, ...(item.model === 'arcade-cabinet' && (!converting || item.color === CABINET_COLORS[before]) ? { color: CABINET_COLORS[chosen] } : {}), mechanism: { ...terminal, prompt, grid: next } } as Entity;
+      return { ...item, ...(item.model === 'arcade-cabinet' && (!generation || item.color === CABINET_COLORS[before]) ? { color: CABINET_COLORS[chosen] } : {}), mechanism: { ...terminal, prompt, grid: next } } as Entity;
     });
     const now = terminalOf();
     if (!now?.grid) return;
@@ -163,13 +166,14 @@ export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism
   };
 
   // MJ-3: a multi-game borne: the player chooses among the games ticked here (two or more).
-  const chosen = new Set(grid.choice ?? []);
+  const chosen = new Set(grid.choice ?? (grid.generation ? [grid.game] : []));
   const choicesWords = () => (chosen.size >= 2 ? `Borne multi-jeux : ${chosen.size} jeux` : 'Borne multi-jeux (le joueur choisit son jeu)');
   const choicesSummary = el('summary', {}, choicesWords());
   const choices = el('details', { className: 'mini-game-choice' }, choicesSummary,
     ...ids.map(id => {
       const box = el('input', { type: 'checkbox', checked: chosen.has(id) });
       box.dataset.gridChoice = id;
+      if (grid.generation && id === grid.game) box.disabled = true;
       box.onchange = () => {
         if (box.checked) chosen.add(id); else chosen.delete(id);
         setGrid({ choice: chosen.size >= 2 ? ids.filter(item => chosen.has(item)) : undefined });
@@ -178,7 +182,7 @@ export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism
       icon.innerHTML = miniGameIcon(id, 20);
       return el('label', { className: 'mini-game-choice-item', title: MINI_GAMES[id].label }, box, icon);
     }));
-  choices.open = chosen.size > 0;
+  choices.open = chosen.size >= 2;
 
   const trial = el('button', { type: 'button', className: 'primary' }, 'Essayer dans sa fenêtre');
   trial.dataset.miniTrial = '';

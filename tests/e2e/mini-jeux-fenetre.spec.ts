@@ -1,3 +1,4 @@
+import { diagnostics, solveDiagnostic } from './diagnostic-controls';
 import { accepts, classifierRound } from '../../src/content/classifier';
 import { legacyCabinetRoom } from './legacy-cabinet';
 // Lots MJ-1, MJ-2 (docs/86) : chaque mini-jeu s'ouvre dans la même fenêtre 2D (croix en haut à
@@ -262,3 +263,17 @@ test('ARC-01 · Classifier valide le vrai terminal après six décisions', async
   await expect(board).toHaveAttribute('data-mini-phase', 'won');
   await expect(window).toHaveAttribute('data-mini-game-solved', 'true');
 });
+
+for (const { generation, game, other } of diagnostics) {
+  test('ARC-06 · menu joueur, victoire et record de ' + game, async ({ page }) => {
+    test.setTimeout(process.env.CI ? 180_000 : 90_000);
+    const { window, canvas } = await openWindow(page, { game: other, generation, choice: [other, game], size: 7, seed: 19 });
+    await expect(window.locator('[data-mini-choice]')).toHaveCount(2);
+    await window.locator(`[data-mini-choice="${game}"]`).click();
+    await solveDiagnostic(window.locator(`canvas[data-mini-game="${game}"]`), game, 4, 19);
+    await expect(window).toHaveAttribute('data-mini-game-solved', 'true');
+    expect(await page.evaluate(key => JSON.parse(localStorage.getItem('agi-r.mini-records') ?? '{}')[key], game + ':4::')).toEqual(expect.any(Number));
+    await page.keyboard.press('Escape');
+    await expect(canvas).toHaveAttribute('data-world-held', 'false');
+  });
+}

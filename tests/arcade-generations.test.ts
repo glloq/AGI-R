@@ -14,7 +14,7 @@ import { MINI_GAME_RULES } from '../src/content/mini-game-rules';
 it('ARC-01 · catalogue publié et partition historique', () => {
   expect(new Set(MINI_GAME_IDS).size).toBe(18);
   expect(GENERATIONS.map(g => MINI_GAME_IDS.filter(id => MINI_GAMES[id].generation === g).length)).toEqual([4, 8, 6, 0]);
-  expect(GENERATIONS.map(catalogue)).toEqual([['lights'], ['paddle'], ['pipes'], ['classifier']]);
+  expect(GENERATIONS.map(catalogue)).toEqual([['lights', 'black-box'], ['paddle'], ['pipes', 'fault-finder'], ['classifier']]);
   for (const id of ALL_MINI_GAME_IDS) {
     expect(miniGameIcon(id)).toContain('<svg');
     expect(MINI_GAME_RULES[id].rule).toBeTruthy();
@@ -25,12 +25,13 @@ it('ARC-01 · export, relecture et rejet des combinaisons incompatibles', () => 
   const room = insertPrefab(createClosedRoom('arcade', 'Arcade', { width: 8, depth: 8, height: 3 }), 'arcade-cabinet', [1, 0, 1]);
   const withGrid = (grid: object) => ({ ...room, entities: room.entities.map(e => e.mechanism?.type === 'terminal'
     ? { ...e, mechanism: { ...e.mechanism, grid: { size: 4, seed: 32, ...grid } } } : e) });
-  for (const grid of [{ generation: 'g0', game: 'lights', window: { size: 'large', accent: '#ffb000' } }, { game: 'paddle', choice: ['pipes', 'snake'] }, ...GENERATIONS.map(generation => ({ generation, game: catalogue(generation)[0] }))]) {
+  for (const grid of [{ generation: 'g0', game: 'lights', window: { size: 'large', accent: '#ffb000' } }, { game: 'paddle', choice: ['pipes', 'snake'] }, ...GENERATIONS.flatMap(generation => catalogue(generation).map(game => ({ generation, game }))),
+    { generation: 'g0', game: 'black-box', choice: ['lights', 'black-box'] }, { generation: 'g2', game: 'pipes', choice: ['pipes', 'fault-finder'] }]) {
     const level = gameLevel(roomSchema.parse(withGrid(grid)));
     const read = roomSchema.parse(JSON.parse(JSON.stringify(level.room)));
     expect(read.entities.find(e => e.mechanism?.type === 'terminal')?.mechanism).toMatchObject({ grid });
   }
-  for (const grid of [{ generation: 'g2', game: 'pipes', window: { frame: 'arcade' } }, { game: 'classifier' }, { generation: 'g0', game: 'pipes' }, { generation: 'g1', game: 'snake' },
+  for (const grid of [{ game: 'black-box' }, { generation: 'g0', game: 'fault-finder' }, { generation: 'g2', game: 'pipes', window: { frame: 'arcade' } }, { game: 'classifier' }, { generation: 'g0', game: 'pipes' }, { generation: 'g1', game: 'snake' },
     { generation: 'g1', game: 'paddle', choice: ['paddle', 'lights'] }, { generation: 'g3', game: 'classifier', choice: ['classifier', 'classifier'] }]) {
     expect(() => roomSchema.parse(withGrid(grid))).toThrow();
   }

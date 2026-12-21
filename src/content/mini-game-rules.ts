@@ -14,6 +14,10 @@ export interface MiniGameRule {
 }
 
 export const MINI_GAME_RULES: Readonly<Record<MiniGameId, MiniGameRule>> = {
+  'black-box': { rule: 'Sonder les entrées et identifier la règle qui donne toujours la sortie Q.',
+    hint: 'A à E changent les bits. Entrée sonde. ↑ ↓ sélectionnent une règle, Espace valide. ET exige deux 1, OU au moins un, XOR un seul.', done: 'Règle identifiée.' },
+  'fault-finder': { rule: 'Trouver le premier module dont la sortie diffère du signal attendu.',
+    hint: 'Flèches ou toucher pour sélectionner. Entrée mesure, Espace accuse. Le défaut inverse toutes les sorties à partir du module en panne.', done: 'Défaut isolé.' },
   classifier: { rule: 'Déduire la règle des exemples puis trier six pièces sans erreur.',
     hint: 'A accepte, R refuse. Entrée continue. XOR signifie un seul des deux critères.', done: 'Les six pièces sont bien classées.' },
   target: { rule: 'Toucher les cibles avant qu’elles ne s’éteignent',

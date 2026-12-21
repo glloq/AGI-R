@@ -7,6 +7,8 @@ import { CABINET_COLORS, MINI_GAMES, type MiniGameId } from './mini-games';
 
 /** The drawing of each icon (SVG children); `c` is the game's colour. */
 const SHAPES: Readonly<Record<MiniGameId, (c: string) => string>> = {
+  'black-box': c => `<g stroke="${c}" fill="none" stroke-width="2"><path d="M1 7h5M1 17h5M18 12h5M6 4h12v16H6zM10 9a2 2 0 1 1 2 2v2m0 2v2"/></g>`,
+  'fault-finder': c => `<g stroke="${c}" fill="none" stroke-width="2"><path d="M1 7h6l3 6 3-8 3 5h7M1 18h7m8 0h7M12 14v4m0 2v2"/></g>`,
   classifier: c => `<g stroke="${c}" stroke-width="2" fill="none"><circle cx="5" cy="6" r="3"/><path d="M2 20l4-7 4 7zM10 6h4l4 6-5 5M18 12h5"/></g>`,
   target: c => `<circle cx="12" cy="12" r="9" fill="none" stroke="${c}" stroke-width="2.5"/><circle cx="12" cy="12" r="4" fill="${c}"/>`,
   pairs: c => `<rect x="3" y="5" width="8" height="14" rx="2" fill="${c}"/><rect x="13" y="5" width="8" height="14" rx="2" fill="none" stroke="${c}" stroke-width="2"/><circle cx="7" cy="12" r="2" fill="#fff"/>`,

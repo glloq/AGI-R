@@ -15,6 +15,8 @@ import './mini-game-window.css';
 /** Draws the board as first seen; may return what the level means (« Cibles : 0 / 8 · … », JEUX-1). */
 type Preview = (canvas: HTMLCanvasElement, settings: MiniGameSettings, palette: ReturnType<typeof paletteOf>) => string | void;
 const GAMES: Record<MiniGameId, () => Promise<{ mount: MountMiniGame; preview: Preview }>> = {
+  'black-box': () => import('./mini-games/black-box'),
+  'fault-finder': () => import('./mini-games/fault-finder'),
   classifier: () => import('./mini-games/classifier'),
   pipes: () => import('./grid-game-panel'),
   sliding: () => import('./grid-game-panel'),
