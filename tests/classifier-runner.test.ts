@@ -1,3 +1,5 @@
+import { mount as maze, mazeGame } from '../src/apps/mini-games/maze';
+import { mount as wheels, wheelsGame } from '../src/apps/mini-games/wheels';
 import { accepts, classifierRound } from '../src/content/classifier';
 import { beep } from '../src/apps/mini-games/beeps';
 import { createClosedRoom } from '../src/content/room-builder';
@@ -19,7 +21,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function harness(game: 'classifier' | 'paddle', session: object | undefined, win = vi.fn(() => true)) {
+function harness(game: 'classifier' | 'paddle' | 'wheels' | 'maze', session: object | undefined, win = vi.fn(() => true)) {
   let now = 0, serial = 0;
   const frames = new Map<number, FrameRequestCallback>();
   vi.stubGlobal('performance', { now: () => now });
@@ -47,16 +49,18 @@ function harness(game: 'classifier' | 'paddle', session: object | undefined, win
   const storage = { getItem: vi.fn(() => '{"other":3}'), setItem: vi.fn() };
   vi.stubGlobal('localStorage', storage);
   const status = vi.fn();
-  const draw = game === 'classifier' ? vi.spyOn(classifierGame, 'draw') : vi.spyOn(paddleGame, 'draw');
-  const mount = game === 'classifier' ? classifier : paddle;
-  const board = mount({ id: 'cabinet', session, solved: false, status, win, palette: paletteOf(undefined, game === 'classifier' ? 'g3' : 'g1'),
-    settings: { game, generation: game === 'classifier' ? 'g3' : 'g1', size: 4, seed: 19 } });
+  const draw = game === 'wheels' ? vi.spyOn(wheelsGame, 'draw') : game === 'maze' ? vi.spyOn(mazeGame, 'draw')
+    : game === 'classifier' ? vi.spyOn(classifierGame, 'draw') : vi.spyOn(paddleGame, 'draw');
+  const mount = { classifier, paddle, wheels, maze }[game];
+  const generation = game === 'classifier' ? 'g3' : game === 'paddle' ? 'g1' : 'g0';
+  const board = mount({ id: 'cabinet', session, solved: false, status, win, palette: paletteOf(undefined, generation),
+    settings: { game, generation, size: 4, seed: 19 } });
   const key = (key: string, repeat = false) => canvas.dispatchEvent(Object.assign(new Event('keydown'), { key, repeat }));
   const tap = (clientX: number, clientY: number) => canvas.dispatchEvent(Object.assign(new Event('pointerdown'), { clientX, clientY, pointerType: 'touch', button: 0 }));
   return { board, doc, canvas, key, tap, draw, status, advance, frames, win, storage };
 }
 
-for (const game of ['classifier', 'paddle'] as const) {
+for (const game of ['classifier', 'paddle', 'maze', 'wheels'] as const) {
   it(game + ' · dix secondes à 60 Hz sans entrée', () => {
     const { board, key, draw, status, advance, frames } = harness(game, {});
     advance(10);
@@ -65,7 +69,7 @@ for (const game of ['classifier', 'paddle'] as const) {
     draw.mockClear();
     status.mockClear();
     advance(10);
-    expect([draw.mock.calls.length, status.mock.calls.length, frames.size]).toEqual(game === 'classifier' ? [0, 0, 0] : [300, 300, 1]);
+    expect([draw.mock.calls.length, status.mock.calls.length, frames.size]).toEqual(game !== 'paddle' ? [0, 0, 0] : [300, 300, 1]);
     key('p');
     draw.mockClear();
     advance(10);
@@ -175,5 +179,55 @@ it('Classifier · une erreur sonne une fois et une défaite ne crée pas de reco
   expect(vi.mocked(beep).mock.calls.map(([kind]) => kind)).toEqual([...Array(6).fill('bad'), 'lose']);
   expect(h.win).not.toHaveBeenCalled();
   expect(h.storage.setItem).not.toHaveBeenCalled();
+  h.board.dispose();
+});
+
+it('G0 · la répétition du labyrinthe ne tourne que pendant le maintien', () => {
+  const h = harness('maze', {});
+  const step = vi.spyOn(mazeGame, 'step');
+  h.key('Enter');
+  h.key('ArrowRight');
+  h.key('ArrowRight', true);
+  expect(step).toHaveBeenCalledTimes(1);
+  expect(h.frames.size).toBe(1);
+  h.advance(0.2);
+  expect(step.mock.calls.at(-1)![0].repeat).toBeGreaterThan(0);
+  h.advance(0.1);
+  expect(step.mock.calls.at(-1)![0].repeat).toBeLessThanOrEqual(0.11);
+  h.canvas.dispatchEvent(Object.assign(new Event('keyup'), { key: 'ArrowRight' }));
+  expect(h.frames.size).toBe(0);
+  step.mockClear();
+  h.advance(10);
+  expect(step).not.toHaveBeenCalled();
+  h.key('ArrowDown');
+  h.key('p');
+  expect(h.frames.size).toBe(0);
+  h.key('p');
+  h.key('ArrowDown');
+  h.board.restart();
+  expect(h.frames.size).toBe(0);
+  h.key('Enter');
+  h.key('ArrowLeft');
+  h.board.dispose();
+  expect(h.frames.size).toBe(0);
+});
+
+it('G0 · une touche par cran, réflexion comptée sans la pause', () => {
+  const h = harness('wheels', {});
+  h.key('Enter');
+  h.advance(3);
+  h.key('ArrowUp');
+  h.key('ArrowUp', true);
+  h.key('p');
+  h.advance(4);
+  h.key('p');
+  h.advance(2);
+  const state = h.draw.mock.calls.at(-1)![1];
+  if (!('digits' in state)) throw new Error('Molettes attendues');
+  expect(state.digits[0]).toBe(1);
+  for (const digit of state.secret) h.key(String(digit));
+  h.key('Enter');
+  expect(h.win).toHaveBeenCalledTimes(1);
+  expect(JSON.parse(h.storage.setItem.mock.calls[0]![1])).toMatchObject({ 'wheels:1::': 5 });
   h.board.dispose();
 });

@@ -83,6 +83,23 @@ function drawSliding(g: CanvasRenderingContext2D, grid: PipeGrid, cursor: number
   g.textBaseline = 'middle';
   grid.tiles.forEach((tile, cell) => {
     const x = MARGIN + (cell % size) * CELL, y = MARGIN + Math.floor(cell / size) * CELL;
+    if (palette.generation === 'g0') {
+      const { accent, background } = palette;
+      const active = cell === cursor;
+      g.strokeStyle = accent; g.lineWidth = active ? 4 : 2;
+      g.strokeRect(x + 4, y + 4, CELL - 8, CELL - 8);
+      g.fillStyle = accent;
+      if (!tile) {
+        for (let j = 0; j < 5; j++) g.fillRect(x + 12 + j * 7, y + 26, 4, 4);
+        return;
+      }
+      if (active) g.fillRect(x + 8, y + 8, CELL - 16, CELL - 16);
+      g.fillStyle = active ? background : accent;
+      g.font = 'bold 26px monospace';
+      g.fillText(String(tile), x + CELL / 2, y + CELL / 2);
+      if (tile === cell + 1) g.fillRect(x + 15, y + 42, 26, 3);
+      return;
+    }
     if (tile === 0) { g.fillStyle = cell === cursor ? mix(palette.dim, palette.ink, 0.2) : mix(palette.background, '#000000', 0.3); roundRect(g, x + 2, y + 2, CELL - 4, CELL - 4, 6); g.fill(); return; }
     block(g, x + 3, y + 3, CELL - 6, CELL - 6, solved ? mix(palette.good, palette.background, 0.5) : cell === cursor ? mix(palette.dim, palette.ink, 0.3) : tile === cell + 1 ? mix(palette.good, palette.dim, 0.75) : mix(palette.dim, palette.ink, 0.1), 8);
     g.fillStyle = palette.ink;

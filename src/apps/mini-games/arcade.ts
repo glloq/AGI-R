@@ -37,6 +37,8 @@ export interface ArcadeGame<S extends ArcadeState> {
   init(level: number, seed: number, tune?: Tune): S;
   /** Only step on a fresh press or tap. Return false for an input with no visible effect. */
   readonly eventDriven?: true;
+  /** An event-driven board may need the normal clock while a direction is held. */
+  readonly repeatDirections?: true;
   /** Advances `seconds` (at most 0.05); sets `phase` to won or lost. */
   step(state: S, input: ArcadeInput, seconds: number): void | boolean;
   draw(g: CanvasRenderingContext2D, state: S, palette: Palette): void;
@@ -78,7 +80,11 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
     const pressed = new Set<string>();
     let taps: { x: number; y: number; alt?: boolean }[] = [];
     let pointer: { x: number; y: number } | undefined;
-    let frame = 0, last = 0;
+    let frame = 0, last = 0, decision = 0;
+    const release = () => {
+      held.clear();
+      if (game.repeatDirections) { cancelAnimationFrame(frame); frame = 0; }
+    };
     // MJ-4: the time of the game, for the record of this game and level in this browser.
     const recordKey = () => `${id}:${level}:${tune.lives ?? ''}:${tune.goal ?? ''}`;
     let played = 0, newRecord = false;
@@ -133,21 +139,30 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
       pressed.clear();
       taps = [];
       advance(input, seconds);
-      if (state.phase === 'play') frame = requestAnimationFrame(tick);
+      if (state.phase === 'play' && (!game.eventDriven || held.size)) frame = requestAnimationFrame(tick);
     };
 
     // An event-driven game has no frames between decisions. Count all the time
     // spent thinking, including the final confirmation, without the physics cap.
     const countThinking = () => {
       const now = performance.now();
-      played += (now - last) / 1000;
-      last = now;
+      played += (now - decision) / 1000;
+      decision = now;
     };
     const advance = (input: ArcadeInput, seconds: number) => {
       const before = game.tally(state);
       const heard = game.voice?.(state) ?? 0;
       if (game.eventDriven) {
-        if (!canvas.isConnected || game.step(state, input, 0) === false) return;
+        if (!canvas.isConnected) return;
+        let changed = false;
+        // Repeats use the same bounded substeps as the real-time loop.
+        let left = seconds;
+        do {
+          if (game.step(state, input, Math.min(0.05, left)) !== false) changed = true;
+          left -= 0.05;
+        } while (left > 1e-9 && state.phase === 'play');
+        if (!changed) return;
+        if (state.phase !== 'play') release();
         countThinking();
       } else {
         // Keys and taps count once, in the first small step.
@@ -174,10 +189,10 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
       if (pausedGame === on) return;
       pausedGame = on;
       canvas.dataset.miniPaused = String(on);
-      held.clear();
+      release();
       if (game.eventDriven) {
         if (on) countThinking();
-        else last = performance.now();
+        else decision = performance.now();
       } else if (on) { cancelAnimationFrame(frame); frame = 0; } else { last = 0; if (!frame) frame = requestAnimationFrame(tick); }
       show();
     };
@@ -189,7 +204,7 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
       last = 0;
       pressed.clear();
       taps = [];
-      if (game.eventDriven) last = performance.now();
+      if (game.eventDriven) decision = performance.now();
       else if (!frame) frame = requestAnimationFrame(tick);
       show();
     };
@@ -214,13 +229,20 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
       }
       if (game.eventDriven) {
         advance({ ...NO_INPUT, pressed: new Set([key]) }, 0);
+        if (game.repeatDirections && state.phase === 'play' && (LEFT.has(key) || RIGHT.has(key) || UP.has(key) || DOWN.has(key))) {
+          held.add(key);
+          last = performance.now();
+          if (!frame) frame = requestAnimationFrame(tick);
+        }
         return;
       }
       held.add(key);
       if (!event.repeat) pressed.add(key);
     });
     listen('contextmenu', event => event.preventDefault());
-    listen('keyup', event => { held.delete(event.key.toLowerCase()); });
+    listen('keyup', event => {
+      if (held.delete(event.key.toLowerCase()) && !held.size && game.repeatDirections) release();
+    });
     listen('blur', () => { held.clear(); if (state.phase === 'play') pause(true); });
     if (!game.eventDriven) listen('pointermove', event => { pointer = canvasPoint(canvas, event); });
     listen('pointerdown', event => {
@@ -242,7 +264,7 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
       focus: () => canvas.focus(),
       restart: () => {
         pausedGame = false;
-        if (game.eventDriven) delete canvas.dataset.miniPaused;
+        if (game.eventDriven) { release(); delete canvas.dataset.miniPaused; }
         state = fresh();
         show();
       },
