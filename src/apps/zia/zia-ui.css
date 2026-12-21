@@ -94,5 +94,10 @@
 }
 .zia-phone-type { display: flex; gap: 6px; padding: 6px 10px; border-top: 1px solid rgba(166, 255, 58, .2); }
 .zia-phone-type[hidden] { display: none; }
+/* Lot ALL-IA: who the player writes to, when several AIs answer. */
+.zia-phone-to { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 10px 0; border-top: 1px solid rgba(166, 255, 58, .2); }
+.zia-phone-to[hidden] { display: none; }
+.zia-phone-to-pick { padding: 2px 8px; border-radius: 10px; border: 1px solid var(--zia-ink, #a6ff3a); background: transparent; color: var(--zia-ink, #a6ff3a); font: inherit; font-size: .72rem; cursor: pointer; opacity: .65; }
+.zia-phone-to-pick[aria-pressed="true"] { opacity: 1; background: rgba(255, 255, 255, .12); font-weight: 700; }
 .zia-phone-input { flex: 1; min-width: 0; padding: 5px 8px; border-radius: 12px; border: 1px solid rgba(166, 255, 58, .35); background: rgba(0, 0, 0, .35); color: inherit; font: inherit; font-size: .8rem; }
 .zia-phone-send { border: 0; border-radius: 12px; padding: 5px 10px; background: #a6ff3a; color: #041a0b; font-weight: 600; font-size: .75rem; }

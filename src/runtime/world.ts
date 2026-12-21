@@ -840,6 +840,18 @@ export class World {
   }
 
   /**
+   * The start capsule under R-01's boot (greg, 2026-12-20): the simulation is held, but its door
+   * opens so that it ends its move as the boot hands over to the game's view. `begin`: start it
+   * now (once). Returns whether the capsule moved.
+   */
+  openStartUnderBoot(seconds: number, begin: boolean) {
+    if (begin && this.capsules.begin()) this.changes++;
+    if (this.capsules.starting !== 'opening') return false;
+    this.stepCapsules(seconds);
+    return true;
+  }
+
+  /**
    * The capsules at each tick: the start one opens, R-01 docked and still on an open one takes
    * energy from its reserve, and once out of the start capsule it stands up as the level asks.
    */
@@ -922,7 +934,7 @@ export class World {
       },
       // Z-10: « ZIA répond » in a dialogue shares her mood with her messages.
       ziaMood: (who?: AiCastId) => this.zia.moodOf(who ?? 'zia'),
-      ziaAffection: () => this.zia.affection, ziaHeard: (id: string) => this.zia.heard(id),
+      ziaAffection: (who?: AiCastId) => this.zia.affectionOf(who ?? 'zia'), ziaHeard: (id: string, who?: AiCastId) => this.zia.heard(id, who ?? 'zia'),
       history: () => this.history,
       stat: (id: StatId) => this.stats.value(id),
       setZiaMood: mood => { this.zia.state.mood = mood; this.changes++; },
@@ -967,7 +979,7 @@ export class World {
       dialogue: (id: string) => { if (this.dialogues.start(id)) this.changes++; },
       scores: (board: string | undefined) => this.showScores(board),
       ziaMood: (who?: AiCastId) => this.zia.moodOf(who ?? 'zia'),
-      ziaAffection: () => this.zia.affection, ziaHeard: (id: string) => this.zia.heard(id),
+      ziaAffection: (who?: AiCastId) => this.zia.affectionOf(who ?? 'zia'), ziaHeard: (id: string, who?: AiCastId) => this.zia.heard(id, who ?? 'zia'),
       history: () => this.history,
       stat: (id: StatId) => this.stats.value(id),
       say: (text: string, seconds: number, style?: 'title' | 'note') => {
@@ -1462,7 +1474,7 @@ export class World {
     if (action.type === 'capsule-start') return this.capsules.begin() && this.changed(true);
     // Answering ZIA is not an action of the robot: allowed during a cinematic too.
     if (action.type === 'zia-answer') return this.answerZia(action.seq, action.choice);
-    if (action.type === 'zia-type') return this.typeZia(action.text);
+    if (action.type === 'zia-type') return this.typeZia(action.text, action.to);
     // A cinematic that locks the controls refuses the player's actions (the head still follows the
     // camera when only driving and actions are locked).
     const lock = this.controlLock;
@@ -1594,7 +1606,7 @@ export class World {
   }
 
   /** ZA-3: the player writes to ZIA; her keywords answer, and may send a message to the logic. */
-  private typeZia(text: string) {
+  private typeZia(text: string, to: AiCastId = 'zia') {
     // Lot DG-1: a dialogue waiting on a typed question takes the words first.
     if (this.zia.network(this.player) >= ZIA_ANSWER_NETWORK && this.dialogues.active) {
       const clean = text.trim();
@@ -1603,7 +1615,7 @@ export class World {
         return this.changed(true);
       }
     }
-    const message = this.zia.type(text, this.time, this.player, this.room.ziaKeywords, this.reactions?.reader);
+    const message = this.zia.type(text, this.time, this.player, this.room.ziaKeywords, this.reactions?.reader, to);
     if (message === undefined) return false;
     this.stats.add('zia-answers');
     if (this.zia.babbled) this.stats.add('zia-babble');
