@@ -243,12 +243,12 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
 
   /** Every entry of the library as one searchable list, with the control that uses it. */
   function entries(): (Searchable & { source: Filter; kind: Kind; make(): HTMLElement })[] {
-    const familyLabel = { primitives: 'Primitives forme', profiles: 'Profilés forme', mechanical: 'Pièces mécaniques forme', platforms: 'Plateformes forme' } as const;
+    const familyLabel = { primitives: 'Primitives forme', profiles: 'Profilés forme', mechanical: 'Pièces mécaniques forme', platforms: 'Plateformes forme', furniture: 'Meubles forme étagère' } as const;
     return [
       ...(Object.keys(primitives) as PrimitiveId[]).map(id => ({ key: `shape:${id}`, label: primitives[id].label, where: familyLabel[primitives[id].family], source: 'shapes' as const, kind: 'object' as const, make: () => primitiveItem(id) })),
       ...(['text', 'image'] as const).map(panel => ({ key: `panel:${panel}`, label: panel === 'text' ? 'Panneau texte' : 'Panneau image', where: 'Panneaux forme affiche écriteau étiquette', source: 'shapes' as const, kind: 'object' as const, make: () => panelItem(panel) })),
       ...kitAssetIds.map(id => ({ key: `kit:${id}`, label: kitAssets[id].label, where: `${kitGroupOf(id)} ${kitAssets[id].category} kit`, source: 'kit' as const, kind: 'object' as const, make: () => kitItem(id, true) })),
-      ...Object.keys(dressings).map(key => ({ key: `assembly:${key}`, label: prefabLibrary[key]!.label, where: 'Mobilier garni assemblage d’objets fixes meuble kit', source: 'kit' as const, kind: 'assembly' as const, make: () => assemblyItem(key) })),
+      ...Object.keys(dressings).filter(key => !dressings[key]!.base.startsWith('form:')).map(key => ({ key: `assembly:${key}`, label: prefabLibrary[key]!.label, where: 'Mobilier garni assemblage d’objets fixes meuble kit', source: 'kit' as const, kind: 'assembly' as const, make: () => assemblyItem(key) })),
       ...animatedAssemblies().filter(key => key !== 'robot-arm').map(key => ({ key: `assembly:${key}`, label: prefabLibrary[key]!.label, where: 'Assemblages animés mécanisme porte kit', source: 'kit' as const, kind: 'animated' as const, make: () => assemblyItem(key) })),
       { key: 'rigged:yellow-arm', label: 'Bras robotique jaune', where: 'Assemblages animés mécanisme bras robot articulé liaison jaune animations kit industrie', source: 'kit' as const, kind: 'animated' as const, make: () => yellowArmItem() },
       { key: 'rigged:robot-arm', label: 'Bras robotisé articulé', where: 'Assemblages animés mécanisme bras robot articulé liaison kit', source: 'kit' as const, kind: 'animated' as const, make: () => riggedArmItem() },
@@ -355,7 +355,7 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
     }
     if (kind === 'assembly' && shows('kit')) {
       // Lot HABILLAGE-1: the kit's bare furniture with its objects, opened as an editable assembly.
-      parts.push(section('dressed', 'Mobilier garni du kit', Object.keys(dressings).map(assemblyItem)));
+      parts.push(section('dressed', 'Mobilier garni du kit', Object.keys(dressings).filter(key => !dressings[key]!.base.startsWith('form:')).map(assemblyItem)));
     }
     if (shows('mine')) parts.push(section('mine', 'Mes créations', mine.map(mineRow)));
     if (kind === 'object' && shows('models')) parts.push(section('models', 'Modèles importés', models.map(modelItem)));

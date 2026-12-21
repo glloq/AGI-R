@@ -9,14 +9,14 @@ import { garnishOf, regarnish } from '../src/content/dressed-prefabs';
 import { currentRoomSchema } from '../src/content/room';
 
 // Complexe, the crash test map: the dark room's shelf, bare in the kit, dressed by an assembly (lot HABILLAGE-1).
-describe('Complexe : l’étagère de la pièce sombre garnie par un assemblage (lot HABILLAGE-1)', () => {
+describe('Complexe : l’étagère réglable de la pièce sombre garnie par un assemblage (HABILLAGE-1, MEUBLES-1)', () => {
   it('l’étagère nue et ses objets forment un seul assemblage, posés dans sa boîte, sans dépasser les garde-fous', () => {
     const room = complexeRoom();
     const shelf = room.entities.find(entity => entity.id === DRESSED_SHELF)!;
-    expect(shelf.model).toBe('dry-store-shelf');
+    expect(shelf.form?.shape).toBe('shelving');
     const items = room.entities.filter(entity => entity.parent === DRESSED_SHELF);
-    expect(items.map(item => item.model)).toEqual(['cardboard-box', 'cardboard-box', 'cardboard-box', 'cardboard-box', 'barrel']);
-    for (const item of [shelf, ...items]) expect(item.assembly).toBe('dressed-dry-store-shelf-1');
+    expect(items.map(item => item.model)).toEqual(['cardboard-box', 'archive-boxes', 'archive-boxes', 'cardboard-box']);
+    for (const item of [shelf, ...items]) expect(item.assembly).toBe('dressed-shelving-1');
     for (const item of items) {
       expect(item.solid).toBe(false);
       for (const axis of [0, 1, 2]) {
@@ -45,6 +45,6 @@ describe('Complexe : l’étagère de la pièce sombre garnie par un assemblage 
     const world = new World(direct());
     const shelf = world.room.entities.find(entity => entity.id === DRESSED_SHELF)!;
     expect(shelf.solid).toBe(true);
-    expect(world.room.entities.filter(entity => entity.parent === DRESSED_SHELF)).toHaveLength(5);
+    expect(world.room.entities.filter(entity => entity.parent === DRESSED_SHELF)).toHaveLength(4);
   });
 });

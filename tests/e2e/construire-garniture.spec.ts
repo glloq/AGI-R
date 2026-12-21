@@ -15,7 +15,7 @@ test('Déco › Garniture : poser un bureau garni, changer sa garniture dans l�
   await expect(left.locator('[data-tool-family="deco"]')).toHaveAttribute('aria-pressed', 'true');
   const side = left.locator('[data-equipment-side]');
   await expect(side.locator('[data-equipment-group="Bureau et accueil"]')).toBeVisible();
-  await expect(side.locator('[data-equipment-model]')).toHaveCount(44);
+  await expect(side.locator('[data-equipment-model]')).toHaveCount(45);
   await side.locator('[data-equipment-model="prefab:dressed-desk"]').click();
   const item = side.locator('[data-equipment-item]').last();
   await expect(item).toContainText('Bureau');
@@ -43,6 +43,15 @@ test('Déco › Garniture : poser un bureau garni, changer sa garniture dans l�
   await expect(page.locator('[data-garnish-panel] [data-garnish-arrangement="3"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-garnish-panel] [data-garnish="tidy"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-garnish-panel] [data-garnish-state]')).toContainText('6 objets');
+  // MEUBLES-1 (docs/134): the parametric shelving, wider in the inspector, carries more objects.
+  await side.locator('[data-equipment-model="prefab:dressed-shelving"]').click();
+  await side.locator('[data-equipment-item]').last().click();
+  await expect(page.locator('[data-form-settings="shelving"]')).toBeVisible();
+  const state = page.locator('[data-garnish-panel] [data-garnish-state]');
+  const before = Number((await state.textContent())!.match(/(\d+) objet/)![1]);
+  await page.locator('[data-form-settings="shelving"] [data-form-param="w"]').fill('2.4');
+  await expect.poll(async () => Number((await page.locator('[data-garnish-panel] [data-garnish-state]').textContent())!.match(/(\d+) objet/)![1])).toBeGreaterThan(before);
+  await expect(page.locator('[data-garnish-panel] [data-garnish="tidy"]')).toHaveAttribute('aria-pressed', 'true');
   if (process.env.AGI_R_SHOTS) {
     // Pictures for greg: each furniture with several arrangements, one after the other.
     const view = page.locator('canvas[data-robot-model]');
