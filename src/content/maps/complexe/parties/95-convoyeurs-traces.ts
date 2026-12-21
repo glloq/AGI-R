@@ -20,7 +20,7 @@ export const LINE_CRATE = 'caisse-ligne';
 export default {
   entities: ({ add }) => {
     add({
-      id: LINE_CRATE, label: 'Caisse de la ligne', position: [4.7, 0.21, 1.5], size: [0.3, 0.3, 0.3], color: '#b07a3a', solid: true, model: 'cargo-crate',
+      id: LINE_CRATE, label: 'Carton de la ligne', position: [4.7, 0.21, 1.5], size: [0.3, 0.3, 0.3], color: '#b58a55', solid: true, model: 'cardboard-box',
       mechanism: { type: 'push-block', weight: 10 },
     } as Entity);
   },
