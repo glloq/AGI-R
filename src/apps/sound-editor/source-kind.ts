@@ -1,6 +1,7 @@
 import { cueForSignal, type Cue } from '../../audio/cues';
 import type { Reaction } from '../../content/reactions';
 import type { Entity, Room } from '../../content/room';
+import { playsLoop } from '../../content/sound-loops';
 import type { IconName } from '../icons';
 
 /**
@@ -61,7 +62,8 @@ export function ambienceReaction(id: string, source: Entity, start: AmbienceStar
  * ZIA; an ambience speaker is « continu » when its reaction repeats it, « ambiance » otherwise.
  */
 export function soundKindOf(room: Room, entity: Entity): SoundKind {
-  if (entity.mechanism?.type !== 'speaker') return 'interaction';
+  // A conveyor or a machine that only hums while it runs (SONS-CACHES): « continu ».
+  if (entity.mechanism?.type !== 'speaker') return cuesOf(entity).length === 0 && playsLoop(entity) ? 'continuous' : 'interaction';
   if (entity.soundPurpose !== 'ambience') return 'zia';
   // A sound point (SO-U6): its background noise never stops.
   if (entity.soundLoop) return 'continuous';
@@ -80,6 +82,14 @@ const USAGES: Readonly<Record<Cue, string>> = {
   detect: 'À la détection', shutter: 'À l’impression', lamp: 'À l’allumage', hop: 'Au saut', chime: 'Avant l’annonce',
 };
 
+/**
+ * The objects the atelier Sons lists (SONS-CACHES, greg 2026-12-21: no sound may stay hidden):
+ * a sound on a signal, a loop in the game (a conveyor's rub included) or machine phases.
+ */
+export function isSoundSource(entity: Entity) {
+  return cuesOf(entity).length > 0 || playsLoop(entity) || Object.keys(entity.soundEvents ?? {}).length > 0;
+}
+
 /** The usage of a sound of a source: when it plays, in the author's words (lot SO-U3). */
 export function usageOf(entity: Entity, cue: Cue) {
   return cue === 'chime' && entity.soundPurpose === 'ambience' ? 'À chaque lecture de l’ambiance' : USAGES[cue];
@@ -88,5 +98,6 @@ export function usageOf(entity: Entity, cue: Cue) {
 /** The author changed how this source sounds (a sound, its volume, its reach or what walls let through). */
 export function soundTuned(entity: Entity) {
   return entity.soundCues !== undefined || entity.soundGain !== undefined ||
-    entity.soundReach !== undefined || entity.soundTransmission !== undefined;
+    entity.soundReach !== undefined || entity.soundTransmission !== undefined ||
+    (entity.mechanism?.type !== 'speaker' && (entity.soundLoop !== undefined || entity.soundEvents !== undefined));
 }
