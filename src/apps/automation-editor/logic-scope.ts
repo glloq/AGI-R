@@ -3,12 +3,16 @@ import type { Room } from '../../content/room';
 import type { LevelLogic, LogicLine } from '../../content/level-logic';
 import { el } from './reaction-dom';
 
-/** A piece filters references, never the reach of a memory or message. */
+/**
+ * A piece filters references, never the reach of a memory or message. ORCH-G7 (docs/131): the piece
+ * is no longer a list of the bar (the summary opens a piece as its sheet); a band of the graph still
+ * shows its piece alone.
+ */
 export function mountScope(root: HTMLElement, draw: () => void) {
-  const part = el('select', { 'aria-label': 'Pièce du plan' });
+  let part = '';
   const signal = el('select', { 'aria-label': 'Signal du niveau' });
-  root.append(part, signal);
-  part.onchange = signal.onchange = draw;
+  root.append(signal);
+  signal.onchange = draw;
   const objectives = new Map<string, string>();
   const owners = new Map<string, string>();
   const names = new Map<string, string>();
@@ -36,7 +40,7 @@ export function mountScope(root: HTMLElement, draw: () => void) {
         names.set(group.id, group.label);
         for (const id of group.members) if (!backstage.has(id)) owners.set(id, group.id);
       }
-      options(part, 'Toutes les pièces', groups.map(group => new Option(group.label, group.id)));
+      if (!names.has(part)) part = '';
       objectives.clear();
       for (const step of room.objectives?.steps ?? []) objectives.set('objective:' + step.id, step.signal);
       const signals = logic.sections.filter(section => section.system === 'memory' || section.system === 'message' || section.system === 'objective');
@@ -44,13 +48,13 @@ export function mountScope(root: HTMLElement, draw: () => void) {
         new Option(line.system === 'objective' ? 'Objectif · ' + line.label + ' · ' + line.detail
           : (line.system === 'memory' ? 'Mémoire · ' : 'Message · ') + line.label, line.system + ':' + line.key))));
     },
-    active: () => !!(part.value || signal.value),
+    active: () => !!(part || signal.value),
     /** The piece shown alone ('' : every piece), for the bands of the graph (ORCH-3). */
-    piece: () => part.value,
-    setPiece(id: string) { part.value = [...part.options].some(item => item.value === id) ? id : ''; },
-    clear() { part.value = signal.value = ''; },
+    piece: () => part,
+    setPiece(id: string) { part = names.has(id) ? id : ''; },
+    clear() { part = signal.value = ''; },
     includes(line: LogicLine) {
-      if (part.value && !places(line).has(part.value)) return false;
+      if (part && !places(line).has(part)) return false;
       if (!signal.value) return true;
       const goal = objectives.get(signal.value);
       if (goal) return line.system === 'objective' ? 'objective:' + line.key === signal.value

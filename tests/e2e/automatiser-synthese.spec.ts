@@ -2,16 +2,16 @@ import { expect, test } from '@playwright/test';
 import { fixtureRoom, openTestRoom } from './helpers';
 import { hooks } from './ui';
 
-test('le filtre pièce du plan laisse accessibles les autres circuits du niveau', async ({ page }) => {
+test('la feuille d’une pièce du plan garde ses circuits, le niveau garde les autres (ORCH-G7)', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'automatiser', start: 'sandbox' });
   await page.locator('[data-auto-view="mixed"]').dispatchEvent('click');
-  const part = page.getByRole('combobox', { name: 'Pièce du plan' });
-  const rules = page.locator('[data-mixed-line^="rule:"]');
+  const rules = page.locator('[data-logic-graph] [data-mixed-line^="rule:"]');
   await expect(rules).toHaveCount(2);
-  await part.selectOption('local');
-  await expect(rules).toHaveCount(1);
-  await expect(rules).toHaveAttribute('data-mixed-line', 'rule:voyant-local/in');
-  await part.selectOption('');
+  // Le sommaire ouvre la pièce en feuille : seul son circuit y est.
+  await page.locator('[data-summary-piece="local"]').click();
+  await expect(page.locator('[data-sheet-tab="piece:local"]')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('[data-sheet-canvas] [data-kind="while"][data-mixed-line="rule:voyant-local/in"]')).toBeVisible();
+  await page.locator('[data-sheet-tab=""]').click();
   await expect(rules).toHaveCount(2);
 });
 

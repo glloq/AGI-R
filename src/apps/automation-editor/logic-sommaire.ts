@@ -20,9 +20,10 @@ export function mountLogicSummary(root: HTMLElement, host: { show(target: LogicT
     fill(summary: LogicSummary | undefined) {
       if (!summary) { root.replaceChildren(); return; }
       const { shown } = summary;
-      const whole = !shown.piece && !shown.topic && !shown.sheet;
+      const whole = !shown.overview && !shown.piece && !shown.topic && !shown.sheet;
       const parts: HTMLElement[] = [
         el('h3', { text: 'Sommaire' }),
+        row('Vue d’ensemble', String(summary.pieces.length), { 'data-summary': 'overview' }, { kind: 'overview' }, !!shown.overview, 'Le plan des pièces : ce qui s’y déclenche et ce qui passe de l’une à l’autre'),
         row('Tout le niveau', String(summary.total), { 'data-summary': 'level' }, { kind: 'level' }, whole, 'Toute la logique du niveau dans le graphe'),
       ];
       if (summary.pieces.length) {

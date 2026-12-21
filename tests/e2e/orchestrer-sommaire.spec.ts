@@ -23,23 +23,27 @@ test('Orchestrer · sommaire, arrivée depuis Construire sans grisage, clic sans
   await expect(graph.locator('[data-chosen]')).toHaveCount(1);
   await expect.poll(() => graph.locator('.logic-node[data-dim]').count()).toBeGreaterThan(5);
   await expect(summary.locator('[data-summary-object]')).toHaveCount(0);
-  // Une pièce du sommaire ne garde que sa bande ; « Tout le niveau » rend tout, sans grisage.
+  // Une pièce du sommaire s'ouvre en feuille de nœuds (ORCH-G3) ; « Tout le niveau » rend le graphe des liens.
   const all = page.locator('[data-summary="level"]');
   const piece = summary.locator('[data-summary-piece]').first();
+  const pieceId = await piece.getAttribute('data-summary-piece');
   await piece.click();
   await expect(piece).toHaveAttribute('aria-current', 'true');
-  await expect(graph.locator('[data-graph-lane]')).toHaveCount(1);
+  const sheet = page.locator('[data-sheet-canvas]');
+  await expect(sheet).toBeVisible();
+  await expect(page.locator(`[data-sheet-tab="piece:${pieceId}"]`)).toHaveAttribute('aria-selected', 'true');
+  await expect(sheet.locator('.sheet-node').first()).toBeVisible();
   await all.click();
   await expect(all).toHaveAttribute('aria-current', 'true');
+  await expect(sheet).toBeHidden();
   await expect(graph.locator('.logic-node[data-dim]')).toHaveCount(0);
   expect(await graph.locator('[data-graph-lane]').count()).toBeGreaterThan(2);
-  // Une énigme (le groupe des réactions) ne montre que ses réactions et ce qu'elles partagent.
-  const before = await graph.locator('[data-graph-node]').count();
+  // Une énigme (le groupe des réactions) : sa feuille, un onglet de plus.
   const topic = summary.locator('[data-summary-topic="ZIA"]');
   await topic.click();
   await expect(topic).toHaveAttribute('aria-current', 'true');
-  await expect.poll(() => graph.locator('[data-graph-node]').count()).toBeLessThan(before);
-  await expect(graph.locator('[data-mixed-line^="reaction:"]').first()).toBeVisible();
+  await expect(page.locator('[data-sheet-tab="topic:ZIA"]')).toHaveAttribute('aria-selected', 'true');
+  await expect(sheet.locator('.sheet-node[data-kind="when"]').first()).toBeVisible();
   await all.click();
   // Un clic sur une réaction loin dans le graphe la laisse à l'écran (le graphe ne remonte plus en haut).
   const id = await graph.locator('[data-mixed-line^="reaction:"]').last().getAttribute('data-mixed-line');

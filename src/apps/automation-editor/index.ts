@@ -896,10 +896,75 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   slotClose.dataset.autoReactionClose = '';
   slotClose.textContent = 'Fermer';
   slotClose.title = 'Revenir à l’objet choisi';
-  slotHead.append(slotTitle, slotWide, slotClose);
+  // ORCH-G2 (docs/131): « Quand / Faire », the card of a reaction in a large window over the graph,
+  // in three columns; the tree, the 3D view and its « désigner » stay at hand around it.
+  const slotBig = document.createElement('button');
+  slotBig.type = 'button';
+  slotBig.dataset.autoReactionBig = '';
+  slotBig.textContent = '⤢ Quand / Faire';
+  slotBig.title = 'La fiche en grand, en trois colonnes : ce qui la lance, ce qui doit être vrai, ce qu’elle fait (double clic sur la réaction dans le graphe)';
+  slotHead.append(slotTitle, slotBig, slotWide, slotClose);
   const slotBody = document.createElement('div');
   slotBody.className = 'auto-reaction-body';
-  reactionSlot.append(slotHead, slotBody);
+  const slotAway = document.createElement('p');
+  slotAway.className = 'auto-reaction-away';
+  slotAway.textContent = 'Ouverte en grand dans « Quand / Faire ».';
+  slotAway.hidden = true;
+  reactionSlot.append(slotHead, slotAway, slotBody);
+  const bigWindow = document.createElement('section');
+  bigWindow.className = 'auto-quand-faire';
+  bigWindow.dataset.quandFaire = '';
+  bigWindow.setAttribute('role', 'dialog');
+  bigWindow.setAttribute('aria-label', 'Quand / Faire');
+  bigWindow.hidden = true;
+  const bigHead = document.createElement('div');
+  bigHead.className = 'auto-quand-faire-head';
+  const bigTitle = document.createElement('strong');
+  bigTitle.textContent = 'Quand / Faire';
+  const bigHint = document.createElement('span');
+  bigHint.textContent = 'Se lit de gauche à droite : ce qui la lance, ce qui doit être vrai à cet instant, puis ce qu’elle fait de haut en bas.';
+  const bigClose = document.createElement('button');
+  bigClose.type = 'button';
+  bigClose.dataset.quandFaireClose = '';
+  bigClose.textContent = 'Fermer';
+  bigClose.title = 'Revenir au graphe (Échap) ; la fiche reste à droite';
+  bigHead.append(bigTitle, bigHint, bigClose);
+  const bigBody = document.createElement('div');
+  bigBody.className = 'auto-quand-faire-body';
+  bigWindow.append(bigHead, bigBody);
+  function openBig() {
+    if (docked?.kind !== 'reaction' || !bigWindow.isConnected && !mountBig()) return;
+    reactionsPanel.dock(bigBody);
+    bigWindow.hidden = false;
+    slotAway.hidden = false;
+    slotBody.hidden = true;
+    slotBig.hidden = true;
+    bigWindow.querySelector<HTMLElement>('[data-rx-jump="label"], .rx-title')?.focus({ preventScroll: true });
+  }
+  function closeBig(back = true) {
+    if (bigWindow.hidden) return;
+    bigWindow.hidden = true;
+    slotAway.hidden = true;
+    slotBody.hidden = false;
+    slotBig.hidden = false;
+    if (back && docked && docked.kind !== 'rule') reactionsPanel.dock(slotBody);
+  }
+  /** The window lies over the graph, in the atelier's body. */
+  function mountBig() {
+    const body = q('[data-auto-mixed]').parentElement;
+    if (!body) return false;
+    body.append(bigWindow);
+    return true;
+  }
+  slotBig.onclick = openBig;
+  bigClose.onclick = () => closeBig();
+  bigWindow.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    const target = event.target as HTMLElement;
+    if (target.closest('[data-rx-picker], select, dialog')) return;
+    event.stopPropagation();
+    closeBig();
+  });
   const rightBelow = document.createElement('div');
   rightBelow.className = 'auto-below';
   rightBelow.append(reactionSlot, objectSheet);
@@ -909,6 +974,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   rulesRoot.before(rulesHome);
   function undockReaction() {
     if (reactionSlot.hidden) return;
+    closeBig(false);
     if (docked?.kind === 'rule') { rulesHome.after(rulesRoot); rules.show(false); }
     else reactionsPanel.dock(undefined);
     reactionSlot.hidden = true;
@@ -923,11 +989,14 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     if (docked?.kind === 'rule') undockReaction();
     if (id === undefined) id = kind === 'reaction' ? shownReaction?.id ?? '' : '';
     else if (kind === 'memory') reactionsPanel.openMemory(id); else if (kind === 'reaction') reactionsPanel.open(id);
-    reactionsPanel.dock(slotBody);
+    reactionsPanel.dock(bigWindow.hidden ? slotBody : bigBody);
     docked = { kind, id };
+    if (kind !== 'reaction') closeBig();
+    slotBig.hidden = kind !== 'reaction' || !bigWindow.hidden;
     slotTitle.textContent = kind === 'memory' ? `Mémoire · ${editor.document?.memories?.find(item => item.id === id)?.label ?? id}`
       : kind === 'link' ? 'Lien d’état'
       : shownReaction?.id === id ? shownReaction.label : 'Réaction';
+    bigTitle.textContent = 'Quand / Faire · ' + slotTitle.textContent;
     reactionSlot.hidden = false;
     rightBelow.setAttribute('data-reaction', '');
     return true;
@@ -992,6 +1061,17 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     },
   }, signal, objectSheet);
   const mixedRoot = q('[data-auto-mixed]');
+  // ORCH-G2: a second click on the same reaction of the graph opens « Quand / Faire » (the first one
+  // redraws the graph, so the browser's dblclick may not reach the node).
+  let lastPress: { id: string; at: number } | undefined;
+  mixedRoot.addEventListener('click', event => {
+    const node = (event.target as HTMLElement).closest<HTMLElement>('[data-mixed-line^="reaction:"]');
+    if (!node || event.shiftKey) { lastPress = undefined; return; }
+    const id = node.dataset.mixedLine!, at = event.timeStamp;
+    const again = lastPress?.id === id && at - lastPress.at < 600;
+    lastPress = again ? undefined : { id, at };
+    if (again) setTimeout(openBig);
+  }, { capture: true, signal });
   let mixed: ReturnType<typeof mountMixed> | undefined;
   let summaryBound = false;
   // ORCH-G1 (docs/131): the summary above the lines of the left panel; it drives the graph's filters.
