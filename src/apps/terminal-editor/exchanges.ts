@@ -5,7 +5,7 @@ import { conditionText, stepText, triggerText } from '../../content/reaction-wor
 import { ZIA_DIRECTIONS, ZIA_INTENTS, ZIA_LIMITS, ZIA_MOODS, ZIA_NETWORK_WORDS, ziaDirections, ziaIntents, ziaMoods, type ZiaDirection, type ZiaMood, type ZiaNetwork } from '../../content/zia';
 import { ziaSays } from '../../content/zia-lines';
 import {
-  addAnswer, addQuestion, insertStep, moveStep, newExchange, reactionsOn, removeExchange, removeStep, replaceStep, SIMPLE_TRIGGER_WORDS, withReaction, ziaExchanges,
+  addAnswer, addQuestion, exchangeOwner, insertStep, moveStep, newExchange, reactionsOn, removeExchange, removeStep, replaceStep, SIMPLE_TRIGGER_WORDS, withReaction, ziaExchanges,
   type SimpleTrigger, type StepPath,
 } from '../../content/zia-exchanges';
 import { button, check, choice, field, h, input } from './dom';
@@ -29,6 +29,14 @@ export interface ExchangesHost {
   choose(id: string | undefined): void;
   /** Lot DG-4: shows a dialogue in « Dialogues » (after a conversion). */
   openDialogue?(id: string): void;
+  /** Lot ALL-IA: the AI of the cast chosen above (her exchanges, her words, her affection; absent: ZIA). */
+  who?(): AiCastId;
+}
+
+/** Lot ALL-IA: the exchanges of the AI chosen above. */
+function exchangesOf(host: ExchangesHost, room: Room) {
+  const who = host.who?.() ?? 'zia';
+  return ziaExchanges(room).filter(item => exchangeOwner(item.reaction) === who);
 }
 
 type ZiaStep = Extract<Step, { do: 'zia' }>;
@@ -47,18 +55,20 @@ export function renderExchangeList(host: ExchangesHost, list: HTMLElement) {
   const room = host.room();
   list.replaceChildren();
   if (!room) return;
-  const all = ziaExchanges(room);
+  const who = host.who?.() ?? 'zia';
+  const name = aiCast[who].name;
+  const all = exchangesOf(host, room);
   const chosen = host.chosen() ?? all[0]?.reaction.id;
   // Lot DG-4 (greg 2026-12-17): when ZIA speaks is Orchestrer's; a new exchange starts with the level.
   const add = button('+ Échange', () => {
     const current = host.room();
     if (!current) return;
-    const made = newExchange(current, `Échange ${all.length + 1}`, defaultTrigger(current, 'level-starts'));
-    if (host.commit(made.room)) { host.choose(made.id); host.report('Nouvel échange : ZIA dit une phrase au début du niveau. Le moment se change dans Orchestrer.'); }
-  }, 'Un nouvel échange de ZIA (au début du niveau ; le moment se règle dans Orchestrer)', { ziaAddExchange: '' });
+    const made = newExchange(current, `Échange ${all.length + 1}`, defaultTrigger(current, 'level-starts'), 'Bonjour, R-01.', undefined, who);
+    if (host.commit(made.room)) { host.choose(made.id); host.report(`Nouvel échange : ${name} dit une phrase au début du niveau. Le moment se change dans Orchestrer.`); }
+  }, `Un nouvel échange de ${name} (au début du niveau ; le moment se règle dans Orchestrer)`, { ziaAddExchange: who });
   const items = h('ul', { className: 'zia-exchange-list' });
-  items.dataset.ziaExchanges = '';
-  items.setAttribute('aria-label', 'Échanges de ZIA (flèches haut et bas pour passer de l’un à l’autre)');
+  items.dataset.ziaExchanges = who;
+  items.setAttribute('aria-label', `Échanges de ${name} (flèches haut et bas pour passer de l’un à l’autre)`);
   // ZA-5: ↑ ↓ go from one exchange to the next, the focus follows.
   items.addEventListener('keydown', event => {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
@@ -91,20 +101,23 @@ export function renderExchangeList(host: ExchangesHost, list: HTMLElement) {
   for (const item of all) if (!item.answerOf) entry(item.reaction, 0);
   for (const item of all) entry(item.reaction, 0);
   list.append(h('div', { className: 'zia-exchange-add' }, add), items);
-  if (!all.length) list.append(h('p', { className: 'term-hint', textContent: 'ZIA ne dit encore rien dans ce niveau. « + Échange » : elle parle au début du niveau (Orchestrer règle le moment), ou créez un dialogue dans « Dialogues ».' }));
+  if (!all.length) list.append(h('p', { className: 'term-hint', textContent: `${name} n’a encore aucun échange dans ce niveau. « + Échange » : elle parle au début du niveau (Orchestrer règle le moment), ou créez un dialogue dans « Dialogues ».` }));
 }
 
 /** The chosen exchange as a conversation (centre) and its settings with the phone (right). */
 export function renderExchange(host: ExchangesHost, panel: HTMLElement, settings: HTMLElement) {
   const room = host.room();
   if (!room) return;
-  const all = ziaExchanges(room);
-  const id = host.chosen() ?? all[0]?.reaction.id;
-  const reaction = all.find(item => item.reaction.id === id)?.reaction;
+  const owner = host.who?.() ?? 'zia';
+  const ownerName = aiCast[owner].name;
+  const all = exchangesOf(host, room);
+  const id = host.chosen();
+  // The exchange chosen stays shown when its first speaker changes (it then lists under her face).
+  const reaction = (ziaExchanges(room).find(item => item.reaction.id === id) ?? all[0])?.reaction;
   if (!reaction) {
     panel.append(h('div', { className: 'zia-empty' },
-      h('h3', { textContent: 'Les échanges de ZIA' }),
-      h('p', { textContent: 'Un échange, c’est ce que ZIA dit à un moment du niveau : une phrase, une question avec les réponses du joueur, sa réponse à chacune. Créez-en un à gauche.' })));
+      h('h3', { textContent: `Les échanges de ${ownerName}` }),
+      h('p', { textContent: `Un échange, c’est ce que ${ownerName} dit à un moment du niveau : une phrase, une question avec les réponses du joueur, sa réponse à chacune. Créez-en un à gauche.` })));
     return;
   }
   const put = (next: Reaction, done?: string) => {
@@ -175,21 +188,21 @@ export function renderExchange(host: ExchangesHost, panel: HTMLElement, settings
     const kind = choice([['text', 'écrit'], ['say', 'réplique type'], ['none', 'change d’humeur']], words, value => {
       const rest = omit(step, 'text', 'say', 'direction');
       set(value === 'text' ? { ...rest, text: 'Bonjour, R-01.' } : value === 'say' ? { ...rest, say: 'hello' } : { ...rest, mood: rest.mood ?? 'happy' });
-    }, 'Ce que ZIA fait', `kind.${key}`);
+    }, `Ce que ${aiCast[step.who ?? 'zia'].name} fait`, `kind.${key}`);
     const mood = choice(MOOD_CHOICES, step.mood ?? '', value => {
       const rest = omit(step, 'mood');
       set(value ? { ...rest, mood: value as ZiaMood } : rest);
-    }, 'Humeur de ZIA', `mood.${key}`);
+    }, `Humeur de ${aiCast[step.who ?? 'zia'].name}`, `mood.${key}`);
     mood.dataset.ziaMood = key;
     const affection = choice(AFFECTION_CHOICES, String(step.affection ?? 0), value => {
       const rest = omit(step, 'affection');
       set(Number(value) ? { ...rest, affection: Number(value) } : rest);
-    }, 'Affection de ZIA', `aff.${key}`);
+    }, `Affection de ${aiCast[step.who ?? 'zia'].name}`, `aff.${key}`);
     affection.dataset.ziaAffection = key;
     const body: Node[] = [];
     if (step.text !== undefined) {
       const text = h('textarea', { value: step.text, rows: 2, maxLength: 200 });
-      text.setAttribute('aria-label', 'Ce que dit ZIA');
+      text.setAttribute('aria-label', `Ce que dit ${aiCast[step.who ?? 'zia'].name}`);
       text.dataset.termKey = `text.${key}`;
       text.dataset.ziaText = key;
       text.onchange = () => { const value = text.value.trim(); if (value) set({ ...step, text: value }); };
@@ -226,28 +239,29 @@ export function renderExchange(host: ExchangesHost, panel: HTMLElement, settings
       answers.append(button('+ réponse du joueur', () => putRoom(current => addAnswer(current, reaction.id, path, `Réponse ${(step.choices?.length ?? 0) + 1}`, 'D’accord.'), 'Réponse ajoutée, avec la réplique de ZIA qui suit.'),
         'Un bouton de plus pour le joueur, et ce que ZIA répond', { ziaAddAnswer: key }));
     }
-    // Lot IA-3 (docs/96): who of the cast writes; the affection stays ZIA's (greg's answer 902).
+    // Lot IA-3 (docs/96): who of the cast writes; lot ALL-IA: each has her own affection.
     const who = step.who ?? 'zia';
     const speaker = choice(aiCastIds.map(id => [id, aiCast[id].name] as const), who, value => {
-      const rest = omit(step, 'who', ...(value === 'zia' ? [] : ['affection'] as const));
+      const rest = omit(step, 'who');
       set(value === 'zia' ? rest : { ...rest, who: value as AiCastId }, `${aiCast[value as AiCastId].name} parle.`);
     }, 'Qui écrit', `who.${key}`);
     speaker.dataset.ziaWho = key;
     speaker.className = 'zia-who';
     speaker.style.color = aiCast[who].ink;
     const node = h('div', { className: 'zia-bubble', dataset: { mood: step.mood ?? 'neutral', who } },
-      h('div', { className: 'zia-bubble-head' }, speaker, kind, mood, ...(who === 'zia' ? [affection] : [])), ...body, answers);
+      h('div', { className: 'zia-bubble-head' }, speaker, kind, mood, affection), ...body, answers);
     node.style.setProperty('--cast-ink', aiCast[who].ink);
     return node;
   };
   drawSteps(reaction.do, [], thread);
   const end = reaction.do.length;
+  const mine = owner === 'zia' ? {} : { who: owner as Exclude<AiCastId, 'zia'> };
   const addBar = h('div', { className: 'zia-add-bar' },
-    button('+ ZIA dit', () => setSteps(insertStep(reaction.do, [end], { do: 'zia', text: '…' }), 'ZIA dit une phrase de plus.'), 'Une bulle de plus', { ziaAddLine: '' }),
+    button(`+ ${ownerName} dit`, () => setSteps(insertStep(reaction.do, [end], { do: 'zia', text: '…', ...mine }), `${ownerName} dit une phrase de plus.`), 'Une bulle de plus', { ziaAddLine: '' }),
     button('+ Question oui / non', () => putRoom(current => addQuestion(current, reaction.id, [end], 'Tu es d’accord ?', [
       { label: 'Oui', reply: 'Parfait !', mood: 'happy', affection: 5 }, { label: 'Non', reply: 'Tant pis…', mood: 'sulky', affection: -5 },
-    ]), 'Question ajoutée : deux boutons, et la réponse de ZIA à chacun (dans la liste à gauche).'), 'ZIA pose une question ; le joueur répond par un bouton', { ziaAddQuestion: '' }),
-    button('+ Réplique type', () => setSteps(insertStep(reaction.do, [end], { do: 'zia', say: 'bravo' }), 'Réplique type ajoutée : une phrase tirée au hasard selon son humeur.'), 'Oui, non, bravo, boude, direction… dits selon son humeur', { ziaAddSay: '' }),
+    ], owner), `Question ajoutée : deux boutons, et la réponse de ${ownerName} à chacun (dans la liste à gauche).`), `${ownerName} pose une question ; le joueur répond par un bouton`, { ziaAddQuestion: '' }),
+    button('+ Réplique type', () => setSteps(insertStep(reaction.do, [end], { do: 'zia', say: 'bravo', ...mine }), 'Réplique type ajoutée : une phrase tirée au hasard selon son humeur.'), 'Oui, non, bravo, boude, direction… dits selon son humeur', { ziaAddSay: '' }),
     button('+ Pause', () => setSteps(insertStep(reaction.do, [end], { do: 'wait', seconds: 2 })), 'Attendre avant la suite', { ziaAddPause: '' }),
     button('+ Réseau', () => setSteps(insertStep(reaction.do, [end], { do: 'zia-network', value: 0 })), 'Couper ou rendre le réseau de ZIA', { ziaAddNetwork: '' }));
   const title = input(reaction.label, value => { const clean = value.trim().slice(0, 80); if (clean) put({ ...reaction, label: clean }, 'Renommé.'); }, 'text', 'Nom de l’échange', `label.${reaction.id}`);
@@ -274,7 +288,7 @@ export function renderExchange(host: ExchangesHost, panel: HTMLElement, settings
     field('Une seule fois par partie', check(reaction.once === true, value => { const rest = omit(reaction, 'once'); put(value ? { ...rest, once: true } : rest); }, 'Une seule fois par partie', `once.${reaction.id}`)),
     field('Activé', check(reaction.enabled !== false, value => { const rest = omit(reaction, 'enabled'); put(value ? rest : { ...rest, enabled: false }); }, 'Activé', `on.${reaction.id}`)),
     button('Supprimer l’échange', () => { putRoom(current => removeExchange(current, reaction.id), 'Échange supprimé (avec les suites de ses réponses) ; Ctrl+Z pour revenir.'); host.choose(undefined); }, 'Retire l’échange et les suites de ses réponses', { ziaRemoveExchange: '' }),
-    h('h3', { textContent: 'Sur le téléphone' }), phone(room, reaction));
+    h('h3', { textContent: 'Sur le téléphone' }), phone(room, reaction, owner));
 }
 
 /** « Quand … » of an exchange, in words. */
@@ -321,7 +335,7 @@ export function whenEditor(room: Room, reaction: Reaction, put: (next: Reaction,
 }
 
 /** Her lines as the player reads them on the phone (the first ones, without waiting). */
-function phone(room: Room, reaction: Reaction) {
+function phone(room: Room, reaction: Reaction, owner: AiCastId) {
   const screen = h('div', { className: 'zia-phone-screen' });
   let seq = 0;
   for (const step of reaction.do) {
@@ -331,7 +345,7 @@ function phone(room: Room, reaction: Reaction) {
     if (step.choices?.length) screen.append(h('div', { className: 'zia-phone-choices' }, ...step.choices.map(answer => h('span', { textContent: answer.label }))));
   }
   if (!screen.childElementCount) screen.append(h('p', { className: 'term-hint', textContent: 'Rien à lire.' }));
-  const frame = h('div', { className: 'zia-phone' }, h('div', { className: 'zia-phone-top', textContent: 'ZIA' }), screen);
+  const frame = h('div', { className: 'zia-phone' }, h('div', { className: 'zia-phone-top', textContent: aiCast[owner].name }), screen);
   frame.dataset.ziaPhone = '';
   return frame;
 }

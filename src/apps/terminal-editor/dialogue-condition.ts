@@ -21,7 +21,8 @@ export function conditionEditor(room: Room, condition: Condition, set: (next: Co
   }
   const memories = room.memories ?? [];
   const subjects: Pair[] = [
-    ...aiCastIds.map(who => [who === 'zia' ? 'mood' : `mood:${who}`, `Humeur de ${aiCast[who].name}`] as const), ['affection', 'Affection de ZIA (0 à 100)'], ['ending', 'Fin de la partie précédente'],
+    ...aiCastIds.map(who => [who === 'zia' ? 'mood' : `mood:${who}`, `Humeur de ${aiCast[who].name}`] as const),
+    ...aiCastIds.map(who => [who === 'zia' ? 'affection' : `affection:${who}`, `Affection de ${aiCast[who].name} (0 à 100)`] as const), ['ending', 'Fin de la partie précédente'],
     ...historyTermCounters.map(counter => [`played:${counter}`, `Nombre de ${historyTermWords[counter]}`] as const),
     ...memories.filter(memory => memory.kind !== 'steps').map(memory => [`memory:${memory.id}`, `Mémoire « ${memory.label} »`] as const),
   ];
@@ -29,6 +30,7 @@ export function conditionEditor(room: Room, condition: Condition, set: (next: Co
     if (subject === 'mood') return { ziaMood: 'happy', is: true };
     if (subject.startsWith('mood:')) return { ziaMood: 'happy', is: true, who: subject.slice(5) as AiCastId };
     if (subject === 'affection') return { ziaAffection: 'at-least', value: 50 };
+    if (subject.startsWith('affection:')) return { ziaAffection: 'at-least', value: 50, who: subject.slice(10) as AiCastId };
     if (subject === 'ending') return { lastEnding: 'won', is: true };
     if (subject.startsWith('played:')) return { played: subject.slice(7) as (typeof historyTermCounters)[number], compare: 'at-least', value: 1 };
     const memory = memories.find(item => `memory:${item.id}` === subject);
@@ -36,7 +38,7 @@ export function conditionEditor(room: Room, condition: Condition, set: (next: Co
     if (memory) return { memory: memory.id, compare: 'at-least', value: 1 };
     return undefined;
   };
-  const subjectOf = (term: Term) => 'ziaMood' in term ? (term.who && term.who !== 'zia' ? `mood:${term.who}` : 'mood') : 'ziaAffection' in term ? 'affection' : 'lastEnding' in term ? 'ending'
+  const subjectOf = (term: Term) => 'ziaMood' in term ? (term.who && term.who !== 'zia' ? `mood:${term.who}` : 'mood') : 'ziaAffection' in term ? (term.who && term.who !== 'zia' ? `affection:${term.who}` : 'affection') : 'lastEnding' in term ? 'ending'
     : 'played' in term ? `played:${term.played}` : 'memory' in term && !('step' in term) ? `memory:${term.memory}` : undefined;
   const compares: Pair[] = comparisons.map(mode => [mode, comparisonWords[mode]] as const);
   const list = h('ol', { className: 'dlg-terms' });
