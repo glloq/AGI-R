@@ -1,0 +1,160 @@
+import { zzfxSamples } from '../../src/audio/zzfx';
+
+/**
+ * The instruments, made from ZzFX when a score is loaded. ZzFX draws one wave at a time; a note is
+ * two or three of them added once, then only read back at the right speed while playing.
+ */
+export interface Layer {
+  /** ZzFX's shape: 0 sine, 1 triangle, 2 saw, 4 noise, 5 square. */
+  readonly shape: number;
+  /** Times the note's pitch (or Hz for a drum). */
+  readonly ratio: number;
+  readonly gain: number;
+  /** Time constant of the fade (s); absent, the wave is steady. */
+  readonly fade?: number;
+  readonly curve?: number;
+  /** Low-pass, as a multiple of the note's pitch; for a drum, ZzFX's filter in Hz (< 0 low-pass). */
+  readonly cut?: number;
+  readonly slide?: number;
+  readonly deltaSlide?: number;
+}
+export interface Instrument {
+  readonly label: string;
+  readonly seconds: number;
+  readonly layers: readonly Layer[];
+  /** Steady instruments repeat the end of their sample while the key is held. */
+  readonly loop?: boolean;
+  /** Rise and fall of a note (s, time constants). */
+  readonly attack: number;
+  readonly release: number;
+  readonly gain: number;
+}
+
+export const INSTRUMENTS: Readonly<Record<string, Instrument>> = {
+  basse: { label: 'Basse ronde', seconds: 1.1, attack: 0.003, release: 0.05, gain: 0.62, layers: [
+    { shape: 0, ratio: 1, gain: 0.75, fade: 0.9 }, { shape: 2, ratio: 1, gain: 0.3, fade: 0.32, cut: 5 }, { shape: 0, ratio: 2, gain: 0.18, fade: 0.25 } ] },
+  basseSynthe: { label: 'Basse synthé', seconds: 1, loop: true, attack: 0.004, release: 0.05, gain: 0.5, layers: [
+    { shape: 2, ratio: 1, gain: 0.5, cut: 7 }, { shape: 5, ratio: 0.997, gain: 0.3, cut: 5 }, { shape: 0, ratio: 1, gain: 0.4 } ] },
+  nappe: { label: 'Nappe chaude', seconds: 1.2, loop: true, attack: 0.16, release: 0.3, gain: 0.3, layers: [
+    { shape: 2, ratio: 0.9965, gain: 0.34, cut: 5 }, { shape: 2, ratio: 1.0035, gain: 0.34, cut: 5 }, { shape: 0, ratio: 1, gain: 0.35 } ] },
+  cordes: { label: 'Cordes synthé', seconds: 1.2, loop: true, attack: 0.09, release: 0.18, gain: 0.27, layers: [
+    { shape: 2, ratio: 0.994, gain: 0.35, cut: 11 }, { shape: 2, ratio: 1, gain: 0.35, cut: 11 }, { shape: 2, ratio: 1.006, gain: 0.35, cut: 11 } ] },
+  orgue: { label: 'Orgue', seconds: 0.8, loop: true, attack: 0.012, release: 0.04, gain: 0.3, layers: [
+    { shape: 0, ratio: 1, gain: 0.5 }, { shape: 0, ratio: 2, gain: 0.3 }, { shape: 0, ratio: 3.001, gain: 0.2 }, { shape: 0, ratio: 4, gain: 0.1 } ] },
+  piano: { label: 'Piano électrique', seconds: 2, attack: 0.002, release: 0.09, gain: 0.5, layers: [
+    { shape: 0, ratio: 1, gain: 0.7, fade: 0.75 }, { shape: 0, ratio: 2.001, gain: 0.2, fade: 0.4 }, { shape: 1, ratio: 1.002, gain: 0.2, fade: 0.5 }, { shape: 0, ratio: 14, gain: 0.12, fade: 0.07 } ] },
+  cloche: { label: 'Cloche', seconds: 1.8, attack: 0.001, release: 0.5, gain: 0.42, layers: [
+    { shape: 0, ratio: 1, gain: 0.7, fade: 0.65 }, { shape: 0, ratio: 2.76, gain: 0.32, fade: 0.28 }, { shape: 0, ratio: 5.4, gain: 0.2, fade: 0.13 } ] },
+  marimba: { label: 'Marimba', seconds: 0.9, attack: 0.001, release: 0.2, gain: 0.62, layers: [
+    { shape: 0, ratio: 1, gain: 0.8, fade: 0.2 }, { shape: 0, ratio: 3.99, gain: 0.25, fade: 0.05 }, { shape: 1, ratio: 9.8, gain: 0.05, fade: 0.012 } ] },
+  meneur: { label: 'Synthé meneur', seconds: 1.2, loop: true, attack: 0.008, release: 0.07, gain: 0.28, layers: [
+    { shape: 5, ratio: 1, gain: 0.35, curve: 0.6, cut: 6 }, { shape: 2, ratio: 1.004, gain: 0.35, cut: 6 }, { shape: 0, ratio: 1, gain: 0.2 } ] },
+  flute: { label: 'Flûte douce', seconds: 0.8, loop: true, attack: 0.035, release: 0.08, gain: 0.42, layers: [
+    { shape: 0, ratio: 1, gain: 0.75 }, { shape: 1, ratio: 1, gain: 0.15 }, { shape: 0, ratio: 2, gain: 0.12 } ] },
+  console: { label: 'Console 8 bits', seconds: 0.5, loop: true, attack: 0.002, release: 0.02, gain: 0.2, layers: [
+    { shape: 5, ratio: 1, gain: 0.7, curve: 0.5 } ] },
+  triangle: { label: 'Triangle 8 bits', seconds: 0.5, loop: true, attack: 0.002, release: 0.02, gain: 0.5, layers: [
+    { shape: 1, ratio: 1, gain: 0.9 } ] },
+};
+
+/** The drums, by family of General MIDI notes (`DRUM_OF`). */
+export const DRUMS: Readonly<Record<string, Instrument>> = {
+  caisse: { label: 'Grosse caisse', seconds: 0.45, attack: 0.0005, release: 0.1, gain: 1, layers: [
+    { shape: 0, ratio: 165, gain: 0.95, fade: 0.13, slide: -1.92, deltaSlide: 7.7 }, { shape: 4, ratio: 900, gain: 0.12, fade: 0.006, cut: 900 } ] },
+  claire: { label: 'Caisse claire', seconds: 0.32, attack: 0.0005, release: 0.1, gain: 0.6, layers: [
+    { shape: 4, ratio: 900, gain: 0.8, fade: 0.075, cut: 900 }, { shape: 0, ratio: 205, gain: 0.5, fade: 0.05, slide: -0.6 }, { shape: 0, ratio: 330, gain: 0.2, fade: 0.03 } ] },
+  charley: { label: 'Charleston', seconds: 0.09, attack: 0.0005, release: 0.03, gain: 0.5, layers: [
+    { shape: 4, ratio: 1500, gain: 0.8, fade: 0.022, cut: 3800 } ] },
+  ouvert: { label: 'Charleston ouvert', seconds: 0.4, attack: 0.0005, release: 0.05, gain: 0.42, layers: [
+    { shape: 4, ratio: 1500, gain: 0.8, fade: 0.12, cut: 3600 } ] },
+  cymbale: { label: 'Cymbale', seconds: 1, attack: 0.0005, release: 0.3, gain: 0.42, layers: [
+    { shape: 4, ratio: 1700, gain: 0.7, fade: 0.38, cut: 2400 }, { shape: 5, ratio: 2137, gain: 0.05, fade: 0.2, cut: 2000 } ] },
+  tom: { label: 'Tom', seconds: 0.5, attack: 0.0005, release: 0.1, gain: 0.7, layers: [
+    { shape: 0, ratio: 150, gain: 0.9, fade: 0.14, slide: -0.5, deltaSlide: 1 }, { shape: 4, ratio: 700, gain: 0.08, fade: 0.012 } ] },
+  metal: { label: 'Coup de métal', seconds: 0.5, attack: 0.0005, release: 0.1, gain: 0.32, layers: [
+    { shape: 0, ratio: 812, gain: 0.4, fade: 0.1 }, { shape: 0, ratio: 2243, gain: 0.35, fade: 0.07 }, { shape: 0, ratio: 3391, gain: 0.2, fade: 0.04 }, { shape: 4, ratio: 900, gain: 0.2, fade: 0.008, cut: 1500 } ] },
+};
+
+export function drumOf(pitch: number): string {
+  if (pitch <= 36) return 'caisse';
+  if (pitch <= 40) return pitch === 37 ? 'metal' : 'claire';
+  if (pitch === 46) return 'ouvert';
+  if (pitch === 42 || pitch === 44 || pitch === 69 || pitch === 70 || pitch === 82) return 'charley';
+  if (pitch === 49 || pitch === 51 || pitch === 52 || pitch === 55 || pitch === 57 || pitch === 59) return 'cymbale';
+  if (pitch < 51 || (pitch >= 60 && pitch <= 66)) return 'tom';
+  return 'metal';
+}
+
+/** One sample every `SPREAD` semitones: a note is never moved by more than half of it. */
+export const SPREAD = 8;
+export const rootOf = (pitch: number) => Math.round(pitch / SPREAD) * SPREAD;
+export const pitchHz = (pitch: number) => 440 * 2 ** ((pitch - 69) / 12);
+
+/** Notes at 22 kHz, as the game's other ZzFX sounds; the drums keep their highs at 44 kHz. */
+export const NOTE_RATE = 22050;
+export const DRUM_RATE = 44100;
+/** Drawn finer then averaged down: without it, the high notes of saws and squares squeal. */
+const FINER = 2;
+
+/** What a looped sample plays once before its loop (s): ZzFX's filters settle in it. */
+const SETTLE = 0.04;
+
+export interface Sample { readonly data: Float32Array; readonly rate: number; readonly loopStart: number }
+
+/** A windowed-sinc low-pass, for `FINER` times fewer samples. */
+const TAPS = 16;
+const KERNEL = Array.from({ length: TAPS }, (_, k) => {
+  const middle = k - (TAPS - 1) / 2;
+  const x = middle / FINER * 0.9;
+  return Math.sin(Math.PI * x) / (Math.PI * x) * (0.5 + 0.5 * Math.cos(Math.PI * middle / (TAPS / 2))) / FINER * 0.9;
+});
+
+function wave(params: number[], length: number, rate: number, finer: boolean): Float32Array {
+  if (!finer) return zzfxSamples(params, 1, rate);
+  const fine = zzfxSamples(params, 1, rate * FINER);
+  const out = new Float32Array(length);
+  for (let i = 0; i < length; i++) {
+    let sum = 0;
+    for (let k = 0; k < TAPS; k++) sum += (fine[i * FINER + k - TAPS / 2 + 1] ?? 0) * KERNEL[k]!;
+    out[i] = sum;
+  }
+  return out;
+}
+
+/** Makes one sample: `hz` is the note's pitch, or 0 for a drum (whose layers are in Hz). */
+export function makeSample(instrument: Instrument, hz: number): Sample {
+  const rate = hz ? NOTE_RATE : DRUM_RATE;
+  // A loop holds whole cycles of every layer: it goes round without a click, and without a blend.
+  const loop = instrument.loop ? Math.round(Math.round(instrument.seconds * hz) * rate / hz) : 0;
+  const settle = Math.round(SETTLE * rate);
+  const length = loop ? settle + loop : Math.round(instrument.seconds * rate);
+  const data = new Float32Array(length);
+  for (const layer of instrument.layers) {
+    let frequency = layer.ratio * (hz || 1);
+    if (frequency > rate * 0.45) continue;
+    if (loop) {
+      const base = hz * loop / rate;
+      let cycles = Math.round(base * layer.ratio);
+      // A layer out of tune on purpose stays so, by one cycle a loop at least.
+      if (layer.ratio !== 1 && cycles === Math.round(base)) cycles += Math.sign(layer.ratio - 1);
+      frequency = cycles * rate / loop;
+    }
+    const cut = !layer.cut ? 0 : hz ? -Math.min(rate * 0.4, layer.cut * hz) / 2 : layer.cut;
+    const params = [1, 0, frequency, 0, length / rate + 0.01, 0, layer.shape, layer.curve ?? 1, layer.slide ?? 0, layer.deltaSlide ?? 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, cut];
+    const samples = wave(params, length, rate, layer.shape === 2 || layer.shape === 5);
+    let level = layer.gain;
+    const keep = layer.fade ? Math.exp(-1 / (layer.fade * rate)) : 1;
+    for (let i = 0; i < length; i++, level *= keep) data[i]! += samples[i]! * level;
+  }
+  if (loop) {
+    // A narrow square leans to one side: straightened, so that it neither clicks nor eats the volume.
+    let mean = 0;
+    for (let i = settle; i < length; i++) mean += data[i]! / loop;
+    for (let i = 0; i < length; i++) data[i]! -= mean;
+  } else {
+    // A short fade at the very end: a sample cut before silence would click.
+    const tail = Math.min(length, Math.round(rate * 0.04));
+    for (let i = 0; i < tail; i++) data[length - 1 - i]! *= i / tail;
+  }
+  return { data, rate, loopStart: settle / rate };
+}
