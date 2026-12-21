@@ -182,3 +182,65 @@ test('MJ-8 : Caisses se joue au clavier et U annule, Tunnel démarre au clic', a
   await expect(tunnel).toHaveAttribute('data-mini-phase', 'play');
   await expect(window.locator('.mg-status')).toContainText('Tenir');
 });
+
+test('ARC-00 : retour, choix rapides, fermeture et 50 démontages', async ({ page }) => {
+  test.setTimeout(180_000);
+  const { window: panel, canvas } = await openWindow(page, { game: 'maze', size: 3, seed: 7, choice: ['maze', 'paddle', 'detector', 'snake', 'bricks'] });
+  const choose = (game: string) => panel.locator(`[data-mini-choice="${game}"]`).click();
+  const menu = panel.locator('[data-mini-menu]');
+  let unblock!: () => void;
+  const blocked = new Promise<void>(resolve => { unblock = resolve; });
+  await page.route(/\/(maze|paddle)-[^/]+\.js$/, async route => { await blocked; await route.continue(); });
+  const first = page.waitForRequest(/\/maze-.*\.js$/);
+  await choose('maze');
+  await first;
+  await menu.click();
+  const second = page.waitForRequest(/\/paddle-.*\.js$/);
+  await choose('paddle');
+  await second;
+  await menu.click();
+  await choose('detector');
+  await expect(panel.locator('[data-mini-game="detector"]')).toBeFocused();
+  const complete = Promise.all(['maze', 'paddle'].map(name => page.waitForEvent('requestfinished', request => request.url().includes('/' + name + '-'))));
+  unblock();
+  await complete;
+  await menu.click();
+  await expect(panel.locator('[data-mini-choice="maze"]')).toBeFocused();
+  const result = await panel.evaluate(async dialog => {
+    const button = (selector: string) => dialog.querySelector<HTMLButtonElement>(selector)!;
+    const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+    const old: HTMLCanvasElement[] = [];
+    for (let i = 0; i < 50; i++) {
+      button('[data-mini-choice="paddle"]').click();
+      while (!dialog.querySelector('canvas')) await frame();
+      const board = dialog.querySelector('canvas')!;
+      board.dispatchEvent(new PointerEvent('pointerdown'));
+      old.push(board);
+      button('[data-mini-menu]').click();
+    }
+    await frame();
+    return old.filter(board => !board.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', cancelable: true }))).length;
+  });
+  expect(result).toBe(0);
+  await page.route(/\/snake-[^/]+\.js$/, route => route.abort());
+  await choose('snake');
+  const retry = panel.getByRole('button', { name: 'Réessayer' });
+  await expect(retry).toBeFocused();
+  await retry.click();
+  await expect(retry).toBeFocused();
+  await menu.click();
+  let release!: () => void;
+  const wait = new Promise<void>(resolve => { release = resolve; });
+  await page.route(/\/bricks-[^/]+\.js$/, async route => { await wait; await route.continue(); });
+  const request = page.waitForRequest(/\/bricks-.*\.js$/);
+  await choose('bricks');
+  await request;
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  const finished = page.waitForEvent('requestfinished', req => req.url().includes('/bricks-'));
+  release();
+  await finished;
+  await expect(panel).toHaveCount(0);
+  await expect(canvas).toBeFocused();
+  await expect(canvas).toHaveAttribute('data-world-held', 'false');
+});

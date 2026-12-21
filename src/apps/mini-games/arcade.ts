@@ -143,7 +143,7 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
       if (sound) beep(sound, soundEnabled());
       const voice = game.voice?.(state) ?? 0;
       if (voice > 0 && voice !== heard) note(voice, soundEnabled());
-      if ((state.phase as Phase) === 'won') newRecord = keepRecord(recordKey(), Math.round(played * 10) / 10);
+      if (context.session && (state.phase as Phase) === 'won') newRecord = keepRecord(recordKey(), Math.round(played * 10) / 10);
       if ((state.phase as Phase) === 'won' && !won) { won = true; context.win(); }
       if ((state.phase as Phase) === 'lost') {
         losses++;
@@ -172,7 +172,10 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
       show();
     };
 
-    canvas.addEventListener('keydown', event => {
+    const events = new AbortController();
+    const listen = <K extends keyof HTMLElementEventMap>(type: K, handler: (event: HTMLElementEventMap[K]) => void) =>
+      canvas.addEventListener(type, handler, { signal: events.signal });
+    listen('keydown', event => {
       const key = event.key.toLowerCase();
       if (key === 'escape' || key === 'tab' || event.ctrlKey || event.metaKey) return;
       event.preventDefault();
@@ -186,11 +189,11 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
       held.add(key);
       if (!event.repeat) pressed.add(key);
     });
-    canvas.addEventListener('contextmenu', event => event.preventDefault());
-    canvas.addEventListener('keyup', event => { held.delete(event.key.toLowerCase()); });
-    canvas.addEventListener('blur', () => { held.clear(); if (state.phase === 'play') pause(true); });
-    canvas.addEventListener('pointermove', event => { pointer = canvasPoint(canvas, event); });
-    canvas.addEventListener('pointerdown', event => {
+    listen('contextmenu', event => event.preventDefault());
+    listen('keyup', event => { held.delete(event.key.toLowerCase()); });
+    listen('blur', () => { held.clear(); if (state.phase === 'play') pause(true); });
+    listen('pointermove', event => { pointer = canvasPoint(canvas, event); });
+    listen('pointerdown', event => {
       canvas.focus();
       const point = canvasPoint(canvas, event);
       pointer = point;
@@ -203,7 +206,7 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
       element: canvas,
       focus: () => canvas.focus(),
       restart: () => { pausedGame = false; state = fresh(); show(); },
-      dispose: () => { cancelAnimationFrame(frame); frame = 0; },
+      dispose: () => { events.abort(); cancelAnimationFrame(frame); frame = 0; },
     };
   };
 }

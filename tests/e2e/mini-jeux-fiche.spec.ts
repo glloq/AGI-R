@@ -1,3 +1,4 @@
+import { gridPress, lightsSolved } from "../../src/content/grid-games";
 // JEUX-1, JEUX-2, JEUX-3 (docs/115) : la fiche d'un mini-jeu suit chaque réglage sur place, le jeu
 // se joue dans la fiche (« Jouer ici »), et chaque jeu a six niveaux, de Découverte à Maître.
 import { expect, test } from '@playwright/test';
@@ -48,4 +49,44 @@ test('fiche du mini-jeu : mise à jour sur place, jeu jouable dans la fiche, six
   await expect(pipes.locator('[data-mini-start]')).toHaveText(/tuyaux à orienter/);
   await pipes.locator('[data-grid-size]').selectOption({ label: '7 × 7' });
   await expect(pipes.locator('[data-mini-start]')).toHaveText('Au départ : 49 tuyaux à orienter');
+});
+
+test('ARC-00 : gagner dans la fiche et en essai ne conserve ni grille ni record', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
+  const left = page.locator('[data-panel="left"]');
+  await left.locator(hooks.leftTab.outils).click();
+  await openTool(left, 'Mini-jeux');
+  const side = left.locator('[data-equipment-side]');
+  await side.locator('[data-equipment-model="prefab:arcade-cabinet"]').click();
+  await side.locator('[data-equipment-item]').filter({ hasText: 'Raquettes moyen' }).click();
+  await page.locator('[data-grid-settings] button[data-grid-game="lights"]').click();
+  const sheet = page.locator('[data-grid-settings="lights"]');
+  await sheet.locator('select[data-grid-size]').selectOption('2');
+  const key = 'agi-r.mini-records';
+  const records = '{"paddle:1::":12}';
+  await page.evaluate(([k, v]) => localStorage.setItem(k!, v!), [key, records]);
+  for (const trial of [false, true]) {
+    await sheet.locator(trial ? '[data-mini-trial]' : '[data-mini-play]').click();
+    const board = page.locator('canvas[data-grid-game="lights"]');
+    await expect(board).toHaveAttribute('data-grid-moves', '0');
+    const tiles = (await board.getAttribute('data-grid-tiles'))!.split(',').map(Number);
+    const grid = { size: 2, entry: 0, exit: 0, tiles };
+    const presses = Array.from({ length: 16 }, (_, mask) => [0, 1, 2, 3].filter(cell => mask & (1 << cell)))
+      .find(set => lightsSolved(set.reduce((state, cell) => gridPress('lights', state, cell), grid)))!;
+    for (const cell of presses) {
+      await board.press('ArrowUp');
+      await board.press('ArrowLeft');
+      if (cell >= 2) await board.press('ArrowDown');
+      if (cell % 2) await board.press('ArrowRight');
+      await board.press('Enter');
+    }
+    await expect(board).toHaveAttribute('data-grid-solved', 'true');
+    if (trial) await page.keyboard.press('Escape');
+    else await sheet.locator('[data-mini-play]').click();
+    await expect(board).toHaveCount(0);
+    expect(await page.evaluate(k => localStorage.getItem(k), key)).toBe(records);
+  }
+  await sheet.locator('[data-mini-trial]').click();
+  await expect(page.locator('canvas[data-grid-game="lights"]')).toHaveAttribute('data-grid-moves', '0');
 });

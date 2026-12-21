@@ -15,7 +15,8 @@ import { soundEnabled } from './layout';
 import { canvasPoint, mix, paletteOf, stageCanvas, type MountMiniGame, type Palette } from './mini-games/stage';
 
 /** The grids being played, kept when the window closes (answer 422) unless the author resets them. */
-const kept = new Map<string, { grid: PipeGrid; moves: number; key: string }>();
+type Boards = Map<string, { grid: PipeGrid; moves: number; key: string }>;
+const sessions = new WeakMap<object, Boards>();
 
 const CELL = 56;
 const MARGIN = 18;
@@ -94,7 +95,10 @@ export const mount: MountMiniGame = context => {
   const key = `${game}:${settings.size}:${settings.seed}`;
   const fresh = () => ({ grid: gridPuzzle(game, settings.size, settings.seed), moves: 0, key });
   const about = MINI_GAMES[game], rules = MINI_GAME_RULES[game];
-  let state = !settings.reset && kept.get(context.id)?.key === key ? kept.get(context.id)! : fresh();
+  const kept: Boards | undefined = context.session ? sessions.get(context.session) ?? new Map() : undefined;
+  if (context.session && kept) sessions.set(context.session, kept);
+  const previous = kept?.get(context.id);
+  let state = !settings.reset && previous?.key === key ? previous : fresh();
   let solved = context.solved;
   let cursor = 0;
   let newRecord = false;
@@ -104,7 +108,11 @@ export const mount: MountMiniGame = context => {
   canvas.setAttribute('aria-label', `Mini-jeu « ${about.label} » ${settings.size} × ${settings.size} : ${rules.rule.toLowerCase()}. ${rules.hint}`);
   canvas.dataset.gridGame = game;
   const show = () => {
-    kept.set(context.id, state);
+    if (kept) {
+      kept.delete(context.id);
+      if (!settings.reset) kept.set(context.id, state);
+      if (kept.size > 64) kept.delete(kept.keys().next().value!);
+    }
     canvas.dataset.gridMoves = String(state.moves);
     canvas.dataset.gridSolved = String(solved);
     canvas.dataset.miniPhase = solved ? 'won' : 'play';
@@ -121,7 +129,7 @@ export const mount: MountMiniGame = context => {
     if (grid === state.grid) { show(); return; }
     state = { ...state, grid, moves: state.moves + 1 };
     if (gridSolved(game, state.grid)) {
-      newRecord = keepRecord(`${key}:moves`, state.moves);
+      if (context.session) newRecord = keepRecord(`${key}:moves`, state.moves);
       solved = context.win();
     }
     beep(gridSolved(game, state.grid) ? 'win' : 'move', soundEnabled());
@@ -149,7 +157,7 @@ export const mount: MountMiniGame = context => {
     element: canvas,
     focus: () => canvas.focus(),
     restart: () => { state = fresh(); cursor = 0; show(); },
-    dispose: () => undefined,
+    dispose: () => { canvas.onclick = canvas.onkeydown = null; },
   };
 };
 

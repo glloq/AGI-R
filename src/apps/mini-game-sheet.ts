@@ -151,9 +151,11 @@ export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism
   trial.dataset.miniTrial = '';
   trial.onclick = () => {
     stop();
+    const current = nextRequest();
     void import('./mini-game-modal').then(({ openMiniGameWindow }) => {
+      if (!current()) return;
       openMiniGameWindow({ id: `trial:${entity.id}`, label: entity.label, title: terminalOf()?.prompt ?? mechanism.prompt, settings: stored(), solved: false, trial: true, win: () => true, closed: () => trial.focus() });
-    });
+    }).catch(() => failed(current));
   };
   const rule = el('p', { className: 'hint' }, `R-01 appuie sur E devant l’écran : le jeu s’ouvre dans sa fenêtre. ${rules.rule} ; réussi, l’écran donne son signal.`);
 
@@ -191,7 +193,18 @@ export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism
   play.title = 'Jouer au jeu dans la fiche, avec ses réglages (gagner ne change rien)';
   let playing: MiniGame | undefined;
   let round = 0;
+  function nextRequest() {
+    const ticket = ++round;
+    return () => ticket === round && section.isConnected;
+  }
+  function failed(current: () => boolean) {
+    if (!current()) return;
+    stop();
+    start.textContent = 'Chargement impossible. Cliquez sur Jouer ici pour réessayer.';
+  }
+  const removal = new MutationObserver(() => { if (!section.isConnected) stop(); });
   function stop() {
+    removal.disconnect();
     round++;
     playing?.dispose();
     playing = undefined;
@@ -201,12 +214,15 @@ export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism
     stage.dataset.miniPlaying = 'false';
   }
   async function playHere(focus: boolean) {
-    const ticket = ++round;
+    stop();
+    const current = nextRequest();
     const settings = stored();
-    const { playMiniGameHere } = await import('./mini-game-modal');
-    const mounted = await playMiniGameHere(settings, `sheet:${entity.id}`, text => { start.textContent = text; });
-    if (ticket !== round || !section.isConnected) { mounted.dispose(); return; }
-    playing?.dispose();
+    const mounted = await import('./mini-game-modal').then(({ playMiniGameHere }) =>
+      playMiniGameHere(settings, `sheet:${entity.id}`, text => { if (current()) start.textContent = text; }, current)
+    ).catch(() => failed(current));
+    if (!mounted) return;
+    if (!current()) { mounted.dispose(); return; }
+    removal.observe(document.body, { childList: true, subtree: true });
     playing = mounted;
     stage.replaceChildren(mounted.element);
     play.textContent = '■ Arrêter';
@@ -220,15 +236,15 @@ export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism
   function refresh() {
     const now = stored();
     const nowLook = windowOf(now.window);
-    const current = themeOf(nowLook);
-    for (const swatch of themes.querySelectorAll<HTMLElement>('[data-mini-theme]')) swatch.setAttribute('aria-pressed', String(swatch.dataset.miniTheme === current?.id));
+    const theme = themeOf(nowLook);
+    for (const swatch of themes.querySelectorAll<HTMLElement>('[data-mini-theme]')) swatch.setAttribute('aria-pressed', String(swatch.dataset.miniTheme === theme?.id));
     choicesSummary.textContent = choicesWords();
     section.dataset.gridSize = String(now.size);
     if (playing) { void playHere(false); return; }
-    const ticket = round;
-    void import('./mini-game-modal').then(({ previewMiniGame }) => previewMiniGame(preview, now)).then(line => {
-      if (ticket === round) start.textContent = line ? `Au départ : ${line}` : '';
-    });
+    const current = nextRequest();
+    void import('./mini-game-modal').then(({ previewMiniGame }) => previewMiniGame(preview, now, current)).then(line => {
+      if (current()) start.textContent = line ? `Au départ : ${line}` : '';
+    }).catch(() => failed(current));
   }
 
   // MJ-10: what most authors never change waits in « Réglages avancés » (kept open once opened).

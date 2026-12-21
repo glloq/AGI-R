@@ -52,6 +52,8 @@ export interface MiniGameWindowOptions {
   readonly host?: HTMLElement;
   /** « Essayer » in the Lab: a note says winning changes nothing. */
   readonly trial?: boolean;
+  /** Identity of the running level, shared by successive windows. */
+  readonly session?: object;
 }
 
 export interface MiniGameWindow {
@@ -125,10 +127,21 @@ export function openMiniGameWindow(options: MiniGameWindowOptions): MiniGameWind
   restart.disabled = solved;
   let game: MiniGame | undefined;
   let done = false;
+  let request = 0;
+  const clearGame = () => {
+    request++;
+    game?.dispose();
+    game = undefined;
+    easier.hidden = restart.hidden = true;
+    easier.onclick = null;
+  };
   const finish = () => {
     if (done) return;
     done = true;
-    game?.dispose();
+    clearGame();
+    dialog.onkeydown = dialog.onclose = dialog.oncancel = null;
+    cross.onclick = close.onclick = restart.onclick = others.onclick = null;
+    stage.replaceChildren();
     if (dialog.open) dialog.close();
     dialog.remove();
     options.closed();
@@ -136,44 +149,61 @@ export function openMiniGameWindow(options: MiniGameWindowOptions): MiniGameWind
   cross.onclick = finish;
   close.onclick = finish;
   // Échap (the dialog's cancel) and any other way the browser closes it.
-  dialog.addEventListener('close', finish);
+  dialog.onclose = dialog.oncancel = finish;
   // Keys stay in the window: the robot does not drive while a game is played.
-  dialog.addEventListener('keydown', event => event.stopPropagation());
+  dialog.onkeydown = event => event.stopPropagation();
   restart.onclick = () => { game?.restart(); game?.focus(); };
 
   (options.host ?? document.body).append(dialog);
   dialog.showModal();
-  const play = (chosen: MiniGameId) => void GAMES[chosen]().then(({ mount }) => {
+  const play = async (chosen: MiniGameId) => {
     if (done) return;
-    game?.dispose();
-    easier.hidden = true;
+    clearGame();
+    const ticket = request;
+    const current = () => ticket === request && dialog.open && dialog.isConnected;
     others.disabled = false;
-    restart.hidden = false;
-    game = mount({
-      id: `${options.id}:${chosen}`,
-      settings: { ...settings, game: chosen },
-      palette: paletteOf(settings.window),
-      solved: options.solved,
-      win: () => {
-        if (solved) return true;
-        solved = options.win();
-        restart.disabled = solved;
-        dialog.dataset.miniGameSolved = String(solved);
-        return solved;
-      },
-      status: text => { status.textContent = text; },
-      easier: action => {
-        easier.hidden = !action;
-        easier.onclick = action ? () => { action(); game?.focus(); } : null;
-      },
-    });
-    stage.replaceChildren(game.element);
-    game.focus();
-  });
+    status.textContent = '';
+    loading.textContent = `Chargement de « ${MINI_GAMES[chosen].label} »…`;
+    stage.replaceChildren(loading);
+    (settings.choice ? others : cross).focus();
+    try {
+      const { mount } = await GAMES[chosen]();
+      if (!current()) return;
+      restart.hidden = false;
+      game = mount({
+        session: options.trial ? undefined : options.session ?? options,
+        id: `${options.id}:${chosen}`,
+        settings: { ...settings, game: chosen },
+        palette: paletteOf(settings.window),
+        solved,
+        win: () => {
+          if (solved) return true;
+          if (!current()) return false;
+          solved = options.trial || options.win();
+          restart.disabled = solved;
+          dialog.dataset.miniGameSolved = String(solved);
+          return solved;
+        },
+        status: text => { status.textContent = text; },
+        easier: action => {
+          easier.hidden = !action;
+          easier.onclick = action ? () => { action(); game?.focus(); } : null;
+        },
+      });
+      stage.replaceChildren(game.element);
+      game.focus();
+    } catch {
+      if (!current()) return;
+      clearGame();
+      status.textContent = 'Chargement impossible.';
+      const retry = button('Réessayer');
+      retry.onclick = () => void play(chosen);
+      stage.replaceChildren(retry);
+      retry.focus();
+    }
+  };
   const menu = () => {
-    game?.dispose();
-    easier.hidden = true;
-    game = undefined;
+    clearGame();
     others.disabled = true;
     restart.hidden = true;
     status.textContent = solved ? 'Borne déjà réussie : rejouer pour le plaisir.' : 'Choisir un jeu.';
@@ -195,20 +225,21 @@ export function openMiniGameWindow(options: MiniGameWindowOptions): MiniGameWind
         entry.dataset.miniWon = '';
         entry.append(won);
       }
-      entry.onclick = () => play(id);
+      entry.onclick = () => void play(id);
       list.append(entry);
     }
     stage.replaceChildren(list);
     list.querySelector('button')?.focus();
   };
   others.onclick = menu;
-  if (settings.choice) menu(); else play(settings.game);
+  if (settings.choice) menu(); else void play(settings.game);
   return { dialog, focus: () => (game ? game.focus() : (stage.querySelector('button') ?? cross).focus()), close: finish };
 }
 
 /** MJ-4: draws a game as it looks a moment after it starts (the Studio sheet's preview). */
-export async function previewMiniGame(canvas: HTMLCanvasElement, settings: MiniGameSettings) {
+export async function previewMiniGame(canvas: HTMLCanvasElement, settings: MiniGameSettings, current: () => boolean) {
   const { preview } = await GAMES[settings.game]();
+  if (!current()) return;
   return preview(canvas, settings, paletteOf(settings.window)) ?? '';
 }
 
@@ -216,7 +247,8 @@ export async function previewMiniGame(canvas: HTMLCanvasElement, settings: MiniG
  * JEUX-2: the game itself, small, in the Studio sheet: the same game as in its window, started
  * fresh with the sheet's settings; winning changes nothing. `status` gets its bottom line.
  */
-export async function playMiniGameHere(settings: MiniGameSettings, id: string, status: (text: string) => void): Promise<MiniGame> {
+export async function playMiniGameHere(settings: MiniGameSettings, id: string, status: (text: string) => void, current: () => boolean): Promise<MiniGame | undefined> {
   const { mount } = await GAMES[settings.game]();
+  if (!current()) return;
   return mount({ id, settings: { ...settings, reset: true }, palette: paletteOf(settings.window), solved: false, win: () => true, status });
 }

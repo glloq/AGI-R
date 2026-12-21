@@ -23,6 +23,8 @@ export interface Palette {
 export interface MiniGameContext {
   /** The screen's entity: the game keeps its state by it while the level runs. */
   readonly id: string;
+  /** Only a player's level owns progress and may write records. */
+  readonly session?: object;
   readonly settings: MiniGameSettings;
   readonly palette: Palette;
   /** Already solved before opening: the game can be played again, winning changes nothing. */
