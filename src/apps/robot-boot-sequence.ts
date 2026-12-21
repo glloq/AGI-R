@@ -48,6 +48,10 @@ const ORDER = ['.robot-aim', '.player-gear', '.player-zia-network', '.player-bat
 const LATE = ['.announcement', '.zia-notify', '.zia-bubbles', '[data-status]', '.interact-button', '.jump-charge'];
 
 const T = { header: 100, word: 80, dot: 150, lines: 550, battery: 700, frame: 1000, stretch: 1350, open: 1550, icons: 1900, iconsEnd: 3350, frameBack: 2500, textOff: 3500, end: 3800 };
+/** How long the boot plays (ms), until `done`: the game's view is there at that instant. */
+export const bootLength = (reduced: boolean) => (reduced ? REDUCED_END : T.end);
+/** The short boot with reduced animations: the eyes open at 300 ms, done at 700 ms. */
+const REDUCED_END = 700;
 /** Width of a label and its dots, in characters. */
 const COLUMN = 24;
 
@@ -106,7 +110,7 @@ export function playBootSequence({ host, layer, reduced, report, done }: BootSeq
   layer.dataset.phase = 'black';
   if (reduced) {
     at(300, () => { layer.dataset.phase = 'open'; show(frame); showAll([...ORDER, '.capability-hud', '.capability-hud > *', ...LATE]); });
-    at(700, done);
+    at(REDUCED_END, done);
     return () => timers.forEach(clearTimeout);
   }
   const dot = Object.assign(document.createElement('i'), { className: 'boot-dot' });

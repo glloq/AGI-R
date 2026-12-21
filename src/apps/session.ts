@@ -1278,6 +1278,30 @@ export function startSession(
   }
   /** The start capsule was asked to open by itself (lot BUGS-1): once per level. */
   let capsuleAutoOpened = false;
+  /** Last frame the start capsule opened under the boot (ms). */
+  let bootOpenedAt: number | undefined;
+  /**
+   * Under R-01's boot (greg, 2026-12-20): the start capsule starts opening early enough to end its
+   * move as the boot ends, when the player sees the game's view arrive (not after, controls in hand).
+   */
+  function openCapsuleUnderBoot(now: number) {
+    const ends = eyesBoot?.endsAt;
+    const start = world.capsules.start;
+    if (ends === undefined || start?.mechanism?.type !== 'capsule' || !world.capsules.starting) return;
+    const begin = !capsuleAutoOpened && world.capsules.starting === 'closed' && ends - now <= start.mechanism.openSeconds * 1000;
+    if (begin) {
+      capsuleAutoOpened = true;
+      // Read by the tests: the start capsule was opened without the player, under the boot.
+      expose('capsuleAutoOpen', 'true');
+      expose('capsuleUnderBoot', 'true');
+      capsuleSeen = 'opening';
+      startSound('capsule-open');
+    }
+    const seconds = bootOpenedAt === undefined ? 0 : Math.min(0.1, Math.max(0, now - bootOpenedAt) / 1000);
+    bootOpenedAt = world.capsules.starting === 'opening' || begin ? now : undefined;
+    // The last frames of the boot may come a little early: the rest is done at the first tick.
+    world.openStartUnderBoot(seconds, begin);
+  }
   // SONS-7: the angular speed of the head's two servos (turning, looking up or down) this tick.
   const servoRates: [number, number] = [0, 0];
   const servoSweep = new ServoSweep();
@@ -1580,6 +1604,8 @@ export function startSession(
       return;
     }
     if (previewTick) previewClock.advance(time, rate, previewTick);
+    if (eyesBoot?.holding && !paused) openCapsuleUnderBoot(time);
+    else bootOpenedAt = undefined;
     const running = !paused && !gameHold && !eyesBoot?.holding && readyToSimulate();
     const render = clock.advance(time, rate, tickSimulation, running);
     // The tracks on the floor (MS-4): its preset's noise, as loud as the robot is fast; none
