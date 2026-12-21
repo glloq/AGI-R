@@ -101,7 +101,9 @@ test('moniteur de ressources : « Ouvrir » sélectionne l’élément, l’expo
   await page.locator('[data-resource-bar] [data-open-resources]').click();
   const dialog = page.getByRole('dialog', { name: /Ressources du niveau/ });
   await dialog.getByRole('tab', { name: 'Éléments' }).click();
-  // A lamp of the level: « Ouvrir » closes the modal and selects it in the editor.
+  // A lamp of the level (only the lamps: other objects may cost more): « Ouvrir » closes the modal and selects it in the editor.
+  await dialog.locator('.resource-more-filters summary').click();
+  await dialog.getByLabel('Type d’objet').selectOption('light');
   const row = dialog.locator('.resource-elements tbody tr').filter({ hasText: 'Lumière' }).first();
   const id = await row.getAttribute('data-element');
   await row.getByRole('button', { name: 'Ouvrir' }).click();

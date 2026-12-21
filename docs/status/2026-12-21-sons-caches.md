@@ -15,7 +15,8 @@ Demande de greg (2026-12-21, fil « Montrer tous les sons des assets dans Sons �
 - Nouveau nœud **« Sons programmés · animations, réactions »** sous « Robot » (`scripted-sounds.ts`) : chaque son écrit dans un clip, une réaction, le terminal ou un geste, rangé par atelier et nommé par son clip/réaction ; changer le son réécrit la séquence, Écouter, Modifier (le son pour tout le niveau).
 - Budget des sons : les tapis comptent dans « Sons continus » ; une source à volume 0 n'y compte pas. Conseil complété (« mettre son volume à 0 », « le jeu n'en joue que N à la fois, les plus fortes »).
 - Plan 2D : un objet du plan redessiné (volée, tapis de conduit) garde aussi son bruit de fond et son son de machine (`SOUND_FIELDS` de `floor-plan.ts`).
-- **Complexe** (`parties/85-sons.ts`) : les volées 1 et 3 du tapis montant à volume 0, comme prévu (« un moteur pour les trois ») ; elles frottaient en cachette. Budget « PC modeste » des sons continus : 4 / 4 (ventilation, volée 2, deux convoyeurs), tous entendus, marqué « Proche de la limite ».
+- **Lignes de convoyeurs par points** (CONVOYEURS-1/2, arrivées pendant le lot) : une ligne est une seule machine ; son premier tronçon frotte pour tous, les suivants naissent à volume 0 (visibles et réglables dans Sons), et un tronçon redessiné garde ses réglages de son (`conveyor-line.ts`).
+- **Complexe** (`parties/85-sons.ts`) : les volées 1 et 3 du tapis montant à volume 0, comme prévu (« un moteur pour les trois ») ; elles frottaient en cachette. Budget « PC modeste » des sons continus : 5 / 4 (ventilation, volée 2, deux convoyeurs, ligne du hall), marqué « dépassé » : le jeu joue les 4 plus forts là où est R-01 (greg autorise Complexe au-dessus du budget pour tester).
 - Pas de champ de schéma, pas de migration, rien d'ajouté au poids du jeu hors une fonction de quelques lignes.
 
 ## Tests
@@ -28,6 +29,9 @@ Demande de greg (2026-12-21, fil « Montrer tous les sons des assets dans Sons �
 1. Onglet Sons, arbre « Accueil » : les trois volées et les deux convoyeurs sont listés en orange (Continu) ; cliquer « Convoyeur standard », écouter le bruit de fond, mettre le volume à 0.
 2. Nœud « Sons programmés » sous « Robot » : les sons des clips (Animer) et des réactions (Orchestrer) ; changer l'un, puis rouvrir Animer pour voir le changement.
 3. En jeu, hall : les convoyeurs frottent quand ils défilent ; dans la cage, un seul moteur pour le tapis montant.
+
+- Fusion de main : `tests/complexe.test.ts` était rouge sur main (205 objets pour un plafond de 199 après CONVOYEURS-1/2 et ACT-4) ; plafond relevé à 205 ici.
+- Correctif CI : le volet Matières relisait l'état ouvert de ses listes avant de se redessiner (une liste ouverte se refermait quand le redessin passait avant l'événement toggle).
 
 ## Limites
 - Les sons programmés jouent sans place (là où est le robot) : pas de point sur le plan.
