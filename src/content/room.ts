@@ -11,7 +11,8 @@ import { aiCastIds } from './ai-cast';
 import { VOICE_LIMITS, voiceBases } from './voix/voices';
 import { scoreSettingsSchema } from './score-board';
 import { ziaRepliesSchema } from './zia';
-import { MINI_GAME_IDS, MINI_GAME_SIZES, WINDOW_FRAMES, WINDOW_SIZES } from './mini-games';
+import { GENERATIONS } from './mini-game-generations';
+import { ALL_MINI_GAME_IDS, validCatalogue, MINI_GAME_SIZES, WINDOW_FRAMES, WINDOW_SIZES } from './mini-games';
 import { ziaKeywordsSchema } from './zia-keywords';
 import { dialoguesSchema } from './dialogues';
 import { statsSettingsSchema } from './play-stats';
@@ -146,7 +147,8 @@ const mechanisms = z.discriminatedUnion('type', [
        * MJ-2 (docs/86): the arcade games join the grid games (`size` is then their level). JEUX-3
        * (docs/115): 2 to 7, six levels from « Découverte » to « Maître » (3 to 6 before: still valid).
        */
-      game: z.enum(MINI_GAME_IDS),
+      game: z.enum(ALL_MINI_GAME_IDS),
+      generation: z.optional(z.enum(GENERATIONS)),
       size: int(MINI_GAME_SIZES[0], MINI_GAME_SIZES[MINI_GAME_SIZES.length - 1]!),
       seed: int(0, 999999),
       reset: z.optional(z.literal(true)),
@@ -156,7 +158,7 @@ const mechanisms = z.discriminatedUnion('type', [
       lives: z.optional(int(1, 9)),
       goal: z.optional(int(1, 99)),
       /** MJ-3 (docs/86): a multi-game borne: the player chooses among these games (any one won solves it). */
-      choice: z.optional(list(z.enum(MINI_GAME_IDS), 2, MINI_GAME_IDS.length)),
+      choice: z.optional(list(z.enum(ALL_MINI_GAME_IDS), 2, ALL_MINI_GAME_IDS.length)),
       /** MJ-6: never offer « Plus facile » after two losses (an arcade game offers it otherwise). */
       strict: z.optional(z.literal(true)),
       /** MJ-1 (docs/86): the 2D window the game opens in (type, size, colours); defaults when absent. */
@@ -167,7 +169,7 @@ const mechanisms = z.discriminatedUnion('type', [
         frameColor: z.optional(color),
         accent: z.optional(color),
       })),
-    })),
+    }).check(z.refine(validCatalogue, 'Catalogue incompatible. Choisissez un jeu disponible pour cette génération et des choix distincts incluant ce jeu.'))),
   }),
   z.strictObject({ type: z.literal('boolean-select') }),
   /** v16: number `a`, or `b` while `select` is on (« Sélecteur de nombre »; `angle-select` before). */

@@ -14,6 +14,8 @@ export interface MiniGameRule {
 }
 
 export const MINI_GAME_RULES: Readonly<Record<MiniGameId, MiniGameRule>> = {
+  classifier: { rule: 'Déduire la règle des exemples puis trier six pièces sans erreur.',
+    hint: 'A accepte, R refuse. Entrée continue. XOR signifie un seul des deux critères.', done: 'Les six pièces sont bien classées.' },
   target: { rule: 'Toucher les cibles avant qu’elles ne s’éteignent',
     hint: 'Clic ou toucher sur chaque cible allumée. Trois cibles manquées : perdu.',
     done: 'Réussi : viseur calibré.' },

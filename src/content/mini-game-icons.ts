@@ -7,6 +7,7 @@ import { CABINET_COLORS, MINI_GAMES, type MiniGameId } from './mini-games';
 
 /** The drawing of each icon (SVG children); `c` is the game's colour. */
 const SHAPES: Readonly<Record<MiniGameId, (c: string) => string>> = {
+  classifier: c => `<g stroke="${c}" stroke-width="2" fill="none"><circle cx="5" cy="6" r="3"/><path d="M2 20l4-7 4 7zM10 6h4l4 6-5 5M18 12h5"/></g>`,
   target: c => `<circle cx="12" cy="12" r="9" fill="none" stroke="${c}" stroke-width="2.5"/><circle cx="12" cy="12" r="4" fill="${c}"/>`,
   pairs: c => `<rect x="3" y="5" width="8" height="14" rx="2" fill="${c}"/><rect x="13" y="5" width="8" height="14" rx="2" fill="none" stroke="${c}" stroke-width="2"/><circle cx="7" cy="12" r="2" fill="#fff"/>`,
   lights: c => `<circle cx="7" cy="7" r="3.2" fill="${c}"/><circle cx="17" cy="7" r="3.2" fill="none" stroke="${c}" stroke-width="1.8"/><circle cx="7" cy="17" r="3.2" fill="none" stroke="${c}" stroke-width="1.8"/><circle cx="17" cy="17" r="3.2" fill="${c}"/>`,
@@ -28,6 +29,6 @@ const SHAPES: Readonly<Record<MiniGameId, (c: string) => string>> = {
 };
 
 /** The icon of `game` as an inline SVG, its name as the accessible label. */
-export function miniGameIcon(game: MiniGameId, size = 24) {
-  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" role="img" aria-label="${MINI_GAMES[game].label}">${SHAPES[game](CABINET_COLORS[game])}</svg>`;
+export function miniGameIcon(game: MiniGameId, size = 24, color: string = CABINET_COLORS[game]) {
+  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" role="img" aria-label="${MINI_GAMES[game].label}">${SHAPES[game](color)}</svg>`;
 }

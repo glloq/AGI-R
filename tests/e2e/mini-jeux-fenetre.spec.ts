@@ -1,3 +1,5 @@
+import { accepts, classifierRound } from '../../src/content/classifier';
+import { legacyCabinetRoom } from './legacy-cabinet';
 // Lots MJ-1, MJ-2 (docs/86) : chaque mini-jeu s'ouvre dans la même fenêtre 2D (croix en haut à
 // droite, « Fermer » en bas à droite), réglée par l'auteur ; un jeu d'arcade démarre au clic.
 import { expect, test, type Page } from '@playwright/test';
@@ -75,12 +77,12 @@ test('MJ-3 : le labyrinthe se joue au clavier, le monde continue si l’auteur l
 
 test('Lab : la borne d’arcade de Mini-jeux choisit son jeu par icône, se règle et s’essaie dans sa fenêtre', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
-  await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
+  await openTestRoom(page, legacyCabinetRoom(), { atelier: 'construire' });
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Mini-jeux');
   const side = left.locator('[data-equipment-side]');
-  await side.locator('[data-equipment-model="prefab:arcade-cabinet"]').click();
+  await expect(side.locator('[data-equipment-model="prefab:arcade-cabinet"]')).toBeVisible();
   const screen = side.locator('[data-equipment-item]').filter({ hasText: 'Raquettes moyen' });
   await screen.click();
   // MJ-12: one cabinet; its game is chosen by icon (the name on hover), the sheet follows it.
@@ -243,4 +245,20 @@ test('ARC-00 : retour, choix rapides, fermeture et 50 démontages', async ({ pag
   await expect(panel).toHaveCount(0);
   await expect(canvas).toBeFocused();
   await expect(canvas).toHaveAttribute('data-world-held', 'false');
+});
+
+test('ARC-01 · Classifier valide le vrai terminal après six décisions', async ({ page }) => {
+  const { window } = await openWindow(page, { game: 'classifier', generation: 'g3', size: 7, seed: 19 });
+  const board = window.locator('canvas[data-mini-game="classifier"]');
+  const round = classifierRound(4, 19);
+  await board.click();
+  await expect(board).toHaveAttribute('data-mini-phase', 'play');
+  for (const [n, card] of round.trials.entries()) {
+    await board.press(accepts(round.rule, card) ? 'a' : 'r');
+    await expect(board).toHaveAttribute('data-mini-status', new RegExp((n + 1) + '/6 · Bilan'));
+    await board.press('Enter');
+    if (n < 5) await expect(board).toHaveAttribute('data-mini-status', new RegExp((n + 2) + '/6 · À trier'));
+  }
+  await expect(board).toHaveAttribute('data-mini-phase', 'won');
+  await expect(window).toHaveAttribute('data-mini-game-solved', 'true');
 });

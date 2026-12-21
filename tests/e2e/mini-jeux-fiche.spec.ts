@@ -1,3 +1,4 @@
+import { legacyCabinetRoom } from './legacy-cabinet';
 import { gridPress, lightsSolved, type PipeGrid } from '../../src/content/grid-games';
 // JEUX-1, JEUX-2, JEUX-3 (docs/115) : la fiche d'un mini-jeu suit chaque réglage sur place, le jeu
 // se joue dans la fiche (« Jouer ici »), et chaque jeu a six niveaux, de Découverte à Maître.
@@ -7,12 +8,12 @@ import { hooks } from './ui';
 
 test('fiche du mini-jeu : mise à jour sur place, jeu jouable dans la fiche, six niveaux', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
-  await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
+  await openTestRoom(page, legacyCabinetRoom(), { atelier: 'construire' });
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Mini-jeux');
   const side = left.locator('[data-equipment-side]');
-  await side.locator('[data-equipment-model="prefab:arcade-cabinet"]').click();
+  await expect(side.locator('[data-equipment-model="prefab:arcade-cabinet"]')).toBeVisible();
   await side.locator('[data-equipment-item]').filter({ hasText: 'Raquettes moyen' }).click();
   const sheet = page.locator('[data-grid-settings="paddle"]');
   await expect(sheet).toBeVisible();
@@ -53,12 +54,12 @@ test('fiche du mini-jeu : mise à jour sur place, jeu jouable dans la fiche, six
 
 test('ARC-00 : gagner dans la fiche et en essai ne conserve ni grille ni record', async ({ page }) => {
   test.setTimeout(120_000);
-  await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
+  await openTestRoom(page, legacyCabinetRoom(), { atelier: 'construire' });
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Mini-jeux');
   const side = left.locator('[data-equipment-side]');
-  await side.locator('[data-equipment-model="prefab:arcade-cabinet"]').click();
+  await expect(side.locator('[data-equipment-model="prefab:arcade-cabinet"]')).toBeVisible();
   await side.locator('[data-equipment-item]').filter({ hasText: 'Raquettes moyen' }).click();
   await page.locator('[data-grid-settings] button[data-grid-game="lights"]').click();
   const sheet = page.locator('[data-grid-settings="lights"]');
@@ -138,4 +139,31 @@ test('ARC-00 : Jouer ici conserve le dernier réglage et reste annulable pendant
   // Simulate the inspector being rebuilt while its body-level dialog is still open.
   await sheet.evaluate(section => section.remove());
   await expect(dialog).toHaveCount(0);
+});
+
+test('ARC-01 · une borne neuve propose un seul titre par génération après confirmation', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
+  const left = page.locator('[data-panel="left"]');
+  await left.locator(hooks.leftTab.outils).click();
+  await openTool(left, 'Mini-jeux');
+  const side = left.locator('[data-equipment-side]');
+  await side.locator('[data-equipment-model="prefab:arcade-cabinet"]').click();
+  await side.locator('[data-equipment-item]').filter({ hasText: 'Raquettes moyen' }).click();
+  const sheet = page.locator('[data-grid-settings]');
+  const select = sheet.locator('[data-mini-generation]');
+  await expect(select).toHaveValue('g1');
+  let current = 'paddle';
+  for (const [id, game] of [['g0', 'lights'], ['g2', 'pipes'], ['g3', 'classifier'], ['g1', 'paddle']] as const) {
+    await select.selectOption(id);
+    await expect(sheet).toHaveAttribute('data-grid-settings', current);
+    await expect(sheet).toContainText('Remplacer le catalogue');
+    await sheet.locator('[data-mini-apply]').click();
+    await expect(sheet.locator('button[data-grid-game]')).toHaveCount(1);
+    await expect(sheet).toHaveAttribute('data-grid-settings', game);
+    await sheet.locator('[data-mini-play]').click();
+    await expect(sheet.locator('canvas[data-grid-game], canvas[data-mini-game]')).toBeVisible();
+    await sheet.locator('[data-mini-play]').click();
+    current = game;
+  }
 });

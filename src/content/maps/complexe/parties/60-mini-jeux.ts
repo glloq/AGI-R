@@ -27,7 +27,7 @@ export default {
       entities: placed.entities.filter(entity => entity.id !== 'arcade-cabinet-1-lamp').map(entity => {
         const labelled = names[entity.id] ? { ...entity, label: names[entity.id]! } : entity;
         return entity.id === borne && labelled.mechanism?.type === 'terminal' && labelled.mechanism.grid
-          ? { ...labelled, mechanism: { ...labelled.mechanism, grid: { ...labelled.mechanism.grid, window, choice: [...MINI_GAME_IDS] } } } : labelled;
+          ? { ...labelled, mechanism: { ...labelled.mechanism, grid: { ...labelled.mechanism.grid, generation: undefined, window, choice: [...MINI_GAME_IDS] } } } : labelled;
       }),
       links: placed.links.filter(link => link.to !== 'arcade-cabinet-1-lamp'),
       reactions: [...(placed.reactions ?? []), cheer] }, 'puzzle-sliding-1-screen', true);

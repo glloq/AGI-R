@@ -33,6 +33,17 @@ export function drawPipes(canvas: HTMLCanvasElement, grid: PipeGrid, cursor = -1
   for (let cell = 0; cell < size * size; cell++) {
     const [x, y] = at(cell);
     block(g, x + 2, y + 2, CELL - 4, CELL - 4, cell === cursor ? mix(palette.dim, palette.ink, 0.2) : palette.dim, 6);
+    const metal = palette.generation === 'g2';
+    if (metal) {
+      g.fillStyle = '#283d4c'; g.fillRect(x + 3, y + 3, 50, 50);
+      g.fillStyle = '#7795a6'; g.fillRect(x + 3, y + 3, 50, 3);
+      g.fillStyle = '#11212d'; g.fillRect(x + 3, y + 50, 50, 3);
+      g.fillStyle = '#9eb3bb';
+      for (const d of [8, 44]) g.fillRect(x + d, y + d, 4, 4);
+      if (cell === cursor) {
+        g.strokeStyle = '#ffcd64'; g.lineWidth = 3; g.strokeRect(x + 3, y + 3, 50, 50);
+      }
+    }
     const tile = grid.tiles[cell]!;
     const cx = x + CELL / 2, cy = y + CELL / 2;
     g.strokeStyle = wet.has(cell) ? (solved ? palette.good : palette.accent) : mix(palette.ink, palette.background, 0.45);
@@ -43,7 +54,17 @@ export function drawPipes(canvas: HTMLCanvasElement, grid: PipeGrid, cursor = -1
       g.beginPath();
       g.moveTo(cx, cy);
       g.lineTo(cx + dx * CELL / 2, cy + dy * CELL / 2);
-      g.stroke();
+      if (metal) {
+        g.save();
+        g.strokeStyle = '#081522'; g.lineWidth = 20; g.stroke();
+        g.strokeStyle = '#98adba'; g.lineWidth = 15; g.stroke();
+        g.strokeStyle = wet.has(cell) ? (solved ? palette.good : palette.accent) : '#192e39';
+        g.lineWidth = 10; g.stroke();
+        if (wet.has(cell)) {
+          g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.setLineDash([4, 8]); g.stroke();
+        }
+        g.restore();
+      } else g.stroke();
     }
   }
   // Entry (west) and exit (east).
@@ -75,6 +96,16 @@ function drawLights(g: CanvasRenderingContext2D, grid: PipeGrid, cursor: number,
   grid.tiles.forEach((tile, cell) => {
     const x = MARGIN + (cell % size) * CELL, y = MARGIN + Math.floor(cell / size) * CELL;
     block(g, x + 2, y + 2, CELL - 4, CELL - 4, cell === cursor ? mix(palette.dim, palette.ink, 0.2) : palette.dim, 6);
+    if (palette.generation === 'g0') {
+      g.fillStyle = palette.background; g.fillRect(x, y, CELL, CELL);
+      g.strokeStyle = palette.accent; g.lineWidth = 2; g.strokeRect(x + 8, y + 8, 40, 40);
+      if (tile) {
+        g.fillStyle = palette.accent;
+        for (let dy = 12; dy < 44; dy += 8) g.fillRect(x + 12, y + dy, 32, 6);
+      }
+      if (cell === cursor) { g.lineWidth = 4; g.strokeRect(x + 2, y + 2, 52, 52); }
+      return;
+    }
     if (tile) orb(g, x + CELL / 2, y + CELL / 2, CELL * 0.3, solved ? palette.good : palette.accent, true);
     else { g.beginPath(); g.arc(x + CELL / 2, y + CELL / 2, CELL * 0.3, 0, Math.PI * 2); g.fillStyle = mix(palette.background, palette.ink, 0.22); g.fill(); }
   });
@@ -85,7 +116,7 @@ export function drawGrid(canvas: HTMLCanvasElement, game: GridGameId, grid: Pipe
   if (game === 'pipes') return drawPipes(canvas, grid, cursor, solved, palette);
   const g = canvas.getContext('2d');
   if (!g) return;
-  clear(g, canvas.width, canvas.height, palette);
+  clear(g, canvas.width, canvas.height, palette, palette.generation === 'g0' ? palette.background : undefined);
   (game === 'sliding' ? drawSliding : drawLights)(g, grid, cursor, solved, palette);
 }
 

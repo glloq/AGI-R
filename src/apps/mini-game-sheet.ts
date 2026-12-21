@@ -8,7 +8,8 @@
  * JEUX-2: « Jouer ici » plays the game itself in the sheet, small (winning changes nothing);
  * each setting restarts it with the new values.
  */
-import { CABINET_COLORS, MINI_GAME_IDS, MINI_GAME_SIZES, MINI_GAMES, inkOn, sizeWords, windowOf, WINDOW_DEFAULTS, WINDOW_FRAMES, WINDOW_FRAME_WORDS, WINDOW_SIZES, WINDOW_SIZE_WORDS } from '../content/mini-games';
+import { CABINET_COLORS, catalogue, defaultGame, MINI_GAME_SIZES, MINI_GAMES, inkOn, sizeWords, gameLook, WINDOW_DEFAULTS, WINDOW_FRAMES, WINDOW_FRAME_WORDS, WINDOW_SIZES, WINDOW_SIZE_WORDS } from '../content/mini-games';
+import { GENERATIONS, PROFILES, type Generation } from '../content/mini-game-generations';
 import { MINI_GAME_THEMES, themeOf } from './mini-game-themes';
 import { miniGameIcon } from '../content/mini-game-icons';
 import { MINI_GAME_RULES } from '../content/mini-game-rules';
@@ -49,6 +50,7 @@ export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism
     host.update(entity.id, item => ({ ...item, mechanism: { ...(item.mechanism as Terminal), grid: next } }) as Entity);
     refresh();
   };
+  const ids = catalogue(grid.generation);
   const about = MINI_GAMES[grid.game], rules = MINI_GAME_RULES[grid.game];
 
   // MJ-12 (greg): each game is chosen by its icon; its name shows on hover.
@@ -56,9 +58,10 @@ export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism
   game.setAttribute('role', 'group');
   game.setAttribute('aria-label', 'Jeu');
   game.dataset.gridKind = '';
-  game.innerHTML = MINI_GAME_IDS.map(id => `<button type="button" data-grid-game="${id}" title="${MINI_GAMES[id].label} (${MINI_GAMES[id].group.toLowerCase()})" aria-pressed="${id === grid.game}">${miniGameIcon(id)}</button>`).join('');
-  const choose = (chosen: Grid['game']) => {
-    if (chosen === stored().game) return;
+  game.innerHTML = ids.map(id => `<button type="button" data-grid-game="${id}" title="${MINI_GAMES[id].label} (${MINI_GAMES[id].group.toLowerCase()})" aria-pressed="${id === grid.game}">${miniGameIcon(id)}</button>`).join('');
+  const choose = (chosen: Grid['game'], generation = grid.generation) => {
+    const converting = generation !== stored().generation;
+    if (!catalogue(generation).includes(chosen) || (!converting && chosen === stored().game)) return;
     const before = stored().game;
     stop();
     // MJ-12: the arcade cabinet takes the colour of its game; a title left as the old game's
@@ -66,7 +69,16 @@ export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism
     host.update(entity.id, item => {
       const terminal = item.mechanism as Terminal;
       const prompt = terminal.prompt === MINI_GAMES[before].prompt ? MINI_GAMES[chosen].prompt : terminal.prompt;
-      return { ...item, ...(item.model === 'arcade-cabinet' ? { color: CABINET_COLORS[chosen] } : {}), mechanism: { ...terminal, prompt, grid: { ...terminal.grid!, game: chosen } } } as Entity;
+      const next = { ...terminal.grid!, game: chosen };
+      if (converting) {
+        next.generation = generation;
+        delete next.choice;
+        delete next.goal;
+        delete next.lives;
+        if (next.window?.size) next.window = { size: next.window.size };
+        else delete next.window;
+      }
+      return { ...item, ...(item.model === 'arcade-cabinet' && (!converting || item.color === CABINET_COLORS[before]) ? { color: CABINET_COLORS[chosen] } : {}), mechanism: { ...terminal, prompt, grid: next } } as Entity;
     });
     const now = terminalOf();
     if (!now?.grid) return;
@@ -76,6 +88,26 @@ export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism
     section.replaceWith(next);
     next.querySelector<HTMLElement>(`[data-grid-game="${chosen}"]`)?.focus();
   };
+  const select = el('select', {});
+  select.dataset.miniGeneration = '';
+  if (!grid.generation) select.append(el('option', { value: '', disabled: true }, 'Historique'));
+  for (const id of GENERATIONS) {
+    select.append(el('option', { value: id }, PROFILES[id].label + ' · ' + MINI_GAMES[defaultGame(id)].label));
+  }
+  select.value = grid.generation ?? '';
+  const apply = el('button', { type: 'button' }, 'Appliquer');
+  apply.dataset.miniApply = '';
+  const warning = el('p', {});
+  select.onchange = () => {
+    apply.disabled = !select.value || select.value === grid.generation;
+    warning.textContent = apply.disabled ? '' : 'Remplacer le catalogue et le thème actuels par ' + select.selectedOptions[0]!.text + ' ? Les objectifs et vies spécifiques seront réinitialisés.';
+  };
+  apply.disabled = true;
+  apply.onclick = () => {
+    const id = select.value as Generation;
+    choose(defaultGame(id), id);
+  };
+  const generationFields = grid.generation || entity.model === 'arcade-cabinet' ? [field('Génération', select), warning, apply] : [];
   for (const button of game.querySelectorAll<HTMLButtonElement>('[data-grid-game]')) button.onclick = () => choose(button.dataset.gridGame as Grid['game']);
 
   // JEUX-3: six sizes, from « Découverte » (2) to « Maître » (7).
@@ -112,7 +144,7 @@ export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism
   };
 
   // The window (MJ-1): type, size, colours.
-  const look = windowOf(grid.window);
+  const look = gameLook(grid);
   const choice = <T extends string>(values: readonly T[], words: Record<T, string>, current: T, key: 'frame' | 'size') => {
     const select = el('select', {}, ...values.map(value => {
       const option = el('option', { value }, words[value]);
@@ -135,12 +167,12 @@ export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism
   const choicesWords = () => (chosen.size >= 2 ? `Borne multi-jeux : ${chosen.size} jeux` : 'Borne multi-jeux (le joueur choisit son jeu)');
   const choicesSummary = el('summary', {}, choicesWords());
   const choices = el('details', { className: 'mini-game-choice' }, choicesSummary,
-    ...MINI_GAME_IDS.map(id => {
+    ...ids.map(id => {
       const box = el('input', { type: 'checkbox', checked: chosen.has(id) });
       box.dataset.gridChoice = id;
       box.onchange = () => {
         if (box.checked) chosen.add(id); else chosen.delete(id);
-        setGrid({ choice: chosen.size >= 2 ? MINI_GAME_IDS.filter(item => chosen.has(item)) : undefined });
+        setGrid({ choice: chosen.size >= 2 ? ids.filter(item => chosen.has(item)) : undefined });
       };
       const icon = el('span', { className: 'mini-game-choice-icon' });
       icon.innerHTML = miniGameIcon(id, 20);
@@ -186,6 +218,15 @@ export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism
     };
     return swatch;
   }));
+  if (grid.generation) {
+    const profile = (label: string, accent?: string) => {
+      const button = el('button', { type: 'button' }, label);
+      button.onclick = () => setGrid({ window: { size: stored().window?.size, accent } });
+      return button;
+    };
+    themes.replaceChildren(profile('Profil d’origine'));
+    if (grid.generation === 'g0') themes.append(profile('Ambre', '#ffb000'));
+  }
   themes.setAttribute('role', 'group');
   themes.setAttribute('aria-label', 'Thème de la fenêtre');
 
@@ -268,7 +309,7 @@ export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism
   /** JEUX-1: everything that shows the settings follows them, in place. */
   function refresh() {
     const now = stored();
-    const nowLook = windowOf(now.window);
+    const nowLook = gameLook(now);
     const theme = themeOf(nowLook);
     for (const swatch of themes.querySelectorAll<HTMLElement>('[data-mini-theme]')) swatch.setAttribute('aria-pressed', String(swatch.dataset.miniTheme === theme?.id));
     choicesSummary.textContent = choicesWords();
@@ -294,19 +335,19 @@ export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism
     ...tuned('lives', about.lives, 9), ...tuned('goal', about.goal, 99),
     el('label', { className: 'settings-check' }, live, 'Le monde continue pendant la partie (batterie, ZIA, mécanismes)'),
     ...(about.kind === 'arcade' ? [el('label', { className: 'settings-check' }, strict, 'Proposer « Plus facile » après deux échecs')] : []),
-    el('h4', {}, 'Fenêtre du jeu'),
+    ...(grid.generation ? [] : [el('h4', {}, 'Fenêtre du jeu'),
     field('Type', choice(WINDOW_FRAMES, WINDOW_FRAME_WORDS, look.frame, 'frame')),
-    field('Fond', colour('background')), field('Cadre', colour('frameColor')), field('Couleur du jeu', colour('accent')));
+    field('Fond', colour('background')), field('Cadre', colour('frameColor')), field('Couleur du jeu', colour('accent'))]));
   advanced.dataset.miniAdvanced = '';
   advanced.open = advancedOpen;
   advanced.addEventListener('toggle', () => { advancedOpen = advanced.open; });
 
   const section: HTMLElement = el('section', { className: 'grid-game-settings' }, el('h3', {}, 'Mini-jeu'), rule,
-    field('Jeu', game), stage, el('div', { className: 'mini-game-here-bar' }, play, start),
+    ...generationFields, field('Jeu', game), stage, el('div', { className: 'mini-game-here-bar' }, play, start),
     field(about.kind === 'grid' ? 'Taille' : 'Difficulté', size), field('Titre affiché', title),
     el('h4', {}, 'Thème de la fenêtre'), themes,
     field('Taille de la fenêtre', choice(WINDOW_SIZES, WINDOW_SIZE_WORDS, look.size, 'size')),
-    trial, choices, advanced);
+    trial, ...(ids.length > 1 ? [choices] : []), advanced);
   section.dataset.gridSettings = grid.game;
   refresh();
   return section;

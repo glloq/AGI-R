@@ -1,0 +1,61 @@
+import { expect, it } from 'vitest';
+import { classifierGame } from '../src/apps/mini-games/classifier';
+import { NO_INPUT } from '../src/apps/mini-games/arcade';
+import { accepts, classifierRound, hypotheses } from '../src/content/classifier';
+import { createClosedRoom } from '../src/content/room-builder';
+import { insertPrefab } from '../src/content/prefabs';
+import { roomSchema } from '../src/content/room-migrations';
+import { gameLevel } from '../src/content/game-export';
+import { ALL_MINI_GAME_IDS, catalogue, MINI_GAMES, MINI_GAME_IDS } from '../src/content/mini-games';
+import { GENERATIONS } from '../src/content/mini-game-generations';
+import { miniGameIcon } from '../src/content/mini-game-icons';
+import { MINI_GAME_RULES } from '../src/content/mini-game-rules';
+
+it('ARC-01 · catalogue publié et partition historique', () => {
+  expect(new Set(MINI_GAME_IDS).size).toBe(18);
+  expect(GENERATIONS.map(g => MINI_GAME_IDS.filter(id => MINI_GAMES[id].generation === g).length)).toEqual([4, 8, 6, 0]);
+  expect(GENERATIONS.map(catalogue)).toEqual([['lights'], ['paddle'], ['pipes'], ['classifier']]);
+  for (const id of ALL_MINI_GAME_IDS) {
+    expect(miniGameIcon(id)).toContain('<svg');
+    expect(MINI_GAME_RULES[id].rule).toBeTruthy();
+  }
+});
+
+it('ARC-01 · export, relecture et rejet des combinaisons incompatibles', () => {
+  const room = insertPrefab(createClosedRoom('arcade', 'Arcade', { width: 8, depth: 8, height: 3 }), 'arcade-cabinet', [1, 0, 1]);
+  const withGrid = (grid: object) => ({ ...room, entities: room.entities.map(e => e.mechanism?.type === 'terminal'
+    ? { ...e, mechanism: { ...e.mechanism, grid: { size: 4, seed: 32, ...grid } } } : e) });
+  for (const grid of [{ game: 'paddle', choice: ['pipes', 'snake'] }, ...GENERATIONS.map(generation => ({ generation, game: catalogue(generation)[0] }))]) {
+    const level = gameLevel(roomSchema.parse(withGrid(grid)));
+    const read = roomSchema.parse(JSON.parse(JSON.stringify(level.room)));
+    expect(read.entities.find(e => e.mechanism?.type === 'terminal')?.mechanism).toMatchObject({ grid });
+  }
+  for (const grid of [{ game: 'classifier' }, { generation: 'g0', game: 'pipes' }, { generation: 'g1', game: 'snake' },
+    { generation: 'g1', game: 'paddle', choice: ['paddle', 'lights'] }, { generation: 'g3', game: 'classifier', choice: ['classifier', 'classifier'] }]) {
+    expect(() => roomSchema.parse(withGrid(grid))).toThrow();
+  }
+});
+
+for (const level of [-1, 0, 1, 2, 3, 4]) {
+  it('Classifier · règle unique et six inédits au niveau ' + level, () => {
+    const rules = hypotheses(level);
+    expect(new Set(rules.map(r => r.mask)).size).toBe(rules.length);
+    for (const rule of rules) for (let seed = 0; seed < 32; seed++) {
+      const { yes, no, trials } = classifierRound(level, seed, rule);
+      const matches = rules.filter(r => yes.every(i => accepts(r, i)) && no.every(i => !accepts(r, i)));
+      const all = [...yes, ...no, ...trials];
+      if (matches.length !== 1 || matches[0] !== rule || new Set(all).size !== all.length ||
+          trials.length !== 6 || trials.filter(i => accepts(rule, i)).length !== 3) throw new Error(rule.label + ' / ' + seed);
+    }
+    for (const win of [true, false]) {
+      const s = classifierGame.init(level, 19);
+      expect(s.round).toEqual(classifierRound(level, 19));
+      s.phase = 'play';
+      for (const i of s.round.trials) {
+        const key = accepts(s.round.rule, i) === win ? 'a' : 'r';
+        for (const k of [key, 'enter']) classifierGame.step(s, { ...NO_INPUT, pressed: new Set([k]) }, 0.04);
+      }
+      expect(s.phase).toBe(win ? 'won' : 'lost');
+    }
+  });
+}

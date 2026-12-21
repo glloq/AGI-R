@@ -5,7 +5,7 @@
  * frame), its size, and its colours (background, frame, accent). Loaded on the first mini-game
  * opened (game or Lab); each game is its own small chunk, loaded when it opens.
  */
-import { MINI_GAMES, inkOn, windowOf, type MiniGameId } from '../content/mini-games';
+import { MINI_GAMES, inkOn, gameLook, validCatalogue, type MiniGameId } from '../content/mini-games';
 import type { MiniGameSettings } from '../runtime/affordance';
 import { wonBefore } from './mini-games/records';
 import { paletteOf, type MiniGame, type MountMiniGame } from './mini-games/stage';
@@ -15,6 +15,7 @@ import './mini-game-window.css';
 /** Draws the board as first seen; may return what the level means (« Cibles : 0 / 8 · … », JEUX-1). */
 type Preview = (canvas: HTMLCanvasElement, settings: MiniGameSettings, palette: ReturnType<typeof paletteOf>) => string | void;
 const GAMES: Record<MiniGameId, () => Promise<{ mount: MountMiniGame; preview: Preview }>> = {
+  classifier: () => import('./mini-games/classifier'),
   pipes: () => import('./grid-game-panel'),
   sliding: () => import('./grid-game-panel'),
   lights: () => import('./grid-game-panel'),
@@ -70,9 +71,14 @@ const button = (text: string, label?: string) => {
   return element;
 };
 
+function checkedLook(settings: MiniGameSettings) {
+  if (!validCatalogue(settings)) throw new Error('Jeu indisponible pour cette génération');
+  return gameLook(settings);
+}
+
 export function openMiniGameWindow(options: MiniGameWindowOptions): MiniGameWindow {
   const { settings } = options;
-  const look = windowOf(settings.window);
+  const look = checkedLook(settings);
   const about = MINI_GAMES[settings.game];
   const dialog = document.createElement('dialog');
   dialog.className = `mini-game-window mg-frame-${look.frame} mg-size-${look.size}`;
@@ -174,7 +180,7 @@ export function openMiniGameWindow(options: MiniGameWindowOptions): MiniGameWind
         session: options.trial ? undefined : options.session ?? options,
         id: `${options.id}:${chosen}`,
         settings: { ...settings, game: chosen },
-        palette: paletteOf(settings.window),
+        palette: paletteOf(look, settings.generation),
         solved,
         win: () => {
           if (solved) return true;
@@ -238,9 +244,10 @@ export function openMiniGameWindow(options: MiniGameWindowOptions): MiniGameWind
 
 /** MJ-4: draws a game as it looks a moment after it starts (the Studio sheet's preview). */
 export async function previewMiniGame(canvas: HTMLCanvasElement, settings: MiniGameSettings, current: () => boolean) {
+  const look = checkedLook(settings);
   const { preview } = await GAMES[settings.game]();
   if (!current()) return;
-  return preview(canvas, settings, paletteOf(settings.window)) ?? '';
+  return preview(canvas, settings, paletteOf(look, settings.generation)) ?? '';
 }
 
 /**
@@ -248,7 +255,8 @@ export async function previewMiniGame(canvas: HTMLCanvasElement, settings: MiniG
  * fresh with the sheet's settings; winning changes nothing. `status` gets its bottom line.
  */
 export async function playMiniGameHere(settings: MiniGameSettings, id: string, status: (text: string) => void, current: () => boolean): Promise<MiniGame | undefined> {
+  const look = checkedLook(settings);
   const { mount } = await GAMES[settings.game]();
   if (!current()) return;
-  return mount({ id, settings: { ...settings, reset: true }, palette: paletteOf(settings.window), solved: false, win: () => true, status });
+  return mount({ id, settings: { ...settings, reset: true }, palette: paletteOf(look, settings.generation), solved: false, win: () => true, status });
 }

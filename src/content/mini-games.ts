@@ -1,3 +1,4 @@
+import { PROFILES, type Generation } from './mini-game-generations';
 /*
  * Lots MJ-1 and MJ-2 (docs/86): the mini-games played in the common 2D window. What the Studio
  * sheet, the window, the catalogue and the tests say of each game, and the window settings the
@@ -5,13 +6,16 @@
  */
 
 /**
- * Every mini-game, from the easiest to the hardest for the player. The first three are the grid
+ * The historical catalogue, from the easiest to the hardest for the player. The first three are the grid
  * games of lots E-7a and E-7b; the others are small arcade games drawn on a canvas.
  */
 export const MINI_GAME_IDS = ['target', 'pairs', 'lights', 'wheels', 'sliding', 'maze', 'sequence', 'pipes', 'crates', 'shooter', 'crossing', 'rhythm', 'detector', 'dodge', 'tunnel', 'paddle', 'snake', 'bricks'] as const;
-export type MiniGameId = typeof MINI_GAME_IDS[number];
+export const ALL_MINI_GAME_IDS = [...MINI_GAME_IDS, 'classifier'] as const;
+export type MiniGameId = typeof ALL_MINI_GAME_IDS[number];
 
 export interface MiniGameInfo {
+  readonly generation: Generation;
+  readonly ready?: true;
   readonly label: string;
   /** « grid »: the size is the side of the grid (3 to 6); « arcade »: the size is the level (3 easy … 6 expert). */
   readonly kind: 'grid' | 'arcade';
@@ -29,31 +33,32 @@ export interface MiniGameInfo {
  * chosen with the game in the sheet. Bright for arcade, cooler for logic and memory.
  */
 export const CABINET_COLORS: Readonly<Record<MiniGameId, string>> = {
-  target: '#e5604f', pairs: '#b46cf0', lights: '#f2c230', wheels: '#3fb8a8', sliding: '#5a8de8', maze: '#4fc36a',
+  classifier: '#62f6cf', target: '#e5604f', pairs: '#b46cf0', lights: '#f2c230', wheels: '#3fb8a8', sliding: '#5a8de8', maze: '#4fc36a',
   sequence: '#e8508e', pipes: '#2fa4d8', crates: '#c08a3e', shooter: '#ff6a2a', crossing: '#8ad13c', rhythm: '#d14fd8',
   detector: '#3f7fd8', dodge: '#ff9a1f', tunnel: '#22c4c4', paddle: '#f08a24', snake: '#3ccf5a', bricks: '#e8483c',
 };
 
 /** Rules and controls (rules, hints, results) are in mini-game-rules.ts, loaded with the window. */
 export const MINI_GAMES: Readonly<Record<MiniGameId, MiniGameInfo>> = {
-  target: { label: 'Cibles', kind: 'arcade', group: 'Réflexes', prompt: 'Calibrer le viseur', lives: 'Cibles manquées permises', goal: 'Cibles à toucher' },
-  pairs: { label: 'Paires', kind: 'arcade', group: 'Mémoire', prompt: 'Apparier les modules' },
-  lights: { label: 'Interrupteurs', kind: 'grid', group: 'Grilles', prompt: 'Rallumer le tableau de commande' },
-  sliding: { label: 'Taquin', kind: 'grid', group: 'Grilles', prompt: 'Remettre les fusibles dans l’ordre' },
-  sequence: { label: 'Séquence', kind: 'arcade', group: 'Mémoire', prompt: 'Rejouer le code lumineux', lives: 'Erreurs permises', goal: 'Longueur du code' },
-  pipes: { label: 'Tuyaux', kind: 'grid', group: 'Grilles', prompt: 'Rétablir le circuit de refroidissement' },
-  dodge: { label: 'Esquive', kind: 'arcade', group: 'Arcade', prompt: 'Traverser la pluie de débris', lives: 'Chocs permis', goal: 'Secondes à tenir' },
-  paddle: { label: 'Raquettes', kind: 'arcade', group: 'Arcade', prompt: 'Battre le processeur de garde', goal: 'Points pour gagner' },
-  snake: { label: 'Serpent', kind: 'arcade', group: 'Arcade', prompt: 'Guider la sonde jusqu’aux cellules', goal: 'Cellules à prendre' },
-  wheels: { label: 'Molettes', kind: 'arcade', group: 'Logique', prompt: 'Trouver la combinaison', lives: 'Essais' },
-  maze: { label: 'Labyrinthe', kind: 'arcade', group: 'Grilles', prompt: 'Sortir la sonde du réseau' },
-  shooter: { label: 'Tir', kind: 'arcade', group: 'Arcade', prompt: 'Abattre les drones parasites', lives: 'Drones qui passent', goal: 'Drones à abattre' },
-  rhythm: { label: 'Rythme', kind: 'arcade', group: 'Arcade', prompt: 'Synchroniser les impulsions', lives: 'Notes manquées permises', goal: 'Notes à jouer' },
-  detector: { label: 'Détecteur', kind: 'arcade', group: 'Logique', prompt: 'Localiser les fuites', lives: 'Fuites touchées permises' },
-  crates: { label: 'Caisses', kind: 'arcade', group: 'Logique', prompt: 'Ranger les conteneurs sur leurs repères' },
-  crossing: { label: 'Traversée', kind: 'arcade', group: 'Réflexes', prompt: 'Traverser la halle des chariots', lives: 'Chocs permis', goal: 'Traversées' },
-  tunnel: { label: 'Tunnel', kind: 'arcade', group: 'Arcade', prompt: 'Piloter la sonde dans le conduit', lives: 'Chocs permis', goal: 'Secondes à tenir' },
-  bricks: { label: 'Briques', kind: 'arcade', group: 'Arcade', prompt: 'Percer le pare-feu', lives: 'Balles' },
+  classifier: { generation: 'g3', ready: true, label: 'Classifier', kind: 'arcade', group: 'Logique', prompt: 'Qualifier le tri neuronal' },
+  target: { generation: 'g1', label: 'Cibles', kind: 'arcade', group: 'Réflexes', prompt: 'Calibrer le viseur', lives: 'Cibles manquées permises', goal: 'Cibles à toucher' },
+  pairs: { generation: 'g1', label: 'Paires', kind: 'arcade', group: 'Mémoire', prompt: 'Apparier les modules' },
+  lights: { generation: 'g0', ready: true, label: 'Interrupteurs', kind: 'grid', group: 'Grilles', prompt: 'Rallumer le tableau de commande' },
+  sliding: { generation: 'g0', label: 'Taquin', kind: 'grid', group: 'Grilles', prompt: 'Remettre les fusibles dans l’ordre' },
+  sequence: { generation: 'g1', label: 'Séquence', kind: 'arcade', group: 'Mémoire', prompt: 'Rejouer le code lumineux', lives: 'Erreurs permises', goal: 'Longueur du code' },
+  pipes: { generation: 'g2', ready: true, label: 'Tuyaux', kind: 'grid', group: 'Grilles', prompt: 'Rétablir le circuit de refroidissement' },
+  dodge: { generation: 'g1', label: 'Esquive', kind: 'arcade', group: 'Arcade', prompt: 'Traverser la pluie de débris', lives: 'Chocs permis', goal: 'Secondes à tenir' },
+  paddle: { generation: 'g1', ready: true, label: 'Raquettes', kind: 'arcade', group: 'Arcade', prompt: 'Battre le processeur de garde', goal: 'Points pour gagner' },
+  snake: { generation: 'g1', label: 'Serpent', kind: 'arcade', group: 'Arcade', prompt: 'Guider la sonde jusqu’aux cellules', goal: 'Cellules à prendre' },
+  wheels: { generation: 'g0', label: 'Molettes', kind: 'arcade', group: 'Logique', prompt: 'Trouver la combinaison', lives: 'Essais' },
+  maze: { generation: 'g0', label: 'Labyrinthe', kind: 'arcade', group: 'Grilles', prompt: 'Sortir la sonde du réseau' },
+  shooter: { generation: 'g1', label: 'Tir', kind: 'arcade', group: 'Arcade', prompt: 'Abattre les drones parasites', lives: 'Drones qui passent', goal: 'Drones à abattre' },
+  rhythm: { generation: 'g2', label: 'Rythme', kind: 'arcade', group: 'Arcade', prompt: 'Synchroniser les impulsions', lives: 'Notes manquées permises', goal: 'Notes à jouer' },
+  detector: { generation: 'g2', label: 'Détecteur', kind: 'arcade', group: 'Logique', prompt: 'Localiser les fuites', lives: 'Fuites touchées permises' },
+  crates: { generation: 'g2', label: 'Caisses', kind: 'arcade', group: 'Logique', prompt: 'Ranger les conteneurs sur leurs repères' },
+  crossing: { generation: 'g2', label: 'Traversée', kind: 'arcade', group: 'Réflexes', prompt: 'Traverser la halle des chariots', lives: 'Chocs permis', goal: 'Traversées' },
+  tunnel: { generation: 'g2', label: 'Tunnel', kind: 'arcade', group: 'Arcade', prompt: 'Piloter la sonde dans le conduit', lives: 'Chocs permis', goal: 'Secondes à tenir' },
+  bricks: { generation: 'g1', label: 'Briques', kind: 'arcade', group: 'Arcade', prompt: 'Percer le pare-feu', lives: 'Balles' },
 };
 
 /**
@@ -101,4 +106,25 @@ export function inkOn(hex: string) {
   const value = Number.parseInt(hex.slice(1), 16);
   const r = (value >> 16) & 255, g = (value >> 8) & 255, b = value & 255;
   return (r * 299 + g * 587 + b * 114) / 1000 > 140 ? '#11181c' : '#e8eef1';
+}
+
+/** Readiness is independent of a title's permanent home. No generation means the original 18. */
+export const catalogue = (generation?: Generation): readonly MiniGameId[] => generation === undefined
+  ? MINI_GAME_IDS : ALL_MINI_GAME_IDS.filter(id => MINI_GAMES[id].generation === generation && MINI_GAMES[id].ready);
+
+export const defaultGame = (id: Generation) => catalogue(id)[0]!;
+
+export function validCatalogue(grid: { generation?: Generation; game: MiniGameId; choice?: readonly MiniGameId[] }) {
+  const ids = catalogue(grid.generation);
+  const choices = grid.choice;
+  return ids.includes(grid.game) && (!choices || (choices.length >= 2 && choices.every(id => ids.includes(id))
+    && (grid.generation === undefined || (new Set(choices).size === choices.length && choices.includes(grid.game)))));
+}
+
+export function gameLook(grid: { generation?: Generation; window?: MiniGameWindow }) {
+  const { generation, window } = grid;
+  if (!generation) return windowOf(window);
+  const { frame, background, frameColor, accent } = PROFILES[generation];
+  return { frame, background, frameColor, accent: generation === 'g0' && window?.accent === '#ffb000' ? '#ffb000' : accent,
+    size: window?.size ?? WINDOW_DEFAULTS.size };
 }
