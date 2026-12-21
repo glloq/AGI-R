@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { dressedEntities, dressedPrefabs, dressings } from '../src/content/dressed-prefabs';
+import { DRESSING_ROOMS, dressedEntities, dressedPrefabs, dressings, garnishBase, garnishOf, regarnish } from '../src/content/dressed-prefabs';
 import { prefabEntities } from '../src/content/assembly-motion';
 import { insertPrefab } from '../src/content/prefabs';
 import { createClosedRoom } from '../src/content/room-builder';
@@ -54,5 +54,60 @@ describe('mobilier garni', () => {
       expect(asset.config.parts).toHaveLength(0);
       expect(notes, key).toEqual([]);
     }
+  });
+});
+
+/** Outil Déco › Garniture (greg 2026-12-21): one piece of furniture, several garnishes chosen in the inspector. */
+describe('garnitures du mobilier (outil Déco › Garniture)', () => {
+  const room = () => insertPrefab(createClosedRoom('r', 'Salle', { width: 8, depth: 8, height: 3 }), 'dressed-storage-rack', [0, 0, 0]);
+  const baseOf = (level: ReturnType<typeof room>) => level.entities.find(entity => entity.model === 'storage-rack')!;
+
+  test('posé depuis l’outil, le meuble est « Rangée » ; chaque garniture se reconnaît après coup', () => {
+    let level = room();
+    const base = baseOf(level);
+    expect(garnishOf(level, base)).toBe('tidy');
+    for (const garnish of ['sparse', 'messy', 'none', 'tidy'] as const) {
+      level = currentRoomSchema.parse(regarnish(level, base.id, garnish));
+      expect(garnishOf(level, baseOf(level)), garnish).toBe(garnish);
+    }
+  });
+
+  test('changer de garniture garde le meuble (id, place, taille, couleur, liens) et ne touche pas à ce qui est posé à la main dessus', () => {
+    const level = room();
+    const base = baseOf(level);
+    const paper = { id: 'papier', label: 'Papier', position: [0, 2.05, 0], size: [0.2, 0.01, 0.3], color: '#ffffff', solid: false, parent: base.id } as typeof base;
+    const before = { ...level, entities: [...level.entities, paper] };
+    const sparse = regarnish(before, base.id, 'sparse');
+    expect(baseOf(sparse)).toEqual(base);
+    expect(sparse.entities.some(entity => entity.id === 'papier')).toBe(true);
+    const items = sparse.entities.filter(entity => entity.parent === base.id && entity.assembly === base.assembly);
+    expect(items).toHaveLength(5);
+    const bare = regarnish(sparse, base.id, 'none');
+    expect(bare.entities.filter(entity => entity.parent === base.id).map(entity => entity.id)).toEqual(['papier']);
+    expect(garnishOf(bare, baseOf(bare))).toBe('none');
+  });
+
+  test('un meuble nu du Catalogue se garnit : il prend un assemblage à lui, un clic choisit le tout', () => {
+    const level = createClosedRoom('r', 'Salle', { width: 8, depth: 8, height: 3 });
+    const desk = { id: 'bureau', label: 'Bureau', position: [1, 0.375, 1], size: [1.4, 0.75, 0.7], color: '#8a6a4a', solid: true, model: 'desk', yaw: 1 } as (typeof level.entities)[number];
+    const dressed = currentRoomSchema.parse(regarnish({ ...level, entities: [...level.entities, desk] }, 'bureau', 'tidy'));
+    const base = dressed.entities.find(entity => entity.id === 'bureau')!;
+    expect(base.assembly).toBe('dressed-desk-1');
+    expect(garnishBase(dressed, dressed.entities.find(entity => entity.parent === 'bureau'))?.id).toBe('bureau');
+    expect(garnishOf(dressed, base)).toBe('tidy');
+  });
+
+  test('chaque meuble : clairsemée a moins d’objets, en désordre autant, jamais plus de 11 objets', () => {
+    for (const [key, dressing] of Object.entries(dressings)) {
+      const count = (garnish: 'tidy' | 'sparse' | 'messy') => dressedEntities(key, { prefix: 'x', position: [0, dressing.size[1] / 2, 0], garnish }).length - 1;
+      expect(count('sparse'), key).toBeLessThan(count('tidy'));
+      expect(count('messy'), key).toBe(count('tidy'));
+      expect(count('tidy'), key).toBeLessThanOrEqual(11);
+    }
+  });
+
+  test('l’outil Garniture range tous les meubles garnis, une fois chacun', () => {
+    const listed = DRESSING_ROOMS.flatMap(([, keys]) => keys);
+    expect([...listed].sort()).toEqual(Object.keys(dressings).sort());
   });
 });

@@ -1,7 +1,7 @@
 import { kitColors, type KitAssetId } from './asset-kit';
 import { kitCollidersFor } from './kit-colliders';
 import type { Prefab } from './prefabs';
-import type { Entity } from './room';
+import type { Entity, Room } from './room';
 
 /*
  * Mobilier habillé (lots HABILLAGE-1 et -2, greg 2026-12-18): the kit's furniture is bare (an empty shelf, a
@@ -290,6 +290,52 @@ export const dressings: Readonly<Record<string, Dressing>> = {
   },
 };
 
+/**
+ * Garnitures (outil Déco › Garniture, greg 2026-12-21): one piece of furniture, several ways of
+ * filling it, chosen in the inspector after the furniture is dropped in the view. « Rangée » is
+ * the dressing written above; the others are drawn from it, so a new piece of furniture gets them
+ * all for free and no level stores which one it has (the objects on it say so, `garnishOf`).
+ */
+export type Garnish = 'none' | 'tidy' | 'sparse' | 'messy';
+export const GARNISHES: readonly { readonly key: Garnish; readonly label: string; readonly help: string }[] = [
+  { key: 'none', label: 'Nue', help: 'le meuble seul, sans objet dessus' },
+  { key: 'tidy', label: 'Rangée', help: 'tous les objets, bien alignés' },
+  { key: 'sparse', label: 'Clairsemée', help: 'un objet sur deux : moins d’objets à dessiner' },
+  { key: 'messy', label: 'En désordre', help: 'objets décalés, le dernier tombé par terre devant le meuble' },
+];
+
+/** Where each piece of furniture is found, the headings of the tool « Garniture ». */
+export const DRESSING_ROOMS: readonly (readonly [string, readonly string[]])[] = [
+  ['Bureau et accueil', ['dressed-desk', 'dressed-bookcase', 'dressed-conference-table', 'dressed-reception-counter', 'dressed-coffee-table']],
+  ['Atelier et réserve', ['dressed-workbench', 'dressed-shelf', 'dressed-storage-rack', 'dressed-dry-store-shelf']],
+  ['Labo et soins', ['dressed-lab-bench', 'dressed-treatment-cart']],
+  ['Serre', ['dressed-grow-shelf', 'dressed-potting-bench', 'dressed-harvest-cart', 'dressed-plant-trolley', 'dressed-ebb-flow-table']],
+  ['Cuisine et cantine', ['dressed-kitchen-counter', 'dressed-prep-table', 'dressed-canteen-table', 'dressed-tray-return']],
+  ['Chambre et vestiaire', ['dressed-nightstand', 'dressed-dresser', 'dressed-changing-bench']],
+  ['Entretien', ['dressed-detergent-shelf', 'dressed-cleaning-cart', 'dressed-laundry-sink']],
+];
+
+/** The objects of a garnish, in the furniture's frame (`size` = its local size). */
+export function garnishItems(dressing: Dressing, size: Vec3, garnish: Garnish = 'tidy'): readonly DressingItem[] {
+  if (garnish === 'none') return [];
+  const items = dressing.items(size);
+  if (garnish === 'tidy') return items;
+  if (garnish === 'sparse') return items.length < 2 ? items : items.filter((_, index) => index % 2 === 0);
+  // En désordre: each object slid sideways (a fixed pattern, the same every time), kept on its
+  // board; with three objects or more, the last one fell on the floor in front of the furniture.
+  const [w, , d] = size;
+  return items.map((item, index) => {
+    const fallen = items.length >= 3 && index === items.length - 1;
+    if (fallen) {
+      // Turned a quarter on the floor, in front (+z), its long side along the furniture.
+      return { ...item, at: [r(Math.max(-w / 2 + item.size[2] / 2, Math.min(w / 2 - item.size[2] / 2, item.at[0]))), 0, r(d / 2 + item.size[0] / 2 + 0.04)] as Vec3, yaw: ((item.yaw ?? 0) + 1) % 4 };
+    }
+    const room = Math.max(0, w / 2 - item.size[0] / 2 - Math.abs(item.at[0]));
+    const shift = [0.6, -0.8, 0.3, -0.4, 0.9][index % 5]! * Math.min(0.08 * w, room);
+    return { ...item, at: [r(item.at[0] + Math.sign(item.at[0] || 1) * shift), item.at[1], item.at[2]] as Vec3 };
+  });
+}
+
 export interface DressedPlacement {
   /** Ids: `<prefix>-base` for the furniture (or `baseId`), `<prefix>-<n>` for the objects. */
   readonly prefix: string;
@@ -304,6 +350,8 @@ export interface DressedPlacement {
   readonly label?: string;
   /** The assembly the entities belong to (`<prefab>-<n>`, lot OU-3). */
   readonly assembly?: string;
+  /** How the furniture is filled (outil Déco › Garniture); « Rangée » by default. */
+  readonly garnish?: Garnish;
 }
 
 const turn = ([x, z]: [number, number], yaw: number): [number, number] => {
@@ -332,7 +380,7 @@ export function dressedEntities(key: string, placement: DressedPlacement): Entit
     color: placement.color ?? dressing.color, solid: true, model: dressing.base,
     ...(yaw ? { yaw } : {}), ...(colliders ? { colliders } : {}), ...(placement.assembly ? { assembly: placement.assembly } : {}),
   } as Entity;
-  const items = dressing.items(local).map((item, index) => {
+  const items = garnishItems(dressing, local, placement.garnish).map((item, index) => {
     const [dx, dz] = turn([item.at[0], item.at[2]], yaw);
     const itemYaw = (yaw + (item.yaw ?? 0)) % 4;
     const size: Vec3 = itemYaw % 2 ? [item.size[2], item.size[1], item.size[0]] : [...item.size];
@@ -354,3 +402,79 @@ export const dressedPrefabs: Readonly<Record<string, Prefab>> = Object.fromEntri
   const local = (id: string) => id.slice(2);
   return [key, { label: dressing.label, entities: entities.map(entity => ({ ...entity, id: local(entity.id), ...(entity.parent ? { parent: local(entity.parent) } : {}) })) }];
 }));
+
+/** The dressing of a piece of furniture of the kit (its bare model), if it has one. */
+export function dressingKeyOf(model: string | undefined) {
+  return model ? Object.keys(dressings).find(key => dressings[key]!.base === model) : undefined;
+}
+
+/** The objects of `base`'s garnish: on it (`parent`), decor, of the same assembly. */
+const garnishOn = (room: Pick<Room, 'entities'>, base: Entity) => base.assembly
+  ? room.entities.filter(entity => entity.parent === base.id && entity.assembly === base.assembly && entity.solid === false)
+  : [];
+
+/**
+ * The furniture whose garnish `entity` belongs to: itself when it is a dressed model of the kit,
+ * or the furniture it stands on when it is one of its objects.
+ */
+export function garnishBase(room: Pick<Room, 'entities'>, entity: Entity | undefined): Entity | undefined {
+  if (!entity) return undefined;
+  if (dressingKeyOf(entity.model)) return entity;
+  const parent = entity.parent ? room.entities.find(other => other.id === entity.parent) : undefined;
+  return parent && dressingKeyOf(parent.model) && garnishOn(room, parent).includes(entity) ? parent : undefined;
+}
+
+const placementOf = (base: Entity, prefix: string, garnish: Garnish, assembly: string): DressedPlacement => ({
+  prefix, baseId: base.id, position: [...base.position] as Vec3, size: [...base.size] as Vec3, assembly, garnish,
+  ...(base.yaw ? { yaw: base.yaw } : {}),
+});
+
+/** The garnish on `base` now: one of `GARNISHES`, or `custom` when its objects were moved or changed by hand. */
+export function garnishOf(room: Pick<Room, 'entities'>, base: Entity): Garnish | 'custom' {
+  const key = dressingKeyOf(base.model);
+  const on = garnishOn(room, base);
+  if (!key || !on.length) return 'none';
+  const same = (a: readonly number[], b: readonly number[]) => a.every((value, axis) => Math.abs(value - b[axis]!) < 2e-3);
+  const found = GARNISHES.find(({ key: garnish }) => {
+    if (garnish === 'none') return false;
+    const items = dressedEntities(key, placementOf(base, 'x', garnish, base.assembly!)).slice(1);
+    return items.length === on.length && items.every((item, index) => item.model === on[index]!.model && same(item.position, on[index]!.position) && same(item.size, on[index]!.size));
+  });
+  return found?.key ?? 'custom';
+}
+
+/**
+ * The room with `garnish` on the furniture `baseId` (outil Déco › Garniture): its old objects
+ * removed (only those of its garnish, never what was put on it by hand), the new ones added; the
+ * furniture itself keeps its id, place, size, colour and links. A bare piece of the kit gets an
+ * assembly of its own (`dressed-<meuble>-<n>`), so one click chooses it with its objects.
+ */
+export function regarnish(room: Room, baseId: string, garnish: Garnish): Room {
+  const base = room.entities.find(entity => entity.id === baseId);
+  const key = dressingKeyOf(base?.model);
+  if (!base || !key) throw new Error(`Pas de garniture pour cet objet : ${baseId}`);
+  const removed = new Set(garnishOn(room, base).map(entity => entity.id));
+  const kept = room.entities.filter(entity => !removed.has(entity.id));
+  const taken = new Set(kept.flatMap(entity => [entity.id, entity.assembly ?? '']));
+  let assembly = base.assembly;
+  if (!assembly) {
+    let serial = 1;
+    while (taken.has(`${key}-${serial}`)) serial++;
+    assembly = `${key}-${serial}`;
+  }
+  // The objects' ids: `<furniture>-g-<n>`, or a short free prefix when the furniture's id is long.
+  let prefix = `${baseId}-g`;
+  if (prefix.length > 58) {
+    let serial = 1;
+    while (kept.some(entity => entity.id.startsWith(`deco-${serial}-`))) serial++;
+    prefix = `deco-${serial}`;
+  }
+  while (kept.some(entity => entity.id.startsWith(`${prefix}-`))) prefix += 'g';
+  const items = garnish === 'none' ? [] : dressedEntities(key, placementOf(base, prefix, garnish, assembly)).slice(1);
+  const furniture: Entity = garnish === 'none' && !base.assembly ? base : { ...base, assembly };
+  return {
+    ...room,
+    entities: kept.flatMap(entity => (entity.id === baseId ? [furniture, ...items] : [entity])),
+    links: room.links.filter(link => !removed.has(link.from) && !removed.has(link.to)),
+  };
+}

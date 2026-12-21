@@ -1,0 +1,48 @@
+// Outil Déco › Garniture (greg 2026-12-21) : un meuble garni posé depuis l'outil, puis sa garniture
+// choisie dans l'inspecteur (nue, rangée, clairsemée, en désordre) sans toucher au meuble.
+import { expect, test } from '@playwright/test';
+import { fixtureRoom, openTestRoom, openTool } from './helpers';
+import { hooks } from './ui';
+
+test.use({ viewport: { width: 1680, height: 960 } });
+
+test('Déco › Garniture : poser un bureau garni, changer sa garniture dans l’inspecteur', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/haut-parleurs'), { atelier: 'construire' });
+  const left = page.locator('[data-panel="left"]');
+  await left.locator(hooks.leftTab.outils).click();
+  await openTool(left, 'Garniture');
+  await expect(left.locator('[data-tool-family="deco"]')).toHaveAttribute('aria-pressed', 'true');
+  const side = left.locator('[data-equipment-side]');
+  await expect(side.locator('[data-equipment-group="Bureau et accueil"]')).toBeVisible();
+  await expect(side.locator('[data-equipment-model]')).toHaveCount(26);
+  await side.locator('[data-equipment-model="prefab:dressed-desk"]').click();
+  const item = side.locator('[data-equipment-item]').last();
+  await expect(item).toContainText('Bureau');
+  await item.click();
+  const panel = page.locator('[data-garnish-panel]');
+  await expect(panel).toBeVisible();
+  await expect(panel.locator('[data-garnish="tidy"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(panel.locator('[data-garnish-state]')).toContainText('5 objets');
+  await panel.locator('[data-garnish="sparse"]').click();
+  await expect(page.locator('[data-garnish-panel] [data-garnish="sparse"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-garnish-panel] [data-garnish-state]')).toContainText('3 objets');
+  // The whole assembly stays chosen: the furniture and its objects.
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-group', '4');
+  await page.locator('[data-garnish-panel] [data-garnish="messy"]').click();
+  await expect(page.locator('[data-garnish-panel] [data-garnish="messy"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-garnish-panel] [data-garnish-state]')).toContainText('5 objets');
+  await page.locator('[data-garnish-panel] [data-garnish="none"]').click();
+  await expect(page.locator('[data-garnish-panel] [data-garnish="none"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-garnish-panel] [data-garnish-state]')).toContainText('0 objet');
+  if (process.env.AGI_R_SHOTS) {
+    const view = page.locator('canvas[data-robot-model]');
+    for (const garnish of ['tidy', 'sparse', 'messy']) {
+      await page.locator(`[data-garnish-panel] [data-garnish="${garnish}"]`).click();
+      await view.hover();
+      await page.keyboard.press('f');
+      await page.waitForTimeout(1500);
+      await view.screenshot({ path: `${process.env.AGI_R_SHOTS}/garniture-${garnish}.png` });
+    }
+  }
+});

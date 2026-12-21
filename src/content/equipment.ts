@@ -9,8 +9,9 @@ import { aiCast, type AiCastId } from './ai-cast';
 import { puzzleWords } from './puzzles';
 import { kitAssets } from './kit-catalog';
 import type { KitAssetId } from './asset-kit';
+import { DRESSING_ROOMS, dressings } from './dressed-prefabs';
 
-export type EquipmentFamily = 'light' | 'stairs' | 'ambience' | 'speaker' | 'camera' | 'actuator' | 'display' | 'machine' | 'industry' | 'platform' | 'minigame';
+export type EquipmentFamily = 'light' | 'stairs' | 'ambience' | 'speaker' | 'camera' | 'actuator' | 'display' | 'machine' | 'industry' | 'platform' | 'minigame' | 'furnishing';
 
 export interface EquipmentModel {
   readonly value: string;
@@ -165,6 +166,15 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       { value: 'zia:room-booking-panel', label: 'Petit écran mural' },
       { value: 'screen-text', label: 'Écran à texte' },
     ],
+  },
+  // Outil Déco › Garniture (greg 2026-12-21): the kit's furniture, dropped with its objects, by the
+  // room it is found in; how it is filled (bare, tidy, sparse, messy) is chosen in the inspector.
+  furnishing: {
+    name: 'Garniture',
+    help: 'Meubles garnis d’objets du kit, rangés par pièce : glissez-en un dans la vue (ou cliquez pour le poser au centre), puis choisissez sa garniture dans l’inspecteur (nue, rangée, clairsemée, en désordre). Un meuble nu du Catalogue se garnit aussi.',
+    types: [],
+    assets: Object.values(dressings).map(dressing => dressing.base),
+    models: DRESSING_ROOMS.flatMap(([group, keys]) => keys.map(key => ({ value: `prefab:${key}`, label: dressings[key]!.baseLabel, group }))),
   },
   // Lot CO-5: what moves in a workshop, from the engine's conveyor and articulated parts.
   industry: {

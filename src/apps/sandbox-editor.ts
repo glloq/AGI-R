@@ -1,6 +1,8 @@
 import { stuckPosition } from '../content/stick-to-surface';
 import { describeTransform, parseTransform, type TransformCommand } from '../content/transform-command';
 import { renderAssemblyPanel } from './assembly-panel';
+import { renderGarnishPanel } from './garnish-panel';
+import { garnishBase, regarnish } from '../content/dressed-prefabs';
 import { withCapsuleBattery } from '../content/capsule';
 import { levelPalette, type LevelPalette } from '../content/mesh-palette';
 import { paletteSwatches } from './palette-swatches';
@@ -203,6 +205,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   assemblyPanel.dataset.assemblyPanel = '';
   assemblyPanel.hidden = true;
   q<HTMLElement>('[data-entity-kind]').before(assemblyPanel);
+  // « Garniture » (outil Déco, greg 2026-12-21): how the chosen furniture is filled, above its assembly.
+  const garnishPanel = document.createElement('div');
+  garnishPanel.className = 'garnish-panel';
+  garnishPanel.dataset.garnishPanel = '';
+  garnishPanel.hidden = true;
+  assemblyPanel.before(garnishPanel);
   const transformSummary = q<HTMLElement>('[data-transform-summary]');
   rememberFolds(panel, () => foldKind(entity()));
   let textures: Choice[] = [];
@@ -697,6 +705,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     }
     showSections(current);
     showAssembly(current);
+    showGarnish(current);
     drawHistory();
     showLinks();
     showJumps();
@@ -1785,6 +1794,24 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       },
       ...(host.openMeshes ? { meshes: (item: Entity) => host.openMeshes!(item) } : {}),
       ...(host.openMeshesAssembly ? { meshesAssembly: (instance: string, list: readonly Entity[]) => host.openMeshesAssembly!(instance, list) } : {}),
+    });
+  }
+
+  /** The panel « Garniture » for the furniture chosen, or for the one under the object chosen. */
+  function showGarnish(current: Entity | undefined) {
+    const base = draft ? garnishBase(draft, current) : undefined;
+    renderGarnishPanel(garnishPanel, draft, base, {
+      choose: (baseId, garnish) => {
+        if (!draft) return;
+        let next: Room;
+        try {
+          next = regarnish(draft, baseId, garnish);
+        } catch (error) {
+          message.textContent = describeError(error);
+          return;
+        }
+        if (commit(next, baseId)) choosePicked(baseId);
+      },
     });
   }
 

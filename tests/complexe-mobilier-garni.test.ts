@@ -5,6 +5,8 @@ import { checkFloorPlan } from '../src/content/floor-plan';
 import { overlapping } from '../src/runtime/placement';
 import { World } from '../src/runtime/world';
 import { direct } from './complexe-kit';
+import { garnishOf, regarnish } from '../src/content/dressed-prefabs';
+import { currentRoomSchema } from '../src/content/room';
 
 // Complexe, the crash test map: the dark room's shelf, bare in the kit, dressed by an assembly (lot HABILLAGE-1).
 describe('Complexe : l’étagère de la pièce sombre garnie par un assemblage (lot HABILLAGE-1)', () => {
@@ -26,6 +28,17 @@ describe('Complexe : l’étagère de la pièce sombre garnie par un assemblage 
     }
     expect(room.entities.length).toBeLessThanOrEqual(242);
     if (room.floorPlan) expect(checkFloorPlan(room.floorPlan)).toEqual([]);
+  });
+
+  it('outil Déco › Garniture : l’étagère est « Rangée », clairsemée ou en désordre en un clic, l’étagère gardée', () => {
+    const room = complexeRoom();
+    const shelf = room.entities.find(entity => entity.id === DRESSED_SHELF)!;
+    expect(garnishOf(room, shelf)).toBe('tidy');
+    for (const garnish of ['sparse', 'messy', 'none'] as const) {
+      const next = currentRoomSchema.parse(regarnish(room, DRESSED_SHELF, garnish));
+      expect(next.entities.find(entity => entity.id === DRESSED_SHELF)).toEqual(shelf);
+      expect(garnishOf(next, shelf), garnish).toBe(garnish);
+    }
   });
 
   it('jouée : le niveau se charge et l’étagère bloque toujours le robot', () => {
