@@ -65,6 +65,19 @@ const box = (model: KitAssetId, label: string, at: Vec3, size: Vec3, color?: str
   const tint = color ?? (model === 'cardboard-box' ? kraft : undefined);
   return { model, label, at: at.map(r) as Vec3, size: size.map(r) as Vec3, ...(tint ? { color: tint } : {}), ...(yaw ? { yaw } : {}) };
 };
+/**
+ * Keyboard and mouse (MEUBLES-2, greg 2026-12-21) in front of a screen: the keyboard centred at
+ * `at`, at most 30 % of the furniture's width, the mouse on the right hand of the person using it
+ * (+x, or −x when `yaw` 2 turns the desk toward −z).
+ */
+const desktop = (at: Vec3, width: number, yaw?: number): DressingItem[] => {
+  const keys = Math.min(0.44, 0.3 * width);
+  const side = yaw === 2 ? -1 : 1;
+  return [
+    box('keyboard', 'Clavier', at, [keys, 0.03, 0.14], undefined, yaw),
+    box('computer-mouse', 'Souris', [at[0] + side * (keys / 2 + 0.06), at[1], at[2]], [0.06, 0.035, 0.1], undefined, yaw),
+  ];
+};
 /** An object standing on the floor beside the furniture, solid (a station's cart, a gas bottle). */
 const beside = (model: KitAssetId, label: string, at: [number, number], size: Vec3, color?: string): DressingItem =>
   ({ ...box(model, label, [at[0], 0, at[1]], size, color), solid: true });
@@ -342,7 +355,8 @@ export const dressings: Readonly<Record<string, Dressing>> = {
         box('monitor', 'Écran', [0.15 * w, h, -0.22 * d], [Math.min(0.5, 0.32 * w), Math.min(0.4, 0.55 * h), Math.min(0.2, 0.28 * d)]),
         box('computer-tower', 'Unité centrale', [0.42 * w, h, 0], [Math.min(0.2, 0.13 * w), Math.min(0.45, 0.6 * h), Math.min(0.45, 0.64 * d)]),
         box('headset', 'Casque-micro d’opérateur', [-0.35 * w, h, 0.2 * d], [0.2, 0.22, 0.1]),
-        box('mug', 'Tasse', [0.05 * w, h, 0.25 * d], [0.11, 0.1, 0.09]),
+        box('mug', 'Tasse', [0.28 * w, h, 0.25 * d], [0.11, 0.1, 0.09]),
+        ...desktop([-0.02 * w, h, 0.12 * d], w),
       ],
     }, {
       label: 'Chercheur',
@@ -359,7 +373,8 @@ export const dressings: Readonly<Record<string, Dressing>> = {
       box('desk-lamp', 'Lampe de bureau', [-0.4 * w, h, -0.25 * d], [Math.min(0.2, 0.14 * w), Math.min(0.4, 0.55 * h), Math.min(0.2, 0.28 * d)]),
       box('desk-phone', 'Téléphone de bureau', [0.3 * w, h, -0.2 * d], [Math.min(0.22, 0.15 * w), 0.1, Math.min(0.2, 0.28 * d)]),
       box('file-stack', 'Pile de dossiers', [0.3 * w, h, 0.2 * d], [Math.min(0.32, 0.22 * w), Math.min(0.18, 0.24 * h), Math.min(0.25, 0.35 * d)]),
-      box('mug', 'Tasse', [0.05 * w, h, 0.25 * d], [0.11, 0.1, 0.09]),
+      box('mug', 'Tasse', [-0.38 * w, h, 0.25 * d], [0.11, 0.1, 0.09]),
+      ...desktop([-0.05 * w, h, 0.1 * d], w),
     ],
   },
   'dressed-workbench': {
@@ -434,9 +449,10 @@ export const dressings: Readonly<Record<string, Dressing>> = {
     label: 'Comptoir d’accueil garni', base: 'reception-counter', baseLabel: 'Comptoir d’accueil', size: [1.6, 1.1, 0.7], color: '#7a5c3e',
     // On the staff's desk behind the ledge (back half, 70 % of the height), turned to the staff.
     items: ([w, h, d]) => [
-      box('monitor', 'Écran', [0.2 * w, 0.7 * h, -0.3 * d], [Math.min(0.5, 0.31 * w), Math.min(0.4, 0.36 * h), Math.min(0.2, 0.28 * d)], undefined, 2),
+      box('monitor', 'Écran', [0.2 * w, 0.7 * h, -0.15 * d], [Math.min(0.5, 0.31 * w), Math.min(0.4, 0.36 * h), Math.min(0.2, 0.28 * d)], undefined, 2),
       box('desk-phone', 'Téléphone de bureau', [-0.4 * w, 0.7 * h, -0.25 * d], [Math.min(0.22, 0.14 * w), 0.1, Math.min(0.2, 0.28 * d)], undefined, 2),
       box('mug', 'Tasse', [-0.05 * w, 0.7 * h, -0.4 * d], [0.11, 0.1, 0.09]),
+      ...desktop([0.2 * w, 0.7 * h, -0.38 * d], w, 2),
     ],
   },
   // Outil Déco (greg 2026-12-21, « couvrir tous les besoins industriels »): more bare furniture of
@@ -482,6 +498,7 @@ export const dressings: Readonly<Record<string, Dressing>> = {
         box('soldering-station', 'Station de soudage', [0.3 * w, h, -0.2 * d], [Math.min(0.25, 0.2 * w), 0.12, Math.min(0.18, 0.26 * d)]),
         box('circuit-card', 'Carte électronique', [0.1 * w, h, 0.2 * d], [0.16, 0.012, 0.1]),
         box('screwdriver', 'Tournevis', [-0.25 * w, h, 0.25 * d], [Math.min(0.2, 0.17 * w), 0.025, 0.025]),
+        ...desktop([-0.2 * w, h, 0.05 * d], w),
       ],
     }, {
       label: 'Pause',

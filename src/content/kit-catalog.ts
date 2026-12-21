@@ -534,6 +534,8 @@ const kitAssetLabels = {
   'foot-pedal': { label: 'Pédale au sol', size: [0.26, 0.08, 0.3], category: 'mécanisme' },
   'pull-handle': { label: 'Poignée à tirer', size: [0.2, 0.2, 0.1], category: 'mécanisme' },
   thumbwheel: { label: 'Molette crantée', size: [0.12, 0.18, 0.1], category: 'mécanisme' },
+  keyboard: { label: 'Clavier', size: [0.44, 0.03, 0.15], category: 'décor' },
+  'computer-mouse': { label: 'Souris', size: [0.06, 0.035, 0.1], category: 'décor' },
   'padlock-body': { label: 'Cadenas à molettes (corps)', size: [0.26, 0.26, 0.1], category: 'mécanisme' },
   'padlock-dial': { label: 'Molette chiffrée de cadenas', size: [0.065, 0.07, 0.07], category: 'mécanisme' },
   digicode: { label: 'Digicode à écran', size: [0.16, 0.24, 0.05], category: 'mécanisme' },
