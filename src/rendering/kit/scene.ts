@@ -21,7 +21,7 @@ import { subdivide, type FaceTest } from '../subdivide';
 import { FIXED_CELL } from '../fixed-lights';
 import { NO_OUTLINE, OUTLINE_WHOLE, inkedFoot, outlinedEntity } from '../outline';
 import { patchTones } from '../bd-tones';
-import { FOOT, FOOT_ITEMS, footOf, patchFeet, rimCuts, rimOf, setFoot, splitBands, type ShellBox } from '../ink-feet';
+import { FOOT, FOOT_ITEMS, footOf, patchFeet, RIM, rimCuts, rimOf, setFoot, splitBands, type ShellBox } from '../ink-feet';
 
 /** Kit models whose light part is a lever drawn up, turned down while on (lot AC-8). */
 const FLIPPED_WHEN_ON = new Set<string>(['toggle-switch']);
@@ -105,7 +105,8 @@ class BatchBuffer {
    */
   appendPatch(patch: FacePatch, offset: readonly number[], height?: number, shell?: readonly ShellBox[], origin: readonly number[] = offset, ceiling?: number) {
     // Beside a doorway, the face is cut under the lintel: its end takes a line below only (RENDU-1b).
-    if (shell && ceiling === undefined) {
+    // A slanted side (CONDUITS-13) is no rectangle: never cut in bands, its lines follow its edges.
+    if (shell && ceiling === undefined && !patch.edges) {
       const world = patch.positions.map((value, index) => value + origin[index % 3]!);
       const cuts = rimCuts(world, patch.normals, shell);
       if (cuts.length) {
@@ -129,9 +130,11 @@ class BatchBuffer {
     if (inked || this.feet.length) {
       // The rim is measured on the face where it stands in the room.
       const rim = shell ? rimOf(patch.positions.map((value, index) => value + origin[index % 3]!), patch.normals.slice(0, 3), shell, ceiling) : undefined;
+      const edges = patch.edges;
       for (let i = 0, v = 0; i < patch.positions.length; i += 3, v++) {
-        this.feet.push(height === undefined ? 0 : footOf(patch.positions[i + 1]!, patch.normals[i + 1]!, height));
-        if (rim) this.feet.push(rim[v * 3]!, rim[v * 3 + 1]!, rim[v * 3 + 2]!);
+        if (edges) this.feet.push(height === undefined || Math.abs(patch.normals[i + 1]!) >= 0.5 ? 0 : edges[v * 2]! + 1);
+        else this.feet.push(height === undefined ? 0 : footOf(patch.positions[i + 1]!, patch.normals[i + 1]!, height));
+        if (rim) this.feet.push(edges && rim[v * 3] ? edges[v * 2 + 1]! + RIM : rim[v * 3]!, rim[v * 3 + 1]!, rim[v * 3 + 2]!);
         else this.feet.push(0, 0, 0);
       }
     }

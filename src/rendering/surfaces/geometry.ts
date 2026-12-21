@@ -14,6 +14,11 @@ export interface FacePatch {
   readonly normals: number[];
   /** UVs in texture repeats, from world coordinates: patterns continue across neighbours. */
   readonly uvs: number[];
+  /**
+   * A slanted side (CONDUITS-13): per vertex, its height above the face's bottom edge and below
+   * its top edge (two floats), for the foot line and the line under the roof along the slope.
+   */
+  readonly edges?: number[];
 }
 
 /** Outward normal and in-plane axes (u, v) of each face, in world axes. */

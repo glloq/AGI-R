@@ -27,10 +27,25 @@ describe('conduit en pente continue (CONDUITS-5)', () => {
     const ramp = entities.find(item => item.id === 'plan-duct-conduit-1-climb-1')!;
     expect(ramp).toMatchObject({ shape: 'ramp', slope: '+x', size: [5.3, 1, 0.6] });
     const slanted = entities.filter(item => item.shear);
-    // Two walls and the roof over the slope, each sloping by the whole rise.
-    expect(slanted.map(item => item.label.split(' ·')[0]).sort()).toEqual(['Paroi en pente', 'Paroi en pente', 'Toit en pente']);
-    for (const item of slanted) expect(item.shear).toEqual({ axis: 'x', rise: 1 });
-    expect(slanted.find(item => item.label.startsWith('Toit'))!.solid).toBe(false);
+    // Over the slope: two walls, the slab under it and its plate (the duct's own floor, CONDUITS-13),
+    // each sloping by the whole rise; before it, two walls whose top alone climbs; one roof over both.
+    expect(slanted.map(item => item.label.split(' ·')[0]).sort()).toEqual(['Paroi en pente', 'Paroi en pente', 'Paroi en pente', 'Paroi en pente', 'Rampe intérieures', 'Socle en pente', 'Toit en pente']);
+    const onSlope = slanted.filter(item => Math.abs(item.size[0] - 5.3) < 1e-6);
+    expect(onSlope.map(item => item.shear!.rise)).toEqual([1, 1, 1, 1]);
+    const lead = slanted.filter(item => item.label.startsWith('Paroi') && item.size[0] < 1);
+    expect(lead.map(item => item.shear!.rise)).toEqual([0, 0]);
+    for (const item of lead) expect(item.shear!.top).toBeGreaterThan(0.05);
+    const roof = slanted.find(item => item.label.startsWith('Toit'))!;
+    expect(roof.solid).toBe(false);
+    expect(roof.shear!.top).toBeUndefined();
+    expect(roof.shear!.rise).toBeCloseTo(1, 1);
+    expect(ramp.surface).toBeDefined();
+    // Coming down along the duct: the same pieces, mirrored, still a valid room.
+    const down = floorPlanSchema.parse({ ...singleRoomPlan(10, 8), ducts: [{ id: 'conduit-1', points: [[-3, 0], [3, 0]], levels: [1, 0], incline: true, capped: [true, false] }] });
+    const mirrored = floorPlanEntities(down).filter(item => item.shear);
+    expect(mirrored).toHaveLength(7);
+    expect(mirrored.find(item => item.label.startsWith('Toit'))!.shear!.rise).toBeCloseTo(-1, 1);
+    expect(() => roomSchema.parse(floorPlanRoom(down, 'pente', 'Pente'))).not.toThrow();
     expect(() => roomSchema.parse(floorPlanRoom(plan, 'pente', 'Pente'))).not.toThrow();
   });
 
@@ -40,7 +55,7 @@ describe('conduit en pente continue (CONDUITS-5)', () => {
     const ys = Array.from({ length: top.positions.length / 3 }, (_, index) => [top.positions[index * 3]!, top.positions[index * 3 + 1]!] as const);
     const low = ys.filter(([x]) => x < 0).map(([, y]) => y);
     const high = ys.filter(([x]) => x > 0).map(([, y]) => y);
-    expect(Math.max(...high) - Math.max(...low)).toBeCloseTo(1);
+    expect(Math.max(...high) - Math.max(...low)).toBeCloseTo(1, 1);
     expect(top.normals[0]).toBeLessThan(0);
     expect(top.normals[1]).toBeGreaterThan(0.9);
   });
@@ -107,5 +122,30 @@ describe('pentes qui se suivent en ligne droite (CONDUITS-7)', () => {
     for (let i = 0; i < 900 && world.player[0] < 3.4; i++) world.step(1, 0, 1 / 30);
     expect(world.player[0]).toBeGreaterThan(3.3);
     expect(world.player[1]).toBeGreaterThan(0.8);
+  });
+});
+
+describe('côtés propres d’une pente (CONDUITS-13, greg 2026-12-21)', () => {
+  it('une paroi au sol plat sous un toit qui monte : trapèze, bas à plat, haut incliné, traits le long des bords', () => {
+    const wall = { surface: { material: 'brushed-metal' as const }, position: [0, 0.205, 0] as [number, number, number], size: [0.35, 0.41, 0.05] as [number, number, number], shear: { axis: 'x' as const, rise: 0, top: 0.06 } };
+    const side = surfacePatches(wall as never).find(patch => patch.face === 'south')!;
+    const corners = Array.from({ length: side.positions.length / 3 }, (_, i) => [side.positions[i * 3]!, side.positions[i * 3 + 1]! + 0.205] as const);
+    const bottoms = corners.filter(([, y]) => y < 0.2).map(([, y]) => y);
+    for (const y of bottoms) expect(y).toBeCloseTo(0, 5);
+    const tops = corners.filter(([, y]) => y > 0.2);
+    expect(Math.max(...tops.map(([, y]) => y))).toBeCloseTo(0.41, 5);
+    expect(Math.min(...tops.map(([, y]) => y))).toBeCloseTo(0.35, 5);
+    // Each vertex: its height above the bottom edge and under the top edge (0 on its own edge).
+    for (let i = 0; i < corners.length; i++) expect(Math.min(side.edges![i * 2]!, side.edges![i * 2 + 1]!)).toBeCloseTo(0, 5);
+  });
+
+  it('ses voisins la voient par une tranche à chaque bout, à sa hauteur là : plus de bandes cassées', async () => {
+    const { shellOf } = await import('../src/rendering/ink-feet');
+    const boxes = shellOf([{ structure: 'wall', position: [0, 0.67, 0], size: [5.3, 1.34, 0.05], shear: { axis: 'x', rise: 1, top: 0.93 } }]);
+    expect(boxes).toHaveLength(2);
+    expect(boxes[0]!.min[1]).toBeCloseTo(0, 5);
+    expect(boxes[0]!.max[1]).toBeCloseTo(0.41, 5);
+    expect(boxes[1]!.min[1]).toBeCloseTo(1, 5);
+    expect(boxes[1]!.max[1]).toBeCloseTo(1.34, 5);
   });
 });

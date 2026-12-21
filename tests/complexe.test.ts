@@ -35,8 +35,10 @@ describe('Complexe, carte légère (CX-1)', () => {
     // SORTIE-1 : zone d'appel, AGV et drone de la sortie de boîte (le cône de l'étage est retiré).
     // ANIMER-3 : le bras qui salue dans la salle rouge (articulations groupées dans Animer).
     // ASC-1 : l'ascenseur fermé (gaine sur 2 étages, portes, cabine, appels, voyants) : 41 objets.
+    // CONDUITS-13 : la pente de conduit-chute (toit d'un seul trait, murs avant la pente, dessous fermé) : 3 de plus.
+    // CONDUITS-13c : par conduit, toit à part (caché avec les plafonds) et chaque paroi à part : 4 de plus.
     // TAPIS-1 : deux convoyeurs d’Industrie au milieu du hall (petit et standard).
-    expect(room.entities.length).toBeLessThanOrEqual(179);
+    expect(room.entities.length).toBeLessThanOrEqual(186);
     // Several objects of one model (atelier Meshs: « Cet objet seul » or « Tous »).
     expect(room.entities.filter(entity => entity.model === room.entities.find(item => item.id === 'accueil-chaise-1')!.model)).toHaveLength(4);
     // Cables, pipes, floor lines and painted traces; the yellow floor pipe is solid.
