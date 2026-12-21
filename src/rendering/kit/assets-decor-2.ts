@@ -66,20 +66,35 @@ const drillPress: Builder = ({ body }, { size, color }) => {
   put(body, [0.4, 0.5], [0.82, 0.89], [0, 0.09], hazard);
 };
 
-const conveyor: Builder = ({ body }, { size: [w, h, d], color }) => {
+/**
+ * Conveyor (lot TAPIS-1): parametric in metres, cheap. One bed under the belt and a pair of thin
+ * legs every 1,6 m at most, whatever the length; the moving belt itself is the scrolling picture
+ * of BeltVisual laid on the bed (no rubber block nor stripes under it any more). A bed too low for
+ * legs comes down to the floor (a skirt).
+ */
+const CONVEYOR_LEG_SPAN = 1.6;
+const conveyor: Builder = ({ body }, { size: [w, h, d], color, mechanism }) => {
   const c = shades(color);
   const y0 = -h / 2;
-  const belt = Math.max(w, d) === w ? 0 : 2;
-  const length: Vec3 = belt === 0 ? [w, 0.07 * h, 0.8 * d] : [0.8 * w, 0.07 * h, d];
-  body.box([0, y0 + 0.905 * h, 0], length, black);
-  body.box([0, y0 + 0.82 * h, 0], belt === 0 ? [w, 0.1 * h, d] : [w, 0.1 * h, d], c.base);
-  for (const t of [-0.42, 0, 0.42]) for (const s of [-0.4, 0.4]) {
-    const center: Vec3 = belt === 0 ? [t * w, y0 + 0.4 * h, s * d] : [s * w, y0 + 0.4 * h, t * d];
-    body.box(center, [0.06 * Math.min(w, d), 0.8 * h, 0.06 * Math.min(w, d)], darkSteel);
+  const alongX = mechanism && 'axis' in mechanism && (mechanism.axis === 'x' || mechanism.axis === 'z') ? mechanism.axis === 'x' : w >= d;
+  const run = alongX ? w : d;
+  const across = alongX ? d : w;
+  const bed = Math.min(0.12, 0.3 * h);
+  const legHeight = h - bed;
+  if (h < 0.2) {
+    body.box([0, 0, 0], [w, h, d], c.base);
+    return;
   }
-  for (let i = 0; i < 8; i++) {
-    const t = -0.44 + i * 0.125;
-    body.box(belt === 0 ? [t * w, y0 + 0.955 * h, 0] : [0, y0 + 0.955 * h, t * d], belt === 0 ? [0.02 * w, 0.03 * h, 0.78 * d] : [0.78 * w, 0.03 * h, 0.02 * d], hazard);
+  body.box([0, y0 + h - bed / 2, 0], [w, bed, d], c.base);
+  const leg = Math.min(0.05, 0.15 * across, 0.15 * run);
+  const inset = leg / 2 + Math.min(0.04, 0.05 * run);
+  const pairs = Math.max(2, Math.ceil((run - 2 * inset) / CONVEYOR_LEG_SPAN) + 1);
+  for (let i = 0; i < pairs; i++) {
+    const t = -run / 2 + inset + i * (run - 2 * inset) / (pairs - 1);
+    for (const s of [-1, 1]) {
+      const u = s * (across / 2 - inset);
+      body.box(alongX ? [t, y0 + legHeight / 2, u] : [u, y0 + legHeight / 2, t], [leg, legHeight, leg], darkSteel);
+    }
   }
 };
 

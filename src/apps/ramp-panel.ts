@@ -200,6 +200,20 @@ export function beltSection(entity: Entity, update: Update, room: Room | undefin
   length.oninput = () => { shown.textContent = cm(length.valueAsNumber); update(entity.id, belt => stretched(belt, length.valueAsNumber), true); };
   length.onchange = () => update(entity.id, belt => stretched(belt, length.valueAsNumber));
   section.append(el('label', { className: 'settings-slider form-param' }, 'Longueur', length, shown));
+  // Lot TAPIS-1: its width too (across the way it carries), its middle kept.
+  const across = 2 - axis as 0 | 2;
+  const width = el('input', { type: 'range', min: '0.3', max: '2', step: '0.05', value: String(entity.size[across]) });
+  width.setAttribute('aria-label', 'Largeur du tronçon');
+  width.dataset.beltWidth = '';
+  const wide = el('output', {}, cm(entity.size[across]));
+  const widened = (belt: Entity, value: number) => {
+    const size: [number, number, number] = [...belt.size];
+    size[across] = Math.round(value * 1000) / 1000;
+    return { ...belt, size };
+  };
+  width.oninput = () => { wide.textContent = cm(width.valueAsNumber); update(entity.id, belt => widened(belt, width.valueAsNumber), true); };
+  width.onchange = () => update(entity.id, belt => widened(belt, width.valueAsNumber));
+  section.append(el('label', { className: 'settings-slider form-param' }, 'Largeur', width, wide));
   const speed = el('input', { type: 'range', min: '0.1', max: '3', step: '0.1', value: String(Math.abs(mechanism.speed)) });
   speed.setAttribute('aria-label', 'Vitesse de la ligne');
   speed.dataset.beltSpeed = '';
