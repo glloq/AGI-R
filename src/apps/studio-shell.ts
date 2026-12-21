@@ -151,7 +151,7 @@ ${floorPlanMarkup}
             <button type="button" role="tab" data-left-tab="tools" aria-selected="false" data-animate-hide title="Outils guidés : tracés, affiches, écrans, haut-parleurs, caméras, plateformes, objets et socles">Outils</button>
             <button type="button" role="tab" data-left-tab="animations" aria-selected="false" data-animate-only>Animations</button>
             <button type="button" role="tab" data-left-tab="abilities" aria-selected="false" data-automate-only title="Capacités de l’objet choisi : ce qu’il signale, ce qu’il sait faire, ce qu’il fait seul">Capacités</button>
-            <button type="button" role="tab" data-left-tab="logic" aria-selected="false" data-automate-only title="Logique du niveau : réactions, câblage, animations, terminal, mémoires, messages et objectifs, en une liste">Logique</button>
+            <button type="button" role="tab" data-left-tab="logic" aria-selected="false" data-automate-only title="Sommaire de la logique : tout le niveau, chaque pièce, chaque énigme, vos feuilles ; puis toutes les lignes (réactions, câblage, animations, mémoires, messages, objectifs)">Sommaire</button>
           </div>
           <div data-left-catalog>
             <button type="button" class="has-icon catalog-assets" data-open-assets data-edit-only title="Ressources : textures et modèles 3D importés pour construire (ils partent dans le fichier du niveau)">${icon('palette')}<span>Textures et modèles importés…</span></button>
@@ -159,6 +159,7 @@ ${floorPlanMarkup}
           <div class="tools-tab" data-left-tools hidden></div>
           ${sceneTreeMarkup}
           <div class="anim-library" data-anim-library hidden></div>
+          <div data-logic-sommaire hidden></div>
           <div data-logic-index hidden></div>
           <div data-auto-abilities hidden></div>
         </aside>
@@ -215,6 +216,7 @@ ${floorPlanMarkup}
     host.querySelector<HTMLElement>('[data-scene-tree]')!.hidden = chosen !== 'tree';
     host.querySelector<HTMLElement>('[data-anim-library]')!.hidden = chosen !== 'animations';
     host.querySelector<HTMLElement>('[data-logic-index]')!.hidden = chosen !== 'logic';
+    host.querySelector<HTMLElement>('[data-logic-sommaire]')!.hidden = chosen !== 'logic';
     host.querySelector<HTMLElement>('[data-auto-abilities]')!.hidden = chosen !== 'abilities';
   };
   // « Outils » on the first launch, then the tab the author last chose (lot OU-1, question 306):

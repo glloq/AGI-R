@@ -27,14 +27,16 @@ export interface ViewAids {
   readonly info: boolean;
   /** Lines of links, logic, jump aid and animation in the view: shown by default. */
   readonly lines: boolean;
+  /** Glows round the lit lamps and indicators: hidden by default, and never in the game (greg, 2026-12-21). */
+  readonly glows: boolean;
 }
 
-const DEFAULTS: ViewAids = { cutaway: true, camera: 'ground', ceilings: true, info: true, lines: true };
+const DEFAULTS: ViewAids = { cutaway: true, camera: 'ground', ceilings: true, info: true, lines: true, glows: false };
 
 export function viewAids(): ViewAids {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<ViewAids>;
-    return { cutaway: saved.cutaway !== false, camera: saved.camera === 'free' ? 'free' : 'ground', ceilings: saved.ceilings !== false, info: saved.info !== false, lines: saved.lines !== false };
+    return { cutaway: saved.cutaway !== false, camera: saved.camera === 'free' ? 'free' : 'ground', ceilings: saved.ceilings !== false, info: saved.info !== false, lines: saved.lines !== false, glows: saved.glows === true };
   } catch {
     return DEFAULTS;
   }

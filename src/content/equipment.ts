@@ -99,9 +99,13 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   },
   camera: {
     name: 'Caméras',
-    help: 'Elle balaie son champ et donne un signal quand elle voit R-01.',
+    help: 'Elle balaie son champ et donne un signal quand elle voit R-01. Trois styles : orientable et boule au mur, dôme tournant au plafond ; le style se change dans l’inspecteur (Modèle).',
     types: ['security-camera'],
-    models: [{ value: 'security-camera', label: 'Caméra orientable' }],
+    models: [
+      { value: 'security-camera', label: 'Caméra orientable' },
+      { value: 'kit:ball-camera', label: 'Caméra boule' },
+      { value: 'kit:ptz-dome', label: 'Dôme tournant' },
+    ],
     next: 'when',
     unlinked: 'Ne commande rien encore',
   },

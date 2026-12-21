@@ -1272,7 +1272,7 @@ export function roomLights(input: FloorPlanInput): Entity[] {
     return {
       id: lamp.entity, label: `Lumière · ${room.label}`, structure: 'light', solid: false, castShadow: false,
       position: [lamp.x, round(y), lamp.z], size, color: mode?.color ?? theme.color, ...(spec.model ? { model: spec.model } : {}),
-      mechanism: { type: 'light', kind: 'point', style: spec.style, intensity: mode?.intensity ?? theme.intensity, range: theme.range, on: true, shadows: Boolean(plan.ambience?.shadows) && first },
+      mechanism: { type: 'light', kind: 'point', style: spec.style, intensity: round((mode?.intensity ?? theme.intensity) * (room.lightLevel ?? 1)), range: theme.range, on: true, shadows: Boolean(plan.ambience?.shadows) && first },
     } as Entity;
   });
 }

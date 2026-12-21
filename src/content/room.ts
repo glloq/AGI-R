@@ -626,7 +626,18 @@ const mechanisms = z.discriminatedUnion('type', [
    * greg's point 308): it runs only while R-01 is that close to it (m, round its top), and slows
    * to a stop once R-01 has gone.
    */
-  z.strictObject({ type: z.literal('conveyor'), axis: z.enum(['x', 'z']), speed: num(-3, 3), acceleration: z._default(num(0.1, 20), 2), on: flag(true), approach: z.optional(num(0.3, 5)) }),
+  z.strictObject({
+    type: z.literal('conveyor'), axis: z.enum(['x', 'z']), speed: num(-3, 3), acceleration: z._default(num(0.1, 20), 2), on: flag(true), approach: z.optional(num(0.3, 5)),
+    /** Look only (lot CONVOYEURS-1): guide bars, mesh guards or solid sides along its edges; absent, bare. */
+    sides: z.optional(z.enum(['guide', 'grid', 'wall'])),
+    /** Look only (lot CONVOYEURS-1): its legs go this far under its box, down to the floor (a belt in the air). */
+    legs: z.optional(num(0, 20)),
+    /**
+     * Look only (lot CONVOYEURS-1): where its sides stay open at a corner of its line, in metres
+     * from each end: [−side at its −end, −side at its +end, +side at its −end, +side at its +end].
+     */
+    sidesOpen: z.optional(z.tuple([num(0, 3), num(0, 3), num(0, 3), num(0, 3)])),
+  }),
 ]);
 
 /** The schema of a mechanism (read by tests/mechanism-fields.test.ts to check the inspector covers it). */
@@ -873,6 +884,12 @@ export const floorPlanSchema = z.strictObject({
      * dark (no lamp, only the robot's lamp and the glow of the controls). Absent: its theme's light.
      */
     light: z.optional(z.enum(['cold', 'warm', 'emergency', 'green', 'dim', 'dark'])),
+    /**
+     * Strength of the room's light (lot LUMIERE-PIECE, optional field: no new version): its
+     * ambience and its generated lamps times this, from 0.2 (very dim) to 2 (twice as bright).
+     * Absent: 1, the level's light (or its light mode's) as it is.
+     */
+    lightLevel: z.optional(num(0.2, 2)),
     /**
      * Skirting boards along the foot of the room's walls (v77, PL-17), in one of
      * `SKIRTING_STYLES`: painted (white, 8 cm), wood (12 cm) or, since MS-1, the floor's
@@ -1762,6 +1779,24 @@ export const roomDocumentSchema = z.strictObject({
   palette: z.optional(list(color, 1, MAX_LEVEL_PALETTE).check(z.refine(colors => new Set(colors.map(item => item.toLowerCase())).size === colors.length, 'Couleur en double dans la palette.'))),
   /** Routes (v55, docs/54; cables and pipes v56, docs/55): checked by `route-schema.ts`. */
   routes: z.optional(z.array(routeShell).check(z.maxLength(32))),
+  /**
+   * Conveyor lines laid by 3D points (lot CONVOYEURS-1, docs/132), optional, no migration: edit
+   * data of the Lab. Each line's pieces are ordinary conveyors of `entities` (ids `<id>-1`, `<id>-2`…),
+   * generated again from these points by content/conveyor-line.ts; the game reads only the pieces.
+   */
+  conveyorLines: z.optional(z.array(z.strictObject({
+    id,
+    /** Points of the belt's top (m, world), sides along X or Z; a side whose height changes is a slope. */
+    points: z.array(z.tuple([num(-100, 100), num(0, 20), num(-100, 100)])).check(z.minLength(2), z.maxLength(24)),
+    /** Height of the floor the supports stand on (absent: 0). */
+    floor: z.optional(num(0, 20)),
+    width: z.optional(num(0.3, 1.5)),
+    /** m/s, positive from the first point to the last. */
+    speed: z.optional(num(-3, 3)),
+    /** Dressing of its edges: guide bars, mesh guards or solid sides (absent: bare). */
+    sides: z.optional(z.enum(['guide', 'grid', 'wall'])),
+    color: z.optional(color),
+  })).check(z.maxLength(16))),
 }).check(z.superRefine((room, context) => {
   const soundLibrary = room.settings?.soundLibrary;
   if (Object.keys(soundLibrary ?? {}).length > MAX_SOUND_VARIANTS) {

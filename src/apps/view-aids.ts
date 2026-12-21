@@ -19,6 +19,7 @@ const AID_ICONS = {
   storey: '<path d="M4 20h16M4 14h16" stroke-dasharray="2 2"/><path d="M4 8h16"/><path d="M6 8v6M18 8v6"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5v.5"/>',
   lines: '<circle cx="5" cy="18" r="2"/><circle cx="19" cy="6" r="2"/><path d="M6.5 16.5 10 13M12 11l2-2M15.5 7.5l2-.5" />',
+  glows: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="2.5 2.5"/>',
   orbitFree: '<circle cx="12" cy="12" r="2"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><path d="M9 4.5 12 3l3 1.5M9 19.5l3 1.5 3-1.5"/>',
 } as const;
 
@@ -58,7 +59,8 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
     <button class="has-icon" type="button" data-aid="storey" aria-label="Étage seul" aria-pressed="false">${iconSvg(AID_ICONS.storey)}</button>${sep}
     <button class="has-icon" type="button" data-aid="collisions" aria-label="Collisions" aria-pressed="false">${iconSvg(AID_ICONS.collisions)}</button>
     <button class="has-icon" type="button" data-aid="info" aria-label="Infos de l’objet dans la vue" aria-pressed="true">${iconSvg(AID_ICONS.info)}</button>
-    <button class="has-icon" type="button" data-aid="lines" aria-label="Traits des liens, de la logique et des animations" aria-pressed="true">${iconSvg(AID_ICONS.lines)}</button>`;
+    <button class="has-icon" type="button" data-aid="lines" aria-label="Traits des liens, de la logique et des animations" aria-pressed="true">${iconSvg(AID_ICONS.lines)}</button>
+    <button class="has-icon" type="button" data-aid="glows" aria-label="Halos des lampes et des voyants" aria-pressed="false">${iconSvg(AID_ICONS.glows)}</button>`;
   pivot.after(group);
   const button = (name: string) => group.querySelector<HTMLButtonElement>(`[data-aid="${name}"]`)!;
   const ceilings = button('ceilings');
@@ -70,6 +72,7 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
   const collisionButton = button('collisions');
   const infoButton = button('info');
   const linesButton = button('lines');
+  const glowsButton = button('glows');
   // Lot PV-3 (docs/91): the plan in place of the 3D view, to lay out the objects on the ground.
   const planButton = button('plan');
   const buildPlan = mountBuildPlan(stage, editor, session, () => draw());
@@ -160,6 +163,10 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
     linesButton.title = aids.lines
       ? 'Traits montrés : liens et logique entre objets, aide au saut, trajets des animations. Cliquer pour les cacher'
       : 'Traits cachés (liens, logique, saut, animations). Cliquer pour les montrer';
+    glowsButton.setAttribute('aria-pressed', String(aids.glows));
+    glowsButton.title = aids.glows
+      ? 'Halos des lampes et des voyants allumés montrés dans l’éditeur (jamais dans le jeu) ; un clic sur un halo choisit sa lampe. Cliquer pour les cacher'
+      : 'Halos des lampes et des voyants cachés (le jeu n’en montre pas). Cliquer pour les montrer dans l’éditeur et choisir une lampe par son halo';
     const mode = LIGHTS.find(item => item.mode === light.get()) ?? LIGHTS[0]!;
     lightButton.dataset.mode = mode.mode;
     lightButton.setAttribute('aria-pressed', String(mode.mode === 'work'));
@@ -224,6 +231,13 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
     setViewAids({ lines: on });
     session().edit.linesOn(on);
     editor.report(on ? 'Traits des liens, de la logique et des animations montrés.' : 'Traits des liens, de la logique et des animations cachés.');
+    draw();
+  };
+  glowsButton.onclick = () => {
+    const on = !viewAids().glows;
+    setViewAids({ glows: on });
+    session().edit.glowsOn(on);
+    editor.report(on ? 'Halos des lampes et des voyants montrés dans l’éditeur ; un clic sur un halo choisit sa lampe. Le jeu n’en montre pas.' : 'Halos des lampes et des voyants cachés.');
     draw();
   };
   lightButton.onclick = () => {
