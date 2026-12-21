@@ -12,7 +12,7 @@ export const DECOR_LOTS: Readonly<Record<number, readonly string[]>> = {
   6: ['hospital-bed', 'iv-stand', 'stretcher', 'first-aid-cabinet', 'medicine-cabinet', 'folding-screen', 'wheelchair', 'medical-scale', 'eye-chart', 'stethoscope', 'pill-bottles', 'patient-monitor', 'defibrillator', 'medical-waste-bin', 'exam-lamp', 'hand-basin', 'treatment-cart', 'xray-viewer', 'crutches', 'oxygen-cylinder'],
   7: ['lab-bench', 'fume-hood', 'centrifuge', 'incubator', 'specimen-jars', 'nitrogen-dewar', 'glovebox', 'safety-shower', 'chemical-cabinet', 'petri-dishes', 'test-tube-rack', 'pipette-stand', 'bunsen-burner', 'precision-balance', 'lab-stool', 'stirrer-hotplate', 'periodic-table', 'lab-coat', 'distillation-setup', 'autoclave'],
   8: ['mobile-shelving', 'shredder', 'photocopier', 'office-safe', 'switchboard', 'ticket-dispenser', 'queue-display', 'archive-boxes', 'card-catalog', 'pigeonhole-rack', 'fax-machine', 'binder-shelf', 'microfiche-reader', 'pneumatic-station', 'reception-counter', 'archive-cart', 'tambour-cabinet'],
-  9: ['safety-fence', 'agv', 'robot-head', 'servo-motor', 'drone', 'quadruped', 'lidar-scanner', 'teach-pendant', 'ai-compute-rack', 'vision-camera', 'robot-vacuum', 'robot-controller', 'printer-3d', 'battery-pack', 'calibration-target'],
+  9: ['safety-fence', 'robot-head', 'servo-motor', 'lidar-scanner', 'teach-pendant', 'ai-compute-rack', 'vision-camera', 'robot-controller', 'printer-3d', 'battery-pack', 'calibration-target'],
   10: ['toilet', 'urinal', 'sink-counter', 'toilet-cubicle', 'hand-dryer', 'towel-dispenser', 'soap-dispenser', 'shower-stall', 'changing-bench', 'restroom-sign', 'steel-column', 'truss-beam', 'duct-straight', 'duct-elbow', 'fire-door', 'guard-rail', 'cage-ladder', 'floor-grating', 'dry-riser', 'industrial-window'],
   11: ['wooden-door', 'glass-door', 'vault-door', 'bulkhead-door', 'airlock-door', 'rollup-door', 'cell-bars', 'floor-hatch', 'elevator-doors', 'door-frame', 'airlock-frame', 'airlock-panel', 'badge-reader', 'intercom', 'door-threshold', 'door-wedge', 'bricked-doorway', 'pass-through-hatch', 'elevator-landing'],
   12: ['ivy-wall', 'cobweb', 'broken-glass', 'puddle', 'scattered-papers', 'weeds-tuft', 'hanging-neon', 'leaking-barrel', 'smashed-crate'],
@@ -36,5 +36,6 @@ export const DECOR_LOTS: Readonly<Record<number, readonly string[]>> = {
   31: ['arcade-cabinet'],
   32: ['switch-box', 'timer-button', 'step-button-panel', 'wall-lever', 'wall-crank', 'selector-knob', 'scale-plate', 'photo-sensor', 'aim-target', 'power-cell', 'module-dock', 'card-reader'],
   33: ['counter-button', 'foot-pedal', 'pull-handle', 'thumbwheel'],
-  34: ['keyboard', 'computer-mouse'],
+  34: ['agv', 'robot-vacuum', 'quadruped', 'drone'],
+  35: ['keyboard', 'computer-mouse'],
 };

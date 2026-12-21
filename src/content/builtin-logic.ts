@@ -1,3 +1,4 @@
+import { mobileRobot } from './mobile-robots';
 import type { Room } from './room';
 
 /**
@@ -40,7 +41,8 @@ export function builtinBehaviours(entities: readonly Entity[], name: (id: string
     }
     const route = entity.route;
     if (route) {
-      kind ||= 'Plateforme mobile';
+      const robot = mobileRobot(entity) !== undefined;
+      kind ||= robot ? 'Robot mobile' : 'Plateforme mobile';
       const points = route.points.length;
       if (route.mode === 'cycle') sentences.push(`Toujours : fait ${route.closed ? 'le tour de' : 'l’aller-retour entre'} ses ${points} points à ${n(route.speed)} m/s, attend ${s(route.dwell)} aux bouts`);
       else if (route.mode === 'auto') sentences.push(`Quand R-01 monte dessus : va au dernier point ; revient ${s(route.dwell)} après son départ`);

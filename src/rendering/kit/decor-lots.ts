@@ -2,6 +2,7 @@ import type { KitAssetId } from '../../content/asset-kit';
 import { kitBuilders } from './assets';
 import { DECOR_LOTS } from './decor-index';
 import type { Builder } from './parts';
+import { kitRigs } from './rigs';
 
 /**
  * Decor lots loaded on demand (lot P2, ADR 0106). Until its lot is loaded, a decor object is drawn
@@ -41,7 +42,12 @@ const loaders: Readonly<Record<number, () => Promise<Readonly<Record<string, Bui
   31: () => import('./assets-decor-31').then(module => module.decorLot31Builders),
   32: () => import('./assets-decor-32').then(module => module.decorLot32Builders),
   33: () => import('./assets-decor-33').then(module => module.decorLot33Builders),
-  34: () => import('./assets-decor-34').then(module => module.decorLot34Builders),
+  // The mobile robots (lot ROBOTS-1) come with what moves their wheels, legs and propellers.
+  34: () => import('./assets-decor-34').then(module => {
+    Object.assign(kitRigs, module.decorLot34Rigs);
+    return module.decorLot34Builders;
+  }),
+  35: () => import('./assets-decor-35').then(module => module.decorLot35Builders),
 };
 
 const lotOf = new Map<string, number>(Object.entries(DECOR_LOTS).flatMap(([lot, ids]) => ids.map(id => [id, Number(lot)] as const)));

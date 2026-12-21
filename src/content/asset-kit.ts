@@ -762,7 +762,7 @@ export const kitAssetRules = {
   'foot-pedal': { mechanisms: ['plate', 'weight-plate'], decor: true },
   'pull-handle': { mechanisms: ['timed-button', 'switch', 'counter'], decor: true },
   thumbwheel: { mechanisms: ['crank'], decor: true },
-  // Lot 34 (lot MEUBLES-2): keyboard and mouse in front of the screens of the furnished furniture.
+  // Lot 35 (lot MEUBLES-2): keyboard and mouse in front of the screens of the furnished furniture.
   keyboard: DECOR,
   'computer-mouse': DECOR,
 } as const satisfies Record<string, KitAssetRule>;
@@ -857,6 +857,8 @@ export function kitColliders(asset: KitAssetId, size: readonly [number, number, 
     const [jamb, head] = frame;
     return [box([0, 0, 0], [jamb, 1, 1]), box([1 - jamb, 0, 0], [1, 1, 1]), box([jamb, head, 0], [1 - jamb, 1, 1])];
   }
+  // Lot ROBOTS-1: its trunk and legs, square so that it is the same whichever way it walks.
+  if (asset === 'quadruped') return [box([0.14, 0, 0.14], [0.86, 0.96, 0.86])];
   if (asset === 'chair') {
     const leg = 0.08 * Math.min(w, d);
     return [box([0, 0.47, 0], [1, 0.53, 1]), box([0, 0.53, 0.88], [1, 1, 1]), ...legs(leg / 2, leg, 0.47)];

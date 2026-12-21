@@ -89,8 +89,10 @@ export class Elevators {
    * What each floor shows of the cabin (lot ASC-1): the doors and lamps of a landing are on while
    * the cabin waits at that floor, not called elsewhere; off as soon as it is.
    */
-  landings() {
-    return this.lifts.flatMap(({ config, state }) => {
+  landings(): (readonly [string, boolean])[] {
+    // The cabin's own doors are on every floor's list (ASC-2): open where it waits, whichever floor.
+    const all = new Map<string, boolean>();
+    for (const [id, here] of this.lifts.flatMap(({ config, state }) => {
       if (!config.landings?.length) return [];
       const points = stopsOf(config);
       const waiting = state.direction === 0 && state.goal === undefined;
@@ -99,7 +101,8 @@ export class Elevators {
         const here = waiting && point !== undefined && Math.abs(point - state.offset) < 1e-6;
         return ids.map(id => [id, here] as const);
       });
-    });
+    })) all.set(id, (all.get(id) ?? false) || here);
+    return [...all];
   }
 
   atTop() {
