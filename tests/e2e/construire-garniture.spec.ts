@@ -15,7 +15,7 @@ test('Déco › Garniture : poser un bureau garni, changer sa garniture dans l�
   await expect(left.locator('[data-tool-family="deco"]')).toHaveAttribute('aria-pressed', 'true');
   const side = left.locator('[data-equipment-side]');
   await expect(side.locator('[data-equipment-group="Bureau et accueil"]')).toBeVisible();
-  await expect(side.locator('[data-equipment-model]')).toHaveCount(31);
+  await expect(side.locator('[data-equipment-model]')).toHaveCount(44);
   await side.locator('[data-equipment-model="prefab:dressed-desk"]').click();
   const item = side.locator('[data-equipment-item]').last();
   await expect(item).toContainText('Bureau');
@@ -46,12 +46,13 @@ test('Déco › Garniture : poser un bureau garni, changer sa garniture dans l�
   if (process.env.AGI_R_SHOTS) {
     // Pictures for greg: each furniture with several arrangements, one after the other.
     const view = page.locator('canvas[data-robot-model]');
-    for (const model of ['workbench', 'pallet', 'table', 'storage-rack']) {
+    for (const model of (process.env.AGI_R_SHOT_MODELS ?? 'workbench,pallet,table,storage-rack').split(',')) {
       await side.locator(`[data-equipment-model="prefab:dressed-${model}"]`).click();
       await side.locator('[data-equipment-item]').last().click();
-      const count = await page.locator('[data-garnish-panel] [data-garnish-arrangement]').count();
+      await expect(page.locator('[data-garnish-panel]')).toBeVisible();
+      const count = Math.max(1, await page.locator('[data-garnish-panel] [data-garnish-arrangement]').count());
       for (let index = 0; index < count; index++) {
-        await page.locator(`[data-garnish-panel] [data-garnish-arrangement="${index}"]`).click();
+        if (count > 1) await page.locator(`[data-garnish-panel] [data-garnish-arrangement="${index}"]`).click();
         await view.hover();
         await page.keyboard.press('f');
         await page.waitForTimeout(1200);

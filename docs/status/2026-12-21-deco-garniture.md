@@ -28,6 +28,11 @@ Demande de greg (2026-12-21, fil « Ajouter un outil Déco de meubles garnis »)
 - **Nouveaux** : établi (Mécanique, Électronique, Réparation de robot, Poste de soudure) ; étagère (+ Bacs de pièces) ; rayonnage (+ Bacs de pièces, Caisses et bidons) ; palette (Cartons, Caisses, Fûts, Bidons) ; table d'atelier (Atelier, Électronique, Pause) ; armoire à produits (2 jerricans et un extincteur à côté) ; casier ; armoire à rideau (Bureau, Atelier). Il y a 31 meubles en 8 groupes, et 11 objets au plus par arrangement.
 - Tests : tous les arrangements sont vérifiés (objets dans la boîte du meuble ou solides au sol à côté, sans chevauchement, au moins un objet tourné) ; l'e2e passe l'établi en poste de soudure. `npm test` : 491 fichiers verts.
 
+## DECO-3 : plus de meubles, rangés par contexte de pièce (greg, 2026-12-21 11 h 39)
+- 13 meubles garnis de plus, soit 44 en 12 groupes de pièces : bureau et accueil (+ coffre-fort), **salle de contrôle** (table à plans), **archives** (rayonnages mobiles, étagère de classeurs, meuble à fiches), atelier, stockage, **robotique** (casiers de robots), **électricité et serveurs** (baie serveur avec extincteur au sol, rack de batteries), labo et soins (+ table optique), serre (+ meuble à graines), cuisine, chambre et vestiaire (+ armoire penderie avec panier à linge, meuble à chaussures), entretien et sanitaires (+ meuble vasque).
+- Nouveaux arrangements : bureau (Administratif, Informatique, Chercheur) ; paillasse (Chimie, Biologie).
+- Mêmes tests : chaque arrangement est vérifié (dans la boîte ou solide au sol à côté, sans chevauchement). L'e2e compte 44 meubles.
+
 ## Suites possibles
 - D'autres arrangements et postes (diable chargé, poste de contrôle, quai de chargement), toujours à 8-11 objets au plus pour les PC modestes.
 - Même section pour d'autres assets assemblables de plusieurs façons : il suffit de leur donner une table de variantes comme `dressings`.

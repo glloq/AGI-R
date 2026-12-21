@@ -161,6 +161,16 @@ export const dressings: Readonly<Record<string, Dressing>> = {
   },
   'dressed-lab-bench': {
     label: 'Paillasse garnie', base: 'lab-bench', baseLabel: 'Paillasse de laboratoire', size: [1.8, 1.5, 0.75], color: '#d9dde0',
+    arrangement: 'Chimie',
+    more: [{
+      label: 'Biologie',
+      items: ([w, h, d]) => [
+        box('centrifuge', 'Centrifugeuse', [-0.3 * w, 0.6 * h, -0.15 * d], [Math.min(0.45, 0.25 * w), Math.min(0.35, 0.23 * h), Math.min(0.5, 0.6 * d)]),
+        box('microscope', 'Microscope', [0.05 * w, 0.6 * h, -0.2 * d], [0.22, Math.min(0.34, 0.22 * h), Math.min(0.28, 0.37 * d)]),
+        box('petri-dishes', 'Boîtes de Petri', [0.25 * w, 0.6 * h, 0.15 * d], [0.12, 0.06, 0.12]),
+        box('specimen-jars', 'Bocaux d’échantillons', [0.3 * w, 0.6 * h, -0.3 * d], [Math.min(0.4, 0.22 * w), Math.min(0.25, 0.16 * h), Math.min(0.15, 0.2 * d)]),
+      ],
+    }],
     items: ([w, h, d]) => [
       box('specimen-jars', 'Bocaux d’échantillons', [0.24 * w, 0.8 * h, -0.4 * d], [0.3 * w, Math.min(0.18, 0.12 * h), 0.14 * d]),
       box('beaker-rack', 'Portoir à béchers', [-0.27 * w, 0.6 * h, -0.4 * d], [0.22 * w, Math.min(0.2, 0.13 * h), 0.14 * d]),
@@ -279,6 +289,26 @@ export const dressings: Readonly<Record<string, Dressing>> = {
   // place one by one (the front of each piece of furniture is +z, where the person stands).
   'dressed-desk': {
     label: 'Bureau garni', base: 'desk', baseLabel: 'Bureau à caisson', size: [1.4, 0.75, 0.7], color: '#c8b08a',
+    arrangement: 'Administratif',
+    more: [{
+      label: 'Informatique',
+      items: ([w, h, d]) => [
+        box('monitor', 'Écran', [-0.2 * w, h, -0.22 * d], [Math.min(0.5, 0.32 * w), Math.min(0.4, 0.55 * h), Math.min(0.2, 0.28 * d)]),
+        box('monitor', 'Écran', [0.15 * w, h, -0.22 * d], [Math.min(0.5, 0.32 * w), Math.min(0.4, 0.55 * h), Math.min(0.2, 0.28 * d)]),
+        box('computer-tower', 'Unité centrale', [0.42 * w, h, 0], [Math.min(0.2, 0.13 * w), Math.min(0.45, 0.6 * h), Math.min(0.45, 0.64 * d)]),
+        box('headset', 'Casque-micro d’opérateur', [-0.35 * w, h, 0.2 * d], [0.2, 0.22, 0.1]),
+        box('mug', 'Tasse', [0.05 * w, h, 0.25 * d], [0.11, 0.1, 0.09]),
+      ],
+    }, {
+      label: 'Chercheur',
+      items: ([w, h, d]) => [
+        box('book-stack', 'Pile de livres', [-0.32 * w, h, -0.15 * d], [Math.min(0.3, 0.21 * w), Math.min(0.26, 0.35 * h), Math.min(0.22, 0.31 * d)], '#8c2f39'),
+        box('desk-globe', 'Globe terrestre', [0.35 * w, h, -0.2 * d], [Math.min(0.3, 0.21 * w), Math.min(0.45, 0.6 * h), Math.min(0.3, 0.43 * d)]),
+        box('researcher-notebook', 'Carnet ouvert', [0, h, 0.15 * d], [Math.min(0.22, 0.16 * w), 0.02, Math.min(0.16, 0.23 * d)]),
+        box('instant-photo', 'Photo instantanée', [-0.12 * w, h, 0.25 * d], [0.088, 0.006, 0.107]),
+        box('desk-lamp', 'Lampe de bureau', [0.05 * w, h, -0.3 * d], [Math.min(0.2, 0.14 * w), Math.min(0.4, 0.55 * h), Math.min(0.2, 0.28 * d)]),
+      ],
+    }],
     items: ([w, h, d]) => [
       box('monitor', 'Écran', [-0.05 * w, h, -0.22 * d], [Math.min(0.5, 0.36 * w), Math.min(0.4, 0.55 * h), Math.min(0.2, 0.28 * d)]),
       box('desk-lamp', 'Lampe de bureau', [-0.4 * w, h, -0.25 * d], [Math.min(0.2, 0.14 * w), Math.min(0.4, 0.55 * h), Math.min(0.2, 0.28 * d)]),
@@ -447,6 +477,108 @@ export const dressings: Readonly<Record<string, Dressing>> = {
       ],
     }],
   },
+  // Outil Déco (greg 2026-12-21 11 h 39, « plus de meubles, adaptés au contexte de la pièce »).
+  'dressed-site-map-table': {
+    label: 'Table à plans garnie', base: 'site-map-table', baseLabel: 'Table à plans du site', size: [1.4, 0.95, 1], color: '#6b5a45',
+    items: ([w, h, d]) => [
+      box('researcher-notebook', 'Carnet ouvert', [-0.3 * w, h, 0.3 * d], [0.22, 0.02, 0.16]),
+      box('instant-photo', 'Photo instantanée', [0.1 * w, h, 0.05 * d], [0.088, 0.006, 0.107]),
+      box('instant-photo', 'Photo instantanée', [0.18 * w, h, -0.1 * d], [0.088, 0.006, 0.107]),
+      box('desk-lamp', 'Lampe de bureau', [0.4 * w, h, -0.35 * d], [0.2, 0.4, 0.2]),
+      box('mug', 'Tasse', [-0.4 * w, h, -0.35 * d], [0.11, 0.1, 0.09]),
+    ],
+  },
+  'dressed-optical-table': {
+    label: 'Table optique garnie', base: 'optical-table', baseLabel: 'Table optique', size: [1.4, 0.8, 0.9], color: '#2c343a',
+    items: ([w, h, d]) => [
+      box('microscope', 'Microscope', [-0.3 * w, h, -0.2 * d], [0.22, 0.34, 0.28]),
+      box('precision-balance', 'Balance de précision', [0, h, -0.25 * d], [0.2, 0.06, 0.26]),
+      box('researcher-notebook', 'Carnet ouvert', [0.25 * w, h, 0.2 * d], [0.22, 0.02, 0.16]),
+      box('petri-dishes', 'Boîtes de Petri', [-0.05 * w, h, 0.25 * d], [0.12, 0.06, 0.12]),
+      box('desk-lamp', 'Lampe de bureau', [0.4 * w, h, -0.3 * d], [0.2, 0.4, 0.2]),
+    ],
+  },
+  'dressed-card-catalog': {
+    label: 'Meuble à fiches garni', base: 'card-catalog', baseLabel: 'Meuble à fiches', size: [0.8, 1.1, 0.5], color: '#8a6440',
+    items: ([w, h, d]) => [
+      box('file-stack', 'Pile de dossiers', [-0.2 * w, h, 0], [Math.min(0.32, 0.4 * w), 0.18, Math.min(0.25, 0.5 * d)], '#c9a227'),
+      box('rubber-stamp', 'Tampon et encreur', [0.15 * w, h, 0.2 * d], [0.12, 0.1, 0.08]),
+      box('desk-lamp', 'Lampe de bureau', [0.3 * w, h, -0.15 * d], [0.2, 0.4, 0.2]),
+    ],
+  },
+  'dressed-office-safe': {
+    label: 'Coffre-fort garni', base: 'office-safe', baseLabel: 'Coffre-fort', size: [0.55, 0.75, 0.55], color: '#5a6066',
+    items: ([w, h, d]) => [
+      box('file-stack', 'Pile de dossiers', [-0.1 * w, h, 0], [Math.min(0.32, 0.58 * w), 0.18, Math.min(0.25, 0.45 * d)], '#b56576'),
+      box('alarm-clock', 'Réveil mécanique', [0.25 * w, h, 0.25 * d], [0.12, 0.14, 0.06]),
+    ],
+  },
+  'dressed-binder-shelf': {
+    label: 'Étagère de classeurs garnie', base: 'binder-shelf', baseLabel: 'Étagère de classeurs', size: [1, 1.2, 0.35], color: '#9aa3a8',
+    items: ([w, h, d]) => [
+      box('archive-boxes', 'Boîtes d’archives', [-0.25 * w, h, 0], [Math.min(0.4, 0.4 * w), 0.4, Math.min(0.35, 0.95 * d)]),
+      box('archive-boxes', 'Boîtes d’archives', [0.2 * w, h, 0], [Math.min(0.4, 0.4 * w), 0.4, Math.min(0.35, 0.95 * d)]),
+    ],
+  },
+  'dressed-mobile-shelving': {
+    label: 'Rayonnages d’archives garnis', base: 'mobile-shelving', baseLabel: 'Rayonnages mobiles d’archives', size: [1.8, 2, 1.2], color: '#9aa3a8',
+    items: ([w, h, d]) => [-0.3, 0, 0.3].map((x, i) =>
+      box('archive-boxes', 'Boîtes d’archives', [x * w, h, (i - 1) * 0.15 * d], [Math.min(0.4, 0.22 * w), 0.4, Math.min(0.35, 0.3 * d)])),
+  },
+  'dressed-wardrobe': {
+    label: 'Armoire penderie garnie', base: 'wardrobe', baseLabel: 'Armoire penderie', size: [1, 2, 0.6], color: '#b08a5c',
+    items: ([w, h, d]) => [
+      box('cardboard-box', 'Carton', [-0.2 * w, h, 0], [Math.min(0.4, 0.4 * w), 0.3, Math.min(0.3, 0.5 * d)]),
+      box('cardboard-box', 'Carton', [0.25 * w, h, 0.05 * d], [Math.min(0.4, 0.36 * w), 0.25, Math.min(0.3, 0.5 * d)]),
+      beside('laundry-hamper', 'Panier à linge', [w / 2 + 0.25, 0.1 * d], [0.45, 0.6, 0.35]),
+    ],
+  },
+  'dressed-seed-cabinet': {
+    label: 'Meuble à graines garni', base: 'seed-cabinet', baseLabel: 'Meuble à graines', size: [0.8, 1, 0.4], color: '#8a6440',
+    items: ([w, h, d]) => [
+      box('watering-can', 'Arrosoir', [-0.2 * w, h, 0], [Math.min(0.45, 0.5 * w), 0.3, Math.min(0.18, 0.45 * d)], '#3d5a40'),
+      box('microgreens-trays', 'Plateaux de micro-pousses', [0.2 * w, h, 0], [Math.min(0.55, 0.45 * w), 0.3, Math.min(0.3, 0.75 * d)]),
+    ],
+  },
+  'dressed-shoe-rack': {
+    label: 'Meuble à chaussures garni', base: 'shoe-rack', baseLabel: 'Meuble à chaussures', size: [0.8, 0.55, 0.3], color: '#c9ced2',
+    items: ([w, h, d]) => [
+      box('backpack', 'Sac à dos', [-0.2 * w, h, 0], [Math.min(0.32, 0.4 * w), 0.45, Math.min(0.2, 0.66 * d)], '#2a6f97'),
+      box('headset', 'Casque-micro d’opérateur', [0.25 * w, h, 0], [0.2, 0.22, Math.min(0.1, 0.33 * d)]),
+    ],
+  },
+  'dressed-battery-rack': {
+    label: 'Rack de batteries garni', base: 'battery-rack', baseLabel: 'Rack de batteries', size: [0.8, 0.45, 0.4], color: '#2c343a',
+    items: ([w, h, d]) => [
+      box('battery-pack', 'Pack batterie de robot', [-0.2 * w, h, 0], [Math.min(0.3, 0.37 * w), 0.15, Math.min(0.2, 0.5 * d)]),
+      box('battery-pack', 'Pack batterie de robot', [0.2 * w, h, 0.05 * d], [Math.min(0.3, 0.37 * w), 0.15, Math.min(0.2, 0.5 * d)]),
+      box('power-strip', 'Multiprise', [0, h, -0.35 * d], [Math.min(0.35, 0.44 * w), 0.04, 0.07]),
+    ],
+  },
+  'dressed-server-rack': {
+    label: 'Baie serveur garnie', base: 'server-rack', baseLabel: 'Baie serveur', size: [0.6, 2, 0.7], color: '#2c343a',
+    items: ([w, h, d]) => [
+      box('cardboard-box', 'Carton', [0, h, 0.05 * d], [Math.min(0.4, 0.66 * w), 0.3, Math.min(0.3, 0.43 * d)]),
+      box('computer-tower', 'Unité centrale', [0.1 * w, h, -0.25 * d], [0.2, 0.45, Math.min(0.45, 0.3 * d)]),
+      beside('fire-extinguisher', 'Extincteur', [w / 2 + 0.13, 0.3 * d], [0.18, 0.55, 0.16]),
+    ],
+  },
+  'dressed-robot-lockers': {
+    label: 'Casiers de robots garnis', base: 'robot-lockers', baseLabel: 'Casiers de robots', size: [1.2, 1, 0.5], color: '#5a7d8c',
+    items: ([w, h, d]) => [
+      box('robot-head', 'Tête de robot démontée', [-0.3 * w, h, 0], [Math.min(0.3, 0.25 * w), 0.28, Math.min(0.3, 0.6 * d)]),
+      box('battery-pack', 'Pack batterie de robot', [0.05 * w, h, 0.1 * d], [Math.min(0.3, 0.25 * w), 0.15, Math.min(0.2, 0.4 * d)]),
+      box('spare-track', 'Chenille de rechange', [0.35 * w, h, 0], [0.12, 0.08, Math.min(0.4, 0.8 * d)]),
+    ],
+  },
+  'dressed-sink-counter': {
+    label: 'Meuble vasque garni', base: 'sink-counter', baseLabel: 'Meuble vasque double', size: [1.4, 0.95, 0.55], color: '#d9dde0',
+    items: ([w, h, d]) => [
+      box('soap-dispenser', 'Distributeur de savon', [-0.25 * w, h, -0.4 * d], [0.12, 0.2, 0.1]),
+      box('soap-dispenser', 'Distributeur de savon', [0.25 * w, h, -0.4 * d], [0.12, 0.2, 0.1]),
+      box('mug', 'Gobelet', [0, h, -0.38 * d], [0.11, 0.1, 0.09], '#7fd4ff'),
+    ],
+  },
 };
 
 /**
@@ -465,14 +597,18 @@ export const GARNISHES: readonly { readonly key: Garnish; readonly label: string
 
 /** Where each piece of furniture is found, the headings of the tool « Garniture ». */
 export const DRESSING_ROOMS: readonly (readonly [string, readonly string[]])[] = [
-  ['Bureau et accueil', ['dressed-desk', 'dressed-bookcase', 'dressed-conference-table', 'dressed-reception-counter', 'dressed-coffee-table']],
+  ['Bureau et accueil', ['dressed-desk', 'dressed-conference-table', 'dressed-reception-counter', 'dressed-coffee-table', 'dressed-office-safe']],
+  ['Salle de contrôle', ['dressed-site-map-table', 'dressed-bookcase']],
+  ['Archives', ['dressed-mobile-shelving', 'dressed-binder-shelf', 'dressed-card-catalog', 'dressed-tambour-cabinet']],
   ['Atelier', ['dressed-workbench', 'dressed-table', 'dressed-shelf', 'dressed-chemical-cabinet']],
-  ['Stockage', ['dressed-storage-rack', 'dressed-pallet', 'dressed-dry-store-shelf', 'dressed-tambour-cabinet', 'dressed-locker']],
-  ['Labo et soins', ['dressed-lab-bench', 'dressed-treatment-cart']],
-  ['Serre', ['dressed-grow-shelf', 'dressed-potting-bench', 'dressed-harvest-cart', 'dressed-plant-trolley', 'dressed-ebb-flow-table']],
+  ['Stockage', ['dressed-storage-rack', 'dressed-pallet', 'dressed-dry-store-shelf', 'dressed-locker']],
+  ['Robotique', ['dressed-robot-lockers']],
+  ['Électricité et serveurs', ['dressed-server-rack', 'dressed-battery-rack']],
+  ['Labo et soins', ['dressed-lab-bench', 'dressed-optical-table', 'dressed-treatment-cart']],
+  ['Serre', ['dressed-grow-shelf', 'dressed-potting-bench', 'dressed-harvest-cart', 'dressed-plant-trolley', 'dressed-ebb-flow-table', 'dressed-seed-cabinet']],
   ['Cuisine et cantine', ['dressed-kitchen-counter', 'dressed-prep-table', 'dressed-canteen-table', 'dressed-tray-return']],
-  ['Chambre et vestiaire', ['dressed-nightstand', 'dressed-dresser', 'dressed-changing-bench']],
-  ['Entretien', ['dressed-detergent-shelf', 'dressed-cleaning-cart', 'dressed-laundry-sink']],
+  ['Chambre et vestiaire', ['dressed-nightstand', 'dressed-dresser', 'dressed-wardrobe', 'dressed-changing-bench', 'dressed-shoe-rack']],
+  ['Entretien et sanitaires', ['dressed-detergent-shelf', 'dressed-cleaning-cart', 'dressed-laundry-sink', 'dressed-sink-counter']],
 ];
 
 /**
