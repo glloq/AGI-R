@@ -1,4 +1,4 @@
-import { GARNISHES, arrangementsOf, dressingKeyOf, dressings, garnishOf, garnishOn, type Garnish } from '../content/dressed-prefabs';
+import { GARNISHES, arrangementsOf, dressingKeyFor, dressings, garnishOf, garnishOn, type Garnish } from '../content/dressed-prefabs';
 import type { Entity, Room } from '../content/room';
 
 /*
@@ -17,7 +17,7 @@ const escape = (text: string) => text.replace(/[&<>"]/g, char => `&#${char.charC
 
 /** Draws the panel for `base` (a furniture with a dressing), or hides it. */
 export function renderGarnishPanel(element: HTMLElement, room: Pick<Room, 'entities'> | undefined, base: Entity | undefined, host: GarnishPanelHost) {
-  const key = dressingKeyOf(base?.model);
+  const key = dressingKeyFor(base);
   element.hidden = !room || !base || !key;
   if (element.hidden) return element.replaceChildren();
   const { garnish, arrangement } = garnishOf(room!, base!);
