@@ -1,6 +1,8 @@
 import { GRAPHICS_PROFILE_IDS } from '../core/graphics-profiles';
 import { adaptiveResolutionAllowed, darkRoom, darkRooms, lampShadowRule, shadowFilter, type LampShadowRule, type ShadowFilter } from './engine-settings';
 import { fingerprint } from './fingerprint';
+import { roomAtPoint } from './floor-plan';
+import { PUSHED_PER_ROOM } from './push-presets';
 import { levelNeeds, type LevelNeeds } from './level-needs';
 import { capabilitySource } from './level-settings';
 import { FIXED_LIGHTS, planLights, plannedLights, type LightProfile } from './light-budget';
@@ -270,6 +272,24 @@ function alerts(room: LevelData, counts: LevelManifest['counts'], profiles: Reco
     if (counts.moving + counts.grippable > BODY_BUDGET[profile]) {
       found.push({ severity: 'info', section: 'geometry',
         text: `${name} : ${counts.moving + counts.grippable} corps mobiles ou saisissables pour un budget indicatif de ${BODY_BUDGET[profile]}.` });
+    }
+  }
+  // POUSSE-1: each pushed block is drawn apart from the merged batches; past 15 in one room of
+  // the plan, a modest PC feels it (study of 2026-12-21).
+  if (room.floorPlan) {
+    const plan = room.floorPlan;
+    const pushed = new Map<string, { label: string; count: number }>();
+    for (const entity of room.entities) {
+      if (entity.mechanism?.type !== 'push-block') continue;
+      const place = roomAtPoint(plan, entity.position[0], entity.position[1], entity.position[2]);
+      if (!place) continue;
+      const entry = pushed.get(place.id) ?? { label: place.label ?? place.id, count: 0 };
+      entry.count++;
+      pushed.set(place.id, entry);
+    }
+    for (const { label, count } of pushed.values()) {
+      if (count > PUSHED_PER_ROOM) found.push({ severity: 'warning', section: 'geometry',
+        text: `${label} : ${count} objets poussables pour ${PUSHED_PER_ROOM} au plus sur un PC modeste (chacun est dessiné à part des lots fusionnés).` });
     }
   }
   if (counts.pointShadowLights) {
