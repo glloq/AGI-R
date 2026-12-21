@@ -986,7 +986,8 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
     }
     // The plate runs on through the walls it crosses (PL-10d, PL-16: the hole of the wall is its own).
     for (const piece of normalize(subtractAll([footprint(sides, index, HALF)], [...parentInside, ...floorHoles]))) {
-      for (const part of parts(index, piece)) if (part.floor <= EPS) box(part.rect, 0, PLATE, 'Fond', 'floor');
+      // Not under a slope (CONDUITS-13b): seen under its rising side, it looked like a second duct.
+      for (const part of parts(index, piece)) if (part.floor <= EPS && !(part.climb && part.lean)) box(part.rect, 0, PLATE, 'Fond', 'floor');
     }
   });
   shellEntities(shell);
@@ -1184,10 +1185,22 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
   entities.push(...openingEntities(duct, places, bottoms, around));
   // The volume: the inside of each side, from mouth to mouth; one zone for the whole duct whose
   // parts are the sides (v92, PL-29), by 12 sides at most.
-  const volumes = sides.map((_, index) => {
+  const volumes = sides.flatMap((side, index) => {
     const volume = footprint(sides, index, HALF);
     const [low, high] = [Math.min(levels[index]!, levels[index + 1]!), Math.max(levels[index]!, levels[index + 1]!)];
-    return { rect: volume, y: low, height: round(high + height - low) };
+    const climb = sideClimb(duct, index);
+    if (!climb?.incline) return [{ rect: volume, y: low, height: round(high + height - low) }];
+    // Over a continuous slope, steps that hug it (CONDUITS-13b): one box from the lower floor to the
+    // higher roof stood out above and under the sloping duct (« un conduit au-dessus et en dessous »).
+    const [from, to] = side.axis === 'x' ? [volume.x, volume.x + volume.width] : [volume.z, volume.z + volume.depth];
+    const steps = Math.max(1, Math.min(8, Math.ceil((climb.end - climb.start) / 0.3)));
+    const cuts = [from, ...Array.from({ length: steps + 1 }, (_, i) => climb.start + (climb.end - climb.start) * i / steps).filter(cut => cut > from + EPS && cut < to - EPS), to];
+    return cuts.slice(1).map((end, i) => {
+      const begin = cuts[i]!;
+      const [a, b] = [levelAlong(duct, index, begin), levelAlong(duct, index, end)];
+      const rect = side.axis === 'x' ? { ...volume, x: round(begin), width: round(end - begin) } : { ...volume, z: round(begin), depth: round(end - begin) };
+      return { rect, y: round(Math.min(a, b)), height: round(Math.max(a, b) + height - Math.min(a, b)) };
+    });
   });
   for (let start = 0; start < volumes.length; start += 12) {
     const chunk = volumes.slice(start, start + 12);
