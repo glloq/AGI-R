@@ -491,6 +491,14 @@ export class Reactions {
         last[`mood:${key}`] = value;
         return prior !== undefined && prior !== value && value === trigger.mood;
       }
+      case 'affection-reaches': {
+        // ORCH-IA-2: as « stat-reaches », on the affection of one AI of the cast (50 at first).
+        const value = this.host.ziaAffection?.(trigger.who ?? 'zia') ?? 50;
+        const prior = last[`affection:${key}`];
+        last[`affection:${key}`] = value;
+        const meets = (item: unknown) => typeof item === 'number' && compareValue(trigger.compare, item, trigger.value);
+        return prior !== undefined && meets(value) && !meets(prior);
+      }
       case 'every': {
         const phase = (this.state.clocks[key] ?? 0) + seconds;
         const hit = phase + 1e-9 >= trigger.seconds;

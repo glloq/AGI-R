@@ -211,6 +211,8 @@ const triggerSchema = z.discriminatedUnion('on', [
   z.strictObject({ on: z.literal('stat-reaches'), stat: z.enum(statIds), compare: z.enum(comparisons), value: num(0, 1e6) }),
   /** Lot ORCH-IA (docs/124): an AI of the cast (absent: ZIA) comes into this mood (« quand Roux devient boudeuse »). */
   z.strictObject({ on: z.literal('mood-becomes'), mood: z.enum(ziaMoods), who: z.optional(z.enum(aiCastIds)) }),
+  /** Lot ORCH-IA-2 (docs/124 § 2): the affection of an AI of the cast (absent: ZIA) comes to satisfy a comparison. */
+  z.strictObject({ on: z.literal('affection-reaches'), compare: z.enum(comparisons), value: num(0, 100), who: z.optional(z.enum(aiCastIds)) }),
   /**
    * v41 (docs/47): something happened at a programmable terminal. `detail` narrows it: the
    * command, choice, dialogue, hint, mode or variable concerned (any when absent).

@@ -54,3 +54,30 @@ test('ORCH-IA : sans Rouge fière, c’est Bleu qui apaise', async () => {
   expect(world.zia.state.posts.some(post => post.who === 'bleu' && post.text?.includes('Laisse-lui'))).toBe(true);
   expect(world.zia.moodOf('noir')).not.toBe('angry');
 });
+
+test('ORCH-IA-2 : affection et mots entendus de chaque IA, lus en clair', () => {
+  const [reaction] = reactionsSchema.parse([{ id: 'a', label: 'A', when: [{ on: 'affection-reaches', who: 'roux', compare: 'at-least', value: 60 }],
+    if: { mode: 'all', terms: [{ ziaHeard: '#merci', compare: 'at-least', value: 1, who: 'bleu' }, { ziaAffection: 'at-most', value: 40, who: 'noir' }] },
+    do: [{ do: 'zia', who: 'gris', text: 'Hm', affection: -10 }] }]);
+  const room = { entities: [], reactions: [reaction] } as never;
+  expect(triggerText(room, reaction!.when[0]!)).toBe('l’affection de Roux vaut au moins 60');
+  expect(termText(room, reaction!.if!.terms[0]!)).toMatch(/^Bleu a entendu .* au moins 1 fois$/);
+  expect(termText(room, reaction!.if!.terms[1]!)).toBe('l’affection de Rouge vaut au plus 40');
+  expect(stepText(room, reaction!.do[0]!)).toBe('Gris écrit « Hm » (affection −10)');
+});
+
+test('Complexe ORCH-IA-2 : deux « merci » à Roux, elle t’adore ; Bleu répond selon ce qu’elle a entendu', async () => {
+  const { World } = await import('../src/runtime/world');
+  const { direct, settle } = await import('./complexe-kit');
+  const world = new World(direct());
+  settle(world, 1);
+  world.zia.setNetwork(3);
+  expect(world.apply({ type: 'zia-type', text: 'merci', to: 'roux' })).toBe(true);
+  settle(world, 1);
+  expect(world.zia.state.posts.some(post => post.who === 'roux' && post.text?.includes('préféré'))).toBe(false);
+  expect(world.apply({ type: 'zia-type', text: 'merci beaucoup', to: 'roux' })).toBe(true);
+  settle(world, 7);
+  expect(world.zia.affectionOf('roux')).toBeGreaterThanOrEqual(60);
+  expect(world.zia.state.posts.some(post => post.who === 'roux' && post.text?.includes('préféré'))).toBe(true);
+  expect(world.zia.state.posts.some(post => post.who === 'bleu' && post.text?.includes('même pas dit merci'))).toBe(true);
+});
