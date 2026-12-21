@@ -405,7 +405,7 @@ const HANDLED = ['push-block', 'item'];
 export function robotSection(entity: Entity, update: Update, room?: Room, animate?: (clip: string) => void): HTMLElement | undefined {
   if (!mobileRobot(entity) || entity.mount || (entity.mechanism && !HANDLED.includes(entity.mechanism.type))) return undefined;
   const section = el('section', { className: 'form-settings platform-settings' }, el('h3', {}, 'Robot mobile'));
-  section.dataset.robotSettings = entity.model!;
+  section.dataset.mobileRobot = entity.model!;
   section.append(movementSection(entity, update, room, next => section.replaceWith(robotSection(next, update, room, animate) ?? ''), animate));
   return section;
 }

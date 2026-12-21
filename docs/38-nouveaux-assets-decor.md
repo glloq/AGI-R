@@ -356,7 +356,7 @@ Supports d’indices : couleurs des câbles de la tête, jauge de la batterie, c
 Limites du lot 9 :
 
 - Indices figés dans la géométrie (jauge, couleurs des fils) ; les rendre réglables demande une variante par entité.
-- Robots et drone sont immobiles : aucune animation ni articulation pilotée.
+- Robots et drone étaient immobiles ; l’AGV, l’aspirateur, le quadrupède et le drone ont été redessinés et se déplacent depuis ROBOTS-1 (docs/133, qui donne leurs tailles actuelles).
 
 ## Lot 10 : sanitaires et structure, validé
 
