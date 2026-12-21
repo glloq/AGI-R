@@ -1,3 +1,4 @@
+import './inspector-sheets.css';
 import { clueUpdates } from '../content/puzzles';
 import { levelLightSettings, roomLightSettings, type LightInspectorHost } from './light-inspector';
 import type { EditLight } from '../rendering/view';

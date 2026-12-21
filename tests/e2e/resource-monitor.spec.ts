@@ -17,6 +17,21 @@ async function downloadRoom(page: Page) {
 
 const percent = async (page: Page) => Number(await page.locator('[data-resource-bar]').getAttribute('data-percent'));
 
+/**
+ * The percentage once the level is whole: R-01's straitjacket and the imported arms are fetched
+ * after the first picture (objects more), so the bar still moves for a while on a slow machine.
+ */
+async function settled(page: Page) {
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-vest', 'true');
+  let value = await percent(page);
+  await expect.poll(async () => {
+    const last = value;
+    value = await percent(page);
+    return value - last;
+  }, { intervals: [2000], timeout: 30_000 }).toBe(0);
+  return value;
+}
+
 test('moniteur de ressources : barre « PC modeste », survol, verdict en phrase, profil enregistré, écart affiché', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(String(error)));
@@ -48,7 +63,7 @@ test('moniteur de ressources : barre « PC modeste », survol, verdict en phrase
   await expect(popover).toBeHidden();
 
   // Editing: the same level gives the same estimate (static decor counted as merged batches).
-  const played = await percent(page);
+  const played = await settled(page);
   await page.locator(hooks.editer).click();
   await expect.poll(async () => Math.abs(await percent(page) - played)).toBeLessThanOrEqual(10);
 
@@ -75,7 +90,7 @@ test('moniteur de ressources : barre « PC modeste », survol, verdict en phrase
 
   // Ultra Low: tighter budgets, a higher percentage; the choice is stored in the level (v47) and
   // does not change its content.
-  const before = await percent(page);
+  const before = await settled(page);
   await dialog.locator('[data-resource-change-profile]').click();
   await dialog.locator('[data-resource-profile]').selectOption('ultra-low');
   await expect.poll(() => percent(page)).toBeGreaterThan(before);
