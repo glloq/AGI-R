@@ -28,7 +28,7 @@ export const DECOR_LOTS: Readonly<Record<number, readonly string[]>> = {
   22: ['uv-lamp', 'wall-switch', 'wall-button', 'padlock-body', 'padlock-dial', 'digicode', 'safe-body', 'safe-door', 'access-card', 'robot-flap', 'vent-cover', 'screw-socket'],
   23: ['swing-door', 'porthole-door', 'low-gate', 'barn-door', 'door-rail', 'door-opener'],
   24: ['portcullis', 'elevator-leaf', 'barrier-arm', 'barrier-post', 'drawbridge', 'tilt-hatch', 'fuse', 'fuse-box', 'handwheel'],
-  25: ['security-camera', 'camera-bracket'],
+  25: ['security-camera', 'camera-bracket', 'ball-camera', 'ptz-dome'],
   26: ['pa-horn', 'wall-speaker', 'ceiling-speaker'],
   29: ['letter-tray', 'architect-lamp', 'breaker-panel', 'electric-meter', 'junction-box', 'pedestal-fan', 'extractor-fan', 'manhole-cover', 'drain-grate', 'bench-vise', 'tool-pegboard', 'hammer', 'adjustable-wrench', 'screwdriver', 'hand-truck', 'welding-cart', 'hanging-cables', 'fallen-ceiling-tile', 'rubble-pile', 'alarm-clock', 'thermos', 'boombox', 'playing-cards', 'desk-globe'],
   27: ['round-column', 'plinth-column', 'octagonal-column', 'capsule-crate'],

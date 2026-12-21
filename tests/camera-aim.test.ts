@@ -42,3 +42,53 @@ describe('caméras du Lab (lot CM-1)', () => {
     expect(coneColour({ coneColor: 'blue' })).toBe('#4aa8ff');
   });
 });
+
+describe('styles de caméra (CAMERAS-2)', () => {
+  it('pose une caméra boule au mur et un dôme tournant au plafond, qui voient R-01', async () => {
+    const { createPiece, pieceMount } = await import('../src/content/pieces');
+    const { appearanceChoices } = await import('../src/content/catalog-sections');
+    const { EQUIPMENT } = await import('../src/content/equipment');
+    expect(EQUIPMENT.camera.models.map(model => model.value)).toEqual(['security-camera', 'kit:ball-camera', 'kit:ptz-dome']);
+    expect(pieceMount('kit:ball-camera')).toBe('wall');
+    expect(pieceMount('kit:ptz-dome')).toBe('ceiling');
+    for (const choice of ['kit:ball-camera', 'kit:ptz-dome']) {
+      const entity = createPiece({ entities: [] }, choice);
+      expect(entity.mechanism?.type).toBe('security-camera');
+    }
+    // The style swaps in the inspector (« Apparence »): the three heads are one family.
+    for (const model of ['security-camera', 'ball-camera', 'ptz-dome'] as const) {
+      const { family, others } = appearanceChoices(model, 'security-camera');
+      expect([...family, ...others]).toEqual(expect.arrayContaining(['security-camera', 'ball-camera', 'ptz-dome']));
+    }
+  });
+
+  it('le dôme ne bascule pas et n’a pas de bras mural ; la boule, si', async () => {
+    const { cameraHeadPitches, cameraWallArm } = await import('../src/content/camera-aim');
+    expect([cameraHeadPitches('ptz-dome'), cameraWallArm('ptz-dome')]).toEqual([false, false]);
+    expect([cameraHeadPitches('ball-camera'), cameraWallArm('ball-camera')]).toEqual([true, true]);
+    expect([cameraHeadPitches('security-camera'), cameraWallArm(undefined)]).toEqual([true, true]);
+  });
+
+  it('montre les trois styles dans l’accueil de Complexe', async () => {
+    const { complexeRoom } = await import('../src/content/maps/complexe');
+    const cameras = complexeRoom().entities.filter(entity => entity.mechanism?.type === 'security-camera');
+    expect(cameras.map(entity => entity.model).sort()).toEqual(['ball-camera', 'ptz-dome', 'security-camera']);
+  });
+});
+
+describe('modèles des styles de caméra (CAMERAS-2)', () => {
+  it('restent dans leur boîte de référence (pack de kit)', async () => {
+    const { buildKitAsset } = await import('../src/rendering/kit/build');
+    const { kitAssets } = await import('../src/content/kit-catalog');
+    const { loadKitAssets } = await import('../src/rendering/kit/decor-lots');
+    await loadKitAssets(['ball-camera', 'ptz-dome']);
+    for (const asset of ['ball-camera', 'ptz-dome'] as const) {
+      const size = kitAssets[asset].size as [number, number, number];
+      const raw = buildKitAsset(asset, { size, color: '#e8eef0' }, true);
+      expect(raw.body.positions.length).toBeGreaterThan(108);
+      for (const mesher of [raw.body, raw.light]) mesher.positions.forEach((value, i) => {
+        expect(Math.abs(value)).toBeLessThanOrEqual(size[i % 3]! / 2 + 1e-6);
+      });
+    }
+  });
+});
