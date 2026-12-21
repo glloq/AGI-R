@@ -19,6 +19,15 @@ import type { Step, Trigger } from '../../content/reactions';
 import { sheetGraph } from '../../content/logic-sheet';
 import { mountSheetCanvas } from './logic-sheet-view';
 
+/** ORCH-G5: the palette of a sheet: what it makes, its name, what it does. */
+const SHEET_PALETTE: readonly (readonly [string, string, string])[] = [
+  ['reaction', '⚡ Quand…', 'Une nouvelle chaîne Quand → Faire, réglée dans sa fiche à droite'],
+  ['count-presses', 'Σ Compteur', 'Compter des appuis, agir à un nombre'],
+  ['two-plates', 'ET Deux plaques', 'Agir quand deux capteurs sont actifs ensemble'],
+  ['timed-door', '⏱ Minuterie', 'Ouvrir, attendre, refermer'],
+  ['alarm', '✱ Clignoteur', 'Une alarme qui clignote'],
+];
+
 export type LogicTarget = { kind: 'level' } | { kind: 'piece'; id: string } | { kind: 'topic'; name: string } | { kind: 'sheet'; id: string } | { kind: 'object' };
 export interface LogicSummary {
   readonly total: number;
@@ -151,7 +160,23 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
       const tab = homeOf(line);
       return tab ? tabName(tab) : 'Tout le niveau';
     },
+    // ORCH-G5 (docs/131): the palette of the sheet. A calculation is a ready-made puzzle of
+    // « Énigmes toutes prêtes » (real reactions and memories, nothing hidden); in an author sheet,
+    // what it makes joins the sheet.
+    ...(make ? {
+      palette: SHEET_PALETTE.flatMap(([what, label, title]) => {
+        if (what === 'reaction') return [{ what, label, title }];
+        const index = reactionModels.findIndex(model => model.id === what);
+        return index < 0 ? [] : [{ what: `model:${index}`, label, title: `${title} · ${reactionModels[index]!.hint}` }];
+      }),
+      make: (what: string) => {
+        if (activeTab.startsWith('sheet:')) adopting = { sheet: activeTab.slice(6), before: new Set((room?.reactions ?? []).map(item => item.id)) };
+        make(what);
+      },
+    } : {}),
   });
+  /** ORCH-G5: an author sheet waiting for the reactions made from its palette. */
+  let adopting: { sheet: string; before: ReadonlySet<string> } | undefined;
   root.append(filters, context, litBar, groupBar, result);
   const sheets = mountSheets(root, commit, draw);
   root.prepend(tabsBar);
@@ -592,6 +617,13 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
         names = objectNames(logic, next);
         scope.fill(next, logic);
         sheets.fill(next, logic);
+        if (adopting) {
+          const { sheet, before } = adopting;
+          adopting = undefined;
+          const made = (next.reactions ?? []).filter(item => !before.has(item.id)).map(item => item.id);
+          // After this notification: the sheet's own commit comes back through `fill`.
+          if (made.length) queueMicrotask(() => sheets.adopt(sheet, made));
+        }
       } else draw();
 
     },

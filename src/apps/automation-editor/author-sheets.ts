@@ -98,6 +98,16 @@ export function mountSheets(root: HTMLElement, commit: (room: Room) => boolean, 
     has: (id: string, line: LogicLine) => !!room?.logicSheets?.find(sheet => sheet.id === id)?.refs.some(ref => key(ref) === lineKey(line)),
     choose,
     create: () => edit(undefined),
+    /** ORCH-G5: reactions made from the palette of the sheet `id` join it (once, no dialog). */
+    adopt(id: string, reactions: readonly string[]) {
+      const sheet = room?.logicSheets?.find(item => item.id === id);
+      if (!sheet) return;
+      const have = new Set(sheet.refs.map(key));
+      const refs = [...sheet.refs, ...reactions.map(item => ({ at: 'reaction' as const, id: item })).filter(ref => !have.has(key(ref)))].slice(0, 256);
+      if (refs.length === sheet.refs.length) return;
+      pending = selector.value;
+      if (!commit({ ...room, logicSheets: room.logicSheets!.map(item => item === sheet ? { ...sheet, refs } : item) })) pending = undefined;
+    },
     includes: (line: LogicLine) => !keys || keys.has(lineKey(line)),
     fill(next: Room, logic: LevelLogic) {
       const id = pending ?? selector.value;

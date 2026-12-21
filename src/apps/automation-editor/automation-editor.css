@@ -915,6 +915,10 @@
 .sheet-columns span { position: absolute; top: 6px; color: #8fa3b8; font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; }
 .sheet-tools { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 4px; }
 .sheet-tools button { padding: 3px 8px; font-size: .8rem; }
+.sheet-palette { position: absolute; right: 8px; top: 30px; display: flex; flex-direction: column; gap: 4px; padding: 4px; border: 1px solid #2c3a4a; border-radius: 6px; background: #0f1722e6; }
+.sheet-palette[hidden] { display: none; }
+.sheet-palette button { padding: 3px 8px; font-size: .78rem; text-align: left; }
+.sheet-calc { float: right; margin-left: 6px; padding: 0 5px; border-radius: 4px; background: #0b1118; color: #f2d36b; font-size: .68rem; }
 .sheet-empty { position: absolute; inset: 40% 10% auto; text-align: center; color: #8193a6; }
 .sheet-empty[hidden] { display: none; }
 .sheet-builtin { position: absolute; left: 8px; bottom: 8px; max-width: 60%; padding: 4px 8px; border: 1px dashed #3a4b5e; border-radius: 6px; background: #0f1722; color: #8fa3b8; font-size: .8rem; }

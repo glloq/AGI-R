@@ -68,3 +68,18 @@ test('Orchestrer · une porte de la feuille mène à l’autre bout du message (
   await expect(sheet.locator('.sheet-wires path[data-kind="message"]')).toHaveCount(1);
   await expect(sheet.locator('[data-sheet-door="reaction:feuille-plaque-message"]')).toHaveCount(0);
 });
+
+test('Orchestrer · la palette d’une feuille ajoute un compteur, marqué Σ, à la feuille (ORCH-G5)', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('./?page=studio&scene=complexe&edit=1&atelier=automatiser');
+  await expect(page.locator('[data-logic-graph] [data-graph-node]').first()).toBeVisible({ timeout: 20_000 });
+  await page.locator('[data-summary-sheet="f-salle-rouge"]').click();
+  const sheet = page.locator('[data-sheet-canvas]');
+  await expect(page.locator('[data-sheet-tab="sheet:f-salle-rouge"]')).toHaveAttribute('aria-selected', 'true');
+  const before = await sheet.locator('[data-sheet-node][data-kind="do"]').count();
+  await sheet.locator('[data-sheet-palette] [data-sheet-make^="model:"]', { hasText: 'Compteur' }).click();
+  // Le compteur est fait de vraies réactions (compter, puis agir à trois), ajoutées à la feuille auteur.
+  await expect(sheet.locator('[data-sheet-node][data-kind="do"]')).toHaveCount(before + 2);
+  await expect(sheet.locator('[data-sheet-calc="count"]')).toHaveCount(2);
+});

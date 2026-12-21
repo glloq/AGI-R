@@ -59,3 +59,28 @@ test('portes (ORCH-G4) : un message qui sort de la feuille devient une porte ver
   const both = sheetGraph(room, [all[0]!, all[1]!], all);
   expect(both.nodes.find(node => node.id === 'reaction:a/do')!.doors).toBeUndefined();
 });
+
+test('nœuds de calcul (ORCH-G5) : ET/OU/au moins N, compteur, minuterie marqués sur la feuille', () => {
+  const term = (entity: string) => ({ entity, is: true });
+  const room = {
+    entities: [], links: [],
+    reactions: [
+      { id: 'et', label: 'ET', when: [{ on: 'level-starts' }], if: { mode: 'all', terms: [term('a'), term('b')] }, do: [{ do: 'wait', seconds: 2 }], rerun: 'ignore' },
+      { id: 'ou', label: 'OU', when: [{ on: 'memory-reaches', memory: 'n', compare: 'equal', value: 3 }], if: { mode: 'any', terms: [term('a'), term('b'), term('c')] }, do: [{ do: 'add-memory', memory: 'n', value: 1 }], rerun: 'ignore' },
+      { id: 'n', label: 'N', when: [{ on: 'held', entity: 'a', seconds: 2 }], if: { mode: 'at-least', count: 2, terms: [term('a'), term('b'), term('c')] }, do: [{ do: 'say', text: 'x', seconds: 1 }], rerun: 'ignore' },
+      { id: 'seul', label: 'Seul', when: [{ on: 'level-starts' }], if: { mode: 'all', terms: [term('a')] }, do: [{ do: 'say', text: 'x', seconds: 1 }], rerun: 'ignore' },
+    ],
+  } as unknown as Parameters<typeof sheetGraph>[0];
+  const line = (key: string) => ({ system: 'reaction', key, label: key, detail: '', objects: new Map(), memories: new Set(), messages: new Set(), open: { at: 'reaction', id: key } }) as never;
+  const graph = sheetGraph(room, ['et', 'ou', 'n', 'seul'].map(line));
+  const node = (id: string) => graph.nodes.find(item => item.id === id)!;
+  expect(node('reaction:et/if')).toMatchObject({ calc: 'and', title: 'ET · les 2 vraies' });
+  expect(node('reaction:ou/if')).toMatchObject({ calc: 'or', title: 'OU · au moins 1 sur 3' });
+  expect(node('reaction:n/if')).toMatchObject({ calc: 'at-least', title: 'Au moins 2 sur 3' });
+  expect(node('reaction:seul/if').calc).toBeUndefined();
+  expect(node('reaction:ou/when/0')).toMatchObject({ calc: 'count', title: 'Quand · compteur' });
+  expect(node('reaction:n/when/0')).toMatchObject({ calc: 'timer', title: 'Quand · minuterie' });
+  expect(node('reaction:et/do').calc).toBe('timer');
+  expect(node('reaction:ou/do').calc).toBe('count');
+  expect(node('reaction:seul/do').calc).toBeUndefined();
+});

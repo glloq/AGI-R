@@ -14,7 +14,18 @@ export interface SheetCanvasHost {
   go(chain: string): void;
   /** Where `chain` lives, for the door's words (« Étage de ZIA », « ZIA »…). */
   where(chain: string): string;
+  /**
+   * ORCH-G5: the palette of the sheet: a new chain (« Quand… ») or a calculation ready to set
+   * (compteur, ET, minuterie, clignoteur), made as real reactions and memories. Without it, none.
+   */
+  readonly palette?: readonly SheetPaletteItem[] | undefined;
+  make?(what: string): void;
 }
+export interface SheetPaletteItem { readonly what: string; readonly label: string; readonly title: string }
+const CALC_MARKS: Readonly<Record<string, [string, string]>> = {
+  and: ['ET', 'Toutes les conditions'], or: ['OU', 'Au moins une condition'], 'at-least': ['≥', 'Un nombre de conditions'],
+  count: ['Σ', 'Un compteur (une mémoire qui compte)'], timer: ['⏱', 'Une minuterie (une attente)'],
+};
 
 /** Where the author has moved nodes and how each sheet is framed, kept while the Lab is open. */
 const moved = new Map<string, Map<string, [number, number]>>();
@@ -42,7 +53,10 @@ export function mountSheetCanvas(root: HTMLElement, host: SheetCanvasHost) {
     head.dataset.column = String(index);
     columns.append(head);
   }
-  canvas.append(plane, columns, empty, tools);
+  const palette = el('div', { class: 'sheet-palette', 'data-sheet-palette': '', role: 'group', 'aria-label': 'Ajouter à la feuille' });
+  for (const item of host.palette ?? []) palette.append(button(item.label, { 'data-sheet-make': item.what, title: item.title }, () => host.make?.(item.what)));
+  palette.hidden = !host.palette?.length;
+  canvas.append(plane, columns, empty, tools, palette);
   root.append(canvas);
   let graph: SheetGraph = { nodes: [], edges: [], chains: 0 };
   let key = '';
@@ -100,7 +114,7 @@ export function mountSheetCanvas(root: HTMLElement, host: SheetCanvasHost) {
   // Panning: drag the background; the wheel zooms where the pointer is.
   let panning: { x: number; y: number; pan: [number, number] } | undefined;
   canvas.addEventListener('pointerdown', event => {
-    if (event.button !== 0 || (event.target as HTMLElement).closest('.sheet-node, .sheet-tools, .sheet-builtin')) return;
+    if (event.button !== 0 || (event.target as HTMLElement).closest('.sheet-node, .sheet-tools, .sheet-palette, .sheet-builtin')) return;
     panning = { x: event.clientX, y: event.clientY, pan: [...frame.pan] as [number, number] };
     canvas.setPointerCapture(event.pointerId);
   });
@@ -132,7 +146,14 @@ export function mountSheetCanvas(root: HTMLElement, host: SheetCanvasHost) {
     const box = button('', { class: 'sheet-node', 'data-sheet-node': node.id, 'data-kind': node.kind, 'data-mixed-line': node.chain,
       title: node.lines.join('\n') });
     if (node.off) box.dataset.off = '';
-    box.append(el('small', { text: `${KIND_ICONS[node.kind] ?? ''} ${node.title}` }), ...node.lines.map(text => el('span', { text })));
+    const head = el('small', { text: `${KIND_ICONS[node.kind] ?? ''} ${node.title}` });
+    // ORCH-G5: the calculation the node does, as a mark at the right of its title.
+    const mark = node.calc ? CALC_MARKS[node.calc] : undefined;
+    if (mark) {
+      box.dataset.calc = node.calc!;
+      head.append(el('b', { class: 'sheet-calc', 'data-sheet-calc': node.calc!, title: mark[1], text: mark[0] }));
+    }
+    box.append(head, ...node.lines.map(text => el('span', { text })));
     // ORCH-G4: a door to the other end of a message, in another sheet (or the ZIA tab).
     for (const door of node.doors ?? []) {
       const where = host.where(door.chain);

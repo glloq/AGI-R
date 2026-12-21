@@ -1,5 +1,5 @@
 import type { LogicLine } from './level-logic';
-import type { Reaction, Step } from './reactions';
+import type { Condition, Reaction, Step } from './reactions';
 import { conditionText, stepText, triggerText, type ReactionRoom } from './reaction-words';
 
 /**
@@ -28,7 +28,13 @@ export interface SheetNode {
    * of the AIs that sends the message it waits for): `in` comes to it, `out` leaves it.
    */
   readonly doors?: readonly SheetDoor[] | undefined;
+  /**
+   * ORCH-G5: the calculation the node does, for its mark: `and`/`or`/`at-least` (a condition of
+   * several terms), `count` (a counter reached, a memory counted), `timer` (held, or a wait).
+   */
+  readonly calc?: SheetCalc | undefined;
 }
+export type SheetCalc = 'and' | 'or' | 'at-least' | 'count' | 'timer';
 export interface SheetDoor { readonly dir: 'in' | 'out'; readonly message: string; readonly chain: string; readonly label: string }
 export interface SheetEdge { readonly from: string; readonly to: string; readonly kind: 'then' | 'while' | 'message' }
 export interface SheetGraph { readonly nodes: readonly SheetNode[]; readonly edges: readonly SheetEdge[]; readonly chains: number }
@@ -39,6 +45,28 @@ export const SHEET_DO_ROWS = 4;
 
 const nodeHeight = (rows: number) => SHEET_NODE.head + rows * SHEET_NODE.row + 10;
 const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
+
+/** ORCH-G5: a condition of several terms is a calculation node (ET, OU, au moins N). */
+function conditionCalc(condition: Condition | undefined): { title: string; calc: SheetCalc } | undefined {
+  if (!condition || condition.terms.length < 2) return undefined;
+  const n = condition.terms.length;
+  if (condition.mode === 'any') return { title: `OU · au moins 1 sur ${n}`, calc: 'or' };
+  if (condition.mode === 'at-least') return { title: `Au moins ${condition.count ?? 1} sur ${n}`, calc: 'at-least' };
+  return { title: `ET · les ${n} vraies`, calc: 'and' };
+}
+
+/** Whether a list of actions waits or counts, at any depth. */
+function stepsCalc(steps: readonly Step[]): SheetCalc | undefined {
+  let found: SheetCalc | undefined;
+  for (const step of steps) {
+    if (step.do === 'wait' || step.do === 'wait-clip') return 'timer';
+    if (step.do === 'add-memory') found = 'count';
+    const inner = step.do === 'repeat' ? stepsCalc(step.steps) : step.do === 'if' ? stepsCalc([...step.then, ...(step.else ?? [])]) : undefined;
+    if (inner === 'timer') return inner;
+    found ??= inner;
+  }
+  return found;
+}
 
 /** Messages a list of actions sends, at any depth (« si », « répéter »). */
 function sentMessages(steps: readonly Step[], into = new Set<string>()) {
@@ -85,13 +113,19 @@ export function sheetGraph(room: ReactionRoom, lines: readonly LogicLine[], all:
       const when = reaction.when.map((trigger, index) => {
         const id = `${chain}/when/${index}`;
         if (trigger.on === 'message') hears.set(trigger.message, [...(hears.get(trigger.message) ?? []), id]);
-        return { id, kind: 'when' as const, title: index ? 'ou quand' : 'Quand', lines: [triggerText(room, trigger)], rows: 2 };
+        const or = index ? 'ou quand' : 'Quand';
+        // ORCH-G5: a counter reached or a signal held is a calculation done before the chain.
+        const calc: SheetCalc | undefined = trigger.on === 'memory-reaches' ? 'count' : trigger.on === 'held' ? 'timer' : undefined;
+        const title = calc === 'count' ? `${or} · compteur` : calc === 'timer' ? `${or} · minuterie` : or;
+        return { id, kind: 'when' as const, title, lines: [triggerText(room, trigger)], rows: 2, ...(calc ? { calc } : {}) };
       });
       const guard = [...(reaction.if ? [conditionText(room, reaction.if)] : []), ...(reaction.once ? ['une seule fois par partie'] : [])];
-      const middle = guard.length ? [{ id: `${chain}/if`, kind: 'if' as const, title: 'Seulement si', lines: guard, rows: Math.min(4, guard.length * 2) }] : [];
+      const logic = conditionCalc(reaction.if);
+      const middle = guard.length ? [{ id: `${chain}/if`, kind: 'if' as const, title: logic?.title ?? 'Seulement si', lines: guard, rows: Math.min(4, guard.length * 2), ...(logic ? { calc: logic.calc } : {}) }] : [];
       const shown = reaction.do.slice(0, SHEET_DO_ROWS).map((step, index) => `${index + 1}. ${stepText(room, step)}`);
       if (reaction.do.length > SHEET_DO_ROWS) shown.push(`+ ${plural(reaction.do.length - SHEET_DO_ROWS, 'autre action')}`);
-      const act = { id: `${chain}/do`, kind: 'do' as const, title: `Faire · ${plural(reaction.do.length, 'action')}`, lines: shown, rows: Math.min(8, shown.length * 2) };
+      const doing = stepsCalc(reaction.do);
+      const act = { id: `${chain}/do`, kind: 'do' as const, title: `Faire · ${plural(reaction.do.length, 'action')}`, lines: shown, rows: Math.min(8, shown.length * 2), ...(doing ? { calc: doing } : {}) };
       // Columns stay put (Quand | Seulement si | Faire), so every chain reads the same way.
       place(chain, [when, middle, [act]], reaction.enabled === false);
       for (const item of when) edges.push({ from: item.id, to: middle[0]?.id ?? act.id, kind: 'then' });
