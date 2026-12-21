@@ -1,0 +1,179 @@
+import { accepts, classifierRound } from '../src/content/classifier';
+import { beep } from '../src/apps/mini-games/beeps';
+import { createClosedRoom } from '../src/content/room-builder';
+import { insertPrefab } from '../src/content/prefabs';
+import { World } from '../src/runtime/world';
+import { afterEach, expect, it, vi } from 'vitest';
+import { mount as classifier, classifierGame } from '../src/apps/mini-games/classifier';
+import { mount as paddle, paddleGame } from '../src/apps/mini-games/paddle';
+import { paletteOf } from '../src/apps/mini-games/stage';
+
+vi.mock('../src/apps/layout', () => ({ soundEnabled: () => true }));
+vi.mock('../src/apps/mini-games/beeps', async original => ({
+  ...await original<typeof import('../src/apps/mini-games/beeps')>(), beep: vi.fn(),
+}));
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.clearAllMocks();
+});
+
+function harness(game: 'classifier' | 'paddle', session: object | undefined, win = vi.fn(() => true)) {
+  let now = 0, serial = 0;
+  const frames = new Map<number, FrameRequestCallback>();
+  vi.stubGlobal('performance', { now: () => now });
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    frames.set(++serial, callback);
+    return serial;
+  });
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
+  function advance(seconds: number) {
+    for (let i = 0; i < seconds * 60; i++) {
+      now += 1000 / 60;
+      for (const [id, callback] of [...frames]) {
+        frames.delete(id);
+        callback(now);
+      }
+    }
+  }
+  const g = new Proxy({ measureText: () => ({ width: 12 }) }, { get: (target, key) => Reflect.get(target, key) ?? (() => undefined) });
+  const canvas = Object.assign(new EventTarget(), {
+    dataset: {} as Record<string, string>, isConnected: true, setAttribute: vi.fn(), focus: vi.fn(),
+    getContext: () => g, getBoundingClientRect: () => ({ left: 0, top: 0, width: 480, height: 360 }),
+  });
+  const doc = Object.assign(new EventTarget(), { hidden: false, createElement: () => canvas });
+  vi.stubGlobal('document', doc);
+  const storage = { getItem: vi.fn(() => '{"other":3}'), setItem: vi.fn() };
+  vi.stubGlobal('localStorage', storage);
+  const status = vi.fn();
+  const draw = game === 'classifier' ? vi.spyOn(classifierGame, 'draw') : vi.spyOn(paddleGame, 'draw');
+  const mount = game === 'classifier' ? classifier : paddle;
+  const board = mount({ id: 'cabinet', session, solved: false, status, win, palette: paletteOf(undefined, game === 'classifier' ? 'g3' : 'g1'),
+    settings: { game, generation: game === 'classifier' ? 'g3' : 'g1', size: 4, seed: 19 } });
+  const key = (key: string, repeat = false) => canvas.dispatchEvent(Object.assign(new Event('keydown'), { key, repeat }));
+  const tap = (clientX: number, clientY: number) => canvas.dispatchEvent(Object.assign(new Event('pointerdown'), { clientX, clientY, pointerType: 'touch', button: 0 }));
+  return { board, doc, canvas, key, tap, draw, status, advance, frames, win, storage };
+}
+
+for (const game of ['classifier', 'paddle'] as const) {
+  it(game + ' · dix secondes à 60 Hz sans entrée', () => {
+    const { board, key, draw, status, advance, frames } = harness(game, {});
+    advance(10);
+    expect(draw).toHaveBeenCalledTimes(1);
+    key('Enter');
+    draw.mockClear();
+    status.mockClear();
+    advance(10);
+    expect([draw.mock.calls.length, status.mock.calls.length, frames.size]).toEqual(game === 'classifier' ? [0, 0, 0] : [300, 300, 1]);
+    key('p');
+    draw.mockClear();
+    advance(10);
+    expect(draw).not.toHaveBeenCalled();
+    board.dispose();
+    expect(frames.size).toBe(0);
+  });
+}
+
+function solve({ key, tap }: ReturnType<typeof harness>) {
+  const round = classifierRound(1, 19);
+  for (const [i, card] of round.trials.entries()) {
+    const yes = accepts(round.rule, card);
+    if (i % 2) {
+      tap(yes ? 120 : 350, 315);
+      tap(220, 325);
+    } else {
+      key(yes ? 'A' : 'R');
+      key('Enter');
+    }
+  }
+}
+
+it('Classifier · temps actif, retour de pause, son, record et voyant unique', () => {
+  const room = insertPrefab(createClosedRoom('arcade', 'Arcade', { width: 8, depth: 8, height: 3 }), 'arcade-cabinet', [0, 0, 0]);
+  const id = 'arcade-cabinet-1-cabinet', lamp = 'arcade-cabinet-1-lamp';
+  const world = new World({ ...room, entities: room.entities.map(e => e.id === id && e.mechanism?.type === 'terminal'
+    ? { ...e, mechanism: { ...e.mechanism, grid: { generation: 'g3', game: 'classifier', size: 4, seed: 19 } } } : e) });
+  world.player[0] = 0;
+  world.player[2] = 0.7;
+  const h = harness('classifier', world, vi.fn(() => world.submitAnswer(id, 'raquettes') === 'accepted'));
+  const { board, key, doc, draw, advance, canvas, storage, win } = h;
+  key('Enter');
+  advance(20);
+  key('p');
+  board.restart();
+  expect(canvas.dataset.miniPaused).toBeUndefined();
+  key('Enter');
+  advance(10);
+  key('p');
+  advance(12);
+  key('p');
+  advance(2);
+  doc.hidden = true;
+  doc.dispatchEvent(new Event('visibilitychange'));
+  advance(30);
+  key('p');
+  expect(canvas.dataset.miniPaused).toBe('true');
+  doc.hidden = false;
+  doc.dispatchEvent(new Event('visibilitychange'));
+  h.tap(100, 320);
+  advance(1);
+  canvas.dispatchEvent(new Event('blur'));
+  advance(9);
+  key('p');
+  draw.mockClear();
+  key('a', true);
+  key('x');
+  h.tap(10, 20);
+  expect(draw).not.toHaveBeenCalled();
+  expect(world.active(lamp)).toBe(false);
+  solve(h);
+  expect(draw).toHaveBeenCalledTimes(12);
+  expect(canvas.dataset.miniPhase).toBe('won');
+  expect(vi.mocked(beep).mock.calls.map(([kind]) => kind)).toEqual([...Array(6).fill('good'), 'win']);
+  expect(storage.setItem).toHaveBeenCalledWith('agi-r.mini-records', '{"other":3,"classifier:1::":13}');
+  for (let i = 0; i < 10; i++) world.step(0, 0, 1 / 30);
+  expect(world.active(lamp)).toBe(true);
+  key('Enter', true);
+  expect(canvas.dataset.miniPhase).toBe('won');
+  key('Enter');
+  solve(h);
+  expect(win).toHaveBeenCalledTimes(1);
+  board.dispose();
+});
+
+it('Classifier · essai isolé, redémarrage, démontage pendant le jeu', () => {
+  const h = harness('classifier', undefined);
+  h.key('Enter');
+  solve(h);
+  expect(h.canvas.dataset.miniPhase).toBe('won');
+  expect(h.storage.setItem).not.toHaveBeenCalled();
+  h.board.restart();
+  h.key('Enter');
+  h.board.dispose();
+  h.draw.mockClear();
+  h.doc.hidden = true;
+  h.doc.dispatchEvent(new Event('visibilitychange'));
+  h.doc.hidden = false;
+  h.key('a');
+  h.tap(120, 320);
+  expect(h.draw).not.toHaveBeenCalled();
+  expect(h.frames.size).toBe(0);
+});
+
+it('Classifier · une erreur sonne une fois et une défaite ne crée pas de record', () => {
+  const h = harness('classifier', {});
+  const round = classifierRound(1, 19);
+  h.key('Enter');
+  for (const card of round.trials) {
+    const wrong = accepts(round.rule, card) ? 'r' : 'a';
+    h.key(wrong);
+    h.key(wrong, true);
+    h.key('Enter');
+  }
+  expect(h.canvas.dataset.miniPhase).toBe('lost');
+  expect(vi.mocked(beep).mock.calls.map(([kind]) => kind)).toEqual([...Array(6).fill('bad'), 'lose']);
+  expect(h.win).not.toHaveBeenCalled();
+  expect(h.storage.setItem).not.toHaveBeenCalled();
+  h.board.dispose();
+});

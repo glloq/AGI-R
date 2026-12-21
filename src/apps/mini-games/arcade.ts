@@ -35,8 +35,10 @@ export interface ArcadeGame<S extends ArcadeState> {
   readonly height: number;
   /** `level` -1 (discovery), 0 (easy) … 3 (expert), 4 (master) (JEUX-3); the same seed always gives the same game; `tune`: the author's lives and goal (MJ-3). */
   init(level: number, seed: number, tune?: Tune): S;
+  /** Only step on a fresh press or tap. Return false for an input with no visible effect. */
+  readonly eventDriven?: true;
   /** Advances `seconds` (at most 0.05); sets `phase` to won or lost. */
-  step(state: S, input: ArcadeInput, seconds: number): void;
+  step(state: S, input: ArcadeInput, seconds: number): void | boolean;
   draw(g: CanvasRenderingContext2D, state: S, palette: Palette): void;
   /** The line at the bottom of the window. */
   status(state: S): string;
@@ -130,15 +132,32 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
         up: [...UP].some(key => held.has(key)), down: [...DOWN].some(key => held.has(key)), pressed: new Set(pressed), taps, ...(pointer ? { pointer } : {}) };
       pressed.clear();
       taps = [];
-      // Keys and taps count once, in the first small step.
-      let first = true;
+      advance(input, seconds);
+      if (state.phase === 'play') frame = requestAnimationFrame(tick);
+    };
+
+    // An event-driven game has no frames between decisions. Count all the time
+    // spent thinking, including the final confirmation, without the physics cap.
+    const countThinking = () => {
+      const now = performance.now();
+      played += (now - last) / 1000;
+      last = now;
+    };
+    const advance = (input: ArcadeInput, seconds: number) => {
       const before = game.tally(state);
       const heard = game.voice?.(state) ?? 0;
-      for (let left = seconds; left > 1e-9 && state.phase === 'play'; left -= 0.05) {
-        game.step(state, first ? input : { ...input, pressed: new Set(), taps: [] }, Math.min(0.05, left));
-        first = false;
+      if (game.eventDriven) {
+        if (!canvas.isConnected || game.step(state, input, 0) === false) return;
+        countThinking();
+      } else {
+        // Keys and taps count once, in the first small step.
+        let first = true;
+        for (let left = seconds; left > 1e-9 && state.phase === 'play'; left -= 0.05) {
+          game.step(state, first ? input : { ...input, pressed: new Set(), taps: [] }, Math.min(0.05, left));
+          first = false;
+        }
+        played += seconds;
       }
-      played += seconds;
       const sound = (state.phase as Phase) === 'won' ? 'win' : (state.phase as Phase) === 'lost' ? 'lose' : stepBeep(before, game.tally(state));
       if (sound) beep(sound, soundEnabled());
       const voice = game.voice?.(state) ?? 0;
@@ -150,14 +169,16 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
         if (losses >= 2 && level > -1 && !context.settings.strict) context.easier?.(() => { level--; losses = 0; context.easier?.(undefined); state = fresh(); show(); });
       }
       show();
-      if (state.phase === 'play') frame = requestAnimationFrame(tick);
     };
     const pause = (on: boolean) => {
       if (pausedGame === on) return;
       pausedGame = on;
       canvas.dataset.miniPaused = String(on);
       held.clear();
-      if (on) { cancelAnimationFrame(frame); frame = 0; } else { last = 0; if (!frame) frame = requestAnimationFrame(tick); }
+      if (game.eventDriven) {
+        if (on) countThinking();
+        else last = performance.now();
+      } else if (on) { cancelAnimationFrame(frame); frame = 0; } else { last = 0; if (!frame) frame = requestAnimationFrame(tick); }
       show();
     };
     const start = () => {
@@ -168,22 +189,31 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
       last = 0;
       pressed.clear();
       taps = [];
-      if (!frame) frame = requestAnimationFrame(tick);
+      if (game.eventDriven) last = performance.now();
+      else if (!frame) frame = requestAnimationFrame(tick);
       show();
     };
 
     const events = new AbortController();
     const listen = <K extends keyof HTMLElementEventMap>(type: K, handler: (event: HTMLElementEventMap[K]) => void) =>
       canvas.addEventListener(type, handler, { signal: events.signal });
+    if (game.eventDriven) document.addEventListener('visibilitychange', () => {
+      if (document.hidden && state.phase === 'play') pause(true);
+    }, { signal: events.signal });
     listen('keydown', event => {
       const key = event.key.toLowerCase();
       if (key === 'escape' || key === 'tab' || event.ctrlKey || event.metaKey) return;
       event.preventDefault();
       event.stopPropagation();
+      if (game.eventDriven && (event.repeat || document.hidden)) return;
       if (key === 'p' && state.phase === 'play' && !event.repeat) { pause(!pausedGame); return; }
       if (pausedGame) return;
       if (state.phase !== 'play') {
         if ((key === ' ' || key === 'enter') && !game.startsOnTap) start();
+        return;
+      }
+      if (game.eventDriven) {
+        advance({ ...NO_INPUT, pressed: new Set([key]) }, 0);
         return;
       }
       held.add(key);
@@ -192,20 +222,30 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
     listen('contextmenu', event => event.preventDefault());
     listen('keyup', event => { held.delete(event.key.toLowerCase()); });
     listen('blur', () => { held.clear(); if (state.phase === 'play') pause(true); });
-    listen('pointermove', event => { pointer = canvasPoint(canvas, event); });
+    if (!game.eventDriven) listen('pointermove', event => { pointer = canvasPoint(canvas, event); });
     listen('pointerdown', event => {
+      if (game.eventDriven && (document.hidden || event.button !== 0)) return;
       canvas.focus();
       const point = canvasPoint(canvas, event);
       pointer = point;
       if (pausedGame) { pause(false); return; }
       if (state.phase !== 'play') { start(); return; }
+      if (game.eventDriven) {
+        advance({ ...NO_INPUT, taps: [point] }, 0);
+        return;
+      }
       taps.push(event.button === 2 ? { ...point, alt: true } : point);
     });
     show();
     return {
       element: canvas,
       focus: () => canvas.focus(),
-      restart: () => { pausedGame = false; state = fresh(); show(); },
+      restart: () => {
+        pausedGame = false;
+        if (game.eventDriven) delete canvas.dataset.miniPaused;
+        state = fresh();
+        show();
+      },
       dispose: () => { events.abort(); cancelAnimationFrame(frame); frame = 0; },
     };
   };

@@ -1,3 +1,4 @@
+import { accepts, classifierRound } from '../../src/content/classifier';
 import { legacyCabinetRoom } from './legacy-cabinet';
 import { gridPress, lightsSolved, type PipeGrid } from '../../src/content/grid-games';
 // JEUX-1, JEUX-2, JEUX-3 (docs/115) : la fiche d'un mini-jeu suit chaque réglage sur place, le jeu
@@ -172,4 +173,61 @@ test('ARC-01 · une borne neuve propose un seul titre par génération après co
     await sheet.locator('[data-mini-play]').click();
     current = game;
   }
+});
+
+test.describe('ARC-02 · Classifier dans le Lab', () => {
+  test.use({ hasTouch: true });
+  test('Jouer ici et Essayer sans record, tactile et retour du focus', async ({ page }) => {
+    test.setTimeout(process.env.CI ? 180_000 : 90_000);
+    await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
+    const left = page.locator('[data-panel="left"]');
+    await left.locator(hooks.leftTab.outils).click();
+    await openTool(left, 'Mini-jeux');
+    const side = left.locator('[data-equipment-side]');
+    await side.locator('[data-equipment-model="prefab:arcade-cabinet"]').click();
+    await side.locator('[data-equipment-item]').filter({ hasText: 'Raquettes moyen' }).click();
+    const sheet = page.locator('[data-grid-settings]');
+    await sheet.locator('[data-mini-generation]').selectOption('g3');
+    await sheet.locator('[data-mini-apply]').click();
+    const round = classifierRound(1, 3001);
+    const records = () => page.evaluate(() => localStorage.getItem('agi-r.mini-records'));
+    const before = await records();
+    for (const trial of [false, true]) {
+      const button = sheet.locator(trial ? '[data-mini-trial]' : '[data-mini-play]');
+      await button.click();
+      const board = page.locator('canvas[data-mini-game="classifier"]');
+      await expect(board).toBeFocused();
+      await board.press('Enter');
+      await board.press('p');
+      await expect(board).toHaveAttribute('data-mini-paused', 'true');
+      await board.press('p');
+      await expect(board).toHaveAttribute('data-mini-paused', 'false');
+      if (trial) {
+        await page.locator('[data-grid-restart]').click();
+        await expect(board).toBeFocused();
+        await expect(board).toHaveAttribute('data-mini-phase', 'ready');
+        await board.tap();
+      }
+      for (const card of round.trials) {
+        const yes = accepts(round.rule, card);
+        if (trial) {
+          const box = (await board.boundingBox())!;
+          const scale = Math.min(box.width / 480, box.height / 360);
+          const y = box.y + box.height / 2 + 140 * scale;
+          await page.touchscreen.tap(box.x + box.width / 2 + (yes ? -120 : 120) * scale, y);
+          await page.touchscreen.tap(box.x + box.width / 2, y);
+        } else {
+          await board.press(yes ? 'a' : 'r');
+          await board.press('Enter');
+        }
+      }
+      await expect(board).toHaveAttribute('data-mini-phase', 'won');
+      if (trial) {
+        await page.keyboard.press('Escape');
+        await expect(button).toBeFocused();
+      } else await button.click();
+      await expect(board).toHaveCount(0);
+      expect(await records()).toBe(before);
+    }
+  });
 });

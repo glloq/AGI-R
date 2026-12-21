@@ -72,22 +72,24 @@ function draw(g: CanvasRenderingContext2D, state: State) {
 }
 
 export const classifierGame: ArcadeGame<State> = {
+  eventDriven: true,
   width: 480, height: 360,
   init: (level, seed) => ({ phase: 'ready', level, round: classifierRound(level, seed), index: 0, hits: 0 }),
   step(s, input) {
     const tap = input.taps[0];
     if (s.answer !== undefined) {
-      if (!input.pressed.has('enter') && !input.pressed.has(' ') && !(tap && tap.y >= 302 && tap.y <= 350 && tap.x >= 10 && tap.x <= 470)) return;
+      if (!input.pressed.has('enter') && !input.pressed.has(' ') && !(tap && tap.y >= 302 && tap.y <= 350 && tap.x >= 10 && tap.x <= 470)) return false;
       if (s.index === 5) s.phase = s.hits === 6 ? 'won' : 'lost';
       else { s.index++; s.answer = undefined; }
-      return;
+      return true;
     }
     const button = tap && tap.y >= 294 && tap.y <= 350 ? tap.x : -1;
     const yes = input.pressed.has('a') || (button >= 10 && button <= 234);
     const no = input.pressed.has('r') || (button >= 246 && button <= 470);
-    if (yes === no) return;
+    if (yes === no) return false;
     s.answer = yes;
     if (yes === accepts(s.round.rule, s.round.trials[s.index]!)) s.hits++;
+    return true;
   },
   draw,
   status: s => {
