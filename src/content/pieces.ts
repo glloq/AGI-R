@@ -155,7 +155,7 @@ const pieces = {
   selector: { label: 'Sélecteur rotatif', solid: false, size: [0.18, 0.18, 0.08], y: 0.6, mechanism: { type: 'selector', axis: 'z', labels: ['Arrêt', 'Lent', 'Rapide'] } },
   'step-button': { label: 'Bouton à crans', solid: false, size: [0.14, 0.2, 0.07], y: 0.4, mechanism: { type: 'step-button', count: 3 } },
   keypad: { label: 'Clavier à chiffres', solid: false, size: [0.2, 0.3, 0.05], y: 0.9, mechanism: { type: 'keypad', digits: 3 } },
-  counter: { label: 'Compteur', solid: false, size: [0.18, 0.14, 0.18], y: 0.4, mechanism: { type: 'counter', presses: 3 } },
+  counter: { label: 'Compteur', solid: false, size: [0.14, 0.2, 0.07], y: 0.4, mechanism: { type: 'counter', presses: 3 } },
   'push-block': { label: 'Bloc poussable', solid: true, size: [0.5, 0.5, 0.5], y: 0.25, model: 'cargo-crate', mechanism: { type: 'push-block', weight: 10 } },
   plate: { label: 'Plaque au sol', solid: false, size: [0.6, 0.03, 0.6], y: 0.015, mechanism: { type: 'plate' } },
   'weight-plate': { label: 'Plaque de poids', solid: false, size: [0.6, 0.04, 0.6], y: 0.02, mechanism: { type: 'weight-plate', threshold: 10 } },
@@ -426,7 +426,7 @@ export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any'
     'kit:vent-cover', 'kit:lamp-wall',
     // Lot ACT-1/ACT-2: the wall actuators of the « Actionneurs » tool.
     'kit:switch-box', 'kit:timer-button', 'kit:step-button-panel', 'kit:wall-lever', 'kit:wall-crank', 'kit:selector-knob', 'kit:aim-target',
-    'kit:card-reader', 'kit:fuse-box', 'kit:keyhole'].includes(choice)) return 'wall';
+    'kit:card-reader', 'kit:fuse-box', 'kit:keyhole', 'kit:counter-button', 'kit:pull-handle', 'kit:thumbwheel'].includes(choice)) return 'wall';
   if (['kit:cable-tray', 'kit:girder', 'kit:hanging-cables', 'kit:truss-beam', 'kit:duct-straight', 'kit:duct-elbow', 'kit:hanging-neon', 'kit:ceiling-projector', 'kit:grow-lamp', 'kit:dome-camera',
     'kit:chain-hoist', 'kit:led-panel', 'kit:downlight', 'kit:cage-lamp', 'kit:neon-tube', 'kit:twin-tube', 'kit:lamp-strip', 'kit:lamp-bulb',
     'kit:pendant-cone', 'kit:pendant-globe', 'kit:pendant-dish', 'kit:pendant-batten'].includes(choice)) return 'ceiling';

@@ -154,6 +154,7 @@ export const kitColors: Readonly<Record<string, string>> = {
   'switch-box': '#e1a555', 'timer-button': '#3a8fd8', 'step-button-panel': '#58d8a0', 'wall-lever': '#d84a3a', 'wall-crank': '#e2b13c',
   'selector-knob': '#e1a555', 'scale-plate': '#59c3a6', 'photo-sensor': '#f2d24b', 'aim-target': '#d84a3a', 'power-cell': '#58d8a0',
   'module-dock': '#58d8a0', 'card-reader': '#58d8a0',
+  'counter-button': '#e1a555', 'foot-pedal': '#e2b13c', 'pull-handle': '#d84a3a', thumbwheel: '#3a8fd8',
 };
 
 /**
@@ -750,6 +751,11 @@ export const kitAssetRules = {
   'power-cell': { mechanisms: ['item'], decor: true },
   'module-dock': { mechanisms: ['socket'], decor: true },
   'card-reader': { mechanisms: ['socket', 'lamp'], decor: true },
+  // Lot 33 (lot ACT-4): new actuators on the mechanisms the engine plays.
+  'counter-button': { mechanisms: ['counter', 'timed-button', 'switch'], decor: true },
+  'foot-pedal': { mechanisms: ['plate', 'weight-plate'], decor: true },
+  'pull-handle': { mechanisms: ['timed-button', 'switch', 'counter'], decor: true },
+  thumbwheel: { mechanisms: ['crank'], decor: true },
 } as const satisfies Record<string, KitAssetRule>;
 
 export type KitAssetId = keyof typeof kitAssetRules;
@@ -767,7 +773,7 @@ const lightAssets: Record<Extract<Mechanism, { type: 'light' }>['style'], KitAss
 
 const defaults: Partial<Record<MechanismType, KitAssetId>> = {
   // Lot ACT-2 (greg 2026-12-21): the controls of the « Actionneurs » tool in their new look.
-  switch: 'switch-box', counter: 'push-button', 'timed-button': 'timer-button', 'step-button': 'step-button-panel', selector: 'selector-knob', keypad: 'keypad',
+  switch: 'switch-box', counter: 'counter-button', 'timed-button': 'timer-button', 'step-button': 'step-button-panel', selector: 'selector-knob', keypad: 'keypad',
   lamp: 'signal-lamp', door: 'blast-door', crank: 'wall-crank', lever: 'wall-lever', gear: 'gear',
   mirror: 'mirror', lens: 'lens', aperture: 'optical-diaphragm', splitter: 'beam-splitter', prism: 'prism', 'photo-matrix': 'photodiode-array', projector: 'projector', 'photo-projector': 'slide-projector', receiver: 'receiver', 'optical-filter': 'filter-frame',
   item: 'power-cell', 'ai-console': 'ai-console', socket: 'module-dock', plate: 'floor-plate', 'weight-plate': 'scale-plate',
@@ -959,6 +965,7 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   'switch-box': 'gloss', 'timer-button': 'gloss', 'step-button-panel': 'gloss', 'wall-lever': 'metal', 'wall-crank': 'metal',
   'selector-knob': 'gloss', 'scale-plate': 'metal', 'photo-sensor': 'gloss', 'aim-target': 'gloss', 'power-cell': 'metal',
   'module-dock': 'metal', 'card-reader': 'gloss',
+  'counter-button': 'gloss', 'foot-pedal': 'metal', 'pull-handle': 'gloss', thumbwheel: 'gloss',
 };
 
 export function kitFinish(asset: KitAssetId): KitFinish {

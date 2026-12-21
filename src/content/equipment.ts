@@ -219,7 +219,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   actuator: {
     name: 'Actionneurs',
     help: 'Ce que R-01 utilise pour actionner quelque chose : objets à ramasser et socles, boutons, interrupteurs, leviers, digicode, zones de détection, caisses à pousser. Ce qu’ils commandent se règle dans « Orchestrer ».',
-    types: ['item', 'socket', 'switch', 'timed-button', 'step-button', 'lever', 'crank', 'selector', 'keypad', 'terminal', 'zone', 'plate', 'weight-plate', 'light-sensor', 'facing-sensor', 'push-block'],
+    types: ['item', 'socket', 'switch', 'timed-button', 'step-button', 'counter', 'lever', 'crank', 'selector', 'keypad', 'terminal', 'zone', 'plate', 'weight-plate', 'light-sensor', 'facing-sensor', 'push-block'],
     models: [
       // Objects and their sockets (lot ACT-1, greg 2026-12-21): the actuator alone, no safe, door or
       // cabinet around it; a socket posed alone comes with its object.
@@ -249,12 +249,17 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       { value: 'lever', label: 'Levier' },
       { value: 'crank', label: 'Manivelle' },
       { value: 'selector', label: 'Sélecteur rotatif' },
+      // Lot ACT-4 (kit lot 33): new actuators on the mechanisms the engine plays.
+      { value: 'counter', label: 'Bouton compteur (N appuis)' },
+      { value: 'kit:pull-handle', label: 'Poignée à tirer' },
+      { value: 'kit:thumbwheel', label: 'Molette crantée' },
       { value: 'kit:digicode', label: 'Digicode (code à taper)' },
       { value: 'kit:keypad', label: 'Clavier à chiffres' },
       { value: 'kit:handwheel', label: 'Volant à crans' },
       // Detection.
       { value: 'zone', label: 'Zone de détection (invisible)' },
       { value: 'plate', label: 'Plaque au sol' },
+      { value: 'kit:foot-pedal', label: 'Pédale au sol' },
       { value: 'weight-plate', label: 'Plaque de poids' },
       { value: 'light-sensor', label: 'Capteur de lumière' },
       { value: 'facing-sensor', label: 'Cible à viser (orientation)' },

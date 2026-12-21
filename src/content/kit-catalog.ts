@@ -529,6 +529,11 @@ const kitAssetLabels = {
   'power-cell': { label: 'Module d’énergie', size: [0.11, 0.15, 0.11], category: 'mécanisme' },
   'module-dock': { label: 'Socle de module', size: [0.24, 0.07, 0.24], category: 'mécanisme' },
   'card-reader': { label: 'Lecteur de carte à fente', size: [0.09, 0.15, 0.05], category: 'mécanisme' },
+  // Lot ACT-4: new actuators on the mechanisms the engine plays.
+  'counter-button': { label: 'Bouton compteur', size: [0.14, 0.2, 0.07], category: 'mécanisme' },
+  'foot-pedal': { label: 'Pédale au sol', size: [0.26, 0.08, 0.3], category: 'mécanisme' },
+  'pull-handle': { label: 'Poignée à tirer', size: [0.2, 0.2, 0.1], category: 'mécanisme' },
+  thumbwheel: { label: 'Molette crantée', size: [0.12, 0.18, 0.1], category: 'mécanisme' },
   'padlock-body': { label: 'Cadenas à molettes (corps)', size: [0.26, 0.26, 0.1], category: 'mécanisme' },
   'padlock-dial': { label: 'Molette chiffrée de cadenas', size: [0.065, 0.07, 0.07], category: 'mécanisme' },
   digicode: { label: 'Digicode à écran', size: [0.16, 0.24, 0.05], category: 'mécanisme' },

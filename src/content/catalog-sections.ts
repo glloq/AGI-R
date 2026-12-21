@@ -52,10 +52,10 @@ export const catalogFamilies: readonly CatalogFamily[] = [
   },
   {
     id: 'controls', label: 'Commandes', sections: [
-      { id: 'boutons', label: 'Boutons et interrupteurs', items: [group('switch', 'kit:wall-switch', 'kit:toggle-switch', 'kit:flat-switch', 'kit:emergency-stop'), group('timed-button', 'kit:wall-button', 'kit:button-square', 'kit:button-triangle', 'kit:button-round', 'kit:door-opener'), 'counter', 'step-button', 'selector'] },
-      { id: 'leviers', label: 'Leviers et manivelles', items: ['lever', group('crank', 'kit:padlock-dial'), 'gear', 'kit:padlock-body'] },
+      { id: 'boutons', label: 'Boutons et interrupteurs', items: [group('switch', 'kit:wall-switch', 'kit:toggle-switch', 'kit:flat-switch', 'kit:emergency-stop'), group('timed-button', 'kit:wall-button', 'kit:button-square', 'kit:button-triangle', 'kit:button-round', 'kit:door-opener', 'kit:pull-handle'), 'counter', 'step-button', 'selector'] },
+      { id: 'leviers', label: 'Leviers et manivelles', items: ['lever', group('crank', 'kit:padlock-dial', 'kit:thumbwheel'), 'gear', 'kit:padlock-body'] },
       { id: 'claviers', label: 'Claviers, terminaux et consoles', items: [group('terminal', 'kit:digicode'), group('keypad', 'kit:keypad'), 'ai-console'] },
-      { id: 'sol', label: 'Plaques, zones et blocs', items: ['plate', 'weight-plate', 'zone', 'pit', 'checkpoint', 'push-block', 'lift', 'conveyor', 'floor-belt'] },
+      { id: 'sol', label: 'Plaques, zones et blocs', items: [group('plate', 'kit:foot-pedal'), 'weight-plate', 'zone', 'pit', 'checkpoint', 'push-block', 'lift', 'conveyor', 'floor-belt'] },
       { id: 'capsule', label: 'Départ et recharge de R-01', items: ['capsule', 'capsule-station', 'kit:capsule-crate'] },
       { id: 'capteurs', label: 'Caméras et capteurs', items: ['security-camera', 'kit:camera-bracket', 'facing-sensor', 'kit:badge-reader'] },
       { id: 'annonces', label: 'Haut-parleurs', items: [group('speaker', 'kit:pa-horn', 'kit:ceiling-speaker', 'kit:intercom')] },
@@ -175,7 +175,7 @@ export const catalogFamilies: readonly CatalogFamily[] = [
 export const hiddenEntries: readonly string[] = ['kit:wall-speaker', 'kit:security-camera', 'kit:conveyor',
   // Lot ACT-2: the new look of the controls the catalogue already offers (`switch`, `lever`…).
   'kit:switch-box', 'kit:timer-button', 'kit:step-button-panel', 'kit:wall-lever', 'kit:wall-crank', 'kit:selector-knob',
-  'kit:scale-plate', 'kit:photo-sensor', 'kit:aim-target', 'kit:power-cell'];
+  'kit:scale-plate', 'kit:photo-sensor', 'kit:aim-target', 'kit:power-cell', 'kit:counter-button'];
 
 /** Decor functions: a filter across rooms. Wall, ceiling and floor covers come from the placement. */
 export const decorFunctions = [
@@ -274,6 +274,9 @@ export const functionalKit: Readonly<Partial<Record<KitAssetId, Default>>> = {
   'wall-crank': fixed({ type: 'crank', axis: 'z', stops: 8 }), 'selector-knob': fixed({ type: 'selector', axis: 'z', labels: ['Arrêt', 'Lent', 'Rapide'] }),
   'scale-plate': fixed({ type: 'weight-plate', threshold: 10 }), 'photo-sensor': fixed({ type: 'light-sensor', robotLamp: true }),
   'aim-target': fixed({ type: 'facing-sensor', range: 3, halfAngle: 0.3 }),
+  // Lot ACT-4: new actuators.
+  'counter-button': fixed({ type: 'counter', presses: 3 }), 'foot-pedal': fixed({ type: 'plate' }),
+  'pull-handle': fixed({ type: 'timed-button', seconds: 3 }), thumbwheel: fixed({ type: 'crank', axis: 'x', stops: 10 }),
   handwheel: fixed({ type: 'crank', axis: 'z', stops: 4 }), 'padlock-dial': fixed({ type: 'crank', axis: 'x', stops: 10 }),
   digicode: fixed({ type: 'terminal', prompt: 'Code ?', answers: ['1234'] }), keypad: fixed({ type: 'keypad', digits: 3 }),
   intercom: announcement, 'pa-horn': announcement, 'wall-speaker': announcement, 'ceiling-speaker': announcement,

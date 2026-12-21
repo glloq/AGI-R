@@ -21,6 +21,8 @@ describe('outil « Actionneurs » trié (ACT-1)', () => {
   it('n’a plus de coffre, de porte à fusible ni d’armoire : seulement les actionneurs', () => {
     for (const gone of ['prefab:model-safe', 'prefab:door-fuse', 'prefab:electric-cabinet', 'socket']) expect(values).not.toContain(gone);
     for (const kept of ['kit:card-reader', 'kit:access-card', 'kit:fuse-box', 'kit:fuse', 'kit:module-dock', 'module', 'kit:emergency-stop']) expect(values).toContain(kept);
+    // Lot ACT-4: new actuators on the mechanisms the engine plays.
+    for (const added of ['counter', 'kit:pull-handle', 'kit:thumbwheel', 'kit:foot-pedal']) expect(values).toContain(added);
   });
 
   it('chaque entrée se pose seule dans une salle valide (le socle ne posait rien)', () => {
@@ -65,7 +67,7 @@ describe('outil « Actionneurs » trié (ACT-1)', () => {
 });
 
 describe('nouveaux modèles des commandes (ACT-2)', () => {
-  const redrawn = DECOR_LOTS[32]!;
+  const redrawn = [...DECOR_LOTS[32]!, ...DECOR_LOTS[33]!];
 
   it('sont légers et tiennent dans leur boîte', () => {
     for (const id of redrawn) {
@@ -81,16 +83,16 @@ describe('nouveaux modèles des commandes (ACT-2)', () => {
 
   it('les commandes posées prennent le nouveau dessin', () => {
     const room = empty();
-    const looks = Object.fromEntries(['switch', 'timed-button', 'step-button', 'lever', 'crank', 'selector', 'weight-plate', 'light-sensor', 'facing-sensor', 'module']
+    const looks = Object.fromEntries(['switch', 'counter', 'timed-button', 'step-button', 'lever', 'crank', 'selector', 'weight-plate', 'light-sensor', 'facing-sensor', 'module']
       .map(kind => [kind, kitAssetFor(createPiece(room, kind))]));
     expect(looks).toEqual({
-      switch: 'switch-box', 'timed-button': 'timer-button', 'step-button': 'step-button-panel', lever: 'wall-lever', crank: 'wall-crank',
+      switch: 'switch-box', counter: 'counter-button', 'timed-button': 'timer-button', 'step-button': 'step-button-panel', lever: 'wall-lever', crank: 'wall-crank',
       selector: 'selector-knob', 'weight-plate': 'scale-plate', 'light-sensor': 'photo-sensor', 'facing-sensor': 'aim-target', module: 'power-cell',
     });
   });
 
   it('levier, manivelle et sélecteur gardent leur poignée à part quand ils tournent', () => {
-    for (const id of ['wall-lever', 'wall-crank', 'selector-knob'] as const) {
+    for (const id of ['wall-lever', 'wall-crank', 'selector-knob', 'thumbwheel'] as const) {
       const piece = createPiece(empty(), `kit:${id}`);
       const split = buildKitAsset(id, { size: piece.size as [number, number, number], color: piece.color, mechanism: piece.mechanism }, false, true);
       expect(split.turn.triangles, id).toBeGreaterThan(0);

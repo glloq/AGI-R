@@ -35,4 +35,5 @@ export const DECOR_LOTS: Readonly<Record<number, readonly string[]>> = {
   30: ['button-square', 'button-triangle', 'button-round', 'toggle-switch', 'flat-switch'],
   31: ['arcade-cabinet'],
   32: ['switch-box', 'timer-button', 'step-button-panel', 'wall-lever', 'wall-crank', 'selector-knob', 'scale-plate', 'photo-sensor', 'aim-target', 'power-cell', 'module-dock', 'card-reader'],
+  33: ['counter-button', 'foot-pedal', 'pull-handle', 'thumbwheel'],
 };
