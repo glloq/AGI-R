@@ -1,5 +1,6 @@
 import { sliceGap } from '../loading/browser';
 import { Box3, BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, SRGBColorSpace, Vector3, type Object3D, type Vector3Tuple } from 'three';
+import { BatteryCells } from './battery-cells';
 import { createOverheatLed, disposeLed, placeOnBack } from './overheat-led';
 import type { RobotModeId } from '../content/robot-modes';
 import { robotDimensions } from '../runtime/robot';
@@ -481,6 +482,13 @@ export class BetaRobot implements RobotRig {
       if (mesh.name === 'track_grouser') {
         geometry.applyMatrix4(new Matrix4().makeScale(mesh.scale.x, mesh.scale.y, mesh.scale.z).setPosition(mesh.position));
         grouser = toFloat(geometry);
+        continue;
+      }
+      if (mesh.name === 'chassis_battery') {
+        geometry.applyMatrix4(new Matrix4().copy(this.chassis.matrixWorld).invert().multiply(mesh.matrixWorld));
+        this.cells = new BatteryCells(toFloat(geometry));
+        this.chassis.add(this.cells.mesh);
+        triangles += geometry.index!.count / 3;
         continue;
       }
       let owner: Object3D = mesh.parent!;
@@ -1737,6 +1745,12 @@ export class BetaRobot implements RobotRig {
    * Made at the first overheat only: a level that never overheats draws no object more.
    */
   private led: Mesh | undefined;
+  /** The six battery cells of the hull; none in an older model. */
+  private cells: BatteryCells | undefined;
+
+  battery(level: number) {
+    this.cells?.show(level);
+  }
 
   warn(lit: boolean) {
     if (!lit && !this.led) return;
@@ -1921,6 +1935,7 @@ export class BetaRobot implements RobotRig {
 
   dispose() {
     if (this.led) disposeLed(this.led);
+    this.cells?.dispose();
     for (const grousers of this.grousers) grousers.dispose();
     for (const geometry of this.geometries) geometry.dispose();
     for (const skin of this.skins) skin.dispose();
