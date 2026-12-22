@@ -19,18 +19,26 @@ d'action sur les objets dans la version PC. Suite de VR-3 (docs/69). ADR 0214, q
 7. Aucun bouton pendant un panneau, une lecture ou une cinématique. En vue du robot, seulement les
    commandes qui s'actionnent directement : pas d'écran ni d'affiche devant le viseur photo.
 
-## Le téléphone (maquette validée, lot TACTILE-2)
+## Le téléphone
 
+- L'écran tactile seul (`hover: none` et `pointer: coarse`) active la disposition : la 3D prend tout
+  l'écran, les touches PC disparaissent. Un PC à écran tactile garde l'affichage PC.
 - **En haut à gauche** : les trois formes, les bras, le passage en vue du robot.
-- **À droite au centre** : la lampe. **En bas à droite** : saut et boost. **À gauche** : manche à balai.
-- **Vue du robot** : photo, zoom et projection comme au PC, avec les photos gardées ; le cadre 4:3
-  prend 92 % de la hauteur. Changer le cadre ne doit pas changer ce que la photo contient (énigmes) :
-  l'angle de la caméra se resserre d'autant.
-- Chaque commande n'existe que si le robot a la capacité.
-- **Couché** proposé d'abord, avec une invitation à tourner le téléphone (iPhone ne permet pas de
-  bloquer l'orientation) ; **debout** reste jouable : la 3D en haut, les commandes dessous.
+- **À droite au centre** : la lampe (maintenue : faisceau boost). **En bas à droite** : saut (maintenu :
+  plus haut) et boost. **En bas à gauche** : le manche, progressif. Glisser sur la vue tourne la
+  caméra, deux doigts la rapprochent ou zooment.
+- **Vue du robot** : le déclencheur prend la place du saut ; zoom, projecteur et photos gardées à
+  droite du cadre 4:3, qui prend 92 % de la hauteur. La photo contient exactement la même chose
+  qu'au PC au même zoom : l'angle de la caméra compense (`runtime/phone-lens.ts`), les énigmes photo
+  ne dépendent pas de l'écran.
+- Chaque commande n'existe que si le robot a la capacité. Carnet, recommencer, aide et réglages sont
+  derrière le bouton Menu, à côté de l'engrenage.
+- **Couché** proposé d'abord : une page ne peut pas tourner un iPhone, elle le demande ; là où le
+  navigateur le permet, « Plein écran couché » fait les deux. **Debout** reste jouable : la 3D en
+  haut, les commandes dessous.
+- Toucher l'écran passe une cinématique qui l'autorise (Entrée au PC).
 
 ## Lots
 
 - **TACTILE-1** (fait) : boutons sur les objets, PC et téléphone.
-- **TACTILE-2** : commandes tactiles, vue du robot au téléphone, orientation.
+- **TACTILE-2** (fait) : commandes tactiles, vue du robot au téléphone, orientation.

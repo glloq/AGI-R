@@ -902,7 +902,89 @@ details.decal-group > summary.decal-group-title { cursor: pointer; }
 .action-dot { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%; background: #fff3d4; border: 4px solid #1a1206; opacity: .85; }
 .action-dot[hidden] { display: none; }
 .studio-shell[data-mode="edit"] .action-spots { display: none; }
-@media (hover: none) and (pointer: coarse) { .action-spots { --spot: 62px; } .action-spot kbd { display: none; } .action-spot-turn { --spot: 54px; } }
+.stage[data-touch] .action-spots { --spot: 62px; }
+.stage[data-touch] .action-spot kbd { display: none; }
+.stage[data-touch] .action-spot-turn { --spot: 54px; }
+
+/* TACTILE-2 (docs/142): the game on a phone. The view takes the whole screen; lying down, the thumbs
+   hold the lower corners; standing up, the 3D view is above and the controls under it. */
+main:has(.stage[data-touch]) { padding: 0; max-width: none; }
+.game-shell:has(> .stage[data-touch]) { position: relative; -webkit-user-select: none; user-select: none; }
+.game-shell > .stage[data-touch] { height: 100vh; height: 100dvh; border: 0; border-radius: 0; }
+.game-shell:has(> .stage[data-touch]) > .game-bar { display: none; position: absolute; z-index: 9; right: 12px; top: 60px; width: min(280px, calc(100% - 24px)); margin: 0; padding: 12px; border-radius: 10px; background: #0f1b22f5; box-shadow: 0 6px 24px #000a; }
+.game-shell[data-touch-menu]:has(> .stage[data-touch]) > .game-bar { display: grid; }
+.game-shell:has(> .stage[data-touch]) > .game-bar h1 { font-size: 1.1rem; }
+.game-shell:has(> .stage[data-touch]) > .game-bar .game-actions { display: grid; grid-template-columns: 1fr 1fr; }
+.game-shell:has(> .stage[data-touch]) > .game-bar .game-info { grid-column: 1 / -1; text-align: left; }
+.game-shell:has(> .stage[data-touch]) > .game-bar button { min-height: 44px; }
+.stage[data-touch] > .key-hints, .stage[data-touch] > .robot-hud > .capability-hud { display: none; }
+.stage[data-touch] > .robot-hud { display: grid; grid-template-columns: auto auto; justify-items: start; gap: 6px; }
+.stage[data-touch] > .robot-hud > .robot-modes { flex-direction: row; }
+.stage[data-touch] > .robot-hud > .robot-modes:first-of-type { grid-column: 1 / -1; }
+.stage[data-touch] .robot-mode { width: 44px; height: 44px; }
+.stage[data-touch] .robot-mode .icon { width: 28px; height: 28px; }
+.stage[data-touch] .capability-tip { display: none !important; }
+.stage[data-touch] > .player-corner > button { height: 44px; }
+.stage[data-touch] > .player-corner > .player-gear { width: 44px; }
+.stage[data-touch] > .player-corner > .player-gear .icon { width: 24px; height: 24px; }
+.stage[data-touch] > [data-status] { left: 50%; bottom: 8px; transform: translateX(-50%); max-width: calc(100% - 420px); padding: 3px 9px; font-size: .74rem; background: #101820b0; text-align: center; }
+
+.touch-controls { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.touch-controls[hidden], .touch-controls [hidden] { display: none; }
+.touch-stick { position: absolute; left: 20px; bottom: 16px; width: 124px; height: 124px; border-radius: 50%; border: 2px solid #fff3d480; background: #0b140e80; pointer-events: auto; touch-action: none; }
+.touch-stick > i { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px; border-radius: 50%; background: #fff3d4d0; box-shadow: 0 2px 6px #0008; }
+.touch-controls .touch-button { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: 64px; height: 64px; padding: 0; border: 2px solid #fff3d4a0; border-radius: 50%; background: #0b140eb0; color: #fff3d4; font: 700 .66rem/1 system-ui, sans-serif; pointer-events: auto; touch-action: none; }
+.touch-controls .touch-button[hidden] { display: none; }
+.touch-button .icon { width: 24px; height: 24px; }
+.touch-button[data-held], .touch-button[aria-pressed="true"] { background: #f5b21a; border-color: #fff3d4; color: #1a1206; }
+.touch-controls .touch-jump { right: 18px; bottom: 16px; width: 76px; height: 76px; }
+.touch-controls .touch-boost { right: 106px; bottom: 16px; }
+.touch-controls .touch-lamp { right: 18px; top: calc(50% - 22px); width: 58px; height: 58px; }
+
+/* The robot view: the shutter under the thumb, where the jump was; lens, projector and photos beside the frame. */
+.stage[data-touch] > .robot-view-right:not([hidden]) { display: contents; }
+.stage[data-touch] > .robot-view-right > * { z-index: 4; }
+.stage[data-touch] .robot-shutter { position: absolute; right: 18px; bottom: 16px; width: 76px; height: 76px; }
+.stage[data-touch] .robot-shutter svg { width: 34px; height: 34px; }
+.stage[data-touch] .zoom-slider { position: absolute; right: 112px; bottom: 16px; width: 44px; height: min(160px, 42%); border-radius: 22px; }
+.stage[data-touch] .zoom-rail { left: 19px; }
+.stage[data-touch] .robot-projector-row { position: absolute; right: 112px; bottom: calc(16px + min(160px, 42%) + 10px); }
+.stage[data-touch] > .photo-slots { top: 66px; right: 40px; width: 84px; }
+.stage[data-touch] .photo-slot-memory { transform: translate(24px, 14px); }
+.stage[data-touch] > .robot-head { left: 12px; top: 122px; transform: none; }
+.stage[data-touch] > .robot-head > .head-dial { display: none; }
+.stage[data-touch] :is(.head-lean, .head-readout) { height: 36px; min-width: 36px; }
+.stage[data-touch]:has(> canvas[data-view-mode="robot"]) .touch-boost { right: auto; left: 152px; bottom: 16px; width: 52px; height: 52px; }
+
+.stage[data-touch]:has(> canvas[data-view-mode="robot"]) .touch-boost { left: 146px; width: 48px; height: 48px; }
+.stage[data-touch] :is(.robot-shutter, .robot-projector, .robot-mode) { justify-content: center; justify-items: center; align-items: center; }
+.stage[data-touch] .head-readout { display: flex; align-items: center; gap: 4px; }
+.stage[data-touch] > canvas:focus-visible { outline: none; }
+.stage[data-touch] > .announcement:not([data-style="note"]) { bottom: 44px; max-width: calc(100% - 420px); padding: 7px 12px; font-size: 13px; }
+.stage[data-touch] > .zia-notify { max-width: calc(100% - 420px); }
+.touch-invite { display: none; }
+@media (orientation: portrait) {
+  .game-shell > .stage[data-touch] { padding-bottom: 236px; background: #0b1418; }
+  .stage[data-touch] > [data-status] { bottom: 206px; max-width: calc(100% - 16px); }
+  .stage[data-touch] > .robot-hud { grid-template-columns: auto; }
+  .touch-stick { left: 24px; bottom: 34px; width: 140px; height: 140px; }
+  .touch-controls .touch-jump, .stage[data-touch] .robot-shutter { right: 22px; bottom: 26px; }
+  .touch-controls .touch-boost { right: 112px; bottom: 26px; }
+  .touch-controls .touch-lamp { right: 31px; top: auto; bottom: 118px; }
+  .stage[data-touch]:has(> canvas[data-view-mode="robot"]) .touch-boost { left: 172px; right: auto; bottom: 26px; }
+  .stage[data-touch] .zoom-slider { right: 112px; bottom: 26px; height: 150px; }
+  .stage[data-touch] .robot-projector-row { right: 176px; bottom: 132px; }
+  .stage[data-touch] > .robot-head { left: 70px; top: 134px; }
+  .stage[data-touch] > .announcement:not([data-style="note"]) { bottom: 250px; max-width: calc(100% - 24px); }
+  .stage[data-touch] > .zia-notify { top: 62px; max-width: none; width: calc(100% - 24px); }
+  .touch-invite {
+    position: absolute; z-index: 8; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+    padding: 24px; background: #0b1418f0; color: #fff3d4; text-align: center;
+  }
+  .touch-invite .icon { width: 76px; height: 76px; color: #f5b21a; }
+  .touch-invite strong { font-size: 1.4rem; }
+  .touch-invite button { min-height: 48px; padding: 0 22px; }
+}
 @media (max-width: 640px) {
   .focus-panel { inset: auto 8px 66px 8px; width: auto; }
 }
@@ -1697,7 +1779,7 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .eyes-boot { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
 .eyes-boot-lid { position: absolute; left: 0; right: 0; top: 0; height: 50.5%; background: #000; }
 .eyes-boot-lid + .eyes-boot-lid { top: auto; bottom: 0; }
-[data-robot-booting] :is(.robot-aim, .photo-frame, .player-corner > *, .robot-head, .robot-view-controls, .photo-slots, .key-hints, .robot-modes, .lift-panel, .capability-hud, .capability-hud > *, .announcement, .zia-notify, .zia-bubbles, [data-status], .action-spots, .jump-charge):not([data-boot-shown]) { visibility: hidden !important; }
+[data-robot-booting] :is(.robot-aim, .photo-frame, .player-corner > *, .robot-head, .robot-view-controls, .photo-slots, .key-hints, .robot-modes, .lift-panel, .capability-hud, .capability-hud > *, .announcement, .zia-notify, .zia-bubbles, [data-status], .action-spots, .touch-controls, .touch-view-group, .jump-charge):not([data-boot-shown]) { visibility: hidden !important; }
 [data-robot-booting] [data-boot-shown] { visibility: visible; }
 /* Tabs over a wall, floor or ceiling (q. 891): the aimed face, or the whole room. */
 .surface-tabs { display: flex; gap: 4px; }

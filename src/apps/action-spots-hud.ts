@@ -23,6 +23,9 @@ const GLYPHS: Readonly<Record<string, string>> = {
 const KEYS: Readonly<Record<SpotAct, string>> = { use: 'E', grip: 'G', drop: 'G', 'turn-left': 'R', 'turn-right': 'T' };
 /** The buttons keep clear of ZIA's notification above and of the status line below (CSS pixels, at the thing). */
 const MARGIN = { side: 96, top: 146, bottom: 64 } as const;
+/** On a phone the thumbs hold the lower corners: lying down, the buttons stay between them. */
+const PHONE_MARGIN = { lying: { side: 170, top: 104, bottom: 44 }, upright: { side: 44, top: 146, bottom: 24 } } as const;
+type Margin = { readonly side: number; readonly top: number; readonly bottom: number };
 /** Two buttons closer than this are set side by side (CSS pixels). */
 const APART = 68;
 /** From the held thing to each turn button (CSS pixels). */
@@ -35,7 +38,7 @@ export interface ActionSpotsActions {
   fold(): void;
 }
 
-type Place = (point: readonly [number, number, number], margin: typeof MARGIN) => { readonly x: number; readonly y: number; readonly inside: boolean };
+type Place = (point: readonly [number, number, number], margin: Margin) => { readonly x: number; readonly y: number; readonly inside: boolean };
 
 export function mountActionSpots(host: HTMLElement, world: World, place: Place, actions: ActionSpotsActions) {
   const layer = Object.assign(document.createElement('div'), { className: 'action-spots' });
@@ -91,17 +94,18 @@ export function mountActionSpots(host: HTMLElement, world: World, place: Place, 
   }
 
   function move() {
+    const margin: Margin = !host.hasAttribute('data-touch') ? MARGIN : host.clientWidth > host.clientHeight ? PHONE_MARGIN.lying : PHONE_MARGIN.upright;
     const taken: { x: number; y: number }[] = [];
     for (const { element, entity, act } of placed) {
       const at = entity ? world.position(entity) : world.player;
       const top = act === 'dot' || act === 'turn-left' || act === 'turn-right' ? 0 : entity ? entity.size[1] / 2 : 0.45;
-      const spot = place([at[0], at[1] + top, at[2]], MARGIN);
+      const spot = place([at[0], at[1] + top, at[2]], margin);
       let { x } = spot;
       if (act === 'dot') element.hidden = !spot.inside;
       else if (act === 'turn-left' || act === 'turn-right') x += act === 'turn-left' ? -TURN_SIDE : TURN_SIDE;
       else {
         const crowded = () => taken.some(other => Math.abs(other.x - x) < APART && Math.abs(other.y - spot.y) < APART);
-        const step = x > host.clientWidth - MARGIN.side - APART * 2 ? -APART : APART;
+        const step = x > host.clientWidth - margin.side - APART * 2 ? -APART : APART;
         while (crowded() && x > 0 && x < host.clientWidth) x += step;
         taken.push({ x, y: spot.y });
         element.toggleAttribute('data-edge', !spot.inside || x !== spot.x);
