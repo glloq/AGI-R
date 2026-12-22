@@ -1692,7 +1692,7 @@ test('pont entre « Orchestrer » et « Animer » : d’un contrôleur à son an
   await clip.selectOption('chenillard');
   await page.locator('[data-anim-tab="logic"]').click();
   await expect(summary).toHaveAttribute('data-anim-logic-summary', '0');
-  await expect(summary).toContainText('Dans « Orchestrer », la phrase « Quand … alors lancer « Chenillard » » pose le contrôleur et son fil en une fois.');
+  await expect(summary).toContainText('Choisissez ci-dessous l’objet qui lance « Chenillard »');
   await page.locator('[data-anim-to-automate]').click();
   await expect(shell).toHaveAttribute('data-automate', 'edit');
 

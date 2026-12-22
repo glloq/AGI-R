@@ -8,7 +8,7 @@ import { speakerPrefabs } from './speaker-prefabs';
 import { surveillancePrefabs } from './surveillance-prefabs';
 import { dressedPrefabs } from './dressed-prefabs';
 import { electricCabinetPrefab } from './electric-cabinet-prefab';
-import { currentRoomSchema, type Entity, type Room } from './room';
+import { currentRoomSchema, ports, type Entity, type Room } from './room';
 import { degreesOf, describePositions } from './positions';
 
 type Position = Entity['position'];
@@ -294,6 +294,17 @@ export const prefabLibrary: Readonly<Record<string, Prefab>> = {
 };
 
 const translate = (a: Position, b: Position): Position => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+
+/**
+ * LIENS-11 (docs/140): the piece of an assembly the author sets first — what the player acts on, the
+ * one whose signal is still to be linked before the others, else what moves, else its first piece.
+ */
+export function leadOf(pieces: readonly Entity[], links: readonly Link[]): Entity | undefined {
+  const lamps = new Set(pieces.filter(piece => piece.mechanism?.type === 'lamp').map(piece => piece.id));
+  const acted = pieces.filter(piece => piece.mechanism && ports[piece.mechanism.type].interactive && ports[piece.mechanism.type].output);
+  return acted.find(piece => links.every(link => link.from !== piece.id || lamps.has(link.to)))
+    ?? acted[0] ?? pieces.find(piece => piece.mechanism && !lamps.has(piece.id)) ?? pieces[0];
+}
 
 /**
  * Inserts a prefab of the library (or `definition`, a prefab made on the fly such as a generated

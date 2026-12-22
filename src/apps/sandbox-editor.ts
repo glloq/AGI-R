@@ -31,7 +31,7 @@ import { attach, carryChildren, descendants, detach, inferParents } from '../con
 import { describeError } from '../content/validation-messages';
 import { arrowAt, GIZMO_SCALE, hitHorizontal, pickHit, rayAxis, rayBox, RING_RADIUS, ringAt, scaleBoxes, scaleFactor, snap, type Axis } from '../runtime/editor-pick';
 import { defaultOrbit } from '../runtime/orbit-camera';
-import { slideOn, slidesOnSurfaces, surfaceHit } from '../runtime/placement';
+import { placeBeside, slideOn, slidesOnSurfaces, surfaceHit } from '../runtime/placement';
 import type { Face } from '../content/surface-materials';
 import { cameraPreset, mountEditorCameraBar } from './editor-camera-bar';
 import { mountEntityFields, type Choice } from './entity-fields';
@@ -713,7 +713,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     showPalette();
     if (editing()) highlightFace();
     for (const control of form.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input')) {
-      if (!control.closest('[data-object-settings], [data-reading-slot], [data-room-wiring], [data-connections]')) control.disabled = !current;
+      // The sheets of a platform, a belt or a path refuse some directions by themselves (LIENS-11).
+      if (!control.closest('[data-object-settings], [data-reading-slot], [data-room-wiring], [data-connections], .platform-group, [data-platform-path]')) control.disabled = !current;
     }
     showSections(current);
     showAssembly(current);
@@ -1019,7 +1020,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
         host.openTool!('doors');
         message.textContent = `Cliquez sur un mur : la porte posée sera ouverte par « ${current.label} ».`;
       })] : []),
-      make('+ Voyant', `Un voyant posé au centre de la vue, allumé par « ${current.label} »`, 'lamp', place('lamp')),
+      make('+ Voyant', `Un voyant posé à côté, allumé par « ${current.label} »`, 'lamp', () => {
+        const lamp = draft && placeBeside(draft, createPiece(draft, 'lamp'), current, Number(gridStep.value) || 0.01);
+        if (!draft || !lamp) return place('lamp')();
+        const [named] = withFreshLabels(draft, [lamp]);
+        commit({ ...draft, entities: [...draft.entities, named!] }, named!.id);
+      }),
       make('+ Sortie', `Une sortie verrouillée, déverrouillée par « ${current.label} » : elle finit le niveau`, 'exit', place('exit')));
     return row;
   }
@@ -2354,6 +2360,10 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     /** Ids of the multiple selection, the active one first. */
     get selectedIds() { return group().map(item => item.id); },
     /** Selects several entities at once, the first one as the active one: one refresh, however many they are. */
+    /** A control waits for the next object placed, to command it (LIENS-4). */
+    get linking() { return linkNext !== undefined; },
+    /** Chooses an object as a click in the view does: with its whole catalogue assembly (LIENS-11). */
+    choose: (id: string) => choosePicked(id),
     selectGroup(ids: readonly string[]) {
       const [active, ...others] = ids.filter(id => entity(id));
       extra.clear();
