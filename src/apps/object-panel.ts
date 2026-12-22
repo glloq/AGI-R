@@ -19,7 +19,7 @@ import { GREET_REACH, screenGreets, withScreenGreeting } from '../content/screen
 import type { Entity, FloorPlan, Mechanism, Room } from '../content/room';
 import { roomSize } from '../content/room-edit';
 import { artworkIds, artworkNames, type artworkIds as ArtworkIds } from '../content/surface-materials';
-import { inspectorProfile, mechanismNames } from '../content/inspector-profile';
+import { inspectorProfile, landingLift, mechanismNames } from '../content/inspector-profile';
 import { logicMechanisms } from '../content/asset-kit';
 import { mechanismTraits } from '../content/mechanism-traits';
 import { normalizeAnswer } from '../content/answers';
@@ -110,6 +110,7 @@ type Artwork = (typeof ArtworkIds)[number];
 export function mountObjectPanel(container: HTMLElement, editor: Editor, actions: { openPlan?: (focus?: PlanElement) => void; planSlot?: HTMLElement; openLevel?: (tab?: LevelTab) => void; arm?: (tool: 'aim' | 'spawn') => void; reading?: HTMLElement; addStation?: () => void; addPiece?: (piece: string) => void; animate?: (clip?: string) => void; editLight?: { get(): EditLight; set(mode: EditLight): void }; openLights?: () => void; openLogic?: (target: LogicOpen) => void } = {}) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let shown = '';
+  let editingMiniGame = false;
   /** The tab over a wall, floor or ceiling (q. 891), kept from one choice to the next. */
   let surfaceTab: 'face' | 'room' = 'face';
   /** The wall whose other side is shown in « Face visée ». */
@@ -730,7 +731,17 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       return el('section', {}, el('h3', {}, 'Terminal'), note, ghost);
     }
     // The mini-game sheet (docs/86, JEUX-1/2 docs/115) lives in its own module.
-    if (mechanism.grid) return miniGameSheet({ document: () => editor.document, update: (id, change) => update(id, change) }, entity, mechanism, prompt);
+    if (mechanism.grid) return miniGameSheet({
+      document: () => editor.document,
+      update(id, change) {
+        // The sheet redraws itself in place. Remember the resulting entity, otherwise
+        // undo returns to the old cached key and leaves the new game on screen.
+        editingMiniGame = true;
+        try { update(id, change); }
+        finally { editingMiniGame = false; }
+        if (editor.selection?.id === id) shown = currentKey();
+      },
+    }, entity, mechanism, prompt);
     return el('section', {}, el('h3', {}, 'Terminal'), field('Question', prompt),
       el('div', { className: 'answers-field' }, el('span', {}, 'Réponses acceptées'), answers, add),
       field('Indice facultatif', hint), field('Tester une réponse', trial), verdict, ghost);
@@ -1016,6 +1027,11 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const room = editor.document;
     const sources = room?.links.filter(link => link.to === entity.id && link.input === 'in').map(link => room.entities.find(item => item.id === link.from)?.label ?? link.from) ?? [];
     return sources.length ? `${lead} : ${sources.join(' ou ')}${active ? ' est actif' : ''}.` : none;
+  };
+  /** A landing door is opened by its lift, not by a link: said in its place. */
+  const liftOf = (entity: Entity) => {
+    const lift = landingLift(editor.document?.entities ?? [], entity.id);
+    return lift ? `« ${lift.label} » l’ouvre à l’arrêt de la cabine.` : undefined;
   };
   /**
    * The useful line of the wiring in the card itself (docs/34 § 5.4, INS-6): what drives a light,
@@ -1336,7 +1352,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     if (auto) auto.title = 'Décochée : la porte attend un signal, à relier dans « Liens »';
     // What opens it, said on its leaf: the plan rewrites the leaf's motion, so the generic « Porte »
     // sheet (whose changes the next edit of the plan would undo) is not shown for it.
-    const driven = entity.mechanism?.type === 'door' && entity.id === `plan-door-${door.id}` ? [el('p', { className: 'hint' }, drivenBy(entity))] : [];
+    const driven = entity.mechanism?.type === 'door' && entity.id === `plan-door-${door.id}` ? [el('p', { className: 'hint' }, liftOf(entity) ?? drivenBy(entity))] : [];
     // AC-3b (docs/93): the door drawn part-way open in the view, both leaves, the document unchanged.
     const leaves = room.entities.filter(item => item.id === `plan-door-${door.id}` || item.id === `plan-leaf-${door.id}`).map(item => item.id);
     const trial = el('input', { type: 'range', min: '0', max: '1', step: '0.05', value: '0' });
@@ -1390,7 +1406,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     return el('section', {}, el('h3', {}, 'Porte'), field('Mouvement', motion),
       ...(mechanism.swing ? [side('Gonds', 'hinge'), side('S’ouvre vers', 'toward')]
         : travelField('Ouverture', mechanism.travel, entity.size[1], travel => withMechanism<typeof mechanism>(entity, { travel }))),
-      el('p', { className: 'hint' }, drivenBy(entity)));
+      el('p', { className: 'hint' }, liftOf(entity) ?? drivenBy(entity)));
   }
   function exitSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'exit' }>) {
     return el('section', {}, el('h3', {}, 'Sortie'),
@@ -1696,7 +1712,9 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     if (fine.childElementCount > 1) section.append(fine);
     // Nothing to set: one line says what it does (its connections set the rest).
     const hint = mechanismHints[mechanism.type];
-    if (section.childElementCount === 1 && hint) section.append(el('p', { className: 'hint' }, hint));
+    // A light already wired, or a picture projector, says it in its own line.
+    const said = mechanism.type === 'lamp' && (isProjector(entity.model) || editor.document?.links.some(link => link.to === entity.id && link.input === 'in'));
+    if (section.childElementCount === 1 && hint && !said) section.append(el('p', { className: 'hint' }, hint));
     return section.childElementCount > 1 ? section : undefined;
   }
 
@@ -2065,6 +2083,9 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const inHand = !(key.startsWith('light:') && document.activeElement instanceof HTMLButtonElement) && (container.contains(document.activeElement) || Boolean(reading?.contains(document.activeElement)));
     if (!force && inHand && previous.split('|')[0] === key.split('|')[0]) return;
     container.replaceChildren(...(body.childElementCount ? [body] : []));
+    if (entity?.model === 'arcade-cabinet' && previous.split('|')[0] !== key.split('|')[0]) {
+      body.querySelector<HTMLElement>('[data-grid-settings]')?.scrollIntoView({ block: 'start' });
+    }
     if (reading) {
       reading.replaceChildren(...(readingView ? [readingView] : []));
       // Folded unless the entity has a reading view (docs/34 § 5.6).
@@ -2104,6 +2125,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     if (editor.selection?.structure) void render(true);
   });
   const stop = editor.onChange(() => {
+    if (editingMiniGame) return;
     // Another choice (an object) closes the robot's settings.
     if (robotShown && editor.selection) {
       robotShown = false;
@@ -2113,7 +2135,13 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       lightShown = undefined;
       for (const listener of lightListeners) listener(undefined);
     }
-    void render();
+    // Keyboard undo can leave focus in the game sheet. A different title needs
+    // the corresponding controls even while a field of the previous one has focus.
+    const mechanism = editor.selection?.mechanism;
+    const sheet = container.querySelector<HTMLElement>('[data-grid-settings]');
+    const changedGame = !!sheet && mechanism?.type === 'terminal' && (sheet.dataset.gridSettings !== mechanism.grid?.game
+      || sheet.dataset.gridGeneration !== (mechanism.grid?.generation ?? ''));
+    void render(changedGame);
   });
   return {
     render: () => render(true),

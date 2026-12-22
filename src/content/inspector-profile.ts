@@ -2,6 +2,7 @@ import { kitAssets } from './kit-catalog';
 import { ports, type Entity, type Mechanism } from './room';
 import { knownModel } from './model-pieces';
 import { formLabel } from './forms';
+import { isProjector } from './projectors';
 
 /**
  * Why an entity cannot carry a textured material, or undefined when it can. A material turns the
@@ -52,7 +53,8 @@ export function entityKind(entity: Entity): string {
   if (mechanism?.type === 'decal') return `Affichage · ${displayNames[mechanism.content]}`;
   if (mechanism?.type === 'item' && mechanism.disk) return 'Disquette';
   if (mechanism?.type === 'light') return mechanism.kind === 'spot' ? 'Lumière · spot' : 'Lumière';
-  if (mechanism) return mechanismNames[mechanism.type];
+  // A picture projector lit on command carries a lamp: it stays a projector for the author.
+  if (mechanism && !(mechanism.type === 'lamp' && isProjector(entity.model))) return mechanismNames[mechanism.type];
   if (entity.structure) return structureNames[entity.structure];
   if (entity.form) return `Forme paramétrique · ${formLabel(entity.form.shape)}`;
   if (entity.model) return `Décor du kit · ${kitAssets[entity.model].label}`;
@@ -119,12 +121,18 @@ export function foldKind(entity: Entity | undefined): string {
   return entity.surface ? 'block-material' : 'block';
 }
 
+/** The lift that opens this door, on a landing or of its cabin, when the cabin stops. */
+export const landingLift = (entities: readonly Entity[], id: string) =>
+  entities.find(item => item.mechanism?.type === 'elevator' && item.mechanism.landings?.some(list => list.includes(id)));
+
 /**
  * The folds (`data-remember`) closed until the author opens them, on top of the markup's default,
  * because the sheet already answers above (docs/139): the material of one wall, floor or ceiling of
  * a floor plan, whose covering is in the card of its room, and the signal of a display, seldom wired.
  */
-export function foldedAtFirst(entity: Entity | undefined, planned: boolean): readonly string[] {
+export function foldedAtFirst(entity: Entity | undefined, planned: boolean, entities: readonly Entity[] = []): readonly string[] {
+  // INSPECTEUR-11: a landing door has its lift to open it, nothing to wire first.
+  if (entity?.mechanism?.type === 'door' && landingLift(entities, entity.id)) return entity.id.startsWith('plan-lift-') ? ['appearance', 'links'] : ['links'];
   if (planned && (entity?.structure === 'wall' || entity?.structure === 'floor' || entity?.structure === 'ceiling' || entity?.structure === 'lintel')) return ['appearance'];
   // INSPECTEUR-8: what the plan rebuilds itself (a lift's cabin and call plates) and an unseen volume have no look to choose first.
   if (planned && entity?.structure && (entity.mechanism?.type === 'zone' || entity.id.startsWith('plan-lift-'))) return ['appearance'];

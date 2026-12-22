@@ -6,6 +6,7 @@ import type { MiniGameSettings } from '../../runtime/affordance';
 import { inkOn, windowOf } from '../../content/mini-games';
 
 export interface Palette {
+  readonly generation?: MiniGameSettings['generation'];
   /** Behind the game. */
   readonly background: string;
   /** What the player acts on. */
@@ -23,6 +24,8 @@ export interface Palette {
 export interface MiniGameContext {
   /** The screen's entity: the game keeps its state by it while the level runs. */
   readonly id: string;
+  /** Only a player's level owns progress and may write records. */
+  readonly session?: object;
   readonly settings: MiniGameSettings;
   readonly palette: Palette;
   /** Already solved before opening: the game can be played again, winning changes nothing. */
@@ -73,8 +76,8 @@ export function mix(hex: string, other: string, amount: number) {
 }
 
 /** The colours of a game from the window the author chose. */
-export function paletteOf(window: MiniGameSettings['window']): Palette {
+export function paletteOf(window: MiniGameSettings['window'], generation?: MiniGameSettings['generation']): Palette {
   const { background, accent } = windowOf(window);
   const ink = inkOn(background);
-  return { background, accent, ink, dim: mix(background, ink, 0.14), good: '#6fdc8c', bad: '#e5604f' };
+  return { generation, background, accent, ink, dim: mix(background, ink, 0.14), good: '#6fdc8c', bad: '#e5604f' };
 }

@@ -1,3 +1,4 @@
+import { compactModel } from '../content/arcade-variants';
 import { bootPacing, breathe, nextPaint, reportBoot, sliceGap } from '../loading/browser';
 import { prepaintRoom } from '../rendering/surfaces/prepaint';
 import { RobotPhoto, type DiskRecord } from '../rendering/robot-photo';
@@ -274,7 +275,7 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     options.boot?.step('Décor et modèles du niveau');
     // The decor lots the visit uses (ADR 0106), before its first room: entering a room never waits.
     // Should one fail to download, its objects stay boxes of their size; the visit goes on.
-    await loadKitAssets(journey.roomDocuments.flatMap(room => room.entities.map(kitAssetFor))).catch(() => undefined);
+    await loadKitAssets(journey.roomDocuments.flatMap(room => room.entities.filter(item => !compactModel(item)).map(kitAssetFor))).catch(() => undefined);
     // The floor lines' module (docs/54), only for a visit that has some: without it, no line is drawn.
     if (journey.roomDocuments.some(hasFloorLines)) await loadFloorLines().catch(() => undefined);
     // The workshop capsule's drawing (ADR 0148), only for a visit that has one.
