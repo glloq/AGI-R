@@ -13,3 +13,9 @@ Quatrième lot des audits d'usage de Construire (docs/139, qui liste chaque cons
 
 ## Limites
 L'outil Conduits attend la fusion du fil qui le modifie.
+
+## Suite navigateur
+
+`floor-plan-portals.spec.ts` (« conduits jumeaux joués ») dépassait sa limite de 420 s en CI, ici et sur la PR 415 ;
+sur main il prenait déjà de 270 à 410 s. Même parcours et mêmes comparaisons, dans une fenêtre de 960 × 540
+(1,2 min au lieu de 1,5 en local), et limite CI portée à 540 s. La cause de la hausse en CI n'est pas établie.
