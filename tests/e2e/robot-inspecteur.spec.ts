@@ -177,7 +177,14 @@ test('batterie (greg, 2026-12-12) : 90 par défaut, conso repliée et charge au 
   const start = page.locator('[data-robot-battery-field="startPercent"]');
   await start.fill('3');
   await start.dispatchEvent('change');
+  // The other postures (greg, 2026-12-22).
+  const humanoid = page.locator('[data-robot-battery-field="humanoidFactor"]');
+  await expect(humanoid).toHaveValue('180');
+  await humanoid.fill('250');
+  await humanoid.dispatchEvent('change');
   room = await downloadRoom(page);
+  expect(room.battery.humanoidFactor).toBeCloseTo(2.5, 6);
+  expect(room.battery.armsShare).toBeUndefined();
   expect(room.battery.compactFactor).toBeCloseTo(0.25, 6);
   expect(room.battery.startPercent).toBe(3);
 });

@@ -1,6 +1,6 @@
 import { BOOST_LAMP_POWER, DEFAULT_LAMP_POWER, LAMP_HEAT, type LampPower } from './lighting';
 import type { Room } from '../content/room';
-import { COMPACT_BATTERY_FACTOR, DEFAULT_ROBOT_MODE, robotModeIds, type RobotModeId } from '../content/robot-modes';
+import { ARMS_BATTERY_SHARE, CARRY_BATTERY_SHARE, COMPACT_BATTERY_FACTOR, HUMANOID_BATTERY_FACTOR, DEFAULT_ROBOT_MODE, robotModeIds, type RobotModeId } from '../content/robot-modes';
 import { robotDimensions } from './robot';
 
 /** Neck travel relative to the rest pose, in metres (lowering the head lets R-01 pass under). */
@@ -120,8 +120,31 @@ export function clampAimFor(mode: RobotModeId, aim: readonly number[]): Aim {
 }
 
 export type BatteryConfig = NonNullable<Room['battery']>;
-/** The share of a cost R-01 pays in `mode` with this battery. */
-export const batteryFactor = (battery: BatteryConfig, mode: RobotModeId) => (mode === 'compact' ? battery.compactFactor ?? COMPACT_BATTERY_FACTOR : 1);
+/** What R-01 is doing with its body, as the battery counts it. */
+export interface Posture { mode: RobotModeId; arms: boolean; held: boolean }
+/** The share of every cost R-01 pays in this posture (greg, 2026-12-22): its mode, plus the arms out, plus a thing held. */
+export const batteryFactor = (battery: BatteryConfig, { mode, arms, held }: Posture) =>
+  (mode === 'compact' ? battery.compactFactor ?? COMPACT_BATTERY_FACTOR : mode === 'humanoid' ? battery.humanoidFactor ?? HUMANOID_BATTERY_FACTOR : 1) *
+  (1 + (arms ? battery.armsShare ?? ARMS_BATTERY_SHARE : 0) + (held ? battery.carryShare ?? CARRY_BATTERY_SHARE : 0));
+
+/**
+ * Notches of the gauge of what R-01 spends now, in multiples of the tall tank at rest: enough to
+ * tell the postures at rest apart. The last three follow the level's price of a metre: the compact
+ * tank rolling, the tall tank rolling, then the humanoid or the boost.
+ */
+const REST_NOTCHES = [0.05, 0.6, 0.9, 1.2, 1.7, 2.1, 2.5, 3, 3.7] as const;
+/** The same for rolling, in metres paid per second. */
+const ROLL_NOTCHES = [0.4, 1, 1.8] as const;
+export const POWER_LEVELS = REST_NOTCHES.length + ROLL_NOTCHES.length;
+/** The notch (0 to `POWER_LEVELS`) of a consumption in battery units per second. */
+export function powerLevel(battery: BatteryConfig, perSecond: number) {
+  // A level where resting is free keeps a scale: its lamp, else its metre.
+  const unit = battery.idlePerSecond || battery.lampPerSecond * 2 || battery.perMetre / 5 || 1;
+  return REST_NOTCHES.filter(notch => perSecond >= unit * notch).length +
+    ROLL_NOTCHES.filter((notch, index) => perSecond >= Math.max(unit * (5 + index), battery.perMetre * notch)).length;
+}
+/** How long the consumption shown takes to follow the real one, seconds: an action shows as a short peak. */
+const POWER_SMOOTHING = 0.3;
 
 export interface BodyState {
   head: number;
@@ -156,6 +179,9 @@ export class RobotBody {
   aim: Aim = [...REST_AIM];
   mode: RobotModeId = DEFAULT_ROBOT_MODE;
   charge: number | null;
+  /** Battery units spent per second, smoothed: what the screen shows. Never read by the rules, nor saved. */
+  power = 0;
+  private spent = 0;
 
   /** `scale`: R-01's size in the level (robot.ts); `head` stays in metres of the normal size. */
   constructor(readonly battery: BatteryConfig | undefined, private readonly scale = 1) {
@@ -176,12 +202,22 @@ export class RobotBody {
     return this.battery && this.charge !== null ? Math.max(0, this.charge / this.battery.capacity) : 1;
   }
 
-  /** Spends energy; returns false when the battery is already empty. */
-  spend(amount: number) {
+  /** Spends energy, at the share of the posture; returns false when the battery is already empty. */
+  spend(amount: number, posture: Posture) {
     if (this.charge === null || amount <= 0) return !this.empty;
     if (this.empty) return false;
-    this.charge = Math.max(0, this.charge - amount * batteryFactor(this.battery!, this.mode));
+    const cost = amount * batteryFactor(this.battery!, posture);
+    this.charge = Math.max(0, this.charge - cost);
+    this.spent += cost;
     return true;
+  }
+
+  /** Once per tick: `power` follows what was spent since the last one. */
+  powerStep(seconds: number) {
+    if (seconds <= 0) return;
+    this.power += (this.spent / seconds - this.power) * Math.min(1, seconds / POWER_SMOOTHING);
+    if (this.power < 1e-6) this.power = 0;
+    this.spent = 0;
   }
 
   /** Whether the boost is lighting now. */
