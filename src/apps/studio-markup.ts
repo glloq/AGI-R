@@ -7,12 +7,12 @@ export const sceneTreeMarkup = `
   <div class="scene-tree" data-scene-tree hidden>
     <p class="hint" data-tree-hint>Passez en « Éditer » pour voir l’arborescence de la salle.</p>
     <div class="scene-tree-actions" data-tree-actions hidden>
-      <button type="button" data-tree-infer title="Relie chaque objet libre à ce qui le porte : sol, table, mur, plafond">Lier par contact</button>
-      <button type="button" data-tree-expand>Tout déplier</button>
-      <button type="button" data-tree-collapse>Tout replier</button>
+      <label class="scene-tree-filter" data-tree-filter-label hidden><input type="search" data-tree-filter placeholder="Rechercher…" aria-label="Rechercher dans le niveau" title="Un nom ou un identifiant"></label>
+      <button type="button" data-tree-expand aria-label="Tout déplier" title="Tout déplier">▾</button>
+      <button type="button" data-tree-collapse aria-label="Tout replier" title="Tout replier">▸</button>
+      <button type="button" data-tree-infer aria-label="Lier par contact" title="Lier par contact : relie chaque objet libre à ce qui le porte (sol, table, mur, plafond)"></button>
     </div>
-    <label class="scene-tree-filter" data-tree-filter-label hidden>Rechercher dans le niveau <input type="search" data-tree-filter placeholder="nom ou identifiant"></label>
-    <p class="hint" data-tree-help hidden>Clic : choisir · Maj+clic : ajouter · <kbd>K</kbd> lie la sélection à l’objet actif (le dernier choisi), <kbd>Maj</kbd>+<kbd>K</kbd> la délie.</p>
+    <p class="hint" data-tree-help hidden title="K lie la sélection à l’objet actif (le dernier choisi) : elle le suit. Maj + K la délie. Clic droit : renommer.">Maj+clic : ajouter · <kbd>K</kbd> : lier</p>
     <ul role="tree" aria-label="Arborescence de la salle" data-tree-root></ul>
   </div>`;
 
@@ -163,7 +163,7 @@ export const sandboxEditorMarkup = `
         <div class="object-settings" data-object-settings></div>
         ${displayBehaviourMarkup}
         </details>
-        <details class="edit-group" open data-links data-remember="links" hidden><summary>Liens</summary>
+        <details class="edit-group" open data-links data-remember="links" hidden><summary>Liens <span class="summary-detail" data-links-summary></span></summary>
         <div class="sandbox-links" data-signal-fields>
           <div data-connections></div>
           <div class="object-reactions" data-object-reactions hidden></div>

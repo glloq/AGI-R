@@ -25,6 +25,7 @@ import { mechanismTraits } from '../content/mechanism-traits';
 import { normalizeAnswer } from '../content/answers';
 import { defaultPositions, positionAt, positionsOfDetents, positionsText, type Positions } from '../content/positions';
 import { comparisonText, type Comparison } from '../content/signal-compare';
+import { lineOfPiece } from '../content/conveyor-line';
 import { addDetent, facingChoices, makeTravel, mechanismFields, mechanismHints, moveDetent, removeDetent, readTravel, resizePattern, shownNumber, storedNumber, travelDirections, type Field } from '../content/mechanism-fields';
 import type { mountSandboxEditor } from './sandbox-editor';
 import { capabilityIds, capabilityLabels, type CapabilityId } from '../content/level-settings';
@@ -38,6 +39,8 @@ import { robotSettings } from './robot-settings';
 
 /** « À vérifier » of the room overview: this many issues, then « Tout voir ». */
 const ROOM_CHECKS = 4;
+/** Below this many objects of its own, a level still shows « Pour commencer ». */
+const STARTING_OBJECTS = 6;
 /** « Mécanismes de la salle » starts open up to this many. */
 const ROOM_MECHANISMS_OPEN = 24;
 import { cameraDiagrams } from './camera-panel';
@@ -209,7 +212,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   }
 
   function lightSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'light' }>) {
-    const section = el('section', {}, el('h3', {}, 'Éclairage'), el('p', { className: 'hint' }, 'Aperçu immédiat dans la vue. Un spot à ombre est fonctionnel (un par salle, actif dans tous les profils) ; une lampe ponctuelle à ombre dépend du budget du profil. Toutes les lampes : Outils › Architecture › Lampes.'));
+    const section = el('section', {}, el('h3', { title: 'Aperçu immédiat dans la vue. Un spot à ombre est fonctionnel (un par salle, actif dans tous les profils) ; une lampe ponctuelle à ombre dépend du budget du profil. Toutes les lampes : Outils › Architecture › Lampes.' }, 'Éclairage'));
     const looks = lampLookPicker(entity, mechanism);
     if (looks) section.append(looks);
     const slider = (label: string, min: number, max: number, step: number, value: number, unit: (v: number) => string, change: (v: number) => Entity) => {
@@ -884,7 +887,9 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       open.onclick = () => actions.openLevel!();
       section.append(open);
     }
-    section.append(checksPart(room), mechanismsPart(room),
+    section.append(checksPart(room), mechanismsPart(room));
+    // The first steps are for a level just started: once it is furnished, they only take the place.
+    if (room.entities.filter(entity => !entity.structure && !entity.id.startsWith('plan-')).length < STARTING_OBJECTS) section.append(
       el('h4', {}, 'Pour commencer'),
       el('ul', { className: 'room-start hint' },
         el('li', {}, 'Ajouter : un outil ou un objet du catalogue (à gauche), glissé dans la vue.'),
@@ -980,7 +985,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   const withMechanism = <T extends Mechanism>(entity: Entity, patch: Partial<T>) =>
     update(entity.id, item => ({ ...item, mechanism: { ...(item.mechanism as T), ...patch } }) as Entity);
   /** What drives an entity's input, in words (links of the room). */
-  const drivenBy = (entity: Entity, lead = 'S’ouvre quand', none = 'Rien ne l’ouvre encore : reliez un interrupteur, une plaque ou un terminal dans « Connexions » ci-dessous.', active = true) => {
+  const drivenBy = (entity: Entity, lead = 'S’ouvre quand', none = 'Rien ne l’ouvre encore : reliez un interrupteur, une plaque ou un terminal dans « Liens » ci-dessous.', active = true) => {
     const room = editor.document;
     const sources = room?.links.filter(link => link.to === entity.id && link.input === 'in').map(link => room.entities.find(item => item.id === link.from)?.label ?? link.from) ?? [];
     return sources.length ? `${lead} : ${sources.join(' ou ')}${active ? ' est actif' : ''}.` : none;
@@ -991,8 +996,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
    * exits say it in their own section.
    */
   function drivenLine(entity: Entity, mechanism: Mechanism) {
-    const steps = 'Rien ne la commande encore : reliez un levier ou une manivelle dans « Connexions » ci-dessous.';
-    const wire = 'Rien ne le commande encore : reliez une commande dans « Connexions » ci-dessous.';
+    const steps = 'Rien ne la commande encore : reliez un levier ou une manivelle dans « Liens » ci-dessous.';
+    const wire = 'Rien ne le commande encore : reliez une commande dans « Liens » ci-dessous.';
     const source = editor.document?.links.find(link => link.to === entity.id && link.input === 'in');
     const sourceEntity = source ? editor.document?.entities.find(item => item.id === source.from) : undefined;
     const line = mechanism.type === 'light' ? drivenBy(entity, 'S’allume quand', 'Aucune commande : elle suit « Allumée au départ ».')
@@ -1002,7 +1007,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
             : mechanism.type === 'optical-filter' && mechanism.controlled ? drivenBy(entity, 'Se met en place quand', wire)
               : mechanism.type === 'compare' ? (sourceEntity
                 ? `Actif quand « ${sourceEntity.label} » ${comparisonText(mechanism as Comparison, ['lever', 'crank', 'selector', 'step-button'].includes(sourceEntity.mechanism?.type ?? ''))}.`
-                : 'Rien à comparer encore : reliez un levier, une manivelle ou une somme dans « Connexions » ci-dessous.')
+                : 'Rien à comparer encore : reliez un levier, une manivelle ou une somme dans « Liens » ci-dessous.')
                 : mechanism.type === 'slider' ? drivenBy(entity, 'Coulisse selon le cran de', steps, false)
                   : mechanism.type === 'aperture' ? drivenBy(entity, 'S’ouvre selon le cran de', steps, false)
                     : ['mirror', 'lens', 'splitter', 'prism', 'gear'].includes(mechanism.type) ? drivenBy(entity, 'Tourne selon le cran de', steps, false) : undefined;
@@ -1288,8 +1293,12 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     }, 'Encadrement changé');
     // AC-5: a low passage shut by a robot flap or a grille opens like a door.
     const leaf = door.kind === 'door' || door.kind === 'sliding' || robotLeaf(plan, door);
-    const auto = leaf && !nowhere ? checkbox('S’ouvre à l’approche (décochée : attend un signal à câbler)', door.auto ?? false, value => withDoor(item => ({ ...item, auto: value }), value ? 'La porte s’ouvre à l’approche' : 'La porte attend un signal')) : undefined;
+    const auto = leaf && !nowhere ? checkbox('S’ouvre à l’approche', door.auto ?? false, value => withDoor(item => ({ ...item, auto: value }), value ? 'La porte s’ouvre à l’approche' : 'La porte attend un signal')) : undefined;
     auto?.querySelector('input')?.setAttribute('data-inspector-door-auto', '');
+    if (auto) auto.title = 'Décochée : la porte attend un signal, à relier dans « Liens »';
+    // What opens it, said on its leaf: the plan rewrites the leaf's motion, so the generic « Porte »
+    // sheet (whose changes the next edit of the plan would undo) is not shown for it.
+    const driven = entity.mechanism?.type === 'door' && entity.id === `plan-door-${door.id}` ? [el('p', { className: 'hint' }, drivenBy(entity))] : [];
     // AC-3b (docs/93): the door drawn part-way open in the view, both leaves, the document unchanged.
     const leaves = room.entities.filter(item => item.id === `plan-door-${door.id}` || item.id === `plan-leaf-${door.id}`).map(item => item.id);
     const trial = el('input', { type: 'range', min: '0', max: '1', step: '0.05', value: '0' });
@@ -1308,12 +1317,10 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       }
       commit(plan => withoutOpening(plan, door.id), 'Ouverture supprimée');
     };
-    const section = el('section', {}, el('h3', {}, 'Portes et ouvertures'), el('p', { className: 'hint' }, `${OPENING_DEFAULTS[door.kind].label} « ${door.id} » : tous ses réglages ici.`),
-      el('p', { className: 'hint' }, nowhere
-        ? 'Aucune pièce derrière : la porte reste fermée (porte, porte murée, chatière, grille). Ajoutez une pièce derrière dans « Plan » pour l’ouvrir.'
-        : 'Une pièce derrière : passage, arche, passage bas ou porte qui s’ouvre, dans l’aspect choisi.'),
-      el('h4', {}, 'Type et modèle'), picker.element, size('width', 'Largeur (m)'), size('height', 'Hauteur (m)'), field('Encadrement', frame),
-      ...(auto ? [auto] : []), ...(tryRow ? [tryRow] : []), remove);
+    const section = el('section', {}, el('h3', { title: `${OPENING_DEFAULTS[door.kind].label} « ${door.id} » du plan` }, 'Portes et ouvertures'),
+      ...(nowhere ? [el('p', { className: 'hint' }, 'Aucune pièce derrière : la porte reste fermée. Ajoutez-en une dans « Pièces » pour l’ouvrir.')] : []),
+      picker.element, el('div', { className: 'inspector-pair' }, size('width', 'Largeur (m)'), size('height', 'Hauteur (m)')), field('Encadrement', frame),
+      ...(auto ? [auto] : []), ...driven, ...(tryRow ? [tryRow] : []), remove);
     section.dataset.inspectorDoor = door.id;
     return section;
   }
@@ -1350,7 +1357,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   function exitSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'exit' }>) {
     return el('section', {}, el('h3', {}, 'Sortie'),
       checkbox('Verrouillée au départ (un signal la déverrouille)', mechanism.locked, locked => withMechanism<typeof mechanism>(entity, { locked })),
-      ...(mechanism.locked ? [el('p', { className: 'hint' }, drivenBy(entity, 'Se déverrouille quand', 'Rien ne la déverrouille encore : reliez une commande dans « Connexions » ci-dessous.'))] : []),
+      ...(mechanism.locked ? [el('p', { className: 'hint' }, drivenBy(entity, 'Se déverrouille quand', 'Rien ne la déverrouille encore : reliez une commande dans « Liens » ci-dessous.'))] : []),
       el('p', { className: 'hint' }, 'Le robot quitte la salle en la franchissant ; dans une campagne, elle mène à la salle suivante.'));
   }
   /** An ambience point (lot AMBIANCES-1): its continuous sound, volume and reach, as in the atelier Sons. */
@@ -1376,7 +1383,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   function switchSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'switch' }>) {
     return el('section', {}, el('h3', {}, 'Interrupteur'),
       checkbox('Allumé au départ', mechanism.initial, initial => withMechanism<typeof mechanism>(entity, { initial })),
-      el('p', { className: 'hint' }, 'E le bascule. Sa sortie commande ce qui lui est relié (Connexions).'));
+      el('p', { className: 'hint' }, 'E le bascule. Sa sortie commande ce qui lui est relié (« Liens »).'));
   }
   function timedSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'timed-button' }>) {
     return el('section', {}, el('h3', {}, 'Bouton temporisé'),
@@ -1637,7 +1644,11 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   function genericSection(entity: Entity, mechanism: Mechanism): HTMLElement | undefined {
     const section = el('section', {}, el('h3', {}, mechanismNames[mechanism.type]));
     const fine = el('details', { className: 'settings-advanced' }, el('summary', {}, 'Réglages fins'));
+    // Way and speed of a drawn line belong to the line (« Convoyeur tracé »): set on one piece, they
+    // would be lost at the next change of the line.
+    const line = mechanism.type === 'conveyor' && editor.document && lineOfPiece(editor.document, entity);
     for (const [key, spec] of Object.entries(mechanismFields[mechanism.type]) as [string, Field][]) {
+      if (line && (key === 'axis' || key === 'speed')) continue;
       if (spec.kind === 'custom' || spec.kind === 'elsewhere' || (spec.when && !spec.when(mechanism))) continue;
       const control = mechanismField(entity, mechanism, key, spec);
       if (!control) continue;
@@ -1975,7 +1986,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       else if (mechanism?.type === 'terminal') section = terminalSection(entity, mechanism);
       else if (mechanism?.type === 'item' && mechanism.disk) section = await diskSection(entity, mechanism);
       else if (mechanism?.type === 'item') section = itemSection(entity, mechanism);
-      else if (mechanism?.type === 'door') section = doorSection(entity, mechanism);
+      else if (mechanism?.type === 'door') section = planDoor ? undefined : doorSection(entity, mechanism);
       else if (mechanism?.type === 'exit') section = exitSection(entity, mechanism);
       else if (mechanism?.type === 'switch') section = switchSection(entity, mechanism);
       else if (mechanism?.type === 'timed-button') section = timedSection(entity, mechanism);

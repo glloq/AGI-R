@@ -84,3 +84,31 @@ test('Orchestrer : à droite, seulement ce que fait l’objet et ses liens', asy
   await page.locator('[data-atelier-build]').click();
   await expect(right.locator('[data-mesh-config]')).toBeVisible();
 });
+
+// INSPECTEUR-4 (docs/139) : ce qui se répète ou ne sert pas est replié ou retiré.
+test('Construire allégé : volets repliés, titres et aides sans répétition, barre de la vue entière à 1366 px', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./?page=studio&scene=complexe&edit=1&atelier=construire');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-selection', '');
+  const right = page.locator('[data-panel="right"]');
+  // A furnished level: no first steps. Every button of the view's bar is in sight.
+  await expect(right.locator('.room-start')).toHaveCount(0);
+  const bar = page.locator('.editor-topbar:not(.mesh-topbar)');
+  expect(await bar.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+  // A wall: its room's covering in its card, the material of this wall alone folded, no second hint.
+  await selectEntity(page, 'plan-wall-1');
+  await expect(right.locator('[data-surface-presets="walls"]').first()).toBeVisible();
+  await expect(right.locator('[data-appearance]')).not.toHaveAttribute('open', '');
+  await expect(right.locator('[data-structure-hint]')).toBeHidden();
+  // A display: its signal folded; a switch: open, with how many links it has, its kind said once.
+  await selectEntity(page, 'code-sol');
+  await expect(right.locator('[data-links]')).not.toHaveAttribute('open', '');
+  await selectEntity(page, 'bouton-rouge');
+  await expect(right.locator('[data-links]')).toHaveAttribute('open', '');
+  await expect(right.locator('[data-links-summary]')).toHaveText(/^· \d+$/);
+  await expect(right.locator('[data-object-settings] h3').first()).toBeHidden();
+  // A box to tick is on the line of its words.
+  const box = right.locator('[data-object-settings] label:has(> input[type="checkbox"])').first();
+  expect(await box.evaluate(element => getComputedStyle(element).display)).toBe('flex');
+});
