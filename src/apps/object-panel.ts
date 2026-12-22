@@ -47,10 +47,10 @@ const ROOM_MECHANISMS_OPEN = 24;
 import { cameraDiagrams } from './camera-panel';
 import { PUSH_SPEED, PUSH_STEP, PUSH_STEP_RANGE, PushBlocks } from '../runtime/push-blocks';
 import { FRAME_STYLES } from '../content/opening-frame';
-import { applyFloorPlan, applyRoomTheme, editLamp, isPlanLamp, LAMP_LOOK_SPECS, leadsNowhere, OPENING_DEFAULTS, planLamps, restyleDoor, robotLeaf, type DoorFrame, roomHeight, roomRaise, ROOM_RAISES, withRoomHeight, withRoomRaise, type LampLook } from '../content/floor-plan';
+import { rebuiltByPlan, applyRoomTheme, editLamp, isPlanLamp, LAMP_LOOK_SPECS, leadsNowhere, OPENING_DEFAULTS, planLamps, restyleDoor, robotLeaf, type DoorFrame, roomHeight, roomRaise, ROOM_RAISES, withRoomHeight, withRoomRaise, type LampLook } from '../content/floor-plan';
 import { DOOR_LOOK_SPECS, doorMotionsFor, PILLAR_LOOKS, ROOM_THEMES, type DoorLook, type PillarShape, type RoomTheme } from '../content/floor-plan-data';
 import { clampDuctHeight, DUCT_ELEVATIONS, DUCT_FIT_TEXT, DUCT_HEIGHTS, DUCT_LOOKS, ductClimbs, ductElevation, ductFit, ductLevels, ductHeight, ductLook, type DuctLook } from '../content/floor-plan-ducts';
-import { leafless, OPENING_COMMANDED, OPENING_NEEDS_LEAF, openingCommanded, openingPart, planDoorOf, withoutOpening } from '../content/plan-openings';
+import { leafless, OPENING_NEEDS_LEAF, openingCommanded, openingPart, planDoorOf, withoutOpening } from '../content/plan-openings';
 import { planElementLabel, planElementOf, type PlanElement } from '../content/floor-plan-element';
 import { restyleDuct, setDuctLayout } from '../content/floor-plan-ops';
 import { lampPicker } from './plan/lamp-picker';
@@ -186,7 +186,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
             if (!look) delete next.look;
             return next;
           });
-          if (editor.commitPlan(applyFloorPlan(current, edited.plan), edited.entity)) editor.report('Lampe du plan changée (Ctrl+Z pour revenir).');
+          if (editor.commitPlan(rebuiltByPlan(current, edited.plan), edited.entity)) editor.report('Lampe du plan changée (Ctrl+Z pour revenir).');
         } catch (error) {
           editor.report(error instanceof Error ? error.message : String(error));
         }
@@ -1098,7 +1098,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       if (!current?.floorPlan) return;
       try {
         const next = make(current.floorPlan);
-        if (next && editor.commitPlan(applyFloorPlan(current, next as never), entity.id)) editor.report(`${done} (Ctrl+Z pour revenir).`);
+        if (next && editor.commitPlan(rebuiltByPlan(current, next as never), entity.id)) editor.report(`${done} (Ctrl+Z pour revenir).`);
         else void render(true);
       } catch (error) {
         editor.report(error instanceof Error ? error.message : String(error));
@@ -1309,7 +1309,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       const current = editor.document;
       if (!current?.floorPlan) return false;
       try {
-        if (!editor.commitPlan(applyFloorPlan(current, change(current.floorPlan)))) return false;
+        if (!editor.commitPlan(rebuiltByPlan(current, change(current.floorPlan)))) return false;
         // INSPECTEUR-8: an arch leaves nothing to choose in the view; say where it is found again.
         const bare = editor.document && !openingPart(editor.document.entities, door.id) && editor.document.floorPlan?.doors.some(item => item.id === door.id);
         editor.report(bare ? `${said} : à retrouver dans l’arborescence, « Ouvertures sans cadre » (Ctrl+Z pour revenir).` : `${said} (Ctrl+Z pour revenir).`);
@@ -1363,12 +1363,6 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const remove = el('button', { type: 'button', className: 'danger' }, '🗑 Supprimer l’ouverture');
     remove.dataset.inspectorDoorRemove = '';
     remove.onclick = () => {
-      // A door that a reaction or a wire commands stays: the author removes that first (Orchestrer).
-      const current = editor.document;
-      if (current && openingCommanded(current, door.id)) {
-        editor.report(OPENING_COMMANDED);
-        return;
-      }
       commit(plan => withoutOpening(plan, door.id), 'Ouverture supprimée');
     };
     const section = el('section', {}, el('h3', { title: `${OPENING_DEFAULTS[door.kind].label} « ${door.id} » du plan` }, 'Portes et ouvertures'),

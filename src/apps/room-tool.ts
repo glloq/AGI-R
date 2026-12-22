@@ -16,12 +16,12 @@
 import type { Entity, FloorPlan, Room } from '../content/room';
 import type { PillarShape } from '../content/floor-plan-data';
 import { floorPlanSchema } from '../content/room';
-import { applyFloorPlan, checkFloorPlan, moveRoom, movePillar, moveWall, partitionRoom, roomAt, ROOM_HEIGHTS, ROOM_RAISES, roomHeight, roomRaise, leadsNowhere, restyleDoor, roomRects, wallAt, withRoomHeight, withRoomRaise, type WallRun } from '../content/floor-plan';
+import { rebuiltByPlan, checkFloorPlan, moveRoom, movePillar, moveWall, partitionRoom, roomAt, ROOM_HEIGHTS, ROOM_RAISES, roomHeight, roomRaise, leadsNowhere, restyleDoor, roomRects, wallAt, withRoomHeight, withRoomRaise, type WallRun } from '../content/floor-plan';
 import { addStoreyOnTop, MAX_STOREYS, nearCorner, planOutline, rectBetween, wallPreview, removeTopStorey, removeWall, resizeRoom, roomBeside, roomsOfWall, snapToWalls, wallRooms, type RoomLink } from '../content/rooms-in-view';
 import { storeyOfEntity } from '../content/storey-view';
 import { editStairs, movePartition, moveStairs, partitionOfEntity, removePartition, removeStairs, setStairsType, stairsOfEntity, turnStairs, type PlanStairs } from '../content/stairs-in-view';
 import { interpretPartition, interpretPolygon, interpretStroke, nextId } from '../content/floor-plan-ops';
-import { OPENING_COMMANDED, openingCommanded, openingPart, openingThrough, planDoorOf, withoutOpening } from '../content/plan-openings';
+import { OPENING_NEEDS_LEAF, openingCommanded, openingPart, openingThrough, planDoorOf, withoutOpening } from '../content/plan-openings';
 import { nextCorner } from '../content/plan-rects';
 import { stairsShape, storeyCount, storeyElevation, storeyHeight, storeyLabel, storeyPlan, withStorey } from '../content/floor-plan-storeys';
 import { hatchProblems } from '../content/floor-plan-hatches';
@@ -341,7 +341,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       const room = host.room();
       if (!id || !room) return;
       const leaf = kind === 'door' || kind === 'sliding';
-      if (!leaf && openingCommanded(room, id)) say(OPENING_COMMANDED);
+      if (!leaf && openingCommanded(room, id)) say(OPENING_NEEDS_LEAF);
       else if (edit(sp => checked(sp, floorPlanSchema.parse(restyleDoor(sp, id, { kind, motion: kind === 'door' ? 'swing' : kind === 'sliding' ? 'slide' : undefined }))))) say('Type de l’ouverture changé (Ctrl+Z pour revenir).', 'info');
       refresh();
     },
@@ -425,7 +425,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       return false;
     }
     try {
-      if (!host.commitPlan(applyFloorPlan(room, withStorey(whole, storey, made.plan)))) return false;
+      if (!host.commitPlan(rebuiltByPlan(room, withStorey(whole, storey, made.plan)))) return false;
     } catch (error) {
       say(error instanceof Error ? error.message : String(error));
       return false;
@@ -444,7 +444,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       return false;
     }
     try {
-      return host.commitPlan(applyFloorPlan(room, made.plan));
+      return host.commitPlan(rebuiltByPlan(room, made.plan));
     } catch (error) {
       say(error instanceof Error ? error.message : String(error));
       return false;
@@ -1176,10 +1176,8 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
   }
   function dropDoor() {
     const id = chosenDoor;
-    const room = host.room();
-    if (!id || !room) return;
-    if (openingCommanded(room, id)) say(OPENING_COMMANDED);
-    else if (edit(sp => ({ plan: withoutOpening(sp, id) }))) {
+    if (!id) return;
+    if (edit(sp => ({ plan: withoutOpening(sp, id) }))) {
       chosenDoor = undefined;
       say('Ouverture supprimée : le mur est plein (Ctrl+Z pour revenir).', 'info');
     }

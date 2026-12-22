@@ -53,7 +53,9 @@ export const objectSignal = (entity: Pick<Entity, 'mechanism'> | undefined) => (
 export const isInteractive = (entity: Pick<Entity, 'mechanism'> | undefined) => (entity?.mechanism ? ports[entity.mechanism.type].interactive === true : false);
 /** A sensor detects (plate, zone, camera…); a command is operated by the player. */
 export const detects = (entity: Pick<Entity, 'mechanism'> | undefined) =>
-  objectSignal(entity) === 'boolean' && !isInteractive(entity) && !(entity?.mechanism && ports[entity.mechanism.type].inputs);
+  objectSignal(entity) === 'boolean' && !isInteractive(entity)
+  // A camera has an input too: its power, not what it says (LIENS-17, docs/140).
+  && (entity?.mechanism?.type === 'security-camera' || !(entity?.mechanism && ports[entity.mechanism.type].inputs));
 
 /** The inputs of an object that a reaction can command: those no wire holds (« une entrée a un seul maître »). */
 export function commandableInputs(room: ReactionRoom, entity: Pick<Entity, 'id' | 'mechanism'>): [string, 'boolean' | 'number'][] {
