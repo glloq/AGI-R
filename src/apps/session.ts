@@ -1316,15 +1316,18 @@ export function startSession(
   let bootOpenedAt: number | undefined;
   /**
    * Under R-01's boot (greg, 2026-12-20 and 22): the start capsule starts opening early enough to end
-   * its move when the player sees the game's picture: as the green line splits for a capsule open only
-   * at the front (seen through R-01's eyes), as the boot ends for one that opens whole (seen from
+   * its move in the game's picture: half-way up as the green line splits for a capsule open only at the
+   * front (R-01's eyes see it rise out of their view, greg 2026-12-22), as the boot ends for one that opens whole (seen from
    * outside). A door slower than that is already on its way, in the black. Its lamp then lights up.
    */
   function openCapsuleUnderBoot(now: number) {
     const start = world.capsules.start;
     if (start?.mechanism?.type !== 'capsule') return;
-    const ends = start.mechanism.opening === 'facade' ? eyesBoot?.revealsAt : eyesBoot?.endsAt;
-    if (ends === undefined) return;
+    let ends = eyesBoot?.endsAt;
+    const reveals = eyesBoot?.revealsAt;
+    if (ends === undefined || reveals === undefined) return;
+    // Never past the boot's end: the way is open once R-01 is free.
+    if (start.mechanism.opening === 'facade') ends = Math.min(ends, reveals + start.mechanism.openSeconds * 500);
     const late = start.mechanism.openSeconds - (ends - now) / 1000;
     const begin = !capsuleAutoOpened && world.capsules.starting === 'closed' && late >= 0;
     if (begin) {

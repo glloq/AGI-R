@@ -100,7 +100,7 @@ test('ROBOT-2 : capsule ouverte en grand, R-01 se déplie dedans, sons de démar
   await expect(canvas).toHaveAttribute('data-view-mode', 'orbit');
 });
 
-test('Complexe : la porte finit de s’ouvrir quand le trait vert laisse voir le jeu, puis la capsule s’allume', async ({ page }) => {
+test('Complexe : on voit la porte finir de se lever quand le trait vert laisse voir le jeu, puis la capsule s’allume', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-12-05T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-12-05T12:00:01Z'));
   await page.goto('./?page=jouer&scene=complexe');
@@ -112,16 +112,22 @@ test('Complexe : la porte finit de s’ouvrir quand le trait vert laisse voir le
     await run(50);
     return page.locator('.eyes-boot').getAttribute('data-phase', { timeout: 500 }).catch(() => null);
   }, { timeout: 60_000, intervals: [20] }).toBe('open');
-  // The green line splits: the door is on its last degrees, the capsule dark.
+  // The green line splits: the door is on its way, the capsule dark.
   let [door, lamp] = await state();
-  expect(door).toBeGreaterThan(0.6);
+  expect(door).toBeGreaterThan(0.15);
   expect(lamp).toBe(0);
-  await run(400);
+  // The picture is there: the door, half-way, still rises before R-01's eyes.
+  await run(300);
   [door, lamp] = await state();
+  expect(door).toBeGreaterThan(0.35);
+  expect(door).toBeLessThan(0.75);
+  expect(lamp).toBe(0);
+  await run(900);
+  [door] = await state();
   expect(door).toBe(1);
-  // The pulse and the rise end by the time R-01 is free.
-  await run(1900);
+  // R-01 is free while the light still rises.
+  await run(1200);
   await expect(canvas).toHaveAttribute('data-robot-boot', 'done');
   [, lamp] = await state();
-  expect(lamp).toBeGreaterThan(0.8);
+  expect(lamp).toBeGreaterThan(0.05);
 });

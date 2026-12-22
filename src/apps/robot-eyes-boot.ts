@@ -19,7 +19,7 @@ export interface EyesBoot {
   readonly endsAt: number | undefined;
   /**
    * When the game's picture is there, the green line of the boot split: a capsule open only at the
-   * front, seen through R-01's eyes, finishes opening then (greg, 2026-12-22). Undefined before.
+   * front, seen through R-01's eyes, is half-way up then (greg, 2026-12-22). Undefined before.
    */
   readonly revealsAt: number | undefined;
   /** Plays the sequence (the room is ready to play). Called once. */

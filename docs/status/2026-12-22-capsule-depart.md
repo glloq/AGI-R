@@ -6,9 +6,10 @@ porte ouverte, et l'affichage du jeu (après le trait vert) doit coïncider avec
 l'avant de la boîte, en départ replié (façade seule).
 
 - Avant : l'image arrivait à 1,85 s sur la porte fermée et déjà éclairée ; elle s'ouvrait jusqu'à 3,8 s.
-- Maintenant : lampe sur le mur du fond de la boîte, batterie seule sur la porte ; la porte finit à
-  1,85 s, quand le trait vert a fini de s'écarter ; la lampe, la jauge et la lumière de la capsule
-  s'allument ensuite (pulsation 0,6 s, montée 1,4 s), jusqu'à ce que R-01 soit libre.
+- Maintenant : lampe sur le mur du fond de la boîte, batterie seule sur la porte ; la porte est à
+  mi-course quand le trait vert a fini de s'écarter (1,85 s) et finit de se lever sous les yeux du
+  joueur (2,65 s ; réponse de greg : « il faut voir la porte se lever sur la fin du mouvement ») ; la lampe, la jauge et la lumière de la capsule
+  s'allument ensuite (pulsation 0,6 s, montée 1,4 s) ; R-01 est libre à 3,8 s, pendant la montée.
 - La recharge ne tourne pas pendant le démarrage : la batterie annoncée à l'écran reste la bonne.
 - La capsule « ouverture totale » (vue du dehors) garde son rythme et sa lueur ; ses lampe et jauge
   prennent les mêmes places.
