@@ -68,3 +68,16 @@ test('Orchestrer vide : une énigme toute prête en un clic, ce qui manque est d
   await expect(first).toHaveCount(0);
   await expect(page.locator('[data-rx-sentence]')).toContainText('Quand le niveau commence');
 });
+
+test('« Créer et relier » : d’un interrupteur au voyant qu’il allume, en une étape d’annulation', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openTestRoom(page, fixtureRoom('salles/reactions'), { edit: true });
+  await selectEntity(page, 'free-switch');
+  const item = page.locator('[data-tree-item][aria-selected="true"]');
+  await page.locator('[data-create-target="lamp"]').click();
+  await expect(item).toContainText('Voyant');
+  await expect(page.locator('[data-connection-input="in"]')).toContainText('Interrupteur libre');
+  await page.locator('[data-edit-undo]').first().click();
+  await selectEntity(page, 'free-switch');
+  await expect(page.locator('[data-connection-target]')).toHaveCount(0);
+});

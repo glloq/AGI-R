@@ -11,6 +11,7 @@ import { withFreshLabels } from '../content/fresh-label';
 import { entityUses, withoutEntities } from '../content/entity-uses';
 import type { LogicOpen } from '../content/level-logic';
 import { askRemoval } from './removal-dialog';
+import { linkedToNew } from '../content/link-next';
 import { ambianceCost, ambianceOf, ambiancePresets, ambianceRefusal, setAmbiance, type AmbianceMode } from '../content/ambiance';
 import { detects, isInteractive, objectActions, objectTriggers, reactionObjects, reactionsCommanding, reactionsOf, roleWords } from '../content/reaction-words';
 import { ports, type Entity, type Room } from '../content/room';
@@ -162,6 +163,8 @@ export interface EditorHost {
   routesOpened?(): void;
   /** Adds a catalogue item at the view centre (the rail's speakers and cameras, lots CO-7 and CO-8). */
   addItem?(value: string): void;
+  /** Opens a tool of « Outils » (« Créer et relier » a door: LIENS-4). */
+  openTool?(key: string): void;
   /** A model of « Outils » dragged towards the view (lot PF-3), as from the catalogue. */
   dragItem?: { start(value: string): void; end(): void };
   /** Opens the floor plan on a duct (the « Conduits » tool, lot CD-1). */
@@ -983,6 +986,36 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     box.replaceChildren(title, ...items, tools);
   }
 
+  /** The control whose next placed object is linked to it (« Créer et relier », LIENS-4). */
+  let linkNext: string | undefined;
+  /** What a control may command, made and linked in one step: no need to place both, then link. */
+  function createTargets(current: Entity) {
+    const row = document.createElement('div');
+    row.className = 'connection-create';
+    row.dataset.connectionCreate = '';
+    const title = document.createElement('span');
+    title.textContent = 'Créer et relier';
+    const make = (label: string, hint: string, key: string, go: () => void) => {
+      const node = document.createElement('button');
+      Object.assign(node, { type: 'button', textContent: label, title: hint });
+      node.dataset.createTarget = key;
+      node.onclick = () => { linkNext = current.id; go(); };
+      return node;
+    };
+    const place = (value: string) => () => {
+      host.addItem!(value);
+      if (linkNext === current.id) { linkNext = undefined; message.textContent = 'Rien n’a été posé : montrez du sol au centre de la vue, puis recommencez.'; }
+    };
+    row.append(title,
+      ...(host.openTool ? [make('+ Porte…', `Choisir une porte et la poser sur un mur : « ${current.label} » l’ouvrira`, 'door', () => {
+        host.openTool!('doors');
+        message.textContent = `Cliquez sur un mur : la porte posée sera ouverte par « ${current.label} ».`;
+      })] : []),
+      make('+ Voyant', `Un voyant posé au centre de la vue, allumé par « ${current.label} »`, 'lamp', place('lamp')),
+      make('+ Sortie', `Une sortie verrouillée, déverrouillée par « ${current.label} » : elle finit le niveau`, 'exit', place('exit')));
+    return row;
+  }
+
   /**
    * Wiring of the selection only (docs/34 § 5.5): each input with its source, the output with its
    * destinations, by name; a list to link what is still free. Same rules as before: typed
@@ -1062,6 +1095,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       const label = document.createElement('label');
       label.append(`Relier la sortie (${signalName(output.type)}) à`, choose);
       rows.push(label);
+      if (output.type === 'boolean' && host.addItem) rows.push(createTargets(current!));
     }
     connections.replaceChildren(...rows);
     showReactions(current);
@@ -1095,6 +1129,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   function select(id: string | undefined, keepGroup = false) {
     if (!keepGroup) extra.clear();
     const changed = id !== selected;
+    // Another object chosen before anything was placed: the author moved on.
+    if (id && id !== linkNext) linkNext = undefined;
     selected = id;
     if (changed) fields.selectFace('');
     if (id) lines.select(undefined);
@@ -1217,6 +1253,10 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       const entities = (candidate as Room).entities;
       if (entities.some(entity => entity?.physics && fitPhysics(entity) !== entity)) candidate = { ...candidate, entities: entities.map(entity => (entity?.physics ? fitPhysics(entity) : entity)) };
     }
+    // LIENS-4: the object asked for from a control is linked to it, in this same step of undo.
+    const linked = linkNext && candidate && typeof candidate === 'object' && Array.isArray((candidate as Room).entities) ? linkedToNew(draft, candidate as Room, linkNext) : undefined;
+    const source = linkNext;
+    if (linked) candidate = linked.room;
     const parsed = roomSchema.safeParse(candidate);
     if (!parsed.success) {
       message.textContent = describeError(parsed.error);
@@ -1243,6 +1283,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     draft = accepted;
     show(draft, previous);
     message.textContent = 'Salle modifiée. « Jouer » relance la simulation depuis cette version.';
+    if (linked) {
+      linkNext = undefined;
+      message.textContent = `« ${draft.entities.find(item => item.id === source)?.label} » commande maintenant « ${linked.target.label} » (Ctrl+Z retire l’objet et son lien).`;
+    } else if (source && draft.entities.some(item => !previous.entities.some(other => other.id === item.id))) {
+      message.textContent = 'Posé, mais pas relié : rien ne s’y commande. Une porte s’ouvre seulement s’il y a une pièce derrière elle.';
+    }
     select(draft.entities.some(item => item.id === keepSelection) ? keepSelection : undefined);
     return true;
   }

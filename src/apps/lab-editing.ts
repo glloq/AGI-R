@@ -81,6 +81,12 @@ export function mountLabEditing(lab: LabEditingHost) {
       toolsTab.showPanel();
     },
     addItem: value => catalogAdd(value),
+    openTool: key => {
+      host.querySelector<HTMLButtonElement>('[data-left-tab="tools"]')?.click();
+      const tile = host.querySelector<HTMLButtonElement>(`[data-tool-tile="${key}"]`);
+      if (tile) host.querySelector<HTMLButtonElement>(`[data-tool-family="${tile.dataset.toolOf}"]`)?.click();
+      if (tile?.getAttribute('aria-pressed') !== 'true') tile?.click();
+    },
     // Lot PF-3: the models of « Outils » glide into the view like the catalogue's.
     dragItem: { start: value => { dragged = value; }, end: () => { dragged = undefined; tools.clear(); } },
     // « Conduits » of the « Outils » tab (lot CD-1): « Voir dans le plan 2D ».

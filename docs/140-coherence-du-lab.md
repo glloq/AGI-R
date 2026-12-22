@@ -41,6 +41,7 @@ l'inspecteur appartient au lot INSPECTEUR-4 ; ce chantier regarde les passages e
 | LIENS-1 | Liste commune, « Ouvrir », liens entre ZIA et « Orchestrer » | fait |
 | LIENS-2 | L'objet choisi suit l'auteur : premier dans l'accueil de Meshs, repris en revenant ; dans ZIA, ses dialogues et « parle quand il… » | fait |
 | LIENS-3 | Suppression d'un objet cité : dire où, y mener, ou supprimer avec ses liens | fait |
+| LIENS-4 | « Créer et relier » : porte, voyant ou sortie créés depuis la commande et déjà reliés | fait ; retenu sans l'avis de greg, à confirmer (q. 1880) |
 | LIENS-5 | « Sortie du niveau » dans Outils, réaction neuve ouverte à côté du graphe, icône des réglages du niveau | fait |
 | LIENS-6 | Orchestrer vide propose les énigmes toutes prêtes et dit ce qu’il faut poser ; deux objets du même modèle ont deux noms | fait |
 
