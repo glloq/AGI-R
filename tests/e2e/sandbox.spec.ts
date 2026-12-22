@@ -206,13 +206,13 @@ test('pousse le bloc sur la plaque et conserve la porte ouverte en contournant l
   const view = page.locator('canvas[data-robot-model]');
   const trace = page.locator('[data-trace]');
   await page.clock.runFor(300);
-  await expect(view).toHaveAttribute('data-target', 'cargo');
+  await expect(view).toHaveAttribute('data-target', 'weight-1-cargo');
   await expect(page.locator('[data-status]')).not.toContainText('Bloc poussable');
   await view.focus();
   // One press of E: one step of 5 cm (ADR 0086), the block stays within reach.
   await page.keyboard.press('e');
   await page.clock.runFor(100);
-  await expect(view).toHaveAttribute('data-target', 'cargo');
+  await expect(view).toHaveAttribute('data-target', 'weight-1-cargo');
   // Driving into it pushes it onto the plate (34 cm: about 0.75 s of pushing).
   await page.keyboard.down('w');
   try {
@@ -225,12 +225,12 @@ test('pousse le bloc sur la plaque et conserve la porte ouverte en contournant l
   await face(page, west, true);
   await page.keyboard.down('w');
   try {
-    for (let elapsed = 0; elapsed < 4000 && (await view.getAttribute('data-target')) === 'cargo'; elapsed += 100) await page.clock.runFor(100);
+    for (let elapsed = 0; elapsed < 4000 && (await view.getAttribute('data-target')) === 'weight-1-cargo'; elapsed += 100) await page.clock.runFor(100);
   } finally {
     await page.keyboard.up('w');
   }
   await page.clock.runFor(300);
-  await expect(view).not.toHaveAttribute('data-target', 'cargo');
+  await expect(view).not.toHaveAttribute('data-target', 'weight-1-cargo');
   await expect(trace).not.toContainText('gate · inactif');
 });
 
