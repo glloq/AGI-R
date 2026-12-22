@@ -23,9 +23,9 @@ export const dialogueCue = (room: Room, entity: Entity) => reactionShortcuts(roo
 export function withDialogueFrom(room: Room, entity: Entity, who: AiCastId): { room: Room; dialogue: Dialogue; reaction: Reaction } | undefined {
   const cue = dialogueCue(room, entity);
   if (!cue || (room.dialogues ?? []).length >= DIALOGUE_LIMITS.dialogues) return undefined;
-  const dialogue = newDialogue(room, `Dialogue ${entity.label}`.slice(0, 40).trim(), who);
+  const dialogue = newDialogue(room, entity.label.slice(0, 40).trim(), who);
   const next = withDialogue(room, dialogue);
   if (!next) return undefined;
-  const reaction: Reaction = { id: freshId(`lancer-${dialogue.id}`, roomIds(room)), label: `Lancer ${dialogue.label}`, when: [cue.make()], do: [{ do: 'dialogue', dialogue: dialogue.id }], rerun: 'ignore' };
+  const reaction: Reaction = { id: freshId(`lancer-${dialogue.id}`, roomIds(room)), label: `Dialogue : ${dialogue.label}`, when: [cue.make()], do: [{ do: 'dialogue', dialogue: dialogue.id }], rerun: 'ignore' };
   return { room: { ...next, reactions: [...room.reactions ?? [], reaction] }, dialogue, reaction };
 }

@@ -1727,8 +1727,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       await setOn(true);
       // The same place as a click in the graph: its sheet at the right, the graph kept (docs/140).
       if ('open' in request) { openLine({ at: 'reaction', id: request.open }); return; }
-      if (currentView() !== 'reactions') dock.querySelector<HTMLButtonElement>('[data-auto-view="reactions"]')!.click();
-      reactionsPanel.create(request.create);
+      createReaction(request.create);
     },
     dispose() {
       void setOn(false);

@@ -41,5 +41,6 @@ l'inspecteur appartient au lot INSPECTEUR-4 ; ce chantier regarde les passages e
 | LIENS-1 | Liste commune, « Ouvrir », liens entre ZIA et « Orchestrer » | fait |
 | LIENS-2 | L'objet choisi suit l'auteur : premier dans l'accueil de Meshs, repris en revenant ; dans ZIA, ses dialogues et « parle quand il… » | fait |
 | LIENS-3 | Suppression d'un objet cité : dire où, y mener, ou supprimer avec ses liens | fait |
+| LIENS-5 | « Sortie du niveau » dans Outils, réaction neuve ouverte à côté du graphe, icône des réglages du niveau | fait |
 
 L'assistant « nouveau niveau en 3 étapes » (NIVEAU-1) a été refusé par greg le 2026-12-21.
