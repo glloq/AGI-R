@@ -48,7 +48,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
         </div>
         <div class="studio-actions">
           <button class="icon-button has-icon" type="button" data-open-plan data-edit-only data-animate-hide aria-label="Plan" title="Plan d’étage : créer ou modifier les pièces, les murs et les portes de la salle">${icon('plan')}</button>
-          <button class="icon-button has-icon" type="button" data-open-level data-edit-only aria-label="Réglages du niveau" title="Réglages du niveau : général, ambiance, robot, Ghost Protocol, Browser Protocol, chargement, vérification">${icon('sliders')}</button>
+          <button class="icon-button has-icon" type="button" data-open-level data-edit-only aria-label="Réglages du niveau" title="Réglages du niveau : général, ambiance, robot, Ghost Protocol, Browser Protocol, chargement, vérification">${icon('flag')}</button>
           <button type="button" data-open-why data-play-only title="Pourquoi une porte reste fermée : ce que reçoit un objet, et ce qui bloque">Pourquoi ?</button>
           <button type="button" class="icon-button has-icon" data-open-help aria-label="Aide" title="Aide">${icon('help')}</button>
           <button type="button" class="icon-button has-icon" data-open-settings aria-label="Réglages du Lab" title="Réglages du Lab (profil, chargement, mesures, sons, mode BD…) ; ceux du jeu sont sur l’engrenage de la vue">${icon('sliders')}</button>

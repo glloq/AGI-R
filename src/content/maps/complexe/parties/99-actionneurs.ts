@@ -31,4 +31,11 @@ export default {
     const pedal = createPiece({ entities: [] }, 'kit:foot-pedal', 1.1, 2.6);
     add({ ...pedal, id: ACTUATOR_WALL.pedal, label: 'Pédale au sol (ACT-4)' });
   },
+  // LIENS-5 (docs/140): each control does something one can see, so « À vérifier » has nothing to say of them.
+  reactions: [
+    { id: 'essai-levier', label: 'Levier mural essayé', group: 'Commandes d’essai', when: [{ on: 'changes', entity: ACTUATOR_WALL.lever }], do: [{ do: 'say', text: 'Levier : un autre cran.', seconds: 2 }], rerun: 'restart' },
+    { id: 'essai-manivelle', label: 'Manivelle murale essayée', group: 'Commandes d’essai', when: [{ on: 'changes', entity: ACTUATOR_WALL.crank }], do: [{ do: 'say', text: 'Manivelle : un tour de plus.', seconds: 2 }], rerun: 'restart' },
+    { id: 'essai-selecteur', label: 'Sélecteur rotatif essayé', group: 'Commandes d’essai', when: [{ on: 'changes', entity: ACTUATOR_WALL.selector }], do: [{ do: 'say', text: 'Sélecteur : une autre position.', seconds: 2 }], rerun: 'restart' },
+    { id: 'essai-pedale', label: 'Pédale au sol essayée', group: 'Commandes d’essai', when: [{ on: 'turns-on', entity: ACTUATOR_WALL.pedal }], do: [{ do: 'say', text: 'Pédale : R-01 appuie dessus.', seconds: 2 }], rerun: 'restart' },
+  ],
 } satisfies ComplexePart;

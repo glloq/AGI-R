@@ -239,6 +239,8 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       { value: 'pit', label: 'Trou noir' },
       // Lot P-3b (greg answer 214): where R-01 goes on after a fall, once it went through it.
       { value: 'checkpoint', label: 'Point de reprise' },
+      // LIENS-5 (docs/140): where the level ends; the « Sortie » of « Affiches » is only a sign.
+      { value: 'exit', label: 'Sortie du niveau' },
       { value: 'kit:floor-grating', label: 'Caillebotis' },
       { value: 'kit:roof-walkway', label: 'Passerelle' },
     ],
@@ -367,7 +369,7 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
     || (entity.mechanism && types.includes(entity.mechanism.type) && !(family === 'speaker' && ambient(entity)) && !(family === 'display' && screen(entity)) && !(family === 'actuator' && (plumbing(entity) || game(entity))))
     || (entity.model !== undefined && assets?.includes(entity.model)) || (background !== undefined && screen(entity))
     || (family === 'furnishing' && ['shelving', 'worktable', 'cabinet'].includes(entity.form?.shape ?? ''))
-    || (family === 'platform' && (entity.form?.shape === 'platform' || (entity.mechanism?.type === 'zone' && ((entity.mechanism as { pit?: boolean }).pit === true || (entity.mechanism as { checkpoint?: boolean }).checkpoint === true))))
+    || (family === 'platform' && (entity.mechanism?.type === 'exit' || entity.form?.shape === 'platform' || (entity.mechanism?.type === 'zone' && ((entity.mechanism as { pit?: boolean }).pit === true || (entity.mechanism as { checkpoint?: boolean }).checkpoint === true))))
       // OUTILS-2: a stair or a ramp posed in the room (not those the plan builds).
       || (family === 'stairs' && entity.structure === undefined && (entity.shape === 'stairs' || entity.shape === 'ramp'))
       // Lot P-4: springboards, and the belts laid on the floor.
