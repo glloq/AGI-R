@@ -10,7 +10,7 @@ test('barre du bas, croix des fenêtres, onglets du volet gauche toujours visibl
   await expect(bar).toBeVisible({ timeout: 30_000 });
   // Version on the right, the floating stamp gone. « AGI-R v575 · sha » or « Aperçu <branche> · … »;
   // main's CI checks out one commit only: no number there, « AGI-R <sha> » (build-stamp.ts).
-  await expect(bar.locator('[data-status-bar-version]')).toHaveText(/^(AGI-R|Aperçu \S+ ·) (v\d+ · )?[0-9a-f]{7}/);
+  await expect(bar.locator('[data-status-bar-version]')).toHaveText(/^(AGI-R|Aperçu \S+ ·) (v\d+ · )?[0-9a-f]{7} · \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/);
   await expect(page.locator('.agi-r-build-stamp')).toBeHidden();
   // A thin bar at the very bottom.
   const box = (await bar.boundingBox())!;

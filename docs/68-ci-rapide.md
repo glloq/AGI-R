@@ -55,3 +55,4 @@ node tools/e2e-shard.mjs --plan 10
 
 Voir ce que la suite légère jouerait pour une branche : `git diff --name-only origin/main...HEAD > /tmp/ch.txt && node tools/e2e-plan.mjs light /tmp/ch.txt`.
 - docs/90 (2026-12-13) : aperçus par branche, publication dès le build, suite complète sur la PR prête (ADR 0160).
+- docs/159 (2026-12-22) : 13 places partagées par les PR, `main` rejoue la suite légère après une fusion et la complète deux fois par jour, tests déjà verts non rejoués (ADR 0231).

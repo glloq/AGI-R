@@ -11,6 +11,9 @@ export function stampText(stamp = __AGI_R_STAMP__) {
   return stamp.branch && stamp.branch !== 'main' ? `Aperçu ${stamp.branch} · ${version}` : `AGI-R ${version}`;
 }
 
+/** In the Lab's status bar, the build's date too: greg knows which version is online (docs/159). */
+export const labStampText = (stamp = __AGI_R_STAMP__) => (stamp.date ? `${stampText(stamp)} · ${stamp.date}` : stampText(stamp));
+
 export function mountBuildStamp(doc: Document = document) {
   const line = doc.createElement('div');
   line.className = 'agi-r-build-stamp';

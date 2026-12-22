@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error tool script without types
-import { choose, indexPage, previewEnv, slug, MAX_PREVIEWS, EARLIER_BUILDS, EARLIER_PREVIEW_BUILDS } from '../tools/apercus.mjs';
+import { ASSEMBLE_STEP, choose, covers, indexPage, previewEnv, slug, MAX_PREVIEWS, EARLIER_BUILDS, EARLIER_PREVIEW_BUILDS } from '../tools/apercus.mjs';
 
 const now = Date.parse('2026-12-13T16:00:00Z');
 const artifact = (id: number, branch: string, created: string, sha = `sha${id}000000`) =>
@@ -8,6 +8,16 @@ const artifact = (id: number, branch: string, created: string, sha = `sha${id}00
 
 /** Branch previews of the published site (docs/90, ADR 0160). */
 describe('aperçus des branches', () => {
+  it('une demande est couverte par une publication qui a pris ses builds après elle', () => {
+    const job = (started_at: string, conclusion = 'success', step = 'success') => ({ conclusion, steps: [{ name: ASSEMBLE_STEP, conclusion: step, started_at }] });
+    const asked = '2026-12-22T19:00:00Z';
+    expect(covers([job('2026-12-22T19:01:00Z')], asked)).toBe(true);
+    expect(covers([job('2026-12-22T18:59:00Z')], asked)).toBe(false);
+    expect(covers([job('2026-12-22T19:01:00Z', 'failure')], asked)).toBe(false);
+    // A request that stopped without publishing covers nothing.
+    expect(covers([job('2026-12-22T19:01:00Z', 'success', 'skipped')], asked)).toBe(false);
+  });
+
   it('donne un dossier et un stockage propres à chaque branche', () => {
     expect(slug('claude/project-thread-ql7vr1')).toBe('claude-project-thread-ql7vr1');
     expect(slug('feature/Neural_Boot V77')).toBe('feature-neural-boot-v77');

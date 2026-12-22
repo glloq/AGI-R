@@ -10,10 +10,11 @@ on:
   pull_request:
     types: [opened, reopened, ready_for_review, synchronize]
     paths-ignore: ['docs/**', '**/*.md']
-  # Every night (03:00 in Paris in winter), the full suite on main, unless main's last commit
-  # already passed it.
+  # Twice a day (03:00 and 13:00 in Paris in winter), the full suite on main, without what already
+  # passed on the same files (tools/e2e-done.mjs). A merge itself plays the light suite (docs/159).
   schedule:
     - cron: '0 2 * * *'
+    - cron: '0 12 * * *'
   workflow_dispatch:
     inputs:
       suite:
@@ -30,12 +31,15 @@ permissions:
 # it (docs/90): the newest main is built, published and tested; a merge cancelled before its suite ends
 # is covered by the next one (and a ready pull request already played the full suite merged with main).
 concurrency:
-  group: ci-${{ github.ref }}
+  # The scheduled full suite has its own group: a merge does not cancel it.
+  group: ci-${{ github.ref }}${{ github.event_name == 'schedule' && '-schedule' || '' }}
   cancel-in-progress: true
 jobs:
   # Whether this run has anything to do: a push to a branch whose pull request is ready is played by
   # the pull request's run, and a draft pull request by its pushes.
+  # Main has nothing to route: its build does not wait for this job's runner.
   route:
+    if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     outputs:
       run: ${{ steps.route.outputs.run }}
@@ -55,7 +59,7 @@ jobs:
           echo "run=$run" >> "$GITHUB_OUTPUT"
   checks:
     needs: route
-    if: needs.route.outputs.run == 'true'
+    if: ${{ !cancelled() && (github.ref == 'refs/heads/main' || needs.route.outputs.run == 'true') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -122,13 +126,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run pages.yml --repo "${{ github.repository }}" --ref main
-  # Which browser tests run, on how many runners (tools/e2e-plan.mjs, docs/68): the full suite on
-  # main, at night and on demand, balanced over 10 runners by measured duration; on another branch,
-  # the tests of the parts it changes compared with main, a smoke set, and no test of more than a
-  # minute unless the branch changes its file.
+  # Which browser tests run, on how many runners (tools/e2e-plan.mjs, docs/68, docs/159): the full
+  # suite on a ready pull request, twice a day and on demand, balanced over 10 runners by measured
+  # duration; on another branch, the tests of the parts it changes compared with main, a smoke set, and
+  # no test of more than a minute unless the branch changes its file; on main after a merge, nothing if
+  # this very code passed the full suite on its pull request, else the light suite of what the
+  # merge brings. Runners whose tests already passed on the same files are left out, except
+  # on demand.
   plan:
     needs: route
-    if: needs.route.outputs.run == 'true'
+    if: ${{ !cancelled() && (github.ref == 'refs/heads/main' || needs.route.outputs.run == 'true') }}
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
@@ -142,33 +149,35 @@ jobs:
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          # Full suite: main, the night, a ready pull request (merged with main), on demand.
-          LIGHT: ${{ github.ref != 'refs/heads/main' && github.event_name == 'push' || inputs.suite == 'légère' }}
+          MODE: ${{ inputs.suite == 'légère' && 'light' || github.event_name != 'push' && 'full' || github.ref == 'refs/heads/main' && 'main' || 'light' }}
+          E2E_SKIP_DONE: ${{ github.event_name != 'workflow_dispatch' && '1' || '0' }}
         run: |
-          if [ "${{ github.event_name }}" = schedule ] && [ "$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?head_sha=${{ github.sha }}&event=push&status=success" --jq .total_count)" != 0 ]; then
-            echo "main n'a pas changé depuis sa dernière suite complète réussie : rien à rejouer cette nuit."
-            exit 0
+          if [ "$MODE" = full ]; then node tools/e2e-plan.mjs full; exit; fi
+          base=main
+          if [ "$GITHUB_REF" = refs/heads/main ]; then
+            # What this merge brings; what a cancelled run did not play is in the scheduled full suite.
+            base=${{ github.event.before || 'main' }}
           fi
-          if [ "$LIGHT" = true ]; then
-            # The files the branch changes since it left main (300 or more: the full suite).
-            gh api "repos/${{ github.repository }}/compare/main...${{ github.sha }}" --jq '.files[].filename' > changed.txt
-            echo "$(wc -l < changed.txt) fichiers modifiés par rapport à main"
-            if [ "$(wc -l < changed.txt)" -ge 300 ]; then node tools/e2e-plan.mjs full; else node tools/e2e-plan.mjs light changed.txt; fi
-          else
-            node tools/e2e-plan.mjs full
-          fi
+          # The files changed since then (300 or more: the full suite).
+          gh api "repos/$GITHUB_REPOSITORY/compare/$base...$GITHUB_SHA" --jq '.files[].filename' > changed.txt
+          echo "$(wc -l < changed.txt) fichiers modifiés depuis $base"
+          if [ "$(wc -l < changed.txt)" -ge 300 ]; then node tools/e2e-plan.mjs full; else node tools/e2e-plan.mjs "$MODE" changed.txt; fi
   e2e:
     name: e2e ${{ matrix.shard }}
     needs: plan
-    if: needs.plan.outputs.matrix != ''
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.matrix != '' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      # The account runs 20 jobs at a time. Four pull requests on 10 runners each filled them: the
-      # build, the publication and the Pages deployment of main waited 13 min for a runner (docs/90
-      # CF-2c). A branch or a pull request uses 6 at most, main 10: small jobs find a free runner.
-      max-parallel: ${{ github.ref == 'refs/heads/main' && 10 || 6 }}
+      # Main plays at most 3 at a time; the branches are held by the slots below.
+      max-parallel: ${{ github.ref == 'refs/heads/main' && 3 || 10 }}
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    # The account runs 20 jobs at a time. However many pull requests are tested, their browser tests
+    # share 13 slots (SLOTS in tools/e2e-plan.mjs), one job at a time in each, first come first served:
+    # a waiting job holds no runner, and main always finds one to build and publish (docs/159).
+    concurrency:
+      group: ${{ github.ref == 'refs/heads/main' && format('e2e-main-{0}-{1}', github.run_id, matrix.shard) || format('e2e-slot-{0}', matrix.slot) }}
+      queue: max
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -176,10 +185,13 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # The Ubuntu mirrors behind « --with-deps » are sometimes out of reach for a minute: three
-      # tries before failing (a failed install says nothing about the tests).
-      - name: Install Chromium and its system packages
+      # The runner's image already has the libraries of a browser: Chromium alone is enough (seconds),
+      # checked by starting it. Its system packages (≈ 2 min 30 s) only if it does not start; the Ubuntu
+      # mirrors are sometimes out of reach for a minute: three tries.
+      - name: Install Chromium
         run: |
+          starts() { node -e "require('@playwright/test').chromium.launch().then(b => b.close()).catch(e => { console.error(e.message); process.exit(1); })"; }
+          if npx playwright install chromium && starts; then exit 0; fi
           for attempt in 1 2 3; do
             npx playwright install --with-deps chromium && exit 0
             echo "Installation impossible (essai $attempt), nouvel essai dans 30 s"
@@ -194,6 +206,17 @@ jobs:
         env:
           TESTS: ${{ matrix.tests }}
           PLAYWRIGHT_JSON_OUTPUT_FILE: e2e-report/shard.json
+      # Proof that these tests pass on these files: a later run on the same code leaves them out
+      # (tools/e2e-done.mjs). Losing it only costs a replay.
+      - name: Marker of a green runner
+        run: echo "${{ matrix.shard }} · $GITHUB_SHA" > e2e-ok.txt
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: ${{ matrix.marker }}
+          path: e2e-ok.txt
+          overwrite: true
+          retention-days: 7
       # Page snapshots and screenshots of failed e2e tests, to diagnose what only a slow runner shows.
       - uses: actions/upload-artifact@v4
         if: failure()
