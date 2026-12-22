@@ -59,7 +59,7 @@ test('Sons : budget des lectures, refus sans perte et réouverture', async ({ pa
   await expect(dialog).toBeHidden();
   await page.setViewportSize({ width: 1366, height: 768 });
   await left.locator(hooks.sons.tab.bibliotheque).click();
-  await left.getByRole('button', { name: 'Paire répétée', exact: true }).click();
+  await left.getByRole('button', { name: 'Modifier Paire répétée', exact: true }).click();
   await expect(meter).toContainText('2/8 blocs · 32/32 lectures');
   await expect(count).toHaveValue('16');
   await vowel.focus();

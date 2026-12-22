@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { knockable, objectImpact } from '../src/content/material-sounds';
-import { withObjectImpact } from '../src/apps/sound-editor/material-sounds-pane';
+import { withObjectImpact } from '../src/apps/sound-editor/sound-slots';
 import { createClosedRoom } from '../src/content/room-builder';
 import type { Entity } from '../src/content/room';
 

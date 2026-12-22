@@ -7,12 +7,12 @@ test('Sons : bibliothèque cherchée et favoris, diagnostic du niveau (audio v2,
   const dock = page.locator(hooks.sons.dock);
   await expect(dock).toBeVisible({ timeout: 25_000 });
   const left = page.locator('[data-panel="left"] .sound-left');
-  await expect(left.getByRole('tab')).toHaveText(['Sources', 'Bibliothèque', 'Création', 'Matières']);
+  await expect(left.getByRole('tab')).toHaveText(['Sources', 'Bibliothèque', 'Création', 'Robot']);
   await left.locator(hooks.sons.tab.bibliotheque).click();
   await left.locator('[data-library-search]').fill('vérin');
-  await expect(left.locator('.sound-library-list .sound-library-row')).toHaveCount(2);
+  await expect(left.locator('[data-library-group="level"] .sound-library-row')).toHaveCount(2);
   await left.locator('[data-library-search]').fill('');
-  await left.locator('[data-library-filter]').selectOption('zzfx');
+  await left.locator('[data-library-filter]').selectOption('level');
   await expect(left.locator('.sound-library-list .sound-library-row')).toHaveCount(5);
   await left.locator('[data-favourite="son-convoyeur-marche"]').click();
   await left.locator('[data-library-filter]').selectOption('favourites');

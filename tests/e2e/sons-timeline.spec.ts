@@ -39,7 +39,7 @@ test('Sons : composer un son sur la ligne de temps, pistes glissées et répét�
   await expect(form).toBeHidden();
   // In the level's bank: reopened on the timeline, the same tracks.
   await left.locator(hooks.sons.tab.bibliotheque).click();
-  await left.getByRole('button', { name: 'Cadence du banc', exact: true }).click();
+  await left.getByRole('button', { name: 'Modifier Cadence du banc', exact: true }).click();
   await expect(form).toBeVisible();
   await expect(form.locator('[data-timeline-lane]')).toHaveCount(2);
   await expect(form.locator('[data-timeline-sound="1"]')).toHaveValue('thud');
@@ -83,7 +83,7 @@ test('Sons : catalogue et inspecteur du modal reprennent les volets du Lab', asy
   await form.getByRole('button', { name: 'Enregistrer dans le niveau' }).click();
   await expect(form).toBeHidden();
   await left.locator(hooks.sons.tab.bibliotheque).click();
-  await left.getByRole('button', { name: 'Piste avec deux sons', exact: true }).click();
+  await left.getByRole('button', { name: 'Modifier Piste avec deux sons', exact: true }).click();
   await expect(form.locator('[data-timeline-lane]')).toHaveCount(2);
   await expect(strip.locator('.timeline-block')).toHaveCount(2);
 });
@@ -157,7 +157,7 @@ test('Sons : le réglage ZzFX du compositeur enregistre une copie native et lais
   await expect(dialog).toBeHidden();
 
   await left.locator(hooks.sons.tab.bibliotheque).click();
-  await left.getByRole('button', { name: 'Montage du bip', exact: true }).click();
+  await left.getByRole('button', { name: 'Modifier Montage du bip', exact: true }).click();
   await dialog.locator('[data-timeline-block="1:0"]').focus();
   await expect(block.locator('.compo-edge-start.compo-edge-trim')).toBeVisible();
   await expect(block.locator('.compo-edge-end.compo-edge-fade')).toBeVisible();
@@ -165,7 +165,7 @@ test('Sons : le réglage ZzFX du compositeur enregistre une copie native et lais
   await expect(attack).toHaveAttribute('aria-valuenow', String(movedAttack));
   await expect(held).toHaveAttribute('aria-valuenow', movedDecline);
   await dialog.getByRole('button', { name: 'Fermer le compositeur' }).click();
-  await left.getByRole('button', { name: 'Bip témoin', exact: true }).click();
+  await left.getByRole('button', { name: 'Modifier Bip témoin', exact: true }).click();
   await expect(dialog.locator('[data-zzfx-code]')).toHaveValue(original);
 });
 
@@ -203,7 +203,7 @@ test('Sons : dézoomer jusqu’à 30 s, répéter dans le budget et retrouver le
   await form.getByLabel('Nom du son').fill('Répétition cadrée');
   await form.getByRole('button', { name: 'Enregistrer dans le niveau' }).click();
   await left.locator(hooks.sons.tab.bibliotheque).click();
-  await left.getByRole('button', { name: 'Répétition cadrée', exact: true }).click();
+  await left.getByRole('button', { name: 'Modifier Répétition cadrée', exact: true }).click();
   await expect(strip.locator('.timeline-block')).toHaveCount(16);
   await expect(extent).not.toHaveText('20,00 s');
 });
@@ -287,7 +287,7 @@ test('Sons : rogner et fondre un son intégré sans le convertir', async ({ page
   await dialog.getByLabel('Nom du son').fill('Choc édité');
   await dialog.getByRole('button', { name: 'Enregistrer dans le niveau' }).click();
   await catalogue.locator(hooks.sons.tab.bibliotheque).click();
-  await catalogue.getByRole('button', { name: 'Choc édité', exact: true }).click();
+  await catalogue.getByRole('button', { name: 'Modifier Choc édité', exact: true }).click();
   await expect(dialog.locator('[data-timeline-sound="0"]')).toHaveValue('thud');
   await expect(clip.locator('.compo-edge-end.compo-edge-fade')).toBeVisible();
 });
@@ -339,7 +339,7 @@ test('Sons : pistes silencieuses et création rapide ZzFX avec nom incrémenté'
   await dialog.getByRole('button', { name: 'Enregistrer dans le niveau' }).click();
   await studio.locator(hooks.sons.tab.bibliotheque).click();
   await expect(studio.getByRole('button', { name: 'Bobine rapide', exact: true })).toBeVisible();
-  await studio.getByRole('button', { name: 'Montage sans piste fantôme', exact: true }).click();
+  await studio.getByRole('button', { name: 'Modifier Montage sans piste fantôme', exact: true }).click();
   await expect(dialog.locator('[data-timeline-lane]')).toHaveCount(1);
   await expect(dialog.locator('[data-timeline-sound="0"] option:checked')).toHaveText('Bobine rapide');
   await expect(dialog.getByRole('region', { name: 'Inspecteur du compositeur' }).getByLabel('Forme d’onde', { exact: true })).toHaveValue('4');
@@ -485,7 +485,7 @@ test('Sons : banque de 411 recettes, écoute sans écriture et montage récupér
   await expect(studio.getByRole('button', { name: neural + ' · réglé', exact: true })).toBeVisible();
   await expect(studio.getByRole('button', { name: neural, exact: true })).toHaveCount(0);
   await expect(studio.getByRole('button', { name: 'Robot salutation stylisée', exact: true })).toHaveCount(0);
-  await studio.getByRole('button', { name: 'Montage banque ZzFX', exact: true }).click();
+  await studio.getByRole('button', { name: 'Modifier Montage banque ZzFX', exact: true }).click();
   await expect(dialog.locator('.timeline-block')).toHaveCount(2);
   await dialog.locator('[data-timeline-block="1:0"]').focus();
   await expect(frequency).toHaveValue('1234');
@@ -657,7 +657,7 @@ test('Sons : Muet et Solo affectent l’écoute mais pas le montage sauvegardé'
   await dialog.getByLabel('Nom du son').fill('Mix à deux pistes');
   await dialog.getByRole('button', { name: 'Enregistrer dans le niveau' }).click();
   await studio.locator(hooks.sons.tab.bibliotheque).click();
-  await studio.getByRole('button', { name: 'Mix à deux pistes', exact: true }).click();
+  await studio.getByRole('button', { name: 'Modifier Mix à deux pistes', exact: true }).click();
   await expect(gain).toHaveValue('67');
   await expect(dialog.locator('.timeline-block')).toHaveCount(2);
   await expect(mute).toHaveAttribute('aria-pressed', 'false');
@@ -738,7 +738,7 @@ test('Sons : remplacer un bloc depuis le catalogue sans déplacer ses voisins', 
   await dialog.getByLabel('Nom du son', { exact: true }).first().fill('Essai remplacement');
   await dialog.getByRole('button', { name: 'Enregistrer dans le niveau' }).click();
   await studio.locator(hooks.sons.tab.bibliotheque).click();
-  await studio.getByRole('button', { name: 'Essai remplacement', exact: true }).click();
+  await studio.getByRole('button', { name: 'Modifier Essai remplacement', exact: true }).click();
   await expect(sound).toHaveValue('click');
   await dialog.locator('[data-timeline-block="1:0"]').focus();
   await expect(dialog.locator('.compo-selected-name')).toHaveText('Relais attraction');
@@ -780,10 +780,11 @@ test('Sons : Parlé à la demande, audition, glisser, remplacer, régler et rouv
   await dialog.getByRole('button', { name: 'Enregistrer dans le niveau' }).click();
   await studio.locator(hooks.sons.tab.bibliotheque).click();
   await expect(studio.getByRole('button', { name: /pain/ })).toHaveCount(0);
-  await studio.getByRole('button', { name: 'Essai nasal', exact: true }).click();
+  await studio.getByRole('button', { name: 'Modifier Essai nasal', exact: true }).click();
   await expect(frequency).toHaveValue('155');
   await dialog.getByRole('button', { name: 'Fermer le compositeur' }).click();
-  await studio.getByRole('button', { name: 'Parlé · expérimental' }).click();
+  await studio.locator(hooks.sons.tab.creation).click();
+  await studio.locator('[data-new-speech]').click();
   await expect(bank).toContainText('36');
 });
 
@@ -824,7 +825,7 @@ test('Sons : syllabes, essai indépendant, insertion atomique, limite et réouve
   await studio.locator(hooks.sons.tab.bibliotheque).click();
   await expect(studio.getByText('/ʃ/ · ch · chat', { exact: true })).toHaveCount(0);
   await expect(studio.getByText('/t/ · t · tas', { exact: true })).toHaveCount(0);
-  await studio.getByRole('button', { name: 'Syllabe pu', exact: true }).click();
+  await studio.getByRole('button', { name: 'Modifier Syllabe pu', exact: true }).click();
   await expect(blocks).toHaveCount(2);
   await dialog.locator('[data-timeline-block="1:0"]').focus();
   await expect(dialog.locator('.compo-selected-name')).toContainText('lune');

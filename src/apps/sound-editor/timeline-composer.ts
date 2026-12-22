@@ -1,9 +1,8 @@
 import { groupPositions, groupProblem } from './timeline-group';
 import { syllableTiming, type Syllable } from './catalogue/syllables';
-import { CUE_ASSETS, type SynthAsset } from '../../audio/cue-assets';
 import { type Cue, type VariantId } from '../../audio/cues';
 import { SoundPlayer } from '../../audio/sound-player';
-import { zzfxLength, zzfxSamples, ZZFX_RATE } from '../../audio/zzfx';
+import { zzfxSamples } from '../../audio/zzfx';
 import { AUDIO_PROFILES } from '../../content/audio-profiles';
 import { isEngineCue, MAX_PART_REPEAT, MAX_SOUND_HITS, MAX_SOUND_PARTS, soundBankIssues, soundDependencies, type SoundEdges, type SoundPart } from '../../content/sound-bank';
 import { MAX_SOUND_VARIANTS, type Room } from '../../content/room';
@@ -11,7 +10,10 @@ import { button, el, field } from '../dom';
 import { icon } from '../icons';
 import { threeColumns } from '../panel-columns';
 import { COMPOSER_DRAG, composerCatalogue, composerGroups, type CueSection } from './composer-catalogue';
+import { partsSeconds, soundSeconds, trimmed } from './sound-seconds';
 import { zzfxDesigner, zzfxDesignerOriginal } from './zzfx-designer';
+
+export { partsSeconds, soundSeconds };
 
 /**
  * The compositor of the atelier Sons (greg, 2026-12-13): a timeline where tracks of sounds, from
@@ -91,32 +93,6 @@ export function syllableBudget(next: readonly Pick<Track, 'ref' | 'repeat'>[], l
 }
 
 const defaultTrack = (ref: Track['ref'], delay = 0, lane = 0): Clip => ({ ref, delay, lane, gain: 1, pitch: 1, repeat: 1, every: 0.25 });
-
-/** Seconds a layered synth sound lasts. */
-const layersSeconds = (layers: SynthAsset, speed = 1) => layers.reduce((most, layer) => Math.max(most, (layer.delay ?? 0) + layer.seconds), 0) / speed;
-
-/** How long a sound of the engine or of the level lasts (for its block on the timeline). */
-export function soundSeconds(room: Room | undefined, ref: string, depth = 0, pitch = 1): number {
-  if (isEngineCue(ref)) {
-    const own = room?.settings?.audio?.[ref];
-    return layersSeconds(own?.layers ?? CUE_ASSETS[ref], own?.speed);
-  }
-  const variant = room?.settings?.soundLibrary?.[ref as VariantId];
-  if (!variant || depth > 3) return 0.2;
-  const speed = variant.recipe.speed ?? 1;
-  const tone = pitch * (variant.recipe.pitch ?? 1);
-  if (variant.zzfx) return zzfxLength(variant.zzfx) / (ZZFX_RATE * speed * tone);
-  if (variant.sample) return (room?.settings?.soundFiles?.[variant.sample]?.seconds ?? 0.5) / (speed * tone);
-  if (variant.parts) return partsSeconds(room, variant.parts, depth + 1, tone) / speed;
-  return layersSeconds(variant.recipe.layers ?? CUE_ASSETS[variant.base], speed);
-}
-
-/** How long the tracks last together: the end of the last play of the longest. */
-const trimmed = (length: number, part: SoundEdges) => length * (1 - Math.abs(part.trim ?? 0));
-
-export function partsSeconds(room: Room | undefined, parts: readonly SoundPart[], depth = 0, pitch = 1) {
-  return parts.reduce((most, part) => Math.max(most, (part.delay ?? 0) + ((part.repeat ?? 1) - 1) * (part.every ?? 0.25) + trimmed(soundSeconds(room, part.ref, depth, pitch * (part.pitch ?? 1)), part)), 0);
-}
 
 /** A track as the level keeps it: what equals the default is left out. */
 export function compactPart(track: Track): SoundPart {

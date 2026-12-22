@@ -83,7 +83,7 @@ export const hooks = {
       sources: '[data-sound-tab="sources"]',
       bibliotheque: '[data-sound-tab="library"]',
       creation: '[data-sound-tab="create"]',
-      matieres: '[data-sound-tab="materials"]',
+      robot: '[data-sound-tab="materials"]',
     },
     zzfx: 'dialog:has([data-timeline-composer])',
   },

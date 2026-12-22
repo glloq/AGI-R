@@ -1287,7 +1287,7 @@ const lightingSchema = z.strictObject({
   reflections: z.optional(num(0, 1)),
 });
 
-export const MAX_SOUND_VARIANTS = 24;
+export const MAX_SOUND_VARIANTS = 64;
 // The regex narrows every accepted string to VariantId and is exported in the JSON Schema.
 const variantId = z.string().check(z.regex(/^son-[a-z0-9][a-z0-9-]{0,47}$/)) as z.ZodMiniType<VariantId, string>;
 const soundFileId = z.string().check(z.regex(SOUND_FILE_ID)) as z.ZodMiniType<SoundFileId, string>;

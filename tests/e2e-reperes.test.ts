@@ -22,7 +22,7 @@ const BY_NAME: readonly [RegExp, string][] = [
 ];
 /** Rules that hold only in the scenarios of the Sons workshop (other panels have tabs of the same name). */
 const BY_NAME_SONS: readonly [RegExp, string][] = [
-  [/(\bstudio|\bleft|\blibrary|\.sound-left'\))\.getByRole\('tab', \{ name: '(Sources|Bibliothèque|Création|Matières)'/, 'hooks.sons.tab.<nom>'],
+  [/(\bstudio|\bleft|\blibrary|\.sound-left'\))\.getByRole\('tab', \{ name: '(Sources|Bibliothèque|Création|Robot)'/, 'hooks.sons.tab.<nom>'],
 ];
 
 /** The one file that checks the words themselves. */
