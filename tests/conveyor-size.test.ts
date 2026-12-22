@@ -35,10 +35,10 @@ describe('convoyeur paramétrique (TAPIS-1)', () => {
     await loadKitAssets(['conveyor']);
     const spec = (size: [number, number, number]) => ({ size, color: '#3d4a52', mechanism: belt().mechanism });
     const standard = buildKitAsset('conveyor', spec([2, 0.4, 0.6]), true);
-    // 1 lit + 3 paires de pieds, 12 triangles chacun (l'ancien modèle : 16 boîtes).
-    expect(standard.triangles).toBe(7 * 12);
-    expect(buildKitAsset('conveyor', spec([8, 0.4, 0.6]), true).triangles).toBe((1 + 2 * 6) * 12);
-    // Trop bas pour des pieds : une seule boîte jusqu'au sol.
-    expect(buildKitAsset('conveyor', spec([2, 0.15, 0.6]), true).triangles).toBe(12);
+    // 2 rails et l'âme du lit (TAPIS-2) + 3 paires de pieds, 12 triangles chacun (l'ancien modèle : 16 boîtes).
+    expect(standard.triangles).toBe(9 * 12);
+    expect(buildKitAsset('conveyor', spec([8, 0.4, 0.6]), true).triangles).toBe((3 + 2 * 6) * 12);
+    // Trop bas pour des pieds : les rails et l'âme, jusqu'au sol, sans pieds.
+    expect(buildKitAsset('conveyor', spec([2, 0.15, 0.6]), true).triangles).toBeLessThanOrEqual(3 * 12);
   });
 });

@@ -13,6 +13,8 @@ import { alongAxis, onLevel } from '../content/tube-points';
 import { arrowAt, GIZMO_SCALE, rayAxis } from '../runtime/editor-pick';
 import { clampLevel, DUCT_LEVEL_RANGE, joinPoints, movedGroup, ductBase, ductCentre, ductHandles, ductMiddles, ductOutline, HANDLE_LIFT, movedPoints, sideAt, snapTo, squareCorner } from '../content/duct-edit';
 import { DUCT_BELT_SPEEDS } from '../content/duct-belt';
+import type { BeltLook } from '../content/conveyor-look';
+import { BELT_LOOKS } from '../content/conveyor-look-names';
 import { DUCT_FILLS, DUCT_GAUGES, ductGauge, type DuctFill, type DuctGauge } from '../content/duct-fill';
 
 /*
@@ -589,7 +591,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     const options = [['0', 'aucun'], ...([1, -1] as const).flatMap(way => (Object.keys(DUCT_BELT_SPEEDS) as (keyof typeof DUCT_BELT_SPEEDS)[])
       .map(key => [String(way * DUCT_BELT_SPEEDS[key]), `${way > 0 ? 'vers l’arrivée' : 'vers le départ'}, ${names[key]}`]))];
     if (now && !options.some(([value]) => Number(value) === now)) options.push([String(now), `${now > 0 ? 'vers l’arrivée' : 'vers le départ'}, ${Math.abs(now)} m/s`]);
-    return `<label class="duct-row" title="Un tapis roulant au fond du conduit : il monte et descend avec lui, et ses virages sont relevés (R-01 est porté dans le tournant)">Tapis roulant <select data-duct-belt>${options.map(([value, label]) => `<option value="${value}"${Number(value) === now ? ' selected' : ''}>${escape(label!)}</option>`).join('')}</select></label>`;
+    return `<label class="duct-row" title="Un tapis roulant au fond du conduit : il monte et descend avec lui, et ses virages sont relevés (R-01 est porté dans le tournant)">Tapis roulant <select data-duct-belt>${options.map(([value, label]) => `<option value="${value}"${Number(value) === now ? ' selected' : ''}>${escape(label!)}</option>`).join('')}</select></label>${now ? `<label class="duct-row" title="L’aspect de la bande (lot TAPIS-2)">Aspect du tapis <select data-duct-belt-look>${BELT_LOOKS.map(([value, label, help]) => `<option value="${value}" title="${escape(help)}"${value === (duct.beltLook ?? 'chevron') ? ' selected' : ''}>${escape(label)}</option>`).join('')}</select></label>` : ''}`;
   }
 
   function render() {
@@ -749,6 +751,8 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
       if (!duct) return;
       setFan(box.dataset.ductEndFan === '1' ? duct.points.length - 2 : 0, box.checked);
     };
+    const beltLook = q<HTMLSelectElement>('[data-duct-belt-look]');
+    if (beltLook) beltLook.onchange = () => patchDuct(item => ({ ...item, beltLook: beltLook.value === 'chevron' ? undefined : beltLook.value as BeltLook }));
     for (const select of all<HTMLSelectElement>('[data-duct-side-belt]')) select.onchange = () => {
       const side = Number(select.dataset.ductSideBelt);
       patchDuct(item => {

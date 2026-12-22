@@ -79,6 +79,8 @@ export const calculations = ['add', 'subtract', 'multiply', 'min', 'max'] as con
 /** How a timer answers its input (v31). */
 export const timerModes = ['hold', 'pulse', 'repeat'] as const;
 const color = z.string().check(z.regex(/^#[0-9a-f]{6}$/i));
+/** Designs of a moving belt (lot TAPIS-2, content/conveyor-look.ts); absent: chevrons. */
+const beltLook = z.enum(['ribs', 'slats', 'rollers', 'links', 'arrows']);
 /** Look and way of a duct's hatch (lot AC-5): every field optional, `{}` the plain rising panel. */
 const hatchStyle = z.strictObject({
   look: z.optional(z.enum(['grate', 'flap'])),
@@ -632,6 +634,9 @@ const mechanisms = z.discriminatedUnion('type', [
     type: z.literal('conveyor'), axis: z.enum(['x', 'z']), speed: num(-3, 3), acceleration: z._default(num(0.1, 20), 2), on: flag(true), approach: z.optional(num(0.3, 5)),
     /** Look only (lot CONVOYEURS-1): guide bars, mesh guards or solid sides along its edges; absent, bare. */
     sides: z.optional(z.enum(['guide', 'grid', 'wall'])),
+    /** Look only (lot TAPIS-2): the design of its surface (absent: rubber with chevrons) and the colour of its marks. */
+    look: z.optional(beltLook),
+    tint: z.optional(color),
     /** Look only (lot CONVOYEURS-1): its legs go this far under its box, down to the floor (a belt in the air). */
     legs: z.optional(num(0, 20)),
     /**
@@ -1007,6 +1012,8 @@ export const floorPlanSchema = z.strictObject({
      * way. It goes up and down its climbs and round its corners, which are banked (« virage relevé »).
      */
     belt: z.optional(num(-3, 3)),
+    /** The design of its belt (lot TAPIS-2; absent: chevrons). */
+    beltLook: z.optional(beltLook),
     /** Its inside width (lot CONDUITS-11, greg 2026-12-20 « plusieurs tailles »), 0,5 to 1,2 m; absent 0,6. */
     width: z.optional(num(0.5, 1.2)),
     /**
@@ -1809,6 +1816,9 @@ export const roomDocumentSchema = z.strictObject({
     speed: z.optional(num(-3, 3)),
     /** Dressing of its edges: guide bars, mesh guards or solid sides (absent: bare). */
     sides: z.optional(z.enum(['guide', 'grid', 'wall'])),
+    /** Design of its belt and colour of its marks (lot TAPIS-2). */
+    look: z.optional(beltLook),
+    tint: z.optional(color),
     color: z.optional(color),
   })).check(z.maxLength(16))),
 }).check(z.superRefine((room, context) => {
