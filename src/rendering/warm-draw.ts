@@ -15,7 +15,7 @@ export interface WarmDraw {
 
 /**
  * Draws one object alone, on one pixel of the view, under a set of lights not on screen yet (lot
- * LAMPE-1, docs/155). A linked program is not a ready one: many graphics stacks finish it at its
+ * LAMPE-1). A linked program is not a ready one: many graphics stacks finish it at its
  * first draw only. Lighting R-01's lamp drew every material of the room with a new program in one
  * frame, a freeze of several seconds on a slow machine, although all had been compiled ahead.
  * Called just before the real frame, which covers the pixel. Everything it touches is put back.
