@@ -1165,7 +1165,7 @@ export const floorPlanSchema = z.strictObject({
     fake: z.optional(z.array(text(1, 16)).check(z.maxLength(8))),
     /**
      * Its cabin (lot ASC-3, a lift of a core with doors), optional: seconds its doors stay open (6
-     * when absent) and the lower 1,2 m of its walls (wood when absent).
+     * when absent) and the lower metre of its walls (wood when absent).
      */
     doorTime: z.optional(num(2, 60)),
     trim: z.optional(z.enum(['wood', 'metal', 'plastic'])),

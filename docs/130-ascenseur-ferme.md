@@ -87,9 +87,9 @@ plafond… bien gérer la contamination de lumière si ça ouvre vers une pièce
   reste allumé tant que la cabine est là, portes fermées ou non. Plan : `lifts[].doorTime` (6 s par défaut).
 - **Panneau d'étages** dans la cabine, à droite de la baie vue de l'intérieur : une plaque et un
   bouton par étage (6 au plus), à hauteur de R-01. Le panneau à l'écran reste celui qui commande.
-- **Habillage** : moquette au sol (la plateforme), parois en deux parties (bas jusqu'à 1,2 m en bois,
+- **Habillage** : moquette au sol (la plateforme), parois en deux parties (bas jusqu'à 1 m, abaissé depuis 1,2 m à la demande de greg, en bois,
   métal brossé ou plastique noir, `lifts[].trim`, haut en métal brossé), miroir à mi-hauteur sur la
-  paroi en face de la porte (faux miroir : panneau clair, brillant, sans second rendu), plafonnier lumineux.
+  paroi en face de la porte (faux miroir : panneau clair, brillant, sans second rendu), une seule dalle blanche lumineuse au plafond.
   Réglages dans Construire › Pièces › Escaliers et ascenseurs : « Habillage », « Portes ouvertes ».
 - **Lumière** : la gaine d'une cabine est toujours éclairée (`litShafts`, `darkRooms`), même découpée
   dans une pièce noire dont elle avait copié la lumière (elle était noire). Portes ouvertes sur une

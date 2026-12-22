@@ -880,7 +880,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       <button type="button" data-room-lift-remove="${escape(item.id)}" title="Retirer l’ascenseur">Retirer</button>
       ${between.length ? `<span class="room-lift-stops">Arrêts : ${between.map(storey => `<label><input type="checkbox" data-room-lift-stop="${escape(item.id)}" value="${storey}"${served.has(storey) ? ' checked' : ''}> ${escape(storeyLabel(whole!, storey))}</label>`).join('')}</span>` : ''}
       <label class="room-lift-fake" title="Étages affichés sur son panneau mais jamais desservis : le bâtiment paraît plus grand. Séparés par des virgules, 8 au plus, du bas vers le haut ; « -1 », « Sous-sol » se rangent sous les étages desservis, les autres au-dessus.">Faux étages <input type="text" maxlength="140" placeholder="-2, -1, Toit" data-room-lift-fake="${escape(item.id)}" value="${escape((item.fake ?? []).join(', '))}"></label>
-      ${item.core && item.mode === 'auto' ? `<span class="room-lift-cabin"><label title="Bas des parois de la cabine, jusqu’à 1,2 m">Habillage <select data-room-lift-trim="${escape(item.id)}">${(['wood', 'metal', 'plastic'] as const).map(trim => `<option value="${trim}"${(item.trim ?? 'wood') === trim ? ' selected' : ''}>${{ wood: 'bois', metal: 'métal', plastic: 'plastique noir' }[trim]}</option>`).join('')}</select></label>
+      ${item.core && item.mode === 'auto' ? `<span class="room-lift-cabin"><label title="Bas des parois de la cabine, jusqu’à 1 m">Habillage <select data-room-lift-trim="${escape(item.id)}">${(['wood', 'metal', 'plastic'] as const).map(trim => `<option value="${trim}"${(item.trim ?? 'wood') === trim ? ' selected' : ''}>${{ wood: 'bois', metal: 'métal', plastic: 'plastique noir' }[trim]}</option>`).join('')}</select></label>
       <label title="Les portes se referment seules après ce temps ; un appel à l’étage les rouvre, jamais sur R-01">Portes ouvertes <input type="number" min="2" max="60" step="1" value="${item.doorTime ?? DOOR_TIME}" data-room-lift-door-time="${escape(item.id)}"> s</label></span>` : ''}</li>`;
     }).join('');
     const liftEdit = (id: string | undefined, patch: (item: NonNullable<FloorPlan['lifts']>[number]) => NonNullable<FloorPlan['lifts']>[number], done: string) => {
@@ -926,7 +926,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
         const next: typeof item = { ...item, trim };
         if (trim === 'wood') delete next.trim;
         return next;
-      }, `Cabine habillée de ${pick.selectedOptions[0]?.textContent ?? trim} jusqu’à 1,2 m.`);
+      }, `Cabine habillée de ${pick.selectedOptions[0]?.textContent ?? trim} jusqu’à 1 m.`);
     };
     for (const input of liftList.querySelectorAll<HTMLInputElement>('[data-room-lift-door-time]')) input.onchange = () => {
       const value = Math.round(Math.min(60, Math.max(2, Number(input.value) || DOOR_TIME)));

@@ -208,13 +208,14 @@ function wallButton(plan: FloorPlan, lift: PlanLift, storey: number, index: numb
   return { id, parts };
 }
 
-/** The lower 1,2 m of the cabin's walls (lot ASC-3, `trim`): wood by default, brushed metal, black plastic. */
+/** The lower metre of the cabin's walls (lot ASC-3, `trim`): wood by default, brushed metal, black plastic. */
 const TRIMS = {
   wood: { color: '#8a5a36', surface: { material: 'wood', tint: '#8a5a36' } },
   metal: { color: '#7d868c', surface: { material: 'brushed-metal', tint: '#7d868c' } },
   plastic: { color: '#24272a', surface: { material: 'plaster', tint: '#24272a', roughness: 0.35 } },
 } as const;
-const TRIM_HEIGHT = 1.2;
+// greg (2026-12-22 18 h 19): « descendre un peu la séparation haut / bas des murs »: 1 m, the mirror's foot.
+const TRIM_HEIGHT = 1;
 const PANEL = { color: '#3a4046', button: '#e48a3c', mirror: '#dde8ee', light: '#fff4dc' } as const;
 
 /**
@@ -224,7 +225,7 @@ const PANEL = { color: '#3a4046', button: '#e48a3c', mirror: '#dde8ee', light: '
  * à mi-hauteur en face… moquette… un contour jusqu'à 1,2 m… une fausse lumière au plafond »): on the
  * side of a landing door, a front with a doorway as wide and two leaves of the same lift doors that
  * slide apart with them, hidden behind the front (between the cabin and the landing); the panel of
- * floors beside the doorway, on the right seen from inside; the other walls trimmed up to 1,2 m, a
+ * floors beside the doorway, on the right seen from inside; the other walls trimmed up to 1 m (1,2 m first), a
  * mirror over the trim of the wall facing the door, a glowing panel under the roof, carpet (the deck).
  */
 function cabin(plan: FloorPlan, lift: PlanLift, rect: Rect, bottom: number, floors: readonly number[], doors: readonly Landing[]): { entities: Entity[]; doors: string[] } {
@@ -268,7 +269,7 @@ function cabin(plan: FloorPlan, lift: PlanLift, rect: Rect, bottom: number, floo
   for (const side of sides) {
     const front = fronts.get(String(side.n));
     if (!front) {
-      // A wall: the trim up to 1,2 m, metal above; the mirror on the one facing the door.
+      // A wall: the trim up to 1 m, metal above; the mirror on the one facing the door.
       const low = Math.min(TRIM_HEIGHT, height - 0.1);
       part(`cabine-${count}`, 'Paroi de la cabine (bas)', ...box(side, side.from, side.to, 0, low), trim);
       part(`cabine-${count}-haut`, 'Paroi de la cabine', ...box(side, side.from, side.to, low, height), metal);
@@ -324,10 +325,10 @@ function cabin(plan: FloorPlan, lift: PlanLift, rect: Rect, bottom: number, floo
     }
     count++;
   }
-  // The roof and, under it, its light: a glowing panel (no light of its own, the shaft is lit).
+  // The roof and, under it, its light: one white glowing slab (greg: « une unique dalle blanche »).
   part('toit', 'Toit de la cabine', [lift.x, floor + height + wall / 2, lift.z], [rect.width - 2 * inset, wall, rect.depth - 2 * inset], metal, { solid: false });
-  part('plafonnier', 'Plafonnier de la cabine', [lift.x, floor + height - 0.006, lift.z], [(rect.width - 2 * wall) * 0.6, 0.012, (rect.depth - 2 * wall) * 0.6],
-    { color: PANEL.light, surface: { material: 'ceiling-tiles', tint: '#ffffff', emission: 1.1 } }, { solid: false, castShadow: false });
+  part('plafonnier', 'Plafonnier de la cabine', [lift.x, floor + height - 0.006, lift.z], [(rect.width - 2 * wall) * 0.7, 0.012, (rect.depth - 2 * wall) * 0.7],
+    { color: PANEL.light, surface: { material: 'plaster', tint: '#ffffff', emission: 1.1 } }, { solid: false, castShadow: false });
   return { entities, doors: leaves };
 }
 
