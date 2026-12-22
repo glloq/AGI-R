@@ -46,6 +46,7 @@ test('Conduits : prolongé depuis son bout, style gardé pour le suivant, suppri
   await expect(side.locator('[data-duct-item]')).toHaveCount(2);
 
   // Its style changed, kept for the next ducts.
+  await side.locator('[data-duct-fold="style"] > summary').click();
   await side.locator('[data-duct-look="rust"]').click();
   await expect(side.locator('[data-duct-look="rust"]')).toHaveAttribute('aria-pressed', 'true');
   await side.locator('[data-duct-style-keep]').click();
@@ -221,6 +222,7 @@ test('Conduits : une pente glissante et un ventilateur au fond d’un cul-de-sac
   await side.locator('[data-duct-end-fan="1"]').uncheck();
   await expect(view).toHaveAttribute('data-duct-fans', '');
   // Lot CONDUITS-11: this duct 80 cm wide.
+  await left.locator('[data-duct-fold="style"] > summary').click();
   const width = left.locator('[data-duct-style="chosen"] [data-duct-width]');
   await width.selectOption('0.8');
   await expect(width).toHaveValue('0.8');

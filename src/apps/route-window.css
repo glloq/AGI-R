@@ -196,9 +196,9 @@
 .duct-gauges button { flex: 1; height: 28px; margin: 0; padding: 0 6px; font-size: 12px; white-space: nowrap; }
 .duct-gauges button[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
 /* The rooms of the storey: the name, then its size apart (no « Quai6 × 6 m »). */
-:is(.room-side [data-room-item], [data-door-tool-item]) .route-item-name { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; width: 100%; }
+:is(.room-side [data-room-item], [data-door-tool-item], [data-duct-item]) .route-item-name { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; width: 100%; }
 .room-side [data-room-item] .route-item-name small { flex: none; opacity: .75; }
-[data-door-tool-item] .route-item-name small { min-width: 0; overflow: hidden; text-overflow: ellipsis; opacity: .75; }
+[data-door-tool-item] .route-item-name small, [data-duct-item] .route-item-name small { min-width: 0; overflow: hidden; text-overflow: ellipsis; opacity: .75; }
 /* PIECES-4 à 6 : barre des étages, hauteur libre, lien des pièces collées. */
 .room-side .room-storeys { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .room-side .room-storeys-title { font-size: 12px; opacity: .8; margin-right: 2px; }
@@ -258,3 +258,15 @@
 .room-side .room-hatch { font-size: 12px; }
 .room-side .room-hatch button { height: 26px; margin: 0; padding: 0 8px; font-size: 12px; }
 .room-side .room-lift-fake input { padding: 4px 6px; color: inherit; font: inherit; background: #101c25; border: 1px solid #3d535e; border-radius: 5px; }
+/* INSPECTEUR-9: the duct tool at the size of the other tools; a name and its list on one line. */
+.duct-side .duct-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin: 0; font-size: 12px; }
+.duct-side .duct-row > select { flex: 0 1 58%; height: 28px; margin: 0; padding: 0 6px; font-size: 12px; }
+.duct-side .duct-check, .duct-side .hint, .duct-side .duct-fit { margin: 0; font-size: 12px; }
+.duct-side .duct-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.duct-side .duct-actions button, .duct-side .duct-plan-link { min-height: 28px; margin: 0; padding: 3px 6px; font-size: 12px; white-space: normal; }
+.duct-side .duct-raise { display: flex; gap: 3px; }
+.duct-side .duct-raise button { width: 30px; min-height: 26px; margin: 0; padding: 0; font-size: 12px; }
+.duct-side summary { cursor: pointer; font-size: 12px; font-weight: 600; }
+.duct-side summary small { font-weight: 400; color: var(--muted); }
+.duct-style[open] > summary, .duct-hatch[open] > summary { margin-bottom: 4px; }
+.duct-style > :not(summary) + *, .duct-hatch > :not(summary) + * { margin-top: 4px; }

@@ -53,7 +53,7 @@ test('Conduits : tracé dans la vue à angle droit, point glissé, monté au cla
   await page.keyboard.press('PageUp');
   await page.keyboard.press('PageUp');
   await expect(view).toHaveAttribute('data-duct-levels', '0.1,0,0');
-  await expect(side.locator('[data-duct-chosen]')).toContainText('point 1 à 0,1 m du sol');
+  await expect(side.locator('[data-duct-part="end-0"]')).toContainText('0,1 m du sol');
   // « Point au sol » brings it back.
   await side.locator('[data-duct-floor-point]').click();
   await expect(view).toHaveAttribute('data-duct-levels', '0,0,0');
@@ -218,6 +218,9 @@ test('Conduits : le conduit entier glissé par sa poignée centrale, habillage e
   // Its dress, from the tool.
   // Lot CONDUITS-3: the same « Style » card as for the next duct, on the chosen one.
   await expect(side.locator('[data-duct-style="chosen"]')).toBeVisible();
+  // INSPECTEUR-9: one line until it is opened, then open through every change.
+  await expect(side.locator('[data-duct-look="galva"]')).toBeHidden();
+  await side.locator('[data-duct-fold="style"] > summary').click();
   await side.locator('[data-duct-look="galva"]').click();
   await expect(side.locator('[data-duct-look="galva"]')).toHaveAttribute('aria-pressed', 'true');
   const light = side.locator('[data-duct-light]');

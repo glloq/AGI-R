@@ -124,14 +124,14 @@ export function sharedWalls(plan: FloorPlan, roomId: string): { segment: Segment
  * they share (1.2 m long at least), a passage or a door. An opening refused by the plan's check is
  * left out (the rooms stay apart, the reason is said).
  */
-export function linkRoom(plan: FloorPlan, roomId: string, link: RoomLink): { plan: FloorPlan; linked: string[]; refused?: string } {
+export function linkRoom(plan: FloorPlan, roomId: string, link: RoomLink, among: (other: string) => boolean = () => true): { plan: FloorPlan; linked: string[]; refused?: string } {
   if (link === 'none') return { plan, linked: [] };
   let next = plan;
   const linked: string[] = [];
   let refused: string | undefined;
   const done = new Set<string>();
   for (const wall of sharedWalls(plan, roomId)) {
-    if (done.has(wall.other) || wall.length < 1.2 - EPS) continue;
+    if (done.has(wall.other) || wall.length < 1.2 - EPS || !among(wall.other)) continue;
     done.add(wall.other);
     const middle = (wall.segment.from + wall.segment.to) / 2;
     const at: Point = wall.segment.axis === 'x' ? [middle, wall.segment.line] : [wall.segment.line, middle];
@@ -144,12 +144,30 @@ export function linkRoom(plan: FloorPlan, roomId: string, link: RoomLink): { pla
   return refused ? { plan: next, linked, refused } : { plan: next, linked };
 }
 
+/** The doors `plan` has over `before`, as a lift's landing doors (ASC-1): two sliding leaves that open when the cabin is there. */
+export function withLandingDoors(before: FloorPlan, plan: FloorPlan): FloorPlan {
+  const known = new Set(before.doors.map(door => door.id));
+  return floorPlanSchema.parse({ ...plan, doors: plan.doors.map(door => (known.has(door.id) ? door : { ...door, kind: 'door' as const, look: 'elevator' as const, motion: 'slide2' as const, auto: false, frame: 'metal' as const })) });
+}
+
+/**
+ * LIENS-12 (docs/140): a stairwell or a lift is a way through, so a room drawn against it is always
+ * joined to it, solid walls chosen or not. `lifts`: the cores that hold a lift (landing doors).
+ */
+function joinCores(plan: FloorPlan, roomId: string, link: RoomLink, lifts: ReadonlySet<string>) {
+  const coreOf = (id: string) => plan.rooms.find(room => room.id === id)?.core;
+  const stairs = linkRoom(plan, roomId, link === 'none' ? 'passage' : link, id => { const core = coreOf(id); return core !== undefined && !lifts.has(core); });
+  const landings = linkRoom(stairs.plan, roomId, 'door', id => { const core = coreOf(id); return core !== undefined && lifts.has(core); });
+  const refused = stairs.refused ?? landings.refused;
+  return { plan: landings.linked.length ? withLandingDoors(stairs.plan, landings.plan) : landings.plan, cores: [...stairs.linked, ...landings.linked], ...(refused ? { refused } : {}) };
+}
+
 /**
  * A room drawn from outside the rooms of a storey's plan (PIECES-6): set against the walls near
  * its sides, then linked to the rooms it touches. Undefined when the rectangle still overlaps a
  * room (the pen of the plan decides then: a notch, a room grown…).
  */
-export function roomBeside(plan: FloorPlan, a: Point, b: Point, step: number, link: RoomLink): { plan: FloorPlan; id: string; linked: string[]; refused?: string; rect: Rect } | { reason: string; rect: Rect } | undefined {
+export function roomBeside(plan: FloorPlan, a: Point, b: Point, step: number, link: RoomLink, lifts: ReadonlySet<string> = new Set()): { plan: FloorPlan; id: string; linked: string[]; cores: string[]; refused?: string; rect: Rect } | { reason: string; rect: Rect } | undefined {
   if (roomAt(plan, a[0], a[1])) return undefined;
   const { rect } = snapToWalls(plan, rectBetween(a, b), 0.45, step);
   if (plan.rooms.some(room => roomRects(room).some(part => {
@@ -159,7 +177,9 @@ export function roomBeside(plan: FloorPlan, a: Point, b: Point, step: number, li
   if (rect.width < 1 - EPS || rect.depth < 1 - EPS) return { reason: 'Pièce trop petite : 1 m de côté au moins.', rect };
   const made = roomOfRects(plan, [rect]);
   if (made.kind !== 'room') return { reason: made.kind === 'invalid' ? made.reason : 'Pièce impossible ici.', rect };
-  return { ...linkRoom(made.plan, made.id, link), id: made.id, rect };
+  const joined = joinCores(made.plan, made.id, link, lifts);
+  const others = linkRoom(joined.plan, made.id, link, id => joined.plan.rooms.find(room => room.id === id)?.core === undefined);
+  return { ...joined, ...others, id: made.id, rect };
 }
 
 /** Every room a straight wall bounds, on either side (PIECES-10). */

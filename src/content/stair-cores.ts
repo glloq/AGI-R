@@ -3,7 +3,7 @@ import { checkFloorPlan, doorPlacement, leadsNowhere, mayLeadNowhere } from './f
 import { HUMAN_STEP, STAIRS_SLOPE, storeyCount, storeyElevation, storeyLabel, storeyPlan, withStorey } from './floor-plan-storeys';
 import { nextId, roomOfRects } from './floor-plan-ops';
 import { intersection, type Rect } from './plan-rects';
-import { linkRoom, planOutline, removeTopStorey, type RoomLink } from './rooms-in-view';
+import { linkRoom, planOutline, removeTopStorey, withLandingDoors, type RoomLink } from './rooms-in-view';
 import { floorPlanSchema, MAX_STOREY, type FloorPlan } from './room';
 
 /**
@@ -155,11 +155,7 @@ export function addCore(whole: FloorPlan, spec: CoreSpec): { plan: FloorPlan; id
     const tagged = floorPlanSchema.parse({ ...made.plan, rooms: made.plan.rooms.map(room => room.id === made.id ? { ...room, label: `${spec.kind === 'lift' ? 'Ascenseur' : 'Cage d’escalier'} (${storeyLabel(plan, storey).toLowerCase()})`.slice(0, 40), core: id } : room) });
     const linked = linkRoom(tagged, made.id, spec.kind === 'lift' && spec.link !== 'none' ? 'door' : spec.link);
     // Lot ASC-1: into a lift, lift doors (two sliding leaves) that open only when the cabin is there.
-    if (spec.kind === 'lift') {
-      const before = new Set(tagged.doors.map(door => door.id));
-      const doors = linked.plan.doors.map(door => (before.has(door.id) ? door : { ...door, kind: 'door' as const, look: 'elevator' as const, motion: 'slide2' as const, auto: false, frame: 'metal' as const }));
-      plan = withStorey(plan, storey, floorPlanSchema.parse({ ...linked.plan, doors }));
-    } else plan = withStorey(plan, storey, linked.plan);
+    plan = withStorey(plan, storey, spec.kind === 'lift' ? withLandingDoors(tagged, linked.plan) : linked.plan);
   }
   // What climbs in it.
   if (spec.kind === 'lift') {
@@ -203,7 +199,8 @@ export { CAGE, HUMAN_CAGE };
 /**
  * Where a core of the size it needs goes for a point under the pointer (ESC-2: laid with one click,
  * seen before): centred on it, turned by `direction`, then slid against the nearest walls of the
- * storey within `reach` (outside the rooms, sharing their wall: no wall more than needed).
+ * storey within `reach` (outside the rooms, sharing their wall: no wall more than needed). Over a
+ * room, it goes to the other side of its nearest wall.
  */
 export function coreRectAt(plan: FloorPlan, point: readonly [number, number], need: { length: number; across: number }, direction: Direction, reach = 0.8): Rect {
   const alongX = direction[1] === 'x';
@@ -226,7 +223,28 @@ export function coreRectAt(plan: FloorPlan, point: readonly [number, number], ne
   };
   rect = { ...rect, x: round(rect.x + slide('x')) };
   rect = { ...rect, z: round(rect.z + slide('z')) };
-  return rect;
+  return overlapsRooms(plan, rect) ? outsideRect(plan, point, width, depth) ?? rect : rect;
+}
+
+/**
+ * LIENS-12 (docs/140): a click inside a room, near its wall or not, lays the core on the other side
+ * of the nearest wall that has the place for it, instead of refusing it.
+ */
+function outsideRect(plan: FloorPlan, point: readonly [number, number], width: number, depth: number): Rect | undefined {
+  let best: { rect: Rect; far: number } | undefined;
+  for (const side of planOutline(plan).sides) {
+    const alongX = side.axis === 'x';
+    const [span, thick] = alongX ? [width, depth] : [depth, width];
+    const middle = point[alongX ? 0 : 1] - span / 2;
+    // Along the wall: under the pointer, kept within the wall when it is long enough.
+    const along = side.to - side.from >= span ? Math.min(Math.max(middle, side.from), side.to - span) : (side.from + side.to - span) / 2;
+    for (const across of [side.line - thick, side.line]) {
+      const rect = alongX ? { x: round(along), z: round(across), width, depth } : { x: round(across), z: round(along), width, depth };
+      const far = Math.hypot(rect.x + width / 2 - point[0], rect.z + depth / 2 - point[1]);
+      if ((!best || far < best.far) && !overlapsRooms(plan, rect)) best = { rect, far };
+    }
+  }
+  return best?.rect;
 }
 
 /** Whether a rectangle overlaps a room of a storey's plan. */
