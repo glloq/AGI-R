@@ -43,7 +43,7 @@ export interface BootSequence {
 }
 
 /** HUD elements in the order they come (before the capabilities, one by one). */
-const ORDER = ['.robot-aim', '.player-gear', '.player-zia-network', '.player-battery', '.robot-head', '.robot-view-controls', '.photo-slots', '.key-hints-left', '.key-hints-right', '.robot-modes'];
+const ORDER = ['.robot-aim', '.player-gear', '.player-zia-network', '.player-battery', '.robot-head', '.robot-view-controls', '.photo-slots', '.key-hints-left', '.key-hints-right', '.robot-modes', '.robot-arms'];
 /** Shown at the very end, with the free robot: messages and the status line. */
 const LATE = ['.announcement', '.zia-notify', '.zia-bubbles', '[data-status]', '.interact-button', '.jump-charge'];
 

@@ -108,6 +108,8 @@ export const worldSnapshotSchema = z.strictObject({
   capabilities: z.optional(z.array(z.enum(capabilityIds)).check(z.maxLength(capabilityIds.length))),
   /** Capabilities known, faulty or switched off by reactions (ADR 0087); absent: the level's start states. */
   capabilityStates: z.optional(capabilityStatesSchema),
+  /** RIG-12: R-01's arms are out (R); absent: stowed (or out when it holds something, older snapshots). */
+  arms: z.optional(z.literal(true)),
   /** The trainee's straitjacket, when an action of R-01 changed it (lot SORTIE-1); absent: as the level starts. */
   straitjacket: z.optional(z.boolean()),
   /** Robot projector and its photo slots (logical contents); absent in older snapshots: off, empty. */
@@ -122,6 +124,18 @@ export const worldSnapshotSchema = z.strictObject({
   routeWaits: z.optional(z.record(id, z.number().check(z.gte(0), z.lte(30)))),
   /** Trap platforms (v97, lot P-3): fallen or not, and seconds R-01 stood on one or since it fell. */
   traps: z.optional(z.record(id, z.strictObject({ down: z.boolean(), seconds: z.number().check(z.gte(0), z.lte(120)) }))),
+  /** The slimes (docs/147): their clock, whose turn it is to decide, and where each one is and what it is after. */
+  slimes: z.optional(z.strictObject({
+    tick: z.int().check(z.gte(0)), cursor: z.int().check(z.gte(0)),
+    actors: z.record(id, z.strictObject({
+      at: position, yaw: finite, fall: finite, contact: z.boolean(), recoil: z.int().check(z.gte(0), z.lte(300)),
+      steering: z.strictObject({
+        mode: z.enum(['sleep', 'follow', 'observe', 'search']), enabled: z.boolean(), detected: z.boolean(), blocked: z.boolean(),
+        dueTick: z.int(), phase: z.int(), lastSeenTick: z.int(), targetX: finite, targetZ: finite, heading: finite, speed: positive,
+        detourHeading: finite, detourUntil: z.int(), side: z.union([z.literal(-1), z.literal(1)]),
+      }),
+    })),
+  })),
   /** The last checkpoint R-01 went through (lot P-3b). */
   checkpoint: z.optional(z.strictObject({ position, heading: z.number() })),
   /** Where a fall into a pit sends R-01 back (lot P-3), then the safe place after it. */
@@ -211,6 +225,8 @@ export type WorldAction =
   | { readonly type: 'enter-number'; readonly entity: string; readonly value: number }
   /** Focus panel: one explicit operation of an AGI-R console (`item`: the floppy to insert). */
   | { readonly type: 'console'; readonly entity: string; readonly op: 'power-on' | 'power-off' | 'eject' | 'insert'; readonly item?: string }
+  /** Arms out or stowed (R, RIG-12); without `out`, the other way round. The gripper needs them out. */
+  | { readonly type: 'arms'; readonly out?: boolean }
   | { readonly type: 'grip' }
   | { readonly type: 'rotate-grip'; readonly direction: -1 | 1 }
   /**

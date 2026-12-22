@@ -920,12 +920,18 @@ export function startSession(
   overheatLed.setAttribute('role', 'status');
   overheatLed.setAttribute('aria-label', 'Voyant de surchauffe de la lampe');
   host.append(overheatLed);
-  const modeHud = mountRobotModeHud(robotControls, mode => queue.push({ type: 'mode', mode }));
+  const modeHud = mountRobotModeHud(robotControls, mode => queue.push({ type: 'mode', mode }), () => queue.push({ type: 'arms' }));
   /** Writes the mode selector when the mode changed (after a tick, never per frame). */
   function presentMode() {
     if (modeHud.set(world.robotModes, world.body.mode)) expose('robotModes', modeHud.describe());
   }
   presentMode();
+  /** RIG-12: the arms' button, where the gripper can be used; asked after each tick, written when it changed. */
+  function presentArms() {
+    const arms = world.arms ? 'out' : world.can('gripper') ? 'in' : undefined;
+    if (modeHud.setArms(arms)) expose('robotArms', arms ?? '');
+  }
+  presentArms();
   // Floor panel of the lift R-01 rides (lot ESC-3), written after a tick when it changed.
   const liftHud = mountLiftPanelHud(host, (entity, stop) => queue.push({ type: 'call-lift', entity, stop }));
   function presentLift() {
@@ -1418,6 +1424,12 @@ export function startSession(
         const why = world.modeRefusal(action.mode);
         if (why) capabilityNotice = ` · ${robotModeRefusal(action.mode, why)}`;
       }
+      if (action.type === 'arms' || (action.type === 'rotate-grip' && result === false)) {
+        const why = result === false && (action.type === 'arms' || world.heldObject) ? world.armsRefusal() : undefined;
+        gripNotice = why === 'held' ? ' · Bras : posez d’abord l’objet (G)'
+          : why === 'space' ? ' · Bras : pas la place de se redresser ici'
+            : why === 'battery' ? ' · Bras : batterie trop faible, R-01 reste replié' : '';
+      }
       // The photo taken becomes the last one only if World accepted it (battery, order of actions).
       if (action.type === 'photo') photo.settle(action.content, result === true);
       // World recorded or undid a photo (logic): the pixels follow, and the campaign saves them.
@@ -1439,7 +1451,7 @@ export function startSession(
       react(reactionForAction(action, result, acted?.mechanism?.type));
       // A refusal for want of a capability explains itself; any action that works clears it.
       const needs: CapabilityId | undefined = action.type === 'lamp' ? 'lamp' : action.type === 'jump' ? 'jump'
-        : action.type === 'grip' || action.type === 'rotate-grip' ? 'gripper' : action.type === 'photo' ? 'camera'
+        : action.type === 'grip' || action.type === 'rotate-grip' || (action.type === 'arms' && !world.arms) ? 'gripper' : action.type === 'photo' ? 'camera'
           : action.type === 'memorize' || (action.type === 'photo-undo' && action.slot === 'memory') ? 'photoMemory'
             : action.type === 'projector' ? (!world.can('projector') ? 'projector' : action.slot === 'memory' || action.disk ? 'photoMemory' : undefined)
               : undefined;
@@ -1451,6 +1463,7 @@ export function startSession(
       if ((action.type === 'lamp' || action.type === 'lamp-power') && result === false && world.body.overheated) capabilityNotice = OVERHEAT_NOTICE;
       if (action.type === 'grip') {
         gripNotice = result === 'blocked' && !world.can('gripper') ? ''
+          : result === 'stowed' ? ' · Bras rangés : R pour les sortir'
           : result === 'blocked' ? ' · Pince : emplacement bloqué'
           : result === 'empty' ? ' · Pince : aucun objet à portée devant le robot'
             : result === 'placed' ? ' · Objet posé' : '';
@@ -1510,6 +1523,7 @@ export function startSession(
       else logTruncated = true;
     }
     presentLift();
+    presentArms();
     tickIndex++;
   }
 
@@ -1952,8 +1966,9 @@ export function startSession(
       const hintSource = {
         modes: world.robotModes, neck: mode.neck.min !== mode.neck.max, turn: mode.aim.yaw > 0, lean: mode.aim.roll > 0,
         can: (id: CapabilityId) => presence(id) === 'ready', photo: Boolean(pictures.last || pictures.memory), zia: usesZia,
+        arms: world.arms, holding: Boolean(world.heldObject),
       };
-      const hintKey = firstPerson ? [hintSource.modes.join('/'), hintSource.neck, hintSource.turn, hintSource.lean, hintSource.photo, ...(['camera', 'zoom', 'projector', 'lamp', 'gripper', 'notebook', 'boost'] as const).map(hintSource.can)].map(Number).join('') : '';
+      const hintKey = firstPerson ? [hintSource.modes.join('/'), hintSource.neck, hintSource.turn, hintSource.lean, hintSource.photo, hintSource.arms, hintSource.holding, ...(['camera', 'zoom', 'projector', 'lamp', 'gripper', 'notebook', 'boost'] as const).map(hintSource.can)].map(Number).join('') : '';
       if (firstPerson && !keyHintsHud && !keyHintsLoading) {
         keyHintsLoading = true;
         void import('./key-hints-hud').then(module => {
@@ -2137,7 +2152,9 @@ export function startSession(
       queue.push({ type: 'projector', throwStep: key === 'pageup' ? -1 : 1 });
     }
     if (key === 'g' && !event.repeat) queue.push({ type: 'grip' });
-    if ((key === 'r' || key === 't') && !event.repeat) queue.push({ type: 'rotate-grip', direction: key === 'r' ? -1 : 1 });
+    // R: the arms out or in (RIG-12); while a thing is held, R and T turn it.
+    if (key === 'r' && !event.repeat && !world.heldObject) queue.push({ type: 'arms' });
+    else if ((key === 'r' || key === 't') && !event.repeat) queue.push({ type: 'rotate-grip', direction: key === 'r' ? -1 : 1 });
     if (key === 'e' && !event.repeat) {
       if (firstPerson) {
         if (allowed('camera')) capturePending = true;

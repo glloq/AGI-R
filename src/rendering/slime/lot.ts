@@ -1,0 +1,57 @@
+import * as T from 'three';
+import type { Entity } from '../../content/room';
+import type { SlimeActor } from '../../runtime/slimes';
+import { SlimeBatch, type SlimeRenderState } from './batch';
+import { projectedSlimeDiameter } from './motion';
+import { createSlimePose, updateSlimePose } from './pose';
+
+/** The slimes of a room drawn together (docs/147): two draw calls for all those of one level of detail. */
+export class SlimeLot {
+  private readonly batch = new SlimeBatch(32);
+  private readonly poses = new Map<string, SlimeRenderState>();
+  private readonly drawn: SlimeRenderState[] = [];
+  private readonly eye = new T.Vector3();
+
+  constructor(scene: T.Scene) {
+    scene.add(this.batch.root);
+  }
+
+  /** Before the slimes of a picture are posed. */
+  begin() {
+    this.drawn.length = 0;
+  }
+
+  /** Where one is and what it does; returns whether its picture changed. */
+  pose(entity: Entity, object: T.Object3D, actor: SlimeActor | undefined, player: readonly [number, number, number], camera: T.PerspectiveCamera, height: number, editing: boolean) {
+    let state = this.poses.get(entity.id);
+    if (!state) this.poses.set(entity.id, state = createSlimePose(entity.id));
+    const { x, y, z } = object.position;
+    const radius = entity.size[0] / 2;
+    const yaw = actor?.yaw ?? ((entity.yaw ?? 0) * 90 + (entity.angle ?? 0)) * Math.PI / 180;
+    // Its eyes lead its body: they turn first towards R-01 while it is awake.
+    const awake = actor !== undefined && actor.steering.mode !== 'sleep';
+    const side = Math.atan2(player[0] - x, player[2] - z) - yaw;
+    const before = [state.x, state.y, state.z, state.yaw, state.phase, state.gazeX, state.blink, state.color, state.radius, state.visible, state.lod].join();
+    updateSlimePose(state, {
+      x, y: y + radius * 0.038, z, yaw, visible: object.visible,
+      diameter: projectedSlimeDiameter(radius, -this.eye.copy(object.position).applyMatrix4(camera.matrixWorldInverse).z, height, camera.fov * Math.PI / 180),
+      travel: actor?.travel ?? 0,
+      gazeX: awake ? Math.max(-0.3, Math.min(0.3, Math.atan2(Math.sin(side), Math.cos(side)) * 0.4)) : 0,
+      blink: awake || editing ? 1 : 0.35,
+    }, radius);
+    state.color = entity.color;
+    state.radius = radius;
+    if (actor) actor.travel = 0;
+    this.drawn.push(state);
+    return before !== [state.x, state.y, state.z, state.yaw, state.phase, state.gazeX, state.blink, state.color, state.radius, state.visible, state.lod].join();
+  }
+
+  end(outline: boolean) {
+    this.batch.setOutline(outline);
+    this.batch.update(this.drawn);
+  }
+
+  dispose() {
+    this.batch.dispose();
+  }
+}

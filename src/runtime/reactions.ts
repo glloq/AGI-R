@@ -2,7 +2,7 @@ import type { AiCastId } from '../content/ai-cast';
 import * as z from 'zod/mini';
 import {
   compareValue, memoryStart, REACTION_LIMITS, termHolds, type ClipCommand, type Condition, type Memory, type Reaction, type Step, type Term,
-  type TermReader, type TerminalEvent, type Trigger, type CapsuleEvent,
+  type TermReader, type TerminalEvent, type Trigger, type CapsuleEvent, SlimeEvent,
 } from '../content/reactions';
 import type { animationCues } from '../content/animation/schema';
 import type { CapabilityId, CapabilityOp } from '../content/level-settings';
@@ -265,6 +265,11 @@ export class Reactions {
     this.activated.add(`capsule:${entity}:${event}`);
   }
 
+  /** SLIME-1 (docs/147): a slime saw R-01, lost it or touched it. */
+  slime(entity: string, event: SlimeEvent) {
+    this.activated.add(`slime:${entity}:${event}`);
+  }
+
   activate(entity: string) {
     this.activated.add(entity);
   }
@@ -446,6 +451,7 @@ export class Reactions {
     const before = (id: string) => last[id];
     switch (trigger.on) {
       case 'activated': return activated.has(trigger.entity);
+      case 'slime': return activated.has(`slime:${trigger.entity}:${trigger.event}`);
       case 'capsule': return activated.has(`capsule:${trigger.entity}:${trigger.event}`);
       case 'turns-on': return now.get(trigger.entity) === true && before(trigger.entity) !== true;
       case 'turns-off': return now.get(trigger.entity) !== true && before(trigger.entity) === true;

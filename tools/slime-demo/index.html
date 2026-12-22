@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AGI-R — Qualification Three.js du slime</title>
+<style>
+  *{box-sizing:border-box}body{margin:0;background:#191c20;color:#eee;font:14px system-ui}
+  header{padding:10px 15px;display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+  h1{font-size:16px;margin:0}label{display:flex;gap:6px;align-items:center}
+  select,button{font:inherit;background:#30353d;border:1px solid #5b606b;color:#eee;border-radius:4px;padding:5px}
+  canvas{display:block;width:100vw;height:calc(100vh - 60px);min-height:300px;touch-action:none}
+  #info{font:12px monospace;color:#e5b369}
+</style>
+<header><h1>Slime · rendu natif Three.js</h1>
+<label>Balles <select id="count"><option>1</option><option>8</option><option>32</option><option>128</option></select></label>
+<label>LOD <select id="lod"><option value="auto">Auto</option><option value="0">168</option><option value="1">80</option></select></label>
+<label>Contours <input id="ink" type="checkbox" checked></label>
+<label>FPS <select id="fps"><option>20</option><option>30</option></select></label>
+<button id="small">Petit saut</button><button id="big">Grand saut</button>
+<span id="info"></span></header>
+<canvas id="canvas"></canvas>
+<script type="module" src="./main.ts"></script>
+</html>
