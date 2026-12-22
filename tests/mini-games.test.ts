@@ -23,7 +23,7 @@ import { quarterAt, SEQUENCE_NOTES } from '../src/apps/mini-games/sequence';
 import { screenFace } from '../src/content/terminal-screen';
 import { CABINET_COLORS } from '../src/content/mini-games';
 import { prefabLibrary as prefabs } from '../src/content/prefabs';
-import { EQUIPMENT, equipmentOf } from '../src/content/equipment';
+import { equipmentOf } from '../src/content/equipment';
 
 const input = (patch: Partial<ArcadeInput>): ArcadeInput => ({ ...NO_INPUT, ...patch });
 const play = <S extends { phase: string }>(state: S) => { state.phase = 'play'; return state; };
@@ -127,13 +127,12 @@ describe('mini-jeux d’arcade (MJ-2)', () => {
 });
 
 describe('fenêtre et catalogue des mini-jeux (MJ-1)', () => {
-  it('chaque jeu a sa fiche et sa couleur de borne ; « Mini-jeux » n’a qu’une carte : la borne (MJ-12)', () => {
+  it('chaque jeu a sa fiche et sa couleur de borne ; la borne G1 regarde le robot', () => {
     expect(MINI_GAME_IDS).toHaveLength(18);
     for (const id of MINI_GAME_IDS) {
       expect(MINI_GAMES[id].label).toBeTruthy();
       expect(CABINET_COLORS[id]).toMatch(/^#[0-9a-f]{6}$/);
     }
-    expect(EQUIPMENT.minigame.models.map(model => model.value)).toEqual(['prefab:arcade-cabinet']);
     const cabinet = prefabs['arcade-cabinet']!.entities[0]!;
     expect(cabinet).toMatchObject({ model: 'arcade-cabinet', color: CABINET_COLORS.paddle, mechanism: { type: 'terminal', grid: { game: 'paddle' } } });
     // The robot looks at the cabinet's own screen, above the control panel (greg's model), facing +Z.

@@ -2,8 +2,9 @@ import { Box3, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import logic from '../../../tools/arcade-cabinet/variants/arcade-g0.glb?url';
 import industrial from '../../../tools/arcade-cabinet/variants/arcade-g2.glb?url';
+import neural from '../../../tools/arcade-cabinet/variants/arcade-g3.glb?url';
 
-const files = { g0: logic, g2: industrial };
+const files = { g0: logic, g2: industrial, g3: neural };
 type Compact = keyof typeof files;
 
 // No shared mutable scene graph. Cache only the small source files,

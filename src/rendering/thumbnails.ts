@@ -3,6 +3,7 @@ import { buildPrimitive, primitives, type PrimitiveId } from '../geometry/primit
 import { compileMesh } from '../geometry/compile';
 import { geometryOf } from './mesh-asset/three-asset';
 import { createPiece } from '../content/pieces';
+import { compactModel } from '../content/arcade-variants';
 import { insertPrefab } from '../content/prefabs';
 import { buildTemplate, type TemplateId } from '../content/room-templates';
 import { ROOM_SCHEMA_VERSION, type Room } from '../content/room';
@@ -53,7 +54,7 @@ function stillPiece(value: string) {
 }
 
 /** The objects a catalogue entry would add, built with the same kit as the game. */
-function build(value: string, kit: KitLibrary): Object3D | undefined {
+async function build(value: string, kit: KitLibrary, shells: { dispose(): void }[]): Promise<Object3D | undefined> {
   const group = new Group();
   if (value.startsWith('shape:')) {
     // A shape of the Meshs library (docs/128) at its default parameters, in the Lab's steel grey.
@@ -78,7 +79,16 @@ function build(value: string, kit: KitLibrary): Object3D | undefined {
     : value.startsWith('prefab:')
     ? insertPrefab(empty, value.slice(7), [0, 0, 0]).entities
     : [stillPiece(value)];
-  for (const entity of entities) {
+  // BORNES-1: an arcade cabinet is pictured alone, without its light, so its body fills the picture.
+  const cabinet = value.startsWith('prefab:arcade-cabinet') && entities.find(entity => entity.model === 'arcade-cabinet');
+  for (const entity of cabinet ? [cabinet] : entities) {
+    const compact = compactModel(entity);
+    if (compact) {
+      const shell = await (await import('./kit/arcade-shell')).loadShell(compact, entity.size);
+      shells.push(shell);
+      group.add(shell.scene);
+      continue;
+    }
     const { object } = kit.instantiate(entity);
     object.position.set(...entity.position);
     group.add(object);
@@ -127,6 +137,7 @@ export async function renderThumbnails(values: readonly string[], ready: (value:
   const centre = new Vector3();
   const extent = new Vector3();
   const formMaterials = new Set<Material>();
+  const shells: { dispose(): void }[] = [];
   try {
     // `first` names what is on screen now (the family the author just chose): drawn next.
     const waiting = new Set(models);
@@ -136,10 +147,13 @@ export async function renderThumbnails(values: readonly string[], ready: (value:
       waiting.delete(value);
       let object: Object3D | undefined;
       try {
-        object = build(value, kit);
+        object = await build(value, kit, shells);
       } catch {
+        // A body that could not be downloaded is asked again at the next opening, not remembered.
+        if (value.startsWith('prefab:arcade-cabinet')) continue;
         object = undefined;
       }
+      if (signal.aborted) return;
       if (!object) {
         // Nothing to draw (never will be with this build): remembered, so no visit draws for it.
         cache.set(value, '');
@@ -173,6 +187,7 @@ export async function renderThumbnails(values: readonly string[], ready: (value:
     }
   } finally {
     for (const material of formMaterials) material.dispose();
+    for (const shell of shells) shell.dispose();
     kit.dispose();
     renderer.dispose();
     renderer.forceContextLoss();

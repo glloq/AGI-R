@@ -9,3 +9,6 @@ export const PROFILES = {
   g2: { label: 'G2 · INDUSTRIAL', frame: 'console', background: '#101d26', frameColor: '#375060', accent: '#62ebff' },
   g3: { label: 'G3 · NEURAL', frame: 'tablet', background: '#081728', frameColor: '#233953', accent: '#62f6cf' },
 } as const satisfies Record<Generation, MiniGameWindow & { label: string }>;
+
+/** The prefab of a generation's cabinet (BORNES-1). */
+export const cabinetKey = (id: Generation) => id === 'g1' ? 'arcade-cabinet' : `arcade-cabinet-${id}`;
