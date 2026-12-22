@@ -4,8 +4,8 @@ import { ductClimbs, ductElevation, ductEnds, ductLevels, sideClimb, ductFootpri
 import type { Stroke } from '../../content/floor-plan-ops';
 import type { FloorPlan } from '../../content/room';
 import { collisionBodies } from '../../content/collision-bodies';
-import type { Route } from '../../content/route-schema';
-import { ROUTE_HEX } from '../../rendering/floor-line-mesh';
+import { isWear, type Route } from '../../content/route-schema';
+import { ROUTE_HEX, WEAR_HEX } from '../../rendering/floor-line-mesh';
 import { TUBE_HEX } from '../../rendering/tube-mesh';
 import { toScreen, type CanvasSize, type PlanView } from './view';
 
@@ -124,7 +124,9 @@ function drawRoutes(ctx: CanvasRenderingContext2D, view: PlanView, routes: reado
         if (index) ctx.lineTo(sx, sz);
         else ctx.moveTo(sx, sz);
       });
-      ctx.strokeStyle = route.style === 'hazard' ? ROUTE_HEX.yellow : ROUTE_HEX[route.color];
+      const wear = isWear(route);
+      ctx.strokeStyle = wear ? route.tint ?? WEAR_HEX : route.style === 'hazard' ? ROUTE_HEX.yellow : ROUTE_HEX[route.color];
+      ctx.globalAlpha = wear ? 0.45 : 1;
       ctx.lineWidth = Math.max(2, route.width * view.scale);
       ctx.setLineDash(route.style === 'dashed' ? [6, 4] : []);
     } else {
@@ -140,6 +142,7 @@ function drawRoutes(ctx: CanvasRenderingContext2D, view: PlanView, routes: reado
       ctx.setLineDash(low > OVERHEAD ? [4, 3] : []);
     }
     ctx.stroke();
+    ctx.globalAlpha = 1;
   }
   ctx.setLineDash([]);
   ctx.lineCap = 'butt';

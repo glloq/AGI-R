@@ -150,3 +150,74 @@ test('ligne au sol : contourne la machine, se recalcule quand elle bouge, dans l
   await expect(panel.getByLabel('Z (m)')).not.toHaveValue('-1.6');
   await expect.poll(() => triangles(view)).toBe(roundTriangles);
 });
+
+test('usure au sol : un modèle, trois clics, puis sa largeur et sa force', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const view = await open(page);
+  await expect(view).toHaveAttribute('data-floor-wear', '0');
+  await view.focus();
+  await page.keyboard.press('t');
+  await page.locator('[data-route-preset="usure-chenilles"]').click();
+  // A wear has a strength, neither colour nor arrows.
+  await expect(page.locator('[data-line-strength="1"]')).toBeVisible();
+  await expect(page.locator('[data-line-color="blue"]')).toBeHidden();
+  await expect(page.locator('[data-line-arrows="forward"]')).toBeHidden();
+  await page.locator('[data-line-avoid]').uncheck();
+  for (const [x, y] of await screen(view, [[3, 2], [6, 2], [6, -1]])) await page.mouse.click(x, y);
+  await page.keyboard.press('Enter');
+  await expect(view).toHaveAttribute('data-line-selected', 'usure-1');
+  await expect.poll(async () => Number(await view.getAttribute('data-floor-wear'))).toBeGreaterThan(10);
+  // The painted lines are as before: the wear is a mesh of its own.
+  expect(await triangles(view)).toBe(183);
+
+  await page.locator('[data-line-strength="1"]').click();
+  await expect(page.locator('[data-line-strength="1"]')).toHaveAttribute('aria-pressed', 'true');
+  // From the tracks to people: the width of a passage; back to paint: a band, its colours again.
+  await page.locator('button[data-line-style="steps"]').click();
+  await expect(page.locator('[data-line-width="0.6"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('button[data-line-style="solid"]').click();
+  await expect(page.locator('[data-line-width="0.08"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-line-color="blue"]')).toBeVisible();
+  await expect(view).toHaveAttribute('data-floor-wear', '0');
+});
+
+test('usure au sol : couleur, angles et transparence par style, une branche accrochée à une autre usure', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const view = await open(page);
+  await view.focus();
+  await page.keyboard.press('t');
+  await page.locator('[data-route-preset="usure-passage"]').click();
+  await page.locator('[data-line-avoid]').uncheck();
+  for (const [x, y] of await screen(view, [[3, 2], [6, 2]])) await page.mouse.click(x, y);
+  await page.keyboard.press('Enter');
+  await expect(view).toHaveAttribute('data-line-selected', 'usure-1');
+
+  await page.locator('[data-line-tint="#c9bfa8"]').click();
+  await expect(page.locator('[data-line-tint="#c9bfa8"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('[data-line-fine] > summary').click();
+  await page.locator('[data-line-fine-bend]').fill('0');
+  await expect(page.locator('[data-line-fine-bend] + output')).toHaveText('vifs');
+  await page.locator('[data-line-fine-clear]').fill('60');
+  await expect(page.locator('[data-line-strength="0.4"]')).toHaveAttribute('aria-pressed', 'true');
+  // The tracks have settings of their own; back to people, theirs are there again.
+  await page.locator('button[data-line-style="tracks"]').click();
+  await expect(page.locator('[data-line-tint=""]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('button[data-line-style="steps"]').click();
+  await expect(page.locator('[data-line-tint="#c9bfa8"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-line-fine-bend] + output')).toHaveText('vifs');
+
+  // A branch: its last point, 15 cm off the way, lies on its middle.
+  await view.focus();
+  await page.keyboard.press('Escape');
+  await expect(view).not.toHaveAttribute('data-line-selected', /./);
+  await page.locator('[data-route-preset="usure-sentier"]').click();
+  await page.locator('[data-line-avoid]').uncheck();
+  const [[fromX, fromY], [toX, toY]] = await screen(view, [[4.5, -1], [4.5, 1.85]]) as [[number, number], [number, number]];
+  await page.mouse.click(fromX, fromY);
+  await page.mouse.move(toX, toY);
+  await expect(view).toHaveAttribute('data-line-joins', 'usure-1');
+  await page.mouse.click(toX, toY);
+  await page.keyboard.press('Enter');
+  await expect(view).toHaveAttribute('data-line-selected', 'usure-2');
+  await expect(view).toHaveAttribute('data-line-path', /,2$/);
+});

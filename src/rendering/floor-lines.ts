@@ -1,7 +1,10 @@
 import * as T from 'three';
 import type { Entity, RouteData } from '../content/room';
 import { isFloorLine, isTube, routesOf } from '../content/route-schema';
-import { floorLinesMesh, type GroundRules, type LineMesh } from './floor-line-mesh';
+import { floorLinesMesh, type GroundRules, type LineMesh, type WearMesh } from './floor-line-mesh';
+import { WEAR_PICTURE, wearPicture } from './floor-wear';
+import { WEAR_LAYERS } from './floor-wear-cells';
+import { patchShader } from './shader-patch';
 import { glowDots, glowMesh, tubesMesh } from './tube-mesh';
 import { DOT_TRIANGLES, glowDotsMaterial, glowDotsMesh } from './glow-dots';
 import { patchTones } from './bd-tones';
@@ -9,6 +12,99 @@ import { patchFeet } from './ink-feet';
 
 /** Glow of a signal cable whose object is active (docs/55 § 8.2): the green of what is validated. */
 export const SIGNAL_GLOW = '#5df08f';
+
+type WearMaterial = T.MeshBasicMaterial | T.MeshLambertMaterial;
+interface SharedWear { readonly material: WearMaterial; readonly picture: T.Texture; users: number }
+/** The material of the wears that only darken the floor, and of those that have a colour. */
+const wearShared: { dark?: SharedWear | undefined; tinted?: SharedWear | undefined } = {};
+
+/**
+ * The one material of the wear, kept while some lines use it. Drawing a line in the Lab builds the
+ * lines again at each move of the pointer: freed at the end of the task only, the picture and its
+ * program go from the old lines to the new ones.
+ */
+function takeWear(kind: 'dark' | 'tinted') {
+  const shared = wearShared[kind] ??= { ...wearMaterial(kind), users: 0 };
+  shared.users++;
+  return shared.material;
+}
+/** Gives back the material of some lines; false when it is not a wear's. */
+function releaseWear(material: T.Material) {
+  const kind = (['dark', 'tinted'] as const).find(item => wearShared[item]?.material === material);
+  const shared = kind && wearShared[kind];
+  if (!shared) return false;
+  shared.users--;
+  queueMicrotask(() => {
+    if (shared.users > 0 || wearShared[kind] !== shared) return;
+    wearShared[kind] = undefined;
+    shared.picture.dispose();
+    shared.material.dispose();
+  });
+  return true;
+}
+
+const LAYER_NAMES = Array.from({ length: WEAR_LAYERS }, (_, k) => k);
+const WEAR_VERTEX = LAYER_NAMES.map(k => `attribute vec3 agiWear${k};\nattribute vec3 agiTint${k};\nvarying vec3 vAgiWear${k};\nvarying vec3 vAgiTint${k};`).join('\n');
+const WEAR_FRAGMENT = LAYER_NAMES.map(k => `varying vec3 vAgiWear${k};\nvarying vec3 vAgiTint${k};`).join('\n');
+// At each pixel the darkest wear over it, and a colour between theirs: a crossing shows no outline.
+const WEAR_COLOR = `
+	{
+		float agiMost = 0.0;
+		float agiSum = 0.0001;
+		vec3 agiMix = vec3( 0.0 );
+		float agiDark;
+${LAYER_NAMES.map(k => `		agiDark = texture2D( agiWearPicture, vAgiWear${k}.xy ).a * vAgiWear${k}.z;
+		agiMost = max( agiMost, agiDark ); agiSum += agiDark; agiMix += agiDark * vAgiTint${k};`).join('\n')}
+		if ( agiMost < 0.004 ) discard;
+		diffuseColor = vec4( agiMix / agiSum, agiMost );
+	}`;
+
+/**
+ * The wear of a level (docs/149): as opaque as its picture says, one picture for all of it. Black, it
+ * only takes light away from the floor, whatever lights it: no light is computed. With a colour it is
+ * lit like the floor, so that it never glows in a dark room.
+ */
+function wearMaterial(kind: 'dark' | 'tinted') {
+  const { width, height } = WEAR_PICTURE;
+  const dark = wearPicture();
+  const data = new Uint8Array(width * height * 4);
+  dark.forEach((value, i) => { data[i * 4 + 3] = Math.round(value * 255); });
+  const picture = new T.DataTexture(data, width, height);
+  picture.wrapS = T.RepeatWrapping;
+  picture.magFilter = T.LinearFilter;
+  picture.minFilter = T.LinearMipmapLinearFilter;
+  picture.generateMipmaps = true;
+  picture.anisotropy = 4;
+  picture.needsUpdate = true;
+  // Pulled further than the painted lines, which it dirties too.
+  const look = { name: 'floor-wear', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 };
+  const material = kind === 'dark' ? new T.MeshBasicMaterial(look) : new T.MeshLambertMaterial(look);
+  patchShader(material, 'agiFloorWear', '#include <color_fragment>', shader => {
+    shader.uniforms.agiWearPicture = { value: picture };
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${WEAR_VERTEX}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${LAYER_NAMES.map(k => `vAgiWear${k} = agiWear${k};\nvAgiTint${k} = agiTint${k} * agiTint${k};`).join('\n')}`);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nuniform sampler2D agiWearPicture;\n${WEAR_FRAGMENT}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>${WEAR_COLOR}`);
+  });
+  return { material, picture };
+}
+
+function wearObject(mesh: WearMesh, name: string, material: T.Material) {
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute('position', new T.BufferAttribute(mesh.positions, 3));
+  geometry.setAttribute('normal', new T.BufferAttribute(mesh.normals, 3));
+  mesh.layers.forEach((values, k) => geometry.setAttribute(`agiWear${k}`, new T.BufferAttribute(values, 3)));
+  mesh.tints.forEach((values, k) => geometry.setAttribute(`agiTint${k}`, new T.BufferAttribute(values, 3, true)));
+  geometry.setIndex(new T.BufferAttribute(mesh.indices, 1));
+  geometry.computeBoundingSphere();
+  geometry.computeBoundingBox();
+  const object = new T.Mesh(geometry, material);
+  object.name = name;
+  object.receiveShadow = true;
+  object.matrixAutoUpdate = false;
+  object.updateMatrix();
+  return object;
+}
 
 /**
  * The floor lines of a room as one mesh (docs/54 § 4.2, ADR 0129): vertex colours, one material,
@@ -46,13 +142,15 @@ export function buildFloorLines(routes: readonly RouteData[], entities: readonly
   const glowTriangles = (glows?.triangles ?? 0) + glowSignalMeshes.reduce((sum, item) => sum + item.mesh.triangles, 0) + dotCount * DOT_TRIANGLES;
   const tubeTriangles = tubes.triangles + signalMeshes.reduce((sum, item) => sum + item.mesh.triangles, 0);
   const lineTriangles = built.triangles + built.movers.reduce((sum, item) => sum + item.mesh.triangles, 0);
-  const triangles = lineTriangles + tubeTriangles + glowTriangles;
+  const wearTriangles = built.wear.triangles + built.wearMovers.reduce((sum, item) => sum + item.mesh.triangles, 0);
+  const triangles = lineTriangles + tubeTriangles + glowTriangles + wearTriangles;
   // Diagnostic for tests: the triangles of the level's lines and of its tubes, on the canvas when given.
   if (canvas) {
     canvas.dataset.floorLines = String(lineTriangles);
     canvas.dataset.tubes = String(tubeTriangles);
     canvas.dataset.glow = String(glowTriangles);
     canvas.dataset.glowDots = String(dotCount);
+    canvas.dataset.floorWear = String(wearTriangles);
   }
   if (!triangles) return undefined;
   const material = new T.MeshStandardMaterial({
@@ -138,16 +236,21 @@ export function buildFloorLines(routes: readonly RouteData[], entities: readonly
     };
     return { id: tube.id, source: (tube as { signal: string }).signal, mesh: object, lit: false, set };
   }));
-  const movers = built.movers.flatMap(({ id, mesh }) => {
+  const wear = wearTriangles ? takeWear(built.wear.tinted || built.wearMovers.some(item => item.mesh.tinted) ? 'tinted' : 'dark') : undefined;
+  const wearLevel = wear && built.wear.triangles ? wearObject(built.wear, 'floor-wear', wear) : undefined;
+  const movers = [
+    ...built.movers.map(({ id, mesh }) => ({ id, make: () => meshOf(mesh, `floor-lines:${id}`) })),
+    ...built.wearMovers.map(({ id, mesh }) => ({ id, make: () => wearObject(mesh, `floor-wear:${id}`, wear!) })),
+  ].flatMap(({ id, make }) => {
     const support = supportOf(id);
     if (!support) return [];
     // Its rest: the support where the room puts it, closed, in its own orientation.
     const rest = new T.Matrix4().compose(new T.Vector3(...support.entity.position), support.door?.rest ?? support.object.quaternion, support.object.scale).invert();
-    return [{ id, mesh: meshOf(mesh, `floor-lines:${id}`), object: support.object, rest, turn: NaN }];
+    return [{ id, mesh: make(), object: support.object, rest, turn: NaN }];
   });
   const up = new T.Vector3();
   const lines: FloorLines = {
-    meshes: [...(level ? [level] : []), ...movers.map(item => item.mesh), ...(tubeMesh ? [tubeMesh] : []), ...(glowObject ? [glowObject] : []), ...(dotObject ? [dotObject] : []), ...signals.map(item => item.mesh)],
+    meshes: [...(level ? [level] : []), ...(wearLevel ? [wearLevel] : []), ...movers.map(item => item.mesh), ...(tubeMesh ? [tubeMesh] : []), ...(glowObject ? [glowObject] : []), ...(dotObject ? [dotObject] : []), ...signals.map(item => item.mesh)],
     movers,
     signals,
     light(glow) {
@@ -229,6 +332,8 @@ export function disposeFloorLines(lines: FloorLines) {
     mesh.removeFromParent();
     mesh.geometry.dispose();
   }
-  // The lines' material (shared by the pieces on moving supports) and the tubes'.
-  for (const material of new Set(meshes.map(mesh => mesh.material as T.Material))) material.dispose();
+  // The lines' material (shared by the pieces on moving supports) and the tubes'; the wear's is shared.
+  for (const material of new Set(meshes.map(mesh => mesh.material as T.Material))) {
+    if (!releaseWear(material)) material.dispose();
+  }
 }
