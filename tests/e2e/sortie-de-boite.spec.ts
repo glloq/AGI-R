@@ -48,7 +48,8 @@ test('Complexe : le bras de l’atelier ôte la camisole de R-01 sur le plateau,
     const value = await canvas.getAttribute('data-cinematic');
     if (value !== 'none') await page.clock.runFor(250);
     return value;
-  }, { timeout: 30_000, intervals: [50] }).toBe('none');
+    // Real time, as above: the end of the clip took more than 30 s on a slow runner (2026-12-22).
+  }, { timeout: 60_000, intervals: [50] }).toBe('none');
   await expect(canvas).toHaveAttribute('data-robot-vest', 'false');
   await expect(canvas).toHaveAttribute('data-capabilities', /gripper:available/);
   await expect.poll(async () => {
