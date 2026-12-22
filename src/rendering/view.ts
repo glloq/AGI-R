@@ -156,9 +156,6 @@ export class View {
   private readonly tilt = new T.Quaternion();
   private readonly up = new T.Vector3(0, 1, 0);
   private readonly normal = new T.Vector3();
-  private readonly batteryGauge = new T.Group();
-  private readonly batteryFill = new T.Mesh();
-  private readonly ownedBattery: { dispose(): void }[] = [];
   private readonly kit: KitLibrary;
   /** The surfaces of walls, floors and ceilings (shared with the kit): their relief follows the look (MS-5). */
   private readonly surfaces: SurfaceLibrary;
@@ -663,18 +660,6 @@ export class View {
     // Default robot: procedural low-poly R-01, on screen from the first frame (no download).
     this.placeholder.add(this.lowPoly.group);
     this.loadBetaRobot();
-    if (world.room.battery) {
-      // Battery bar on the back of R-01 (+Z), sized by the charge: one mesh, no case any more (HJ-2:
-      // the HUD's battery says the rest, and the robot draws one object less).
-      const fillMaterial = new T.MeshBasicMaterial({ color: '#5df08f', toneMapped: false });
-      this.ownedBattery.push(fillMaterial);
-      this.batteryFill.material = fillMaterial;
-      this.batteryFill.geometry = this.cube;
-      this.batteryFill.scale.set(0.13, 0.04, 0.012);
-      this.batteryFill.position.set(0, 0.27, 0.212);
-      this.batteryGauge.add(this.batteryFill);
-      this.robot.add(this.batteryGauge);
-    }
     this.placeLamp(REST_AIM, 0);
     // The head lamp casts shadows when the profile leaves it a slot (dark rooms): a small map,
     // starting past the robot's own head, redrawn only while the lamp is on and the robot moves.
@@ -1295,13 +1280,6 @@ export class View {
     this.contact.follow(world.player, world.heading, this.sunOn
       ? this.sun.position.clone().sub(this.sun.target.position).normalize()
       : this.roomLights.towardsNearestLit(world.player));
-    if (world.room.battery) {
-      const level = world.body.level;
-      this.batteryFill.scale.x = Math.max(0.001, 0.13 * level);
-      this.batteryFill.position.x = -0.065 * (1 - level);
-      (this.batteryFill.material as T.MeshBasicMaterial).color.setHSL(level / 3, 0.75, world.body.empty ? 0.25 : 0.55);
-      this.batteryGauge.visible = !look.firstPerson;
-    }
     this.rig.update(world.player, world.heading, world.motion.spin);
     // The camera aims at the eyes of the current mode (ADR 0092): unchanged for the tall tank.
     // Lot PF-2: falling into a pit, the camera stays still over the hole while R-01 sinks in the dark.
@@ -1313,6 +1291,7 @@ export class View {
     this.rig.crouch(look.charge ?? 0);
     this.rig.holdObject(Boolean(world.heldObject));
     this.drawHeld(world);
+    this.rig.battery?.(world.body.level);
     this.rig.warn?.(Boolean(world.body.overheated) && (!this.blinks || blinkOn(world.seconds)));
     // ROBOT-3b: a trainee level hides the arms under a straitjacket (the gripper is refused); lot
     // SORTIE-1: an action of R-01 takes it off (the jacket flies off) or puts it back.
@@ -2997,7 +2976,6 @@ export class View {
     this.editBatches?.dispose();
     this.lampBeam?.dispose();
     this.roomMask.dispose();
-    for (const resource of this.ownedBattery) resource.dispose();
     this.lease.dispose();
     this.beam.geometry.dispose();
     this.beam.material.dispose();
