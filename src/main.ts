@@ -1,10 +1,8 @@
 import './loading/preview-storage';
 import './loading/build-stamp';
 import './style.css';
-import { wireBootPage } from './loading/boot-page';
-import { breathe } from './loading/browser';
-import { LAB_BOOT, mountNeuralBoot, type NeuralBoot } from './loading/neural-boot';
-import { rotateLore } from './loading/neural-boot-lore';
+import { nextPaint } from './loading/browser';
+import { mountLabLoader } from './loading/lab-loader';
 import { useAuthorTextures } from './loading/author-textures';
 import { useLabColorPicker } from './apps/color-picker/use-lab-color-picker';
 
@@ -27,71 +25,11 @@ const routes = {
 
 // Every decor lot of the kit (ADR 0106), with the first page: the Studio's catalogue offers them all.
 // Every family of mechanisms too (lot OP-1, docs/61): a room of the Lab can use them all.
-const loadDecor = () => import('./apps/studio-decor').then(module => Promise.all([module.loadStudioDecor(), module.loadStudioFamilies()]));
+const studioDecor = () => import('./apps/studio-decor');
 
-/**
- * The Neural Boot of the Lab (greg, 2026-12-13) during the first load of the page; `?boot=classique`
- * or a browser without a 2D canvas keep the classic screen. Later loads use the compact card.
- * As in the game, the cube opens once the Lab is ready and the player enters it (Échap: straight
- * in), the load leaving the mini-world room to move. Under automation (`navigator.webdriver`, the
- * browser tests) the boot leaves as soon as the Lab is ready, as before.
- */
-const automated = navigator.webdriver === true;
-const host = document.querySelector<HTMLElement>('#neural-boot');
-const neural: NeuralBoot | undefined = host && new URLSearchParams(location.search).get('boot') !== 'classique'
-  ? mountNeuralBoot(host, LAB_BOOT, () => freeLab(), { pace: !automated }) : undefined;
-/** The Lab under the boot takes neither focus nor keys (Z Q S D fly the ball) until the boot leaves. */
-const labPage = document.querySelector<HTMLElement>('#app')!;
-function freeLab() {
-  labPage.inert = false;
-  window.removeEventListener('keydown', skip, true);
-}
-function skip(event: KeyboardEvent) {
-  if (event.key !== 'Escape' || !neural) return;
-  neural.close();
-  freeLab();
-}
-if (neural && !automated) {
-  labPage.inert = true;
-  window.addEventListener('keydown', skip, true);
-}
-// Decorative in the Lab (nothing to do there, it leaves by itself): out of the accessibility tree, so
-// the Lab's own heading and controls stay the only ones while it covers them.
-if (neural) {
-  host!.setAttribute('aria-hidden', 'true');
-  document.querySelector<HTMLElement>('#boot')!.hidden = true;
-}
-else host?.remove();
-// The internal transmissions in its Zindustries panel, as in the game.
-const lore = neural ? rotateLore(text => neural.setText(text), () => live()) : undefined;
-/** The page's words for a step, shortened to the boot's log (lines of 36 signs). */
-const SHORT: Record<string, string> = {
-  'Validation de la salle et préparation WebGL…': 'Salle et contexte WebGL',
-  'Préparation des shaders…': 'Compilation des shaders',
-};
-let steps = 0;
-const live = () => neural !== undefined && (neural.phase === 'boot-visible' || neural.phase === 'loading');
-const { app, showBoot } = wireBootPage({
-  compact: neural !== undefined,
-  route: update => {
-    if (!neural || !live()) return false;
-    if (update.state === 'loading') {
-      // No weights known for the Lab's loads: each real step moves the bar a little, never to the end.
-      neural.step(SHORT[update.text] ?? update.text.replace(/…/g, ''), Math.min(0.9, 0.15 * ++steps));
-      if (update.level) lore?.level(update.level);
-      return true;
-    }
-    if (update.state === 'ready') {
-      if (automated) neural.close();
-      else if (neural.ready()) neural.setText('Lab prêt : entre dans le cube (Échap : tout de suite).');
-      return true;
-    }
-    // An error: the boot gives way, the classic screen shows the message and « Réessayer ».
-    neural.fail();
-    freeLab();
-    return false;
-  },
-});
+const app = document.querySelector<HTMLElement>('#app')!;
+/** The one loading window of these pages (docs/154); the Neural Boot belongs to the published game. */
+const loader = mountLabLoader(app);
 
 let cleanup: (() => void) | undefined;
 let revision = 0;
@@ -107,18 +45,23 @@ async function navigate() {
   }
   const path: keyof typeof routes = page === 'atelier' || page === 'studio-test' || page === 'jouer' ? `/${page}`
     : page === 'studio' || page === 'sandbox' || !Object.hasOwn(routes, hash) || hash === '/studio-test' || hash === '/atelier' || hash === '/jouer' ? '/lab' : hash as keyof typeof routes;
-  showBoot({ state: 'loading', text: path === '/atelier' ? 'Ouverture du plan 2D…' : 'Chargement du moteur…' });
+  // The first load counts from the click on the link (`performance` starts there).
+  loader.begin(current === 1 ? `page${location.search}${location.hash}` : undefined, 'Page du Lab', 0.05, current === 1 ? 0 : undefined);
   try {
-    const [{ mount }] = await Promise.all([routes[path](), loadDecor()]);
+    const [{ mount }] = await loader.tasks<[Awaited<ReturnType<(typeof routes)[typeof path]>>, void, void]>([
+      [path === '/atelier' ? 'Plan 2D' : 'Moteur et interface', routes[path]()],
+      ['Objets du catalogue', studioDecor().then(module => module.loadStudioDecor())],
+      ['Mécanismes et sons', studioDecor().then(module => module.loadStudioFamilies())],
+    ], 0.4);
     if (current !== revision) return;
-    // Behind the Neural Boot: the mini-world moves a moment before the Lab's construction freezes it.
-    await breathe();
+    // The page is built in one go: what was loaded is on screen first.
+    await nextPaint();
     if (current !== revision) return;
     cleanup = mount(app);
-    if (path === '/atelier') showBoot({ state: 'ready' });
+    if (path === '/atelier') loader.update({ state: 'ready' });
   } catch (error) {
     if (current !== revision) return;
-    showBoot({ state: 'error', text: error instanceof Error ? error.message : String(error) });
+    loader.update({ state: 'error', text: error instanceof Error ? error.message : String(error) });
   }
 }
 

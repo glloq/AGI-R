@@ -601,7 +601,7 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
       line.textContent = next();
     });
     return [
-      hint('Messages affichés pendant le chargement de ce niveau, dès son premier chargement (dans le jeu : panneau Zindustries du Neural Boot, après son propre message) : le premier aussitôt, puis un toutes les 6 secondes. Aucune attente n’est ajoutée : un chargement court n’en montre qu’un, brièvement. Un message de chargement ne doit donc jamais être indispensable.'),
+      hint('Messages affichés pendant le chargement de ce niveau, dans le jeu seulement (panneau Zindustries du Neural Boot, après son propre message ; le Lab a sa petite fenêtre de chargement) : le premier aussitôt, puis un toutes les 6 secondes. Aucune attente n’est ajoutée : un chargement court n’en montre qu’un, brièvement. Un message de chargement ne doit donc jamais être indispensable.'),
       el('div', { className: 'level-columns' },
         el('div', {},
           field('Étiquette (remplace « TRANSMISSION INTERNE · R-01 »)', title),
