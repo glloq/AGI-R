@@ -923,11 +923,14 @@ export function startSession(
   /** Writes the mode selector when the mode changed (after a tick, never per frame). */
   function presentMode() {
     if (modeHud.set(world.robotModes, world.body.mode)) expose('robotModes', modeHud.describe());
-    // RIG-12: the arms' button, where the gripper can be used (or still holds something).
+  }
+  presentMode();
+  /** RIG-12: the arms' button, where the gripper can be used; asked after each tick, written when it changed. */
+  function presentArms() {
     const arms = world.arms ? 'out' : world.can('gripper') ? 'in' : undefined;
     if (modeHud.setArms(arms)) expose('robotArms', arms ?? '');
   }
-  presentMode();
+  presentArms();
   // Floor panel of the lift R-01 rides (lot ESC-3), written after a tick when it changed.
   const liftHud = mountLiftPanelHud(host, (entity, stop) => queue.push({ type: 'call-lift', entity, stop }));
   function presentLift() {
@@ -1509,6 +1512,7 @@ export function startSession(
       else logTruncated = true;
     }
     presentLift();
+    presentArms();
     tickIndex++;
   }
 

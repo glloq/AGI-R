@@ -221,7 +221,7 @@ test('saisit, oriente et pose un miroir avec la pince du R-01', async ({ page })
   await page.keyboard.press('g');
   await expect(status).toContainText('Bras rangés');
   await page.keyboard.press('r');
-  await expect(page.locator('[data-robot-arms]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-arms-toggle]')).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('g');
   await expect(status).toContainText('Pince : Miroir mobile (0°)');
   for (let step = 0; step < 3; step++) await page.keyboard.press('t');
@@ -229,5 +229,8 @@ test('saisit, oriente et pose un miroir avec la pince du R-01', async ({ page })
   await expect(trace).not.toContainText('grip-receiver · actif');
   await page.keyboard.press('g');
   await expect(status).toContainText('Objet posé');
+  // The button stows them, as R does.
+  await page.locator('[data-arms-toggle]').click();
+  await expect(page.locator('[data-arms-toggle]')).toHaveAttribute('aria-pressed', 'false');
   await expect(trace).toContainText('grip-receiver · actif');
 });

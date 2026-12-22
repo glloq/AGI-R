@@ -43,7 +43,7 @@ export function mountRobotModeHud(host: HTMLElement, pick: (mode: RobotModeId) =
   // RIG-12 (greg 2026-12-22): under the modes, the arms out or stowed, as R does.
   const armsGroup = Object.assign(document.createElement('div'), { className: 'robot-modes robot-arms', hidden: true });
   const arms = Object.assign(document.createElement('button'), { type: 'button', className: 'robot-mode', tabIndex: -1 });
-  arms.dataset.robotArms = '';
+  arms.dataset.armsToggle = '';
   arms.setAttribute('aria-label', 'Bras');
   arms.addEventListener('pointerdown', event => event.preventDefault());
   arms.addEventListener('click', toggleArms);
