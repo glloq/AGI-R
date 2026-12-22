@@ -67,6 +67,8 @@ export type LevelDialogActions = {
   openRobot?(): void;
   /** Opens a line of the level's logic in the atelier that edits it (docs/140). */
   openLogic?(target: LogicOpen): void;
+  /** Adds a piece of the catalogue at the centre of the view (« Poser une sortie »). */
+  addPiece?(piece: string): void;
 };
 
 
@@ -629,6 +631,12 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
         const go = button('Ouvrir', () => { dialog.close(); actions.openLogic!(target); }, 'Ouvrir la ligne concernée, dans l’onglet qui la règle');
         go.dataset.reviewOpen = target.at;
         item.append(go);
+      }
+      if (issue.add && actions.addPiece) {
+        const { piece, label } = issue.add;
+        const add = button(label, () => { dialog.close(); actions.addPiece!(piece); }, 'Posée au centre de la vue et choisie : glissez-la à l’arrivée du niveau');
+        add.dataset.reviewAdd = piece;
+        item.append(add);
       }
       // The robot's settings are in the inspector (its row of the scene tree): the dialog closes.
       if (issue.tab === 'robot') {

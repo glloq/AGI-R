@@ -108,7 +108,7 @@ export function planDoorOf(plan: Pick<FloorPlan, 'doors'>, id: string) {
   return match[1] === 'step' ? plan.doors.find(item => match[2]!.startsWith(`${item.id}-`)) : plan.doors.find(item => item.id === match[2]);
 }
 
-export function mountObjectPanel(container: HTMLElement, editor: Editor, actions: { openPlan?: (focus?: PlanElement) => void; planSlot?: HTMLElement; openLevel?: (tab?: LevelTab) => void; arm?: (tool: 'aim' | 'spawn') => void; reading?: HTMLElement; addStation?: () => void; animate?: (clip?: string) => void; editLight?: { get(): EditLight; set(mode: EditLight): void }; openLights?: () => void; openLogic?: (target: LogicOpen) => void } = {}) {
+export function mountObjectPanel(container: HTMLElement, editor: Editor, actions: { openPlan?: (focus?: PlanElement) => void; planSlot?: HTMLElement; openLevel?: (tab?: LevelTab) => void; arm?: (tool: 'aim' | 'spawn') => void; reading?: HTMLElement; addStation?: () => void; addPiece?: (piece: string) => void; animate?: (clip?: string) => void; editLight?: { get(): EditLight; set(mode: EditLight): void }; openLights?: () => void; openLogic?: (target: LogicOpen) => void } = {}) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let shown = '';
   /** The tab over a wall, floor or ceiling (q. 891), kept from one choice to the next. */
@@ -897,6 +897,18 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const todo = review.filter(item => item.severity === 'todo').map(item => {
       const line = el('p', { className: 'hint' }, item.text);
       line.dataset.reviewTodo = '';
+      if (item.add && actions.addPiece) {
+        const { piece, label } = item.add;
+        const add = el('button', { type: 'button', className: 'link-button', title: 'Posée au centre de la vue et choisie : glissez-la à l’arrivée du niveau' }, label);
+        add.dataset.reviewAdd = piece;
+        add.onclick = () => actions.addPiece!(piece);
+        line.append(' ', add);
+      }
+      if (item.tab === 'objectives' && actions.openLevel) {
+        const go = el('button', { type: 'button', className: 'link-button', title: 'Réglages du niveau, onglet Objectifs' }, 'Objectifs…');
+        go.onclick = () => actions.openLevel!('objectives');
+        line.append(' ', go);
+      }
       return line;
     });
     if (!issues.length) {

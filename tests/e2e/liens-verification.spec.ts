@@ -30,4 +30,9 @@ test('à vérifier : un niveau sans fin est dit « à finir », sans compter com
   const checks = page.locator('[data-room-checks]');
   await expect(checks).toContainText('✓ Aucun problème détecté.');
   await expect(checks.locator('[data-review-todo]')).toContainText('Rien ne termine encore ce niveau');
+  // Un clic pose la sortie, choisie ; la remarque disparaît.
+  await checks.locator('[data-review-add="exit"]').click();
+  await expect(page.locator('[data-tree-item][aria-selected="true"]')).toContainText('Sortie');
+  await page.keyboard.press('Escape');
+  await expect(checks.locator('[data-review-todo]')).toHaveCount(0);
 });

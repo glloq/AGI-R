@@ -15,6 +15,8 @@ export interface ReviewItem extends Omit<LevelIssue, 'severity'> {
   readonly severity: LevelIssue['severity'] | 'todo';
   /** The atelier and the line that settle it, when it is not a setting of the level or an object. */
   readonly open?: LogicOpen;
+  /** What the author may add in one click to settle it (a value of the catalogue). */
+  readonly add?: { readonly piece: string; readonly label: string };
 }
 
 /** The last document read: the inspector and the settings ask for the same one, many times. */
@@ -36,7 +38,7 @@ export function levelReview(room: Room): readonly ReviewItem[] {
   for (const { text, open } of levelLogic(room).warnings) {
     items.push({ severity: 'warning', text, ...(open?.at === 'object' ? { entity: open.entity } : open ? { open } : {}) });
   }
-  if (!levelEnds(room)) items.push({ severity: 'todo', text: 'Rien ne termine encore ce niveau : posez une « Sortie » ou ajoutez un objectif.', tab: 'objectives' });
+  if (!levelEnds(room)) items.push({ severity: 'todo', text: 'Rien ne termine encore ce niveau : posez une « Sortie » ou ajoutez un objectif.', tab: 'objectives', add: { piece: 'exit', label: 'Poser une sortie' } });
   items.sort((a, b) => rank[a.severity] - rank[b.severity]);
   reviews.set(room, items);
   return items;

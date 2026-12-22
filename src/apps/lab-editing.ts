@@ -147,6 +147,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     ...(lab.resources ? { resources: lab.resources } : {}),
     openRobot: () => settings.showRobot(true),
     openLogic,
+    addPiece: value => catalogAdd(value),
   })));
   let disposed = false;
   /** `dock`: in the inspector's place, beside the view (from the scene tree, lot CONSTRUIRE-3). */
@@ -337,6 +338,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     openPlan: focus => { if (editor.editing) floorPlan.open(focus); }, planSlot: host.querySelector<HTMLElement>('[data-plan-element-slot]')!, openLevel: tab => void openLevel(tab), arm: kind => tools.arm(kind), reading: host.querySelector<HTMLElement>('[data-reading-slot]')!,
     // The robot's settings (greg 2026-12-11): a recharge station put in the view; its animations in « Animer ».
     addStation: () => catalogAdd('capsule-station'),
+    addPiece: value => catalogAdd(value),
     editLight: editView,
     openLights: () => void lightingPanel.open(),
     openLogic,
