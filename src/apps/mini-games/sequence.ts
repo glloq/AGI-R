@@ -24,7 +24,8 @@ export function quarterAt(x: number, y: number) {
 }
 
 export const sequenceGame: ArcadeGame<SequenceState> = {
-  width: W, height: H,
+  width: W, height: H, eventDriven: true,
+  needsTime: state => state.showing || state.litFor > 0 || state.wrong > 0,
   init(level, seed, tune) {
     const next = random(seed);
     const code = Array.from({ length: Math.min(20, tune?.goal ?? 4 + 2 * level) }, () => Math.floor(next() * 4));
@@ -67,6 +68,33 @@ export const sequenceGame: ArcadeGame<SequenceState> = {
     }
   },
   draw(g, state, palette) {
+    if (palette.generation === 'g1') {
+      g.fillStyle = palette.background; g.fillRect(0, 0, W, H);
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      for (let i = 0; i < 4; i++) {
+        const sx = i % 2 ? 1 : -1, sy = i < 2 ? -1 : 1, lit = i === state.lit;
+        const color = ['#67eaff', '#68f79a', '#ffad38', '#ff7ab2'][i]!;
+        // Stepped arcs follow the original annular hit zones.
+        for (let y = 3; y < OUTER; y += 6) {
+          const start = Math.max(3, Math.ceil(Math.sqrt(Math.max(0, INNER ** 2 - y ** 2)) / 3) * 3);
+          const end = Math.floor(Math.sqrt(OUTER ** 2 - y ** 2) / 3) * 3;
+          const border = Math.min(end - 9, Math.floor(Math.sqrt(Math.max(0, (OUTER - 9) ** 2 - y ** 2)) / 3) * 3);
+          g.fillStyle = lit ? color : '#382e65';
+          g.fillRect(CX + sx * start, CY + sy * y, sx * (end - start), sy * 6);
+          g.fillStyle = lit ? '#ffffff' : color;
+          g.fillRect(CX + sx * Math.max(start, border), CY + sy * y, sx * (end - Math.max(start, border)), sy * 6);
+        }
+        g.fillStyle = lit ? palette.background : color;
+        g.font = 'bold 45px monospace';
+        g.fillText(String(i + 1), CX + sx * 78, CY + sy * 78);
+        if (lit) g.fillRect(CX + sx * 78 - 24, CY + sy * 78 + 24, 48, 6);
+      }
+      g.fillStyle = state.wrong > 0 ? '#ff7ab2' : palette.ink;
+      g.font = 'bold 18px monospace';
+      g.fillText(state.wrong > 0 ? 'RATÉ' : state.showing ? 'VOIR' : 'JOUER', CX, CY - 12);
+      g.fillText(state.length + '/' + state.code.length, CX, CY + 12);
+      return;
+    }
     clear(g, W, H, palette, state.wrong > 0 ? '#3a1612' : undefined);
     g.textAlign = 'center';
     g.textBaseline = 'middle';

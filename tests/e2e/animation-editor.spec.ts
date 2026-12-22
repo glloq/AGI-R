@@ -54,6 +54,81 @@ interface Exported {
 test.describe('atelier d’animation', () => {
   test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: shots ? 2 : 1 });
 
+  test('déplacer puis poser une clé suffit, avec les deux boutons de clé (greg, 2026-12-22)', async ({ page }) => {
+    test.setTimeout(120_000);
+    const canvas = await animate(page, 'lampe');
+    const before = JSON.parse(await exportRoom(page)) as Omit<Exported, 'entities'> & { entities: { id: string; position: number[] }[] };
+    await selectEntity(page, 'table-top');
+    await page.locator('[data-anim-dock] [data-anim-new]').click();
+    await tab(page, 'timeline');
+    const tracks = page.locator('[data-anim-heads] [data-anim-track]');
+    const waiting = page.locator('.studio-shell[data-anim-posing]');
+    // A first key where the object stands: nothing moved, the button still writes one.
+    await page.locator('[data-anim-key]').click();
+    await expect(tracks).toHaveCount(1);
+    // Moved at 1 s: « ◆ » of the track writes the waiting pose; at 2 s, « Poser une clé » does the same.
+    for (const [seconds, key] of [[1, '[data-anim-add-item]'], [2, '[data-anim-key]']] as const) {
+      await seek(page, seconds);
+      await canvas.focus();
+      await page.keyboard.press('ArrowRight');
+      await expect(waiting).toHaveCount(1);
+      await page.locator(key).click();
+      await expect(waiting).toHaveCount(0);
+    }
+    await expect(tracks).toHaveCount(1);
+    // Ctrl+Z takes back a waiting pose first, not the last key.
+    await canvas.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(waiting).toHaveCount(1);
+    await page.keyboard.press('Control+z');
+    await expect(waiting).toHaveCount(0);
+
+    const after = JSON.parse(await exportRoom(page)) as typeof before;
+    const keys = after.animations.clips.at(-1)!.tracks[0]!.keys!;
+    expect(keys.map(key => key.t)).toEqual([0, 1, 2]);
+    expect(keys[0]!.v).toEqual([0, 0, 0]);
+    expect(new Set(keys.map(key => JSON.stringify(key.v))).size).toBe(3);
+    // The room itself did not move.
+    const at = (room: typeof before) => room.entities.find(entity => entity.id === 'table-top')!.position;
+    expect(at(after)).toEqual(at(before));
+
+    await page.locator('[data-anim-go="start"]').click();
+    await page.locator('[data-anim-go="play"]').click();
+    await expect(canvas).toHaveAttribute('data-animated-visuals', /^[1-9]/);
+  });
+
+  test('aller à un instant : tapé à côté de la règle, ou en tirant le trait rouge (greg, 2026-12-22)', async ({ page }) => {
+    test.setTimeout(120_000);
+    await animate(page, 'lampe');
+    await selectEntity(page, 'table-top');
+    await page.locator('[data-anim-dock] [data-anim-new]').click();
+    await tab(page, 'timeline');
+    await page.locator('[data-anim-key]').click();
+    await page.locator('[data-anim-do="fit"]').click();
+    const time = page.locator('[data-anim-time]');
+    const goTo = page.locator('[data-anim-goto]');
+    await goTo.fill('1');
+    await goTo.press('Enter');
+    await expect(time).toHaveValue('1');
+    // The line is grabbed over a track, away from any key, and pulled.
+    const canvas = page.locator('[data-anim-timeline]');
+    const duration = Number(/[\d.]+/.exec((await page.locator('[data-anim-duration]').textContent())!.replace(',', '.'))![0]);
+    const box = (await canvas.boundingBox())!;
+    const x = (seconds: number) => box.x + 10 + seconds * (box.width - 32) / duration;
+    await page.mouse.move(x(1), box.y + 37);
+    await page.mouse.down();
+    await page.mouse.move(x(1.25), box.y + 37, { steps: 4 });
+    await page.mouse.move(x(1.5), box.y + 37, { steps: 4 });
+    await page.mouse.up();
+    await expect(time).toHaveValue('1.5');
+    await expect(goTo).toHaveValue('1.5');
+    // Past the end: placed at the end, and said.
+    await goTo.fill('999');
+    await goTo.press('Enter');
+    await expect(time).toHaveValue(String(duration));
+    await expect(page.locator('[data-anim-message]')).toContainText('allongez sa « Durée »');
+  });
+
   test('parcours complet : comportement, pistes, poses, timeline, déclencheur, test, annulation, export, réimport et jeu réel', async ({ page }, testInfo) => {
     test.setTimeout(240_000);
     const errors: string[] = [];
@@ -103,9 +178,7 @@ test.describe('atelier d’animation', () => {
     await page.locator('[data-anim-add]').selectOption('keys:material.emission');
     await expect(tracks).toHaveCount(2);
 
-    // 9. Poses captured in the view: record, move the play head, turn the object, key.
-    await page.locator('button[data-anim-record]').click();
-    await expect(shell).toHaveAttribute('data-anim-recording', 'true');
+    // 9. Poses captured in the view: move the play head, turn the object, key (no mode to turn on).
     for (const seconds of [1, 2]) {
       await seek(page, seconds);
       await canvas.focus();
@@ -115,8 +188,6 @@ test.describe('atelier d’animation', () => {
       await page.locator('[data-anim-key]').click();
       await expect(page.locator('[data-anim-key]')).not.toHaveClass(/is-waiting/);
     }
-    await page.locator('button[data-anim-record]').click();
-    await expect(shell).toHaveAttribute('data-anim-recording', 'false');
     await expect(tracks).toHaveCount(3);
     await expect(page.locator('[data-anim-heads] [data-anim-track][data-type="keys"]')).toHaveCount(2);
 
@@ -349,9 +420,8 @@ test.describe('atelier d’animation', () => {
     await tab(page, 'timeline');
     await expect(marks).toHaveCount(0);
 
-    // A pose about each axis: while recording, the three rings of the turn tool set the pose by the Rotation step.
+    // A pose about each axis: the three rings of the turn tool set the pose by the Rotation step.
     await page.locator('[data-anim-dock] [data-anim-new]').click();
-    await page.locator('button[data-anim-record]').click();
     await selectEntity(page, 'table-top');
     await frameSelection(page);
     await editorTool(page, 'Tourner');
@@ -374,7 +444,6 @@ test.describe('atelier d’animation', () => {
     }
     await page.keyboard.press('Enter');
     await expect(message).toContainText('clé(s) posée(s)');
-    await page.locator('button[data-anim-record]').click();
 
     // A controller is added backstage: it is in the document, not in the picture.
     await tab(page, 'logic');
@@ -803,7 +872,7 @@ for (const [width, height] of [[1024, 600], [1280, 720], [1366, 768], [1920, 108
     // A room that has animations opens on the timeline.
     await expect(page.locator('[data-anim-tab="timeline"]')).toHaveAttribute('aria-selected', 'true');
     // Transport, record and tabs are reachable; the view keeps a usable height; the page does not scroll sideways.
-    for (const selector of ['[data-anim-go="play"]', 'button[data-anim-record]', '[data-anim-tab="diagnostic"]', '[data-anim-collapse]']) {
+    for (const selector of ['[data-anim-go="play"]', 'button[data-anim-key]', '[data-anim-tab="diagnostic"]', '[data-anim-collapse]']) {
       await expect(page.locator(selector)).toBeVisible();
     }
     const view = (await canvas.boundingBox())!;

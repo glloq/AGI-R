@@ -1,3 +1,4 @@
+import { compactModel } from '../content/arcade-variants';
 import { fillHarmonics } from './fill-light';
 import { cutsView } from './cutaway';
 import { shellOf } from './ink-feet';
@@ -98,6 +99,7 @@ import { animatedZiaScreens, changesAlone, flatScreenView } from '../runtime/zia
 import { ZIA_MOODS } from '../content/zia';
 import { castOf } from '../content/ai-cast';
 import type { ProjectorPicture } from './projector-picture';
+import type { Caster } from './projector-shadow';
 import type { ScreenView } from '../runtime/console-screen';
 import { isProjector } from '../content/projectors';
 import { isZiaScreenModel, screenColours, ziaCanvasSize, ziaScreenRect } from '../content/zia-screens';
@@ -139,7 +141,7 @@ const VIEW_TRANSITION = 450;
 export const INTRO_TRANSITION = 1600;
 
 /** Surfaced boxes and markings keep their authored look: a kit pack never replaces them. */
-const packable = (entity: Entity) => !entity.surface && entity.mechanism?.type !== 'decal';
+const packable = (entity: Entity) => !entity.surface && !compactModel(entity) && entity.mechanism?.type !== 'decal';
 
 
 /** How long the first-person eye glides to its new height after a change of mode (ms). */
@@ -156,9 +158,6 @@ export class View {
   private readonly tilt = new T.Quaternion();
   private readonly up = new T.Vector3(0, 1, 0);
   private readonly normal = new T.Vector3();
-  private readonly batteryGauge = new T.Group();
-  private readonly batteryFill = new T.Mesh();
-  private readonly ownedBattery: { dispose(): void }[] = [];
   private readonly kit: KitLibrary;
   /** The surfaces of walls, floors and ceilings (shared with the kit): their relief follows the look (MS-5). */
   private readonly surfaces: SurfaceLibrary;
@@ -271,7 +270,7 @@ export class View {
   private readonly screens = new Map<string, { entity: Entity; screen: ConsoleScreen }>();
   /** Lot Z-2 (docs/72): the screens of the kit where ZIA shows her face; `painted` once drawn. */
   /** Lot BA-1: the title and picture of each arcade cabinet, painted for its game. */
-  private readonly arcadeFaces = new Map<string, ArcadeFaces>();
+  private readonly arcadeFaces = new Map<string, Pick<ArcadeFaces, 'dispose'>>();
   /** Lot PROJ-1 (docs/135): what each projector throws, once its module is there. */
   private readonly projections = new Map<string, ProjectorPicture>();
   private readonly ziaScreens = new Map<string, { entity: Entity; screen: ConsoleScreen; painted: boolean }>();
@@ -664,18 +663,6 @@ export class View {
     // Default robot: procedural low-poly R-01, on screen from the first frame (no download).
     this.placeholder.add(this.lowPoly.group);
     this.loadBetaRobot();
-    if (world.room.battery) {
-      // Battery bar on the back of R-01 (+Z), sized by the charge: one mesh, no case any more (HJ-2:
-      // the HUD's battery says the rest, and the robot draws one object less).
-      const fillMaterial = new T.MeshBasicMaterial({ color: '#5df08f', toneMapped: false });
-      this.ownedBattery.push(fillMaterial);
-      this.batteryFill.material = fillMaterial;
-      this.batteryFill.geometry = this.cube;
-      this.batteryFill.scale.set(0.13, 0.04, 0.012);
-      this.batteryFill.position.set(0, 0.27, 0.212);
-      this.batteryGauge.add(this.batteryFill);
-      this.robot.add(this.batteryGauge);
-    }
     this.placeLamp(REST_AIM, 0);
     // The head lamp casts shadows when the profile leaves it a slot (dark rooms): a small map,
     // starting past the robot's own head, redrawn only while the lamp is on and the robot moves.
@@ -828,6 +815,7 @@ export class View {
     this.camera.updateMatrixWorld();
     setProjectionClip(this.projection.clips, this.camera);
     if (this.reflectionsDirty) this.applyReflections();
+    if (this.projections.size) this.shadeProjections();
     this.renderer.render(this.scene, this.camera);
     if (this.environmentLater) this.buildEnvironmentLater();
     // Diagnostics: lit materials that keep lamps in their room (« off » without a floor plan).
@@ -1296,13 +1284,6 @@ export class View {
     this.contact.follow(world.player, world.heading, this.sunOn
       ? this.sun.position.clone().sub(this.sun.target.position).normalize()
       : this.roomLights.towardsNearestLit(world.player));
-    if (world.room.battery) {
-      const level = world.body.level;
-      this.batteryFill.scale.x = Math.max(0.001, 0.13 * level);
-      this.batteryFill.position.x = -0.065 * (1 - level);
-      (this.batteryFill.material as T.MeshBasicMaterial).color.setHSL(level / 3, 0.75, world.body.empty ? 0.25 : 0.55);
-      this.batteryGauge.visible = !look.firstPerson;
-    }
     this.rig.update(world.player, world.heading, world.motion.spin);
     // The camera aims at the eyes of the current mode (ADR 0092): unchanged for the tall tank.
     // Lot PF-2: falling into a pit, the camera stays still over the hole while R-01 sinks in the dark.
@@ -1317,6 +1298,7 @@ export class View {
     this.rig.deploy?.(world.arms && !this.editable);
     if (this.rig.moving) this.changes++;
     this.drawHeld(world);
+    this.rig.battery?.(world.body.level);
     this.rig.warn?.(Boolean(world.body.overheated) && (!this.blinks || blinkOn(world.seconds)));
     // ROBOT-3b: a trainee level hides the arms under a straitjacket (the gripper is refused); lot
     // SORTIE-1: an action of R-01 takes it off (the jacket flies off) or puts it back.
@@ -1976,6 +1958,7 @@ export class View {
       return true;
     }
     if (entity.mechanism?.type === 'capsule' && !source) return this.addCapsule(entity);
+    const compact = source ? undefined : compactModel(entity);
     let object: T.Object3D;
     let indicator: Indicator | undefined;
     const clue = entity.mechanism !== undefined && emissiveMechanisms.has(entity.mechanism.type);
@@ -1992,6 +1975,10 @@ export class View {
         this.imported.push(glow);
         if (operated(entity)) this.glows.push(glow);
       }
+    } else if (compact) {
+      object = new T.Group();
+      object.name = entity.id;
+      object.rotation.set((entity.tilt?.[0] ?? 0) * Math.PI / 2, (entity.yaw ?? 0) * Math.PI / 2, (entity.tilt?.[1] ?? 0) * Math.PI / 2, 'ZXY');
     } else {
       ({ object, indicator } = this.kit.instantiate(entity));
     }
@@ -2003,11 +1990,32 @@ export class View {
       object.add(screen.mesh);
       this.screens.set(entity.id, { entity, screen });
     }
-    else if (entity.model === 'arcade-cabinet' && !glb) {
+    else if (compact) {
+      const current = () => !this.disposed && this.dynamic.find(item => item.object === object);
+      void import('./kit/arcade-shell').then(module => module.loadShell(compact, localSize(entity))).then(shell => {
+        const item = current();
+        if (!item) { shell.dispose(); return; }
+        object.add(shell.scene);
+        this.arcadeFaces.set(entity.id, shell);
+        item.indicator = shell.lit;
+        shell.lit(item.lit === true);
+        if (outlinedEntity(entity)) this.outlines.add(object, this.inkKey(entity));
+        this.bindingDirty = this.shadowsDirty = this.reflectionsDirty = true;
+        this.changes++;
+      }).catch(error => {
+        if (!current()) return;
+        console.warn('Chargement du châssis impossible', error);
+        const fallback = this.kit.instantiate(entity).object;
+        fallback.rotation.set(0, 0, 0);
+        object.add(fallback);
+        this.changes++;
+      });
+    }
+    else if (entity.model === 'arcade-cabinet' && !glb && !own) {
       // Its module comes with the first cabinet: a room without one never loads it.
-      void import('./kit/arcade-faces').then(({ ArcadeFaces, cabinetGame }) => {
+      void import('./kit/arcade-faces').then(({ ArcadeFaces, cabinetGame, cabinetLook }) => {
         if (this.disposed || !this.dynamic.some(item => item.entity.id === entity.id && item.object === object) || this.arcadeFaces.has(entity.id)) return;
-        const faces = new ArcadeFaces(localSize(entity), cabinetGame(entity.mechanism), () => this.changes++, object, entity.color);
+        const faces = new ArcadeFaces(localSize(entity), cabinetGame(entity.mechanism), () => this.changes++, object, entity.color, cabinetLook(entity.mechanism));
         object.add(faces.mesh);
         this.arcadeFaces.set(entity.id, faces);
         // The faces carry the indicator's triangles from now on: they follow its state.
@@ -2062,7 +2070,7 @@ export class View {
     if (walker) (object.children[0] as T.Mesh).geometry = walker.geometry;
     this.dynamic.push({ entity, object, indicator: clue ? indicator : undefined, imported: glb !== undefined, ...(own ? { own: true } : {}), ...(own?.rig ? { rig: own.rig } : {}), ...(belt ? { belt } : {}), ...(cone ? { cone } : {}), ...(mount ? { mount } : {}), ...(walker ? { walker } : {}) });
     this.scene.add(object);
-    if (outlinedEntity(entity)) this.outlines.add(object, this.inkKey(entity));
+    if (!compact && outlinedEntity(entity)) this.outlines.add(object, this.inkKey(entity));
     this.reflectionsDirty = true;
     return true;
   }
@@ -2681,6 +2689,30 @@ export class View {
     return this.editable || entity.mechanism?.type !== 'lamp' || world.active(entity.id);
   }
 
+  /** Lot PROJ-2: R-01 and the objects of the room stop the light of the projectors. */
+  private shadeProjections() {
+    let passes = 0;
+    for (const picture of this.projections.values()) {
+      if (picture.shade(this.renderer, this.castersFor(picture.entity.id), this.staticMeshes)) passes++;
+    }
+    if (passes) this.renderer.domElement.dataset.projectorShadows = String(this.projectorShadows += passes);
+  }
+
+  private projectorShadows = 0;
+
+  private *castersFor(projector: string): Iterable<Caster> {
+    // In its own view R-01 is not drawn, and still stands in the light.
+    if (this.robot.visible) yield { object: this.robot, radius: 1, live: true, hidden: this.placeholder };
+    for (const item of this.dynamic) {
+      const { entity, object } = item;
+      if (entity.id === projector) continue;
+      // In the Lab a piece drawn by a batch, or cut away for the camera, is still there.
+      const there = this.editable && !this.hiddenIds.has(entity.id);
+      yield { object, radius: Math.hypot(...entity.size) / 2 + 0.1, live: Boolean(item.rig || item.walker || item.capsule), ...(there ? { hidden: object } : {}) };
+    }
+    for (const { entity, object } of this.packed) yield { object, radius: Math.hypot(...entity.size) / 2 + 0.1 };
+  }
+
   /** What each projector shows now; undefined: an AI's face or an animation too far from the robot to move, which keeps its last picture. */
   private projectorViews(world: World): Map<ProjectorPicture, ScreenView | undefined> {
     const moving = animatedZiaScreens(this.projections.values(), world.player);
@@ -2978,6 +3010,8 @@ export class View {
     this.debug?.overlay.dispose();
     this.pivot?.dispose();
     this.disposed = true;
+    for (const faces of this.arcadeFaces.values()) faces.dispose();
+    this.arcadeFaces.clear();
     this.lowPoly.dispose();
     if (this.rig !== this.lowPoly) this.rig.dispose();
     this.projection.dispose();
@@ -3002,7 +3036,6 @@ export class View {
     this.editBatches?.dispose();
     this.lampBeam?.dispose();
     this.roomMask.dispose();
-    for (const resource of this.ownedBattery) resource.dispose();
     this.lease.dispose();
     this.beam.geometry.dispose();
     this.beam.material.dispose();

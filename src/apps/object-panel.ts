@@ -19,7 +19,7 @@ import { GREET_REACH, screenGreets, withScreenGreeting } from '../content/screen
 import type { Entity, FloorPlan, Mechanism, Room } from '../content/room';
 import { roomSize } from '../content/room-edit';
 import { artworkIds, artworkNames, type artworkIds as ArtworkIds } from '../content/surface-materials';
-import { inspectorProfile, mechanismNames } from '../content/inspector-profile';
+import { inspectorProfile, landingLift, mechanismNames } from '../content/inspector-profile';
 import { logicMechanisms } from '../content/asset-kit';
 import { mechanismTraits } from '../content/mechanism-traits';
 import { normalizeAnswer } from '../content/answers';
@@ -47,10 +47,10 @@ const ROOM_MECHANISMS_OPEN = 24;
 import { cameraDiagrams } from './camera-panel';
 import { PUSH_SPEED, PUSH_STEP, PUSH_STEP_RANGE, PushBlocks } from '../runtime/push-blocks';
 import { FRAME_STYLES } from '../content/opening-frame';
-import { applyFloorPlan, applyRoomTheme, editLamp, isPlanLamp, LAMP_LOOK_SPECS, leadsNowhere, OPENING_DEFAULTS, planLamps, restyleDoor, robotLeaf, type DoorFrame, roomHeight, roomRaise, ROOM_RAISES, withRoomHeight, withRoomRaise, type LampLook } from '../content/floor-plan';
+import { rebuiltByPlan, applyRoomTheme, editLamp, isPlanLamp, LAMP_LOOK_SPECS, leadsNowhere, OPENING_DEFAULTS, planLamps, restyleDoor, robotLeaf, type DoorFrame, roomHeight, roomRaise, ROOM_RAISES, withRoomHeight, withRoomRaise, type LampLook } from '../content/floor-plan';
 import { DOOR_LOOK_SPECS, doorMotionsFor, PILLAR_LOOKS, ROOM_THEMES, type DoorLook, type PillarShape, type RoomTheme } from '../content/floor-plan-data';
 import { clampDuctHeight, DUCT_ELEVATIONS, DUCT_FIT_TEXT, DUCT_HEIGHTS, DUCT_LOOKS, ductClimbs, ductElevation, ductFit, ductLevels, ductHeight, ductLook, type DuctLook } from '../content/floor-plan-ducts';
-import { leafless, OPENING_COMMANDED, OPENING_NEEDS_LEAF, openingCommanded, openingPart, planDoorOf, withoutOpening } from '../content/plan-openings';
+import { leafless, OPENING_NEEDS_LEAF, openingCommanded, openingPart, planDoorOf, withoutOpening } from '../content/plan-openings';
 import { planElementLabel, planElementOf, type PlanElement } from '../content/floor-plan-element';
 import { restyleDuct, setDuctLayout } from '../content/floor-plan-ops';
 import { lampPicker } from './plan/lamp-picker';
@@ -110,6 +110,7 @@ type Artwork = (typeof ArtworkIds)[number];
 export function mountObjectPanel(container: HTMLElement, editor: Editor, actions: { openPlan?: (focus?: PlanElement) => void; planSlot?: HTMLElement; openLevel?: (tab?: LevelTab) => void; arm?: (tool: 'aim' | 'spawn') => void; reading?: HTMLElement; addStation?: () => void; addPiece?: (piece: string) => void; animate?: (clip?: string) => void; editLight?: { get(): EditLight; set(mode: EditLight): void }; openLights?: () => void; openLogic?: (target: LogicOpen) => void } = {}) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let shown = '';
+  let editingMiniGame = false;
   /** The tab over a wall, floor or ceiling (q. 891), kept from one choice to the next. */
   let surfaceTab: 'face' | 'room' = 'face';
   /** The wall whose other side is shown in « Face visée ». */
@@ -185,7 +186,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
             if (!look) delete next.look;
             return next;
           });
-          if (editor.commitPlan(applyFloorPlan(current, edited.plan), edited.entity)) editor.report('Lampe du plan changée (Ctrl+Z pour revenir).');
+          if (editor.commitPlan(rebuiltByPlan(current, edited.plan), edited.entity)) editor.report('Lampe du plan changée (Ctrl+Z pour revenir).');
         } catch (error) {
           editor.report(error instanceof Error ? error.message : String(error));
         }
@@ -730,7 +731,17 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       return el('section', {}, el('h3', {}, 'Terminal'), note, ghost);
     }
     // The mini-game sheet (docs/86, JEUX-1/2 docs/115) lives in its own module.
-    if (mechanism.grid) return miniGameSheet({ document: () => editor.document, update: (id, change) => update(id, change) }, entity, mechanism, prompt);
+    if (mechanism.grid) return miniGameSheet({
+      document: () => editor.document,
+      update(id, change) {
+        // The sheet redraws itself in place. Remember the resulting entity, otherwise
+        // undo returns to the old cached key and leaves the new game on screen.
+        editingMiniGame = true;
+        try { update(id, change); }
+        finally { editingMiniGame = false; }
+        if (editor.selection?.id === id) shown = currentKey();
+      },
+    }, entity, mechanism, prompt);
     return el('section', {}, el('h3', {}, 'Terminal'), field('Question', prompt),
       el('div', { className: 'answers-field' }, el('span', {}, 'Réponses acceptées'), answers, add),
       field('Indice facultatif', hint), field('Tester une réponse', trial), verdict, ghost);
@@ -1017,6 +1028,11 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const sources = room?.links.filter(link => link.to === entity.id && link.input === 'in').map(link => room.entities.find(item => item.id === link.from)?.label ?? link.from) ?? [];
     return sources.length ? `${lead} : ${sources.join(' ou ')}${active ? ' est actif' : ''}.` : none;
   };
+  /** A landing door is opened by its lift, not by a link: said in its place. */
+  const liftOf = (entity: Entity) => {
+    const lift = landingLift(editor.document?.entities ?? [], entity.id);
+    return lift ? `« ${lift.label} » l’ouvre à l’arrêt de la cabine.` : undefined;
+  };
   /**
    * The useful line of the wiring in the card itself (docs/34 § 5.4, INS-6): what drives a light,
    * a lift, a controlled projector or filter, or what an angle-driven part follows. Doors and
@@ -1082,7 +1098,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       if (!current?.floorPlan) return;
       try {
         const next = make(current.floorPlan);
-        if (next && editor.commitPlan(applyFloorPlan(current, next as never), entity.id)) editor.report(`${done} (Ctrl+Z pour revenir).`);
+        if (next && editor.commitPlan(rebuiltByPlan(current, next as never), entity.id)) editor.report(`${done} (Ctrl+Z pour revenir).`);
         else void render(true);
       } catch (error) {
         editor.report(error instanceof Error ? error.message : String(error));
@@ -1293,7 +1309,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       const current = editor.document;
       if (!current?.floorPlan) return false;
       try {
-        if (!editor.commitPlan(applyFloorPlan(current, change(current.floorPlan)))) return false;
+        if (!editor.commitPlan(rebuiltByPlan(current, change(current.floorPlan)))) return false;
         // INSPECTEUR-8: an arch leaves nothing to choose in the view; say where it is found again.
         const bare = editor.document && !openingPart(editor.document.entities, door.id) && editor.document.floorPlan?.doors.some(item => item.id === door.id);
         editor.report(bare ? `${said} : à retrouver dans l’arborescence, « Ouvertures sans cadre » (Ctrl+Z pour revenir).` : `${said} (Ctrl+Z pour revenir).`);
@@ -1336,7 +1352,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     if (auto) auto.title = 'Décochée : la porte attend un signal, à relier dans « Liens »';
     // What opens it, said on its leaf: the plan rewrites the leaf's motion, so the generic « Porte »
     // sheet (whose changes the next edit of the plan would undo) is not shown for it.
-    const driven = entity.mechanism?.type === 'door' && entity.id === `plan-door-${door.id}` ? [el('p', { className: 'hint' }, drivenBy(entity))] : [];
+    const driven = entity.mechanism?.type === 'door' && entity.id === `plan-door-${door.id}` ? [el('p', { className: 'hint' }, liftOf(entity) ?? drivenBy(entity))] : [];
     // AC-3b (docs/93): the door drawn part-way open in the view, both leaves, the document unchanged.
     const leaves = room.entities.filter(item => item.id === `plan-door-${door.id}` || item.id === `plan-leaf-${door.id}`).map(item => item.id);
     const trial = el('input', { type: 'range', min: '0', max: '1', step: '0.05', value: '0' });
@@ -1347,12 +1363,6 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const remove = el('button', { type: 'button', className: 'danger' }, '🗑 Supprimer l’ouverture');
     remove.dataset.inspectorDoorRemove = '';
     remove.onclick = () => {
-      // A door that a reaction or a wire commands stays: the author removes that first (Orchestrer).
-      const current = editor.document;
-      if (current && openingCommanded(current, door.id)) {
-        editor.report(OPENING_COMMANDED);
-        return;
-      }
       commit(plan => withoutOpening(plan, door.id), 'Ouverture supprimée');
     };
     const section = el('section', {}, el('h3', { title: `${OPENING_DEFAULTS[door.kind].label} « ${door.id} » du plan` }, 'Portes et ouvertures'),
@@ -1390,7 +1400,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     return el('section', {}, el('h3', {}, 'Porte'), field('Mouvement', motion),
       ...(mechanism.swing ? [side('Gonds', 'hinge'), side('S’ouvre vers', 'toward')]
         : travelField('Ouverture', mechanism.travel, entity.size[1], travel => withMechanism<typeof mechanism>(entity, { travel }))),
-      el('p', { className: 'hint' }, drivenBy(entity)));
+      el('p', { className: 'hint' }, liftOf(entity) ?? drivenBy(entity)));
   }
   function exitSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'exit' }>) {
     return el('section', {}, el('h3', {}, 'Sortie'),
@@ -1696,7 +1706,9 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     if (fine.childElementCount > 1) section.append(fine);
     // Nothing to set: one line says what it does (its connections set the rest).
     const hint = mechanismHints[mechanism.type];
-    if (section.childElementCount === 1 && hint) section.append(el('p', { className: 'hint' }, hint));
+    // A light already wired, or a picture projector, says it in its own line.
+    const said = mechanism.type === 'lamp' && (isProjector(entity.model) || editor.document?.links.some(link => link.to === entity.id && link.input === 'in'));
+    if (section.childElementCount === 1 && hint && !said) section.append(el('p', { className: 'hint' }, hint));
     return section.childElementCount > 1 ? section : undefined;
   }
 
@@ -2065,6 +2077,9 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const inHand = !(key.startsWith('light:') && document.activeElement instanceof HTMLButtonElement) && (container.contains(document.activeElement) || Boolean(reading?.contains(document.activeElement)));
     if (!force && inHand && previous.split('|')[0] === key.split('|')[0]) return;
     container.replaceChildren(...(body.childElementCount ? [body] : []));
+    if (entity?.model === 'arcade-cabinet' && previous.split('|')[0] !== key.split('|')[0]) {
+      body.querySelector<HTMLElement>('[data-grid-settings]')?.scrollIntoView({ block: 'start' });
+    }
     if (reading) {
       reading.replaceChildren(...(readingView ? [readingView] : []));
       // Folded unless the entity has a reading view (docs/34 § 5.6).
@@ -2104,6 +2119,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     if (editor.selection?.structure) void render(true);
   });
   const stop = editor.onChange(() => {
+    if (editingMiniGame) return;
     // Another choice (an object) closes the robot's settings.
     if (robotShown && editor.selection) {
       robotShown = false;
@@ -2113,7 +2129,13 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       lightShown = undefined;
       for (const listener of lightListeners) listener(undefined);
     }
-    void render();
+    // Keyboard undo can leave focus in the game sheet. A different title needs
+    // the corresponding controls even while a field of the previous one has focus.
+    const mechanism = editor.selection?.mechanism;
+    const sheet = container.querySelector<HTMLElement>('[data-grid-settings]');
+    const changedGame = !!sheet && mechanism?.type === 'terminal' && (sheet.dataset.gridSettings !== mechanism.grid?.game
+      || sheet.dataset.gridGeneration !== (mechanism.grid?.generation ?? ''));
+    void render(changedGame);
   });
   return {
     render: () => render(true),

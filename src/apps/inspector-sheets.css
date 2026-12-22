@@ -25,7 +25,9 @@
 .platform-points { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .platform-points li { display: flex; align-items: center; gap: 4px; font-size: 11px; }
 .platform-points label { display: inline-flex; align-items: center; gap: 2px; }
-.platform-points input { width: 46px; }
+.platform-points li input { width: 100% !important; min-width: 0; padding: 4px !important; appearance: textfield; }
+.platform-points li > label { flex: 1 1 0; min-width: 0; margin: 0; font-size: 11px; white-space: nowrap; }
+.platform-points li > .platform-label { flex: none; }
 .platform-point-add { justify-self: start; }
 .platform-leg { padding-left: 52px; opacity: 0.9; }
 
@@ -52,6 +54,17 @@
 .sandbox-editor input:is(:not([type]), [type="text"], [type="number"]):disabled { opacity: .55; }
 .sandbox-editor .inspector-name { gap: 2px; margin-bottom: 4px; }
 .sandbox-editor .inspector-name input { font-weight: 600; }
+/* Un nom et une liste, un nombre ou un curseur seuls : une ligne (INSPECTEUR-11). */
+.sandbox-editor :is(.settings-body > section, [data-decal-fields] .decal-group, [data-decal-behaviour], .form-settings) > label:has(> :is(select, input[type="number"]):only-child),
+.sandbox-editor .entity-model:has(> select:only-child), .sandbox-editor .settings-body .range-field {
+  display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 8px; align-items: center; margin: 4px 0; }
+.sandbox-editor .settings-body > section > label:has(> input[type="number"]:only-child) { grid-template-columns: minmax(0, 1fr) 84px; }
+.sandbox-editor label:has(> input[type="color"] + .level-palette-swatches) { grid-template-columns: max-content 1fr; align-items: center; gap: 4px 8px; }
+.sandbox-editor label > input[type="color"] + .level-palette-swatches { grid-column: 1 / -1; }
+.sandbox-editor :is([data-links] [data-tool-link], .settings-body > section > button, [data-decal-fit-object], .platform-point-add) { min-height: 28px; padding: 3px 10px; font-size: 13px; }
+.form-settings .form-param:not(.form-size) { grid-template-columns: 7rem minmax(0, 1fr) 3.4rem !important; }
+.form-settings .form-size { grid-template-columns: 6.6rem minmax(0, 1fr) 4.4rem !important; margin: 3px 0; }
+.form-settings .form-size small { color: var(--muted); }
 /* Rien au-dessus du résumé du niveau ou de R-01 : pas de trait non plus. */
 [data-room-settings] > .object-settings { margin-top: 0; padding-top: 0; border-top: 0; }
 [data-interactions] > .object-settings { margin-top: 0; padding-top: 0; border-top: 0; }

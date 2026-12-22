@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Group, Mesh } from 'three';
-import { createFormPiece, formAxis, formShapes, formSize, withFormChange, withNaturalSize, FORM_FAMILIES } from '../src/content/forms';
+import { createFormPiece, formAxis, formShapes, formSize, paramChoices, withFormChange, withNaturalSize, FORM_FAMILIES } from '../src/content/forms';
 import { createPiece } from '../src/content/pieces';
 import { formKey, modelIdsOf, visualIdsOf } from '../src/content/model-pieces';
 import { buildTemplate } from '../src/content/room-templates';
@@ -110,5 +110,17 @@ describe('formes paramétriques (FP-1, v76)', () => {
     }
     expect(materials.size).toBe(1);
     library.dispose();
+  });
+});
+
+describe('paramètres nommés d’une forme (INSPECTEUR-11)', () => {
+  it('une liste de mots quand il y en a un par valeur, un nombre sinon', () => {
+    const of = (shape: keyof typeof primitives, key: string) => paramChoices(primitives[shape].params.find(param => param.key === key)!);
+    expect(of('shelving', 'style')).toEqual({ label: 'Style', words: ['Gris', 'Lourd', 'Bois', 'Noir'] });
+    expect(of('stair-rail', 'kind')?.words).toHaveLength(3);
+    // A sink's place, a return in units: numbers with a note, not a list.
+    expect(of('counter', 'sink')).toBeUndefined();
+    expect(of('counter', 'ret')).toBeUndefined();
+    expect(of('shelving', 'w')).toBeUndefined();
   });
 });

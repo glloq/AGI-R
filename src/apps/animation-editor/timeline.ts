@@ -138,13 +138,23 @@ export class Timeline {
     return this.origin + (x - PAD) / this.zoom;
   }
 
-  private snapped(time: number) {
+  /** Where the play head goes for a pointer at `x`: it never sticks to where it already is. */
+  private scrubTo(x: number) {
+    this.host.scrub(this.snapped(this.timeAt(x), false));
+  }
+
+  /** The play head's line can be grabbed over any track, not only on the ruler. */
+  private onHead(x: number) {
+    return this.host.clip() !== undefined && Math.abs(this.xOf(this.host.time()) - x) <= 5;
+  }
+
+  private snapped(time: number, toHead = true) {
     const clip = this.host.clip();
     const step = this.host.snap();
     let result = step > 0 ? Math.round(time / step) * step : time;
     // The play head and the markers attract what passes within a few pixels.
     const near = 6 / this.zoom;
-    for (const stop of [this.host.time(), ...(clip?.markers ?? []).map(marker => marker.t)]) if (Math.abs(stop - time) < near) result = stop;
+    for (const stop of [...(toHead ? [this.host.time()] : []), ...(clip?.markers ?? []).map(marker => marker.t)]) if (Math.abs(stop - time) < near) result = stop;
     return Math.max(0, Math.min(clip?.duration ?? Infinity, Math.round(result * 1000) / 1000));
   }
 
@@ -180,13 +190,13 @@ export class Timeline {
     this.canvas.focus();
     this.canvas.setPointerCapture(event.pointerId);
     const row = this.rowAt(event.offsetY);
-    if (!row) {
+    const index = row?.kind === 'track' ? this.itemAt(row.track, event.offsetX) : -1;
+    // The ruler, a group's line and the play head itself (where no key lies under the pointer) move the play head.
+    if (row?.kind !== 'track' || (index < 0 && !event.shiftKey && this.onHead(event.offsetX))) {
       this.drag = { kind: 'scrub' };
-      this.host.scrub(this.snapped(this.timeAt(event.offsetX)));
+      if (row?.kind !== 'track') this.scrubTo(event.offsetX);
       return;
     }
-    if (row.kind !== 'track') return;
-    const index = this.itemAt(row.track, event.offsetX);
     const selection = this.host.selection();
     if (index >= 0) {
       const picked = selection.get(row.track.id)?.has(index) === true;
@@ -208,8 +218,13 @@ export class Timeline {
 
   private moveTo(event: PointerEvent) {
     const drag = this.drag;
-    if (!drag) return;
-    if (drag.kind === 'scrub') this.host.scrub(this.snapped(this.timeAt(event.offsetX)));
+    if (!drag) {
+      const row = this.rowAt(event.offsetY);
+      const scrubs = row?.kind !== 'track' || (this.itemAt(row.track, event.offsetX) < 0 && this.onHead(event.offsetX));
+      this.canvas.style.cursor = scrubs ? 'ew-resize' : '';
+      return;
+    }
+    if (drag.kind === 'scrub') this.scrubTo(event.offsetX);
     else if (drag.kind === 'move') {
       const step = this.host.snap();
       const raw = this.timeAt(event.offsetX) - drag.from;
@@ -230,7 +245,7 @@ export class Timeline {
       const moved = Math.abs(drag.toX - drag.x) > 3 || Math.abs(drag.toY - drag.y) > 3;
       if (!moved) {
         // A plain click on a row puts the play head there.
-        this.host.scrub(this.snapped(this.timeAt(event.offsetX)));
+        this.scrubTo(event.offsetX);
       } else {
         const [left, right] = [Math.min(drag.x, drag.toX), Math.max(drag.x, drag.toX)];
         const [top, bottom] = [Math.min(drag.y, drag.toY), Math.max(drag.y, drag.toY)];
@@ -293,6 +308,12 @@ export class Timeline {
       context.fillStyle = row.kind === 'track' && row.track.id === active ? COLOURS.active : position % 2 ? COLOURS.rowAlt : COLOURS.row;
       context.fillRect(0, y, width, ROW - 1);
     });
+    // Where the play head's instant will be written: the ruler's own labels leave it the place.
+    const time = this.host.time();
+    const head = Math.round(this.xOf(time)) + 0.5;
+    const said = `${String(Number(time.toFixed(2))).replace('.', ',')} s`;
+    const flag = context.measureText(said).width + 10;
+    const left = Math.max(0, Math.min(width - flag, head - flag / 2));
     // Ruler: a label every step wide enough to read.
     const step = STEPS.find(size => size * this.zoom >= 56) ?? 300;
     context.fillStyle = COLOURS.row;
@@ -306,7 +327,8 @@ export class Timeline {
       if (x < PAD - 1) continue;
       context.moveTo(x, RULER - 8);
       context.lineTo(x, height);
-      context.fillText(`${Number(t.toFixed(2))} s`, x + 3, 9);
+      const label = `${String(Number(t.toFixed(2))).replace('.', ',')} s`;
+      if (x + 3 > left + flag || x + 3 + context.measureText(label).width < left) context.fillText(label, x + 3, 9);
     }
     context.stroke();
     // Past the end of the clip.
@@ -420,20 +442,16 @@ export class Timeline {
       }
       context.globalAlpha = 1;
     });
-    // Play head.
-    const head = Math.round(this.xOf(this.host.time())) + 0.5;
+    // Play head, its instant written on the ruler.
     context.strokeStyle = COLOURS.head;
     context.fillStyle = COLOURS.head;
     context.beginPath();
     context.moveTo(head, 0);
     context.lineTo(head, height);
     context.stroke();
-    context.beginPath();
-    context.moveTo(head - 6, 0);
-    context.lineTo(head + 6, 0);
-    context.lineTo(head, 9);
-    context.closePath();
-    context.fill();
+    context.fillRect(left, 0, flag, 16);
+    context.fillStyle = '#1b0d0a';
+    context.fillText(said, left + 5, 8.5);
     if (this.drag?.kind === 'box') {
       const { x, y, toX, toY } = this.drag;
       context.strokeStyle = COLOURS.selected;
