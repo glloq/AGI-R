@@ -73,14 +73,14 @@ const BLEND_RATE = 7;
 const CHANGE_SECONDS = { stand: 0.85, other: 0.45 } as const;
 const WINDOWS = { pistonIn: [0, 0.4], pistonOut: [0.55, 1], legs: [0.15, 0.9], alone: [0, 1] } as const;
 const ease = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
-/** Humanoid (greg, 2026-12-15; a little straighter 2026-12-20): the hull leans back a little (rad, ~6°)… */
-const HUMANOID_LEAN = 0.1;
-/** …and the knees stay bent, about 160° between thigh and shin (rad off straight). */
-const KNEE_BEND = 0.35;
+/** Humanoid (greg, 2026-12-15; straighter 2026-12-20, nearly upright 2026-12-22): the hull leans back (rad, ~1°)… */
+const HUMANOID_LEAN = 0.02;
+/** …and the knees stay bent, about 165° between thigh and shin (rad off straight). */
+const KNEE_BEND = 0.26;
 /** Steps of the stand-up table: the legs' joints measured along the change of mode. */
 const STAND_STEPS = 12;
-/** Humanoid shins lean forward about the feet (greg, 2026-12-15: 10-15°), rad (−: top forward). */
-const SHIN_TILT = -0.22;
+/** Humanoid shins lean forward about the feet (greg, 2026-12-15: ~10°), rad (−: top forward). */
+const SHIN_TILT = -0.17;
 /** Bottom of a humanoid jump's charge (greg, 2026-12-15): the body comes straight down (m) and
  * leans forward a little (rad), like a person about to jump; the knees bend to follow. */
 const JUMP_DROP = 0.08;

@@ -61,10 +61,10 @@ test('R-01 bêta : le tank haut lève le cou (yeux à 34 cm), l’humanoïde se 
   robot.setPose({ left: { lift: 0, pitch: 0 }, right: { lift: 0, pitch: 0 }, chassis: { lift: 0, roll: 0, pitch: 0 } });
   robot.group.updateMatrixWorld(true);
   expect(eye(robot).y).toBeCloseTo(robotDimensions.eyeHeight + HUMANOID_LIFT, 1);
-  // greg (2026-12-15): the hull above the feet leaning back a little (~6° since 2026-12-20), the head level, the
-  // knees bent (~160°, forward of the hips) on the tops of the sleeves, the feet still on the tracks.
+  // greg (2026-12-15): the hull above the feet leaning back a little (nearly upright since 2026-12-22), the head level, the
+  // knees bent (~165°, forward of the hips) on the tops of the sleeves, the feet still on the tracks.
   const hull = robot.group.getObjectByName('CHASSIS')!;
-  expect(hull.rotation.x).toBeGreaterThan(Math.PI / 2 + 0.05);
+  expect(hull.rotation.x).toBeGreaterThan(Math.PI / 2 + 0.01);
   expect(hull.rotation.x).toBeLessThan(Math.PI / 2 + 0.15);
   expect(Math.abs(eye(robot).z)).toBeLessThan(0.13);
   const gap = kneeGap(robot);
