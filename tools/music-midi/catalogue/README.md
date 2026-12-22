@@ -1,6 +1,6 @@
 # Catalogue MIDI d’AGI-R
 
-25 boucles et un signal de réussite. Les 26 fichiers originaux totalisent 21 687 octets, sans aucun échantillon audio. Ces sources sont hors du jeu et du bundle : ce catalogue n’apparaît pas automatiquement dans le Lab.
+28 boucles et un signal de réussite. Les 29 fichiers originaux totalisent 28 587 octets, sans aucun échantillon audio. Ces sources sont hors du jeu et du bundle : ce catalogue n’apparaît pas automatiquement dans le Lab.
 
 ## Importer
 
@@ -39,3 +39,6 @@ Le catalogue JSON détaille aussi les familles, tempos, échos et arrangements. 
 | [La dernière lampe](03-palette/la-derniere-lampe.mid) | Complainte au piano | 63 | Salon + réglages | Boucle |
 | [Évasion en mode démo](03-palette/evasion-en-mode-demo.mid) | Chiptune frénétique | 148 | Console rétro + réglages | Boucle |
 | [Clôture des comptes](03-palette/cloture-des-comptes.mid) | Marche funèbre | 69 | Salon + réglages | Boucle |
+| [Pause obligatoire](04-trois-styles/pause-obligatoire.mid) | Ska d’entreprise | 144 | Console rétro + réglages | Boucle |
+| [Salle blanche](04-trois-styles/salle-blanche.mid) | Minimalisme à cycles décalés | 86 | Atelier + réglages | Boucle |
+| [Badge visiteur](04-trois-styles/badge-visiteur.mid) | Polar 70s | 98 | Salon + réglages | Boucle |

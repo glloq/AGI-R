@@ -498,6 +498,95 @@
           "volume": 0.58
         }
       ]
+    },
+    {
+      "octets": 2851,
+      "id": "pause-obligatoire",
+      "titre": "Pause obligatoire",
+      "famille": "Ska d’entreprise",
+      "fichier": "04-trois-styles/pause-obligatoire.mid",
+      "bpm": 144,
+      "temps": 48,
+      "pistes": 4,
+      "lecture": "boucle",
+      "styleLab": "console",
+      "echo": 0.1,
+      "arrangement": [
+        {
+          "instrument": "basse",
+          "volume": 0.91
+        },
+        {
+          "instrument": "orgue",
+          "volume": 0.88
+        },
+        {
+          "instrument": "flute",
+          "volume": 0.94
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.63
+        }
+      ]
+    },
+    {
+      "octets": 1330,
+      "id": "salle-blanche",
+      "titre": "Salle blanche",
+      "famille": "Minimalisme à cycles décalés",
+      "fichier": "04-trois-styles/salle-blanche.mid",
+      "bpm": 86,
+      "temps": 60,
+      "pistes": 3,
+      "lecture": "boucle",
+      "styleLab": "atelier",
+      "echo": 0.18,
+      "arrangement": [
+        {
+          "instrument": "marimba",
+          "volume": 0.76
+        },
+        {
+          "instrument": "flute",
+          "volume": 0.78
+        },
+        {
+          "instrument": "nappe",
+          "volume": 0.43
+        }
+      ]
+    },
+    {
+      "octets": 2719,
+      "id": "badge-visiteur",
+      "titre": "Badge visiteur",
+      "famille": "Polar 70s",
+      "fichier": "04-trois-styles/badge-visiteur.mid",
+      "bpm": 98,
+      "temps": 48,
+      "pistes": 4,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.23,
+      "arrangement": [
+        {
+          "instrument": "basse",
+          "volume": 0.94
+        },
+        {
+          "instrument": "piano",
+          "volume": 0.73
+        },
+        {
+          "instrument": "flute",
+          "volume": 0.83
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.58
+        }
+      ]
     }
   ]
 }
