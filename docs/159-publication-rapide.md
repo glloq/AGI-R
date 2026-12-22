@@ -23,7 +23,7 @@ Quatre causes :
 - **13 places pour les tests navigateur de toutes les branches et PR** (`SLOTS`, `tools/e2e-plan.mjs`) : une place est un groupe `concurrency` de tâche avec `queue: max` (GitHub, mai 2026 : 100 tâches en attente au lieu d'une). `main` en a 3 à part. Il reste 4 machines pour les builds, les plans et la publication.
 - **Publications dans l'ordre** (`pages.yml`, `queue: max`) : la première publie les builds les plus récents ; les suivantes s'arrêtent si une publication a commencé après leur demande (`apercus.mjs covered`). Deux nouveaux essais quand GitHub ne voit pas encore le fichier.
 - **`main` après une fusion** : rien à rejouer si ce code exact a passé la suite complète sur sa PR, sinon la suite légère de ce que la fusion apporte. Suite complète à 3 h et 13 h (heure d'hiver). `main` n'attend plus la tâche `route`.
-- **Tests déjà verts non rejoués** (`tools/e2e-done.mjs`) : chaque groupe réussi laisse un marqueur (empreinte des fichiers hors documentation + liste des tests). Un push de documentation ne recommence plus la suite.
+- **Tests déjà verts non rejoués** (`tools/e2e-done.mjs`) : chaque groupe réussi laisse un marqueur (empreinte des fichiers + liste des tests), sans la documentation ni les fichiers de test qu'il ne joue pas. Un push de documentation ne recommence plus la suite, et corriger un test ne rejoue que les groupes qui le contiennent.
 - **Installation de Chromium** : le navigateur seul, vérifié par un démarrage ; les paquets système (environ 2 min 30 par machine) seulement s'il ne démarre pas.
 - **Version** : la barre du bas du Lab ajoute la date du build au numéro et au commit. Le jeu ne change pas.
 

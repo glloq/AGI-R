@@ -64,7 +64,7 @@ export interface ReactionsPanelHost {
   /** Selects an object in the 3D view (to show what a field names). */
   select(id: string | undefined): void;
   /** Starts the test of the level (« Tester »), from the atelier. */
-  play(): void;
+  play(): Promise<void>;
   world(): World;
   /** Shows an animation preview in the edit view (the reaction at the timeline's play head); undefined: the room. */
   preview?(engine: AnimationEngine | undefined): void;
@@ -562,9 +562,9 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if (save({ ...room, memories: memories().filter(item => item.id !== id) }, `Mémoire « ${memory?.label} » supprimée (Ctrl+Z pour revenir).`)) choose(undefined);
   }
   /** « Essayer »: the level is tested at once and this reaction starts, without its trigger. */
-  function tryOut(reaction: Reaction) {
+  async function tryOut(reaction: Reaction) {
     if (!editing()) return;
-    host.play();
+    await host.play();
     // The journal starts with the launch: traced before the first step of the new world.
     const runner = host.world().reactions;
     runner?.trace(true);
@@ -1390,7 +1390,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     enabled.onchange = () => changeReaction(item => { const rest = without(item, 'enabled'); return enabled.checked ? rest : { ...rest, enabled: false }; }, enabled.checked ? 'Réaction activée.' : 'Réaction désactivée : elle ne se déclenche plus (Ctrl+Z pour revenir).');
     head.append(name, el('label', { class: 'rx-switch', title: 'Une réaction désactivée ne se déclenche jamais' }, enabled, el('span', { text: 'Active' })));
     if (editing()) {
-      const tryButton = button('', { class: 'rx-try has-icon', 'data-rx-try': '', title: 'Tester le niveau et lancer cette réaction tout de suite, sans attendre son déclencheur' }, () => tryOut(reaction));
+      const tryButton = button('', { class: 'rx-try has-icon', 'data-rx-try': '', title: 'Tester le niveau et lancer cette réaction tout de suite, sans attendre son déclencheur' }, () => void tryOut(reaction));
       tryButton.innerHTML = `${icon('play')}<span>Essayer</span>`;
       head.append(tryButton);
     }
