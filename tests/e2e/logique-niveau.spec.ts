@@ -354,7 +354,9 @@ test('création guidée · Complexe conserve les cibles hors de la pièce et exc
   const options = guide.getByLabel('Objet à commander').locator('option');
   await expect(options.first()).toHaveCount(1);
   await expect(guide.locator('optgroup[label="Accueil"] option[value="accueil-jingle"]')).toHaveCount(1);
-  await expect(guide.locator('option[value^="plan-door-"]')).toHaveCount(0);
+  // The wired doors are out; the store's one, opened by a reaction only (PORTEE-1), can be driven.
+  await expect(guide.locator('option[value^="plan-door-"]')).toHaveCount(1);
+  await expect(guide.locator('option[value="plan-door-porte-reserve"]')).toHaveCount(1);
   const scope = page.locator('.auto-preview .auto-scope');
   await expect(scope).toContainText('Étage de ZIA');
   const list = page.locator('[data-rx-list] [data-rx-reaction]');
