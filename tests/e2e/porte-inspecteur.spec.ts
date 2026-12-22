@@ -59,3 +59,32 @@ test('passage bas du plan : trappe robot choisie dans l’inspecteur, puis sa co
   await expect(page.locator('[data-inspector-door="porte-reserve"] [data-door-motion="slide"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-inspector-door="porte-reserve"] [data-inspector-door-auto]')).toBeVisible();
 });
+
+// INSPECTEUR-8: an arch leaves nothing to click in the view; the tree lists it and opens « Portes » on it.
+test('arche du plan : choisie dans l’arborescence, remplacée par une porte dans « Portes et trappes »', async ({ page }) => {
+  await openTestRoom(page, fixtureRoom('salles/bureaux'), { edit: true });
+  // A door commanded in « Orchestrer » keeps its leaf: the refused arch does not stay pressed.
+  await selectEntity(page, 'plan-door-porte-reunion');
+  const held = page.locator('[data-inspector-door="porte-reunion"]');
+  await held.locator('[data-door-family="passage"]').click();
+  await held.locator('[data-door-look="open"]').click();
+  await expect(page.getByText('elle garde son vantail').first()).toBeAttached();
+  await expect(held.locator('[data-door-look="open"][aria-pressed="true"]')).toHaveCount(0);
+
+  await selectEntity(page, 'plan-lintel-porte-pause');
+  const free = page.locator('[data-inspector-door="porte-pause"]');
+  await free.locator('[data-door-look="open"]').click();
+  await expect(free).toHaveCount(0);
+
+  await page.locator('[data-left-tab="tree"]').click();
+  await page.locator('[data-tree-item="level:openings"] > .scene-tree-row').click();
+  await page.locator('[data-tree-item="opening:porte-pause"] > .scene-tree-row').click();
+  await expect(page.locator('[data-door-side]')).toBeVisible();
+  await expect(page.locator('[data-door-tool-message]')).toContainText('porte-pause');
+  await expect(page.locator('[data-door-tool-list] li[aria-current="true"]')).toHaveCount(1);
+  await page.locator('[data-door-side] [data-door-family="swing"]').click();
+  await page.locator('[data-door-side] [data-door-look="wood"]').click();
+  await expect(page.locator('[data-inspector-door="porte-pause"]')).toBeVisible();
+  await page.locator('[data-left-tab="tree"]').click();
+  await expect(page.locator('[data-tree-item="level:openings"]')).toHaveCount(0);
+});

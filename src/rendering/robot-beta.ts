@@ -9,7 +9,8 @@ import { Spring, type SuspensionPose } from '../runtime/suspension';
 import type { MoodPose } from '../runtime/robot-mood';
 import { patchTones } from './bd-tones';
 import { patchFeet } from './ink-feet';
-import { OUTLINE_RIGID } from './outline';
+import { OUTLINE_MARKED } from './outline';
+import { RobotPart, RobotSkin } from './robot-skin';
 import type { GripEvent, RobotRig } from './robot-rig';
 import { BOTH_HANDS_WIDTH, GRIP_SECONDS, gripKeys, handOpening, reachPose, sampleGrip, type GripKey } from './robot-grip';
 import { gripHeight, gripReach } from '../runtime/gripper';
@@ -265,7 +266,9 @@ export class BetaRobot implements RobotRig {
    * shin, under the knee) slide along the leaning shin. */
   private upperStart = 0;
   /** The hull's mesh (arms included), as merged here. */
-  private hullMesh: Mesh | undefined;
+  private hullMesh: RobotPart | undefined;
+  /** The parts drawn together, one mesh per material (lot DESSINS-1): the body, the tracks' belts. */
+  private readonly skins: RobotSkin[] = [];
   /**
    * RIG-8: on its legs, the hull's roll and twist turn the body above the ankles instead (hull and
    * legs together); the legs are then solved in that body's frame. Called before each solve: what
@@ -304,7 +307,7 @@ export class BetaRobot implements RobotRig {
    * squares) through the vertices of its front end, in the leg's plane (Y, Z).
    */
   private kneeRound(hip: Object3D) {
-    const mesh = hip.children.find(child => (child as Mesh).isMesh) as Mesh | undefined;
+    const mesh = hip.children.find(child => child instanceof RobotPart);
     if (!mesh) return undefined;
     const position = mesh.geometry.getAttribute('position');
     let front = Infinity;
@@ -409,8 +412,6 @@ export class BetaRobot implements RobotRig {
     this.piston = find('SLIDE_neck');
     this.yaw = find('PIVOT_head_yaw');
     this.pitch = find('PIVOT_head_pitch');
-    // The head and its glow never move apart: one outline for both (lot RENDU-1, one draw call less).
-    this.pitch.userData[OUTLINE_RIGID] = true;
     this.hips = [find('PIVOT_hip_L'), find('PIVOT_hip_R')];
     const knees = [find('SLIDE_knee_L'), find('SLIDE_knee_R')];
     const max = Number(knees[0]!.userData.agirMax);
@@ -515,18 +516,27 @@ export class BetaRobot implements RobotRig {
       } else bins.set(`${this.chassis.name}|false|false`, arms);
     }
     let eyes: Mesh | undefined;
+    const parts: RobotPart[] = [], belts: RobotPart[] = [];
     for (const bin of bins.values()) {
       const geometry = merge(bin.geometries);
       this.geometries.add(geometry);
       triangles += (geometry.index ? geometry.index.count : geometry.getAttribute('position').count) / 3;
-      const isTrack = this.tracks.includes(bin.owner);
-      const mesh = new Mesh(geometry, bin.glow ? glow : isTrack ? tread : body);
+      if (!bin.glow) {
+        // Drawn by the skins below, once every part is in its frame.
+        const part = new RobotPart(geometry);
+        part.name = bin.name;
+        bin.owner.add(part);
+        (this.tracks.includes(bin.owner) ? belts : parts).push(part);
+        if (bin.owner === this.chassis) this.hullMesh = part;
+        continue;
+      }
+      const mesh = new Mesh(geometry, glow);
       mesh.name = bin.name;
-      mesh.castShadow = !bin.glow;
       mesh.receiveShadow = true;
+      // On the face of the head, inside its outline: no hull of its own.
+      mesh.userData[OUTLINE_MARKED] = true;
       bin.owner.add(mesh);
-      if (bin.owner === this.chassis && !bin.glow) this.hullMesh = mesh;
-      if (bin.glow && bin.owner === this.pitch) eyes = mesh;
+      if (bin.owner === this.pitch) eyes = mesh;
     }
     if (armStart >= 0) this.rigArms(armSegments, armStart, armCounts);
     // Drop the loader's meshes (their geometry was copied above).
@@ -545,7 +555,7 @@ export class BetaRobot implements RobotRig {
     this.eyes = eyes;
     // The shins lean about the ankles (RIG-8: the centre of the feet's turned cubes, in the
     // tracks); without them, about the bottom of the shins' cubes. The group sits there.
-    const shinMesh = this.shins.getObjectByName('SLIDE_shins_mesh') as Mesh | undefined;
+    const shinMesh = this.shins.getObjectByName('SLIDE_shins_mesh') as RobotPart | undefined;
     if (shinMesh) {
       const position = shinMesh.geometry.getAttribute('position');
       const box = new Box3();
@@ -587,14 +597,14 @@ export class BetaRobot implements RobotRig {
       }
     }
     this.rod = this.piston.getObjectByName('SLIDE_neck_mesh');
-    const rodMesh = this.rod as Mesh | undefined;
+    const rodMesh = this.rod as RobotPart | undefined;
     rodMesh?.geometry?.computeBoundingBox?.();
     const box = rodMesh?.geometry?.boundingBox;
     if (box) this.rodLength = Math.max(0.01, box.max.z - box.min.z);
     this.eyesScale = 1;
 
     // The belt loop of each track, from its mesh: a stadium around the belt seen from the side.
-    const beltMesh = this.tracks[0].getObjectByName('PIVOT_track_L_mesh') as Mesh | undefined;
+    const beltMesh = this.tracks[0].getObjectByName('PIVOT_track_L_mesh') as RobotPart | undefined;
     beltMesh?.geometry.computeBoundingBox();
     const local = beltMesh?.geometry.boundingBox ?? new Box3(new Vector3(-0.04, -0.06, -0.2), new Vector3(0.04, 0.06, 0.2));
     const radius = (local.max.y - local.min.y) / 2;
@@ -616,6 +626,14 @@ export class BetaRobot implements RobotRig {
       this.grousers.push(instances);
     }
     this.triangles = Math.round(triangles);
+    // The hull last: a trainee's straitjacket cuts its arms off (their indices end it).
+    parts.sort((a, b) => Number(a === this.hullMesh) - Number(b === this.hullMesh));
+    for (const [group, material] of [[parts, body], [belts, tread]] as const) {
+      if (!group.length) continue;
+      const skin = new RobotSkin(group, material);
+      this.skins.push(skin);
+      this.root.add(skin.mesh);
+    }
     for (const node of [this.chassis, ...this.tracks, this.piston, this.shins]) this.rest.set(node, node.position.clone());
     this.body.name = 'BODY_ankles';
     this.body.rotation.order = 'YZX';
@@ -954,18 +972,22 @@ export class BetaRobot implements RobotRig {
     this.shinsAt(slide, lean);
   }
 
+  private moved(part: RobotPart) {
+    for (const skin of this.skins) skin.moved(part);
+  }
+
   /** The shins' slide (m) and lean (rad): the upper parts' vertices move along the leaning shins. */
   private shinsAt(slide: number, lean: number) {
     this.shins.rotation.x = lean;
     if (Math.abs(slide - this.slideNow) < 1e-5) return;
     this.slideNow = slide;
-    const mesh = this.shins.getObjectByName('SLIDE_shins_mesh') as Mesh | undefined;
+    const mesh = this.shins.getObjectByName('SLIDE_shins_mesh') as RobotPart | undefined;
     if (!mesh || !this.upperBase.length) return;
     const position = mesh.geometry.getAttribute('position');
     // Three stages: the foot stays, the middle (telescopic) part rises half way, the knee part all the way.
     for (let i = 0; i < this.lowerBase.length; i++) position.setY(this.footCount + i, this.lowerBase[i]! + slide / 2);
     for (let i = 0; i < this.upperBase.length; i++) position.setY(this.upperStart + i, this.upperBase[i]! + slide);
-    position.needsUpdate = true;
+    this.moved(mesh);
     mesh.geometry.computeBoundingBox();
     mesh.geometry.computeBoundingSphere();
   }
@@ -1422,8 +1444,7 @@ export class BetaRobot implements RobotRig {
         normal.setXYZ(arms.start + i, point.x, point.y, point.z);
       }
     }
-    position.needsUpdate = true;
-    if (normal) normal.needsUpdate = true;
+    this.moved(hull);
     hull.geometry.computeBoundingSphere();
     this.boxes = undefined;
   }
@@ -1598,7 +1619,7 @@ export class BetaRobot implements RobotRig {
         const box = new Box3();
         const inverse = new Matrix4().copy(part.matrixWorld).invert();
         for (const child of part.children) {
-          if (!(child instanceof Mesh) || child instanceof InstancedMesh) continue;
+          if (!(child instanceof Mesh || child instanceof RobotPart) || child instanceof InstancedMesh) continue;
           child.geometry.computeBoundingBox();
           box.union(child.geometry.boundingBox!.clone().applyMatrix4(new Matrix4().multiplyMatrices(inverse, child.matrixWorld)));
         }
@@ -1666,8 +1687,7 @@ export class BetaRobot implements RobotRig {
         .finally(() => { this.vestLoading = false; });
     }
     const worn = on && !!this.vest;
-    const hull = this.chassis.getObjectByName(`${this.chassis.name}_mesh`) as Mesh | undefined;
-    if (hull && this.hullCount) hull.geometry.setDrawRange(0, worn ? this.hullCount : Infinity);
+    if (this.hullMesh && this.hullCount) for (const skin of this.skins) skin.cut(this.hullMesh, worn ? this.hullCount : Infinity);
     if (!this.vest) return;
     // Lot SORTIE-1: taken off while worn, the jacket flies up off the robot and shrinks away in
     // DOFF_MS (the arms are drawn at once, under it). Presentation only: the World freed them already.
@@ -1819,6 +1839,7 @@ export class BetaRobot implements RobotRig {
     if (this.led) disposeLed(this.led);
     for (const grousers of this.grousers) grousers.dispose();
     for (const geometry of this.geometries) geometry.dispose();
+    for (const skin of this.skins) skin.dispose();
     for (const material of this.materials) {
       material.map?.dispose();
       material.dispose();
