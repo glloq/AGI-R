@@ -41,8 +41,8 @@ test('Meshs : pinceau, pastilles du niveau, signaux réservés, pipette, couleur
   await view.focus();
   await page.keyboard.press('f');
   await bar.locator('[data-mesh-tool="paint-color"]').fill('#123456');
-  await bar.locator('[data-mesh-action="paint-object"]').click();
-  await expect(bar.locator('[data-mesh-action="paint-object"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('[data-mesh-view-bar] [data-mesh-action="paint-object"]').click();
+  await expect(page.locator('[data-mesh-view-bar] [data-mesh-action="paint-object"]')).toHaveAttribute('aria-pressed', 'true');
   const box = (await view.boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect(message).toHaveText('Pinceau (élément)');
@@ -65,7 +65,7 @@ test('Meshs : pinceau, pastilles du niveau, signaux réservés, pipette, couleur
   await expect(swatch).toHaveAttribute('aria-pressed', 'true');
 
   // Face, a stroke across the box: one step of history.
-  await bar.locator('[data-mesh-action="paint-face"]').click();
+  await page.locator('[data-mesh-view-bar] [data-mesh-action="paint-face"]').click();
   await page.mouse.move(box.x + box.width / 2 - 60, box.y + box.height / 2);
   await page.mouse.down();
   for (let i = 1; i <= 8; i++) await page.mouse.move(box.x + box.width / 2 - 60 + i * 15, box.y + box.height / 2);
@@ -129,10 +129,10 @@ test('Meshs : Remplacer — la couleur de la face choisie devient celle du pince
   await page.keyboard.press('f');
   // The whole box in a colour outside the level's palette.
   await bar.locator('[data-mesh-tool="paint-color"]').fill('#123456');
-  await bar.locator('[data-mesh-action="paint-object"]').click();
+  await page.locator('[data-mesh-view-bar] [data-mesh-action="paint-object"]').click();
   const box = (await view.boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  await bar.locator('[data-mesh-action="paint-object"]').click();
+  await page.locator('[data-mesh-view-bar] [data-mesh-action="paint-object"]').click();
   // « Sélection » (V): a face of that colour chosen; « Remplacer » appears.
   await view.focus();
   await page.keyboard.press('v');

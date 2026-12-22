@@ -389,3 +389,18 @@ test('sous le démarrage de R-01 : la porte puis la lampe avancent, sans recharg
   expect(copy).toBeDefined();
   expect(copy!.capsules.lamp('capsule-depart')).toBeCloseTo(level, 9);
 });
+
+test('CONSO-1 : pleine et posée sur les contacts, R-01 ne paie ni repos ni lampe, et « pleine » n’est dite qu’une fois', () => {
+  const lab = capsuleLabRoom();
+  const world = new World({ ...lab, battery: { ...lab.battery!, idlePerSecond: 0.5 } });
+  world.apply({ type: 'capsule-start' });
+  tick(world, 60);
+  world.body.charge = 29;
+  tick(world, 60);
+  expect(world.body.charge).toBeCloseTo(30, 6);
+  expect(world.charging).toBeUndefined();
+  const { revision } = world;
+  tick(world, 60);
+  expect(world.body.charge).toBeCloseTo(30, 6);
+  expect(world.revision).toBe(revision);
+});

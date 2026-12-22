@@ -1,5 +1,5 @@
 // Boîtes de collision de l'atelier Meshs (docs/53 § 7.7, lot M10) : une boîte autour de
-// l'élément choisi en « En jeu », dessinée en transparence et jamais comptée ; la case de
+// l'élément choisi en « Collisions », dessinée en transparence et jamais comptée ; la case de
 // l'élément la rend visible ou boîte ; publiée, le manifeste porte la boîte.
 import { expect, test } from '@playwright/test';
 import { showMeshControl } from './helpers';

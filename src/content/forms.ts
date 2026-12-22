@@ -46,6 +46,10 @@ export function paramChoices(param: PrimitiveParam): { readonly label: string; r
     ? { label: found![1]!, words: words.map(word => word[0]!.toUpperCase() + word.slice(1)) } : undefined;
 }
 
+/** A yes / no parameter of a parametric furniture (0 or 1): a box to tick, not a number. */
+export const paramToggle = (shape: string, param: PrimitiveParam) =>
+  isFormShape(shape) && primitives[shape].family === 'furniture' && param.step === 1 && param.min === 0 && param.max === 1;
+
 /** The axis the shape's main axis lies along (its own when the form names none). */
 export const formAxis = (form: Form): Axis => (form.axis as Axis | undefined) ?? (isFormShape(form.shape) ? primitives[form.shape].axis : 'y');
 
