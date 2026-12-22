@@ -304,6 +304,8 @@ main.is-studio:has(> .studio-shell[data-meshes]) { padding-bottom: 0; }
 .mesh-shape-field > span { grid-column: 1 / -1; color: #c9d6dc; }
 .mesh-shape-field input[type="range"] { width: 100%; margin: 0; }
 .mesh-shape-field input[type="number"] { width: 58px; height: 22px; padding: 0 3px; }
+.mesh-shape-choice { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 6px; align-items: center; color: #c9d6dc; }
+.mesh-shape-toggle { display: flex; align-items: center; gap: 6px; color: #c9d6dc; }
 .mesh-shape-actions { display: flex; justify-content: flex-end; gap: 6px; }
 .mesh-kit-families { display: flex; flex-wrap: wrap; gap: 2px; padding: 2px 0 4px; }
 .mesh-dock .mesh-kit-families button { min-height: 20px; padding: 0 6px; border-radius: 10px; font-size: .7rem; }

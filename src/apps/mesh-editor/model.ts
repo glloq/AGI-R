@@ -539,9 +539,14 @@ export class MeshEditorModel {
 
   // ——— Assemblage ———
 
+  /** The current colour for a shape; a parametric furniture keeps the colours of its « Style ». */
+  private shapePaint(id: PrimitiveId, color: number) {
+    return primitives[id].family === 'furniture' ? {} : { color };
+  }
+
   /** Adds a primitive resting on the ground at the centre (or `at`), selected. */
   addPrimitive(id: PrimitiveId, values: Readonly<Record<string, number>> = {}, at?: Vec3) {
-    return this.addMesh(buildPrimitive(id, values, { color: this.color }), primitives[id].label, at, `Ajouter ${primitives[id].label}`);
+    return this.addMesh(buildPrimitive(id, values, this.shapePaint(id, this.color)), primitives[id].label, at, `Ajouter ${primitives[id].label}`);
   }
 
   /**
@@ -555,7 +560,7 @@ export class MeshEditorModel {
     if (!current || !before) return undefined;
     const color = before.faces[0]?.color ?? this.color;
     const material = before.faces[0]?.material;
-    const built = buildPrimitive(id, values, { color });
+    const built = buildPrimitive(id, values, this.shapePaint(id, color));
     const mesh = material === undefined ? built : { ...built, faces: built.faces.map(face => ({ ...face, material })) };
     const lift = (item: EditableMesh) => -(bounds(item)?.min[1] ?? 0);
     const y = current.position[1] - lift(before) + lift(mesh);
