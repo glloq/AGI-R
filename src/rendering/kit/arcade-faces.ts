@@ -134,6 +134,32 @@ function paintAttract(game: MiniGameId, look?: Look) {
 }
 
 /**
+ * BORNES-2: the glass of a compact cabinet (G0, G2, G3), which has no marquee: the game's picture
+ * with its title in a band below, painted once on a small canvas.
+ */
+export function glassTexture(game: MiniGameId, look: Look | undefined, width: number, height: number, painted: () => void) {
+  const canvas = document.createElement('canvas');
+  const w = canvas.width = Math.round(width * 512), h = canvas.height = Math.round(height * 512);
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  const g = canvas.getContext('2d');
+  if (g) {
+    const band = Math.round(h * 0.24);
+    const picture = document.createElement('canvas');
+    picture.width = w;
+    picture.height = h - band;
+    const done = () => { texture.needsUpdate = true; painted(); };
+    g.save();
+    g.translate(0, h - band);
+    paintTitle(game, look)(g, w, band, done);
+    g.restore();
+    const p = picture.getContext('2d');
+    if (p) paintAttract(game, look)(p, w, h - band, () => { g.drawImage(picture, 0, 0); done(); });
+  }
+  return texture;
+}
+
+/**
  * Lot BA-1 (docs/94, greg 2026-12-14): the faces of an arcade cabinet that follow its game, the
  * title on the lit marquee and the game's picture on the screen, as ONE small unlit mesh (one draw
  * call) in the cabinet's frame (`size`: its box before the quarter turns). Painted once; a new game
