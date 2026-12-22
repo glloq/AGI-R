@@ -23,7 +23,7 @@ Mesuré sur Complexe (208 objets), rendu logiciel, donc bien plus lent qu'un PC 
 | Action | Durée | Pourquoi |
 |---|---|---|
 | Ouvrir le Lab | 4 à 6 s | téléchargement, salle, shaders |
-| « Tester » | 8,6 s | nouvelle vue, shaders et première image |
+| « Tester », première fois | 8,6 s | nouvelle vue, premiers shaders de jeu, première image |
 | Revenir à l'édition | 1,3 s | nouvelle vue, shaders simples |
 | Passer d'un atelier à l'autre | moins de 0,6 s | aucun chargement à montrer |
 
@@ -33,4 +33,4 @@ Mesuré sur Complexe (208 objets), rendu logiciel, donc bien plus lent qu'un PC 
 - Les outils d'édition se téléchargent pendant la lecture du niveau, plus après.
 
 ## Reste possible
-« Tester » et « Éditer » créent chacun un nouveau contexte WebGL et recompilent les shaders. Garder le même contexte entre les deux serait le vrai gain ; c'est un changement du moteur de rendu, à faire à part.
+« Tester » et « Éditer » construisent chacun une nouvelle vue. Le contexte WebGL et les programmes déjà compilés sont, eux, gardés de l'une à l'autre (`renderer-pool.ts`). Ce qui coûte encore se mesure à part, dans le lot suivant.

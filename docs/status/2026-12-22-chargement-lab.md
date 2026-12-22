@@ -10,5 +10,5 @@ docs/154, ADR 0226. Fenêtre au cube AGI-R / LAB pour l'ouverture, les changemen
 - Jeu : aucun module ajouté, une fonction de moins au Neural Boot.
 
 ## Limites
-- « Tester » recompile toujours les shaders (nouveau contexte WebGL).
+- « Tester » construit toujours une nouvelle vue (le contexte WebGL et les programmes compilés sont gardés).
 - Une fenêtre modale ouverte passe au-dessus de la fenêtre de chargement.
