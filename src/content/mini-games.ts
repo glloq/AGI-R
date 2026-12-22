@@ -50,11 +50,11 @@ export const MINI_GAMES: Readonly<Record<MiniGameId, MiniGameInfo>> = {
   'synchronizer': { generation: 'g2', ready: true, label: 'Synchronizer', kind: 'arcade', group: 'Logique', prompt: 'Synchroniser les impulsions' },
   'factory-flow': { generation: 'g2', ready: true, label: 'Factory Flow', kind: 'arcade', group: 'Logique', prompt: 'Régler les convoyeurs' },
   classifier: { generation: 'g3', ready: true, label: 'Classifier', kind: 'arcade', group: 'Logique', prompt: 'Qualifier le tri neuronal' },
-  target: { generation: 'g1', label: 'Cibles', kind: 'arcade', group: 'Réflexes', prompt: 'Calibrer le viseur', lives: 'Cibles manquées permises', goal: 'Cibles à toucher' },
-  pairs: { generation: 'g1', label: 'Paires', kind: 'arcade', group: 'Mémoire', prompt: 'Apparier les modules' },
+  target: { generation: 'g1', ready: true, label: 'Cibles', kind: 'arcade', group: 'Réflexes', prompt: 'Calibrer le viseur', lives: 'Cibles manquées permises', goal: 'Cibles à toucher' },
+  pairs: { generation: 'g1', ready: true, label: 'Paires', kind: 'arcade', group: 'Mémoire', prompt: 'Apparier les modules' },
   lights: { generation: 'g0', ready: true, label: 'Interrupteurs', kind: 'grid', group: 'Grilles', prompt: 'Rallumer le tableau de commande' },
   sliding: { generation: 'g0', ready: true, label: 'Taquin', kind: 'grid', group: 'Grilles', prompt: 'Remettre les fusibles dans l’ordre' },
-  sequence: { generation: 'g1', label: 'Séquence', kind: 'arcade', group: 'Mémoire', prompt: 'Rejouer le code lumineux', lives: 'Erreurs permises', goal: 'Longueur du code' },
+  sequence: { generation: 'g1', ready: true, label: 'Séquence', kind: 'arcade', group: 'Mémoire', prompt: 'Rejouer le code lumineux', lives: 'Erreurs permises', goal: 'Longueur du code' },
   pipes: { generation: 'g2', ready: true, label: 'Tuyaux', kind: 'grid', group: 'Grilles', prompt: 'Rétablir le circuit de refroidissement' },
   dodge: { generation: 'g1', label: 'Esquive', kind: 'arcade', group: 'Arcade', prompt: 'Traverser la pluie de débris', lives: 'Chocs permis', goal: 'Secondes à tenir' },
   paddle: { generation: 'g1', ready: true, label: 'Raquettes', kind: 'arcade', group: 'Arcade', prompt: 'Battre le processeur de garde', goal: 'Points pour gagner' },
@@ -121,7 +121,7 @@ export function inkOn(hex: string) {
 export const catalogue = (generation?: Generation): readonly MiniGameId[] => generation === undefined
   ? MINI_GAME_IDS : ALL_MINI_GAME_IDS.filter(id => MINI_GAMES[id].generation === generation && MINI_GAMES[id].ready);
 
-export const defaultGame = (id: Generation) => catalogue(id)[0]!;
+export const defaultGame = (id: Generation) => id === 'g1' ? 'paddle' : catalogue(id)[0]!;
 
 export function validCatalogue(grid: { generation?: Generation; game: MiniGameId; choice?: readonly MiniGameId[]; window?: MiniGameWindow }) {
   const ids = catalogue(grid.generation);

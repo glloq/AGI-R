@@ -1,3 +1,4 @@
+import { firstArcade, solveArcade } from './g1-controls';
 import { logicGames, solveLogic } from './g0-controls';
 import { diagnostics, solveDiagnostic } from './diagnostic-controls';
 import { accepts, classifierRound } from '../../src/content/classifier';
@@ -162,7 +163,7 @@ test('ARC-01 · une borne neuve propose les seuls titres publiés par générati
     await expect(sheet).toHaveAttribute('data-grid-settings', current);
     await expect(sheet).toContainText('Remplacer le catalogue');
     await sheet.locator('[data-mini-apply]').click();
-    const published = { g0: ['lights', 'wheels', 'sliding', 'maze', 'black-box'], g1: ['paddle'], g2: ['pipes', 'fault-finder', 'synchronizer', 'factory-flow'], g3: ['classifier', 'microcode'] };
+    const published = { g0: ['lights', 'wheels', 'sliding', 'maze', 'black-box'], g1: ['target', 'pairs', 'sequence', 'paddle'], g2: ['pipes', 'fault-finder', 'synchronizer', 'factory-flow'], g3: ['classifier', 'microcode'] };
     await expect(sheet.locator('button[data-grid-game]')).toHaveCount(published[id].length);
     for (const title of published[id]) await expect(sheet.locator(`button[data-grid-game="${title}"]`)).toBeVisible();
     await expect(sheet).toHaveAttribute('data-grid-settings', game);
@@ -296,4 +297,39 @@ test('ARC-02 G0 · trois victoires dans la fiche et en essai sans record', async
       expect(await records()).toBe(before);
     }
   }
+});
+
+test.describe('G1 tactile', () => {
+  test.use({ hasTouch: true });
+  test('ARC-02 G1 · trois victoires dans la fiche et en essai sans record', async ({ page }) => {
+    test.setTimeout(process.env.CI ? 180_000 : 90_000);
+    await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
+    const left = page.locator('[data-panel="left"]');
+    await left.locator(hooks.leftTab.outils).click();
+    await openTool(left, 'Mini-jeux');
+    const side = left.locator('[data-equipment-side]');
+    await side.locator('[data-equipment-model="prefab:arcade-cabinet"]').click();
+    await side.locator('[data-equipment-item]').filter({ hasText: 'Raquettes moyen' }).click();
+    const sheet = page.locator('[data-grid-settings]');
+    await sheet.locator('select[data-grid-size]').selectOption('2');
+    const records = () => page.evaluate(() => localStorage.getItem('agi-r.mini-records'));
+    const before = await records();
+    for (const game of firstArcade) {
+      await sheet.locator(`button[data-grid-game="${game}"]`).click();
+      await expect(sheet.locator('[data-mini-preview]')).toHaveAttribute('data-mini-preview', game);
+      if (game !== 'pairs') {
+        const goal = sheet.locator('[data-grid-tune="goal"]');
+        await goal.fill('1');
+        await goal.blur();
+      }
+      for (const trial of [false, true]) {
+        const button = sheet.locator(trial ? '[data-mini-trial]' : '[data-mini-play]');
+        await button.click();
+        await solveArcade(page, page.locator(`canvas[data-mini-game="${game}"]`), game, true);
+        if (trial) await page.keyboard.press('Escape');
+        else await button.click();
+        expect(await records()).toBe(before);
+      }
+    }
+  });
 });

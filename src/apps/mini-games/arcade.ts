@@ -39,6 +39,8 @@ export interface ArcadeGame<S extends ArcadeState> {
   readonly eventDriven?: true;
   /** An event-driven board may need the normal clock while a direction is held. */
   readonly repeatDirections?: true;
+  /** Run only until a pending reveal or flash ends. */
+  needsTime?(state: S): boolean;
   /** Advances `seconds` (at most 0.05); sets `phase` to won or lost. */
   step(state: S, input: ArcadeInput, seconds: number): void | boolean;
   draw(g: CanvasRenderingContext2D, state: S, palette: Palette): void;
@@ -83,7 +85,7 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
     let frame = 0, last = 0, decision = 0;
     const release = () => {
       held.clear();
-      if (game.repeatDirections) { cancelAnimationFrame(frame); frame = 0; }
+      if (game.repeatDirections || game.needsTime) { cancelAnimationFrame(frame); frame = 0; }
     };
     // MJ-4: the time of the game, for the record of this game and level in this browser.
     const recordKey = () => `${id}:${level}:${tune.lives ?? ''}:${tune.goal ?? ''}`;
@@ -126,6 +128,12 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
       g.fillText(lines[2]!, game.width / 2, game.height / 2 + 52);
     };
 
+    const wake = () => {
+      if (!frame && state.phase === 'play' && game.needsTime?.(state)) {
+        last = performance.now();
+        frame = requestAnimationFrame(tick);
+      }
+    };
     const tick = (time: number) => {
       frame = 0;
       // JEUX-2: a game taken out of the page (the Lab sheet drawn again) stops at once.
@@ -139,7 +147,7 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
       pressed.clear();
       taps = [];
       advance(input, seconds);
-      if (state.phase === 'play' && (!game.eventDriven || held.size)) frame = requestAnimationFrame(tick);
+      if (state.phase === 'play' && (!game.eventDriven || held.size || game.needsTime?.(state))) frame = requestAnimationFrame(tick);
     };
 
     // An event-driven game has no frames between decisions. Count all the time
@@ -184,6 +192,7 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
         if (losses >= 2 && level > -1 && !context.settings.strict) context.easier?.(() => { level--; losses = 0; context.easier?.(undefined); state = fresh(); show(); });
       }
       show();
+      if (seconds === 0) wake();
     };
     const pause = (on: boolean) => {
       if (pausedGame === on) return;
@@ -192,7 +201,7 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
       release();
       if (game.eventDriven) {
         if (on) countThinking();
-        else decision = performance.now();
+        else { decision = performance.now(); wake(); }
       } else if (on) { cancelAnimationFrame(frame); frame = 0; } else { last = 0; if (!frame) frame = requestAnimationFrame(tick); }
       show();
     };
@@ -204,7 +213,7 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
       last = 0;
       pressed.clear();
       taps = [];
-      if (game.eventDriven) decision = performance.now();
+      if (game.eventDriven) { decision = performance.now(); wake(); }
       else if (!frame) frame = requestAnimationFrame(tick);
       show();
     };

@@ -1,3 +1,6 @@
+import { mount as pairs, pairsGame } from '../src/apps/mini-games/pairs';
+import { mount as sequence, sequenceGame } from '../src/apps/mini-games/sequence';
+import { mount as target, sightGame } from '../src/apps/mini-games/target';
 import { mount as maze, mazeGame } from '../src/apps/mini-games/maze';
 import { mount as wheels, wheelsGame } from '../src/apps/mini-games/wheels';
 import { accepts, classifierRound } from '../src/content/classifier';
@@ -21,7 +24,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function harness(game: 'classifier' | 'paddle' | 'wheels' | 'maze', session: object | undefined, win = vi.fn(() => true)) {
+function harness(game: 'classifier' | 'paddle' | 'wheels' | 'maze' | 'pairs' | 'sequence' | 'target', session: object | undefined, win = vi.fn(() => true)) {
   let now = 0, serial = 0;
   const frames = new Map<number, FrameRequestCallback>();
   vi.stubGlobal('performance', { now: () => now });
@@ -49,10 +52,11 @@ function harness(game: 'classifier' | 'paddle' | 'wheels' | 'maze', session: obj
   const storage = { getItem: vi.fn(() => '{"other":3}'), setItem: vi.fn() };
   vi.stubGlobal('localStorage', storage);
   const status = vi.fn();
-  const draw = game === 'wheels' ? vi.spyOn(wheelsGame, 'draw') : game === 'maze' ? vi.spyOn(mazeGame, 'draw')
+  const draw = game === 'pairs' ? vi.spyOn(pairsGame, 'draw') : game === 'sequence' ? vi.spyOn(sequenceGame, 'draw')
+    : game === 'target' ? vi.spyOn(sightGame, 'draw') : game === 'wheels' ? vi.spyOn(wheelsGame, 'draw') : game === 'maze' ? vi.spyOn(mazeGame, 'draw')
     : game === 'classifier' ? vi.spyOn(classifierGame, 'draw') : vi.spyOn(paddleGame, 'draw');
-  const mount = { classifier, paddle, wheels, maze }[game];
-  const generation = game === 'classifier' ? 'g3' : game === 'paddle' ? 'g1' : 'g0';
+  const mount = { classifier, paddle, wheels, maze, pairs, sequence, target }[game];
+  const generation = game === 'classifier' ? 'g3' : game === 'wheels' || game === 'maze' ? 'g0' : 'g1';
   const board = mount({ id: 'cabinet', session, solved: false, status, win, palette: paletteOf(undefined, generation),
     settings: { game, generation, size: 4, seed: 19 } });
   const key = (key: string, repeat = false) => canvas.dispatchEvent(Object.assign(new Event('keydown'), { key, repeat }));
@@ -231,3 +235,41 @@ it('G0 · une touche par cran, réflexion comptée sans la pause', () => {
   expect(JSON.parse(h.storage.setItem.mock.calls[0]![1])).toMatchObject({ 'wheels:1::': 5 });
   h.board.dispose();
 });
+
+for (const game of ['pairs', 'sequence', 'target'] as const) {
+  it('G1 · horloge et démontage de ' + game, () => {
+    const h = harness(game, undefined);
+    h.advance(10);
+    expect(h.frames.size).toBe(0);
+    h.key('Enter');
+    if (game === 'pairs') {
+      const cards = pairsGame.init(1, 19).kinds;
+      h.key('Enter');
+      const other = cards.findIndex(value => value !== cards[0]);
+      h.tap(67 + (other % 4) * 115, 52 + Math.floor(other / 4) * 85);
+      expect(h.frames.size).toBe(1);
+      h.advance(0.7);
+      expect(h.frames.size).toBe(1);
+    }
+    if (game !== 'target') {
+      h.advance(2);
+      expect(h.frames.size).toBe(0);
+      h.draw.mockClear();
+      h.advance(10);
+      expect(h.draw).not.toHaveBeenCalled();
+      if (game === 'sequence') {
+        h.key(String(sequenceGame.init(1, 19).code[0]! + 1));
+        expect(h.frames.size).toBe(1);
+      }
+    } else {
+      h.advance(0.5);
+      expect(h.frames.size).toBe(1);
+    }
+    h.key('p');
+    expect(h.frames.size).toBe(0);
+    h.key('p');
+    h.board.dispose();
+    expect(h.frames.size).toBe(0);
+    expect(h.storage.setItem).not.toHaveBeenCalled();
+  });
+}

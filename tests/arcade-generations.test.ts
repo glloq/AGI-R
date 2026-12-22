@@ -15,7 +15,7 @@ it('ARC-01 · catalogue publié et partition historique', () => {
   expect(new Set(MINI_GAME_IDS).size).toBe(18);
   expect(new Set(ALL_MINI_GAME_IDS).size).toBe(24);
   expect(GENERATIONS.map(g => MINI_GAME_IDS.filter(id => MINI_GAMES[id].generation === g).length)).toEqual([4, 8, 6, 0]);
-  expect(GENERATIONS.map(catalogue)).toEqual([['lights', 'wheels', 'sliding', 'maze', 'black-box'], ['paddle'], ['pipes', 'fault-finder', 'synchronizer', 'factory-flow'], ['classifier', 'microcode']]);
+  expect(GENERATIONS.map(catalogue)).toEqual([['lights', 'wheels', 'sliding', 'maze', 'black-box'], ['target', 'pairs', 'sequence', 'paddle'], ['pipes', 'fault-finder', 'synchronizer', 'factory-flow'], ['classifier', 'microcode']]);
   for (const id of ALL_MINI_GAME_IDS) {
     expect(miniGameIcon(id)).toContain('<svg');
     expect(MINI_GAME_RULES[id].rule).toBeTruthy();

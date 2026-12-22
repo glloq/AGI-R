@@ -1,3 +1,4 @@
+import { firstArcade, solveArcade } from './g1-controls';
 import { logicGames, solveLogic } from './g0-controls';
 import { diagnostics, solveDiagnostic } from './diagnostic-controls';
 import { accepts, classifierRound } from '../../src/content/classifier';
@@ -288,6 +289,20 @@ for (const game of logicGames) {
     await expect(window).toHaveAttribute('data-mini-game-solved', 'true');
     const record = game === 'sliding' ? 'sliding:2:19:moves' : game + ':-1::';
     expect(await page.evaluate(key => JSON.parse(localStorage.getItem('agi-r.mini-records') ?? '{}')[key], record)).toEqual(expect.any(Number));
+    await page.keyboard.press('Escape');
+    await expect(canvas).toHaveAttribute('data-world-held', 'false');
+  });
+}
+
+for (const game of firstArcade) {
+  test('ARC-02 G1 · victoire et record de ' + game, async ({ page }) => {
+    test.setTimeout(process.env.CI ? 180_000 : 90_000);
+    const seed = game === 'target' ? 11 : 19;
+    const { window, canvas } = await openWindow(page, { game: 'paddle', generation: 'g1', choice: ['paddle', ...firstArcade], size: 2, seed, goal: 1 });
+    await window.locator(`[data-mini-choice="${game}"]`).click();
+    await solveArcade(page, window.locator(`canvas[data-mini-game="${game}"]`), game, false);
+    await expect(window).toHaveAttribute('data-mini-game-solved', 'true');
+    expect(await page.evaluate(key => JSON.parse(localStorage.getItem('agi-r.mini-records') ?? '{}')[key], game + ':-1::1')).toEqual(expect.any(Number));
     await page.keyboard.press('Escape');
     await expect(canvas).toHaveAttribute('data-world-held', 'false');
   });
