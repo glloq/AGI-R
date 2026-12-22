@@ -173,7 +173,7 @@ export type ConsoleOp = 'power-on' | 'power-off' | 'eject' | 'insert';
 export const LOW_BATTERY_FOLD = 0.05;
 /** The boost (lot ROBOT) costs this many times the battery per metre. */
 export const BOOST_BATTERY = 2;
-const FREE_ACTIONS: ReadonlySet<WorldAction['type']> = new Set(['head', 'lamp', 'lamp-power', 'read-photo', 'aim', 'photo', 'memorize', 'photo-undo', 'projector', 'terminal', 'zia-answer', 'zia-type']);
+const FREE_ACTIONS: ReadonlySet<WorldAction['type']> = new Set(['arms', 'head', 'lamp', 'lamp-power', 'read-photo', 'aim', 'photo', 'memorize', 'photo-undo', 'projector', 'terminal', 'zia-answer', 'zia-type']);
 
 
 
@@ -345,6 +345,8 @@ export class World {
   /** Landing call buttons (lot ESC-4): button id → lift, stop, and its last signal (undefined: not read yet). */
   private readonly liftCalls = new Map<string, { lift: string; stop: number; last?: boolean }>();
   private readonly gripper = new Gripper();
+  /** The arms the player brought out (RIG-12); `arms` says whether the mode lets them be. */
+  private armsOut = false;
   /** The trainee's straitjacket is worn (lots ROBOT-3, SORTIE-1): the gripper is refused. */
   private jacket: boolean;
   /** The straitjacket's last gesture (lot SORTIE-3): pulled in vain, taken by a part, dropped; the view draws it. */
@@ -1163,6 +1165,7 @@ export class World {
       inventory: [...this.inventory],
       away: [...this.away],
       gripper: this.gripper.state,
+      ...(this.armsOut ? { arms: true as const } : {}),
       blocks: this.blocks.state,
       ...(this.blocks.activeCount ? { blockMotion: this.blocks.motionState } : {}),
       ...(this.blocks.angled ? { blockYaw: this.blocks.yawState } : {}),
@@ -1253,6 +1256,7 @@ export class World {
     };
     if (!away.every(travelling)) return false;
     if (!this.gripper.restore(state.gripper, id => entities.get(id)?.grippable ? entities.get(id) : undefined)) return false;
+    this.armsOut = state.arms === true || state.gripper.held !== null;
     if (!this.blocks.restore(state.blocks, state.blockMotion, state.blockYaw)) return false;
     if (!this.elevators.restore(state.elevators)) return false;
     if (!this.conveyors.restore(state.conveyors)) return false;
@@ -1453,6 +1457,7 @@ export class World {
   private wearJacket(on: boolean) {
     if (this.jacket === on) return false;
     this.jacket = on;
+    if (on && !this.gripper.held) this.armsOut = false;
     this.capabilities.setSources(this.jacketSources());
     // An object held stays held (putting it down needs no gripper), as with any capability taken away.
     this.changes++;
@@ -1467,7 +1472,7 @@ export class World {
   }
 
   /** Applies one validated player action; the result tells the UI what happened. */
-  apply(action: WorldAction): boolean | ReturnType<World['toggleGrip']> | ReturnType<World['submitAnswer']> | TerminalResult {
+  apply(action: WorldAction): boolean | 'stowed' | ReturnType<World['toggleGrip']> | ReturnType<World['submitAnswer']> | TerminalResult {
     // An empty battery stops every powered action; the room has to be restarted.
     if (this.body.empty) return false;
     if (action.type === 'cinematic-skip') return this.animation?.skip(TICK_SECONDS) === true && this.changed(true);
@@ -1488,7 +1493,7 @@ export class World {
     return result;
   }
 
-  private perform(action: WorldAction): boolean | ReturnType<World['toggleGrip']> | ReturnType<World['submitAnswer']> | TerminalResult {
+  private perform(action: WorldAction): boolean | 'stowed' | ReturnType<World['toggleGrip']> | ReturnType<World['submitAnswer']> | TerminalResult {
     if (action.type === 'head') return this.moveHead(action.direction);
     if (action.type === 'mode') {
       // A mode the player chose: E no longer stands R-01 up by itself (ES-4).
@@ -1548,7 +1553,9 @@ export class World {
     if (action.type === 'console') return this.operateConsole(action.entity, action.op, action.item);
     if (action.type === 'terminal') return this.terminalAction(action);
     if (action.type === 'answer') { const result = this.submitAnswer(action.entity, action.text); if (result === 'accepted') this.reactions?.activate(action.entity); return result; }
-    if (action.type === 'grip') return this.toggleGrip();
+    if (action.type === 'arms') return this.setArms(action.out ?? !this.arms);
+    // RIG-12: stowed arms take nothing; a thing already held can always be put down.
+    if (action.type === 'grip') return !this.heldObject && !this.arms && this.can('gripper') ? 'stowed' : this.toggleGrip();
     // Camera and projector capabilities (docs/30 § 3 bis); the photo memory is the projector's
     // view of the carried photo floppies (see `projector` above).
     // The camera and the projector wait for the photo family (OPTIM-2d), there long before the player.
@@ -2619,7 +2626,8 @@ export class World {
           case 'jump': return this.jump(action.power);
           case 'lamp': return this.body.lamp === action.on || this.perform({ type: 'lamp' }) === true;
           case 'interact': return this.interact(action.entity);
-          case 'grip': { const result = this.toggleGrip(); return result === 'picked' || result === 'placed'; }
+          // An author's gesture brings the arms out by itself (RIG-12).
+          case 'grip': { if (this.can('gripper')) this.armsOut = true; const result = this.toggleGrip(); return result === 'picked' || result === 'placed'; }
           case 'straitjacket': this.wearJacket(action.on); return true;
           case 'jacket-tug': return this.jacketMove('tug');
           case 'jacket-take': return this.jacketMove('take', action.entity, action.part);
@@ -3706,6 +3714,40 @@ export class World {
 
   get heldObject() {
     return this.gripper.held;
+  }
+
+  /**
+   * R-01's arms are out (RIG-12, greg 2026-12-22): only then does the gripper take things. The
+   * compact tank keeps them folded, they come back as they were once it stands up; a level that
+   * only has the compact tank lets them out there, or nothing could be taken.
+   */
+  get arms() {
+    return this.armsOut && (this.body.mode !== 'compact' || !this.upright);
+  }
+
+  /** The mode R-01 takes to use its arms when it is folded: the tall tank, else the humanoid. */
+  private get upright(): RobotModeId | undefined {
+    return (['tall', 'humanoid'] as const).find(mode => this.robotModes.includes(mode));
+  }
+
+  /** Why the arms cannot come out or go in now: a thing held, no gripper, or no way to stand up. */
+  armsRefusal(out = !this.arms): 'held' | 'gripper' | ReturnType<World['modeRefusal']> {
+    if (!out) return this.gripper.held ? 'held' : undefined;
+    if (!this.can('gripper')) return 'gripper';
+    return this.body.mode === 'compact' && this.upright ? this.modeRefusal(this.upright) : undefined;
+  }
+
+  /** Brings the arms out (folded, R-01 stands up first) or stows them; refused as `armsRefusal` says. */
+  private setArms(out: boolean) {
+    if (out === this.arms) return true;
+    if (this.armsRefusal(out)) return false;
+    if (out && this.body.mode === 'compact' && this.upright) {
+      this.foldedFrom = undefined;
+      this.switchMode(this.upright);
+    }
+    this.armsOut = out;
+    this.changes++;
+    return true;
   }
 
   rotateGrip(direction: -1 | 1) {

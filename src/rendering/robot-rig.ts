@@ -25,6 +25,8 @@ export interface RobotRig {
   /** True while the model moves by itself (a change of mode under way): the view draws again. */
   readonly moving?: boolean;
   pointHead(lift: number, yaw: number, pitch: number, roll?: number): void;
+  /** RIG-12: the arms out, or stowed along the hull (asked at each image, before `grip`). */
+  deploy?(out: boolean): void;
   holdObject(held: boolean): void;
   /** RIG-11: the arms take a thing where it lay, or put it down where it goes (world, its size). */
   grip?(event: GripEvent): void;

@@ -26,6 +26,9 @@ export interface KeyHintSource {
   /** The head can lean (the dial's buttons only, answer 340). */
   readonly lean: boolean;
   readonly can: (capability: 'camera' | 'zoom' | 'projector' | 'lamp' | 'gripper' | 'notebook' | 'boost') => boolean;
+  /** The arms are out (R, RIG-12); something is in the gripper. */
+  readonly arms?: boolean;
+  readonly holding?: boolean;
   /** A photo to project (P). */
   readonly photo: boolean;
   /** The level uses ZIA: C opens her phone (lot Z-6). */
@@ -51,7 +54,12 @@ export function keyHints(source: KeyHintSource): { left: KeyHint[]; right: KeyHi
   if (source.can('camera')) left.push(cap('E', 'Photo'));
   left.push(cap('Q', 'Gauche'), cap('S', 'Reculer'), cap('D', 'Droite'));
   const right: KeyHint[] = [];
-  if (source.can('gripper')) right.push(cap('R', '↺ objet'), cap('T', '↻ objet'), cap('G', 'Saisir'));
+  // R brings the arms out or in (RIG-12); while a thing is held, R and T turn it.
+  if (source.can('gripper')) {
+    if (source.holding) right.push(cap('R', '↺ objet'), cap('T', '↻ objet'));
+    else right.push(cap('R', source.arms ? 'Ranger' : 'Bras'));
+    if (source.arms || source.holding) right.push(cap('G', source.holding ? 'Poser' : 'Saisir'));
+  }
   if (source.can('lamp')) right.push(cap('F', 'Lampe'));
   if (source.neck) right.push(cap('H', 'Tête ↑'), cap('B', 'Tête ↓'));
   if (source.turn) right.push(cap('V', 'Tête ←'), cap('N', 'Tête →'));

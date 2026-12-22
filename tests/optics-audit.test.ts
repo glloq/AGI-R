@@ -44,6 +44,7 @@ it('un diaphragme tenu par la pince ne tourne pas (son angle est son ouverture)'
   const world = new World({ ...base, spawn: [0, 0, 0.5], entities: [...base.entities,
     { id: 'aperture', label: 'Diaphragme', position: [0, 0.11, 0.1], size: [0.2, 0.2, 0.02], color: '#333333', solid: false, grippable: true, mechanism: { type: 'aperture', axis: 'y', diameter: 0.1, shape: 'circle' } },
   ] });
+  expect(world.apply({ type: 'arms' })).toBe(true);
   expect(world.apply({ type: 'grip' })).toBe('picked');
   expect(world.apply({ type: 'rotate-grip', direction: -1 })).toBe(false);
 });

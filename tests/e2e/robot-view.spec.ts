@@ -125,7 +125,7 @@ test('vue robot : appareil, zoom et projecteur selon le niveau (caché, cadenas,
   const z = (await left.locator('[data-key="Z"]').boundingBox())!;
   const s = (await left.locator('[data-key="S"]').boundingBox())!;
   expect(z.y).toBeLessThan(s.y);
-  await expect(right).toContainText('Saisir');
+  await expect(right).toContainText('Bras');
   await expect(right).not.toContainText('Photo');
   await expect(right).not.toContainText('Lampe');
   await expect(page.locator('[data-status]')).toHaveText(/^Vue du robot · A · Vue extérieure/);

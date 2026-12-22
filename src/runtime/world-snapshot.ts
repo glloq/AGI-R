@@ -108,6 +108,8 @@ export const worldSnapshotSchema = z.strictObject({
   capabilities: z.optional(z.array(z.enum(capabilityIds)).check(z.maxLength(capabilityIds.length))),
   /** Capabilities known, faulty or switched off by reactions (ADR 0087); absent: the level's start states. */
   capabilityStates: z.optional(capabilityStatesSchema),
+  /** RIG-12: R-01's arms are out (R); absent: stowed (or out when it holds something, older snapshots). */
+  arms: z.optional(z.literal(true)),
   /** The trainee's straitjacket, when an action of R-01 changed it (lot SORTIE-1); absent: as the level starts. */
   straitjacket: z.optional(z.boolean()),
   /** Robot projector and its photo slots (logical contents); absent in older snapshots: off, empty. */
@@ -207,6 +209,8 @@ export type WorldAction =
   | { readonly type: 'enter-number'; readonly entity: string; readonly value: number }
   /** Focus panel: one explicit operation of an AGI-R console (`item`: the floppy to insert). */
   | { readonly type: 'console'; readonly entity: string; readonly op: 'power-on' | 'power-off' | 'eject' | 'insert'; readonly item?: string }
+  /** Arms out or stowed (R, RIG-12); without `out`, the other way round. The gripper needs them out. */
+  | { readonly type: 'arms'; readonly out?: boolean }
   | { readonly type: 'grip' }
   | { readonly type: 'rotate-grip'; readonly direction: -1 | 1 }
   /**

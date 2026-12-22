@@ -1301,6 +1301,7 @@ export class View {
     const direction = new T.Vector3(...sight.direction);
     this.rig.crouch(look.charge ?? 0);
     this.rig.holdObject(Boolean(world.heldObject));
+    this.rig.deploy?.(world.arms && !this.editable);
     this.drawHeld(world);
     this.rig.warn?.(Boolean(world.body.overheated) && (!this.blinks || blinkOn(world.seconds)));
     // ROBOT-3b: a trainee level hides the arms under a straitjacket (the gripper is refused); lot

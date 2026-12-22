@@ -47,7 +47,7 @@ export const presentationSpecs = {
       { key: 'alignment', label: 'Somme de deux manivelles', source: () => import('./alignment-lab.json').then(module => module.default), guide: 'Un cran sur chaque manivelle [E] : leur somme allume le voyant.' },
       { key: 'shutter', label: 'Projecteur et obturateur', source: () => import('./shutter-lab.json').then(module => module.default), guide: 'Allumez le projecteur [E], levez l’obturateur d’un cran.' },
       { key: 'vertical-light', label: 'Miroir vers le plafond', source: () => import('./vertical-light-lab.json').then(module => module.default), guide: 'Inclinez le miroir d’un cran [E] : le faisceau monte au détecteur.' },
-      { key: 'grip', label: 'Pince et miroir mobile', source: () => import('./lab-prefab-scenes').then(module => module.gripRoom), guide: 'Saisissez le miroir [G], tournez-le [T] trois fois, posez-le [G] : le rayon atteint le détecteur.' },
+      { key: 'grip', label: 'Pince et miroir mobile', source: () => import('./lab-prefab-scenes').then(module => module.gripRoom), guide: 'Sortez les bras [R], saisissez le miroir [G], tournez-le [T] trois fois, posez-le [G] : le rayon atteint le détecteur.' },
       { key: 'filter', label: 'Filtre rouge', source: () => import('./lab-prefab-scenes').then(module => module.filterRoom()), guide: 'Posez le filtre rouge dans le support [E] : le détecteur rouge s’allume.' },
     ],
   },

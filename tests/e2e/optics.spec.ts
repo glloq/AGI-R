@@ -217,6 +217,11 @@ test('saisit, oriente et pose un miroir avec la pince du R-01', async ({ page })
   const status = page.locator('[data-status]');
   const trace = page.locator('[data-trace]');
   await canvas.focus();
+  // RIG-12: stowed arms take nothing; R brings them out, then turns the thing held.
+  await page.keyboard.press('g');
+  await expect(status).toContainText('Bras rangés');
+  await page.keyboard.press('r');
+  await expect(page.locator('[data-robot-arms]')).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('g');
   await expect(status).toContainText('Pince : Miroir mobile (0°)');
   for (let step = 0; step < 3; step++) await page.keyboard.press('t');

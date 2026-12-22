@@ -392,7 +392,12 @@ test('RIG-5 : bras articulés dans la caisse, limites par mode, pas d’appel de
   expect(drift()).toBeLessThan(1e-5);
   const sliding = rod.filter(d => Math.abs(Math.hypot(...d) - 0.05) < 1e-4);
   expect(sliding.length).toBeGreaterThan(0);
+  // Stowed (RIG-12), the arms stay folded along the hull, standing too.
+  robot.mode('humanoid');
+  settle(robot);
+  expect(robot.armPose('L', {})).toMatchObject({ plate: 0, shoulder: 0, elbow: 0, fingerA1: 0 });
   // Standing: the arms raised, opened and brought down; elbows bent in front.
+  robot.deploy(true);
   robot.mode('humanoid');
   settle(robot);
   expect(robot.armPose('L', {})).toMatchObject({ plate: -190, shoulder: 180, elbow: 150, reach: 0.02, ram: 0, fingerA1: 90, fingerB1: 90 });
@@ -408,6 +413,7 @@ test('RIG-5 : bras articulés dans la caisse, limites par mode, pas d’appel de
   // Tall tank (RIG-11b, greg 2026-12-21 6 h 42): the arms in the compact's folded pose, the plate
   // swings them forward and down (−150° at most), the hinge stays shut.
   robot.mode('tall');
+  robot.deploy(false);
   settle(robot);
   expect(robot.armPose('L', {})).toMatchObject({ plate: 0, shoulder: 0, elbow: 0 });
   expect(robot.armPose('L', { plate: -200, shoulder: 90 })).toMatchObject({ plate: -150, shoulder: 0 });
@@ -443,6 +449,14 @@ test('RIG-10 : en se levant, les bras s’ouvrent sur la charnière, tournent su
       robot.update([0, 0, 0], 0);
       expect(robot.armPose('L', {})).toMatchObject({ plate: 0, shoulder: 0 });
     }
+    // Out (RIG-12): in front of the hull, on the shut hinge.
+    robot.deploy(true);
+    for (let frame = 0; frame < 60 && robot.moving; frame++) {
+      clock += 50;
+      robot.update([0, 0, 0], 0);
+      expect(robot.armPose('L', {})!.shoulder).toBe(0);
+    }
+    expect(robot.armPose('L', {})).toMatchObject({ plate: -95, elbow: 70, fingerA1: 90 });
     // Standing: the arms open sideways, turn half round on the plate, fold back elbow on top.
     robot.mode('humanoid');
     const seen: { plate: number; shoulder: number }[] = [];
@@ -453,7 +467,7 @@ test('RIG-10 : en se levant, les bras s’ouvrent sur la charnière, tournent su
       seen.push({ plate: pose.plate, shoulder: pose.shoulder });
     }
     // The plate only turns the arm on itself once it is open sideways (hinge at 90°).
-    for (const pose of seen) if (pose.plate < -1 && pose.plate > -179) expect(pose.shoulder).toBeCloseTo(90, 0);
+    for (const [i, pose] of seen.entries()) if (i > 0 && pose.plate !== seen[i - 1]!.plate && pose.plate > -189) expect(pose.shoulder).toBeCloseTo(90, 0);
     expect(seen.some(pose => pose.plate < -90)).toBe(true);
     expect(robot.armPose('L', {})).toMatchObject({ plate: -190, shoulder: 180, elbow: 150, fingerA1: 90 });
   } finally {
@@ -491,6 +505,7 @@ test('RIG-11 : le bras va chercher l’objet, le tient dans la pince en roulant,
   let clock = 1000;
   performance.now = () => clock;
   const frame = (ms = 50) => { clock += ms; robot.update([0, 0, 0], 0); robot.crouch(0); };
+  robot.deploy(true);
   try {
     for (const mode of ['tall', 'humanoid'] as const) {
       robot.mode(mode);
@@ -531,8 +546,8 @@ test('RIG-11 : le bras va chercher l’objet, le tient dans la pince en roulant,
       expect(robot.heldPoint()).toBeUndefined();
       for (let i = 0; i < 40; i++) frame();
       expect(robot.moving).toBe(false);
-      // Home again, as the mode holds its arms (the tall tank: the compact's folded pose).
-      expect(robot.armPose('R', {})).toMatchObject(mode === 'tall' ? { plate: 0, shoulder: 0 } : { plate: -190, shoulder: 180, elbow: 150, fingerA1: 90 });
+      // Home again, as the mode holds its arms (out, RIG-12).
+      expect(robot.armPose('R', {})).toMatchObject(mode === 'tall' ? { plate: -95, shoulder: 0, elbow: 70 } : { plate: -190, shoulder: 180, elbow: 150, fingerA1: 90 });
     }
     // Compact: no arms to use (greg 2026-12-21 5 h 53). The thing is where the game puts it; once
     // the tank stands up, the arms come out and take it in hand.
@@ -554,6 +569,60 @@ test('RIG-11 : le bras va chercher l’objet, le tient dans la pince en roulant,
     for (let i = 0; i < 30; i++) frame();
     expect(robot.armPose('L', {})!.fingerA2).toBeGreaterThan(0);
     expect(robot.armPose('R', {})!.fingerA2).toBeGreaterThan(0);
+  } finally {
+    performance.now = realNow;
+  }
+  robot.dispose();
+});
+
+test('RIG-12 : bras rangés ou sortis, du tank levé à l’humanoïde ; un objet pris pendant la sortie attend les bras', async () => {
+  const { robot } = await load();
+  const realNow = performance.now;
+  let clock = 1000;
+  performance.now = () => clock;
+  const run = (each?: () => void) => {
+    for (let i = 0; i < 100 && (i === 0 || robot.moving); i++) {
+      clock += 50;
+      robot.update([0, 0, 0], 0);
+      robot.crouch(0);
+      each?.();
+    }
+  };
+  try {
+    robot.mode('tall');
+    settle(robot);
+    run();
+    // Stowed: standing up and coming down never move the arms from the hull.
+    const folded = () => expect(robot.armPose('L', {})).toMatchObject({ plate: 0, shoulder: 0, elbow: 0, fingerA1: 0 });
+    robot.mode('humanoid');
+    run(folded);
+    robot.mode('tall');
+    run(folded);
+    // Out while standing, then stowed again: the arm opens sideways to turn over, both ways.
+    robot.mode('humanoid');
+    run();
+    for (const out of [true, false]) {
+      robot.deploy(out);
+      run(() => {
+        const { plate, shoulder } = robot.armPose('R', {})!;
+        if (plate < -1 && plate > -179) expect(shoulder).toBeCloseTo(90, 0);
+      });
+      expect(robot.armPose('R', {})).toMatchObject(out ? { plate: -190, shoulder: 180, elbow: 150 } : { plate: 0, shoulder: 0, elbow: 0, fingerA1: 0 });
+    }
+    // A thing taken while the arms come out: it stays where it lies until they are there.
+    const lying: [number, number, number] = [0.06, 0.03, -0.3];
+    robot.mode('tall');
+    run();
+    robot.deploy(true);
+    clock += 100;
+    robot.update([0, 0, 0], 0);
+    robot.grip({ kind: 'take', at: lying, size: [0.05, 0.05, 0.05] });
+    robot.holdObject(true);
+    clock += 100;
+    robot.update([0, 0, 0], 0);
+    expect(robot.heldPoint()).toEqual(lying);
+    run();
+    expect(robot.heldPoint()![1]).toBeGreaterThan(0.08);
   } finally {
     performance.now = realNow;
   }
