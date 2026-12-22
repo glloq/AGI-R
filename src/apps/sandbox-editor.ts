@@ -25,7 +25,7 @@ import { entityKind, foldedAtFirst, foldKind, inspectorProfile, isConstruction, 
 import { entityConnections, signalName } from '../content/connections';
 import { applyFloorPlan, rebuiltByPlan, isPlanDoorLeaf, isPlanLamp, planWithEditedLamps, planWithMovedDoors, structureChange } from '../content/floor-plan';
 import { icon, iconSvg } from './icons';
-import { ceilingsOf, viewAids } from './view-aids-pref';
+import { ceilingsOf, setViewAids, viewAids } from './view-aids-pref';
 import { copyEntities, freelyTurnable, tiltEntity, turnEntity } from '../content/room-edit';
 import { worldBox } from '../content/collision-bodies';
 import { attach, carryChildren, descendants, detach, inferParents } from '../content/hierarchy';
@@ -191,7 +191,7 @@ export interface HistoryOwner {
 
 export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle: HTMLButtonElement, host: EditorHost) {
   const panel = root.querySelector<HTMLElement>('[data-sandbox-editor]')!;
-  const cameraBar = mountEditorCameraBar(stage, () => host.session(), () => draft);
+  const cameraBar = mountEditorCameraBar(stage, () => host.session(), () => draft, () => storeyView && { elevation: storeyView.elevation, shows: id => !storeyView!.mask.has(id) });
   const q = <T extends Element>(selector: string) => panel.querySelector<T>(selector)!;
   const form = q<HTMLFormElement>('[data-edit-form]');
   const label = q<HTMLInputElement>('[data-edit-label]');
@@ -338,13 +338,13 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     blocked: (origin, direction, distance) => (draft?.entities ?? []).some(item => {
       // The floor, ramps and stairs carry the line; invisible volumes and hidden objects do not hide it.
       if (item.structure === 'floor' || item.structure === 'trigger' || isSlope(item) || item.mechanism?.type === 'zone') return false;
-      if (hidden.has(item.id) || locked.has(item.id) || host.session().edit.cutaway.has(item.id)) return false;
+      if (off(item.id) || locked.has(item.id) || host.session().edit.cutaway.has(item.id)) return false;
       const t = rayBox(origin, direction, item.position, item.size);
       return t !== undefined && t > 0 && t < distance;
     }),
     // A tube is laid on any shown box but invisible volumes; hidden and cut-away objects let the click through.
     surfaces: () => (draft?.entities ?? []).filter(item => item.structure !== 'trigger' && item.mechanism?.type !== 'zone'
-      && !hidden.has(item.id) && !host.session().edit.cutaway.has(item.id)),
+      && !off(item.id) && !host.session().edit.cutaway.has(item.id)),
     chose: () => select(undefined),
     leave: () => setTool('select'),
     draw: (asset, presetId) => drawRoute(asset, presetId),
@@ -363,7 +363,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       for (const id of toolHidden) if (!next.has(id)) hidden.delete(id);
       for (const id of next) hidden.add(id);
       toolHidden = next;
-      if (selected && hidden.has(selected)) select(undefined);
+      toolAsked = new Set(ids);
+      if (selected && off(selected)) select(undefined);
       applyVisibility();
     },
     viewHeight: y => {
@@ -592,8 +593,27 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     return { position: min.map((value, axis) => (value + max[axis]!) / 2), size: min.map((value, axis) => max[axis]! - value) };
   }
   let previewMask: ReadonlySet<string> | undefined;
+  /**
+   * « Étage seul » (greg, 2026-12-22): what the other storeys hold (`mask`), the floors of the storey
+   * shown (`floors`, never cut away), and what « Masquer les plafonds » hides of it with the ceiling
+   * of the storey below, kept in sight (`kept`: its floors and what stands on them). A layer of its
+   * own: the author's hidden objects stay as they are.
+   */
+  let storeyView: { storey: number; elevation: number; top: number; mask: Set<string>; floors: Set<string>; kept: Set<string> } | undefined;
+  /** Hidden one by one by the author, or by the tool at work: « Étage seul » does not bring them back. */
+  const byHand = new Set<string>();
+  let toolAsked: ReadonlySet<string> = new Set();
+  /** Not shown in the view: hidden by the author or a tool, or on another storey than the one shown alone. */
+  function off(id: string) {
+    // An atelier's own preview (`previewMask`) chooses its storey itself.
+    if (!storeyView || previewMask) return hidden.has(id);
+    return storeyView.mask.has(id) || (hidden.has(id) && (!storeyView.kept.has(id) || byHand.has(id) || toolAsked.has(id)));
+  }
   function applyVisibility() {
-    host.session().edit.hide(previewMask ? new Set([...hidden, ...previewMask]) : hidden);
+    const edit = host.session().edit;
+    if (previewMask) edit.hide(new Set([...hidden, ...previewMask]));
+    else if (storeyView) edit.hide(new Set([...hidden, ...storeyView.mask].filter(off)), storeyView.floors);
+    else edit.hide(hidden);
   }
   const editing = () => draft !== undefined;
 
@@ -1158,7 +1178,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       host.session().edit.links(draft.links.flatMap(link => {
         const from = at.get(link.from);
         const to = at.get(link.to);
-        return from && to && !hidden.has(link.from) && !hidden.has(link.to) ? [[from, to] as const] : [];
+        return from && to && !off(link.from) && !off(link.to) ? [[from, to] as const] : [];
       }));
     }
   }
@@ -1372,6 +1392,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     documentSession++;
     past.length = future.length = 0;
     hidden.clear();
+    storeyView = undefined;
+    byHand.clear();
     toolHidden = new Set();
     // Backstage logic blocks are not part of the picture: hidden until the author asks for them
     // (eye of the scene tree, « Tout montrer »).
@@ -1477,7 +1499,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // Hidden and locked entities are not pickable: what is behind them can be reached.
     const cut = session.edit.cutaway;
     // Picked where the view shows it (an animated pose), dragged from where the room puts it.
-    const pickable = draft!.entities.filter(item => !hidden.has(item.id) && !previewMask?.has(item.id) && !locked.has(item.id) && !cut.has(item.id)).map(shown);
+    const pickable = draft!.entities.filter(item => !off(item.id) && !previewMask?.has(item.id) && !locked.has(item.id) && !cut.has(item.id)).map(shown);
     const boxHit = pickHit({ entities: pickable }, origin as Vec3, direction as Vec3);
     // A shown halo (« Halos » of the view bar) chooses its lamp when it is nearer than the box behind it.
     const glow = session.edit.glowAt(origin, direction);
@@ -1648,7 +1670,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const current = entity(state.id);
     if (!current || !draft) return;
     const cut = host.session().edit.cutaway;
-    const others = draft.entities.filter(item => item.id !== state.id && !hidden.has(item.id) && !cut.has(item.id));
+    const others = draft.entities.filter(item => item.id !== state.id && !off(item.id) && !cut.has(item.id));
     const hit = surfaceHit({ entities: others }, origin, direction);
     const edit = host.session().edit;
     if (!hit) {
@@ -1871,7 +1893,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   /** The members of the catalogue assembly `item` was placed with (lot OU-3), shown in the view. */
   function assemblyOf(item: Entity | undefined) {
     if (!item?.assembly || !draft) return [];
-    return draft.entities.filter(other => other.assembly === item.assembly && !hidden.has(other.id) && !locked.has(other.id));
+    return draft.entities.filter(other => other.assembly === item.assembly && !off(other.id) && !locked.has(other.id));
   }
   /**
    * A click in the view (réponse 309): a member of a catalogue assembly chooses the whole assembly,
@@ -2129,7 +2151,10 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }
 
   function hideGroup() {
-    for (const item of assembly()) hidden.add(item.id);
+    for (const item of assembly()) {
+      hidden.add(item.id);
+      byHand.add(item.id);
+    }
     message.textContent = `${hidden.size} élément(s) caché(s) dans l’éditeur. « Tout montrer » (Alt+H) les rend visibles.`;
     select(undefined);
     applyVisibility();
@@ -2143,7 +2168,10 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }
   function isolateGroup() {
     const keep = new Set(assembly().map(item => item.id));
-    for (const item of draft?.entities ?? []) if (!keep.has(item.id)) hidden.add(item.id);
+    for (const item of draft?.entities ?? []) if (!keep.has(item.id)) {
+      hidden.add(item.id);
+      byHand.add(item.id);
+    }
     message.textContent = 'Seule la sélection est affichée. « Tout montrer » (Alt+H) rétablit la salle.';
     applyVisibility();
   }
@@ -2229,6 +2257,9 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }
   function showAll() {
     hidden.clear();
+    storeyView = undefined;
+    byHand.clear();
+    setViewAids({ storey: false });
     toolHidden = new Set();
     applyVisibility();
     message.textContent = 'Tout est montré.';
@@ -2249,12 +2280,14 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     if (!draft) return;
     const session = host.session();
     if (!current) {
-      session.edit.focus(roomCentre(draft));
+      const [cx, cy, cz] = roomCentre(draft);
+      session.edit.focus([cx, cy + (storeyView?.elevation ?? 0), cz]);
       return;
     }
     const [x, y, z] = current.position;
     const span = Math.max(...current.size);
-    session.edit.focus([x, y + current.size[1] / 2 + 0.12, z]);
+    // Shown alone, a storey stays the one shown: a wall framed by its top does not lead to the next.
+    session.edit.focus([x, Math.min(y + current.size[1] / 2 + 0.12, storeyView && !off(current.id) ? storeyView.top - 0.1 : Infinity), z]);
     session.orbit = { yaw: session.orbit.yaw, pitch: 0.65, distance: Math.min(3, Math.max(1, 1.8 * span + 0.6)), tilt: 0 };
   }
   tools<HTMLButtonElement>('[data-edit-copy]').onclick = copySelection;
@@ -2299,12 +2332,35 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     /** Whether the selection may move (not the plan's structure, not blocked). Says why not. */
     get movable() { return Boolean(entity()) && !blocked(); },
     /** Entities hidden in the editor view (H, « Masquer », the eye of the scene tree). */
-    isHidden(id: string) { return hidden.has(id); },
-    /** Hides or shows entities in the editor view only (the game always shows them). */
-    setHidden(ids: readonly string[], hide: boolean) {
+    isHidden(id: string) { return off(id); },
+    /** Hidden by the author (or a tool), whatever storey the view shows: the plan 2D has its own storeys. */
+    isHiddenByAuthor(id: string) { return hidden.has(id); },
+    /** Out of sight because another storey is shown alone. */
+    isOnOtherStorey(id: string) { return storeyView?.mask.has(id) === true; },
+    /** « Étage seul »: the storey shown alone, with what the others hold; undefined shows them all. */
+    showStorey(view: { storey: number; elevation: number; top: number; mask: readonly string[]; floors: readonly string[]; kept: readonly string[] } | undefined) {
+      if (!editing() || (!view && !storeyView)) return;
+      storeyView = view && { ...view, mask: new Set(view.mask), floors: new Set(view.floors), kept: new Set(view.kept) };
+      if (view) lines.rooms.showStorey(view.storey);
+      if (selected && off(selected)) select(undefined);
+      else showSelection();
+      applyVisibility();
+    },
+    /** Hides or shows entities in the editor view only (the game always shows them); `ceilings`: by « Masquer les plafonds ». */
+    setHidden(ids: readonly string[], hide: boolean, ceilings = false) {
       if (!editing()) return;
-      for (const id of ids) if (hide) hidden.add(id); else hidden.delete(id);
-      if (selected && hidden.has(selected)) select(undefined);
+      for (const id of ids) {
+        if (hide) {
+          hidden.add(id);
+          if (!ceilings) byHand.add(id);
+        } else {
+          hidden.delete(id);
+          byHand.delete(id);
+          // The eye of the scene tree wins over « Étage seul », until the next storey or change.
+          if (!ceilings) storeyView?.mask.delete(id);
+        }
+      }
+      if (selected && off(selected)) select(undefined);
       else showSelection();
       applyVisibility();
     },

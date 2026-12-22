@@ -414,6 +414,8 @@ export class View {
   /** The plan has a dark room (ADR 0137): the robot lamp casts its shadow in every profile. */
   private darkPlan = false;
   private cutIds = new Set<string>();
+  /** Floors of the storey shown alone: never cut away from above (greg, 2026-12-22). */
+  private uncutFloors: ReadonlySet<string> = new Set();
   get cutaway(): ReadonlySet<string> { return this.cutIds; }
   /** Edit mode: whether the walls and ceiling between the camera and its focus are cut away (lot C2). */
   private cutawayOn = true;
@@ -2399,6 +2401,7 @@ export class View {
       if (!cutsView(entity)) continue;
       const [x, y, z] = entity.position;
       const [w, h, d] = entity.size;
+      if (this.uncutFloors.has(id) && from.y > y + h / 2) continue;
       box.min.set(x - w / 2, y - h / 2, z - d / 2);
       box.max.set(x + w / 2, y + h / 2, z + d / 2);
       // The floor under the focus never hides; anything else between camera and focus does.
@@ -2578,7 +2581,8 @@ export class View {
   }
 
   /** Edit mode: entities hidden in the editor (never saved; they still exist in the room). */
-  setHidden(ids: ReadonlySet<string>) {
+  setHidden(ids: ReadonlySet<string>, floors: ReadonlySet<string> = new Set()) {
+    this.uncutFloors = floors;
     // Routes hidden or shown again (« Étage seul »): their lines are built again without them.
     const routes = (set: ReadonlySet<string>) => this.routes.filter(route => set.has(route.id)).map(route => route.id).join('|');
     if (routes(ids) !== routes(this.hiddenIds)) this.linesDirty = true;

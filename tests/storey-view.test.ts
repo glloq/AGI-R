@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { roomSchema } from '../src/content/room-migrations';
-import { levelStoreys, otherStoreys, storeyOfEntity } from '../src/content/storey-view';
+import { floorsOf, levelStoreys, otherStoreys, storeyOfEntity, storeyOfView } from '../src/content/storey-view';
 
 const room = roomSchema.parse(JSON.parse(readFileSync('tests/e2e/fixtures/salles/etages.json', 'utf8')));
 
@@ -41,5 +41,33 @@ describe('étage seul', () => {
     expect(otherStoreys(withRoutes, 0)).not.toContain('bas');
     expect(otherStoreys(withRoutes, 1)).toContain('bas');
     expect(otherStoreys(withRoutes, 1)).not.toContain('haut');
+  });
+
+  it('l’étage suit le centre de la vue, sans clignoter près d’une dalle (greg 2026-12-22)', () => {
+    const elevations = [0, 2.76, 5.52];
+    expect(storeyOfView(elevations, -3)).toBe(0);
+    expect(storeyOfView(elevations, 2.6, 0)).toBe(0);
+    expect(storeyOfView(elevations, 2.76, 0)).toBe(1);
+    // Just under the floor of the storey shown: it stays; further down, the one below.
+    expect(storeyOfView(elevations, 2.6, 1)).toBe(1);
+    expect(storeyOfView(elevations, 2.2, 1)).toBe(0);
+    expect(storeyOfView(elevations, 0, 2)).toBe(0);
+  });
+
+  it('les sols de l’étage montré sont les siens, sans l’escalier', () => {
+    expect(floorsOf(room, 0)).toEqual(['plan-floor-piece-1']);
+    expect(floorsOf(room, 1).every(id => id.startsWith('plan-floor-haut'))).toBe(true);
+    expect(floorsOf(room, 1).length).toBe(4);
+  });
+
+  it('ce qui traverse les étages est montré à chacun', () => {
+    const up = levelStoreys(room)[1]!.elevation;
+    const tall = { ...room.entities.find(item => item.id === 'plan-wall-1')!, id: 'mur-haut', position: [0, up, 0] as [number, number, number], size: [1, up * 2, 0.15] as [number, number, number] };
+    const pipe = { id: 'colonne', profile: 'pipe', points: [[0, 0.2, 0], [0, up + 2, 0]] };
+    const through = { ...room, entities: [...room.entities, tall], routes: [pipe] } as unknown as typeof room;
+    for (const storey of [0, 1]) {
+      expect(otherStoreys(through, storey)).not.toContain('mur-haut');
+      expect(otherStoreys(through, storey)).not.toContain('colonne');
+    }
   });
 });

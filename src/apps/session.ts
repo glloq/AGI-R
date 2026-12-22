@@ -1157,6 +1157,8 @@ export function startSession(
   const editorCamera = () => Boolean(options.editable && focus);
   /** The orbit's yaw in play: free in humanoid (wrapped), within the head's ±90° otherwise. */
   const orbitYaw = (yaw: number) => (world.body.mode === 'humanoid' ? Math.atan2(Math.sin(yaw), Math.cos(yaw)) : clamp(yaw, -AIM.yaw, AIM.yaw));
+  /** Editor: the pivot moved, whatever moved it (« Étage seul » follows it). */
+  const pivotMoved = () => canvas.dispatchEvent(new Event('edit-pivot', { bubbles: true }));
   /** Editor: moves the focus in the ground plane, relative to the camera (right, forward). */
   function panFocus(right: number, forward: number) {
     if (!focus) return;
@@ -1167,6 +1169,7 @@ export function startSession(
       focus[2] - Math.sin(yaw) * right - Math.cos(yaw) * forward,
     ].map(value => Number(value.toFixed(3))) as [number, number, number];
     view.setFocus(focus);
+    pivotMoved();
   }
   /** How the editor camera slides (lot C2): on the ground plane, or in the plane of the screen. */
   let cameraStyle: 'ground' | 'free' = 'ground';
@@ -1181,6 +1184,7 @@ export function startSession(
       focus[2] - Math.sin(yaw) * right - Math.cos(yaw) * Math.sin(pitch) * up,
     ].map(value => Number(value.toFixed(3))) as [number, number, number];
     view.setFocus(focus);
+    pivotMoved();
   }
   /** The orbit in world axes: behind the robot in play, absolute around the editor focus. */
   function seen(value: Orbit): Orbit {
@@ -2439,7 +2443,7 @@ export function startSession(
       trial: (id: string, share?: number) => view.setTrial(id, share),
       select: (box?: Parameters<View['setSelection']>[0]) => view.setSelection(box),
       ghost: (box?: Parameters<View['setGhost']>[0], valid?: boolean) => view.setGhost(box, valid),
-      hide: (ids: ReadonlySet<string>) => view.setHidden(ids),
+      hide: (ids: ReadonlySet<string>, floors?: ReadonlySet<string>) => view.setHidden(ids, floors),
       links: (segments: Parameters<View['setLinks']>[0]) => view.setLinks(segments),
       /** Jump aid of the selection (lot P-1): coloured lines, and their labels placed at each drawn frame. */
       jumps(links: readonly { from: readonly [number, number, number]; end: readonly [number, number, number]; color: readonly [number, number, number]; label: string; to: string }[]) {
@@ -2464,6 +2468,7 @@ export function startSession(
       focus(point?: [number, number, number]) {
         focus = point;
         view.setFocus(point);
+        pivotMoved();
       },
       /** Where the edit camera looks (kept across a new view: lot BUGS-1). */
       get focused(): [number, number, number] | undefined {
