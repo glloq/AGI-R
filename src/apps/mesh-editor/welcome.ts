@@ -15,6 +15,8 @@ import { placedAssemblies } from '../../content/assembly-motion';
  * kit or an imported model. Gone as soon as the asset has a piece or a first step.
  */
 export interface WelcomeActions {
+  /** The objects chosen in the room when the atelier opened (LIENS-2): offered first. */
+  chosen(): readonly string[];
   start(kind: Exclude<AssetKind, 'empty'>): void;
   entity(entity: Entity): void;
   /** A whole assembly of the level, as one mechanism asset (lot MA-1). */
@@ -48,7 +50,9 @@ export function mountWelcome(library: AssetLibrary, room: () => Room | undefined
 
   function drawObjects() {
     const query = filter.value.trim().toLowerCase();
-    const all = levelObjects(room());
+    const chosen = new Set(actions.chosen());
+    const inRoom = levelObjects(room());
+    const all = [...inRoom.filter(entity => chosen.has(entity.id)), ...inRoom.filter(entity => !chosen.has(entity.id))];
     // Lot MA-1: the assemblies of the level first (a door with its frame and buttons…), as a whole.
     const groups = placedAssemblies(room()?.entities ?? []).filter(group => group.members.length > 1)
       .map(group => ({ ...group, label: assemblyLabel(group.instance) }))
@@ -60,13 +64,16 @@ export function mountWelcome(library: AssetLibrary, room: () => Room | undefined
       return control;
     });
     const shown = all.filter(entity => !query || `${entity.label} ${kitAssets[kitAssetFor(entity)].label}`.toLowerCase().includes(query)).slice(0, 40);
-    objects.replaceChildren(...wholes, ...(shown.length || wholes.length ? shown.map(entity => {
+    const picks = shown.filter(entity => chosen.has(entity.id));
+    const rows = (list: readonly Entity[]) => list.map(entity => {
       const model = entity.importedModel ? 'modèle importé' : kitAssets[kitAssetFor(entity)].label;
       const control = button('', () => actions.entity(entity), `Modifier le modèle de « ${entity.label} » (forme, couleurs, UV…)`, { meshWelcomeEntity: entity.id });
       control.className = 'mesh-welcome-object';
-      control.append(h('strong', { textContent: entity.label }), h('span', { textContent: model }));
+      control.append(h('strong', { textContent: entity.label }), h('span', { textContent: chosen.has(entity.id) ? `choisi · ${model}` : model }));
+      if (chosen.has(entity.id)) control.dataset.meshWelcomeChosen = '';
       return control;
-    }) : [h('p', { className: 'mesh-empty', textContent: all.length ? 'Aucun objet ne correspond.' : 'Le niveau n’a pas encore d’objet à modifier.' })]));
+    });
+    objects.replaceChildren(...(shown.length || wholes.length ? [...rows(picks), ...wholes, ...rows(shown.filter(entity => !chosen.has(entity.id)))] : [h('p', { className: 'mesh-empty', textContent: all.length ? 'Aucun objet ne correspond.' : 'Le niveau n’a pas encore d’objet à modifier.' })]));
     filter.hidden = all.length < 8;
   }
 

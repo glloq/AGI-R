@@ -12,6 +12,7 @@ import { renderExchange, renderExchangeList, renderTemplates } from './exchanges
 import { renderKeywords } from './keywords';
 import { renderMoods } from './moods';
 import { renderDialogueEditor, renderDialogueModels, type DialogueEditorState } from './dialogue-editor';
+import { dialogueCue, dialoguesFrom, withDialogueFrom } from '../../content/dialogue-object';
 import { threeColumns } from '../panel-columns';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
@@ -144,6 +145,30 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     tab = 'ia-dialogues';
   }
 
+  /**
+   * LIENS-2 (docs/140): the object chosen in « Construire » stays at hand: the dialogues it
+   * launches, and a new one launched by it (with its reaction of « Orchestrer », one undo step).
+   */
+  function chosenObject() {
+    const current = room();
+    const entity = editor.selection;
+    const cue = current && entity && dialogueCue(current, entity);
+    if (!cue) return undefined;
+    const box = h('section', { className: 'dlg-object' }, h('b', { textContent: `Objet choisi : « ${entity.label} »` }));
+    box.dataset.dlgObject = entity.id;
+    for (const item of dialoguesFrom(current, entity.id)) {
+      box.append(button(item.label, () => { castBar.choose(item.who ?? 'zia'); openDialogue(item.id); render(); }, `Ouvrir « ${item.label} », que « ${entity.label} » lance`, { dlgObjectOpen: item.id }));
+    }
+    box.append(button(`＋ ${aiCast[castBar.chosen()].name} parle quand il ${cue.label}`, () => {
+      const latest = room();
+      const made = latest && withDialogueFrom(latest, entity, castBar.chosen());
+      if (!made) { report('Pas de nouveau dialogue : le niveau en a déjà le nombre maximal.'); return; }
+      openDialogue(made.dialogue.id);
+      if (commitRoom(made.room)) report(`Nouveau dialogue, lancé quand « ${entity.label} » ${cue.label}. Annuler retire les deux.`);
+    }, `Un nouveau dialogue et la réaction qui le lance quand « ${entity.label} » ${cue.label}`, { dlgObjectAdd: '' }));
+    return box;
+  }
+
   function renderPanel() {
     panel.replaceChildren();
     settings.replaceChildren();
@@ -154,7 +179,11 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     const dialogueHost = { room: () => room(), commit: (candidate: Room) => commitRoom(candidate), report: (text: string) => report(text), refresh: () => render(), who: () => castBar.chosen(), choose: (who: AiCastId) => { castBar.choose(who); render(); },
       adopt: (who: AiCastId) => castBar.choose(who), showModels: () => { tab = 'templates'; render(); }, showDialogues: () => { tab = 'ia-dialogues'; render(); },
       ...(lab.openLogic ? { openLogic: lab.openLogic } : {}) };
-    if (tab === 'ia-dialogues') renderDialogueEditor(dialogueHost, dialogueState, library, panel, settings);
+    if (tab === 'ia-dialogues') {
+      renderDialogueEditor(dialogueHost, dialogueState, library, panel, settings);
+      const box = chosenObject();
+      if (box) library.prepend(box);
+    }
     else if (tab === 'exchanges') { renderExchangeList(exchanges, library); renderExchange(exchanges, panel, settings); }
     else if (tab === 'moods') renderMoods({ ...exchanges, open: id => { exchange = id; tab = 'exchanges'; render(); } }, panel, settings);
     else if (tab === 'keywords') renderKeywords(exchanges, panel, settings);
