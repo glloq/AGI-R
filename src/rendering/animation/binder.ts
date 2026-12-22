@@ -186,10 +186,14 @@ export class AnimationBinder {
     bound.transformed = false;
   }
 
+  /** What casts a shadow and moved, turned, appeared or left in the last update. */
+  readonly moved = new Set<{ readonly entity: Entity; readonly object?: T.Object3D | undefined }>();
+
   /** One update per picture. `shadows`: something that casts a shadow moved, turned, appeared or left. */
   update(seconds: number): { changed: boolean; shadows: boolean } {
     const engine = this.engine;
     this.written = 0;
+    this.moved.clear();
     if (!engine || !this.bound.length) return { changed: false, shadows: false };
     // Nothing moved since the last picture: no clip advanced, and none follows world time.
     if (engine.revision === this.seenRevision && (!engine.ambient || seconds === this.seenSeconds)) {
@@ -205,7 +209,10 @@ export class AnimationBinder {
       const moved = this.transform(bound, engine);
       if (moved) {
         changed = true;
-        shadows ||= castsShadow(bound.entity);
+        if (castsShadow(bound.entity)) {
+          shadows = true;
+          this.moved.add(bound);
+        }
       }
       if (bound.visible) {
         const value = engine.evaluate(bound.visible, this.out);
@@ -213,7 +220,10 @@ export class AnimationBinder {
           bound.last.set(bound.visible, value);
           bound.item.shown = value !== false;
           changed = true;
-          shadows ||= castsShadow(bound.entity);
+          if (castsShadow(bound.entity)) {
+            shadows = true;
+            this.moved.add(bound);
+          }
           this.written++;
         }
       }
@@ -232,7 +242,10 @@ export class AnimationBinder {
           bound.last.set(group, value);
           bound.item.rig.pose(group.part ?? '', typeof value === 'number' ? value : 0);
           changed = true;
-          shadows ||= castsShadow(bound.entity);
+          if (castsShadow(bound.entity)) {
+            shadows = true;
+            this.moved.add(bound);
+          }
           this.written++;
         }
         bound.item.posed = posed;
