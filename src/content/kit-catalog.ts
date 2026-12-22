@@ -570,6 +570,14 @@ const kitAssetLabels = {
   'pa-horn': { label: 'Pavillon de sonorisation', size: [0.24, 0.26, 0.34], category: 'mécanisme' },
   'wall-speaker': { label: 'Enceinte murale', size: [0.2, 0.3, 0.14], category: 'mécanisme' },
   'ceiling-speaker': { label: 'Haut-parleur de plafond', size: [0.3, 0.06, 0.3], category: 'mécanisme' },
+  // Lot 36 (PROJ-1, docs/135) : projecteurs d’images et toiles.
+  'desk-projector': { label: 'Vidéoprojecteur de salle', size: [0.34, 0.12, 0.28], category: 'mécanisme' },
+  'pocket-projector': { label: 'Mini-projecteur', size: [0.12, 0.12, 0.13], category: 'mécanisme' },
+  'carousel-projector': { label: 'Projecteur à diapositives', size: [0.28, 0.18, 0.32], category: 'mécanisme' },
+  'film-projector': { label: 'Projecteur à bobines', size: [0.24, 0.46, 0.46], category: 'mécanisme' },
+  'wall-projector': { label: 'Projecteur mural orienté au sol', size: [0.2, 0.32, 0.34], category: 'mécanisme' },
+  'projection-screen': { label: 'Toile de projection murale', size: [2, 1.3, 0.08], category: 'décor' },
+  'tripod-canvas': { label: 'Toile de projection sur trépied', size: [1.6, 1.7, 0.7], category: 'décor' },
   // Lot 27 : colonnes des piliers du plan d’étage (ADR 0083).
   // Lot 28 (ADR 0085): ceiling lamps of the floor plan; their light glows like the other lamps.
   'pendant-cone': { label: 'Suspension industrielle', size: [0.4, 0.5, 0.4], category: 'éclairage' },
