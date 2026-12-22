@@ -36,6 +36,7 @@ export const mechanismNames: Record<Mechanism['type'], string> = {
   gear: 'Transmission (× et +)', mirror: 'Miroir', lens: 'Lentille', elevator: 'Ascenseur', light: 'Lumière',
   'light-sensor': 'Capteur de lumière', decal: 'Affichage',
   animation: 'Contrôleur d’animation', 'animation-state': 'État d’animation', 'animation-value': 'Valeur d’animation', conveyor: 'Convoyeur',
+  'part-source': 'Arrivée de pièces', 'part-station': 'Machine de ligne', 'part-merge': 'Priorité de croisement', 'part-arm': 'Bras de palettisation', 'part-stock': 'Pile de palettes', 'part-exit': 'Enlèvement des pièces',
 };
 const structureNames: Record<NonNullable<Entity['structure']>, string> = {
   wall: 'Mur du plan', floor: 'Sol du plan', ceiling: 'Plafond du plan', lintel: 'Linteau du plan', door: 'Porte du plan',

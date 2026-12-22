@@ -48,6 +48,10 @@ const loaders: Readonly<Record<number, () => Promise<Readonly<Record<string, Bui
     return module.decorLot34Builders;
   }),
   35: () => import('./assets-decor-35').then(module => module.decorLot35Builders),
+  37: () => import('./assets-decor-37').then(module => {
+    Object.assign(kitRigs, module.decorLot37Rigs);
+    return module.decorLot37Builders;
+  }),
   36: () => import('./assets-decor-36').then(module => module.decorLot36Builders),
 };
 

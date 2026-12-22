@@ -160,6 +160,70 @@ const painters: Record<ClipId, Painter> = {
       }
     }
   },
+  // The slides of a standing meeting (lot USINE-1): five of them, four seconds each, all good news.
+  results(g, frame, w, h) {
+    const HOLD = 4 * CLIP_RATE;
+    const slide = Math.floor(frame / HOLD) % 5;
+    const t = (frame % HOLD) / HOLD;
+    const grow = Math.min(1, t * 1.8);
+    const [navy, green, gold, pale] = ['#10263a', '#38d27a', '#ffc93c', '#eef4f7'];
+    const words = (value: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = 'center') => {
+      g.fillStyle = color; g.textAlign = align; g.textBaseline = 'middle';
+      g.font = `bold ${Math.round(h * size)}px sans-serif`;
+      g.fillText(value, w * x, h * y, w * 0.92);
+    };
+    /** An arrow up, its foot at (x, y). */
+    const up = (x: number, y: number, tall: number, color: string) => {
+      const [cx, foot, a] = [w * x, h * y, h * tall];
+      g.fillStyle = color;
+      g.beginPath();
+      g.moveTo(cx, foot - a); g.lineTo(cx + a * 0.42, foot - a * 0.52); g.lineTo(cx + a * 0.18, foot - a * 0.52); g.lineTo(cx + a * 0.18, foot);
+      g.lineTo(cx - a * 0.18, foot); g.lineTo(cx - a * 0.18, foot - a * 0.52); g.lineTo(cx - a * 0.42, foot - a * 0.52);
+      g.fill();
+    };
+    fill(g, slide === 4 ? green : navy, w, h);
+    if (slide < 4) words(['RENDEMENT', 'PRODUCTION', 'ARGENT GAGNÉ', 'PALETTES LIVRÉES'][slide]!, 0.5, 0.13, 0.12, pale);
+    if (slide === 0) {
+      // The curve climbs, its arrow at the end.
+      const at = (k: number) => [0.1 + 0.72 * k, 0.86 - 0.56 * k * k - 0.03 * Math.sin(k * 14)] as const;
+      g.strokeStyle = '#38526a'; g.lineWidth = Math.max(1, h * 0.008);
+      g.beginPath(); g.moveTo(w * 0.08, h * 0.26); g.lineTo(w * 0.08, h * 0.9); g.lineTo(w * 0.94, h * 0.9); g.stroke();
+      g.strokeStyle = green; g.lineWidth = h * 0.035; g.lineJoin = 'round';
+      g.beginPath();
+      for (let i = 0; i <= 30 * grow; i++) { const [x, y] = at(i / 30); g.lineTo(x * w, y * h); }
+      g.stroke();
+      const [x, y] = at(Math.floor(30 * grow) / 30);
+      up(x + 0.02, y + 0.03, 0.2, green);
+      words(`+ ${Math.round(38 * grow)} %`, 0.32, 0.4, 0.17, gold);
+    } else if (slide === 1) {
+      for (let i = 0; i < 6; i++) {
+        const tall = (0.14 + i * 0.09) * Math.max(0, Math.min(1, t * 3.6 - i * 0.28));
+        g.fillStyle = i === 5 ? gold : green;
+        g.fillRect(w * (0.1 + i * 0.115), h * (0.88 - tall), w * 0.08, h * tall);
+      }
+      up(0.86, 0.84 - 0.05 * Math.abs(Math.sin(frame / 3)), 0.5, green);
+    } else if (slide === 2) {
+      // Coins fall on their piles while the sum runs up.
+      for (let i = 0; i < 4; i++) {
+        const count = Math.floor((i + 2) * 1.6 * grow);
+        for (let k = 0; k <= count; k++) {
+          g.fillStyle = k % 2 ? '#d99a1c' : gold;
+          g.beginPath(); g.ellipse(w * (0.16 + i * 0.12), h * (0.86 - k * 0.046), w * 0.05, h * 0.04, 0, 0, TAU); g.fill();
+        }
+      }
+      words(`${Math.round(1250 * grow) * 1000} €`.replace(/\B(?=(\d{3})+(?!\d))/g, ' '), 0.5, 0.32, 0.17, gold);
+      up(0.84, 0.88, 0.4, green);
+    } else if (slide === 3) {
+      words(String(Math.round(999 * grow)), 0.5, 0.48, 0.38, green);
+      words('ZÉRO ARRÊT · ZÉRO CASSE', 0.5, 0.84, 0.09, pale);
+    } else {
+      const [cx, cy, r] = [w * 0.5, h * 0.36, h * (0.24 + 0.015 * Math.sin(frame))];
+      g.fillStyle = gold; dot(g, cx, cy, r);
+      g.fillStyle = navy; dot(g, cx - r * 0.35, cy - r * 0.2, r * 0.11); dot(g, cx + r * 0.35, cy - r * 0.2, r * 0.11);
+      g.strokeStyle = navy; g.lineWidth = r * 0.12; g.beginPath(); g.arc(cx, cy, r * 0.58, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
+      words(`ON EST BIEN${'N'.repeat(1 + Math.floor(t * 5))} !`, 0.5, 0.82, 0.15, navy);
+    }
+  },
 };
 
 /** One picture of an animation, in its colours or in one ink (its own light, tinted). */

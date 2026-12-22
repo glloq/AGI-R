@@ -7,3 +7,4 @@
 - **Revu le** : 2026-12-10.
 
 - **OPTIM-2d** (2026-12-20, docs/119) : photo et optique en famille `photo` à la demande (attendue seulement par les salles qui ont un mécanisme optique ou photo) : jeu 437,2 → 431,7 ko.
+- **USINE-1** (2026-12-22, docs/161) : ligne de production en famille `parts` à la demande ; 0 octet de code de plus pour un niveau sans ligne, hors schéma (+2,8 ko avec les trajets et les zones de véhicules).

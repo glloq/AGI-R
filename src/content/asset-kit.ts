@@ -158,6 +158,8 @@ export const kitColors: Readonly<Record<string, string>> = {
   'module-dock': '#58d8a0', 'card-reader': '#58d8a0',
   'counter-button': '#e1a555', 'foot-pedal': '#e2b13c', 'pull-handle': '#d84a3a', thumbwheel: '#3a8fd8',
   keyboard: '#3a3f44', 'computer-mouse': '#3a3f44',
+  // Lot USINE-1 (docs/161): the machines of a production line.
+  'part-chute': '#5b8bb0', 'wash-tunnel': '#7cc4d8', 'heat-tunnel': '#c4622d', 'polish-tunnel': '#8a7fb5', 'part-grinder': '#6f7a55', 'cube-press': '#d0492f', 'paint-booth': '#e8eef0', 'check-gantry': '#5b8bb0', 'stacker-arm': '#f08a24', 'pallet-stand': '#e2b13c', 'pallet-place': '#e2b13c', 'pallet-agv': '#2f6fd0', 'fork-arm': '#f2c230', 'pallet-truck': '#e8eef0',
 };
 
 /**
@@ -775,6 +777,20 @@ export const kitAssetRules = {
   'wall-projector': { mechanisms: ['lamp'], decor: true },
   'projection-screen': DECOR,
   'tripod-canvas': DECOR,
+  'part-chute': { mechanisms: ['part-source'], decor: true },
+  'wash-tunnel': { mechanisms: ['part-station'], decor: true },
+  'heat-tunnel': { mechanisms: ['part-station'], decor: true },
+  'polish-tunnel': { mechanisms: ['part-station'], decor: true },
+  'part-grinder': { mechanisms: ['part-station'], decor: true },
+  'cube-press': { mechanisms: ['part-station'], decor: true },
+  'paint-booth': { mechanisms: ['part-station'], decor: true },
+  'check-gantry': { mechanisms: ['part-station'], decor: true },
+  'stacker-arm': { mechanisms: ['part-arm'], decor: true },
+  'pallet-stand': { mechanisms: ['part-stock'], decor: true },
+  'pallet-place': DECOR,
+  'pallet-agv': DECOR,
+  'fork-arm': { mechanisms: ['part-arm'], decor: true },
+  'pallet-truck': DECOR,
 } as const satisfies Record<string, KitAssetRule>;
 
 export type KitAssetId = keyof typeof kitAssetRules;
@@ -989,6 +1005,7 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   'counter-button': 'gloss', 'foot-pedal': 'metal', 'pull-handle': 'gloss', thumbwheel: 'gloss',
   keyboard: 'gloss', 'computer-mouse': 'gloss',
   'desk-projector': 'gloss', 'pocket-projector': 'gloss', 'carousel-projector': 'gloss', 'film-projector': 'paint', 'wall-projector': 'paint', 'projection-screen': 'matte', 'tripod-canvas': 'matte',
+  'part-chute': 'gloss', 'wash-tunnel': 'gloss', 'heat-tunnel': 'gloss', 'polish-tunnel': 'gloss', 'part-grinder': 'gloss', 'cube-press': 'gloss', 'paint-booth': 'gloss', 'check-gantry': 'gloss', 'stacker-arm': 'gloss', 'pallet-stand': 'gloss', 'pallet-place': 'gloss', 'pallet-agv': 'gloss', 'fork-arm': 'gloss', 'pallet-truck': 'gloss',
 };
 
 export function kitFinish(asset: KitAssetId): KitFinish {

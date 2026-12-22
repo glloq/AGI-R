@@ -58,6 +58,9 @@ export function mechanismSummary(mechanism: Mechanism | undefined): string | und
     case 'crank': return `${mechanism.stops} crans`;
     case 'keypad': return `${mechanism.digits} chiffre${mechanism.digits > 1 ? 's' : ''}`;
     case 'weight-plate': return `à partir de ${plainNumber(mechanism.threshold)}`;
+    case 'part-source': return `${mechanism.count} pièces, une toutes les ${plainNumber(mechanism.every)} s`;
+    case 'part-arm': return `${mechanism.columns} × ${mechanism.rows} × ${mechanism.layers} pièces`;
+    case 'part-stock': return `${mechanism.count} palettes`;
     default: return undefined;
   }
 }

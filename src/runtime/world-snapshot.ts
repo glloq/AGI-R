@@ -143,6 +143,12 @@ export const worldSnapshotSchema = z.strictObject({
       stop: z.optional(z.int().check(z.gte(0))), back: z.optional(z.boolean()), near: z.optional(positive), stuck: z.optional(z.int().check(z.gte(0))),
     })),
   })),
+  /** The production lines (docs/161): every piece, pallet and machine, as rows of numbers (part-flow.ts). */
+  parts: z.optional(z.strictObject({
+    parts: z.array(z.array(z.union([finite, z.string().check(z.maxLength(10))])).check(z.length(14))).check(z.maxLength(120)),
+    sources: z.array(finite), stations: z.array(z.tuple([finite, finite])), merges: z.array(z.tuple([finite, finite, finite])),
+    arms: z.array(z.array(finite).check(z.minLength(13), z.maxLength(30))), pallets: z.array(z.array(finite).check(z.length(8))), exits: z.array(finite),
+  })),
   /** The last checkpoint R-01 went through (lot P-3b). */
   checkpoint: z.optional(z.strictObject({ position, heading: z.number() })),
   /** Where a fall into a pit sends R-01 back (lot P-3), then the safe place after it. */

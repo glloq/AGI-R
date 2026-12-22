@@ -1,8 +1,8 @@
-import { DynamicDrawUsage, Matrix4, Quaternion, Vector3, type BufferAttribute, type Object3D } from 'three';
+import { Matrix4, Quaternion, Vector3, type Object3D } from 'three';
 import type { KitAssetId } from '../../content/asset-kit';
 import { Mesher, rgb, type RGB, type Vec3 } from './mesher';
 import { alarm, black, darkSteel, shades, skin, steel, white, type Builder } from './parts';
-import { shadeRelief } from './relief';
+import { bake, PosedParts } from './posed';
 import type { KitRig, KitRigSpec } from './rigs';
 
 /*
@@ -261,18 +261,6 @@ const models = { agv, 'robot-vacuum': vacuum, quadruped, drone } as const;
 /** Into the box of the object: scaled whole, standing on its base (the box is centred). */
 const scaleOf = ({ size: [w, h, d] }: Model, size: Vec3) => Math.min(size[0] / w, size[1] / h, size[2] / d);
 
-const point = new Vector3();
-/** Bakes a part placed by `frame` into `target`. */
-function bake(target: Mesher, part: Mesher, frame: Matrix4) {
-  const offset = target.triangles;
-  for (let i = 0; i < part.positions.length; i += 3) {
-    target.positions.push(...point.fromArray(part.positions, i).applyMatrix4(frame).toArray());
-    target.normals.push(...point.fromArray(part.normals, i).transformDirection(frame).toArray());
-  }
-  target.colors.push(...part.colors);
-  for (const prim of part.prims) target.prims.push({ start: prim.start + offset, end: prim.end + offset, solid: prim.solid });
-}
-
 const still = (model: Model): Builder => ({ body }, { size, color }) => {
   const parts = model.build(color);
   const frames = parts.map(() => new Matrix4());
@@ -286,11 +274,9 @@ const JUMP = 0.5;
 
 class Rig implements KitRig {
   readonly geometry;
+  private readonly body: PosedParts;
   private readonly frames: Matrix4[];
-  private readonly ranges: number[] = [];
   private readonly fit = new Matrix4();
-  private readonly rest: { positions: Float32Array; normals: Float32Array };
-  private hull: Int8Array | undefined;
   private readonly motion: Motion;
   private readonly last = { position: new Vector3(), heading: 0, seconds: 0, seen: false };
   private readonly front = new Vector3();
@@ -302,17 +288,10 @@ class Rig implements KitRig {
     this.motion = { ...REST, air: spec.takesOff ? 0 : 1 };
     this.scale = scaleOf(model, spec.size);
     this.fit.makeScale(this.scale, this.scale, this.scale).setPosition(0, -spec.size[1] / 2, 0);
-    // Shaded once in the rest pose, like the still model; the colours stay with their part.
-    const posed = new Mesher();
     model.pose(REST, this.frames);
-    parts.forEach((part, index) => bake(posed, part, this.frames[index]!.premultiply(this.fit)));
-    shadeRelief(posed, spec.size[1]);
-    this.rest = { positions: new Float32Array(parts.flatMap(part => part.positions)), normals: new Float32Array(parts.flatMap(part => part.normals)) };
-    for (const part of parts) this.ranges.push((this.ranges.at(-1) ?? 0) + part.positions.length);
-    this.geometry = posed.geometry()!;
-    // Legs, blades and lean stay inside this sphere: never measured again.
-    this.geometry.boundingSphere!.radius *= 1.3;
-    for (const name of ['position', 'normal']) (this.geometry.getAttribute(name) as BufferAttribute).setUsage(DynamicDrawUsage);
+    for (const frame of this.frames) frame.premultiply(this.fit);
+    this.body = new PosedParts(parts, this.frames, spec.size[1]);
+    this.geometry = this.body.geometry;
     if (!spec.takesOff) this.draw();
   }
 
@@ -352,41 +331,10 @@ class Rig implements KitRig {
 
   /** Puts every vertex where its part is. */
   private draw() {
-    const positions = this.geometry.getAttribute('position') as BufferAttribute;
-    const normals = this.geometry.getAttribute('normal') as BufferAttribute;
-    // The outline's own direction per vertex (rendering/outline.ts), given after the geometry was made.
-    const outline = this.geometry.getAttribute('agiOutline') as BufferAttribute | undefined;
-    if (outline && !this.hull) this.hull = this.unposed(outline);
+    this.body.settle();
     this.model.pose(this.motion, this.frames);
-    let vertex = 0;
-    this.ranges.forEach((end, index) => {
-      const frame = this.frames[index]!.premultiply(this.fit);
-      for (; vertex * 3 < end; vertex++) {
-        point.fromArray(this.rest.positions, vertex * 3).applyMatrix4(frame).toArray(positions.array, vertex * 3);
-        point.fromArray(this.rest.normals, vertex * 3).transformDirection(frame).toArray(normals.array, vertex * 3);
-        if (!outline) continue;
-        point.fromArray(this.hull!, vertex * 3);
-        if (point.lengthSq() > 0) point.transformDirection(frame).multiplyScalar(127).round();
-        point.toArray(outline.array, vertex * 3);
-      }
-    });
-    positions.needsUpdate = normals.needsUpdate = true;
-    if (outline) outline.needsUpdate = true;
-  }
-
-  /** The outline's directions brought back in the frame of each part (they were measured on the pose drawn last). */
-  private unposed(outline: BufferAttribute) {
-    const out = new Int8Array(outline.array.length);
-    let vertex = 0;
-    this.ranges.forEach((end, index) => {
-      const back = this.frames[index]!.clone().invert();
-      for (; vertex * 3 < end; vertex++) {
-        point.fromArray(outline.array, vertex * 3);
-        if (point.lengthSq() > 0) point.transformDirection(back).multiplyScalar(127).round();
-        point.toArray(out, vertex * 3);
-      }
-    });
-    return out;
+    for (const frame of this.frames) frame.premultiply(this.fit);
+    this.body.draw();
   }
 
   dispose() {
