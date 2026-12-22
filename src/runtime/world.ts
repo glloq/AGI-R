@@ -3225,15 +3225,18 @@ export class World {
   /** Maj held and allowed this tick (lot ROBOT): the motor's boost. Presentation and battery only. */
   driveBoost = false;
   /** That boost turns R-01 on the spot this tick (RIG-16). */
-  private spotBoost = false;
+  spotBoost = false;
+  /** How much faster than usual R-01 turns this tick (its steps: `SPIN_STEPS`). */
+  private spinAgility = 1;
 
   /**
    * The player's drive for one tick: throttle, steering and, held, the boost (Maj, lot ROBOT,
    * greg 2026-12-16): the top speed rises by the mode's `boost`, the tracks pull twice as hard,
    * and above the normal top speed the robot drifts in bends and may lose control. Turning on the
-   * spot, it turns faster by the same `boost`, without a skid (RIG-16).
+   * spot, it turns faster and faster, in steps, without a skid (RIG-16); less so seen through its
+   * own `eyes`.
    */
-  drive(throttle: number, steering: number, seconds: number, boost = false) {
+  drive(throttle: number, steering: number, seconds: number, boost = false, eyes = false) {
     // The heat of the boost (HJ-1): an overheated lamp switches itself off.
     const heat = this.body.heatStep(seconds);
     if (heat === 'overheat' || heat === 'cooled') {
@@ -3267,6 +3270,7 @@ export class World {
     const spot = throttle === 0 && steering !== 0 && !directed && Math.abs(this.traction.trackSpeed) < SPOT_SPEED;
     const boosting = boost && !empty && (throttle > 0 || spot) && !this.lowBatteryFold && this.can('boost');
     this.spotBoost = boosting && spot;
+    this.spinAgility = this.traction.spinUp(this.spotBoost ? steering : 0, seconds, eyes);
     if (boosting !== this.driveBoost) {
       this.driveBoost = boosting;
       this.changes++;
@@ -3460,7 +3464,7 @@ export class World {
     }
     if (this.driveBoost) factor *= profile.boost;
     const { speed, turn } = this.traction.advance(throttle, steering, seconds, factor, this.driveBoost ? BOOST_PULL : 1,
-      (this.body.mode === 'humanoid' && this.arms && !this.gripper.held ? ARMS_AGILITY : 1) * (this.spotBoost ? profile.boost : 1));
+      (this.body.mode === 'humanoid' && this.arms && !this.gripper.held ? ARMS_AGILITY : 1) * this.spinAgility);
     // Above the normal top speed the ground no longer holds as on concrete (lot ROBOT): the robot drifts.
     const fast = Math.abs(speed) > robotDimensions.speed + 1e-6 || (this.traction.sliding && Math.hypot(this.traction.velocityX, this.traction.velocityZ) > robotDimensions.speed + 1e-6);
     this.traction.hold = fast ? profile.drift : 1;

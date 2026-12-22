@@ -10,6 +10,16 @@ function approach(value: number, target: number, step: number) {
 const maxTurnSpeed = 1.8;
 const angularBraking = 10;
 /**
+ * RIG-16 (greg 2026-12-22): turning on the spot with the boost starts gently, then speeds up in
+ * steps, up to 3.6 times the usual turn: seconds of turning, and the turning speed from there.
+ */
+export const SPIN_STEPS: readonly (readonly [seconds: number, agility: number])[] = [[0, 1.3], [1.5, 1.8], [3.5, 2.4], [6, 3], [9, 3.6]];
+/** Seen through R-01's eyes, no faster than this: the whole picture turns with it. */
+const EYES_AGILITY = 1.6;
+/** Above the turn's ordinary top speed (rad/s), letting go of the boost brakes this hard (rad/s²): the control is back at once. */
+const SPIN_TOP = maxTurnSpeed * 1.2;
+const SPIN_BRAKING = 45;
+/**
  * How fast the real velocity catches up with the tracks where the ground is not the reference
  * (m/s², × the surface's adherence): the motor asks 3 m/s² pulling away, 5 braking, and 2.3 m/s²
  * across in a full-speed turn. Metal or wood follow almost at once; polished metal slides when
@@ -52,6 +62,8 @@ export interface DriveState {
   lost?: number;
   /** Seconds left before another loss of control can start; absent: none pending. */
   calm?: number;
+  /** Seconds turned on the spot with the boost, left positive (RIG-16); absent: none. */
+  spun?: number;
 }
 
 /**
@@ -74,6 +86,8 @@ export class TrackedDrive {
   lost = 0;
   /** Seconds left before another loss of control can start (no chain of spins). */
   calm = 0;
+  /** Seconds turned on the spot with the boost, signed (RIG-16). */
+  private spun = 0;
   /** Share of the adherence kept this tick (the mode's `drift` above the normal top speed; 1 otherwise). */
   hold = 1;
 
@@ -81,10 +95,11 @@ export class TrackedDrive {
     const state: DriveState = this.sliding ? { speed: this.speed, angularSpeed: this.angularSpeed, slip: [this.vx, this.vz] } : { speed: this.speed, angularSpeed: this.angularSpeed };
     if (this.lost > 0) state.lost = this.lost;
     if (this.calm > 0) state.calm = this.calm;
+    if (this.spun !== 0) state.spun = this.spun;
     return state;
   }
 
-  restore({ speed, angularSpeed, slip, lost, calm }: DriveState) {
+  restore({ speed, angularSpeed, slip, lost, calm, spun }: DriveState) {
     this.speed = speed;
     this.angularSpeed = angularSpeed;
     this.sliding = slip !== undefined;
@@ -92,6 +107,7 @@ export class TrackedDrive {
     this.vz = slip?.[1] ?? 0;
     this.lost = lost ?? 0;
     this.calm = calm ?? 0;
+    this.spun = spun ?? 0;
   }
 
   /** Caps the forward or backward speed (pushing a block, ADR 0086): it picks up again from there. */
@@ -106,6 +122,7 @@ export class TrackedDrive {
     this.sliding = false;
     this.lost = 0;
     this.calm = 0;
+    this.spun = 0;
   }
 
   /** Speed of the tracks (m/s, signed) and real velocity (world x, z) of the last tick. */
@@ -127,6 +144,21 @@ export class TrackedDrive {
   }
 
   /**
+   * RIG-16: one tick more of turning on the spot with the boost (`steering` 0: none, it starts
+   * over); returns how much faster than usual it turns. `eyes`: seen through R-01's eyes.
+   */
+  spinUp(steering: number, seconds: number, eyes = false) {
+    if (steering === 0) {
+      this.spun = 0;
+      return 1;
+    }
+    const side = -Math.sign(steering);
+    this.spun = (this.spun * side > 0 ? this.spun : 0) + side * seconds;
+    const agility = SPIN_STEPS.reduce((now, [from, step]) => (Math.abs(this.spun) >= from ? step : now), 1);
+    return eyes ? Math.min(EYES_AGILITY, agility) : agility;
+  }
+
+  /**
    * The motor. `factor` scales the top speed (1 on level concrete: the resistance of the surface
    * and the slope under the robot, `slopeFactor`); `agility`, the top turning speed.
    */
@@ -143,7 +175,7 @@ export class TrackedDrive {
     if (factor !== 1) targetSpeed *= factor;
     this.speed = approach(this.speed, targetSpeed, (throttle === 0 ? 5 : 3 * pull) * share * seconds);
     // Hands off, the spin dies out slowly, as it did before (it shows); steering brings it back sooner.
-    const turnRate = share < 1 && steering === 0 ? 3 : (braking ? angularBraking : 6) * share;
+    const turnRate = share < 1 && steering === 0 ? 3 : (braking ? this.lost === 0 && Math.abs(this.angularSpeed) > SPIN_TOP ? SPIN_BRAKING : angularBraking : 6) * share;
     this.angularSpeed = approach(this.angularSpeed, targetTurn, turnRate * seconds);
     return { speed: this.speed, turn: this.angularSpeed * seconds };
   }

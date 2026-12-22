@@ -9,11 +9,11 @@ class Bench {
   readonly dizzy = new Dizziness();
   now = 10;
   /** Turns at `turn` rad/s for `seconds`; the largest sway of the arms and lean of the head seen. */
-  run(seconds: number, turn = 0, forward = 0) {
+  run(seconds: number, turn = 0, forward = 0, boosted = turn !== 0) {
     let arms = 0, head = 0, pose: MoodPose = NEUTRAL_MOOD;
     for (let t = 0; t < seconds; t += TICK) {
       this.now += TICK;
-      this.dizzy.update({ turn, forward }, this.now);
+      this.dizzy.update({ turn, forward }, this.now, boosted);
       pose = this.dizzy.pose(NEUTRAL_MOOD);
       arms = Math.max(arms, pose.stagger?.arms ?? 0);
       head = Math.max(head, Math.abs(pose.headRoll));
@@ -22,46 +22,51 @@ class Bench {
   }
 }
 
-test('un demi-tour ou un virage ordinaire ne donne pas le tournis', () => {
+test('moins de 2 s de rotation boostée, ou tourner longtemps sans boost, ne donne pas le tournis', () => {
   const bench = new Bench();
-  bench.run(1.7, 1.8);
-  expect(bench.run(3).pose).toBe(NEUTRAL_MOOD);
-  bench.run(30, 0.5, 0.6);
+  bench.run(2, 3);
+  expect(bench.run(6).pose).toBe(NEUTRAL_MOOD);
+  bench.run(30, 1.8, 0, false);
   expect(bench.run(1).pose).toBe(NEUTRAL_MOOD);
 });
 
-test('après plusieurs tours, R-01 titube à l’arrêt, puis se remet tout seul ; plus il a tourné, plus c’est fort', () => {
-  const little = new Bench(), much = new Bench();
-  expect(little.run(4.2, 1.8).arms).toBe(0);
-  // Spinning, the arms stay down (greg): only the head leans.
-  const spinning = much.run(7, 3.2);
-  expect(spinning.arms).toBe(0);
-  expect(spinning.head).toBeGreaterThan(0.2);
-  const a = little.run(1.5), b = much.run(1.5);
-  expect(a.arms).toBeGreaterThan(0.1);
-  expect(b.arms).toBeGreaterThan(a.arms * 1.5);
-  expect(little.dizzy.birds).toBe(0);
-  expect(much.dizzy.birds).toBe(1);
-  much.run(STAGGER.least + STAGGER.more);
-  expect(much.dizzy.active).toBe(false);
-  expect(much.dizzy.pose(NEUTRAL_MOOD)).toBe(NEUTRAL_MOOD);
+test('plus R-01 a tourné longtemps, plus il titube fort et longtemps, jusqu’à 15 s ; puis il se remet', () => {
+  const after = (seconds: number) => {
+    const bench = new Bench();
+    const spinning = bench.run(seconds, 4);
+    // Spinning, the arms stay down (greg): only the head leans.
+    expect(spinning.arms).toBe(0);
+    const { arms, head } = bench.run(1.5);
+    let lasts = 1.5;
+    while (bench.dizzy.active && lasts < 20) { bench.run(TICK / 2); lasts += TICK; }
+    expect(bench.dizzy.pose(NEUTRAL_MOOD)).toBe(NEUTRAL_MOOD);
+    return { arms, head, lasts, birds: bench.dizzy.birds };
+  };
+  const [short, middle, most, more] = [after(3), after(8), after(15.5), after(25)];
+  expect(middle.head).toBeGreaterThan(short.head * 1.2);
+  expect(most.head).toBeGreaterThan(middle.head * 1.2);
+  expect(short.lasts).toBeLessThan(4);
+  expect(middle.lasts).toBeGreaterThan(short.lasts + 1);
+  expect(most.lasts).toBeGreaterThan(6);
+  expect(more.lasts).toBeCloseTo(most.lasts, 1);
+  expect(short.birds).toBe(0);
+  expect(most.birds).toBeGreaterThan(1);
 });
 
 test('repartir le remet plus vite ; tourner dans l’autre sens le « dévisse »', () => {
   const bench = new Bench();
-  bench.run(7, 3.2);
-  bench.run(STAGGER.least / 2, 0, 1);
-  bench.run(STAGGER.more / 2, 0, 1);
+  bench.run(15, 4);
+  bench.run((STAGGER.least + STAGGER.more) / 3 + 0.2, 0, 1);
   expect(bench.dizzy.active).toBe(false);
   const back = new Bench();
-  back.run(4, 3.2);
-  back.run(3.9, -3.2);
-  expect(back.run(2).pose).toBe(NEUTRAL_MOOD);
+  back.run(6, 4);
+  back.run(5.8, -4);
+  expect(back.run(4).pose).toBe(NEUTRAL_MOOD);
 });
 
 test('dans ses yeux, l’image penche à peine (2° au plus)', () => {
   const bench = new Bench();
-  bench.run(8, 3.2);
+  bench.run(15, 4);
   let most = 0;
   for (let i = 0; i < 120; i++) {
     bench.run(TICK / 2);

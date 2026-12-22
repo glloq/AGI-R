@@ -1770,8 +1770,12 @@ export class BetaRobot implements RobotRig {
     last.heading = heading;
     last.spin = spin;
     if (!forward && !turn) return;
-    this.phases[0] = this.phases[0]! + forward - turn * 0.15;
-    this.phases[1] = this.phases[1]! + forward + turn * 0.15;
+    // Turning, never more than this share of the gap between two grousers an image: past half, the
+    // belt of a fast spin would seem to run backwards (RIG-16).
+    const most = 0.4 * (4 * this.loop.half + 2 * Math.PI * this.loop.radius) / GROUSERS;
+    const spun = Math.max(-most, Math.min(most, turn * 0.15));
+    this.phases[0] = this.phases[0]! + forward - spun;
+    this.phases[1] = this.phases[1]! + forward + spun;
     this.placeGrousers();
   }
 
