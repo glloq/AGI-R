@@ -5,8 +5,10 @@ import { expect, test, type Page } from '@playwright/test';
 import { face, fixtureRoom, goTo, openTestRoom, robotPosition, untilPlayable } from './helpers';
 
 test('conduits jumeaux joués : R-01 passe du hall au coffre sans que l’image saute', async ({ page }) => {
-  // 160 to 245 s on main's CI runners (2026-12-11): room for the slow ones.
-  test.setTimeout(process.env.CI ? 420_000 : 150_000);
+  // Every frame of the drive is drawn by software in CI: 270 to 410 s at 1280 × 720 (2026-12-22), over
+  // the limit on a slow runner. The picture is compared with itself: a smaller one says as much.
+  await page.setViewportSize({ width: 960, height: 540 });
+  test.setTimeout(process.env.CI ? 540_000 : 150_000);
   await page.clock.install({ time: new Date('2026-12-08T12:00:00Z') });
   await openTestRoom(page, fixtureRoom('salles/conduits-jumeaux'));
   await untilPlayable(page);

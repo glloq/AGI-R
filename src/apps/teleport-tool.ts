@@ -90,7 +90,7 @@ export function mountTeleportTool(stage: HTMLElement, host: TeleportHost) {
     const trap = traps.find(item => item.id === chosen);
     if (!trap) chosen = undefined;
     element.innerHTML = `
-      <p class="route-equipment-help">Un piège invisible dans une porte ou un passage : R-01 qui le traverse ressort ailleurs, sans rien voir. Pour piéger une pièce, posez-en un dans chacune de ses portes.</p>
+      <p class="route-equipment-help" title="R-01 qui le traverse ressort ailleurs, sans rien voir. Pour piéger une pièce, posez-en un dans chacune de ses portes.">Un piège invisible dans une porte : R-01 ressort ailleurs.</p>
       <div class="room-free" role="group" aria-label="Étape">
         <button type="button" data-teleport-step="door" aria-pressed="${step === 'door'}" title="Cliquez une porte ou un passage dans la vue : le piège s’y pose, dans le sens où la caméra regarde">1 · Poser dans une porte</button>
         <button type="button" data-teleport-step="target" aria-pressed="${step === 'target'}"${trap ? '' : ' disabled'} title="Cliquez le sol où R-01 ressort">2 · Choisir l’arrivée</button>

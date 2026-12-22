@@ -2166,7 +2166,16 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       message.textContent = 'Position et dimensions doivent être des nombres.';
       return;
     }
-    replaceEntity(current.id, item => fields.apply({ ...item, label: label.value.trim() || item.label, position, size, color: color.value } as Entity));
+    const change = (item: Entity) => fields.apply({ ...item, label: label.value.trim() || item.label, position, size, color: color.value } as Entity);
+    // The colour of a door of the plan is the plan's (`tint`), both leaves alike: on the leaf alone, the next edit of the plan lost it.
+    const door = current.structure === 'door' && color.value !== current.color && draft?.floorPlan ? planDoorOf(draft.floorPlan, current.id) : undefined;
+    if (door && draft?.floorPlan) {
+      const leaves = [`plan-door-${door.id}`, `plan-leaf-${door.id}`];
+      commit({ ...draft, floorPlan: { ...draft.floorPlan, doors: draft.floorPlan.doors.map(item => (item.id === door.id ? { ...item, tint: color.value } : item)) },
+        entities: draft.entities.map(item => (item.id === current.id ? change(item) : leaves.includes(item.id) ? { ...item, color: color.value } : item)) });
+      return;
+    }
+    replaceEntity(current.id, change);
   };
   /** « Copier » : the selection and what is linked below it, as it is now. */
   function copySelection() {
