@@ -150,7 +150,8 @@ function routes(): RouteData[] {
 }
 
 /**
- * « Usine » (lot USINE-1, greg 2026-12-22, docs/161): an automated factory in one long hall. Eight
+ * « Usine » (lot USINE-1, greg 2026-12-22, docs/161): the hall of Zindustriel, where waste is made into
+ * new cubes, an automated factory in one long hall. Eight
  * arrivals in the ceiling, one for each basic shape, each on its own belt; all come together on one
  * line where the pieces are washed, ground, pressed into cubes, baked, painted white and polished.
  * A first arm stacks them on a pallet; right beside it, a big arm with forks lifts the whole pallet
@@ -209,7 +210,7 @@ export function usineRoom(): Room {
       // The console of the line, on the lane of the robots.
       put('kit:control-console', 'pupitre', 'Pupitre', [-1.4, -3.25]);
       put('switch', 'marche', 'Marche de la ligne', [-0.7, -3.3], { mechanism: { type: 'switch', initial: false } });
-      add(board('panneau-usine', 'Usine', ['Pupitre : met la ligne en marche.', 'Vert : humains. Bleu : robots.', 'Jaune : laissez passer le camion.', 'La sortie s’ouvre à la 1re palette sur le camion.'], [WEST + 0.085, 1.5, 0.3], '+x', 1.7));
+      add(board('panneau-usine', 'Zindustriel · hall de revalorisation', ['Pupitre : met la ligne en marche.', 'Vert : humains. Bleu : robots.', 'Jaune : laissez passer le camion.', 'La sortie s’ouvre à la 1re palette sur le camion.'], [WEST + 0.085, 1.5, 0.3], '+x', 1.7));
       // What each place is, readable from across the hall; what each lane is for, on the ground.
       const sign = (id: string, text: string, x: number, width: number, facing: '+z' | '-z' = '+z', background = '#1c2a33') => add({ id: `panneau-${id}`, label: `Panneau · ${text}`, position: [x, 2.75, facing === '+z' ? -6.915 : WALL - 0.085], size: [width, 0.42, 0.01], color: '#f4f5f3', solid: false,
         mechanism: { type: 'decal', facing, content: 'text', text, textStyle: { font: 'condensed', bold: true, align: 'center', background }, frame: 'none', clue: false, reveal: 'always' } } as Entity);
@@ -284,6 +285,14 @@ export function usineRoom(): Room {
       poster('cadence-jaune', 'Idées validées', 1.05);
       poster('vite', 'Plus vite, plus loin', 2.1, 0.88);
       poster('qualite', 'Ça passe', 13.95);
+      // The name of the place across the west wall, and its green message (greg 2026-12-22).
+      const west = (id: string, label: string, [y, z]: readonly [number, number], [width, height]: readonly [number, number], mechanism: object) => add({ id, label, position: [WEST + 0.085, y, z], size: [0.01, height, width], color: '#f4f5f3', solid: false,
+        mechanism: { type: 'decal', facing: '+x', frame: 'none', clue: false, reveal: 'always', ...mechanism } } as Entity);
+      const words = (text: string, background: string) => ({ content: 'text', text, textStyle: { font: 'condensed', bold: true, align: 'center', background } });
+      west('enseigne-zindustriel', 'Enseigne · Zindustriel', [4.4, -1.4], [5, 0.75], words('ZINDUSTRIEL', '#1f7a45'));
+      west('enseigne-metier', 'Enseigne · Revalorisation des déchets', [3.8, -1.4], [5, 0.4], words('REVALORISATION DES DÉCHETS', '#1c2a33'));
+      west('affiche-eco', 'Affiche · Éco-responsable', [2.75, 2.5], [1.5, 1.48], { content: 'texture', texture: 'img-poster-agir-eco' });
+      west('slogan-eco', 'Affiche · Nos engagements', [1.75, 2.5], [1.5, 0.4], words('100 % REVALORISÉ\n0 % JETÉ', '#1f7a45'));
 
       // Around the arms.
       place('robot-controller', 'armoire-bras', 'Armoire de commande du bras', 13.4, -6.6, 0);
@@ -302,7 +311,7 @@ export function usineRoom(): Room {
       ...machines.map(to => ({ from: 'marche', to })),
     ],
     reactions: [
-      { id: 'intro', label: 'Arrivée', when: [{ on: 'level-starts' }], do: [say('La ligne est à l’arrêt. Le pupitre, en face, la met en marche.', 5)] },
+      { id: 'intro', label: 'Arrivée', when: [{ on: 'level-starts' }], do: [say('Hall de revalorisation des déchets. La ligne est à l’arrêt. Le pupitre, en face, la met en marche.', 5)] },
       { id: 'livre', label: 'Première palette chargée', once: true, when: [{ on: 'turns-on', entity: 'livraison' }], do: [cue('success'), say('Première palette sur le camion : la sortie est ouverte.')] },
     ],
     objectives: { order: 'sequence', steps: [

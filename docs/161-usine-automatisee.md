@@ -10,6 +10,7 @@ Une seule halle de 34 × 11 m, haute de 5,5 m, lue dans la longueur (`src/conten
 - **À l'est** : un bras empile huit cubes sur une palette posée au sol ; juste à côté, un gros bras à fourches porte la palette sur le camion. Le camion part plein (six palettes) par la porte nord, passe par un tunnel fermé à R-01 et revient avec des palettes vides.
 - **Au sol** : bleu pour les robots, vert pour les humains, jaune pour le camion, bandes de danger, usure.
 - **Mur sud, l'atelier de production** : outils, armoires, réparation, point debout avec TV et tableau, entre six portes fermées. Les pièces derrière ces portes sont un chantier à part.
+- **L'histoire** : le hall de revalorisation des déchets de Zindustriel ; son enseigne et son affiche écolo sont au mur ouest.
 - **Mur ouest** : une petite et une grande ouverture pour les robots, sans rien derrière.
 - **Sécurité** : sorties de secours, extincteurs, plan d'évacuation, sprinklers.
 
