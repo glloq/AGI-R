@@ -31,7 +31,7 @@ import { attach, carryChildren, descendants, detach, inferParents } from '../con
 import { describeError } from '../content/validation-messages';
 import { arrowAt, GIZMO_SCALE, hitHorizontal, pickHit, rayAxis, rayBox, RING_RADIUS, ringAt, scaleBoxes, scaleFactor, snap, type Axis } from '../runtime/editor-pick';
 import { defaultOrbit } from '../runtime/orbit-camera';
-import { slideOn, slidesOnSurfaces, surfaceHit } from '../runtime/placement';
+import { placeBeside, slideOn, slidesOnSurfaces, surfaceHit } from '../runtime/placement';
 import type { Face } from '../content/surface-materials';
 import { cameraPreset, mountEditorCameraBar } from './editor-camera-bar';
 import { mountEntityFields, type Choice } from './entity-fields';
@@ -1019,7 +1019,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
         host.openTool!('doors');
         message.textContent = `Cliquez sur un mur : la porte posée sera ouverte par « ${current.label} ».`;
       })] : []),
-      make('+ Voyant', `Un voyant posé au centre de la vue, allumé par « ${current.label} »`, 'lamp', place('lamp')),
+      make('+ Voyant', `Un voyant posé à côté, allumé par « ${current.label} »`, 'lamp', () => {
+        const lamp = draft && placeBeside(draft, createPiece(draft, 'lamp'), current, Number(gridStep.value) || 0.01);
+        if (!draft || !lamp) return place('lamp')();
+        const [named] = withFreshLabels(draft, [lamp]);
+        commit({ ...draft, entities: [...draft.entities, named!] }, named!.id);
+      }),
       make('+ Sortie', `Une sortie verrouillée, déverrouillée par « ${current.label} » : elle finit le niveau`, 'exit', place('exit')));
     return row;
   }

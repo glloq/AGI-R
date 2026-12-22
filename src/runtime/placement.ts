@@ -97,6 +97,35 @@ export function placeOn(room: Pick<Room, 'entities'>, entity: Entity, hit: Surfa
     : { entity: placed, valid: true };
 }
 
+/**
+ * A small element set beside another one (LIENS-8, docs/140): on the same wall, else on the ground
+ * around it, at the first free place. Undefined when nothing fits: the caller places it as usual.
+ */
+export function placeBeside(room: Pick<Room, 'entities'>, entity: Entity, anchor: Entity, grid: number): Entity | undefined {
+  const gap = Math.max(...anchor.size, ...entity.size) / 2 + Math.max(...entity.size) / 2 + 0.05;
+  const from = anchor.position;
+  const ends: Vec3[] = [[0, 0, 1], [0, 0, -1], [1, 0, 0], [-1, 0, 0]];
+  const wall = ends.flatMap(direction => surfaceHit(room, [...from], direction, anchor.id) ?? [])
+    .filter(hit => Math.abs(hit.normal[1]) < 0.5).map(hit => ({ hit, away: Math.hypot(hit.point[0] - from[0], hit.point[2] - from[2]) }))
+    .filter(item => item.away < Math.min(anchor.size[0], anchor.size[2]) / 2 + 0.1).sort((a, b) => a.away - b.away)[0]?.hit;
+  const tries: { origin: Vec3; direction: Vec3 }[] = [];
+  if (wall) {
+    const [nx, , nz] = wall.normal;
+    for (const [along, up] of [[gap, 0], [-gap, 0], [0, gap], [gap * 2, 0], [-gap * 2, 0]] as const)
+      tries.push({ origin: [from[0] + nz * along + nx * 0.4, from[1] + up, from[2] + nx * along + nz * 0.4], direction: [-nx, 0, -nz] });
+  } else {
+    for (const [dx, , dz] of ends) tries.push({ origin: [from[0] + dx * gap, from[1] + anchor.size[1] / 2 + 0.5, from[2] + dz * gap], direction: [0, -1, 0] });
+  }
+  for (const { origin, direction } of tries) {
+    const hit = surfaceHit(room, origin, direction, anchor.id);
+    // Still the same wall: not the next room through a door, nor a shelf in front.
+    if (!hit || (wall && hit.entity.id !== wall.entity.id)) continue;
+    const placed = placeOn(room, entity, hit, 'any', grid);
+    if (placed.valid) return { ...placed.entity, parent: hit.entity.id };
+  }
+  return undefined;
+}
+
 const FACING_TURNS: Record<string, number> = { '+z': 0, '+x': 1, '-z': 2, '-x': 3 };
 
 /**

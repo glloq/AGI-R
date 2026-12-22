@@ -5,6 +5,7 @@ import { ANIMATION_LIMITS, type AnimationClip } from '../../content/animation/sc
 import { createPiece } from '../../content/pieces';
 import { ports, signalKind, type Entity, type Room } from '../../content/room';
 import { clipSentences } from '../../content/wiring-reading';
+import { clipCues, withClipCue } from '../../content/animation/clip-cue';
 import { clipStarters } from '../../content/animation/clip-starters';
 import { button, el, hint } from '../dom';
 import { checkField, keepFocus, selectField, selectInput, spoken } from './fields';
@@ -337,7 +338,7 @@ export function mountLogic(root: HTMLElement, bench: Workbench): Panel {
     if (list.childElementCount) box.append(list);
     else box.append(hint(users.length
       ? 'Aucune règle pour l’instant : ses blocs ne sont reliés à rien. Reliez-les ci-dessous, ou écrivez la règle dans « Orchestrer ».'
-      : `Aucune règle pour l’instant. Dans « Orchestrer », la phrase « Quand … alors lancer « ${clip.label} » » pose le contrôleur et son fil en une fois.`));
+      : `Aucune règle pour l’instant. Choisissez ci-dessous l’objet qui lance « ${clip.label} », ou écrivez la règle dans « Orchestrer ».`));
     const first = users.find(entity => entity.mechanism?.type === 'animation') ?? users[0];
     const open = button('Voir dans « Orchestrer »', () => bench.automate(first?.id),
       first ? `Ouvre l’atelier « Orchestrer » sur « ${first.label} » : le graphe entier, les règles en phrases, l’essai avec « Pourquoi ? ».` : 'Ouvre l’atelier « Orchestrer » : les règles s’y écrivent en phrases.');
@@ -367,6 +368,16 @@ export function mountLogic(root: HTMLElement, bench: Workbench): Panel {
           ? 'Aucun contrôleur : rien ne l’arrête. Un contrôleur relie des boutons, capteurs ou blocs logiques aux commandes de l’animation.'
           : 'Aucun contrôleur : rien ne la démarre. Ajoutez-en un et reliez « Démarrer » à un bouton ou à un capteur.'));
         for (const entity of controllers) left.append(controller(room, clip, entity));
+        // LIENS-8: launched by an object in one choice, without leaving for « Orchestrer ».
+        const cues = clipCues(room);
+        if (cues.length) {
+          const cue = selectInput('logic.cue', '', [['', 'Choisir un objet…'], ...cues.map(item => [item.entity.id, item.label] as const)], id => {
+            const made = id ? withClipCue(room, clip.id, id) : undefined;
+            if (made) bench.changeRoom(made.room, `Réaction « ${made.reaction.label} » créée : l’animation attend cet instant au lieu de démarrer avec le niveau. Ctrl+Z annule les deux.`);
+          });
+          cue.dataset.animCue = '';
+          left.append(el('label', { className: 'anim-cue' }, 'La lancer quand… ', cue));
+        }
         const addController = button('Ajouter un contrôleur', () => add(clip, 'animation'));
         addController.dataset.animAddController = '';
         left.append(addController);
