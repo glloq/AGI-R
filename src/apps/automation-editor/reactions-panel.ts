@@ -468,13 +468,16 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if (reactions().length >= REACTION_LIMITS.reactions) return host.report(`Une salle compte au plus ${REACTION_LIMITS.reactions} réactions.`);
     const picked = objects().find(item => item.id === host.selected());
     const { starts, commands } = picked ? reactionShortcuts(room, picked) : {};
-    const how = mode ?? (starts ? 'when' : commands ? 'do' : undefined);
+    // A door or an exit is what a puzzle commands, though the player also works it by hand.
+    const goal = commands && ['door', 'exit'].includes(picked?.mechanism?.type ?? '');
+    const how = mode ?? (goal ? 'do' : starts ? 'when' : commands ? 'do' : undefined);
     const when: Trigger = chosen?.when ?? ((how === 'when' && starts?.make()) || defaultTrigger(picked?.id));
     const target = objects().find(item => item.id !== picked?.id && objectActions(room!, item).length);
     const first: Step = chosen?.step ?? ((how === 'do' && commands?.make()) || (target && objectActions(room, target)[0]?.make()) || { do: 'wait', seconds: 1 });
     const name = picked ? (how === 'do' ? `Commander ${picked.label}` : `Quand ${picked.label}`) : 'Nouvelle réaction';
     const id = freshId(name, roomIds(room));
     const reaction: Reaction = { id, label: name.slice(0, 80), when: [when], do: [first], rerun: 'ignore' };
+    if (!chosen?.step && isPlaceholder(first)) placeholders.add(id);
     insertReaction(reaction);
   }
   function insertReaction(reaction: Reaction) {
@@ -566,17 +569,28 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
 
   // ---- Defaults ----------------------------------------------------------------------------------
 
+  /** Reactions just created whose only action is the one second wait that no object could replace. */
+  const placeholders = new Set<string>();
+  const isPlaceholder = (step: Step) => step.do === 'wait' && step.seconds === 1 && Object.keys(step).length === 2;
+
   /** A first trigger: an object the player operates (not `except`), else the start of the level. */
   function defaultTrigger(except?: string): Trigger {
     const candidates = objects().filter(item => item.id !== except && objectTriggers(item).length);
     const object = candidates.find(item => isInteractive(item)) ?? candidates.find(item => detects(item)) ?? candidates[0];
     return object ? objectTriggers(object)[0]!.make() : { on: 'level-starts' };
   }
+  /** A first condition: the selection, a sensor, a memory, then any object; never what the reaction already names, unless nothing else can be read. */
   function defaultTerm(): Term | undefined {
-    const picked = objects().find(item => item.id === host.selected() && objectTerms(item).length) ?? objects().find(item => objectTerms(item).length);
-    if (picked) return objectTerms(picked)[0]!.make();
-    const memory = memories()[0];
-    return memory ? memoryTerm(memory) : undefined;
+    const named = new Set<string>([...draft?.when ?? [], ...draft?.if?.terms ?? [], ...draft?.do ?? []].flatMap(item => [
+      ...('entity' in item ? [`e:${item.entity}`] : []), ...('memory' in item ? [`m:${item.memory}`] : [])]));
+    const readable = objects().filter(item => objectTerms(item).length);
+    const free = readable.filter(item => !named.has(`e:${item.id}`));
+    const picked = free.find(item => item.id === host.selected()) ?? free.find(item => detects(item));
+    const memory = memories().find(item => !named.has(`m:${item.id}`));
+    if (!picked && memory) return memoryTerm(memory);
+    const object = picked ?? free[0] ?? readable[0];
+    if (object) return objectTerms(object)[0]!.make();
+    return memories()[0] ? memoryTerm(memories()[0]!) : undefined;
   }
   const memoryTerm = (memory: Memory): Term =>
     memory.kind === 'flag' ? { memory: memory.id, is: true } : memory.kind === 'steps' ? { memory: memory.id, step: memory.values[0]! } : { memory: memory.id, compare: 'equal', value: memory.max };
@@ -885,7 +899,10 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       const step = placeAt !== undefined && !path.length && draft ? { ...picked, ...timingAt(draft.do, placeAt, room?.motions ?? []) } as Step : picked;
       placeAt = undefined;
       focusAfter = `${key}.${at}.subject`;
-      changeSteps(path, list => [...list.slice(0, at), step, ...list.slice(at)], `Action « ${name} » ajoutée (Ctrl+Z pour revenir).`);
+      // LIENS-6: the « Attendre 1 s » a new reaction starts with only holds the place of its first action.
+      const held = !path.length && draft !== undefined && placeholders.delete(draft.id) && count === 1 && isPlaceholder(draft.do[0]!);
+      if (held) focusAfter = `${key}.0.subject`;
+      changeSteps(path, list => (held ? [step] : [...list.slice(0, at), step, ...list.slice(at)]), `Action « ${name} » ajoutée (Ctrl+Z pour revenir).`);
     };
     const head = el('div', { class: 'rx-picker-head' }, el('span', { text: at < count ? `Insérer en position ${at + 1}` : 'Ajouter à la fin' }),
       iconButton('close', 'Fermer', { class: 'rx-icon-button', 'data-rx-picker-close': '' }, () => { picker = undefined; renderCard(); }));

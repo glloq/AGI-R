@@ -868,7 +868,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
    */
   const showView = (wanted: View) => { if (currentView() !== wanted || (editor.editing && prefs.collapsed)) dock.querySelector<HTMLButtonElement>(`[data-auto-view="${wanted}"]`)!.click(); };
   const index = presentationIndex();
-  const createReaction = (mode: 'when' | 'do', chosen?: Parameters<typeof reactionsPanel.create>[1]) => {
+  const createReaction = (mode?: 'when' | 'do', chosen?: Parameters<typeof reactionsPanel.create>[1]) => {
     // In the graph (AUTO-4c): the new reaction's card opens at the right, the graph kept.
     if (currentView() === 'mixed' && rightBelow.isConnected) { reactionsPanel.create(mode, chosen); dockReaction(undefined); return; }
     showView('reactions');
@@ -1297,7 +1297,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
         // AUTO-4e.3 (docs/97): created from the graph, its card at the right.
         if (!editor.editing) return;
         reactionsPanel.fill(editor.document!);
-        if (what === 'reaction') createReaction('when');
+        if (what === 'reaction') createReaction();
         else if (what === 'memory') { const id = reactionsPanel.newMemory(); if (id) dockReaction(id, 'memory'); }
         else if (what === 'link') { if (reactionsPanel.newLink()) dockReaction(undefined, 'link'); }
         else if (what.startsWith('model:')) { const id = reactionsPanel.useModel(Number(what.slice(6))); if (id) dockReaction(id); }

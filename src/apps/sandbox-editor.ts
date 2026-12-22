@@ -7,6 +7,7 @@ import { withCapsuleBattery } from '../content/capsule';
 import { levelPalette, type LevelPalette } from '../content/mesh-palette';
 import { paletteSwatches } from './palette-swatches';
 import { pictureKey } from './picture-key';
+import { withFreshLabels } from '../content/fresh-label';
 import { entityUses, withoutEntities } from '../content/entity-uses';
 import type { LogicOpen } from '../content/level-logic';
 import { askRemoval } from './removal-dialog';
@@ -2104,7 +2105,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const { copies, ids } = copyEntities(clipboard.entities, new Set(draft.entities.map(item => item.id)), 0.25 * clipboard.pastes);
     if (!copies.length) return;
     const heads = clipboard.heads.flatMap(id => ids.get(id) ?? []);
-    if (commit({ ...draft, entities: [...draft.entities, ...copies] }, heads[0] ?? copies[0]!.id)) {
+    if (commit({ ...draft, entities: [...draft.entities, ...withFreshLabels(draft, copies)] }, heads[0] ?? copies[0]!.id)) {
       for (const id of heads.slice(1)) extra.add(id);
       showSelection();
       message.textContent = `${copies.length} élément(s) collé(s).`;

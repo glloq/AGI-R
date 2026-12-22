@@ -46,3 +46,25 @@ test('supprimer un objet qui sert ailleurs : où il sert, « Ouvrir », puis sup
   await page.locator('[data-edit-undo]').first().click();
   await expect(item).toHaveCount(1);
 });
+
+test('Orchestrer vide : une énigme toute prête en un clic, ce qui manque est dit ; deux boutons, deux noms', async ({ page }) => {
+  await page.goto('./studio/?page=studio&scene=vide&edit=1');
+  await expect(page.locator('[data-edit-mode]')).toHaveAttribute('aria-pressed', 'true', { timeout: 60_000 });
+  await page.locator('[data-left-tab="tools"]').click();
+  await page.locator('[data-tool-family]', { hasText: 'Interact' }).click();
+  const tile = page.locator('[data-tool-tile="actuator"]');
+  if (await tile.getAttribute('aria-pressed') !== 'true') await tile.click();
+  const label = page.locator('[data-edit-label]');
+  await page.locator('[data-equipment-model="kit:wall-button"]').click();
+  await expect(label).toHaveValue('Bouton poussoir mural');
+  await page.locator('[data-equipment-model="kit:wall-button"]').click();
+  await expect(label).toHaveValue('Bouton poussoir mural 2');
+
+  await page.locator(hooks.atelier.orchestrer).click();
+  const first = page.locator('[data-mixed-first]');
+  await expect(first.locator('[data-mixed-first-model="count-presses"]')).toBeDisabled();
+  await expect(first.locator('[data-mixed-first-model="count-presses"]')).toContainText('Porte');
+  await first.locator('[data-mixed-first-model="intro"]').click();
+  await expect(first).toHaveCount(0);
+  await expect(page.locator('[data-rx-sentence]')).toContainText('Quand le niveau commence');
+});
