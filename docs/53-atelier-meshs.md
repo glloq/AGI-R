@@ -143,7 +143,7 @@ Toujours : **Asset** (nom, famille, taille, triangles, conseil de budget). Puis 
 
 ### 5.4 Vue (centre) — les outils des salles
 
-Canvas de la salle prêté, scène propre (grille, lumières), surimpressions : boîtes de sélection, arêtes, faces choisies (orange), faces protégées (cyan), sommets. Souris : gauche dans le vide = tourner ; Maj + gauche = rectangle ; droit/milieu = déplacer la vue ; molette = zoom ; clic = choisir ; glisser un élément choisi = le déplacer au sol (Alt : verticalement ; pas de 1 cm, Ctrl : libre) ; en Modélisation, glisser une face choisie = la pousser/tirer le long de sa normale (pas de 5 mm).
+Canvas de la salle prêté, scène propre (grille, lumières), surimpressions : boîtes de sélection, arêtes, faces choisies (orange), faces protégées (cyan), sommets. Souris : gauche dans le vide = tourner ; Maj + gauche = rectangle ; droit/milieu = déplacer la vue ; molette = zoom ; clic = choisir ; glisser un élément choisi = le déplacer au sol (Alt : verticalement ; pas de 1 cm, Ctrl : libre) ; en Modélisation, glisser une face choisie = la pousser/tirer le long de sa normale (pas de 5 mm). **En Modélisation, le bouton gauche ne bouge jamais la vue** (greg, 2026-12-22 ; clic molette = tourner, clic droit = glisser la vue, outil « Vue » à part) : glisser un point le déplace dans le plan de l'écran (pas de 1 cm, Ctrl : libre), une face la pousse, une arête la fait glisser ; Alt, l'outil « Déplacer » ou une direction illisible à l'écran (face vue de front) : elles suivent aussi le pointeur. Ce qui n'est pas encore choisi l'est par le même geste. Glisser dans le vide = rectangle de sélection.
 
 Les outils de vue sont **ceux de l'éditeur de salle, partagés et non recopiés** (ADR 0108) :
 
@@ -255,7 +255,7 @@ Les points posés sur une arête sont partagés par ses deux faces. Où il reste
 - **Dans la vue** (2026-12-06) : en mode Arête avec l'outil Sélection, **glisser une arête choisie** fait glisser toutes les arêtes choisies, comme pousser une face choisie la pousse.
   - Au début du geste, l'atelier calcule où va le milieu des points déplacés pour un glissement de +50 %, et le projette à l'écran. Le mouvement du pointeur le long de cette direction donne la part, quelle que soit la vue.
   - Pas de 1 % (Ctrl : libre), de −95 à 95 % ; une étape d'historique pour tout le geste.
-  - Un mouvement trop petit à l'écran (moins de 4 pixels pour +50 %, arêtes vues de bout), des arêtes qui se croisent ou rien qui ne bouge : le glisser tourne la vue, comme avant.
+  - Un mouvement trop petit à l'écran (moins de 4 pixels pour +50 %, arêtes vues de bout), des arêtes qui se croisent ou rien qui ne bouge : l'arête suit le pointeur (depuis 2026-12-22 ; avant, la vue tournait).
   - Un clic sans glisser choisit l'arête.
 
 - **Dans l'atelier** : mode Arête, champs de largeur et de segments, « Biseau », ou Ctrl + B. Une étape d'historique (« Biseau arrondi » s'il y a plusieurs segments) ; les arêtes des nouvelles faces deviennent la sélection.
