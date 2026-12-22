@@ -59,6 +59,31 @@ export const snakeGame: ArcadeGame<SnakeState> = {
     }
   },
   draw(g, state, palette) {
+    if (palette.generation === 'g1') {
+      g.fillStyle = palette.background; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#51427c';
+      g.strokeStyle = '#51427c'; g.lineWidth = 3; g.strokeRect(1.5, 1.5, W - 3, H - 3);
+      for (let y = SIZE; y < H; y += SIZE) for (let x = SIZE; x < W; x += SIZE) g.fillRect(x - 1, y - 1, 2, 2);
+      const fx = state.food[0] * SIZE, fy = state.food[1] * SIZE;
+      g.fillStyle = '#68f79a';
+      for (let j = -2; j <= 2; j++) {
+        const w = 8 - Math.abs(j) * 3;
+        g.fillRect(fx + 10 - w, fy + 8 + j * 3, w * 2, 3);
+      }
+      g.fillStyle = palette.background; g.fillRect(fx + 8, fy + 8, 4, 4);
+      state.body.forEach(([col, row], i) => {
+        const x = col * SIZE, y = row * SIZE;
+        g.fillStyle = i ? palette.accent : '#67eaff';
+        g.fillRect(x + 1, y + 1, 18, 18);
+        g.fillStyle = palette.background;
+        if (i) g.fillRect(x + 6, y + 6, 8, 8);
+        else {
+          const [dx, dy] = state.dir;
+          for (const side of [-4, 4]) g.fillRect(x + 8 + dx * 4 + dy * side, y + 8 + dy * 4 + dx * side, 4, 4);
+        }
+      });
+      return;
+    }
     clear(g, W, H, palette);
     g.strokeStyle = palette.dim;
     g.lineWidth = 2;

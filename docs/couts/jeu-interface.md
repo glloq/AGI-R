@@ -18,3 +18,32 @@
 - **OPTIM-2a** (2026-12-20, docs/119, ADR 0191) : lecteur de sons (11,9 ko gz) en import dynamique, demandé au départ du jeu en parallèle du niveau, remplaçant muet avant son arrivée : jeu 473,0 → 463,6 ko.
 - **OPTIM-2b, 2c** (2026-12-20) : borne d'arcade en lot de décor 31 (−1,7 ko) ; jeu construit à part du Lab (−25,5 ko) : **436,4 ko**.
 - **MUSIQUE-1** (2026-12-22, docs/136, ADR 0208) : musiques à quatre pistes des haut-parleurs, +0,9 ko gz au démarrage (438,6 → 439,5 ko) ; moteur et instruments (4,3 ko gz) à la demande. Une note = une source et un gain, 16 voix (8 en Éco), instruments fabriqués une fois : 1 à 1,6 Mio dans la mémoire audio du profil, 0,7 au plus sur « PC ancien ».
+
+- **ARC-00** (2026-12-21, base 4a3dcb81). `budget:game` passe de 435,2 à 435,3 ko gzip hors boot (+0,1 ko, 29 → 30 fichiers). Boot stable à 25,5 ko. À la demande dans le jeu, fenêtre 3,07 → 3,39 ko, arcade 4,67 → 4,71 ko, grilles 1,99 → 2,09 ko. Les grilles restent en mémoire dans une WeakMap par monde, jusqu’à 64 couples écran/jeu par monde. La fiche du Lab observe son retrait du DOM pendant « Jouer ici » et « Essayer », chargement compris. Aucun ajout au rendu 3D.
+- **ARC-01** (2026-12-21, base ARC-00 synchronisée 47948cc0). Jeu hors boot 436,0 → 436,7 ko gzip (+0,7). Boot local stable à 25,5 ko. Classifier à la demande (2,38 ko). Cache des fonds limité à 4 Mio de pixels RGBA. [Mesures et limites](../status/2026-12-21-arc-01.md).
+- **ARC-02 Classifier** (2026-12-21, base 78971ae3). Hors boot 436,7 ko gzip avant et après. Moteur arcade à la demande 4,88 → 5,05 ko, Classifier 2,38 → 2,39 ko. En dix secondes de réflexion à 60 Hz simulés, 300 → 0 rendus du jeu. [Protocole](../status/2026-12-21-arc-02-classifier.md).
+- **ARC-06 Diagnostic** (2026-12-21, base 5da758f0). Jeu initial hors boot 436,7 → 436,8 ko gzip. Fenêtre à la demande 3,52 → 3,58 ko. Black Box 1,97 ko et Fault Finder 1,71 ko chargés séparément. [Rapport](../status/2026-12-21-arc-06-diagnostic.md).
+- **ARC-06 Production** (2026-12-21, base dcbcbd9e). Jeu initial hors boot 436,8 → 437,0 ko gzip. Fenêtre à la demande 3,58 → 3,68 ko. Microcode 2,41 ko, Synchronizer 1,65 ko et Factory Flow 1,89 ko, séparément. [Rapport](../status/2026-12-21-arc-06-production.md).
+- **ARC-02 G0** (2026-12-21, base 79009947). Initial local 437,0 → 436,9 ko gzip hors boot. À la demande, moteur arcade +0,13 ko, Molettes +0,32 ko, grilles +0,12 ko et Labyrinthe +0,21 ko. [Mesures et captures](../status/2026-12-21-arc-02-g0.md).
+- **ARC-02 G1 Mémoire** (2026-12-22, base 5e5e02de). Initial local inchangé à 436,9 ko gzip hors boot. Modules différés en ko gzip, moteur 5,77 → 5,82, Paires 1,28 → 1,81, Séquence 1,31 → 1,66 et Cibles 0,76 → 1,55. [Recette et captures](../status/2026-12-22-arc-02-g1-memoire.md).
+- **ARC-02 G1 Action** (2026-12-22, base b57a91f8). Initial local 436,9 → 437,0 ko gzip hors boot. Modules différés en ko gzip, Serpent 0,99 → 1,26, Briques 1,06 → 1,38, Esquive 0,87 → 1,15 et Tir 0,87 → 1,46. [Rapport](../status/2026-12-22-arc-02-g1-action.md).
+
+### ARC-02 · G2 industrie
+
+Par rapport à db7dd8a4, le JS initial reste à 437,0 ko gzip hors boot (+25,5). Mesures Vite game, budget:game et budget:parts. À la demande en ko gzip, Caisses passe de 1,40 à 1,77, Détecteur de 1,68 à 2,03, Traversée de 1,06 à 1,41, Tunnel de 0,99 à 1,28 et Rythme de 0,94 à 1,20. Les cinq partagent industrial (0,28) et le runner arcade passe de 5,82 à 5,84. Aucun nouveau moteur en veille.
+
+### Lab · châssis G0 et G2
+
+Build Vite game local à 437,6 ko gzip hors démarrage (+0,6 par rapport à ARC-02 G2), 25,5 ko pour le démarrage. Le module arcade-shell (0,68 ko gzip) réutilise GLTFLoader à la demande. Sources neutres G0 et G2 de 27 232 et 25 960 octets (3 807 et 3 313 octets via gzip -c). Mise en cache des octets du modèle demandé uniquement. Deux objets sans texture par GLB, aucun rafraîchissement ajouté au repos.
+
+### Faisceaux et Inspection CMS
+
+Vite game local hors démarrage à 437,7 ko gzip, soit +0,1 par rapport au lot des coques. Modules chargés à la demande en ko gzip, Faisceaux 0,74, Inspection CMS 0,94 et partie commune 0,78. Les deux jeux utilisent le mode sur entrée, sans boucle pendant la réflexion.
+
+### 2026-12-22 · Banc de relais
+
+Par rapport à #419, le JS initial du jeu reste à 437,7 ko gzip hors démarrage, à la précision du budget. Le module relay-bench de 1,66 ko gzip est chargé à la demande. Quatre scénarios et six sorties au maximum, sans recherche de solution dans le jeu. Horloge simulée à 60 Hz et Canvas factice dans classifier-runner.test.ts, dix secondes en jeu sans entrée donnent zéro dessin, zéro mise à jour de statut et zéro RAF en attente. Le témoin Raquettes donne 300 dessins et 300 mises à jour.
+
+### Intégration Arcade sur c65352c2
+
+JS initial du jeu hors boot de 445,7 à 447,4 ko gzip. Boot stable à 25,6. [Périmètre et justification](../../tools/budget-notes/arc-validation.md).
