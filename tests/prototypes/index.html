@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zindustries · Banc d’essai</title>
+<style>
+body{background:#091418;color:#e9fffc;font:16px/1.45 system-ui;margin:5vh auto;max-width:480px;padding:0 8px}
+header{font: bold 13px monospace;letter-spacing:2px;color:#9cc9c2}
+h1{font-size:25px;margin:10px 0}button,select{background:#20373c;border:1px solid #597b81;color:white;font:inherit;min-height:44px;padding:6px;border-radius:4px}
+nav{display:flex;gap:5px;flex-wrap:wrap}canvas{width:100%;touch-action:manipulation;display:block;margin:10px 0} :focus-visible{outline:2px solid #ffd783}output{font:bold 16px monospace;color:#ffda87}
+</style>
+<header>ZINDUSTRIES / PROTOTYPES</header>
+<h1>Banc d’essai</h1>
+<nav><select aria-label="Module"><option>G0 · Faisceaux</option><option>G2 · Inspection CMS</option></select>
+<select aria-label="Niveau"><option>Niv. 1</option><option>Niv. 2</option><option selected>Niv. 3</option><option>Niv. 4</option><option>Niv. 5</option><option>Niv. 6</option></select></nav>
+<p id="guide"></p>
+<canvas width="480" height="360" tabindex="0" aria-describedby="guide" aria-label="Plateau"></canvas>
+<output></output>
+<p>Toucher une case ou utiliser les flèches et Entrée.</p>
+<nav><button>Recommencer</button><button>Lot suivant</button></nav>
+<script type="module" src="./panel.ts"></script></html>
