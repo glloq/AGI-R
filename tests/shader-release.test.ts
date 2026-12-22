@@ -1,26 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { releaseLinkedShaders } from '../src/rendering/shader-release';
+import { keepPrograms } from '../src/rendering/shader-release';
 
-type Renderer = Parameters<typeof releaseLinkedShaders>[0];
+type Info = Parameters<typeof keepPrograms>[0];
+const renderer = (...keys: string[]) => {
+  const programs = keys.map(cacheKey => ({ cacheKey, usedTimes: 1 }));
+  return { programs, renderer: { info: { programs } } as unknown as Info };
+};
 
-describe('shaders des programmes préchauffés', () => {
-  it('marque pour suppression les deux shaders de chaque programme, sans toucher aux programmes', () => {
-    const deleted: unknown[] = [];
-    const programs = [
-      { vertexShader: 'v1', fragmentShader: 'f1' },
-      { vertexShader: 'v2', fragmentShader: 'f2' },
-    ];
-    const renderer = {
-      info: { programs },
-      getContext: () => ({ deleteShader: (shader: unknown) => deleted.push(shader) }),
-    } as unknown as Renderer;
-    releaseLinkedShaders(renderer);
-    expect(deleted).toEqual(['v1', 'f1', 'v2', 'f2']);
-    expect(programs).toHaveLength(2);
+describe('programmes gardés d’une salle à l’autre', () => {
+  it('compte un usage de plus, une seule fois par programme', () => {
+    const { programs, renderer: view } = renderer('physical,a', 'basic,b');
+    keepPrograms(view);
+    keepPrograms(view);
+    expect(programs.map(program => program.usedTimes)).toEqual([2, 2]);
   });
 
-  it('ne fait rien tant que le rendu n’a construit aucun programme', () => {
-    const renderer = { info: { programs: null }, getContext: () => ({ deleteShader: () => { throw new Error('inattendu'); } }) } as unknown as Renderer;
-    expect(() => releaseLinkedShaders(renderer)).not.toThrow();
+  it('laisse partir ceux d’un ShaderMaterial, dont la clé ne sert qu’une fois', () => {
+    const { programs, renderer: view } = renderer('12,13,x', 'physical,a');
+    keepPrograms(view);
+    expect(programs.map(program => program.usedTimes)).toEqual([1, 2]);
+  });
+
+  it('ne dépasse pas la limite, même en plusieurs salles', () => {
+    const { programs, renderer: view } = renderer('physical,a', 'physical,b', 'physical,c');
+    keepPrograms(view, 2);
+    keepPrograms(view, 2);
+    expect(programs.map(program => program.usedTimes)).toEqual([2, 2, 1]);
   });
 });

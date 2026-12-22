@@ -179,3 +179,26 @@ test('Escaliers : aperçu avant le clic, molette pour tourner, cage posée d’u
   await expect(view).toHaveAttribute('data-room-cores', /^cage-1 around robot 0 1$/);
   await page.screenshot({ path: test.info().outputPath('apercu-escaliers.png') });
 });
+
+test('un clic dans la pièce pose l’ascenseur derrière le mur ; la pièce tracée à l’étage s’ouvre dessus (LIENS-12)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 120_000);
+  await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.locator(hooks.leftTab.outils).click();
+  await openTool(left, 'stairs');
+  const side = left.locator('[data-room-side]');
+  await side.locator('[data-room-core-preset="lift"]').click();
+  const [inside] = await screen(view, [[2.6, 0, 3]]) as [[number, number]];
+  await page.mouse.click(...inside);
+  await expect(view).toHaveAttribute('data-room-cores', /^cage-1 lift robot 0 1$/);
+
+  // Upstairs, against the shaft (x 3..4,24): joined to it, solid walls chosen.
+  await openTool(left, 'rooms');
+  await side.locator('[data-room-storey-pick="1"]').click();
+  await side.locator('[data-room-mode="room"]').click();
+  const elevation = 2.76;
+  const [a, b] = await screen(view, [[-0.5, elevation, 1.5], [2.95, elevation, 4.5]]) as [[number, number], [number, number]];
+  await drag(page, a, b);
+  await expect(side.locator('[data-room-message]')).toContainText('ouverte sur « Ascenseur (étage 1) »');
+});
