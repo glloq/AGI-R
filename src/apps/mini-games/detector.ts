@@ -3,6 +3,7 @@
  * it. Open every safe cell to win; touching more leaks than allowed loses. The first cell opened
  * is always safe (the leaks are placed after it, from the seed).
  */
+import { plate } from './industrial';
 import { random } from '../../content/grid-games';
 import { arcade, arcadePreview, clear, block, type ArcadeGame, type ArcadeState } from './arcade';
 import { mix } from './stage';
@@ -58,7 +59,7 @@ const cellSize = (state: DetectorState) => Math.floor(Math.min((W - 20) / state.
 const origin = (state: DetectorState) => { const size = cellSize(state); return { size, left: (W - size * state.cols) / 2, top: BAR + 6 }; };
 
 export const detectorGame: ArcadeGame<DetectorState> = {
-  width: W, height: H,
+  width: W, height: H, eventDriven: true, alternateTap: true,
   init(level, seed, tune) {
     const [cols, rows] = SIZES[level + 1]!;
     const cells = cols * rows;
@@ -87,6 +88,33 @@ export const detectorGame: ArcadeGame<DetectorState> = {
     }
   },
   draw(g, state, palette) {
+    if (palette.generation === 'g2') {
+      g.fillStyle = palette.background; g.fillRect(0, 0, W, H);
+      const { size, left, top } = origin(state);
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      plate(g, 30, 2, W - 60, 32, state.marking ? '#ffd079' : palette.accent);
+      g.fillStyle = palette.background; g.font = 'bold 16px monospace';
+      g.fillText(state.marking ? '⚑ MARQUER   ·   Toucher pour ouvrir' : 'OUVRIR   ·   Toucher pour marquer', W / 2, 18);
+      g.font = 'bold ' + Math.floor(size * 0.59) + 'px monospace';
+      state.opened.forEach((opened, cell) => {
+        const x = left + cell % state.cols * size, y = top + Math.floor(cell / state.cols) * size;
+        const leak = opened && state.leaks?.[cell];
+        if (!opened) plate(g, x + 1, y + 1, size - 2, size - 2);
+        else {
+          g.fillStyle = leak ? '#9f322d' : '#192e39';
+          g.fillRect(x + 1, y + 1, size - 2, size - 2);
+        }
+        const count = opened && !leak ? leaksNear(state, cell) : 0;
+        g.fillStyle = state.marked[cell] ? '#ffd079' : count > 2 ? '#ffaf98' : palette.ink;
+        const label = leak ? '×' : state.marked[cell] ? '⚑' : count ? String(count) : '';
+        if (label) g.fillText(label, x + size / 2, y + size / 2 + 1);
+        if (state.cursor === cell) {
+          g.strokeStyle = palette.accent; g.lineWidth = 3;
+          g.strokeRect(x + 2, y + 2, size - 4, size - 4);
+        }
+      });
+      return;
+    }
     clear(g, W, H, palette);
     const { size, left, top } = origin(state);
     g.textAlign = 'center';

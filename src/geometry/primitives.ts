@@ -291,7 +291,7 @@ export const primitives: Record<PrimitiveId, PrimitiveSpec> = {
     build: p => buildPlatform(p) },
   // Railing or handrail of a flight of stairs (greg 2026-12-11, answers 285-286): along X, rising towards +X.
   'stair-rail': { label: 'Rampe d’escalier', family: 'profiles', axis: 'x',
-    params: [size('l', 'Longueur', 3, 12), size('h', 'Montée', 1.5, 6), size('r', 'Hauteur de la main courante', 0.9, 1.2), count('kind', 'Rambarde, main courante (mur à +Z, à −Z)', 0, 0, 2)],
+    params: [size('l', 'Longueur', 3, 12), size('h', 'Montée', 1.5, 6), size('r', 'Hauteur de la main courante', 0.9, 1.2), count('kind', 'Type (rambarde, main courante mur à +Z, main courante mur à −Z)', 0, 0, 2)],
     build: p => buildStairRail(p) },
   // Lot MEUBLES-1 (docs/134, greg 2026-12-21): every shelf and rack of a level, in « Outils › Déco ».
   shelving: { label: 'Étagère réglable', family: 'furniture', axis: 'y',

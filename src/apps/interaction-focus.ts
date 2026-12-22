@@ -41,18 +41,19 @@ function framingPreference(value?: boolean) {
  */
 export function mountInteractionFocus(host: HTMLElement, canvas: HTMLCanvasElement, options: FocusOptions) {
   const { world } = options;
-  let current: { entity: Entity; dialog: HTMLDialogElement; panel: Panel; key: string; held?: boolean } | undefined;
+  let current: { entity: Entity; dialog: HTMLDialogElement; panel: Panel; key: string; held?: boolean; finish?: () => void } | undefined;
   /** Opening loads the panels chunk: a second E meanwhile cancels it. */
-  let pending: string | undefined;
+  let pending: { id: string } | undefined;
   let framing = framingPreference();
 
   function close(refocus = true) {
     pending = undefined;
     if (!current) return;
-    const { dialog, held } = current;
+    const { dialog, held, finish } = current;
     current = undefined;
     if (held) options.hold?.(false);
     options.frame(undefined);
+    finish?.();
     dialog.close();
     dialog.remove();
     canvas.dataset.focusPanel = '';
@@ -60,20 +61,21 @@ export function mountInteractionFocus(host: HTMLElement, canvas: HTMLCanvasEleme
   }
 
   async function open(entity: Entity) {
-    if (current?.entity.id === entity.id || pending === entity.id) {
+    if (current?.entity.id === entity.id || pending?.id === entity.id) {
       close();
       return;
     }
     close(false);
+    const ticket = { id: entity.id };
     const affordance = world.affordance(entity.id);
     const text = reading(entity);
     if (!affordance) return;
     // Lot Z-13 (greg's answer 660): a lit score board opens in large, readable.
     const rows = entity.screen?.show === 'scores' ? world.scoreBoardRows(entity) : undefined;
     if (rows) {
-      pending = entity.id;
+      pending = ticket;
       const { openScoreBoard } = await import('./score-board-window');
-      if (pending !== entity.id) return;
+      if (pending !== ticket) return;
       pending = undefined;
       const window = openScoreBoard(host, entity.screen?.scores?.title ?? DEFAULT_SCORE_TITLE, rows, () => { if (current?.dialog === window.dialog) close(); });
       current = { entity, dialog: window.dialog, key: affordanceKey(affordance), held: false, panel: { element: window.dialog, update: () => undefined, focus: window.focus } };
@@ -85,16 +87,23 @@ export function mountInteractionFocus(host: HTMLElement, canvas: HTMLCanvasEleme
       options.direct(entity);
       return;
     }
-    pending = entity.id;
+    pending = ticket;
     // A mini-game (lots E-7, MJ-1): its own 2D window in the middle of the screen, not a side panel.
     if (affordance.kind === 'answer' && affordance.grid) {
-      const { openMiniGameWindow } = await import('./mini-game-modal');
-      const now = world.affordance(entity.id);
-      if (pending !== entity.id || now?.kind !== 'answer' || !now.grid) return;
+      let openMiniGameWindow;
+      try {
+        ({ openMiniGameWindow } = await import('./mini-game-modal'));
+      } catch {
+        if (pending === ticket) pending = undefined;
+        return;
+      }
+      if (pending !== ticket) return;
       pending = undefined;
+      const now = world.affordance(entity.id);
+      if (now?.kind !== 'answer' || !now.grid) return;
       const grid = now.grid;
       const window = openMiniGameWindow({
-        id: entity.id, label: entity.label, title: now.prompt, settings: grid, solved: now.solved, host,
+        session: world, id: entity.id, label: entity.label, title: now.prompt, settings: grid, solved: now.solved, host,
         win: () => {
           const response = options.answer({ type: 'answer', entity: entity.id, text: grid.answer });
           if (response === 'accepted') options.seen(entity, { answer: grid.answer });
@@ -104,14 +113,14 @@ export function mountInteractionFocus(host: HTMLElement, canvas: HTMLCanvasEleme
       });
       options.seen(entity, {});
       const held = !grid.live;
-      current = { entity, dialog: window.dialog, key: affordanceKey(now), held, panel: { element: window.dialog, update: () => undefined, focus: window.focus } };
+      current = { entity, dialog: window.dialog, key: affordanceKey(now), held, finish: window.close, panel: { element: window.dialog, update: () => undefined, focus: window.focus } };
       if (held) options.hold?.(true);
       canvas.dataset.focusPanel = entity.id;
       options.opened();
       return;
     }
     const { buildPanel } = await import('./focus-panels');
-    if (pending !== entity.id) return;
+    if (pending !== ticket) return;
     pending = undefined;
     // Still within reach after loading?
     const now = world.affordance(entity.id);
@@ -188,7 +197,7 @@ export function mountInteractionFocus(host: HTMLElement, canvas: HTMLCanvasEleme
 
   return {
     get entity() { return current?.entity; },
-    get open() { return current !== undefined; },
+    get open() { return current !== undefined || !!pending; },
     /** E (or a click) on a target: opens its panel, acts at once, or closes the open panel. */
     activate: (entity: Entity) => void open(entity),
     close: () => close(),

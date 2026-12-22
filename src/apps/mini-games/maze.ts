@@ -46,12 +46,13 @@ const KEYS: Record<string, 1 | 2 | 4 | 8> = { arrowup: 1, z: 1, w: 1, arrowright
 const cellSize = (state: MazeState) => Math.floor(Math.min((W - 20) / state.cols, (H - 20) / state.rows));
 
 export const mazeGame: ArcadeGame<MazeState> = {
-  width: W, height: H,
+  width: W, height: H, eventDriven: true, repeatDirections: true,
   init(level, seed) {
     const [cols, rows] = SIZES[level + 1]!;
     return { phase: 'ready', cols, rows, open: carve(cols, rows, seed), at: 0, steps: 0, repeat: 0 };
   },
   step(state, input, seconds) {
+    const before = state.steps;
     for (const key of input.pressed) if (KEYS[key]) { move(state, KEYS[key]); state.repeat = 0.25; }
     // A key held repeats every 0.11 s after a short wait.
     const held = input.up ? 1 : input.right ? 2 : input.down ? 4 : input.left ? 8 : 0;
@@ -64,14 +65,22 @@ export const mazeGame: ArcadeGame<MazeState> = {
       const dx = tap.x - (left + (state.at % state.cols + 0.5) * size), dy = tap.y - (top + (Math.floor(state.at / state.cols) + 0.5) * size);
       move(state, Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 2 : 8) : (dy > 0 ? 4 : 1));
     }
+    return state.steps !== before;
   },
   draw(g, state, palette) {
-    clear(g, W, H, palette);
+    const logic = palette.generation === 'g0';
+    if (logic) { g.fillStyle = palette.background; g.fillRect(0, 0, W, H); }
+    else clear(g, W, H, palette);
     const size = cellSize(state), left = (W - size * state.cols) / 2, top = (H - size * state.rows) / 2;
-    block(g, left + (state.cols - 1) * size + 3, top + (state.rows - 1) * size + 3, size - 6, size - 6, palette.good, 4);
-    g.strokeStyle = palette.ink;
-    g.lineWidth = 2;
-    g.lineCap = 'round';
+    if (logic) {
+      const unit = Math.floor((size - 4) / 3);
+      g.fillStyle = palette.accent;
+      for (let i = 0; i < 9; i += 2) g.fillRect(left + state.cols * size - size / 2 + (i % 3 - 1.5) * unit,
+        top + state.rows * size - size / 2 + (Math.floor(i / 3) - 1.5) * unit, unit, unit);
+    } else block(g, left + (state.cols - 1) * size + 3, top + (state.rows - 1) * size + 3, size - 6, size - 6, palette.good, 4);
+    g.strokeStyle = logic ? palette.accent : palette.ink;
+    g.lineWidth = logic && size >= 30 ? 4 : 2;
+    g.lineCap = logic ? 'square' : 'round';
     g.beginPath();
     state.open.forEach((open, cell) => {
       const x = left + (cell % state.cols) * size, y = top + Math.floor(cell / state.cols) * size;
@@ -81,7 +90,13 @@ export const mazeGame: ArcadeGame<MazeState> = {
       if (Math.floor(cell / state.cols) === state.rows - 1 && !(open & 4)) { g.moveTo(x, y + size); g.lineTo(x + size, y + size); }
     });
     g.stroke();
-    orb(g, left + (state.at % state.cols + 0.5) * size, top + (Math.floor(state.at / state.cols) + 0.5) * size, size * 0.32, palette.accent, true);
+    if (logic) {
+      const x = left + (state.at % state.cols + 0.5) * size, y = top + (Math.floor(state.at / state.cols) + 0.5) * size;
+      g.fillStyle = palette.accent;
+      g.beginPath(); g.arc(x, y, size * 0.36, 0, 2 * Math.PI); g.fill();
+      g.fillStyle = palette.background;
+      g.beginPath(); g.arc(x, y, size * 0.15, 0, 2 * Math.PI); g.fill();
+    } else orb(g, left + (state.at % state.cols + 0.5) * size, top + (Math.floor(state.at / state.cols) + 0.5) * size, size * 0.32, palette.accent, true);
   },
   status: state => `Pas : ${state.steps}`,
   tally: state => ({ score: 0, hurt: 0, moves: state.steps }),

@@ -105,5 +105,19 @@ Hauteur : sans conduit choisi 762 → 578 px, conduit choisi 998 → 417, bout a
 
 Hauteur : « Capacités » 1 015 → 319 px, « Batterie » 417 → 360.
 
+## INSPECTEUR-11 (2026-12-22) : nouveau passage après les lots MEUBLES, PROJ, ROBOTS et LIENS
+
+| Constat | Correction |
+| --- | --- |
+| Meubles réglables : « Style (gris, lourd, bois, noir) » et « Pieds (…) » à choisir par un numéro, « Fond fermé » 0 ou 1 | Listes de mots (`paramChoices`), cases à cocher |
+| Chaque cote écrite deux fois (à côté du curseur et dans son champ), le nom du meuble trois fois | Une fois |
+| Projecteur d'images allumé sur commande : devenait « Voyant », « S'allume quand son entrée est active » en tête | Garde son nom ; seule la ligne qui dit ce qui l'allume reste |
+| Porte palière ou de cabine : « Rien ne l'ouvre encore : reliez un interrupteur », alors que l'ascenseur l'ouvre | Dit quel ascenseur l'ouvre ; « Liens » repliés |
+| Porte à deux vantaux : lien vers son « 2e vantail », avec une croix, que le plan refait à chaque changement | N'est plus montré comme un lien |
+| Trajet d'un robot ou d'une plateforme : « 2.55 » coupé en « 2.5 », vitesse illisible | Champs assez larges |
+| Un nom au-dessus de chaque liste, nombre ou curseur (affichages, caméras, projecteurs, convoyeurs, capteurs…) | Sur la même ligne |
+
+Hauteur du volet : porte palière 1 793 → 1 431 px, projecteur à bobines 1 223 → 1 039, étagère 1 001 → 872, plaque de texte 1 312 → 1 216, affiche 1 223 → 1 133. En moyenne sur les 231 objets de Complexe : 855 → 821.
+
 ## Reste à faire
 - Rien de relevé sur les outils ; nouvel audit à chaque évolution.

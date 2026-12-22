@@ -22,13 +22,14 @@ export function check(state: WheelsState) {
 }
 
 export const wheelsGame: ArcadeGame<WheelsState> = {
-  width: W, height: H,
+  width: W, height: H, eventDriven: true,
   init(level, seed, tune) {
     const next = random(seed);
     const secret = Array.from({ length: 3 + level }, () => Math.floor(next() * 10));
     return { phase: 'ready', secret, digits: secret.map(() => 0), hints: secret.map(() => undefined), tries: 0, lives: tune?.lives ?? [8, 7, 6, 5, 5, 5][level + 1]!, cursor: 0 };
   },
   step(state, input) {
+    const before = state.digits.join(), cursor = state.cursor, tries = state.tries;
     const turn = (index: number, by: number) => { state.digits[index] = (state.digits[index]! + by + 10) % 10; };
     for (const key of input.pressed) {
       if (key === 'arrowleft' || key === 'q' || key === 'a') state.cursor = Math.max(0, state.cursor - 1);
@@ -45,8 +46,34 @@ export const wheelsGame: ArcadeGame<WheelsState> = {
       state.cursor = index;
       if (tap.y < 150) turn(index, 1); else if (tap.y > 170) turn(index, -1);
     }
+    return cursor !== state.cursor || tries !== state.tries || before !== state.digits.join();
   },
   draw(g, state, palette) {
+    if (palette.generation === 'g0') {
+      const { background, accent } = palette;
+      g.fillStyle = background; g.fillRect(0, 0, W, H);
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      state.digits.forEach((digit, i) => {
+        const { x, w } = column(state, i), cx = x + w / 2;
+        const selected = state.cursor === i;
+        g.strokeStyle = accent; g.lineWidth = selected ? 4 : 1;
+        g.strokeRect(x + 5, 26, w - 10, 218);
+        g.fillStyle = accent;
+        for (const y of [39, 46, 224, 231]) g.fillRect(cx - 18, y, 36, 2);
+        g.font = 'bold 24px monospace';
+        g.fillText('▲', cx, 77); g.fillText('▼', cx, 201);
+        if (selected) g.fillRect(x + 9, 103, w - 18, 72);
+        g.fillStyle = selected ? background : accent;
+        g.font = 'bold 52px monospace'; g.fillText(String(digit), cx, 141);
+        const hint = state.hints[i];
+        g.fillStyle = accent; g.font = 'bold 28px monospace';
+        g.fillText(hint === undefined ? '·' : hint === 0 ? '=' : hint > 0 ? '↑' : '↓', cx, 271);
+      });
+      g.fillStyle = accent; g.fillRect(24, BAR + 6, W - 48, 46);
+      g.fillStyle = background; g.font = 'bold 20px monospace';
+      g.fillText('VALIDER   ' + state.tries + '/' + state.lives, W / 2, BAR + 30);
+      return;
+    }
     clear(g, W, H, palette);
     g.textAlign = 'center';
     g.textBaseline = 'middle';

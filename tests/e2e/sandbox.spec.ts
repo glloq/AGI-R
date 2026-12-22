@@ -202,15 +202,17 @@ test('pousse le bloc sur la plaque et conserve la porte ouverte en contournant l
   await page.clock.pauseAt(new Date('2026-12-05T12:00:01Z'));
   await openTestRoom(page, fixtureRoom('salles/weight'));
   await untilPlayable(page);
-  const status = page.locator('[data-status]');
+  // Within reach of E, though nothing on the screen names a thing that is only pushed (docs/142).
+  const view = page.locator('canvas[data-robot-model]');
   const trace = page.locator('[data-trace]');
   await page.clock.runFor(300);
-  await expect(status).toContainText('Bloc poussable');
-  await page.locator('canvas[data-robot-model]').focus();
+  await expect(view).toHaveAttribute('data-target', 'cargo');
+  await expect(page.locator('[data-status]')).not.toContainText('Bloc poussable');
+  await view.focus();
   // One press of E: one step of 5 cm (ADR 0086), the block stays within reach.
   await page.keyboard.press('e');
   await page.clock.runFor(100);
-  await expect(status).toContainText('Bloc poussable');
+  await expect(view).toHaveAttribute('data-target', 'cargo');
   // Driving into it pushes it onto the plate (34 cm: about 0.75 s of pushing).
   await page.keyboard.down('w');
   try {
@@ -223,12 +225,12 @@ test('pousse le bloc sur la plaque et conserve la porte ouverte en contournant l
   await face(page, west, true);
   await page.keyboard.down('w');
   try {
-    for (let elapsed = 0; elapsed < 4000 && (await status.textContent())?.includes('Bloc poussable'); elapsed += 100) await page.clock.runFor(100);
+    for (let elapsed = 0; elapsed < 4000 && (await view.getAttribute('data-target')) === 'cargo'; elapsed += 100) await page.clock.runFor(100);
   } finally {
     await page.keyboard.up('w');
   }
   await page.clock.runFor(300);
-  await expect(status).not.toContainText('Bloc poussable');
+  await expect(view).not.toHaveAttribute('data-target', 'cargo');
   await expect(trace).not.toContainText('gate · inactif');
 });
 

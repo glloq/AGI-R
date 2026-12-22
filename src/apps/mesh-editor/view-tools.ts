@@ -27,9 +27,9 @@ export const SCALE_STEP = 0.05;
 
 const TOOLS: readonly { id: ViewTool; icon: Parameters<typeof icon>[0]; label: string; title: string }[] = [
   { id: 'view', icon: 'hand', label: 'Vue', title: 'Vue (H) : glisser (ou clic molette) pour tourner autour, clic droit pour glisser, sans rien choisir' },
-  { id: 'select', icon: 'pointer', label: 'Sélection', title: 'Sélection (V) : clic pour choisir, Maj + glisser pour un rectangle ; glisser ce qui est choisi le déplace' },
+  { id: 'select', icon: 'pointer', label: 'Sélection', title: 'Sélection (V) : clic pour choisir, Maj + glisser pour un rectangle ; glisser ce qui est choisi le déplace. En Modélisation : glisser un point le déplace, une face la pousse, une arête la fait glisser (Alt : librement), glisser dans le vide trace le rectangle ; la vue tourne au clic molette et glisse au clic droit' },
   { id: 'circle', icon: 'circle-select', label: 'Sélection au cercle', title: 'Sélection au cercle (C) : glisser le cercle sur les points, arêtes ou faces les ajoute (Maj ou Ctrl : les retire) ; molette : rayon du cercle ; Échap : retour à Sélection' },
-  { id: 'move', icon: 'move', label: 'Déplacer', title: 'Déplacer (G) : flèches X (rouge), Y (vert), Z (bleu), par pas de 1 cm (Ctrl : libre)' },
+  { id: 'move', icon: 'move', label: 'Déplacer', title: 'Déplacer (G) : flèches X (rouge), Y (vert), Z (bleu), par pas de 1 cm (Ctrl : libre) ; en Modélisation, glisser le point, l’arête ou la face même : il suit la souris' },
   { id: 'rotate', icon: 'rotate', label: 'Tourner', title: 'Tourner (R) : glisser un anneau, par pas de 15° (Ctrl : libre)' },
   { id: 'scale', icon: 'scale', label: 'Échelle', title: 'Échelle (S) : glisser une poignée X, Y ou Z, par pas de 5 % (Ctrl : libre ; Maj ou « Garder les proportions » : les trois axes)' },
   { id: 'knife', icon: 'knife', label: 'Couteau', title: 'Couteau (K) : tracer un trait sur le mesh ; les faces traversées d’un bord à l’autre entre ses deux bouts sont coupées le long du trait (Alt : le trait prolongé, de part en part ; sans Rayons X, seulement ce qui est vu ; en mode Face, seulement les faces choisies ; Maj pendant le tracé : le trait par pas de 15°)' },
