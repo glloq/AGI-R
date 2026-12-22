@@ -30,8 +30,17 @@ export function flip(state: PairsState, index: number) {
   if (state.found.every(Boolean)) state.phase = 'won';
 }
 
+const badges = [
+  [16, 56, 124, 254, 511, 254, 124, 56, 16],
+  [511, 511, 511, 511, 511, 511, 511, 511, 511],
+  [56, 56, 56, 511, 511, 511, 56, 56, 56],
+  [257, 387, 455, 511, 511, 254, 124, 56, 16],
+  [56, 124, 254, 511, 511, 511, 511, 455, 325],
+];
+
 export const pairsGame: ArcadeGame<PairsState> = {
-  width: W, height: H,
+  width: W, height: H, eventDriven: true,
+  needsTime: state => state.wait > 0,
   init(level, seed) {
     const [cols, rows] = SIZES[level + 1]!;
     const next = random(seed);
@@ -40,10 +49,12 @@ export const pairsGame: ArcadeGame<PairsState> = {
     return { phase: 'ready', cols, rows, kinds, found: kinds.map(() => false), open: [], wait: 0, moves: 0, cursor: 0 };
   },
   step(state, input, seconds) {
-    if (state.wait > 0) {
+    const waiting = state.wait > 0;
+    if (waiting) {
       state.wait -= seconds;
       if (state.wait <= 0) { state.wait = 0; state.open = []; }
     }
+    if (!input.pressed.size && !input.taps.length) return waiting && state.wait === 0;
     const n = state.cols;
     for (const key of input.pressed) {
       const move = { arrowleft: -1, arrowright: 1, arrowup: -n, arrowdown: n }[key];
@@ -58,6 +69,37 @@ export const pairsGame: ArcadeGame<PairsState> = {
     }
   },
   draw(g, state, palette) {
+    if (palette.generation === 'g1') {
+      g.fillStyle = palette.background; g.fillRect(0, 0, W, H);
+      state.kinds.forEach((kind, i) => {
+        const { x, y, w, h } = cell(state, i);
+        const cx = Math.round((x + w / 2) / 3) * 3, cy = Math.round((y + h / 2) / 3) * 3;
+        const a = Math.floor((w - 8) / 6) * 3, b = Math.floor((h - 8) / 6) * 3;
+        const up = state.found[i] || state.open.includes(i);
+        g.fillStyle = state.cursor === i ? '#ffffff' : state.found[i] ? '#68f79a' : '#51427c';
+        g.fillRect(cx - a, cy - b, 2 * a, 2 * b);
+        g.fillStyle = up ? '#191435' : '#3c3070';
+        const rim = state.cursor === i ? 6 : 3;
+        g.fillRect(cx - a + rim, cy - b + rim, 2 * (a - rim), 2 * (b - rim));
+        if (up) {
+          // Five silhouettes × three cut-outs. Colour is redundant even on a 6 × 5 board.
+          const unit = Math.max(3, Math.floor((Math.min(a, b) - 6) / 15) * 3);
+          g.fillStyle = ['#ffad38', '#67eaff', '#ff7ab2'][kind % 3]!;
+          const rows = badges[Math.floor(kind / 3)]!;
+          rows.forEach((bits, row) => {
+            for (let col = 0; col < 9; col++) {
+              const hole = kind % 3 === 1 ? row === 4 && col >= 2 && col <= 6 : kind % 3 === 2 && col === 4 && row >= 2 && row <= 6;
+              if ((bits & (1 << col)) && !hole) g.fillRect(cx + (col - 4) * unit, cy + (row - 4) * unit, unit, unit);
+            }
+          });
+          if (state.found[i]) { g.fillStyle = '#68f79a'; g.fillRect(cx - 9, cy + b - 9, 18, 6); }
+        } else {
+          g.fillStyle = '#9485cf';
+          for (let j = -1; j <= 1; j++) g.fillRect(cx + 9 * j - 3, cy - 9 + 6 * Math.abs(j), 6, 18 - 12 * Math.abs(j));
+        }
+      });
+      return;
+    }
     clear(g, W, H, palette);
     state.kinds.forEach((kind, index) => {
       const { x, y, w, h } = cell(state, index);
