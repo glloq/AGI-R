@@ -3,6 +3,7 @@ import { buildPlatform } from './platform';
 import { buildStairRail } from './stair-rail';
 import { buildShelving } from './shelving';
 import { buildWorktable } from './worktable';
+import { buildCabinet } from './cabinet';
 
 /**
  * Parametric low-poly primitives (docs/53 § 7.1). Two generators cover almost every shape:
@@ -210,7 +211,7 @@ export interface PrimitiveParam {
 export type PrimitiveId =
   | 'box' | 'plane' | 'cylinder' | 'cone' | 'frustum' | 'prism' | 'pyramid' | 'sphere' | 'icosphere' | 'tube' | 'ring' | 'torus' | 'polygon'
   | 'profile-u' | 'profile-l' | 'profile-t' | 'profile-i' | 'profile-h' | 'square-tube' | 'ramp' | 'gear' | 'wheel' | 'knob' | 'pulley' | 'axle'
-  | 'platform' | 'stair-rail' | 'shelving' | 'worktable';
+  | 'platform' | 'stair-rail' | 'shelving' | 'worktable' | 'cabinet';
 
 export interface PrimitiveSpec {
   readonly label: string;
@@ -301,6 +302,12 @@ export const primitives: Record<PrimitiveId, PrimitiveSpec> = {
       count('legs', 'Pieds (4 pieds, cadre, caisson, tréteaux)', 0, 0, 3), count('drawers', 'Tiroirs', 0, 0, 4), count('board', 'Panneau à outils', 0, 0, 1),
       { key: 'l', label: 'Retour en L (0 = droite)', min: 0, max: 2, step: 0.05, value: 0 }, count('style', 'Style (bureau, établi, métal, labo)', 0, 0, 3)],
     build: p => buildWorktable(p) },
+  // Lot MEUBLES-4 (docs/134): the cupboards, lockers and display cases, in « Outils › Déco ».
+  cabinet: { label: 'Armoire réglable', family: 'furniture', axis: 'y',
+    params: [size('w', 'Largeur', 1, 3), size('h', 'Hauteur', 1.9, 2.5), size('d', 'Profondeur', 0.45, 1),
+      count('cols', 'Colonnes', 2, 1, 4), count('rows', 'Portes par colonne', 1, 1, 4), count('doors', 'Portes (pleines, vitrées, sans)', 1, 0, 2),
+      count('n', 'Tablettes', 4, 1, 6), count('style', 'Style (gris, vestiaire, bois, labo)', 0, 0, 3)],
+    build: p => buildCabinet(p) },
 };
 
 /** Default parameters of a primitive. */
