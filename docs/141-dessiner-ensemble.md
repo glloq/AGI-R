@@ -29,6 +29,10 @@ Résultat : **247 → 177** dessins (−28 %). Étage de ZIA : 111 → 101.
 
 Deux versions du jeu, même instant, mêmes caméras, 960 × 540 : 1 à 4 pixels d'écart sur 518 400 sur les vues sans écran animé, dont 27 vues de R-01 (3 modes, bras au repos, bras écartés, camisole). Trois vues montrent aussi des écrans et une lampe qui clignote : elles diffèrent déjà entre deux prises de `main`.
 
+## Programmes gardés pour la visite
+
+Three.js supprime un programme avec son dernier matériau : revenir dans une salle recompilait tous ses shaders, alors que le contexte WebGL est gardé (docs/32, C5). À la fermeture d'une vue, `keepPrograms` compte un usage de plus par programme lié ; la salle suivante le retrouve par sa clé. Complexe rouverte depuis Noir : environ 6 s → 1,4 s en rendu logiciel. Limite de 128 programmes par contexte. Les `ShaderMaterial` sont exclus : leur clé change à chaque matériau.
+
 ## Ce qui reste à part, et pourquoi
 
 - **Un contour par objet.** Le numéro d'assemblage est un état de l'appel (stencil) : deux objets fusionnés perdent le trait entre eux. Fusionner les corps des boutons et des haut-parleurs dans le décor gagnerait une quarantaine de dessins, mais changerait l'image.

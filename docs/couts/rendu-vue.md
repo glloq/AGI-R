@@ -20,7 +20,7 @@ Le contour lit le numéro d'assemblage dans le stencil (état des appels existan
 
 ## Pièces articulées dessinées ensemble (DESSINS-1, 2026-12-22)
 
-Un modèle articulé et R-01 sont dessinés en un maillage par matière, chaque sommet suivant son articulation (`joined-model.ts`, `robot-skin.ts`) : bras jaune 28 → 2 dessins, R-01 20 → 8. Les objets du kit posés en biais rejoignent le décor fusionné, un lot par assemblage. Complexe (accueil et salle rouge) : 247 → 177 dessins. Coût : deux shaders de plus dans Complexe (36 → 38), +0,1 ko au jeu, un petit squelette (texture d'os) par modèle. Voir docs/141 et l'ADR 0213 ; ce qui reste à regrouper y est listé.
+Un modèle articulé et R-01 sont dessinés en un maillage par matière, chaque sommet suivant son articulation (`joined-model.ts`, `robot-skin.ts`) : bras jaune 28 → 2 dessins, R-01 20 → 8. Les objets du kit posés en biais rejoignent le décor fusionné, un lot par assemblage. Complexe (accueil et salle rouge) : 247 → 177 dessins. Coût : deux shaders de plus dans Complexe (36 → 38), +0,1 ko au jeu, un petit squelette (texture d'os) par modèle. Les programmes liés restent pour la visite (128 au plus) : Complexe rouverte en 1,4 s au lieu de 6 s en rendu logiciel. Voir docs/141 et l'ADR 0213 ; ce qui reste à regrouper y est listé.
 
 ## Projecteurs d'images (PROJ-1, 2026-12-22)
 

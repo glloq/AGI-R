@@ -66,6 +66,8 @@ export function createDialog(host: HTMLElement, monitor: ResourceMonitor, action
     scope: 'level' as 'level' | 'room' | 'global',
     family: 'all' as 'all' | ElementFamily,
     alertsOnly: false,
+    /** « Plus de filtres » unfolded: kept when a report redraws the list. */
+    moreOpen: false,
     metric: undefined as MetricId | undefined,
     /** « Voir tout » in Éléments. */
     all: false,
@@ -474,9 +476,9 @@ export function createDialog(host: HTMLElement, monitor: ResourceMonitor, action
     family.onchange = () => { state.family = family.value as typeof state.family; state.all = false; render(); };
     const alerts = el('input', { type: 'checkbox', checked: state.alertsOnly });
     alerts.onchange = () => { state.alertsOnly = alerts.checked; state.all = false; render(); };
-    const more = el('details', { className: 'resource-more-filters' }, el('summary', {}, 'Plus de filtres'),
+    const more: HTMLDetailsElement = el('details', { className: 'resource-more-filters' }, el('summary', { onclick: () => { state.moreOpen = !more.open; } }, 'Plus de filtres'),
       el('div', { className: 'resource-toolbar' }, field('Type d’objet', family), el('label', { className: 'inline' }, alerts, ' Seulement ce qui dépasse')));
-    more.open = state.family !== 'all' || state.alertsOnly;
+    more.open = state.moreOpen || state.family !== 'all' || state.alertsOnly;
     const chosen = metricSelect.value as MetricId;
     const definition = metricDefinition(chosen);
     const scopeReport = (state.scope === 'room' && state.room ? report.rooms.find(item => item.id === state.room) : undefined) ?? level;
