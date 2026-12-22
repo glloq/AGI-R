@@ -132,3 +132,19 @@ test('capsule de départ redimensionnée : R-01 suit', async ({ page }) => {
   await expect(canvas).toHaveAttribute('data-robot-scale', '1.5');
   await shot(page, 'robot-objet-capsule-150');
 });
+
+test('R-01 trop grand pour un passage : « À vérifier » le dit, avec la taille maximale, et choisit le passage', async ({ page }) => {
+  await openTestRoom(page, fixtureRoom('salles/conduit'), { edit: true });
+  const canvas = page.locator('canvas[data-robot-model]');
+  await openRobotSettings(page);
+  const percent = page.locator('input[data-robot-size]');
+  await percent.fill('200');
+  await percent.press('Enter');
+  await canvas.focus();
+  await page.keyboard.press('Escape');
+  const alert = page.locator('[data-room-checks] li', { hasText: 'R-01 à 200 % ne passe pas par le conduit' }).first();
+  await expect(alert).toContainText('114 % au plus');
+  await shot(page, 'robot-objet-passage');
+  await alert.getByRole('button').click();
+  await expect(canvas).toHaveAttribute('data-edit-selection', /^plan-duct-/);
+});
