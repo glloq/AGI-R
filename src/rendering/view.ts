@@ -21,7 +21,7 @@ import { Outlines, outlinedEntity } from './outline';
 import { leanShadowMap } from './shadow-target';
 import { bdTones } from './bd-tones';
 import { applyReflections, installSpecularReflections } from './reflections';
-import { releaseLinkedShaders } from './shader-release';
+import { keepPrograms, releaseLinkedShaders } from './shader-release';
 import { hasReflectionEnvironment, reflectionEnvironment } from './reflection-environment';
 
 // Before any lit material compiles: mirror images of the projector light only in front of their mirror.
@@ -2966,6 +2966,8 @@ export class View {
     return this.lampGlows?.hit(new T.Vector3().fromArray(origin), new T.Vector3().fromArray(direction).normalize());
   }
   dispose() {
+    // Before any material goes: the next visit of this room finds its programs linked.
+    keepPrograms(this.renderer);
     this.outlines.dispose();
     this.debug?.overlay.dispose();
     this.pivot?.dispose();
