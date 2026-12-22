@@ -240,8 +240,8 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     <p class="route-equipment-help" data-room-help></p>
     <div class="room-free" role="group" aria-label="Action de la souris">
       <button type="button" data-room-mode="pick" title="Choisir, déplacer une pièce, un mur ou un pilier">✥ Choisir</button>
-      <button type="button" data-room-mode="core" data-room-section="climb" title="Un clic sur le sol contre un mur : une cage d’escalier qui monte sur tous les étages choisis">▥ Cage d’escalier</button>
-      <button type="button" data-room-mode="core" data-room-core-preset="lift" data-room-section="climb" title="Un clic sur le sol contre un mur : un ascenseur dans sa gaine, sur tous les étages choisis, avec un bouton d’appel à chaque étage et un panneau d’étages dans la cabine">⇅ Ascenseur à étages</button>
+      <button type="button" data-room-mode="core" data-room-section="climb" title="Un clic sur le sol près d’un mur : une cage d’escalier qui monte sur tous les étages choisis">▥ Cage d’escalier</button>
+      <button type="button" data-room-mode="core" data-room-core-preset="lift" data-room-section="climb" title="Un clic sur le sol près d’un mur : un ascenseur dans sa gaine, sur tous les étages choisis, avec un bouton d’appel à chaque étage et un panneau d’étages dans la cabine">⇅ Ascenseur à étages</button>
       <button type="button" data-room-mode="room" data-room-section="rooms" title="Glisser sur le sol : une pièce, murs pleins par défaut (depuis une pièce vers l’extérieur : elle s’agrandit ; d’un mur au mur d’en face : une cloison)">▭ Nouvelle pièce</button>
       <button type="button" data-room-mode="shape" data-room-section="rooms" title="Clic à chaque angle sur le sol : une pièce de toute forme (en L, en U…) ; le premier point ou Entrée la ferme, Retour arrière retire le dernier angle">⌐ Pièce libre</button>
       <button type="button" data-room-mode="partition" data-room-section="rooms" title="Glisser dans une pièce : une cloison droite (d’un mur au mur d’en face : la pièce est coupée en deux). Cliquer sans glisser : un mur en ligne brisée, angle par angle (Entrée ou le dernier angle pour finir)">┃ Cloison</button>
@@ -761,8 +761,8 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       q<HTMLSelectElement>('[data-room-core-climber]').value = core.climber;
       const need = coreNeeds(core.kind, core.climber, undefined, core.to - storey);
       q<HTMLElement>('[data-room-core-need]').textContent = lift
-        ? `Cliquez sur le sol de « ${storeyLabel(whole, storey)} », contre le mur d’une pièce : une gaine de ${metres(need.length)} × ${metres(need.across)} m s’y colle, son ascenseur dessert chaque étage jusqu’à « ${core.to < count ? storeyLabel(whole, core.to) : `Étage ${core.to}`} » (étages ajoutés s’il le faut), un bouton d’appel à chaque palier. Les étages desservis et les faux étages du panneau se règlent ensuite dans la liste des ascenseurs.`
-        : `Cliquez sur le sol de « ${storeyLabel(whole, storey)} », contre le mur d’une pièce : une cage de ${metres(need.length)} × ${metres(need.across)} m s’y colle (molette : tourner ; ou glissez un rectangle plus grand). Elle monte jusqu’à « ${core.to < count ? storeyLabel(whole, core.to) : `Étage ${core.to}`} » (étages ajoutés s’il le faut).`;
+        ? `Cliquez sur le sol de « ${storeyLabel(whole, storey)} », près du mur d’une pièce : une gaine de ${metres(need.length)} × ${metres(need.across)} m se place de l’autre côté du mur, son ascenseur dessert chaque étage jusqu’à « ${core.to < count ? storeyLabel(whole, core.to) : `Étage ${core.to}`} » (étages ajoutés s’il le faut), un bouton d’appel à chaque palier. Les étages desservis et les faux étages du panneau se règlent ensuite dans la liste des ascenseurs.`
+        : `Cliquez sur le sol de « ${storeyLabel(whole, storey)} », près du mur d’une pièce : une cage de ${metres(need.length)} × ${metres(need.across)} m se place de l’autre côté du mur (molette : tourner ; ou glissez un rectangle plus grand). Elle monte jusqu’à « ${core.to < count ? storeyLabel(whole, core.to) : `Étage ${core.to}`} » (étages ajoutés s’il le faut).`;
     }
     q<HTMLSelectElement>('[data-room-link]').value = mode === 'core' ? coreLink : link;
     hideAbove(whole);
@@ -1054,8 +1054,8 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     path = undefined;
     pathHover = undefined;
     hoverShape = undefined;
-    say(mode === 'core' && core.kind === 'lift' ? 'Cliquez sur le sol, contre le mur d’une pièce : l’ascenseur (sa gaine vue avant le clic) dessert cet étage jusqu’à celui choisi ci-dessous, un bouton d’appel à chaque étage, un panneau d’étages dans la cabine. Molette : tourner la porte.'
-      : mode === 'core' ? 'Cliquez sur le sol, contre le mur d’une pièce : la cage (la taille qu’il faut, vue avant le clic) monte de cet étage jusqu’à celui choisi ci-dessous. Molette : tourner. Ou glissez un rectangle pour une autre taille.' : mode === 'shape' ? 'Cliquez chaque angle de la pièce sur le sol, hors des pièces ; le premier angle ou Entrée la ferme.' : mode === 'room' ? 'Glissez sur le sol de la vue : le rectangle devient une pièce (au moins 1 m de côté).' : mode === 'pillar' ? 'Cliquez dans une pièce : un pilier s’y pose.'
+    say(mode === 'core' && core.kind === 'lift' ? 'Cliquez sur le sol, près du mur d’une pièce : l’ascenseur (sa gaine vue avant le clic) dessert cet étage jusqu’à celui choisi ci-dessous, un bouton d’appel à chaque étage, un panneau d’étages dans la cabine. Molette : tourner la porte.'
+      : mode === 'core' ? 'Cliquez sur le sol, près du mur d’une pièce : la cage (la taille qu’il faut, vue avant le clic) monte de cet étage jusqu’à celui choisi ci-dessous. Molette : tourner. Ou glissez un rectangle pour une autre taille.' : mode === 'shape' ? 'Cliquez chaque angle de la pièce sur le sol, hors des pièces ; le premier angle ou Entrée la ferme.' : mode === 'room' ? 'Glissez sur le sol de la vue : le rectangle devient une pièce (au moins 1 m de côté).' : mode === 'pillar' ? 'Cliquez dans une pièce : un pilier s’y pose.'
       : mode === 'hatch' ? 'Cliquez dans une pièce d’un étage : une trappe s’y pose, elle s’ouvre quand R-01 reste dessus et le laisse tomber dans la pièce du dessous.'
         : mode === 'partition' ? 'Glissez dans une pièce : une cloison droite ; d’un mur au mur d’en face, la pièce est coupée en deux. Ou cliquez angle par angle : un mur en ligne brisée (Entrée pour finir).'
           : mode === 'well' ? 'Cliquez dans une pièce d’étage : un trou ouvert s’y perce dans le sol, garde-corps autour ; R-01 qui y passe tombe à l’étage du dessous.'
@@ -1315,7 +1315,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       })) {
         const room = plan()?.rooms.find(item => item.core === made && (item.storey ?? 0) === storey);
         selected = room?.id;
-        say(`${CORE_KINDS[spec.kind]} (${spec.climber === 'human' ? 'humain' : 'robot'}) créé de « ${storeyLabel(plan()!, storey)} » à « ${storeyLabel(plan()!, spec.to)} » : une pièce « Cage d’escalier » à chaque étage, reliée aux pièces qu’elle touche.`, 'info');
+        say(`${CORE_KINDS[spec.kind]} (${spec.climber === 'human' ? 'humain' : 'robot'}) créé de « ${storeyLabel(plan()!, storey)} » à « ${storeyLabel(plan()!, spec.to)} » : une ${spec.kind === 'lift' ? 'gaine d’ascenseur' : 'pièce « Cage d’escalier »'} à chaque étage, reliée aux pièces qu’elle touche.`, 'info');
       }
       return;
     }
@@ -1356,13 +1356,14 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       const [a, b] = [done.start, done.to];
       // From outside the rooms (PIECES-6): a room set against the walls near it, joined to the rooms it touches.
       const storeyOnly = level();
-      const beside = storeyOnly ? roomBeside(storeyOnly, a, b, step(), link) : undefined;
+      const beside = storeyOnly ? roomBeside(storeyOnly, a, b, step(), link, new Set((plan()?.lifts ?? []).flatMap(item => (item.core ? [item.core] : [])))) : undefined;
       if (beside && 'reason' in beside) return say(beside.reason);
       if (beside) {
         if (edit(() => ({ plan: beside.plan }))) {
           selected = beside.id;
           const joined = beside.linked.length ? ` et reliée par ${link === 'door' ? 'une porte' : 'un passage'} à ${beside.linked.length > 1 ? `${beside.linked.length} pièces` : `« ${storeyOnly!.rooms.find(item => item.id === beside.linked[0])?.label ?? beside.linked[0]} »`}` : '';
-          say(`Pièce créée${joined || (link === 'none' ? ', murs pleins' : '')} (${metres(beside.rect.width)} × ${metres(beside.rect.depth)} m)${beside.refused ? ` ; passage refusé : ${beside.refused}` : ''}. Réglez-la ci-dessous, ou tracez la suivante.`, beside.refused ? 'error' : 'info');
+          const cores = beside.cores.map(id => `« ${storeyOnly!.rooms.find(item => item.id === id)?.label ?? id} »`).join(' et ');
+          say(`Pièce créée${joined || (link === 'none' ? ', murs pleins' : '')}${cores ? `, ouverte sur ${cores}` : ''} (${metres(beside.rect.width)} × ${metres(beside.rect.depth)} m)${beside.refused ? ` ; passage refusé : ${beside.refused}` : ''}. Réglez-la ci-dessous, ou tracez la suivante.`, beside.refused ? 'error' : 'info');
         }
         return;
       }
