@@ -52,7 +52,7 @@ import { SandboxCheck, type ExpectedSignal } from '../core/sandbox-check';
 import { currentRoomSchema, ports, type Entity, type Mechanism, type Room } from '../content/room';
 import { mechanismTraits } from '../content/mechanism-traits';
 import { worldSnapshotSchema, type WorldAction, type WorldSnapshot } from './world-snapshot';
-import { clampAimFor, FOLDED_AIM, HEAD, ROBOT_MODES, RobotBody } from './robot-body';
+import { clampAimFor, FOLDED_AIM, HEAD, ROBOT_MODES, type Posture, RobotBody } from './robot-body';
 import { allowedRobotModes, DEFAULT_ROBOT_MODE, startRobotMode, type RobotModeId } from '../content/robot-modes';
 import { BASE_FLOOR, GRAVITY, groundAt, groundContact, groundNormal, isSlope, JUMP_HEIGHT, jumpHeight, rampTop, slopeNormal, STEP_HEIGHT, type GroundContact } from './terrain';
 import { NEUTRAL_SURFACE, resolveSurface, STOPPED_BELT, type SurfacePhysics } from '../content/physics-materials';
@@ -1503,7 +1503,7 @@ export class World {
     if (!leaving && (lock === 'all' || (lock === 'move' && action.type !== 'aim'))) return false;
     const result = this.perform(action);
     if (result === true || result === 'picked' || result === 'placed' || result === 'accepted') {
-      if (!FREE_ACTIONS.has(action.type)) this.body.spend(this.room.battery?.perAction ?? 0);
+      if (!FREE_ACTIONS.has(action.type)) this.body.spend(this.room.battery?.perAction ?? 0, this.posture);
     }
     return result;
   }
@@ -3249,6 +3249,7 @@ export class World {
    * and above the normal top speed the robot drifts in bends and may lose control.
    */
   drive(throttle: number, steering: number, seconds: number, boost = false) {
+    this.body.powerStep(seconds);
     // The heat of the boost (HJ-1): an overheated lamp switches itself off.
     const heat = this.body.heatStep(seconds);
     if (heat === 'overheat' || heat === 'cooled') {
@@ -3289,7 +3290,7 @@ export class World {
       const percent = Math.ceil(this.body.level * 100);
       const turned = Math.abs(Math.atan2(Math.sin(this.heading - heading), Math.cos(this.heading - heading)));
       this.body.spend(Math.hypot(this.player[0] - x, this.player[2] - z) * battery.perMetre * (this.driveBoost ? BOOST_BATTERY : 1) + turned * battery.perRadian +
-        (this.body.lamp ? battery.lampPerSecond * lampPower(this.body.lampPower).use * seconds : 0) + battery.idlePerSecond * seconds);
+        (this.docked ? 0 : this.restCost * seconds), this.posture);
       if (this.lowBatteryFold && this.body.mode !== 'compact') {
         this.body.mode = 'compact';
         this.body.head = ROBOT_MODES.compact.neck.rest;
@@ -3307,6 +3308,22 @@ export class World {
       }
     }
     if (this.moving || this.heading !== heading) this.changes++;
+  }
+
+  /** What the battery counts of R-01's body: its mode, its arms, the thing it holds. */
+  get posture(): Posture {
+    return { mode: this.body.mode, arms: this.arms, held: this.gripper.held !== undefined };
+  }
+
+  /** What R-01 spends per second without moving, before the share of its posture: standing by and its lamp. */
+  get restCost() {
+    const battery = this.room.battery;
+    return battery ? battery.idlePerSecond + (this.body.lamp ? battery.lampPerSecond * lampPower(this.body.lampPower).use : 0) : 0;
+  }
+
+  /** Still on the contacts of an open capsule that has energy left: the capsule feeds the rest cost. */
+  private get docked() {
+    return !this.moving && this.capsules.entities.some(({ entity, state }) => state.phase === 'open' && state.reserve > 0 && onCapsuleContacts(entity, this.player));
   }
 
   /**
