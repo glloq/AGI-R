@@ -1554,7 +1554,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
 
   toggle.classList.add('has-icon');
   let switching = false;
-  toggle.onclick = async () => {
+  /** « Tester » or « Éditer »: resolves once the other mode is there (« Essayer » then works on its world). */
+  async function switchMode() {
     if (switching) return;
     switching = true;
     try {
@@ -1563,7 +1564,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       switching = false;
     }
     if (editing()) leave(); else void enter();
-  };
+  }
+  toggle.onclick = () => void switchMode();
 
   // Pointer: capture phase on the stage, before the session's orbit handler on the canvas.
   stage.addEventListener('pointerdown', event => {
@@ -2447,6 +2449,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     get document() { return draft; },
     get documentSession() { return documentSession; },
     get editing() { return editing(); },
+    /** « Tester », as its button: resolves once the test's world is there. */
+    async test() { if (editing()) await switchMode(); },
     /** Grid step in metres (0 = free), shared with the Studio tools. */
     get grid() { return Number(gridStep.value); },
     /** Enters edit mode on a given room (a new room from a model) or on the running one. */

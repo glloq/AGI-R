@@ -863,7 +863,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     selected: () => (editor.editing ? editor.selection?.id : undefined),
     select: id => editor.select(id),
     // « Essayer »: the same as « Tester » in the header; the level is rebuilt at once.
-    play: () => { if (editor.editing) host.querySelector<HTMLButtonElement>('[data-edit-mode]')!.click(); },
+    play: () => editor.test(),
     world: () => lab.session().world,
     // The card's timeline shows the reaction at its play head in the edit view (docs/46 § 6.3).
     preview: engine => { lab.session().edit.animation(engine); editor.refreshSelection(); },

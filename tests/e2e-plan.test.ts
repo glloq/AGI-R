@@ -20,11 +20,15 @@ describe('suites navigateur de la CI', () => {
   });
 
   it('reconnaît le même code malgré un changement de documentation, pas un autre code', () => {
-    const tree = (code: string, doc: string) => `100644 blob ${code}\tsrc/main.ts\n100644 blob ${doc}\tdocs/a.md\n100644 blob ${doc}\tREADME.md\n`;
-    expect(fingerprint(tree('a', 'b'))).toBe(fingerprint(tree('a', 'c')));
-    expect(fingerprint(tree('a', 'b'))).not.toBe(fingerprint(tree('d', 'b')));
-    expect(markerName('x', ['t1', 't2'])).toBe(markerName('x', ['t2', 't1']));
-    expect(markerName('x', ['t1'])).not.toBe(markerName('x', ['t1', 't2']));
+    const tree = (code: string, doc: string, other = 'o') => `100644 blob ${code}\tsrc/main.ts\n100644 blob ${doc}\tdocs/a.md\n100644 blob ${doc}\tREADME.md\n`
+      + `100644 blob s\ttests/e2e/a.spec.ts\n100644 blob ${other}\ttests/e2e/b.spec.ts\n`;
+    const ids = ['tests/e2e/a.spec.ts:5', 'tests/e2e/a.spec.ts:9'];
+    expect(markerName(tree('a', 'b'), ids)).toBe(markerName(tree('a', 'c'), [...ids].reverse()));
+    expect(markerName(tree('a', 'b'), ids)).not.toBe(markerName(tree('d', 'b'), ids));
+    expect(markerName(tree('a', 'b'), ids)).not.toBe(markerName(tree('a', 'b'), ids.slice(1)));
+    // A correction in a test file replays only the shards that play it.
+    expect(fingerprint(tree('a', 'b', 'x'), ids)).toBe(fingerprint(tree('a', 'b', 'y'), ids));
+    expect(fingerprint(tree('a', 'b', 'x'), ['tests/e2e/b.spec.ts:1'])).not.toBe(fingerprint(tree('a', 'b', 'y'), ['tests/e2e/b.spec.ts:1']));
   });
 
   it('n’accepte ni une preuve expirée ni celle d’un dépôt dérivé', () => {
