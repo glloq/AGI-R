@@ -1,5 +1,5 @@
 // La caméra d'une cinématique se manipule dans la vue (lot CAMERA-1, docs/144) : elle arrive prise,
-// ses flèches la déplacent et la clé se pose seule ; on la pilote en regardant par elle ; « Viser »
+// ses flèches la déplacent et « Poser une clé » l'enregistre, comme pour un objet ; on la pilote en regardant par elle ; « Viser »
 // lui fait garder un objet au centre ; l'aperçu montre son image.
 import { expect, test, type Page } from '@playwright/test';
 import { fixtureRoom, openFiles, openTestRoom } from './helpers';
@@ -42,7 +42,7 @@ test('cinématique : prendre la caméra, la déplacer, la piloter et lui faire v
   await expect(frame).toBeVisible();
   await expect(canvas).toHaveAttribute('data-camera-inset', /,/);
 
-  // Its green arrow at 1 s: the camera goes up, one key is written, no « Enregistrer ».
+  // Its green arrow at 1 s: the camera goes up, its place waits, « Poser une clé » writes it.
   await seek(1);
   const [x, y] = await grip('y');
   await page.mouse.move(x, y);
@@ -50,7 +50,10 @@ test('cinématique : prendre la caméra, la déplacer, la piloter et lui faire v
   await page.mouse.move(x, y - 20, { steps: 4 });
   await page.mouse.move(x, y - 40, { steps: 4 });
   await page.mouse.up();
-  await expect(message).toContainText('clé posée à 1 s');
+  await expect(message).toContainText('Caméra déplacée, en attente');
+  await expect(page.locator('[data-anim-key]')).toHaveClass(/is-waiting/);
+  await page.locator('[data-anim-key]').click();
+  await expect(message).toContainText('1 clé(s) posée(s) à 1 s');
   let track = await exported(page);
   expect(track.path).toBe('flow');
   expect(track.shots.map(shot => shot.t)).toEqual([0, 1]);
@@ -74,7 +77,14 @@ test('cinématique : prendre la caméra, la déplacer, la piloter et lui faire v
   await page.mouse.move(cx + 60, cy, { steps: 4 });
   await page.mouse.move(cx + 120, cy, { steps: 4 });
   await page.mouse.up();
-  await expect(message).toContainText('Caméra tournée : clé posée à 2 s');
+  await expect(message).toContainText('Caméra tournée, en attente');
+  await page.keyboard.press('Enter');
+  await expect(message).toContainText('1 clé(s) posée(s) à 2 s');
+  // Given up with Escape, a move leaves nothing behind.
+  await page.mouse.wheel(0, -200);
+  await expect(message).toContainText('Caméra avancée ou reculée, en attente');
+  await page.keyboard.press('Escape');
+  await expect(message).toContainText('Pose abandonnée');
   await page.locator('[data-camera="through"]').click();
   track = await exported(page);
   expect(track.shots[2]!.view!.position).toEqual(raised.position);
@@ -82,6 +92,11 @@ test('cinématique : prendre la caméra, la déplacer, la piloter et lui faire v
 
   // « Vise » R-01 at 3 s, then rides with it: the settings of the inspector write the key too.
   await seek(3);
+  await page.locator('[data-key="camera.aim"]').selectOption('thing:robot');
+  await expect(message).toContainText('La caméra suit R-01 du regard, en attente');
+  await page.keyboard.press('Escape');
+  // With « Auto », each change writes its key at once.
+  await page.locator('[data-anim-autokey]').check();
   await page.locator('[data-key="camera.aim"]').selectOption('thing:robot');
   await expect(message).toContainText('La caméra suit R-01 du regard : clé posée à 3 s');
   await page.locator('[data-key="camera.ride"]').selectOption('robot');

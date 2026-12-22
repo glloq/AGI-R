@@ -21,7 +21,7 @@ export const filmClip = {
   tracks: [
     { id: 'camera', type: 'camera', path: 'flow', shots: [
       { t: 0, camera: DRONE_FILM.camera },
-      { t: 2.5, camera: DRONE_FILM.camera, view: { ...lens, position: [5.6, 1.9, 2.8], target: [8.2, 0.1, 0.7], follow: ROBOTS.drone } },
+      { t: 2.5, camera: DRONE_FILM.camera, view: { ...lens, position: [6.9, 1.8, 1.4], target: [8.2, 0.1, 0.7], follow: ROBOTS.drone } },
       { t: 5, camera: DRONE_FILM.camera, view: { ...lens, position: [-0.9, 0.5, 0.9], target: [0, 0, 0], follow: ROBOTS.drone, ride: ROBOTS.drone } },
       { t: 8, camera: DRONE_FILM.camera, view: { ...lens, position: [-0.7, 0.45, 0.6], target: [-2, 0, 5.5], follow: 'robot', ride: ROBOTS.drone } },
       { t: 11, camera: DRONE_FILM.camera, view: { ...start, position: [5.4, 0.9, 4.9], follow: 'robot' } },

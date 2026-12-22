@@ -14,7 +14,7 @@ import {
   poseTrack, reverseItems, timedItems, trackId, trackTitle, updateClip, updateTrack, type ItemClipboard, type ItemSelection,
 } from '../../content/animation/edit';
 import { properties, propertyIds, type AnimationValue, type PropertyId } from '../../content/animation/properties';
-import { ANIMATION_LIMITS, type AnimationClip, type AnimationEvent, type Animations, type AnimationTrack, type RobotAction, type TrackOf } from '../../content/animation/schema';
+import { ANIMATION_LIMITS, type AnimationClip, type AnimationEvent, type Animations, type AnimationTrack, type CameraView, type RobotAction, type TrackOf } from '../../content/animation/schema';
 import { newClipFor, type ClipUsage } from '../../content/animation/usage';
 import type { Entity, Room } from '../../content/room';
 import { modelMotions, type ModelManifest } from '../../content/model-manifest';
@@ -214,8 +214,10 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   /** Joints being dragged in « Articulations » (lot AR-3): shown in the view, keyed on release. */
   const pendingParts = new Map<string, Map<string, number>>();
   let partsFrame = 0;
-  /** The camera track with a move not written yet (docs/144): what the preview plays meanwhile. */
-  let cameraDraft: TrackOf<'camera'> | undefined;
+  /** The cinematic camera moved in the view and not keyed yet (docs/144): it waits as a pose does. */
+  let cameraDraft: CameraView | undefined;
+  /** Something moved in the view waits for « Poser une clé »: objects, or the camera. */
+  const waiting = () => pending.size > 0 || cameraDraft !== undefined;
   let clipboard: ItemClipboard | undefined;
   const folded = new Set<string>();
   let preview: AnimationPreview | undefined;
@@ -361,14 +363,19 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   }
 
   // ---- Preview ----------------------------------------------------------------------------------
+  /** The clip with the waiting place of its camera written at `t`. */
+  function withCamera(open: AnimationClip, t: number): AnimationClip {
+    const view = cameraDraft;
+    const filmed = open.tracks.find(item => item.type === 'camera');
+    return view && filmed ? updateTrack(open, filmed.id, item => (item.type === 'camera' ? keyCamera(item, t, view) : item)) : open;
+  }
   /** The document with the waiting pose written into the open clip: what the preview plays. */
   function workingRoom(current: Room): Room {
     const open = findClip(current.animations, clipId);
     if (!open || (!pending.size && !pendingParts.size && !cameraDraft) || !current.animations) return current;
     let posed: AnimationClip | undefined = pending.size ? keyPose(open, pending, time) : open;
     for (const [entity, shares] of pendingParts) posed = posed && keyModelParts(posed, entity, shares, time, entityOf(entity)?.label);
-    const filmed = cameraDraft;
-    if (posed && filmed) posed = updateTrack(posed, filmed.id, () => filmed);
+    if (posed) posed = withCamera(posed, time);
     return posed ? { ...current, animations: updateClip(current.animations, open.id, () => posed) } : current;
   }
 
@@ -556,7 +563,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     time = round3(Math.max(0, Math.min(current.duration, next)));
     followCameraKey(current);
     if (preview) {
-      if (pending.size) rebuildPreview();
+      if (waiting()) rebuildPreview();
       else preview.seek(current.id, time, prefs.mode);
     }
     showCamera();
@@ -584,7 +591,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       renderBar();
       return;
     }
-    if (pending.size) return report('Une pose attend sa clé : « Poser une clé » (Entrée) ou « Annuler la pose » (Échap) avant de lire.');
+    if (waiting()) return report('Une pose attend sa clé : « Poser une clé » (Entrée) ou « Annuler la pose » (Échap) avant de lire.');
     const state = preview.state(current.id);
     if (state?.status === 'done' || (current.loop === 'none' && time >= current.duration - 1e-3)) preview.seek(current.id, 0, prefs.mode);
     preview.play(current.id, prefs.mode);
@@ -617,12 +624,18 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   function keyPending(): boolean {
     const current = clip();
     if (!current) { report('Ouvrez ou créez une animation avant de poser une clé.'); return false; }
-    if (!pending.size) return keyCurrent();
-    const posed = keyPose(current, pending, time);
+    if (!waiting()) return keyCurrent();
+    const filmed = cameraDraft !== undefined;
+    if (filmed && cameraTool.refusal) { report(cameraTool.refusal); return false; }
+    const base = pending.size ? keyPose(current, pending, time) : current;
+    const posed = base && withCamera(base, time);
     if (!posed) { report(`Une animation a au plus ${ANIMATION_LIMITS.tracks} pistes.`); return false; }
-    const count = [...pending.values()].reduce((sum, values) => sum + values.size, 0);
+    const count = [...pending.values()].reduce((sum, values) => sum + values.size, 0) + (filmed ? 1 : 0);
     pending.clear();
-    return changeClip(() => posed, `${count} clé(s) posée(s) à ${tidy(time)} s.`);
+    cameraDraft = undefined;
+    if (!changeClip(() => posed, `${count} clé(s) posée(s) à ${tidy(time)} s.`)) return false;
+    if (filmed) cameraTool.selectKey();
+    return true;
   }
   /** « Poser une clé » with nothing moved: the pose shown now, held at the play head (a first key, a pause). */
   function keyCurrent(): boolean {
@@ -631,6 +644,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     if (!current || !document) return false;
     const picked = selected();
     const active = track();
+    const filmed = current.tracks.find(item => item.type === 'camera');
+    if (filmed && !picked.length && (cameraTool.held || cameraView || active === filmed)) { addItemAt(filmed.id, time); return true; }
     if (active?.type === 'keys' && (!picked.length || picked.some(entity => active.targets.includes(entity.id)))) {
       addItemAt(active.id, time);
       return true;
@@ -657,8 +672,9 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     return changeClip(() => posed, `Clé posée à ${tidy(time)} s (pose actuelle).`);
   }
   function cancelPose() {
-    if (!pending.size) return;
+    if (!waiting()) return;
     pending.clear();
+    cameraDraft = undefined;
     rebuildPreview();
     report('Pose abandonnée.');
     render();
@@ -766,10 +782,10 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       const ctrl = event.ctrlKey || event.metaKey;
       const inTimeline = event.target === timelineCanvas;
       if (key === ' ' && !ctrl) { play(); return true; }
-      if (key === 'Enter' && pending.size) { keyPending(); return true; }
-      if (key === 'Escape' && pending.size) { cancelPose(); return true; }
+      if (key === 'Enter' && waiting()) { keyPending(); return true; }
+      if (key === 'Escape' && waiting()) { cancelPose(); return true; }
       // The last thing done is the waiting pose: Ctrl+Z takes it back before anything of the document.
-      if (ctrl && !event.shiftKey && key.toLowerCase() === 'z' && pending.size) { cancelPose(); return true; }
+      if (ctrl && !event.shiftKey && key.toLowerCase() === 'z' && waiting()) { cancelPose(); return true; }
       if (!inTimeline) return false;
       const current = clip();
       if (!current) return false;
@@ -845,6 +861,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       return;
     }
     let next: AnimationTrack | undefined;
+    let said: string | undefined;
     switch (target.type) {
       case 'keys': {
         const value = trackValueAt(target, t);
@@ -861,18 +878,20 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       case 'events': { const event: AnimationEvent = { t, do: 'sound', cue: 'click' }; next = addItem(target, event); break; }
       case 'robot': { const action: RobotAction = { t, do: 'react', mood: 'yes' }; next = addItem(target, action); break; }
       case 'camera': {
-        // The picture of that instant, kept as a key: the camera is moved from there.
+        // The place set in the view, else the picture of that instant kept as a key.
         if (shotAt(target, t) < 0 && target.shots.length >= 32) return report('La piste « Caméra » a déjà 32 clés.');
         const shots = preview?.engine.compiled.byId.get(current.id)?.shots;
-        const view = shots && preview!.engine.shotPose(shots, t, preview!.seconds, cameraPose) ? viewAt(animations(), target, t, cameraPose, locate) : undefined;
+        const view = cameraDraft ?? (shots && preview!.engine.shotPose(shots, t, preview!.seconds, cameraPose) ? viewAt(animations(), target, t, cameraPose, locate) : undefined);
         if (!view) return report('Cette piste « Caméra » ne montre rien : rendez-la active, ou choisissez une caméra.');
+        cameraDraft = undefined;
         next = keyCamera(target, t, view);
+        said = `Clé de la caméra posée à ${tidy(t)} s.`;
         break;
       }
       default: return report('Glissez ce bloc pour le déplacer ; ses bornes se règlent dans l’inspecteur.');
     }
     const result = next;
-    if (changeClip(item => updateTrack(item, id, () => result))) select(new Map([[id, new Set([itemAt(result, t)])]]), id);
+    if (changeClip(item => updateTrack(item, id, () => result), said)) select(new Map([[id, new Set([itemAt(result, t)])]]), id);
   }
 
   const timelineCanvas = q<HTMLCanvasElement>('[data-anim-timeline]');
@@ -1019,6 +1038,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   function openClip(id: string | undefined) {
     if (preview?.running) preview.pause();
     if (pending.size) pending.clear();
+    cameraDraft = undefined;
     pendingParts.clear();
     clipId = findClip(room()?.animations, id)?.id;
     activeTrack = undefined;
@@ -1063,7 +1083,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       ambience: ['behaviours', 'elle démarre avec le niveau et tourne en boucle. Sélectionnez un objet, puis un comportement.'],
       mechanism: ['behaviours', 'elle attend un signal. Donnez-lui un comportement ou des poses, puis reliez son démarrage dans « Logique ».'],
       sequence: ['timeline', 'sa piste d’événements est prête : le bouton ◆, ou un double-clic dans la piste, ajoute un son, un lancement ou une attente.'],
-      cinematic: ['timeline', 'sa caméra est dans la vue. Placez la tête de lecture, déplacez la caméra : la clé se pose seule. « Viser » lui fait garder un objet au centre.'],
+      cinematic: ['timeline', 'sa caméra est dans la vue. Placez la tête de lecture, déplacez la caméra, puis « Poser une clé ». « Viser » lui fait garder un objet au centre.'],
       robot: ['robot', 'choisissez ce que fait le robot : chaque action se place à la tête de lecture.'],
     };
     if (!changeAnimations(addClip(base, made), `« ${made.label} » créée : ${next[usage][1]}`)) return;
@@ -1199,11 +1219,13 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     bench, stage, bar: viewBar, locate,
     through: () => cameraView,
     setThrough: value => setView(value ? 'camera' : prefs.view),
-    draft(track) {
-      if (!track && !cameraDraft) return;
-      cameraDraft = track;
+    waiting: () => cameraDraft,
+    auto: () => autoKey,
+    draft(view) {
+      if (view === cameraDraft) return;
+      cameraDraft = view;
       // At most one rebuild of the preview per frame while the camera moves.
-      if (!track) { rebuildPreview(); drawGuides(); cameraTool.refresh(); return; }
+      if (!view) { rebuildPreview(); drawGuides(); cameraTool.refresh(); return; }
       if (!cameraFrame) cameraFrame = requestAnimationFrame(() => { cameraFrame = 0; if (cameraDraft) { rebuildPreview(); drawGuides(); cameraTool.refresh(); } });
     },
     drawGuides,
@@ -1313,12 +1335,12 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     q<HTMLInputElement>('[data-anim-autokey]').disabled = !editing || !current;
     const keyButton = q<HTMLButtonElement>('[data-anim-key]');
     keyButton.disabled = !editing || !current;
-    keyButton.classList.toggle('is-waiting', pending.size > 0);
-    q('[data-anim-cancel-pose]').hidden = !pending.size;
+    keyButton.classList.toggle('is-waiting', waiting());
+    q('[data-anim-cancel-pose]').hidden = !waiting();
     renderView();
     q<HTMLButtonElement>('[data-anim-preview-mode]').disabled = !editing;
     q<HTMLSelectElement>('[data-anim-speed]').disabled = !editing;
-    shell.toggleAttribute('data-anim-posing', editing && pending.size > 0);
+    shell.toggleAttribute('data-anim-posing', editing && waiting());
     const tab = shownTab();
     // How many remarks wait in the diagnostic: said on its tab, whatever pane is shown.
     const remarks = remarkCount(room() ?? lab.session().world.room);
@@ -1468,7 +1490,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       shownRoom = current;
       wasEditing = editing;
       if (editing && current) {
-        if (!findClip(current.animations, clipId)) { clipId = current.animations?.clips[0]?.id; time = 0; pending.clear(); }
+        if (!findClip(current.animations, clipId)) { clipId = current.animations?.clips[0]?.id; time = 0; pending.clear(); cameraDraft = undefined; }
         const open = clip();
         if (!findTrack(open, activeTrack)) activeTrack = undefined;
         time = Math.min(time, open?.duration ?? 0);
@@ -1477,10 +1499,11 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
           for (const index of items) if (index >= count) items.delete(index);
           if (!items.size) selection.delete(id);
         }
+        if (cameraDraft && [cameraDraft.follow, cameraDraft.ride].some(id => id !== undefined && id !== 'robot' && !current.entities.some(entity => entity.id === id))) cameraDraft = undefined;
         for (const id of [...pending.keys()]) if (!current.entities.some(entity => entity.id === id)) pending.delete(id);
         editor.setPose(hooks);
         // A setting changed while the preview played: it goes on from the same instant, with the new value.
-        const resume = preview?.running === true && !pending.size;
+        const resume = preview?.running === true && !waiting();
         rebuildPreview();
         if (resume && preview && clip()) {
           preview.play(clipId!, prefs.mode);
@@ -1493,6 +1516,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
         preview = undefined;
         attached = session;
         pending.clear();
+        cameraDraft = undefined;
         const engine = session.world.animation;
         if (engine) engine.tracing = true;
         message.textContent = 'Le niveau joue : pause, tick par tick, signaux forcés et état des animations ci-dessous. « Éditer » revient à l’atelier.';
@@ -1537,7 +1561,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       if (go === 'play') return play();
       if (go === 'stop') return stop();
       if (preview?.running) preview.pause();
-      if (go === 'forward' && preview && !pending.size) {
+      if (go === 'forward' && preview && !waiting()) {
         // A real simulation step: events fire and waits hold, exactly as in play.
         preview.stepOnce(current.id, prefs.mode);
         const state = preview.state(current.id);

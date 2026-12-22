@@ -611,7 +611,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
           ? checkField('item.cut', 'Coupe franche', shot.ease === 'step', cut => { const { ease: _ease, ...rest } = shot; void _ease; set(cut ? { ...rest, ease: 'step' } : rest); }, 'L’image saute à cette clé au lieu d’y aller.', locked || index === 0)
           : easeField('item.ease', 'Arrivée à ce plan', shot.ease ?? 'smoothstep', ease => set({ ...shot, ease }), '« Palier » : coupe franche.', locked || index === 0),
       );
-      const view = shotView(bench.animations(), shot);
+      const view = Math.abs(bench.time() - shot.t) < 1e-3 ? bench.filming.current() : shotView(bench.animations(), shot);
       // The settings are read and written with things where they are at this key.
       const there = () => { if (Math.abs(bench.time() - shot.t) > 1e-3) bench.seek(shot.t); };
       if (view) box.append(...cameraViewFields(bench, view, bench.filming.locate, (change, text) => { there(); bench.filming.change(change, text); }, () => { there(); bench.filming.pick(); }, locked));

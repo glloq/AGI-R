@@ -15,7 +15,8 @@ import type { Workbench } from './workbench';
 /**
  * The cinematic camera as an object of the view (docs/144): it is taken, moved and turned with
  * the same arrows and rings as the objects, or flown by looking through it. Whatever moves it
- * writes one key of the open animation's camera track at the play head, in one undo step.
+ * prepares its place, as a pose does: « Poser une clé » (or « Auto ») writes it in the open
+ * animation's camera track at the play head, in one undo step.
  */
 type CameraTrack = TrackOf<'camera'>;
 type Vec3 = readonly [number, number, number];
@@ -32,8 +33,11 @@ export interface CameraToolHost {
   through(): boolean;
   setThrough(on: boolean): void;
   readonly locate: Locate;
-  /** Shows the track with a change not written yet (undefined: the document's again). */
-  draft(track: CameraTrack | undefined): void;
+  /** The place set in the view and not keyed yet; `draft` shows one (undefined: the document's again). */
+  waiting(): CameraView | undefined;
+  draft(view: CameraView | undefined): void;
+  /** « Auto » is ticked: each move writes its key at once. */
+  auto(): boolean;
   drawGuides(): void;
 }
 
@@ -45,7 +49,7 @@ const AXES = { x: 0, y: 1, z: 2 } as const;
 const WHEEL_REST = 300;
 const PATH_STEPS = 64;
 
-type Drag = { readonly pointer: number; readonly x: number; readonly y: number; readonly base: CameraView; next?: CameraView; readonly move: (event: PointerEvent) => CameraView | undefined; readonly text: string; hot?: Axis };
+type Drag = { readonly pointer: number; readonly x: number; readonly y: number; readonly base: CameraView; readonly before: CameraView | undefined; next?: CameraView; readonly move: (event: PointerEvent) => CameraView | undefined; readonly text: string; hot?: Axis };
 
 export type CameraTool = ReturnType<typeof mountCameraTool>;
 
@@ -74,9 +78,11 @@ export function mountCameraTool(host: CameraToolHost) {
     const shots = clip && preview?.engine.compiled.byId.get(clip.id)?.shots;
     return shots && preview.engine.shotPose(shots, time, preview.seconds, out) ? out : undefined;
   }
-  /** The view to change: the one of the key at the play head, else the picture between its keys. */
+  /** The view to change: the one waiting for its key, else the one of the key at the play head, else the picture between its keys. */
   function current(): CameraView | undefined {
     const source = track();
+    const waits = source && host.waiting();
+    if (waits) return waits;
     const now = source && poseAt(bench.time());
     return now && viewAt(bench.animations(), source, bench.time(), now, host.locate);
   }
@@ -95,14 +101,33 @@ export function mountCameraTool(host: CameraToolHost) {
     const time = bench.time();
     const fresh = shotAt(source, time) < 0;
     if (!bench.changeClip(clip => updateTrack(clip, source.id, item => (item.type === 'camera' ? keyCamera(item, time, view) : item)), `${text} : clé ${fresh ? 'posée' : 'changée'} à ${tidy(time)} s.`)) return false;
-    const written = track();
-    if (written) bench.select(new Map([[written.id, new Set([shotAt(written, time)])]]), written.id);
+    selectKey();
     return true;
   }
-  /** Changes the camera at the play head (the inspector's fields): one key, one undo step. */
+  /** The key under the play head becomes the chosen one. */
+  function selectKey() {
+    const written = track();
+    const at = written ? shotAt(written, bench.time()) : -1;
+    if (written && at >= 0) bench.select(new Map([[written.id, new Set([at])]]), written.id);
+  }
+  /** What a gesture of the view leaves: a place that waits for its key, or the key itself with « Auto ». */
+  function leaveAt(view: CameraView, text: string) {
+    const refusal = blocked(track());
+    if (refusal) { host.draft(undefined); bench.report(refusal); bench.refresh(); return; }
+    if (host.auto()) { write(view, text); return; }
+    host.draft(view);
+    bench.report(`${text}, en attente : « Poser une clé » (Entrée) l’enregistre à ${tidy(bench.time())} s, Échap l’abandonne.`);
+    bench.refresh();
+  }
+  /** Changes a setting of the camera at the play head: in the key there, else the change waits for its key. */
   function change(apply: CameraChange, text: string) {
+    const source = track();
     const view = current();
-    return view !== undefined && write(apply(view, host.locate), text);
+    if (!source || !view) return false;
+    const next = apply(view, host.locate);
+    if (shotAt(source, bench.time()) >= 0) return write(next, text);
+    leaveAt(next, text);
+    return true;
   }
 
   function hold(next: Handle | undefined) {
@@ -211,7 +236,7 @@ export function mountCameraTool(host: CameraToolHost) {
       return node;
     };
     group.replaceChildren(
-      button('hold', 'camera', 'Prendre la caméra', 'Prendre la caméra dans la vue : ses flèches la déplacent, la clé se pose à la tête de lecture', held !== undefined && !through, () => { if (through) host.setThrough(false); hold(held && !through ? undefined : 'camera'); }),
+      button('hold', 'camera', 'Prendre la caméra', 'Prendre la caméra dans la vue : ses flèches la déplacent, « Poser une clé » l’enregistre à la tête de lecture', held !== undefined && !through, () => { if (through) host.setThrough(false); hold(held && !through ? undefined : 'camera'); }),
       ...(held && !through ? [
         button('move', 'move', 'Déplacer', 'Déplacer la caméra (flèches X, Y, Z), ou la boule jaune : le point qu’elle regarde', mode === 'move', () => { mode = 'move'; refresh(); }),
         button('rotate', 'rotate', 'Tourner', 'Tourner la caméra (anneaux). Une caméra qui vise un point ou un objet se tourne seule', mode === 'rotate', () => { mode = 'rotate'; held = 'camera'; refresh(); }),
@@ -219,7 +244,7 @@ export function mountCameraTool(host: CameraToolHost) {
       button('aim', 'pipette', 'Viser', 'Viser : cliquez dans la vue l’objet ou le point que la caméra doit garder au centre', picking, () => pick()),
       button('through', 'eye', 'Piloter', 'Piloter : voir par la caméra et la déplacer (glisser : tourner ; clic droit : glisser ; molette : avancer)', through, () => {
         host.setThrough(!through);
-        if (!through) bench.report('Vous voyez par la caméra. Glisser : la tourner ; clic droit : la faire glisser ; molette : avancer ou reculer. Chaque geste pose une clé à la tête de lecture.');
+        if (!through) bench.report('Vous voyez par la caméra. Glisser : la tourner ; clic droit : la faire glisser ; molette : avancer ou reculer. Puis « Poser une clé » (Entrée).');
       }),
       button('inset', 'panelRight', 'Petit aperçu', 'Montrer en petit, dans un coin, ce que voit la caméra', inset, () => { inset = !inset; refresh(); }),
     );
@@ -276,12 +301,11 @@ export function mountCameraTool(host: CameraToolHost) {
     const base = current();
     const refusal = blocked(track());
     if (!base || refusal) { if (refusal) bench.report(refusal); return; }
-    drag = { pointer: event.pointerId, x: event.clientX, y: event.clientY, base, ...made };
+    drag = { pointer: event.pointerId, x: event.clientX, y: event.clientY, base, before: host.waiting(), ...made };
     (event.target as HTMLElement).setPointerCapture?.(event.pointerId);
   }
   function preview(view: CameraView) {
-    const source = track();
-    if (source) host.draft(keyCamera(source, bench.time(), view));
+    if (track()) host.draft(view);
   }
 
   /** Looking through the camera: the pointer turns it, slides it or carries it around its aim. */
@@ -395,13 +419,14 @@ export function mountCameraTool(host: CameraToolHost) {
     swallow(event);
     const { next, text } = drag;
     drag = undefined;
-    if (next) write(next, text);
+    if (next) leaveAt(next, text);
     else refresh();
   }
   function cancel() {
     if (!drag) return;
+    const { before } = drag;
     drag = undefined;
-    host.draft(undefined);
+    host.draft(before);
   }
 
   function wheel(event: WheelEvent) {
@@ -423,7 +448,8 @@ export function mountCameraTool(host: CameraToolHost) {
     clearTimeout(flown.timer);
     const { base } = flown;
     flown = undefined;
-    write(base, 'Caméra avancée ou reculée');
+    // Keyed or given up meanwhile (Entrée, Échap): nothing waits any more.
+    if (host.waiting()) leaveAt(base, 'Caméra avancée ou reculée');
   }
 
   // ---- « Viser » ------------------------------------------------------------------------------------
@@ -465,7 +491,9 @@ export function mountCameraTool(host: CameraToolHost) {
   watch.observe(stage);
 
   return {
-    refresh, film, current, change, hold, pick, settle,
+    refresh, film, current, change, hold, pick, settle, selectKey,
+    /** Why no key can be written at the play head, if so. */
+    get refusal() { return blocked(track()); },
     /** The camera (or its aim) is the thing taken in the view. */
     get held() { return held !== undefined; },
     get ownsGizmo() { return owned; },

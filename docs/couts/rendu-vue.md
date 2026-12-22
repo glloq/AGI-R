@@ -25,3 +25,7 @@ Un modèle articulé et R-01 sont dessinés en un maillage par matière, chaque 
 ## Projecteurs d'images (PROJ-1, 2026-12-22)
 
 Par projecteur allumé : un plan (texture d'écran, comme un écran plat) et un faisceau de 4 triangles additifs, soit 2 appels de dessin en plus de l'appareil (168 à 600 triangles). Deux petits shaders, compilés au premier projecteur ; aucune lumière, aucune ombre. `projector-picture.ts` et les peintres d'animations sont chargés à la demande. Complexe en édition, vue d'ensemble : 352 → 366 appels, 28 397 → 29 861 triangles (jauge 233 → 241 %) pour deux projecteurs, une toile et un interrupteur. Voir [docs/135](../135-projecteurs.md).
+
+## Petit aperçu de la caméra (CAMERA-1, docs/144)
+
+En édition seulement, quand une cinématique est ouverte dans Animer : un second rendu de la scène dans un coin (150 à 320 px de large), avec les images déjà dues, donc jusqu'au double des appels de dessin de ces images. Rien en jeu. Le bouton « Petit aperçu » le coupe.
