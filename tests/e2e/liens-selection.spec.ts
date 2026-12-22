@@ -122,3 +122,23 @@ test('ZIA pose une question : « Faire… » relie une réponse au niveau sans t
   await page.locator('[data-dlg-sends] [data-dlg-reaction]').click();
   await expect(page.locator('[data-rx-sentence]')).toContainText('Voyant libre', { timeout: 20_000 });
 });
+
+test('Sons et Orchestrer : une ambiance démarre sur un bouton ; un son programmé ouvre sa séquence', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
+  const dock = page.locator(hooks.sons.dock);
+  await expect(dock).toBeVisible({ timeout: 25_000 });
+  const right = page.locator('[data-panel="right"] .sound-right');
+  await page.locator('[data-sound-add]').click();
+  await page.locator('.sound-add button[data-kind="continuous"]').first().click();
+  await dock.locator('.sound-map').click({ position: { x: 200, y: 200 } });
+  const start = right.getByLabel('Lancer l’ambiance');
+  const button = await start.locator('option[value^="on:"]').first().getAttribute('value');
+  await start.selectOption(button);
+  await expect(right.getByLabel('Lancer l’ambiance')).toHaveValue(button!);
+
+  await page.locator('[data-panel="left"] [data-scripted-sounds]').click();
+  await right.locator('[data-scripted-open="reaction"]').first().click();
+  await expect(page.locator('[data-rx-sentence]').first()).toBeVisible({ timeout: 20_000 });
+  await expect(dock).toBeHidden();
+});
