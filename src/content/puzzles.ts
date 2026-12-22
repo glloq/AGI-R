@@ -64,7 +64,7 @@ export const arcadeCabinetPrefab: MiniGamePrefab = {
   label: 'Borne d’arcade',
   entities: [
     { id: 'cabinet', label: 'Borne d’arcade', position: [0, 0.75, 0], size: [0.62, 1.5, 0.6], color: CABINET_COLORS.paddle, solid: true, model: 'arcade-cabinet',
-      mechanism: { type: 'terminal', prompt: MINI_GAMES.paddle.prompt, answers: ['raquettes'], grid: { game: 'paddle', size: 4, seed: 3001, window: { frame: 'arcade' } } } } as Entity,
+      mechanism: { type: 'terminal', prompt: MINI_GAMES.paddle.prompt, answers: ['raquettes'], grid: { generation: 'g1', game: 'paddle', size: 4, seed: 3001 } } } as Entity,
     // Its reward by default, as the screens before it: a light that turns on once won.
     { id: 'lamp', label: 'Voyant de la borne', position: [0.45, 1.3, 0], size: [0.1, 0.1, 0.1], color: '#6fdc8c', solid: false, mechanism: { type: 'lamp' } } as Entity,
   ],

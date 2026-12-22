@@ -2,6 +2,7 @@
  * MJ-3 (docs/86) « Rythme »: notes fall in three columns; play each one when it touches the line.
  * A note let through or a press with no note near counts as a miss.
  */
+import { plate } from './industrial';
 import { random } from '../../content/grid-games';
 import { arcade, arcadePreview, clear, block, roundRect, type ArcadeGame, type ArcadeState } from './arcade';
 
@@ -45,6 +46,26 @@ export const rhythmGame: ArcadeGame<RhythmState> = {
     else if (state.hits >= state.goal) state.phase = 'won';
   },
   draw(g, state, palette) {
+    if (palette.generation === 'g2') {
+      g.fillStyle = palette.background; g.fillRect(0, 0, W, H);
+      const reach = speedOf(state) * 0.17;
+      g.textAlign = 'center'; g.font = 'bold 20px monospace';
+      for (let lane = 0; lane < LANES; lane++) {
+        const x = LEFT + lane * LANE_W;
+        plate(g, x + 3, 0, LANE_W - 6, H, '#263d4b');
+        g.fillStyle = state.glow[lane]! > 0 ? palette.accent : '#36695f';
+        g.fillRect(x + 6, LINE - reach, LANE_W - 12, reach * 2);
+        g.fillStyle = '#ffffff'; g.fillRect(x + 4, LINE - 2, LANE_W - 8, 4);
+        g.fillStyle = palette.background; g.fillRect(x + 23, 326, 64, 29);
+        g.fillStyle = palette.ink; g.fillText((lane + 1) + ' ' + 'JKL'[lane], x + LANE_W / 2, 347);
+      }
+      for (const note of state.notes) {
+        const x = LEFT + note.lane * LANE_W;
+        plate(g, x + 14, Math.round(note.y) - 9, LANE_W - 28, 18, '#ffbe58');
+        g.fillStyle = palette.background; g.fillRect(x + 20, Math.round(note.y) - 2, LANE_W - 40, 4);
+      }
+      return;
+    }
     clear(g, W, H, palette);
     for (let lane = 0; lane < LANES; lane++) {
       g.fillStyle = state.glow[lane]! > 0 ? palette.accent : palette.dim;

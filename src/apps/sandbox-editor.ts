@@ -1788,8 +1788,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     if (!editing() || (event.target !== document.body && !(event.target instanceof HTMLCanvasElement) && !history)) return;
     // An atelier that has the keyboard (Meshs, docs/53 § 6) takes its own shortcuts: the room's rest.
     if (document.querySelector('[data-atelier-keys]:not([hidden])')) return;
-    // A canvas of a dialog (the floor plan's) has its own keys: Échap, Suppr, R, I… are not the view's.
-    if (event.target instanceof HTMLCanvasElement && event.target.closest('dialog')) return;
+    // Dialogs and « Jouer ici » own their keys. Arrows must not move the selected cabinet.
+    if (event.target instanceof HTMLCanvasElement && event.target.closest('dialog, [data-mini-stage]')) return;
     // The preview uses camera navigation and selection, with room history still available.
     if (savedTool && event.target instanceof HTMLCanvasElement && stage.contains(event.target)) {
       const undoRedo = (event.ctrlKey || event.metaKey) && ['z', 'y'].includes(event.key.toLowerCase());

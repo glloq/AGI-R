@@ -7,6 +7,15 @@ import { CABINET_COLORS, MINI_GAMES, type MiniGameId } from './mini-games';
 
 /** The drawing of each icon (SVG children); `c` is the game's colour. */
 const SHAPES: Readonly<Record<MiniGameId, (c: string) => string>> = {
+  'black-box': c => `<g stroke="${c}" fill="none" stroke-width="2"><path d="M1 7h5M1 17h5M18 12h5M6 4h12v16H6zM10 9a2 2 0 1 1 2 2v2m0 2v2"/></g>`,
+  'fault-finder': c => `<g stroke="${c}" fill="none" stroke-width="2"><path d="M1 7h6l3 6 3-8 3 5h7M1 18h7m8 0h7M12 14v4m0 2v2"/></g>`,
+  'microcode': c => `<path d="M2 5h12v6H8v8h10m-4-4 5 4-5 4M18 3l4 4-4 4" fill="none" stroke="${c}" stroke-width="2"/>`,
+  'synchronizer': c => `<path d="M2 8h4V3h5v5h11M2 19h4v-6h5v6h11M8 1v22" fill="none" stroke="${c}" stroke-width="2"/>`,
+  beams: c => `<path d="M2 17h5V7h10v10h5M4 4l6 6m4 0 6-6M4 14l6 6m4 0 6-6" stroke="${c}" stroke-width="2" fill="none"/>`,
+  'relay-bench': c => `<path d="M1 12h8m6 0h8M9 5v14m6-14v14M5 21L19 3" stroke="${c}" stroke-width="2" fill="none"/>`,
+  'inspection-cms': c => `<path d="M6 3h12v18H6zM2 6h4m-4 6h4m-4 6h4M18 6h4m-4 6h4m-4 6h4M9 7h3" stroke="${c}" stroke-width="2" fill="none"/>`,
+  'factory-flow': c => `<path d="M2 14h20v5H2zM5 14V6h6v8M14 14V3h6v11" fill="none" stroke="${c}" stroke-width="2"/>`,
+  classifier: c => `<g stroke="${c}" stroke-width="2" fill="none"><circle cx="5" cy="6" r="3"/><path d="M2 20l4-7 4 7zM10 6h4l4 6-5 5M18 12h5"/></g>`,
   target: c => `<circle cx="12" cy="12" r="9" fill="none" stroke="${c}" stroke-width="2.5"/><circle cx="12" cy="12" r="4" fill="${c}"/>`,
   pairs: c => `<rect x="3" y="5" width="8" height="14" rx="2" fill="${c}"/><rect x="13" y="5" width="8" height="14" rx="2" fill="none" stroke="${c}" stroke-width="2"/><circle cx="7" cy="12" r="2" fill="#fff"/>`,
   lights: c => `<circle cx="7" cy="7" r="3.2" fill="${c}"/><circle cx="17" cy="7" r="3.2" fill="none" stroke="${c}" stroke-width="1.8"/><circle cx="7" cy="17" r="3.2" fill="none" stroke="${c}" stroke-width="1.8"/><circle cx="17" cy="17" r="3.2" fill="${c}"/>`,
@@ -28,6 +37,6 @@ const SHAPES: Readonly<Record<MiniGameId, (c: string) => string>> = {
 };
 
 /** The icon of `game` as an inline SVG, its name as the accessible label. */
-export function miniGameIcon(game: MiniGameId, size = 24) {
-  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" role="img" aria-label="${MINI_GAMES[game].label}">${SHAPES[game](CABINET_COLORS[game])}</svg>`;
+export function miniGameIcon(game: MiniGameId, size = 24, color: string = CABINET_COLORS[game]) {
+  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" role="img" aria-label="${MINI_GAMES[game].label}">${SHAPES[game](color)}</svg>`;
 }
