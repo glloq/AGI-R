@@ -122,6 +122,18 @@ export const worldSnapshotSchema = z.strictObject({
   routeWaits: z.optional(z.record(id, z.number().check(z.gte(0), z.lte(30)))),
   /** Trap platforms (v97, lot P-3): fallen or not, and seconds R-01 stood on one or since it fell. */
   traps: z.optional(z.record(id, z.strictObject({ down: z.boolean(), seconds: z.number().check(z.gte(0), z.lte(120)) }))),
+  /** The slimes (docs/147): their clock, whose turn it is to decide, and where each one is and what it is after. */
+  slimes: z.optional(z.strictObject({
+    tick: z.int().check(z.gte(0)), cursor: z.int().check(z.gte(0)),
+    actors: z.record(id, z.strictObject({
+      at: position, yaw: finite, fall: finite, contact: z.boolean(), recoil: z.int().check(z.gte(0), z.lte(300)),
+      steering: z.strictObject({
+        mode: z.enum(['sleep', 'follow', 'observe', 'search']), enabled: z.boolean(), detected: z.boolean(), blocked: z.boolean(),
+        dueTick: z.int(), phase: z.int(), lastSeenTick: z.int(), targetX: finite, targetZ: finite, heading: finite, speed: positive,
+        detourHeading: finite, detourUntil: z.int(), side: z.union([z.literal(-1), z.literal(1)]),
+      }),
+    })),
+  })),
   /** The last checkpoint R-01 went through (lot P-3b). */
   checkpoint: z.optional(z.strictObject({ position, heading: z.number() })),
   /** Where a fall into a pit sends R-01 back (lot P-3), then the safe place after it. */

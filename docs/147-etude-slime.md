@@ -1,14 +1,15 @@
 # 147 — Étude du slime (PNJ qui poursuit R-01)
 
-Étude demandée par greg le 2026-12-22 à partir de `feat/slime-monochenille`. Branche d'essai, **pas une
-fonctionnalité du jeu** : rien n'est fusionné sur `main`. Complète [slime-monochenille.md](slime-monochenille.md)
+Étude demandée par greg le 2026-12-22 à partir de `feat/slime-monochenille`. **SLIME-1 est réalisé**
+(voir § 6) ; les § 2 et 3 gardent les mesures de l'essai. Complète [slime-monochenille.md](slime-monochenille.md)
 et [slime-reactions.md](slime-reactions.md).
 
 ## 1. Verdict
 
 Faisable, pour un coût faible. Le mesh, le suivi et l'ordonnanceur de la branche ont été repris tels
 quels ; l'essai les raccorde au vrai monde (`src/runtime/slimes.ts`), à la vue, à l'inspecteur et à
-Orchestrer. Carte jouable : `src/content/maps/essai-slime.ts` (`?scene=slime`).
+Orchestrer. Terrain d'essai des tests : `tests/essai-slime.ts`.
+En jeu : la pièce sombre de Complexe (`99-slime.ts`).
 
 ## 2. Ce que l'essai montre
 
@@ -35,8 +36,8 @@ Conteneur de développement, pas le PC cible : les durées ne valent que comme o
   Huit slimes en mouvement simultané dans Complexe n'ont pas été mesurés (par proportion : 0,4 ms).
 - **Dessin** : 168 triangles (80 de loin), doublés par le contour ; 2 appels de dessin pour tous les
   slimes d'un même niveau de détail, 4 au plus. Vérifié dans Chromium sur le banc (1 à 128 slimes).
-- **Poids** : +6,3 ko gz dans le jeu (446,1 → 452,4) car l'essai charge tout au départ. Au-dessus de la
-  cible de 450 : l'intégration doit le charger à la demande.
+- **Poids** : +6,3 ko gz dans le jeu (446,1 → 452,4) quand l'essai chargeait tout au départ. Avec
+  SLIME-1, chargé à la demande : 447 ko, sous la cible de 450.
 - **Non mesuré** : images par seconde sur le vieux PC.
 
 ## 4. Limites
@@ -45,10 +46,10 @@ Conteneur de développement, pas le PC cible : les durées ne valent que comme o
 2. Il oublie vite : à la dernière position vue, il se rendort sans chercher.
 3. Avec les réglages de la branche (arrêt à 0,8 m), il ne touche jamais R-01 : d'où le tempérament
    « chasseur », qui s'arrête sur la boîte de R-01.
-4. R-01 ne peut ni le pousser ni le repousser. Un contact doit avoir une suite (recul, partie perdue).
+4. R-01 ne peut ni le pousser ni le repousser. SLIME-1 fait reculer le
+   slime une seconde après un contact, puis il souffle une seconde.
 5. Les sauts ne sont pas raccordés : dessinés sur la branche, sans collision vérifiée.
-6. Non faits dans l'essai : sauvegarde de la position (une reprise le remet à sa place), carte de
-   catalogue, actions d'Orchestrer, sons, tapis roulants, ascenseurs, caisses poussées, portes battantes.
+6. Non faits : actions d'Orchestrer, sons, tapis roulants, ascenseurs, caisses poussées, portes battantes.
 
 ## 5. Intégration proposée
 
@@ -58,7 +59,7 @@ déclencheur qui nomme l'objet. L'essai le suit : « Quand *Slime* voit / perd d
 Aucun objet auxiliaire, et le comportement apparaît seul dans Orchestrer (`builtin-logic.ts`).
 
 - **Construire** : une carte « Slime » ; dans l'inspecteur, Curieux ou Chasseur, « Voit jusqu'à », « Vitesse ».
-- **Orchestrer, quand** : voit R-01, le perd de vue, le touche (fait dans l'essai).
+- **Orchestrer, quand** : voit R-01, le perd de vue, le touche (fait).
 - **Orchestrer, faire** : réveiller, endormir, rentrer chez lui, sauter (à faire).
 - **Conséquence du contact** : au choix de l'auteur, avec les actions existantes (« Faire perdre la partie »).
 
@@ -66,9 +67,9 @@ Aucun objet auxiliaire, et le comportement apparaît seul dans Orchestrer (`buil
 
 | Lot | Contenu |
 |---|---|
-| SLIME-1 | Chargement à la demande, sauvegarde, carte de catalogue, tempéraments, recul après contact |
+| SLIME-1 (fait) | Chargement à la demande, sauvegarde, carte de catalogue, tempéraments, recul après contact |
 | SLIME-2 | Actions d'Orchestrer (réveiller, endormir, rentrer), patrouille sur trajet, sons |
 | SLIME-3 | Recherche après perte de vue, contournement des trous et des caisses |
 | SLIME-4 | Petit saut sur une marche, avec collisions vérifiées |
 
-SLIME-1 suffit pour un premier niveau. Avant fusion : mesure sur le vieux PC de greg.
+SLIME-1 suffit pour un premier niveau. Reste à mesurer sur le vieux PC de greg.

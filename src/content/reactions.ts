@@ -187,7 +187,7 @@ export const capsuleEvents = ['charging', 'charged'] as const;
 export type CapsuleEvent = (typeof capsuleEvents)[number];
 export const capsuleEventWords: Readonly<Record<CapsuleEvent, string>> = { charging: 'commence à recharger R-01', charged: 'a rechargé R-01 (batterie pleine)' };
 
-/** Essai docs/147: what a slime publishes to the reactions, whatever its temper. */
+/** SLIME-1 (docs/147): what a slime publishes to the reactions, whatever its temper. */
 export const slimeEvents = ['sees', 'loses', 'touches'] as const;
 export type SlimeEvent = (typeof slimeEvents)[number];
 export const slimeEventWords: Readonly<Record<SlimeEvent, string>> = { sees: 'voit R-01', loses: 'perd R-01 de vue', touches: 'touche R-01' };
@@ -228,7 +228,7 @@ const triggerSchema = z.discriminatedUnion('on', [
    * becomes full there (`charged`).
    */
   z.strictObject({ on: z.literal('capsule'), entity: id, event: z.enum(capsuleEvents) }),
-  /** Essai docs/147: a slime sees R-01, loses it or touches it. */
+  /** SLIME-1 (docs/147): a slime sees R-01, loses it or touches it. */
   z.strictObject({ on: z.literal('slime'), entity: id, event: z.enum(slimeEvents) }),
 ]);
 export type Trigger = z.infer<typeof triggerSchema>;

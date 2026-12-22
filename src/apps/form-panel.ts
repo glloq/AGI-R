@@ -33,7 +33,7 @@ export function formSection(entity: Entity, update: Update, room?: Room, edit?: 
   if (!form && isFloorBelt(entity)) return beltSection(entity, update, room, edit);
   // An industrial conveyor (lot TAPIS-1): ready sizes, length, width, height in metres.
   if (!form && isIndustrialConveyor(entity)) return conveyorSection(entity, update);
-  // Essai docs/147: a slime, its temper and its sight.
+  // SLIME-1 (docs/147): a slime, its temper and its sight.
   if (!form && entity.slime) return slimeSection(entity, update);
   // A mobile robot of the kit (lot ROBOTS-1): how it travels.
   const robot = form ? undefined : robotSection(entity, update, room, animate);

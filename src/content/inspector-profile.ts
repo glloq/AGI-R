@@ -10,6 +10,7 @@ import { formLabel } from './forms';
  * marking has its own content. An entity that already has a material stays editable.
  */
 export function materialRefusal(entity: Entity): string | undefined {
+  if (entity.slime) return 'Un slime garde son dessin : seule sa couleur change.';
   if (entity.surface) return undefined;
   if (entity.mechanism?.type === 'decal') return 'Un affichage se règle par son contenu, pas par un matériau.';
   if (entity.shape === 'ramp' || entity.shape === 'stairs') return 'Une rampe ou un escalier garde ses marches du kit.';
@@ -116,6 +117,7 @@ export function foldKind(entity: Entity | undefined): string {
   if (entity.mechanism) return `mechanism-${entity.mechanism.type}`;
   if (entity.importedModel) return 'imported';
   if (entity.model) return 'decor';
+  if (entity.slime) return 'slime';
   return entity.surface ? 'block-material' : 'block';
 }
 

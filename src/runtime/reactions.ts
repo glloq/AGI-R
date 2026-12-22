@@ -265,7 +265,7 @@ export class Reactions {
     this.activated.add(`capsule:${entity}:${event}`);
   }
 
-  /** Essai docs/147: a slime saw R-01, lost it or touched it. */
+  /** SLIME-1 (docs/147): a slime saw R-01, lost it or touched it. */
   slime(entity: string, event: SlimeEvent) {
     this.activated.add(`slime:${entity}:${event}`);
   }

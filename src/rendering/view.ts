@@ -18,9 +18,8 @@ import { applyShadowFilter, installShadowFilter, SHADOW_RADIUS } from './shadow-
 import { needsLights } from './lit-material';
 import { darkRoom, darkRooms, defaultReflections, lampShadowRule, shadowFilter, type EngineSettings } from '../content/engine-settings';
 import { acquireRenderer, releaseRenderer } from './renderer-pool';
-import { SlimeBatch, type SlimeRenderState } from './slime/batch';
-import { createSlimePose, updateSlimePose } from './slime/pose';
-import { projectedSlimeDiameter } from './slime/motion';
+import { loadSlimeLot, slimeLot } from './slime/loader';
+import type { SlimeLot } from './slime/lot';
 import { Outlines, outlinedEntity } from './outline';
 import { leanShadowMap } from './shadow-target';
 import { bdTones } from './bd-tones';
@@ -188,8 +187,8 @@ export class View {
     mount?: CameraMount;
     /** Wheels, legs or propellers of a mobile robot that travels (lot ROBOTS-1). */
     walker?: KitRig;
-    /** Essai docs/147: how a slime is drawn, by the lot of the room. */
-    slime?: SlimeRenderState;
+    /** A slime (docs/147): drawn by the room's lot, not by its object. */
+    slime?: true;
     /** Workshop capsule (ADR 0148): its parts follow the World's pose (capsule-visual.ts). */
     capsule?: CapsuleVisual;
   }[] = [];
@@ -970,6 +969,7 @@ export class View {
       const [x, y, z] = entity.position;
       if (belt.update({ x, y, z }, world.beltTravel(entity.id), world.visible(entity))) this.changes++;
     }
+    this.slimes?.begin();
     for (const item of this.dynamic) {
       const { entity, object } = item;
       // Edit mode shows the document: every entity (hidden markings too) at its authored place.
@@ -1100,7 +1100,7 @@ export class View {
           }
         }
       }
-      if (item.slime) this.poseSlime(item.slime, entity, object, world);
+      if (item.slime && this.slimes?.pose(entity, object, this.editable ? undefined : world.slimes?.actor(entity.id), world.player, this.camera, this.renderer.domElement.height, this.editable)) this.changes++;
       if (item.capsule) {
         const pose = world.capsules.pose(entity.id);
         if (pose && item.capsule.update(pose)) {
@@ -1154,10 +1154,7 @@ export class View {
         }
       }
     }
-    if (this.slimeLot) {
-      this.slimeLot.setOutline(this.comic);
-      this.slimeLot.update(this.dynamic.flatMap(item => item.slime ? [item.slime] : []));
-    }
+    this.slimes?.end(this.comic);
     // Light through the openings follows their leaves (lot GR-5c); in the editor, every door is open.
     if (this.roomMask.openSpills(leaf => this.editable ? 1 : this.leaves.get(leaf))) this.changes++;
     // Pieces of line on a floor hatch follow it (docs/54 § 4.3).
@@ -1912,34 +1909,18 @@ export class View {
    * Creates the visual of one entity and adds it to the scene. Returns false for a static prop
    * that belongs in the merged batches (never in edit mode).
    */
-  /** Essai docs/147: the slimes of the room, drawn together. */
-  private slimeLot?: SlimeBatch;
-  private makeSlimes() {
-    const lot = new SlimeBatch(32);
-    this.scene.add(lot.root);
-    this.zoneResources.push(lot);
-    return lot;
-  }
-
-  private readonly slimeView = new T.Vector3();
-  private poseSlime(pose: SlimeRenderState, entity: Entity, object: T.Object3D, world: World) {
-    const actor = this.editable ? undefined : world.slimes?.actors.find(item => item.entity.id === entity.id);
-    const yaw = actor?.yaw ?? ((entity.yaw ?? 0) * 90 + (entity.angle ?? 0)) * Math.PI / 180;
-    const [px, , pz] = world.player;
-    // Its eyes lead its body: they turn first towards R-01 while it is awake.
-    const aware = actor !== undefined && actor.steering.mode !== 'sleep';
-    const side = Math.atan2(px - object.position.x, pz - object.position.z) - yaw;
-    const depth = -this.slimeView.copy(object.position).applyMatrix4(this.camera.matrixWorldInverse).z;
-    const before = pose.phase + pose.yaw + pose.gazeX + pose.blink + pose.x + pose.z;
-    updateSlimePose(pose, {
-      x: object.position.x, y: object.position.y + 0.013, z: object.position.z, yaw, visible: object.visible,
-      diameter: projectedSlimeDiameter(entity.size[0] / 2, depth, this.renderer.domElement.height, this.camera.fov * Math.PI / 180),
-      travel: actor?.travel ?? 0,
-      gazeX: aware ? Math.max(-0.3, Math.min(0.3, Math.atan2(Math.sin(side), Math.cos(side)) * 0.4)) : 0,
-      blink: aware || this.editable ? 1 : 0.35,
-    }, entity.size[0] / 2);
-    if (actor) actor.travel = 0;
-    if (before !== pose.phase + pose.yaw + pose.gazeX + pose.blink + pose.x + pose.z) this.changes++;
+  /** The slimes of the room (docs/147), drawn together; their module comes with the first one. */
+  private slimes?: SlimeLot;
+  private drawSlimes() {
+    if (this.slimes) return;
+    const build = () => {
+      if (this.disposed || this.slimes) return;
+      this.slimes = new (slimeLot()!.SlimeLot)(this.scene);
+      this.zoneResources.push(this.slimes);
+      this.changes++;
+    };
+    if (slimeLot()) build();
+    else void loadSlimeLot().then(build, () => undefined);
   }
 
   private addEntity(entity: Entity) {
@@ -2001,8 +1982,8 @@ export class View {
         this.zoneResources.push(geometry, none);
         object.add(new T.Mesh(geometry, none));
       }
-      this.slimeLot ??= this.makeSlimes();
-      this.dynamic.push({ entity, object, slime: createSlimePose(entity.id) });
+      this.drawSlimes();
+      this.dynamic.push({ entity, object, slime: true });
       this.scene.add(object);
       return true;
     }

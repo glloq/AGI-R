@@ -24,6 +24,10 @@ export interface SlimeRenderState {
   gazeY: number;
   blink: number;
   visible?: boolean;
+  /** Colour of its body (`#rrggbb`), the reference red when absent. */
+  color?: string;
+  /** Its own radius (m), the batch's when absent. */
+  radius?: number;
 }
 
 interface LodBucket {
@@ -31,12 +35,15 @@ interface LodBucket {
   body: InstancedMesh<BufferGeometry, MeshStandardMaterial>;
   ink: InstancedMesh<BufferGeometry, MeshBasicMaterial>;
   state: InstancedBufferAttribute;
+  tint: InstancedBufferAttribute;
   ids: string[];
   count: number;
   matrixDirty: boolean;
   stateDirty: boolean;
+  tintDirty: boolean;
 }
 const MAX_BATCH = 128;
+const DEFAULT_TINT = '#ef1b17';
 
 function createGeometry(lod: SlimeLod): BufferGeometry {
   const data = buildSlimeGeometry(lod);
@@ -64,25 +71,28 @@ function createTreadTexture(): DataTexture {
 
 function createBodyMaterial(tread: DataTexture): MeshStandardMaterial {
   const material = new MeshStandardMaterial({color: 0xffffff,roughness: .88,metalness: 0});
-  material.customProgramCacheKey = () => 'agi-r/slime-body-v1';
+  material.customProgramCacheKey = () => 'agi-r/slime-body-v2';
   material.onBeforeCompile = shader => {
     shader.uniforms['slimeTread'] = {value: tread};
-    shader.uniforms['slimeRed'] = {value: new Color(0xef1b17)};
     shader.uniforms['slimeWhite'] = {value: new Color(0xfffcf4)};
     shader.uniforms['slimeBlack'] = {value: new Color(0x181816)};
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>',`#include <common>
 attribute vec2 slimeUv;
 attribute vec4 slimeState;
+attribute vec3 slimeTint;
+varying vec3 vSlimeTint;
 varying vec2 vSlimeUv;
 varying vec4 vSlimeState;`)
       .replace('#include <begin_vertex>',`#include <begin_vertex>
 vSlimeUv = slimeUv;
-vSlimeState = slimeState;`);
+vSlimeState = slimeState;
+vSlimeTint = slimeTint;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>',`#include <common>
 uniform sampler2D slimeTread;
-uniform vec3 slimeRed, slimeWhite, slimeBlack;
+uniform vec3 slimeWhite, slimeBlack;
+varying vec3 vSlimeTint;
 varying vec2 vSlimeUv;
 varying vec4 vSlimeState;`)
       .replace('#include <map_fragment>',`#include <map_fragment>
@@ -92,7 +102,7 @@ if (vSlimeUv.x > 1.5) {
   float a = (vSlimeUv.x-0.5)*3.14159265;
   vec2 p = vec2((a-sign(a)*0.615)/0.305,(1.48-vSlimeUv.y*6.2831853)/0.45);
   float rr = dot(p,p);
-  vec3 c = slimeRed;
+  vec3 c = vSlimeTint;
   if (rr < 1.0) {
     c = slimeBlack;
     if (rr < 0.7056 && abs(p.y) < 0.84*vSlimeState.w) {
@@ -129,6 +139,7 @@ export class SlimeBatch {
   private readonly matrix = new Matrix4();
   private readonly position = new Vector3();
   private readonly scale = new Vector3();
+  private readonly color = new Color();
   private readonly rotation = new Euler(0,0,0,'YXZ');
   private readonly quaternion = new Quaternion();
   private disposed = false;
@@ -145,6 +156,8 @@ export class SlimeBatch {
     const geometry = createGeometry(lod);
     const state = new InstancedBufferAttribute(new Float32Array(this.capacity*4),4).setUsage(DynamicDrawUsage);
     geometry.setAttribute('slimeState',state);
+    const tint = new InstancedBufferAttribute(new Float32Array(this.capacity*3),3).setUsage(DynamicDrawUsage);
+    geometry.setAttribute('slimeTint',tint);
     const body = new InstancedMesh(geometry,this.bodyMaterial,this.capacity);
     body.instanceMatrix.setUsage(DynamicDrawUsage);
     const ink = new InstancedMesh(geometry,this.inkMaterial,this.capacity);
@@ -158,7 +171,7 @@ export class SlimeBatch {
     body.count = ink.count = 0;
     body.visible = ink.visible = false;
     this.root.add(body,ink);
-    return {geometry,body,ink,state,ids:[],count:0,matrixDirty:false,stateDirty:false};
+    return {geometry,body,ink,state,tint,ids:[],count:0,matrixDirty:false,stateDirty:false,tintDirty:false};
   }
 
   setOutline(enabled: boolean): void {
@@ -170,7 +183,7 @@ export class SlimeBatch {
     if (this.disposed) return;
     if (entries.length>this.capacity) throw new RangeError('SlimeBatch: capacity exceeded');
     for (const b of this.buckets) {
-      b.count=0; b.matrixDirty=false; b.stateDirty=false;
+      b.count=0; b.matrixDirty=false; b.stateDirty=false; b.tintDirty=false;
     }
     for (const e of entries) {
       if (e.visible===false) continue;
@@ -180,7 +193,8 @@ export class SlimeBatch {
       this.position.set(e.x,e.y,e.z);
       this.rotation.set(0,e.yaw,e.lean,'YXZ');
       this.quaternion.setFromEuler(this.rotation);
-      this.scale.set(this.radius*e.sx,this.radius*e.sy,this.radius*e.sx);
+      const radius = e.radius ?? this.radius;
+      this.scale.set(radius*e.sx,radius*e.sy,radius*e.sx);
       this.matrix.compose(this.position,this.quaternion,this.scale);
       const mat = b.body.instanceMatrix.array;
       let changed = false;
@@ -197,6 +211,13 @@ export class SlimeBatch {
         state[offset]=phase; state[offset+1]=gx; state[offset+2]=gy; state[offset+3]=blink;
         b.stateDirty=true;
       }
+      this.color.set(e.color ?? DEFAULT_TINT);
+      const tint = b.tint.array, at = index*3;
+      const r = Math.fround(this.color.r), g = Math.fround(this.color.g), blue = Math.fround(this.color.b);
+      if (tint[at]!==r || tint[at+1]!==g || tint[at+2]!==blue) {
+        tint[at]=r; tint[at+1]=g; tint[at+2]=blue;
+        b.tintDirty=true;
+      }
     }
     for (const b of this.buckets) {
       if (b.matrixDirty) {
@@ -209,6 +230,7 @@ export class SlimeBatch {
         b.state.addUpdateRange(0,b.count*4);
         b.state.needsUpdate=true;
       }
+      if (b.tintDirty) b.tint.needsUpdate=true;
       if (b.matrixDirty || b.body.count!==b.count) {
         // Recompute only if Three's raycaster is explicitly used.
         b.body.boundingSphere = null;

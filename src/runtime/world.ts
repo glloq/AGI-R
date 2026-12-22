@@ -1,5 +1,5 @@
 import type { AiCastId } from '../content/ai-cast';
-import { Slimes, type SlimeHost } from './slimes';
+import type { Slimes, SlimeHost } from './slimes';
 import { Dialogues, DIALOGUE_SILENT, type DialogueHost } from './dialogues';
 import { swingBodies } from '../content/door-swing';
 import { capsuleBodies, capsuleDock, capsuleExitHeading, insideCapsule, onCapsuleContacts, type CapsuleMechanism } from '../content/capsule';
@@ -795,7 +795,7 @@ export class World {
       for (const variable of program.variables) if (variable.scope === 'game' && !this.globals.has(variable.id) && variable.initial !== undefined) this.globals.set(variable.id, variable.initial);
     }
     if (this.capsules.start) this.startInCapsule(this.capsules.start);
-    if (this.room.entities.some(entity => entity.slime)) this.slimes = new Slimes(this.room.entities, this.slimeHost());
+    if (this.room.entities.some(entity => entity.slime)) this.slimes = new (family('slimes'))(this.room.entities, this.slimeHost());
     this.touch();
   }
 
@@ -1189,6 +1189,7 @@ export class World {
       ...(this.animation && !this.animation.idle ? { animations: this.animation.snapshot() } : {}),
       ...([...this.routeWaits.values()].some(value => value > 0) ? { routeWaits: Object.fromEntries([...this.routeWaits].filter(([, value]) => value > 0)) } : {}),
       ...([...this.trapClocks.values()].some(clock => clock.down || clock.seconds > 0) ? { traps: Object.fromEntries([...this.trapClocks].filter(([, clock]) => clock.down || clock.seconds > 0).map(([id, clock]) => [id, { ...clock }])) } : {}),
+      ...(this.slimes ? { slimes: this.slimes.snapshot() } : {}),
       ...(this.checkpoint ? { checkpoint: copyPlace(this.checkpoint) } : {}),
       ...(this.safe ? { safe: [copyPlace(this.safe), copyPlace(this.safeNow ?? this.safe)] as [SafePlace, SafePlace] } : {}),
       ...(this.conveyors.count ? { conveyors: this.conveyors.state } : {}),
@@ -1280,6 +1281,7 @@ export class World {
     if (state.traps && !Object.keys(state.traps).every(id => this.traps.some(entity => entity.id === id))) return false;
     this.trapClocks.clear();
     for (const [id, clock] of Object.entries(state.traps ?? {})) this.trapClocks.set(id, { ...clock });
+    if (state.slimes && !this.slimes?.restore(state.slimes)) return false;
     const [safe, safeNow] = (state.safe ?? []).map(copyPlace);
     if (state.safe && !this.pits.length) return false;
     if (state.checkpoint && !this.checkpoints.length) return false;
@@ -2560,7 +2562,7 @@ export class World {
   }
 
   /** What the animation engine may ask of the world: signals, solids that move, the robot's real actions. */
-  /** Slimes of the room (essai, docs/147); undefined in a room without one. */
+  /** Slimes of the room (docs/147); undefined in a room without one. */
   slimes: Slimes | undefined;
   private slimeHost(): SlimeHost {
     const body = this.body;
@@ -3532,7 +3534,7 @@ export class World {
     }
     // A9: the knocks of this tick, kept until the page takes them (a few at most: one per block).
     if (this.blocks.knocks.length && this.blockKnocks.length < MAX_KNOCKS) this.blockKnocks.push(...this.blocks.knocks.slice(0, MAX_KNOCKS - this.blockKnocks.length));
-    if (this.slimes?.step(seconds)) { this.changes++; }
+    if (this.slimes?.step(seconds)) this.changes++;
     // Lot PF-2: falling in the dark, R-01 answers nothing until it comes back.
     if (this.sinking) return this.sink(seconds);
     const length = Math.hypot(x, z);

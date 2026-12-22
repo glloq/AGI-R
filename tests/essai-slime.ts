@@ -1,6 +1,6 @@
-import { ROOM_THEMES } from '../floor-plan-data';
-import type { Entity, FloorPlanInput, Room } from '../room';
-import { content, demoRoom, say } from '../demos/demo-kit';
+import { ROOM_THEMES } from '../src/content/floor-plan-data';
+import type { Entity, FloorPlanInput, Room } from '../src/content/room';
+import { content, demoRoom, say } from '../src/content/demos/demo-kit';
 
 const plan: FloorPlanInput = {
   version: 1, height: 2.8, wall: 0.15, ambience: { level: 0.8, shadows: false },
@@ -18,7 +18,7 @@ const crate = (id: string, [x, z]: readonly [number, number], [w, d]: readonly [
   id, label: 'Caisse', shape: 'box', position: [x, 0.5, z], size: [w, 1, d], color: '#9a7b4f', solid: true,
 } as Entity);
 
-/** « Essai slime » (docs/147): the ground of the study, not a level of the game. */
+/** The slimes' test ground (docs/147): a hall and a store, a curious one, a hunter, a sleeper. */
 export function slimeRoom(): Room {
   return demoRoom(plan, 'essai-slime', 'Essai slime', {
     spawn: [1.2, 0, 5.8],

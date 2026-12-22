@@ -7,11 +7,11 @@ type Update = (id: string, change: (entity: Entity) => Entity, live?: boolean) =
 
 const TEMPERS: Record<Slime['temper'], { label: string; title: string }> = {
   curious: { label: 'Curieux', title: 'Suit R-01, s’arrête près de lui et le regarde' },
-  hunter: { label: 'Chasseur', title: 'Va jusqu’à toucher R-01' },
+  hunter: { label: 'Chasseur', title: 'Va jusqu’à toucher R-01, puis recule' },
 };
 const metres = (value: number) => `${String(Math.round(value * 100) / 100).replace('.', ',')} m`;
 
-/** « Slime » (essai, docs/147): how it behaves, how far it sees, how fast it goes. */
+/** « Slime » (SLIME-1, docs/147): how it behaves, how far it sees, how fast it goes. */
 export function slimeSection(entity: Entity, update: Update): HTMLElement {
   const slime = entity.slime!;
   const section = el('section', { className: 'form-settings platform-settings' }, el('h3', {}, 'Slime'));
