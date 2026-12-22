@@ -1383,7 +1383,8 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   const dockFolded = () => editor.editing ? false : !testOpen;
   const applyLayout = () => {
     const top = Math.round(body.getBoundingClientRect().top + window.scrollY);
-    const available = Math.max(VIEW_MIN + DOCK_MIN, window.innerHeight - top - 12);
+    // 22: the page’s foot and the Lab’s own bar, which covered the last line (LIENS-13).
+    const available = Math.max(VIEW_MIN + DOCK_MIN, window.innerHeight - top - 22);
     // While the level plays the view comes first — unless the graph was asked in large.
     const own = dock.dataset.view === 'wiring' ? prefs.share : prefs.rxShare;
     const focused = editor.editing && shell.hasAttribute('data-auto-focus');

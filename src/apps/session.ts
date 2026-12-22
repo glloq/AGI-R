@@ -664,7 +664,8 @@ export function startSession(
    */
   let ending = false;
   function leave(exit: string) {
-    if (ending) return;
+    if (ending || world.failure !== undefined) return;
+    world.won = true;
     playerHistory?.end('won');
     const shown = shownStats(world.room.stats);
     if (options.editable || options.autopilot || !shown.length) { onExit?.(exit); return; }
@@ -1969,7 +1970,7 @@ export function startSession(
       const ledShown = Boolean(world.body.overheated) && firstPerson;
       if (overheatLed.hidden === ledShown) overheatLed.hidden = !ledShown;
       exposeNumbers('headHeight', () => world.body.head.toFixed(2), world.body.head);
-      corner.battery(world.room.battery ? world.body.level : undefined, Boolean(world.charging), draw ? canvas : undefined);
+      corner.battery(world.room.battery ? world.body.level : undefined, Boolean(world.charging), draw ? canvas : undefined, world.failure);
       if (world.room.battery) exposeNumbers('battery', () => world.body.level.toFixed(3), world.body.level);
       else expose('battery', 'none');
       exposeNumbers('headYaw', () => world.body.aim[0].toFixed(2), world.body.aim[0]);

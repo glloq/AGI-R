@@ -182,6 +182,8 @@ export const worldSnapshotSchema = z.strictObject({
     runs: z.array(z.strictObject({ dialogue: id, node: id, until: z.optional(finite), seq: z.optional(z.int().check(z.gte(-1))) })).check(z.maxLength(32)),
     faces: z.optional(z.partialRecord(z.enum(aiCastIds), z.strictObject({ face: z.enum(faceIds), until: finite }))),
   })),
+  /** LIENS-15: a reaction ended the play, for this reason (empty: none given). */
+  failure: z.optional(z.string().check(z.maxLength(80))),
   /** Statistics of the play (Z-12); absent while nothing was counted. */
   stats: z.optional(z.strictObject({
     values: z.partialRecord(z.enum(statIds), z.number().check(z.gte(0))),
