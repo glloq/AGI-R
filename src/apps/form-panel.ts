@@ -1,5 +1,5 @@
 import type { Entity, Room } from '../content/room';
-import { formAxis, formLabel, formParams, formSize, withFormChange, withNaturalSize } from '../content/forms';
+import { formAxis, formParams, formSize, paramChoices, withFormChange, withNaturalSize } from '../content/forms';
 import { localSize } from '../content/room-edit';
 import { el } from './dom';
 import { platformSection, robotSection, springSection } from './platform-panel';
@@ -39,7 +39,7 @@ export function formSection(entity: Entity, update: Update, room?: Room, edit?: 
   if (!form) return entity.spring ? springSection(entity, update) : undefined;
   // A platform (lot P-0): its own sheet, in pictures.
   if (form.shape === 'platform') return platformSection(entity, update, room, edit, animate);
-  const section = el('section', { className: 'form-settings' }, el('h3', {}, `Forme : ${formLabel(form.shape)}`));
+  const section = el('section', { className: 'form-settings' }, el('h3', {}, 'Forme'));
   section.dataset.formSettings = form.shape;
   const params = formParams(form.shape);
   if (!params.length) {
@@ -50,35 +50,49 @@ export function formSection(entity: Entity, update: Update, room?: Room, edit?: 
   // same undo step, when a value is let go (the slider previews the furniture alone).
   const garnish = room && edit && dressingKeyFor(entity) ? garnishOf(room, entity) : undefined;
   const follow = garnish && garnish.garnish !== 'none' && garnish.garnish !== 'custom' ? garnish : undefined;
+  const save = (key: string, next: number, live: boolean) => {
+    if (!live && follow && edit) {
+      edit(current => regarnish({ ...current, entities: current.entities.map(item => (item.id === entity.id ? withFormChange(item, { param: [key, next] }) : item)) },
+        entity.id, follow.garnish as Exclude<typeof follow.garnish, 'custom'>, follow.arrangement), entity.id);
+      return;
+    }
+    update(entity.id, item => withFormChange(item, { param: [key, next] }), live);
+  };
   for (const param of params) {
     const value = form.params[param.key] ?? param.value;
     const counted = param.step === 1;
+    // Words to choose from, or yes / no: no slider to guess a number on.
+    const choices = paramChoices(param);
+    if (choices) {
+      const select = el('select', {}, ...choices.words.map((word, index) => el('option', { value: String(param.min + index), selected: Math.round(value) === param.min + index }, word)));
+      select.dataset.formParam = param.key;
+      select.onchange = () => save(param.key, Number(select.value), false);
+      section.append(el('label', { className: 'form-choice' }, choices.label, select));
+      continue;
+    }
+    if (counted && param.min === 0 && param.max === 1) {
+      const box = el('input', { type: 'checkbox', checked: value >= 0.5 });
+      box.dataset.formParam = param.key;
+      box.onchange = () => save(param.key, box.checked ? 1 : 0, false);
+      section.append(el('label', { className: 'inline' }, box, ` ${param.label}`));
+      continue;
+    }
     // Lengths in centimetres on the slider when the range is small: a 5 mm step stays reachable.
     const range = el('input', { type: 'range', min: String(param.min), max: String(Math.min(param.max, counted ? param.max : Math.max(2, value * 3))), step: String(param.step), value: String(value) });
     const number = el('input', { type: 'number', min: String(param.min), max: String(param.max), step: String(param.step), value: String(value) });
     number.setAttribute('aria-label', `${param.label} (${counted ? 'nombre' : 'mètres'})`);
     range.setAttribute('aria-label', param.label);
     range.dataset.formParam = param.key;
-    const output = el('output', {}, counted ? String(value) : cm(value));
-    const change = (next: number, live: boolean) => {
-      if (!Number.isFinite(next)) return;
-      output.textContent = counted ? String(Math.round(next)) : cm(next);
-      if (!live && follow && edit) {
-        edit(current => regarnish({ ...current, entities: current.entities.map(item => (item.id === entity.id ? withFormChange(item, { param: [param.key, next] }) : item)) },
-          entity.id, follow.garnish as Exclude<typeof follow.garnish, 'custom'>, follow.arrangement), entity.id);
-        return;
-      }
-      update(entity.id, item => withFormChange(item, { param: [param.key, next] }), live);
-    };
+    const change = (next: number, live: boolean) => { if (Number.isFinite(next)) save(param.key, next, live); };
     range.oninput = () => { number.value = range.value; change(range.valueAsNumber, true); };
     if (follow) range.onchange = () => change(range.valueAsNumber, false);
     number.onchange = () => { range.value = number.value; change(number.valueAsNumber, false); };
-    section.append(el('label', { className: 'settings-slider form-param' }, param.label, range, output, number));
+    section.append(el('label', { className: 'settings-slider form-param form-size' }, el('span', {}, param.label, ...(counted ? [] : [el('small', {}, ' (m)')])), range, number));
   }
   const axis = el('select', {}, ...AXES.map(([value, label]) => el('option', { value, selected: formAxis(form) === value }, label)));
   axis.dataset.formAxis = '';
   axis.onchange = () => update(entity.id, item => withFormChange(item, { axis: axis.value as 'x' | 'y' | 'z' }));
-  section.append(el('label', {}, 'Orientation ', axis));
+  section.append(el('label', { className: 'form-choice' }, 'Orientation ', axis));
   const color = el('input', { type: 'color', value: entity.color });
   color.dataset.formColor = '';
   color.oninput = () => update(entity.id, item => ({ ...item, color: color.value }), true);
@@ -92,6 +106,5 @@ export function formSection(entity: Entity, update: Update, room?: Room, edit?: 
     reset.onclick = () => update(entity.id, withNaturalSize);
     section.append(el('p', { className: 'hint' }, `Boîte étirée : ${local.map(cm).join(' × ')} au lieu de ${natural.map(cm).join(' × ')}.`), reset);
   }
-  section.append(el('p', { className: 'hint' }, 'Collisions : la boîte de l’objet. La forme est construite au chargement de la salle, sans fichier.'));
   return section;
 }
