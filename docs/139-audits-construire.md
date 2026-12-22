@@ -80,5 +80,18 @@ Hauteur du volet : Tuyaux 939 → 769 px, Électrique 1 112 → 959, Escaliers 1
 
 Un clic dans la vue, à travers le trou, choisit toujours ce qui est derrière : on y prend plus souvent un objet de la pièce voisine.
 
+## INSPECTEUR-9 (2026-12-22) : l'outil Conduits
+
+| Constat | Correction |
+| --- | --- |
+| Chaque réglage sur deux lignes, son nom au-dessus de sa liste ; boutons et textes plus gros que dans les autres outils | Une ligne par réglage, à la taille des autres outils |
+| Un bout choisi : ses réglages loin sous les boutons Départ et Arrivée, après la hauteur, la pente et le tapis de tout le conduit | Juste sous ces boutons ; ce qui vaut pour tout le conduit vient après, et le dit |
+| Le style complet étalé sous chaque conduit choisi | « Style 34 × 60 cm · alu brossé », une ligne qui s'ouvre et reste ouverte |
+| Trappe : aspect, sens et couleur, treize boutons sans titre | « Aspect de la trappe panneau, monte », repliée |
+| « R-01 replié » deux fois, la hauteur du point deux fois, six lignes d'aide avant de tracer | Dits une fois ; l'aide en une phrase, le reste en info-bulle et dans « Gestes » |
+| Liste : « Conduit « conduit-sombre » · R… » | Le nom, puis son étage |
+
+Hauteur : sans conduit choisi 762 → 578 px, conduit choisi 998 → 417, bout avec trappe 1 366 → 676, bout ouvert 1 187 → 614, endroit du conduit 1 079 → 518.
+
 ## Reste à faire
-- Outil Conduits : après la fusion du fil qui le modifie.
+- Rien de relevé sur les outils ; nouvel audit à chaque évolution.

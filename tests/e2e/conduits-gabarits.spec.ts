@@ -22,6 +22,7 @@ test('Conduits : gabarit « Tank levé », intérieur câbles et tuyaux et point
 
   // The level's duct: its insides chosen, the decor built in the room.
   await side.locator('[data-duct-item="conduit-1"]').click();
+  await side.locator('[data-duct-fold="style"] > summary').click();
   await side.locator('[data-duct-fill]').selectOption('both');
   await expect(side.locator('[data-duct-fill]')).toHaveValue('both');
   await side.locator('[data-duct-leds]').check();
