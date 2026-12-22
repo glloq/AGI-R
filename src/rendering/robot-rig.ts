@@ -22,6 +22,8 @@ export interface RobotRig {
   fold(folded: boolean): void;
   /** The robot mode, for a model that changes shape with it (the low-poly one only folds its head). */
   mode?(mode: RobotModeId): void;
+  /** Takes its asked pose at once: a change of mode, or a straitjacket flying off, is not shown (the Lab's settings). */
+  settle?(): void;
   /** True while the model moves by itself (a change of mode under way): the view draws again. */
   readonly moving?: boolean;
   pointHead(lift: number, yaw: number, pitch: number, roll?: number): void;

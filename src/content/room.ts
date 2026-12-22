@@ -1332,6 +1332,8 @@ export const roomDocumentSchema = z.strictObject({
   id,
   title: text(1, 80),
   spawn: position,
+  /** Where R-01 faces at the start (degrees, 0 towards −Z, 90 towards −X); absent: 0. A start capsule turns it itself. */
+  spawnHeading: z.optional(num(-180, 180)),
   /** Global light. Absent: the standard light, without a sun (`STANDARD_LIGHTING`). */
   lighting: z._default(lightingSchema, STANDARD_LIGHTING),
   /**

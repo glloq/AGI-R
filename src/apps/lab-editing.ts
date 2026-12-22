@@ -87,8 +87,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     // « Conduits » of the « Outils » tab (lot CD-1): « Voir dans le plan 2D ».
     openPlanDuct: id => floorPlan.open({ kind: 'duct', id }),
   });
-  // A click on R-01 in the view opens its settings (its drag moves the start, réponse 201).
-  const tools = mountStudioTools(stage, editor, lab.session, { robot: () => settings.showRobot(true) });
+  const tools = mountStudioTools(stage, editor, lab.session);
   const shell = host.querySelector<HTMLElement>('[data-studio]')!;
   // Play: only the game view and the header (without « Plan » and « Réglages niveau », which edit
   // the room); edit: catalogue, view and inspector.
@@ -146,7 +145,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     export: () => host.querySelector<HTMLDialogElement>('[data-export]')!.showModal(),
     view: editView,
     ...(lab.resources ? { resources: lab.resources } : {}),
-    openRobot: () => settings.showRobot(true),
+    openRobot: () => editor.selectRobot(),
     openLogic,
     addPiece: value => catalogAdd(value),
   })));
@@ -180,9 +179,9 @@ export function mountLabEditing(lab: LabEditingHost) {
     else if (!count) editor.report('Tous les objets en contact sont déjà liés.');
   }, part => void openLevel('ambience', part, true), () => {
     // The robot row: its settings for the level in the inspector (greg 2026-12-11).
-    settings.showRobot(true);
+    editor.selectRobot();
   }, {
-    robotShown: () => settings.robotShown,
+    robotShown: () => editor.robotSelected,
     // The light of the level and of each room, in the inspector (lot LUMIERE-PIECE).
     showLight: target => {
       // The inspector itself shows the light: the level's settings docked in its place step aside.
@@ -373,8 +372,6 @@ export function mountLabEditing(lab: LabEditingHost) {
       else host.querySelector<HTMLButtonElement>('[data-anim-tab="robot"]')?.click();
     })(),
   });
-  // The robot's row of the tree is the chosen one while the inspector shows its settings.
-  const stopRobot = settings.onRobot(() => sceneTreePanel.render());
   const stopLight = settings.onLight(() => sceneTreePanel.render());
   // Catalogue: drag into the view (surface-aware preview), or click to drop at the view centre.
   function catalogAdd(value: string) {
@@ -584,7 +581,6 @@ export function mountLabEditing(lab: LabEditingHost) {
       terminals?.dispose();
       meshes?.dispose();
       sounds?.dispose();
-      stopRobot();
       stopLight();
       settings.dispose();
       meshPanel.dispose();

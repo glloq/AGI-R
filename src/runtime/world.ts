@@ -359,9 +359,9 @@ export class World {
   private spin: { readonly turn: number; readonly seconds: number; readonly ease: Easing; elapsed: number; done: number; readonly about: readonly [number, number] } | undefined;
   private readonly traction = new TrackedDrive();
   /** Neck height, head lamp and optional battery of R-01. */
-  readonly body: RobotBody;
+  body: RobotBody;
   /** Robot modes this level allows (ADR 0092), in the order of the selector. */
-  readonly robotModes: readonly RobotModeId[];
+  robotModes: readonly RobotModeId[];
   /** The robot projector, its last photo and the photo floppies (logical contents, robot-projector.ts). */
   readonly projector = new RobotProjector({
     // Without the photo memory capability (docs/30 § 3 bis), carried photo floppies are inert for
@@ -591,6 +591,7 @@ export class World {
       sources: this.jacketSources(), start: this.room.settings?.capabilityStates, campaign: options.campaign, acquired: this.acquired,
     });
     this.player = [...this.room.spawn];
+    this.heading = this.startHeading;
     this.body = new RobotBody(this.room.battery);
     // The level's robot modes (ADR 0092): the robot starts in its start mode, neck at that height.
     this.robotModes = allowedRobotModes(this.room.settings?.robotModes);
@@ -2484,12 +2485,32 @@ export class World {
     this.changes++;
   }
 
+  /** Where the level turns R-01 at its start (radians). */
+  private get startHeading() {
+    return (this.room.spawnHeading ?? 0) * Math.PI / 180;
+  }
+
+  /**
+   * Editor (greg 2026-12-22): R-01's battery, modes or straitjacket set in the Lab, the view kept
+   * (paused, nothing simulated): it stands at once as the level will start it.
+   */
+  editRobot({ battery, settings }: Pick<Room, 'battery' | 'settings'>) {
+    Object.assign(this.room, { battery, settings });
+    this.jacket = settings?.trainee === true;
+    this.robotModes = allowedRobotModes(settings?.robotModes);
+    this.body = new RobotBody(battery);
+    this.body.mode = startRobotMode(settings?.robotModes);
+    this.body.head = ROBOT_MODES[this.body.mode].neck.rest;
+    if (this.capsules.start) this.startInCapsule(this.capsules.start);
+    this.changes++;
+  }
+
   /**
    * Editor (lot BUGS-1): the start moved in the Lab, the view kept (paused, nothing simulated).
    * Without a start capsule R-01 stands at `spawn`; with one moved, turned or resized (same id),
    * it is docked in it again. False when the change needs a new world (another capsule).
    */
-  editStart(spawn: Position, capsule?: Entity) {
+  editStart(spawn: Position, capsule?: Entity, heading = 0) {
     if (capsule) {
       if (this.capsules.start?.id !== capsule.id || !this.capsules.replace(capsule)) return false;
       const [x, y, z] = capsuleDock(capsule);
@@ -2497,13 +2518,13 @@ export class World {
       return true;
     }
     if (this.capsules.start) return false;
-    this.putBack({ position: spawn, heading: this.heading });
+    this.putBack({ position: spawn, heading: heading * Math.PI / 180 });
     return true;
   }
 
   /** « Déconnexion » (PL-21, lot P-3): R-01 starts again where the level began. */
   private disconnect() {
-    this.putBack(this.start ?? { position: this.room.spawn, heading: 0 });
+    this.putBack(this.start ?? { position: this.room.spawn, heading: this.startHeading });
     // Rebooted at the start: the head as it stands after a start.
     this.body.head = ROBOT_MODES[this.body.mode].neck.rest;
     this.disconnections++;
@@ -2565,7 +2586,7 @@ export class World {
    */
   private fallen(pit?: Entity) {
     if ((pit ? this.pitRule(pit) : this.room.settings?.fall) === 'disconnect') return this.disconnect();
-    this.putBack(this.checkpoint ?? this.safe ?? this.start ?? { position: this.room.spawn, heading: 0 });
+    this.putBack(this.checkpoint ?? this.safe ?? this.start ?? { position: this.room.spawn, heading: this.startHeading });
     this.safeNow = this.safe;
     this.falls++;
     this.stats.add('pit-falls');

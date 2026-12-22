@@ -2363,6 +2363,14 @@ export class View {
     this.changes++;
   }
 
+  /** Edit mode: R-01 stands at once as its settings say (mode, neck, straitjacket), no change of shape played. */
+  settleRobot(world: World) {
+    this.rig.pointHead(world.body.head, 0, 0, 0);
+    this.rig.mode?.(world.body.mode);
+    this.rig.trainee?.(world.straitjacket);
+    this.rig.settle?.();
+  }
+
   /** Edit mode: shows the move arrows, rotation rings or scale handles at `center` (undefined hides them); `hot` is highlighted. */
   setGizmo(mode: 'move' | 'rotate' | 'scale' | undefined, center?: readonly number[], hot?: 'x' | 'y' | 'z') {
     this.gizmo.set(mode, center, hot);

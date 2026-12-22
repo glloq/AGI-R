@@ -47,11 +47,14 @@ test('départ du robot : de la capsule au départ direct et retour, l’essai su
   await again.locator('[data-robot-capsule]').selectOption('capsule-station');
   room = await downloadRoom(page);
   expect(room.entities.filter((entity: { mechanism?: { type: string; start?: boolean } }) => entity.mechanism?.type === 'capsule' && entity.mechanism.start).map((entity: { id: string }) => entity.id)).toEqual(['capsule-station']);
-  // « Choisir la capsule » selects it in the view: the robot's settings give way to its own.
-  await again.locator('[data-robot-choose-capsule]').click();
+  // R-01 and the capsule it starts in are one object (greg 2026-12-22): chosen together, whichever is clicked.
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-selection', 'capsule-station');
+  await selectEntity(page, 'capsule-depart');
   await expect(page.locator('[data-robot-settings]')).toHaveCount(0);
   await expect(tree).toHaveAttribute('aria-selected', 'false');
+  await selectEntity(page, 'capsule-station');
+  await expect(page.locator('[data-robot-settings]')).toBeVisible();
+  await expect(tree).toHaveAttribute('aria-selected', 'true');
   await selectEntity(page, '');
   await page.locator(hooks.tester).click();
   // R-01 starts closed in it, and it opens by itself (lot BUGS-1).
@@ -64,7 +67,7 @@ test('départ depuis la capsule sans capsule dans le niveau : une capsule est po
   await expect(robot.locator('[data-robot-start="direct"]')).toBeChecked();
   const before = await downloadRoom(page);
   await robot.locator('[data-robot-start="capsule"]').check();
-  await expect(robot.locator('[data-robot-choose-capsule]')).toBeVisible();
+  await expect(robot.locator('[data-robot-capsule-opening]')).toBeVisible();
   const room = await downloadRoom(page);
   const capsule = room.entities.find((entity: { mechanism?: { type: string } }) => entity.mechanism?.type === 'capsule');
   expect(capsule.mechanism.start).toBe(true);

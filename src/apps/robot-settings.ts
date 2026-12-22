@@ -33,6 +33,12 @@ export interface RobotSettingsHost {
   refresh(): void;
 }
 
+/** Degrees within −180 (excluded) to 180, to the tenth: R-01's heading at the start (`spawnHeading`). */
+export function tidyHeading(degrees: number) {
+  const turned = Math.round((((degrees % 360) + 540) % 360 - 180) * 10) / 10;
+  return turned <= -180 ? 180 : turned || 0;
+}
+
 /** How R-01 starts the level: on the floor, ready to drive, or docked in its capsule (v74, ADR 0148). */
 export type RobotStart = 'direct' | 'capsule';
 
@@ -150,19 +156,25 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
       };
       const standUpField = el('label', { className: 'robot-capsule-stand-up', title: 'R-01 se relève dans son mode de départ s’il est autorisé (tank déplié) ; sinon, ou décoché, il reste replié, vu par ses yeux.' }, standUp, ' Se relever à la sortie');
       standUpField.hidden = current.mechanism.opening !== 'facade';
-      const choose = button('Choisir la capsule', () => host.select(current.id), 'Sélectionner la capsule dans la vue : la déplacer, la tourner (sa sortie), régler sa recharge');
-      choose.dataset.robotChooseCapsule = '';
       body.push(field('Ouverture', opening), standUpField,
-        choose,
-        hint('La capsule fixe l’endroit et la direction du départ.'));
+        hint('La capsule fixe l’endroit et la direction du départ : déplacez-la et tournez-la dans la vue.'));
     } else {
       if (host.placeStart) {
         const place = button('Placer le départ dans la vue', () => host.placeStart!(), 'Cliquez ensuite un sol dans la vue');
         place.dataset.robotPlace = '';
         body.push(place);
       }
-      const [x, y, z] = room.spawn;
-      body.push(hint(`Départ : x ${x.toFixed(2)}, z ${z.toFixed(2)}${y ? `, sol à ${y.toFixed(2)} m` : ''}.${capsules.length ? ` ${capsules.length} capsule(s) dans le niveau servent de station de recharge.` : ''}`));
+      const heading = el('input', { type: 'number', min: '-180', max: '180', step: '15', value: String(room.spawnHeading ?? 0), title: 'Vers où R‑01 regarde au départ : 0° vers le fond (−Z), 90° à gauche, −90° à droite. L’anneau de « Tourner » dans la vue fait la même chose.' });
+      heading.dataset.robotStartHeading = '';
+      heading.onchange = () => {
+        if (!Number.isFinite(heading.valueAsNumber)) return;
+        const { spawnHeading: _before, ...level } = latest();
+        void _before;
+        const turned = tidyHeading(heading.valueAsNumber);
+        commit(turned ? { ...level, spawnHeading: turned } : level);
+      };
+      body.push(field('Orientation (°)', heading));
+      if (capsules.length) body.push(hint(`${capsules.length} capsule(s) dans le niveau servent de station de recharge.`));
     }
     return group('start', 'Départ', 'Où et comment R-01 commence le niveau. Une capsule de départ se déplace et se tourne dans la vue ; elle recharge aussi sa batterie.', ...body);
   }

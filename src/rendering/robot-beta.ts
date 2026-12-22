@@ -786,6 +786,13 @@ export class BetaRobot implements RobotRig {
     this.fitLegs();
   }
 
+  settle() {
+    this.snap();
+    if (this.doffing === undefined) return;
+    this.doffing = -Infinity;
+    this.trainee(false);
+  }
+
   get moving() {
     const { pose, target } = this;
     return !!this.change || !!this.armPath || !!this.gesture || this.life.busy || this.motion.swaying || this.striking() > 0 || performance.now() < this.strikeEnd || POSE_KEYS.some(key => Math.abs(pose[key] - target[key]) > 1e-3);

@@ -242,7 +242,10 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   const clip = () => findClip(room()?.animations, clipId);
   const track = () => findTrack(clip(), activeTrack);
   /** Where R-01 is supposed to be when the open clip starts (docs/39 § 10.3). */
-  const robotStart = () => robotStartOf(clip(), (room() ?? lab.session().world.room).spawn);
+  const robotStart = () => {
+    const { spawn, spawnHeading } = room() ?? lab.session().world.room;
+    return robotStartOf(clip(), spawn, spawnHeading);
+  };
   const entityOf = (id: string) => (room() ?? lab.session().world.room).entities.find(entity => entity.id === id);
   const selected = () => editor.selectedIds.map(entityOf).filter((entity): entity is Entity => entity !== undefined);
 

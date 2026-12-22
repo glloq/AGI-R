@@ -2384,12 +2384,19 @@ export function startSession(
        * The start moved (lot BUGS-1): R-01 goes there in this view, nothing rebuilt. False when the
        * change needs a new view (another start capsule).
        */
-      start(spawn: readonly [number, number, number], capsule?: Parameters<World['editStart']>[1]) {
-        if (!world.editStart([...spawn], capsule)) return false;
+      start(spawn: readonly [number, number, number], capsule?: Parameters<World['editStart']>[1], heading?: number) {
+        if (!world.editStart([...spawn], capsule, heading)) return false;
         expose('robotPosition', world.player.map(value => value.toFixed(3)).join(','));
         drawnSignature = undefined;
         wake();
         return true;
+      },
+      /** R-01's own settings changed (battery, modes, straitjacket): it takes its new pose at once, nothing rebuilt nor animated. */
+      robot(room: Parameters<World['editRobot']>[0]) {
+        world.editRobot(room);
+        view.settleRobot(world);
+        drawnSignature = undefined;
+        wake();
       },
       /** Lamps added, removed or set otherwise (lot LAMPES-1): false when a new view is needed. */
       editLights(room: Parameters<View['editLights']>[0]) {
