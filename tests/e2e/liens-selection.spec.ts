@@ -106,3 +106,19 @@ test('d’un bouton à une animation : posé à hauteur de R-01, voyant à côt�
   await expect(page.locator('[data-anim-starter="reaction"]')).toContainText('Lancer Clignotement');
   await expect(page.locator('[data-key="logic.autoplay"]')).not.toBeChecked();
 });
+
+test('ZIA pose une question : « Faire… » relie une réponse au niveau sans taper de nom de message', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openTestRoom(page, fixtureRoom('salles/reactions'), { edit: true });
+  await selectEntity(page, 'hall-switch');
+  await page.locator(hooks.atelier.zia).click();
+  await page.locator('[data-dlg-object-add]').click();
+  // Nothing chosen: the question goes at the end of the conversation, linked.
+  await page.locator('[data-dlg-palette-add="choice"]').click();
+  await expect(page.locator('[data-dlg-act="choice.0"]')).toBeVisible();
+  await page.locator('[data-dlg-act="choice.0"]').selectOption('free-lamp/on:in');
+  await expect(page.locator('[data-dlg-sends] li').first()).toContainText('Oui');
+  await expect(page.locator('[data-dlg-sends] li').first().locator('[data-dlg-reaction]')).toHaveCount(1);
+  await page.locator('[data-dlg-sends] [data-dlg-reaction]').click();
+  await expect(page.locator('[data-rx-sentence]')).toContainText('Voyant libre', { timeout: 20_000 });
+});

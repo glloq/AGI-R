@@ -1,8 +1,8 @@
 import type { AiCastId } from './ai-cast';
 import { DIALOGUE_LIMITS, type Dialogue } from './dialogues';
-import { newDialogue, withDialogue } from './dialogue-edit';
-import type { Reaction } from './reactions';
-import { freshId, reactionShortcuts, roomIds } from './reaction-words';
+import { freeId, newDialogue, nodeOuts, sendOut, withDialogue } from './dialogue-edit';
+import type { Reaction, Step } from './reactions';
+import { freshId, objectActions, reactionObjects, reactionShortcuts, roomIds } from './reaction-words';
 import type { Entity, Room } from './room';
 
 /**
@@ -28,4 +28,35 @@ export function withDialogueFrom(room: Room, entity: Entity, who: AiCastId): { r
   if (!next) return undefined;
   const reaction: Reaction = { id: freshId(`lancer-${dialogue.id}`, roomIds(room)), label: `Dialogue : ${dialogue.label}`, when: [cue.make()], do: [{ do: 'dialogue', dialogue: dialogue.id }], rerun: 'ignore' };
   return { room: { ...next, reactions: [...room.reactions ?? [], reaction] }, dialogue, reaction };
+}
+
+/** LIENS-9: what an answer may do to the level, by object: the first two verbs (« Ouvrir », « Fermer »). */
+export const answerActions = (room: Room): { entity: Entity; actions: { value: string; label: string; make(): Step }[] }[] =>
+  reactionObjects(room).flatMap(entity => {
+    const actions = objectActions(room, entity).filter(action => action.value.startsWith('on:') || action.value.startsWith('off:')).slice(0, 2);
+    return actions.length ? [{ entity, actions: actions.map(action => ({ ...action, value: `${entity.id}/${action.value}` })) }] : [];
+  });
+
+/**
+ * The room where an output of a dialogue acts on the level: the message it sends (kept when it has
+ * one) and the reaction of « Orchestrer » that hears it, in one step.
+ */
+export function withAnswerAction(room: Room, dialogueId: string, nodeId: string, key: string, action: string): { room: Room; reaction: Reaction } | undefined {
+  const dialogue = room.dialogues?.find(item => item.id === dialogueId);
+  const node = dialogue?.nodes.find(item => item.id === nodeId);
+  const out = node && (node.kind === 'end' ? { key: 'next', label: 'fin', send: node.send } : nodeOuts(node).find(item => item.key === key));
+  const step = answerActions(room).flatMap(item => item.actions).find(item => item.value === action);
+  if (!dialogue || !out || !step) return undefined;
+  const taken = new Set([
+    ...(room.reactions ?? []).flatMap(reaction => reaction.when.flatMap(trigger => (trigger.on === 'message' ? [trigger.message] : []))),
+    ...(room.dialogues ?? []).flatMap(item => item.nodes.flatMap(one => (one.kind === 'end' ? [one.send ?? ''] : nodeOuts(one).map(exit => exit.send ?? '')))),
+  ]);
+  const message = out.send ?? freeId(`${dialogue.id.slice(0, 20)}-${out.label}`, taken);
+  const next = out.send ? room : withDialogue(room, sendOut(dialogue, nodeId, key, message));
+  if (!next) return undefined;
+  const reaction: Reaction = {
+    id: freshId(`reponse-${message}`, roomIds(room)), label: `${dialogue.label} : ${out.label}`.slice(0, 80),
+    when: [{ on: 'message', message }], do: [step.make()], rerun: 'ignore',
+  };
+  return { room: { ...next, reactions: [...room.reactions ?? [], reaction] }, reaction };
 }

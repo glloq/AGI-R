@@ -181,11 +181,21 @@ export function addNode(dialogue: Dialogue, kind: DialogueNodeKind, from?: { nod
   const row = Math.max(0, outs.findIndex(out => out.key === from?.key));
   const taken = [...places.values()];
   let at: [number, number] = sourceAt ? [sourceAt[0] + COLUMN, sourceAt[1] + row * ROW * 0.6] : [Math.max(0, ...taken.map(([x]) => x)) + COLUMN, 0];
+  const before = outs.find(out => out.key === from?.key)?.next;
+  // LIENS-9: inserted between two nodes side by side, it takes the place and what follows makes room.
+  const ahead = before && kind !== 'end' ? places.get(before) : undefined;
+  let nodes = dialogue.nodes;
+  if (ahead && Math.abs(ahead[0] - at[0]) < NODE_W && Math.abs(ahead[1] - at[1]) < 70) {
+    nodes = nodes.map(item => {
+      const place = places.get(item.id)!;
+      return place[0] >= ahead[0] ? { ...item, at: [place[0] + COLUMN, place[1]] as [number, number] } : item;
+    });
+    taken.length = 0;
+  }
   while (taken.some(([x, y]) => Math.abs(x - at[0]) < NODE_W && Math.abs(y - at[1]) < 70)) at = [at[0], at[1] + ROW];
   let node = defaultNode(kind, id, at);
-  const before = outs.find(out => out.key === from?.key)?.next;
   if (before && node.kind !== 'end') node = linkOut({ id: 'x', label: 'x', nodes: [node] }, id, nodeOuts(node)[0]!.key, before).nodes[0]!;
-  let next: Dialogue = { ...dialogue, nodes: [...dialogue.nodes, node] };
+  let next: Dialogue = { ...dialogue, nodes: [...nodes, node] };
   if (source && from) next = linkOut(next, source.id, from.key, id);
   return { dialogue: next, id };
 }
@@ -194,6 +204,25 @@ export function addNode(dialogue: Dialogue, kind: DialogueNodeKind, from?: { nod
 export function freeOut(node: DialogueNode) {
   const outs = nodeOuts(node);
   return outs.find(out => !out.next) ?? outs[0];
+}
+
+/**
+ * LIENS-9 (docs/140): where the next node goes when none is chosen, the end of the conversation:
+ * the first output on the way from the start that leads nowhere, or to an end. Undefined past a
+ * question whose answers all lead somewhere: the author says which one goes on.
+ */
+export function tailOut(dialogue: Dialogue): { node: string; key: string; label: string } | undefined {
+  const seen = new Set<string>();
+  let node: DialogueNode | undefined = dialogue.nodes.find(item => item.kind === 'start');
+  while (node && !seen.has(node.id)) {
+    seen.add(node.id);
+    const outs = nodeOuts(node);
+    const free = outs.find(out => !out.next || dialogue.nodes.find(item => item.id === out.next)?.kind === 'end');
+    if (free) return { node: node.id, key: free.key, label: free.label };
+    if (outs.length !== 1) return undefined;
+    node = dialogue.nodes.find(item => item.id === outs[0]!.next);
+  }
+  return undefined;
 }
 
 /** Removes a node (not the start); the outputs that led to it lead nowhere. */

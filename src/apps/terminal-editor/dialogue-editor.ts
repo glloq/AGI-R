@@ -1,10 +1,11 @@
 import { aiCast, aiCastIds, type AiCastId } from '../../content/ai-cast';
 import { consoleFaces, faceIds } from '../../content/console-faces';
 import {
-  addNode, dialogueLayout, dialogueStarters, DIALOGUE_NODE_SIZE, duplicateNode, freeOut, incomingCounts, linkOut, moveNode, newDialogue, NODE_FAMILIES, nodeFamily, nodeOuts, removeNode, replaceNode, sendOut, tidyDialogue,
+  addNode, dialogueLayout, dialogueStarters, DIALOGUE_NODE_SIZE, duplicateNode, freeOut, incomingCounts, linkOut, moveNode, newDialogue, NODE_FAMILIES, nodeFamily, nodeOuts, removeNode, replaceNode, tailOut, sendOut, tidyDialogue,
   withDialogue, withoutDialogue,
 } from '../../content/dialogue-edit';
 import { DIALOGUE_CHANNELS, DIALOGUE_LIMITS, DIALOGUE_NODE_WORDS, DIALOGUE_WAIT_LOOKS, dialogueLinks, speakerOf, type Dialogue, type DialogueNode, type DialogueNodeKind } from '../../content/dialogues';
+import { answerActions, withAnswerAction } from '../../content/dialogue-object';
 import type { LogicOpen } from '../../content/level-logic';
 import type { Reaction } from '../../content/reactions';
 import type { Room } from '../../content/room';
@@ -235,12 +236,14 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
     const tool = button('', () => {
       if (!dialogue) return;
       const source = dialogue.nodes.find(node => node.id === state.node);
-      const out = source ? freeOut(source) : undefined;
-      const made = addNode(dialogue, kind, source && out ? { node: source.id, key: out.key } : undefined);
+      const tail = source ? undefined : tailOut(dialogue);
+      const out = source ? freeOut(source) : tail;
+      const from = source?.id ?? tail?.node;
+      const made = addNode(dialogue, kind, from && out ? { node: from, key: out.key } : undefined);
       if (!made) { host.report(`Au plus ${DIALOGUE_LIMITS.nodes} nœuds par dialogue.`); return; }
       state.node = made.id;
-      commitDialogue(made.dialogue, dialogue.id, source && out ? `${DIALOGUE_NODE_WORDS[kind]} ajouté après « ${source.id} » (${out.label}).` : `${DIALOGUE_NODE_WORDS[kind]} ajouté : reliez une sortie à lui.`);
-    }, `${DIALOGUE_NODE_WORDS[kind]} : ${KIND_HINTS[kind]}. ${chosenNode ? `Ajouté après « ${chosenNode.id} » et relié.` : 'Choisissez d’abord un nœud pour le relier tout seul.'}`, { dlgPaletteAdd: kind });
+      commitDialogue(made.dialogue, dialogue.id, from && out ? `${DIALOGUE_NODE_WORDS[kind]} ajouté après « ${from} » (${out.label}).` : `${DIALOGUE_NODE_WORDS[kind]} ajouté : reliez une sortie à lui.`);
+    }, `${DIALOGUE_NODE_WORDS[kind]} : ${KIND_HINTS[kind]}. ${chosenNode ? `Ajouté après « ${chosenNode.id} » et relié.` : 'Ajouté à la fin de la conversation et relié.'}`, { dlgPaletteAdd: kind });
     tool.append(h('span', { className: 'dlg-tool-icon', textContent: KIND_ICONS[kind] }), h('span', { className: 'dlg-tool-word', textContent: KIND_SHORT[kind] }));
     tool.disabled = !dialogue;
     palette.append(tool);
@@ -784,14 +787,39 @@ function renderNode(dialogue: Dialogue, node: DialogueNode, state: DialogueEdito
   // The outputs: where each leads, and the message it sends to the level's logic.
   const outs = node.kind === 'end' ? [{ key: 'next', label: 'fin', send: node.send }] : nodeOuts(node);
   if (outs.length) {
+    const room = host.room();
     const table = h('ul', { className: 'dlg-sends' });
     table.dataset.dlgSends = '';
     for (const out of outs) {
       const next = 'next' in out ? out.next : undefined;
       table.append(h('li', {}, h('b', { textContent: out.label }), ` → ${next ? `« ${next} »` : node.kind === 'end' ? 'fin' : 'fin du dialogue'} · envoie `,
         input(out.send ?? '', value => commit(sendOut(dialogue, node.id, node.kind === 'end' ? 'next' : out.key, message(value)), dialogue.id), 'text', `Message envoyé par « ${out.label} »`, `dlg-send-${out.key}`)));
+      // LIENS-9: what this answer does in the level, without typing a message name on both sides.
+      const item = table.lastElementChild as HTMLElement;
+      const listeners = out.send ? (room?.reactions ?? []).filter(reaction => reaction.when.some(trigger => trigger.on === 'message' && trigger.message === out.send)) : [];
+      for (const reaction of listeners) item.append(' ', host.openLogic ? button(reaction.label, () => host.openLogic!({ at: 'reaction', id: reaction.id }), `Ouvrir « ${reaction.label} » dans « Orchestrer »`, { dlgReaction: reaction.id }) : reaction.label);
+      const acts = room ? answerActions(room) : [];
+      if (acts.length) {
+        const act = h('select');
+        act.setAttribute('aria-label', `Ce que fait « ${out.label} » dans le niveau`);
+        act.dataset.dlgAct = out.key;
+        act.append(new Option('Faire…', ''), ...acts.map(({ entity, actions }) => {
+          const group = h('optgroup');
+          group.label = entity.label;
+          group.append(...actions.map(action => new Option(`${action.label} « ${entity.label} »`, action.value)));
+          return group;
+        }));
+        act.onchange = () => {
+          const current = host.room();
+          const made = current && act.value ? withAnswerAction(current, dialogue.id, node.id, node.kind === 'end' ? 'next' : out.key, act.value) : undefined;
+          if (made && host.commit(made.room)) host.report(`« ${out.label} » agit maintenant dans le niveau : réaction « ${made.reaction.label} » d’Orchestrer. Annuler retire les deux.`);
+        };
+        item.append(' ', act);
+      }
     }
-    box.append(h('h4', { textContent: 'Sorties' }), table, h('p', { className: 'term-hint', textContent: 'Un message envoyé est entendu par Orchestrer (« Quand le message … est envoyé »).' }));
+    box.append(h('h4', { textContent: 'Sorties' }), table, h('p', { className: 'term-hint', textContent: room && !answerActions(room).length
+      ? 'Aucun objet libre à commander : posez une porte, une lampe ou une sortie dans « Construire », ou retirez le fil qui commande déjà celle du niveau.'
+      : '« Faire… » écrit le message et la réaction d’Orchestrer qui l’entend. Un message écrit à la main est entendu par « Quand le message … est envoyé ».' }));
   }
   if (node.kind !== 'start') box.append(button('Retirer ce nœud', () => { state.node = undefined; commit(removeNode(dialogue, node.id), dialogue.id, `Nœud « ${node.id} » retiré.`); }, 'Retirer ce nœud (Suppr)', { dlgRemove: '' }));
   settings.append(box);
