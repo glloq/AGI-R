@@ -119,3 +119,22 @@ export function withoutEntities(room: Room, ids: ReadonlySet<string>): Room {
   }
   return next;
 }
+
+/**
+ * LIENS-16 (docs/140): what a change of the plan takes away while the level still uses it: a door a
+ * button opens, or one that a deleted room leaves shut for good. The wires the plan makes itself do
+ * not count. `clean` is the changed room without those uses.
+ */
+export function planRemoval(before: Room, after: Room): { readonly labels: readonly string[]; readonly uses: readonly EntityUse[]; clean(): Room } {
+  const left = new Map(after.entities.map(entity => [entity.id, entity]));
+  const gone = before.entities.filter(entity => !left.has(entity.id) || (entity.mechanism && !left.get(entity.id)!.mechanism));
+  const ids = new Set(gone.map(entity => entity.id));
+  const authored = { ...before, links: before.links.filter(link => !(link.from.startsWith('plan-') && link.to.startsWith('plan-'))) };
+  const uses = ids.size ? entityUses(authored, ids) : [];
+  const named = uses.length ? JSON.stringify([authored.links, before.reactions ?? [], before.objectives ?? {}, before.animations ?? {}]) : '';
+  return {
+    uses, labels: gone.filter(entity => named.includes(`"${entity.id}"`)).map(entity => entity.label),
+    // A door left shut stays in its wall.
+    clean: () => ({ ...withoutEntities(after, ids), entities: after.entities }),
+  };
+}

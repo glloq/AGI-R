@@ -170,6 +170,6 @@ export const unboxReaction = {
   do: [
     { do: 'play', clip: UNBOX_CLIP },
     { do: 'wait-clip', clip: UNBOX_CLIP },
-    { do: 'say', text: 'Bras libérés : la pince répond (G).', seconds: 4 },
+    { do: 'say', text: 'Bras libérés : R les sort, G saisit.', seconds: 4 },
   ],
 } as unknown as NonNullable<Room['reactions']>[number];

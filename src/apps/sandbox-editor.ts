@@ -11,7 +11,7 @@ import { pictureKey } from './picture-key';
 import { releaseApproach, takenDoors } from '../content/approach-door';
 import { lockCommandedExits, lockedExitsText } from '../content/exit-lock';
 import { withFreshLabels } from '../content/fresh-label';
-import { entityUses, withoutEntities } from '../content/entity-uses';
+import { entityUses, planRemoval, withoutEntities } from '../content/entity-uses';
 import type { LogicOpen } from '../content/level-logic';
 import { askRemoval } from './removal-dialog';
 import { linkedToNew } from '../content/link-next';
@@ -23,7 +23,7 @@ import { roomSchema } from '../content/room-migrations';
 import { createPiece, isAmbiencePoint } from '../content/pieces';
 import { entityKind, foldedAtFirst, foldKind, inspectorProfile, isConstruction, materialRefusal } from '../content/inspector-profile';
 import { entityConnections, signalName } from '../content/connections';
-import { applyFloorPlan, isPlanDoorLeaf, isPlanLamp, planWithEditedLamps, planWithMovedDoors, structureChange } from '../content/floor-plan';
+import { applyFloorPlan, rebuiltByPlan, isPlanDoorLeaf, isPlanLamp, planWithEditedLamps, planWithMovedDoors, structureChange } from '../content/floor-plan';
 import { icon, iconSvg } from './icons';
 import { ceilingsOf, viewAids } from './view-aids-pref';
 import { copyEntities, freelyTurnable, tiltEntity, turnEntity } from '../content/room-edit';
@@ -39,7 +39,7 @@ import { mountEntityFields, type Choice } from './entity-fields';
 import type { startSession } from './session';
 import { editPivotShown, setEditPivotShown } from './edit-pivot-pref';
 import { mountRouteTool } from './route-tool';
-import { OPENING_COMMANDED, openingCommanded, planDoorOf, withoutOpening } from '../content/plan-openings';
+import { planDoorOf, withoutOpening } from '../content/plan-openings';
 import { followTubes } from '../content/tube-follow';
 import { withSolidBodies } from '../content/tube-solid';
 import { reroute } from '../content/floor-line-avoid';
@@ -358,7 +358,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     select: id => { setTool('select'); select(id); },
     automate: (id, next) => { setTool('select'); select(id); host.reactions?.({ create: next }); },
     // « Conduits » (lot CD-1): the room rebuilt from its plan, as the inspector's plan section does.
-    commitPlan: room => commit(room, undefined, true),
+    commitPlan: room => commitPlan(room, undefined),
     // « Pièces » (PIECES-4): the storeys above the one shaped, hidden while it works; only what it hid comes back.
     hideForTool: ids => {
       const next = new Set(ids.filter(id => toolHidden.has(id) || !hidden.has(id)));
@@ -2084,19 +2084,32 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     return true;
   }
 
+  /**
+   * A room rebuilt by its plan (one undo step). LIENS-16: when that removes something the level still
+   * uses, says where first; the change is then made with those uses taken away, or not at all.
+   */
+  function commitPlan(candidate: unknown, keepSelection: string | undefined): boolean {
+    const next = candidate as Room;
+    const lost = draft && Array.isArray(next?.entities) ? planRemoval(draft, next) : undefined;
+    if (!lost?.uses.length) return commit(candidate, keepSelection, true);
+    const title = lost.labels.length === 1 ? `« ${lost.labels[0]} »` : `${lost.labels.length} éléments du plan`;
+    const remove = () => {
+      if (commit(lost.clean(), undefined, true)) message.textContent = 'Plan changé, liens retirés (Ctrl+Z pour revenir).';
+    };
+    message.textContent = `${title} sert encore ailleurs dans le niveau (${lost.uses.length} lien${lost.uses.length > 1 ? 's' : ''}).`;
+    askRemoval(root, { title: `${title} ${lost.labels.length > 1 ? 'servent' : 'sert'} encore ailleurs`, uses: lost.uses, remove, ...(host.openLogic ? { open: host.openLogic } : {}) });
+    return false;
+  }
+
   function removeSelected() {
     const members = group();
     if (!draft || !members.length) return;
     // An opening of the plan, whichever part of it is chosen (PIECES-21): its wall is whole again.
     const openings = members.map(openingOf);
     if (draft.floorPlan && openings.every(item => item !== undefined)) {
-      if (openings.some(item => openingCommanded(draft!, item!.id))) {
-        message.textContent = OPENING_COMMANDED;
-        return;
-      }
       const gone = new Set(openings.map(item => item!.id));
       try {
-        if (commit(applyFloorPlan(draft, [...gone].reduce(withoutOpening, draft.floorPlan)), undefined, true)) message.textContent = 'Ouverture supprimée : le mur est plein (Ctrl+Z pour revenir).';
+        if (commitPlan(rebuiltByPlan(draft, [...gone].reduce(withoutOpening, draft.floorPlan)), undefined)) message.textContent = 'Ouverture supprimée : le mur est plein (Ctrl+Z pour revenir).';
       } catch (error) {
         message.textContent = describeError(error);
       }
@@ -2306,7 +2319,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       showSelection();
     },
     /** A room rebuilt by the floor plan: may move its walls, floors and ceilings (one undo step). */
-    commitPlan(candidate: unknown, id?: string) { return commit(candidate, id ?? selected, true); },
+    commitPlan(candidate: unknown, id?: string) { return commitPlan(candidate, id ?? selected); },
     /** Draws these pieces at `share` (0..1) of their action, the document unchanged; 0 puts them back (AC-3b). */
     trial(ids: readonly string[], share: number) {
       for (const id of ids) {

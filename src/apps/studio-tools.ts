@@ -26,6 +26,8 @@ type Proposal =
 
 /** A wall control placed by a click sits at least this high (m): the prefabs of the repository use 0.3 to 0.5. */
 const HAND_HEIGHT = 0.35;
+/** A camera placed by a click watches from above R-01 (LIENS-17). */
+const WATCH_HEIGHT = 1.6;
 
 /**
  * Studio tools working in the 3D view: drop catalogue elements on the surface under the cursor
@@ -287,15 +289,22 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     // (text, paper, symbol) too, unless that face is the room's floor: then, like a wall
     // element, it goes up to the first upright face (greg, 2026-12-11: « pas par terre »).
     const display = first?.kind === 'entity' && first.entity.mechanism?.type === 'decal';
-    if (mount === 'any' && (!display || (first.valid && !onRoomFloor(x, middle)))) return [x, middle];
+    const camera = first?.kind === 'entity' && first.entity.mechanism?.type === 'security-camera';
+    if (mount === 'any' && !camera && (!display || (first.valid && !onRoomFloor(x, middle)))) return [x, middle];
     let foot: [number, number] | undefined;
     // Finer steps: from afar, 24 px of screen can jump over the whole reach of R-01.
     for (let y = middle; y >= rect.top + 8; y -= foot ? 6 : 24) {
       const proposal = propose(choice, x, y);
       if (!proposal?.valid || (mount === 'any' && hitAt(x, y)!.normal[1] >= 0.5)) continue;
       // LIENS-8: the first wall point met is its foot; a control goes up to R-01's hands (docs/140).
-      if (mount !== 'wall' || proposal.kind !== 'entity' || !proposal.entity.mechanism || proposal.entity.mechanism.type === 'decal') return [x, y];
+      if ((mount !== 'wall' && !camera) || proposal.kind !== 'entity' || !proposal.entity.mechanism || proposal.entity.mechanism.type === 'decal') return [x, y];
       const up = heightAbove(proposal.entity);
+      // A camera goes as high as the wall lets it, up to where it watches from.
+      if (camera) {
+        if (up >= WATCH_HEIGHT) return [x, y];
+        foot = [x, y];
+        continue;
+      }
       if (up >= HAND_HEIGHT && up < HAND_HEIGHT + 0.3) return [x, y];
       if (foot && up >= HAND_HEIGHT) break;
       foot ??= [x, y];
