@@ -19,6 +19,16 @@ it('Complexe : le vidéoprojecteur du hall remplit sa toile, les bobines donnent
   expect(room.entities.length).toBeLessThanOrEqual(242);
 });
 
+it('Complexe : le faisceau du hall passe à hauteur de R-01, devant l’appareil (PROJ-2)', () => {
+  const picture = projectedPicture(room.entities, find(PROJECTION.hall))!;
+  expect(picture.surface).toBe(PROJECTION.canvas);
+  // R-01 on its straight way to the red room, a metre before the projector: 0.41 m high folded, 0.25 m to its side.
+  const share = (picture.lens[0] - 3.4) / (picture.lens[0] - picture.center[0]);
+  const across = (axis: 1 | 2, side: number) => picture.lens[axis] + share * (picture.center[axis] + side - picture.lens[axis]);
+  expect(across(1, -picture.height / 2)).toBeLessThan(0.36);
+  expect(across(2, picture.width / 2)).toBeGreaterThan(3.73 - 0.25 + 0.05);
+});
+
 it('Complexe, jouée : l’interrupteur à côté de la porte allume les bobines, puis les éteint', () => {
   const world = new World(direct());
   const film = find(PROJECTION.film);
