@@ -30,3 +30,7 @@
 .build-plan-help { position: absolute; right: 8px; bottom: 8px; padding: 3px 8px; border-radius: 6px; background: #0c151bcc; color: #c9d4da; font-size: .74rem; pointer-events: none; }
 /* What belongs to the 3D view only (view cube, jump labels, readouts) stands aside under the plan. */
 .studio-shell[data-build-plan] .stage > :is(.editor-camera, .jump-labels, output) { visibility: hidden; }
+
+/* « Étage seul » (greg, 2026-12-22): the storey shown, beside its button; a long name is cut short. */
+.editor-view-aids [data-aid-storey] { max-width: 92px; text-overflow: ellipsis; }
+.editor-view-aids [data-aid-storey][hidden] { display: none; }

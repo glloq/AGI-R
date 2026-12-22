@@ -37,7 +37,7 @@ export function mountBuildPlan(stage: HTMLElement, editor: Editor, session: () =
     const room = editor.document;
     if (!room) return [];
     if (marksOf?.room !== room) marksOf = { room, marks: planMarks(room, NO_GRAPH) };
-    return marksOf.marks.filter(mark => !editor.isHidden(mark.id));
+    return marksOf.marks.filter(mark => !editor.isHiddenByAuthor(mark.id));
   };
 
   const plan = mountPlanPanel({
@@ -161,6 +161,8 @@ export function mountBuildPlan(stage: HTMLElement, editor: Editor, session: () =
       onToggle();
     },
     sync,
+    /** « Étage seul »: the plan opens on the storey the 3D view shows. */
+    showStorey(storey: number) { plan.storey = storey; },
     /**
      * Lot PV-3b: the ray of a page point while the plan is shown: straight down at the ground point
      * under it, from just under the ceiling of its room (the catalogue adds there, on a table too).

@@ -29,14 +29,16 @@ export interface ViewAids {
   readonly lines: boolean;
   /** Glows round the lit lamps and indicators: hidden by default, and never in the game (greg, 2026-12-21). */
   readonly glows: boolean;
+  /** « Étage seul »: only the storey the camera turns in is shown (greg, 2026-12-22); off by default. */
+  readonly storey: boolean;
 }
 
-const DEFAULTS: ViewAids = { cutaway: true, camera: 'ground', ceilings: true, info: true, lines: true, glows: false };
+const DEFAULTS: ViewAids = { cutaway: true, camera: 'ground', ceilings: true, info: true, lines: true, glows: false, storey: false };
 
 export function viewAids(): ViewAids {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<ViewAids>;
-    return { cutaway: saved.cutaway !== false, camera: saved.camera === 'free' ? 'free' : 'ground', ceilings: saved.ceilings !== false, info: saved.info !== false, lines: saved.lines !== false, glows: saved.glows === true };
+    return { cutaway: saved.cutaway !== false, camera: saved.camera === 'free' ? 'free' : 'ground', ceilings: saved.ceilings !== false, info: saved.info !== false, lines: saved.lines !== false, glows: saved.glows === true, storey: saved.storey === true };
   } catch {
     return DEFAULTS;
   }

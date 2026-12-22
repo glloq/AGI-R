@@ -1434,6 +1434,15 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       refresh();
     },
     get section() { return section; },
+    /** « Étage seul »: the tool works on the storey the view shows. */
+    showStorey(value: number) {
+      const whole = plan();
+      if (value === storey || !whole || value >= storeyCount(whole)) return;
+      storey = value;
+      selected = undefined;
+      drag = undefined;
+      refresh();
+    },
     get mode() { return mode; },
     get selected() { return selected; },
     roomChanged() { refresh(); },

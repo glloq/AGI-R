@@ -269,7 +269,7 @@ export function mountCameraBar(stage: HTMLElement, port: CameraBarPort, options:
 }
 
 /** The navigation widget of the room editor: the session's orbit camera, framing the room. */
-export function mountEditorCameraBar(stage: HTMLElement, session: () => Session, room: () => Room | undefined) {
+export function mountEditorCameraBar(stage: HTMLElement, session: () => Session, room: () => Room | undefined, storey: () => { readonly elevation: number; shows(id: string): boolean } | undefined = () => undefined) {
   return mountCameraBar(stage, {
     orbit: () => session().orbit,
     setOrbit(patch) {
@@ -282,7 +282,10 @@ export function mountEditorCameraBar(stage: HTMLElement, session: () => Session,
     preset(view) {
       const current = room();
       if (!current) return;
-      const { focus, orbit } = cameraPreset(current, view as CameraPreset);
+      // One storey shown alone: the view frames it, and stays on its floor.
+      const alone = storey();
+      const { focus, orbit } = cameraPreset(alone ? { spawn: current.spawn, entities: current.entities.filter(item => alone.shows(item.id)) } : current, view as CameraPreset);
+      if (alone && view !== 'robot') focus[1] = Math.min(focus[1], 1) + alone.elevation;
       const live = session();
       live.edit.focus(focus);
       live.orbit = orbit;
