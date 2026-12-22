@@ -200,7 +200,7 @@ test('Meshs : en Modélisation, le clic gauche déplace points, arêtes et faces
   const status = page.locator('[data-mesh-status]');
   const size = page.locator('[data-mesh-fact="size"]');
   const undo = page.locator('[data-edit-undo]');
-  const element = (kind: string) => page.locator(`[data-mesh-tools] [data-mesh-action="element-${kind}"]`).click();
+  const element = (kind: string) => page.locator(`[data-mesh-view-bar] [data-mesh-action="element-${kind}"]`).click();
   const cube = viewport(page).locator('.editor-camera [data-view-cube]');
   const turn = () => cube.evaluate(item => (item as HTMLElement).style.transform);
   await view.focus();
