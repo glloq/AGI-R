@@ -153,11 +153,11 @@ test('Sons : sources en arbre par étage et par pièce, nœud « Robot », ongle
   const hall = tree.locator('details').filter({ has: page.locator('summary', { hasText: 'Accueil' }) });
   // CAMERAS-2 : la caméra boule et le dôme de l’accueil ; ACT : les 5 actionneurs du mur ouest ;
   // SONS-CACHES : les tapis qui frottent en jeu (trois volées, deux convoyeurs, cinq tronçons de la ligne) ;
-  // MUSIQUE-1 : la musique de l’accueil et son interrupteur : 29 sources.
-  await expect(hall.locator('summary small')).toHaveText('29');
+  // MUSIQUE-1 : la musique de l’accueil et son interrupteur ; CAMERA-1 : le bouton du film du drone : 30 sources.
+  await expect(hall.locator('summary small')).toHaveText('30');
   expect((await hall.getByRole('button').allTextContents()).filter(name => !BELTS.includes(name))).toEqual(['Trappe 1 · conduit conduit-sombre', 'Appel de l’ascenseur · Rez-de-chaussée', 'Bouton de la salle rouge', 'Bouton de la pièce sombre',
     'Jingle d’accueil', 'Caméra de l’accueil', 'Caméra boule de l’accueil', 'Dôme tournant de l’accueil', 'Interrupteur de la musique', 'Musique de l’accueil',
-    'Levier mural (ACT-2)', 'Manivelle murale (ACT-2)', 'Sélecteur rotatif (ACT-2)', 'Lecteur de carte à fente (ACT-1)', 'Pédale au sol (ACT-4)', 'Écran Taquin', 'Écran Interrupteurs', 'Écran Tuyaux', 'Borne d’arcade']);
+    'Levier mural (ACT-2)', 'Manivelle murale (ACT-2)', 'Sélecteur rotatif (ACT-2)', 'Lecteur de carte à fente (ACT-1)', 'Pédale au sol (ACT-4)', 'Bouton du film du drone (CAMERA-1)', 'Écran Taquin', 'Écran Interrupteurs', 'Écran Tuyaux', 'Borne d’arcade']);
   expect((await hall.getByRole('button').allTextContents()).filter(name => BELTS.includes(name)).sort()).toEqual([...BELTS].sort());
   await expect(tree.locator('details').filter({ has: page.locator('summary', { hasText: 'Entre deux pièces' }) }).getByRole('button')).toHaveCount(4);
   // A folded room stays folded; a search opens what it finds; choosing a source on the plan opens its room.

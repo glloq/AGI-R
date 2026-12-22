@@ -1,7 +1,8 @@
+import { placeView } from './camera-view';
 import { properties, type AnimationValue, type PropertyId } from './properties';
 import { GESTURE_LIMITS, type RobotGesture } from './gesture';
 import { gestureIdOf } from './gesture-edit';
-import { ANIMATION_LIBRARY_VERSION, ANIMATION_LIMITS, type AnimationCamera, type AnimationClip, type AnimationEvent, type AnimationLibrary, type Animations, type AnimationTrack, type RobotAction, type Stagger } from './schema';
+import { ANIMATION_LIBRARY_VERSION, ANIMATION_LIMITS, type AnimationCamera, type AnimationClip, type AnimationEvent, type AnimationLibrary, type Animations, type AnimationTrack, type CameraView, type RobotAction, type Stagger } from './schema';
 
 /**
  * Editing operations of the Studio on animation data. Pure functions: each returns a new value
@@ -438,19 +439,22 @@ export function entityUsage(animations: Animations | undefined, entity: string):
     for (const track of clip.tracks) {
       const named = ((track.type === 'keys' || track.type === 'behaviour') && track.targets.includes(entity)) ||
         (track.type === 'events' && track.events.some(event => event.do === 'wait' && event.signal === entity)) ||
-        (track.type === 'robot' && track.actions.some(action => action.do === 'interact' && action.entity === entity));
+        (track.type === 'robot' && track.actions.some(action => action.do === 'interact' && action.entity === entity)) ||
+        (track.type === 'camera' && track.shots.some(shot => shot.view && (shot.view.follow === entity || shot.view.ride === entity)));
       if (named) found.push({ clip: clip.id, track: track.id, label: `${clip.label} › ${trackTitle(track)}` });
     }
   }
-  for (const camera of animations?.cameras ?? []) if (camera.follow === entity) found.push({ clip: '', track: camera.id, label: `Caméra « ${camera.label} »` });
+  for (const camera of animations?.cameras ?? []) if (camera.follow === entity || camera.ride === entity) found.push({ clip: '', track: camera.id, label: `Caméra « ${camera.label} »` });
   return found;
 }
 
 /**
  * Takes deleted entities out of the animations: targets, waits on their signal, robot
- * interactions, camera follows. A track left without target or item is deleted.
+ * interactions, camera follows. A track left without target or item is deleted. A camera that rode
+ * with a deleted entity stays where it was, `placeOf` telling where that entity stood.
  */
-export function removeEntityReferences(animations: Animations, gone: ReadonlySet<string>): Animations {
+export function removeEntityReferences(animations: Animations, gone: ReadonlySet<string>, placeOf: (id: string) => readonly number[] | undefined = () => undefined): Animations {
+  const freed = <V extends CameraView>(view: V): V => freeView(view, id => gone.has(id), placeOf);
   const clips = animations.clips.map(clip => {
     const tracks = clip.tracks.flatMap((track): AnimationTrack[] => {
       if (track.type === 'keys' || track.type === 'behaviour') {
@@ -466,28 +470,51 @@ export function removeEntityReferences(animations: Animations, gone: ReadonlySet
         const actions = track.actions.filter(action => !(action.do === 'interact' && gone.has(action.entity)));
         return actions.length === track.actions.length ? [track] : actions.length ? [{ ...track, actions }] : [];
       }
+      if (track.type === 'camera') {
+        const shots = track.shots.map(shot => (shot.view && freed(shot.view) !== shot.view ? { ...shot, view: freed(shot.view) } : shot));
+        return shots.every((shot, index) => shot === track.shots[index]) ? [track] : [{ ...track, shots }];
+      }
       return [track];
     });
     return tracks.length === clip.tracks.length && tracks.every((track, index) => track === clip.tracks[index]) ? clip : { ...clip, tracks };
   });
-  const cameras = animations.cameras.map(camera => (camera.follow !== undefined && gone.has(camera.follow) ? { ...camera, follow: undefined } : camera));
+  const cameras = animations.cameras.map(freed);
   // The rest (gestures of R-01) goes through unchanged.
   return { ...animations, clips, cameras };
+}
+
+/** A view without what is no longer there: it looks at its own target, and stands where its carrier left it. */
+function freeView<V extends CameraView>(view: V, gone: (id: string) => boolean, placeOf: (id: string) => readonly number[] | undefined): V {
+  const { follow, ride } = view;
+  const lostAim = follow !== undefined && gone(follow);
+  const lostRide = ride !== undefined && gone(ride);
+  if (!lostAim && !lostRide) return view;
+  const next = { ...view };
+  if (lostAim) delete next.follow;
+  if (lostRide) {
+    const { position, target } = placeView({ ...view, follow: undefined }, placeOf, { position: [0, 0, 0], target: [0, 0, 0] });
+    next.position = position;
+    next.target = target;
+    delete next.ride;
+  }
+  return next;
 }
 
 /** Gives the tracks of one entity to another (« réattribuer » before deleting, or after replacing an object). */
 export function reassignEntity(animations: Animations, from: string, to: string): Animations {
   const swap = (id: string) => (id === from ? to : id);
+  const swapView = <V extends CameraView>(view: V): V => (view.follow === from || view.ride === from ? { ...view, ...(view.follow === from ? { follow: to } : {}), ...(view.ride === from ? { ride: to } : {}) } : view);
   const clips = animations.clips.map(clip => ({
     ...clip,
     tracks: clip.tracks.map((track): AnimationTrack => {
       if (track.type === 'keys' || track.type === 'behaviour') return track.targets.includes(from) ? { ...track, targets: [...new Set(track.targets.map(swap))] } : track;
       if (track.type === 'events') return { ...track, events: track.events.map(event => (event.do === 'wait' && event.signal === from ? { ...event, signal: to } : event)) };
       if (track.type === 'robot') return { ...track, actions: track.actions.map(action => (action.do === 'interact' && action.entity === from ? { ...action, entity: to } : action)) };
+      if (track.type === 'camera') return { ...track, shots: track.shots.map(shot => (shot.view ? { ...shot, view: swapView(shot.view) } : shot)) };
       return track;
     }),
   }));
-  return { ...animations, clips, cameras: animations.cameras.map(camera => (camera.follow === from ? { ...camera, follow: to } : camera)) };
+  return { ...animations, clips, cameras: animations.cameras.map(swapView) };
 }
 
 /**
@@ -680,6 +707,9 @@ export function importLibrary(animations: Animations | undefined, library: Anima
     gestures.push({ ...structuredClone(gesture), id });
   }
   let retargeted = 0;
+  const absent = (id: string) => id !== 'robot' && !known.has(id);
+  // Riding something this room does not have: the same place around R-01 rather than around the origin.
+  const imported = <V extends CameraView>(view: V): V => freeView(view.ride !== undefined && absent(view.ride) ? { ...view, ride: 'robot' } : view, absent, () => undefined);
   const substitutes = fallback.filter(id => known.has(id));
   const clips = library.clips.map(clip => {
     const tracks = clip.tracks.flatMap((track): AnimationTrack[] => {
@@ -694,7 +724,7 @@ export function importLibrary(animations: Animations | undefined, library: Anima
       }
       if (track.type === 'sub') return clipNames.has(track.clip) ? [{ ...track, clip: clipNames.get(track.clip)! }] : drop('animation absente du fichier');
       if (track.type === 'camera') {
-        const shots = track.shots.filter(shot => cameraNames.has(shot.camera)).map(shot => ({ ...shot, camera: cameraNames.get(shot.camera)! }));
+        const shots = track.shots.filter(shot => cameraNames.has(shot.camera)).map(shot => ({ ...shot, camera: cameraNames.get(shot.camera)!, ...(shot.view ? { view: imported(shot.view) } : {}) }));
         return shots.length ? [{ ...track, shots }] : drop('caméra absente du fichier');
       }
       if (track.type === 'events') {
@@ -722,7 +752,7 @@ export function importLibrary(animations: Animations | undefined, library: Anima
     // An imported clip never starts by itself: the author decides.
     return { ...clip, id: clipNames.get(clip.id)!, tracks, autoplay: false };
   });
-  const cameras = library.cameras.map(camera => ({ ...camera, id: cameraNames.get(camera.id)!, ...(camera.follow !== undefined && camera.follow !== 'robot' && !known.has(camera.follow) ? { follow: undefined } : {}) }));
+  const cameras = library.cameras.map(camera => ({ ...imported(camera), id: cameraNames.get(camera.id)! }));
   return {
     animations: { ...current, clips: [...current.clips, ...clips], cameras: [...current.cameras, ...cameras], ...(gestures.length ? { gestures: [...(current.gestures ?? []), ...gestures] } : {}) },
     report: { clips: clips.map(clip => clip.id), cameras: cameras.map(camera => camera.id), gestures: gestures.map(gesture => gesture.id), dropped, retargeted },

@@ -291,3 +291,12 @@ select.is-forced { border-color: #ff9f43; color: #ff9f43; }
   .anim-gestures { flex: 1 1 100%; overflow: visible; border-left: 0; border-top: 1px solid var(--line); }
 }
 .anim-heads-empty { margin: 4px 8px; font-size: .76rem; }
+/* The cinematic camera (docs/144): its buttons beside the view's choice, its small picture in the corner. */
+.anim-camera-bar { display: inline-flex; gap: 3px; padding-left: 5px; border-left: 1px solid #3d535e; }
+.anim-camera-bar[hidden] { display: none; }
+.anim-camera-bar button[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; }
+.anim-camera-frame { position: absolute; z-index: 2; box-sizing: border-box; border: 1px solid #d7a464; border-radius: 3px; pointer-events: none; }
+.anim-camera-frame[hidden] { display: none; }
+.anim-camera-frame span { position: absolute; left: 0; bottom: 0; padding: 1px 6px; font-size: .7rem; color: var(--text, #dfe8ee); background: rgba(12, 17, 21, .8); }
+[data-camera-aiming] canvas { cursor: crosshair; }
+.anim-camera-place summary { cursor: pointer; color: var(--muted); }

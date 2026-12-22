@@ -4,7 +4,9 @@ import type { ItemSelection } from '../../content/animation/edit';
 import type { MoodId } from '../../runtime/robot-mood';
 import type { AnimationValue, PropertyId } from '../../content/animation/properties';
 import type { AnimationCue } from '../../content/animation/cues';
-import type { AnimationClip, Animations, AnimationTrack } from '../../content/animation/schema';
+import type { Locate } from '../../content/animation/camera-view';
+import type { CameraChange } from './camera-tool';
+import type { AnimationClip, Animations, AnimationTrack, CameraView } from '../../content/animation/schema';
 import type { ClipUsage } from '../../content/animation/usage';
 import type { ModelMotion } from '../../content/model-manifest';
 import type { Entity, Room } from '../../content/room';
@@ -101,6 +103,8 @@ export interface Workbench {
   /** Looks through a virtual camera of the room (undefined: back to the editor's camera). */
   lookThrough(camera: string | undefined): void;
   looking(): string | undefined;
+  /** The camera of the open animation, as an object of the view (docs/144). */
+  readonly filming: { readonly held: boolean; current(): CameraView | undefined; change(apply: CameraChange, text: string): boolean; pick(): void; readonly locate: Locate };
   /** Places the view on R-01 (the « Robot » view of the preview), as when composing a gesture. */
   viewRobot(): void;
   /** Plays a sound cue of a preview (the clip's sounds, a gesture's keys) when sounds are on. */

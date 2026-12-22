@@ -1,7 +1,7 @@
 import { liftRiders } from '../lift-cabin';
 import { behaviour as findBehaviour, validParam } from './behaviours';
 import { properties, validValue, type AnimationTarget } from './properties';
-import { ANIMATION_LIMITS, type AnimationClip, type Animations, type AnimationTrack } from './schema';
+import { ANIMATION_LIMITS, type AnimationClip, type Animations, type AnimationTrack, type CameraView } from './schema';
 
 type Issue = (path: (string | number)[], message: string) => void;
 /** Structural view of a room entity and of a room (no import cycle with the room schema). */
@@ -74,11 +74,16 @@ export function validateAnimations<E extends EntityLike>(room: RoomLike<E>, kind
   });
 
   if (!animations) return;
+  /** What a view looks at, and what carries it, are in the room. */
+  const checkView = (view: CameraView, path: (string | number)[]) => {
+    if (view.follow !== undefined && view.follow !== 'robot' && !entities.has(view.follow)) issue([...path, 'follow'], 'La caméra suit un objet absent de la salle.');
+    if (view.ride !== undefined && view.ride !== 'robot' && !entities.has(view.ride)) issue([...path, 'ride'], 'La caméra se déplace avec un objet absent de la salle.');
+  };
   const cameraIds = new Set<string>();
   animations.cameras.forEach((camera, index) => {
     if (cameraIds.has(camera.id)) issue(['animations', 'cameras', index, 'id'], 'Deux caméras portent le même identifiant.');
     cameraIds.add(camera.id);
-    if (camera.follow !== undefined && camera.follow !== 'robot' && !entities.has(camera.follow)) issue(['animations', 'cameras', index, 'follow'], 'La caméra suit un objet absent de la salle.');
+    checkView(camera, ['animations', 'cameras', index]);
   });
 
   // Gestures of R-01 (docs/36 § 12): one id each.
@@ -176,6 +181,7 @@ export function validateAnimations<E extends EntityLike>(room: RoomLike<E>, kind
           ordered(track.shots.map(({ t }) => t), 'shots');
           track.shots.forEach((shot, index) => {
             if (!cameras.has(shot.camera)) issue([...path, 'shots', index, 'camera'], 'Caméra inconnue.');
+            if (shot.view) checkView(shot.view, [...path, 'shots', index, 'view']);
           });
           break;
         case 'robot':

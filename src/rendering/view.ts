@@ -149,6 +149,9 @@ const packable = (entity: Entity) => !entity.surface && !compactModel(entity) &&
 /** How long the first-person eye glides to its new height after a change of mode (ms). */
 const EYE_EASE_MS = 900;
 
+/** Where the small picture of a camera is drawn over the view (CSS pixels). */
+export interface InsetBox { readonly left: number; readonly top: number; readonly width: number; readonly height: number }
+
 export class View {
   readonly renderer: T.WebGLRenderer;
   readonly camera = new T.PerspectiveCamera(52, 1, 0.1, 100);
@@ -821,6 +824,7 @@ export class View {
     if (this.reflectionsDirty) this.applyReflections();
     if (this.projections.size) this.shadeProjections();
     this.renderer.render(this.scene, this.camera);
+    if (this.editable && this.inset && !look.cinematic) this.drawInset(this.inset);
     if (this.environmentLater) this.buildEnvironmentLater();
     // Diagnostics: lit materials that keep lamps in their room (« off » without a floor plan).
     const mask = this.roomMask.active ? String(this.roomMask.patched) : 'off';
@@ -2540,6 +2544,61 @@ export class View {
     this.guides.visible = this.editable && this.editLines && positions.length > 0;
     this.renderer.domElement.dataset.animationGuides = String(positions.length / 6);
     this.changes++;
+  }
+
+  /** Edit mode: the cinematic camera being placed, its picture drawn small in a corner (docs/144). */
+  private inset: { readonly pose: CameraPose; readonly box: InsetBox } | undefined;
+  private readonly insetCamera = new T.PerspectiveCamera(55, 16 / 9, 0.05, 100);
+
+  /** What a camera sees, over a corner of the view (`box`: CSS pixels from the top left); none: nothing. */
+  setInset(pose?: CameraPose, box?: InsetBox) {
+    if (!this.inset && !pose) return;
+    this.inset = pose && box ? { pose: structuredClone(pose), box } : undefined;
+    this.renderer.domElement.dataset.cameraInset = this.inset ? pose!.position.map(value => value.toFixed(2)).join(',') : 'off';
+    this.changes++;
+  }
+
+  /**
+   * One more pass over the scene, only for the images already due. The editor's marks are left out
+   * and the walls cut away for the editor's own camera come back: it is the picture of the game.
+   */
+  private drawInset({ pose, box }: NonNullable<View['inset']>) {
+    const camera = this.insetCamera;
+    camera.layers.mask = this.camera.layers.mask;
+    camera.near = this.camera.near;
+    camera.far = this.camera.far;
+    camera.fov = pose.fov;
+    camera.aspect = box.width / box.height;
+    camera.updateProjectionMatrix();
+    camera.position.set(...pose.position);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(...pose.target);
+    if (pose.roll) camera.rotateZ(pose.roll * Math.PI / 180);
+    camera.updateMatrixWorld();
+    const marks: T.Object3D[] = [this.gizmo.group, this.selection, this.ghost, this.wires, this.guides, this.handles, this.jumps, this.aims, this.robotGhosts, ...(this.pivot ? [this.pivot.group] : []),
+      // The volumes only the editor shows: trigger zones, hidden teleports.
+      ...this.dynamic.filter(({ entity }) => volume(entity)).map(({ object }) => object)];
+    const shown = marks.filter(mark => mark.visible);
+    const walls = this.dynamic.filter(({ entity, object }) => !object.visible && this.cutIds.has(entity.id) && !this.hiddenIds.has(entity.id));
+    for (const mark of shown) mark.visible = false;
+    for (const { object } of walls) object.visible = true;
+    // The drawing buffer may be smaller than the page's box (resolution of the profile).
+    const [x, y] = [this.width / Math.max(1, this.hostWidth), this.height / Math.max(1, this.hostHeight)];
+    const area = [box.left * x, this.height - (box.top + box.height) * y, box.width * x, box.height * y] as const;
+    this.renderer.shadowMap.needsUpdate = false;
+    try {
+      this.renderer.setViewport(...area);
+      this.renderer.setScissor(...area);
+      this.renderer.setScissorTest(true);
+      setProjectionClip(this.projection.clips, camera);
+      this.renderer.render(this.scene, camera);
+    } finally {
+      this.renderer.setScissorTest(false);
+      this.renderer.setViewport(0, 0, this.width, this.height);
+      setProjectionClip(this.projection.clips, this.camera);
+      for (const mark of shown) mark.visible = true;
+      for (const { object } of walls) object.visible = false;
+    }
   }
 
   /**
