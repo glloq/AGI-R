@@ -1557,7 +1557,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     // What stands above is measured, not assumed: the Studio's top bar wraps on a narrow window,
     // and the whole mode must still end inside it (12 px: the page's foot).
     const top = Math.round(body.getBoundingClientRect().top + window.scrollY);
-    const available = Math.max(VIEW_MIN + DOCK_MIN, window.innerHeight - top - 12);
+    // 22: the page’s foot and the Lab’s own bar, which covered the last line (LIENS-13).
+    const available = Math.max(VIEW_MIN + DOCK_MIN, window.innerHeight - top - 22);
     // While the level plays the view comes first: the dock only carries the test tools.
     const share = editor.editing ? prefs.share : Math.min(prefs.share, 0.34);
     const dockHeight = dockFolded() ? 46 : Math.max(DOCK_MIN, Math.min(available - VIEW_MIN - 6, Math.round(available * share)));

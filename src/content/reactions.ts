@@ -350,6 +350,8 @@ const simpleSteps = [
   step({ do: z.literal('dialogue'), dialogue: id }),
   /** Lot Z-13: a score board comes on (again: its random lines change); `board` absent: every one. */
   step({ do: z.literal('scores'), board: z.optional(id) }),
+  /** LIENS-15 (docs/140): the play is lost; the end screen says `text`, then the level starts again from zero. */
+  step({ do: z.literal('lose'), text: z.optional(text(1, 80)) }),
 ] as const;
 
 /** Lists inside lists, three levels at most (the schema is written out level by level). */
