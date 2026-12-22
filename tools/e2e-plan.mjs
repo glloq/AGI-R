@@ -22,7 +22,7 @@
 // what the words miss, the full suite catches.
 import { readFileSync, appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { currentFingerprint, isDone, markerName } from './e2e-done.mjs';
+import { currentTree, isDone, markerName } from './e2e-done.mjs';
 import { listTests, loadDurations, split } from './e2e-shard.mjs';
 
 export const RUNNERS = 10;
@@ -128,10 +128,10 @@ export const slotOf = (index, runNumber) => (index + runNumber * RUNNERS) % SLOT
 
 function run(mode, changedPath) {
   const changed = changedPath ? readFileSync(changedPath, 'utf8').split('\n').map(s => s.trim()).filter(Boolean) : [];
-  const print = currentFingerprint();
+  const tree = currentTree();
   const skip = process.env.E2E_SKIP_DONE === '1';
   const left = result => result.shards
-    .map((s, i) => ({ ...s, name: `${i + 1}/${result.shards.length}`, marker: markerName(print, s.ids) }))
+    .map((s, i) => ({ ...s, name: `${i + 1}/${result.shards.length}`, marker: markerName(tree, s.ids) }))
     .filter(s => {
       const done = skip && isDone(s.marker);
       console.log(`  runner ${s.name} : ${s.ids.length} groupes, ${(s.seconds / 60).toFixed(1)} min${done ? ', déjà vert sur ce code' : ''}`);
