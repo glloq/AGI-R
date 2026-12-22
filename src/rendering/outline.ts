@@ -1,5 +1,5 @@
-import { AlwaysStencilFunc, BackSide, BufferAttribute, BufferGeometry, KeepStencilOp, Matrix4, MeshBasicMaterial, Mesh, NotEqualStencilFunc, Object3D, ReplaceStencilOp, Vector2, Vector3, type Material } from 'three';
-import { outlinable } from '../content/mesh-config';
+import { AlwaysStencilFunc, BackSide, BufferAttribute, BufferGeometry, KeepStencilOp, Matrix4, MeshBasicMaterial, Mesh, NotEqualStencilFunc, Object3D, ReplaceStencilOp, SkinnedMesh, Vector2, Vector3, type Material } from 'three';
+import { outlinable, outlined as outlinedEntity } from '../content/mesh-config';
 import type { Entity } from '../content/room';
 import { needsLights } from './lit-material';
 import { INK_GLSL, inkWidth } from './ink-feet';
@@ -102,9 +102,7 @@ export function outlineNormals(geometry: BufferGeometry) {
  * its author took the outline away (`mesh.outline: false`, lot GR-6): a piece of a puzzle meant to
  * blend into the decor, a prop that must not stand out.
  */
-export { outlinable };
-export const outlinedEntity = (entity: Pick<Entity, 'structure' | 'mechanism' | 'model' | 'importedModel' | 'shape' | 'size' | 'mesh'> & { readonly form?: unknown }) =>
-  entity.mesh?.outline !== false && outlinable(entity);
+export { outlinable, outlinedEntity };
 
 /**
  * Whether the foot of an entity takes ink (rendering/ink-feet.ts): every outlined object, walls
@@ -124,13 +122,12 @@ export const NO_OUTLINE = 'agirNoOutline';
  * the group instead of one per mesh, half the draw calls of the outline of a mechanism.
  */
 export const OUTLINE_WHOLE = 'agirOutlineWhole';
-/**
- * Marks a node whose mesh children are fixed to it, though not at its origin (the head of R-01 and
- * its glow under their hinge): one hull for them, built with their placement (lot RENDU-1).
- */
-export const OUTLINE_RIGID = 'agirOutlineRigid';
 /** A child of an OUTLINE_WHOLE node that moves on its own (a turning handle): left out of the union, it wears its own hull. */
 export const OUTLINE_APART = 'agirOutlineApart';
+/** A jointed model drawn as one mesh (joined-model.ts): its hull follows the same bones. */
+export const OUTLINE_JOINED = 'agirOutlineJoined';
+/** A mesh inside the outline of another (the eyes on the head of R-01): it writes the number of its assembly, and has no hull. */
+export const OUTLINE_MARKED = 'agirOutlineMarked';
 const HULL = 'agirOutlineHull';
 /** Number of the assembly a mesh belongs to, written in the stencil buffer by its draws (1-255). */
 const INK_ID = 'agirInkId';
@@ -157,7 +154,7 @@ const ignore = () => undefined;
 const takesInk = (node: Object3D): node is Mesh => {
   const mesh = node as Mesh;
   if (!mesh.isMesh || mesh.userData[HULL]) return false;
-  if ((mesh as { isInstancedMesh?: boolean }).isInstancedMesh || (mesh as { isSkinnedMesh?: boolean }).isSkinnedMesh) return false;
+  if ((mesh as { isInstancedMesh?: boolean }).isInstancedMesh || ((mesh as { isSkinnedMesh?: boolean }).isSkinnedMesh && !mesh.userData[OUTLINE_JOINED])) return false;
   return Boolean(mesh.geometry?.getAttribute('position')) && inked(mesh.material);
 };
 const hasHull = (node: Object3D) => node.children.some(child => child.userData[HULL]);
@@ -229,7 +226,11 @@ export class Outlines {
       // distance: a piece of furniture against a wall or on the floor has a face in the very plane
       // of that wall, and its line would lose the depth test there at random.
       shader.vertexShader = `attribute vec3 ${OUTLINE_NORMAL};\nuniform vec2 agiOutlinePixel;\nuniform float agiOutlineLeast;\n${INK_GLSL}\n${shader.vertexShader.replace(anchor, `${anchor}
-        vec3 agiOutlineView = normalMatrix * ${OUTLINE_NORMAL};
+        vec3 agiOutlineView = ${OUTLINE_NORMAL};
+        #ifdef USE_SKINNING
+          agiOutlineView = mat3(skinMatrix) * agiOutlineView;
+        #endif
+        agiOutlineView = normalMatrix * agiOutlineView;
         float agiOutlineScale = max(agiInkScale(gl_Position.w), agiOutlineLeast);
         gl_Position.xy += agiOutlineView.xy / max(length(agiOutlineView.xy), 0.2) * agiOutlinePixel * agiOutlineScale * gl_Position.w;
         vec4 agiOutlineNearer = projectionMatrix * vec4(mvPosition.xyz * ${(1 - OUTLINE_NEARER).toFixed(4)}, 1.0);
@@ -260,8 +261,15 @@ export class Outlines {
    * it is drawn only while all of them take ink.
    */
   private attach(owner: Object3D, geometry: BufferGeometry, wearers: readonly Mesh[], id: number) {
-    const hull = new Mesh(geometry, this.material);
     const [first] = wearers;
+    let hull: Mesh;
+    if (first!.userData[OUTLINE_JOINED]) {
+      const { skeleton, bindMatrix, boundingSphere } = first as SkinnedMesh;
+      const skinned = new SkinnedMesh(geometry, this.material);
+      skinned.bind(skeleton, bindMatrix);
+      skinned.boundingSphere = boundingSphere;
+      hull = skinned;
+    } else hull = new Mesh(geometry, this.material);
     hull.userData[HULL] = true;
     hull.userData[INK_ID] = id;
     hull.onBeforeRender = hullInk;
@@ -330,18 +338,7 @@ export class Outlines {
         return;
       }
     }
-    if (node.userData[OUTLINE_RIGID] && !hasHull(node)) {
-      const wearers = node.children.filter((child): child is Mesh => takesInk(child) && !child.userData[NO_OUTLINE]);
-      if (wearers.length > 1) {
-        const geometry = unionHull(wearers, true);
-        // Kept with the unions: freed with the view.
-        this.unions.set(`rigid:${geometry.uuid}`, geometry);
-        this.attach(node, geometry, wearers, id);
-        for (const child of node.children) if (!wearers.includes(child as Mesh)) this.visit(child, id);
-        return;
-      }
-    }
-    if (takesInk(node) && !hasHull(node)) {
+    if (takesInk(node) && !hasHull(node) && !node.userData[OUTLINE_MARKED]) {
       const geometry = node.geometry;
       if (!geometry.getAttribute(OUTLINE_NORMAL)) geometry.setAttribute(OUTLINE_NORMAL, outlineNormals(geometry));
       this.attach(node, geometry, [node], id);

@@ -1,14 +1,17 @@
 import type { Entity } from './room';
 
+/** Faces painted in the frame of the room: turned by a free angle, such a box stays its own object. */
+const painted = (entity: Pick<Entity, 'surface' | 'finish' | 'model'>) => Boolean(entity.surface || (entity.finish && !entity.model));
+
 /**
  * Static props never move, change state nor disappear: the view merges them into shared batches
  * and the level manifest counts them with this same rule. Kept in its own module so that the
  * Player's view does not load the level compiler for it.
  */
-export function staticEntity(entity: Pick<Entity, 'mechanism' | 'grippable' | 'angle'> & { readonly zia?: unknown; readonly screen?: unknown; readonly shape?: Entity['shape'] }) {
+export function staticEntity(entity: Pick<Entity, 'mechanism' | 'grippable' | 'angle' | 'surface' | 'finish' | 'model'> & { readonly zia?: unknown; readonly screen?: unknown; readonly shape?: Entity['shape'] }) {
   // A screen where ZIA shows (lot Z-2), or that shows its own pictures or the scores (EC-1, Z-13),
   // is its own object: its glass is drawn on it.
-  return (!entity.mechanism || beltSlope(entity)) && !entity.grippable && !entity.angle && !entity.zia && !entity.screen;
+  return (!entity.mechanism || beltSlope(entity)) && !entity.grippable && !(entity.angle && painted(entity)) && !entity.zia && !entity.screen;
 }
 
 /**
