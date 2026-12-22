@@ -24,6 +24,8 @@ export const MINI_GAME_RULES: Readonly<Record<MiniGameId, MiniGameRule>> = {
     hint: '↑ ↓ choisissent une ligne. ← → ou − et + décalent sa phase. Entrée teste. P indique la période. Trois essais.', done: 'Signaux synchronisés.' },
   beams: { rule: 'Orienter les miroirs pour relier la source de gauche au capteur creux de droite.',
     hint: 'Toucher un miroir pour le retourner, ou le viser avec les flèches et valider par Entrée. Suivre le trait lumineux.', done: 'Liaison optique rétablie.' },
+  'relay-bench': { rule: 'Régler les contacts de R-01 pour faire coïncider les deux chiffres de chaque sortie sur les quatre tests.',
+    hint: 'Toucher un contact ou utiliser ← → et Espace. NO passe sur 1, NF sur 0. A ET B exige les deux, A OU B au moins un. Entrée valide.', done: 'Relais de R-01 calibrés.' },
   'inspection-cms': { rule: 'Réparer les puces. Repères blancs alignés et trois pattes séparées de chaque côté.',
     hint: 'Toucher une puce ou utiliser les flèches et Entrée. Choisir une puce conforme coûte un essai.', done: 'Carte de commande conforme.' },
   'factory-flow': { rule: 'Livrer chaque colis au quai indiqué, un seul par colonne de temps, sans dépasser le budget.',

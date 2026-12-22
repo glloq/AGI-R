@@ -1,3 +1,4 @@
+import { relayPath } from '../relay-solver';
 import { opticalPath } from '../optical-paths';
 import { factoryPath, microPath, syncPath } from '../production-paths';
 import { expect, type Locator } from '@playwright/test';
@@ -18,7 +19,8 @@ export const diagnostics = [
 export async function solveDiagnostic(board: Locator, game: string, level: number, seed: number) {
   await expect(board).toHaveAttribute('data-mini-phase', 'ready');
   await board.click();
-  const keys = game === 'beams' || game === 'inspection-cms' ? opticalPath(game, level, seed)
+  const keys = game === 'relay-bench' ? relayPath(level, seed)
+    : game === 'beams' || game === 'inspection-cms' ? opticalPath(game, level, seed)
     : game === 'factory-flow' ? factoryPath(level, seed)
     : game === 'microcode' ? microPath(level, seed)
     : game === 'synchronizer' ? syncPath(level, seed)

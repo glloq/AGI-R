@@ -267,10 +267,10 @@ test('ARC-01 · Classifier valide le vrai terminal après six décisions', async
   await expect(window).toHaveAttribute('data-mini-game-solved', 'true');
 });
 
-for (const { generation, game, other } of diagnostics) {
+for (const { generation, game, other } of [...diagnostics, { generation: 'g2', game: 'relay-bench', other: 'pipes' }]) {
   test('ARC-06 · menu joueur, victoire et record de ' + game, async ({ page }) => {
     test.setTimeout(process.env.CI ? 180_000 : 90_000);
-    const { window, canvas } = await openWindow(page, { game: other, generation, choice: [other, game], size: 7, seed: 19 });
+    const { window, canvas } = await openWindow(page, { game: other, generation, choice: [other, game], size: 7, seed: 19 }, game === 'relay-bench');
     await expect(window.locator('[data-mini-choice]')).toHaveCount(2);
     await window.locator(`[data-mini-choice="${game}"]`).click();
     await solveDiagnostic(window.locator(`canvas[data-mini-game="${game}"]`), game, 4, 19);

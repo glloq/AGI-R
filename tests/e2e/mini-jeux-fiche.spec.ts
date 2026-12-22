@@ -1,3 +1,5 @@
+import { solutions } from '../relay-solver';
+import { relayBench } from '../../src/content/relay-bench';
 import { targets } from '../optical-paths';
 import { firstArcade, solveArcade } from './g1-controls';
 import { logicGames, solveLogic } from './g0-controls';
@@ -182,7 +184,7 @@ test('ARC-01 · une borne neuve propose les seuls titres publiés par générati
     await expect(sheet.locator('[data-generation-id][aria-pressed=true]')).toHaveAttribute('data-generation-id', id);
     await expect(sheet.locator('[data-generation-id]')).toHaveCount(4);
     if (id === 'g2') await sheet.locator('textarea').fill('Banc de contrôle');
-    const published = { g0: ['lights', 'wheels', 'sliding', 'maze', 'black-box', 'beams'], g1: ['target', 'pairs', 'sequence', 'shooter', 'dodge', 'paddle', 'snake', 'bricks'], g2: ['pipes', 'crates', 'crossing', 'rhythm', 'detector', 'tunnel', 'fault-finder', 'synchronizer', 'factory-flow', 'inspection-cms'], g3: ['classifier', 'microcode'] };
+    const published = { g0: ['lights', 'wheels', 'sliding', 'maze', 'black-box', 'beams'], g1: ['target', 'pairs', 'sequence', 'shooter', 'dodge', 'paddle', 'snake', 'bricks'], g2: ['pipes', 'crates', 'crossing', 'rhythm', 'detector', 'tunnel', 'fault-finder', 'synchronizer', 'factory-flow', 'inspection-cms', 'relay-bench'], g3: ['classifier', 'microcode'] };
     await expect(sheet.locator('button[data-grid-game]')).toHaveCount(published[id].length);
     for (const title of published[id]) await expect(sheet.locator(`button[data-grid-game="${title}"]`)).toBeVisible();
     await expect(sheet.locator('[data-mini-preview]')).toHaveAttribute('data-mini-preview', game);
@@ -426,7 +428,7 @@ test('ARC-Lab · convertir une borne historique, annuler, enregistrer et rouvrir
   await sheet.locator('[data-grid-tune="lives"]').press('Tab');
   await sheet.locator('textarea').fill('Titre provisoire');
   await sheet.locator('textarea').press('Tab');
-  await expect(games).toHaveCount(10);
+  await expect(games).toHaveCount(11);
   await sheet.getByRole('button', { name: 'Annuler', exact: true }).click();
   await expect(games).toHaveCount(18);
   await expect(sheet.locator('textarea')).toHaveValue('Raquettes');
@@ -528,7 +530,7 @@ test('ARC · inspecteur 1024 × 600 et volet de 180 px', async ({ page }) => {
   const splitter = page.locator('[data-splitter="right"]');
   for (let i = 0; i < 8; i++) await splitter.press('ArrowRight');
   await check('narrow');
-  const counts = { g0: 6, g2: 10, g3: 2, g1: 8 };
+  const counts = { g0: 6, g2: 11, g3: 2, g1: 8 };
   for (const [id, count] of Object.entries(counts)) {
     await tab(id).press('Enter');
     await focused(tab(id));
@@ -559,4 +561,59 @@ test('ARC · inspecteur 1024 × 600 et volet de 180 px', async ({ page }) => {
   await focused(tab('g1'));
   await expect(sheet.locator('button[data-grid-game]')).toHaveCount(18);
   await check('cancel');
+});
+
+test.describe('Banc de relais', () => {
+  test.use({ hasTouch: true });
+  test('G2 · réglages, essai tactile, export et reprise clavier', async ({ page }) => {
+    test.setTimeout(process.env.CI ? 180_000 : 90_000);
+    const open = async (room: ReturnType<typeof legacyCabinetRoom>, name: RegExp) => {
+      await openTestRoom(page, room, { atelier: 'construire' });
+      const left = page.locator('[data-panel="left"]');
+      await left.locator(hooks.leftTab.outils).click();
+      await openTool(left, 'Mini-jeux');
+      await left.locator('[data-equipment-item]').filter({ hasText: name }).click();
+    };
+    await open(legacyCabinetRoom(), /Raquettes moyen/);
+    const records = () => page.evaluate(() => localStorage.getItem('agi-r.mini-records'));
+    const before = await records();
+    const sheet = page.locator('[data-grid-settings]');
+    const game = sheet.locator('button[data-grid-game="relay-bench"]');
+    await expect(game).toHaveCount(0);
+    await sheet.locator('[data-generation-id="g2"]').tap();
+    await game.tap();
+    const lives = sheet.locator('[data-grid-tune="lives"]');
+    await lives.fill('5');
+    await lives.press('Tab');
+    await expect(sheet.locator('[data-mini-start]')).toContainText('restants 5');
+    await sheet.locator('[data-mini-trial]').tap();
+    const board = page.locator('canvas[data-mini-game="relay-bench"]');
+    await board.tap();
+    await expect(board).toHaveAttribute('data-mini-phase', 'play');
+    const { width, height } = (await board.boundingBox())!;
+    const tap = (x: number, y: number) => board.tap({ position: { x: width * x / 480, y: height * y / 360 } });
+    const mask = solutions(relayBench(1, 3001))[0]!;
+    for (let i = 0; i < 4; i++) if (mask & 2 ** i) await tap(65 + i * 115, 66);
+    await tap(380, 325);
+    await expect(board).toHaveAttribute('data-mini-phase', 'won');
+    await page.keyboard.press('Escape');
+    await expect(sheet.locator('[data-mini-trial]')).toBeFocused();
+    expect(await records()).toBe(before);
+    await sheet.locator('[data-mini-apply]').click();
+    const dialog = await openFiles(page, 'Exporter');
+    const download = page.waitForEvent('download');
+    await dialog.locator('[data-room-export]').click();
+    const chunks: Buffer[] = [];
+    for await (const part of await (await download).createReadStream()) chunks.push(part as Buffer);
+    await dialog.locator(hooks.fermer).click();
+    const saved = JSON.parse(Buffer.concat(chunks).toString());
+    const terminal = saved.entities.find((item: { id: string }) => item.id === 'cabinet').mechanism;
+    expect(terminal.grid).toEqual({ game: 'relay-bench', generation: 'g2', size: 4, seed: 3001, lives: 5 });
+    await open(saved, /Banc de relais/i);
+    await expect(lives).toHaveValue('5');
+    await expect(game).toHaveAttribute('aria-pressed', 'true');
+    await sheet.locator('[data-mini-play]').click();
+    await solveDiagnostic(board, 'relay-bench', 1, 3001);
+    expect(await records()).toBe(before);
+  });
 });

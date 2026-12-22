@@ -20,6 +20,7 @@ const GAMES: Record<MiniGameId, () => Promise<{ mount: MountMiniGame; preview: P
   'microcode': () => import('./mini-games/microcode'),
   'synchronizer': () => import('./mini-games/synchronizer'),
   beams: () => import('./mini-games/beams'),
+  'relay-bench': () => import('./mini-games/relay-bench'),
   'inspection-cms': () => import('./mini-games/inspection-cms'),
   'factory-flow': () => import('./mini-games/factory-flow'),
   classifier: () => import('./mini-games/classifier'),

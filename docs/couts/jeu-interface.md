@@ -37,3 +37,7 @@ Build Vite game local à 437,6 ko gzip hors démarrage (+0,6 par rapport à ARC-
 ### Faisceaux et Inspection CMS
 
 Vite game local hors démarrage à 437,7 ko gzip, soit +0,1 par rapport au lot des coques. Modules chargés à la demande en ko gzip, Faisceaux 0,74, Inspection CMS 0,94 et partie commune 0,78. Les deux jeux utilisent le mode sur entrée, sans boucle pendant la réflexion.
+
+### 2026-12-22 · Banc de relais
+
+Par rapport à #419, le JS initial du jeu reste à 437,7 ko gzip hors démarrage, à la précision du budget. Le module relay-bench de 1,66 ko gzip est chargé à la demande. Quatre scénarios et six sorties au maximum, sans recherche de solution dans le jeu. Horloge simulée à 60 Hz et Canvas factice dans classifier-runner.test.ts, dix secondes en jeu sans entrée donnent zéro dessin, zéro mise à jour de statut et zéro RAF en attente. Le témoin Raquettes donne 300 dessins et 300 mises à jour.
