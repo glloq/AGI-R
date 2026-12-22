@@ -41,8 +41,8 @@ export function targetPrompt(world: World, target: Entity | undefined, targets: 
 export const projectionAngle = (projectionThrow: number) => Math.round(2 * Math.atan(0.5 / projectionThrow) * 180 / Math.PI);
 
 /**
- * The line under the view: the action E would do (or why it cannot), what the robot carries and
- * holds, the photo and projector state, the battery. Rebuilt every frame, written only on change.
+ * The whole line: the action E would do (or why it cannot), what the robot carries and holds, the
+ * photo and projector state, the battery. Rebuilt every frame, written only on change.
  */
 /** R-01 docked in a capsule (ADR 0148): charging, and the full recharges its reserve still holds. */
 function charging(world: World) {
@@ -54,17 +54,27 @@ function charging(world: World) {
 }
 
 export function statusLine(world: World, state: StatusState) {
+  const { act, note } = statusParts(world, state);
+  return act && note ? `${act} · ${note}` : act || note;
+}
+
+/**
+ * The same line in two: `act`, what the keys do here, is already written on the things and in the
+ * keyboard corners (greg, 2026-12-22), so only screen readers get it; `note`, what nothing else
+ * says (cargo, refusals, photo, projector, battery), is shown.
+ */
+export function statusParts(world: World, state: StatusState): { readonly act: string; readonly note: string } {
   const targets = state.targets ?? world.interactables();
   const target = state.target ?? targets[0];
   const cargo = world.carriedCount > 1 ? ` · ${world.carriedCount} modules transportés`
     : world.carriedCount === 1 ? ' · Module transporté' : '';
-  const prompt = targetPrompt(world, target, targets) + cargo;
   // On a phone the acts are on the things and under the thumbs: the line keeps what they do not say.
-  const message = state.touch ? cargo + (state.captureFailed ? ' · Capture indisponible, réessayez' : '') : state.firstPerson
-    ? (world.can('camera')
-      ? `Vue du robot · E · Photographier le cadre${state.captureFailed ? ' · Capture indisponible, réessayez' : state.photos ? ' · Photo disponible · P · Projeter' : ''}`
-      : 'Vue du robot · A · Vue extérieure')
-    : prompt + (state.projecting ? ` · Projecteur actif · angle ${projectionAngle(state.projectionThrow)}° (Page↑ / Page↓)` : '');
+  const act = state.touch ? '' : !state.firstPerson ? targetPrompt(world, target, targets)
+    : world.can('camera') ? 'Vue du robot · E · Photographier le cadre' : 'Vue du robot · A · Vue extérieure';
+  const failed = state.captureFailed ? ' · Capture indisponible, réessayez' : '';
+  const message = state.touch ? cargo + failed : state.firstPerson
+    ? (world.can('camera') ? failed || (state.photos ? ' · Photo disponible · P · Projeter' : '') : '')
+    : cargo + (state.projecting ? ` · Projecteur actif · angle ${projectionAngle(state.projectionThrow)}° (Page↑ / Page↓)` : '');
   const held = world.heldObject;
   const grip = held ? ` · Pince : ${held.label}${held.mechanism?.type === 'mirror'
     ? ` (${Math.round(world.angle(held.id) * 180 / Math.PI)}°)` : ''}` : '';
@@ -72,7 +82,7 @@ export function statusLine(world: World, state: StatusState) {
   const battery = world.room.battery && world.body.empty ? ' · Batterie épuisée : recommencez la salle' : world.room.battery ? charging(world) : '';
   // Nothing before a notice: no « · » to open the line.
   const line = message + grip + state.gripNotice + battery;
-  return (state.touch ? line.replace(/ \([A-Z]\)/g, '') : line).replace(/^ · /, '');
+  return { act, note: (state.touch ? line.replace(/ \([A-Z]\)/g, '') : line).replace(/^ · /, '') };
 }
 
 /** The optional performance counter: frames per second (0 at rest), draw calls, software rendering. */

@@ -55,7 +55,7 @@ import type { KitPack } from '../rendering/kit/pack';
 import type { ImportedModels } from '../rendering/imported-model';
 import { View, type EditLight } from '../rendering/view';
 import type { DebugLayers } from '../rendering/debug-layers';
-import { metricsLine, statusLine } from './session-hud';
+import { metricsLine, statusParts } from './session-hud';
 import { capturePhoto } from './session-photo';
 import { controlPresence, LENS, mountRobotViewHud } from './robot-view-hud';
 import type { mountKeyHints } from './key-hints-hud';
@@ -2066,11 +2066,17 @@ export function startSession(
         fellUntil = performance.now() + 3000;
         expose('falls', String(fallsSeen));
       }
-      const statusMessage = performance.now() < disconnectedUntil ? 'Connexion perdue : R-01 repart de son point de départ.'
+      const line = performance.now() < disconnectedUntil ? 'Connexion perdue : R-01 repart de son point de départ.'
         : performance.now() < fellUntil ? 'Chute ! R-01 repart du dernier endroit sûr.'
         : world.capsules.starting === 'closed' ? CAPSULE_PROMPT : world.capsules.starting === 'opening' ? 'Ouverture de la capsule…'
-        : playing && (playing.camera || playing.lock !== 'none') ? `Cinématique${playing.skippable ? touch ? ' · Touche l’écran : passer' : ' · Entrée : passer' : ''}` : statusLine(world, { touch, firstPerson, captureFailed, photos: photo.revision, projecting: projector.on, projectionThrow: projector.throwRatio, gripNotice: gripNotice + capabilityNotice, target, targets: list });
-      if (statusShown !== statusMessage) status.textContent = statusShown = statusMessage;
+        : playing && (playing.camera || playing.lock !== 'none') ? `Cinématique${playing.skippable ? touch ? ' · Touche l’écran : passer' : ' · Entrée : passer' : ''}` : statusParts(world, { touch, firstPerson, captureFailed, photos: photo.revision, projecting: projector.on, projectionThrow: projector.throwRatio, gripNotice: gripNotice + capabilityNotice, target, targets: list });
+      const { act, note } = typeof line === 'string' ? { act: '', note: line } : line;
+      if (statusShown !== `${act}|${note}`) {
+        statusShown = `${act}|${note}`;
+        // What the keys do is on the things themselves: here for screen readers only.
+        status.classList.toggle('status-quiet', !note);
+        status.replaceChildren(...(act ? [Object.assign(document.createElement('span'), { className: 'visually-hidden', textContent: note ? `${act} · ` : act })] : []), note);
+      }
       expose('target', target?.id ?? '');
       expose('targets', String(list.length));
       // Touch and mouse: the same actions as E, G, R and T, on the things themselves (TACTILE-1).

@@ -25,6 +25,8 @@ output { position: absolute; color: #f3fafc; background: #101820eb; padding: 6px
 [data-hud] { top: 14px; right: 14px; font-variant-numeric: tabular-nums; }
 [data-status] { bottom: 16px; left: 16px; }
 output:empty { display: none; }
+/* Nothing but the keys' acts, already on the things: kept for screen readers. */
+[data-status].status-quiet { padding: 0; background: none; }
 .controls { color: var(--muted); }
 /* Playable pages: one bar, then the game view over the remaining height. */
 .game-bar { align-items: center; margin-bottom: 8px; }

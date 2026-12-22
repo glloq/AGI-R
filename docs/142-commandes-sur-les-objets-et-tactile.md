@@ -43,6 +43,13 @@ d'action sur les objets dans la version PC. Suite de VR-3 (docs/69). ADR 0214, q
   haut, les commandes dessous.
 - Toucher l'écran passe une cinématique qui l'autorise (Entrée au PC).
 
+## Rien en bas de l'écran pour les actions (greg, 2026-12-22)
+
+Au PC comme au téléphone, ce que fait E est écrit sur l'objet, nulle part ailleurs : la ligne d'état
+n'affiche plus « E · … ». Elle reste pour ce qu'aucun bouton ne dit : objet porté ou tenu, refus,
+photo, projecteur, batterie, chute. Le texte des actions reste lu par les lecteurs d'écran, et
+l'Aide liste toutes les touches.
+
 ## Le carnet n'est plus dans le jeu (greg, 2026-12-22)
 
 Ni bouton, ni touche M, ni « Noter dans le carnet », ni capacité à régler. Un ancien niveau qui règle,
