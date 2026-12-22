@@ -1,5 +1,6 @@
 import { cueForSignal, type Cue } from '../../audio/cues';
 import type { Reaction } from '../../content/reactions';
+import { SLIME_SOUNDS } from '../../content/sound-cues';
 import type { Entity, Room } from '../../content/room';
 import { playsLoop } from '../../content/sound-loops';
 import type { IconName } from '../icons';
@@ -73,7 +74,8 @@ export function soundKindOf(room: Room, entity: Entity): SoundKind {
 }
 
 /** The sounds a source can make: one per signal it gives (on, off), without doubles. */
-export function cuesOf(entity: Entity) {
+export function cuesOf(entity: Entity): Cue[] {
+  if (entity.slime) return Object.values(SLIME_SOUNDS);
   return [...new Set([cueForSignal(entity, true), cueForSignal(entity, false)])]
     .filter((cue): cue is Cue => cue !== undefined);
 }
@@ -94,6 +96,7 @@ export function isSoundSource(entity: Entity) {
 
 /** The usage of a sound of a source: when it plays, in the author's words (lot SO-U3). */
 export function usageOf(entity: Entity, cue: Cue) {
+  if (entity.slime) return cue === SLIME_SOUNDS.sees ? 'Quand il voit R-01' : cue === SLIME_SOUNDS.touches ? 'Quand il touche R-01' : 'Quand il est rentré chez lui';
   return cue === 'chime' && entity.soundPurpose === 'ambience' ? 'À chaque lecture de l’ambiance' : USAGES[cue];
 }
 

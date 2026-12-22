@@ -56,7 +56,7 @@ function playedSounds(entity: Entity): { fields: SoundFields; removed: number } 
   const cues = Object.entries(entity.soundCues ?? {}).filter(([, sound]) => sound !== undefined);
   // What is set, a sound assigned counting for one; what stays is taken off as it is kept.
   let removed = cues.length + SOUND_FIELDS.filter(key => key !== 'soundCues' && entity[key] !== undefined).length;
-  if (entity.mechanism || entity.soundLoop) {
+  if (entity.mechanism || entity.soundLoop || entity.slime) {
     if (entity.soundDecor) { fields.soundDecor = true; removed--; }
     if (entity.soundGain === 0) { fields.soundGain = 0; removed--; }
     else {

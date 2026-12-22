@@ -17,6 +17,12 @@ const position = z.tuple([coordinate, coordinate, coordinate]);
 const finite = z.number();
 const positive = z.number().check(z.gte(0));
 const id = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/));
+/** What a slime is after (slime-steering.ts). */
+const slimeSteering = z.strictObject({
+  mode: z.enum(['sleep', 'follow', 'observe', 'search']), enabled: z.boolean(), detected: z.boolean(), blocked: z.boolean(),
+  dueTick: z.int(), phase: z.int(), lastSeenTick: z.int(), targetX: finite, targetZ: finite, heading: finite, speed: positive,
+  detourHeading: finite, detourUntil: z.int(), side: z.union([z.literal(-1), z.literal(1)]),
+});
 
 /**
  * Complete logical state of one room, JSON-safe and versioned. Derived values (signals, optical
@@ -129,11 +135,10 @@ export const worldSnapshotSchema = z.strictObject({
     tick: z.int().check(z.gte(0)), cursor: z.int().check(z.gte(0)),
     actors: z.record(id, z.strictObject({
       at: position, yaw: finite, fall: finite, contact: z.boolean(), recoil: z.int().check(z.gte(0), z.lte(300)),
-      steering: z.strictObject({
-        mode: z.enum(['sleep', 'follow', 'observe', 'search']), enabled: z.boolean(), detected: z.boolean(), blocked: z.boolean(),
-        dueTick: z.int(), phase: z.int(), lastSeenTick: z.int(), targetX: finite, targetZ: finite, heading: finite, speed: positive,
-        detourHeading: finite, detourUntil: z.int(), side: z.union([z.literal(-1), z.literal(1)]),
-      }),
+      steering: slimeSteering,
+      // SLIME-2: its order, the walk to a point of its patrol or home; absent in an older save.
+      order: z.optional(z.enum(['free', 'asleep', 'home'])), way: z.optional(slimeSteering),
+      stop: z.optional(z.int().check(z.gte(0))), back: z.optional(z.boolean()), near: z.optional(positive), stuck: z.optional(z.int().check(z.gte(0))),
     })),
   })),
   /** The last checkpoint R-01 went through (lot P-3b). */

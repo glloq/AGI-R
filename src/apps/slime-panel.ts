@@ -1,4 +1,4 @@
-import type { Room } from '../content/room';
+import { ROUTE_POINTS, type Room } from '../content/room';
 import { el } from './dom';
 
 type Entity = Room['entities'][number];
@@ -18,18 +18,23 @@ export function slimeSection(entity: Entity, update: Update): HTMLElement {
   section.dataset.slimeSettings = slime.temper;
   const write = (change: Partial<Slime>, live = false) => {
     let next: Entity | undefined;
-    update(entity.id, item => (next = { ...item, slime: { ...item.slime!, ...change } }), live);
+    update(entity.id, item => (next = { ...item, slime: Object.fromEntries(Object.entries({ ...item.slime!, ...change }).filter(([, value]) => value !== undefined)) as Slime }), live);
     if (!live && next) section.replaceWith(slimeSection(next, update));
   };
-  const row = el('div', { className: 'platform-choices', role: 'group' }, ...(Object.keys(TEMPERS) as Slime['temper'][]).map(temper => {
-    const button = el('button', { type: 'button', className: 'platform-choice', title: TEMPERS[temper].title }, TEMPERS[temper].label);
-    button.dataset.slimeTemper = temper;
-    button.setAttribute('aria-pressed', String(slime.temper === temper));
-    button.onclick = () => write({ temper });
-    return button;
-  }));
-  row.setAttribute('aria-label', 'Comportement');
-  section.append(row, el('p', { className: 'hint' }, `${TEMPERS[slime.temper].title}. Ce qui se passe alors se règle dans Orchestrer : « voit », « perd de vue », « touche R-01 ».`));
+  /** A row of buttons, one pressed. */
+  const choices = (name: string, key: string, now: string, options: readonly (readonly [string, string, string, () => void])[]) => {
+    const row = el('div', { className: 'platform-choices', role: 'group' }, ...options.map(([value, label, title, onclick]) => {
+      const button = el('button', { type: 'button', className: 'platform-choice', title }, label);
+      button.dataset[key] = value;
+      button.setAttribute('aria-pressed', String(now === value));
+      button.onclick = onclick;
+      return button;
+    }));
+    row.setAttribute('aria-label', name);
+    return row;
+  };
+  section.append(choices('Comportement', 'slimeTemper', slime.temper, (Object.keys(TEMPERS) as Slime['temper'][]).map(temper => [temper, TEMPERS[temper].label, TEMPERS[temper].title, () => write({ temper })])),
+    el('p', { className: 'hint' }, `${TEMPERS[slime.temper].title}. Ce qui se passe alors se règle dans Orchestrer : « voit », « perd de vue », « touche R-01 », « est rentré chez lui ».`));
   const slider = (label: string, key: 'sight' | 'speed', value: number, min: number, max: number, step: number, unit: string) => {
     const range = el('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(value) });
     range.setAttribute('aria-label', label);
@@ -41,5 +46,39 @@ export function slimeSection(entity: Entity, update: Update): HTMLElement {
   };
   slider('Voit jusqu’à', 'sight', slime.sight ?? 6, 1, 15, 0.5, '');
   slider('Vitesse', 'speed', slime.speed ?? 1.15, 0.2, 2.5, 0.05, '/s');
+
+  // SLIME-2: asleep until a reaction wakes it, and where it walks while it does not see R-01.
+  section.append(el('h3', {}, 'Au début'), choices('Au début', 'slimeStart', slime.asleep ? 'asleep' : 'awake', [
+    ['awake', 'Éveillé', 'Guette R-01 dès le début', () => write({ asleep: undefined })],
+    ['asleep', 'Endormi', 'Ne bouge pas tant qu’une réaction d’Orchestrer ne le réveille pas', () => write({ asleep: true })],
+  ]));
+  const patrol = slime.patrol;
+  const points = patrol?.points ?? [[2, 0]];
+  section.append(el('h3', {}, 'Patrouille'), choices('Patrouille', 'slimePatrol', patrol ? (patrol.closed ? 'closed' : 'back') : 'none', [
+    ['none', 'Aucune', 'Attend sur place', () => write({ patrol: undefined })],
+    ['back', 'Aller-retour', 'Va de point en point, puis revient par les mêmes', () => write({ patrol: { points } })],
+    ['closed', 'En boucle', 'Va de point en point, puis revient droit chez lui', () => write({ patrol: { points, closed: true } })],
+  ]));
+  if (!patrol) return section;
+  const place = (next: typeof patrol.points) => write({ patrol: { ...patrol, points: next } });
+  const within = (value: number) => Math.max(-20, Math.min(20, Math.round((Number.isFinite(value) ? value : 0) * 100) / 100));
+  const list = el('ol', { className: 'platform-points' }, ...patrol.points.map((point, index) => {
+    const fields = (['x', 'z'] as const).map((axis, k) => {
+      const input = el('input', { type: 'number', step: '0.1', min: '-20', max: '20', value: String(point[k]) });
+      input.setAttribute('aria-label', `Point ${index + 1}, ${axis}`);
+      input.dataset.slimePoint = `${index}:${axis}`;
+      input.onchange = () => place(patrol.points.map((item, at) => at === index ? (k ? [item[0], within(input.valueAsNumber)] : [within(input.valueAsNumber), item[1]]) : item));
+      return el('label', {}, axis, input);
+    });
+    const remove = el('button', { type: 'button', className: 'platform-point-remove', title: 'Retirer ce point' }, '×');
+    remove.disabled = patrol.points.length === 1;
+    remove.onclick = () => place(patrol.points.filter((_, at) => at !== index));
+    return el('li', {}, el('span', { className: 'platform-label' }, `Point ${index + 1}`), ...fields, remove);
+  }));
+  const add = el('button', { type: 'button', className: 'platform-point-add' }, '+ Point');
+  add.dataset.slimeAdd = '';
+  add.disabled = patrol.points.length >= ROUTE_POINTS;
+  add.onclick = () => { const [x, z] = patrol.points.at(-1)!; place([...patrol.points, [within(x), within(z + 2)]]); };
+  section.append(list, add, el('p', { className: 'hint' }, 'Les points se glissent aussi dans la vue 3D. Il patrouille sans se presser, et part après R-01 dès qu’il le voit.'));
   return section;
 }

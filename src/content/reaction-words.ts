@@ -7,7 +7,7 @@ import { properties } from './animation/properties';
 import { motionDuration } from './reaction-clips';
 import { plainNumber, plainSeconds } from './mechanism-summary';
 import { ports, signalKind, type Entity, type Room } from './room';
-import { slimeEvents, slimeEventWords, capsuleEvents, capsuleEventWords, comparisonWords, terminalEventWords, terminalOpWords, walkSteps, type Comparison, type Condition, type Memory, type Motion, type MotionTrack, type Reaction, type RobotCommand, type Step, type Term, type Trigger } from './reactions';
+import { slimeEvents, slimeEventWords, slimeOrders, slimeOrderWords, capsuleEvents, capsuleEventWords, comparisonWords, terminalEventWords, terminalOpWords, walkSteps, type Comparison, type Condition, type Memory, type Motion, type MotionTrack, type Reaction, type RobotCommand, type Step, type Term, type Trigger } from './reactions';
 import { inputName } from './wiring-graph';
 import { capabilityLabels, capabilityOpLabels } from './level-settings';
 import { actionText, quoted, releaseText } from './wiring-reading';
@@ -46,7 +46,7 @@ const compared = (mode: Comparison, value: number) => `${comparisonWords[mode]} 
 // ---- What objects can do in a reaction ---------------------------------------------------------
 
 /** Objects of the room a reaction may name: not the logic blocks of the advanced wiring. */
-export const reactionObjects = (room: ReactionRoom) => room.entities.filter(item => item.mechanism && !isLogic(item.mechanism.type));
+export const reactionObjects = (room: ReactionRoom) => room.entities.filter(item => item.slime || (item.mechanism && !isLogic(item.mechanism.type)));
 
 /** The signal of an object: yes/no, a number, or none. */
 export const objectSignal = (entity: Pick<Entity, 'mechanism'> | undefined) => (entity?.mechanism ? signalKind(entity.mechanism) : undefined);
@@ -72,8 +72,9 @@ export const linkedInputs = (room: ReactionRoom, entity: Pick<Entity, 'id' | 'me
 export interface Choice<T> { readonly value: string; readonly label: string; make(): T }
 
 /** The actions an object offers, as the verbs of the game (« Ouvrir », « Fermer », « Basculer »…). */
-export function objectActions(room: ReactionRoom, entity: Pick<Entity, 'id' | 'label' | 'mechanism'>): Choice<Step>[] {
+export function objectActions(room: ReactionRoom, entity: Pick<Entity, 'id' | 'label' | 'mechanism' | 'slime'>): Choice<Step>[] {
   const choices: Choice<Step>[] = [];
+  if (entity.slime) for (const order of slimeOrders) choices.push({ value: `slime:${order}`, label: slimeOrderWords[order], make: () => ({ do: 'slime', entity: entity.id, order }) });
   for (const [input, type] of commandableInputs(room, entity)) {
     const port = input === 'in' ? '' : ` (${inputName(input)})`;
     if (type === 'number') {
@@ -98,15 +99,16 @@ export function actionKey(step: Step): string {
     case 'toggle': return `toggle:${step.input}`;
     case 'pulse': return `pulse:${step.input}`;
     case 'set-number': return `number:${step.input}`;
+    case 'slime': return `slime:${step.order}`;
     default: return step.do;
   }
 }
 
 /** Quick creation must target the selected object, never a fallback elsewhere. */
 export function reactionShortcuts(room: ReactionRoom, item: Pick<Entity, 'id' | 'label' | 'mechanism' | 'slime'>) {
-  const available = item.mechanism && !isLogic(item.mechanism.type);
+  const available = item.slime || (item.mechanism && !isLogic(item.mechanism.type));
   return {
-    starts: available && (isInteractive(item) || detects(item)) ? objectTriggers(item)[0] : undefined,
+    starts: available && (item.slime || isInteractive(item) || detects(item)) ? objectTriggers(item)[0] : undefined,
     commands: available ? objectActions(room, item)[0] : undefined,
   };
 }
@@ -274,6 +276,7 @@ export function stepText(room: ReactionRoom, step: Step): string {
     case 'zia': return ziaStepText(room, step);
     case 'dialogue': return `Lancer le dialogue ${quoted(room.dialogues?.find(item => item.id === step.dialogue)?.label ?? step.dialogue)}`;
     case 'scores': return step.board === undefined ? 'Afficher les scores sur chaque tableau' : `Afficher les scores sur ${entityName(room, step.board)}`;
+    case 'slime': return `${slimeOrderWords[step.order]} ${entityName(room, step.entity)}`;
     case 'lose': return `Faire perdre la partie${step.text ? ` (${quoted(step.text)})` : ''}`;
     case 'zia-network': return step.value === 'rooms' ? 'Rendre à chaque pièce son réseau de ZIA' : `Mettre le réseau de ZIA ${ZIA_NETWORK_WORDS[step.value as ZiaNetwork]} partout`;
   }
@@ -469,7 +472,7 @@ export function triggerFamily(trigger: Trigger): TriggerFamily {
 export type StepFamily = 'object' | 'motion' | 'camera' | 'robot' | 'time' | 'memory' | 'clip' | 'sound' | 'say' | 'send' | 'terminal' | 'control';
 export function stepFamily(step: Step): StepFamily {
   switch (step.do) {
-    case 'set': case 'toggle': case 'pulse': case 'set-number': return 'object';
+    case 'set': case 'toggle': case 'pulse': case 'set-number': case 'slime': return 'object';
     case 'animate': case 'behave': case 'stop-motion': case 'motion': return 'motion';
     case 'shot': case 'camera-back': return 'camera';
     case 'robot': case 'capability': return 'robot';

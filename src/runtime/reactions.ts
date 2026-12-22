@@ -2,7 +2,7 @@ import type { AiCastId } from '../content/ai-cast';
 import * as z from 'zod/mini';
 import {
   compareValue, memoryStart, REACTION_LIMITS, termHolds, type ClipCommand, type Condition, type Memory, type Reaction, type Step, type Term,
-  type TermReader, type TerminalEvent, type Trigger, type CapsuleEvent, SlimeEvent,
+  type TermReader, type TerminalEvent, type Trigger, type CapsuleEvent, type SlimeEvent, type SlimeOrder,
 } from '../content/reactions';
 import type { animationCues } from '../content/animation/schema';
 import type { CapabilityId, CapabilityOp } from '../content/level-settings';
@@ -53,6 +53,8 @@ export interface ReactionHost {
   scores?(board: string | undefined): void;
   /** LIENS-15: the play is lost, for the reason the author gives. */
   lose?(text: string | undefined): void;
+  /** SLIME-2: a slime falls asleep, wakes up or goes home. */
+  slime?(entity: string, order: SlimeOrder): void;
   /** Her mood, read by the condition « Humeur de ZIA » (Z-10). */
   ziaMood?(who?: AiCastId): ZiaMood;
   /** The player's history of this level, read by the conditions « Le joueur… » (Z-11). */
@@ -687,6 +689,7 @@ export class Reactions {
       case 'zia-network': this.host.ziaNetwork?.(step.value as ZiaNetwork | 'rooms'); break;
       case 'scores': this.host.scores?.(step.board); break;
       case 'lose': this.host.lose?.(step.text); break;
+      case 'slime': this.host.slime?.(step.entity, step.order); break;
       case 'capability': this.host.capability(step.op, step.capability); break;
       case 'set-memory': {
         const memory = this.memories.get(step.memory);

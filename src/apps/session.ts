@@ -67,6 +67,7 @@ import { robotModeIds, robotModeRefusal, type RobotModeId } from '../content/rob
 import { estimateTextureMemory } from '../rendering/texture-memory';
 import { GpuTimer } from '../rendering/gpu-timer';
 import { cueForSignal, resolveCue } from '../audio/cues';
+import { SLIME_SOUNDS } from '../content/sound-cues';
 import type { SoundPlayer } from '../audio/sound-player';
 import { loadedSoundPlayer, loadSoundPlayer, silentSounds, type SessionSounds } from '../audio/sound-loader';
 import { loopPriority } from '../audio/priorities';
@@ -1737,6 +1738,17 @@ export function startSession(
         }
       }
       world.blockKnocks.length = 0;
+    }
+    // SLIME-2: a slime sees R-01, touches it or is back home; its own sounds (« Sons ») replace these.
+    if (world.slimeCues.length) {
+      for (const { entity: id, event } of world.slimeCues) {
+        const slime = entityById.get(id);
+        if (!running || !slime || event === 'loses' || options.editable || options.autopilot) continue;
+        const cue = SLIME_SOUNDS[event];
+        const { gain, muffled } = soundPath(slime, world.player, audioBarriers, openForAudio, world.position(slime));
+        if (gain > 0 && sounds.play(resolveCue(cue, slime.soundCues?.[cue]), undefined, gain, undefined, muffled, { source: id })) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
+      }
+      world.slimeCues.length = 0;
     }
     if (musicSources.length && time - musicAt > 200) {
       musicAt = time;

@@ -24,7 +24,7 @@ import type { DetectorReason } from './explain';
 import { Sequence } from './sequence';
 import { mirrorTilt, SignalGraph, type Signal } from './signals';
 import { commandSource, isCommandSource, Reactions } from './reactions';
-import { commandedInputs, type Step } from '../content/reactions';
+import { commandedInputs, type SlimeEvent, type SlimeOrder, type Step } from '../content/reactions';
 import { ZIA_ANSWER_NETWORK, type ZiaNetwork } from '../content/zia';
 import type { HistoryReader, PlayerHistory } from '../content/player-history';
 import { recordedStats, type StatId } from '../content/play-stats';
@@ -990,6 +990,7 @@ export class World {
       ziaNetwork: (value: ZiaNetwork | 'rooms') => { this.zia.setNetwork(value); this.changes++; },
       dialogue: (id: string) => { if (this.dialogues.start(id)) this.changes++; },
       scores: (board: string | undefined) => this.showScores(board),
+      slime: (entity: string, order: SlimeOrder) => { if (this.slimes?.order(entity, order)) this.changes++; },
       lose: (text: string | undefined) => { if (this.failure === undefined && !this.won) { this.failure = text ?? ''; this.changes++; } },
       ziaMood: (who?: AiCastId) => this.zia.moodOf(who ?? 'zia'),
       ziaAffection: (who?: AiCastId) => this.zia.affectionOf(who ?? 'zia'), ziaHeard: (id: string, who?: AiCastId) => this.zia.heard(id, who ?? 'zia'),
@@ -2574,13 +2575,18 @@ export class World {
   /** What the animation engine may ask of the world: signals, solids that move, the robot's real actions. */
   /** Slimes of the room (docs/147); undefined in a room without one. */
   slimes: Slimes | undefined;
+  /** What slimes just did, for their sounds; the page takes them (SLIME-2). */
+  readonly slimeCues: { readonly entity: string; readonly event: SlimeEvent }[] = [];
   private slimeHost(): SlimeHost {
     const body = this.body;
     return {
       layers: this.layers, player: this.player, playerRadius: robotDimensions.radius, holes: this.pits,
       playerHeight: () => body.height,
       locate: entity => this.where(entity, this.slimeScratch),
-      event: (entity, event) => this.reactions?.slime(entity, event),
+      event: (entity, event) => {
+        this.reactions?.slime(entity, event);
+        if (this.slimeCues.length < MAX_KNOCKS) this.slimeCues.push({ entity, event });
+      },
       clear: (from, to, ignored) => this.obstruction(from, to, 0, ignored) >= 1,
     };
   }

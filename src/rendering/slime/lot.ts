@@ -30,6 +30,8 @@ export class SlimeLot {
     const yaw = actor?.yaw ?? ((entity.yaw ?? 0) * 90 + (entity.angle ?? 0)) * Math.PI / 180;
     // Its eyes lead its body: they turn first towards R-01 while it is awake.
     const awake = actor !== undefined && actor.steering.mode !== 'sleep';
+    // On patrol or on its way home (SLIME-2): eyes open, straight ahead.
+    const walks = actor !== undefined && actor.order !== 'asleep' && actor.way.speed > 0;
     const side = Math.atan2(player[0] - x, player[2] - z) - yaw;
     const before = [state.x, state.y, state.z, state.yaw, state.phase, state.gazeX, state.blink, state.color, state.radius, state.visible, state.lod].join();
     updateSlimePose(state, {
@@ -37,7 +39,7 @@ export class SlimeLot {
       diameter: projectedSlimeDiameter(radius, -this.eye.copy(object.position).applyMatrix4(camera.matrixWorldInverse).z, height, camera.fov * Math.PI / 180),
       travel: actor?.travel ?? 0,
       gazeX: awake ? Math.max(-0.3, Math.min(0.3, Math.atan2(Math.sin(side), Math.cos(side)) * 0.4)) : 0,
-      blink: awake || editing ? 1 : 0.35,
+      blink: awake || walks || editing ? 1 : 0.35,
     }, radius);
     state.color = entity.color;
     state.radius = radius;
