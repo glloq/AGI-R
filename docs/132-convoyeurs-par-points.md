@@ -42,6 +42,21 @@ convoyeurs iront dans tous les sens et angles possibles) ».
   (`PushBlocks.carry` franchit 2 cm), tourne aux virages, monte et descend les pentes (une pente
   qui est un convoyeur porte toute caisse, sans réglage de physique), et tombe au bout de la ligne.
 
+### TAPIS-2 : le rendu et l'aspect de la bande
+
+- Six aspects (`mechanism.look`, facultatif, absent = chevrons) : Chevrons, Nervuré (`ribs`), Lattes
+  d'acier (`slats`), Rouleaux (`rollers`, demi-cylindres dont l'image tourne), Maille plastique
+  (`links`), Flèches lumineuses (`arrows`) ; `mechanism.tint` change la couleur des motifs.
+- Images calculées (`src/rendering/animation/belt-patterns.ts`, 128 × 128, une par aspect et
+  couleur), les mêmes pour les vignettes de l'inspecteur (`src/apps/belt-look-panel.ts`).
+- Les motifs pointent dans le sens porté, vitesse négative comprise. La bande s'enroule sur un tambour
+  aux bouts. Châssis : rails latéraux, âme en retrait, traverses des pieds hauts
+  (`conveyor-frame.ts` : ce que châssis et bande partagent).
+- Virages : le tronçon qui s'arrête au milieu du coin n'y est plus dessiné (`conveyorTrim`, lu dans
+  `sidesOpen`, désormais écrit même sans habillage) ; la physique ne change pas.
+- Se règle sur un convoyeur seul, une ligne tracée (`conveyorLines[].look`, `tint`), un tapis au sol
+  (toute sa ligne) et le tapis d'un conduit (`ducts[].beltLook`). Pas sur la cage d'escalier à tapis.
+
 ## Limites connues, pistes
 
 - Les tronçons vont selon X ou Z (les convoyeurs du moteur portent selon un axe) ; un angle libre
