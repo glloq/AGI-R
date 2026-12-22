@@ -2,6 +2,7 @@ import { makeMesh, type EditableMesh } from './mesh';
 import { buildPlatform } from './platform';
 import { buildStairRail } from './stair-rail';
 import { buildShelving } from './shelving';
+import { buildWorktable } from './worktable';
 
 /**
  * Parametric low-poly primitives (docs/53 § 7.1). Two generators cover almost every shape:
@@ -209,7 +210,7 @@ export interface PrimitiveParam {
 export type PrimitiveId =
   | 'box' | 'plane' | 'cylinder' | 'cone' | 'frustum' | 'prism' | 'pyramid' | 'sphere' | 'icosphere' | 'tube' | 'ring' | 'torus' | 'polygon'
   | 'profile-u' | 'profile-l' | 'profile-t' | 'profile-i' | 'profile-h' | 'square-tube' | 'ramp' | 'gear' | 'wheel' | 'knob' | 'pulley' | 'axle'
-  | 'platform' | 'stair-rail' | 'shelving';
+  | 'platform' | 'stair-rail' | 'shelving' | 'worktable';
 
 export interface PrimitiveSpec {
   readonly label: string;
@@ -294,6 +295,12 @@ export const primitives: Record<PrimitiveId, PrimitiveSpec> = {
     params: [size('w', 'Largeur', 1.2, 3), size('h', 'Hauteur', 1.8, 3), size('d', 'Profondeur', 0.45, 1.2), count('n', 'Tablettes', 4, 2, 8),
       count('back', 'Fond fermé', 0, 0, 1), count('sides', 'Côtés fermés', 0, 0, 1), count('style', 'Style (gris, lourd, bois, noir)', 0, 0, 3)],
     build: p => buildShelving(p) },
+  // Lot MEUBLES-3 (docs/134): the tables, desks and workbenches, in « Outils › Déco ».
+  worktable: { label: 'Table réglable', family: 'furniture', axis: 'y',
+    params: [size('w', 'Largeur', 1.4, 3), size('h', 'Hauteur', 0.75, 1.2), size('d', 'Profondeur', 0.7, 1.2),
+      count('legs', 'Pieds (4 pieds, cadre, caisson, tréteaux)', 0, 0, 3), count('drawers', 'Tiroirs', 0, 0, 4), count('board', 'Panneau à outils', 0, 0, 1),
+      { key: 'l', label: 'Retour en L (0 = droite)', min: 0, max: 2, step: 0.05, value: 0 }, count('style', 'Style (bureau, établi, métal, labo)', 0, 0, 3)],
+    build: p => buildWorktable(p) },
 };
 
 /** Default parameters of a primitive. */

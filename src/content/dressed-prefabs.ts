@@ -1,6 +1,7 @@
 import { kitColors, type KitAssetId } from './asset-kit';
 import { kitCollidersFor } from './kit-colliders';
 import { shelvingBoards } from '../geometry/shelving';
+import { worktableColliders, worktableTops } from '../geometry/worktable';
 
 import { primitiveDefaults, type PrimitiveId } from '../geometry/primitives';
 import type { Prefab } from './prefabs';
@@ -118,6 +119,47 @@ const stocked = (levels: readonly (readonly Stock[])[]) => ([w, h, d]: Vec3, par
   });
   return items;
 };
+/**
+ * Lot MEUBLES-3 (docs/134): the objects of a work table, in columns across its top (one object at
+ * the back, one at the front: a screen and its keyboard and mouse, a lamp and a mug…). A wider
+ * table takes more columns, cycling through the arrangement's; the L return takes its own objects
+ * in a row from back to front. Never more than `SHELVING_MAX_ITEMS` in all.
+ */
+type Column = { readonly back?: Stock; readonly front?: Stock | 'desktop' };
+const onTable = (columns: readonly Column[], wing: readonly Stock[] = []) => (_size: Vec3, params: Readonly<Record<string, number>> = {}): DressingItem[] => {
+  const { y, main, wing: side } = worktableTops(params);
+  const items: DressingItem[] = [];
+  const put = ([model, label, [sx, sy, sz], color]: Stock, x: number, z: number, room: number, deep: number) => {
+    const scale = Math.min(1, room / sx, deep / sz);
+    if (items.length < SHELVING_MAX_ITEMS && scale > 0.45) items.push(box(model, label, [x, y, z], [sx * scale, sy * scale, sz * scale], color));
+  };
+  const span = main.x1 - main.x0 - 0.1;
+  const depth = main.z1 - main.z0;
+  const count = Math.max(1, Math.min(2 * columns.length, Math.floor(span / 0.42)));
+  const width = span / count;
+  for (let i = 0; i < count; i++) {
+    const { back, front } = columns[i % columns.length]!;
+    const x = main.x0 + 0.05 + width * (i + 0.5);
+    if (back) put(back, x, main.z0 + 0.27 * depth, 0.9 * width, 0.42 * depth);
+    if (front === 'desktop') {
+      const keys = Math.min(0.44, 0.9 * width - 0.12);
+      if (keys >= 0.2 && items.length + 2 <= SHELVING_MAX_ITEMS) items.push(...desktop([x - 0.04, y, main.z0 + 0.72 * depth], keys / 0.3));
+    } else if (front) put(front, x, main.z0 + 0.72 * depth, 0.9 * width, 0.42 * depth);
+  }
+  if (side) {
+    // The return of the L: its objects one behind the other, from the corner to its end.
+    let z = side.z0 + 0.05;
+    for (const stock of wing) {
+      const [, , [sx, , sz]] = stock;
+      const scale = Math.min(1, (0.8 * (side.x1 - side.x0)) / sx);
+      if (z + sz * scale > side.z1 - 0.03) break;
+      put(stock, (side.x0 + side.x1) / 2, z + (sz * scale) / 2, 0.8 * (side.x1 - side.x0), sz * scale);
+      z += sz * scale + 0.08;
+    }
+  }
+  return items;
+};
+const MONITOR: Stock = ['monitor', 'Écran', [0.5, 0.4, 0.2]];
 const CARTON: Stock = ['cardboard-box', 'Carton', [0.4, 0.3, 0.3]];
 const ARCHIVES: Stock = ['archive-boxes', 'Boîtes d’archives', [0.4, 0.4, 0.35]];
 const BIN: Stock = ['parts-bin', 'Bac de pièces détachées', [0.5, 0.25, 0.35]];
@@ -653,6 +695,44 @@ export const dressings: Readonly<Record<string, Dressing>> = {
       { label: 'Archives', items: stocked([[ARCHIVES], [['file-stack', 'Pile de dossiers', [0.32, 0.18, 0.25], '#c9a227'], ['book-stack', 'Pile de livres', [0.3, 0.26, 0.22], '#2a6f97']]]) },
     ],
   },
+  // Lot MEUBLES-3 (docs/134): the adjustable table, desk or workbench and what stands on it.
+  'dressed-worktable': {
+    label: 'Table réglable garnie', base: 'form:worktable', baseLabel: 'Table réglable', size: [1.4, 0.75, 0.7], color: '#c8b08a', arrangement: 'Bureau',
+    items: onTable([
+      { back: ['desk-lamp', 'Lampe de bureau', [0.2, 0.4, 0.2]], front: ['mug', 'Tasse', [0.11, 0.1, 0.09]] },
+      { back: MONITOR, front: 'desktop' },
+      { back: ['desk-phone', 'Téléphone de bureau', [0.22, 0.1, 0.2]], front: ['file-stack', 'Pile de dossiers', [0.32, 0.18, 0.25], '#c9a227'] },
+    ], [['letter-tray', 'Corbeille à courrier', [0.34, 0.24, 0.26]], ['book-stack', 'Pile de livres', [0.3, 0.26, 0.22], '#8c2f39']]),
+    more: [{
+      label: 'Informatique',
+      items: onTable([
+        { back: MONITOR, front: 'desktop' },
+        { back: MONITOR, front: ['headset', 'Casque-micro d’opérateur', [0.2, 0.22, 0.1]] },
+        { back: ['computer-tower', 'Unité centrale', [0.2, 0.45, 0.45]] },
+      ], [['computer-tower', 'Unité centrale', [0.2, 0.45, 0.45]], ['mug', 'Tasse', [0.11, 0.1, 0.09]]]),
+    }, {
+      label: 'Atelier',
+      items: onTable([
+        { back: ['toolbox', 'Caisse à outils', [0.4, 0.25, 0.2], '#c0392b'], front: ['hammer', 'Marteau', [0.3, 0.035, 0.11]] },
+        { back: ['parts-bin', 'Bac de pièces détachées', [0.5, 0.25, 0.35]], front: ['bench-vise', 'Étau', [0.22, 0.18, 0.3]] },
+        { back: ['power-strip', 'Multiprise', [0.35, 0.04, 0.07]], front: ['screwdriver', 'Tournevis', [0.2, 0.025, 0.025]] },
+      ], [CARTON, ['toolbox', 'Caisse à outils', [0.4, 0.25, 0.2], '#e2b13c']]),
+    }, {
+      label: 'Électronique',
+      items: onTable([
+        { back: MONITOR, front: 'desktop' },
+        { back: ['soldering-station', 'Station de soudage', [0.25, 0.12, 0.18]], front: ['circuit-card', 'Carte électronique', [0.16, 0.012, 0.1]] },
+        { back: ['power-strip', 'Multiprise', [0.35, 0.04, 0.07]], front: ['multimeter', 'Multimètre', [0.13, 0.04, 0.17]] },
+      ], [['parts-bin', 'Bac de pièces détachées', [0.5, 0.25, 0.35]], ['circuit-card', 'Carte électronique', [0.16, 0.012, 0.1], '#1f6f43']]),
+    }, {
+      label: 'Laboratoire',
+      items: onTable([
+        { back: ['microscope', 'Microscope', [0.22, 0.34, 0.28]], front: ['petri-dishes', 'Boîtes de Petri', [0.12, 0.06, 0.12]] },
+        { back: ['beaker-rack', 'Portoir à béchers', [0.4, 0.24, 0.12]], front: ['bunsen-burner', 'Bec Bunsen', [0.12, 0.18, 0.24]] },
+        { back: ['pipette-stand', 'Support de micropipettes', [0.2, 0.3, 0.12]], front: ['test-tube-rack', 'Portoir à tubes à essai', [0.25, 0.14, 0.08]] },
+      ], [['specimen-jars', 'Bocaux d’échantillons', [0.4, 0.25, 0.15]], ['microscope', 'Microscope', [0.22, 0.34, 0.28]]]),
+    }],
+  },
 };
 
 /**
@@ -671,7 +751,7 @@ export const GARNISHES: readonly { readonly key: Garnish; readonly label: string
 
 /** Where each piece of furniture is found, the headings of the tool « Garniture ». */
 export const DRESSING_ROOMS: readonly (readonly [string, readonly string[]])[] = [
-  ['Bureau et accueil', ['dressed-desk', 'dressed-conference-table', 'dressed-reception-counter', 'dressed-coffee-table', 'dressed-office-safe']],
+  ['Bureau et accueil', ['dressed-worktable', 'dressed-desk', 'dressed-conference-table', 'dressed-reception-counter', 'dressed-coffee-table', 'dressed-office-safe']],
   ['Salle de contrôle', ['dressed-site-map-table', 'dressed-bookcase']],
   ['Archives', ['dressed-mobile-shelving', 'dressed-binder-shelf', 'dressed-card-catalog', 'dressed-tambour-cabinet']],
   ['Atelier', ['dressed-workbench', 'dressed-table', 'dressed-shelf', 'dressed-chemical-cabinet']],
@@ -766,7 +846,7 @@ export function dressedEntities(key: string, placement: DressedPlacement): Entit
   // A parametric furniture (lot MEUBLES-1) is a form: its parameters, the kit's block as its model.
   const shape = dressing.base.startsWith('form:') ? dressing.base.slice(5) : undefined;
   const params = shape ? { ...primitiveDefaults(shape as PrimitiveId), ...placement.params } : undefined;
-  const colliders = shape ? undefined : kitCollidersFor(dressing.base as KitAssetId, local);
+  const colliders = shape === 'worktable' ? worktableColliders(params!) : shape ? undefined : kitCollidersFor(dressing.base as KitAssetId, local);
   const base = {
     id: baseId, label: placement.label ?? dressing.baseLabel, position: [...placement.position], size: [...world],
     color: placement.color ?? dressing.color, solid: true, model: shape ? 'block' : dressing.base,
