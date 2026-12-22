@@ -64,6 +64,11 @@ export type RoomMode = 'pick' | 'room' | 'shape' | 'partition' | 'pillar' | 'sta
 export type RoomSection = 'rooms' | 'climb';
 const CLIMB_MODES: readonly RoomMode[] = ['pick', 'core', 'stairs', 'lift'];
 const ROOM_MODES: readonly RoomMode[] = ['pick', 'room', 'shape', 'partition', 'pillar', 'hatch', 'well'];
+/** One line under the tool, the rest on hover. */
+const SHORT_HELP: Record<RoomSection, string> = {
+  rooms: 'Dans la vue : cliquez une pièce pour la choisir, glissez son sol ou un mur.',
+  climb: 'Une cage tracée sur le sol relie les étages choisis.',
+};
 const HELP: Record<RoomSection, string> = {
   rooms: 'Les pièces du niveau dans la vue : cliquez un sol pour choisir sa pièce, glissez le sol pour la déplacer, glissez un mur pour l’avancer ou le reculer, glissez un pilier pour le déplacer.',
   climb: 'Relier les étages : une cage d’escalier tracée sur le sol monte sur tous les étages choisis (une pièce à chaque étage, reliée aux pièces voisines) ; un escalier ou un ascenseur simple relie un étage au suivant.',
@@ -689,7 +694,8 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       button.setAttribute('aria-pressed', String(pressed));
       button.hidden = button.dataset.roomSection !== undefined && button.dataset.roomSection !== section;
     }
-    q<HTMLElement>('[data-room-help]').textContent = HELP[section];
+    q<HTMLElement>('[data-room-help]').textContent = SHORT_HELP[section];
+    q<HTMLElement>('[data-room-help]').title = HELP[section];
     const count = whole ? storeyCount(whole) : 1;
     if (storey >= count) storey = count - 1;
     // The storeys, always shown (PIECES-4): one button each, then add one on top, remove the top one.

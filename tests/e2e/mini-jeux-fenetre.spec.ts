@@ -95,12 +95,15 @@ test('Lab : la borne d’arcade de Mini-jeux choisit son jeu par icône, se règ
   await expect(sheet).toBeVisible();
   await sheet.locator('[data-grid-size]').selectOption({ label: 'Expert' });
   await expect(side.locator('[data-equipment-item]').filter({ hasText: 'Raquettes expert' })).toBeVisible();
-  // MJ-10: a theme sets the window's type and colours in one click; the rest waits folded.
+  // MJ-10: a theme sets the window's type and colours in one click; the window's fold names it.
   await expect(page.locator('[data-grid-settings] [data-mini-advanced]')).not.toHaveAttribute('open');
+  const fold = page.locator('[data-grid-settings] [data-mini-window-fold]');
+  await expect(fold).not.toHaveAttribute('open');
+  await fold.locator('> summary').click();
   await page.locator('[data-grid-settings] [data-mini-theme="tablet"]').click();
+  await expect(fold.locator('> summary')).toHaveText('Fenêtre du jeu · Tablette claire');
   await expect(page.locator('[data-grid-settings] [data-mini-theme="tablet"]')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('[data-grid-settings] [data-mini-window="size"]').selectOption({ label: 'Petite' });
-  await page.locator('[data-grid-settings] [data-mini-advanced] summary').click();
   await expect(page.locator('[data-grid-settings] [data-mini-window="frame"]')).toHaveValue('tablet');
   await page.locator('[data-grid-settings] [data-mini-trial]').click();
   const window = page.getByRole('dialog', { name: 'Borne d’arcade' });

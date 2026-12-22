@@ -29,9 +29,10 @@ export function mountToolsTab(root: HTMLElement, panel: () => HTMLElement | unde
       <p class="tools-help" data-tools-hint>Choisissez un outil ci-dessus : ce qu’il crée s’affiche ici. Les objets bruts restent dans le Catalogue.</p>
       <div class="tools-open" data-tools-open hidden></div>
     </div>`;
-  root.append(layout);
-  const home = layout.querySelector<HTMLElement>('[data-tools-home]')!;
+  // The open tool takes the tab's whole width, under the families and their tools.
   const open = layout.querySelector<HTMLElement>('[data-tools-open]')!;
+  root.append(layout, open);
+  const home = layout.querySelector<HTMLElement>('[data-tools-home]')!;
   const hint = layout.querySelector<HTMLElement>('[data-tools-hint]')!;
   let family: ToolFamily = TOOL_GROUPS[0]!.key;
   /** The tool last opened in each family, opened again when the family is chosen. */

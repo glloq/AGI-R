@@ -437,7 +437,9 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
       decalFields.hidden = decalBehaviour.hidden = !isDecal;
       // PROJ-1: a projector changes look in « Projection », where its box and its picture follow.
       const choices = next?.model && !(isProjector(next.model) && next.screen) ? appearanceChoices(next.model, mechanism?.type) : undefined;
-      appearanceLabel.hidden = !choices || choices.family.length + choices.others.length < 2;
+      // A door of the plan takes its model from the plan's pictures: set here, the next edit of the plan would undo it.
+      const planned = next?.structure === 'door' && /^plan-(door|leaf)-/.test(next.id);
+      appearanceLabel.hidden = planned || !choices || choices.family.length + choices.others.length < 2;
       appearance.replaceChildren();
       if (choices && !appearanceLabel.hidden) {
         const groupOf = (label: string, ids: readonly KitAssetId[]) => {

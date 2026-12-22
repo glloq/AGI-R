@@ -118,3 +118,13 @@ export function foldKind(entity: Entity | undefined): string {
   if (entity.model) return 'decor';
   return entity.surface ? 'block-material' : 'block';
 }
+
+/**
+ * The folds (`data-remember`) closed until the author opens them, on top of the markup's default,
+ * because the sheet already answers above (docs/139): the material of one wall, floor or ceiling of
+ * a floor plan, whose covering is in the card of its room, and the signal of a display, seldom wired.
+ */
+export function foldedAtFirst(entity: Entity | undefined, planned: boolean): readonly string[] {
+  if (planned && (entity?.structure === 'wall' || entity?.structure === 'floor' || entity?.structure === 'ceiling' || entity?.structure === 'lintel')) return ['appearance'];
+  return entity?.mechanism?.type === 'decal' ? ['links'] : [];
+}

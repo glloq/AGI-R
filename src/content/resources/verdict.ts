@@ -99,6 +99,8 @@ export interface ElementCost {
   /** Share of the budget of its room (or of the level), in percent; null when not known. */
   readonly percent: number | null;
   readonly text: string;
+  /** The same in a few words, for the one line of the inspector (`text` is its tooltip). */
+  readonly short?: string;
 }
 
 /**
@@ -124,8 +126,8 @@ export function elementCost(report: ResourceReport, id: string): ElementCost | u
   if (!best) return { percent: null, text: 'Coût : non évalué ici (aucune ressource budgétée relevée pour cet objet).' };
   const name = metricDefinition(best.metric).plain.toLowerCase();
   const approx = best.estimated ? '≈ ' : '';
-  if (best.percent < 1) return { percent: best.percent, text: `Coût : négligeable (moins de 1 % du budget ${where}).` };
-  return { percent: best.percent, text: `Coût : ${approx}${formatPercent(best.percent)} du budget ${where} (${name}).` };
+  if (best.percent < 1) return { percent: best.percent, text: `Coût : négligeable (moins de 1 % du budget ${where}).`, short: 'Coût : négligeable' };
+  return { percent: best.percent, text: `Coût : ${approx}${formatPercent(best.percent)} du budget ${where} (${name}).`, short: `Coût : ${approx}${formatPercent(best.percent)} · ${name}` };
 }
 
 /** « 78 % → 80 % ». */

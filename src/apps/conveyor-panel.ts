@@ -16,7 +16,8 @@ const SLIDERS: readonly [keyof ConveyorSize, string][] = [['length', 'Longueur']
  * the scrolling belt as wide as the bed); speed and way stay in the conveyor's own fields.
  */
 export function conveyorSection(entity: Entity, update: Update): HTMLElement {
-  const section = el('section', { className: 'form-settings platform-settings conveyor-settings' }, el('h3', {}, 'Convoyeur'));
+  const section = el('section', { className: 'form-settings platform-settings conveyor-settings' },
+    el('h3', { title: 'Le modèle suit en mètres : des pieds tous les 1,6 m au plus, la bande qui défile sur toute la longueur. Sous 20 cm de haut, il descend jusqu’au sol.' }, 'Convoyeur'));
   section.dataset.formSettings = 'conveyor';
   const change = (make: (item: Entity) => Entity, live = false) => {
     let next: Entity | undefined;
@@ -69,7 +70,6 @@ export function conveyorSection(entity: Entity, update: Update): HTMLElement {
   turn.title = 'La bande porte selon l’autre axe ; longueur et largeur restent';
   turn.onclick = () => change(withConveyorTurned);
   section.append(turn);
-  section.append(el('p', { className: 'hint' }, 'Le modèle suit en mètres : des pieds tous les 1,6 m au plus, la bande qui défile sur toute la longueur. Sous 20 cm de haut, il descend jusqu’au sol.'));
   return section;
 }
 
@@ -82,7 +82,7 @@ type RoomEdit = (change: (room: Room) => Room, select?: string) => void;
  */
 export function lineSection(entity: Entity, room: Room, edit: RoomEdit | undefined, openTool?: (line: string) => void): HTMLElement {
   const line = lineOfPiece(room, entity)!;
-  const section = el('section', { className: 'form-settings platform-settings conveyor-settings' }, el('h3', {}, 'Convoyeur tracé'));
+  const section = el('section', { className: 'form-settings platform-settings conveyor-settings' }, el('h3', { title: 'Chaque tronçon est un convoyeur à part dans « Orchestrer » (marche, sens, vitesse).' }, 'Convoyeur tracé'));
   section.dataset.formSettings = 'conveyor-line';
   const count = Math.max(0, line.points.length - 1);
   section.append(el('p', { className: 'hint' }, `Tronçon ${entity.id.slice(line.id.length + 1)} sur ${count} de la ligne « ${line.id} » : ce qui suit vaut pour toute la ligne.`));
@@ -137,6 +137,6 @@ export function lineSection(entity: Entity, room: Room, edit: RoomEdit | undefin
     points.onclick = () => openTool(line.id);
     section.append(points);
   }
-  section.append(el('p', { className: 'hint' }, 'Ses points se déplacent dans Outils › Industrie. Chaque tronçon est un convoyeur à part dans « Orchestrer » (marche, sens, vitesse).'));
+  section.append(el('p', { className: 'hint' }, 'Ses points se déplacent dans Outils › Industrie.'));
   return section;
 }
