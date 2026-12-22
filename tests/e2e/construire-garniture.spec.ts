@@ -23,15 +23,15 @@ test('Déco › Garniture : poser un bureau garni, changer sa garniture dans l�
   const panel = page.locator('[data-garnish-panel]');
   await expect(panel).toBeVisible();
   await expect(panel.locator('[data-garnish="tidy"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(panel.locator('[data-garnish-state]')).toContainText('5 objets');
+  await expect(panel.locator('[data-garnish-state]')).toContainText('7 objets');
   await panel.locator('[data-garnish="sparse"]').click();
   await expect(page.locator('[data-garnish-panel] [data-garnish="sparse"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('[data-garnish-panel] [data-garnish-state]')).toContainText('3 objets');
+  await expect(page.locator('[data-garnish-panel] [data-garnish-state]')).toContainText('4 objets');
   // The whole assembly stays chosen: the furniture and its objects.
-  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-group', '4');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-group', '5');
   await page.locator('[data-garnish-panel] [data-garnish="messy"]').click();
   await expect(page.locator('[data-garnish-panel] [data-garnish="messy"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('[data-garnish-panel] [data-garnish-state]')).toContainText('5 objets');
+  await expect(page.locator('[data-garnish-panel] [data-garnish-state]')).toContainText('7 objets');
   await page.locator('[data-garnish-panel] [data-garnish="none"]').click();
   await expect(page.locator('[data-garnish-panel] [data-garnish="none"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-garnish-panel] [data-garnish-state]')).toContainText('0 objet');
