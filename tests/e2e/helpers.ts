@@ -466,7 +466,12 @@ export async function switchMode(page: Page) {
   const editing = await mode.getAttribute('aria-pressed') === 'true';
   await mode.click();
   if (!editing) return;
-  await expect(mode).toHaveAttribute('aria-pressed', 'false');
+  // The loading window is painted before the switch (docs/154): a frozen clock lets that frame pass.
+  await expect.poll(async () => {
+    if (await mode.getAttribute('aria-pressed') === 'false') return 'false';
+    await page.clock.runFor(100).catch(() => undefined);
+    return mode.getAttribute('aria-pressed');
+  }).toBe('false');
   for (const selector of ['[data-auto-collapse]', '[data-anim-collapse]']) {
     const fold = page.locator(selector);
     if (await fold.isVisible() && await fold.getAttribute('aria-pressed') === 'true') {
