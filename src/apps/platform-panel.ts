@@ -142,31 +142,36 @@ export function platformSection(entity: Entity, update: Update, room?: Room, edi
     choiceButton(KINDS[kind].label, svg(KINDS[kind].icon), choice.kind === kind, () => set('kind', index), { platformKind: kind }))));
   section.append(group('Style', 'style', PLATFORM_STYLES.map((style, index) =>
     choiceButton(STYLES[style].label, `<span class="platform-swatch" style="background:${STYLES[style].colour};border-color:${STYLES[style].accent}"></span>`, choice.style === style, () => set('style', index), { platformStyle: style }))));
+  // A railing of the « Rambardes » tool stands in for the platform's own (its `edge` is then « none »).
+  const worn = edit && room && choice.kind === 'square' ? railPreset(railOf(room, entity.id)) : undefined;
+  /** Puts the tool's railing `preset` around it, or takes it off and gives the platform `edge`. */
+  const wear = (preset: string | undefined, edge = 1) => {
+    if (!edit) return;
+    let next: Entity | undefined;
+    let after: Room | undefined;
+    edit(current => {
+      const item = current.entities.find(other => other.id === entity.id)!;
+      next = withFormChange(item, { param: ['edge', preset ? 0 : edge] });
+      const placed = { ...current, entities: current.entities.map(other => other.id === entity.id ? next! : other) };
+      return (after = withRail(placed, next, preset));
+    }, entity.id);
+    if (next) section.replaceWith(platformSection(next, update, after ?? room, edit, animate));
+  };
+  const railed = worn !== undefined || choice.edge === 'rail';
   const edges = PLATFORM_EDGES.map((edge, index) =>
-    choiceButton(EDGES[edge].label, svg(EDGES[edge].icon), choice.edge === edge, () => set('edge', index), { platformEdge: edge }));
+    choiceButton(EDGES[edge].label, svg(EDGES[edge].icon), edge === 'rail' ? railed : !railed && choice.edge === edge,
+      () => { if (worn === undefined) set('edge', index); else if (edge !== 'rail') wear(undefined, index); }, { platformEdge: edge }));
   if (!railable(choice.kind)) {
     edges[1]!.disabled = true;
     edges[1]!.title = 'Pas de rambarde autour d’une plateforme ronde';
   }
   section.append(group('Bords', 'edge', edges));
   // Lot PF-7 (answer 725): the railings of the « Rambardes » tool, on a square deck's free sides.
-  if (edit && room && choice.kind === 'square') {
-    const worn = railPreset(railOf(room, entity.id));
-    const wear = (preset: string | undefined) => {
-      let next: Entity | undefined;
-      let after: Room | undefined;
-      edit(current => {
-        const item = current.entities.find(other => other.id === entity.id)!;
-        // The tool's railing replaces the platform's own (and its own comes back without it).
-        next = withFormChange(item, { param: ['edge', preset ? 0 : 1] });
-        const placed = { ...current, entities: current.entities.map(other => other.id === entity.id ? next! : other) };
-        return (after = withRail(placed, next, preset));
-      }, entity.id);
-      if (next) section.replaceWith(platformSection(next, update, after ?? room, edit, animate));
-    };
+  // Offered once « Rambarde » is chosen: a bare deck does not list them.
+  if (edit && room && choice.kind === 'square' && railed) {
     const looks = PLATFORM_RAIL_PRESETS.map(preset => choiceButton(preset.label, barrierPicture(preset.settings.kind, preset.settings.style, presetSwatch(preset)), worn === preset.id, () => wear(preset.id), { platformRail: preset.id }));
-    const none = choiceButton('Intégrée', svg(EDGES.rail.icon), worn === undefined && choice.edge === 'rail', () => wear(undefined), { platformRail: 'none' });
-    section.append(group('Rambarde de l’outil', 'rail', [none, ...looks]));
+    const none = choiceButton('Intégrée', svg(EDGES.rail.icon), worn === undefined, () => wear(undefined), { platformRail: 'none' });
+    section.append(group('Modèle de rambarde', 'rail', [none, ...looks]));
   }
   // Lot PF-1: what holds it (steps and bridge keep their own build), then its colour.
   if (choice.kind !== 'steps' && choice.kind !== 'bridge') {

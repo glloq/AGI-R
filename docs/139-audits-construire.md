@@ -1,0 +1,32 @@
+# Audits d'usage de Construire et de l'inspecteur
+
+Demande de greg (2026-12-22) : continuer les audits d'usage du Lab, retirer l'inutile et optimiser, surtout la logique d'affichage de l'inspecteur, en se concentrant sur Construire. Pas de gros changement, aucune fonction perdue. La norme reste docs/103.
+
+## Méthode
+Dans Complexe, à 1366 × 768, chaque ligne de l'arborescence est choisie une à une ; on relève la hauteur de l'inspecteur, les volets, les aides, les champs et les débordements. Les mêmes 227 lignes sont comparées avant et après un lot.
+
+## INSPECTEUR-4 (2026-12-22)
+
+| Constat | Correction |
+| --- | --- |
+| Mur, sol, plafond : le revêtement de la pièce, puis dessous toute la grille des matériaux ouverte | « Apparence » (cet élément seul) repliée quand le niveau a un plan ; ouverte sans plan |
+| Aide « Élément du plan d'étage… » sous la carte qui le dit déjà | Gardée seulement sans carte |
+| Coût sur deux lignes | Une ligne (« Coût : 5 % · matériaux différents »), la phrase entière en info-bulle |
+| « Interrupteur » écrit sous le nom, puis en titre | Titre retiré quand il répète la sorte |
+| Affichages : « Liens » toujours ouvert | Replié ; le titre dit combien de liens (« Liens · 3 ») |
+| Plateforme : 11 modèles de rambarde même sans rambarde ; « Aucun » coché avec une rambarde posée | Modèles offerts après « Rambarde » ; « Rambarde » coché quand il y en a une, « Aucun » l'enlève |
+| Cases à cocher au-dessus de leur texte, liste des 18 jeux en colonne | Case et texte sur une ligne, jeux en grille |
+| Champs de texte et de nombre gris du navigateur | Même habillage que les listes |
+| Aides qui renvoient à « Connexions » | « Liens », le nom du volet |
+| « Pour commencer » dans un niveau déjà meublé | Seulement sous 6 objets posés |
+| Arborescence : noms coupés à deux lettres par la sorte | Le nom d'abord, la sorte cède sa place (info-bulle entière) |
+| Arborescence : 6 lignes d'outils et d'aide | Recherche et boutons sur une ligne, une ligne d'aide |
+| Barre de la vue : 4 à 6 boutons hors cadre à 1366 px | Boutons resserrés quand la vue est étroite |
+| Deux fois la même icône en haut à droite | Engrenage pour les réglages du Lab |
+
+Hauteur moyenne de l'inspecteur : 1 235 → 919 px (−26 %). Mur : 1 496 → 716. Sol : 1 363 → 599. Plateforme : 1 563 → 1 203.
+
+## Reste à faire
+- Portes : la fiche du plan et la fiche « Porte » règlent toutes deux l'ouverture (2 000 px). Attend la fusion du fil sur les ouvertures des pièces.
+- R-01 (2 600 px), borne d'arcade et convoyeur (vitesse et sens à deux endroits).
+- Outils Pièces et Conduits : après la fusion des fils qui les modifient.

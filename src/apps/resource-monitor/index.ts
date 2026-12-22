@@ -159,7 +159,8 @@ export function mountResourceMonitor(host: HTMLElement, stage: HTMLElement, lab:
     see.onclick = () => open('elements', { element: id, ...(element?.rooms[0] ? { room: element.rooms[0] } : {}) });
     costLine.hidden = false;
     costLine.dataset.state = cost.percent === null ? 'unknown' : cost.percent >= 25 ? 'watch' : 'optimal';
-    costLine.replaceChildren(el('span', {}, cost.text), ' ', see);
+    costLine.title = cost.text;
+    costLine.replaceChildren(el('span', {}, cost.short ?? cost.text), ' ', see);
   }
   const unsubscribeCost = monitor.subscribe(renderCost);
 

@@ -15,7 +15,7 @@ import { ports, type Entity, type Room } from '../content/room';
 import { fitPhysics } from '../content/physics-materials';
 import { roomSchema } from '../content/room-migrations';
 import { createPiece, isAmbiencePoint } from '../content/pieces';
-import { entityKind, foldKind, inspectorProfile, isConstruction, materialRefusal } from '../content/inspector-profile';
+import { entityKind, foldedAtFirst, foldKind, inspectorProfile, isConstruction, materialRefusal } from '../content/inspector-profile';
 import { entityConnections, signalName } from '../content/connections';
 import { applyFloorPlan, isPlanDoorLeaf, planWithMovedDoors, structureChange } from '../content/floor-plan';
 import { icon, iconSvg } from './icons';
@@ -107,9 +107,9 @@ function rememberFolds(root: HTMLElement, kind: () => string) {
   // The first selection shown (`showSections`) applies the folds of its kind.
 }
 /** The folds of one kind of object: as the author left them, or their default. */
-function applyFolds(root: HTMLElement, kind: string) {
+function applyFolds(root: HTMLElement, kind: string, folded: readonly string[]) {
   for (const fold of root.querySelectorAll<HTMLDetailsElement>('details[data-remember]')) {
-    let open = fold.dataset.defaultOpen === 'true';
+    let open = fold.dataset.defaultOpen === 'true' && !folded.includes(fold.dataset.remember!);
     try {
       const saved = localStorage.getItem(foldKey(fold, kind));
       if (saved !== null) open = saved === 'open';
@@ -721,9 +721,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   function showSections(current: Entity | undefined) {
     const profile = current ? inspectorProfile(current) : undefined;
     const kindOfFolds = foldKind(current);
-    if (panel.dataset.foldKind !== kindOfFolds) {
-      panel.dataset.foldKind = kindOfFolds;
-      applyFolds(panel, kindOfFolds);
+    const folded = foldedAtFirst(current, Boolean(draft?.floorPlan));
+    const foldState = `${kindOfFolds}|${folded.join(',')}`;
+    if (panel.dataset.foldKind !== foldState) {
+      panel.dataset.foldKind = foldState;
+      applyFolds(panel, kindOfFolds, folded);
     }
     const appearance = q<HTMLElement>('[data-appearance]');
     q<HTMLElement>('[data-color-label]').hidden = !profile?.color;
@@ -789,6 +791,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     tools<HTMLButtonElement>('[data-edit-pin]').setAttribute('aria-pressed', String(Boolean(current) && group().every(item => pinned.has(item.id))));
     // Structure: position, size and the actions that move or remove it belong to the plan.
     const fixed = Boolean(current && isFixed(current));
+    // Its card (plan-element) already leads to the plan and holds the lock: said again only without one.
     q<HTMLElement>('[data-structure-hint]').hidden = !fixed;
     // Blocked by the author: place and size are read-only too (« Bloquer le déplacement »).
     const still = Boolean(current && immovable(current));
@@ -798,7 +801,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // « Liens » (docs/103, bloc 3): its own fold, after what the object does.
     q<HTMLElement>('[data-links]').hidden = !current || !profile?.signals;
     transformSummary.textContent = current
-      ? `· ${current.size.map(metres).join(' × ')} m${fixed ? ' (plan d’étage)' : still ? ' (bloqué)' : ''}` : '';
+      ? `· ${current.size.map(metres).join(' × ')} m${fixed ? ' · plan' : still ? ' (bloqué)' : ''}` : '';
     syncFunction();
     // The picture tiles follow their section, shown just now.
     fields.refresh();
@@ -812,6 +815,9 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   function syncFunction() {
     const settings = q<HTMLElement>('[data-object-settings]');
     const used = !q<HTMLElement>('[data-decal-behaviour]').hidden;
+    // A first title that only repeats the kind written under the name (« Interrupteur ») is left out.
+    const title = settings.querySelector<HTMLElement>('h3');
+    if (title) title.hidden = entity() !== undefined && !title.title && title.textContent === kind.textContent;
     q<HTMLElement>('[data-interactions]').hidden = !entity() || (!used && !settings.childElementCount);
     // The reading view (object-panel.ts) fills its slot after the selection: shown once it is there.
     const current = entity();
@@ -1058,6 +1064,10 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     }
     connections.replaceChildren(...rows);
     showReactions(current);
+    // How many links it has, readable while the fold is closed.
+    const count = (wiring ? wiring.inputs.filter(input => input.source).length + (wiring.output?.targets.length ?? 0) : 0)
+      + q('[data-object-reactions]').querySelectorAll(':scope > .connection-row').length;
+    q<HTMLElement>('[data-links-summary]').textContent = count ? `· ${count}` : '';
     showAmbiance(current);
     // « Pourquoi ? » of the selection, at the level's start: computed only while it is open.
     why.hidden = !wiring?.inputs.some(input => input.source);

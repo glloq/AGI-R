@@ -1479,10 +1479,11 @@ test('plan d’étage : étage de bureau en 2D, murs verrouillés en 3D, plafond
   // A wall cannot be moved in 3D: no handles, transform fields off, the plan is where it changes.
   const wall = walls[0];
   await selectEntity(page, wall.id);
-  await expect(page.locator('[data-structure-hint]')).toBeVisible();
+  await expect(page.locator('[data-plan-lock="true"]')).toBeVisible();
   await expect(page.locator('[data-transform]').getByLabel('X (m)')).toBeDisabled();
   await expect(page.locator('[data-edit-delete]')).toBeDisabled();
-  // Its appearance is still set here (material of its faces).
+  // Its appearance is still set here (material of its faces), folded under its room's covering (docs/139).
+  await page.locator('[data-appearance] > summary').click();
   await expect(page.locator('[data-surface-fields]')).toBeVisible();
   // The tree is grouped by rooms; the eye of a room hides everything in it (editor only).
   await page.locator(hooks.leftTab.arborescence).click();

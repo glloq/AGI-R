@@ -133,7 +133,7 @@ export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism
   const chosen = new Set(grid.choice ?? []);
   const choicesWords = () => (chosen.size >= 2 ? `Borne multi-jeux : ${chosen.size} jeux` : 'Borne multi-jeux (le joueur choisit son jeu)');
   const choicesSummary = el('summary', {}, choicesWords());
-  const choices = el('details', { className: 'mini-game-choice' }, choicesSummary,
+  const choices = el('details', { className: 'mini-game-choice' }, choicesSummary, el('div', { className: 'mini-game-choice-grid' },
     ...MINI_GAME_IDS.map(id => {
       const box = el('input', { type: 'checkbox', checked: chosen.has(id) });
       box.dataset.gridChoice = id;
@@ -144,7 +144,7 @@ export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism
       const icon = el('span', { className: 'mini-game-choice-icon' });
       icon.innerHTML = miniGameIcon(id, 20);
       return el('label', { className: 'mini-game-choice-item', title: MINI_GAMES[id].label }, box, icon);
-    }));
+    })));
   choices.open = chosen.size > 0;
 
   const trial = el('button', { type: 'button', className: 'primary' }, 'Essayer dans sa fenêtre');
