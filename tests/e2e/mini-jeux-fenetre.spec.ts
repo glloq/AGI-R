@@ -1,12 +1,18 @@
+import { firstArcade, solveArcade } from './g1-controls';
+import { logicGames, solveLogic } from './g0-controls';
+import { diagnostics, solveDiagnostic } from './diagnostic-controls';
+import { accepts, classifierRound } from '../../src/content/classifier';
+import { legacyCabinetRoom } from './legacy-cabinet';
 // Lots MJ-1, MJ-2 (docs/86) : chaque mini-jeu s'ouvre dans la même fenêtre 2D (croix en haut à
 // droite, « Fermer » en bas à droite), réglée par l'auteur ; un jeu d'arcade démarre au clic.
 import { expect, test, type Page } from '@playwright/test';
 import { face, fixtureRoom, goTo, openTestRoom, untilPlayable, openTool } from './helpers';
 import { hooks } from './ui';
 
-async function openWindow(page: Page, grid: Record<string, unknown>) {
+async function openWindow(page: Page, grid: Record<string, unknown>, industrial = false) {
   const room = fixtureRoom('salles/focus') as { entities: { id: string; mechanism?: Record<string, unknown> }[] } & { title: string };
   const screen = room.entities.find(entity => entity.id === 'terminal')!;
+  if (industrial) Object.assign(screen, { model: 'arcade-cabinet', size: [0.472, 0.345, 0.282], position: [-1.4, 0.1725, -0.6] });
   screen.mechanism = { ...screen.mechanism, prompt: 'Battre la machine', grid };
   await openTestRoom(page, room, { start: 'sandbox' });
   await untilPlayable(page);
@@ -75,12 +81,12 @@ test('MJ-3 : le labyrinthe se joue au clavier, le monde continue si l’auteur l
 
 test('Lab : la borne d’arcade de Mini-jeux choisit son jeu par icône, se règle et s’essaie dans sa fenêtre', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
-  await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
+  await openTestRoom(page, legacyCabinetRoom(), { atelier: 'construire' });
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Mini-jeux');
   const side = left.locator('[data-equipment-side]');
-  await side.locator('[data-equipment-model="prefab:arcade-cabinet"]').click();
+  await expect(side.locator('[data-equipment-model="prefab:arcade-cabinet"]')).toBeVisible();
   const screen = side.locator('[data-equipment-item]').filter({ hasText: 'Raquettes moyen' });
   await screen.click();
   // MJ-12: one cabinet; its game is chosen by icon (the name on hover), the sheet follows it.
@@ -184,4 +190,156 @@ test('MJ-8 : Caisses se joue au clavier et U annule, Tunnel démarre au clic', a
   await tunnel.click();
   await expect(tunnel).toHaveAttribute('data-mini-phase', 'play');
   await expect(window.locator('.mg-status')).toContainText('Tenir');
+});
+
+test('ARC-00 : retour, choix rapides, fermeture et 50 démontages', async ({ page }) => {
+  test.setTimeout(180_000);
+  const { window: panel, canvas } = await openWindow(page, { game: 'maze', size: 3, seed: 7, choice: ['maze', 'paddle', 'detector', 'snake', 'bricks'] });
+  const choose = (game: string) => panel.locator(`[data-mini-choice="${game}"]`).click();
+  const menu = panel.locator('[data-mini-menu]');
+  let unblock!: () => void;
+  const blocked = new Promise<void>(resolve => { unblock = resolve; });
+  await page.route(/\/(maze|paddle)-[^/]+\.js$/, async route => { await blocked; await route.continue(); });
+  const first = page.waitForRequest(/\/maze-.*\.js$/);
+  await choose('maze');
+  await first;
+  await menu.click();
+  const second = page.waitForRequest(/\/paddle-.*\.js$/);
+  await choose('paddle');
+  await second;
+  await menu.click();
+  await choose('detector');
+  await expect(panel.locator('[data-mini-game="detector"]')).toBeFocused();
+  const complete = Promise.all(['maze', 'paddle'].map(name => page.waitForEvent('requestfinished', request => request.url().includes('/' + name + '-'))));
+  unblock();
+  await complete;
+  await menu.click();
+  await expect(panel.locator('[data-mini-choice="maze"]')).toBeFocused();
+  const result = await panel.evaluate(async dialog => {
+    const button = (selector: string) => dialog.querySelector<HTMLButtonElement>(selector)!;
+    const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+    const old: HTMLCanvasElement[] = [];
+    for (let i = 0; i < 50; i++) {
+      button('[data-mini-choice="paddle"]').click();
+      while (!dialog.querySelector('canvas')) await frame();
+      const board = dialog.querySelector('canvas')!;
+      board.dispatchEvent(new PointerEvent('pointerdown'));
+      old.push(board);
+      button('[data-mini-menu]').click();
+    }
+    await frame();
+    return old.filter(board => !board.dispatchEvent(new KeyboardEvent('keydown', { key: 'p', cancelable: true }))).length;
+  });
+  expect(result).toBe(0);
+  await page.route(/\/snake-[^/]+\.js$/, route => route.abort());
+  await choose('snake');
+  const retry = panel.getByRole('button', { name: 'Réessayer' });
+  await expect(retry).toBeFocused();
+  await retry.click();
+  await expect(retry).toBeFocused();
+  await menu.click();
+  let release!: () => void;
+  const wait = new Promise<void>(resolve => { release = resolve; });
+  await page.route(/\/bricks-[^/]+\.js$/, async route => { await wait; await route.continue(); });
+  const request = page.waitForRequest(/\/bricks-.*\.js$/);
+  await choose('bricks');
+  await request;
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  const finished = page.waitForEvent('requestfinished', req => req.url().includes('/bricks-'));
+  release();
+  await finished;
+  await expect(panel).toHaveCount(0);
+  await expect(canvas).toBeFocused();
+  await expect(canvas).toHaveAttribute('data-world-held', 'false');
+});
+
+test('ARC-01 · Classifier valide le vrai terminal après six décisions', async ({ page }) => {
+  const { window } = await openWindow(page, { game: 'classifier', generation: 'g3', size: 7, seed: 19 });
+  const board = window.locator('canvas[data-mini-game="classifier"]');
+  const round = classifierRound(4, 19);
+  await board.click();
+  await expect(board).toHaveAttribute('data-mini-phase', 'play');
+  for (const [n, card] of round.trials.entries()) {
+    await board.press(accepts(round.rule, card) ? 'a' : 'r');
+    await expect(board).toHaveAttribute('data-mini-status', new RegExp((n + 1) + '/6 · Bilan'));
+    await board.press('Enter');
+    if (n < 5) await expect(board).toHaveAttribute('data-mini-status', new RegExp((n + 2) + '/6 · À trier'));
+  }
+  await expect(board).toHaveAttribute('data-mini-phase', 'won');
+  await expect(window).toHaveAttribute('data-mini-game-solved', 'true');
+});
+
+for (const { generation, game, other } of [...diagnostics, { generation: 'g2', game: 'relay-bench', other: 'pipes' }]) {
+  test('ARC-06 · menu joueur, victoire et record de ' + game, async ({ page }) => {
+    test.setTimeout(process.env.CI ? 180_000 : 90_000);
+    const { window, canvas } = await openWindow(page, { game: other, generation, choice: [other, game], size: 7, seed: 19 }, game === 'relay-bench');
+    await expect(window.locator('[data-mini-choice]')).toHaveCount(2);
+    await window.locator(`[data-mini-choice="${game}"]`).click();
+    await solveDiagnostic(window.locator(`canvas[data-mini-game="${game}"]`), game, 4, 19);
+    await expect(window).toHaveAttribute('data-mini-game-solved', 'true');
+    expect(await page.evaluate(key => JSON.parse(localStorage.getItem('agi-r.mini-records') ?? '{}')[key], game + ':4::')).toEqual(expect.any(Number));
+    await page.keyboard.press('Escape');
+    await expect(canvas).toHaveAttribute('data-world-held', 'false');
+  });
+}
+
+for (const game of logicGames) {
+  test('ARC-02 G0 · victoire joueur et record historique de ' + game, async ({ page }) => {
+    test.setTimeout(process.env.CI ? 180_000 : 90_000);
+    const { window, canvas } = await openWindow(page, { game: 'lights', generation: 'g0', choice: ['lights', ...logicGames], size: 2, seed: 19 });
+    await window.locator(`[data-mini-choice="${game}"]`).click();
+    await solveLogic(window.locator(`canvas[data-mini-game="${game}"]`), game, 19);
+    await expect(window).toHaveAttribute('data-mini-game-solved', 'true');
+    const record = game === 'sliding' ? 'sliding:2:19:moves' : game + ':-1::';
+    expect(await page.evaluate(key => JSON.parse(localStorage.getItem('agi-r.mini-records') ?? '{}')[key], record)).toEqual(expect.any(Number));
+    await page.keyboard.press('Escape');
+    await expect(canvas).toHaveAttribute('data-world-held', 'false');
+  });
+}
+
+for (const game of firstArcade) {
+  test('ARC-02 G1 · victoire et record de ' + game, async ({ page }) => {
+    test.setTimeout(process.env.CI ? 180_000 : 90_000);
+    const seed = game === 'target' ? 11 : 19;
+    const { window, canvas } = await openWindow(page, { game: 'paddle', generation: 'g1', choice: ['paddle', ...firstArcade], size: 2, seed, goal: 1 });
+    await window.locator(`[data-mini-choice="${game}"]`).click();
+    await solveArcade(page, window.locator(`canvas[data-mini-game="${game}"]`), game, false);
+    await expect(window).toHaveAttribute('data-mini-game-solved', 'true');
+    expect(await page.evaluate(key => JSON.parse(localStorage.getItem('agi-r.mini-records') ?? '{}')[key], game + ':-1::1')).toEqual(expect.any(Number));
+    await page.keyboard.press('Escape');
+    await expect(canvas).toHaveAttribute('data-world-held', 'false');
+  });
+}
+
+for (const game of ['snake', 'dodge'] as const) {
+  test('G1 action · victoire et retour au monde de ' + game, async ({ page }) => {
+    test.setTimeout(process.env.CI ? 180_000 : 90_000);
+    const { window, canvas } = await openWindow(page, { game, generation: 'g1', size: 2, seed: 11, goal: 1 });
+    const board = window.locator(`canvas[data-mini-game="${game}"]`);
+    await expect(board).toBeFocused();
+    await board.press('Space');
+    await expect(board).toHaveAttribute('data-mini-phase', 'won');
+    await expect(window).toHaveAttribute('data-mini-game-solved', 'true');
+    expect(await page.evaluate(key => JSON.parse(localStorage.getItem('agi-r.mini-records') ?? '{}')[key], game + ':-1::1')).toEqual(expect.any(Number));
+    await page.keyboard.press('Escape');
+    await expect(canvas).toHaveAttribute('data-world-held', 'false');
+  });
+}
+
+test('G2 industrie · victoire et retour au monde de Caisses', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const model = page.waitForResponse(response => /arcade-g2[^/]*\.glb/.test(response.url()));
+  const { window, canvas } = await openWindow(page, { game: 'crates', generation: 'g2', size: 2, seed: 3001 }, true);
+  expect((await model).ok()).toBe(true);
+  const board = window.locator(`canvas[data-mini-game="crates"]`);
+  await expect(board).toBeFocused();
+  await board.press('Space');
+  await board.press('ArrowUp');
+  await board.press('ArrowUp');
+  await expect(board).toHaveAttribute('data-mini-phase', 'won');
+  await expect(window).toHaveAttribute('data-mini-game-solved', 'true');
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem('agi-r.mini-records') ?? '{}')[key], 'crates:-1::')).toEqual(expect.any(Number));
+  await page.keyboard.press('Escape');
+  await expect(canvas).toHaveAttribute('data-world-held', 'false');
 });

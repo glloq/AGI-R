@@ -15,7 +15,8 @@ import { soundEnabled } from './layout';
 import { canvasPoint, mix, paletteOf, stageCanvas, type MountMiniGame, type Palette } from './mini-games/stage';
 
 /** The grids being played, kept when the window closes (answer 422) unless the author resets them. */
-const kept = new Map<string, { grid: PipeGrid; moves: number; key: string }>();
+type Boards = Map<string, { grid: PipeGrid; moves: number; key: string }>;
+const sessions = new WeakMap<object, Boards>();
 
 const CELL = 56;
 const MARGIN = 18;
@@ -32,6 +33,17 @@ export function drawPipes(canvas: HTMLCanvasElement, grid: PipeGrid, cursor = -1
   for (let cell = 0; cell < size * size; cell++) {
     const [x, y] = at(cell);
     block(g, x + 2, y + 2, CELL - 4, CELL - 4, cell === cursor ? mix(palette.dim, palette.ink, 0.2) : palette.dim, 6);
+    const metal = palette.generation === 'g2';
+    if (metal) {
+      g.fillStyle = '#283d4c'; g.fillRect(x + 3, y + 3, 50, 50);
+      g.fillStyle = '#7795a6'; g.fillRect(x + 3, y + 3, 50, 3);
+      g.fillStyle = '#11212d'; g.fillRect(x + 3, y + 50, 50, 3);
+      g.fillStyle = '#9eb3bb';
+      for (const d of [8, 44]) g.fillRect(x + d, y + d, 4, 4);
+      if (cell === cursor) {
+        g.strokeStyle = '#ffcd64'; g.lineWidth = 3; g.strokeRect(x + 3, y + 3, 50, 50);
+      }
+    }
     const tile = grid.tiles[cell]!;
     const cx = x + CELL / 2, cy = y + CELL / 2;
     g.strokeStyle = wet.has(cell) ? (solved ? palette.good : palette.accent) : mix(palette.ink, palette.background, 0.45);
@@ -42,7 +54,17 @@ export function drawPipes(canvas: HTMLCanvasElement, grid: PipeGrid, cursor = -1
       g.beginPath();
       g.moveTo(cx, cy);
       g.lineTo(cx + dx * CELL / 2, cy + dy * CELL / 2);
-      g.stroke();
+      if (metal) {
+        g.save();
+        g.strokeStyle = '#081522'; g.lineWidth = 20; g.stroke();
+        g.strokeStyle = '#98adba'; g.lineWidth = 15; g.stroke();
+        g.strokeStyle = wet.has(cell) ? (solved ? palette.good : palette.accent) : '#192e39';
+        g.lineWidth = 10; g.stroke();
+        if (wet.has(cell)) {
+          g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.setLineDash([4, 8]); g.stroke();
+        }
+        g.restore();
+      } else g.stroke();
     }
   }
   // Entry (west) and exit (east).
@@ -61,6 +83,23 @@ function drawSliding(g: CanvasRenderingContext2D, grid: PipeGrid, cursor: number
   g.textBaseline = 'middle';
   grid.tiles.forEach((tile, cell) => {
     const x = MARGIN + (cell % size) * CELL, y = MARGIN + Math.floor(cell / size) * CELL;
+    if (palette.generation === 'g0') {
+      const { accent, background } = palette;
+      const active = cell === cursor;
+      g.strokeStyle = accent; g.lineWidth = active ? 4 : 2;
+      g.strokeRect(x + 4, y + 4, CELL - 8, CELL - 8);
+      g.fillStyle = accent;
+      if (!tile) {
+        for (let j = 0; j < 5; j++) g.fillRect(x + 12 + j * 7, y + 26, 4, 4);
+        return;
+      }
+      if (active) g.fillRect(x + 8, y + 8, CELL - 16, CELL - 16);
+      g.fillStyle = active ? background : accent;
+      g.font = 'bold 26px monospace';
+      g.fillText(String(tile), x + CELL / 2, y + CELL / 2);
+      if (tile === cell + 1) g.fillRect(x + 15, y + 42, 26, 3);
+      return;
+    }
     if (tile === 0) { g.fillStyle = cell === cursor ? mix(palette.dim, palette.ink, 0.2) : mix(palette.background, '#000000', 0.3); roundRect(g, x + 2, y + 2, CELL - 4, CELL - 4, 6); g.fill(); return; }
     block(g, x + 3, y + 3, CELL - 6, CELL - 6, solved ? mix(palette.good, palette.background, 0.5) : cell === cursor ? mix(palette.dim, palette.ink, 0.3) : tile === cell + 1 ? mix(palette.good, palette.dim, 0.75) : mix(palette.dim, palette.ink, 0.1), 8);
     g.fillStyle = palette.ink;
@@ -74,6 +113,16 @@ function drawLights(g: CanvasRenderingContext2D, grid: PipeGrid, cursor: number,
   grid.tiles.forEach((tile, cell) => {
     const x = MARGIN + (cell % size) * CELL, y = MARGIN + Math.floor(cell / size) * CELL;
     block(g, x + 2, y + 2, CELL - 4, CELL - 4, cell === cursor ? mix(palette.dim, palette.ink, 0.2) : palette.dim, 6);
+    if (palette.generation === 'g0') {
+      g.fillStyle = palette.background; g.fillRect(x, y, CELL, CELL);
+      g.strokeStyle = palette.accent; g.lineWidth = 2; g.strokeRect(x + 8, y + 8, 40, 40);
+      if (tile) {
+        g.fillStyle = palette.accent;
+        for (let dy = 12; dy < 44; dy += 8) g.fillRect(x + 12, y + dy, 32, 6);
+      }
+      if (cell === cursor) { g.lineWidth = 4; g.strokeRect(x + 2, y + 2, 52, 52); }
+      return;
+    }
     if (tile) orb(g, x + CELL / 2, y + CELL / 2, CELL * 0.3, solved ? palette.good : palette.accent, true);
     else { g.beginPath(); g.arc(x + CELL / 2, y + CELL / 2, CELL * 0.3, 0, Math.PI * 2); g.fillStyle = mix(palette.background, palette.ink, 0.22); g.fill(); }
   });
@@ -84,7 +133,7 @@ export function drawGrid(canvas: HTMLCanvasElement, game: GridGameId, grid: Pipe
   if (game === 'pipes') return drawPipes(canvas, grid, cursor, solved, palette);
   const g = canvas.getContext('2d');
   if (!g) return;
-  clear(g, canvas.width, canvas.height, palette);
+  clear(g, canvas.width, canvas.height, palette, palette.generation === 'g0' ? palette.background : undefined);
   (game === 'sliding' ? drawSliding : drawLights)(g, grid, cursor, solved, palette);
 }
 
@@ -94,7 +143,10 @@ export const mount: MountMiniGame = context => {
   const key = `${game}:${settings.size}:${settings.seed}`;
   const fresh = () => ({ grid: gridPuzzle(game, settings.size, settings.seed), moves: 0, key });
   const about = MINI_GAMES[game], rules = MINI_GAME_RULES[game];
-  let state = !settings.reset && kept.get(context.id)?.key === key ? kept.get(context.id)! : fresh();
+  const kept: Boards | undefined = context.session ? sessions.get(context.session) ?? new Map() : undefined;
+  if (context.session && kept) sessions.set(context.session, kept);
+  const previous = kept?.get(context.id);
+  let state = !settings.reset && previous?.key === key ? previous : fresh();
   let solved = context.solved;
   let cursor = 0;
   let newRecord = false;
@@ -104,7 +156,11 @@ export const mount: MountMiniGame = context => {
   canvas.setAttribute('aria-label', `Mini-jeu « ${about.label} » ${settings.size} × ${settings.size} : ${rules.rule.toLowerCase()}. ${rules.hint}`);
   canvas.dataset.gridGame = game;
   const show = () => {
-    kept.set(context.id, state);
+    if (kept) {
+      kept.delete(context.id);
+      if (!settings.reset) kept.set(context.id, state);
+      if (kept.size > 64) kept.delete(kept.keys().next().value!);
+    }
     canvas.dataset.gridMoves = String(state.moves);
     canvas.dataset.gridSolved = String(solved);
     canvas.dataset.miniPhase = solved ? 'won' : 'play';
@@ -121,7 +177,7 @@ export const mount: MountMiniGame = context => {
     if (grid === state.grid) { show(); return; }
     state = { ...state, grid, moves: state.moves + 1 };
     if (gridSolved(game, state.grid)) {
-      newRecord = keepRecord(`${key}:moves`, state.moves);
+      if (context.session) newRecord = keepRecord(`${key}:moves`, state.moves);
       solved = context.win();
     }
     beep(gridSolved(game, state.grid) ? 'win' : 'move', soundEnabled());
@@ -149,7 +205,7 @@ export const mount: MountMiniGame = context => {
     element: canvas,
     focus: () => canvas.focus(),
     restart: () => { state = fresh(); cursor = 0; show(); },
-    dispose: () => undefined,
+    dispose: () => { canvas.onclick = canvas.onkeydown = null; },
   };
 };
 

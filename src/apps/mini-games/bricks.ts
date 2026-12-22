@@ -59,6 +59,31 @@ export const bricksGame: ArcadeGame<BricksState> = {
     }
   },
   draw(g, state, palette) {
+    if (palette.generation === 'g1') {
+      g.fillStyle = palette.background; g.fillRect(0, 0, W, H);
+      const colors = ['#ff7ab2', '#ffad38', '#68f79a', '#67eaff'];
+      state.bricks.forEach((up, i) => {
+        if (!up) return;
+        const { x, y } = brick(i);
+        g.fillStyle = colors[Math.floor(i / COLS) % 4]!;
+        g.fillRect(x, y, BW, BH);
+        g.fillStyle = palette.ink; g.fillRect(x + 3, y + 2, BW - 6, 3);
+        g.fillStyle = '#51427c'; g.fillRect(x + 3, y + BH - 4, BW - 6, 4);
+      });
+      const w = paddleWidth(state), x = Math.round(state.x - w / 2);
+      g.fillStyle = '#67eaff'; g.fillRect(x, PY, w, 8);
+      g.fillStyle = palette.accent;
+      for (const edge of [x, x + w - 9]) g.fillRect(edge, PY, 9, 8);
+      for (let i = 0; i < state.lives; i++) g.fillRect(12 + 16 * i, 12, 10, 10);
+      g.fillStyle = palette.ink;
+      const bx = Math.round(state.bx), by = Math.round(state.by);
+      g.fillRect(bx - BALL, by - 3, BALL * 2, 6); g.fillRect(bx - 3, by - BALL, 6, BALL * 2);
+      if (state.held) {
+        g.font = 'bold 18px monospace'; g.textAlign = 'center';
+        g.fillText('ESPACE / TOUCHER', W / 2, 265);
+      }
+      return;
+    }
     clear(g, W, H, palette);
     state.bricks.forEach((up, index) => {
       if (!up) return;
