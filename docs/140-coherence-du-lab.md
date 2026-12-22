@@ -1,0 +1,49 @@
+# 140 — Cohérence du Lab (lots LIENS)
+
+Objectif de base du projet (greg, 2026-12-22) : garder la cohérence entre toutes les parties du Lab
+et mieux aider à créer des niveaux simples et complexes, avec toute la logique voulue par l'auteur.
+Les découvertes sont partagées avec greg au fil de l'eau. L'intérieur de « Construire » et de
+l'inspecteur appartient au lot INSPECTEUR-4 ; ce chantier regarde les passages entre les parties.
+
+## Ce que l'audit a montré (2026-12-22)
+
+1. Les parties ne disaient pas la même chose. Complexe affichait « Aucun problème » dans
+   « Construire » et « À vérifier (2) » dans « Orchestrer ».
+2. Un niveau impossible à finir passait pour bon : porte que rien n'ouvre, commande sans effet,
+   pièce sans accès, aucune fin.
+3. Une remarque ne menait pas toujours à l'endroit où elle se règle. Un message envoyé par un mot-clé
+   de ZIA ouvrait les objectifs.
+4. L'objet choisi n'était pas repris par tous les ateliers : Meshs le perdait, ZIA l'ignorait.
+5. Un objet cité ailleurs ne pouvait pas être supprimé, et le refus ne menait pas à ce qui le cite.
+
+## Règles
+
+- **Une seule liste à vérifier** : `levelReview` (`src/content/level-review.ts`). « Construire »,
+  « Réglages du niveau › Vérification » et « Orchestrer » en montrent les lignes. Une vérification
+  nouvelle s'ajoute là, jamais dans un seul atelier.
+- **Prudence** : une vérification se tait dans le doute. Un objet nommé quelque part compte comme
+  utilisé, un passage fermé compte comme un accès. Ne rien signaler ne prouve pas que le niveau est
+  soluble.
+- **Trois gravités** : erreur (ne se joue pas), avertissement (sans doute un oubli), à finir (rien de
+  cassé, pas compté comme un problème).
+- **Un seul chemin d'ouverture** : `openLogic(target)` (`src/apps/lab-editing.ts`) mène d'un atelier
+  à la ligne qui règle le point.
+- **La sélection appartient à l'auteur** : un atelier peut la mettre au repos (Meshs), il la rend en
+  partant.
+- **Un refus propose la suite** : dire où l'objet sert (`entityUses`), y mener, ou tout retirer en une
+  étape d'annulation (`withoutEntities`). Une réaction qui perdrait tous ses déclencheurs, toutes ses
+  actions ou toute sa condition disparaît, plutôt que de se lancer sans raison.
+
+## Lots
+
+| Lot | Contenu | État |
+| --- | --- | --- |
+| LIENS-1 | Liste commune, « Ouvrir », liens entre ZIA et « Orchestrer » | fait |
+| LIENS-2 | L'objet choisi suit l'auteur : premier dans l'accueil de Meshs, repris en revenant ; dans ZIA, ses dialogues et « parle quand il… » | fait |
+| LIENS-3 | Suppression d'un objet cité : dire où, y mener, ou supprimer avec ses liens | fait |
+| LIENS-4 | « Créer et relier » : porte, voyant ou sortie créés depuis la commande et déjà reliés | fait ; retenu sans l'avis de greg, à confirmer (q. 1880) |
+| LIENS-5 | « Sortie du niveau » dans Outils, réaction neuve ouverte à côté du graphe, icône des réglages du niveau | fait |
+| LIENS-6 | Orchestrer vide propose les énigmes toutes prêtes et dit ce qu’il faut poser ; deux objets du même modèle ont deux noms | fait |
+| LIENS-7 | Une porte qui s’ouvre à l’approche se propose aux boutons, réactions et énigmes ; la commander arrête l’ouverture automatique | fait |
+
+L'assistant « nouveau niveau en 3 étapes » (NIVEAU-1) a été refusé par greg le 2026-12-21.

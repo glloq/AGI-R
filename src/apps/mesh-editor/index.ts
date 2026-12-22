@@ -318,6 +318,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
   const pieces = new Map<string, PieceLink>();
 
   const welcome = mountWelcome(library, () => editor.document, {
+    chosen: () => rested,
     start: kind => {
       const label = { piece: 'Nouvelle pièce', assembly: 'Nouvel assemblage', mechanism: 'Nouveau mécanisme' }[kind];
       model.apply(`Commencer : ${assetKinds[kind].label.toLowerCase()}`, asset => ({ ...asset, label }));
@@ -711,6 +712,8 @@ export function mountMeshEditor(lab: MeshEditorHost) {
   }, 1000);
 
   let first = true;
+  /** What was chosen in the room when the atelier opened: offered first, chosen again on leaving (LIENS-2). */
+  let rested: readonly string[] = [];
   async function setOn(value: boolean) {
     if (value === on) return;
     if (value) {
@@ -720,6 +723,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
       dock.hidden = false;
       shell.dataset.meshes = 'on';
       // The room's selection and shortcuts rest while the atelier is open.
+      if (editor.selectedIds.length) rested = editor.selectedIds;
       editor.select(undefined);
       editor.setHistoryOwner(history);
       // The colours of the room being edited: the palette of « Peinture » (docs/53 § 7.5).
@@ -761,6 +765,10 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     toggle.setAttribute('aria-pressed', 'false');
     dock.hidden = true;
     delete shell.dataset.meshes;
+    // « Tester » only steps aside: the choice waits for the real way out.
+    if (!editor.editing) return;
+    if (!editor.selectedIds.length && rested.length) editor.selectGroup(rested);
+    rested = [];
   }
 
   /**

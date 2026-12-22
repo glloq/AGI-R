@@ -106,7 +106,10 @@ test('réactions : liste par énigme, fiche lue en phrase, nouvelle réaction de
   const ateliers = page.locator(hooks.ateliers);
   await ateliers.locator(hooks.atelier.construire).click();
   await page.locator('canvas[data-robot-model]').press('Delete');
-  await expect(page.locator('[data-edit-message]')).toContainText('est utilisé par');
+  const removal = page.locator('dialog[data-removal]');
+  await expect(removal).toContainText('La réaction « ');
+  await removal.getByRole('button', { name: 'Garder l’objet' }).click();
+  await expect(removal).toHaveCount(0);
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-selection', 'free-lamp');
 
   await ateliers.locator(hooks.atelier.orchestrer).click();

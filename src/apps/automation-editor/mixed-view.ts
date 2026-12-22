@@ -14,7 +14,7 @@ import { planRoomGroups } from '../../content/room-groups';
 import { graphConnection } from '../../content/graph-connect';
 import { ABILITY_DRAG } from './abilities-panel';
 import { palette } from '../../content/wiring-palette';
-import { reactionModels } from '../../content/reaction-models';
+import { missingForModel, reactionModels } from '../../content/reaction-models';
 import type { Step, Trigger } from '../../content/reactions';
 import { sheetGraph } from '../../content/logic-sheet';
 import { mountSheetCanvas } from './logic-sheet-view';
@@ -359,10 +359,29 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
       if (item?.mechanism && wire) box.append(el('span', { class: 'logic-port', 'data-graph-port': item.id, title: 'Tirer vers un autre objet : « tant que » (fil) ou « quand » (réaction)' }));
       return box;
     }
-    if (!lines.length) result.replaceChildren(el('p', { text: !current.total ? 'Aucune logique. Sélectionnez un mécanisme dans la scène ou ouvrez Réactions.'
+    if (!lines.length && !current.total && make && room) result.replaceChildren(firstSteps(room, make));
+    else if (!lines.length) result.replaceChildren(el('p', { text: !current.total ? 'Rien n’est encore relié dans ce niveau.'
       : reset.hidden ? 'Feuille vide. Utilisez Modifier pour ajouter des réactions ou des liens.' : 'Aucun résultat. Effacez les filtres pour élargir la recherche.' }));
     // ORCH-G1 (docs/131): no jump back to the top on a redraw (a click on a node); the graph keeps its place.
     if (focused) result.querySelector<HTMLElement>(`[data-graph-node="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+  }
+  /** LIENS-6 (docs/140): an empty level starts from a reaction or a ready-made puzzle, each saying what is still to place. */
+  function firstSteps(level: Room, start: (what: string) => void) {
+    const box = el('div', { class: 'mixed-first', 'data-mixed-first': '' },
+      el('h4', { text: 'Rien n’est encore relié dans ce niveau' }),
+      el('p', { text: 'Écrivez une réaction, ou partez d’une énigme toute prête : elle prend les objets déjà posés, et tout s’y change ensuite.' }),
+      button('+ Réaction', { class: 'mixed-first-new', 'data-mixed-first-new': '' }, () => start('reaction')));
+    const grid = el('div', { class: 'mixed-first-grid' });
+    reactionModels.forEach((model, index) => {
+      const missing = missingForModel(level, model);
+      const card = button('', { 'data-mixed-first-model': model.id, ...(missing.length ? { 'data-missing': '' } : {}) }, () => start(`model:${index}`));
+      card.disabled = missing.length > 0;
+      card.append(el('strong', { text: model.label }), el('span', { text: model.hint }),
+        ...(missing.length ? [el('small', { text: `À poser d’abord dans Construire : ${missing.join(', ')}` })] : []));
+      grid.append(card);
+    });
+    box.append(grid);
+    return box;
   }
   /** ORCH-3 (docs/125): the colour of the atelier that writes the node, and a jump to each other atelier it touches. */
   function dress(node: Parameters<typeof nodeTab>[0] & Parameters<typeof nodeJumps>[1], card: HTMLElement) {

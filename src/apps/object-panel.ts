@@ -33,7 +33,8 @@ import { el, field } from './dom';
 import { AMBIENCE_LABELS, isAmbiencePoint } from '../content/pieces';
 import { MAX_SOUND_REACH, MIN_SOUND_REACH } from '../content/sound-cues';
 import { SOUND_LOOPS, type SoundLoopKind } from '../content/sound-loops';
-import { levelIssues } from '../content/level-checks';
+import { levelReview, reviewCount } from '../content/level-review';
+import type { LogicOpen } from '../content/level-logic';
 import type { LevelTab } from './level-dialog';
 import { robotSettings } from './robot-settings';
 
@@ -106,7 +107,7 @@ type Artwork = (typeof ArtworkIds)[number];
  * undo step; there is no « Apply » button.
  * `openLevel`: opens « Réglages niveau » (every setting of the level, docs/33).
  */
-export function mountObjectPanel(container: HTMLElement, editor: Editor, actions: { openPlan?: (focus?: PlanElement) => void; planSlot?: HTMLElement; openLevel?: (tab?: LevelTab) => void; arm?: (tool: 'aim' | 'spawn') => void; reading?: HTMLElement; addStation?: () => void; animate?: (clip?: string) => void; editLight?: { get(): EditLight; set(mode: EditLight): void }; openLights?: () => void } = {}) {
+export function mountObjectPanel(container: HTMLElement, editor: Editor, actions: { openPlan?: (focus?: PlanElement) => void; planSlot?: HTMLElement; openLevel?: (tab?: LevelTab) => void; arm?: (tool: 'aim' | 'spawn') => void; reading?: HTMLElement; addStation?: () => void; addPiece?: (piece: string) => void; animate?: (clip?: string) => void; editLight?: { get(): EditLight; set(mode: EditLight): void }; openLights?: () => void; openLogic?: (target: LogicOpen) => void } = {}) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let shown = '';
   /** The tab over a wall, floor or ceiling (q. 891), kept from one choice to the next. */
@@ -903,12 +904,31 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   function checksPart(room: Room) {
     const part = el('div', { className: 'room-checks' });
     part.dataset.roomChecks = '';
-    const issues = levelIssues(room);
+    const review = levelReview(room);
+    const { errors } = reviewCount(review);
+    // What is only unfinished (no end yet) is said, never counted as a problem.
+    const issues = review.filter(item => item.severity !== 'todo');
+    const todo = review.filter(item => item.severity === 'todo').map(item => {
+      const line = el('p', { className: 'hint' }, item.text);
+      line.dataset.reviewTodo = '';
+      if (item.add && actions.addPiece) {
+        const { piece, label } = item.add;
+        const add = el('button', { type: 'button', className: 'link-button', title: 'Posée au centre de la vue et choisie : glissez-la à l’arrivée du niveau' }, label);
+        add.dataset.reviewAdd = piece;
+        add.onclick = () => actions.addPiece!(piece);
+        line.append(' ', add);
+      }
+      if (item.tab === 'objectives' && actions.openLevel) {
+        const go = el('button', { type: 'button', className: 'link-button', title: 'Réglages du niveau, onglet Objectifs' }, 'Objectifs…');
+        go.onclick = () => actions.openLevel!('objectives');
+        line.append(' ', go);
+      }
+      return line;
+    });
     if (!issues.length) {
-      part.append(el('p', { className: 'hint' }, '✓ Aucun problème détecté.'));
+      part.append(el('p', { className: 'hint' }, '✓ Aucun problème détecté.'), ...todo);
       return part;
     }
-    const errors = issues.filter(issue => issue.severity === 'error').length;
     part.append(el('h4', {}, `À vérifier (${issues.length}${errors ? `, dont ${errors} erreur${errors > 1 ? 's' : ''}` : ''})`));
     const list = el('ul', { className: 'room-list' });
     for (const issue of issues.slice(0, ROOM_CHECKS)) {
@@ -916,6 +936,12 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       if (issue.entity && room.entities.some(entity => entity.id === issue.entity)) {
         const go = el('button', { type: 'button', className: 'link-button', title: 'Choisir l’objet concerné' }, 'Choisir');
         go.onclick = () => editor.select(issue.entity);
+        item.append(' ', go);
+      } else if (issue.open && actions.openLogic) {
+        const target = issue.open;
+        const go = el('button', { type: 'button', className: 'link-button', title: 'Ouvrir la ligne concernée, dans l’onglet qui la règle' }, 'Ouvrir');
+        go.dataset.reviewOpen = target.at;
+        go.onclick = () => actions.openLogic!(target);
         item.append(' ', go);
       } else if (issue.tab === 'robot') {
         // R-01's settings are in this inspector (greg 2026-12-11).
@@ -936,6 +962,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       all.onclick = () => actions.openLevel!('checks');
       part.append(all);
     }
+    part.append(...todo);
     return part;
   }
 
