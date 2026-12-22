@@ -13,8 +13,8 @@ test('jeu : trois modes en haut à gauche, M et clic, poutre basse, vue robot br
   await expect(modes).toHaveAttribute('role', 'radiogroup');
   await expect(canvas).toHaveAttribute('data-robot-modes', 'compact tall:active humanoid');
   await expect(modes.locator('[data-robot-mode="tall"]')).toHaveAttribute('aria-checked', 'true');
-  // The same sprite as the capabilities: three more glyphs, and the arms (RIG-12).
-  await expect(page.locator('#agir-capability-sprite symbol')).toHaveCount(15);
+  // The same sprite as the capabilities: three more glyphs, and the arms (RIG-12); no notebook (CARNET-1).
+  await expect(page.locator('#agir-capability-sprite symbol')).toHaveCount(14);
   const stage = (await page.locator('.stage').boundingBox())!;
   const area = (await modes.boundingBox())!;
   expect(area.x - stage.x).toBeLessThan(40);
@@ -31,6 +31,11 @@ test('jeu : trois modes en haut à gauche, M et clic, poutre basse, vue robot br
   await canvas.focus();
   await page.keyboard.press('Digit3');
   await expect(canvas).toHaveAttribute('data-robot-modes', 'compact tall humanoid:active');
+  await expect(canvas).toHaveAttribute('data-head-height', '0.52');
+  // RIG-15 (greg 2026-12-22): H and B move the humanoid's head again.
+  await page.keyboard.press('h');
+  await expect(canvas).toHaveAttribute('data-head-height', '0.54');
+  await page.keyboard.press('b');
   await expect(canvas).toHaveAttribute('data-head-height', '0.52');
   // greg (2026-12-15): in humanoid the camera turns all the way round the robot (beyond ±90°).
   const middle = (await canvas.boundingBox())!;

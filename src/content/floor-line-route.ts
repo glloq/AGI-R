@@ -162,12 +162,12 @@ export function moveAnchor(legs: Legs, index: number, point: P2): Legs {
   return { anchors: legs.anchors.map((anchor, i) => (i === index ? point : anchor)), straight: legs.straight };
 }
 
-/** A free id for a new line: `ligne-1`, `ligne-2`… */
-export function newRouteId(routes: readonly Pick<FloorLine, 'id'>[]) {
+/** A free id for a new line: `ligne-1`, `ligne-2`… (or `usure-1`, with that name). */
+export function newRouteId(routes: readonly Pick<FloorLine, 'id'>[], name = 'ligne') {
   const taken = new Set(routes.map(route => route.id));
   let n = 1;
-  while (taken.has(`ligne-${n}`)) n++;
-  return `ligne-${n}`;
+  while (taken.has(`${name}-${n}`)) n++;
+  return `${name}-${n}`;
 }
 
 /** Whether two consecutive points of a path are too close (an anchor dropped on its neighbour). */

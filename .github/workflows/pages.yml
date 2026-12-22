@@ -9,10 +9,13 @@ permissions:
   contents: read
   actions: read
   pull-requests: read
-# One deployment at a time; a newer request replaces the waiting one (it assembles everything again).
+# One deployment at a time, in order (docs/159). A newer request used to replace the waiting one and
+# start again at the back of the queue: with a push every few minutes, main waited behind them all.
+# Every request now keeps its place; the first one publishes the newest builds, and the next ones stop
+# at once when a publication started after they were asked.
 concurrency:
   group: pages
-  cancel-in-progress: false
+  queue: max
 jobs:
   # One job (assemble, upload, deploy): every job waits for a free runner behind the browser tests of
   # the CI (20 at a time on the account), so one wait instead of two (docs/90 CF-2d).
@@ -26,19 +29,42 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.retry.outputs.page_url || steps.last.outputs.page_url }}
     steps:
       # The CI dispatches this workflow on main: the script of main assembles the site.
+      # (The build of a request is uploaded before the request: a later assembly has it.)
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
+      - name: Already published?
+        id: covered
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "yes=$(node tools/apercus.mjs covered "$GITHUB_RUN_ID")" >> "$GITHUB_OUTPUT"
       - name: Assemble main and the branch previews
+        if: steps.covered.outputs.yes != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: node tools/apercus.mjs site _site
       - uses: actions/upload-pages-artifact@v3
+        if: steps.covered.outputs.yes != 'true'
         with:
           path: _site
+      # GitHub sometimes does not see yet the artifact uploaded a few seconds before (« Fetching artifact
+      # metadata failed », 3 of 6 publications on 2026-12-22): two more tries, a little later.
       - uses: actions/deploy-pages@v4
         id: deployment
+        if: steps.covered.outputs.yes != 'true'
+        continue-on-error: true
+      - run: sleep 20
+        if: steps.deployment.outcome == 'failure'
+      - uses: actions/deploy-pages@v4
+        id: retry
+        if: steps.deployment.outcome == 'failure'
+        continue-on-error: true
+      - run: sleep 60
+        if: steps.retry.outcome == 'failure'
+      - uses: actions/deploy-pages@v4
+        id: last
+        if: steps.retry.outcome == 'failure'

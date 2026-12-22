@@ -1,4 +1,5 @@
 import { legBlock, type SolidLike } from '../../content/animation/robot-route-check';
+import type { CameraPose } from '../../runtime/animation/engine';
 import type { AnimationClip, AnimationCamera, AnimationTrack } from '../../content/animation/schema';
 import type { Entity } from '../../content/room';
 import { trackValueAt } from '../../runtime/animation/compile';
@@ -17,7 +18,7 @@ export interface Guide { readonly points: number[]; readonly color: readonly [nu
 
 const COLOURS = {
   path: [1, 0.72, 0.3], key: [1, 0.92, 0.6], ghost: [0.55, 0.8, 1], x: [1, 0.35, 0.3], y: [0.45, 0.9, 0.4], z: [0.35, 0.6, 1],
-  camera: [0.4, 0.75, 0.9], looking: [1, 0.85, 0.3], robot: [0.9, 0.5, 0.6], route: [0.95, 0.45, 0.85], sight: [0.55, 0.95, 0.85], reach: [0.45, 0.9, 0.45], far: [1, 0.3, 0.25],
+  camera: [0.4, 0.75, 0.9], film: [0.75, 0.93, 1], held: [1, 0.62, 0.15], looking: [1, 0.85, 0.3], robot: [0.9, 0.5, 0.6], route: [0.95, 0.45, 0.85], sight: [0.55, 0.95, 0.85], reach: [0.45, 0.9, 0.45], far: [1, 0.3, 0.25],
 } as const satisfies Record<string, readonly [number, number, number]>;
 
 const segment = (points: number[], a: readonly number[], b: readonly number[]) => { points.push(a[0]!, a[1]!, a[2]!, b[0]!, b[1]!, b[2]!); };
@@ -55,27 +56,38 @@ function path(track: Extract<AnimationTrack, { type: 'keys' }>, entity: Entity, 
   for (const key of track.keys) cross(marks, add(entity.position, key.v as readonly number[]), 0.05);
 }
 
-/** A camera as a small pyramid opening towards what it looks at, and a line to its target. */
-function camera(points: number[], view: AnimationCamera, target: readonly number[]) {
+/** The moving camera of the open animation (docs/144): its picture now, its path and its keys. */
+export interface Film { readonly now: CameraPose; readonly path: readonly (readonly number[])[]; readonly keys: readonly (CameraPose & { readonly t: number })[]; readonly held: boolean }
+
+/** A camera as a small pyramid opening towards what it looks at (its top marked), and a line to its target. */
+function camera(points: number[], view: Pick<AnimationCamera, 'position' | 'fov' | 'roll'>, target: readonly number[], depth = 0.35, line = true) {
   const from = view.position;
   const forward = [target[0]! - from[0], target[1]! - from[1], target[2]! - from[2]];
   const length = Math.hypot(forward[0]!, forward[1]!, forward[2]!) || 1;
   const f = forward.map(value => value / length);
-  // A right and an up vector for the pyramid base (the roll is not drawn).
+  // A right and an up vector for the pyramid base (the roll leans both).
   const flat = Math.hypot(f[0]!, f[2]!);
-  const right = flat > 1e-4 ? [-f[2]! / flat, 0, f[0]! / flat] : [1, 0, 0];
-  const up = [right[1]! * f[2]! - right[2]! * f[1]!, right[2]! * f[0]! - right[0]! * f[2]!, right[0]! * f[1]! - right[1]! * f[0]!];
-  const depth = 0.35;
+  const side = flat > 1e-4 ? [-f[2]! / flat, 0, f[0]! / flat] : [1, 0, 0];
+  const top = [side[1]! * f[2]! - side[2]! * f[1]!, side[2]! * f[0]! - side[0]! * f[2]!, side[0]! * f[1]! - side[1]! * f[0]!];
+  const [cos, sin] = [Math.cos(view.roll * Math.PI / 180), Math.sin(view.roll * Math.PI / 180)];
+  const right = side.map((value, axis) => value * cos + top[axis]! * sin);
+  const up = top.map((value, axis) => value * cos - side[axis]! * sin);
   const half = Math.tan(view.fov * Math.PI / 360) * depth;
   const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => [0, 1, 2].map(axis => from[axis]! + f[axis]! * depth + right[axis]! * half * 1.6 * sx! + up[axis]! * half * sy!));
   corners.forEach((corner, index) => {
     segment(points, from, corner);
     segment(points, corner, corners[(index + 1) % 4]!);
   });
-  segment(points, from, target);
+  // The top of the picture, as a roof over the pyramid.
+  const roof = [0, 1, 2].map(axis => (corners[2]![axis]! + corners[3]![axis]!) / 2 + up[axis]! * half * 0.6);
+  segment(points, corners[2]!, roof);
+  segment(points, corners[3]!, roof);
+  if (line) segment(points, from, target);
 }
 
 export interface GuideInput {
+  /** The open animation's own camera, when it is not the one looked through. */
+  readonly film?: Film | undefined;
   readonly clip: AnimationClip | undefined;
   readonly activeTrack: string | undefined;
   readonly cameras: readonly AnimationCamera[];
@@ -91,6 +103,8 @@ export interface GuideInput {
   readonly robotStart?: readonly number[];
   /** Its heading there (degrees, as « Se tourner »). */
   readonly robotHeading?: number;
+  /** Its size in the level (`robotScale`). */
+  readonly robotScale?: number;
   /** A destination or a heading being dragged in the view: drawn so, not yet written. */
   readonly routeDraft?: RouteDraft | undefined;
   /** The fixed solids a route may cross (`roomObstacles`): a leg through one is drawn red from where R-01 meets it. */
@@ -136,7 +150,7 @@ export type RouteMark =
  * The heading follows the game: 0° faces −Z, 90° faces −X; the robot starts facing `startHeading`
  * (the clip's supposed start, 0° by default), as the preview's stand-in, and faces its way along each leg. A draft replaces the value of its action.
  */
-export function routeMarks(start: readonly number[], track: Extract<AnimationTrack, { type: 'robot' }>, draft?: RouteDraft, startHeading = 0): RouteMark[] {
+export function routeMarks(start: readonly number[], track: Extract<AnimationTrack, { type: 'robot' }>, draft?: RouteDraft, startHeading = 0, scale = 1): RouteMark[] {
   const marks: RouteMark[] = [];
   let here: readonly [number, number] = [start[0]!, start[2]!];
   let facing = startHeading;
@@ -145,7 +159,7 @@ export function routeMarks(start: readonly number[], track: Extract<AnimationTra
   for (const [index, action] of track.actions.entries()) {
     const drafted = draft?.index === index ? draft : undefined;
     if (action.do === 'interact') {
-      marks.push({ kind: 'interact', index, at: here, entity: action.entity, eye: [here[0], start[1]! + robotDimensions.eyeHeight + head, here[1]], on: destination !== undefined && destination === here });
+      marks.push({ kind: 'interact', index, at: here, entity: action.entity, eye: [here[0], start[1]! + (robotDimensions.eyeHeight + head) * scale, here[1]], on: destination !== undefined && destination === here });
     } else if (action.do === 'goto') {
       const to = drafted?.to ?? action.to;
       destination = to;
@@ -164,7 +178,7 @@ export function routeMarks(start: readonly number[], track: Extract<AnimationTra
       const [yaw, pitch] = drafted?.aim ?? [action.yaw, action.pitch];
       // As the world takes it: within the neck's travel.
       const aim = clampAim([yaw * Math.PI / 180, pitch * Math.PI / 180, 0]);
-      const { eye, direction } = headSight([here[0], start[1]!, here[1]], facing * Math.PI / 180, head, aim);
+      const { eye, direction } = headSight([here[0], start[1]!, here[1]], facing * Math.PI / 180, head, aim, 0, scale);
       marks.push({
         kind: 'look', index, at: here, heading: facing, head,
         aim: [Math.round(aim[0] * 180 / Math.PI * 10) / 10, Math.round(aim[1] * 180 / Math.PI * 10) / 10],
@@ -181,7 +195,7 @@ export function routeMarks(start: readonly number[], track: Extract<AnimationTra
  * « Tester » shows — a post at each destination, an arrow for each « Se tourner », and a line of
  * sight for each « Regarder ».
  */
-function route(lines: { route: number[]; sight: number[]; reach: number[]; far: number[] }, marks: readonly RouteMark[], start: readonly number[], entity: (id: string) => Entity | undefined, obstacles: readonly SolidLike[] = []) {
+function route(lines: { route: number[]; sight: number[]; reach: number[]; far: number[] }, marks: readonly RouteMark[], start: readonly number[], entity: (id: string) => Entity | undefined, obstacles: readonly SolidLike[] = [], scale = 1) {
   const points = lines.route;
   const sight = lines.sight;
   let from: readonly number[] = [start[0]!, FLOOR, start[2]!];
@@ -192,7 +206,7 @@ function route(lines: { route: number[]; sight: number[]; reach: number[]; far: 
       const target = entity(mark.entity);
       if (!target) continue;
       const near = (Math.abs(target.position[0] - x) <= 0.006 && Math.abs(target.position[2] - z) <= 0.006 && mark.on)
-        || Math.hypot(target.position[0] - mark.eye[0], target.position[1] - mark.eye[1], target.position[2] - mark.eye[2]) <= robotDimensions.reach + 1e-6;
+        || Math.hypot(target.position[0] - mark.eye[0], target.position[1] - mark.eye[1], target.position[2] - mark.eye[2]) <= robotDimensions.reach * scale + 1e-6;
       segment(near ? lines.reach : lines.far, mark.eye, target.position);
       continue;
     }
@@ -205,7 +219,7 @@ function route(lines: { route: number[]; sight: number[]; reach: number[]; far: 
     if (mark.kind === 'goto') {
       const to = [x, FLOOR, z];
       // Straight through a fixed solid (the game drives straight): red from where R-01 meets it, and a cross there.
-      const block = obstacles.length ? legBlock([from[0]!, from[2]!], [x, z], obstacles, robotDimensions.radius) : undefined;
+      const block = obstacles.length ? legBlock([from[0]!, from[2]!], [x, z], obstacles, robotDimensions.radius * scale) : undefined;
       if (block) {
         const at = [block.at[0], FLOOR, block.at[1]];
         segment(points, from, at);
@@ -230,7 +244,7 @@ function route(lines: { route: number[]; sight: number[]; reach: number[]; far: 
 }
 
 export function buildGuides(input: GuideInput): Guide[] {
-  const lines = { path: [] as number[], key: [] as number[], ghost: [] as number[], x: [] as number[], y: [] as number[], z: [] as number[], camera: [] as number[], looking: [] as number[], robot: [] as number[], route: [] as number[], sight: [] as number[], reach: [] as number[], far: [] as number[] };
+  const lines = { path: [] as number[], key: [] as number[], ghost: [] as number[], x: [] as number[], y: [] as number[], z: [] as number[], camera: [] as number[], film: [] as number[], held: [] as number[], looking: [] as number[], robot: [] as number[], route: [] as number[], sight: [] as number[], reach: [] as number[], far: [] as number[] };
   for (const track of input.clip?.tracks ?? []) {
     if ((track.type !== 'keys' && track.type !== 'behaviour') || !track.enabled) continue;
     for (const id of track.targets) {
@@ -253,18 +267,27 @@ export function buildGuides(input: GuideInput): Guide[] {
     }
   }
   if (input.aid('cameras')) {
+    // The cameras of the open animation are drawn where it takes them, not where they rest.
+    const filming = new Set(input.film ? input.clip?.tracks.flatMap(track => (track.type === 'camera' ? track.shots.map(shot => shot.camera) : [])) : []);
     for (const view of input.cameras) {
+      if (filming.has(view.id)) continue;
       if (view.id === input.looking || (input.eye && Math.hypot(view.position[0] - input.eye[0]!, view.position[1] - input.eye[1]!, view.position[2] - input.eye[2]!) < 0.6)) continue;
       const target = (view.follow !== undefined ? input.locate(view.follow) : undefined) ?? view.target;
       camera(lines.camera, view, target);
     }
   }
+  if (input.film) {
+    const { now, path: way, keys, held } = input.film;
+    for (let index = 1; index < way.length; index++) segment(lines.looking, way[index - 1]!, way[index]!);
+    for (const key of keys) camera(lines.camera, key, key.target, 0.16, false);
+    camera(held ? lines.held : lines.film, now, now.target, 0.4);
+  }
   const robotTrack = input.clip?.tracks.find((track): track is Extract<AnimationTrack, { type: 'robot' }> => track.type === 'robot');
-  if (input.aid('paths') && input.robotStart && robotTrack?.enabled) route(lines, routeMarks(input.robotStart, robotTrack, input.routeDraft, input.robotHeading), input.robotStart, input.entity, input.routeObstacles);
+  if (input.aid('paths') && input.robotStart && robotTrack?.enabled) route(lines, routeMarks(input.robotStart, robotTrack, input.routeDraft, input.robotHeading, input.robotScale), input.robotStart, input.entity, input.routeObstacles, input.robotScale);
   if (input.robot && robotTrack) {
     // Stand-in robot of the preview: a ring on the floor and where it heads.
     const { position, heading } = input.robot;
-    const radius = 0.22;
+    const radius = 0.22 * (input.robotScale ?? 1);
     for (let index = 0; index < 12; index++) {
       const a = index / 12 * Math.PI * 2;
       const b = (index + 1) / 12 * Math.PI * 2;

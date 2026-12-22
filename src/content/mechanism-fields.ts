@@ -122,7 +122,7 @@ export const mechanismFields: MechanismFields = {
     seconds: seconds('Durée de l’impression', 0.5, 30),
   },
   speaker: {
-    message: { kind: 'text', label: 'Message (sous-titre)', maxLength: 240, help: 'Affiché pendant l’annonce et noté dans le carnet.' },
+    message: { kind: 'text', label: 'Message (sous-titre)', maxLength: 240, help: 'Affiché pendant l’annonce.' },
     tones: { kind: 'text', label: 'Notes (chiffres 0 à 9)', maxLength: 32, help: 'Une note par chiffre, du plus grave (0) au plus aigu (9), écrites aussi dans le sous-titre. Vide : aucune note.' },
     seconds: seconds('Durée minimale de l’annonce', 1, 30),
     tune: elsewhere('Sons › Mélodie'),
@@ -210,6 +210,8 @@ export const mechanismFields: MechanismFields = {
     dwell: seconds('Pause en haut et en bas', 0, 30),
     // ESC-3: set from the floor plan's lift (its storeys and panel), in « Escaliers et ascenseurs ».
     stops: custom('Arrêts'), fake: custom('Arrêts'), labels: custom('Arrêts'), calls: custom('Arrêts'), landings: custom('Arrêts'),
+    // ASC-3: its landing doors close by themselves after this time (absent: open while it waits).
+    doorTime: { kind: 'number', label: 'Portes ouvertes pendant', unit: 's', min: 1, max: 60, step: 0.5, optional: true, help: 'Les portes se referment seules après ce temps ; un appel à l’étage les rouvre. Vide : ouvertes tant que la cabine attend.' },
   },
   light: {
     kind: custom('Éclairage'), style: custom('Éclairage'), intensity: custom('Éclairage'), range: custom('Éclairage'), angle: custom('Éclairage'),
@@ -327,7 +329,7 @@ export const mechanismHints: Partial<Record<Mechanism['type'], string>> = {
   'animation-value': 'Donne au graphe de signaux un nombre de l’animation : avancement, temps, repères, boucles ou piste de signal.',
   'security-camera': 'Voit le robot dans son cône quand rien de solide ne les sépare. Entrée : in (alimentée). Sortie : le robot est vu.',
   printer: 'Imprime sa feuille quand son entrée s’allume, une seule fois. Sortie : la feuille est sortie.',
-  speaker: 'Annonce son message (sous-titre, carnet) et joue ses notes quand son entrée s’allume ou que le robot appuie sur E. Sortie : l’annonce est en cours.',
+  speaker: 'Annonce son message (sous-titre) et joue ses notes quand son entrée s’allume ou que le robot appuie sur E. Sortie : l’annonce est en cours.',
   conveyor: 'Transporte ce qui est posé sur sa bande. Entrées : marche, sens inverse, vitesse (m/s). Sortie : quelque chose est sur la bande.',
   plate: 'Active tant que le robot ou un bloc est posé dessus.',
   zone: 'Volume invisible en jeu : actif tant que le robot est dedans.',

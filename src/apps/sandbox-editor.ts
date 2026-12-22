@@ -1,3 +1,5 @@
+import { resizeRobot, robotFactor } from '../content/robot-scale';
+import { ROBOT_OBJECT, robotObject, robotObjectId, withRobotObject } from './robot-object';
 import { stuckPosition } from '../content/stick-to-surface';
 import { inputName } from '../content/wiring-graph';
 import { describeTransform, parseTransform, type TransformCommand } from '../content/transform-command';
@@ -11,6 +13,7 @@ import { pictureKey } from './picture-key';
 import { releaseApproach, takenDoors } from '../content/approach-door';
 import { lockCommandedExits, lockedExitsText } from '../content/exit-lock';
 import { withFreshLabels } from '../content/fresh-label';
+import { copiedLogic, copiedLogicText, withCopiedLogic, type LogicSource } from '../content/logic-copy';
 import { entityUses, planRemoval, withoutEntities } from '../content/entity-uses';
 import type { LogicOpen } from '../content/level-logic';
 import { askRemoval } from './removal-dialog';
@@ -60,6 +63,8 @@ const SNAPS = [0, 0.01, 0.05, 0.1, 0.25, 0.5, 1] as const;
 const TURNS = [1, 5, 10, 15, 30, 45, 90] as const;
 const DEFAULT_SNAP = 0.05;
 const DEFAULT_TURN = 10;
+/** Where Ctrl+Z belongs to the text being typed. */
+const TYPED_IN = 'textarea, [contenteditable=""], [contenteditable="true"], input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"])';
 const stepName = (metres: number) => metres === 0 ? 'Libre' : metres >= 1 ? `${metres} m` : `${Math.round(metres * 100)} cm`;
 
 /**
@@ -140,6 +145,8 @@ export interface PoseHooks {
    * keyed and nothing is to be committed.
    */
   record(candidate: Room, current: Room): Room | 'held';
+  /** The mode shows the gizmo on something of its own (the cinematic camera, docs/144): the selection's stays away. */
+  ownsGizmo?(): boolean;
   /** A key pressed in the view or in the animation panel: true when the animation mode used it. */
   key(event: KeyboardEvent): boolean;
   /**
@@ -154,6 +161,8 @@ export interface EditorHost {
   session(): Session;
   /** Replaces the session with this room; `editable` builds the edit view, paused. */
   rebuild(room: Room, editable: boolean): void;
+  /** Before « Tester » or « Éditer »: resolves once the loading window is painted, if that load is a long one. */
+  beforeSwitch?(room: Room, editable: boolean): Promise<void>;
   /** Opens « Orchestrer » on a reaction, or starts one from the selection (docs/45). */
   reactions?(request: { readonly open: string } | { readonly create: 'when' | 'do' }): void;
   /** Opens a line of the level's logic in the atelier that edits it (docs/140). */
@@ -207,7 +216,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   // « Ouvrir dans Meshs » (lot C1): an object's look is its model, edited in the atelier Meshs.
   const openMeshes = q<HTMLButtonElement>('[data-open-meshes]');
   openMeshes.onclick = () => {
-    const current = entity();
+    const current = prop();
     if (current) host.openMeshes?.(current);
   };
   // « Assemblage » (lot OU-3): the whole catalogue assembly chosen by a click in the view.
@@ -223,7 +232,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   garnishPanel.hidden = true;
   assemblyPanel.before(garnishPanel);
   const transformSummary = q<HTMLElement>('[data-transform-summary]');
-  rememberFolds(panel, () => foldKind(entity()));
+  rememberFolds(panel, () => foldKind(prop()));
   let textures: Choice[] = [];
   const fields = mountEntityFields(form, () => textures, () => (draft?.entities ?? [])
     .filter(entity => entity.mechanism?.type === 'light').map(entity => ({ id: entity.id, label: entity.label })));
@@ -237,13 +246,13 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       aimed = next;
       for (const listener of aimedListeners) listener();
     }
-    const current = entity();
+    const current = prop();
     const shown = current && face && inspectorProfile(current).material ? face : '';
     fields.selectFace(shown);
     highlightFace();
   }
   function highlightFace() {
-    const current = entity();
+    const current = prop();
     const face = fields.face;
     if (!current || !face) {
       host.session().edit.ghost();
@@ -259,7 +268,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }
   fields.onFaceChange(() => highlightFace());
   // The body colour, like the other appearance settings, applies at once.
-  color.addEventListener('change', () => { if (entity()) form.requestSubmit(); });
+  color.addEventListener('change', () => { if (prop()) form.requestSubmit(); });
   // The level's palette under the body colour and the material's tint (docs/53 § 7.5 ter).
   const colorSwatches = paletteSwatches(color, 'Palette du niveau');
   color.after(colorSwatches.element);
@@ -449,7 +458,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   /** Walls, floors, ceilings and lintels of a floor plan: set in the plan, never moved here. */
   const structural = () => group().some(immovable);
   function updateGizmo(hot?: Axis) {
-    if (!editing()) return;
+    if (!editing() || pose?.ownsGizmo?.()) return;
     const box = groupBox(group());
     host.session().edit.gizmo(structural() ? undefined : gizmoTool(), box?.position, hot);
   }
@@ -479,9 +488,9 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     }
     try {
       const quarter = group().filter(item => axis === 'y' && turnStep() % 90 !== 0 && !freelyTurnable(item));
-      const turned = new Map(group().map(item => [item.id, axis !== 'y' ? tiltEntity(item, axis, steps)
+      const turned = new Map(group().map(item => [item.id, axis !== 'y' ? laid(item, axis, steps)
         : quarter.includes(item) ? turnEntity(item, Math.sign(steps) * 90) : turnEntity(item, steps * turnStep())]));
-      if (draft && commitGroup({ ...draft, entities: draft.entities.map(item => turned.get(item.id) ?? item) }) && quarter.length) {
+      if (draft && commitGroup({ ...draft, entities: objects(draft).map(item => turned.get(item.id) ?? item) }) && quarter.length) {
         message.textContent = `« ${quarter[0]!.label} » tourne par quarts de tour (ses directions suivent les axes) : quart de tour appliqué.`;
       }
     } catch (error) {
@@ -504,12 +513,17 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // +90° sends +X to −Z about Y, +Y to +Z about X, +X to +Y about Z.
     return axis === 'y' ? Math.atan2(-v[2], v[0]) : axis === 'x' ? Math.atan2(v[2], v[1]) : Math.atan2(v[1], v[0]);
   }
+  /** An object laid on its side by quarter turns; R-01 only turns about the vertical. */
+  function laid(item: Entity, axis: 'x' | 'z', quarters: number) {
+    if (item.id === ROBOT_OBJECT) throw new Error('R‑01 reste debout : tournez-le avec l’anneau vertical (vert).');
+    return tiltEntity(item, axis, quarters);
+  }
   /** The selection of a ring drag turned by `steps` (undefined when it cannot turn so). */
   function turnedBy(state: NonNullable<typeof turnDrag>, degrees: number): Entity[] | undefined {
     try {
       return state.originals.map(item => {
         // Lying on a side goes by quarter turns only.
-        if (state.axis !== 'y') return tiltEntity(item, state.axis, Math.round(degrees / 90));
+        if (state.axis !== 'y') return laid(item, state.axis, Math.round(degrees / 90));
         // What turns by quarter turns only (mechanisms…) takes the nearest one.
         return freelyTurnable(item) || degrees % 90 === 0 ? turnEntity(item, degrees) : turnEntity(item, Math.round(degrees / 90) * 90);
       });
@@ -523,7 +537,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const turned = turnedBy(state, degrees);
     if (!turned) return;
     state.degrees = degrees;
-    for (const item of turned) host.session().edit.upsert(item);
+    for (const item of turned) previewItem(item);
     const box = groupBox(turned);
     host.session().edit.select(box);
     host.session().edit.gizmo('rotate', box?.position, state.axis);
@@ -558,11 +572,37 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   };
   const locked = new Set<string>();
   /** « Copier » : the copied entities (as they were), the main ones first, and how many pastes since. */
-  let clipboard: { entities: Entity[]; heads: string[]; pastes: number } | undefined;
+  let clipboard: { entities: Entity[]; heads: string[]; pastes: number; logic: LogicSource } | undefined;
   const controller = new AbortController();
   const { signal } = controller;
 
-  const entity = (id = selected) => draft?.entities.find(item => item.id === id);
+  const entity = (id = selected) => (id === ROBOT_OBJECT ? draft && robotObject(draft) : draft?.entities.find(item => item.id === id));
+  /** The active object of the room: not R-01, whose settings the inspector shows (robot-object.ts). */
+  const prop = () => (selected === ROBOT_OBJECT ? undefined : entity());
+  /** The room's objects, R-01's stand-in with them while it is chosen: `commit` writes it back as the start. */
+  const objects = (room: Room) => {
+    const robot = selected === ROBOT_OBJECT || extra.has(ROBOT_OBJECT) ? robotObject(room) : undefined;
+    return robot ? [...room.entities, robot] : room.entities;
+  };
+  /** Refuses what only an object of the room can do (copied, hidden, deleted…) when R-01 is chosen. */
+  const robotRefuses = () => {
+    const robot = group().some(item => item.id === ROBOT_OBJECT);
+    if (robot) message.textContent = 'R‑01 se déplace et se tourne ; il ne se copie pas, ne se cache pas et ne se supprime pas.';
+    return robot;
+  };
+  /** R-01 (or its start capsule) chosen alone: resized as one, its proportions always kept. */
+  const robotAlone = () => Boolean(draft) && selected === robotObjectId(draft!) && !extra.size;
+  /** Resizes R-01 chosen alone, or refuses to resize it among other objects; false: nothing of R-01 here. */
+  const resizesRobot = (factor?: number) => {
+    if (!draft || !group().some(item => item.id === robotObjectId(draft!))) return false;
+    if (!robotAlone()) message.textContent = 'R‑01 se redimensionne seul : choisissez-le sans les autres objets.';
+    else if (factor !== undefined) {
+      const next = resizeRobot(draft, factor);
+      commitGroup(next);
+      message.textContent = `R‑01 à ${Math.round((next.robotScale ?? 1) * 100)} % de sa taille normale (de 50 à 200 %).`;
+    }
+    return true;
+  };
   /** The whole selection: the main entity first, then the others that still exist. */
   const group = () => [selected, ...extra].flatMap(id => {
     const item = id ? entity(id) : undefined;
@@ -591,6 +631,25 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const min = [0, 1, 2].map(axis => Math.min(...boxes.map(item => item.position[axis]! - item.size[axis]! / 2)));
     const max = [0, 1, 2].map(axis => Math.max(...boxes.map(item => item.position[axis]! + item.size[axis]! / 2)));
     return { position: min.map((value, axis) => (value + max[axis]!) / 2), size: min.map((value, axis) => max[axis]! - value) };
+  }
+  /** Shows an object at `position` during a drag (none: where the room puts it); R-01 follows its capsule. */
+  function previewAt(id: string, position?: Vec3) {
+    const item = entity(id);
+    if (!draft || !item) return;
+    if (id !== ROBOT_OBJECT) host.session().edit.preview(id, position);
+    if (id === robotObjectId(draft)) showStart(position ? { ...item, position } : item);
+  }
+  /** R-01 where this stand-in (or this start capsule) puts it, in the view only. */
+  function showStart(item: Entity) {
+    if (!draft) return;
+    if (item.id !== ROBOT_OBJECT) return void host.session().edit.start(draft.spawn, item);
+    const { spawn, spawnHeading } = withRobotObject({ ...draft, entities: [item] });
+    host.session().edit.start(spawn, undefined, spawnHeading);
+  }
+  /** Shows a turned object, in the view only. */
+  function previewItem(item: Entity) {
+    if (item.id !== ROBOT_OBJECT) host.session().edit.upsert(item);
+    if (draft && item.id === robotObjectId(draft)) showStart(item);
   }
   let previewMask: ReadonlySet<string> | undefined;
   /**
@@ -634,7 +693,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     showCameraAim(moved);
     const found = moved ? moved.find(item => item.id === selected) : entity();
     // A point being dragged (lot P-2b): its route is shown as it will be.
-    const main = found && routeDrag && routeDrag.id === found.id ? { ...found, route: routeDrag.route } : found;
+    const main = found && routeDrag && routeDrag.id === found.id ? withWay(found, routeDrag.route) : found;
+    const way = main && wayOf(main);
     const alone = moved ? moved.length === 1 : group().length === 1;
     const top = !savedTool && editing() && draft && main && alone ? mainTop(main) : undefined;
     if (!top) {
@@ -646,17 +706,17 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const canvas = stage.querySelector('canvas');
     const rect = canvas?.getBoundingClientRect();
     const camera = rect ? session.edit.ray(rect.left + rect.width / 2, rect.top + rect.height / 2).origin : undefined;
-    const links = jumpLinks(top, others, camera);
+    const links = main!.slime ? [] : jumpLinks(top, others, camera, draft!.robotScale);
     // A moving platform (lot P-2): its route in blue, from the top of its deck, each point named.
-    const stops = main!.route ? routeStops(main!.route) : [];
+    const stops = way ? routeStops(way) : [];
     const lift = (offset: readonly number[]) => [main!.position[0] + offset[0]!, top.y + offset[1]!, main!.position[2] + offset[2]!] as [number, number, number];
     const route = stops.slice(1).map((stop, index) => ({
       from: lift(stops[index]!), end: lift(stop), color: ROUTE_COLOUR,
-      label: index === stops.length - 2 && main!.route!.closed ? 'retour au départ' : `vers le point ${index + 1}`, to: `route-${index + 1}`,
+      label: index === stops.length - 2 && way!.closed ? 'retour au départ' : `vers le point ${index + 1}`, to: `route-${index + 1}`,
     }));
     session.edit.jumps([...links.map(link => ({ from: link.from, end: link.end, color: CLIMB_COLOURS[link.up], label: linkLabel(link), to: link.to })), ...route]);
     // Its points in 3D (greg answer 210): a dot on each, to drag on the ground, Shift to raise it.
-    const points = main!.route?.points ?? [];
+    const points = way?.points ?? [];
     session.edit.routeHandles(points.map(lift), (index, event) => grabRoutePoint(main!, top.y, index, event));
   }
 
@@ -669,9 +729,20 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }
 
   /** A point of a moving platform being dragged: the route shown meanwhile, committed on release. */
-  let routeDrag: { id: string; route: NonNullable<Entity['route']> } | undefined;
+  let routeDrag: { id: string; route: Way } | undefined;
+  /** The points an object travels through: a platform's route, or a slime's patrol (SLIME-2), flat on the floor. */
+  type Way = Pick<NonNullable<Entity['route']>, 'points' | 'closed'>;
+  function wayOf({ route, slime }: Entity): Way | undefined {
+    const patrol = slime?.patrol;
+    return route ?? (patrol && { points: patrol.points.map(([x, z]) => [x, 0, z] as [number, number, number]), ...(patrol.closed ? { closed: true as const } : {}) });
+  }
+  function withWay(item: Entity, { points }: Way): Entity {
+    if (item.route) return { ...item, route: { ...item.route, points } };
+    const { slime } = item;
+    return slime?.patrol ? { ...item, slime: { ...slime, patrol: { ...slime.patrol, points: points.map(([x, , z]) => [x, z] as [number, number]) } } } : item;
+  }
   function grabRoutePoint(platform: Entity, deck: number, index: number, event: PointerEvent) {
-    const start = platform.route;
+    const start = wayOf(platform);
     if (!start) return;
     const session = host.session();
     const step = Number(gridStep.value) || 0.05;
@@ -696,7 +767,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     };
     const clamp = (value: number, limit: number) => Math.max(-limit, Math.min(limit, Math.round(value / step) * step));
     const move = (moveEvent: PointerEvent) => {
-      const found = where(moveEvent.clientX, moveEvent.clientY, moveEvent.shiftKey);
+      const found = where(moveEvent.clientX, moveEvent.clientY, moveEvent.shiftKey && !platform.slime);
       if (!found) return;
       const next = [clamp(found[0], 20), clamp(found[1], 10), clamp(found[2], 20)].map(value => Math.round(value * 1000) / 1000) as [number, number, number];
       routeDrag = { id: platform.id, route: { ...start, points: start.points.map((item, at) => at === index ? next : item) } };
@@ -710,7 +781,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       const done = routeDrag;
       routeDrag = undefined;
       delete stage.dataset.routeDrag;
-      if (done && JSON.stringify(done.route.points) !== JSON.stringify(start.points)) replaceEntity(platform.id, item => item.route ? { ...item, route: done.route } : item);
+      if (done && JSON.stringify(done.route.points) !== JSON.stringify(start.points)) replaceEntity(platform.id, item => withWay(item, done.route));
       else showJumps();
     };
     window.addEventListener('pointermove', move);
@@ -730,16 +801,20 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     positions.forEach((field, i) => { field.value = current ? String(current.position[i]) : ''; });
     sizes.forEach((field, i) => { field.value = current ? String(current.size[i]) : ''; });
     color.value = current?.color ?? '#000000';
-    fields.load(current);
+    const chosen = prop();
+    fields.load(chosen);
     showPalette();
     if (editing()) highlightFace();
     for (const control of form.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input')) {
       // The sheets of a platform, a belt or a path refuse some directions by themselves (LIENS-11).
       if (!control.closest('[data-object-settings], [data-reading-slot], [data-room-wiring], [data-connections], .platform-group, [data-platform-path]')) control.disabled = !current;
     }
-    showSections(current);
-    showAssembly(current);
-    showGarnish(current);
+    showSections(chosen);
+    if (current && !chosen) showRobotPlace(current);
+    // R-01 and its start capsule always keep their proportions.
+    if (robotAlone()) for (const axis of panel.querySelectorAll<HTMLButtonElement>('[data-keep-axis]')) axis.disabled = true;
+    showAssembly(chosen);
+    showGarnish(chosen);
     drawHistory();
     showLinks();
     showJumps();
@@ -752,6 +827,13 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
    * floors, ceilings and blocks, a colour for kit models and mechanisms, the marking of a decal,
    * the wiring of what has signals. Nothing selected: the room panel and the room's wiring.
    */
+  /** « Place et taille » of R-01 chosen: its place can be typed, like any object's. */
+  function showRobotPlace(current: Entity) {
+    const transform = q<HTMLElement>('[data-transform]');
+    transform.hidden = false;
+    for (const control of transform.querySelectorAll<HTMLInputElement | HTMLButtonElement>('input, button')) control.disabled = control.matches('[data-keep-axis]');
+    transformSummary.textContent = `· ${current.size.map(metres).join(' × ')} m`;
+  }
   function showSections(current: Entity | undefined) {
     const profile = current ? inspectorProfile(current) : undefined;
     const kindOfFolds = foldKind(current);
@@ -851,10 +933,10 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const used = !q<HTMLElement>('[data-decal-behaviour]').hidden;
     // A first title that only repeats the kind written under the name (« Interrupteur ») is left out.
     const title = settings.querySelector<HTMLElement>('h3');
-    if (title) title.hidden = entity() !== undefined && !title.title && title.textContent === kind.textContent;
-    q<HTMLElement>('[data-interactions]').hidden = !entity() || (!used && !settings.childElementCount);
+    if (title) title.hidden = prop() !== undefined && !title.title && title.textContent === kind.textContent;
+    q<HTMLElement>('[data-interactions]').hidden = !prop() || (!used && !settings.childElementCount);
     // The reading view (object-panel.ts) fills its slot after the selection: shown once it is there.
-    const current = entity();
+    const current = prop();
     q<HTMLElement>('[data-reading-group]').hidden = !current || !inspectorProfile(current).reading || !q<HTMLElement>('[data-reading-slot]').childElementCount;
   }
   new MutationObserver(syncFunction).observe(q<HTMLElement>('[data-object-settings]'), { childList: true });
@@ -991,7 +1073,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }
   function showReactions(current: Entity | undefined) {
     const box = q<HTMLElement>('[data-object-reactions]');
-    const usable = draft && current?.mechanism && host.reactions && reactionObjects(draft).some(item => item.id === current.id);
+    const usable = draft && (current?.mechanism || current?.slime) && host.reactions && reactionObjects(draft).some(item => item.id === current.id);
     box.hidden = !usable;
     if (!usable || !draft || !current) { box.replaceChildren(); return; }
     const title = document.createElement('p');
@@ -1008,7 +1090,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     });
     const tools = document.createElement('div');
     tools.className = 'object-reactions-new';
-    const starts = isInteractive(current) || detects(current) ? objectTriggers(current)[0] : undefined;
+    const starts = current.slime || isInteractive(current) || detects(current) ? objectTriggers(current)[0] : undefined;
     if (starts) tools.append(button(`+ Quand il ${starts.label}…`, `Nouvelle réaction déclenchée quand « ${current.label} » ${starts.label}`, () => host.reactions?.({ create: 'when' })));
     if (objectActions(draft, current).length) tools.append(button('+ Le commander…', `Nouvelle réaction qui commande « ${current.label} »`, () => host.reactions?.({ create: 'do' })));
     for (const item of tools.children) (item as HTMLElement).dataset.newReaction = '';
@@ -1061,7 +1143,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   const spareInputs: ReadonlySet<string> = new Set(['reverse', 'speed', 'pause', 'enable', 'progress']);
   let spareOpen = false;
   function showLinks() {
-    const current = entity();
+    const current = prop();
     const wiring = draft && current ? entityConnections(draft, current.id) : undefined;
     // The plan wires a door to its second leaf, and rewrites it: not a link of the author's.
     const targets = (wiring?.output?.targets ?? []).filter(target => !current!.id.startsWith('plan-door-') || target.id !== current!.id.replace('plan-door-', 'plan-leaf-'));
@@ -1151,6 +1233,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       if (output.type === 'boolean' && host.addItem) rows.push(createTargets(current!));
     }
     connections.replaceChildren(...rows);
+    // A slime has reactions but nothing to wire.
+    q<HTMLElement>('[data-tool-link]').hidden = Boolean(current && !wiring?.inputs.length && !wiring?.output);
     showReactions(current);
     // How many links it has, readable while the fold is closed.
     const count = (wiring ? wiring.inputs.filter(input => input.source).length + targets.length : 0)
@@ -1200,19 +1284,32 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const capsule = room.entities.find(item => item.mechanism?.type === 'capsule' && item.mechanism.start);
     return capsule ? JSON.stringify([capsule.id, capsule.position, capsule.size, capsule.yaw ?? 0]) : '';
   };
+  /** What R-01 is drawn from in the edit view, besides its place. */
+  const robotKey = ({ battery, settings, robotScale }: Room) => JSON.stringify([robotScale, battery, settings?.robotModes, settings?.trainee, settings?.capabilities, settings?.capabilityStates]);
   /** Lamps and capsules with a light: the editor moves their lights in place (lot BUGS-1). */
   const lit = (item: Entity) => item.mechanism?.type === 'light' || (item.mechanism?.type === 'capsule' && Boolean(item.mechanism.light));
   /** Those lights as the view builds them, their place and size apart: a moved lamp keeps its look. */
   const lightLooks = (room: Room) => room.entities.filter(lit).map(item => JSON.stringify({ ...item, position: undefined, size: undefined })).join();
   /**
-   * Battery and level settings are built once per view: those changes need a new edit view. A
+   * The level settings the edit view is built from. Left out: the engine's, applied live (shadow
+   * filter, lamp shadow), and those nothing shows while editing (docs/154): sounds, voices, loading
+   * messages, falls, waiting reactions, Ghost and Browser Protocol, resource budgets; and R-01's settings, applied
+   * live too (`edit.robot`). « Tester » builds the room from the
+   * document, with all of them.
+   */
+  const builtSettings = (room: Room) => JSON.stringify({
+    ...room.settings, engine: undefined, resources: undefined, loading: undefined, browserProtocol: undefined, ghostProtocol: undefined,
+    fall: undefined, fallHold: undefined, actionSounds: undefined, materialSounds: undefined, audio: undefined, soundLibrary: undefined,
+    soundFiles: undefined, voices: undefined, lexicon: undefined,
+    robotModes: undefined, trainee: undefined, capabilities: undefined, capabilityStates: undefined, idleReactions: undefined,
+  });
+  /**
+   * Level settings are built once per view: those changes need a new edit view. A
    * lamp or the start that moved does not (lot BUGS-1, greg 2026-12-16), nor a lamp added, removed
    * or set otherwise (lot LAMPES-1): the view changes them in place, the camera stays put.
    */
   function needsRebuild(before: Room, after: Room) {
-    return JSON.stringify(before.battery) !== JSON.stringify(after.battery) ||
-      // Engine settings are applied live (shadow filter, lamp shadow): no new view for them.
-      JSON.stringify({ ...before.settings, engine: undefined }) !== JSON.stringify({ ...after.settings, engine: undefined });
+    return builtSettings(before) !== builtSettings(after);
   }
 
   /** A new edit view for `next`, the camera kept where it looked. */
@@ -1228,10 +1325,13 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     if (needsRebuild(previous, next)) return rebuildView(next);
     const edit = host.session().edit;
     // R-01 moved (its start, or its start capsule moved, turned or resized): it goes there in this view.
-    if (JSON.stringify(previous.spawn) !== JSON.stringify(next.spawn) || startKey(previous) !== startKey(next)) {
+    if (JSON.stringify([previous.spawn, previous.spawnHeading]) !== JSON.stringify([next.spawn, next.spawnHeading]) || startKey(previous) !== startKey(next)) {
       const capsule = next.entities.find(item => item.mechanism?.type === 'capsule' && item.mechanism.start);
-      if (!edit.start(next.spawn, capsule)) return rebuildView(next);
+      if (!edit.start(next.spawn, capsule, next.spawnHeading)) return rebuildView(next);
     }
+    // Its battery, modes, capabilities or straitjacket set in the inspector (greg 2026-12-22): it takes
+    // its new pose at once, without a new view nor an animation; they are tried in play.
+    if (robotKey(previous) !== robotKey(next)) edit.robot(next);
     // Lamps added, removed or set otherwise (lot LAMPES-1, greg 2026-12-18): their lights change in
     // this view, the Lab is not held by a new one. Only moved (BUGS-1): they follow in place.
     if (lightLooks(previous) !== lightLooks(next)) {
@@ -1260,6 +1360,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
    */
   function commit(candidate: unknown, keepSelection = selected, plan = false) {
     if (!draft) return false;
+    if (candidate && typeof candidate === 'object' && Array.isArray((candidate as Room).entities)) candidate = withRobotObject(candidate as Room);
     // Lot AC-2 (docs/93): a door of the plan moved here slides along its wall; the plan rebuilds it.
     if (!plan && !pose && candidate && typeof candidate === 'object' && Array.isArray((candidate as Room).entities) && draft.floorPlan) {
       try {
@@ -1357,8 +1458,14 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     } else if (source && draft.entities.some(item => !previous.entities.some(other => other.id === item.id))) {
       message.textContent = 'Posé, mais pas relié : rien ne s’y commande. Une porte s’ouvre seulement s’il y a une pièce derrière elle.';
     }
-    select(draft.entities.some(item => item.id === keepSelection) ? keepSelection : undefined);
+    select(keptChoice(keepSelection));
     return true;
+  }
+
+  /** The choice still there after a change; R-01 stays chosen when it goes into a capsule or out of it. */
+  function keptChoice(id: string | undefined) {
+    if (id === undefined || entity(id)) return id === ROBOT_OBJECT && draft ? robotObjectId(draft) : id;
+    return id === ROBOT_OBJECT && draft ? robotObjectId(draft) : undefined;
   }
 
   function replaceEntity(id: string, change: (item: Entity) => Entity) {
@@ -1371,9 +1478,10 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     if (!target || !draft) return;
     next.push(draft);
     const before = draft;
+    const robot = selected !== undefined && selected === robotObjectId(before);
     draft = target;
     show(draft, before);
-    select(draft.entities.some(item => item.id === selected) ? selected : undefined);
+    select(robot ? robotObjectId(draft) : keptChoice(selected));
   }
 
   async function enter(start?: Room) {
@@ -1421,7 +1529,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     select(undefined);
     const { listPictures } = await import('../loading/author-pictures');
     textures = await listPictures();
-    if (editing()) fields.load(entity());
+    if (editing()) fields.load(prop());
   }
 
   function leave(play = true) {
@@ -1445,7 +1553,19 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }
 
   toggle.classList.add('has-icon');
-  toggle.onclick = () => { if (editing()) leave(); else void enter(); };
+  let switching = false;
+  /** « Tester » or « Éditer »: resolves once the other mode is there (« Essayer » then works on its world). */
+  async function switchMode() {
+    if (switching) return;
+    switching = true;
+    try {
+      await host.beforeSwitch?.(draft ?? host.session().world.room, !editing());
+    } finally {
+      switching = false;
+    }
+    if (editing()) leave(); else void enter();
+  }
+  toggle.onclick = () => void switchMode();
 
   // Pointer: capture phase on the stage, before the session's orbit handler on the canvas.
   stage.addEventListener('pointerdown', event => {
@@ -1477,6 +1597,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       const start = rayAxis(handle.origin, handle.direction, handle.center, handle.axis);
       if (!start) return;
       if (tool === 'scale') {
+        if (resizesRobot() && !robotAlone()) return;
         const members = group();
         const box = groupBox(members)!;
         scaleDrag = {
@@ -1499,7 +1620,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // Hidden and locked entities are not pickable: what is behind them can be reached.
     const cut = session.edit.cutaway;
     // Picked where the view shows it (an animated pose), dragged from where the room puts it.
-    const pickable = draft!.entities.filter(item => !off(item.id) && !previewMask?.has(item.id) && !locked.has(item.id) && !cut.has(item.id)).map(shown);
+    const robot = robotObject(draft!);
+    const pickable = [...draft!.entities, ...(robot ? [robot] : [])].filter(item => !off(item.id) && !previewMask?.has(item.id) && !locked.has(item.id) && !cut.has(item.id)).map(shown);
     const boxHit = pickHit({ entities: pickable }, origin as Vec3, direction as Vec3);
     // A shown halo (« Halos » of the view bar) chooses its lamp when it is nearer than the box behind it.
     const glow = session.edit.glowAt(origin, direction);
@@ -1568,6 +1690,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       if (!hit) return;
       const k = { x: 0, y: 1, z: 2 }[scaleDrag.axis];
       scaleDrag.factor = scaleFactor(scaleDrag.box.size[k]!, snap(hit.t - scaleDrag.t0, Number(gridStep.value) || 0.01));
+      if (robotAlone()) scaleDrag.factor = robotFactor(draft!, scaleDrag.factor);
       // Preview: the outline and a ghost of the new box; the room changes when the handle is released.
       const scaled = scaledMembers(scaleDrag);
       const box = groupBox(scaled);
@@ -1608,7 +1731,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       for (const [id, start] of axisDrag.members) {
         const position = [...start] as Vec3;
         position[k] = Number((start[k]! + axisDrag.delta).toFixed(3));
-        host.session().edit.preview(id, position);
+        previewAt(id, position);
         const item = entity(id);
         if (item) moved.push({ ...item, position });
       }
@@ -1652,7 +1775,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const moved: Entity[] = [];
     for (const [id, start] of drag.members) {
       const position: Vec3 = [Number((start[0] + dx).toFixed(3)), start[1], Number((start[2] + dz).toFixed(3))];
-      host.session().edit.preview(id, position);
+      previewAt(id, position);
       const item = entity(id);
       if (item) moved.push({ ...item, position });
     }
@@ -1690,7 +1813,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   /** The selection as a scale drag leaves it (unchanged entities when the factor is 1). */
   function scaledMembers(state: NonNullable<typeof scaleDrag>) {
     const ids = [...state.members.keys()];
-    const boxes = scaleBoxes(ids.map(id => state.members.get(id)!), state.box, state.axis, state.factor, keepAll());
+    const boxes = scaleBoxes(ids.map(id => state.members.get(id)!), state.box, state.axis, state.factor, keepAll() || robotAlone());
     return ids.flatMap((id, index) => {
       const item = entity(id);
       return item ? [{ ...item, ...boxes[index]! } as Entity] : [];
@@ -1702,9 +1825,10 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const state = scaleDrag;
     scaleDrag = undefined;
     host.session().edit.ghost();
+    if (keep && state.factor !== 1 && resizesRobot(state.factor)) return true;
     if (keep && state.factor !== 1 && draft) {
       const scaled = new Map(scaledMembers(state).map(item => [item.id, item]));
-      commitGroup({ ...draft, entities: draft.entities.map(item => scaled.get(item.id) ?? item) });
+      commitGroup({ ...draft, entities: objects(draft).map(item => scaled.get(item.id) ?? item) });
     } else showSelection();
     return true;
   };
@@ -1722,9 +1846,9 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     if (turned && draft) {
       // The view shows the turned entities already: committing them changes nothing more to draw.
       const map = new Map(turned.map(item => [item.id, item]));
-      commitGroup({ ...draft, entities: draft.entities.map(item => map.get(item.id) ?? item) });
+      commitGroup({ ...draft, entities: objects(draft).map(item => map.get(item.id) ?? item) });
     } else {
-      for (const item of state.originals) host.session().edit.upsert(item);
+      for (const item of state.originals) previewItem(item);
       showSelection();
     }
     return true;
@@ -1736,10 +1860,10 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     event.stopPropagation();
     const { members, axis, delta } = axisDrag;
     axisDrag = undefined;
-    for (const member of members.keys()) host.session().edit.preview(member);
+    for (const member of members.keys()) previewAt(member);
     const k = { x: 0, y: 1, z: 2 }[axis];
     if (keep && delta && draft) {
-      commitGroup({ ...draft, entities: draft.entities.map(item => {
+      commitGroup({ ...draft, entities: objects(draft).map(item => {
         const start = members.get(item.id);
         if (!start) return item;
         const position = [...start] as Vec3;
@@ -1759,7 +1883,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     event.stopPropagation();
     const { id, preview, members, slide, slid } = drag;
     drag = undefined;
-    for (const member of members.keys()) host.session().edit.preview(member);
+    for (const member of members.keys()) previewAt(member);
     const current = entity(id);
     if (slide) {
       host.session().edit.ghost();
@@ -1775,7 +1899,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       const start = members.get(id)!;
       const dx = preview[0] - start[0];
       const dz = preview[2] - start[2];
-      commit({ ...draft, entities: draft.entities.map(item => {
+      commit({ ...draft, entities: objects(draft).map(item => {
         const from = members.get(item.id);
         return from ? { ...item, position: [Number((from[0] + dx).toFixed(3)), from[1], Number((from[2] + dz).toFixed(3))] } : item;
       }) }, id);
@@ -1812,11 +1936,10 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
 
   // Keyboard: capture on window so the paused session never sees edit shortcuts.
   window.addEventListener('keydown', event => {
-    // Undo and redo also from a control of « Animer » that has the focus but takes no text (a
-    // button, a key's point on the gesture curves): its changes are the room's history. Other
-    // panels (terminals, dialogs) keep their own; otherwise only from the view or the page.
+    // Undo and redo from any control of the Lab that has the focus but takes no text (LIENS-19,
+    // docs/140): the button that made the change, a tab, a node, a box to tick. Dialogs keep their own.
     const history = (event.ctrlKey || event.metaKey) && !event.altKey && ['z', 'y'].includes(event.key.toLowerCase())
-      && event.target instanceof Element && !!event.target.closest('[data-anim-dock], [data-anim-inspector]') && !event.target.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"], dialog');
+      && event.target instanceof Element && !!event.target.closest('.studio-shell') && !event.target.closest(`${TYPED_IN}, dialog, [role="dialog"], [data-mini-stage]`);
     if (!editing() || (event.target !== document.body && !(event.target instanceof HTMLCanvasElement) && !history)) return;
     // An atelier that has the keyboard (Meshs, docs/53 § 6) takes its own shortcuts: the room's rest.
     if (document.querySelector('[data-atelier-keys]:not([hidden])')) return;
@@ -1845,6 +1968,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     }
     const key = event.key.toLowerCase();
     const current = entity();
+    const robotKeys = !event.ctrlKey && !event.metaKey ? ['delete', 'backspace', 'k', 'h', 'l', 'i'] : ['c', 'h'];
+    if (current && typed === undefined && robotKeys.includes(event.key.toLowerCase()) && robotRefuses()) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     let handled = true;
     const ctrl = event.ctrlKey || event.metaKey;
     // A typed transform under way (« g x 10 », lot CONSTRUIRE-1): its keys go to it.
@@ -1853,8 +1982,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       event.stopPropagation();
       return;
     }
-    if (ctrl && key === 'z') travel(past, future);
-    else if (ctrl && key === 'y') travel(future, past);
+    if (ctrl && key === 'z' && !event.shiftKey) travel(past, future);
+    else if (ctrl && (key === 'y' || key === 'z')) travel(future, past);
     else if (ctrl && key === 'c' && current) copySelection();
     else if (ctrl && key === 'v' && clipboard) paste();
     else if (ctrl && event.code === 'KeyH' && current) hideGroup();
@@ -2010,7 +2139,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       message.textContent = 'Déjà posé : rien dessous ni mur à moins de 60 cm.';
       return;
     }
-    if (commitGroup({ ...draft, entities: draft.entities.map(item => (moved.has(item.id) ? { ...item, position: moved.get(item.id)! } : item)) })) {
+    if (commitGroup({ ...draft, entities: objects(draft).map(item => (moved.has(item.id) ? { ...item, position: moved.get(item.id)! } : item)) })) {
       message.textContent = 'Collé à la surface (Ctrl+Z pour revenir).';
     }
   }
@@ -2068,6 +2197,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
         return { ...item, position };
       });
     } else if (command.op === 'scale') {
+      if (resizesRobot(command.value)) return;
       changeGroup(item => ({ ...item, size: item.size.map((value, axis) => (command.axis === undefined || command.axis === axis ? snap(value * command.value, 0.001) : value)) as [number, number, number] }));
     } else {
       const axis = (['x', 'y', 'z'] as const)[command.axis ?? 1];
@@ -2079,7 +2209,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
         if (!draft) return;
         try {
           const ids = new Set(group().map(item => item.id));
-          commitGroup({ ...draft, entities: draft.entities.map(item => (ids.has(item.id) ? (freelyTurnable(item) || command.value % 90 === 0 ? turnEntity(item, command.value) : turnEntity(item, Math.round(command.value / 90) * 90)) : item)) });
+          commitGroup({ ...draft, entities: objects(draft).map(item => (ids.has(item.id) ? (freelyTurnable(item) || command.value % 90 === 0 ? turnEntity(item, command.value) : turnEntity(item, Math.round(command.value / 90) * 90)) : item)) });
         } catch (error) {
           message.textContent = describeError(error);
           return;
@@ -2092,14 +2222,14 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   function changeGroup(change: (item: Entity) => Entity) {
     if (!draft) return;
     const ids = new Set(group().map(item => item.id));
-    commitGroup({ ...draft, entities: draft.entities.map(item => ids.has(item.id) ? change(item) : item) });
+    commitGroup({ ...draft, entities: objects(draft).map(item => ids.has(item.id) ? change(item) : item) });
   }
 
   /** Commits a change to the selection and keeps the whole group selected (chained edits). */
   function commitGroup(candidate: Room) {
     const kept = [...extra];
     if (!commit(candidate)) return false;
-    for (const id of kept) if (draft?.entities.some(item => item.id === id) && id !== selected) extra.add(id);
+    for (const id of kept) if (entity(id) && id !== selected) extra.add(id);
     showSelection();
     return true;
   }
@@ -2199,6 +2329,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   sizes.forEach((input, axis) => input.addEventListener('change', () => {
     const current = entity();
     const linked = kept();
+    if (current && robotAlone()) {
+      if (input.valueAsNumber > 0) resizesRobot(input.valueAsNumber / current.size[axis]!);
+      showSelection();
+      return;
+    }
     if (current && linked.length >= 2 && linked.includes(axis) && Number.isFinite(input.valueAsNumber) && input.valueAsNumber > 0) {
       const factor = input.valueAsNumber / current.size[axis]!;
       for (const other of linked) if (other !== axis) sizes[other]!.value = String(Number((current.size[other]! * factor).toFixed(4)));
@@ -2223,6 +2358,10 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       message.textContent = 'Position et dimensions doivent être des nombres.';
       return;
     }
+    if (current.id === ROBOT_OBJECT) {
+      commit({ ...draft!, entities: objects(draft!).map(item => (item.id === ROBOT_OBJECT ? { ...item, position: position as Vec3 } : item)) });
+      return;
+    }
     const change = (item: Entity) => fields.apply({ ...item, label: label.value.trim() || item.label, position, size, color: color.value } as Entity);
     // The colour of a door of the plan is the plan's (`tint`), both leaves alike: on the leaf alone, the next edit of the plan lost it.
     const door = current.structure === 'door' && color.value !== current.color && draft?.floorPlan ? planDoorOf(draft.floorPlan, current.id) : undefined;
@@ -2237,8 +2376,9 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   /** « Copier » : the selection and what is linked below it, as it is now. */
   function copySelection() {
     const members = assembly();
-    if (!members.length) return;
-    clipboard = { entities: structuredClone(members), heads: group().map(item => item.id), pastes: 0 };
+    if (!members.length || !draft) return;
+    // The room is never changed in place: it stays as it is now, with the logic of these objects.
+    clipboard = { logic: draft, entities: structuredClone(members), heads: group().map(item => item.id), pastes: 0 };
     message.textContent = `${members.length} élément(s) copié(s). « Coller » (Ctrl+V) les ajoute, décalés de 25 cm.`;
     showSelection();
   }
@@ -2249,10 +2389,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const { copies, ids } = copyEntities(clipboard.entities, new Set(draft.entities.map(item => item.id)), 0.25 * clipboard.pastes);
     if (!copies.length) return;
     const heads = clipboard.heads.flatMap(id => ids.get(id) ?? []);
-    if (commit({ ...draft, entities: [...draft.entities, ...withFreshLabels(draft, copies)] }, heads[0] ?? copies[0]!.id)) {
+    // LIENS-18 (docs/140): their wires and reactions come with them.
+    const logic = copiedLogic(clipboard.logic, draft, ids);
+    if (commit(withCopiedLogic({ ...draft, entities: [...draft.entities, ...withFreshLabels(draft, copies)] }, logic), heads[0] ?? copies[0]!.id)) {
       for (const id of heads.slice(1)) extra.add(id);
       showSelection();
-      message.textContent = `${copies.length} élément(s) collé(s).`;
+      message.textContent = `${copies.length} élément(s) collé(s)${copiedLogicText(logic)}`;
     }
   }
   function showAll() {
@@ -2307,6 +2449,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     get document() { return draft; },
     get documentSession() { return documentSession; },
     get editing() { return editing(); },
+    /** « Tester », as its button: resolves once the test's world is there. */
+    async test() { if (editing()) await switchMode(); },
     /** Grid step in metres (0 = free), shared with the Studio tools. */
     get grid() { return Number(gridStep.value); },
     /** Enters edit mode on a given room (a new room from a model) or on the running one. */
@@ -2326,7 +2470,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       const tz = snap(main.position[2] + dz, step) - main.position[2];
       if (Math.abs(tx) < 1e-6 && Math.abs(tz) < 1e-6) return false;
       const ids = new Set(assembly().map(item => item.id));
-      return commitGroup({ ...draft, entities: draft.entities.map(item => ids.has(item.id)
+      return commitGroup({ ...draft, entities: objects(draft).map(item => ids.has(item.id)
         ? { ...item, position: [Number((item.position[0] + tx).toFixed(3)), item.position[1], Number((item.position[2] + tz).toFixed(3))] as Vec3 } : item) });
     },
     /** Whether the selection may move (not the plan's structure, not blocked). Says why not. */
@@ -2383,6 +2527,17 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       }
     },
     select(id: string | undefined) { select(id); },
+    /** R-01 chosen, as an object: itself, or the capsule it starts in (greg 2026-12-22). */
+    selectRobot() { if (draft) select(robotObjectId(draft)); },
+    /** Whether R-01 (or its start capsule) is the active object. */
+    get robotSelected() { return Boolean(draft && selected && selected === robotObjectId(draft)); },
+    /** What a press on R-01 does with the current tool: drag its start, only choose it, or nothing (another tool, a handle under the pointer, several objects chosen). */
+    startGesture(x: number, y: number): 'drag' | 'choose' | undefined {
+      if (savedTool || tool === 'line' || (selected && handleAt(x, y)) || extra.size) return undefined;
+      return tool === 'select' || tool === 'move' ? 'drag' : 'choose';
+    },
+    /** R-01 (or its start capsule) shown at `position` during a drag; none: back where the room puts it. */
+    previewStart(position?: Vec3) { if (draft) previewAt(robotObjectId(draft), position); },
     /** From the catalogue (lot C3): draws a marking, cable or pipe of this model, point by point. */
     drawRoute(asset: 'marking' | 'cable' | 'pipe' | 'barrier' | 'glow', presetId: string) { drawRoute(asset, presetId); },
     /** The catalogue's « Tracés » part: tool cards, models, routes of the room (lot TR-5). */
@@ -2437,12 +2592,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     async refreshTextures() {
       const { listPictures } = await import('../loading/author-pictures');
       textures = await listPictures();
-      if (editing()) fields.load(entity());
+      if (editing()) fields.load(prop());
     },
     /** Adds or removes an entity from the multiple selection (Shift+click in a list). */
     toggle(id: string) { toggleInSelection(id); },
     /** Ids of the multiple selection, the active one first. */
-    get selectedIds() { return group().map(item => item.id); },
+    get selectedIds() { return group().map(item => item.id).filter(id => id !== ROBOT_OBJECT); },
     /** Selects several entities at once, the first one as the active one: one refresh, however many they are. */
     /** A control waits for the next object placed, to command it (LIENS-4). */
     get linking() { return linkNext !== undefined; },
@@ -2461,7 +2616,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     report(text: string) { message.textContent = text; },
     /** Shows a room light without recording it (live slider preview). */
     previewLighting(lighting: Room['lighting']) { host.session().edit.lighting(lighting); },
-    get selection() { return entity(); },
+    get selection() { return prop(); },
     /** The face of the selection clicked in the view (undefined: chosen another way). */
     get aimedFace() { return aimed && aimed.id === selected ? aimed.face : undefined; },
     onAimedFace(listener: () => void) {

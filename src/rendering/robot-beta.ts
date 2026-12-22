@@ -1,5 +1,5 @@
 import { sliceGap } from '../loading/browser';
-import { Box3, BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, SRGBColorSpace, Vector3, type Object3D, type Vector3Tuple } from 'three';
+import { Box3, BufferGeometry, CanvasTexture, Color, CylinderGeometry, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, SRGBColorSpace, Vector3, type Object3D, type Vector3Tuple } from 'three';
 import { BatteryCells } from './battery-cells';
 import { createOverheatLed, disposeLed, placeOnBack } from './overheat-led';
 import type { RobotModeId } from '../content/robot-modes';
@@ -37,6 +37,9 @@ const GROUSER_FLATTEN = 0.4;
 const CROUCH = 0.03;
 /** The head out of the upright hull in the humanoid mode: the piston slides it out a little (m). */
 const HUMANOID_PISTON = 0.03;
+/** RIG-15: the neck's second stage, long enough for its highest head, and what stays in at each end (m). */
+const STAGE_LENGTH = 0.15;
+const STAGE_OVERLAP = 0.015;
 /** Longest stroke of the telescopic shins (m), unless the model's knee slide says (its `agirMax`). */
 const SHIN_STROKE = 0.12;
 /** The shins lean about the feet within this range (rad, −: top forward), whatever the hull does. */
@@ -79,12 +82,12 @@ const WINDOWS = { pistonIn: [0, 0.4], pistonOut: [0.55, 1], legs: [0.15, 0.9], a
 const ease = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 /** Humanoid (greg, 2026-12-15; straighter 2026-12-20, nearly upright 2026-12-22): the hull leans back (rad, ~1°)… */
 const HUMANOID_LEAN = 0.02;
-/** …and the knees stay bent, about 165° between thigh and shin (rad off straight). */
-const KNEE_BEND = 0.26;
+/** …the thighs stay off the vertical (rad), the knees ahead of the hips… */
+const KNEE_BEND = 0.3;
+/** …and the neck's cylinder leans forward in the hull (rad; greg 2026-12-22, RIG-14). */
+const HUMANOID_NECK = -0.12;
 /** Steps of the stand-up table: the legs' joints measured along the change of mode. */
 const STAND_STEPS = 12;
-/** Humanoid shins lean forward about the feet (greg, 2026-12-15: ~10°), rad (−: top forward). */
-const SHIN_TILT = -0.17;
 /** Bottom of a humanoid jump's charge (greg, 2026-12-15): the body comes straight down (m) and
  * leans forward a little (rad), like a person about to jump; the knees bend to follow. */
 const JUMP_DROP = 0.08;
@@ -245,6 +248,8 @@ export class BetaRobot implements RobotRig {
   private readonly yaw: Object3D;
   /** The piston rod mesh: it turns with the head. */
   private rod: Object3D | undefined;
+  /** RIG-15: the neck's second stage, a tube between the cylinder and the rod, and where it may go. */
+  private stage: { part: RobotPart; top: number; rodEnd: number; reach: number } | undefined;
   private readonly pitch: Object3D;
   private readonly hips: Object3D[];
   /** Both telescopic shins (one mesh): they slide up out of the feet, which stay on the tracks. */
@@ -636,6 +641,11 @@ export class BetaRobot implements RobotRig {
     rodMesh?.geometry?.computeBoundingBox?.();
     const box = rodMesh?.geometry?.boundingBox;
     if (box) this.rodLength = Math.max(0.01, box.max.z - box.min.z);
+    this.stage = this.neckStage(rodMesh);
+    if (this.stage) {
+      parts.push(this.stage.part);
+      triangles += this.stage.part.geometry.getAttribute('position').count / 3;
+    }
     this.eyesScale = 1;
 
     // The belt loop of each track, from its mesh: a stadium around the belt seen from the side.
@@ -692,6 +702,49 @@ export class BetaRobot implements RobotRig {
   }
 
   /**
+   * RIG-15 (greg 2026-12-22): the neck is a telescopic ram, a second tube (eight sides) sliding
+   * between the cylinder and the rod, both measured on the model. It joins the body's skin: no
+   * draw call more.
+   */
+  private neckStage(rod: RobotPart | undefined) {
+    const cylinder = this.neck.getObjectByName('PIVOT_neck_lift_mesh') as RobotPart | undefined;
+    if (!rod || !cylinder) return undefined;
+    this.neck.updateMatrixWorld(true);
+    const into = this.neck.matrixWorld.clone().invert();
+    // The end of a part along the neck (its axis is −Z), and its radius there.
+    const end = (part: RobotPart, side: 1 | -1) => {
+      const position = part.geometry.getAttribute('position');
+      const move = into.clone().multiply(part.matrixWorld);
+      const points = Array.from({ length: position.count }, (_, i) => new Vector3().fromBufferAttribute(position, i).applyMatrix4(move));
+      const z = side * Math.max(...points.map(point => side * point.z));
+      return { z, radius: Math.max(...points.filter(point => Math.abs(point.z - z) < 0.004).map(point => Math.hypot(point.x, point.y))) };
+    };
+    const mouth = end(cylinder, -1), foot = end(rod, 1);
+    const radius = (mouth.radius + foot.radius) / 2;
+    const tube = new CylinderGeometry(radius, radius, STAGE_LENGTH, 8).rotateX(Math.PI / 2).translate(0, 0, STAGE_LENGTH / 2).toNonIndexed();
+    tube.deleteAttribute('uv');
+    tube.computeVertexNormals();
+    const steel = new Color('#8b969d');
+    const count = tube.getAttribute('position').count;
+    tube.setAttribute('color', new Float32BufferAttribute(Array.from({ length: count }, () => [steel.r, steel.g, steel.b]).flat(), 3));
+    this.geometries.add(tube);
+    const part = new RobotPart(tube);
+    part.name = 'neck_stage_mesh';
+    this.neck.add(part);
+    return { part, top: mouth.z, rodEnd: foot.z - this.piston.position.z, reach: STAGE_LENGTH - STAGE_OVERLAP };
+  }
+
+  /** The second stage comes out half way with the head when standing, elsewhere only when the rod needs it. */
+  private placeStage() {
+    const stage = this.stage;
+    if (!stage) return;
+    const out = this.rest.get(this.piston)!.z - this.piston.position.z;
+    const needed = stage.top - (this.piston.position.z + stage.rodEnd) + STAGE_OVERLAP;
+    const shown = Math.max(0.002, Math.min(stage.reach, Math.max(needed, 0.5 * this.pose.stand * out)));
+    stage.part.position.z = stage.top - shown;
+  }
+
+  /**
    * The humanoid pose (greg, 2026-12-14): the hull upright above the feet, the thighs straight
    * down from its hips onto the telescopic shins, which rise out of the feet (they stay at the
    * centre of the tracks); the neck lies in the upright hull, the piston slides the head out a
@@ -704,7 +757,10 @@ export class BetaRobot implements RobotRig {
     const hip = -Math.PI / 2 + KNEE_BEND - tilt;
     // The knee: the shin's cross bar, in the thigh's frame (read with the shins).
     const knee = this.knee.clone();
-    const solve = (s: number, shin: number, bend = 0, lean = SHIN_TILT * s): Legs => {
+    // The shins lean forward about the feet (greg, 2026-12-15), by what puts the hips right above
+    // the ankles (RIG-14, greg 2026-12-22): found below.
+    let tiltOfShins = 0;
+    const solve = (s: number, shin: number, bend = 0, lean = tiltOfShins * s): Legs => {
       const legs = { tilt: tilt * s, hip: hip * s - bend, shin, lean };
       Object.assign(this.pose, legs, { lift: 0, ahead: 0 });
       this.applyMode();
@@ -715,10 +771,18 @@ export class BetaRobot implements RobotRig {
       return { ...legs, lift: top.y - at.y, ahead: top.z - at.z };
     };
     let legs = solve(1, 0);
-    Object.assign(this.pose, legs, { piston: HUMANOID_PISTON });
-    this.applyMode();
-    scene.updateMatrixWorld(true);
-    const shin = Math.max(0, Math.min(this.stroke, robotDimensions.eyeHeight + HUMANOID_LIFT - eye.getWorldPosition(new Vector3()).y));
+    let shin = 0;
+    const ankle = this.rest.get(this.shins)!.z;
+    const eyes = robotDimensions.eyeHeight + HUMANOID_LIFT;
+    for (let i = 0; i < 12; i++) {
+      legs = solve(1, shin);
+      Object.assign(this.pose, legs, { piston: HUMANOID_PISTON, neck: HUMANOID_NECK });
+      this.applyMode();
+      scene.updateMatrixWorld(true);
+      const behind = this.hips[0]!.getWorldPosition(new Vector3()).z - ankle;
+      shin = Math.max(0, Math.min(this.stroke, shin + eyes - eye.getWorldPosition(new Vector3()).y));
+      tiltOfShins = Math.max(LEAN_RANGE[0], Math.min(0, tiltOfShins - behind / (this.upperTop.y + shin)));
+    }
     // The table: at each step the knees on the sleeves, which cover the shins from foot to knee;
     // the tank's own offset (its knees off the sleeves) fades out, so the tracks stay the reference.
     const tank = solve(0, 0);
@@ -759,7 +823,7 @@ export class BetaRobot implements RobotRig {
     this.pickLegs = kneel(PICK.drop, PICK.bow, 1);
     Object.assign(this.pose, REST_POSE);
     this.applyMode();
-    return { ...REST_POSE, ...this.standTable[STAND_STEPS]!, piston: HUMANOID_PISTON, stand: 1 };
+    return { ...REST_POSE, ...this.standTable[STAND_STEPS]!, piston: HUMANOID_PISTON, neck: HUMANOID_NECK, stand: 1 };
   }
 
   /** The legs at `stand` (0 tank, 1 humanoid), read from the table. */
@@ -784,6 +848,13 @@ export class BetaRobot implements RobotRig {
     this.legs(this.pose.stand);
     this.applyMode();
     this.fitLegs();
+  }
+
+  settle() {
+    this.snap();
+    if (this.doffing === undefined) return;
+    this.doffing = -Infinity;
+    this.trainee(false);
   }
 
   get moving() {
@@ -1080,7 +1151,7 @@ export class BetaRobot implements RobotRig {
     this.fitLegs();
   }
 
-  express(mood: Pick<MoodPose, 'lift' | 'pitch' | 'roll' | 'shift' | 'tracks'>) {
+  express(mood: Pick<MoodPose, 'lift' | 'pitch' | 'roll' | 'shift' | 'tracks' | 'stagger'>) {
     for (const [index, track] of this.tracks.entries()) {
       track.position.y += mood.tracks[index]!.lift;
       track.rotation.x += mood.tracks[index]!.pitch;
@@ -1090,6 +1161,12 @@ export class BetaRobot implements RobotRig {
     this.chassis.position.x += mood.shift * free;
     this.chassis.rotation.x += mood.pitch * free;
     this.chassis.rotation.z += mood.roll * free;
+    // Dizzy (RIG-16), the standing body sways above its feet too; the arms flail at the next image.
+    this.stagger = mood.stagger;
+    if (mood.stagger) {
+      this.chassis.rotation.x += mood.stagger.pitch * this.pose.stand;
+      this.chassis.rotation.z += mood.stagger.roll * this.pose.stand;
+    }
     this.fitLegs();
   }
 
@@ -1136,6 +1213,7 @@ export class BetaRobot implements RobotRig {
       if (this.current === 'humanoid') this.pitch.rotation.x += 0.3 * tap;
     }
     if (this.rod) this.rod.scale.z = 1 + (this.rodLength > 0 ? STRIKE_REACH * tap / this.rodLength : 0);
+    this.placeStage();
     // The last call of an image: the tracks have their pose (suspension and mood) by now.
     this.placeGrousers();
   }
@@ -1479,6 +1557,7 @@ export class BetaRobot implements RobotRig {
 
   /** RIG-13: the small movements of the arms that are out, added to their pose when they are drawn. */
   private readonly life = new ArmLife();
+  private stagger: MoodPose['stagger'];
   private lively: Record<'L' | 'R', ArmPose> | undefined;
 
   private stepLife(now: number) {
@@ -1486,7 +1565,7 @@ export class BetaRobot implements RobotRig {
     if (!arms) return;
     const still = !this.armsOut || !!this.armPath || !!this.gesture || !!this.trainee_;
     const free = (side: 'L' | 'R') => !still && !this.carrying?.sides.includes(side);
-    const next = this.life.update(now / 1000, this.current, { L: free('L'), R: free('R') }, this.motion);
+    const next = this.life.update(now / 1000, this.current, { L: free('L'), R: free('R') }, this.motion, this.stagger);
     if (!next && !this.lively) return;
     this.lively = next;
     arms.dirty = true;
@@ -1698,8 +1777,12 @@ export class BetaRobot implements RobotRig {
     last.heading = heading;
     last.spin = spin;
     if (!forward && !turn) return;
-    this.phases[0] = this.phases[0]! + forward - turn * 0.15;
-    this.phases[1] = this.phases[1]! + forward + turn * 0.15;
+    // Turning, never more than this share of the gap between two grousers an image: past half, the
+    // belt of a fast spin would seem to run backwards (RIG-16).
+    const most = 0.4 * (4 * this.loop.half + 2 * Math.PI * this.loop.radius) / GROUSERS;
+    const spun = Math.max(-most, Math.min(most, turn * 0.15));
+    this.phases[0] = this.phases[0]! + forward - spun;
+    this.phases[1] = this.phases[1]! + forward + spun;
     this.placeGrousers();
   }
 

@@ -21,7 +21,7 @@ export type RouteAsset = 'marking' | 'cable' | 'pipe' | 'barrier' | 'glow';
 export type ConnectRule = { readonly kind: 'floor' } | { readonly kind: 'top' } | { readonly kind: 'ceiling' } | { readonly kind: 'height'; readonly height: number }
   | { readonly kind: 'walls'; readonly height: number };
 
-export type MarkingSettings = Pick<FloorLine, 'color' | 'width' | 'style' | 'arrows'> & { avoid: boolean };
+export type MarkingSettings = Pick<FloorLine, 'color' | 'width' | 'style' | 'arrows' | 'strength' | 'tint' | 'bend'> & { avoid: boolean };
 export type CableSettings = Pick<Cable, 'color' | 'radius' | 'sag' | 'look'>;
 export type PipeSettings = Pick<Pipe, 'color' | 'radius' | 'clamps' | 'solid'>;
 export type BarrierSettings = Pick<Barrier, 'kind' | 'color' | 'radius' | 'height' | 'solid'> & { style?: Barrier['style'] };
@@ -51,6 +51,13 @@ export const MARKING_PRESETS: readonly MarkingPreset[] = [
   { id: 'sortie', asset: 'marking', label: 'Sortie', help: 'Verte, flèches : le chemin de la sortie', settings: { color: 'green', width: 0.08, style: 'solid', arrows: 'forward', avoid: true }, rule: FLOOR },
   { id: 'robot', asset: 'marking', label: 'Parcours robot', help: 'Bleue en tirets, flèches : un trajet à suivre', settings: { color: 'blue', width: 0.05, style: 'dashed', arrows: 'forward', avoid: true }, rule: FLOOR },
   { id: 'delimitation', asset: 'marking', label: 'Délimitation', help: 'Blanche, double : le bord d’une zone', settings: { color: 'white', width: 0.05, style: 'double', arrows: 'none', avoid: false }, rule: FLOOR },
+];
+
+/** Wear on the ground (docs/149), shown under « Marquage » after the painted lines, drawn with their tool. */
+export const WEAR_PRESETS: readonly MarkingPreset[] = [
+  { id: 'usure-passage', asset: 'marking', label: 'Passage usé', help: 'Zone grise de 60 cm : là où tout le monde marche', settings: { color: 'yellow', width: 0.6, style: 'steps', arrows: 'none', avoid: true }, rule: FLOOR },
+  { id: 'usure-sentier', asset: 'marking', label: 'Passage étroit', help: 'Trace grise de 25 cm : le raccourci de quelques habitués', settings: { color: 'yellow', width: 0.25, style: 'steps', arrows: 'none', avoid: true }, rule: FLOOR },
+  { id: 'usure-chenilles', asset: 'marking', label: 'Chenilles', help: 'Deux traces à l’écartement de R-01 : le trajet habituel d’un robot', settings: { color: 'yellow', width: 0.34, style: 'tracks', arrows: 'none', avoid: true }, rule: FLOOR },
 ];
 
 export const CABLE_PRESETS: readonly CablePreset[] = [
@@ -125,6 +132,6 @@ export const ROUTE_PRESETS: Readonly<Record<RouteAsset, readonly RoutePreset[]>>
 export function presetOf<A extends RouteAsset>(asset: A, id: string | undefined): Extract<RoutePreset, { asset: A }> {
   const list = ROUTE_PRESETS[asset] as readonly Extract<RoutePreset, { asset: A }>[];
   // The painted bands of « Marquage » are barriers too.
-  const extra = (asset === 'barrier' ? PAINT_PRESETS : []) as readonly Extract<RoutePreset, { asset: A }>[];
+  const extra = (asset === 'barrier' ? PAINT_PRESETS : asset === 'marking' ? WEAR_PRESETS : []) as readonly Extract<RoutePreset, { asset: A }>[];
   return list.find(preset => preset.id === id) ?? extra.find(preset => preset.id === id) ?? list[0]!;
 }

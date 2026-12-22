@@ -12,6 +12,18 @@ import { gridPress, lightsSolved, type PipeGrid } from '../../src/content/grid-g
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, openTestRoom, openTool, openFiles, frameSelection } from './helpers';
 import { hooks } from './ui';
+import { catalogue, defaultGame, MINI_GAMES, type MiniGameId } from '../../src/content/mini-games';
+import { cabinetKey, GENERATIONS, type Generation } from '../../src/content/mini-game-generations';
+
+/** BORNES-1: poses a generation's cabinet from « Mini-jeux »; its sheet opens on its first game. */
+async function placeCabinet(page: import('@playwright/test').Page, id: Generation) {
+  await page.locator(`[data-equipment-model="prefab:${cabinetKey(id)}"]`).click();
+  await page.locator('[data-panel="left"] [data-equipment-item]').filter({ hasText: `Borne d’arcade ${id.toUpperCase()}` }).last().click();
+  const sheet = page.locator('[data-grid-settings]');
+  await expect(sheet).toHaveAttribute('data-grid-generation', id);
+  await expect(sheet).toHaveAttribute('data-grid-settings', defaultGame(id));
+  return sheet;
+}
 
 test('fiche du mini-jeu : mise à jour sur place, jeu jouable dans la fiche, six niveaux', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
@@ -149,69 +161,57 @@ test('ARC-00 : Jouer ici conserve le dernier réglage et reste annulable pendant
   await expect(dialog).toHaveCount(0);
 });
 
-test('ARC-01 · une borne neuve propose les seuls titres publiés par génération après confirmation', async ({ page }) => {
+test('BORNES-1 · quatre bornes en images, chacune avec ses jeux et sa coque, un seul jeu par borne', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   const downloads: string[] = [];
   page.on('request', request => {
     const asset = request.url().match(/arcade-(g[023])[^/]*\.glb/);
     if (asset) downloads.push(asset[1]!);
   });
-  // The validated GLBs have non-indexed shells. Observe actual WebGL submissions.
+  // The validated GLBs have non-indexed shells. Observe actual WebGL submissions, in the 3D view
+  // only (the pictures of « Mini-jeux » are drawn on a canvas out of the page).
   await page.addInitScript(() => {
     const proto = WebGL2RenderingContext.prototype;
     const draw = proto.drawArrays;
     proto.drawArrays = function(mode, first, count) {
-      if (mode === this.TRIANGLES && (count === 618 || count === 660)) document.documentElement.setAttribute('data-shell-' + count, 'drawn');
+      if (mode === this.TRIANGLES && [618, 660, 714].includes(count) && (this.canvas as HTMLCanvasElement).isConnected) document.documentElement.setAttribute('data-shell-' + count, 'drawn');
       draw.call(this, mode, first, count);
     };
   });
   await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
+  expect(downloads).toEqual([]);
   await openTool(left, 'Mini-jeux');
-  const side = left.locator('[data-equipment-side]');
-  await side.locator('[data-equipment-model="prefab:arcade-cabinet"]').click();
-  await side.locator('[data-equipment-item]').filter({ hasText: 'Raquettes moyen' }).click();
-  const sheet = page.locator('[data-grid-settings]');
-  const select = sheet.locator('[data-mini-generation]');
-  await expect(select).toHaveAttribute('data-mini-generation', 'g1');
-  let current = 'paddle';
-  for (const [id, game] of [['g0', 'lights'], ['g2', 'pipes'], ['g3', 'classifier'], ['g1', 'paddle']] as const) {
-    await sheet.locator(`[data-generation-id="${id}"]`).click();
-    if (id === 'g0') expect(downloads).toEqual([]);
-    if (id === 'g2') expect(downloads).toEqual(['g0']);
-    await expect(sheet).toHaveAttribute('data-grid-settings', current);
-    await expect(sheet).toContainText('Remplacer le catalogue');
-    await expect(sheet.locator('[data-generation-id][aria-pressed=true]')).toHaveAttribute('data-generation-id', id);
-    await expect(sheet.locator('[data-generation-id]')).toHaveCount(4);
-    if (id === 'g2') await sheet.locator('textarea').fill('Banc de contrôle');
-    const published = { g0: ['lights', 'wheels', 'sliding', 'maze', 'black-box', 'beams'], g1: ['target', 'pairs', 'sequence', 'shooter', 'dodge', 'paddle', 'snake', 'bricks'], g2: ['pipes', 'crates', 'crossing', 'rhythm', 'detector', 'tunnel', 'fault-finder', 'synchronizer', 'factory-flow', 'inspection-cms', 'relay-bench'], g3: ['classifier', 'microcode'] };
-    await expect(sheet.locator('button[data-grid-game]')).toHaveCount(published[id].length);
-    for (const title of published[id]) await expect(sheet.locator(`button[data-grid-game="${title}"]`)).toBeVisible();
-    await expect(sheet.locator('[data-mini-preview]')).toHaveAttribute('data-mini-preview', game);
-    await expect(sheet.locator('[data-grid-choice]')).toHaveCount(published[id].length);
-    await sheet.locator('[data-mini-apply]').click();
-    await expect(sheet.locator('button[data-grid-game]')).toHaveCount(published[id].length);
-    for (const title of published[id]) await expect(sheet.locator(`button[data-grid-game="${title}"]`)).toBeVisible();
-    await expect(sheet).toHaveAttribute('data-grid-settings', game);
-    await expect(sheet.locator('[data-mini-shell]')).toHaveAttribute('data-mini-shell', id);
-    if (id !== 'g0') await expect(sheet.locator('textarea')).toHaveValue('Banc de contrôle');
-    if (id === 'g0' || id === 'g2') {
+  const tiles = left.locator('[data-equipment-model]');
+  await expect(tiles).toHaveCount(4);
+  await expect(tiles.locator('small')).toHaveText(['6 jeux', '8 jeux', '11 jeux', '2 jeux']);
+  for (const id of GENERATIONS) await expect(left.locator(`[data-equipment-model="prefab:${cabinetKey(id)}"] img`)).toHaveAttribute('src', /^data:image\/png/, { timeout: 20_000 });
+  const pictures = await tiles.locator('img').evaluateAll(images => images.map(image => (image as HTMLImageElement).src));
+  expect(new Set(pictures).size).toBe(4);
+  for (const id of GENERATIONS) {
+    const sheet = await placeCabinet(page, id);
+    await expect(sheet.locator('[data-mini-generation]')).toHaveAttribute('data-mini-generation', id);
+    // The generation is read, never changed; no list of games for the player either.
+    await expect(sheet.locator('[data-generation-id], [data-mini-apply], [data-grid-choice]')).toHaveCount(0);
+    const games = sheet.locator('button[data-grid-game]');
+    expect(await games.evaluateAll(all => all.map(button => (button as HTMLElement).dataset.gridGame))).toEqual([...catalogue(id)]);
+    const shell = { g0: 618, g1: 0, g2: 660, g3: 714 }[id];
+    if (shell) {
       await frameSelection(page);
-      await expect(page.locator('html')).toHaveAttribute('data-shell-' + (id === 'g0' ? 618 : 660), 'drawn');
+      await expect(page.locator('html')).toHaveAttribute('data-shell-' + shell, 'drawn');
     }
-    if (id === 'g0') {
-      await page.locator('[data-edit-undo]').click();
-      await expect(select).toHaveAttribute('data-mini-generation', 'g1');
-      await page.locator('[data-edit-redo]').click();
-      await expect(select).toHaveAttribute('data-mini-generation', 'g0');
-    }
-    await sheet.locator('[data-mini-play]').click();
-    await expect(sheet.locator('canvas[data-grid-game], canvas[data-mini-game]')).toBeVisible();
-    await sheet.locator('[data-mini-play]').click();
-    current = game;
+    const other = catalogue(id).find(game => game !== defaultGame(id))!;
+    await sheet.locator(`button[data-grid-game="${other}"]`).click();
+    await expect(sheet).toHaveAttribute('data-grid-settings', other);
+    await expect(sheet.locator('textarea')).toHaveValue(MINI_GAMES[other].prompt);
+    await expect(sheet.locator('[data-mini-preview]')).toHaveAttribute('data-mini-preview', other);
+    await page.locator('[data-edit-undo]').click();
+    await expect(sheet).toHaveAttribute('data-grid-settings', defaultGame(id));
+    await expect(sheet).toHaveAttribute('data-grid-generation', id);
   }
-  expect(downloads).toEqual(['g0', 'g2']);
+  // Each body is downloaded once, the pictures and the view sharing it.
+  expect([...downloads].sort()).toEqual(['g0', 'g2', 'g3']);
 });
 
 test.describe('ARC-02 · Classifier dans le Lab', () => {
@@ -222,12 +222,7 @@ test.describe('ARC-02 · Classifier dans le Lab', () => {
     const left = page.locator('[data-panel="left"]');
     await left.locator(hooks.leftTab.outils).click();
     await openTool(left, 'Mini-jeux');
-    const side = left.locator('[data-equipment-side]');
-    await side.locator('[data-equipment-model="prefab:arcade-cabinet"]').click();
-    await side.locator('[data-equipment-item]').filter({ hasText: 'Raquettes moyen' }).click();
-    const sheet = page.locator('[data-grid-settings]');
-    await sheet.locator(`[data-generation-id="g3"]`).click();
-    await sheet.locator('[data-mini-apply]').click();
+    const sheet = await placeCabinet(page, 'g3');
     const round = classifierRound(1, 3001);
     const records = () => page.evaluate(() => localStorage.getItem('agi-r.mini-records'));
     const before = await records();
@@ -271,32 +266,23 @@ test.describe('ARC-02 · Classifier dans le Lab', () => {
   });
 });
 
-test('ARC-06 · choisir le titre principal, jouer ici et essayer le menu sans record', async ({ page }) => {
+test('ARC-06 · choisir le jeu de la borne, jouer ici et essayer sans record', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Mini-jeux');
-  const side = left.locator('[data-equipment-side]');
-  await side.locator('[data-equipment-model="prefab:arcade-cabinet"]').click();
-  await side.locator('[data-equipment-item]').filter({ hasText: 'Raquettes moyen' }).click();
-  const sheet = page.locator('[data-grid-settings]');
   const records = () => page.evaluate(() => localStorage.getItem('agi-r.mini-records'));
   const before = await records();
-  for (const { generation, game, other } of diagnostics) {
-    await sheet.locator(`[data-generation-id="${generation}"]`).click();
-    await sheet.locator('[data-mini-apply]').click();
+  for (const { generation, game } of diagnostics) {
+    const sheet = await placeCabinet(page, generation);
     await sheet.locator(`button[data-grid-game="${game}"]`).click();
     await expect(sheet.locator('[data-mini-preview]')).toHaveAttribute('data-mini-preview', game);
     await sheet.locator('[data-mini-play]').click();
     const board = page.locator(`canvas[data-mini-game="${game}"]`);
     await solveDiagnostic(board, game, 1, 3001);
     await sheet.locator('[data-mini-play]').click();
-    await sheet.locator('.mini-game-choice summary').click();
-    await expect(sheet.locator(`[data-grid-choice="${game}"]`)).toBeChecked();
-    await sheet.locator(`[data-grid-choice="${other}"]`).check();
     await sheet.locator('[data-mini-trial]').click();
-    await page.locator(`[data-mini-choice="${game}"]`).click();
     await solveDiagnostic(board, game, 1, 3001);
     await page.keyboard.press('Escape');
     await expect(sheet.locator('[data-mini-trial]')).toBeFocused();
@@ -310,12 +296,7 @@ test('ARC-02 G0 · trois victoires dans la fiche et en essai sans record', async
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Mini-jeux');
-  const side = left.locator('[data-equipment-side]');
-  await side.locator('[data-equipment-model="prefab:arcade-cabinet"]').click();
-  await side.locator('[data-equipment-item]').filter({ hasText: 'Raquettes moyen' }).click();
-  const sheet = page.locator('[data-grid-settings]');
-  await sheet.locator(`[data-generation-id="g0"]`).click();
-  await sheet.locator('[data-mini-apply]').click();
+  const sheet = await placeCabinet(page, 'g0');
   await sheet.locator('select[data-grid-size]').selectOption('2');
   const records = () => page.evaluate(() => localStorage.getItem('agi-r.mini-records'));
   const before = await records();
@@ -341,10 +322,7 @@ test.describe('G1 tactile', () => {
     const left = page.locator('[data-panel="left"]');
     await left.locator(hooks.leftTab.outils).click();
     await openTool(left, 'Mini-jeux');
-    const side = left.locator('[data-equipment-side]');
-    await side.locator('[data-equipment-model="prefab:arcade-cabinet"]').click();
-    await side.locator('[data-equipment-item]').filter({ hasText: 'Raquettes moyen' }).click();
-    const sheet = page.locator('[data-grid-settings]');
+    const sheet = await placeCabinet(page, 'g1');
     await sheet.locator('select[data-grid-size]').selectOption('2');
     const records = () => page.evaluate(() => localStorage.getItem('agi-r.mini-records'));
     const before = await records();
@@ -377,17 +355,10 @@ for (const group of ['G1 action', 'G2 industrie']) test.describe(group, () => {
     const left = page.locator('[data-panel="left"]');
     await left.locator(hooks.leftTab.outils).click();
     await openTool(left, 'Mini-jeux');
-    const side = left.locator('[data-equipment-side]');
-    await side.locator('[data-equipment-model="prefab:arcade-cabinet"]').click();
-    await side.locator('[data-equipment-item]').filter({ hasText: 'Raquettes moyen' }).click();
-    const sheet = page.locator('[data-grid-settings]');
+    const industrial = group === 'G2 industrie';
+    const sheet = await placeCabinet(page, industrial ? 'g2' : 'g1');
     const records = () => page.evaluate(() => localStorage.getItem('agi-r.mini-records'));
     const before = await records();
-    const industrial = group === 'G2 industrie';
-    if (industrial) {
-      await sheet.locator(`[data-generation-id="g2"]`).click();
-      await sheet.locator('[data-mini-apply]').click();
-    }
     for (const game of industrial ? ['crates', 'detector', 'crossing', 'tunnel', 'rhythm'] : ['snake', 'bricks', 'dodge', 'shooter']) {
       await sheet.locator(`button[data-grid-game="${game}"]`).click();
       await expect(sheet.locator('[data-mini-preview]')).toHaveAttribute('data-mini-preview', game);
@@ -407,7 +378,7 @@ for (const group of ['G1 action', 'G2 industrie']) test.describe(group, () => {
   });
 });
 
-test('ARC-Lab · convertir une borne historique, annuler, enregistrer et rouvrir', async ({ page }) => {
+test('BORNES-1 · une borne d’origine garde ses 18 jeux ; son ancien choix laissé au joueur se réduit à un jeu', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   const open = async (room: ReturnType<typeof legacyCabinetRoom>, name: RegExp) => {
     await openTestRoom(page, room, { atelier: 'construire' });
@@ -416,32 +387,22 @@ test('ARC-Lab · convertir une borne historique, annuler, enregistrer et rouvrir
     await openTool(left, 'Mini-jeux');
     await left.locator('[data-equipment-item]').filter({ hasText: name }).click();
   };
-  await open(legacyCabinetRoom(), /Raquettes moyen/);
+  const room = legacyCabinetRoom();
+  (room.entities as unknown as { id: string; mechanism: { grid: { choice?: MiniGameId[] } } }[]).find(item => item.id === 'cabinet')!.mechanism.grid.choice = ['paddle', 'maze', 'pipes'];
+  await open(room, /Raquettes moyen/);
   const sheet = page.locator('[data-grid-settings]');
-  const select = sheet.locator('[data-mini-generation]');
-  const games = sheet.locator('button[data-grid-game]');
-  await expect(games).toHaveCount(18);
-  await sheet.locator('[data-generation-id="g2"]').press('Enter');
-  await sheet.locator('button[data-grid-game="inspection-cms"]').click();
-  await expect(sheet.locator('[data-grid-tune="lives"]')).toBeVisible();
-  await expect(sheet.locator('[data-grid-tune="goal"]')).toHaveCount(0);
-  await sheet.locator('[data-grid-tune="lives"]').fill('7');
-  await sheet.locator('[data-grid-tune="lives"]').press('Tab');
-  await sheet.locator('textarea').fill('Titre provisoire');
-  await sheet.locator('textarea').press('Tab');
-  await expect(games).toHaveCount(11);
-  await sheet.getByRole('button', { name: 'Annuler', exact: true }).click();
-  await expect(games).toHaveCount(18);
-  await expect(sheet.locator('textarea')).toHaveValue('Raquettes');
-  await sheet.locator('[data-generation-id="g0"]').click();
-  await expect(games).toHaveCount(6);
-  await sheet.locator(`[data-generation-id="g3"]`).click();
-  await expect(games).toHaveCount(2);
-  await expect(sheet.locator('[data-grid-tune]')).toHaveCount(0);
-  await sheet.locator('[data-grid-size]').selectOption('6');
-  await sheet.locator('button[data-grid-game="microcode"]').click();
-  await expect(sheet.locator('[data-mini-preview]')).toHaveAttribute('data-mini-preview', 'microcode');
-  await sheet.locator('[data-mini-apply]').click();
+  const only = sheet.locator('[data-mini-only]');
+  await expect(sheet.locator('button[data-grid-game]')).toHaveCount(18);
+  await expect(sheet.locator('[data-mini-generation]')).toHaveAttribute('data-mini-generation', '');
+  await expect(only).toHaveText('Garder seulement Raquettes');
+  await only.click();
+  await expect(only).toHaveCount(0);
+  await expect(sheet).toHaveAttribute('data-grid-settings', 'paddle');
+  await page.locator('[data-edit-undo]').click();
+  await expect(only).toBeVisible();
+  await sheet.locator('button[data-grid-game="maze"]').click();
+  await expect(sheet).toHaveAttribute('data-grid-settings', 'maze');
+  await expect(only).toHaveCount(0);
   const dialog = await openFiles(page, 'Exporter');
   const download = page.waitForEvent('download');
   await dialog.locator('[data-room-export]').click();
@@ -450,36 +411,23 @@ test('ARC-Lab · convertir une borne historique, annuler, enregistrer et rouvrir
   await dialog.locator(hooks.fermer).click();
   const saved = JSON.parse(Buffer.concat(chunks).toString());
   const terminal = saved.entities.find((item: { id: string }) => item.id === 'cabinet').mechanism;
-  expect(terminal.prompt).toBe('Raquettes');
-  expect(terminal.grid).toEqual({ game: 'microcode', generation: 'g3', size: 6, seed: 3001 });
-  await open(saved, /Microcode/i);
-  await expect(select).toHaveAttribute('data-mini-generation', 'g3');
-  const seed = sheet.locator('[data-grid-seed]');
-  if (!await seed.isVisible()) await sheet.locator('[data-mini-advanced] summary').click();
-  await expect(seed).toHaveValue('3001');
-  await seed.fill('4');
-  await seed.press('Tab');
-  await expect(seed).toHaveValue('4');
-  await expect(sheet.locator('[data-grid-size]')).toHaveValue('6');
-  await expect(games).toHaveCount(2);
-  await sheet.locator('[data-mini-play]').click();
-  await expect(sheet.locator('canvas[data-mini-game="microcode"]')).toBeFocused();
+  expect(terminal.grid).toEqual({ game: 'maze', size: 4, seed: 3001, window: { frame: 'arcade' } });
+  await open(saved, /Labyrinthe moyen/);
+  await expect(sheet.locator('button[data-grid-game]')).toHaveCount(18);
 });
 
 test.describe('Optique', () => {
   test.use({ hasTouch: true });
-  test('deux victoires tactiles avant confirmation sans modifier la borne', async ({ page }) => {
+  test('deux victoires tactiles dans la fiche sans record', async ({ page }) => {
     test.setTimeout(process.env.CI ? 180_000 : 90_000);
-    await openTestRoom(page, legacyCabinetRoom(), { atelier: 'construire' });
+    await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
     const left = page.locator('[data-panel="left"]');
     await left.locator(hooks.leftTab.outils).click();
     await openTool(left, 'Mini-jeux');
-    await left.locator('[data-equipment-item]').filter({ hasText: 'Raquettes moyen' }).click();
-    const sheet = page.locator('[data-grid-settings]');
     const records = () => page.evaluate(() => localStorage.getItem('agi-r.mini-records'));
     const before = await records();
     for (const [generation, game] of [['g0', 'beams'], ['g2', 'inspection-cms']] as const) {
-      await sheet.locator(`[data-generation-id="${generation}"]`).click();
+      const sheet = await placeCabinet(page, generation);
       await sheet.locator(`button[data-grid-game="${game}"]`).click();
       await sheet.locator('[data-mini-play]').click();
       const board = sheet.locator(`canvas[data-mini-game="${game}"]`);
@@ -489,8 +437,6 @@ test.describe('Optique', () => {
         await board.tap({ position: { x: width * (80 + i % 6 * 64) / 480, y: height * (52 + Math.floor(i / 6) * 64) / 360 } });
       }
       await expect(board).toHaveAttribute('data-mini-phase', 'won');
-      await sheet.getByRole('button', { name: 'Annuler', exact: true }).click();
-      await expect(sheet.locator('button[data-grid-game]')).toHaveCount(18);
       expect(await records()).toBe(before);
     }
   });
@@ -506,7 +452,6 @@ test('ARC · inspecteur 1024 × 600 et volet de 180 px', async ({ page }) => {
   await left.locator('[data-equipment-item]').filter({ hasText: 'Raquettes moyen' }).click();
   const panel = page.locator('[data-panel="right"]');
   const sheet = panel.locator('[data-grid-settings]');
-  const tab = (id: string) => sheet.locator('[data-generation-id="' + id + '"]');
   const check = async (step: string) => {
     const layout = await panel.evaluate(p => {
       const root = p.querySelector<HTMLElement>('[data-grid-settings]')!;
@@ -531,15 +476,9 @@ test('ARC · inspecteur 1024 × 600 et volet de 180 px', async ({ page }) => {
   const splitter = page.locator('[data-splitter="right"]');
   for (let i = 0; i < 8; i++) await splitter.press('ArrowRight');
   await check('narrow');
-  const counts = { g0: 6, g2: 11, g3: 2, g1: 8 };
-  for (const [id, count] of Object.entries(counts)) {
-    await tab(id).press('Enter');
-    await focused(tab(id));
-    for (const gen of ['g0', 'g1', 'g2', 'g3']) {
-      await expect(tab(gen).locator('strong')).toHaveText(gen.toUpperCase());
-      await expect(tab(gen)).toBeInViewport({ ratio: 1 });
-    }
-    await expect(sheet.locator('button[data-grid-game]')).toHaveCount(count);
+  for (const id of ['g0', 'g2', 'g3', 'g1'] as const) {
+    await placeCabinet(page, id);
+    await expect(sheet.locator('button[data-grid-game]')).toHaveCount(catalogue(id).length);
     await check(id);
   }
   await sheet.locator('button[data-grid-game="target"]').click();
@@ -558,10 +497,6 @@ test('ARC · inspecteur 1024 × 600 et volet de 180 px', async ({ page }) => {
   await page.keyboard.press('Escape');
   await focused(sheet.locator('[data-mini-trial]'));
   await check('closed');
-  await sheet.getByRole('button', { name: 'Annuler', exact: true }).press('Enter');
-  await focused(tab('g1'));
-  await expect(sheet.locator('button[data-grid-game]')).toHaveCount(18);
-  await check('cancel');
 });
 
 test.describe('Banc de relais', () => {
@@ -575,13 +510,13 @@ test.describe('Banc de relais', () => {
       await openTool(left, 'Mini-jeux');
       await left.locator('[data-equipment-item]').filter({ hasText: name }).click();
     };
-    await open(legacyCabinetRoom(), /Raquettes moyen/);
+    await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
+    await page.locator('[data-panel="left"]').locator(hooks.leftTab.outils).click();
+    await openTool(page.locator('[data-panel="left"]'), 'Mini-jeux');
     const records = () => page.evaluate(() => localStorage.getItem('agi-r.mini-records'));
     const before = await records();
-    const sheet = page.locator('[data-grid-settings]');
+    const sheet = await placeCabinet(page, 'g2');
     const game = sheet.locator('button[data-grid-game="relay-bench"]');
-    await expect(game).toHaveCount(0);
-    await sheet.locator('[data-generation-id="g2"]').tap();
     await game.tap();
     const lives = sheet.locator('[data-grid-tune="lives"]');
     await lives.fill('5');
@@ -600,7 +535,6 @@ test.describe('Banc de relais', () => {
     await page.keyboard.press('Escape');
     await expect(sheet.locator('[data-mini-trial]')).toBeFocused();
     expect(await records()).toBe(before);
-    await sheet.locator('[data-mini-apply]').click();
     const dialog = await openFiles(page, 'Exporter');
     const download = page.waitForEvent('download');
     await dialog.locator('[data-room-export]').click();
@@ -608,7 +542,7 @@ test.describe('Banc de relais', () => {
     for await (const part of await (await download).createReadStream()) chunks.push(part as Buffer);
     await dialog.locator(hooks.fermer).click();
     const saved = JSON.parse(Buffer.concat(chunks).toString());
-    const terminal = saved.entities.find((item: { id: string }) => item.id === 'cabinet').mechanism;
+    const terminal = saved.entities.find((item: { id: string }) => item.id.endsWith('-cabinet')).mechanism;
     expect(terminal.grid).toEqual({ game: 'relay-bench', generation: 'g2', size: 4, seed: 3001, lives: 5 });
     await open(saved, /Banc de relais/i);
     await expect(lives).toHaveValue('5');

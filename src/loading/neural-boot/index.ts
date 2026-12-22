@@ -33,8 +33,6 @@ export interface NeuralBoot {
   readonly transferred: Promise<void>;
   /** The load failed: the boot is removed without hand-over (the page shows the error). */
   fail(): void;
-  /** The page is ready and needs no hand-over (the Lab): the boot is freed at once. */
-  close(): void;
   metrics(): NeuralBootMetrics | undefined;
 }
 
@@ -57,19 +55,6 @@ export function bootConfig(settings: unknown, roomTitle?: string): NeuralBootCon
     ...(text(boot.text) ? { text: text(boot.text) } : {}),
   };
 }
-
-/**
- * The Lab's own boot (greg, 2026-12-13): the game's mini-world in green, yellow and red, with the
- * Lab's words. It leaves as soon as the Lab is ready: no cube to enter there.
- */
-export const LAB_BOOT: NeuralBootConfig = {
-  title: 'Zindustries Lab',
-  levelTitle: 'LAB // ATELIER DE CRÉATION',
-  text: 'Préparation des ateliers : construire, animer, automatiser… *',
-  lightColor: 'Vert',
-  orbColor: 'Jaune',
-  cubeColor: '#ff3b30',
-};
 
 /** Instants of the start (ms since navigation) on `<html>`: tools/boot-bench.mjs and the tests read them. */
 function mark(name: 'neuralFirstFrame' | 'neuralReadyAt' | 'neuralTransferAt') {
@@ -205,11 +190,6 @@ export function mountNeuralBoot(host: HTMLElement, config: NeuralBootConfig, onT
     fail() {
       rejectTransfer(new Error('Chargement interrompu.'));
       release('failed');
-    },
-    close() {
-      if (phase === 'disposed' || phase === 'failed') return;
-      mark('neuralReadyAt');
-      release('disposed');
     },
     metrics: () => engine?.getMetrics(),
   };

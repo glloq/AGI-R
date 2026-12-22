@@ -52,7 +52,9 @@ export function builtinBehaviours(entities: readonly Entity[], name: (id: string
     if (entity.spring) { kind ||= 'Tremplin'; sentences.push(`Quand R-01 arrive dessus : le projette à ${n(entity.spring.height)} m`); }
     if (entity.slime) {
       kind ||= 'Slime';
-      sentences.push(`Quand il voit R-01 à moins de ${n(entity.slime.sight ?? 6)} m : le suit à ${n(entity.slime.speed ?? 1.15)} m/s, ${entity.slime.temper === 'hunter' ? 'jusqu’à le toucher, puis recule et le laisse 1 s' : 's’arrête près de lui et le regarde'}`, 'Quand il ne le voit plus : va où il l’a vu, puis se rendort');
+      sentences.push(`Quand il voit R-01 à moins de ${n(entity.slime.sight ?? 6)} m : le suit à ${n(entity.slime.speed ?? 1.15)} m/s, ${entity.slime.temper === 'hunter' ? 'jusqu’à le toucher, puis recule et le laisse 1 s' : 's’arrête près de lui et le regarde'}`, entity.slime.patrol ? 'Quand il ne le voit plus : va où il l’a vu, puis reprend sa patrouille' : 'Quand il ne le voit plus : va où il l’a vu, puis se rendort');
+      if (entity.slime.patrol) sentences.push(`Tant qu’il ne voit pas R-01 : patrouille, ${entity.slime.patrol.closed ? 'en boucle' : 'aller-retour'}, ${entity.slime.patrol.points.length} point${entity.slime.patrol.points.length > 1 ? 's' : ''}`);
+      if (entity.slime.asleep) sentences.push('Au début : endormi, attend une réaction qui le réveille');
     }
     const mechanism = entity.mechanism;
     if (mechanism?.type === 'conveyor') {

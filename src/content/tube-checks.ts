@@ -21,7 +21,7 @@ export const TUBE_IN_WAY = { above: 0.02, below: ROBOT.height, clear: ROBOT.radi
 const within = (rect: Rect, x: number, z: number, margin = 0) => x >= rect.minX - margin && x <= rect.maxX + margin && z >= rect.minZ - margin && z <= rect.maxZ + margin;
 
 /** Where along a tube it first meets the robot's way (x, z), if anywhere. */
-function inTheWay(tube: Tube, obstacles: readonly Rect[], floors: readonly Rect[] | undefined): readonly [number, number] | undefined {
+function inTheWay(tube: Tube, obstacles: readonly Rect[], floors: readonly Rect[] | undefined, scale: number): readonly [number, number] | undefined {
   // A busbar is as tall as its radius around its centre on a wall, twice that flat in the air: the radius is a fair bound.
   const r = tube.radius;
   for (let index = 0; index < tube.points.length - 1; index++) {
@@ -34,9 +34,9 @@ function inTheWay(tube: Tube, obstacles: readonly Rect[], floors: readonly Rect[
       const x = a[0] + (b[0] - a[0]) * t;
       const y = a[1] + (b[1] - a[1]) * t;
       const z = a[2] + (b[2] - a[2]) * t;
-      if (y + r <= GROUND.floor + TUBE_IN_WAY.above || y - r >= GROUND.floor + TUBE_IN_WAY.below) continue;
+      if (y + r <= GROUND.floor + TUBE_IN_WAY.above || y - r >= GROUND.floor + ROBOT.height * scale) continue;
       if (floors && !floors.some(rect => within(rect, x, z))) continue;
-      if (obstacles.some(rect => within(rect, x, z, TUBE_IN_WAY.clear + r))) continue;
+      if (obstacles.some(rect => within(rect, x, z, ROBOT.radius * scale + 0.1 + r))) continue;
       return [x, z];
     }
   }
@@ -44,14 +44,14 @@ function inTheWay(tube: Tube, obstacles: readonly Rect[], floors: readonly Rect[
 }
 
 /** The tubes of a room that cross the robot's way, each with a point of it. */
-export function tubesInTheWay(room: Pick<Room, 'entities' | 'routes'>): { tube: Tube; at: readonly [number, number] }[] {
+export function tubesInTheWay(room: Pick<Room, 'entities' | 'routes' | 'robotScale'>): { tube: Tube; at: readonly [number, number] }[] {
   // A solid pipe (lot T3c) stops the robot: it is an obstacle the author wanted, not decor in the way.
   // A floor cable protector (lot TR-10) is a ramp made to be driven over.
   const tubes = routesOf(room.routes).filter(isTube).filter(tube => tube.profile !== 'glow' && (tube.profile === 'cable' ? tube.look !== 'protector' : !tube.solid));
   if (!tubes.length) return [];
   const field = fieldOf(room.entities);
   return tubes.flatMap(tube => {
-    const at = inTheWay(tube, field.obstacles, field.floors);
+    const at = inTheWay(tube, field.obstacles, field.floors, room.robotScale ?? 1);
     return at ? [{ tube, at }] : [];
   });
 }

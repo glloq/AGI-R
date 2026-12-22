@@ -62,7 +62,7 @@ test('catalogue : objets et assemblages ; outils : un tuyau se pose point par po
   await expect(home.locator('.tools-soon')).toHaveCount(0);
   await expect(left.locator('[data-tools-hint]')).toBeVisible();
   // A tool opens its panel below (lots TR-5, TR-11, OUTILS-2): its family lit, the tool lit in the row,
-  // its free drawing and its models (marking first: 5 on the floor, 4 painted on the walls and
+  // its free drawing and its models (marking first: 5 on the floor, 3 wears, 4 painted on the walls and
   // ceiling), the routes of the room at the bottom; no « Tracé » button left in the tools of the view.
   await openTool(left, 'marking');
   await expect(families.nth(3)).toHaveAttribute('aria-pressed', 'true');
@@ -73,8 +73,8 @@ test('catalogue : objets et assemblages ; outils : un tuyau se pose point par po
   await expect(left.locator('[data-route-tool="cable"]')).toHaveAttribute('aria-label', 'Électrique');
   await expect(left.locator('[data-route-family]')).toHaveText('Marquage');
   await expect(left.locator('[data-route-free]')).toHaveCount(2);
-  await expect(left.locator('[data-catalog-route]')).toHaveCount(9);
-  await expect(left.locator('.route-group')).toHaveText(['Au sol', 'Murs et plafond']);
+  await expect(left.locator('[data-catalog-route]')).toHaveCount(12);
+  await expect(left.locator('.route-group')).toHaveText(['Au sol', 'Usure au sol', 'Murs et plafond']);
   await expect(left.locator('[data-route-list-title]')).toHaveText('Tracés de la salle (24)');
   // INSPECTEUR-7: the routes of the other tools wait in one line until asked.
   await expect(left.locator('[data-route-others]')).toHaveAttribute('aria-expanded', 'false');

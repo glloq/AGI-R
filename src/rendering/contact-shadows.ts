@@ -239,12 +239,12 @@ const ROBOT_HEIGHT = 0.36;
  * light): horizontal offset of its centre, length along the ground and turn about Y. Undefined
  * when the light is overhead (the patch under the chassis is then enough).
  */
-export function robotCastShadow(light: { x: number; y: number; z: number }) {
+export function robotCastShadow(light: { x: number; y: number; z: number }, scale = 1) {
   const horizontal = Math.hypot(light.x, light.z);
   if (light.y <= 0.05 || horizontal < 0.05) return undefined;
-  const reach = Math.min(1.2, ROBOT_HEIGHT * horizontal / light.y);
+  const reach = Math.min(1.2, ROBOT_HEIGHT * scale * horizontal / light.y);
   const away = [-light.x / horizontal, -light.z / horizontal] as const;
-  const length = 0.4 + reach;
+  const length = 0.4 * scale + reach;
   return { offset: [away[0] * reach / 2, away[1] * reach / 2] as [number, number], length, angle: Math.atan2(away[0], away[1]) };
 }
 
@@ -394,16 +394,18 @@ export class ContactShadows {
    * The robot's shadow: a patch under the chassis turned with it and, when a key light shines
    * (`light` points towards it), a softer patch stretched away from it, longer when the light
    * is low. Cheaper than refreshing a shadow map whenever the robot moves.
+   * `scale`: R-01's size in the level.
    */
-  follow(position: readonly number[], heading: number, light?: { x: number; y: number; z: number }) {
+  follow(position: readonly number[], heading: number, light?: { x: number; y: number; z: number }, scale = 1) {
+    this.robot.scale.set(scale, 1, scale);
     this.robot.position.set(position[0]!, position[1]! + LIFT, position[2]!);
     this.robot.rotation.y = heading;
-    const shadow = light ? robotCastShadow(light) : undefined;
+    const shadow = light ? robotCastShadow(light, scale) : undefined;
     this.cast.visible = shadow !== undefined;
     if (!shadow) return;
     this.cast.position.set(position[0]! + shadow.offset[0], position[1]! + LIFT * 1.5, position[2]! + shadow.offset[1]);
     this.cast.rotation.y = shadow.angle;
-    this.cast.scale.set(0.42, 1, shadow.length);
+    this.cast.scale.set(0.42 * scale, 1, shadow.length);
   }
 
   /** Moving objects of the room (room load, or an edit in the Studio). */

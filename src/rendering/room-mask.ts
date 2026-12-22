@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { inRoom, roomRects, roomTint } from '../content/room-rects';
+import { inRoom, litShafts, roomRects, roomTint } from '../content/room-rects';
 import type { Entity, FloorPlan } from '../content/room';
 import { patchShader } from './shader-patch';
 import type { FaceTest } from './subdivide';
@@ -852,6 +852,7 @@ export class RoomLightMask {
 
   constructor(plan: Storeyed & Partial<Pick<FloorPlan, 'doors'>> | undefined, dark?: readonly boolean[], private readonly exact = false, entities: readonly Piece[] = []) {
     if (!plan) return;
+    plan = litShafts(plan as typeof plan & { lifts?: FloorPlan['lifts'] });
     this.ducts = ductBoxes(entities);
     // Every duct marks its cells, lit ones too: their strips light only there (RENDU-3).
     this.grid = roomGrid(plan, ductShells(entities));

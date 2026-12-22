@@ -30,6 +30,8 @@ export interface MoodPose {
   readonly headRoll: number;
   /** Eyes: 0 open, 1 shut (the lids close over the two lenses of the visor). */
   readonly eyes: number;
+  /** Dizzy (RIG-16, robot-dizzy.ts): the part of the lean that also sways a standing body, and how much the arms flail (0 to 1). */
+  readonly stagger?: { readonly roll: number; readonly pitch: number; readonly arms: number; readonly phase: number };
 }
 
 export interface MoodTrack {

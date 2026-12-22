@@ -26,11 +26,17 @@ function expectClose(actual: unknown, expected: unknown, path = '') {
   expect(actual, path).toBe(expected);
 }
 
+/** What stays out because nobody can ever reach it (docs/157): the sealed store of Complexe, nothing in any other scene. */
+const SEALED: Readonly<Record<string, readonly string[]>> = { complexe: ['reserve-cuve', 'reserve-fut', 'reserve-armoire'] };
+const SEALED_REACTIONS = ['reserve-ouvre'];
+
 describe('export pour le jeu : seulement ce que le niveau utilise (ADR 0097)', () => {
   it('chaque scène du catalogue se relit, en plus petit, et un second export ne retire plus rien', async () => {
     for (const scene of labCatalog) {
-      const room = roomSchema.parse(await scene.load());
-      const level = gameLevel(room);
+      const authored = roomSchema.parse(await scene.load());
+      const level = gameLevel(authored);
+      expect([...level.reach.entities], scene.key).toEqual(SEALED[scene.key] ?? []);
+      const room = { ...authored, entities: authored.entities.filter(entity => !SEALED[scene.key]?.includes(entity.id)) };
       const read = roomSchema.parse(level.room);
       // The same objects in the same places; only names nobody sees in play may change, and the type
       // of a point of the Plan sonore, which the atelier Sons alone reads (SO-U12).
@@ -44,13 +50,16 @@ describe('export pour le jeu : seulement ce que le niveau utilise (ADR 0097)', (
       expect(level.bytes.after, scene.key).toBeLessThan(JSON.stringify(roomSchema.parse(gameTerminals(room))).length);
       expect(JSON.stringify(gameLevel(read).room), scene.key).toBe(JSON.stringify(level.room));
     }
-  });
+    // Every level of the Lab, exported twice: about 3 s alone, more beside the other tests.
+  }, 30_000);
 
   it('joué côte à côte avec la salle d’origine, même parcours et mêmes E : le même monde à chaque tick', async () => {
     const rooms = await loadLabScenes();
     let pressed = 0;
     for (const [index, scene] of rooms.entries()) {
-      const original = new World(scene.room);
+      // Its reactions are numbered in the state: the one nothing can fire is taken off the original too.
+      const { reactions } = scene.room as Room;
+      const original = new World(reactions ? { ...(scene.room as Room), reactions: reactions.filter(reaction => !SEALED_REACTIONS.includes(reaction.id)) } : scene.room);
       const game = new World(gameLevel(roomSchema.parse(scene.room)).room);
       const pilot = trajectory(3000 + index);
       for (let tick = 0; tick < 180; tick++) {
@@ -94,7 +103,7 @@ describe('export pour le jeu : seulement ce que le niveau utilise (ADR 0097)', (
       objectives: base.objectives ? { ...base.objectives, note: 'Vérifier à l’œil.' } : undefined,
     });
     const level = gameLevel(room);
-    expect(level.removed).toEqual({ memories: 1, motions: 1, clips: 1, cameras: 1, reactions: 0, tracks: 0, soundMerged: 0, soundVariants: 0, soundSettings: 0, soundFiles: 0 });
+    expect(level.removed).toEqual({ unreached: 0, memories: 1, motions: 1, clips: 1, cameras: 1, reactions: 0, tracks: 0, soundMerged: 0, soundVariants: 0, soundSettings: 0, soundFiles: 0 });
     expect(level.room.motions?.map(item => item.id)).toEqual(base.motions!.map(item => item.id));
     expect(level.room.memories?.some(item => item.id === 'oubliee') ?? false).toBe(false);
     expect(level.room.animations!.clips.map(item => item.id)).toEqual(['au-demarrage']);
@@ -108,7 +117,7 @@ describe('export pour le jeu : seulement ce que le niveau utilise (ADR 0097)', (
       // Clips started by a control, a reaction or another clip, never with the level.
       expect(room.animations!.clips.some(clip => !clip.autoplay), key).toBe(true);
       const level = gameLevel(room);
-      expect(level.removed, key).toEqual({ memories: 0, motions: 0, clips: 0, cameras: 0, reactions: 0, tracks: 0, soundMerged: 0, soundVariants: 0, soundSettings: 0, soundFiles: 0 });
+      expect(level.removed, key).toEqual({ unreached: 0, memories: 0, motions: 0, clips: 0, cameras: 0, reactions: 0, tracks: 0, soundMerged: 0, soundVariants: 0, soundSettings: 0, soundFiles: 0 });
     }
   });
 

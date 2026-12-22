@@ -1,7 +1,8 @@
-import { roomRects } from './floor-plan-data';
+import { DOOR_LOOK_SPECS, roomRects } from './floor-plan-data';
 import { cutSlabs, storeyCount, storeyElevation, storeyLabel } from './floor-plan-storeys';
 import type { Entity, FloorPlan } from './room';
 import type { Rect } from './plan-rects';
+import { kitColors } from './asset-kit';
 
 /**
  * Lifts between two storeys (lot PIECES-8, greg 2026-12-18: « passer les escaliers, ascenseurs et
@@ -18,6 +19,10 @@ export type PlanLift = NonNullable<FloorPlan['lifts']>[number];
 /** Thickness of the platform (as the catalogue's lift). */
 export const LIFT_DECK = 0.06;
 const LOOK = { color: '#6f7b83', surface: { material: 'tread-plate', tint: '#6f7b83' } } as const;
+/** The floor of a cabin (lot ASC-3): carpet. */
+const CARPET = { color: '#4a5560', surface: { material: 'carpet', tint: '#4a5560' } } as const;
+/** How long a cabin's doors stay open at a floor by default (s, lot ASC-3). */
+export const DOOR_TIME = 6;
 
 /** The storey a lift leaves from (ESC-1: lower than the one under its top to rise through several). */
 export const liftFrom = (lift: PlanLift) => lift.from ?? lift.storey - 1;
@@ -76,11 +81,11 @@ export function withStoreyLifts(plan: FloorPlan, entities: Entity[]): Entity[] {
     all = cutSlabs(all, shaft ? roomRects(shaft)[0]! : rect, round(top + 0.02), round(storeyElevation(plan, from + 1) - 1.2));
     const box = boxed ? cabin(plan, lift, rect, bottom, floors, boxed.flat()) : undefined;
     all.push({
-      id: `plan-lift-${lift.id}`, label: `Ascenseur · ${lift.id}`, structure: 'floor', solid: true, ...LOOK,
+      id: `plan-lift-${lift.id}`, label: `Ascenseur · ${lift.id}`, structure: 'floor', solid: true, ...(boxed ? CARPET : LOOK),
       position: [lift.x, round(bottom + LIFT_DECK / 2), lift.z], size: [lift.width, LIFT_DECK, lift.depth],
       mechanism: { type: 'elevator', mode: lift.mode ?? 'cycle', travel: round(top - bottom), speed: 0.5, dwell: lift.dwell ?? 3, ...liftStops(plan, lift, rect, bottom),
         ...(calls.length ? { calls: calls.map(call => call?.id ?? '') } : {}),
-        ...(boxed ? { landings: boxed.map((list, index) => [...list.map(door => `plan-door-${door.id}`), ...lamps[index]!.map(lamp => lamp.id), ...box!.doors]) } : {}) },
+        ...(boxed ? { landings: boxed.map((list, index) => [...list.map(door => `plan-door-${door.id}`), ...lamps[index]!.map(lamp => lamp.id), ...box!.doors]), doorTime: lift.doorTime ?? DOOR_TIME } : {}) },
     } as Entity);
     for (const call of calls) if (call) all.push(...call.parts);
     if (boxed) {
@@ -132,7 +137,7 @@ function landingButton(plan: FloorPlan, lift: PlanLift, rect: Rect, storey: numb
 }
 
 type Landing = NonNullable<FloorPlan['doors']>[number];
-const CABIN = { wall: 0.04, height: 2.25, color: '#b9c2c8' } as const;
+const CABIN = { wall: 0.04, height: 2.25, color: '#b9c2c8', inset: 0.005 } as const;
 
 /** Where a door stands on the outline of a rectangle: the side it is on, its outward normal (x, z). */
 function sideOf(rect: Rect, door: { x: number; z: number }): [number, number] | undefined {
@@ -203,47 +208,132 @@ function wallButton(plan: FloorPlan, lift: PlanLift, storey: number, index: numb
   return { id, parts };
 }
 
+/** The lower metre of the cabin's walls (lot ASC-3, `trim`): wood by default, brushed metal, black plastic. */
+const TRIMS = {
+  wood: { color: '#8a5a36', surface: { material: 'wood', tint: '#8a5a36' } },
+  metal: { color: '#7d868c', surface: { material: 'brushed-metal', tint: '#7d868c' } },
+  plastic: { color: '#24272a', surface: { material: 'plaster', tint: '#24272a', roughness: 0.35 } },
+} as const;
+// greg (2026-12-22 18 h 19): « descendre un peu la séparation haut / bas des murs »: 1 m, the mirror's foot.
+const TRIM_HEIGHT = 1;
+const PANEL = { color: '#3a4046', button: '#e48a3c', mirror: '#dde8ee', light: '#fff4dc' } as const;
+/** The free width a lift leaves R-01 (robot-passage.ts): its platform, or the inside of its cabin (a called lift of a core). */
+export function liftClearance(lift: PlanLift) {
+  const side = Math.min(lift.width, lift.depth);
+  return lift.mode === 'auto' && lift.core ? round(side - 2 * (CABIN.wall + CABIN.inset)) : side;
+}
+
 /**
- * The cabin (lot ASC-1): walls on the sides without a landing door and a roof, riding the platform
- * (`parent`, content/lift-cabin.ts). As high as the lowest room it serves allows.
+ * The cabin (lots ASC-1 to ASC-3): walls riding the platform (`parent`, content/lift-cabin.ts), as
+ * high as the lowest room it serves allows. Lot ASC-3 (greg 2026-12-22: « un double des portes
+ * extérieures à l'intérieur… agrandir l'intérieur… les boutons à droite des portes… une vitre/miroir
+ * à mi-hauteur en face… moquette… un contour jusqu'à 1,2 m… une fausse lumière au plafond »): on the
+ * side of a landing door, a front with a doorway as wide and two leaves of the same lift doors that
+ * slide apart with them, hidden behind the front (between the cabin and the landing); the panel of
+ * floors beside the doorway, on the right seen from inside; the other walls trimmed up to 1 m (1,2 m first), a
+ * mirror over the trim of the wall facing the door, a glowing panel under the roof, carpet (the deck).
  */
 function cabin(plan: FloorPlan, lift: PlanLift, rect: Rect, bottom: number, floors: readonly number[], doors: readonly Landing[]): { entities: Entity[]; doors: string[] } {
-  const open = new Set<string>();
+  // The landing door of each open side (the first one met), by side.
+  const fronts = new Map<string, { n: [number, number]; door: Landing }>();
   for (const door of doors) {
-    const shaft = roomRects(shaftOf(plan, lift, door.storey ?? 0)!)[0]!;
-    open.add(String(sideOf(shaft, door)));
+    const n = sideOf(roomRects(shaftOf(plan, lift, door.storey ?? 0)!)[0]!, door)!;
+    if (!fronts.has(String(n))) fronts.set(String(n), { n, door });
   }
   const room = Math.min(...floors.map(storey => shaftOf(plan, lift, storey)?.height ?? plan.height));
   const height = round(Math.max(1.2, Math.min(CABIN.height, room - LIFT_DECK - 0.12)));
-  const { wall } = CABIN;
+  const { wall, inset } = CABIN;
   const floor = bottom + LIFT_DECK;
-  const y = round(floor + height / 2);
-  const inset = 0.005;
   const parent = `plan-lift-${lift.id}`;
-  const sides: { n: [number, number]; position: [number, number, number]; size: [number, number, number] }[] = [
-    { n: [-1, 0], position: [rect.x + inset + wall / 2, y, lift.z], size: [wall, height, rect.depth - 2 * inset] },
-    { n: [1, 0], position: [rect.x + rect.width - inset - wall / 2, y, lift.z], size: [wall, height, rect.depth - 2 * inset] },
-    { n: [0, -1], position: [lift.x, y, rect.z + inset + wall / 2], size: [rect.width - 2 * inset - 2 * wall, height, wall] },
-    { n: [0, 1], position: [lift.x, y, rect.z + rect.depth - inset - wall / 2], size: [rect.width - 2 * inset - 2 * wall, height, wall] },
-  ];
-  const look = { color: CABIN.color, surface: { material: 'brushed-metal', tint: CABIN.color } };
-  const walls = sides.filter(side => !open.has(String(side.n))).map((side, index) => ({
-    id: `${parent}-cabine-${index}`, label: `Paroi de la cabine · ${lift.id}`, structure: 'pillar', solid: true, parent, ...look,
-    position: side.position.map(round), size: side.size.map(round),
-  }) as Entity);
-  // Lot ASC-2 (greg: « une boîte fermée propre qui ne montre pas les déplacements »): the open sides
-  // shut by the cabin's own door while it travels. It sinks under the cabin's floor to open (out of
-  // sight there, and no room needed beside the doorway), as the landing doors open.
-  const leaves = sides.filter(side => open.has(String(side.n))).map((side, index) => ({
-    id: `${parent}-porte-${index}`, label: `Porte de la cabine · ${lift.id}`, structure: 'pillar', solid: true, parent, ...look,
-    position: side.position.map(round), size: side.size.map(round),
-    mechanism: { type: 'door', travel: [0, -round(height + 0.02), 0], seconds: 0.8 },
-  }) as Entity);
-  const roof = {
-    id: `${parent}-toit`, label: `Toit de la cabine · ${lift.id}`, structure: 'pillar', solid: false, parent, ...look,
-    position: [lift.x, round(floor + height + wall / 2), lift.z], size: [round(rect.width - 2 * inset), wall, round(rect.depth - 2 * inset)],
-  } as Entity;
-  return { entities: [...walls, ...leaves, roof], doors: leaves.map(leaf => leaf.id) };
+  const metal = { color: CABIN.color, surface: { material: 'brushed-metal', tint: CABIN.color } };
+  const trim = TRIMS[lift.trim ?? 'wood'];
+  const entities: Entity[] = [];
+  const leaves: string[] = [];
+  const part = (key: string, label: string, centre: [number, number, number], size: [number, number, number], look: object, extra: object = {}) => {
+    entities.push({ id: `${parent}-${key}`, label: `${label} · ${lift.id}`, structure: 'pillar', solid: true, parent, ...look,
+      position: centre.map(round), size: size.map(round), ...extra } as Entity);
+  };
+  // A side: its normal, the line of its wall (the middle of its thickness), and its extent along it.
+  const sides = ([[-1, 0], [1, 0], [0, -1], [0, 1]] as [number, number][]).map(n => {
+    const across = n[0] !== 0;
+    const line = across ? (n[0] < 0 ? rect.x + inset + wall / 2 : rect.x + rect.width - inset - wall / 2) : (n[1] < 0 ? rect.z + inset + wall / 2 : rect.z + rect.depth - inset - wall / 2);
+    const [from, to] = across ? [rect.z + inset, rect.z + rect.depth - inset] : [rect.x + inset + wall, rect.x + rect.width - inset - wall];
+    return { n, across, line, from, to };
+  });
+  type Side = (typeof sides)[number];
+  // A box of a side from `a` to `b` along it, `low` to `high` over the floor, `deep` thick, `off` inward from its line.
+  const box = (side: Side, a: number, b: number, low: number, high: number, deep: number = wall, off = 0): [[number, number, number], [number, number, number]] => {
+    const middle = (a + b) / 2;
+    const at = side.line - (side.across ? side.n[0] : side.n[1]) * off;
+    const y = floor + (low + high) / 2;
+    return side.across ? [[at, y, middle], [deep, high - low, b - a]] : [[middle, y, at], [b - a, high - low, deep]];
+  };
+  let count = 0;
+  const facing = fronts.size ? [...fronts.values()][0]!.n : undefined;
+  for (const side of sides) {
+    const front = fronts.get(String(side.n));
+    if (!front) {
+      // A wall: the trim up to 1 m, metal above; the mirror on the one facing the door.
+      const low = Math.min(TRIM_HEIGHT, height - 0.1);
+      part(`cabine-${count}`, 'Paroi de la cabine (bas)', ...box(side, side.from, side.to, 0, low), trim);
+      part(`cabine-${count}-haut`, 'Paroi de la cabine', ...box(side, side.from, side.to, low, height), metal);
+      if (facing && facing[0] === -side.n[0] && facing[1] === -side.n[1]) {
+        const span = (side.to - side.from) * 0.7;
+        const middle = (side.from + side.to) / 2;
+        part('miroir', 'Miroir de la cabine', ...box(side, middle - span / 2, middle + span / 2, low + 0.06, height - 0.18, 0.012, wall / 2 + 0.006),
+          { color: PANEL.mirror, surface: { material: 'plaster', tint: PANEL.mirror, roughness: 0.03, metalness: 0.55, emission: 0.12 } }, { solid: false });
+      }
+      count++;
+      continue;
+    }
+    // The front: a doorway as wide as the landing door, centred on it, and its two leaves.
+    const { door } = front;
+    const centre = side.across ? door.z : door.x;
+    const half = Math.min(door.width / 2, (side.to - side.from) / 2 - 0.05);
+    const middle = Math.min(side.to - half, Math.max(side.from + half, centre));
+    const [a, b] = [middle - half, middle + half];
+    const top = Math.min(door.height, height - 0.08);
+    const key = `${count}`;
+    part(`facade-${key}-g`, 'Façade de la cabine', ...box(side, side.from, a, 0, height), metal);
+    part(`facade-${key}-d`, 'Façade de la cabine', ...box(side, b, side.to, 0, height), metal);
+    part(`facade-${key}-h`, 'Façade de la cabine', ...box(side, a, b, top, height), metal);
+    // Its leaves: outside the front (between it and the landing), sliding apart behind it.
+    const look = DOOR_LOOK_SPECS.elevator.model;
+    const yaw = side.across ? (side.n[0] > 0 ? 3 : 1) : side.n[1] > 0 ? 2 : 0;
+    for (const way of [-1, 1] as const) {
+      const [leafA, leafB] = way < 0 ? [a, middle] : [middle, b];
+      const [position, size] = box(side, leafA, leafB, 0, top, 0.03, -(wall / 2 + 0.02));
+      const travel: [number, number, number] = [0, 0, 0];
+      travel[side.across ? 2 : 0] = round(way * half * 0.95);
+      const id = `${parent}-porte-${key}${way < 0 ? '' : '-2'}`;
+      leaves.push(id);
+      entities.push({ id, label: `Porte de la cabine · ${lift.id}`, structure: 'pillar', solid: true, parent, model: look, ...(yaw ? { yaw } : {}),
+        color: door.tint ?? kitColors[look] ?? CABIN.color, position: position.map(round), size: size.map(round), mechanism: { type: 'door', travel } } as Entity);
+    }
+    // The panel of floors on the right of the doorway seen from inside (left going in): R-01's height.
+    if (front === [...fronts.values()][0]) {
+      // Facing the door from inside (towards n), the right is (−nz, nx): along the side, its sign.
+      const sign = side.across ? side.n[0] : -side.n[1];
+      const room = sign > 0 ? side.to - b : a - side.from;
+      if (room >= 0.12) {
+        const along = sign > 0 ? b + Math.min(0.14, room / 2) : a - Math.min(0.14, room / 2);
+        const shown = Math.min(floors.length, 6);
+        const plateHigh = 0.12 + shown * 0.06;
+        part('panneau', 'Panneau d’étages de la cabine', ...box(side, along - 0.06, along + 0.06, 0.62 - plateHigh / 2, 0.62 + plateHigh / 2, 0.012, wall / 2 + 0.006), { color: PANEL.color, surface: { material: 'brushed-metal', tint: PANEL.color } }, { solid: false });
+        for (let index = 0; index < shown; index++) {
+          const y = 0.62 - plateHigh / 2 + 0.09 + index * 0.06;
+          part(`bouton-${index}`, `Bouton d’étage de la cabine (${storeyLabel(plan, floors[index]!).slice(0, 24)})`, ...box(side, along - 0.018, along + 0.018, y - 0.018, y + 0.018, 0.012, wall / 2 + 0.016),
+            { color: PANEL.button, surface: { material: 'plaster', tint: PANEL.button, emission: 0.6 } }, { solid: false });
+        }
+      }
+    }
+    count++;
+  }
+  // The roof and, under it, its light: one white glowing slab (greg: « une unique dalle blanche »).
+  part('toit', 'Toit de la cabine', [lift.x, floor + height + wall / 2, lift.z], [rect.width - 2 * inset, wall, rect.depth - 2 * inset], metal, { solid: false });
+  part('plafonnier', 'Plafonnier de la cabine', [lift.x, floor + height - 0.006, lift.z], [(rect.width - 2 * wall) * 0.7, 0.012, (rect.depth - 2 * wall) * 0.7],
+    { color: PANEL.light, surface: { material: 'plaster', tint: '#ffffff', emission: 1.1 } }, { solid: false, castShadow: false });
+  return { entities, doors: leaves };
 }
 
 /** Its stops as heights over its bottom, and the floors of its panel out of reach. */

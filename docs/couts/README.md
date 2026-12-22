@@ -9,7 +9,7 @@ travaillent sur deux parties n'écrivent jamais le même fichier.
 - `npm run budget:parts` : poids initial du jeu (ko gzip) partagé entre ces fichiers, et les fichiers
   sources les plus lourds. Estimation à ±0,5 ko par partie (un build avec cartes de source dans
   `dist-parts/`, hors du dépôt).
-- `npm run build && npm run budget:game` : le chiffre qui compte pour le plafond (palier). Depuis OPTIM-2c (2026-12-20, ADR 0191), le jeu est construit seul (`--mode game`) : un module partagé avec le Lab n'apporte plus au jeu les exports dont seul le Lab se sert.
+- `npm run build && npm run budget:game` : le chiffre qui compte pour le plafond (palier). Depuis OPTIM-2c (2026-12-20, ADR 0191), le jeu est construit seul (`--mode game`) : un module partagé avec le Lab n'apporte plus au jeu les exports dont seul le Lab se sert. Depuis OPTIM-3 (2026-12-22, ADR 0225), le démarrage tient en quatre fichiers (`boot`, `three`, `content`, `engine`, `tools/game-chunks.ts`).
 
 ## Paliers de poids (greg, 2026-12-11)
 

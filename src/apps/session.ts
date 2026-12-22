@@ -19,14 +19,12 @@ import { jumpPower } from '../runtime/terrain';
 import { floorLines, hasFloorLines, loadFloorLines } from '../rendering/floor-lines-loader';
 import { AIM, aimRange, clampAimFor, powerLevel, REST_AIM, ROBOT_MODES } from '../runtime/robot-body';
 import { RobotPhoto, type DiskRecord } from '../rendering/robot-photo';
-import { announcementNote, diskNote, soundClueNote, Notebook, photoNote, readingNote, terminalNotes } from '../runtime/notebook';
 import { mountAnnouncementHud } from './announcement-hud';
 import type { ZiaUi } from './zia/zia-ui';
 import { levelUsesZia } from '../runtime/zia';
 import { voiceOf } from '../content/voix/voices';
 import { openPlayerHistory, type PlayEnding } from './player-history-store';
 import { shownStats } from '../content/play-stats';
-import { mountNotebookDialog } from './notebook-dialog';
 import { mountInteractionFocus } from './interaction-focus';
 import type { TerminalCamera, TerminalUi } from './terminal-ui';
 import { rayBox } from '../runtime/editor-pick';
@@ -57,7 +55,7 @@ import type { KitPack } from '../rendering/kit/pack';
 import type { ImportedModels } from '../rendering/imported-model';
 import { View, type EditLight } from '../rendering/view';
 import type { DebugLayers } from '../rendering/debug-layers';
-import { metricsLine, statusLine } from './session-hud';
+import { metricsLine, statusParts } from './session-hud';
 import { capturePhoto } from './session-photo';
 import { controlPresence, LENS, mountRobotViewHud } from './robot-view-hud';
 import type { mountKeyHints } from './key-hints-hud';
@@ -71,6 +69,7 @@ import { robotModeIds, robotModeRefusal, type RobotModeId } from '../content/rob
 import { estimateTextureMemory } from '../rendering/texture-memory';
 import { GpuTimer } from '../rendering/gpu-timer';
 import { cueForSignal, resolveCue } from '../audio/cues';
+import { SLIME_SOUNDS } from '../content/sound-cues';
 import type { SoundPlayer } from '../audio/sound-player';
 import { loadedSoundPlayer, loadSoundPlayer, silentSounds, type SessionSounds } from '../audio/sound-loader';
 import { loopPriority } from '../audio/priorities';
@@ -85,6 +84,7 @@ import { prepareEyesBoot } from './robot-eyes-boot';
 import { adaptiveResolution, comicMode, reducedAnimations, soundEnabled } from './layout';
 import { bodyOnly, EDGE_DROP, inclineOf, LOW_BATTERY, PERCHED_HEIGHT, reactionForAction, RobotMood, STARTLING, type MoodPose, type Reaction } from '../runtime/robot-mood';
 import { DriveFeel, withFeel } from '../runtime/drive-feel';
+import type { Dizziness } from '../runtime/robot-dizzy';
 import { gestureDuration, gesturePose, gestureSounds } from '../runtime/robot-gesture';
 import { idleDelay } from '../content/level-settings';
 
@@ -118,8 +118,6 @@ export function startSession(
     kit?: KitPack; continuous?: boolean; editable?: boolean;
     /** R-01 boots at the start (RB-2): the game and the player pages, not the Lab's tests. */
     robotBoot?: boolean;
-    /** The robot's notebook (the campaign keeps one for the whole visit); a fresh one otherwise. */
-    notebook?: Notebook; roomTitle?: (id: string) => string;
     /** A photo recorded on a photo floppy (the campaign saves it with the visit). */
     onPhotoDisk?: (record: DiskRecord) => void;
     /** Benchmark: drives the robot from the tick index instead of the keyboard (B01–B06). */
@@ -207,8 +205,8 @@ export function startSession(
   /** Orbit target in edit mode (selection or room centre); the robot otherwise. */
   let focus: [number, number, number] | undefined;
   const metrics = new Metrics();
-  const notebook = options.notebook ?? new Notebook();
-  const note = (entry: ReturnType<typeof diskNote>) => { if (entry) notebook.add(entry); };
+  /** A sound the puzzle needs, heard from an object that is not a speaker: said on the screen too (docs/03). */
+  let heardClue: { readonly entity: Entity; readonly message: string; readonly until: number } | undefined;
   const pressed = new Set<string>();
   let frame = 0;
   /** At rest: the timer that wakes the loop for its next pass, and an input that cancelled it. */
@@ -217,6 +215,8 @@ export function startSession(
   let rate: RenderRate = 20;
   let scale = 1;
   let orbit: Orbit = defaultOrbit();
+  // Play: as much of R-01 in the picture whatever its size in the level.
+  if (!options.editable) orbit = { ...orbit, distance: orbit.distance * world.size.scale };
   let zoom = 28;
   let binoculars = false;
   let drag: { id: number; x: number; y: number; pan?: boolean; swap?: boolean; middle?: boolean; startX: number; startY: number } | undefined;
@@ -462,6 +462,11 @@ export function startSession(
   let knocksSeen = world.bumps;
   let landingsSeen = world.landings;
   let gagTurn = 0;
+  /** R-01 dizzy after turning round for a while (RIG-16): loaded when it first spins with the boost. */
+  let dizzy: Dizziness | undefined;
+  let birds: typeof import('../audio/dizzy-birds').dizzySettings | undefined;
+  let dizzyAsked = false;
+  let birdsHeard = 0;
   let blockKnocksHeard = 0;
   const rollFrom: [number, number, number] = [world.player[0], world.player[1], world.player[2]];
   let climb = 0;
@@ -538,11 +543,14 @@ export function startSession(
     if (gain > 0 && sounds.play(assigned, undefined, gain, undefined, muffled, { source: entity, ...(changed?.soundClue ? { priority: 0 } : {}) })) {
       expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
       expose('soundMuffled', String(muffled));
-      if (changed?.soundClue && type !== 'speaker') note(soundClueNote(world.room.id, changed, muffled));
+      if (changed?.soundClue && type !== 'speaker') {
+        heardClue = { entity: changed, message: muffled ? 'Son entendu à travers une paroi.' : 'Son entendu.', until: performance.now() + 3000 };
+        // At rest nothing else would take the words off the screen.
+        setTimeout(wake, 3050);
+      }
     }
     if (changed && speaking) {
       sounds.tune(mechanism.tones, gain, muffled, mechanism.tune);
-      if (!changed.soundDecor) note(announcementNote(world.room.id, changed));
     }
     if (type === 'light') shade = undefined;
     if (type === 'exit' && (value === true || (typeof value === 'number' && value !== 0))) { react('victory'); playerHistory?.end('won'); }
@@ -633,7 +641,6 @@ export function startSession(
   const gpuTimer = options.onFrame ? new GpuTimer(view.renderer.getContext() as WebGL2RenderingContext) : undefined;
   if (gpuTimer) canvas.dataset.gpuTimer = gpuTimer.available ? 'available' : 'unavailable';
   let drawnFrames = 0;
-  const notes = mountNotebookDialog(host, canvas, notebook, id => options.roomTitle?.(id) ?? (id === world.room.id ? world.room.title : id), () => presentActivity());
   canvas.tabIndex = 0;
   let gripNotice = '';
 
@@ -707,11 +714,6 @@ export function startSession(
       return result;
     },
     direct,
-    seen: (entity, seen) => { for (const entry of terminalNotes(world.room.id, entity, seen)) notebook.add(entry); },
-    noteReading: entity => {
-      const entry = readingNote(world.room.id, entity);
-      return entry ? notebook.add(entry) : false;
-    },
     opened: () => {
       pressed.clear();
       world.stopDrive();
@@ -973,7 +975,7 @@ export function startSession(
   /**
    * Capability HUD (ADR 0087): the World's capability manager announces every change of state
    * (level start, floppy, reaction, lamp, projector, gripper); the session adds what only it knows
-   * is in use (robot view, zoom, jump charge, notebook, projection from the floppy). The bar is
+   * is in use (robot view, zoom, jump charge, projection from the floppy). The bar is
    * written on those events only, never by the frame loop.
    */
   // The robot's own controls at the upper left: its mode (ADR 0092), then its capabilities.
@@ -1056,7 +1058,6 @@ export function startSession(
     capabilities.setActive('zoom', binoculars || (firstPerson && viewZoom < DEFAULT_VIEW_ZOOM));
     capabilities.setActive('jump', charging !== undefined);
     capabilities.setActive('boost', pressed.has('shift') || touchBoost);
-    capabilities.setActive('notebook', notes.open);
     capabilities.setActive('photoMemory', projector.on && photo.selected === 'memory');
     if (flush) capabilities.flush();
   }
@@ -1142,7 +1143,7 @@ export function startSession(
   const fixed = (digits: number, values: readonly number[]) => values.map(value => value.toFixed(digits)).join(',');
   /** Orbit input, bounded by what fits inside the closed room along the new direction. */
   function turnOrbit(change: Parameters<typeof adjustOrbit>[1]) {
-    const eye: [number, number, number] = focus ?? [world.player[0], world.player[1] + robotDimensions.eyeHeight + ROBOT_MODES[world.body.mode].neck.rest, world.player[2]];
+    const eye: [number, number, number] = focus ?? [world.player[0], world.player[1] + (robotDimensions.eyeHeight + ROBOT_MODES[world.body.mode].neck.rest) * world.size.scale, world.player[2]];
     // Editor: the camera is free (walls in the way are cut away by the view).
     orbit = editorCamera()
       ? adjustOrbit(orbit, change, () => Infinity, EDITOR_LIMITS)
@@ -1186,9 +1187,28 @@ export function startSession(
     view.setFocus(focus);
     pivotMoved();
   }
+  /** The fastest the third-person camera turns with R-01 (rad/s): an ordinary turn, arms out. */
+  const CAMERA_TURN = 2.2;
   /** The orbit in world axes: behind the robot in play, absolute around the editor focus. */
   function seen(value: Orbit): Orbit {
-    return focus ? value : { ...value, yaw: value.yaw + world.heading };
+    return focus ? value : { ...value, yaw: value.yaw + world.heading + spinLag };
+  }
+  /**
+   * RIG-16: R-01 spinning on the spot with the boost, the camera follows no faster than an ordinary
+   * turn (the room stays readable, R-01 is seen turning), then comes back behind it.
+   */
+  let spinLag = 0;
+  function trailSpin(seconds: number) {
+    if (firstPerson) spinLag = 0;
+    else if (world.spotBoost) {
+      const { turn } = world.motion;
+      spinLag -= Math.sign(turn) * Math.max(0, Math.abs(turn) - CAMERA_TURN) * seconds;
+    } else if (spinLag) {
+      // The shortest way back, at most as fast as it followed.
+      spinLag = Math.atan2(Math.sin(spinLag), Math.cos(spinLag));
+      const step = Math.min(CAMERA_TURN * 1.5 * seconds, Math.abs(spinLag) * (1 - Math.exp(-4 * seconds)));
+      spinLag = Math.abs(spinLag) < 0.002 ? 0 : spinLag - Math.sign(spinLag) * step;
+    }
   }
   /**
    * Next turn of the loop. While frames are drawn, every refresh of the screen is watched, as
@@ -1272,10 +1292,11 @@ export function startSession(
     // looking at the door it will leave by.
     if (world.liftRide) {
       const [x, y, z] = world.player;
-      const head = y + world.body.head;
+      const { scale: size } = world.size;
+      const head = y + world.body.head * size;
       const ahead = [-Math.sin(world.heading), -Math.cos(world.heading)] as const;
-      cinematicPose.position = [x - ahead[0] * 0.44, head + 0.5, z - ahead[1] * 0.44];
-      cinematicPose.target = [x + ahead[0] * 2, head + 0.1, z + ahead[1] * 2];
+      cinematicPose.position = [x - ahead[0] * 0.44 * size, head + 0.5 * size, z - ahead[1] * 0.44 * size];
+      cinematicPose.target = [x + ahead[0] * 2, head + 0.1 * size, z + ahead[1] * 2];
       cinematicPose.fov = 70;
       cinematicPose.roll = 0;
       return cinematicPose;
@@ -1325,7 +1346,7 @@ export function startSession(
     const cinematic = cinematicCamera();
     const slowTransition = capsuleGlide();
     // Seen from outside, the robot is drawn: the robot view waits for the end of the shot.
-    return { firstPerson: firstPerson && !cinematic, height: world.body.head, yaw, pitch, roll, projecting: projector.on, throwRatio: projector.throwRatio, charge: chargeSeconds(), adjust: { keystone: projector.keystone, flip: projector.flip }, mood: editPose ?? moodPose, cinematic, slowTransition };
+    return { firstPerson: firstPerson && !cinematic, height: world.body.head, yaw, pitch, roll: firstPerson && !cinematic && !projector.on && dizzy ? roll + dizzy.eyeRoll() : roll, projecting: projector.on, throwRatio: projector.throwRatio, charge: chargeSeconds(), adjust: { keystone: projector.keystone, flip: projector.flip }, mood: editPose ?? moodPose, cinematic, slowTransition };
   }
 
   /** The head turning back straight slowly (humanoid, camera past its limits): rate per second. */
@@ -1391,14 +1412,21 @@ export function startSession(
   /** Last frame the start capsule opened under the boot (ms). */
   let bootOpenedAt: number | undefined;
   /**
-   * Under R-01's boot (greg, 2026-12-20): the start capsule starts opening early enough to end its
-   * move as the boot ends, when the player sees the game's view arrive (not after, controls in hand).
+   * Under R-01's boot (greg, 2026-12-20 and 22): the start capsule starts opening early enough to end
+   * its move in the game's picture: half-way up as the green line splits for a capsule open only at the
+   * front (R-01's eyes see it rise out of their view, greg 2026-12-22), as the boot ends for one that opens whole (seen from
+   * outside). A door slower than that is already on its way, in the black. Its lamp then lights up.
    */
   function openCapsuleUnderBoot(now: number) {
-    const ends = eyesBoot?.endsAt;
     const start = world.capsules.start;
-    if (ends === undefined || start?.mechanism?.type !== 'capsule' || !world.capsules.starting) return;
-    const begin = !capsuleAutoOpened && world.capsules.starting === 'closed' && ends - now <= start.mechanism.openSeconds * 1000;
+    if (start?.mechanism?.type !== 'capsule') return;
+    let ends = eyesBoot?.endsAt;
+    const reveals = eyesBoot?.revealsAt;
+    if (ends === undefined || reveals === undefined) return;
+    // Never past the boot's end: the way is open once R-01 is free.
+    if (start.mechanism.opening === 'facade') ends = Math.min(ends, reveals + start.mechanism.openSeconds * 500);
+    const late = start.mechanism.openSeconds - (ends - now) / 1000;
+    const begin = !capsuleAutoOpened && world.capsules.starting === 'closed' && late >= 0;
     if (begin) {
       capsuleAutoOpened = true;
       // Read by the tests: the start capsule was opened without the player, under the boot.
@@ -1407,10 +1435,13 @@ export function startSession(
       capsuleSeen = 'opening';
       startSound('capsule-open');
     }
-    const seconds = bootOpenedAt === undefined ? 0 : Math.min(0.1, Math.max(0, now - bootOpenedAt) / 1000);
-    bootOpenedAt = world.capsules.starting === 'opening' || begin ? now : undefined;
+    else if (world.capsules.starting === 'closed') return;
+    const seconds = begin ? late : bootOpenedAt === undefined ? 0 : Math.max(0, now - bootOpenedAt) / 1000;
+    bootOpenedAt = now;
     // The last frames of the boot may come a little early: the rest is done at the first tick.
     world.openStartUnderBoot(seconds, begin);
+    // Read by the tests: the door's run (0 to 1) and its lamp's power as the picture arrives.
+    expose('capsuleStart', `${world.capsules.state(start.id)!.progress.toFixed(2)}:${world.capsules.lamp(start.id).toFixed(2)}`);
   }
   // SONS-7: the angular speed of the head's two servos (turning, looking up or down) this tick.
   const servoRates: [number, number] = [0, 0];
@@ -1478,7 +1509,7 @@ export function startSession(
     // A cinematic that locks the controls: the keys drive nothing (the world refuses them too).
     // Maj held (or the boost button held by touch): the motor's boost (lot ROBOT), recorded with the drive.
     const boost = held('shift') || touchBoost;
-    const drive = options.autopilot?.(tickIndex) ?? (cinematicLock() === 'none' && !terminalUi?.busy ? (boost ? [throttle, steering, 1] as const : [throttle, steering] as const) : [0, 0] as const);
+    const drive = options.autopilot?.(tickIndex) ?? (cinematicLock() === 'none' && !terminalUi?.busy ? (boost ? [throttle, steering, firstPerson ? 2 : 1] as const : [throttle, steering] as const) : [0, 0] as const);
     simulateTick(world, { drive, actions }, (action, result) => {
       for (const listener of actionListeners) listener(action, result);
       focusPanel.result(action, result);
@@ -1530,13 +1561,8 @@ export function startSession(
           : result === 'empty' ? ' · Pince : aucun objet à portée devant le robot'
             : result === 'placed' ? ' · Objet posé' : '';
       } else if (action.type === 'rotate-grip' && result) gripNotice = '';
-      else if ((action.type === 'interact' || (action.type === 'console' && action.op === 'insert')) && result) {
-        // A floppy just inserted into a console has been read: its text goes to the notebook.
-        const disk = world.consoles.state[action.entity]?.disk;
-        const floppy = disk ? world.room.entities.find(item => item.id === disk) : undefined;
-        if (floppy) note(diskNote(world.room.id, floppy));
-      }
     });
+    trailSpin(seconds);
     const poseSound = robotPoseSound(beforeMode, world.body.mode, world.body.head - beforeNeck);
     if (poseSound) playRobotMechanic(poseSound);
     // SONS-7: the synthesised servo replaces the recorded turn (a change of mode keeps its own recording).
@@ -1628,6 +1654,18 @@ export function startSession(
       }
       else if (moods && !firstPerson && !paused) mood.boot(now);
     }
+    // RIG-16: dizzy from turning round, in its own eyes too; never in a scene that drives it.
+    if (!moods || mood.settings.reduced || !readyToSimulate() || world.body.empty || world.animation?.locked) dizzy?.reset();
+    else if (!paused) {
+      if (world.spotBoost && !dizzyAsked) {
+        dizzyAsked = true;
+        Promise.all([import('../runtime/robot-dizzy'), import('../audio/dizzy-birds')]).then(([part, song]) => {
+          dizzy = new part.Dizziness();
+          birds = song.dizzySettings;
+        }, () => undefined);
+      }
+      dizzy?.update(world.motion, now, world.spotBoost);
+    }
     if (!moods || firstPerson || paused || !readyToSimulate()) {
       mood.input(now);
       moodPose = undefined;
@@ -1681,7 +1719,8 @@ export function startSession(
     // The drive's own reactions on top (lean, sway, teeter, shake), not under « animations réduites ».
     const driven = mood.settings.reduced || world.body.empty ? (feel.reset(), undefined)
       : feel.update(world.motion, { now, airborne: world.airborne, heading: world.heading, lean: ROBOT_MODES[world.body.mode].drive.lean });
-    const pose = withFeel(mood.pose(now, world.body.aim[0]), driven);
+    const upright = withFeel(mood.pose(now, world.body.aim[0]), driven);
+    const pose = dizzy?.pose(upright) ?? upright;
     moodPose = world.body.lamp || projector.on ? bodyOnly(pose) : pose;
   }
 
@@ -1767,6 +1806,12 @@ export function startSession(
         : sounds.play('thud', now, 1, bumpSettings(family, turn, strength));
       if (played) expose(label, `${label === 'knock' ? world.bumps : world.landings}:${family}${own ? `:${own}` : ''}`);
     };
+    // RIG-16: very dizzy, birds sing round its head, unless the author silenced its shocks.
+    if (running && dizzy && birds && dizzy.birds !== birdsHeard) {
+      birdsHeard = dizzy.birds;
+      if (world.room.settings?.actionSounds?.bump !== 'silent') sounds.play('thud', performance.now(), 1, birds());
+      expose('dizzy', String(birdsHeard));
+    }
     // ROBOT-2 (note 47): R-01's start heard: the capsule opens, R-01 unfolds, then is ready.
     if (running && world.capsules.start && !startReady) {
       const phase = world.capsules.starting;
@@ -1808,6 +1853,17 @@ export function startSession(
         }
       }
       world.blockKnocks.length = 0;
+    }
+    // SLIME-2: a slime sees R-01, touches it or is back home; its own sounds (« Sons ») replace these.
+    if (world.slimeCues.length) {
+      for (const { entity: id, event } of world.slimeCues) {
+        const slime = entityById.get(id);
+        if (!running || !slime || event === 'loses' || options.editable || options.autopilot) continue;
+        const cue = SLIME_SOUNDS[event];
+        const { gain, muffled } = soundPath(slime, world.player, audioBarriers, openForAudio, world.position(slime));
+        if (gain > 0 && sounds.play(resolveCue(cue, slime.soundCues?.[cue]), undefined, gain, undefined, muffled, { source: id })) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
+      }
+      world.slimeCues.length = 0;
     }
     if (musicSources.length && time - musicAt > 200) {
       musicAt = time;
@@ -1853,8 +1909,8 @@ export function startSession(
       const fov = firstPerson ? lensAngle() : binoculars ? zoom : terminalFov ?? 60;
       // Same world, camera and view state as the last frame: the image would be identical.
       const signature = continuous ? '' : [
-        world.revision, view.revision, view.consoleKey(world), view.blinkKey(world), view.settling || view.robotBusy ? performance.now() : 0, view.vestWorn, orbit.yaw.toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), (orbit.tilt ?? 0).toFixed(3), fov, scale, firstPerson, projector.on, photo.revision, photo.projected?.key, projector.keystone.join(','), projector.flip.join(','),
-        world.body.aim.join(','), projector.throwRatio, charging?.ticks ?? -1, moodPose ? mood.signature(seconds()) : '', feel.active ? seconds().toFixed(3) : '',
+        world.revision, view.revision, view.consoleKey(world), view.blinkKey(world), view.settling || view.robotBusy ? performance.now() : 0, view.vestWorn, (orbit.yaw + spinLag).toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), (orbit.tilt ?? 0).toFixed(3), fov, scale, firstPerson, projector.on, photo.revision, photo.projected?.key, projector.keystone.join(','), projector.flip.join(','),
+        world.body.aim.join(','), projector.throwRatio, charging?.ticks ?? -1, moodPose ? mood.signature(seconds()) : '', feel.active || dizzy?.active ? seconds().toFixed(3) : '',
         cinematic ? `${cinematic.position.join(',')}|${cinematic.target.join(',')}|${cinematic.fov}|${cinematic.roll}` : '',
       ].join('|');
       const draw = continuous || signature !== drawnSignature || capturePending || awaitingRestore || firstPlayableMs === undefined;
@@ -1925,7 +1981,6 @@ export function startSession(
           captureFailed = !shot;
           if (shot && sounds.play(resolvedActionSound(world.room, 'photo'))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
           if (shot) {
-            for (const clue of shot.clues) note(photoNote(world.room.id, clue));
             // The logic learns what the photo shows (geometry only); World sets the 1:1 throw.
             queue.push({ type: 'photo', content: shot.content });
             expose('photoImages', shot.content.images.map(image => image.image).join(','));
@@ -1939,7 +1994,9 @@ export function startSession(
       exposeNumbers('robotHeading', () => world.heading.toFixed(3), world.heading);
       exposeNumbers('robotPosition', () => fixed(3, world.player), ...world.player);
       expose('photos', String(photo.revision));
-      const announcements = world.announcements();
+      if (heardClue && performance.now() >= heardClue.until) heardClue = undefined;
+      const spoken = world.announcements();
+      const announcements = spoken.length || !heardClue ? spoken : [{ entity: heardClue.entity, message: heardClue.message, tones: '', progress: 0 }];
       expose('announcement', announcementHud.update(announcements));
       ziaUi?.update();
       if (playerHistory) {
@@ -2083,11 +2140,17 @@ export function startSession(
         fellUntil = performance.now() + 3000;
         expose('falls', String(fallsSeen));
       }
-      const statusMessage = performance.now() < disconnectedUntil ? 'Connexion perdue : R-01 repart de son point de départ.'
+      const line = performance.now() < disconnectedUntil ? 'Connexion perdue : R-01 repart de son point de départ.'
         : performance.now() < fellUntil ? 'Chute ! R-01 repart du dernier endroit sûr.'
         : world.capsules.starting === 'closed' ? CAPSULE_PROMPT : world.capsules.starting === 'opening' ? 'Ouverture de la capsule…'
-        : playing && (playing.camera || playing.lock !== 'none') ? `Cinématique${playing.skippable ? touch ? ' · Touche l’écran : passer' : ' · Entrée : passer' : ''}` : statusLine(world, { touch, firstPerson, captureFailed, photos: photo.revision, projecting: projector.on, projectionThrow: projector.throwRatio, gripNotice: gripNotice + capabilityNotice, target, targets: list });
-      if (statusShown !== statusMessage) status.textContent = statusShown = statusMessage;
+        : playing && (playing.camera || playing.lock !== 'none') ? `Cinématique${playing.skippable ? touch ? ' · Touche l’écran : passer' : ' · Entrée : passer' : ''}` : statusParts(world, { touch, firstPerson, captureFailed, photos: photo.revision, projecting: projector.on, projectionThrow: projector.throwRatio, gripNotice: gripNotice + capabilityNotice, target, targets: list });
+      const { act, note } = typeof line === 'string' ? { act: '', note: line } : line;
+      if (statusShown !== `${act}|${note}`) {
+        statusShown = `${act}|${note}`;
+        // What the keys do is on the things themselves: here for screen readers only.
+        status.classList.toggle('status-quiet', !note);
+        status.replaceChildren(...(act ? [Object.assign(document.createElement('span'), { className: 'visually-hidden', textContent: note ? `${act} · ` : act })] : []), note);
+      }
       expose('target', target?.id ?? '');
       expose('targets', String(list.length));
       // Touch and mouse: the same actions as E, G, R and T, on the things themselves (TACTILE-1).
@@ -2254,11 +2317,6 @@ export function startSession(
     if (key === 'c' && !event.repeat && ziaUi) {
       ziaUi.togglePhone();
       wake();
-    }
-    if (key === 'm' && !event.repeat && !options.editable && (notes.open || allowed('notebook'))) {
-      pressed.clear();
-      world.stopDrive();
-      notes.toggle();
     }
   }, { signal });
   // What the session holds in use follows the inputs that change it, after their handlers.
@@ -2478,12 +2536,19 @@ export function startSession(
        * The start moved (lot BUGS-1): R-01 goes there in this view, nothing rebuilt. False when the
        * change needs a new view (another start capsule).
        */
-      start(spawn: readonly [number, number, number], capsule?: Parameters<World['editStart']>[1]) {
-        if (!world.editStart([...spawn], capsule)) return false;
+      start(spawn: readonly [number, number, number], capsule?: Parameters<World['editStart']>[1], heading?: number) {
+        if (!world.editStart([...spawn], capsule, heading)) return false;
         expose('robotPosition', world.player.map(value => value.toFixed(3)).join(','));
         drawnSignature = undefined;
         wake();
         return true;
+      },
+      /** R-01's own settings changed (battery, modes, straitjacket): it takes its new pose at once, nothing rebuilt nor animated. */
+      robot(room: Parameters<World['editRobot']>[0]) {
+        world.editRobot(room);
+        view.settleRobot(world);
+        drawnSignature = undefined;
+        wake();
       },
       /** Lamps added, removed or set otherwise (lot LAMPES-1): false when a new view is needed. */
       editLights(room: Parameters<View['editLights']>[0]) {
@@ -2536,6 +2601,11 @@ export function startSession(
       camera(pose?: CameraPose) {
         studioCamera = pose;
         drawnSignature = undefined;
+        wake();
+      },
+      /** What a cinematic camera sees, small in a corner of the edit view (none: nothing). */
+      inset: (pose?: CameraPose, box?: Parameters<View['setInset']>[1]) => {
+        view.setInset(pose, box);
         wake();
       },
       /** Where the editor's camera stands and what it looks at (to make a virtual camera of it). */
@@ -2685,9 +2755,6 @@ export function startSession(
       baselineLost = clock.lostTicks;
       latest = undefined;
     },
-    /** The robot's notebook (M) and its dialog. */
-    notebook,
-    toggleNotebook: () => { if (notes.open || allowed('notebook')) notes.toggle(); },
     /** Z-11: the play ends by a restart (before the next play reads the history). */
     endPlay: (ending: PlayEnding) => playerHistory?.end(ending),
     dispose() {
@@ -2711,7 +2778,6 @@ export function startSession(
       touchControls?.dispose();
       focusPanel.dispose();
       terminalUi?.dispose();
-      notes.dispose();
       unsubscribe();
       controller.abort();
       suspend();

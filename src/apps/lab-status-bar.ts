@@ -1,5 +1,5 @@
 import './lab-status-bar.css';
-import { stampText } from '../loading/build-stamp';
+import { labStampText } from '../loading/build-stamp';
 
 /**
  * The Lab's status bar (lot LAB-1, greg 2026-12-16): one thin line along the bottom of the page,
@@ -17,7 +17,7 @@ export function mountLabStatusBar(host: HTMLElement, sources: readonly string[] 
   notice.setAttribute('role', 'status');
   const hover = document.createElement('span');
   hover.dataset.statusBarHover = '';
-  const version = Object.assign(document.createElement('span'), { textContent: stampText() });
+  const version = Object.assign(document.createElement('span'), { textContent: labStampText() });
   version.dataset.statusBarVersion = '';
   bar.append(notice, hover, version);
   document.body.append(bar);

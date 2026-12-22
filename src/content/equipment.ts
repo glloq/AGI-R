@@ -7,6 +7,8 @@ import { artworkNames } from './surface-materials';
 import { ziaTintWords, type ZiaTint } from './zia-screens';
 import { aiCast, type AiCastId } from './ai-cast';
 import { puzzleWords } from './puzzles';
+import { catalogue, MINI_GAMES } from './mini-games';
+import { cabinetKey, GENERATIONS, PROFILES } from './mini-game-generations';
 import { kitAssets } from './kit-catalog';
 import type { KitAssetId } from './asset-kit';
 import { CANVASES, PROJECTORS, projectorIds } from './projectors';
@@ -20,6 +22,9 @@ export interface EquipmentModel {
   readonly label: string;
   /** Heading the model is shown under (lot LAMPES-1: where the lamp goes). */
   readonly group?: string;
+  /** A second line under the name, and more on hover. */
+  readonly detail?: string;
+  readonly hint?: string;
 }
 
 /** Lamps of one place: a kit model takes its catalogue name unless one is given. */
@@ -319,11 +324,14 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   // easiest to the hardest for the player; solved, it gives its signal (a light, a door…).
   minigame: {
     name: 'Mini-jeux',
-    short: 'Son jeu se choisit dans l’inspecteur ; réussi, il donne son signal.',
-    help: 'Choisissez une génération et son jeu dans l’inspecteur. Une victoire active le signal de la borne.',
+    short: 'Choisissez la borne ici, puis son jeu dans l’inspecteur.',
+    help: 'Quatre générations de bornes, chacune avec ses propres jeux. Une borne a un seul jeu, choisi dans l’inspecteur ; une victoire active son signal.',
     types: [],
-    // MJ-12 (greg 2026-12-13): one cabinet; its game is chosen in the inspector.
-    models: [{ value: 'prefab:arcade-cabinet', label: 'Borne d’arcade' }],
+    // BORNES-1 (greg 2026-12-22): the cabinet, so its generation, is chosen here; its game in the inspector.
+    models: GENERATIONS.map(id => {
+      const games = catalogue(id).map(game => MINI_GAMES[game].label);
+      return { value: `prefab:${cabinetKey(id)}`, label: PROFILES[id].label, group: 'Bornes', detail: `${games.length} jeux`, hint: games.join(', ') };
+    }),
     next: 'when',
     unlinked: 'Ne donne son signal à rien encore',
   },
@@ -345,7 +353,7 @@ export interface EquipmentItem {
   /** Nothing pairs with it: no socket for the object, or the socket's object is missing. */
   readonly lonely?: boolean;
   readonly kind?: 'item' | 'socket';
-  /** A display: a clue (noted in the notebook), revealed by the robot's lamp or a light. */
+  /** A display: a clue, revealed by the robot's lamp or a light. */
   readonly tags?: readonly string[];
   /** Wires into a speaker or out of a camera, and reactions that name it. */
   readonly wires: number;

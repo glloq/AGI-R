@@ -4,6 +4,7 @@ import { type Entity } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
 import { World } from '../src/runtime/world';
 import { robotDimensions } from '../src/runtime/robot';
+import { SPIN_STEPS } from '../src/runtime/tracked-drive';
 import { replay } from '../src/runtime/replay';
 
 /** Lot ROBOT (greg, 2026-12-16): the boost on Maj, the drift above the normal top speed, the loss of control. */
@@ -52,6 +53,66 @@ describe('boost du robot (lot ROBOT)', () => {
     drive(off, 2, 1, 0, true);
     expect(off.driveBoost).toBe(false);
     expect(speed(off)).toBeCloseTo(robotDimensions.speed, 2);
+  });
+
+  it('RIG-16 (greg 2026-12-22) : Maj sur place accélère par paliers, jusqu’à 3 à 4 fois, dans chaque forme, sans déraper', () => {
+    for (const start of ['compact', 'tall', 'humanoid'] as const) {
+      const modes = { robotModes: { allowed: ['compact', 'tall', 'humanoid'], start } };
+      const normal = new World(room([], [0, 0, 0], modes)), boosted = new World(room([], [0, 0, 0], modes));
+      drive(normal, 1, 0, 1);
+      const usual = Math.abs(normal.motion.turn);
+      const rates: number[] = [];
+      let at = 0;
+      for (const until of [1.2, 3.2, 5.5, 8.5, 12]) {
+        drive(boosted, until - at, 0, 1, true);
+        at = until;
+        rates.push(Math.abs(boosted.motion.turn) / usual);
+      }
+      expect(rates.map(rate => Number(rate.toFixed(2))), start).toEqual(SPIN_STEPS.map(([, agility]) => agility));
+      expect(boosted.controlLosses + Number(boosted.motion.sliding), start).toBe(0);
+      expect(boosted.player, start).toEqual(normal.player);
+      // The boost let go: the ordinary turn is back at once; the keys let go, it stops.
+      drive(boosted, 0.2, 0, 1);
+      expect(Math.abs(boosted.motion.turn), start).toBeLessThan(usual * 1.25);
+      drive(boosted, 0.3);
+      expect(boosted.motion.turn, start).toBe(0);
+    }
+  });
+
+  it('RIG-16 : en vue du robot la rotation reste modérée ; une sauvegarde en pleine rotation reprend au même palier', () => {
+    const eyes = new World(room([], [0, 0, 0])), out = new World(room([], [0, 0, 0]));
+    for (let tick = 0; tick < 300; tick++) {
+      eyes.drive(0, 1, TICK, true, true);
+      out.drive(0, 1, TICK, true);
+    }
+    expect(Math.abs(eyes.motion.turn)).toBeLessThan(3);
+    const back = World.restore(room([], [0, 0, 0]), out.snapshot())!;
+    drive(back, 0.5, 0, 1, true);
+    drive(out, 0.5, 0, 1, true);
+    expect(back.snapshot()).toEqual(out.snapshot());
+  });
+
+  it('RIG-16 : à l’arrêt sans tourner, en marche arrière ou coupé par le niveau, pas de boost sur place ; il coûte le double', () => {
+    const still = new World(room());
+    drive(still, 0.5, 0, 0, true);
+    expect(still.driveBoost).toBe(false);
+    const off = new World(room([], [0, 0, 0], { capabilities: { boost: 'off' } })), plain = new World(room([], [0, 0, 0]));
+    drive(off, 1, 0, 1, true);
+    drive(plain, 1, 0, 1);
+    expect(off.motion.turn).toBe(plain.motion.turn);
+    const battery = { battery: { capacity: 100, perMetre: 0, perRadian: 1, lampPerSecond: 0, idlePerSecond: 0 } };
+    const cost = (boost: boolean) => {
+      const world = new World(room([], [0, 0, 0], undefined, battery));
+      let turned = 0, last = world.heading;
+      for (let tick = 0; tick < 30; tick++) {
+        world.drive(0, 1, TICK, boost);
+        turned += Math.abs(Math.atan2(Math.sin(world.heading - last), Math.cos(world.heading - last)));
+        last = world.heading;
+      }
+      return (100 - world.body.charge!) / turned;
+    };
+    expect(cost(false)).toBeCloseTo(1, 5);
+    expect(cost(true)).toBeCloseTo(2, 5);
   });
 
   it('en virage au boost le tank dérape : sa vitesse réelle part sur le côté', () => {

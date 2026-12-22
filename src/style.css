@@ -25,6 +25,8 @@ output { position: absolute; color: #f3fafc; background: #101820eb; padding: 6px
 [data-hud] { top: 14px; right: 14px; font-variant-numeric: tabular-nums; }
 [data-status] { bottom: 16px; left: 16px; }
 output:empty { display: none; }
+/* Nothing but the keys' acts, already on the things: kept for screen readers. */
+[data-status].status-quiet { padding: 0; background: none; }
 .controls { color: var(--muted); }
 /* Playable pages: one bar, then the game view over the remaining height. */
 .game-bar { align-items: center; margin-bottom: 8px; }
@@ -527,13 +529,6 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .studio-modal::backdrop { background: rgba(0, 0, 0, .55); }
 .studio-modal label { display: grid; gap: 4px; margin: 8px 0; }
 .studio-modal h2 { margin-top: 0; }
-.notebook { width: min(36rem, calc(100% - 2rem)); max-height: calc(100vh - 3rem); overflow: auto; color: inherit; background: #17252e; border: 1px solid #2f4450; border-radius: 6px; }
-.notebook::backdrop { background: rgba(0, 0, 0, .55); }
-.notebook h2 { margin-top: 0; }
-.notebook h3 { margin: 12px 0 4px; font-size: 1rem; color: var(--accent); }
-.notebook ul { margin: 0; padding-left: 1.1rem; }
-.notebook li { margin: 6px 0; }
-.notebook li p { margin: 2px 0 0; white-space: pre-line; }
 /* Editor tool modes, over the view (top right, under the settings bar, from top to bottom): view,
    selection, move, rotate, scale, then « Garder les proportions ». */
 .editor-tools { position: absolute; right: 8px; top: 44px; z-index: 3; display: flex; flex-direction: column; gap: 3px; padding: 4px; border-radius: 6px; background: rgba(12, 17, 21, .82); }

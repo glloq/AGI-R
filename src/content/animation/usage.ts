@@ -60,7 +60,7 @@ export function newClipFor(animations: Animations | undefined, usage: ClipUsage,
     case 'robot': return newClip(animations, label, { duration: 4, tracks: [{ id: 'robot', type: 'robot', enabled: true, actions: [{ t: 0, do: 'react', mood: 'yes' }] }] });
     case 'cinematic': return newClip(animations, label, {
       duration: 4, cinematic: { lock: 'move', skippable: true },
-      tracks: camera ? [{ id: 'camera', type: 'camera', enabled: true, shots: [{ t: 0, camera }], path: 'linear' }] : [],
+      tracks: camera ? [{ id: 'camera', type: 'camera', enabled: true, shots: [{ t: 0, camera }], path: 'flow' }] : [],
     });
   }
 }

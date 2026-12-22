@@ -1671,7 +1671,7 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
           if (active.soundPurpose === 'ambience') {
             const decor = keyed(el('input', { type: 'checkbox', checked: !!active.soundDecor }), 'decor');
             decor.onchange = () => update({ ...active, soundDecor: decor.checked ? true : undefined });
-            inspector.append(field('Son seul, sans sous-titre ni carnet', decor));
+            inspector.append(field('Son seul, sans sous-titre', decor));
           }
           if (!active.soundDecor) inspector.append(field('Annonce', message));
           // MUSIQUE-1 (docs/136): a music of four tracks takes the place of the tune of digits.

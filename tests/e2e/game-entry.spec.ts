@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { enterThroughBoot, serveCampaignFixture, untilPlayable } from './helpers';
 
-test('le jeu, à la racine, joue le niveau N1 : vue, progression, carnet, sans en-tête ni fichier du Lab', async ({ page }) => {
+test('le jeu, à la racine, joue le niveau N1 : vue, progression, sans en-tête ni fichier du Lab', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(String(error)));
   const scripts: string[] = [];
@@ -20,17 +20,13 @@ test('le jeu, à la racine, joue le niveau N1 : vue, progression, carnet, sans e
   // R-01 starts folded (« Tank compact »).
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-modes', 'compact:active tall humanoid');
   await expect(page.locator('#boot')).toBeHidden();
-  // The player's own controls only: help, settings, notebook.
+  // The player's own controls only: help, settings.
   await expect(page.getByRole('button', { name: 'Aide' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Réglages', exact: true })).toBeVisible();
   for (const name of ['Exporter', 'Charger', 'Éditer', 'Studio']) await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
   await expect(page.locator('a[href*="page="]')).toHaveCount(0);
   // No chunk of the Studio or the Lab is downloaded.
   expect(scripts.filter(url => /\/(lab|studio|sandbox|benchmark|demo|object-panel|resource-monitor)[-.][^/]*\.js/.test(url))).toEqual([]);
-  // The notebook opens with N, like in the Lab's Player.
-  await page.locator('canvas[data-robot-model]').focus();
-  await page.keyboard.press('m');
-  await expect(page.getByRole('dialog', { name: /Carnet/ })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

@@ -28,7 +28,7 @@ import { comparisonText, type Comparison } from '../content/signal-compare';
 import { lineOfPiece } from '../content/conveyor-line';
 import { addDetent, facingChoices, makeTravel, mechanismFields, mechanismHints, moveDetent, removeDetent, readTravel, resizePattern, shownNumber, storedNumber, travelDirections, type Field } from '../content/mechanism-fields';
 import type { mountSandboxEditor } from './sandbox-editor';
-import { capabilityIds, capabilityLabels, type CapabilityId } from '../content/level-settings';
+import { offeredCapabilityIds, capabilityLabels, type CapabilityId } from '../content/level-settings';
 import { el, field } from './dom';
 import { AMBIENCE_LABELS, isAmbiencePoint } from '../content/pieces';
 import { MAX_SOUND_REACH, MIN_SOUND_REACH } from '../content/sound-cues';
@@ -604,7 +604,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     // Capability floppies (docs/30): the capability installed by a console that accepts the floppy.
     const grants = el('select', {});
     grants.add(new Option('Aucune (décorative)', ''));
-    for (const id of capabilityIds) grants.add(new Option(capabilityLabels[id], id));
+    for (const id of offeredCapabilityIds) grants.add(new Option(capabilityLabels[id], id));
     grants.value = disk.grants ?? '';
     const grantsField = field('Capacité accordée', grants);
     let image: Artwork | undefined = disk.image;
@@ -957,7 +957,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       } else if (issue.tab === 'robot') {
         // R-01's settings are in this inspector (greg 2026-12-11).
         const go = el('button', { type: 'button', className: 'link-button', title: 'Ouvrir les réglages du robot' }, 'Régler…');
-        go.onclick = () => showRobot(true);
+        go.onclick = () => editor.selectRobot();
         item.append(' ', go);
       } else if (issue.tab && actions.openLevel) {
         const go = el('button', { type: 'button', className: 'link-button', title: 'Ouvrir le réglage concerné' }, 'Régler…');
@@ -1945,15 +1945,14 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   };
   /** The entity whose reading view is shown: its fold is set again only for another entity. */
   let readingOf: string | undefined;
-  /** R-01's settings shown instead of the level's summary, until an object is chosen. */
-  let robotShown = false;
   /** The light shown in the inspector (LUMIERE-PIECE): `''` the level's, a room's id, undefined none. */
   let lightShown: string | undefined;
   /** What the panel shows: the entity (or the room) as it is now. */
   function currentKey() {
     const room = editor.editing ? editor.document : undefined;
     const entity = editor.selection;
-    if (room && !entity && robotShown) return `robot|${documentStamp(room)}`;
+    // R-01, or the capsule it starts in: every setting of the robot, whichever was clicked (greg 2026-12-22).
+    if (room && editor.robotSelected) return `robot:${entity?.id ?? ''}|${documentStamp(room)}`;
     if (room && !entity && lightShown !== undefined) return `light:${lightShown}|${documentStamp(room)}|${JSON.stringify(room.lighting)}|${JSON.stringify(room.floorPlan?.rooms ?? [])}`;
     // The level's terminal (which object holds the program) changes the card of consoles and terminals.
     return room ? `${entity?.id ?? 'room'}|${entity ? JSON.stringify(entity) : documentStamp(room)}|${room.terminals?.map(item => `${item.entity}:${item.label}`).join(',') ?? ''}` : '';
@@ -1978,14 +1977,19 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     }
     const body = el('div', { className: 'settings-body' });
     let readingView: HTMLElement | undefined;
-    if (!entity && robotShown) {
-      // R-01 chosen in the scene tree (greg 2026-12-11): every setting of the robot for this level.
+    if (editor.robotSelected) {
+      // R-01 chosen in the view or in the scene tree (greg 2026-12-11): every setting of the robot for this level.
       const back = el('button', { type: 'button', className: 'link-button', title: 'Revenir au résumé du niveau' }, '← Niveau');
       back.dataset.robotBack = '';
-      back.onclick = () => showRobot(false);
+      back.onclick = () => editor.select(undefined);
       body.append(back, robotSettings(room, {
         document: () => editor.document,
-        commit: next => editor.commit(next),
+        // Direct, from its capsule or from another one: R-01 stays chosen, whatever holds it now.
+        commit: next => {
+          const done = editor.commit(next);
+          if (done && !editor.robotSelected) editor.selectRobot();
+          return done;
+        },
         select: id => editor.select(id),
         ...(actions.arm ? { placeStart: () => actions.arm!('spawn') } : {}),
         refresh: () => void render(true),
@@ -1993,6 +1997,9 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         ...(actions.animate ? { animate: actions.animate } : {}),
       }));
       actions.planSlot?.replaceChildren();
+      // Its capsule's own settings after them (recharge, light).
+      const capsule = entity?.mechanism && genericSection(entity, entity.mechanism);
+      if (capsule) body.append(capsule);
     } else if (!entity && lightShown !== undefined) {
       // The level's light, or a room's (lot LUMIERE-PIECE): from the « Lumière » rows of the tree.
       const host: LightInspectorHost = {
@@ -2089,28 +2096,12 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       readingOf = entity?.id;
     } else if (readingView) container.append(readingView);
   }
-  const robotListeners = new Set<(shown: boolean) => void>();
   const lightListeners = new Set<(shown: string | undefined) => void>();
   /** Shows the level's light (`''`) or a room's in the inspector, the selection emptied; undefined leaves it. */
   function showLight(target: string | undefined) {
-    if (target !== undefined && editor.selection) editor.select(undefined);
-    if (target !== undefined && robotShown) {
-      robotShown = false;
-      for (const listener of robotListeners) listener(false);
-    }
+    if (target !== undefined && (editor.selection || editor.robotSelected)) editor.select(undefined);
     lightShown = target;
     for (const listener of lightListeners) listener(target);
-    void render(true);
-  }
-  function showRobot(on: boolean) {
-    if (on && lightShown !== undefined) {
-      lightShown = undefined;
-      for (const listener of lightListeners) listener(undefined);
-    }
-    if (on && editor.selection) editor.select(undefined);
-    if (robotShown === on) return void render(true);
-    robotShown = on;
-    for (const listener of robotListeners) listener(on);
     void render(true);
   }
   // Another face of the same wall or floor clicked: « Face visée » follows it.
@@ -2120,12 +2111,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   });
   const stop = editor.onChange(() => {
     if (editingMiniGame) return;
-    // Another choice (an object) closes the robot's settings.
-    if (robotShown && editor.selection) {
-      robotShown = false;
-      for (const listener of robotListeners) listener(false);
-    }
-    if (lightShown !== undefined && editor.selection) {
+    if (lightShown !== undefined && (editor.selection || editor.robotSelected)) {
       lightShown = undefined;
       for (const listener of lightListeners) listener(undefined);
     }
@@ -2139,14 +2125,10 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   });
   return {
     render: () => render(true),
-    /** Shows (or leaves) the robot's settings, the selection emptied. */
-    showRobot,
-    get robotShown() { return robotShown; },
     /** Shows the level's light (`''`) or a room's (LUMIERE-PIECE). */
     showLight,
     get lightShown() { return lightShown; },
     onLight(listener: (shown: string | undefined) => void) { lightListeners.add(listener); return () => lightListeners.delete(listener); },
-    onRobot(listener: (shown: boolean) => void) { robotListeners.add(listener); return () => robotListeners.delete(listener); },
     dispose: () => { stop(); stopAimed(); container.replaceChildren(); },
   };
 }

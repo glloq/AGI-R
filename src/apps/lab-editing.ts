@@ -26,6 +26,7 @@ import type { CensusRoots } from '../rendering/resource-census';
 import type { EditLight } from '../rendering/view';
 import { mountViewAids } from './view-aids';
 import { lazyPart } from './lab-outdated';
+import { beginLabLoad } from '../loading/lab-loader';
 import type { ModelManifest } from '../content/model-manifest';
 import type { startSession } from './session';
 
@@ -68,6 +69,7 @@ export function mountLabEditing(lab: LabEditingHost) {
   const editor = mountSandboxEditor(host, stage, host.querySelector<HTMLButtonElement>('[data-edit-mode]')!, {
     session: lab.session,
     rebuild: lab.rebuild,
+    beforeSwitch: (room, editable) => beginLabLoad(`${editable ? 'edit' : 'play'}:${room.id}`, `${editable ? 'Vue d’édition de' : 'Essai de'} « ${room.title} »`),
     // From the inspector: « Orchestrer », on a reaction of the selection or a new one.
     reactions: request => void (async () => { await (await automationMode())?.reactions(request); })(),
     openLogic: target => openLogic(target),
@@ -87,8 +89,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     // « Conduits » of the « Outils » tab (lot CD-1): « Voir dans le plan 2D ».
     openPlanDuct: id => floorPlan.open({ kind: 'duct', id }),
   });
-  // A click on R-01 in the view opens its settings (its drag moves the start, réponse 201).
-  const tools = mountStudioTools(stage, editor, lab.session, { robot: () => settings.showRobot(true) });
+  const tools = mountStudioTools(stage, editor, lab.session);
   const shell = host.querySelector<HTMLElement>('[data-studio]')!;
   // Play: only the game view and the header (without « Plan » and « Réglages niveau », which edit
   // the room); edit: catalogue, view and inspector.
@@ -139,14 +140,14 @@ export function mountLabEditing(lab: LabEditingHost) {
   const lightingPanel = mountLightingPanel(host, editor);
   // « Réglages niveau » (docs/33): one modal with tabs, loaded on its first opening.
   let levelDialog: LevelDialog | undefined;
-  const levelLoading = lazyPart(() => import('./level-dialog').then(({ mountLevelDialog }) => mountLevelDialog(host, editor, {
+  const levelLoading = lazyPart('Réglages du niveau', () => import('./level-dialog').then(({ mountLevelDialog }) => mountLevelDialog(host, editor, {
     openPlan: () => floorPlan.open(),
     openLights: () => void lightingPanel.open(),
     test: () => { if (editor.editing) host.querySelector<HTMLButtonElement>('[data-edit-mode]')!.click(); },
     export: () => host.querySelector<HTMLDialogElement>('[data-export]')!.showModal(),
     view: editView,
     ...(lab.resources ? { resources: lab.resources } : {}),
-    openRobot: () => settings.showRobot(true),
+    openRobot: () => editor.selectRobot(),
     openLogic,
     addPiece: value => catalogAdd(value),
   })));
@@ -180,9 +181,9 @@ export function mountLabEditing(lab: LabEditingHost) {
     else if (!count) editor.report('Tous les objets en contact sont déjà liés.');
   }, part => void openLevel('ambience', part, true), () => {
     // The robot row: its settings for the level in the inspector (greg 2026-12-11).
-    settings.showRobot(true);
+    editor.selectRobot();
   }, {
-    robotShown: () => settings.robotShown,
+    robotShown: () => editor.robotSelected,
     // The light of the level and of each room, in the inspector (lot LUMIERE-PIECE).
     showLight: target => {
       // The inspector itself shows the light: the level's settings docked in its place step aside.
@@ -202,11 +203,11 @@ export function mountLabEditing(lab: LabEditingHost) {
   });
   host.querySelector<HTMLButtonElement>('[data-open-level]')!.onclick = () => void openLevel();
   let sounds: SoundEditor | undefined;
-  const soundsLoading = lazyPart(() => import('./sound-editor').then(({ mountSoundEditor }) => mountSoundEditor({ host, editor, openLogic })));
+  const soundsLoading = lazyPart('Atelier Sons', () => import('./sound-editor').then(({ mountSoundEditor }) => mountSoundEditor({ host, editor, openLogic })));
   // Mode « Animer » (docs/39): dock, library and inspector of the animations, loaded on first use.
   let animation: AnimationEditor | undefined;
   // Each atelier loads on first use; a failed load is forgotten and told (lab-outdated.ts).
-  const animationLoading = lazyPart(() => import('./animation-editor').then(({ mountAnimationEditor }) => mountAnimationEditor({
+  const animationLoading = lazyPart('Atelier Animer', () => import('./animation-editor').then(({ mountAnimationEditor }) => mountAnimationEditor({
     host, editor, session: lab.session,
     ...(lab.modelManifest ? { modelManifest: lab.modelManifest } : {}),
     restart: start => lab.rebuild(lab.session().world.room, false, start),
@@ -237,7 +238,7 @@ export function mountLabEditing(lab: LabEditingHost) {
   host.querySelector<HTMLButtonElement>('[data-animate-mode]')!.onclick = async () => { await (await animationMode())?.toggle(); };
   // Atelier « Orchestrer » (docs/41 § 5): the wiring as a graph, loaded on first use.
   let automation: AutomationEditor | undefined;
-  const automationLoading = lazyPart(() => import('./automation-editor').then(({ mountAutomationEditor }) => mountAutomationEditor({
+  const automationLoading = lazyPart('Atelier Orchestrer', () => import('./automation-editor').then(({ mountAutomationEditor }) => mountAutomationEditor({
     host, editor, session: lab.session,
     // From the wiring to what is written in time: « Animer », on the animation a block commands.
     animate: clip => void (async () => {
@@ -296,7 +297,7 @@ export function mountLabEditing(lab: LabEditingHost) {
   host.querySelector<HTMLButtonElement>('[data-automate-mode]')!.onclick = async () => { await (await automationMode())?.toggle(); };
   // Page « ZIA » (docs/47 § 12): the programs of the room's consoles, loaded on first use.
   let terminals: TerminalEditor | undefined;
-  const terminalsLoading = lazyPart(() => import('./terminal-editor').then(({ mountTerminalEditor }) => mountTerminalEditor({ host, editor, session: lab.session, openLogic })));
+  const terminalsLoading = lazyPart('Atelier ZIA', () => import('./terminal-editor').then(({ mountTerminalEditor }) => mountTerminalEditor({ host, editor, session: lab.session, openLogic })));
   async function terminalsMode() {
     sounds?.setOn(false);
     if (animation?.on) await animation.setOn(false);
@@ -314,7 +315,7 @@ export function mountLabEditing(lab: LabEditingHost) {
   host.querySelector<HTMLButtonElement>('[data-terminals-mode]')!.onclick = async () => { await (await terminalsMode())?.toggle(); };
   // Atelier « Meshs » (docs/53): the room's assets made, modelled and published, loaded on first use.
   let meshes: MeshEditor | undefined;
-  const meshesLoading = lazyPart(() => import('./mesh-editor').then(({ mountMeshEditor }) => mountMeshEditor({
+  const meshesLoading = lazyPart('Atelier Meshs', () => import('./mesh-editor').then(({ mountMeshEditor }) => mountMeshEditor({
     host, editor, session: lab.session,
     published: async id => { await lab.modelPublished?.(id); },
     place: id => {
@@ -373,8 +374,6 @@ export function mountLabEditing(lab: LabEditingHost) {
       else host.querySelector<HTMLButtonElement>('[data-anim-tab="robot"]')?.click();
     })(),
   });
-  // The robot's row of the tree is the chosen one while the inspector shows its settings.
-  const stopRobot = settings.onRobot(() => sceneTreePanel.render());
   const stopLight = settings.onLight(() => sceneTreePanel.render());
   // Catalogue: drag into the view (surface-aware preview), or click to drop at the view centre.
   function catalogAdd(value: string) {
@@ -584,7 +583,6 @@ export function mountLabEditing(lab: LabEditingHost) {
       terminals?.dispose();
       meshes?.dispose();
       sounds?.dispose();
-      stopRobot();
       stopLight();
       settings.dispose();
       meshPanel.dispose();

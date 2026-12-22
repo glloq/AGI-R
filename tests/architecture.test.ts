@@ -145,16 +145,18 @@ test('le moteur des terminaux est une famille chargée à la demande par le jeu 
   expect(staticClosure('src/game.ts', { dynamic: true })).toContain('runtime/terminal-engine.ts');
 });
 
-test('le jeu (index.html) et le Studio (studio/index.html) ont le même écran de démarrage classique', () => {
-  // Besides its title and script, the game has the redirection of the former Studio links (lot G10)
-  // and, over the classic screen (compact card, fallback), the host of its Neural Boot (lot NB).
+test('le jeu a son Neural Boot, le Studio et le Lab leur petite fenêtre de chargement (docs/154)', () => {
+  // The game has the redirection of the former Studio links (lot G10) and, over the classic screen
+  // (compact card, fallback), the host of its Neural Boot (lot NB).
   const game = readFileSync('index.html', 'utf8');
   const studio = readFileSync('studio/index.html', 'utf8');
   expect(game).toContain('<script type="module" src="/src/game.ts"></script>');
   expect(game).toContain("location.replace('studio/'");
   expect(game).toContain('<div id="neural-boot"></div>');
-  const styles = (html: string) => /<style>[\s\S]*?<\/style>/.exec(html)![0].replace(/ *\/\* Neural Boot[\s\S]*?\n    #neural-boot \{[^\n]*\n/, '');
-  const screen = (html: string) => /<section id="boot"[\s\S]*?<\/section>/.exec(html)![0].replace(/^(<section id="boot"[^>]*) hidden>/, '$1>');
-  expect(styles(game)).toBe(styles(studio));
-  expect(screen(game)).toBe(screen(studio));
+  // The Lab has greg's cube, inline, and neither the Neural Boot nor the former V5 screen; its window
+  // never reaches the game.
+  expect(studio).toContain('class="lab-cube"');
+  expect(studio).not.toMatch(/neural-boot|boot-logo-screen|boot-transmission/);
+  expect(staticClosure('src/main.ts').filter(path => /neural-boot|boot-screen|boot-page/.test(path))).toEqual([]);
+  expect(staticClosure('src/game.ts', { dynamic: true })).not.toContain('loading/lab-loader.ts');
 });

@@ -3,6 +3,7 @@ import { hangarWithJump } from './hangar-with-jump';
 import { SuspensionRig } from '../src/rendering/suspension-rig';
 import { TRACKS } from '../src/runtime/suspension';
 import { World } from '../src/runtime/world';
+import { robotSize } from '../src/runtime/robot';
 
 it('le saut : chenilles pendantes en l’air, châssis qui s’enfonce à l’atterrissage puis se stabilise', () => {
   const world = new World(hangarWithJump());
@@ -41,6 +42,7 @@ it('RIG-1 : en chute la caisse tombe avec le robot (aucun retard au-dessus des c
   const rig = new SuspensionRig();
   const state = { y: 0, airborne: false };
   const world = {
+    size: robotSize(),
     get player() { return [0, state.y, 0]; },
     get airborne() { return state.airborne; },
     trackSamples: () => {

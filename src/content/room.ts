@@ -358,7 +358,7 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('printer'), sheet: id, seconds: z._default(num(0.5, 30), 3) }),
   /**
    * Speaker or intercom (v30, docs/engine/30): when its input turns on, or when R-01 presses E on it,
-   * it speaks `message` (a subtitle, kept in the notebook) and plays `tones`, a tune of digits 0–9 (32 at most since SO-M5)
+   * it speaks `message` (a subtitle) and plays `tones`, a tune of digits 0–9 (32 at most since SO-M5)
    * (one note each, also written in the subtitle), for `seconds` at least. Output: speaking.
    */
   z.strictObject({
@@ -521,6 +521,12 @@ const mechanisms = z.discriminatedUnion('type', [
      * The lift leaves once they are shut. Optional, no migration.
      */
     landings: z.optional(z.array(z.array(id).check(z.maxLength(8))).check(z.maxLength(18))),
+    /**
+     * Lot ASC-3 (greg 2026-12-22: « ajouter un temps pour fermer les portes après un moment »): seconds
+     * its landing doors stay open at a floor before they close by themselves (a call there opens them
+     * again; never on R-01, a door does not close on it). Absent: open as long as it waits. Optional.
+     */
+    doorTime: z.optional(num(1, 60)),
   }),
   /**
    * Light source. Its colour is the entity colour; without input link it follows `on`. By default
@@ -1157,6 +1163,12 @@ export const floorPlanSchema = z.strictObject({
     stops: z.optional(z.array(z.int().check(z.minimum(1), z.maximum(MAX_STOREY - 1))).check(z.maxLength(MAX_STOREY))),
     /** Floors of its panel out of reach (lot ESC-3): « -2 », « Toit »… */
     fake: z.optional(z.array(text(1, 16)).check(z.maxLength(8))),
+    /**
+     * Its cabin (lot ASC-3, a lift of a core with doors), optional: seconds its doors stay open (6
+     * when absent) and the lower metre of its walls (wood when absent).
+     */
+    doorTime: z.optional(num(2, 60)),
+    trim: z.optional(z.enum(['wood', 'metal', 'plastic'])),
   })).check(z.maxLength(12))),
   stairs: z._default(z.array(z.strictObject({
     id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(MAX_STOREY - 1))), x: coordinate, z: coordinate,
@@ -1332,6 +1344,10 @@ export const roomDocumentSchema = z.strictObject({
   id,
   title: text(1, 80),
   spawn: position,
+  /** Where R-01 faces at the start (degrees, 0 towards −Z, 90 towards −X); absent: 0. A start capsule turns it itself. */
+  spawnHeading: z.optional(num(-180, 180)),
+  /** R-01's size in the level, proportions kept (1: 38 cm tall); its speed and reach follow. Absent: 1. */
+  robotScale: z.optional(num(0.5, 2)),
   /** Global light. Absent: the standard light, without a sun (`STANDARD_LIGHTING`). */
   lighting: z._default(lightingSchema, STANDARD_LIGHTING),
   /**
@@ -1432,6 +1448,11 @@ export const roomDocumentSchema = z.strictObject({
      * (lot PF-2, docs/92; 0.8 when absent).
      */
     fallHold: z.optional(num(0, 3)),
+    /**
+     * Lot PORTEE-1 (docs/157): rooms of the plan and objects « Exporter pour le jeu » keeps even when
+     * R-01 can never reach them. The Lab's own data: left out of the game.
+     */
+    exportKeep: z.optional(list(id, 1, 64)),
     ghostProtocol: z.optional(z.strictObject({ enabled: z.boolean(), message: z.optional(text(1, 240)) })),
     /**
      * Loading screen of this level (v14): shown as soon as the level is known, from its first
@@ -1689,8 +1710,11 @@ export const roomDocumentSchema = z.strictObject({
     /**
      * Slime (SLIME-1, docs/147, optional, no schema bump): a solid prop that goes after R-01 when it
      * sees it. `curious` stops to watch it, `hunter` comes up to it. Its moves are the world's.
+     * SLIME-2: `asleep` until a reaction wakes it; `patrol`: offsets [x, z] from its place it walks
+     * through and back (`closed`: round) while it does not see R-01.
      */
-    slime: z.optional(z.strictObject({ temper: z.enum(['curious', 'hunter']), sight: z.optional(num(1, 15)), speed: z.optional(num(0.2, 2.5)) })),
+    slime: z.optional(z.strictObject({ temper: z.enum(['curious', 'hunter']), sight: z.optional(num(1, 15)), speed: z.optional(num(0.2, 2.5)), asleep: z.optional(z.literal(true)),
+      patrol: z.optional(z.strictObject({ points: list(z.tuple([num(-20, 20), num(-20, 20)]), 1, ROUTE_POINTS), closed: z.optional(z.literal(true)) })) })),
     /**
      * Trap platform (v97, lot P-3, docs/73, greg answers 131, 133): a solid prop without mechanism
      * that falls away. `collapse`: after R-01 stood `after` seconds on it, it shakes, falls and
@@ -1751,7 +1775,7 @@ export const roomDocumentSchema = z.strictObject({
     soundLoop: z.optional(z.strictObject({ kind: z.enum(SOUND_LOOPS), gain: z.optional(num(0, 1)) })),
     /**
      * The sounds of this object are a clue the puzzle needs (audio v2, A2): priority 0, never
-     * merged, stolen, simplified or silenced by the caps, and written in the notebook when heard
+     * merged, stolen, simplified or silenced by the caps, and said on the screen when heard
      * (their visual fallback, docs/03).
      */
     soundClue: z.optional(z.literal(true)),

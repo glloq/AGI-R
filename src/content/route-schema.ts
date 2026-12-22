@@ -27,8 +27,14 @@ const coordinate = num(-100, 100);
 
 /** Colours of floor lines: a closed palette that keeps its contrast on every floor of the kit. */
 export const ROUTE_COLORS = ['yellow', 'white', 'red', 'green', 'blue', 'orange'] as const;
-/** Styles of floor lines: `hazard` is always yellow and black stripes. */
-export const ROUTE_STYLES = ['solid', 'dashed', 'double', 'hazard'] as const;
+/**
+ * Styles of floor lines: `hazard` is always yellow and black stripes. `steps` and `tracks` are wear
+ * (docs/149): a passage worn by people, the two tracks of a robot. They have no colour nor arrows.
+ */
+export const ROUTE_STYLES = ['solid', 'dashed', 'double', 'hazard', 'steps', 'tracks'] as const;
+/** Widest painted band, and widest wear (m). */
+export const LINE_WIDTHS = { band: 0.2, wear: 1.2 } as const;
+export const isWear = (line: { readonly style: (typeof ROUTE_STYLES)[number] }) => line.style === 'steps' || line.style === 'tracks';
 export const ROUTE_ARROWS = ['none', 'forward', 'both'] as const;
 /** Head of a marking's arrows (lot TR-7, docs/67): a filled triangle (default) or an open chevron. */
 export const ROUTE_HEADS = ['triangle', 'chevron'] as const;
@@ -79,16 +85,22 @@ export const floorLineSchema = z.strictObject({
   id,
   profile: z.literal('floor-line'),
   color: z._default(z.enum(ROUTE_COLORS), 'yellow'),
-  /** Width of the band (m). */
-  width: z._default(num(0.03, 0.2), 0.08),
+  /** Width of the band, or of the wear (m): over both tracks for a robot's. */
+  width: z._default(num(0.03, LINE_WIDTHS.wear), 0.08),
   style: z._default(z.enum(ROUTE_STYLES), 'solid'),
   arrows: z._default(z.enum(ROUTE_ARROWS), 'none'),
   /** Arrow head (v78, lot TR-7): absent, a filled triangle. */
   head: z.optional(z.enum(ROUTE_HEADS)),
+  /** How dark a wear is (docs/149): absent, 0.7. */
+  strength: z.optional(num(0.1, 1)),
+  /** Colour of a wear: absent, it only darkens the floor. */
+  tint: z.optional(z.string().check(z.regex(/^#[0-9a-f]{6}$/))),
+  /** How far from a corner a wear starts to turn (m), 0 for a sharp one: absent, about its width. */
+  bend: z.optional(num(0, 2)),
   points: list(groundPoint, 2, ROUTE_LIMITS.points),
   anchors: z.optional(list(groundPoint, 2, ROUTE_LIMITS.anchors)),
   avoid: z.optional(z.boolean()),
-});
+}).check(z.refine(line => isWear(line) || line.width <= LINE_WIDTHS.band, { path: ['width'], message: 'une ligne peinte fait 20 cm de large au plus' }));
 
 /**
  * Points of a tube laid on an object (v58, docs/55 § 8.1, lot T3): when the object is moved,

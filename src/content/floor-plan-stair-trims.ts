@@ -19,6 +19,9 @@ export const FLIGHT_UNDERSIDE = 0.12;
 const round = (value: number) => Math.round(value * 10000) / 10000;
 /** Height of a railing or handrail over the nosing line, thickness of a side wall, the closet's door. */
 export const TRIM = { rail: 0.9, railDepth: 0.04, handrail: 0.08, wall: 0.1, door: { width: 0.7, height: 1, approach: 0.9 } } as const;
+/** Gap between the edge of a flight and its railing, and the width a railing takes from it. */
+const RAIL_GAP = 0.005;
+export const RAIL_INSIDE = RAIL_GAP + TRIM.railDepth;
 
 /** The flight as stairsShape gives it. */
 export interface Flight {
@@ -104,7 +107,7 @@ export function stairTrims(stairs: Stairs, flight: Flight, rooms: FloorPlan['roo
     if (mode === 'rail') {
       // Just inside the flight, rising with it: outside, its top ran through the slabs of the
       // storey above and stopped short of it (greg 2026-12-12).
-      const box = sideBox(flight, side.line, -side.out * 0.005, -side.out * (0.005 + TRIM.railDepth), a0, a1);
+      const box = sideBox(flight, side.line, -side.out * RAIL_GAP, -side.out * RAIL_INSIDE, a0, a1);
       const [x, z] = centre(box);
       const height = round(rise + TRIM.rail + 0.04);
       entities.push({

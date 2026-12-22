@@ -105,3 +105,5 @@ télécharger, ~0,2 ko. greg peut dire quelle version il teste.
 ## 4. Questions (640-659)
 
 Voir le compte rendu `docs/status/2026-12-13-cf-1-cf-2.md`.
+
+Suite : docs/159 (la publication de `main` ne fait plus la queue derrière les PR ; remplace CF-2c et la file des publications).

@@ -1,5 +1,5 @@
 import { campaignManifestSchema, type CampaignManifest } from './campaign-manifest';
-import { gameLevel } from './game-export';
+import { arrivalsOf, gameLevel } from './game-export';
 import { gamePackageSchema, packGame, GAME_PACKAGE_FORMAT } from './game-package';
 import { levelFile } from './level-container';
 import { openLevel } from './level-loader';
@@ -109,7 +109,7 @@ export function draftManifest(draft: CampaignDraft): CampaignManifest {
 }
 
 /** What the export reports: per level, its size before and after, and the images it reduced. */
-export interface CompiledLevel { readonly id: string; readonly file: string; readonly before: number; readonly after: number; readonly reduced: readonly string[]; readonly missing: number }
+export interface CompiledLevel { readonly id: string; readonly file: string; readonly before: number; readonly after: number; readonly reduced: readonly string[]; readonly missing: number; /** Rooms nobody can enter or see (docs/157), left out. */ readonly sealed: readonly string[] }
 
 /**
  * Compiles the draft into a game package (ADR 0103) inside one ZIP (ADR 0104): each level through
@@ -125,7 +125,7 @@ export async function compileDraft(
   const report: CompiledLevel[] = [];
   const levels = [];
   for (const level of draft.levels) {
-    const compiled = gameLevel(level.room);
+    const compiled = gameLevel(level.room, { arrivals: arrivalsOf(campaign, level.room.id) });
     const reduced: string[] = [];
     const images = [];
     for (const image of level.images) {
@@ -136,7 +136,7 @@ export async function compileDraft(
     const file = levelFile(compiled.room, images, level.models, options.shipped);
     const bytes = file.content instanceof Uint8Array ? file.content : undefined;
     levels.push({ room: compiled.room, ...(bytes ? { file: { name: `${compiled.room.id}.agir`, bytes } } : {}) });
-    report.push({ id: compiled.room.id, file: '', before: compiled.bytes.before, after: bytes?.byteLength ?? 0, reduced, missing: file.missing.length + file.missingModels.length });
+    report.push({ id: compiled.room.id, file: '', before: compiled.bytes.before, after: bytes?.byteLength ?? 0, reduced, missing: file.missing.length + file.missingModels.length, sealed: compiled.reach.rooms.map(room => room.label) });
   }
   const { manifest, files } = packGame(campaign, levels);
   manifest.levels.forEach((entry, index) => Object.assign(report[index]!, { file: entry.file, after: entry.bytes }));

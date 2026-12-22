@@ -21,10 +21,6 @@ export interface PanelContext {
   emit(action: WorldAction): void;
   /** Terminal answer, applied at once like the former terminal dialog (logged before the next tick). */
   answer(text: string): ReturnType<World['apply']>;
-  /** Terminal notes for the notebook (question seen, hint unfolded, accepted answer). */
-  seen(seen: { hint?: boolean; answer?: string }): void;
-  /** Writes what is read here into the notebook; false when there is nothing to note. */
-  noteReading(): boolean;
   /** The single action of a direct control (switch, socket, exit…) that also has something to read. */
   direct(): void;
   /** Redraws at once what depends on the world (after a display option changed). */
@@ -43,7 +39,7 @@ export interface Panel {
 const statusLine = () => el('p', { className: 'focus-status' }, '');
 
 /** The reading view: sharp text and the marking or picture painted again at full resolution. */
-function readingSection(entity: Entity, reading: Reading, context: PanelContext) {
+function readingSection(entity: Entity, reading: Reading) {
   const section = el('section', { className: 'focus-reading' });
   section.dataset.focusReading = '';
   if (reading.title !== entity.label) section.append(el('h3', {}, reading.title));
@@ -73,11 +69,6 @@ function readingSection(entity: Entity, reading: Reading, context: PanelContext)
     ? [decal.document.title, ...decal.document.lines].join('\n') : decal?.content === 'text' ? decal.text : undefined);
   // Text painted on the picture stays in the DOM for screen readers, without showing it twice.
   if (text) section.append(el('p', { className: !reading.text && picture ? 'focus-text visually-hidden' : 'focus-text' }, text));
-  const noteButton = el('button', { type: 'button' }, 'Noter dans le carnet');
-  noteButton.onclick = () => {
-    noteButton.textContent = context.noteReading() ? 'Noté dans le carnet' : 'Déjà noté';
-  };
-  section.append(noteButton);
   return section;
 }
 
@@ -248,8 +239,6 @@ function answerPanel(affordance: Extract<Affordance, { kind: 'answer' }>, contex
   form.querySelector('[data-hint]')!.textContent = affordance.hint ?? '';
   const result = form.querySelector('[data-answer-result]')!;
   const input = form.querySelector('input')!;
-  context.seen({});
-  hint.addEventListener('toggle', () => { if (hint.open) context.seen({ hint: true }); });
   if (affordance.solved) result.textContent = 'Terminal déjà validé.';
   form.onsubmit = event => {
     event.preventDefault();
@@ -257,7 +246,6 @@ function answerPanel(affordance: Extract<Affordance, { kind: 'answer' }>, contex
     const response = context.answer(value);
     if (response === 'accepted') {
       result.textContent = 'Réponse acceptée.';
-      context.seen({ answer: value });
     } else if (response === 'incorrect') result.textContent = 'Réponse incorrecte.';
     // Ghost Protocol: a decoy code (archives of a former installation) gets its own reaction, as text.
     else if (response === 'ghost') result.textContent = context.world.ghostMessage(context.entity.id);
@@ -344,7 +332,7 @@ function consolePanel(affordance: Extract<Affordance, { kind: 'console' }>, cont
 /** Builds the panel of a focused entity: its reading (if any) then its control. */
 export function buildPanel(affordance: Affordance, reading: Reading | undefined, context: PanelContext): Panel {
   const parts: HTMLElement[] = [];
-  if (reading) parts.push(readingSection(context.entity, reading, context));
+  if (reading) parts.push(readingSection(context.entity, reading));
   let control: Panel | undefined;
   if (affordance.kind === 'dial' || affordance.kind === 'detents') control = stepPanel(affordance, context);
   else if (affordance.kind === 'answer') control = answerPanel(affordance, context);

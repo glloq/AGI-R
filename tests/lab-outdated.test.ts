@@ -22,7 +22,7 @@ describe('Lab ouvert pendant une publication (lab-outdated)', () => {
       if (fail) throw new TypeError('error loading dynamically imported module: https://x/a.js');
       return 'atelier';
     });
-    const part = lazyPart(load);
+    const part = lazyPart('Atelier', load);
     expect(await part()).toBeUndefined();
     expect(told).toHaveBeenCalledTimes(1);
     fail = false;
@@ -34,7 +34,7 @@ describe('Lab ouvert pendant une publication (lab-outdated)', () => {
 
   it('laisse passer une autre erreur, sans la garder', async () => {
     let calls = 0;
-    const part = lazyPart(async () => { calls += 1; if (calls === 1) throw new Error('mount cassé'); return 1; });
+    const part = lazyPart('Atelier', async () => { calls += 1; if (calls === 1) throw new Error('mount cassé'); return 1; });
     await expect(part()).rejects.toThrow('mount cassé');
     expect(await part()).toBe(1);
   });

@@ -4,6 +4,7 @@
 //   node tools/apercus.mjs slug <branche>      → the folder of the branch (`claude/x-1` → `claude-x-1`)
 //   node tools/apercus.mjs env <branche>       → AGI_R_BASE and AGI_R_STORE_PREFIX lines for $GITHUB_ENV
 //   node tools/apercus.mjs site <dossier>      → assembles the site in <dossier> (GitHub Actions)
+//   node tools/apercus.mjs covered <run>       → true when a publication started after this request
 //
 // `site` takes the build of main's last CI run (artifact `agi-r-beta`) for the root and, under
 // apercu/<branche>/, the last build of every branch pushed in the last PREVIEW_DAYS days that main
@@ -73,6 +74,16 @@ export function choose(artifacts, { now = Date.now(), merged = () => false } = {
     .map(([branch, artifact]) => ({ branch, slug: slug(branch), artifact, earlier: earlier.get(branch) ?? [] }));
   return { main, mainEarlier, previews };
 }
+
+/** Step of pages.yml that takes the builds: a request it follows has nothing left to publish. */
+export const ASSEMBLE_STEP = 'Assemble main and the branch previews';
+/**
+ * Whether a finished publication took its builds after `requestedAt` (docs/159): the build of a request
+ * is uploaded before the request, so that publication has it. A request that stopped here itself
+ * published nothing and does not count. Pure, for tests/apercus.test.ts.
+ */
+export const covers = (jobs, requestedAt) => jobs.some(job => job.conclusion === 'success'
+  && job.steps.some(step => step.name === ASSEMBLE_STEP && step.conclusion === 'success' && Date.parse(step.started_at) > Date.parse(requestedAt)));
 
 const escape = text => String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const when = iso => new Date(iso).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' });
@@ -188,8 +199,19 @@ function site(out) {
   if (!existsSync(join(out, 'index.html'))) throw new Error('Le build de main n’a pas de index.html.');
 }
 
+function covered(id) {
+  const requestedAt = api(`repos/${repo()}/actions/runs/${id}`).created_at;
+  const runs = api(`repos/${repo()}/actions/workflows/pages.yml/runs?status=success&per_page=30`).workflow_runs;
+  // A run that ended before the request cannot cover it: only the few others are read.
+  return runs.filter(run => String(run.id) !== String(id) && Date.parse(run.updated_at) > Date.parse(requestedAt))
+    .some(run => covers(api(`repos/${repo()}/actions/runs/${run.id}/jobs`).jobs, requestedAt));
+}
+
 const [command, arg] = process.argv[1]?.endsWith('apercus.mjs') ? process.argv.slice(2) : [];
 if (command === 'slug') console.log(slug(arg));
 else if (command === 'env') for (const [k, v] of Object.entries(previewEnv(arg))) console.log(`${k}=${v}`);
-else if (command === 'site') site(arg ?? '_site');
+else if (command === 'covered') {
+  // Without an answer from GitHub, publish: one publication too many harms nothing.
+  try { console.log(covered(arg)); } catch (error) { console.error(error.message); console.log(false); }
+} else if (command === 'site') site(arg ?? '_site');
 else if (command) { console.error(`Commande inconnue : ${command}`); process.exit(1); }

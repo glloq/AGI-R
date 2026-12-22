@@ -1,4 +1,4 @@
-import { ROBOT_BODY } from './robot-body';
+import { robotBody } from './robot-body';
 import { behaviour as findBehaviour, behaviours } from '../../content/animation/behaviours';
 import { animationAdvice } from '../../content/animation/advice';
 import type { Easing } from '../../content/animation/easing';
@@ -14,6 +14,8 @@ import { CurveFocus, curveGraph, type GraphPoint } from '../curve-graph';
 import { button, el, hint } from '../dom';
 import { easeField, easeOptions } from './ease-field';
 import { checkField, keepFocus, numberField, numberInput, section, selectField, selectInput, textField, tidy, valueEditor, vectorInput } from './fields';
+import { shotView } from '../../content/animation/camera-edit';
+import { cameraViewFields } from './camera-fields';
 import { paramField } from './params';
 import { MOODS, actionFields, otherwiseField } from './robot-actions';
 import type { Panel, Workbench } from './workbench';
@@ -295,7 +297,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
       box.append(el('p', { className: 'hint' }, `${property.label} — ${property.description}`));
       if (track.type === 'keys' && curveComponents(track)) box.append(curveBox(clip, track));
       // A solid that turns or vanishes at the picture keeps its obstacle: said here, where the track is set.
-      for (const remark of animationAdvice(room, ROBOT_BODY).filter(item => item.clip === clip.id && item.track === track.id)) {
+      for (const remark of animationAdvice(room, robotBody(room)).filter(item => item.clip === clip.id && item.track === track.id)) {
         const warning = el('p', { className: 'hint anim-warning' }, `${remark.text} ${remark.fix}`);
         warning.dataset.animTrackAdvice = remark.kind;
         box.append(warning);
@@ -378,7 +380,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
         })), 'Lu dans le graphe de signaux par un bloc « État d’animation » ou « Valeur d’animation ».', locked),
       );
     } else if (track.type === 'camera') {
-      box.append(selectField('track.camPath', 'Passage d’un plan au suivant', track.path, [['linear', 'En ligne droite'], ['smooth', 'Courbe lissée']], path => change(item => (item.type === 'camera' ? { ...item, path } : item)), '', locked));
+      box.append(selectField('track.camPath', 'Passage d’un plan au suivant', track.path, [['flow', 'Fluide, sans arrêt aux clés'], ['smooth', 'Courbe, arrêt à chaque clé'], ['linear', 'En ligne droite']], path => change(item => (item.type === 'camera' ? { ...item, path } : item)), '', locked));
     } else if (track.type === 'sub') {
       const others = bench.animations().clips.filter(other => other.id !== clip.id);
       box.append(
@@ -601,9 +603,18 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
       const shot = track.shots[index]!;
       const set = (next: typeof shot) => bench.changeClip(current => updateTrack(current, track.id, other => replaceItem(other, index, next)));
       box.append(
-        selectField('item.camera', 'Caméra', shot.camera, bench.animations().cameras.map(camera => [camera.id, camera.label] as const), camera => set({ ...shot, camera }), '', locked),
-        easeField('item.ease', 'Arrivée à ce plan', shot.ease ?? 'linear', ease => set({ ...shot, ease }), '« Palier » : coupe franche.', locked || index === 0),
+        selectField('item.camera', 'Place de la caméra', shot.view ? '' : shot.camera, [
+          ...(shot.view ? [['', 'Réglée à cette clé'] as const] : []), ...bench.animations().cameras.map(camera => [camera.id, `Celle de « ${camera.label} »`] as const),
+        ], camera => { if (camera) set({ t: shot.t, camera, ...(shot.ease ? { ease: shot.ease } : {}) }); }, 'Une caméra de la salle prête sa place à cette clé. La déplacer ensuite ne change que cette clé.', locked),
+        // Going through the keys without stopping leaves one choice: the move, or a cut.
+        track.path === 'flow'
+          ? checkField('item.cut', 'Coupe franche', shot.ease === 'step', cut => { const { ease: _ease, ...rest } = shot; void _ease; set(cut ? { ...rest, ease: 'step' } : rest); }, 'L’image saute à cette clé au lieu d’y aller.', locked || index === 0)
+          : easeField('item.ease', 'Arrivée à ce plan', shot.ease ?? 'smoothstep', ease => set({ ...shot, ease }), '« Palier » : coupe franche.', locked || index === 0),
       );
+      const view = Math.abs(bench.time() - shot.t) < 1e-3 ? bench.filming.current() : shotView(bench.animations(), shot);
+      // The settings are read and written with things where they are at this key.
+      const there = () => { if (Math.abs(bench.time() - shot.t) > 1e-3) bench.seek(shot.t); };
+      if (view) box.append(...cameraViewFields(bench, view, bench.filming.locate, (change, text) => { there(); bench.filming.change(change, text); }, () => { there(); bench.filming.pick(); }, locked));
     }
     if (track.type !== 'behaviour' && track.type !== 'sub') {
       const remove = button('Supprimer', () => { if (bench.changeClip(current => deleteItems(current, selection))) bench.select(new Map()); }, 'Suppr (le dernier élément d’une piste emporte la piste)');
@@ -639,6 +650,15 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
         const track = bench.track();
         const item = itemSection(clip);
         if (item) root.append(item);
+        // The camera between two keys (taken in the view, or its track chosen): a change there makes the key.
+        else if (bench.filming.held || track?.type === 'camera') {
+          const view = bench.filming.current();
+          if (view) {
+            const box = section('Caméra à la tête de lecture', ...cameraViewFields(bench, view, bench.filming.locate, bench.filming.change, bench.filming.pick, track?.locked));
+            box.dataset.animCameraHere = '';
+            root.append(box);
+          }
+        }
         if (track) root.append(trackSection(clip, track));
         // Nothing selected: the animation's settings come first, the hint to select an object after (ANIMER-2c).
         const picked = bench.selected().length > 0;

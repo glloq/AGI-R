@@ -17,6 +17,12 @@ const position = z.tuple([coordinate, coordinate, coordinate]);
 const finite = z.number();
 const positive = z.number().check(z.gte(0));
 const id = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/));
+/** What a slime is after (slime-steering.ts). */
+const slimeSteering = z.strictObject({
+  mode: z.enum(['sleep', 'follow', 'observe', 'search']), enabled: z.boolean(), detected: z.boolean(), blocked: z.boolean(),
+  dueTick: z.int(), phase: z.int(), lastSeenTick: z.int(), targetX: finite, targetZ: finite, heading: finite, speed: positive,
+  detourHeading: finite, detourUntil: z.int(), side: z.union([z.literal(-1), z.literal(1)]),
+});
 
 /**
  * Complete logical state of one room, JSON-safe and versioned. Derived values (signals, optical
@@ -51,7 +57,7 @@ export const worldSnapshotSchema = z.strictObject({
   heading: finite,
   /** `slip` (ADR 0132): the real velocity (x, z) while it lags behind the tracks; absent: it follows them. */
   /** `lost` (lot ROBOT): seconds left of a spin or a stumble; absent: in control. `calm`: seconds before another can start. */
-  drive: z.strictObject({ speed: finite, angularSpeed: finite, slip: z.optional(z.tuple([finite, finite])), lost: z.optional(positive), calm: z.optional(positive) }),
+  drive: z.strictObject({ speed: finite, angularSpeed: finite, slip: z.optional(z.tuple([finite, finite])), lost: z.optional(positive), calm: z.optional(positive), spun: z.optional(finite) }),
   outputs: z.record(id, z.union([z.boolean(), finite])),
   counts: z.record(id, z.int().check(z.gte(0))),
   levers: z.record(id, z.int().check(z.gte(0))),
@@ -86,6 +92,8 @@ export const worldSnapshotSchema = z.strictObject({
     offset: positive, direction: z.union([z.literal(-1), z.literal(0), z.literal(1)]), wait: positive,
     /** Lot ESC-3 (optional): the stop called, the way it was going between its ends. */
     goal: z.optional(positive), heading: z.optional(z.union([z.literal(-1), z.literal(1)])),
+    /** Lots ASC-1 and ASC-3 (optional): seconds its doors have been shut before it leaves, open at a floor. */
+    closing: z.optional(positive), opened: z.optional(positive),
   })), {}),
   body: z._default(z.strictObject({
     head: finite, lamp: z.boolean(), charge: z.nullable(positive), aim: z.optional(z.tuple([finite, finite, finite])),
@@ -129,11 +137,10 @@ export const worldSnapshotSchema = z.strictObject({
     tick: z.int().check(z.gte(0)), cursor: z.int().check(z.gte(0)),
     actors: z.record(id, z.strictObject({
       at: position, yaw: finite, fall: finite, contact: z.boolean(), recoil: z.int().check(z.gte(0), z.lte(300)),
-      steering: z.strictObject({
-        mode: z.enum(['sleep', 'follow', 'observe', 'search']), enabled: z.boolean(), detected: z.boolean(), blocked: z.boolean(),
-        dueTick: z.int(), phase: z.int(), lastSeenTick: z.int(), targetX: finite, targetZ: finite, heading: finite, speed: positive,
-        detourHeading: finite, detourUntil: z.int(), side: z.union([z.literal(-1), z.literal(1)]),
-      }),
+      steering: slimeSteering,
+      // SLIME-2: its order, the walk to a point of its patrol or home; absent in an older save.
+      order: z.optional(z.enum(['free', 'asleep', 'home'])), way: z.optional(slimeSteering),
+      stop: z.optional(z.int().check(z.gte(0))), back: z.optional(z.boolean()), near: z.optional(positive), stuck: z.optional(z.int().check(z.gte(0))),
     })),
   })),
   /** The last checkpoint R-01 went through (lot P-3b). */
@@ -166,6 +173,8 @@ export const worldSnapshotSchema = z.strictObject({
   /** Workshop capsules (v74, ADR 0148): phase, opening run and energy reserve; absent without capsules. */
   capsules: z.optional(z.record(id, z.strictObject({
     phase: z.enum(['closed', 'opening', 'open']), progress: z.number().check(z.gte(0), z.lte(1)), reserve: positive,
+    /** Its lamp still lighting up (share of the run); absent: done. */
+    lighting: z.optional(z.number().check(z.gte(0), z.lte(1))),
   }))),
   /** The mode R-01 takes again once out of its start capsule (folded to fit inside). */
   capsuleMode: z.optional(z.enum(robotModeIds)),

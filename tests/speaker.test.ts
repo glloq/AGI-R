@@ -4,7 +4,6 @@ import { createClosedRoom } from '../src/content/room-builder';
 import { ROOM_SCHEMA_VERSION, type Entity, type Room } from '../src/content/room';
 import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 import { announcementSeconds, TONE_SECONDS, TUNE_DELAY, tuneText } from '../src/runtime/announcements';
-import { announcementNote } from '../src/runtime/notebook';
 import { World } from '../src/runtime/world';
 
 const part = (entity: Record<string, unknown>) => entity as unknown as Entity;
@@ -105,9 +104,8 @@ it('validation : un message, des notes en chiffres (32 au plus)', () => {
   expect(roomSchema.safeParse(speakerRoom({ message: '' })).success).toBe(false);
 });
 
-it('carnet, son et sous-titre : le message et ses notes écrits, un carillon à l’annonce', () => {
+it('un carillon à l’annonce, rien à sa fin', () => {
   const entity = roomSchema.parse(speakerRoom({ tones: '42' })).entities.find(item => item.id === 'speaker')!;
-  expect(announcementNote('talk', entity)).toEqual({ id: 'talk/speaker/heard', room: 'talk', kind: 'heard', title: 'Enceinte', text: 'Le code est 12.\nNotes : 4 2' });
   expect(cueForSignal(entity, true)).toBe('chime');
   expect(cueForSignal(entity, false)).toBeUndefined();
 });

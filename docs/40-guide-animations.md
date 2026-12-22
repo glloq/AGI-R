@@ -39,7 +39,7 @@ La fenêtre se réorganise pour l'animation : le catalogue et l'inspecteur d'obj
 | **Ambiance** | Ce qui vit seul dès le début : néons, ventilateurs, décor | Une animation en boucle qui démarre avec le niveau. Sélectionnez un objet, choisissez un comportement : il va dedans |
 | **Mécanismes** | Ce qui attend un signal : portes, plateformes, réactions | Une animation qui attend. Donnez-lui un comportement ou des poses, puis reliez-la dans **Logique** (§ 7) |
 | **Séquences** | Ce qui s'enchaîne : sons, signaux, attentes, autres animations | Une animation avec sa piste d'événements (§ 6) |
-| **Cinématiques** | Ce qui prend la caméra ou les commandes | Une animation avec sa piste « Caméra » et une première caméra (§ 8) |
+| **Cinématiques** | Ce qui prend la caméra ou les commandes | Une animation avec sa piste « Caméra » et sa propre caméra, prise dans la vue (§ 8) |
 | **Robot** | Ce que fait R-01 | Une animation avec sa piste « Robot », ouverte sur l'onglet **Robot** (§ 11) |
 
 **Les vues de l'aperçu.**
@@ -203,9 +203,9 @@ Seuls les blocs de logique pure peuvent aller en coulisses. Un bouton, un capteu
 
 ## 8. Construire une cinématique
 
-1. **Caméras.** Placez la vue de l'éditeur là où la caméra doit être, puis bibliothèque → **Caméra depuis la vue**. Recommencez pour chaque plan. Une caméra prise depuis la vue d'ensemble est souvent **hors de la salle** : la bibliothèque l'indique, car en jeu elle verrait les murs de dehors. Dans l'inspecteur : champ, roulis, **Suit du regard** (un objet ou le robot), **Tourne autour de sa cible**.
-2. **Animation.** Bibliothèque → **+** de « Cinématiques » : l'animation arrive avec sa piste « Caméra », la première caméra de la salle (créée depuis la vue s'il n'y en avait pas), le déplacement verrouillé et le passage autorisé. Dans ses réglages, **Cinématique** : choisissez ce qui est verrouillé pendant la lecture (déplacement, ou tout), et si le joueur peut la **passer** (touche Entrée).
-3. **Plans.** La piste « Caméra » est déjà là (sinon *Ajouter une piste* → **Caméra (plans)**). Chaque plan a un instant, une caméra et une transition ; « par palier » fait une coupe franche. La vue **Caméra de l'animation** de l'aperçu montre l'image par l'œil de la cinématique.
+1. **Animation.** Bibliothèque → **+** de « Cinématiques » : l'animation arrive avec sa piste « Caméra » et sa propre caméra, déjà prise dans la vue ; le déplacement du joueur est verrouillé et le passage autorisé. Dans ses réglages, **Cinématique** : choisissez ce qui est verrouillé pendant la lecture (déplacement, ou tout), et si le joueur peut la **passer** (touche Entrée).
+2. **Mouvement.** Placez la tête de lecture, déplacez la caméra par ses flèches ou ses anneaux, puis **Poser une clé**. Recommencez plus loin : la caméra va d'une clé à l'autre. **Piloter** (l'œil) montre son image et la déplace de l'intérieur. « Coupe franche » saute à une clé au lieu d'y aller.
+3. **Cible.** **Viser** (la pipette) puis un clic sur un objet : la caméra le garde au centre, même s'il bouge. Sur un mur ou le sol, elle garde ce point. Une autre cible à la clé suivante : elle se tourne de l'une à l'autre. **Se déplace avec** la fait voyager avec un objet ou R-01. Détails : [docs/144](144-camera-de-cinematique.md).
 4. **Robot** (facultatif). Onglet **Robot** (§ 11) : aller à un point, se tourner, regarder, allumer sa lampe, sauter, actionner un objet, saisir, réagir. R-01 roule vraiment, en ligne droite vers le point demandé : il est arrêté par un mur, l'animation l'attend, et s'il n'arrive pas elle continue ou s'arrête après le délai réglé. Il ne cherche pas de chemin : donnez-lui des points qu'il peut atteindre l'un après l'autre.
 5. **Déclenchement** : comme toute animation (§ 7), ou « Démarre avec le niveau » pour une introduction.
 

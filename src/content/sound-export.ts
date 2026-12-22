@@ -56,13 +56,13 @@ function playedSounds(entity: Entity): { fields: SoundFields; removed: number } 
   const cues = Object.entries(entity.soundCues ?? {}).filter(([, sound]) => sound !== undefined);
   // What is set, a sound assigned counting for one; what stays is taken off as it is kept.
   let removed = cues.length + SOUND_FIELDS.filter(key => key !== 'soundCues' && entity[key] !== undefined).length;
-  if (entity.mechanism || entity.soundLoop) {
+  if (entity.mechanism || entity.soundLoop || entity.slime) {
     if (entity.soundDecor) { fields.soundDecor = true; removed--; }
     if (entity.soundGain === 0) { fields.soundGain = 0; removed--; }
     else {
       if (entity.soundGain !== undefined && entity.soundGain !== 1) { fields.soundGain = entity.soundGain; removed--; }
       if (entity.soundReach !== undefined) { fields.soundReach = entity.soundReach; removed--; }
-      // A clue (audio v2, A2) keeps its priority and its note in the notebook.
+      // A clue (audio v2, A2) keeps its priority and its words on the screen.
       if (entity.soundClue) { fields.soundClue = true; removed--; }
       // The three phases of a machine (A5) are heard only from a mechanism's state.
       if (entity.mechanism && entity.soundEvents && Object.values(entity.soundEvents).some(Boolean)) { fields.soundEvents = entity.soundEvents; removed--; }

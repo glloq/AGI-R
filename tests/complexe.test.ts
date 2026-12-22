@@ -20,11 +20,11 @@ describe('Complexe, carte légère (CX-1)', () => {
     const plan = floorPlanSchema.parse(complexePlan());
     expect(checkFloorPlan(plan)).toEqual([]);
     // Lot ASC-1: the lift's shaft (a room of a core on each storey) apart.
-    expect(plan.rooms.filter(item => !item.core).map(item => [item.id, item.light, item.storey ?? 0])).toEqual([['accueil', 'warm', 0], ['rouge', 'emergency', 0], ['sombre', 'dark', 0], ['zia', 'cold', 1]]);
+    expect(plan.rooms.filter(item => !item.core).map(item => [item.id, item.light, item.storey ?? 0])).toEqual([['accueil', 'warm', 0], ['rouge', 'emergency', 0], ['sombre', 'dark', 0], ['zia', 'cold', 1], ['reserve', 'dark', 0]]);
     expect(plan.rooms.filter(item => item.core).map(item => item.label)).toEqual(['Ascenseur (rez-de-chaussée)', 'Ascenseur (étage de zia)']);
     expect(plan.rooms.find(item => item.id === 'zia')).toMatchObject({ x: 0, z: 0, width: 9, depth: 7, height: 4.5 });
     const room = complexeRoom();
-    expect(darkRooms(room.floorPlan!, room.entities)).toEqual([false, true, true, false, false, false]);
+    expect(darkRooms(room.floorPlan!, room.entities)).toEqual([false, true, true, false, false, false, true]);
     // The two doors of the hall open by hand: E on the button beside each (a link, no self-opening zone).
     for (const [door, button] of [['porte-rouge', 'bouton-rouge'], ['porte-sombre', 'bouton-sombre']]) {
       expect(plan.doors.find(item => item.id === door)).toMatchObject({ x: 9, kind: 'door', auto: false });
@@ -42,8 +42,10 @@ describe('Complexe, carte légère (CX-1)', () => {
     // de déballage (une main, deux mains). ACT-1/ACT-2 : le mur des actionneurs de l’accueil (levier,
     // manivelle, sélecteur, lecteur et sa carte) : 5 de plus ; ACT-4 : une pédale au sol.
     // CAMERAS-2 : la caméra boule et le dôme tournant de l’accueil. CONVOYEURS-1/2 : 6 de plus.
-    // ROBOTS-1 : les quatre robots mobiles de l’accueil.
-    expect(room.entities.length).toBeLessThanOrEqual(209);
+    // ROBOTS-1 : les quatre robots mobiles de l’accueil. ASC-3 : la cabine d’ascenseur passe de 5 à
+    // 18 pièces (façade, 2 vantaux, parois en deux, miroir, panneau, plafonnier) : 13 de plus.
+    // PORTEE-1 : la réserve condamnée (murs, porte, bouton, trois objets) : 13 de plus, dont l'export retire l'intérieur.
+    expect(room.entities.length).toBeLessThanOrEqual(235);
     // Several objects of one model (atelier Meshs: « Cet objet seul » or « Tous »).
     expect(room.entities.filter(entity => entity.model === room.entities.find(item => item.id === 'accueil-chaise-1')!.model)).toHaveLength(4);
     // Cables, pipes, floor lines and painted traces; the yellow floor pipe is solid.
@@ -51,9 +53,9 @@ describe('Complexe, carte légère (CX-1)', () => {
     for (const profile of ['floor-line', 'cable', 'pipe', 'barrier']) expect(profiles).toContain(profile);
     expect(room.routes!.find(route => route.id === 'tuyau-sol')!.bodies?.length).toBeGreaterThan(0);
     for (const look of ['tray', 'protector']) expect(room.routes!.some(route => route.profile === 'cable' && route.look === look)).toBe(true);
-    // « Animer »: the alarm lamp of the red room, the unboxing cinematic (SORTIE-1), the waving arm (ANIMER-3).
+    // « Animer »: the alarm lamp of the red room, the unboxing cinematic (SORTIE-1), the waving arm (ANIMER-3), the film of the drone (CAMERA-1).
     expect(room.animations?.clips.map(clip => clip.id)).toContain('sortie-de-boite');
-    expect(room.animations?.clips).toHaveLength(3);
+    expect(room.animations?.clips).toHaveLength(4);
     // Posters and plates all in the shared atlas, drawn in one batch.
     const fixed = fixedPosters(room);
     for (const entity of room.entities.filter(item => /^(affiche|plaque-porte)-/.test(item.id))) expect(fixed.has(entity.id), entity.id).toBe(true);

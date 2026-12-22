@@ -1,5 +1,6 @@
 import { WebGLRenderer } from 'three';
 import { disposeReflectionEnvironment } from './reflection-environment';
+import { resetShadowMaterials } from './shadow-materials';
 
 /**
  * One WebGL renderer (canvas, context, renderer) kept for the whole visit (docs/32 § 6, C5).
@@ -73,6 +74,7 @@ export function releaseRenderer(renderer: WebGLRenderer) {
   // Nothing of the closed scene is drawn any more: no render target, an empty frame state.
   renderer.setRenderTarget(null);
   renderer.info.reset();
+  resetShadowMaterials(renderer);
   free = entry;
 }
 

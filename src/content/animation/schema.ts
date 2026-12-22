@@ -118,6 +118,26 @@ type ShapeOf<S> = { [K in keyof S]: S[K] extends z.core.SomeType ? z.infer<S[K]>
 export type RobotCommand = { [I in keyof typeof robotShapes]: ShapeOf<(typeof robotShapes)[I]> }[number];
 type RobotActionAt = RobotCommand & { t: number };
 
+const viewFields = {
+  /** In the room; from the thing the camera rides with while `ride` names one. */
+  position: point,
+  /** Point looked at; ignored while `follow` names something to look at. */
+  target: point,
+  /** Looks at this entity (its current position), or at the robot. */
+  follow: z.optional(z.union([z.literal('robot'), id])),
+  /** Moves with this entity, or with the robot (docs/144): `position` is then measured from it. */
+  ride: z.optional(z.union([z.literal('robot'), id])),
+  /** `target` is a point of the room to keep in the centre: moving or carrying the camera leaves it there. */
+  pin: z.optional(z.literal(true)),
+  fov: z._default(num(15, 100), 55),
+  /** Roll around the line of sight, in degrees. */
+  roll: z._default(num(-180, 180), 0),
+  /** The camera turns around what it looks at, in degrees per second (0: fixed). */
+  orbit: z._default(num(-360, 360), 0),
+};
+/** Where a camera stands and what it looks at: a virtual camera, or the moving camera at one key. */
+export const cameraViewSchema = z.strictObject(viewFields);
+
 export const trackSchema = z.discriminatedUnion('type', [
   /** Keys of one registry property on one or several entities (a state track uses `step` keys). */
   z.strictObject({
@@ -151,11 +171,15 @@ export const trackSchema = z.discriminatedUnion('type', [
     keys: list(z.strictObject({ t: time, v: z.union([z.boolean(), num(-1e6, 1e6)]), ease: z.optional(easing) }), 1, ANIMATION_LIMITS.keys),
   }),
   z.strictObject({ ...common, type: z.literal('events'), events: list(event, 1, 64) }),
-  /** Shots of the cinematic camera: at `t` the picture is the view of `camera`, reached by `ease` (`step`: cut). */
+  /**
+   * Shots of the cinematic camera: at `t` the picture is the view of `camera`, reached by `ease`
+   * (`step`: cut). `view`: the camera was moved there for this key (docs/144), its own place stays.
+   * `path`: `flow` goes through the keys without stopping (`ease` then only tells the cuts).
+   */
   z.strictObject({
     ...common, type: z.literal('camera'),
-    shots: list(z.strictObject({ t: time, camera: id, ease: z.optional(easing) }), 1, 32),
-    path: z._default(z.enum(['linear', 'smooth']), 'linear'),
+    shots: list(z.strictObject({ t: time, camera: id, ease: z.optional(easing), view: z.optional(cameraViewSchema) }), 1, 32),
+    path: z._default(z.enum(['linear', 'smooth', 'flow']), 'linear'),
   }),
   z.strictObject({ ...common, type: z.literal('robot'), actions: list(robotAction, 1, 32) }),
   /** Another clip played inside this one from `at`, `speed` times faster, `repeat` times. */
@@ -203,20 +227,7 @@ export const clipSchema = z.strictObject({
 });
 
 /** A virtual camera: data only. The game always renders with its single camera. */
-export const cameraSchema = z.strictObject({
-  id,
-  label: text(1, 60),
-  position: point,
-  /** Point looked at; ignored while `follow` names something to look at. */
-  target: point,
-  /** Looks at this entity (its current position), or at the robot. */
-  follow: z.optional(z.union([z.literal('robot'), id])),
-  fov: z._default(num(15, 100), 55),
-  /** Roll around the line of sight, in degrees. */
-  roll: z._default(num(-180, 180), 0),
-  /** The camera turns around what it looks at, in degrees per second (0: fixed). */
-  orbit: z._default(num(-360, 360), 0),
-});
+export const cameraSchema = z.strictObject({ id, label: text(1, 60), ...viewFields });
 
 export const animationsSchema = z.strictObject({
   clips: z._default(list(clipSchema, 0, ANIMATION_LIMITS.clips), []),
@@ -228,6 +239,7 @@ export const animationsSchema = z.strictObject({
 export type Animations = z.infer<typeof animationsSchema>;
 export type AnimationClip = z.infer<typeof clipSchema>;
 export type AnimationTrack = z.infer<typeof trackSchema>;
+export type CameraView = z.infer<typeof cameraViewSchema>;
 export type AnimationCamera = z.infer<typeof cameraSchema>;
 export type TrackOf<K extends AnimationTrack['type']> = Extract<AnimationTrack, { type: K }>;
 export type AnimationEvent = TrackOf<'events'>['events'][number];

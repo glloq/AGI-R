@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { Box3, type Mesh, Quaternion, Vector3 } from 'three';
+import { Box3, DoubleSide, FrontSide, Mesh, MeshBasicMaterial, Quaternion, Raycaster, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BETA_ROBOT_BUDGET, BETA_ROBOT_FILE, BetaRobot, fingerContact } from '../src/rendering/robot-beta';
 import { GRIP_SECONDS } from '../src/rendering/robot-grip';
 import { robotDimensions } from '../src/runtime/robot';
-import { HEAD, HUMANOID_LIFT } from '../src/runtime/robot-body';
+import { HEAD, HUMANOID_LIFT, RAISED_AIM, ROBOT_MODES } from '../src/runtime/robot-body';
 
 async function load() {
   const bytes = readFileSync(`public/${BETA_ROBOT_FILE}`);
@@ -74,6 +74,12 @@ test('R-01 bêta : le tank haut lève le cou (yeux à 34 cm), l’humanoïde se 
   const bend = Math.atan2(hip.z - gap.knee.z, hip.y - gap.knee.y);
   expect(bend).toBeGreaterThan(0.25);
   expect(bend).toBeLessThan(0.5);
+  // RIG-14 (greg 2026-12-22): the hips right above the ankles, the neck's cylinder leaning forward a little.
+  const ankleAt = robot.group.getObjectByName('SLIDE_shins')!.getWorldPosition(new Vector3());
+  expect(Math.abs(hip.z - ankleAt.z)).toBeLessThan(0.004);
+  const lifted = robot.group.getObjectByName('PIVOT_neck_lift')!.rotation.x + hull.rotation.x - Math.PI / 2;
+  expect(lifted).toBeGreaterThan(-0.2);
+  expect(lifted).toBeLessThan(-0.05);
   const thighs = new Box3().setFromObject(robot.group.getObjectByName('PIVOT_hip_L_mesh')!);
   const shins = new Box3().setFromObject(robot.group.getObjectByName('SLIDE_shins_mesh')!);
   expect(thighs.max.y - thighs.min.y).toBeGreaterThan(thighs.max.z - thighs.min.z);
@@ -675,6 +681,94 @@ test('RIG-12 : bras rangés ou sortis, du tank levé à l’humanoïde ; un obje
     expect(robot.heldPoint()![1]).toBeGreaterThan(0.08);
   } finally {
     performance.now = realNow;
+  }
+  robot.dispose();
+});
+
+test('RIG-14 : aucune face du châssis à l’envers ; le ventre et le logement du cou sont jaunes', async () => {
+  const bytes = readFileSync(`public/${BETA_ROBOT_FILE}`);
+  const { scene } = await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
+  scene.updateMatrixWorld(true);
+  const hull = scene.getObjectByName('CHASSIS_mesh') as Mesh;
+  // Measured again: the bounds written in the file are those of the packed coordinates.
+  hull.geometry.boundingBox = hull.geometry.boundingSphere = null;
+  const mesh = new Mesh(hull.geometry, new MeshBasicMaterial());
+  mesh.applyMatrix4(hull.matrixWorld);
+  mesh.updateMatrixWorld(true);
+  const box = new Box3().setFromObject(mesh);
+  const color = hull.geometry.getAttribute('color');
+  const first = (from: Vector3, way: Vector3, side: typeof FrontSide | typeof DoubleSide) => {
+    mesh.material.side = side;
+    return new Raycaster(from, way).intersectObject(mesh)[0];
+  };
+  let hits = 0, yellow = 0;
+  for (const up of [1, -1]) {
+    for (let i = 1; i < 24; i++) for (let k = 1; k < 24; k++) {
+      const from = new Vector3(box.min.x + (box.max.x - box.min.x) * i / 24 + 1e-4, up > 0 ? 1 : -1, box.min.z + (box.max.z - box.min.z) * k / 24 + 1e-4);
+      const way = new Vector3(0, -up, 0);
+      const drawn = first(from, way, FrontSide), there = first(from, way, DoubleSide);
+      if (!there) continue;
+      hits++;
+      expect(drawn?.distance, `${up} ${i} ${k}`).toBeCloseTo(there.distance, 4);
+      // Between the two side members, the hull is yellow: from above (the deck, the neck's housing) and below (the belly).
+      if (Math.abs(from.x) < 0.045 && color.getX(there.face!.a) > 3 * color.getZ(there.face!.a)) yellow++;
+    }
+  }
+  expect(hits).toBeGreaterThan(300);
+  expect(yellow).toBeGreaterThan(150);
+});
+
+test('RIG-15 : en humanoïde, la tête tourne sans toucher les épaules, même au plus bas ; le cou télescopique ne se sépare pas', async () => {
+  const { robot } = await load();
+  const { neck } = ROBOT_MODES.humanoid;
+  const flat = { left: { lift: 0, pitch: 0 }, right: { lift: 0, pitch: 0 }, chassis: { lift: 0, roll: 0, pitch: 0 } };
+  const part = (name: string) => robot.group.getObjectByName(name) as Mesh;
+  // The parts seen from above, in squares of 5 mm: the highest point of the body, the lowest one of the head.
+  const relief = (mesh: Mesh, side: 1 | -1) => {
+    const position = mesh.geometry.getAttribute('position'), index = mesh.geometry.index;
+    const squares = new Map<string, number>();
+    const corners = [new Vector3(), new Vector3(), new Vector3()], point = new Vector3();
+    for (let k = 0; k < (index?.count ?? position.count); k += 3) {
+      corners.forEach((corner, j) => corner.fromBufferAttribute(position, index ? index.getX(k + j) : k + j).applyMatrix4(mesh.matrixWorld));
+      for (let i = 0; i <= 12; i++) for (let j = 0; j <= 12 - i; j++) {
+        point.set(0, 0, 0).addScaledVector(corners[0]!, i / 12).addScaledVector(corners[1]!, j / 12).addScaledVector(corners[2]!, (12 - i - j) / 12);
+        const key = `${Math.round(point.x / 0.005)},${Math.round(point.z / 0.005)}`;
+        const known = squares.get(key);
+        if (known === undefined || point.y * side > known * side) squares.set(key, point.y);
+      }
+    }
+    return squares;
+  };
+  for (const out of [false, true]) {
+    robot.deploy(out);
+    robot.mode('humanoid');
+    settle(robot);
+    robot.setPose(flat);
+    robot.pointHead(neck.min, 0, 0);
+    robot.group.updateMatrixWorld(true);
+    const body = relief(part('CHASSIS_mesh'), 1);
+    for (const pitch of [0, -0.4, -RAISED_AIM.down]) for (let yaw = -90; yaw <= 90; yaw += 15) {
+      robot.pointHead(neck.min, yaw * Math.PI / 180, pitch);
+      robot.group.updateMatrixWorld(true);
+      let room = Infinity;
+      for (const [key, low] of relief(part('PIVOT_head_pitch_mesh'), -1)) room = Math.min(room, low - (body.get(key) ?? -Infinity));
+      expect(room, `arms ${out ? 'out' : 'stowed'}, yaw ${yaw}, pitch ${pitch}`).toBeGreaterThan(0.005);
+    }
+  }
+  // From the lowest to the highest head: rod, tube and cylinder overlap, seen along the neck.
+  const along = (name: string) => {
+    const mesh = part(name), frame = robot.group.getObjectByName('PIVOT_neck_lift')!;
+    const position = mesh.geometry.getAttribute('position');
+    const z = Array.from({ length: position.count }, (_, i) => frame.worldToLocal(mesh.localToWorld(new Vector3().fromBufferAttribute(position, i))).z);
+    return { top: Math.min(...z), foot: Math.max(...z) };
+  };
+  for (let lift = neck.min; lift <= neck.max + 1e-6; lift += HEAD.step) {
+    robot.pointHead(lift, 0, 0);
+    robot.group.updateMatrixWorld(true);
+    const [cylinder, tube, rod] = ['PIVOT_neck_lift_mesh', 'neck_stage_mesh', 'SLIDE_neck_mesh'].map(along) as [{ top: number; foot: number }, { top: number; foot: number }, { top: number; foot: number }];
+    expect(tube.foot - cylinder.top, `${lift}: the tube holds in the cylinder`).toBeGreaterThan(0.01);
+    expect(rod.foot - tube.top, `${lift}: the rod holds in the tube`).toBeGreaterThan(0.01);
+    expect(eye(robot).y, `${lift}: the eyes`).toBeCloseTo(robotDimensions.eyeHeight + lift, 1);
   }
   robot.dispose();
 });

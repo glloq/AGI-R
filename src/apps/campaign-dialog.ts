@@ -148,8 +148,9 @@ export function mountCampaignDialog(host: HTMLElement, context: CampaignDialogCo
       download(`${draft.id}.zip`, zip as Uint8Array<ArrayBuffer>, 'application/zip');
       const kb = (bytes: number) => `${(bytes / 1024).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} ko`;
       const reduced = report.flatMap(level => level.reduced);
+      const sealed = report.flatMap(level => level.sealed);
       const missing = report.reduce((sum, level) => sum + level.missing, 0);
-      status.textContent = `Jeu « ${draft.title} » exporté : ${report.length} niveau(x), ${kb(zip.byteLength)}${reduced.length ? ` ; images réduites, lisibilité à vérifier : ${reduced.join(', ')}` : ''}${missing ? ` ; ${missing} ressource(s) absente(s) : dessinée(s) avec le motif de secours` : ''}.`;
+      status.textContent = `Jeu « ${draft.title} » exporté : ${report.length} niveau(x), ${kb(zip.byteLength)}${reduced.length ? ` ; images réduites, lisibilité à vérifier : ${reduced.join(', ')}` : ''}${sealed.length ? ` ; pièces que rien n’ouvre, non exportées : ${sealed.join(', ')}` : ''}${missing ? ` ; ${missing} ressource(s) absente(s) : dessinée(s) avec le motif de secours` : ''}.`;
     } catch (error) {
       status.textContent = describeError(error);
     } finally {

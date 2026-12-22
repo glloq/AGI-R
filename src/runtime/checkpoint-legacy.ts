@@ -78,5 +78,5 @@ export function upgradeCheckpoint(input: unknown, current: typeof CurrentSchema,
     }
     worlds.push({ room, snapshot: world.snapshot() });
   }
-  return { checkpoint: { version: 3, campaign: saved.campaign, room: saved.room, worlds, attempts: {}, arrivals: {}, notes: [], bag: [], photos: [] } };
+  return { checkpoint: { version: 3, campaign: saved.campaign, room: saved.room, worlds, attempts: {}, arrivals: {}, bag: [], photos: [] } };
 }

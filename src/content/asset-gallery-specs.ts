@@ -53,7 +53,7 @@ export const VOICE_GALLERY: GallerySpec = {
       guide: 'Lot 25 : trois portes au nord du hall. À l’ouest, une caméra balaie l’entrée : vu, R-01 déclenche la sirène et la porte reste fermée cinq secondes au moins ; attendez qu’elle regarde ailleurs, longez le mur sous elle, appuyez et passez. Au milieu, une caméra fixe surveille l’entrée : coupez-la au disjoncteur, derrière elle à droite. À l’est, le bouton au-dessus de l’imprimante sort une feuille au sol : son code ouvre le digicode. Le passage à l’est mène aux haut-parleurs.',
       build: () => import('./surveillance-lab').then(module => module.surveillanceRoom()) },
     { key: 'haut-parleurs', label: 'Haut-parleurs et interphone', theme: 'corridor', lights: false, width: 10, depth: 8, prefix: 'voix-',
-      guide: 'Lot 26 : trois portes au nord du hall, chacune ouverte par ce qu’une voix annonce (sous-titre en bas de l’écran, carnet N). À l’ouest, sonnez à l’interphone (E) : il donne le code du digicode. Au milieu, approchez de la porte : le pavillon annonce une mélodie, tapez ses chiffres au clavier. À l’est, le bouton d’appel fait annoncer par l’enceinte l’ordre des trois boutons.',
+      guide: 'Lot 26 : trois portes au nord du hall, chacune ouverte par ce qu’une voix annonce (sous-titre en bas de l’écran). À l’ouest, sonnez à l’interphone (E) : il donne le code du digicode. Au milieu, approchez de la porte : le pavillon annonce une mélodie, tapez ses chiffres au clavier. À l’est, le bouton d’appel fait annoncer par l’enceinte l’ordre des trois boutons.',
       build: () => import('./speaker-lab').then(module => module.speakerRoom()) },
   ],
 };

@@ -6,6 +6,7 @@ import './automation-editor.css';
 import { ROOM_LIMITS, type Room } from '../../content/room';
 import { disconnect, findNodes, refusal, wireText, wiringGraph, type WiringGraph } from '../../content/wiring-graph';
 import { mechanismNames } from '../../content/inspector-profile';
+import { copiedLogic, copiedLogicText, withCopiedLogic } from '../../content/logic-copy';
 import { duplicateMontage, removeBlocks, type Duplicated } from '../../content/wiring-copy';
 import { isGate, isLogicBlock, palette, paletteBlocks, placeBlock, placement, removeBlock, switchGate, type GateKind, type PaletteBlock, type PaletteTarget } from '../../content/wiring-palette';
 import { nodeHelp } from '../../content/wiring-walk';
@@ -374,7 +375,12 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     if (!current || !editor.editing) return;
     const result = duplicateMontage(current, ids, offset);
     if ('refusal' in result) return report(result.refusal);
-    if (!preview) return applyCopy(result, ids);
+    if (!preview) {
+      // LIENS-18 (docs/140): the reactions of these objects come too, as « Coller » does in « Construire ».
+      const logic = { ...copiedLogic(current, result.room, result.ids), links: [] };
+      const said = logic.reactions.length || logic.skipped.length ? ` La copie est faite${copiedLogicText(logic)}` : '';
+      return applyCopy({ ...result, room: withCopiedLogic(result.room, logic), text: `${result.text}${said}` }, ids);
+    }
     const session = editor.documentSession;
     reviewCopy(host, result, candidate => {
       if (!editor.editing || current !== room() || session !== editor.documentSession) {
@@ -857,7 +863,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     selected: () => (editor.editing ? editor.selection?.id : undefined),
     select: id => editor.select(id),
     // « Essayer »: the same as « Tester » in the header; the level is rebuilt at once.
-    play: () => { if (editor.editing) host.querySelector<HTMLButtonElement>('[data-edit-mode]')!.click(); },
+    play: () => editor.test(),
     world: () => lab.session().world,
     // The card's timeline shows the reaction at its play head in the edit view (docs/46 § 6.3).
     preview: engine => { lab.session().edit.animation(engine); editor.refreshSelection(); },
