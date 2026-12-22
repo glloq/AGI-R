@@ -1,3 +1,4 @@
+import { defaultProjection, isProjector } from './projectors';
 import { kitAssetFor, kitColors, type KitAssetId } from './asset-kit';
 import { kitCollidersFor } from './kit-colliders';
 import { kitPhysics } from './physics-authoring';
@@ -220,7 +221,7 @@ export const pieceKinds = Object.keys(pieces) as PieceKind[];
 
 /** Raised decor sits at a fixed height instead of on the floor. */
 const raised: Partial<Record<KitAssetId, number>> = {
-  vent: 1.4, girder: 2.1, 'wall-ac': 2, 'hanging-cables': 2, 'truss-beam': 2.3, 'duct-straight': 2.2, 'duct-elbow': 2.2, 'hanging-neon': 2, 'ceiling-projector': 2.2, 'grow-lamp': 2.1, 'dome-camera': 2.34,
+  vent: 1.4, girder: 2.1, 'wall-ac': 2, 'hanging-cables': 2, 'truss-beam': 2.3, 'duct-straight': 2.2, 'duct-elbow': 2.2, 'hanging-neon': 2, 'ceiling-projector': 2.2, 'wall-projector': 1.9, 'grow-lamp': 2.1, 'dome-camera': 2.34,
   'chain-hoist': 1.8, cobweb: 2.1,
 };
 /** Flat floor covers: the robot drives over them. */
@@ -281,6 +282,13 @@ export function createPiece(room: Pick<Room, 'entities'>, choice: string, x = 0.
   }
   // A screen of the kit where ZIA shows her face (lot Z-2, docs/72).
   if (choice.startsWith('zia:')) return { ...createPiece(room, `kit:${choice.slice(4)}`, x, z), zia: { tint: 'green', gaze: true, react: true } } as Entity;
+  // Lot PROJ-1 (docs/135): a projector that throws a picture as soon as it is posed.
+  if (choice.startsWith('projector:')) {
+    const model = choice.slice(10);
+    if (!isProjector(model)) throw new Error(`Élément inconnu : ${choice}`);
+    const piece = createPiece(room, `kit:${model}`, x, z);
+    return { ...piece, screen: { show: 'image', images: ['landscape'] }, projection: defaultProjection(model) } as Entity;
+  }
   // Lot Z-13: a flat screen set as the score board (dark until R-01 comes near).
   if (choice.startsWith('scores:')) {
     const piece = createPiece(room, `kit:${choice.slice(7)}`, x, z);
@@ -405,6 +413,7 @@ export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any'
   if (choice === 'desk-tent' || choice === 'desk-tilted' || choice === 'stand-a4' || choice === 'rollup') return 'floor';
   if (choice === 'hanging-poster') return 'ceiling';
   if (choice.startsWith('zia:')) return pieceMount(`kit:${choice.slice(4)}`);
+  if (choice.startsWith('projector:')) return pieceMount(`kit:${choice.slice(10)}`);
   if (choice.startsWith('scores:')) return pieceMount(`kit:${choice.slice(7)}`);
   if (['kit:vent', 'kit:keypad', 'kit:sign', 'kit:fan', 'kit:ladder', 'kit:valve', 'kit:whiteboard', 'kit:clock', 'kit:corkboard',
     'kit:time-clock', 'kit:timecard-rack', 'kit:key-cabinet', 'kit:pressure-gauge', 'kit:wall-ac', 'kit:emergency-stop',
@@ -417,7 +426,7 @@ export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any'
     'kit:urinal', 'kit:hand-dryer', 'kit:towel-dispenser', 'kit:soap-dispenser', 'kit:restroom-sign', 'kit:dry-riser',
     'kit:industrial-window', 'kit:airlock-panel', 'kit:badge-reader', 'kit:intercom', 'kit:pass-through-hatch',
     'kit:cobweb', 'kit:menu-board', 'kit:pan-rack', 'kit:range-hood',
-    'kit:video-conference-screen', 'kit:room-booking-panel', 'kit:screen-plane', 'kit:logo-wall', 'kit:staff-mailboxes',
+    'kit:video-conference-screen', 'kit:projection-screen', 'kit:wall-projector', 'kit:room-booking-panel', 'kit:screen-plane', 'kit:logo-wall', 'kit:staff-mailboxes',
     'kit:climate-controller', 'kit:garden-tools-rack', 'kit:greenhouse-fan', 'kit:irrigation-manifold', 'kit:laundry-chute',
     'kit:mimic-board', 'kit:patrol-clipboard', 'kit:cctv-camera', 'kit:ball-camera', 'kit:hotline-phone', 'kit:fire-alarm-panel', 'kit:strobe-siren',
     'kit:solar-inverter', 'kit:downpipe',

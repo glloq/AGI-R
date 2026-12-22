@@ -1,6 +1,7 @@
 import type { FaceId } from '../content/console-faces';
 import { isGesture, type GestureId } from '../content/gesture-ids';
 import type { Entity, Mechanism } from '../content/room';
+import type { ClipId } from '../content/screen-clips';
 import type { ConsoleState } from './consoles';
 
 type AiConsole = Extract<Mechanism, { type: 'ai-console' }>;
@@ -13,7 +14,7 @@ const BLINK_SECONDS = 0.15;
 
 /** What the console screen shows: a pure function of world state and time, never of the view. */
 export interface ScreenView {
-  readonly mode: 'off' | 'boot' | 'face' | 'disk' | 'image' | 'scores';
+  readonly mode: 'off' | 'boot' | 'face' | 'disk' | 'image' | 'scores' | 'clip';
   readonly face?: FaceId;
   /** Image mode: the picture of the floppy, in its original colours or phosphor green. */
   readonly image?: string;
@@ -28,6 +29,9 @@ export interface ScreenView {
   readonly gaze?: readonly [number, number];
   /** Lot Z-13: the rows of a score board, [label, value]. */
   readonly rows?: readonly (readonly [string, string])[];
+  /** Lot PROJ-1: an animation (`screen-clips.ts`) and the number of its picture. */
+  readonly clip?: ClipId;
+  readonly frame?: number;
 }
 
 /** A face the room did not declare is never drawn: the console falls back to its idle face. */
@@ -85,7 +89,7 @@ export function consoleScreen(config: AiConsole, state: Readonly<ConsoleState>, 
 
 /** Stable key of a screen view: the canvas is redrawn only when it changes. */
 export function screenKey(view: ScreenView) {
-  return `${view.mode}|${view.face ?? ''}|${view.title ?? ''}|${view.text ?? ''}|${view.image ?? ''}|${view.colour ? 1 : 0}|${view.gesture ? `${view.gesture.id}@${view.gesture.at}` : ''}|${view.gaze ? view.gaze.join(',') : ''}|${view.rows ? view.rows.map(row => row.join('=')).join(';') : ''}`;
+  return `${view.mode}|${view.face ?? ''}|${view.title ?? ''}|${view.text ?? ''}|${view.image ?? ''}|${view.colour ? 1 : 0}|${view.gesture ? `${view.gesture.id}@${view.gesture.at}` : ''}|${view.gaze ? view.gaze.join(',') : ''}|${view.rows ? view.rows.map(row => row.join('=')).join(';') : ''}|${view.clip ? `${view.clip}#${view.frame ?? 0}` : ''}`;
 }
 
 /** The floppy currently in a console, with its content. */

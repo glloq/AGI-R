@@ -1,4 +1,5 @@
 import { ports, type Entity } from './room';
+import { isProjector } from './projectors';
 import type { Face } from './surface-materials';
 
 type Vec3 = [number, number, number];
@@ -25,8 +26,9 @@ export function rotateEntity(entity: Entity, quarters: number): Entity {
 }
 
 /** Whether an entity may turn by a free angle (props without mechanism, upright, not ramps or stairs). */
-export function freelyTurnable(entity: Pick<Entity, 'mechanism' | 'tilt' | 'shape'>) {
-  return !entity.mechanism && !entity.tilt && entity.shape !== 'ramp' && entity.shape !== 'stairs';
+export function freelyTurnable(entity: Pick<Entity, 'mechanism' | 'tilt' | 'shape'> & { readonly model?: string | undefined }) {
+  // PROJ-1: a commanded projector (its « lamp » mechanism has no direction) still turns freely.
+  return (!entity.mechanism || (entity.mechanism.type === 'lamp' && isProjector(entity.model))) && !entity.tilt && entity.shape !== 'ramp' && entity.shape !== 'stairs';
 }
 
 /**

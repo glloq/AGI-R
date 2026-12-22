@@ -92,6 +92,45 @@ const pile = (g: CanvasRenderingContext2D, size: number, rnd: () => number, squa
   g.putImageData(image, 0, 0);
 };
 
+/**
+ * A raised block between dark joints: its shadow falls into the joint below and to the right, its
+ * upper and left edges catch the light, the two others fade into shade. The light comes from the
+ * upper left in every material, so the floors read alike; the depth is painted, nothing is drawn
+ * more per frame. `edge` and `drop` are in 256ths of the picture.
+ */
+const raised = (g: CanvasRenderingContext2D, size: number, [x, y, width, height]: readonly [number, number, number, number], colour: string, { edge = 5, drop = 3, light = 0.5, shade = 0.45 } = {}) => {
+  const unit = size / 256;
+  g.fillStyle = 'rgba(0,0,0,0.6)';
+  g.fillRect(x + drop * unit, y + drop * unit, width, height);
+  g.fillStyle = colour;
+  g.fillRect(x, y, width, height);
+  relief(g, unit, [x, y, width, height], edge, light, shade);
+};
+
+/** The lit and shaded edges of a block, over whatever is painted on it. */
+const relief = (g: CanvasRenderingContext2D, unit: number, [x, y, width, height]: readonly [number, number, number, number], edge: number, light: number, shade: number) => {
+  for (let i = 0; i < edge; i++) {
+    const at = i * unit;
+    const fade = (1 - i / edge) / 2;
+    g.fillStyle = `rgba(255,255,255,${light * fade})`;
+    g.fillRect(x + at, y + at, width - 2 * at, unit);
+    g.fillRect(x + at, y + at, unit, height - 2 * at);
+    g.fillStyle = `rgba(0,0,0,${shade * fade * 1.5})`;
+    g.fillRect(x + at, y + height - at - unit, width - 2 * at, unit);
+    g.fillRect(x + width - at - unit, y + at, unit, height - 2 * at);
+  }
+};
+
+/** A round boss (rivet, stud): shadow, body, and the light on its upper left. */
+const boss = (g: CanvasRenderingContext2D, x: number, y: number, radius: number, colour: string) => {
+  for (const [shift, scale, fill] of [[0.28, 1.05, 'rgba(0,0,0,0.55)'], [0, 1, colour], [-0.22, 0.62, 'rgba(255,255,255,0.16)'], [-0.36, 0.28, 'rgba(255,255,255,0.3)']] as const) {
+    g.fillStyle = fill;
+    g.beginPath();
+    g.arc(x + shift * radius, y + shift * radius, radius * scale, 0, Math.PI * 2);
+    g.fill();
+  }
+};
+
 /** One texture repeat per material; tiling edges match so repeats are seamless. */
 const painters: Record<ProceduralMaterialId, Paint> = {
   concrete(g, size, rnd) {
@@ -104,9 +143,12 @@ const painters: Record<ProceduralMaterialId, Paint> = {
       g.fill();
     }
     speckle(g, size, rnd, size * 6, 0.35);
-    g.strokeStyle = 'rgba(60,62,60,0.35)';
-    g.lineWidth = 2;
-    g.strokeRect(1, 1, size - 2, size - 2);
+    // The sawn joint around the slab, half of it on each side of the picture.
+    const joint = size / 128;
+    g.fillStyle = 'rgba(38,40,39,0.8)';
+    g.fillRect(0, 0, size, joint); g.fillRect(0, size - joint, size, joint);
+    g.fillRect(0, 0, joint, size); g.fillRect(size - joint, 0, joint, size);
+    relief(g, size / 256, [joint, joint, size - 2 * joint, size - 2 * joint], 4, 0.45, 0.35);
   },
   'brushed-metal'(g, size, rnd) {
     g.fillStyle = '#b9bec2';
@@ -117,54 +159,59 @@ const painters: Record<ProceduralMaterialId, Paint> = {
     }
   },
   'tread-plate'(g, size, rnd) {
-    g.fillStyle = '#9aa0a5';
+    g.fillStyle = '#92989d';
     g.fillRect(0, 0, size, size);
-    const step = size / 4;
-    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
-      const cx = (x + 0.5) * step;
-      const cy = (y + 0.5) * step;
-      g.save();
-      g.translate(cx, cy);
-      g.rotate((x + y) % 2 ? Math.PI / 4 : -Math.PI / 4);
-      g.fillStyle = '#c9ced2';
-      g.fillRect(-step * 0.32, -step * 0.08, step * 0.64, step * 0.16);
-      g.fillStyle = 'rgba(30,34,38,0.35)';
-      g.fillRect(-step * 0.32, step * 0.06, step * 0.64, step * 0.04);
-      g.restore();
-    }
     speckle(g, size, rnd, size, 0.2);
+    const step = size / 4;
+    // Raised lozenges: the shadow and the light keep their side whichever way the lozenge turns.
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
+      const turn = (x + y) % 2 ? Math.PI / 4 : -Math.PI / 4;
+      for (const [shift, scale, fill] of [[0.045, 1.04, 'rgba(12,15,18,0.6)'], [-0.018, 1, '#eef2f4'], [0, 0.94, '#c3c9cd'], [0.012, 0.6, '#b2b9be']] as const) {
+        g.fillStyle = fill;
+        g.beginPath();
+        g.ellipse((x + 0.5 + shift) * step, (y + 0.5 + shift) * step, step * 0.36 * scale, step * 0.115 * scale, turn, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
   },
   tiles(g, size, rnd) {
-    g.fillStyle = '#7f8a8c';
+    g.fillStyle = '#4d5557';
     g.fillRect(0, 0, size, size);
-    const n = 2;
-    const cell = size / n;
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-      const tone = 222 + Math.floor(rnd() * 18);
-      g.fillStyle = `rgb(${tone},${tone},${tone - 4})`;
-      g.fillRect(x * cell + 3, y * cell + 3, cell - 6, cell - 6);
+    const cell = size / 2;
+    const gap = size / 64;
+    for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) {
+      const tone = 220 + Math.floor(rnd() * 26);
+      raised(g, size, [x * cell + gap, y * cell + gap, cell - 2 * gap, cell - 2 * gap], `rgb(${tone},${tone},${tone - 4})`, { light: 0.9 });
     }
     speckle(g, size, rnd, size * 2, 0.12);
   },
   wood(g, size, rnd) {
     const planks = 4;
     const height = size / planks;
+    const gap = size / 128;
+    g.fillStyle = '#1d120a';
+    g.fillRect(0, 0, size, size);
     for (let i = 0; i < planks; i++) {
-      const tone = 0.85 + rnd() * 0.25;
-      g.fillStyle = `rgb(${Math.round(150 * tone)},${Math.round(105 * tone)},${Math.round(66 * tone)})`;
-      g.fillRect(0, i * height, size, height);
+      const tone = 0.86 + rnd() * 0.3;
+      const colour = `rgb(${Math.round(150 * tone)},${Math.round(105 * tone)},${Math.round(66 * tone)})`;
+      const top = i * height + gap / 2;
+      // One board per row, a repeat long: its end joint anywhere, the board drawn on both sides of it.
+      const joint = Math.floor(rnd() * size);
+      for (const x of [joint - size, joint]) {
+        g.fillStyle = colour;
+        g.fillRect(x + gap / 2, top, size - gap, height - gap);
+      }
       for (let line = 0; line < 9; line++) {
         g.strokeStyle = `rgba(70,42,22,${0.15 + rnd() * 0.2})`;
         g.beginPath();
-        const y = i * height + rnd() * height;
+        const y = top + gap * 2 + rnd() * (height - gap * 5);
         g.moveTo(0, y);
         g.bezierCurveTo(size * 0.3, y + (rnd() - 0.5) * 6, size * 0.6, y + (rnd() - 0.5) * 6, size, y);
         g.stroke();
       }
-      g.fillStyle = 'rgba(40,25,12,0.6)';
-      g.fillRect(0, i * height, size, 2);
-      const joint = Math.floor(rnd() * size);
-      g.fillRect(joint, i * height, 2, height);
+      for (const x of [joint - size, joint]) relief(g, size / 256, [x + gap / 2, top, size - gap, height - gap], 5, 0.4, 0.55);
+      g.fillStyle = '#1d120a';
+      g.fillRect(joint - gap / 2, top, gap, height - gap);
     }
   },
   painted(g, size, rnd) {
@@ -185,27 +232,28 @@ const painters: Record<ProceduralMaterialId, Paint> = {
     speckle(g, size, rnd, size * 3, 0.2);
   },
   grating(g, size) {
-    g.fillStyle = '#23292e';
+    // Bars over a void: each shows its lit top edge, its top, then its side going down into the dark.
+    g.fillStyle = '#0d1013';
     g.fillRect(0, 0, size, size);
-    g.fillStyle = '#7c868d';
-    const bars = 8;
-    for (let i = 0; i < bars; i++) g.fillRect(i * size / bars, 0, size / bars * 0.22, size);
-    for (let i = 0; i < 2; i++) g.fillRect(0, i * size / 2, size, size / bars * 0.3);
+    const bar = size / 8;
+    for (let i = 0; i < 8; i++) for (const [from, width, colour] of [[0, 0.05, '#c3cbd0'], [0.05, 0.17, '#858f96'], [0.22, 0.12, '#3a4248'], [0.34, 0.1, '#1d2226']] as const) {
+      g.fillStyle = colour;
+      g.fillRect((i + from) * bar, 0, width * bar, size);
+    }
+    for (let i = 0; i < 2; i++) for (const [from, width, colour] of [[0, 0.06, '#c3cbd0'], [0.06, 0.24, '#858f96'], [0.3, 0.16, 'rgba(24,29,33,0.75)']] as const) {
+      g.fillStyle = colour;
+      g.fillRect(0, i * size / 2 + from * bar, size, width * bar);
+    }
   },
   panels(g, size, rnd) {
     // One square panel per repeat, a rivet in each corner (MS-1, docs/78: square, as greg asked).
-    g.fillStyle = '#8a979e';
+    g.fillStyle = '#23292d';
     g.fillRect(0, 0, size, size);
-    g.strokeStyle = 'rgba(30,36,40,0.7)';
-    g.lineWidth = 3;
-    g.strokeRect(2, 2, size - 4, size - 4);
-    g.strokeStyle = 'rgba(255,255,255,0.12)';
-    g.lineWidth = 1;
-    g.strokeRect(5, 5, size - 10, size - 10);
-    g.fillStyle = 'rgba(30,36,40,0.8)';
-    const inset = Math.max(8, size * 0.07);
-    for (const y of [inset, size - inset]) for (const x of [inset, size - inset]) g.fillRect(x - 2, y - 2, 4, 4);
+    const gap = size / 85;
+    raised(g, size, [gap, gap, size - 2 * gap, size - 2 * gap], '#8d9aa1', { edge: 7, light: 0.6, shade: 0.5 });
     speckle(g, size, rnd, size * 2, 0.15);
+    const inset = Math.max(8, size * 0.07);
+    for (const y of [inset, size - inset]) for (const x of [inset, size - inset]) boss(g, x, y, size / 70, '#77838a');
   },
   brick(g, size, rnd) {
     g.fillStyle = '#c9c2b4';
@@ -265,15 +313,14 @@ const painters: Record<ProceduralMaterialId, Paint> = {
     speckle(g, size, rnd, size * 2, 0.06, true);
   },
   checker(g, size) {
-    g.fillStyle = '#efefe9';
+    g.fillStyle = '#3c4144';
     g.fillRect(0, 0, size, size);
-    g.fillStyle = '#2b2f33';
     const half = size / 2;
-    g.fillRect(0, 0, half, half);
-    g.fillRect(half, half, half, half);
-    g.strokeStyle = 'rgba(0,0,0,0.25)';
-    g.lineWidth = 2;
-    g.strokeRect(0, 0, size, size);
+    const gap = size / 85;
+    for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) {
+      const dark = x === y;
+      raised(g, size, [x * half + gap, y * half + gap, half - 2 * gap, half - 2 * gap], dark ? '#2f3438' : '#f4f4ee', { light: dark ? 0.55 : 0.9 });
+    }
   },
   'ceiling-tiles'(g, size, rnd) {
     g.fillStyle = '#e9e9e4';
@@ -387,8 +434,10 @@ const painters: Record<ProceduralMaterialId, Paint> = {
     }
     g.stroke();
     speckle(g, size, rnd, size, 0.08);
-    g.fillStyle = 'rgba(30,34,38,0.7)';
-    const joint = Math.max(2, size / 128);
+    const joint = size / 85;
+    // The rounded edges of the mats, sinking into the joints.
+    for (const [x, y] of [[0, 0], [size / 2, -size / 2], [size / 2, size / 2]] as const) relief(g, size / 256, [x + joint / 2, y + joint / 2, size / 2 - joint, size - joint], 5, 0.7, 0.5);
+    g.fillStyle = 'rgba(24,28,31,0.88)';
     // Long joints between the two columns of mats (wrapped at the edge), cross joints staggered.
     g.fillRect(0, 0, joint / 2, size); g.fillRect(size - joint / 2, 0, joint / 2, size);
     g.fillRect(size / 2 - joint / 2, 0, joint, size);
@@ -430,21 +479,10 @@ const painters: Record<ProceduralMaterialId, Paint> = {
     }
   },
   'rubber-floor'(g, size) {
-    g.fillStyle = '#2f3336';
+    g.fillStyle = '#2b2f32';
     g.fillRect(0, 0, size, size);
     const step = size / 5;
-    for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) {
-      const cx = (x + 0.5) * step;
-      const cy = (y + 0.5) * step;
-      g.fillStyle = '#3d4246';
-      g.beginPath();
-      g.arc(cx, cy, step * 0.3, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = 'rgba(255,255,255,0.12)';
-      g.beginPath();
-      g.arc(cx - step * 0.07, cy - step * 0.07, step * 0.12, 0, Math.PI * 2);
-      g.fill();
-    }
+    for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) boss(g, (x + 0.5) * step, (y + 0.5) * step, step * 0.3, '#3f4448');
   },
   stone(g, size, rnd) {
     g.fillStyle = '#6f6a62';
@@ -476,18 +514,21 @@ const painters: Record<ProceduralMaterialId, Paint> = {
     }
   },
   perforated(g, size) {
-    g.fillStyle = '#a6adb2';
+    g.fillStyle = '#a9b0b5';
     g.fillRect(0, 0, size, size);
     const step = size / 8;
     for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
       // Staggered holes: every other row shifted by half a step (8 rows: seamless).
       const cx = (x + (y % 2 ? 1 : 0.5)) * step;
       const cy = (y + 0.5) * step;
+      // Punched through: the lit lip of the lower right edge, its thickness, then the void.
       wrapped(g, size, cx, cy, (px, py) => {
-        g.fillStyle = '#2b3034';
-        g.beginPath();
-        g.arc(px, py, step * 0.26, 0, Math.PI * 2);
-        g.fill();
+        for (const [shift, radius, colour] of [[0.045, 0.28, '#e2e7ea'], [0, 0.28, '#4b5359'], [-0.035, 0.235, '#0f1214']] as const) {
+          g.fillStyle = colour;
+          g.beginPath();
+          g.arc(px + shift * step, py + shift * step, step * radius, 0, Math.PI * 2);
+          g.fill();
+        }
       });
     }
   },

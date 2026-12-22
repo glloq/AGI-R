@@ -95,6 +95,9 @@ import { consoleScreen, insertedDisk, screenKey } from '../runtime/console-scree
 import { animatedZiaScreens, changesAlone, flatScreenView } from '../runtime/zia-screen';
 import { ZIA_MOODS } from '../content/zia';
 import { castOf } from '../content/ai-cast';
+import type { ProjectorPicture } from './projector-picture';
+import type { ScreenView } from '../runtime/console-screen';
+import { isProjector } from '../content/projectors';
 import { isZiaScreenModel, screenColours, ziaCanvasSize, ziaScreenRect } from '../content/zia-screens';
 import { ConsoleScreen } from './console/screen';
 type ArcadeFaces = import('./kit/arcade-faces').ArcadeFaces;
@@ -267,6 +270,8 @@ export class View {
   /** Lot Z-2 (docs/72): the screens of the kit where ZIA shows her face; `painted` once drawn. */
   /** Lot BA-1: the title and picture of each arcade cabinet, painted for its game. */
   private readonly arcadeFaces = new Map<string, ArcadeFaces>();
+  /** Lot PROJ-1 (docs/135): what each projector throws, once its module is there. */
+  private readonly projections = new Map<string, ProjectorPicture>();
   private readonly ziaScreens = new Map<string, { entity: Entity; screen: ConsoleScreen; painted: boolean }>();
   private readonly selection = new T.Box3Helper(new T.Box3(), 0xffd166);
   /** Catalogue drop preview: green when the placement is valid, red otherwise. */
@@ -1164,13 +1169,24 @@ export class View {
       const moving = animatedZiaScreens(this.ziaScreens.values(), world.player);
       let key = '';
       for (const item of this.ziaScreens.values()) {
-        if (item.painted && !moving.has(item) && !changesAlone(item.entity)) continue;
-        const view = flatScreenView(item.entity, world.player, world.seconds, (world.dialogues.faceOf(castOf(item.entity.zia), world.seconds) ?? ZIA_MOODS[world.zia.moodOf(castOf(item.entity.zia))].face), item.entity.screen?.show === 'scores' ? world.scoreBoardRows(item.entity) : undefined);
+        if (item.painted && !moving.has(item) && !changesAlone(item.entity, world.player)) continue;
+        const view = this.screenOf(world, item.entity);
         if (item.screen.update(view, world.seconds)) this.changes++;
         item.painted = true;
         key += `${item.entity.id}:${view.face ?? view.image ?? view.mode}${view.gaze ? `@${view.gaze.join(',')}` : ''};`;
       }
       this.expose('ziaScreens', key);
+    }
+    if (this.projections.size) {
+      const shown: string[] = [];
+      for (const [picture, view] of this.projectorViews(world)) {
+        const { id } = picture.entity;
+        const item = this.dynamic.find(other => other.entity.id === id);
+        if (!item) continue;
+        if (picture.update(view, item.object.visible && this.projecting(world, picture.entity), item.object.position, world.seconds)) this.changes++;
+        shown.push(`${id}:${picture.group.visible ? picture.placed : 'off'}`);
+      }
+      this.expose('projectors', shown.join(';'));
     }
     if (this.lastOptics !== world.opticalResult) {
       this.lastOptics = world.opticalResult;
@@ -1996,6 +2012,16 @@ export class View {
         this.changes++;
       });
     }
+    else if ((entity.zia || entity.screen) && isProjector(entity.model)) {
+      // Lot PROJ-1: its module comes with the first projector that shows something.
+      void import('./projector-picture').then(({ ProjectorPicture }) => {
+        if (this.disposed || !this.dynamic.some(item => item.entity === entity) || this.projections.has(entity.id)) return;
+        const picture = new ProjectorPicture(entity, () => this.lineEntities.values());
+        this.projections.set(entity.id, picture);
+        this.scene.add(picture.group);
+        this.changes++;
+      });
+    }
     else if ((entity.zia || entity.screen) && isZiaScreenModel(entity.model) && !glb) {
       // Lot EC-1: a flat screen showing its own images draws on the same glass as ZIA's face.
       const size = localSize(entity);
@@ -2076,6 +2102,7 @@ export class View {
     this.contactDirty = true;
     this.invalidateShadows();
     this.lineEntities.set(entity.id, entity);
+    for (const picture of this.projections.values()) picture.invalidate();
     if (this.routes.length) this.linesDirty = true;
   }
 
@@ -2247,6 +2274,10 @@ export class View {
     this.screens.delete(id);
     this.ziaScreens.get(id)?.screen.dispose();
     this.ziaScreens.delete(id);
+    this.projections.get(id)?.dispose();
+    this.projections.delete(id);
+    // A surface may be gone or elsewhere: the other pictures are laid again.
+    for (const picture of this.projections.values()) picture.invalidate();
     this.previews.delete(id);
     this.invalidateShadows();
   }
@@ -2632,6 +2663,26 @@ export class View {
     return (this.blinks && world.countingDown ? blinkPhase(world.seconds) : '') + overheat;
   }
 
+  /** What a flat screen or a projector shows now: an AI's face, its pictures, its animation, its scores. */
+  private screenOf(world: World, entity: Entity) {
+    return flatScreenView(entity, world.player, world.seconds, world.dialogues.faceOf(castOf(entity.zia), world.seconds) ?? ZIA_MOODS[world.zia.moodOf(castOf(entity.zia))].face, entity.screen?.show === 'scores' ? world.scoreBoardRows(entity) : undefined);
+  }
+
+  /** Lot PROJ-1: lit by its command in play; always in the Lab, where its author places the picture. */
+  private projecting(world: World, entity: Entity) {
+    return this.editable || entity.mechanism?.type !== 'lamp' || world.active(entity.id);
+  }
+
+  /** What each projector shows now; undefined: an AI's face or an animation too far from the robot to move, which keeps its last picture. */
+  private projectorViews(world: World): Map<ProjectorPicture, ScreenView | undefined> {
+    const moving = animatedZiaScreens(this.projections.values(), world.player);
+    return new Map([...this.projections.values()].map(picture => {
+      const { screen } = picture.entity;
+      const still = picture.painted && (screen ? screen.show === 'clip' && !changesAlone(picture.entity, world.player) : !moving.has(picture));
+      return [picture, still ? undefined : this.screenOf(world, picture.entity)];
+    }));
+  }
+
   /** What every console screen shows now: part of the frame signature (boot, blink, floppy). */
   consoleKey(world: World) {
     let key = '';
@@ -2643,10 +2694,13 @@ export class View {
     if (this.ziaScreens.size) {
       const moving = animatedZiaScreens(this.ziaScreens.values(), world.player);
       for (const item of this.ziaScreens.values()) {
-        if (item.painted && !moving.has(item) && !changesAlone(item.entity)) continue;
-        const view = flatScreenView(item.entity, world.player, world.seconds, (world.dialogues.faceOf(castOf(item.entity.zia), world.seconds) ?? ZIA_MOODS[world.zia.moodOf(castOf(item.entity.zia))].face), item.entity.screen?.show === 'scores' ? world.scoreBoardRows(item.entity) : undefined);
+        if (item.painted && !moving.has(item) && !changesAlone(item.entity, world.player)) continue;
+        const view = this.screenOf(world, item.entity);
         key += item.painted ? screenKey(view) + item.screen.motionKey(view, world.seconds) + ';' : 'new;';
       }
+    }
+    if (this.projections.size) {
+      for (const [picture, view] of this.projectorViews(world)) key += picture.signature(view, this.projecting(world, picture.entity), world.seconds) + ';';
     }
     return key;
   }
@@ -2962,6 +3016,7 @@ export class View {
     for (const resource of this.zoneResources) resource.dispose();
     for (const { screen } of this.screens.values()) screen.dispose();
     for (const { screen } of this.ziaScreens.values()) screen.dispose();
+    for (const picture of this.projections.values()) picture.dispose();
     for (const material of this.materials.values()) material.dispose();
     this.scene.traverse(object => {
       if (object instanceof T.DirectionalLight) object.shadow.dispose();
