@@ -634,6 +634,8 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
   }
 
   /** The catalogue's side (lot TR-5): kept up to date even while the window is closed. */
+  /** « Autres tracés » of the list, folded until asked. */
+  let othersOpen = false;
   function renderSide() {
     const room = host.room();
     const chosenId = lines.selected ?? tubes.selected;
@@ -730,12 +732,16 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     const familyOf = (route: typeof routes[number]) => (route.profile === 'barrier' && (route as { kind?: string }).kind === 'paint' ? 'marking' : assetOf(route.profile));
     const same = routes.filter(route => familyOf(route) === shownAsset);
     const others = routes.filter(route => familyOf(route) !== shownAsset);
+    // Folded until asked, unless the one chosen is among them.
+    const othersShown = othersOpen || others.some(route => route.id === chosenId);
     const item = (route: typeof routes[number]) => `<li${route.id === chosenId ? ' aria-current="true"' : ''}>
       <button type="button" class="route-item" data-route-item="${route.id}" title="Choisir ce tracé">${ASSET_ICONS[familyOf(route)]}<span class="route-swatch" style="--swatch:${swatchOf(route)}"></span><span class="route-item-name">${routeName(route)}</span></button>
       <button type="button" class="has-icon" data-route-remove="${route.id}" aria-label="Supprimer ${route.id}" title="Supprimer ce tracé">${icon('trash')}</button></li>`;
     list.innerHTML = !routes.length ? '<li class="route-empty">Aucun tracé : choisissez un outil, puis cliquez dans la vue.</li>'
       : `<li class="route-list-group" data-route-list-group="same">${TOOL_NAMES[shownAsset]} (${same.length})</li>${same.length ? same.map(item).join('') : '<li class="route-empty">Aucun encore : « Tracé libre » ou un modèle.</li>'}`
-        + (others.length ? `<li class="route-list-group" data-route-list-group="others">Autres tracés (${others.length})</li>${others.map(item).join('')}` : '');
+        + (others.length ? `<li class="route-list-group" data-route-list-group="others"><button type="button" class="route-others" data-route-others aria-expanded="${othersShown}">Autres tracés (${others.length})</button></li>${othersShown ? others.map(item).join('') : ''}` : '');
+    const more = list.querySelector<HTMLButtonElement>('[data-route-others]');
+    if (more) more.onclick = () => { othersOpen = !othersShown; renderSide(); };
     for (const button of list.querySelectorAll<HTMLButtonElement>('[data-route-item]')) button.onclick = () => {
       const route = routes.find(item => item.id === button.dataset.routeItem);
       if (!route) return;

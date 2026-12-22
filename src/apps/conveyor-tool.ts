@@ -160,7 +160,7 @@ export function mountConveyorTool(host: ConveyorHost) {
     const all = lines();
     element.innerHTML = `<section class="route-models">
       <h4>Convoyeur par points</h4>
-      <p class="route-equipment-help">Tracez une ligne de convoyeurs dans la pièce : chaque point est le dessus de la bande, les pieds descendent au sol. Un point plus haut ou plus bas fait une pente.</p>
+      <p class="route-equipment-help" title="Chaque point est le dessus de la bande, les pieds descendent au sol">Une ligne point par point ; un point plus haut ou plus bas fait une pente.</p>
       <div class="conveyor-tool-settings">
         <label>Hauteur des points <select data-conveyor-level>${LINE_LEVELS.map(value => `<option value="${value}"${Math.abs(value - level) < 1e-6 ? ' selected' : ''}>${value < 0.1 ? 'Au sol' : cm(value)}</option>`).join('')}${LINE_LEVELS.some(value => Math.abs(value - level) < 1e-6) ? '' : `<option value="${level}" selected>${cm(level)}</option>`}</select></label>
         <span>Largeur</span><div class="route-presets" role="group" aria-label="Largeur">${WIDTHS.map(value => `<button type="button" data-conveyor-width="${value}" aria-pressed="${Math.abs(value - width) < 1e-6}">${cm(value)}</button>`).join('')}</div>

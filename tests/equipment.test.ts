@@ -120,7 +120,18 @@ describe('Industrie et plateformes (CO-5, CO-4)', () => {
     const industry = equipmentOf(shop as never, 'industry');
     expect(industry.map(item => item.id)).toEqual(['belt', 'arm']);
     expect(industry[0]!.detail).toBe('0,6 m/s selon z, arrêté');
-    expect(equipmentTie(industry[0]!, 'industry')).toBe('Tourne seul, sans commande');
+    expect(equipmentTie(industry[0]!, 'industry')).toBe('À l’arrêt, sans commande');
+    // INSPECTEUR-7: a decor arm moves by nothing, a stair's treadmill and a sloped belt belong to their own tool.
+    expect(equipmentTie(industry[1]!, 'industry')).toBe('');
+    const belts = { entities: [
+      { id: 'volee', label: 'Volée', structure: 'floor', mechanism: { type: 'conveyor', axis: 'x', speed: 0.6 } },
+      { id: 'pente', label: 'Tronçon', shape: 'ramp', mechanism: { type: 'conveyor', axis: 'x', speed: 0.6 } },
+      { id: 'trou', label: 'Trou noir', mechanism: { type: 'zone', pit: true } },
+    ] };
+    expect(equipmentOf(belts as never, 'industry').map(item => item.id)).toEqual(['pente']);
+    expect(equipmentTie(equipmentOf(belts as never, 'industry')[0]!, 'industry')).toBe('Tourne seul, sans commande');
+    expect(equipmentOf(belts as never, 'stairs')).toEqual([]);
+    expect(equipmentTie(equipmentOf(belts as never, 'platform')[0]!, 'platform')).toBe('');
     // OUTILS-2 (greg 2026-12-18): the lifts in « Escaliers et ascenseurs » of « Architecture ».
     expect(equipmentOf(shop as never, 'platform').map(item => item.id)).toEqual(['grate']);
     const lifts = equipmentOf(shop as never, 'stairs');
