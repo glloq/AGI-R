@@ -142,3 +142,17 @@ test('Sons et Orchestrer : une ambiance démarre sur un bouton ; un son programm
   await expect(page.locator('[data-rx-sentence]').first()).toBeVisible({ timeout: 20_000 });
   await expect(dock).toBeHidden();
 });
+
+test('une borne d’arcade posée est choisie aussitôt : « + Sortie » la relie, sans repasser par l’arborescence', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('./studio/?page=studio&scene=vide&edit=1');
+  await expect(page.locator('[data-edit-mode]')).toHaveAttribute('aria-pressed', 'true', { timeout: 60_000 });
+  await page.locator('[data-left-tab="tools"]').click();
+  await page.locator('[data-tool-family]', { hasText: 'Interact' }).click();
+  await page.locator('[data-tool-tile="minigame"]').click();
+  await page.locator('[data-equipment-model="prefab:arcade-cabinet"]').click();
+  await expect(page.locator('[data-assembly-panel]')).toBeVisible();
+  await page.locator('[data-create-target="exit"]').click();
+  await expect(page.locator('[data-edit-label]')).toHaveValue('Sortie');
+  await expect(page.locator('[data-panel="right"]')).toContainText('Se déverrouille quand : Borne d’arcade');
+});

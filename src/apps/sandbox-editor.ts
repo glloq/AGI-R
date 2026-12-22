@@ -713,7 +713,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     showPalette();
     if (editing()) highlightFace();
     for (const control of form.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input')) {
-      if (!control.closest('[data-object-settings], [data-reading-slot], [data-room-wiring], [data-connections]')) control.disabled = !current;
+      // The sheets of a platform, a belt or a path refuse some directions by themselves (LIENS-11).
+      if (!control.closest('[data-object-settings], [data-reading-slot], [data-room-wiring], [data-connections], .platform-group, [data-platform-path]')) control.disabled = !current;
     }
     showSections(current);
     showAssembly(current);
@@ -2350,6 +2351,10 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     /** Ids of the multiple selection, the active one first. */
     get selectedIds() { return group().map(item => item.id); },
     /** Selects several entities at once, the first one as the active one: one refresh, however many they are. */
+    /** A control waits for the next object placed, to command it (LIENS-4). */
+    get linking() { return linkNext !== undefined; },
+    /** Chooses an object as a click in the view does: with its whole catalogue assembly (LIENS-11). */
+    choose: (id: string) => choosePicked(id),
     selectGroup(ids: readonly string[]) {
       const [active, ...others] = ids.filter(id => entity(id));
       extra.clear();

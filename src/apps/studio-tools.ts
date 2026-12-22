@@ -2,7 +2,7 @@ import { isProjector } from '../content/projectors';
 import { aimProjector } from '../runtime/projected-picture';
 import { createPiece, pieceMount, socketCompanion } from '../content/pieces';
 import { withFreshLabels } from '../content/fresh-label';
-import { insertPrefab } from '../content/prefabs';
+import { insertPrefab, leadOf } from '../content/prefabs';
 import type { Entity } from '../content/room';
 import { describeError } from '../content/validation-messages';
 import { aimEntity, placeOn, surfaceHit } from '../runtime/placement';
@@ -121,7 +121,12 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
       const inserted = insertPrefab(room, proposal.key, proposal.at);
       const known = new Set(room.entities.map(entity => entity.id));
       const named = withFreshLabels(room, inserted.entities.filter(entity => !known.has(entity.id)));
-      return editor.commit(inferParents({ ...inserted, entities: [...inserted.entities.filter(entity => known.has(entity.id)), ...named] }, named.map(entity => entity.id)));
+      // LIENS-11: chosen as soon as it is placed, like a single object: its settings and its links show.
+      const asked = editor.linking;
+      const done = editor.commit(inferParents({ ...inserted, entities: [...inserted.entities.filter(entity => known.has(entity.id)), ...named] }, named.map(entity => entity.id)));
+      const lead = leadOf(named, inserted.links);
+      if (done && lead && !asked) editor.choose(lead.id);
+      return done;
     } catch (error) {
       editor.report(describeError(error));
       return false;

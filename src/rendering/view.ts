@@ -1,4 +1,5 @@
 import { fillHarmonics } from './fill-light';
+import { cutsView } from './cutaway';
 import { shellOf } from './ink-feet';
 import { fullLook, type GraphicsProfile } from '../core/graphics-profiles';
 import { DEFAULT_REFLECTIONS, operated } from '../content/room';
@@ -2332,7 +2333,7 @@ export class View {
   /**
    * Edit mode « dollhouse »: large solids crossing the line from the camera to the focus (walls,
    * ceiling, big partitions) are hidden, so the room is seen from outside or from above without
-   * any collision for the editor camera. Small objects always stay visible.
+   * any collision for the editor camera. Small and narrow objects stay visible (`cutsView`).
    */
   private cutAway(target: T.Vector3) {
     const from = this.camera.position;
@@ -2345,7 +2346,7 @@ export class View {
     const cut = new Set<string>();
     for (const { entity } of this.dynamic) {
       const id = entity.id;
-      if (!entity.solid || Math.max(...entity.size) < 1.2) continue;
+      if (!cutsView(entity)) continue;
       const [x, y, z] = entity.position;
       const [w, h, d] = entity.size;
       box.min.set(x - w / 2, y - h / 2, z - d / 2);

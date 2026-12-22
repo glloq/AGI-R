@@ -48,5 +48,6 @@ l'inspecteur appartient au lot INSPECTEUR-4 ; ce chantier regarde les passages e
 | LIENS-8 | Commandes murales posées à hauteur de R-01, voyant à côté de sa commande, « La lancer quand… » dans Animer | fait |
 | LIENS-9 | ZIA : « Faire… » à côté de chaque réponse écrit le message et la réaction ; un nœud ajouté se relie à la fin de la conversation | fait |
 | LIENS-10 | Sons : une ambiance démarre aussi sur un bouton ou un capteur ; un son programmé ouvre sa réaction ou son animation, et le retour | fait |
+| LIENS-11 | Un assemblage posé est choisi aussitôt, sur la pièce à régler ; la vue ne cache plus un meuble haut et étroit posé au centre | fait |
 
 L'assistant « nouveau niveau en 3 étapes » (NIVEAU-1) a été refusé par greg le 2026-12-21.
