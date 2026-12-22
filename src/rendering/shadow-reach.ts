@@ -6,7 +6,7 @@ const SWING = 2;
 type Caster = Object3D & { shadow: LightShadow };
 
 /**
- * Which lights must draw their shadow map again when something moved (lot LAMPE-1, docs/155). An
+ * Which lights must draw their shadow map again when something moved (lot LAMPE-1). An
  * arm that turns in the hall used to redraw every map of the level at each frame, the one of
  * R-01's lamp in the dark room included, although nothing in it had changed. An object only
  * matters to the maps it was in or is in now: tested with a sphere, wide enough for its own parts.

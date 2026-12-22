@@ -1,4 +1,4 @@
-// LAMPE-1 (docs/155) : le premier allumage de la lampe ne fige pas l'image. Ses programmes sont liés
+// LAMPE-1 : le premier allumage de la lampe ne fige pas l'image. Ses programmes sont liés
 // ET dessinés une fois pendant le préchauffage ; l'allumage n'en lie plus aucun de matériau éclairé.
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, openTestRoom } from './helpers';
