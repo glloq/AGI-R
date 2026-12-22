@@ -40,9 +40,10 @@ const ROOM_MECHANISMS_OPEN = 24;
 import { cameraDiagrams } from './camera-panel';
 import { PUSH_SPEED, PUSH_STEP, PUSH_STEP_RANGE, PushBlocks } from '../runtime/push-blocks';
 import { FRAME_STYLES } from '../content/opening-frame';
-import { applyFloorPlan, applyRoomTheme, editLamp, LAMP_LOOK_SPECS, leadsNowhere, OPENING_DEFAULTS, planLamps, restyleDoor, robotLeaf, type DoorFrame, roomHeight, roomRaise, ROOM_RAISES, withRoomHeight, withRoomRaise, type LampLook } from '../content/floor-plan';
+import { applyFloorPlan, applyRoomTheme, editLamp, isPlanLamp, LAMP_LOOK_SPECS, leadsNowhere, OPENING_DEFAULTS, planLamps, restyleDoor, robotLeaf, type DoorFrame, roomHeight, roomRaise, ROOM_RAISES, withRoomHeight, withRoomRaise, type LampLook } from '../content/floor-plan';
 import { DOOR_LOOK_SPECS, doorMotionsFor, PILLAR_LOOKS, ROOM_THEMES, type DoorLook, type PillarShape, type RoomTheme } from '../content/floor-plan-data';
 import { clampDuctHeight, DUCT_ELEVATIONS, DUCT_FIT_TEXT, DUCT_HEIGHTS, DUCT_LOOKS, ductClimbs, ductElevation, ductFit, ductLevels, ductHeight, ductLook, type DuctLook } from '../content/floor-plan-ducts';
+import { OPENING_COMMANDED, openingCommanded, planDoorOf, withoutOpening } from '../content/plan-openings';
 import { planElementLabel, planElementOf, type PlanElement } from '../content/floor-plan-element';
 import { restyleDuct, setDuctLayout } from '../content/floor-plan-ops';
 import { lampPicker } from './plan/lamp-picker';
@@ -99,14 +100,6 @@ type Artwork = (typeof ArtworkIds)[number];
  * undo step; there is no « Apply » button.
  * `openLevel`: opens « Réglages niveau » (every setting of the level, docs/33).
  */
-/** The opening of the plan a generated part belongs to (its leaf, frame, lintel, sill, steps or zone). */
-export function planDoorOf(plan: Pick<FloorPlan, 'doors'>, id: string) {
-  const match = /^plan-(door|leaf|frame|lintel|sill|zone|step)-(.+)$/.exec(id);
-  if (!match) return undefined;
-  // A step ends with its side (« plan-step-<door>-1 »); every other part with the door's id.
-  return match[1] === 'step' ? plan.doors.find(item => match[2]!.startsWith(`${item.id}-`)) : plan.doors.find(item => item.id === match[2]);
-}
-
 export function mountObjectPanel(container: HTMLElement, editor: Editor, actions: { openPlan?: (focus?: PlanElement) => void; planSlot?: HTMLElement; openLevel?: (tab?: LevelTab) => void; arm?: (tool: 'aim' | 'spawn') => void; reading?: HTMLElement; addStation?: () => void; animate?: (clip?: string) => void; editLight?: { get(): EditLight; set(mode: EditLight): void }; openLights?: () => void } = {}) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let shown = '';
@@ -252,6 +245,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     } else {
       section.append(el('label', { className: 'inline' }, shadows, ' Ombres portées (selon le budget du profil ; recalculées quand un objet bouge)'));
     }
+    // A lamp of the plan (PIECES-22): its model says its kind; it is removed with Suppr like any lamp.
+    if (isPlanLamp(entity)) return section;
     // Kind and look of the fixture; the direction of a spot (also set by « Viser une cible »).
     const kind = el('select');
     kind.add(new Option('Lumière ponctuelle', 'point'));
@@ -1293,13 +1288,11 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     remove.onclick = () => {
       // A door that a reaction or a wire commands stays: the author removes that first (Orchestrer).
       const current = editor.document;
-      const parts = [`plan-door-${door.id}`, `plan-leaf-${door.id}`];
-      const used = current && JSON.stringify([current.reactions ?? [], current.links ?? []]);
-      if (used && parts.some(id => used.includes(`"${id}"`))) {
-        editor.report('Cette porte est commandée dans « Orchestrer » (une réaction ou un fil) : retirez d’abord cette commande, puis supprimez la porte.');
+      if (current && openingCommanded(current, door.id)) {
+        editor.report(OPENING_COMMANDED);
         return;
       }
-      commit(plan => ({ ...plan, doors: plan.doors.filter(item => item.id !== door.id) }), 'Ouverture supprimée');
+      commit(plan => withoutOpening(plan, door.id), 'Ouverture supprimée');
     };
     const section = el('section', {}, el('h3', {}, 'Portes et ouvertures'), el('p', { className: 'hint' }, `${OPENING_DEFAULTS[door.kind].label} « ${door.id} » : tous ses réglages ici.`),
       el('p', { className: 'hint' }, nowhere

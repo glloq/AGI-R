@@ -17,7 +17,7 @@ import { roomSchema } from '../content/room-migrations';
 import { createPiece, isAmbiencePoint } from '../content/pieces';
 import { entityKind, foldKind, inspectorProfile, isConstruction, materialRefusal } from '../content/inspector-profile';
 import { entityConnections, signalName } from '../content/connections';
-import { applyFloorPlan, isPlanDoorLeaf, planWithMovedDoors, structureChange } from '../content/floor-plan';
+import { applyFloorPlan, isPlanDoorLeaf, isPlanLamp, planWithEditedLamps, planWithMovedDoors, structureChange } from '../content/floor-plan';
 import { icon, iconSvg } from './icons';
 import { ceilingsOf, viewAids } from './view-aids-pref';
 import { copyEntities, freelyTurnable, tiltEntity, turnEntity } from '../content/room-edit';
@@ -33,6 +33,7 @@ import { mountEntityFields, type Choice } from './entity-fields';
 import type { startSession } from './session';
 import { editPivotShown, setEditPivotShown } from './edit-pivot-pref';
 import { mountRouteTool } from './route-tool';
+import { OPENING_COMMANDED, openingCommanded, planDoorOf, withoutOpening } from '../content/plan-openings';
 import { followTubes } from '../content/tube-follow';
 import { withSolidBodies } from '../content/tube-solid';
 import { reroute } from '../content/floor-line-avoid';
@@ -530,8 +531,10 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
    */
   const unlocked = new Set<string>();
   /** Fixed in the 3D editor: part of the floor plan and not unlocked. */
-  // AC-2 (docs/93): a door leaf of the plan is free: it slides along its wall (commit).
-  const isFixed = (item: Entity) => Boolean(item.structure) && !unlocked.has(item.id) && !isPlanDoorLeaf(item);
+  // AC-2 (docs/93): a door leaf of the plan is free: it slides along its wall (commit); so are its lamps (PIECES-22).
+  const isFixed = (item: Entity) => Boolean(item.structure) && !unlocked.has(item.id) && !isPlanDoorLeaf(item) && !isPlanLamp(item);
+  /** The opening of the plan an object is a part of (PIECES-21), removed as a whole. */
+  const openingOf = (item: Entity) => (item.structure && draft?.floorPlan ? planDoorOf(draft.floorPlan, item.id) : undefined);
   /** « Bloquer le déplacement » : editor-only, never saved (like hiding and locking). */
   const pinned = new Set<string>();
   /** Neither moved, turned nor scaled here: floor-plan structure, or blocked by the author. */
@@ -793,7 +796,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // Blocked by the author: place and size are read-only too (« Bloquer le déplacement »).
     const still = Boolean(current && immovable(current));
     for (const control of panel.querySelectorAll<HTMLInputElement | HTMLButtonElement>('[data-transform] input, [data-transform] button')) control.disabled = !current || still;
-    tools<HTMLButtonElement>('[data-edit-delete]').disabled = !current || fixed;
+    tools<HTMLButtonElement>('[data-edit-delete]').disabled = !current || (fixed && !openingOf(current));
     panel.querySelector<HTMLElement>('[data-signal-fields]')!.hidden = !current || !profile?.signals;
     // « Liens » (docs/103, bloc 3): its own fold, after what the object does.
     q<HTMLElement>('[data-links]').hidden = !current || !profile?.signals;
@@ -1166,6 +1169,19 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
         const doors = planWithMovedDoors(draft, candidate as Room);
         if (doors) {
           candidate = applyFloorPlan(candidate as Room, doors);
+          plan = true;
+        }
+        // PIECES-22: a lamp of the plan moved, set or removed here is so in the plan, for good. A
+        // generated lamp takes the id of a placed one, wherever the level names it.
+        const lamps = planWithEditedLamps({ entities: draft.entities, floorPlan: doors ?? draft.floorPlan }, candidate as Room);
+        if (lamps) {
+          const text = lamps.renamed.size ? JSON.stringify(candidate).replace(/"plan-light-[^"\\]+"/g, id => { const to = lamps.renamed.get(id.slice(1, -1)); return to ? `"${to}"` : id; }) : undefined;
+          candidate = applyFloorPlan(text ? JSON.parse(text) as Room : candidate as Room, lamps.plan);
+          if (keepSelection) keepSelection = lamps.renamed.get(keepSelection) ?? keepSelection;
+          for (const id of [...extra]) {
+            const to = lamps.renamed.get(id);
+            if (to) { extra.delete(id); extra.add(to); }
+          }
           plan = true;
         }
       } catch (error) {
@@ -1971,6 +1987,21 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   function removeSelected() {
     const members = group();
     if (!draft || !members.length) return;
+    // An opening of the plan, whichever part of it is chosen (PIECES-21): its wall is whole again.
+    const openings = members.map(openingOf);
+    if (draft.floorPlan && openings.every(item => item !== undefined)) {
+      if (openings.some(item => openingCommanded(draft!, item!.id))) {
+        message.textContent = OPENING_COMMANDED;
+        return;
+      }
+      const gone = new Set(openings.map(item => item!.id));
+      try {
+        if (commit(applyFloorPlan(draft, [...gone].reduce(withoutOpening, draft.floorPlan)), undefined, true)) message.textContent = 'Ouverture supprimée : le mur est plein (Ctrl+Z pour revenir).';
+      } catch (error) {
+        message.textContent = describeError(error);
+      }
+      return;
+    }
     const ids = new Set(members.map(item => item.id));
     const referenced = members.find(current => draft!.links.some(link => (link.from === current.id && !ids.has(link.to)) || (link.to === current.id && !ids.has(link.from))) ||
         draft!.entities.some(item => !ids.has(item.id) && ((item.mechanism?.type === 'socket' && item.mechanism.item === current.id) ||
