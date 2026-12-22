@@ -209,7 +209,14 @@ export function sideClimb(duct: Levelled, index: number): SideClimb | undefined 
     // Lot CONDUITS-7 (greg 2026-12-20, « transition entre d'autres pentes »): where the side runs on
     // straight into another slope, no landing between them: the two slopes meet at the point.
     const slopes = (other: number) => sides[other] !== undefined && sides[other]!.axis === side.axis && Math.abs(levels[other]! - levels[other + 1]!) > EPS;
-    const [fromMargin, toMargin] = [slopes(index - 1) ? 0 : OUTER, slopes(index + 1) ? 0 : OUTER];
+    // Its low end after a corner (greg 2026-12-22 « ça bloque le robot au changement d'angle »): the
+    // corner's square keeps its flat roof, so the slope starts R-01's length further, the roof raised
+    // over that length on the side itself, where it can be.
+    const corner = (other: number) => sides[other] !== undefined && sides[other]!.axis !== side.axis;
+    const [fromMargin, toMargin] = [
+      slopes(index - 1) ? 0 : OUTER + (a < b && corner(index - 1) ? SLOPE_LEAD : 0),
+      slopes(index + 1) ? 0 : OUTER + (b < a && corner(index + 1) ? SLOPE_LEAD : 0),
+    ];
     const [lowMargin, highMargin] = from <= to ? [fromMargin, toMargin] : [toMargin, fromMargin];
     const [start, end] = [round(Math.min(from, to) + lowMargin), round(Math.max(from, to) - highMargin)];
     // Never steps (greg 2026-12-20 « pas besoin d'escaliers dans un conduit, tout reste plat »): a
