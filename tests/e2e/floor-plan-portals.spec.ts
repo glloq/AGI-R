@@ -7,6 +7,9 @@ import { face, fixtureRoom, goTo, openTestRoom, robotPosition, untilPlayable } f
 test('conduits jumeaux joués : R-01 passe du hall au coffre sans que l’image saute', async ({ page }) => {
   // 160 to 245 s on main's CI runners (2026-12-11): room for the slow ones.
   test.setTimeout(process.env.CI ? 420_000 : 150_000);
+  // Every simulated frame is drawn in software, and its cost follows the size of the page: at
+  // 1280 × 720 this test took 370 to 440 s there (2026-12-22). The differences below are means per pixel.
+  await page.setViewportSize({ width: 960, height: 540 });
   await page.clock.install({ time: new Date('2026-12-08T12:00:00Z') });
   await openTestRoom(page, fixtureRoom('salles/conduits-jumeaux'));
   await untilPlayable(page);
