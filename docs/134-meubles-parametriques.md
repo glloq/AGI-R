@@ -25,6 +25,10 @@ Lot 35 du kit (`keyboard`, `computer-mouse`), posés devant chaque écran des ga
 - Forme `cabinet` (`geometry/cabinet.ts`) : largeur (jusqu'à 3 m), hauteur (jusqu'à 2,5 m), profondeur, 1 à 4 colonnes, 1 à 4 portes par colonne (un banc de casiers), portes pleines, vitrées (le cadre seul, pour voir l'intérieur) ou sans portes, 1 à 6 tablettes, 4 styles (métal gris, vestiaire avec ses aérations, bois, laboratoire).
 - Garniture `dressed-cabinet` (Outils › Déco › Garniture › Stockage) : 4 arrangements (Archives, Atelier, Laboratoire, Vestiaire). Les objets se posent sur chaque tablette de chaque colonne à tour de rôle, si bien que tout le meuble est garni avant d'atteindre le plafond de 11 objets. Avec des portes pleines, rien ne se verrait dedans : seuls quelques objets sont posés sur le dessus.
 
+## MEUBLES-5 : le pupitre ou la baie réglable (fait)
+- Forme `console` (`geometry/console.ts`) : type (pupitre de contrôle ou baie technique), 1 à 6 modules côte à côte, largeur d'un module, hauteur, profondeur, 0 à 2 écrans par module, 0 à 3 rangées de boutons, 4 styles (gris industriel, bleu nuit, beige années 70, noir). Un pupitre a sa tablette devant, un panneau de boutons en marches, et une rehausse qui porte ses écrans. Une baie a ses unités de rack, ses voyants et un écran à hauteur d'yeux. Les écrans et les boutons sont des faces colorées du mesh : ni lumière ni mécanisme caché.
+- Garniture `dressed-console` (Outils › Déco › Garniture › Salle de contrôle, en premier) : 3 arrangements (Contrôle, Sécurité, Maintenance). Chaque module d'un pupitre prend le groupe suivant (clavier et souris, casque, téléphone…). Sur une baie, les objets vont sur le dessus.
+
 ## Pistes pour la suite
 - Remplacer peu à peu les étagères fixes du kit par l'étagère réglable dans les niveaux (en gardant leurs ids).
 - Remplacer le curseur numérique « Style » par des boutons en images, comme pour la plateforme.
