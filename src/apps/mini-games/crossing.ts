@@ -3,6 +3,7 @@
  * cell at a time, from the bottom row to the top one. A cart that touches it sends it back to the
  * start (a life lost). Crossing `goal` times wins.
  */
+import { plate, probe } from './industrial';
 import { random } from '../../content/grid-games';
 import { arcade, arcadePreview, clear, block, orb, type ArcadeGame, type ArcadeState } from './arcade';
 
@@ -59,6 +60,29 @@ export const crossingGame: ArcadeGame<CrossingState> = {
     }
   },
   draw(g, state, palette) {
+    if (palette.generation === 'g2') {
+      g.fillStyle = palette.background; g.fillRect(0, 0, W, H);
+      state.lanes.forEach((lane, row) => {
+        const y = row * CELL;
+        if (!lane) {
+          plate(g, 0, y, W, CELL, row ? '#315666' : '#216655');
+          g.fillStyle = palette.ink; g.textAlign = 'center'; g.font = 'bold 15px monospace';
+          for (const x of [80, 400]) g.fillText(row === 0 ? '↑ SORTIE ↑' : row === 4 ? 'ABRI' : 'DÉPART', x, y + 25);
+          return;
+        }
+        g.fillStyle = '#557181';
+        for (const dy of [7, 31]) g.fillRect(0, y + dy, W, 2);
+        for (const cart of lane.carts) {
+          const x = Math.round(cart.x);
+          plate(g, x + 2, y + 5, cart.w - 4, 30, '#f88a52');
+          g.fillStyle = '#192536'; g.font = 'bold 22px monospace'; g.textAlign = 'center';
+          g.fillText(lane.speed > 0 ? '»' : '«', x + cart.w / 2, y + 26);
+          for (const dx of [6, cart.w - 14]) g.fillRect(x + dx, y + 32, 8, 5);
+        }
+      });
+      probe(g, (state.col + 0.5) * CELL, (state.row + 0.5) * CELL, 13, state.grace > 0);
+      return;
+    }
     clear(g, W, H, palette);
     g.fillStyle = palette.dim;
     for (let row = 0; row < ROWS; row++) if (state.lanes[row]) g.fillRect(0, row * CELL + CELL / 2 - 1, W, 2);

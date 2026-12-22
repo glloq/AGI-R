@@ -55,6 +55,22 @@ export const paddleGame: ArcadeGame<PaddleState> = {
     else if (state.cpu >= state.goal) state.phase = 'lost';
   },
   draw(g, state, palette) {
+    if (palette.generation === 'g1') {
+      g.fillStyle = palette.background; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#51427c';
+      for (let y = 6; y < H; y += 18) g.fillRect(237, y, 6, 9);
+      for (const y of [0, H - 6]) g.fillRect(0, y, W, 6);
+      const pixel = (v: number) => Math.round(v / 3) * 3;
+      for (const [x, y, color] of [[LEFT, state.py, palette.accent], [RIGHT, state.cy, '#67eaff']] as const) {
+        g.fillStyle = color; g.fillRect(pixel(x), pixel(y - PH / 2), 9, 63);
+        g.fillStyle = '#ffffff'; g.fillRect(pixel(x), pixel(y - PH / 2), 9, 6);
+      }
+      g.fillStyle = palette.ink;
+      g.fillRect(pixel(state.bx) - 6, pixel(state.by) - 6, 12, 12);
+      g.font = 'bold 36px monospace'; g.textAlign = 'center';
+      g.fillText(String(state.you), 180, 48); g.fillText(String(state.cpu), 300, 48);
+      return;
+    }
     clear(g, W, H, palette);
     g.fillStyle = palette.dim;
     for (let y = 8; y < H; y += 24) { roundRect(g, W / 2 - 2, y, 4, 12, 2); g.fill(); }
