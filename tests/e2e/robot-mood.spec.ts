@@ -65,7 +65,7 @@ test('le délai d’inactivité se règle dans les réglages du robot (inspecteu
   await expect(delay).toHaveValue('30');
   await delay.fill('45');
   await delay.press('Tab');
-  await expect(robot.getByText(/Sans touche ni souris pendant 45 s/)).toBeVisible();
+  await expect(robot.locator('[data-robot-group="idle"] > summary')).toHaveAttribute('title', /Sans touche ni souris pendant 45 s/);
   const pending = page.waitForEvent('download');
   await page.locator(hooks.open.exporter).click();
   const dialog = page.locator(hooks.dialog.exporter);

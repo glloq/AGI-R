@@ -26,7 +26,20 @@ Dans Complexe, à 1366 × 768, chaque ligne de l'arborescence est choisie une à
 
 Hauteur moyenne de l'inspecteur : 1 235 → 914 px (−26 %). Mur : 1 441 → 640. Sol : 1 363 → 599. Plateforme : 1 563 → 1 126. Borne d’arcade : 2 871 → 1 934.
 
+## INSPECTEUR-5 (2026-12-22)
+
+| Constat | Correction |
+| --- | --- |
+| Convoyeur tracé : sens et vitesse demandés pour la ligne, puis encore pour le tronçon ; ce second réglage se perdait au changement suivant de la ligne | Demandés une fois, pour la ligne |
+| Liens : « reverse », « speed » en anglais, toutes les entrées ouvertes | Noms français ; « Autres entrées (2) » repliées tant que rien ne les commande |
+| Borne d'arcade : la fenêtre du jeu réglée à deux endroits (thème et taille, puis type et couleurs) | Un volet « Fenêtre du jeu · thème » |
+| Borne d'arcade : les 18 cases du choix de jeux ouvertes | Repliées, leur nombre reste dans le titre |
+| R-01 : neuf capacités ouvertes | Repliées, « Capacités (6 réglées) » |
+| R-01 : jusqu'à six lignes d'aide sous chaque volet | Une ligne au plus ; le texte entier en info-bulle du titre |
+| R-01 : l'état d'une capacité attendait que la liste perde le focus | Mis à jour aussitôt |
+
+Hauteur : R-01 2 629 → 1 056 px, borne d'arcade 1 934 → 1 546, convoyeur 1 593 → 1 411, convoyeur tracé 1 526 → 1 284.
+
 ## Reste à faire
 - Portes : la fiche du plan et la fiche « Porte » règlent toutes deux l'ouverture (2 000 px). Attend la fusion du fil sur les ouvertures des pièces.
-- R-01 (2 600 px), borne d'arcade et convoyeur (vitesse et sens à deux endroits).
 - Outils Pièces et Conduits : après la fusion des fils qui les modifient.

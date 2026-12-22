@@ -1,4 +1,5 @@
 import { stuckPosition } from '../content/stick-to-surface';
+import { inputName } from '../content/wiring-graph';
 import { describeTransform, parseTransform, type TransformCommand } from '../content/transform-command';
 import { renderAssemblyPanel } from './assembly-panel';
 import { renderGarnishPanel } from './garnish-panel';
@@ -988,12 +989,16 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
    * ports, one link per input, validated by the room schema. Nothing selected: every link of the
    * room, folded in « Câblage de la salle ».
    */
+  /** Inputs an author rarely wires (way, speed, pause…): folded under « Autres entrées ». */
+  const spareInputs: ReadonlySet<string> = new Set(['reverse', 'speed', 'pause', 'enable', 'progress']);
+  let spareOpen = false;
   function showLinks() {
     const current = entity();
     const wiring = draft && current ? entityConnections(draft, current.id) : undefined;
     const rows: HTMLElement[] = [];
+    const spare: HTMLElement[] = [];
     for (const input of wiring?.inputs ?? []) {
-      const name = input.name === 'in' ? 'Entrée' : `Entrée « ${input.name} »`;
+      const name = input.name === 'in' ? 'Entrée' : `Entrée « ${inputName(input.name)} »`;
       let row: HTMLElement;
       // An input held by reactions has them as its only master: no wire is offered (docs/45, ADR 0078).
       const masters = draft && current && !input.source ? reactionsCommanding(draft, current.id, input.name) : [];
@@ -1040,12 +1045,24 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
         row.append(label);
       }
       row.dataset.connectionInput = input.name;
-      rows.push(row);
+      (!masters.length && !input.source && spareInputs.has(input.name) ? spare : rows).push(row);
+    }
+    // What is rarely wired waits in one line, until something drives it.
+    if (spare.length) {
+      const more = document.createElement('details');
+      more.className = 'spare-inputs';
+      more.dataset.spareInputs = '';
+      more.open = spareOpen;
+      more.ontoggle = () => { spareOpen = more.open; };
+      const title = document.createElement('summary');
+      title.textContent = `Autres entrées (${spare.length})`;
+      more.append(title, ...spare);
+      rows.push(more);
     }
     if (wiring?.output) {
       const output = wiring.output;
       for (const target of output.targets) {
-        const row = linkRow('div', [`Sortie (${signalName(output.type)}) → `, goTo(target.id, target.input === 'in' ? target.label : `${target.label} (${target.input})`)], button('×', `Déconnecter ${current!.label} → ${target.label}`, () => removeLink(target.index)));
+        const row = linkRow('div', [`Sortie (${signalName(output.type)}) → `, goTo(target.id, target.input === 'in' ? target.label : `${target.label} (${inputName(target.input)})`)], button('×', `Déconnecter ${current!.label} → ${target.label}`, () => removeLink(target.index)));
         row.dataset.connectionTarget = target.id;
         rows.push(row);
       }
@@ -1075,7 +1092,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // Nothing selected: every link of the room, by name, each one removable.
     const name = (id: string) => draft?.entities.find(item => item.id === id)?.label ?? id;
     roomLinks.replaceChildren(...(draft?.links ?? []).map((link, index) => {
-      return linkRow('li', [goTo(link.from, name(link.from)), ' → ', goTo(link.to, link.input === 'in' ? name(link.to) : `${name(link.to)} (${link.input})`)], button('×', `Déconnecter ${name(link.from)} → ${name(link.to)}`, () => removeLink(index)));
+      return linkRow('li', [goTo(link.from, name(link.from)), ' → ', goTo(link.to, link.input === 'in' ? name(link.to) : `${name(link.to)} (${inputName(link.input)})`)], button('×', `Déconnecter ${name(link.from)} → ${name(link.to)}`, () => removeLink(index)));
     }));
     if (!roomLinks.childElementCount) {
       const none = document.createElement('li');
