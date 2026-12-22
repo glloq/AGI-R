@@ -84,6 +84,8 @@ const EQUIPMENT_PICTURES: Record<EquipmentFamily, string> = {
   ambience: g('<path d="M8 22 Q18 6 28 22 T48 22 T68 22"/>'),
   display: g('<rect x="22" y="4" width="28" height="36"/><path d="M28 14 H44 M28 22 H44 M28 30 H38"/>'),
   machine: g('<rect x="14" y="6" width="44" height="26" rx="2"/><path d="M28 38 H44 M36 32 V38"/>'),
+  // PROJ-1: a projector and its beam on a canvas.
+  projector: g('<rect x="6" y="16" width="20" height="13" rx="2"/><path d="M10 29 V33 M22 29 V33"/><path d="M27 22 L50 9 M27 23 L50 36" stroke-opacity=".55"/><path d="M52 5 V40 L66 36 V9 Z"/>'),
   speaker: g('<path d="M16 16 H26 L38 6 V38 L26 28 H16 Z"/><path d="M46 14 Q54 22 46 30"/>'),
   camera: g('<rect x="12" y="14" width="34" height="18" rx="2"/><path d="M46 20 L60 13 V33 L46 26"/>'),
   // AC-4: a hand on a push button.
@@ -141,7 +143,7 @@ export const TOOL_GROUPS: readonly { readonly key: ToolFamily; readonly label: s
     { kind: 'doors', key: 'doors', name: 'Portes et trappes', help: 'portes, passages et trappes : choisis en images, posés d’un clic sur un mur de la vue (ils restent réglables dans le plan 2D)',
       picture: g('<rect x="24" y="6" width="24" height="34"/><path d="M24 6 L38 10 V44 L24 40" fill="#c9d1d6" fill-opacity=".25"/><circle cx="34" cy="24" r="1.5"/>') },
     family('stairs')] },
-  { key: 'medias', label: 'Affichage et médias', short: 'Médias', picture: FAMILY_PICTURES.medias, tools: [family('display'), family('machine'), family('speaker'), family('camera'), family('ambience')] },
+  { key: 'medias', label: 'Affichage et médias', short: 'Médias', picture: FAMILY_PICTURES.medias, tools: [family('display'), family('machine'), family('projector'), family('speaker'), family('camera'), family('ambience')] },
   // Lots AC-4, PF, E-7, MJ-1, MJ-2: actuators, platforms, mini-games.
   { key: 'interactions', label: 'Interactions', short: 'Interact.', picture: FAMILY_PICTURES.interactions, tools: [family('actuator'), family('platform'), family('minigame'),
     // Lot TELEPORT-1 (note 73): the duct's hidden teleport put in a door of the plan.

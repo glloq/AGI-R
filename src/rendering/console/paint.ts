@@ -1,4 +1,5 @@
 import { consoleFaces } from '../../content/console-faces';
+import type { ClipId } from '../../content/screen-clips';
 import type { ScreenView } from '../../runtime/console-screen';
 import { paintFace } from './face-painter';
 import { paintArtwork } from '../surfaces/artworks';
@@ -6,6 +7,9 @@ import type { artworkIds } from '../../content/surface-materials';
 
 /** Draws a face centred on (cx, cy), `size` being half its width in pixels. */
 export type FacePainter = (g: CanvasRenderingContext2D, cx: number, cy: number, size: number, color: string) => void;
+
+/** Draws one picture of an animation (lot PROJ-1); `ink`: in that colour only, absent: its own colours. */
+export type ClipPainter = (g: CanvasRenderingContext2D, clip: ClipId, frame: number, width: number, height: number, ink: string | undefined) => void;
 
 const PHOSPHOR = '#a6ff3a';
 const BACKGROUND = '#041a0b';
@@ -16,7 +20,7 @@ const BACKGROUND = '#041a0b';
  * `scanlines: false` is the panel's readable mode (scanlines must never hide a clue). `face`, when
  * given, draws the face instead of the discrete painter (the animated face of lot TF-1).
  */
-export function paintConsoleScreen(canvas: HTMLCanvasElement, view: ScreenView, scanlines = true, face?: FacePainter, colours: { readonly ink: string; readonly background: string } = { ink: PHOSPHOR, background: BACKGROUND }) {
+export function paintConsoleScreen(canvas: HTMLCanvasElement, view: ScreenView, scanlines = true, face?: FacePainter, colours: { readonly ink: string; readonly background: string } = { ink: PHOSPHOR, background: BACKGROUND }, clip?: ClipPainter) {
   const g = canvas.getContext('2d');
   if (!g) return;
   const { width, height } = canvas;
@@ -32,6 +36,9 @@ export function paintConsoleScreen(canvas: HTMLCanvasElement, view: ScreenView, 
     paintLogo(g, width, height);
   } else if (view.mode === 'scores') {
     paintScores(g, view.title ?? '', view.rows ?? [], width, height, colours.ink);
+  } else if (view.mode === 'clip') {
+    // Lot PROJ-1: dark until the painters of the animations are there (`ConsoleScreen` loads them).
+    if (view.clip) clip?.(g, view.clip, view.frame ?? 0, width, height, view.colour ? undefined : colours.ink);
   } else if (view.mode === 'image' && view.image) {
     paintPicture(g, view.image as (typeof artworkIds)[number], view.colour ?? false, view.title, width, height);
   } else {
@@ -54,7 +61,7 @@ export function paintConsoleScreen(canvas: HTMLCanvasElement, view: ScreenView, 
     }
   }
   // Original-colour pictures are shown sharp: scanlines must never hide a colour clue.
-  if (scanlines && view.mode !== 'off' && !(view.mode === 'image' && view.colour)) {
+  if (scanlines && view.mode !== 'off' && !((view.mode === 'image' || view.mode === 'clip') && view.colour)) {
     // Scanlines: cheap and drawn once per change, not a post-process.
     g.fillStyle = 'rgba(0,0,0,0.22)';
     for (let y = 0; y < height; y += 3) g.fillRect(0, y, width, 1);

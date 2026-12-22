@@ -1,5 +1,6 @@
 import type { Entity } from '../content/room';
 import { screenFace } from '../content/terminal-screen';
+import { CLIP_RANGE, CLIP_RATE } from '../content/screen-clips';
 import type { ScreenView } from './console-screen';
 import type { FaceId } from '../content/console-faces';
 
@@ -34,6 +35,7 @@ export function flatScreenView(entity: Pick<Entity, 'position' | 'size' | 'yaw' 
   if (!shown) return ziaScreenView(entity, robot, seconds, rest);
   // Lot Z-13: a score board is dark until it comes on, then shows its rows.
   if (shown.show === 'scores') return scores ? { mode: 'scores', title: shown.scores?.title ?? DEFAULT_SCORE_TITLE, rows: scores } : { mode: 'off' };
+  if (shown.show === 'clip' && shown.clip) return { mode: 'clip', clip: shown.clip, frame: Math.floor(seconds * CLIP_RATE), colour: shown.colour !== false };
   const images = shown.images ?? [];
   if (shown.show === 'off' || !images.length) return { mode: 'off' };
   const index = shown.show === 'slides' ? Math.floor(seconds / (shown.seconds ?? SLIDE_SECONDS)) % images.length : 0;
@@ -44,7 +46,9 @@ export function flatScreenView(entity: Pick<Entity, 'position' | 'size' | 'yaw' 
 export const isSlideshow = (entity: Pick<Entity, 'screen'>) => entity.screen?.show === 'slides' && (entity.screen.images?.length ?? 0) > 1;
 
 /** Lot Z-13: a score board changes by itself (it comes on, it follows the play): read at each frame. */
-export const changesAlone = (entity: Pick<Entity, 'screen'>) => isSlideshow(entity) || entity.screen?.show === 'scores';
+export const changesAlone = (entity: Pick<Entity, 'screen' | 'position'>, robot: Vec3) => isSlideshow(entity) || entity.screen?.show === 'scores'
+  // Lot PROJ-1: an animation moves while the robot is near enough to see it, then keeps its last picture.
+  || (entity.screen?.show === 'clip' && Math.hypot(entity.position[0] - robot[0], entity.position[1] - robot[1], entity.position[2] - robot[2]) <= CLIP_RANGE);
 
 export const DEFAULT_SCORE_TITLE = 'Résultats';
 

@@ -17,3 +17,7 @@ Murs, sols et plafonds intégrés sans grain choisi reçoivent un grain léger (
 ## Contour par assemblage (RENDU-1, 2026-12-16)
 
 Le contour lit le numéro d'assemblage dans le stencil (état des appels existants, aucune passe). Le décor fixe contouré reste fusionné en une classe d'encre (`rendering/ink-classes.ts`, chaque classe en plus coûte ses lots et une coque, +3 appels dans le hall de Complexe) ; capsule en une coque reposée, tête de R-01 et lueur en une. Budget « PC modeste » de Complexe inchangé (100 %). Mesures et options (1 à 4 classes) : [le rapport](../status/2026-12-16-rendu-1.md).
+
+## Projecteurs d'images (PROJ-1, 2026-12-22)
+
+Par projecteur allumé : un plan (texture d'écran, comme un écran plat) et un faisceau de 4 triangles additifs, soit 2 appels de dessin en plus de l'appareil (168 à 600 triangles). Deux petits shaders, compilés au premier projecteur ; aucune lumière, aucune ombre. `projector-picture.ts` et les peintres d'animations sont chargés à la demande. Complexe en édition, vue d'ensemble : 352 → 366 appels, 28 397 → 29 861 triangles (jauge 233 → 241 %) pour deux projecteurs, une toile et un interrupteur. Voir [docs/135](../135-projecteurs.md).
