@@ -157,6 +157,7 @@ export const kitColors: Readonly<Record<string, string>> = {
   'selector-knob': '#e1a555', 'scale-plate': '#59c3a6', 'photo-sensor': '#f2d24b', 'aim-target': '#d84a3a', 'power-cell': '#58d8a0',
   'module-dock': '#58d8a0', 'card-reader': '#58d8a0',
   'counter-button': '#e1a555', 'foot-pedal': '#e2b13c', 'pull-handle': '#d84a3a', thumbwheel: '#3a8fd8',
+  keyboard: '#3a3f44', 'computer-mouse': '#3a3f44',
 };
 
 /**
@@ -763,6 +764,9 @@ export const kitAssetRules = {
   'foot-pedal': { mechanisms: ['plate', 'weight-plate'], decor: true },
   'pull-handle': { mechanisms: ['timed-button', 'switch', 'counter'], decor: true },
   thumbwheel: { mechanisms: ['crank'], decor: true },
+  // Lot 35 (lot MEUBLES-2): keyboard and mouse in front of the screens of the furnished furniture.
+  keyboard: DECOR,
+  'computer-mouse': DECOR,
   // Lot 36 (lot PROJ-1, docs/135): picture projectors, and the canvases that catch what they throw.
   'desk-projector': { mechanisms: ['lamp'], decor: true },
   'pocket-projector': { mechanisms: ['lamp'], decor: true },
@@ -983,6 +987,7 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   'selector-knob': 'gloss', 'scale-plate': 'metal', 'photo-sensor': 'gloss', 'aim-target': 'gloss', 'power-cell': 'metal',
   'module-dock': 'metal', 'card-reader': 'gloss',
   'counter-button': 'gloss', 'foot-pedal': 'metal', 'pull-handle': 'gloss', thumbwheel: 'gloss',
+  keyboard: 'gloss', 'computer-mouse': 'gloss',
   'desk-projector': 'gloss', 'pocket-projector': 'gloss', 'carousel-projector': 'gloss', 'film-projector': 'paint', 'wall-projector': 'paint', 'projection-screen': 'matte', 'tripod-canvas': 'matte',
 };
 

@@ -97,7 +97,7 @@ export const catalogFamilies: readonly CatalogFamily[] = [
         ...kit('umbrella', 'backpack', 'suitcases', 'mop-bucket', 'cleaning-cart', 'cast-iron-radiator', 'wall-ac', 'pedestal-fan', 'fan', 'manhole-cover', 'drain-grate', 'entrance-mat', 'rug'),
       ] },
       { id: 'bureau', label: 'Bureau', items: [
-        kits('desk', 'table', 'drafting-table'), kits('office-chair', 'chair'), kits('desk-lamp', 'architect-lamp'), kits('monitor', 'computer-tower'), 'kit:printer', 'kit:photocopier', 'kit:fax-machine', 'kit:shredder',
+        kits('desk', 'table', 'drafting-table'), kits('office-chair', 'chair'), kits('desk-lamp', 'architect-lamp'), kits('monitor', 'computer-tower', 'keyboard', 'computer-mouse'), 'kit:printer', 'kit:photocopier', 'kit:fax-machine', 'kit:shredder',
         kits('filing-cabinet', 'tambour-cabinet'), kits('bookcase', 'binder-shelf'), 'kit:shelf', 'kit:locker', 'kit:office-safe', 'kit:coat-rack', 'kit:letter-tray', 'kit:typewriter', 'kit:rubber-stamp',
         kits('file-stack', 'book-stack'), 'kit:desk-phone', 'kit:desk-globe', 'kit:mug', kits('dictaphone', 'cassette-recorder'), 'kit:shortwave-radio', 'kit:time-clock', 'kit:timecard-rack', 'kit:key-cabinet',
       ] },
@@ -210,7 +210,7 @@ const functionOf: Readonly<Record<'meuble' | 'rangement' | 'objet' | 'plante', r
     'plant-trolley', 'cargo-crate', 'smashed-crate', 'cardboard-box', 'stacked-boxes', 'pallet', 'cleaning-cart', 'suitcases', 'card-rack', 'grow-shelf', 'mushroom-rack', 'radio-charger',
   ],
   objet: [
-    'mug', 'thermos', 'typewriter', 'rubber-stamp', 'file-stack', 'book-stack', 'desk-phone', 'desk-globe', 'dictaphone', 'cassette-recorder', 'shortwave-radio', 'alarm-clock', 'boombox',
+    'mug', 'thermos', 'keyboard', 'computer-mouse', 'typewriter', 'rubber-stamp', 'file-stack', 'book-stack', 'desk-phone', 'desk-globe', 'dictaphone', 'cassette-recorder', 'shortwave-radio', 'alarm-clock', 'boombox',
     'playing-cards', 'chessboard', 'umbrella', 'backpack', 'carafe-tray', 'meal-tray', 'stockpot', 'specimen-jars', 'petri-dishes', 'beaker-rack', 'test-tube-rack', 'pipette-stand',
     'bunsen-burner', 'stethoscope', 'pill-bottles', 'crutches', 'folded-linen', 'hammer', 'adjustable-wrench', 'screwdriver', 'jerrycan', 'gas-bottle', 'multimeter', 'circuit-card',
     'power-strip', 'cable-coil', 'cable-reel', 'servo-motor', 'battery-pack', 'teach-pendant', 'spare-track', 'eye-tray', 'headset', 'patrol-clipboard', 'watering-can', 'ph-meter',
