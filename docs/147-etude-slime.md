@@ -49,7 +49,7 @@ Conteneur de développement, pas le PC cible : les durées ne valent que comme o
 4. R-01 ne peut ni le pousser ni le repousser. SLIME-1 fait reculer le
    slime une seconde après un contact, puis il souffle une seconde.
 5. Les sauts ne sont pas raccordés : dessinés sur la branche, sans collision vérifiée.
-6. Non faits : actions d'Orchestrer, sons, tapis roulants, ascenseurs, caisses poussées, portes battantes.
+6. Non faits : tapis roulants, ascenseurs, caisses poussées, portes battantes.
 
 ## 5. Intégration proposée
 
@@ -60,7 +60,7 @@ Aucun objet auxiliaire, et le comportement apparaît seul dans Orchestrer (`buil
 
 - **Construire** : une carte « Slime » ; dans l'inspecteur, Curieux ou Chasseur, « Voit jusqu'à », « Vitesse ».
 - **Orchestrer, quand** : voit R-01, le perd de vue, le touche (fait).
-- **Orchestrer, faire** : réveiller, endormir, rentrer chez lui, sauter (à faire).
+- **Orchestrer, faire** : réveiller, endormir, renvoyer chez lui (SLIME-2) ; sauter (à faire).
 - **Conséquence du contact** : au choix de l'auteur, avec les actions existantes (« Faire perdre la partie »).
 
 ## 6. Lots proposés
@@ -68,8 +68,21 @@ Aucun objet auxiliaire, et le comportement apparaît seul dans Orchestrer (`buil
 | Lot | Contenu |
 |---|---|
 | SLIME-1 (fait) | Chargement à la demande, sauvegarde, carte de catalogue, tempéraments, recul après contact |
-| SLIME-2 | Actions d'Orchestrer (réveiller, endormir, rentrer), patrouille sur trajet, sons |
+| SLIME-2 (fait) | Actions d'Orchestrer (réveiller, endormir, rentrer), patrouille, sons |
 | SLIME-3 | Recherche après perte de vue, contournement des trous et des caisses |
 | SLIME-4 | Petit saut sur une marche, avec collisions vérifiées |
 
 SLIME-1 suffit pour un premier niveau. Reste à mesurer sur le vieux PC de greg.
+
+## 7. SLIME-2
+
+- **Ordres** (`do: 'slime'`) : `sleep` l'endort jusqu'à nouvel ordre, `wake` le réveille, `home` le renvoie
+  à sa place sans regarder R-01 ; il guette de nouveau en arrivant. Endormi ou en chemin, il ne « touche » pas.
+- **« Est rentré chez lui »** : quatrième déclencheur. S'il n'avance plus pendant 5 s, il renonce et guette
+  sur place, sans ce déclencheur.
+- **Patrouille** (`slime.patrol`) : 1 à 12 points au sol, aller-retour ou en boucle, à 60 % de sa vitesse. Il
+  la quitte dès qu'il voit R-01, la reprend quand il l'a perdu, et saute un point qu'il n'atteint pas en 5 s.
+- **Au début** (`slime.asleep`) : endormi tant qu'une réaction ne le réveille pas.
+- **Sons** : il voit R-01, il le touche, il est rentré ; trois sons d'origine, entendus de l'endroit où il est
+  et remplaçables dans Sons.
+- La marche emploie le même pilotage que la poursuite : mêmes limites (§ 4), pas de recherche de chemin.

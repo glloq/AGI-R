@@ -188,9 +188,13 @@ export type CapsuleEvent = (typeof capsuleEvents)[number];
 export const capsuleEventWords: Readonly<Record<CapsuleEvent, string>> = { charging: 'commence à recharger R-01', charged: 'a rechargé R-01 (batterie pleine)' };
 
 /** SLIME-1 (docs/147): what a slime publishes to the reactions, whatever its temper. */
-export const slimeEvents = ['sees', 'loses', 'touches'] as const;
+export const slimeEvents = ['sees', 'loses', 'touches', 'home'] as const;
 export type SlimeEvent = (typeof slimeEvents)[number];
-export const slimeEventWords: Readonly<Record<SlimeEvent, string>> = { sees: 'voit R-01', loses: 'perd R-01 de vue', touches: 'touche R-01' };
+export const slimeEventWords: Readonly<Record<SlimeEvent, string>> = { sees: 'voit R-01', loses: 'perd R-01 de vue', touches: 'touche R-01', home: 'est rentré chez lui' };
+/** SLIME-2: what a reaction asks of a slime. */
+export const slimeOrders = ['sleep', 'wake', 'home'] as const;
+export type SlimeOrder = (typeof slimeOrders)[number];
+export const slimeOrderWords: Readonly<Record<SlimeOrder, string>> = { sleep: 'Endormir', wake: 'Réveiller', home: 'Renvoyer chez lui' };
 
 /** An instant: never « while ». Several triggers of one reaction mean « one or the other ». */
 const triggerSchema = z.discriminatedUnion('on', [
@@ -359,6 +363,8 @@ const simpleSteps = [
   step({ do: z.literal('scores'), board: z.optional(id) }),
   /** LIENS-15 (docs/140): the play is lost; the end screen says `text`, then the level starts again from zero. */
   step({ do: z.literal('lose'), text: z.optional(text(1, 80)) }),
+  /** SLIME-2 (docs/147): a slime falls asleep until woken, wakes up, or goes back to its place. */
+  step({ do: z.literal('slime'), entity: id, order: z.enum(slimeOrders) }),
 ] as const;
 
 /** Lists inside lists, three levels at most (the schema is written out level by level). */
@@ -610,6 +616,7 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
           break;
         }
         case 'zia': if (step.say !== undefined && !ziaKnows(step.say, room.ziaReplies)) issue([...at, 'say'], 'ZIA ne connaît pas cette réplique type : elle a été retirée de la bibliothèque.'); break;
+        case 'slime': if (!entities.get(step.entity)?.slime) issue([...at, 'entity'], 'Cette action commande un slime absent de la salle.'); break;
         case 'dialogue': if (!(room.dialogues ?? []).some(item => item.id === step.dialogue)) issue([...at, 'dialogue'], 'Cette action lance un dialogue qui n’existe pas.'); break;
         case 'scores': if (step.board !== undefined && !entities.has(step.board)) issue([...at, 'board'], 'Cette action allume un tableau des scores absent de la salle.'); break;
         case 'stop-reaction': if (step.reaction !== undefined && !(room.reactions ?? []).some(item => item.id === step.reaction)) issue(at, 'Cette action arrête une réaction qui n’existe pas.'); break;

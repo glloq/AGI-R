@@ -94,7 +94,8 @@ export function inspectorProfile(entity: Entity): InspectorProfile {
     color: mechanism?.type === 'decal' ? !entity.surface && (mechanism.content === 'text' || mechanism.content === 'symbol')
       : type !== 'light' && !entity.surface,
     marking: type === 'decal',
-    signals: Boolean(descriptor && (descriptor.output || Object.keys(descriptor.inputs ?? {}).length)),
+    // A slime starts and obeys reactions without a mechanism (SLIME-2).
+    signals: Boolean(entity.slime || descriptor && (descriptor.output || Object.keys(descriptor.inputs ?? {}).length)),
     reading: !entity.structure && type !== 'light',
   };
 }

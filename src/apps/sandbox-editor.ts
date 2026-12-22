@@ -636,7 +636,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     showCameraAim(moved);
     const found = moved ? moved.find(item => item.id === selected) : entity();
     // A point being dragged (lot P-2b): its route is shown as it will be.
-    const main = found && routeDrag && routeDrag.id === found.id ? { ...found, route: routeDrag.route } : found;
+    const main = found && routeDrag && routeDrag.id === found.id ? withWay(found, routeDrag.route) : found;
+    const way = main && wayOf(main);
     const alone = moved ? moved.length === 1 : group().length === 1;
     const top = !savedTool && editing() && draft && main && alone ? mainTop(main) : undefined;
     if (!top) {
@@ -648,17 +649,17 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const canvas = stage.querySelector('canvas');
     const rect = canvas?.getBoundingClientRect();
     const camera = rect ? session.edit.ray(rect.left + rect.width / 2, rect.top + rect.height / 2).origin : undefined;
-    const links = jumpLinks(top, others, camera);
+    const links = main!.slime ? [] : jumpLinks(top, others, camera);
     // A moving platform (lot P-2): its route in blue, from the top of its deck, each point named.
-    const stops = main!.route ? routeStops(main!.route) : [];
+    const stops = way ? routeStops(way) : [];
     const lift = (offset: readonly number[]) => [main!.position[0] + offset[0]!, top.y + offset[1]!, main!.position[2] + offset[2]!] as [number, number, number];
     const route = stops.slice(1).map((stop, index) => ({
       from: lift(stops[index]!), end: lift(stop), color: ROUTE_COLOUR,
-      label: index === stops.length - 2 && main!.route!.closed ? 'retour au départ' : `vers le point ${index + 1}`, to: `route-${index + 1}`,
+      label: index === stops.length - 2 && way!.closed ? 'retour au départ' : `vers le point ${index + 1}`, to: `route-${index + 1}`,
     }));
     session.edit.jumps([...links.map(link => ({ from: link.from, end: link.end, color: CLIMB_COLOURS[link.up], label: linkLabel(link), to: link.to })), ...route]);
     // Its points in 3D (greg answer 210): a dot on each, to drag on the ground, Shift to raise it.
-    const points = main!.route?.points ?? [];
+    const points = way?.points ?? [];
     session.edit.routeHandles(points.map(lift), (index, event) => grabRoutePoint(main!, top.y, index, event));
   }
 
@@ -671,9 +672,20 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }
 
   /** A point of a moving platform being dragged: the route shown meanwhile, committed on release. */
-  let routeDrag: { id: string; route: NonNullable<Entity['route']> } | undefined;
+  let routeDrag: { id: string; route: Way } | undefined;
+  /** The points an object travels through: a platform's route, or a slime's patrol (SLIME-2), flat on the floor. */
+  type Way = Pick<NonNullable<Entity['route']>, 'points' | 'closed'>;
+  function wayOf({ route, slime }: Entity): Way | undefined {
+    const patrol = slime?.patrol;
+    return route ?? (patrol && { points: patrol.points.map(([x, z]) => [x, 0, z] as [number, number, number]), ...(patrol.closed ? { closed: true as const } : {}) });
+  }
+  function withWay(item: Entity, { points }: Way): Entity {
+    if (item.route) return { ...item, route: { ...item.route, points } };
+    const { slime } = item;
+    return slime?.patrol ? { ...item, slime: { ...slime, patrol: { ...slime.patrol, points: points.map(([x, , z]) => [x, z] as [number, number]) } } } : item;
+  }
   function grabRoutePoint(platform: Entity, deck: number, index: number, event: PointerEvent) {
-    const start = platform.route;
+    const start = wayOf(platform);
     if (!start) return;
     const session = host.session();
     const step = Number(gridStep.value) || 0.05;
@@ -698,7 +710,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     };
     const clamp = (value: number, limit: number) => Math.max(-limit, Math.min(limit, Math.round(value / step) * step));
     const move = (moveEvent: PointerEvent) => {
-      const found = where(moveEvent.clientX, moveEvent.clientY, moveEvent.shiftKey);
+      const found = where(moveEvent.clientX, moveEvent.clientY, moveEvent.shiftKey && !platform.slime);
       if (!found) return;
       const next = [clamp(found[0], 20), clamp(found[1], 10), clamp(found[2], 20)].map(value => Math.round(value * 1000) / 1000) as [number, number, number];
       routeDrag = { id: platform.id, route: { ...start, points: start.points.map((item, at) => at === index ? next : item) } };
@@ -712,7 +724,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       const done = routeDrag;
       routeDrag = undefined;
       delete stage.dataset.routeDrag;
-      if (done && JSON.stringify(done.route.points) !== JSON.stringify(start.points)) replaceEntity(platform.id, item => item.route ? { ...item, route: done.route } : item);
+      if (done && JSON.stringify(done.route.points) !== JSON.stringify(start.points)) replaceEntity(platform.id, item => withWay(item, done.route));
       else showJumps();
     };
     window.addEventListener('pointermove', move);
@@ -993,7 +1005,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }
   function showReactions(current: Entity | undefined) {
     const box = q<HTMLElement>('[data-object-reactions]');
-    const usable = draft && current?.mechanism && host.reactions && reactionObjects(draft).some(item => item.id === current.id);
+    const usable = draft && (current?.mechanism || current?.slime) && host.reactions && reactionObjects(draft).some(item => item.id === current.id);
     box.hidden = !usable;
     if (!usable || !draft || !current) { box.replaceChildren(); return; }
     const title = document.createElement('p');
@@ -1010,7 +1022,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     });
     const tools = document.createElement('div');
     tools.className = 'object-reactions-new';
-    const starts = isInteractive(current) || detects(current) ? objectTriggers(current)[0] : undefined;
+    const starts = current.slime || isInteractive(current) || detects(current) ? objectTriggers(current)[0] : undefined;
     if (starts) tools.append(button(`+ Quand il ${starts.label}…`, `Nouvelle réaction déclenchée quand « ${current.label} » ${starts.label}`, () => host.reactions?.({ create: 'when' })));
     if (objectActions(draft, current).length) tools.append(button('+ Le commander…', `Nouvelle réaction qui commande « ${current.label} »`, () => host.reactions?.({ create: 'do' })));
     for (const item of tools.children) (item as HTMLElement).dataset.newReaction = '';
@@ -1153,6 +1165,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       if (output.type === 'boolean' && host.addItem) rows.push(createTargets(current!));
     }
     connections.replaceChildren(...rows);
+    // A slime has reactions but nothing to wire.
+    q<HTMLElement>('[data-tool-link]').hidden = Boolean(current && !wiring?.inputs.length && !wiring?.output);
     showReactions(current);
     // How many links it has, readable while the fold is closed.
     const count = (wiring ? wiring.inputs.filter(input => input.source).length + targets.length : 0)
