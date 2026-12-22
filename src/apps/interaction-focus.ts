@@ -140,6 +140,7 @@ export function mountInteractionFocus(host: HTMLElement, canvas: HTMLCanvasEleme
     const closeButton = document.createElement('button');
     closeButton.type = 'button';
     closeButton.textContent = 'Fermer';
+    closeButton.dataset.focusClose = '';
     closeButton.onclick = () => close();
     heading.append(title, frameToggle, closeButton);
     const context: PanelContext = {
@@ -180,6 +181,20 @@ export function mountInteractionFocus(host: HTMLElement, canvas: HTMLCanvasEleme
     panel.focus();
   }
 
+  // On a phone a touch beside the view closes it, and does nothing else (greg, 2026-12-22). On a PC
+  // the 3D view stays free to turn while a crank is set; a mini-game (`held`) closes by its buttons.
+  const beside = (event: PointerEvent) => {
+    if (!current || current.held || !host.hasAttribute('data-touch')) return;
+    const { dialog } = current;
+    const box = dialog.getBoundingClientRect();
+    const within = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+    if (within || (event.target !== dialog && dialog.contains(event.target as Node))) return;
+    event.preventDefault();
+    event.stopPropagation();
+    close();
+  };
+  host.addEventListener('pointerdown', beside, { capture: true });
+
   return {
     get entity() { return current?.entity; },
     get open() { return current !== undefined || !!pending; },
@@ -207,6 +222,7 @@ export function mountInteractionFocus(host: HTMLElement, canvas: HTMLCanvasEleme
       if (current && 'entity' in action && action.entity === current.entity.id) current.panel.result?.(action, result);
     },
     dispose() {
+      host.removeEventListener('pointerdown', beside, { capture: true });
       close(false);
     },
   };
