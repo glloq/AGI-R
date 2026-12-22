@@ -1,4 +1,4 @@
-# 135 — Projecteurs d'images et de vidéos (PROJ-1)
+# 135 — Projecteurs d'images et de vidéos (PROJ-1, PROJ-2)
 
 Demande de greg (2026-12-21) : « dans les outils medias il faudra aussi une partie pour les projecteurs, image et videos et plusieurs designs ». Lecture retenue : des vidéoprojecteurs posés dans la pièce, qui projettent une image, une petite vidéo ou une animation sur un mur, le sol ou une toile.
 
@@ -33,13 +33,24 @@ Un projecteur posé projette aussitôt une image. Dans l'inspecteur :
 
 Toujours allumé par défaut. « Sur commande (Orchestrer) » donne à l'objet le mécanisme `lamp` : il se relie et se programme comme une lampe, rien n'est caché. En édition, l'image est toujours montrée.
 
+## Ombres (PROJ-2)
+
+Demande de greg (2026-12-22) : « ajouter la gestions des ombres si le robot ou autre passe devant les video projecteurs, un objet doit bloquer la lumiere ».
+
+Tout objet qui porte une ombre (R-01, robots mobiles, caisse, meuble, porte) arrête la lumière : l'image est noire derrière lui, à sa forme, et le faisceau s'arrête sur lui. Rien à régler. Plus l'objet est près de la lentille, plus son ombre est grande. Un objet sans ombre portée (vitre, marquage, réglage « ombre portée » coupé dans l'inspecteur) laisse passer.
+
+`rendering/projector-shadow.ts` dessine la scène vue de la lentille, cadrée sur l'image, dans un petit masque (144 pixels de haut) : par point, bloqué ou non, et à quelle distance. Le décor fixe a son masque, dessiné une fois. Ce qui bouge en a un autre, redessiné seulement si un objet a bougé dans la lumière ; R-01 et ce qui est animé le sont à chaque image tant qu'ils y sont.
+
+Le faisceau se mélange désormais en « écran » : net dans le noir, discret devant un mur déjà éclairé.
+
 ## Coût
 
-Une image = un appel de dessin et une texture d'écran ; le faisceau = un appel (4 triangles). Ni lumière ni ombre ajoutées : l'image est lumineuse par elle-même et n'éclaire pas la pièce. Code du rendu et des animations chargé à la demande.
+Une image = un appel de dessin et une texture d'écran ; le faisceau = un appel (4 triangles). Ombre : rien si le faisceau est libre, sinon une petite passe des seuls objets qui y sont (R-01 : 3 maillages). Ni lumière ni carte d'ombre ajoutées : l'image est lumineuse par elle-même et n'éclaire pas la pièce. Code du rendu et des animations chargé à la demande.
 
 ## Limites
 
-- R-01 ne coupe pas le faisceau et ne reçoit pas l'image sur lui.
+- L'image ne se peint pas sur l'objet qui la coupe (R-01 ne reçoit pas les couleurs sur lui).
+- Le faisceau n'est dessiné que par ses quatre faces : un objet entièrement au milieu coupe l'image sans entailler les faces.
 - L'image est posée à plat sur une surface : pas de pli sur un coin ou un objet.
 - Pas de fichier vidéo importé (poids) ; la « petite vidéo » est une suite d'images de la bibliothèque.
 - Pas de son : un haut-parleur se pose à côté.

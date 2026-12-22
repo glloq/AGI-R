@@ -1,11 +1,12 @@
 // Complexe, lot PROJ-1 (greg 2026-12-21, docs/135): two projectors to compare. In the hall a video
-// projector on the ceiling fills the canvas unrolled on the west wall, always lit. In the dark room a
+// projector on the floor fills the canvas unrolled on the west wall, always lit; its beam leaves low
+// enough for R-01 to throw its shadow on the canvas when it stops in front of it (PROJ-2). In the dark room a
 // film projector stands on the duct and throws its countdown over the barrels; it waits for the switch
 // beside the door (the link shows in Orchestrer, like any other).
 import { createPiece } from '../../../pieces';
 import { rotateEntity } from '../../../room-edit';
 import type { Entity } from '../../../room';
-import { HEIGHT, WALL, type ComplexePart } from '../commun';
+import { WALL, type ComplexePart } from '../commun';
 
 export const PROJECTION = { hall: 'projecteur-hall', canvas: 'projecteur-toile', film: 'projecteur-bobines', button: 'projecteur-bouton' } as const;
 
@@ -18,10 +19,11 @@ function set(choice: string, turns: number, position: readonly [number | { wall:
 
 export default {
   entities: ({ add }) => {
-    add(set('kit:projection-screen', 1, [{ wall: 0 }, 1.75, 3.6], { id: PROJECTION.canvas, label: 'Toile du hall (PROJ-1)' }));
-    add(set('projector:ceiling-projector', 3, [3.4, HEIGHT - 0.25, 3.6], {
+    add(set('kit:projection-screen', 1, [{ wall: 0 }, 1.2, 4.15], { id: PROJECTION.canvas, label: 'Toile du hall (PROJ-1)' }));
+    // Clear of the way to the doors, turned to the canvas over the capsule.
+    add(set('projector:desk-projector', 3, [4.7, 0.06, 3.38], {
       id: PROJECTION.hall, label: 'Vidéoprojecteur du hall (PROJ-1)',
-      screen: { show: 'clip', clip: 'robot' }, projection: { width: 1.8, pitch: 11 },
+      screen: { show: 'clip', clip: 'robot' }, projection: { width: 1.8, pitch: -14 }, angle: 9,
     }));
     add(set('projector:film-projector', 2, [11.1, 0.616, 6.3], {
       id: PROJECTION.film, label: 'Projecteur à bobines (PROJ-1)',
