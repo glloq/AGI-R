@@ -35,6 +35,17 @@ export function formParams(shape: string): readonly PrimitiveParam[] {
   return isFormShape(shape) ? primitives[shape].params : [];
 }
 
+/**
+ * A numbered parameter read as words: its label « Style (gris, bois) » names one word per value.
+ * Undefined for a real number, or when the words are not as many as the values.
+ */
+export function paramChoices(param: PrimitiveParam): { readonly label: string; readonly words: readonly string[] } | undefined {
+  const found = param.step === 1 ? /^(.+?) \((.+)\)$/.exec(param.label) : null;
+  const words = found?.[2]!.split(', ') ?? [];
+  return words.length > 1 && words.length === param.max - param.min + 1
+    ? { label: found![1]!, words: words.map(word => word[0]!.toUpperCase() + word.slice(1)) } : undefined;
+}
+
 /** The axis the shape's main axis lies along (its own when the form names none). */
 export const formAxis = (form: Form): Axis => (form.axis as Axis | undefined) ?? (isFormShape(form.shape) ? primitives[form.shape].axis : 'y');
 

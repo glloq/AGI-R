@@ -41,6 +41,32 @@ export const dodgeGame: ArcadeGame<DodgeState> = {
     else if (state.time >= state.duration) state.phase = 'won';
   },
   draw(g, state, palette) {
+    if (palette.generation === 'g1') {
+      g.fillStyle = palette.background; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#51427c'; g.fillRect(0, FLOOR + 16, W, 4);
+      for (const item of state.debris) {
+        const x = Math.round(item.x), y = Math.round(item.y);
+        g.fillStyle = '#ff7ab2'; g.fillRect(x, y, Math.round(item.w), Math.round(item.h));
+        g.fillStyle = palette.background;
+        const mid = Math.round(x + item.w / 2);
+        for (let i = 0; i < 3; i++) {
+          g.fillRect(mid - 8 + 3 * i, y + 2 + 3 * i, 4, 4);
+          g.fillRect(mid + 4 - 3 * i, y + 2 + 3 * i, 4, 4);
+        }
+      }
+      const x = Math.round(state.x) - PLAYER / 2;
+      g.fillStyle = state.grace > 0 ? palette.ink : '#67eaff';
+      g.fillRect(x, FLOOR + 6, PLAYER, 10); g.fillRect(x + 6, FLOOR, PLAYER - 12, 6);
+      g.fillStyle = palette.background; g.fillRect(x + 10, FLOOR + 4, 14, 5);
+      if (state.grace > 0) {
+        g.strokeStyle = palette.ink; g.lineWidth = 2; g.strokeRect(x - 4, FLOOR - 5, PLAYER + 8, 25);
+      }
+      g.fillStyle = palette.accent;
+      for (let i = 0; i < state.lives - state.hits; i++) g.fillRect(12 + 15 * i, 12, 9, 12);
+      g.font = 'bold 21px monospace'; g.textAlign = 'right';
+      g.fillText(Math.max(0, Math.ceil(state.duration - state.time)) + ' s', W - 12, 24);
+      return;
+    }
     clear(g, W, H, palette);
     g.fillStyle = palette.dim;
     g.fillRect(0, FLOOR + 16, W, H - FLOOR - 16);

@@ -735,7 +735,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   function showSections(current: Entity | undefined) {
     const profile = current ? inspectorProfile(current) : undefined;
     const kindOfFolds = foldKind(current);
-    const folded = foldedAtFirst(current, Boolean(draft?.floorPlan));
+    const folded = foldedAtFirst(current, Boolean(draft?.floorPlan), draft?.entities);
     const foldState = `${kindOfFolds}|${folded.join(',')}`;
     if (panel.dataset.foldKind !== foldState) {
       panel.dataset.foldKind = foldState;
@@ -1043,6 +1043,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   function showLinks() {
     const current = entity();
     const wiring = draft && current ? entityConnections(draft, current.id) : undefined;
+    // The plan wires a door to its second leaf, and rewrites it: not a link of the author's.
+    const targets = (wiring?.output?.targets ?? []).filter(target => !current!.id.startsWith('plan-door-') || target.id !== current!.id.replace('plan-door-', 'plan-leaf-'));
     const rows: HTMLElement[] = [];
     const spare: HTMLElement[] = [];
     for (const input of wiring?.inputs ?? []) {
@@ -1109,7 +1111,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     }
     if (wiring?.output) {
       const output = wiring.output;
-      for (const target of output.targets) {
+      for (const target of targets) {
         const row = linkRow('div', [`Sortie (${signalName(output.type)}) → `, goTo(target.id, target.input === 'in' ? target.label : `${target.label} (${inputName(target.input)})`)], button('×', `Déconnecter ${current!.label} → ${target.label}`, () => removeLink(target.index)));
         row.dataset.connectionTarget = target.id;
         rows.push(row);
@@ -1131,7 +1133,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     connections.replaceChildren(...rows);
     showReactions(current);
     // How many links it has, readable while the fold is closed.
-    const count = (wiring ? wiring.inputs.filter(input => input.source).length + (wiring.output?.targets.length ?? 0) : 0)
+    const count = (wiring ? wiring.inputs.filter(input => input.source).length + targets.length : 0)
       + q('[data-object-reactions]').querySelectorAll(':scope > .connection-row').length;
     q<HTMLElement>('[data-links-summary]').textContent = count ? `· ${count}` : '';
     showAmbiance(current);
@@ -1796,8 +1798,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     if (!editing() || (event.target !== document.body && !(event.target instanceof HTMLCanvasElement) && !history)) return;
     // An atelier that has the keyboard (Meshs, docs/53 § 6) takes its own shortcuts: the room's rest.
     if (document.querySelector('[data-atelier-keys]:not([hidden])')) return;
-    // A canvas of a dialog (the floor plan's) has its own keys: Échap, Suppr, R, I… are not the view's.
-    if (event.target instanceof HTMLCanvasElement && event.target.closest('dialog')) return;
+    // Dialogs and « Jouer ici » own their keys. Arrows must not move the selected cabinet.
+    if (event.target instanceof HTMLCanvasElement && event.target.closest('dialog, [data-mini-stage]')) return;
     // The preview uses camera navigation and selection, with room history still available.
     if (savedTool && event.target instanceof HTMLCanvasElement && stage.contains(event.target)) {
       const undoRedo = (event.ctrlKey || event.metaKey) && ['z', 'y'].includes(event.key.toLowerCase());
