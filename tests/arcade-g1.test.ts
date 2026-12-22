@@ -15,8 +15,8 @@ it('Paires G1 · 15 silhouettes et motifs distincts sans la couleur', () => {
   for (let kind = 0; kind < 15; kind++) {
     const calls: number[][] = [];
     state.kinds[0] = kind;
-    const g = { fillRect: (...rect: number[]) => calls.push(rect) } as CanvasRenderingContext2D;
-    pairsGame.draw(g, state, paletteOf(PROFILES.g1, 'g1'));
+    const g = { fillRect: (...rect: number[]) => { calls.push(rect); } } satisfies Pick<CanvasRenderingContext2D, 'fillRect'>;
+    pairsGame.draw(g as CanvasRenderingContext2D, state, paletteOf(PROFILES.g1, 'g1'));
     shapes.add(JSON.stringify(calls));
   }
   expect(shapes.size).toBe(15);
