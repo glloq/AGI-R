@@ -137,7 +137,7 @@ function landingButton(plan: FloorPlan, lift: PlanLift, rect: Rect, storey: numb
 }
 
 type Landing = NonNullable<FloorPlan['doors']>[number];
-const CABIN = { wall: 0.04, height: 2.25, color: '#b9c2c8' } as const;
+const CABIN = { wall: 0.04, height: 2.25, color: '#b9c2c8', inset: 0.005 } as const;
 
 /** Where a door stands on the outline of a rectangle: the side it is on, its outward normal (x, z). */
 function sideOf(rect: Rect, door: { x: number; z: number }): [number, number] | undefined {
@@ -217,6 +217,11 @@ const TRIMS = {
 // greg (2026-12-22 18 h 19): « descendre un peu la séparation haut / bas des murs »: 1 m, the mirror's foot.
 const TRIM_HEIGHT = 1;
 const PANEL = { color: '#3a4046', button: '#e48a3c', mirror: '#dde8ee', light: '#fff4dc' } as const;
+/** The free width a lift leaves R-01 (robot-passage.ts): its platform, or the inside of its cabin (a called lift of a core). */
+export function liftClearance(lift: PlanLift) {
+  const side = Math.min(lift.width, lift.depth);
+  return lift.mode === 'auto' && lift.core ? round(side - 2 * (CABIN.wall + CABIN.inset)) : side;
+}
 
 /**
  * The cabin (lots ASC-1 to ASC-3): walls riding the platform (`parent`, content/lift-cabin.ts), as
@@ -237,9 +242,8 @@ function cabin(plan: FloorPlan, lift: PlanLift, rect: Rect, bottom: number, floo
   }
   const room = Math.min(...floors.map(storey => shaftOf(plan, lift, storey)?.height ?? plan.height));
   const height = round(Math.max(1.2, Math.min(CABIN.height, room - LIFT_DECK - 0.12)));
-  const { wall } = CABIN;
+  const { wall, inset } = CABIN;
   const floor = bottom + LIFT_DECK;
-  const inset = 0.005;
   const parent = `plan-lift-${lift.id}`;
   const metal = { color: CABIN.color, surface: { material: 'brushed-metal', tint: CABIN.color } };
   const trim = TRIMS[lift.trim ?? 'wood'];

@@ -1,6 +1,5 @@
 import { ports, type Entity } from '../content/room';
 import { inspectable } from './affordance';
-import { robotDimensions } from './robot';
 import type { World } from './world';
 
 /** What a button on a thing does (TACTILE-1, ADR 0214): E on it, G, or R and T on the held one. */
@@ -81,13 +80,13 @@ function nearThings(world: World): Entity[] {
   let list = candidates.get(world);
   if (!list) candidates.set(world, list = world.room.entities.filter(entity => (isControl(entity) && !pushOnly(entity)) || entity.grippable));
   const [x, y, z] = world.player;
-  const eye: Entity['position'] = [x, y + robotDimensions.eyeHeight, z];
+  const eye: Entity['position'] = [x, y + world.size.eyeHeight, z];
   const found: { entity: Entity; distance: number }[] = [];
   for (const entity of list) {
     if (entity === world.heldObject || ((!isControl(entity) || pushOnly(entity)) && !world.can('gripper')) || !world.visible(entity)) continue;
     const point = world.position(entity);
     const distance = Math.hypot(point[0] - eye[0], point[1] - eye[1], point[2] - eye[2]);
-    if (distance <= NEAR_RANGE && world.obstruction(eye, point, 0, entity.id, 'opaque') >= 1) found.push({ entity, distance });
+    if (distance <= NEAR_RANGE * world.size.scale && world.obstruction(eye, point, 0, entity.id, 'opaque') >= 1) found.push({ entity, distance });
   }
   return found.sort((a, b) => a.distance - b.distance).map(({ entity }) => entity);
 }

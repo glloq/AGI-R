@@ -7,8 +7,8 @@ import type { Entity } from '../content/room';
 import { describeError } from '../content/validation-messages';
 import { aimEntity, placeBeside, placeOn, surfaceHit } from '../runtime/placement';
 import { pickEntity, snap } from '../runtime/editor-pick';
-import { robotDimensions } from '../runtime/robot';
 import { startCapsule } from './robot-settings';
+import { ROBOT_OBJECT, robotObject } from './robot-object';
 import { ports } from '../content/room';
 import { proposeLink } from '../content/room-edit';
 import { inferParents } from '../content/hierarchy';
@@ -34,14 +34,14 @@ const WATCH_HEIGHT = 1.6;
  * (green or red preview), aim a spot or projector at a point, and move the robot start.
  * Materials are settings of the selection (inspector), not catalogue drops. Every change goes through the editor (schema, undo).
  */
-export function mountStudioTools(stage: HTMLElement, editor: Editor, session: () => Session, hooks: { robot?: () => void } = {}) {
+export function mountStudioTools(stage: HTMLElement, editor: Editor, session: () => Session) {
   let tool: 'aim' | 'spawn' | 'link' | undefined;
   const controller = new AbortController();
   /**
    * The start being dragged (greg 2026-12-11, réponse 201): R-01 itself, or the capsule it starts
    * in; the floor under the pointer is where it goes, shown by a ghost, one step of undo on release.
    */
-  let startDrag: { pointer: number; x: number; y: number; moved: boolean; capsule?: Entity; to?: Vec3; valid: boolean } | undefined;
+  let startDrag: { pointer: number; x: number; y: number; moved: boolean; drag: boolean; capsule?: Entity; to?: Vec3; valid: boolean } | undefined;
 
   /** Set while a plan covers the view: the ray of a page point (undefined: the 3D view's). */
   let planRay: ((x: number, y: number) => { origin: Vec3; direction: Vec3 } | undefined) | undefined;
@@ -142,11 +142,10 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     const { origin, direction } = session().edit.ray(x, y);
     const cut = session().edit.cutaway;
     const capsule = startCapsule(room);
-    // R-01 as the edit view shows it, a box round its body (no entity of the room).
-    const [px, py, pz] = session().world.player;
-    const robot = { id: '\u0000robot', label: 'R-01', position: [px!, py! + robotDimensions.height / 2, pz!], size: [0.5, robotDimensions.height + 0.02, 0.5], color: '#000000', solid: false } as Entity;
+    // R-01 as the editor chooses it: the same box as its selection.
+    const robot = robotObject(room);
     const shown = room.entities.filter(entity => !cut.has(entity.id) && !editor.isHidden(entity.id));
-    const picked = pickEntity({ entities: capsule ? shown : [...shown, robot] }, origin as Vec3, direction as Vec3);
+    const picked = pickEntity({ entities: robot ? [...shown, robot] : shown }, origin as Vec3, direction as Vec3);
     if (!picked) return undefined;
     if (picked === robot) return {};
     if (capsule && picked.id === capsule.id) return { capsule };
@@ -164,23 +163,27 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
   (stage.parentElement ?? stage).addEventListener('pointerdown', event => {
     if (tool || startDrag || !editor.editing || event.button !== 0 || event.shiftKey || !(event.target instanceof HTMLCanvasElement)) return;
     const under = startUnder(event.clientX, event.clientY);
-    if (!under) return;
+    const gesture = under && editor.startGesture(event.clientX, event.clientY);
+    if (!under || !gesture) return;
     event.stopImmediatePropagation();
     event.preventDefault();
     event.target.focus();
     event.target.setPointerCapture(event.pointerId);
-    startDrag = { pointer: event.pointerId, x: event.clientX, y: event.clientY, moved: false, ...(under.capsule ? { capsule: under.capsule } : {}), valid: false };
+    startDrag = { pointer: event.pointerId, x: event.clientX, y: event.clientY, moved: false, drag: gesture === 'drag', ...(under.capsule ? { capsule: under.capsule } : {}), valid: false };
   }, { capture: true, signal: controller.signal });
   (stage.parentElement ?? stage).addEventListener('pointermove', event => {
     if (!startDrag || event.pointerId !== startDrag.pointer) return;
     event.stopImmediatePropagation();
+    if (!startDrag.drag) return;
     if (!startDrag.moved && Math.hypot(event.clientX - startDrag.x, event.clientY - startDrag.y) < 5) return;
     startDrag.moved = true;
     const drop = startDrop(event.clientX, event.clientY, startDrag.capsule);
     startDrag.to = drop.to;
     startDrag.valid = drop.valid;
     stage.querySelector('canvas')?.setAttribute('data-studio-tool', 'start-drag');
-    const size: Vec3 = startDrag.capsule ? [...startDrag.capsule.size] as Vec3 : [0.5, robotDimensions.height, 0.5];
+    const size = (startDrag.capsule ?? robotObject(editor.document!)!).size as Vec3;
+    // It goes there at once in the view, like any other object dragged.
+    editor.previewStart(drop.to && drop.valid ? [drop.to[0], drop.to[1] + size[1] / 2, drop.to[2]] : undefined);
     if (drop.to) session().edit.ghost({ position: [drop.to[0], drop.to[1] + size[1] / 2, drop.to[2]], size }, drop.valid);
     else session().edit.ghost();
   }, { capture: true, signal: controller.signal });
@@ -192,11 +195,11 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     stage.querySelector('canvas')?.removeAttribute('data-studio-tool');
     session().edit.ghost();
     const room = editor.document;
+    if (moved) editor.previewStart();
     if (!room || event.type === 'pointercancel') return;
     if (!moved) {
-      // A click: the capsule is chosen; R-01 opens its settings in the inspector.
-      if (capsule) editor.select(capsule.id);
-      else hooks.robot?.();
+      // A click: R-01 (or the capsule it starts in) is chosen, its settings in the inspector.
+      editor.selectRobot();
       return;
     }
     if (!to || !valid) {
@@ -205,8 +208,8 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     }
     if (capsule) {
       const position: Vec3 = [to[0], Math.round((to[1] + capsule.size[1] / 2) * 10000) / 10000, to[2]];
-      if (editor.commit({ ...room, entities: room.entities.map(item => (item.id === capsule.id ? { ...item, position } : item)) })) editor.report('Capsule de départ déplacée : R-01 part d’ici.');
-    } else if (editor.commit({ ...room, spawn: to })) editor.report('Départ du robot déplacé.');
+      if (editor.commit({ ...room, entities: room.entities.map(item => (item.id === capsule.id ? { ...item, position } : item)) }, capsule.id)) editor.report('Capsule de départ déplacée : R-01 part d’ici.');
+    } else if (editor.commit({ ...room, spawn: to }, ROBOT_OBJECT)) editor.report('Départ du robot déplacé.');
   };
   (stage.parentElement ?? stage).addEventListener('pointerup', endStartDrag, { capture: true, signal: controller.signal });
   (stage.parentElement ?? stage).addEventListener('pointercancel', endStartDrag, { capture: true, signal: controller.signal });

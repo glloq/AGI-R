@@ -103,6 +103,8 @@ export interface GuideInput {
   readonly robotStart?: readonly number[];
   /** Its heading there (degrees, as « Se tourner »). */
   readonly robotHeading?: number;
+  /** Its size in the level (`robotScale`). */
+  readonly robotScale?: number;
   /** A destination or a heading being dragged in the view: drawn so, not yet written. */
   readonly routeDraft?: RouteDraft | undefined;
   /** The fixed solids a route may cross (`roomObstacles`): a leg through one is drawn red from where R-01 meets it. */
@@ -148,7 +150,7 @@ export type RouteMark =
  * The heading follows the game: 0° faces −Z, 90° faces −X; the robot starts facing `startHeading`
  * (the clip's supposed start, 0° by default), as the preview's stand-in, and faces its way along each leg. A draft replaces the value of its action.
  */
-export function routeMarks(start: readonly number[], track: Extract<AnimationTrack, { type: 'robot' }>, draft?: RouteDraft, startHeading = 0): RouteMark[] {
+export function routeMarks(start: readonly number[], track: Extract<AnimationTrack, { type: 'robot' }>, draft?: RouteDraft, startHeading = 0, scale = 1): RouteMark[] {
   const marks: RouteMark[] = [];
   let here: readonly [number, number] = [start[0]!, start[2]!];
   let facing = startHeading;
@@ -157,7 +159,7 @@ export function routeMarks(start: readonly number[], track: Extract<AnimationTra
   for (const [index, action] of track.actions.entries()) {
     const drafted = draft?.index === index ? draft : undefined;
     if (action.do === 'interact') {
-      marks.push({ kind: 'interact', index, at: here, entity: action.entity, eye: [here[0], start[1]! + robotDimensions.eyeHeight + head, here[1]], on: destination !== undefined && destination === here });
+      marks.push({ kind: 'interact', index, at: here, entity: action.entity, eye: [here[0], start[1]! + (robotDimensions.eyeHeight + head) * scale, here[1]], on: destination !== undefined && destination === here });
     } else if (action.do === 'goto') {
       const to = drafted?.to ?? action.to;
       destination = to;
@@ -176,7 +178,7 @@ export function routeMarks(start: readonly number[], track: Extract<AnimationTra
       const [yaw, pitch] = drafted?.aim ?? [action.yaw, action.pitch];
       // As the world takes it: within the neck's travel.
       const aim = clampAim([yaw * Math.PI / 180, pitch * Math.PI / 180, 0]);
-      const { eye, direction } = headSight([here[0], start[1]!, here[1]], facing * Math.PI / 180, head, aim);
+      const { eye, direction } = headSight([here[0], start[1]!, here[1]], facing * Math.PI / 180, head, aim, 0, scale);
       marks.push({
         kind: 'look', index, at: here, heading: facing, head,
         aim: [Math.round(aim[0] * 180 / Math.PI * 10) / 10, Math.round(aim[1] * 180 / Math.PI * 10) / 10],
@@ -193,7 +195,7 @@ export function routeMarks(start: readonly number[], track: Extract<AnimationTra
  * « Tester » shows — a post at each destination, an arrow for each « Se tourner », and a line of
  * sight for each « Regarder ».
  */
-function route(lines: { route: number[]; sight: number[]; reach: number[]; far: number[] }, marks: readonly RouteMark[], start: readonly number[], entity: (id: string) => Entity | undefined, obstacles: readonly SolidLike[] = []) {
+function route(lines: { route: number[]; sight: number[]; reach: number[]; far: number[] }, marks: readonly RouteMark[], start: readonly number[], entity: (id: string) => Entity | undefined, obstacles: readonly SolidLike[] = [], scale = 1) {
   const points = lines.route;
   const sight = lines.sight;
   let from: readonly number[] = [start[0]!, FLOOR, start[2]!];
@@ -204,7 +206,7 @@ function route(lines: { route: number[]; sight: number[]; reach: number[]; far: 
       const target = entity(mark.entity);
       if (!target) continue;
       const near = (Math.abs(target.position[0] - x) <= 0.006 && Math.abs(target.position[2] - z) <= 0.006 && mark.on)
-        || Math.hypot(target.position[0] - mark.eye[0], target.position[1] - mark.eye[1], target.position[2] - mark.eye[2]) <= robotDimensions.reach + 1e-6;
+        || Math.hypot(target.position[0] - mark.eye[0], target.position[1] - mark.eye[1], target.position[2] - mark.eye[2]) <= robotDimensions.reach * scale + 1e-6;
       segment(near ? lines.reach : lines.far, mark.eye, target.position);
       continue;
     }
@@ -217,7 +219,7 @@ function route(lines: { route: number[]; sight: number[]; reach: number[]; far: 
     if (mark.kind === 'goto') {
       const to = [x, FLOOR, z];
       // Straight through a fixed solid (the game drives straight): red from where R-01 meets it, and a cross there.
-      const block = obstacles.length ? legBlock([from[0]!, from[2]!], [x, z], obstacles, robotDimensions.radius) : undefined;
+      const block = obstacles.length ? legBlock([from[0]!, from[2]!], [x, z], obstacles, robotDimensions.radius * scale) : undefined;
       if (block) {
         const at = [block.at[0], FLOOR, block.at[1]];
         segment(points, from, at);
@@ -281,11 +283,11 @@ export function buildGuides(input: GuideInput): Guide[] {
     camera(held ? lines.held : lines.film, now, now.target, 0.4);
   }
   const robotTrack = input.clip?.tracks.find((track): track is Extract<AnimationTrack, { type: 'robot' }> => track.type === 'robot');
-  if (input.aid('paths') && input.robotStart && robotTrack?.enabled) route(lines, routeMarks(input.robotStart, robotTrack, input.routeDraft, input.robotHeading), input.robotStart, input.entity, input.routeObstacles);
+  if (input.aid('paths') && input.robotStart && robotTrack?.enabled) route(lines, routeMarks(input.robotStart, robotTrack, input.routeDraft, input.robotHeading, input.robotScale), input.robotStart, input.entity, input.routeObstacles, input.robotScale);
   if (input.robot && robotTrack) {
     // Stand-in robot of the preview: a ring on the floor and where it heads.
     const { position, heading } = input.robot;
-    const radius = 0.22;
+    const radius = 0.22 * (input.robotScale ?? 1);
     for (let index = 0; index < 12; index++) {
       const a = index / 12 * Math.PI * 2;
       const b = (index + 1) / 12 * Math.PI * 2;

@@ -73,10 +73,12 @@ export function probePhysics(world: World): PhysicsProbe {
   const motion = world.motion;
   const footing = world.footing;
   const samples = world.trackSamples();
+  const span = TRACKS.span * world.size.scale;
+  const length = TRACKS.length * world.size.scale;
   // A track over a drop hangs at full travel: that contact carries nothing.
   const point = (side: number, along: number, height: number): SupportPoint => ({
-    at: [x - fz * side * TRACKS.span / 2 + fx * along * TRACKS.length / 2, height, z + fx * side * TRACKS.span / 2 + fz * along * TRACKS.length / 2],
-    held: !world.airborne && height > y - TRACKS.travel + 1e-6,
+    at: [x - fz * side * span / 2 + fx * along * length / 2, height, z + fx * side * span / 2 + fz * along * length / 2],
+    held: !world.airborne && height > y - TRACKS.travel * world.size.scale + 1e-6,
   });
   const supports = [point(-1, 1, samples.left.front), point(-1, -1, samples.left.rear), point(1, 1, samples.right.front), point(1, -1, samples.right.rear)];
   const vx = motion.forward * fx - motion.lateral * fz;

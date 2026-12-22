@@ -39,8 +39,10 @@ export class SuspensionRig {
   moving = false;
 
   update(world: World, now = performance.now()): SuspensionPose {
-    const y = world.player[1];
-    const target = suspensionPose(world.trackSamples(), y, world.airborne);
+    // In the frame of the model, which the view draws at R-01's size in the level.
+    const { scale } = world.size;
+    const y = world.player[1] / scale;
+    const target = suspensionPose(world.trackSamples(), world.player[1], world.airborne, scale);
     const seconds = this.last === undefined ? 0 : Math.min(0.1, Math.max(0, (now - this.last) / 1000));
     this.last = now;
     const s = this.springs;

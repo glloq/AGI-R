@@ -3,7 +3,8 @@ import { levelLogic, type LogicOpen } from './level-logic';
 import { levelEnds, roomsOutOfReach } from './level-play-checks';
 import { planElementOf } from './floor-plan-element';
 import { storeyLabel } from './floor-plan-storeys';
-import type { Room } from './room';
+import { largestText, passagesTooSmall, type Passage } from './robot-passage';
+import type { Entity, Room } from './room';
 
 /**
  * « À vérifier », one list for the whole Lab (docs/140, lot LIENS-1): the checks of the level
@@ -41,6 +42,16 @@ export function levelReview(room: Room): readonly ReviewItem[] {
     });
     items.push({ severity: 'warning', text: `R-01 ne peut pas entrer dans « ${item.label} » : aucune ouverture, escalier ou conduit n’y mène depuis le départ.`, ...(floor ? { entity: floor.id } : {}) });
   }
+  const small = passagesTooSmall(room);
+  const size = Math.round((room.robotScale ?? 1) * 100);
+  for (const passage of small.slice(0, PASSAGE_ISSUES)) {
+    const entity = passageEntity(room, passage);
+    items.push({ severity: 'warning', text: `R-01 à ${size} % ne passe pas par ${passage.label} : ${largestText(passage)}.`, ...(entity ? { entity: entity.id } : {}) });
+  }
+  if (small.length > PASSAGE_ISSUES) {
+    const more = small.length - PASSAGE_ISSUES;
+    items.push({ severity: 'warning', text: `R-01 à ${size} % ne passe pas non plus par ${more} autre${more > 1 ? 's' : ''} passage${more > 1 ? 's' : ''} : pour les passer tous, ${largestText(small[0]!)}.`, tab: 'robot' });
+  }
   for (const { text, open } of levelLogic(room).warnings) {
     items.push({ severity: 'warning', text, ...(open?.at === 'object' ? { entity: open.entity } : open ? { open } : {}) });
   }
@@ -48,6 +59,17 @@ export function levelReview(room: Room): readonly ReviewItem[] {
   items.sort((a, b) => rank[a.severity] - rank[b.severity]);
   reviews.set(room, items);
   return items;
+}
+/** At most this many passages too small for R-01, the smallest first; the others are counted in one more line. */
+export const PASSAGE_ISSUES = 6;
+
+/** The object to select for a passage: its leaf, frame or lintel, its flight, its platform. */
+function passageEntity(room: Room, { kind, id }: Passage): Entity | undefined {
+  const of = (...ids: string[]) => ids.map(wanted => room.entities.find(entity => entity.id === wanted)).find(Boolean);
+  if (kind === 'door') return of(`plan-door-${id}`, `plan-frame-${id}`, `plan-lintel-${id}`);
+  if (kind === 'stairs') return of(`plan-stairs-${id}`, `plan-stairs-${id}-volee-1`);
+  if (kind === 'lift' || kind === 'hatch') return of(`plan-${kind}-${id}`);
+  return room.entities.find(entity => { const element = planElementOf(room.floorPlan!, entity); return element?.kind === 'duct' && element.id === id; });
 }
 const rank = { error: 0, warning: 1, todo: 2 } as const;
 

@@ -1,4 +1,4 @@
-import { ROBOT_BODY } from './robot-body';
+import { robotBody } from './robot-body';
 import { approachBefore } from '../../content/animation/robot-approach';
 import { detourBefore, roomObstacles } from '../../content/animation/robot-route-check';
 import { frontOf, robotStartOf } from '../../content/animation/robot-start';
@@ -197,7 +197,7 @@ export function mountDiagnostics(root: HTMLElement, bench: Workbench, tools: Tes
         const track = clip?.tracks.find(item => item.id === remark.track);
         if (!room || !clip || track?.type !== 'robot' || remark.action === undefined) return bench.report('Contourner : cette action n’existe plus.');
         if (track.locked) return bench.report('La piste « Robot » est verrouillée.');
-        const made = detourBefore(robotStartOf(clip, room.spawn).position, track, remark.action, roomObstacles({ ...room, animations }, ROBOT_BODY), ROBOT_BODY, 32);
+        const made = detourBefore(robotStartOf(clip, room.spawn).position, track, remark.action, roomObstacles({ ...room, animations }, robotBody(room)), robotBody(room), 32);
         if (typeof made === 'string') return bench.report(made);
         const added = made.actions.filter(item => !track.actions.includes(item));
         bench.changeAnimations({ ...animations, clips: animations.clips.map(item => (item.id === clip.id ? { ...item, tracks: item.tracks.map(other => (other.id === track.id ? made : other)) } : item)) },
@@ -224,7 +224,7 @@ export function mountDiagnostics(root: HTMLElement, bench: Workbench, tools: Tes
   }
 
   function adviceSection(room: Parameters<typeof animationAdvice>[0]): HTMLElement[] {
-    const advice = animationAdvice(room, ROBOT_BODY);
+    const advice = animationAdvice(room, robotBody(room));
     const list = el('ul', { className: 'anim-advice' });
     list.dataset.animAdvice = String(advice.length);
     for (const remark of advice) {

@@ -13,7 +13,7 @@ import { BOOST_PULL, slopeFactor, TrackedDrive } from './tracked-drive';
 import type { PushBlocks } from './push-blocks';
 import { PUSH_SPEED } from './push-limits';
 import type { BoxContact } from './boxes2d';
-import { robotDimensions } from './robot';
+import { robotSize, type RobotSize } from './robot';
 import { TICK_SECONDS } from '../core/clock';
 import type { AnimationEngine, AnimationHost } from './animation/engine';
 import { Conveyors } from './animation/conveyors';
@@ -351,6 +351,8 @@ export class World {
   /** Landing call buttons (lot ESC-4): button id → lift, stop, and its last signal (undefined: not read yet). */
   private readonly liftCalls = new Map<string, { lift: string; stop: number; last?: boolean }>();
   private readonly gripper = new Gripper();
+  /** R-01's dimensions at its size in this level (robot.ts). */
+  size: RobotSize = robotSize();
   /** The arms the player brought out (RIG-12); `arms` says whether the mode lets them be. */
   private armsOut = false;
   /** The trainee's straitjacket is worn (lots ROBOT-3, SORTIE-1): the gripper is refused. */
@@ -361,9 +363,9 @@ export class World {
   private spin: { readonly turn: number; readonly seconds: number; readonly ease: Easing; elapsed: number; done: number; readonly about: readonly [number, number] } | undefined;
   private readonly traction = new TrackedDrive();
   /** Neck height, head lamp and optional battery of R-01. */
-  readonly body: RobotBody;
+  body: RobotBody;
   /** Robot modes this level allows (ADR 0092), in the order of the selector. */
-  readonly robotModes: readonly RobotModeId[];
+  robotModes: readonly RobotModeId[];
   /** The robot projector, its last photo and the photo floppies (logical contents, robot-projector.ts). */
   readonly projector = new RobotProjector({
     // Without the photo memory capability (docs/30 § 3 bis), carried photo floppies are inert for
@@ -593,7 +595,9 @@ export class World {
       sources: this.jacketSources(), start: this.room.settings?.capabilityStates, campaign: options.campaign, acquired: this.acquired,
     });
     this.player = [...this.room.spawn];
-    this.body = new RobotBody(this.room.battery);
+    this.heading = this.startHeading;
+    this.resize(this.room.robotScale);
+    this.body = new RobotBody(this.room.battery, this.size.scale);
     // The level's robot modes (ADR 0092): the robot starts in its start mode, neck at that height.
     this.robotModes = allowedRobotModes(this.room.settings?.robotModes);
     this.body.mode = startRobotMode(this.room.settings?.robotModes);
@@ -2206,10 +2210,10 @@ export class World {
       at[1] + size[1] / 2 > floor + (this.barred !== undefined && this.barred.has(entity) ? 0 : STEP_HEIGHT) + 1e-9)) return false;
     // A block to push meets the hull turned with the robot, and its own turn (ADR 0151).
     if (entity.mechanism?.type === 'push-block') {
-      return this.blocks.meet(x, z, robotDimensions.radius, robotDimensions.radius, this.heading, at[0], at[2], size[0] / 2, size[2] / 2, this.blocks.angle(entity));
+      return this.blocks.meet(x, z, this.size.radius, this.size.radius, this.heading, at[0], at[2], size[0] / 2, size[2] / 2, this.blocks.angle(entity));
     }
-    return Math.abs(x - at[0]) < robotDimensions.radius + size[0] / 2 &&
-      Math.abs(z - at[2]) < robotDimensions.radius + size[2] / 2;
+    return Math.abs(x - at[0]) < this.size.radius + size[0] / 2 &&
+      Math.abs(z - at[2]) < this.size.radius + size[2] / 2;
   }
 
   /**
@@ -2221,8 +2225,8 @@ export class World {
   private liftFootprint(entity: Entity) {
     const [cx, cy, cz] = this.position(entity);
     return {
-      over: Math.abs(this.player[0] - cx) < entity.size[0] / 2 + robotDimensions.radius &&
-        Math.abs(this.player[2] - cz) < entity.size[2] / 2 + robotDimensions.radius,
+      over: Math.abs(this.player[0] - cx) < entity.size[0] / 2 + this.size.radius &&
+        Math.abs(this.player[2] - cz) < entity.size[2] / 2 + this.size.radius,
       top: cy + entity.size[1] / 2,
       bottom: cy - entity.size[1] / 2,
     };
@@ -2346,8 +2350,8 @@ export class World {
         // Nor carry a block into the robot.
         if (cargo.some(block => {
           const [bx, by, bz] = this.position(block);
-          return Math.abs(this.player[0] - bx) < block.size[0] / 2 + robotDimensions.radius &&
-            Math.abs(this.player[2] - bz) < block.size[2] / 2 + robotDimensions.radius &&
+          return Math.abs(this.player[0] - bx) < block.size[0] / 2 + this.size.radius &&
+            Math.abs(this.player[2] - bz) < block.size[2] / 2 + this.size.radius &&
             by + delta - block.size[1] / 2 < this.player[1] + this.body.height && by + delta + block.size[1] / 2 > this.player[1] + 1e-6;
         })) return true;
         carried.set(entity.id, cargo);
@@ -2391,7 +2395,7 @@ export class World {
   private ridesOn(entity: Entity) {
     const [cx, cy, cz] = this.position(entity);
     return this.fall === 0 && Math.abs(this.player[1] - (cy + entity.size[1] / 2)) < 0.02 &&
-      Math.abs(this.player[0] - cx) < entity.size[0] / 2 + robotDimensions.radius && Math.abs(this.player[2] - cz) < entity.size[2] / 2 + robotDimensions.radius;
+      Math.abs(this.player[0] - cx) < entity.size[0] / 2 + this.size.radius && Math.abs(this.player[2] - cz) < entity.size[2] / 2 + this.size.radius;
   }
 
   /**
@@ -2469,7 +2473,7 @@ export class World {
     const [x, y, z] = this.player;
     const [px, py, pz] = pit.position;
     // A hole that disconnects (PLATEFORMES-1, note 40 of greg) takes R-01 as soon as a track touches it.
-    const touch = this.pitRule(pit) === 'disconnect' ? robotDimensions.radius * PIT_CONTACT : 0;
+    const touch = this.pitRule(pit) === 'disconnect' ? this.size.radius * PIT_CONTACT : 0;
     return this.fall === 0 && Math.abs(y - (py - pit.size[1] / 2)) <= 0.03 && Math.abs(x - px) <= pit.size[0] / 2 + touch && Math.abs(z - pz) <= pit.size[2] / 2 + touch;
   }
 
@@ -2502,12 +2506,40 @@ export class World {
     this.changes++;
   }
 
+  /** R-01's size in the level: its body, eyes, arm and speed at once. */
+  private resize(scale?: number) {
+    this.size = robotSize(scale);
+    this.gripper.scale = this.size.scale;
+    this.traction.top = this.size.speed;
+  }
+
+  /** Where the level turns R-01 at its start (radians). */
+  private get startHeading() {
+    return (this.room.spawnHeading ?? 0) * Math.PI / 180;
+  }
+
+  /**
+   * Editor (greg 2026-12-22): R-01's battery, modes or straitjacket set in the Lab, the view kept
+   * (paused, nothing simulated): it stands at once as the level will start it.
+   */
+  editRobot({ battery, settings, robotScale }: Pick<Room, 'battery' | 'settings' | 'robotScale'>) {
+    Object.assign(this.room, { battery, settings, robotScale });
+    this.resize(robotScale);
+    this.jacket = settings?.trainee === true;
+    this.robotModes = allowedRobotModes(settings?.robotModes);
+    this.body = new RobotBody(battery, this.size.scale);
+    this.body.mode = startRobotMode(settings?.robotModes);
+    this.body.head = ROBOT_MODES[this.body.mode].neck.rest;
+    if (this.capsules.start) this.startInCapsule(this.capsules.start);
+    this.changes++;
+  }
+
   /**
    * Editor (lot BUGS-1): the start moved in the Lab, the view kept (paused, nothing simulated).
    * Without a start capsule R-01 stands at `spawn`; with one moved, turned or resized (same id),
    * it is docked in it again. False when the change needs a new world (another capsule).
    */
-  editStart(spawn: Position, capsule?: Entity) {
+  editStart(spawn: Position, capsule?: Entity, heading = 0) {
     if (capsule) {
       if (this.capsules.start?.id !== capsule.id || !this.capsules.replace(capsule)) return false;
       const [x, y, z] = capsuleDock(capsule);
@@ -2515,13 +2547,13 @@ export class World {
       return true;
     }
     if (this.capsules.start) return false;
-    this.putBack({ position: spawn, heading: this.heading });
+    this.putBack({ position: spawn, heading: heading * Math.PI / 180 });
     return true;
   }
 
   /** « Déconnexion » (PL-21, lot P-3): R-01 starts again where the level began. */
   private disconnect() {
-    this.putBack(this.start ?? { position: this.room.spawn, heading: 0 });
+    this.putBack(this.start ?? { position: this.room.spawn, heading: this.startHeading });
     // Rebooted at the start: the head as it stands after a start.
     this.body.head = ROBOT_MODES[this.body.mode].neck.rest;
     this.disconnections++;
@@ -2568,7 +2600,7 @@ export class World {
     const sinking = this.sinking!;
     sinking.time += seconds;
     // Free fall, down to its full height (and a little) under the floor: out of sight, never in a floor below.
-    const depth = Math.min(robotDimensions.height + 0.07, 4.9 * sinking.time * sinking.time);
+    const depth = Math.min(this.size.height + 0.07, 4.9 * sinking.time * sinking.time);
     this.player[1] = sinking.floor - depth;
     this.moving = false;
     this.changes++;
@@ -2583,7 +2615,7 @@ export class World {
    */
   private fallen(pit?: Entity) {
     if ((pit ? this.pitRule(pit) : this.room.settings?.fall) === 'disconnect') return this.disconnect();
-    this.putBack(this.checkpoint ?? this.safe ?? this.start ?? { position: this.room.spawn, heading: 0 });
+    this.putBack(this.checkpoint ?? this.safe ?? this.start ?? { position: this.room.spawn, heading: this.startHeading });
     this.safeNow = this.safe;
     this.falls++;
     this.stats.add('pit-falls');
@@ -2597,7 +2629,7 @@ export class World {
   private slimeHost(): SlimeHost {
     const body = this.body;
     return {
-      layers: this.layers, player: this.player, playerRadius: robotDimensions.radius, holes: this.pits,
+      layers: this.layers, player: this.player, playerRadius: this.size.radius, holes: this.pits,
       playerHeight: () => body.height,
       locate: entity => this.where(entity, this.slimeScratch),
       event: (entity, event) => {
@@ -2790,7 +2822,7 @@ export class World {
   /** Cameras look after R-01 has moved: what each sees is this tick's picture (docs/engine/29). */
   private watch(seconds: number) {
     const body: Position = [this.player[0], this.player[1] + this.body.height / 2, this.player[2]];
-    const eye: Position = [this.player[0], this.player[1] + robotDimensions.eyeHeight, this.player[2]];
+    const eye: Position = [this.player[0], this.player[1] + this.size.eyeHeight, this.player[2]];
     // Its own sight, linked or not (lot CM-1: a camera alone still follows R-01 and darkens its cone).
     const { outputs, moved } = this.cameras.advance(seconds, id => this.cameraSees(id), {
       input: (id, port) => this.inputValue(id, port),
@@ -2875,7 +2907,7 @@ export class World {
     const touch = this.meet;
     const at = this.position(block);
     // Where the front meets the block once it has moved at that pace.
-    if (!this.blocks.meet(this.player[0] + dx * pace * seconds, this.player[2] + dz * pace * seconds, robotDimensions.radius, robotDimensions.radius, this.heading,
+    if (!this.blocks.meet(this.player[0] + dx * pace * seconds, this.player[2] + dz * pace * seconds, this.size.radius, this.size.radius, this.heading,
       at[0], at[2], block.size[0] / 2, block.size[2] / 2, this.blocks.angle(block), touch)) return pace;
     // Two faces flat together push through the point of their contact nearest the block's centre:
     // through the centre itself when it lies in front of the contact (a steady push, no turn).
@@ -2913,7 +2945,7 @@ export class World {
     for (const block of this.pushables) {
       const at = this.position(block);
       if (!this.hits(block, this.player[0], this.player[2], this.player[1])) continue;
-      this.blocks.meet(this.player[0], this.player[2], robotDimensions.radius, robotDimensions.radius, this.heading,
+      this.blocks.meet(this.player[0], this.player[2], this.size.radius, this.size.radius, this.heading,
         at[0], at[2], block.size[0] / 2, block.size[2] / 2, this.blocks.angle(block), this.meet);
       const depth = this.meet.depth + CONTACT_GAP;
       this.blocks.begin();
@@ -2942,8 +2974,8 @@ export class World {
   }
 
   /** Whether a box is clear of the robot: a block is never carried, slid or dropped into it. */
-  private readonly clearOfRobot = (at: Position, size: Position) => !(Math.abs(this.player[0] - at[0]) < size[0] / 2 + robotDimensions.radius &&
-    Math.abs(this.player[2] - at[2]) < size[2] / 2 + robotDimensions.radius &&
+  private readonly clearOfRobot = (at: Position, size: Position) => !(Math.abs(this.player[0] - at[0]) < size[0] / 2 + this.size.radius &&
+    Math.abs(this.player[2] - at[2]) < size[2] / 2 + this.size.radius &&
     at[1] - size[1] / 2 < this.player[1] + this.body.height && at[1] + size[1] / 2 > this.player[1] + 1e-6);
 
   /**
@@ -2964,7 +2996,7 @@ export class World {
   /** Free of walls and not against the high side of a ramp. */
   private canStand(x: number, z: number) {
     return !this.collides(x, z) &&
-      rampTop(this.layers.slopes, this.locate, x, z, robotDimensions.radius, this.player[1], this.player[1] + this.body.height, this.body.mode === 'humanoid') <= this.player[1] + STEP_HEIGHT + 1e-9;
+      rampTop(this.layers.slopes, this.locate, x, z, this.size.radius, this.player[1], this.player[1] + this.body.height, this.body.mode === 'humanoid') <= this.player[1] + STEP_HEIGHT + 1e-9;
   }
 
   /**
@@ -2975,7 +3007,7 @@ export class World {
   private jump(power = 0) {
     if (!this.can('jump') || this.fall !== 0 || !Number.isFinite(power) || power < 0 || power > 1) return false;
     const [x, floor, z] = this.player;
-    const ground = groundAt(this.layers.ground, this.locate, x, z, robotDimensions.radius, floor, this.barred);
+    const ground = groundAt(this.layers.ground, this.locate, x, z, this.size.radius, floor, this.barred);
     if (Math.abs(ground - floor) > 1e-6 || this.collides(x, z, floor + JUMP_HEIGHT)) return false;
     // The highest clear rise, tested every few centimetres from the floor (a beam stops it).
     let height = JUMP_HEIGHT;
@@ -2996,7 +3028,7 @@ export class World {
     const floor = this.player[1];
     const falling = this.fall;
     this.groundQueries++;
-    const ground = groundContact(this.layers.ground, this.locate, this.player[0], this.player[2], robotDimensions.radius, floor, this.contact, this.barred, this.body.mode === 'humanoid').height;
+    const ground = groundContact(this.layers.ground, this.locate, this.player[0], this.player[2], this.size.radius, floor, this.contact, this.barred, this.body.mode === 'humanoid').height;
     let next: number;
     // Rising (a hop) never lands: the climb is over when gravity has turned the speed down.
     if (this.fall <= 0 && (ground >= floor - 1e-9 || (this.fall === 0 && floor - ground <= STEP_HEIGHT))) {
@@ -3027,7 +3059,7 @@ export class World {
 
   /** What the robot stands on, looked up afresh (a new world, a restored one, a robot put elsewhere). */
   private touch() {
-    groundContact(this.layers.ground, this.locate, this.player[0], this.player[2], robotDimensions.radius, this.player[1], this.contact, this.barred, this.body.mode === 'humanoid');
+    groundContact(this.layers.ground, this.locate, this.player[0], this.player[2], this.size.radius, this.player[1], this.contact, this.barred, this.body.mode === 'humanoid');
     this.grounded();
   }
 
@@ -3115,7 +3147,7 @@ export class World {
     const axis = marking.facing[1] === 'x' ? 0 : marking.facing[1] === 'y' ? 1 : 2;
     point[axis] += (marking.facing[0] === '+' ? 1 : -1) * (decal.size[axis] / 2 + 0.01);
     const blocked = (start: Position, end: Position, ignore?: string) => this.obstruction(start, end, 0, ignore);
-    if (marking.reveal === 'robot-lamp') return this.body.lamp && illuminates(robotLampEmitter(this.player, this.heading, this.body.head, this.body.aim, ROBOT_MODES[this.body.mode].ahead, this.body.lampPower), point, blocked);
+    if (marking.reveal === 'robot-lamp') return this.body.lamp && illuminates(robotLampEmitter(this.player, this.heading, this.body.head, this.body.aim, ROBOT_MODES[this.body.mode].ahead, this.body.lampPower, this.size.scale), point, blocked);
     const light = this.lights.find(entity => entity.id === marking.light);
     return light !== undefined && this.active(light.id) && illuminates(lightEmitter(light, this.position(light)), point, blocked);
   }
@@ -3126,7 +3158,7 @@ export class World {
     const blocked = (start: Position, end: Position, ignore?: string) =>
       this.obstruction(start, end, 0, ignore ? [ignore, sensor.id] : sensor.id);
     if (sensor.mechanism?.type === 'light-sensor' && sensor.mechanism.robotLamp && this.body.lamp &&
-        illuminates(robotLampEmitter(this.player, this.heading, this.body.head, this.body.aim, ROBOT_MODES[this.body.mode].ahead, this.body.lampPower), point, blocked)) return true;
+        illuminates(robotLampEmitter(this.player, this.heading, this.body.head, this.body.aim, ROBOT_MODES[this.body.mode].ahead, this.body.lampPower, this.size.scale), point, blocked)) return true;
     if (sensor.mechanism?.type === 'light-sensor' && sensor.mechanism.projector && this.projectorLights(sensor)) return true;
     return this.lights.some(light => this.active(light.id) && illuminates(lightEmitter(light, this.position(light)), point, blocked));
   }
@@ -3155,7 +3187,7 @@ export class World {
   inDark() {
     const lighting = this.room.lighting;
     if (!this.lights.length || this.body.lamp || lighting.sun || ambience(lighting) > DIM_AMBIENT) return false;
-    const { eye } = headSight(this.player, this.heading, this.body.head, [0, 0, 0]);
+    const { eye } = headSight(this.player, this.heading, this.body.head, [0, 0, 0], 0, this.size.scale);
     const blocked = (start: Position, end: Position, ignore?: string) => this.obstruction(start, end, 0, ignore);
     return !this.lights.some(light => this.active(light.id) && illuminates(lightEmitter(light, this.position(light)), eye, blocked));
   }
@@ -3198,7 +3230,7 @@ export class World {
     // Kept while nothing visible changed (ADR 0132): a robot at rest costs no ground query per frame.
     if (this.tracks?.revision !== this.changes) {
       this.groundQueries += 4;
-      this.tracks = { revision: this.changes, samples: sampleTracks(this.layers.ground, this.locate, this.player as [number, number, number], this.heading) };
+      this.tracks = { revision: this.changes, samples: sampleTracks(this.layers.ground, this.locate, this.player as [number, number, number], this.heading, this.size.scale) };
     }
     return this.tracks.samples;
   }
@@ -3248,7 +3280,7 @@ export class World {
   private facesSensor(entity: Entity) {
     const sensor = entity.mechanism;
     if (sensor?.type !== 'facing-sensor') return false;
-    const eye: Position = [this.player[0], this.player[1] + robotDimensions.eyeHeight, this.player[2]];
+    const eye: Position = [this.player[0], this.player[1] + this.size.eyeHeight, this.player[2]];
     const dx = entity.position[0] - eye[0];
     const dy = entity.position[1] - eye[1];
     const dz = entity.position[2] - eye[2];
@@ -3524,7 +3556,7 @@ export class World {
     const { speed, turn } = this.traction.advance(throttle, steering, seconds, factor, this.driveBoost ? BOOST_PULL : 1,
       (this.body.mode === 'humanoid' && this.arms && !this.gripper.held ? ARMS_AGILITY : 1) * this.spinAgility);
     // Above the normal top speed the ground no longer holds as on concrete (lot ROBOT): the robot drifts.
-    const fast = Math.abs(speed) > robotDimensions.speed + 1e-6 || (this.traction.sliding && Math.hypot(this.traction.velocityX, this.traction.velocityZ) > robotDimensions.speed + 1e-6);
+    const fast = Math.abs(speed) > this.size.speed + 1e-6 || (this.traction.sliding && Math.hypot(this.traction.velocityX, this.traction.velocityZ) > this.size.speed + 1e-6);
     this.traction.hold = fast ? profile.drift : 1;
     const middle = this.heading + turn / 2;
     // Normalising through atan2 is not idempotent to the last bit: only do it when turning.
@@ -3576,7 +3608,7 @@ export class World {
     motion.damping = surface.damping;
   }
 
-  step(x: number, z: number, seconds: number, turn = true, speed: number = robotDimensions.speed) {
+  step(x: number, z: number, seconds: number, turn = true, speed: number = this.size.speed) {
     this.reactionCues.length = 0;
     if (this.pendingCues.length) this.reactionCues.push(...this.pendingCues.splice(0));
     // T9: the height before anything moves (a lift carries its rider before the robot's own move).
@@ -3637,7 +3669,7 @@ export class World {
       const lostX = Math.max(0, Math.abs(wantX) - Math.abs(this.player[0] - fromX));
       const lostZ = Math.max(0, Math.abs(wantZ) - Math.abs(this.player[2] - fromZ));
       const lost = way > 0 ? Math.min(1, Math.hypot(lostX, lostZ) / way) : 0;
-      if (lost - this.lost >= BUMP_SHARE && this.stride >= 0.5 && speed >= robotDimensions.speed / 2 && this.sinceBump >= BUMP_TRAVEL) {
+      if (lost - this.lost >= BUMP_SHARE && this.stride >= 0.5 && speed >= this.size.speed / 2 && this.sinceBump >= BUMP_TRAVEL) {
         this.bumps++;
         this.stats.add('bumps');
         this.sinceBump = 0;
@@ -3844,10 +3876,10 @@ export class World {
   /** The thing G would take from here, arms out or not (TACTILE-1: its button is on it). */
   get gripTarget(): Entity | undefined {
     if (this.gripper.held || !this.can('gripper')) return undefined;
-    const palm = this.gripper.front(this.player, this.heading, gripHeight);
+    const palm = this.gripper.front(this.player, this.heading, gripHeight * this.size.scale);
     const origin: Position = [this.player[0], palm[1], this.player[2]];
     let nearest: Entity | undefined;
-    let reach = 0.23;
+    let reach = 0.23 * this.size.scale;
     for (const entity of this.room.entities) {
       if (!entity.grippable) continue;
       const contact = this.position(entity);
@@ -3871,7 +3903,7 @@ export class World {
     const held = this.gripper.held;
     // Without the gripper nothing is picked up; an object already held can always be put down.
     if (!held && !this.can('gripper')) return 'blocked';
-    const palm = this.gripper.front(this.player, this.heading, gripHeight);
+    const palm = this.gripper.front(this.player, this.heading, gripHeight * this.size.scale);
     const origin: Position = [this.player[0], palm[1], this.player[2]];
     if (held) {
       const drop = this.gripper.front(this.player, this.heading, held.size[1] / 2);
@@ -3918,7 +3950,7 @@ export class World {
   }
 
   private findInteractables(): Entity[] {
-    const eye: Position = [this.player[0], this.player[1] + robotDimensions.eyeHeight, this.player[2]];
+    const eye: Position = [this.player[0], this.player[1] + this.size.eyeHeight, this.player[2]];
     const found: { entity: Entity; distance: number; control: boolean; order: number }[] = [];
     for (const [order, entity] of this.room.entities.entries()) {
       const interactive = entity.mechanism !== undefined && ports[entity.mechanism.type].interactive === true;
@@ -3933,7 +3965,7 @@ export class World {
         (this.active(entity.id) ? this.inventory.size >= INVENTORY_CAPACITY : !this.inventory.has(entity.mechanism.item))) continue;
       const point = this.interactionPoint(entity);
       const distance = Math.hypot(point[0] - eye[0], point[1] - eye[1], point[2] - eye[2]);
-      if (distance > (interactive ? robotDimensions.reach : INSPECT_RANGE)) continue;
+      if (distance > (interactive ? this.size.reach : INSPECT_RANGE)) continue;
       // A control is reached by the arm (robot layer), a plaque is read by sight (light).
       if (this.obstruction(eye, point, 0, entity.id, interactive ? 'robot' : 'opaque') >= 1) found.push({ entity, distance, control: interactive, order });
     }
@@ -4074,7 +4106,7 @@ export class World {
     const dz = goal[1] - z;
     const distance = Math.hypot(dx, dz);
     if (distance > 0.02) {
-      this.step(dx, dz, seconds, true, Math.min(robotDimensions.speed, distance / seconds));
+      this.step(dx, dz, seconds, true, Math.min(this.size.speed, distance / seconds));
       const moved = Math.hypot(this.player[0] - x, this.player[2] - z);
       approach.still = moved < 1e-4 ? approach.still + 1 : 0;
       if (approach.still > 10) {

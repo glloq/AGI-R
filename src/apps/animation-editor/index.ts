@@ -2,7 +2,7 @@ import { roomObstacles, type SolidLike } from '../../content/animation/robot-rou
 import { robotStartOf } from '../../content/animation/robot-start';
 import { MAX_SAMPLES, recordInto, type DriveSample, type HandSample } from '../../content/animation/robot-recording';
 import { levelPaletteFields } from '../palette-fields';
-import { ROBOT_BODY } from './robot-body';
+import { robotBody } from './robot-body';
 import { soundEnabled } from '../layout';
 import { SoundPlayer } from '../../audio/sound-player';
 import './animation-editor.css';
@@ -248,7 +248,10 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   const clip = () => findClip(room()?.animations, clipId);
   const track = () => findTrack(clip(), activeTrack);
   /** Where R-01 is supposed to be when the open clip starts (docs/39 § 10.3). */
-  const robotStart = () => robotStartOf(clip(), (room() ?? lab.session().world.room).spawn);
+  const robotStart = () => {
+    const { spawn, spawnHeading } = room() ?? lab.session().world.room;
+    return robotStartOf(clip(), spawn, spawnHeading);
+  };
   const entityOf = (id: string) => (room() ?? lab.session().world.room).entities.find(entity => entity.id === id);
   const selected = () => editor.selectedIds.map(entityOf).filter((entity): entity is Entity => entity !== undefined);
 
@@ -323,7 +326,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     clipId = done.clip;
     const open = clip();
     if (!current || !open) return report('L’animation de l’enregistrement n’existe plus : rien n’est écrit.');
-    const made = recordInto(open, done.samples, Math.min(done.at, open.duration), robotStartOf(open, current.spawn).position, roomObstacles(current, ROBOT_BODY), ROBOT_BODY, done.hands);
+    const made = recordInto(open, done.samples, Math.min(done.at, open.duration), robotStartOf(open, current.spawn).position, roomObstacles(current, robotBody(current)), robotBody(current), done.hands);
     if (typeof made === 'string') return report(made);
     const { recorded } = made;
     const text = `Trajet enregistré : ${made.added} action(s) à ${tidy(done.at)} s (${tidy(recorded.metres)} m en ${tidy(recorded.seconds)} s${recorded.hands ? ` ; ${recorded.hands} action(s) sur place : Actionner, pince, lampe, saut ou tête` : ''}${made.shifted ? `, les actions d’après décalées de ${tidy(made.shifted)} s` : ''})${made.assumed ? `. L’animation n’étant pas lancée au départ du niveau, son départ supposé est là où l’enregistrement a commencé (X ${tidy(made.assumed.at[0])} · Z ${tidy(made.assumed.at[1])}, cap ${made.assumed.heading}°)` : ''}. Ctrl+Z pour revenir.`;
@@ -432,6 +435,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       eye: lab.session().edit.cameraPose.position,
       robotStart: robotStart().position,
       robotHeading: robotStart().heading,
+      robotScale: (room() ?? lab.session().world.room).robotScale,
       routeDraft,
       routeObstacles: obstaclesOf(room() ?? lab.session().world.room),
     }));
@@ -439,7 +443,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   /** The fixed solids a route may cross, computed again only when the room changes. */
   let obstacles: { room: Room; solids: SolidLike[] } | undefined;
   function obstaclesOf(of: Room) {
-    if (obstacles?.room !== of) obstacles = { room: of, solids: roomObstacles(of, ROBOT_BODY) };
+    if (obstacles?.room !== of) obstacles = { room: of, solids: roomObstacles(of, robotBody(of)) };
     return obstacles.solids;
   }
 
@@ -1305,7 +1309,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   /** Remarks of the diagnostic on a room, counted once per version of the document (the bar is drawn far more often). */
   let counted: { readonly room: Room; readonly count: number } | undefined;
   function remarkCount(of: Room) {
-    if (counted?.room !== of) counted = { room: of, count: animationAdvice(of, ROBOT_BODY).length };
+    if (counted?.room !== of) counted = { room: of, count: animationAdvice(of, robotBody(of)).length };
     return counted.count;
   }
 

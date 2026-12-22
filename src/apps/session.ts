@@ -219,6 +219,8 @@ export function startSession(
   let rate: RenderRate = 20;
   let scale = 1;
   let orbit: Orbit = defaultOrbit();
+  // Play: as much of R-01 in the picture whatever its size in the level.
+  if (!options.editable) orbit = { ...orbit, distance: orbit.distance * world.size.scale };
   let zoom = 28;
   let binoculars = false;
   let drag: { id: number; x: number; y: number; pan?: boolean; swap?: boolean; middle?: boolean; startX: number; startY: number } | undefined;
@@ -1149,7 +1151,7 @@ export function startSession(
   const fixed = (digits: number, values: readonly number[]) => values.map(value => value.toFixed(digits)).join(',');
   /** Orbit input, bounded by what fits inside the closed room along the new direction. */
   function turnOrbit(change: Parameters<typeof adjustOrbit>[1]) {
-    const eye: [number, number, number] = focus ?? [world.player[0], world.player[1] + robotDimensions.eyeHeight + ROBOT_MODES[world.body.mode].neck.rest, world.player[2]];
+    const eye: [number, number, number] = focus ?? [world.player[0], world.player[1] + (robotDimensions.eyeHeight + ROBOT_MODES[world.body.mode].neck.rest) * world.size.scale, world.player[2]];
     // Editor: the camera is free (walls in the way are cut away by the view).
     orbit = editorCamera()
       ? adjustOrbit(orbit, change, () => Infinity, EDITOR_LIMITS)
@@ -1298,10 +1300,11 @@ export function startSession(
     // looking at the door it will leave by.
     if (world.liftRide) {
       const [x, y, z] = world.player;
-      const head = y + world.body.head;
+      const { scale: size } = world.size;
+      const head = y + world.body.head * size;
       const ahead = [-Math.sin(world.heading), -Math.cos(world.heading)] as const;
-      cinematicPose.position = [x - ahead[0] * 0.44, head + 0.5, z - ahead[1] * 0.44];
-      cinematicPose.target = [x + ahead[0] * 2, head + 0.1, z + ahead[1] * 2];
+      cinematicPose.position = [x - ahead[0] * 0.44 * size, head + 0.5 * size, z - ahead[1] * 0.44 * size];
+      cinematicPose.target = [x + ahead[0] * 2, head + 0.1 * size, z + ahead[1] * 2];
       cinematicPose.fov = 70;
       cinematicPose.roll = 0;
       return cinematicPose;
@@ -2545,12 +2548,19 @@ export function startSession(
        * The start moved (lot BUGS-1): R-01 goes there in this view, nothing rebuilt. False when the
        * change needs a new view (another start capsule).
        */
-      start(spawn: readonly [number, number, number], capsule?: Parameters<World['editStart']>[1]) {
-        if (!world.editStart([...spawn], capsule)) return false;
+      start(spawn: readonly [number, number, number], capsule?: Parameters<World['editStart']>[1], heading?: number) {
+        if (!world.editStart([...spawn], capsule, heading)) return false;
         expose('robotPosition', world.player.map(value => value.toFixed(3)).join(','));
         drawnSignature = undefined;
         wake();
         return true;
+      },
+      /** R-01's own settings changed (battery, modes, straitjacket): it takes its new pose at once, nothing rebuilt nor animated. */
+      robot(room: Parameters<World['editRobot']>[0]) {
+        world.editRobot(room);
+        view.settleRobot(world);
+        drawnSignature = undefined;
+        wake();
       },
       /** Lamps added, removed or set otherwise (lot LAMPES-1): false when a new view is needed. */
       editLights(room: Parameters<View['editLights']>[0]) {
