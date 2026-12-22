@@ -41,13 +41,13 @@ import { facesWithoutUv, projectBox, projectCylinder, projectPlanar } from '../.
 export const meshModes = [
   { id: 'assemble', label: 'Assemblage', key: '1', hint: 'Ajouter, placer, grouper, dupliquer, fusionner des éléments' },
   { id: 'model', label: 'Modélisation', key: '2', hint: 'Faces et sommets : extruder, inset, supprimer, miroir, souder' },
+  // UVs are an option of Apparence, folded (greg, 2026-12-22): to be done properly later.
   { id: 'paint', label: 'Apparence', key: '3', hint: 'Couleurs par face ou par sommet, zones (finition, lumineuse), rendu en jeu' },
-  { id: 'uv', label: 'UV', key: '4', hint: 'Projections boîte, plane, cylindrique ; damier de contrôle' },
-  { id: 'textures', label: 'Textures', key: '5', hint: 'Lot M08 : non disponible dans cette version' },
-  { id: 'optimize', label: 'Optimisation', key: '6', hint: 'Diagnostic, budget, nettoyage, matériaux partagés, faces protégées' },
+  { id: 'optimize', label: 'Optimisation', key: '4', hint: 'Diagnostic, budget, nettoyage, matériaux partagés, faces protégées' },
   // The id stays « configure » (documents, tests, other lots): the work is making parts move.
-  { id: 'configure', label: 'Mouvement', key: '7', hint: 'Pièces mobiles, pivots, liaisons, clips : ce qui tourne ou coulisse, essayé dans la vue' },
-  { id: 'game', label: 'En jeu', key: '8', hint: 'Rôle, solidité, collisions, étiquettes, statut, publication' },
+  { id: 'configure', label: 'Mouvement', key: '5', hint: 'Pièces mobiles, pivots, liaisons, clips : ce qui tourne ou coulisse, essayé dans la vue' },
+  // The id stays « game »; its boxes first, then the role, solidity and publication (greg, 2026-12-22).
+  { id: 'game', label: 'Collisions', key: '6', hint: 'Boîtes que le robot heurte ; rôle en jeu, solidité et publication dans l’inspecteur' },
 ] as const;
 export type MeshMode = typeof meshModes[number]['id'];
 /** What a click chooses in Modélisation and Peinture: points, edges (vertex pairs) or faces. */
@@ -674,7 +674,9 @@ export class MeshEditorModel {
    */
   transformTarget(): { kind: 'elements'; node: string; verts: number[] } | { kind: 'nodes'; ids: string[] } | undefined {
     const mesh = this.activeMesh;
-    if (this.mode !== 'assemble' && this.selection.active && mesh) {
+    // Collisions: the boxes only, never the drawn pieces.
+    if (this.mode === 'game' && !this.selection.nodes.every(id => this.node(id)?.collider)) return undefined;
+    if (this.mode !== 'assemble' && this.mode !== 'game' && this.selection.active && mesh) {
       const verts = this.targetVertices(mesh);
       if (verts.length) return { kind: 'elements', node: this.selection.active, verts };
     }
@@ -2295,6 +2297,15 @@ export class MeshEditorModel {
       const made = colliderAround(asset, ids, size => buildPrimitive('box', { w: size[0], h: size[1], d: size[2] }));
       return { asset: made.asset, select: { nodes: [made.id], active: made.id, faces: [], vertices: [] }, message: 'Boîte de collision ajoutée : déplacez-la, mettez-la à l’échelle ou modelez-la.' };
     });
+  }
+
+  /** Removes the chosen collision boxes (Collisions never removes a drawn piece). */
+  removeColliders() {
+    if (!this.selection.nodes.length || !this.selection.nodes.every(id => this.node(id)?.collider)) {
+      this.report('Choisissez d’abord une boîte de collision.');
+      return false;
+    }
+    return this.remove();
   }
 
   /** What the published model will collide with: its boxes, or why it keeps the entity box. */

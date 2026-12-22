@@ -6,6 +6,7 @@ import { icon } from '../icons';
 import { editPivotShown, setEditPivotShown } from '../edit-pivot-pref';
 import { pivotPresets, type PivotPreset } from '../../content/mesh-asset-parts';
 import { subtree } from '../../content/mesh-asset';
+import { MODEL_LIMITS } from '../../content/model-manifest';
 import { meshModes, type ElementMode, type MeshEditorModel } from './model';
 import type { PaletteSwatch } from '../../content/mesh-palette';
 import type { MeshViewport } from './viewport';
@@ -123,12 +124,34 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport, hook
   model.setLoopCutPosition(value(loopCutAt, 50) / 100);
   model.setBrushRadius(value(brushRadius, 0));
 
-  // ——— View settings (right of the bar) ———
-  const display = h('select', { title: 'Affichage' });
-  display.setAttribute('aria-label', 'Affichage');
-  display.dataset.meshDisplay = '';
-  for (const [option, label] of [['solid', 'Solide'], ['flat', 'Plat'], ['colors', 'Couleurs'], ['wire', 'Filaire'], ['checker', 'Damier UV'], ['normals', 'Normales']] as const) display.append(h('option', { value: option, textContent: label }));
-  display.onchange = () => viewport.display(display.value as DisplayMode);
+  // ——— The bar over the view, left to right (greg, 2026-12-22): what is chosen (point, edge, face),
+  // projection, camera pivot, grid, frame, see-through, display ———
+  /** A button that only shows its icon: its name for screen readers, its help as a tooltip. */
+  function iconButton(name: Parameters<typeof icon>[0], label: string, title: string, run: () => void) {
+    const control = button('', () => { run(); viewport.focus(); }, title);
+    control.innerHTML = icon(name);
+    control.classList.add('has-icon');
+    control.setAttribute('aria-label', label);
+    return control;
+  }
+  /** What the view shows (one of four, always seen): the game's look, edges, UV squares, normals. */
+  let shownDisplay: DisplayMode = 'solid';
+  const displays = ([
+    ['solid', 'viewGame', 'Jeu', 'Affichage « Jeu » : les couleurs et les matières, comme dans le jeu'],
+    ['wire', 'viewWire', 'Filaire', 'Affichage « Filaire » : les arêtes de tous les éléments, les surfaces presque effacées'],
+    ['checker', 'viewChecker', 'Damier UV', 'Affichage « Damier UV » : des carreaux réguliers montrent où une image serait étirée (carreaux orange : l’élément n’a pas encore d’UV)'],
+    ['normals', 'viewNormals', 'Normales', 'Affichage « Normales » : une couleur par orientation ; une face à l’envers disparaît'],
+  ] as const).map(([mode, name, label, title]) => {
+    const control = iconButton(name, label, title, () => showDisplay(mode));
+    control.dataset.meshDisplayOf = mode;
+    return control;
+  });
+  const display = h('span', { className: 'mesh-segment', role: 'group', ariaLabel: 'Affichage' }, ...displays);
+  function showDisplay(mode: DisplayMode) {
+    shownDisplay = mode;
+    for (const control of displays) control.setAttribute('aria-pressed', String(control.dataset.meshDisplayOf === mode));
+    viewport.display(mode);
+  }
   const toggle = (label: string, title: string, data: string, on: boolean, change: (on: boolean) => void) => {
     const control = button(label, () => {
       const next = control.getAttribute('aria-pressed') !== 'true';
@@ -138,8 +161,19 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport, hook
     control.setAttribute('aria-pressed', String(on));
     return control;
   };
-  const ortho = toggle('Ortho', 'Projection orthographique (sans perspective) : mesures et alignements', 'meshOrtho', false, on => viewport.projection(on));
-  const xray = toggle('Rayons X', 'Rayons X (Alt + Z) : voir à travers les surfaces ; un rectangle prend aussi les faces et points cachés', 'meshXray', false, on => viewport.xray(on));
+  /** A toggle of the bar shown by its icon. */
+  const iconToggle = (name: Parameters<typeof icon>[0], label: string, title: string, data: string, on: boolean, change: (on: boolean) => void) => {
+    const control = toggle('', title, data, on, next => { change(next); viewport.focus(); });
+    control.innerHTML = icon(name);
+    control.classList.add('has-icon');
+    control.setAttribute('aria-label', label);
+    return control;
+  };
+  const ortho = iconToggle('projPersp', 'Vue orthographique', 'Vue orthographique : sans perspective, pour mesurer et aligner (l’icône montre la vue en cours)', 'meshOrtho', false, on => {
+    ortho.innerHTML = icon(on ? 'projOrtho' : 'projPersp');
+    viewport.projection(on);
+  });
+  const xray = iconToggle('xray', 'Rayons X', 'Rayons X (Alt + Z) : voir à travers les surfaces ; un rectangle prend aussi les faces et points cachés', 'meshXray', false, on => viewport.xray(on));
   const paintMirror = toggle('Symétrie X', '', 'meshPaintMirror', model.paintMirror, on => model.setPaintMirror(on));
   const modelMirror = toggle('Symétrie X', '', 'meshModelMirror', model.modelMirror, on => model.setModelMirror(on));
   /** « Simplifier » (docs/53 § 7.3 octies): the share of triangles to keep, and the error allowed. */
@@ -175,15 +209,13 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport, hook
     modelMirror.title = `Symétrie ${n} : déplacer, tourner, mettre à l’échelle, pousser, aplatir ou glisser des points déplace aussi leur image de l’autre côté du plan ${n} = 0 de l’élément (les points sur le plan y restent) ; les commandes qui changent la forme prennent aussi l’image du choix`;
   };
   nameMirrors();
-  const isolate = toggle('Isoler', 'Isoler (/) : ne montrer que les éléments choisis (la vue seulement, l’asset ne change pas)', 'meshIsolate', false, on => {
+  const isolate = iconToggle('isolate', 'Isoler', 'Isoler (/) : ne montrer que les éléments choisis (la vue seulement, l’asset ne change pas)', 'meshIsolate', false, on => {
     if (!viewport.isolate(on)) isolate.setAttribute('aria-pressed', 'false');
   });
-  const grid = toggle('Grille', 'Grille au sol (1 case = 10 cm à l’échelle 1)', 'meshGrid', true, on => viewport.grid(on));
-  const pivot = toggle('', 'Repère de rotation de la caméra, montré pendant qu’elle bouge (réglage commun avec les salles)', 'meshPivot', editPivotShown(), on => setEditPivotShown(on));
-  pivot.innerHTML = icon('pivot');
-  pivot.classList.add('has-icon');
-  pivot.setAttribute('aria-label', 'Pivot de la caméra');
-  const frame = button('Cadrer', () => viewport.frame(), 'Cadrer la sélection ou l’asset (F)', { meshFrame: '' });
+  const grid = iconToggle('grid', 'Grille', 'Grille au sol (1 case = 10 cm à l’échelle 1)', 'meshGrid', true, on => viewport.grid(on));
+  const pivot = iconToggle('pivot', 'Repère de la caméra', 'Repère de rotation de la caméra, montré pendant qu’elle bouge (réglage commun avec les salles)', 'meshPivot', editPivotShown(), on => setEditPivotShown(on));
+  const frame = iconButton('fit', 'Cadrer', 'Cadrer la vue sur la sélection, ou sur l’asset si rien n’est choisi (F)', () => viewport.frame());
+  frame.dataset.meshFrame = '';
 
   const act = (label: string, action: () => unknown, title: string, data: string) => button(label, () => { action(); viewport.focus(); }, title, { meshAction: data });
   const group = (...children: HTMLElement[]) => h('span', { className: 'mesh-group' }, ...children);
@@ -212,21 +244,30 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport, hook
     control.setAttribute('aria-label', label);
     return control;
   };
-  /** Point / Arête / Face (1, 2, 3 in the view, as in the usual modellers). */
-  const elementSwitch = (kinds: readonly ElementMode[] = ['vertex', 'edge', 'face']) => {
+  /** Point / Arête / Face: first in the bar where a click chooses them. */
+  const elementSwitch = () => {
     const meta: Record<ElementMode, [Parameters<typeof icon>[0], string, string]> = {
       vertex: ['pick-vertex', 'Point', 'Choisir des points (sommets) — Tab passe au suivant'],
       edge: ['pick-edge', 'Arête', 'Choisir des arêtes (Alt + clic : une boucle ; Ctrl + Alt + clic : un anneau)'],
       face: ['pick-face', 'Face', 'Choisir des faces'],
     };
-    const segment = h('span', { className: 'mesh-segment', role: 'group', ariaLabel: 'Choisir des' });
-    for (const kind of kinds) {
+    const controls = (['vertex', 'edge', 'face'] as const).map(kind => {
       const [name, label, title] = meta[kind];
-      const control = iconAct(name, label, () => model.setElement(kind), title, `element-${kind}`);
-      control.setAttribute('aria-pressed', String(model.element === kind));
-      segment.append(control);
-    }
-    return segment;
+      const control = iconAct(name, label, () => {
+        model.setElement(kind);
+      }, title, `element-${kind}`);
+      return { kind, control };
+    });
+    return {
+      element: h('span', { className: 'mesh-segment', role: 'group', ariaLabel: 'Choisir des' }, ...controls.map(item => item.control)),
+      sync() {
+        for (const { kind, control } of controls) {
+          control.setAttribute('aria-pressed', String(model.element === kind));
+          // Edges are a modelling choice (model.setMode turns them into faces elsewhere).
+          control.hidden = kind === 'edge' && model.mode !== 'model';
+        }
+      },
+    };
   };
 
   /** Peinture: Point / Face / Élément — what the brush, the fill and « Peindre » colour. */
@@ -266,11 +307,97 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport, hook
   // Booleans (docs/53 § 7.3 septies): the tool is removed unless « Garder l’outil ».
   const keepTool = toggle('Garder l’outil', 'Garder l’outil : après le booléen, le second mesh reste en place (pour couper ailleurs)', 'meshBooleanKeep', model.keepBooleanTool, on => model.setKeepBooleanTool(on));
 
+  /**
+   * UV maps, an option of Apparence folded by default (greg, 2026-12-22: costly, specific, to be done
+   * properly later). Opened, the view shows the squares; closed, the game's look again.
+   */
+  const uvBox = h('details', { className: 'mesh-uv-option' });
+  uvBox.dataset.meshUv = '';
+  const uvBody = h('div', { className: 'mesh-uv-body' });
+  uvBox.append(h('summary', { textContent: 'UV (option)', title: 'Projections pour poser une image sur l’élément : à ne préparer que si l’objet en a besoin' }), uvBody);
+  uvBox.ontoggle = () => {
+    if (uvBox.open) showDisplay('checker');
+    else if (shownDisplay === 'checker') showDisplay('solid');
+    draw(true);
+  };
+  function uvOption(ready: boolean) {
+    if (!uvBox.open) return uvBox;
+    const project = (label: string, how: Parameters<typeof model.project>[0], title: string, data: string) => act(label, () => model.project(how, value(uvDensity, 1)), title, data);
+    const missing = h('p', { className: 'mesh-note', textContent: `Faces sans UV : ${model.uvMissing()}` });
+    missing.dataset.meshFact = 'uv-missing';
+    uvBody.replaceChildren(...(ready ? [missing,
+      group(uvDensity, project('Boîte', 'box', 'Projection boîte', 'uv-box'), project('Cylindre', 'cylinder', 'Projection cylindrique', 'uv-cylinder')),
+      group(project('Plan X', 'planar-x', 'Projection plane X', 'uv-x'), project('Plan Y', 'planar-y', 'Projection plane Y', 'uv-y'), project('Plan Z', 'planar-z', 'Projection plane Z', 'uv-z')),
+      group(act('Retirer', () => model.clearUv(), 'Retirer les UV', 'uv-clear'))] : [hint('Choisissez l’élément à projeter (clic dans la vue).')]));
+    return uvBox;
+  }
+
+  /** Collisions: the boxes alone in the view; off again out of that mode. */
+  let boxesOnly = false;
+  const showBoxesOnly = (on: boolean) => {
+    if (on === boxesOnly) return;
+    boxesOnly = on;
+    viewport.collidersOnly(on);
+  };
+
+  /** The start of the bar (greg, 2026-12-22): what the work of the mode asks for first, by icon. */
+  function lead(): HTMLElement[] {
+    const nodes = model.selection.nodes.length;
+    const on = (control: HTMLButtonElement, enabled: boolean, pressed?: boolean) => {
+      control.disabled = !enabled;
+      if (pressed !== undefined) control.setAttribute('aria-pressed', String(pressed));
+      return control;
+    };
+    const segment = (...children: HTMLElement[]) => h('span', { className: 'mesh-segment' }, ...children);
+    switch (model.mode) {
+      case 'assemble': return [segment(
+        on(iconAct('copy', 'Dupliquer', () => model.duplicate(false), 'Dupliquer : copie indépendante (Ctrl+D)', 'duplicate'), nodes > 0),
+        model.active?.kind === 'group' && nodes === 1
+          ? iconAct('ungroup', 'Dégrouper', () => model.ungroup(), 'Dégrouper', 'ungroup')
+          : on(iconAct('group', 'Grouper', () => model.group(), 'Grouper la sélection : deux éléments ou plus (Ctrl+G)', 'group'), nodes >= 2),
+        on(iconAct('ground', 'Au sol', () => model.dropToGround(), 'Poser la sélection au sol', 'drop'), nodes > 0),
+        on(iconAct('trash', 'Supprimer', () => model.remove(), 'Supprimer la sélection (Suppr)', 'remove'), nodes > 0))];
+      case 'model': return [elements.element, viewport.tools.special];
+      case 'paint': return [paintSwitch(), viewport.tools.special];
+      case 'optimize': {
+        const faces = model.selection.faces.length > 0;
+        return [elements.element, segment(
+          on(iconAct('lock', 'Protéger', () => model.protect(true), 'Protéger les faces choisies (indices : jamais retirées, fusionnées ni simplifiées)', 'protect'), faces),
+          on(iconAct('unlock', 'Libérer', () => model.protect(false), 'Retirer la protection des faces choisies', 'unprotect'), faces)),
+        segment(iconAct('clean', 'Nettoyer', () => model.clean(), 'Nettoyer : souder, retirer les faces dégénérées et sommets isolés, réorienter', 'clean'))];
+      }
+      case 'configure': {
+        const node = nodes === 1 ? model.active : undefined;
+        const part = node ? model.asset.config.parts.find(item => item.node === node.id) : undefined;
+        const move = (kind: 'turn' | 'slide') => () => {
+          if (part) { model.updatePart(part.id, { kind, ...(part.kind === kind ? {} : { travel: kind === 'turn' ? 90 : 0.5, min: undefined }) }); return; }
+          if (!node || !model.addPart(node.id)) return;
+          const made = model.asset.config.parts.find(item => item.node === node.id);
+          if (made && kind === 'slide') model.updatePart(made.id, { kind, travel: 0.5 });
+        };
+        const stage = part ? 'kind' : 'make';
+        return [segment(
+          on(iconAct('rotate', 'Tourne', move('turn'), 'La pièce choisie tourne autour de son pivot (une porte, un bras, un couvercle)', `part-${stage}-turn`), !!node, part?.kind === 'turn'),
+          on(iconAct('slide', 'Glisse', move('slide'), 'La pièce choisie glisse le long d’un axe (un tiroir, une pince, un piston)', `part-${stage}-slide`), !!node, part?.kind === 'slide'),
+          on(iconAct('pivot', 'Pivot d’un clic', () => viewport.tools.setTool(viewport.tools.tool === 'pivot' ? 'select' : 'pivot'),
+            'Pivot d’un clic : cliquez sur l’asset, le pivot se pose au coin le plus proche (Alt : au point exact) ; les flèches l’ajustent. Recliquez pour revenir à la sélection.', 'pivot-click'), !!node, viewport.tools.tool === 'pivot'),
+          on(iconAct('reset', 'Tout au repos', () => model.restAll(), 'Tout au repos : chaque pièce revient à sa pose modelée (la vue seulement)', 'parts-rest'), model.asset.config.parts.length > 0))];
+      }
+      case 'game': {
+        const boxes = model.asset.nodes.filter(node => node.collider).length;
+        const chosen = nodes > 0 && model.selection.nodes.every(id => model.node(id)?.collider);
+        return [segment(
+          on(iconAct('hitbox', 'Boîte autour', () => model.addCollider(), 'Boîte de collision autour de ce qui est choisi (de l’asset entier si rien ne l’est)', 'collider-add'), model.asset.nodes.length > 0 && boxes < MODEL_LIMITS.colliders),
+          on(iconAct('hitboxOnly', 'Boîtes seules', () => { showBoxesOnly(!boxesOnly); draw(true); }, 'Ne montrer que les boîtes de collision', 'collider-only'), boxes > 0 || boxesOnly, boxesOnly),
+          on(iconAct('trash', 'Supprimer la boîte', () => model.removeColliders(), 'Supprimer les boîtes choisies (Suppr)', 'collider-remove'), chosen))];
+      }
+    }
+  }
+
   /** The tools that fit the mode and the selection, in reading order, with their priority. */
   function entries(): Entry[] {
     const { selection } = model;
     const nodes = selection.nodes.length;
-    const active = model.active;
     const mesh = model.activeMesh;
     const faces = selection.faces.length;
     const vertices = selection.vertices.length;
@@ -285,14 +412,9 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport, hook
           if (model.asset.nodes.length) add(2, group(act('Tout', () => model.selectAll(), 'Tout choisir (A)', 'select-all'), act('Origine', () => model.originToBase(), 'Origine de l’asset au centre de sa base', 'origin')));
           break;
         }
-        add(1, group(act('Dupliquer', () => model.duplicate(false), 'Copie indépendante (Ctrl+D)', 'duplicate'), act('Copie liée', () => model.duplicate(true), 'Copie qui partage la géométrie (Alt+D)', 'duplicate-linked'),
-          act('Supprimer', () => model.remove(), 'Supprimer (Suppr)', 'remove')));
-        add(1, group(act('Au sol', () => model.dropToGround(), 'Poser la sélection au sol', 'drop')));
-        const structure = [
-          ...(nodes >= 2 ? [act('Grouper', () => model.group(), 'Grouper la sélection (Ctrl+G)', 'group'), act('Fusionner', () => model.merge(), 'Fusion géométrique en un mesh', 'merge')] : []),
-          ...(active?.kind === 'group' ? [act('Dégrouper', () => model.ungroup(), 'Dégrouper', 'ungroup')] : []),
-        ];
-        if (structure.length) add(1, group(...structure));
+        // Dupliquer, Supprimer, Au sol, Grouper and Dégrouper open the bar over the view (`lead`).
+        add(1, group(act('Copie liée', () => model.duplicate(true), 'Copie qui partage la géométrie (Alt+D)', 'duplicate-linked'),
+          ...(nodes >= 2 ? [act('Fusionner', () => model.merge(), 'Fusion géométrique en un mesh', 'merge')] : [])));
         if (nodes === 2) {
           keepTool.setAttribute('aria-pressed', String(model.keepBooleanTool));
           add(2, group(act('Union', () => model.boolean('union'), 'Union : l’élément actif prend aussi le volume de l’autre (une seule surface)', 'boolean-union'),
@@ -323,7 +445,6 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport, hook
           add(3, hint('Choisissez l’élément à modeler (clic dans la vue ou dans « Éléments »).'));
           break;
         }
-        add(1, elementSwitch());
         modelMirror.setAttribute('aria-pressed', String(model.modelMirror));
         nameMirrors();
         add(2, group(modelMirror, mirrorAxis));
@@ -398,6 +519,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport, hook
         add(2, group(paletteOnly, ...(model.paletteOnly ? [] : [paintColor])));
         // The brush's radius: faces or points around the touch (not for « Élément », which paints all).
         if (!model.paintObject) add(2, group(h('span', { className: 'mesh-note', textContent: 'Rayon' }), brushRadius));
+        add(3, uvOption(mesh !== undefined));
         if (!mesh) {
           add(3, hint('Pinceau : clic ou glisser sur un élément. Ou choisissez des faces, puis « Peindre ».'));
           break;
@@ -412,21 +534,6 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport, hook
         { const hiding = hideGroup(elements); if (hiding) add(2, hiding); }
         break;
       }
-      case 'uv':
-        if (!mesh) {
-          add(3, hint('Choisissez l’élément à projeter (clic dans la vue).'));
-          break;
-        }
-        add(2, group(act('Tout', () => model.selectAll(), 'Tout choisir (A)', 'select-all')));
-        add(1, group(uvDensity, act('Boîte', () => model.project('box', value(uvDensity, 1)), 'Projection boîte', 'uv-box'),
-          act('Cylindre', () => model.project('cylinder', value(uvDensity, 1)), 'Projection cylindrique', 'uv-cylinder')));
-        add(2, group(act('Plan X', () => model.project('planar-x', value(uvDensity, 1)), 'Projection plane X', 'uv-x'), act('Plan Y', () => model.project('planar-y', value(uvDensity, 1)), 'Projection plane Y', 'uv-y'),
-          act('Plan Z', () => model.project('planar-z', value(uvDensity, 1)), 'Projection plane Z', 'uv-z')));
-        add(3, group(act('Retirer', () => model.clearUv(), 'Retirer les UV', 'uv-clear'), act('Damier', () => { display.value = 'checker'; viewport.display('checker'); }, 'Afficher le damier de contrôle', 'uv-checker')));
-        break;
-      case 'textures':
-        add(1, h('span', { className: 'mesh-note', textContent: 'Textures : lot M08, non disponible dans cette version.' }));
-        break;
       case 'optimize': {
         const off = model.offPalette();
         if (off) {
@@ -434,17 +541,14 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport, hook
           note.dataset.meshOffPalette = String(off);
           add(1, group(note, act('Ramener à la palette', () => model.snapToPalette(), 'Chaque couleur hors palette prend la plus proche de la palette du niveau (les couleurs de signal restent)', 'snap-palette')));
         }
-        add(1, group(act('Nettoyer', () => model.clean(), 'Souder, retirer les faces dégénérées et sommets isolés, réorienter', 'clean'),
-          act('Partager les matériaux', () => model.shareMaterials(), 'Fusionner les matériaux identiques (moins d’appels de dessin)', 'share-materials')));
+        add(1, group(act('Partager les matériaux', () => model.shareMaterials(), 'Fusionner les matériaux identiques (moins d’appels de dessin)', 'share-materials')));
         add(2, group(weldDistance, act('Souder', () => model.weld(value(weldDistance, 0.001)), 'Souder les sommets proches', 'weld')));
         if (mesh) {
           simplifyRatio.value = String(model.simplifyRatio);
           simplifyTolerance.value = String(model.simplifyTolerance);
           add(1, group(simplifyRatio, simplifyTolerance, act('Simplifier', () => model.simplify(), 'Moins de triangles pour la même forme : faces protégées, bords et contours de couleur intacts ; une étape', 'simplify')));
           // Faces of clues: never removed by an optimisation (chosen here, where it matters).
-          add(2, elementSwitch(['vertex', 'face']));
-          if (faces) add(2, group(act('Protéger', () => model.protect(true), 'Protéger les faces choisies (indices : jamais retirées, fusionnées ni simplifiées)', 'protect'), act('Libérer', () => model.protect(false), 'Retirer la protection', 'unprotect')));
-          else add(3, hint('Faces d’indice (symboles, codes) : choisissez-les pour les protéger de l’optimisation.'));
+          if (!faces) add(3, hint('Faces d’indice (symboles, codes) : choisissez-les pour les protéger de l’optimisation.'));
         }
         break;
       }
@@ -455,22 +559,13 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport, hook
         const parts = model.asset.config.parts;
         const part = node ? parts.find(item => item.node === node.id) : undefined;
         const title = (text: string) => h('span', { className: 'mesh-note mesh-tools-label', textContent: text });
+        const pressed = (control: HTMLElement, on: boolean) => { control.setAttribute('aria-pressed', String(on)); return control; };
         if (!node) add(1, hint(nodes ? 'Un seul élément à la fois.' : 'Cliquez la pièce qui bouge dans la vue (Alt + clic : un élément qu’elle porte), ou choisissez-la dans « Éléments ».'));
         else {
           // 1. What moves, and how.
-          if (!part) {
-            const make = (kind: 'turn' | 'slide') => () => {
-              if (!model.addPart(node.id)) return;
-              const made = model.asset.config.parts.find(item => item.node === node.id);
-              if (made && kind === 'slide') model.updatePart(made.id, { kind, travel: 0.5 });
-            };
-            add(1, group(title('Rendre mobile'), act('Tourne', make('turn'), 'La pièce tourne autour de son pivot (une porte, un bras, un couvercle)', 'part-make-turn'),
-              act('Glisse', make('slide'), 'La pièce glisse le long d’un axe (un tiroir, une pince, un piston)', 'part-make-slide')));
-          } else {
-            const pressed = (control: HTMLElement, on: boolean) => { control.setAttribute('aria-pressed', String(on)); return control; };
-            add(1, group(title(`Pièce « ${part.id} »`),
-              pressed(act('Tourne', () => model.updatePart(part.id, { kind: 'turn', ...(part.kind === 'turn' ? {} : { travel: 90, min: undefined }) }), 'Elle tourne autour de son pivot', 'part-kind-turn'), part.kind === 'turn'),
-              pressed(act('Glisse', () => model.updatePart(part.id, { kind: 'slide', ...(part.kind === 'slide' ? {} : { travel: 0.5, min: undefined }) }), 'Elle glisse le long de l’axe', 'part-kind-slide'), part.kind === 'slide')));
+          if (!part) add(1, hint('Pièce fixe : « Tourne » ou « Glisse », dans la barre de la vue, la rend mobile.'));
+          else {
+            add(1, group(title(`Pièce « ${part.id} » : ${part.kind === 'turn' ? 'tourne' : 'glisse'}`)));
             add(1, group(title('Axe'), ...(['x', 'y', 'z'] as const).map(axis => pressed(act(axis.toUpperCase(), () => model.updatePart(part.id, { axis }),
               `${part.kind === 'turn' ? 'Tourne autour' : 'Glisse le long'} de son axe ${axis.toUpperCase()} (${axis === 'x' ? 'rouge' : axis === 'y' ? 'vert' : 'bleu'})`, `part-axis-${axis}`), part.axis === axis))));
           }
@@ -493,34 +588,34 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport, hook
           where.setAttribute('aria-label', 'Pivot');
           where.dataset.meshTool = 'motion-pivot-preset';
           for (const item of pivotPresets) where.append(h('option', { value: item.id, textContent: item.label }));
-          const picking = viewport.tools.tool === 'pivot';
-          const pick = act(picking ? 'Clic : actif' : 'D’un clic', () => viewport.tools.setTool(viewport.tools.tool === 'pivot' ? 'select' : 'pivot'),
-            'Pivot d’un clic : cliquez sur l’asset, le pivot se pose au coin le plus proche (Alt : au point exact) ; les flèches l’ajustent. Recliquez ce bouton pour revenir à la sélection.', 'pivot-click');
-          pick.setAttribute('aria-pressed', String(picking));
-          add(1, group(title('Pivot'), where, act('Placer', () => model.placePivot(node.id, where.value as PivotPreset), 'Le pivot sur ce côté de la boîte de l’élément, sans le déplacer', 'motion-pivot-place'), pick));
+          add(1, group(title('Pivot'), where, act('Placer', () => model.placePivot(node.id, where.value as PivotPreset), 'Le pivot sur ce côté de la boîte de l’élément, sans le déplacer', 'motion-pivot-place')));
         }
-        if (parts.length) add(2, group(act('Tout au repos', () => model.restAll(), 'Chaque pièce revient à sa pose modelée (la vue seulement)', 'parts-rest')));
         add(3, group(act('Origine', () => model.originToBase(), 'Origine de l’asset au centre de sa base', 'origin')));
         break;
       }
       case 'game':
-        add(3, hint('Rôle, solidité, collisions et publication : dans l’inspecteur (à droite).'));
+        add(3, hint(`${model.asset.nodes.filter(node => node.collider).length || 'Aucune'} boîte(s). « Boîte autour » (barre de la vue) en ajoute une à la taille de ce qui est choisi ; Déplacer et Échelle la règlent. Rôle, solidité et publication : dans l’inspecteur.`));
         if (model.asset.nodes.length) add(2, group(act('Tout', () => model.selectAll(), 'Tout choisir (A)', 'select-all')));
         break;
     }
     return list;
   }
 
-  /** The view settings: always in the bar, after the tools. */
+  const elements = elementSwitch();
+  const separator = () => h('span', { className: 'editor-topbar-sep' });
+  /** The bar, in reading order; too narrow, « Isoler » folds first, then the rest from the right. */
+  const leading = h('span', { className: 'mesh-segment', role: 'group', ariaLabel: 'Outils du mode' });
+  leading.dataset.meshLead = '';
   const settings: Entry[] = [
+    { element: leading, priority: 1 },
+    { element: h('span', { className: 'mesh-segment' }, separator(), ortho, pivot, grid, frame, xray, separator()), priority: 1 },
     { element: display, priority: 1 },
-    { element: frame, priority: 1 },
-    { element: xray, priority: 2 },
-    { element: isolate, priority: 3 },
-    { element: ortho, priority: 3 },
-    { element: grid, priority: 3 },
-    { element: pivot, priority: 3 },
+    { element: h('span', { className: 'mesh-segment' }, separator(), isolate), priority: 3 },
+    { element: viewport.tools.keeper, priority: 1 },
   ];
+  showDisplay(shownDisplay);
+  // The view keeps the keyboard after a tool chosen in the pane or the bar.
+  for (const part of [viewport.tools.special, viewport.tools.pivot, viewport.tools.keeper]) part.addEventListener('click', () => viewport.focus());
 
   /**
    * Puts every tool in the bar, then moves the least used into « ⋯ » until the bar fits its width
@@ -532,11 +627,15 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport, hook
     const { selection } = model;
     // Mouvement: the tools follow the chosen element, its part, what carries it and the tool.
     const motion = model.mode === 'configure' ? [model.selection.active ?? '', model.active?.parent ?? '', JSON.stringify(model.asset.config.parts.find(part => part.node === model.selection.active) ?? null), model.asset.config.parts.length, model.asset.nodes.length, viewport.tools.tool] : [];
-    const paint = model.mode === 'paint' ? [model.color, model.paletteOnly, model.paintObject, model.paintMirror, model.mirrorAxis, model.palette.level.map(item => item.color).join(), model.palette.fixed] : model.mode === 'model' ? [model.modelMirror, model.mirrorAxis] : model.mode === 'optimize' ? [model.offPalette()] : [];
+    const paint = model.mode === 'paint' ? [model.color, model.paletteOnly, model.paintObject, model.paintMirror, model.mirrorAxis, model.palette.level.map(item => item.color).join(), model.palette.fixed, uvBox.open ? model.uvMissing() : ''] : model.mode === 'model' ? [model.modelMirror, model.mirrorAxis] : model.mode === 'optimize' ? [model.offPalette()] : model.mode === 'game' ? [boxesOnly, model.asset.nodes.filter(node => node.collider).length, model.selection.nodes.every(id => model.node(id)?.collider)] : [];
     return [model.mode, model.element, ...paint, ...motion, selection.nodes.length, model.active?.kind ?? '', !!model.activeMesh, selection.faces.length > 0, Math.min(3, selection.vertices.length), model.edges.length > 0, model.asset.nodes.length > 0, model.hiddenCount(), model.canPaste, bar.clientWidth].join('|');
   };
 
   function draw(force = false) {
+    elements.sync();
+    if (model.mode !== 'game') showBoxesOnly(false);
+    // The squares go with the option that showed them.
+    if (model.mode !== 'paint') uvBox.open = false;
     // Settings the view may change (« Coupe en boucle » tool): shown as they are, unless being typed.
     for (const [field, shown] of [[loopCutAt, Math.round(model.loopCutAt * 100)], [loopCutCount, model.loopCutCount], [loopCutSpread, Math.round(model.loopCutSpread * 100)]] as const) {
       if (document.activeElement !== field) field.value = String(shown);
@@ -547,16 +646,15 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport, hook
     if (!force && key === drawn) return;
     drawn = key;
     const tools = entries();
+    leading.replaceChildren(...lead());
     const mode = meshModes.find(item => item.id === model.mode)!;
     panelTitle.textContent = mode.label;
     panelLead.textContent = mode.hint;
     panel.dataset.meshToolsMode = mode.id;
-    panel.replaceChildren(panelTitle, panelLead, ...tools.map(entry => entry.element));
+    panel.replaceChildren(panelTitle, panelLead, viewport.tools.pivot, ...tools.map(entry => entry.element));
     const all = [...settings];
-    const spacer = h('span', { className: 'mesh-topbar-space' });
     const folded = new Set<Entry>();
-    const place = () => bar.replaceChildren(spacer,
-      ...settings.filter(entry => !folded.has(entry)).map(entry => entry.element), more);
+    const place = () => bar.replaceChildren(...settings.filter(entry => !folded.has(entry)).map(entry => entry.element), more);
     const fits = () => bar.scrollWidth <= bar.clientWidth + 1;
     moreBody.replaceChildren();
     more.hidden = true;
@@ -603,11 +701,8 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport, hook
     /** Redraws when the mode, the kind of selection or the width changed (`force`: always). */
     draw,
     /** The display shown changed elsewhere (UV mode shows the checker). */
-    get display() { return display.value as DisplayMode; },
-    setDisplay(mode: DisplayMode) {
-      display.value = mode;
-      viewport.display(mode);
-    },
+    get display() { return shownDisplay; },
+    setDisplay: showDisplay,
     /** Toggles a view setting as its button would (keyboard shortcuts). */
     press(setting: 'xray' | 'isolate') { (setting === 'xray' ? xray : isolate).click(); },
     extrudeDistance: () => value(extrudeDistance, 0.05),
