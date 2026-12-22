@@ -5,3 +5,4 @@
 - **Déjà fait (ne pas refaire)** : chunk nommé `three` (lisibilité des mesures, vite.config.ts) ; pas de Three.js dans `core`, `content`, `runtime` (test d'architecture).
 - **Pistes restantes** : aucune bon marché. L'arbre de three ne se découpe pas bien (classes liées entre elles) ; un build sur mesure de three coûte cher à maintenir. À ne reprendre qu'avec un gain mesuré > 10 ko.
 - **Revu le** : jamais.
+- **OPTIM-3** (2026-12-22, docs/153, ADR 0225) : le jeu est construit sans `WebXRManager` (casques), −3,4 ko. Ne pas vider les shaders « inutilisés » de three : les reflets (PMREM, RoomEnvironment) s'en servent.

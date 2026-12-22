@@ -2,6 +2,7 @@ import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import type { Connect } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { gameChunks, headsetPlugin } from './tools/game-chunks.ts';
 
 /** Commit of the build, written in benchmark exports (docs/03: versions and commit of every run). */
 function commit() {
@@ -59,7 +60,7 @@ export default defineConfig(({ command, isPreview, mode }) => ({
   // The G.H.O.S.T. notice to AIs (AI_README.md, greg) at the root of every build and in its game/
   // folder (like the ZIP the Studio exports): files beside the pages, never imported by the game
   // (nothing added to its bundle).
-  plugins: [{
+  plugins: [...(mode === 'game' ? [headsetPlugin] : []), {
     name: 'agi-r-lab-addresses',
     configureServer: server => { server.middlewares.use(labAddresses); },
     configurePreviewServer: server => { server.middlewares.use(labAddresses); },
@@ -82,7 +83,8 @@ export default defineConfig(({ command, isPreview, mode }) => ({
       // Two products, two entries (ADR 0101 DP1, DP10): the game at the root (index.html), the Studio
       // and the Lab under studio/ (studio/index.html).
       input: PRODUCTS[mode] ?? { game: 'index.html', studio: 'studio/index.html' },
-      output: {
+      // The game alone: its start in four files (lot OPTIM-3, tools/game-chunks.ts).
+      output: mode === 'game' ? { codeSplitting: { groups: gameChunks(import.meta.dirname) } } : {
         // Name the shared renderer chunk so bundle budgets stay readable across builds. The game's
         // reactions get their own name too: left to the bundler, their chunk was named after
         // `core/sandbox-check.ts`, a name that reads as the Lab's (game-entry.spec.ts). The terminals'
