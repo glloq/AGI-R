@@ -178,6 +178,7 @@ it('la pince saisit une lentille, la tourne et la repose : l’optique suit', as
       mechanism: { type: 'lens', axis: 'y', focal: 0.5, form: 'spherical', power: 'horizontal', transmission: 1 } },
   ] };
   const world = new World(room);
+  expect(world.apply({ type: 'arms' })).toBe(true);
   expect(world.apply({ type: 'grip' })).toBe('picked');
   expect(world.apply({ type: 'rotate-grip', direction: 1 })).toBe(true);
   expect(world.apply({ type: 'grip' })).toBe('placed');

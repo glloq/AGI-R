@@ -24,6 +24,9 @@ describe('Complexe, prendre des objets avec les bras (RIG-11)', () => {
     const freed = roomSchema.parse({ ...direct(), settings });
     const world = new World(freed);
     expect(world.can('gripper')).toBe(true);
+    // RIG-12: the arms start stowed; G is refused until R brings them out.
+    expect(world.apply({ type: 'grip' })).toBe('stowed');
+    expect(world.apply({ type: 'arms' })).toBe(true);
     for (const [id, [x, z]] of [[SMALL_BOX, SMALL_AT], [WIDE_BOX, WIDE_AT]] as const) {
       at(world, x, z + 0.3, 0);
       settle(world, 0.2);

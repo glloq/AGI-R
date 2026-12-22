@@ -123,16 +123,16 @@ export class TrackedDrive {
 
   /**
    * The motor. `factor` scales the top speed (1 on level concrete: the resistance of the surface
-   * and the slope under the robot, `slopeFactor`).
+   * and the slope under the robot, `slopeFactor`); `agility`, the top turning speed.
    */
-  advance(throttle: number, steering: number, seconds: number, factor = 1, pull = 1) {
+  advance(throttle: number, steering: number, seconds: number, factor = 1, pull = 1, agility = 1) {
     this.before = this.speed;
     if (this.calm > 0) this.calm = Math.max(0, this.calm - seconds);
     // Out of control (lot ROBOT, greg 2026-12-20): the spin goes on and dies out, but the keys
     // still answer at LOST_CONTROL: the player steers out of it and keeps going.
     const share = this.lost > 0 ? LOST_CONTROL : 1;
     if (this.lost > 0) this.lost = Math.max(0, this.lost - seconds);
-    const targetTurn = -steering * maxTurnSpeed;
+    const targetTurn = -steering * maxTurnSpeed * agility;
     const braking = Math.abs(targetTurn) < Math.abs(this.angularSpeed);
     let targetSpeed = throttle * robotDimensions.speed * (throttle < 0 ? 0.65 : 1);
     if (factor !== 1) targetSpeed *= factor;
