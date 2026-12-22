@@ -1,4 +1,5 @@
 import type { AiCastId } from '../content/ai-cast';
+import { Slimes, type SlimeHost } from './slimes';
 import { Dialogues, DIALOGUE_SILENT, type DialogueHost } from './dialogues';
 import { swingBodies } from '../content/door-swing';
 import { capsuleBodies, capsuleDock, capsuleExitHeading, insideCapsule, onCapsuleContacts, type CapsuleMechanism } from '../content/capsule';
@@ -667,11 +668,11 @@ export class World {
     this.lights = this.room.entities.filter(entity => entity.mechanism?.type === 'light');
     this.lightSensors = this.room.entities.filter(entity => entity.mechanism?.type === 'light-sensor');
     this.matrices = this.room.entities.filter(entity => entity.mechanism?.type === 'photo-matrix');
-    this.movingBodies = this.bodies.filter(entity => entity.solid && (entity.mechanism !== undefined || entity.grippable === true || entity.mount !== undefined || this.animatedBodies.has(entity.id) || this.carriedBy.has(entity.id) || this.liftRiders.has(entity.id)));
+    this.movingBodies = this.bodies.filter(entity => entity.solid && (entity.mechanism !== undefined || entity.grippable === true || entity.mount !== undefined || entity.slime !== undefined || this.animatedBodies.has(entity.id) || this.carriedBy.has(entity.id) || this.liftRiders.has(entity.id)));
     const moving = new Set(this.movingBodies);
     this.still = new Set(this.bodies.filter(entity => entity.solid && !moving.has(entity)));
     // Not on a carriage, not moved by an animation, and no mechanism that travels by itself.
-    this.placed = new Set(this.movingBodies.filter(entity => entity.mount === undefined && !this.animatedBodies.has(entity.id) && !this.carriedBy.has(entity.id) && !this.liftRiders.has(entity.id) &&
+    this.placed = new Set(this.movingBodies.filter(entity => entity.mount === undefined && entity.slime === undefined && !this.animatedBodies.has(entity.id) && !this.carriedBy.has(entity.id) && !this.liftRiders.has(entity.id) &&
       entity.mechanism?.type !== 'elevator' && entity.mechanism?.type !== 'door' && entity.mechanism?.type !== 'slider'));
     this.decals = this.room.entities.filter(entity => entity.mechanism?.type === 'decal');
     for (const decal of this.decals) {
@@ -794,6 +795,7 @@ export class World {
       for (const variable of program.variables) if (variable.scope === 'game' && !this.globals.has(variable.id) && variable.initial !== undefined) this.globals.set(variable.id, variable.initial);
     }
     if (this.capsules.start) this.startInCapsule(this.capsules.start);
+    if (this.room.entities.some(entity => entity.slime)) this.slimes = new Slimes(this.room.entities, this.slimeHost());
     this.touch();
   }
 
@@ -2117,6 +2119,8 @@ export class World {
         return place(out, entity.position[0] + moved[0] - carrier.position[0], entity.position[1] + moved[1] - carrier.position[1], entity.position[2] + moved[2] - carrier.position[2]);
       }
     }
+    const chasing = entity.slime && this.slimes?.place(entity.id);
+    if (chasing) return place(out, chasing[0], chasing[1], chasing[2]);
     const source = this.gripper.position(entity, this.player, this.heading) ?? this.blocks.position(entity) ?? entity.position;
     let x = source[0];
     let base = source[1];
@@ -2556,6 +2560,20 @@ export class World {
   }
 
   /** What the animation engine may ask of the world: signals, solids that move, the robot's real actions. */
+  /** Slimes of the room (essai, docs/147); undefined in a room without one. */
+  slimes: Slimes | undefined;
+  private slimeHost(): SlimeHost {
+    const body = this.body;
+    return {
+      layers: this.layers, player: this.player, playerRadius: robotDimensions.radius, holes: this.pits,
+      playerHeight: () => body.height,
+      locate: entity => this.where(entity, this.slimeScratch),
+      event: (entity, event) => this.reactions?.slime(entity, event),
+      clear: (from, to, ignored) => this.obstruction(from, to, 0, ignored) >= 1,
+    };
+  }
+  private readonly slimeScratch: Position = [0, 0, 0];
+
   private animationHost(): AnimationHost {
     const seconds = () => this.time;
     const overlaps = (a: Position, sizeA: readonly number[], b: Position, sizeB: readonly number[]) =>
@@ -3514,6 +3532,7 @@ export class World {
     }
     // A9: the knocks of this tick, kept until the page takes them (a few at most: one per block).
     if (this.blocks.knocks.length && this.blockKnocks.length < MAX_KNOCKS) this.blockKnocks.push(...this.blocks.knocks.slice(0, MAX_KNOCKS - this.blockKnocks.length));
+    if (this.slimes?.step(seconds)) { this.changes++; }
     // Lot PF-2: falling in the dark, R-01 answers nothing until it comes back.
     if (this.sinking) return this.sink(seconds);
     const length = Math.hypot(x, z);

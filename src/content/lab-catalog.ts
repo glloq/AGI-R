@@ -20,6 +20,9 @@ const scenes: readonly LabScene[] = [
     load: () => import('./maps/complexe').then(module => module.complexeRoom()) },
   { key: 'noir', label: 'Noir', roomId: 'carte-noir', guide: 'Un sous-sol sans aucune lampe : seules la lampe du robot (F), la lueur des commandes et un câble lumineux éclairent. L’interrupteur du quai allume le câble jaune, qui mène à la salle des pompes et l’ouvre. Éclairez le capteur avec la lampe : le local de sortie s’ouvre. Le code est écrit au mur de la salle des pompes, visible sous la lampe.',
     load: () => import('./maps/noir').then(module => module.noirRoom()) },
+  // Essai (docs/147), only on the branch of the study: the slimes against R-01.
+  { key: 'slime', label: 'Essai slime', roomId: 'essai-slime', guide: 'Trois slimes : un curieux (vous suit et vous regarde), un chasseur (vous touche : partie perdue), un endormi derrière les caisses. Fuyez, cachez-vous derrière les caisses, passez la porte, montez la rampe.',
+    load: () => import('./maps/essai-slime').then(module => module.slimeRoom()) },
   // The bench of the sound engine (audio v2), last of the example maps.
   { key: 'acoustic-lab', label: 'Z Industries — Acoustic Lab', roomId: 'z-industries-acoustic-lab', guide: 'Banc du moteur sonore : 20 convoyeurs, 10 moteurs, 10 ventilateurs, 5 vérins, 5 portes, deux étages. Le bouton de la salle de contrôle fait jouer l’alarme, dont les quatre notes (écrites aussi en sous-titre) ouvrent la sortie.',
     load: () => import('./maps/acoustic-lab').then(module => module.acousticLabRoom()) },
@@ -72,7 +75,7 @@ export const labEntries: readonly { readonly key: string; readonly label: string
  * stays reachable by its link (`?scene=<clé>`).
  */
 export const LAB_SHOWCASE = {
-  levels: { label: 'Cartes d’exemple', keys: ['complexe', 'noir', 'acoustic-lab', 'n1', 'vide'] },
+  levels: { label: 'Cartes d’exemple', keys: ['complexe', 'noir', 'acoustic-lab', 'slime', 'n1', 'vide'] },
 } as const;
 
 export type ShowcaseGroup = keyof typeof LAB_SHOWCASE;

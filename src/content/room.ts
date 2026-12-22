@@ -1676,6 +1676,11 @@ export const roomDocumentSchema = z.strictObject({
       legs: z.optional(list(z.strictObject({ speed: z.optional(num(0.1, 3)), wait: z.optional(num(0, 30)) }), 1, ROUTE_POINTS)),
     })),
     /**
+     * Slime (essai, docs/147, optional, no schema bump): a solid prop that goes after R-01 when it
+     * sees it. `curious` stops to watch it, `hunter` comes up to it. Its moves are the world's.
+     */
+    slime: z.optional(z.strictObject({ temper: z.enum(['curious', 'hunter']), sight: z.optional(num(1, 15)), speed: z.optional(num(0.2, 2.5)) })),
+    /**
      * Trap platform (v97, lot P-3, docs/73, greg answers 131, 133): a solid prop without mechanism
      * that falls away. `collapse`: after R-01 stood `after` seconds on it, it shakes, falls and
      * comes back by itself `back` seconds later; `signal`: it falls away while the object `on`
