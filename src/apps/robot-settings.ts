@@ -111,7 +111,7 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
         if (!radio.checked) return;
         if (commit(withRobotStart(latest(), value))) host.refresh();
       };
-      return el('label', { className: 'robot-start-choice' }, radio, el('span', {}, el('strong', {}, title), el('small', {}, text)));
+      return el('label', { className: 'robot-start-choice', title: text }, radio, el('strong', {}, title));
     };
     choices.append(
       option('direct', 'Directement en mode robot', 'R-01 est posé au sol, prêt à rouler.'),
@@ -301,15 +301,15 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
   function capabilitiesGroup() {
     const block = el('div', { className: 'robot-capabilities' });
     block.dataset.levelCapabilities = '';
+    block.append(el('p', { className: 'robot-capability-legend' }, el('b', {}, '?'), ' inconnue du joueur · ', el('b', {}, '!'), ' en panne au départ'));
     const names: Record<CapabilitySource, string> = { start: 'Dès le début', disk: 'Par disquette', off: 'Désactivée' };
     const states = { ready: 'prête', locked: 'à installer', off: 'interdite', suspended: 'coupée', faulty: 'en panne' } as const;
     const disks = room.entities.filter(entity => entity.mechanism?.type === 'item' && entity.mechanism.disk?.kind === 'capability');
     ensureCapabilitySprite(document);
     for (const id of capabilityIds) {
       const select = el('select');
-      const fallback = DEFAULT_CAPABILITY_SOURCES[id];
-      select.add(new Option(`Défaut (${names[fallback].toLowerCase()}, caché)`, ''));
-      select.title = 'Défaut : la capacité garde son comportement du moteur sans apparaître dans la barre du joueur';
+      select.add(new Option('Défaut', ''));
+      select.title = `Défaut : ${names[DEFAULT_CAPABILITY_SOURCES[id]].toLowerCase()}, sans apparaître dans la barre du joueur`;
       for (const value of ['start', 'disk', 'off'] as const) select.add(new Option(names[value], value));
       select.value = room.settings?.capabilities?.[id] ?? '';
       select.onchange = () => {
@@ -322,6 +322,7 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
       const glyph = el('span', { className: 'level-capability-icon' });
       glyph.dataset.capabilityIcon = id;
       glyph.append(capabilityGlyph(capabilityCatalog.find(item => item.id === id)!.glyph, 'capability-glyph', 24), capabilityGlyph('lock', 'capability-lock', 12));
+      const flags: HTMLInputElement[] = [];
       /** Painted from the document now, and again at once after a tick box (the panel waits for the focus to leave). */
       const paint = (level: Room) => {
         const start = level.settings?.capabilityStates?.[id];
@@ -330,26 +331,29 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
         state.dataset.state = status;
         const shown = capabilityHudState(status, capabilityKnownAtStart(id, level.settings?.capabilities, undefined, level.settings?.capabilityStates), false);
         glyph.dataset.state = shown;
-        glyph.title = `HUD au départ : ${capabilityHudStateLabels[shown].toLowerCase()}`;
+        glyph.title = `${state.textContent} · dans la barre du joueur : ${capabilityHudStateLabels[shown].toLowerCase()}`;
+        // A forbidden capability has nothing to hide nor to break (a box already ticked can be unticked).
+        for (const box of flags) box.disabled = status === 'off' && !box.checked;
       };
-      paint(room);
-      const flag = (key: 'hidden' | 'faulty', text: string, title: string) => {
-        const box = el('input', { type: 'checkbox', checked: Boolean(room.settings?.capabilityStates?.[id]?.[key]), title });
+      const flag = (key: 'hidden' | 'faulty', mark: string, title: string) => {
+        const box = el('input', { type: 'checkbox', checked: Boolean(room.settings?.capabilityStates?.[id]?.[key]), title, ariaLabel: `${title.split(' : ')[0]!} : ${capabilityLabels[id]}` });
+        flags.push(box);
         box.dataset.capabilityFlag = `${id}.${key}`;
         box.onchange = () => {
           setCapabilityStart(id, key, box.checked);
           if (host.document()) paint(latest());
         };
-        return el('label', { className: 'inline level-capability-flag', title }, box, ` ${text}`);
+        return el('label', { className: 'robot-capability-flag', title }, box, el('span', { ariaHidden: 'true' }, mark));
       };
       const granting = disks.filter(disk => disk.mechanism?.type === 'item' && disk.mechanism.disk?.grants === id);
       const by = granting.length
         ? el('span', { className: 'level-by' }, 'Accordée par : ', ...granting.flatMap((disk, index) => [index ? ', ' : '', button(disk.label, () => host.select(disk.id), 'Sélectionner cette disquette')]))
         : undefined;
-      const row = el('div', { className: 'robot-capability' }, el('div', { className: 'robot-capability-head' }, glyph, field(capabilityLabels[id], select)),
-        el('div', { className: 'robot-capability-flags' }, state,
-          flag('hidden', 'Inconnue', 'Absente du HUD jusqu’à ce qu’une réaction la fasse connaître ou que sa disquette l’installe'),
-          flag('faulty', 'En panne', 'Refusée jusqu’à ce qu’une réaction la répare ou que sa disquette soit réinstallée')));
+      // One line per capability (greg 2026-12-22 « compacter »): its icon says how it starts, two marks set it apart.
+      const row = el('div', { className: 'robot-capability' }, glyph, field(capabilityLabels[id], select),
+        flag('hidden', '?', 'Inconnue : absente du HUD jusqu’à ce qu’une réaction la fasse connaître ou que sa disquette l’installe'),
+        flag('faulty', '!', 'En panne : refusée jusqu’à ce qu’une réaction la répare ou que sa disquette soit réinstallée'), state);
+      paint(room);
       row.dataset.robotCapability = id;
       if (by) row.append(by);
       block.append(row);
@@ -427,7 +431,7 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
         field('Capacité', numbers.capacity), field('Charge au départ (%)', start),
         field('Par mètre parcouru', numbers.perMetre), field('Par radian tourné', numbers.perRadian),
         field('Par seconde de lampe', numbers.lampPerSecond), field('Par action', numbers.perAction), field('Par seconde au repos', numbers.idlePerSecond),
-        field('Replié (tank compact) : % de la conso', compact)),
+        field('Conso. replié (%)', compact)),
       ...(reach ? [hint(reach)] : []));
   }
 
@@ -442,7 +446,7 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
       radio.dataset.robotFall = value;
       // The default (back to the last safe place) is written as nothing: older levels stay unchanged.
       radio.onchange = () => { if (radio.checked) commit(withSettings(latest(), { fall: value === 'checkpoint' ? undefined : value })); };
-      return el('label', { className: 'robot-start-choice' }, radio, el('span', {}, el('strong', {}, title), el('small', {}, text)));
+      return el('label', { className: 'robot-start-choice', title: text }, radio, el('strong', {}, title));
     };
     const choices = el('div', { className: 'robot-start-choices', role: 'radiogroup', ariaLabel: 'En cas de chute' },
       option('checkpoint', 'Reprise', 'R-01 repart du dernier « Point de reprise » traversé, sinon d’où il se tenait sur un sol ferme une seconde avant.'),
@@ -459,7 +463,7 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
     const slider = el('label', { className: 'settings-slider' }, 'Chute vue', range, shown);
     slider.title = 'R-01 tombe dans le noir, la caméra reste au-dessus du trou, puis il repart (0 : aussitôt)';
     return group('fall', 'En cas de chute', 'Où R-01 repart après une chute dans un trou noir', choices, slider,
-      hint(pits ? `Chute dans un des ${pits} trou(s) noir(s) du niveau.` : 'Aucun trou noir dans le niveau : posez-en un depuis « Plateformes ».'));
+      hint(pits ? (pits > 1 ? `${pits} trous noirs dans le niveau.` : 'Un trou noir dans le niveau.') : 'Aucun trou noir dans le niveau : posez-en un depuis « Plateformes ».'));
   }
 
   function idleGroup() {
