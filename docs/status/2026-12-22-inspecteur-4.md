@@ -9,7 +9,7 @@ Premier lot des audits d'usage continus (docs/139, qui liste chaque constat et s
 - Code du Lab seulement, aucun changement de schéma ni du jeu.
 
 ## Mesures
-227 lignes de l'arborescence de Complexe à 1366 × 768 : hauteur moyenne de l'inspecteur 1 235 → 919 px.
+227 lignes de l'arborescence de Complexe à 1366 × 768 : hauteur moyenne de l'inspecteur 1 235 → 914 px.
 
 ## Tests
 - Typecheck, lint, tests unitaires entiers ; `tests/inspector-folds.test.ts` ajouté.

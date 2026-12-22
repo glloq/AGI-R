@@ -24,7 +24,7 @@ Dans Complexe, à 1366 × 768, chaque ligne de l'arborescence est choisie une à
 | Barre de la vue : 4 à 6 boutons hors cadre à 1366 px | Boutons resserrés quand la vue est étroite |
 | Deux fois la même icône en haut à droite | Engrenage pour les réglages du Lab |
 
-Hauteur moyenne de l'inspecteur : 1 235 → 919 px (−26 %). Mur : 1 496 → 716. Sol : 1 363 → 599. Plateforme : 1 563 → 1 203.
+Hauteur moyenne de l'inspecteur : 1 235 → 914 px (−26 %). Mur : 1 441 → 640. Sol : 1 363 → 599. Plateforme : 1 563 → 1 126. Borne d’arcade : 2 871 → 1 934.
 
 ## Reste à faire
 - Portes : la fiche du plan et la fiche « Porte » règlent toutes deux l'ouverture (2 000 px). Attend la fusion du fil sur les ouvertures des pièces.
