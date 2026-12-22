@@ -29,6 +29,8 @@ const lamps = (group: string, entries: readonly (readonly [string, string?])[]):
 
 export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   readonly name: string;
+  /** One line under the tool's name; `help`, longer, on hover. */
+  readonly short: string;
   readonly help: string;
   readonly types: readonly string[];
   /** Models of the kit that belong to the family whatever their mechanism (screens, machines). */
@@ -44,6 +46,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   // glowing lines; posed like the catalogue's (ceiling, wall, floor, on an object).
   light: {
     name: 'Lampes',
+    short: 'Cliquez une lampe pour la poser, ou glissez-la dans la vue.',
     help: 'Toutes les lampes du jeu, rangées par endroit : un clic les pose au centre de la vue (celles du plafond au plafond au-dessus), ou glissez-les. Couleur, puissance, portée et état de départ se règlent dans l’inspecteur, sans recharger la vue.',
     types: ['light', 'lamp'],
     // Lot LAMPES-1 (greg 2026-12-18): every lamp of the kit, by where it goes.
@@ -61,6 +64,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   // the ways between storeys (stair cores, stairs, lifts) drawn above by the room tool (ESC-1).
   stairs: {
     name: 'Escaliers et ascenseurs',
+    short: 'Pour changer de hauteur dans une même pièce.',
     help: 'Ci-dessous : escaliers, rampes et plateformes posés dans une pièce pour changer de hauteur. Pour relier des étages : « Ascenseur à étages » ou « Cage d’escalier » au-dessus, un clic dans la vue.',
     types: ['elevator'],
     models: [
@@ -70,11 +74,11 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       { value: 'lift', label: 'Plateforme élévatrice' },
     ],
     next: 'do',
-    unlinked: 'Va et vient seul',
   },
   // Lot AMBIANCES-1 (note 25): the room's continuous sounds, one point each, heard within its reach.
   ambience: {
     name: 'Ambiances sonores',
+    short: 'Un son continu de la pièce, entendu dans sa portée.',
     help: 'Un son continu de la salle (ventilation, machines, eau, serveurs…) : un point invisible posé sur un mur ou un objet, entendu dans sa portée, assourdi derrière les murs. Portée, volume et son se règlent dans l’inspecteur ou l’atelier Sons.',
     types: [],
     models: [
@@ -89,6 +93,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   },
   speaker: {
     name: 'Haut-parleurs',
+    short: 'Dit une annonce, une mélodie ou un indice quand on le déclenche.',
     help: 'Une annonce, une mélodie ou un indice dit à voix haute quand on le déclenche.',
     types: ['speaker'],
     models: [
@@ -102,6 +107,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   },
   camera: {
     name: 'Caméras',
+    short: 'Elle donne un signal quand elle voit R-01.',
     help: 'Elle balaie son champ et donne un signal quand elle voit R-01. Trois styles : orientable et boule au mur, dôme tournant au plafond ; le style se change dans l’inspecteur (Modèle).',
     types: ['security-camera'],
     models: [
@@ -115,6 +121,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   // Lot CO-1: posters and papers, with what each says and whether it is a clue.
   display: {
     name: 'Affiches et papiers',
+    short: 'Leur texte se change dans l’inspecteur.',
     help: 'Texte simple à poser sur n’importe quel objet, affiches, plaques, panneaux, consignes, post-it et documents : leur texte se change dans l’inspecteur.',
     types: ['decal'],
     models: [
@@ -157,6 +164,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   // show a still image or a few images in turn; computers, consoles and projectors stay in the catalogue.
   machine: {
     name: 'Écrans',
+    short: 'Une IA, une image, une petite vidéo, ou rien.',
     help: 'Écrans plats : une IA (ZIA, Rouge, Bleu, Gris, Roux) peut s’y afficher ; sinon une image fixe, une petite vidéo (images qui défilent) ou rien. Le plan lumineux prend la taille qu’on veut. Tout se règle dans l’inspecteur.',
     types: [],
     assets: ['screen-plane', 'monitor', 'video-conference-screen', 'tv-stand', 'patient-monitor', 'room-booking-panel'],
@@ -176,6 +184,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   // Lot PROJ-1 (greg 2026-12-21, docs/135): what throws a picture on a wall, the floor or a canvas.
   projector: {
     name: 'Projecteurs',
+    short: 'Une image projetée sur ce qui est en face : mur, sol ou toile.',
     help: 'Une image, une petite vidéo, une animation ou une IA projetée sur ce qui est en face : mur, sol ou toile. Glissez un projecteur dans la vue, puis réglez l’image, sa taille et sa visée dans l’inspecteur. Sur une toile, l’image se cadre seule.',
     types: [],
     assets: [...projectorIds, ...Object.keys(CANVASES)],
@@ -188,6 +197,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   // room it is found in; how it is filled (bare, tidy, sparse, messy) is chosen in the inspector.
   furnishing: {
     name: 'Garniture',
+    short: 'Meubles garnis ; leur garniture se choisit dans l’inspecteur.',
     help: 'Meubles garnis d’objets du kit, rangés par pièce : glissez-en un dans la vue (ou cliquez pour le poser au centre), puis choisissez sa garniture dans l’inspecteur (nue, rangée, clairsemée, en désordre). Un meuble nu du Catalogue se garnit aussi.',
     types: [],
     assets: Object.values(dressings).map(dressing => dressing.base).filter(base => !base.startsWith('form:')),
@@ -196,6 +206,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   // Lot CO-5: what moves in a workshop, from the engine's conveyor and articulated parts.
   industry: {
     name: 'Industrie',
+    short: 'Convoyeurs, bras et robots mobiles.',
     help: 'Convoyeurs qui portent caisses et robot, bras d’atelier (le bras jaune articulé : ses articulations s’animent dans Animer), robots mobiles (« Déplacement » dans leur fiche les fait suivre des points) : de quoi monter une ligne de production.',
     types: ['conveyor', 'articulated'],
     assets: ['robot-arm', 'agv', 'robot-vacuum', 'quadruped', 'drone'],
@@ -212,11 +223,11 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       { value: 'kit:drone', label: 'Drone' },
     ],
     next: 'do',
-    unlinked: 'Tourne seul, sans commande',
   },
   // Lot CO-4 (first part): what carries R-01 up and down, from the engine's elevator and ramps.
   platform: {
     name: 'Plateformes',
+    short: 'Sauter, glisser ou tomber.',
     help: 'Plateformes, parcours, tremplins, pièges et trous noirs : sauter, glisser, ou tomber. Les ascenseurs et rampes sont dans « Escaliers et ascenseurs ».',
     types: [],
     assets: ['floor-grating', 'roof-walkway'],
@@ -243,13 +254,13 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       { value: 'kit:roof-walkway', label: 'Passerelle' },
     ],
     next: 'do',
-    unlinked: 'Va et vient seul',
   },
   // Lot AC-4 (docs/93, greg 2026-12-13): everything R-01 uses to set something going, one piece at a
   // time (what ties them is made in « Orchestrer » and the Logic). Replaces « Énigmes » (its ready
   // puzzles stay in the catalogue) and « Objets et socles ».
   actuator: {
     name: 'Actionneurs',
+    short: 'Ce qu’ils commandent se règle dans « Orchestrer ».',
     help: 'Ce que R-01 utilise pour actionner quelque chose : objets à ramasser et socles, boutons, interrupteurs, leviers, digicode, zones de détection, caisses à pousser. Ce qu’ils commandent se règle dans « Orchestrer ».',
     types: ['item', 'socket', 'switch', 'timed-button', 'step-button', 'counter', 'lever', 'crank', 'selector', 'keypad', 'terminal', 'zone', 'plate', 'weight-plate', 'light-sensor', 'facing-sensor', 'push-block'],
     models: [
@@ -305,6 +316,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   // easiest to the hardest for the player; solved, it gives its signal (a light, a door…).
   minigame: {
     name: 'Mini-jeux',
+    short: 'Son jeu se choisit dans l’inspecteur ; réussi, il donne son signal.',
     help: 'Une borne d’arcade : son jeu (18, du plus simple au plus dur) se choisit dans l’inspecteur ; réussi, il donne son signal.',
     types: [],
     // MJ-12 (greg 2026-12-13): one cabinet; its game is chosen in the inspector.
@@ -337,6 +349,8 @@ export interface EquipmentItem {
   readonly reactions: number;
   /** Fixed, with nothing to tie (a parametric platform, lot P-0): no « unlinked » warning. */
   readonly fixed?: true;
+  /** What a belt or a lift does while nothing commands it. */
+  readonly alone?: string;
 }
 
 const PLATFORM_KIND_WORDS = ['carrée', 'ronde', 'en L', 'en marches', 'en pont'];
@@ -364,12 +378,12 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
   const ambient = (entity: EquipmentRoom['entities'][number]) => entity.soundPurpose === 'ambience' && entity.soundLoop !== undefined;
   const belongs = (entity: EquipmentRoom['entities'][number]) => (family === 'minigame' && game(entity))
     || (family === 'ambience' && ambient(entity))
-    || (entity.mechanism && types.includes(entity.mechanism.type) && !(family === 'speaker' && ambient(entity)) && !(family === 'display' && screen(entity)) && !(family === 'actuator' && (plumbing(entity) || game(entity))))
+    || (entity.mechanism && types.includes(entity.mechanism.type) && !(family === 'industry' && entity.structure !== undefined) && !(family === 'speaker' && ambient(entity)) && !(family === 'display' && screen(entity)) && !(family === 'actuator' && (plumbing(entity) || game(entity))))
     || (entity.model !== undefined && assets?.includes(entity.model)) || (background !== undefined && screen(entity))
     || (family === 'furnishing' && ['shelving', 'worktable', 'cabinet', 'console'].includes(entity.form?.shape ?? ''))
     || (family === 'platform' && (entity.form?.shape === 'platform' || (entity.mechanism?.type === 'zone' && ((entity.mechanism as { pit?: boolean }).pit === true || (entity.mechanism as { checkpoint?: boolean }).checkpoint === true))))
       // OUTILS-2: a stair or a ramp posed in the room (not those the plan builds).
-      || (family === 'stairs' && entity.structure === undefined && (entity.shape === 'stairs' || entity.shape === 'ramp'))
+      || (family === 'stairs' && entity.structure === undefined && entity.mechanism?.type !== 'conveyor' && (entity.shape === 'stairs' || entity.shape === 'ramp'))
       // Lot P-4: springboards, and the belts laid on the floor.
       || (family === 'platform' && (entity.spring !== undefined || (entity.mechanism?.type === 'conveyor' && (entity.size?.[1] ?? 1) <= 0.1)));
   return room.entities.filter(belongs).map(entity => {
@@ -389,6 +403,8 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
     const spring = entity.spring ? `Lance R-01 à ${String(entity.spring.height).replace('.', ',')} m` : undefined;
     // AMBIANCES-1: a continuous sound, its reach and volume.
     const ambience = family === 'ambience' && entity.soundLoop ? `Portée ${String(entity.soundReach ?? 8).replace('.', ',')} m · volume ${Math.round((entity.soundLoop.gain ?? 1) * 100)} %` : undefined;
+    const alone = mechanism.type === 'conveyor' ? (mechanism.on === false ? 'À l’arrêt, sans commande' : 'Tourne seul, sans commande')
+      : mechanism.type === 'elevator' ? { signal: 'Attend une commande', cycle: 'Va et vient seul', auto: 'Part quand R-01 est dessus' }[mechanism.mode ?? 'cycle'] : undefined;
     const message = (ambience ?? puzzle ?? mechanism.message ?? shown ?? motion ?? platform ?? spring)?.trim();
     const label = (id: string) => { const found = room.entities.find(other => other.id === id); return found ? `« ${found.label || found.id} »` : undefined; };
     const kind = entity.mechanism?.type === 'item' ? 'item' as const : entity.mechanism?.type === 'socket' ? 'socket' as const : undefined;
@@ -410,6 +426,7 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
       ] } : {}),
       ...(mechanism.type === 'decal' ? { tags: [mechanism.clue ? 'Indice' : '', mechanism.reveal === 'robot-lamp' ? 'Lampe de R-01' : mechanism.reveal === 'light' ? 'Éclairé seulement' : ''].filter(Boolean) } : {}),
       ...(platform || spring ? { fixed: true as const } : {}),
+      ...(alone ? { alone } : {}),
       wires: (room.links ?? []).filter(link => (next === 'do' ? link.to : link.from) === entity.id).length,
       reactions: named.filter(set => set.has(entity.id)).length,
     };
@@ -422,5 +439,5 @@ export function equipmentTie(item: EquipmentItem, family: EquipmentFamily): stri
     item.wires ? `${item.wires} fil${item.wires > 1 ? 's' : ''}` : '',
     item.reactions ? `${item.reactions} réaction${item.reactions > 1 ? 's' : ''}` : '',
   ].filter(Boolean);
-  return parts.length ? `Relié : ${parts.join(', ')}` : item.fixed ? '' : EQUIPMENT[family].unlinked ?? '';
+  return parts.length ? `Relié : ${parts.join(', ')}` : item.fixed ? '' : item.alone ?? EQUIPMENT[family].unlinked ?? '';
 }

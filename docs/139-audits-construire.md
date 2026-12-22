@@ -54,7 +54,20 @@ Hauteur : R-01 2 629 → 1 056 px, borne d'arcade 1 934 → 1 546, convoyeur 1 5
 
 Hauteur : porte à deux vantaux 2 113 → 1 575 px, linteau 2 112 → 1 269. Volet de gauche : Pièces 897 → 723, Portes et trappes 1 203 → 1 076.
 
+## INSPECTEUR-7 (2026-12-22) : les 21 outils à 1366 px
+
+| Constat | Correction |
+| --- | --- |
+| Quatre à six lignes d'aide en tête de chaque outil | Une phrase (`short`, equipment.ts), le texte entier en info-bulle |
+| « Va et vient seul » sous un trou noir ou un point de reprise, « Tourne seul » sous un bras de décor ou un tapis arrêté | Dit seulement de ce qui bouge, et selon son réglage (« À l'arrêt, sans commande », « Part quand R-01 est dessus »…) |
+| Volées d'escalier dans la liste « Industrie », tronçon de convoyeur en pente dans « Escaliers et ascenseurs » | Chaque liste ne montre que ses objets |
+| Tracés : ceux des autres outils toujours étalés sous les siens | « Autres tracés (6) » replié, ouvert si le tracé choisi en fait partie |
+| Colliers, Solide, Éviter : la case au-dessus de son texte | Sur une ligne |
+| Convoyeur par points, ascenseurs : gros caractères, champs du navigateur | Taille et habillage des autres outils |
+| Couleur d'une porte du plan perdue au changement suivant du plan | Gardée par le plan (`doors[].tint`), pour ses deux vantaux |
+
+Hauteur du volet : Tuyaux 939 → 769 px, Électrique 1 112 → 959, Escaliers 1 275 → 1 092, Industrie 1 646 → 1 506.
+
 ## Reste à faire
-- Porte du plan : la couleur de son battant (« Apparence ») se perd encore au changement suivant du plan ; à garder par le plan.
 - Une arche ne se choisit que dans les outils Pièces et Portes.
 - Outil Conduits : après la fusion du fil qui le modifie.
