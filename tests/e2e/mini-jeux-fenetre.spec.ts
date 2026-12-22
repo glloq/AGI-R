@@ -322,3 +322,18 @@ for (const game of ['snake', 'dodge'] as const) {
     await expect(canvas).toHaveAttribute('data-world-held', 'false');
   });
 }
+
+test('G2 industrie · victoire et retour au monde de Caisses', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const { window, canvas } = await openWindow(page, { game: 'crates', generation: 'g2', size: 2, seed: 3001 });
+  const board = window.locator(`canvas[data-mini-game="crates"]`);
+  await expect(board).toBeFocused();
+  await board.press('Space');
+  await board.press('ArrowUp');
+  await board.press('ArrowUp');
+  await expect(board).toHaveAttribute('data-mini-phase', 'won');
+  await expect(window).toHaveAttribute('data-mini-game-solved', 'true');
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem('agi-r.mini-records') ?? '{}')[key], 'crates:-1::')).toEqual(expect.any(Number));
+  await page.keyboard.press('Escape');
+  await expect(canvas).toHaveAttribute('data-world-held', 'false');
+});

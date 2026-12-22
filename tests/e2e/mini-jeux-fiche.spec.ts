@@ -163,7 +163,7 @@ test('ARC-01 · une borne neuve propose les seuls titres publiés par générati
     await expect(sheet).toHaveAttribute('data-grid-settings', current);
     await expect(sheet).toContainText('Remplacer le catalogue');
     await sheet.locator('[data-mini-apply]').click();
-    const published = { g0: ['lights', 'wheels', 'sliding', 'maze', 'black-box'], g1: ['target', 'pairs', 'sequence', 'shooter', 'dodge', 'paddle', 'snake', 'bricks'], g2: ['pipes', 'fault-finder', 'synchronizer', 'factory-flow'], g3: ['classifier', 'microcode'] };
+    const published = { g0: ['lights', 'wheels', 'sliding', 'maze', 'black-box'], g1: ['target', 'pairs', 'sequence', 'shooter', 'dodge', 'paddle', 'snake', 'bricks'], g2: ['pipes', 'crates', 'crossing', 'rhythm', 'detector', 'tunnel', 'fault-finder', 'synchronizer', 'factory-flow'], g3: ['classifier', 'microcode'] };
     await expect(sheet.locator('button[data-grid-game]')).toHaveCount(published[id].length);
     for (const title of published[id]) await expect(sheet.locator(`button[data-grid-game="${title}"]`)).toBeVisible();
     await expect(sheet).toHaveAttribute('data-grid-settings', game);
@@ -335,9 +335,9 @@ test.describe('G1 tactile', () => {
   });
 });
 
-test.describe('G1 action', () => {
+for (const group of ['G1 action', 'G2 industrie']) test.describe(group, () => {
   test.use({ hasTouch: true });
-  test('quatre jeux au toucher, pause et fermeture sans record', async ({ page }) => {
+  test('jeux au toucher, pause et fermeture sans record', async ({ page }) => {
     test.setTimeout(process.env.CI ? 180_000 : 90_000);
     await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
     const left = page.locator('[data-panel="left"]');
@@ -349,7 +349,12 @@ test.describe('G1 action', () => {
     const sheet = page.locator('[data-grid-settings]');
     const records = () => page.evaluate(() => localStorage.getItem('agi-r.mini-records'));
     const before = await records();
-    for (const game of ['snake', 'bricks', 'dodge', 'shooter']) {
+    const industrial = group === 'G2 industrie';
+    if (industrial) {
+      await sheet.locator('[data-mini-generation]').selectOption('g2');
+      await sheet.locator('[data-mini-apply]').click();
+    }
+    for (const game of industrial ? ['crates', 'detector', 'crossing', 'tunnel', 'rhythm'] : ['snake', 'bricks', 'dodge', 'shooter']) {
       await sheet.locator(`button[data-grid-game="${game}"]`).click();
       await expect(sheet.locator('[data-mini-preview]')).toHaveAttribute('data-mini-preview', game);
       const trial = sheet.locator('[data-mini-trial]');

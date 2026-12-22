@@ -25,3 +25,7 @@
 - **ARC-02 G0** (2026-12-21, base 79009947). Initial local 437,0 → 436,9 ko gzip hors boot. À la demande, moteur arcade +0,13 ko, Molettes +0,32 ko, grilles +0,12 ko et Labyrinthe +0,21 ko. [Mesures et captures](../status/2026-12-21-arc-02-g0.md).
 - **ARC-02 G1 Mémoire** (2026-12-22, base 5e5e02de). Initial local inchangé à 436,9 ko gzip hors boot. Modules différés en ko gzip, moteur 5,77 → 5,82, Paires 1,28 → 1,81, Séquence 1,31 → 1,66 et Cibles 0,76 → 1,55. [Recette et captures](../status/2026-12-22-arc-02-g1-memoire.md).
 - **ARC-02 G1 Action** (2026-12-22, base b57a91f8). Initial local 436,9 → 437,0 ko gzip hors boot. Modules différés en ko gzip, Serpent 0,99 → 1,26, Briques 1,06 → 1,38, Esquive 0,87 → 1,15 et Tir 0,87 → 1,46. [Rapport](../status/2026-12-22-arc-02-g1-action.md).
+
+### ARC-02 · G2 industrie
+
+Par rapport à db7dd8a4, le JS initial reste à 437,0 ko gzip hors boot (+25,5). Mesures Vite game, budget:game et budget:parts. À la demande en ko gzip, Caisses passe de 1,40 à 1,77, Détecteur de 1,68 à 2,03, Traversée de 1,06 à 1,41, Tunnel de 0,99 à 1,28 et Rythme de 0,94 à 1,20. Les cinq partagent industrial (0,28) et le runner arcade passe de 5,82 à 5,84. Aucun nouveau moteur en veille.

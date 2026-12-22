@@ -1,3 +1,5 @@
+import { mount as detector, detectorGame } from '../src/apps/mini-games/detector';
+import { mount as crates, cratesGame } from '../src/apps/mini-games/crates';
 import { mount as pairs, pairsGame } from '../src/apps/mini-games/pairs';
 import { mount as sequence, sequenceGame } from '../src/apps/mini-games/sequence';
 import { mount as target, sightGame } from '../src/apps/mini-games/target';
@@ -24,7 +26,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function harness(game: 'classifier' | 'paddle' | 'wheels' | 'maze' | 'pairs' | 'sequence' | 'target', session: object | undefined, win = vi.fn(() => true)) {
+function harness(game: 'classifier' | 'paddle' | 'crates' | 'detector' | 'wheels' | 'maze' | 'pairs' | 'sequence' | 'target', session: object | undefined, win = vi.fn(() => true)) {
   let now = 0, serial = 0;
   const frames = new Map<number, FrameRequestCallback>();
   vi.stubGlobal('performance', { now: () => now });
@@ -53,18 +55,18 @@ function harness(game: 'classifier' | 'paddle' | 'wheels' | 'maze' | 'pairs' | '
   vi.stubGlobal('localStorage', storage);
   const status = vi.fn();
   const draw = game === 'pairs' ? vi.spyOn(pairsGame, 'draw') : game === 'sequence' ? vi.spyOn(sequenceGame, 'draw')
-    : game === 'target' ? vi.spyOn(sightGame, 'draw') : game === 'wheels' ? vi.spyOn(wheelsGame, 'draw') : game === 'maze' ? vi.spyOn(mazeGame, 'draw')
+    : game === 'target' ? vi.spyOn(sightGame, 'draw') : game === 'crates' ? vi.spyOn(cratesGame, 'draw') : game === 'detector' ? vi.spyOn(detectorGame, 'draw') : game === 'wheels' ? vi.spyOn(wheelsGame, 'draw') : game === 'maze' ? vi.spyOn(mazeGame, 'draw')
     : game === 'classifier' ? vi.spyOn(classifierGame, 'draw') : vi.spyOn(paddleGame, 'draw');
-  const mount = { classifier, paddle, wheels, maze, pairs, sequence, target }[game];
-  const generation = game === 'classifier' ? 'g3' : game === 'wheels' || game === 'maze' ? 'g0' : 'g1';
+  const mount = { classifier, paddle, crates, detector, wheels, maze, pairs, sequence, target }[game];
+  const generation = game === 'detector' || game === 'crates' ? 'g2' : game === 'classifier' ? 'g3' : game === 'wheels' || game === 'maze' ? 'g0' : 'g1';
   const board = mount({ id: 'cabinet', session, solved: false, status, win, palette: paletteOf(undefined, generation),
     settings: { game, generation, size: 4, seed: 19 } });
   const key = (key: string, repeat = false) => canvas.dispatchEvent(Object.assign(new Event('keydown'), { key, repeat }));
-  const tap = (clientX: number, clientY: number) => canvas.dispatchEvent(Object.assign(new Event('pointerdown'), { clientX, clientY, pointerType: 'touch', button: 0 }));
+  const tap = (clientX: number, clientY: number, button = 0) => canvas.dispatchEvent(Object.assign(new Event('pointerdown'), { clientX, clientY, pointerType: button ? 'mouse' : 'touch', button }));
   return { board, doc, canvas, key, tap, draw, status, advance, frames, win, storage };
 }
 
-for (const game of ['classifier', 'paddle', 'maze', 'wheels'] as const) {
+for (const game of ['classifier', 'paddle', 'maze', 'crates', 'detector', 'wheels'] as const) {
   it(game + ' · dix secondes à 60 Hz sans entrée', () => {
     const { board, key, draw, status, advance, frames } = harness(game, {});
     advance(10);
@@ -273,3 +275,15 @@ for (const game of ['pairs', 'sequence', 'target'] as const) {
     expect(h.storage.setItem).not.toHaveBeenCalled();
   });
 }
+
+it('Détecteur · clic droit et barre tactile marquent sans ouvrir', () => {
+  const h = harness('detector', {});
+  h.key('Enter');
+  h.tap(240, 180, 2);
+  expect(h.canvas.dataset.miniStatus).toContain('Marquées : 1');
+  h.tap(240, 15);
+  h.tap(240, 180);
+  expect(h.canvas.dataset.miniStatus).toContain('Marquées : 0');
+  expect(h.frames.size).toBe(0);
+  h.board.dispose();
+});

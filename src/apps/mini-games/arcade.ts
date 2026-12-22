@@ -52,6 +52,7 @@ export interface ArcadeGame<S extends ArcadeState> {
   voice?(state: S): number;
   /** Games played by clicks only start at the first click on the board (default: any key or click). */
   readonly startsOnTap?: boolean;
+  readonly alternateTap?: true;
 }
 
 export const NO_INPUT: ArcadeInput = { left: false, right: false, up: false, down: false, pressed: new Set(), taps: [] };
@@ -255,14 +256,14 @@ export function arcade<S extends ArcadeState>(id: MiniGameId, game: ArcadeGame<S
     listen('blur', () => { held.clear(); if (state.phase === 'play') pause(true); });
     if (!game.eventDriven) listen('pointermove', event => { pointer = canvasPoint(canvas, event); });
     listen('pointerdown', event => {
-      if (game.eventDriven && (document.hidden || event.button !== 0)) return;
+      if (game.eventDriven && (document.hidden || (event.button !== 0 && !(game.alternateTap && event.button === 2)))) return;
       canvas.focus();
       const point = canvasPoint(canvas, event);
       pointer = point;
       if (pausedGame) { pause(false); return; }
       if (state.phase !== 'play') { start(); return; }
       if (game.eventDriven) {
-        advance({ ...NO_INPUT, taps: [point] }, 0);
+        advance({ ...NO_INPUT, taps: [event.button === 2 ? { ...point, alt: true } : point] }, 0);
         return;
       }
       taps.push(event.button === 2 ? { ...point, alt: true } : point);
