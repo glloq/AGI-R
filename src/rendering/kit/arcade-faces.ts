@@ -1,14 +1,20 @@
 import { BufferGeometry, Color, CanvasTexture, Float32BufferAttribute, Mesh, MeshBasicMaterial, SRGBColorSpace, type Object3D } from 'three';
-import { CABINET_COLORS, inkOn, MINI_GAMES, MINI_GAME_IDS, type MiniGameId } from '../../content/mini-games';
+import { CABINET_COLORS, gameLook, inkOn, MINI_GAMES, ALL_MINI_GAME_IDS, type MiniGameId } from '../../content/mini-games';
 import { miniGameIcon } from '../../content/mini-game-icons';
 import { arcadeMarqueeLayout, arcadeScreenLayout } from '../../content/terminal-screen';
 
 type Vec3 = readonly [number, number, number];
 
+type Look = ReturnType<typeof gameLook>;
+export function cabinetLook(mechanism: unknown) {
+  const grid = (mechanism as { grid?: Parameters<typeof gameLook>[0] } | undefined)?.grid;
+  return grid?.generation ? gameLook(grid) : undefined;
+}
+
 /** The game a cabinet shows: its terminal grid's game, `paddle` for an unknown one. */
 export function cabinetGame(mechanism: unknown): MiniGameId {
   const game = (mechanism as { grid?: { game?: string } } | undefined)?.grid?.game;
-  return (MINI_GAME_IDS as readonly string[]).includes(game ?? '') ? game as MiniGameId : 'paddle';
+  return (ALL_MINI_GAME_IDS as readonly string[]).includes(game ?? '') ? game as MiniGameId : 'paddle';
 }
 
 /** Canvas pixels per metre of the faces: enough to read the title from 2 m, a few kB of texture. */
@@ -82,9 +88,9 @@ function faces(title: Face, screen: Face, paintTitle: Paint, paintScreen: Paint,
 type Paint = (g: CanvasRenderingContext2D, w: number, h: number, done: () => void) => void;
 
 /** The title of the game, as large as fits, in the ink that reads on its colour. */
-function paintTitle(game: MiniGameId) {
+function paintTitle(game: MiniGameId, look?: Look) {
   return (g: CanvasRenderingContext2D, w: number, h: number, done: () => void) => {
-    const color = CABINET_COLORS[game];
+    const color = look?.accent ?? CABINET_COLORS[game];
     g.fillStyle = color;
     g.fillRect(0, 0, w, h);
     g.fillStyle = 'rgba(255,255,255,0.18)';
@@ -104,10 +110,10 @@ function paintTitle(game: MiniGameId) {
 }
 
 /** The attract picture: the game's icon large on a dark, scan-lined CRT, framed in its colour. */
-function paintAttract(game: MiniGameId) {
+function paintAttract(game: MiniGameId, look?: Look) {
   return (g: CanvasRenderingContext2D, w: number, h: number, done: () => void) => {
-    const color = CABINET_COLORS[game];
-    g.fillStyle = '#061012';
+    const color = look?.accent ?? CABINET_COLORS[game];
+    g.fillStyle = look?.background ?? '#061012';
     g.fillRect(0, 0, w, h);
     g.strokeStyle = color;
     g.lineWidth = Math.max(2, w * 0.025);
@@ -123,7 +129,7 @@ function paintAttract(game: MiniGameId) {
     const image = new Image();
     image.onload = () => { g.drawImage(image, (w - side) / 2, (h - side) / 2, side, side); scan(); };
     image.onerror = scan;
-    image.src = `data:image/svg+xml,${encodeURIComponent(miniGameIcon(game, Math.round(side)).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))}`;
+    image.src = `data:image/svg+xml,${encodeURIComponent(miniGameIcon(game, Math.round(side), color).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))}`;
   };
 }
 
@@ -143,7 +149,7 @@ export class ArcadeFaces {
    * `painted`: called when the picture changes after the first frame (the icon loads). `cabinet`:
    * the kit visual; its light part (the indicator) is joined to the faces: one draw call less.
    */
-  constructor(size: Vec3, game: MiniGameId, painted: () => void = () => undefined, cabinet?: Object3D, color = '#ffffff') {
+  constructor(size: Vec3, game: MiniGameId, painted: () => void = () => undefined, cabinet?: Object3D, color = '#ffffff', look?: Look) {
     const marquee = arcadeMarqueeLayout(size);
     const screen = arcadeScreenLayout(size);
     const lift = screen.half[2] + 0.004;
@@ -154,7 +160,7 @@ export class ArcadeFaces {
     this.mesh = faces(
       { width: marquee.width, height: marquee.height, center: marquee.center, right: [1, 0, 0], up: marquee.up },
       { width: screen.glass.width, height: screen.glass.height, center, right: screen.axes[0], up: screen.axes[1] },
-      paintTitle(game), paintAttract(game), painted, positions ? { positions, tint: new Color(color) } : undefined);
+      paintTitle(game, look), paintAttract(game, look), painted, positions ? { positions, tint: new Color(color) } : undefined);
     if (source && source !== this.light?.geometry) source.dispose();
     if (this.light && positions) {
       this.parent = this.light.parent ?? undefined;

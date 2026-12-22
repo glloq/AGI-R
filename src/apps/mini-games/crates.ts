@@ -3,6 +3,7 @@
  * one at a time, never pulled. Small boards drawn by hand (each checked solvable by a test), the
  * seed picks one of the level's boards and may mirror it. No loss: U takes a move back.
  */
+import { plate, probe } from './industrial';
 import { random } from '../../content/grid-games';
 import { arcade, arcadePreview, clear, block, orb, type ArcadeGame, type ArcadeState } from './arcade';
 
@@ -65,7 +66,7 @@ const rows = (state: CratesState) => state.walls.length / state.cols;
 const cellSize = (state: CratesState) => Math.floor(Math.min((W - 20) / state.cols, (H - 20) / rows(state), 56));
 
 export const cratesGame: ArcadeGame<CratesState> = {
-  width: W, height: H,
+  width: W, height: H, eventDriven: true,
   init(level, seed) {
     const next = random(seed);
     const boards = CRATE_BOARDS[level + 1]!;
@@ -86,6 +87,32 @@ export const cratesGame: ArcadeGame<CratesState> = {
     }
   },
   draw(g, state, palette) {
+    if (palette.generation === 'g2') {
+      g.fillStyle = palette.background; g.fillRect(0, 0, W, H);
+      const size = cellSize(state), left = (W - size * state.cols) / 2, top = (H - size * rows(state)) / 2;
+      state.walls.forEach((wall, cell) => {
+        const x = left + cell % state.cols * size, y = top + Math.floor(cell / state.cols) * size;
+        if (wall) { plate(g, x + 1, y + 1, size - 2, size - 2); return; }
+        const dock = state.goals[cell];
+        g.fillStyle = dock ? '#175048' : '#1b303d'; g.fillRect(x + 1, y + 1, size - 2, size - 2);
+        if (dock) {
+          g.strokeStyle = '#80ffb5'; g.lineWidth = 3; g.strokeRect(x + 3, y + 3, size - 6, size - 6);
+          g.fillStyle = '#80ffb5';
+          g.fillRect(x + size / 2 - 2, y + size / 4, 4, size / 2);
+          g.fillRect(x + size / 4, y + size / 2 - 2, size / 2, 4);
+        }
+        if (state.crates.includes(cell)) {
+          plate(g, x + 4, y + 4, size - 8, size - 8, dock ? '#80ffb5' : '#ffbd55');
+          g.fillStyle = palette.background;
+          if (dock) {
+            g.font = 'bold ' + Math.floor(size / 2) + 'px sans-serif'; g.textAlign = 'center';
+            g.fillText('✓', x + size / 2, y + size * 0.68);
+          } else for (let i = -1; i <= 1; i++) g.fillRect(x + size * (0.5 + i * 0.14) - 1, y + 10, 3, size - 20);
+        }
+      });
+      probe(g, left + (state.at % state.cols + 0.5) * size, top + (Math.floor(state.at / state.cols) + 0.5) * size, size * 0.3);
+      return;
+    }
     clear(g, W, H, palette);
     const size = cellSize(state), left = (W - size * state.cols) / 2, top = (H - size * rows(state)) / 2;
     state.walls.forEach((wall, cell) => {

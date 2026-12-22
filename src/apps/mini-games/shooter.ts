@@ -56,5 +56,52 @@ export const shooterGame: ArcadeGame<ShooterState> = {
   tally: state => ({ score: state.hits, hurt: state.escaped }),
 };
 
-export const mount = arcade('shooter', shooterGame);
-export const preview = arcadePreview(shooterGame);
+interface Sight extends ShooterState { lane: number }
+export const laneGame: ArcadeGame<Sight> = {
+  ...shooterGame, startsOnTap: false,
+  init: (level, seed, tune) => ({ ...shooterGame.init(level, seed, tune), lane: 2 }),
+  step(s, input, dt) {
+    for (const key of input.pressed) {
+      if (/^[1-5]$/.test(key)) s.lane = Number(key) - 1;
+      if (key === 'arrowup') s.lane = Math.max(0, s.lane - 1);
+      if (key === 'arrowdown') s.lane = Math.min(4, s.lane + 1);
+    }
+    const fire = input.pressed.has(' ') || input.pressed.has('enter');
+    shooterGame.step(s, fire && !input.taps.length ? { ...input, taps: [{ x: W / 2, y: 40 + s.lane * 62 }] } : input, dt);
+  },
+  draw(g, s, p) {
+    g.fillStyle = p.background; g.fillRect(0, 0, W, H);
+    g.font = 'bold 18px monospace'; g.textAlign = 'center';
+    for (let i = 0; i < 5; i++) {
+      const y = 40 + i * 62;
+      g.fillStyle = '#51427c';
+      for (let x = 36; x < W; x += 24) g.fillRect(x, y, 9, 3);
+      g.fillStyle = i === s.lane ? p.accent : p.ink;
+      g.fillText(String(i + 1), 15, y + 6);
+      if (i === s.lane) for (const sign of [-1, 1]) {
+        g.fillRect(219, y + sign * 21 - 2, 42, 4);
+        g.fillRect(238, y + sign * 21 - 6, 4, 12);
+      }
+    }
+    for (const d of s.drones) {
+      const x = Math.round(d.x);
+      g.fillStyle = '#ff7ab2'; g.fillRect(x - 12, d.y - 9, 24, 18);
+      g.fillRect(x - R, d.y - 3, 2 * R, 6);
+      g.fillStyle = p.background; g.fillRect(x - 9, d.y - 6, 18, 9);
+      g.fillStyle = p.ink; g.fillRect(x - 3 + Math.sign(d.vx) * 5, d.y - 3, 6, 6);
+      g.fillStyle = p.accent; g.fillRect(x - Math.sign(d.vx) * 21 - 3, d.y - 3, 6, 6);
+    }
+    g.fillStyle = '#67eaff';
+    for (const f of s.flash) {
+      const r = Math.round(30 - f.t * 80);
+      for (const dx of [-1, 1]) for (const dy of [-1, 1]) g.fillRect(Math.round(f.x) + dx * r, f.y + dy * r, 6, 6);
+    }
+    g.fillText('1–5  /  ESPACE  /  TOUCHER', 240, 342);
+  },
+};
+const classic = arcade('shooter', shooterGame), modern = arcade('shooter', laneGame);
+export const mount: typeof classic = context => (context.palette.generation === 'g1' ? modern : classic)(context);
+
+const oldPreview = arcadePreview(shooterGame), newPreview = arcadePreview(laneGame);
+export const preview: typeof oldPreview = (canvas, settings, palette) =>
+  (palette.generation === 'g1' ? newPreview : oldPreview)(canvas, settings, palette);
