@@ -1,0 +1,503 @@
+{
+  "version": 1,
+  "morceaux": [
+    {
+      "id": "relais-de-garde",
+      "titre": "Relais de garde",
+      "famille": "Atelier · exploration",
+      "fichier": "01-boucles/relais-de-garde.mid",
+      "bpm": 88,
+      "temps": 32,
+      "pistes": 3,
+      "octets": 823,
+      "lecture": "boucle",
+      "styleLab": "atelier",
+      "echo": 0.22
+    },
+    {
+      "id": "sas-eteint",
+      "titre": "Sas éteint",
+      "famille": "Salle sombre · énigme optique",
+      "fichier": "01-boucles/sas-eteint.mid",
+      "bpm": 64,
+      "temps": 32,
+      "pistes": 3,
+      "octets": 391,
+      "lecture": "boucle",
+      "styleLab": "atelier",
+      "echo": 0.22
+    },
+    {
+      "id": "rendement-sourire",
+      "titre": "Rendement & Sourire",
+      "famille": "Accueil · radio Zindustries",
+      "fichier": "01-boucles/rendement-sourire.mid",
+      "bpm": 106,
+      "temps": 32,
+      "pistes": 4,
+      "octets": 881,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.22
+    },
+    {
+      "id": "borne-de-service",
+      "titre": "Borne de service",
+      "famille": "Arcade · énergie rétro",
+      "fichier": "01-boucles/borne-de-service.mid",
+      "bpm": 128,
+      "temps": 32,
+      "pistes": 3,
+      "octets": 1103,
+      "lecture": "boucle",
+      "styleLab": "console",
+      "echo": 0.22
+    },
+    {
+      "id": "chambre-des-miroirs",
+      "titre": "Chambre des miroirs",
+      "famille": "Salle calme · découverte",
+      "fichier": "01-boucles/chambre-des-miroirs.mid",
+      "bpm": 76,
+      "temps": 32,
+      "pistes": 3,
+      "octets": 502,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.22
+    },
+    {
+      "id": "bienvenue-au-complexe",
+      "titre": "Bienvenue au Complexe",
+      "famille": "Accueil",
+      "fichier": "02-zindustries/bienvenue-au-complexe.mid",
+      "bpm": 112,
+      "temps": 32,
+      "pistes": 4,
+      "octets": 961,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.18
+    },
+    {
+      "id": "graisse-et-relais",
+      "titre": "Graisse et relais",
+      "famille": "Maintenance",
+      "fichier": "02-zindustries/graisse-et-relais.mid",
+      "bpm": 91,
+      "temps": 32,
+      "pistes": 3,
+      "octets": 743,
+      "lecture": "boucle",
+      "styleLab": "atelier",
+      "echo": 0.18
+    },
+    {
+      "id": "entretien-annuel",
+      "titre": "Entretien annuel",
+      "famille": "RH",
+      "fichier": "02-zindustries/entretien-annuel.mid",
+      "bpm": 138,
+      "temps": 24,
+      "pistes": 3,
+      "octets": 502,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.18
+    },
+    {
+      "id": "cadence-nominale",
+      "titre": "Cadence nominale",
+      "famille": "Production",
+      "fichier": "02-zindustries/cadence-nominale.mid",
+      "bpm": 122,
+      "temps": 32,
+      "pistes": 3,
+      "octets": 1127,
+      "lecture": "boucle",
+      "styleLab": "console",
+      "echo": 0.18
+    },
+    {
+      "id": "etage-reserve",
+      "titre": "Étage réservé",
+      "famille": "Direction",
+      "fichier": "02-zindustries/etage-reserve.mid",
+      "bpm": 66,
+      "temps": 32,
+      "pistes": 3,
+      "octets": 431,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.18
+    },
+    {
+      "id": "protocole-04",
+      "titre": "Protocole 04",
+      "famille": "Tests",
+      "fichier": "02-zindustries/protocole-04.mid",
+      "bpm": 97,
+      "temps": 32,
+      "pistes": 3,
+      "octets": 352,
+      "lecture": "boucle",
+      "styleLab": "atelier",
+      "echo": 0.18
+    },
+    {
+      "id": "conforme",
+      "titre": "Conforme !",
+      "famille": "Réussite · une fois",
+      "fichier": "02-zindustries/conforme.mid",
+      "bpm": 150,
+      "temps": 4,
+      "pistes": 3,
+      "octets": 190,
+      "lecture": "une-fois",
+      "styleLab": "salon",
+      "echo": 0.18
+    },
+    {
+      "id": "bal-du-personnel",
+      "titre": "Bal du personnel",
+      "famille": "Fête",
+      "fichier": "02-zindustries/bal-du-personnel.mid",
+      "bpm": 114,
+      "temps": 32,
+      "pistes": 4,
+      "octets": 1297,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.18
+    },
+    {
+      "id": "mise-au-rebut",
+      "titre": "Mise au rebut",
+      "famille": "Désespoir",
+      "fichier": "02-zindustries/mise-au-rebut.mid",
+      "bpm": 57,
+      "temps": 32,
+      "pistes": 3,
+      "octets": 394,
+      "lecture": "boucle",
+      "styleLab": "atelier",
+      "echo": 0.18
+    },
+    {
+      "id": "tapis-roulant",
+      "titre": "Tapis roulant",
+      "famille": "Électro industrielle",
+      "fichier": "03-palette/tapis-roulant.mid",
+      "bpm": 132,
+      "temps": 32,
+      "pistes": 3,
+      "octets": 1404,
+      "lecture": "boucle",
+      "styleLab": "console",
+      "echo": 0.15,
+      "arrangement": [
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.8
+        },
+        {
+          "instrument": "orgue",
+          "volume": 0.6
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.58
+        }
+      ]
+    },
+    {
+      "id": "bulle-de-decompression",
+      "titre": "Bulle de décompression",
+      "famille": "Ambient",
+      "fichier": "03-palette/bulle-de-decompression.mid",
+      "bpm": 54,
+      "temps": 32,
+      "pistes": 2,
+      "octets": 350,
+      "lecture": "boucle",
+      "styleLab": "atelier",
+      "echo": 0.15,
+      "arrangement": [
+        {
+          "instrument": "nappe",
+          "volume": 0.62
+        },
+        {
+          "instrument": "flute",
+          "volume": 0.85
+        }
+      ]
+    },
+    {
+      "id": "pointage-56",
+      "titre": "Pointage 5/4",
+      "famille": "Jazz d’atelier",
+      "fichier": "03-palette/pointage-56.mid",
+      "bpm": 118,
+      "temps": 20,
+      "pistes": 3,
+      "octets": 795,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.15,
+      "arrangement": [
+        {
+          "instrument": "basse",
+          "volume": 0.85
+        },
+        {
+          "instrument": "piano",
+          "volume": 0.9
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.58
+        }
+      ]
+    },
+    {
+      "id": "demarrage-a-froid",
+      "titre": "Démarrage à froid",
+      "famille": "Synthwave",
+      "fichier": "03-palette/demarrage-a-froid.mid",
+      "bpm": 98,
+      "temps": 32,
+      "pistes": 4,
+      "octets": 1534,
+      "lecture": "boucle",
+      "styleLab": "console",
+      "echo": 0.15,
+      "arrangement": [
+        {
+          "instrument": "meneur",
+          "volume": 1
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.8
+        },
+        {
+          "instrument": "cordes",
+          "volume": 0.62
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.58
+        }
+      ]
+    },
+    {
+      "id": "vide-entre-deux-sas",
+      "titre": "Vide entre deux sas",
+      "famille": "Minimalisme · 7/8",
+      "fichier": "03-palette/vide-entre-deux-sas.mid",
+      "bpm": 104,
+      "temps": 28,
+      "pistes": 3,
+      "octets": 670,
+      "lecture": "boucle",
+      "styleLab": "atelier",
+      "echo": 0.15,
+      "arrangement": [
+        {
+          "instrument": "marimba",
+          "volume": 0.85
+        },
+        {
+          "instrument": "cloche",
+          "volume": 0.58
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.58
+        }
+      ]
+    },
+    {
+      "id": "conges-refuses",
+      "titre": "Congés refusés",
+      "famille": "Dub",
+      "fichier": "03-palette/conges-refuses.mid",
+      "bpm": 72,
+      "temps": 32,
+      "pistes": 3,
+      "octets": 1182,
+      "lecture": "boucle",
+      "styleLab": "console",
+      "echo": 0.41,
+      "arrangement": [
+        {
+          "instrument": "basse",
+          "volume": 0.8
+        },
+        {
+          "instrument": "orgue",
+          "volume": 0.77
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.58
+        }
+      ]
+    },
+    {
+      "id": "protocoles-de-chute",
+      "titre": "Protocoles de chute",
+      "famille": "Breakbeat",
+      "fichier": "03-palette/protocoles-de-chute.mid",
+      "bpm": 164,
+      "temps": 32,
+      "pistes": 3,
+      "octets": 1097,
+      "lecture": "boucle",
+      "styleLab": "console",
+      "echo": 0.15,
+      "arrangement": [
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.8
+        },
+        {
+          "instrument": "meneur",
+          "volume": 0.85
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.58
+        }
+      ]
+    },
+    {
+      "id": "le-cube-et-le-sceau",
+      "titre": "Le cube et le sceau",
+      "famille": "Canon mécanique",
+      "fichier": "03-palette/le-cube-et-le-sceau.mid",
+      "bpm": 88,
+      "temps": 32,
+      "pistes": 3,
+      "octets": 1272,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.15,
+      "arrangement": [
+        {
+          "instrument": "orgue",
+          "volume": 0.86
+        },
+        {
+          "instrument": "piano",
+          "volume": 0.64
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.8
+        }
+      ]
+    },
+    {
+      "id": "badge-en-poche",
+      "titre": "Badge en poche",
+      "famille": "Funk syncopé",
+      "fichier": "03-palette/badge-en-poche.mid",
+      "bpm": 107,
+      "temps": 32,
+      "pistes": 4,
+      "octets": 1785,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.15,
+      "arrangement": [
+        {
+          "instrument": "basse",
+          "volume": 0.8
+        },
+        {
+          "instrument": "piano",
+          "volume": 0.72
+        },
+        {
+          "instrument": "marimba",
+          "volume": 0.77
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.58
+        }
+      ]
+    },
+    {
+      "id": "la-derniere-lampe",
+      "titre": "La dernière lampe",
+      "famille": "Complainte au piano",
+      "fichier": "03-palette/la-derniere-lampe.mid",
+      "bpm": 63,
+      "temps": 32,
+      "pistes": 1,
+      "octets": 354,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.15,
+      "arrangement": [
+        {
+          "instrument": "piano",
+          "volume": 0.94
+        }
+      ]
+    },
+    {
+      "id": "evasion-en-mode-demo",
+      "titre": "Évasion en mode démo",
+      "famille": "Chiptune frénétique",
+      "fichier": "03-palette/evasion-en-mode-demo.mid",
+      "bpm": 148,
+      "temps": 32,
+      "pistes": 2,
+      "octets": 839,
+      "lecture": "boucle",
+      "styleLab": "console",
+      "echo": 0.15,
+      "arrangement": [
+        {
+          "instrument": "console",
+          "volume": 0.9
+        },
+        {
+          "instrument": "triangle",
+          "volume": 0.8
+        }
+      ]
+    },
+    {
+      "id": "cloture-des-comptes",
+      "titre": "Clôture des comptes",
+      "famille": "Marche funèbre",
+      "fichier": "03-palette/cloture-des-comptes.mid",
+      "bpm": 69,
+      "temps": 32,
+      "pistes": 3,
+      "octets": 708,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.15,
+      "arrangement": [
+        {
+          "instrument": "cordes",
+          "volume": 0.62
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.8
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.58
+        }
+      ]
+    }
+  ]
+}
