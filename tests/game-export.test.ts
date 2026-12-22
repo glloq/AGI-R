@@ -50,7 +50,8 @@ describe('export pour le jeu : seulement ce que le niveau utilise (ADR 0097)', (
       expect(level.bytes.after, scene.key).toBeLessThan(JSON.stringify(roomSchema.parse(gameTerminals(room))).length);
       expect(JSON.stringify(gameLevel(read).room), scene.key).toBe(JSON.stringify(level.room));
     }
-  });
+    // Every level of the Lab, exported twice: about 3 s alone, more beside the other tests.
+  }, 30_000);
 
   it('joué côte à côte avec la salle d’origine, même parcours et mêmes E : le même monde à chaque tick', async () => {
     const rooms = await loadLabScenes();
