@@ -1,6 +1,7 @@
 import type { Entity } from '../content/room';
 import { isWear, type FloorLine } from '../content/route-schema';
-import { wearStrip, wornPaths, type WornPath } from './floor-wear';
+import { wearStrip } from './floor-wear';
+import { wornPaths, type WornPath } from './floor-wear-joints';
 import { layerAt, WEAR_LAYERS, WearCells, weldCells } from './floor-wear-cells';
 import type * as terrain from '../runtime/terrain';
 
@@ -525,10 +526,10 @@ export interface WearMesh {
 type WornGround = Map<string, { readonly piece: Piece; readonly cells: WearCells }>;
 
 /** Adds a wear (docs/149): its strip cut by the ground pieces. The face of a step takes none: nobody walks there. */
-function addWear(groundOf: (mover?: string) => WornGround, { route, path: points, joined }: WornPath, terrain: Terrain) {
+function addWear(groundOf: (mover?: string) => WornGround, { route, path: points, fades, from }: WornPath, terrain: Terrain) {
   const path = pathOf(points);
   if (path.length <= 0) return;
-  const strip = wearStrip(route, path.length, joined);
+  const strip = wearStrip(route, path.length, fades, from);
   const color = route.tint ? linear(route.tint) : [0, 0, 0] as const;
   for (const piece of piecesOf(path, terrain)) {
     const ground = groundOf(piece.mover);

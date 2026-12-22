@@ -5,7 +5,8 @@ import type { Entity } from '../src/content/room';
 import { MARKING_PRESETS, presetOf, WEAR_PRESETS } from '../src/content/route-presets';
 import { floorLineSchema, floorLinesOf, isWear, type FloorLine } from '../src/content/route-schema';
 import { floorLinesMesh } from '../src/rendering/floor-line-mesh';
-import { joinWear, roundedPath, TRACK_SPAN, WEAR_MARGIN, WEAR_PICTURE, wearPicture, wearStrip, wornPaths } from '../src/rendering/floor-wear';
+import { joinWear, roundedPath, TRACK_SPAN, WEAR_MARGIN, WEAR_PICTURE, wearPicture, wearStrip } from '../src/rendering/floor-wear';
+import { wornPaths } from '../src/rendering/floor-wear-joints';
 import * as terrain from '../src/runtime/terrain';
 
 const wear = (input: Partial<FloorLine>): FloorLine => floorLineSchema.parse({ id: 'usure', profile: 'floor-line', style: 'steps', width: 0.6, points: [[0, 0], [4, 0]], ...input });
@@ -120,13 +121,72 @@ describe('usure au sol (docs/149)', () => {
     const main = wear({ id: 'a', points: [[0, 0], [4, 0]] });
     const branch = wear({ id: 'b', width: 0.25, points: [[2, 0], [2, 3]] });
     const [, joined] = wornPaths([main, branch]);
-    expect(joined!.joined[0]).toBeGreaterThan(0);
-    expect(joined!.joined[1]).toBe(0);
-    expect(joined!.path[0]![1]).toBeLessThan(0);
-    const strip = wearStrip(branch, 3 + joined!.joined[0], joined!.joined);
+    const past = -joined!.path[0]![1];
+    expect(past).toBeGreaterThan(0);
+    expect(joined!.path.at(-1)).toEqual([2, 3]);
+    const strip = wearStrip(branch, 3 + past, joined!.fades);
     // At the edge of the main way it is as dark as further on.
-    expect(strip.at(joined!.joined[0] + 0.3, 0).alpha).toBeGreaterThan(0.45);
+    expect(strip.at(past + 0.3, 0).alpha).toBeGreaterThan(0.45);
     expect(strip.at(0, 0).alpha).toBe(0);
+  });
+
+  describe('aiguillages des chenilles', () => {
+    const main = wear({ id: 'a', style: 'tracks', width: 0.34, points: [[0, 0], [6, 0]] });
+    const track = (points: [number, number][], extra = {}) => wear({ id: 'b', style: 'tracks', width: 0.34, points, ...extra });
+    const branches = (branch: FloorLine, on = main) => wornPaths([on, branch]).filter(item => item.route === branch);
+    /** Sharpest turn of a path (degrees from one side to the next). */
+    const sharpest = (path: readonly (readonly [number, number])[]) => Math.max(...path.slice(2).map((c, i) => {
+      const [a, b] = [path[i]!, path[i + 1]!];
+      const turn = Math.atan2(c[1] - b[1], c[0] - b[0]) - Math.atan2(b[1] - a[1], b[0] - a[0]);
+      return Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) * 180 / Math.PI;
+    }));
+
+    it('à 45°, un seul arc, du côté où elle penche, jusque dans l’axe de l’autre', () => {
+      const worn = branches(track([[1, -2], [3, 0]]));
+      expect(worn).toHaveLength(1);
+      const { path } = worn[0]!;
+      expect(path.at(-1)![0]).toBeGreaterThan(3.5);
+      expect(path.at(-1)![1]).toBeCloseTo(0, 6);
+      expect(path.at(-2)![1]).toBeCloseTo(0, 6);
+      expect(sharpest(path)).toBeLessThan(10);
+    });
+
+    it('à 90°, un arc de chaque côté ; barres dans la suite l’une de l’autre', () => {
+      for (const points of [[[3, -2], [3, 0]], [[3, 0], [3, -2]]] as [number, number][][]) {
+        const branch = track(points);
+        const worn = branches(branch);
+        expect(worn).toHaveLength(2);
+        const ends = worn.map(({ path }) => path.find(point => Math.abs(point[1]) < 1e-6)![0]).sort();
+        expect(ends[0]).toBeLessThan(2.7);
+        expect(ends[1]).toBeGreaterThan(3.3);
+        for (const { path } of worn) expect(sharpest(path)).toBeLessThan(15);
+        // The same point of the branch, before the curves, shows the same bar in both.
+        const bar = ({ path, fades, from }: (typeof worn)[number]) => {
+          let s = 0;
+          for (let i = 1; i < path.length; i++) {
+            const [a, b] = [path[i - 1]!, path[i]!];
+            if (a[0] === 3 && b[0] === 3 && Math.min(a[1], b[1]) < -0.8 && Math.max(a[1], b[1]) > -0.8) return wearStrip(branch, 9, fades, from).at(s + Math.abs(-0.8 - a[1]), 0).u;
+            s += Math.hypot(b[0] - a[0], b[1] - a[1]);
+          }
+          throw new Error('not on the branch');
+        };
+        expect(bar(worn[1]!)).toBeCloseTo(bar(worn[0]!), 6);
+      }
+    });
+
+    it('au bout de l’autre, elle ne tourne que là où il y a une trace ; le coin est laissé à l’arc', () => {
+      const worn = wornPaths([main, track([[6, -2], [6, 0]])]);
+      expect(worn).toHaveLength(2);
+      expect(worn[0]!.path.at(-1)![0]).toBeLessThan(5.8);
+      expect(worn[1]!.path.at(-1)![0]).toBeLessThan(5.5);
+    });
+
+    it('angles à zéro : droit dans l’autre ; sur un passage : elle s’y fond', () => {
+      const straight = branches(track([[3, -2], [3, 0]], { bend: 0 }));
+      expect(straight).toHaveLength(1);
+      expect(straight[0]!.path.every(point => point[0] === 3)).toBe(true);
+      expect(branches(track([[3, -2], [3, 0]]), { ...main, style: 'steps' })).toHaveLength(1);
+    });
   });
 
   it('un point tracé près d’une usure se pose sur son bout, sinon sur son milieu', () => {
@@ -153,6 +213,6 @@ describe('usure au sol (docs/149)', () => {
   it('Complexe montre les usures', () => {
     const room = complexeRoom();
     const worn = floorLinesOf(room.routes).filter(isWear);
-    expect(worn.map(line => `${line.style}:${line.width}`).sort()).toEqual(['steps:0.25', 'steps:0.4', 'steps:0.6', 'tracks:0.34']);
+    expect(worn.map(line => `${line.style}:${line.width}`).sort()).toEqual(['steps:0.25', 'steps:0.4', 'steps:0.6', 'tracks:0.34', 'tracks:0.34', 'tracks:0.34']);
   });
 });

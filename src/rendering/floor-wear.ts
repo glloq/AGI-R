@@ -10,7 +10,7 @@ import type { FloorLine } from '../content/route-schema';
  * needs no light of its own and takes the colour of whatever floor is under it.
  */
 
-type P2 = readonly [number, number];
+export type P2 = readonly [number, number];
 
 /** The strip is wider than the wear it shows: its soft edge fades in this margin. */
 export const WEAR_MARGIN = 1.3;
@@ -21,7 +21,7 @@ export const WEAR_STRENGTH = 0.7;
 /** Distance between two knots of the strip (m): its darkness and its edge drift from one to the next. */
 const KNOT = 0.6;
 /** Both ends fade over this length (m), a third of a short path at most. */
-const FADE = 0.5;
+export const FADE = 0.5;
 /** R-01's tracks (public/robot/r01-beta.glb): 34 cm over both, each 8 cm wide. */
 export const TRACK_SPAN = 0.34;
 const TRACK_SHARE = 0.08 / TRACK_SPAN;
@@ -72,16 +72,18 @@ export interface WearStrip {
   at(s: number, o: number): { readonly u: number; readonly v: number; readonly alpha: number };
 }
 
-/** Nearest point of a path, and its distance. */
-export function nearestOn(path: readonly P2[], [x, z]: P2): { readonly point: P2; readonly distance: number } {
-  let best = { point: path[0]!, distance: Infinity };
+/** Nearest point of a path, its distance, and how far along the path it is. */
+export function nearestOn(path: readonly P2[], [x, z]: P2): { readonly point: P2; readonly distance: number; readonly s: number } {
+  let best = { point: path[0]!, distance: Infinity, s: 0 };
+  let before = 0;
   for (let i = 1; i < path.length; i++) {
     const [a, b] = [path[i - 1]!, path[i]!];
     const [dx, dz] = [b[0] - a[0], b[1] - a[1]];
     const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
     const point: P2 = [a[0] + dx * t, a[1] + dz * t];
     const distance = Math.hypot(x - point[0], z - point[1]);
-    if (distance < best.distance) best = { point, distance };
+    if (distance < best.distance) best = { point, distance, s: before + t * Math.hypot(dx, dz) };
+    before += Math.hypot(dx, dz);
   }
   return best;
 }
@@ -99,50 +101,28 @@ export function joinWear(point: P2, others: readonly FloorLine[]): { readonly po
   if (best) return best;
   for (const other of others) {
     const near = nearestOn(roundedPath(other.points, wearBend(other)), point);
-    if (near.distance <= Math.max(0.12, other.width / 2) && (!best || near.distance < best.distance)) best = { ...near, id: other.id };
+    if (near.distance <= Math.max(0.12, other.width / 2) && (!best || near.distance < best.distance)) best = { point: near.point, distance: near.distance, id: other.id };
   }
   return best;
 }
 
-/** A wear ready to be cut on the ground: its path, and how each end meets another wear. */
-export interface WornPath { readonly route: FloorLine; readonly path: readonly P2[]; readonly joined: readonly [number, number] }
-
 /**
- * The paths of the wears, those whose end lies on another one (or on their own start) carried a
- * little past its middle: that end does not fade before the junction, it melts into the other.
+ * The strip along a path of `length` metres. `fades`: how long each end takes to melt; `from`: where the
+ * path starts in the picture (m), so that a second branch of the same wear carries on its bars.
  */
-export function wornPaths(routes: readonly FloorLine[]): WornPath[] {
-  const paths = routes.map(route => roundedPath(route.points, wearBend(route)));
-  return routes.map((route, index) => {
-    const path = paths[index]!;
-    const loop = path.length > 3 && Math.hypot(path[0]![0] - path.at(-1)![0], path[0]![1] - path.at(-1)![1]) < 0.05;
-    const reach = (end: P2) => routes.reduce((most, other, i) => (i !== index && nearestOn(paths[i]!, end).distance <= other.width / 2 ? Math.max(most, (other.style === 'tracks' ? 0.5 : 0.3) * other.width) : most), loop ? 0.3 * route.width : 0);
-    const beyond = (end: P2, from: P2, by: number): P2 => {
-      const length = Math.hypot(end[0] - from[0], end[1] - from[1]) || 1;
-      return [end[0] + (end[0] - from[0]) / length * by, end[1] + (end[1] - from[1]) / length * by];
-    };
-    const joined = [reach(path[0]!), reach(path.at(-1)!)] as const;
-    const longer = [...path];
-    if (joined[0]) longer[0] = beyond(path[0]!, path[1]!, joined[0]);
-    if (joined[1]) longer[longer.length - 1] = beyond(path.at(-1)!, path.at(-2)!, joined[1]);
-    return { route, path: longer, joined };
-  });
-}
-
-export function wearStrip(route: FloorLine, length: number, joined: readonly [number, number] = [0, 0]): WearStrip {
+export function wearStrip(route: FloorLine, length: number, fades: readonly [number, number] = [FADE, FADE], from = 0): WearStrip {
   const tracks = route.style === 'tracks';
   const seed = seedOf(route.id);
   const half = route.width * WEAR_MARGIN / 2;
   const strength = route.strength ?? WEAR_STRENGTH;
-  // A joined end stays dark up to the middle of the other wear, then melts into it.
-  const [head, tail] = joined.map(past => Math.min(past ? Math.max(0.12, past * 0.9) : FADE, length / 3)) as [number, number];
+  const [head, tail] = fades.map(fade => Math.min(fade, length / 3)) as [number, number];
   const count = Math.max(1, Math.round((length - head - tail) / KNOT));
   const knots = [0, ...Array.from({ length: count + 1 }, (_, i) => head + (length - head - tail) * i / count), length];
   const last = knots.length - 1;
   const dark = knots.map((_, i) => (i === 0 || i === last ? 0 : strength * (0.72 + 0.28 * chance(seed, i))));
   // People do not walk on a ruler; a robot does.
   const drift = knots.map((_, i) => (tracks ? 0 : (chance(seed, i + 1000) - 0.5) * 0.16 * route.width));
-  const start = chance(seed, 5000);
+  const start = chance(seed, 5000) + from / REPEAT[tracks ? 'tracks' : 'steps'];
   const read = (values: readonly number[], s: number) => {
     let i = 0;
     while (i < last - 1 && knots[i + 1]! < s) i++;
