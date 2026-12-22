@@ -960,6 +960,11 @@ export class World {
     this.terminals?.dispose();
   }
 
+  /** LIENS-15: why a reaction ended the play (empty: no reason given); undefined while it goes on. */
+  failure: string | undefined;
+  /** R-01 took an exit: nothing can lose this play any more. */
+  won = false;
+
   private reactionHost() {
     return {
       signal: (id: string) => this.signals.get(id),
@@ -983,6 +988,7 @@ export class World {
       ziaNetwork: (value: ZiaNetwork | 'rooms') => { this.zia.setNetwork(value); this.changes++; },
       dialogue: (id: string) => { if (this.dialogues.start(id)) this.changes++; },
       scores: (board: string | undefined) => this.showScores(board),
+      lose: (text: string | undefined) => { if (this.failure === undefined && !this.won) { this.failure = text ?? ''; this.changes++; } },
       ziaMood: (who?: AiCastId) => this.zia.moodOf(who ?? 'zia'),
       ziaAffection: (who?: AiCastId) => this.zia.affectionOf(who ?? 'zia'), ziaHeard: (id: string, who?: AiCastId) => this.zia.heard(id, who ?? 'zia'),
       history: () => this.history,
@@ -1200,6 +1206,7 @@ export class World {
       ...(this.zia.snapshot() ? { zia: this.zia.snapshot() } : {}),
       ...(this.dialogues.snapshot() ? { dialogues: this.dialogues.snapshot() } : {}),
       ...(this.stats.snapshot() ? { stats: this.stats.snapshot() } : {}),
+      ...(this.failure !== undefined ? { failure: this.failure } : {}),
     };
   }
 
@@ -1330,6 +1337,7 @@ export class World {
     this.zia.restore(state.zia);
     this.dialogues.restore(state.dialogues);
     this.stats.restore(state.stats);
+    this.failure = state.failure;
     this.inventory.clear();
     for (const id of state.inventory) this.inventory.add(id);
     this.away.clear();
@@ -1476,8 +1484,8 @@ export class World {
 
   /** Applies one validated player action; the result tells the UI what happened. */
   apply(action: WorldAction): boolean | 'stowed' | ReturnType<World['toggleGrip']> | ReturnType<World['submitAnswer']> | TerminalResult {
-    // An empty battery stops every powered action; the room has to be restarted.
-    if (this.body.empty) return false;
+    // An empty battery stops every powered action, a lost play too; the room has to be restarted.
+    if (this.body.empty || this.failure !== undefined) return false;
     if (action.type === 'cinematic-skip') return this.animation?.skip(TICK_SECONDS) === true && this.changed(true);
     if (action.type === 'capsule-start') return this.capsules.begin() && this.changed(true);
     // Answering ZIA is not an action of the robot: allowed during a cinematic too.
@@ -3235,7 +3243,8 @@ export class World {
     // A cinematic drives the robot through its tracks, or at least keeps the player from doing so;
     // so does a reaction that « prend la main » (v35).
     const directed = this.animation?.robotDrive();
-    if (directed) ({ throttle, steering } = directed);
+    if (this.failure !== undefined) throttle = steering = 0;
+    else if (directed) ({ throttle, steering } = directed);
     else if (this.animation?.locked || this.reactions?.lock) throttle = steering = 0;
     // Closed in its start capsule (v74): the first move opens it; R-01 waits, spending nothing.
     const starting = this.capsules.starting;

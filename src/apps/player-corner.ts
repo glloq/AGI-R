@@ -126,9 +126,8 @@ export function mountPlayerCorner(host: HTMLElement, source: () => CornerSource,
   const over = Object.assign(document.createElement('div'), { className: 'player-over' });
   over.dataset.gameOver = '';
   over.setAttribute('role', 'alertdialog');
-  over.setAttribute('aria-label', 'Batterie vide');
   over.hidden = true;
-  let overShown = false;
+  let overShown: string | undefined;
   // Under 5 % (greg, 2026-12-12): random zones of the view lag behind, frozen for a moment. A small
   // 2D canvas copies a piece of the frame just drawn (one drawImage now and then, no extra 3D draw).
   const lag = Object.assign(document.createElement('div'), { className: 'player-lag' });
@@ -174,28 +173,30 @@ export function mountPlayerCorner(host: HTMLElement, source: () => CornerSource,
   }
   corner.append(battery, mute, gear, detail);
   host.append(corner, charge, glitch, lag, over);
-  function showOver(on: boolean) {
-    if (on === overShown) return false;
-    overShown = on;
-    over.hidden = !on;
-    if (!on) {
-      over.replaceChildren();
-      return true;
-    }
+  /** `reason`: undefined while the play goes on, null for an empty battery, else what the author's logic says (LIENS-15). */
+  function showOver(reason: string | null | undefined) {
+    const key = reason === undefined ? undefined : `${reason}`;
+    if (key === overShown) return false;
+    overShown = key;
+    over.hidden = key === undefined;
+    over.replaceChildren();
+    if (key === undefined) return true;
+    const heading = reason === null ? 'LOW BATTERY' : 'PARTIE PERDUE';
+    over.setAttribute('aria-label', reason === null ? 'Batterie vide' : 'Partie perdue');
     const line = GAME_OVER_LINES[Math.floor(Math.random() * GAME_OVER_LINES.length)]!;
-    const title = Object.assign(document.createElement('strong'), { className: 'player-over-title', textContent: 'LOW BATTERY' });
-    title.dataset.text = 'LOW BATTERY';
-    const sub = Object.assign(document.createElement('span'), { className: 'player-over-line', textContent: `> ${line}_` });
+    const title = Object.assign(document.createElement('strong'), { className: 'player-over-title', textContent: heading });
+    title.dataset.text = heading;
+    const sub = Object.assign(document.createElement('span'), { className: 'player-over-line', textContent: reason || `> ${line}_` });
     over.append(title, sub);
     if (actions.restart) {
-      const go = Object.assign(document.createElement('button'), { type: 'button', className: 'player-over-go', textContent: 'GO TO NEURAL BOOT' });
+      const go = Object.assign(document.createElement('button'), { type: 'button', className: 'player-over-go', textContent: reason === null ? 'GO TO NEURAL BOOT' : 'RECOMMENCER' });
       go.dataset.gameOverRestart = '';
       go.title = 'Relancer le niveau depuis zéro';
       const restart = actions.restart;
       go.onclick = () => restart();
       over.append(go);
       // The screen is the only thing left to do: Entrée or Espace on the button.
-      setTimeout(() => { if (overShown && go.isConnected) go.focus({ preventScroll: true }); }, 1200);
+      setTimeout(() => { if (overShown !== undefined && go.isConnected) go.focus({ preventScroll: true }); }, 1200);
     }
     return true;
   }
@@ -250,9 +251,9 @@ export function mountPlayerCorner(host: HTMLElement, source: () => CornerSource,
     /**
      * The battery: its level (0 to 1), or undefined in a room without battery, whether R-01 is
      * charging, and the lines of its detail; `drawn`: the view's canvas when a frame was just drawn
-     * (a lagging zone copies it then). Returns whether the page was written.
+     * (a lagging zone copies it then); `lost`: why the author's logic ended the play. Returns whether the page was written.
      */
-    battery(level: number | undefined, charging: boolean, drawn?: HTMLCanvasElement) {
+    battery(level: number | undefined, charging: boolean, drawn?: HTMLCanvasElement, lost?: string) {
       const value = level === undefined ? -1 : Math.ceil(level * 100);
       const key = `${value}|${charging}`;
       let written = false;
@@ -302,8 +303,8 @@ export function mountPlayerCorner(host: HTMLElement, source: () => CornerSource,
       if (critical && drawn) lagStep(drawn, dying);
       else if (lagShown) clearLag();
       shownValue = value;
-      if (showOver(level !== undefined && level <= 0)) {
-        if (overShown) {
+      if (showOver(level !== undefined && level <= 0 ? null : lost)) {
+        if (overShown !== undefined) {
           charge.hidden = true;
           close();
         }

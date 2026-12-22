@@ -72,6 +72,29 @@ export const reactionModels: readonly ReactionModel[] = [
     },
   },
   {
+    id: 'in-order', label: 'Trois boutons dans l’ordre', hint: 'Le bon ordre ouvre ; une erreur fait tout recommencer.',
+    slots: [{ key: 'a', need: 'command', label: 'Premier' }, { key: 'b', need: 'command', label: 'Deuxième' }, { key: 'c', need: 'command', label: 'Troisième' },
+      { key: 'target', need: 'target', label: 'Porte', prefer: doors }],
+    build: (o, fresh) => {
+      const memory = fresh('ordre');
+      // Once solved, the buttons do nothing more.
+      const open = { mode: 'all' as const, terms: [{ memory, compare: 'at-most' as const, value: 2 }] };
+      const press = (key: string, rank: number, right: Step[]): Reaction => ({
+        id: fresh(`ordre-${rank}`), label: `${rank} : ${o[key]!.label}`.slice(0, 60), group: 'Ordre', when: [{ on: 'activated', entity: o[key]!.id }], if: open, rerun: 'ignore',
+        do: rank === 1 ? right : [{ do: 'if', if: { mode: 'all', terms: [{ memory, compare: 'equal', value: rank - 1 }] }, then: right,
+          else: [{ do: 'set-memory', memory, value: 0 }, { do: 'sound', cue: 'error' }] }],
+      });
+      return {
+        memories: [{ id: memory, label: 'Ordre des boutons', kind: 'counter', min: 0, max: 3, initial: 0 }],
+        reactions: [
+          press('a', 1, [{ do: 'set-memory', memory, value: 1 }]),
+          press('b', 2, [{ do: 'set-memory', memory, value: 2 }]),
+          press('c', 3, [{ do: 'set-memory', memory, value: 3 }, on(o.target!.id), { do: 'sound', cue: 'success' }]),
+        ],
+      };
+    },
+  },
+  {
     id: 'two-plates', label: 'Deux plaques ensemble', hint: 'La porte s’ouvre quand les deux plaques détectent, se ferme sinon.',
     slots: [{ key: 'a', need: 'sensor', label: 'Plaque A' }, { key: 'b', need: 'sensor', label: 'Plaque B' }, { key: 'target', need: 'target', label: 'Porte', prefer: doors }],
     build: (o, fresh) => ({ memories: [], reactions: [
@@ -89,6 +112,20 @@ export const reactionModels: readonly ReactionModel[] = [
         { do: 'repeat', times: 5, steps: [on(o.target!.id), { do: 'wait', seconds: 0.5 }, off(o.target!.id), { do: 'wait', seconds: 0.5 }] },
       ] },
     ] }),
+  },
+  {
+    id: 'countdown', label: 'Un compte à rebours', hint: 'Une minute pour réussir ; sinon la partie est perdue.', slots: [],
+    build: (_o, fresh) => {
+      const id = fresh('compte-a-rebours');
+      const say = (text: string): Step => ({ do: 'say', text, seconds: 3 });
+      return { memories: [], reactions: [
+        { id, label: 'Compte à rebours', group: 'Temps', when: [{ on: 'level-starts' }], rerun: 'ignore', do: [
+          say('Vous avez une minute.'), { do: 'wait', seconds: 30 }, say('Plus que 30 secondes.'), { do: 'wait', seconds: 20 },
+          say('Plus que 10 secondes !'), { do: 'wait', seconds: 10 }, { do: 'lose', text: 'Temps écoulé' },
+        ] },
+        { id: fresh('temps-arrete'), label: 'Tout est résolu : arrêter le temps', group: 'Temps', when: [{ on: 'objectives-done' }], do: [{ do: 'stop-reaction', reaction: id }], rerun: 'ignore' },
+      ] };
+    },
   },
   {
     id: 'intro', label: 'Un message au début du niveau', hint: 'Affiché au joueur dès l’arrivée.', slots: [],
