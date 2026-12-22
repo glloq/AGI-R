@@ -162,7 +162,7 @@ for (const [width, height] of [[1024, 600], [1280, 720], [1366, 768], [1920, 108
     const bar = (await page.locator('.lab-status-bar').boundingBox())!;
     expect(bar.y - metrics.dock.bottom).toBeLessThanOrEqual(3);
     expect(metrics.dock.bottom).toBeLessThanOrEqual(bar.y + 1);
-    for (const mode of ['model', 'paint', 'uv', 'optimize', 'configure', 'game']) {
+    for (const mode of ['model', 'paint', 'optimize', 'configure', 'game']) {
       await page.locator(`[data-mesh-mode="${mode}"]`).click();
       await expect(page.locator(`[data-mesh-mode="${mode}"]`)).toHaveAttribute('aria-pressed', 'true');
       // Each mode opens its tools in the left column (docs/106).

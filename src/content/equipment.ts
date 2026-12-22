@@ -206,8 +206,8 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   // Lot CO-5: what moves in a workshop, from the engine's conveyor and articulated parts.
   industry: {
     name: 'Industrie',
-    short: 'Convoyeurs, bras et robots mobiles.',
-    help: 'Convoyeurs qui portent caisses et robot, bras d’atelier (le bras jaune articulé : ses articulations s’animent dans Animer), robots mobiles (« Déplacement » dans leur fiche les fait suivre des points) : de quoi monter une ligne de production.',
+    short: 'Convoyeurs, bras, robots mobiles et slimes.',
+    help: 'Convoyeurs qui portent caisses et robot, bras d’atelier (le bras jaune articulé : ses articulations s’animent dans Animer), robots mobiles (« Déplacement » dans leur fiche les fait suivre des points), slimes qui suivent R-01 : de quoi monter une ligne de production.',
     types: ['conveyor', 'articulated'],
     assets: ['robot-arm', 'agv', 'robot-vacuum', 'quadruped', 'drone'],
     models: [
@@ -221,6 +221,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       { value: 'kit:quadruped', label: 'Quadrupède' },
       { value: 'kit:robot-vacuum', label: 'Aspirateur' },
       { value: 'kit:drone', label: 'Drone' },
+      { value: 'slime', label: 'Slime' },
     ],
     next: 'do',
   },
@@ -329,7 +330,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
 };
 
 interface EquipmentRoom {
-  readonly entities: readonly { readonly id: string; readonly label?: string; readonly shape?: string; readonly soundPurpose?: string; readonly soundLoop?: { readonly kind: string; readonly gain?: number | undefined } | undefined; readonly soundReach?: number; readonly model?: string; readonly structure?: string; readonly zia?: { readonly tint: string; readonly who?: AiCastId | undefined } | undefined; readonly screen?: { readonly show: string; readonly images?: readonly string[] | undefined; readonly clip?: ClipId | undefined } | undefined; readonly form?: { readonly shape: string; readonly params?: Readonly<Record<string, number>> } | undefined; readonly route?: { readonly mode: 'cycle' | 'signal' | 'auto' } | undefined; readonly trap?: { readonly kind: 'collapse' | 'signal' | 'appear' } | undefined; readonly spring?: { readonly height: number } | undefined; readonly size?: readonly number[]; readonly mechanism?: { readonly type: string; readonly message?: string; readonly item?: string; readonly disk?: unknown; readonly content?: string; readonly text?: string; readonly document?: { readonly title: string }; readonly artwork?: string; readonly texture?: string; readonly symbol?: string; readonly clue?: boolean; readonly reveal?: string; readonly textStyle?: { readonly background?: string }; readonly speed?: number; readonly axis?: string; readonly on?: boolean; readonly travel?: unknown; readonly mode?: string; readonly grid?: unknown } | undefined }[];
+  readonly entities: readonly { readonly id: string; readonly label?: string; readonly shape?: string; readonly soundPurpose?: string; readonly soundLoop?: { readonly kind: string; readonly gain?: number | undefined } | undefined; readonly soundReach?: number; readonly model?: string; readonly structure?: string; readonly zia?: { readonly tint: string; readonly who?: AiCastId | undefined } | undefined; readonly screen?: { readonly show: string; readonly images?: readonly string[] | undefined; readonly clip?: ClipId | undefined } | undefined; readonly form?: { readonly shape: string; readonly params?: Readonly<Record<string, number>> } | undefined; readonly route?: { readonly mode: 'cycle' | 'signal' | 'auto' } | undefined; readonly trap?: { readonly kind: 'collapse' | 'signal' | 'appear' } | undefined; readonly slime?: { readonly temper: string } | undefined; readonly spring?: { readonly height: number } | undefined; readonly size?: readonly number[]; readonly mechanism?: { readonly type: string; readonly message?: string; readonly item?: string; readonly disk?: unknown; readonly content?: string; readonly text?: string; readonly document?: { readonly title: string }; readonly artwork?: string; readonly texture?: string; readonly symbol?: string; readonly clue?: boolean; readonly reveal?: string; readonly textStyle?: { readonly background?: string }; readonly speed?: number; readonly axis?: string; readonly on?: boolean; readonly travel?: unknown; readonly mode?: string; readonly grid?: unknown } | undefined }[];
   readonly links?: readonly { readonly from: string; readonly to: string }[] | undefined;
   readonly reactions?: readonly Pick<Reaction, 'when' | 'if' | 'do'>[] | undefined;
 }
@@ -381,6 +382,7 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
   const belongs = (entity: EquipmentRoom['entities'][number]) => (family === 'minigame' && game(entity))
     || (family === 'ambience' && ambient(entity))
     || (entity.mechanism && types.includes(entity.mechanism.type) && !(family === 'industry' && entity.structure !== undefined) && !(family === 'speaker' && ambient(entity)) && !(family === 'display' && screen(entity)) && !(family === 'actuator' && (plumbing(entity) || game(entity))))
+    || (family === 'industry' && entity.slime !== undefined)
     || (entity.model !== undefined && assets?.includes(entity.model)) || (background !== undefined && screen(entity))
     || (family === 'furnishing' && ['shelving', 'worktable', 'cabinet', 'console', 'counter'].includes(entity.form?.shape ?? ''))
     || (family === 'platform' && (entity.form?.shape === 'platform' || (entity.mechanism?.type === 'zone' && ((entity.mechanism as { pit?: boolean }).pit === true || (entity.mechanism as { checkpoint?: boolean }).checkpoint === true))))

@@ -17,7 +17,7 @@ import { fingerDriven } from '../loading/phone';
 import { lensFor, PHONE_FRAME_FILL } from '../runtime/phone-lens';
 import { jumpPower } from '../runtime/terrain';
 import { floorLines, hasFloorLines, loadFloorLines } from '../rendering/floor-lines-loader';
-import { AIM, aimRange, clampAimFor, REST_AIM, ROBOT_MODES } from '../runtime/robot-body';
+import { AIM, aimRange, clampAimFor, powerLevel, REST_AIM, ROBOT_MODES } from '../runtime/robot-body';
 import { RobotPhoto, type DiskRecord } from '../rendering/robot-photo';
 import { mountAnnouncementHud } from './announcement-hud';
 import type { ZiaUi } from './zia/zia-ui';
@@ -1959,7 +1959,8 @@ export function startSession(
       const ledShown = Boolean(world.body.overheated) && firstPerson;
       if (overheatLed.hidden === ledShown) overheatLed.hidden = !ledShown;
       exposeNumbers('headHeight', () => world.body.head.toFixed(2), world.body.head);
-      corner.battery(world.room.battery ? world.body.level : undefined, Boolean(world.charging), draw ? canvas : undefined, world.failure);
+      corner.battery(world.room.battery ? world.body.level : undefined, Boolean(world.charging),
+        world.room.battery ? powerLevel(world.room.battery, world.body.power) : 0, draw ? canvas : undefined, world.failure);
       if (world.room.battery) exposeNumbers('battery', () => world.body.level.toFixed(3), world.body.level);
       else expose('battery', 'none');
       exposeNumbers('headYaw', () => world.body.aim[0].toFixed(2), world.body.aim[0]);

@@ -929,13 +929,6 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
       case 'paint':
         parts.push(materialsBox());
         break;
-      case 'uv':
-        parts.push(box('UV', row('Faces sans UV (élément)', String(model.uvMissing()), 'uv-missing'),
-          h('p', { className: 'mesh-note', textContent: 'Projections boîte, plane et cylindrique sur la sélection (ou tout l’élément). Coutures et dépliage : lot M07 (non disponible).' })));
-        break;
-      case 'textures':
-        parts.push(box('Textures', h('p', { className: 'mesh-note', textContent: 'Lot M08, non disponible : les textures importées restent appliquées dans « Construire ». Les UV préparées ici sont gardées.' })));
-        break;
       case 'optimize':
         parts.push(costBox(), diagnosticsBox());
         if (node && model.activeMesh) parts.push(box('Faces protégées', h('p', { className: 'mesh-note', textContent: 'Les faces d’indice (symboles, codes, repères) protégées ne sont jamais retirées, fusionnées ni simplifiées.' }),
@@ -945,7 +938,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
         parts.push(partsBox(), clipsBox());
         break;
       case 'game':
-        parts.push(configureBox(), collidersBox());
+        parts.push(collidersBox(), configureBox());
         break;
     }
     // Inputs keep their focus when the panel is drawn again by their own change.

@@ -68,6 +68,8 @@ export const BOARD_BACKGROUNDS = ['white', 'slate', 'cork', 'canvas'] as const;
 export const PICTURE_FITS = ['stretch', 'fit', 'fill'] as const;
 
 // zod/mini keeps the startup bundle small; these helpers keep the schema readable.
+/** As many as the view draws in one lot (rendering/slime/lot.ts). */
+export const MAX_SLIMES = 32;
 const num = (min: number, max: number) => z.number().check(z.gte(min), z.lte(max));
 const pos = (max: number) => z.number().check(z.gt(0), z.lte(max));
 const int = (min: number, max: number) => z.int().check(z.gte(min), z.lte(max));
@@ -1502,6 +1504,13 @@ export const roomDocumentSchema = z.strictObject({
      * (`COMPACT_BATTERY_FACTOR`). Optional field: older levels stay valid and get the half too.
      */
     compactFactor: z.optional(num(0, 1)),
+    /**
+     * What the other postures cost (greg, 2026-12-22): the humanoid's share of every cost, then what
+     * the arms out and a thing held add to it. Optional: absent, the defaults of `robot-modes.ts`.
+     */
+    humanoidFactor: z.optional(num(1, 10)),
+    armsShare: z.optional(num(0, 5)),
+    carryShare: z.optional(num(0, 5)),
     /** Charge at the start, in percent of `capacity`; absent: full. A level can start weak. */
     startPercent: z.optional(num(1, 100)),
   })),
@@ -1677,6 +1686,11 @@ export const roomDocumentSchema = z.strictObject({
        */
       legs: z.optional(list(z.strictObject({ speed: z.optional(num(0.1, 3)), wait: z.optional(num(0, 30)) }), 1, ROUTE_POINTS)),
     })),
+    /**
+     * Slime (SLIME-1, docs/147, optional, no schema bump): a solid prop that goes after R-01 when it
+     * sees it. `curious` stops to watch it, `hunter` comes up to it. Its moves are the world's.
+     */
+    slime: z.optional(z.strictObject({ temper: z.enum(['curious', 'hunter']), sight: z.optional(num(1, 15)), speed: z.optional(num(0.2, 2.5)) })),
     /**
      * Trap platform (v97, lot P-3, docs/73, greg answers 131, 133): a solid prop without mechanism
      * that falls away. `collapse`: after R-01 stood `after` seconds on it, it shakes, falls and
@@ -1996,6 +2010,9 @@ export const roomDocumentSchema = z.strictObject({
   if (room.entities.filter(({ mechanism }) => mechanism?.type === 'photo-projector').length > MAX_PHOTO_PROJECTORS) {
     context.addIssue({ code: 'custom', path: ['entities'], message: `Au plus ${MAX_PHOTO_PROJECTORS} projecteurs à disquette par salle : avec celui du robot, la salle rend 3 projections dans tous les profils.` });
   }
+  if (room.entities.filter(entity => entity.slime).length > MAX_SLIMES) {
+    context.addIssue({ code: 'custom', path: ['entities'], message: `Au plus ${MAX_SLIMES} slimes par niveau.` });
+  }
   const assigned = new Set<string>();
   const carryKeys = new Set<string>();
   const printed = new Set<string>();
@@ -2031,6 +2048,12 @@ export const roomDocumentSchema = z.strictObject({
       }
       const animated = room.animations?.clips.some(clip => clip.tracks.some(track => (track.type === 'keys' || track.type === 'behaviour') && track.property === 'motion.offset' && track.targets.includes(room.entities[index]!.id)));
       if (animated) context.addIssue({ code: 'custom', path: where, message: 'Cet objet est déjà déplacé par une animation : garder le trajet ou l’animation.' });
+    }
+    if (room.entities[index]!.slime) {
+      const { trap, spring, tilt } = room.entities[index]!;
+      if (!solid || mechanism || grippable || shape === 'ramp' || shape === 'stairs' || mount || route || trap || spring || tilt) {
+        context.addIssue({ code: 'custom', path: ['entities', index, 'slime'], message: 'Un slime est un objet solide, droit et sans autre rôle : ni mécanisme, ni trajet, ni piège, ni tremplin.' });
+      }
     }
     if (room.entities[index]!.spring) {
       const where = ['entities', index, 'spring'];

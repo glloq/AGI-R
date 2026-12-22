@@ -1601,7 +1601,13 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .player-battery { padding: 0 8px !important; gap: 2px !important; }
 .player-battery > span:not(.player-battery-gauge):empty { display: none; }
 .player-gear svg { width: 22px; height: 22px; }
-.player-battery-gauge { position: relative; width: 24px; height: 12px; border: 2px solid currentColor; border-radius: 3px; }
+.player-battery-cell { display: grid; gap: 4px; }
+/* What R-01 spends now: 12 notches, the unlit ones faint. */
+.player-battery-power { display: block; width: 36px; height: 5px; color: var(--cap-ready); background: repeating-linear-gradient(90deg, rgba(125, 255, 106, .2) 0 2px, transparent 2px 3px); }
+.player-battery-power > b { display: block; height: 100%; background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 3px); }
+.player-battery-power[data-strain="mid"] { color: #ffe45c; }
+.player-battery-power[data-strain="high"] { color: var(--cap-active); }
+.player-battery-gauge { position: relative; box-sizing: border-box; width: 32px; height: 12px; border: 2px solid currentColor; border-radius: 3px; }
 .player-battery-gauge::after { content: ""; position: absolute; right: -5px; top: 2px; width: 3px; height: 4px; background: currentColor; border-radius: 0 1px 1px 0; }
 .player-battery-gauge > b { display: block; height: 100%; background: currentColor; }
 .player-battery[data-level="low"] { color: var(--cap-active); }

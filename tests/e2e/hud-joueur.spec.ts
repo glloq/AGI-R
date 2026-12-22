@@ -106,3 +106,22 @@ test('Écran joueur (JOUEUR-1) : son coupé et icône muet, tête qui suit la ca
   await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
   await expect(page.locator('.robot-lens')).toBeVisible();
 });
+
+test('Consommation (greg, 2026-12-22) : les crans sous la batterie montent avec la lampe et la forme', async ({ page }) => {
+  test.setTimeout(120_000);
+  const base = fixtureRoom('salles/lighting');
+  const room = { ...base, battery: { capacity: 300, perMetre: 0.3, perRadian: 0.05, lampPerSecond: 0.03, perAction: 0.5, idlePerSecond: 0.06 },
+    settings: { ...(base.settings as object), robotModes: { allowed: ['compact', 'tall', 'humanoid'], start: 'compact' } } };
+  await openTestRoom(page, room, { start: 'sandbox' });
+  const battery = page.locator('[data-battery-button]');
+  await expect(battery).toHaveAttribute('data-power', '1');
+  await page.locator('canvas').first().focus();
+  await page.keyboard.press('Digit2');
+  await expect(battery).toHaveAttribute('data-power', '3');
+  await page.keyboard.press('f');
+  await expect(battery).toHaveAttribute('data-power', '4');
+  await page.keyboard.press('Digit3');
+  await expect(battery).toHaveAttribute('data-power', '7');
+  await battery.click();
+  await expect(page.locator('[data-battery-detail]')).toContainText('Consommation : Humanoïde + lampe');
+});

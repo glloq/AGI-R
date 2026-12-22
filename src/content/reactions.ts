@@ -187,6 +187,11 @@ export const capsuleEvents = ['charging', 'charged'] as const;
 export type CapsuleEvent = (typeof capsuleEvents)[number];
 export const capsuleEventWords: Readonly<Record<CapsuleEvent, string>> = { charging: 'commence à recharger R-01', charged: 'a rechargé R-01 (batterie pleine)' };
 
+/** SLIME-1 (docs/147): what a slime publishes to the reactions, whatever its temper. */
+export const slimeEvents = ['sees', 'loses', 'touches'] as const;
+export type SlimeEvent = (typeof slimeEvents)[number];
+export const slimeEventWords: Readonly<Record<SlimeEvent, string>> = { sees: 'voit R-01', loses: 'perd R-01 de vue', touches: 'touche R-01' };
+
 /** An instant: never « while ». Several triggers of one reaction mean « one or the other ». */
 const triggerSchema = z.discriminatedUnion('on', [
   /** The player operated it (E, a step chosen, a number entered, an answer given). */
@@ -223,6 +228,8 @@ const triggerSchema = z.discriminatedUnion('on', [
    * becomes full there (`charged`).
    */
   z.strictObject({ on: z.literal('capsule'), entity: id, event: z.enum(capsuleEvents) }),
+  /** SLIME-1 (docs/147): a slime sees R-01, loses it or touches it. */
+  z.strictObject({ on: z.literal('slime'), entity: id, event: z.enum(slimeEvents) }),
 ]);
 export type Trigger = z.infer<typeof triggerSchema>;
 
@@ -452,7 +459,7 @@ export function reactionMemories(reaction: Pick<Reaction, 'when' | 'if' | 'do'>)
 
 type SignalType = 'boolean' | 'number';
 export interface ReactionRoom {
-  readonly entities: readonly { readonly id: string; readonly label: string; readonly mechanism?: { readonly type: string } | undefined }[];
+  readonly entities: readonly { readonly id: string; readonly label: string; readonly slime?: unknown; readonly mechanism?: { readonly type: string } | undefined }[];
   readonly links: readonly { readonly from: string; readonly to: string; readonly input: string }[];
   readonly reactions?: readonly Reaction[] | undefined;
   readonly memories?: readonly Memory[] | undefined;
@@ -646,6 +653,7 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
         case 'memory-step': checkMemory(where, trigger.memory, 'steps'); checkStep(where, trigger.memory, trigger.step); break;
         case 'terminal': if (!terminals.has(trigger.terminal)) issue(where, 'Ce déclencheur nomme un terminal programmable absent de la salle.'); break;
         case 'capsule': if (entities.get(trigger.entity)?.mechanism?.type !== 'capsule') issue(where, 'Ce déclencheur nomme une capsule absente de la salle.'); break;
+        case 'slime': if (!entities.get(trigger.entity)?.slime) issue(where, 'Ce déclencheur nomme un slime absent de la salle.'); break;
         default: break;
       }
     });

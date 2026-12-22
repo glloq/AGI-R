@@ -1,5 +1,6 @@
+import { slimeSection } from './slime-panel';
 import type { Entity, Room } from '../content/room';
-import { formAxis, formParams, formSize, paramChoices, withFormChange, withNaturalSize } from '../content/forms';
+import { formAxis, formParams, formSize, paramChoices, paramToggle, withFormChange, withNaturalSize } from '../content/forms';
 import { localSize } from '../content/room-edit';
 import { el } from './dom';
 import { platformSection, robotSection, springSection } from './platform-panel';
@@ -32,6 +33,8 @@ export function formSection(entity: Entity, update: Update, room?: Room, edit?: 
   if (!form && isFloorBelt(entity)) return beltSection(entity, update, room, edit);
   // An industrial conveyor (lot TAPIS-1): ready sizes, length, width, height in metres.
   if (!form && isIndustrialConveyor(entity)) return conveyorSection(entity, update);
+  // SLIME-1 (docs/147): a slime, its temper and its sight.
+  if (!form && entity.slime) return slimeSection(entity, update);
   // A mobile robot of the kit (lot ROBOTS-1): how it travels.
   const robot = form ? undefined : robotSection(entity, update, room, animate);
   if (robot) return robot;
@@ -70,7 +73,7 @@ export function formSection(entity: Entity, update: Update, room?: Room, edit?: 
       section.append(el('label', { className: 'form-choice' }, choices.label, select));
       continue;
     }
-    if (counted && param.min === 0 && param.max === 1) {
+    if (paramToggle(form.shape, param)) {
       const box = el('input', { type: 'checkbox', checked: value >= 0.5 });
       box.dataset.formParam = param.key;
       box.onchange = () => save(param.key, box.checked ? 1 : 0, false);
