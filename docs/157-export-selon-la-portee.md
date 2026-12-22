@@ -43,22 +43,28 @@ code de terminal introuvable. Une pièce derrière un conduit trop étroit reste
 
 ### Gros niveaux où presque tout sert
 
-Complexe, 1280×720, profil Normal, rendu logiciel (deux essais alternés, **pas** le PC de greg). « Départ seul » :
-l'étage, la salle rouge et la pièce sombre simulés mais pas dessinés.
+Complexe, 1280×720, profil Normal, rendu logiciel, essais alternés (**pas** le PC de greg), sur la version de la
+PR 452 (lampe). « Départ seul » : l'étage, la salle rouge et la pièce sombre simulés mais jamais dessinés, donc le
+plus grand gain possible.
 
 | | Tout | Départ seul |
 |---|---|---|
-| Prêt à jouer | 20,0 et 19,6 s | 16,1 et 16,6 s (−17 %) |
-| Triangles, dernière image du tour | 32 400 et 29 200 | 14 000 et 13 600 (−55 %) |
-| Appels de dessin par image | 50 et 44,5 | 41,4 et 41,2 (−12 %) |
-| Images par seconde | 6,8 et 5,8 | 6,6 et 6,4 (pas de différence nette) |
+| Jouable (première image) | 6,7 · 6,3 · 6,6 s | 5,9 · 6,3 · 6,1 s |
+| Préparation en arrière-plan finie | 20,7 · 19,2 · 20,5 s | 20,3 · 22,0 · 21,7 s |
+| Programmes à compiler avant de jouer | 35 | 31 |
+| Premier allumage de la lampe | 2,0 à 2,1 s | 0,6 à 0,9 s |
 
-Lecture du niveau et création du monde : environ 8 et 10 ms. Le coût d'un gros niveau est donc la préparation
-du dessin au chargement, pas ses données ni la cadence une fois en jeu.
+Une première mesure donnait 17 % de moins (20,0 et 19,6 s contre 16,1 et 16,6 s) : elle allait jusqu'à la fin de la
+préparation en arrière-plan, pas jusqu'au moment où l'on peut jouer, et ne se retrouve pas ici.
+La cadence ne change pas nettement (6,8 et 5,8 images/s contre 6,6 et 6,4). Lecture du niveau et création du monde :
+environ 8 et 10 ms. Outil : `tools/engine-audit/first-frame.mjs`.
 
-## 4. Suite proposée
+## 4. Zones préparées plus tard : essayé, écarté
 
-- **PORTEE-2, zones préparées à temps** : ne préparer que la zone du départ avant de jouer, puis les autres en
-  arrière-plan, la plus proche d'abord, et toujours avant que la porte s'ouvre. Gain attendu : au plus les 17 %
-  ci-dessus. Risque à traiter : une saccade si une porte s'ouvre avant la fin.
-- Ne pas dessiner les zones derrière une porte fermée : moins de triangles, mais pas de cadence en plus mesurée ici.
+L'idée était de préparer la zone de départ, puis les autres en arrière-plan. Un essai a retenu l'étage au-dessus de
+R-01 jusqu'à la fin de la préparation : jouable en 7,2 et 7,1 s contre 7,8 et 6,9 s, 33 programmes au lieu de 35.
+Pas de gain net, pour un risque d'à-coup à chaque porte, ascenseur ou téléportation. Les pièces partagent presque
+toutes leurs matériaux : préparer le départ prépare déjà l'essentiel.
+
+Ce qui coûte encore dans un gros niveau, mesuré : le **premier allumage de la lampe**. Cinq programmes échappent à la
+préparation (moquette, objets dessinés ensemble, marquages, deux traits BD) ; transmis au lot LAMPE-1 (PR 452).
