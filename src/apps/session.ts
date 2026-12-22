@@ -2426,6 +2426,11 @@ export function startSession(
         drawnSignature = undefined;
         wake();
       },
+      /** What a cinematic camera sees, small in a corner of the edit view (none: nothing). */
+      inset: (pose?: CameraPose, box?: Parameters<View['setInset']>[1]) => {
+        view.setInset(pose, box);
+        wake();
+      },
       /** Where the editor's camera stands and what it looks at (to make a virtual camera of it). */
       get cameraPose(): CameraPose {
         // The orbit camera eases towards the view asked for, one image at a time: a tool reads

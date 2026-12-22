@@ -1,6 +1,7 @@
 import { ease } from '../../content/animation/easing';
 import { properties, type AnimationValue } from '../../content/animation/properties';
-import type { animationCues, animationMoods, AnimationCamera, Animations, RobotAction } from '../../content/animation/schema';
+import { flowing, placeView, sight, sighted } from '../../content/animation/camera-view';
+import type { animationCues, animationMoods, Animations, CameraView, RobotAction } from '../../content/animation/schema';
 import { compileAnimations, foldTime, sampleChannel, sampleWriter, type CompiledAnimations, type CompiledClip, type Gate, type PropertyGroup } from './compile';
 
 /**
@@ -46,6 +47,8 @@ export interface AnimationHost {
 export type AnimationCue = { readonly type: 'sound'; readonly cue: typeof animationCues[number]; readonly clip: string } | { readonly type: 'react'; readonly mood: typeof animationMoods[number]; readonly clip: string }
   | { readonly type: 'gesture'; readonly gesture: string; readonly clip: string };
 
+/** Shortest turn from one heading to another (radians). */
+const turnShare = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 export interface CameraPose { position: Vec3; target: Vec3; fov: number; roll: number }
 
 interface Player {
@@ -862,52 +865,84 @@ export class AnimationEngine {
 
   /** Pose of a camera track at clip time `local` (also used by the Studio to draw and preview paths). */
   shotPose(track: NonNullable<CompiledClip['shots']>, local: number, seconds: number, out: CameraPose): boolean {
-    const shots = track.shots;
+    const { shots, path } = track;
+    const view = (at: number) => shots[at]!.view ?? this.compiled.cameras.get(shots[at]!.camera);
     let index = 0;
     while (index + 1 < shots.length && shots[index + 1]!.t <= local) index++;
-    const from = this.compiled.cameras.get(shots[index]!.camera);
+    const shot = shots[index]!;
+    const next = shots[index + 1];
+    const from = view(index);
     if (!from) return false;
     this.cameraAt(from, seconds, out);
-    const next = shots[index + 1];
-    const to = next && this.compiled.cameras.get(next.camera);
-    if (!next || !to || local <= shots[index]!.t) return true;
-    const kind = next.ease ?? 'smoothstep';
-    if (kind === 'step') return true;
-    const share = ease(kind, (local - shots[index]!.t) / Math.max(1e-6, next.t - shots[index]!.t));
-    const end = this.poseB;
+    const to = next && view(index + 1);
+    const kind = next?.ease ?? 'smoothstep';
+    if (!next || !to || local <= shot.t || kind === 'step') return true;
+    const [before, , end, after] = this.poses;
     this.cameraAt(to, seconds, end);
-    if (track.path === 'smooth') {
-      const before = this.compiled.cameras.get(shots[Math.max(0, index - 1)]!.camera) ?? from;
-      const after = this.compiled.cameras.get(shots[Math.min(shots.length - 1, index + 2)]!.camera) ?? to;
-      for (let axis = 0; axis < 3; axis++) {
-        const [a, b, c, d] = [before.position[axis]!, out.position[axis]!, end.position[axis]!, after.position[axis]!];
-        out.position[axis] = 0.5 * (2 * b + (c - a) * share + (2 * a - 5 * b + 4 * c - d) * share * share + (3 * b - a - 3 * c + d) * share * share * share);
-      }
-    } else for (let axis = 0; axis < 3; axis++) out.position[axis] = out.position[axis]! + (end.position[axis]! - out.position[axis]!) * share;
-    for (let axis = 0; axis < 3; axis++) out.target[axis] = out.target[axis]! + (end.target[axis]! - out.target[axis]!) * share;
-    out.fov += (end.fov - out.fov) * share;
-    out.roll += (end.roll - out.roll) * share;
+    const flow = path === 'flow';
+    const progress = (local - shot.t) / Math.max(1e-6, next.t - shot.t);
+    const share = flow ? progress : ease(kind, progress);
+    // The keys around: a curve bends towards them, never across a cut.
+    const last = shots[index + 2];
+    const first = path !== 'linear' && index > 0 && !(flow && shot.ease === 'step') ? view(index - 1) : undefined;
+    const final = path !== 'linear' && last && !(flow && last.ease === 'step') ? view(index + 2) : undefined;
+    if (first) this.cameraAt(first, seconds, before);
+    if (final) this.cameraAt(final, seconds, after);
+    const times = [shots[index - 1]?.t ?? shot.t, shot.t, next.t, last?.t ?? next.t] as const;
+    const mix = (a: number, b: number, c: number, d: number) => (flow ? flowing(first && a, b, c, final && d, times, share) : b + (c - b) * share);
+    // Where each key looks, seen from its own place; the thing looked at in common stays in the centre.
+    const aims = [first && before.target, out.target, end.target, final && after.target];
+    const kept = [...out.target] as Vec3;
+    const place = [...out.position] as Vec3;
+    for (let axis = 0; axis < 3; axis++) {
+      const [b, c] = [place[axis]!, end.position[axis]!];
+      const [a, d] = [first ? before.position[axis]! : b, final ? after.position[axis]! : c];
+      out.position[axis] = path === 'smooth'
+        ? 0.5 * (2 * b + (c - a) * share + (2 * a - 5 * b + 4 * c - d) * share * share + (3 * b - a - 3 * c + d) * share * share * share)
+        : mix(a, b, c, d);
+    }
+    // The camera turns at an even pace from one aim to the next, the shortest way: read from where
+    // it is now, an aim both keys share is one direction, so it never leaves the centre.
+    const [a, b, c, d] = aims.map(aim => aim && sight(out.position, aim === out.target ? kept : aim));
+    const heading = (value: Vec3 | undefined, near: number) => (!value || Number.isNaN(value[0]) ? near : near + turnShare(near, value[0]));
+    if (Number.isNaN(b![0])) b![0] = Number.isNaN(c![0]) ? 0 : c![0];
+    c![0] = heading(c, b![0]);
+    if (a) a[0] = heading(a, b![0]);
+    if (d) d[0] = heading(d, c![0]);
+    const aimed = [0, 1, 2].map(channel => mix(a?.[channel] ?? 0, b![channel]!, c![channel]!, d?.[channel] ?? 0));
+    const target = sighted(out.position, aimed);
+    for (let axis = 0; axis < 3; axis++) out.target[axis] = target[axis]!;
+    out.fov = mix(before.fov, out.fov, end.fov, after.fov);
+    out.roll = mix(before.roll, out.roll, end.roll, after.roll);
     return true;
   }
 
-  private readonly poseB: CameraPose = { position: [0, 0, 0], target: [0, 0, 0], fov: 55, roll: 0 };
+  /** Poses of the keys around the instant asked for (before, unused, next, after), reused at each image. */
+  private readonly poses = Array.from({ length: 4 }, (): CameraPose => ({ position: [0, 0, 0], target: [0, 0, 0], fov: 55, roll: 0 })) as [CameraPose, CameraPose, CameraPose, CameraPose];
+  /** Where something is on screen now: the move a clip gives to a piece of scenery counts too (the world does not know it). */
+  private readonly locate = (id: string): readonly number[] | undefined => {
+    if (id === 'robot') return this.host.robotPose().position;
+    const at = this.host.locate(id);
+    const moved = at && this.compiled.visual.find(group => group.target === id && group.property === 'motion.offset');
+    if (!at || !moved) return at;
+    const offset = this.evaluate(moved, []) as readonly number[];
+    return at.map((value, axis) => value + offset[axis]!);
+  };
 
-  /** Pose of one virtual camera: where it is, what it looks at (a point, an entity or the robot). */
-  cameraAt(camera: AnimationCamera, seconds: number, out: CameraPose) {
-    const followed = camera.follow === undefined ? undefined : camera.follow === 'robot' ? this.host.robotPose().position : this.host.locate(camera.follow);
-    const target = followed ?? camera.target;
-    out.target[0] = target[0]!; out.target[1] = target[1]! + (camera.follow === 'robot' ? 0.3 : 0); out.target[2] = target[2]!;
-    out.position[0] = camera.position[0]; out.position[1] = camera.position[1]; out.position[2] = camera.position[2];
-    if (camera.orbit !== 0) {
+  /** Pose of a view (a virtual camera, or the moving camera at a key): where it is, what it looks at. */
+  cameraAt(view: CameraView, seconds: number, out: CameraPose) {
+    placeView(view, this.locate, out);
+    if (view.orbit !== 0) {
       // Turns around what it looks at, keeping its height and distance.
-      const angle = camera.orbit * seconds * Math.PI / 180;
-      const dx = camera.position[0] - camera.target[0];
-      const dz = camera.position[2] - camera.target[2];
+      const angle = view.orbit * seconds * Math.PI / 180;
+      const fixed = view.ride === undefined;
+      const dx = fixed ? view.position[0] - view.target[0] : out.position[0] - out.target[0];
+      const dz = fixed ? view.position[2] - view.target[2] : out.position[2] - out.target[2];
       out.position[0] = out.target[0] + dx * Math.cos(angle) + dz * Math.sin(angle);
       out.position[2] = out.target[2] - dx * Math.sin(angle) + dz * Math.cos(angle);
     }
-    out.fov = camera.fov;
-    out.roll = camera.roll;
+    out.fov = view.fov;
+    out.roll = view.roll;
   }
 
   // ---- Diagnostics and state -------------------------------------------------------------------

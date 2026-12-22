@@ -139,6 +139,8 @@ export interface PoseHooks {
    * keyed and nothing is to be committed.
    */
   record(candidate: Room, current: Room): Room | 'held';
+  /** The mode shows the gizmo on something of its own (the cinematic camera, docs/144): the selection's stays away. */
+  ownsGizmo?(): boolean;
   /** A key pressed in the view or in the animation panel: true when the animation mode used it. */
   key(event: KeyboardEvent): boolean;
   /**
@@ -447,7 +449,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   /** Walls, floors, ceilings and lintels of a floor plan: set in the plan, never moved here. */
   const structural = () => group().some(immovable);
   function updateGizmo(hot?: Axis) {
-    if (!editing()) return;
+    if (!editing() || pose?.ownsGizmo?.()) return;
     const box = groupBox(group());
     host.session().edit.gizmo(structural() ? undefined : gizmoTool(), box?.position, hot);
   }

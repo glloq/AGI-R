@@ -20,6 +20,8 @@ import type { Entity, Room } from '../../content/room';
 import { modelMotions, type ModelManifest } from '../../content/model-manifest';
 import { TICK_SECONDS } from '../../core/clock';
 import { trackValueAt } from '../../runtime/animation/compile';
+import { mountCameraTool } from './camera-tool';
+import { keyCamera, shotAt, viewAt } from '../../content/animation/camera-edit';
 import type { CameraPose } from '../../runtime/animation/engine';
 import type { EditLight } from '../../rendering/view';
 import { button, el, hint } from '../dom';
@@ -209,6 +211,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   /** Joints being dragged in « Articulations » (lot AR-3): shown in the view, keyed on release. */
   const pendingParts = new Map<string, Map<string, number>>();
   let partsFrame = 0;
+  /** The camera track with a move not written yet (docs/144): what the preview plays meanwhile. */
+  let cameraDraft: TrackOf<'camera'> | undefined;
   let clipboard: ItemClipboard | undefined;
   const folded = new Set<string>();
   let preview: AnimationPreview | undefined;
@@ -357,9 +361,11 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   /** The document with the pose being recorded written into the open clip: what the preview plays. */
   function workingRoom(current: Room): Room {
     const open = findClip(current.animations, clipId);
-    if (!open || (!pending.size && !pendingParts.size) || !current.animations) return current;
+    if (!open || (!pending.size && !pendingParts.size && !cameraDraft) || !current.animations) return current;
     let posed: AnimationClip | undefined = pending.size ? keyPose(open, pending, time) : open;
     for (const [entity, shares] of pendingParts) posed = posed && keyModelParts(posed, entity, shares, time, entityOf(entity)?.label);
+    const filmed = cameraDraft;
+    if (posed && filmed) posed = updateTrack(posed, filmed.id, () => filmed);
     return posed ? { ...current, animations: updateClip(current.animations, open.id, () => posed) } : current;
   }
 
@@ -394,20 +400,23 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     else session.edit.camera(undefined);
   }
 
+  /** Where the preview shows a thing now. */
+  function locate(id: string): readonly number[] | undefined {
+    if (id === 'robot') return preview?.robot.position;
+    const entity = entityOf(id);
+    const offset = preview?.value(id, 'motion.offset');
+    return entity ? (Array.isArray(offset) ? entity.position.map((value, axis) => value + (offset[axis] as number)) : entity.position) : undefined;
+  }
   /** A robot destination being dragged in the view (drawn, not written). */
   let routeDraft: RouteDraft | undefined;
+  let cameraFrame = 0;
   function drawGuides() {
     if (!editor.editing) return;
     const current = clip();
     lab.session().edit.guides(buildGuides({
       clip: current, activeTrack, cameras: animations().cameras, looking,
       entity: entityOf,
-      locate: id => {
-        if (id === 'robot') return preview?.robot.position;
-        const entity = entityOf(id);
-        const offset = preview?.value(id, 'motion.offset');
-        return entity ? (Array.isArray(offset) ? entity.position.map((value, axis) => value + (offset[axis] as number)) : entity.position) : undefined;
-      },
+      locate, film: cameraTool.film(),
       robot: preview?.robot,
       aid: name => prefs.aids[name],
       eye: lab.session().edit.cameraPose.position,
@@ -517,6 +526,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       timeline.reveal(time);
       timeline.invalidate();
       editor.refreshSelection();
+      if (clip()?.tracks.some(item => item.type === 'camera')) { drawGuides(); cameraTool.refresh(); }
       if (clip()?.tracks.some(item => item.type === 'robot')) {
         drawGuides();
         // « Robot » : the view goes with it (the preview is drawing these pictures anyway).
@@ -528,10 +538,20 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     wasRunning = running;
   }
 
+  /** The camera is set at the play head: its chosen key leaves with it, the one under the head is taken. */
+  function followCameraKey(current: AnimationClip) {
+    const [chosen] = selection;
+    const track = current.tracks.find(item => item.type === 'camera');
+    if (!track || selection.size > 1 || (chosen ? chosen[0] !== track.id || chosen[1].size > 1 : !cameraTool.held)) return;
+    const at = shotAt(track, time);
+    selection = at >= 0 ? new Map([[track.id, new Set([at])]]) : new Map();
+  }
+
   function seek(next: number, light = false) {
     const current = clip();
     if (!current) return;
     time = round3(Math.max(0, Math.min(current.duration, next)));
+    followCameraKey(current);
     if (preview) {
       if (pending.size) rebuildPreview();
       else preview.seek(current.id, time, prefs.mode);
@@ -541,6 +561,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     timeline.reveal(time);
     timeline.invalidate();
     editor.refreshSelection();
+    if (current.tracks.some(item => item.type === 'camera')) { drawGuides(); cameraTool.refresh(); }
     if (light) laterInspector();
     else inspector.render();
     renderBar();
@@ -609,6 +630,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   }
 
   const hooks: PoseHooks = {
+    ownsGizmo: () => cameraTool.ownsGizmo,
     offset: id => {
       const value = preview?.value(id, 'motion.offset');
       return Array.isArray(value) ? value as number[] : undefined;
@@ -790,9 +812,12 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       case 'events': { const event: AnimationEvent = { t, do: 'sound', cue: 'click' }; next = addItem(target, event); break; }
       case 'robot': { const action: RobotAction = { t, do: 'react', mood: 'yes' }; next = addItem(target, action); break; }
       case 'camera': {
-        const camera = [...target.shots].reverse().find(shot => shot.t <= t)?.camera ?? target.shots[0]!.camera;
-        const shot: TrackOf<'camera'>['shots'][number] = { t, camera: animations().cameras.find(item => item.id !== camera)?.id ?? camera };
-        next = addItem(target, shot);
+        // The picture of that instant, kept as a key: the camera is moved from there.
+        if (shotAt(target, t) < 0 && target.shots.length >= 32) return report('La piste « Caméra » a déjà 32 clés.');
+        const shots = preview?.engine.compiled.byId.get(current.id)?.shots;
+        const view = shots && preview!.engine.shotPose(shots, t, preview!.seconds, cameraPose) ? viewAt(animations(), target, t, cameraPose, locate) : undefined;
+        if (!view) return report('Cette piste « Caméra » ne montre rien : rendez-la active, ou choisissez une caméra.');
+        next = keyCamera(target, t, view);
         break;
       }
       default: return report('Glissez ce bloc pour le déplacer ; ses bornes se règlent dans l’inspecteur.');
@@ -915,16 +940,10 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     } else if (kind === 'camera') {
       const existing = current.tracks.find(item => item.type === 'camera');
       if (existing) { setTrack(existing.id); return report('Une animation a une seule piste « Caméra » : elle est sélectionnée.'); }
-      let camera = animations().cameras[0]?.id;
-      if (!camera) {
-        // No camera yet: one is made where the editor's view stands.
-        const pose = lab.session().edit.cameraPose;
-        const clamp = (values: readonly number[]) => values.map(value => round3(Math.max(-100, Math.min(100, value)))) as [number, number, number];
-        const created = addCamera(document.animations, { label: 'Caméra 1', position: clamp(pose.position), target: clamp(pose.target), fov: 55, roll: 0, orbit: 0 });
-        nextAnimations = created.animations;
-        camera = created.id;
-      }
-      made = { id: trackId(current, 'camera'), type: 'camera', enabled: true, shots: [{ t: 0, camera }], path: 'linear' };
+      const placedCamera = ownCamera(document.animations);
+      nextAnimations = placedCamera.animations;
+      const camera = placedCamera.id;
+      made = { id: trackId(current, 'camera'), type: 'camera', enabled: true, shots: [{ t: 0, camera }], path: 'flow' };
     } else if (kind === 'sub') {
       const other = animations().clips.find(item => item.id !== current.id && !item.tracks.some(inner => inner.type === 'sub' && inner.clip === current.id));
       if (!other) return report('Il faut une autre animation à jouer en sous-séquence.');
@@ -933,7 +952,10 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     if (!made) return;
     const added = made;
     const base = nextAnimations ?? animations();
-    if (changeAnimations(updateClip(base, current.id, item => addTrack(item, added)), `Piste « ${trackTitle(added)} » ajoutée${added.type === 'behaviour' || added.type === 'sub' ? '.' : ` : son bouton ◆, ou un double-clic dans la piste, y pose ${added.type === 'camera' ? 'un plan' : added.type === 'robot' ? 'une action' : added.type === 'events' ? 'un événement' : 'une clé'} à la tête de lecture.`}`)) setTrack(added.id);
+    if (changeAnimations(updateClip(base, current.id, item => addTrack(item, added)), `Piste « ${trackTitle(added)} » ajoutée${added.type === 'behaviour' || added.type === 'sub' ? '.' : ` : son bouton ◆, ou un double-clic dans la piste, y pose ${added.type === 'camera' ? 'un plan' : added.type === 'robot' ? 'une action' : added.type === 'events' ? 'un événement' : 'une clé'} à la tête de lecture.`}`)) {
+      setTrack(added.id);
+      if (added.type === 'camera') cameraTool.hold('camera');
+    }
   }
 
   function setTrack(id: string | undefined) {
@@ -959,6 +981,22 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     render();
   }
 
+  /**
+   * The camera of a new camera track, placed where the author looks: the editor's view, brought
+   * inside the room when it stands behind a wall or over the ceiling. A room with all its
+   * cameras lends its first one (each key then has its own place anyway).
+   */
+  function ownCamera(from: Animations | undefined): { animations?: Animations; id: string } {
+    const list = from?.cameras ?? [];
+    if (list.length >= ANIMATION_LIMITS.cameras) return { id: list[0]!.id };
+    const session = lab.session();
+    const { position, target } = session.edit.cameraPose;
+    const clear = session.world.obstruction(target, position, 0.1, undefined, 'camera');
+    const keep = clear < 1 ? Math.max(0.2, clear - 0.05) : 1;
+    const bound = (values: readonly number[]) => values.map(value => round3(Math.max(-100, Math.min(100, value)))) as [number, number, number];
+    return addCamera(from, { label: `Caméra ${list.length + 1}`, position: bound(target.map((value, axis) => value + (position[axis]! - value) * keep)), target: bound(target), fov: 55, roll: 0, orbit: 0 });
+  }
+
   /** A new animation ready for a usage (library, pane « Robot »), opened on the pane where it is filled. */
   function createClip(usage: ClipUsage) {
     const current = room();
@@ -967,28 +1005,23 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     let base = current.animations;
     let camera: string | undefined;
     if (usage === 'cinematic') {
-      camera = animations().cameras[0]?.id;
-      if (!camera) {
-        // No virtual camera yet: the first one stands where the view is.
-        const pose = lab.session().edit.cameraPose;
-        const clamp = (values: readonly number[]) => values.map(value => round3(Math.max(-100, Math.min(100, value)))) as [number, number, number];
-        const created = addCamera(base, { label: 'Caméra 1', position: clamp(pose.position), target: clamp(pose.target), fov: 55, roll: 0, orbit: 0 });
-        base = created.animations;
-        camera = created.id;
-      }
+      const placedCamera = ownCamera(base);
+      base = placedCamera.animations ?? base;
+      camera = placedCamera.id;
     }
     const made = newClipFor(base, usage, camera);
     const next: Record<ClipUsage, readonly [Tab, string]> = {
       ambience: ['behaviours', 'elle démarre avec le niveau et tourne en boucle. Sélectionnez un objet, puis un comportement.'],
       mechanism: ['behaviours', 'elle attend un signal. Donnez-lui un comportement ou des poses, puis reliez son démarrage dans « Logique ».'],
       sequence: ['timeline', 'sa piste d’événements est prête : le bouton ◆, ou un double-clic dans la piste, ajoute un son, un lancement ou une attente.'],
-      cinematic: ['timeline', 'sa piste « Caméra » est prête. Placez la vue, « Caméra depuis la vue », puis ◆ pour un nouveau plan.'],
+      cinematic: ['timeline', 'sa caméra est dans la vue. Placez la tête de lecture, déplacez la caméra : la clé se pose seule. « Viser » lui fait garder un objet au centre.'],
       robot: ['robot', 'choisissez ce que fait le robot : chaque action se place à la tête de lecture.'],
     };
     if (!changeAnimations(addClip(base, made), `« ${made.label} » créée : ${next[usage][1]}`)) return;
     const text = message.textContent ?? '';
     openClip(made.id);
     showTab(next[usage][0]);
+    if (usage === 'cinematic') cameraTool.hold('camera');
     report(text);
   }
 
@@ -1085,6 +1118,13 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       render();
     },
     looking: () => looking,
+    filming: {
+      get held() { return cameraTool.held; },
+      current: () => cameraTool.current(),
+      change: (apply, text) => cameraTool.change(apply, text),
+      pick: () => cameraTool.pick(),
+      locate,
+    },
     viewRobot: () => setView('robot'),
     sound(cue, volume = 1) {
       if (!sounds.play(cue, performance.now(), volume)) return;
@@ -1106,6 +1146,19 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       render();
     },
   };
+  const cameraTool = mountCameraTool({
+    bench, stage, bar: viewBar, locate,
+    through: () => cameraView,
+    setThrough: value => setView(value ? 'camera' : prefs.view),
+    draft(track) {
+      if (!track && !cameraDraft) return;
+      cameraDraft = track;
+      // At most one rebuild of the preview per frame while the camera moves.
+      if (!track) { rebuildPreview(); drawGuides(); cameraTool.refresh(); return; }
+      if (!cameraFrame) cameraFrame = requestAnimationFrame(() => { cameraFrame = 0; if (cameraDraft) { rebuildPreview(); drawGuides(); cameraTool.refresh(); } });
+    },
+    drawGuides,
+  });
   const inspector = mountInspector(inspectorRoot, bench);
   const library = mountLibrary(libraryRoot, bench);
   const behavioursPane = mountBehaviours(q('[data-anim-pane="behaviours"]'), bench, () => { if (!preview?.running) play(); });
@@ -1335,6 +1388,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     else if (tab === 'robot') robotPane.render();
     else if (tab === 'logic') logicPane.render();
     else if (tab === 'diagnostic') diagnostics.render();
+    cameraTool.refresh();
     drawGuides();
   }
 
@@ -1636,6 +1690,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     looking = undefined;
     cameraView = false;
     preview = undefined;
+    cameraDraft = undefined;
+    cameraTool.leave();
     const session = lab.session();
     if (editor.editing) {
       session.edit.guides([]);
@@ -1691,6 +1747,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       clearTimeout(inspectorTimer);
       clearTimeout(guideTimer);
       timeline.dispose();
+      cameraTool.dispose();
       budget.dispose();
       for (const fields of paletteFields) fields.dispose();
       dock.replaceChildren();
