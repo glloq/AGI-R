@@ -56,11 +56,22 @@ const CAGE = { id: 'cage', x: 4.1, z: 0.45, direction: '-x', width: 1, steps: 's
  */
 export const LIFT_SHAFT = { x: 4.2, z: 7, width: 1.24, depth: 1.24 } as const;
 
+/**
+ * The sealed store (lot PORTEE-1, docs/157), south of the hall: its door waits for an authorisation the
+ * level never gives (parties/99-reserve.ts), so « Exporter pour le jeu » leaves the room out.
+ */
+export const RESERVE = { room: 'reserve', door: 'porte-reserve', x: 3.46 } as const;
+
 /** The plan: three rooms below, ZIA's storey above, two ducts joined by a fall into the dark, a lift. */
 export function complexePlan(): FloorPlanInput {
   const made = addCore(floorPlanSchema.parse(basePlan()), { kind: 'lift', climber: 'robot', from: 0, to: 1, rect: LIFT_SHAFT, link: 'door' });
   if ('reason' in made) throw new Error(made.reason);
-  return made.plan;
+  // After the lift: the numbers of its generated pieces stay what they were.
+  return floorPlanSchema.parse({
+    ...made.plan,
+    rooms: [...made.plan.rooms, room(RESERVE.room, 'Réserve condamnée', [1.2, 7, 3, 2.4], 'storage', 'dark')],
+    doors: [...made.plan.doors, { id: RESERVE.door, x: RESERVE.x, z: 7, kind: 'door', width: 0.8, auto: false, look: 'fire' }],
+  });
 }
 
 function basePlan(): FloorPlanInput {

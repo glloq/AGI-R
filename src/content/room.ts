@@ -1432,6 +1432,11 @@ export const roomDocumentSchema = z.strictObject({
      * (lot PF-2, docs/92; 0.8 when absent).
      */
     fallHold: z.optional(num(0, 3)),
+    /**
+     * Lot PORTEE-1 (docs/157): rooms of the plan and objects « Exporter pour le jeu » keeps even when
+     * R-01 can never reach them. The Lab's own data: left out of the game.
+     */
+    exportKeep: z.optional(list(id, 1, 64)),
     ghostProtocol: z.optional(z.strictObject({ enabled: z.boolean(), message: z.optional(text(1, 240)) })),
     /**
      * Loading screen of this level (v14): shown as soon as the level is known, from its first

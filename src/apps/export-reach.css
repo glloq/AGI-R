@@ -1,0 +1,6 @@
+.export-reach { margin: 6px 0; padding: 6px 10px; border: 1px solid #2c3f49; border-radius: 6px; font-size: .85rem; }
+.export-reach:empty { display: none; }
+.export-reach p { margin: 3px 0; }
+.export-reach ul { max-height: 30vh; margin: 4px 0; padding: 0; overflow: auto; list-style: none; }
+.export-reach li { margin: 4px 0; line-height: 1.4; }
+.export-reach label { display: inline-flex; align-items: center; gap: 4px; margin-right: 4px; }

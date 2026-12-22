@@ -134,8 +134,12 @@ test('le niveau exporté s’entend comme l’original : mêmes sons, mêmes vol
   ];
   for (const [name, room] of rooms) {
     const listeners = listenersOf(room);
-    const exported = roomSchema.parse(gameLevel(room).room);
-    const original = heard(room, listeners);
+    const level = gameLevel(room);
+    const exported = roomSchema.parse(level.room);
+    // What stays out behind closed walls (docs/157) says nothing.
+    const [original, whole] = [heard({ ...room, entities: room.entities.filter(entity => !level.reach.entities.has(entity.id)) }, listeners), heard(room, listeners)];
+    expect(whole.objects.filter(object => level.reach.entities.has(object.id)).flatMap(object => object.signals.flat()), name).toEqual([]);
+    expect(original.objects, name).toEqual(whole.objects.filter(object => !level.reach.entities.has(object.id)));
     expect(heard(exported, listeners), name).toEqual(original);
     // The comparison is not empty: sounds are played, some heard, some through a wall.
     const paths = original.objects.flatMap(object => object.signals.flat());

@@ -440,6 +440,24 @@ export function mount(host: HTMLElement) {
     void exportLevel(room, `${room.id}.json`, `Niveau « ${room.title} » exporté`);
     recovery.exported(room);
   };
+  // What « Exporter pour le jeu » leaves out because nobody can reach it, and why (docs/157).
+  const reachList = host.querySelector<HTMLElement>('[data-export-reach]')!;
+  async function listReach() {
+    reachList.replaceChildren();
+    if (!active) return;
+    try {
+      const { renderExportReach } = await import('./export-reach');
+      const editor = editing?.editor;
+      renderExportReach(reachList, editor?.document ?? session.world.room, editor && (next => {
+        const done = editor.commit(next);
+        if (done) void listReach();
+        return done;
+      }));
+    } catch (error) {
+      editStatus.textContent = describeError(error);
+    }
+  }
+  host.querySelector<HTMLButtonElement>('[data-open-export]')!.addEventListener('click', () => void listReach());
   // For the game (docs/47 § 19): what only the editor reads stays out (terminal test scenarios,
   // positions of dialogue nodes). The answers stay readable in the file: nothing is hidden.
   // Only what the level uses (ADR 0097): no edit data, no unused memory, motion, clip or camera, no

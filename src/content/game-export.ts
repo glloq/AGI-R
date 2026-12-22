@@ -5,6 +5,7 @@ import { gameTerminals } from './terminals';
 import { campaignManifestSchema } from './campaign-manifest';
 import { packGame } from './game-package';
 import { soundsForPlay } from './sound-export';
+import { levelReach, withinReach, type ReachOptions } from './level-reach';
 import { DEFAULT_DESIGN_PROFILE } from './resources/profile';
 
 /**
@@ -26,6 +27,9 @@ import { DEFAULT_DESIGN_PROFILE } from './resources/profile';
  * 5. Sounds (`sound-export.ts`, lot SO-U12): the variants nothing audible is assigned to, the type
  *    of a point of the Plan sonore, the settings that change nothing in play, the variants' names.
  *
+ * Before all that (`level-reach.ts`, docs/157): the rooms, objects, reactions, terminals and traces
+ * nobody can ever reach, see or hear, unless the author keeps them (`settings.exportKeep`).
+ *
  * Then two passes checked, never assumed: the result, read back by the schema, must give the same
  * room; otherwise the pass is not applied.
  *
@@ -35,9 +39,11 @@ import { DEFAULT_DESIGN_PROFILE } from './resources/profile';
  *
  * Imported textures and models are already limited to those the room uses (`levelFile`).
  */
-export function gameLevel(input: Room) {
+export function gameLevel(input: Room, options: ReachOptions = {}) {
   const before = JSON.stringify(input).length;
-  const edited = withoutEditData(roomSchema.parse(gameTerminals(input)));
+  const whole = roomSchema.parse(gameTerminals(input));
+  const reach = levelReach(whole, options);
+  const edited = withoutEditData(withinReach(whole, reach));
   const { room: kept, removed } = withoutUnused(edited);
   const sounds = soundsForPlay(kept);
   const used = roomSchema.parse(withPlanForPlay(withoutHiddenNames(sounds.room)));
@@ -47,13 +53,13 @@ export function gameLevel(input: Room) {
   const defaults = sameJson(roomSchema.parse(compact), reference) ? compact : used;
   const rounded = withoutNoise(defaults) as Room;
   const room = close(roomSchema.parse(rounded), reference) ? rounded : defaults;
-  return { room, removed: { ...removed, soundMerged: sounds.removed.merged, soundVariants: sounds.removed.variants, soundSettings: sounds.removed.settings, soundFiles: sounds.removed.files }, bytes: { before, after: JSON.stringify(room).length } };
+  return { room, reach, removed: { ...removed, unreached: reach.entities.size, soundMerged: sounds.removed.merged, soundVariants: sounds.removed.variants, soundSettings: sounds.removed.settings, soundFiles: sounds.removed.files }, bytes: { before, after: JSON.stringify(room).length } };
 }
 
 /** « 12,1 ko au lieu de 15,9 ko, 1 mémoire et 2 clips inutilisés retirés » (the room text, before its resources). */
 export function describeGameLevel(level: ReturnType<typeof gameLevel>) {
   const kb = (bytes: number) => `${(bytes / 1024).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} ko`;
-  const names = { memories: 'mémoire(s)', motions: 'mouvement(s)', clips: 'clip(s)', cameras: 'caméra(s)', reactions: 'réaction(s) désactivée(s)', tracks: 'piste(s) jamais jouée(s)',
+  const names = { unreached: 'objet(s) hors d’atteinte', memories: 'mémoire(s)', motions: 'mouvement(s)', clips: 'clip(s)', cameras: 'caméra(s)', reactions: 'réaction(s) désactivée(s)', tracks: 'piste(s) jamais jouée(s)',
     soundMerged: 'son(s) en double', soundVariants: 'variante(s) sonore(s)', soundSettings: 'réglage(s) de son sans effet', soundFiles: 'fichier(s) sonore(s)' } as const;
   const parts = (Object.keys(names) as (keyof typeof names)[]).filter(key => level.removed[key] > 0).map(key => `${level.removed[key]} ${names[key]}`);
   return `${kb(level.bytes.after)} au lieu de ${kb(level.bytes.before)}${parts.length ? ` ; inutilisés, retirés : ${parts.join(', ')}` : ''}`;
@@ -62,6 +68,12 @@ export function describeGameLevel(level: ReturnType<typeof gameLevel>) {
 function withoutEditData(room: Room): Room {
   const copy = structuredClone(room);
   delete copy.logicSheets;
+  // The points of conveyor lines: the game reads only the pieces they made (docs/132).
+  delete copy.conveyorLines;
+  if (copy.settings?.exportKeep) {
+    delete copy.settings.exportKeep;
+    if (!Object.keys(copy.settings).length) delete copy.settings;
+  }
   if (copy.objectives) delete copy.objectives.note;
   // The design resource profile (v47, docs/51) steers the Lab's Resource Monitor, and the caps of
   // the sound player (audio v2, A1): kept when it is not the default one, so the game plays the
@@ -129,11 +141,11 @@ function withPlanForPlay(room: Room): Room {
     floorPlan: {
       version: plan.version, height: plan.height, wall: plan.wall, ...(plan.storeys ? { storeys: plan.storeys } : {}),
       // `storey`, `height` and `raise` give each storey's altitude in play (`storeyElevation`).
-      // `light`, `lightLevel` and a glowing ceiling give the room's ambience in play (`roomTint`, LUMIERE-PIECE).
-      rooms: plan.rooms.map(({ id, label, storey, height, raise, x, z, width, depth, parts, floor, ceiling, walls, light, lightLevel, fixtures }) => ({
+      // `light`, `lightLevel` and a glowing ceiling give the room's ambience in play (`roomTint`, LUMIERE-PIECE), `ziaNetwork` where ZIA is heard (`runtime/zia.ts`).
+      rooms: plan.rooms.map(({ id, label, storey, height, raise, x, z, width, depth, parts, floor, ceiling, walls, light, lightLevel, fixtures, ziaNetwork }) => ({
         id, label, ...(storey ? { storey } : {}), ...(height !== undefined ? { height } : {}), ...(raise ? { raise } : {}),
         x, z, width, depth, parts, floor, ceiling, walls,
-        ...(light ? { light } : {}), ...(lightLevel !== undefined ? { lightLevel } : {}), ...(fixtures?.kind === 'glow' ? { fixtures: { kind: 'glow' as const } } : {}),
+        ...(light ? { light } : {}), ...(ziaNetwork !== undefined ? { ziaNetwork } : {}), ...(lightLevel !== undefined ? { lightLevel } : {}), ...(fixtures?.kind === 'glow' ? { fixtures: { kind: 'glow' as const } } : {}),
       })),
       pillars: [], lamps: [], partitions: [], ducts: [], portals: [], doors: [], stairs: [],
     },
@@ -298,5 +310,13 @@ function accepts(schema: unknown, value: unknown) {
  * with migrations first: the Studio may hold older documents, the package holds the current version.
  */
 export function gamePackageOf(rooms: readonly unknown[], campaign: unknown) {
-  return packGame(campaignManifestSchema.parse(campaign), rooms.map(room => ({ room: gameLevel(roomSchema.parse(room)).room })));
+  const manifest = campaignManifestSchema.parse(campaign);
+  return packGame(manifest, rooms.map(input => {
+    const room = roomSchema.parse(input);
+    return { room: gameLevel(room, { arrivals: arrivalsOf(manifest, room.id) }).room };
+  }));
 }
+
+/** Where the exits of the other levels bring R-01 in this one. */
+export const arrivalsOf = (campaign: { readonly routes: readonly { readonly to: string; readonly spawn: readonly [number, number, number] }[] }, id: string) =>
+  campaign.routes.filter(route => route.to === id).map(route => route.spawn);
