@@ -40,7 +40,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   layer.className = 'mesh-view-input';
   layer.tabIndex = 0;
   layer.setAttribute('role', 'application');
-  layer.setAttribute('aria-label', 'Vue 3D de l’asset : clic pour choisir, glisser ou clic molette pour tourner, molette pour zoomer');
+  layer.setAttribute('aria-label', 'Vue 3D de l’asset : clic pour choisir, clic molette maintenu pour tourner, clic droit pour glisser la vue, molette pour zoomer');
   layer.dataset.meshView = '';
   const box = document.createElement('div');
   box.className = 'mesh-select-box';
@@ -486,7 +486,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   }
 
   // ——— Pointer ———
-  type Drag = { kind: 'orbit' | 'pan' | 'box' | 'circle' | 'move' | 'push' | 'tool' | 'brush' | 'knife' | 'loopcut' | 'pose' | 'slide' | 'joint'; joint?: JointGizmo; x: number; y: number; moved: boolean; add: boolean; middle?: boolean; part?: string; base?: number; along?: Vector2; perPixel?: number; start?: Snap; plane?: Plane; from?: Vector3; key: string; ground?: boolean; normal?: Vec3; screen?: Vector2; tool?: ToolDrag };
+  type Drag = { kind: 'orbit' | 'pan' | 'box' | 'circle' | 'move' | 'push' | 'tool' | 'brush' | 'knife' | 'loopcut' | 'pose' | 'slide' | 'joint' | 'take' | 'follow' | 'still'; total?: Vector3; joint?: JointGizmo; x: number; y: number; moved: boolean; add: boolean; middle?: boolean; part?: string; base?: number; along?: Vector2; perPixel?: number; start?: Snap; plane?: Plane; from?: Vector3; key: string; ground?: boolean; normal?: Vec3; screen?: Vector2; tool?: ToolDrag };
   let drag: Drag | undefined;
   /**
    * Maj + D, Ctrl + V (docs/106 § MESHS-5): the copy follows the pointer in the plane facing the
@@ -496,16 +496,19 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
   let grab: { plane: Plane; from?: Vector3; key: string; total: Vector3 } | undefined;
   let pointer: { x: number; y: number } | undefined;
   function grabTo(x: number, y: number, free: boolean) {
-    if (!grab) return;
-    const point = scene.ray(ndc(x, y)).intersectPlane(grab.plane, new Vector3());
+    if (grab) follow(grab, x, y, free);
+  }
+  /** The selection follows the pointer in `held.plane`, by steps of 1 cm (`free`: none). */
+  function follow(held: { plane: Plane; from?: Vector3; key: string; total: Vector3 }, x: number, y: number, free: boolean) {
+    const point = scene.ray(ndc(x, y)).intersectPlane(held.plane, new Vector3());
     if (!point) return;
-    if (!grab.from) { grab.from = point; return; }
-    const wanted = point.clone().sub(grab.from);
+    if (!held.from) { held.from = point; return; }
+    const wanted = point.clone().sub(held.from);
     const step = free ? 0 : 0.01;
     const target = wanted.toArray().map(value => (step ? Math.round(value / step) * step : value));
-    const delta = target.map((value, k) => value - grab!.total.getComponent(k)) as Vec3;
+    const delta = target.map((value, k) => value - held.total.getComponent(k)) as Vec3;
     if (delta.every(value => Math.abs(value) < 1e-9)) return;
-    if (model.moveSelection(delta, grab.key)) grab.total.add(new Vector3(...delta));
+    if (model.moveSelection(delta, held.key)) held.total.add(new Vector3(...delta));
   }
   function endGrab(keep: boolean) {
     if (!grab) return false;
@@ -994,6 +997,81 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     return a.behind || b.behind || along.lengthSq() < 16 ? undefined : along;
   }
 
+  type Hit = ReturnType<typeof hit>;
+  /** Whether a hit is on an element of the current kind (point, edge or face) that a drag can take. */
+  function elementUnder(found: Hit) {
+    if (!found || found.face === undefined || !model.meshOf(found.node)) return false;
+    return model.element === 'vertex' ? found.vertex !== undefined : model.element === 'edge' ? found.edgeNear : true;
+  }
+
+  /**
+   * The world point where the pointer holds a chosen point, edge or face of the active mesh, and the
+   * face when it is one. Points and edges are looked for on the screen, so that one on the outline
+   * is held from just outside the mesh too.
+   */
+  function chosenAt(x: number, y: number, found: Hit): { point: Vector3; face?: number } | undefined {
+    const active = model.selection.active;
+    const mesh = active ? model.meshOf(active) : undefined;
+    const matrix = active ? scene.matrixOf(active) : undefined;
+    if (!active || !mesh || !matrix) return undefined;
+    if (model.element === 'face') {
+      return found && found.node === active && found.face !== undefined && model.selection.faces.includes(found.face) ? { point: found.point.clone(), face: found.face } : undefined;
+    }
+    const view = size();
+    const here = local(x, y);
+    const at = (v: number): Vec3 => [mesh.positions[v * 3]!, mesh.positions[v * 3 + 1]!, mesh.positions[v * 3 + 2]!];
+    let best = model.element === 'vertex' ? 14 : 12;
+    let held: Vec3 | undefined;
+    const segments = model.element === 'vertex' ? model.selection.vertices.map(v => [v, v] as const) : model.edges.map(edgeEnds);
+    for (const [v, w] of segments) {
+      const a = at(v);
+      const b = at(w);
+      const p = scene.project(active, a, view);
+      const q = scene.project(active, b, view);
+      if (p.behind || q.behind) continue;
+      const dx = q.x - p.x;
+      const dy = q.y - p.y;
+      const t = Math.max(0, Math.min(1, ((here.x - p.x) * dx + (here.y - p.y) * dy) / Math.max(1e-9, dx * dx + dy * dy)));
+      const distance = Math.hypot(p.x + dx * t - here.x, p.y + dy * t - here.y);
+      if (distance > best) continue;
+      const point = a.map((value, k) => value + (b[k]! - value) * t) as Vec3;
+      if (!scene.visible(active, point, view)) continue;
+      best = distance;
+      held = point;
+    }
+    return held ? { point: new Vector3(...held).applyMatrix4(matrix) } : undefined;
+  }
+
+  /**
+   * The drag that moves the chosen points, edges or faces. Points follow the pointer, in the plane
+   * facing the view; chosen faces go along their normal and edges along their neighbours, unless
+   * `free` (Alt), the « Déplacer » tool, or a direction that cannot be read on the screen (a face
+   * seen from the front): they then follow the pointer too.
+   */
+  function elementDrag(held: { point: Vector3; face?: number }, x: number, y: number, key: string, free: boolean): Drag {
+    const common = { x, y, moved: false, add: false, key };
+    const active = model.selection.active!;
+    const mesh = model.meshOf(active)!;
+    if (!free && tools.tool !== 'move') {
+      const face = held.face === undefined ? undefined : mesh.faces.find(item => item.id === held.face);
+      if (face) {
+        // Screen direction of the face normal: dragging along it pushes or pulls the faces.
+        const normal = faceNormal(mesh, face);
+        const centre = faceCenter(mesh, face);
+        const view = size();
+        const a = scene.project(active, centre, view);
+        const b = scene.project(active, centre.map((value, k) => value + normal[k]! * 0.1) as Vec3, view);
+        const screen = new Vector2(b.x - a.x, b.y - a.y);
+        if (screen.lengthSq() > 4) return { kind: 'push', ...common, normal, screen };
+      }
+      const along = model.element === 'edge' ? slideDirection() : undefined;
+      if (along) return { kind: 'slide', ...common, along };
+    }
+    const plane = new Plane().setFromNormalAndCoplanarPoint(scene.camera.getWorldDirection(new Vector3()), held.point);
+    const from = scene.ray(ndc(x, y)).intersectPlane(plane, new Vector3()) ?? held.point.clone();
+    return { kind: 'follow', ...common, plane, from, total: new Vector3() };
+  }
+
   layer.addEventListener('contextmenu', event => event.preventDefault());
   layer.addEventListener('pointerdown', event => {
     layer.focus({ preventScroll: true });
@@ -1092,28 +1170,18 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       drag = { kind: 'move', x: event.clientX, y: event.clientY, moved: false, add, plane, from: found.point.clone(), key };
       return;
     }
-    if (found && model.mode === 'model' && model.element === 'face' && found.node === model.selection.active && found.face !== undefined && model.selection.faces.includes(found.face) && !add) {
-      const mesh = model.meshOf(found.node)!;
-      const face = mesh.faces.find(item => item.id === found.face)!;
-      const normal = faceNormal(mesh, face);
-      // Screen direction of the face normal: dragging along it pushes or pulls the faces.
-      const centre = faceCenter(mesh, face);
-      const view = size();
-      const a = scene.project(found.node, centre, view);
-      const b = scene.project(found.node, [centre[0] + normal[0] * 0.1, centre[1] + normal[1] * 0.1, centre[2] + normal[2] * 0.1], view);
-      const screen = new Vector2(b.x - a.x, b.y - a.y);
-      if (screen.lengthSq() > 4) {
-        drag = { kind: 'push', x: event.clientX, y: event.clientY, moved: false, add, key, normal, screen };
-        return;
+    // Modélisation: the left button never turns the view (greg, 2026-12-22: middle and right buttons
+    // do). On a point, an edge or a face it moves what is chosen (an element not chosen yet is
+    // chosen first); elsewhere, or with Ctrl, it draws the selection rectangle.
+    if (model.mode === 'model') {
+      const common = { x: event.clientX, y: event.clientY, moved: false, add, key };
+      if (tools.tool === 'pivot' || tools.tool === 'loopcut') drag = { kind: 'still', ...common };
+      else {
+        const chosen = add ? undefined : chosenAt(event.clientX, event.clientY, found);
+        if (chosen) drag = elementDrag(chosen, event.clientX, event.clientY, key, event.altKey);
+        else drag = { kind: !add && elementUnder(found) ? 'take' : 'box', ...common };
       }
-    }
-    // Arête: dragging a chosen edge slides the chosen edges along their neighbours (« Glisser »).
-    if (found && model.mode === 'model' && model.element === 'edge' && found.node === model.selection.active && found.edgeNear && found.edge !== undefined && model.edges.includes(found.edge) && !add && !event.altKey) {
-      const along = slideDirection();
-      if (along) {
-        drag = { kind: 'slide', x: event.clientX, y: event.clientY, moved: false, add, key, along };
-        return;
-      }
+      return;
     }
     drag = { kind: 'orbit', x: event.clientX, y: event.clientY, moved: false, add, key };
   });
@@ -1178,6 +1246,13 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     const dy = event.clientY - drag.y;
     if (!drag.moved && Math.hypot(dx, dy) < 4) return;
     if (!drag.moved) {
+      // An element not chosen yet: the drag chooses it (as a click where it began), then moves it.
+      if (drag.kind === 'take') {
+        const { x, y, key } = drag;
+        click(x, y, false);
+        const chosen = chosenAt(x, y, hit(x, y));
+        drag = chosen ? elementDrag(chosen, x, y, key, event.altKey) : { ...drag, kind: 'still' };
+      }
       drag.moved = true;
       interacting = true;
       if (drag.kind !== 'loopcut') showLoop(undefined);
@@ -1238,6 +1313,8 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       if (snapped.every(value => Math.abs(value) < 1e-9)) return;
       model.moveNodes(snapped, drag.key);
       drag.from.add(new Vector3(...snapped));
+    } else if (drag.kind === 'follow' && drag.plane && drag.total) {
+      follow({ plane: drag.plane, from: drag.from!, key: drag.key, total: drag.total }, event.clientX, event.clientY, event.ctrlKey || event.metaKey);
     } else if (drag.kind === 'push' && drag.normal && drag.screen) {
       const along = (dx * drag.screen.x + dy * drag.screen.y) / drag.screen.lengthSq() * 0.1;
       const step = event.ctrlKey ? 0 : 0.005;
@@ -1305,7 +1382,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       else click(event.clientX, event.clientY, current.add, event.altKey && (model.mode === 'configure' || tools.tool === 'pivot'));
     }
     if (current.kind === 'orbit' || current.kind === 'pan') scene.showPivot(false);
-    if (current.kind === 'move' || current.kind === 'push' || current.kind === 'brush') model.seal();
+    if (current.kind === 'move' || current.kind === 'push' || current.kind === 'follow' || current.kind === 'brush') model.seal();
     invalidate();
   };
   layer.addEventListener('pointerup', end);
