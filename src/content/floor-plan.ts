@@ -1505,6 +1505,14 @@ function withSoundOf(entity: Entity, before: Entity): Entity {
 }
 
 export function applyFloorPlan(room: Room, input: FloorPlanInput): Room {
+  return currentRoomSchema.parse(rebuiltByPlan(room, input));
+}
+
+/**
+ * The same room, not yet checked: a reaction may still name a door the plan took away. For the
+ * tools of the Lab, whose `commitPlan` says so and checks the room (LIENS-16, docs/140).
+ */
+export function rebuiltByPlan(room: Room, input: FloorPlanInput): Room {
   const plan = floorPlanSchema.parse(input);
   const problems = checkFloorPlan(plan);
   if (problems.length) throw new Error(problems.join(' '));
@@ -1550,7 +1558,7 @@ export function applyFloorPlan(room: Room, input: FloorPlanInput): Room {
   const ducted = (entity: Entity) => (entity.mechanism?.type === 'zone' && entity.mechanism.duct === true) || entity.mechanism?.type === 'teleport';
   const entities = [...structure.filter(entity => entity.structure !== 'trigger' || used.has(entity.id) || ducted(entity) || isHatchReader(entity.id)), ...kept];
   // The room keeps its light: its ambience is set in the tree's « Lumière globale » (réponse 178).
-  return currentRoomSchema.parse({ ...room, spawn, entities, links: [...authored, ...approach], floorPlan: plan });
+  return { ...room, spawn, entities, links: [...authored, ...approach.map(link => ({ input: 'in', ...link }))], floorPlan: plan };
 }
 
 /**

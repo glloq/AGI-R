@@ -123,6 +123,9 @@ test('Pièces : tout le niveau, un style pour toutes les pièces, murs plus épa
   await level.locator('[data-room-level-shadows]').check();
   await expect(level.locator('[data-room-level-shadows]')).toBeChecked();
   await level.locator('[data-room-level-preset="single"]').click();
+  // LIENS-16: the new plan takes away a hatch that a wire opens; the Lab says so first.
+  await expect(page.locator('[data-removal]')).toContainText('Ouvre la trappe du conduit');
+  await page.locator('[data-removal-confirm]').click();
   await expect(side.locator('[data-room-item]')).toHaveCount(1);
 });
 
