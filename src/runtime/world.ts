@@ -841,14 +841,21 @@ export class World {
 
   /**
    * The start capsule under R-01's boot (greg, 2026-12-20): the simulation is held, but its door
-   * opens so that it ends its move as the boot hands over to the game's view. `begin`: start it
-   * now (once). Returns whether the capsule moved.
+   * opens, then its lamp lights up, on the boot's clock. `begin`: start it now (once). Nothing else
+   * runs (no recharge) while R-01 is held.
    */
   openStartUnderBoot(seconds: number, begin: boolean) {
     if (begin && this.capsules.begin()) this.changes++;
-    if (this.capsules.starting !== 'opening') return false;
-    this.stepCapsules(seconds);
-    return true;
+    this.moveCapsules(seconds);
+    this.unfoldInCapsule();
+  }
+
+  /** The doors that open and the lamps that light up. */
+  private moveCapsules(seconds: number) {
+    if (this.capsules.entities.some(item => item.state.phase === 'opening')) this.changes++;
+    const opened = this.capsules.advance(seconds);
+    for (const id of opened) this.commitOutput(id, true);
+    if (this.capsules.light(seconds, opened)) this.changes++;
   }
 
   /**
@@ -856,8 +863,7 @@ export class World {
    * energy from its reserve, and once out of the start capsule it stands up as the level asks.
    */
   private stepCapsules(seconds: number) {
-    if (this.capsules.starting === 'opening' || this.capsules.entities.some(item => item.state.phase === 'opening')) this.changes++;
-    for (const id of this.capsules.advance(seconds)) this.commitOutput(id, true);
+    this.moveCapsules(seconds);
     const previous = this.charging;
     this.charging = undefined;
     const battery = this.room.battery;
@@ -880,6 +886,11 @@ export class World {
       }
     }
     if (previous !== this.charging) this.changes++;
+    this.unfoldInCapsule();
+  }
+
+  /** R-01 folded to fit in its start capsule takes the level's start mode again. */
+  private unfoldInCapsule() {
     const start = this.capsules.start;
     // ROBOT-2 (note 46): a capsule that opens whole lets R-01 unfold inside it, in the opening's
     // shot, as soon as its lid is up; one open only at the front waits until R-01 is out.

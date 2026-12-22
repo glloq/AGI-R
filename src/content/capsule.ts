@@ -162,8 +162,24 @@ export function capsuleIntroCamera(entity: Entity): { position: Vec3; target: Ve
   return { position: capsuleToWorld(entity, [0.35, 1.05, 2.6]), target: capsuleToWorld(entity, [0, 0.4, 0]) };
 }
 
-/** The soft light of an open capsule: under the hinge, at the mouth (reference coordinates). */
-export const CAPSULE_LAMP: Vec3 = [0, 0.55, 0.32];
+/** The soft light of an open capsule: from the lamp of its back wall, at the mouth (reference coordinates). */
+export const CAPSULE_LAMP: Vec3 = [0, 0.6, 0.32];
+
+/** How long a start capsule open only at the front takes to light up, once its door is open (s). */
+export const CAPSULE_LIGHTING = 2;
+/** Share of the lighting run taken by the first pulse, and how far it rises and falls back. */
+const PULSE = { share: 0.3, high: 0.7, low: 0.1 } as const;
+
+/**
+ * Power (0 to 1) of the capsule's lamp, `run` (0 to 1) after its door opened (greg, 2026-12-22):
+ * one pulse, like a tube that catches, then a slow rise to its full power.
+ */
+export function capsuleLampLevel(run: number) {
+  const t = clamp(run, 0, 1);
+  if (t < PULSE.share / 2) return PULSE.high * ease(t / (PULSE.share / 2));
+  if (t < PULSE.share) return PULSE.high + (PULSE.low - PULSE.high) * ease(t / (PULSE.share / 2) - 1);
+  return PULSE.low + (1 - PULSE.low) * ease((t - PULSE.share) / (1 - PULSE.share));
+}
 
 /** Energy moved from the reserve to R-01 in `seconds` (never more than missing or held). */
 export function capsuleTransfer(capacity: number, charge: number, reserve: number, rechargeSeconds: number, seconds: number) {

@@ -152,6 +152,8 @@ export const worldSnapshotSchema = z.strictObject({
   /** Workshop capsules (v74, ADR 0148): phase, opening run and energy reserve; absent without capsules. */
   capsules: z.optional(z.record(id, z.strictObject({
     phase: z.enum(['closed', 'opening', 'open']), progress: z.number().check(z.gte(0), z.lte(1)), reserve: positive,
+    /** Its lamp still lighting up (share of the run); absent: done. */
+    lighting: z.optional(z.number().check(z.gte(0), z.lte(1))),
   }))),
   /** The mode R-01 takes again once out of its start capsule (folded to fit inside). */
   capsuleMode: z.optional(z.enum(robotModeIds)),

@@ -50,8 +50,13 @@ const LATE = ['.announcement', '.zia-notify', '.zia-bubbles', '[data-status]', '
 const T = { header: 100, word: 80, dot: 150, lines: 550, battery: 700, frame: 1000, stretch: 1350, open: 1550, icons: 1900, iconsEnd: 3350, frameBack: 2500, textOff: 3500, end: 3800 };
 /** How long the boot plays (ms), until `done`: the game's view is there at that instant. */
 export const bootLength = (reduced: boolean) => (reduced ? REDUCED_END : T.end);
+/** The black opens from the middle in this time (`.eyes-boot-lid`, robot-boot.css). */
+const LIDS = 300;
+/** When the game's picture is there (ms): the green line split, the black gone. */
+export const bootReveal = (reduced: boolean) => (reduced ? REDUCED_OPEN : T.open) + LIDS;
 /** The short boot with reduced animations: the eyes open at 300 ms, done at 700 ms. */
 const REDUCED_END = 700;
+const REDUCED_OPEN = 300;
 /** Width of a label and its dots, in characters. */
 const COLUMN = 24;
 
@@ -109,7 +114,7 @@ export function playBootSequence({ host, layer, reduced, report, done }: BootSeq
   const showAll = (selectors: readonly string[]) => { for (const selector of selectors) for (const element of host.querySelectorAll(selector)) show(element); };
   layer.dataset.phase = 'black';
   if (reduced) {
-    at(300, () => { layer.dataset.phase = 'open'; show(frame); showAll([...ORDER, '.capability-hud', '.capability-hud > *', ...LATE]); });
+    at(REDUCED_OPEN, () => { layer.dataset.phase = 'open'; show(frame); showAll([...ORDER, '.capability-hud', '.capability-hud > *', ...LATE]); });
     at(REDUCED_END, done);
     return () => timers.forEach(clearTimeout);
   }

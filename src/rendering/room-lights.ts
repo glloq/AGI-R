@@ -33,7 +33,7 @@ export interface ShadowPlan {
 const CANDELA_PER_POWER = { point: 9, spot: 16 } as const;
 const DECAY = FIXED_DECAY;
 /** The capsule's light (ADR 0148): warm, soft, short. */
-const CAPSULE_LIGHT = { color: '#ffc98a', intensity: 1.6, range: 2.6, closed: 0.35 } as const;
+const CAPSULE_LIGHT = { color: '#ffc98a', intensity: 1.6, range: 2.6 } as const;
 
 interface RoomLight {
   /** Replaced when the editor moves the lamp (`moveLight`). */
@@ -51,7 +51,7 @@ interface RoomLight {
   still: FixedLight;
   /** Lit by the fixed path: not a Three.js light of the scene. */
   fixed: boolean;
-  /** The light of a workshop capsule: dim while it waits closed, full once open (not a signal). */
+  /** The light of a workshop capsule: its power is the World's (`Capsules.lamp`), not a signal. */
   readonly capsule?: true;
   /**
    * Added or changed in the editor (lot LAMPES-1): the world does not know it yet, its state at
@@ -222,8 +222,7 @@ export class RoomLights {
 
   /**
    * The soft light of a workshop capsule (ADR 0148): a warm point light at its mouth, short, never
-   * casting: dim while a start capsule waits closed (the player sees it in a dark room), full once open. It shares the room lights' budget and
-   * fixed path; the light puzzles never see it (the World does not read it).
+   * casting, as strong as the World says (`Capsules.lamp`). It shares the room lights' budget and fixed path; the light puzzles never see it (the World does not read it).
    */
   private addCapsule(scene: T.Scene, entity: Entity) {
     const reach = CAPSULE_LIGHT.range;
@@ -315,9 +314,8 @@ export class RoomLights {
     for (const item of this.lights) {
       // `allOn`: the editor previews every light lit, whatever its wiring says.
       if (item.capsule && item.forced === undefined && !allOn) {
-        // A capsule glows at a third while it waits closed, then brightens as it opens (ADR 0148).
-        const progress = world.capsules.state(item.entity.id)?.progress ?? 1;
-        const factor = Math.round((CAPSULE_LIGHT.closed + (1 - CAPSULE_LIGHT.closed) * progress) * 20) / 20;
+        // A start capsule open at the front lights up once open; the others brighten as they open.
+        const factor = Math.round(world.capsules.lamp(item.entity.id) * 20) / 20;
         if (item.on && item.factor === factor) continue;
         item.on = true;
         item.factor = factor;

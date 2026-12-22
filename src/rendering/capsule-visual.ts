@@ -7,9 +7,10 @@ import { NO_OUTLINE } from './outline';
  * Drawing of the workshop capsule (ADR 0148), loaded on demand with the first level that has
  * one (`capsule-loader.ts`). The extra low-poly V4 model (prototypes/capsule-atelier-v4) built
  * once per view in three parts: the fixed shell, the lid (turning about its back hinge) and the
- * facade (turning about the front of the lid), plus the lit strip and the reserve gauge on the
- * inside of the facade. A pose only moves groups: no geometry is rebuilt while it opens; the
- * gauge is rebuilt when its fifth changes. About 110 triangles, 4 draw calls.
+ * facade (turning about the front of the lid), plus the lit parts in one object: the lamp on the
+ * back wall (it stays with the box, greg 2026-12-22) and the reserve gauge on the inside of the
+ * facade. A pose moves groups; only the lit parts (about 40 triangles) are rebuilt, while the
+ * facade turns, the lamp lights up or the gauge changes. About 120 triangles, 4 draw calls.
  */
 type Vec3 = [number, number, number];
 /** The V4 envelope (m), as `CAPSULE_REFERENCE` of content/capsule.ts (not imported: that module stays in the game's chunk). */
@@ -18,7 +19,7 @@ type Hex = string;
 
 const C = {
   cream: '#d8d2bf', orange: '#de792d', dark: '#343c42', steel: '#8c999d', gold: '#d9a83b',
-  green: '#89e45d', off: '#34463d', red: '#f06a52', lamp: '#ffe4b2',
+  green: '#89e45d', off: '#34463d', red: '#f06a52', lamp: '#ffe4b2', lampOff: '#6f6a5c',
 } as const;
 
 /** Triangles with flat colours, in one frame of the model. */
@@ -115,22 +116,29 @@ function facade() {
   return f;
 }
 
+/** `off` to `on` as `level` goes from 0 to 1. */
+const lit = (off: Hex, on: Hex, level: number): Hex => `#${new T.Color(off).lerp(new T.Color(on), level).getHexString()}`;
+
 /**
- * The lit parts on the inside of the facade (its frame): the warm strip, the gauge's plate and its
- * five cells filled to `gauge` (0..1), red under one fifth.
+ * The lit parts, in the model's frame: the lamp (its base and its tube) high on the back wall, and on
+ * the inside of the facade, where `door` puts it, the gauge's plate and its five cells filled to
+ * `gauge` (0..1), red under one fifth. All as bright as `level` (0..1).
  */
-function glow(gauge: number) {
+function glow(gauge: number, level: number, door: T.Matrix4) {
   const f = new Faces();
-  f.face([[-0.3, -0.52, -0.0506], [0.3, -0.52, -0.0506], [0.3, -0.56, -0.0506], [-0.3, -0.56, -0.0506]], C.lamp);
-  // The gauge lies on the inner face: (x, y, z) of the V4 drawing → (x, −0.18 − (z − 0.54), −0.05 + y).
-  const at = (x: number, depth: number, z: number): Vec3 => [x, -0.18 - (z - 0.54), -0.05 + depth];
+  f.box(0, 0.66, -0.494, 0.72, 0.13, 0.012, C.dark);
+  f.box(0, 0.66, -0.484, 0.6, 0.06, 0.008, lit(C.lampOff, C.lamp, level));
+  // The gauge lies in the middle of the inner face: (x, y, z) of the V4 drawing → (x, −0.27 − (z − 0.54),
+  // −0.05 + y) of the facade.
+  const point = new T.Vector3();
+  const at = (x: number, depth: number, z: number): Vec3 => point.set(x, -0.27 - (z - 0.54), -0.05 + depth).applyMatrix4(door).toArray();
   f.face([at(-0.24, -0.001, 0.54), at(0.24, -0.001, 0.54), at(0.24, -0.001, 0.78), at(-0.24, -0.001, 0.78)], C.dark);
   const charge = Math.max(0, Math.min(1, gauge)) * 100;
   for (let i = 0; i < 5; i++) {
     const x = -0.205 + i * 0.083;
     f.face([at(x, -0.002, 0.59), at(x + 0.071, -0.002, 0.59), at(x + 0.071, -0.002, 0.73), at(x, -0.002, 0.73)], C.off);
     const k = Math.max(0, Math.min(1, (charge - i * 20) / 20));
-    if (k > 0) f.face([at(x, -0.003, 0.59), at(x + 0.071 * k, -0.003, 0.59), at(x + 0.071 * k, -0.003, 0.73), at(x, -0.003, 0.73)], charge <= 20 ? C.red : C.green);
+    if (k > 0) f.face([at(x, -0.003, 0.59), at(x + 0.071 * k, -0.003, 0.59), at(x + 0.071 * k, -0.003, 0.73), at(x, -0.003, 0.73)], lit(C.off, charge <= 20 ? C.red : C.green, level));
   }
   return f;
 }
@@ -156,6 +164,8 @@ export interface CapsuleVisualPose {
   readonly flap: number;
   readonly progress: number;
   readonly gauge: number;
+  /** Power of its lamp (0 dark, 1 full). */
+  readonly lamp: number;
 }
 
 /** Materials shared by every capsule of a view. */
@@ -196,7 +206,7 @@ export class CapsuleVisual {
   private readonly glow: T.Mesh;
   private readonly posts: T.Mesh[] = [];
   private readonly struts: T.Mesh[] = [];
-  private gaugeStep = -1;
+  private readonly door = new T.Matrix4();
   private last = '';
   private readonly strut = new T.Vector3();
 
@@ -227,7 +237,7 @@ export class CapsuleVisual {
     this.facade.position.set(0, 0, 1.2);
     this.facade.add(mesh(parts.facade, materials.body));
     this.glow = mesh(new T.BufferGeometry(), materials.lit);
-    this.facade.add(this.glow);
+    inner.add(this.glow);
     for (const x of lifts ? [-0.525, 0.525] : []) {
       const post = mesh(parts.post, materials.body);
       post.position.set(x, CAPSULE_REFERENCE.hinge, -0.55);
@@ -244,7 +254,7 @@ export class CapsuleVisual {
 
   /** Applies a pose; returns true when something moved (a new picture is due). */
   update(pose: CapsuleVisualPose) {
-    const key = `${pose.lift},${pose.angle},${pose.flap},${Math.round(pose.gauge * 20)}`;
+    const key = `${pose.lift},${pose.angle},${pose.flap},${Math.round(pose.gauge * 20)},${Math.round(pose.lamp * 20)}`;
     if (key === this.last) return false;
     this.last = key;
     const { hinge } = CAPSULE_REFERENCE;
@@ -254,11 +264,12 @@ export class CapsuleVisual {
     this.facade.rotation.x = -pose.flap * Math.PI / 180;
     const open = pose.progress > 0.001;
     this.glow.visible = open;
-    const step = Math.round(Math.max(0, Math.min(1, pose.gauge)) * 20);
-    if (open && step !== this.gaugeStep) {
-      this.gaugeStep = step;
+    if (open) {
+      this.lid.updateMatrix();
+      this.facade.updateMatrix();
+      this.door.multiplyMatrices(this.lid.matrix, this.facade.matrix);
       this.glow.geometry.dispose();
-      this.glow.geometry = glow(step / 20).geometry();
+      this.glow.geometry = glow(Math.round(Math.max(0, Math.min(1, pose.gauge)) * 20) / 20, Math.round(pose.lamp * 20) / 20, this.door).geometry();
     }
     // Telescopic posts (only their length out of the walls) and the struts from the walls to the lid.
     for (const post of this.posts) {

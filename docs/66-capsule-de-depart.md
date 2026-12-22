@@ -35,3 +35,9 @@ Taille par défaut (lot CA-4, greg 2026-12-13 : un tiers plus petite, R-01 y ren
 5. Sortie en mode « façade seule » : uniquement en vue robot, tête baissée (lot CA-3, [ADR 0150](adr/0150-tete-repliee-du-tank-compact.md)). R-01 y part en tank compact, tête repliée, si le niveau l'autorise, sinon la tête baissée de 30° ; il se redresse une fois dehors.
 
 Design validé de la tête repliée (mode compact, ADR 0150) : vérin rentré replié de 90° vers l'avant, tête posée à l'avant du tank, vue robot imposée, 30° vers le bas, 85° vers le haut, 12° sur les côtés.
+
+## Scène de départ (greg, 2026-12-22)
+
+- Lampe et batterie : la lampe (socle et tube) est sur le mur du fond de la boîte, elle ne bouge plus avec la porte ; la jauge de batterie est seule au milieu de l'intérieur de la porte. Les parties lumineuses restent un seul objet dessiné.
+- Capsule de départ « façade seule » : éteinte (lampe, jauge, lumière de la pièce) jusqu'à la porte ouverte, puis une pulsation et une montée progressive, 2 s en tout (`CAPSULE_LIGHTING`, `capsuleLampLevel`). L'état est dans le World (`Capsules.lamp`), enregistré dans l'instantané pendant l'allumage.
+- La porte finit de s'ouvrir quand l'image du jeu est là (trait vert ouvert, `bootReveal`, 1,85 s) ; une porte plus lente que ce délai a déjà commencé dans le noir. La capsule « ouverture totale », vue du dehors, garde son rythme (fin du démarrage) et sa lueur.
