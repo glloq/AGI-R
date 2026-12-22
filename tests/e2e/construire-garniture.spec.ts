@@ -1,10 +1,18 @@
 // Outil Déco › Garniture (greg 2026-12-21) : un meuble garni posé depuis l'outil, puis sa garniture
 // choisie dans l'inspecteur (nue, rangée, clairsemée, en désordre) sans toucher au meuble.
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { fixtureRoom, openTestRoom, openTool } from './helpers';
 import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
+
+/** A parameter of a form: a slider, a list of words or a yes / no box. */
+async function setParam(page: Page, selector: string, value: string) {
+  const control = page.locator(selector);
+  if (await control.evaluate(node => node.tagName === 'SELECT')) await control.selectOption(value);
+  else if (await control.getAttribute('type') === 'checkbox') await control.setChecked(value === '1');
+  else await control.fill(value);
+}
 
 test('Déco › Garniture : poser un bureau garni, changer sa garniture dans l’inspecteur', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
@@ -100,7 +108,7 @@ test('Déco › Garniture : poser un bureau garni, changer sa garniture dans l�
       if (model === 'counter') {
         // The kitchen of the pictures: an L with a sink in its return, drawers, steel.
         for (const [key, value] of [['ret', '2'], ['sink', '5'], ['drawers', '1'], ['style', '1']] as const) {
-          await page.locator(`[data-form-settings="counter"] [data-form-param="${key}"]`).fill(value);
+          await setParam(page, `[data-form-settings="counter"] [data-form-param=\"${key}\"]`, value);
           await page.waitForTimeout(300);
         }
         await view.hover();
@@ -113,7 +121,7 @@ test('Déco › Garniture : poser un bureau garni, changer sa garniture dans l�
       if (model === 'console') {
         // The racks of the pictures: three tall modules, dark blue.
         for (const [key, value] of [['kind', '1'], ['h', '2'], ['modules', '3'], ['mw', '0.6'], ['style', '1']] as const) {
-          await page.locator(`[data-form-settings="console"] [data-form-param="${key}"]`).fill(value);
+          await setParam(page, `[data-form-settings="console"] [data-form-param=\"${key}\"]`, value);
           await page.waitForTimeout(300);
         }
         await view.hover();
@@ -126,7 +134,7 @@ test('Déco › Garniture : poser un bureau garni, changer sa garniture dans l�
       if (model === 'cabinet') {
         // The locker bank of the pictures: three columns, two doors each, solid, locker blue.
         for (const [key, value] of [['cols', '3'], ['rows', '2'], ['doors', '0'], ['style', '1']] as const) {
-          await page.locator(`[data-form-settings="cabinet"] [data-form-param="${key}"]`).fill(value);
+          await setParam(page, `[data-form-settings="cabinet"] [data-form-param=\"${key}\"]`, value);
           await page.waitForTimeout(300);
         }
         await view.hover();
@@ -139,7 +147,7 @@ test('Déco › Garniture : poser un bureau garni, changer sa garniture dans l�
       if (model === 'worktable') {
         // The workbench of the pictures: an L, a pegboard, a drawer pedestal, the workbench style.
         for (const [key, value] of [['l', '1.5'], ['board', '1'], ['legs', '2'], ['drawers', '3'], ['style', '1']] as const) {
-          await page.locator(`[data-form-settings="worktable"] [data-form-param="${key}"]`).fill(value);
+          await setParam(page, `[data-form-settings="worktable"] [data-form-param=\"${key}\"]`, value);
           await page.waitForTimeout(300);
         }
         await view.hover();

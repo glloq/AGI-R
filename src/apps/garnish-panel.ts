@@ -29,7 +29,7 @@ export function renderGarnishPanel(element: HTMLElement, room: Pick<Room, 'entit
       `<button type="button" data-garnish-arrangement="${index}" aria-pressed="${garnish !== 'none' && arrangement === index}" title="${escape(choice.label)} : ce qui est posé sur le meuble">${escape(choice.label)}</button>`).join('')}</div>` : ''}
     <div class="garnish-choices" role="group" aria-label="Garniture du meuble">${GARNISHES.map(choice =>
       `<button type="button" data-garnish="${choice.key}" aria-pressed="${garnish === choice.key}" title="${choice.label} : ${choice.help}">${choice.label}</button>`).join('')}</div>
-    <p class="hint" data-garnish-state>${garnish === 'custom' ? 'Garniture retouchée à la main : un choix ci-dessus la remplace.' : `${escape(dressings[key!]!.baseLabel)} · ${count} objet${count > 1 ? 's' : ''}`}</p>`;
+    <p class="hint" data-garnish-state>${garnish === 'custom' ? 'Garniture retouchée à la main : un choix ci-dessus la remplace.' : `${count} objet${count > 1 ? 's' : ''}`}</p>`;
   for (const button of element.querySelectorAll<HTMLButtonElement>('[data-garnish]')) button.onclick = () => {
     if (button.dataset.garnish !== garnish) host.choose(base!.id, button.dataset.garnish as Garnish, arrangement);
   };
