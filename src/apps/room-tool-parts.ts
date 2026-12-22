@@ -54,6 +54,7 @@ export function mountRoomParts(host: PartsHost) {
   const openingBox = el('section', { className: 'room-chosen' });
   openingBox.dataset.roomOpeningBox = '';
   let shownOpening = '';
+  let scrolledTo: string | undefined;
 
   function showPillar(plan: FloorPlan | undefined, id: string | undefined) {
     const post = id ? plan?.pillars.find(item => item.id === id) : undefined;
@@ -115,7 +116,10 @@ export function mountRoomParts(host: PartsHost) {
     if (key === shownOpening) return;
     shownOpening = key;
     openingBox.replaceChildren();
-    if (!door) return;
+    if (!door) {
+      scrolledTo = undefined;
+      return;
+    }
     const kind = el('select', { ariaLabel: 'Type de l’ouverture' });
     kind.dataset.roomOpeningKind = '';
     kind.append(...openingKindsFor(nowhere, door.kind).map(id => new Option(OPENING_DEFAULTS[id].label, id)));
@@ -135,6 +139,9 @@ export function mountRoomParts(host: PartsHost) {
     remove.dataset.roomOpeningRemove = '';
     remove.onclick = () => host.removeOpening();
     openingBox.append(el('h4', {}, 'Ouverture choisie'), el('label', {}, 'Type ', kind), el('label', {}, 'Largeur (m) ', width), el('div', { className: 'room-free' }, all, remove));
+    // The card may be under the fold of the panel: brought in sight when another opening is chosen.
+    if (scrolledTo !== door.id) openingBox.scrollIntoView({ block: 'nearest' });
+    scrolledTo = door.id;
   }
 
   return { newBox, pillarBox, wallBox, openingBox, next, showPillar, showWall, showOpening, setNewVisible(value: boolean) { newBox.hidden = !value; } };
