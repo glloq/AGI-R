@@ -27,7 +27,7 @@ test('Sons : le budget de Complexe compte ses sons continus, ses voix au pire, s
   expect(voices.value).toBeLessThanOrEqual(CUE_ASSETS.chime.length + 6 + measure(room, 'continuous').value);
   // The crate's push, the belt's three phases and the red button's composed click (audio v2).
   expect(measure(room, 'recipes')).toMatchObject({ value: 5, text: `5 / ${designBudget('export.audio-recipes', 'low-spec')}` });
-  expect(measure(room, 'size').text).toMatch(/^1,\d+ \/ 3 Kio$/);
+  expect(measure(room, 'size').text).toMatch(/^1,\d+ \/ 6 Kio$/);
   // What the exported game keeps of it (SO-U12): less, without the types of the points of the Plan sonore.
   const kept = /Le jeu exporté en garde (\d,\d+) Kio/.exec(measure(room, 'size').detail);
   expect(kept).not.toBeNull();

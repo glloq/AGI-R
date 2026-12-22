@@ -5,8 +5,8 @@ test('Sons : déplacement groupé de deux blocs, refus et historique', async ({ 
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
   const studio = page.locator('[data-panel="left"] .sound-left');
-  await studio.locator(hooks.sons.tab.bibliotheque).click({ timeout: 25_000 });
-  await studio.getByRole('button', { name: 'Parlé · expérimental' }).click();
+  await studio.locator(hooks.sons.tab.creation).click({ timeout: 25_000 });
+  await studio.locator('[data-new-speech]').click();
   const dialog = page.locator(hooks.sons.zzfx);
   await dialog.getByText('Syllabes · 2 blocs').click();
   const insert = dialog.getByTitle('Insérer la syllabe');
@@ -58,7 +58,8 @@ test('Sons : déplacement groupé de deux blocs, refus et historique', async ({ 
   expect(moved - Number(await delay.inputValue())).toBeCloseTo(.023, 5);
   await dialog.getByLabel('Nom du son').fill('Deux paires');
   await dialog.getByRole('button', { name: 'Enregistrer dans le niveau' }).click();
-  await studio.getByRole('button', { name: 'Deux paires', exact: true }).click();
+  await studio.locator(hooks.sons.tab.bibliotheque).click();
+  await studio.getByRole('button', { name: 'Modifier Deux paires', exact: true }).click();
   await expect(lane(1).locator('.timeline-block')).toHaveCount(2);
   await second.focus();
   await expect(delay).toHaveValue(String(moved));

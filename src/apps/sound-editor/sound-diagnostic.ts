@@ -44,7 +44,7 @@ export interface SoundReport {
 const bytesOf = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
 
 /** Everything that names a sound of the bank in the level (assignments, phases, actions, composites). */
-function references(room: Room): Set<string> {
+export function references(room: Room): Set<string> {
   const used = new Set<string>();
   for (const sound of Object.values(room.settings?.actionSounds ?? {})) if (sound?.startsWith('son-')) used.add(sound);
   for (const sound of materialSoundRefs(room)) used.add(sound);

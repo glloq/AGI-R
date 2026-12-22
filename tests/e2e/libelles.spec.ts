@@ -47,7 +47,7 @@ test('les boutons du Lab portent les mots que lit l’auteur, et leurs repères 
 
   await page.locator(hooks.atelier.sons).click();
   await expect(page.locator(hooks.sons.dock)).toHaveAccessibleName('Sons');
-  for (const [key, name] of Object.entries({ sources: 'Sources', bibliotheque: 'Bibliothèque', creation: 'Création', matieres: 'Matières' })) {
+  for (const [key, name] of Object.entries({ sources: 'Sources', bibliotheque: 'Bibliothèque', creation: 'Création', robot: 'Robot' })) {
     await expect(page.locator(hooks.sons.left).locator(hooks.sons.tab[key as keyof typeof hooks.sons.tab])).toHaveText(name);
   }
   await page.locator(hooks.atelier.construire).click();

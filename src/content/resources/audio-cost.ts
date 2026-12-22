@@ -1,6 +1,6 @@
 import type { Room } from '../room';
 
-export const MAX_AUDIO_SETTINGS_KIB = 8;
+export const MAX_AUDIO_SETTINGS_KIB = 16;
 
 export function audioCost(room: Pick<Room, 'entities' | 'settings'>) {
   const recipes = room.settings?.audio;

@@ -7,7 +7,8 @@ import { soundsForPlay } from '../src/content/sound-export';
 import { renameSounds } from '../src/content/sound-compile';
 import { climbPitch, rollLevel } from '../src/audio/rolling';
 import { knockSettings } from '../src/audio/impacts';
-import { familyCounts, withFamilySound } from '../src/apps/sound-editor/material-sounds-pane';
+import { familyCounts } from '../src/apps/sound-editor/material-sounds-pane';
+import { withFamilySound } from '../src/apps/sound-editor/sound-slots';
 import { groundFamilies, groundObjects } from '../src/apps/sound-editor/ground-noise';
 import { complexeRoom } from '../src/content/maps/complexe';
 

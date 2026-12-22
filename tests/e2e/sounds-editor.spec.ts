@@ -33,7 +33,7 @@ test('Sons : le plan sélectionne une source et la préécoute se ferme avec l�
 
   // The library holds every sound ready to use, whatever the family shown on the plan.
   await left.locator(hooks.sons.tab.bibliotheque).click();
-  await left.getByRole('button', { name: 'Écouter Choc', exact: true }).click();
+  await left.locator('[data-library-listen="thud"]').click();
   await expect(right.getByRole('status').filter({ hasText: 'Préécoute · Choc' })).toBeVisible();
   await page.locator(hooks.atelier.construire).click();
   await expect(dock).toBeHidden();
@@ -51,7 +51,7 @@ test('Sons : l’éditeur règle la décroissance, le passe-bande, six couches e
   await expect(dock).toBeVisible({ timeout: 25_000 });
   const library = page.locator('[data-panel="left"] .sound-left');
   await library.locator(hooks.sons.tab.bibliotheque).click();
-  await library.locator('.sound-library-row button').first().click();
+  await library.locator('[data-library-edit="door-open"]').click();
   const editor = page.getByRole('dialog', { name: 'Édition du son' });
   await editor.getByText('Réglages avancés', { exact: true }).click();
   await editor.getByLabel('Variation de hauteur à chaque lecture (± demi-tons)').fill('2');
@@ -67,7 +67,7 @@ test('Sons : l’éditeur règle la décroissance, le passe-bande, six couches e
   await editor.getByRole('button', { name: 'Enregistrer pour ce niveau' }).click();
   await expect(editor).toBeHidden();
 
-  await library.locator('.sound-library-row button').first().click();
+  await library.locator('[data-library-edit="door-open"]').click();
   await editor.getByText('Réglages avancés', { exact: true }).click();
   await expect(editor.getByLabel('Variation de hauteur à chaque lecture (± demi-tons)')).toHaveValue('2');
   await expect(editor.getByLabel('Décroissance').first()).toHaveValue('hold');
@@ -173,27 +173,26 @@ test('Sons : sources en arbre par étage et par pièce, nœud « Robot », ongle
   await expect(hall.getByRole('button', { name: 'Caméra de l’accueil' })).toBeVisible();
   await expect(right.locator('.sound-selection')).toHaveText('Caméra de l’accueil');
 
-  // « Robot » : the sounds of its actions, for the whole level.
-  const robot = left.getByRole('button', { name: 'Robot · actions, chocs, roulement' });
-  await robot.click();
-  await expect(robot).toHaveAttribute('aria-pressed', 'true');
-  await expect(right.locator('.sound-selection')).toHaveText('Robot');
-  await expect(right.getByLabel('Saut réussi')).toBeVisible();
-  // Its shocks and hard landings too (2026-12-17), and the way to its rolling, by material.
-  await expect(right.getByLabel('Choc du robot contre un obstacle')).toHaveValue('');
-  await expect(right.getByLabel('Atterrissage dur du robot')).toBeVisible();
-  await expect(right.locator('[data-robot-materials]')).toBeVisible();
+  // « Robot »: its tab on the left, its shock in the inspector, with the whole library (SONS-8).
+  await left.getByRole('button', { name: 'Robot · actions, chocs, roulement' }).click();
+  const slot = right.locator('[data-sound-slot]');
+  await expect(left.locator(hooks.sons.tab.robot)).toHaveAttribute('aria-selected', 'true');
+  await expect(right.locator('.sound-selection')).toHaveText('Choc du robot contre un obstacle');
+  await expect(slot).toHaveAttribute('data-sound-slot', 'action:bump');
   await expect(dock.locator('.sound-pins button[aria-pressed="true"]')).toHaveCount(0);
-  await right.getByLabel('Photo prise').selectOption('silent');
-  await expect(right.getByLabel('Photo prise')).toHaveValue('silent');
+  await left.locator('[data-robot-slot="action:photo"]').click();
+  await slot.locator('[data-slot-silent]').click();
+  await expect(left.locator('[data-robot-slot="action:photo"]')).toContainText('Aucun son');
   // Back to the source that was selected: the inspector is the source's again.
+  await left.locator(hooks.sons.tab.sources).click();
   await hall.getByRole('button', { name: 'Caméra de l’accueil' }).click();
-  await expect(robot).toHaveAttribute('aria-pressed', 'false');
+  await expect(slot).toBeHidden();
   await expect(right.locator('.sound-selection')).toHaveText('Caméra de l’accueil');
 
   // The library lists every family; « Ajouter » starts the placement of a speaker of the chosen kind.
   await left.locator(hooks.sons.tab.bibliotheque).click();
-  await expect(left.locator('.sound-library h3')).toHaveText(['Objets', 'Robot', 'Annonces', 'Variantes du niveau']);
+  await expect(left.locator('[data-library-group="engine"]')).toBeVisible();
+  await expect(left.locator('[data-library-group="IMP"]')).toBeVisible();
   await page.locator('[data-sound-add]').click();
   await page.locator('.sound-add').getByRole('button', { name: 'Haut-parleur d’ambiance' }).click();
   await expect(dock.getByRole('group', { name: 'Types de points sonores affichés' }).getByRole('button', { name: /^Ambiance/ })).toHaveAttribute('aria-pressed', 'true');
@@ -315,8 +314,8 @@ test('Sons : la ligne de budget « Sons » remplace celle du niveau et détaille
   await expect(details.locator('[data-sound-measure]')).toHaveCount(7);
   await expect(details.locator('[data-sound-measure="continuous"]')).toContainText('5 / 4');
   await expect(details.locator('[data-sound-measure="voices"]')).toContainText('/ 24');
-  await expect(details.locator('[data-sound-measure="recipes"]')).toContainText('5 / 8');
-  await expect(details.locator('[data-sound-measure="size"]')).toContainText('/ 3 Kio');
+  await expect(details.locator('[data-sound-measure="recipes"]')).toContainText('5 / 24');
+  await expect(details.locator('[data-sound-measure="size"]')).toContainText('/ 6 Kio');
   await expect(details.locator('[data-sound-measure="speakers"]')).toContainText('4 / 8');
   await expect(details.locator('[data-sound-measure="replaced"]')).toContainText('1');
   await expect(details).toContainText('Convoyeur');
