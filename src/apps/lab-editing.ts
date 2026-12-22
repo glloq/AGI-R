@@ -202,7 +202,7 @@ export function mountLabEditing(lab: LabEditingHost) {
   });
   host.querySelector<HTMLButtonElement>('[data-open-level]')!.onclick = () => void openLevel();
   let sounds: SoundEditor | undefined;
-  const soundsLoading = lazyPart(() => import('./sound-editor').then(({ mountSoundEditor }) => mountSoundEditor({ host, editor })));
+  const soundsLoading = lazyPart(() => import('./sound-editor').then(({ mountSoundEditor }) => mountSoundEditor({ host, editor, openLogic })));
   // Mode « Animer » (docs/39): dock, library and inspector of the animations, loaded on first use.
   let animation: AnimationEditor | undefined;
   // Each atelier loads on first use; a failed load is forgotten and told (lab-outdated.ts).
@@ -254,6 +254,7 @@ export function mountLabEditing(lab: LabEditingHost) {
       else void page?.setOn(true);
     }),
     keywords: () => openLogic({ at: 'keywords' }),
+    scriptedSounds: () => void soundsMode().then(page => page?.openScripted()),
     objectives: () => void openLevel('objectives'),
   })));
   /**
@@ -333,17 +334,21 @@ export function mountLabEditing(lab: LabEditingHost) {
   }
   host.querySelector<HTMLButtonElement>('[data-meshes-mode]')!.onclick = async () => { await (await meshesMode())?.toggle(); };
   // Atelier « Sons » : préécoute et plan, chargés à la demande.
-  host.querySelector<HTMLButtonElement>('[data-sounds-mode]')!.onclick = async () => {
+  async function soundsMode() {
     if (animation?.on) await animation.setOn(false);
     if (automation?.on) await automation.setOn(false);
     if (terminals?.on) await terminals.setOn(false);
     if (meshes?.on) await meshes.setOn(false);
     const loaded = await soundsLoading();
-    if (!loaded) return;
+    if (!loaded) return undefined;
     sounds = loaded;
-    if (disposed) sounds.dispose();
-    else if (editor.editing) sounds.toggle();
-  };
+    if (disposed) {
+      sounds.dispose();
+      return undefined;
+    }
+    return editor.editing ? sounds : undefined;
+  }
+  host.querySelector<HTMLButtonElement>('[data-sounds-mode]')!.onclick = async () => { (await soundsMode())?.toggle(); };
   // « Config Mesh » (ADR 0079), just above « Apparence »: collisions, light, shadows, visibility.
   const meshPanel = mountMeshPanel(host.querySelector<HTMLDetailsElement>('[data-mesh-config]')!, editor, collisions);
   // Right panel: settings of the selection adapted to its type, or a summary of the room.

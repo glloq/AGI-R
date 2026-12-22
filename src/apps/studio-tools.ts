@@ -2,7 +2,7 @@ import { isProjector } from '../content/projectors';
 import { aimProjector } from '../runtime/projected-picture';
 import { createPiece, pieceMount, socketCompanion } from '../content/pieces';
 import { withFreshLabels } from '../content/fresh-label';
-import { insertPrefab } from '../content/prefabs';
+import { insertPrefab, leadOf } from '../content/prefabs';
 import type { Entity } from '../content/room';
 import { describeError } from '../content/validation-messages';
 import { aimEntity, placeOn, surfaceHit } from '../runtime/placement';
@@ -23,6 +23,9 @@ type Vec3 = [number, number, number];
 type Proposal =
   | { kind: 'entity'; entity: Entity; valid: boolean; reason?: string; companion?: Entity }
   | { kind: 'prefab'; key: string; at: Vec3; valid: boolean; reason?: string };
+
+/** A wall control placed by a click sits at least this high (m): the prefabs of the repository use 0.3 to 0.5. */
+const HAND_HEIGHT = 0.35;
 
 /**
  * Studio tools working in the 3D view: drop catalogue elements on the surface under the cursor
@@ -118,7 +121,12 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
       const inserted = insertPrefab(room, proposal.key, proposal.at);
       const known = new Set(room.entities.map(entity => entity.id));
       const named = withFreshLabels(room, inserted.entities.filter(entity => !known.has(entity.id)));
-      return editor.commit(inferParents({ ...inserted, entities: [...inserted.entities.filter(entity => known.has(entity.id)), ...named] }, named.map(entity => entity.id)));
+      // LIENS-11: chosen as soon as it is placed, like a single object: its settings and its links show.
+      const asked = editor.linking;
+      const done = editor.commit(inferParents({ ...inserted, entities: [...inserted.entities.filter(entity => known.has(entity.id)), ...named] }, named.map(entity => entity.id)));
+      const lead = leadOf(named, inserted.links);
+      if (done && lead && !asked) editor.choose(lead.id);
+      return done;
     } catch (error) {
       editor.report(describeError(error));
       return false;
@@ -261,6 +269,13 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
    * floor in front of the camera, as before); an element for walls or ceilings goes up the
    * screen from the centre to the first face that takes it, so a poster never lies on the floor.
    */
+  /** How high a wall control sits over the ground below it, just in front of the wall. */
+  function heightAbove(entity: Entity): number {
+    const room = editor.document;
+    const [px, py, pz] = entity.position;
+    const ground = room && surfaceHit(room, [px, py, pz], [0, -1, 0], entity.id);
+    return py - (ground?.point[1] ?? 0);
+  }
   function centre(choice: string): [number, number] {
     const rect = stage.getBoundingClientRect();
     const x = rect.left + rect.width / 2;
@@ -273,11 +288,19 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     // element, it goes up to the first upright face (greg, 2026-12-11: « pas par terre »).
     const display = first?.kind === 'entity' && first.entity.mechanism?.type === 'decal';
     if (mount === 'any' && (!display || (first.valid && !onRoomFloor(x, middle)))) return [x, middle];
-    for (let y = middle; y >= rect.top + 8; y -= 24) {
+    let foot: [number, number] | undefined;
+    // Finer steps: from afar, 24 px of screen can jump over the whole reach of R-01.
+    for (let y = middle; y >= rect.top + 8; y -= foot ? 6 : 24) {
       const proposal = propose(choice, x, y);
-      if (proposal?.valid && (mount !== 'any' || hitAt(x, y)!.normal[1] < 0.5)) return [x, y];
+      if (!proposal?.valid || (mount === 'any' && hitAt(x, y)!.normal[1] >= 0.5)) continue;
+      // LIENS-8: the first wall point met is its foot; a control goes up to R-01's hands (docs/140).
+      if (mount !== 'wall' || proposal.kind !== 'entity' || !proposal.entity.mechanism || proposal.entity.mechanism.type === 'decal') return [x, y];
+      const up = heightAbove(proposal.entity);
+      if (up >= HAND_HEIGHT && up < HAND_HEIGHT + 0.3) return [x, y];
+      if (foot && up >= HAND_HEIGHT) break;
+      foot ??= [x, y];
     }
-    return [x, middle];
+    return foot ?? [x, middle];
   }
 
   return {

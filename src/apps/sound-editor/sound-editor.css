@@ -241,6 +241,7 @@
 .sound-usages > h3:first-child, .sound-source-fields > h3:first-child { margin-top: 0; }
 .sound-usage { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: end; gap: 4px; padding: 6px 6px 6px 8px; border: 1px solid var(--line); border-left: 3px solid var(--kind, var(--line)); border-radius: 6px; }
 .sound-inspector .sound-usage label { display: grid; gap: 3px; margin: 0; font-size: .82rem; }
+.sound-usage.is-linked { grid-template-columns: minmax(0, 1fr) auto auto auto; }
 .sound-usage select { width: 100%; min-width: 0; }
 .sound-usage button { padding: 5px 7px; }
 .sound-field-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; }

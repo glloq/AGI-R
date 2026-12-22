@@ -1,4 +1,5 @@
 import { animationCues, type AnimationCue } from '../../content/animation/cues';
+import type { LogicOpen } from '../../content/level-logic';
 import type { Room } from '../../content/room';
 
 /**
@@ -44,6 +45,17 @@ export function scriptedSounds(room: Pick<Room, 'animations' | 'reactions' | 'te
   room.reactions?.forEach((reaction, index) => walk(reaction, ['reactions', index], add('Orchestrer', nameOf(reaction, `Réaction ${index + 1}`))));
   if (room.terminals) walk(room.terminals, ['terminals'], add('Terminal', 'Terminal'));
   return list;
+}
+
+/** LIENS-10 (docs/140): where the sequence that plays the sound is written, when a line opens it. */
+export function scriptedOpen(room: Pick<Room, 'animations' | 'reactions'>, sound: Pick<ScriptedSound, 'path'>): LogicOpen | undefined {
+  const [root, second, third] = sound.path;
+  if (root === 'reactions') {
+    const reaction = room.reactions?.[second as number];
+    return reaction && { at: 'reaction', id: reaction.id };
+  }
+  const clip = root === 'animations' && second === 'clips' ? room.animations?.clips[third as number] : undefined;
+  return clip && { at: 'animation', clip: clip.id };
 }
 
 /** `room` with the sound at `path` replaced by `cue` (the rest is the same object). */

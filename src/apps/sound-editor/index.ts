@@ -10,7 +10,8 @@ import { planObjects } from './plan-objects';
 import { reachLayer, type ReachItem } from './reach-layer';
 import { soundBudget } from './sound-budget';
 import { ambienceReaction, ambienceRoute, cuesOf, isSoundSource, soundKindOf, soundKinds, soundTuned, usageOf, type SoundKind } from './source-kind';
-import { scriptedSounds, withScriptedCue } from './scripted-sounds';
+import type { LogicOpen } from '../../content/level-logic';
+import { scriptedOpen, scriptedSounds, withScriptedCue } from './scripted-sounds';
 import { animationCues, type AnimationCue } from '../../content/animation/cues';
 import { loopKindOf, playsLoop } from '../../content/sound-loops';
 import { roomOwners, sourceGroups } from './source-tree';
@@ -55,6 +56,8 @@ import { fitView, panBy, toGround, toScreen, zoomAt, type PlanView } from '../pl
 import './sound-editor.css';
 
 interface SoundEditorHost {
+  /** The line of another atelier that plays or starts a sound (docs/140, LIENS-10). */
+  openLogic?(target: LogicOpen): void;
   readonly host: HTMLElement;
   readonly editor: {
     readonly document: Room | undefined;
@@ -137,7 +140,7 @@ function floorOf(room: Room, entity: Entity) {
   return 0;
 }
 
-export function mountSoundEditor({ host, editor }: SoundEditorHost) {
+export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
   const dock = host.querySelector<HTMLElement>('[data-sound-dock]')!;
   const toggle = host.querySelector<HTMLButtonElement>('[data-sounds-mode]')!;
   // The Lab's own side panels hold the atelier's sides (lot SO-U1): their splitters, their edge
@@ -1076,12 +1079,13 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   });
   robotNode.classList.add('sound-robot-node');
   // « Sons programmés » (SONS-CACHES): the sounds written in clips, reactions, terminals and gestures.
-  const scriptedNode = glyphButton('Sons programmés · animations, réactions', 'loop', () => {
+  function openScripted() {
     robot = true;
     scripted = true;
     setPlacement(false);
     draw();
-  });
+  }
+  const scriptedNode = glyphButton('Sons programmés · animations, réactions', 'loop', openScripted);
   scriptedNode.classList.add('sound-robot-node');
   scriptedNode.dataset.scriptedSounds = '';
   // « Ajouter » : the points one can put on the plan, by their full names.
@@ -1454,7 +1458,17 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
           const edit = keyed(glyphButton('', 'sliders', () => editCue(sound.cue)), `scripted-edit:${index}`);
           edit.setAttribute('aria-label', `Modifier le son ${labels[sound.cue]}`);
           edit.title = `Modifier ${labels[sound.cue]} pour ce niveau (tous les objets qui le jouent)`;
-          inspector.append(el('div', { className: 'sound-usage' }, field(sound.owner, select), play, edit));
+          const row = el('div', { className: 'sound-usage' }, field(sound.owner, select), play, edit);
+          const target = openLogic && scriptedOpen(room, sound);
+          if (target) {
+            const go = keyed(button('↗', () => openLogic(target)), `scripted-open:${index}`);
+            go.dataset.scriptedOpen = target.at;
+            go.setAttribute('aria-label', `Ouvrir « ${sound.owner} » dans « ${sound.atelier} »`);
+            go.title = `Ouvrir « ${sound.owner} » dans « ${sound.atelier} »`;
+            row.classList.add('is-linked');
+            row.append(go);
+          }
+          inspector.append(row);
         });
       } else if (robot) {
         for (const event of Object.keys(ACTION_SOUNDS)) inspector.append(actionSoundRow(room, event as ActionSound, keyed));
@@ -1655,7 +1669,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
           if (active.soundPurpose !== 'ambience') {
             inspector.append(announcementAddress(room, active, candidate => editor.commit(candidate, active.id)));
           } else if (!mechanism.music?.loop) {
-            inspector.append(ambienceTrigger(room, active, floorOf(room, active), candidate => editor.commit(candidate, active.id)));
+            inspector.append(ambienceTrigger(room, active, floorOf(room, active), candidate => editor.commit(candidate, active.id), openLogic));
           }
           if (mechanism.tones && !mechanism.music) {
             inspector.append(glyphButton('Écouter la mélodie', 'sound', () => {
@@ -2117,7 +2131,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     // A click here has already drawn the selection it made: nothing to draw twice.
     else if (editor.document !== drawnRoom || editor.selection !== drawnSelection) draw();
   });
-  return { setOn, toggle: () => setOn(!on), dispose() { setOn(false); unsubscribe(); for (const side of sides) side.pane.remove(); budgetLine.dispose(); } };
+  return { setOn, openScripted() { setOn(true); openScripted(); }, toggle: () => setOn(!on), dispose() { setOn(false); unsubscribe(); for (const side of sides) side.pane.remove(); budgetLine.dispose(); } };
 }
 
 export type SoundEditor = ReturnType<typeof mountSoundEditor>;

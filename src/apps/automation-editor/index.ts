@@ -50,6 +50,8 @@ export interface AutomationEditorHost {
   terminal?(entity: string): void;
   /** A dialogue of ZIA's tab (DG-1), opened there. */
   dialogue?(id: string): void;
+  /** The sounds the sequences play, in « Sons » (docs/140, LIENS-10). */
+  scriptedSounds?(): void;
   /** The words ZIA listens to, in her tab (docs/140). */
   keywords?(): void;
   /** Opens the objectives of the level (« Réglages du niveau »). */
@@ -1317,8 +1319,11 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
           else if (jump.entity && lab.terminal) lab.terminal(jump.entity);
           else (lab.host.querySelector<HTMLElement>('[data-terminals-mode]'))?.click();
         } else if (jump.tab === 'sons') {
-          if (jump.entity) editor.select(jump.entity);
-          lab.host.querySelector<HTMLElement>('[data-sounds-mode]')?.click();
+          if (!jump.entity && lab.scriptedSounds) lab.scriptedSounds();
+          else {
+            if (jump.entity) editor.select(jump.entity);
+            lab.host.querySelector<HTMLElement>('[data-sounds-mode]')?.click();
+          }
         }
       });
       if (!summaryBound) { summaryBound = true; mixed.listen(() => summaryPanel.fill(mixed?.summary())); }
