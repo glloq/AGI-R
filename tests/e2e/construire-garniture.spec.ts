@@ -15,7 +15,7 @@ test('Déco › Garniture : poser un bureau garni, changer sa garniture dans l�
   await expect(left.locator('[data-tool-family="deco"]')).toHaveAttribute('aria-pressed', 'true');
   const side = left.locator('[data-equipment-side]');
   await expect(side.locator('[data-equipment-group="Bureau et accueil"]')).toBeVisible();
-  await expect(side.locator('[data-equipment-model]')).toHaveCount(45);
+  await expect(side.locator('[data-equipment-model]')).toHaveCount(46);
   await side.locator('[data-equipment-model="prefab:dressed-desk"]').click();
   const item = side.locator('[data-equipment-item]').last();
   await expect(item).toContainText('Bureau');
@@ -52,6 +52,15 @@ test('Déco › Garniture : poser un bureau garni, changer sa garniture dans l�
   await page.locator('[data-form-settings="shelving"] [data-form-param="w"]').fill('2.4');
   await expect.poll(async () => Number((await page.locator('[data-garnish-panel] [data-garnish-state]').textContent())!.match(/(\d+) objet/)![1])).toBeGreaterThan(before);
   await expect(page.locator('[data-garnish-panel] [data-garnish="tidy"]')).toHaveAttribute('aria-pressed', 'true');
+  // MEUBLES-3 (docs/134): the adjustable table turned into an L desk, its return takes objects too.
+  await side.locator('[data-equipment-model="prefab:dressed-worktable"]').click();
+  await side.locator('[data-equipment-item]').last().click();
+  await expect(page.locator('[data-form-settings="worktable"]')).toBeVisible();
+  const objects = async () => Number((await page.locator('[data-garnish-panel] [data-garnish-state]').textContent())!.match(/(\d+) objet/)![1]);
+  const straight = await objects();
+  await page.locator('[data-form-settings="worktable"] [data-form-param="l"]').fill('1.6');
+  await expect.poll(objects).toBeGreaterThan(straight);
+  await expect(page.locator('[data-garnish-panel] [data-garnish="tidy"]')).toHaveAttribute('aria-pressed', 'true');
   if (process.env.AGI_R_SHOTS) {
     // Pictures for greg: each furniture with several arrangements, one after the other.
     const view = page.locator('canvas[data-robot-model]');
@@ -66,6 +75,19 @@ test('Déco › Garniture : poser un bureau garni, changer sa garniture dans l�
         await page.keyboard.press('f');
         await page.waitForTimeout(1200);
         await view.screenshot({ path: `${process.env.AGI_R_SHOTS}/${model}-${index}.png` });
+      }
+      if (model === 'worktable') {
+        // The workbench of the pictures: an L, a pegboard, a drawer pedestal, the workbench style.
+        for (const [key, value] of [['l', '1.5'], ['board', '1'], ['legs', '2'], ['drawers', '3'], ['style', '1']] as const) {
+          await page.locator(`[data-form-settings="worktable"] [data-form-param="${key}"]`).fill(value);
+          await page.waitForTimeout(300);
+        }
+        await view.hover();
+        await page.keyboard.press('f');
+        await page.waitForTimeout(1200);
+        await view.screenshot({ path: `${process.env.AGI_R_SHOTS}/${model}-l.png` });
+        await page.waitForTimeout(600);
+        await view.screenshot({ path: `${process.env.AGI_R_SHOTS}/${model}-l2.png` });
       }
     }
   }
