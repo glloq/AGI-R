@@ -20,10 +20,10 @@ function set(choice: string, turns: number, position: readonly [number | { wall:
 export default {
   entities: ({ add }) => {
     add(set('kit:projection-screen', 1, [{ wall: 0 }, 1.2, 4.15], { id: PROJECTION.canvas, label: 'Toile du hall (PROJ-1)' }));
-    // Clear of the way to the doors, turned to the canvas over the capsule.
-    add(set('projector:desk-projector', 3, [4.7, 0.06, 3.38], {
+    // Beside the conveyor, clear of the ways to the doors, turned to the canvas over the capsule.
+    add(set('projector:desk-projector', 3, [4.65, 0.06, 2.95], {
       id: PROJECTION.hall, label: 'Vidéoprojecteur du hall (PROJ-1)',
-      screen: { show: 'clip', clip: 'robot' }, projection: { width: 1.8, pitch: -14 }, angle: 9,
+      screen: { show: 'clip', clip: 'robot' }, projection: { width: 1.8, pitch: -14 }, angle: 14,
     }));
     add(set('projector:film-projector', 2, [11.1, 0.616, 6.3], {
       id: PROJECTION.film, label: 'Projecteur à bobines (PROJ-1)',
