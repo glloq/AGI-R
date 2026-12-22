@@ -1,6 +1,7 @@
 import { ACTION_SOUNDS, resolvedActionSound, type ActionSound } from '../../audio/action-sounds';
 import { CUE_ASSETS } from '../../audio/cue-assets';
 import { isVariant, resolveCue, type SoundKey } from '../../audio/cues';
+import { references } from './sound-diagnostic';
 import { audioCost } from '../../content/resources/audio-cost';
 import { AUDIO_PROFILES } from '../../content/audio-profiles';
 import { LOOP_RECIPES } from '../../audio/loops';
@@ -103,9 +104,7 @@ export function soundBudget(room: Room): SoundBudget {
   }
 
   // Variants nothing uses: the first thing to remove when the custom sounds run short.
-  const used = new Set<string>();
-  for (const entity of room.entities) for (const value of Object.values(entity.soundCues ?? {})) if (value) used.add(value);
-  for (const value of Object.values(room.settings?.actionSounds ?? {})) if (value) used.add(value);
+  const used = references(room);
   const unused = Object.entries(room.settings?.soundLibrary ?? {})
     .flatMap(([id, variant]) => variant && !used.has(id) ? [variant.label] : []);
 

@@ -1,6 +1,7 @@
 import { ZZFX_PARAMS, ZZFX_RATE, zzfxSamples, type ZzfxParam } from '../../audio/zzfx';
 import { audioContext, wake } from '../../audio/context';
 import { button, el, field } from '../dom';
+import { icon } from '../icons';
 import { envelopeEditor } from './zzfx-envelope';
 import {
   compactParams, fullParams, mutate, MUTATIONS, PARAM_INFO, parseZzfxCode, presetOf, PRESET_FAMILIES, readFavourites,
@@ -179,17 +180,15 @@ export function zzfxDesigner(initial: readonly (number | null)[] | undefined, in
     lock.onchange = () => { if (lock.checked) locked.add(name); else locked.delete(name); };
     inputs.set(name, { range, number, lock });
     const label = el('span', {}, info.unit ? `${info.label} (${info.unit})` : info.label);
-    if (compactLayout) {
-      if (name === 'shape') {
-        const select = el('select', { ariaLabel: info.label }, ...SHAPE_LABELS.map((label, index) => el('option', { value: String(index) }, label)));
-        shapeSelect = select;
-        select.value = String(values[index]);
-        select.onchange = () => change(Number(select.value));
-        return el('div', { className: 'zzfx-param' }, label, select);
-      }
-      return el('div', { className: 'zzfx-param' }, label, range, number);
+    const locking = compactLayout ? [] : [el('label', { className: 'zzfx-lock' }, lock, '🔒')];
+    if (name === 'shape') {
+      const select = el('select', { ariaLabel: info.label }, ...SHAPE_LABELS.map((label, index) => el('option', { value: String(index) }, label)));
+      shapeSelect = select;
+      select.value = String(values[index]);
+      select.onchange = () => change(Number(select.value));
+      return el('div', { className: 'zzfx-param' }, label, select, ...locking);
     }
-    return el('div', { className: 'zzfx-param' }, label, range, number, el('label', { className: 'zzfx-lock' }, lock, '🔒'));
+    return el('div', { className: 'zzfx-param' }, label, range, number, ...locking);
   };
   const makeGroups = () => GROUPS.flatMap(group => {
     const rows = ZZFX_PARAMS.filter(name => PARAM_INFO[name].group === group && (!compactLayout || !(options.quick ? QUICK_CONTROLS : CHARACTER).includes(name))).map(row);
@@ -268,7 +267,7 @@ export function zzfxDesigner(initial: readonly (number | null)[] | undefined, in
     variants.replaceChildren(el('p', { className: 'sound-result-count' }, `Mutation ${MUTATIONS[strength].label.toLowerCase()} : écouter, puis garder celle qui convient.`), ...cards);
   };
   const mutations = (Object.keys(MUTATIONS) as MutationStrength[]).map(strength => {
-    const action = button(`Mutation ${MUTATIONS[strength].label.toLowerCase()}`, () => compare(strength));
+    const action = button(MUTATIONS[strength].label, () => compare(strength), `Quatre variantes : mutation ${MUTATIONS[strength].label.toLowerCase()}`);
     action.dataset.zzfxMutate = strength;
     return action;
   });
@@ -292,12 +291,23 @@ export function zzfxDesigner(initial: readonly (number | null)[] | undefined, in
     if (parsed) { setValues(fullParams(parsed)); play(values); } else render();
   };
 
-  const element = el('div', { className: 'zzfx-designer' },
-    el('div', { className: 'sound-recipe-actions' }, family, generate, listen, ...mutations),
-    canvas, facts, variants,
-    el('div', { className: 'sound-recipe-actions' }, favourites, addFavourite),
-    field('Code ZzFX (coller un son de ZzFX ici)', code),
-    el('details', { className: 'sound-synth-advanced' }, el('summary', {}, 'Paramètres (mode expert)'), ...makeGroups()));
+  // greg (2026-12-22): « Écouter » and the wave always in sight, the start on the left, every
+  // setting on the right: nothing to scroll for on a 1366 × 768 screen.
+  listen.textContent = 'Tester';
+  listen.insertAdjacentHTML('afterbegin', icon('play'));
+  listen.classList.add('zzfx-test');
+  canvas.width = 960;
+  canvas.height = 72;
+  const section = (title: string, className: string, ...children: HTMLElement[]) => el('section', { className, ariaLabel: title }, el('h3', {}, title), ...children);
+  const experts = section('Réglages experts', 'zzfx-experts', el('div', { className: 'zzfx-groups' }, ...makeGroups()));
+  experts.dataset.zzfxExperts = '';
+  const element = el('div', { className: 'zzfx-designer zzfx-designer-full' },
+    el('div', { className: 'zzfx-strip' }, listen, canvas, facts),
+    el('div', { className: 'zzfx-start' },
+      section('Point de départ', 'zzfx-block', el('div', { className: 'zzfx-line' }, family, generate), el('div', { className: 'zzfx-line' }, favourites, addFavourite)),
+      section('Variantes du son en cours', 'zzfx-block', el('div', { className: 'zzfx-line' }, ...mutations), variants),
+      field('Code ZzFX (coller un son de ZzFX ici)', code)),
+    experts);
   element.dataset.zzfxDesigner = '';
   render();
   return { element, params: () => compactParams(values), seed: () => seed };

@@ -152,11 +152,14 @@ export const METRICS = [
     method: 'Salle « pour le jeu » compressée (gzip) + textures importées + modèles importés. Sans compression mesurée : taille brute (majorant).' },
   { id: 'export.dependencies', label: 'Dépendances exportées', plain: 'Fichiers importés', excess: 'beaucoup de fichiers importés', category: 'export', unit: 'count', reach: 'level',
     method: 'Textures et modèles importés que la salle nomme.' },
-  { id: 'export.audio-recipes', label: 'Sons personnalisés', plain: 'Sons personnalisés', excess: 'trop de sons personnalisés', category: 'export', unit: 'count', reach: 'level', budgets: b(4, 8, 12, 14),
+  { id: 'export.audio-recipes', label: 'Sons personnalisés', plain: 'Sons personnalisés', excess: 'trop de sons personnalisés', category: 'export', unit: 'count', reach: 'level', budgets: b(12, 24, 40, 64),
+    // SONS-8 (docs/148, ADR 0220): R-01 alone has 32 sounds to choose; one weighs 0.1 to 0.3 KiB and its
+    // samples are made once, in the profile's cache. The top profile meets the schema's cap (64).
     method: 'Nombre de réglages de synthèse enregistrés dans le niveau. Ce budget ne compte pas les voix simultanées.' },
-  { id: 'export.audio-size', label: 'Réglages audio', plain: 'Taille des réglages audio', excess: 'trop de données audio', category: 'export', unit: 'KiB', reach: 'level', budgets: b(1.5, 3, 5, 8),
+  { id: 'export.audio-size', label: 'Réglages audio', plain: 'Taille des réglages audio', excess: 'trop de données audio', category: 'export', unit: 'KiB', reach: 'level', budgets: b(3, 6, 10, 16),
     // SO-V5: a 6-layer recipe weighs ≈ 0.6 KiB; the old 0.25–1 KiB turned red at two variants
-    // for no running cost (docs/76, point 9). The top profile meets the schema's cap (8 KiB).
+    // for no running cost (docs/76, point 9). SONS-8 doubles it with
+    // the number of sounds. The top profile meets the schema's cap (16 KiB).
     method: 'Taille JSON brute des réglages de synthèse, sans fichier audio ni estimation de la mémoire Web Audio.' },
   { id: 'export.audio', label: 'Sources audio', plain: 'Sources sonores', excess: 'trop de sources sonores', category: 'export', unit: 'count', reach: 'level', budgets: b(4, 8, 12, 16),
     method: 'Haut-parleurs (mélodies synthétisées, aucun fichier audio dans le moteur).' },

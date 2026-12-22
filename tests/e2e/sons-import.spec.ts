@@ -45,7 +45,7 @@ test('Sons : un WAV importé, traité, encodé en Opus, relu, gardé avec sa lic
   await dialog.getByRole('button', { name: 'Enregistrer dans le niveau' }).click();
   await expect(dialog).toBeHidden();
   // In the bank: its sheet gives the weight and the licence, and it plays as the game plays it.
-  await left.getByRole('button', { name: 'Vérin du banc', exact: true }).click();
+  await left.getByRole('button', { name: 'Modifier Vérin du banc', exact: true }).click();
   await expect(dialog.getByText(/^ogg · [\d,]+ Kio/)).toBeVisible();
   await expect(dialog.getByText(/CC0 \(domaine public\) · Kenney/)).toBeVisible();
   await dialog.getByRole('button', { name: 'Annuler' }).click();

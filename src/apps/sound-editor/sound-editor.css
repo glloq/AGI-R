@@ -135,11 +135,27 @@
 .sound-playback label { flex: 1 1 7rem; margin: 0; }
 .sound-volume-value { white-space: nowrap; font-size: .8rem; font-variant-numeric: tabular-nums; }
 .sound-icon-button { display: inline-flex; align-items: center; gap: 6px; }
-.sound-library { display: grid; gap: 4px; margin-bottom: 8px; }
+.sound-library { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin-bottom: 8px; }
+.sound-library-search input { padding: 5px 8px; color: inherit; background: #101a23; border: 1px solid var(--line); border-radius: 4px; }
+.sound-library-search input, .sound-library-search select { box-sizing: border-box; width: 100%; min-width: 0; font-size: .82rem; }
 .sound-library h3 { margin: 8px 0 2px; font-size: .85rem; }
-.sound-library-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; }
+.sound-library-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px; margin-top: 4px; }
+.sound-library-row:has([data-library-pick]) { grid-template-columns: auto minmax(0, 1fr) auto; }
 .sound-library-row button { padding: 4px 6px; }
-.sound-library-row button:first-child { text-align: left; }
+.sound-library-name { display: flex; align-items: center; gap: 6px; min-width: 0; padding-inline: 6px; text-align: left; font-size: .82rem; }
+.sound-library-name > span { overflow-wrap: anywhere; }
+.sound-library-name small { margin-left: auto; flex: none; color: var(--muted); font-size: .7rem; font-variant-numeric: tabular-nums; }
+.sound-library-row[data-composite] .sound-library-name small { color: #e7ca78; }
+/* The left panel is narrow: the length goes under the name. */
+.sound-library-play.sound-library-name { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; row-gap: 0; }
+.sound-library-play.sound-library-name small { grid-column: 2; margin: 0; }
+.sound-library-row svg { flex: none; width: 14px; height: 14px; }
+.sound-library-shapes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.sound-library-shapes button { display: grid; justify-items: center; padding: 3px 4px; font-size: .8rem; }
+.sound-library-shapes small { color: var(--muted); font-size: .7rem; }
+.sound-library-section > summary { display: flex; align-items: baseline; gap: 6px; cursor: pointer; }
+.sound-library-section > summary h3 { margin: 4px 0; font-size: .82rem; }
+.sound-library-section > summary small { margin-left: auto; color: var(--muted); }
 .sound-recipe form { display: grid; gap: 10px; }
 .sound-recipe label, .sound-recipe-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .sound-zones { position: absolute; inset: 0; pointer-events: none; }
@@ -301,6 +317,43 @@
 .zzfx-group { display: grid; gap: 4px; margin: 0 0 6px; padding: 4px 8px; border: 1px solid #2d4454; border-radius: 4px; }
 .zzfx-param { display: grid; grid-template-columns: 11em 1fr 5em auto; gap: 6px; align-items: center; font-size: 12px; }
 .zzfx-param input[type='number'] { width: 5em; }
+/* « Nouveau son ZzFX » : header and wave always in sight, the start on the left, the experts' settings on the right. */
+.sound-recipe:has(.zzfx-form) { box-sizing: border-box; width: min(1240px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px); padding: 0; overflow: hidden; }
+.sound-recipe .zzfx-form { grid-template-rows: auto minmax(0, 1fr); gap: 0; max-height: calc(100dvh - 26px); }
+.zzfx-form > header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 12px; background: #172730; border-bottom: 1px solid #354c58; }
+.zzfx-form > header h2 { margin: 0; font-size: 1.05rem; }
+.zzfx-form > header label { flex-wrap: nowrap; margin: 0; font-size: .78rem; white-space: nowrap; }
+.zzfx-form > header label:first-of-type { flex: 1 1 12rem; }
+.zzfx-form > header label:first-of-type input { flex: 1; min-width: 0; }
+.zzfx-close { padding: 5px 8px; }
+.zzfx-close svg, .zzfx-test svg { width: 18px; height: 18px; vertical-align: middle; }
+.zzfx-designer-full { grid-template: auto minmax(0, 1fr) / minmax(260px, 340px) minmax(0, 1fr); gap: 0 14px; min-height: 0; }
+.zzfx-strip { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px 12px; padding: 8px 12px; background: #0c161e; border-bottom: 1px solid #354c58; }
+.zzfx-designer-full canvas[data-zzfx-wave] { max-width: none; height: 72px; }
+.zzfx-strip p { grid-column: 2; margin: 0; font-size: .72rem; }
+.zzfx-strip .zzfx-test { min-width: 96px; min-height: 56px; color: #16252a; background: #a4d8c5; border-color: #a4d8c5; font-weight: 700; }
+.zzfx-start, .zzfx-experts { min-height: 0; overflow: auto; padding: 8px 0 10px 12px; }
+.zzfx-start { display: grid; gap: 10px; align-content: start; }
+.zzfx-experts { padding: 8px 12px 10px 0; }
+.zzfx-designer-full h3 { margin: 0 0 6px; font-size: .82rem; color: #e7ca78; }
+.zzfx-line { display: flex; gap: 6px; margin-bottom: 6px; }
+.zzfx-line > * { flex: 1 1 0; min-width: 0; }
+.zzfx-start input[data-zzfx-code] { width: 100%; box-sizing: border-box; }
+.zzfx-designer-full .zzfx-variants { display: grid; grid-template-columns: 1fr 1fr; }
+.zzfx-designer-full .zzfx-variants > p { grid-column: 1 / -1; }
+.zzfx-groups { columns: 2; column-gap: 12px; }
+.zzfx-groups .zzfx-group { break-inside: avoid; min-width: 0; gap: 2px; margin-bottom: 4px; padding: 0 8px 4px; }
+.zzfx-groups .zzfx-group legend { font-size: .82rem; }
+.zzfx-designer-full .zzfx-param { grid-template-columns: 9.5em minmax(0, 1fr) 5.5em auto; line-height: 1.15; }
+.zzfx-designer-full .zzfx-param select { grid-column: 2 / 4; }
+.zzfx-designer-full .zzfx-param input { min-width: 0; margin: 0; padding-block: 2px; }
+.zzfx-designer-full .zzfx-param input[type='number'] { width: 100%; box-sizing: border-box; }
+@media (max-width: 860px) {
+  .zzfx-designer-full { grid-template: auto auto auto / minmax(0, 1fr); overflow: auto; }
+  .zzfx-strip { position: sticky; top: 0; z-index: 2; }
+  .zzfx-start, .zzfx-experts { overflow: visible; padding: 8px 12px; }
+  .zzfx-groups { columns: 1; }
+}
 .zzfx-lock { display: inline-flex; gap: 2px; align-items: center; cursor: pointer; }
 
 /* Son de machine (audio v2, A5) */
@@ -385,12 +438,25 @@
 .sound-optimize-table { border-collapse: collapse; font-size: 0.85rem; }
 .sound-optimize-table th, .sound-optimize-table td { padding: 3px 8px; text-align: left; border-bottom: 1px solid #22384a; }
 
-/* « Matières » (A9): one line per material family, its knock and its rolling noise. */
-.material-sounds-rows { display: grid; gap: 6px; }
-.material-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 6px; padding: 6px; border: 1px solid var(--line, #3334); border-radius: 6px; }
-.material-row.changed { border-color: var(--accent, #4aa3ff); }
-.material-use { grid-column: 1 / -1; display: grid; grid-template-columns: 5.5em 1fr auto; align-items: center; gap: 4px; margin: 0; }
-.material-use select { min-width: 0; }
+/* « Robot » (SONS-8): one line per sound of R-01: play it, choose it (the inspector gives it another). */
+.robot-sound { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px; margin-top: 4px; }
+.robot-sound > button:only-child { grid-column: 1 / -1; }
+.robot-sound button { padding: 4px 6px; }
+.robot-sound svg, .sound-library-play svg, .sound-slot svg { width: 14px; height: 14px; vertical-align: middle; }
+.robot-sound-name { display: grid; gap: 1px; min-width: 0; text-align: left; font-size: .82rem; }
+.robot-sound-name small { color: var(--muted); font-size: .72rem; overflow-wrap: anywhere; }
+.robot-sound.changed small { color: #8fd8bd; }
+.material-sounds .sound-source-type { margin: 2px 0; }
+
+/* The place whose sound is chosen, in the inspector (SONS-8). */
+.sound-slot { display: grid; gap: 6px; }
+.sound-slot-now { display: grid; padding: 6px 8px; background: #101a23; border: 1px solid var(--line); border-radius: 6px; }
+.sound-slot-now p, .sound-slot > p { margin: 0; }
+.sound-slot-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.sound-slot-actions button, .sound-slot > button { padding: 4px 7px; font-size: .8rem; }
+.sound-slot > h3 { margin: 6px 0 0; }
+.sound-slot [hidden] { display: none; }
+.sound-usage-choose { grid-column: 1 / -1; justify-self: start; padding: 3px 7px; font-size: .78rem; }
 
 /* « Bruit au sol » (A9): the legend of the families drawn on the plan. */
 .ground-layer { position: absolute; top: 8px; left: 8px; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; max-width: 70%; z-index: 2; }
@@ -592,6 +658,8 @@
 .zzfx-quick-presets button small { font-size: .66rem; color: #bed0d9; }
 .zzfx-quick-presets button[aria-pressed="true"] { border-color: #e1b77f; background: #3a3028; color: #ffdaab; }
 .zzfx-quick-audition { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px 9px; border: 1px solid #355360; border-radius: 7px; background: #0c161e; }
+/* In the « Atelier ZzFX » too, the sound stays in sight over its settings. */
+.zzfx-designer-quick .zzfx-quick-audition { position: sticky; top: 0; z-index: 2; }
 .zzfx-designer-quick .zzfx-quick-audition canvas { height: 45px; width: 100%; }
 .zzfx-quick-duration { color: #b7cbd4; font-variant-numeric: tabular-nums; white-space: nowrap; font-size: .75rem; }
 .zzfx-designer-quick .zzfx-quick-listen { color: #16252a; background: #a4d8c5; border-color: #a4d8c5; font-weight: 700; }

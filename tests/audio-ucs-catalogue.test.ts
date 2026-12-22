@@ -9,7 +9,7 @@ import { buildRecipes } from '../src/apps/sound-editor/catalogue/recipes';
 import { matches, variant, variantId } from '../src/apps/sound-editor/catalogue/model';
 import { CATEGORIES, SUBCATEGORIES } from '../src/apps/sound-editor/catalogue/taxonomy';
 import { acousticLabRoom } from '../src/content/maps/acoustic-lab';
-import { readCurrentRoom, type Room } from '../src/content/room';
+import { MAX_SOUND_VARIANTS, readCurrentRoom, type Room } from '../src/content/room';
 import { soundsForPlay } from '../src/content/sound-export';
 
 const recipes = buildRecipes();
@@ -147,9 +147,9 @@ it('Parlé : plafonds de lectures et de variantes, y compris les réutilisations
   const existing = (count: number) => Object.fromEntries(recipes.slice(0, count).map(entry => [variantId(entry), variant(entry)]));
   expect(syllableBudget([...pair, { ref: 'click', repeat: 15 }, { ref: 'thud', repeat: 15 }])).toBe('');
   expect(syllableBudget([...pair, { ref: 'click', repeat: 16 }, { ref: 'thud', repeat: 15 }])).toContain('Limite');
-  expect(syllableBudget([...pair, ...pair], existing(21))).toBe('');
-  expect(syllableBudget(pair, existing(22))).toContain('pleine');
-  expect(syllableBudget(pair, existing(22), variantId(recipes[0]!))).toBe('');
+  expect(syllableBudget([...pair, ...pair], existing(MAX_SOUND_VARIANTS - 3))).toBe('');
+  expect(syllableBudget(pair, existing(MAX_SOUND_VARIANTS - 2))).toContain('pleine');
+  expect(syllableBudget(pair, existing(MAX_SOUND_VARIANTS - 2), variantId(recipes[0]!))).toBe('');
 });
 
 it('Parlé : le montage pa, pi, pou partage son attaque et écarte les essais', () => {
