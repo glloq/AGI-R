@@ -33,7 +33,9 @@ test('porte du plan : tous ses réglages dans l’inspecteur, qu’on clique le 
   // A door commanded in « Orchestrer » stays, and says why.
   await selectEntity(page, 'plan-door-porte-reserve');
   await page.locator('[data-inspector-door="porte-reserve"] [data-inspector-door-remove]').click();
-  await expect(page.getByText('Cette porte est commandée dans « Orchestrer »').first()).toBeVisible();
+  // LIENS-16: said with what uses it, kept unless the author takes those links away too.
+  await expect(page.locator('[data-removal]')).toContainText('sert encore ailleurs');
+  await page.locator('[data-removal]').getByRole('button', { name: 'Garder l’objet' }).click();
   await expect(page.locator('[data-inspector-door="porte-reserve"]')).toBeVisible();
   // A walled-up door with nothing behind: removed.
   await selectEntity(page, 'plan-door-porte-escalier');

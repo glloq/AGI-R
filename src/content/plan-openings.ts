@@ -63,7 +63,6 @@ export function openingCommanded(room: Pick<Room, 'links' | 'reactions'>, doorId
   const used = JSON.stringify([room.reactions ?? [], links]);
   return used.includes(`"${leaf}"`) || used.includes(`"${second}"`);
 }
-export const OPENING_COMMANDED = 'Cette porte est commandée dans « Orchestrer » (une réaction ou un fil) : retirez d’abord cette commande, puis supprimez la porte.';
 
 /** Whether a choice leaves the opening without a leaf (a passage, an arch, an open low passage): nothing to command then. */
 export const leafless = (pick: { readonly kind: PlanDoor['kind']; readonly look?: PlanDoor['look'] }): boolean => pick.kind === 'passage' || pick.kind === 'arch' || (pick.kind === 'crawl' && !pick.look);
