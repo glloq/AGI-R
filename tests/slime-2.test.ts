@@ -8,6 +8,7 @@ import { soundsForPlay } from '../src/content/sound-export';
 import { actionKey, objectActions, objectTriggers, reactionObjects, reactionSentence } from '../src/content/reaction-words';
 import { cuesOf, isSoundSource, usageOf } from '../src/apps/sound-editor/source-kind';
 import { at, direct, settle } from './complexe-kit';
+import { inspectorProfile } from '../src/content/inspector-profile';
 import { World } from '../src/runtime/world';
 
 const room = (reactions: object[], ...entities: Entity[]) => {
@@ -112,6 +113,7 @@ describe('Ordres au slime (SLIME-2)', () => {
     const one = room([], hunter({ asleep: true, patrol: { points: [[0, -2]] } }));
     const it = one.entities.find(entity => entity.slime)!;
     expect(reactionObjects(one)).toContain(it);
+    expect(inspectorProfile(it).signals).toBe(true);
     expect(objectTriggers(it).map(choice => choice.label)).toEqual(['voit R-01', 'perd R-01 de vue', 'touche R-01', 'est rentré chez lui']);
     const actions = objectActions(one, it);
     expect(actions.map(choice => choice.label)).toEqual(['Endormir', 'Réveiller', 'Renvoyer chez lui']);

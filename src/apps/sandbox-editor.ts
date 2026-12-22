@@ -1143,6 +1143,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       if (output.type === 'boolean' && host.addItem) rows.push(createTargets(current!));
     }
     connections.replaceChildren(...rows);
+    // A slime has reactions but nothing to wire.
+    q<HTMLElement>('[data-tool-link]').hidden = Boolean(current && !wiring?.inputs.length && !wiring?.output);
     showReactions(current);
     // How many links it has, readable while the fold is closed.
     const count = (wiring ? wiring.inputs.filter(input => input.source).length + targets.length : 0)
