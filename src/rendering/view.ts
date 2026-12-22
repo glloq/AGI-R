@@ -3281,6 +3281,8 @@ export class View {
     this.lampBeam?.dispose();
     this.roomMask.dispose();
     this.lease.dispose();
+    // Its shadow map: the warm-up draws it at every visit, lamp lit or not (LAMPE-1).
+    this.lamp.shadow.dispose();
     this.beam.geometry.dispose();
     this.beam.material.dispose();
     this.selection.dispose();
