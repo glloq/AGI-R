@@ -52,9 +52,9 @@ const arrivalX = (index: number) => Number((-12.8 + index * 1.5).toFixed(2));
 /** Pieces of each arrival, going round for ever: a full truck, the next pallet and the line. */
 const PIECES = 12;
 
-/** The doors of the other rooms on the south wall: id, sign, x. */
+/** The doors of the other rooms on the south wall, where the plan of the whole base has them: id, sign, x, width. */
 const ROOMS = [
-  ['couloir', 'COULOIR', -10.7], ['vestiaires', 'VESTIAIRES · WC · DOUCHES', -6.1], ['pause', 'SALLE DE PAUSE', -1.1], ['bureaux', 'BUREAUX', 3.3], ['reunion', 'SALLE DE RÉUNION', 8.2], ['chef', 'BUREAU DU CHEF', 12.7],
+  ['couloir', 'COULOIR', -10.7, 1], ['wc-femmes', 'WC FEMMES', -6.75, 0.9], ['wc-hommes', 'WC HOMMES', -5.45, 0.9], ['open-space', 'OPEN SPACE', -1.1, 1], ['rh', 'RH', 3.3, 1], ['direction', 'DIRECTION', 12.7, 1],
 ] as const;
 
 const LINES: readonly ConveyorLine[] = [
@@ -102,7 +102,7 @@ function usinePlan(): FloorPlanInput {
       { id: 'acces-grand', x: WEST, z: -1.95, kind: 'crawl', width: 1.1, height: 1.25, frame: 'metal' },
       { id: 'porte-palettes', x: PLACE, z: -7, kind: 'door', width: 1.3, height: 1.4, auto: false, look: 'rollup', frame: 'metal' },
       // The other rooms come later (greg 2026-12-22): their doors are there, shut, on the wall they will share.
-      ...ROOMS.map(([id, , x]) => ({ id: `porte-${id}`, x, z: WALL, kind: 'door' as const, width: 1, auto: false, frame: 'metal' as const })),
+      ...ROOMS.map(([id, , x, width]) => ({ id: `porte-${id}`, x, z: WALL, kind: 'door' as const, width, auto: false, frame: 'metal' as const })),
     ],
   };
 }
@@ -133,7 +133,6 @@ function routes(): RouteData[] {
     line('usure-robots', [[-13.8, ROBOTS], [10.4, ROBOTS]], { style: 'tracks', width: 0.34, strength: 0.6 }),
     line('usure-passage', [[-12.6, HUMANS], [14.6, HUMANS]], { style: 'steps', width: 0.8 }),
     line('usure-camion', [[TRUCK, -6.8], [TRUCK, WALL - 0.2]], { style: 'tracks', width: 1.5, strength: 0.7 }),
-    line('usure-etablis', [[-5, 2.7], [-1.9, 2.7]], { style: 'steps', width: 0.7, strength: 0.8 }),
     ...ROOMS.map(([id, , x]) => line(`usure-${id}`, [[x, HUMANS], [x, WALL - 0.1]], { style: 'steps', width: 0.6 })),
     // Yellow: the truck, which follows this very line.
     line('guide-camion', [[TRUCK, WALL - 0.1], [TRUCK, -6.9]], { color: 'yellow', width: 0.1, arrows: 'forward' }),
@@ -149,7 +148,8 @@ function routes(): RouteData[] {
     frame('zone-broyeur-presse', 1.6, -4.85, 5.55, -3.15),
     frame('zone-bras', 11.75, -3.4, 14.6, -1.9),
     frame('zone-quai', 14.8, -5.4, 19.4, 0.2),
-    frame('zone-outils', -9.9, 1.6, -1.8, WALL - 0.15, { color: 'white', width: 0.08 }),
+    frame('zone-pieces', -9.9, 1.6, -7.35, WALL - 0.15, { color: 'white', width: 0.08 }),
+    frame('zone-outils', -4.95, 1.6, -1.72, WALL - 0.15, { color: 'white', width: 0.08 }),
     frame('zone-reunion-debout', 4.1, 1.6, 7.3, WALL - 0.15, { color: 'white', width: 0.08 }),
     // The fire pipe comes up the west wall and runs down the middle; a branch on each side of it.
     { id: 'incendie', profile: 'pipe', color: 'red', radius: 0.045, points: [[WEST + 0.14, 0.05, 1.3], [WEST + 0.14, SPRINKLERS, 1.3], [WEST + 0.14, SPRINKLERS, -1.4], [EAST - 0.6, SPRINKLERS, -1.4]], heads: heads(-1.4) },
@@ -256,18 +256,18 @@ export function usineRoom(): Room {
 
       // Cabinets, tools and repairs.
       dressed('dressed-storage-rack', 'pieces-rechange', 'Rayonnage de pièces de rechange', -8.9, 2, 0.6, 1);
-      place('tambour-cabinet', 'armoire-outils', 'Armoire à outils', -7.4, WALL - 0.35);
-      dressed('dressed-workbench', 'etabli-mecanique', 'Établi de mécanique', -4.6, 0.9, 0.6, 0);
-      dressed('dressed-workbench', 'etabli-robots', 'Établi de réparation des robots', -3.2, 0.9, 0.6, 2);
-      place('tool-pegboard', 'outils-1', 'Panneau à outils', -4.6, face, 2, 1.7);
-      place('tool-pegboard', 'outils-2', 'Panneau à outils', -3.2, face, 2, 1.7);
-      place('drill-press', 'perceuse', 'Perceuse à colonne', -2.2, WALL - 0.45);
+      place('tambour-cabinet', 'armoire-outils', 'Armoire à outils', 8.15, WALL - 0.35);
+      dressed('dressed-workbench', 'etabli-mecanique', 'Établi de mécanique', -4.25, 0.9, 0.6, 0);
+      dressed('dressed-workbench', 'etabli-robots', 'Établi de réparation des robots', -2.97, 0.9, 0.6, 2);
+      place('tool-pegboard', 'outils-1', 'Panneau à outils', -4.25, face, 2, 1.7);
+      place('tool-pegboard', 'outils-2', 'Panneau à outils', -2.97, face, 2, 1.7);
+      place('drill-press', 'perceuse', 'Perceuse à colonne', -2, WALL - 0.45);
       place('diagnostic-station', 'diagnostic', 'Poste de diagnostic', 0.1, WALL - 0.45);
       place('welding-cart', 'soudure', 'Chariot de soudure', 0.95, WALL - 0.45);
       place('waste-sorting', 'poubelles', 'Poubelles de tri', 2.1, WALL - 0.36);
-      place('pallet', 'palette-reparation', 'Palette de réparation', -7.8, 2.2);
-      place('old-robot', 'robot-a-reparer', 'Robot à réparer', -7.8, 2.2, 2, 0.15 + 0.21);
-      place('toolbox', 'caisse-outils', 'Caisse à outils', -6.9, 2.1, 1);
+      place('pallet', 'palette-reparation', 'Palette de réparation', -8.4, 2.2);
+      place('old-robot', 'robot-a-reparer', 'Robot à réparer', -8.4, 2.2, 2, 0.15 + 0.21);
+      place('toolbox', 'caisse-outils', 'Caisse à outils', -7.65, 3.1, 1);
 
       // Meetings on one's feet: the figures of the day on the wall, a high table.
       put('kit:video-conference-screen', 'television', 'Télévision', [4.95, WALL - 0.15], { screen: { show: 'clip', clip: 'results' } }, 2).position[1] = 1.65;
@@ -298,13 +298,14 @@ export function usineRoom(): Room {
       poster('cadence-jaune', 'Idées validées', 1.05);
       poster('vite', 'Plus vite, plus loin', 2.1, 0.88);
       poster('qualite', 'Ça passe', 13.95);
+      poster('eco', 'Éco-responsable', 8.15);
       // The name of the place across the west wall, and its green message (greg 2026-12-22).
       const west = (id: string, label: string, [y, z]: readonly [number, number], [width, height]: readonly [number, number], mechanism: object) => add({ id, label, position: [WEST + 0.085, y, z], size: [0.01, height, width], color: '#f4f5f3', solid: false,
         mechanism: { type: 'decal', facing: '+x', frame: 'none', clue: false, reveal: 'always', ...mechanism } } as Entity);
       const words = (text: string, background: string) => ({ content: 'text', text, textStyle: { font: 'condensed', bold: true, align: 'center', background } });
       west('enseigne-zindustriel', 'Enseigne · Zindustriel', [4.4, -1.4], [5, 0.75], words('ZINDUSTRIEL', '#1f7a45'));
       west('enseigne-metier', 'Enseigne · Revalorisation des déchets', [3.8, -1.4], [5, 0.4], words('REVALORISATION DES DÉCHETS', '#1c2a33'));
-      west('affiche-eco', 'Affiche · Éco-responsable', [2.75, 2.5], [1.5, 1.48], { content: 'texture', texture: 'img-poster-agir-eco' });
+      west('grande-affiche-eco', 'Grande affiche · Éco-responsable', [2.75, 2.5], [1.5, 1.48], { content: 'texture', texture: 'img-poster-agir-eco' });
       west('slogan-eco', 'Affiche · Nos engagements', [1.75, 2.5], [1.5, 0.4], words('100 % REVALORISÉ\n0 % JETÉ', '#1f7a45'));
 
       // Around the arms.
