@@ -56,18 +56,18 @@ export const MINI_GAMES: Readonly<Record<MiniGameId, MiniGameInfo>> = {
   sliding: { generation: 'g0', ready: true, label: 'Taquin', kind: 'grid', group: 'Grilles', prompt: 'Remettre les fusibles dans l’ordre' },
   sequence: { generation: 'g1', ready: true, label: 'Séquence', kind: 'arcade', group: 'Mémoire', prompt: 'Rejouer le code lumineux', lives: 'Erreurs permises', goal: 'Longueur du code' },
   pipes: { generation: 'g2', ready: true, label: 'Tuyaux', kind: 'grid', group: 'Grilles', prompt: 'Rétablir le circuit de refroidissement' },
-  dodge: { generation: 'g1', label: 'Esquive', kind: 'arcade', group: 'Arcade', prompt: 'Traverser la pluie de débris', lives: 'Chocs permis', goal: 'Secondes à tenir' },
+  dodge: { generation: 'g1', ready: true, label: 'Esquive', kind: 'arcade', group: 'Arcade', prompt: 'Traverser la pluie de débris', lives: 'Chocs permis', goal: 'Secondes à tenir' },
   paddle: { generation: 'g1', ready: true, label: 'Raquettes', kind: 'arcade', group: 'Arcade', prompt: 'Battre le processeur de garde', goal: 'Points pour gagner' },
-  snake: { generation: 'g1', label: 'Serpent', kind: 'arcade', group: 'Arcade', prompt: 'Guider la sonde jusqu’aux cellules', goal: 'Cellules à prendre' },
+  snake: { generation: 'g1', ready: true, label: 'Serpent', kind: 'arcade', group: 'Arcade', prompt: 'Guider la sonde jusqu’aux cellules', goal: 'Cellules à prendre' },
   wheels: { generation: 'g0', ready: true, label: 'Molettes', kind: 'arcade', group: 'Logique', prompt: 'Trouver la combinaison', lives: 'Essais' },
   maze: { generation: 'g0', ready: true, label: 'Labyrinthe', kind: 'arcade', group: 'Grilles', prompt: 'Sortir la sonde du réseau' },
-  shooter: { generation: 'g1', label: 'Tir', kind: 'arcade', group: 'Arcade', prompt: 'Abattre les drones parasites', lives: 'Drones qui passent', goal: 'Drones à abattre' },
+  shooter: { generation: 'g1', ready: true, label: 'Tir', kind: 'arcade', group: 'Arcade', prompt: 'Abattre les drones parasites', lives: 'Drones qui passent', goal: 'Drones à abattre' },
   rhythm: { generation: 'g2', label: 'Rythme', kind: 'arcade', group: 'Arcade', prompt: 'Synchroniser les impulsions', lives: 'Notes manquées permises', goal: 'Notes à jouer' },
   detector: { generation: 'g2', label: 'Détecteur', kind: 'arcade', group: 'Logique', prompt: 'Localiser les fuites', lives: 'Fuites touchées permises' },
   crates: { generation: 'g2', label: 'Caisses', kind: 'arcade', group: 'Logique', prompt: 'Ranger les conteneurs sur leurs repères' },
   crossing: { generation: 'g2', label: 'Traversée', kind: 'arcade', group: 'Réflexes', prompt: 'Traverser la halle des chariots', lives: 'Chocs permis', goal: 'Traversées' },
   tunnel: { generation: 'g2', label: 'Tunnel', kind: 'arcade', group: 'Arcade', prompt: 'Piloter la sonde dans le conduit', lives: 'Chocs permis', goal: 'Secondes à tenir' },
-  bricks: { generation: 'g1', label: 'Briques', kind: 'arcade', group: 'Arcade', prompt: 'Percer le pare-feu', lives: 'Balles' },
+  bricks: { generation: 'g1', ready: true, label: 'Briques', kind: 'arcade', group: 'Arcade', prompt: 'Percer le pare-feu', lives: 'Balles' },
 };
 
 /**

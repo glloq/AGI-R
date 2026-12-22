@@ -15,7 +15,7 @@ it('ARC-01 · catalogue publié et partition historique', () => {
   expect(new Set(MINI_GAME_IDS).size).toBe(18);
   expect(new Set(ALL_MINI_GAME_IDS).size).toBe(24);
   expect(GENERATIONS.map(g => MINI_GAME_IDS.filter(id => MINI_GAMES[id].generation === g).length)).toEqual([4, 8, 6, 0]);
-  expect(GENERATIONS.map(catalogue)).toEqual([['lights', 'wheels', 'sliding', 'maze', 'black-box'], ['target', 'pairs', 'sequence', 'paddle'], ['pipes', 'fault-finder', 'synchronizer', 'factory-flow'], ['classifier', 'microcode']]);
+  expect(GENERATIONS.map(catalogue)).toEqual([['lights', 'wheels', 'sliding', 'maze', 'black-box'], ['target', 'pairs', 'sequence', 'shooter', 'dodge', 'paddle', 'snake', 'bricks'], ['pipes', 'fault-finder', 'synchronizer', 'factory-flow'], ['classifier', 'microcode']]);
   for (const id of ALL_MINI_GAME_IDS) {
     expect(miniGameIcon(id)).toContain('<svg');
     expect(MINI_GAME_RULES[id].rule).toBeTruthy();
@@ -33,7 +33,7 @@ it('ARC-01 · export, relecture et rejet des combinaisons incompatibles', () => 
     const read = roomSchema.parse(JSON.parse(JSON.stringify(level.room)));
     expect(read.entities.find(e => e.mechanism?.type === 'terminal')?.mechanism).toMatchObject({ grid });
   }
-  for (const grid of [{ game: 'factory-flow' }, { game: 'factory-flow', generation: 'g1' }, { game: 'synchronizer' }, { game: 'synchronizer', generation: 'g3' }, { game: 'microcode' }, { game: 'microcode', generation: 'g1' }, { game: 'black-box' }, { generation: 'g0', game: 'fault-finder' }, { generation: 'g2', game: 'pipes', window: { frame: 'arcade' } }, { game: 'classifier' }, { generation: 'g0', game: 'pipes' }, { generation: 'g1', game: 'snake' },
+  for (const grid of [{ game: 'factory-flow' }, { game: 'factory-flow', generation: 'g1' }, { game: 'synchronizer' }, { game: 'synchronizer', generation: 'g3' }, { game: 'microcode' }, { game: 'microcode', generation: 'g1' }, { game: 'black-box' }, { generation: 'g0', game: 'fault-finder' }, { generation: 'g2', game: 'pipes', window: { frame: 'arcade' } }, { game: 'classifier' }, { generation: 'g0', game: 'pipes' }, { generation: 'g2', game: 'snake' }, { generation: 'g2', game: 'crates' },
     { generation: 'g1', game: 'paddle', choice: ['paddle', 'lights'] }, { generation: 'g3', game: 'classifier', choice: ['classifier', 'classifier'] }]) {
     expect(() => roomSchema.parse(withGrid(grid))).toThrow();
   }
