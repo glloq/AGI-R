@@ -5,7 +5,7 @@ import { withFreshLabels } from '../content/fresh-label';
 import { insertPrefab, leadOf } from '../content/prefabs';
 import type { Entity } from '../content/room';
 import { describeError } from '../content/validation-messages';
-import { aimEntity, placeOn, surfaceHit } from '../runtime/placement';
+import { aimEntity, placeBeside, placeOn, surfaceHit } from '../runtime/placement';
 import { pickEntity, snap } from '../runtime/editor-pick';
 import { robotDimensions } from '../runtime/robot';
 import { startCapsule } from './robot-settings';
@@ -303,6 +303,25 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     return foot ?? [x, middle];
   }
 
+  /**
+   * LIENS-14 (docs/140): a second click on the same tile aims at the button just set, and put the
+   * new one on top of it. It goes beside, on the same support, next to the last one set.
+   */
+  function inRow(choice: string, proposal: Proposal): Proposal | undefined {
+    const room = editor.document;
+    if (!room || proposal.kind !== 'entity' || !proposal.entity.mechanism) return undefined;
+    const small = (entity: Entity) => entity.mechanism !== undefined && Math.max(...entity.size) < 0.4;
+    const under = room.entities.find(entity => entity.id === proposal.entity.parent);
+    if (!under || !small(under) || !small(proposal.entity)) return undefined;
+    const row = room.entities.filter(entity => small(entity) && entity.parent === under.parent
+      && Math.hypot(...entity.position.map((value, k) => value - under.position[k]!)) < 1.5).reverse();
+    for (const anchor of row) {
+      const entity = placeBeside(room, createPiece(room, choice), anchor, editor.grid);
+      if (entity) return { ...proposal, entity };
+    }
+    return undefined;
+  }
+
   return {
     centre,
     /** Lot PV-3b: the rays of the plan that covers the view, or undefined to aim in 3D again. */
@@ -328,7 +347,7 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
       if (!editor.editing) return false;
       session().edit.ghost();
       const first = propose(choice, x, y);
-      if (first?.valid) return apply(first);
+      if (first?.valid) return apply(inRow(choice, first) ?? first);
       for (const radius of [40, 80, 120, 160]) {
         for (let step = 0; step < 8; step++) {
           const angle = step * Math.PI / 4;
