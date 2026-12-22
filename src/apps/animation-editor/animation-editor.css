@@ -27,7 +27,7 @@
   .studio-shell[data-animate] .studio-body > [data-panel="left"], .studio-shell[data-animate] .studio-body > [data-panel="right"] { height: auto; max-height: 34vh; }
   .studio-body > .anim-dock { margin-left: 0; }
 }
-.studio-shell[data-anim-recording="true"] .studio-center .stage { outline: 2px solid #ff5f4f; outline-offset: -2px; }
+.studio-shell[data-anim-posing] .studio-center .stage { outline: 2px solid #d7a464; outline-offset: -2px; }
 /* Where the preview looks: a small bar over the view, bottom left (the camera cube has the right). */
 .anim-view { position: absolute; left: 8px; bottom: 8px; z-index: 3; display: flex; align-items: center; gap: 4px; padding: 3px 5px 3px 8px; border-radius: 6px; background: rgba(12, 17, 21, .86); font-size: .78rem; }
 .anim-view[hidden] { display: none; }
@@ -68,7 +68,6 @@
 .anim-time input { width: 68px; }
 .anim-speed { display: inline-flex; align-items: center; gap: 4px; }
 .anim-record { display: inline-flex; align-items: center; gap: 6px; }
-.anim-record [data-anim-record][aria-pressed="true"] { background: #ff5f4f; border-color: #ff5f4f; color: #1b0d0a; font-weight: 700; }
 .anim-record [data-anim-key].is-waiting { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
 .anim-check { display: inline-flex !important; align-items: center; gap: 4px; grid-template-columns: none; }
 .anim-tabs { display: inline-flex; gap: 2px; align-self: flex-end; }
@@ -76,7 +75,7 @@
 .anim-record { padding-bottom: 4px; }
 .anim-bar-pose > select, .anim-bar-pose > button { margin-bottom: 4px; }
 .anim-tabs button[aria-selected="true"] { background: #273942; color: var(--accent); font-weight: 700; }
-.anim-bar button[aria-pressed="true"]:not([data-anim-record]) { background: #273942; color: var(--accent); }
+.anim-bar button[aria-pressed="true"] { background: #273942; color: var(--accent); }
 /* One line of feedback under the panes, always in the same place: what was just done, what to do next. */
 .anim-status { flex: none; display: flex; align-items: center; height: 22px; border-top: 1px solid var(--line); background: #111c24; }
 .anim-message { margin: 0; flex: 1; min-width: 0; line-height: 22px; padding: 0 10px; color: #f0d9a8; font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -102,7 +101,8 @@
 .anim-gap { flex: 1; }
 .anim-tracks { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: 240px minmax(0, 1fr); align-items: start; border-top: 1px solid var(--line); }
 .anim-heads { background: #111c24; border-right: 1px solid var(--line); position: sticky; left: 0; }
-.anim-head-ruler { height: 24px; line-height: 24px; padding: 0 8px; color: var(--muted); font-size: .72rem; }
+.anim-head-ruler { display: flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; color: var(--muted); font-size: .72rem; box-sizing: border-box; }
+.anim-dock .anim-head-ruler input { width: 64px; height: 20px; padding: 0 4px; box-sizing: border-box; }
 .anim-head { display: flex; align-items: center; gap: 2px; height: 26px; padding: 0 4px; box-sizing: border-box; width: 100%; }
 .anim-head.is-active { background: #20404e; }
 .anim-head.is-muted .anim-head-name { opacity: .5; text-decoration: line-through; }
