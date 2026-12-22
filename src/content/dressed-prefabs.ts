@@ -3,6 +3,7 @@ import { kitCollidersFor } from './kit-colliders';
 import { shelvingBoards } from '../geometry/shelving';
 import { worktableColliders, worktableTops } from '../geometry/worktable';
 import { consoleModules, consoleTop } from '../geometry/console';
+import { counterColliders, counterTop, counterUnits } from '../geometry/counter';
 import { cabinetBoards, cabinetColumns, cabinetInnerFront, cabinetOpen, cabinetRoof } from '../geometry/cabinet';
 
 import { primitiveDefaults, type PrimitiveId } from '../geometry/primitives';
@@ -233,6 +234,26 @@ const onConsole = (groups: readonly (readonly (Stock | 'desktop')[])[], racks: r
   };
   if (top.kind === 0) consoleModules(params).forEach(([x0, x1], index) => lay(groups[index % groups.length]!, x0, x1));
   else lay(racks, top.x0, top.x1);
+  return items;
+};
+/**
+ * Lot MEUBLES-6 (docs/134): the objects of a counter, one on each unit's worktop but the sink's,
+ * cycling through the arrangement; on the L return they face the inside of the L.
+ */
+const onCounter = (stocks: readonly Stock[]) => (_size: Vec3, params: Readonly<Record<string, number>> = {}): DressingItem[] => {
+  const y = counterTop(params);
+  const items: DressingItem[] = [];
+  const run = Math.max(1, Math.round(params.modules ?? 3));
+  let k = 0;
+  counterUnits(params).forEach((unit, index) => {
+    if (unit.sink || items.length >= SHELVING_MAX_ITEMS) return;
+    const [model, label, [sx, sy, sz], color] = stocks[k++ % stocks.length]!;
+    const wing = index >= run;
+    const [across, deep] = wing ? [unit.z1 - unit.z0, unit.x1 - unit.x0 - 0.03] : [unit.x1 - unit.x0, unit.z1 - unit.z0 - 0.03];
+    const scale = Math.min(1, (0.8 * across) / sx, (0.7 * deep) / sz);
+    const at: Vec3 = wing ? [(unit.x0 + unit.x1 - 0.03) / 2 + 0.015, y, (unit.z0 + unit.z1) / 2] : [(unit.x0 + unit.x1) / 2, y, (unit.z0 + 0.03 + unit.z1) / 2];
+    items.push(box(model, label, at, [sx * scale, sy * scale, sz * scale], color, wing ? 3 : undefined));
+  });
   return items;
 };
 const HEADSET: Stock = ['headset', 'Casque-micro d’opérateur', [0.2, 0.22, 0.1]];
@@ -773,6 +794,16 @@ export const dressings: Readonly<Record<string, Dressing>> = {
       { label: 'Archives', items: stocked([[ARCHIVES], [['file-stack', 'Pile de dossiers', [0.32, 0.18, 0.25], '#c9a227'], ['book-stack', 'Pile de livres', [0.3, 0.26, 0.22], '#2a6f97']]]) },
     ],
   },
+  // Lot MEUBLES-6 (docs/134): the adjustable counter (kitchen run, lab bench, work counter).
+  'dressed-counter': {
+    label: 'Comptoir réglable garni', base: 'form:counter', baseLabel: 'Comptoir réglable', size: [1.8, 0.98, 0.62], color: '#e8eef0', arrangement: 'Cuisine',
+    items: onCounter([['coffee-machine', 'Machine à café', [0.25, 0.35, 0.3]], ['microwave', 'Micro-ondes', [0.5, 0.3, 0.38]], MUG, ['carafe-tray', 'Plateau carafe et verres', [0.4, 0.3, 0.4]], ['stockpot', 'Marmite de soupe', [0.45, 0.45, 0.45]]]),
+    more: [
+      { label: 'Laboratoire', items: onCounter([['microscope', 'Microscope', [0.22, 0.34, 0.28]], ['beaker-rack', 'Portoir à béchers', [0.4, 0.24, 0.12]], ['specimen-jars', 'Bocaux d’échantillons', [0.4, 0.25, 0.15]], ['bunsen-burner', 'Bec Bunsen', [0.12, 0.18, 0.24]]]) },
+      { label: 'Atelier', items: onCounter([['bench-vise', 'Étau', [0.22, 0.18, 0.3]], ['toolbox', 'Caisse à outils', [0.4, 0.25, 0.2], '#c0392b'], BIN, ['multimeter', 'Multimètre', [0.13, 0.04, 0.17]]]) },
+      { label: 'Accueil', items: onCounter([['desk-phone', 'Téléphone de bureau', [0.22, 0.1, 0.2]], ['letter-tray', 'Corbeille à courrier', [0.34, 0.24, 0.26]], ['file-stack', 'Pile de dossiers', [0.32, 0.18, 0.25], '#c9a227'], MUG]) },
+    ],
+  },
   // Lot MEUBLES-5 (docs/134): the adjustable control desk or rack and what stands on it.
   'dressed-console': {
     label: 'Pupitre réglable garni', base: 'form:console', baseLabel: 'Pupitre ou baie réglable', size: [1.6, 1.25, 0.8], color: '#8f989f', arrangement: 'Contrôle',
@@ -857,7 +888,7 @@ export const DRESSING_ROOMS: readonly (readonly [string, readonly string[]])[] =
   ['Électricité et serveurs', ['dressed-server-rack', 'dressed-battery-rack']],
   ['Labo et soins', ['dressed-lab-bench', 'dressed-optical-table', 'dressed-treatment-cart']],
   ['Serre', ['dressed-grow-shelf', 'dressed-potting-bench', 'dressed-harvest-cart', 'dressed-plant-trolley', 'dressed-ebb-flow-table', 'dressed-seed-cabinet']],
-  ['Cuisine et cantine', ['dressed-kitchen-counter', 'dressed-prep-table', 'dressed-canteen-table', 'dressed-tray-return']],
+  ['Cuisine et cantine', ['dressed-counter', 'dressed-kitchen-counter', 'dressed-prep-table', 'dressed-canteen-table', 'dressed-tray-return']],
   ['Chambre et vestiaire', ['dressed-nightstand', 'dressed-dresser', 'dressed-wardrobe', 'dressed-changing-bench', 'dressed-shoe-rack']],
   ['Entretien et sanitaires', ['dressed-detergent-shelf', 'dressed-cleaning-cart', 'dressed-laundry-sink', 'dressed-sink-counter']],
 ];
@@ -943,7 +974,7 @@ export function dressedEntities(key: string, placement: DressedPlacement): Entit
   // A parametric furniture (lot MEUBLES-1) is a form: its parameters, the kit's block as its model.
   const shape = dressing.base.startsWith('form:') ? dressing.base.slice(5) : undefined;
   const params = shape ? { ...primitiveDefaults(shape as PrimitiveId), ...placement.params } : undefined;
-  const colliders = shape === 'worktable' ? worktableColliders(params!) : shape ? undefined : kitCollidersFor(dressing.base as KitAssetId, local);
+  const colliders = shape === 'worktable' ? worktableColliders(params!) : shape === 'counter' ? counterColliders(params!) : shape ? undefined : kitCollidersFor(dressing.base as KitAssetId, local);
   const base = {
     id: baseId, label: placement.label ?? dressing.baseLabel, position: [...placement.position], size: [...world],
     color: placement.color ?? dressing.color, solid: true, model: shape ? 'block' : dressing.base,
