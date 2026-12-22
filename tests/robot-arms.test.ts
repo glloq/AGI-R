@@ -71,4 +71,21 @@ describe('bras sortis ou rangés (RIG-12)', () => {
     void _arms;
     expect(World.restore(room(), old)!.arms).toBe(true);
   });
+
+  it('RIG-13 : en humanoïde, bras sortis et mains libres, R-01 tourne 20 % plus vite', () => {
+    const turned = (mode: 'tall' | 'humanoid', arms: boolean, held = false) => {
+      const world = new World(room());
+      if (arms || held) world.apply({ type: 'arms' });
+      if (held) expect(world.apply({ type: 'grip' })).toBe('picked');
+      world.apply({ type: 'mode', mode });
+      const from = world.heading;
+      for (let i = 0; i < 60; i++) world.drive(0, 1, 1 / 60);
+      return Math.abs(world.heading - from);
+    };
+    const stowed = turned('humanoid', false);
+    expect(turned('humanoid', true) / stowed).toBeGreaterThan(1.1);
+    expect(turned('humanoid', true) / stowed).toBeLessThan(1.25);
+    expect(turned('humanoid', true, true)).toBeCloseTo(stowed, 5);
+    expect(turned('tall', true)).toBeCloseTo(turned('tall', false), 5);
+  });
 });

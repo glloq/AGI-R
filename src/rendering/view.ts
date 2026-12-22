@@ -441,7 +441,8 @@ export class View {
   settling = false;
   /** A presentation of R-01 runs on its own clock (the straitjacket flying off, lot SORTIE-1): draw every frame. */
   get robotBusy() {
-    return this.rig.vestFlying === true;
+    // RIG-13: arms that are out move a little at rest, not under « animations réduites » nor in its own view.
+    return this.rig.vestFlying === true || (!this.editable && this.rig.restless?.(this.steadyIndicators || !this.robot.visible) === true);
   }
   /** Whether R-01 wears its straitjacket: it is fetched late, a still picture must then be drawn again. */
   get vestWorn() {

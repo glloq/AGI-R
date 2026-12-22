@@ -177,6 +177,9 @@ const FREE_ACTIONS: ReadonlySet<WorldAction['type']> = new Set(['arms', 'head', 
 
 
 
+/** RIG-13 (greg 2026-12-22): on its legs, free arms out as a counterweight, R-01 turns this much faster. */
+const ARMS_AGILITY = 1.2;
+
 /** Free way between two shocks of the robot against an obstacle (m, docs/36 § 6.3). */
 const BUMP_TRAVEL = 0.25;
 /** Share of its way the robot must lose at once to the obstacle for a shock (about 12° off the wall). */
@@ -3439,7 +3442,7 @@ export class World {
       if (this.sloped && throttle !== 0) factor *= slopeFactor((this.normal[0] * Math.sin(this.heading) + this.normal[2] * Math.cos(this.heading)) * Math.sign(throttle), profile);
     }
     if (this.driveBoost) factor *= profile.boost;
-    const { speed, turn } = this.traction.advance(throttle, steering, seconds, factor, this.driveBoost ? BOOST_PULL : 1);
+    const { speed, turn } = this.traction.advance(throttle, steering, seconds, factor, this.driveBoost ? BOOST_PULL : 1, this.body.mode === 'humanoid' && this.arms && !this.gripper.held ? ARMS_AGILITY : 1);
     // Above the normal top speed the ground no longer holds as on concrete (lot ROBOT): the robot drifts.
     const fast = Math.abs(speed) > robotDimensions.speed + 1e-6 || (this.traction.sliding && Math.hypot(this.traction.velocityX, this.traction.velocityZ) > robotDimensions.speed + 1e-6);
     this.traction.hold = fast ? profile.drift : 1;

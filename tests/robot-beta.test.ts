@@ -411,13 +411,13 @@ test('RIG-5 : bras articulés dans la caisse, limites par mode, pas d’appel de
   expect(moved('shoulder', 90).length).toBeGreaterThan(0);
   robot.armPose('L', { shoulder: 180 });
   // Tall tank (RIG-11b, greg 2026-12-21 6 h 42): the arms in the compact's folded pose, the plate
-  // swings them forward and down (−150° at most), the hinge stays shut.
+  // swings them forward and down (−150° at most), the hinge opens to the side (RIG-13).
   robot.mode('tall');
   robot.deploy(false);
   settle(robot);
   expect(robot.armPose('L', {})).toMatchObject({ plate: 0, shoulder: 0, elbow: 0 });
-  expect(robot.armPose('L', { plate: -200, shoulder: 90 })).toMatchObject({ plate: -150, shoulder: 0 });
-  robot.armPose('L', { plate: -120, elbow: 60 });
+  expect(robot.armPose('L', { plate: -200, shoulder: 120 })).toMatchObject({ plate: -150, shoulder: 90 });
+  robot.armPose('L', { plate: -120, shoulder: 0, elbow: 60 });
   robot.group.updateMatrixWorld(true);
   const [tallElbow, tallWrist] = ['PIVOT_elbow_L', 'PIVOT_wrist_L'].map(at) as [Vector3, Vector3];
   expect(tallWrist.y, 'the forearm comes down from the elbow').toBeLessThan(tallElbow.y - 0.02);
@@ -499,12 +499,43 @@ test('RIG-10 : la pince s’ouvre en écartant les doigts, se ferme par les phal
   robot.dispose();
 });
 
+test('RIG-13 : l’épaule se tourne vers un objet posé sur le côté, la main y arrive', async () => {
+  const { robot } = await load();
+  const realNow = performance.now;
+  let clock = 1000;
+  performance.now = () => clock;
+  const frame = (ms = 50) => { clock += ms; robot.update([0, 0, 0], 0); robot.crouch(0); };
+  robot.deploy(true);
+  try {
+    for (const mode of ['tall', 'humanoid'] as const) {
+      robot.mode(mode);
+      settle(robot);
+      for (let i = 0; i < 40; i++) frame();
+      const aside: [number, number, number] = [0.2, 0.05, -0.28];
+      robot.grip({ kind: 'take', at: aside, size: [0.05, 0.05, 0.05] });
+      frame(GRIP_SECONDS.reach * 1000 - 50);
+      frame(GRIP_SECONDS.hand * 1000 + 50);
+      expect(new Vector3(...robot.heldPoint()!).distanceTo(new Vector3(...aside)), mode).toBeLessThan(0.05);
+      const shoulder = robot.armPose('R', {})!.shoulder!;
+      expect(Math.abs(shoulder - (mode === 'tall' ? 0 : 180)), mode).toBeGreaterThan(8);
+      for (let i = 0; i < 30; i++) frame();
+      robot.grip({ kind: 'put', at: aside, size: [0.05, 0.05, 0.05] });
+      for (let i = 0; i < 50; i++) frame();
+    }
+  } finally {
+    performance.now = realNow;
+    robot.dispose();
+  }
+});
+
 test('RIG-11 : le bras va chercher l’objet, le tient dans la pince en roulant, le pose où il va', async () => {
   const { robot } = await load();
   const realNow = performance.now;
   let clock = 1000;
   performance.now = () => clock;
   const frame = (ms = 50) => { clock += ms; robot.update([0, 0, 0], 0); robot.crouch(0); };
+  // Only the gestures of the grip here: the small ones at rest have their own test (RIG-13).
+  robot.restless(true);
   robot.deploy(true);
   try {
     for (const mode of ['tall', 'humanoid'] as const) {
@@ -524,7 +555,8 @@ test('RIG-11 : le bras va chercher l’objet, le tient dans la pince en roulant,
       // and the knees bent, the bust bowed and the elbow nearly straight: the hand gets there too
       // (RIG-11b, greg 2026-12-21 5 h 53 and 6 h 42-46).
       expect(shut.distanceTo(new Vector3(...lying)), `${mode}: the hand reaches the thing`).toBeLessThan(0.08);
-      if (mode === 'tall') expect(robot.armPose('R', {})!.shoulder).toBe(0);
+      // RIG-13: the shoulder turns towards the thing, no more than it needs right ahead.
+      if (mode === 'tall') expect(robot.armPose('R', {})!.shoulder).toBeLessThan(20);
       else {
         expect(robot.armPose('R', {})).toMatchObject({ reach: 0.06, ram: 0.06 });
         expect(eye(robot).y, 'the knees bend').toBeLessThan(standing - 0.08);

@@ -13,6 +13,7 @@ import { OUTLINE_MARKED } from './outline';
 import { RobotPart, RobotSkin } from './robot-skin';
 import type { GripEvent, RobotRig } from './robot-rig';
 import { BOTH_HANDS_WIDTH, GRIP_SECONDS, gripKeys, handOpening, reachPose, sampleGrip, type GripKey } from './robot-grip';
+import { ArmLife } from './robot-arm-life';
 import { gripHeight, gripReach } from '../runtime/gripper';
 
 /** The beta R-01 (greg's Blender model, converted by tools/robot-beta/convert.mjs), under the game's folder. */
@@ -180,7 +181,8 @@ export type ArmPose = Partial<Record<ArmJoint, number>>;
  */
 const MODE_ARMS: Record<RobotModeId, Partial<Record<ArmJoint, readonly [number, number]>>> = {
   compact: { plate: [-120, 0], shoulder: [0, 0], elbow: [0, 90] },
-  tall: { plate: [-150, 0], shoulder: [0, 0], elbow: [0, 90] },
+  // RIG-13 (greg 2026-12-22): its shoulder hinge opens too, to aim at a thing beside the arm.
+  tall: { plate: [-150, 0], shoulder: [0, 90], elbow: [0, 90] },
   humanoid: {},
 };
 /**
@@ -217,6 +219,8 @@ const GRIP_RAMS: Record<RobotModeId, Partial<Record<ArmJoint, readonly [number, 
   tall: {},
   humanoid: { reach: [ARM_JOINTS.reach.max, ARM_JOINTS.reach.max], ram: [ARM_JOINTS.ram.max, ARM_JOINTS.ram.max] },
 };
+/** RIG-13: how far the shoulder's hinge opens to reach a thing beside the arm (degrees). */
+const SHOULDER_AIM: Record<RobotModeId, readonly [number, number]> = { compact: [0, 0], tall: [0, 75], humanoid: [140, 180] };
 const AXES = { x: new Vector3(1, 0, 0), y: new Vector3(0, 1, 0), z: new Vector3(0, 0, 1) } as const;
 
 /** The trainee's straitjacket (lot ROBOT-3b): canvas cloth, its print on the back. */
@@ -753,7 +757,7 @@ export class BetaRobot implements RobotRig {
 
   get moving() {
     const { pose, target } = this;
-    return !!this.change || !!this.armPath || !!this.gesture || this.motion.swaying || this.striking() > 0 || performance.now() < this.strikeEnd || POSE_KEYS.some(key => Math.abs(pose[key] - target[key]) > 1e-3);
+    return !!this.change || !!this.armPath || !!this.gesture || this.life.busy || this.motion.swaying || this.striking() > 0 || performance.now() < this.strikeEnd || POSE_KEYS.some(key => Math.abs(pose[key] - target[key]) > 1e-3);
   }
 
   /** When the taps of the head on a control began, and when they end (performance.now, ms). */
@@ -833,6 +837,7 @@ export class BetaRobot implements RobotRig {
     }
     this.stepArms(now);
     this.stepGrip(now);
+    this.stepLife(now);
     this.legs(this.pose.stand);
     this.applyMode();
     // The suspension of the last image again (applyMode places the hull without it).
@@ -1287,7 +1292,9 @@ export class BetaRobot implements RobotRig {
     const plans = sides.map(side => {
       const { limits, fixed } = this.gripArm(side);
       const at = (point: Vector3) => [shoulder(side).x, point.y, point.z] as const;
-      const reach = reachPose(pose => this.handFor(side, pose), at(target), { ...limits, ...GRIP_RAMS[this.current] }, fixed).pose;
+      // RIG-13: the shoulder turns towards the thing; with both hands, each goes to its own side.
+      const aim = [target.x + (sides.length === 2 ? (side === 'L' ? -1 : 1) * width / 2 : 0), target.y, target.z] as const;
+      const reach = reachPose(pose => this.handFor(side, pose), aim, { ...limits, ...GRIP_RAMS[this.current], shoulder: SHOULDER_AIM[this.current] }, fixed).pose;
       const after = event.kind === 'take' ? reachPose(pose => this.handFor(side, pose), at(this.carryPoint()), limits, fixed).pose : { ...this.armRest() };
       return { side, ...gripKeys(event.kind, { ...arms.pose[side] }, reach, after, open) };
     });
@@ -1304,8 +1311,10 @@ export class BetaRobot implements RobotRig {
    */
   private gripArm(side: 'L' | 'R') {
     const limits = { ...this.armLimits(side) };
+    // Only the reach turns the shoulder (it gives its own range); carrying, the hinge is at rest.
+    delete limits.shoulder;
     if (this.current === 'humanoid') limits.plate = [ARM_JOINTS.plate.min, -60];
-    const fixed: ArmPose = { shoulder: this.arms!.pose[side].shoulder, wrist: 0 };
+    const fixed: ArmPose = { shoulder: ARM_OUT[this.current].shoulder!, wrist: 0 };
     return { limits, fixed };
   }
   /** How far the knees bend for the gesture (0 up, 1 the jump's deepest crouch), standing only. */
@@ -1422,12 +1431,49 @@ export class BetaRobot implements RobotRig {
     return point.toArray();
   }
 
+  /** RIG-13: the small movements of the arms that are out, added to their pose when they are drawn. */
+  private readonly life = new ArmLife();
+  private lively: Record<'L' | 'R', ArmPose> | undefined;
+
+  private stepLife(now: number) {
+    const arms = this.arms;
+    if (!arms) return;
+    const still = !this.armsOut || !!this.armPath || !!this.gesture || !!this.trainee_;
+    const free = (side: 'L' | 'R') => !still && !this.carrying?.sides.includes(side);
+    const next = this.life.update(now / 1000, this.current, { L: free('L'), R: free('R') }, this.motion);
+    if (!next && !this.lively) return;
+    this.lively = next;
+    arms.dirty = true;
+    this.placeArms();
+  }
+
+  /** The small gestures at rest (RIG-13): `calm` holds them back; true when a new picture is due for one. */
+  restless(calm: boolean) {
+    this.life.calm = calm;
+    return this.life.restless(performance.now() / 1000);
+  }
+
+  /** An arm's pose as drawn: its own, plus what makes it live, within the joints' ends. */
+  private drawnPose(side: 'L' | 'R') {
+    const pose = this.arms!.pose[side];
+    const lively = this.lively?.[side];
+    if (!lively) return pose;
+    const out = { ...pose };
+    // The hand that reaches a thing arrives exactly: no small movement left over it.
+    const share = this.gesture?.sides.includes(side) ? 1 - this.gripBend : 1;
+    for (const [joint, offset] of Object.entries(lively) as [ArmJoint, number][]) {
+      const { min, max } = ARM_JOINTS[joint];
+      out[joint] = Math.max(min, Math.min(max, pose[joint] + offset * share));
+    }
+    return out;
+  }
+
   /** The arms' vertices at their pose, when it changed (one pass over a few hundred vertices). */
   private placeArms() {
     const arms = this.arms;
     if (!arms?.dirty) return;
     arms.dirty = false;
-    for (const side of ['L', 'R'] as const) this.poseNodes(side, arms.pose[side]);
+    for (const side of ['L', 'R'] as const) this.poseNodes(side, this.drawnPose(side));
     const hull = this.hullMesh!;
     const position = hull.geometry.getAttribute('position');
     const normal = hull.geometry.getAttribute('normal');
