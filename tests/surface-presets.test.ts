@@ -6,9 +6,9 @@ import { roomSchema } from '../src/content/room-migrations';
 import { FLOOR_PRESETS, floorPreset, presetMaterial, surfacePresets } from '../src/content/surface-presets';
 import { surfaceMaterials } from '../src/content/surface-materials';
 
-test('les 12 sols de greg, dans son ordre, chacun avec un roulement et une matière physique', () => {
+test('les 13 sols de greg, dans son ordre, chacun avec un roulement et une matière physique', () => {
   expect(surfacePresets('floor').map(id => surfaceMaterials[id].label)).toEqual([
-    'Dalle béton', 'Tôle à pastilles', 'Carrelage', 'Bois en lames', 'Caillebotis', 'Panneaux industriels', 'Moquette',
+    'Dalle béton', 'Tôle à pastilles', 'Carrelage', 'Bois en lames', 'Caillebotis', 'Panneaux industriels', 'Moquette', 'Moquette en dalles',
     'Sol siliconé', 'Damier', 'Tôle perforée', 'Sol caoutchouc à pastilles', 'Marbre',
   ]);
   expect(FLOOR_PRESETS.every(preset => preset.roll && preset.physics)).toBe(true);

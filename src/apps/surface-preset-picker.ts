@@ -47,7 +47,7 @@ function choose(finish: PlanFinish, material: ProceduralMaterialId): PlanFinish 
 }
 
 /**
- * Picture cards of the presets of one use (a floor: 12), the chosen one pressed, and « Régler… »
+ * Picture cards of the presets of one use (a floor: 13), the chosen one pressed, and « Régler… »
  * that opens the small dialog of its settings. A picture imported on the surface stays shown as
  * its own card (it may be a clue): choosing a preset replaces it.
  */
