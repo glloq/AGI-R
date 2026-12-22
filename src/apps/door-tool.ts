@@ -7,9 +7,10 @@
  */
 import type { Entity, FloorPlan, Room } from '../content/room';
 import { floorPlanSchema } from '../content/room';
-import { applyFloorPlan, DOOR_MOTION_LABELS, doorLook, doorMotion, OPENING_DEFAULTS, type OpeningKind } from '../content/floor-plan';
+import { applyFloorPlan, leadsNowhere, restyleDoor, DOOR_MOTION_LABELS, doorLook, doorMotion, OPENING_DEFAULTS, type OpeningKind } from '../content/floor-plan';
 import { interpretStroke } from '../content/floor-plan-ops';
 import { storeyCount, storeyElevation, storeyPlan, withStorey } from '../content/floor-plan-storeys';
+import { OPENING_COMMANDED, openingCommanded, openingPart, openingThrough, planDoorOf, withoutOpening } from '../content/plan-openings';
 import { pickHit } from '../runtime/editor-pick';
 import type { DoorPick } from './plan/door-picker';
 import { doorTabs } from './plan/door-tabs';
@@ -37,6 +38,8 @@ function doorWords(door: FloorPlan['doors'][number]): string {
 export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
   let open = false;
   let pick: DoorPick = { kind: 'door', motion: 'swing' };
+  /** An opening chosen that nothing stands for in the view (an arch): the pictures change it. */
+  let chosen: string | undefined;
   let message: string | undefined;
   let messageKind: 'error' | 'info' = 'info';
 
@@ -55,6 +58,8 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
     if (picker) return;
     picker = doorTabs(next => {
       pick = next;
+      if (chosen && change(all => restyleDoor(all, chosen!, next), 'Ouverture changée (Ctrl+Z pour revenir).')) return choose(chosen);
+      chosen = undefined;
       say('Cliquez sur un mur dans la vue pour poser cette ouverture.', 'info');
       refresh();
     }, { label: 'Familles de portes' });
@@ -72,6 +77,35 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
     messageKind = kind;
   }
 
+  /** The plan changed in one step of undo; false when refused (the reason is said). */
+  function change(make: (whole: FloorPlan) => FloorPlan, done: string): boolean {
+    const whole = plan();
+    const room = host.room();
+    if (!whole || !room) return false;
+    try {
+      if (!host.commitPlan(applyFloorPlan(room, make(whole)))) return false;
+      say(done, 'info');
+      return true;
+    } catch (error) {
+      say(error instanceof Error ? error.message : String(error));
+      return false;
+    }
+  }
+
+  /** An opening chosen (PIECES-21): its settings in the inspector, or, for an arch, the pictures above. */
+  function choose(id: string) {
+    const part = openingPart(host.room()?.entities ?? [], id);
+    chosen = part ? undefined : id;
+    if (part) host.select?.(part);
+    else {
+      const whole = plan();
+      const door = whole?.doors.find(item => item.id === id);
+      if (whole && door) picker?.set({ kind: door.kind, look: door.look }, leadsNowhere(whole, door));
+      say('Arche choisie : un modèle ci-dessus la remplace, ✕ la supprime.', 'info');
+    }
+    refresh();
+  }
+
   function refresh() {
     if (!open) return;
     const note = element.querySelector<HTMLElement>('[data-door-tool-message]')!;
@@ -81,14 +115,17 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
     const doors = plan()?.doors ?? [];
     element.querySelector('[data-door-tool-title]')!.textContent = `Portes et ouvertures du niveau (${doors.length})`;
     const list = element.querySelector<HTMLUListElement>('[data-door-tool-list]')!;
-    list.innerHTML = doors.length ? doors.map(door => `<li><button type="button" class="route-item" data-door-tool-item="${escape(door.id)}" title="Choisir « ${escape(door.id)} » dans la vue"><span class="route-item-name">${escape(door.id)}<small>${escape(doorWords(door))}</small></span></button></li>`).join('')
+    list.innerHTML = doors.length ? doors.map(door => `<li><button type="button" class="route-item" data-door-tool-item="${escape(door.id)}" title="Choisir « ${escape(door.id)} » dans la vue"><span class="route-item-name">${escape(door.id)}<small>${escape(doorWords(door))}</small></span></button><button type="button" class="route-item-remove" data-door-tool-remove="${escape(door.id)}" title="Supprimer « ${escape(door.id)} » : le mur redevient plein" aria-label="Supprimer ${escape(door.id)}">✕</button></li>`).join('')
       : '<li class="route-empty">Aucune encore : cliquez sur un mur.</li>';
     for (const button of list.querySelectorAll<HTMLButtonElement>('[data-door-tool-item]')) {
+      button.onclick = () => choose(button.dataset.doorToolItem!);
+    }
+    for (const button of list.querySelectorAll<HTMLButtonElement>('[data-door-tool-remove]')) {
       button.onclick = () => {
-        const id = button.dataset.doorToolItem!;
-        const entity = host.room()?.entities.find(item => item.id === `plan-door-${id}`) ? `plan-door-${id}` : undefined;
-        if (entity) host.select?.(entity);
-        else say('Ce passage n’a pas de vantail à choisir : réglez-le dans « Plan ».', 'info');
+        const id = button.dataset.doorToolRemove!;
+        const room = host.room();
+        if (room && openingCommanded(room, id)) say(OPENING_COMMANDED);
+        else if (change(whole => withoutOpening(whole, id), 'Ouverture supprimée : le mur est plein (Ctrl+Z pour revenir).') && chosen === id) chosen = undefined;
         refresh();
       };
     }
@@ -106,6 +143,20 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
     let storey = 0;
     for (let next = 1; next < storeyCount(whole); next++) if (hit.point[1] >= storeyElevation(whole, next) - 0.01) storey = next;
     return { at: [hit.point[0], hit.point[2]], storey };
+  }
+
+  /** The opening already there under the pointer: one of its parts, or its hole before anything solid. */
+  function openingUnder(x: number, y: number): string | undefined {
+    const room = host.room();
+    const whole = plan();
+    if (!room || !whole) return undefined;
+    const { origin, direction } = host.ray(x, y);
+    const solid = room.entities.filter((entity: Entity) => entity.structure === 'wall' || entity.structure === 'door' || entity.structure === 'lintel' || entity.structure === 'floor');
+    const hit = pickHit({ entities: solid }, origin as Vec3, direction as Vec3);
+    const far = hit ? Math.hypot(...hit.point.map((value, axis) => value - origin[axis]!)) : Infinity;
+    const hole = openingThrough(whole, origin, direction);
+    if (hole && hole.distance * Math.hypot(...direction) < far) return hole.door;
+    return hit && planDoorOf(whole, hit.entity.id)?.id;
   }
 
   /** Adds the chosen opening on the wall clicked, the room rebuilt; the new door chosen. */
@@ -163,7 +214,12 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
     roomChanged() { refresh(); },
     pointerDown(event: PointerEvent): boolean {
       if (!open || event.button !== 0 || !(event.target instanceof HTMLCanvasElement) || event.altKey || event.shiftKey) return false;
-      place(event.clientX, event.clientY);
+      const there = openingUnder(event.clientX, event.clientY);
+      if (there) choose(there);
+      else {
+        chosen = undefined;
+        place(event.clientX, event.clientY);
+      }
       refresh();
       return true;
     },
