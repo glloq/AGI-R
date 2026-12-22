@@ -13,8 +13,8 @@ test('jeu : trois modes en haut à gauche, M et clic, poutre basse, vue robot br
   await expect(modes).toHaveAttribute('role', 'radiogroup');
   await expect(canvas).toHaveAttribute('data-robot-modes', 'compact tall:active humanoid');
   await expect(modes.locator('[data-robot-mode="tall"]')).toHaveAttribute('aria-checked', 'true');
-  // The same sprite as the capabilities: three more glyphs.
-  await expect(page.locator('#agir-capability-sprite symbol')).toHaveCount(14);
+  // The same sprite as the capabilities: three more glyphs, and the arms (RIG-12).
+  await expect(page.locator('#agir-capability-sprite symbol')).toHaveCount(15);
   const stage = (await page.locator('.stage').boundingBox())!;
   const area = (await modes.boundingBox())!;
   expect(area.x - stage.x).toBeLessThan(40);
