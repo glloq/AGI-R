@@ -48,3 +48,7 @@ Ajouter une scène utile dans une salle d'essai existante/validée du Complexe :
 Critères de sortie : test catalogue et vignettes, import/export sans nouveau format, save/reload déterministe, saut ne traversant pas plafond ou murs, arrêt réel de chenille, marche arrière, test sous 20/30 FPS, sélection après changement de LOD, lumière/ombres/contours, maintien des énigmes hors champ, pas de fuite après 20 ouvertures/fermetures de salle. Faire `npm ci`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, `npm run budget:game`, `npm run test:e2e`, puis mesures sur PC cible (voir coût).
 
 **État** : base native, essais isolés et plan de raccordement ; pas encore une fonctionnalité du jeu, ni du Lab, ni une salle Complexe livrée. L'inscription au catalogue, l'intégration dans View/monde et leur validation doivent constituer le second lot. Cette séparation évite de dégrader l'affichage/automatisation existants sans validation complète.
+
+## Complément : suivi du joueur et réactions
+
+Voir [slime-reactions.md](slime-reactions.md) pour les noyaux de référence, le budget de décisions, les contrats World/Automatiser, et les étapes de raccordement sans moteur d’IA parallèle.
