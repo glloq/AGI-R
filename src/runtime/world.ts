@@ -52,7 +52,7 @@ import { SandboxCheck, type ExpectedSignal } from '../core/sandbox-check';
 import { currentRoomSchema, ports, type Entity, type Mechanism, type Room } from '../content/room';
 import { mechanismTraits } from '../content/mechanism-traits';
 import { worldSnapshotSchema, type WorldAction, type WorldSnapshot } from './world-snapshot';
-import { clampAimFor, FOLDED_AIM, HEAD, ROBOT_MODES, RobotBody } from './robot-body';
+import { clampAimFor, FOLDED_AIM, HEAD, ROBOT_MODES, type Posture, RobotBody } from './robot-body';
 import { allowedRobotModes, DEFAULT_ROBOT_MODE, startRobotMode, type RobotModeId } from '../content/robot-modes';
 import { BASE_FLOOR, GRAVITY, groundAt, groundContact, groundNormal, isSlope, JUMP_HEIGHT, jumpHeight, rampTop, slopeNormal, STEP_HEIGHT, type GroundContact } from './terrain';
 import { NEUTRAL_SURFACE, resolveSurface, STOPPED_BELT, type SurfacePhysics } from '../content/physics-materials';
@@ -1503,7 +1503,7 @@ export class World {
     if (!leaving && (lock === 'all' || (lock === 'move' && action.type !== 'aim'))) return false;
     const result = this.perform(action);
     if (result === true || result === 'picked' || result === 'placed' || result === 'accepted') {
-      if (!FREE_ACTIONS.has(action.type)) this.body.spend(this.room.battery?.perAction ?? 0);
+      if (!FREE_ACTIONS.has(action.type)) this.body.spend(this.room.battery?.perAction ?? 0, this.posture);
     }
     return result;
   }
@@ -3249,6 +3249,7 @@ export class World {
    * and above the normal top speed the robot drifts in bends and may lose control.
    */
   drive(throttle: number, steering: number, seconds: number, boost = false) {
+    this.body.powerStep(seconds);
     // The heat of the boost (HJ-1): an overheated lamp switches itself off.
     const heat = this.body.heatStep(seconds);
     if (heat === 'overheat' || heat === 'cooled') {
@@ -3289,7 +3290,7 @@ export class World {
       const percent = Math.ceil(this.body.level * 100);
       const turned = Math.abs(Math.atan2(Math.sin(this.heading - heading), Math.cos(this.heading - heading)));
       this.body.spend(Math.hypot(this.player[0] - x, this.player[2] - z) * battery.perMetre * (this.driveBoost ? BOOST_BATTERY : 1) + turned * battery.perRadian +
-        (this.body.lamp ? battery.lampPerSecond * lampPower(this.body.lampPower).use * seconds : 0) + battery.idlePerSecond * seconds);
+        (this.docked ? 0 : this.restCost * seconds), this.posture);
       if (this.lowBatteryFold && this.body.mode !== 'compact') {
         this.body.mode = 'compact';
         this.body.head = ROBOT_MODES.compact.neck.rest;
@@ -3307,6 +3308,22 @@ export class World {
       }
     }
     if (this.moving || this.heading !== heading) this.changes++;
+  }
+
+  /** What the battery counts of R-01's body: its mode, its arms, the thing it holds. */
+  get posture(): Posture {
+    return { mode: this.body.mode, arms: this.arms, held: this.gripper.held !== undefined };
+  }
+
+  /** What R-01 spends per second without moving, before the share of its posture: standing by and its lamp. */
+  get restCost() {
+    const battery = this.room.battery;
+    return battery ? battery.idlePerSecond + (this.body.lamp ? battery.lampPerSecond * lampPower(this.body.lampPower).use : 0) : 0;
+  }
+
+  /** Still on the contacts of an open capsule that has energy left: the capsule feeds the rest cost. */
+  private get docked() {
+    return !this.moving && this.capsules.entities.some(({ entity, state }) => state.phase === 'open' && state.reserve > 0 && onCapsuleContacts(entity, this.player));
   }
 
   /**
@@ -3790,6 +3807,32 @@ export class World {
     return rotated;
   }
 
+  /** The thing G would take from here, arms out or not (TACTILE-1: its button is on it). */
+  get gripTarget(): Entity | undefined {
+    if (this.gripper.held || !this.can('gripper')) return undefined;
+    const palm = this.gripper.front(this.player, this.heading, gripHeight);
+    const origin: Position = [this.player[0], palm[1], this.player[2]];
+    let nearest: Entity | undefined;
+    let reach = 0.23;
+    for (const entity of this.room.entities) {
+      if (!entity.grippable) continue;
+      const contact = this.position(entity);
+      const distance = Math.hypot(contact[0] - palm[0], contact[1] - palm[1], contact[2] - palm[2]);
+      const inFront = (contact[0] - origin[0]) * (palm[0] - origin[0]) +
+        (contact[2] - origin[2]) * (palm[2] - origin[2]) > 0;
+      if (distance <= reach && inFront && this.obstruction(origin, contact, 0, undefined, 'robot') >= 1) {
+        nearest = entity;
+        reach = distance;
+      }
+    }
+    return nearest;
+  }
+
+  /** The held thing turns with R and T (mirrors, lenses, splitters, prisms). */
+  get turnsHeld() {
+    return this.gripper.turnsHeld && this.can('gripper');
+  }
+
   toggleGrip(): 'picked' | 'placed' | 'blocked' | 'empty' {
     const held = this.gripper.held;
     // Without the gripper nothing is picked up; an object already held can always be put down.
@@ -3815,19 +3858,7 @@ export class World {
       undo();
       return 'blocked';
     }
-    let nearest: Entity | undefined;
-    let reach = 0.23;
-    for (const entity of this.room.entities) {
-      if (!entity.grippable) continue;
-      const contact = this.position(entity);
-      const distance = Math.hypot(contact[0] - palm[0], contact[1] - palm[1], contact[2] - palm[2]);
-      const inFront = (contact[0] - origin[0]) * (palm[0] - origin[0]) +
-        (contact[2] - origin[2]) * (palm[2] - origin[2]) > 0;
-      if (distance <= reach && inFront && this.obstruction(origin, contact, 0, undefined, 'robot') >= 1) {
-        nearest = entity;
-        reach = distance;
-      }
-    }
+    const nearest = this.gripTarget;
     if (!nearest) return 'empty';
     this.gripper.take(nearest, this.heading);
     if (this.commitOutputs([], true)) return 'picked';

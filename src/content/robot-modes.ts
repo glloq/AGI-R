@@ -12,6 +12,10 @@ import * as z from 'zod/mini';
  */
 /** Folded in « Tank compact », R-01 spends half of every battery cost by default (greg, 2026-12-12). */
 export const COMPACT_BATTERY_FACTOR = 0.5;
+/** Standing up as a humanoid costs more than the tall tank (greg, 2026-12-22), arms out and a thing held more again. */
+export const HUMANOID_BATTERY_FACTOR = 1.8;
+export const ARMS_BATTERY_SHARE = 0.25;
+export const CARRY_BATTERY_SHARE = 0.25;
 
 export const robotModeIds = ['compact', 'tall', 'humanoid'] as const;
 export type RobotModeId = typeof robotModeIds[number];

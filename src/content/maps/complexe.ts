@@ -39,7 +39,7 @@ export function complexeRoom(): Room {
     // In front of the capsule's exit (« Directement en mode robot » puts R-01 here).
     spawn: [1.7, 0, 4],
     // A battery for the HUD and the capsule's recharge (HJ-1, HJ-2, CA-2): ample for the whole tour.
-    battery: { capacity: 300, perMetre: 0.3, perRadian: 0.05, lampPerSecond: 0.1, perAction: 0.5, idlePerSecond: 0 },
+    battery: { capacity: 300, perMetre: 0.3, perRadian: 0.05, lampPerSecond: 0.03, perAction: 0.5, idlePerSecond: 0.06 },
     settings: {
       // boost (lot ROBOT): in the bar, so that a phone has its button too; the oil puddle is in parties/70-boost.
       capabilities: { lamp: 'start', jump: 'start', boost: 'start', camera: 'off', projector: 'off', gripper: 'off' },

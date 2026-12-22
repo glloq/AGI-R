@@ -133,7 +133,9 @@ test('termine la campagne au clavier jusqu’au message final', async ({ page })
   await goTo(page, 1.9, 0.2);
   await expect(canvas).toHaveAttribute('data-robot-position', /^[-\d.]+,1\.200,/);
   await goTo(page, 1.95, -1.0);
-  await faceTowards(page, 1.5, -1.0, 'Lest de la mezzanine');
+  // Nothing on the screen names a thing that is only pushed (docs/142).
+  await faceTowards(page, 1.5, -1.0);
+  await expect(page.locator('[data-status]')).not.toContainText('Lest');
   // Against the ballast (ADR 0086) until it falls (its centre past x 1.08, the robot's at 1.40),
   // pushed 4 cm further than that threshold (robot at 1.34): stopping right at it (1.38) left the
   // ballast balanced on the edge whenever the frames fell a little differently (main red from PR 203
@@ -158,7 +160,7 @@ test('termine la campagne au clavier jusqu’au message final', async ({ page })
   await arrive('Cœur du complexe');
   // Cœur : pousser le bloc de lest en roulant sur la plaque, puis répondre à la console finale.
   await goTo(page, 0, 1.45);
-  await faceTowards(page, 0, 1.0, 'Bloc de lest');
+  await faceTowards(page, 0, 1.0);
   // The plate (centre z 0.5, 34 cm) holds the block from z 0.67: the robot 32 cm behind it.
   await pushUntil(page, here => here.z <= 0.94);
   // Sideways first, so as not to push the block off the plate.

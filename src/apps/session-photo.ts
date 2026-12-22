@@ -14,8 +14,8 @@ type Vec3 = [number, number, number];
  * (photo of a projection): its images and its code carry over, placed where the projection lies
  * in the frame. Returns undefined when the capture failed (context lost, empty frame).
  */
-export function capturePhoto(world: World, gl: WebGLRenderingContext | WebGL2RenderingContext, camera: PerspectiveCamera, photo: RobotPhoto, code?: string) {
-  const crop = photoFrame(gl.drawingBufferWidth, gl.drawingBufferHeight);
+export function capturePhoto(world: World, gl: WebGLRenderingContext | WebGL2RenderingContext, camera: PerspectiveCamera, photo: RobotPhoto, code?: string, fill?: number) {
+  const crop = photoFrame(gl.drawingBufferWidth, gl.drawingBufferHeight, fill);
   const point = new Vector3();
   // A world point in photo coordinates (0..1 across the frame), or undefined behind the camera.
   const project = (position: Vec3): [number, number] | undefined => {
@@ -36,7 +36,7 @@ export function capturePhoto(world: World, gl: WebGLRenderingContext | WebGL2Ren
     images: [...images, ...carried].slice(0, 16).map(image => ({ ...image, rect: [...image.rect] as [number, number, number, number] })),
     throwRatio: shotThrow,
   };
-  const taken = photo.capture(gl, content);
+  const taken = photo.capture(gl, content, fill);
   if (!taken) return undefined;
   // The notebook keeps the text of the clues the photo shows (revealed markings, panels).
   const clues = family('photo').photographedClues(world, eye, project);

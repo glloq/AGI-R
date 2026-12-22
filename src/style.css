@@ -593,7 +593,7 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .editor-topbar:not(.mesh-topbar) .editor-topbar-sep { margin: 0 2px; }
 /* Edit mode is not play: the game overlays of the view (interaction prompt « E · … », photo slots
    and exposure, robot view controls, aim, jump gauge, photo frame, touch button) are hidden. */
-.studio-shell[data-mode="edit"] .stage > :is([data-status], .photo-slots, .robot-view-controls, .robot-head, .robot-aim, .jump-charge, .photo-frame, .robot-lens, .interact-button, .robot-hud, .player-corner, .overheat-led-hud) { display: none !important; }
+.studio-shell[data-mode="edit"] .stage > :is([data-status], .photo-slots, .robot-view-controls, .robot-head, .robot-aim, .jump-charge, .photo-frame, .robot-lens, .robot-hud, .player-corner, .overheat-led-hud) { display: none !important; }
 /* In edit mode the bar covers the top of the view: overlays there move under it. */
 .studio-shell[data-mode="edit"] [data-hud] { top: 50px; }
 /* Inspector: the name first, proportions kept on the chosen axes. */
@@ -735,7 +735,7 @@ details.decal-group > summary.decal-group-title { cursor: pointer; }
  * boxes, flat-shaded facets (two tones per face, lit from the top left, hard colour stops, no
  * blur) and the kit's colours: amber controls, teal accents, olive AGI-R console.
  */
-.focus-panel, .interact-button {
+.focus-panel {
   --lp-edge: #0b1418;
   --lp-plate: #1c2b34;
   --lp-plate-lit: #243843;
@@ -747,7 +747,7 @@ details.decal-group > summary.decal-group-title { cursor: pointer; }
   --lp-teal: #91dbce;
   --lp-cut: 12px;
 }
-.chamfer, .focus-panel, .focus-panel button, .focus-panel input[type="text"], .focus-screen-frame, .focus-picture, .focus-terminal, .interact-button {
+.chamfer, .focus-panel, .focus-panel button, .focus-panel input[type="text"], .focus-screen-frame, .focus-picture, .focus-terminal {
   clip-path: polygon(var(--cut, 8px) 0, 100% 0, 100% calc(100% - var(--cut, 8px)), calc(100% - var(--cut, 8px)) 100%, 0 100%, 0 var(--cut, 8px));
 }
 .focus-panel {
@@ -806,7 +806,7 @@ details.decal-group > summary.decal-group-title { cursor: pointer; }
 .focus-panel button:hover:not(:disabled) { background: linear-gradient(180deg, #4a6a7a 0 50%, #33505d 50% 100%); }
 .focus-panel button:active:not(:disabled) { background: linear-gradient(180deg, var(--lp-raise-dark) 0 50%, var(--lp-raise) 50% 100%); }
 /* Clip paths cut outlines: the focused control turns amber instead. */
-.focus-panel button:focus-visible, .interact-button:focus-visible {
+.focus-panel button:focus-visible {
   outline: none; color: var(--lp-ink);
   background: linear-gradient(180deg, var(--lp-amber) 0 50%, var(--lp-amber-dark) 50% 100%);
 }
@@ -882,17 +882,111 @@ details.decal-group > summary.decal-group-title { cursor: pointer; }
 .focus-text { white-space: pre-line; font-size: 1.05rem; line-height: 1.45; color: #f4efe2; }
 .focus-direct { width: 100%; }
 
-/* Same action as E for touch and mouse: an amber key cap on the target the status line names. */
-.interact-button {
-  --cut: 9px;
-  position: absolute; right: 14px; bottom: 12px;
-  min-height: 46px; max-width: 45%; padding: 8px 16px;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  border: 0; border-radius: 0;
-  color: var(--lp-ink); font-weight: 800; letter-spacing: .02em;
-  background: linear-gradient(180deg, var(--lp-amber) 0 55%, var(--lp-amber-dark) 55% 100%);
+/* TACTILE-1 (docs/142): the action buttons on the things, anchored by their stem's foot. */
+.action-spots { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 2; --spot: 54px; }
+.action-spot {
+  position: absolute; left: calc(var(--spot) / -2); top: calc(var(--spot) * -1 - 20px);
+  width: var(--spot); height: var(--spot); padding: 0; gap: 1px;
+  border: 2px solid #fff3d4; border-radius: 50%; background: #f5b21aeb; color: #1a1206; font: 700 .66rem/1 system-ui, sans-serif;
+  pointer-events: auto; touch-action: manipulation; box-shadow: 0 2px 6px #0008;
 }
-.interact-button:hover { background: linear-gradient(180deg, #ffc56b 0 55%, #e8913a 55% 100%); }
+.action-spots .action-spot { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.action-spot::after { content: ''; position: absolute; top: 100%; left: 50%; width: 3px; height: 18px; margin: 1px 0 0 -1.5px; background: #f5b21a; }
+.action-spot[data-edge]::after, .action-spot-turn::after { display: none; }
+.action-spot:hover { background: #ffc94f; }
+.action-spot .icon { width: 22px; height: 22px; }
+.action-spot kbd { position: absolute; top: -7px; right: -7px; min-width: 20px; height: 20px; display: grid; place-items: center; border: 1px solid #5d7480; border-bottom-width: 2px; border-radius: 4px; background: #10181d; color: #e9eef0; font: 700 .7rem system-ui, sans-serif; }
+.action-spot-turn { --spot: 46px; top: calc(var(--spot) / -2); background: #0b140ee0; color: #fff3d4; }
+.action-spot-turn:hover { background: #24342a; }
+.action-spot[data-locked] { background: #5b6469eb; color: #fff; }
+.action-dot { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%; background: #fff3d4; border: 4px solid #1a1206; opacity: .85; }
+.action-dot[hidden] { display: none; }
+.studio-shell[data-mode="edit"] .action-spots { display: none; }
+.stage[data-touch] .action-spots { --spot: 62px; }
+.stage[data-touch] .action-spot kbd { display: none; }
+.stage[data-touch] .action-spot-turn { --spot: 54px; }
+
+/* TACTILE-2 (docs/142): the game on a phone. The view takes the whole screen; lying down, the thumbs
+   hold the lower corners; standing up, the 3D view is above and the controls under it. */
+main:has(.stage[data-touch]) { padding: 0; max-width: none; }
+.game-shell:has(> .stage[data-touch]) { position: relative; -webkit-user-select: none; user-select: none; }
+.game-shell > .stage[data-touch] { height: 100vh; height: 100dvh; border: 0; border-radius: 0; }
+.game-shell:has(> .stage[data-touch]) > .game-bar { display: none; }
+.stage[data-touch] > .key-hints, .stage[data-touch] > .robot-hud > .capability-hud { display: none; }
+.stage[data-touch] > .robot-hud { display: grid; grid-template-columns: auto auto; justify-items: start; gap: 6px; }
+.stage[data-touch] > .robot-hud > .robot-modes { flex-direction: row; }
+.stage[data-touch] > .robot-hud > .robot-modes:first-of-type { grid-column: 1 / -1; }
+.stage[data-touch] .robot-mode { width: 44px; height: 44px; }
+.stage[data-touch] .robot-mode .icon { width: 28px; height: 28px; }
+.stage[data-touch] .capability-tip { display: none !important; }
+.stage[data-touch] > .player-corner > button { height: 44px; }
+.stage[data-touch] > .player-corner > .player-gear { width: 44px; }
+.stage[data-touch] > .player-corner > .player-gear .icon { width: 24px; height: 24px; }
+.stage[data-touch] > [data-status] { left: 50%; bottom: 8px; transform: translateX(-50%); max-width: calc(100% - 420px); padding: 3px 9px; font-size: .74rem; background: #101820b0; text-align: center; }
+
+.touch-controls { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.touch-controls[hidden], .touch-controls [hidden] { display: none; }
+.touch-stick { position: absolute; left: 20px; bottom: 16px; width: 124px; height: 124px; border-radius: 50%; border: 2px solid #fff3d480; background: #0b140e80; pointer-events: auto; touch-action: none; }
+.touch-stick > i { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px; border-radius: 50%; background: #fff3d4d0; box-shadow: 0 2px 6px #0008; }
+.touch-controls .touch-button { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: 64px; height: 64px; padding: 0; border: 2px solid #fff3d4a0; border-radius: 50%; background: #0b140eb0; color: #fff3d4; font: 700 .66rem/1 system-ui, sans-serif; pointer-events: auto; touch-action: none; }
+.touch-controls .touch-button[hidden] { display: none; }
+.touch-button .icon { width: 24px; height: 24px; }
+.touch-button[data-held], .touch-button[aria-pressed="true"] { background: #f5b21a; border-color: #fff3d4; color: #1a1206; }
+.touch-controls .touch-jump { right: 18px; bottom: 16px; width: 76px; height: 76px; }
+.touch-controls .touch-boost { right: 106px; bottom: 16px; }
+.touch-controls .touch-lamp { right: 18px; top: calc(50% - 22px); width: 58px; height: 58px; }
+
+/* The robot view: the shutter under the thumb, where the jump was; lens, projector and photos beside the frame. */
+.stage[data-touch] > .robot-view-right:not([hidden]) { display: contents; }
+.stage[data-touch] > .robot-view-right > * { z-index: 4; }
+.stage[data-touch] .robot-shutter { position: absolute; right: 18px; bottom: 16px; width: 76px; height: 76px; }
+.stage[data-touch] .robot-shutter svg { width: 34px; height: 34px; }
+.stage[data-touch] .zoom-slider { position: absolute; right: 112px; bottom: 16px; width: 44px; height: min(160px, 42%); border-radius: 22px; }
+.stage[data-touch] .zoom-rail { left: 19px; }
+.stage[data-touch] .robot-projector-row { position: absolute; right: 112px; bottom: calc(16px + min(160px, 42%) + 10px); }
+.stage[data-touch] > .photo-slots { top: 66px; right: 40px; width: 84px; }
+.stage[data-touch] .photo-slot-memory { transform: translate(24px, 14px); }
+.stage[data-touch] > .robot-head { left: 12px; top: 122px; transform: none; }
+.stage[data-touch] > .robot-head > .head-dial { display: none; }
+.stage[data-touch] :is(.head-lean, .head-readout) { height: 36px; min-width: 36px; }
+.stage[data-touch]:has(> canvas[data-view-mode="robot"]) .touch-boost { right: auto; left: 152px; bottom: 16px; width: 52px; height: 52px; }
+
+.stage[data-touch]:has(> canvas[data-view-mode="robot"]) .touch-boost { left: 146px; width: 48px; height: 48px; }
+.stage[data-touch] :is(.robot-shutter, .robot-projector, .robot-mode) { justify-content: center; justify-items: center; align-items: center; }
+.stage[data-touch] .head-readout { display: flex; align-items: center; gap: 4px; }
+.stage[data-touch] > canvas:focus-visible { outline: none; }
+.stage[data-touch] > .announcement:not([data-style="note"]) { bottom: 44px; max-width: calc(100% - 420px); padding: 7px 12px; font-size: 13px; }
+.stage[data-touch] > .zia-notify { max-width: calc(100% - 420px); }
+/* Close views (panel, poster, code): over the corner's icons, « Fermer » always in sight. */
+.stage[data-touch] > .focus-panel { z-index: 7; inset: auto 12px 12px auto; max-height: calc(100% - 24px); overscroll-behavior: contain; }
+.stage[data-touch] > .focus-panel.focus-read { inset: 12px 0 auto 0; margin: 0 auto; width: min(34rem, calc(100% - 24px)); }
+.stage[data-touch] > .focus-panel > header { position: sticky; top: -14px; z-index: 2; margin: -8px -4px 8px; padding: 8px 4px; background: #22353f; }
+.stage[data-touch] > .focus-panel > header button { min-height: 44px; min-width: 44px; }
+.stage[data-touch] > .focus-panel > header [data-focus-close] { padding: 4px 16px; font-size: 1rem; color: #1a1206; background: var(--lp-amber); }
+.player-restart[data-asked] { color: var(--cap-fault); }
+.touch-invite {
+  position: fixed; z-index: 2000; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  padding: 24px; background: #0b1418; color: #fff3d4; text-align: center;
+}
+.touch-invite .icon { width: 76px; height: 76px; color: #f5b21a; }
+.touch-invite strong { font-size: 1.4rem; }
+.touch-invite button { min-height: 48px; padding: 0 22px; }
+@media (orientation: landscape) { .touch-invite[data-touch-invite="upright"] { display: none; } }
+@media (orientation: portrait) {
+  .game-shell > .stage[data-touch] { padding-bottom: 236px; background: #0b1418; }
+  .stage[data-touch] > [data-status] { bottom: 206px; max-width: calc(100% - 16px); }
+  .stage[data-touch] > .robot-hud { grid-template-columns: auto; }
+  .touch-stick { left: 24px; bottom: 34px; width: 140px; height: 140px; }
+  .touch-controls .touch-jump, .stage[data-touch] .robot-shutter { right: 22px; bottom: 26px; }
+  .touch-controls .touch-boost { right: 112px; bottom: 26px; }
+  .touch-controls .touch-lamp { right: 31px; top: auto; bottom: 118px; }
+  .stage[data-touch]:has(> canvas[data-view-mode="robot"]) .touch-boost { left: 172px; right: auto; bottom: 26px; }
+  .stage[data-touch] .zoom-slider { right: 112px; bottom: 26px; height: 150px; }
+  .stage[data-touch] .robot-projector-row { right: 176px; bottom: 132px; }
+  .stage[data-touch] > .robot-head { left: 70px; top: 134px; }
+  .stage[data-touch] > .announcement:not([data-style="note"]) { bottom: 250px; max-width: calc(100% - 24px); }
+  .stage[data-touch] > .zia-notify { top: 62px; max-width: none; width: calc(100% - 24px); }
+}
 @media (max-width: 640px) {
   .focus-panel { inset: auto 8px 66px 8px; width: auto; }
 }
@@ -1514,7 +1608,13 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .player-battery { padding: 0 8px !important; gap: 2px !important; }
 .player-battery > span:not(.player-battery-gauge):empty { display: none; }
 .player-gear svg { width: 22px; height: 22px; }
-.player-battery-gauge { position: relative; width: 24px; height: 12px; border: 2px solid currentColor; border-radius: 3px; }
+.player-battery-cell { display: grid; gap: 4px; }
+/* What R-01 spends now: 12 notches, the unlit ones faint. */
+.player-battery-power { display: block; width: 36px; height: 5px; color: var(--cap-ready); background: repeating-linear-gradient(90deg, rgba(125, 255, 106, .2) 0 2px, transparent 2px 3px); }
+.player-battery-power > b { display: block; height: 100%; background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 3px); }
+.player-battery-power[data-strain="mid"] { color: #ffe45c; }
+.player-battery-power[data-strain="high"] { color: var(--cap-active); }
+.player-battery-gauge { position: relative; box-sizing: border-box; width: 32px; height: 12px; border: 2px solid currentColor; border-radius: 3px; }
 .player-battery-gauge::after { content: ""; position: absolute; right: -5px; top: 2px; width: 3px; height: 4px; background: currentColor; border-radius: 0 1px 1px 0; }
 .player-battery-gauge > b { display: block; height: 100%; background: currentColor; }
 .player-battery[data-level="low"] { color: var(--cap-active); }
@@ -1687,7 +1787,7 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .eyes-boot { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
 .eyes-boot-lid { position: absolute; left: 0; right: 0; top: 0; height: 50.5%; background: #000; }
 .eyes-boot-lid + .eyes-boot-lid { top: auto; bottom: 0; }
-[data-robot-booting] :is(.robot-aim, .photo-frame, .player-corner > *, .robot-head, .robot-view-controls, .photo-slots, .key-hints, .robot-modes, .lift-panel, .capability-hud, .capability-hud > *, .announcement, .zia-notify, .zia-bubbles, [data-status], .interact-button, .jump-charge):not([data-boot-shown]) { visibility: hidden !important; }
+[data-robot-booting] :is(.robot-aim, .photo-frame, .player-corner > *, .robot-head, .robot-view-controls, .photo-slots, .key-hints, .robot-modes, .lift-panel, .capability-hud, .capability-hud > *, .announcement, .zia-notify, .zia-bubbles, [data-status], .action-spots, .touch-controls, .touch-view-group, .jump-charge):not([data-boot-shown]) { visibility: hidden !important; }
 [data-robot-booting] [data-boot-shown] { visibility: visible; }
 /* Tabs over a wall, floor or ceiling (q. 891): the aimed face, or the whole room. */
 .surface-tabs { display: flex; gap: 4px; }

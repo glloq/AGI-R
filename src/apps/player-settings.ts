@@ -1,7 +1,8 @@
 import type { CapabilityId } from '../content/level-settings';
-import type { RobotModeId } from '../content/robot-modes';
+import { robotModeLabels, type RobotModeId } from '../content/robot-modes';
 import { icon } from './icons';
 import { capsuleRecharges } from '../content/capsule';
+import { batteryFactor } from '../runtime/robot-body';
 import type { World } from '../runtime/world';
 import { soundMuted } from '../audio/volume';
 import { playIcon } from './icons-play';
@@ -30,7 +31,7 @@ const COMMANDS: readonly { readonly title: string; readonly rows: readonly Comma
     { label: 'Distance de la vue', keys: [], also: 'molette' },
   ] },
   { title: 'Agir', rows: [
-    { label: 'Interagir, ouvrir', keys: ['E'], also: 'clic' },
+    { label: 'Interagir, ouvrir', keys: ['E'], also: 'bouton sur l’objet' },
     { label: 'Cible suivante', keys: ['Tab'] },
     { label: 'Sortir, ranger les bras', keys: ['R'], needs: 'gripper' },
     { label: 'Saisir, poser (bras sortis)', keys: ['G'], needs: 'gripper' },
@@ -65,17 +66,24 @@ const QUALITIES: readonly { id: Quality; label: string; note: string }[] = [
 ];
 
 
+const minutesText = (minutes: number) => (minutes >= 10 ? String(Math.round(minutes)) : minutes.toFixed(1).replace('.', ','));
+
 /** What the battery detail says: what is left in lamp time, the boost, the capsule (HJ-2). */
 export function batteryLines(world: World): string[] {
   const battery = world.room.battery;
   if (!battery) return [];
   const lines: string[] = [];
   const charge = world.body.charge ?? 0;
-  if (battery.lampPerSecond > 0) {
-    const minutes = charge / battery.lampPerSecond / 60;
-    lines.push(`Lampe 4 m : ≈ ${minutes >= 10 ? Math.round(minutes) : minutes.toFixed(1).replace('.', ',')} min restantes`, 'Boost 8 m : 10 s coûtent 1 min de lampe');
+  // At the present posture (greg, 2026-12-22): the shape, the lamp, the arms and the thing held.
+  const { posture } = world;
+  const share = batteryFactor(battery, posture);
+  if (battery.lampPerSecond * share > 0) {
+    lines.push(`Lampe 4 m : ≈ ${minutesText(charge / ((battery.lampPerSecond + battery.idlePerSecond) * share) / 60)} min sans bouger`, 'Boost 8 m : 10 s coûtent 1 min de lampe');
   }
-  if (battery.perMetre > 0) lines.push(`Rouler : ≈ ${Math.floor(charge / battery.perMetre)} m restants`);
+  if (battery.perMetre * share > 0) lines.push(`Rouler : ≈ ${Math.floor(charge / battery.perMetre / share)} m restants`);
+  const rest = world.restCost * share;
+  const parts = [robotModeLabels[posture.mode], world.body.boosting ? 'lampe en boost' : world.body.lamp ? 'lampe' : '', posture.arms ? 'bras sortis' : '', posture.held ? 'objet porté' : ''].filter(Boolean).join(' + ');
+  lines.push(`Consommation : ${parts}${rest > 0 ? `, ≈ ${minutesText(charge / rest / 60)} min sans bouger` : ''}`);
   const capsule = world.charging ? world.capsules.state(world.charging)?.reserve : undefined;
   if (capsule !== undefined) {
     const left = capsuleRecharges(capsule, battery.capacity);
@@ -144,7 +152,23 @@ export function mountSettingsPanel(corner: HTMLElement, source: () => CornerSour
   const helpButton = button('player-help-button', 'Aide : commandes du robot');
   helpButton.dataset.commandsHelp = '';
   helpButton.innerHTML = `${icon('help')}<span>Aide : commandes du robot</span>`;
-  panel.append(Object.assign(document.createElement('h4'), { textContent: 'Qualité du jeu' }), qualities, sound, screen, helpButton);
+  // Start again (greg, 2026-12-22): asked twice, since what was done in the room is lost.
+  const restart = button('player-help-button player-restart', 'Recommencer');
+  restart.dataset.restartRoom = '';
+  restart.hidden = !actions.restart;
+  const askRestart = (asked: boolean) => {
+    restart.toggleAttribute('data-asked', asked);
+    const label = asked ? 'Tout recommencer ? Confirmer' : 'Recommencer';
+    restart.innerHTML = `${icon('reset')}<span>${label}</span>`;
+    restart.setAttribute('aria-label', label);
+  };
+  askRestart(false);
+  restart.onclick = () => {
+    if (!restart.hasAttribute('data-asked')) return askRestart(true);
+    close();
+    actions.restart?.();
+  };
+  panel.append(Object.assign(document.createElement('h4'), { textContent: 'Qualité du jeu' }), qualities, sound, screen, helpButton, restart);
   // The help: three columns of the commands R-01 has here, written when it opens.
   const help = Object.assign(document.createElement('dialog'), { className: 'studio-modal commands-help' });
   help.dataset.commandsDialog = '';
@@ -163,7 +187,7 @@ export function mountSettingsPanel(corner: HTMLElement, source: () => CornerSour
     panel,
     batteryLines,
     /** The panel opens: the quality the page uses now. */
-    show() { showQuality(actions.quality()); showSound(); },
+    show() { showQuality(actions.quality()); showSound(); askRestart(false); },
     dispose() {
       document.removeEventListener('fullscreenchange', showScreen);
       panel.remove();

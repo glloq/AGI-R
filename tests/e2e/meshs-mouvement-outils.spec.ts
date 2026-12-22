@@ -15,7 +15,7 @@ test('Meshs : Mouvement depuis zéro — Tourne, axe, Accrochée à, pivot d’u
   await expect(page.locator('[data-mesh-dock]')).toBeVisible();
   const message = page.locator('[data-mesh-message]');
   const host = page.locator('[data-mesh-viewport]');
-  const tool = (name: string) => page.locator(`[data-mesh-tools] [data-mesh-action="${name}"]`);
+  const tool = (name: string) => page.locator(`[data-mesh-action="${name}"]`);
 
   // Two boxes: the arm (first), the forearm (second, active).
   for (let k = 0; k < 2; k++) {

@@ -31,7 +31,7 @@ export function n1Room(): Room {
     // In front of the capsule's exit (« Directement en mode robot » puts R-01 here).
     spawn: [1.7, 0, DEPTH / 2],
     // A battery for the HUD and the capsule's recharge.
-    battery: { capacity: 300, perMetre: 0.3, perRadian: 0.05, lampPerSecond: 0.1, perAction: 0.5, idlePerSecond: 0 },
+    battery: { capacity: 300, perMetre: 0.3, perRadian: 0.05, lampPerSecond: 0.03, perAction: 0.5, idlePerSecond: 0.06 },
     settings: {
       capabilities: { lamp: 'start', jump: 'start', camera: 'off', projector: 'off', gripper: 'off' },
       robotModes: { allowed: ['compact', 'tall', 'humanoid'], start: 'compact' },

@@ -106,20 +106,21 @@ main.is-studio:has(> .studio-shell[data-meshes]) { padding-bottom: 0; }
 .mesh-draft { display: flex; gap: 6px; align-items: center; }
 .mesh-draft > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mesh-group, .mesh-segment { display: inline-flex; flex-wrap: wrap; gap: 2px; align-items: center; }
-.mesh-segment button[aria-pressed="true"] { background: #273942; color: var(--accent); }
+.mesh-segment:not(.mesh-topbar *) button[aria-pressed="true"] { background: #273942; color: var(--accent); }
 .mesh-dock select { height: 24px; padding: 0 4px; }
 .mesh-number { width: 58px; }
 /* The bar over the top of the view (the rooms' .editor-topbar): the view's settings; what does
    not fit goes into « ⋯ » (topbar.ts). The tools of the mode are in the left column. */
 .mesh-topbar { overflow: visible; gap: 6px; }
 .mesh-topbar .mesh-group, .mesh-topbar .mesh-segment { flex: none; flex-wrap: nowrap; }
+.mesh-more-body .editor-topbar-sep { display: none; }
 .mesh-topbar .mesh-number { height: 24px; width: 54px; padding: 0 3px; font-size: .74rem; }
 .mesh-topbar .mesh-slide { width: 90px; }
 .mesh-slide-label { font-size: .74rem; color: var(--muted, #9fb0ba); }
 .mesh-topbar select { max-width: 96px; }
 .mesh-topbar input[type="color"] { flex: none; width: 30px; height: 24px; padding: 0 2px; }
-.mesh-topbar button[aria-pressed="true"] { background: #273942; border-color: #8fd0ea; color: var(--accent); }
-.mesh-topbar-space { flex: 1 1 0; min-width: 0; }
+.mesh-topbar button[aria-pressed="true"] { background: #2f6e8a; border-color: #8fd0ea; color: #f2fbff; }
+.mesh-topbar .editor-topbar-sep { margin: 0 4px 0 2px; }
 .mesh-hint { flex: 0 1 auto; min-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .mesh-topbar .mesh-note { white-space: nowrap; }
 .mesh-more { position: relative; flex: none; }
@@ -131,6 +132,14 @@ main.is-studio:has(> .studio-shell[data-meshes]) { padding-bottom: 0; }
   padding: 6px; border: 1px solid #2f4450; border-radius: 6px; background: rgba(12, 17, 21, .97); box-shadow: 0 6px 18px #0008; }
 .mesh-more-body .mesh-group { flex-wrap: wrap; }
 /* Over the view: the tool palette (right, under the bar) and the navigation cube (bottom right). */
+.mesh-uv-option { padding-top: 6px; border-top: 1px solid #22323c; }
+.mesh-uv-option > summary { cursor: pointer; }
+.mesh-uv-body { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; }
+.mesh-topbar [data-mesh-lead] { gap: 6px; }
+.mesh-special-tools[hidden], .mesh-special-tools button[hidden], .mesh-topbar button[hidden] { display: none; }
+.mesh-special-tools button { display: inline-flex; align-items: center; gap: 4px; }
+.mesh-special-tools button .icon { width: 16px; height: 16px; }
+.mesh-special-tools button[aria-pressed="true"] { background: #2f6e8a; border-color: #8fd0ea; color: #f2fbff; }
 .mesh-view .mesh-view-tools button:disabled { opacity: .35; cursor: default; }
 .mesh-view[data-mesh-tool="select"] .mesh-view-input, .mesh-view[data-mesh-tool="move"] .mesh-view-input,
 .mesh-view[data-mesh-tool="rotate"] .mesh-view-input, .mesh-view[data-mesh-tool="scale"] .mesh-view-input { cursor: default; }
@@ -304,6 +313,8 @@ main.is-studio:has(> .studio-shell[data-meshes]) { padding-bottom: 0; }
 .mesh-shape-field > span { grid-column: 1 / -1; color: #c9d6dc; }
 .mesh-shape-field input[type="range"] { width: 100%; margin: 0; }
 .mesh-shape-field input[type="number"] { width: 58px; height: 22px; padding: 0 3px; }
+.mesh-shape-choice { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 6px; align-items: center; color: #c9d6dc; }
+.mesh-shape-toggle { display: flex; align-items: center; gap: 6px; color: #c9d6dc; }
 .mesh-shape-actions { display: flex; justify-content: flex-end; gap: 6px; }
 .mesh-kit-families { display: flex; flex-wrap: wrap; gap: 2px; padding: 2px 0 4px; }
 .mesh-dock .mesh-kit-families button { min-height: 20px; padding: 0 6px; border-radius: 10px; font-size: .7rem; }

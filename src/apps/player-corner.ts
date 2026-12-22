@@ -1,6 +1,7 @@
 import type { CapabilityId } from '../content/level-settings';
 import { playIcon as icon } from './icons-play';
 import type { CommandPresence, Quality } from './player-settings';
+import { POWER_LEVELS } from '../runtime/robot-body';
 import type { World } from '../runtime/world';
 import type { RobotModeId } from '../content/robot-modes';
 import { onMasterVolume, soundMuted } from '../audio/volume';
@@ -72,8 +73,15 @@ export function mountPlayerCorner(host: HTMLElement, source: () => CornerSource,
   const gauge = Object.assign(document.createElement('span'), { className: 'player-battery-gauge' });
   const fill = document.createElement('b');
   gauge.append(fill);
+  // What R-01 spends now (greg, 2026-12-22): notches under the battery, more of them as its posture,
+  // its lamp and its tracks cost more. The same icon: nothing more on a phone's screen.
+  const power = Object.assign(document.createElement('span'), { className: 'player-battery-power' });
+  const powerFill = document.createElement('b');
+  power.append(powerFill);
+  const cell = Object.assign(document.createElement('span'), { className: 'player-battery-cell' });
+  cell.append(gauge, power);
   const percent = document.createElement('span');
-  battery.append(gauge, percent);
+  battery.append(cell, percent);
   const gear = button('player-gear has-icon', 'Réglages du jeu');
   gear.dataset.gameSettingsButton = '';
   gear.innerHTML = icon('settings');
@@ -234,6 +242,7 @@ export function mountPlayerCorner(host: HTMLElement, source: () => CornerSource,
   let shown = '';
   let detailShown = '';
   let shownValue = -1;
+  let powerShown = -1;
   /** The battery detail, while it is open; returns whether the page was written. */
   function writeDetail() {
     if (detail.hidden || !settings) {
@@ -250,10 +259,10 @@ export function mountPlayerCorner(host: HTMLElement, source: () => CornerSource,
   return {
     /**
      * The battery: its level (0 to 1), or undefined in a room without battery, whether R-01 is
-     * charging, and the lines of its detail; `drawn`: the view's canvas when a frame was just drawn
+     * charging, the notch of what it spends now (`powerLevel`); `drawn`: the view's canvas when a frame was just drawn
      * (a lagging zone copies it then); `lost`: why the author's logic ended the play. Returns whether the page was written.
      */
-    battery(level: number | undefined, charging: boolean, drawn?: HTMLCanvasElement, lost?: string) {
+    battery(level: number | undefined, charging: boolean, spending: number, drawn?: HTMLCanvasElement, lost?: string) {
       const value = level === undefined ? -1 : Math.ceil(level * 100);
       const key = `${value}|${charging}`;
       let written = false;
@@ -281,6 +290,13 @@ export function mountPlayerCorner(host: HTMLElement, source: () => CornerSource,
           if (value >= 0 && value <= 20) showCharge(value <= 10 ? 'critical' : 'low', value, value <= 0 ? 'Batterie vide' : `Batterie faible · ${value} %`);
           else charge.hidden = true;
         }
+        written = true;
+      }
+      if (spending !== powerShown) {
+        powerShown = spending;
+        battery.dataset.power = String(spending);
+        power.dataset.strain = spending >= 9 ? 'high' : spending >= 6 ? 'mid' : 'low';
+        powerFill.style.width = `${spending / POWER_LEVELS * 100}%`;
         written = true;
       }
       // Low battery (greg, 2026-12-12): alert at 20 %, grey fading in down to 10 % (black and

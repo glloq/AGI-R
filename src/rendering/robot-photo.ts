@@ -146,7 +146,7 @@ export class RobotPhoto {
    * with automatic exposure unless `exposure` is fixed. The new picture is kept beside the
    * previous one (undo). `content` is what the geometry found in the frame.
    */
-  capture(gl: WebGLRenderingContext | WebGL2RenderingContext, content: Omit<PhotoContent, 'aspect' | 'exposure'>): PhotoContent | undefined {
+  capture(gl: WebGLRenderingContext | WebGL2RenderingContext, content: Omit<PhotoContent, 'aspect' | 'exposure'>, fill?: number): PhotoContent | undefined {
     if (gl.isContextLost()) return undefined;
     const width = gl.drawingBufferWidth;
     const height = gl.drawingBufferHeight;
@@ -171,7 +171,7 @@ export class RobotPhoto {
     if (!hasColor) return undefined;
     raw.putImageData(frame, 0, 0);
     // Only the outlined photo frame is kept (centred 4:3 part of the view).
-    const crop = photoFrame(width, height);
+    const crop = photoFrame(width, height, fill);
     const scale = Math.min(1, 768 / Math.max(crop.width, crop.height));
     canvas.width = Math.max(1, Math.round(crop.width * scale));
     canvas.height = Math.max(1, Math.round(crop.height * scale));
