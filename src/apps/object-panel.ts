@@ -50,7 +50,7 @@ import { FRAME_STYLES } from '../content/opening-frame';
 import { applyFloorPlan, applyRoomTheme, editLamp, isPlanLamp, LAMP_LOOK_SPECS, leadsNowhere, OPENING_DEFAULTS, planLamps, restyleDoor, robotLeaf, type DoorFrame, roomHeight, roomRaise, ROOM_RAISES, withRoomHeight, withRoomRaise, type LampLook } from '../content/floor-plan';
 import { DOOR_LOOK_SPECS, doorMotionsFor, PILLAR_LOOKS, ROOM_THEMES, type DoorLook, type PillarShape, type RoomTheme } from '../content/floor-plan-data';
 import { clampDuctHeight, DUCT_ELEVATIONS, DUCT_FIT_TEXT, DUCT_HEIGHTS, DUCT_LOOKS, ductClimbs, ductElevation, ductFit, ductLevels, ductHeight, ductLook, type DuctLook } from '../content/floor-plan-ducts';
-import { OPENING_COMMANDED, openingCommanded, planDoorOf, withoutOpening } from '../content/plan-openings';
+import { leafless, OPENING_COMMANDED, OPENING_NEEDS_LEAF, openingCommanded, openingPart, planDoorOf, withoutOpening } from '../content/plan-openings';
 import { planElementLabel, planElementOf, type PlanElement } from '../content/floor-plan-element';
 import { restyleDuct, setDuctLayout } from '../content/floor-plan-ops';
 import { lampPicker } from './plan/lamp-picker';
@@ -1291,17 +1291,28 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const nowhere = leadsNowhere(plan, door);
     const commit = (change: (current: FloorPlan) => FloorPlan, said: string) => {
       const current = editor.document;
-      if (!current?.floorPlan) return;
+      if (!current?.floorPlan) return false;
       try {
-        if (editor.commitPlan(applyFloorPlan(current, change(current.floorPlan)))) editor.report(`${said} (Ctrl+Z pour revenir).`);
+        if (!editor.commitPlan(applyFloorPlan(current, change(current.floorPlan)))) return false;
+        // INSPECTEUR-8: an arch leaves nothing to choose in the view; say where it is found again.
+        const bare = editor.document && !openingPart(editor.document.entities, door.id) && editor.document.floorPlan?.doors.some(item => item.id === door.id);
+        editor.report(bare ? `${said} : à retrouver dans l’arborescence, « Ouvertures sans cadre » (Ctrl+Z pour revenir).` : `${said} (Ctrl+Z pour revenir).`);
+        return true;
       } catch (error) {
         editor.report(error instanceof Error ? error.message : String(error));
+        return false;
       }
     };
     const withDoor = (patch: (item: FloorPlan['doors'][number]) => FloorPlan['doors'][number], said: string) =>
       commit(current => ({ ...current, doors: current.doors.map(item => (item.id === door.id ? patch(item) : item)) }), said);
-    const picker = doorTabs(pick => commit(current => restyleDoor(current, door.id, pick), 'Porte du plan changée'));
-    picker.set({ kind: door.kind, look: door.look, motion: door.motion, flip: door.flip, tint: door.tint }, nowhere);
+    const picker = doorTabs(pick => {
+      const held = editor.document && leafless(pick) && openingCommanded(editor.document, door.id);
+      if (held) editor.report(OPENING_NEEDS_LEAF);
+      // A refused choice does not stay pressed: the pictures show the door as it is.
+      if (held || !commit(current => restyleDoor(current, door.id, pick), 'Porte du plan changée')) showDoor();
+    });
+    const showDoor = () => picker.set({ kind: door.kind, look: door.look, motion: door.motion, flip: door.flip, tint: door.tint }, nowhere);
+    showDoor();
     picker.element.dataset.inspectorDoorPicker = '';
     const size = (key: 'width' | 'height', label: string) => {
       const input = el('input', { type: 'number', min: '0.4', max: key === 'width' ? '8' : '7.5', step: '0.05', value: String(door[key]) });

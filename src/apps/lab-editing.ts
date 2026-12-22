@@ -81,12 +81,7 @@ export function mountLabEditing(lab: LabEditingHost) {
       toolsTab.showPanel();
     },
     addItem: value => catalogAdd(value),
-    openTool: key => {
-      host.querySelector<HTMLButtonElement>('[data-left-tab="tools"]')?.click();
-      const tile = host.querySelector<HTMLButtonElement>(`[data-tool-tile="${key}"]`);
-      if (tile) host.querySelector<HTMLButtonElement>(`[data-tool-family="${tile.dataset.toolOf}"]`)?.click();
-      if (tile?.getAttribute('aria-pressed') !== 'true') tile?.click();
-    },
+    openTool: key => openTool(key),
     // Lot PF-3: the models of « Outils » glide into the view like the catalogue's.
     dragItem: { start: value => { dragged = value; }, end: () => { dragged = undefined; tools.clear(); } },
     // « Conduits » of the « Outils » tab (lot CD-1): « Voir dans le plan 2D ».
@@ -168,6 +163,13 @@ export function mountLabEditing(lab: LabEditingHost) {
     }
     levelDialog.open(tab, part, dock);
   }
+  /** A guided tool of the « Outils » tab, opened by its tile. */
+  const openTool = (key: string) => {
+    host.querySelector<HTMLButtonElement>('[data-left-tab="tools"]')?.click();
+    const tile = host.querySelector<HTMLButtonElement>(`[data-tool-tile="${key}"]`);
+    if (tile) host.querySelector<HTMLButtonElement>(`[data-tool-family="${tile.dataset.toolOf}"]`)?.click();
+    if (tile?.getAttribute('aria-pressed') !== 'true') tile?.click();
+  };
   // Left panel, second tab: the scene as an assembly tree (links made with K or « Lier »).
   const sceneTreePanel = mountSceneTree(host.querySelector<HTMLElement>('[data-scene-tree]')!, editor, () => {
     const room = editor.document;
@@ -192,6 +194,11 @@ export function mountLabEditing(lab: LabEditingHost) {
     openTab: tab => void openLevel(tab, undefined, true),
     openPlan: () => floorPlan.open(),
     selectRoute: id => editor.selectRoute(id),
+    // An arch: nothing to choose in the view, the « Portes » tool changes or removes it (INSPECTEUR-8).
+    openOpening: id => {
+      openTool('doors');
+      editor.openOpening(id);
+    },
   });
   host.querySelector<HTMLButtonElement>('[data-open-level]')!.onclick = () => void openLevel();
   let sounds: SoundEditor | undefined;

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyFloorPlan, floorPlanRoom, planLamps, planWithEditedLamps, restyleDoor, singleRoomPlan } from '../src/content/floor-plan';
 import { planElementOf } from '../src/content/floor-plan-element';
 import { interpretStroke, roomOfRects } from '../src/content/floor-plan-ops';
-import { openingCommanded, openingPart, openingThrough, planDoorOf, withoutOpening } from '../src/content/plan-openings';
+import { bareOpenings, openingCommanded, openingPart, openingThrough, planDoorOf, withoutOpening } from '../src/content/plan-openings';
 import { roomBeside } from '../src/content/rooms-in-view';
 import { floorPlanSchema, type Room } from '../src/content/room';
 
@@ -41,6 +41,8 @@ describe('ouvertures du plan dans la vue (PIECES-21)', () => {
     const id = plan.doors[0]!.id;
     const arch = floorPlanSchema.parse(restyleDoor({ ...plan, doors: plan.doors.map(door => ({ ...door, frame: 'none' as const })) }, id, { kind: 'arch' }));
     expect(openingPart(floorPlanRoom(arch, 'r', 'R').entities, id)).toBeUndefined();
+    expect(bareOpenings(floorPlanRoom(arch, 'r', 'R')).map(door => door.id)).toEqual([id]);
+    expect(bareOpenings(floorPlanRoom(plan, 'r', 'R'))).toEqual([]);
     expect(openingThrough(arch, [0, 1, 0], [1, 0, 0])?.door).toBe(id);
   });
 

@@ -960,6 +960,8 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
       lines.probe();
       tubes.probe();
     },
+    /** The « Portes » tool of the side. */
+    doors: doorTool,
     /** The « Conduits » tool of the side (lot CD-1). */
     ducts: ductTool,
     /** The « Pièces » tool of the side (lot PIECES-1). */

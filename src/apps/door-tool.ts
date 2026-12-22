@@ -58,7 +58,16 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
     if (picker) return;
     picker = doorTabs(next => {
       pick = next;
-      if (chosen && change(all => restyleDoor(all, chosen!, next), 'Ouverture changée (Ctrl+Z pour revenir).')) return choose(chosen);
+      if (chosen) {
+        if (change(all => restyleDoor(all, chosen!, next), 'Ouverture changée (Ctrl+Z pour revenir).')) return choose(chosen);
+        // Refused: the reason stays said, the pictures show the opening as it is.
+        const door = plan()?.doors.find(item => item.id === chosen);
+        if (door) {
+          pick = { kind: door.kind, look: door.look };
+          picker!.set(pick, leadsNowhere(plan()!, door));
+          return refresh();
+        }
+      }
       chosen = undefined;
       say('Cliquez sur un mur dans la vue pour poser cette ouverture.', 'info');
       refresh();
@@ -101,7 +110,7 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
       const whole = plan();
       const door = whole?.doors.find(item => item.id === id);
       if (whole && door) picker?.set({ kind: door.kind, look: door.look }, leadsNowhere(whole, door));
-      say('Arche choisie : un modèle ci-dessus la remplace, ✕ la supprime.', 'info');
+      say(`« ${id} » choisie : un modèle ci-dessus la remplace, ✕ la supprime.`, 'info');
     }
     refresh();
   }
@@ -115,7 +124,7 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
     const doors = plan()?.doors ?? [];
     element.querySelector('[data-door-tool-title]')!.textContent = `Portes et ouvertures du niveau (${doors.length})`;
     const list = element.querySelector<HTMLUListElement>('[data-door-tool-list]')!;
-    list.innerHTML = doors.length ? doors.map(door => `<li><button type="button" class="route-item" data-door-tool-item="${escape(door.id)}" title="Choisir « ${escape(door.id)} » dans la vue"><span class="route-item-name">${escape(door.id)}<small>${escape(doorWords(door))}</small></span></button><button type="button" class="route-item-remove" data-door-tool-remove="${escape(door.id)}" title="Supprimer « ${escape(door.id)} » : le mur redevient plein" aria-label="Supprimer ${escape(door.id)}">✕</button></li>`).join('')
+    list.innerHTML = doors.length ? doors.map(door => `<li${door.id === chosen ? ' aria-current="true"' : ''}><button type="button" class="route-item" data-door-tool-item="${escape(door.id)}" title="Choisir « ${escape(door.id)} » dans la vue"><span class="route-item-name">${escape(door.id)}<small>${escape(doorWords(door))}</small></span></button><button type="button" class="route-item-remove" data-door-tool-remove="${escape(door.id)}" title="Supprimer « ${escape(door.id)} » : le mur redevient plein" aria-label="Supprimer ${escape(door.id)}">✕</button></li>`).join('')
       : '<li class="route-empty">Aucune encore : cliquez sur un mur.</li>';
     for (const button of list.querySelectorAll<HTMLButtonElement>('[data-door-tool-item]')) {
       button.onclick = () => choose(button.dataset.doorToolItem!);
@@ -212,6 +221,8 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
     },
     get open() { return open; },
     roomChanged() { refresh(); },
+    /** From the scene tree: this opening, its settings or the pictures that change it (INSPECTEUR-8). */
+    choose,
     pointerDown(event: PointerEvent): boolean {
       if (!open || event.button !== 0 || !(event.target instanceof HTMLCanvasElement) || event.altKey || event.shiftKey) return false;
       const there = openingUnder(event.clientX, event.clientY);

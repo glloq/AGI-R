@@ -2307,6 +2307,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       lines.side.querySelector<HTMLButtonElement>('[data-route-duct]')?.click();
       lines.ducts.select(id);
     },
+    /** « Portes » of the « Outils » tab, on an opening nothing stands for in the view (INSPECTEUR-8). */
+    openOpening(id: string) {
+      select(undefined);
+      lines.doors.choose(id);
+    },
     /** From the scene tree (lot C5): chooses a route; its window shows its settings and points. */
     selectRoute(id: string) {
       if (!editing()) return;

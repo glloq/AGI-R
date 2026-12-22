@@ -12,6 +12,10 @@ describe('volets repliés au départ (docs/139)', () => {
     }
     expect(foldedAtFirst(entity({ structure: 'pillar' }), true)).toEqual([]);
   });
+  it('l’aspect de ce que le plan reconstruit seul (cabine d’ascenseur) et d’un volume invisible', () => {
+    expect(foldedAtFirst(entity({ id: 'plan-lift-ascenseur-1-cabine-2', structure: 'pillar' }), true)).toEqual(['appearance']);
+    expect(foldedAtFirst(entity({ id: 'plan-duct-c-approach-1', structure: 'pillar', mechanism: { type: 'zone' } }), true)).toEqual(['appearance']);
+  });
   it('les liens d’un affichage, pas ceux d’un mécanisme, rien sans sélection', () => {
     expect(foldedAtFirst(entity({ mechanism: { type: 'decal', content: 'text' } }), true)).toEqual(['links']);
     expect(foldedAtFirst(entity({ mechanism: { type: 'switch' } }), true)).toEqual([]);
