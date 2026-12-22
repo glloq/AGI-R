@@ -23,6 +23,41 @@ export function storeyOfEntity(elevations: readonly number[], entity: Pick<Entit
   return storey;
 }
 
+/** Height (m) an object must rise inside another storey than its own to be shown there too (a tall room's wall, a duct that climbs). */
+const THROUGH = 1;
+
+/** Whether an object shows with a storey: its own, or one it goes through (stairs stay with the lower one). */
+function onStorey(elevations: readonly number[], entity: Entity, storey: number): boolean {
+  if (storeyOfEntity(elevations, entity) === storey) return true;
+  if (entity.shape === 'stairs') return false;
+  return inside(elevations, storey, entity.position[1] - entity.size[1] / 2, entity.position[1] + entity.size[1] / 2);
+}
+function inside(elevations: readonly number[], storey: number, bottom: number, top: number): boolean {
+  return Math.min(top, elevations[storey + 1] ?? Infinity) - Math.max(bottom, elevations[storey]!) >= THROUGH;
+}
+
+/** The camera's pivot is on a storey from just under its floor; going down, only this far (m) under it. */
+const ENTER = 0.02;
+const LEAVE = 0.4;
+
+/**
+ * The storey the camera turns in, by the height of its pivot (greg, 2026-12-22). Near a slab it stays
+ * on `current`: a pivot moved along a floor does not make the storeys blink.
+ */
+export function storeyOfView(elevations: readonly number[], y: number, current?: number): number {
+  let storey = 0;
+  elevations.forEach((floor, index) => {
+    if (y >= floor - ENTER) storey = index;
+  });
+  return current !== undefined && storey < current && y >= (elevations[current] ?? Infinity) - LEAVE ? current : storey;
+}
+
+/** The floors one works on in a storey (not its stairs): « Étage seul » never hides them. */
+export function floorsOf(room: Pick<Room, 'floorPlan' | 'entities'>, storey: number): string[] {
+  const elevations = levelStoreys(room).map(item => item.elevation);
+  return room.entities.filter(entity => entity.structure === 'floor' && !entity.shape && storeyOfEntity(elevations, entity) === storey).map(entity => entity.id);
+}
+
 /** The storeys of a level that has several, with their names; none for a level of one storey. */
 export function levelStoreys(room: Pick<Room, 'floorPlan'>): { readonly label: string; readonly elevation: number }[] {
   const plan = room.floorPlan;
@@ -33,7 +68,7 @@ export function levelStoreys(room: Pick<Room, 'floorPlan'>): { readonly label: s
 /**
  * The objects to hide so that only `storey` shows (the robot never: it moves between storeys), and
  * the routes (tracés) of the other storeys: each by the middle height of its points (a floor line,
- * laid on the ground, belongs to the ground floor).
+ * laid on the ground, belongs to the ground floor). What goes through several storeys shows on each.
  */
 export function otherStoreys(room: Pick<Room, 'floorPlan' | 'entities'> & Partial<Pick<Room, 'routes'>>, storey: number): string[] {
   const elevations = levelStoreys(room).map(item => item.elevation);
@@ -43,7 +78,8 @@ export function otherStoreys(room: Pick<Room, 'floorPlan' | 'entities'> & Partia
     const { profile, points = [] } = route as { readonly profile?: string; readonly points?: readonly (readonly number[])[] };
     if (profile === 'floor-line' || !points.length) return storey !== 0;
     const y = points.reduce((sum, point) => sum + (point[1] ?? 0), 0) / points.length;
-    return storeyOfEntity(elevations, { position: [0, y, 0] }) !== storey;
+    const heights = points.map(point => point[1] ?? 0);
+    return storeyOfEntity(elevations, { position: [0, y, 0] }) !== storey && !inside(elevations, storey, Math.min(...heights), Math.max(...heights));
   });
-  return [...room.entities.filter(entity => storeyOfEntity(elevations, entity) !== storey).map(entity => entity.id), ...routes.map(route => route.id)];
+  return [...room.entities.filter(entity => !onStorey(elevations, entity, storey)).map(entity => entity.id), ...routes.map(route => route.id)];
 }

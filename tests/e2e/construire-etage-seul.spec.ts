@@ -1,10 +1,10 @@
 // « Étage seul » dans la barre de la vue 3D de Construire (greg 2026-12-10) : un étage montré, les
-// autres cachés dans l'éditeur seulement ; un clic passe à l'étage suivant, puis tout revient.
+// autres cachés dans l'éditeur seulement ; l'étage montré est celui du centre de la vue (greg 2026-12-22).
 import { expect, test } from '@playwright/test';
 import { storeyElevation } from '../../src/content/floor-plan-storeys';
-import { fixtureRoom, openTestRoom } from './helpers';
+import { fixtureRoom, openTestRoom, selectEntity } from './helpers';
 
-test('vue 3D : étage seul, puis l’étage suivant, puis tout', async ({ page }) => {
+test('vue 3D : étage seul, il suit le centre de la vue, puis tout', async ({ page }) => {
   test.setTimeout(process.env.CI ? 120_000 : 60_000);
   await openTestRoom(page, fixtureRoom('salles/etages'), { edit: true, atelier: 'construire' });
   const canvas = page.locator('canvas[data-robot-model]');
@@ -20,8 +20,11 @@ test('vue 3D : étage seul, puis l’étage suivant, puis tout', async ({ page }
   await expect(page.locator('[data-edit-message]')).toContainText('Étage seul : « Rez-de-chaussée »');
   const ground = Number(await canvas.getAttribute('data-edit-hidden'));
   expect(ground).toBeGreaterThan(3);
-  await storey.click();
+  // The pivot raised to the storey above (« Hauteur de la caméra »): that storey takes its place.
+  const height = page.locator('[data-view-height]');
+  await height.fill('3');
   await expect(page.locator('[data-edit-message]')).toContainText('Étage seul : « Étage 1 »');
+  await expect(storey).toHaveAttribute('data-storey', '1');
   await expect.poll(async () => Number(await canvas.getAttribute('data-edit-hidden'))).toBeGreaterThan(3);
   expect(Number(await canvas.getAttribute('data-edit-hidden'))).not.toBe(ground);
   await storey.click();
@@ -52,7 +55,43 @@ test('vue 3D : un étage caché ne laisse ni ombre ni tracé (greg 2026-12-11)',
   await expect.poll(async () => Number(await canvas.getAttribute('data-contact-shadows'))).toBeLessThan(contact);
   // Every storey again: both cables.
   await aids.getByRole('button', { name: 'Étage seul' }).click();
-  await aids.getByRole('button', { name: 'Étage seul' }).click();
   await expect(page.locator('[data-edit-message]')).toContainText('Tous les étages sont montrés');
   await expect.poll(async () => Number(await canvas.getAttribute('data-tubes'))).toBe(both);
+});
+
+test('étage seul : le sol de l’étage reste, plafonds masqués, et la vue y reste (greg 2026-12-22)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/etages'), { edit: true, atelier: 'construire' });
+  const canvas = page.locator('canvas[data-robot-model]');
+  const aids = page.getByRole('group', { name: 'Aides de la vue' });
+  const ceilings = aids.getByRole('button', { name: 'Masquer les plafonds' });
+  await expect(ceilings).toHaveAttribute('aria-pressed', 'true');
+  const storey = aids.getByRole('button', { name: 'Étage seul' });
+  await storey.click();
+  // The list beside the button goes to a storey, and the view with it.
+  await aids.locator('[data-aid-storey]').selectOption('1');
+  await expect(storey).toHaveAttribute('data-storey', '1');
+  // The 11 objects of the ground floor and the ceiling of the storey: not its 4 pieces of floor.
+  const hidden = async () => Number(await canvas.getAttribute('data-edit-hidden'));
+  await expect.poll(hidden).toBe(11);
+  await ceilings.click();
+  await expect.poll(hidden).toBe(10);
+  await ceilings.click();
+  await expect.poll(hidden).toBe(11);
+  // Seen from above, the view stays on the storey, its floor in sight.
+  await page.locator('[data-view="plan"]').press('Enter');
+  await expect(storey).toHaveAttribute('data-storey', '1');
+  await expect.poll(hidden).toBe(11);
+  // Only the ceiling is cut away from there, never a piece of floor.
+  await expect(canvas).toHaveAttribute('data-edit-cutaway', '1');
+  // An object of the other storey chosen: its storey is shown.
+  await selectEntity(page, 'plan-wall-3');
+  await expect(storey).toHaveAttribute('data-storey', '0');
+  await expect(canvas).toHaveAttribute('data-edit-selection', 'plan-wall-3');
+  // The choice is kept, and « Tout montrer » ends it.
+  await page.keyboard.press('Escape');
+  await canvas.focus();
+  await page.keyboard.press('Alt+h');
+  await expect(storey).toHaveAttribute('aria-pressed', 'false');
+  await expect(canvas).toHaveAttribute('data-edit-hidden', '0');
 });

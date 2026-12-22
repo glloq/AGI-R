@@ -28,7 +28,6 @@ test('éditeur : la structure fusionnée suit l’étage seul, l’effacement et
   await expect.poll(async () => Number(await canvas.getAttribute('data-edit-hidden'))).toBeGreaterThan(3);
   await expect.poll(async () => (await batched(canvas))[0]).toBeLessThan(before);
   await storey.click();
-  await storey.click();
   await expect(canvas).toHaveAttribute('data-edit-hidden', '0');
   await expect.poll(async () => (await batched(canvas))[0]).toBe(before);
   // A fixed piece deleted is no longer drawn at once, then the batch is rebuilt without it.
