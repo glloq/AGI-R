@@ -51,6 +51,8 @@ export interface ReactionHost {
   dialogue?(id: string): void;
   /** Lot Z-13: a score board (absent: every one) comes on. */
   scores?(board: string | undefined): void;
+  /** LIENS-15: the play is lost, for the reason the author gives. */
+  lose?(text: string | undefined): void;
   /** Her mood, read by the condition « Humeur de ZIA » (Z-10). */
   ziaMood?(who?: AiCastId): ZiaMood;
   /** The player's history of this level, read by the conditions « Le joueur… » (Z-11). */
@@ -678,6 +680,7 @@ export class Reactions {
       case 'dialogue': this.host.dialogue?.(step.dialogue); break;
       case 'zia-network': this.host.ziaNetwork?.(step.value as ZiaNetwork | 'rooms'); break;
       case 'scores': this.host.scores?.(step.board); break;
+      case 'lose': this.host.lose?.(step.text); break;
       case 'capability': this.host.capability(step.op, step.capability); break;
       case 'set-memory': {
         const memory = this.memories.get(step.memory);

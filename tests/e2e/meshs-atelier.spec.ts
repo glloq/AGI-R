@@ -157,8 +157,11 @@ for (const [width, height] of [[1024, 600], [1280, 720], [1366, 768], [1920, 108
     expect(metrics.view.height).toBeGreaterThan(Math.min(260, height * 0.45));
     expect(metrics.left.width).toBeGreaterThanOrEqual(160);
     expect(metrics.right.width).toBeGreaterThanOrEqual(200);
-    // The whole height of the page (greg, 2026-12-18): no margin under the atelier.
-    expect(height - metrics.dock.bottom).toBeLessThanOrEqual(1);
+    // The whole height of the page (greg, 2026-12-18): no margin between the atelier and the Lab's
+    // own bar, which must not cover the atelier's line of messages either (LIENS-13).
+    const bar = (await page.locator('.lab-status-bar').boundingBox())!;
+    expect(bar.y - metrics.dock.bottom).toBeLessThanOrEqual(3);
+    expect(metrics.dock.bottom).toBeLessThanOrEqual(bar.y + 1);
     for (const mode of ['model', 'paint', 'uv', 'optimize', 'configure', 'game']) {
       await page.locator(`[data-mesh-mode="${mode}"]`).click();
       await expect(page.locator(`[data-mesh-mode="${mode}"]`)).toHaveAttribute('aria-pressed', 'true');

@@ -47,7 +47,7 @@ test('identifiants : un nom devient un identifiant libre', () => {
 });
 
 test('modèles : chacun écrit des réactions valides avec les objets de la salle, la sélection d’abord', () => {
-  const room = base();
+  const room = base({ entities: [...base().entities, ...['s2', 's3'].map(id => ({ ...toggle(id), label: id }))] });
   for (const model of reactionModels) {
     const result = applyModel(room, model, ['q']);
     expect('refusal' in result ? result.refusal : '', model.id).toBe('');
@@ -74,6 +74,26 @@ test('modèle « Deux plaques ensemble » joué : la porte s’ouvre avec les de
   world.force('p', false);
   ticks(world, 2);
   expect(world.signalValue('d')).toBe(false);
+});
+
+test('modèle « Trois boutons dans l’ordre » joué : une erreur fait recommencer, le bon ordre ouvre', () => {
+  const room = base({ entities: [...base().entities, toggle('s2'), toggle('s3')] });
+  const made = applyModel(room, reactionModels.find(model => model.id === 'in-order')!);
+  if ('refusal' in made) throw new Error(made.refusal);
+  const order = made.reactions.map(item => (item.when[0] as { entity: string }).entity);
+  expect(new Set(order).size).toBe(3);
+  const world = new World(roomSchema.parse(made.room));
+  const press = (rank: number) => {
+    const entity = world.room.entities.find(item => item.id === order[rank - 1])!;
+    world.player.splice(0, 3, entity.position[0], 0, entity.position[2] + 0.45);
+    expect(world.apply({ type: 'interact', entity: entity.id })).toBe(true);
+    ticks(world, 3);
+    return world.signalValue('d');
+  };
+  expect([1, 3, 2, 3].map(press)).toEqual([false, false, false, false]);
+  expect([1, 2, 3].map(press)).toEqual([false, false, true]);
+  // Solved: a button pressed again closes nothing.
+  expect(press(2)).toBe(true);
 });
 
 test('à vérifier : boucle sans attente, message jamais attendu, mémoire jamais lue', () => {
