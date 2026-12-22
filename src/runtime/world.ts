@@ -2283,7 +2283,10 @@ export class World {
       const door = own.sort((a, b) => away(a) - away(b))[0];
       if (!door) continue;
       const [cx, , cz] = this.position(entity);
-      return { lift: entity.id, facing: Math.atan2(-(door.position[0] - cx), -(door.position[2] - cz)) };
+      // Square to the wall of that door (ASC-3: its two leaves stand off the cabin's middle).
+      const [dx, dz] = [door.position[0] - cx, door.position[2] - cz];
+      const [nx, nz] = Math.abs(dx) / entity.size[0] > Math.abs(dz) / entity.size[2] ? [Math.sign(dx), 0] : [0, Math.sign(dz)];
+      return { lift: entity.id, facing: Math.atan2(-nx, -nz) };
     }
     return undefined;
   }
@@ -2344,7 +2347,8 @@ export class World {
         }
         return false;
       },
-      shut: entity => entity.mechanism?.type !== 'elevator' || !(entity.mechanism.landings ?? []).some(ids => ids.some(id => this.outputs.get(id) === true)),
+      // Its doors, not its lamps: a lamp stays lit while the cabin waits doors shut (ASC-3).
+      shut: entity => entity.mechanism?.type !== 'elevator' || !(entity.mechanism.landings ?? []).some(ids => ids.some(id => this.outputs.get(id) === true && this.entities.get(id)?.mechanism?.type !== 'lamp')),
       moved: (entity, delta) => {
         const cargo = carried.get(entity.id) ?? [];
         if (!cargo.length) return;

@@ -30,13 +30,29 @@ it('pose des portes d’ascenseur, une cabine, un bouton et un voyant à chaque 
   const deck = room.entities.find(entity => entity.mechanism?.type === 'elevator')!;
   const config = deck.mechanism?.type === 'elevator' ? deck.mechanism : undefined;
   expect(config?.landings).toHaveLength(3);
-  // A landing door, its lamp, and the cabin's own door (ASC-2) on every floor's list.
-  expect(config?.landings?.every(ids => ids.length === 3)).toBe(true);
-  // Three walls, the cabin's door on the side of the landing doors (ASC-2) and a roof, riding the platform.
+  // A landing door, its lamp, and the cabin's own two leaves (ASC-2, ASC-3) on every floor's list.
+  expect(config?.landings?.every(ids => ids.length === 4)).toBe(true);
+  // ASC-3: its doors close by themselves after 6 s; carpet on its floor.
+  expect(config?.doorTime).toBe(6);
+  expect(deck.surface?.material).toBe('carpet');
+  // Three walls in two parts (trim up to 1,2 m, metal above), a front round the doorway and its two
+  // leaves (ASC-3: the landing's lift doors, doubled), a mirror, the panel and its buttons, a roof and its light.
   const cabin = room.entities.filter(entity => entity.parent === deck.id);
-  expect(cabin).toHaveLength(5);
-  expect(cabin.filter(entity => entity.solid)).toHaveLength(4);
-  expect(cabin.filter(entity => entity.mechanism?.type === 'door')).toHaveLength(1);
+  expect(cabin).toHaveLength(18);
+  expect(cabin.filter(entity => entity.solid)).toHaveLength(11);
+  const leaves = cabin.filter(entity => entity.mechanism?.type === 'door');
+  expect(leaves).toHaveLength(2);
+  expect(leaves.every(leaf => leaf.model === 'elevator-doors')).toBe(true);
+  // Facing the door from inside (towards −x here), the panel is on the right (−z), the mirror behind.
+  expect(leaves[0]!.position[0]).toBeLessThan(deck.position[0] - 0.85);
+  const panel = cabin.find(entity => entity.id.endsWith('-panneau'))!;
+  expect(panel.position[2]).toBeLessThan(deck.position[2] - 0.3);
+  const mirror = cabin.find(entity => entity.id.endsWith('-miroir'))!;
+  expect(mirror.position[0]).toBeGreaterThan(deck.position[0] + 0.8);
+  expect(cabin.filter(entity => entity.id.includes('-bouton-'))).toHaveLength(3);
+  expect(cabin.find(entity => entity.id.endsWith('-plafonnier'))?.surface?.emission).toBeGreaterThan(0);
+  // The leaves slide apart along the wall, behind the front (out of the cabin's doorway).
+  expect(leaves.map(leaf => leaf.mechanism?.type === 'door' ? Math.sign(leaf.mechanism.travel[2]) : 0).sort()).toEqual([-1, 1]);
   // ASC-2: no floor or ceiling left in the shaft between the bottom and the top.
   const shaft = plan.rooms.filter(item => item.core)[0]!;
   const inShaft = (entity: (typeof room.entities)[number]) => (entity.structure === 'floor' || entity.structure === 'ceiling') && !entity.mechanism &&
@@ -76,11 +92,12 @@ it('ouvre le palier où attend la cabine, ferme avant de partir et emporte ses p
   expect(surface()).toBeCloseTo(deck.position[1] + deck.size[1] / 2, 3);
   const wallStart = world.position(wall)[1];
   // ASC-2: R-01 turned to face the cabin's door while it travels.
-  const facing = () => Math.atan2(-(world.position(door)[0] - deck.position[0]), -(world.position(door)[2] - deck.position[2]));
+  // Square to the wall of its doors (here −x): heading π/2.
+  const facing = () => Math.PI / 2;
   tick(60);
   expect(Math.abs(Math.atan2(Math.sin(world.heading - facing()), Math.cos(world.heading - facing())))).toBeLessThan(0.05);
   expect(world.liftRide).toBeDefined();
-  tick(30 * 30);
+  tick(30 * 13);
   expect(surface()).toBeCloseTo(storeyElevation(plan, 2) + 0.06, 2);
   expect(world.player[1]).toBeCloseTo(surface(), 2);
   expect(world.position(wall)[1] - wallStart).toBeCloseTo(storeyElevation(plan, 2), 2);
@@ -88,4 +105,45 @@ it('ouvre le palier où attend la cabine, ferme avant de partir et emporte ses p
   expect(bottom!.some(id => world.active(id))).toBe(false);
   expect(world.active(door.id)).toBe(true);
   expect(world.liftRide).toBeUndefined();
+});
+
+it('referme ses portes après un moment, garde le voyant, rouvre à l’appel et jamais sur R-01 (ASC-3)', () => {
+  const { room } = level();
+  const world = new World(room);
+  const deck = world.room.entities.find(entity => entity.mechanism?.type === 'elevator')!;
+  const config = deck.mechanism?.type === 'elevator' ? deck.mechanism : undefined;
+  const bottom = config!.landings![0]!;
+  const doors = bottom.filter(id => !id.includes('-voyant-'));
+  const lamp = bottom.find(id => id.includes('-voyant-'))!;
+  const tick = (seconds: number) => { for (let i = 0; i < seconds * 30; i++) world.drive(0, 0, 1 / 30); };
+  // R-01 in the middle of the cabin, its panel at hand.
+  world.player.splice(0, 3, deck.position[0], deck.position[1] + deck.size[1] / 2, deck.position[2]);
+  tick(5);
+  expect(doors.every(id => world.active(id))).toBe(true);
+  tick(1.5);
+  // Shut by their timer: the cabin is still there, its lamp says so.
+  expect(doors.some(id => world.active(id))).toBe(false);
+  expect(world.active(lamp)).toBe(true);
+  // Called at its own floor: they open again for another 6 s.
+  expect(world.apply({ type: 'call-lift', entity: deck.id, stop: 0 })).toBe(true);
+  tick(0.2);
+  expect(doors.every(id => world.active(id))).toBe(true);
+  // R-01 in the doorway (between the landing door and the cabin): they stay open past the time.
+  const landing = world.room.entities.find(entity => entity.id === bottom.find(id => id.startsWith('plan-door-')))!;
+  const leaf = world.room.entities.find(entity => entity.id === doors.find(id => id.includes('-porte-')))!;
+  world.player.splice(0, 3, (landing.position[0] + leaf.position[0]) / 2, 0, deck.position[2]);
+  tick(8);
+  expect(doors.some(id => world.active(id))).toBe(true);
+});
+
+it('garde la gaine éclairée même découpée dans une pièce noire (ASC-3)', async () => {
+  const { darkRooms } = await import('../src/content/engine-settings');
+  const { litShafts } = await import('../src/content/room-rects');
+  const { plan, room } = level();
+  // The rooms dark, as the shaft that copied their light.
+  const dim = { ...plan, rooms: plan.rooms.map(item => ({ ...item, light: 'dark' as const })) };
+  const shafts = dim.rooms.map(item => item.core !== undefined);
+  expect(darkRooms(dim, room.entities).filter((dark, index) => shafts[index] && dark)).toEqual([]);
+  expect(litShafts(dim).rooms.filter(item => item.core).every(item => item.light === 'warm')).toBe(true);
+  expect(litShafts(dim).rooms.filter(item => !item.core).every(item => item.light === 'dark')).toBe(true);
 });

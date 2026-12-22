@@ -28,7 +28,7 @@ describe('cages d’escalier sur plusieurs étages', () => {
         expect(rooms.map(item => item.storey ?? 0).sort()).toEqual([0, 1, 2, 3]);
         if (kind === 'lift') {
           expect(plan.lifts?.filter(item => item.core === id)).toHaveLength(1);
-          expect(plan.lifts![0]!.width).toBe(climber === 'human' ? 1.4 : 1);
+          expect(plan.lifts![0]!.width).toBe(climber === 'human' ? 2 : 1.8);
         } else expect(plan.stairs.filter(item => item.core === id)).toHaveLength(3);
         // The rooms on the ground floor are joined to the core.
         expect(plan.doors.some(door => (door.storey ?? 0) === 0)).toBe(true);
@@ -62,7 +62,7 @@ describe('cages d’escalier sur plusieurs étages', () => {
 describe('identifiants des cages', () => {
   it('donne cage-2 à la deuxième cage, quel que soit le nombre de ses pièces', () => {
     const first = made('lift', 'human', 2, beside(3, 3));
-    const second = addCore(first.plan, { kind: 'lift', climber: 'robot', from: 0, to: 1, rect: { x: room.x + room.width, z: room.z + 3, width: 2, depth: 2 }, link: 'passage' });
+    const second = addCore(first.plan, { kind: 'lift', climber: 'robot', from: 0, to: 1, rect: { x: room.x + room.width, z: room.z + 3, width: 2.1, depth: 2.1 }, link: 'passage' });
     if ('reason' in second) throw new Error(second.reason);
     expect(second.id).toBe('cage-2');
   });

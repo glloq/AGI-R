@@ -210,6 +210,8 @@ export const mechanismFields: MechanismFields = {
     dwell: seconds('Pause en haut et en bas', 0, 30),
     // ESC-3: set from the floor plan's lift (its storeys and panel), in « Escaliers et ascenseurs ».
     stops: custom('Arrêts'), fake: custom('Arrêts'), labels: custom('Arrêts'), calls: custom('Arrêts'), landings: custom('Arrêts'),
+    // ASC-3: its landing doors close by themselves after this time (absent: open while it waits).
+    doorTime: { kind: 'number', label: 'Portes ouvertes pendant', unit: 's', min: 1, max: 60, step: 0.5, optional: true, help: 'Les portes se referment seules après ce temps ; un appel à l’étage les rouvre. Vide : ouvertes tant que la cabine attend.' },
   },
   light: {
     kind: custom('Éclairage'), style: custom('Éclairage'), intensity: custom('Éclairage'), range: custom('Éclairage'), angle: custom('Éclairage'),

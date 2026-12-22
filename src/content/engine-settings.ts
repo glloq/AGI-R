@@ -109,13 +109,21 @@ export function adaptiveResolutionAllowed(settings?: EngineSettings) {
 const DIM_MODES = new Set(['emergency', 'dim', 'dark']);
 
 export function darkRooms(
-  plan: { readonly rooms: readonly (Parameters<typeof inRoom>[0] & { readonly light?: string | undefined; readonly fixtures?: { readonly kind: string } | undefined })[] },
+  plan: {
+    readonly rooms: readonly (Parameters<typeof inRoom>[0] & { readonly light?: string | undefined; readonly fixtures?: { readonly kind: string } | undefined; readonly core?: string | undefined })[];
+    readonly lifts?: readonly { readonly core?: string | undefined }[] | undefined;
+  },
   entities: readonly { readonly id?: string; readonly position: readonly number[]; readonly mechanism?: { readonly type: string; readonly on?: unknown } }[],
 ): boolean[] {
   // The strips inside a duct light the duct, not its room (RENDU-3, note 86 of greg).
   const lamps = entities.filter(entity => entity.mechanism?.type === 'light' && entity.mechanism.on && !entity.id?.startsWith('plan-duct-')).map(entity => entity.position);
   // A glowing ceiling (MS-3) lights its room without a lamp.
-  const lit = plan.rooms.map(room => (room.fixtures?.kind === 'glow' && room.light !== 'dark') || lamps.some(([x = 0, , z = 0]) => inRoom(room, x, z)));
+  // The shaft of a lift with a cabin (lot ASC-3, greg: « bien gérer la contamination de lumière si ça
+  // ouvre vers une pièce sombre ») is lit by its cabin's ceiling, whatever the room it was cut from:
+  // open on a dark room, its light spills out by the doorway while the doors are open (GR-5c).
+  const cabins = new Set((plan.lifts ?? []).flatMap(lift => (lift.core ? [lift.core] : [])));
+  const shaft = (room: (typeof plan.rooms)[number]) => room.core !== undefined && cabins.has(room.core);
+  const lit = plan.rooms.map(room => shaft(room) || (room.fixtures?.kind === 'glow' && room.light !== 'dark') || lamps.some(([x = 0, , z = 0]) => inRoom(room, x, z)));
   // A room in a dim light mode (EX-1) is dark whatever its lamps: the head lamp casts there.
-  return lit.map((on, index) => (!on && lit.includes(true)) || DIM_MODES.has(plan.rooms[index]!.light ?? ''));
+  return lit.map((on, index) => (!on && lit.includes(true)) || (DIM_MODES.has(plan.rooms[index]!.light ?? '') && !shaft(plan.rooms[index]!)));
 }

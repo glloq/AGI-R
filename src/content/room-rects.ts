@@ -35,6 +35,18 @@ export const GLOW_LIFT = 1.25;
  * room's), lifted a notch when its ceiling glows (MS-3) and scaled by its strength (`lightLevel`);
  * undefined when unchanged (white: the level's light as it is).
  */
+/**
+ * The plan's rooms as they are lit (lot ASC-3): the shaft of a lift with a cabin is lit by its
+ * cabin's ceiling, in a warm light, even when it was cut from a dark room (its own light copied
+ * from it): open on that dark room, its light spills out by the doorway (GR-5c), not the reverse.
+ */
+export function litShafts<P extends { readonly rooms: readonly { readonly core?: string | undefined; readonly light?: RoomLightMode | undefined }[]; readonly lifts?: readonly { readonly core?: string | undefined }[] | undefined }>(plan: P): P {
+  const cabins = new Set((plan.lifts ?? []).flatMap(lift => (lift.core ? [lift.core] : [])));
+  if (!cabins.size) return plan;
+  const dim = new Set<string>(['emergency', 'dim', 'dark']);
+  return { ...plan, rooms: plan.rooms.map(room => (room.core && cabins.has(room.core) && room.light && dim.has(room.light) ? { ...room, light: 'warm' } : room)) };
+}
+
 export function roomTint(room: { readonly light?: RoomLightMode; readonly fixtures?: { readonly kind: string }; readonly lightLevel?: number }, fallback?: readonly [number, number, number]): readonly [number, number, number] | undefined {
   const base = room.light ? ROOM_LIGHT_TINTS[room.light] : fallback;
   const lift = (room.fixtures?.kind === 'glow' && room.light !== 'dark' ? GLOW_LIFT : 1) * (room.lightLevel ?? 1);

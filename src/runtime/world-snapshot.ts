@@ -86,6 +86,8 @@ export const worldSnapshotSchema = z.strictObject({
     offset: positive, direction: z.union([z.literal(-1), z.literal(0), z.literal(1)]), wait: positive,
     /** Lot ESC-3 (optional): the stop called, the way it was going between its ends. */
     goal: z.optional(positive), heading: z.optional(z.union([z.literal(-1), z.literal(1)])),
+    /** Lots ASC-1 and ASC-3 (optional): seconds its doors have been shut before it leaves, open at a floor. */
+    closing: z.optional(positive), opened: z.optional(positive),
   })), {}),
   body: z._default(z.strictObject({
     head: finite, lamp: z.boolean(), charge: z.nullable(positive), aim: z.optional(z.tuple([finite, finite, finite])),
