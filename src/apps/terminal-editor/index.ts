@@ -1,5 +1,6 @@
 import { mountCastBar } from './cast-bar';
 import './terminal-editor.css';
+import type { LogicOpen } from '../../content/level-logic';
 import type { Room } from '../../content/room';
 import { aiCast, type AiCastId } from '../../content/ai-cast';
 import type { mountSandboxEditor } from '../sandbox-editor';
@@ -11,6 +12,7 @@ import { renderExchange, renderExchangeList, renderTemplates } from './exchanges
 import { renderKeywords } from './keywords';
 import { renderMoods } from './moods';
 import { renderDialogueEditor, renderDialogueModels, type DialogueEditorState } from './dialogue-editor';
+import { dialogueCue, dialoguesFrom, withDialogueFrom } from '../../content/dialogue-object';
 import { threeColumns } from '../panel-columns';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
@@ -20,6 +22,8 @@ export interface TerminalEditorHost {
   readonly host: HTMLElement;
   readonly editor: Editor;
   session(): Session;
+  /** LIENS-1 (docs/140): opens a line of the logic in the atelier that edits it. */
+  openLogic?(target: LogicOpen): void;
 }
 export type TerminalEditor = ReturnType<typeof mountTerminalEditor>;
 
@@ -141,6 +145,30 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     tab = 'ia-dialogues';
   }
 
+  /**
+   * LIENS-2 (docs/140): the object chosen in « Construire » stays at hand: the dialogues it
+   * launches, and a new one launched by it (with its reaction of « Orchestrer », one undo step).
+   */
+  function chosenObject() {
+    const current = room();
+    const entity = editor.selection;
+    const cue = current && entity && dialogueCue(current, entity);
+    if (!cue) return undefined;
+    const box = h('section', { className: 'dlg-object' }, h('b', { textContent: `Objet choisi : « ${entity.label} »` }));
+    box.dataset.dlgObject = entity.id;
+    for (const item of dialoguesFrom(current, entity.id)) {
+      box.append(button(item.label, () => { castBar.choose(item.who ?? 'zia'); openDialogue(item.id); render(); }, `Ouvrir « ${item.label} », que « ${entity.label} » lance`, { dlgObjectOpen: item.id }));
+    }
+    box.append(button(`＋ ${aiCast[castBar.chosen()].name} parle quand il ${cue.label}`, () => {
+      const latest = room();
+      const made = latest && withDialogueFrom(latest, entity, castBar.chosen());
+      if (!made) { report('Pas de nouveau dialogue : le niveau en a déjà le nombre maximal.'); return; }
+      openDialogue(made.dialogue.id);
+      if (commitRoom(made.room)) report(`Nouveau dialogue, lancé quand « ${entity.label} » ${cue.label}. Annuler retire les deux.`);
+    }, `Un nouveau dialogue et la réaction qui le lance quand « ${entity.label} » ${cue.label}`, { dlgObjectAdd: '' }));
+    return box;
+  }
+
   function renderPanel() {
     panel.replaceChildren();
     settings.replaceChildren();
@@ -149,8 +177,13 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     const exchanges = { room: () => room(), commit: (candidate: Room) => commitRoom(candidate), report: (text: string) => report(text), chosen: () => exchange, choose: (id: string | undefined) => { exchange = id; render(); },
       openDialogue: (id: string) => { openDialogue(id); render(); }, who: () => castBar.chosen() };
     const dialogueHost = { room: () => room(), commit: (candidate: Room) => commitRoom(candidate), report: (text: string) => report(text), refresh: () => render(), who: () => castBar.chosen(), choose: (who: AiCastId) => { castBar.choose(who); render(); },
-      adopt: (who: AiCastId) => castBar.choose(who), showModels: () => { tab = 'templates'; render(); }, showDialogues: () => { tab = 'ia-dialogues'; render(); } };
-    if (tab === 'ia-dialogues') renderDialogueEditor(dialogueHost, dialogueState, library, panel, settings);
+      adopt: (who: AiCastId) => castBar.choose(who), showModels: () => { tab = 'templates'; render(); }, showDialogues: () => { tab = 'ia-dialogues'; render(); },
+      ...(lab.openLogic ? { openLogic: lab.openLogic } : {}) };
+    if (tab === 'ia-dialogues') {
+      renderDialogueEditor(dialogueHost, dialogueState, library, panel, settings);
+      const box = chosenObject();
+      if (box) library.prepend(box);
+    }
     else if (tab === 'exchanges') { renderExchangeList(exchanges, library); renderExchange(exchanges, panel, settings); }
     else if (tab === 'moods') renderMoods({ ...exchanges, open: id => { exchange = id; tab = 'exchanges'; render(); } }, panel, settings);
     else if (tab === 'keywords') renderKeywords(exchanges, panel, settings);
@@ -227,6 +260,12 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     /** Opens the page (from an object of « Construire »): the AIs' dialogues. */
     async open(_entity?: string) {
       void _entity;
+      await setOn(true);
+      render();
+    },
+    /** LIENS-1 (docs/140): « Quand le joueur écrit », the words an AI listens to. */
+    async openKeywords() {
+      tab = 'keywords';
       await setOn(true);
       render();
     },

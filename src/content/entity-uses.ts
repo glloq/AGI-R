@@ -1,0 +1,121 @@
+import { entityUsage, removeEntityReferences } from './animation/edit';
+import type { LogicOpen } from './level-logic';
+import { reactionEntities, type Condition, type Reaction, type Step, type Trigger } from './reactions';
+import type { Entity, Room } from './room';
+
+/**
+ * LIENS-3 (docs/140): what else in the level relies on objects about to be deleted, where each use
+ * is edited, and the level without those uses. Pure; the room's schema has the last word.
+ */
+export interface EntityUse {
+  readonly text: string;
+  /** The line that names the object, in the atelier that edits it. */
+  readonly open?: LogicOpen | undefined;
+  /** The user of the object cannot do without it: to settle by hand first. */
+  readonly blocks?: true;
+}
+
+const quoted = (text: string) => `« ${text} »`;
+
+/** What a holder of the room needs the object for: it has no meaning without it. */
+function holds(entity: Entity, ids: ReadonlySet<string>): string | undefined {
+  const mechanism = entity.mechanism;
+  if (mechanism?.type === 'socket' && ids.has(mechanism.item)) return `Le socle ${quoted(entity.label)} l’attend.`;
+  if (mechanism?.type === 'decal' && mechanism.light !== undefined && ids.has(mechanism.light)) return `Le marquage ${quoted(entity.label)} apparaît sous sa lumière.`;
+  if (mechanism?.type === 'printer' && ids.has(mechanism.sheet)) return `L’imprimante ${quoted(entity.label)} sort cette feuille.`;
+  return undefined;
+}
+
+const namedByTrigger = (trigger: Trigger, ids: ReadonlySet<string>) => ('entity' in trigger && ids.has(trigger.entity)) || ('terminal' in trigger && ids.has(trigger.terminal));
+const namedByStep = (step: Step, ids: ReadonlySet<string>) => ('entity' in step && typeof step.entity === 'string' && ids.has(step.entity))
+  || (step.do === 'terminal' && ids.has(step.terminal)) || (step.do === 'shot' && step.of !== undefined && ids.has(step.of));
+
+/** The condition without its terms on the objects; undefined when it had no other. */
+function trimmedCondition(condition: Condition, ids: ReadonlySet<string>): Condition | undefined {
+  const terms = condition.terms.filter(term => !('entity' in term && ids.has(term.entity)));
+  if (terms.length === condition.terms.length) return condition;
+  if (!terms.length) return undefined;
+  return { ...condition, terms, ...(condition.count === undefined ? {} : { count: Math.min(condition.count, terms.length) }) };
+}
+
+function trimmedSteps(steps: readonly Step[], ids: ReadonlySet<string>): Step[] {
+  return steps.flatMap((step): Step[] => {
+    if (namedByStep(step, ids)) return [];
+    if (step.do === 'repeat') {
+      const inner = trimmedSteps(step.steps, ids);
+      return inner.length ? [{ ...step, steps: inner }] : [];
+    }
+    if (step.do === 'if') {
+      const condition = trimmedCondition(step.if, ids);
+      const then = trimmedSteps(step.then, ids);
+      // Without its question, or with nothing left to do, a branch would mean something else.
+      if (!condition || !then.length) return [];
+      const other = step.else && trimmedSteps(step.else, ids);
+      const next = { ...step, if: condition, then };
+      if (other?.length) return [{ ...next, else: other }];
+      delete next.else;
+      return [next];
+    }
+    return [step];
+  });
+}
+
+/**
+ * The reaction without the objects. Undefined when nothing triggers it any more, when it does
+ * nothing, or when its whole condition was about them (it would otherwise run every time).
+ */
+function trimmedReaction(reaction: Reaction, ids: ReadonlySet<string>): Reaction | undefined {
+  const when = reaction.when.filter(trigger => !namedByTrigger(trigger, ids));
+  const steps = trimmedSteps(reaction.do, ids);
+  const condition = reaction.if && trimmedCondition(reaction.if, ids);
+  if (!when.length || !steps.length || (reaction.if && !condition)) return undefined;
+  return { ...reaction, when, do: steps, ...(condition ? { if: condition } : {}) };
+}
+
+const touches = (reaction: Reaction, ids: ReadonlySet<string>) =>
+  [...reactionEntities(reaction)].some(id => ids.has(id)) || JSON.stringify(trimmedReaction(reaction, ids)) !== JSON.stringify(reaction);
+
+/** Every use of the objects by the rest of the level, the ones that block first. */
+export function entityUses(room: Room, ids: ReadonlySet<string>): EntityUse[] {
+  const names = new Map(room.entities.map(entity => [entity.id, entity.label]));
+  const name = (id: string) => quoted(names.get(id) ?? id);
+  const uses: EntityUse[] = [];
+  for (const entity of room.entities) {
+    const text = ids.has(entity.id) ? undefined : holds(entity, ids);
+    if (text) uses.push({ text, open: { at: 'object', entity: entity.id }, blocks: true });
+  }
+  for (const link of room.links) {
+    if (ids.has(link.from) === ids.has(link.to)) continue;
+    uses.push({ text: ids.has(link.from) ? `Un fil commande ${name(link.to)}.` : `Un fil vient de ${name(link.from)}.`, open: { at: 'rule', to: link.to, input: link.input ?? 'in' } });
+  }
+  for (const reaction of room.reactions ?? []) if (touches(reaction, ids)) {
+    uses.push({ text: `La réaction ${quoted(reaction.label)} s’en sert : elle ${trimmedReaction(reaction, ids) ? 'garde le reste' : 'disparaîtrait'}.`, open: { at: 'reaction', id: reaction.id } });
+  }
+  for (const step of room.objectives?.steps ?? []) if (ids.has(step.signal)) {
+    uses.push({ text: `L’objectif ${quoted(step.label ?? step.id)} l’observe.`, open: { at: 'objectives' } });
+  }
+  const seen = new Set<string>();
+  for (const id of ids) for (const use of entityUsage(room.animations, id)) {
+    if (seen.has(use.label)) continue;
+    seen.add(use.label);
+    uses.push({ text: `Animé ou suivi par ${use.label}.`, open: { at: 'animation', clip: use.clip } });
+  }
+  return uses;
+}
+
+/** The room without the objects and without what the rest of the level said of them. */
+export function withoutEntities(room: Room, ids: ReadonlySet<string>): Room {
+  const next: Room = {
+    ...room,
+    entities: room.entities.filter(entity => !ids.has(entity.id)),
+    links: room.links.filter(link => !ids.has(link.from) && !ids.has(link.to)),
+  };
+  if (room.reactions) next.reactions = room.reactions.flatMap(reaction => touches(reaction, ids) ? trimmedReaction(reaction, ids) ?? [] : [reaction]);
+  if (room.animations) next.animations = removeEntityReferences(room.animations, ids);
+  if (room.objectives) {
+    const steps = room.objectives.steps.filter(step => !ids.has(step.signal));
+    if (steps.length) next.objectives = { ...room.objectives, steps };
+    else delete next.objectives;
+  }
+  return next;
+}

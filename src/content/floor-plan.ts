@@ -1563,6 +1563,8 @@ export function structureChange(before: Room, after: Room, unlocked: ReadonlySet
     // Unlocked in the scene tree (its crossed arrows): the author edits it by hand.
     if (!entity.structure || unlocked.has(entity.id)) continue;
     const now = next.get(entity.id);
+    // LIENS-7: the approach volume of a door the author now commands leaves with its wire.
+    if (!now && entity.structure === 'trigger' && after.floorPlan?.doors.some(door => `plan-zone-${door.id}` === entity.id && !door.auto)) continue;
     const moved = !now || now.structure !== entity.structure || now.position.some((value, axis) => Math.abs(value - entity.position[axis]!) > EPS) ||
       now.size.some((value, axis) => Math.abs(value - entity.size[axis]!) > EPS) || (now.yaw ?? 0) !== (entity.yaw ?? 0) ||
       JSON.stringify(now.tilt ?? null) !== JSON.stringify(entity.tilt ?? null);

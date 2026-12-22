@@ -22,7 +22,7 @@ export type LevelIssue = {
   /** Entity to select to fix it. */
   readonly entity?: string;
   /** Tab of the level settings to open to fix it. */
-  readonly tab?: 'general' | 'ambience' | 'robot' | 'ghost' | 'browser' | 'loading' | 'engine';
+  readonly tab?: 'general' | 'ambience' | 'objectives' | 'robot' | 'ghost' | 'browser' | 'loading' | 'engine';
   /** A fix the level settings offer in one step: `palette`, every colour off the fixed palette brought back (`snapToPalette`). */
   readonly fix?: 'palette';
 };

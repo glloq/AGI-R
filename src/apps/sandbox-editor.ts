@@ -8,8 +8,12 @@ import { withCapsuleBattery } from '../content/capsule';
 import { levelPalette, type LevelPalette } from '../content/mesh-palette';
 import { paletteSwatches } from './palette-swatches';
 import { pictureKey } from './picture-key';
-import { entityUsage, removeEntityReferences } from '../content/animation/edit';
-import { reactionEntities } from '../content/reactions';
+import { releaseApproach, takenDoors } from '../content/approach-door';
+import { withFreshLabels } from '../content/fresh-label';
+import { entityUses, withoutEntities } from '../content/entity-uses';
+import type { LogicOpen } from '../content/level-logic';
+import { askRemoval } from './removal-dialog';
+import { linkedToNew } from '../content/link-next';
 import { ambianceCost, ambianceOf, ambiancePresets, ambianceRefusal, setAmbiance, type AmbianceMode } from '../content/ambiance';
 import { detects, isInteractive, objectActions, objectTriggers, reactionObjects, reactionsCommanding, reactionsOf, roleWords } from '../content/reaction-words';
 import { ports, type Entity, type Room } from '../content/room';
@@ -151,6 +155,8 @@ export interface EditorHost {
   rebuild(room: Room, editable: boolean): void;
   /** Opens « Orchestrer » on a reaction, or starts one from the selection (docs/45). */
   reactions?(request: { readonly open: string } | { readonly create: 'when' | 'do' }): void;
+  /** Opens a line of the level's logic in the atelier that edits it (docs/140). */
+  openLogic?(target: LogicOpen): void;
   /** Opens the atelier Meshs on the model that draws this entity (lot C1). */
   openMeshes?(entity: Entity): void;
   /** Opens the atelier Meshs on a whole assembly of the level, as one mechanism (lot MA-1). */
@@ -159,6 +165,8 @@ export interface EditorHost {
   routesOpened?(): void;
   /** Adds a catalogue item at the view centre (the rail's speakers and cameras, lots CO-7 and CO-8). */
   addItem?(value: string): void;
+  /** Opens a tool of « Outils » (« Créer et relier » a door: LIENS-4). */
+  openTool?(key: string): void;
   /** A model of « Outils » dragged towards the view (lot PF-3), as from the catalogue. */
   dragItem?: { start(value: string): void; end(): void };
   /** Opens the floor plan on a duct (the « Conduits » tool, lot CD-1). */
@@ -986,6 +994,36 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     box.replaceChildren(title, ...items, tools);
   }
 
+  /** The control whose next placed object is linked to it (« Créer et relier », LIENS-4). */
+  let linkNext: string | undefined;
+  /** What a control may command, made and linked in one step: no need to place both, then link. */
+  function createTargets(current: Entity) {
+    const row = document.createElement('div');
+    row.className = 'connection-create';
+    row.dataset.connectionCreate = '';
+    const title = document.createElement('span');
+    title.textContent = 'Créer et relier';
+    const make = (label: string, hint: string, key: string, go: () => void) => {
+      const node = document.createElement('button');
+      Object.assign(node, { type: 'button', textContent: label, title: hint });
+      node.dataset.createTarget = key;
+      node.onclick = () => { linkNext = current.id; go(); };
+      return node;
+    };
+    const place = (value: string) => () => {
+      host.addItem!(value);
+      if (linkNext === current.id) { linkNext = undefined; message.textContent = 'Rien n’a été posé : montrez du sol au centre de la vue, puis recommencez.'; }
+    };
+    row.append(title,
+      ...(host.openTool ? [make('+ Porte…', `Choisir une porte et la poser sur un mur : « ${current.label} » l’ouvrira`, 'door', () => {
+        host.openTool!('doors');
+        message.textContent = `Cliquez sur un mur : la porte posée sera ouverte par « ${current.label} ».`;
+      })] : []),
+      make('+ Voyant', `Un voyant posé au centre de la vue, allumé par « ${current.label} »`, 'lamp', place('lamp')),
+      make('+ Sortie', `Une sortie verrouillée, déverrouillée par « ${current.label} » : elle finit le niveau`, 'exit', place('exit')));
+    return row;
+  }
+
   /**
    * Wiring of the selection only (docs/34 § 5.5): each input with its source, the output with its
    * destinations, by name; a list to link what is still free. Same rules as before: typed
@@ -1081,6 +1119,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       const label = document.createElement('label');
       label.append(`Relier la sortie (${signalName(output.type)}) à`, choose);
       rows.push(label);
+      if (output.type === 'boolean' && host.addItem) rows.push(createTargets(current!));
     }
     connections.replaceChildren(...rows);
     showReactions(current);
@@ -1118,6 +1157,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   function select(id: string | undefined, keepGroup = false) {
     if (!keepGroup) extra.clear();
     const changed = id !== selected;
+    // Another object chosen before anything was placed: the author moved on.
+    if (id && id !== linkNext) linkNext = undefined;
     selected = id;
     if (changed) fields.selectFace('');
     if (id) lines.select(undefined);
@@ -1240,6 +1281,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       const entities = (candidate as Room).entities;
       if (entities.some(entity => entity?.physics && fitPhysics(entity) !== entity)) candidate = { ...candidate, entities: entities.map(entity => (entity?.physics ? fitPhysics(entity) : entity)) };
     }
+    // LIENS-4: the object asked for from a control is linked to it, in this same step of undo.
+    const linked = linkNext && candidate && typeof candidate === 'object' && Array.isArray((candidate as Room).entities) ? linkedToNew(draft, candidate as Room, linkNext) : undefined;
+    const source = linkNext;
+    if (linked) candidate = linked.room;
+    // LIENS-7: a door the author now commands stops opening at the approach.
+    if (candidate && typeof candidate === 'object' && Array.isArray((candidate as Room).links)) candidate = releaseApproach(candidate as Room).room;
     const parsed = roomSchema.safeParse(candidate);
     if (!parsed.success) {
       message.textContent = describeError(parsed.error);
@@ -1265,7 +1312,15 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const previous = draft;
     draft = accepted;
     show(draft, previous);
-    message.textContent = 'Salle modifiée. « Jouer » relance la simulation depuis cette version.';
+    const taken = takenDoors(previous, draft);
+    message.textContent = taken.length ? `${taken.map(door => `« ${door.label} »`).join(', ')} ne s’ouvre plus à l’approche de R-01 : elle attend maintenant ce qui la commande.`
+      : 'Salle modifiée. « Jouer » relance la simulation depuis cette version.';
+    if (linked) {
+      linkNext = undefined;
+      message.textContent = `« ${draft.entities.find(item => item.id === source)?.label} » commande maintenant « ${linked.target.label} » (Ctrl+Z retire l’objet et son lien).`;
+    } else if (source && draft.entities.some(item => !previous.entities.some(other => other.id === item.id))) {
+      message.textContent = 'Posé, mais pas relié : rien ne s’y commande. Une porte s’ouvre seulement s’il y a une pièce derrière elle.';
+    }
     select(draft.entities.some(item => item.id === keepSelection) ? keepSelection : undefined);
     return true;
   }
@@ -2030,38 +2085,18 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       return;
     }
     const ids = new Set(members.map(item => item.id));
-    const referenced = members.find(current => draft!.links.some(link => (link.from === current.id && !ids.has(link.to)) || (link.to === current.id && !ids.has(link.from))) ||
-        draft!.entities.some(item => !ids.has(item.id) && ((item.mechanism?.type === 'socket' && item.mechanism.item === current.id) ||
-          (item.mechanism?.type === 'decal' && item.mechanism.light === current.id) ||
-          (item.mechanism?.type === 'printer' && item.mechanism.sheet === current.id))));
-    if (referenced) {
-      message.textContent = `« ${referenced.label} » est encore référencé (signal, socle, marquage ou imprimante) : retirez d’abord la référence.`;
-      return;
-    }
-    const watched = members.find(current => draft!.objectives?.steps.some(step => step.signal === current.id));
-    if (watched) {
-      message.textContent = `« ${watched.label} » est observé par un objectif du niveau (Réglages du niveau › Objectifs) : retirez d’abord cette étape.`;
-      return;
-    }
-    const reacting = members.find(current => draft!.reactions?.some(reaction => reactionEntities(reaction).has(current.id)));
-    if (reacting) {
-      const names = draft.reactions!.filter(reaction => reactionEntities(reaction).has(reacting.id)).map(reaction => `« ${reaction.label} »`);
-      message.textContent = `« ${reacting.label} » est utilisé par ${names.length > 1 ? 'les réactions' : 'la réaction'} ${names.slice(0, 3).join(', ')}${names.length > 3 ? '…' : ''} (onglet Orchestrer) : retirez-le d’abord de ces réactions.`;
-      return;
-    }
-    // Animated objects: their tracks go with them, once the author has agreed (docs/39).
-    let animations = draft.animations;
-    const used = members.flatMap(item => entityUsage(animations, item.id));
-    if (used.length && animations) {
-      const names = [...new Set(used.map(use => use.label))];
-      if (!window.confirm(`${members.length === 1 ? `« ${members[0]!.label} » est animé` : 'Ces objets sont animés'} par : ${names.slice(0, 6).join(' ; ')}${names.length > 6 ? '…' : ''}.\n\n` +
-        'Supprimer aussi ces pistes ?\n\nPour les garder, annulez, puis donnez-les à un autre objet : mode « Animer », piste, « Remplacer par la sélection ».')) return;
-      animations = removeEntityReferences(animations, ids);
-    }
-    commit({
-      ...draft, entities: draft.entities.filter(item => !ids.has(item.id)), links: draft.links.filter(link => !ids.has(link.from) && !ids.has(link.to)),
-      ...(animations ? { animations } : {}),
-    }, undefined);
+    const title = members.length === 1 ? `« ${members[0]!.label} »` : `${members.length} objets`;
+    const remove = () => {
+      if (draft && commit(withoutEntities(draft, ids), undefined)) message.textContent = `${title} : supprimé${members.length > 1 ? 's' : ''} (Ctrl+Z pour revenir).`;
+    };
+    const uses = entityUses(draft, ids);
+    if (!uses.length) { commit(withoutEntities(draft, ids), undefined); return; }
+    // What the schema would still refuse (a terminal's program, a floppy's reader…) is said now, not after the click.
+    const left = roomSchema.safeParse(carryChildren(draft, withoutEntities(draft, ids)));
+    if (!left.success && !uses.some(use => use.blocks)) uses.unshift({ text: describeError(left.error).replace(/^[\w.]+ : /, ''), blocks: true });
+    // LIENS-3 (docs/140): it serves elsewhere: where, and the choice to take those links away too.
+    message.textContent = `${title} sert encore ailleurs dans le niveau (${uses.length} lien${uses.length > 1 ? 's' : ''}).`;
+    askRemoval(root, { title: `${title} sert encore ailleurs`, uses, remove, ...(host.openLogic ? { open: host.openLogic } : {}) });
   }
 
   function hideGroup() {
@@ -2157,7 +2192,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const { copies, ids } = copyEntities(clipboard.entities, new Set(draft.entities.map(item => item.id)), 0.25 * clipboard.pastes);
     if (!copies.length) return;
     const heads = clipboard.heads.flatMap(id => ids.get(id) ?? []);
-    if (commit({ ...draft, entities: [...draft.entities, ...copies] }, heads[0] ?? copies[0]!.id)) {
+    if (commit({ ...draft, entities: [...draft.entities, ...withFreshLabels(draft, copies)] }, heads[0] ?? copies[0]!.id)) {
       for (const id of heads.slice(1)) extra.add(id);
       showSelection();
       message.textContent = `${copies.length} élément(s) collé(s).`;

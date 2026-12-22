@@ -250,6 +250,8 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       { value: 'pit', label: 'Trou noir' },
       // Lot P-3b (greg answer 214): where R-01 goes on after a fall, once it went through it.
       { value: 'checkpoint', label: 'Point de reprise' },
+      // LIENS-5 (docs/140): where the level ends; the « Sortie » of « Affiches » is only a sign.
+      { value: 'exit', label: 'Sortie du niveau' },
       { value: 'kit:floor-grating', label: 'Caillebotis' },
       { value: 'kit:roof-walkway', label: 'Passerelle' },
     ],
@@ -384,6 +386,8 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
     || (family === 'platform' && (entity.form?.shape === 'platform' || (entity.mechanism?.type === 'zone' && ((entity.mechanism as { pit?: boolean }).pit === true || (entity.mechanism as { checkpoint?: boolean }).checkpoint === true))))
       // OUTILS-2: a stair or a ramp posed in the room (not those the plan builds).
       || (family === 'stairs' && entity.structure === undefined && entity.mechanism?.type !== 'conveyor' && (entity.shape === 'stairs' || entity.shape === 'ramp'))
+      // LIENS-5: the exit that ends the level sits beside the checkpoint.
+      || (family === 'platform' && entity.mechanism?.type === 'exit')
       // Lot P-4: springboards, and the belts laid on the floor.
       || (family === 'platform' && (entity.spring !== undefined || (entity.mechanism?.type === 'conveyor' && (entity.size?.[1] ?? 1) <= 0.1)));
   return room.entities.filter(belongs).map(entity => {

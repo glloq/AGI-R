@@ -26,7 +26,8 @@ test('logique du niveau : liste de tout ce qui programme le niveau, filtre par o
   await expect(index.locator('[data-logic-section="reaction"] [data-logic-line]')).toHaveCount(6);
   await expect(index.locator('[data-logic-section="memory"] [data-logic-line]')).toHaveCount(2);
   await expect(index.locator('[data-logic-line="message:alarme"]')).toContainText('envoyé par réaction « Alarme » · reçu par réaction « Message d’alarme »');
-  await expect(index.locator('[data-logic-warnings]')).toBeHidden();
+  // Seuls les deux objets « libres », reliés à rien, sont à vérifier (LIENS-1).
+  await expect(index.locator('[data-logic-warnings]')).toContainText('(2)');
 
   // Une réaction s'ouvre dans sa fiche ; une mémoire dans la sienne.
   await index.locator('[data-logic-line="reaction:open-hall"]').click();
