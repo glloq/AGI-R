@@ -1,4 +1,5 @@
 import { releaseApproach } from '../../content/approach-door';
+import { lockedExitsText } from '../../content/exit-lock';
 import { actionSearch } from './action-search';
 import { animationCues } from '../../content/animation/schema';
 import { ZIA_MOODS, ziaMoods } from '../../content/zia';
@@ -371,13 +372,15 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     }
     issue = '';
     if (!host.commit(parsed.data)) { issue = 'Refusé par l’éditeur.'; renderCard(); return false; }
+    const before = room;
     // The editor tells its listeners later: the card reads the room as committed right away.
     room = host.room() ?? parsed.data;
     take();
     renderCard();
     renderList();
     syncPreview();
-    host.report(what);
+    const locked = before && lockedExitsText(before, room);
+    host.report(locked ? `${locked} ${what}` : what);
     return true;
   }
   function changeReaction(change: (reaction: Reaction) => Reaction, what = 'Réaction modifiée (Ctrl+Z pour revenir).') {

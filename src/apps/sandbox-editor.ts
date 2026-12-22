@@ -9,6 +9,7 @@ import { levelPalette, type LevelPalette } from '../content/mesh-palette';
 import { paletteSwatches } from './palette-swatches';
 import { pictureKey } from './picture-key';
 import { releaseApproach, takenDoors } from '../content/approach-door';
+import { lockCommandedExits, lockedExitsText } from '../content/exit-lock';
 import { withFreshLabels } from '../content/fresh-label';
 import { entityUses, withoutEntities } from '../content/entity-uses';
 import type { LogicOpen } from '../content/level-logic';
@@ -1291,8 +1292,14 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const linked = linkNext && candidate && typeof candidate === 'object' && Array.isArray((candidate as Room).entities) ? linkedToNew(draft, candidate as Room, linkNext) : undefined;
     const source = linkNext;
     if (linked) candidate = linked.room;
+    // LIENS-14: an exit it starts to command waits for that command, locked.
+    let exitsLocked = false;
     // LIENS-7: a door the author now commands stops opening at the approach.
-    if (candidate && typeof candidate === 'object' && Array.isArray((candidate as Room).links)) candidate = releaseApproach(candidate as Room).room;
+    if (candidate && typeof candidate === 'object' && Array.isArray((candidate as Room).links)) {
+      const released = releaseApproach(candidate as Room).room;
+      candidate = lockCommandedExits(draft, released);
+      exitsLocked = candidate !== released;
+    }
     const parsed = roomSchema.safeParse(candidate);
     if (!parsed.success) {
       message.textContent = describeError(parsed.error);
@@ -1319,8 +1326,9 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     draft = accepted;
     show(draft, previous);
     const taken = takenDoors(previous, draft);
+    const locked = exitsLocked ? lockedExitsText(previous, draft) : undefined;
     message.textContent = taken.length ? `${taken.map(door => `« ${door.label} »`).join(', ')} ne s’ouvre plus à l’approche de R-01 : elle attend maintenant ce qui la commande.`
-      : 'Salle modifiée. « Jouer » relance la simulation depuis cette version.';
+      : locked ?? 'Salle modifiée. « Jouer » relance la simulation depuis cette version.';
     if (linked) {
       linkNext = undefined;
       message.textContent = `« ${draft.entities.find(item => item.id === source)?.label} » commande maintenant « ${linked.target.label} » (Ctrl+Z retire l’objet et son lien).`;

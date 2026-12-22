@@ -51,5 +51,6 @@ l'inspecteur appartient au lot INSPECTEUR-4 ; ce chantier regarde les passages e
 | LIENS-11 | Un assemblage posé est choisi aussitôt, sur la pièce à régler ; la vue ne cache plus un meuble haut et étroit posé au centre | fait |
 | LIENS-12 | Étages : un clic dans la pièce pose l'ascenseur ou la cage derrière le mur le plus proche ; une pièce tracée contre eux s'ouvre dessus | fait |
 | LIENS-13 | Meshs : « Poser » publie l'objet et le pose dans Construire ; les messages de Meshs, Animer et Orchestrer ne passent plus sous la barre du bas | fait |
+| LIENS-14 | Un second clic pose la commande à côté de la première, plus dessus ; énigme « Trois boutons dans l'ordre » ; une sortie que l'on commande se verrouille | fait |
 
 L'assistant « nouveau niveau en 3 étapes » (NIVEAU-1) a été refusé par greg le 2026-12-21.
