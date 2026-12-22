@@ -2015,6 +2015,9 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const inHand = !(key.startsWith('light:') && document.activeElement instanceof HTMLButtonElement) && (container.contains(document.activeElement) || Boolean(reading?.contains(document.activeElement)));
     if (!force && inHand && previous.split('|')[0] === key.split('|')[0]) return;
     container.replaceChildren(...(body.childElementCount ? [body] : []));
+    if (entity?.model === 'arcade-cabinet' && previous.split('|')[0] !== key.split('|')[0]) {
+      body.querySelector<HTMLElement>('[data-grid-settings]')?.scrollIntoView({ block: 'start' });
+    }
     if (reading) {
       reading.replaceChildren(...(readingView ? [readingView] : []));
       // Folded unless the entity has a reading view (docs/34 § 5.6).

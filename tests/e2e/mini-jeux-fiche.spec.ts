@@ -171,14 +171,17 @@ test('ARC-01 · une borne neuve propose les seuls titres publiés par générati
   await side.locator('[data-equipment-item]').filter({ hasText: 'Raquettes moyen' }).click();
   const sheet = page.locator('[data-grid-settings]');
   const select = sheet.locator('[data-mini-generation]');
-  await expect(select).toHaveValue('g1');
+  await expect(select).toHaveAttribute('data-mini-generation', 'g1');
   let current = 'paddle';
   for (const [id, game] of [['g0', 'lights'], ['g2', 'pipes'], ['g3', 'classifier'], ['g1', 'paddle']] as const) {
-    await select.selectOption(id);
+    await sheet.locator(`[data-generation-id="${id}"]`).click();
     if (id === 'g0') expect(downloads).toEqual([]);
     if (id === 'g2') expect(downloads).toEqual(['g0']);
     await expect(sheet).toHaveAttribute('data-grid-settings', current);
     await expect(sheet).toContainText('Remplacer le catalogue');
+    await expect(sheet.locator('[data-generation-id][aria-pressed=true]')).toHaveAttribute('data-generation-id', id);
+    await expect(sheet.locator('[data-generation-id]')).toHaveCount(4);
+    if (id === 'g2') await sheet.locator('textarea').fill('Banc de contrôle');
     const published = { g0: ['lights', 'wheels', 'sliding', 'maze', 'black-box', 'beams'], g1: ['target', 'pairs', 'sequence', 'shooter', 'dodge', 'paddle', 'snake', 'bricks'], g2: ['pipes', 'crates', 'crossing', 'rhythm', 'detector', 'tunnel', 'fault-finder', 'synchronizer', 'factory-flow', 'inspection-cms'], g3: ['classifier', 'microcode'] };
     await expect(sheet.locator('button[data-grid-game]')).toHaveCount(published[id].length);
     for (const title of published[id]) await expect(sheet.locator(`button[data-grid-game="${title}"]`)).toBeVisible();
@@ -189,15 +192,16 @@ test('ARC-01 · une borne neuve propose les seuls titres publiés par générati
     for (const title of published[id]) await expect(sheet.locator(`button[data-grid-game="${title}"]`)).toBeVisible();
     await expect(sheet).toHaveAttribute('data-grid-settings', game);
     await expect(sheet.locator('[data-mini-shell]')).toHaveAttribute('data-mini-shell', id);
+    if (id !== 'g0') await expect(sheet.locator('textarea')).toHaveValue('Banc de contrôle');
     if (id === 'g0' || id === 'g2') {
       await frameSelection(page);
       await expect(page.locator('html')).toHaveAttribute('data-shell-' + (id === 'g0' ? 618 : 660), 'drawn');
     }
     if (id === 'g0') {
       await page.locator('[data-edit-undo]').click();
-      await expect(select).toHaveValue('g1');
+      await expect(select).toHaveAttribute('data-mini-generation', 'g1');
       await page.locator('[data-edit-redo]').click();
-      await expect(select).toHaveValue('g0');
+      await expect(select).toHaveAttribute('data-mini-generation', 'g0');
     }
     await sheet.locator('[data-mini-play]').click();
     await expect(sheet.locator('canvas[data-grid-game], canvas[data-mini-game]')).toBeVisible();
@@ -219,7 +223,7 @@ test.describe('ARC-02 · Classifier dans le Lab', () => {
     await side.locator('[data-equipment-model="prefab:arcade-cabinet"]').click();
     await side.locator('[data-equipment-item]').filter({ hasText: 'Raquettes moyen' }).click();
     const sheet = page.locator('[data-grid-settings]');
-    await sheet.locator('[data-mini-generation]').selectOption('g3');
+    await sheet.locator(`[data-generation-id="g3"]`).click();
     await sheet.locator('[data-mini-apply]').click();
     const round = classifierRound(1, 3001);
     const records = () => page.evaluate(() => localStorage.getItem('agi-r.mini-records'));
@@ -277,7 +281,7 @@ test('ARC-06 · choisir le titre principal, jouer ici et essayer le menu sans re
   const records = () => page.evaluate(() => localStorage.getItem('agi-r.mini-records'));
   const before = await records();
   for (const { generation, game, other } of diagnostics) {
-    await sheet.locator('[data-mini-generation]').selectOption(generation);
+    await sheet.locator(`[data-generation-id="${generation}"]`).click();
     await sheet.locator('[data-mini-apply]').click();
     await sheet.locator(`button[data-grid-game="${game}"]`).click();
     await expect(sheet.locator('[data-mini-preview]')).toHaveAttribute('data-mini-preview', game);
@@ -307,7 +311,7 @@ test('ARC-02 G0 · trois victoires dans la fiche et en essai sans record', async
   await side.locator('[data-equipment-model="prefab:arcade-cabinet"]').click();
   await side.locator('[data-equipment-item]').filter({ hasText: 'Raquettes moyen' }).click();
   const sheet = page.locator('[data-grid-settings]');
-  await sheet.locator('[data-mini-generation]').selectOption('g0');
+  await sheet.locator(`[data-generation-id="g0"]`).click();
   await sheet.locator('[data-mini-apply]').click();
   await sheet.locator('select[data-grid-size]').selectOption('2');
   const records = () => page.evaluate(() => localStorage.getItem('agi-r.mini-records'));
@@ -378,7 +382,7 @@ for (const group of ['G1 action', 'G2 industrie']) test.describe(group, () => {
     const before = await records();
     const industrial = group === 'G2 industrie';
     if (industrial) {
-      await sheet.locator('[data-mini-generation]').selectOption('g2');
+      await sheet.locator(`[data-generation-id="g2"]`).click();
       await sheet.locator('[data-mini-apply]').click();
     }
     for (const game of industrial ? ['crates', 'detector', 'crossing', 'tunnel', 'rhythm'] : ['snake', 'bricks', 'dodge', 'shooter']) {
@@ -414,14 +418,23 @@ test('ARC-Lab · convertir une borne historique, annuler, enregistrer et rouvrir
   const select = sheet.locator('[data-mini-generation]');
   const games = sheet.locator('button[data-grid-game]');
   await expect(games).toHaveCount(18);
-  await select.selectOption('g2');
+  await sheet.locator('[data-generation-id="g2"]').press('Enter');
+  await sheet.locator('button[data-grid-game="inspection-cms"]').click();
+  await expect(sheet.locator('[data-grid-tune="lives"]')).toBeVisible();
+  await expect(sheet.locator('[data-grid-tune="goal"]')).toHaveCount(0);
+  await sheet.locator('[data-grid-tune="lives"]').fill('7');
+  await sheet.locator('[data-grid-tune="lives"]').press('Tab');
+  await sheet.locator('textarea').fill('Titre provisoire');
+  await sheet.locator('textarea').press('Tab');
   await expect(games).toHaveCount(10);
   await sheet.getByRole('button', { name: 'Annuler', exact: true }).click();
   await expect(games).toHaveCount(18);
-  await select.selectOption('g0');
+  await expect(sheet.locator('textarea')).toHaveValue('Raquettes');
+  await sheet.locator('[data-generation-id="g0"]').click();
   await expect(games).toHaveCount(6);
-  await select.selectOption('g3');
+  await sheet.locator(`[data-generation-id="g3"]`).click();
   await expect(games).toHaveCount(2);
+  await expect(sheet.locator('[data-grid-tune]')).toHaveCount(0);
   await sheet.locator('[data-grid-size]').selectOption('6');
   await sheet.locator('button[data-grid-game="microcode"]').click();
   await expect(sheet.locator('[data-mini-preview]')).toHaveAttribute('data-mini-preview', 'microcode');
@@ -437,7 +450,13 @@ test('ARC-Lab · convertir une borne historique, annuler, enregistrer et rouvrir
   expect(terminal.prompt).toBe('Raquettes');
   expect(terminal.grid).toEqual({ game: 'microcode', generation: 'g3', size: 6, seed: 3001 });
   await open(saved, /Microcode/i);
-  await expect(select).toHaveValue('g3');
+  await expect(select).toHaveAttribute('data-mini-generation', 'g3');
+  const seed = sheet.locator('[data-grid-seed]');
+  if (!await seed.isVisible()) await sheet.locator('[data-mini-advanced] summary').click();
+  await expect(seed).toHaveValue('3001');
+  await seed.fill('4');
+  await seed.press('Tab');
+  await expect(seed).toHaveValue('4');
   await expect(sheet.locator('[data-grid-size]')).toHaveValue('6');
   await expect(games).toHaveCount(2);
   await sheet.locator('[data-mini-play]').click();
@@ -457,7 +476,7 @@ test.describe('Optique', () => {
     const records = () => page.evaluate(() => localStorage.getItem('agi-r.mini-records'));
     const before = await records();
     for (const [generation, game] of [['g0', 'beams'], ['g2', 'inspection-cms']] as const) {
-      await sheet.locator('[data-mini-generation]').selectOption(generation);
+      await sheet.locator(`[data-generation-id="${generation}"]`).click();
       await sheet.locator(`button[data-grid-game="${game}"]`).click();
       await sheet.locator('[data-mini-play]').click();
       const board = sheet.locator(`canvas[data-mini-game="${game}"]`);

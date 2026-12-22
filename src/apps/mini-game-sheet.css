@@ -9,7 +9,7 @@
 .mini-game-theme[aria-pressed="true"] { outline: 2px solid var(--accent, #4fb3e8); outline-offset: 1px; }
 .grid-game-settings [data-mini-trial].primary { width: 100%; margin: 6px 0; font-weight: 600; border-color: var(--accent, #4fb3e8); }
 .mini-game-choice { display: block; }
-.mini-game-choice[open] { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 4px; }
+.mini-game-choice[open] { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(130px, 100%), 1fr)); gap: 4px; }
 .mini-game-choice > summary { grid-column: 1 / -1; }
 .mini-game-choice-item { display: flex; align-items: center; gap: 2px; }
 .mini-game-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 4px; }
@@ -21,11 +21,32 @@
 .mini-game-here canvas { display: block; width: 100%; max-width: 280px; height: auto; border-radius: 6px; }
 .mini-game-here canvas.grid-game-preview { max-width: 240px; margin: 0; }
 .mini-game-here-bar { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
-.mini-game-here-bar button { flex: none; }
-.mini-game-here-bar .mini-game-start { margin: 0; font-size: 11px; line-height: 1.3; }
+.mini-game-here-bar button { flex: 1; min-width: 0; min-height: 42px; }
+.grid-game-settings .mini-game-start { margin: 0; font-size: 11px; line-height: 1.3; }
 .grid-game-settings .mini-game-picker { grid-template-columns: repeat(auto-fit, minmax(min(104px, 100%), 1fr)); gap: 6px; }
 .grid-game-settings .mini-game-picker button { display: flex; align-items: center; gap: 5px; min-height: 40px; font-size: 12px; text-align: left; overflow-wrap: anywhere; }
 .grid-game-settings .mini-game-picker svg { flex: none; width: 20px; height: 20px; }
-.grid-game-settings [data-mini-generation] { width: 100%; min-height: 36px; font-weight: 600; }
 .mini-proposal { display: grid; grid-template-columns: 1fr auto; gap: 6px; padding: 8px; border-left: 3px solid #ecb653; background: #ecb65314; font-size: 12px; }
-.mini-proposal span { grid-column: 1 / -1; }
+.mini-proposal > :is(span, strong) { grid-column: 1 / -1; }
+.grid-game-settings { min-width: 0; }
+.grid-game-settings .mini-family { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
+.grid-game-settings .mini-family span { color: var(--accent, #72ded9); font-size: 12px; }
+.mini-generations { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 5px; margin: 0 0 6px; }
+.grid-game-settings .mini-generations button { display: grid; justify-items: center; gap: 2px; padding: 5px 1px; min-width: 0; font-size: 11px; }
+.mini-generations strong { font-size: 15px; }
+.grid-game-settings :is(.mini-generations, .mini-game-themes) button[aria-pressed="true"] { outline: 2px solid var(--accent, #75dfd1); outline-offset: 0; background-color: #20454a; }
+.grid-game-settings .mini-game-picker button[aria-pressed="true"]::after { content: "✓"; margin-left: auto; }
+.grid-game-settings .mini-proposal { margin-top: 6px; border-radius: 4px; }
+.grid-game-settings .mini-proposal .primary { font-weight: 700; color: #132128; background: #ffc46e; min-height: 38px; }
+.grid-game-settings .mini-game-choice-item { display: flex; align-items: center; gap: 5px; min-height: 34px; font-size: 12px; }
+.grid-game-settings .mini-game-choice-item span { overflow-wrap: anywhere; }
+.grid-game-settings .mini-controls { margin: 6px 0; font-size: 13px; }
+.mini-controls summary { cursor: pointer; font-weight: 600; }
+.grid-game-settings .mini-tuning { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(110px, 100%), 1fr)); gap: 6px; align-items: end; }
+.grid-game-settings .mini-tuning label { min-width: 0; font-size: 12px; }
+.grid-game-settings .mini-tuning input { width: 100%; min-width: 0; }
+.grid-game-settings :is(.mini-tuning input, [data-grid-seed]) {
+  box-sizing: border-box; padding: 7px 9px; min-height: 36px; background: #233643;
+  color: #f4f9fb; border: 1px solid #516b7a; border-radius: 5px; font-size: 14px;
+}
+.grid-game-settings .mini-tuning input::placeholder { color: #b4c9d5; opacity: 1; }
