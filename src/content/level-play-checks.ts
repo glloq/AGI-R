@@ -99,7 +99,7 @@ export function roomsOutOfReach(room: Pick<Room, 'entities' | 'spawn' | 'floorPl
     const shape = stairsShape(plan, stairs);
     join(...touching(shape.storey, shape.rect), at(shape.storey + 1, shape.top[0], shape.top[1]), ...touching(shape.storey + 1, shape.rect));
   }
-  for (const lift of plan.lifts ?? []) join(at(liftFrom(lift), lift.x, lift.z), ...servedStoreys(lift).map(storey => at(storey, lift.x, lift.z)));
+  for (const lift of plan.lifts ?? []) join(...[liftFrom(lift), ...servedStoreys(lift), lift.storey].map(storey => at(storey, lift.x, lift.z)));
   for (const hole of [...plan.hatches ?? [], ...plan.wells ?? []]) {
     const rect = { x: hole.x - hole.width / 2, z: hole.z - hole.depth / 2, width: hole.width, depth: hole.depth };
     join(...touching(hole.storey, rect), ...touching(hole.storey - 1, rect));

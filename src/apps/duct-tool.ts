@@ -136,6 +136,8 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
    * With `point` (a ball clicked), what the « Sélection » card is about: an end, a point, a side.
    */
   let place: { side: number; at: Point } | undefined;
+  /** The folds the author opened (INSPECTEUR-9): the chosen duct's style, the look of an end's hatch. */
+  const unfolded = new Set<string>();
   /** A click in the view asked for: the point of another duct where a teleport arrives (lot CD-2b). */
   let picking: { what: 'teleport'; end: 0 | 1 } | undefined;
 
@@ -477,17 +479,23 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
 
   function styleCard(duct: PlanDuct | undefined) {
     const style = styleOf(duct);
-    return `<section class="duct-style" data-duct-style="${duct ? 'chosen' : 'next'}"><h4>${duct ? `Style de « ${escape(duct.id)} »` : 'Style des prochains conduits'}</h4>
-      <div class="duct-gauges" role="group" aria-label="Gabarit">${(Object.entries(DUCT_GAUGES) as [DuctGauge, (typeof DUCT_GAUGES)[DuctGauge]][]).map(([key, item]) => `<button type="button" data-duct-gauge="${key}" aria-pressed="${ductGauge(style.height) === key}" title="${escape(item.help)}">${escape(item.label)}</button>`).join('')}</div>
-      <label class="duct-row">Hauteur intérieure <select data-duct-height>${[...new Set([...DUCT_HEIGHTS, style.height])].sort((a, b) => a - b).map(value => `<option value="${value}"${Math.abs(value - style.height) < 1e-6 ? ' selected' : ''}>${Math.round(value * 100)} cm</option>`).join('')}</select></label>
-      <small class="duct-fit">${DUCT_FIT_TEXT[ductFit(style.height)]}</small>
-      <label class="duct-row" title="Plus large, R-01 y tourne et s’y croise plus à l’aise ; un embranchement ou une téléportation relie deux conduits de même largeur">Largeur intérieure <select data-duct-width>${[...new Set([...DUCT_WIDTHS, style.width])].sort((a, b) => a - b).map(value => `<option value="${value}"${Math.abs(value - style.width) < 1e-6 ? ' selected' : ''}>${Math.round(value * 100)} cm</option>`).join('')}</select></label>
+    // The chosen duct's style, seldom changed, is one line that opens; the next duct's stays shown.
+    const fit = DUCT_FIT_TEXT[ductFit(style.height)];
+    const gauge = ductGauge(style.height);
+    const [box, title] = duct
+      ? [`details class="duct-style" data-duct-fold="style"${unfolded.has('style') ? ' open' : ''}`, `<summary>Style <small>${Math.round(style.height * 100)} × ${Math.round(style.width * 100)} cm · ${escape(DUCT_LOOKS[style.look].label.toLowerCase())}</small></summary>`]
+      : ['section class="duct-style"', '<h4>Style des prochains conduits</h4>'];
+    return `<${box} data-duct-style="${duct ? 'chosen' : 'next'}">${title}
+      <div class="duct-gauges" role="group" aria-label="Gabarit">${(Object.entries(DUCT_GAUGES) as [DuctGauge, (typeof DUCT_GAUGES)[DuctGauge]][]).map(([key, item]) => `<button type="button" data-duct-gauge="${key}" aria-pressed="${gauge === key}" title="${escape(item.help)}">${escape(item.label)}</button>`).join('')}</div>
+      <label class="duct-row" title="Hauteur à l’intérieur du conduit">Hauteur <select data-duct-height>${[...new Set([...DUCT_HEIGHTS, style.height])].sort((a, b) => a - b).map(value => `<option value="${value}"${Math.abs(value - style.height) < 1e-6 ? ' selected' : ''}>${Math.round(value * 100)} cm</option>`).join('')}</select></label>
+      ${gauge && fit === DUCT_GAUGES[gauge].label ? '' : `<small class="duct-fit">${fit}</small>`}
+      <label class="duct-row" title="Largeur à l’intérieur. Plus large, R-01 y tourne et s’y croise plus à l’aise ; un embranchement ou une téléportation relie deux conduits de même largeur">Largeur <select data-duct-width>${[...new Set([...DUCT_WIDTHS, style.width])].sort((a, b) => a - b).map(value => `<option value="${value}"${Math.abs(value - style.width) < 1e-6 ? ' selected' : ''}>${Math.round(value * 100)} cm</option>`).join('')}</select></label>
       <div class="duct-looks" role="group" aria-label="Habillage">${(Object.entries(DUCT_LOOKS) as [DuctLook, (typeof DUCT_LOOKS)[DuctLook]][]).map(([key, item]) => `<button type="button" class="duct-look" data-duct-look="${key}" aria-pressed="${key === style.look}" title="${escape(item.label)}" style="--look:${item.tint}"><i aria-hidden="true"></i><span>${escape(item.label)}</span></button>`).join('')}</div>
       <label class="duct-row">Intérieur <select data-duct-fill>${Object.entries(DUCT_FILLS).map(([key, label]) => `<option value="${key}"${key === style.fill ? ' selected' : ''}>${escape(label)}</option>`).join('')}</select></label>
       <label class="duct-check"><input type="checkbox" data-duct-light${style.light ? ' checked' : ''}> Lumière</label>
       <label class="duct-check"><input type="checkbox" data-duct-leds${style.leds ? ' checked' : ''}> Points LED (lumière douce)</label>
       ${duct ? `<div class="duct-actions"><button type="button" data-duct-style-keep title="Les prochains conduits prendront ce style">Garder pour les prochains</button><button type="button" data-duct-style-all title="Habillage, intérieur et lumière de ce conduit sur tous ceux du niveau (pas la hauteur)">Appliquer à tous</button></div>` : ''}
-    </section>`;
+    </${duct ? 'details' : 'section'}>`;
   }
 
   const END_KINDS = { open: 'Ouvert', hatch: 'Trappe commandée', auto: 'Trappe automatique', key: 'Trappe à clé', cap: 'Fermé' } as const;
@@ -500,7 +508,9 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     const style = duct.hatchStyle?.[end] ?? {};
     const row = (label: string, key: 'look' | 'slide', values: readonly (readonly [string, string, string])[]) => `<div class="duct-ends" role="group" aria-label="${label}">${values.map(([value, icon, name]) => `<button type="button" data-duct-hatch-${key}="${value}" data-duct-hatch-end="${end}" aria-pressed="${(style[key] ?? '') === value}" title="${label} : ${name}"><b aria-hidden="true">${icon}</b>${name}</button>`).join('')}</div>`;
     const tints = [['', 'D’origine'] as const, ...ROBOT_HATCH_TINTS].map(([value, name]) => `<button type="button" class="duct-tint" data-duct-hatch-tint="${value}" data-duct-hatch-end="${end}" aria-pressed="${(style.tint ?? '') === value}" title="Couleur : ${name}" aria-label="Couleur : ${name}" style="background:${value || 'linear-gradient(135deg,#d8822e 50%,#b9c2c7 50%)'}"></button>`).join('');
-    return `${row('Aspect de la trappe', 'look', HATCH_LOOKS)}${row('Ouverture', 'slide', HATCH_WAYS)}<div class="duct-row duct-tints" role="group" aria-label="Couleur">${tints}</div>`;
+    const nameOf = (values: readonly (readonly [string, string, string])[], value = '') => values.find(item => item[0] === value)?.[2].toLowerCase() ?? '';
+    return `<details class="duct-hatch" data-duct-fold="hatch"${unfolded.has('hatch') ? ' open' : ''}><summary>Aspect de la trappe <small>${nameOf(HATCH_LOOKS, style.look)}, ${nameOf(HATCH_WAYS, style.slide)}</small></summary>
+      ${row('Aspect de la trappe', 'look', HATCH_LOOKS)}${row('Ouverture', 'slide', HATCH_WAYS)}<div class="duct-row duct-tints" role="group" aria-label="Couleur">${tints}</div></details>`;
   }
   function setHatchStyle(end: 0 | 1, key: 'look' | 'slide' | 'tint', value: string) {
     const duct = chosen();
@@ -569,7 +579,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
         </div>
       </section>`;
     }
-    return '<p class="hint" data-duct-part="none">Cliquez dans la vue un <b>bout</b> (boule jaune), un <b>point</b> ou un <b>endroit du conduit</b> pour le régler.</p>';
+    return '<p class="hint" data-duct-part="none">Cliquez-le dans la vue pour régler un <b>bout</b>, un <b>point</b> ou un <b>endroit</b>.</p>';
   }
 
   /** What the chosen duct carries (holes, grates, fans, teleports), each with its × (lot CONDUITS-3). */
@@ -617,12 +627,12 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     const ends = duct ? ([0, 1] as const).map(end => `<button type="button" class="duct-end-pick" data-duct-pick-end="${end}" aria-pressed="${point === (end ? duct.points.length - 1 : 0)}" title="Régler ce bout">${end ? 'Arrivée' : 'Départ'} : ${endKind(duct, end) === 'cap' && whole?.portals.some(item => item.from === duct.id && item.fromEnd === end) ? 'téléporteur' : END_KINDS[endKind(duct, end)].toLowerCase()}</button>`).join('') : '';
     const head = duct && whole && !drawing ? `<section class="duct-chosen" data-duct-chosen="${duct.id}">
         <header class="duct-chosen-head"><h4>Conduit « ${escape(duct.id)} »</h4><button type="button" class="duct-remove" data-duct-remove title="Supprime ce conduit (Suppr ; Ctrl+Z pour revenir)">🗑</button></header>
-        <p class="hint">${storeyCount(whole) > 1 ? `${escape(storeyLabel(whole, duct.storey ?? 0))} · ` : ''}${duct.points.length} points${point !== undefined ? ` · point ${point + 1} à ${metres(ductLevels(duct)[point] ?? 0)} du sol` : ''} · Échap : en tracer un autre</p>
+        <p class="hint">${storeyCount(whole) > 1 ? `${escape(storeyLabel(whole, duct.storey ?? 0))} · ` : ''}${duct.points.length} points · Échap : en tracer un autre</p>
         <div class="duct-end-picks">${ends}</div>
-        <div class="duct-row duct-lift" title="Tout le conduit monte ou descend (Page↑ Page↓ sans point choisi, ou la flèche verte au-dessus de sa poignée)">Hauteur ${metres(Math.min(...ductLevels(duct)))}<span><button type="button" data-duct-raise="-1" aria-label="Descendre le conduit">▼</button><button type="button" data-duct-raise="1" aria-label="Monter le conduit">▲</button></span></div>
+        ${partCard(whole, duct)}
+        <div class="duct-row duct-lift" title="Tout le conduit monte ou descend (Page↑ Page↓ sans point choisi, ou la flèche verte au-dessus de sa poignée)"><span>Tout le conduit à ${metres(Math.min(...ductLevels(duct)))} du sol</span><span class="duct-raise"><button type="button" data-duct-raise="-1" aria-label="Descendre le conduit">▼</button><button type="button" data-duct-raise="1" aria-label="Monter le conduit">▲</button></span></div>
         <label class="duct-check" title="Coché : entre deux points de hauteurs différentes, tout le côté penche (sol, murs et toit). Décoché : une rampe ou des marches au milieu du côté"><input type="checkbox" data-duct-incline${duct.incline ? ' checked' : ''}> Montées en pente continue</label>
         ${beltRow(duct)}
-        ${partCard(whole, duct)}
         ${extrasCard(whole, duct)}
         ${host.openPlan ? '<button type="button" class="duct-plan-link" data-duct-open-plan title="Ouvre le plan 2D sur ce conduit (il y est seulement montré)">Voir dans le plan 2D ›</button>' : ''}
       </section>` : '';
@@ -635,7 +645,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
       </section>` : '';
     element.innerHTML = `
       ${whole ? '' : '<p class="hint" data-duct-no-plan>Ce niveau n’a pas encore de plan d’étage : ouvrez « Plan » pour dessiner ses pièces, puis ses conduits ici.</p>'}
-      ${duct && !drawing ? '' : '<p class="duct-howto" data-duct-howto><b>Glissez</b> au sol : un conduit droit. <b>Cliquez</b> point par point : des coudes (double-clic pour finir). Dans le vide aussi (bout fermé). Finir sur un autre conduit le raccorde. Cliquez un conduit pour le régler.</p>'}
+      ${duct && !drawing ? '' : '<p class="duct-howto" data-duct-howto title="Clics : un point chacun, double-clic pour finir. Dans le vide, le bout est fermé ; finir sur un autre conduit le raccorde."><b>Glissez</b> au sol pour un conduit droit, ou <b>cliquez</b> point par point. Un conduit cliqué se règle ici.</p>'}
       ${drawingCard}
       ${head}
       <p class="route-message" role="status" data-duct-message data-kind="${messageKind}"${message ? '' : ' hidden'}>${escape(message ?? '')}</p>
@@ -643,12 +653,13 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
       ${whole && (!duct || drawing) ? `<label class="duct-row" title="Hauteur du premier point au-dessus du sol (Page↑ Page↓ pendant le tracé : le point suivant)">Départ à <select data-duct-start${drawing?.points.length ? ' disabled' : ''}>${START_LEVELS.map(value => `<option value="${value}"${Math.abs(value - startLevel) < 1e-6 ? ' selected' : ''}>${value ? `${Math.round(value * 100)} cm du sol` : 'au sol'}</option>`).join('')}</select></label>` : ''}
       ${whole && storeyCount(whole) > 1 && !duct ? `<label class="duct-row">Étage <select data-duct-storey${drawing?.points.length ? ' disabled' : ''}><option value=""${drawStorey === undefined ? ' selected' : ''}>Celui du premier clic</option>${Array.from({ length: storeyCount(whole) }, (_, index) => `<option value="${index}"${drawStorey === index ? ' selected' : ''}>${escape(storeyLabel(whole, index))}</option>`).join('')}</select></label>` : ''}
       <section class="route-list"><h4>Conduits du niveau (${list.length})</h4><ul data-duct-list>${list.length ? list.map(item => `
-        <li${item.id === selected ? ' aria-current="true"' : ''}><button type="button" class="route-item" data-duct-item="${item.id}" title="Choisir ce conduit : ses points apparaissent dans la vue"><span class="route-item-name">Conduit « ${escape(item.id)} »${whole && storeyCount(whole) > 1 ? ` · ${escape(storeyLabel(whole, item.storey ?? 0))}` : ''}</span></button><button type="button" class="route-item-remove" data-duct-item-remove="${item.id}" title="Supprimer ce conduit (Ctrl+Z pour revenir)">×</button></li>`).join('')
+        <li${item.id === selected ? ' aria-current="true"' : ''}><button type="button" class="route-item" data-duct-item="${item.id}" title="Choisir ce conduit : ses points apparaissent dans la vue"><span class="route-item-name">${escape(item.id)}${whole && storeyCount(whole) > 1 ? `<small>${escape(storeyLabel(whole, item.storey ?? 0))}</small>` : ''}</span></button><button type="button" class="route-item-remove" data-duct-item-remove="${item.id}" title="Supprimer ce conduit (Ctrl+Z pour revenir)">×</button></li>`).join('')
         : '<li class="route-empty">Aucun conduit : glissez au sol dans la vue.</li>'}</ul></section>
       <details class="route-help"><summary>? Gestes</summary><ul class="duct-gestures">
         <li>Glisser au sol (ou dans le vide) : un conduit droit, posé au lâcher.</li>
         <li>Clics au sol : un point chacun ; double-clic, Entrée ou le dernier point recliqué : terminer ; Échap : annuler.</li>
         <li>En traçant : Page↑ Page↓ pour la hauteur du point suivant, Retour arrière pour retirer le dernier.</li>
+        <li>Finir sur un autre conduit : il s’y raccorde ; dans le vide, le bout est fermé.</li>
         <li>Clic sur un bout (boule jaune), puis clics au sol : le conduit se prolonge.</li>
         <li>Clic sur le conduit : trou, grille, ventilateur ou point à cet endroit.</li>
         <li>Glisser une boule : le point glisse à sa hauteur, ses voisins suivent (côtés droits) ; X ou Z : tenu sur cet axe ; Y ou Maj : il monte ou descend (0 à 2 m).</li>
@@ -658,6 +669,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
       </ul></details>`;
     const q = <T extends Element>(selector: string) => element.querySelector<T>(selector);
     const all = <T extends Element>(selector: string) => element.querySelectorAll<T>(selector);
+    for (const fold of all<HTMLDetailsElement>('[data-duct-fold]')) fold.ontoggle = () => { if (fold.open) unfolded.add(fold.dataset.ductFold!); else unfolded.delete(fold.dataset.ductFold!); };
     // Style (lot CONDUITS-3): one card, on the chosen duct or the next one.
     for (const button of all<HTMLButtonElement>('[data-duct-gauge]')) button.onclick = () => setStyle({ height: DUCT_GAUGES[button.dataset.ductGauge as DuctGauge].height });
     const heightSelect = q<HTMLSelectElement>('[data-duct-height]');

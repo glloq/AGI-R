@@ -309,11 +309,13 @@ function newRoom(plan: FloorPlan, rects: readonly Rect[], model: PlanRoom | unde
   if (narrowest(rects) < 1 - EPS && rects.length === 1) return { kind: 'invalid', reason: 'Pièce trop petite : 1 m de côté au moins.', rects };
   if (narrowest(rects) < NARROWEST - EPS) return { kind: 'invalid', reason: 'Partie trop étroite : 50 cm au moins.', rects };
   const id = nextId('piece', plan.rooms);
-  const like = model ?? plan.rooms.at(-1)!;
+  const like = model ?? plan.rooms.filter(item => !item.core).at(-1) ?? plan.rooms.at(-1)!;
   // A room whose lamps were edited one by one (PIECES-22) no longer has its grid: the new one, like it, is lit all the same.
   const lit = !like.lights && !like.fixtures && plan.lamps.some(lamp => roomAt(plan, lamp.x, lamp.z)?.id === like.id);
   const base = { ...like, ...(lit ? { lights: true } : {}), id, label: `Pièce ${plan.rooms.length + 1}` };
   delete (base as { parts?: unknown }).parts;
+  // LIENS-12: drawn beside a lift or a stairwell, it is not a part of it (removed with it, lit like a shaft).
+  if (like.core) { delete (base as { core?: unknown }).core; delete (base as { fixtures?: unknown }).fixtures; }
   const result = attempt(() => ({ ...plan, rooms: [...plan.rooms, withRects(base, rects)] }));
   return 'plan' in result ? { kind: 'room', rects, plan: result.plan, id } : { kind: 'invalid', reason: result.reason, rects };
 }
