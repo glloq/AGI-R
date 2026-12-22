@@ -1,7 +1,7 @@
 import './robot-settings.css';
 import { capabilityHudState, capabilityHudStateLabels, capabilityKnownAtStart, capabilityIds, capabilityLabels, capabilityStatus, DEFAULT_CAPABILITY_SOURCES, IDLE_DELAY, type CapabilityId, type CapabilitySource, type CapabilityStart } from '../content/level-settings';
 import { capabilityCatalog, robotModeCatalog } from '../content/capability-catalog';
-import { allowedRobotModes, COMPACT_BATTERY_FACTOR, DEFAULT_ROBOT_MODE, robotModeIds, startRobotMode, type RobotModeId } from '../content/robot-modes';
+import { allowedRobotModes, ARMS_BATTERY_SHARE, CARRY_BATTERY_SHARE, COMPACT_BATTERY_FACTOR, HUMANOID_BATTERY_FACTOR, DEFAULT_ROBOT_MODE, robotModeIds, startRobotMode, type RobotModeId } from '../content/robot-modes';
 import { CAPSULE_BATTERY, CAPSULE_REFERENCE, capsuleScale, capsuleToWorld, type CapsuleMechanism } from '../content/capsule';
 import { createPiece } from '../content/pieces';
 import type { Entity, Room } from '../content/room';
@@ -392,11 +392,20 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
     };
     // Optional (greg, 2026-12-12): the share spent folded in « Tank compact » (in %), the charge at the start.
     const compact = el('input', { type: 'number', min: '0', max: '100', step: '5', value: String(Math.round((battery?.compactFactor ?? COMPACT_BATTERY_FACTOR) * 100)) });
+    // What the other postures cost (greg, 2026-12-22), in % too.
+    const percentInput = (value: number, min: number, max: number) => el('input', { type: 'number', min: String(min), max: String(max), step: '5', value: String(Math.round(value * 100)) });
+    const postures = {
+      humanoidFactor: { input: percentInput(battery?.humanoidFactor ?? HUMANOID_BATTERY_FACTOR, 100, 1000), fallback: HUMANOID_BATTERY_FACTOR, min: 1, max: 10 },
+      armsShare: { input: percentInput(battery?.armsShare ?? ARMS_BATTERY_SHARE, 0, 500), fallback: ARMS_BATTERY_SHARE, min: 0, max: 5 },
+      carryShare: { input: percentInput(battery?.carryShare ?? CARRY_BATTERY_SHARE, 0, 500), fallback: CARRY_BATTERY_SHARE, min: 0, max: 5 },
+    };
+    const postureInputs = Object.values(postures).map(({ input }) => input);
+    for (const [key, { input }] of Object.entries(postures)) input.dataset.robotBatteryField = key;
     const start = el('input', { type: 'number', min: '1', max: '100', step: '1', value: String(battery?.startPercent ?? 100) });
     for (const [key, input] of Object.entries(numbers)) input.dataset.robotBatteryField = key;
     compact.dataset.robotBatteryField = 'compactFactor';
     start.dataset.robotBatteryField = 'startPercent';
-    for (const input of [...Object.values(numbers), compact, start]) input.disabled = !battery;
+    for (const input of [...Object.values(numbers), compact, start, ...postureInputs]) input.disabled = !battery;
     const change = () => {
       const level = latest();
       if (!enabled.checked) {
@@ -407,27 +416,31 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
       const read = Object.fromEntries(Object.entries(numbers).map(([key, input]) => [key, input.valueAsNumber])) as Record<keyof typeof numbers, number>;
       const factor = compact.valueAsNumber / 100;
       const percent = start.valueAsNumber;
-      if ([...Object.values(read), factor, percent].some(value => !Number.isFinite(value))) return;
+      if ([...Object.values(read), factor, percent, ...postureInputs.map(input => input.valueAsNumber)].some(value => !Number.isFinite(value))) return;
       // Defaults are written as nothing: older levels keep the same document.
       const next: NonNullable<Room['battery']> = {
         ...read,
         ...(Math.abs(factor - COMPACT_BATTERY_FACTOR) > 1e-9 ? { compactFactor: Math.min(1, Math.max(0, factor)) } : {}),
+        ...Object.fromEntries(Object.entries(postures)
+          .map(([key, { input, fallback: usual, min, max }]) => [key, Math.min(max, Math.max(min, input.valueAsNumber / 100)), usual] as const)
+          .filter(([, value, usual]) => Math.abs(value - usual) > 1e-9).map(([key, value]) => [key, value])),
         ...(percent < 100 ? { startPercent: Math.min(100, Math.max(1, percent)) } : {}),
       };
       commit({ ...level, battery: next });
       if (!battery) host.refresh();
     };
     enabled.onchange = change;
-    for (const input of [...Object.values(numbers), compact, start]) input.onchange = change;
+    for (const input of [...Object.values(numbers), compact, start, ...postureInputs]) input.onchange = change;
     const reach = battery && battery.perMetre > 0 ? `Autonomie : environ ${Math.round(battery.capacity / battery.perMetre)} m en ligne droite (${Math.round(battery.capacity / battery.perMetre / ((battery.compactFactor ?? COMPACT_BATTERY_FACTOR) || 1))} m replié), sans action ni lampe.` : '';
     return group('battery', battery ? 'Batterie (limitée)' : 'Batterie',
-      'Lampe faible ×0,5, forte ×2,5. Replié en tank compact, R-01 ne paie que son pourcentage de chaque coût (50 % par défaut). Batterie vide : écran noir « LOW BATTERY » et retour au démarrage pour relancer le niveau depuis zéro.',
+      'Le tank debout paie 100 % de chaque coût (rouler, lampe, repos, actions) ; les autres formes paient leur pourcentage, les bras sortis et un objet porté s’y ajoutent. Lampe en boost : ×6. Le joueur voit sa consommation sous l’icône de batterie. « Par seconde au repos » à 0 : rester immobile sans lampe ne coûte rien dans aucune forme. Batterie vide : écran noir « LOW BATTERY » et retour au démarrage pour relancer le niveau depuis zéro.',
       el('label', { className: 'inline' }, enabled, ' Exploration à batterie limitée'),
       el('div', { className: 'robot-numbers' },
         field('Capacité', numbers.capacity), field('Charge au départ (%)', start),
         field('Par mètre parcouru', numbers.perMetre), field('Par radian tourné', numbers.perRadian),
         field('Par seconde de lampe', numbers.lampPerSecond), field('Par action', numbers.perAction), field('Par seconde au repos', numbers.idlePerSecond),
-        field('Replié (tank compact) : % de la conso', compact)),
+        field('Replié (tank compact) : % de la conso', compact),
+        field('Humanoïde : % de la conso', postures.humanoidFactor.input), field('Bras sortis : + %', postures.armsShare.input), field('Objet porté : + %', postures.carryShare.input)),
       ...(reach ? [hint(reach)] : []));
   }
 
