@@ -149,7 +149,7 @@ export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism
     apply.dataset.miniApply = '';
     apply.onclick = () => commit(stored());
     const cancel = el('button', { type: 'button' }, 'Annuler');
-    cancel.onclick = () => replace();
+    cancel.onclick = () => replace(undefined, `[data-generation-id="${mechanism.grid!.generation ?? grid.generation}"]`);
     const source = mechanism.grid!;
     const removed = (source.choice ?? [source.game]).filter(id => !ids.includes(id)).map(id => MINI_GAMES[id].label);
     const warning = el('div', { className: 'mini-proposal' },

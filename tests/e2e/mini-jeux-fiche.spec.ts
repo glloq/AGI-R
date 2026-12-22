@@ -492,3 +492,71 @@ test.describe('Optique', () => {
     }
   });
 });
+
+test('ARC · inspecteur 1024 × 600 et volet de 180 px', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await page.setViewportSize({ width: 1024, height: 600 });
+  await openTestRoom(page, legacyCabinetRoom(), { atelier: 'construire' });
+  const left = page.locator('[data-panel="left"]');
+  await left.locator(hooks.leftTab.outils).click();
+  await openTool(left, 'Mini-jeux');
+  await left.locator('[data-equipment-item]').filter({ hasText: 'Raquettes moyen' }).click();
+  const panel = page.locator('[data-panel="right"]');
+  const sheet = panel.locator('[data-grid-settings]');
+  const tab = (id: string) => sheet.locator('[data-generation-id="' + id + '"]');
+  const check = async (step: string) => {
+    const layout = await panel.evaluate(p => {
+      const root = p.querySelector<HTMLElement>('[data-grid-settings]')!;
+      const box = root.getBoundingClientRect();
+      const children = Array.from(root.querySelectorAll<HTMLElement>('button, input, textarea, select, summary, canvas'));
+      return { panel: p.scrollWidth - p.clientWidth, sheet: root.scrollWidth - root.clientWidth,
+        width: p.clientWidth, clipped: children.filter(c => {
+          const rect = c.getBoundingClientRect();
+          return rect.width && (rect.left < box.left - 1 || rect.right > box.right + 1 || c.scrollWidth > c.clientWidth + 1 && c.tagName === 'BUTTON');
+        }).map(c => c.title || c.textContent || c.tagName) };
+    });
+    expect(layout, step).toMatchObject({ panel: 0, sheet: 0, clipped: [] });
+    if (step === 'narrow') expect(layout.width).toBeLessThanOrEqual(180);
+  };
+  const focused = async (control: import('@playwright/test').Locator) => {
+    await expect(control).toBeFocused();
+    await expect(control).toBeInViewport();
+    await expect(control).toHaveCSS('outline-style', 'solid');
+    await expect(control).toHaveCSS('outline-width', '2px');
+  };
+  await check('normal');
+  const splitter = page.locator('[data-splitter="right"]');
+  for (let i = 0; i < 8; i++) await splitter.press('ArrowRight');
+  await check('narrow');
+  const counts = { g0: 6, g2: 10, g3: 2, g1: 8 };
+  for (const [id, count] of Object.entries(counts)) {
+    await tab(id).press('Enter');
+    await focused(tab(id));
+    for (const gen of ['g0', 'g1', 'g2', 'g3']) {
+      await expect(tab(gen).locator('strong')).toHaveText(gen.toUpperCase());
+      await expect(tab(gen)).toBeInViewport({ ratio: 1 });
+    }
+    await expect(sheet.locator('button[data-grid-game]')).toHaveCount(count);
+    await check(id);
+  }
+  await sheet.locator('button[data-grid-game="target"]').click();
+  await expect(sheet.locator('[data-mini-advanced]')).not.toHaveAttribute('open', '');
+  await expect(sheet.locator('[data-grid-tune="goal"]')).toBeVisible();
+  await check('target');
+  await sheet.locator('[data-grid-tune="goal"]').fill('3');
+  await sheet.locator('[data-grid-tune="goal"]').press('Tab');
+  await expect(sheet.locator('[data-mini-start]')).toContainText('0 / 3');
+  await check('goal');
+  await sheet.locator('.mini-controls summary').click();
+  await expect(sheet.locator('.mini-controls p').first()).toBeVisible();
+  await check('controls');
+  await sheet.locator('[data-mini-trial]').press('Enter');
+  await expect(page.locator('canvas[data-mini-game="target"]')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await focused(sheet.locator('[data-mini-trial]'));
+  await check('closed');
+  await sheet.getByRole('button', { name: 'Annuler', exact: true }).press('Enter');
+  await focused(tab('g1'));
+  await expect(sheet.locator('button[data-grid-game]')).toHaveCount(18);
+  await check('cancel');
+});

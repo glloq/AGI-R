@@ -28,7 +28,7 @@
 .grid-game-settings .mini-game-picker svg { flex: none; width: 20px; height: 20px; }
 .mini-proposal { display: grid; grid-template-columns: 1fr auto; gap: 6px; padding: 8px; border-left: 3px solid #ecb653; background: #ecb65314; font-size: 12px; }
 .mini-proposal > :is(span, strong) { grid-column: 1 / -1; }
-.grid-game-settings { min-width: 0; }
+.grid-game-settings { min-width: 0; container: mini-sheet / inline-size; }
 .grid-game-settings .mini-family { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
 .grid-game-settings .mini-family span { color: var(--accent, #72ded9); font-size: 12px; }
 .mini-generations { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 5px; margin: 0 0 6px; }
@@ -50,3 +50,14 @@
   color: #f4f9fb; border: 1px solid #516b7a; border-radius: 5px; font-size: 14px;
 }
 .grid-game-settings .mini-tuning input::placeholder { color: #b4c9d5; opacity: 1; }
+.grid-game-settings :is(button, input, select, textarea, summary):focus-visible,
+.grid-game-settings :is(.mini-generations, .mini-game-themes) button[aria-pressed]:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+@container mini-sheet (max-width: 215px) {
+  .mini-generations { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mini-proposal { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+  .mini-proposal button { min-height: 38px; }
+  .mini-game-here-bar { flex-direction: column; align-items: stretch; }
+}
