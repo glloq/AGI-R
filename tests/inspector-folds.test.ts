@@ -21,4 +21,10 @@ describe('volets repliés au départ (docs/139)', () => {
     expect(foldedAtFirst(entity({ mechanism: { type: 'switch' } }), true)).toEqual([]);
     expect(foldedAtFirst(undefined, true)).toEqual([]);
   });
+  it('les liens d’une porte palière, que son ascenseur ouvre ; pas ceux d’une autre porte', () => {
+    const door = (id: string) => entity({ id, structure: 'door', mechanism: { type: 'door', travel: [0, 2, 0] } });
+    const lift = entity({ id: 'plan-lift-a', mechanism: { type: 'elevator', landings: [['plan-door-1'], ['plan-door-2']] } });
+    expect(foldedAtFirst(door('plan-door-2'), true, [lift])).toEqual(['links']);
+    expect(foldedAtFirst(door('plan-door-3'), true, [lift])).toEqual([]);
+  });
 });

@@ -19,7 +19,7 @@ import { GREET_REACH, screenGreets, withScreenGreeting } from '../content/screen
 import type { Entity, FloorPlan, Mechanism, Room } from '../content/room';
 import { roomSize } from '../content/room-edit';
 import { artworkIds, artworkNames, type artworkIds as ArtworkIds } from '../content/surface-materials';
-import { inspectorProfile, mechanismNames } from '../content/inspector-profile';
+import { inspectorProfile, landingLift, mechanismNames } from '../content/inspector-profile';
 import { logicMechanisms } from '../content/asset-kit';
 import { mechanismTraits } from '../content/mechanism-traits';
 import { normalizeAnswer } from '../content/answers';
@@ -1017,6 +1017,11 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const sources = room?.links.filter(link => link.to === entity.id && link.input === 'in').map(link => room.entities.find(item => item.id === link.from)?.label ?? link.from) ?? [];
     return sources.length ? `${lead} : ${sources.join(' ou ')}${active ? ' est actif' : ''}.` : none;
   };
+  /** A landing door is opened by its lift, not by a link: said in its place. */
+  const liftOf = (entity: Entity) => {
+    const lift = landingLift(editor.document?.entities ?? [], entity.id);
+    return lift ? `« ${lift.label} » l’ouvre à l’arrêt de la cabine.` : undefined;
+  };
   /**
    * The useful line of the wiring in the card itself (docs/34 § 5.4, INS-6): what drives a light,
    * a lift, a controlled projector or filter, or what an angle-driven part follows. Doors and
@@ -1336,7 +1341,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     if (auto) auto.title = 'Décochée : la porte attend un signal, à relier dans « Liens »';
     // What opens it, said on its leaf: the plan rewrites the leaf's motion, so the generic « Porte »
     // sheet (whose changes the next edit of the plan would undo) is not shown for it.
-    const driven = entity.mechanism?.type === 'door' && entity.id === `plan-door-${door.id}` ? [el('p', { className: 'hint' }, drivenBy(entity))] : [];
+    const driven = entity.mechanism?.type === 'door' && entity.id === `plan-door-${door.id}` ? [el('p', { className: 'hint' }, liftOf(entity) ?? drivenBy(entity))] : [];
     // AC-3b (docs/93): the door drawn part-way open in the view, both leaves, the document unchanged.
     const leaves = room.entities.filter(item => item.id === `plan-door-${door.id}` || item.id === `plan-leaf-${door.id}`).map(item => item.id);
     const trial = el('input', { type: 'range', min: '0', max: '1', step: '0.05', value: '0' });
@@ -1390,7 +1395,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     return el('section', {}, el('h3', {}, 'Porte'), field('Mouvement', motion),
       ...(mechanism.swing ? [side('Gonds', 'hinge'), side('S’ouvre vers', 'toward')]
         : travelField('Ouverture', mechanism.travel, entity.size[1], travel => withMechanism<typeof mechanism>(entity, { travel }))),
-      el('p', { className: 'hint' }, drivenBy(entity)));
+      el('p', { className: 'hint' }, liftOf(entity) ?? drivenBy(entity)));
   }
   function exitSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'exit' }>) {
     return el('section', {}, el('h3', {}, 'Sortie'),
@@ -1696,7 +1701,9 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     if (fine.childElementCount > 1) section.append(fine);
     // Nothing to set: one line says what it does (its connections set the rest).
     const hint = mechanismHints[mechanism.type];
-    if (section.childElementCount === 1 && hint) section.append(el('p', { className: 'hint' }, hint));
+    // A light already wired, or a picture projector, says it in its own line.
+    const said = mechanism.type === 'lamp' && (isProjector(entity.model) || editor.document?.links.some(link => link.to === entity.id && link.input === 'in'));
+    if (section.childElementCount === 1 && hint && !said) section.append(el('p', { className: 'hint' }, hint));
     return section.childElementCount > 1 ? section : undefined;
   }
 
