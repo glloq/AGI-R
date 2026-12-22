@@ -41,5 +41,7 @@ export default defineConfig({
   webServer: {
     command: 'npm run build && exec node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4173 --strictPort --bypass-lock',
     url: 'http://127.0.0.1:4173/AGI-R/',
+    // The build checks the types first: about a minute on a slow runner, past Playwright's default of 60 s.
+    timeout: 180_000,
   },
 });

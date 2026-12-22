@@ -9,6 +9,7 @@ import { kitColors, type KitAssetId } from '../content/asset-kit';
 import { kitCollidersFor } from '../content/kit-colliders';
 import { kitAssets } from '../content/kit-catalog';
 import { appearanceChoices, functionalDefault } from '../content/catalog-sections';
+import { isProjector } from '../content/projectors';
 import { pieceMount } from '../content/pieces';
 import { paintArtwork } from '../rendering/surfaces/artworks';
 import { paintMarking } from '../rendering/surfaces/marking';
@@ -434,7 +435,8 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
       const mechanism = next?.mechanism;
       const isDecal = mechanism?.type === 'decal';
       decalFields.hidden = decalBehaviour.hidden = !isDecal;
-      const choices = next?.model ? appearanceChoices(next.model, mechanism?.type) : undefined;
+      // PROJ-1: a projector changes look in « Projection », where its box and its picture follow.
+      const choices = next?.model && !(isProjector(next.model) && next.screen) ? appearanceChoices(next.model, mechanism?.type) : undefined;
       // A door of the plan takes its model from the plan's pictures: set here, the next edit of the plan would undo it.
       const planned = next?.structure === 'door' && /^plan-(door|leaf)-/.test(next.id);
       appearanceLabel.hidden = planned || !choices || choices.family.length + choices.others.length < 2;

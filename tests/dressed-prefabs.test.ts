@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { buildShelving, shelvingBoards } from '../src/geometry/shelving';
 import { buildWorktable, worktableColliders, PEGBOARD } from '../src/geometry/worktable';
+import { buildCabinet, cabinetBoards } from '../src/geometry/cabinet';
 import { formSize, withFormChange } from '../src/content/forms';
 import { DRESSING_ROOMS, SHELVING_MAX_ITEMS, arrangementsOf, dressedEntities, dressingKeyFor, dressedPrefabs, dressings, garnishBase, garnishOf, garnishOn, regarnish } from '../src/content/dressed-prefabs';
 import { prefabEntities } from '../src/content/assembly-motion';
@@ -247,5 +248,58 @@ describe('table réglable (MEUBLES-3)', () => {
     // The front left corner (x 0.1, z 0.9 of the box) is in no collider.
     expect(colliders.some(box => box.min[0] <= 0.1 && box.max[0] >= 0.1 && box.min[2] <= 0.9 && box.max[2] >= 0.9)).toBe(false);
     expect(placed({ l: 1.6 }).table.colliders).toHaveLength(2);
+  });
+});
+
+describe('armoire réglable (MEUBLES-4)', () => {
+  const placed = (params: Record<string, number> = {}, arrangement = 0) => {
+    const room = insertPrefab(createClosedRoom('r', 'Salle', { width: 8, depth: 8, height: 3 }), 'dressed-cabinet', [0, 0, 0]);
+    const base = room.entities.find(entity => entity.form?.shape === 'cabinet')!;
+    let next = room;
+    for (const [key, value] of Object.entries(params)) next = { ...next, entities: next.entities.map(entity => (entity.id === base.id ? withFormChange(entity, { param: [key, value] }) : entity)) };
+    const after = currentRoomSchema.parse(regarnish(next, base.id, 'tidy', arrangement));
+    const cabinet = after.entities.find(entity => entity.id === base.id)!;
+    return { room: after, cabinet, items: garnishOn(after, cabinet) };
+  };
+  const bottom = (item: { position: number[]; size: number[] }) => item.position[1]! - item.size[1]! / 2;
+
+  test('vitrée par défaut : objets sur ses tablettes, dans chaque colonne, reconnue « Rangée »', () => {
+    const { room, cabinet, items } = placed();
+    expect(cabinet.model).toBe('block');
+    const floor = bottom(cabinet);
+    const boards = cabinetBoards(cabinet.form!.params).map(top => floor + top);
+    for (const item of items) expect(boards.some(top => Math.abs(bottom(item) - top) < 1e-3), item.label).toBe(true);
+    expect(new Set(items.map(item => Math.sign(item.position[0] - cabinet.position[0]))).size).toBe(2);
+    expect(garnishOf(room, cabinet)).toEqual({ garnish: 'tidy', arrangement: 0 });
+  });
+
+  test('chaque arrangement, chaque porte et taille : dans la boîte, sous le toit, sans chevauchement, 11 au plus', () => {
+    arrangementsOf(dressings['dressed-cabinet']!).forEach((arrangement, index) => {
+      for (const params of [{}, { cols: 4, w: 2.4, n: 6 }, { cols: 1, w: 0.4, rows: 3, style: 1 }, { doors: 2, h: 1, n: 2 }, { doors: 0 }] as Record<string, number>[]) {
+        const { cabinet, items } = placed(params, index);
+        const where = `${arrangement.label} ${JSON.stringify(params)}`;
+        expect(items.length, where).toBeGreaterThan(0);
+        expect(items.length, where).toBeLessThanOrEqual(SHELVING_MAX_ITEMS);
+        for (const item of items) {
+          expect(inside(item, cabinet, 0) && inside(item, cabinet, 2), `${where} ${item.label}`).toBe(true);
+          // Inside (open or glazed) under the roof, or on top (solid doors).
+          if (params.doors === 0) expect(bottom(item)).toBeCloseTo(cabinet.position[1] + cabinet.size[1] / 2);
+          else expect(item.position[1] + item.size[1] / 2, `${where} ${item.label}`).toBeLessThanOrEqual(cabinet.position[1] + cabinet.size[1] / 2);
+        }
+        for (const [i, a] of items.entries()) for (const b of items.slice(i + 1)) expect([0, 1, 2].every(k => Math.abs(a.position[k]! - b.position[k]!) < (a.size[k]! + b.size[k]!) / 2 - 1e-3), `${where} ${a.label} / ${b.label}`).toBe(false);
+      }
+    });
+  });
+
+  test('plus de colonnes et de tablettes : plus d’objets ; portes pleines : quelques objets sur le dessus seulement', () => {
+    expect(placed({ cols: 3, w: 1.6 }).items.length).toBeGreaterThan(placed({ cols: 1, w: 0.6 }).items.length);
+    expect(placed({ doors: 0 }).items.length).toBeLessThanOrEqual(3);
+  });
+
+  test('colonnes, portes, styles : la forme se construit, sa boîte suit les cotes', () => {
+    for (const doors of [0, 1, 2]) for (const style of [0, 1, 2, 3]) {
+      expect(buildCabinet({ w: 1.2, h: 1.9, d: 0.5, cols: 3, rows: 2, doors, n: 4, style }).faces.length).toBeGreaterThan(0);
+    }
+    expect(formSize({ shape: 'cabinet', params: { w: 1.2, h: 1.9, d: 0.5 } })).toEqual([1.2, 1.9, 0.5]);
   });
 });

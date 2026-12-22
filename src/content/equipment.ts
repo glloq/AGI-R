@@ -9,9 +9,11 @@ import { aiCast, type AiCastId } from './ai-cast';
 import { puzzleWords } from './puzzles';
 import { kitAssets } from './kit-catalog';
 import type { KitAssetId } from './asset-kit';
+import { CANVASES, PROJECTORS, projectorIds } from './projectors';
+import { clipNames, type ClipId } from './screen-clips';
 import { DRESSING_ROOMS, dressings } from './dressed-prefabs';
 
-export type EquipmentFamily = 'light' | 'stairs' | 'ambience' | 'speaker' | 'camera' | 'actuator' | 'display' | 'machine' | 'industry' | 'platform' | 'minigame' | 'furnishing';
+export type EquipmentFamily = 'light' | 'stairs' | 'ambience' | 'speaker' | 'camera' | 'actuator' | 'display' | 'machine' | 'projector' | 'industry' | 'platform' | 'minigame' | 'furnishing';
 
 export interface EquipmentModel {
   readonly value: string;
@@ -171,6 +173,17 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       { value: 'screen-text', label: 'Écran à texte' },
     ],
   },
+  // Lot PROJ-1 (greg 2026-12-21, docs/135): what throws a picture on a wall, the floor or a canvas.
+  projector: {
+    name: 'Projecteurs',
+    help: 'Une image, une petite vidéo, une animation ou une IA projetée sur ce qui est en face : mur, sol ou toile. Glissez un projecteur dans la vue, puis réglez l’image, sa taille et sa visée dans l’inspecteur. Sur une toile, l’image se cadre seule.',
+    types: [],
+    assets: [...projectorIds, ...Object.keys(CANVASES)],
+    models: [
+      ...projectorIds.map(id => ({ value: `projector:${id}`, label: PROJECTORS[id].label, group: PROJECTORS[id].group })),
+      ...Object.entries(CANVASES).map(([id, canvas]) => ({ value: `kit:${id}`, label: canvas.label, group: 'Toiles' })),
+    ].sort((a, b) => ['Au plafond', 'Sur un meuble ou au sol', 'Au mur', 'Toiles'].indexOf(a.group) - ['Au plafond', 'Sur un meuble ou au sol', 'Au mur', 'Toiles'].indexOf(b.group)),
+  },
   // Outil Déco › Garniture (greg 2026-12-21): the kit's furniture, dropped with its objects, by the
   // room it is found in; how it is filled (bare, tidy, sparse, messy) is chosen in the inspector.
   furnishing: {
@@ -302,7 +315,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
 };
 
 interface EquipmentRoom {
-  readonly entities: readonly { readonly id: string; readonly label?: string; readonly shape?: string; readonly soundPurpose?: string; readonly soundLoop?: { readonly kind: string; readonly gain?: number | undefined } | undefined; readonly soundReach?: number; readonly model?: string; readonly structure?: string; readonly zia?: { readonly tint: string; readonly who?: AiCastId | undefined } | undefined; readonly screen?: { readonly show: string; readonly images?: readonly string[] | undefined } | undefined; readonly form?: { readonly shape: string; readonly params?: Readonly<Record<string, number>> } | undefined; readonly route?: { readonly mode: 'cycle' | 'signal' | 'auto' } | undefined; readonly trap?: { readonly kind: 'collapse' | 'signal' | 'appear' } | undefined; readonly spring?: { readonly height: number } | undefined; readonly size?: readonly number[]; readonly mechanism?: { readonly type: string; readonly message?: string; readonly item?: string; readonly disk?: unknown; readonly content?: string; readonly text?: string; readonly document?: { readonly title: string }; readonly artwork?: string; readonly texture?: string; readonly symbol?: string; readonly clue?: boolean; readonly reveal?: string; readonly textStyle?: { readonly background?: string }; readonly speed?: number; readonly axis?: string; readonly on?: boolean; readonly travel?: unknown; readonly mode?: string; readonly grid?: unknown } | undefined }[];
+  readonly entities: readonly { readonly id: string; readonly label?: string; readonly shape?: string; readonly soundPurpose?: string; readonly soundLoop?: { readonly kind: string; readonly gain?: number | undefined } | undefined; readonly soundReach?: number; readonly model?: string; readonly structure?: string; readonly zia?: { readonly tint: string; readonly who?: AiCastId | undefined } | undefined; readonly screen?: { readonly show: string; readonly images?: readonly string[] | undefined; readonly clip?: ClipId | undefined } | undefined; readonly form?: { readonly shape: string; readonly params?: Readonly<Record<string, number>> } | undefined; readonly route?: { readonly mode: 'cycle' | 'signal' | 'auto' } | undefined; readonly trap?: { readonly kind: 'collapse' | 'signal' | 'appear' } | undefined; readonly spring?: { readonly height: number } | undefined; readonly size?: readonly number[]; readonly mechanism?: { readonly type: string; readonly message?: string; readonly item?: string; readonly disk?: unknown; readonly content?: string; readonly text?: string; readonly document?: { readonly title: string }; readonly artwork?: string; readonly texture?: string; readonly symbol?: string; readonly clue?: boolean; readonly reveal?: string; readonly textStyle?: { readonly background?: string }; readonly speed?: number; readonly axis?: string; readonly on?: boolean; readonly travel?: unknown; readonly mode?: string; readonly grid?: unknown } | undefined }[];
   readonly links?: readonly { readonly from: string; readonly to: string }[] | undefined;
   readonly reactions?: readonly Pick<Reaction, 'when' | 'if' | 'do'>[] | undefined;
 }
@@ -353,7 +366,7 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
     || (family === 'ambience' && ambient(entity))
     || (entity.mechanism && types.includes(entity.mechanism.type) && !(family === 'speaker' && ambient(entity)) && !(family === 'display' && screen(entity)) && !(family === 'actuator' && (plumbing(entity) || game(entity))))
     || (entity.model !== undefined && assets?.includes(entity.model)) || (background !== undefined && screen(entity))
-    || (family === 'furnishing' && (entity.form?.shape === 'shelving' || entity.form?.shape === 'worktable'))
+    || (family === 'furnishing' && ['shelving', 'worktable', 'cabinet'].includes(entity.form?.shape ?? ''))
     || (family === 'platform' && (entity.form?.shape === 'platform' || (entity.mechanism?.type === 'zone' && ((entity.mechanism as { pit?: boolean }).pit === true || (entity.mechanism as { checkpoint?: boolean }).checkpoint === true))))
       // OUTILS-2: a stair or a ramp posed in the room (not those the plan builds).
       || (family === 'stairs' && entity.structure === undefined && (entity.shape === 'stairs' || entity.shape === 'ramp'))
@@ -391,7 +404,7 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
       ...(message ? { detail: message.length > 48 ? `${message.slice(0, 47)}…` : message } : {}),
       ...(kind ? { kind, pair: pair!, lonely: kind === 'item' ? !disk && !sockets.length : !wanted } : {}),
       ...(entity.zia || entity.screen ? { tags: [
-        ...(entity.screen ? [entity.screen.show === 'off' ? 'Éteint' : entity.screen.show === 'scores' ? 'Tableau des scores' : entity.screen.show === 'image' ? 'Image fixe' : `Vidéo : ${entity.screen.images?.length ?? 0} images`] : []),
+        ...(entity.screen ? [entity.screen.show === 'off' ? 'Éteint' : entity.screen.show === 'scores' ? 'Tableau des scores' : entity.screen.show === 'image' ? 'Image fixe' : entity.screen.show === 'clip' ? `Animation : ${clipNames[entity.screen.clip ?? 'countdown']}` : `Vidéo : ${entity.screen.images?.length ?? 0} images`] : []),
         // Lot IA-1: a screen of another AI of the cast says whom it shows.
         ...(entity.zia ? [entity.zia.who && entity.zia.who !== 'zia' ? `IA · ${aiCast[entity.zia.who].name}` : `ZIA · ${ziaTintWords[entity.zia.tint as ZiaTint] ?? ''}`] : []),
       ] } : {}),

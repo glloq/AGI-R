@@ -38,4 +38,6 @@ export const DECOR_LOTS: Readonly<Record<number, readonly string[]>> = {
   33: ['counter-button', 'foot-pedal', 'pull-handle', 'thumbwheel'],
   34: ['agv', 'robot-vacuum', 'quadruped', 'drone'],
   35: ['keyboard', 'computer-mouse'],
+  // Lot PROJ-1 (docs/135): picture projectors and canvases.
+  36: ['desk-projector', 'pocket-projector', 'carousel-projector', 'film-projector', 'wall-projector', 'projection-screen', 'tripod-canvas'],
 };

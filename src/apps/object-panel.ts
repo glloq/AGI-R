@@ -8,6 +8,9 @@ import { consoleFaces, faceIds, type FaceId } from '../content/console-faces';
 import { surfacePresetPicker } from './surface-preset-picker';
 import type { Face } from '../content/surface-materials';
 import { ceilingLightsPanel } from './ceiling-lights-panel';
+import { isProjector } from '../content/projectors';
+import { clipIds, clipNames } from '../content/screen-clips';
+import { projectorSection } from './projector-panel';
 import { isZiaScreenModel, ziaColours, ziaTints, ziaTintWords } from '../content/zia-screens';
 import { aiCast, aiCastIds, castOf } from '../content/ai-cast';
 import { DEFAULT_SCORE_LINES, SCORE_ROWS, SCORE_WHEN_WORDS, scoreLineIds, scoreLineLabel, scoreWhen, type ScoreLineId, type ScoreSettings } from '../content/score-board';
@@ -286,7 +289,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
    */
   async function screenSection(entity: Entity) {
     const { paintArtwork } = await import('../rendering/surfaces/artworks');
-    const section = el('section', { className: 'screen-section' }, el('h3', {}, 'Écran'));
+    const section = el('section', { className: 'screen-section' }, el('h3', {}, isProjector(entity.model) ? 'Image projetée' : 'Écran'));
+    const projector = isProjector(entity.model);
     section.dataset.screenSection = '';
     const shown = entity.screen;
     const mode = shown ? shown.show : entity.zia ? 'zia' : 'kit';
@@ -306,7 +310,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     };
     const choose = el('select', {});
     choose.dataset.screenShow = '';
-    for (const [value, label] of [['zia', 'Le visage de ZIA'], ['image', 'Une image fixe'], ['slides', 'Une petite vidéo (images qui défilent)'], ['scores', 'Le tableau des scores de la partie'], ['off', 'Rien : écran éteint'], ['kit', 'Le dessin du kit (décor)']] as const) choose.add(new Option(label, value));
+    for (const [value, label] of [['zia', 'Le visage d’une IA'], ['image', 'Une image fixe'], ['slides', 'Une petite vidéo (images qui défilent)'], ['clip', 'Une animation en boucle'], ['scores', 'Le tableau des scores de la partie'], ['off', projector ? 'Rien : projecteur éteint' : 'Rien : écran éteint'], ['kit', 'Le dessin du kit (décor)']] as const) if (!projector || (value !== 'scores' && value !== 'kit') || value === mode) choose.add(new Option(label, value));
     choose.value = mode;
     const images = shown?.images ?? [];
     choose.onchange = () => {
@@ -314,11 +318,21 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       if (value === 'zia') return save(undefined, true);
       if (value === 'kit') return save(undefined, false);
       if (value === 'off') return save({ ...shown, show: 'off' });
+      if (value === 'clip') return save({ ...shown, show: 'clip', clip: shown?.clip ?? 'countdown' });
       if (value === 'scores') return save({ show: 'scores', ...(shown?.scores ? { scores: shown.scores } : {}) });
       save({ ...shown, show: value as 'image' | 'slides', images: images.length ? (value === 'image' ? images.slice(0, 1) : images) : ['landscape'] });
     };
-    section.append(field('Ce que montre l’écran', choose));
+    section.append(field(projector ? 'Ce qu’il projette' : 'Ce que montre l’écran', choose));
     if (shown?.show === 'scores') section.append(scoreSection(shown, save));
+    else if (shown?.show === 'clip') {
+      // Lot PROJ-1: an animation drawn by the engine, for a flat screen as for a projector.
+      const clips = el('select', {});
+      clips.dataset.screenClip = '';
+      for (const id of clipIds) clips.add(new Option(clipNames[id], id));
+      clips.value = shown.clip ?? 'countdown';
+      clips.onchange = () => save({ ...shown, clip: clips.value as typeof clipIds[number] });
+      section.append(field('Animation', clips));
+    }
     else if (shown && shown.show !== 'off') {
       // The images: one for a still image; for a video, each click adds or removes one, in that order.
       const grid = el('div', { className: 'settings-tiles screen-images' });
@@ -344,7 +358,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         save(on ? rest : { ...rest, colour: false });
       }));
     }
-    section.append(ziaSection(entity, mode === 'zia'));
+    if (!projector || mode === 'zia') section.append(ziaSection(entity, mode === 'zia'));
     return section;
   }
 
@@ -1986,7 +2000,11 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       if (section) body.append(section);
       if (rewardable(entity)) body.append(rewardSection(room, entity));
       // A screen of the kit (lot Z-2): ZIA may show her face on it.
-      if (isZiaScreenModel(entity.model)) body.append(await screenSection(entity));
+      if (isZiaScreenModel(entity.model) || isProjector(entity.model)) body.append(await screenSection(entity));
+      if (isProjector(entity.model) && (entity.screen || entity.zia)) body.append(projectorSection(entity, {
+        room: () => editor.document, change: next => update(entity.id, next), aim: actions.arm ? () => actions.arm!('aim') : undefined,
+        range: rangeField, field, checkbox,
+      }));
       if (mechanism && logicMechanisms.includes(mechanism.type)) body.append(backstageSection(entity));
       const driven = mechanism ? drivenLine(entity, mechanism) : undefined;
       if (driven) (section ?? body).append(driven);
