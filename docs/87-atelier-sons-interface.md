@@ -244,3 +244,8 @@ Le jeu ne lit jamais de MIDI : il joue la mélodie avec son synthé, sans octet 
 - Instrument, accompagnement et écho choisis avant l'import sont gardés.
 - Formats 0 et 1 ; un MIDI en temps SMPTE est refusé avec un message.
 
+### MUSIQUE-1 : musiques MIDI à quatre pistes (2026-12-22)
+
+Suite de SO-U8a : un haut-parleur joue un morceau entier, avec accords, basse et batterie, dans l'un des
+trois styles (Atelier, Console rétro, Salon). Voir docs/136. Le compositeur en chiffres reste pour les
+annonces et les codes.

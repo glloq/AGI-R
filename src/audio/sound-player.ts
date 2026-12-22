@@ -15,6 +15,7 @@ import { MASTER_GAIN, onMasterVolume, playedVolume, speechGain } from './volume'
 import { AUDIO_PROFILES, type AudioProfile, type SoundPriority } from '../content/audio-profiles';
 import { audioContext, holdAudioContext, wake } from './context';
 import { CUE_GAP_MS, CUE_PRIORITY, SAME_CUE_BURST } from './priorities';
+import type { MusicEngine, MusicLevel } from './music/engine';
 import { PcmCache, type PcmScope } from './pcm-cache';
 export { MASTER_GAIN } from './volume';
 /** Loudness of a family's own rolling sound at full speed (A9). */
@@ -25,6 +26,11 @@ export const ROLL_UNDER_MOTORS = 0.6;
 type Zzfx = typeof import('./zzfx');
 let zzfx: Zzfx | undefined;
 let zzfxLoading: Promise<Zzfx> | undefined;
+type MusicModule = typeof import('./music/engine');
+let musicModule: MusicModule | undefined;
+let musicLoading: Promise<MusicModule | undefined> | undefined;
+/** The music engine, downloaded with the first music heard (MUSIQUE-1, docs/136). */
+const loadMusic = () => musicLoading ??= import('./music/engine').then(module => (musicModule = module), () => (musicLoading = undefined));
 const loadZzfx = () => zzfxLoading ??= import('./zzfx').then(module => (zzfx = module));
 /** The decoder of imported files (A4), loaded with the first level that has one. */
 type RobotRecording = { readonly buffer: AudioBuffer; readonly segments: typeof import('./r01-recordings').ROBOT_SEGMENTS };
@@ -276,6 +282,8 @@ export class SoundPlayer {
   private readonly heard: LoopLevel[] = [];
   private readonly keep = new Set<string>();
   private muffle: BiquadFilterNode | undefined;
+  private musicEngine: MusicEngine | undefined;
+  private musicWanted: MusicLevel | undefined;
   private readonly echoes = new Map<AudioNode, Echo>();
   private sway: GainNode | undefined;
   private readonly loopVoices = new Map<string, LoopVoice>();
@@ -754,6 +762,29 @@ export class SoundPlayer {
 
   /** What the shared samples cost (diagnostics, A8). */
   pcmStats() { return this.cache.stats(); }
+
+  /**
+   * The music heard where R-01 stands (MUSIQUE-1), or none: one at a time, faded in and out. Its
+   * engine and its instruments are made with the first one asked.
+   */
+  music(level: MusicLevel | undefined) {
+    this.musicWanted = level;
+    if (!level && !this.musicEngine) return;
+    if (level && !this.enabled()) { this.musicEngine?.update(undefined); return; }
+    if (!this.musicEngine) {
+      const context = this.ensure();
+      if (!context || !this.master) return;
+      if (!musicModule) {
+        void loadMusic().then(module => { if (module && this.context && this.musicWanted) this.music(this.musicWanted); });
+        return;
+      }
+      this.musicEngine = new musicModule.MusicEngine(context, muffled => this.out(context, muffled), this.cache);
+    }
+    this.musicEngine.update(level && this.profile.lightMusic ? { ...level, light: true } : level);
+  }
+
+  /** The speaker whose music plays now (diagnostics and tests). */
+  get musicPlaying() { return this.musicEngine?.current; }
 
   /** The echo bus of an output, set for one tune: `amount` comes back each `beat` × ¾ (≤ 0.6 s). */
   private echo(context: AudioContext, out: AudioNode, start: number, amount: number, beat: number) {
@@ -1428,6 +1459,8 @@ export class SoundPlayer {
     this.stopRolling();
     this.stopMotors();
     this.stopLoops();
+    this.musicWanted = undefined;
+    this.musicEngine?.stop();
     this.makeRoom(this.effects, 0);
     this.makeRoom(this.announcements, 0);
     this.instances.length = 0;
@@ -1437,6 +1470,8 @@ export class SoundPlayer {
 
   dispose() {
     this.stop();
+    this.musicEngine?.dispose();
+    this.musicEngine = undefined;
     this.noiseSample = undefined;
     this.crackleSample = undefined;
     this.clatterSample = undefined;

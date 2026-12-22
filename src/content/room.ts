@@ -15,6 +15,7 @@ import { MINI_GAME_IDS, MINI_GAME_SIZES, WINDOW_FRAMES, WINDOW_SIZES } from './m
 import { ziaKeywordsSchema } from './zia-keywords';
 import { dialoguesSchema } from './dialogues';
 import { statsSettingsSchema } from './play-stats';
+import { musicSchema } from './music';
 import { tuneSchema } from './tune';
 import { SOUND_LOOPS } from './sound-loops';
 import { MAX_PART_REPEAT, MAX_SOUND_PARTS, soundBankIssues } from './sound-bank';
@@ -359,6 +360,11 @@ const mechanisms = z.discriminatedUnion('type', [
     seconds: z._default(num(1, 30), 4),
     /** How the tune sounds (SO-M1): instrument, scale, key, tempo, note lengths, accompaniment, echo. */
     tune: z.optional(tuneSchema),
+    /**
+     * A music of up to four tracks (MUSIQUE-1, docs/136), instead of the tune. In a loop, it is a
+     * background: it plays while the input is on (always without a link) and announces nothing.
+     */
+    music: z.optional(musicSchema),
   }),
   /**
    * `hold`: on once the input has stayed on for `seconds`. v31 (docs/43) — `pulse`: on for

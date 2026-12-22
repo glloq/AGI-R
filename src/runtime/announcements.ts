@@ -1,4 +1,5 @@
 import type { Entity, Mechanism } from '../content/room';
+import { musicSeconds, type Music } from '../content/music';
 import { tuneSeconds, type Tune } from '../content/tune';
 
 type Speaker = Extract<Mechanism, { type: 'speaker' }>;
@@ -13,9 +14,9 @@ export const DIGIT_HZ: readonly number[] = [262, 294, 330, 349, 392, 440, 494, 5
 /** The tune starts after the two-note chime that opens every announcement (s). */
 export const TUNE_DELAY = 0.8;
 
-/** How long an announcement lasts: its `seconds`, or the chime, its tune and a pause if longer. */
-export function announcementSeconds(config: Pick<Speaker, 'seconds' | 'tones'> & { readonly tune?: Tune | undefined }) {
-  return Math.max(config.seconds, TUNE_DELAY + tuneSeconds(config.tones, config.tune) + 0.4);
+/** How long an announcement lasts: its `seconds`, or the chime, its tune (or its music played once) and a pause if longer. */
+export function announcementSeconds(config: Pick<Speaker, 'seconds' | 'tones'> & { readonly tune?: Tune | undefined; readonly music?: Music | undefined }) {
+  return Math.max(config.seconds, TUNE_DELAY + (config.music && !config.music.loop ? musicSeconds(config.music) : tuneSeconds(config.tones, config.tune)) + 0.4);
 }
 
 /** The tune as the subtitle writes it: « ♪ 3 · 1 · 4 », or nothing without notes. */
@@ -75,7 +76,17 @@ export class Speakers {
   /** Starts speaker `id`'s announcement (E pressed on it); false while it is already speaking. */
   start(id: string) {
     const speaker = this.speakers.find(item => item.entity.id === id);
-    return !!speaker && this.begin(speaker.state);
+    return !!speaker && !speaker.config.music?.loop && this.begin(speaker.state);
+  }
+
+  /**
+   * Whether speaker `id` plays its music now, `input` being what reaches it (MUSIQUE-1): in a loop,
+   * while its input is on, always when nothing drives it; once, during its announcement.
+   */
+  musicOn(id: string, input: Signal | undefined) {
+    const speaker = this.speakers.find(item => item.entity.id === id);
+    if (!speaker?.config.music) return false;
+    return speaker.config.music.loop ? input === undefined || input === true : speaker.state.elapsed >= TUNE_DELAY;
   }
 
   private begin(state: SpeakerState) {
@@ -102,7 +113,8 @@ export class Speakers {
     for (const speaker of this.speakers) {
       const { entity, duration, state } = speaker;
       const on = input(entity.id, 'in') === true;
-      if (on && !state.last && this.begin(state)) (outputs ??= []).push([entity.id, true]);
+      // A background music announces nothing: its input only turns it on and off.
+      if (on && !state.last && !speaker.config.music?.loop && this.begin(state)) (outputs ??= []).push([entity.id, true]);
       state.last = on;
       if (state.elapsed < 0) continue;
       state.elapsed += seconds;

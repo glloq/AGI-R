@@ -126,6 +126,7 @@ export const mechanismFields: MechanismFields = {
     tones: { kind: 'text', label: 'Notes (chiffres 0 à 9)', maxLength: 32, help: 'Une note par chiffre, du plus grave (0) au plus aigu (9), écrites aussi dans le sous-titre. Vide : aucune note.' },
     seconds: seconds('Durée minimale de l’annonce', 1, 30),
     tune: elsewhere('Sons › Mélodie'),
+    music: elsewhere('Sons › Musique'),
   },
   'signal-timer': {
     mode: { kind: 'choice', label: 'Actif', options: [['hold', 'Après la durée, si l’entrée est restée active'], ['pulse', 'Pendant la durée, à chaque déclenchement'], ['repeat', 'Par intermittence : un cycle par durée']] },
