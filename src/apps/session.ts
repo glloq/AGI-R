@@ -17,6 +17,7 @@ import { fingerDriven } from '../loading/phone';
 import { lensFor, PHONE_FRAME_FILL } from '../runtime/phone-lens';
 import { jumpPower } from '../runtime/terrain';
 import { floorLines, hasFloorLines, loadFloorLines } from '../rendering/floor-lines-loader';
+import { hasRoomSight, loadRoomSight, roomSight } from '../rendering/room-sight-loader';
 import { AIM, aimRange, clampAimFor, powerLevel, REST_AIM, ROBOT_MODES } from '../runtime/robot-body';
 import { RobotPhoto, type DiskRecord } from '../rendering/robot-photo';
 import { mountAnnouncementHud } from './announcement-hud';
@@ -98,7 +99,7 @@ const HEAD_TURN_STEP = 5 * Math.PI / 180;
 const HEAD_RECENTER = 45;
 
 // The game preloads the floor lines through the session: the loader stays in the session's chunk.
-export { hasFloorLines, loadFloorLines };
+export { hasFloorLines, hasRoomSight, loadFloorLines, loadRoomSight };
 
 const movement = new Set(['w', 'z', 'q', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']);
 /** At rest, the loop only sleeps when the next pass is further than this (ms): a refresh of the screen. */
@@ -201,6 +202,10 @@ export function startSession(
   // elsewhere a room with lines draws them as soon as it arrives, a frame or two later.
   if (hasFloorLines(world.room) && !floorLines()) {
     void loadFloorLines().then(() => { if (!signal.aborted) view.setRoutes(world.room.routes ?? []); }, () => undefined);
+  }
+  // Only the rooms in sight are drawn (docs/162): same rule, the whole level until it is there.
+  if (!options.editable && hasRoomSight(world.room) && !roomSight()) {
+    void loadRoomSight().then(() => { if (!signal.aborted) view.followSight(world.room); }, () => undefined);
   }
   /** Orbit target in edit mode (selection or room centre); the robot otherwise. */
   let focus: [number, number, number] | undefined;

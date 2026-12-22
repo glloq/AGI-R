@@ -10,7 +10,7 @@ import { kitAssetFor } from '../content/asset-kit';
 import { loadKitAssets } from '../rendering/kit/decor-lots';
 import { graphicsProfile, layout } from './layout';
 import { initialProfile, ProfileAdvisor, type GraphicsProfile, type ProfileSource } from '../core/profile-advisor';
-import { hasFloorLines, loadFloorLines, startSession } from './session';
+import { hasFloorLines, hasRoomSight, loadFloorLines, loadRoomSight, startSession } from './session';
 import { hasCapsule, loadCapsuleVisual } from '../rendering/capsule-loader';
 import { hasParts } from '../content/parts';
 import { loadPartsLot } from '../rendering/parts/loader';
@@ -273,6 +273,8 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     await loadKitAssets(journey.roomDocuments.flatMap(room => room.entities.filter(item => !compactModel(item)).map(kitAssetFor))).catch(() => undefined);
     // The floor lines' module (docs/54), only for a visit that has some: without it, no line is drawn.
     if (journey.roomDocuments.some(hasFloorLines)) await loadFloorLines().catch(() => undefined);
+    // What the rooms see of each other (docs/162), only for a visit with a plan of several rooms.
+    if (journey.roomDocuments.some(hasRoomSight)) await loadRoomSight().catch(() => undefined);
     // The workshop capsule's drawing (ADR 0148), only for a visit that has one.
     if (journey.roomDocuments.some(hasCapsule)) await loadCapsuleVisual().catch(() => undefined);
     if (journey.roomDocuments.some(hasSlime)) await loadSlimeLot().catch(() => undefined);
