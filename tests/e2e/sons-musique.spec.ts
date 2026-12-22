@@ -1,0 +1,66 @@
+// MUSIQUE-1 (docs/136) : une musique à quatre pistes dans Sons, puis entendue dans Complexe.
+import { expect, test } from '@playwright/test';
+import { editMode, hooks } from './ui';
+
+/** Five parts of a few notes, one of them drums: one more than a music keeps. */
+function fiveParts() {
+  const word = (value: number) => [24, 16, 8, 0].map(shift => (value >> shift) & 255);
+  const track = (name: string, channel: number, count: number) => [0, 0xff, 3, name.length, ...Buffer.from(name),
+    ...Array.from({ length: count }, (_, k) => [0, 0x90 | channel, 40 + k, 90, 0x81, 0x70, 0x80 | channel, 40 + k, 0]).flat(), 0, 0xff, 0x2f, 0];
+  const tracks = [track('Chant', 0, 8), track('Accords', 1, 7), track('Basse', 2, 6), track('Contre-chant', 3, 2), track('Batterie', 9, 4)];
+  return Buffer.from([0x4d, 0x54, 0x68, 0x64, ...word(6), 0, 1, 0, tracks.length, 1, 224, ...tracks.flatMap(data => [0x4d, 0x54, 0x72, 0x6b, ...word(data.length), ...data])]);
+}
+
+test('Sons › Musique : un MIDI importé, les trois styles, une piste changée, l’écoute et le retrait', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 120_000 : 90_000);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
+  const dock = page.locator(hooks.sons.dock);
+  await expect(dock).toBeVisible({ timeout: 25_000 });
+  await dock.locator('.sound-pins button[aria-label="Musique de l’accueil"]').click();
+  const panel = page.locator('[data-panel="right"] [data-music-panel]');
+  await expect(panel.locator('[data-music-style]')).toHaveValue('atelier');
+  await expect(panel.locator('[data-music-summary]')).toContainText('598 notes · 1 min 00');
+  await panel.locator('[data-music-file]').setInputFiles({ name: 'cinq.mid', mimeType: 'audio/midi', buffer: fiveParts() });
+  await expect(panel.locator('.music-title')).toHaveText('cinq');
+  await expect(panel.locator('.music-track b')).toHaveText(['Chant', 'Accords', 'Basse', 'Batterie']);
+  // The part left out can take a place.
+  await panel.locator('[data-music-part="1"]').selectOption({ label: 'Contre-chant (2 notes)' });
+  await expect(panel.locator('.music-track b')).toHaveText(['Chant', 'Contre-chant', 'Basse', 'Batterie']);
+  await panel.locator('[data-music-style]').selectOption('console');
+  await expect(panel.locator('[data-music-instrument="0"]')).toHaveValue('console');
+  await panel.locator('[data-music-instrument="0"]').selectOption('flute');
+  await expect(panel.locator('[data-music-style]')).toHaveValue('');
+  await panel.locator('[data-music-mute="3"]').click();
+  await expect(panel.locator('[data-music-mute="3"]')).toHaveAttribute('aria-pressed', 'false');
+  await panel.locator('[data-music-play]').click();
+  await expect(panel.locator('[data-music-play]')).toHaveAttribute('aria-pressed', 'true');
+  await panel.locator('[data-music-play]').click();
+  await expect(panel.locator('[data-music-play]')).toHaveAttribute('aria-pressed', 'false');
+  await panel.locator('[data-music-file]').setInputFiles({ name: 'texte.mid', mimeType: 'audio/midi', buffer: Buffer.from('pas une partition') });
+  await expect(panel.locator('[data-music-report]')).toHaveText('Ce fichier n’est pas un MIDI (.mid).');
+  await expect(panel.locator('.music-title')).toHaveText('cinq');
+  await panel.locator('[data-music-remove]').click();
+  await expect(panel.locator('[data-music-ready]')).toBeVisible();
+  await expect(page.locator('[data-panel="right"] [data-tune-composer]')).toBeVisible();
+  await page.locator('[data-edit-undo]').click();
+  await expect(panel.locator('.music-title')).toHaveText('cinq');
+});
+
+test('Sons › Ajouter : une musique de fond posée sur le plan joue la musique prête', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  const dock = page.locator(hooks.sons.dock);
+  await expect(dock).toBeVisible({ timeout: 25_000 });
+  await dock.locator('[data-sound-add]').click();
+  await page.locator('.sound-add').getByRole('button', { name: 'Musique de fond' }).click();
+  await dock.locator('.sound-map').click({ position: { x: 110, y: 420 } });
+  const right = page.locator('[data-panel="right"]');
+  await expect(right.locator('.music-title')).toHaveText('La ronde de nuit');
+  await expect(right.locator('[data-music-loop]')).toHaveValue('loop');
+  await expect(dock.locator('.sound-pins button[data-kind="continuous"][aria-pressed="true"]')).toHaveCount(1);
+  // Tested at once, the speaker placed in the room where R-01 starts: the game's own engine plays it.
+  const canvas = page.locator('canvas[data-music]');
+  await editMode(page).click();
+  await expect(canvas).toHaveAttribute('data-music', /^(?!none$)/, { timeout: 30_000 });
+});

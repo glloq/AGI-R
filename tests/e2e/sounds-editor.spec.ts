@@ -152,10 +152,11 @@ test('Sons : sources en arbre par étage et par pièce, nœud « Robot », ongle
   await expect(tree.getByRole('heading')).toHaveText(['Rez-de-chaussée', 'Étage de ZIA']);
   const hall = tree.locator('details').filter({ has: page.locator('summary', { hasText: 'Accueil' }) });
   // CAMERAS-2 : la caméra boule et le dôme de l’accueil ; ACT : les 5 actionneurs du mur ouest ;
-  // SONS-CACHES : les tapis qui frottent en jeu (trois volées, deux convoyeurs, cinq tronçons de la ligne) : 27 sources.
-  await expect(hall.locator('summary small')).toHaveText('27');
+  // SONS-CACHES : les tapis qui frottent en jeu (trois volées, deux convoyeurs, cinq tronçons de la ligne) ;
+  // MUSIQUE-1 : la musique de l’accueil et son interrupteur : 29 sources.
+  await expect(hall.locator('summary small')).toHaveText('29');
   expect((await hall.getByRole('button').allTextContents()).filter(name => !BELTS.includes(name))).toEqual(['Trappe 1 · conduit conduit-sombre', 'Appel de l’ascenseur · Rez-de-chaussée', 'Bouton de la salle rouge', 'Bouton de la pièce sombre',
-    'Jingle d’accueil', 'Caméra de l’accueil', 'Caméra boule de l’accueil', 'Dôme tournant de l’accueil',
+    'Jingle d’accueil', 'Caméra de l’accueil', 'Caméra boule de l’accueil', 'Dôme tournant de l’accueil', 'Interrupteur de la musique', 'Musique de l’accueil',
     'Levier mural (ACT-2)', 'Manivelle murale (ACT-2)', 'Sélecteur rotatif (ACT-2)', 'Lecteur de carte à fente (ACT-1)', 'Pédale au sol (ACT-4)', 'Écran Taquin', 'Écran Interrupteurs', 'Écran Tuyaux', 'Borne d’arcade']);
   expect((await hall.getByRole('button').allTextContents()).filter(name => BELTS.includes(name)).sort()).toEqual([...BELTS].sort());
   await expect(tree.locator('details').filter({ has: page.locator('summary', { hasText: 'Entre deux pièces' }) }).getByRole('button')).toHaveCount(4);
@@ -219,8 +220,8 @@ test('Sons : types de points en couleurs sur le plan, filtres cumulables, « Son
   const stroke = (selector: string) => dock.locator(selector).first().evaluate(node => getComputedStyle(node).stroke);
 
   // Four types, each with its count: the filters are the legend, all shown at first, on one row with the tools.
-  // CAMERAS-2 : la caméra boule et le dôme de l’accueil de Complexe sont deux points d’interaction de plus et les 5 actionneurs du mur ouest, plus la porte de la cabine d’ascenseur (32) ; l’interrupteur du projecteur de la pièce sombre, PROJ-1 (33).
-  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*33$/, /^Continu\s*11$/, /^ZIA\s*1$/, /^Ambiance\s*1$/]);
+  // CAMERAS-2 : la caméra boule et le dôme de l’accueil de Complexe sont deux points d’interaction de plus et les 5 actionneurs du mur ouest, plus la porte de la cabine d’ascenseur (32), l’interrupteur de la musique (33), celui du projecteur de la pièce sombre, PROJ-1 (34).
+  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*34$/, /^Continu\s*12$/, /^ZIA\s*1$/, /^Ambiance\s*1$/]);
   expect(await pressed()).toEqual(['true', 'true', 'true', 'true']);
   expect((await dock.locator('.sound-bar').boundingBox())!.height).toBeLessThan(50);
   // One colour and one icon per type, on the plan as in the tree.
@@ -233,19 +234,19 @@ test('Sons : types de points en couleurs sur le plan, filtres cumulables, « Son
   // button, whose click is a sound composed on the timeline, audio v2; the three flights of the
   // stairwell's belt: one motor, the two others set silent, SONS-CACHES).
   // The belts set silent too: the line's pieces after its first (SONS-CACHES).
-  expect((await dock.locator('.sound-pins button[data-tuned]').evaluateAll(pins => pins.map(pin => pin.getAttribute('aria-label')))).sort()).toEqual(['Bouton de la salle rouge', 'Jingle d’accueil',
+  expect((await dock.locator('.sound-pins button[data-tuned]').evaluateAll(pins => pins.map(pin => pin.getAttribute('aria-label')))).sort()).toEqual(['Bouton de la salle rouge', 'Jingle d’accueil', 'Musique de l’accueil',
     'Volée 1 · Cage en lacets cage', 'Volée 2 · Cage en lacets cage', 'Volée 3 · Cage en lacets cage', ...BELTS.filter(name => /tronçon [2-5]/.test(name))].sort());
 
   // Hiding a type hides its points and its rows; a double click keeps one type alone.
   await type('Interaction').click();
   expect(await pressed()).toEqual(['false', 'true', 'true', 'true']);
-  // The jingle and, since SONS-CACHES, the five belts of the ground floor (stairwell, hall).
-  await expect(dock.locator('.sound-pins button')).toHaveCount(11);
-  expect((await tree.getByRole('button').allTextContents()).sort()).toEqual([...BELTS, 'Jingle d’accueil', 'Haut-parleur de ZIA', 'Ventilation de l’étage'].sort());
-  await expect(left.locator('.sound-filter-status')).toContainText('13 sources');
+  // The jingle and, since SONS-CACHES, the five belts of the ground floor (stairwell, hall), then the music (MUSIQUE-1).
+  await expect(dock.locator('.sound-pins button')).toHaveCount(12);
+  expect((await tree.getByRole('button').allTextContents()).sort()).toEqual([...BELTS, 'Musique de l’accueil', 'Jingle d’accueil', 'Haut-parleur de ZIA', 'Ventilation de l’étage'].sort());
+  await expect(left.locator('.sound-filter-status')).toContainText('14 sources');
   await type('Continu').dblclick();
   expect(await pressed()).toEqual(['false', 'true', 'false', 'false']);
-  expect((await tree.getByRole('button').allTextContents()).sort()).toEqual([...BELTS, 'Ventilation de l’étage'].sort());
+  expect((await tree.getByRole('button').allTextContents()).sort()).toEqual([...BELTS, 'Musique de l’accueil', 'Ventilation de l’étage'].sort());
 
   // The hum upstairs: « continu », its audible zone in its colour.
   await tree.getByRole('button', { name: 'Ventilation de l’étage' }).click();
@@ -257,14 +258,14 @@ test('Sons : types de points en couleurs sur le plan, filtres cumulables, « Son
   await expect(cadence).toHaveValue('10');
   await cadence.fill('');
   await cadence.press('Tab');
-  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*33$/, /^Continu\s*11$/, /^ZIA\s*1$/, /^Ambiance\s*1$/]);
+  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*34$/, /^Continu\s*12$/, /^ZIA\s*1$/, /^Ambiance\s*1$/]);
   // Without its background noise either, the point becomes an « ambiance », a type that is hidden here.
   await right.getByLabel('En boucle').selectOption('');
-  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*33$/, /^Continu\s*10$/, /^ZIA\s*1$/, /^Ambiance\s*2$/]);
+  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*34$/, /^Continu\s*11$/, /^ZIA\s*1$/, /^Ambiance\s*2$/]);
   // The belts stay: they rub while they run (SONS-CACHES).
-  expect((await tree.getByRole('button').allTextContents()).sort()).toEqual([...BELTS].sort());
+  expect((await tree.getByRole('button').allTextContents()).sort()).toEqual([...BELTS, 'Musique de l’accueil'].sort());
   await type('Ambiance').click();
-  expect((await tree.getByRole('button').allTextContents()).sort()).toEqual([...BELTS, 'Jingle d’accueil', 'Ventilation de l’étage'].sort());
+  expect((await tree.getByRole('button').allTextContents()).sort()).toEqual([...BELTS, 'Musique de l’accueil', 'Jingle d’accueil', 'Ventilation de l’étage'].sort());
 
   // « Sources réglées seulement » : what the author changed, whatever the type.
   await type('Interaction').click();
@@ -272,7 +273,7 @@ test('Sons : types de points en couleurs sur le plan, filtres cumulables, « Son
   await types.getByRole('button', { name: 'Sources réglées seulement' }).click();
   // (The red button's composed click, audio v2, is one of them; so are the three flights of the
   // stairwell's belt, SONS-CACHES.)
-  await expect(left.locator('.sound-filter-status')).toContainText('11 sources');
+  await expect(left.locator('.sound-filter-status')).toContainText('12 sources');
 
   // « Ajouter » → « Son continu » : a decor speaker and the reaction that repeats it from the start of the level.
   await page.locator('[data-sound-add]').click();
@@ -280,7 +281,7 @@ test('Sons : types de points en couleurs sur le plan, filtres cumulables, « Son
   await expect(types.getByRole('button', { name: 'Sources réglées seulement' })).toHaveAttribute('aria-pressed', 'false');
   expect(await pressed()).toEqual(['true', 'true', 'true', 'true']);
   await dock.locator('.sound-map').click({ position: { x: 200, y: 200 } });
-  await expect(type('Continu')).toHaveText(/^Continu\s*11$/);
+  await expect(type('Continu')).toHaveText(/^Continu\s*12$/);
   await expect(dock.locator('.sound-pins button[data-kind="continuous"][aria-pressed="true"]')).toHaveCount(1);
   await expect(right.getByLabel('Usage')).toHaveValue('ambience');
   await expect(right.getByLabel('Lancer l’ambiance')).toHaveValue('level');
@@ -311,12 +312,12 @@ test('Sons : la ligne de budget « Sons » remplace celle du niveau et détaille
   await expect(track).toHaveAttribute('aria-label', 'Budget des sons « PC modeste » : 125 % (Budget dépassé), le plus chargé : Sons continus. Détails');
   await track.click();
   const details = page.getByRole('dialog', { name: 'Budget des sons' });
-  await expect(details.locator('[data-sound-measure]')).toHaveCount(6);
+  await expect(details.locator('[data-sound-measure]')).toHaveCount(7);
   await expect(details.locator('[data-sound-measure="continuous"]')).toContainText('5 / 4');
   await expect(details.locator('[data-sound-measure="voices"]')).toContainText('/ 24');
   await expect(details.locator('[data-sound-measure="recipes"]')).toContainText('5 / 8');
   await expect(details.locator('[data-sound-measure="size"]')).toContainText('/ 3 Kio');
-  await expect(details.locator('[data-sound-measure="speakers"]')).toContainText('3 / 8');
+  await expect(details.locator('[data-sound-measure="speakers"]')).toContainText('4 / 8');
   await expect(details.locator('[data-sound-measure="replaced"]')).toContainText('1');
   await expect(details).toContainText('Convoyeur');
   await expect(details).toContainText('Tous les sons sont synthétisés');
@@ -332,7 +333,7 @@ test('Sons : la ligne de budget « Sons » remplace celle du niveau et détaille
   await expect(line).toHaveAttribute('data-state', 'over');
   await track.click();
   await expect(details.locator('[data-sound-measure="continuous"]')).toContainText('6 / 4');
-  await expect(details.locator('[data-sound-measure="speakers"]')).toContainText('4 / 8');
+  await expect(details.locator('[data-sound-measure="speakers"]')).toContainText('5 / 8');
 
   // Leaving the atelier: the level's line is back.
   await page.locator(hooks.atelier.construire).click();

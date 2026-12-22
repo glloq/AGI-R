@@ -389,6 +389,26 @@ export function startSession(
   // Their paths, worked out again only when R-01 moves or a door changes (A7).
   const hearingLoops = new LoopHearing(loopSources, audioBarriers, openForAudio);
   const loopLevels = loopSources.map(entity => ({ id: entity.id, kind: loopKindOf(entity), gain: 0, muffled: false, priority: loopPriority(entity), sound: entity.soundEvents?.run, rate: 1 }));
+  // The musics of the speakers (MUSIQUE-1): the loudest one playing where R-01 stands, one at a time.
+  const musicSources = world.room.entities.flatMap(entity => entity.mechanism?.type === 'speaker' && entity.mechanism.music ? [{ entity, music: entity.mechanism.music, since: -1 }] : []);
+  const hearingMusic = new LoopHearing(musicSources.map(source => source.entity), audioBarriers, openForAudio);
+  let musicAt = 0;
+  const followMusic = (hearing: boolean) => {
+    if (hearing) hearingMusic.update(world.player);
+    let best = -1;
+    if (hearing) musicSources.forEach((source, index) => {
+      // Each starts from its beginning when it is turned on, and goes on while R-01 is out of reach.
+      if (!world.musicOn(source.entity.id)) source.since = -1;
+      else {
+        if (source.since < 0) source.since = world.seconds;
+        if (best < 0 || hearingMusic.gains[index]! > hearingMusic.gains[best]!) best = index;
+      }
+    });
+    // None plays: the first one gets its instruments ready, so that it starts on time.
+    const heard = musicSources[Math.max(0, best)]!;
+    sounds.music(!hearing ? undefined : best < 0 ? { id: heard.entity.id, music: heard.music, gain: 0, muffled: false, at: 0, light: view.graphics === 'eco' } : { id: heard.entity.id, music: heard.music, gain: hearingMusic.gains[best]!, muffled: hearingMusic.muffled[best] === 1, at: world.seconds - heard.since, light: view.graphics === 'eco' });
+    expose('music', sounds.musicPlaying ?? 'none');
+  };
   // Conveyors with phases (A5): their start and stop follow their speed, not a signal.
   const belts = world.room.entities.filter(entity => entity.mechanism?.type === 'conveyor' && entity.soundEvents);
   const beltRunning = new Map(belts.map(entity => [entity.id, false]));
@@ -1702,6 +1722,10 @@ export function startSession(
         }
       }
       world.blockKnocks.length = 0;
+    }
+    if (musicSources.length && time - musicAt > 200) {
+      musicAt = time;
+      followMusic(running && !options.editable && !options.autopilot);
     }
     if ((loopSources.length || belts.length) && time - loopsAt > 200) {
       loopsAt = time;

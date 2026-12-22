@@ -687,3 +687,13 @@
 .compo-budget { max-width: 100%; min-width: 0; }
 .compo-budget summary { cursor: pointer; color: #bacbd4; font-size: .75rem; }
 .compo-budget .hint { margin: 4px 0; }
+
+/* Music of a speaker (MUSIQUE-1): one block a track, its name and its switch over its instrument and loudness. */
+.music-panel, .music-tracks { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.music-panel > label > :is(select, input) { min-width: 0; max-width: 100%; }
+.music-title { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.music-track { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 6px; align-items: center; padding: 6px 0; border-top: 1px solid #ffffff1c; }
+.music-track select { min-width: 0; width: 100%; }
+.music-track select:last-child:nth-child(5) { grid-column: 1 / -1; }
+.music-track input[type="range"] { width: 90px; }
+.music-track button { justify-content: center; }

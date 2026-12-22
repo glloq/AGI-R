@@ -2760,6 +2760,9 @@ export class World {
     return this.printers.printerOf(sheet);
   }
 
+  /** Whether a speaker plays its music now (MUSIQUE-1, docs/136). */
+  musicOn(id: string) { return this.speakers.musicOn(id, this.inputValue(id, 'in')); }
+
   /** Announcements being made by speakers, the latest first (the session shows the subtitle). */
   announcements() {
     if (!this.sayings.length) return this.speakers.current;

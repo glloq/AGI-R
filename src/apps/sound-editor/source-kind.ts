@@ -64,6 +64,8 @@ export function ambienceReaction(id: string, source: Entity, start: AmbienceStar
 export function soundKindOf(room: Room, entity: Entity): SoundKind {
   // A conveyor or a machine that only hums while it runs (SONS-CACHES): « continu ».
   if (entity.mechanism?.type !== 'speaker') return cuesOf(entity).length === 0 && playsLoop(entity) ? 'continuous' : 'interaction';
+  // A music in a loop (MUSIQUE-1) never stops by itself, whoever the speaker belongs to.
+  if (entity.mechanism.music?.loop) return 'continuous';
   if (entity.soundPurpose !== 'ambience') return 'zia';
   // A sound point (SO-U6): its background noise never stops.
   if (entity.soundLoop) return 'continuous';
