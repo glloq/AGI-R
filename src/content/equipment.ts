@@ -368,7 +368,7 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
     || (family === 'ambience' && ambient(entity))
     || (entity.mechanism && types.includes(entity.mechanism.type) && !(family === 'speaker' && ambient(entity)) && !(family === 'display' && screen(entity)) && !(family === 'actuator' && (plumbing(entity) || game(entity))))
     || (entity.model !== undefined && assets?.includes(entity.model)) || (background !== undefined && screen(entity))
-    || (family === 'furnishing' && ['shelving', 'worktable', 'cabinet'].includes(entity.form?.shape ?? ''))
+    || (family === 'furnishing' && ['shelving', 'worktable', 'cabinet', 'console'].includes(entity.form?.shape ?? ''))
     || (family === 'platform' && (entity.mechanism?.type === 'exit' || entity.form?.shape === 'platform' || (entity.mechanism?.type === 'zone' && ((entity.mechanism as { pit?: boolean }).pit === true || (entity.mechanism as { checkpoint?: boolean }).checkpoint === true))))
       // OUTILS-2: a stair or a ramp posed in the room (not those the plan builds).
       || (family === 'stairs' && entity.structure === undefined && (entity.shape === 'stairs' || entity.shape === 'ramp'))
