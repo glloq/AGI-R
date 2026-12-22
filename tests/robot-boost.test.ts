@@ -4,6 +4,7 @@ import { type Entity } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
 import { World } from '../src/runtime/world';
 import { robotDimensions } from '../src/runtime/robot';
+import { ROBOT_MODES } from '../src/runtime/robot-body';
 import { replay } from '../src/runtime/replay';
 
 /** Lot ROBOT (greg, 2026-12-16): the boost on Maj, the drift above the normal top speed, the loss of control. */
@@ -52,6 +53,44 @@ describe('boost du robot (lot ROBOT)', () => {
     drive(off, 2, 1, 0, true);
     expect(off.driveBoost).toBe(false);
     expect(speed(off)).toBeCloseTo(robotDimensions.speed, 2);
+  });
+
+  it('RIG-16 (greg 2026-12-22) : Maj accélère aussi la rotation sur place, dans chaque forme, sans déraper', () => {
+    for (const start of ['compact', 'tall', 'humanoid'] as const) {
+      const modes = { robotModes: { allowed: ['compact', 'tall', 'humanoid'], start } };
+      const normal = new World(room([], [0, 0, 0], modes)), boosted = new World(room([], [0, 0, 0], modes));
+      drive(normal, 1, 0, 1);
+      drive(boosted, 1, 0, 1, true);
+      expect(boosted.driveBoost, start).toBe(true);
+      expect(Math.abs(boosted.motion.turn) / Math.abs(normal.motion.turn), start).toBeCloseTo(ROBOT_MODES[start].drive.boost, 2);
+      expect(boosted.controlLosses + Number(boosted.motion.sliding), start).toBe(0);
+      expect(boosted.player, start).toEqual(normal.player);
+      drive(boosted, 1, 0, 1);
+      expect(boosted.motion.turn, start).toBeCloseTo(normal.motion.turn, 5);
+    }
+  });
+
+  it('RIG-16 : à l’arrêt sans tourner, en marche arrière ou coupé par le niveau, pas de boost sur place ; il coûte le double', () => {
+    const still = new World(room());
+    drive(still, 0.5, 0, 0, true);
+    expect(still.driveBoost).toBe(false);
+    const off = new World(room([], [0, 0, 0], { capabilities: { boost: 'off' } })), plain = new World(room([], [0, 0, 0]));
+    drive(off, 1, 0, 1, true);
+    drive(plain, 1, 0, 1);
+    expect(off.motion.turn).toBe(plain.motion.turn);
+    const battery = { battery: { capacity: 100, perMetre: 0, perRadian: 1, lampPerSecond: 0, idlePerSecond: 0 } };
+    const cost = (boost: boolean) => {
+      const world = new World(room([], [0, 0, 0], undefined, battery));
+      let turned = 0, last = world.heading;
+      for (let tick = 0; tick < 30; tick++) {
+        world.drive(0, 1, TICK, boost);
+        turned += Math.abs(Math.atan2(Math.sin(world.heading - last), Math.cos(world.heading - last)));
+        last = world.heading;
+      }
+      return (100 - world.body.charge!) / turned;
+    };
+    expect(cost(false)).toBeCloseTo(1, 5);
+    expect(cost(true)).toBeCloseTo(2, 5);
   });
 
   it('en virage au boost le tank dérape : sa vitesse réelle part sur le côté', () => {

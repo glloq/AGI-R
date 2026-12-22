@@ -117,6 +117,11 @@ export class TrackedDrive {
     return this.vx;
   }
 
+  /** The tracks' own speed (m/s, forwards +). */
+  get trackSpeed() {
+    return this.speed;
+  }
+
   get velocityZ() {
     return this.vz;
   }
