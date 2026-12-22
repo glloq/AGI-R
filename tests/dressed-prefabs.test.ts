@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { buildShelving, shelvingBoards } from '../src/geometry/shelving';
 import { buildWorktable, worktableColliders, PEGBOARD } from '../src/geometry/worktable';
 import { buildCabinet, cabinetBoards } from '../src/geometry/cabinet';
+import { buildConsole } from '../src/geometry/console';
 import { formSize, withFormChange } from '../src/content/forms';
 import { DRESSING_ROOMS, SHELVING_MAX_ITEMS, arrangementsOf, dressedEntities, dressingKeyFor, dressedPrefabs, dressings, garnishBase, garnishOf, garnishOn, regarnish } from '../src/content/dressed-prefabs';
 import { prefabEntities } from '../src/content/assembly-motion';
@@ -301,5 +302,47 @@ describe('armoire réglable (MEUBLES-4)', () => {
       expect(buildCabinet({ w: 1.2, h: 1.9, d: 0.5, cols: 3, rows: 2, doors, n: 4, style }).faces.length).toBeGreaterThan(0);
     }
     expect(formSize({ shape: 'cabinet', params: { w: 1.2, h: 1.9, d: 0.5 } })).toEqual([1.2, 1.9, 0.5]);
+  });
+});
+
+describe('pupitre ou baie réglable (MEUBLES-5)', () => {
+  const placed = (params: Record<string, number> = {}, arrangement = 0) => {
+    const room = insertPrefab(createClosedRoom('r', 'Salle', { width: 8, depth: 8, height: 3 }), 'dressed-console', [0, 0, 0]);
+    const base = room.entities.find(entity => entity.form?.shape === 'console')!;
+    let next = room;
+    for (const [key, value] of Object.entries(params)) next = { ...next, entities: next.entities.map(entity => (entity.id === base.id ? withFormChange(entity, { param: [key, value] }) : entity)) };
+    const after = currentRoomSchema.parse(regarnish(next, base.id, 'tidy', arrangement));
+    const desk = after.entities.find(entity => entity.id === base.id)!;
+    return { room: after, desk, items: garnishOn(after, desk) };
+  };
+
+  test('pupitre par défaut : clavier, souris et casque sur la tablette de chaque module, reconnu « Rangée »', () => {
+    const { room, desk, items } = placed();
+    expect(items.filter(item => item.model === 'keyboard')).toHaveLength(2);
+    expect(items.map(item => item.model)).toContain('headset');
+    for (const item of items) expect(item.position[1] - item.size[1] / 2).toBeCloseTo(desk.position[1] - desk.size[1] / 2 + 0.75);
+    expect(garnishOf(room, desk)).toEqual({ garnish: 'tidy', arrangement: 0 });
+  });
+
+  test('chaque arrangement, pupitre ou baie, chaque taille : dans la boîte, sans chevauchement, 11 au plus', () => {
+    arrangementsOf(dressings['dressed-console']!).forEach((arrangement, index) => {
+      for (const params of [{}, { modules: 6 }, { modules: 1, mw: 0.5 }, { kind: 1, h: 2, modules: 3, mw: 0.6 }, { h: 0.9, d: 0.6, mw: 1.2 }] as Record<string, number>[]) {
+        const { desk, items } = placed(params, index);
+        const where = `${arrangement.label} ${JSON.stringify(params)}`;
+        expect(items.length, where).toBeGreaterThan(0);
+        expect(items.length, where).toBeLessThanOrEqual(SHELVING_MAX_ITEMS);
+        for (const item of items) expect(inside(item, desk, 0) && inside(item, desk, 2), `${where} ${item.label}`).toBe(true);
+        for (const [i, a] of items.entries()) for (const b of items.slice(i + 1)) expect([0, 2].every(k => Math.abs(a.position[k]! - b.position[k]!) < (a.size[k]! + b.size[k]!) / 2 - 1e-3), `${where} ${a.label} / ${b.label}`).toBe(false);
+      }
+    });
+    expect(placed({ modules: 4 }).items.length).toBeGreaterThan(placed({ modules: 1 }).items.length);
+  });
+
+  test('modules, écrans, boutons, styles : la forme se construit, sa boîte suit les cotes', () => {
+    for (const kind of [0, 1]) for (const style of [0, 1, 2, 3]) for (const screens of [0, 2]) {
+      expect(buildConsole({ kind, modules: 3, mw: 0.7, h: kind ? 2 : 1.25, d: 0.8, screens, buttons: 3, style }).faces.length).toBeGreaterThan(0);
+    }
+    expect(formSize({ shape: 'console', params: { modules: 3, mw: 0.7, h: 1.25, d: 0.8 } })).toEqual([2.1, 1.25, 0.8]);
+    expect(formSize({ shape: 'console', params: { kind: 1, modules: 2, mw: 0.6, h: 2, d: 0.8 } })).toEqual([1.2, 2, 0.8]);
   });
 });

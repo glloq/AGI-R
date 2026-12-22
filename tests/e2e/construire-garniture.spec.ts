@@ -15,7 +15,7 @@ test('Déco › Garniture : poser un bureau garni, changer sa garniture dans l�
   await expect(left.locator('[data-tool-family="deco"]')).toHaveAttribute('aria-pressed', 'true');
   const side = left.locator('[data-equipment-side]');
   await expect(side.locator('[data-equipment-group="Bureau et accueil"]')).toBeVisible();
-  await expect(side.locator('[data-equipment-model]')).toHaveCount(47);
+  await expect(side.locator('[data-equipment-model]')).toHaveCount(48);
   await side.locator('[data-equipment-model="prefab:dressed-desk"]').click();
   const item = side.locator('[data-equipment-item]').last();
   await expect(item).toContainText('Bureau');
@@ -68,6 +68,13 @@ test('Déco › Garniture : poser un bureau garni, changer sa garniture dans l�
   const columns = await objects();
   await page.locator('[data-form-settings="cabinet"] [data-form-param="cols"]').fill('3');
   await expect.poll(objects).toBeGreaterThan(columns);
+  // MEUBLES-5 (docs/134): the adjustable control desk, more modules, more keyboards on its surface.
+  await side.locator('[data-equipment-model="prefab:dressed-console"]').click();
+  await side.locator('[data-equipment-item]').last().click();
+  await expect(page.locator('[data-form-settings="console"]')).toBeVisible();
+  const modules = await objects();
+  await page.locator('[data-form-settings="console"] [data-form-param="modules"]').fill('4');
+  await expect.poll(objects).toBeGreaterThan(modules);
   if (process.env.AGI_R_SHOTS) {
     // Pictures for greg: each furniture with several arrangements, one after the other.
     const view = page.locator('canvas[data-robot-model]');
@@ -82,6 +89,19 @@ test('Déco › Garniture : poser un bureau garni, changer sa garniture dans l�
         await page.keyboard.press('f');
         await page.waitForTimeout(1200);
         await view.screenshot({ path: `${process.env.AGI_R_SHOTS}/${model}-${index}.png` });
+      }
+      if (model === 'console') {
+        // The racks of the pictures: three tall modules, dark blue.
+        for (const [key, value] of [['kind', '1'], ['h', '2'], ['modules', '3'], ['mw', '0.6'], ['style', '1']] as const) {
+          await page.locator(`[data-form-settings="console"] [data-form-param="${key}"]`).fill(value);
+          await page.waitForTimeout(300);
+        }
+        await view.hover();
+        await page.keyboard.press('f');
+        await page.waitForTimeout(1200);
+        await view.screenshot({ path: `${process.env.AGI_R_SHOTS}/${model}-l.png` });
+        await page.waitForTimeout(600);
+        await view.screenshot({ path: `${process.env.AGI_R_SHOTS}/${model}-l2.png` });
       }
       if (model === 'cabinet') {
         // The locker bank of the pictures: three columns, two doors each, solid, locker blue.

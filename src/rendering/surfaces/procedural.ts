@@ -121,6 +121,25 @@ const relief = (g: CanvasRenderingContext2D, unit: number, [x, y, width, height]
   }
 };
 
+/** The same edges turned round, lit at the lower right: the block is sunk instead of raised. */
+const sunk = (g: CanvasRenderingContext2D, unit: number, [x, y, width, height]: readonly [number, number, number, number], edge: number, light: number, shade: number) => {
+  g.save();
+  g.translate(2 * x + width, 2 * y + height);
+  g.scale(-1, -1);
+  relief(g, unit, [x, y, width, height], edge, light, shade);
+  g.restore();
+};
+
+/** A hole (pore, tie hole): the lit lip of its lower right edge, then the dark. */
+const pit = (g: CanvasRenderingContext2D, x: number, y: number, radius: number, dark: string, lip = 'rgba(255,255,255,0.35)') => {
+  for (const [shift, fill] of [[0.4, lip], [0, dark]] as const) {
+    g.fillStyle = fill;
+    g.beginPath();
+    g.arc(x + shift * radius, y + shift * radius, radius, 0, Math.PI * 2);
+    g.fill();
+  }
+};
+
 /** A round boss (rivet, stud): shadow, body, and the light on its upper left. */
 const boss = (g: CanvasRenderingContext2D, x: number, y: number, radius: number, colour: string) => {
   for (const [shift, scale, fill] of [[0.28, 1.05, 'rgba(0,0,0,0.55)'], [0, 1, colour], [-0.22, 0.62, 'rgba(255,255,255,0.16)'], [-0.36, 0.28, 'rgba(255,255,255,0.3)']] as const) {
@@ -143,6 +162,11 @@ const painters: Record<ProceduralMaterialId, Paint> = {
       g.fill();
     }
     speckle(g, size, rnd, size * 6, 0.35);
+    // Air bubbles left by the casting.
+    for (let i = 0; i < 34; i++) {
+      const radius = size * (0.003 + rnd() * 0.006);
+      wrapped(g, size, rnd() * size, rnd() * size, (x, y) => pit(g, x, y, radius, 'rgba(48,50,47,0.75)', 'rgba(255,255,255,0.4)'));
+    }
     // The sawn joint around the slab, half of it on each side of the picture.
     const joint = size / 128;
     g.fillStyle = 'rgba(38,40,39,0.8)';
@@ -218,16 +242,21 @@ const painters: Record<ProceduralMaterialId, Paint> = {
     g.fillStyle = '#5f8a84';
     g.fillRect(0, 0, size, size);
     for (let i = 0; i < 26; i++) {
-      g.fillStyle = `rgba(165,165,160,${0.5 + rnd() * 0.4})`;
-      g.beginPath();
-      const x = rnd() * size;
-      const y = rnd() * size;
-      for (let k = 0; k < 7; k++) {
-        const angle = k / 7 * Math.PI * 2;
-        const radius = size * (0.01 + rnd() * 0.04);
-        g.lineTo(x + Math.cos(angle) * radius, y + Math.sin(angle) * radius);
-      }
-      g.fill();
+      const tone = Math.round(140 + rnd() * 26);
+      const bare = `rgb(${tone},${tone},${tone - 5})`;
+      const radii = Array.from({ length: 7 }, () => size * (0.01 + rnd() * 0.04));
+      // A flake gone: the thickness of the paint shades its upper left edge and lights the lower right one.
+      wrapped(g, size, rnd() * size, rnd() * size, (x, y) => {
+        for (const [shift, fill] of [[size / 200, 'rgba(225,240,236,0.75)'], [-size / 200, 'rgba(18,34,32,0.8)'], [0, bare]] as const) {
+          g.fillStyle = fill;
+          g.beginPath();
+          radii.forEach((radius, k) => {
+            const angle = k / 7 * Math.PI * 2;
+            g.lineTo(x + shift + Math.cos(angle) * radius, y + shift + Math.sin(angle) * radius);
+          });
+          g.fill();
+        }
+      });
     }
     speckle(g, size, rnd, size * 3, 0.2);
   },
@@ -256,20 +285,23 @@ const painters: Record<ProceduralMaterialId, Paint> = {
     for (const y of [inset, size - inset]) for (const x of [inset, size - inset]) boss(g, x, y, size / 70, '#77838a');
   },
   brick(g, size, rnd) {
-    g.fillStyle = '#c9c2b4';
+    g.fillStyle = '#8d8678';
     g.fillRect(0, 0, size, size);
     const rows = 4;
     const height = size / rows;
     const width = size / 2;
+    const gap = size / 85;
     for (let row = 0; row < rows; row++) {
       const offset = row % 2 ? width / 2 : 0;
+      // The brick cut by the edge of the picture is the same one on both sides.
+      const tones = [0.84 + rnd() * 0.34, 0.84 + rnd() * 0.34];
       for (let col = -1; col < 3; col++) {
-        const tone = 0.8 + rnd() * 0.3;
-        g.fillStyle = `rgb(${Math.round(168 * tone)},${Math.round(78 * tone)},${Math.round(58 * tone)})`;
-        g.fillRect(col * width + offset + 2, row * height + 2, width - 4, height - 4);
+        const tone = tones[(col + 2) % 2]!;
+        raised(g, size, [col * width + offset + gap, row * height + gap, width - 2 * gap, height - 2 * gap],
+          `rgb(${Math.round(174 * tone)},${Math.round(81 * tone)},${Math.round(60 * tone)})`, { light: 0.45 });
       }
     }
-    speckle(g, size, rnd, size * 2, 0.15);
+    speckle(g, size, rnd, size * 4, 0.2);
   },
   hazard(g, size) {
     g.fillStyle = '#e2b13c';
@@ -309,8 +341,16 @@ const painters: Record<ProceduralMaterialId, Paint> = {
   plaster(g, size, rnd) {
     g.fillStyle = '#ece8e0';
     g.fillRect(0, 0, size, size);
-    speckle(g, size, rnd, size * 3, 0.05);
-    speckle(g, size, rnd, size * 2, 0.06, true);
+    // The small bumps the roller leaves: each lit on its upper left, shaded on its lower right.
+    for (let i = 0; i < size * 6; i++) {
+      const x = Math.floor(rnd() * size);
+      const y = Math.floor(rnd() * size);
+      const alpha = 0.05 + rnd() * 0.05;
+      g.fillStyle = `rgba(60,52,40,${alpha})`;
+      g.fillRect(x + 1, y + 1, 3, 2);
+      g.fillStyle = `rgba(255,255,255,${alpha * 4})`;
+      g.fillRect(x, y, 3, 2);
+    }
   },
   checker(g, size) {
     g.fillStyle = '#3c4144';
@@ -323,16 +363,18 @@ const painters: Record<ProceduralMaterialId, Paint> = {
     }
   },
   'ceiling-tiles'(g, size, rnd) {
-    g.fillStyle = '#e9e9e4';
+    g.fillStyle = '#eaeae5';
     g.fillRect(0, 0, size, size);
     speckle(g, size, rnd, size * 8, 0.12);
-    g.strokeStyle = '#b9bcbd';
-    g.lineWidth = Math.max(2, size / 64);
-    for (const at of [0, size / 2]) {
-      g.beginPath();
-      g.moveTo(at, 0); g.lineTo(at, size);
-      g.moveTo(0, at); g.lineTo(size, at);
-      g.stroke();
+    // Tiles laid in a metal grid, a little behind it: the rail shades the top and left of each tile.
+    const rail = size / 40;
+    const half = size / 2;
+    const unit = size / 256;
+    for (const x of [0, half]) for (const y of [0, half]) sunk(g, unit, [x + rail / 2, y + rail / 2, half - rail, half - rail], 6, 0.9, 0.4);
+    for (const at of [-rail / 2, half - rail / 2, size - rail / 2]) for (const [from, width, colour] of [[0, 1, '#c4c8ca'], [0, 0.25, '#f6f7f7'], [0.8, 0.2, '#7f8587']] as const) {
+      g.fillStyle = colour;
+      g.fillRect(at + from * rail, 0, width * rail, size);
+      g.fillRect(0, at + from * rail, size, width * rail);
     }
   },
   marble(g, size, rnd) {
@@ -392,10 +434,12 @@ const painters: Record<ProceduralMaterialId, Paint> = {
     }
   },
   corrugated(g, size) {
-    // Vertical waves: light and shade follow a sine across the tile (whole waves: seamless).
+    // Vertical waves (whole ones: seamless), lit from the left: bright flank, soft crest, dark hollow.
     const waves = 6;
     for (let x = 0; x < size; x++) {
-      const shade = Math.round(150 + 55 * Math.sin((x / size) * waves * Math.PI * 2));
+      const phase = (x / size) * waves * Math.PI * 2;
+      const hollow = Math.max(0, -Math.cos(phase)) ** 3;
+      const shade = Math.round(158 + 52 * Math.sin(-phase) + 22 * Math.cos(phase) - 46 * hollow);
       g.fillStyle = `rgb(${shade},${shade + 4},${shade + 8})`;
       g.fillRect(x, 0, 1, size);
     }
@@ -467,16 +511,15 @@ const painters: Record<ProceduralMaterialId, Paint> = {
         for (let x = 0; x <= size; x += size / 32) g.lineTo(x, base + Math.sin(phase + x / size * Math.PI * 4) * swing);
         g.stroke();
       }
-      g.fillStyle = 'rgba(40,42,40,0.45)';
-      g.fillRect(0, y, size, Math.max(1, size / 256));
+      // The boards were not quite level: each print has a lit upper edge and a dark seam under it.
+      const unit = size / 256;
+      for (const [at, tall, colour] of [[0, 1, 'rgba(255,255,255,0.5)'], [1, 2, 'rgba(255,255,255,0.18)'], [height / unit - 4, 2, 'rgba(0,0,0,0.2)'], [height / unit - 2, 2, 'rgba(18,20,18,0.7)']] as const) {
+        g.fillStyle = colour;
+        g.fillRect(0, y + at * unit, size, tall * unit);
+      }
     }
     speckle(g, size, rnd, size * 3, 0.25);
-    g.fillStyle = 'rgba(35,36,35,0.7)';
-    for (const [x, y] of [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]] as const) {
-      g.beginPath();
-      g.arc(x * size, y * size, Math.max(1.5, size / 90), 0, Math.PI * 2);
-      g.fill();
-    }
+    for (const x of [0.25, 0.75]) for (const y of [0.25, 0.75]) pit(g, x * size, (y + 1 / 16) * size, size / 80, 'rgb(38,39,38)');
   },
   'rubber-floor'(g, size) {
     g.fillStyle = '#2b2f32';
@@ -485,18 +528,17 @@ const painters: Record<ProceduralMaterialId, Paint> = {
     for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) boss(g, (x + 0.5) * step, (y + 0.5) * step, step * 0.3, '#3f4448');
   },
   stone(g, size, rnd) {
-    g.fillStyle = '#6f6a62';
+    g.fillStyle = '#57524b';
     g.fillRect(0, 0, size, size);
     // Two courses of blocks in running bond; the joints wrap at the tile edges.
-    const rows = 2;
-    const height = size / rows;
-    for (let row = 0; row < rows; row++) {
+    const height = size / 2;
+    const gap = size / 85;
+    for (let row = 0; row < 2; row++) {
       const shift = row % 2 ? size / 4 : 0;
+      const tones = [162 + Math.round(rnd() * 32), 162 + Math.round(rnd() * 32)];
       for (let column = -1; column < 2; column++) {
-        const x = column * size / 2 + shift;
-        const base = 150 + Math.round(rnd() * 30);
-        g.fillStyle = `rgb(${base},${base - 6},${base - 16})`;
-        g.fillRect(x + 2, row * height + 2, size / 2 - 4, height - 4);
+        const base = tones[(column + 2) % 2]!;
+        raised(g, size, [column * size / 2 + shift + gap, row * height + gap, size / 2 - 2 * gap, height - 2 * gap], `rgb(${base},${base - 6},${base - 16})`, { edge: 8, light: 0.55, shade: 0.5 });
       }
     }
     speckle(g, size, rnd, size * 6, 0.25);
