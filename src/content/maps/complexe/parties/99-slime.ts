@@ -1,11 +1,12 @@
-// Complexe, lots SLIME-1 and SLIME-2 (docs/147): a curious slime asleep in the dark room. The button
-// of the room's door wakes it, and it strolls between two points; closing the door sends it home,
+// Complexe, lots SLIME-1 and SLIME-2 (docs/147): a curious slime asleep in the dark room. The door
+// of the room, opened, wakes it, and it strolls between two points; closing the door sends it home,
 // where it falls asleep again. Its sheet (Curieux, Chasseur, Patrouille) and Orchestrer show the rest.
 import { createPiece } from '../../../pieces';
 import type { Entity } from '../../../room';
 import type { ComplexePart } from '../commun';
 
 export const SLIME = 'slime-sombre';
+const DOOR = 'plan-door-porte-sombre';
 const group = 'Slime de la pièce sombre';
 
 export default {
@@ -15,8 +16,8 @@ export default {
       slime: { temper: 'curious', sight: 3, speed: 0.8, asleep: true, patrol: { points: [[-0.6, 0.5]] } } } as Entity);
   },
   reactions: [
-    { id: 'slime-reveil', label: 'La porte sombre s’ouvre : le slime se réveille', group, when: [{ on: 'turns-on', entity: 'bouton-sombre' }], do: [{ do: 'slime', entity: SLIME, order: 'wake' }] },
-    { id: 'slime-retour', label: 'La porte sombre se ferme : le slime rentre', group, when: [{ on: 'turns-off', entity: 'bouton-sombre' }], do: [{ do: 'slime', entity: SLIME, order: 'home' }] },
-    { id: 'slime-sommeil', label: 'Porte fermée, de retour chez lui : il se rendort', group, when: [{ on: 'slime', entity: SLIME, event: 'home' }], if: { mode: 'all', terms: [{ entity: 'bouton-sombre', is: false }] }, do: [{ do: 'slime', entity: SLIME, order: 'sleep' }] },
+    { id: 'slime-reveil', label: 'La porte sombre s’ouvre : le slime se réveille', group, when: [{ on: 'turns-on', entity: DOOR }], do: [{ do: 'slime', entity: SLIME, order: 'wake' }] },
+    { id: 'slime-retour', label: 'La porte sombre se ferme : le slime rentre', group, when: [{ on: 'turns-off', entity: DOOR }], do: [{ do: 'slime', entity: SLIME, order: 'home' }] },
+    { id: 'slime-sommeil', label: 'Porte fermée, de retour chez lui : il se rendort', group, when: [{ on: 'slime', entity: SLIME, event: 'home' }], if: { mode: 'all', terms: [{ entity: DOOR, is: false }] }, do: [{ do: 'slime', entity: SLIME, order: 'sleep' }] },
   ],
 } satisfies ComplexePart;
