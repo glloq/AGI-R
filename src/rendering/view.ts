@@ -1738,6 +1738,9 @@ export class View {
     return this.editable && this.editLight === 'work' ? 'eco' : this.profile;
   }
 
+  /** The graphics profile shown (the music plays lighter in « Éco », MUSIQUE-1). */
+  get graphics() { return this.profile; }
+
   /** Shadow map texels follow the graphics budget (GRAPHICS_PROFILES.map). */
   /** Profile budget for room lights (dynamic count, shadow casters, map size). */
   setLightProfile(profile: GraphicsProfile) {

@@ -1,14 +1,14 @@
-import { STEPS, writeNotes, type Note, type Score, type Track } from './score';
+import { MAX_MUSIC_BEATS, MAX_MUSIC_TRACKS, MAX_TRACK_TEXT, type Music, type MusicInstrument } from '../../content/music';
+import { MUSIC_STEPS, writeNotes, type MusicNote } from '../../content/music-notes';
+import { styled, type MusicStyle } from './music-styles';
 
-/** The Lab's half of the prototype: reads a whole MIDI file, and writes one (the demo tune). */
-export interface MidiPart { readonly name: string; readonly channel: number; readonly program: number; readonly notes: Note[] }
+/** A whole MIDI file read in the Lab (MUSIQUE-1, docs/136): its parts, of which a music keeps four. */
+export interface MidiPart { readonly name: string; readonly channel: number; readonly program: number; readonly notes: MusicNote[] }
 export interface MidiFile { readonly tempo: number; readonly beats: number; readonly parts: readonly MidiPart[] }
 
-export const MAX_TRACKS = 4;
-
-/** Instrument of the prototype for a General MIDI program (families of 8). */
-const FAMILIES = ['piano', 'cloche', 'orgue', 'piano', 'basse', 'cordes', 'cordes', 'meneur', 'meneur', 'flute', 'meneur', 'nappe', 'nappe', 'marimba', 'marimba', 'piano'];
-export const instrumentOf = (part: MidiPart) => part.channel === 9 ? 'batterie' : part.program === 38 || part.program === 39 ? 'basseSynthe' : FAMILIES[part.program >> 3]!;
+/** Instrument for a General MIDI program (families of 8). */
+const FAMILIES: readonly MusicInstrument[] = ['piano', 'cloche', 'orgue', 'piano', 'basse', 'cordes', 'cordes', 'meneur', 'meneur', 'flute', 'meneur', 'nappe', 'nappe', 'marimba', 'marimba', 'piano'];
+export const instrumentOf = (part: MidiPart): MusicInstrument => part.channel === 9 ? 'batterie' : part.program === 38 || part.program === 39 ? 'basse-synthe' : FAMILIES[part.program >> 3]!;
 
 /** Reads a MIDI file (formats 0 and 1): one part per track and channel, tempo changes and pedal kept. */
 export function readMidi(bytes: Uint8Array): MidiFile {
@@ -76,7 +76,7 @@ export function readMidi(bytes: Uint8Array): MidiFile {
     return (beats + (tick - from) * micros) / base / division;
   };
   events.sort((a, b) => a.tick - b.tick || a.order - b.order);
-  const parts = new Map<string, { name: string; channel: number; program: number; notes: Note[] }>();
+  const parts = new Map<string, { name: string; channel: number; program: number; notes: MusicNote[] }>();
   const open = new Map<string, { at: number; velocity: number; held: boolean }>();
   const programs = new Array<number>(16).fill(0);
   const pedals = new Array<boolean>(16).fill(false);
@@ -85,7 +85,7 @@ export function readMidi(bytes: Uint8Array): MidiFile {
     if (!note) return;
     open.delete(key);
     const [track, channel, pitch] = key.split(':');
-    parts.get(`${track}:${channel}`)!.notes.push({ at: note.at, pitch: Number(pitch), velocity: note.velocity, length: Math.max(1 / STEPS, end - note.at) });
+    parts.get(`${track}:${channel}`)!.notes.push({ at: note.at, pitch: Number(pitch), velocity: note.velocity, length: Math.max(1 / MUSIC_STEPS, end - note.at) });
   };
   for (const event of events) {
     const kind = event.status >> 4;
@@ -116,42 +116,18 @@ export function readMidi(bytes: Uint8Array): MidiFile {
 /** The parts to keep first: the drums, then the ones with the most notes, in the file's order. */
 export function busiest(file: MidiFile): number[] {
   return file.parts.map((part, index) => ({ index, weight: part.channel === 9 ? Infinity : part.notes.length }))
-    .sort((a, b) => b.weight - a.weight).slice(0, MAX_TRACKS).map(entry => entry.index).sort((a, b) => a - b);
+    .sort((a, b) => b.weight - a.weight).slice(0, MAX_MUSIC_TRACKS).map(entry => entry.index).sort((a, b) => a - b);
 }
 
-/** Place and echo of an instrument in the mix, for a file that says nothing of them. */
-export const mixOf = (instrument: string, index: number) => /^basse|triangle|batterie/.test(instrument)
-  ? { pan: 0, echo: instrument === 'batterie' ? 0.06 : 0 }
-  : { pan: [-0.3, 0.3, -0.15, 0.15][index % 4]!, echo: 0.28 };
-
-export function scoreOf(file: MidiFile, kept: readonly number[] = busiest(file)): Score {
-  const tracks = kept.map((index, lane): Track => {
+/** A music from the parts kept, dressed in a style. Throws a French message when it is too long. */
+export function musicOf(file: MidiFile, kept: readonly number[] = busiest(file), style: MusicStyle = 'atelier', title?: string): Music {
+  const tempo = Math.min(300, Math.max(20, file.tempo));
+  if (file.beats > MAX_MUSIC_BEATS) throw new Error(`Ce morceau est trop long : ${Math.round(file.beats * 60 / tempo / 60)} min, pour ${MAX_MUSIC_BEATS} temps au plus.`);
+  const tracks = kept.map(index => {
     const part = file.parts[index]!;
-    const instrument = instrumentOf(part);
-    return { instrument, gain: 1, ...mixOf(instrument, lane), notes: writeNotes(part.notes) };
+    const notes = writeNotes(part.notes);
+    if (notes.length > MAX_TRACK_TEXT) throw new Error(`La piste « ${part.name || index + 1} » a trop de notes (${part.notes.length}).`);
+    return { name: (part.name || `Piste ${index + 1}`).slice(0, 40), instrument: instrumentOf(part), notes };
   });
-  return { tempo: file.tempo, beats: file.beats, tracks };
-}
-
-/** A format 1 file, 480 ticks a beat: the demo tune goes through the same door as any other file. */
-export function writeMidi(tempo: number, parts: readonly MidiPart[]): Uint8Array {
-  const vlq = (value: number): number[] => value < 128 ? [value] : [...vlq(value >> 7).map(byte => byte | 128), value & 127];
-  const chunk = (id: string, data: number[]) => [...[...id].map(char => char.charCodeAt(0)), ...[24, 16, 8, 0].map(shift => data.length >> shift & 255), ...data];
-  const micros = Math.round(60e6 / tempo);
-  const tracks = [[0, 0xff, 0x51, 3, micros >> 16 & 255, micros >> 8 & 255, micros & 255, 0, 0xff, 0x2f, 0]];
-  for (const part of parts) {
-    const name = [...part.name].map(char => char.charCodeAt(0) & 255);
-    const data = [0, 0xff, 3, name.length, ...name, 0, 0xc0 | part.channel, part.program];
-    const events = part.notes.flatMap(note => [
-      { tick: Math.round(note.at * 480), on: 1, pitch: note.pitch, velocity: Math.max(1, Math.round(note.velocity * 127)) },
-      { tick: Math.round((note.at + note.length) * 480), on: 0, pitch: note.pitch, velocity: 0 },
-    ]).sort((a, b) => a.tick - b.tick || a.on - b.on);
-    let last = 0;
-    for (const event of events) {
-      data.push(...vlq(event.tick - last), 0x90 | part.channel, event.pitch, event.velocity);
-      last = event.tick;
-    }
-    tracks.push([...data, 0, 0xff, 0x2f, 0]);
-  }
-  return Uint8Array.from([...chunk('MThd', [0, 1, 0, tracks.length, 1, 224]), ...tracks.flatMap(data => chunk('MTrk', data))]);
+  return styled({ ...(title ? { title: title.slice(0, 80) } : {}), tempo, beats: file.beats, loop: true, tracks }, style);
 }

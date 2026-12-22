@@ -8,4 +8,5 @@ import type { Entity } from '../content/room';
  */
 export const pictureKey = (entity: Entity) => JSON.stringify({
   ...entity, soundCues: undefined, soundGain: undefined, soundReach: undefined, soundTransmission: undefined, soundPurpose: undefined, soundDecor: undefined,
+  ...(entity.mechanism?.type === 'speaker' ? { mechanism: { ...entity.mechanism, music: undefined } } : {}),
 });

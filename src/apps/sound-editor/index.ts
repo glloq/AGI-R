@@ -9,7 +9,7 @@ import { planCorner, storeyChip } from './plan-corner';
 import { planObjects } from './plan-objects';
 import { reachLayer, type ReachItem } from './reach-layer';
 import { soundBudget } from './sound-budget';
-import { ambienceReaction, cuesOf, isSoundSource, soundKindOf, soundKinds, soundTuned, usageOf, type SoundKind } from './source-kind';
+import { ambienceReaction, ambienceRoute, cuesOf, isSoundSource, soundKindOf, soundKinds, soundTuned, usageOf, type SoundKind } from './source-kind';
 import { scriptedSounds, withScriptedCue } from './scripted-sounds';
 import { animationCues, type AnimationCue } from '../../content/animation/cues';
 import { loopKindOf, playsLoop } from '../../content/sound-loops';
@@ -25,6 +25,11 @@ import { openSoundImport, soundFileInput } from './audio-import/import-dialog';
 import { LICENSE_LABELS } from './audio-import/sources';
 import { base64Bytes } from '../../content/sound-files';
 import { tuneComposer } from './tune-composer';
+import { musicPanel } from './music-panel';
+import { RONDE_DE_NUIT } from '../../content/ronde-de-nuit';
+import { audioProfileOf } from '../../content/audio-profiles';
+import { designProfileOf } from '../../content/resources/budgets';
+import type { Music } from '../../content/music';
 import { SOUND_LOOPS } from '../../content/sound-loops';
 import { SOUND_LOOP_LABELS } from './tune-presets';
 import { MAX_SOUND_REACH, MAX_SOUND_VARY, MIN_SOUND_REACH } from '../../content/sound-cues';
@@ -158,6 +163,9 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   let placingKind: Exclude<SoundKind, 'interaction'> = 'zia';
   /** The point being put is a sound point (SO-U6): an invisible source with a background noise. */
   let placingNoise = false;
+  let placingMusic = false;
+  /** The music being tried (MUSIQUE-1): the speaker it is of, and since when. */
+  let musicTried: { readonly id: string; readonly since: number } | undefined;
   /** The node « Robot » of the tree is open: the inspector shows the sounds of its actions. */
   let robot = false;
   /** With `robot`: the node open is « Sons programmés » (animations, reactions, gestures), not the robot's. */
@@ -215,7 +223,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   const status = el('output', { role: 'status' });
   const volumeValue = el('span', { className: 'sound-volume-value', textContent: '100 %', ariaHidden: 'true' });
   level.oninput = () => { volumeValue.textContent = `${level.value} %`; };
-  const stop = button('Arrêter', () => { player.stop(); status.textContent = ''; stop.disabled = true; });
+  const stop = button('Arrêter', () => { player.stop(); if (musicTried) { musicTried = undefined; draw(); } status.textContent = ''; stop.disabled = true; });
   stop.disabled = true;
   const search = el('input', { type: 'search', placeholder: 'Rechercher une source', ariaLabel: 'Rechercher une source' });
   const clearFilters = button('Effacer les filtres', () => {
@@ -1077,11 +1085,12 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
   scriptedNode.classList.add('sound-robot-node');
   scriptedNode.dataset.scriptedSounds = '';
   // « Ajouter » : the points one can put on the plan, by their full names.
-  const addPoint = (label: string, kind: typeof placingKind, title: string, noise = false) => {
+  const addPoint = (label: string, kind: typeof placingKind, title: string, noise = false, music = false) => {
     const control = glyphButton(label, soundKinds.find(part => part.id === kind)!.glyph, () => {
       closePops();
       placingKind = kind;
       placingNoise = noise;
+      placingMusic = music;
       robot = false;
       reveal(kind);
       draw();
@@ -1096,6 +1105,7 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     addPoint('Haut-parleur de ZIA (annonce)', 'zia', 'Un haut-parleur qui lit une annonce et sa mélodie, sur son entrée ou à l’interaction'),
     addPoint('Son continu (boucle)', 'continuous', 'Un son de décor répété dès le démarrage du niveau ; la cadence se règle ensuite dans ses réglages'),
     addPoint('Point sonore (bruit de fond)', 'continuous', 'Un point invisible qui souffle ou ronronne sans arrêt (ventilation, machine, eau, vent, bourdon), entendu dans sa portée', true),
+    addPoint('Musique de fond (.mid)', 'continuous', 'Un haut-parleur qui joue une musique à quatre pistes en boucle : la musique prête, à remplacer par un fichier MIDI', false, true),
     addPoint('Haut-parleur d’ambiance', 'ambience', 'Un son de décor joué une fois : au démarrage, à l’entrée d’une zone ou sur commande'),
     glyphButton('Point d’écoute', 'robot', () => { closePops(); setPlacement(true, undefined, false, true); }));
   // SONS-2 (notes 67 and 68): « Ajouter » and « Diagnostic » are tools of the bar, as in Construire.
@@ -1336,7 +1346,8 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
           sources.scrollTop = row.offsetTop + row.offsetHeight - sources.clientHeight;
         }
       }
-      const cues = selected ? cuesOf(selected) : [];
+      // A background music (MUSIQUE-1) announces nothing: no chime to set.
+      const cues = selected && !(selected.mechanism?.type === 'speaker' && selected.mechanism.music?.loop) ? cuesOf(selected) : [];
       const active = !robot && !!selected && isSoundSource(selected) && entries.some(entity => entity.id === selected?.id) ? selected : undefined;
       sourceName.textContent = robot ? (scripted ? 'Sons programmés' : 'Robot') : active ? active.label ?? active.id : '';
       const activeKind = active && soundKinds.find(kind => kind.id === kindOf(active));
@@ -1568,6 +1579,8 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
           inspector.append(line);
         }
         inspector.append(acoustics);
+        // Another source is chosen: the music tried on the one before stops.
+        if (musicTried && musicTried.id !== active.id) { musicTried = undefined; player.music(undefined); }
         if (active.mechanism?.type === 'speaker') {
           const mechanism = active.mechanism;
           const purpose = keyed(el('select', {},
@@ -1608,13 +1621,43 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
             inspector.append(field('Son seul, sans sous-titre ni carnet', decor));
           }
           if (!active.soundDecor) inspector.append(field('Annonce', message));
-          inspector.append(el('h4', {}, 'Mélodie'), composer, field('Altitude (m)', height));
+          // MUSIQUE-1 (docs/136): a music of four tracks takes the place of the tune of digits.
+          const light = !!audioProfileOf(designProfileOf(room.settings)).lightMusic;
+          const setMusic = (music: Music | undefined) => {
+            const latest = editor.document;
+            if (!latest) return;
+            const changed = { ...mechanism, ...(music ? { music } : {}) };
+            if (!music) delete changed.music;
+            // In a loop, it is on by itself: the start that « Déclenchement de l’ambiance » wrote goes.
+            const route = music?.loop ? ambienceRoute(latest, active.id) : undefined;
+            editor.commit({ ...latest, entities: latest.entities.map(item => item.id === active.id ? { ...active, mechanism: changed } : item),
+              ...(route ? { reactions: (latest.reactions ?? []).filter(reaction => reaction !== route) } : {}) });
+          };
+          const tryMusic = (music: Music) => {
+            const gain = gainFromListener(active) * level.valueAsNumber / 100;
+            player.music({ id: active.id, music, gain, muffled: muffledAtListener(active), light, at: musicTried ? (performance.now() - musicTried.since) / 1000 : 0 });
+          };
+          inspector.append(el('h4', {}, 'Musique'), musicPanel(mechanism.music, light, setMusic, {
+            playing: musicTried?.id === active.id,
+            toggle: music => {
+              if (musicTried?.id === active.id) { stop.click(); return; }
+              if (!soundEnabled()) { status.textContent = 'Le son est coupé dans les réglages.'; return; }
+              musicTried = { id: active.id, since: performance.now() };
+              tryMusic(music);
+              stop.disabled = false;
+              status.textContent = `Préécoute · ${music.title ?? 'Musique'}`;
+              draw();
+            },
+            follow: music => { if (musicTried?.id === active.id) tryMusic(music); },
+          }, keyed));
+          if (!mechanism.music) inspector.append(el('h4', {}, 'Mélodie'), composer);
+          inspector.append(field('Altitude (m)', height));
           if (active.soundPurpose !== 'ambience') {
             inspector.append(announcementAddress(room, active, candidate => editor.commit(candidate, active.id)));
-          } else {
+          } else if (!mechanism.music?.loop) {
             inspector.append(ambienceTrigger(room, active, floorOf(room, active), candidate => editor.commit(candidate, active.id)));
           }
-          if (mechanism.tones) {
+          if (mechanism.tones && !mechanism.music) {
             inspector.append(glyphButton('Écouter la mélodie', 'sound', () => {
               const cue = resolveCue('chime', active.soundCues?.chime);
               if (cue) listen(cue, undefined, active);
@@ -1933,10 +1976,12 @@ export function mountSoundEditor({ host, editor }: SoundEditorHost) {
     const speaker: Entity = { ...entity, position: speakerPosition(room, entity, x, z, !!existing),
       ...(!existing && placingKind !== 'zia' ? { soundPurpose: 'ambience', soundDecor: true } : {}),
       // A sound point: nothing to see nor to bump into, only its background noise (SO-U6).
-      ...(!existing && placingNoise ? { label: 'Point sonore', solid: false, backstage: true, soundLoop: { kind: 'ventilation' as const }, soundReach: 6 } : {}) };
+      ...(!existing && placingNoise ? { label: 'Point sonore', solid: false, backstage: true, soundLoop: { kind: 'ventilation' as const }, soundReach: 6 } : {}),
+      // A background music (MUSIQUE-1): the ready-made piece, to hear it at once.
+      ...(!existing && placingMusic ? { label: 'Musique', soundReach: 8, mechanism: { ...entity.mechanism, message: 'Musique.', music: RONDE_DE_NUIT } } : {}) };
     const entities = existing ? room.entities.map(item => item.id === existing.id ? speaker : item) : [...room.entities, speaker];
     // « Son continu » : the speaker and the reaction that repeats it from the start of the level.
-    const loop = !existing && placingKind === 'continuous' && !placingNoise && entity.mechanism.type === 'speaker'
+    const loop = !existing && placingKind === 'continuous' && !placingNoise && !placingMusic && entity.mechanism.type === 'speaker'
       ? [ambienceReaction(`ambiance-${crypto.randomUUID()}`, speaker, { on: 'level-starts' },
         Math.max(10, Math.ceil(announcementSeconds(entity.mechanism) + 0.1)))]
       : [];

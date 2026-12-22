@@ -7,18 +7,20 @@ import type { DesignProfile } from './resources/profile';
  *
  * - `effects`: triggered sounds sounding at once (each up to 6 layers; 32 layers at most in all);
  * - `loops`: continuous sounds (SO-U6) sounding at once, fades included;
+ * - `lightMusic`: a music plays on lighter instruments and 8 voices (MUSIQUE-1), its 16 otherwise;
  * - `pcmBytes`: decoded or generated samples kept in the shared cache (A2).
  */
 export interface AudioProfile {
   readonly effects: number;
   readonly loops: number;
   readonly pcmBytes: number;
+  readonly lightMusic?: true;
 }
 
 const MIB = 1024 * 1024;
 
 export const AUDIO_PROFILES: Readonly<Record<Exclude<DesignProfile, 'free'>, AudioProfile>> = {
-  'ultra-low': { effects: 8, loops: 2, pcmBytes: 2 * MIB },
+  'ultra-low': { effects: 8, loops: 2, pcmBytes: 2 * MIB, lightMusic: true },
   'low-spec': { effects: 16, loops: 4, pcmBytes: 4 * MIB },
   balanced: { effects: 24, loops: 6, pcmBytes: 8 * MIB },
   standard: { effects: 32, loops: 8, pcmBytes: 16 * MIB },

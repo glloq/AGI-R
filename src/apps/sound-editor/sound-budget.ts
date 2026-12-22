@@ -8,6 +8,7 @@ import { designBudget, designProfileOf, type BudgetedProfile, type DesignProfile
 import { formatValue, usageState, utilisation, type UsageState } from '../../content/resources/metrics';
 import type { Entity, Room } from '../../content/room';
 import { soundsForPlay } from '../../content/sound-export';
+import { musicBytes } from './music-cost';
 import { cuesOf, isSoundSource, soundKindOf } from './source-kind';
 import { loopKindOf, playsLoop } from '../../content/sound-loops';
 
@@ -27,9 +28,11 @@ export const SOUND_LIMITS = {
   continuous: limit(loopsOf['ultra-low'].loops, loopsOf['low-spec'].loops, loopsOf.balanced.loops, loopsOf.standard.loops),
   /** Effect voices at the worst moment (the player mixes 32 at most). */
   voices: limit(16, 24, 32, 32),
+  /** Memory of the richest music's instruments (KiB): half of what the profile keeps for all its samples (MUSIQUE-1). */
+  music: limit(loopsOf['ultra-low'].pcmBytes / 2048, loopsOf['low-spec'].pcmBytes / 2048, loopsOf.balanced.pcmBytes / 2048, loopsOf.standard.pcmBytes / 2048),
 } as const;
 
-export type SoundMeasure = 'continuous' | 'voices' | 'recipes' | 'size' | 'speakers' | 'replaced';
+export type SoundMeasure = 'continuous' | 'voices' | 'recipes' | 'size' | 'speakers' | 'music' | 'replaced';
 
 export interface SoundBudgetLine {
   readonly id: SoundMeasure;
@@ -75,7 +78,7 @@ export function soundBudget(room: Room): SoundBudget {
   const sources = room.entities.filter(isSoundSource);
   // Repeated ambiences, and every object with a background noise (SO-U6), mechanism or not (A1).
   // A source at volume 0 holds no voice (a conveyor set silent: SONS-CACHES).
-  const continuous = [...new Set([...sources.filter(entity => soundKindOf(room, entity) === 'continuous'), ...room.entities.filter(playsLoop)])]
+  const continuous = [...new Set([...sources.filter(entity => soundKindOf(room, entity) === 'continuous' && !(entity.mechanism?.type === 'speaker' && entity.mechanism.music)), ...room.entities.filter(playsLoop)])]
     .filter(entity => entity.soundGain !== 0);
   const speakers = sources.filter(entity => entity.mechanism?.type === 'speaker');
   const replaced = sources.filter(entity => entity.mechanism?.type !== 'speaker' && entity.soundCues !== undefined);
@@ -106,6 +109,11 @@ export function soundBudget(room: Room): SoundBudget {
   const unused = Object.entries(room.settings?.soundLibrary ?? {})
     .flatMap(([id, variant]) => variant && !used.has(id) ? [variant.label] : []);
 
+  // One music plays at a time (MUSIQUE-1): the memory is that of the one with the most instruments.
+  const light = profile === 'ultra-low';
+  const musics = room.entities.flatMap(entity => entity.mechanism?.type === 'speaker' && entity.mechanism.music && entity.soundGain !== 0
+    ? [{ name: nameOf(entity), kib: Math.round(musicBytes(entity.mechanism.music, light) / 1024) }] : []).sort((a, b) => b.kib - a.kib);
+
   const line = (id: SoundMeasure, label: string, value: number, budget: number | undefined, detail: string, advice: string, unit?: 'KiB'): SoundBudgetLine => {
     const shown = (amount: number) => unit ? formatValue(amount, unit) : String(amount);
     const percent = free ? null : utilisation(value, budget);
@@ -133,6 +141,9 @@ export function soundBudget(room: Room): SoundBudget {
     line('speakers', 'Haut-parleurs', speakers.length, designBudget('export.audio', profile),
       'Haut-parleurs de ZIA et d’ambiance : chacun joue son signal et sa mélodie (12 notes d’annonce au plus à la fois pour tout le niveau).',
       'Réunir deux haut-parleurs voisins, ou donner plus de portée à l’un des deux.'),
+    ...(musics.length ? [line('music', 'Musique', musics[0]!.kib, own(SOUND_LIMITS.music),
+      `Mémoire des instruments de « ${musics[0]!.name} », fabriqués au premier passage près du haut-parleur. Une seule musique joue à la fois, sur ${light ? 8 : 16} voix qui s’ajoutent à celles des effets.`,
+      'Donner le même instrument à deux pistes, ou retirer une piste : chaque instrument pèse par octave jouée.', 'KiB')] : []),
     line('replaced', 'Objets au son remplacé', replaced.length, undefined,
       `Objets dont un son d’interaction n’est pas celui d’origine${replaced.length ? ` (${few(replaced.map(nameOf))})` : ''}. Sans limite : ils ne pèsent que dans la taille des réglages.`, ''),
   ];
