@@ -814,6 +814,285 @@
           "volume": 0.6
         }
       ]
+    },
+    {
+      "id": "inauguration-z",
+      "titre": "Inauguration Z",
+      "famille": "Fanfare de concert · ré majeur",
+      "fichier": "07-fetes/inauguration-z.mid",
+      "bpm": 124,
+      "temps": 96,
+      "pistes": 4,
+      "octets": 3786,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.13,
+      "arrangement": [
+        {
+          "instrument": "orgue",
+          "volume": 1.08
+        },
+        {
+          "instrument": "cordes",
+          "volume": 0.84
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.88
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.54
+        }
+      ]
+    },
+    {
+      "id": "bal-des-automates",
+      "titre": "Le Bal des automates",
+      "famille": "Danse classique · sol majeur",
+      "fichier": "07-fetes/bal-des-automates.mid",
+      "bpm": 174,
+      "temps": 96,
+      "pistes": 4,
+      "octets": 4153,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.13,
+      "arrangement": [
+        {
+          "instrument": "flute",
+          "volume": 1.02
+        },
+        {
+          "instrument": "orgue",
+          "volume": 0.72
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.71
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.36
+        }
+      ]
+    },
+    {
+      "id": "parade-de-lexcellence",
+      "titre": "La Parade de l’excellence",
+      "famille": "Marche festive · do majeur",
+      "fichier": "07-fetes/parade-de-lexcellence.mid",
+      "bpm": 136,
+      "temps": 96,
+      "pistes": 4,
+      "octets": 6319,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.13,
+      "arrangement": [
+        {
+          "instrument": "meneur",
+          "volume": 1.05
+        },
+        {
+          "instrument": "orgue",
+          "volume": 0.83
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.85
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.67
+        }
+      ]
+    },
+    {
+      "id": "valse-machines",
+      "titre": "La Valse des machines",
+      "famille": "Valse de salon · do majeur · 3/4",
+      "fichier": "07-fetes/valse-machines.mid",
+      "bpm": 156,
+      "temps": 96,
+      "pistes": 4,
+      "octets": 3637,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.17,
+      "arrangement": [
+        {
+          "instrument": "flute",
+          "volume": 1.04
+        },
+        {
+          "instrument": "piano",
+          "volume": 0.62
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.72
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.34
+        }
+      ]
+    },
+    {
+      "id": "polka-industrielle",
+      "titre": "La Polka industrielle",
+      "famille": "Polka mécanique · ré majeur · 2/4",
+      "fichier": "07-fetes/polka-industrielle.mid",
+      "bpm": 138,
+      "temps": 64,
+      "pistes": 4,
+      "octets": 3693,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.09,
+      "arrangement": [
+        {
+          "instrument": "orgue",
+          "volume": 1.04
+        },
+        {
+          "instrument": "piano",
+          "volume": 0.68
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.72
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.47
+        }
+      ]
+    },
+    {
+      "id": "carrousel-z",
+      "titre": "Le Carrousel Z",
+      "famille": "Manège ancien · fa majeur · 6/8",
+      "fichier": "07-fetes/carrousel-z.mid",
+      "bpm": 153,
+      "temps": 96,
+      "pistes": 4,
+      "octets": 3943,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.21,
+      "arrangement": [
+        {
+          "instrument": "marimba",
+          "volume": 0.86
+        },
+        {
+          "instrument": "orgue",
+          "volume": 0.68
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.72
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.34
+        }
+      ]
+    },
+    {
+      "id": "gigue-des-robots",
+      "titre": "La Gigue des robots",
+      "famille": "Danse de concert · ré majeur · 6/8",
+      "fichier": "07-fetes/gigue-des-robots.mid",
+      "bpm": 189,
+      "temps": 96,
+      "pistes": 4,
+      "octets": 4285,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.13,
+      "arrangement": [
+        {
+          "instrument": "flute",
+          "volume": 1.04
+        },
+        {
+          "instrument": "orgue",
+          "volume": 0.68
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.72
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.34
+        }
+      ]
+    },
+    {
+      "id": "bal-des-directeurs",
+      "titre": "Le Bal des directeurs",
+      "famille": "Gavotte de cour · sol majeur · 4/4",
+      "fichier": "07-fetes/bal-des-directeurs.mid",
+      "bpm": 120,
+      "temps": 96,
+      "pistes": 4,
+      "octets": 3038,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.16,
+      "arrangement": [
+        {
+          "instrument": "flute",
+          "volume": 1.04
+        },
+        {
+          "instrument": "cordes",
+          "volume": 0.82
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.72
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.29
+        }
+      ]
+    },
+    {
+      "id": "bal-des-automates-cadence",
+      "titre": "Le Bal des automates — Cadence",
+      "famille": "6/8 · groove industriel et festif",
+      "fichier": "07-fetes/bal-des-automates-cadence.mid",
+      "bpm": 174,
+      "temps": 96,
+      "pistes": 4,
+      "octets": 7909,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.1,
+      "arrangement": [
+        {
+          "instrument": "flute",
+          "volume": 0.99
+        },
+        {
+          "instrument": "orgue",
+          "volume": 0.85
+        },
+        {
+          "instrument": "basse",
+          "volume": 1.18
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.78
+        }
+      ]
     }
   ]
 }

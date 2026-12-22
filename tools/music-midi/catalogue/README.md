@@ -1,6 +1,6 @@
 # Catalogue MIDI d’AGI-R
 
-37 boucles et un signal de réussite. Les 38 fichiers originaux totalisent 39 539 octets, sans aucun échantillon audio. Ces sources sont hors du jeu et du bundle : ce catalogue n’apparaît pas automatiquement dans le Lab.
+46 boucles et un signal de réussite. Les 47 fichiers originaux totalisent 80 302 octets, sans aucun échantillon audio. Ces sources sont hors du jeu et du bundle : ce catalogue n’apparaît pas automatiquement dans le Lab.
 
 ## Importer
 
@@ -51,3 +51,14 @@ Le catalogue JSON détaille aussi les familles, tempos, échos et arrangements. 
 | [Prime au rendement](05-contrastes/prime-au-rendement.mid) | Disco de comité | 117 | Salon + réglages | Boucle |
 | [Le bâtiment respire](05-contrastes/le-batiment-respire.mid) | Étrangeté · sans pulsation | 59 | Atelier + réglages | Boucle |
 | [Les Grandes Portes](06-concert/les-grandes-portes.mid) | Ouverture de concert · ré mineur | 80 | Salon + réglages | Boucle |
+| [Inauguration Z](07-fetes/inauguration-z.mid) | Fanfare de concert · ré majeur | 124 | Salon + réglages | Boucle |
+| [Le Bal des automates](07-fetes/bal-des-automates.mid) | Danse classique · sol majeur | 174 | Salon + réglages | Boucle |
+| [La Parade de l’excellence](07-fetes/parade-de-lexcellence.mid) | Marche festive · do majeur | 136 | Salon + réglages | Boucle |
+| [La Valse des machines](07-fetes/valse-machines.mid) | Valse de salon · do majeur · 3/4 | 156 | Salon + réglages | Boucle |
+| [La Polka industrielle](07-fetes/polka-industrielle.mid) | Polka mécanique · ré majeur · 2/4 | 138 | Salon + réglages | Boucle |
+| [Le Carrousel Z](07-fetes/carrousel-z.mid) | Manège ancien · fa majeur · 6/8 | 153 | Salon + réglages | Boucle |
+| [La Gigue des robots](07-fetes/gigue-des-robots.mid) | Danse de concert · ré majeur · 6/8 | 189 | Salon + réglages | Boucle |
+| [Le Bal des directeurs](07-fetes/bal-des-directeurs.mid) | Gavotte de cour · sol majeur · 4/4 | 120 | Salon + réglages | Boucle |
+| [Le Bal des automates — Cadence](07-fetes/bal-des-automates-cadence.mid) | 6/8 · groove industriel et festif | 174 | Salon + réglages | Boucle |
+
+**Le Bal des automates — Cadence** : arrangement dense en 6/8, même mélodie, basse syncopée, contre-accords d’orgue et batterie renforcée. Les quatre pistes restent compatibles avec le moteur, mais le profil Éco (8 voix) peut omettre des notes en cas de polyphonie ; comparer les deux profils à l’écoute. Les morceaux restent hors du bundle du jeu.
