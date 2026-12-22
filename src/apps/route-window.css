@@ -247,3 +247,14 @@
 .conveyor-tool [data-conveyor-draw][aria-pressed="true"] { outline: 2px solid #f2b13c; }
 .conveyor-tool .route-error { color: #ff8a7a; }
 .conveyor-tool .conveyor-tool-chosen { display: grid; gap: 6px; margin-top: 6px; }
+/* INSPECTEUR-7: small type everywhere in the open tool, a box and its words on one line. */
+.route-settings .line-bar label.line-avoid:not([hidden]) { display: inline-flex; align-items: center; gap: 4px; margin: 0; font-size: 12px; }
+.tools-open .route-empty { font-size: 12px; }
+.route-list-group .route-others { width: 100%; height: 24px; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; text-align: left; }
+.route-others::before { content: '▸ '; }
+.route-others[aria-expanded="true"]::before { content: '▾ '; }
+.conveyor-tool .conveyor-tool-settings > span, .conveyor-tool .conveyor-tool-settings > label { font-size: 12px; font-weight: 600; color: #b8c7d1; }
+.conveyor-tool .conveyor-tool-settings select, .room-side .room-lift select { font-size: 12px; padding: 4px 6px; }
+.room-side .room-hatch { font-size: 12px; }
+.room-side .room-hatch button { height: 26px; margin: 0; padding: 0 8px; font-size: 12px; }
+.room-side .room-lift-fake input { padding: 4px 6px; color: inherit; font: inherit; background: #101c25; border: 1px solid #3d535e; border-radius: 5px; }
