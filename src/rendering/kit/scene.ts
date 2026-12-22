@@ -167,6 +167,11 @@ class BatchBuffer {
 }
 
 const WHITE = [1, 1, 1];
+/** Turn about Y, row by row, like Object3D.rotation.y (a prop placed at a free angle, lot DESSINS-1). */
+const turnMatrix = (angle: number) => {
+  const cos = Math.cos(angle), sin = Math.sin(angle);
+  return [cos, 0, sin, 0, 1, 0, -sin, 0, cos];
+};
 
 const linear = (hex: string, factor = 1) => {
   const color = new Color(hex);
@@ -510,7 +515,7 @@ export class KitLibrary {
         built.set(key, geometries);
       }
       for (const geometry of geometries) {
-        batch(`kit|${cast}|${kitFinish(asset)}|${ink}`).append(geometry, entity.position, undefined, entity.tilt ? orientationMatrix(entity) : quarters);
+        batch(`kit|${cast}|${kitFinish(asset)}|${ink}`).append(geometry, entity.position, undefined, entity.tilt ? orientationMatrix(entity) : entity.angle ? turnMatrix(quarters * Math.PI / 2 + entity.angle * Math.PI / 180) : quarters);
       }
     }
     for (const geometries of built.values()) for (const geometry of geometries) geometry.dispose();

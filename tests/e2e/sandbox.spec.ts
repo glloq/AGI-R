@@ -49,7 +49,9 @@ test('arme le compteur et traverse la porte commandée par la plaque', async ({ 
   await expect(trace).toContainText('enable · actif');
   await page.keyboard.down('w');
   await expect(trace).toContainText('gate · actif');
-  await expect(trace).toContainText('gate · inactif', { timeout: 8000 });
+  // Driven in real time: R-01 leaves the plate after a few simulated seconds, which a slow software
+  // renderer (CI) spreads over a longer wall time (8 s were not enough there, 2026-12-22).
+  await expect(trace).toContainText('gate · inactif', { timeout: process.env.CI ? 30_000 : 8000 });
   await page.keyboard.up('w');
 });
 

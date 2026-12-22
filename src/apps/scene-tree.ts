@@ -1,5 +1,6 @@
 import { descendants, sceneTree, type TreeNode } from '../content/hierarchy';
-import { ROOM_LIGHT_MODES } from '../content/floor-plan-data';
+import { OPENING_DEFAULTS, ROOM_LIGHT_MODES } from '../content/floor-plan-data';
+import { bareOpenings } from '../content/plan-openings';
 import { planRoomGroups } from '../content/room-groups';
 import { icon } from './icons';
 import type { Entity, Room } from '../content/room';
@@ -50,6 +51,8 @@ export interface LevelLinks {
   openTab(tab: LevelSettingTab): void;
   openPlan(): void;
   selectRoute(id: string): void;
+  /** An opening of the plan with no part in the view (an arch): the « Portes » tool, on it (INSPECTEUR-8). */
+  openOpening?(id: string): void;
   /** Whether the inspector shows the robot's settings (its row is then the chosen one). */
   robotShown?(): boolean;
   /** Shows the level's light (`''`) or a room's in the inspector (lot LUMIERE-PIECE). */
@@ -363,10 +366,19 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
         onClick: () => level?.selectRoute(route.id),
       })),
     })] : [];
+    const bare = level?.openOpening ? bareOpenings(room) : [];
+    const openingRows = bare.length ? [branch('level:openings', 'Ouvertures sans cadre', `${bare.length}`, {
+      mark: iconMark('plan', 'Ouvertures'),
+      title: 'Arches et passages nus : rien à cliquer dans la vue, ils se changent dans l’outil « Portes et trappes »',
+      children: () => bare.map(door => branch(`opening:${door.id}`, door.id, OPENING_DEFAULTS[door.kind].label.replace(/ \(.*/, ''), {
+        title: 'Changer ou supprimer cette ouverture dans l’outil « Portes et trappes »',
+        onClick: () => level?.openOpening?.(door.id),
+      })),
+    })] : [];
     const root = branch('level', `Niveau « ${room.title || room.id} »`, 'Base', {
       mark: iconMark('level', 'Niveau'),
       openByDefault: true,
-      children: () => [...(level ? [planRow, settings] : []), ...routeRows, ...content],
+      children: () => [...(level ? [planRow, settings] : []), ...routeRows, ...openingRows, ...content],
     });
     // Right click on the root: the level's name (CONSTRUIRE-3).
     const rootRow = root.querySelector<HTMLElement>(':scope > .scene-tree-row')!;
@@ -516,7 +528,7 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     // The branch holding the active object opens (its ancestors), the rest keeps its state.
     const byId = new Map(room.entities.map(entity => [entity.id, entity]));
     for (let parent = active ? byId.get(active)?.parent : undefined, depth = 0; parent && depth < 16; parent = byId.get(parent)?.parent, depth++) expanded.add(parent);
-    const key = `${filter.value}|${JSON.stringify(room.entities.map(entity => [entity.id, entity.label, entity.parent ?? '', editor.isHidden(entity.id), editor.isLocked(entity.id), meshKind(entity), entity.position[0], entity.position[2]]))}|${Boolean(room.lighting?.fill)},${room.lighting?.sun ?? true}|${[...selected].join(',')}|${[...expanded].join(',')}|${(room.routes ?? []).map(route => route.id).join(',')}|${room.objectives?.steps.length ?? 0}|${room.floorPlan?.rooms.length ?? -1}|${room.title}|${Boolean(level?.robotShown?.())},${level?.lightShown?.() ?? '-'},${JSON.stringify(room.floorPlan?.rooms.map(item => item.light ?? '') ?? [])},${room.entities.some(entity => entity.mechanism?.type === 'capsule' && entity.mechanism.start)}`;
+    const key = `${filter.value}|${JSON.stringify(room.entities.map(entity => [entity.id, entity.label, entity.parent ?? '', editor.isHidden(entity.id), editor.isLocked(entity.id), meshKind(entity), entity.position[0], entity.position[2]]))}|${Boolean(room.lighting?.fill)},${room.lighting?.sun ?? true}|${[...selected].join(',')}|${[...expanded].join(',')}|${(room.routes ?? []).map(route => route.id).join(',')}|${room.objectives?.steps.length ?? 0}|${room.floorPlan?.rooms.length ?? -1}|${bareOpenings(room).map(door => `${door.id}:${door.kind}`).join(',')}|${room.title}|${Boolean(level?.robotShown?.())},${level?.lightShown?.() ?? '-'},${JSON.stringify(room.floorPlan?.rooms.map(item => item.light ?? '') ?? [])},${room.entities.some(entity => entity.mechanism?.type === 'capsule' && entity.mechanism.start)}`;
     if (!force && key === shown) return;
     shown = key;
     const query = filter.value.trim().toLowerCase();
