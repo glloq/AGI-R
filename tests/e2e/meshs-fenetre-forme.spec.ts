@@ -44,3 +44,30 @@ test('Meshs › forme : posée au clic, réglée en direct dans sa fenêtre, Val
   await expect(shape).toBeHidden();
   await expect(status).toHaveAttribute('data-triangles', '24');
 });
+
+test('Meshs › meuble réglable : le style par son nom, le fond par une case (INSPECTEUR-12)', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./?page=studio&scene=noir&edit=1&atelier=meshs');
+  await expect(page.locator('[data-mesh-welcome]')).toBeVisible({ timeout: 20_000 });
+  const status = page.locator('[data-mesh-status]');
+  const shape = page.locator('[data-mesh-shape-window]');
+  const card = page.locator('[data-mesh-primitive="shelving"]');
+  // The parametric furniture is found by the search.
+  await showMeshControl(page, page.locator('[data-mesh-search]'));
+  await page.locator('[data-mesh-search]').fill('étagère réglable');
+  await card.click();
+  await expect(shape).toBeVisible();
+  const style = shape.locator('[data-mesh-param="style"]');
+  await expect(style.locator('option')).toHaveText(['Gris', 'Lourd', 'Bois', 'Noir']);
+  await style.selectOption({ label: 'Bois' });
+  const triangles = async () => Number(await status.getAttribute('data-triangles'));
+  const open = await triangles();
+  await shape.locator('[data-mesh-param="back"]').check();
+  await expect.poll(triangles).toBeGreaterThan(open);
+  if (process.env.AGI_R_SHOTS) await page.screenshot({ path: `${process.env.AGI_R_SHOTS}/meshs-etagere.png` });
+  // The next shelf starts from these choices.
+  await shape.locator('[data-mesh-add-primitive]').click();
+  await card.click();
+  await expect(style).toHaveValue('2');
+  await expect(shape.locator('[data-mesh-param="back"]')).toBeChecked();
+});

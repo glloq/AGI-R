@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Group, Mesh } from 'three';
-import { createFormPiece, formAxis, formShapes, formSize, paramChoices, withFormChange, withNaturalSize, FORM_FAMILIES } from '../src/content/forms';
+import { createFormPiece, formAxis, formShapes, formSize, paramChoices, paramToggle, withFormChange, withNaturalSize, FORM_FAMILIES } from '../src/content/forms';
 import { createPiece } from '../src/content/pieces';
 import { formKey, modelIdsOf, visualIdsOf } from '../src/content/model-pieces';
 import { buildTemplate } from '../src/content/room-templates';
@@ -122,5 +122,12 @@ describe('paramètres nommés d’une forme (INSPECTEUR-11)', () => {
     expect(of('counter', 'sink')).toBeUndefined();
     expect(of('counter', 'ret')).toBeUndefined();
     expect(of('shelving', 'w')).toBeUndefined();
+  });
+  it('une case pour oui ou non, seulement sur un meuble', () => {
+    const of = (shape: keyof typeof primitives, key: string) => paramToggle(shape, primitives[shape].params.find(param => param.key === key)!);
+    expect(of('shelving', 'back')).toBe(true);
+    expect(of('shelving', 'n')).toBe(false);
+    // The size class of a platform is one of two sizes, not a yes / no.
+    expect(of('platform', 'scale')).toBe(false);
   });
 });
