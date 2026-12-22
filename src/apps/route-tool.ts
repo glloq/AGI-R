@@ -382,6 +382,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     project: host.project,
     ...(host.handles ? { handles: (list: readonly PointHandle[]) => { roomBalls = list; balls(); } } : {}),
     ...(host.hideForTool ? { hide: (ids: readonly string[]) => host.hideForTool!(ids) } : {}),
+    ...(host.select ? { select: (id: string) => host.select!(id) } : {}),
     ...(host.viewHeight ? { viewHeight: (y: number) => host.viewHeight!(y) } : {}),
   });
   sq<HTMLElement>('.route-side-main').append(roomTool.element);

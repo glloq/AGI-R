@@ -1242,7 +1242,7 @@ export function planLamps(input: FloorPlanInput): PlanLamp[] {
     }
   }
   for (const lamp of plan.lamps) {
-    const room = roomAt(plan, lamp.x, lamp.z);
+    const room = roomAt({ rooms: plan.rooms.filter(item => (item.storey ?? 0) === (lamp.storey ?? 0)) }, lamp.x, lamp.z);
     if (!room) continue;
     lamps.push({ entity: `plan-lamp-${lamp.id}`, x: lamp.x, z: lamp.z, look: lamp.look ?? roomLamp(room), turn: Boolean(lamp.turn), room: room.id, own: lamp.id });
   }
@@ -1261,18 +1261,20 @@ export function roomLights(input: FloorPlanInput): Entity[] {
     const size = (lamp.turn ? [spec.size[2], spec.size[1], spec.size[0]] : [...spec.size]) as Vec3;
     // A hanging lamp of the room's preset hangs `drop` m (MS-3): its box (cord and shade) that
     // tall, its top on the ceiling; a bulb (its own short cord) that far below the ceiling.
-    const drop = !lamp.own && spec.pendant ? room.fixtures?.drop : undefined;
+    // What the author set on this very lamp (PIECES-22) wins over its room.
+    const own = lamp.own ? plan.lamps.find(item => item.id === lamp.own) : undefined;
+    const drop = spec.pendant ? (lamp.own ? own?.drop : room.fixtures?.drop) : undefined;
     if (drop !== undefined && lamp.look !== 'bulb') size[1] = drop;
     // A bulb hangs below the ceiling (as it always did); the other lamps touch it.
     const top = roomHeight(plan, room);
-    const y = lamp.look === 'bulb' ? top - (drop ?? 0.35) : top - size[1] / 2;
+    const y = (lamp.look === 'bulb' ? top - (drop ?? 0.35) : top - size[1] / 2) - (own?.lower ?? 0);
     // One light per room carries shadows when the level asks for them (budgets per profile).
     const first = !lit.has(room.id);
     lit.add(room.id);
     return {
       id: lamp.entity, label: `Lumière · ${room.label}`, structure: 'light', solid: false, castShadow: false,
-      position: [lamp.x, round(y), lamp.z], size, color: mode?.color ?? theme.color, ...(spec.model ? { model: spec.model } : {}),
-      mechanism: { type: 'light', kind: 'point', style: spec.style, intensity: round((mode?.intensity ?? theme.intensity) * (room.lightLevel ?? 1)), range: theme.range, on: true, shadows: Boolean(plan.ambience?.shadows) && first },
+      position: [lamp.x, round(y), lamp.z], size, color: own?.color ?? mode?.color ?? theme.color, ...(spec.model ? { model: spec.model } : {}),
+      mechanism: { type: 'light', kind: 'point', style: spec.style, intensity: own?.intensity ?? round((mode?.intensity ?? theme.intensity) * (room.lightLevel ?? 1)), range: own?.range ?? theme.range, on: own?.on ?? true, shadows: own?.shadows ?? (Boolean(plan.ambience?.shadows) && first) },
     } as Entity;
   });
 }
@@ -1291,7 +1293,7 @@ export function ownRoomLamps(input: FloorPlanInput, roomId: string): { plan: Flo
   for (const lamp of planLamps(plan).filter(item => item.room === roomId && !item.own)) {
     let n = lamps.length + 1;
     while (lamps.some(item => item.id === `lampe-${n}`)) n++;
-    lamps.push({ id: `lampe-${n}`, x: lamp.x, z: lamp.z, ...(lamp.look !== roomLamp(room) ? { look: lamp.look } : {}), ...(lamp.turn ? { turn: true } : {}) });
+    lamps.push({ id: `lampe-${n}`, ...(room.storey ? { storey: room.storey } : {}), x: lamp.x, z: lamp.z, ...(room.fixtures?.drop !== undefined ? { drop: room.fixtures.drop } : {}), ...(lamp.look !== roomLamp(room) ? { look: lamp.look } : {}), ...(lamp.turn ? { turn: true } : {}) });
     owned.set(lamp.entity, `lampe-${n}`);
   }
   // The room's preset goes with its grid (MS-3): its lamps are placed ones now.
@@ -1322,6 +1324,60 @@ export function editLamp(input: FloorPlanInput, entity: string, change: (lamp: P
   const next = change(lamp);
   plan = floorPlanSchema.parse({ ...plan, lamps: next ? plan.lamps.map(item => item === lamp ? next : item) : plan.lamps.filter(item => item !== lamp) });
   return next ? { plan, entity: `plan-lamp-${next.id}` } : { plan };
+}
+
+/** Whether an entity is a ceiling lamp of the plan, generated or placed: it is moved, set and removed in the 3D view (PIECES-22). */
+export const isPlanLamp = (entity: Pick<Entity, 'id' | 'structure'>) => entity.structure === 'light' && /^plan-(?:light|lamp)-/.test(entity.id);
+
+/**
+ * PIECES-22 (greg 2026-12-22: the lights made with a room « ça doit être modifiable et
+ * supprimable »): the lamps of the plan changed in the 3D view — removed, moved, turned, their light
+ * set — written in the plan, so that they stay so when a room is drawn again. A generated lamp makes
+ * its room's lamps placed ones: `renamed` gives their new entity ids. Undefined when none changed.
+ */
+export function planWithEditedLamps(before: Pick<Room, 'entities' | 'floorPlan'>, after: Pick<Room, 'entities'>): { plan: FloorPlan; renamed: Map<string, string> } | undefined {
+  if (!before.floorPlan) return undefined;
+  const next = new Map(after.entities.map(entity => [entity.id, entity]));
+  const renamed = new Map<string, string>();
+  let plan: FloorPlan | undefined;
+  for (const was of before.entities) {
+    if (!isPlanLamp(was) || was.mechanism?.type !== 'light') continue;
+    const now = next.get(was.id);
+    if (now === was) continue;
+    const light = now?.mechanism?.type === 'light' ? now.mechanism : undefined;
+    const old = was.mechanism;
+    const [dx, dy, dz] = now ? now.position.map((value, axis) => value - was.position[axis]!) as [number, number, number] : [0, 0, 0];
+    const same = (a: number, b: number) => Math.abs(a - b) <= EPS;
+    const turned = now !== undefined && !same(was.size[0], was.size[2]) && same(now.size[0], was.size[2]) && same(now.size[2], was.size[0]);
+    if (now && !turned && now.size.some((value, axis) => !same(value, was.size[axis]!))) throw new Error('La taille d’une lampe vient de son modèle : choisissez-en un autre dans l’inspecteur.');
+    const patch: Partial<PlanLampData> = {
+      ...(now && now.color !== was.color ? { color: now.color } : {}),
+      ...(light && light.intensity !== old.intensity ? { intensity: light.intensity } : {}),
+      ...(light && light.range !== old.range ? { range: light.range } : {}),
+      ...(light && light.on !== old.on ? { on: light.on } : {}),
+      ...(light && light.shadows !== old.shadows ? { shadows: light.shadows } : {}),
+    };
+    const moved = !same(dx, 0) || !same(dy, 0) || !same(dz, 0);
+    if (now && !moved && !turned && !Object.keys(patch).length) continue;
+    plan ??= floorPlanSchema.parse(before.floorPlan);
+    if (!renamed.has(was.id)) {
+      const generated = planLamps(plan).find(lamp => lamp.entity === was.id && !lamp.own);
+      if (generated) {
+        const made = ownRoomLamps(plan, generated.room);
+        plan = made.plan;
+        for (const [entity, id] of made.owned) renamed.set(entity, `plan-lamp-${id}`);
+      }
+    }
+    plan = editLamp(plan, renamed.get(was.id) ?? was.id, lamp => {
+      if (!now) return undefined;
+      const lower = Math.min(10, Math.max(0, round((lamp.lower ?? 0) - dy)));
+      const changed: PlanLampData = { ...lamp, ...patch, x: round(lamp.x + dx), z: round(lamp.z + dz), lower, ...(turned ? { turn: !lamp.turn } : {}) };
+      if (!lower) delete changed.lower;
+      if (!changed.turn) delete changed.turn;
+      return changed;
+    }).plan;
+  }
+  return plan && { plan, renamed };
 }
 
 /** Every lamp of a room in one look, or in its style's (its generated lamps become placed ones). */
