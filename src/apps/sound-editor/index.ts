@@ -762,7 +762,8 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
 
   /** The library (SONS-8): every sound there is, to try, sort and edit. */
   const library = soundBrowser({ room: () => editor.document, labels, listen: audition, favourites: favouriteSounds, edit: editSound });
-  const showLibrary = () => library.refresh();
+  /** Its bank loads with its tab, not with the workshop. */
+  const showLibrary = () => { if (library.element.parentElement?.hidden === false) library.refresh(); };
 
   const slotName = (place: SoundSlot): string => place.at === 'action' ? actionLabels[place.key]
     : place.at === 'family' ? `${place.use === 'impact' ? 'Choc' : 'Roulement'} · ${SOUND_FAMILY_LABELS[place.family]}`
@@ -1205,6 +1206,7 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
       tab.pane.hidden = tab !== chosen;
     }
     if (chosen.id === 'materials') materials.refresh();
+    if (chosen.id === 'library') library.refresh();
     if (keep) prefs.set('tab', tabs.indexOf(chosen));
   };
   tabs.forEach((tab, index) => {

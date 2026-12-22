@@ -22,7 +22,7 @@ test('Sons : onglet « Robot », n’importe quel son pour les chocs et le roule
   await metal.click();
   await expect(slot).toHaveAttribute('data-sound-slot', 'family:metal:impact');
   await slot.locator('[data-library-shape="composite"]').click();
-  const bolts = slot.locator('[data-library-pick="son-pret-choc-boulons"]');
+  const bolts = slot.locator('[data-library-group="IMP"] [data-library-pick="son-pret-choc-boulons"]');
   await bolts.click();
   await expect(metal).toContainText('Choc métal et boulons qui tombent');
   await expect(bolts).toHaveAttribute('aria-pressed', 'true');

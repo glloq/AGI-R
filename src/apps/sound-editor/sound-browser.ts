@@ -132,10 +132,13 @@ export function soundBrowser(host: SoundBrowserHost) {
       ...groups.map(group => el('option', { value: group }, bank.groupLabel(group))));
     family.value = [...family.options].some(option => option.value === wanted) ? wanted : '';
     const terms = searchTerms(search.value);
-    const found = all.filter(sound => (family.value === 'favourites' ? host.favourites.has(sound.key) : !family.value || sound.group === family.value)
+    // Searched, a ready sound already in the level shows once; browsing, it also keeps its place in its family.
+    const inLevel = new Set(all.filter(sound => sound.group === 'level').map(sound => sound.key));
+    const once = terms.length || family.value === 'favourites' ? all.filter(sound => sound.group === 'level' || !inLevel.has(sound.key)) : all;
+    const found = once.filter(sound => (family.value === 'favourites' ? host.favourites.has(sound.key) : !family.value || sound.group === family.value)
       && terms.every(words => words.some(word => sound.words.includes(word))));
     for (const { value, label, control } of shapes) {
-      const total = value === '' ? found.length : found.filter(sound => !!sound.parts === (value === 'composite')).length;
+      const total = new Set(found.filter(sound => value === '' || !!sound.parts === (value === 'composite')).map(sound => sound.key)).size;
       control.replaceChildren(label, el('small', {}, String(total)));
       control.setAttribute('aria-pressed', String(shape === value));
     }

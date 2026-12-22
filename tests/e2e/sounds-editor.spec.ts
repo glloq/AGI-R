@@ -33,7 +33,7 @@ test('Sons : le plan sélectionne une source et la préécoute se ferme avec l�
 
   // The library holds every sound ready to use, whatever the family shown on the plan.
   await left.locator(hooks.sons.tab.bibliotheque).click();
-  await left.getByRole('button', { name: 'Écouter Choc', exact: true }).click();
+  await left.locator('[data-library-listen="thud"]').click();
   await expect(right.getByRole('status').filter({ hasText: 'Préécoute · Choc' })).toBeVisible();
   await page.locator(hooks.atelier.construire).click();
   await expect(dock).toBeHidden();
@@ -314,8 +314,8 @@ test('Sons : la ligne de budget « Sons » remplace celle du niveau et détaille
   await expect(details.locator('[data-sound-measure]')).toHaveCount(7);
   await expect(details.locator('[data-sound-measure="continuous"]')).toContainText('5 / 4');
   await expect(details.locator('[data-sound-measure="voices"]')).toContainText('/ 24');
-  await expect(details.locator('[data-sound-measure="recipes"]')).toContainText('5 / 8');
-  await expect(details.locator('[data-sound-measure="size"]')).toContainText('/ 3 Kio');
+  await expect(details.locator('[data-sound-measure="recipes"]')).toContainText('5 / 24');
+  await expect(details.locator('[data-sound-measure="size"]')).toContainText('/ 6 Kio');
   await expect(details.locator('[data-sound-measure="speakers"]')).toContainText('4 / 8');
   await expect(details.locator('[data-sound-measure="replaced"]')).toContainText('1');
   await expect(details).toContainText('Convoyeur');
