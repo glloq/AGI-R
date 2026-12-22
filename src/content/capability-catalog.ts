@@ -13,7 +13,7 @@ import { robotModeIds, robotModeLabels, type RobotModeId } from './robot-modes';
  */
 export const capabilityGlyphs = [
   'gripper', 'laser', 'camera', 'projector', 'zoom', 'lamp', 'floppy', 'jump', 'boost', 'notebook', 'lock',
-  'mode-compact', 'mode-tall', 'mode-humanoid',
+  'mode-compact', 'mode-tall', 'mode-humanoid', 'arms',
 ] as const;
 export type CapabilityGlyph = typeof capabilityGlyphs[number];
 
@@ -26,7 +26,7 @@ export interface CapabilityDescriptor {
 }
 
 const entries: Readonly<Record<CapabilityId, Omit<CapabilityDescriptor, 'id' | 'label'>>> = {
-  gripper: { glyph: 'gripper', keys: 'G · R / T' },
+  gripper: { glyph: 'gripper', keys: 'R : bras · G : saisir · R / T : tourner l’objet tenu' },
   camera: { glyph: 'camera', keys: 'A puis E' },
   projector: { glyph: 'projector', keys: 'P' },
   zoom: { glyph: 'zoom', keys: '+ / − · molette (vue du robot)' },

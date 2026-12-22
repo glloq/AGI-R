@@ -12,6 +12,7 @@ import { graphicsProfile, layout } from './layout';
 import { initialProfile, ProfileAdvisor, type GraphicsProfile, type ProfileSource } from '../core/profile-advisor';
 import { hasFloorLines, loadFloorLines, startSession } from './session';
 import { hasCapsule, loadCapsuleVisual } from '../rendering/capsule-loader';
+import { hasSlime, loadSlimeLot } from '../rendering/slime/loader';
 
 /** The families of mechanisms a visit uses (lot OP-1, docs/61), loaded by the game before `mountPlayer`. */
 export { loadFamilies, preloadFamily } from '../runtime/families';
@@ -280,6 +281,7 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     if (journey.roomDocuments.some(hasFloorLines)) await loadFloorLines().catch(() => undefined);
     // The workshop capsule's drawing (ADR 0148), only for a visit that has one.
     if (journey.roomDocuments.some(hasCapsule)) await loadCapsuleVisual().catch(() => undefined);
+    if (journey.roomDocuments.some(hasSlime)) await loadSlimeLot().catch(() => undefined);
     if (lifecycle.signal.aborted) return;
     // Behind the Neural Boot: the room's surface pictures painted one by one (BOOT-1), then the
     // mini-world moves a moment before the room's construction freezes it.

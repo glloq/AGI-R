@@ -1,0 +1,7 @@
+# 22/12/2026 — Préparation poursuite/réactions des slimes
+
+- Base : feat/slime-monochenille, 0f5aadb9a6728d59bf435de56f7aaab43943db5f. Aucun changement de main.
+- Poursuite de R-01 : noyau déterministe src/runtime/slime-steering.ts (portée, sommeil, mémoire, contournement, limite de sondes, rotation) et src/runtime/slime-reactions.ts (fronts montants, changements d'états). Ordonnanceur src/runtime/slime-scheduler.ts (8 décisions/tick, round-robin). Pas de dépendance ni déplacement physique. Pas de port supplémentaire implémenté.
+- Plan : docs/slime-reactions.md ; calculs/budget/protocole : docs/couts/slime-reactions.md. L'intégration utilise un seul owner du mouvement et des capteurs logiques à sortie unique, conformément au graphe existant.
+- TypeScript strict/noUncheckedIndexedAccess, ESLint ciblé et 17 tests Vitest ciblés réussis sur les modules autonomes. Dépendances locales identiques en version à celles du dépôt ; pas de suite globale/build/e2e ni de mesure FPS. La branche antérieure n'était pas qualifiée en jeu. Pas de claim que les collisions, le catalogue, les sauts ou Automatiser sont raccordés.
+- Suite : implémenter et tester le host World/collisions, famille lazy, raccordement du scan/round-robin avec budget, catalogue/pose, nœuds de contrôle et capteurs, sauvegarde et qualification dans une salle appropriée du Complexe. Ne pas fusionner comme une fonctionnalité achevée.

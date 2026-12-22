@@ -8,7 +8,7 @@ import { capabilityGlyph, ensureCapabilitySprite } from './capability-sprite';
  * Hidden when the level allows a single mode (nothing to choose). A click asks for the mode (the
  * World decides); M takes the next one. Written only when the allowed modes or the mode change.
  */
-export function mountRobotModeHud(host: HTMLElement, pick: (mode: RobotModeId) => void) {
+export function mountRobotModeHud(host: HTMLElement, pick: (mode: RobotModeId) => void, toggleArms: () => void) {
   ensureCapabilitySprite(host.ownerDocument);
   const group = document.createElement('div');
   group.className = 'robot-modes';
@@ -40,8 +40,25 @@ export function mountRobotModeHud(host: HTMLElement, pick: (mode: RobotModeId) =
     group.append(button);
     buttons.set(descriptor.id, { button, state });
   }
-  host.append(group);
+  // RIG-12 (greg 2026-12-22): under the modes, the arms out or stowed, as R does.
+  const armsGroup = Object.assign(document.createElement('div'), { className: 'robot-modes robot-arms', hidden: true });
+  const arms = Object.assign(document.createElement('button'), { type: 'button', className: 'robot-mode', tabIndex: -1 });
+  arms.dataset.armsToggle = '';
+  arms.setAttribute('aria-label', 'Bras');
+  arms.addEventListener('pointerdown', event => event.preventDefault());
+  arms.addEventListener('click', toggleArms);
+  const armsTip = Object.assign(document.createElement('span'), { className: 'capability-tip' });
+  armsTip.setAttribute('role', 'tooltip');
+  const armsState = Object.assign(document.createElement('span'), { className: 'capability-tip-state' });
+  armsTip.append(
+    Object.assign(document.createElement('b'), { textContent: 'Bras' }), armsState,
+    Object.assign(document.createElement('span'), { className: 'capability-tip-keys', textContent: 'Touche : R' }),
+  );
+  arms.append(capabilityGlyph('arms', 'capability-glyph'), armsTip);
+  armsGroup.append(arms);
+  host.append(group, armsGroup);
   let shown = '';
+  let armsShown: 'in' | 'out' | undefined;
 
   return {
     /** The level's modes and the current one; returns whether the page was written. */
@@ -59,6 +76,16 @@ export function mountRobotModeHud(host: HTMLElement, pick: (mode: RobotModeId) =
       }
       return true;
     },
+    /** The arms out, stowed (`in`), or no button (no gripper here); returns whether the page was written. */
+    setArms(state: 'in' | 'out' | undefined) {
+      if (state === armsShown) return false;
+      armsShown = state;
+      armsGroup.hidden = !state;
+      arms.dataset.state = state === 'out' ? 'active' : 'available';
+      arms.setAttribute('aria-pressed', String(state === 'out'));
+      armsState.textContent = state === 'out' ? 'Sortis (G : saisir)' : 'Rangés';
+      return true;
+    },
     /** Shown modes, as `id` or `id:active` (browser tests, diagnostics). */
     describe() {
       if (group.hidden) return '';
@@ -67,6 +94,7 @@ export function mountRobotModeHud(host: HTMLElement, pick: (mode: RobotModeId) =
     },
     dispose() {
       group.remove();
+      armsGroup.remove();
     },
   };
 }

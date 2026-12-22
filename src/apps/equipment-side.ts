@@ -29,6 +29,7 @@ pictures.set('pit', svgPicture('<path d="M4 26 20 18 36 26 20 34z" fill="#000" s
 for (const kind of ['ventilation', 'machine', 'serveurs', 'eau', 'vent', 'bourdon', 'tapis']) {
   pictures.set(`ambience:${kind}`, svgPicture('<circle cx="10" cy="20" r="4" fill="#7fd4ff"/><path d="M17 13 Q22 20 17 27 M23 9 Q31 20 23 31 M29 5 Q40 20 29 35" fill="none" stroke="#7fd4ff" stroke-width="2.5" stroke-linecap="round"/>'));
 }
+pictures.set('slime', svgPicture('<circle cx="20" cy="21" r="15" fill="#ef1b17" stroke="#121010" stroke-width="2"/><path d="M16 6.5h8v29h-8z" fill="#43484d" stroke="#121010" stroke-width="2"/><g fill="#fffcf4" stroke="#121010" stroke-width="1.5"><ellipse cx="11" cy="18" rx="4" ry="6"/><ellipse cx="29" cy="18" rx="4" ry="6"/></g><circle cx="12" cy="18" r="2"/><circle cx="28" cy="18" r="2"/>'));
 pictures.set('checkpoint', svgPicture('<ellipse cx="20" cy="26" rx="15" ry="7" fill="none" stroke="#35c9b0" stroke-width="4"/><path d="M20 6v18M20 6l9 4-9 4" stroke="#35c9b0" stroke-width="2" fill="#35c9b0"/>'));
 
 export function mountEquipmentSide(host: EquipmentHost) {
