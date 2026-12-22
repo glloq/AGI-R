@@ -1,6 +1,7 @@
 import { createFloatingWindow } from '../floating-window';
 import { primitiveDefaults, primitives, type PrimitiveId } from '../../geometry/primitives';
 import type { EditableMesh } from '../../geometry/mesh';
+import { paramChoices, paramToggle } from '../../content/forms';
 import { removeNodes } from '../../content/mesh-asset-edit';
 import { button, h } from '../terminal-editor/dom';
 import type { MeshEditorModel } from './model';
@@ -62,7 +63,22 @@ export function mountShapeWindow(stage: HTMLElement, model: MeshEditorModel): Sh
     }
   }
 
-  function field(param: (typeof primitives)[PrimitiveId]['params'][number], value: number) {
+  function field(id: PrimitiveId, param: (typeof primitives)[PrimitiveId]['params'][number], value: number) {
+    // The words and boxes of the inspector of Construire (docs/139): no number to guess.
+    const choices = paramChoices(param);
+    if (choices) {
+      const select = h('select', {}, ...choices.words.map((word, index) => new Option(word, String(param.min + index))));
+      select.value = String(Math.round(value));
+      select.dataset.meshParam = param.key;
+      select.onchange = () => set(param.key, Number(select.value));
+      return h('label', { className: 'mesh-shape-choice' }, h('span', { textContent: choices.label }), select);
+    }
+    if (paramToggle(id, param)) {
+      const box = h('input', { type: 'checkbox', checked: value >= 0.5 });
+      box.dataset.meshParam = param.key;
+      box.onchange = () => set(param.key, box.checked ? 1 : 0);
+      return h('label', { className: 'mesh-shape-toggle' }, box, h('span', { textContent: param.label }));
+    }
     const attributes = { min: String(param.min), max: String(param.max), step: String(param.step) };
     const slider = h('input', { type: 'range', ...attributes, value: String(value) });
     const number = h('input', { type: 'number', ...attributes, value: String(value) });
@@ -100,7 +116,7 @@ export function mountShapeWindow(stage: HTMLElement, model: MeshEditorModel): Sh
     const undo = button('Annuler', () => cancel(), 'Retirer la forme ajoutée (Échap)', { meshShapeCancel: '' });
     window.body.replaceChildren(
       h('p', { className: 'mesh-shape-hint', textContent: 'La forme est déjà dans la vue : réglez-la, elle change en direct.' }),
-      ...spec.params.map(param => field(param, values[param.key] ?? param.value)),
+      ...spec.params.map(param => field(id, param, values[param.key] ?? param.value)),
       h('div', { className: 'mesh-shape-actions' }, undo, ok));
     window.show(true);
     window.root.querySelector<HTMLInputElement>('input[type="range"]')?.focus();

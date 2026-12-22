@@ -152,7 +152,7 @@ function steps(model: MeshEditorModel, next: () => number): Step[] {
   return [
     { name: 'add', run: () => { if (model.asset.nodes.length < 6) model.addPrimitive(pick(ids)!, {}, [amount(-1, 1), 0, amount(-1, 1)]); } },
     { name: 'selectNode', run: () => { const node = pick(model.asset.nodes); if (node) model.select([node.id], next() < 0.2); } },
-    { name: 'mode', run: () => model.setMode(pick(['assemble', 'model', 'paint', 'uv', 'configure'] as const)!) },
+    { name: 'mode', run: () => model.setMode(pick(['assemble', 'model', 'paint', 'optimize', 'configure', 'game'] as const)!) },
     { name: 'element', run: () => { if (model.mode === 'model') model.setElement(pick(['vertex', 'edge', 'face'] as const)!); } },
     { name: 'selectFaces', run: () => {
       const mesh = active();
