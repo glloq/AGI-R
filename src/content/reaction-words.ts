@@ -430,8 +430,13 @@ export function reactionWarnings(room: ReactionRoom): { readonly reaction?: stri
     }
     if (reaction.enabled === false) warnings.push({ reaction: reaction.id, text: `${quoted(reaction.label)} est désactivée : elle ne se déclenche jamais.` });
   }
+  const woken = new Set(reactions.flatMap(reaction => [...walkSteps(reaction.do)].flatMap(({ step }) => (step.do === 'slime' && step.order === 'wake' ? [step.entity] : []))));
   for (const reaction of reactions) {
     for (const trigger of reaction.when) {
+      // LIENS-20 (docs/140): a contact that cannot happen.
+      const waited = trigger.on === 'slime' && trigger.event === 'touches' ? entityOf(room, trigger.entity) : undefined;
+      if (waited?.slime?.temper === 'curious') warnings.push({ reaction: reaction.id, text: `${quoted(reaction.label)} attend que ${quoted(waited.label)} touche R-01, mais ce slime est curieux : il s’arrête avant. Réglez-le en « Chasseur ».` });
+      else if (waited?.slime?.asleep && !woken.has(waited.id)) warnings.push({ reaction: reaction.id, text: `${quoted(reaction.label)} attend que ${quoted(waited.label)} touche R-01, mais il est endormi au début et aucune réaction ne le réveille.` });
       if (trigger.on === 'message' && !sent.has(trigger.message)) warnings.push({ reaction: reaction.id, text: `${quoted(reaction.label)} attend le message ${quoted(trigger.message)}, qu’aucune réaction n’envoie.` });
     }
   }
