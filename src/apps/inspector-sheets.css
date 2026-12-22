@@ -35,6 +35,10 @@
 .camera-diagram .camera-handle { cursor: grab; }
 .camera-diagram-title { margin: 6px 0 0; font-size: 12px; }
 .camera-caption { margin: 0; font-size: 11px; opacity: 0.85; }
+/* « Créer et relier » (LIENS-4): what the chosen control may command, made in one click. */
+.connection-create { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
+.connection-create span { flex: 1 0 100%; font-size: .85rem; color: var(--muted); }
+.connection-create button { padding: 3px 8px; font-size: .85rem; }
 
 /* Construire allégé (docs/139). Un volet fermé = une ligne ; une case à cocher sur la ligne de son texte ;
    les champs de texte et de nombre habillés comme les listes. */

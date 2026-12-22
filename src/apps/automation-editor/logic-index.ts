@@ -60,6 +60,7 @@ const openWords: Readonly<Record<LogicOpen['at'], string>> = {
   reaction: 'Ouvrir la fiche dans « Réactions »', memory: 'Ouvrir la fiche de la mémoire', rule: 'Ouvrir la règle dans « Câblage avancé »',
   animation: 'Ouvrir l’animation dans « Animer »', terminal: 'Ouvrir le terminal dans « ZIA »', objectives: 'Ouvrir les objectifs du niveau',
   object: 'Régler l’objet dans « Construire »', dialogue: 'Ouvrir le dialogue dans « ZIA »',
+  keywords: 'Ouvrir « Quand le joueur écrit » dans « ZIA »',
 };
 
 /**
@@ -225,7 +226,7 @@ export function mountLogicIndex(root: HTMLElement, host: LogicIndexHost, signal:
     const count = sections.reduce((sum, section) => sum + section.lines.length, 0);
     total.textContent = count === logic.total ? `(${count})` : `${count} / ${logic.total}`;
     if (!logic.total) {
-      list.replaceChildren(el('p', { class: 'logic-empty', text: 'Dans Réactions, choisissez + Réaction ou partez d’un modèle.' }));
+      list.replaceChildren(el('p', { class: 'logic-empty', text: 'Rien n’est encore relié : « + Nouveau… » du graphe crée une réaction ou une énigme toute prête.' }));
       return;
     }
     if (!sections.length) {

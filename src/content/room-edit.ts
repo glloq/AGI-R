@@ -1,3 +1,4 @@
+import { inputHeld } from './approach-door';
 import { ports, type Entity } from './room';
 import { isProjector } from './projectors';
 import type { Face } from './surface-materials';
@@ -260,7 +261,7 @@ export function proposeLink(room: { entities: readonly Entity[]; links: readonly
   if (room.links.some(link => link.from === from && link.to === to)) return { reason: 'Ces deux objets sont déjà reliés.' };
   const compatible = inputs.filter(([, type]) => type === output);
   if (!compatible.length) return { reason: `Signal ${output === 'number' ? 'nombre' : 'oui/non'} incompatible avec « ${target.label} ».` };
-  const free = compatible.find(([name]) => !room.links.some(link => link.to === to && link.input === name));
+  const free = compatible.find(([name]) => !inputHeld(room, to, name));
   if (!free) return { reason: `Toutes les entrées compatibles de « ${target.label} » sont déjà reliées.` };
   return { link: { from, to, input: free[0] } };
 }

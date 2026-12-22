@@ -1,6 +1,7 @@
 import { isProjector } from '../content/projectors';
 import { aimProjector } from '../runtime/projected-picture';
 import { createPiece, pieceMount, socketCompanion } from '../content/pieces';
+import { withFreshLabels } from '../content/fresh-label';
 import { insertPrefab } from '../content/prefabs';
 import type { Entity } from '../content/room';
 import { describeError } from '../content/validation-messages';
@@ -112,11 +113,12 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
       editor.report(proposal.reason ?? 'Placement impossible ici.');
       return false;
     }
-    if (proposal.kind === 'entity') return editor.commit({ ...room, entities: [...room.entities, proposal.entity, ...proposal.companion ? [proposal.companion] : []] }, proposal.entity.id);
+    if (proposal.kind === 'entity') return editor.commit({ ...room, entities: [...room.entities, ...withFreshLabels(room, [proposal.entity, ...proposal.companion ? [proposal.companion] : []])] }, proposal.entity.id);
     try {
       const inserted = insertPrefab(room, proposal.key, proposal.at);
-      const added = inserted.entities.filter(entity => !room.entities.some(item => item.id === entity.id)).map(entity => entity.id);
-      return editor.commit(inferParents(inserted, added));
+      const known = new Set(room.entities.map(entity => entity.id));
+      const named = withFreshLabels(room, inserted.entities.filter(entity => !known.has(entity.id)));
+      return editor.commit(inferParents({ ...inserted, entities: [...inserted.entities.filter(entity => known.has(entity.id)), ...named] }, named.map(entity => entity.id)));
     } catch (error) {
       editor.report(describeError(error));
       return false;
