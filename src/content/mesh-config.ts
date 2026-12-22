@@ -314,3 +314,21 @@ export const outlinable = (entity: Pick<Entity, 'structure' | 'mechanism' | 'mod
   !SHELL.has(entity.structure) && entity.mechanism?.type !== 'decal' && entity.mechanism?.type !== 'zone' &&
   // A parametric form (platform, shape of the Outils, lot RENDU-1) is an object, though drawn on the block.
   (entity.mechanism !== undefined || entity.importedModel !== undefined || entity.form !== undefined || kitAssetFor(entity) !== 'block');
+
+/** `outlinable`, unless the author took the outline away (`mesh.outline: false`, lot GR-6). */
+export const outlined = (entity: Parameters<typeof outlinable>[0] & Pick<Entity, 'mesh'>) => entity.mesh?.outline !== false && outlinable(entity);
+
+/**
+ * The assembly an outlined entity is drawn in (lot RENDU-1): one line around it, none inside.
+ * The catalogue's assembly it was placed with, else the outlined object it is attached to (a
+ * paper on a table, carried up the links), else itself. The shell (a floor, a wall) never joins.
+ */
+export function inkAssembly(entity: Entity, byId: ReadonlyMap<string, Entity>): string {
+  let top = entity;
+  const seen = new Set([entity.id]);
+  for (let parent = top.parent ? byId.get(top.parent) : undefined; !top.assembly && parent && outlined(parent) && !seen.has(parent.id); parent = top.parent ? byId.get(top.parent) : undefined) {
+    seen.add(parent.id);
+    top = parent;
+  }
+  return top.assembly ? `assembly:${top.assembly}` : top.id;
+}

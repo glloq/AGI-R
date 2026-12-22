@@ -6,6 +6,7 @@ import { planRoomGroups } from '../room-groups';
 import { planSegments, roomAtPoint } from '../floor-plan';
 import { animatedEntities } from '../animation/validate';
 import { darkRoom } from '../engine-settings';
+import { inkAssembly, outlined } from '../mesh-config';
 import { fixedPosters, staticEntity } from '../static-entity';
 import type { Entity, Room } from '../room';
 import {
@@ -327,9 +328,14 @@ export function analyzeLevel(input: AnalysisInput): ResourceReport {
     const textures = unique(item => item.textures);
     // Draw calls: the edit view draws each static prop alone, the game merges them into batches
     // by material (view.ts): counted here as one call per distinct material of the static props,
-    // so that editing and playing give the same estimate.
+    // so that editing and playing give the same estimate. Props at a free angle are merged per
+    // assembly, which keeps its own outline (lot DESSINS-1): their materials count once for each.
     const merged = census.perEntity ? items.filter(item => mergedStatics.has(item.id)) : [];
-    const batches = new Set(merged.flatMap(item => item.census.materials)).size;
+    const batches = new Set(merged.flatMap(item => {
+      const entity = byId.get(item.id)!;
+      const group = entity.angle && outlined(entity) ? `${inkAssembly(entity, byId)}|` : '';
+      return item.census.materials.map(material => group + material);
+    })).size;
     const calls = list(item => item.meshes, true).filter(item => !mergedStatics.has(item.id) || !census.perEntity);
     if (batches) calls.push({ id: 'engine:static-batches', label: `Décor statique fusionné (${merged.length} objets, ${batches} lots)`, family: 'engine', value: batches, estimated: true });
     metrics.push(

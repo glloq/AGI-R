@@ -37,6 +37,7 @@ import { CameraMount, cameraMountMaterial } from './animation/camera-mount';
 import { cameraHeadPitches, cameraWallArm, coneColour, hasBracket } from '../content/camera-aim';
 import { frontYaw } from '../runtime/surveillance';
 import { animatedEntities } from '../content/animation/validate';
+import { inkAssembly } from '../content/mesh-config';
 import type { AnimationEngine, CameraPose } from '../runtime/animation/engine';
 import type { DebugLayers } from './debug-layers';
 import { EditorPivot } from './editor-pivot';
@@ -357,9 +358,18 @@ export class View {
     const shell: Entity[] = [];
     const members = new Map<string, Entity[]>();
     const boxes = new Map<string, InkBox>();
+    // A prop at a free angle keeps the line of its own assembly (lot DESSINS-1): the cartons laid
+    // on one shelf make one batch and one hull, never mixed with the decor behind them.
+    const turned = new Map<string, Entity[]>();
     for (const entity of this.statics) {
       if (!outlinedEntity(entity) || entity.mechanism?.type === 'decal') { shell.push(entity); continue; }
       const key = this.inkKey(entity);
+      if (entity.angle) {
+        const list = turned.get(key);
+        if (list) list.push(entity);
+        else turned.set(key, [entity]);
+        continue;
+      }
       const box = inkBox(entity);
       const known = boxes.get(key);
       boxes.set(key, known ? inkUnion(known, box) : box);
@@ -369,6 +379,7 @@ export class View {
     }
     this.staticMeshes = this.kit.buildStatic(shell, grid);
     const groups = inkClasses(boxes).map((keys, index) => ({ key: `decor:${index}`, batches: this.kit.buildStatic(keys.flatMap(key => members.get(key)!), grid) }));
+    for (const [key, list] of turned) groups.push({ key, batches: this.kit.buildStatic(list, grid) });
     for (const { batches } of groups) this.staticMeshes.push(...batches);
     for (const mesh of this.staticMeshes) this.scene.add(mesh);
     this.decorHulls = this.outlines.decor(this.scene, groups);
@@ -1660,6 +1671,7 @@ export class View {
       item.object.removeFromParent();
       const replacement = prepare(item.entity, made.object);
       replacement.position.set(...item.entity.position);
+      if (item.entity.angle) replacement.rotation.y += item.entity.angle * Math.PI / 180;
       this.scene.add(replacement);
       if (outlinedEntity(item.entity)) this.outlines.add(replacement, this.inkKey(item.entity));
       this.reflectionsDirty = true;
@@ -1676,6 +1688,7 @@ export class View {
       }
       const replacement = prepare(entity, made.object);
       replacement.position.set(...entity.position);
+      if (entity.angle) replacement.rotation.y += entity.angle * Math.PI / 180;
       this.packed.push({ entity, object: replacement, own });
       this.scene.add(replacement);
       if (outlinedEntity(entity)) this.outlines.add(replacement, this.inkKey(entity));
@@ -1882,20 +1895,9 @@ export class View {
     this.shadowsDirty = true;
   }
 
-  /**
-   * The assembly an outlined entity is drawn in (lot RENDU-1): one line around it, none inside.
-   * The catalogue's assembly it was placed with, else the outlined object it is attached to (a
-   * paper on a table, carried up the links), else itself. The shell (a floor, a wall) never joins.
-   */
+  /** The assembly an outlined entity is drawn in (lot RENDU-1). */
   private inkKey(entity: Entity): string {
-    const byId = this.moving;
-    let top = entity;
-    const seen = new Set([entity.id]);
-    for (let parent = top.parent ? byId.get(top.parent) : undefined; !top.assembly && parent && outlinedEntity(parent) && !seen.has(parent.id); parent = top.parent ? byId.get(top.parent) : undefined) {
-      seen.add(parent.id);
-      top = parent;
-    }
-    return top.assembly ? `assembly:${top.assembly}` : top.id;
+    return inkAssembly(entity, this.moving);
   }
 
   /**

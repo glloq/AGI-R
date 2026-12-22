@@ -14,6 +14,7 @@ import {
   type ModelClip, type ModelManifest, type ModelManifestInput, type ModelPart, type NodeRole,
 } from '../content/model-manifest';
 import { disposeModel, validateGlb } from './glb-core';
+import { addJoined, clipHinges, joinPieces, type JoinedMesh } from './joined-model';
 
 type Vec3 = [number, number, number];
 type Signal = boolean | number | undefined;
@@ -243,7 +244,8 @@ export class ModelRig {
   private readonly clips: ClipState[] = [];
   private readonly mixer?: AnimationMixer;
 
-  constructor(root: Object3D, manifest: Pick<ModelManifest, 'parts' | 'clips'>, animations: readonly AnimationClip[]) {
+  /** `release`: frees what the instance holds for its parts (the skeletons of its joined meshes). */
+  constructor(root: Object3D, manifest: Pick<ModelManifest, 'parts' | 'clips'>, animations: readonly AnimationClip[], private readonly release?: () => void) {
     for (const part of manifest.parts) {
       const node = findPartNode(root, part);
       if (!node) continue;
@@ -359,6 +361,7 @@ export class ModelRig {
   }
 
   dispose() {
+    this.release?.();
     this.mixer?.stopAllAction();
     if (this.mixer) this.mixer.uncacheRoot(this.mixer.getRoot());
   }
@@ -368,6 +371,8 @@ export class ModelRig {
 interface Template {
   readonly scene: Object3D; readonly manifest?: ModelManifest; readonly box: Pick<ModelManifest, 'size' | 'center'>;
   readonly animations: AnimationClip[]; readonly skinned: boolean;
+  /** Its pieces drawn together (joined-model.ts), taken out of `scene`. */
+  readonly joined: readonly JoinedMesh[];
   readonly grains: Map<MeshStandardMaterial, Map<GrainLevel, MeshStandardMaterial>>;
 }
 
@@ -381,6 +386,7 @@ export class ImportedModels {
 
   private release(template: Template) {
     for (const variants of template.grains.values()) for (const material of variants.values()) material.dispose();
+    for (const { geometry, material } of template.joined) { geometry.dispose(); material.dispose(); }
     disposeModel(template.scene);
   }
 
@@ -394,7 +400,14 @@ export class ImportedModels {
     model.scene.traverse(node => { if (node instanceof SkinnedMesh) skinned = true; });
     const previous = this.templates.get(id);
     if (previous) this.release(previous);
-    this.templates.set(id, { scene: model.scene, manifest, box: manifest, animations: model.animations, skinned, grains: new Map() });
+    // What can move: the parts of the manifest and the nodes of its clips.
+    const clips = skinned ? undefined : clipHinges(model.scene, model.animations);
+    const parts = manifest.parts.flatMap(part => {
+      const node = findPartNode(model.scene, part);
+      return node ? [{ node, travel: part.kind === 'slide' ? Math.abs(part.travel) : 0 }] : [];
+    });
+    const joined = clips ? joinPieces(model.scene, [...clips, ...parts]) : [];
+    this.templates.set(id, { scene: model.scene, manifest, box: manifest, animations: model.animations, skinned, joined, grains: new Map() });
   }
 
   /**
@@ -404,7 +417,7 @@ export class ImportedModels {
   addForm(key: string, scene: Object3D, box: Pick<ModelManifest, 'size' | 'center'>) {
     const previous = this.templates.get(key);
     if (previous) this.release(previous);
-    this.templates.set(key, { scene, box, animations: [], skinned: false, grains: new Map() });
+    this.templates.set(key, { scene, box, animations: [], skinned: false, joined: [], grains: new Map() });
   }
 
   /** Whether a model or form is loaded under this id. */
@@ -467,7 +480,9 @@ export class ImportedModels {
     wrapper.add(copy);
     wrapper.rotation.y = quarters * Math.PI / 2;
     if (entity.tilt) wrapper.rotation.set(entity.tilt[0] * Math.PI / 2, (entity.yaw ?? 0) * Math.PI / 2, entity.tilt[1] * Math.PI / 2, 'ZXY');
-    const rig = entity.mechanism?.type === 'articulated' && manifest ? new ModelRig(copy, manifest, template.animations) : undefined;
+    const moves = entity.mechanism?.type === 'articulated' && manifest !== undefined;
+    const release = template.joined.length ? addJoined(copy, template.joined, moves) : undefined;
+    const rig = moves ? new ModelRig(copy, manifest, template.animations, release) : undefined;
     return { object: wrapper, ...(rig && !rig.empty ? { rig } : {}) };
   }
 

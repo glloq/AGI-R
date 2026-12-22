@@ -17,3 +17,7 @@ Murs, sols et plafonds intégrés sans grain choisi reçoivent un grain léger (
 ## Contour par assemblage (RENDU-1, 2026-12-16)
 
 Le contour lit le numéro d'assemblage dans le stencil (état des appels existants, aucune passe). Le décor fixe contouré reste fusionné en une classe d'encre (`rendering/ink-classes.ts`, chaque classe en plus coûte ses lots et une coque, +3 appels dans le hall de Complexe) ; capsule en une coque reposée, tête de R-01 et lueur en une. Budget « PC modeste » de Complexe inchangé (100 %). Mesures et options (1 à 4 classes) : [le rapport](../status/2026-12-16-rendu-1.md).
+
+## Pièces articulées dessinées ensemble (DESSINS-1, 2026-12-22)
+
+Un modèle articulé et R-01 sont dessinés en un maillage par matière, chaque sommet suivant son articulation (`joined-model.ts`, `robot-skin.ts`) : bras jaune 28 → 2 dessins, R-01 20 → 8. Les objets du kit posés en biais rejoignent le décor fusionné, un lot par assemblage. Complexe (accueil et salle rouge) : 247 → 177 dessins. Coût : deux shaders de plus dans Complexe (36 → 38), +0,1 ko au jeu, un petit squelette (texture d'os) par modèle. Voir docs/141 et l'ADR 0213 ; ce qui reste à regrouper y est listé.
