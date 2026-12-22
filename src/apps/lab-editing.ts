@@ -310,6 +310,11 @@ export function mountLabEditing(lab: LabEditingHost) {
   const meshesLoading = lazyPart(() => import('./mesh-editor').then(({ mountMeshEditor }) => mountMeshEditor({
     host, editor, session: lab.session,
     published: async id => { await lab.modelPublished?.(id); },
+    place: id => {
+      host.querySelector<HTMLButtonElement>('[data-atelier-build]')!.click();
+      // The view takes back its place first: the object goes at its centre.
+      requestAnimationFrame(() => requestAnimationFrame(() => catalogAdd(`model:${id}`)));
+    },
   })));
   async function meshesMode() {
     sounds?.setOn(false);

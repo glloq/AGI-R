@@ -44,6 +44,8 @@ export interface MeshEditorHost {
   session(): ReturnType<typeof startSession>;
   /** A model was published: the catalogue lists it, the room can use it at once. */
   published(id: string): Promise<void>;
+  /** Leaves for « Construire » with this model placed at the centre of the view, chosen (docs/140, LIENS-13). */
+  place?(id: string): void;
 }
 
 /**
@@ -100,6 +102,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     applyPieceButton,
     button('Enregistrer', () => void save(), 'Enregistrer une révision dans « Mes créations » (Ctrl+S)', { meshSave: '' }),
     button('Publier', () => void publish(), 'Compiler et ajouter au catalogue « Mes modèles » de la salle', { meshPublish: '' }),
+    ...(lab.place ? [button('Poser', () => void publish(true), 'Publier, puis poser l’objet au centre de la vue de « Construire », choisi, prêt à être réglé et relié', { meshPlace: '' })] : []),
     button('Importer GLB', () => fileInput.click(), 'Ouvrir un GLB (Blender, autre outil) comme nouvel asset éditable', { meshImport: '' }),
     button('Exporter GLB', () => void exportGlb(), 'Exporter l’arborescence pour Blender (source éditable incluse)', { meshExport: '' }),
     fileInput);
@@ -573,12 +576,13 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     });
   }
 
-  function publish() {
+  async function publish(place = false) {
     if (pieces.has(model.asset.id)) {
       model.report('Une pièce d’assemblage se publie avec lui : « Rendre à l’assemblage », puis publiez l’assemblage.');
-      return Promise.resolve();
+      return;
     }
-    return task(async () => {
+    let made: string | undefined;
+    await task(async () => {
       const picture = viewport.picture();
       const result = await publishAsset(model.asset, library.resolve, picture);
       const at = nowIso();
@@ -590,8 +594,10 @@ export function mountMeshEditor(lab: MeshEditorHost) {
       left.reveal('mine');
       await lab.published(result.model);
       const applied = applyToSource(result.model);
+      made = result.model;
       return `${applied}Publié : ${result.triangles} triangles, ${result.drawCalls} appel(s) de dessin, ${(result.bytes / 1024).toFixed(1)} Kio${result.manifest.parts.length ? `, ${result.manifest.parts.length} pièce(s) mobile(s) (${result.manifest.parts.map(part => part.id).join(', ')})` : ''}${result.manifest.clips.length ? `, ${result.manifest.clips.length} clip(s) (${result.manifest.clips.map(clip => clip.id).join(', ')})` : ''}${result.manifest.colliders.length ? `, ${result.manifest.colliders.length} boîte(s) de collision` : ''}${result.pictures.length ? `, ${result.pictures.length} image(s) de panneau (${result.pictures.map(size => `${size.width}×${size.height}`).join(', ')} px)` : ''} — catalogue › Mes modèles.${result.missingPictures.length ? ` Image absente de ce navigateur, panneau en couleur unie : ${result.missingPictures.join(', ')}.` : ''}`;
     });
+    if (place && made) lab.place?.(made);
   }
 
   function exportGlb() {
