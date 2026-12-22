@@ -20,7 +20,7 @@ le robot ou sa boîte réagissent pareil.
 - Lab, Construire, Complexe ou une salle vide : cliquer R-01, outil Échelle, puis Tester.
 
 ## Coût
-- Jeu : 450,1 ko sans l'écran de démarrage (449,7 avant), limite 500. Rien de plus par image.
+- Jeu : +0,4 ko (450,7 ko sans l’écran de démarrage après la fusion de main), cible 450, limite 500. Rien de plus par image.
 
 ## Tests
 - Complets : typecheck, lint, `npm test` ; suite navigateur complète sur la pull request.
