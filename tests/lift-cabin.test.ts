@@ -144,6 +144,6 @@ it('garde la gaine éclairée même découpée dans une pièce noire (ASC-3)', a
   const dim = { ...plan, rooms: plan.rooms.map(item => ({ ...item, light: 'dark' as const })) };
   const shafts = dim.rooms.map(item => item.core !== undefined);
   expect(darkRooms(dim, room.entities).filter((dark, index) => shafts[index] && dark)).toEqual([]);
-  expect(litShafts(dim).rooms.filter(item => item.core).every(item => item.light === 'warm')).toBe(true);
+  expect(litShafts(dim).rooms.filter(item => item.core).map(item => item.light as string)).toEqual(['warm', 'warm', 'warm']);
   expect(litShafts(dim).rooms.filter(item => !item.core).every(item => item.light === 'dark')).toBe(true);
 });
