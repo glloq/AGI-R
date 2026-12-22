@@ -847,7 +847,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 /** 280 → 500 (greg, 2026-12-12): to see where his old PC gives up; the meshes are to be optimised anyway. */
-export const ROOM_LIMITS = { entities: 500, links: 150 } as const;
+export const ROOM_LIMITS = { entities: 800, links: 200 } as const;
 /** v98, then one per real conversion of `schema-version.ts`, numbered when its branch merges (docs/80 MD-4). */
 export const ROOM_SCHEMA_VERSION = SCHEMA_BASE_VERSION + MIGRATION_ORDER.length;
 /** Points of a moving platform's route after its own place (v93, lot P-2). */
