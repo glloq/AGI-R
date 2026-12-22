@@ -24,7 +24,7 @@ export const PROJECTORS = {
   'carousel-projector': { label: 'Projecteur à diapositives', group: 'Sur un meuble ou au sol', lens: [0, -0.16, 0.5], pitch: -8, width: 1.6 },
   'film-projector': { label: 'Projecteur à bobines', group: 'Sur un meuble ou au sol', lens: [-0.1, -0.08, 0.5], pitch: -5, width: 2 },
   'overhead-projector': { label: 'Rétroprojecteur', group: 'Sur un meuble ou au sol', lens: [0, 0.41, 0.12], pitch: -12, width: 1.6 },
-  'wall-projector': { label: 'Projecteur mural orienté au sol', group: 'Au mur', lens: [0, -0.32, 0.42], pitch: 55, width: 1.4 },
+  'wall-projector': { label: 'Projecteur mural orienté au sol', group: 'Au mur', lens: [0, -0.32, 0.385], pitch: 55, width: 1.4 },
 } as const satisfies Record<string, ProjectorModel>;
 
 export type ProjectorId = keyof typeof PROJECTORS;

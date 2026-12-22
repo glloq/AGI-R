@@ -148,7 +148,7 @@ describe('projecteurs du Lab et du jeu (PROJ-1)', () => {
     expect(clipIds).toHaveLength(8);
   });
 
-  it('chaque modèle tient dans sa boîte et reste léger', async () => {
+  it('chaque modèle tient dans sa boîte (5 % au plus, comme le pack) et reste léger', async () => {
     const ids = ['desk-projector', 'pocket-projector', 'carousel-projector', 'film-projector', 'wall-projector', 'projection-screen', 'tripod-canvas'] as const;
     await loadKitAssets(ids);
     for (const id of ids) {
@@ -164,7 +164,7 @@ describe('projecteurs du Lab et du jeu (PROJ-1)', () => {
         geometry.computeBoundingBox();
         const bounds = geometry.boundingBox!;
         if (bounds.isEmpty()) continue;
-        for (const [axis, half] of piece.size.map(value => value / 2 + 0.02).entries()) {
+        for (const [axis, half] of piece.size.map(value => value / 2 * 1.05 + 1e-6).entries()) {
           expect(Math.max(bounds.max.getComponent(axis), -bounds.min.getComponent(axis)), `${id} axe ${axis}`).toBeLessThanOrEqual(half);
         }
       }

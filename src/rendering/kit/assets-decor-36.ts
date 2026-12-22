@@ -130,7 +130,7 @@ const wallProjector: Builder = ({ body, light }, { size, color }) => {
   const a = 55 * Math.PI / 180;
   const f: Vec3 = [0, -Math.sin(a), Math.cos(a)];
   const u: Vec3 = [0, Math.cos(a), Math.sin(a)];
-  const tip: Vec3 = [0, -0.32 * h, 0.42 * d];
+  const tip: Vec3 = [0, -0.32 * h, 0.385 * d];
   const at = (k: number, up = 0): Vec3 => [0, tip[1] + f[1] * k + u[1] * up, tip[2] + f[2] * k + u[2] * up];
   const length = 0.62 * Math.min(h, d);
   const half = 0.2 * Math.min(h, d);
