@@ -1,15 +1,18 @@
 import { readFileSync } from 'node:fs';
-import { Box3, Vector3 } from 'three';
+import { Box3, Vector3, type Mesh } from 'three';
+import { mapGlass } from '../src/rendering/kit/arcade-shell';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { expect, it } from 'vitest';
-import { cabinetBox, compactCabinets, compactModel } from '../src/content/arcade-variants';
+import { compactCabinets, compactModel } from '../src/content/arcade-variants';
 import { screenFace } from '../src/content/terminal-screen';
 import { createClosedRoom } from '../src/content/room-builder';
 import { insertPrefab } from '../src/content/prefabs';
+import { EQUIPMENT } from '../src/content/equipment';
+import { catalogue } from '../src/content/mini-games';
+import { cabinetKey, GENERATIONS } from '../src/content/mini-game-generations';
+import { roomSchema } from '../src/content/room-migrations';
 
-const room = insertPrefab(createClosedRoom('arcade', 'Arcade', { width: 8, depth: 8, height: 3 }), 'arcade-cabinet', [1, 0, 1]);
-const cabinet = room.entities.find(e => e.model === 'arcade-cabinet')!;
-for (const id of ['g0', 'g2'] as const) {
+for (const id of ['g0', 'g2', 'g3'] as const) {
   it(id + ' · coque, vitre et appui après rotation', async () => {
     const file = readFileSync('tools/arcade-cabinet/variants/arcade-' + id + '.glb');
     const { scene } = await new GLTFLoader().parseAsync(Uint8Array.from(file).buffer, '');
@@ -18,18 +21,38 @@ for (const id of ['g0', 'g2'] as const) {
     const size = bounds.getSize(new Vector3());
     const delta = glass.getCenter(new Vector3()).sub(bounds.getCenter(new Vector3()));
     size.toArray().forEach((n, i) => expect(n).toBeCloseTo(compactCabinets[id].size[i]!, 4));
+    // BORNES-2: the game's picture fills the glass, edge to edge, upright.
+    const pane = scene.getObjectByName('Ecran') as Mesh;
+    mapGlass(pane, id);
+    const uv = new Box3().setFromArray(Array.from({ length: pane.geometry.getAttribute('uv').count }, (_, i) => [pane.geometry.getAttribute('uv').getX(i), pane.geometry.getAttribute('uv').getY(i), 0]).flat());
+    for (const [value, wanted] of [[uv.min.x, 0], [uv.min.y, 0], [uv.max.x, 1], [uv.max.y, 1]] as const) expect(value).toBeCloseTo(wanted, 1);
+    const room = insertPrefab(createClosedRoom('arcade', 'Arcade', { width: 8, depth: 8, height: 3 }), cabinetKey(id), [1, 0, 1]);
+    const cabinet = room.entities.find(e => e.model === 'arcade-cabinet')!;
+    expect(compactModel(cabinet)).toBe(id);
+    expect(compactModel({ ...cabinet, importedModel: 'custom' })).toBeUndefined();
+    // Posed on the floor, as large as its body.
+    expect(cabinet.position[1]).toBeCloseTo(cabinet.size[1] / 2);
+    size.toArray().forEach((n, i) => expect(n).toBeCloseTo(cabinet.size[i]!, 3));
+    const [w, h, d] = cabinet.size;
     for (const yaw of [0, 1, 2, 3]) {
-      const base = { ...cabinet, yaw } as typeof cabinet;
-      const box = cabinetBox(base, id);
-      if (base.mechanism?.type !== 'terminal') throw Error();
-      const terminal = { ...base, ...box, mechanism: { ...base.mechanism, grid: { ...base.mechanism.grid!, generation: id, game: id === 'g0' ? 'lights' as const : 'pipes' as const } } };
-      expect(compactModel(terminal)).toBe(id);
-      expect(terminal.position[1] - terminal.size[1] / 2).toBeCloseTo(base.position[1] - base.size[1] / 2);
-      const face = screenFace(terminal);
-      const expected = delta.clone().applyAxisAngle(new Vector3(0, 1, 0), yaw * Math.PI / 2).add(new Vector3(...terminal.position));
+      const turned = { ...cabinet, yaw, size: yaw % 2 ? [d, h, w] : [w, h, d] } as typeof cabinet;
+      const face = screenFace(turned);
+      const expected = delta.clone().applyAxisAngle(new Vector3(0, 1, 0), yaw * Math.PI / 2).add(new Vector3(...turned.position));
       expect(expected.distanceTo(new Vector3(...face.center))).toBeLessThan(0.001);
       expect(face.width).toBeCloseTo(glass.getSize(new Vector3()).x, 4);
-      expect(compactModel({ ...terminal, importedModel: 'custom' })).toBeUndefined();
     }
   });
 }
+
+it('BORNES-1 · une borne par génération, sur un jeu de sa génération', () => {
+  expect(EQUIPMENT.minigame.models.map(model => model.value)).toEqual(GENERATIONS.map(id => `prefab:${cabinetKey(id)}`));
+  const room = GENERATIONS.reduce((level, id, i) => insertPrefab(level, cabinetKey(id), [i * 1.5 - 2, 0, 0]),
+    createClosedRoom('arcade', 'Arcade', { width: 8, depth: 8, height: 3 }));
+  const read = roomSchema.parse(JSON.parse(JSON.stringify(room)));
+  const grids = read.entities.flatMap(e => e.mechanism?.type === 'terminal' && e.mechanism.grid ? [e.mechanism.grid] : []);
+  expect(grids.map(grid => grid.generation)).toEqual([...GENERATIONS]);
+  for (const grid of grids) {
+    expect(catalogue(grid.generation)).toContain(grid.game);
+    expect(grid.choice).toBeUndefined();
+  }
+});

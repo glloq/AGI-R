@@ -2060,7 +2060,7 @@ export class View {
     }
     else if (compact) {
       const current = () => !this.disposed && this.dynamic.find(item => item.object === object);
-      void import('./kit/arcade-shell').then(module => module.loadShell(compact, localSize(entity))).then(shell => {
+      void import('./kit/arcade-shell').then(module => module.loadShell(compact, localSize(entity), entity.mechanism, () => this.changes++)).then(shell => {
         const item = current();
         if (!item) { shell.dispose(); return; }
         object.add(shell.scene);

@@ -49,17 +49,10 @@ test('énigmes : la récompense se choisit dans la fiche, la réussite se note d
   // The mini-games have their own family since lot MJ-1 (docs/86).
   await openTool(left, 'Mini-jeux');
   const side = left.locator('[data-equipment-side]');
-  // MJ-12: one arcade cabinet; its game is chosen by icon in the sheet.
-  await side.locator('[data-equipment-model="prefab:arcade-cabinet"]').click();
-  await side.locator('[data-equipment-item]').filter({ hasText: 'Raquettes moyen' }).click();
+  // BORNES-1: the cabinet of a generation; its game is chosen by icon in the sheet.
+  await side.locator('[data-equipment-model="prefab:arcade-cabinet-g0"]').click();
+  await side.locator('[data-equipment-item]').filter({ hasText: 'Borne d’arcade G0' }).click();
   const sheet = page.locator('[data-grid-settings]');
-  const lights = sheet.locator('button[data-grid-game="lights"]');
-  await expect(sheet).toHaveAttribute('data-grid-generation', 'g1');
-  await expect(lights).toHaveCount(0);
-  await sheet.locator('[data-generation-id="g0"]').click();
-  await lights.click();
-  await expect(sheet).toHaveAttribute('data-grid-settings', 'paddle');
-  await sheet.locator('[data-mini-apply]').click();
   await expect(sheet).toHaveAttribute('data-grid-generation', 'g0');
   await expect(sheet).toHaveAttribute('data-grid-settings', 'lights');
   const screen = side.locator('[data-equipment-item]').filter({ hasText: 'Interrupteurs 4 × 4' });
@@ -69,7 +62,7 @@ test('énigmes : la récompense se choisit dans la fiche, la réussite se note d
   const reward = page.locator('[data-puzzle-reward]');
   await expect(reward.locator('option:checked')).toHaveText('Allumer « Voyant de la borne »');
   await page.locator('[data-puzzle-success]').check();
-  await expect(page.locator('[data-edit-message]')).toContainText('État « Réussi : Borne d’arcade » ajouté à la Logique');
+  await expect(page.locator('[data-edit-message]')).toContainText('État « Réussi : Borne d’arcade G0 » ajouté à la Logique');
   await reward.selectOption({ label: 'Rien encore' });
   await expect(page.locator('[data-edit-message]')).toContainText('Récompense retirée');
   // No wire left: its only tie is the reaction that notes the success.

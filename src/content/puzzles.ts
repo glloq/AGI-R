@@ -2,7 +2,9 @@
  * Lots E-1 to E-6 (docs/73): the puzzles of « Énigmes » in the « Outils » tab. Each card places a
  * puzzle already wired to its door (prefabs of the Lab); its parts keep their own sheets.
  */
-import { CABINET_COLORS, MINI_GAMES, sizeWords, type MiniGameId } from './mini-games';
+import { compactCabinets } from './arcade-variants';
+import { cabinetKey, GENERATIONS, type Generation } from './mini-game-generations';
+import { CABINET_COLORS, defaultGame, MINI_GAMES, sizeWords, type MiniGameId } from './mini-games';
 import type { Entity, Room } from './room';
 
 /**
@@ -57,16 +59,25 @@ export const slidingPrefab = miniGamePrefab('sliding', 'Voyant des fusibles', 3,
 export const lightsPrefab = miniGamePrefab('lights', 'Voyant du tableau', 3, 1618);
 
 /**
- * MJ-12 (docs/86 § 11, greg 2026-12-13): the one arcade cabinet of « Mini-jeux ». Its game (and so
- * its colour) is chosen in the inspector; solved, it gives its signal to whatever is linked to it.
+ * MJ-12, then BORNES-1 (greg 2026-12-22): one arcade cabinet per generation, each with its own body
+ * and its own games. The generation comes with the cabinet and never changes; its one game is
+ * chosen in the inspector. Solved, it gives its signal to whatever is linked to it.
  */
-export const arcadeCabinetPrefab: MiniGamePrefab = {
-  label: 'Borne d’arcade',
-  entities: [
-    { id: 'cabinet', label: 'Borne d’arcade', position: [0, 0.75, 0], size: [0.62, 1.5, 0.6], color: CABINET_COLORS.paddle, solid: true, model: 'arcade-cabinet',
-      mechanism: { type: 'terminal', prompt: MINI_GAMES.paddle.prompt, answers: ['raquettes'], grid: { generation: 'g1', game: 'paddle', size: 4, seed: 3001 } } } as Entity,
-    // Its reward by default, as the screens before it: a light that turns on once won.
-    { id: 'lamp', label: 'Voyant de la borne', position: [0.45, 1.3, 0], size: [0.1, 0.1, 0.1], color: '#6fdc8c', solid: false, mechanism: { type: 'lamp' } } as Entity,
-  ],
-  links: [{ from: 'cabinet', to: 'lamp' }],
-};
+export function cabinetPrefab(generation: Generation): MiniGamePrefab {
+  const game = defaultGame(generation), about = MINI_GAMES[game];
+  const [w, h, d] = generation === 'g1' ? [0.62, 1.5, 0.6] as const : compactCabinets[generation].size;
+  const label = `Borne d’arcade ${generation.toUpperCase()}`;
+  return {
+    label,
+    entities: [
+      { id: 'cabinet', label, position: [0, h / 2, 0], size: [w, h, d], color: CABINET_COLORS[game], solid: true, model: 'arcade-cabinet',
+        mechanism: { type: 'terminal', prompt: about.prompt, answers: [about.label.toLowerCase()], grid: { generation, game, size: 4, seed: 3001 } } } as Entity,
+      // Its reward by default, as the screens before it: a light that turns on once won.
+      { id: 'lamp', label: 'Voyant de la borne', position: [w / 2 + 0.14, h - 0.2, 0], size: [0.1, 0.1, 0.1], color: '#6fdc8c', solid: false, mechanism: { type: 'lamp' } } as Entity,
+    ],
+    links: [{ from: 'cabinet', to: 'lamp' }],
+  };
+}
+
+/** `arcade-cabinet` stays the G1 one: levels and tools already name it. */
+export const cabinetPrefabs = Object.fromEntries(GENERATIONS.map(id => [cabinetKey(id), cabinetPrefab(id)]));

@@ -1,6 +1,6 @@
 import { doorPrefabs } from './door-prefabs';
 import { coursePrefabs } from './course-prefabs';
-import { arcadeCabinetPrefab, lightsPrefab, pipesPrefab, slidingPrefab } from './puzzles';
+import { cabinetPrefabs, lightsPrefab, pipesPrefab, slidingPrefab } from './puzzles';
 import { filterAssembly } from './filter-assembly';
 import { robotArmPrefabs } from './robot-arm-prefabs';
 import { doorPrefabs2 } from './door-prefabs-2';
@@ -74,8 +74,8 @@ export const prefabLibrary: Readonly<Record<string, Prefab>> = {
   'puzzle-pipes': pipesPrefab,
   'puzzle-sliding': slidingPrefab,
   'puzzle-lights': lightsPrefab,
-  // Lot MJ-2 (docs/86): the arcade mini-games.
-  'arcade-cabinet': arcadeCabinetPrefab,
+  // Lots MJ-2 (docs/86) and BORNES-1: the arcade cabinets, one per generation.
+  ...cabinetPrefabs,
   // Lot ARMOIRE-1 (note 71): rotary switches of several positions in an electrical cabinet.
   'electric-cabinet': electricCabinetPrefab,
   console: {
