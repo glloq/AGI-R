@@ -1,3 +1,4 @@
+import { compactModel } from '../content/arcade-variants';
 import { fillHarmonics } from './fill-light';
 import { shellOf } from './ink-feet';
 import { fullLook, type GraphicsProfile } from '../core/graphics-profiles';
@@ -133,7 +134,7 @@ const VIEW_TRANSITION = 450;
 export const INTRO_TRANSITION = 1600;
 
 /** Surfaced boxes and markings keep their authored look: a kit pack never replaces them. */
-const packable = (entity: Entity) => !entity.surface && entity.mechanism?.type !== 'decal';
+const packable = (entity: Entity) => !entity.surface && !compactModel(entity) && entity.mechanism?.type !== 'decal';
 
 
 /** How long the first-person eye glides to its new height after a change of mode (ms). */
@@ -263,7 +264,7 @@ export class View {
   private readonly screens = new Map<string, { entity: Entity; screen: ConsoleScreen }>();
   /** Lot Z-2 (docs/72): the screens of the kit where ZIA shows her face; `painted` once drawn. */
   /** Lot BA-1: the title and picture of each arcade cabinet, painted for its game. */
-  private readonly arcadeFaces = new Map<string, ArcadeFaces>();
+  private readonly arcadeFaces = new Map<string, Pick<ArcadeFaces, 'dispose'>>();
   private readonly ziaScreens = new Map<string, { entity: Entity; screen: ConsoleScreen; painted: boolean }>();
   private readonly selection = new T.Box3Helper(new T.Box3(), 0xffd166);
   /** Catalogue drop preview: green when the placement is valid, red otherwise. */
@@ -1926,6 +1927,7 @@ export class View {
       return true;
     }
     if (entity.mechanism?.type === 'capsule' && !source) return this.addCapsule(entity);
+    const compact = source ? undefined : compactModel(entity);
     let object: T.Object3D;
     let indicator: Indicator | undefined;
     const clue = entity.mechanism !== undefined && emissiveMechanisms.has(entity.mechanism.type);
@@ -1942,6 +1944,10 @@ export class View {
         this.imported.push(glow);
         if (operated(entity)) this.glows.push(glow);
       }
+    } else if (compact) {
+      object = new T.Group();
+      object.name = entity.id;
+      object.rotation.set((entity.tilt?.[0] ?? 0) * Math.PI / 2, (entity.yaw ?? 0) * Math.PI / 2, (entity.tilt?.[1] ?? 0) * Math.PI / 2, 'ZXY');
     } else {
       ({ object, indicator } = this.kit.instantiate(entity));
     }
@@ -1953,7 +1959,28 @@ export class View {
       object.add(screen.mesh);
       this.screens.set(entity.id, { entity, screen });
     }
-    else if (entity.model === 'arcade-cabinet' && !glb) {
+    else if (compact) {
+      const current = () => !this.disposed && this.dynamic.find(item => item.object === object);
+      void import('./kit/arcade-shell').then(module => module.loadShell(compact, localSize(entity))).then(shell => {
+        const item = current();
+        if (!item) { shell.dispose(); return; }
+        object.add(shell.scene);
+        this.arcadeFaces.set(entity.id, shell);
+        item.indicator = shell.lit;
+        shell.lit(item.lit === true);
+        if (outlinedEntity(entity)) this.outlines.add(object, this.inkKey(entity));
+        this.bindingDirty = this.shadowsDirty = this.reflectionsDirty = true;
+        this.changes++;
+      }).catch(error => {
+        if (!current()) return;
+        console.warn('Chargement du châssis impossible', error);
+        const fallback = this.kit.instantiate(entity).object;
+        fallback.rotation.set(0, 0, 0);
+        object.add(fallback);
+        this.changes++;
+      });
+    }
+    else if (entity.model === 'arcade-cabinet' && !glb && !own) {
       // Its module comes with the first cabinet: a room without one never loads it.
       void import('./kit/arcade-faces').then(({ ArcadeFaces, cabinetGame, cabinetLook }) => {
         if (this.disposed || !this.dynamic.some(item => item.entity.id === entity.id && item.object === object) || this.arcadeFaces.has(entity.id)) return;
@@ -1998,7 +2025,7 @@ export class View {
     }
     this.dynamic.push({ entity, object, indicator: clue ? indicator : undefined, imported: glb !== undefined, ...(own ? { own: true } : {}), ...(own?.rig ? { rig: own.rig } : {}), ...(belt ? { belt } : {}), ...(cone ? { cone } : {}), ...(mount ? { mount } : {}) });
     this.scene.add(object);
-    if (outlinedEntity(entity)) this.outlines.add(object, this.inkKey(entity));
+    if (!compact && outlinedEntity(entity)) this.outlines.add(object, this.inkKey(entity));
     this.reflectionsDirty = true;
     return true;
   }
@@ -2883,6 +2910,8 @@ export class View {
     this.debug?.overlay.dispose();
     this.pivot?.dispose();
     this.disposed = true;
+    for (const faces of this.arcadeFaces.values()) faces.dispose();
+    this.arcadeFaces.clear();
     this.lowPoly.dispose();
     if (this.rig !== this.lowPoly) this.rig.dispose();
     this.projection.dispose();

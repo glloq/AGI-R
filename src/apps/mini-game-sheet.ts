@@ -1,3 +1,4 @@
+import { cabinetBox, compactCabinets } from '../content/arcade-variants';
 /*
  * The Studio sheet of a mini-game (lots E-7a, MJ-1 to MJ-12, docs/86; JEUX-1 to JEUX-3, docs/115).
  * Moved out of object-panel.ts with JEUX-1 so that the mini-games' fil touches one file of its own.
@@ -78,7 +79,7 @@ export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism
       const terminal = item.mechanism as Terminal;
       const prompt = terminal.prompt === MINI_GAMES[before].prompt ? MINI_GAMES[next.game].prompt : terminal.prompt;
       const auto = item.model === 'arcade-cabinet' && (!next.generation || item.color === CABINET_COLORS[before]);
-      return { ...item, ...(auto ? { color: CABINET_COLORS[next.game] } : {}), mechanism: { ...terminal, prompt, grid: next } } as Entity;
+      return { ...item, ...(next.generation ? cabinetBox(item, next.generation) : {}), ...(auto ? { color: CABINET_COLORS[next.game] } : {}), mechanism: { ...terminal, prompt, grid: next } } as Entity;
     });
     replace(undefined, `[data-grid-game="${next.game}"]`);
   };
@@ -115,6 +116,14 @@ export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism
     replace(next);
   };
   const generationFields: HTMLElement[] = grid.generation || entity.model === 'arcade-cabinet' ? [field('Génération', select)] : [];
+  if (entity.model === 'arcade-cabinet' && !entity.importedModel) {
+    const id = grid.generation;
+    const variant = id === 'g0' || id === 'g2' ? compactCabinets[id] : undefined;
+    const name = variant ? variant.label + ' · ' + variant.size.map(n => Math.round(100 * n)).join(' × ') + ' cm' : 'Borne classique';
+    const shell = el('div', { className: 'hint' }, (draft ? 'Châssis proposé · ' : 'Châssis · ') + name);
+    shell.dataset.miniShell = id ?? 'legacy';
+    generationFields.push(shell);
+  }
   if (draft) {
     const apply = el('button', { type: 'button', className: 'primary' }, 'Appliquer ' + draft.generation!.toUpperCase());
     apply.dataset.miniApply = '';
@@ -122,7 +131,7 @@ export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism
     const cancel = el('button', { type: 'button' }, 'Annuler');
     cancel.onclick = () => replace();
     const warning = el('div', { className: 'mini-proposal' },
-      el('span', {}, 'Remplacer le catalogue, le thème et les objectifs actuels ?'), apply, cancel);
+      el('span', {}, 'Remplacer le catalogue, le thème et les objectifs ? Le châssis sera ajusté à la génération.'), apply, cancel);
     warning.setAttribute('role', 'status');
     generationFields.push(warning);
   }

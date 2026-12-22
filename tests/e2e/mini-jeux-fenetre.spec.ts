@@ -9,9 +9,10 @@ import { expect, test, type Page } from '@playwright/test';
 import { face, fixtureRoom, goTo, openTestRoom, untilPlayable, openTool } from './helpers';
 import { hooks } from './ui';
 
-async function openWindow(page: Page, grid: Record<string, unknown>) {
+async function openWindow(page: Page, grid: Record<string, unknown>, industrial = false) {
   const room = fixtureRoom('salles/focus') as { entities: { id: string; mechanism?: Record<string, unknown> }[] } & { title: string };
   const screen = room.entities.find(entity => entity.id === 'terminal')!;
+  if (industrial) Object.assign(screen, { model: 'arcade-cabinet', size: [0.472, 0.345, 0.282], position: [-1.4, 0.1725, -0.6] });
   screen.mechanism = { ...screen.mechanism, prompt: 'Battre la machine', grid };
   await openTestRoom(page, room, { start: 'sandbox' });
   await untilPlayable(page);
@@ -325,7 +326,9 @@ for (const game of ['snake', 'dodge'] as const) {
 
 test('G2 industrie · victoire et retour au monde de Caisses', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
-  const { window, canvas } = await openWindow(page, { game: 'crates', generation: 'g2', size: 2, seed: 3001 });
+  const model = page.waitForResponse(response => /arcade-g2[^/]*\.glb/.test(response.url()));
+  const { window, canvas } = await openWindow(page, { game: 'crates', generation: 'g2', size: 2, seed: 3001 }, true);
+  expect((await model).ok()).toBe(true);
   const board = window.locator(`canvas[data-mini-game="crates"]`);
   await expect(board).toBeFocused();
   await board.press('Space');

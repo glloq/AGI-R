@@ -7,7 +7,7 @@ import { gridPress, lightsSolved, type PipeGrid } from '../../src/content/grid-g
 // JEUX-1, JEUX-2, JEUX-3 (docs/115) : la fiche d'un mini-jeu suit chaque réglage sur place, le jeu
 // se joue dans la fiche (« Jouer ici »), et chaque jeu a six niveaux, de Découverte à Maître.
 import { expect, test } from '@playwright/test';
-import { fixtureRoom, openTestRoom, openTool, openFiles } from './helpers';
+import { fixtureRoom, openTestRoom, openTool, openFiles, frameSelection } from './helpers';
 import { hooks } from './ui';
 
 test('fiche du mini-jeu : mise à jour sur place, jeu jouable dans la fiche, six niveaux', async ({ page }) => {
@@ -147,6 +147,20 @@ test('ARC-00 : Jouer ici conserve le dernier réglage et reste annulable pendant
 
 test('ARC-01 · une borne neuve propose les seuls titres publiés par génération après confirmation', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const downloads: string[] = [];
+  page.on('request', request => {
+    const asset = request.url().match(/arcade-(g[023])[^/]*\.glb/);
+    if (asset) downloads.push(asset[1]!);
+  });
+  // The validated GLBs have non-indexed shells. Observe actual WebGL submissions.
+  await page.addInitScript(() => {
+    const proto = WebGL2RenderingContext.prototype;
+    const draw = proto.drawArrays;
+    proto.drawArrays = function(mode, first, count) {
+      if (mode === this.TRIANGLES && (count === 618 || count === 660)) document.documentElement.setAttribute('data-shell-' + count, 'drawn');
+      draw.call(this, mode, first, count);
+    };
+  });
   await openTestRoom(page, fixtureRoom('salles/parcours'), { atelier: 'construire' });
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
@@ -160,6 +174,8 @@ test('ARC-01 · une borne neuve propose les seuls titres publiés par générati
   let current = 'paddle';
   for (const [id, game] of [['g0', 'lights'], ['g2', 'pipes'], ['g3', 'classifier'], ['g1', 'paddle']] as const) {
     await select.selectOption(id);
+    if (id === 'g0') expect(downloads).toEqual([]);
+    if (id === 'g2') expect(downloads).toEqual(['g0']);
     await expect(sheet).toHaveAttribute('data-grid-settings', current);
     await expect(sheet).toContainText('Remplacer le catalogue');
     const published = { g0: ['lights', 'wheels', 'sliding', 'maze', 'black-box'], g1: ['target', 'pairs', 'sequence', 'shooter', 'dodge', 'paddle', 'snake', 'bricks'], g2: ['pipes', 'crates', 'crossing', 'rhythm', 'detector', 'tunnel', 'fault-finder', 'synchronizer', 'factory-flow'], g3: ['classifier', 'microcode'] };
@@ -171,6 +187,11 @@ test('ARC-01 · une borne neuve propose les seuls titres publiés par générati
     await expect(sheet.locator('button[data-grid-game]')).toHaveCount(published[id].length);
     for (const title of published[id]) await expect(sheet.locator(`button[data-grid-game="${title}"]`)).toBeVisible();
     await expect(sheet).toHaveAttribute('data-grid-settings', game);
+    await expect(sheet.locator('[data-mini-shell]')).toHaveAttribute('data-mini-shell', id);
+    if (id === 'g0' || id === 'g2') {
+      await frameSelection(page);
+      await expect(page.locator('html')).toHaveAttribute('data-shell-' + (id === 'g0' ? 618 : 660), 'drawn');
+    }
     if (id === 'g0') {
       await page.locator('[data-edit-undo]').click();
       await expect(select).toHaveValue('g1');
@@ -182,6 +203,7 @@ test('ARC-01 · une borne neuve propose les seuls titres publiés par générati
     await sheet.locator('[data-mini-play]').click();
     current = game;
   }
+  expect(downloads).toEqual(['g0', 'g2']);
 });
 
 test.describe('ARC-02 · Classifier dans le Lab', () => {

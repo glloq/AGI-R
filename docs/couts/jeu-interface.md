@@ -29,3 +29,7 @@
 ### ARC-02 · G2 industrie
 
 Par rapport à db7dd8a4, le JS initial reste à 437,0 ko gzip hors boot (+25,5). Mesures Vite game, budget:game et budget:parts. À la demande en ko gzip, Caisses passe de 1,40 à 1,77, Détecteur de 1,68 à 2,03, Traversée de 1,06 à 1,41, Tunnel de 0,99 à 1,28 et Rythme de 0,94 à 1,20. Les cinq partagent industrial (0,28) et le runner arcade passe de 5,82 à 5,84. Aucun nouveau moteur en veille.
+
+### Lab · châssis G0 et G2
+
+Build Vite game local à 437,6 ko gzip hors démarrage (+0,6 par rapport à ARC-02 G2), 25,5 ko pour le démarrage. Le module arcade-shell (0,68 ko gzip) réutilise GLTFLoader à la demande. Sources neutres G0 et G2 de 27 232 et 25 960 octets (3 807 et 3 313 octets via gzip -c). Mise en cache des octets du modèle demandé uniquement. Deux objets sans texture par GLB, aucun rafraîchissement ajouté au repos.
