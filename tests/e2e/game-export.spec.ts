@@ -1,7 +1,7 @@
 // Export pour le jeu (ADR 0097, ADR 0098) : seulement ce que le niveau utilise, rouvert et joué.
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { faceTowards, goTo, openFiles } from './helpers';
+import { faceTowards, goTo, openFiles, setProfile } from './helpers';
 import { hooks } from './ui';
 
 test('carte Complexe exportée pour le jeu : fichier réduit, rouvert puis joué avec les mêmes noms de commandes', async ({ page }) => {
@@ -16,6 +16,9 @@ test('carte Complexe exportée pour le jeu : fichier réduit, rouvert puis joué
   await page.goto('./?page=studio&scene=complexe');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/, load);
+  // Drawn in Éco: no picture is checked here, and the walk on a paused clock draws every step. In
+  // Normal it took two thirds of the test, which passed its 240 s on slow runners (2026-12-21).
+  await setProfile(page, 'eco');
   const exporting = await openFiles(page, 'Exporter');
   const pending = page.waitForEvent('download');
   await exporting.locator(hooks.exportJeu).click();
