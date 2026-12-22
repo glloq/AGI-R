@@ -1,4 +1,4 @@
-import type { Camera, Light, Mesh, Object3D, Scene, SpotLight, WebGLRenderer } from 'three';
+import type { Camera, InstancedMesh, Light, Mesh, Object3D, Scene, SpotLight, WebGLRenderer } from 'three';
 import { leanShadowMap } from './shadow-target';
 
 /** Layer of the one object being warmed (and of the lights, for that draw only). */
@@ -49,6 +49,12 @@ export function warmDraw(renderer: WebGLRenderer, scene: Scene, camera: Camera, 
     });
     camera.layers.set(WARM_LAYER);
     mesh.frustumCulled = false;
+    const crowd = mesh as InstancedMesh;
+    if (crowd.isInstancedMesh && !crowd.count) {
+      // Nobody in it yet (the slimes before their first step): Three.js would draw nothing.
+      crowd.count = 1;
+      undo.push(() => { crowd.count = 0; });
+    }
     renderer.shadowMap.needsUpdate = false;
     if (caster?.castShadow) {
       leanShadowMap(renderer, caster);
@@ -69,6 +75,27 @@ export function warmDraw(renderer: WebGLRenderer, scene: Scene, camera: Camera, 
   } finally {
     for (const back of undo.reverse()) back();
   }
+}
+
+/** Whether an object still hangs from the scene (a mesh replaced since the pass was planned does not). */
+export function inScene(object: Object3D, scene: Scene) {
+  let top = object;
+  while (top.parent) top = top.parent;
+  return top === scene;
+}
+
+/** What Three.js looks at on the object, not on its material, to choose a program: one material needs one per kind. */
+export function meshKind(mesh: Mesh) {
+  const { attributes, morphAttributes } = mesh.geometry;
+  const { isInstancedMesh, instanceColor } = mesh as InstancedMesh;
+  return [
+    isInstancedMesh && (instanceColor ? 'ic' : 'i'),
+    (mesh as { isSkinnedMesh?: boolean }).isSkinnedMesh && 's',
+    attributes['normal'] && 'n',
+    attributes['tangent'] && 't',
+    attributes['color']?.itemSize === 4 && 'a',
+    ...Object.keys(morphAttributes),
+  ].filter(Boolean).join();
 }
 
 /** The kinds of depth program an object may need in a shadow map: one of each is enough. */

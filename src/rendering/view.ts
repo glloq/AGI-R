@@ -24,7 +24,7 @@ import type { SlimeLot } from './slime/lot';
 import { Outlines, outlinedEntity } from './outline';
 import { leanShadowMap } from './shadow-target';
 import { ShadowReach } from './shadow-reach';
-import { casterKind, warmDraw, type WarmDraw } from './warm-draw';
+import { casterKind, inScene, meshKind, warmDraw, type WarmDraw } from './warm-draw';
 import { bdTones } from './bd-tones';
 import { applyReflections, installSpecularReflections } from './reflections';
 import { keepPrograms, releaseLinkedShaders } from './shader-release';
@@ -530,6 +530,8 @@ export class View {
   private warmedSpots = false;
   /** The first draws the next frames owe to the warm-up (warm-draw.ts). */
   private warmOwed: (WarmDraw & { readonly id: string })[] = [];
+  /** A mesh left the scene before its draw (static batches built again): the pass is made once more. */
+  private warmMissed = false;
   private width = 0;
   private height = 0;
   private hostWidth = 0;
@@ -2858,6 +2860,7 @@ export class View {
     if (!this.warmPlan || this.editable || this.disposed) return;
     const run = ++this.warmRun;
     this.warmOwed = [];
+    this.warmMissed = false;
     this.expose('shaderWarmup', 'en cours');
     void this.warmSteps(run, this.warmPlan).catch(() => undefined);
   }
@@ -2891,7 +2894,7 @@ export class View {
     this.scene.traverse(object => {
       const mesh = object as T.Mesh;
       if (!mesh.isMesh) return;
-      const kind = `${(mesh as T.InstancedMesh).isInstancedMesh ? 'i' : ''}${(mesh as T.SkinnedMesh).isSkinnedMesh ? 's' : ''}`;
+      const kind = meshKind(mesh);
       for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
         const id = `${material.uuid}|${material.version}`;
         if (!needsLights(material)) {
@@ -2952,6 +2955,10 @@ export class View {
     }
     if (!live()) return;
     this.warmedSpots = true;
+    if (this.warmMissed) {
+      this.rewarm();
+      return;
+    }
     releaseLinkedShaders(this.renderer);
     this.expose('shaderWarmup', 'done');
   }
@@ -2968,6 +2975,10 @@ export class View {
     let since: number | undefined;
     do {
       const owed = this.warmOwed.shift()!;
+      if (!inScene(owed.mesh, this.scene)) {
+        this.warmMissed = true;
+        continue;
+      }
       warmDraw(this.renderer, this.scene, this.camera, owed);
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
       this.warmed.add(owed.id);
@@ -2975,7 +2986,7 @@ export class View {
       if (owed.caster && this.lamp.visible) this.dirtyLights.add(this.lamp);
       // The first read also waits for the frame before.
       since ??= performance.now();
-    } while (this.warmOwed.length && performance.now() - since < WARM_SLICE);
+    } while (this.warmOwed.length && (since === undefined || performance.now() - since < WARM_SLICE));
     if (this.warmOwed.length) this.changes++;
   }
 
