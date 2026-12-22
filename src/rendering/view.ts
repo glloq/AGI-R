@@ -32,6 +32,7 @@ import { contactMovers, ContactShadows, contactPatches, standingDecor, staysPut 
 import { AnimationBinder } from './animation/binder';
 import { BeltVisual } from './animation/belt';
 import { coneBox, ViewCone } from './animation/view-cone';
+import { kitRigs, type KitRig } from './kit/rigs';
 import { CameraMount, cameraMountMaterial } from './animation/camera-mount';
 import { cameraHeadPitches, cameraWallArm, coneColour, hasBracket } from '../content/camera-aim';
 import { frontYaw } from '../runtime/surveillance';
@@ -179,6 +180,8 @@ export class View {
     cone?: ViewCone;
     /** Lot CM-1: the plate and arm under a camera head, still while the head turns. */
     mount?: CameraMount;
+    /** Wheels, legs or propellers of a mobile robot that travels (lot ROBOTS-1). */
+    walker?: KitRig;
     /** Workshop capsule (ADR 0148): its parts follow the World's pose (capsule-visual.ts). */
     capsule?: CapsuleVisual;
   }[] = [];
@@ -422,6 +425,10 @@ export class View {
   /** A presentation of R-01 runs on its own clock (the straitjacket flying off, lot SORTIE-1): draw every frame. */
   get robotBusy() {
     return this.rig.vestFlying === true;
+  }
+  /** Whether R-01 wears its straitjacket: it is fetched late, a still picture must then be drawn again. */
+  get vestWorn() {
+    return this.rig.vestWorn === true;
   }
   private shadowsDirty = true;
   /** Shadow maps of pushed blocks, redrawn at most 5 times a second while they slide (ADR 0086). */
@@ -1094,6 +1101,10 @@ export class View {
       }
       // The belt's surface scrolls by what the simulation ran (still in the editor).
       item.belt?.update(object.position, this.editable ? 0 : world.beltTravel(entity.id), object.visible);
+      if (object.visible && item.walker?.update(object, world.seconds)) {
+        this.changes++;
+        this.shadowsDirty ||= castsShadow(entity);
+      }
       if (item.mount?.update(object.position, frontYaw(entity), object.visible)) this.changes++;
       // The sign of a hole blinks while R-01 is within a metre of it (PLATEFORMES-1), in play.
       if (!this.editable && pitOf(entity)) {
@@ -2008,7 +2019,11 @@ export class View {
       mount.update(object.position, frontYaw(entity), true);
       this.scene.add(mount.mesh);
     }
-    this.dynamic.push({ entity, object, indicator: clue ? indicator : undefined, imported: glb !== undefined, ...(own ? { own: true } : {}), ...(own?.rig ? { rig: own.rig } : {}), ...(belt ? { belt } : {}), ...(cone ? { cone } : {}), ...(mount ? { mount } : {}) });
+    // A mobile robot on a route or moved by a clip (lot ROBOTS-1): its body with parts that move.
+    const rig = !source && entity.model && !entity.surface && (entity.route || this.animated.has(entity.id)) ? kitRigs[entity.model] : undefined;
+    const walker = rig?.({ size: localSize(entity), color: entity.color, home: entity.position[1], takesOff: (entity.route?.points[0]?.[1] ?? 0) > 0.05 });
+    if (walker) (object.children[0] as T.Mesh).geometry = walker.geometry;
+    this.dynamic.push({ entity, object, indicator: clue ? indicator : undefined, imported: glb !== undefined, ...(own ? { own: true } : {}), ...(own?.rig ? { rig: own.rig } : {}), ...(belt ? { belt } : {}), ...(cone ? { cone } : {}), ...(mount ? { mount } : {}), ...(walker ? { walker } : {}) });
     this.scene.add(object);
     if (outlinedEntity(entity)) this.outlines.add(object, this.inkKey(entity));
     this.reflectionsDirty = true;
@@ -2220,6 +2235,7 @@ export class View {
     item!.belt?.dispose();
     item!.cone?.dispose();
     item!.mount?.dispose();
+    item!.walker?.dispose();
     item!.capsule?.dispose();
     this.arcadeFaces.get(id)?.dispose();
     this.arcadeFaces.delete(id);
@@ -2908,6 +2924,7 @@ export class View {
       item.belt?.dispose();
       item.cone?.dispose();
       item.mount?.dispose();
+      item.walker?.dispose();
       item.capsule?.dispose();
     }
     this.mountMaterial?.dispose();
@@ -3000,8 +3017,8 @@ function indicatorGlow(item: { readonly entity: { readonly id: string; readonly 
  * has no outline of its own (walls, floors, ceilings, plain blocks), or a fixed poster (merged by
  * atlas page, as in the game); nothing imported or animated.
  */
-function batchableItem(item: { readonly entity: Entity; readonly indicator?: unknown; readonly imported?: boolean; readonly own?: boolean; readonly rig?: unknown; readonly belt?: unknown; readonly cone?: unknown; readonly capsule?: unknown }, posters: ReadonlySet<string>) {
+function batchableItem(item: { readonly entity: Entity; readonly indicator?: unknown; readonly imported?: boolean; readonly own?: boolean; readonly rig?: unknown; readonly belt?: unknown; readonly cone?: unknown; readonly capsule?: unknown; readonly walker?: unknown }, posters: ReadonlySet<string>) {
   const fixed = (isStatic(item.entity) && !item.entity.mechanism) || posters.has(item.entity.id);
   return fixed && !outlinedEntity(item.entity) && !item.indicator && !item.imported && !item.own
-    && !item.rig && !item.belt && !item.cone && !item.capsule;
+    && !item.rig && !item.belt && !item.cone && !item.capsule && !item.walker;
 }
