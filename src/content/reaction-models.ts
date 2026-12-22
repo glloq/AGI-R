@@ -114,6 +114,20 @@ export const reactionModels: readonly ReactionModel[] = [
     ] }),
   },
   {
+    id: 'countdown', label: 'Un compte à rebours', hint: 'Une minute pour réussir ; sinon la partie est perdue.', slots: [],
+    build: (_o, fresh) => {
+      const id = fresh('compte-a-rebours');
+      const say = (text: string): Step => ({ do: 'say', text, seconds: 3 });
+      return { memories: [], reactions: [
+        { id, label: 'Compte à rebours', group: 'Temps', when: [{ on: 'level-starts' }], rerun: 'ignore', do: [
+          say('Vous avez une minute.'), { do: 'wait', seconds: 30 }, say('Plus que 30 secondes.'), { do: 'wait', seconds: 20 },
+          say('Plus que 10 secondes !'), { do: 'wait', seconds: 10 }, { do: 'lose', text: 'Temps écoulé' },
+        ] },
+        { id: fresh('temps-arrete'), label: 'Tout est résolu : arrêter le temps', group: 'Temps', when: [{ on: 'objectives-done' }], do: [{ do: 'stop-reaction', reaction: id }], rerun: 'ignore' },
+      ] };
+    },
+  },
+  {
     id: 'intro', label: 'Un message au début du niveau', hint: 'Affiché au joueur dès l’arrivée.', slots: [],
     build: (_o, fresh) => ({ memories: [], reactions: [
       { id: fresh('intro'), label: 'Intro', when: [{ on: 'level-starts' }], do: [{ do: 'say', text: 'Trouvez la sortie.', seconds: 4 }], rerun: 'ignore' },

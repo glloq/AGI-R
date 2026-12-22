@@ -152,6 +152,7 @@ const pickGroups: readonly { readonly label: string; readonly picks: readonly Pi
     { id: 'sound', label: 'Jouer un son', hint: 'clic, réussite…', icon: 'sound', family: 'sound' },
     { id: 'capability', label: 'Capacité du robot', hint: 'faire connaître, panne, installer…', icon: 'robot', family: 'robot' },
     { id: 'scores', label: 'Afficher les scores', hint: 'sur un tableau des scores posé', icon: 'message', family: 'say' },
+    { id: 'lose', label: 'Faire perdre la partie', hint: 'temps écoulé, alarme, piège… : écran de fin, puis on recommence', icon: 'stop', family: 'say' },
   ] },
   { label: 'Mémoires et messages', picks: [
     { id: 'memory', label: 'Changer une mémoire', hint: 'oui / non, compter, étape', icon: 'memory', family: 'memory' },
@@ -871,6 +872,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       case 'zia-network': return { do: 'zia-network', value: 0 };
       case 'dialogue': { const first = room?.dialogues?.[0]; return first ? { do: 'dialogue', dialogue: first.id } : undefined; }
       case 'scores': return { do: 'scores' };
+      case 'lose': return { do: 'lose', text: 'Temps écoulé' };
       case 'capability': return subjectStep(`k:${capabilityCatalog[0]!.id}`);
       case 'send': return { do: 'send', message: knownMessages()[0] ?? 'signal' };
       case 'terminal': { const first = terminals()[0]; return first ? terminalStep(first.id, 'say') : undefined; }
@@ -1016,7 +1018,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       { group: 'Mémoires', options: memoryOptions() },
       { group: 'Animations', options: clipOptions() },
       ...motionSubjectGroups,
-      { group: 'Sons et textes', options: [['sound', 'Jouer un son'], ['say', 'Afficher un message au joueur'], ['scores', 'Afficher les scores']] },
+      { group: 'Sons et textes', options: [['sound', 'Jouer un son'], ['say', 'Afficher un message au joueur'], ['scores', 'Afficher les scores'], ['lose', 'Faire perdre la partie']] },
       { group: 'Capacités du robot', options: capabilityCatalog.map(item => [`k:${item.id}`, item.label] as const) },
       { group: 'Messages', options: [['send', 'Envoyer un message']] },
       { group: 'Les IA', options: [['zia', 'Une IA écrit'], ['zia-network', 'Réseau de ZIA'], ...(room?.dialogues?.length || step.do === 'dialogue' ? [['dialogue', 'Lancer un dialogue'] as const] : []), ...terminalOptions()] },
@@ -1058,6 +1060,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
           value => put(value ? { do: 'scores', board: value } : { do: 'scores' }), 'Tableau'));
         break;
       }
+      case 'lose': line.append(textField(`${key}.text`, step.text ?? '', text => put(text ? { ...step, text } : without(step, 'text')), { label: 'Raison affichée', max: 80 })); break;
       case 'dialogue': line.append(select(`${key}.dialogue`, (room?.dialogues ?? []).map(item => [item.id, item.label] as const), step.dialogue, dialogue => put({ ...step, dialogue }), 'Dialogue')); break;
       case 'send': line.append(textField(`${key}.message`, step.message, text => put({ ...step, message: toId(text) }), { label: 'Nom du message', list: 'rx-messages', max: 60 })); break;
       case 'terminal': {
