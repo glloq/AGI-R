@@ -64,7 +64,7 @@ export const BASE_DOORS: readonly Door[] = [
 const UP = 2;
 const duct = (id: string, points: [number, number][], extra: Partial<Duct> = {}): Duct => ({ id, points, levels: points.map(() => UP), look: 'galva', rampless: [true, true], ...extra });
 export const BASE_DUCTS: readonly Duct[] = [
-  duct('air-principal', [[-16.4, 9.5], [-10.7, 9.5], [-10.7, 12.2], [13.8, 12.2]], { levels: [0, UP, UP, UP], incline: true, capped: [false, true] }),
+  duct('air-principal', [[-16.4, 9.5], [-12, 9.5], [-10.7, 9.5], [-10.7, 12.2], [13.8, 12.2]], { levels: [0, UP, UP, UP, UP], incline: true, capped: [false, true] }),
   duct('air-halle', [[0.4, 12.2], [0.4, 3.2]]),
   duct('air-rh', [[5.2, 12.2], [5.2, 9.7]]),
   duct('air-direction', [[9.8, 12.2], [9.8, 8.6]]),

@@ -1,0 +1,55 @@
+# 162 — La base Zindustriel et la limite de travail des niveaux (lot BASE-1)
+
+Date : 2026-12-22. Demande de greg : construire toute la base du plan 3 autour de la halle, y passer des conduits d'aération, chercher ce qui coûte, puis en tirer une limite de travail pour les niveaux. ADR 0234.
+
+## La base
+
+Quatorze pièces s'ajoutent à la halle de la carte « Usine » (`src/content/maps/usine/base.ts`) : local serveurs, WC femmes et hommes, open space, RH, direction, deux couloirs reliés, vestiaires et douches femmes et hommes, pause, réunion. Les cinq places libres au sud sont cinq portes fermées, sans rien derrière. Huit conduits d'aération passent à 2 m : R-01 replié monte par le local serveurs, longe les deux couloirs et peut descendre dans la halle ou dans les pièces.
+
+Le niveau compte 740 objets, 80 fils et 30 tracés.
+
+## Ce qui coûtait : tout était dessiné
+
+Le décor fixe était fusionné pour tout le niveau : depuis un bureau fermé, la carte graphique dessinait aussi la halle, ses pièces en mouvement et les douches. Maintenant, seules les pièces en vue sont dessinées (`src/content/room-sight.ts`) :
+
+- la pièce de la caméra et celle de R-01, puis tout ce que montrent leurs ouvertures ;
+- une porte pleine dessinée fermée cache ce qu'il y a derrière ; dès que son vantail bouge, la pièce suivante revient ;
+- un vantail vitré, une grille, une arche ou un passage ne cachent jamais rien ;
+- dans un conduit, ce que montrent ses bouches ; hors des pièces ou au-dessus des murs, tout.
+
+La règle vaut pour un plan d'au moins 6 pièces sur un seul étage. Les autres niveaux ne chargent pas ce module et sont dessinés comme avant. L'éditeur montre toujours tout. Rien n'est à régler.
+
+| Vue (jeu, profil Normal) | Tout dessiné | Pièces en vue |
+|---|---|---|
+| Open space | 166 dessins, 139 660 triangles, 121 à 133 ms | 46 dessins, 32 827 triangles, 60 à 83 ms |
+| Halle, au départ | 149 dessins, 141 041 triangles, 83 à 99 ms | 61 dessins, 69 947 triangles, 58 à 59 ms |
+
+Temps d'une image en rendu logiciel (SwiftShader) : ils comparent deux versions sur une machine, ils ne disent rien d'un vrai PC. La même vue rendue des deux façons dans seize endroits donne les mêmes pixels, sauf quelques traits de contour, qui étaient perdus et sont maintenant dessinés.
+
+La simulation de tout le niveau prend environ 0,5 ms par tick de 33 ms (Node, même machine).
+
+## La limite de travail
+
+| | Avant | Maintenant |
+|---|---|---|
+| Objets par niveau | 500 | 800 |
+| Fils par niveau | 150 | 200 |
+| Structure du plan, par étage | 150 | 450 |
+
+Ce sont les plafonds. Pour qu'un grand niveau reste léger, ce qui compte est ce qui se voit **à la fois** :
+
+- fermer les pièces par des portes pleines : une arche ou un passage additionne deux pièces ;
+- viser 100 dessins et 50 000 triangles par vue (« PC modeste »). La halle, 254 objets, est au-dessus : c'est le plus gros volume d'un seul tenant à prévoir ;
+- mettre peu de lampes : une pour 20 m² suffit à ces pièces (34 au lieu de 63 dans le niveau).
+
+La jauge « PC modeste » compte maintenant une pièce avec ses voisines ouvertes et une porte ouverte à la fois, sur les plans concernés. La carte passe de 396 % à 263 % : l'affichage à 207 % à cause de la halle, le calcul à 263 % à cause de la ligne de production. Le niveau reste donc au-dessus de la cible « PC modeste ».
+
+## Défaut corrigé
+
+Un conduit coudé pouvait perdre une de ses parois d'un bout à l'autre (`floor-plan-ducts.ts`) : le coin coupait les parois en plus de deux morceaux, et seuls les deux premiers étaient gardés. On voyait à travers. Un niveau enregistré avec ce défaut le garde jusqu'à la prochaine modification de son plan.
+
+## Limites connues
+
+- Une pente de conduit qui traverse un mur bloque R-01 au passage du mur, sans avertissement du plan. Ici, la pente finit avant le mur.
+- Un plan à plusieurs étages est toujours dessiné en entier.
+- Les tapis roulants, les lignes au sol et les câbles restent un dessin chacun pour tout le niveau.

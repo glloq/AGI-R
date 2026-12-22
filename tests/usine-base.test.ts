@@ -4,6 +4,8 @@ import { checkFloorPlan, planSegments } from '../src/content/floor-plan';
 import { ductSides, ductSpan } from '../src/content/floor-plan-ducts';
 import { floorPlanSchema } from '../src/content/room';
 import { hasRoomSight } from '../src/content/room-sight-rule';
+import { World } from '../src/runtime/world';
+import '../src/runtime/families-all';
 import { RoomSight } from '../src/content/room-sight';
 
 /** The industrial base (docs/162): the rooms around the hall, their air ducts, and what is drawn of them. */
@@ -47,6 +49,26 @@ describe('base Zindustriel', () => {
         }
       });
     }
+  });
+});
+
+describe('conduits de la base', () => {
+  it('takes R-01, folded, from the server room to the hall', () => {
+    const world = new World({ ...room, settings: { ...room.settings, robotModes: { allowed: ['compact', 'tall'], start: 'compact' } } });
+    const way: readonly [number, number][] = [[-16.4, 9.5], [-10.7, 9.5], [-10.7, 12.2], [0.4, 12.2], [0.4, 3.6]];
+    world.player.splice(0, 3, way[0]![0] + 0.25, 0, way[0]![1]);
+    world.heading = -Math.PI / 2;
+    let [next, highest] = [1, 0];
+    for (let tick = 0; tick < 6000 && next < way.length; tick++) {
+      const [dx, dz] = [way[next]![0] - world.player[0], way[next]![1] - world.player[2]];
+      if (Math.hypot(dx, dz) < 0.12) { next++; continue; }
+      const turn = Math.atan2(Math.sin(Math.atan2(-dx, -dz) - world.heading), Math.cos(Math.atan2(-dx, -dz) - world.heading));
+      world.heading += Math.max(-0.2, Math.min(0.2, turn));
+      world.drive(Math.abs(turn) > 0.4 ? 0 : 1, 0, 1 / 30);
+      highest = Math.max(highest, world.player[1]);
+    }
+    expect({ at: next, x: world.player[0].toFixed(1), z: world.player[2].toFixed(1) }).toMatchObject({ at: way.length });
+    expect(highest).toBeGreaterThan(1.95);
   });
 });
 

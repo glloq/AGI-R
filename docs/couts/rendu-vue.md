@@ -29,3 +29,7 @@ Par projecteur allumé : un plan (texture d'écran, comme un écran plat) et un 
 ## Petit aperçu de la caméra (CAMERA-1, docs/144)
 
 En édition seulement, quand une cinématique est ouverte dans Animer : un second rendu de la scène dans un coin (150 à 320 px de large), avec les images déjà dues, donc jusqu'au double des appels de dessin de ces images. Rien en jeu. Le bouton « Petit aperçu » le coupe.
+
+## Pièces en vue (BASE-1, 2026-12-22)
+
+Sur un plan d'au moins 6 pièces à un étage, le décor fixe est fusionné par pièce et seules les pièces en vue sont dessinées (`content/room-sight.ts`, chargé à la demande). Carte Usine, 740 objets, open space : 166 → 46 dessins, 139 660 → 32 827 triangles ; halle : 149 → 61, 141 041 → 69 947. Changer de pièces en vue redessine les ombres une fois. Voir docs/162 et l'ADR 0234.
