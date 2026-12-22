@@ -97,7 +97,7 @@ test('fenêtre de chargement du Lab : le cube, les vraies étapes, et rien pour 
   await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
   await expect(boot).toBeHidden();
   // The warm-up of the shaders keeps a slow machine busy: a wait of its own, not the one measured below.
-  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-shader-warmup', 'done', { timeout: 60_000 });
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-shader-warmup', 'done', { timeout: 150_000 });
   // Each load leaves its time in this browser: a long one is announced the next time, a short one silent.
   const times = () => page.evaluate(() => JSON.parse(localStorage.getItem('agi-r-lab-load-times') ?? '{}') as Record<string, number>);
   const [key] = Object.keys(await times()).filter(name => name.startsWith('page'));
@@ -240,7 +240,7 @@ test('endurance : 50 changements de salle sans croissance de mémoire, de canvas
   const cdp = await page.context().newCDPSession(page);
   const measure = async () => {
     // The warm-up draws what the room may need later (the lamp's shadow map, LAMPE-1): same state both times.
-    await expect(canvas).toHaveAttribute('data-shader-warmup', 'done', { timeout: 60_000 });
+    await expect(canvas).toHaveAttribute('data-shader-warmup', 'done', { timeout: 150_000 });
     await expect(canvas).toHaveAttribute('data-texture-bytes', /^\d+$/, { timeout: 20_000 });
     await cdp.send('HeapProfiler.collectGarbage');
     const { usedSize } = await cdp.send('Runtime.getHeapUsage');

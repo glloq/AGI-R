@@ -24,7 +24,7 @@ const live = (page: Page) => page.evaluate(() => ({ ...(window as unknown as { _
 /** The scene is there, its shaders warmed, and nothing is created or freed any more. */
 async function settled(page: Page, scene: string) {
   await page.waitForFunction(key => new URLSearchParams(location.search).get('scene') === key, scene, { timeout: 60_000 });
-  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-shader-warmup', 'done', { timeout: 60_000 });
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-shader-warmup', 'done', { timeout: 150_000 });
   let previous = '';
   await expect.poll(async () => {
     const now = JSON.stringify(await live(page));
@@ -36,7 +36,7 @@ async function settled(page: Page, scene: string) {
 }
 
 test('Qualité : deux allers-retours de salles sans objet graphique de plus, reflets construits une fois', async ({ page }) => {
-  test.setTimeout(process.env.CI ? 480_000 : 240_000);
+  test.setTimeout(process.env.CI ? 900_000 : 240_000);
   await page.addInitScript(() => {
     const counts = { textures: 0, buffers: 0, programs: 0, shaders: 0, framebuffers: 0, renderbuffers: 0, vertexArrays: 0 };
     Object.defineProperty(window, '__live', { value: counts });
@@ -58,7 +58,7 @@ test('Qualité : deux allers-retours de salles sans objet graphique de plus, ref
   });
   await page.goto('./?page=studio&scene=complexe');
   const canvas = page.locator('canvas[data-robot-model]');
-  await expect(canvas).toHaveAttribute('data-shader-warmup', 'done', { timeout: 60_000 });
+  await expect(canvas).toHaveAttribute('data-shader-warmup', 'done', { timeout: 150_000 });
   await setProfile(page, 'fluid');
   // The first « Qualité » view of the visit builds the environment (a time in milliseconds).
   await expect(canvas).toHaveAttribute('data-environment-ms', /^\d+$/);
