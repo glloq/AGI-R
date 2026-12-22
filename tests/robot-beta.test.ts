@@ -257,6 +257,20 @@ test('RIG-2/6 : la caisse recule à l’accélération (depuis les pieds), plong
       const hip = robot.group.getObjectByName('PIVOT_hip_L')!;
       const kneeAngle = () => hull.rotation.x + hip.rotation.x - shins.rotation.x;
       const restShin = shins.rotation.x, restKnee = kneeAngle();
+      const trackHeights = () => ['PIVOT_track_L', 'PIVOT_track_R'].map(name => robot.group.getObjectByName(name)!.position.y);
+      const flatTracks = trackHeights();
+      // The lowest point of a foot (0 left, 1 right): where it meets its track.
+      const footLow = (side: number) => {
+        const mesh = robot.group.getObjectByName('SLIDE_shins_mesh') as Mesh;
+        const position = mesh.geometry.getAttribute('position');
+        let low = Infinity;
+        for (let i = 0; i < position.count; i++) {
+          if ((position.getX(i) < 0) !== (side === 0)) continue;
+          low = Math.min(low, robot.group.worldToLocal(mesh.localToWorld(new Vector3().fromBufferAttribute(position, i))).y);
+        }
+        return low;
+      };
+      const restFeet = [0, 1].map(side => footLow(side) - flatTracks[side]!);
       let back = 0, forward = 0, roll = 0, shinBack = 0, kneeMoved = 0;
       for (let i = 0; i < 5; i++) {
         step(6);
@@ -272,13 +286,17 @@ test('RIG-2/6 : la caisse recule à l’accélération (depuis les pieds), plong
       const cruise = hull.rotation.x - rest;
       expect(cruise, mode).toBeLessThan(mode === 'humanoid' ? -0.05 : -0.02);
       // RIG-8: on its legs, the roll turns the body above the ankles (hull and legs together): the
-      // thigh and the shins lean alike, a foot stays on its track, the other track rises with its foot.
+      // thigh and the shins lean alike, the feet stay on their tracks.
       const thighSide = new Vector3(1, 0, 0).applyQuaternion(hip.getWorldQuaternion(new Quaternion()));
       const shinSide = new Vector3(1, 0, 0).applyQuaternion(shins.getWorldQuaternion(new Quaternion()));
       expect(thighSide.distanceTo(shinSide), mode).toBeLessThan(0.01);
       expect(Math.abs(thighSide.y), mode).toBeGreaterThan(0.5 * Math.abs(Math.sin(roll)));
       const tracks = ['PIVOT_track_L', 'PIVOT_track_R'].map(name => robot.group.getObjectByName(name)!.position.y);
-      expect(Math.abs(tracks[0]! - tracks[1]!), mode).toBeGreaterThan(0.005);
+      // RIG-13 (greg 2026-12-22): turning left, the outer (right) track carries and stays down, the inner one rises.
+      expect(tracks[1], `${mode}: the outer track stays down`).toBeCloseTo(flatTracks[1]!, 5);
+      expect(tracks[0]! - tracks[1]!, `${mode}: the inner track rises`).toBeGreaterThan(mode === 'humanoid' ? 0.005 : 0.002);
+      // Each foot stays on its track: as high above it as at rest.
+      for (const side of [0, 1]) expect(footLow(side) - tracks[side]!, `${mode}: foot ${side}`).toBeCloseTo(restFeet[side]!, 2);
       for (let i = 0; i < 5; i++) { step(-8); forward = Math.min(forward, hull.rotation.x - rest); }
       expect(back, mode).toBeGreaterThan(0.04);
       expect(forward, mode).toBeLessThan(-0.04);

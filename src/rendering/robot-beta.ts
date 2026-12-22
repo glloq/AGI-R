@@ -59,6 +59,8 @@ const LEAN_INTO: Record<RobotModeId, { forward: number; turn: number; roll: numb
   tall: { forward: 0.025, turn: 0.03, roll: 0.06 },
   humanoid: { forward: 0.06, turn: 0.06, roll: 0.12 },
 };
+/** RIG-13 (greg 2026-12-22): the inner track rises off the ground in a turn, by this share of the feet's gap. */
+const INNER_LIFT = 0.5;
 /** Smoothing of the speed read from the positions (s): the world moves in steps. */
 const SPEED_SMOOTH = 0.08;
 /** Share of the shins' stroke folded away while a humanoid jump charges (the knees bend). */
@@ -277,6 +279,9 @@ export class BetaRobot implements RobotRig {
    * RIG-8: on its legs, the hull's roll and twist turn the body above the ankles instead (hull and
    * legs together); the legs are then solved in that body's frame. Called before each solve: what
    * the hull gained since (mood, crouch) moves down too.
+   * RIG-13 (greg 2026-12-22): leaning into a turn, the weight is on the outer track: it stays down,
+   * the body comes down on it, and the inner leg's telescope shortens: its track rises a little.
+   * What the inner telescope cannot give (folded in the tall tank), the outer one gives by coming out.
    */
   private ankles() {
     const legs = Math.max(0, Math.min(1, Math.max(this.pose.stand, this.pose.relax)));
@@ -288,19 +293,29 @@ export class BetaRobot implements RobotRig {
       hull.z *= 1 - legs;
     }
     const turn = this.body.rotation;
-    if (!turn.y && !turn.z) return;
+    if (!turn.y && !turn.z) {
+      this.feetUp[0] = this.feetUp[1] = 0;
+      return;
+    }
     // About the ankles: the body is placed so that their middle stays where it was...
     const ankle = this.shins.position;
     this.bodyTurn.setFromEuler(turn);
     this.at.copy(ankle).applyQuaternion(this.bodyTurn);
     this.body.position.set(ankle.x - this.at.x, ankle.y - this.at.y, ankle.z - this.at.z);
-    // ...then raised so that the lower foot stays on its track; the other track rises with its foot.
+    // ...then raised so that the lower foot stays on its track; the other track rises with its foot
+    // (a mood, a jump that charges). In a turn (`into`), it is the higher foot that stays down.
     const half = Math.abs(this.rest.get(this.tracks[0]!)!.x - this.rest.get(this.tracks[1]!)!.x) / 2;
-    const rise = half * Math.sin(turn.z);
-    this.body.position.y += Math.abs(rise);
+    const into = half * Math.sin(this.turnRoll);
+    const rise = half * Math.sin(turn.z) - into;
+    const lift = 2 * INNER_LIFT * Math.abs(into);
+    const short = 2 * Math.abs(into) + lift;
+    const drawn = Math.min(short, Math.max(0, this.pose.shin - 0.001));
+    this.body.position.y += Math.abs(rise) - Math.abs(into) + short - drawn;
     const sides = this.rest.get(this.tracks[0]!)!.x < 0 ? [-1, 1] : [1, -1];
     for (const [index, track] of this.tracks.entries()) {
-      const up = sides[index]! * rise;
+      const inner = sides[index]! * into < 0;
+      const up = sides[index]! * rise + (inner ? lift : 0);
+      this.feetUp[sides[index]! < 0 ? 0 : 1] = inner ? drawn : drawn - short;
       track.position.y = (this.trackBase[index] ?? this.rest.get(track)!.y) + Math.abs(rise) + up;
       // The twist turns the feet on the tracks (the ankles): the tracks stay under the robot.
     }
@@ -367,6 +382,12 @@ export class BetaRobot implements RobotRig {
   private readonly body = new Group();
   private readonly bodyTurn = new Quaternion();
   private readonly trackBase: number[] = [];
+  /** RIG-13: the part of the body's roll that comes from a turn (rad), and how far each foot is drawn up (m; −X, +X sides). */
+  private turnRoll = 0;
+  private readonly feetUp: [number, number] = [0, 0];
+  private feetMoved = false;
+  /** The rest positions of the vertices below the knees' part (the feet, then the middle parts). */
+  private lowerSides = new Float32Array(0);
   /** The hull's sway taken from the feet (rad, RIG-6): the shins lean with it. */
   private footSway = 0;
   /** The knee in the thigh's frame (the shin's cross bar, RIG-6), for `fitLegs`. */
@@ -575,6 +596,8 @@ export class BetaRobot implements RobotRig {
       const top = new Box3();
       this.lowerBase = new Float32Array(Math.max(0, this.upperStart - this.footCount));
       for (let i = 0; i < this.lowerBase.length; i++) this.lowerBase[i] = position.getY(this.footCount + i);
+      this.lowerSides = new Float32Array(3 * this.upperStart);
+      for (let i = 0; i < this.upperStart; i++) this.lowerSides.set([position.getX(i), position.getY(i), position.getZ(i)], 3 * i);
       this.upperBase = new Float32Array(position.count - this.upperStart);
       for (let i = this.upperStart; i < position.count; i++) {
         this.upperBase[i - this.upperStart] = position.getY(i);
@@ -885,6 +908,7 @@ export class BetaRobot implements RobotRig {
     // RIG-6 (greg 2026-12-20 5 h 23): on its legs, the robot sways from the feet (where they stand
     // on the tracks), not from the knees: hull and legs turn together about the feet.
     const legs = Math.max(0, Math.min(1, Math.max(up, this.pose.relax)));
+    this.turnRoll = this.sway.roll.value * legs;
     const fromFeet = this.sway.pitch.value * legs;
     this.footSway = fromFeet;
     if (fromFeet) {
@@ -984,7 +1008,10 @@ export class BetaRobot implements RobotRig {
   /** The shins' slide (m) and lean (rad): the upper parts' vertices move along the leaning shins. */
   private shinsAt(slide: number, lean: number) {
     this.shins.rotation.x = lean;
-    if (Math.abs(slide - this.slideNow) < 1e-5) return;
+    // The feet of a turn (RIG-13): straight up or down in the body's frame, within the telescope's stroke.
+    const feet = this.feetUp.map(up => Math.max(slide - this.stroke, Math.min(slide, up)));
+    const drawn = feet.some(up => Math.abs(up) > 1e-5);
+    if (Math.abs(slide - this.slideNow) < 1e-5 && !drawn && !this.feetMoved) return;
     this.slideNow = slide;
     const mesh = this.shins.getObjectByName('SLIDE_shins_mesh') as RobotPart | undefined;
     if (!mesh || !this.upperBase.length) return;
@@ -992,6 +1019,17 @@ export class BetaRobot implements RobotRig {
     // Three stages: the foot stays, the middle (telescopic) part rises half way, the knee part all the way.
     for (let i = 0; i < this.lowerBase.length; i++) position.setY(this.footCount + i, this.lowerBase[i]! + slide / 2);
     for (let i = 0; i < this.upperBase.length; i++) position.setY(this.upperStart + i, this.upperBase[i]! + slide);
+    if (drawn || this.feetMoved) {
+      const cos = Math.cos(lean), sin = Math.sin(lean);
+      const base = this.lowerSides;
+      for (let i = 0; i < this.upperStart; i++) {
+        const foot = i < this.footCount;
+        const up = feet[base[3 * i]! < 0 ? 0 : 1]! * (foot ? 1 : 0.5);
+        position.setY(i, base[3 * i + 1]! + (foot ? 0 : slide / 2) + up * cos);
+        position.setZ(i, base[3 * i + 2]! - up * sin);
+      }
+      this.feetMoved = drawn;
+    }
     this.moved(mesh);
     mesh.geometry.computeBoundingBox();
     mesh.geometry.computeBoundingSphere();
