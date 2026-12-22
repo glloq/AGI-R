@@ -783,6 +783,37 @@
           "volume": 0.6
         }
       ]
+    },
+    {
+      "octets": 1891,
+      "id": "les-grandes-portes",
+      "titre": "Les Grandes Portes",
+      "famille": "Ouverture de concert · ré mineur",
+      "fichier": "06-concert/les-grandes-portes.mid",
+      "bpm": 80,
+      "temps": 96,
+      "pistes": 4,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.22,
+      "arrangement": [
+        {
+          "instrument": "orgue",
+          "volume": 1.1
+        },
+        {
+          "instrument": "orgue",
+          "volume": 1
+        },
+        {
+          "instrument": "cordes",
+          "volume": 0.94
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.6
+        }
+      ]
     }
   ]
 }

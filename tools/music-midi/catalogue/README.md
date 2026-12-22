@@ -1,6 +1,6 @@
 # Catalogue MIDI d’AGI-R
 
-36 boucles et un signal de réussite. Les 37 fichiers originaux totalisent 37 648 octets, sans aucun échantillon audio. Ces sources sont hors du jeu et du bundle : ce catalogue n’apparaît pas automatiquement dans le Lab.
+37 boucles et un signal de réussite. Les 38 fichiers originaux totalisent 39 539 octets, sans aucun échantillon audio. Ces sources sont hors du jeu et du bundle : ce catalogue n’apparaît pas automatiquement dans le Lab.
 
 ## Importer
 
@@ -50,3 +50,4 @@ Le catalogue JSON détaille aussi les familles, tempos, échos et arrangements. 
 | [Cantique du cube](05-contrastes/cantique-du-cube.mid) | Choral d’orgue · a cappella instrumental | 54 | Console rétro + réglages | Boucle |
 | [Prime au rendement](05-contrastes/prime-au-rendement.mid) | Disco de comité | 117 | Salon + réglages | Boucle |
 | [Le bâtiment respire](05-contrastes/le-batiment-respire.mid) | Étrangeté · sans pulsation | 59 | Atelier + réglages | Boucle |
+| [Les Grandes Portes](06-concert/les-grandes-portes.mid) | Ouverture de concert · ré mineur | 80 | Salon + réglages | Boucle |
