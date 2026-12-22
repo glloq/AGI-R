@@ -1,3 +1,4 @@
+import { releaseApproach } from '../../content/approach-door';
 import { actionSearch } from './action-search';
 import { animationCues } from '../../content/animation/schema';
 import { ZIA_MOODS, ziaMoods } from '../../content/zia';
@@ -360,7 +361,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
 
   /** The room with the draft in place; validated by the schema, then committed by the editor. */
   function save(candidate: Room, what: string): boolean {
-    const parsed = roomSchema.safeParse(candidate);
+    const parsed = roomSchema.safeParse(releaseApproach(candidate).room);
     if (!parsed.success) {
       // Only what concerns the card is said; an older problem of the room is the editor's to tell.
       const mine = parsed.error.issues.filter(item => item.path[0] === 'reactions' || item.path[0] === 'memories');

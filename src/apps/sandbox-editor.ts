@@ -7,6 +7,7 @@ import { withCapsuleBattery } from '../content/capsule';
 import { levelPalette, type LevelPalette } from '../content/mesh-palette';
 import { paletteSwatches } from './palette-swatches';
 import { pictureKey } from './picture-key';
+import { releaseApproach, takenDoors } from '../content/approach-door';
 import { withFreshLabels } from '../content/fresh-label';
 import { entityUses, withoutEntities } from '../content/entity-uses';
 import type { LogicOpen } from '../content/level-logic';
@@ -1257,6 +1258,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const linked = linkNext && candidate && typeof candidate === 'object' && Array.isArray((candidate as Room).entities) ? linkedToNew(draft, candidate as Room, linkNext) : undefined;
     const source = linkNext;
     if (linked) candidate = linked.room;
+    // LIENS-7: a door the author now commands stops opening at the approach.
+    if (candidate && typeof candidate === 'object' && Array.isArray((candidate as Room).links)) candidate = releaseApproach(candidate as Room).room;
     const parsed = roomSchema.safeParse(candidate);
     if (!parsed.success) {
       message.textContent = describeError(parsed.error);
@@ -1282,7 +1285,9 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const previous = draft;
     draft = accepted;
     show(draft, previous);
-    message.textContent = 'Salle modifiée. « Jouer » relance la simulation depuis cette version.';
+    const taken = takenDoors(previous, draft);
+    message.textContent = taken.length ? `${taken.map(door => `« ${door.label} »`).join(', ')} ne s’ouvre plus à l’approche de R-01 : elle attend maintenant ce qui la commande.`
+      : 'Salle modifiée. « Jouer » relance la simulation depuis cette version.';
     if (linked) {
       linkNext = undefined;
       message.textContent = `« ${draft.entities.find(item => item.id === source)?.label} » commande maintenant « ${linked.target.label} » (Ctrl+Z retire l’objet et son lien).`;

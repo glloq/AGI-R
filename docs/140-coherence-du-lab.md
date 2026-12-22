@@ -44,5 +44,6 @@ l'inspecteur appartient au lot INSPECTEUR-4 ; ce chantier regarde les passages e
 | LIENS-4 | « Créer et relier » : porte, voyant ou sortie créés depuis la commande et déjà reliés | fait ; retenu sans l'avis de greg, à confirmer (q. 1880) |
 | LIENS-5 | « Sortie du niveau » dans Outils, réaction neuve ouverte à côté du graphe, icône des réglages du niveau | fait |
 | LIENS-6 | Orchestrer vide propose les énigmes toutes prêtes et dit ce qu’il faut poser ; deux objets du même modèle ont deux noms | fait |
+| LIENS-7 | Une porte qui s’ouvre à l’approche se propose aux boutons, réactions et énigmes ; la commander arrête l’ouverture automatique | fait |
 
 L'assistant « nouveau niveau en 3 étapes » (NIVEAU-1) a été refusé par greg le 2026-12-21.
