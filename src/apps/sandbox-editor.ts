@@ -11,6 +11,7 @@ import { pictureKey } from './picture-key';
 import { releaseApproach, takenDoors } from '../content/approach-door';
 import { lockCommandedExits, lockedExitsText } from '../content/exit-lock';
 import { withFreshLabels } from '../content/fresh-label';
+import { copiedLogic, copiedLogicText, withCopiedLogic, type LogicSource } from '../content/logic-copy';
 import { entityUses, planRemoval, withoutEntities } from '../content/entity-uses';
 import type { LogicOpen } from '../content/level-logic';
 import { askRemoval } from './removal-dialog';
@@ -60,6 +61,8 @@ const SNAPS = [0, 0.01, 0.05, 0.1, 0.25, 0.5, 1] as const;
 const TURNS = [1, 5, 10, 15, 30, 45, 90] as const;
 const DEFAULT_SNAP = 0.05;
 const DEFAULT_TURN = 10;
+/** Where Ctrl+Z belongs to the text being typed. */
+const TYPED_IN = 'textarea, [contenteditable=""], [contenteditable="true"], input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"])';
 const stepName = (metres: number) => metres === 0 ? 'Libre' : metres >= 1 ? `${metres} m` : `${Math.round(metres * 100)} cm`;
 
 /**
@@ -560,7 +563,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   };
   const locked = new Set<string>();
   /** « Copier » : the copied entities (as they were), the main ones first, and how many pastes since. */
-  let clipboard: { entities: Entity[]; heads: string[]; pastes: number } | undefined;
+  let clipboard: { entities: Entity[]; heads: string[]; pastes: number; logic: LogicSource } | undefined;
   const controller = new AbortController();
   const { signal } = controller;
 
@@ -1828,11 +1831,10 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
 
   // Keyboard: capture on window so the paused session never sees edit shortcuts.
   window.addEventListener('keydown', event => {
-    // Undo and redo also from a control of « Animer » that has the focus but takes no text (a
-    // button, a key's point on the gesture curves): its changes are the room's history. Other
-    // panels (terminals, dialogs) keep their own; otherwise only from the view or the page.
+    // Undo and redo from any control of the Lab that has the focus but takes no text (LIENS-19,
+    // docs/140): the button that made the change, a tab, a node, a box to tick. Dialogs keep their own.
     const history = (event.ctrlKey || event.metaKey) && !event.altKey && ['z', 'y'].includes(event.key.toLowerCase())
-      && event.target instanceof Element && !!event.target.closest('[data-anim-dock], [data-anim-inspector]') && !event.target.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"], dialog');
+      && event.target instanceof Element && !!event.target.closest('.studio-shell') && !event.target.closest(`${TYPED_IN}, dialog, [role="dialog"], [data-mini-stage]`);
     if (!editing() || (event.target !== document.body && !(event.target instanceof HTMLCanvasElement) && !history)) return;
     // An atelier that has the keyboard (Meshs, docs/53 § 6) takes its own shortcuts: the room's rest.
     if (document.querySelector('[data-atelier-keys]:not([hidden])')) return;
@@ -1869,8 +1871,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       event.stopPropagation();
       return;
     }
-    if (ctrl && key === 'z') travel(past, future);
-    else if (ctrl && key === 'y') travel(future, past);
+    if (ctrl && key === 'z' && !event.shiftKey) travel(past, future);
+    else if (ctrl && (key === 'y' || key === 'z')) travel(future, past);
     else if (ctrl && key === 'c' && current) copySelection();
     else if (ctrl && key === 'v' && clipboard) paste();
     else if (ctrl && event.code === 'KeyH' && current) hideGroup();
@@ -2253,8 +2255,9 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   /** « Copier » : the selection and what is linked below it, as it is now. */
   function copySelection() {
     const members = assembly();
-    if (!members.length) return;
-    clipboard = { entities: structuredClone(members), heads: group().map(item => item.id), pastes: 0 };
+    if (!members.length || !draft) return;
+    // The room is never changed in place: it stays as it is now, with the logic of these objects.
+    clipboard = { logic: draft, entities: structuredClone(members), heads: group().map(item => item.id), pastes: 0 };
     message.textContent = `${members.length} élément(s) copié(s). « Coller » (Ctrl+V) les ajoute, décalés de 25 cm.`;
     showSelection();
   }
@@ -2265,10 +2268,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const { copies, ids } = copyEntities(clipboard.entities, new Set(draft.entities.map(item => item.id)), 0.25 * clipboard.pastes);
     if (!copies.length) return;
     const heads = clipboard.heads.flatMap(id => ids.get(id) ?? []);
-    if (commit({ ...draft, entities: [...draft.entities, ...withFreshLabels(draft, copies)] }, heads[0] ?? copies[0]!.id)) {
+    // LIENS-18 (docs/140): their wires and reactions come with them.
+    const logic = copiedLogic(clipboard.logic, draft, ids);
+    if (commit(withCopiedLogic({ ...draft, entities: [...draft.entities, ...withFreshLabels(draft, copies)] }, logic), heads[0] ?? copies[0]!.id)) {
       for (const id of heads.slice(1)) extra.add(id);
       showSelection();
-      message.textContent = `${copies.length} élément(s) collé(s).`;
+      message.textContent = `${copies.length} élément(s) collé(s)${copiedLogicText(logic)}`;
     }
   }
   function showAll() {
