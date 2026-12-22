@@ -2,7 +2,8 @@ import type { AiCastId } from '../content/ai-cast';
 import type { FaceId } from '../content/console-faces';
 import { speakerOf, type Dialogue, type DialogueNode } from '../content/dialogues';
 import type { ZiaMood } from '../content/zia';
-import { keywordFits, wordFamilies, type ZiaKeywords } from '../content/zia-keywords';
+import { type ZiaKeywords } from '../content/zia-keywords';
+import { keywordFits, wordFamilies } from '../content/zia-answers';
 import type { Condition, Step } from '../content/reactions';
 
 type ZiaStep = Extract<Step, { do: 'zia' }>;

@@ -108,7 +108,7 @@ function wearObject(mesh: WearMesh, name: string, material: T.Material) {
 
 /**
  * The floor lines of a room as one mesh (docs/54 § 4.2, ADR 0129): vertex colours, one material,
- * one draw for every line of the level. Loaded on demand (`floor-lines-loader.ts`): a level
+ * one draw for every line of the level. Loaded on demand (`visuals.ts`): a level
  * without routes never downloads it. The material is pushed towards the camera like the markings
  * (`surfaces/decal.ts`), so a line never flickers on its floor on a depth buffer of an old GPU;
  * that offset is why the lines stay out of the merged static batches. They take the shadows of

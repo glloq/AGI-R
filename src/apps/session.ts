@@ -9,19 +9,19 @@ import { levelNeeds } from '../content/level-needs';
 import { adaptiveResolutionAllowed } from '../content/engine-settings';
 import { floorFor, ResolutionGovernor } from '../core/resolution-governor';
 import { PHOTO_LIMITS } from '../runtime/optics/limits';
-import { familyLoaded } from '../runtime/families';
 import { economyLoading, LoadingGovernor } from '../core/loading';
 import { BOOT_BREATH_MS, bootPacing, loadingMode, reportBoot } from '../loading/browser';
 import { firstPhotoSurface, PHOTO_FRAME, photoFrame, robotSight } from '../runtime/photo-sight';
 import { fingerDriven } from '../loading/phone';
 import { lensFor, PHONE_FRAME_FILL } from '../runtime/phone-lens';
 import { jumpPower } from '../runtime/terrain';
-import { floorLines, hasFloorLines, loadFloorLines } from '../rendering/floor-lines-loader';
+import { visuals } from '../rendering/visuals';
 import { AIM, aimRange, clampAimFor, powerLevel, REST_AIM, ROBOT_MODES } from '../runtime/robot-body';
-import { RobotPhoto, type DiskRecord } from '../rendering/robot-photo';
+import type { DiskRecord } from '../rendering/robot-photo';
+import { robotPhoto } from '../rendering/no-photo';
 import { mountAnnouncementHud } from './announcement-hud';
 import type { ZiaUi } from './zia/zia-ui';
-import { levelUsesZia } from '../runtime/zia';
+import { levelUsesZia } from '../runtime/zia-memory';
 import { voiceOf } from '../content/voix/voices';
 import { openPlayerHistory, type PlayEnding } from './player-history-store';
 import { shownStats } from '../content/play-stats';
@@ -56,7 +56,6 @@ import type { ImportedModels } from '../rendering/imported-model';
 import { View, type EditLight } from '../rendering/view';
 import type { DebugLayers } from '../rendering/debug-layers';
 import { metricsLine, statusParts } from './session-hud';
-import { capturePhoto } from './session-photo';
 import { controlPresence, LENS, mountRobotViewHud } from './robot-view-hud';
 import type { mountKeyHints } from './key-hints-hud';
 import type { ActionSpotsHud } from './action-spots-hud';
@@ -98,7 +97,6 @@ const HEAD_TURN_STEP = 5 * Math.PI / 180;
 const HEAD_RECENTER = 45;
 
 // The game preloads the floor lines through the session: the loader stays in the session's chunk.
-export { hasFloorLines, loadFloorLines };
 
 const movement = new Set(['w', 'z', 'q', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']);
 /** At rest, the loop only sleeps when the next pass is further than this (ms): a refresh of the screen. */
@@ -113,7 +111,7 @@ const DARK_STEP = 0.1;
 const PIVOT_LINGER = 1000;
 
 export function startSession(
-  host: HTMLElement, input: unknown, model?: RoomModel, onExit?: (id: string) => void, photo = new RobotPhoto(),
+  host: HTMLElement, input: unknown, model?: RoomModel, onExit?: (id: string) => void, photo = robotPhoto(),
   options: {
     kit?: KitPack; continuous?: boolean; editable?: boolean;
     /** R-01 boots at the start (RB-2): the game and the player pages, not the Lab's tests. */
@@ -199,8 +197,8 @@ export function startSession(
     options.editable, options.profile === undefined ? undefined : graphicsProfileOf(options.profile));
   // Floor lines (docs/54): their module on demand. The game loads it before the visit (`player.ts`);
   // elsewhere a room with lines draws them as soon as it arrives, a frame or two later.
-  if (hasFloorLines(world.room) && !floorLines()) {
-    void loadFloorLines().then(() => { if (!signal.aborted) view.setRoutes(world.room.routes ?? []); }, () => undefined);
+  if (world.room.routes?.length && !visuals.loaded('lines')) {
+    void visuals.loadOne('lines').then(() => { if (!signal.aborted) view.setRoutes(world.room.routes ?? []); }, () => undefined);
   }
   /** Orbit target in edit mode (selection or room centre); the robot otherwise. */
   let focus: [number, number, number] | undefined;
@@ -1975,9 +1973,9 @@ export function startSession(
       if (capturePending && !view.transitioning) {
         capturePending = false;
         // OPTIM-2d: the camera waits for the photo family (there long before the player can shoot).
-        if (firstPerson && allowed('camera') && familyLoaded('photo')) {
+        if (firstPerson && allowed('camera') && visuals.loaded('photo')) {
           const marker = photoTarget()?.mechanism;
-          const shot = capturePhoto(world, view.renderer.getContext(), view.camera, photo, marker?.type === 'photo-clue' ? marker.code : undefined, frameFill);
+          const shot = visuals.get('photo').capturePhoto(world, view.renderer.getContext(), view.camera, photo, marker?.type === 'photo-clue' ? marker.code : undefined, frameFill);
           captureFailed = !shot;
           if (shot && sounds.play(resolvedActionSound(world.room, 'photo'))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
           if (shot) {

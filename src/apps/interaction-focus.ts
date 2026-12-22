@@ -1,6 +1,6 @@
 import type { Entity } from '../content/room';
 import { affordanceKey, reading } from '../runtime/affordance';
-import { DEFAULT_SCORE_TITLE } from '../runtime/zia-screen';
+import { DEFAULT_SCORE_TITLE } from '../content/score-board';
 import type { World } from '../runtime/world';
 import type { WorldAction } from '../runtime/world-snapshot';
 import type { Panel, PanelContext } from './focus-panels';

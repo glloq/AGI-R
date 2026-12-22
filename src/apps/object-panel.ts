@@ -14,7 +14,7 @@ import { projectorSection } from './projector-panel';
 import { isZiaScreenModel, ziaColours, ziaTints, ziaTintWords } from '../content/zia-screens';
 import { aiCast, aiCastIds, castOf } from '../content/ai-cast';
 import { DEFAULT_SCORE_LINES, SCORE_ROWS, SCORE_WHEN_WORDS, scoreLineIds, scoreLineLabel, scoreWhen, type ScoreLineId, type ScoreSettings } from '../content/score-board';
-import { DEFAULT_SCORE_TITLE } from '../runtime/zia-screen';
+import { DEFAULT_SCORE_TITLE } from '../content/score-board';
 import { GREET_REACH, screenGreets, withScreenGreeting } from '../content/screen-greet';
 import type { Entity, FloorPlan, Mechanism, Room } from '../content/room';
 import { roomSize } from '../content/room-edit';

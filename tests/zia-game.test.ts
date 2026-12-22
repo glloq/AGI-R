@@ -9,7 +9,8 @@ import { reactionsSchema } from '../src/content/reactions';
 import { stepText } from '../src/content/reaction-words';
 import { worldSnapshotSchema } from '../src/runtime/world-snapshot';
 import { World } from '../src/runtime/world';
-import { levelUsesZia, Zia } from '../src/runtime/zia';
+import { Zia } from '../src/runtime/zia';
+import { levelUsesZia } from '../src/runtime/zia-memory';
 import { ziaLine, ziaSays } from '../src/content/zia-lines';
 import { ziaIntents, ziaMoods } from '../src/content/zia';
 import { terminalsSchema, validateTerminals } from '../src/content/terminals';
@@ -86,7 +87,7 @@ describe('ZIA dans le jeu (lots Z-3 à Z-7, docs/72 § 7)', () => {
     // La salle rouge : réseau faible.
     at(world, 11, 1.5);
     expect(world.interact).toBeDefined();
-    world.zia.post({ do: 'zia', text: 'Photo ?', choices: [{ label: 'Oui', send: 'zia-photo' }, { label: 'Non merci', send: 'zia-pas-de-photo' }] }, world.seconds, world.player);
+    (world.zia as Zia).post({ do: 'zia', text: 'Photo ?', choices: [{ label: 'Oui', send: 'zia-photo' }, { label: 'Non merci', send: 'zia-pas-de-photo' }] }, world.seconds, world.player);
     const seq = world.zia.state.seq;
     expect(world.apply({ type: 'zia-answer', seq, choice: 0 })).toBe(false);
     // L’accueil : réseau moyen.

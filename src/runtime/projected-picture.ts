@@ -2,7 +2,7 @@ import type { Entity } from '../content/room';
 import { CANVASES, defaultProjection, formatRatio, isCanvas, isProjector, PROJECTORS } from '../content/projectors';
 import { surfaceHit } from '../content/tube-route';
 import { localSize } from '../content/room-edit';
-import { frontYaw, lookDirection } from './surveillance';
+import { frontYaw, lookDirection } from './facing';
 
 type Vec3 = readonly [number, number, number];
 

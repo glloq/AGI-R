@@ -3,6 +3,7 @@ import { screenKey, type ScreenView } from '../../runtime/console-screen';
 import { consoleScreenRect } from '../kit/console-layout';
 import { drawMark } from './face-painter';
 import { paintConsoleScreen, type FacePainter } from './paint';
+import { visuals } from '../visuals';
 import type { AiCastId } from '../../content/ai-cast';
 
 type Motion = typeof import('./motion');
@@ -102,6 +103,10 @@ export class ConsoleScreen {
         this.key = '';
       }, () => { clipsModule = undefined; });
     }
+    if (view.mode === 'image' && !visuals.loaded('decals')) {
+      // Lot OPTIM-4: the visit loads the pictures first; a screen left without them asks again.
+      visuals.loadOne('decals').then(() => { this.key = ''; }, () => undefined);
+    }
     if (screenKey(view) + this.motionKey(view, seconds) === this.key) return false;
     this.paint(view, seconds);
     return true;
@@ -117,7 +122,7 @@ export class ConsoleScreen {
       ? (frame && castApi ? (g, cx, cy, size, color) => castApi.paintCastFrame(g, who, frame, cx, cy, size, color, this.colours?.background ?? '#000', drawMark) : () => undefined)
       : frame && this.digital ? (g, cx, cy, size, color) => this.digital!.paint(g, frame, seconds, cx, cy, size, color, this.colours?.background ?? '#000', drawMark)
         : frame && motionApi ? (g, cx, cy, size, color) => motionApi.paintFaceFrame(g, frame, cx, cy, size, color, drawMark) : undefined;
-    paintConsoleScreen(this.canvas, view, true, painter, this.colours, this.clips?.paintClip);
+    paintConsoleScreen(this.canvas, view, true, painter, this.colours, this.clips?.paintClip, visuals.loaded('decals')?.paintArtwork);
     this.texture.needsUpdate = true;
   }
 
