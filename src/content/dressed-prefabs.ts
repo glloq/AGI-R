@@ -2,6 +2,7 @@ import { kitColors, type KitAssetId } from './asset-kit';
 import { kitCollidersFor } from './kit-colliders';
 import { shelvingBoards } from '../geometry/shelving';
 import { worktableColliders, worktableTops } from '../geometry/worktable';
+import { consoleModules, consoleTop } from '../geometry/console';
 import { cabinetBoards, cabinetColumns, cabinetInnerFront, cabinetOpen, cabinetRoof } from '../geometry/cabinet';
 
 import { primitiveDefaults, type PrimitiveId } from '../geometry/primitives';
@@ -202,6 +203,40 @@ const inCabinet = (levels: readonly (readonly Stock[])[], top: readonly Stock[])
   }
   return items;
 };
+/**
+ * Lot MEUBLES-5 (docs/134): the objects of a control desk, module by module on its writing surface
+ * (each module takes the next group of the arrangement: a keyboard and mouse, a headset…), or on
+ * top of the racks. Never more than `SHELVING_MAX_ITEMS`.
+ */
+const onConsole = (groups: readonly (readonly (Stock | 'desktop')[])[], racks: readonly Stock[]) => (_size: Vec3, params: Readonly<Record<string, number>> = {}): DressingItem[] => {
+  const top = consoleTop(params);
+  const items: DressingItem[] = [];
+  const deep = 0.8 * (top.z1 - top.z0);
+  const z = (top.z0 + top.z1) / 2;
+  const lay = (row: readonly (Stock | 'desktop')[], x0: number, x1: number) => {
+    const widths = row.map(stock => (stock === 'desktop' ? 0.54 : Math.min(1, deep / stock[2][2]) * stock[2][0]));
+    const room = x1 - x0 - 0.06;
+    const scale = Math.min(1, (room - 0.05 * (row.length - 1)) / widths.reduce((sum, width) => sum + width, 0));
+    let x = x0 + 0.03;
+    row.forEach((stock, k) => {
+      const width = widths[k]! * scale;
+      if (stock === 'desktop') {
+        const keys = width - 0.1;
+        if (keys >= 0.2 && items.length + 2 <= SHELVING_MAX_ITEMS) items.push(...desktop([x + keys / 2, top.y, z], keys / 0.3));
+      } else if (items.length < SHELVING_MAX_ITEMS) {
+        const [model, label, [sx, sy, sz], color] = stock;
+        const factor = width / sx;
+        if (factor > 0.4) items.push(box(model, label, [x + width / 2, top.y, z], [width, sy * factor, sz * factor], color));
+      }
+      x += width + 0.05;
+    });
+  };
+  if (top.kind === 0) consoleModules(params).forEach(([x0, x1], index) => lay(groups[index % groups.length]!, x0, x1));
+  else lay(racks, top.x0, top.x1);
+  return items;
+};
+const HEADSET: Stock = ['headset', 'Casque-micro d’opérateur', [0.2, 0.22, 0.1]];
+const MUG: Stock = ['mug', 'Tasse', [0.11, 0.1, 0.09]];
 const MONITOR: Stock = ['monitor', 'Écran', [0.5, 0.4, 0.2]];
 const CARTON: Stock = ['cardboard-box', 'Carton', [0.4, 0.3, 0.3]];
 const ARCHIVES: Stock = ['archive-boxes', 'Boîtes d’archives', [0.4, 0.4, 0.35]];
@@ -738,6 +773,15 @@ export const dressings: Readonly<Record<string, Dressing>> = {
       { label: 'Archives', items: stocked([[ARCHIVES], [['file-stack', 'Pile de dossiers', [0.32, 0.18, 0.25], '#c9a227'], ['book-stack', 'Pile de livres', [0.3, 0.26, 0.22], '#2a6f97']]]) },
     ],
   },
+  // Lot MEUBLES-5 (docs/134): the adjustable control desk or rack and what stands on it.
+  'dressed-console': {
+    label: 'Pupitre réglable garni', base: 'form:console', baseLabel: 'Pupitre ou baie réglable', size: [1.6, 1.25, 0.8], color: '#8f989f', arrangement: 'Contrôle',
+    items: onConsole([['desktop', HEADSET], ['desktop', MUG]], [CARTON, ['patch-panel', 'Panneau de brassage', [0.5, 0.2, 0.1]]]),
+    more: [
+      { label: 'Sécurité', items: onConsole([[['desk-phone', 'Téléphone de bureau', [0.22, 0.1, 0.2]], 'desktop'], [['file-stack', 'Pile de dossiers', [0.32, 0.18, 0.25], '#c9a227'], HEADSET]], [ARCHIVES, CARTON]) },
+      { label: 'Maintenance', items: onConsole([[['multimeter', 'Multimètre', [0.13, 0.04, 0.17]], ['screwdriver', 'Tournevis', [0.2, 0.025, 0.025]], MUG], ['desktop', ['circuit-card', 'Carte électronique', [0.16, 0.012, 0.1]]]], [['toolbox', 'Caisse à outils', [0.4, 0.25, 0.2], '#c0392b'], BIN]) },
+    ],
+  },
   // Lot MEUBLES-4 (docs/134): the adjustable cabinet, locker bank or display case and its contents.
   'dressed-cabinet': {
     label: 'Armoire réglable garnie', base: 'form:cabinet', baseLabel: 'Armoire réglable', size: [1, 1.9, 0.45], color: '#8a949c', arrangement: 'Archives',
@@ -805,7 +849,7 @@ export const GARNISHES: readonly { readonly key: Garnish; readonly label: string
 /** Where each piece of furniture is found, the headings of the tool « Garniture ». */
 export const DRESSING_ROOMS: readonly (readonly [string, readonly string[]])[] = [
   ['Bureau et accueil', ['dressed-worktable', 'dressed-desk', 'dressed-conference-table', 'dressed-reception-counter', 'dressed-coffee-table', 'dressed-office-safe']],
-  ['Salle de contrôle', ['dressed-site-map-table', 'dressed-bookcase']],
+  ['Salle de contrôle', ['dressed-console', 'dressed-site-map-table', 'dressed-bookcase']],
   ['Archives', ['dressed-mobile-shelving', 'dressed-binder-shelf', 'dressed-card-catalog', 'dressed-tambour-cabinet']],
   ['Atelier', ['dressed-workbench', 'dressed-table', 'dressed-shelf', 'dressed-chemical-cabinet']],
   ['Stockage', ['dressed-shelving', 'dressed-cabinet', 'dressed-storage-rack', 'dressed-pallet', 'dressed-dry-store-shelf', 'dressed-locker']],
