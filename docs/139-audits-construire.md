@@ -93,5 +93,17 @@ Un clic dans la vue, à travers le trou, choisit toujours ce qui est derrière :
 
 Hauteur : sans conduit choisi 762 → 578 px, conduit choisi 998 → 417, bout avec trappe 1 366 → 676, bout ouvert 1 187 → 614, endroit du conduit 1 079 → 518.
 
+## INSPECTEUR-10 (2026-12-22) : les réglages de R-01
+
+| Constat | Correction |
+| --- | --- |
+| Capacités : quatre lignes chacune (nom, liste, état, deux cases), neuf fois | Une ligne chacune : icône, nom, d'où elle vient, « ? » inconnue du joueur, « ! » en panne au départ ; l'état au départ dans l'info-bulle de l'icône |
+| « Inconnue » et « En panne » cochables sur une capacité désactivée, sans effet | Grisées dans ce cas, sauf si déjà cochées |
+| « Niveau par défaut (…) » trop long pour la liste | « Défaut », le détail en info-bulle |
+| Départ et chute : une phrase sous chaque choix | En info-bulle |
+| Batterie : champs hauts, noms sur plusieurs lignes | Un réglage par ligne |
+
+Hauteur : « Capacités » 1 015 → 319 px, « Batterie » 417 → 360.
+
 ## Reste à faire
 - Rien de relevé sur les outils ; nouvel audit à chaque évolution.
