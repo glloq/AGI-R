@@ -83,6 +83,7 @@ describe('coût d’un objet (inspecteur)', () => {
     // Une ombre décorative sur 2 permises en Low Spec : 50 % du budget du bureau.
     expect(lamp.percent).toBe(50);
     expect(lamp.text).toBe('Coût : 50 % du budget de « Bureau 1 » (ombres décoratives).');
+    expect(lamp.short).toBe('Coût : 50 % · ombres décoratives');
     const box = elementCost(report, 'a')!;
     expect(box.text).toMatch(/^Coût : (négligeable|≈ )?/);
     expect(elementCost(report, 'absent')).toBeUndefined();

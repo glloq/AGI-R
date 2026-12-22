@@ -1,3 +1,4 @@
+import { inputHeld } from './approach-door';
 import { ports, type Room } from './room';
 
 /** One end of a link seen from the selected entity: the other entity, by name. */
@@ -56,7 +57,7 @@ export function entityConnections(room: Room, id: string): EntityConnections | u
     candidates: room.entities.flatMap(item => {
       if (item.id === id || !item.mechanism) return [];
       return Object.entries(ports[item.mechanism.type].inputs ?? {})
-        .filter(([name, kind]) => kind === type && !room.links.some(link => link.to === item.id && link.input === name))
+        .filter(([name, kind]) => kind === type && !inputHeld(room, item.id, name))
         .map(([name]) => ({ value: `${item.id}/${name}`, label: name === 'in' ? item.label : `${item.label} (${name})` }));
     }),
   } : undefined;

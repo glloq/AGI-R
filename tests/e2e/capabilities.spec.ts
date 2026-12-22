@@ -43,6 +43,7 @@ test('Studio : les réglages du robot (inspecteur) règlent une capacité, expor
   await expect(dialog.getByRole('tab', { name: 'Robot' })).toHaveCount(0);
   await dialog.locator(hooks.fermer).click();
   const robot = await openRobotSettings(page);
+  await robot.locator('[data-robot-group="capabilities"] > summary').click();
   const block = robot.locator('[data-level-capabilities]');
   await expect(block).toBeVisible();
   await block.getByLabel(/^Lampe/).selectOption('off');

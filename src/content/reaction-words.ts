@@ -1,3 +1,4 @@
+import { inputHeld } from './approach-door';
 import { logicMechanisms } from './asset-kit';
 import type { Animations } from './animation/schema';
 import { cueLabels, robotActionLabels } from './animation/words';
@@ -60,11 +61,11 @@ export function commandableInputs(room: ReactionRoom, entity: Pick<Entity, 'id' 
   // A lift's landing doors and lamps (lot ASC-1) follow its cabin: nothing else commands them.
   if (room.entities.some(item => item.mechanism?.type === 'elevator' && item.mechanism.landings?.some(ids => ids.includes(entity.id)))) return [];
   const inputs = ports[entity.mechanism.type].inputs ?? {};
-  return Object.entries(inputs).filter(([input]) => !room.links.some(link => link.to === entity.id && (link.input ?? 'in') === input));
+  return Object.entries(inputs).filter(([input]) => !inputHeld(room, entity.id, input));
 }
 /** The inputs held by a wire: the card says so rather than offering a verb that would be refused. */
 export const linkedInputs = (room: ReactionRoom, entity: Pick<Entity, 'id' | 'mechanism'>) =>
-  Object.keys((entity.mechanism && ports[entity.mechanism.type].inputs) ?? {}).filter(input => room.links.some(link => link.to === entity.id && (link.input ?? 'in') === input));
+  Object.keys((entity.mechanism && ports[entity.mechanism.type].inputs) ?? {}).filter(input => inputHeld(room, entity.id, input));
 
 export interface Choice<T> { readonly value: string; readonly label: string; make(): T }
 

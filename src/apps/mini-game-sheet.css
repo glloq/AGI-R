@@ -8,9 +8,7 @@
   border: 3px solid var(--theme-frame); border-radius: 7px; }
 .mini-game-theme[aria-pressed="true"] { outline: 2px solid var(--accent, #4fb3e8); outline-offset: 1px; }
 .grid-game-settings [data-mini-trial].primary { width: 100%; margin: 6px 0; font-weight: 600; border-color: var(--accent, #4fb3e8); }
-.mini-game-choice { display: block; }
-.mini-game-choice[open] { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 4px; }
-.mini-game-choice > summary { grid-column: 1 / -1; }
+.mini-game-choice-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 4px; }
 .mini-game-choice-item { display: flex; align-items: center; gap: 2px; }
 .mini-game-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 4px; }
 .mini-game-picker button { display: grid; place-items: center; padding: 4px; min-height: 34px; }

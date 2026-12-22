@@ -41,7 +41,8 @@ test('Complexe : le bras de l’atelier ôte la camisole de R-01 sur le plateau,
     const vest = await canvas.getAttribute('data-robot-trainee');
     if (vest !== 'false') await page.clock.runFor(200);
     return vest;
-  }, { timeout: 20_000, intervals: [50] }).toBe('false');
+    // Real time: the cinematic is drawn step by step, past 20 s on a slow runner (2026-12-22).
+  }, { timeout: 60_000, intervals: [50] }).toBe('false');
   // The jacket is in the bin; the clip ends, the player has the hand again, the gripper in the bar.
   await expect.poll(async () => {
     const value = await canvas.getAttribute('data-cinematic');

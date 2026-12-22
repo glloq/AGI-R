@@ -104,6 +104,24 @@ export const reactionModels: readonly ReactionModel[] = [
   },
 ];
 
+/** Whether every slot can still get an object of its own once `used` are taken. */
+function fillable(room: ReactionRoom, slots: readonly Slot[], objects: readonly Entity[], used: ReadonlySet<string>): boolean {
+  const [slot, ...rest] = slots;
+  if (!slot) return true;
+  return objects.some(entity => !used.has(entity.id) && fits[slot.need](room, entity) && fillable(room, rest, objects, new Set([...used, entity.id])));
+}
+
+/** The slots of a model no object of the room can fill yet, by their label (« Porte »): LIENS-6, docs/140. */
+export function missingForModel(room: ReactionRoom, model: ReactionModel): string[] {
+  const objects = reactionObjects(room);
+  const filled: Slot[] = [];
+  return model.slots.flatMap(slot => {
+    if (!fillable(room, [...filled, slot], objects, new Set())) return [slot.label];
+    filled.push(slot);
+    return [];
+  });
+}
+
 /**
  * A model written into a room: its slots filled with suitable objects (`preferred` first, each
  * object once), its identifiers fresh. A refusal says which object is missing.
@@ -115,11 +133,15 @@ export function applyModel<R extends ReactionRoom>(room: R, model: ReactionModel
   const chosen: Record<string, Entity> = {};
   // Objects reactions already command are taken last: a model is usually written for free ones.
   const busy = new Set([...commandedInputs(room.reactions ?? [])].map(([key]) => key.split('/')[0]!));
-  for (const slot of model.slots) {
-    const suitable = objects.filter(entity => fits[slot.need](room, entity) && !used.has(entity.id));
+  for (const [index, slot] of model.slots.entries()) {
+    const free = objects.filter(entity => fits[slot.need](room, entity) && !used.has(entity.id));
+    // An exit is used by hand and commanded too: chosen in the room, it must not take the place of
+    // the button and leave the « Porte » slot empty.
+    const leaves = free.filter(entity => fillable(room, model.slots.slice(index + 1), objects, new Set([...used, entity.id])));
+    const suitable = leaves.length ? leaves : free;
     // The selection first, then the kind the slot asks for, a free object, the nearest to the first one chosen.
     const anchor = Object.values(chosen)[0]?.position;
-    const score = (entity: Entity) => (preferred.includes(entity.id) ? -1e4 : 0) + (slot.prefer && !slot.prefer.includes(entity.mechanism!.type) ? 1e3 : 0)
+    const score = (entity: Entity) => (preferred.includes(entity.id) && !(slot.need === 'command' && doors.includes(entity.mechanism!.type)) ? -1e4 : 0) + (slot.need === 'command' && doors.includes(entity.mechanism!.type) ? 1e3 : 0) + (slot.prefer && !slot.prefer.includes(entity.mechanism!.type) ? 1e3 : 0)
       + (busy.has(entity.id) ? 100 : 0) + (anchor ? Math.hypot(entity.position[0] - anchor[0], entity.position[2] - anchor[2]) : 0);
     const pick = [...suitable].sort((a, b) => score(a) - score(b))[0];
     if (!pick) return { refusal: `Le modèle « ${model.label} » demande ${needNames[slot.need]} : posez-en ${model.slots.filter(item => item.need === slot.need).length > 1 ? 'assez' : 'un'} dans « Construire », puis recommencez.` };

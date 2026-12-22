@@ -74,10 +74,11 @@ export function withRobotStart(room: Room, start: RobotStart, capsuleId?: string
 }
 
 /** Sections left open or closed by the author, kept from one showing of the robot to the next. */
-const folded = new Map<string, boolean>([['start', true], ['stations', false], ['modes', true], ['capabilities', true], ['battery', false], ['animations', false], ['idle', false]]);
+const folded = new Map<string, boolean>([['start', true], ['stations', false], ['modes', true], ['capabilities', false], ['battery', false], ['animations', false], ['idle', false]]);
 
-function group(key: string, title: string, ...children: (Node | string)[]) {
-  const details = el('details', { className: 'edit-group robot-group' }, el('summary', {}, title), ...children);
+/** `help`: the long explanation, on hover of the title; the body keeps one line at most. */
+function group(key: string, title: string, help: string, ...children: (Node | string)[]) {
+  const details = el('details', { className: 'edit-group robot-group' }, el('summary', { title: help }, title), ...children);
   details.dataset.robotGroup = key;
   details.open = folded.get(key) ?? true;
   details.ontoggle = () => folded.set(key, details.open);
@@ -94,8 +95,8 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
   const latest = () => host.document()!;
   const section = el('section', { className: 'robot-settings' });
   section.dataset.robotSettings = '';
-  section.append(el('h2', {}, 'Robot R‑01'), el('p', { className: 'hint' }, 'Réglages du robot pour ce niveau.'),
-    startGroup(), stationsGroup(), group('modes', 'Modes du robot', ...modesBlock()), capabilitiesGroup(), batteryGroup(), fallGroup(), animationsGroup(), idleGroup());
+  section.append(el('h2', { title: 'Réglages du robot pour ce niveau' }, 'Robot R‑01'),
+    startGroup(), stationsGroup(), modesGroup(), capabilitiesGroup(), batteryGroup(), fallGroup(), animationsGroup(), idleGroup());
   return section;
 
   // ---- Départ ----
@@ -147,14 +148,13 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
           return { ...entity, mechanism } as Entity;
         }) });
       };
-      const standUpField = el('label', { className: 'robot-capsule-stand-up' }, standUp, ' Se relever à la sortie');
+      const standUpField = el('label', { className: 'robot-capsule-stand-up', title: 'R-01 se relève dans son mode de départ s’il est autorisé (tank déplié) ; sinon, ou décoché, il reste replié, vu par ses yeux.' }, standUp, ' Se relever à la sortie');
       standUpField.hidden = current.mechanism.opening !== 'facade';
       const choose = button('Choisir la capsule', () => host.select(current.id), 'Sélectionner la capsule dans la vue : la déplacer, la tourner (sa sortie), régler sa recharge');
       choose.dataset.robotChooseCapsule = '';
       body.push(field('Ouverture', opening), standUpField,
-        ...(current.mechanism.opening === 'facade' ? [hint('À la sortie, R-01 se relève dans son mode de départ s’il est autorisé (tank déplié) ; sinon, ou décoché, il reste replié, vu par ses yeux.')] : []),
         choose,
-        hint('La capsule fixe le départ : déplacez-la ou tournez-la pour changer l’endroit et la direction de sortie. Elle recharge aussi la batterie de R-01.'));
+        hint('La capsule fixe l’endroit et la direction du départ.'));
     } else {
       if (host.placeStart) {
         const place = button('Placer le départ dans la vue', () => host.placeStart!(), 'Cliquez ensuite un sol dans la vue');
@@ -164,7 +164,7 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
       const [x, y, z] = room.spawn;
       body.push(hint(`Départ : x ${x.toFixed(2)}, z ${z.toFixed(2)}${y ? `, sol à ${y.toFixed(2)} m` : ''}.${capsules.length ? ` ${capsules.length} capsule(s) dans le niveau servent de station de recharge.` : ''}`));
     }
-    return group('start', 'Départ', ...body);
+    return group('start', 'Départ', 'Où et comment R-01 commence le niveau. Une capsule de départ se déplace et se tourne dans la vue ; elle recharge aussi sa batterie.', ...body);
   }
 
   // ---- Stations de recharge ----
@@ -183,8 +183,8 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
       add.dataset.robotAddStation = '';
       body.push(add);
     }
-    body.push(hint('Garé sur les deux contacts d’une capsule ouverte, sans bouger, R-01 recharge sa batterie depuis la réserve de la capsule. La première capsule posée donne une batterie à R-01.'));
-    return group('stations', stations.length ? `Stations de recharge (${stations.length})` : 'Stations de recharge', ...body);
+    return group('stations', stations.length ? `Stations de recharge (${stations.length})` : 'Stations de recharge',
+      'Garé sur les deux contacts d’une capsule ouverte, sans bouger, R-01 recharge sa batterie depuis la réserve de la capsule. La première capsule posée donne une batterie à R-01.', ...body);
   }
 
   // ---- Animations du robot ----
@@ -220,7 +220,7 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
       open.dataset.robotAnimationNew = '';
       body.push(open);
     }
-    return group('animations', clips.length ? `Animations du robot (${clips.length})` : 'Animations du robot', ...body);
+    return group('animations', clips.length ? `Animations du robot (${clips.length})` : 'Animations du robot', 'Les animations du niveau qui font agir R-01 : aller à un point, regarder, réagir, actionner', ...body);
   }
 
   // ---- Modes ----
@@ -228,7 +228,7 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
    * Robot modes (ADR 0092): which shapes the player may take here, and the one at the start. Two
    * or more: the selector appears at the upper left of the player's view (M or a click).
    */
-  function modesBlock(): Node[] {
+  function modesGroup() {
     const allowed = allowedRobotModes(room.settings?.robotModes);
     const start = startRobotMode(room.settings?.robotModes);
     const grid = el('div', { className: 'robot-settings-modes' });
@@ -257,7 +257,7 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
       host.refresh();
     };
     const folding = el('label', { className: 'inline', title: 'Devant un conduit ou une cage d’escalier du tank, E replie le robot (tank compact), puis le redresse une fois sorti. À décocher pour une énigme où le joueur doit y penser seul.' },
-      fold, ' Repli automatique : E devant un conduit ou une cage d’escalier');
+      fold, ' Repli automatique devant un conduit (E)');
     // ROBOT-3b (greg, 2026-12-19): a trainee R-01, its arms under a straitjacket; the gripper is refused.
     const trainee = el('input', { type: 'checkbox', checked: room.settings?.trainee === true });
     trainee.dataset.robotTrainee = '';
@@ -266,9 +266,10 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
       host.refresh();
     };
     const apprentice = el('label', { className: 'inline', title: 'Les bras sont pris dans une camisole marquée TRAINEE / SUPERVISED TRAINING au dos : la pince est refusée (G), le reste marche (tête, saut, modes, lampe).' },
-      trainee, ' Robot stagiaire : camisole sur les bras, sans pince');
-    return [grid, folding, apprentice,
-      hint('Tank compact : tête repliée à l’avant du châssis, le robot passe plus bas ; toujours en vue robot, la tête regarde 30° en bas, 85° en haut et 12° sur les côtés. Tank debout : le robot actuel. Humanoïde : les yeux à hauteur de table. Le tank compact existe partout (conduits, batterie faible). Le sélecteur apparaît en haut à gauche du joueur (touches 1, 2, 3 ou clic).')];
+      trainee, ' Robot stagiaire (sans pince)');
+    return group('modes', 'Modes du robot',
+      'Tank compact : tête repliée à l’avant du châssis, le robot passe plus bas ; toujours en vue robot, la tête regarde 30° en bas, 85° en haut et 12° sur les côtés. Tank debout : le robot actuel. Humanoïde : les yeux à hauteur de table. Le tank compact existe partout (conduits, batterie faible). Le sélecteur apparaît en haut à gauche du joueur (touches 1, 2, 3 ou clic).',
+      grid, folding, apprentice);
   }
 
   function setRobotMode(id: RobotModeId, change: 'allow' | 'forbid' | 'start') {
@@ -290,6 +291,13 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
   }
 
   // ---- Capacités ----
+  /** How many capabilities this level sets, readable while the fold is closed. */
+  function capabilitiesTitle() {
+    const { capabilities, capabilityStates } = room.settings ?? {};
+    const set = capabilityIds.filter(id => capabilities?.[id] || Object.keys(capabilityStates?.[id] ?? {}).length).length;
+    return set ? `Capacités (${set} réglée${set > 1 ? 's' : ''})` : 'Capacités';
+  }
+
   function capabilitiesGroup() {
     const block = el('div', { className: 'robot-capabilities' });
     block.dataset.levelCapabilities = '';
@@ -304,7 +312,10 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
       select.title = 'Défaut : la capacité garde son comportement du moteur sans apparaître dans la barre du joueur';
       for (const value of ['start', 'disk', 'off'] as const) select.add(new Option(names[value], value));
       select.value = room.settings?.capabilities?.[id] ?? '';
-      select.onchange = () => setCapability(id, select.value as CapabilitySource | '');
+      select.onchange = () => {
+        setCapability(id, select.value as CapabilitySource | '');
+        if (host.document()) paint(latest());
+      };
       const state = el('span', { className: 'level-state' });
       state.dataset.capabilityState = id;
       // The icon as the HUD will show it when the level starts (same sprite, same states).
@@ -343,8 +354,7 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
       if (by) row.append(by);
       block.append(row);
     }
-    return group('capabilities', 'Capacités', block,
-      hint('« Dès le début » ou « Par disquette » : la capacité apparaît dans la barre du joueur (en haut à gauche). « Par disquette » : elle s’installe en insérant une disquette qui l’accorde dans un terminal de ZIA. « Défaut » la garde utilisable sans l’afficher ; « Désactivée » la retire. « Inconnue » : proposée mais absente de la barre au départ. « En panne » : refusée, en rouge. Les réactions (action « Capacité du robot ») les changent en jeu.'));
+    return group('capabilities', capabilitiesTitle(), '« Dès le début » ou « Par disquette » : la capacité apparaît dans la barre du joueur (en haut à gauche). « Par disquette » : elle s’installe en insérant une disquette qui l’accorde dans un terminal de ZIA. « Défaut » la garde utilisable sans l’afficher ; « Désactivée » la retire. « Inconnue » : proposée mais absente de la barre au départ. « En panne » : refusée, en rouge. Les réactions (action « Capacité du robot ») les changent en jeu.', block);
   }
 
   function setCapabilityStart(id: CapabilityId, key: 'hidden' | 'faulty', on: boolean) {
@@ -411,13 +421,14 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
     for (const input of [...Object.values(numbers), compact, start]) input.onchange = change;
     const reach = battery && battery.perMetre > 0 ? `Autonomie : environ ${Math.round(battery.capacity / battery.perMetre)} m en ligne droite (${Math.round(battery.capacity / battery.perMetre / ((battery.compactFactor ?? COMPACT_BATTERY_FACTOR) || 1))} m replié), sans action ni lampe.` : '';
     return group('battery', battery ? 'Batterie (limitée)' : 'Batterie',
+      'Lampe faible ×0,5, forte ×2,5. Replié en tank compact, R-01 ne paie que son pourcentage de chaque coût (50 % par défaut). Batterie vide : écran noir « LOW BATTERY » et retour au démarrage pour relancer le niveau depuis zéro.',
       el('label', { className: 'inline' }, enabled, ' Exploration à batterie limitée'),
       el('div', { className: 'robot-numbers' },
         field('Capacité', numbers.capacity), field('Charge au départ (%)', start),
         field('Par mètre parcouru', numbers.perMetre), field('Par radian tourné', numbers.perRadian),
         field('Par seconde de lampe', numbers.lampPerSecond), field('Par action', numbers.perAction), field('Par seconde au repos', numbers.idlePerSecond),
         field('Replié (tank compact) : % de la conso', compact)),
-      hint(`${reach ? `${reach} ` : ''}Lampe faible ×0,5, forte ×2,5. Replié en tank compact, R-01 ne paie que ce pourcentage de chaque coût (50 % par défaut). Batterie vide : écran noir « LOW BATTERY » et retour au démarrage pour relancer le niveau depuis zéro.`));
+      ...(reach ? [hint(reach)] : []));
   }
 
   // ---- Réactions d'inactivité ----
@@ -447,7 +458,7 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
     range.onchange = () => commit(withSettings(latest(), { fallHold: Math.abs(range.valueAsNumber - 0.8) < 1e-6 ? undefined : range.valueAsNumber }));
     const slider = el('label', { className: 'settings-slider' }, 'Chute vue', range, shown);
     slider.title = 'R-01 tombe dans le noir, la caméra reste au-dessus du trou, puis il repart (0 : aussitôt)';
-    return group('fall', 'En cas de chute', choices, slider,
+    return group('fall', 'En cas de chute', 'Où R-01 repart après une chute dans un trou noir', choices, slider,
       hint(pits ? `Chute dans un des ${pits} trou(s) noir(s) du niveau.` : 'Aucun trou noir dans le niveau : posez-en un depuis « Plateformes ».'));
   }
 
@@ -472,8 +483,8 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
     delay.onchange = change;
     const d = reactions?.delay ?? IDLE_DELAY.default;
     return group('idle', 'Réactions d’inactivité',
+      `Sans touche ni souris pendant ${d} s : coup d’œil alentour, ou vertige face à un vide de plus de 30 cm. Puis regard vers le joueur (${Math.round(d * 1.5)} s), soupirs (${d * 2} s), somnolence (${d * 3} s) et sommeil (${d * 4} s). Présentation seulement : rien ne change dans le jeu.`,
       el('label', { className: 'inline' }, enabled, ' Le robot réagit quand le joueur ne touche à rien'),
-      field('Délai (s)', delay),
-      hint(`Sans touche ni souris pendant ${d} s : coup d’œil alentour, ou vertige face à un vide de plus de 30 cm. Puis regard vers le joueur (${Math.round(d * 1.5)} s), soupirs (${d * 2} s), somnolence (${d * 3} s) et sommeil (${d * 4} s). Présentation seulement : rien ne change dans le jeu.`));
+      field('Délai (s)', delay));
   }
 }

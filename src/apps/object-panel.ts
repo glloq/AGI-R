@@ -8,6 +8,9 @@ import { consoleFaces, faceIds, type FaceId } from '../content/console-faces';
 import { surfacePresetPicker } from './surface-preset-picker';
 import type { Face } from '../content/surface-materials';
 import { ceilingLightsPanel } from './ceiling-lights-panel';
+import { isProjector } from '../content/projectors';
+import { clipIds, clipNames } from '../content/screen-clips';
+import { projectorSection } from './projector-panel';
 import { isZiaScreenModel, ziaColours, ziaTints, ziaTintWords } from '../content/zia-screens';
 import { aiCast, aiCastIds, castOf } from '../content/ai-cast';
 import { DEFAULT_SCORE_LINES, SCORE_ROWS, SCORE_WHEN_WORDS, scoreLineIds, scoreLineLabel, scoreWhen, type ScoreLineId, type ScoreSettings } from '../content/score-board';
@@ -22,6 +25,7 @@ import { mechanismTraits } from '../content/mechanism-traits';
 import { normalizeAnswer } from '../content/answers';
 import { defaultPositions, positionAt, positionsOfDetents, positionsText, type Positions } from '../content/positions';
 import { comparisonText, type Comparison } from '../content/signal-compare';
+import { lineOfPiece } from '../content/conveyor-line';
 import { addDetent, facingChoices, makeTravel, mechanismFields, mechanismHints, moveDetent, removeDetent, readTravel, resizePattern, shownNumber, storedNumber, travelDirections, type Field } from '../content/mechanism-fields';
 import type { mountSandboxEditor } from './sandbox-editor';
 import { capabilityIds, capabilityLabels, type CapabilityId } from '../content/level-settings';
@@ -29,20 +33,24 @@ import { el, field } from './dom';
 import { AMBIENCE_LABELS, isAmbiencePoint } from '../content/pieces';
 import { MAX_SOUND_REACH, MIN_SOUND_REACH } from '../content/sound-cues';
 import { SOUND_LOOPS, type SoundLoopKind } from '../content/sound-loops';
-import { levelIssues } from '../content/level-checks';
+import { levelReview, reviewCount } from '../content/level-review';
+import type { LogicOpen } from '../content/level-logic';
 import type { LevelTab } from './level-dialog';
 import { robotSettings } from './robot-settings';
 
 /** « À vérifier » of the room overview: this many issues, then « Tout voir ». */
 const ROOM_CHECKS = 4;
+/** Below this many objects of its own, a level still shows « Pour commencer ». */
+const STARTING_OBJECTS = 6;
 /** « Mécanismes de la salle » starts open up to this many. */
 const ROOM_MECHANISMS_OPEN = 24;
 import { cameraDiagrams } from './camera-panel';
 import { PUSH_SPEED, PUSH_STEP, PUSH_STEP_RANGE, PushBlocks } from '../runtime/push-blocks';
 import { FRAME_STYLES } from '../content/opening-frame';
-import { applyFloorPlan, applyRoomTheme, editLamp, LAMP_LOOK_SPECS, leadsNowhere, OPENING_DEFAULTS, planLamps, restyleDoor, robotLeaf, type DoorFrame, roomHeight, roomRaise, ROOM_RAISES, withRoomHeight, withRoomRaise, type LampLook } from '../content/floor-plan';
+import { applyFloorPlan, applyRoomTheme, editLamp, isPlanLamp, LAMP_LOOK_SPECS, leadsNowhere, OPENING_DEFAULTS, planLamps, restyleDoor, robotLeaf, type DoorFrame, roomHeight, roomRaise, ROOM_RAISES, withRoomHeight, withRoomRaise, type LampLook } from '../content/floor-plan';
 import { DOOR_LOOK_SPECS, doorMotionsFor, PILLAR_LOOKS, ROOM_THEMES, type DoorLook, type PillarShape, type RoomTheme } from '../content/floor-plan-data';
 import { clampDuctHeight, DUCT_ELEVATIONS, DUCT_FIT_TEXT, DUCT_HEIGHTS, DUCT_LOOKS, ductClimbs, ductElevation, ductFit, ductLevels, ductHeight, ductLook, type DuctLook } from '../content/floor-plan-ducts';
+import { OPENING_COMMANDED, openingCommanded, planDoorOf, withoutOpening } from '../content/plan-openings';
 import { planElementLabel, planElementOf, type PlanElement } from '../content/floor-plan-element';
 import { restyleDuct, setDuctLayout } from '../content/floor-plan-ops';
 import { lampPicker } from './plan/lamp-picker';
@@ -99,15 +107,7 @@ type Artwork = (typeof ArtworkIds)[number];
  * undo step; there is no « Apply » button.
  * `openLevel`: opens « Réglages niveau » (every setting of the level, docs/33).
  */
-/** The opening of the plan a generated part belongs to (its leaf, frame, lintel, sill, steps or zone). */
-export function planDoorOf(plan: Pick<FloorPlan, 'doors'>, id: string) {
-  const match = /^plan-(door|leaf|frame|lintel|sill|zone|step)-(.+)$/.exec(id);
-  if (!match) return undefined;
-  // A step ends with its side (« plan-step-<door>-1 »); every other part with the door's id.
-  return match[1] === 'step' ? plan.doors.find(item => match[2]!.startsWith(`${item.id}-`)) : plan.doors.find(item => item.id === match[2]);
-}
-
-export function mountObjectPanel(container: HTMLElement, editor: Editor, actions: { openPlan?: (focus?: PlanElement) => void; planSlot?: HTMLElement; openLevel?: (tab?: LevelTab) => void; arm?: (tool: 'aim' | 'spawn') => void; reading?: HTMLElement; addStation?: () => void; animate?: (clip?: string) => void; editLight?: { get(): EditLight; set(mode: EditLight): void }; openLights?: () => void } = {}) {
+export function mountObjectPanel(container: HTMLElement, editor: Editor, actions: { openPlan?: (focus?: PlanElement) => void; planSlot?: HTMLElement; openLevel?: (tab?: LevelTab) => void; arm?: (tool: 'aim' | 'spawn') => void; reading?: HTMLElement; addStation?: () => void; addPiece?: (piece: string) => void; animate?: (clip?: string) => void; editLight?: { get(): EditLight; set(mode: EditLight): void }; openLights?: () => void; openLogic?: (target: LogicOpen) => void } = {}) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let shown = '';
   /** The tab over a wall, floor or ceiling (q. 891), kept from one choice to the next. */
@@ -213,7 +213,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   }
 
   function lightSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'light' }>) {
-    const section = el('section', {}, el('h3', {}, 'Éclairage'), el('p', { className: 'hint' }, 'Aperçu immédiat dans la vue. Un spot à ombre est fonctionnel (un par salle, actif dans tous les profils) ; une lampe ponctuelle à ombre dépend du budget du profil. Toutes les lampes : Outils › Architecture › Lampes.'));
+    const section = el('section', {}, el('h3', { title: 'Aperçu immédiat dans la vue. Un spot à ombre est fonctionnel (un par salle, actif dans tous les profils) ; une lampe ponctuelle à ombre dépend du budget du profil. Toutes les lampes : Outils › Architecture › Lampes.' }, 'Éclairage'));
     const looks = lampLookPicker(entity, mechanism);
     if (looks) section.append(looks);
     const slider = (label: string, min: number, max: number, step: number, value: number, unit: (v: number) => string, change: (v: number) => Entity) => {
@@ -252,6 +252,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     } else {
       section.append(el('label', { className: 'inline' }, shadows, ' Ombres portées (selon le budget du profil ; recalculées quand un objet bouge)'));
     }
+    // A lamp of the plan (PIECES-22): its model says its kind; it is removed with Suppr like any lamp.
+    if (isPlanLamp(entity)) return section;
     // Kind and look of the fixture; the direction of a spot (also set by « Viser une cible »).
     const kind = el('select');
     kind.add(new Option('Lumière ponctuelle', 'point'));
@@ -288,7 +290,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
    */
   async function screenSection(entity: Entity) {
     const { paintArtwork } = await import('../rendering/surfaces/artworks');
-    const section = el('section', { className: 'screen-section' }, el('h3', {}, 'Écran'));
+    const section = el('section', { className: 'screen-section' }, el('h3', {}, isProjector(entity.model) ? 'Image projetée' : 'Écran'));
+    const projector = isProjector(entity.model);
     section.dataset.screenSection = '';
     const shown = entity.screen;
     const mode = shown ? shown.show : entity.zia ? 'zia' : 'kit';
@@ -308,7 +311,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     };
     const choose = el('select', {});
     choose.dataset.screenShow = '';
-    for (const [value, label] of [['zia', 'Le visage de ZIA'], ['image', 'Une image fixe'], ['slides', 'Une petite vidéo (images qui défilent)'], ['scores', 'Le tableau des scores de la partie'], ['off', 'Rien : écran éteint'], ['kit', 'Le dessin du kit (décor)']] as const) choose.add(new Option(label, value));
+    for (const [value, label] of [['zia', 'Le visage d’une IA'], ['image', 'Une image fixe'], ['slides', 'Une petite vidéo (images qui défilent)'], ['clip', 'Une animation en boucle'], ['scores', 'Le tableau des scores de la partie'], ['off', projector ? 'Rien : projecteur éteint' : 'Rien : écran éteint'], ['kit', 'Le dessin du kit (décor)']] as const) if (!projector || (value !== 'scores' && value !== 'kit') || value === mode) choose.add(new Option(label, value));
     choose.value = mode;
     const images = shown?.images ?? [];
     choose.onchange = () => {
@@ -316,11 +319,21 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       if (value === 'zia') return save(undefined, true);
       if (value === 'kit') return save(undefined, false);
       if (value === 'off') return save({ ...shown, show: 'off' });
+      if (value === 'clip') return save({ ...shown, show: 'clip', clip: shown?.clip ?? 'countdown' });
       if (value === 'scores') return save({ show: 'scores', ...(shown?.scores ? { scores: shown.scores } : {}) });
       save({ ...shown, show: value as 'image' | 'slides', images: images.length ? (value === 'image' ? images.slice(0, 1) : images) : ['landscape'] });
     };
-    section.append(field('Ce que montre l’écran', choose));
+    section.append(field(projector ? 'Ce qu’il projette' : 'Ce que montre l’écran', choose));
     if (shown?.show === 'scores') section.append(scoreSection(shown, save));
+    else if (shown?.show === 'clip') {
+      // Lot PROJ-1: an animation drawn by the engine, for a flat screen as for a projector.
+      const clips = el('select', {});
+      clips.dataset.screenClip = '';
+      for (const id of clipIds) clips.add(new Option(clipNames[id], id));
+      clips.value = shown.clip ?? 'countdown';
+      clips.onchange = () => save({ ...shown, clip: clips.value as typeof clipIds[number] });
+      section.append(field('Animation', clips));
+    }
     else if (shown && shown.show !== 'off') {
       // The images: one for a still image; for a video, each click adds or removes one, in that order.
       const grid = el('div', { className: 'settings-tiles screen-images' });
@@ -346,7 +359,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         save(on ? rest : { ...rest, colour: false });
       }));
     }
-    section.append(ziaSection(entity, mode === 'zia'));
+    if (!projector || mode === 'zia') section.append(ziaSection(entity, mode === 'zia'));
     return section;
   }
 
@@ -875,7 +888,9 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       open.onclick = () => actions.openLevel!();
       section.append(open);
     }
-    section.append(checksPart(room), mechanismsPart(room),
+    section.append(checksPart(room), mechanismsPart(room));
+    // The first steps are for a level just started: once it is furnished, they only take the place.
+    if (room.entities.filter(entity => !entity.structure && !entity.id.startsWith('plan-')).length < STARTING_OBJECTS) section.append(
       el('h4', {}, 'Pour commencer'),
       el('ul', { className: 'room-start hint' },
         el('li', {}, 'Ajouter : un outil ou un objet du catalogue (à gauche), glissé dans la vue.'),
@@ -889,12 +904,31 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   function checksPart(room: Room) {
     const part = el('div', { className: 'room-checks' });
     part.dataset.roomChecks = '';
-    const issues = levelIssues(room);
+    const review = levelReview(room);
+    const { errors } = reviewCount(review);
+    // What is only unfinished (no end yet) is said, never counted as a problem.
+    const issues = review.filter(item => item.severity !== 'todo');
+    const todo = review.filter(item => item.severity === 'todo').map(item => {
+      const line = el('p', { className: 'hint' }, item.text);
+      line.dataset.reviewTodo = '';
+      if (item.add && actions.addPiece) {
+        const { piece, label } = item.add;
+        const add = el('button', { type: 'button', className: 'link-button', title: 'Posée au centre de la vue et choisie : glissez-la à l’arrivée du niveau' }, label);
+        add.dataset.reviewAdd = piece;
+        add.onclick = () => actions.addPiece!(piece);
+        line.append(' ', add);
+      }
+      if (item.tab === 'objectives' && actions.openLevel) {
+        const go = el('button', { type: 'button', className: 'link-button', title: 'Réglages du niveau, onglet Objectifs' }, 'Objectifs…');
+        go.onclick = () => actions.openLevel!('objectives');
+        line.append(' ', go);
+      }
+      return line;
+    });
     if (!issues.length) {
-      part.append(el('p', { className: 'hint' }, '✓ Aucun problème détecté.'));
+      part.append(el('p', { className: 'hint' }, '✓ Aucun problème détecté.'), ...todo);
       return part;
     }
-    const errors = issues.filter(issue => issue.severity === 'error').length;
     part.append(el('h4', {}, `À vérifier (${issues.length}${errors ? `, dont ${errors} erreur${errors > 1 ? 's' : ''}` : ''})`));
     const list = el('ul', { className: 'room-list' });
     for (const issue of issues.slice(0, ROOM_CHECKS)) {
@@ -902,6 +936,12 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       if (issue.entity && room.entities.some(entity => entity.id === issue.entity)) {
         const go = el('button', { type: 'button', className: 'link-button', title: 'Choisir l’objet concerné' }, 'Choisir');
         go.onclick = () => editor.select(issue.entity);
+        item.append(' ', go);
+      } else if (issue.open && actions.openLogic) {
+        const target = issue.open;
+        const go = el('button', { type: 'button', className: 'link-button', title: 'Ouvrir la ligne concernée, dans l’onglet qui la règle' }, 'Ouvrir');
+        go.dataset.reviewOpen = target.at;
+        go.onclick = () => actions.openLogic!(target);
         item.append(' ', go);
       } else if (issue.tab === 'robot') {
         // R-01's settings are in this inspector (greg 2026-12-11).
@@ -922,6 +962,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       all.onclick = () => actions.openLevel!('checks');
       part.append(all);
     }
+    part.append(...todo);
     return part;
   }
 
@@ -971,7 +1012,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   const withMechanism = <T extends Mechanism>(entity: Entity, patch: Partial<T>) =>
     update(entity.id, item => ({ ...item, mechanism: { ...(item.mechanism as T), ...patch } }) as Entity);
   /** What drives an entity's input, in words (links of the room). */
-  const drivenBy = (entity: Entity, lead = 'S’ouvre quand', none = 'Rien ne l’ouvre encore : reliez un interrupteur, une plaque ou un terminal dans « Connexions » ci-dessous.', active = true) => {
+  const drivenBy = (entity: Entity, lead = 'S’ouvre quand', none = 'Rien ne l’ouvre encore : reliez un interrupteur, une plaque ou un terminal dans « Liens » ci-dessous.', active = true) => {
     const room = editor.document;
     const sources = room?.links.filter(link => link.to === entity.id && link.input === 'in').map(link => room.entities.find(item => item.id === link.from)?.label ?? link.from) ?? [];
     return sources.length ? `${lead} : ${sources.join(' ou ')}${active ? ' est actif' : ''}.` : none;
@@ -982,8 +1023,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
    * exits say it in their own section.
    */
   function drivenLine(entity: Entity, mechanism: Mechanism) {
-    const steps = 'Rien ne la commande encore : reliez un levier ou une manivelle dans « Connexions » ci-dessous.';
-    const wire = 'Rien ne le commande encore : reliez une commande dans « Connexions » ci-dessous.';
+    const steps = 'Rien ne la commande encore : reliez un levier ou une manivelle dans « Liens » ci-dessous.';
+    const wire = 'Rien ne le commande encore : reliez une commande dans « Liens » ci-dessous.';
     const source = editor.document?.links.find(link => link.to === entity.id && link.input === 'in');
     const sourceEntity = source ? editor.document?.entities.find(item => item.id === source.from) : undefined;
     const line = mechanism.type === 'light' ? drivenBy(entity, 'S’allume quand', 'Aucune commande : elle suit « Allumée au départ ».')
@@ -993,7 +1034,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
             : mechanism.type === 'optical-filter' && mechanism.controlled ? drivenBy(entity, 'Se met en place quand', wire)
               : mechanism.type === 'compare' ? (sourceEntity
                 ? `Actif quand « ${sourceEntity.label} » ${comparisonText(mechanism as Comparison, ['lever', 'crank', 'selector', 'step-button'].includes(sourceEntity.mechanism?.type ?? ''))}.`
-                : 'Rien à comparer encore : reliez un levier, une manivelle ou une somme dans « Connexions » ci-dessous.')
+                : 'Rien à comparer encore : reliez un levier, une manivelle ou une somme dans « Liens » ci-dessous.')
                 : mechanism.type === 'slider' ? drivenBy(entity, 'Coulisse selon le cran de', steps, false)
                   : mechanism.type === 'aperture' ? drivenBy(entity, 'S’ouvre selon le cran de', steps, false)
                     : ['mirror', 'lens', 'splitter', 'prism', 'gear'].includes(mechanism.type) ? drivenBy(entity, 'Tourne selon le cran de', steps, false) : undefined;
@@ -1279,8 +1320,12 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     }, 'Encadrement changé');
     // AC-5: a low passage shut by a robot flap or a grille opens like a door.
     const leaf = door.kind === 'door' || door.kind === 'sliding' || robotLeaf(plan, door);
-    const auto = leaf && !nowhere ? checkbox('S’ouvre à l’approche (décochée : attend un signal à câbler)', door.auto ?? false, value => withDoor(item => ({ ...item, auto: value }), value ? 'La porte s’ouvre à l’approche' : 'La porte attend un signal')) : undefined;
+    const auto = leaf && !nowhere ? checkbox('S’ouvre à l’approche', door.auto ?? false, value => withDoor(item => ({ ...item, auto: value }), value ? 'La porte s’ouvre à l’approche' : 'La porte attend un signal')) : undefined;
     auto?.querySelector('input')?.setAttribute('data-inspector-door-auto', '');
+    if (auto) auto.title = 'Décochée : la porte attend un signal, à relier dans « Liens »';
+    // What opens it, said on its leaf: the plan rewrites the leaf's motion, so the generic « Porte »
+    // sheet (whose changes the next edit of the plan would undo) is not shown for it.
+    const driven = entity.mechanism?.type === 'door' && entity.id === `plan-door-${door.id}` ? [el('p', { className: 'hint' }, drivenBy(entity))] : [];
     // AC-3b (docs/93): the door drawn part-way open in the view, both leaves, the document unchanged.
     const leaves = room.entities.filter(item => item.id === `plan-door-${door.id}` || item.id === `plan-leaf-${door.id}`).map(item => item.id);
     const trial = el('input', { type: 'range', min: '0', max: '1', step: '0.05', value: '0' });
@@ -1293,20 +1338,16 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     remove.onclick = () => {
       // A door that a reaction or a wire commands stays: the author removes that first (Orchestrer).
       const current = editor.document;
-      const parts = [`plan-door-${door.id}`, `plan-leaf-${door.id}`];
-      const used = current && JSON.stringify([current.reactions ?? [], current.links ?? []]);
-      if (used && parts.some(id => used.includes(`"${id}"`))) {
-        editor.report('Cette porte est commandée dans « Orchestrer » (une réaction ou un fil) : retirez d’abord cette commande, puis supprimez la porte.');
+      if (current && openingCommanded(current, door.id)) {
+        editor.report(OPENING_COMMANDED);
         return;
       }
-      commit(plan => ({ ...plan, doors: plan.doors.filter(item => item.id !== door.id) }), 'Ouverture supprimée');
+      commit(plan => withoutOpening(plan, door.id), 'Ouverture supprimée');
     };
-    const section = el('section', {}, el('h3', {}, 'Portes et ouvertures'), el('p', { className: 'hint' }, `${OPENING_DEFAULTS[door.kind].label} « ${door.id} » : tous ses réglages ici.`),
-      el('p', { className: 'hint' }, nowhere
-        ? 'Aucune pièce derrière : la porte reste fermée (porte, porte murée, chatière, grille). Ajoutez une pièce derrière dans « Plan » pour l’ouvrir.'
-        : 'Une pièce derrière : passage, arche, passage bas ou porte qui s’ouvre, dans l’aspect choisi.'),
-      el('h4', {}, 'Type et modèle'), picker.element, size('width', 'Largeur (m)'), size('height', 'Hauteur (m)'), field('Encadrement', frame),
-      ...(auto ? [auto] : []), ...(tryRow ? [tryRow] : []), remove);
+    const section = el('section', {}, el('h3', { title: `${OPENING_DEFAULTS[door.kind].label} « ${door.id} » du plan` }, 'Portes et ouvertures'),
+      ...(nowhere ? [el('p', { className: 'hint' }, 'Aucune pièce derrière : la porte reste fermée. Ajoutez-en une dans « Pièces » pour l’ouvrir.')] : []),
+      picker.element, el('div', { className: 'inspector-pair' }, size('width', 'Largeur (m)'), size('height', 'Hauteur (m)')), field('Encadrement', frame),
+      ...(auto ? [auto] : []), ...driven, ...(tryRow ? [tryRow] : []), remove);
     section.dataset.inspectorDoor = door.id;
     return section;
   }
@@ -1343,7 +1384,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   function exitSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'exit' }>) {
     return el('section', {}, el('h3', {}, 'Sortie'),
       checkbox('Verrouillée au départ (un signal la déverrouille)', mechanism.locked, locked => withMechanism<typeof mechanism>(entity, { locked })),
-      ...(mechanism.locked ? [el('p', { className: 'hint' }, drivenBy(entity, 'Se déverrouille quand', 'Rien ne la déverrouille encore : reliez une commande dans « Connexions » ci-dessous.'))] : []),
+      ...(mechanism.locked ? [el('p', { className: 'hint' }, drivenBy(entity, 'Se déverrouille quand', 'Rien ne la déverrouille encore : reliez une commande dans « Liens » ci-dessous.'))] : []),
       el('p', { className: 'hint' }, 'Le robot quitte la salle en la franchissant ; dans une campagne, elle mène à la salle suivante.'));
   }
   /** An ambience point (lot AMBIANCES-1): its continuous sound, volume and reach, as in the atelier Sons. */
@@ -1369,7 +1410,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   function switchSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'switch' }>) {
     return el('section', {}, el('h3', {}, 'Interrupteur'),
       checkbox('Allumé au départ', mechanism.initial, initial => withMechanism<typeof mechanism>(entity, { initial })),
-      el('p', { className: 'hint' }, 'E le bascule. Sa sortie commande ce qui lui est relié (Connexions).'));
+      el('p', { className: 'hint' }, 'E le bascule. Sa sortie commande ce qui lui est relié (« Liens »).'));
   }
   function timedSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'timed-button' }>) {
     return el('section', {}, el('h3', {}, 'Bouton temporisé'),
@@ -1630,7 +1671,11 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   function genericSection(entity: Entity, mechanism: Mechanism): HTMLElement | undefined {
     const section = el('section', {}, el('h3', {}, mechanismNames[mechanism.type]));
     const fine = el('details', { className: 'settings-advanced' }, el('summary', {}, 'Réglages fins'));
+    // Way and speed of a drawn line belong to the line (« Convoyeur tracé »): set on one piece, they
+    // would be lost at the next change of the line.
+    const line = mechanism.type === 'conveyor' && editor.document && lineOfPiece(editor.document, entity);
     for (const [key, spec] of Object.entries(mechanismFields[mechanism.type]) as [string, Field][]) {
+      if (line && (key === 'axis' || key === 'speed')) continue;
       if (spec.kind === 'custom' || spec.kind === 'elsewhere' || (spec.when && !spec.when(mechanism))) continue;
       const control = mechanismField(entity, mechanism, key, spec);
       if (!control) continue;
@@ -1968,7 +2013,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       else if (mechanism?.type === 'terminal') section = terminalSection(entity, mechanism);
       else if (mechanism?.type === 'item' && mechanism.disk) section = await diskSection(entity, mechanism);
       else if (mechanism?.type === 'item') section = itemSection(entity, mechanism);
-      else if (mechanism?.type === 'door') section = doorSection(entity, mechanism);
+      else if (mechanism?.type === 'door') section = planDoor ? undefined : doorSection(entity, mechanism);
       else if (mechanism?.type === 'exit') section = exitSection(entity, mechanism);
       else if (mechanism?.type === 'switch') section = switchSection(entity, mechanism);
       else if (mechanism?.type === 'timed-button') section = timedSection(entity, mechanism);
@@ -1982,7 +2027,11 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       if (section) body.append(section);
       if (rewardable(entity)) body.append(rewardSection(room, entity));
       // A screen of the kit (lot Z-2): ZIA may show her face on it.
-      if (isZiaScreenModel(entity.model)) body.append(await screenSection(entity));
+      if (isZiaScreenModel(entity.model) || isProjector(entity.model)) body.append(await screenSection(entity));
+      if (isProjector(entity.model) && (entity.screen || entity.zia)) body.append(projectorSection(entity, {
+        room: () => editor.document, change: next => update(entity.id, next), aim: actions.arm ? () => actions.arm!('aim') : undefined,
+        range: rangeField, field, checkbox,
+      }));
       if (mechanism && logicMechanisms.includes(mechanism.type)) body.append(backstageSection(entity));
       const driven = mechanism ? drivenLine(entity, mechanism) : undefined;
       if (driven) (section ?? body).append(driven);

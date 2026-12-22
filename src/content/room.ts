@@ -7,6 +7,8 @@ import { artworkIds, faces, frameStyles, IMAGE_ID, isPictureId, POSTER_ID, isSur
 import { bundledImage } from './image-library';
 import { faceIds } from './console-faces';
 import { isZiaScreenModel, ziaTints } from './zia-screens';
+import { isProjector, pictureFormats } from './projectors';
+import { clipIds } from './screen-clips';
 import { aiCastIds } from './ai-cast';
 import { VOICE_LIMITS, voiceBases } from './voix/voices';
 import { scoreSettingsSchema } from './score-board';
@@ -950,13 +952,17 @@ export const floorPlanSchema = z.strictObject({
   /**
    * Ceiling lamps placed one by one (v38), besides the generated ones of a room (`lights`): their
    * centre, their look (a kit lamp; absent, the lamp of the room's theme) and a quarter turn for
-   * the long ones (a strip along Z).
+   * the long ones (a strip along Z). What the author set on it in the 3D view (PIECES-22), absent as
+   * its room gives it: `drop` (m a pendant hangs), `lower` (m under its usual place), `color`,
+   * `intensity`, `range`, `on`, `shadows`.
    */
   lamps: z._default(z.array(z.strictObject({
     id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(MAX_STOREY))), x: coordinate, z: coordinate,
     look: z.optional(z.enum(LAMP_LOOKS)),
     turn: z.optional(z.boolean()),
-  })).check(z.maxLength(48)), []),
+    drop: z.optional(num(0.2, 1.2)), lower: z.optional(num(0, 10)), color: z.optional(color),
+    intensity: z.optional(num(0, 20)), range: z.optional(pos(20)), on: z.optional(z.boolean()), shadows: z.optional(z.boolean()),
+  })).check(z.maxLength(192)), []),
   /**
    * Interior walls (v36): walls drawn inside one room, corner by corner, from the floor to the
    * ceiling, that do not split it in two rooms (a screen, a recess, a maze). Each is a path of 2
@@ -1615,12 +1621,24 @@ export const roomDocumentSchema = z.strictObject({
      */
     screen: z.optional(z.strictObject({
       /** Lot Z-13 (optional value, no schema bump): `scores`, the score board of the play. */
-      show: z.enum(['image', 'slides', 'off', 'scores']),
+      show: z.enum(['image', 'slides', 'off', 'scores', 'clip']),
+      /** Lot PROJ-1 (optional): the animation of `show: 'clip'` (`screen-clips.ts`). */
+      clip: z.optional(z.enum(clipIds)),
       images: z.optional(z.array(z.enum(artworkIds)).check(z.minLength(1), z.maxLength(8))),
       seconds: z.optional(num(0.5, 30)),
       colour: z.optional(z.boolean()),
       /** Lot Z-13: the lines of the score board, what lights it (`score-board.ts`). */
       scores: z.optional(scoreSettingsSchema),
+    })),
+    /**
+     * Lot PROJ-1 (docs/135, optional, no schema bump): how a projector of the kit throws `screen`
+     * (or `zia`) on the surface in front of it: the width of the picture (m), the tilt of its lens
+     * (degrees, positive downwards), its format, its beam shown in the air or not.
+     */
+    projection: z.optional(z.strictObject({
+      width: num(0.3, 8), pitch: num(-90, 90),
+      format: z.optional(z.enum(pictureFormats)),
+      beam: z.optional(z.boolean()),
     })),
     /**
      * Imported model drawn instead of the kit (v19, docs/37): the id of a model stored with the
@@ -1912,9 +1930,12 @@ export const roomDocumentSchema = z.strictObject({
   }
   // ZIA shows only on a screen of the kit (v86).
   room.entities.forEach((entity, index) => {
-    if (entity.zia && !isZiaScreenModel(entity.model)) context.addIssue({ code: 'custom', path: ['entities', index, 'zia'], message: 'ZIA ne s’affiche que sur un écran du kit (moniteur, télé, écran mural…).' });
-    if (entity.screen && !isZiaScreenModel(entity.model)) context.addIssue({ code: 'custom', path: ['entities', index, 'screen'], message: 'Seul un écran plat du kit montre une image (moniteur, télé, grand écran…).' });
-    if (entity.screen && entity.screen.show !== 'off' && entity.screen.show !== 'scores' && !entity.screen.images?.length) context.addIssue({ code: 'custom', path: ['entities', index, 'screen', 'images'], message: 'Choisissez au moins une image pour cet écran.' });
+    if (entity.zia && !isZiaScreenModel(entity.model) && !isProjector(entity.model)) context.addIssue({ code: 'custom', path: ['entities', index, 'zia'], message: 'ZIA ne s’affiche que sur un écran du kit (moniteur, télé, écran mural…).' });
+    if (entity.screen && !isZiaScreenModel(entity.model) && !isProjector(entity.model)) context.addIssue({ code: 'custom', path: ['entities', index, 'screen'], message: 'Seul un écran plat du kit montre une image (moniteur, télé, grand écran…).' });
+    if (entity.screen && entity.screen.show !== 'off' && entity.screen.show !== 'scores' && entity.screen.show !== 'clip' && !entity.screen.images?.length) context.addIssue({ code: 'custom', path: ['entities', index, 'screen', 'images'], message: 'Choisissez au moins une image pour cet écran.' });
+    if (entity.screen?.show === 'clip' && !entity.screen.clip) context.addIssue({ code: 'custom', path: ['entities', index, 'screen', 'clip'], message: 'Choisissez une animation pour cet écran.' });
+    if (entity.screen?.show === 'scores' && isProjector(entity.model)) context.addIssue({ code: 'custom', path: ['entities', index, 'screen', 'show'], message: 'Le tableau des scores s’affiche sur un écran plat, pas par un projecteur.' });
+    if (entity.projection && !isProjector(entity.model)) context.addIssue({ code: 'custom', path: ['entities', index, 'projection'], message: 'Seul un projecteur du kit projette une image.' });
   });
   // Backstage: pure logic, or a sound point (a speaker with a background noise, SO-U6), and nothing
   // the robot could bump into.
@@ -2051,7 +2072,7 @@ export const roomDocumentSchema = z.strictObject({
         context.addIssue({ code: 'custom', path: ['entities', index, 'parent'], message: !entities.has(parent) ? 'Le parent lié n’existe pas.' : 'Liaison circulaire : un objet ne peut pas porter son propre parent.' });
       }
     }
-    if (room.entities[index]!.angle && (mechanism || room.entities[index]!.tilt || shape === 'ramp' || shape === 'stairs')) {
+    if (room.entities[index]!.angle && ((mechanism && !(mechanism.type === 'lamp' && isProjector(room.entities[index]!.model))) || room.entities[index]!.tilt || shape === 'ramp' || shape === 'stairs')) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'angle'], message: 'Seul un objet sans mécanisme, debout, qui n’est ni rampe ni escalier, tourne d’un angle libre : les mécanismes tournent par quarts de tour.' });
     }
     const shear = room.entities[index]!.shear;

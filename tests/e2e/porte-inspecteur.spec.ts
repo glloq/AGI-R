@@ -18,6 +18,18 @@ test('porte du plan : tous ses réglages dans l’inspecteur, qu’on clique le 
   const auto = page.locator('[data-inspector-door="porte-reunion"] [data-inspector-door-auto]');
   await expect(auto).toBeVisible();
 
+  // INSPECTEUR-6: its leaf asks how it opens and its model once, in the plan's tabs.
+  await selectEntity(page, 'plan-door-porte-reunion');
+  await expect(page.locator('[data-inspector-door="porte-reunion"]')).toBeVisible();
+  await expect(page.locator('[data-panel="right"] [data-field="door-motion"]')).toHaveCount(0);
+  await expect(page.locator('[data-model-choice-label]')).toBeHidden();
+  // INSPECTEUR-7: its colour is kept by the plan, through its next change.
+  await page.locator('[data-edit-color]').evaluate((input: HTMLInputElement) => { input.value = '#aa3322'; input.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.locator('[data-inspector-door="porte-reunion"] [data-inspector-door-field="width"]').fill('1.1');
+  await page.locator('[data-inspector-door="porte-reunion"] [data-inspector-door-field="width"]').dispatchEvent('change');
+  await expect(page.locator('[data-inspector-door="porte-reunion"] [data-inspector-door-field="width"]')).toHaveValue('1.1');
+  await expect(page.locator('[data-edit-color]')).toHaveValue('#aa3322');
+
   // A door commanded in « Orchestrer » stays, and says why.
   await selectEntity(page, 'plan-door-porte-reserve');
   await page.locator('[data-inspector-door="porte-reserve"] [data-inspector-door-remove]').click();

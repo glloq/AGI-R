@@ -84,6 +84,8 @@ const EQUIPMENT_PICTURES: Record<EquipmentFamily, string> = {
   ambience: g('<path d="M8 22 Q18 6 28 22 T48 22 T68 22"/>'),
   display: g('<rect x="22" y="4" width="28" height="36"/><path d="M28 14 H44 M28 22 H44 M28 30 H38"/>'),
   machine: g('<rect x="14" y="6" width="44" height="26" rx="2"/><path d="M28 38 H44 M36 32 V38"/>'),
+  // PROJ-1: a projector and its beam on a canvas.
+  projector: g('<rect x="6" y="16" width="20" height="13" rx="2"/><path d="M10 29 V33 M22 29 V33"/><path d="M27 22 L50 9 M27 23 L50 36" stroke-opacity=".55"/><path d="M52 5 V40 L66 36 V9 Z"/>'),
   speaker: g('<path d="M16 16 H26 L38 6 V38 L26 28 H16 Z"/><path d="M46 14 Q54 22 46 30"/>'),
   camera: g('<rect x="12" y="14" width="34" height="18" rx="2"/><path d="M46 20 L60 13 V33 L46 26"/>'),
   // AC-4: a hand on a push button.
@@ -141,7 +143,7 @@ export const TOOL_GROUPS: readonly { readonly key: ToolFamily; readonly label: s
     { kind: 'doors', key: 'doors', name: 'Portes et trappes', help: 'portes, passages et trappes : choisis en images, posés d’un clic sur un mur de la vue (ils restent réglables dans le plan 2D)',
       picture: g('<rect x="24" y="6" width="24" height="34"/><path d="M24 6 L38 10 V44 L24 40" fill="#c9d1d6" fill-opacity=".25"/><circle cx="34" cy="24" r="1.5"/>') },
     family('stairs')] },
-  { key: 'medias', label: 'Affichage et médias', short: 'Médias', picture: FAMILY_PICTURES.medias, tools: [family('display'), family('machine'), family('speaker'), family('camera'), family('ambience')] },
+  { key: 'medias', label: 'Affichage et médias', short: 'Médias', picture: FAMILY_PICTURES.medias, tools: [family('display'), family('machine'), family('projector'), family('speaker'), family('camera'), family('ambience')] },
   // Lots AC-4, PF, E-7, MJ-1, MJ-2: actuators, platforms, mini-games.
   { key: 'interactions', label: 'Interactions', short: 'Interact.', picture: FAMILY_PICTURES.interactions, tools: [family('actuator'), family('platform'), family('minigame'),
     // Lot TELEPORT-1 (note 73): the duct's hidden teleport put in a door of the plan.
@@ -382,6 +384,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     project: host.project,
     ...(host.handles ? { handles: (list: readonly PointHandle[]) => { roomBalls = list; balls(); } } : {}),
     ...(host.hideForTool ? { hide: (ids: readonly string[]) => host.hideForTool!(ids) } : {}),
+    ...(host.select ? { select: (id: string) => host.select!(id) } : {}),
     ...(host.viewHeight ? { viewHeight: (y: number) => host.viewHeight!(y) } : {}),
   });
   sq<HTMLElement>('.route-side-main').append(roomTool.element);
@@ -631,6 +634,8 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
   }
 
   /** The catalogue's side (lot TR-5): kept up to date even while the window is closed. */
+  /** « Autres tracés » of the list, folded until asked. */
+  let othersOpen = false;
   function renderSide() {
     const room = host.room();
     const chosenId = lines.selected ?? tubes.selected;
@@ -727,12 +732,16 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     const familyOf = (route: typeof routes[number]) => (route.profile === 'barrier' && (route as { kind?: string }).kind === 'paint' ? 'marking' : assetOf(route.profile));
     const same = routes.filter(route => familyOf(route) === shownAsset);
     const others = routes.filter(route => familyOf(route) !== shownAsset);
+    // Folded until asked, unless the one chosen is among them.
+    const othersShown = othersOpen || others.some(route => route.id === chosenId);
     const item = (route: typeof routes[number]) => `<li${route.id === chosenId ? ' aria-current="true"' : ''}>
       <button type="button" class="route-item" data-route-item="${route.id}" title="Choisir ce tracé">${ASSET_ICONS[familyOf(route)]}<span class="route-swatch" style="--swatch:${swatchOf(route)}"></span><span class="route-item-name">${routeName(route)}</span></button>
       <button type="button" class="has-icon" data-route-remove="${route.id}" aria-label="Supprimer ${route.id}" title="Supprimer ce tracé">${icon('trash')}</button></li>`;
     list.innerHTML = !routes.length ? '<li class="route-empty">Aucun tracé : choisissez un outil, puis cliquez dans la vue.</li>'
       : `<li class="route-list-group" data-route-list-group="same">${TOOL_NAMES[shownAsset]} (${same.length})</li>${same.length ? same.map(item).join('') : '<li class="route-empty">Aucun encore : « Tracé libre » ou un modèle.</li>'}`
-        + (others.length ? `<li class="route-list-group" data-route-list-group="others">Autres tracés (${others.length})</li>${others.map(item).join('')}` : '');
+        + (others.length ? `<li class="route-list-group" data-route-list-group="others"><button type="button" class="route-others" data-route-others aria-expanded="${othersShown}">Autres tracés (${others.length})</button></li>${othersShown ? others.map(item).join('') : ''}` : '');
+    const more = list.querySelector<HTMLButtonElement>('[data-route-others]');
+    if (more) more.onclick = () => { othersOpen = !othersShown; renderSide(); };
     for (const button of list.querySelectorAll<HTMLButtonElement>('[data-route-item]')) button.onclick = () => {
       const route = routes.find(item => item.id === button.dataset.routeItem);
       if (!route) return;

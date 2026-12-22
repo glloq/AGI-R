@@ -2,7 +2,7 @@
 // de chaque pièce ; du mal pour créer une map avec plusieurs pièces au même niveau ») : tout depuis
 // l'outil « Pièces » de la vue 3D, sans ouvrir le plan 2D.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { fixtureRoom, openTestRoom, openTool } from './helpers';
+import { entityCount, fixtureRoom, openTestRoom, openTool, selectEntity } from './helpers';
 import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
@@ -41,7 +41,9 @@ test('Pièces : pièce collée reliée par un passage, hauteur libre, étage ajo
   // « Nouvelle pièce » drawn from outside up to just behind the hall's east wall (x = 3): set on
   // that wall, not a notch of the hall, and joined to it by a passage.
   await side.locator('[data-room-mode="room"]').click();
-  await expect(side.locator('[data-room-link]')).toHaveValue('passage');
+  // Full walls by default (PIECES-21); a passage when asked for.
+  await expect(side.locator('[data-room-link]')).toHaveValue('none');
+  await side.locator('[data-room-link]').selectOption('passage');
   const [from, to] = await screen(view, [[7, 0, 1], [2.8, 0, 5]]) as [[number, number], [number, number]];
   await drag(page, from, to);
   await expect(side.locator('[data-room-item]')).toHaveCount(3);
@@ -86,6 +88,65 @@ test('Pièces : pièce collée reliée par un passage, hauteur libre, étage ajo
   await drag(page, ball, above);
   await expect.poll(async () => Number((await view.getAttribute('data-room-heights'))!.split(';').find(item => item.startsWith(`${made} `))!.split(' ')[1])).toBeGreaterThan(3.6);
 
+});
+
+// PIECES-21 et PIECES-22 (greg, 2026-12-22 : « à l'ajout d'une pièce ça crée automatiquement une porte
+// que je ne peux pas modifier » ; « pareil pour les lumières »).
+test('Pièces : murs pleins par défaut, ouverture choisie dans son trou, changée puis supprimée', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 120_000);
+  await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.locator(hooks.leftTab.outils).click();
+  await openTool(left, 'rooms');
+  const side = left.locator('[data-room-side]');
+  await side.locator('[data-room-mode="room"]').click();
+  const [from, to] = await screen(view, [[7, 0, 1], [2.8, 0, 5]]) as [[number, number], [number, number]];
+  await drag(page, from, to);
+  await expect(side.locator('[data-room-item]')).toHaveCount(3);
+  await expect(side.locator('[data-room-message]')).toContainText('murs pleins');
+  await expect(view).toHaveAttribute('data-room-chosen-opening', '');
+
+  // The same room with a passage: its opening chosen by a click in its hole, another kind, gone.
+  await page.keyboard.press('Control+z');
+  await expect(side.locator('[data-room-item]')).toHaveCount(2);
+  await side.locator('[data-room-link]').selectOption('passage');
+  await drag(page, from, to);
+  await expect(side.locator('[data-room-message]')).toContainText('reliée par un passage');
+  const [[hx, hy]] = await screen(view, [[3, 1, 3]]) as [[number, number]];
+  await page.mouse.click(hx, hy);
+  await expect(view).toHaveAttribute('data-room-chosen-opening', /^porte-/);
+  const id = (await view.getAttribute('data-room-chosen-opening'))!;
+  await side.locator('[data-room-opening-kind]').selectOption('door');
+  await expect.poll(() => entityCount(page, `plan-door-${id}`)).toBe(1);
+  await expect(side.locator('[data-room-opening-kind]')).toHaveValue('door');
+  if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/ouverture-choisie.png` });
+  await side.locator('[data-room-opening-remove]').click();
+  await expect.poll(() => entityCount(page, `plan-door-${id}`)).toBe(0);
+  await expect(side.locator('[data-room-opening-box]')).toBeHidden();
+});
+
+test('ouverture et lampe du plan : choisies dans la vue, réglées et supprimées comme des objets', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 120_000);
+  await openTestRoom(page, fixtureRoom('salles/bureaux'), { edit: true });
+  const view = page.locator('canvas[data-robot-model]');
+  const remove = page.locator('[data-edit-delete]');
+  // « Suppr » on a part of an opening takes the whole opening.
+  await selectEntity(page, 'plan-lintel-porte-bureau-1');
+  await expect(remove).toBeEnabled();
+  await remove.click();
+  await expect.poll(() => entityCount(page, 'plan-lintel-porte-bureau-1')).toBe(0);
+  // A lamp made with its room: set, and it is a lamp of the plan of its own; then removed for good.
+  await selectEntity(page, 'plan-light-couloir-1');
+  await page.locator('[data-object-settings]').getByRole('checkbox', { name: 'Allumée au départ' }).uncheck();
+  await expect(view).toHaveAttribute('data-edit-selection', /^plan-lamp-lampe-/);
+  const lamp = (await view.getAttribute('data-edit-selection'))!;
+  await expect(page.locator('[data-object-settings]').getByRole('checkbox', { name: 'Allumée au départ' })).not.toBeChecked();
+  if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/lampe-reglee.png` });
+  await expect(remove).toBeEnabled();
+  await remove.click();
+  await expect.poll(() => entityCount(page, lamp)).toBe(0);
+  await expect.poll(() => entityCount(page, 'plan-light-couloir-1')).toBe(0);
 });
 
 test('Pièces : escalier posé, choisi, réglé, glissé et supprimé dans la vue ; cloison choisie puis supprimée (PIECES-7)', async ({ page }) => {

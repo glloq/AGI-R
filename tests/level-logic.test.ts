@@ -71,6 +71,8 @@ test('logique du niveau : contrôles croisés entre ateliers', () => {
     'La mémoire « Jamais écrite » est lue, mais rien ne l’écrit : elle garde sa valeur de départ.',
     'L’animation « Porte qui glisse » (mécanisme) n’est lancée par rien.',
     '« Lampe » est commandé par un fil et animé par « Porte qui glisse » : ce qui écrit en dernier l’emporte.',
+    '« Porte » reste fermée : rien ne l’ouvre.',
+    '« Plaque q » ne commande rien.',
   ]);
   const animation = logic.sections.find(section => section.system === 'animation')!.lines[0]!;
   expect(animation.detail).toBe('Mécanisme · rien ne la lance');
@@ -143,7 +145,8 @@ test('logique du niveau : les choix d’une étape ZIA et ses mots-clés envoien
     'envoyé par ZIA (mot-clé « k ») · reçu par réaction « Code »',
     'envoyé par réaction « Question » · reçu par réaction « Réponse »',
   ]);
-  expect(logic.warnings).toEqual([]);
+  // The objects of this fixture are wired to nothing: only the messages are looked at here.
+  expect(logic.warnings.filter(item => item.open?.at !== 'object')).toEqual([]);
 });
 
 test('dialogue de ZIA (DG-1) : section Dialogues, envoyeur des messages, alerte s’il n’est lancé par rien', async () => {

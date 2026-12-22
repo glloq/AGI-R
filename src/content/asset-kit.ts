@@ -146,7 +146,9 @@ export const kitColors: Readonly<Record<string, string>> = {
   'barn-door': '#8a5a3a', 'door-rail': '#3a4148', 'door-opener': '#2f6fd0',
   portcullis: '#3d4247', 'elevator-leaf': '#a9b3b9', 'barrier-arm': '#c0392b', 'barrier-post': '#e0b030', drawbridge: '#8a5a3a',
   'tilt-hatch': '#7d8790', fuse: '#e9e1cf', 'fuse-box': '#8d979e', handwheel: '#c0392b',
-  'security-camera': '#e8eef0', 'camera-bracket': '#8d979e', 'ball-camera': '#e8eef0', 'ptz-dome': '#e8eef0', 'pa-horn': '#d9dde0', 'wall-speaker': '#2c343a', 'ceiling-speaker': '#e8eef0',
+  'security-camera': '#e8eef0', 'camera-bracket': '#8d979e', 'ball-camera': '#e8eef0', 'ptz-dome': '#e8eef0',
+  'desk-projector': '#e4e6e8', 'pocket-projector': '#3f7fae', 'carousel-projector': '#5d6a72', 'film-projector': '#4f6b5a', 'wall-projector': '#5d6a72', 'projection-screen': '#d9dde0', 'tripod-canvas': '#5d6a72',
+  'pa-horn': '#d9dde0', 'wall-speaker': '#2c343a', 'ceiling-speaker': '#e8eef0',
   'round-column': '#c9c4b8', 'plinth-column': '#d8d2c4', 'octagonal-column': '#b9b4aa', 'capsule-crate': '#d8d2bf',
   'pendant-cone': '#2f4f5f', 'pendant-globe': '#e8eef0', 'led-panel': '#e3e6e2', 'twin-tube': '#e3e6e2', 'cage-lamp': '#3a4148',
   'neon-tube': '#e3e6e2', downlight: '#d9dde0', 'pendant-dish': '#2f5a4a', 'pendant-batten': '#3a4148',
@@ -765,6 +767,14 @@ export const kitAssetRules = {
   // Lot 35 (lot MEUBLES-2): keyboard and mouse in front of the screens of the furnished furniture.
   keyboard: DECOR,
   'computer-mouse': DECOR,
+  // Lot 36 (lot PROJ-1, docs/135): picture projectors, and the canvases that catch what they throw.
+  'desk-projector': { mechanisms: ['lamp'], decor: true },
+  'pocket-projector': { mechanisms: ['lamp'], decor: true },
+  'carousel-projector': { mechanisms: ['lamp'], decor: true },
+  'film-projector': { mechanisms: ['lamp'], decor: true },
+  'wall-projector': { mechanisms: ['lamp'], decor: true },
+  'projection-screen': DECOR,
+  'tripod-canvas': DECOR,
 } as const satisfies Record<string, KitAssetRule>;
 
 export type KitAssetId = keyof typeof kitAssetRules;
@@ -978,6 +988,7 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   'module-dock': 'metal', 'card-reader': 'gloss',
   'counter-button': 'gloss', 'foot-pedal': 'metal', 'pull-handle': 'gloss', thumbwheel: 'gloss',
   keyboard: 'gloss', 'computer-mouse': 'gloss',
+  'desk-projector': 'gloss', 'pocket-projector': 'gloss', 'carousel-projector': 'gloss', 'film-projector': 'paint', 'wall-projector': 'paint', 'projection-screen': 'matte', 'tripod-canvas': 'matte',
 };
 
 export function kitFinish(asset: KitAssetId): KitFinish {

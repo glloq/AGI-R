@@ -21,6 +21,7 @@ import { imagePicker } from './image-picker';
 import { describeError } from '../content/validation-messages';
 import { mountSandboxEditor } from './sandbox-editor';
 import type { Entity, Room } from '../content/room';
+import type { LogicOpen } from '../content/level-logic';
 import type { CensusRoots } from '../rendering/resource-census';
 import type { EditLight } from '../rendering/view';
 import { mountViewAids } from './view-aids';
@@ -69,6 +70,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     rebuild: lab.rebuild,
     // From the inspector: « Orchestrer », on a reaction of the selection or a new one.
     reactions: request => void (async () => { await (await automationMode())?.reactions(request); })(),
+    openLogic: target => openLogic(target),
     // From the inspector: « Meshs », on the model that draws the selection (lot C1).
     openMeshes: entity => void (async () => { await (await meshesMode())?.openEntity(entity); })(),
     // From the assembly panel: the whole assembly as one mechanism asset (lot MA-1).
@@ -79,6 +81,12 @@ export function mountLabEditing(lab: LabEditingHost) {
       toolsTab.showPanel();
     },
     addItem: value => catalogAdd(value),
+    openTool: key => {
+      host.querySelector<HTMLButtonElement>('[data-left-tab="tools"]')?.click();
+      const tile = host.querySelector<HTMLButtonElement>(`[data-tool-tile="${key}"]`);
+      if (tile) host.querySelector<HTMLButtonElement>(`[data-tool-family="${tile.dataset.toolOf}"]`)?.click();
+      if (tile?.getAttribute('aria-pressed') !== 'true') tile?.click();
+    },
     // Lot PF-3: the models of « Outils » glide into the view like the catalogue's.
     dragItem: { start: value => { dragged = value; }, end: () => { dragged = undefined; tools.clear(); } },
     // « Conduits » of the « Outils » tab (lot CD-1): « Voir dans le plan 2D ».
@@ -144,6 +152,8 @@ export function mountLabEditing(lab: LabEditingHost) {
     view: editView,
     ...(lab.resources ? { resources: lab.resources } : {}),
     openRobot: () => settings.showRobot(true),
+    openLogic,
+    addPiece: value => catalogAdd(value),
   })));
   let disposed = false;
   /** `dock`: in the inspector's place, beside the view (from the scene tree, lot CONSTRUIRE-3). */
@@ -236,8 +246,31 @@ export function mountLabEditing(lab: LabEditingHost) {
       if (page && 'openDialogue' in page && typeof page.openDialogue === 'function') (page.openDialogue as (id: string) => void)(id);
       else void page?.setOn(true);
     }),
+    keywords: () => openLogic({ at: 'keywords' }),
     objectives: () => void openLevel('objectives'),
   })));
+  /**
+   * LIENS-1 (docs/140): one way from any atelier to the line that settles a problem or answers a
+   * question — a reaction, a memory, an animation, a dialogue, an object — where it is edited.
+   */
+  function openLogic(target: LogicOpen) {
+    void (async () => {
+      if (target.at === 'object') {
+        editor.select(target.entity);
+        host.querySelector<HTMLButtonElement>('[data-atelier-build]')!.click();
+        editor.frame();
+      } else if (target.at === 'animation') {
+        const mode = await animationMode();
+        if (!mode) return;
+        await mode.setOn(true);
+        mode.open(target.clip);
+      } else if (target.at === 'dialogue') await (await terminalsMode())?.openDialogue(target.id);
+      else if (target.at === 'keywords') await (await terminalsMode())?.openKeywords();
+      else if (target.at === 'terminal') await (await terminalsMode())?.open(target.entity);
+      else if (target.at === 'objectives') await openLevel('objectives');
+      else await (await automationMode())?.showLine(target);
+    })();
+  }
   async function automationMode() {
     sounds?.setOn(false);
     if (animation?.on) await animation.setOn(false);
@@ -255,7 +288,7 @@ export function mountLabEditing(lab: LabEditingHost) {
   host.querySelector<HTMLButtonElement>('[data-automate-mode]')!.onclick = async () => { await (await automationMode())?.toggle(); };
   // Page « ZIA » (docs/47 § 12): the programs of the room's consoles, loaded on first use.
   let terminals: TerminalEditor | undefined;
-  const terminalsLoading = lazyPart(() => import('./terminal-editor').then(({ mountTerminalEditor }) => mountTerminalEditor({ host, editor, session: lab.session })));
+  const terminalsLoading = lazyPart(() => import('./terminal-editor').then(({ mountTerminalEditor }) => mountTerminalEditor({ host, editor, session: lab.session, openLogic })));
   async function terminalsMode() {
     sounds?.setOn(false);
     if (animation?.on) await animation.setOn(false);
@@ -311,8 +344,10 @@ export function mountLabEditing(lab: LabEditingHost) {
     openPlan: focus => { if (editor.editing) floorPlan.open(focus); }, planSlot: host.querySelector<HTMLElement>('[data-plan-element-slot]')!, openLevel: tab => void openLevel(tab), arm: kind => tools.arm(kind), reading: host.querySelector<HTMLElement>('[data-reading-slot]')!,
     // The robot's settings (greg 2026-12-11): a recharge station put in the view; its animations in « Animer ».
     addStation: () => catalogAdd('capsule-station'),
+    addPiece: value => catalogAdd(value),
     editLight: editView,
     openLights: () => void lightingPanel.open(),
+    openLogic,
     animate: clip => void (async () => {
       const mode = await animationMode();
       if (!mode) return;

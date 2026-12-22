@@ -697,3 +697,5 @@
 .music-track select:last-child:nth-child(5) { grid-column: 1 / -1; }
 .music-track input[type="range"] { width: 90px; }
 .music-track button { justify-content: center; }
+/* A long list of sources never squeezes the tabs above it (docs/140). */
+.sound-left > .studio-left-tabs { flex: none; }
