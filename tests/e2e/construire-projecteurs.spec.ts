@@ -1,6 +1,6 @@
 // Lot PROJ-1 (greg 2026-12-21, docs/135) : l’outil « Projecteurs » pose un appareil qui projette
 // aussitôt ; image, animation, aspect, largeur et commande se règlent dans l’inspecteur.
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { fixtureRoom, openTestRoom, openTool } from './helpers';
 import { hooks } from './ui';
 
@@ -41,4 +41,44 @@ test('projecteur : posé, il projette une image ; animation, autre aspect, puis 
   await expect(section.locator('[data-projector-power]')).toHaveValue('signal');
   await expect(view).toHaveAttribute('data-projectors', new RegExp(id));
   await page.screenshot({ path: test.info().outputPath('projecteur.png') });
+});
+
+/** Share of the wall that is bright: in this dark room only the picture is, and no control of the view lies over it. */
+async function brightShare(page: Page) {
+  const shot = (await page.locator('canvas[data-robot-model]').screenshot()).toString('base64');
+  return page.evaluate(async data => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(image, 0, 0);
+    const pixels = context.getImageData(canvas.width * 0.52, canvas.height * 0.18, canvas.width * 0.2, canvas.height * 0.32).data;
+    let bright = 0;
+    for (let i = 0; i < pixels.length; i += 4) if (Math.max(pixels[i]!, pixels[i + 1]!, pixels[i + 2]!) > 190) bright++;
+    return bright / (pixels.length / 4);
+  }, shot);
+}
+
+test('projecteur : une caisse devant la lentille coupe une partie de l’image (PROJ-2)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const room = fixtureRoom('salles/projecteur-ombre') as ReturnType<typeof fixtureRoom> & { entities: { id: string; position: number[] }[] };
+  const view = page.locator('canvas[data-robot-model]');
+  const crate = room.entities.find(item => item.id === 'caisse')!;
+  // Out of the beam first, then in it: the same objects on the picture both times.
+  const [x, y, z] = crate.position;
+  crate.position = [-3.5, y!, 2];
+  await openTestRoom(page, room, { atelier: 'construire' });
+  await expect(view).toHaveAttribute('data-projectors', /projecteur:north@/);
+  await page.waitForTimeout(500);
+  const clear = await brightShare(page);
+  expect(clear).toBeGreaterThan(0.05);
+  crate.position = [x!, y!, z!];
+  await openTestRoom(page, room, { atelier: 'construire' });
+  await expect(view).toHaveAttribute('data-projector-shadows', /^[1-9]/);
+  await expect.poll(() => brightShare(page), { timeout: 15_000 }).toBeLessThan(clear * 0.9);
+  expect(await brightShare(page)).toBeGreaterThan(clear * 0.2);
+  await page.screenshot({ path: test.info().outputPath('ombre.png') });
 });
