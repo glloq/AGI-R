@@ -11,7 +11,7 @@ import { PushedShadows } from './pushed-shadows';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
 import { lampPower, ROBOT_LAMP, robotLampEmitter } from '../runtime/lighting';
 import { HEAD_LAMP_PENUMBRA, visualAngle, visualRange } from '../content/light-shape';
-import { aimRange, HEAD, REST_AIM, ROBOT_MODES } from '../runtime/robot-body';
+import { aimRange, REST_AIM, ROBOT_MODES } from '../runtime/robot-body';
 import { PhotoProjection, type RobotPhoto, type SlideAdjust } from './robot-photo';
 import { installProjectionClip, OPTIC_LAYER, setProjectionClip } from './projection-clip';
 import { applyShadowFilter, installShadowFilter, SHADOW_RADIUS } from './shadow-filter';
@@ -1354,7 +1354,8 @@ export class View {
       this.rig.fold(ROBOT_MODES[world.body.mode].folded);
       this.rig.mode?.(world.body.mode);
       const head = this.drawnHead;
-      head.lift = Math.max(HEAD.min, world.body.head + mood.neck);
+      // Never below the mode's lowest neck: standing, the head would touch the shoulders (RIG-15).
+      head.lift = Math.max(ROBOT_MODES[world.body.mode].neck.min, world.body.head + mood.neck);
       head.aim = [bound(look.yaw + mood.yaw, range.yaw), bound(look.pitch + mood.headPitch, range.pitch), bound((look.roll ?? 0) + mood.headRoll, range.roll)];
       this.rig.pointHead(head.lift, ...head.aim);
     };

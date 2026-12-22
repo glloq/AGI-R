@@ -1,5 +1,5 @@
 import { sliceGap } from '../loading/browser';
-import { Box3, BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, SRGBColorSpace, Vector3, type Object3D, type Vector3Tuple } from 'three';
+import { Box3, BufferGeometry, CanvasTexture, Color, CylinderGeometry, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, SRGBColorSpace, Vector3, type Object3D, type Vector3Tuple } from 'three';
 import { createOverheatLed, disposeLed, placeOnBack } from './overheat-led';
 import type { RobotModeId } from '../content/robot-modes';
 import { robotDimensions } from '../runtime/robot';
@@ -36,6 +36,9 @@ const GROUSER_FLATTEN = 0.4;
 const CROUCH = 0.03;
 /** The head out of the upright hull in the humanoid mode: the piston slides it out a little (m). */
 const HUMANOID_PISTON = 0.03;
+/** RIG-15: the neck's second stage, long enough for its highest head, and what stays in at each end (m). */
+const STAGE_LENGTH = 0.15;
+const STAGE_OVERLAP = 0.015;
 /** Longest stroke of the telescopic shins (m), unless the model's knee slide says (its `agirMax`). */
 const SHIN_STROKE = 0.12;
 /** The shins lean about the feet within this range (rad, −: top forward), whatever the hull does. */
@@ -244,6 +247,8 @@ export class BetaRobot implements RobotRig {
   private readonly yaw: Object3D;
   /** The piston rod mesh: it turns with the head. */
   private rod: Object3D | undefined;
+  /** RIG-15: the neck's second stage, a tube between the cylinder and the rod, and where it may go. */
+  private stage: { part: RobotPart; top: number; rodEnd: number; reach: number } | undefined;
   private readonly pitch: Object3D;
   private readonly hips: Object3D[];
   /** Both telescopic shins (one mesh): they slide up out of the feet, which stay on the tracks. */
@@ -628,6 +633,11 @@ export class BetaRobot implements RobotRig {
     rodMesh?.geometry?.computeBoundingBox?.();
     const box = rodMesh?.geometry?.boundingBox;
     if (box) this.rodLength = Math.max(0.01, box.max.z - box.min.z);
+    this.stage = this.neckStage(rodMesh);
+    if (this.stage) {
+      parts.push(this.stage.part);
+      triangles += this.stage.part.geometry.getAttribute('position').count / 3;
+    }
     this.eyesScale = 1;
 
     // The belt loop of each track, from its mesh: a stadium around the belt seen from the side.
@@ -681,6 +691,49 @@ export class BetaRobot implements RobotRig {
     this.group.add(scene);
     this.mode('tall');
     this.snap();
+  }
+
+  /**
+   * RIG-15 (greg 2026-12-22): the neck is a telescopic ram, a second tube (eight sides) sliding
+   * between the cylinder and the rod, both measured on the model. It joins the body's skin: no
+   * draw call more.
+   */
+  private neckStage(rod: RobotPart | undefined) {
+    const cylinder = this.neck.getObjectByName('PIVOT_neck_lift_mesh') as RobotPart | undefined;
+    if (!rod || !cylinder) return undefined;
+    this.neck.updateMatrixWorld(true);
+    const into = this.neck.matrixWorld.clone().invert();
+    // The end of a part along the neck (its axis is −Z), and its radius there.
+    const end = (part: RobotPart, side: 1 | -1) => {
+      const position = part.geometry.getAttribute('position');
+      const move = into.clone().multiply(part.matrixWorld);
+      const points = Array.from({ length: position.count }, (_, i) => new Vector3().fromBufferAttribute(position, i).applyMatrix4(move));
+      const z = side * Math.max(...points.map(point => side * point.z));
+      return { z, radius: Math.max(...points.filter(point => Math.abs(point.z - z) < 0.004).map(point => Math.hypot(point.x, point.y))) };
+    };
+    const mouth = end(cylinder, -1), foot = end(rod, 1);
+    const radius = (mouth.radius + foot.radius) / 2;
+    const tube = new CylinderGeometry(radius, radius, STAGE_LENGTH, 8).rotateX(Math.PI / 2).translate(0, 0, STAGE_LENGTH / 2).toNonIndexed();
+    tube.deleteAttribute('uv');
+    tube.computeVertexNormals();
+    const steel = new Color('#8b969d');
+    const count = tube.getAttribute('position').count;
+    tube.setAttribute('color', new Float32BufferAttribute(Array.from({ length: count }, () => [steel.r, steel.g, steel.b]).flat(), 3));
+    this.geometries.add(tube);
+    const part = new RobotPart(tube);
+    part.name = 'neck_stage_mesh';
+    this.neck.add(part);
+    return { part, top: mouth.z, rodEnd: foot.z - this.piston.position.z, reach: STAGE_LENGTH - STAGE_OVERLAP };
+  }
+
+  /** The second stage comes out half way with the head when standing, elsewhere only when the rod needs it. */
+  private placeStage() {
+    const stage = this.stage;
+    if (!stage) return;
+    const out = this.rest.get(this.piston)!.z - this.piston.position.z;
+    const needed = stage.top - (this.piston.position.z + stage.rodEnd) + STAGE_OVERLAP;
+    const shown = Math.max(0.002, Math.min(stage.reach, Math.max(needed, 0.5 * this.pose.stand * out)));
+    stage.part.position.z = stage.top - shown;
   }
 
   /**
@@ -1139,6 +1192,7 @@ export class BetaRobot implements RobotRig {
       if (this.current === 'humanoid') this.pitch.rotation.x += 0.3 * tap;
     }
     if (this.rod) this.rod.scale.z = 1 + (this.rodLength > 0 ? STRIKE_REACH * tap / this.rodLength : 0);
+    this.placeStage();
     // The last call of an image: the tracks have their pose (suspension and mood) by now.
     this.placeGrousers();
   }
