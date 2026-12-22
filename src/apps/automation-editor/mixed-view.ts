@@ -28,6 +28,7 @@ const OVERVIEW = 'overview';
 const SHEET_PALETTE: readonly (readonly [string, string, string])[] = [
   ['reaction', '⚡ Quand…', 'Une nouvelle chaîne Quand → Faire, réglée dans sa fiche à droite'],
   ['count-presses', 'Σ Compteur', 'Compter des appuis, agir à un nombre'],
+  ['in-order', '1·2·3 Ordre', 'Trois boutons à presser dans l’ordre'],
   ['two-plates', 'ET Deux plaques', 'Agir quand deux capteurs sont actifs ensemble'],
   ['timed-door', '⏱ Minuterie', 'Ouvrir, attendre, refermer'],
   ['alarm', '✱ Clignoteur', 'Une alarme qui clignote'],
