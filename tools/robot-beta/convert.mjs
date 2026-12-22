@@ -101,6 +101,13 @@ const SPLIT = {
   foot_l: { 'Material.001': ['PIVOT_shin_L', 'leg_L_shin_sleeve'] },
 };
 
+/**
+ * Pièces modelées d'un seul côté, à compléter par leur miroir sur X (greg, 2026-12-22 : les trois
+ * voyants de batterie du dos, six en tout). Elles restent un maillage à part (nom de PARTS) : le jeu
+ * les allume une à une (src/rendering/battery-cells.ts).
+ */
+const MIRROR = new Set(['chassis_battery']);
+
 const simple = name => name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_');
 /** Nom simplifié côté gauche (le côté droit se range comme son miroir). */
 const leftOf = name => name.replace(/_r$/, '_l');
@@ -284,8 +291,9 @@ for (const piece of pieces) {
     const split = SPLIT[leftOf(piece.name)]?.[material];
     const pivot = split ? pivots.get(split[0].replace('_L', `_${side}`)) : piecePivot;
     const part = split ? split[1].replace('_L', `_${side}`) : piecePart;
-    const key = `${grouser ? part : 'body'}|${look.glow && !grouser ? 'glow' : 'body'}`;
-    const target = pivot.parts.get(key) ?? { name: grouser ? part : look.glow ? `${pivot.name}_glow` : pivot.name, glow: Boolean(look.glow) && !grouser, positions: [], normals: [], colors: [], indices: [], parts: new Set() };
+    const alone = grouser || MIRROR.has(piece.name);
+    const key = `${alone ? part : 'body'}|${look.glow && !grouser ? 'glow' : 'body'}`;
+    const target = pivot.parts.get(key) ?? { name: alone ? part : look.glow ? `${pivot.name}_glow` : pivot.name, glow: Boolean(look.glow) && !grouser, positions: [], normals: [], colors: [], indices: [], parts: new Set() };
     pivot.parts.set(key, target);
     target.parts.add(part);
     const positions = read(primitive.attributes.POSITION);
@@ -309,6 +317,20 @@ for (const piece of pieces) {
       target.indices.push(base + a, base + (flip ? c : b), base + (flip ? b : c));
     }
     if (!grouser) triangles += indices.length / 3;
+    // Déjà symétrique dans un futur export : rien à ajouter.
+    const xs = positions.filter((_, k) => k % 3 === 0);
+    if (MIRROR.has(piece.name) && (Math.min(...xs) >= 0 || Math.max(...xs) <= 0)) {
+      const count = positions.length / 3;
+      const other = base + count;
+      for (let v = base; v < other; v++) {
+        // Le miroir passe par X = 0 du robot, comme la charnière qui porte la pièce.
+        target.positions.push(-target.positions[v * 3], target.positions[v * 3 + 1], target.positions[v * 3 + 2]);
+        target.normals.push(-target.normals[v * 3], target.normals[v * 3 + 1], target.normals[v * 3 + 2]);
+        target.colors.push(...target.colors.slice(v * 3, v * 3 + 3));
+      }
+      for (const [a, b, c] of target.indices.slice(-indices.length).reduce((faces, index, k) => { if (k % 3 === 0) faces.push([]); faces.at(-1).push(index + count); return faces; }, [])) target.indices.push(a, c, b);
+      triangles += indices.length / 3;
+    }
   }
 }
 // Crampon : centré sur sa boîte (le moteur le pose sur la courroie).
