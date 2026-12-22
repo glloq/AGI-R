@@ -587,6 +587,202 @@
           "volume": 0.58
         }
       ]
+    },
+    {
+      "octets": 997,
+      "id": "greve-des-machines",
+      "titre": "Grève des machines",
+      "famille": "Batucada · percussions seules",
+      "fichier": "05-contrastes/greve-des-machines.mid",
+      "bpm": 127,
+      "temps": 32,
+      "pistes": 1,
+      "lecture": "boucle",
+      "styleLab": "atelier",
+      "echo": 0.07,
+      "arrangement": [
+        {
+          "instrument": "batterie",
+          "volume": 0.86
+        }
+      ]
+    },
+    {
+      "octets": 259,
+      "id": "boite-a-souvenirs",
+      "titre": "Boîte à souvenirs",
+      "famille": "Boîte à musique · solo",
+      "fichier": "05-contrastes/boite-a-souvenirs.mid",
+      "bpm": 57,
+      "temps": 32,
+      "pistes": 1,
+      "lecture": "boucle",
+      "styleLab": "atelier",
+      "echo": 0.16,
+      "arrangement": [
+        {
+          "instrument": "cloche",
+          "volume": 0.74
+        }
+      ]
+    },
+    {
+      "octets": 1593,
+      "id": "controle-a-deux",
+      "titre": "Contrôle à deux",
+      "famille": "Tango mécanique",
+      "fichier": "05-contrastes/controle-a-deux.mid",
+      "bpm": 102,
+      "temps": 32,
+      "pistes": 3,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.09,
+      "arrangement": [
+        {
+          "instrument": "piano",
+          "volume": 0.92
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.88
+        },
+        {
+          "instrument": "cordes",
+          "volume": 0.95
+        }
+      ]
+    },
+    {
+      "octets": 1589,
+      "id": "volant-deregule",
+      "titre": "Volant déréglé",
+      "famille": "Techno de hangar",
+      "fichier": "05-contrastes/volant-deregule.mid",
+      "bpm": 150,
+      "temps": 32,
+      "pistes": 3,
+      "lecture": "boucle",
+      "styleLab": "console",
+      "echo": 0.06,
+      "arrangement": [
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.94
+        },
+        {
+          "instrument": "meneur",
+          "volume": 0.78
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.77
+        }
+      ]
+    },
+    {
+      "octets": 1356,
+      "id": "derivation-a-lest",
+      "titre": "Dérivation à l’est",
+      "famille": "Gigue · 6/8",
+      "fichier": "05-contrastes/derivation-a-lest.mid",
+      "bpm": 104,
+      "temps": 48,
+      "pistes": 3,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.1,
+      "arrangement": [
+        {
+          "instrument": "flute",
+          "volume": 1.02
+        },
+        {
+          "instrument": "orgue",
+          "volume": 0.58
+        },
+        {
+          "instrument": "marimba",
+          "volume": 0.62
+        }
+      ]
+    },
+    {
+      "octets": 449,
+      "id": "cantique-du-cube",
+      "titre": "Cantique du cube",
+      "famille": "Choral d’orgue · a cappella instrumental",
+      "fichier": "05-contrastes/cantique-du-cube.mid",
+      "bpm": 54,
+      "temps": 32,
+      "pistes": 1,
+      "lecture": "boucle",
+      "styleLab": "console",
+      "echo": 0.29,
+      "arrangement": [
+        {
+          "instrument": "orgue",
+          "volume": 0.82
+        }
+      ]
+    },
+    {
+      "octets": 2469,
+      "id": "prime-au-rendement",
+      "titre": "Prime au rendement",
+      "famille": "Disco de comité",
+      "fichier": "05-contrastes/prime-au-rendement.mid",
+      "bpm": 117,
+      "temps": 32,
+      "pistes": 4,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.15,
+      "arrangement": [
+        {
+          "instrument": "basse",
+          "volume": 0.93
+        },
+        {
+          "instrument": "cordes",
+          "volume": 0.83
+        },
+        {
+          "instrument": "piano",
+          "volume": 0.78
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.65
+        }
+      ]
+    },
+    {
+      "octets": 349,
+      "id": "le-batiment-respire",
+      "titre": "Le bâtiment respire",
+      "famille": "Étrangeté · sans pulsation",
+      "fichier": "05-contrastes/le-batiment-respire.mid",
+      "bpm": 59,
+      "temps": 32,
+      "pistes": 3,
+      "lecture": "boucle",
+      "styleLab": "atelier",
+      "echo": 0.36,
+      "arrangement": [
+        {
+          "instrument": "nappe",
+          "volume": 0.76
+        },
+        {
+          "instrument": "flute",
+          "volume": 0.61
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.6
+        }
+      ]
     }
   ]
 }

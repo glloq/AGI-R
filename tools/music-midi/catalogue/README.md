@@ -1,6 +1,6 @@
 # Catalogue MIDI d’AGI-R
 
-28 boucles et un signal de réussite. Les 29 fichiers originaux totalisent 28 587 octets, sans aucun échantillon audio. Ces sources sont hors du jeu et du bundle : ce catalogue n’apparaît pas automatiquement dans le Lab.
+36 boucles et un signal de réussite. Les 37 fichiers originaux totalisent 37 648 octets, sans aucun échantillon audio. Ces sources sont hors du jeu et du bundle : ce catalogue n’apparaît pas automatiquement dans le Lab.
 
 ## Importer
 
@@ -42,3 +42,11 @@ Le catalogue JSON détaille aussi les familles, tempos, échos et arrangements. 
 | [Pause obligatoire](04-trois-styles/pause-obligatoire.mid) | Ska d’entreprise | 144 | Console rétro + réglages | Boucle |
 | [Salle blanche](04-trois-styles/salle-blanche.mid) | Minimalisme à cycles décalés | 86 | Atelier + réglages | Boucle |
 | [Badge visiteur](04-trois-styles/badge-visiteur.mid) | Polar 70s | 98 | Salon + réglages | Boucle |
+| [Grève des machines](05-contrastes/greve-des-machines.mid) | Batucada · percussions seules | 127 | Atelier + réglages | Boucle |
+| [Boîte à souvenirs](05-contrastes/boite-a-souvenirs.mid) | Boîte à musique · solo | 57 | Atelier + réglages | Boucle |
+| [Contrôle à deux](05-contrastes/controle-a-deux.mid) | Tango mécanique | 102 | Salon + réglages | Boucle |
+| [Volant déréglé](05-contrastes/volant-deregule.mid) | Techno de hangar | 150 | Console rétro + réglages | Boucle |
+| [Dérivation à l’est](05-contrastes/derivation-a-lest.mid) | Gigue · 6/8 | 104 | Salon + réglages | Boucle |
+| [Cantique du cube](05-contrastes/cantique-du-cube.mid) | Choral d’orgue · a cappella instrumental | 54 | Console rétro + réglages | Boucle |
+| [Prime au rendement](05-contrastes/prime-au-rendement.mid) | Disco de comité | 117 | Salon + réglages | Boucle |
+| [Le bâtiment respire](05-contrastes/le-batiment-respire.mid) | Étrangeté · sans pulsation | 59 | Atelier + réglages | Boucle |
