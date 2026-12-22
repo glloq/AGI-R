@@ -16,10 +16,12 @@ interface LifeProfile {
   readonly trail: number; readonly swing: number;
   /** The forearms shake a little with the tracks (at full speed). */
   readonly shake: number;
+  /** Dizzy, how wide the arms open (RIG-16). */
+  readonly flail: number;
 }
 const PROFILES: Readonly<Record<'tall' | 'humanoid', LifeProfile>> = {
-  tall: { out: 1, open: 14, raise: 12, tuck: 8, trail: 4, swing: 4, shake: 1 },
-  humanoid: { out: -1, open: 12, raise: 38, tuck: 9, trail: 9, swing: 9, shake: 1.5 },
+  tall: { out: 1, open: 14, raise: 12, tuck: 8, trail: 4, swing: 4, shake: 1, flail: 22 },
+  humanoid: { out: -1, open: 12, raise: 38, tuck: 9, trail: 9, swing: 9, shake: 1.5, flail: 42 },
 };
 /** Turn (rad/s) that lifts an arm all the way, and the acceleration (m/s²) that swings it the most. */
 const FULL_TURN = 1.6;
@@ -54,8 +56,8 @@ export class ArmLife {
     return !this.calm && this.weight.L + this.weight.R > 0 && (this.gesture !== undefined || now >= this.next);
   }
 
-  /** The offsets of both arms at `now` (s); `free`: the sides that nothing else moves. Undefined: none. */
-  update(now: number, mode: 'compact' | 'tall' | 'humanoid', free: Readonly<Record<Side, boolean>>, motion: ArmMotion): Record<Side, ArmPose> | undefined {
+  /** The offsets of both arms at `now` (s); `free`: the sides that nothing else moves; `dizzy`: they flail. Undefined: none. */
+  update(now: number, mode: 'compact' | 'tall' | 'humanoid', free: Readonly<Record<Side, boolean>>, motion: ArmMotion, dizzy?: { readonly arms: number; readonly phase: number }): Record<Side, ArmPose> | undefined {
     const seconds = this.last ? Math.min(0.1, Math.max(0, now - this.last)) : 0;
     this.last = now;
     const profile = mode === 'compact' ? undefined : PROFILES[mode];
@@ -81,27 +83,30 @@ export class ArmLife {
     const pulling = clamp(motion.accel / FULL_ACCEL);
     const balance = this.balance.update(turning, seconds);
     const lag = this.lag.update(pulling, seconds);
-    const moving = Math.abs(motion.speed) > 0.03 || Math.abs(motion.turn) > 0.03;
+    const flail = dizzy?.arms ?? 0;
+    const moving = Math.abs(motion.speed) > 0.03 || Math.abs(motion.turn) > 0.03 || flail > 0;
     if (moving) this.movedAt = now;
     // The shake follows the way, not the time: no speed, no shake.
     this.clock += seconds * 22 * Math.min(1, Math.abs(motion.speed));
     const shake = profile.shake * Math.min(1, Math.abs(motion.speed));
     const flick = this.fidget(now, moving);
-    this.busy = settling || flick !== undefined || !this.balance.settled(turning, 4e-3) || !this.lag.settled(pulling, 4e-3);
+    this.busy = settling || flail > 0 || flick !== undefined || !this.balance.settled(turning, 4e-3) || !this.lag.settled(pulling, 4e-3);
     const arm = (side: Side): ArmPose => {
       const weight = this.weight[side];
+      // RIG-16: dizzy, the arms open wide and beat the air in turn to keep the balance.
+      const beat = flail * Math.sin((dizzy?.phase ?? 0) + (side === 'L' ? 0 : Math.PI));
       // Turning left (+) on the way, the left arm lifts and the right one comes in.
       const lift = side === 'L' ? balance : -balance;
       const aside = Math.max(0, profile.open + lift * (lift > 0 ? profile.raise : profile.tuck));
       const own = flick?.side === side || flick?.kind === 2 ? flick : undefined;
       const wave = own ? Math.sin(Math.PI * own.t) ** 2 : 0;
       const roll = own ? Math.sin(2 * Math.PI * own.t) * Math.sin(Math.PI * own.t) : 0;
-      const spread = 10 * Math.max(0, lift) + (own?.kind === 1 ? 18 * wave : 0);
+      const spread = 10 * Math.max(0, lift) + (own?.kind === 1 ? 18 * wave : 0) + 20 * flail;
       return {
-        shoulder: weight * profile.out * (aside + (own?.kind === 2 ? 6 * wave : 0)),
+        shoulder: weight * profile.out * (aside + (own?.kind === 2 ? 6 * wave : 0) + profile.flail * (flail + 0.6 * beat)),
         // Braking swings the arm forward; it hardly goes further back (the plate's end stop).
         plate: weight * profile.swing * Math.max(0, -lag),
-        elbow: weight * (profile.trail * lag + shake * Math.sin(this.clock + (side === 'L' ? 0 : 2.1)) - (own?.kind === 0 ? 10 * wave : 0)),
+        elbow: weight * (profile.trail * lag + shake * Math.sin(this.clock + (side === 'L' ? 0 : 2.1)) - (own?.kind === 0 ? 10 * wave : 0) - 22 * beat),
         wrist: weight * (own?.kind === 0 ? 35 * roll : 0),
         fingerA1: weight * spread,
         fingerB1: -weight * spread,

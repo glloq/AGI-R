@@ -1144,7 +1144,7 @@ export class BetaRobot implements RobotRig {
     this.fitLegs();
   }
 
-  express(mood: Pick<MoodPose, 'lift' | 'pitch' | 'roll' | 'shift' | 'tracks'>) {
+  express(mood: Pick<MoodPose, 'lift' | 'pitch' | 'roll' | 'shift' | 'tracks' | 'stagger'>) {
     for (const [index, track] of this.tracks.entries()) {
       track.position.y += mood.tracks[index]!.lift;
       track.rotation.x += mood.tracks[index]!.pitch;
@@ -1154,6 +1154,12 @@ export class BetaRobot implements RobotRig {
     this.chassis.position.x += mood.shift * free;
     this.chassis.rotation.x += mood.pitch * free;
     this.chassis.rotation.z += mood.roll * free;
+    // Dizzy (RIG-16), the standing body sways above its feet too; the arms flail at the next image.
+    this.stagger = mood.stagger;
+    if (mood.stagger) {
+      this.chassis.rotation.x += mood.stagger.pitch * this.pose.stand;
+      this.chassis.rotation.z += mood.stagger.roll * this.pose.stand;
+    }
     this.fitLegs();
   }
 
@@ -1544,6 +1550,7 @@ export class BetaRobot implements RobotRig {
 
   /** RIG-13: the small movements of the arms that are out, added to their pose when they are drawn. */
   private readonly life = new ArmLife();
+  private stagger: MoodPose['stagger'];
   private lively: Record<'L' | 'R', ArmPose> | undefined;
 
   private stepLife(now: number) {
@@ -1551,7 +1558,7 @@ export class BetaRobot implements RobotRig {
     if (!arms) return;
     const still = !this.armsOut || !!this.armPath || !!this.gesture || !!this.trainee_;
     const free = (side: 'L' | 'R') => !still && !this.carrying?.sides.includes(side);
-    const next = this.life.update(now / 1000, this.current, { L: free('L'), R: free('R') }, this.motion);
+    const next = this.life.update(now / 1000, this.current, { L: free('L'), R: free('R') }, this.motion, this.stagger);
     if (!next && !this.lively) return;
     this.lively = next;
     arms.dirty = true;

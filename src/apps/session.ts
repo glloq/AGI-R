@@ -75,12 +75,13 @@ import { loopKindOf, playsLoop } from '../content/sound-loops';
 import { audioProfileOf } from '../content/audio-profiles';
 import { designProfileOf } from '../content/resources/profile';
 import { rollOf } from '../audio/rolling';
-import { KNOCK_FULL_SPEED, KNOCK_QUIET, KNOCK_REACH, LANDING_FULL_SPEED, bumpSettings, gagSettings, knockSettings } from '../audio/impacts';
+import { KNOCK_FULL_SPEED, KNOCK_QUIET, KNOCK_REACH, LANDING_FULL_SPEED, bumpSettings, dizzySettings, gagSettings, knockSettings } from '../audio/impacts';
 import { entityFamily, familySound, objectImpact } from '../content/material-sounds';
 import { prepareEyesBoot } from './robot-eyes-boot';
 import { adaptiveResolution, comicMode, reducedAnimations, soundEnabled } from './layout';
 import { bodyOnly, EDGE_DROP, inclineOf, LOW_BATTERY, PERCHED_HEIGHT, reactionForAction, RobotMood, STARTLING, type MoodPose, type Reaction } from '../runtime/robot-mood';
 import { DriveFeel, withFeel } from '../runtime/drive-feel';
+import { Dizziness } from '../runtime/robot-dizzy';
 import { gestureDuration, gesturePose, gestureSounds } from '../runtime/robot-gesture';
 import { idleDelay } from '../content/level-settings';
 
@@ -451,6 +452,9 @@ export function startSession(
   let knocksSeen = world.bumps;
   let landingsSeen = world.landings;
   let gagTurn = 0;
+  /** R-01 dizzy after turning round for a while (RIG-16). */
+  const dizzy = new Dizziness();
+  let birdsHeard = 0;
   let blockKnocksHeard = 0;
   const rollFrom: [number, number, number] = [world.player[0], world.player[1], world.player[2]];
   let climb = 0;
@@ -1255,7 +1259,7 @@ export function startSession(
     const cinematic = cinematicCamera();
     const slowTransition = capsuleGlide();
     // Seen from outside, the robot is drawn: the robot view waits for the end of the shot.
-    return { firstPerson: firstPerson && !cinematic, height: world.body.head, yaw, pitch, roll, projecting: projector.on, throwRatio: projector.throwRatio, charge: chargeSeconds(), adjust: { keystone: projector.keystone, flip: projector.flip }, mood: editPose ?? moodPose, cinematic, slowTransition };
+    return { firstPerson: firstPerson && !cinematic, height: world.body.head, yaw, pitch, roll: firstPerson && !cinematic && !projector.on ? roll + dizzy.eyeRoll() : roll, projecting: projector.on, throwRatio: projector.throwRatio, charge: chargeSeconds(), adjust: { keystone: projector.keystone, flip: projector.flip }, mood: editPose ?? moodPose, cinematic, slowTransition };
   }
 
   /** The head turning back straight slowly (humanoid, camera past its limits): rate per second. */
@@ -1556,6 +1560,9 @@ export function startSession(
       }
       else if (moods && !firstPerson && !paused) mood.boot(now);
     }
+    // RIG-16: dizzy from turning round, in its own eyes too; never in a scene that drives it.
+    if (!moods || mood.settings.reduced || !readyToSimulate() || world.body.empty || world.animation?.locked) dizzy.reset();
+    else if (!paused) dizzy.update(world.motion, now);
     if (!moods || firstPerson || paused || !readyToSimulate()) {
       mood.input(now);
       moodPose = undefined;
@@ -1609,7 +1616,7 @@ export function startSession(
     // The drive's own reactions on top (lean, sway, teeter, shake), not under « animations réduites ».
     const driven = mood.settings.reduced || world.body.empty ? (feel.reset(), undefined)
       : feel.update(world.motion, { now, airborne: world.airborne, heading: world.heading, lean: ROBOT_MODES[world.body.mode].drive.lean });
-    const pose = withFeel(mood.pose(now, world.body.aim[0]), driven);
+    const pose = dizzy.pose(withFeel(mood.pose(now, world.body.aim[0]), driven));
     moodPose = world.body.lamp || projector.on ? bodyOnly(pose) : pose;
   }
 
@@ -1696,6 +1703,12 @@ export function startSession(
         : sounds.play('thud', now, 1, bumpSettings(family, turn, strength));
       if (played) expose(label, `${label === 'knock' ? world.bumps : world.landings}:${family}${own ? `:${own}` : ''}`);
     };
+    // RIG-16: very dizzy, birds sing round its head, unless the author silenced its shocks.
+    if (running && dizzy.birds !== birdsHeard) {
+      birdsHeard = dizzy.birds;
+      if (world.room.settings?.actionSounds?.bump !== 'silent') sounds.play('thud', performance.now(), 1, dizzySettings());
+      expose('dizzy', String(birdsHeard));
+    }
     // ROBOT-2 (note 47): R-01's start heard: the capsule opens, R-01 unfolds, then is ready.
     if (running && world.capsules.start && !startReady) {
       const phase = world.capsules.starting;
@@ -1783,7 +1796,7 @@ export function startSession(
       // Same world, camera and view state as the last frame: the image would be identical.
       const signature = continuous ? '' : [
         world.revision, view.revision, view.consoleKey(world), view.blinkKey(world), view.settling || view.robotBusy ? performance.now() : 0, view.vestWorn, orbit.yaw.toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), (orbit.tilt ?? 0).toFixed(3), fov, scale, firstPerson, projector.on, photo.revision, photo.projected?.key, projector.keystone.join(','), projector.flip.join(','),
-        world.body.aim.join(','), projector.throwRatio, charging?.ticks ?? -1, moodPose ? mood.signature(seconds()) : '', feel.active ? seconds().toFixed(3) : '',
+        world.body.aim.join(','), projector.throwRatio, charging?.ticks ?? -1, moodPose ? mood.signature(seconds()) : '', feel.active || dizzy.active ? seconds().toFixed(3) : '',
         cinematic ? `${cinematic.position.join(',')}|${cinematic.target.join(',')}|${cinematic.fov}|${cinematic.roll}` : '',
       ].join('|');
       const draw = continuous || signature !== drawnSignature || capturePending || awaitingRestore || firstPlayableMs === undefined;
