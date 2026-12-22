@@ -2,6 +2,7 @@ import { kitColors, type KitAssetId } from './asset-kit';
 import { kitCollidersFor } from './kit-colliders';
 import { shelvingBoards } from '../geometry/shelving';
 import { worktableColliders, worktableTops } from '../geometry/worktable';
+import { cabinetBoards, cabinetColumns, cabinetInnerFront, cabinetOpen, cabinetRoof } from '../geometry/cabinet';
 
 import { primitiveDefaults, type PrimitiveId } from '../geometry/primitives';
 import type { Prefab } from './prefabs';
@@ -155,6 +156,48 @@ const onTable = (columns: readonly Column[], wing: readonly Stock[] = []) => (_s
       if (z + sz * scale > side.z1 - 0.03) break;
       put(stock, (side.x0 + side.x1) / 2, z + (sz * scale) / 2, 0.8 * (side.x1 - side.x0), sz * scale);
       z += sz * scale + 0.08;
+    }
+  }
+  return items;
+};
+/**
+ * Lot MEUBLES-4 (docs/134): the objects of a cabinet. Behind glazed doors or none, on its boards,
+ * one object at a time in every column and on every board in turn (the garnish spreads over the
+ * whole cabinet before the cap), scaled to the board's clearance, the column and the depth. Behind
+ * solid doors nothing would show: a few objects stand on its top instead.
+ */
+const inCabinet = (levels: readonly (readonly Stock[])[], top: readonly Stock[]) => ([, h, d]: Vec3, params: Readonly<Record<string, number>> = {}): DressingItem[] => {
+  const items: DressingItem[] = [];
+  const back = -d / 2 + 0.03;
+  const front = cabinetInnerFront(params) - 0.01;
+  const deep = 0.9 * (front - back);
+  const columns = cabinetColumns(params);
+  if (!cabinetOpen(params)) {
+    let x = columns[0]![0] + 0.02;
+    for (const [model, label, [sx, sy, sz], color] of top) {
+      const scale = Math.min(1, deep / sz, 0.5 / sy);
+      if (x + sx * scale > columns.at(-1)![1]) break;
+      items.push(box(model, label, [x + (sx * scale) / 2, h, 0], [sx * scale, sy * scale, sz * scale], color));
+      x += sx * scale + 0.04;
+    }
+    return items;
+  }
+  const boards = cabinetBoards(params);
+  const slots = boards.flatMap((board, level) => columns.map(([c0, c1]) => ({ board, level, c0, c1, x: c0 + 0.02, k: 0, full: false })));
+  let added = true;
+  while (added && items.length < SHELVING_MAX_ITEMS) {
+    added = false;
+    for (const slot of slots) {
+      if (slot.full || items.length >= SHELVING_MAX_ITEMS) continue;
+      const clearance = (boards[slot.level + 1] ?? cabinetRoof(params)) - slot.board - 0.04 - 0.02;
+      const stock = levels[slot.level % levels.length]!;
+      const [model, label, [sx, sy, sz], color] = stock[slot.k % stock.length]!;
+      const scale = Math.min(1, clearance / sy, deep / sz, (slot.c1 - slot.c0 - 0.04) / sx);
+      if (clearance < 0.08 || scale < 0.35 || slot.x + sx * scale > slot.c1 - 0.02 + 1e-6) { slot.full = true; continue; }
+      items.push(box(model, label, [slot.x + (sx * scale) / 2, slot.board, (back + front) / 2], [sx * scale, sy * scale, sz * scale], color));
+      slot.x += sx * scale + 0.04;
+      slot.k++;
+      added = true;
     }
   }
   return items;
@@ -695,6 +738,16 @@ export const dressings: Readonly<Record<string, Dressing>> = {
       { label: 'Archives', items: stocked([[ARCHIVES], [['file-stack', 'Pile de dossiers', [0.32, 0.18, 0.25], '#c9a227'], ['book-stack', 'Pile de livres', [0.3, 0.26, 0.22], '#2a6f97']]]) },
     ],
   },
+  // Lot MEUBLES-4 (docs/134): the adjustable cabinet, locker bank or display case and its contents.
+  'dressed-cabinet': {
+    label: 'Armoire réglable garnie', base: 'form:cabinet', baseLabel: 'Armoire réglable', size: [1, 1.9, 0.45], color: '#8a949c', arrangement: 'Archives',
+    items: inCabinet([[ARCHIVES], [['file-stack', 'Pile de dossiers', [0.32, 0.18, 0.25], '#c9a227'], ['book-stack', 'Pile de livres', [0.3, 0.26, 0.22], '#2a6f97']], [['book-stack', 'Pile de livres', [0.3, 0.26, 0.22], '#8c2f39']]], [ARCHIVES, CARTON]),
+    more: [
+      { label: 'Atelier', items: inCabinet([[BIN], [['toolbox', 'Caisse à outils', [0.4, 0.25, 0.2], '#c0392b'], CARTON], [['jerrycan', 'Jerrican', [0.36, 0.46, 0.17], '#c0392b']]], [CARTON, ['toolbox', 'Caisse à outils', [0.4, 0.25, 0.2], '#e2b13c']]) },
+      { label: 'Laboratoire', items: inCabinet([[['specimen-jars', 'Bocaux d’échantillons', [0.4, 0.25, 0.15]]], [['beaker-rack', 'Portoir à béchers', [0.4, 0.24, 0.12]], ['test-tube-rack', 'Portoir à tubes à essai', [0.25, 0.14, 0.08]]], [['pill-bottles', 'Flacons', [0.16, 0.11, 0.07]], ['petri-dishes', 'Boîtes de Petri', [0.12, 0.06, 0.12]]]], [CARTON]) },
+      { label: 'Vestiaire', items: inCabinet([[['backpack', 'Sac à dos', [0.32, 0.45, 0.2], '#3d5a40']], [['folded-linen', 'Piles de linge plié', [0.5, 0.4, 0.4]]], [['backpack', 'Sac à dos', [0.32, 0.45, 0.2], '#8c2f39']]], [['backpack', 'Sac à dos', [0.32, 0.45, 0.2], '#2a6f97'], CARTON]) },
+    ],
+  },
   // Lot MEUBLES-3 (docs/134): the adjustable table, desk or workbench and what stands on it.
   'dressed-worktable': {
     label: 'Table réglable garnie', base: 'form:worktable', baseLabel: 'Table réglable', size: [1.4, 0.75, 0.7], color: '#c8b08a', arrangement: 'Bureau',
@@ -755,7 +808,7 @@ export const DRESSING_ROOMS: readonly (readonly [string, readonly string[]])[] =
   ['Salle de contrôle', ['dressed-site-map-table', 'dressed-bookcase']],
   ['Archives', ['dressed-mobile-shelving', 'dressed-binder-shelf', 'dressed-card-catalog', 'dressed-tambour-cabinet']],
   ['Atelier', ['dressed-workbench', 'dressed-table', 'dressed-shelf', 'dressed-chemical-cabinet']],
-  ['Stockage', ['dressed-shelving', 'dressed-storage-rack', 'dressed-pallet', 'dressed-dry-store-shelf', 'dressed-locker']],
+  ['Stockage', ['dressed-shelving', 'dressed-cabinet', 'dressed-storage-rack', 'dressed-pallet', 'dressed-dry-store-shelf', 'dressed-locker']],
   ['Robotique', ['dressed-robot-lockers']],
   ['Électricité et serveurs', ['dressed-server-rack', 'dressed-battery-rack']],
   ['Labo et soins', ['dressed-lab-bench', 'dressed-optical-table', 'dressed-treatment-cart']],

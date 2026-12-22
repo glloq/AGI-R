@@ -21,6 +21,10 @@ Lot 35 du kit (`keyboard`, `computer-mouse`), posés devant chaque écran des ga
 - Garniture `dressed-worktable` (Outils › Déco › Garniture › Bureau et accueil, en premier) : 5 arrangements (Bureau, Informatique, Atelier, Électronique, Laboratoire) posés en colonnes sur le plateau (un objet au fond, un devant : écran puis clavier et souris, lampe puis tasse…). Une table plus large prend plus de colonnes, et le retour du L prend ses propres objets. Au plus 11 objets.
 - La garniture d'un meuble réglable est refaite quand on lâche un curseur, pour toute forme qui a une garniture (et plus seulement l'étagère).
 
+## MEUBLES-4 : l'armoire réglable (fait)
+- Forme `cabinet` (`geometry/cabinet.ts`) : largeur (jusqu'à 3 m), hauteur (jusqu'à 2,5 m), profondeur, 1 à 4 colonnes, 1 à 4 portes par colonne (un banc de casiers), portes pleines, vitrées (le cadre seul, pour voir l'intérieur) ou sans portes, 1 à 6 tablettes, 4 styles (métal gris, vestiaire avec ses aérations, bois, laboratoire).
+- Garniture `dressed-cabinet` (Outils › Déco › Garniture › Stockage) : 4 arrangements (Archives, Atelier, Laboratoire, Vestiaire). Les objets se posent sur chaque tablette de chaque colonne à tour de rôle, si bien que tout le meuble est garni avant d'atteindre le plafond de 11 objets. Avec des portes pleines, rien ne se verrait dedans : seuls quelques objets sont posés sur le dessus.
+
 ## Pistes pour la suite
 - Remplacer peu à peu les étagères fixes du kit par l'étagère réglable dans les niveaux (en gardant leurs ids).
 - Remplacer le curseur numérique « Style » par des boutons en images, comme pour la plateforme.
