@@ -404,7 +404,7 @@ Ce qui disparaît dans le mode : l'onglet « Catalogue » du volet de gauche et 
 | Aperçu (haut, centre) | La vue d'édition, réduite, avec son **choix de vue** (§ 10.2) |
 | Réglages (haut, droite) | Champs générés depuis le registre des propriétés et la définition des comportements ; dans l'ordre : clé ou plan choisi, piste (comportement et paramètres d'abord, organisation en dernier), objet sélectionné, animation |
 | Barre de lecture | Choix de l'animation, nouvelle animation (vide, sans usage imposé), lecture, pause, arrêt, tick suivant, début et fin, tête de lecture en secondes, vitesse de l'aperçu, repli du panneau |
-| Barre d'édition | Les cinq onglets, « Enregistrer », « Auto », « Poser une clé », abandon de la pose, aperçu isolé ou synchronisé (bouton à bascule) |
+| Barre d'édition | Les cinq onglets, « Auto », « Poser une clé », abandon de la pose, aperçu isolé ou synchronisé (bouton à bascule) |
 | Comportements | Les 21 préréglages par famille, colorés selon leur classe de coût (§ 6), grisés avec la raison quand l'objet sélectionné ne les accepte pas ; un choix « nouvelle animation » ou « animation ouverte » ; à côté, les **réglages** du comportement qui vient d'être appliqué, la boucle et « Démarre avec le niveau » |
 | Timeline | Canvas 2D : pistes, clés, repères ; marque de conflit sur les pistes qui écrivent la même propriété ; sélection multiple, déplacement, copier-coller, duplication, inversion, étirement ; muet, solo, verrou, groupes. À l'ouverture d'une animation, l'échelle se cale sur sa durée |
 | Robot | Les actions de R-01 dans l'animation ouverte (§ 10.3) |
@@ -494,7 +494,7 @@ flowchart TB
   prev -. "n'écrit jamais" .-> doc
 ```
 
-**Capture de pose.** En « Enregistrer », déplacer, tourner ou redimensionner un objet dans la vue règle une pose en attente à la tête de lecture. Les **trois anneaux** de l'outil « Tourner » règlent la rotation X, Y et Z de la pose par le pas du réglage « Rotation » (Maj : sens inverse), sans tourner la salle ; « Poser une clé » l'écrit (ou « Auto », désactivée par défaut).
+**Capture de pose.** (Sans mode « Enregistrer » depuis le 2026-12-22 : une animation ouverte suffit.) Déplacer, tourner ou redimensionner un objet dans la vue règle une pose en attente à la tête de lecture. Les **trois anneaux** de l'outil « Tourner » règlent la rotation X, Y et Z de la pose par le pas du réglage « Rotation » (Maj : sens inverse), sans tourner la salle ; « Poser une clé » ou le ◆ de la piste l'écrit (ou « Auto », désactivée par défaut) ; sans pose en attente, « Poser une clé » écrit la pose actuelle.
 
 **« Tester »** replie le panneau en une barre pour que le jeu prenne la fenêtre (2026-12-06) ; son bouton de repli le déplie sur le vrai jeu, chaque nouveau test repartant replié : état des clips, pause, tick suivant, ralenti et accéléré, signaux forcés (marqués, retirés en quittant), journal. La fenêtre se réorganise pour le jeu : la vue sur toute la largeur, le panneau dessous, plafonné à 34 % de la hauteur ; la bibliothèque, les réglages et le choix de vue sont retirés, et la barre du haut n'offre que « Éditer », qui ramène à l'atelier.
 
