@@ -14,6 +14,9 @@ async function openMeshs(page: Page) {
   await expect(page.locator('[data-mesh-dock]')).toBeVisible();
 }
 
+/** Point / Arête / Face: first in the bar over the view (docs/53 § 5.5). */
+const element = (page: Page, kind: 'vertex' | 'edge' | 'face') => page.locator(`[data-mesh-view-bar] [data-mesh-action="element-${kind}"]`);
+
 test('Meshs : choisir une arête, son anneau, couper en boucle puis dissoudre', async ({ page }) => {
   await openMeshs(page);
   await showMeshControl(page, page.locator('[data-mesh-primitive="cylinder"]'));
@@ -26,8 +29,8 @@ test('Meshs : choisir une arête, son anneau, couper en boucle puis dissoudre', 
   await page.keyboard.press('f');
   await page.locator('.editor-camera').getByRole('button', { name: 'Vue de face' }).press('Enter');
   const bar = page.locator('[data-mesh-tools]');
-  await bar.getByRole('button', { name: 'Arête' }).click();
-  await expect(bar.getByRole('button', { name: 'Arête' })).toHaveAttribute('aria-pressed', 'true');
+  await element(page, 'edge').click();
+  await expect(element(page, 'edge')).toHaveAttribute('aria-pressed', 'true');
   await expect(status).toContainText('0 arête(s)');
   const triangles = Number(await status.getAttribute('data-triangles'));
 
@@ -90,12 +93,12 @@ test('Meshs : choisir une arête, son anneau, couper en boucle puis dissoudre', 
   // Tab: Point → Arête → Face → Point.
   await view.focus();
   await page.keyboard.press('Tab');
-  await expect(bar.getByRole('button', { name: 'Face', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(element(page, 'face')).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Tab');
-  await expect(bar.getByRole('button', { name: 'Point' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(element(page, 'vertex')).toHaveAttribute('aria-pressed', 'true');
   // Out of Modélisation, no edge: Peinture offers Point and Face.
   await page.locator('[data-mesh-mode="paint"]').click();
-  await expect(bar.getByRole('button', { name: 'Arête' })).toHaveCount(0);
+  await expect(element(page, 'edge')).toBeDisabled();
 });
 
 test('Meshs : biseauter une arête (bouton et Ctrl + B), annuler', async ({ page }) => {
@@ -111,7 +114,7 @@ test('Meshs : biseauter une arête (bouton et Ctrl + B), annuler', async ({ page
   await page.keyboard.press('f');
   await page.locator('.editor-camera').getByRole('button', { name: 'Vue de face' }).press('Enter');
   const bar = page.locator('[data-mesh-tools]');
-  await bar.getByRole('button', { name: 'Arête' }).click();
+  await element(page, 'edge').click();
   const triangles = Number(await status.getAttribute('data-triangles'));
   const point = await view.evaluate(layer => {
     const rect = layer.getBoundingClientRect();
@@ -174,7 +177,7 @@ test('Meshs : biseau des points — les huit coins d’un cube coupés (bouton e
   const status = page.locator('[data-mesh-status]');
   const message = page.locator('[data-mesh-message]');
   const bar = page.locator('[data-mesh-tools]');
-  await bar.getByRole('button', { name: 'Point' }).click();
+  await element(page, 'vertex').click();
   await expect(status).toHaveAttribute('data-triangles', '12');
   await view.focus();
   await page.keyboard.press('a');
@@ -207,8 +210,7 @@ test('Meshs : couteau — un trait à travers un cube coupe ce qui est vu (Rayon
   const host = page.locator('[data-mesh-viewport]');
   const status = page.locator('[data-mesh-status]');
   const message = page.locator('[data-mesh-message]');
-  const bar = page.locator('[data-mesh-tools]');
-  await bar.getByRole('button', { name: 'Arête' }).click();
+  await element(page, 'edge').click();
   await view.focus();
   await page.keyboard.press('f');
   await page.locator('.editor-camera').getByRole('button', { name: 'Vue de face' }).press('Enter');
@@ -265,7 +267,7 @@ test('Meshs : couteau aimanté — les bouts du trait se posent sur les coins, l
   const view = page.locator('[data-mesh-view]');
   const status = page.locator('[data-mesh-status]');
   const message = page.locator('[data-mesh-message]');
-  await page.locator('[data-mesh-tools]').getByRole('button', { name: 'Arête' }).click();
+  await element(page, 'edge').click();
   await view.focus();
   await page.keyboard.press('f');
   await page.locator('.editor-camera').getByRole('button', { name: 'Vue de face' }).press('Enter');
@@ -335,7 +337,7 @@ test('Meshs : Inverser (bouton et Ctrl + I), Agrandir et Réduire la sélection 
   const view = page.locator('[data-mesh-view]');
   const status = page.locator('[data-mesh-status]');
   const bar = page.locator('[data-mesh-tools]');
-  await bar.getByRole('button', { name: 'Point' }).click();
+  await element(page, 'vertex').click();
   // A tool may be folded into « ⋯ » when the bar is full: opened first then.
   const press = async (action: string) => {
     const button = bar.locator(`[data-mesh-action="${action}"]`);
@@ -349,7 +351,7 @@ test('Meshs : Inverser (bouton et Ctrl + I), Agrandir et Réduire la sélection 
   await page.keyboard.press('Control+i');
   await expect(status).toContainText('0 sommet(s)');
   // Faces: one chosen by « Tout » then inverted twice comes back; grow from one face of the cube.
-  await bar.getByRole('button', { name: 'Face' }).click();
+  await element(page, 'face').click();
   await view.focus();
   await page.keyboard.press('a');
   await expect(status).toContainText('6 face(s)');
@@ -459,7 +461,7 @@ test('Meshs : coupe en boucle dans la vue — la boucle survolée, un clic coupe
   await page.mouse.up();
   await expect(message).toContainText('3 boucles régulières, 4 quad(s) coupé(s) en 4');
   await expect(status).toHaveAttribute('data-triangles', '36');
-  await page.locator('[data-mesh-tools]').getByRole('button', { name: 'Arête' }).click();
+  await element(page, 'edge').click();
   const count = page.locator('[data-mesh-tool="loop-cut-count"]');
   await showMeshControl(page, count);
   await expect(count).toHaveValue('3');
@@ -491,7 +493,7 @@ test('Meshs : couteau en ligne brisée — des clics posent les points, Entrée 
   const host = page.locator('[data-mesh-viewport]');
   const status = page.locator('[data-mesh-status]');
   const message = page.locator('[data-mesh-message]');
-  await page.locator('[data-mesh-tools]').getByRole('button', { name: 'Arête' }).click();
+  await element(page, 'edge').click();
   await view.focus();
   await page.keyboard.press('f');
   await page.locator('.editor-camera').getByRole('button', { name: 'Vue de face' }).press('Enter');
@@ -560,7 +562,7 @@ test('Meshs : glisser une boucle choisie directement dans la vue — une étape,
   const host = page.locator('[data-mesh-viewport]');
   const message = page.locator('[data-mesh-message]');
   const undo = page.locator('[data-edit-undo]');
-  await page.locator('[data-mesh-tools]').getByRole('button', { name: 'Arête' }).click();
+  await element(page, 'edge').click();
   await view.focus();
   await page.keyboard.press('f');
   await page.locator('.editor-camera').getByRole('button', { name: 'Vue de face' }).press('Enter');
@@ -604,7 +606,7 @@ test('Meshs : couteau à angle contraint — Maj pendant le tracé ou Maj + clic
   const view = page.locator('[data-mesh-view]');
   const host = page.locator('[data-mesh-viewport]');
   const status = page.locator('[data-mesh-status]');
-  await page.locator('[data-mesh-tools]').getByRole('button', { name: 'Arête' }).click();
+  await element(page, 'edge').click();
   await view.focus();
   await page.keyboard.press('f');
   await page.locator('.editor-camera').getByRole('button', { name: 'Vue de face' }).press('Enter');
@@ -655,7 +657,7 @@ test('Meshs : Symétrie X — la coupe en boucle d’une arête qui traverse X =
   await page.keyboard.press('f');
   await page.locator('.editor-camera').getByRole('button', { name: 'Vue de face' }).press('Enter');
   const bar = page.locator('[data-mesh-tools]');
-  await bar.getByRole('button', { name: 'Arête' }).click();
+  await element(page, 'edge').click();
   const triangles = Number(await status.getAttribute('data-triangles'));
   // Up the middle column of the view: the top front edge, along X, across X = 0.
   const point = await view.evaluate(layer => {

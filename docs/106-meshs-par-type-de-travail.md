@@ -12,7 +12,7 @@ clair que « Configuration », et l'atelier sur toute la hauteur de la page.
 2. **Onglet « Outils »** : les outils du mode choisi dans la barre des modes, tous visibles, un groupe
    par ligne, avec le nom du mode et une phrase sur ce qu'on y fait. Ils étaient dans la barre au-dessus
    de la vue, où la moitié finissait repliée dans « ⋯ ». La barre au-dessus de la vue ne garde que les
-   réglages de la vue (affichage, Cadrer, Rayons X, Isoler, Ortho, Grille, pivot).
+   réglages de la vue (ordre et contenu : docs/53 § 5.5, revus le 2026-12-22).
 3. **Onglet choisi par mode** : Assemblage ouvre la Bibliothèque (ce qu'on ajoute), les autres modes
    ouvrent leurs Outils. Un onglet choisi à la main est gardé pour ce mode pendant la visite.
 4. **« Configuration » devient deux modes** :

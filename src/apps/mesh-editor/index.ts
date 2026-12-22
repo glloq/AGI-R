@@ -156,7 +156,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
   });
   let leased: ReturnType<typeof startSession> | undefined;
   // The bar over the top of the view: the view's settings; the tools of the mode go to the left column.
-  const topBar = mountTopBar(model, viewport, { separateToTab: () => separateToTab(), duplicateHere: () => duplicateHere(), paste: () => pasteHere() });
+  const topBar = mountTopBar(model, viewport, { separateToTab: () => separateToTab(), duplicateHere: () => duplicateHere(), paste: () => pasteHere(), modelling: () => setMode('model') });
   view.append(topBar.element);
   // The settings of a shape just added, over the view (docs/128).
   const shapeWindow = mountShapeWindow(view, model);

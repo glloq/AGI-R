@@ -1355,9 +1355,9 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     },
     invalidate,
     onStats(listener: typeof stats) { stats = listener; },
-    display(mode: DisplayMode) { scene.setDisplay(mode); invalidate(); },
+    display(mode: DisplayMode) { scene.setDisplay(mode); host.dataset.meshDisplayMode = mode; invalidate(true); },
     view(preset: ViewPreset) { scene.view(preset); cameraBar.sync(); invalidate(); },
-    projection(orthographic: boolean) { scene.orthographic = orthographic; invalidate(); },
+    projection(orthographic: boolean) { scene.orthographic = orthographic; host.dataset.meshProjection = orthographic ? 'ortho' : 'perspective'; invalidate(); },
     grid(visible: boolean) { scene.grid.visible = visible; invalidate(); },
     /** « Rayons X »: see and choose through the surfaces (a rectangle then takes hidden faces and points too). */
     xray(on: boolean) { scene.setXray(on); host.dataset.meshXray = String(on); invalidate(); },
