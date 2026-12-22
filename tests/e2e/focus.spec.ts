@@ -122,7 +122,7 @@ test('tactile : le bouton d’action et les boutons de cran suffisent', async ({
   await context.close();
 });
 
-test('terminal, console et lecture : réponse, choix de la disquette, lecture nette notée au carnet', async ({ page }) => {
+test('terminal, console et lecture : réponse, choix de la disquette, lecture nette', async ({ page }) => {
   test.setTimeout(process.env.CI ? 300_000 : 120_000);
   const canvas = await openScene(page, true);
   const status = page.locator('[data-status]');
@@ -135,8 +135,6 @@ test('terminal, console et lecture : réponse, choix de la disquette, lecture ne
   await page.keyboard.press('e');
   const plaque = panel(page, 'Plaque gravée');
   await expect(plaque).toContainText('Levier : cran haut. Manivelle : trois crans.');
-  await plaque.getByRole('button', { name: 'Noter dans le carnet' }).click();
-  await expect(plaque.getByRole('button', { name: 'Noté dans le carnet' })).toBeVisible();
   await page.keyboard.press('Escape');
   // Terminal: same answer flow as before, in the panel.
   await goTo(page, -1.4, -0.1);
@@ -194,7 +192,6 @@ test('terminal, console et lecture : réponse, choix de la disquette, lecture ne
   const note = panel(page, 'Consigne murale');
   await expect(note).toContainText('Tab passe à la cible suivante.');
   await expect(note.getByRole('img', { name: 'Consigne murale' })).toBeVisible();
-  await note.getByRole('button', { name: 'Noter dans le carnet' }).click();
   await page.keyboard.press('Escape');
   // Driving from the view closes the panel.
   await page.keyboard.press('e');

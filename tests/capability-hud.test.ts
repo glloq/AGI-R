@@ -5,7 +5,7 @@ import { capabilitiesLabRoom } from './fixtures/scenes/capabilities-lab';
 import { capabilityCatalog, capabilityGlyphs } from '../src/content/capability-catalog';
 import { levelIssues } from '../src/content/level-checks';
 import {
-  capabilityHudState, capabilityIds, capabilityKnownAtStart, capabilityOffered, capabilityOps, capabilityRefusal, capabilityStatus, type CapabilityId,
+  capabilityHudState, offeredCapabilityIds, capabilityKnownAtStart, capabilityOffered, capabilityOps, capabilityRefusal, capabilityStatus, type CapabilityId,
 } from '../src/content/level-settings';
 import { stepFamily, stepText } from '../src/content/reaction-words';
 import { ROOM_SCHEMA_VERSION, type Room } from '../src/content/room';
@@ -104,7 +104,7 @@ describe('résolution pure', () => {
   });
 
   it('catalogue : chaque capacité du moteur a une place, un glyphe du sprite et des touches', () => {
-    expect(capabilityCatalog.map(item => item.id).sort()).toEqual([...capabilityIds].sort());
+    expect(capabilityCatalog.map(item => item.id).sort()).toEqual([...offeredCapabilityIds].sort());
     for (const item of capabilityCatalog) {
       expect(capabilityGlyphs).toContain(item.glyph);
       expect(item.keys.length).toBeGreaterThan(0);
@@ -171,13 +171,13 @@ describe('dans le monde', () => {
   it('une salle sans réglage : tout reste utilisable, rien dans la barre (rien n’est proposé)', () => {
     const world = new World(room(undefined));
     expect(Object.values(states(world)).every(state => state === 'hidden')).toBe(true);
-    expect(capabilityIds.every(id => world.can(id))).toBe(true);
+    expect(offeredCapabilityIds.every(id => world.can(id))).toBe(true);
   });
 
   it('la barre ne montre que ce que le niveau propose ; une capacité interdite en est absente', () => {
     const world = new World(room({ capabilities: { gripper: 'start', camera: 'disk', jump: 'off' } }));
     expect(states(world)).toEqual({
-      gripper: 'available', camera: 'locked', projector: 'hidden', zoom: 'hidden', lamp: 'hidden', photoMemory: 'hidden', jump: 'hidden', boost: 'hidden', notebook: 'hidden',
+      gripper: 'available', camera: 'locked', projector: 'hidden', zoom: 'hidden', lamp: 'hidden', photoMemory: 'hidden', jump: 'hidden', boost: 'hidden',
     });
     expect(world.can('lamp')).toBe(true);
     expect(world.can('jump')).toBe(false);
@@ -243,7 +243,7 @@ describe('dans le monde', () => {
   });
 
   it('instantané et rejeu : mêmes états, même résultat', () => {
-    const authored = room({ capabilities: { notebook: 'start' }, capabilityStates: { jump: { faulty: true } } }, [onSwitch(['repair', 'jump'], ['hide', 'notebook'])]);
+    const authored = room({ capabilities: { zoom: 'start' }, capabilityStates: { jump: { faulty: true } } }, [onSwitch(['repair', 'jump'], ['hide', 'zoom'])]);
     const world = new World(authored);
     press(world, 's');
     ticks(world, 2);
@@ -252,7 +252,7 @@ describe('dans le monde', () => {
     expect(restored).toBeDefined();
     expect(states(restored)).toEqual(states(world));
     expect(restored.capability('jump')).toBe('ready');
-    expect(states(restored).notebook).toBe('hidden');
+    expect(states(restored).zoom).toBe('hidden');
     // An older snapshot without the field: the level's start states.
     const { capabilityStates: _states, ...older } = snapshot;
     void _states;
@@ -286,7 +286,7 @@ describe('dans le monde', () => {
     expect(levelIssues(authored)).toEqual([]);
     const world = new World(authored);
     expect(states(world)).toEqual({
-      gripper: 'available', camera: 'locked', projector: 'hidden', zoom: 'hidden', lamp: 'faulty', photoMemory: 'hidden', jump: 'hidden', boost: 'hidden', notebook: 'hidden',
+      gripper: 'available', camera: 'locked', projector: 'hidden', zoom: 'hidden', lamp: 'faulty', photoMemory: 'hidden', jump: 'hidden', boost: 'hidden',
     });
     expect(press(world, 'repair-switch')).toBe(true);
     ticks(world, 2);

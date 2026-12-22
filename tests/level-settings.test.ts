@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fixture from '../src/content/reference.json';
 import { campaignManifest, campaignRooms } from '../src/content/campaign';
-import { capabilityAvailable, capabilityIds, capabilitySource, resolveCapabilities, type CapabilityId } from '../src/content/level-settings';
+import { capabilityAvailable, offeredCapabilityIds, capabilitySource, resolveCapabilities, type CapabilityId } from '../src/content/level-settings';
 import { ROOM_SCHEMA_VERSION } from '../src/content/room';
 import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 import { campaignManifestSchema } from '../src/runtime/journey';
@@ -68,7 +68,7 @@ describe('manifeste de campagne', () => {
 describe('résolution des capacités', () => {
   it('sans réglage : tout est disponible, comme avant les réglages de niveau', () => {
     const all = resolveCapabilities({});
-    for (const id of capabilityIds) expect(all[id]).toBe(true);
+    for (const id of offeredCapabilityIds) expect(all[id]).toBe(true);
   });
 
   it('le niveau l’emporte sur la campagne, la campagne sur le défaut', () => {

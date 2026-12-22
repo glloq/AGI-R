@@ -15,8 +15,6 @@ export interface FocusOptions {
   answer(action: Extract<WorldAction, { type: 'answer' }>): ReturnType<World['apply']>;
   /** What E does on a control with a single action (switch, socket, exit…). */
   direct(entity: Entity): void;
-  seen(entity: Entity, seen: { hint?: boolean; answer?: string }): void;
-  noteReading(entity: Entity): boolean;
   /** Driving stops while a panel is open; camera framing on the focused object (optional). */
   opened(): void;
   frame(entity: Entity | undefined): void;
@@ -104,14 +102,9 @@ export function mountInteractionFocus(host: HTMLElement, canvas: HTMLCanvasEleme
       const grid = now.grid;
       const window = openMiniGameWindow({
         session: world, id: entity.id, label: entity.label, title: now.prompt, settings: grid, solved: now.solved, host,
-        win: () => {
-          const response = options.answer({ type: 'answer', entity: entity.id, text: grid.answer });
-          if (response === 'accepted') options.seen(entity, { answer: grid.answer });
-          return response === 'accepted';
-        },
+        win: () => options.answer({ type: 'answer', entity: entity.id, text: grid.answer }) === 'accepted',
         closed: () => { if (current?.dialog === window.dialog) close(); },
       });
-      options.seen(entity, {});
       const held = !grid.live;
       current = { entity, dialog: window.dialog, key: affordanceKey(now), held, finish: window.close, panel: { element: window.dialog, update: () => undefined, focus: window.focus } };
       if (held) options.hold?.(true);
@@ -147,8 +140,6 @@ export function mountInteractionFocus(host: HTMLElement, canvas: HTMLCanvasEleme
       entity, world,
       emit: options.emit,
       answer: text => options.answer({ type: 'answer', entity: entity.id, text }),
-      seen: seen => options.seen(entity, seen),
-      noteReading: () => options.noteReading(entity),
       direct: () => {
         close();
         options.direct(entity);

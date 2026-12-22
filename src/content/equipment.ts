@@ -345,7 +345,7 @@ export interface EquipmentItem {
   /** Nothing pairs with it: no socket for the object, or the socket's object is missing. */
   readonly lonely?: boolean;
   readonly kind?: 'item' | 'socket';
-  /** A display: a clue (noted in the notebook), revealed by the robot's lamp or a light. */
+  /** A display: a clue, revealed by the robot's lamp or a light. */
   readonly tags?: readonly string[];
   /** Wires into a speaker or out of a camera, and reactions that name it. */
   readonly wires: number;

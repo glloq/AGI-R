@@ -28,7 +28,7 @@ import { comparisonText, type Comparison } from '../content/signal-compare';
 import { lineOfPiece } from '../content/conveyor-line';
 import { addDetent, facingChoices, makeTravel, mechanismFields, mechanismHints, moveDetent, removeDetent, readTravel, resizePattern, shownNumber, storedNumber, travelDirections, type Field } from '../content/mechanism-fields';
 import type { mountSandboxEditor } from './sandbox-editor';
-import { capabilityIds, capabilityLabels, type CapabilityId } from '../content/level-settings';
+import { offeredCapabilityIds, capabilityLabels, type CapabilityId } from '../content/level-settings';
 import { el, field } from './dom';
 import { AMBIENCE_LABELS, isAmbiencePoint } from '../content/pieces';
 import { MAX_SOUND_REACH, MIN_SOUND_REACH } from '../content/sound-cues';
@@ -604,7 +604,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     // Capability floppies (docs/30): the capability installed by a console that accepts the floppy.
     const grants = el('select', {});
     grants.add(new Option('Aucune (décorative)', ''));
-    for (const id of capabilityIds) grants.add(new Option(capabilityLabels[id], id));
+    for (const id of offeredCapabilityIds) grants.add(new Option(capabilityLabels[id], id));
     grants.value = disk.grants ?? '';
     const grantsField = field('Capacité accordée', grants);
     let image: Artwork | undefined = disk.image;

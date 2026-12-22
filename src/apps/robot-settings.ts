@@ -1,5 +1,5 @@
 import './robot-settings.css';
-import { capabilityHudState, capabilityHudStateLabels, capabilityKnownAtStart, capabilityIds, capabilityLabels, capabilityStatus, DEFAULT_CAPABILITY_SOURCES, IDLE_DELAY, type CapabilityId, type CapabilitySource, type CapabilityStart } from '../content/level-settings';
+import { capabilityHudState, capabilityHudStateLabels, capabilityKnownAtStart, offeredCapabilityIds, capabilityLabels, capabilityStatus, DEFAULT_CAPABILITY_SOURCES, IDLE_DELAY, type CapabilityId, type CapabilitySource, type CapabilityStart } from '../content/level-settings';
 import { capabilityCatalog, robotModeCatalog } from '../content/capability-catalog';
 import { allowedRobotModes, ARMS_BATTERY_SHARE, CARRY_BATTERY_SHARE, COMPACT_BATTERY_FACTOR, HUMANOID_BATTERY_FACTOR, DEFAULT_ROBOT_MODE, robotModeIds, startRobotMode, type RobotModeId } from '../content/robot-modes';
 import { CAPSULE_BATTERY, CAPSULE_REFERENCE, CAPSULE_SIZE, capsuleScale, capsuleToWorld, type CapsuleMechanism } from '../content/capsule';
@@ -319,7 +319,7 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
   /** How many capabilities this level sets, readable while the fold is closed. */
   function capabilitiesTitle() {
     const { capabilities, capabilityStates } = room.settings ?? {};
-    const set = capabilityIds.filter(id => capabilities?.[id] || Object.keys(capabilityStates?.[id] ?? {}).length).length;
+    const set = offeredCapabilityIds.filter(id => capabilities?.[id] || Object.keys(capabilityStates?.[id] ?? {}).length).length;
     return set ? `Capacités (${set} réglée${set > 1 ? 's' : ''})` : 'Capacités';
   }
 
@@ -331,7 +331,7 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
     const states = { ready: 'prête', locked: 'à installer', off: 'interdite', suspended: 'coupée', faulty: 'en panne' } as const;
     const disks = room.entities.filter(entity => entity.mechanism?.type === 'item' && entity.mechanism.disk?.kind === 'capability');
     ensureCapabilitySprite(document);
-    for (const id of capabilityIds) {
+    for (const id of offeredCapabilityIds) {
       const select = el('select');
       select.add(new Option('Défaut', ''));
       select.title = `Défaut : ${names[DEFAULT_CAPABILITY_SOURCES[id]].toLowerCase()}, sans apparaître dans la barre du joueur`;

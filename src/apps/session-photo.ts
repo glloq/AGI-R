@@ -38,7 +38,6 @@ export function capturePhoto(world: World, gl: WebGLRenderingContext | WebGL2Ren
   };
   const taken = photo.capture(gl, content, fill);
   if (!taken) return undefined;
-  // The notebook keeps the text of the clues the photo shows (revealed markings, panels).
   const clues = family('photo').photographedClues(world, eye, project);
   // Where each clue lies in the photo (0..1, its box corners projected): readability checks
   // measure the contrast of the captured pixels inside it.

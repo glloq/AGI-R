@@ -1,4 +1,4 @@
-import { capabilityIds, capabilityLabels, capabilitySource, type CapabilityId, type CapabilitySources } from './level-settings';
+import { offeredCapabilityIds, capabilityLabels, capabilitySource, type CapabilityId, type CapabilitySources } from './level-settings';
 import { compileLevel } from './level-manifest';
 import { operated, type Entity, type Room } from './room';
 import { walkSteps } from './reactions';
@@ -65,7 +65,7 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
       issues.push({ severity: 'warning', text: `La disquette de capacité « ${disk.label} » n’accorde aucune capacité : elle reste décorative.`, entity: disk.id });
     }
   }
-  for (const id of capabilityIds) {
+  for (const id of offeredCapabilityIds) {
     if (source(id) !== 'disk') continue;
     const granting = disks.filter(disk => disk.mechanism?.type === 'item' && disk.mechanism.disk?.grants === id);
     // A reaction installs it (a terminal, a puzzle solved): no floppy needed.
@@ -81,7 +81,7 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
   }
 
   // Capability states (ADR 0087): a fault or a cut that nothing undoes may block the player.
-  for (const id of capabilityIds) {
+  for (const id of offeredCapabilityIds) {
     const ops = changed.get(id) ?? new Set<string>();
     const regrant = disks.some(disk => disk.mechanism?.type === 'item' && disk.mechanism.disk?.grants === id);
     const faulty = settings?.capabilityStates?.[id]?.faulty || ops.has('fault');

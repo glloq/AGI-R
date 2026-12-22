@@ -31,11 +31,10 @@ test('jeu : états au départ, infobulle, refus expliqué, terminal qui installe
   // Unknown or forbidden or not offered: not in the bar. Locked: a padlock. One sprite for every glyph.
   await expect(bar.locator('[data-capability="zoom"]')).toBeHidden();
   await expect(bar.locator('[data-capability="jump"]')).toBeHidden();
-  await expect(bar.locator('[data-capability="notebook"]')).toBeHidden();
   await expect(bar.locator('[data-capability="camera"] .capability-lock')).toBeVisible();
   await expect(bar.locator('[data-capability="lamp"] .capability-lock')).toBeHidden();
   await expect(page.locator('#agir-capability-sprite')).toHaveCount(1);
-  await expect(page.locator('#agir-capability-sprite symbol')).toHaveCount(15);
+  await expect(page.locator('#agir-capability-sprite symbol')).toHaveCount(14);
   const box = await bar.locator('[data-capability="lamp"] .capability-glyph').boundingBox();
   expect(box!.width).toBeGreaterThanOrEqual(28);
   expect(box!.width).toBeLessThanOrEqual(32);
@@ -106,7 +105,7 @@ test('Lab : les réglages du robot (inspecteur) règlent les états de départ, 
   await expect(block.locator('[data-capability-icon="camera"]')).toHaveAttribute('data-state', 'locked');
   await expect(block.locator('[data-capability-state="lamp"]')).toHaveText('Au départ : en panne');
   // Left to default: usable, not in the bar.
-  await expect(block.locator('[data-capability-icon="notebook"]')).toHaveAttribute('data-state', 'hidden');
+  await expect(block.locator('[data-capability-icon="boost"]')).toHaveAttribute('data-state', 'hidden');
   // Repair the lamp at the start, hide the gripper.
   await block.locator('[data-capability-flag="lamp.faulty"]').uncheck();
   await expect(block.locator('[data-capability-icon="lamp"]')).toHaveAttribute('data-state', 'available');

@@ -1,4 +1,4 @@
-import { capabilityIds, capabilityLabels } from './level-settings';
+import { offeredCapabilityIds, capabilityLabels } from './level-settings';
 import { animationCues } from './animation/schema';
 import { cueLabels } from './animation/words';
 import { artworkIds, artworkNames } from './surface-materials';
@@ -154,7 +154,7 @@ export const termKinds: readonly PartKind[] = [
   term('received', 'Message reçu', 'Salle', [message('received')]),
   term('carries', 'Le robot porte', 'Joueur', [ref('carries', 'Objet', 'item')]),
   term('disk', 'Disquette dans la fente', 'Joueur', [ref('disk', 'Disquette', 'disk')]),
-  term('capability', 'Capacité du robot', 'Joueur', [choose('capability', 'Capacité', pairs(capabilityIds, capabilityLabels))]),
+  term('capability', 'Capacité du robot', 'Joueur', [choose('capability', 'Capacité', pairs(offeredCapabilityIds, capabilityLabels))]),
   term('var-is', 'Variable oui / non', 'Terminal', [ref('var', 'Variable', 'var-flag'), bool('is', 'Vaut', ['oui', 'non'])]),
   term('var-compare', 'Variable comparée', 'Terminal', [ref('var', 'Variable', 'var-number'), choose('compare', 'Comparaison', compareChoices), number('value', 'Nombre', -1e6, 1e6)]),
   term('var-equals', 'Variable texte égale à', 'Terminal', [ref('var', 'Variable', 'var-text'), words('equals', 'Texte', 80, '')]),

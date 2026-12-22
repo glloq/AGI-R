@@ -4,7 +4,7 @@ import type { RobotModeId } from '../content/robot-modes';
  * Keyboard hints of the robot view (docs/69, redrawn as a keyboard in HJ-3, greg 2026-12-11): the
  * PC keys in the two lower corners, each cap at its place on the keyboard (1 2 3 above A Z E,
  * Q S D under them), its use written under it. Left: modes, view, driving, photo; right: lamp,
- * gripper, head, notebook, projector. Only what the level allows now is drawn: no lamp in the
+ * gripper, head, projector. Only what the level allows now is drawn: no lamp in the
  * level, no lamp key. Shown in the robot view only, and only when the player keeps « Touches à
  * l'écran » on (`body[data-key-hints]`). Written only when the list changes, never per frame; the
  * hints let the pointer through to the view. Loaded on demand, at the first robot view.
@@ -25,7 +25,7 @@ export interface KeyHintSource {
   readonly turn: boolean;
   /** The head can lean (the dial's buttons only, answer 340). */
   readonly lean: boolean;
-  readonly can: (capability: 'camera' | 'zoom' | 'projector' | 'lamp' | 'gripper' | 'notebook' | 'boost') => boolean;
+  readonly can: (capability: 'camera' | 'zoom' | 'projector' | 'lamp' | 'gripper' | 'boost') => boolean;
   /** The arms are out (R, RIG-12); something is in the gripper. */
   readonly arms?: boolean;
   readonly holding?: boolean;
@@ -66,7 +66,6 @@ export function keyHints(source: KeyHintSource): { left: KeyHint[]; right: KeyHi
   // P and M are far on the right of the keyboard: written as notes, the block stays narrow.
   const notes: string[] = [];
   if (source.can('projector') && source.photo) notes.push('P : projeter');
-  if (source.can('notebook')) notes.push('M : carnet');
   if (source.zia) notes.push('C : téléphone de ZIA');
   if (source.can('lamp')) notes.push('F maintenu : boost 8 m');
   if (source.can('boost')) notes.push('Maj maintenue : boost moteur');

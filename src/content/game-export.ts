@@ -113,7 +113,7 @@ const UNSEEN = '-';
 
 /**
  * Labels only the Lab shows. An object keeps its name when the player can meet it: a control or a
- * mechanism (prompt « E · … », panels, announcements, notebook, a terminal's status), something to
+ * mechanism (prompt « E · … », panels, announcements, a terminal's status), something to
  * read, or an object another part of the level names (a terminal may print it).
  */
 function withoutHiddenNames(room: Room): Room {
