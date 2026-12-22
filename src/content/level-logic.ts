@@ -5,6 +5,7 @@ import { isLogic, quoted, ruleSentences, type Sentence } from './wiring-reading'
 import { clipUsage, type ClipUsage } from './animation/usage';
 import { builtinBehaviours } from './builtin-logic';
 import { dialogueLinks } from './dialogues';
+import { idleMechanisms } from './level-play-checks';
 
 /**
  * « Logique du niveau » (docs/62, lot PM-1): everything that programs a level, whatever atelier
@@ -26,6 +27,8 @@ export type LogicOpen =
   | { readonly at: 'objectives' }
   /** A dialogue of ZIA's tab (DG-1): drawn there, started from a reaction. */
   | { readonly at: 'dialogue'; readonly id: string }
+  /** The words ZIA listens to (her tab, « Quand le joueur écrit »). */
+  | { readonly at: 'keywords' }
   /** A behaviour of the object itself (docs/97): its sheet in « Construire ». */
   | { readonly at: 'object'; readonly entity: string };
 
@@ -264,11 +267,14 @@ export function levelLogic(room: LogicRoom): LevelLogic {
     const h = hearers.get(id) ?? [];
     const first = reactions.find(reaction => refsOf.get(reaction)!.sent.has(id) || refsOf.get(reaction)!.heard.has(id));
     const terminal = terminalRefs.find(({ refs }) => refs.sent.has(id) || refs.heard.has(id));
+    // Sent by a dialogue, else by one of ZIA's keywords: nothing else writes a message.
+    const spoken = dialogues.find(dialogue => dialogue.sends.some(exit => exit.message === id));
     return {
       system: 'message', key: id, label: id,
       detail: `envoyé par ${s.length ? s.join(', ') : 'rien'} · reçu par ${h.length ? h.join(', ') : 'rien'}`,
       objects: new Map(), memories: new Set(), messages: new Set([id]),
-      open: first ? { at: 'reaction', id: first.id } : terminal ? { at: 'terminal', entity: terminal.program.entity } : { at: 'objectives' },
+      open: first ? { at: 'reaction', id: first.id } : terminal ? { at: 'terminal', entity: terminal.program.entity }
+        : spoken ? { at: 'dialogue', id: spoken.id } : { at: 'keywords' },
     };
   });
 
@@ -337,6 +343,9 @@ export function levelLogic(room: LogicRoom): LevelLogic {
       warnings.push({ text: `${quoted(name(item.entity))} suit ${quoted(item.source)}, qui n’existe plus.`, open: { at: 'object', entity: item.entity } });
     }
   }
+
+  // LIENS-1 (docs/140): a door nothing opens, a control that commands nothing.
+  for (const item of idleMechanisms(room)) warnings.push({ text: item.text, open: { at: 'object', entity: item.entity } });
 
   const sections: LogicSection[] = ([
     ['reaction', reactionLines], ['rule', ruleLines], ['builtin', builtinLines], ['animation', animationLines], ['terminal', terminalLines],

@@ -1,6 +1,8 @@
 import './level-dialog.css';
 import { normalizeAnswer } from '../content/answers';
-import { levelIssues, type LevelIssue } from '../content/level-checks';
+import type { LevelIssue } from '../content/level-checks';
+import { levelReview, reviewCount } from '../content/level-review';
+import type { LogicOpen } from '../content/level-logic';
 import { snapToPalette } from '../content/palette-check';
 import { withSettings } from './robot-settings';
 import { browserStyles, ports, type Room } from '../content/room';
@@ -29,6 +31,8 @@ import { statsTab } from './level-stats-tab';
 type Editor = ReturnType<typeof mountSandboxEditor>;
 type Settings = NonNullable<Room['settings']>;
 type Loading = NonNullable<Settings['loading']>;
+
+const severityWords = { error: 'Erreur', warning: 'Avertissement', todo: 'À finir' } as const;
 
 export type LevelTab = 'general' | 'ambience' | 'ghost' | 'browser' | 'loading' | 'engine' | 'objectives' | 'stats' | 'checks';
 
@@ -61,6 +65,8 @@ export type LevelDialogActions = {
   resources?(): void;
   /** R-01's settings, in the inspector (its row of the scene tree, greg 2026-12-11). */
   openRobot?(): void;
+  /** Opens a line of the level's logic in the atelier that edits it (docs/140). */
+  openLogic?(target: LogicOpen): void;
 };
 
 
@@ -197,13 +203,11 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
   }
 
   function updateCount(room: Room) {
-    const issues = levelIssues(room);
-    const errors = issues.filter(issue => issue.severity === 'error').length;
-    const warnings = issues.length - errors;
-    count.textContent = !issues.length ? '✓ Aucun problème détecté'
-      : [errors ? `${errors} erreur${errors > 1 ? 's' : ''}` : '', warnings ? `${warnings} avertissement${warnings > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ');
+    const issues = levelReview(room);
+    const { errors, warnings, text } = reviewCount(issues);
+    count.textContent = text;
     count.dataset.severity = errors ? 'error' : warnings ? 'warning' : 'ok';
-    tabs.get('checks')!.textContent = issues.length ? `Vérification (${issues.length})` : 'Vérification';
+    tabs.get('checks')!.textContent = errors + warnings ? `Vérification (${errors + warnings})` : 'Vérification';
     return issues;
   }
 
@@ -611,15 +615,21 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
 
   // ---- Vérification ----
   function checks(room: Room): Node[] {
-    const issues = levelIssues(room);
+    const issues = levelReview(room);
     if (!issues.length) return [hint('Aucun problème détecté. Ces vérifications ne prouvent pas que le niveau est soluble : testez-le.')];
     const tabNames: Record<NonNullable<LevelIssue['tab']>, string> = {
-      general: 'Général', ambience: 'Ambiance', robot: 'Robot', ghost: 'Ghost Protocol', browser: 'Browser Protocol', loading: 'Chargement', engine: 'Moteur & performances',
+      general: 'Général', ambience: 'Ambiance', objectives: 'Objectifs', robot: 'Robot', ghost: 'Ghost Protocol', browser: 'Browser Protocol', loading: 'Chargement', engine: 'Moteur & performances',
     };
     const list = el('ul', { className: 'level-issues' }, ...issues.map(issue => {
-      const item = el('li', {}, el('span', { className: 'level-severity' }, issue.severity === 'error' ? 'Erreur' : 'Avertissement'), ` ${issue.text} `);
+      const item = el('li', {}, el('span', { className: 'level-severity' }, severityWords[issue.severity]), ` ${issue.text} `);
       item.dataset.severity = issue.severity;
       if (issue.entity) item.append(button('Sélectionner', () => select_(issue.entity!)));
+      if (issue.open && actions.openLogic) {
+        const target = issue.open;
+        const go = button('Ouvrir', () => { dialog.close(); actions.openLogic!(target); }, 'Ouvrir la ligne concernée, dans l’onglet qui la règle');
+        go.dataset.reviewOpen = target.at;
+        item.append(go);
+      }
       // The robot's settings are in the inspector (its row of the scene tree): the dialog closes.
       if (issue.tab === 'robot') {
         if (actions.openRobot) item.append(button('Régler le robot (inspecteur)', () => { dialog.close(); actions.openRobot!(); }));
@@ -635,7 +645,7 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
       }
       return item;
     }));
-    return [list, hint('Erreur : le niveau ne se joue pas tel quel. Avertissement : erreur probable, à vous de juger (une autre salle de la campagne peut la régler).')];
+    return [list, hint('Erreur : le niveau ne se joue pas tel quel. Avertissement : erreur probable, à vous de juger (une autre salle de la campagne peut la régler). À finir : rien de cassé, le niveau n’est pas terminé.')];
   }
 
   const unsubscribe = editor.onChange(() => { if (dialog.open) render(); });

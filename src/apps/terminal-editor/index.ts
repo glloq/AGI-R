@@ -1,5 +1,6 @@
 import { mountCastBar } from './cast-bar';
 import './terminal-editor.css';
+import type { LogicOpen } from '../../content/level-logic';
 import type { Room } from '../../content/room';
 import { aiCast, type AiCastId } from '../../content/ai-cast';
 import type { mountSandboxEditor } from '../sandbox-editor';
@@ -20,6 +21,8 @@ export interface TerminalEditorHost {
   readonly host: HTMLElement;
   readonly editor: Editor;
   session(): Session;
+  /** LIENS-1 (docs/140): opens a line of the logic in the atelier that edits it. */
+  openLogic?(target: LogicOpen): void;
 }
 export type TerminalEditor = ReturnType<typeof mountTerminalEditor>;
 
@@ -149,7 +152,8 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     const exchanges = { room: () => room(), commit: (candidate: Room) => commitRoom(candidate), report: (text: string) => report(text), chosen: () => exchange, choose: (id: string | undefined) => { exchange = id; render(); },
       openDialogue: (id: string) => { openDialogue(id); render(); }, who: () => castBar.chosen() };
     const dialogueHost = { room: () => room(), commit: (candidate: Room) => commitRoom(candidate), report: (text: string) => report(text), refresh: () => render(), who: () => castBar.chosen(), choose: (who: AiCastId) => { castBar.choose(who); render(); },
-      adopt: (who: AiCastId) => castBar.choose(who), showModels: () => { tab = 'templates'; render(); }, showDialogues: () => { tab = 'ia-dialogues'; render(); } };
+      adopt: (who: AiCastId) => castBar.choose(who), showModels: () => { tab = 'templates'; render(); }, showDialogues: () => { tab = 'ia-dialogues'; render(); },
+      ...(lab.openLogic ? { openLogic: lab.openLogic } : {}) };
     if (tab === 'ia-dialogues') renderDialogueEditor(dialogueHost, dialogueState, library, panel, settings);
     else if (tab === 'exchanges') { renderExchangeList(exchanges, library); renderExchange(exchanges, panel, settings); }
     else if (tab === 'moods') renderMoods({ ...exchanges, open: id => { exchange = id; tab = 'exchanges'; render(); } }, panel, settings);
@@ -227,6 +231,12 @@ export function mountTerminalEditor(lab: TerminalEditorHost) {
     /** Opens the page (from an object of « Construire »): the AIs' dialogues. */
     async open(_entity?: string) {
       void _entity;
+      await setOn(true);
+      render();
+    },
+    /** LIENS-1 (docs/140): « Quand le joueur écrit », the words an AI listens to. */
+    async openKeywords() {
+      tab = 'keywords';
       await setOn(true);
       render();
     },

@@ -1,0 +1,149 @@
+import { planSegments, roomAt, roomRects } from './floor-plan';
+import { ductFootprint, junctionAt } from './floor-plan-ducts';
+import { servedStoreys, liftFrom } from './floor-plan-lifts';
+import { stairsShape, storeyCount, storeyElevation, storeyPlan } from './floor-plan-storeys';
+import { intersection } from './plan-rects';
+import type { Entity, FloorPlan, Mechanism, Room } from './room';
+
+/**
+ * « Can this level be played to its end? » (docs/140, lot LIENS-1): what an author forgets between
+ * two ateliers. A door nothing opens, a control that commands nothing, a room without any way in,
+ * a level that never ends. Every check is cautious: a name found anywhere in the level counts as a
+ * use, any passage counts as a way in, open or not. Silent, therefore, does not mean solvable.
+ * Pure: read from the room, never stored; the game never imports it.
+ */
+export interface IdleMechanism { readonly entity: string; readonly text: string }
+
+/** Controls whose only purpose is to command something else. */
+const CONTROLS: ReadonlySet<Mechanism['type']> = new Set<Mechanism['type']>([
+  'switch', 'timed-button', 'lever', 'crank', 'selector', 'step-button', 'counter', 'plate', 'weight-plate', 'receiver', 'facing-sensor',
+]);
+
+type PlayRoom = Pick<Room, 'entities' | 'links'> & Partial<Pick<Room, 'reactions' | 'animations' | 'objectives'>>;
+
+/**
+ * Every object named somewhere in the level by something else than itself: a wire, a reaction, an
+ * animation, a terminal, an objective, a trap, the floor plan… Read from the whole document, so a
+ * new way to name an object counts without being listed here.
+ */
+export function namedObjects(room: PlayRoom): Set<string> {
+  const ids = new Set(room.entities.map(entity => entity.id));
+  const named = new Set<string>();
+  const read = (value: unknown, own?: string) => {
+    if (typeof value === 'string') { if (value !== own && ids.has(value)) named.add(value); return; }
+    if (Array.isArray(value)) { for (const item of value) read(item, own); return; }
+    if (value && typeof value === 'object') for (const item of Object.values(value)) read(item, own);
+  };
+  for (const [key, value] of Object.entries(room)) if (key !== 'entities') read(value);
+  // An object's own id, name and place in an assembly say nothing about its use.
+  for (const entity of room.entities) for (const [key, value] of Object.entries(entity)) if (key !== 'id' && key !== 'label' && key !== 'parent') read(value, entity.id);
+  return named;
+}
+
+/** Whether something outside the object may move or command it. */
+function commandedObjects(room: PlayRoom): Set<string> {
+  const commanded = new Set(room.links.map(link => link.to));
+  const read = (value: unknown) => {
+    if (Array.isArray(value)) { for (const item of value) read(item); return; }
+    if (!value || typeof value !== 'object') return;
+    const item = value as Record<string, unknown>;
+    if (typeof item.do === 'string' && typeof item.entity === 'string') commanded.add(item.entity);
+    for (const inner of Object.values(item)) read(inner);
+  };
+  read(room.reactions);
+  for (const clip of room.animations?.clips ?? []) for (const track of clip.tracks) {
+    if ('targets' in track) for (const target of track.targets) commanded.add(target);
+  }
+  // A lift of the plan opens the doors of its landings; another object may name the one it drives.
+  for (const entity of room.entities) if (entity.mechanism?.type === 'elevator') {
+    for (const landing of entity.mechanism.landings ?? []) for (const id of landing) commanded.add(id);
+  }
+  return commanded;
+}
+
+/** Doors nothing opens and controls that command nothing: one line each, on the object to fix. */
+export function idleMechanisms(room: PlayRoom): IdleMechanism[] {
+  const idle: IdleMechanism[] = [];
+  const commanded = commandedObjects(room);
+  let named: Set<string> | undefined;
+  for (const { id, label, mechanism, backstage } of room.entities) {
+    if (!mechanism || backstage) continue;
+    const name = `« ${label} »`;
+    if (mechanism.type === 'door' && !commanded.has(id)) idle.push({ entity: id, text: `${name} reste fermée : rien ne l’ouvre.` });
+    else if (mechanism.type === 'exit' && mechanism.locked && !commanded.has(id)) idle.push({ entity: id, text: `${name} est verrouillée et rien ne la déverrouille : le niveau ne peut pas se finir par là.` });
+    else if (mechanism.type === 'elevator' && mechanism.mode === 'signal' && !commanded.has(id)) idle.push({ entity: id, text: `${name} attend un signal, mais rien ne le commande.` });
+    else if (CONTROLS.has(mechanism.type) && !(named ??= namedObjects(room)).has(id)) idle.push({ entity: id, text: `${name} ne commande rien.` });
+  }
+  return idle;
+}
+
+/** The rooms of the plan that no opening, stairs, lift, duct, hatch or teleport joins to the start's room. */
+export function roomsOutOfReach(room: Pick<Room, 'entities' | 'spawn' | 'floorPlan'>): FloorPlan['rooms'] {
+  const plan = room.floorPlan;
+  if (!plan || plan.rooms.length < 2) return [];
+  const above = new Map<string, string>();
+  const root = (id: string): string => { let at = id; while (above.has(at)) at = above.get(at)!; return at; };
+  const join = (...ids: (string | undefined)[]) => {
+    const [first, ...others] = ids.filter((id): id is string => id !== undefined);
+    if (first === undefined) return;
+    for (const other of others) { const [a, b] = [root(first), root(other)]; if (a !== b) above.set(b, a); }
+  };
+  const storeys = Array.from({ length: storeyCount(plan) }, (_, storey) => ({ ...plan, rooms: plan.rooms.filter(item => (item.storey ?? 0) === storey) }));
+  const at = (storey: number, x: number, z: number) => storeys[storey] && roomAt(storeys[storey], x, z)?.id;
+  const touching = (storey: number, rect: { x: number; z: number; width: number; depth: number }) =>
+    (storeys[storey]?.rooms ?? []).filter(item => roomRects(item).some(part => intersection(part, rect))).map(item => item.id);
+  for (let storey = 0; storey < storeys.length; storey++) {
+    for (const segment of planSegments(storeyPlan(plan, storey))) if (segment.kind === 'door') join(segment.before?.id, segment.after?.id);
+  }
+  for (const stairs of plan.stairs) {
+    const shape = stairsShape(plan, stairs);
+    join(...touching(shape.storey, shape.rect), at(shape.storey + 1, shape.top[0], shape.top[1]), ...touching(shape.storey + 1, shape.rect));
+  }
+  for (const lift of plan.lifts ?? []) join(at(liftFrom(lift), lift.x, lift.z), ...servedStoreys(lift).map(storey => at(storey, lift.x, lift.z)));
+  for (const hole of [...plan.hatches ?? [], ...plan.wells ?? []]) {
+    const rect = { x: hole.x - hole.width / 2, z: hole.z - hole.depth / 2, width: hole.width, depth: hole.depth };
+    join(...touching(hole.storey, rect), ...touching(hole.storey - 1, rect));
+  }
+  // Ducts, their branches and the teleports between them: every room they touch.
+  const ductNode = (id: string) => `duct:${id}`;
+  for (const duct of plan.ducts) {
+    join(ductNode(duct.id), ...ductFootprint(duct).flatMap(rect => touching(duct.storey ?? 0, rect)));
+    for (const end of [0, 1] as const) {
+      const parent = junctionAt(duct, end, plan.ducts.filter(item => (item.storey ?? 0) === (duct.storey ?? 0)))?.duct;
+      if (parent) join(ductNode(duct.id), ductNode(parent.id));
+    }
+  }
+  for (const portal of plan.portals) join(ductNode(portal.from), ductNode(portal.to));
+  // Placed by hand: teleports, and whatever carries R-01 (platforms, springs, ramps, movers).
+  const under = (entity: Entity) => [entity.position[0], entity.position[2]] as const;
+  for (const entity of room.entities) {
+    if (entity.mechanism?.type === 'teleport' && !entity.mechanism.lost) {
+      const target = entity.mechanism.target;
+      const ends = storeys.flatMap((_, storey) => [at(storey, ...under(entity)), at(storey, target[0], target[2])]);
+      join(...ends);
+    } else if (!entity.structure && (entity.mechanism?.type === 'elevator' || entity.route || entity.spring || entity.shape === 'ramp' || entity.shape === 'stairs')) {
+      const rect = { x: entity.position[0] - entity.size[0] / 2, z: entity.position[2] - entity.size[2] / 2, width: entity.size[0], depth: entity.size[2] };
+      join(...storeys.flatMap((_, storey) => touching(storey, rect)));
+    }
+  }
+  const start = room.entities.length ? startRoom(plan, storeys, room.spawn) : undefined;
+  if (start === undefined) return [];
+  return plan.rooms.filter(item => root(item.id) !== root(start));
+}
+
+/** The room R-01 starts in: the highest storey whose floor is under it. */
+function startRoom(plan: FloorPlan, storeys: readonly FloorPlan[], spawn: Room['spawn']): string | undefined {
+  for (let storey = storeys.length - 1; storey >= 0; storey--) {
+    const elevation = storey ? storeyElevation(plan, storey) : -Infinity;
+    if (elevation > spawn[1] + 0.15) continue;
+    const found = roomAt(storeys[storey]!, spawn[0], spawn[2])?.id;
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/** Whether anything ends the level: an exit, or objectives to prove, or the table of scores. */
+export function levelEnds(room: Pick<Room, 'entities' | 'objectives' | 'reactions'>): boolean {
+  return room.entities.some(entity => entity.mechanism?.type === 'exit') || Boolean(room.objectives?.steps.length)
+    || JSON.stringify(room.reactions ?? []).includes('"do":"scores"');
+}

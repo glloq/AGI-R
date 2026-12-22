@@ -21,6 +21,7 @@ import { imagePicker } from './image-picker';
 import { describeError } from '../content/validation-messages';
 import { mountSandboxEditor } from './sandbox-editor';
 import type { Entity, Room } from '../content/room';
+import type { LogicOpen } from '../content/level-logic';
 import type { CensusRoots } from '../rendering/resource-census';
 import type { EditLight } from '../rendering/view';
 import { mountViewAids } from './view-aids';
@@ -144,6 +145,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     view: editView,
     ...(lab.resources ? { resources: lab.resources } : {}),
     openRobot: () => settings.showRobot(true),
+    openLogic,
   })));
   let disposed = false;
   /** `dock`: in the inspector's place, beside the view (from the scene tree, lot CONSTRUIRE-3). */
@@ -236,8 +238,31 @@ export function mountLabEditing(lab: LabEditingHost) {
       if (page && 'openDialogue' in page && typeof page.openDialogue === 'function') (page.openDialogue as (id: string) => void)(id);
       else void page?.setOn(true);
     }),
+    keywords: () => openLogic({ at: 'keywords' }),
     objectives: () => void openLevel('objectives'),
   })));
+  /**
+   * LIENS-1 (docs/140): one way from any atelier to the line that settles a problem or answers a
+   * question — a reaction, a memory, an animation, a dialogue, an object — where it is edited.
+   */
+  function openLogic(target: LogicOpen) {
+    void (async () => {
+      if (target.at === 'object') {
+        editor.select(target.entity);
+        host.querySelector<HTMLButtonElement>('[data-atelier-build]')!.click();
+        editor.frame();
+      } else if (target.at === 'animation') {
+        const mode = await animationMode();
+        if (!mode) return;
+        await mode.setOn(true);
+        mode.open(target.clip);
+      } else if (target.at === 'dialogue') await (await terminalsMode())?.openDialogue(target.id);
+      else if (target.at === 'keywords') await (await terminalsMode())?.openKeywords();
+      else if (target.at === 'terminal') await (await terminalsMode())?.open(target.entity);
+      else if (target.at === 'objectives') await openLevel('objectives');
+      else await (await automationMode())?.showLine(target);
+    })();
+  }
   async function automationMode() {
     sounds?.setOn(false);
     if (animation?.on) await animation.setOn(false);
@@ -255,7 +280,7 @@ export function mountLabEditing(lab: LabEditingHost) {
   host.querySelector<HTMLButtonElement>('[data-automate-mode]')!.onclick = async () => { await (await automationMode())?.toggle(); };
   // Page « ZIA » (docs/47 § 12): the programs of the room's consoles, loaded on first use.
   let terminals: TerminalEditor | undefined;
-  const terminalsLoading = lazyPart(() => import('./terminal-editor').then(({ mountTerminalEditor }) => mountTerminalEditor({ host, editor, session: lab.session })));
+  const terminalsLoading = lazyPart(() => import('./terminal-editor').then(({ mountTerminalEditor }) => mountTerminalEditor({ host, editor, session: lab.session, openLogic })));
   async function terminalsMode() {
     sounds?.setOn(false);
     if (animation?.on) await animation.setOn(false);
@@ -313,6 +338,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     addStation: () => catalogAdd('capsule-station'),
     editLight: editView,
     openLights: () => void lightingPanel.open(),
+    openLogic,
     animate: clip => void (async () => {
       const mode = await animationMode();
       if (!mode) return;

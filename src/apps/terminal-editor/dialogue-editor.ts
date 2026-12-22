@@ -5,6 +5,8 @@ import {
   withDialogue, withoutDialogue,
 } from '../../content/dialogue-edit';
 import { DIALOGUE_CHANNELS, DIALOGUE_LIMITS, DIALOGUE_NODE_WORDS, DIALOGUE_WAIT_LOOKS, dialogueLinks, speakerOf, type Dialogue, type DialogueNode, type DialogueNodeKind } from '../../content/dialogues';
+import type { LogicOpen } from '../../content/level-logic';
+import type { Reaction } from '../../content/reactions';
 import type { Room } from '../../content/room';
 import { artworkIds, artworkNames } from '../../content/surface-materials';
 import { ZIA_DIRECTIONS, ZIA_MOODS, ziaDirections, ziaMoods, ziaReplyChoices } from '../../content/zia';
@@ -40,6 +42,8 @@ export interface DialogueEditorHost {
   showModels?(): void;
   /** ZUX-2: back to the dialogues (a model just made one). */
   showDialogues?(): void;
+  /** LIENS-1 (docs/140): opens a line of the logic in the atelier that edits it. */
+  openLogic?(target: LogicOpen): void;
 }
 
 /** What the author has open: kept by the page across redraws. */
@@ -830,6 +834,14 @@ function renderDialogueSettings(room: Room, dialogue: Dialogue, state: DialogueE
   const box = h('section', { className: 'dlg-inspector' });
   box.dataset.dlgDialogue = dialogue.id;
   const starters = dialogueStarters(room, dialogue.id);
+  // A reaction named here opens in « Orchestrer », where it is edited.
+  const reactionLink = (reaction: Reaction) => host.openLogic
+    ? button(reaction.label, () => host.openLogic!({ at: 'reaction', id: reaction.id }), `Ouvrir « ${reaction.label} » dans « Orchestrer »`, { dlgReaction: reaction.id })
+    : reaction.label;
+  const hears = (message: string): (Node | string)[] => {
+    const listeners = (room.reactions ?? []).filter(reaction => reaction.when.some(trigger => trigger.on === 'message' && trigger.message === message));
+    return listeners.length ? listeners.flatMap((reaction, index) => [...(index ? [', '] : []), reactionLink(reaction)]) : ['rien ne l’attend encore'];
+  };
   const sends = dialogueLinks({ dialogues: [dialogue] })[0]?.sends ?? [];
   // ZUX-3 (docs/126): its name, its AI and what launches it in a few lines, then the test (DG-3).
   box.append(
@@ -841,11 +853,11 @@ function renderDialogueSettings(room: Room, dialogue: Dialogue, state: DialogueE
       commit(value === 'zia' ? rest : { ...rest, who: value as AiCastId }, dialogue.id);
     }, 'IA qui parle', 'dlg-dialogue-who')),
     h('h4', { textContent: 'Lancé par (Orchestrer)' }),
-    starters.length ? h('ul', {}, ...starters.map(reaction => h('li', { textContent: reaction.label }))) : h('p', { className: 'term-hint', textContent: 'Aucune réaction ne le lance encore : dans Orchestrer, ajoutez l’action « Lancer le dialogue ».' }),
+    starters.length ? h('ul', {}, ...starters.map(reaction => h('li', {}, reactionLink(reaction)))) : h('p', { className: 'term-hint', textContent: 'Aucune réaction ne le lance encore : dans Orchestrer, ajoutez l’action « Lancer le dialogue ».' }),
     // Lot DG-3: nothing chosen, the inspector plays the dialogue.
     ...testFrom(dialogue, state, host),
     h('h4', { textContent: 'Envoie à la logique' }),
-    sends.length ? h('ul', {}, ...sends.map(item => h('li', { textContent: `${item.message} (${item.from})` }))) : h('p', { className: 'term-hint', textContent: 'Aucun message : réglez « envoie » sur une sortie.' }),
+    sends.length ? h('ul', {}, ...sends.map(item => h('li', {}, `${item.message} (${item.from}) → `, ...hears(item.message)))) : h('p', { className: 'term-hint', textContent: 'Aucun message : réglez « envoie » sur une sortie.' }),
     h('p', { className: 'term-hint', textContent: 'Choisissez un nœud pour le régler. Glissez une sortie (point à droite) sur un nœud pour les relier, ou dans le vide pour y ajouter le nœud suivant.' }),
     button('Supprimer ce dialogue', () => {
       const current = host.room();

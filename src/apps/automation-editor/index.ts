@@ -50,6 +50,8 @@ export interface AutomationEditorHost {
   terminal?(entity: string): void;
   /** A dialogue of ZIA's tab (DG-1), opened there. */
   dialogue?(id: string): void;
+  /** The words ZIA listens to, in her tab (docs/140). */
+  keywords?(): void;
   /** Opens the objectives of the level (« Réglages du niveau »). */
   objectives?(): void;
 }
@@ -1040,26 +1042,29 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
         q('[data-rx-jump="label"]').focus();
       }
     },
-    open(target: LogicOpen, keyboard) {
-      if (target.at === 'reaction') {
-        if (currentView() === 'mixed' && dockReaction(target.id)) {
-          if (keyboard) reactionSlot.querySelector<HTMLElement>('[data-rx-jump="label"]')?.focus();
-          return;
-        }
-        showView('reactions');
-        reactionsPanel.open(target.id);
-        if (shell.hasAttribute('data-auto-central')) reactionsPanel.showList(false);
-        if (keyboard && shownReaction?.id === target.id) q('[data-rx-jump="label"]').focus();
-      }
-      else if (target.at === 'memory') { if (!(currentView() === 'mixed' && dockReaction(target.id, 'memory'))) { showView('reactions'); reactionsPanel.openMemory(target.id); } }
-      else if (target.at === 'rule') { if (!(currentView() === 'mixed' && dockRule(target))) { showView('wiring'); openRule(target); } }
-      else if (target.at === 'animation') lab.animate(target.clip);
-      else if (target.at === 'terminal') lab.terminal?.(target.entity);
-      else if (target.at === 'object') buildObject(target.entity);
-      else if (target.at === 'dialogue') lab.dialogue?.(target.id);
-      else lab.objectives?.();
-    },
+    open: (target, keyboard) => openLine(target, keyboard),
   }, signal, objectSheet);
+  /** Shows a line of the level's logic where it is edited (this atelier's list, or another atelier's « À vérifier »). */
+  function openLine(target: LogicOpen, keyboard?: boolean) {
+    if (target.at === 'reaction') {
+      if (currentView() === 'mixed' && dockReaction(target.id)) {
+        if (keyboard) reactionSlot.querySelector<HTMLElement>('[data-rx-jump="label"]')?.focus();
+        return;
+      }
+      showView('reactions');
+      reactionsPanel.open(target.id);
+      if (shell.hasAttribute('data-auto-central')) reactionsPanel.showList(false);
+      if (keyboard && shownReaction?.id === target.id) q('[data-rx-jump="label"]').focus();
+    }
+    else if (target.at === 'memory') { if (!(currentView() === 'mixed' && dockReaction(target.id, 'memory'))) { showView('reactions'); reactionsPanel.openMemory(target.id); } }
+    else if (target.at === 'rule') { if (!(currentView() === 'mixed' && dockRule(target))) { showView('wiring'); openRule(target); } }
+    else if (target.at === 'animation') lab.animate(target.clip);
+    else if (target.at === 'terminal') lab.terminal?.(target.entity);
+    else if (target.at === 'object') buildObject(target.entity);
+    else if (target.at === 'dialogue') lab.dialogue?.(target.id);
+    else if (target.at === 'keywords') lab.keywords?.();
+    else lab.objectives?.();
+  }
   const mixedRoot = q('[data-auto-mixed]');
   // ORCH-G2: a second click on the same reaction of the graph opens « Quand / Faire » (the first one
   // redraws the graph, so the browser's dblclick may not reach the node).
@@ -1712,12 +1717,18 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     /** Turns the atelier on or off (the header segment « Orchestrer »). */
     toggle: () => setOn(!on),
     setOn,
+    /** LIENS-1 (docs/140): opens the atelier on a line of the logic (from « À vérifier » or ZIA). */
+    async showLine(target: LogicOpen) {
+      await setOn(true);
+      openLine(target, true);
+    },
     /** « Réactions » on a reaction, or a new one from the selection (from the inspector of « Construire »). */
     async reactions(request: { readonly open: string } | { readonly create: 'when' | 'do' }) {
       await setOn(true);
+      // The same place as a click in the graph: its sheet at the right, the graph kept (docs/140).
+      if ('open' in request) { openLine({ at: 'reaction', id: request.open }); return; }
       if (currentView() !== 'reactions') dock.querySelector<HTMLButtonElement>('[data-auto-view="reactions"]')!.click();
-      if ('open' in request) reactionsPanel.open(request.open);
-      else reactionsPanel.create(request.create);
+      reactionsPanel.create(request.create);
     },
     dispose() {
       void setOn(false);
