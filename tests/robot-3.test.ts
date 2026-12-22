@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { Box3, Vector3, type Mesh } from 'three';
+import { Box3, Vector3, type Mesh, type SkinnedMesh } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { consoleRoom } from './fixtures/scenes/console-lab';
 import { roomSchema } from '../src/content/room-migrations';
@@ -26,7 +26,8 @@ describe('ROBOT-3 : R-01 stagiaire', () => {
 
   it('la camisole couvre les bras, qui ne sont plus dessinés ; décoché, tout revient', async () => {
     const r01 = await robot();
-    const hull = r01.group.getObjectByName('CHASSIS_mesh') as Mesh;
+    // Le corps est dessiné d'un bloc (DESSINS-1), la caisse et ses bras en dernier.
+    const hull = r01.group.getObjectByName('R01_skin') as SkinnedMesh;
     const full = hull.geometry.index!.count;
     // Sans stagiaire, la camisole n'est jamais demandée.
     let asked = 0;
