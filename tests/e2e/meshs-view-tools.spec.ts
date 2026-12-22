@@ -137,8 +137,8 @@ test('Meshs : en Configuration, l’outil « Pivot » déplace l’origine au gi
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   const view = page.locator('[data-mesh-view]');
   await page.locator('[data-mesh-mode="configure"]').click();
-  // Configuration's palette: Vue, Sélection, Pivot — and G chooses Pivot there.
-  await expect(page.locator('[data-mesh-view-tool="pivot"]')).toBeVisible();
+  // Mouvement: Vue and Sélection over the view, the pivot in the « Outils » pane — and G chooses it.
+  await expect(page.locator('[data-mesh-tools] [data-mesh-action="pivot-click"]')).toBeVisible();
   await expect(page.locator('[data-mesh-view-tool="move"]')).toBeHidden();
   await view.focus();
   await page.keyboard.press('f');
@@ -298,8 +298,8 @@ test('Meshs : sélection au cercle (C, molette = rayon, Maj retire), P sépare d
   await openMeshs(page, 1366, 768);
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   // Assemblage: the « Pivot » tool and the reference point placed on a side of the box.
-  await expect(page.locator('[data-mesh-view-tool="pivot"]')).toBeVisible();
   await page.locator('[data-mesh-left-tab="tools"]').click();
+  await expect(page.locator('[data-mesh-tools] [data-mesh-view-tool="pivot"]')).toBeVisible();
   await page.locator('[data-mesh-tool="pivot-preset"]').selectOption('bottom');
   await page.locator('[data-mesh-action="pivot-place"]').click();
   await expect(page.locator('[data-mesh-message]')).toContainText('pivot');
@@ -402,6 +402,11 @@ test('Meshs : la barre de la vue, dans l’ordre — point / arête / face, orth
   await bar.locator('[data-mesh-action="element-edge"]').click();
   await expect(page.locator('[data-mesh-mode="model"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(bar.locator('[data-mesh-action="element-edge"]')).toHaveAttribute('aria-pressed', 'true');
+  // The column over the view keeps the usual five; the others are in the bar or in « Outils ».
+  const shown = (where: string) => page.locator(`${where} [data-mesh-view-tool]:visible`).evaluateAll(items => items.map(item => (item as HTMLElement).dataset.meshViewTool));
+  expect(await shown('.mesh-view-tools')).toEqual(['view', 'select', 'move', 'rotate', 'scale']);
+  expect(await shown('[data-mesh-view-bar]')).toEqual(['circle']);
+  expect(await shown('[data-mesh-tools]')).toEqual(['knife', 'loopcut', 'pivot']);
   // Projection and display: one display at a time.
   await bar.locator('[data-mesh-ortho]').click();
   await expect(host).toHaveAttribute('data-mesh-projection', 'ortho');
@@ -413,6 +418,7 @@ test('Meshs : la barre de la vue, dans l’ordre — point / arête / face, orth
   // Elsewhere than Modélisation, edges are not chosen.
   await page.locator('[data-mesh-mode="paint"]').click();
   await expect(bar.locator('[data-mesh-action="element-edge"]')).toBeDisabled();
+  expect(await shown('[data-mesh-tools]')).toEqual(['brush', 'fill', 'pipette']);
   await bar.locator('[data-mesh-action="element-vertex"]').click();
   await expect(bar.locator('[data-mesh-action="element-vertex"]')).toHaveAttribute('aria-pressed', 'true');
 });

@@ -560,12 +560,15 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport, hook
   const separator = () => h('span', { className: 'editor-topbar-sep' });
   /** The bar, in reading order; too narrow, « Isoler » folds first, then the rest from the right. */
   const settings: Entry[] = [
-    { element: elements.element, priority: 1 },
+    { element: h('span', { className: 'mesh-segment' }, elements.element, viewport.tools.circle), priority: 1 },
     { element: h('span', { className: 'mesh-segment' }, separator(), ortho, pivot, grid, frame, xray, separator()), priority: 1 },
     { element: display, priority: 1 },
     { element: h('span', { className: 'mesh-segment' }, separator(), isolate), priority: 3 },
+    { element: viewport.tools.keeper, priority: 1 },
   ];
   showDisplay(shownDisplay);
+  // The view keeps the keyboard after a tool chosen in the pane or the bar.
+  for (const part of [viewport.tools.special, viewport.tools.circle, viewport.tools.keeper]) part.addEventListener('click', () => viewport.focus());
 
   /**
    * Puts every tool in the bar, then moves the least used into « ⋯ » until the bar fits its width
@@ -597,7 +600,7 @@ export function mountTopBar(model: MeshEditorModel, viewport: MeshViewport, hook
     panelTitle.textContent = mode.label;
     panelLead.textContent = mode.hint;
     panel.dataset.meshToolsMode = mode.id;
-    panel.replaceChildren(panelTitle, panelLead, ...tools.map(entry => entry.element));
+    panel.replaceChildren(panelTitle, panelLead, viewport.tools.special, ...tools.map(entry => entry.element));
     const all = [...settings];
     const folded = new Set<Entry>();
     const place = () => bar.replaceChildren(...settings.filter(entry => !folded.has(entry)).map(entry => entry.element), more);

@@ -132,6 +132,10 @@ main.is-studio:has(> .studio-shell[data-meshes]) { padding-bottom: 0; }
   padding: 6px; border: 1px solid #2f4450; border-radius: 6px; background: rgba(12, 17, 21, .97); box-shadow: 0 6px 18px #0008; }
 .mesh-more-body .mesh-group { flex-wrap: wrap; }
 /* Over the view: the tool palette (right, under the bar) and the navigation cube (bottom right). */
+.mesh-special-tools[hidden], .mesh-special-tools button[hidden], .mesh-topbar button[hidden] { display: none; }
+.mesh-special-tools button { display: inline-flex; align-items: center; gap: 4px; }
+.mesh-special-tools button .icon { width: 16px; height: 16px; }
+.mesh-special-tools button[aria-pressed="true"] { background: #2f6e8a; border-color: #8fd0ea; color: #f2fbff; }
 .mesh-view .mesh-view-tools button:disabled { opacity: .35; cursor: default; }
 .mesh-view[data-mesh-tool="select"] .mesh-view-input, .mesh-view[data-mesh-tool="move"] .mesh-view-input,
 .mesh-view[data-mesh-tool="rotate"] .mesh-view-input, .mesh-view[data-mesh-tool="scale"] .mesh-view-input { cursor: default; }
