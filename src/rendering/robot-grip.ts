@@ -16,6 +16,8 @@ export const GRIP_SECONDS = { reach: 0.35, hand: 0.15, back: 0.35 } as const;
  * the two rams by the distance).
  */
 const RAM_COST = { reach: 0.002, ram: 0.004 } as const;
+/** RIG-13: what a degree of the shoulder's hinge costs (m²): it opens only to aim ~1 cm better. */
+const HINGE_COST = 2e-6;
 /** A thing wider than this (m) is taken with both hands. */
 export const BOTH_HANDS_WIDTH = 0.12;
 /** The widest thing one hand takes with its fingers spread all the way (m). */
@@ -24,6 +26,7 @@ const HAND_SPAN = 0.08;
 /**
  * The arm's pose that brings its hand nearest `target` (in the hull's frame), within `limits`:
  * a coarse grid over the plate, the elbow and the two rams, then halving steps around the best.
+ * With a range for the shoulder (RIG-13), the hinge turns too, to aim at a thing beside the arm.
  * `tip` places the hand for a pose (the model's own joints). `fixed` keeps the other joints.
  */
 export function reachPose(tip: (pose: ArmPose) => Point, target: Point, limits: Limits, fixed: ArmPose): { pose: ArmPose; miss: number } {
@@ -31,7 +34,8 @@ export function reachPose(tip: (pose: ArmPose) => Point, target: Point, limits: 
   const cost = (pose: ArmPose) => {
     const at = tip({ ...fixed, ...pose });
     const miss = Math.hypot(at[0] - target[0], at[1] - target[1], at[2] - target[2]);
-    return { miss, cost: miss * miss + RAM_COST.reach * (pose.reach ?? 0) + RAM_COST.ram * (pose.ram ?? 0) };
+    const opened = pose.shoulder === undefined ? 0 : Math.abs(pose.shoulder - (fixed.shoulder ?? 0));
+    return { miss, cost: miss * miss + HINGE_COST * opened + RAM_COST.reach * (pose.reach ?? 0) + RAM_COST.ram * (pose.ram ?? 0) };
   };
   const steps = (joint: ArmJoint, count: number) => {
     const [lo, hi] = range(joint);
@@ -40,14 +44,16 @@ export function reachPose(tip: (pose: ArmPose) => Point, target: Point, limits: 
   let best: ArmPose = {};
   let bestCost = Infinity;
   const plates = steps('plate', Math.max(1, Math.round((range('plate')[1] - range('plate')[0]) / 20)));
-  for (const plate of plates) for (const elbow of steps('elbow', 6)) for (const reach of steps('reach', 1)) for (const ram of steps('ram', 1)) {
-    const pose = { plate, elbow, reach, ram };
+  const hinges: (number | undefined)[] = limits.shoulder ? steps('shoulder', 3) : [undefined];
+  for (const shoulder of hinges) for (const plate of plates) for (const elbow of steps('elbow', 6)) for (const reach of steps('reach', 1)) for (const ram of steps('ram', 1)) {
+    const pose: ArmPose = { plate, elbow, reach, ram, ...(shoulder === undefined ? {} : { shoulder }) };
     const value = cost(pose).cost;
     if (value < bestCost) { bestCost = value; best = pose; }
   }
-  const step: Record<string, number> = { plate: 10, elbow: 8, reach: 0.015, ram: 0.015 };
+  const step: Record<string, number> = { plate: 10, elbow: 8, reach: 0.015, ram: 0.015, shoulder: 12 };
+  const joints: ArmJoint[] = ['plate', 'elbow', 'reach', 'ram', ...(limits.shoulder ? ['shoulder' as const] : [])];
   for (let round = 0; round < 7; round++) {
-    for (const joint of ['plate', 'elbow', 'reach', 'ram'] as const) {
+    for (const joint of joints) {
       const [lo, hi] = range(joint);
       for (const sign of [-1, 1]) {
         const value = Math.max(lo, Math.min(hi, best[joint]! + sign * step[joint]!));

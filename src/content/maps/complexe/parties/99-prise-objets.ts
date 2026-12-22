@@ -1,6 +1,6 @@
 // Complexe, lot RIG-11 (greg 2026-12-21): R-01 takes things with its arms. Next to the unboxing
 // station, where the robot is freed and gets its gripper: a small box (one hand) and a wide one
-// (both hands). « E » takes the thing in front, « E » again puts it down: watch the arm reach, the
+// (both hands). « R » brings the arms out (RIG-12), « G » takes the thing in front, « G » again puts it down: watch the arm reach, the
 // hand shut on it, the thing carried in the hand, then put down where R-01 faces.
 import type { Entity } from '../../../room';
 import type { ComplexePart } from '../commun';

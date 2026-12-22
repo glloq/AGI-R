@@ -114,6 +114,13 @@ export const reactionModels: readonly ReactionModel[] = [
     ] }),
   },
   {
+    id: 'spotted', label: 'Repéré par une caméra', hint: 'Dès qu’elle voit R-01, la partie est perdue.',
+    slots: [{ key: 'sensor', need: 'sensor', label: 'Caméra', prefer: ['security-camera'] }],
+    build: (o, fresh) => ({ memories: [], reactions: [
+      { id: fresh(`repere-${o.sensor!.label}`), label: `Repéré : ${o.sensor!.label}`.slice(0, 80), when: [{ on: 'turns-on', entity: o.sensor!.id }], do: [{ do: 'sound', cue: 'error' }, { do: 'lose', text: 'Repéré' }], rerun: 'ignore' },
+    ] }),
+  },
+  {
     id: 'countdown', label: 'Un compte à rebours', hint: 'Une minute pour réussir ; sinon la partie est perdue.', slots: [],
     build: (_o, fresh) => {
       const id = fresh('compte-a-rebours');

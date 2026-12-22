@@ -26,6 +26,8 @@ const glyphs: Readonly<Record<CapabilityGlyph, string>> = {
   'mode-compact': '<rect x="3" y="15" width="18" height="5" rx="2.5"/><path d="M5 15v-4h14v4"/><path d="M9.5 13h5"/><path d="M12 4v4.5M9.5 6.5L12 9l2.5-2.5"/>',
   'mode-tall': '<rect x="3" y="16" width="18" height="5" rx="2.5"/><path d="M6 16v-3h12v3"/><path d="M12 13V8.5"/><rect x="8.5" y="4" width="7" height="4.5" rx="1"/><path d="M10.5 6.25h3"/>',
   'mode-humanoid': '<rect x="9.5" y="2.5" width="5" height="4" rx="1"/><path d="M12 6.5v2"/><rect x="8" y="8.5" width="8" height="6" rx="1"/><path d="M8 10l-3 4.5M16 10l3 4.5"/><path d="M10 14.5V21M14 14.5V21"/>',
+  // RIG-12: two arms reaching forward, their fingers open.
+  arms: '<path d="M3 19l3-8h6"/><path d="M9 21l3-7h6"/><circle cx="6" cy="11" r="1"/><path d="M12 11l3-2.5M12 11l3 1M18 14l3-2.5M18 14l3 1.5"/>',
 };
 
 const symbolId = (glyph: CapabilityGlyph) => `agir-cap-${glyph}`;
