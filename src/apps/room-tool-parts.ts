@@ -6,7 +6,7 @@
  */
 import type { FloorPlan } from '../content/room';
 import type { WallRun } from '../content/floor-plan';
-import { PILLAR_LOOKS, type PillarShape } from '../content/floor-plan-data';
+import { OPENING_DEFAULTS, openingKindsFor, PILLAR_LOOKS, type OpeningKind, type PillarShape } from '../content/floor-plan-data';
 import { el } from './dom';
 
 export interface PartsHost {
@@ -17,6 +17,11 @@ export interface PartsHost {
   removeWall(): void;
   /** Places the chosen wall on another line (the tool moves it and its rooms follow). */
   placeWall(line: number): void;
+  /** The chosen opening (PIECES-21): another kind, another width, removed, or all its settings in the inspector. */
+  openingKind(kind: OpeningKind): void;
+  openingWidth(width: number): void;
+  removeOpening(): void;
+  openingSettings?(): void;
 }
 
 const shapeOptions = () => (Object.keys(PILLAR_LOOKS) as PillarShape[]).map(id => new Option(PILLAR_LOOKS[id].label, id));
@@ -46,6 +51,9 @@ export function mountRoomParts(host: PartsHost) {
   wallBox.dataset.roomWallBox = '';
   let shownPillar = '';
   let shownWall = '';
+  const openingBox = el('section', { className: 'room-chosen' });
+  openingBox.dataset.roomOpeningBox = '';
+  let shownOpening = '';
 
   function showPillar(plan: FloorPlan | undefined, id: string | undefined) {
     const post = id ? plan?.pillars.find(item => item.id === id) : undefined;
@@ -100,5 +108,34 @@ export function mountRoomParts(host: PartsHost) {
       el('label', {}, `${run.axis === 'x' ? 'Ligne z' : 'Ligne x'} (m) `, line), el('div', { className: 'room-free' }, remove));
   }
 
-  return { newBox, pillarBox, wallBox, next, showPillar, showWall, setNewVisible(value: boolean) { newBox.hidden = !value; } };
+  /** `nowhere`: no room behind; `settings`: a part of it can be shown in the inspector. */
+  function showOpening(door: FloorPlan['doors'][number] | undefined, nowhere: boolean, settings: boolean) {
+    openingBox.hidden = !door;
+    const key = door ? JSON.stringify([door, nowhere, settings]) : '';
+    if (key === shownOpening) return;
+    shownOpening = key;
+    openingBox.replaceChildren();
+    if (!door) return;
+    const kind = el('select', { ariaLabel: 'Type de l’ouverture' });
+    kind.dataset.roomOpeningKind = '';
+    kind.append(...openingKindsFor(nowhere, door.kind).map(id => new Option(OPENING_DEFAULTS[id].label, id)));
+    kind.value = door.kind;
+    kind.onchange = () => host.openingKind(kind.value as OpeningKind);
+    const width = el('input', { type: 'number', min: '0.4', max: '8', step: '0.05', value: String(door.width), ariaLabel: 'Largeur de l’ouverture (m)' });
+    width.dataset.roomOpeningWidth = '';
+    width.onchange = () => {
+      const value = Number(width.value.replace(',', '.'));
+      if (Number.isFinite(value)) host.openingWidth(Math.min(8, Math.max(0.4, value)));
+    };
+    const all = el('button', { type: 'button', title: 'Modèle, hauteur, encadrement, ouverture à l’approche : dans l’inspecteur' }, 'Tous ses réglages');
+    all.dataset.roomOpeningSettings = '';
+    all.hidden = !settings || !host.openingSettings;
+    all.onclick = () => host.openingSettings?.();
+    const remove = el('button', { type: 'button', title: 'Supprimer l’ouverture : le mur redevient plein (Suppr)' }, 'Supprimer l’ouverture');
+    remove.dataset.roomOpeningRemove = '';
+    remove.onclick = () => host.removeOpening();
+    openingBox.append(el('h4', {}, 'Ouverture choisie'), el('label', {}, 'Type ', kind), el('label', {}, 'Largeur (m) ', width), el('div', { className: 'room-free' }, all, remove));
+  }
+
+  return { newBox, pillarBox, wallBox, openingBox, next, showPillar, showWall, showOpening, setNewVisible(value: boolean) { newBox.hidden = !value; } };
 }

@@ -950,13 +950,17 @@ export const floorPlanSchema = z.strictObject({
   /**
    * Ceiling lamps placed one by one (v38), besides the generated ones of a room (`lights`): their
    * centre, their look (a kit lamp; absent, the lamp of the room's theme) and a quarter turn for
-   * the long ones (a strip along Z).
+   * the long ones (a strip along Z). What the author set on it in the 3D view (PIECES-22), absent as
+   * its room gives it: `drop` (m a pendant hangs), `lower` (m under its usual place), `color`,
+   * `intensity`, `range`, `on`, `shadows`.
    */
   lamps: z._default(z.array(z.strictObject({
     id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(MAX_STOREY))), x: coordinate, z: coordinate,
     look: z.optional(z.enum(LAMP_LOOKS)),
     turn: z.optional(z.boolean()),
-  })).check(z.maxLength(48)), []),
+    drop: z.optional(num(0.2, 1.2)), lower: z.optional(num(0, 10)), color: z.optional(color),
+    intensity: z.optional(num(0, 20)), range: z.optional(pos(20)), on: z.optional(z.boolean()), shadows: z.optional(z.boolean()),
+  })).check(z.maxLength(192)), []),
   /**
    * Interior walls (v36): walls drawn inside one room, corner by corner, from the floor to the
    * ceiling, that do not split it in two rooms (a screen, a recess, a maze). Each is a path of 2
