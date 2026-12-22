@@ -1,0 +1,120 @@
+import { freshLabel } from './fresh-label';
+import { REACTION_LIMITS, reactionMemories, type Reaction } from './reactions';
+import { freshId, roomIds } from './reaction-words';
+import type { Room } from './room';
+
+/*
+ * LIENS-18 (docs/140): « Copier / Coller » in « Construire » takes the logic of what it copies, as
+ * « Orchestrer » already did for wires: a button and its door pasted together work at once.
+ */
+
+/** The logic of the level as it was when objects were copied. */
+export type LogicSource = Pick<Room, 'links' | 'reactions' | 'memories' | 'entities'>;
+
+/** The keys of a reaction that name an object of the room. */
+const OBJECT_KEYS = new Set(['entity', 'terminal', 'of', 'board']);
+
+/** Every string of a reaction with its key; `action` is a command of R-01, whose fields name objects freely. */
+function eachName(value: unknown, visit: (key: string, text: string) => void, key = '') {
+  if (typeof value === 'string') visit(key, value);
+  else if (Array.isArray(value)) for (const item of value) eachName(item, visit, key);
+  else if (value && typeof value === 'object') for (const [name, item] of Object.entries(value)) eachName(item, visit, key === 'action' ? key : name);
+}
+function renamed<T>(value: T, swap: (key: string, text: string) => string, key = ''): T {
+  if (typeof value === 'string') return swap(key, value) as T;
+  if (Array.isArray(value)) return value.map(item => renamed(item, swap, key)) as T;
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([name, item]) => [name, renamed(item, swap, key === 'action' ? key : name)])) as T;
+  return value;
+}
+
+export interface CopiedLogic {
+  readonly links: Room['links'];
+  readonly reactions: readonly Reaction[];
+  readonly memories: NonNullable<Room['memories']>;
+  /** Reactions that also concern something left out (another object, an animation): not copied. */
+  readonly skipped: readonly string[];
+}
+
+/**
+ * The wires, reactions and memories of the copies `ids` (source → copy), to add to `room`.
+ * - A wire between two copied objects joins their copies; one that comes from an object left out is
+ *   kept (the copy obeys the same button), except those the plan makes itself; one that goes out is not.
+ * - A reaction follows when every object it names was copied and it plays no animation.
+ * - A memory only those reactions use gets a copy too: two puzzles do not count together.
+ */
+export function copiedLogic(source: LogicSource, room: Room, ids: ReadonlyMap<string, string>): CopiedLogic {
+  const present = new Set(room.entities.map(entity => entity.id));
+  const links = source.links.flatMap(link => {
+    const to = ids.get(link.to);
+    const from = ids.get(link.from) ?? (present.has(link.from) && !link.from.startsWith('plan-') ? link.from : undefined);
+    return to && from ? [{ ...link, from, to }] : [];
+  });
+  const objects = new Set(source.entities.map(entity => entity.id));
+  const chosen: Reaction[] = [];
+  const skipped: string[] = [];
+  for (const reaction of source.reactions ?? []) {
+    const names = new Set<string>();
+    let clip = false;
+    eachName({ when: reaction.when, if: reaction.if, do: reaction.do }, (key, text) => {
+      if (key === 'clip' || key === 'camera') clip = true;
+      if (OBJECT_KEYS.has(key) || key === 'action') { if (objects.has(text)) names.add(text); }
+    });
+    if (![...names].some(id => ids.has(id))) continue;
+    if (clip || [...names].some(id => !ids.has(id))) skipped.push(reaction.label);
+    else chosen.push(reaction);
+  }
+  const none = { links, reactions: [], memories: [], skipped: [...skipped, ...chosen.map(item => item.label)] };
+  const before = room.reactions ?? [];
+  const known = room.memories ?? [];
+  if (before.length + chosen.length > REACTION_LIMITS.reactions) return none;
+
+  const used = new Set(chosen.flatMap(reaction => [...reactionMemories(reaction)]));
+  const kept = new Set([
+    ...(source.reactions ?? []).filter(reaction => !chosen.includes(reaction)).flatMap(reaction => [...reactionMemories(reaction)]),
+    ...(room.objectives?.steps ?? []).map(step => step.signal),
+  ]);
+  const taken = new Set([...roomIds(room), ...ids.values()]);
+  const fresh = (base: string) => { const id = freshId(base, taken); taken.add(id); return id; };
+  const memoryLabels = new Set(known.map(item => item.label));
+  const memoryIds = new Map<string, string>();
+  const memories = (source.memories ?? []).filter(memory => used.has(memory.id) && (!kept.has(memory.id) || !known.some(item => item.id === memory.id))).map(memory => {
+    const label = freshLabel(memoryLabels, memory.label);
+    memoryLabels.add(label);
+    memoryIds.set(memory.id, fresh(memory.id));
+    return { ...memory, id: memoryIds.get(memory.id)!, label };
+  });
+  if (known.length + memories.length > REACTION_LIMITS.memories) return none;
+
+  const reactionIds = new Map(chosen.map(reaction => [reaction.id, fresh(reaction.id)]));
+  const labels = new Set(before.map(item => item.label));
+  const groups = new Set(before.flatMap(item => item.group ?? []));
+  const groupNames = new Map<string, string>();
+  const swap = (key: string, text: string) => (key === 'memory' ? memoryIds.get(text) : key === 'reaction' ? reactionIds.get(text)
+    : OBJECT_KEYS.has(key) || key === 'action' ? ids.get(text) : undefined) ?? text;
+  const reactions = chosen.map(reaction => {
+    const label = freshLabel(labels, reaction.label);
+    labels.add(label);
+    const copy: Reaction = { ...renamed(reaction, swap), id: reactionIds.get(reaction.id)!, label };
+    // The copy is a puzzle of its own in « Orchestrer », beside its model.
+    if (reaction.group) {
+      if (!groupNames.has(reaction.group)) groupNames.set(reaction.group, freshLabel(groups, reaction.group));
+      copy.group = groupNames.get(reaction.group)!;
+    }
+    return copy;
+  });
+  return { links, reactions, memories, skipped };
+}
+
+/** The room with the copied objects' logic added. */
+export const withCopiedLogic = (room: Room, logic: CopiedLogic): Room => ({
+  ...room, links: [...room.links, ...logic.links],
+  ...(logic.reactions.length ? { reactions: [...room.reactions ?? [], ...logic.reactions] } : {}),
+  ...(logic.memories.length ? { memories: [...room.memories ?? [], ...logic.memories] } : {}),
+});
+
+/** What « Coller » says of the logic it took and left. */
+export function copiedLogicText(logic: CopiedLogic): string {
+  const count = (value: number, one: string, many: string) => `${value} ${value > 1 ? many : one}`;
+  const took = [...(logic.links.length ? [count(logic.links.length, 'fil', 'fils')] : []), ...(logic.reactions.length ? [count(logic.reactions.length, 'réaction', 'réactions')] : [])];
+  return `${took.length ? ` avec ${took.join(' et ')}` : ''}.${logic.skipped.length ? ` Pas copié, car autre chose y sert aussi : ${logic.skipped.map(label => `« ${label} »`).join(', ')}.` : ''}`;
+}
