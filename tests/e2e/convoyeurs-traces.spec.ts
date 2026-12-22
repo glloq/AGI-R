@@ -1,7 +1,7 @@
 // CONVOYEURS-1 (docs/132, greg 2026-12-21): a conveyor line laid by 3D points in « Outils ›
 // Industrie »: clicks at the chosen height, a corner added on its own, Page↑ for a slope, Entrée.
 import { expect, test, type Locator } from '@playwright/test';
-import { fixtureRoom, openTestRoom, openTool } from './helpers';
+import { fixtureRoom, openTestRoom, openTool, selectEntity } from './helpers';
 import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
@@ -48,4 +48,13 @@ test('Industrie : convoyeur tracé par points, coin à angle droit et pente (CON
   for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -240);
   await page.waitForTimeout(500);
   await page.screenshot({ path: test.info().outputPath('convoyeur-trace.png') });
+  // INSPECTEUR-5: way and speed are the line's, asked once; its rare inputs wait in one line.
+  await selectEntity(page, 'convoyeur-1-1');
+  const right = page.locator('[data-panel="right"]');
+  await expect(right.locator('[data-conveyor-line-speed]')).toBeVisible();
+  await expect(right.locator('[data-field="on"]')).toBeVisible();
+  await expect(right.locator('[data-field="axis"], [data-field="speed"]')).toHaveCount(0);
+  const spare = right.locator('[data-spare-inputs]');
+  await expect(spare).not.toHaveAttribute('open');
+  await expect(spare.locator('[data-connection-input="reverse"]')).toContainText('« inverser »');
 });

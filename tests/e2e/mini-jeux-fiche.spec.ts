@@ -33,6 +33,7 @@ test('fiche du mini-jeu : mise à jour sur place, jeu jouable dans la fiche, six
   await board.click();
   await expect(board).toHaveAttribute('data-mini-phase', 'play');
   // A setting changed while playing restarts the game here with it.
+  await sheet.locator('[data-mini-window-fold] > summary').click();
   await sheet.locator('[data-mini-theme="tablet"]').click();
   await expect(sheet.locator('[data-mini-theme="tablet"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(stage.locator('canvas[data-mini-game="paddle"]')).toHaveAttribute('data-mini-phase', 'ready');

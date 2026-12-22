@@ -196,8 +196,9 @@
 .duct-gauges button { flex: 1; height: 28px; margin: 0; padding: 0 6px; font-size: 12px; white-space: nowrap; }
 .duct-gauges button[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
 /* The rooms of the storey: the name, then its size apart (no « Quai6 × 6 m »). */
-.room-side [data-room-item] .route-item-name { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; width: 100%; }
+:is(.room-side [data-room-item], [data-door-tool-item]) .route-item-name { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; width: 100%; }
 .room-side [data-room-item] .route-item-name small { flex: none; opacity: .75; }
+[data-door-tool-item] .route-item-name small { min-width: 0; overflow: hidden; text-overflow: ellipsis; opacity: .75; }
 /* PIECES-4 à 6 : barre des étages, hauteur libre, lien des pièces collées. */
 .room-side .room-storeys { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .room-side .room-storeys-title { font-size: 12px; opacity: .8; margin-right: 2px; }
@@ -207,7 +208,8 @@
 .room-side .room-height-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px; }
 .room-side .room-height-pair select { padding-left: 4px; padding-right: 2px; }
 .room-side .room-link { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; font-size: 12px; }
-.room-side .room-link input { width: 5.5em; min-width: 0; }
+.room-side .room-link input { width: 7.5em; min-width: 0; }
+.room-side input[type="number"] { padding: 4px 6px; color: inherit; font: inherit; background: #101c25; border: 1px solid #3d535e; border-radius: 5px; }
 .room-side .room-layers { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 12px; }
 .room-side .room-layers label { display: inline-flex; align-items: center; gap: 4px; }
 .room-side .room-chosen .room-check { display: flex; gap: 6px; align-items: center; }

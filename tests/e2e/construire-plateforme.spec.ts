@@ -370,11 +370,21 @@ test('plateforme : rambarde de l’outil (barreaux) sur les côtés libres, puis
   await openTool(left, 'Plateformes');
   await left.locator('[data-equipment-side] [data-equipment-model="form:platform:human"]').click();
   const sheet = page.locator('[data-form-settings="platform"]');
+  // The railings are offered once « Rambarde » is chosen (docs/139).
+  await sheet.locator('[data-platform-edge="none"]').click();
+  await expect(sheet.locator('[data-platform="rail"]')).toHaveCount(0);
+  await sheet.locator('[data-platform-edge="rail"]').click();
+  await expect(sheet.locator('[data-platform-rail="none"]')).toHaveAttribute('aria-pressed', 'true');
   await sheet.locator('[data-platform-rail="rambarde-barreaux"]').click();
   await expect(sheet.locator('[data-platform-rail="rambarde-barreaux"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(sheet.locator('[data-platform-edge="none"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(sheet.locator('[data-platform-edge="rail"]')).toHaveAttribute('aria-pressed', 'true');
   await frameSelection(page);
   if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plateforme-rambarde-outil.png` });
   await sheet.locator('[data-platform-rail="none"]').click();
   await expect(sheet.locator('[data-platform-edge="rail"]')).toHaveAttribute('aria-pressed', 'true');
+  // « Aucun » takes the tool's railing off too, and its choices with it.
+  await sheet.locator('[data-platform-rail="rambarde-barreaux"]').click();
+  await sheet.locator('[data-platform-edge="none"]').click();
+  await expect(sheet.locator('[data-platform-edge="none"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(sheet.locator('[data-platform="rail"]')).toHaveCount(0);
 });

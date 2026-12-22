@@ -1,0 +1,20 @@
+import { describe, expect, it } from 'vitest';
+import { foldedAtFirst } from '../src/content/inspector-profile';
+import type { Entity } from '../src/content/room';
+
+const entity = (extra: object) => ({ id: 'a', label: 'A', position: [0, 0, 0], size: [1, 1, 1], ...extra }) as unknown as Entity;
+
+describe('volets repliés au départ (docs/139)', () => {
+  it('le matériau d’un mur, d’un sol ou d’un plafond du plan, seulement quand un plan porte son revêtement', () => {
+    for (const structure of ['wall', 'floor', 'ceiling', 'lintel']) {
+      expect(foldedAtFirst(entity({ structure }), true)).toEqual(['appearance']);
+      expect(foldedAtFirst(entity({ structure }), false)).toEqual([]);
+    }
+    expect(foldedAtFirst(entity({ structure: 'pillar' }), true)).toEqual([]);
+  });
+  it('les liens d’un affichage, pas ceux d’un mécanisme, rien sans sélection', () => {
+    expect(foldedAtFirst(entity({ mechanism: { type: 'decal', content: 'text' } }), true)).toEqual(['links']);
+    expect(foldedAtFirst(entity({ mechanism: { type: 'switch' } }), true)).toEqual([]);
+    expect(foldedAtFirst(undefined, true)).toEqual([]);
+  });
+});

@@ -30,6 +30,7 @@ export interface MiniGameSheetHost {
 
 /** MJ-10: « Réglages avancés » stays open once opened (for the whole session). */
 let advancedOpen = false;
+let windowOpen = false;
 
 export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism: Terminal, title: HTMLTextAreaElement): HTMLElement {
   const grid = mechanism.grid!;
@@ -133,7 +134,7 @@ export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism
   const chosen = new Set(grid.choice ?? []);
   const choicesWords = () => (chosen.size >= 2 ? `Borne multi-jeux : ${chosen.size} jeux` : 'Borne multi-jeux (le joueur choisit son jeu)');
   const choicesSummary = el('summary', {}, choicesWords());
-  const choices = el('details', { className: 'mini-game-choice' }, choicesSummary,
+  const choices = el('details', { className: 'mini-game-choice' }, choicesSummary, el('div', { className: 'mini-game-choice-grid' },
     ...MINI_GAME_IDS.map(id => {
       const box = el('input', { type: 'checkbox', checked: chosen.has(id) });
       box.dataset.gridChoice = id;
@@ -144,8 +145,7 @@ export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism
       const icon = el('span', { className: 'mini-game-choice-icon' });
       icon.innerHTML = miniGameIcon(id, 20);
       return el('label', { className: 'mini-game-choice-item', title: MINI_GAMES[id].label }, box, icon);
-    }));
-  choices.open = chosen.size > 0;
+    })));
 
   const trial = el('button', { type: 'button', className: 'primary' }, 'Essayer dans sa fenêtre');
   trial.dataset.miniTrial = '';
@@ -155,7 +155,7 @@ export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism
       openMiniGameWindow({ id: `trial:${entity.id}`, label: entity.label, title: terminalOf()?.prompt ?? mechanism.prompt, settings: stored(), solved: false, trial: true, win: () => true, closed: () => trial.focus() });
     });
   };
-  const rule = el('p', { className: 'hint' }, `R-01 appuie sur E devant l’écran : le jeu s’ouvre dans sa fenêtre. ${rules.rule} ; réussi, l’écran donne son signal.`);
+  const rule = el('p', { className: 'hint', title: 'R-01 appuie sur E devant l’écran : le jeu s’ouvre dans sa fenêtre ; réussi, l’écran donne son signal.' }, `${rules.rule}.`);
 
   // MJ-10: one click gives the window a whole look (type and colours); the size stays.
   const themes = el('div', { className: 'mini-game-themes' }, ...MINI_GAME_THEMES.map(theme => {
@@ -167,7 +167,7 @@ export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism
     swatch.dataset.miniTheme = theme.id;
     swatch.onclick = () => {
       for (const [key, value] of Object.entries(theme.look)) {
-        const input = advanced.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-mini-window="${key}"]`);
+        const input = windowFold.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-mini-window="${key}"]`);
         if (input) input.value = value;
       }
       setGrid({ window: { size: stored().window?.size, ...Object.fromEntries(Object.entries(theme.look).map(([key, value]) => [key, value === WINDOW_DEFAULTS[key as keyof typeof WINDOW_DEFAULTS] ? undefined : value])) } });
@@ -223,6 +223,7 @@ export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism
     const current = themeOf(nowLook);
     for (const swatch of themes.querySelectorAll<HTMLElement>('[data-mini-theme]')) swatch.setAttribute('aria-pressed', String(swatch.dataset.miniTheme === current?.id));
     choicesSummary.textContent = choicesWords();
+    windowSummary.textContent = `Fenêtre du jeu · ${current?.label ?? 'à la main'}`;
     section.dataset.gridSize = String(now.size);
     if (playing) { void playHere(false); return; }
     const ticket = round;
@@ -237,20 +238,25 @@ export function miniGameSheet(host: MiniGameSheetHost, entity: Entity, mechanism
     el('label', { className: 'settings-check' }, reset, 'Repartir de zéro à chaque ouverture'),
     ...tuned('lives', about.lives, 9), ...tuned('goal', about.goal, 99),
     el('label', { className: 'settings-check' }, live, 'Le monde continue pendant la partie (batterie, ZIA, mécanismes)'),
-    ...(about.kind === 'arcade' ? [el('label', { className: 'settings-check' }, strict, 'Proposer « Plus facile » après deux échecs')] : []),
-    el('h4', {}, 'Fenêtre du jeu'),
-    field('Type', choice(WINDOW_FRAMES, WINDOW_FRAME_WORDS, look.frame, 'frame')),
-    field('Fond', colour('background')), field('Cadre', colour('frameColor')), field('Couleur du jeu', colour('accent')));
+    ...(about.kind === 'arcade' ? [el('label', { className: 'settings-check' }, strict, 'Proposer « Plus facile » après deux échecs')] : []));
   advanced.dataset.miniAdvanced = '';
   advanced.open = advancedOpen;
   advanced.addEventListener('toggle', () => { advancedOpen = advanced.open; });
 
+  // Everything about the window in one fold, its theme said in the title.
+  const windowSummary = el('summary');
+  const windowFold = el('details', { className: 'mini-game-advanced' }, windowSummary, themes,
+    field('Taille', choice(WINDOW_SIZES, WINDOW_SIZE_WORDS, look.size, 'size')),
+    field('Type', choice(WINDOW_FRAMES, WINDOW_FRAME_WORDS, look.frame, 'frame')),
+    field('Fond', colour('background')), field('Cadre', colour('frameColor')), field('Couleur du jeu', colour('accent')));
+  windowFold.dataset.miniWindowFold = '';
+  windowFold.open = windowOpen;
+  windowFold.addEventListener('toggle', () => { windowOpen = windowFold.open; });
+
   const section: HTMLElement = el('section', { className: 'grid-game-settings' }, el('h3', {}, 'Mini-jeu'), rule,
     field('Jeu', game), stage, el('div', { className: 'mini-game-here-bar' }, play, start),
     field(about.kind === 'grid' ? 'Taille' : 'Difficulté', size), field('Titre affiché', title),
-    el('h4', {}, 'Thème de la fenêtre'), themes,
-    field('Taille de la fenêtre', choice(WINDOW_SIZES, WINDOW_SIZE_WORDS, look.size, 'size')),
-    trial, choices, advanced);
+    trial, windowFold, choices, advanced);
   section.dataset.gridSettings = grid.game;
   refresh();
   return section;

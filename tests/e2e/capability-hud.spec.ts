@@ -98,6 +98,7 @@ test('Lab : les réglages du robot (inspecteur) règlent les états de départ, 
   // Editing: the bar steps aside with the other play controls.
   await expect(page.locator('[data-capability-hud]')).toBeHidden();
   const robot = await openRobotSettings(page);
+  await robot.locator('[data-robot-group="capabilities"] > summary').click();
   const block = robot.locator('[data-level-capabilities]');
   // The same glyphs and states as the player's bar.
   await expect(block.locator('[data-capability-icon="lamp"]')).toHaveAttribute('data-state', 'faulty');

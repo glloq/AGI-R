@@ -900,6 +900,7 @@ test('démo Hangar, terrain accidenté : chenille basse dans le dévers, châssi
   }).toMatch(/,/);
   await page.locator(hooks.editer).click();
   const robot = await openRobotSettings(page);
+  await robot.locator('[data-robot-group="capabilities"] > summary').click();
   await robot.locator('[data-level-capabilities]').getByLabel(/^Saut/).selectOption('start');
   await page.locator(hooks.tester).click();
   await expect(robot).toBeHidden();

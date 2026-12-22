@@ -79,6 +79,9 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
   const filter = root.querySelector<HTMLInputElement>('[data-tree-filter]')!;
   const filterLabel = root.querySelector<HTMLElement>('[data-tree-filter-label]')!;
   filter.oninput = () => render(true);
+  const inferButton = root.querySelector<HTMLElement>('[data-tree-infer]')!;
+  inferButton.classList.add('has-icon');
+  inferButton.innerHTML = icon('chain');
   const expanded = new Set<string>();
   let shown = '';
   /** A name being typed in the tree: no rebuild under the field (it would lose the focus). */
@@ -232,6 +235,8 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     tag.textContent = node.children.length ? `${kind(node.entity)} · ${node.children.length}` : kind(node.entity);
     // Eye: hides the object (and what it carries) in the editor view only, the game keeps it.
     const subtree = () => [node.entity.id, ...descendants(editor.document?.entities ?? [], [node.entity.id])];
+    // The kind gives way to the name in a narrow panel: both are whole here.
+    row.title = `${node.entity.label} · ${tag.textContent}`;
     row.append(toggle, mark, label, tag, ...(node.entity.structure ? [lockButton(node.entity.label, () => [node.entity.id])] : []), eyeButton(node.entity.label, subtree));
     row.onclick = event => {
       if (event.shiftKey) editor.toggle(node.entity.id);

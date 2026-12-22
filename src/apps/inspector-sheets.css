@@ -39,3 +39,47 @@
 .connection-create { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
 .connection-create span { flex: 1 0 100%; font-size: .85rem; color: var(--muted); }
 .connection-create button { padding: 3px 8px; font-size: .85rem; }
+
+/* Construire allégé (docs/139). Un volet fermé = une ligne ; une case à cocher sur la ligne de son texte ;
+   les champs de texte et de nombre habillés comme les listes. */
+.studio-right .sandbox-editor form { gap: 4px; }
+.studio-right .sandbox-editor details.edit-group { padding-top: 2px; margin-top: 2px; }
+.studio-right .sandbox-editor details.edit-group:not([open]) > summary { margin: 2px 0; }
+.studio-right .sandbox-editor details.edit-group[open] { padding-bottom: 6px; }
+.sandbox-editor label:has(> input[type="checkbox"]:first-child) { display: flex; align-items: center; gap: 6px; }
+.sandbox-editor label > input[type="checkbox"] { flex: none; }
+.sandbox-editor input:is(:not([type]), [type="text"], [type="number"]) { padding: 5px 7px; color: inherit; font: inherit; background: #101c25; border: 1px solid #3d535e; border-radius: 5px; }
+.sandbox-editor input:is(:not([type]), [type="text"], [type="number"]):disabled { opacity: .55; }
+.sandbox-editor .inspector-name { gap: 2px; margin-bottom: 4px; }
+.sandbox-editor .inspector-name input { font-weight: 600; }
+/* Rien au-dessus du résumé du niveau ou de R-01 : pas de trait non plus. */
+[data-room-settings] > .object-settings { margin-top: 0; padding-top: 0; border-top: 0; }
+[data-interactions] > .object-settings { margin-top: 0; padding-top: 0; border-top: 0; }
+[data-room-settings] h2:first-child { margin-top: 0; }
+.sandbox-editor .resource-cost { display: flex; justify-content: space-between; gap: 8px; margin: 2px 0 4px; padding: 2px 8px; }
+/* La carte du plan (verrou, onglets) dit déjà que l'élément vient du plan. */
+[data-plan-element-slot]:not(:empty) ~ [data-structure-hint] { display: none; }
+/* Arborescence : le nom d'abord, la sorte cède sa place ; recherche et boutons sur une ligne. */
+.scene-tree .scene-tree-label { flex: 1 1 auto; }
+.scene-tree .scene-tree-kind { flex: 0 9999 auto; min-width: 0; overflow: hidden; }
+.scene-tree .scene-tree-actions { flex-wrap: nowrap; align-items: center; }
+.scene-tree .scene-tree-actions[hidden] { display: none; }
+.scene-tree .scene-tree-filter { flex: 1; min-width: 0; margin: 0; }
+.scene-tree .scene-tree-actions button { display: inline-grid; place-items: center; flex: none; width: 28px; height: 30px; padding: 0; }
+.scene-tree .scene-tree-actions .icon { width: 15px; height: 15px; }
+.scene-tree > .hint { margin: 0 0 6px; font-size: .76rem; }
+.platform-settings > h3:first-child { margin: 6px 0; font-size: 1rem; }
+.platform-settings > .platform-fold.platform-fold { margin-top: 2px; padding-top: 2px; }
+.platform-settings > .platform-fold:not([open]) > summary { margin: 2px 0; }
+/* Barre de la vue 3D : à 1366 px, ses derniers boutons (cacher, tout montrer, bloquer) sortaient du cadre. */
+.editor-topbar:not(.mesh-topbar) { container-type: inline-size; }
+@container (max-width: 890px) {
+  .editor-topbar:not(.mesh-topbar) > * { margin-inline: -2px; }
+  .editor-topbar:not(.mesh-topbar) .editor-view-aids { gap: 1px; }
+  .editor-topbar:not(.mesh-topbar) button { min-width: 24px; padding: 0 1px; }
+}
+
+/* Two short numbers of one thing (width, height) side by side. */
+.studio-shell .inspector-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.studio-shell .inspector-pair input { width: 100%; min-width: 0; }
+.studio-shell .assembly-trial { grid-template-columns: max-content 1fr; }

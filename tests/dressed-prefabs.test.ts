@@ -3,6 +3,7 @@ import { buildShelving, shelvingBoards } from '../src/geometry/shelving';
 import { buildWorktable, worktableColliders, PEGBOARD } from '../src/geometry/worktable';
 import { buildCabinet, cabinetBoards } from '../src/geometry/cabinet';
 import { buildConsole } from '../src/geometry/console';
+import { buildCounter, counterColliders } from '../src/geometry/counter';
 import { formSize, withFormChange } from '../src/content/forms';
 import { DRESSING_ROOMS, SHELVING_MAX_ITEMS, arrangementsOf, dressedEntities, dressingKeyFor, dressedPrefabs, dressings, garnishBase, garnishOf, garnishOn, regarnish } from '../src/content/dressed-prefabs';
 import { prefabEntities } from '../src/content/assembly-motion';
@@ -344,5 +345,50 @@ describe('pupitre ou baie réglable (MEUBLES-5)', () => {
     }
     expect(formSize({ shape: 'console', params: { modules: 3, mw: 0.7, h: 1.25, d: 0.8 } })).toEqual([2.1, 1.25, 0.8]);
     expect(formSize({ shape: 'console', params: { kind: 1, modules: 2, mw: 0.6, h: 2, d: 0.8 } })).toEqual([1.2, 2, 0.8]);
+  });
+});
+
+describe('comptoir réglable (MEUBLES-6)', () => {
+  const placed = (params: Record<string, number> = {}, arrangement = 0) => {
+    const room = insertPrefab(createClosedRoom('r', 'Salle', { width: 8, depth: 8, height: 3 }), 'dressed-counter', [0, 0, 0]);
+    const base = room.entities.find(entity => entity.form?.shape === 'counter')!;
+    let next = room;
+    for (const [key, value] of Object.entries(params)) next = { ...next, entities: next.entities.map(entity => (entity.id === base.id ? withFormChange(entity, { param: [key, value] }) : entity)) };
+    const after = currentRoomSchema.parse(regarnish(next, base.id, 'tidy', arrangement));
+    const counter = after.entities.find(entity => entity.id === base.id)!;
+    return { room: after, counter, items: garnishOn(after, counter) };
+  };
+
+  test('par défaut : un objet par élément, sur le plan de travail, reconnu « Rangée »', () => {
+    const { room, counter, items } = placed();
+    expect(items).toHaveLength(3);
+    for (const item of items) expect(item.position[1] - item.size[1] / 2).toBeCloseTo(counter.position[1] - counter.size[1] / 2 + 0.9);
+    expect(garnishOf(room, counter)).toEqual({ garnish: 'tidy', arrangement: 0 });
+  });
+
+  test('chaque arrangement, droit ou en L, avec évier : dans la boîte, sans chevauchement, rien sur l’évier, 11 au plus', () => {
+    arrangementsOf(dressings['dressed-counter']!).forEach((arrangement, index) => {
+      for (const params of [{}, { modules: 8, ret: 4, sink: 2 }, { modules: 2, ret: 2, sink: 4, mw: 1 }, { modules: 1, mw: 0.4, drawers: 1 }, { d: 1, h: 1.1, sink: 1, modules: 4 }] as Record<string, number>[]) {
+        const { counter, items } = placed(params, index);
+        const where = `${arrangement.label} ${JSON.stringify(params)}`;
+        expect(items.length, where).toBeGreaterThan(0);
+        expect(items.length, where).toBeLessThanOrEqual(SHELVING_MAX_ITEMS);
+        const units = (params.modules ?? 3) + (params.ret ?? 0);
+        expect(items.length, where).toBeLessThanOrEqual(units - (params.sink ? 1 : 0));
+        for (const item of items) expect(inside(item, counter, 0) && inside(item, counter, 2), `${where} ${item.label}`).toBe(true);
+        for (const [i, a] of items.entries()) for (const b of items.slice(i + 1)) expect([0, 2].every(k => Math.abs(a.position[k]! - b.position[k]!) < (a.size[k]! + b.size[k]!) / 2 - 1e-3), `${where} ${a.label} / ${b.label}`).toBe(false);
+      }
+    });
+  });
+
+  test('éléments, évier, tiroirs, styles : la forme se construit ; elle bloque le linéaire et le retour, pas le coin du L', () => {
+    for (const style of [0, 1, 2, 3]) for (const drawers of [0, 1]) {
+      expect(buildCounter({ modules: 3, ret: 2, sink: 4, drawers, style }).faces.length).toBeGreaterThan(0);
+    }
+    expect(formSize({ shape: 'counter', params: { modules: 3, mw: 0.6, h: 0.9, d: 0.62 } })).toEqual([1.8, 0.98, 0.62]);
+    const colliders = counterColliders({ modules: 3, mw: 0.6, d: 0.62, ret: 2 });
+    expect(colliders).toHaveLength(2);
+    expect(colliders.some(box => box.min[0] <= 0.1 && box.max[0] >= 0.1 && box.min[2] <= 0.9 && box.max[2] >= 0.9)).toBe(false);
+    expect(placed({ ret: 2 }).counter.colliders).toHaveLength(2);
   });
 });
