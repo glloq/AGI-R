@@ -245,6 +245,8 @@ export const mechanismFields: MechanismFields = {
     on: { kind: 'toggle', label: 'En marche sans commande', fallback: true, help: 'Sans lien sur l’entrée « in », le convoyeur tourne (ou non) dès le départ.' },
     approach: { kind: 'number', label: 'Démarre à l’approche', unit: 'm', min: 0.3, max: 5, step: 0.1, optional: true, help: 'Vide : il tourne tout le temps. Sinon il ne tourne que quand R-01 est à cette distance de lui, et s’arrête après son passage.' },
     sides: elsewhere('Inspecteur › Convoyeur'),
+    look: elsewhere('Inspecteur › Convoyeur'),
+    tint: elsewhere('Inspecteur › Convoyeur'),
     legs: elsewhere('Outils › Industrie'),
     sidesOpen: elsewhere('Outils › Industrie'),
   },

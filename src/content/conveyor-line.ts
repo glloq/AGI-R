@@ -140,19 +140,19 @@ export function lineEntities(line: ConveyorLine): Entity[] {
     position[across] = a[across];
     size[across] = round(width);
     const mechanism: Conveyor = { type: 'conveyor', axis: side.axis === 0 ? 'x' : 'z', speed: round(side.way * speed), acceleration: 2, on: true };
-    if (line.sides) {
-      mechanism.sides = line.sides;
-      // At a corner, the side facing the other piece stays open over the corner square: towards
-      // the next piece at this one's end, towards the previous one at its start.
-      const open: [number, number, number, number] = [0, 0, 0, 0];
-      const cut = (atEnd: boolean, towards: 1 | -1, length: number) => {
-        const plusEnd = atEnd ? side.way > 0 : side.way < 0;
-        open[(towards > 0 ? 2 : 0) + (plusEnd ? 1 : 0)] = round(length);
-      };
-      if (turns(side, after)) cut(true, after!.way, coversEnd ? width : half);
-      if (turns(before, side)) cut(false, (-before!.way) as 1 | -1, coversStart ? width : half);
-      if (open.some(value => value > 0)) mechanism.sidesOpen = open;
-    }
+    if (line.look) mechanism.look = line.look;
+    if (line.tint) mechanism.tint = line.tint;
+    if (line.sides) mechanism.sides = line.sides;
+    // At a corner, the side facing the other piece stays open over the corner square: towards
+    // the next piece at this one's end, towards the previous one at its start.
+    const open: [number, number, number, number] = [0, 0, 0, 0];
+    const cut = (atEnd: boolean, towards: 1 | -1, length: number) => {
+      const plusEnd = atEnd ? side.way > 0 : side.way < 0;
+      open[(towards > 0 ? 2 : 0) + (plusEnd ? 1 : 0)] = round(length);
+    };
+    if (turns(side, after)) cut(true, after!.way, coversEnd ? width : half);
+    if (turns(before, side)) cut(false, (-before!.way) as 1 | -1, coversStart ? width : half);
+    if (open.some(value => value > 0)) mechanism.sidesOpen = open;
     const base = {
       id: pieceId(line, side.index), label: `Convoyeur ${line.id} · tronçon ${side.index + 1}`, model: 'conveyor', color, position, size, mechanism,
     } as Entity;
