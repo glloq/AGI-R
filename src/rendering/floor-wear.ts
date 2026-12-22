@@ -26,9 +26,12 @@ const FADE = 0.5;
 export const TRACK_SPAN = 0.34;
 const TRACK_SHARE = 0.08 / TRACK_SPAN;
 
-/** The path with each corner replaced by a curve, as long as its two sides allow. */
-export function roundedPath(points: readonly P2[], width: number): P2[] {
-  const reach = Math.max(0.3, width);
+/** How far from its corners a wear turns when the room does not say. */
+export const wearBend = (route: Pick<FloorLine, 'bend' | 'width'>) => route.bend ?? Math.max(0.3, route.width);
+
+/** The path with each corner replaced by a curve that starts `reach` before it, as far as its two sides allow. */
+export function roundedPath(points: readonly P2[], reach: number): P2[] {
+  if (reach < 0.01) return [...points];
   const path: P2[] = [points[0]!];
   for (let i = 1; i + 1 < points.length; i++) {
     const [a, b, c] = [points[i - 1]!, points[i]!, points[i + 1]!];
@@ -69,14 +72,72 @@ export interface WearStrip {
   at(s: number, o: number): { readonly u: number; readonly v: number; readonly alpha: number };
 }
 
-export function wearStrip(route: FloorLine, length: number): WearStrip {
+/** Nearest point of a path, and its distance. */
+export function nearestOn(path: readonly P2[], [x, z]: P2): { readonly point: P2; readonly distance: number } {
+  let best = { point: path[0]!, distance: Infinity };
+  for (let i = 1; i < path.length; i++) {
+    const [a, b] = [path[i - 1]!, path[i]!];
+    const [dx, dz] = [b[0] - a[0], b[1] - a[1]];
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
+    const point: P2 = [a[0] + dx * t, a[1] + dz * t];
+    const distance = Math.hypot(x - point[0], z - point[1]);
+    if (distance < best.distance) best = { point, distance };
+  }
+  return best;
+}
+
+/** Where a point drawn near other wears joins one: on its end, else on its middle line. */
+export function joinWear(point: P2, others: readonly FloorLine[]): { readonly point: P2; readonly id: string } | undefined {
+  let best: { point: P2; id: string; distance: number } | undefined;
+  for (const other of others) {
+    const path = roundedPath(other.points, wearBend(other));
+    for (const end of [path[0]!, path.at(-1)!]) {
+      const distance = Math.hypot(end[0] - point[0], end[1] - point[1]);
+      if (distance <= 0.2 && (!best || distance < best.distance)) best = { point: end, id: other.id, distance };
+    }
+  }
+  if (best) return best;
+  for (const other of others) {
+    const near = nearestOn(roundedPath(other.points, wearBend(other)), point);
+    if (near.distance <= Math.max(0.12, other.width / 2) && (!best || near.distance < best.distance)) best = { ...near, id: other.id };
+  }
+  return best;
+}
+
+/** A wear ready to be cut on the ground: its path, and how each end meets another wear. */
+export interface WornPath { readonly route: FloorLine; readonly path: readonly P2[]; readonly joined: readonly [number, number] }
+
+/**
+ * The paths of the wears, those whose end lies on another one (or on their own start) carried a
+ * little past its middle: that end does not fade before the junction, it melts into the other.
+ */
+export function wornPaths(routes: readonly FloorLine[]): WornPath[] {
+  const paths = routes.map(route => roundedPath(route.points, wearBend(route)));
+  return routes.map((route, index) => {
+    const path = paths[index]!;
+    const loop = path.length > 3 && Math.hypot(path[0]![0] - path.at(-1)![0], path[0]![1] - path.at(-1)![1]) < 0.05;
+    const reach = (end: P2) => routes.reduce((most, other, i) => (i !== index && nearestOn(paths[i]!, end).distance <= other.width / 2 ? Math.max(most, (other.style === 'tracks' ? 0.5 : 0.3) * other.width) : most), loop ? 0.3 * route.width : 0);
+    const beyond = (end: P2, from: P2, by: number): P2 => {
+      const length = Math.hypot(end[0] - from[0], end[1] - from[1]) || 1;
+      return [end[0] + (end[0] - from[0]) / length * by, end[1] + (end[1] - from[1]) / length * by];
+    };
+    const joined = [reach(path[0]!), reach(path.at(-1)!)] as const;
+    const longer = [...path];
+    if (joined[0]) longer[0] = beyond(path[0]!, path[1]!, joined[0]);
+    if (joined[1]) longer[longer.length - 1] = beyond(path.at(-1)!, path.at(-2)!, joined[1]);
+    return { route, path: longer, joined };
+  });
+}
+
+export function wearStrip(route: FloorLine, length: number, joined: readonly [number, number] = [0, 0]): WearStrip {
   const tracks = route.style === 'tracks';
   const seed = seedOf(route.id);
   const half = route.width * WEAR_MARGIN / 2;
   const strength = route.strength ?? WEAR_STRENGTH;
-  const fade = Math.min(FADE, length / 3);
-  const count = Math.max(1, Math.round((length - 2 * fade) / KNOT));
-  const knots = [0, ...Array.from({ length: count + 1 }, (_, i) => fade + (length - 2 * fade) * i / count), length];
+  // A joined end stays dark up to the middle of the other wear, then melts into it.
+  const [head, tail] = joined.map(past => Math.min(past ? Math.max(0.12, past * 0.9) : FADE, length / 3)) as [number, number];
+  const count = Math.max(1, Math.round((length - head - tail) / KNOT));
+  const knots = [0, ...Array.from({ length: count + 1 }, (_, i) => head + (length - head - tail) * i / count), length];
   const last = knots.length - 1;
   const dark = knots.map((_, i) => (i === 0 || i === last ? 0 : strength * (0.72 + 0.28 * chance(seed, i))));
   // People do not walk on a ruler; a robot does.

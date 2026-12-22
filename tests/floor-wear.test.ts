@@ -5,7 +5,7 @@ import type { Entity } from '../src/content/room';
 import { MARKING_PRESETS, presetOf, WEAR_PRESETS } from '../src/content/route-presets';
 import { floorLineSchema, floorLinesOf, isWear, type FloorLine } from '../src/content/route-schema';
 import { floorLinesMesh } from '../src/rendering/floor-line-mesh';
-import { roundedPath, TRACK_SPAN, WEAR_MARGIN, WEAR_PICTURE, wearPicture, wearStrip } from '../src/rendering/floor-wear';
+import { joinWear, roundedPath, TRACK_SPAN, WEAR_MARGIN, WEAR_PICTURE, wearPicture, wearStrip, wornPaths } from '../src/rendering/floor-wear';
 import * as terrain from '../src/runtime/terrain';
 
 const wear = (input: Partial<FloorLine>): FloorLine => floorLineSchema.parse({ id: 'usure', profile: 'floor-line', style: 'steps', width: 0.6, points: [[0, 0], [4, 0]], ...input });
@@ -73,10 +73,74 @@ describe('usure au sol (docs/149)', () => {
     expect(alone.wear.triangles).toBe(0);
     expect(both.triangles).toBe(alone.triangles);
     expect(both.wear.triangles).toBeGreaterThan(0);
-    expect(both.wear.triangles).toBeLessThan(60);
+    expect(both.wear.triangles).toBeLessThan(90);
     const heights = Array.from(both.wear.positions).filter((_, i) => i % 3 === 1);
     expect(Math.max(...heights)).toBeGreaterThan(0.45);
-    expect(both.wear.colors.length / 4).toBe(both.wear.positions.length / 3);
+    expect(both.wear.layers[0]!.length / 3).toBe(both.wear.positions.length / 3);
+  });
+
+  /** Ground covered (m²), as many times as it is. */
+  const covered = (lines: FloorLine[]) => {
+    const { positions, indices } = floorLinesMesh(lines, [], terrain).wear;
+    let sum = 0;
+    for (let i = 0; i < indices.length; i += 3) {
+      const [a, b, c] = [0, 1, 2].map(k => [positions[indices[i + k]! * 3]!, positions[indices[i + k]! * 3 + 2]!] as const) as [readonly [number, number], readonly [number, number], readonly [number, number]];
+      // Positive: every triangle faces up.
+      sum += ((b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1])) / 2;
+    }
+    return sum;
+  };
+
+  it('un croisement n’est couvert qu’une fois, et garde les deux usures', () => {
+    const one = wear({ id: 'a', style: 'tracks', width: 0.4, points: [[0, 0], [4, 0]] });
+    const two = wear({ id: 'b', style: 'tracks', width: 0.4, points: [[2, -2], [2, 2]] });
+    const wide = 0.4 * WEAR_MARGIN;
+    expect(covered([one]) + covered([two]) - covered([one, two])).toBeCloseTo(wide * wide, 3);
+    const { layers } = floorLinesMesh([one, two], [], terrain).wear;
+    expect(layers[1]!.some((value, i) => i % 3 === 2 && value > 0.4)).toBe(true);
+    expect(Math.max(...layers[2]!)).toBe(0);
+    // No corner of a cell lies inside the edge of another: a pixel there could be drawn by neither.
+    const { positions, indices } = floorLinesMesh([one, two], [], terrain).wear;
+    const edges = new Map<string, number>();
+    for (let i = 0; i < indices.length; i += 3) for (let k = 0; k < 3; k++) {
+      const [a, b] = [indices[i + k]!, indices[i + (k + 1) % 3]!].map(at => `${positions[at * 3]},${positions[at * 3 + 2]}`).sort();
+      edges.set(`${a} ${b}`, (edges.get(`${a} ${b}`) ?? 0) + 1);
+    }
+    const border = [...edges].filter(([, times]) => times === 1).reduce((sum, [edge]) => {
+      const [ax, az, bx, bz] = edge.split(/[ ,]/).map(Number) as [number, number, number, number];
+      return sum + Math.hypot(ax - bx, az - bz);
+    }, 0);
+    // The outline of a cross, and nothing more.
+    expect(border).toBeCloseTo(4 * 4, 1);
+    // Twice the same: only what their joined ends add (20 cm each).
+    expect(covered([one, { ...one, id: 'c' }])).toBeCloseTo(covered([one]) + 2 * 0.2 * wide, 3);
+  });
+
+  it('un bout posé sur une autre usure ne s’efface pas avant elle', () => {
+    const main = wear({ id: 'a', points: [[0, 0], [4, 0]] });
+    const branch = wear({ id: 'b', width: 0.25, points: [[2, 0], [2, 3]] });
+    const [, joined] = wornPaths([main, branch]);
+    expect(joined!.joined[0]).toBeGreaterThan(0);
+    expect(joined!.joined[1]).toBe(0);
+    expect(joined!.path[0]![1]).toBeLessThan(0);
+    const strip = wearStrip(branch, 3 + joined!.joined[0], joined!.joined);
+    // At the edge of the main way it is as dark as further on.
+    expect(strip.at(joined!.joined[0] + 0.3, 0).alpha).toBeGreaterThan(0.45);
+    expect(strip.at(0, 0).alpha).toBe(0);
+  });
+
+  it('un point tracé près d’une usure se pose sur son bout, sinon sur son milieu', () => {
+    const main = wear({ id: 'a', points: [[0, 0], [4, 0]] });
+    expect(joinWear([0.1, 0.1], [main])).toMatchObject({ id: 'a', point: [0, 0] });
+    expect(joinWear([2, 0.25], [main])).toMatchObject({ id: 'a', point: [2, 0] });
+    expect(joinWear([2, 0.5], [main])).toBeUndefined();
+  });
+
+  it('couleur et angles : seule une couleur demande de la lumière, un angle vif reste vif', () => {
+    expect(floorLinesMesh([wear({})], [], terrain).wear.tinted).toBe(false);
+    expect(floorLinesMesh([wear({ tint: '#c9bfa8' })], [], terrain).wear.tinted).toBe(true);
+    expect(floorLineSchema.safeParse({ ...wear({}), tint: 'rouge' }).success).toBe(false);
+    expect(roundedPath([[0, 0], [2, 0], [2, 2]], 0)).toEqual([[0, 0], [2, 0], [2, 2]]);
   });
 
   it('une usure sur une trappe part avec elle', () => {
@@ -86,9 +150,9 @@ describe('usure au sol (docs/149)', () => {
     expect(mesh.movers).toEqual([]);
   });
 
-  it('Complexe montre les trois usures', () => {
+  it('Complexe montre les usures', () => {
     const room = complexeRoom();
     const worn = floorLinesOf(room.routes).filter(isWear);
-    expect(worn.map(line => `${line.style}:${line.width}`).sort()).toEqual(['steps:0.25', 'steps:0.6', 'tracks:0.34']);
+    expect(worn.map(line => `${line.style}:${line.width}`).sort()).toEqual(['steps:0.25', 'steps:0.4', 'steps:0.6', 'tracks:0.34']);
   });
 });

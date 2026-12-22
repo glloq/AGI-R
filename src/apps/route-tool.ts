@@ -166,7 +166,7 @@ const FIRST_COLOR = [0.45, 0.86, 0.81] as const;
 /** Whether a route is wear on the ground (docs/149), and the mark its swatch takes. */
 const wearOf = (route: { readonly profile: string; readonly style?: unknown }) => route.profile === 'floor-line' && (route.style === 'steps' || route.style === 'tracks');
 const wearMark = (route: { readonly profile: string; readonly style?: unknown }) => (wearOf(route) ? ` data-wear="${String(route.style)}"` : '');
-const swatchOf = (route: Pick<Route, 'profile' | 'color'> & { readonly style?: unknown }): string => wearOf(route) ? WEAR_HEX : route.profile === 'floor-line'
+const swatchOf = (route: Pick<Route, 'profile' | 'color'> & { readonly style?: unknown }): string => wearOf(route) ? (route as { tint?: string }).tint ?? WEAR_HEX : route.profile === 'floor-line'
   ? (ROUTE_HEX as Record<string, string>)[route.color] ?? '#888'
   : ((TUBE_HEX as Record<string, Record<string, string>>)[route.profile]?.[route.color]) ?? '#888';
 export const presetSwatch = (preset: RoutePreset) => swatchOf({ profile: profileOf(preset.asset), color: preset.settings.color, style: (preset.settings as { style?: string }).style } as Route);

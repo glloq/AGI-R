@@ -7,7 +7,7 @@ import {
 } from '../content/floor-line-route';
 import { avoidLeg, avoidRouter, clearAnchor, fieldOf, type Field } from '../content/floor-line-avoid';
 import { ROUTE_HEX, terrainOf, WEAR_HEX, type GroundRules, type Terrain } from '../rendering/floor-line-mesh';
-import { TRACK_SPAN, WEAR_STRENGTH } from '../rendering/floor-wear';
+import { joinWear, TRACK_SPAN, wearBend, WEAR_STRENGTH } from '../rendering/floor-wear';
 import { BASE_FLOOR, isSlope, stairSteps, STEP_HEIGHT, surfaceUnder } from '../runtime/terrain';
 import { hitHorizontal, snap } from '../runtime/editor-pick';
 import { icon } from './icons';
@@ -17,7 +17,7 @@ type Color = FloorLine['color'];
 type Style = FloorLine['style'];
 type Arrows = FloorLine['arrows'];
 type Head = NonNullable<FloorLine['head']>;
-type Settings = { color: Color; width: number; style: Style; arrows: Arrows; head?: Head | undefined; strength?: number | undefined; avoid: boolean };
+type Settings = { color: Color; width: number; style: Style; arrows: Arrows; head?: Head | undefined; strength?: number | undefined; tint?: string | undefined; bend?: number | undefined; avoid: boolean };
 type Guide = { readonly points: readonly number[]; readonly color: readonly [number, number, number] };
 
 /** What the tool needs of the editor: the room, its commit (undoable) and the view's hooks. */
@@ -52,6 +52,8 @@ const WEAR_WIDTHS = {
   steps: [[0.15, '15 cm'], [0.25, '25 cm'], [0.4, '40 cm'], [0.6, '60 cm'], [0.9, '90 cm']],
   tracks: [[0.25, '25 cm'], [TRACK_SPAN, 'R-01'], [0.5, '50 cm'], [0.8, '80 cm']],
 } as const;
+/** Colours offered for a wear: the first only darkens the floor, the light ones show on a dark one. */
+const WEAR_TINTS = [[undefined, 'Gris : le sol, en plus sombre'], ['#5b3d26', 'Terre'], ['#8a4b1f', 'Rouille'], ['#c9bfa8', 'Poussière claire'], ['#dfe3e4', 'Sol poli, presque blanc']] as const;
 const STRENGTHS = [[0.4, 'Légère'], [WEAR_STRENGTH, 'Moyenne'], [1, 'Forte']] as const;
 /** Small drawings of the styles and arrows (lot TR-7): what the line looks like, not a word. */
 const pict = (body: string) => `<svg viewBox="0 0 40 14" width="40" height="14" aria-hidden="true">${body}</svg>`;
@@ -76,6 +78,7 @@ const HEADS: Record<Head, string> = { triangle: 'Pointe pleine', chevron: 'Chevr
 const STYLES: Record<Style, string> = { solid: 'Pleine', dashed: 'Tirets', double: 'Double', hazard: 'Hachurée', steps: 'Passage usé', tracks: 'Traces de chenilles' };
 const ARROWS: Record<Arrows, string> = { none: 'Sans flèche', forward: 'Flèches →', both: 'Flèches ↔' };
 /* The models (one click sets everything) are in the catalogue's « Tracés » part (route-presets.ts). */
+const NO_WEAR = { strength: undefined, tint: undefined, bend: undefined } as const;
 const HINT_DRAW = 'Clic : point de passage · Maj : tronçon droit · Entrée ou double-clic : terminer · Retour arrière : retirer le dernier · Échap : annuler';
 const HINT_SELECTED = 'Glisser un point pour le déplacer · Flèches : le décaler de 5 cm (Alt : 1 cm) · Alt+clic sur la ligne : ajouter un point · Suppr : retirer le point choisi, ou la ligne';
 /** Screen distance (px) within which a handle is grabbed. */
@@ -112,6 +115,14 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
     <span class="line-widths" role="group" aria-label="Largeur" data-line-widths></span>
     <span class="line-widths" role="group" aria-label="Force de l’usure" data-line-strengths>${STRENGTHS.map(([value, name]) =>
       `<button type="button" data-line-strength="${value}" title="Usure ${name.toLowerCase()}">${name}</button>`).join('')}</span>
+    <span class="line-colors" role="group" aria-label="Couleur de l’usure" data-wear-only>${WEAR_TINTS.map(([tint, name]) =>
+      `<button type="button" data-line-tint="${tint ?? ''}" aria-label="${name}" title="${name}" style="--swatch:${tint ?? WEAR_HEX}"></button>`).join('')}<input type="color" data-line-tint-own aria-label="Couleur de l’usure" title="Une autre couleur"></span>
+    <details class="line-fine" data-wear-only data-line-fine><summary>Réglages fins</summary>
+      <label>Largeur <input type="range" min="0.1" max="1.2" step="0.01" data-line-fine-width><output></output></label>
+      <label title="À quelle distance d’un angle l’usure commence à tourner ; 0 : angle vif">Arrondi des angles <input type="range" min="0" max="2" step="0.05" data-line-fine-bend><output></output></label>
+      <label>Transparence <input type="range" min="0" max="90" step="5" data-line-fine-clear><output></output></label>
+      <button type="button" data-line-fine-reset title="Largeur, angles, couleur et transparence du modèle">Réglages du modèle</button>
+    </details>
     <span class="line-pictures" role="group" aria-label="Flèches" data-paint-only>${(Object.keys(ARROWS) as Arrows[]).map(arrows =>
       `<button type="button" data-line-arrows="${arrows}" aria-label="${ARROWS[arrows]}" title="${ARROWS[arrows]}">${ARROW_PICTURES[arrows]}</button>`).join('')}${(Object.keys(HEADS) as Head[]).map(head =>
       `<button type="button" data-line-head="${head}" aria-label="${HEADS[head]}" title="Style des flèches : ${HEADS[head].toLowerCase()}">${HEAD_PICTURES[head]}</button>`).join('')}</span>
@@ -129,6 +140,9 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
   const title = q<HTMLElement>('[data-line-title]');
   const remove = q<HTMLButtonElement>('[data-line-delete]');
   const avoidBox = q<HTMLInputElement>('[data-line-avoid]');
+  const ownTint = q<HTMLInputElement>('[data-line-tint-own]');
+  /** The settings each kind of wear had when it was left for another style. */
+  const lastWear = new Map<Style, Partial<Settings>>();
 
   let active = false;
   /** Settings of the next line (the last ones used). */
@@ -140,7 +154,7 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
   let selected: string | undefined;
   /** The anchor last clicked or dragged on the chosen line (Suppr removes it). */
   let anchor: number | undefined;
-  let drag: { pointer: number; index: number; legs: Legs; moved?: P2 } | undefined;
+  let drag: { pointer: number; index: number; legs: Legs; moved?: P2; joins?: string | undefined } | undefined;
   let ground: { room: Room; terrain: Terrain } | undefined;
   /** Obstacles of the room (docs/54 § 6), computed again after any change of the room. */
   let obstacles: { room: Room; field: Field } | undefined;
@@ -150,6 +164,8 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
   let slow = false;
   /** Under the pointer: a point the line cannot start or turn at (inside a large piece of furniture). */
   let hoverBlocked = false;
+  /** Under the pointer: the wear a point would join. */
+  let hoverJoins: string | undefined;
   /** Shown in the hint until the next click (a leg with no passage, an anchor moved out). */
   let notice: string | undefined;
 
@@ -159,7 +175,7 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
   const chosen = () => routes().find(route => route.id === selected);
   const current = (): Settings => {
     const route = chosen();
-    return route ? { color: route.color, width: route.width, style: route.style, arrows: route.arrows, head: route.head, strength: route.strength, avoid: route.avoid ?? false } : settings;
+    return route ? { color: route.color, width: route.width, style: route.style, arrows: route.arrows, head: route.head, strength: route.strength, tint: route.tint, bend: route.bend, avoid: route.avoid ?? false } : settings;
   };
 
   function field(): Field | undefined {
@@ -226,6 +242,12 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
   }
 
   const snapped = ([x, z]: P2): P2 => [snap(x, host.grid()), snap(z, host.grid())];
+  /** A point of a wear: on another wear when it is near one (they join there), else on the grid. */
+  function worn(point: P2): { point: P2; joins?: string } {
+    const join = isWear(current()) ? joinWear(point, routes().filter(route => isWear(route) && !(drag && route.id === selected))) : undefined;
+    if (!join) return { point: snapped(point) };
+    return { point: [Math.round(join.point[0] * 1000) / 1000, Math.round(join.point[1] * 1000) / 1000], joins: join.id };
+  }
 
   /** Squares on the anchors (the active one larger, in orange), and the cursor while drawing. */
   function drawGuides() {
@@ -250,7 +272,7 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
       balls = marks.balls;
     }
     for (const item of draft?.anchors ?? []) square(item, HANDLE, [1, 1, 1]);
-    if (active && hover) square(hover, settings.width / 2 + 0.02, hoverBlocked ? [0.95, 0.2, 0.15] : hexRgb(isWear(settings) ? WEAR_HEX : ROUTE_HEX[settings.color]));
+    if (active && hover) square(hover, settings.width / 2 + 0.02, hoverBlocked ? [0.95, 0.2, 0.15] : hoverJoins ? [0.35, 0.95, 0.55] : hexRgb(isWear(settings) ? WEAR_HEX : ROUTE_HEX[settings.color]));
     host.guides(guides);
     host.handles?.(balls);
   }
@@ -295,6 +317,8 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
     const view = canvas();
     if (view) {
       view.dataset.lineDraft = String(draft?.anchors.length ?? 0);
+      if (active && hoverJoins) view.dataset.lineJoins = hoverJoins;
+      else delete view.dataset.lineJoins;
       if (selected) view.dataset.lineSelected = selected;
       else delete view.dataset.lineSelected;
       // Diagnostic: the stored path of the chosen line (« x,z;x,z »).
@@ -327,7 +351,14 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
     }
     avoidBox.checked = shown.avoid;
     for (const button of bar.querySelectorAll<HTMLButtonElement>('[data-line-strength]')) button.setAttribute('aria-pressed', String(Number(button.dataset.lineStrength) === (shown.strength ?? WEAR_STRENGTH)));
-    // A wear has neither colour nor arrows, but a strength.
+    for (const button of bar.querySelectorAll<HTMLButtonElement>('[data-line-tint]')) button.setAttribute('aria-pressed', String(button.dataset.lineTint === (shown.tint ?? '')));
+    ownTint.value = shown.tint ?? WEAR_HEX;
+    ownTint.dataset.used = String(shown.tint !== undefined && !WEAR_TINTS.some(([tint]) => tint === shown.tint));
+    showFine('width', shown.width, `${Math.round(shown.width * 100)} cm`);
+    showFine('bend', wearBend(shown), wearBend(shown) < 0.01 ? 'vifs' : `${Math.round(wearBend(shown) * 100)} cm`);
+    const clear = Math.round((1 - (shown.strength ?? WEAR_STRENGTH)) * 100);
+    showFine('clear', clear, `${clear} %`);
+    // A wear has neither painted colour nor arrows, but settings of its own.
     bar.dataset.wear = String(isWear(shown));
     // Hazard stripes are yellow and black whatever the colour.
     bar.dataset.hazard = String(shown.style === 'hazard');
@@ -352,6 +383,13 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
     return host.commit({ ...room, routes: next });
   }
 
+  /** A slider of « Réglages fins »: its place (unless it is the one being moved) and its value in words. */
+  function showFine(key: 'width' | 'bend' | 'clear', value: number, words: string) {
+    const input = q<HTMLInputElement>(`[data-line-fine-${key}]`);
+    if (Number(input.value) !== value) input.value = String(value);
+    input.nextElementSibling!.textContent = words;
+  }
+
   /** Applies a change of the bar to the chosen line (one step of undo) or to the next one. */
   function apply(asked: Partial<Settings>) {
     const before = current();
@@ -362,8 +400,12 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
     if (style !== before.style && (isWear({ style }) || isWear(before))) {
       change.width ??= style === 'steps' ? 0.6 : style === 'tracks' ? TRACK_SPAN : Math.min(before.width, LINE_WIDTHS.band) === before.width ? before.width : 0.08;
       if (isWear({ style })) Object.assign(change, { arrows: 'none', head: undefined });
-      else change.strength = undefined;
+      // Each kind of wear has its own settings: those it had last time, never those of the other.
+      if (isWear(before)) lastWear.set(before.style, { width: before.width, strength: before.strength, tint: before.tint, bend: before.bend });
+      Object.assign(change, NO_WEAR, isWear({ style }) && !('avoid' in asked) ? lastWear.get(style) : {});
     }
+    // A model gives every setting: what it does not say is the default.
+    if ('avoid' in asked && 'style' in asked) Object.assign(change, NO_WEAR, asked);
     settings = { ...before, ...change };
     notice = undefined;
     // Its avoidance and its width (the room it needs) change the path of a line.
@@ -379,6 +421,19 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
   for (const button of bar.querySelectorAll<HTMLButtonElement>('button[data-line-head]')) button.onclick = () => apply({ head: button.dataset.lineHead === 'chevron' ? 'chevron' : undefined });
   avoidBox.onchange = () => apply({ avoid: avoidBox.checked });
   remove.onclick = () => removeChosen(true);
+
+  for (const button of bar.querySelectorAll<HTMLButtonElement>('[data-line-tint]')) button.onclick = () => apply({ tint: button.dataset.lineTint || undefined });
+  ownTint.onchange = () => apply({ tint: ownTint.value.toLowerCase() });
+  // While a slider moves, only its words follow; the line changes when it is let go: one step of undo.
+  const fine = (key: 'width' | 'bend' | 'clear', words: (value: number) => string, change: (value: number) => Partial<Settings>) => {
+    const input = q<HTMLInputElement>(`[data-line-fine-${key}]`);
+    input.oninput = () => showFine(key, Number(input.value), words(Number(input.value)));
+    input.onchange = () => apply(change(Number(input.value)));
+  };
+  fine('width', value => `${Math.round(value * 100)} cm`, width => ({ width }));
+  fine('bend', value => (value < 0.01 ? 'vifs' : `${Math.round(value * 100)} cm`), bend => ({ bend }));
+  fine('clear', value => `${value} %`, value => ({ strength: Math.round(100 - value) / 100 }));
+  q<HTMLButtonElement>('[data-line-fine-reset]').onclick = () => apply({ ...NO_WEAR, width: current().style === 'tracks' ? TRACK_SPAN : 0.6 });
 
   /** Finishes the line being drawn: a new route of the room, chosen. Returns why not, if it cannot. */
   function finish(): string | undefined {
@@ -558,7 +613,9 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
           finish();
           return true;
         }
-        const point = anchorFor(snapped(hit.point), settings.avoid, settings.width);
+        const joined = worn(hit.point);
+        // On another wear, the place is already good: nothing to move it away from.
+        const point = joined.joins ? joined.point : anchorFor(joined.point, settings.avoid, settings.width);
         if (!point) return true;
         const problem = anchorProblem(draft?.anchors ?? [], point);
         if (problem) {
@@ -584,25 +641,31 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
     pointerMove(event: PointerEvent): boolean {
       if (drag && event.pointerId === drag.pointer) {
         const hit = groundHit(event.clientX, event.clientY);
-        if (hit) drag.moved = snapped(hit.point);
+        if (hit) {
+          const place = worn(hit.point);
+          drag.moved = place.point;
+          drag.joins = place.joins;
+        }
         preview();
         return true;
       }
       if (!active || event.buttons) return false;
       const hit = groundHit(event.clientX, event.clientY);
-      hover = hit ? snapped(hit.point) : undefined;
+      const place = hit && worn(hit.point);
+      hover = place?.point;
+      hoverJoins = place?.joins;
       const shape = settings.avoid ? field() : undefined;
-      hoverBlocked = Boolean(hover && shape && !clearAnchor(shape, hover, settings.width).point);
+      hoverBlocked = Boolean(hover && !hoverJoins && shape && !clearAnchor(shape, hover, settings.width).point);
       straightNext = event.shiftKey;
       preview();
       return false;
     },
     pointerUp(event: PointerEvent, keep: boolean): boolean {
       if (!drag || event.pointerId !== drag.pointer) return false;
-      const { index, legs, moved } = drag;
+      const { index, legs, moved, joins } = drag;
       drag = undefined;
       const route = chosen();
-      const placed = keep && moved && route ? anchorFor(moved, route.avoid ?? false, route.width) : undefined;
+      const placed = keep && moved && route ? joins ? moved : anchorFor(moved, route.avoid ?? false, route.width) : undefined;
       if (placed && route && (placed[0] !== legs.anchors[index]![0] || placed[1] !== legs.anchors[index]![1])) {
         const changed = routed(route, moveAnchor(legs, index, placed));
         if (tooClose(changed.points)) notice = 'Ce point tomberait sur son voisin : il reste où il était.';

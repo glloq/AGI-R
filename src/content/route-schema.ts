@@ -93,6 +93,10 @@ export const floorLineSchema = z.strictObject({
   head: z.optional(z.enum(ROUTE_HEADS)),
   /** How dark a wear is (docs/149): absent, 0.7. */
   strength: z.optional(num(0.1, 1)),
+  /** Colour of a wear: absent, it only darkens the floor. */
+  tint: z.optional(z.string().check(z.regex(/^#[0-9a-f]{6}$/))),
+  /** How far from a corner a wear starts to turn (m), 0 for a sharp one: absent, about its width. */
+  bend: z.optional(num(0, 2)),
   points: list(groundPoint, 2, ROUTE_LIMITS.points),
   anchors: z.optional(list(groundPoint, 2, ROUTE_LIMITS.anchors)),
   avoid: z.optional(z.boolean()),

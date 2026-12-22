@@ -1,6 +1,7 @@
 import type { Entity } from '../content/room';
 import { isWear, type FloorLine } from '../content/route-schema';
-import { roundedPath, wearStrip } from './floor-wear';
+import { wearStrip, wornPaths, type WornPath } from './floor-wear';
+import { layerAt, WEAR_LAYERS, WearCells, weldCells } from './floor-wear-cells';
 import type * as terrain from '../runtime/terrain';
 
 /**
@@ -506,51 +507,77 @@ function addRoute(builderOf: (mover?: string) => Builder, route: FloorLine, terr
   }
 }
 
-/** Positions, places in the picture and darkness of the wear of a level. */
+/** The wear of a level: its cells, and the wears over each of them (`WEAR_LAYERS`). */
 export interface WearMesh {
   readonly positions: Float32Array;
-  readonly uvs: Float32Array;
-  /** Black, and its opacity: four bytes a vertex. */
-  readonly colors: Uint8Array;
+  readonly normals: Float32Array;
+  /** One array per layer: place in the picture and darkness (0 for a layer not used). */
+  readonly layers: readonly Float32Array[];
+  /** One array per layer: its colour, as the square roots of its linear values. */
+  readonly tints: readonly Uint8Array[];
+  /** Whether a wear has a colour: the others only darken the floor, and need no light. */
+  readonly tinted: boolean;
   readonly indices: Uint32Array;
   readonly triangles: number;
 }
 
-class WearBuilder {
-  readonly positions: number[] = [];
-  readonly uvs: number[] = [];
-  readonly colors: number[] = [];
-  readonly indices: number[] = [];
+/** The cells of a moving support, or of the level, plane by plane. */
+type WornGround = Map<string, { readonly piece: Piece; readonly cells: WearCells }>;
 
-  mesh(): WearMesh {
-    return {
-      positions: new Float32Array(this.positions), uvs: new Float32Array(this.uvs), colors: new Uint8Array(this.colors),
-      indices: new Uint32Array(this.indices), triangles: this.indices.length / 3,
-    };
+/** Adds a wear (docs/149): its strip cut by the ground pieces. The face of a step takes none: nobody walks there. */
+function addWear(groundOf: (mover?: string) => WornGround, { route, path: points, joined }: WornPath, terrain: Terrain) {
+  const path = pathOf(points);
+  if (path.length <= 0) return;
+  const strip = wearStrip(route, path.length, joined);
+  const color = route.tint ? linear(route.tint) : [0, 0, 0] as const;
+  for (const piece of piecesOf(path, terrain)) {
+    const ground = groundOf(piece.mover);
+    let plane = ground.get(piece.key);
+    if (!plane) ground.set(piece.key, plane = { piece, cells: new WearCells() });
+    for (const quad of strip.quads) {
+      const kept = clip(quad, piece.s0, piece.s1).map(([s, o]) => {
+        const { u, v, alpha } = strip.at(s, o);
+        return { at: place(path, piece.segment, s, o), shown: [u, v, alpha] as const };
+      });
+      const first = kept[0];
+      for (let i = 1; first && i + 1 < kept.length; i++) plane.cells.add([first.at, kept[i]!.at, kept[i + 1]!.at], [first.shown, kept[i]!.shown, kept[i + 1]!.shown], color);
+    }
   }
 }
 
-/** Adds a wear (docs/149): its strip cut by the ground pieces. The face of a step takes none: nobody walks there. */
-function addWear(builderOf: (mover?: string) => WearBuilder, route: FloorLine, terrain: Terrain) {
-  const path = pathOf(roundedPath(route.points, route.width));
-  if (path.length <= 0) return;
-  const strip = wearStrip(route, path.length);
-  for (const piece of piecesOf(path, terrain)) {
-    const builder = builderOf(piece.mover);
-    for (const quad of strip.quads) {
-      const kept = clip(quad, piece.s0, piece.s1);
-      if (kept.length < 3) continue;
-      const first = builder.positions.length / 3;
-      for (const [s, o] of kept) {
-        const [x, z] = place(path, piece.segment, s, o);
-        const { u, v, alpha } = strip.at(s, o);
-        builder.positions.push(x, piece.height(x, z) + LINE_LIFT, z);
-        builder.uvs.push(u, v);
-        builder.colors.push(0, 0, 0, Math.round(alpha * 255));
+function wearMesh(ground: WornGround): WearMesh {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const layers = Array.from({ length: WEAR_LAYERS }, (): number[] => []);
+  const tints = Array.from({ length: WEAR_LAYERS }, (): number[] => []);
+  const indices: number[] = [];
+  let tinted = false;
+  for (const { piece, cells } of ground.values()) for (const [index, { points, added }] of weldCells(cells.cells).entries()) {
+    if (points.length < 3) continue;
+    const cell = cells.cells[index]!;
+    const first = positions.length / 3;
+    // Corners added along its edges: fanned from its middle, so that each of them is really used.
+    const middle: P2 = [points.reduce((sum, point) => sum + point[0], 0) / points.length, points.reduce((sum, point) => sum + point[1], 0) / points.length];
+    for (const [x, z] of added ? [middle, ...points] : points) {
+      positions.push(x, piece.height(x, z) + LINE_LIFT, z);
+      normals.push(...piece.normal);
+      for (let k = 0; k < WEAR_LAYERS; k++) {
+        const layer = cell.layers[k];
+        const [u, v, alpha] = layer ? layerAt(layer, x, z) : [0, 0, 0];
+        layers[k]!.push(u, v, Math.max(0, alpha));
+        const color = layer?.color ?? [0, 0, 0];
+        tinted ||= color.some(value => value > 0);
+        tints[k]!.push(...color.map(value => Math.round(Math.sqrt(value) * 255)));
       }
-      for (let i = 1; i + 1 < kept.length; i++) builder.indices.push(first, first + i, first + i + 1);
     }
+    // Wound the other way round than on the plan: x to the right and z down, seen from above.
+    for (let i = 1; i + 1 < points.length + (added ? 1 : 0); i++) indices.push(first, first + i + 1, first + i);
+    if (added) indices.push(first, first + 1, first + points.length);
   }
+  return {
+    positions: new Float32Array(positions), normals: new Float32Array(normals), layers: layers.map(values => new Float32Array(values)), tints: tints.map(values => new Uint8Array(values)),
+    tinted, indices: new Uint32Array(indices), triangles: indices.length / 3,
+  };
 }
 
 /**
@@ -574,15 +601,13 @@ export function floorLinesMesh(routes: readonly FloorLine[], entities: readonly 
   const builder = new Builder();
   const builders = new Map(terrain.movers.map(entity => [entity.id, new Builder()]));
   const builderOf = (mover?: string) => (mover ? builders.get(mover)! : builder);
-  const worn = new WearBuilder();
-  const wornMovers = new Map(terrain.movers.map(entity => [entity.id, new WearBuilder()]));
-  for (const route of lines) {
-    if (isWear(route)) addWear(mover => (mover ? wornMovers.get(mover)! : worn), route, terrain);
-    else addRoute(builderOf, route, terrain);
-  }
+  for (const route of lines) if (!isWear(route)) addRoute(builderOf, route, terrain);
+  const worn: WornGround = new Map();
+  const wornMovers = new Map(terrain.movers.map((entity): [string, WornGround] => [entity.id, new Map()]));
+  for (const route of wornPaths(lines.filter(isWear))) addWear(mover => (mover ? wornMovers.get(mover)! : worn), route, terrain);
   const movers = [...builders].map(([id, item]) => ({ id, mesh: item.mesh() })).filter(item => item.mesh.triangles > 0);
-  const wearMovers = [...wornMovers].map(([id, item]) => ({ id, mesh: item.mesh() })).filter(item => item.mesh.triangles > 0);
-  return { ...builder.mesh(), movers, wear: worn.mesh(), wearMovers };
+  const wearMovers = [...wornMovers].map(([id, item]) => ({ id, mesh: wearMesh(item) })).filter(item => item.mesh.triangles > 0);
+  return { ...builder.mesh(), movers, wear: wearMesh(worn), wearMovers };
 }
 
 /** Length of a route along its points (m). */

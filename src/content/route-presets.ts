@@ -21,7 +21,7 @@ export type RouteAsset = 'marking' | 'cable' | 'pipe' | 'barrier' | 'glow';
 export type ConnectRule = { readonly kind: 'floor' } | { readonly kind: 'top' } | { readonly kind: 'ceiling' } | { readonly kind: 'height'; readonly height: number }
   | { readonly kind: 'walls'; readonly height: number };
 
-export type MarkingSettings = Pick<FloorLine, 'color' | 'width' | 'style' | 'arrows' | 'strength'> & { avoid: boolean };
+export type MarkingSettings = Pick<FloorLine, 'color' | 'width' | 'style' | 'arrows' | 'strength' | 'tint' | 'bend'> & { avoid: boolean };
 export type CableSettings = Pick<Cable, 'color' | 'radius' | 'sag' | 'look'>;
 export type PipeSettings = Pick<Pipe, 'color' | 'radius' | 'clamps' | 'solid'>;
 export type BarrierSettings = Pick<Barrier, 'kind' | 'color' | 'radius' | 'height' | 'solid'> & { style?: Barrier['style'] };

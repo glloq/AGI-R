@@ -125,7 +125,7 @@ function drawRoutes(ctx: CanvasRenderingContext2D, view: PlanView, routes: reado
         else ctx.moveTo(sx, sz);
       });
       const wear = isWear(route);
-      ctx.strokeStyle = wear ? WEAR_HEX : route.style === 'hazard' ? ROUTE_HEX.yellow : ROUTE_HEX[route.color];
+      ctx.strokeStyle = wear ? route.tint ?? WEAR_HEX : route.style === 'hazard' ? ROUTE_HEX.yellow : ROUTE_HEX[route.color];
       ctx.globalAlpha = wear ? 0.45 : 1;
       ctx.lineWidth = Math.max(2, route.width * view.scale);
       ctx.setLineDash(route.style === 'dashed' ? [6, 4] : []);
