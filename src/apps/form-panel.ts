@@ -1,3 +1,4 @@
+import { slimeSection } from './slime-panel';
 import type { Entity, Room } from '../content/room';
 import { formAxis, formParams, formSize, paramChoices, withFormChange, withNaturalSize } from '../content/forms';
 import { localSize } from '../content/room-edit';
@@ -32,6 +33,8 @@ export function formSection(entity: Entity, update: Update, room?: Room, edit?: 
   if (!form && isFloorBelt(entity)) return beltSection(entity, update, room, edit);
   // An industrial conveyor (lot TAPIS-1): ready sizes, length, width, height in metres.
   if (!form && isIndustrialConveyor(entity)) return conveyorSection(entity, update);
+  // SLIME-1 (docs/147): a slime, its temper and its sight.
+  if (!form && entity.slime) return slimeSection(entity, update);
   // A mobile robot of the kit (lot ROBOTS-1): how it travels.
   const robot = form ? undefined : robotSection(entity, update, room, animate);
   if (robot) return robot;

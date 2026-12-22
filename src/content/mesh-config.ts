@@ -54,7 +54,7 @@ export const meshSchema = z.strictObject({
 });
 export type MeshConfig = z.infer<typeof meshSchema>;
 
-type MeshEntity = Pick<Entity, 'angle' | 'tilt' | 'solid' | 'mechanism' | 'colliders' | 'mesh' | 'shape' | 'grippable' | 'mount' | 'backstage' | 'structure' | 'model' | 'importedModel' | 'size' | 'id' | 'route' | 'trap' | 'spring'>;
+type MeshEntity = Pick<Entity, 'angle' | 'tilt' | 'solid' | 'mechanism' | 'colliders' | 'mesh' | 'shape' | 'grippable' | 'mount' | 'backstage' | 'structure' | 'model' | 'importedModel' | 'size' | 'id' | 'route' | 'trap' | 'spring' | 'slime'>;
 
 export const meshKindLabels: Record<MeshKind, string> = {
   visual: 'Visuel uniquement', simple: 'Collision simplifiée', geometric: 'Collision géométrique', trigger: 'Volume déclencheur',
@@ -106,7 +106,7 @@ export function physicsMode(entity: MeshEntity, room?: MovingRoom): PhysicsMode 
   const type = entity.mechanism?.type;
   if (type === 'push-block') return 'dynamic';
   if ((type && MOVING.has(type)) || entity.grippable || entity.mount !== undefined) return 'kinematic';
-  if (animated(entity, room) || entity.route || entity.trap) return 'kinematic';
+  if (animated(entity, room) || entity.route || entity.trap || entity.slime) return 'kinematic';
   return 'static';
 }
 
@@ -132,6 +132,7 @@ export function allowedKinds(entity: MeshEntity, room?: MovingRoom): MeshKind[] 
   // A prop turned freely (or tilted) cannot become a mechanism: mechanisms turn by quarter turns.
   // An animated prop (by « Animer » or by a reaction) keeps a visual for its tracks.
   // A moving platform (lot P-2) stays solid: it carries R-01; so do a trap and a springboard (P-4).
+  if (entity.slime) return ['simple'];
   if (decor(entity) && (entity.route || entity.trap || entity.spring)) return ['simple', 'geometric'];
   if (decor(entity)) return entity.angle || entity.tilt || animated(entity, room) ? ['visual', 'simple', 'geometric'] : ['visual', 'simple', 'geometric', 'trigger'];
   const type = entity.mechanism?.type;
