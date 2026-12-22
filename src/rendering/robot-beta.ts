@@ -78,12 +78,12 @@ const WINDOWS = { pistonIn: [0, 0.4], pistonOut: [0.55, 1], legs: [0.15, 0.9], a
 const ease = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 /** Humanoid (greg, 2026-12-15; straighter 2026-12-20, nearly upright 2026-12-22): the hull leans back (rad, ~1°)… */
 const HUMANOID_LEAN = 0.02;
-/** …and the knees stay bent, about 165° between thigh and shin (rad off straight). */
-const KNEE_BEND = 0.26;
+/** …the thighs stay off the vertical (rad), the knees ahead of the hips… */
+const KNEE_BEND = 0.3;
+/** …and the neck's cylinder leans forward in the hull (rad; greg 2026-12-22, RIG-14). */
+const HUMANOID_NECK = -0.12;
 /** Steps of the stand-up table: the legs' joints measured along the change of mode. */
 const STAND_STEPS = 12;
-/** Humanoid shins lean forward about the feet (greg, 2026-12-15: ~10°), rad (−: top forward). */
-const SHIN_TILT = -0.17;
 /** Bottom of a humanoid jump's charge (greg, 2026-12-15): the body comes straight down (m) and
  * leans forward a little (rad), like a person about to jump; the knees bend to follow. */
 const JUMP_DROP = 0.08;
@@ -696,7 +696,10 @@ export class BetaRobot implements RobotRig {
     const hip = -Math.PI / 2 + KNEE_BEND - tilt;
     // The knee: the shin's cross bar, in the thigh's frame (read with the shins).
     const knee = this.knee.clone();
-    const solve = (s: number, shin: number, bend = 0, lean = SHIN_TILT * s): Legs => {
+    // The shins lean forward about the feet (greg, 2026-12-15), by what puts the hips right above
+    // the ankles (RIG-14, greg 2026-12-22): found below.
+    let tiltOfShins = 0;
+    const solve = (s: number, shin: number, bend = 0, lean = tiltOfShins * s): Legs => {
       const legs = { tilt: tilt * s, hip: hip * s - bend, shin, lean };
       Object.assign(this.pose, legs, { lift: 0, ahead: 0 });
       this.applyMode();
@@ -707,10 +710,18 @@ export class BetaRobot implements RobotRig {
       return { ...legs, lift: top.y - at.y, ahead: top.z - at.z };
     };
     let legs = solve(1, 0);
-    Object.assign(this.pose, legs, { piston: HUMANOID_PISTON });
-    this.applyMode();
-    scene.updateMatrixWorld(true);
-    const shin = Math.max(0, Math.min(this.stroke, robotDimensions.eyeHeight + HUMANOID_LIFT - eye.getWorldPosition(new Vector3()).y));
+    let shin = 0;
+    const ankle = this.rest.get(this.shins)!.z;
+    const eyes = robotDimensions.eyeHeight + HUMANOID_LIFT;
+    for (let i = 0; i < 12; i++) {
+      legs = solve(1, shin);
+      Object.assign(this.pose, legs, { piston: HUMANOID_PISTON, neck: HUMANOID_NECK });
+      this.applyMode();
+      scene.updateMatrixWorld(true);
+      const behind = this.hips[0]!.getWorldPosition(new Vector3()).z - ankle;
+      shin = Math.max(0, Math.min(this.stroke, shin + eyes - eye.getWorldPosition(new Vector3()).y));
+      tiltOfShins = Math.max(LEAN_RANGE[0], Math.min(0, tiltOfShins - behind / (this.upperTop.y + shin)));
+    }
     // The table: at each step the knees on the sleeves, which cover the shins from foot to knee;
     // the tank's own offset (its knees off the sleeves) fades out, so the tracks stay the reference.
     const tank = solve(0, 0);
@@ -751,7 +762,7 @@ export class BetaRobot implements RobotRig {
     this.pickLegs = kneel(PICK.drop, PICK.bow, 1);
     Object.assign(this.pose, REST_POSE);
     this.applyMode();
-    return { ...REST_POSE, ...this.standTable[STAND_STEPS]!, piston: HUMANOID_PISTON, stand: 1 };
+    return { ...REST_POSE, ...this.standTable[STAND_STEPS]!, piston: HUMANOID_PISTON, neck: HUMANOID_NECK, stand: 1 };
   }
 
   /** The legs at `stand` (0 tank, 1 humanoid), read from the table. */

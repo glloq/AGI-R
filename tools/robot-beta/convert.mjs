@@ -106,10 +106,12 @@ const simple = name => name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_');
 const leftOf = name => name.replace(/_r$/, '_l');
 /**
  * Couleurs propres à une pièce (RIG-9, greg 2026-12-20 15 h 21) : le châssis passe du gris au jaune,
- * ses deux flancs (faces tournées vers la gauche ou la droite) en noir.
+ * ses deux flancs (faces tournées vers la gauche ou la droite) en noir. RIG-14 (greg 2026-12-22) :
+ * seulement les flancs extérieurs ; le ventre et le logement du cou, plus près de l'axe, sont jaunes.
+ * `aside` : distance à l'axe du robot, en part de la demi-largeur du châssis.
  */
 const RECOLOR = {
-  chassis: { 'Material.001': normal => (Math.abs(normal[0]) > 0.7 ? '#22292e' : '#f2b632') },
+  chassis: { 'Material.001': (normal, aside) => (Math.abs(normal[0]) > 0.7 && aside > 0.7 ? '#22292e' : '#f2b632') },
 };
 
 // --- Lecture du GLB ---------------------------------------------------------------------------
@@ -176,18 +178,38 @@ if (unknown.length) throw new Error(`Pièces inconnues (${unknown.length}) : ${u
 const missing = Object.keys(PARTS).filter(name => !byName.has(name) && !byName.has(name.replace(/_l$/, '_r')));
 if (missing.length) console.warn(`Pièces de PARTS absentes de l'export : ${missing.join(', ')} (le jeu fera sans).`);
 
-/** Volume signé d'une pièce dans son propre repère : négatif si ses faces regardent vers l'intérieur. */
-function signedVolume(piece) {
-  let volume = 0;
-  for (const primitive of piece.mesh.primitives) {
-    const positions = read(primitive.attributes.POSITION);
-    const indices = primitive.indices === undefined ? positions.map((_, k) => k).slice(0, positions.length / 3) : read(primitive.indices);
-    for (let k = 0; k < indices.length; k += 3) {
-      const [a, b, c] = indices.slice(k, k + 3).map(i => positions.slice(i * 3, i * 3 + 3));
-      volume += (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6;
-    }
+/**
+ * Faces à l'envers d'une maille fermée (elles paraissent transparentes en jeu) : un rayon qui part de
+ * la face, du côté de sa normale, traverse la maille un nombre impair de fois s'il part de
+ * l'intérieur. Une face n'est retournée que si tous les essais le disent (des volumes qui se
+ * croisent laissent un doute). Remplace la règle de RIG-6, qui ne voyait que les pièces entières.
+ */
+const TRIES = [[1, 1, 1], [4, 1, 1], [1, 4, 1], [1, 1, 4], [3, 3, 1], [1, 3, 3], [3, 1, 3]].map((w, k) => {
+  const sum = w[0] + w[1] + w[2];
+  return { at: w.map(value => value / sum), aim: [0, 1, 2].map(axis => 0.3 * Math.sin(1 + k * 2.4 + axis * 2.1)) };
+});
+const minus = (a, b) => a.map((value, k) => value - b[k]);
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+function reversedFaces(positions, indices) {
+  const faces = [];
+  for (let k = 0; k < indices.length; k += 3) {
+    const [a, b, c] = indices.slice(k, k + 3).map(i => positions.slice(i * 3, i * 3 + 3));
+    const ab = minus(b, a), ac = minus(c, a), n = cross(ab, ac), length = Math.hypot(...n);
+    faces.push({ a, b, c, ab, ac, normal: n.map(value => value / (length || 1)), flat: length < 1e-12 });
   }
-  return volume;
+  const size = Math.max(...positions.map(Math.abs));
+  const crosses = (from, aim, { a, ab, ac }) => {
+    const h = cross(aim, ac), d = dot(ab, h);
+    if (Math.abs(d) < 1e-12) return false;
+    const s = minus(from, a), u = dot(s, h) / d, q = cross(s, ab), v = dot(aim, q) / d;
+    return u >= 0 && v >= 0 && u + v <= 1 && dot(ac, q) / d > 0;
+  };
+  return faces.map(face => !face.flat && TRIES.every(({ at, aim }) => {
+    const from = [0, 1, 2].map(axis => face.a[axis] * at[0] + face.b[axis] * at[1] + face.c[axis] * at[2] + face.normal[axis] * size * 1e-5);
+    const way = face.normal.map((value, axis) => value + aim[axis]);
+    return faces.filter(other => other !== face && crosses(from, way, other)).length % 2 === 1;
+  }));
 }
 
 // --- Repère du jeu : chenilles au sol et centrées, avant vers −Z, en mètres ----------------------
@@ -267,11 +289,8 @@ for (const piece of pieces) {
   const piecePart = partName.replace('_L', `_${side}`);
   const matrix = multiply(NORMALIZE, piece.world);
   const normals = normalMatrix(matrix);
-  // RIG-6 (greg 2026-12-20 : « les cuisses apparaissent transparentes ») : une pièce fermée dont
-  // le volume signé est négatif a ses faces à l'envers dans l'export ; on les retourne ici.
-  const inside = signedVolume(piece) < 0;
-  if (inside) console.warn(`Pièce « ${piece.name} » : faces à l'envers dans l'export, retournées.`);
-  const flip = (det3(matrix) < 0) !== inside;
+  const mirrored = det3(matrix) < 0;
+  const half = Math.max(...bounds(piece).max.map((value, axis) => (axis ? 0 : Math.abs(value))));
   // Le crampon unique est répété par le moteur : il est centré sur lui-même et à plat.
   const grouser = piecePart === 'track_grouser';
   const norms = [0, 4, 8].map(k => Math.hypot(piece.world[k], piece.world[k + 1], piece.world[k + 2]));
@@ -295,18 +314,42 @@ for (const piece of pieces) {
     const color = linear(look.color);
     const recolor = RECOLOR[leftOf(piece.name.toLowerCase())]?.[material];
     const scaleOnly = grouser ? normalMatrix(pieceMatrix) : normals;
-    for (let k = 0; k < positions.length; k += 3) {
-      const p = apply(pieceMatrix, positions.slice(k, k + 3));
-      if (!grouser) for (let axis = 0; axis < 3; axis++) p[axis] -= pivot.at[axis];
-      target.positions.push(...p);
-      const n = apply(scaleOnly, normalData.slice(k, k + 3), 0).map(value => (inside ? -value : value));
-      const length = Math.hypot(...n) || 1;
-      target.normals.push(...n.map(value => value / length));
-      target.colors.push(...(recolor ? linear(recolor(n.map(value => value / length))) : color));
-    }
+    const reversed = reversedFaces(positions, indices);
+    const count = reversed.filter(Boolean).length;
+    if (count) console.warn(`Pièce « ${piece.name} » (${material}) : ${count} face(s) sur ${reversed.length} à l'envers dans l'export, retournées.`);
+    // Un sommet par usage : une face retournée ou d'une autre couleur a ses propres sommets.
+    const placed = new Map();
+    const place = (index, turned, hex) => {
+      const key = `${index}|${turned}|${hex}`;
+      if (!placed.has(key)) {
+        const p = apply(pieceMatrix, positions.slice(index * 3, index * 3 + 3));
+        if (!grouser) for (let axis = 0; axis < 3; axis++) p[axis] -= pivot.at[axis];
+        const n = apply(scaleOnly, normalData.slice(index * 3, index * 3 + 3), 0).map(value => (turned ? -value : value));
+        const length = Math.hypot(...n) || 1;
+        placed.set(key, base + placed.size);
+        target.positions.push(...p);
+        target.normals.push(...n.map(value => value / length));
+        target.colors.push(...(hex ? linear(hex) : color));
+      }
+      return placed.get(key);
+    };
     for (let k = 0; k < indices.length; k += 3) {
-      const [a, b, c] = indices.slice(k, k + 3);
-      target.indices.push(base + a, base + (flip ? c : b), base + (flip ? b : c));
+      const corners = indices.slice(k, k + 3);
+      const turned = reversed[k / 3];
+      let hex = '';
+      if (recolor) {
+        const normal = [0, 0, 0];
+        let aside = 0;
+        for (const index of corners) {
+          apply(scaleOnly, normalData.slice(index * 3, index * 3 + 3), 0).forEach((value, axis) => { normal[axis] += value; });
+          aside += Math.abs(apply(piece.world, positions.slice(index * 3, index * 3 + 3))[0]) / 3 / half;
+        }
+        const length = Math.hypot(...normal) || 1;
+        hex = recolor(normal.map(value => value / length), aside);
+      }
+      const [a, b, c] = corners.map(index => place(index, turned, hex));
+      const flip = mirrored !== turned;
+      target.indices.push(a, flip ? c : b, flip ? b : c);
     }
     if (!grouser) triangles += indices.length / 3;
   }
