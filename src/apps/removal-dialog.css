@@ -1,0 +1,8 @@
+/* LIENS-3 (docs/140): « cet objet sert ailleurs ». */
+.removal-dialog { width: min(92vw, 560px); }
+.removal-dialog h2 { margin: 0 28px 8px 0; font-size: 1.1rem; overflow-wrap: anywhere; }
+.removal-dialog ul { list-style: none; margin: 8px 0; padding: 0; max-height: 45vh; overflow: auto; }
+.removal-dialog li { display: flex; align-items: center; gap: 10px; margin: 6px 0; padding: 6px 10px; border-left: 4px solid #e6c15a; background: #1d2f38; border-radius: 4px; overflow-wrap: anywhere; }
+.removal-dialog li button { margin-left: auto; flex: none; padding: 1px 8px; font-size: .85rem; }
+.removal-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.removal-go { border-color: #ff7a6b; }

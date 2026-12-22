@@ -70,6 +70,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     rebuild: lab.rebuild,
     // From the inspector: « Orchestrer », on a reaction of the selection or a new one.
     reactions: request => void (async () => { await (await automationMode())?.reactions(request); })(),
+    openLogic: target => openLogic(target),
     // From the inspector: « Meshs », on the model that draws the selection (lot C1).
     openMeshes: entity => void (async () => { await (await meshesMode())?.openEntity(entity); })(),
     // From the assembly panel: the whole assembly as one mechanism asset (lot MA-1).

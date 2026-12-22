@@ -7,8 +7,9 @@ import { withCapsuleBattery } from '../content/capsule';
 import { levelPalette, type LevelPalette } from '../content/mesh-palette';
 import { paletteSwatches } from './palette-swatches';
 import { pictureKey } from './picture-key';
-import { entityUsage, removeEntityReferences } from '../content/animation/edit';
-import { reactionEntities } from '../content/reactions';
+import { entityUses, withoutEntities } from '../content/entity-uses';
+import type { LogicOpen } from '../content/level-logic';
+import { askRemoval } from './removal-dialog';
 import { ambianceCost, ambianceOf, ambiancePresets, ambianceRefusal, setAmbiance, type AmbianceMode } from '../content/ambiance';
 import { detects, isInteractive, objectActions, objectTriggers, reactionObjects, reactionsCommanding, reactionsOf, roleWords } from '../content/reaction-words';
 import { ports, type Entity, type Room } from '../content/room';
@@ -149,6 +150,8 @@ export interface EditorHost {
   rebuild(room: Room, editable: boolean): void;
   /** Opens « Orchestrer » on a reaction, or starts one from the selection (docs/45). */
   reactions?(request: { readonly open: string } | { readonly create: 'when' | 'do' }): void;
+  /** Opens a line of the level's logic in the atelier that edits it (docs/140). */
+  openLogic?(target: LogicOpen): void;
   /** Opens the atelier Meshs on the model that draws this entity (lot C1). */
   openMeshes?(entity: Entity): void;
   /** Opens the atelier Meshs on a whole assembly of the level, as one mechanism (lot MA-1). */
@@ -1972,38 +1975,18 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const members = group();
     if (!draft || !members.length) return;
     const ids = new Set(members.map(item => item.id));
-    const referenced = members.find(current => draft!.links.some(link => (link.from === current.id && !ids.has(link.to)) || (link.to === current.id && !ids.has(link.from))) ||
-        draft!.entities.some(item => !ids.has(item.id) && ((item.mechanism?.type === 'socket' && item.mechanism.item === current.id) ||
-          (item.mechanism?.type === 'decal' && item.mechanism.light === current.id) ||
-          (item.mechanism?.type === 'printer' && item.mechanism.sheet === current.id))));
-    if (referenced) {
-      message.textContent = `« ${referenced.label} » est encore référencé (signal, socle, marquage ou imprimante) : retirez d’abord la référence.`;
-      return;
-    }
-    const watched = members.find(current => draft!.objectives?.steps.some(step => step.signal === current.id));
-    if (watched) {
-      message.textContent = `« ${watched.label} » est observé par un objectif du niveau (Réglages du niveau › Objectifs) : retirez d’abord cette étape.`;
-      return;
-    }
-    const reacting = members.find(current => draft!.reactions?.some(reaction => reactionEntities(reaction).has(current.id)));
-    if (reacting) {
-      const names = draft.reactions!.filter(reaction => reactionEntities(reaction).has(reacting.id)).map(reaction => `« ${reaction.label} »`);
-      message.textContent = `« ${reacting.label} » est utilisé par ${names.length > 1 ? 'les réactions' : 'la réaction'} ${names.slice(0, 3).join(', ')}${names.length > 3 ? '…' : ''} (onglet Orchestrer) : retirez-le d’abord de ces réactions.`;
-      return;
-    }
-    // Animated objects: their tracks go with them, once the author has agreed (docs/39).
-    let animations = draft.animations;
-    const used = members.flatMap(item => entityUsage(animations, item.id));
-    if (used.length && animations) {
-      const names = [...new Set(used.map(use => use.label))];
-      if (!window.confirm(`${members.length === 1 ? `« ${members[0]!.label} » est animé` : 'Ces objets sont animés'} par : ${names.slice(0, 6).join(' ; ')}${names.length > 6 ? '…' : ''}.\n\n` +
-        'Supprimer aussi ces pistes ?\n\nPour les garder, annulez, puis donnez-les à un autre objet : mode « Animer », piste, « Remplacer par la sélection ».')) return;
-      animations = removeEntityReferences(animations, ids);
-    }
-    commit({
-      ...draft, entities: draft.entities.filter(item => !ids.has(item.id)), links: draft.links.filter(link => !ids.has(link.from) && !ids.has(link.to)),
-      ...(animations ? { animations } : {}),
-    }, undefined);
+    const title = members.length === 1 ? `« ${members[0]!.label} »` : `${members.length} objets`;
+    const remove = () => {
+      if (draft && commit(withoutEntities(draft, ids), undefined)) message.textContent = `${title} : supprimé${members.length > 1 ? 's' : ''} (Ctrl+Z pour revenir).`;
+    };
+    const uses = entityUses(draft, ids);
+    if (!uses.length) { commit(withoutEntities(draft, ids), undefined); return; }
+    // What the schema would still refuse (a terminal's program, a floppy's reader…) is said now, not after the click.
+    const left = roomSchema.safeParse(carryChildren(draft, withoutEntities(draft, ids)));
+    if (!left.success && !uses.some(use => use.blocks)) uses.unshift({ text: describeError(left.error).replace(/^[\w.]+ : /, ''), blocks: true });
+    // LIENS-3 (docs/140): it serves elsewhere: where, and the choice to take those links away too.
+    message.textContent = `${title} sert encore ailleurs dans le niveau (${uses.length} lien${uses.length > 1 ? 's' : ''}).`;
+    askRemoval(root, { title: `${title} sert encore ailleurs`, uses, remove, ...(host.openLogic ? { open: host.openLogic } : {}) });
   }
 
   function hideGroup() {

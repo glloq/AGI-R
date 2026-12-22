@@ -1372,7 +1372,11 @@ test('atelier « Orchestrer » : plusieurs nœuds sélectionnés, un montage dup
   await also('pulse-door');
   await graph.focus();
   await page.keyboard.press('Delete');
-  await expect(status).toHaveText('« Porte temporisée » est encore référencé (signal, socle, marquage ou imprimante) : retirez d’abord la référence.');
+  await expect(status).toContainText('sert encore ailleurs dans le niveau');
+  const removal = page.locator('dialog[data-removal]');
+  await expect(removal.locator('li').first()).toBeVisible();
+  await removal.getByRole('button', { name: 'Garder l’objet' }).click();
+  await expect(removal).toHaveCount(0);
   await expect(graph).toHaveAttribute('data-nodes', '23');
 
   // 7. While the level plays a click commands a node: no multiple selection, no duplication.

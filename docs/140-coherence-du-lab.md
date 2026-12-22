@@ -13,8 +13,8 @@ l'inspecteur appartient au lot INSPECTEUR-4 ; ce chantier regarde les passages e
    pièce sans accès, aucune fin.
 3. Une remarque ne menait pas toujours à l'endroit où elle se règle. Un message envoyé par un mot-clé
    de ZIA ouvrait les objectifs.
-4. L'objet choisi n'est pas repris par tous les ateliers (ZIA et Meshs ne lisent pas la sélection : lu dans le code, à confirmer à l’écran en LIENS-2).
-5. Un objet cité ailleurs ne peut pas être supprimé, et le refus ne mène pas à ce qui le cite.
+4. L'objet choisi n'était pas repris par tous les ateliers : Meshs le perdait, ZIA l'ignorait.
+5. Un objet cité ailleurs ne pouvait pas être supprimé, et le refus ne menait pas à ce qui le cite.
 
 ## Règles
 
@@ -28,13 +28,18 @@ l'inspecteur appartient au lot INSPECTEUR-4 ; ce chantier regarde les passages e
   cassé, pas compté comme un problème).
 - **Un seul chemin d'ouverture** : `openLogic(target)` (`src/apps/lab-editing.ts`) mène d'un atelier
   à la ligne qui règle le point.
+- **La sélection appartient à l'auteur** : un atelier peut la mettre au repos (Meshs), il la rend en
+  partant.
+- **Un refus propose la suite** : dire où l'objet sert (`entityUses`), y mener, ou tout retirer en une
+  étape d'annulation (`withoutEntities`). Une réaction qui perdrait tous ses déclencheurs, toutes ses
+  actions ou toute sa condition disparaît, plutôt que de se lancer sans raison.
 
 ## Lots
 
 | Lot | Contenu | État |
 | --- | --- | --- |
 | LIENS-1 | Liste commune, « Ouvrir », liens entre ZIA et « Orchestrer » | fait |
-| LIENS-2 | L'objet choisi suit l'auteur d'un atelier à l'autre | à faire |
-| LIENS-3 | Suppression d'un objet cité : dire où, y mener | à faire |
+| LIENS-2 | L'objet choisi suit l'auteur : premier dans l'accueil de Meshs, repris en revenant ; dans ZIA, ses dialogues et « parle quand il… » | fait |
+| LIENS-3 | Suppression d'un objet cité : dire où, y mener, ou supprimer avec ses liens | fait |
 
 L'assistant « nouveau niveau en 3 étapes » (NIVEAU-1) a été refusé par greg le 2026-12-21.
