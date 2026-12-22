@@ -21,13 +21,13 @@ export const NEAR_RANGE = 1.5;
 const VERBS: Readonly<Partial<Record<NonNullable<Entity['mechanism']>['type'], string>>> = {
   switch: 'Appuyer', 'timed-button': 'Appuyer', 'step-button': 'Appuyer', counter: 'Appuyer',
   lever: 'Régler', crank: 'Tourner', selector: 'Choisir', keypad: 'Composer', 'ai-console': 'Ouvrir',
-  item: 'Prendre', exit: 'Sortir', speaker: 'Écouter', 'push-block': 'Pousser',
+  item: 'Prendre', exit: 'Sortir', speaker: 'Écouter',
 };
 
 /** What E does on a target, in one word. */
 export function useVerb(world: World, entity: Entity): string {
   const mechanism = entity.mechanism;
-  if (!mechanism || !ports[mechanism.type].interactive) return 'Lire';
+  if (!mechanism || !ports[mechanism.type].interactive || mechanism.type === 'push-block') return 'Lire';
   if (world.terminals?.of(entity.id)) return 'Ouvrir';
   if (mechanism.type === 'terminal') return mechanism.grid ? 'Jouer' : 'Répondre';
   if (mechanism.type === 'socket') return world.active(entity.id) ? 'Reprendre' : 'Insérer';
@@ -35,6 +35,13 @@ export function useVerb(world: World, entity: Entity): string {
   if (mechanism.type === 'exit' && !world.canExit(entity)) return 'Verrouillé';
   return VERBS[mechanism.type] ?? 'Utiliser';
 }
+
+/**
+ * A thing R-01 only pushes: nothing on the screen says so, neither button, dot nor words (greg,
+ * 2026-12-22); driving into it or E pushes it as before. One that can also be read or taken keeps
+ * that button.
+ */
+export const pushOnly = (entity: Entity) => entity.mechanism?.type === 'push-block' && !inspectable(entity);
 
 const isControl = (entity: Entity) => entity.mechanism !== undefined && ports[entity.mechanism.type].interactive === true;
 
@@ -57,7 +64,7 @@ export function actionSpots(world: World, options: { readonly targets: readonly 
   }
   const { target } = options;
   const ordered = target ? [target, ...options.targets.filter(entity => entity !== target)] : options.targets;
-  const usable = ordered.filter(entity => entity !== held && (!options.firstPerson || direct(world, entity)));
+  const usable = ordered.filter(entity => entity !== held && !pushOnly(entity) && (!options.firstPerson || direct(world, entity)));
   for (const entity of usable.slice(0, MAX_SPOTS)) buttons.push({ entity, act: 'use', verb: useVerb(world, entity) });
   const grip = world.gripTarget;
   if (grip) buttons.push({ entity: grip, act: 'grip', verb: 'Saisir' });
@@ -72,12 +79,12 @@ const candidates = new WeakMap<World, readonly Entity[]>();
 /** Controls and things to take a little too far, or not in front of the gripper; seen from the head, nearest first. */
 function nearThings(world: World): Entity[] {
   let list = candidates.get(world);
-  if (!list) candidates.set(world, list = world.room.entities.filter(entity => isControl(entity) || entity.grippable));
+  if (!list) candidates.set(world, list = world.room.entities.filter(entity => (isControl(entity) && !pushOnly(entity)) || entity.grippable));
   const [x, y, z] = world.player;
   const eye: Entity['position'] = [x, y + robotDimensions.eyeHeight, z];
   const found: { entity: Entity; distance: number }[] = [];
   for (const entity of list) {
-    if (entity === world.heldObject || (!isControl(entity) && !world.can('gripper')) || !world.visible(entity)) continue;
+    if (entity === world.heldObject || ((!isControl(entity) || pushOnly(entity)) && !world.can('gripper')) || !world.visible(entity)) continue;
     const point = world.position(entity);
     const distance = Math.hypot(point[0] - eye[0], point[1] - eye[1], point[2] - eye[2]);
     if (distance <= NEAR_RANGE && world.obstruction(eye, point, 0, entity.id, 'opaque') >= 1) found.push({ entity, distance });

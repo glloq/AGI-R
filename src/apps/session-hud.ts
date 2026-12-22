@@ -1,6 +1,7 @@
 import { capsuleRecharges } from '../content/capsule';
 import type { Entity } from '../content/room';
 import { ports } from '../content/room';
+import { pushOnly } from '../runtime/action-spots';
 import type { World } from '../runtime/world';
 
 /** What the status line needs besides the world: view mode, photo and projector state. */
@@ -26,7 +27,7 @@ export interface StatusState {
 
 /** « E · Manivelle », « E · Lire · Plaque » for something only read, and « Cible 2/3 (Tab) · » with several targets. */
 export function targetPrompt(world: World, target: Entity | undefined, targets: readonly Entity[]) {
-  if (!target) return '';
+  if (!target || pushOnly(target)) return '';
   if (target.mechanism?.type === 'exit' && !world.canExit(target)) return `${target.label} · verrouillé`;
   const read = !target.mechanism || !ports[target.mechanism.type].interactive;
   const index = targets.findIndex(entity => entity.id === target.id);

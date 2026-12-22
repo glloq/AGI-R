@@ -1,4 +1,5 @@
 // TACTILE-2 (docs/142, greg 2026-12-22) : le jeu au doigt, téléphone couché puis debout.
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
 test.use({ hasTouch: true, isMobile: true, viewport: { width: 844, height: 390 } });
@@ -46,10 +47,14 @@ test('téléphone couché : tout l’écran, le manche conduit, la vue du robot 
   await page.locator('[data-touch-button="view"]').tap();
   await expect(view).not.toHaveAttribute('data-view-mode', 'robot');
 
-  // Notebook, help and settings stay one tap away.
-  await page.locator('[data-touch-button="menu"]').tap();
-  await expect(page.getByRole('button', { name: 'Recommencer' })).toBeVisible();
-  await view.tap({ position: { x: 420, y: 330 } });
+  // Help and « Recommencer » (asked twice) are in the gear; nothing else at the upper right.
+  await page.locator('[data-game-settings-button]').tap();
+  await expect(page.locator('[data-commands-help]')).toBeVisible();
+  const restart = page.locator('[data-restart-room]');
+  await restart.tap();
+  await expect(restart).toHaveAttribute('data-asked', '');
+  await restart.tap();
+  await expect(page.locator('[data-touch-controls]')).toBeVisible({ timeout: 25_000 });
   await expect(page.locator('.game-bar')).toBeHidden();
 });
 
@@ -64,4 +69,68 @@ test('téléphone debout : invité à le tourner, jouable quand même, commandes
   const stick = (await page.locator('[data-touch-stick]').boundingBox())!;
   expect(view.height).toBeGreaterThan(500);
   expect(stick.y).toBeGreaterThanOrEqual(view.y + view.height);
+});
+
+test('le jeu publié : l’invitation vient avant l’écran de démarrage, les commandes après', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('./');
+  const invite = page.locator('[data-touch-invite]');
+  await expect(invite).toBeVisible();
+  // The boot screen waits for the answer; « Continuer sans » is kept for the visit.
+  await expect(page.locator('[data-neural-first-frame]')).toHaveCount(0);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(invite).toBeVisible();
+  await page.locator('[data-touch-upright]').tap();
+  await expect(invite).toHaveCount(0);
+  await expect(page.locator('[data-neural-first-frame]')).toHaveCount(1);
+  await page.goto('./?boot=classique');
+  await expect(invite).toHaveCount(0);
+  await page.locator('[data-home-new]').tap();
+  await expect(page.locator('[data-touch-controls]')).toBeVisible({ timeout: 25_000 });
+  await expect(page.locator('[data-touch-stick]')).toBeInViewport({ ratio: 1 });
+});
+
+test('vue rapprochée : « Fermer » visible et touchable, toucher à côté ferme aussi', async ({ page }) => {
+  // The published game with a poster to read beside the start.
+  const manifest = JSON.parse(readFileSync('public/game/campaign.json', 'utf8')) as { levels: { id: string; file: string; bytes: number }[] };
+  const level = manifest.levels[0]!;
+  const room = JSON.parse(readFileSync(`public/game/${level.file}`, 'utf8')) as { spawn: [number, number, number]; entities: { mechanism?: { type: string } }[] };
+  const { spawn: [x, , z] } = room;
+  const poster = { id: 'affiche', label: 'Affiche', position: [x, 0.5, z - 0.8], size: [0.5, 0.7, 0.03], color: '#d8c79a', solid: false, inspect: { title: 'Affiche', text: 'Règlement du labo. '.repeat(28) } };
+  const body = JSON.stringify({ ...room, entities: [...room.entities.filter(entity => entity.mechanism?.type !== 'capsule'), poster] });
+  level.bytes = Buffer.byteLength(body);
+  const contentType = 'application/json';
+  await page.route('**/game/campaign.json', route => route.fulfill({ contentType, body: JSON.stringify(manifest) }));
+  await page.route(`**/game/${level.file}`, route => route.fulfill({ contentType, body }));
+  await page.addInitScript(() => sessionStorage.setItem('agi-r-upright', 'on'));
+  await page.goto('./?boot=classique');
+  await page.locator('[data-home-new]').tap();
+  await expect(page.locator('[data-touch-controls]')).toBeVisible({ timeout: 25_000 });
+  const panel = page.locator('dialog.focus-panel');
+  const closed = page.locator('.stage');
+  await expect(closed).toHaveAttribute('data-touch', '');
+  // R-01 starts folded, in its own eyes: standing up gives the view of the room back.
+  await page.locator('.robot-modes button').nth(1).tap();
+  const button = page.locator('[data-interact]');
+  await button.tap();
+  await expect(panel).toBeVisible();
+  // Playwright refuses the tap when something else covers the button.
+  await panel.locator('[data-focus-close]').tap();
+  await expect(panel).toHaveCount(0);
+  await button.tap();
+  await expect(panel).toBeVisible();
+  const view = (await page.locator(canvas).boundingBox())!;
+  await page.touchscreen.tap(view.x + 40, view.y + view.height / 2);
+  await expect(panel).toHaveCount(0);
+});
+
+test('sans plein écran (iPhone) : invité à tourner, et tourner suffit', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(document, 'fullscreenEnabled', { value: false }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('./');
+  await expect(page.locator('[data-touch-invite]')).toBeVisible();
+  await expect(page.locator('[data-touch-fullscreen]')).toHaveCount(0);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(page.locator('[data-touch-invite]')).toBeHidden();
+  await expect(page.locator('[data-neural-first-frame]')).toHaveCount(1);
 });

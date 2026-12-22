@@ -4,6 +4,7 @@ import { complexeRoom } from '../src/content/maps/complexe';
 import { roomSchema } from '../src/content/room-migrations';
 import { withRobotStart } from '../src/apps/robot-settings';
 import { actionSpots, MAX_SPOTS, NEAR_RANGE } from '../src/runtime/action-spots';
+import { targetPrompt } from '../src/apps/session-hud';
 import { World } from '../src/runtime/world';
 import { at, settle } from './complexe-kit';
 
@@ -52,6 +53,23 @@ describe('boutons sur les objets (TACTILE-1)', () => {
     expect(spots(world).dots).toContain('bouton-rouge');
     at(world, button.position[0] - NEAR_RANGE - 0.5, button.position[2], -Math.PI / 2);
     expect(spots(world).dots).not.toContain('bouton-rouge');
+  });
+
+  it('un objet qui se pousse seulement ne montre rien : ni bouton, ni point, ni texte (greg, 2026-12-22)', () => {
+    const room = freed().room;
+    const block = room.entities.find(entity => entity.id === WIDE_BOX)!;
+    const { grippable: _grippable, inspect: _inspect, ...plain } = block;
+    void [_grippable, _inspect];
+    const pushed = { ...plain, solid: true, mechanism: { type: 'push-block' as const, weight: 5 } };
+    const world = new World(roomSchema.parse({ ...room, entities: room.entities.map(entity => entity.id === WIDE_BOX ? pushed : entity) }));
+    at(world, block.position[0], block.position[2] + 0.5, 0);
+    settle(world, 0.2);
+    // E still reaches it, as before.
+    const reached = world.interactables().find(entity => entity.id === WIDE_BOX)!;
+    expect(reached).toBeDefined();
+    const { buttons, dots } = spots(world);
+    expect([...buttons, ...dots].join()).not.toContain(WIDE_BOX);
+    expect(targetPrompt(world, reached, [reached])).toBe('');
   });
 
   it('trois boutons d’objet au plus, la cible choisie d’abord', () => {

@@ -13,8 +13,6 @@ const GLYPHS = {
   boost: '<path d="M13 3L5 13h6l-1 8 8-11h-6z"/>',
   lamp: '<path d="M4 10h7l5-4v12l-5-4H4z"/><path d="M19 9l2-1M19.5 12H22M19 15l2 1"/>',
   view: '<rect x="3" y="7" width="18" height="11" rx="3"/><circle cx="8.5" cy="12.5" r="2"/><circle cx="15.5" cy="12.5" r="2"/>',
-  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
-  turn: '<rect x="3" y="8" width="18" height="10" rx="2"/><path d="M8 4a6 6 0 0 1 8 0M16 4V1.5M16 4h-2.5"/>',
 } as const;
 
 /** The stick: travel of its knob (CSS pixels), share of it that does nothing. */
@@ -50,8 +48,6 @@ export interface TouchState {
   readonly lamp: ControlPresence;
   readonly lampOn: boolean;
 }
-
-const uprightKey = 'agi-r-upright';
 
 export function mountTouchControls(host: HTMLElement, canvas: HTMLElement, modes: HTMLElement, actions: TouchActions) {
   const lifecycle = new AbortController();
@@ -147,49 +143,6 @@ export function mountTouchControls(host: HTMLElement, canvas: HTMLElement, modes
   viewGroup.append(view);
   modes.append(viewGroup);
 
-  // The page's bar (notebook, restart, help, settings) opens from a button beside the gear.
-  const shell = host.closest<HTMLElement>('.game-shell');
-  const bar = shell?.querySelector<HTMLElement>('.game-bar');
-  const menu = button('menu', 'Menu de la partie');
-  menu.classList.replace('touch-button', 'player-gear');
-  const openMenu = (open: boolean) => {
-    shell!.toggleAttribute('data-touch-menu', open);
-    menu.setAttribute('aria-expanded', String(open));
-  };
-  if (shell && bar) {
-    openMenu(false);
-    menu.addEventListener('click', () => openMenu(!shell.hasAttribute('data-touch-menu')));
-    bar.addEventListener('click', event => { if ((event.target as HTMLElement).closest('button')) openMenu(false); }, { signal });
-    canvas.addEventListener('pointerdown', () => openMenu(false), { signal });
-    host.querySelector('.player-corner')?.append(menu);
-  }
-
-  // Lying down is the better way to play; standing up stays playable (docs/142). A page cannot
-  // turn an iPhone, so it asks; where the browser can lock the screen, one tap does it all.
-  const invite = Object.assign(document.createElement('div'), { className: 'touch-invite' });
-  invite.dataset.touchInvite = '';
-  invite.innerHTML = `${iconSvg(GLYPHS.turn)}<strong>Tourne ton téléphone</strong><span>Le jeu est plus grand couché.</span>`;
-  const answer = (text: string, name: string, run: () => void) => {
-    const element = Object.assign(document.createElement('button'), { type: 'button', textContent: text });
-    element.dataset[name] = '';
-    element.addEventListener('click', () => {
-      run();
-      invite.remove();
-      try { sessionStorage.setItem(uprightKey, 'on'); } catch { /* asked again next time */ }
-    });
-    invite.append(element);
-  };
-  const orientation = screen.orientation as ScreenOrientation & { lock?(way: 'landscape'): Promise<void> };
-  if (typeof orientation?.lock === 'function' && document.fullscreenEnabled) {
-    answer('Plein écran couché', 'touchFullscreen', () => {
-      void document.documentElement.requestFullscreen().then(() => orientation.lock!('landscape')).catch(() => undefined);
-    });
-  }
-  answer('Continuer debout', 'touchUpright', () => undefined);
-  let asked = false;
-  try { asked = sessionStorage.getItem(uprightKey) === 'on'; } catch { /* storage refused: ask */ }
-  if (!asked) host.append(invite);
-
   // Two fingers on the view: closer or farther (the lens in the robot view).
   const fingers = new Map<number, readonly [number, number]>();
   let apart = 0;
@@ -240,9 +193,6 @@ export function mountTouchControls(host: HTMLElement, canvas: HTMLElement, modes
       lifecycle.abort();
       layer.remove();
       viewGroup.remove();
-      menu.remove();
-      invite.remove();
-      shell?.removeAttribute('data-touch-menu');
     },
   };
 }

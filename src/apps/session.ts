@@ -13,6 +13,7 @@ import { familyLoaded } from '../runtime/families';
 import { economyLoading, LoadingGovernor } from '../core/loading';
 import { BOOT_BREATH_MS, bootPacing, loadingMode, reportBoot } from '../loading/browser';
 import { firstPhotoSurface, PHOTO_FRAME, photoFrame, robotSight } from '../runtime/photo-sight';
+import { fingerDriven } from '../loading/phone';
 import { lensFor, PHONE_FRAME_FILL } from '../runtime/phone-lens';
 import { jumpPower } from '../runtime/terrain';
 import { floorLines, hasFloorLines, loadFloorLines } from '../rendering/floor-lines-loader';
@@ -287,7 +288,8 @@ export function startSession(
   const DEFAULT_VIEW_ZOOM = 52;
   let viewZoom = DEFAULT_VIEW_ZOOM;
   // A phone (TACTILE-2, docs/142): the layout follows at once, the controls load after the first frame.
-  const touch = !options.editable && !options.autopilot && typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
+  const touch = !options.editable && !options.autopilot && fingerDriven();
+  if (touch) void import('../loading/turn-invite').then(module => { if (!signal.aborted) void module.inviteToTurn(); }, () => undefined);
   host.toggleAttribute('data-touch', touch);
   const frameFill = touch ? PHONE_FRAME_FILL : PHOTO_FRAME.fill;
   /** The camera's angle in the robot view: the photo frame holds the same picture on a phone as on a PC. */

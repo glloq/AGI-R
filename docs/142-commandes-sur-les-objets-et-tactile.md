@@ -21,8 +21,8 @@ d'action sur les objets dans la version PC. Suite de VR-3 (docs/69). ADR 0214, q
 
 ## Le téléphone
 
-- L'écran tactile seul (`hover: none` et `pointer: coarse`) active la disposition : la 3D prend tout
-  l'écran, les touches PC disparaissent. Un PC à écran tactile garde l'affichage PC.
+- Un appareil qui se conduit au doigt (`loading/phone.ts` : `pointer: coarse`, ou petit écran tactile) active la disposition :
+  la 3D prend tout l'écran, les touches PC disparaissent. Un PC à écran tactile garde l'affichage PC.
 - **En haut à gauche** : les trois formes, les bras, le passage en vue du robot.
 - **À droite au centre** : la lampe (maintenue : faisceau boost). **En bas à droite** : saut (maintenu :
   plus haut) et boost. **En bas à gauche** : le manche, progressif. Glisser sur la vue tourne la
@@ -31,10 +31,15 @@ d'action sur les objets dans la version PC. Suite de VR-3 (docs/69). ADR 0214, q
   droite du cadre 4:3, qui prend 92 % de la hauteur. La photo contient exactement la même chose
   qu'au PC au même zoom : l'angle de la caméra compense (`runtime/phone-lens.ts`), les énigmes photo
   ne dépendent pas de l'écran.
-- Chaque commande n'existe que si le robot a la capacité. Carnet, recommencer, aide et réglages sont
-  derrière le bouton Menu, à côté de l'engrenage.
-- **Couché** proposé d'abord : une page ne peut pas tourner un iPhone, elle le demande ; là où le
-  navigateur le permet, « Plein écran couché » fait les deux. **Debout** reste jouable : la 3D en
+- Chaque commande n'existe que si le robot a la capacité. Recommencer (deux
+  touchers) et l'aide sont dans l'engrenage, au PC aussi ; la barre de la page est cachée.
+- **Vue rapprochée** (affiche, panneau, code) : au-dessus de tout, avec un grand « Fermer » qui reste
+  visible quand on fait défiler ; toucher à côté la ferme aussi. Un mini-jeu ne se ferme que par ses
+  boutons, pour ne pas le perdre d'un doigt qui glisse.
+- **Couché et plein écran** proposés dès l'ouverture du jeu, avant l'écran de démarrage, qui attend
+  la réponse pendant que le moteur se télécharge (`turn-invite.ts`). « Plein écran couché » fait les
+  deux là où le navigateur le permet ; un iPhone ne le permet pas : la page demande de le tourner, et
+  ne demande rien s'il est déjà couché. « Continuer sans » vaut pour la visite. **Debout** reste jouable : la 3D en
   haut, les commandes dessous.
 - Toucher l'écran passe une cinématique qui l'autorise (Entrée au PC).
 
