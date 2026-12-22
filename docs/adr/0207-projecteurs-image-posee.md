@@ -6,6 +6,8 @@ Un projecteur est un objet du kit avec un champ facultatif `projection` (largeur
 
 L'allumage sur commande réutilise le mécanisme `lamp`, donc les liens et Orchestrer sans rien de nouveau.
 
+Complément du même jour (PROJ-2) : ce qui passe devant la lentille coupe l'image et le faisceau, par un petit masque dessiné depuis la lentille, seulement quand quelque chose bouge dans la lumière. Toujours aucune lumière ni carte d'ombre.
+
 Écarté :
 - une vraie lumière à texture projetée (carte d'ombre et shader de toutes les matières touchées : trop cher sur un PC modeste) ;
 - un décalque découpé sur la géométrie (à refaire à chaque changement du décor) ;
