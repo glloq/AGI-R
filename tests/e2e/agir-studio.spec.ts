@@ -415,19 +415,22 @@ test('panneau droit contextuel : interaction, lumière et ambiance de la salle',
   await level.getByRole('button', { name: 'Fermer' }).click();
   // A switch, a door, an object to collect and its socket: their own sections, in plain words.
   await selectEntity(page, 'interrupteur');
-  await expect(settings.getByRole('heading', { name: 'Interrupteur' })).toBeVisible();
+  // Its kind is said once, under its name (INSPECTEUR-4), not again as a title.
+  await expect(page.locator('[data-entity-kind]')).toHaveText('Interrupteur');
   await settings.getByLabel('Allumé au départ').check();
   await selectEntity(page, 'cle');
-  await expect(settings.getByRole('heading', { name: 'Objet à collecter' })).toBeVisible();
+  await expect(page.locator('[data-entity-kind]')).toHaveText('Objet à collecter');
   await expect(settings).toContainText('S’utilise dans');
   // A door of the 2D plan (the storeroom's, opened by a reaction).
   await selectEntity(page, 'plan-door-porte-reserve');
-  await expect(settings.getByRole('heading', { name: 'Porte', exact: true })).toBeVisible();
   // Its kind and look in pictures (ADR 0084), in five tabs by how it opens (PORTES-1).
   await expect(settings.getByRole('heading', { name: 'Portes et ouvertures' })).toBeVisible();
   await expect(settings.locator('[data-inspector-door-picker] [data-door-family]')).toHaveCount(5);
-  await expect(settings.getByRole('combobox', { name: /^Ouverture/ })).toHaveValue('east');
-  await settings.getByRole('combobox', { name: /^Ouverture/ }).selectOption('up');
+  // INSPECTEUR-6: how it opens is asked once, by the plan's tabs (no second « Porte » sheet).
+  await expect(settings.locator('[data-field="door-motion"], [data-field="travel-direction"]')).toHaveCount(0);
+  await settings.locator('[data-door-family="lift"]').click();
+  await settings.locator('[data-door-look="plain"]').click();
+  await expect(settings.locator('[data-inspector-door-picker]')).toHaveAttribute('data-family', 'lift');
   // A light shows its lighting section.
   await selectEntity(page, 'plan-light-couloir-1');
   await expect(settings.getByRole('heading', { name: 'Éclairage' })).toBeVisible();

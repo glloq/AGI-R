@@ -6,7 +6,7 @@ const entity = (extra: object) => ({ id: 'a', label: 'A', position: [0, 0, 0], s
 
 describe('volets repliés au départ (docs/139)', () => {
   it('le matériau d’un mur, d’un sol ou d’un plafond du plan, seulement quand un plan porte son revêtement', () => {
-    for (const structure of ['wall', 'floor', 'ceiling']) {
+    for (const structure of ['wall', 'floor', 'ceiling', 'lintel']) {
       expect(foldedAtFirst(entity({ structure }), true)).toEqual(['appearance']);
       expect(foldedAtFirst(entity({ structure }), false)).toEqual([]);
     }

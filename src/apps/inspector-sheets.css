@@ -74,3 +74,8 @@
   .editor-topbar:not(.mesh-topbar) .editor-view-aids { gap: 1px; }
   .editor-topbar:not(.mesh-topbar) button { min-width: 24px; padding: 0 1px; }
 }
+
+/* Two short numbers of one thing (width, height) side by side. */
+.studio-shell .inspector-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.studio-shell .inspector-pair input { width: 100%; min-width: 0; }
+.studio-shell .assembly-trial { grid-template-columns: max-content 1fr; }

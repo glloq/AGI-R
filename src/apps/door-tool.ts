@@ -48,7 +48,7 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
   element.dataset.doorSide = '';
   element.hidden = true;
   element.innerHTML = `
-    <p class="route-equipment-help">Choisissez une famille, puis un modèle : chaque modèle ne s’ouvre que comme il se doit. Cliquez ensuite sur un mur dans la vue pour poser la porte.</p>
+    <p class="route-equipment-help" title="Une famille, puis un modèle : chaque modèle ne s’ouvre que comme il se doit">Choisissez un modèle, puis cliquez sur un mur dans la vue.</p>
     <div data-door-tool-picker></div>
     <p class="route-message" data-door-tool-message hidden></p>
     <section class="route-list"><h4 data-door-tool-title></h4><ul data-door-tool-list></ul></section>`;

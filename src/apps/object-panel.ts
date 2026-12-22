@@ -1279,8 +1279,12 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     }, 'Encadrement changé');
     // AC-5: a low passage shut by a robot flap or a grille opens like a door.
     const leaf = door.kind === 'door' || door.kind === 'sliding' || robotLeaf(plan, door);
-    const auto = leaf && !nowhere ? checkbox('S’ouvre à l’approche (décochée : attend un signal à câbler)', door.auto ?? false, value => withDoor(item => ({ ...item, auto: value }), value ? 'La porte s’ouvre à l’approche' : 'La porte attend un signal')) : undefined;
+    const auto = leaf && !nowhere ? checkbox('S’ouvre à l’approche', door.auto ?? false, value => withDoor(item => ({ ...item, auto: value }), value ? 'La porte s’ouvre à l’approche' : 'La porte attend un signal')) : undefined;
     auto?.querySelector('input')?.setAttribute('data-inspector-door-auto', '');
+    if (auto) auto.title = 'Décochée : la porte attend un signal, à relier dans « Liens »';
+    // What opens it, said on its leaf: the plan rewrites the leaf's motion, so the generic « Porte »
+    // sheet (whose changes the next edit of the plan would undo) is not shown for it.
+    const driven = entity.mechanism?.type === 'door' && entity.id === `plan-door-${door.id}` ? [el('p', { className: 'hint' }, drivenBy(entity))] : [];
     // AC-3b (docs/93): the door drawn part-way open in the view, both leaves, the document unchanged.
     const leaves = room.entities.filter(item => item.id === `plan-door-${door.id}` || item.id === `plan-leaf-${door.id}`).map(item => item.id);
     const trial = el('input', { type: 'range', min: '0', max: '1', step: '0.05', value: '0' });
@@ -1299,12 +1303,10 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       }
       commit(plan => withoutOpening(plan, door.id), 'Ouverture supprimée');
     };
-    const section = el('section', {}, el('h3', {}, 'Portes et ouvertures'), el('p', { className: 'hint' }, `${OPENING_DEFAULTS[door.kind].label} « ${door.id} » : tous ses réglages ici.`),
-      el('p', { className: 'hint' }, nowhere
-        ? 'Aucune pièce derrière : la porte reste fermée (porte, porte murée, chatière, grille). Ajoutez une pièce derrière dans « Plan » pour l’ouvrir.'
-        : 'Une pièce derrière : passage, arche, passage bas ou porte qui s’ouvre, dans l’aspect choisi.'),
-      el('h4', {}, 'Type et modèle'), picker.element, size('width', 'Largeur (m)'), size('height', 'Hauteur (m)'), field('Encadrement', frame),
-      ...(auto ? [auto] : []), ...(tryRow ? [tryRow] : []), remove);
+    const section = el('section', {}, el('h3', { title: `${OPENING_DEFAULTS[door.kind].label} « ${door.id} » du plan` }, 'Portes et ouvertures'),
+      ...(nowhere ? [el('p', { className: 'hint' }, 'Aucune pièce derrière : la porte reste fermée. Ajoutez-en une dans « Pièces » pour l’ouvrir.')] : []),
+      picker.element, el('div', { className: 'inspector-pair' }, size('width', 'Largeur (m)'), size('height', 'Hauteur (m)')), field('Encadrement', frame),
+      ...(auto ? [auto] : []), ...driven, ...(tryRow ? [tryRow] : []), remove);
     section.dataset.inspectorDoor = door.id;
     return section;
   }
@@ -1970,7 +1972,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       else if (mechanism?.type === 'terminal') section = terminalSection(entity, mechanism);
       else if (mechanism?.type === 'item' && mechanism.disk) section = await diskSection(entity, mechanism);
       else if (mechanism?.type === 'item') section = itemSection(entity, mechanism);
-      else if (mechanism?.type === 'door') section = doorSection(entity, mechanism);
+      else if (mechanism?.type === 'door') section = planDoor ? undefined : doorSection(entity, mechanism);
       else if (mechanism?.type === 'exit') section = exitSection(entity, mechanism);
       else if (mechanism?.type === 'switch') section = switchSection(entity, mechanism);
       else if (mechanism?.type === 'timed-button') section = timedSection(entity, mechanism);

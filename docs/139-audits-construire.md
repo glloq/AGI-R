@@ -40,6 +40,21 @@ Hauteur moyenne de l'inspecteur : 1 235 → 914 px (−26 %). Mur : 1 441 → 64
 
 Hauteur : R-01 2 629 → 1 056 px, borne d'arcade 1 934 → 1 546, convoyeur 1 593 → 1 411, convoyeur tracé 1 526 → 1 284.
 
+## INSPECTEUR-6 (2026-12-22)
+
+| Constat | Correction |
+| --- | --- |
+| Porte du plan : son ouverture réglée dans « Portes et ouvertures », puis encore dans « Porte » ; ce second réglage (sens, distance, gonds) et le « Modèle » se perdaient au changement suivant du plan | Seuls les onglets du plan restent pour une porte du plan ; une porte du catalogue garde sa fiche |
+| Trois lignes d'aide avant les images, « tous ses réglages ici » | Retirées ; l'aide reste quand aucune pièce n'est derrière |
+| Largeur et hauteur sur deux lignes | Côte à côte |
+| Linteau, encadrement : la grille des matériaux ouverte | « Apparence » repliée, comme pour un mur |
+| Outils : un tiers de la largeur perdu sous les familles | L'outil ouvert prend toute la largeur du volet |
+| Pièces, Portes : quatre à six lignes d'aide | Une phrase, le texte entier en info-bulle |
+| Liste des portes : « porte-rougePorte · co… » | Le nom, puis son type |
+
+Hauteur : porte à deux vantaux 2 113 → 1 575 px, linteau 2 112 → 1 269. Volet de gauche : Pièces 897 → 723, Portes et trappes 1 203 → 1 076.
+
 ## Reste à faire
-- Portes : la fiche du plan et la fiche « Porte » règlent toutes deux l'ouverture (2 000 px). Attend la fusion du fil sur les ouvertures des pièces.
-- Outils Pièces et Conduits : après la fusion des fils qui les modifient.
+- Porte du plan : la couleur de son battant (« Apparence ») se perd encore au changement suivant du plan ; à garder par le plan.
+- Une arche ne se choisit que dans les outils Pièces et Portes.
+- Outil Conduits : après la fusion du fil qui le modifie.

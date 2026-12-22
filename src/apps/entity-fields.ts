@@ -435,7 +435,9 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
       const isDecal = mechanism?.type === 'decal';
       decalFields.hidden = decalBehaviour.hidden = !isDecal;
       const choices = next?.model ? appearanceChoices(next.model, mechanism?.type) : undefined;
-      appearanceLabel.hidden = !choices || choices.family.length + choices.others.length < 2;
+      // A door of the plan takes its model from the plan's pictures: set here, the next edit of the plan would undo it.
+      const planned = next?.structure === 'door' && /^plan-(door|leaf)-/.test(next.id);
+      appearanceLabel.hidden = planned || !choices || choices.family.length + choices.others.length < 2;
       appearance.replaceChildren();
       if (choices && !appearanceLabel.hidden) {
         const groupOf = (label: string, ids: readonly KitAssetId[]) => {

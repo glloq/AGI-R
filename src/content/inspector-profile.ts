@@ -125,6 +125,6 @@ export function foldKind(entity: Entity | undefined): string {
  * a floor plan, whose covering is in the card of its room, and the signal of a display, seldom wired.
  */
 export function foldedAtFirst(entity: Entity | undefined, planned: boolean): readonly string[] {
-  if (planned && (entity?.structure === 'wall' || entity?.structure === 'floor' || entity?.structure === 'ceiling')) return ['appearance'];
+  if (planned && (entity?.structure === 'wall' || entity?.structure === 'floor' || entity?.structure === 'ceiling' || entity?.structure === 'lintel')) return ['appearance'];
   return entity?.mechanism?.type === 'decal' ? ['links'] : [];
 }

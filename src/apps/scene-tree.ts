@@ -79,7 +79,9 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
   const filter = root.querySelector<HTMLInputElement>('[data-tree-filter]')!;
   const filterLabel = root.querySelector<HTMLElement>('[data-tree-filter-label]')!;
   filter.oninput = () => render(true);
-  root.querySelector<HTMLElement>('[data-tree-infer]')!.innerHTML = icon('chain');
+  const inferButton = root.querySelector<HTMLElement>('[data-tree-infer]')!;
+  inferButton.classList.add('has-icon');
+  inferButton.innerHTML = icon('chain');
   const expanded = new Set<string>();
   let shown = '';
   /** A name being typed in the tree: no rebuild under the field (it would lose the focus). */
