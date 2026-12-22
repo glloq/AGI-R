@@ -1,4 +1,5 @@
 import type { AiCastId } from '../content/ai-cast';
+import type { Slimes, SlimeHost } from './slimes';
 import { Dialogues, DIALOGUE_SILENT, type DialogueHost } from './dialogues';
 import { swingBodies } from '../content/door-swing';
 import { capsuleBodies, capsuleDock, capsuleExitHeading, insideCapsule, onCapsuleContacts, type CapsuleMechanism } from '../content/capsule';
@@ -51,7 +52,7 @@ import { SandboxCheck, type ExpectedSignal } from '../core/sandbox-check';
 import { currentRoomSchema, ports, type Entity, type Mechanism, type Room } from '../content/room';
 import { mechanismTraits } from '../content/mechanism-traits';
 import { worldSnapshotSchema, type WorldAction, type WorldSnapshot } from './world-snapshot';
-import { clampAimFor, FOLDED_AIM, HEAD, ROBOT_MODES, RobotBody } from './robot-body';
+import { clampAimFor, FOLDED_AIM, HEAD, ROBOT_MODES, type Posture, RobotBody } from './robot-body';
 import { allowedRobotModes, DEFAULT_ROBOT_MODE, startRobotMode, type RobotModeId } from '../content/robot-modes';
 import { BASE_FLOOR, GRAVITY, groundAt, groundContact, groundNormal, isSlope, JUMP_HEIGHT, jumpHeight, rampTop, slopeNormal, STEP_HEIGHT, type GroundContact } from './terrain';
 import { NEUTRAL_SURFACE, resolveSurface, STOPPED_BELT, type SurfacePhysics } from '../content/physics-materials';
@@ -674,11 +675,11 @@ export class World {
     this.lights = this.room.entities.filter(entity => entity.mechanism?.type === 'light');
     this.lightSensors = this.room.entities.filter(entity => entity.mechanism?.type === 'light-sensor');
     this.matrices = this.room.entities.filter(entity => entity.mechanism?.type === 'photo-matrix');
-    this.movingBodies = this.bodies.filter(entity => entity.solid && (entity.mechanism !== undefined || entity.grippable === true || entity.mount !== undefined || this.animatedBodies.has(entity.id) || this.carriedBy.has(entity.id) || this.liftRiders.has(entity.id)));
+    this.movingBodies = this.bodies.filter(entity => entity.solid && (entity.mechanism !== undefined || entity.grippable === true || entity.mount !== undefined || entity.slime !== undefined || this.animatedBodies.has(entity.id) || this.carriedBy.has(entity.id) || this.liftRiders.has(entity.id)));
     const moving = new Set(this.movingBodies);
     this.still = new Set(this.bodies.filter(entity => entity.solid && !moving.has(entity)));
     // Not on a carriage, not moved by an animation, and no mechanism that travels by itself.
-    this.placed = new Set(this.movingBodies.filter(entity => entity.mount === undefined && !this.animatedBodies.has(entity.id) && !this.carriedBy.has(entity.id) && !this.liftRiders.has(entity.id) &&
+    this.placed = new Set(this.movingBodies.filter(entity => entity.mount === undefined && entity.slime === undefined && !this.animatedBodies.has(entity.id) && !this.carriedBy.has(entity.id) && !this.liftRiders.has(entity.id) &&
       entity.mechanism?.type !== 'elevator' && entity.mechanism?.type !== 'door' && entity.mechanism?.type !== 'slider'));
     this.decals = this.room.entities.filter(entity => entity.mechanism?.type === 'decal');
     for (const decal of this.decals) {
@@ -801,6 +802,7 @@ export class World {
       for (const variable of program.variables) if (variable.scope === 'game' && !this.globals.has(variable.id) && variable.initial !== undefined) this.globals.set(variable.id, variable.initial);
     }
     if (this.capsules.start) this.startInCapsule(this.capsules.start);
+    if (this.room.entities.some(entity => entity.slime)) this.slimes = new (family('slimes'))(this.room.entities, this.slimeHost());
     this.touch();
   }
 
@@ -1195,6 +1197,7 @@ export class World {
       ...(this.animation && !this.animation.idle ? { animations: this.animation.snapshot() } : {}),
       ...([...this.routeWaits.values()].some(value => value > 0) ? { routeWaits: Object.fromEntries([...this.routeWaits].filter(([, value]) => value > 0)) } : {}),
       ...([...this.trapClocks.values()].some(clock => clock.down || clock.seconds > 0) ? { traps: Object.fromEntries([...this.trapClocks].filter(([, clock]) => clock.down || clock.seconds > 0).map(([id, clock]) => [id, { ...clock }])) } : {}),
+      ...(this.slimes ? { slimes: this.slimes.snapshot() } : {}),
       ...(this.checkpoint ? { checkpoint: copyPlace(this.checkpoint) } : {}),
       ...(this.safe ? { safe: [copyPlace(this.safe), copyPlace(this.safeNow ?? this.safe)] as [SafePlace, SafePlace] } : {}),
       ...(this.conveyors.count ? { conveyors: this.conveyors.state } : {}),
@@ -1287,6 +1290,7 @@ export class World {
     if (state.traps && !Object.keys(state.traps).every(id => this.traps.some(entity => entity.id === id))) return false;
     this.trapClocks.clear();
     for (const [id, clock] of Object.entries(state.traps ?? {})) this.trapClocks.set(id, { ...clock });
+    if (state.slimes && !this.slimes?.restore(state.slimes)) return false;
     const [safe, safeNow] = (state.safe ?? []).map(copyPlace);
     if (state.safe && !this.pits.length) return false;
     if (state.checkpoint && !this.checkpoints.length) return false;
@@ -1501,7 +1505,7 @@ export class World {
     if (!leaving && (lock === 'all' || (lock === 'move' && action.type !== 'aim'))) return false;
     const result = this.perform(action);
     if (result === true || result === 'picked' || result === 'placed' || result === 'accepted') {
-      if (!FREE_ACTIONS.has(action.type)) this.body.spend(this.room.battery?.perAction ?? 0);
+      if (!FREE_ACTIONS.has(action.type)) this.body.spend(this.room.battery?.perAction ?? 0, this.posture);
     }
     return result;
   }
@@ -2129,6 +2133,8 @@ export class World {
         return place(out, entity.position[0] + moved[0] - carrier.position[0], entity.position[1] + moved[1] - carrier.position[1], entity.position[2] + moved[2] - carrier.position[2]);
       }
     }
+    const chasing = entity.slime && this.slimes?.place(entity.id);
+    if (chasing) return place(out, chasing[0], chasing[1], chasing[2]);
     const source = this.gripper.position(entity, this.player, this.heading) ?? this.blocks.position(entity) ?? entity.position;
     let x = source[0];
     let base = source[1];
@@ -2568,6 +2574,20 @@ export class World {
   }
 
   /** What the animation engine may ask of the world: signals, solids that move, the robot's real actions. */
+  /** Slimes of the room (docs/147); undefined in a room without one. */
+  slimes: Slimes | undefined;
+  private slimeHost(): SlimeHost {
+    const body = this.body;
+    return {
+      layers: this.layers, player: this.player, playerRadius: robotDimensions.radius, holes: this.pits,
+      playerHeight: () => body.height,
+      locate: entity => this.where(entity, this.slimeScratch),
+      event: (entity, event) => this.reactions?.slime(entity, event),
+      clear: (from, to, ignored) => this.obstruction(from, to, 0, ignored) >= 1,
+    };
+  }
+  private readonly slimeScratch: Position = [0, 0, 0];
+
   private animationHost(): AnimationHost {
     const seconds = () => this.time;
     const overlaps = (a: Position, sizeA: readonly number[], b: Position, sizeB: readonly number[]) =>
@@ -3237,6 +3257,7 @@ export class World {
    * own `eyes`.
    */
   drive(throttle: number, steering: number, seconds: number, boost = false, eyes = false) {
+    this.body.powerStep(seconds);
     // The heat of the boost (HJ-1): an overheated lamp switches itself off.
     const heat = this.body.heatStep(seconds);
     if (heat === 'overheat' || heat === 'cooled') {
@@ -3281,7 +3302,7 @@ export class World {
       const percent = Math.ceil(this.body.level * 100);
       const turned = Math.abs(Math.atan2(Math.sin(this.heading - heading), Math.cos(this.heading - heading)));
       this.body.spend(Math.hypot(this.player[0] - x, this.player[2] - z) * battery.perMetre * (this.driveBoost ? BOOST_BATTERY : 1) + turned * battery.perRadian * (this.spotBoost ? BOOST_BATTERY : 1) +
-        (this.body.lamp ? battery.lampPerSecond * lampPower(this.body.lampPower).use * seconds : 0) + battery.idlePerSecond * seconds);
+        (this.docked ? 0 : this.restCost * seconds), this.posture);
       if (this.lowBatteryFold && this.body.mode !== 'compact') {
         this.body.mode = 'compact';
         this.body.head = ROBOT_MODES.compact.neck.rest;
@@ -3299,6 +3320,22 @@ export class World {
       }
     }
     if (this.moving || this.heading !== heading) this.changes++;
+  }
+
+  /** What the battery counts of R-01's body: its mode, its arms, the thing it holds. */
+  get posture(): Posture {
+    return { mode: this.body.mode, arms: this.arms, held: this.gripper.held !== undefined };
+  }
+
+  /** What R-01 spends per second without moving, before the share of its posture: standing by and its lamp. */
+  get restCost() {
+    const battery = this.room.battery;
+    return battery ? battery.idlePerSecond + (this.body.lamp ? battery.lampPerSecond * lampPower(this.body.lampPower).use : 0) : 0;
+  }
+
+  /** Still on the contacts of an open capsule that has energy left: the capsule feeds the rest cost. */
+  private get docked() {
+    return !this.moving && this.capsules.entities.some(({ entity, state }) => state.phase === 'open' && state.reserve > 0 && onCapsuleContacts(entity, this.player));
   }
 
   /**
@@ -3538,6 +3575,7 @@ export class World {
     }
     // A9: the knocks of this tick, kept until the page takes them (a few at most: one per block).
     if (this.blocks.knocks.length && this.blockKnocks.length < MAX_KNOCKS) this.blockKnocks.push(...this.blocks.knocks.slice(0, MAX_KNOCKS - this.blockKnocks.length));
+    if (this.slimes?.step(seconds)) this.changes++;
     // Lot PF-2: falling in the dark, R-01 answers nothing until it comes back.
     if (this.sinking) return this.sink(seconds);
     const length = Math.hypot(x, z);

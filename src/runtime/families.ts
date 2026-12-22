@@ -2,6 +2,7 @@ import type { Terminals } from './terminals';
 import type { PushBlocks } from './push-blocks';
 import type { AnimationEngine } from './animation/engine';
 import type * as PhotoKit from './photo-kit';
+import type { Slimes } from './slimes';
 import { OPTICAL_TYPES } from './optics/has-optics';
 
 /**
@@ -24,6 +25,8 @@ export interface MechanismFamilies {
    * optical or photo mechanism.
    */
   readonly photo: typeof PhotoKit;
+  /** Slimes that go after R-01 (docs/147). */
+  readonly slimes: typeof Slimes;
 }
 export type FamilyId = keyof MechanismFamilies;
 
@@ -34,9 +37,10 @@ const loaders: { readonly [K in FamilyId]: () => Promise<MechanismFamilies[K]> }
   blocks: () => import('./push-blocks').then(module => module.PushBlocks),
   animation: () => import('./animation/engine').then(module => module.AnimationEngine),
   photo: () => import('./photo-kit'),
+  slimes: () => import('./slimes').then(module => module.Slimes),
 };
 
-const names: Readonly<Record<FamilyId, string>> = { terminals: 'terminaux programmables', blocks: 'caisses à pousser et plaques de poids', animation: 'animations et réactions', photo: 'photo et optique' };
+const names: Readonly<Record<FamilyId, string>> = { terminals: 'terminaux programmables', blocks: 'caisses à pousser et plaques de poids', animation: 'animations et réactions', photo: 'photo et optique', slimes: 'slimes' };
 
 /** Registers a family already in hand (tests, a module imported statically). */
 export function registerFamily<K extends FamilyId>(id: K, code: MechanismFamilies[K]) {
@@ -74,6 +78,8 @@ export function familiesOf(room: unknown): FamilyId[] {
   };
   const animations = listed('animations');
   const reactions = room && typeof room === 'object' ? (room as { reactions?: unknown }).reactions : undefined;
+  const entities = listed('entities');
+  if (Array.isArray(entities) && entities.some(entity => entity && typeof entity === 'object' && 'slime' in entity)) found.push('slimes');
   // Mechanisms that trace light or read projections from the first tick (not the robot's camera
   // and projector: those wait for the player, the family arrives before).
   if (PHOTO_MECHANISMS.test(JSON.stringify(room ?? null))) found.push('photo');

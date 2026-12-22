@@ -1,7 +1,7 @@
 import { GrainTextures } from '../material-grain';
 import {
   AmbientLight, Box3, Box3Helper, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, EdgesGeometry, FrontSide, GridHelper, Group, HemisphereLight,
-  LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshNormalMaterial, NearestFilter, OrthographicCamera,
+  LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshNormalMaterial, NearestFilter, OrthographicCamera,
   PerspectiveCamera, Points, PointsMaterial, Raycaster, RepeatWrapping, Scene, Vector2, Vector3, type Material, type Object3D, type WebGLRenderer,
 } from 'three';
 import { edgeFaces, edgeEnds, shownMesh, type EditableMesh } from '../../geometry/mesh';
@@ -17,7 +17,8 @@ import { EditorPivot } from '../editor-pivot';
  * asked. Geometry is rebuilt per node, only when that node's mesh object changes (meshes are
  * immutable: a moved node keeps its buffers).
  */
-export type DisplayMode = 'solid' | 'flat' | 'colors' | 'wire' | 'checker' | 'normals';
+/** « Jeu » (solid: the game's colours and materials), « Filaire », « Damier UV », « Normales ». */
+export type DisplayMode = 'solid' | 'wire' | 'checker' | 'normals';
 export type ViewPreset = 'front' | 'back' | 'left' | 'right' | 'top' | 'bottom' | 'three-quarter';
 
 export interface SelectionView {
@@ -100,11 +101,54 @@ interface NodeEntry {
   faceOfTriangle?: Int32Array;
   /** The hidden faces this entry was built without. */
   hidden?: ReadonlySet<number>;
+  /** A referenced asset's own materials, given back when another display is left. */
+  own?: Material[];
+  /** « Filaire »: the edges of the element, made the first time they are shown. */
+  wire?: LineSegments;
+  /** « Damier UV »: it has no UVs, the squares lie on ones the view made up (`guessUv`). */
+  guessed?: boolean;
   dispose(): void;
 }
 
 const SELECT = new Color('#ffb648');
 const VERTEX = new Color('#d8e6ee');
+/** How much of the surfaces stays in « Filaire » (enough to read the shape) and in « Rayons X ». */
+const WIRE_OPACITY = 0.08;
+const XRAY_OPACITY = 0.35;
+
+/** Makes a material see-through, or (undefined) gives it back what it was made with. */
+function seeThrough(material: Material, opacity: number | undefined) {
+  const made = (material.userData.agirMade ??= { transparent: material.transparent, opacity: material.opacity, depthWrite: material.depthWrite }) as Pick<Material, 'transparent' | 'opacity' | 'depthWrite'>;
+  const transparent = opacity === undefined ? made.transparent : true;
+  if (transparent !== material.transparent) material.needsUpdate = true;
+  material.transparent = transparent;
+  material.opacity = opacity === undefined ? made.opacity : Math.min(made.opacity, opacity);
+  material.depthWrite = opacity === undefined ? made.depthWrite : false;
+}
+
+/** UVs the view makes up for a geometry without any: a box projection, one repetition per metre. */
+function guessUv(geometry: BufferGeometry) {
+  const position = geometry.getAttribute('position');
+  const normal = geometry.getAttribute('normal');
+  const uv = new Float32Array(position.count * 2);
+  for (let i = 0; i < position.count; i++) {
+    const [x, y, z] = [Math.abs(normal.getX(i)), Math.abs(normal.getY(i)), Math.abs(normal.getZ(i))];
+    uv[i * 2] = x > y && x > z ? position.getZ(i) : position.getX(i);
+    uv[i * 2 + 1] = y >= x && y >= z ? position.getZ(i) : position.getY(i);
+  }
+  geometry.setAttribute('uv', new BufferAttribute(uv, 2));
+}
+
+/** Every edge of a mesh, as pairs of points (its faces' outlines, never their triangles). */
+function edgeGeometry(mesh: EditableMesh) {
+  const positions: number[] = [];
+  for (const key of edgeFaces(mesh).keys()) {
+    for (const v of edgeEnds(key)) positions.push(mesh.positions[v * 3]!, mesh.positions[v * 3 + 1]!, mesh.positions[v * 3 + 2]!);
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
+  return geometry;
+}
 
 function checkerTexture() {
   const canvas = document.createElement('canvas');
@@ -148,7 +192,13 @@ export class AssetViewportScene {
   private xray = false;
   /** « Isoler »: only these nodes are drawn (view only; the asset is unchanged). */
   private isolated: ReadonlySet<string> | undefined;
+  private collidersOnly = false;
   private checker?: CanvasTexture;
+  /** « Damier UV » on referenced assets (their own materials are kept aside). */
+  private checkerMaterial?: MeshLambertMaterial;
+  /** The same squares in amber: the element has no UVs yet, they only show its scale. */
+  private guessedMaterial?: MeshLambertMaterial;
+  private readonly wireMaterial = new LineBasicMaterial({ color: 0x8fb4c6 });
   private readonly normalMaterial = new MeshNormalMaterial();
   /** Collision boxes: see-through cyan, their edges drawn, whatever the display mode. */
   private readonly colliderMaterial = new MeshBasicMaterial({ color: 0x46c8f0, transparent: true, opacity: 0.16, depthWrite: false, side: DoubleSide });
@@ -176,7 +226,7 @@ export class AssetViewportScene {
     const sun = new DirectionalLight(0xffffff, 2.2);
     sun.position.set(3, 6, 4);
     this.scene.add(new HemisphereLight(0xe8f8ff, 0x445260, 1.2), new AmbientLight(0xffffff, 0.5), sun, this.grid, this.root, this.overlays, this.gizmo.group, this.pivot.group, this.hovered);
-    this.owned.push(this.grains, this.grid, this.normalMaterial, this.gizmo, this.pivot, this.hovered.geometry, this.hovered.material, this.colliderMaterial, this.colliderEdges);
+    this.owned.push(this.grains, this.grid, this.normalMaterial, this.gizmo, this.pivot, this.hovered.geometry, this.hovered.material, this.colliderMaterial, this.colliderEdges, this.wireMaterial);
   }
 
   /**
@@ -191,27 +241,58 @@ export class AssetViewportScene {
     for (const material of this.materials) if (material !== this.normalMaterial) material.dispose();
     this.materials = asset.materials.map(material => {
       switch (this.display) {
-        case 'colors': return new MeshBasicMaterial({ vertexColors: true, side: material.doubleSided ? DoubleSide : FrontSide });
-        case 'checker': return new MeshBasicMaterial({ map: this.checker ??= checkerTexture(), side: material.doubleSided ? DoubleSide : FrontSide });
+        // Lit, so that the shape reads under the squares.
+        case 'checker': return new MeshLambertMaterial({ map: this.checker ??= checkerTexture(), side: material.doubleSided ? DoubleSide : FrontSide });
         case 'normals': return this.normalMaterial;
-        default: {
-          const made = materialFor(material, material.picture ? this.pictures?.(material) : undefined, this.grains);
-          if (this.display === 'flat') made.flatShading = true;
-          if (this.display === 'wire') { made.transparent = true; made.opacity = 0.55; }
-          return made;
-        }
+        default: return materialFor(material, material.picture ? this.pictures?.(material) : undefined, this.grains);
       }
     });
-    if (this.xray) {
-      for (const material of this.materials) {
-        if (material === this.normalMaterial) continue;
-        material.transparent = true;
-        material.opacity = Math.min(material.opacity, 0.35);
-        material.depthWrite = false;
+    this.materialSource = asset.materials;
+    for (const material of new Set([...this.materials, this.normalMaterial])) seeThrough(material, this.throughOpacity);
+    for (const entry of this.nodes.values()) this.dress(entry);
+  }
+
+  /** How see-through the surfaces are drawn (undefined: as they were made). */
+  private get throughOpacity() {
+    return this.display === 'wire' ? WIRE_OPACITY : this.xray ? XRAY_OPACITY : undefined;
+  }
+
+  /** Gives an element the display chosen: its materials, and its edges in « Filaire ». */
+  private dress(entry: NodeEntry) {
+    if (entry.collider) return;
+    if (!entry.ref) entry.object.material = this.materials;
+    else if (entry.own) {
+      if (this.display === 'normals') entry.object.material = this.normalMaterial;
+      else if (this.display === 'checker') {
+        entry.object.material = this.checkerMaterial ??= new MeshLambertMaterial({ map: this.checker ??= checkerTexture() });
+        seeThrough(this.checkerMaterial, this.throughOpacity);
+      } else {
+        entry.object.material = entry.own;
+        for (const material of entry.own) seeThrough(material, this.throughOpacity);
       }
     }
-    this.materialSource = asset.materials;
-    for (const entry of this.nodes.values()) if (!entry.ref && !entry.collider) entry.object.material = this.materials;
+    const { geometry } = entry.object;
+    if (this.display === 'checker' && (entry.guessed || !geometry.getAttribute('uv')) && geometry.getAttribute('normal')) {
+      if (!entry.guessed) guessUv(geometry);
+      entry.guessed = true;
+      entry.object.material = this.guessedMaterial ??= new MeshLambertMaterial({ map: this.checker ??= checkerTexture(), color: 0xffb648 });
+      seeThrough(this.guessedMaterial, this.throughOpacity);
+    } else if (entry.guessed) {
+      geometry.deleteAttribute('uv');
+      entry.guessed = false;
+    }
+    if (this.display === 'wire' && !entry.wire) {
+      entry.wire = new LineSegments(entry.mesh ? edgeGeometry(shownMesh(entry.mesh, entry.hidden)) : new EdgesGeometry(entry.object.geometry, 1), this.wireMaterial);
+      entry.object.add(entry.wire);
+    }
+    if (entry.wire) entry.wire.visible = this.display === 'wire';
+  }
+
+  private dropEntry(id: string, entry: NodeEntry) {
+    entry.wire?.geometry.dispose();
+    entry.dispose();
+    this.root.remove(entry.object);
+    this.nodes.delete(id);
   }
 
   /**
@@ -223,10 +304,7 @@ export class AssetViewportScene {
     if (!redraw) return;
     this.materialSource = undefined;
     for (const [id, entry] of this.nodes) {
-      if (!entry.ref) continue;
-      entry.dispose();
-      this.root.remove(entry.object);
-      this.nodes.delete(id);
+      if (entry.ref) this.dropEntry(id, entry);
     }
   }
 
@@ -237,6 +315,11 @@ export class AssetViewportScene {
   }
 
   get xrayOn() { return this.xray; }
+
+  /** Draws the collision boxes alone (« Boîtes seules »). Takes effect at the next `sync`. */
+  setCollidersOnly(on: boolean) {
+    this.collidersOnly = on;
+  }
 
   /** Draws only these nodes (undefined: all). Takes effect at the next `sync`. */
   setIsolated(ids: ReadonlySet<string> | undefined) {
@@ -265,8 +348,7 @@ export class AssetViewportScene {
       const collider = node.collider === true;
       const hidden = selection.hiddenFaces?.get(node.id);
       if (entry && (entry.mesh !== mesh || entry.ref !== ref || !!entry.collider !== collider || entry.hidden !== hidden)) {
-        entry.dispose();
-        this.root.remove(entry.object);
+        this.dropEntry(node.id, entry);
         entry = undefined;
       }
       if (!entry) {
@@ -285,22 +367,20 @@ export class AssetViewportScene {
           const other = resolve?.(node.asset.id, node.asset.revision);
           const merged = other ? mergedAssetObject(other, resolve, undefined, this.pictures, this.grains) : undefined;
           const object = merged ? merged.object : new Mesh(new BufferGeometry(), new MeshBasicMaterial({ color: 0xc0392b, wireframe: true }));
-          entry = { object, ...(ref ? { ref } : {}), dispose: () => { if (merged) merged.dispose(); else { object.geometry.dispose(); (object.material as Material).dispose(); } } };
+          entry = { object, ...(ref ? { ref } : {}), ...(merged ? { own: merged.object.material as Material[] } : {}), dispose: () => { if (merged) merged.dispose(); else { object.geometry.dispose(); (object.material as Material).dispose(); } } };
         } else continue;
         entry.object.userData.node = node.id;
         entry.object.matrixAutoUpdate = false;
         this.nodes.set(node.id, entry);
         this.root.add(entry.object);
+        this.dress(entry);
       }
       entry.object.matrix.fromArray(selection.pose?.get(node.id) ?? worldMatrix(asset, node.id));
       entry.object.matrixWorldNeedsUpdate = true;
-      entry.object.visible = !hiddenInTree(asset, node.id) && (!this.isolated || this.isolated.has(node.id));
+      entry.object.visible = !hiddenInTree(asset, node.id) && (!this.isolated || this.isolated.has(node.id)) && (!this.collidersOnly || collider);
     }
     for (const [id, entry] of this.nodes) {
-      if (seen.has(id)) continue;
-      entry.dispose();
-      this.root.remove(entry.object);
-      this.nodes.delete(id);
+      if (!seen.has(id)) this.dropEntry(id, entry);
     }
     this.syncOverlays(asset, selection);
   }
@@ -343,17 +423,8 @@ export class AssetViewportScene {
       object.renderOrder = 2;
       this.overlays.add(object);
     };
-    const showAllEdges = this.display === 'wire';
-    if (selection.showEdges || showAllEdges) {
-      const positions: number[] = [];
-      for (const key of edgeFaces(mesh).keys()) {
-        const [a, b] = edgeEnds(key);
-        positions.push(mesh.positions[a * 3]!, mesh.positions[a * 3 + 1]!, mesh.positions[a * 3 + 2]!, mesh.positions[b * 3]!, mesh.positions[b * 3 + 1]!, mesh.positions[b * 3 + 2]!);
-      }
-      const geometry = new BufferGeometry();
-      geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
-      place(new LineSegments(geometry, new LineBasicMaterial({ color: 0x0b1218, transparent: true, opacity: 0.8 })));
-    }
+    // « Filaire » already draws them, in a colour that reads on the dark ground.
+    if (selection.showEdges && this.display !== 'wire') place(new LineSegments(edgeGeometry(mesh), new LineBasicMaterial({ color: 0x0b1218, transparent: true, opacity: 0.8 })));
     if (selection.edges?.size) {
       // Chosen edges: drawn over everything, with their ends, so that a thin line stays visible.
       const positions: number[] = [];
@@ -639,6 +710,10 @@ export class AssetViewportScene {
     this.grid.visible = this.overlays.visible = this.gizmo.group.visible = this.pivot.group.visible = this.hovered.visible = false;
     const background = this.scene.background;
     this.scene.background = null;
+    // The picture shows the game's colours, whatever the view shows.
+    const { display, xray } = this;
+    this.setXray(false);
+    this.setDisplay('solid');
     const previous = { yaw: this.yaw, pitch: this.pitch, distance: this.distance, target: this.target.clone() };
     this.view('three-quarter');
     this.frame();
@@ -647,6 +722,8 @@ export class AssetViewportScene {
     const url = renderer.domElement.toDataURL('image/png');
     renderer.setClearAlpha(1);
     this.scene.background = background;
+    this.setDisplay(display);
+    this.setXray(xray);
     this.grid.visible = shown[0]!;
     this.overlays.visible = shown[1]!;
     this.gizmo.group.visible = shown[2]!;
@@ -713,9 +790,10 @@ export class AssetViewportScene {
 
   dispose() {
     this.clearOverlays();
-    for (const entry of this.nodes.values()) entry.dispose();
-    this.nodes.clear();
+    for (const [id, entry] of [...this.nodes]) this.dropEntry(id, entry);
     for (const material of this.materials) if (material !== this.normalMaterial) material.dispose();
+    this.checkerMaterial?.dispose();
+    this.guessedMaterial?.dispose();
     this.checker?.dispose();
     for (const item of this.owned) item.dispose();
   }

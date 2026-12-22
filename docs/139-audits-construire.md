@@ -119,5 +119,9 @@ Hauteur : « Capacités » 1 015 → 319 px, « Batterie » 417 → 360.
 
 Hauteur du volet : porte palière 1 793 → 1 431 px, projecteur à bobines 1 223 → 1 039, étagère 1 001 → 872, plaque de texte 1 312 → 1 216, affiche 1 223 → 1 133. En moyenne sur les 231 objets de Complexe : 855 → 821.
 
+## INSPECTEUR-12 (2026-12-22) : les mêmes meubles dans Meshs
+
+La fenêtre « Forme » de Meshs demandait encore des numéros pour le style, les pieds ou le fond fermé d'un meuble réglable : mêmes listes de mots et cases à cocher que dans Construire. « Style » n'y changeait presque rien, tout étant peint de la couleur courante : le meuble y prend maintenant les couleurs de son style.
+
 ## Reste à faire
 - Rien de relevé sur les outils ; nouvel audit à chaque évolution.

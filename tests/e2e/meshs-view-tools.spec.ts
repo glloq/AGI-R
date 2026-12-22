@@ -137,8 +137,8 @@ test('Meshs : en Configuration, l’outil « Pivot » déplace l’origine au gi
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   const view = page.locator('[data-mesh-view]');
   await page.locator('[data-mesh-mode="configure"]').click();
-  // Configuration's palette: Vue, Sélection, Pivot — and G chooses Pivot there.
-  await expect(page.locator('[data-mesh-view-tool="pivot"]')).toBeVisible();
+  // Mouvement: Vue and Sélection over the view, the pivot in the « Outils » pane — and G chooses it.
+  await expect(page.locator('[data-mesh-view-bar] [data-mesh-action="pivot-click"]')).toBeVisible();
   await expect(page.locator('[data-mesh-view-tool="move"]')).toBeHidden();
   await view.focus();
   await page.keyboard.press('f');
@@ -185,7 +185,7 @@ test('Meshs : en Modélisation, le gizmo déplace la face choisie', async ({ pag
   await page.locator('[data-mesh-mode="paint"]').click();
   await expect(page.locator('[data-mesh-view-tool="move"]')).toBeDisabled();
   await expect(viewport(page)).toHaveAttribute('data-mesh-tool', 'brush');
-  await page.locator('[data-mesh-mode="uv"]').click();
+  await page.locator('[data-mesh-mode="optimize"]').click();
   await expect(viewport(page)).toHaveAttribute('data-mesh-tool', 'select');
 });
 
@@ -200,7 +200,7 @@ test('Meshs : en Modélisation, le clic gauche déplace points, arêtes et faces
   const status = page.locator('[data-mesh-status]');
   const size = page.locator('[data-mesh-fact="size"]');
   const undo = page.locator('[data-edit-undo]');
-  const element = (kind: string) => page.locator(`[data-mesh-tools] [data-mesh-action="element-${kind}"]`).click();
+  const element = (kind: string) => page.locator(`[data-mesh-view-bar] [data-mesh-action="element-${kind}"]`).click();
   const cube = viewport(page).locator('.editor-camera [data-view-cube]');
   const turn = () => cube.evaluate(item => (item as HTMLElement).style.transform);
   await view.focus();
@@ -290,13 +290,13 @@ test('Meshs : volet gauche à onglets ; « Outils » montre tous les outils du m
   await tabOf('tools').click();
   await expect(page.locator('[data-mesh-primitive="box"]')).toBeHidden();
   await expect(tools).toHaveAttribute('data-mesh-tools-mode', 'assemble');
-  await expect(tools.locator('[data-mesh-action="duplicate"]')).toBeVisible();
-  await expect(page.locator('[data-mesh-action="group"]')).toHaveCount(0);
+  await expect(tools.locator('[data-mesh-action="duplicate-linked"]')).toBeVisible();
+  await expect(page.locator('[data-mesh-view-bar] [data-mesh-action="group"]')).toBeDisabled();
   await showMeshControl(page, page.locator('[data-mesh-primitive="cylinder"]'));
   await page.locator('[data-mesh-primitive="cylinder"]').dblclick();
   await tabOf('tree').click();
   await page.locator('[data-mesh-tree] [data-mesh-node] .mesh-tree-name').first().click({ modifiers: ['Shift'] });
-  await expect(page.locator('[data-mesh-action="group"]')).toHaveCount(1);
+  await expect(page.locator('[data-mesh-view-bar] [data-mesh-action="group"]')).toBeEnabled();
   // Modélisation opens on its tools: all of them shown, none folded.
   await page.locator('[data-mesh-mode="model"]').click();
   await expect(tabOf('tools')).toHaveAttribute('aria-selected', 'true');
@@ -312,13 +312,13 @@ test('Meshs : volet gauche à onglets ; « Outils » montre tous les outils du m
   // Back in Assemblage: the tab chosen there by hand comes back.
   await page.locator('[data-mesh-mode="assemble"]').click();
   await expect(tabOf('tree')).toHaveAttribute('aria-selected', 'true');
-  // « Configuration » is now « Mouvement »; « En jeu » holds role, collisions, publication.
+  // « Configuration » is now « Mouvement »; « Collisions » holds the boxes, role and publication.
   await expect(page.locator('[data-mesh-mode="configure"]')).toHaveText('Mouvement');
   await page.locator('[data-mesh-mode="game"]').click();
   await expect(page.locator('[data-mesh-collider-add]')).toBeVisible();
-  // The view's bar holds its settings only, and nothing spills out of it.
+  // The view's bar opens on the tools of the mode, then its settings, and nothing spills out of it.
   const bar = page.locator('[data-mesh-view-bar]');
-  await expect(bar.locator('[data-mesh-action]')).toHaveCount(0);
+  await expect(bar.locator('[data-mesh-action]')).toHaveCount(3);
   const overflow = await bar.evaluate(element => element.scrollWidth - element.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
 });
@@ -346,7 +346,7 @@ test('Meshs : Isoler montre les seuls éléments choisis ; Rayons X fait prendre
   await showMeshControl(page, page.locator('[data-mesh-tree] [data-mesh-node] .mesh-tree-name').first());
   await page.locator('[data-mesh-tree] [data-mesh-node] .mesh-tree-name').first().click();
   await page.locator('[data-mesh-mode="model"]').click();
-  await page.locator('[data-mesh-tools] [data-mesh-action="element-vertex"]').click();
+  await page.locator('[data-mesh-view-bar] [data-mesh-action="element-vertex"]').click();
   const view = page.locator('[data-mesh-view]');
   await view.focus();
   await page.keyboard.press('f');
@@ -379,14 +379,14 @@ test('Meshs : sélection au cercle (C, molette = rayon, Maj retire), P sépare d
   await openMeshs(page, 1366, 768);
   await page.locator('[data-mesh-primitive="box"]').dblclick();
   // Assemblage: the « Pivot » tool and the reference point placed on a side of the box.
-  await expect(page.locator('[data-mesh-view-tool="pivot"]')).toBeVisible();
   await page.locator('[data-mesh-left-tab="tools"]').click();
+  await expect(page.locator('[data-mesh-tools] [data-mesh-view-tool="pivot"]')).toBeVisible();
   await page.locator('[data-mesh-tool="pivot-preset"]').selectOption('bottom');
   await page.locator('[data-mesh-action="pivot-place"]').click();
   await expect(page.locator('[data-mesh-message]')).toContainText('pivot');
   // Modélisation, points: C takes the circle; the wheel grows it.
   await page.locator('[data-mesh-mode="model"]').click();
-  await page.locator('[data-mesh-tools] [data-mesh-action="element-vertex"]').click();
+  await page.locator('[data-mesh-view-bar] [data-mesh-action="element-vertex"]').click();
   const view = page.locator('[data-mesh-view]');
   await view.focus();
   await page.keyboard.press('f');
@@ -415,7 +415,7 @@ test('Meshs : sélection au cercle (C, molette = rayon, Maj retire), P sépare d
   // Échap: back to Sélection. A face chosen, then P: a new element, alone in a tab of its own.
   await page.keyboard.press('Escape');
   await expect(viewport(page)).toHaveAttribute('data-mesh-tool', 'select');
-  await page.locator('[data-mesh-tools] [data-mesh-action="element-face"]').click();
+  await page.locator('[data-mesh-view-bar] [data-mesh-action="element-face"]').click();
   await page.mouse.click(centre.x, centre.y);
   await expect(status).toContainText('1 face(s)');
   await view.focus();
@@ -464,4 +464,64 @@ test('Meshs : Maj + D duplique la face choisie qui suit la souris ; Ctrl + C / C
   await page.locator('[data-mesh-left-tab="tools"]').click();
   await expect(page.locator('[data-mesh-tools] [data-mesh-action="paste"]')).toBeVisible();
   await expect(page.locator('[data-mesh-tools] [data-mesh-action="duplicate-elements"]')).toBeVisible();
+});
+
+test('Meshs : la barre de la vue, dans l’ordre — point / arête / face, ortho, repère, grille, cadrer, rayons X, affichage', async ({ page }) => {
+  await openMeshs(page, 1366, 768);
+  await page.locator('[data-mesh-primitive="box"]').dblclick();
+  const bar = page.locator('[data-mesh-view-bar]');
+  const host = viewport(page);
+  await page.locator('[data-mesh-mode="model"]').click();
+  // From the left edge, in the order asked for (greg, 2026-12-22).
+  const order = ['[data-mesh-action="element-vertex"]', '[data-mesh-action="element-edge"]', '[data-mesh-action="element-face"]', '[data-mesh-ortho]', '[data-mesh-pivot]',
+    '[data-mesh-grid]', '[data-mesh-frame]', '[data-mesh-xray]', '[data-mesh-display-of="solid"]', '[data-mesh-display-of="wire"]', '[data-mesh-display-of="checker"]', '[data-mesh-display-of="normals"]'];
+  const lefts: number[] = [];
+  for (const selector of order) lefts.push((await bar.locator(selector).boundingBox())!.x);
+  expect(lefts).toEqual([...lefts].sort((a, b) => a - b));
+  expect(lefts[0]! - (await bar.boundingBox())!.x).toBeLessThan(20);
+  await bar.locator('[data-mesh-action="element-edge"]').click();
+  await expect(bar.locator('[data-mesh-action="element-edge"]')).toHaveAttribute('aria-pressed', 'true');
+  // The column over the view keeps the usual five; the mode's own tools are in the bar.
+  const shown = (where: string) => page.locator(`${where} [data-mesh-view-tool]:visible`).evaluateAll(items => items.map(item => (item as HTMLElement).dataset.meshViewTool));
+  expect(await shown('.mesh-view-tools')).toEqual(['view', 'select', 'move', 'rotate', 'scale']);
+  expect(await shown('[data-mesh-view-bar]')).toEqual(['circle', 'knife', 'loopcut']);
+  expect(await shown('[data-mesh-tools]')).toEqual(['pivot']);
+  // Projection and display: one display at a time.
+  await bar.locator('[data-mesh-ortho]').click();
+  await expect(host).toHaveAttribute('data-mesh-projection', 'ortho');
+  for (const mode of ['wire', 'normals', 'checker', 'solid']) {
+    await bar.locator(`[data-mesh-display-of="${mode}"]`).click();
+    await expect(host).toHaveAttribute('data-mesh-display-mode', mode);
+    await expect(bar.locator('[data-mesh-display-of][aria-pressed="true"]')).toHaveCount(1);
+  }
+  // The start of the bar follows the work; the view's settings stay.
+  const lead = async (mode: string) => {
+    await page.locator(`[data-mesh-mode="${mode}"]`).click();
+    await expect(bar.locator('[data-mesh-ortho]')).toBeVisible();
+    return bar.locator('[data-mesh-lead] button:visible').evaluateAll(items => items.map(item => (item as HTMLElement).dataset.meshAction ?? (item as HTMLElement).dataset.meshViewTool));
+  };
+  expect(await lead('assemble')).toEqual(['duplicate', 'group', 'drop', 'remove']);
+  expect(await lead('optimize')).toEqual(['element-vertex', 'element-face', 'protect', 'unprotect', 'clean']);
+  expect(await lead('configure')).toEqual(['part-make-turn', 'part-make-slide', 'pivot-click', 'parts-rest']);
+  expect(await lead('paint')).toEqual(['paint-vertex', 'paint-face', 'paint-object', 'circle', 'brush', 'fill', 'pipette']);
+  // UV: an option of Apparence, folded; opened, the squares show, closed (or left), the game's look.
+  await expect(page.locator('[data-mesh-mode="uv"]')).toHaveCount(0);
+  await expect(page.locator('[data-mesh-action="uv-box"]')).toHaveCount(0);
+  await page.locator('[data-mesh-uv] > summary').click();
+  await expect(host).toHaveAttribute('data-mesh-display-mode', 'checker');
+  await page.locator('[data-mesh-action="uv-box"]').click();
+  await expect(page.locator('[data-mesh-uv] [data-mesh-fact="uv-missing"]')).toContainText(': 0');
+  // Collisions: a box around the cube, scaled with the usual tools; the cube itself does not move.
+  expect(await lead('game')).toEqual(['collider-add', 'collider-only', 'collider-remove']);
+  await expect(host).toHaveAttribute('data-mesh-display-mode', 'solid');
+  await expect(page.locator('[data-mesh-mode="game"]')).toHaveText('Collisions');
+  await bar.locator('[data-mesh-action="collider-add"]').click();
+  await page.locator('[data-mesh-view-tool="scale"]').click();
+  await expect(host).toHaveAttribute('data-mesh-gizmo', 'scale');
+  await bar.locator('[data-mesh-action="collider-only"]').click();
+  await expect(host).toHaveAttribute('data-mesh-colliders-only', 'true');
+  await bar.locator('[data-mesh-action="collider-remove"]').click();
+  await expect(host).toHaveAttribute('data-mesh-gizmo', 'off');
+  await page.locator('[data-mesh-mode="assemble"]').click();
+  await expect(host).toHaveAttribute('data-mesh-colliders-only', 'false');
 });
