@@ -45,7 +45,7 @@ export interface BootSequence {
 /** HUD elements in the order they come (before the capabilities, one by one). */
 const ORDER = ['.robot-aim', '.player-gear', '.player-zia-network', '.player-battery', '.robot-head', '.robot-view-controls', '.photo-slots', '.key-hints-left', '.key-hints-right', '.robot-modes', '.robot-arms'];
 /** Shown at the very end, with the free robot: messages and the status line. */
-const LATE = ['.announcement', '.zia-notify', '.zia-bubbles', '[data-status]', '.interact-button', '.jump-charge'];
+const LATE = ['.announcement', '.zia-notify', '.zia-bubbles', '[data-status]', '.action-spots', '.touch-controls', '.touch-view-group', '.jump-charge'];
 
 const T = { header: 100, word: 80, dot: 150, lines: 550, battery: 700, frame: 1000, stretch: 1350, open: 1550, icons: 1900, iconsEnd: 3350, frameBack: 2500, textOff: 3500, end: 3800 };
 /** How long the boot plays (ms), until `done`: the game's view is there at that instant. */

@@ -1,6 +1,7 @@
 import './loading/preview-storage';
 import './loading/build-stamp';
 import { bootConfig, mountNeuralBoot, type NeuralBoot, type NeuralBootConfig } from './loading/neural-boot';
+import { fingerDriven } from './loading/phone';
 import type { FetchedFile } from './loading/game-package-fetch';
 
 /**
@@ -55,6 +56,13 @@ function failed(error: unknown) {
 }
 
 async function start() {
+  // A phone is offered the full screen, lying down, before anything else (docs/142); the engine
+  // downloads while the player answers.
+  if (fingerDriven()) {
+    const asked = import('./loading/turn-invite').then(module => module.inviteToTurn({ welcome: true })).catch(() => undefined);
+    void import('./game-runtime').catch(() => undefined);
+    await asked;
+  }
   if (host && !classic) boot = mountNeuralBoot(host, { title: 'Zindustries', ...await bootSettings() }, () => handOver(), { pace: true });
   if (!boot) {
     host?.remove();

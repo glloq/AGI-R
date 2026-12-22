@@ -12,7 +12,9 @@ import { PHOTO_LIMITS } from '../runtime/optics/limits';
 import { familyLoaded } from '../runtime/families';
 import { economyLoading, LoadingGovernor } from '../core/loading';
 import { BOOT_BREATH_MS, bootPacing, loadingMode, reportBoot } from '../loading/browser';
-import { firstPhotoSurface, photoFrame, robotSight } from '../runtime/photo-sight';
+import { firstPhotoSurface, PHOTO_FRAME, photoFrame, robotSight } from '../runtime/photo-sight';
+import { fingerDriven } from '../loading/phone';
+import { lensFor, PHONE_FRAME_FILL } from '../runtime/phone-lens';
 import { jumpPower } from '../runtime/terrain';
 import { floorLines, hasFloorLines, loadFloorLines } from '../rendering/floor-lines-loader';
 import { AIM, aimRange, clampAimFor, powerLevel, REST_AIM, ROBOT_MODES } from '../runtime/robot-body';
@@ -59,6 +61,8 @@ import { metricsLine, statusLine } from './session-hud';
 import { capturePhoto } from './session-photo';
 import { controlPresence, LENS, mountRobotViewHud } from './robot-view-hud';
 import type { mountKeyHints } from './key-hints-hud';
+import type { ActionSpotsHud } from './action-spots-hud';
+import type { TouchControls } from './touch-controls';
 import { mountCapabilityHud } from './capability-hud';
 import { mountRobotModeHud } from './robot-mode-hud';
 import { mountLiftPanelHud } from './lift-panel-hud';
@@ -215,7 +219,7 @@ export function startSession(
   let orbit: Orbit = defaultOrbit();
   let zoom = 28;
   let binoculars = false;
-  let drag: { x: number; y: number; pan?: boolean; swap?: boolean; middle?: boolean; startX: number; startY: number } | undefined;
+  let drag: { id: number; x: number; y: number; pan?: boolean; swap?: boolean; middle?: boolean; startX: number; startY: number } | undefined;
   let firstPerson = false;
   /**
    * The robot view held (a ventilation duct, PL-10; the folded head of the compact tank or a start
@@ -283,6 +287,13 @@ export function startSession(
   /** Lens of the robot view when it opens (vertical field of view, degrees). */
   const DEFAULT_VIEW_ZOOM = 52;
   let viewZoom = DEFAULT_VIEW_ZOOM;
+  // A phone (TACTILE-2, docs/142): the layout follows at once, the controls load after the first frame.
+  const touch = !options.editable && !options.autopilot && fingerDriven();
+  if (touch) void import('../loading/turn-invite').then(module => { if (!signal.aborted) void module.inviteToTurn(); }, () => undefined);
+  host.toggleAttribute('data-touch', touch);
+  const frameFill = touch ? PHONE_FRAME_FILL : PHOTO_FRAME.fill;
+  /** The camera's angle in the robot view: the photo frame holds the same picture on a phone as on a PC. */
+  const lensAngle = () => lensFor(viewZoom, view.viewSize.width, view.viewSize.height, frameFill);
   // First-person photo frame: the part of the view the photo keeps.
   const frameOutline = host.querySelector<HTMLElement>('.photo-frame') ?? Object.assign(document.createElement('span'), { className: 'photo-frame' });
   frameOutline.setAttribute('aria-hidden', 'true');
@@ -634,12 +645,12 @@ export function startSession(
   let chosenAmong = '';
   /** Orbit before the camera framed a focused object (restored when the panel closes). */
   let framedFrom: Orbit | undefined;
-  const interactButton = document.createElement('button');
-  interactButton.type = 'button';
-  interactButton.className = 'interact-button';
-  interactButton.dataset.interact = '';
-  interactButton.hidden = true;
-  host.append(interactButton);
+  /** The action buttons on the things (TACTILE-1, docs/142), loaded once the room plays. */
+  let actionSpotsHud: ActionSpotsHud | undefined;
+  let touchControls: TouchControls | undefined;
+  /** The stick of a phone: throttle and steering, added to the keys. */
+  let touchDrive: readonly [number, number] = [0, 0];
+  let spotsKey = '';
   function targets() {
     const list = world.interactables();
     if (chosenTarget && list.map(entity => entity.id).join() !== chosenAmong) chosenTarget = undefined;
@@ -862,12 +873,67 @@ export function startSession(
     }
     focusPanel.activate(target);
   }
-  interactButton.onclick = () => {
-    const { target } = targets();
-    if (!readyToSimulate() || paused || firstPerson) return;
-    if (target) activate(target);
-    else if (world.foldOffer()) queue.push({ type: 'fold' });
-  };
+  function loadActionSpots() {
+    if (options.autopilot || actionSpotsHud) return;
+    void import('./action-spots-hud').then(({ mountActionSpots }) => {
+      if (signal.aborted) return;
+      const ready = (act: () => void) => () => { if (readyToSimulate() && !paused) { act(); wake(); } };
+      actionSpotsHud = mountActionSpots(host, world, (point, margin) => view.projectInside(point, margin), {
+        use: entity => ready(() => {
+          const list = world.interactables();
+          if (!list.includes(entity)) return;
+          choose(list, entity);
+          // The robot view opens no panel: what is offered there acts at once.
+          if (firstPerson) direct(entity);
+          else activate(entity);
+        })(),
+        // « Saisir » brings the arms out first (greg's mock-up): the thing waits for them.
+        grip: ready(() => {
+          if (!world.heldObject && !world.arms) queue.push({ type: 'arms' });
+          queue.push({ type: 'grip' });
+        }),
+        turn: direction => ready(() => queue.push({ type: 'rotate-grip', direction }))(),
+        fold: ready(() => queue.push({ type: 'fold' })),
+      });
+      spotsKey = '-';
+      wake();
+    }, () => undefined);
+  }
+  function loadTouchControls() {
+    if (!touch || touchControls) return;
+    void import('./touch-controls').then(({ mountTouchControls }) => {
+      if (signal.aborted) return;
+      touchControls = mountTouchControls(host, canvas, robotControls, {
+        drive: (throttle, steering) => {
+          touchDrive = [throttle, steering];
+          // As the movement keys: driving away leaves an open panel or the walk to a terminal.
+          if (throttle || steering) {
+            if (focusPanel.open) focusPanel.close();
+            terminalUi?.cancel();
+          }
+          wake();
+        },
+        jump: held => {
+          if (!held) releaseJump();
+          else if (readyToSimulate() && !paused && cinematicLock() === 'none' && !firstPerson && !charging && allowed('jump')) charging = { ticks: 0 };
+          presentActivity();
+          wake();
+        },
+        boost: held => { touchBoost = held; presentActivity(); wake(); },
+        lamp: held => {
+          if (!held) lampRelease();
+          else if (readyToSimulate() && !paused && cinematicLock() === 'none') lampPress();
+        },
+        view: () => { if (heldView === undefined && !world.capsules.starting) setFirstPerson(!firstPerson); wake(); },
+        pinch: ratio => {
+          if (!firstPerson) turnOrbit({ distance: orbit.distance * (1 / ratio - 1) });
+          else if (presence('zoom') === 'ready') viewZoom = clamp(viewZoom / ratio, LENS.min, LENS.max);
+          wake();
+        },
+      });
+      wake();
+    }, () => undefined);
+  }
   function suspend() {
     pressed.clear();
     queue.length = 0;
@@ -1368,6 +1434,8 @@ export function startSession(
     const held = (...keys: string[]) => Number(keys.some(key => pressed.has(key)));
     const x = held('d', 'arrowright') - held('q', 'arrowleft');
     const z = held('s', 'arrowdown') - held('w', 'z', 'arrowup');
+    const throttle = clamp(touchDrive[0] - z, -1, 1);
+    const steering = clamp(touchDrive[1] + x, -1, 1);
     if (charging) charging.ticks++;
     const actions = queue.splice(0);
     // At a terminal the head looks at its screen; otherwise, in third person, where the camera
@@ -1406,7 +1474,7 @@ export function startSession(
     // A cinematic that locks the controls: the keys drive nothing (the world refuses them too).
     // Maj held (or the boost button held by touch): the motor's boost (lot ROBOT), recorded with the drive.
     const boost = held('shift') || touchBoost;
-    const drive = options.autopilot?.(tickIndex) ?? (cinematicLock() === 'none' && !terminalUi?.busy ? (boost ? [-z, x, 1] as const : [-z, x] as const) : [0, 0] as const);
+    const drive = options.autopilot?.(tickIndex) ?? (cinematicLock() === 'none' && !terminalUi?.busy ? (boost ? [throttle, steering, 1] as const : [throttle, steering] as const) : [0, 0] as const);
     simulateTick(world, { drive, actions }, (action, result) => {
       for (const listener of actionListeners) listener(action, result);
       focusPanel.result(action, result);
@@ -1616,7 +1684,6 @@ export function startSession(
   // What the loop last wrote in the page, kept here rather than read back at every pass.
   let gaugeHidden: boolean | undefined;
   let statusShown: string | undefined;
-  let buttonShown: string | undefined;
 
   function loop(time: number) {
     // The loading card (or the start screen) is painted once before the first frame, whose shader
@@ -1638,7 +1705,7 @@ export function startSession(
       } else if (firstFrame === 'compile') {
         firstFrame = 'compiling';
         reportBoot(host, { state: 'loading', text: 'Préparation des shaders…' });
-        const fov = firstPerson ? viewZoom : binoculars ? zoom : 60;
+        const fov = firstPerson ? lensAngle() : binoculars ? zoom : 60;
         void view.precompile(world, seen(orbit), fov, scale, clock.ticks, world.body.lamp, look())
           .catch(() => undefined)
           .then(() => {
@@ -1779,7 +1846,7 @@ export function startSession(
       updatePivot();
       const cinematic = cinematicCamera();
       // A wider lens in third person: the camera is close to a 38 cm robot in a human-sized room.
-      const fov = firstPerson ? viewZoom : binoculars ? zoom : terminalFov ?? 60;
+      const fov = firstPerson ? lensAngle() : binoculars ? zoom : terminalFov ?? 60;
       // Same world, camera and view state as the last frame: the image would be identical.
       const signature = continuous ? '' : [
         world.revision, view.revision, view.consoleKey(world), view.blinkKey(world), view.settling || view.robotBusy ? performance.now() : 0, view.vestWorn, orbit.yaw.toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), (orbit.tilt ?? 0).toFixed(3), fov, scale, firstPerson, projector.on, photo.revision, photo.projected?.key, projector.keystone.join(','), projector.flip.join(','),
@@ -1833,6 +1900,8 @@ export function startSession(
             browserEvent('enter');
             if (!options.editable) view.warmShaders(warmPlan());
             focusPanel.preload();
+            loadActionSpots();
+            loadTouchControls();
           };
           if (held) afterRelease = optional;
           else optional();
@@ -1848,7 +1917,7 @@ export function startSession(
         // OPTIM-2d: the camera waits for the photo family (there long before the player can shoot).
         if (firstPerson && allowed('camera') && familyLoaded('photo')) {
           const marker = photoTarget()?.mechanism;
-          const shot = capturePhoto(world, view.renderer.getContext(), view.camera, photo, marker?.type === 'photo-clue' ? marker.code : undefined);
+          const shot = capturePhoto(world, view.renderer.getContext(), view.camera, photo, marker?.type === 'photo-clue' ? marker.code : undefined, frameFill);
           captureFailed = !shot;
           if (shot && sounds.play(resolvedActionSound(world.room, 'photo'))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
           if (shot) {
@@ -1941,7 +2010,7 @@ export function startSession(
       // The photo frame follows the view size; it is only drawn in the robot view.
       const size = view.viewSize;
       robotHud.update({
-        firstPerson, frame: photoFrame(size.width, size.height), zoom: viewZoom, projecting: projector.on,
+        firstPerson, frame: photoFrame(size.width, size.height, frameFill), zoom: viewZoom, projecting: projector.on,
         last: pictures.last || undefined, memory: pictures.memory || undefined, selected: photo.selected,
         canMemorize: projector.canMemorize, keystone: projector.keystone, flip: projector.flip,
         disk: activeDisk ? {
@@ -1980,7 +2049,7 @@ export function startSession(
         frameOutline.hidden = !firstPerson;
         lens.hidden = !firstPerson;
         if (firstPerson) {
-          const box = photoFrame(size.width, size.height);
+          const box = photoFrame(size.width, size.height, frameFill);
           Object.assign(frameOutline.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.width}px`, height: `${box.height}px` });
           // The clear ellipse passes through the frame's corners (half-sides × √2).
           lens.style.setProperty('--lens-rx', `${Math.round(box.width * Math.SQRT1_2)}px`);
@@ -2013,18 +2082,25 @@ export function startSession(
       const statusMessage = performance.now() < disconnectedUntil ? 'Connexion perdue : R-01 repart de son point de départ.'
         : performance.now() < fellUntil ? 'Chute ! R-01 repart du dernier endroit sûr.'
         : world.capsules.starting === 'closed' ? CAPSULE_PROMPT : world.capsules.starting === 'opening' ? 'Ouverture de la capsule…'
-        : playing && (playing.camera || playing.lock !== 'none') ? `Cinématique${playing.skippable ? ' · Entrée : passer' : ''}` : statusLine(world, { firstPerson, captureFailed, photos: photo.revision, projecting: projector.on, projectionThrow: projector.throwRatio, gripNotice: gripNotice + capabilityNotice, target, targets: list });
+        : playing && (playing.camera || playing.lock !== 'none') ? `Cinématique${playing.skippable ? touch ? ' · Touche l’écran : passer' : ' · Entrée : passer' : ''}` : statusLine(world, { touch, firstPerson, captureFailed, photos: photo.revision, projecting: projector.on, projectionThrow: projector.throwRatio, gripNotice: gripNotice + capabilityNotice, target, targets: list });
       if (statusShown !== statusMessage) status.textContent = statusShown = statusMessage;
       expose('target', target?.id ?? '');
       expose('targets', String(list.length));
-      // Touch and mouse: the same action as E, on the target the HUD names.
-      const fold = target || firstPerson || paused || editorCamera() ? undefined : world.foldOffer();
-      const button = !firstPerson && !paused && !editorCamera() && !focusPanel.open && !terminalUi?.busy
-        ? target ? `E · ${target.label}` : fold ? `E · ${fold === 'compact' ? 'Se replier' : 'Se redresser'}` : '' : '';
-      if (buttonShown !== button) {
-        interactButton.textContent = buttonShown = button;
-        interactButton.hidden = !button;
+      // Touch and mouse: the same actions as E, G, R and T, on the things themselves (TACTILE-1).
+      if (actionSpotsHud) {
+        const offered = !paused && !editorCamera() && !focusPanel.open && !terminalUi?.busy && cinematicLock() === 'none' && !world.capsules.starting;
+        const key = offered ? `${world.revision}|${world.player.join()}|${world.heading}|${firstPerson}|${target?.id ?? ''}` : '';
+        if (key !== spotsKey) {
+          spotsKey = key;
+          const fold = target || firstPerson ? undefined : world.foldOffer();
+          expose('actionSpots', actionSpotsHud.update(offered ? { targets: list, target, firstPerson, fold: fold && (fold === 'compact' ? 'Se replier' : 'Se redresser') } : undefined));
+        }
+        if (draw) actionSpotsHud.move();
       }
+      touchControls?.update({
+        firstPerson, away: focusPanel.open || Boolean(terminalUi?.busy) || cinematicLock() !== 'none',
+        jump: presence('jump'), boost: presence('boost'), lamp: presence('lamp'), lampOn: world.body.lamp,
+      });
       focusPanel.refresh();
       terminalUi?.refresh(time);
       if (time >= nextUpdate) {
@@ -2206,14 +2282,20 @@ export function startSession(
     // moves in height too, with the free camera the height stays locked. Maj + left: usual slide.
     // Ctrl does the same (greg, q. 760): Firefox forces its own menu when Maj is held at the release.
     const swap = pan && event.button === 2 && (event.shiftKey || event.ctrlKey);
-    drag = { x: event.clientX, y: event.clientY, pan, swap, middle, startX: event.clientX, startY: event.clientY };
+    // One finger turns the view: another one on the canvas pinches it (`touch-controls.ts`).
+    if (drag && event.pointerType === 'touch') return;
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, pan, swap, middle, startX: event.clientX, startY: event.clientY };
     canvas.setPointerCapture(event.pointerId);
   }, { signal });
   // The middle button turns the view: no browser autoscroll (Windows) nor paste (Linux) on top.
   canvas.addEventListener('mousedown', event => { if (event.button === 1) event.preventDefault(); }, { signal });
   canvas.addEventListener('auxclick', event => { if (event.button === 1) event.preventDefault(); }, { signal });
   canvas.addEventListener('pointermove', event => {
-    if (drag === undefined) return;
+    if (drag === undefined || event.pointerId !== drag.id) return;
+    if (touchControls?.pinching) {
+      drag = { ...drag, x: event.clientX, y: event.clientY };
+      return;
+    }
     const dx = event.clientX - drag.x;
     const dy = event.clientY - drag.y;
     if (drag.pan) {
@@ -2231,6 +2313,7 @@ export function startSession(
   /** When the last slide of the view ended: its right button release opens no menu (below). */
   let slideEnded = -Infinity;
   canvas.addEventListener('pointerup', event => {
+    if (drag && event.pointerId !== drag.id) return;
     if (drag?.pan) slideEnded = performance.now();
     // Play: a middle click (no drag) folds R-01 into the compact tank, the next one gives back the
     // mode it had (refused with its reason, as M, when the level or the space forbids it).
@@ -2248,6 +2331,11 @@ export function startSession(
     // A click (no drag) on something in reach chooses it and opens its panel (play only).
     const click = drag && !drag.pan && !drag.middle && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 6;
     if (!click || editorCamera() || !readyToSimulate() || paused) return;
+    // A phone has no Entrée: a tap passes a cinematic that allows it.
+    if (touch && world.animation?.cinematic?.skippable) {
+      queue.push({ type: 'cinematic-skip' });
+      return;
+    }
     // The first click opens the start capsule (ADR 0148).
     if (world.capsules.starting === 'closed') {
       queue.push({ type: 'capsule-start' });
@@ -2268,7 +2356,7 @@ export function startSession(
     // Clicking the object whose panel is open keeps it open (E toggles, a click does not).
     if (focusPanel.entity?.id !== hit.entity.id && terminalUi?.entity?.id !== hit.entity.id) activate(hit.entity);
   }, { signal });
-  canvas.addEventListener('lostpointercapture', () => { drag = undefined; }, { signal });
+  canvas.addEventListener('lostpointercapture', event => { if (event.pointerId === drag?.id) drag = undefined; }, { signal });
   // Right button in play: the robot lamp, as F, pressed on `pointerdown` (refused with its reason
   // when the level forbids it or a floppy must grant it first); no menu of the browser.
   canvas.addEventListener('contextmenu', event => event.preventDefault(), { signal });
@@ -2614,7 +2702,8 @@ export function startSession(
       ziaUi?.dispose();
       jumpLayer?.remove();
       chargeGauge.remove();
-      interactButton.remove();
+      actionSpotsHud?.dispose();
+      touchControls?.dispose();
       focusPanel.dispose();
       terminalUi?.dispose();
       notes.dispose();

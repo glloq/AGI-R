@@ -1,10 +1,13 @@
 import { capsuleRecharges } from '../content/capsule';
 import type { Entity } from '../content/room';
 import { ports } from '../content/room';
+import { pushOnly } from '../runtime/action-spots';
 import type { World } from '../runtime/world';
 
 /** What the status line needs besides the world: view mode, photo and projector state. */
 export interface StatusState {
+  /** A phone (TACTILE-2): no keys to name. */
+  readonly touch?: boolean;
   readonly firstPerson: boolean;
   readonly captureFailed: boolean;
   /** Photos taken so far (0: none to project). */
@@ -24,7 +27,7 @@ export interface StatusState {
 
 /** « E · Manivelle », « E · Lire · Plaque » for something only read, and « Cible 2/3 (Tab) · » with several targets. */
 export function targetPrompt(world: World, target: Entity | undefined, targets: readonly Entity[]) {
-  if (!target) return '';
+  if (!target || pushOnly(target)) return '';
   if (target.mechanism?.type === 'exit' && !world.canExit(target)) return `${target.label} · verrouillé`;
   const read = !target.mechanism || !ports[target.mechanism.type].interactive;
   const index = targets.findIndex(entity => entity.id === target.id);
@@ -56,7 +59,8 @@ export function statusLine(world: World, state: StatusState) {
   const cargo = world.carriedCount > 1 ? ` · ${world.carriedCount} modules transportés`
     : world.carriedCount === 1 ? ' · Module transporté' : '';
   const prompt = targetPrompt(world, target, targets) + cargo;
-  const message = state.firstPerson
+  // On a phone the acts are on the things and under the thumbs: the line keeps what they do not say.
+  const message = state.touch ? cargo + (state.captureFailed ? ' · Capture indisponible, réessayez' : '') : state.firstPerson
     ? (world.can('camera')
       ? `Vue du robot · E · Photographier le cadre${state.captureFailed ? ' · Capture indisponible, réessayez' : state.photos ? ' · Photo disponible · P · Projeter' : ''}`
       : 'Vue du robot · A · Vue extérieure')
@@ -67,7 +71,8 @@ export function statusLine(world: World, state: StatusState) {
   // The percent is on the battery button at the upper right (HJ-2); the line keeps what asks for an act.
   const battery = world.room.battery && world.body.empty ? ' · Batterie épuisée : recommencez la salle' : world.room.battery ? charging(world) : '';
   // Nothing before a notice: no « · » to open the line.
-  return (message + grip + state.gripNotice + battery).replace(/^ · /, '');
+  const line = message + grip + state.gripNotice + battery;
+  return (state.touch ? line.replace(/ \([A-Z]\)/g, '') : line).replace(/^ · /, '');
 }
 
 /** The optional performance counter: frames per second (0 at rest), draw calls, software rendering. */

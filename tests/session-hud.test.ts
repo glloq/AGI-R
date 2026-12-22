@@ -12,6 +12,9 @@ it('la ligne d’état annonce l’action de E, puis la vue du robot et la photo
   expect(statusLine(world, { ...base, firstPerson: true })).toBe('Vue du robot · E · Photographier le cadre');
   expect(statusLine(world, { ...base, firstPerson: true, photos: 1 })).toContain('P · Projeter');
   expect(statusLine(world, { ...base, firstPerson: true, photos: 1, captureFailed: true })).toContain('Capture indisponible');
+  // A phone: no key is named, the acts are on the things (TACTILE-2).
+  expect(statusLine(world, { ...base, touch: true })).toBe('');
+  expect(statusLine(world, { ...base, touch: true, gripNotice: ' · Bras : posez d’abord l’objet (G)' })).toBe('Bras : posez d’abord l’objet');
   expect(statusLine(world, { ...base, projecting: true })).toContain(`angle ${projectionAngle(1.5)}°`);
 });
 
