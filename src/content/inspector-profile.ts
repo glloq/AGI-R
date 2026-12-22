@@ -126,5 +126,7 @@ export function foldKind(entity: Entity | undefined): string {
  */
 export function foldedAtFirst(entity: Entity | undefined, planned: boolean): readonly string[] {
   if (planned && (entity?.structure === 'wall' || entity?.structure === 'floor' || entity?.structure === 'ceiling' || entity?.structure === 'lintel')) return ['appearance'];
+  // INSPECTEUR-8: what the plan rebuilds itself (a lift's cabin and call plates) and an unseen volume have no look to choose first.
+  if (planned && entity?.structure && (entity.mechanism?.type === 'zone' || entity.id.startsWith('plan-lift-'))) return ['appearance'];
   return entity?.mechanism?.type === 'decal' ? ['links'] : [];
 }

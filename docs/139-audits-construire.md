@@ -68,6 +68,17 @@ Hauteur : porte à deux vantaux 2 113 → 1 575 px, linteau 2 112 → 1 269. Vol
 
 Hauteur du volet : Tuyaux 939 → 769 px, Électrique 1 112 → 959, Escaliers 1 275 → 1 092, Industrie 1 646 → 1 506.
 
+## INSPECTEUR-8 (2026-12-22) : les ouvertures sans rien à cliquer
+
+| Constat | Correction |
+| --- | --- |
+| Une arche ou un passage sans cadre ni linteau n'a aucune pièce dans la vue : absent de l'arborescence, et introuvable hors des outils Pièces et Portes | « Ouvertures sans cadre » dans l'arborescence, seulement s'il y en a ; un clic ouvre « Portes et trappes » sur l'ouverture |
+| Portes et trappes : l'ouverture choisie n'était pas marquée dans la liste | Sa ligne est entourée |
+| Une porte commandée changée en arche : refusée, mais l'arche restait affichée comme choisie | L'image de la porte réelle revient, et la raison est dite |
+| Cabine et plaques d'appel d'un ascenseur, volume d'approche d'un conduit : la grille des matériaux ouverte, alors que le plan les reconstruit ou qu'on ne les voit pas en jeu | « Apparence » repliée |
+| Messages des outils en gros caractères, coupés en bas du volet | Taille des autres textes de l'outil |
+
+Un clic dans la vue, à travers le trou, choisit toujours ce qui est derrière : on y prend plus souvent un objet de la pièce voisine.
+
 ## Reste à faire
-- Une arche ne se choisit que dans les outils Pièces et Portes.
 - Outil Conduits : après la fusion du fil qui le modifie.

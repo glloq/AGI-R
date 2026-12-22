@@ -24,6 +24,11 @@ export function openingPart(entities: readonly Pick<Entity, 'id'>[], doorId: str
   return ['door', 'frame', 'lintel', 'sill'].map(part => `plan-${part}-${doorId}`).find(id => entities.some(entity => entity.id === id));
 }
 
+/** The openings nothing stands for in the view (an arch, a hole without frame nor lintel): the scene tree lists them apart. */
+export function bareOpenings(room: Pick<Room, 'entities' | 'floorPlan'>): PlanDoor[] {
+  return (room.floorPlan?.doors ?? []).filter(door => !openingPart(room.entities, door.id));
+}
+
 /**
  * The opening whose hole a ray goes through first, up to storey `top`, and how far (m along a unit
  * direction): the caller compares it with the first solid thing hit.
@@ -59,6 +64,10 @@ export function openingCommanded(room: Pick<Room, 'links' | 'reactions'>, doorId
   return used.includes(`"${leaf}"`) || used.includes(`"${second}"`);
 }
 export const OPENING_COMMANDED = 'Cette porte est commandée dans « Orchestrer » (une réaction ou un fil) : retirez d’abord cette commande, puis supprimez la porte.';
+
+/** Whether a choice leaves the opening without a leaf (a passage, an arch, an open low passage): nothing to command then. */
+export const leafless = (pick: { readonly kind: PlanDoor['kind']; readonly look?: PlanDoor['look'] }): boolean => pick.kind === 'passage' || pick.kind === 'arch' || (pick.kind === 'crawl' && !pick.look);
+export const OPENING_NEEDS_LEAF = 'Cette porte est commandée dans « Orchestrer » (une réaction ou un fil) : elle garde son vantail. Retirez d’abord cette commande.';
 
 /** The plan without an opening: its wall is whole again. */
 export const withoutOpening = (plan: FloorPlan, doorId: string): FloorPlan => ({ ...plan, doors: plan.doors.filter(item => item.id !== doorId) });
