@@ -30,7 +30,7 @@ const COMMANDS: readonly { readonly title: string; readonly rows: readonly Comma
     { label: 'Distance de la vue', keys: [], also: 'molette' },
   ] },
   { title: 'Agir', rows: [
-    { label: 'Interagir, ouvrir', keys: ['E'], also: 'clic' },
+    { label: 'Interagir, ouvrir', keys: ['E'], also: 'bouton sur l’objet' },
     { label: 'Cible suivante', keys: ['Tab'] },
     { label: 'Sortir, ranger les bras', keys: ['R'], needs: 'gripper' },
     { label: 'Saisir, poser (bras sortis)', keys: ['G'], needs: 'gripper' },

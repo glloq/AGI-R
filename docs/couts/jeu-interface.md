@@ -18,3 +18,4 @@
 - **OPTIM-2a** (2026-12-20, docs/119, ADR 0191) : lecteur de sons (11,9 ko gz) en import dynamique, demandé au départ du jeu en parallèle du niveau, remplaçant muet avant son arrivée : jeu 473,0 → 463,6 ko.
 - **OPTIM-2b, 2c** (2026-12-20) : borne d'arcade en lot de décor 31 (−1,7 ko) ; jeu construit à part du Lab (−25,5 ko) : **436,4 ko**.
 - **MUSIQUE-1** (2026-12-22, docs/136, ADR 0208) : musiques à quatre pistes des haut-parleurs, +0,9 ko gz au démarrage (438,6 → 439,5 ko) ; moteur et instruments (4,3 ko gz) à la demande. Une note = une source et un gain, 16 voix (8 en Éco), instruments fabriqués une fois : 1 à 1,6 Mio dans la mémoire audio du profil, 0,7 au plus sur « PC ancien ».
+- **TACTILE-1** (2026-12-22, docs/142, ADR 0214) : boutons d’action sur les objets, +0,5 ko gz au démarrage (446,9 → 447,4 ko), leur affichage à la demande. Liste refaite seulement quand elle change, positions en transformation CSS après une image dessinée ; aucun appel de dessin.

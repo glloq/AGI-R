@@ -3760,6 +3760,32 @@ export class World {
     return rotated;
   }
 
+  /** The thing G would take from here, arms out or not (TACTILE-1: its button is on it). */
+  get gripTarget(): Entity | undefined {
+    if (this.gripper.held || !this.can('gripper')) return undefined;
+    const palm = this.gripper.front(this.player, this.heading, gripHeight);
+    const origin: Position = [this.player[0], palm[1], this.player[2]];
+    let nearest: Entity | undefined;
+    let reach = 0.23;
+    for (const entity of this.room.entities) {
+      if (!entity.grippable) continue;
+      const contact = this.position(entity);
+      const distance = Math.hypot(contact[0] - palm[0], contact[1] - palm[1], contact[2] - palm[2]);
+      const inFront = (contact[0] - origin[0]) * (palm[0] - origin[0]) +
+        (contact[2] - origin[2]) * (palm[2] - origin[2]) > 0;
+      if (distance <= reach && inFront && this.obstruction(origin, contact, 0, undefined, 'robot') >= 1) {
+        nearest = entity;
+        reach = distance;
+      }
+    }
+    return nearest;
+  }
+
+  /** The held thing turns with R and T (mirrors, lenses, splitters, prisms). */
+  get turnsHeld() {
+    return this.gripper.turnsHeld && this.can('gripper');
+  }
+
   toggleGrip(): 'picked' | 'placed' | 'blocked' | 'empty' {
     const held = this.gripper.held;
     // Without the gripper nothing is picked up; an object already held can always be put down.
@@ -3785,19 +3811,7 @@ export class World {
       undo();
       return 'blocked';
     }
-    let nearest: Entity | undefined;
-    let reach = 0.23;
-    for (const entity of this.room.entities) {
-      if (!entity.grippable) continue;
-      const contact = this.position(entity);
-      const distance = Math.hypot(contact[0] - palm[0], contact[1] - palm[1], contact[2] - palm[2]);
-      const inFront = (contact[0] - origin[0]) * (palm[0] - origin[0]) +
-        (contact[2] - origin[2]) * (palm[2] - origin[2]) > 0;
-      if (distance <= reach && inFront && this.obstruction(origin, contact, 0, undefined, 'robot') >= 1) {
-        nearest = entity;
-        reach = distance;
-      }
-    }
+    const nearest = this.gripTarget;
     if (!nearest) return 'empty';
     this.gripper.take(nearest, this.heading);
     if (this.commitOutputs([], true)) return 'picked';

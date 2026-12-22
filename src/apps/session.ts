@@ -59,6 +59,7 @@ import { metricsLine, statusLine } from './session-hud';
 import { capturePhoto } from './session-photo';
 import { controlPresence, LENS, mountRobotViewHud } from './robot-view-hud';
 import type { mountKeyHints } from './key-hints-hud';
+import type { ActionSpotsHud } from './action-spots-hud';
 import { mountCapabilityHud } from './capability-hud';
 import { mountRobotModeHud } from './robot-mode-hud';
 import { mountLiftPanelHud } from './lift-panel-hud';
@@ -634,12 +635,9 @@ export function startSession(
   let chosenAmong = '';
   /** Orbit before the camera framed a focused object (restored when the panel closes). */
   let framedFrom: Orbit | undefined;
-  const interactButton = document.createElement('button');
-  interactButton.type = 'button';
-  interactButton.className = 'interact-button';
-  interactButton.dataset.interact = '';
-  interactButton.hidden = true;
-  host.append(interactButton);
+  /** The action buttons on the things (TACTILE-1, docs/142), loaded once the room plays. */
+  let actionSpotsHud: ActionSpotsHud | undefined;
+  let spotsKey = '';
   function targets() {
     const list = world.interactables();
     if (chosenTarget && list.map(entity => entity.id).join() !== chosenAmong) chosenTarget = undefined;
@@ -861,12 +859,32 @@ export function startSession(
     }
     focusPanel.activate(target);
   }
-  interactButton.onclick = () => {
-    const { target } = targets();
-    if (!readyToSimulate() || paused || firstPerson) return;
-    if (target) activate(target);
-    else if (world.foldOffer()) queue.push({ type: 'fold' });
-  };
+  function loadActionSpots() {
+    if (options.autopilot || actionSpotsHud) return;
+    void import('./action-spots-hud').then(({ mountActionSpots }) => {
+      if (signal.aborted) return;
+      const ready = (act: () => void) => () => { if (readyToSimulate() && !paused) { act(); wake(); } };
+      actionSpotsHud = mountActionSpots(host, world, (point, margin) => view.projectInside(point, margin), {
+        use: entity => ready(() => {
+          const list = world.interactables();
+          if (!list.includes(entity)) return;
+          choose(list, entity);
+          // The robot view opens no panel: what is offered there acts at once.
+          if (firstPerson) direct(entity);
+          else activate(entity);
+        })(),
+        // « Saisir » brings the arms out first (greg's mock-up): the thing waits for them.
+        grip: ready(() => {
+          if (!world.heldObject && !world.arms) queue.push({ type: 'arms' });
+          queue.push({ type: 'grip' });
+        }),
+        turn: direction => ready(() => queue.push({ type: 'rotate-grip', direction }))(),
+        fold: ready(() => queue.push({ type: 'fold' })),
+      });
+      spotsKey = '-';
+      wake();
+    }, () => undefined);
+  }
   function suspend() {
     pressed.clear();
     queue.length = 0;
@@ -1615,7 +1633,6 @@ export function startSession(
   // What the loop last wrote in the page, kept here rather than read back at every pass.
   let gaugeHidden: boolean | undefined;
   let statusShown: string | undefined;
-  let buttonShown: string | undefined;
 
   function loop(time: number) {
     // The loading card (or the start screen) is painted once before the first frame, whose shader
@@ -1832,6 +1849,7 @@ export function startSession(
             browserEvent('enter');
             if (!options.editable) view.warmShaders(warmPlan());
             focusPanel.preload();
+            loadActionSpots();
           };
           if (held) afterRelease = optional;
           else optional();
@@ -2015,13 +2033,16 @@ export function startSession(
       if (statusShown !== statusMessage) status.textContent = statusShown = statusMessage;
       expose('target', target?.id ?? '');
       expose('targets', String(list.length));
-      // Touch and mouse: the same action as E, on the target the HUD names.
-      const fold = target || firstPerson || paused || editorCamera() ? undefined : world.foldOffer();
-      const button = !firstPerson && !paused && !editorCamera() && !focusPanel.open && !terminalUi?.busy
-        ? target ? `E · ${target.label}` : fold ? `E · ${fold === 'compact' ? 'Se replier' : 'Se redresser'}` : '' : '';
-      if (buttonShown !== button) {
-        interactButton.textContent = buttonShown = button;
-        interactButton.hidden = !button;
+      // Touch and mouse: the same actions as E, G, R and T, on the things themselves (TACTILE-1).
+      if (actionSpotsHud) {
+        const offered = !paused && !editorCamera() && !focusPanel.open && !terminalUi?.busy && cinematicLock() === 'none' && !world.capsules.starting;
+        const key = offered ? `${world.revision}|${world.player.join()}|${world.heading}|${firstPerson}|${target?.id ?? ''}` : '';
+        if (key !== spotsKey) {
+          spotsKey = key;
+          const fold = target || firstPerson ? undefined : world.foldOffer();
+          expose('actionSpots', actionSpotsHud.update(offered ? { targets: list, target, firstPerson, fold: fold && (fold === 'compact' ? 'Se replier' : 'Se redresser') } : undefined));
+        }
+        if (draw) actionSpotsHud.move();
       }
       focusPanel.refresh();
       terminalUi?.refresh(time);
@@ -2612,7 +2633,7 @@ export function startSession(
       ziaUi?.dispose();
       jumpLayer?.remove();
       chargeGauge.remove();
-      interactButton.remove();
+      actionSpotsHud?.dispose();
       focusPanel.dispose();
       terminalUi?.dispose();
       notes.dispose();
