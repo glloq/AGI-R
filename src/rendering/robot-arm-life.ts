@@ -24,6 +24,8 @@ const PROFILES: Readonly<Record<'tall' | 'humanoid', LifeProfile>> = {
 /** Turn (rad/s) that lifts an arm all the way, and the acceleration (m/s²) that swings it the most. */
 const FULL_TURN = 1.6;
 const FULL_ACCEL = 2.5;
+/** The arms balance a turn only on the way (greg 2026-12-22): fully from this speed (m/s), not at all on the spot. */
+const FULL_SPEED = 0.4;
 /** Looser than the hull's springs: the arms arrive after it and swing once more. */
 const LOOSE = { frequency: 6, damping: 0.38 } as const;
 /** At rest: a small gesture this long (s), a pause between two, none once still for `asleep` (s). */
@@ -74,7 +76,8 @@ export class ArmLife {
       return undefined;
     }
     const clamp = (value: number) => Math.max(-1, Math.min(1, value));
-    const turning = clamp(motion.turn / FULL_TURN);
+    // Backing up, the turn's inside is on the other side, as for the hull's lean (robot-beta.ts).
+    const turning = clamp(motion.turn / FULL_TURN) * clamp(motion.speed / FULL_SPEED);
     const pulling = clamp(motion.accel / FULL_ACCEL);
     const balance = this.balance.update(turning, seconds);
     const lag = this.lag.update(pulling, seconds);
@@ -87,7 +90,7 @@ export class ArmLife {
     this.busy = settling || flick !== undefined || !this.balance.settled(turning, 4e-3) || !this.lag.settled(pulling, 4e-3);
     const arm = (side: Side): ArmPose => {
       const weight = this.weight[side];
-      // Turning left (+), the left arm lifts and the right one comes in.
+      // Turning left (+) on the way, the left arm lifts and the right one comes in.
       const lift = side === 'L' ? balance : -balance;
       const aside = Math.max(0, profile.open + lift * (lift > 0 ? profile.raise : profile.tuck));
       const own = flick?.side === side || flick?.kind === 2 ? flick : undefined;
