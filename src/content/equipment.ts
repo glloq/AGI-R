@@ -269,7 +269,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   // easiest to the hardest for the player; solved, it gives its signal (a light, a door…).
   minigame: {
     name: 'Mini-jeux',
-    help: 'Une borne d’arcade : son jeu (18, du plus simple au plus dur) se choisit dans l’inspecteur ; réussi, il donne son signal.',
+    help: 'Choisissez une génération et son jeu dans l’inspecteur. Une victoire active le signal de la borne.',
     types: [],
     // MJ-12 (greg 2026-12-13): one cabinet; its game is chosen in the inspector.
     models: [{ value: 'prefab:arcade-cabinet', label: 'Borne d’arcade' }],

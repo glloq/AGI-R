@@ -7,7 +7,7 @@ import { gridPress, lightsSolved, type PipeGrid } from '../../src/content/grid-g
 // JEUX-1, JEUX-2, JEUX-3 (docs/115) : la fiche d'un mini-jeu suit chaque réglage sur place, le jeu
 // se joue dans la fiche (« Jouer ici »), et chaque jeu a six niveaux, de Découverte à Maître.
 import { expect, test } from '@playwright/test';
-import { fixtureRoom, openTestRoom, openTool } from './helpers';
+import { fixtureRoom, openTestRoom, openTool, openFiles } from './helpers';
 import { hooks } from './ui';
 
 test('fiche du mini-jeu : mise à jour sur place, jeu jouable dans la fiche, six niveaux', async ({ page }) => {
@@ -162,8 +162,12 @@ test('ARC-01 · une borne neuve propose les seuls titres publiés par générati
     await select.selectOption(id);
     await expect(sheet).toHaveAttribute('data-grid-settings', current);
     await expect(sheet).toContainText('Remplacer le catalogue');
-    await sheet.locator('[data-mini-apply]').click();
     const published = { g0: ['lights', 'wheels', 'sliding', 'maze', 'black-box'], g1: ['target', 'pairs', 'sequence', 'shooter', 'dodge', 'paddle', 'snake', 'bricks'], g2: ['pipes', 'crates', 'crossing', 'rhythm', 'detector', 'tunnel', 'fault-finder', 'synchronizer', 'factory-flow'], g3: ['classifier', 'microcode'] };
+    await expect(sheet.locator('button[data-grid-game]')).toHaveCount(published[id].length);
+    for (const title of published[id]) await expect(sheet.locator(`button[data-grid-game="${title}"]`)).toBeVisible();
+    await expect(sheet.locator('[data-mini-preview]')).toHaveAttribute('data-mini-preview', game);
+    await expect(sheet.locator('[data-grid-choice]')).toHaveCount(published[id].length);
+    await sheet.locator('[data-mini-apply]').click();
     await expect(sheet.locator('button[data-grid-game]')).toHaveCount(published[id].length);
     for (const title of published[id]) await expect(sheet.locator(`button[data-grid-game="${title}"]`)).toBeVisible();
     await expect(sheet).toHaveAttribute('data-grid-settings', game);
@@ -371,4 +375,48 @@ for (const group of ['G1 action', 'G2 industrie']) test.describe(group, () => {
       expect(await records()).toBe(before);
     }
   });
+});
+
+test('ARC-Lab · convertir une borne historique, annuler, enregistrer et rouvrir', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const open = async (room: ReturnType<typeof legacyCabinetRoom>, name: RegExp) => {
+    await openTestRoom(page, room, { atelier: 'construire' });
+    const left = page.locator('[data-panel="left"]');
+    await left.locator(hooks.leftTab.outils).click();
+    await openTool(left, 'Mini-jeux');
+    await left.locator('[data-equipment-item]').filter({ hasText: name }).click();
+  };
+  await open(legacyCabinetRoom(), /Raquettes moyen/);
+  const sheet = page.locator('[data-grid-settings]');
+  const select = sheet.locator('[data-mini-generation]');
+  const games = sheet.locator('button[data-grid-game]');
+  await expect(games).toHaveCount(18);
+  await select.selectOption('g2');
+  await expect(games).toHaveCount(9);
+  await sheet.getByRole('button', { name: 'Annuler', exact: true }).click();
+  await expect(games).toHaveCount(18);
+  await select.selectOption('g0');
+  await expect(games).toHaveCount(5);
+  await select.selectOption('g3');
+  await expect(games).toHaveCount(2);
+  await sheet.locator('[data-grid-size]').selectOption('6');
+  await sheet.locator('button[data-grid-game="microcode"]').click();
+  await expect(sheet.locator('[data-mini-preview]')).toHaveAttribute('data-mini-preview', 'microcode');
+  await sheet.locator('[data-mini-apply]').click();
+  const dialog = await openFiles(page, 'Exporter');
+  const download = page.waitForEvent('download');
+  await dialog.locator('[data-room-export]').click();
+  const chunks: Buffer[] = [];
+  for await (const part of await (await download).createReadStream()) chunks.push(part as Buffer);
+  await dialog.locator(hooks.fermer).click();
+  const saved = JSON.parse(Buffer.concat(chunks).toString());
+  const terminal = saved.entities.find((item: { id: string }) => item.id === 'cabinet').mechanism;
+  expect(terminal.prompt).toBe('Raquettes');
+  expect(terminal.grid).toEqual({ game: 'microcode', generation: 'g3', size: 6, seed: 3001 });
+  await open(saved, /Microcode/i);
+  await expect(select).toHaveValue('g3');
+  await expect(sheet.locator('[data-grid-size]')).toHaveValue('6');
+  await expect(games).toHaveCount(2);
+  await sheet.locator('[data-mini-play]').click();
+  await expect(sheet.locator('canvas[data-mini-game="microcode"]')).toBeFocused();
 });

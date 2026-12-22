@@ -23,3 +23,9 @@
 .mini-game-here-bar { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
 .mini-game-here-bar button { flex: none; }
 .mini-game-here-bar .mini-game-start { margin: 0; font-size: 11px; line-height: 1.3; }
+.grid-game-settings .mini-game-picker { grid-template-columns: repeat(auto-fit, minmax(min(104px, 100%), 1fr)); gap: 6px; }
+.grid-game-settings .mini-game-picker button { display: flex; align-items: center; gap: 5px; min-height: 40px; font-size: 12px; text-align: left; overflow-wrap: anywhere; }
+.grid-game-settings .mini-game-picker svg { flex: none; width: 20px; height: 20px; }
+.grid-game-settings [data-mini-generation] { width: 100%; min-height: 36px; font-weight: 600; }
+.mini-proposal { display: grid; grid-template-columns: 1fr auto; gap: 6px; padding: 8px; border-left: 3px solid #ecb653; background: #ecb65314; font-size: 12px; }
+.mini-proposal span { grid-column: 1 / -1; }
