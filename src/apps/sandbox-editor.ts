@@ -159,6 +159,8 @@ export interface EditorHost {
   session(): Session;
   /** Replaces the session with this room; `editable` builds the edit view, paused. */
   rebuild(room: Room, editable: boolean): void;
+  /** Before « Tester » or « Éditer »: resolves once the loading window is painted, if that load is a long one. */
+  beforeSwitch?(room: Room, editable: boolean): Promise<void>;
   /** Opens « Orchestrer » on a reaction, or starts one from the selection (docs/45). */
   reactions?(request: { readonly open: string } | { readonly create: 'when' | 'do' }): void;
   /** Opens a line of the level's logic in the atelier that edits it (docs/140). */
@@ -1224,14 +1226,24 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   /** Those lights as the view builds them, their place and size apart: a moved lamp keeps its look. */
   const lightLooks = (room: Room) => room.entities.filter(lit).map(item => JSON.stringify({ ...item, position: undefined, size: undefined })).join();
   /**
+   * The level settings the edit view is built from. Left out: the engine's, applied live (shadow
+   * filter, lamp shadow), and those nothing shows while editing (docs/154): sounds, voices, loading
+   * messages, falls, Ghost and Browser Protocol, resource budgets. « Tester » builds the room from the
+   * document, with all of them.
+   */
+  const builtSettings = (room: Room) => JSON.stringify({
+    ...room.settings, engine: undefined, resources: undefined, loading: undefined, browserProtocol: undefined, ghostProtocol: undefined,
+    fall: undefined, fallHold: undefined, actionSounds: undefined, materialSounds: undefined, audio: undefined, soundLibrary: undefined,
+    soundFiles: undefined, voices: undefined, lexicon: undefined,
+  });
+  /**
    * Battery and level settings are built once per view: those changes need a new edit view. A
    * lamp or the start that moved does not (lot BUGS-1, greg 2026-12-16), nor a lamp added, removed
    * or set otherwise (lot LAMPES-1): the view changes them in place, the camera stays put.
    */
   function needsRebuild(before: Room, after: Room) {
     return JSON.stringify(before.battery) !== JSON.stringify(after.battery) ||
-      // Engine settings are applied live (shadow filter, lamp shadow): no new view for them.
-      JSON.stringify({ ...before.settings, engine: undefined }) !== JSON.stringify({ ...after.settings, engine: undefined });
+      builtSettings(before) !== builtSettings(after);
   }
 
   /** A new edit view for `next`, the camera kept where it looked. */
@@ -1464,7 +1476,17 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }
 
   toggle.classList.add('has-icon');
-  toggle.onclick = () => { if (editing()) leave(); else void enter(); };
+  let switching = false;
+  toggle.onclick = async () => {
+    if (switching) return;
+    switching = true;
+    try {
+      await host.beforeSwitch?.(draft ?? host.session().world.room, !editing());
+    } finally {
+      switching = false;
+    }
+    if (editing()) leave(); else void enter();
+  };
 
   // Pointer: capture phase on the stage, before the session's orbit handler on the canvas.
   stage.addEventListener('pointerdown', event => {

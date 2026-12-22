@@ -6,6 +6,7 @@
  * forget such a failure (a later click tries again) and the Lab says why, with a button that
  * reloads the page once the draft of the room is written.
  */
+import { labPart } from '../loading/lab-loader';
 import './lab-outdated.css';
 
 const EVENT = 'agi-lab-outdated';
@@ -26,11 +27,12 @@ export function tellMissingChunk(error: unknown) {
 /**
  * A lazy part of the Lab: loaded once, but a failed load is not kept, so the next request tries
  * again; a missing module of the build tells the Lab (its notice), any other error is thrown.
+ * `label` names it in the loading window when it is slow to come (docs/154).
  */
-export function lazyPart<T>(load: () => Promise<T>) {
+export function lazyPart<T>(label: string, load: () => Promise<T>) {
   let pending: Promise<T> | undefined;
   return async (): Promise<T | undefined> => {
-    pending ??= load();
+    pending ??= labPart(label, load());
     try {
       return await pending;
     } catch (error) {

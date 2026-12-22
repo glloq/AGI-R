@@ -38,6 +38,8 @@ test('explique explicitement l’absence de WebGL 2', async ({ page }) => {
 });
 
 test('affiche le démarrage avant le moteur et joue en chargement économique', async ({ page }) => {
+  // The choice of « Réglages du Lab » (« Chargement de la prochaine scène »), kept in the browser.
+  await page.addInitScript(() => localStorage.setItem('agi-r-loading-v1', 'eco'));
   let resumeImport!: () => void;
   const runtime = new Promise<void>(resolve => { resumeImport = resolve; });
   await page.route(/\/assets\/lab-[^/]+\.js$/, async route => {
@@ -46,13 +48,11 @@ test('affiche le démarrage avant le moteur et joue en chargement économique', 
   });
   try {
     const requestedRuntime = page.waitForRequest(/\/assets\/lab-[^/]+\.js$/);
-    // The classic screen and its « Chargement » choice (`?boot=classique`; the Neural Boot has none).
-    await page.goto('./?page=sandbox&scene=complexe&boot=classique', { waitUntil: 'commit' });
+    await page.goto('./?page=sandbox&scene=complexe', { waitUntil: 'commit' });
     await requestedRuntime;
-    const boot = page.getByRole('region', { name: 'Démarrage du R-01' });
-    await expect(boot).toContainText('Chargement du moteur');
+    const boot = page.getByRole('region', { name: 'Chargement du Lab' });
+    await expect(boot).toContainText('Moteur et interface');
     await expect(page.locator('canvas[data-robot-model]')).toHaveCount(0);
-    await boot.getByRole('combobox', { name: 'Chargement', exact: true }).selectOption('eco');
     resumeImport();
     const canvas = page.locator('canvas[data-robot-model]');
     await expect(canvas).toHaveAttribute('data-loading-mode', 'eco');
@@ -74,61 +74,60 @@ test('affiche le démarrage avant le moteur et joue en chargement économique', 
   }
 });
 
-test('démarrage V5 : plein écran animé au premier chargement, carte compacte ensuite', async ({ page }) => {
-  // Every time #boot becomes visible: compact or not, its width against the window, transmission shown.
-  await page.addInitScript(() => {
-    const shows: { compact: boolean; wide: boolean; transmission: boolean }[] = [];
-    (window as unknown as { bootShows: typeof shows }).bootShows = shows;
-    document.addEventListener('DOMContentLoaded', () => {
-      const boot = document.getElementById('boot')!;
-      const record = () => {
-        if (boot.hidden) return;
-        shows.push({
-          compact: boot.classList.contains('boot--compact'),
-          wide: boot.getBoundingClientRect().width >= window.innerWidth - 1,
-          transmission: !boot.querySelector<HTMLElement>('.boot-transmission')!.hidden,
-        });
-      };
-      record();
-      new MutationObserver(record).observe(boot, { attributes: true, attributeFilter: ['hidden'] });
-    });
-  });
+test('fenêtre de chargement du Lab : le cube, les vraies étapes, et rien pour une attente courte (docs/154)', async ({ page }) => {
   let resumeImport!: () => void;
   const runtime = new Promise<void>(resolve => { resumeImport = resolve; });
   await page.route(/\/assets\/lab-[^/]+\.js$/, async route => {
     await runtime;
     await route.continue();
   });
+  const boot = page.locator('#boot');
   try {
-    // The classic screen (kept behind `?boot=classique`; the Lab opens on its Neural Boot by default).
-    await page.goto('./?page=sandbox&scene=noir&boot=classique', { waitUntil: 'commit' });
-    const boot = page.getByRole('region', { name: 'Démarrage du R-01' });
-    const screen = page.locator('#boot-logo-screen');
-    await expect(boot).toContainText('Chargement du moteur');
-    await expect(screen).toHaveClass(/\brun\b/);
-    await expect(page.locator('#boot')).not.toHaveClass(/boot--compact/);
-    // A fictional transmission is shown at once, apart from the real status.
-    const transmission = page.locator('[data-boot-transmission]');
-    await expect(transmission).not.toBeEmpty();
-    await expect(page.locator('[data-boot-message]')).toHaveText('Chargement du moteur…');
-    resumeImport();
-    await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
-    await expect(boot).toBeHidden();
-    await expect(screen).toHaveClass(/\bdone\b/);
-    await expect(screen).not.toHaveClass(/\brun\b/);
-    await expect(page.locator('#boot')).toHaveClass(/boot--compact/);
-    // Later load (another scene): compact card over the view, no transmission before 1.5 s.
-    await chooseScene(page, 'complexe');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Complexe');
-    await expect(boot).toBeHidden();
-    const shows = await page.evaluate(() => (window as unknown as { bootShows: { compact: boolean; wide: boolean; transmission: boolean }[] }).bootShows);
-    expect(shows[0]).toMatchObject({ compact: false, wide: true });
-    const later = shows.slice(1);
-    expect(later.length).toBeGreaterThan(0);
-    for (const show of later) expect(show).toEqual({ compact: true, wide: false, transmission: false });
+    await page.goto('./studio/?page=sandbox&scene=noir', { waitUntil: 'commit' });
+    await expect(boot.locator('.lab-cube')).toBeVisible();
+    await expect(page.locator('#neural-boot')).toHaveCount(0);
+    // Real steps: what is still being fetched, and what has arrived.
+    await expect(boot.locator('[data-load-log]')).toContainText('[>>] Moteur et interface');
+    await expect(boot.locator('[data-load-log]')).toContainText('[OK] Mécanismes et sons');
+    // Nothing is known of this load yet: no time announced.
+    await expect(boot.locator('[data-load-time]')).toBeEmpty();
   } finally {
     resumeImport();
   }
+  await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
+  await expect(boot).toBeHidden();
+  // Each load leaves its time in this browser: a long one is announced the next time, a short one silent.
+  const times = () => page.evaluate(() => JSON.parse(localStorage.getItem('agi-r-lab-load-times') ?? '{}') as Record<string, number>);
+  const [key] = Object.keys(await times()).filter(name => name.startsWith('page'));
+  expect(key).toBeDefined();
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    (window as unknown as { shows: string[] }).shows = seen;
+    const boot = document.querySelector<HTMLElement>('#boot')!;
+    new MutationObserver(() => { if (!boot.hidden) seen.push(boot.querySelector('[data-load-time]')!.textContent!); })
+      .observe(boot, { attributes: true, attributeFilter: ['hidden'] });
+  });
+  const shows = () => page.evaluate(() => (window as unknown as { shows: string[] }).shows.splice(0));
+  const edit = page.locator('[data-edit-mode]');
+  const ready = () => expect(page.locator('.stage canvas[data-robot-model]')).toHaveAttribute('data-robot-model', 'lowpoly');
+  const keyed = (kind: string) => expect.poll(async () => Object.keys(await times()).find(name => name.startsWith(kind))).toBeDefined();
+  await edit.click();
+  await keyed('edit:');
+  await ready();
+  expect(await shows()).toEqual(['']);
+  await edit.click();
+  await ready();
+  await expect(boot).toBeHidden();
+  await shows();
+  // As on a slow computer: 6 s last time.
+  await page.evaluate(() => {
+    const times = JSON.parse(localStorage.getItem('agi-r-lab-load-times')!) as Record<string, number>;
+    localStorage.setItem('agi-r-lab-load-times', JSON.stringify(Object.fromEntries(Object.keys(times).map(name => [name, 6000]))));
+  });
+  await edit.click();
+  await expect(edit).toHaveAttribute('aria-pressed', 'true');
+  await expect(boot).toBeHidden();
+  expect(await shows()).toEqual(['environ 6 s']);
 });
 
 test('la carte de chargement est réellement peinte et la page ne gèle pas après « prêt »', async ({ page }) => {
@@ -146,7 +145,7 @@ test('la carte de chargement est réellement peinte et la page ne gèle pas apr�
   });
   await page.goto('./?page=sandbox&scene=noir');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
-  const boot = page.getByRole('region', { name: 'Démarrage du R-01' });
+  const boot = page.getByRole('region', { name: 'Chargement du Lab' });
   await expect(boot).toBeHidden();
   // The catalogue is not shown in play: no second WebGL context for its pictures (C4).
   await expect(page.locator('[data-catalog-item] img[src]')).toHaveCount(0);
@@ -177,21 +176,17 @@ test('la carte de chargement est réellement peinte et la page ne gèle pas apr�
   expect(freeze).toBeLessThan(Math.min(1400, Math.max(600, 5 * median)));
 });
 
-test('démarrage V5 : mouvement réduit, logo directement stabilisé', async ({ page }) => {
+test('fenêtre de chargement du Lab : mouvement réduit, le cube ne tourne pas', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  // The classic screen, kept behind `?boot=classique`.
-  await page.goto('./?page=sandbox&scene=noir&boot=classique');
-  await openTestRoom(page, fixtureRoom('salles/switch'), { start: 'sandbox' });
-  const screen = page.locator('#boot-logo-screen');
-  await expect(screen).toHaveClass(/\bdone\b/);
-  await expect(screen).not.toHaveClass(/\brun\b/);
+  await page.goto('./studio/?page=sandbox&scene=noir', { waitUntil: 'commit' });
+  await expect.poll(() => page.locator('.lab-cube > div').evaluate(cube => getComputedStyle(cube).animationName)).toBe('none');
 });
 
 test('affiche la récupération WebGL et reprend après restauration du contexte', async ({ page }) => {
   await page.goto('./?page=sandbox');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-model', 'lowpoly');
-  const boot = page.getByRole('region', { name: 'Démarrage du R-01' });
+  const boot = page.getByRole('region', { name: 'Chargement du Lab' });
   await canvas.evaluate(element => {
     const extension = (element as HTMLCanvasElement).getContext('webgl2')?.getExtension('WEBGL_lose_context');
     if (!extension) throw new Error('Extension de test WebGL indisponible.');

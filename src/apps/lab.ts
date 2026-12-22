@@ -5,7 +5,8 @@ import type { GraphicsProfile } from '../core/profile-advisor';
 import { viewAids } from './view-aids-pref';
 import { editPivotShown } from './edit-pivot-pref';
 import { writeStudioDraft } from './studio-draft';
-import { loadingMode, nextPaint, reportBoot, saveLoadingMode, type LoadingMode } from '../loading/browser';
+import { loadingMode, reportBoot, saveLoadingMode, type LoadingMode } from '../loading/browser';
+import { beginLabLoad, expectLabLoad, labPart } from '../loading/lab-loader';
 import { findLabScene, labCatalog, labShowcase, resolveLabScene, type LabScene } from '../content/lab-catalog';
 import { download, ensureSceneOption, fillGroupedOptions, graphicsProfile, labRobotBoot } from './layout';
 import { studioLayout } from './studio-shell';
@@ -183,11 +184,12 @@ export function mount(host: HTMLElement) {
       return false;
     }
     if (token !== generation || !mounted) return false;
+    // Time of a scene's load, kept for the next one (docs/154).
+    const loadKey = `play:${String((room as { id?: unknown }).id)}`;
     if (active) {
-      // The loading card is on screen before the running scene is freed and the next one built
+      // The loading window is on screen before the running scene is freed and the next one built
       // (docs/32 § 6, C1): both steps block the page for a while.
-      reportBoot(stage, { state: 'loading', text: 'Préparation de la scène…' });
-      await nextPaint();
+      await beginLabLoad(loadKey, `Niveau « ${selected.label} »`);
       if (token !== generation || !mounted) return false;
     }
     const previous = active ? session.world.room.id : undefined;
@@ -198,6 +200,7 @@ export function mount(host: HTMLElement) {
       // A GLB imported for this room keeps dressing it; another room drops it.
       const parsedId = (room as { id?: unknown }).id;
       if (roomModel && roomModel.roomId !== parsedId) dropModel();
+      expectLabLoad(loadKey);
       session = startSession(stage, room, roomModel?.model, undefined, undefined, { profile: profile.value, robotBoot: labRobotBoot(), onRestart: () => void reset() });
       active = true;
       if (debugLayers.physics || debugLayers.colliders || debugLayers.zones) setDebug({});
@@ -234,6 +237,7 @@ export function mount(host: HTMLElement) {
     if (active) session.dispose();
     active = false;
     if (roomModel && roomModel.roomId !== room.id) dropModel();
+    expectLabLoad(`${editable ? 'edit' : 'play'}:${room.id}`);
     // Entities added since the import have no GLB root: the view draws them with the kit.
     session = startSession(stage, room, roomModel?.model, undefined, undefined, {
       editable, profile: profile.value, robotBoot: labRobotBoot(), ...(start ? { start } : {}),
@@ -278,7 +282,7 @@ export function mount(host: HTMLElement) {
   let editing: LabEditing | undefined;
   let editingLoad: Promise<LabEditing> | undefined;
   function ensureEditing() {
-    editingLoad ??= import('./lab-editing').then(({ mountLabEditing }) => {
+    editingLoad ??= labPart('Outils d’édition', import('./lab-editing')).then(({ mountLabEditing }) => {
       const tools = editing = mountLabEditing({
         host, stage,
         session: () => session,
@@ -560,7 +564,7 @@ export function mount(host: HTMLElement) {
     currentStation = stationSelect.value || undefined;
     if (await reset()) history.replaceState(history.state, '', sceneUrl);
   };
-  reportBoot(stage, { state: 'loading', text: 'Chargement de la scène…' });
+  reportBoot(stage, { state: 'loading', text: `Niveau « ${initial.label} »` });
   // Back from the 2D plan: the room edited there comes straight back into the 3D editor (same
   // world); the default scene is not loaded first.
   const fromPlan = new URLSearchParams(location.search).has('draft');
@@ -591,6 +595,8 @@ export function mount(host: HTMLElement) {
     if (!selected) return reset();
     const token = ++generation;
     let room: Room;
+    // Fetched while the scene is read, not after; a failure is told by `ensureEditing` below.
+    void import('./lab-editing').catch(() => undefined);
     try {
       room = readRoom(await selected.load(currentStation));
     } catch {

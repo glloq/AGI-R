@@ -2,23 +2,6 @@ import { expect, test, type Page } from '@playwright/test';
 import { fixtureRoom, openTestRoom } from './helpers';
 import { hooks } from './ui';
 
-/** Records what the boot card shows (label and transmissions), even for very short loads. */
-async function watchBoot(page: Page) {
-  await page.addInitScript(() => {
-    const seen: string[] = [];
-    (window as unknown as { bootSeen: string[] }).bootSeen = seen;
-    new MutationObserver(() => {
-      const boot = document.querySelector('#boot');
-      if (!boot) return;
-      const label = boot.querySelector('.boot-transmission-label')?.textContent ?? '';
-      const text = boot.querySelector('[data-boot-transmission]')?.textContent ?? '';
-      const entry = `${label} | ${text}`;
-      if (text && seen[seen.length - 1] !== entry) seen.push(entry);
-    }).observe(document, { subtree: true, childList: true, characterData: true });
-  });
-}
-const bootSeen = (page: Page) => page.evaluate(() => (window as unknown as { bootSeen: string[] }).bootSeen);
-
 async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
   await page.locator(hooks.open.exporter).click();
@@ -29,8 +12,7 @@ async function downloadRoom(page: Page) {
   return JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
 }
 
-test('niveau : messages de chargement dès le premier chargement, journaux console et cookie du Browser Protocol', async ({ page, context }) => {
-  await watchBoot(page);
+test('niveau : journaux console et cookie du Browser Protocol', async ({ page, context }) => {
   const logs: { type: string; text: string }[] = [];
   page.on('console', message => { if (message.text().includes('[R-01/legacy]')) logs.push({ type: message.type(), text: message.text() }); });
   const foreign: string[] = [];
@@ -39,7 +21,6 @@ test('niveau : messages de chargement dès le premier chargement, journaux conso
   await openTestRoom(page, fixtureRoom('salles/browser-logs'), { start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  expect(await bootSeen(page)).toContain('ARCHIVES R-01 · SECTEUR B2 | Indexation des anciennes fiches de maintenance du relais B2…');
   // Written once the room is playable: one fictional log and the game cookie, limited to the game.
   await expect.poll(() => logs.length).toBe(1);
   expect(logs[0]).toEqual({ type: 'info', text: expect.stringContaining('Relais B2 : code de maintenance migré') });
@@ -61,7 +42,6 @@ test('niveau : messages de chargement dès le premier chargement, journaux conso
   await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
   await page.waitForTimeout(500);
   expect(logs).toHaveLength(2);
-  // A scene change shows the next level's card with the game's own label again.
   await openTestRoom(page, fixtureRoom('salles/switch'), { start: 'sandbox' });
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   expect(foreign).toEqual([]);
