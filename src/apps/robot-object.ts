@@ -16,15 +16,20 @@ export const ROBOT_OBJECT = '@robot';
 /** Footprint of R-01 facing −Z (m): the tracks across, the gripper to the back along. */
 const FOOTPRINT = { width: 0.42, depth: 0.5 } as const;
 
+/** Height of R-01 in its start mode, at its normal size (m). */
+const standing = (room: Pick<Room, 'settings'>) => robotDimensions.height + ROBOT_MODES[startRobotMode(room.settings?.robotModes)].neck.rest;
+
 /** What stands for R-01 in the editor: its start capsule, or `ROBOT_OBJECT`. */
 export const robotObjectId = (room: Pick<Room, 'entities'>) => startCapsule(room)?.id ?? ROBOT_OBJECT;
 
 /** The stand-in of a direct start; undefined when a capsule is what holds R-01. */
-export function robotObject(room: Pick<Room, 'entities' | 'spawn' | 'spawnHeading' | 'settings'>): Entity | undefined {
+export function robotObject(room: Pick<Room, 'entities' | 'spawn' | 'spawnHeading' | 'robotScale' | 'settings'>): Entity | undefined {
   if (startCapsule(room)) return undefined;
-  const height = Math.round((robotDimensions.height + ROBOT_MODES[startRobotMode(room.settings?.robotModes)].neck.rest) * 1000) / 1000;
+  const scale = room.robotScale ?? 1;
+  const tidy = (value: number) => Math.round(value * scale * 1000) / 1000;
+  const height = tidy(standing(room));
   const [x, y, z] = room.spawn;
-  const upright = { id: ROBOT_OBJECT, label: 'Robot R‑01', position: [x, y + height / 2, z], size: [FOOTPRINT.width, height, FOOTPRINT.depth], color: '#000000', solid: false } as Entity;
+  const upright = { id: ROBOT_OBJECT, label: 'Robot R‑01', position: [x, y + height / 2, z], size: [tidy(FOOTPRINT.width), height, tidy(FOOTPRINT.depth)], color: '#000000', solid: false } as Entity;
   return room.spawnHeading ? turnEntity(upright, room.spawnHeading) : upright;
 }
 

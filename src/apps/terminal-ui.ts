@@ -363,7 +363,7 @@ export function mountTerminalUi(host: HTMLElement, options: TerminalUiOptions) {
     const height = Math.max(1, host.clientHeight);
     const shot = frameTerminal({
       screen, box: { position, size: entity.size },
-      robot: { position: world.player, heading: world.heading, neck: world.body.head },
+      robot: { position: world.player, heading: world.heading, neck: world.body.head, scale: world.size.scale },
       kind: view, fov: settings.fov, aspect: width / height, text, layout: narrow ? 'bottom' : 'side',
       free: (a, b) => world.obstruction([...a], [...b], 0.07, entity.id, 'camera'),
     });

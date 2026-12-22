@@ -157,13 +157,14 @@ export class RobotBody {
   mode: RobotModeId = DEFAULT_ROBOT_MODE;
   charge: number | null;
 
-  constructor(readonly battery: BatteryConfig | undefined) {
+  /** `scale`: R-01's size in the level (robot.ts); `head` stays in metres of the normal size. */
+  constructor(readonly battery: BatteryConfig | undefined, private readonly scale = 1) {
     this.charge = battery ? battery.capacity * (battery.startPercent ?? 100) / 100 : null;
   }
 
   /** Total height used for collisions: the chassis plus the current neck extension. */
   get height() {
-    return robotDimensions.height + this.head;
+    return (robotDimensions.height + this.head) * this.scale;
   }
 
   get empty() {

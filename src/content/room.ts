@@ -1334,6 +1334,8 @@ export const roomDocumentSchema = z.strictObject({
   spawn: position,
   /** Where R-01 faces at the start (degrees, 0 towards −Z, 90 towards −X); absent: 0. A start capsule turns it itself. */
   spawnHeading: z.optional(num(-180, 180)),
+  /** R-01's size in the level, proportions kept (1: 38 cm tall); its speed and reach follow. Absent: 1. */
+  robotScale: z.optional(num(0.5, 2)),
   /** Global light. Absent: the standard light, without a sun (`STANDARD_LIGHTING`). */
   lighting: z._default(lightingSchema, STANDARD_LIGHTING),
   /**

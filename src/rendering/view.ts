@@ -733,6 +733,17 @@ export class View {
     return this.ledAt;
   }
 
+  /** R-01 drawn at its size in the level; a small one looks from nearer the walls. */
+  private sizeRobot(scale: number) {
+    if (this.robot.scale.x === scale) return;
+    this.robot.scale.setScalar(scale);
+    this.camera.near = 0.1 * Math.min(1, scale);
+    this.camera.updateProjectionMatrix();
+    // Read by the browser tests.
+    this.expose('robotScale', String(scale));
+    this.changes++;
+  }
+
   /** The head lamp in the robot's own frame (heading applied by its group): eye, aim, neck. */
   private placeLamp(aim: readonly number[], head: number, ahead = 0) {
     const lamp = robotLampEmitter([0, 0, 0], 0, head, aim, ahead);
@@ -1205,6 +1216,7 @@ export class View {
       this.beam.visible = world.opticalResult.segments.length > 0;
     }
     this.robot.position.set(...world.player);
+    this.sizeRobot(world.size.scale);
     if (this.renderer.clippingPlanes.length) {
       const cut = this.roomMask.cutAbove(world.player[1]) ?? 1e6;
       if (this.storeyCut.constant !== cut) {
@@ -1288,14 +1300,16 @@ export class View {
     }
     // The robot's shadow: under the chassis, and stretched away from the key light when it is on.
     // Without sun, the closest lit lamp does it: R-01's soft shadow stretches away from the bulb.
+    const { scale: size } = world.size;
     this.contact.follow(world.player, world.heading, this.sunOn
       ? this.sun.position.clone().sub(this.sun.target.position).normalize()
-      : this.roomLights.towardsNearestLit(world.player));
-    this.rig.update(world.player, world.heading, world.motion.spin);
+      : this.roomLights.towardsNearestLit(world.player), size);
+    // The rig reads the way driven in the frame of its model: drawn half as big, it runs twice as far.
+    this.rig.update(size === 1 ? world.player : [world.player[0] / size, world.player[1] / size, world.player[2] / size], world.heading, world.motion.spin / size);
     // The camera aims at the eyes of the current mode (ADR 0092): unchanged for the tall tank.
     // Lot PF-2: falling into a pit, the camera stays still over the hole while R-01 sinks in the dark.
     const anchor = world.sinking ? new T.Vector3(...world.sinking.at) : this.robot.position.clone();
-    const target = this.focus ? new T.Vector3(...this.focus) : anchor.add(new T.Vector3(0, robotDimensions.eyeHeight + ROBOT_MODES[world.body.mode].neck.rest, 0));
+    const target = this.focus ? new T.Vector3(...this.focus) : anchor.add(new T.Vector3(0, (robotDimensions.eyeHeight + ROBOT_MODES[world.body.mode].neck.rest) * size, 0));
     const sight = robotSight(world, look);
     const eye = new T.Vector3(...sight.eye);
     const direction = new T.Vector3(...sight.direction);

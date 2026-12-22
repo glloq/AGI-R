@@ -32,4 +32,4 @@ déplacer, tourner), que l'on clique le robot ou sa boîte ; régler le robot ne
   commune du robot et de sa capsule.
 
 ## Limites
-- La taille de R-01 ne se règle pas encore : lot suivant (collisions, vitesse, portée et vue doivent suivre).
+- La taille de R-01 est le lot suivant : `2026-12-22-robot-objet-2.md`.

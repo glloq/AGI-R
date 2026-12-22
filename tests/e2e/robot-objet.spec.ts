@@ -33,9 +33,6 @@ test('R-01 choisi : boîte et poignées, déplacé et tourné au clavier et par 
   await page.keyboard.press('Delete');
   await expect(page.locator('[data-edit-message]')).toContainText('ne se supprime pas');
   await expect(canvas).toHaveAttribute('data-edit-selection', '@robot');
-  // Nor resized by a typed scale.
-  for (const key of ['s', '2', 'Enter']) await page.keyboard.press(key);
-  await expect(page.locator('[data-edit-message]')).toContainText('garde sa taille');
   // One step back each time, R-01 still chosen.
   await page.keyboard.press('Control+z');
   await expect(heading).toHaveValue('0');
@@ -82,4 +79,56 @@ test('régler R-01 garde la même vue : mode, camisole, batterie, capacités', a
   expect(await canvas.evaluate(element => (element as HTMLCanvasElement & { keptView?: boolean }).keptView === true)).toBe(true);
   // Out of the capsule row and back: the same object.
   await expect(canvas).toHaveAttribute('data-edit-selection', '@robot');
+});
+
+test('R-01 redimensionné : poignée ou saisie, proportions gardées, un seul Ctrl+Z ; à cette taille en jeu', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openTestRoom(page, fixtureRoom('salles/switch'), { edit: true });
+  const canvas = page.locator('canvas[data-robot-model]');
+  await openRobotSettings(page);
+  await frameSelection(page);
+  await page.locator('[data-transform]').evaluate(details => { (details as HTMLDetailsElement).open = true; });
+  const sizes = page.locator('[data-edit-size]');
+  const read = async () => (await sizes.evaluateAll(fields => fields.map(field => Number((field as HTMLInputElement).value))));
+  const before = await read();
+  const percent = page.locator('input[data-robot-size]');
+  await expect(percent).toHaveValue('100');
+  await editorTool(page, 'Échelle');
+  await expect(canvas).toHaveAttribute('data-edit-gizmo', /scale/);
+  await canvas.focus();
+  for (const key of ['s', 'x', '1', '.', '5', 'Enter']) await page.keyboard.press(key);
+  await expect(percent).toHaveValue('150');
+  const after = await read();
+  after.forEach((value, axis) => expect(value).toBeCloseTo(before[axis]! * 1.5, 2));
+  await shot(page, 'robot-objet-150');
+  await page.keyboard.press('Control+z');
+  await expect(percent).toHaveValue('100');
+  // One dimension typed: the two others follow; past the limit, the largest size.
+  await sizes.nth(1).fill('5');
+  await sizes.nth(1).press('Enter');
+  await expect(percent).toHaveValue('200');
+  await shot(page, 'robot-objet-200');
+  await percent.fill('50');
+  await percent.press('Enter');
+  await expect.poll(async () => (await read())[0]).toBeCloseTo(before[0]! / 2, 2);
+  await expect(canvas).toHaveAttribute('data-edit-selection', '@robot');
+  await percent.fill('200');
+  await percent.press('Enter');
+  await expect.poll(async () => (await read())[0]).toBeCloseTo(before[0]! * 2, 2);
+  await page.locator(hooks.tester).click();
+  await expect(page.locator('.studio-shell')).toHaveAttribute('data-mode', 'play');
+  await expect(page.locator('canvas[data-robot-scale="2"]')).toBeVisible();
+  await shot(page, 'robot-objet-jeu-200');
+});
+
+test('capsule de départ redimensionnée : R-01 suit', async ({ page }) => {
+  await openTestRoom(page, fixtureRoom('salles/capsule'), { edit: true });
+  const canvas = page.locator('canvas[data-robot-model]');
+  await openRobotSettings(page);
+  await frameSelection(page);
+  await canvas.focus();
+  for (const key of ['s', '1', '.', '5', 'Enter']) await page.keyboard.press(key);
+  await expect(page.locator('input[data-robot-size]')).toHaveValue('150');
+  await expect(canvas).toHaveAttribute('data-robot-scale', '1.5');
+  await shot(page, 'robot-objet-capsule-150');
 });

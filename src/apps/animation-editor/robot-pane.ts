@@ -84,9 +84,9 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(
     const lookAt = (point: readonly number[]) => {
       const current = robotTrack(bench.clip());
       const { position: start, heading } = bench.robotStart();
-      const mark = current && bench.room() ? routeMarks(start, current, undefined, heading).find(item => item.index === index) : undefined;
+      const mark = current && bench.room() ? routeMarks(start, current, undefined, heading, bench.room()?.robotScale).find(item => item.index === index) : undefined;
       if (!start || mark?.kind !== 'look') return undefined;
-      const [yaw, pitch] = aimToward([mark.at[0], start[1], mark.at[1]], mark.heading * Math.PI / 180, mark.head, point);
+      const [yaw, pitch] = aimToward([mark.at[0], start[1], mark.at[1]], mark.heading * Math.PI / 180, mark.head, point, bench.room()?.robotScale);
       const degrees = (radians: number, bound: number) => Math.max(-bound, Math.min(bound, Math.round(radians * 180 / Math.PI)));
       const aim: [number, number] = [degrees(yaw, AIM.yaw * 180 / Math.PI), degrees(pitch, AIM.pitch * 180 / Math.PI)];
       return { aim, clamped: Math.abs(yaw) > AIM.yaw + 1e-9 || Math.abs(pitch) > AIM.pitch + 1e-9 };
@@ -195,7 +195,7 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel & { rest(
       };
       let best: RouteMark | undefined;
       let distance = 12;
-      for (const mark of routeMarks(start, track, undefined, heading)) {
+      for (const mark of routeMarks(start, track, undefined, heading, bench.room()?.robotScale)) {
         if (mark.kind === 'look' || mark.kind === 'interact') continue;
         const spot = mark.kind === 'goto' ? mark.at : mark.tip;
         if (!ahead(spot)) continue;

@@ -2,7 +2,8 @@ import './robot-settings.css';
 import { capabilityHudState, capabilityHudStateLabels, capabilityKnownAtStart, capabilityIds, capabilityLabels, capabilityStatus, DEFAULT_CAPABILITY_SOURCES, IDLE_DELAY, type CapabilityId, type CapabilitySource, type CapabilityStart } from '../content/level-settings';
 import { capabilityCatalog, robotModeCatalog } from '../content/capability-catalog';
 import { allowedRobotModes, COMPACT_BATTERY_FACTOR, DEFAULT_ROBOT_MODE, robotModeIds, startRobotMode, type RobotModeId } from '../content/robot-modes';
-import { CAPSULE_BATTERY, CAPSULE_REFERENCE, capsuleScale, capsuleToWorld, type CapsuleMechanism } from '../content/capsule';
+import { CAPSULE_BATTERY, CAPSULE_REFERENCE, CAPSULE_SIZE, capsuleScale, capsuleToWorld, type CapsuleMechanism } from '../content/capsule';
+import { resizeRobot, ROBOT_SCALE } from '../content/robot-scale';
 import { createPiece } from '../content/pieces';
 import type { Entity, Room } from '../content/room';
 import { capabilityGlyph, ensureCapabilitySprite } from './capability-sprite';
@@ -60,7 +61,7 @@ export function withRobotStart(room: Room, start: RobotStart, capsuleId?: string
     if (!current) return room;
     // In front of the exit, 41 cm from the open facade (a little more than R-01's half length),
     // whatever the capsule's size (CA-4: the default one is a third smaller).
-    const [x, , z] = capsuleToWorld(current, [0, 0, CAPSULE_REFERENCE.depth / 2 + 0.41 / capsuleScale(current)[2]]);
+    const [x, , z] = capsuleToWorld(current, [0, 0, CAPSULE_REFERENCE.depth / 2 + 0.41 * (room.robotScale ?? 1) / capsuleScale(current)[2]]);
     const floor = current.position[1] - current.size[1] / 2;
     return {
       ...room,
@@ -71,7 +72,12 @@ export function withRobotStart(room: Room, start: RobotStart, capsuleId?: string
   const chosen = capsules.find(entity => entity.id === capsuleId) ?? startCapsule(room) ?? capsules[0];
   if (chosen) {
     if (chosen.mechanism.start) return room;
-    return { ...room, entities: room.entities.map(entity => (isCapsule(entity) ? { ...entity, mechanism: { ...entity.mechanism, start: entity === chosen } } as Entity : entity)) };
+    // A station too small for R-01 at its size in the level grows to hold it.
+    const fit = Math.max(1, (room.robotScale ?? 1) * CAPSULE_SIZE[1] / chosen.size[1]);
+    const size = chosen.size.map(value => Math.round(value * fit * 10000) / 10000) as Entity['size'];
+    const [x, y, z] = chosen.position;
+    const held = { ...chosen, size, position: [x, Math.round((y + (size[1] - chosen.size[1]) / 2) * 10000) / 10000, z] } as typeof chosen;
+    return { ...room, entities: room.entities.map(entity => (isCapsule(entity) ? { ...(entity === chosen ? held : entity), mechanism: { ...entity.mechanism, start: entity === chosen } } as Entity : entity)) };
   }
   const [x, y, z] = room.spawn;
   const made = createPiece(room, 'capsule', x, z);
@@ -176,6 +182,13 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
       body.push(field('Orientation (°)', heading));
       if (capsules.length) body.push(hint(`${capsules.length} capsule(s) dans le niveau servent de station de recharge.`));
     }
+    const size = el('input', { type: 'number', min: String(ROBOT_SCALE.min * 100), max: String(ROBOT_SCALE.max * 100), step: '10', value: String(Math.round((room.robotScale ?? 1) * 100)), title: 'Taille de R‑01 dans ce niveau, proportions gardées. Sa vitesse, sa portée et sa vue suivent ; il franchit les mêmes marches et saute aussi haut. Sa capsule de départ suit.' });
+    size.dataset.robotSize = '';
+    size.onchange = () => {
+      const before = latest();
+      if (size.valueAsNumber > 0) commit(resizeRobot(before, size.valueAsNumber / 100 / (before.robotScale ?? 1)));
+    };
+    body.push(field('Taille (%)', size));
     return group('start', 'Départ', 'Où et comment R-01 commence le niveau. Une capsule de départ se déplace et se tourne dans la vue ; elle recharge aussi sa batterie.', ...body);
   }
 

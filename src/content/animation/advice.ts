@@ -34,6 +34,7 @@ type EntityLike = AnimationTarget & {
   readonly size?: readonly number[]; readonly shape?: string | undefined; readonly mesh?: { readonly robot?: boolean | undefined } | undefined;
 };
 interface RoomLike {
+  readonly robotScale?: number;
   readonly spawn?: readonly number[];
   /** Reactions: the objects their mouvements move are no fixed obstacle for the route. */
   readonly reactions?: readonly { readonly id?: string; readonly label?: string; readonly enabled?: boolean | undefined; readonly do: readonly Step[] }[] | undefined;

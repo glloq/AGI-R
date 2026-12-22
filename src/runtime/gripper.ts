@@ -7,6 +7,8 @@ const turnStep = Math.PI / 12;
 
 export class Gripper {
   held?: Entity;
+  /** R-01's size in the level (robot.ts). */
+  scale = 1;
   private pickupHeading = 0;
   private readonly placements = new Map<string, Position>();
   private readonly angles = new Map<string, number>();
@@ -35,11 +37,11 @@ export class Gripper {
   }
 
   front(player: Position, heading: number, height: number): Position {
-    return [player[0] - gripReach * Math.sin(heading), player[1] + height, player[2] - gripReach * Math.cos(heading)];
+    return [player[0] - gripReach * this.scale * Math.sin(heading), player[1] + height, player[2] - gripReach * this.scale * Math.cos(heading)];
   }
 
   position(entity: Entity, player: Position, heading: number) {
-    return this.held === entity ? this.front(player, heading, gripHeight) : this.placements.get(entity.id);
+    return this.held === entity ? this.front(player, heading, gripHeight * this.scale) : this.placements.get(entity.id);
   }
 
   take(entity: Entity, heading: number) {

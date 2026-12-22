@@ -254,7 +254,7 @@ function humanPlatform(entity: Entity, room: Pick<Room, 'entities'>): Entity {
   return { ...made, id: freeId(room, 'plateforme-humaine'), label: 'Plateforme humaine' };
 }
 
-export function createPiece(room: Pick<Room, 'entities'>, choice: string, x = 0.6, z = -0.6): Entity {
+export function createPiece(room: Pick<Room, 'entities' | 'robotScale'>, choice: string, x = 0.6, z = -0.6): Entity {
   if (choice.startsWith('model:')) {
     // An imported model (« Mes modèles », docs/37), known once the Studio has listed it.
     const model = knownModel(choice.slice(6));
@@ -329,10 +329,12 @@ export function createPiece(room: Pick<Room, 'entities'>, choice: string, x = 0.
   if (!Object.hasOwn(pieces, choice)) throw new Error(`Élément inconnu : ${choice}`);
   const kind = choice as PieceKind;
   const chosen = pieces[kind] as (typeof pieces)[PieceKind] & { size?: readonly number[]; y?: number };
-  const size = chosen.size ? [...chosen.size] : kind === 'portable-mirror' ? [0.18, 0.22, 0.035]
+  // A capsule is made for R-01 at its size in the level.
+  const fit = kind === 'capsule' || kind === 'capsule-station' ? room.robotScale ?? 1 : 1;
+  const size = chosen.size ? chosen.size.map(value => value * fit) : kind === 'portable-mirror' ? [0.18, 0.22, 0.035]
     : kind === 'portable' ? [0.08, 0.08, 0.08]
       : kind === 'door' ? [0.65, 0.8, 0.15] : [0.22, 0.22, 0.22];
-  const y = chosen.y ?? (kind === 'portable' || kind === 'portable-mirror' ? size[1]! / 2 : 0.4);
+  const y = chosen.y !== undefined ? chosen.y * fit : (kind === 'portable' || kind === 'portable-mirror' ? size[1]! / 2 : 0.4);
   const { size: _size, y: _y, ...definition } = chosen;
   void _size;
   void _y;

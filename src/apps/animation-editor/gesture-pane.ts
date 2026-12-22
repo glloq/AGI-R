@@ -121,7 +121,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
       const at = keys?.[index];
       if (!keys || !at) return 'Viser : cette clé n’existe plus.';
       const head = world.body.head + ((at.neck ?? 0) + (at.lift ?? 0)) / 100;
-      const [yaw, pitch] = aimToward(world.player, world.heading, head, point);
+      const [yaw, pitch] = aimToward(world.player, world.heading, head, point, world.size.scale);
       // The key adds to the robot's own aim (at rest: none).
       const degrees = (radians: number, base: number, bound: number) => {
         const value = Math.round((radians - base) * 180 / Math.PI);
@@ -203,11 +203,12 @@ export function mountGestures(bench: Workbench): GesturePanel {
     const partAt = (x: number, y: number): { part: PosePart; facing: number } | undefined => {
       const session = bench.session();
       const world = session.world;
+      const { scale } = world.size;
       const [px, py, pz] = world.player as readonly number[] as [number, number, number];
       const right = [Math.cos(world.heading), 0, -Math.sin(world.heading)] as const;
       const at = chosenKey()?.at;
       const neck = ((at?.neck ?? 0) + (at?.lift ?? 0)) / 100;
-      const point = (side: number, height: number) => session.edit.project([px + right[0] * side, py + height, pz + right[2] * side]);
+      const point = (side: number, height: number) => session.edit.project([px + right[0] * side * scale, py + height * scale, pz + right[2] * side * scale]);
       const anchors: [PosePart, readonly [number, number]][] = [
         ['head', point(0, robotDimensions.eyeHeight + world.body.head + neck)],
         ['hull', point(0, 0.2)],

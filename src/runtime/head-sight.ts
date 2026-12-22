@@ -7,13 +7,13 @@ type Vec3 = [number, number, number];
  * looking along the heading turned by the head aim (yaw left positive, pitch up positive), and the
  * up direction of the head leaning by `roll` (positive: to the right). `ahead`: the eye moved
  * forwards along the heading (the folded head of the compact tank). The camera of the robot
- * view, its head lamp and its projector all use this one axis.
+ * view, its head lamp and its projector all use this one axis. `scale`: R-01's size in the level.
  */
-export function headSight(player: readonly number[], heading: number, head: number, aim: readonly number[], ahead = 0) {
+export function headSight(player: readonly number[], heading: number, head: number, aim: readonly number[], ahead = 0, scale = 1) {
   const [yaw = 0, pitch = 0, roll = 0] = aim;
   const turn = heading + yaw;
   // A folded head (ADR 0150) sits `ahead` metres in front of the centre, along the heading.
-  const eye: Vec3 = [player[0]! - Math.sin(heading) * ahead, player[1]! + robotDimensions.eyeHeight + head, player[2]! - Math.cos(heading) * ahead];
+  const eye: Vec3 = [player[0]! - Math.sin(heading) * ahead * scale, player[1]! + (robotDimensions.eyeHeight + head) * scale, player[2]! - Math.cos(heading) * ahead * scale];
   const direction: Vec3 = [-Math.sin(turn) * Math.cos(pitch), Math.sin(pitch), -Math.cos(turn) * Math.cos(pitch)];
   // Up without roll (pitched with the head), and right (forward × up); roll turns up towards right.
   const level: Vec3 = [-Math.sin(turn) * -Math.sin(pitch), Math.cos(pitch), -Math.cos(turn) * -Math.sin(pitch)];
@@ -27,9 +27,9 @@ export function headSight(player: readonly number[], heading: number, head: numb
  * eye straight at `target` (pure, the inverse of the line of sight): the yaw relative to the
  * heading, within ±π. No limit applied: the caller bounds it to the neck's travel.
  */
-export function aimToward(player: readonly number[], heading: number, head: number, target: readonly number[]): [yaw: number, pitch: number] {
+export function aimToward(player: readonly number[], heading: number, head: number, target: readonly number[], scale = 1): [yaw: number, pitch: number] {
   const dx = target[0]! - player[0]!;
-  const dy = target[1]! - (player[1]! + robotDimensions.eyeHeight + head);
+  const dy = target[1]! - (player[1]! + (robotDimensions.eyeHeight + head) * scale);
   const dz = target[2]! - player[2]!;
   const flat = Math.hypot(dx, dz);
   // direction = (−sin(turn)·cos(pitch), sin(pitch), −cos(turn)·cos(pitch)).

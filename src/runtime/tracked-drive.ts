@@ -61,6 +61,8 @@ export interface DriveState {
  * more is computed.
  */
 export class TrackedDrive {
+  /** Top speed on level concrete (m/s): R-01's at its size in the level. */
+  top: number = robotDimensions.speed;
   private speed = 0;
   private angularSpeed = 0;
   /** Real velocity while sliding (world x and z, m/s). */
@@ -134,7 +136,7 @@ export class TrackedDrive {
     if (this.lost > 0) this.lost = Math.max(0, this.lost - seconds);
     const targetTurn = -steering * maxTurnSpeed * agility;
     const braking = Math.abs(targetTurn) < Math.abs(this.angularSpeed);
-    let targetSpeed = throttle * robotDimensions.speed * (throttle < 0 ? 0.65 : 1);
+    let targetSpeed = throttle * this.top * (throttle < 0 ? 0.65 : 1);
     if (factor !== 1) targetSpeed *= factor;
     this.speed = approach(this.speed, targetSpeed, (throttle === 0 ? 5 : 3 * pull) * share * seconds);
     // Hands off, the spin dies out slowly, as it did before (it shows); steering brings it back sooner.

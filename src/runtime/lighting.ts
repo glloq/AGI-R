@@ -58,9 +58,9 @@ export interface Emitter {
  * Robot head lamp as an emitter, from the robot pose. The lamp sits on the head: it rises and
  * lowers with the neck (`head`, metres from the rest pose) and keeps its aim.
  */
-export function robotLampEmitter(player: Vec3, heading: number, head = 0, aim: readonly number[] = [0, 0, 0], ahead = 0, power: LampPower = DEFAULT_LAMP_POWER): Emitter {
-  const { eye, direction } = headSight(player, heading, head, aim, ahead);
-  const origin = eye.map((value, axis) => value + direction[axis]! * ROBOT_LAMP.ahead) as Vec3;
+export function robotLampEmitter(player: Vec3, heading: number, head = 0, aim: readonly number[] = [0, 0, 0], ahead = 0, power: LampPower = DEFAULT_LAMP_POWER, scale = 1): Emitter {
+  const { eye, direction } = headSight(player, heading, head, aim, ahead, scale);
+  const origin = eye.map((value, axis) => value + direction[axis]! * ROBOT_LAMP.ahead * scale) as Vec3;
   return { origin, range: lampPower(power).range, cone: { direction, angle: ROBOT_LAMP.angle } };
 }
 

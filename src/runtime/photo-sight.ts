@@ -58,15 +58,16 @@ export interface PhotoAim {
  * head. Camera, lamp and projector share it.
  */
 export function robotSight(world: World, aim: PhotoAim) {
-  const sight = headSight(world.player, world.heading, 0, [aim.yaw, aim.pitch, aim.roll ?? 0], ROBOT_MODES[world.body.mode].ahead);
+  const height = aim.height * world.size.scale;
+  const sight = headSight(world.player, world.heading, 0, [aim.yaw, aim.pitch, aim.roll ?? 0], ROBOT_MODES[world.body.mode].ahead, world.size.scale);
   const eye = sight.eye;
   // A lowered neck (the compact tank) always lowers the eye: nothing above can stop it, and the
   // test from the rest height would start inside a low roof (a duct, PL-10) and keep the eye there.
-  if (aim.height < 0) eye[1] += aim.height;
-  else if (aim.height > 0) {
-    const elevated: Position = [eye[0], eye[1] + aim.height, eye[2]];
+  if (height < 0) eye[1] += height;
+  else if (height > 0) {
+    const elevated: Position = [eye[0], eye[1] + height, eye[2]];
     const clearance = world.obstruction(eye, elevated, 0.015);
-    eye[1] += aim.height * (clearance === 1 ? 1 : Math.max(0, clearance - 0.05));
+    eye[1] += height * (clearance === 1 ? 1 : Math.max(0, clearance - 0.05));
   }
   return { eye, direction: sight.direction, up: sight.up };
 }

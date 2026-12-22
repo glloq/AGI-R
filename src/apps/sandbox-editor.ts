@@ -1,3 +1,4 @@
+import { resizeRobot, robotFactor } from '../content/robot-scale';
 import { ROBOT_OBJECT, robotObject, robotObjectId, withRobotObject } from './robot-object';
 import { stuckPosition } from '../content/stick-to-surface';
 import { inputName } from '../content/wiring-graph';
@@ -581,11 +582,18 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     if (robot) message.textContent = 'R‑01 se déplace et se tourne ; il ne se copie pas, ne se cache pas et ne se supprime pas.';
     return robot;
   };
-  /** Refuses to resize what holds R-01: its size is the game's. */
-  const robotKeepsSize = () => {
-    const robot = group().some(item => item.id === ROBOT_OBJECT);
-    if (robot) message.textContent = 'R‑01 garde sa taille : il se déplace et se tourne.';
-    return robot;
+  /** R-01 (or its start capsule) chosen alone: resized as one, its proportions always kept. */
+  const robotAlone = () => Boolean(draft) && selected === robotObjectId(draft!) && !extra.size;
+  /** Resizes R-01 chosen alone, or refuses to resize it among other objects; false: nothing of R-01 here. */
+  const resizesRobot = (factor?: number) => {
+    if (!draft || !group().some(item => item.id === robotObjectId(draft!))) return false;
+    if (!robotAlone()) message.textContent = 'R‑01 se redimensionne seul : choisissez-le sans les autres objets.';
+    else if (factor !== undefined) {
+      const next = resizeRobot(draft, factor);
+      commitGroup(next);
+      message.textContent = `R‑01 à ${Math.round((next.robotScale ?? 1) * 100)} % de sa taille normale (de 50 à 200 %).`;
+    }
+    return true;
   };
   /** The whole selection: the main entity first, then the others that still exist. */
   const group = () => [selected, ...extra].flatMap(id => {
@@ -670,7 +678,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const canvas = stage.querySelector('canvas');
     const rect = canvas?.getBoundingClientRect();
     const camera = rect ? session.edit.ray(rect.left + rect.width / 2, rect.top + rect.height / 2).origin : undefined;
-    const links = jumpLinks(top, others, camera);
+    const links = jumpLinks(top, others, camera, draft!.robotScale);
     // A moving platform (lot P-2): its route in blue, from the top of its deck, each point named.
     const stops = main!.route ? routeStops(main!.route) : [];
     const lift = (offset: readonly number[]) => [main!.position[0] + offset[0]!, top.y + offset[1]!, main!.position[2] + offset[2]!] as [number, number, number];
@@ -764,6 +772,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     }
     showSections(chosen);
     if (current && !chosen) showRobotPlace(current);
+    // R-01 and its start capsule always keep their proportions.
+    if (robotAlone()) for (const axis of panel.querySelectorAll<HTMLButtonElement>('[data-keep-axis]')) axis.disabled = true;
     showAssembly(chosen);
     showGarnish(chosen);
     drawHistory();
@@ -782,7 +792,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   function showRobotPlace(current: Entity) {
     const transform = q<HTMLElement>('[data-transform]');
     transform.hidden = false;
-    for (const control of transform.querySelectorAll<HTMLInputElement | HTMLButtonElement>('input, button')) control.disabled = control.matches('[data-edit-size], [data-keep-axis]');
+    for (const control of transform.querySelectorAll<HTMLInputElement | HTMLButtonElement>('input, button')) control.disabled = control.matches('[data-keep-axis]');
     transformSummary.textContent = `· ${current.size.map(metres).join(' × ')} m`;
   }
   function showSections(current: Entity | undefined) {
@@ -1234,7 +1244,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     return capsule ? JSON.stringify([capsule.id, capsule.position, capsule.size, capsule.yaw ?? 0]) : '';
   };
   /** What R-01 is drawn from in the edit view, besides its place. */
-  const robotKey = ({ battery, settings }: Room) => JSON.stringify([battery, settings?.robotModes, settings?.trainee, settings?.capabilities, settings?.capabilityStates]);
+  const robotKey = ({ battery, settings, robotScale }: Room) => JSON.stringify([robotScale, battery, settings?.robotModes, settings?.trainee, settings?.capabilities, settings?.capabilityStates]);
   /** Lamps and capsules with a light: the editor moves their lights in place (lot BUGS-1). */
   const lit = (item: Entity) => item.mechanism?.type === 'light' || (item.mechanism?.type === 'capsule' && Boolean(item.mechanism.light));
   /** Those lights as the view builds them, their place and size apart: a moved lamp keeps its look. */
@@ -1522,7 +1532,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       const start = rayAxis(handle.origin, handle.direction, handle.center, handle.axis);
       if (!start) return;
       if (tool === 'scale') {
-        if (robotKeepsSize()) return;
+        if (resizesRobot() && !robotAlone()) return;
         const members = group();
         const box = groupBox(members)!;
         scaleDrag = {
@@ -1615,6 +1625,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       if (!hit) return;
       const k = { x: 0, y: 1, z: 2 }[scaleDrag.axis];
       scaleDrag.factor = scaleFactor(scaleDrag.box.size[k]!, snap(hit.t - scaleDrag.t0, Number(gridStep.value) || 0.01));
+      if (robotAlone()) scaleDrag.factor = robotFactor(draft!, scaleDrag.factor);
       // Preview: the outline and a ghost of the new box; the room changes when the handle is released.
       const scaled = scaledMembers(scaleDrag);
       const box = groupBox(scaled);
@@ -1737,7 +1748,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   /** The selection as a scale drag leaves it (unchanged entities when the factor is 1). */
   function scaledMembers(state: NonNullable<typeof scaleDrag>) {
     const ids = [...state.members.keys()];
-    const boxes = scaleBoxes(ids.map(id => state.members.get(id)!), state.box, state.axis, state.factor, keepAll());
+    const boxes = scaleBoxes(ids.map(id => state.members.get(id)!), state.box, state.axis, state.factor, keepAll() || robotAlone());
     return ids.flatMap((id, index) => {
       const item = entity(id);
       return item ? [{ ...item, ...boxes[index]! } as Entity] : [];
@@ -1749,6 +1760,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const state = scaleDrag;
     scaleDrag = undefined;
     host.session().edit.ghost();
+    if (keep && state.factor !== 1 && resizesRobot(state.factor)) return true;
     if (keep && state.factor !== 1 && draft) {
       const scaled = new Map(scaledMembers(state).map(item => [item.id, item]));
       commitGroup({ ...draft, entities: objects(draft).map(item => scaled.get(item.id) ?? item) });
@@ -2121,7 +2133,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
         return { ...item, position };
       });
     } else if (command.op === 'scale') {
-      if (robotKeepsSize()) return;
+      if (resizesRobot(command.value)) return;
       changeGroup(item => ({ ...item, size: item.size.map((value, axis) => (command.axis === undefined || command.axis === axis ? snap(value * command.value, 0.001) : value)) as [number, number, number] }));
     } else {
       const axis = (['x', 'y', 'z'] as const)[command.axis ?? 1];
@@ -2247,6 +2259,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   sizes.forEach((input, axis) => input.addEventListener('change', () => {
     const current = entity();
     const linked = kept();
+    if (current && robotAlone()) {
+      if (input.valueAsNumber > 0) resizesRobot(input.valueAsNumber / current.size[axis]!);
+      showSelection();
+      return;
+    }
     if (current && linked.length >= 2 && linked.includes(axis) && Number.isFinite(input.valueAsNumber) && input.valueAsNumber > 0) {
       const factor = input.valueAsNumber / current.size[axis]!;
       for (const other of linked) if (other !== axis) sizes[other]!.value = String(Number((current.size[other]! * factor).toFixed(4)));

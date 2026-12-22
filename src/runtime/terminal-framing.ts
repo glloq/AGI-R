@@ -21,8 +21,8 @@ export interface TerminalShotInput {
   readonly screen: ScreenFace;
   /** The terminal's box: the camera aims through its outside (the screen may be recessed). */
   readonly box: { readonly position: Vec3; readonly size: Vec3 };
-  /** Robot's feet and heading (radians, forward = (−sin, −cos)), neck offset (m). */
-  readonly robot: { readonly position: Vec3; readonly heading: number; readonly neck?: number };
+  /** Robot's feet and heading (radians, forward = (−sin, −cos)), neck offset (m, at its normal size), size in the level. */
+  readonly robot: { readonly position: Vec3; readonly heading: number; readonly neck?: number; readonly scale?: number };
   readonly kind: TerminalShotKind;
   /** Vertical field of view (degrees) and width / height of the canvas. */
   readonly fov: number;
@@ -86,12 +86,12 @@ function project(eye: Vec3, look: Vec3, point: Vec3) {
 }
 
 /** Does the segment cross the robot (its two cylinders)? */
-function throughRobot(a: Vec3, b: Vec3, feet: Vec3, neck: number) {
+function throughRobot(a: Vec3, b: Vec3, feet: Vec3, neck: number, scale: number) {
   for (let i = 1; i < 32; i++) {
     const t = i / 32;
     const p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-    const height = p[1]! - feet[1];
-    const off = Math.hypot(p[0]! - feet[0], p[2]! - feet[2]);
+    const height = (p[1]! - feet[1]) / scale;
+    const off = Math.hypot(p[0]! - feet[0], p[2]! - feet[2]) / scale;
     if (height >= -0.02 && height <= ROBOT.base.top && off < ROBOT.base.radius) return true;
     if (height >= -0.02 && height <= ROBOT.body.top + Math.max(0, neck) && off < ROBOT.body.radius) return true;
   }
@@ -112,7 +112,7 @@ function exitDistance(origin: Vec3, direction: Vec3, box: TerminalShotInput['box
 
 /** Head aim from the robot's eye to the centre of the screen, within the head's limits. */
 export function aimAtScreen(screen: ScreenFace, robot: TerminalShotInput['robot']): [number, number] {
-  const eye: Vec3 = [robot.position[0], robot.position[1] + robotDimensions.eyeHeight + (robot.neck ?? 0), robot.position[2]];
+  const eye: Vec3 = [robot.position[0], robot.position[1] + (robotDimensions.eyeHeight + (robot.neck ?? 0)) * (robot.scale ?? 1), robot.position[2]];
   const [dx, dy, dz] = sub(screen.center, eye);
   const turn = Math.atan2(-dx, -dz);
   const yaw = Math.atan2(Math.sin(turn - robot.heading), Math.cos(turn - robot.heading));
@@ -132,11 +132,12 @@ interface Candidate { position: Vec3; fill: number; robotVisible: boolean; score
  */
 export function frameTerminal(input: TerminalShotInput): TerminalShot {
   const { screen, robot } = input;
+  const scale = robot.scale ?? 1;
   const extent = freeExtent(input.fov, input.aspect, input.text, input.layout);
   const samples = screenSamples(screen);
   const flat = unit([screen.normal[0], 0, screen.normal[2]]);
   const elevation = Math.atan2(screen.normal[1], Math.hypot(screen.normal[0], screen.normal[2]));
-  const head: Vec3 = [robot.position[0], robot.position[1] + robotDimensions.eyeHeight + (robot.neck ?? 0), robot.position[2]];
+  const head: Vec3 = [robot.position[0], robot.position[1] + (robotDimensions.eyeHeight + (robot.neck ?? 0)) * (robot.scale ?? 1), robot.position[2]];
   // The free part as a size at one metre: the screen fills `fill` of its width (or height).
   const fit = (fill: number) => Math.max(screen.width / (2 * fill * extent.x), screen.height / (2 * fill * extent.y));
 
@@ -158,17 +159,17 @@ export function frameTerminal(input: TerminalShotInput): TerminalShot {
     // The robot reads as a robot: far enough from the camera, its head and its hull in the picture
     // (not a blur across the bottom edge).
     const seenHead = project(position, screen.center, head);
-    const seenHull = project(position, screen.center, [robot.position[0], robot.position[1] + 0.2, robot.position[2]]);
+    const seenHull = project(position, screen.center, [robot.position[0], robot.position[1] + 0.2 * scale, robot.position[2]]);
     const away = Math.hypot(...sub(position, head));
     const inside = (seen: { x: number; y: number; z: number }, limit: number) => seen.z > NEAR && Math.abs(seen.x) < limit * extent.x && Math.abs(seen.y) < limit * extent.y;
-    const candidate: Candidate = { position, fill: widest, robotVisible: away >= ROBOT_AWAY && inside(seenHead, 0.85) && inside(seenHull, 0.95), score: 0 };
+    const candidate: Candidate = { position, fill: widest, robotVisible: away >= ROBOT_AWAY * scale && inside(seenHead, 0.85) && inside(seenHull, 0.95), score: 0 };
     if (rate) {
       candidate.score = rate(candidate, seenHead.x / extent.x);
       if (candidate.score <= above) return undefined;
     }
     // The camera is not inside the robot, nothing hides the screen, the room lets it stand there.
-    if (Math.hypot(position[0] - robot.position[0], position[2] - robot.position[2]) < ROBOT.base.radius + 0.06 && position[1] < robot.position[1] + ROBOT.body.top + 0.1) return undefined;
-    for (const point of samples) if (throughRobot(position, point, robot.position, robot.neck ?? 0)) return undefined;
+    if (Math.hypot(position[0] - robot.position[0], position[2] - robot.position[2]) < ROBOT.base.radius * scale + 0.06 && position[1] < robot.position[1] + ROBOT.body.top * scale + 0.1) return undefined;
+    for (const point of samples) if (throughRobot(position, point, robot.position, robot.neck ?? 0, scale)) return undefined;
     if (input.free && input.free(screen.center, position) < 1) return undefined;
     return candidate;
   }
