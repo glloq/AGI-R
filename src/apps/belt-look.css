@@ -1,0 +1,5 @@
+/* Lot TAPIS-2: the belt designs of the inspector, in pictures (loaded with belt-look-panel.ts). */
+.form-settings .belt-looks { display: grid; grid-template-columns: repeat(3, 1fr); }
+.belt-looks .platform-choice { min-width: 0; padding: 3px; font-size: 11px; }
+.belt-look-sample { width: 100%; max-width: 100%; height: auto; aspect-ratio: 2; border-radius: 3px; }
+.belt-tint { display: flex; align-items: center; gap: 8px; margin-top: 6px; }

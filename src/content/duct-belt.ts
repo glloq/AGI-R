@@ -13,6 +13,7 @@
  */
 import { subtractAll, type Point, type Rect } from './plan-rects';
 import type { Entity } from './room';
+import type { BeltLook } from './conveyor-look';
 
 const EPS = 1e-6;
 const round = (value: number) => Math.round(value * 1000) / 1000;
@@ -37,6 +38,8 @@ export interface DuctBeltInput {
   readonly speed: number;
   /** Speed of each side without a sign (lot CONDUITS-9); a side past it runs at `speed`. */
   readonly sideSpeeds?: readonly number[] | undefined;
+  /** Design of the belt (lot TAPIS-2; absent: chevrons). */
+  readonly look?: BeltLook | undefined;
   readonly sides: readonly Side[];
   /** Half the inside width. */
   readonly half: number;
@@ -94,7 +97,7 @@ export function ductBeltEntities(input: DuctBeltInput): Entity[] {
       entities.push({
         id: `plan-duct-${id}-belt-${++count}`, label: `Tapis roulant · conduit ${id}`, structure: 'floor', solid: true, color: FRAME,
         position: [round(rect.x + rect.width / 2), round(base + thick / 2), round(rect.z + rect.depth / 2)], size: [rect.width, thick, rect.depth],
-        mechanism: { type: 'conveyor', axis, speed: round(way * speedOf(index)), acceleration: 2, on: true },
+        mechanism: { type: 'conveyor', axis, speed: round(way * speedOf(index)), acceleration: 2, on: true, ...(input.look ? { look: input.look } : {}) },
       } as Entity);
     }
   });
@@ -136,9 +139,9 @@ export function ductBeltEntities(input: DuctBeltInput): Entity[] {
 }
 
 /** The conveyor a climb's ramp or stairs carry (the belt goes up or down with them). */
-export function climbConveyor(sides: readonly Side[], index: number, speed: number) {
+export function climbConveyor(sides: readonly Side[], index: number, speed: number, look?: BeltLook) {
   if (Math.abs(speed) < 0.05) return undefined;
-  return { type: 'conveyor' as const, axis: sides[index]!.axis, speed: round(beltWay(sides, index, speed) * Math.abs(speed)), acceleration: 2, on: true };
+  return { type: 'conveyor' as const, axis: sides[index]!.axis, speed: round(beltWay(sides, index, speed) * Math.abs(speed)), acceleration: 2, on: true, ...(look ? { look } : {}) };
 }
 
 /** Speed of a duct's belt on side `index` (lot CONDUITS-9), signed like `belt`: its side's own, or `belt`'s. */

@@ -1,5 +1,6 @@
 import type { KitAssetId } from '../../content/asset-kit';
 import { rgb, type Axis, type Mesher, type RGB, type Vec3 } from './mesher';
+import { CONVEYOR_RAIL, conveyorBed, conveyorTrim } from '../animation/conveyor-frame';
 import {
   alarm, black, darkSteel, fitted, glass, hazard, paper, shades, skin, steel, white, type Builder,
 } from './parts';
@@ -74,10 +75,10 @@ const drillPress: Builder = ({ body }, { size, color }) => {
  * Lot CONVOYEURS-1 (docs/132): a piece of a line drawn by points. `legs` (its mechanism): the bed
  * is the whole box and its legs go that far under it, down to the floor; on a ramp (`slope`) the
  * bed follows the slope. `sides`: guide bars, mesh guards or solid sides along both edges. Every
- * part is a box or a convex block: under 450 triangles at 8 m (the kit's budget is 600).
+ * part is a box or a convex block: under 500 triangles at 8 m (the kit's budget is 600).
+ * Lot TAPIS-2: side rails, a core set back from the drums, cross-bars between tall legs.
  */
 const CONVEYOR_LEG_SPAN = 1.6;
-const CONVEYOR_SLOPE_BED = 0.08;
 const conveyor: Builder = ({ body }, { size: [w, h, d], color, mechanism, slope }) => {
   const c = shades(color);
   const y0 = -h / 2;
@@ -86,14 +87,10 @@ const conveyor: Builder = ({ body }, { size: [w, h, d], color, mechanism, slope 
   const run = alongX ? w : d;
   const across = alongX ? d : w;
   const legs = belt?.legs;
-  if (h < 0.2 && legs === undefined && !slope) {
-    body.box([0, 0, 0], [w, h, d], c.base);
-    return;
-  }
   // The belt's surface at `u` along the run (−run/2 to run/2): the top, or the slope.
   const rising = slope ? (slope[0] === '+' ? 1 : -1) : 0;
   const surface = (u: number) => (slope ? y0 + h * (rising > 0 ? u / run + 0.5 : 0.5 - u / run) : h / 2);
-  const bed = slope ? Math.min(CONVEYOR_SLOPE_BED, 0.5 * h + 0.04) : legs !== undefined ? h : Math.min(0.12, 0.3 * h);
+  const bed = conveyorBed(h, legs, slope !== undefined) ?? h;
   const floor = y0 - (legs ?? 0);
   const place = (u: number, y: number, v: number): Vec3 => (alongX ? [u, y, v] : [v, y, u]);
   /** A block following the surface: from `u0` to `u1` along, `v0` to `v1` across, `below` to `above` the surface. */
@@ -112,15 +109,37 @@ const conveyor: Builder = ({ body }, { size: [w, h, d], color, mechanism, slope 
     }
     body.hexahedron(corners, tone);
   };
-  strip(-run / 2, run / 2, -across / 2, across / 2, -bed, 0, c.base);
+  // Lot TAPIS-2: two side rails a little proud of the belt that runs between them, over a dark
+  // core set back at both ends, where the belt goes round its drum (lower under the rollers).
+  const block = conveyorBed(h, legs, slope !== undefined) === undefined;
+  const rail = CONVEYOR_RAIL(across);
+  const rollers = belt?.look === 'rollers';
+  // At a corner of its line: nothing where the other piece draws the square, no lip where the belt goes on.
+  const trim = conveyorTrim(belt?.sidesOpen, across);
+  const [from, to] = [trim[0] - run / 2, run / 2 - trim[1]];
+  const passage = belt?.sidesOpen ?? [0, 0, 0, 0];
+  for (const s of [-1, 1]) {
+    const [v0, v1] = s < 0 ? [-across / 2, rail - across / 2] : [across / 2 - rail, across / 2];
+    const a = Math.max(from, passage[s < 0 ? 0 : 2]! - run / 2);
+    const b = Math.min(to, run / 2 - passage[s < 0 ? 1 : 3]!);
+    if (b - a > 0.01) strip(a, b, v0, v1, -bed, 0.008, c.base);
+    if (a - from > 0.01) strip(from, Math.min(a, to), v0, v1, -bed, 0, c.base);
+    if (to - b > 0.01 && b > from) strip(Math.max(b, from), to, v0, v1, -bed, 0, c.base);
+  }
+  const back = block || !belt ? 0 : Math.min(bed / 2, (to - from) / 4);
+  const deep = rollers ? Math.min(0.04, bed * 0.7) : 0;
+  strip(from + back, to - back, rail - across / 2, across / 2 - rail, -bed, -deep, belt ? darkSteel : c.dark);
   const leg = Math.min(0.05, 0.15 * across, 0.15 * run);
   const inset = leg / 2 + Math.min(0.04, 0.05 * run);
-  const pairs = Math.max(2, Math.ceil((run - 2 * inset) / CONVEYOR_LEG_SPAN) + 1);
-  const stations = Array.from({ length: pairs }, (_, i) => -run / 2 + inset + i * (run - 2 * inset) / (pairs - 1));
+  const pairs = Math.max(2, Math.ceil((to - from - 2 * inset) / CONVEYOR_LEG_SPAN) + 1);
+  const stations = Array.from({ length: pairs }, (_, i) => from + inset + i * (to - from - 2 * inset) / (pairs - 1));
   for (const t of stations) {
     const top = surface(t) - bed;
     if (top - floor < 0.01) continue;
     for (const s of [-1, 1]) body.box(place(t, (top + floor) / 2, s * (across / 2 - inset)), [leg, top - floor, leg], darkSteel);
+    // A cross-bar holds a tall pair together.
+    const bar = across - 2 * inset - leg;
+    if (top - floor > 0.3 && bar > 0.05) body.box(place(t, floor + 0.35 * (top - floor), 0), alongX ? [0.03, 0.03, bar] : [bar, 0.03, 0.03], darkSteel);
   }
   const dress = belt?.sides;
   if (!dress) return;
