@@ -2,7 +2,7 @@ import { AXIS_NAMES, grabAt as grabPoint, lockOf, nudgeOf, toggledLock, type Axi
 import { POINT_COLORS } from './point-marks';
 import type { Entity, FloorPlan, Room } from '../content/room';
 import { floorPlanSchema } from '../content/room';
-import { applyFloorPlan } from '../content/floor-plan';
+import { rebuiltByPlan } from '../content/floor-plan';
 import { ROBOT_HATCH_TINTS } from '../content/floor-plan-data';
 import { DUCT_FIT_TEXT, DUCT_HEIGHTS, DUCT_LEVELS, DUCT_LOOKS, DUCT, ductFit, ductHeight, ductSpan, DUCT_WIDTHS, ductWidth, ductLevels, ductLook, junctionAt, portalPlacement, DUCT_STEEPEST, TRAP_LENGTH, type DuctLook, type PlanDuct } from '../content/floor-plan-ducts';
 import { extendDuct, insertDuctPoint, interpretDuct, moveDuct, removeDuct, moveDuctPoint, restyleDuct, setDuctHeight, setDuctWidth, nextId, removeDuctPoint, setDuctLayout, setDuctOpenings, softenDuctPoint } from '../content/floor-plan-ops';
@@ -171,7 +171,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     }
     const next = withStorey(whole, storey, made.plan);
     try {
-      if (!host.commitPlan(applyFloorPlan(room, next))) return undefined;
+      if (!host.commitPlan(rebuiltByPlan(room, next))) return undefined;
     } catch (error) {
       say(error instanceof Error ? error.message : String(error));
       return undefined;
@@ -470,7 +470,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     const dress = { look: ductLook(duct), light: Boolean(duct.light), fill: (duct.fill ?? 'none') as DuctFill | 'none', leds: Boolean(duct.leds) };
     const next = whole.ducts.reduce((current, item) => restyleDuct(current, item.id, dress), whole);
     try {
-      if (host.commitPlan(applyFloorPlan(room, next))) say(`Style de « ${duct.id} » mis sur les ${whole.ducts.length} conduits du niveau (Ctrl+Z pour revenir).`, 'info');
+      if (host.commitPlan(rebuiltByPlan(room, next))) say(`Style de « ${duct.id} » mis sur les ${whole.ducts.length} conduits du niveau (Ctrl+Z pour revenir).`, 'info');
     } catch (error) {
       say(error instanceof Error ? error.message : String(error));
     }
@@ -1124,7 +1124,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     const room = host.room();
     if (!duct || !whole || !room) return;
     try {
-      if (!host.commitPlan(applyFloorPlan(room, removeDuct(whole, duct.id)))) return;
+      if (!host.commitPlan(rebuiltByPlan(room, removeDuct(whole, duct.id)))) return;
     } catch (error) {
       say(error instanceof Error ? error.message : String(error));
       render();
