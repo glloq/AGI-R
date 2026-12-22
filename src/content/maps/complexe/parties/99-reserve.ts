@@ -11,11 +11,11 @@ export const RESERVE_PASS = 'autorisation-maintenance';
 
 export default {
   entities({ put }) {
-    put('kit:wall-switch', RESERVE_BUTTON, 'Bouton de la réserve', [4.02, 6.905], { position: [4.02, 0.35, 6.905] }, 2);
+    put('kit:wall-switch', RESERVE_BUTTON, 'Bouton de la réserve', [3.62, 6.905], { position: [3.62, 0.35, 6.905] }, 2);
     // What only this room uses: these models are drawn nowhere else in the level.
-    put('kit:ibc-tank', 'reserve-cuve', 'Cuve de la réserve', [2, 8.6]);
-    put('kit:rain-barrel', 'reserve-fut', 'Fût de la réserve', [3, 8.9]);
-    put('kit:seed-cabinet', 'reserve-armoire', 'Armoire à graines', [3.6, 8.8]);
+    put('kit:ibc-tank', 'reserve-cuve', 'Cuve de la réserve', [1.6, 8.6]);
+    put('kit:rain-barrel', 'reserve-fut', 'Fût de la réserve', [2.6, 8.9]);
+    put('kit:seed-cabinet', 'reserve-armoire', 'Armoire à graines', [3.2, 8.8]);
   },
   memories: [{ id: RESERVE_PASS, label: 'Autorisation maintenance', kind: 'flag', initial: false }],
   reactions: [

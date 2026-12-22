@@ -34,7 +34,7 @@ const AIR = 0.02;
  * R-01's collision box at its normal size, m: its width, its height folded (every level allows it)
  * and standing on human steps (runtime/robot.ts and robot-body.ts; a test keeps them equal).
  */
-export const R01_BOX = { width: 0.4, compact: 0.28, humanoid: 0.9 } as const;
+export const R01_BOX = { width: 0.4, compact: 0.28, humanoid: 0.88 } as const;
 /** What a turn of a spiral takes from the height over the one below it, m: the flight's thickness and the steps, human or the tank's. */
 const TURN = { human: 0.35, tank: 0.18 } as const;
 
