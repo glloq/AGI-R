@@ -1,6 +1,6 @@
 import { slimeSection } from './slime-panel';
 import type { Entity, Room } from '../content/room';
-import { formAxis, formParams, formSize, paramChoices, withFormChange, withNaturalSize } from '../content/forms';
+import { formAxis, formParams, formSize, paramChoices, paramToggle, withFormChange, withNaturalSize } from '../content/forms';
 import { localSize } from '../content/room-edit';
 import { el } from './dom';
 import { platformSection, robotSection, springSection } from './platform-panel';
@@ -73,7 +73,7 @@ export function formSection(entity: Entity, update: Update, room?: Room, edit?: 
       section.append(el('label', { className: 'form-choice' }, choices.label, select));
       continue;
     }
-    if (counted && param.min === 0 && param.max === 1) {
+    if (paramToggle(form.shape, param)) {
       const box = el('input', { type: 'checkbox', checked: value >= 0.5 });
       box.dataset.formParam = param.key;
       box.onchange = () => save(param.key, box.checked ? 1 : 0, false);

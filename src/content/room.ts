@@ -1504,6 +1504,13 @@ export const roomDocumentSchema = z.strictObject({
      * (`COMPACT_BATTERY_FACTOR`). Optional field: older levels stay valid and get the half too.
      */
     compactFactor: z.optional(num(0, 1)),
+    /**
+     * What the other postures cost (greg, 2026-12-22): the humanoid's share of every cost, then what
+     * the arms out and a thing held add to it. Optional: absent, the defaults of `robot-modes.ts`.
+     */
+    humanoidFactor: z.optional(num(1, 10)),
+    armsShare: z.optional(num(0, 5)),
+    carryShare: z.optional(num(0, 5)),
     /** Charge at the start, in percent of `capacity`; absent: full. A level can start weak. */
     startPercent: z.optional(num(1, 100)),
   })),
