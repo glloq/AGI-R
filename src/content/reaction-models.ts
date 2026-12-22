@@ -8,7 +8,7 @@ import { commandableInputs, detects, freshId, isInteractive, reactionObjects, ro
  * hidden, with the objects of the room it found suitable (the selection first). The author then
  * changes them in the card like any other. A closed list of the repository, not code in a room.
  */
-type Need = 'command' | 'sensor' | 'target' | 'hunter';
+type Need = 'command' | 'sensor' | 'target';
 /** `prefer`: kinds of objects tried first (a « Porte » slot takes a door before a lamp). */
 interface Slot { readonly key: string; readonly need: Need; readonly label: string; readonly prefer?: readonly string[] }
 export interface ReactionModel {
@@ -22,13 +22,11 @@ export interface ReactionModel {
 const fits: Readonly<Record<Need, (room: ReactionRoom, entity: Entity) => boolean>> = {
   command: (_room, entity) => isInteractive(entity),
   sensor: (_room, entity) => detects(entity),
-  hunter: (_room, entity) => entity.slime?.temper === 'hunter',
   target: (room, entity) => commandableInputs(room, entity).some(([input, type]) => input === 'in' && type === 'boolean'),
 };
 const needNames: Readonly<Record<Need, string>> = {
   command: 'une commande du joueur (interrupteur, bouton, levier…)',
   sensor: 'un capteur (plaque, zone, caméra…)',
-  hunter: 'un slime réglé en « Chasseur »',
   target: 'un objet à commander (porte, lampe, lumière…) dont l’entrée n’est pas déjà reliée',
 };
 const doors = ['door', 'exit'];
@@ -123,13 +121,6 @@ export const reactionModels: readonly ReactionModel[] = [
     ] }),
   },
   {
-    id: 'caught', label: 'Attrapé par un slime', hint: 'Dès que le chasseur touche R-01, la partie est perdue.',
-    slots: [{ key: 'slime', need: 'hunter', label: 'Slime chasseur' }],
-    build: (o, fresh) => ({ memories: [], reactions: [
-      { id: fresh(`attrape-${o.slime!.label}`), label: `Attrapé : ${o.slime!.label}`.slice(0, 80), when: [{ on: 'slime', entity: o.slime!.id, event: 'touches' }], do: [{ do: 'sound', cue: 'error' }, { do: 'lose', text: 'Attrapé' }], rerun: 'ignore' },
-    ] }),
-  },
-  {
     id: 'countdown', label: 'Un compte à rebours', hint: 'Une minute pour réussir ; sinon la partie est perdue.', slots: [],
     build: (_o, fresh) => {
       const id = fresh('compte-a-rebours');
@@ -194,7 +185,7 @@ export function applyModel<R extends ReactionRoom>(room: R, model: ReactionModel
     const suitable = leaves.length ? leaves : free;
     // The selection first, then the kind the slot asks for, a free object, the nearest to the first one chosen.
     const anchor = Object.values(chosen)[0]?.position;
-    const score = (entity: Entity) => (preferred.includes(entity.id) && !(slot.need === 'command' && doors.includes(entity.mechanism?.type ?? '')) ? -1e4 : 0) + (slot.need === 'command' && doors.includes(entity.mechanism?.type ?? '') ? 1e3 : 0) + (slot.prefer && !slot.prefer.includes(entity.mechanism?.type ?? '') ? 1e3 : 0)
+    const score = (entity: Entity) => (preferred.includes(entity.id) && !(slot.need === 'command' && doors.includes(entity.mechanism!.type)) ? -1e4 : 0) + (slot.need === 'command' && doors.includes(entity.mechanism!.type) ? 1e3 : 0) + (slot.prefer && !slot.prefer.includes(entity.mechanism!.type) ? 1e3 : 0)
       + (busy.has(entity.id) ? 100 : 0) + (anchor ? Math.hypot(entity.position[0] - anchor[0], entity.position[2] - anchor[2]) : 0);
     const pick = [...suitable].sort((a, b) => score(a) - score(b))[0];
     if (!pick) return { refusal: `Le modèle « ${model.label} » demande ${needNames[slot.need]} : posez-en ${model.slots.filter(item => item.need === slot.need).length > 1 ? 'assez' : 'un'} dans « Construire », puis recommencez.` };

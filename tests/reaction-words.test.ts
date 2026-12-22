@@ -47,8 +47,7 @@ test('identifiants : un nom devient un identifiant libre', () => {
 });
 
 test('modèles : chacun écrit des réactions valides avec les objets de la salle, la sélection d’abord', () => {
-  const room = base({ entities: [...base().entities, ...['s2', 's3'].map(id => ({ ...toggle(id), label: id })),
-    { id: 'slime', label: 'Slime', position: [2, 0.35, 2], size: [0.7, 0.7, 0.7], color: '#ef1b17', solid: true, slime: { temper: 'hunter' } }] });
+  const room = base({ entities: [...base().entities, ...['s2', 's3'].map(id => ({ ...toggle(id), label: id }))] });
   for (const model of reactionModels) {
     const result = applyModel(room, model, ['q']);
     expect('refusal' in result ? result.refusal : '', model.id).toBe('');

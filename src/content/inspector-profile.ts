@@ -45,7 +45,6 @@ const displayNames = { text: 'texte', symbol: 'symbole', texture: 'image', artwo
 
 /** What the selected entity is, in plain words (« Interrupteur », « Affichage · document », « Décor du kit · Table »). */
 export function entityKind(entity: Entity): string {
-  if (entity.slime) return 'Slime';
   const mechanism = entity.mechanism;
   // An imported model (docs/37): its name, then the mechanism it plays.
   if (entity.importedModel) {
@@ -78,7 +77,7 @@ export interface InspectorProfile {
   readonly color: boolean;
   /** Display content (text, symbol, picture, artwork, document) and its game settings (reveal, clue). */
   readonly marking: boolean;
-  /** Signal wiring: the entity has an input or an output, or it starts reactions (a slime). */
+  /** Signal wiring: the entity has an input or an output. */
   readonly signals: boolean;
   /** Reading view (E): any entity but the floor-plan structure and lights. */
   readonly reading: boolean;
@@ -95,7 +94,7 @@ export function inspectorProfile(entity: Entity): InspectorProfile {
     color: mechanism?.type === 'decal' ? !entity.surface && (mechanism.content === 'text' || mechanism.content === 'symbol')
       : type !== 'light' && !entity.surface,
     marking: type === 'decal',
-    signals: Boolean(entity.slime || descriptor && (descriptor.output || Object.keys(descriptor.inputs ?? {}).length)),
+    signals: Boolean(descriptor && (descriptor.output || Object.keys(descriptor.inputs ?? {}).length)),
     reading: !entity.structure && type !== 'light',
   };
 }

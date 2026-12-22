@@ -46,7 +46,7 @@ const compared = (mode: Comparison, value: number) => `${comparisonWords[mode]} 
 // ---- What objects can do in a reaction ---------------------------------------------------------
 
 /** Objects of the room a reaction may name: not the logic blocks of the advanced wiring. */
-export const reactionObjects = (room: ReactionRoom) => room.entities.filter(item => (item.mechanism ? !isLogic(item.mechanism.type) : item.slime !== undefined));
+export const reactionObjects = (room: ReactionRoom) => room.entities.filter(item => item.mechanism && !isLogic(item.mechanism.type));
 
 /** The signal of an object: yes/no, a number, or none. */
 export const objectSignal = (entity: Pick<Entity, 'mechanism'> | undefined) => (entity?.mechanism ? signalKind(entity.mechanism) : undefined);
@@ -56,9 +56,6 @@ export const detects = (entity: Pick<Entity, 'mechanism'> | undefined) =>
   objectSignal(entity) === 'boolean' && !isInteractive(entity)
   // A camera has an input too: its power, not what it says (LIENS-17, docs/140).
   && (entity?.mechanism?.type === 'security-camera' || !(entity?.mechanism && ports[entity.mechanism.type].inputs));
-
-/** What an author would first start a reaction from: a control, a sensor, a slime (LIENS-20, docs/140). */
-export const startsReactions = (entity: Pick<Entity, 'mechanism' | 'slime'> | undefined) => isInteractive(entity) || detects(entity) || entity?.slime !== undefined;
 
 /** The inputs of an object that a reaction can command: those no wire holds (« une entrée a un seul maître »). */
 export function commandableInputs(room: ReactionRoom, entity: Pick<Entity, 'id' | 'mechanism'>): [string, 'boolean' | 'number'][] {
@@ -107,9 +104,9 @@ export function actionKey(step: Step): string {
 
 /** Quick creation must target the selected object, never a fallback elsewhere. */
 export function reactionShortcuts(room: ReactionRoom, item: Pick<Entity, 'id' | 'label' | 'mechanism' | 'slime'>) {
-  const available = item.mechanism ? !isLogic(item.mechanism.type) : item.slime;
+  const available = item.mechanism && !isLogic(item.mechanism.type);
   return {
-    starts: available && startsReactions(item) ? objectTriggers(item)[0] : undefined,
+    starts: available && (isInteractive(item) || detects(item)) ? objectTriggers(item)[0] : undefined,
     commands: available ? objectActions(room, item)[0] : undefined,
   };
 }
@@ -138,8 +135,7 @@ export function objectTriggers(entity: Pick<Entity, 'id' | 'mechanism' | 'slime'
     for (const event of capsuleEvents) choices.push({ value: `capsule-${event}`, label: capsuleEventWords[event], make: () => ({ on: 'capsule', entity: id, event }) });
   }
   if (entity.slime) {
-    // The first one is what the « + Quand il… » buttons offer: a hunter is there to touch R-01.
-    for (const event of entity.slime.temper === 'hunter' ? (['touches', 'sees', 'loses'] as const) : slimeEvents) choices.push({ value: `slime-${event}`, label: slimeEventWords[event], make: () => ({ on: 'slime', entity: id, event }) });
+    for (const event of slimeEvents) choices.push({ value: `slime-${event}`, label: slimeEventWords[event], make: () => ({ on: 'slime', entity: id, event }) });
   }
   return choices;
 }
@@ -433,8 +429,6 @@ export function reactionWarnings(room: ReactionRoom): { readonly reaction?: stri
   }
   for (const reaction of reactions) {
     for (const trigger of reaction.when) {
-      const slime = trigger.on === 'slime' && trigger.event === 'touches' ? entityOf(room, trigger.entity) : undefined;
-      if (slime?.slime?.temper === 'curious') warnings.push({ reaction: reaction.id, text: `${quoted(reaction.label)} attend que ${quoted(slime.label)} touche R-01, mais ce slime est curieux : il s’arrête avant. Réglez-le en « Chasseur ».` });
       if (trigger.on === 'message' && !sent.has(trigger.message)) warnings.push({ reaction: reaction.id, text: `${quoted(reaction.label)} attend le message ${quoted(trigger.message)}, qu’aucune réaction n’envoie.` });
     }
   }
