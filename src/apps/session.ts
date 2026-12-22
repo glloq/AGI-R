@@ -1387,14 +1387,21 @@ export function startSession(
   /** Last frame the start capsule opened under the boot (ms). */
   let bootOpenedAt: number | undefined;
   /**
-   * Under R-01's boot (greg, 2026-12-20): the start capsule starts opening early enough to end its
-   * move as the boot ends, when the player sees the game's view arrive (not after, controls in hand).
+   * Under R-01's boot (greg, 2026-12-20 and 22): the start capsule starts opening early enough to end
+   * its move in the game's picture: half-way up as the green line splits for a capsule open only at the
+   * front (R-01's eyes see it rise out of their view, greg 2026-12-22), as the boot ends for one that opens whole (seen from
+   * outside). A door slower than that is already on its way, in the black. Its lamp then lights up.
    */
   function openCapsuleUnderBoot(now: number) {
-    const ends = eyesBoot?.endsAt;
     const start = world.capsules.start;
-    if (ends === undefined || start?.mechanism?.type !== 'capsule' || !world.capsules.starting) return;
-    const begin = !capsuleAutoOpened && world.capsules.starting === 'closed' && ends - now <= start.mechanism.openSeconds * 1000;
+    if (start?.mechanism?.type !== 'capsule') return;
+    let ends = eyesBoot?.endsAt;
+    const reveals = eyesBoot?.revealsAt;
+    if (ends === undefined || reveals === undefined) return;
+    // Never past the boot's end: the way is open once R-01 is free.
+    if (start.mechanism.opening === 'facade') ends = Math.min(ends, reveals + start.mechanism.openSeconds * 500);
+    const late = start.mechanism.openSeconds - (ends - now) / 1000;
+    const begin = !capsuleAutoOpened && world.capsules.starting === 'closed' && late >= 0;
     if (begin) {
       capsuleAutoOpened = true;
       // Read by the tests: the start capsule was opened without the player, under the boot.
@@ -1403,10 +1410,13 @@ export function startSession(
       capsuleSeen = 'opening';
       startSound('capsule-open');
     }
-    const seconds = bootOpenedAt === undefined ? 0 : Math.min(0.1, Math.max(0, now - bootOpenedAt) / 1000);
-    bootOpenedAt = world.capsules.starting === 'opening' || begin ? now : undefined;
+    else if (world.capsules.starting === 'closed') return;
+    const seconds = begin ? late : bootOpenedAt === undefined ? 0 : Math.max(0, now - bootOpenedAt) / 1000;
+    bootOpenedAt = now;
     // The last frames of the boot may come a little early: the rest is done at the first tick.
     world.openStartUnderBoot(seconds, begin);
+    // Read by the tests: the door's run (0 to 1) and its lamp's power as the picture arrives.
+    expose('capsuleStart', `${world.capsules.state(start.id)!.progress.toFixed(2)}:${world.capsules.lamp(start.id).toFixed(2)}`);
   }
   // SONS-7: the angular speed of the head's two servos (turning, looking up or down) this tick.
   const servoRates: [number, number] = [0, 0];

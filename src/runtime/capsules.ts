@@ -1,5 +1,5 @@
 import type { Entity } from '../content/room';
-import { capsulePose, capsuleTransfer, type CapsuleMechanism, type CapsulePose } from '../content/capsule';
+import { CAPSULE_LIGHTING, capsuleLampLevel, capsulePose, capsuleTransfer, type CapsuleMechanism, type CapsulePose } from '../content/capsule';
 
 /** Where a capsule is: closed (a start capsule before the player takes the controls), opening, open. */
 export type CapsulePhase = 'closed' | 'opening' | 'open';
@@ -10,7 +10,14 @@ export interface CapsuleState {
   progress: number;
   /** Energy left in the reserve (battery units). */
   reserve: number;
+  /** Share of the lighting run, once open (0 dark, 1 fully lit); absent: lit since it is open. */
+  lighting?: number;
 }
+
+/** A start capsule open only at the front lights up once its door is open (greg, 2026-12-22). */
+const lightsAfter = (mechanism: CapsuleMechanism) => mechanism.start && mechanism.opening === 'facade';
+/** Glow of the other capsules while they wait closed: seen from outside, even in a dark room. */
+const CLOSED_GLOW = 0.35;
 
 interface Capsule {
   readonly entity: Entity;
@@ -84,10 +91,33 @@ export class Capsules {
       item.state.progress = Math.min(1, item.state.progress + seconds / item.mechanism.openSeconds);
       if (item.state.progress >= 1) {
         item.state.phase = 'open';
+        if (lightsAfter(item.mechanism)) item.state.lighting = 0;
         opened.push(item.entity.id);
       }
     }
     return opened;
+  }
+
+  /** Advances the lamps that light up; `opened` (this tick's) wait for the next one. True when one changed. */
+  light(seconds: number, opened: readonly string[] = []) {
+    let changed = false;
+    for (const { entity, state } of this.list) {
+      if (state.lighting === undefined || opened.includes(entity.id)) continue;
+      const next = state.lighting + seconds / CAPSULE_LIGHTING;
+      if (next < 1) state.lighting = next;
+      else delete state.lighting;
+      changed = true;
+    }
+    return changed;
+  }
+
+  /** Power of a capsule's lamp (0 dark, 1 full): of its light in the room and of its lit parts. */
+  lamp(id: string) {
+    const item = this.byId.get(id);
+    if (!item) return 1;
+    const { phase, progress, lighting } = item.state;
+    if (lightsAfter(item.mechanism)) return phase !== 'open' ? 0 : lighting === undefined ? 1 : capsuleLampLevel(lighting);
+    return CLOSED_GLOW + (1 - CLOSED_GLOW) * progress;
   }
 
   /** Gives R-01 energy from this capsule's reserve; returns what was moved. */
@@ -103,13 +133,13 @@ export class Capsules {
     return this.byId.get(id)?.state;
   }
 
-  /** Pose of the moving parts, and the gauge (share of the reserve left, 0..1). */
-  pose(id: string): (CapsulePose & { readonly progress: number; readonly gauge: number }) | undefined {
+  /** Pose of the moving parts, the gauge (share of the reserve left, 0..1) and the lamp's power. */
+  pose(id: string): (CapsulePose & { readonly progress: number; readonly gauge: number; readonly lamp: number }) | undefined {
     const item = this.byId.get(id);
     if (!item) return undefined;
     const { progress, reserve } = item.state;
     const full = item.mechanism.reserve;
-    return { ...capsulePose(item.mechanism.opening, progress), progress, gauge: full > 0 ? reserve / full : 0 };
+    return { ...capsulePose(item.mechanism.opening, progress), progress, gauge: full > 0 ? reserve / full : 0, lamp: this.lamp(id) };
   }
 
   get snapshot(): Record<string, CapsuleState> {
@@ -123,6 +153,7 @@ export class Capsules {
     for (const item of this.list) {
       const state = states[item.entity.id];
       if (!state || state.progress < 0 || state.progress > 1 || state.reserve < 0 || state.reserve > item.mechanism.reserve + 1e-6) return false;
+      if (state.lighting !== undefined && (state.phase !== 'open' || state.lighting < 0 || state.lighting > 1)) return false;
       if ((state.phase === 'open') !== (state.progress >= 1)) return false;
     }
     for (const item of this.list) item.state = { ...states[item.entity.id]! };

@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import fixture from './e2e/fixtures/salles/capsule.json';
 import { buildKitAsset } from '../src/rendering/kit/build';
 import { loadKitAssets } from '../src/rendering/kit/decor-lots';
-import { CAPSULE_BATTERY, CAPSULE_DOCK, CAPSULE_REFERENCE, CAPSULE_SIZE, capsuleScale, withCapsuleBattery, capsuleBodies, capsuleDock, capsuleExitHeading, capsuleFromWorld, capsulePose, capsuleRecharges, capsuleToWorld, capsuleTransfer, insideCapsule, onCapsuleContacts } from '../src/content/capsule';
+import { CAPSULE_LIGHTING, capsuleLampLevel, CAPSULE_BATTERY, CAPSULE_DOCK, CAPSULE_REFERENCE, CAPSULE_SIZE, capsuleScale, withCapsuleBattery, capsuleBodies, capsuleDock, capsuleExitHeading, capsuleFromWorld, capsulePose, capsuleRecharges, capsuleToWorld, capsuleTransfer, insideCapsule, onCapsuleContacts } from '../src/content/capsule';
 import { roomSchema } from '../src/content/room-migrations';
 import { createPiece } from '../src/content/pieces';
 import { robotDimensions } from '../src/runtime/robot';
@@ -338,6 +338,56 @@ test('capsule réduite (CA-4) : départ replié, sortie, retour et recharge dans
   world.body.charge = 5;
   tick(world, 30);
   expect(world.charging).toBe('capsule-station');
+});
+
+/** The test room, its start capsule open only at the front. */
+const facadeRoom = () => {
+  const room = capsuleLabRoom();
+  return roomSchema.parse({ ...room, entities: room.entities.map(item => item.id === 'capsule-depart' ? { ...item, mechanism: { ...item.mechanism, opening: 'facade' } } : item) });
+};
+
+test('capsule en façade : éteinte jusqu’à la porte ouverte, une pulsation, puis la lumière monte (greg, 2026-12-22)', () => {
+  const world = new World(facadeRoom());
+  const lamp = () => world.capsules.lamp('capsule-depart');
+  expect(lamp()).toBe(0);
+  world.apply({ type: 'capsule-start' });
+  while (world.capsules.starting) {
+    expect(lamp()).toBe(0);
+    tick(world, 1);
+  }
+  const levels: number[] = [];
+  for (let i = 0; i <= CAPSULE_LIGHTING * 30; i++) {
+    levels.push(lamp());
+    tick(world, 1);
+  }
+  // One rise, one fall, then up to full power.
+  const turns = levels.slice(1, -1).filter((level, i) => (level - levels[i]!) * (levels[i + 2]! - level) < 0);
+  expect(turns).toHaveLength(2);
+  expect(turns[0]).toBeGreaterThan(0.6);
+  expect(turns[1]).toBeLessThan(0.2);
+  expect(lamp()).toBe(1);
+  expect(world.capsules.state('capsule-depart')!.lighting).toBeUndefined();
+  expect(capsuleLampLevel(0)).toBe(0);
+  expect(capsuleLampLevel(1)).toBe(1);
+  // A station, and a capsule that opens whole, keep their glow.
+  expect(world.capsules.lamp('capsule-station')).toBe(1);
+  expect(new World(capsuleLabRoom()).capsules.lamp('capsule-depart')).toBeCloseTo(0.35, 9);
+});
+
+test('sous le démarrage de R-01 : la porte puis la lampe avancent, sans recharge ; reprise au milieu de l’allumage', () => {
+  const world = new World(facadeRoom());
+  world.body.charge = 10;
+  world.openStartUnderBoot(1.6, true);
+  expect(world.capsules.starting).toBeUndefined();
+  expect(world.capsules.lamp('capsule-depart')).toBe(0);
+  world.openStartUnderBoot(CAPSULE_LIGHTING * 0.6, false);
+  const level = world.capsules.lamp('capsule-depart');
+  expect(level).toBeGreaterThan(0.1);
+  expect(level).toBeLessThan(0.9);
+  expect(world.body.charge).toBe(10);
+  const copy = World.restore(facadeRoom(), structuredClone(world.snapshot()));
+  expect(copy).toBeDefined();
+  expect(copy!.capsules.lamp('capsule-depart')).toBeCloseTo(level, 9);
 });
 
 test('CONSO-1 : pleine et posée sur les contacts, R-01 ne paie ni repos ni lampe, et « pleine » n’est dite qu’une fois', () => {
