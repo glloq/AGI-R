@@ -103,7 +103,7 @@ Hauteur : sans conduit choisi 762 → 578 px, conduit choisi 998 → 417, bout a
 | Départ et chute : une phrase sous chaque choix | En info-bulle |
 | Batterie : champs hauts, noms sur plusieurs lignes | Un réglage par ligne |
 
-Hauteur : « Capacités » 1 015 → 319 px, « Batterie » 417 → 340.
+Hauteur : « Capacités » 1 015 → 319 px, « Batterie » 417 → 360.
 
 ## Reste à faire
 - Rien de relevé sur les outils ; nouvel audit à chaque évolution.
