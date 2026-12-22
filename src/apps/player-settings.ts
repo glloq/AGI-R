@@ -31,7 +31,7 @@ const COMMANDS: readonly { readonly title: string; readonly rows: readonly Comma
     { label: 'Distance de la vue', keys: [], also: 'molette' },
   ] },
   { title: 'Agir', rows: [
-    { label: 'Interagir, ouvrir', keys: ['E'], also: 'clic' },
+    { label: 'Interagir, ouvrir', keys: ['E'], also: 'bouton sur l’objet' },
     { label: 'Cible suivante', keys: ['Tab'] },
     { label: 'Sortir, ranger les bras', keys: ['R'], needs: 'gripper' },
     { label: 'Saisir, poser (bras sortis)', keys: ['G'], needs: 'gripper' },
@@ -152,7 +152,23 @@ export function mountSettingsPanel(corner: HTMLElement, source: () => CornerSour
   const helpButton = button('player-help-button', 'Aide : commandes du robot');
   helpButton.dataset.commandsHelp = '';
   helpButton.innerHTML = `${icon('help')}<span>Aide : commandes du robot</span>`;
-  panel.append(Object.assign(document.createElement('h4'), { textContent: 'Qualité du jeu' }), qualities, sound, screen, helpButton);
+  // Start again (greg, 2026-12-22): asked twice, since what was done in the room is lost.
+  const restart = button('player-help-button player-restart', 'Recommencer');
+  restart.dataset.restartRoom = '';
+  restart.hidden = !actions.restart;
+  const askRestart = (asked: boolean) => {
+    restart.toggleAttribute('data-asked', asked);
+    const label = asked ? 'Tout recommencer ? Confirmer' : 'Recommencer';
+    restart.innerHTML = `${icon('reset')}<span>${label}</span>`;
+    restart.setAttribute('aria-label', label);
+  };
+  askRestart(false);
+  restart.onclick = () => {
+    if (!restart.hasAttribute('data-asked')) return askRestart(true);
+    close();
+    actions.restart?.();
+  };
+  panel.append(Object.assign(document.createElement('h4'), { textContent: 'Qualité du jeu' }), qualities, sound, screen, helpButton, restart);
   // The help: three columns of the commands R-01 has here, written when it opens.
   const help = Object.assign(document.createElement('dialog'), { className: 'studio-modal commands-help' });
   help.dataset.commandsDialog = '';
@@ -171,7 +187,7 @@ export function mountSettingsPanel(corner: HTMLElement, source: () => CornerSour
     panel,
     batteryLines,
     /** The panel opens: the quality the page uses now. */
-    show() { showQuality(actions.quality()); showSound(); },
+    show() { showQuality(actions.quality()); showSound(); askRestart(false); },
     dispose() {
       document.removeEventListener('fullscreenchange', showScreen);
       panel.remove();
