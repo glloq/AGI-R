@@ -7,7 +7,7 @@ import { properties } from './animation/properties';
 import { motionDuration } from './reaction-clips';
 import { plainNumber, plainSeconds } from './mechanism-summary';
 import { ports, signalKind, type Entity, type Room } from './room';
-import { capsuleEvents, capsuleEventWords, comparisonWords, terminalEventWords, terminalOpWords, walkSteps, type Comparison, type Condition, type Memory, type Motion, type MotionTrack, type Reaction, type RobotCommand, type Step, type Term, type Trigger } from './reactions';
+import { slimeEvents, slimeEventWords, capsuleEvents, capsuleEventWords, comparisonWords, terminalEventWords, terminalOpWords, walkSteps, type Comparison, type Condition, type Memory, type Motion, type MotionTrack, type Reaction, type RobotCommand, type Step, type Term, type Trigger } from './reactions';
 import { inputName } from './wiring-graph';
 import { capabilityLabels, capabilityOpLabels } from './level-settings';
 import { actionText, quoted, releaseText } from './wiring-reading';
@@ -103,7 +103,7 @@ export function actionKey(step: Step): string {
 }
 
 /** Quick creation must target the selected object, never a fallback elsewhere. */
-export function reactionShortcuts(room: ReactionRoom, item: Pick<Entity, 'id' | 'label' | 'mechanism'>) {
+export function reactionShortcuts(room: ReactionRoom, item: Pick<Entity, 'id' | 'label' | 'mechanism' | 'slime'>) {
   const available = item.mechanism && !isLogic(item.mechanism.type);
   return {
     starts: available && (isInteractive(item) || detects(item)) ? objectTriggers(item)[0] : undefined,
@@ -112,7 +112,7 @@ export function reactionShortcuts(room: ReactionRoom, item: Pick<Entity, 'id' | 
 }
 
 /** What can trigger a reaction from an object, with the words of its family (§ 9.3). */
-export function objectTriggers(entity: Pick<Entity, 'id' | 'mechanism'>): Choice<Trigger>[] {
+export function objectTriggers(entity: Pick<Entity, 'id' | 'mechanism' | 'slime'>): Choice<Trigger>[] {
   const choices: Choice<Trigger>[] = [];
   const id = entity.id;
   if (isInteractive(entity)) choices.push({ value: 'activated', label: 'est actionné', make: () => ({ on: 'activated', entity: id }) });
@@ -134,11 +134,14 @@ export function objectTriggers(entity: Pick<Entity, 'id' | 'mechanism'>): Choice
   if (entity.mechanism?.type === 'capsule') {
     for (const event of capsuleEvents) choices.push({ value: `capsule-${event}`, label: capsuleEventWords[event], make: () => ({ on: 'capsule', entity: id, event }) });
   }
+  if (entity.slime) {
+    for (const event of slimeEvents) choices.push({ value: `slime-${event}`, label: slimeEventWords[event], make: () => ({ on: 'slime', entity: id, event }) });
+  }
   return choices;
 }
 
 /** The value of a trigger among its object's choices (`objectTriggers`). */
-export const triggerChoice = (trigger: Trigger) => (trigger.on === 'capsule' ? `capsule-${trigger.event}` : trigger.on === 'terminal' ? trigger.event : trigger.on === 'mood-becomes' ? `mood-${trigger.mood}` : trigger.on);
+export const triggerChoice = (trigger: Trigger) => (trigger.on === 'slime' ? `slime-${trigger.event}` : trigger.on === 'capsule' ? `capsule-${trigger.event}` : trigger.on === 'terminal' ? trigger.event : trigger.on === 'mood-becomes' ? `mood-${trigger.mood}` : trigger.on);
 
 /** The states a condition reads from an object. */
 export function objectTerms(entity: Pick<Entity, 'id' | 'mechanism'>): Choice<Term>[] {
@@ -176,6 +179,7 @@ export function triggerText(room: ReactionRoom, trigger: Trigger): string {
     case 'every': return `toutes les ${seconds(trigger.seconds)}`;
     case 'stat-reaches': return `« ${PLAY_STATS[trigger.stat].label} » (partie) ${trigger.compare === 'equal' ? `atteint ${plainNumber(trigger.value)}` : compared(trigger.compare, trigger.value)}`;
     case 'terminal': return `${terminalName(room, trigger.terminal)} ${terminalEventWords[trigger.event]}${trigger.detail ? ` ${quoted(trigger.detail)}` : ''}`;
+    case 'slime': return `${entityName(room, trigger.entity)} ${slimeEventWords[trigger.event]}`;
     case 'capsule': return `${entityName(room, trigger.entity)} ${capsuleEventWords[trigger.event]}`;
     case 'affection-reaches': return `l’affection de ${aiCast[trigger.who ?? 'zia'].name} ${trigger.compare === 'equal' ? `atteint ${plainNumber(trigger.value)}` : compared(trigger.compare, trigger.value)}`;
     case 'mood-becomes': return `${aiCast[trigger.who ?? 'zia'].name} devient ${ZIA_MOODS[trigger.mood].label}`;

@@ -136,7 +136,7 @@ export const catalogFamilies: readonly CatalogFamily[] = [
         'kit:motorized-valve', 'kit:centrifugal-fan', 'kit:cam-timer', 'kit:mechanical-counter',
       ] },
       { id: 'robotique', label: 'Robotique', items: [
-        kits('old-robot', 'robot-head'), 'kit:wake-pod', 'kit:charging-dock', 'kit:diagnostic-station', 'kit:robot-lockers', 'kit:robot-arm', kits('agv', 'robot-vacuum'), kits('drone', 'quadruped'),
+        kits('old-robot', 'robot-head'), 'kit:wake-pod', 'kit:charging-dock', 'kit:diagnostic-station', 'kit:robot-lockers', 'kit:robot-arm', kits('agv', 'robot-vacuum'), kits('drone', 'quadruped'), 'slime',
         kits('servo-motor', 'battery-pack'), kits('lidar-scanner', 'vision-camera'), 'kit:teach-pendant', 'kit:robot-controller', 'kit:ai-compute-rack', 'kit:printer-3d', 'kit:calibration-target',
         kits('parts-bin', 'robot-parts-bin'), kits('spare-track', 'eye-tray'), 'kit:robot-crate', kits('test-track', 'track-marks'),
       ] },

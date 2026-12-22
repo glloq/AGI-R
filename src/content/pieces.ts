@@ -209,6 +209,8 @@ const pieces = {
   // Lot P-3: a hole into the dark, drawn black on the floor; R-01 landing in it has fallen.
   pit: { label: 'Trou noir', solid: false, size: [1.2, 0.1, 1.2], y: 0.05, mechanism: { type: 'zone', pit: true } },
   // Lot P-3b: where R-01 goes on after a fall, once it went through it.
+  // SLIME-1 (docs/147): it follows R-01; temper, sight and speed in its sheet.
+  slime: { label: 'Slime', shape: 'box', solid: true, size: [0.7, 0.7, 0.7], y: 0.35, color: '#ef1b17', slime: { temper: 'curious' } },
   checkpoint: { label: 'Point de reprise', solid: false, size: [0.8, 0.5, 0.8], y: 0.25, mechanism: { type: 'zone', checkpoint: true } },
   // Lot ACT-2: a power cell R-01 carries in one hand (PR 371).
   module: { label: 'Module d’énergie', solid: false, size: [0.11, 0.15, 0.11], y: 0.075, mechanism: { type: 'item' } },
