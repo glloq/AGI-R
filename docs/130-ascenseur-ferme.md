@@ -67,9 +67,38 @@ pièces ascenseur, il reste le sol et ça se voit quand on passe à travers ».
   de R-01 (`session.ts`, `World.liftRide`) et R-01 pivote seul vers la porte par laquelle il va
   sortir (2,5 rad/s). À l'arrivée, la vue habituelle reprend.
 
+## Retours de greg du 22 décembre (lot ASC-3)
+
+greg : « un double des portes extérieures à l'intérieur… agrandir l'intérieur… les boutons à droite
+des portes (gauche en entrant)… une vitre/miroir à mi-hauteur en face de la porte… un temps pour
+fermer les portes après un moment… moquette, un contour jusqu'à 1,2 m, une fausse lumière au
+plafond… bien gérer la contamination de lumière si ça ouvre vers une pièce sombre ».
+
+- **Portes de cabine doublées** : sur le côté du palier, une façade avec une baie aussi large que la
+  porte palière, et deux vantaux du même modèle (`elevator-doors`, même couleur) qui s'écartent en
+  même temps que ceux du palier (même signal, même durée 0,8 s). Ils glissent entre la cabine et le
+  palier, cachés derrière la façade une fois ouverts. La porte qui s'effaçait sous le plancher (ASC-2) disparaît.
+- **Cabine plus grande** : 1,8 m pour R-01, 2 m pour l'humain (avant 1 m et 1,4 m), assez pour que
+  chaque vantail se range derrière la façade. Les cages déjà posées gardent leur taille ; une cage
+  humaine de 1,4 m reste reconnue comme humaine. Complexe : gaine de 2,04 m, centrée au même endroit.
+- **Fermeture automatique** : `elevator.doorTime` (s, optionnel) : les portes se referment seules
+  après ce temps ; un appel à l'étage (bouton du palier ou du panneau) les rouvre. Elles ne se
+  ferment jamais sur R-01 (la sortie d'une porte est refusée tant qu'il est dans la baie). Le voyant
+  reste allumé tant que la cabine est là, portes fermées ou non. Plan : `lifts[].doorTime` (6 s par défaut).
+- **Panneau d'étages** dans la cabine, à droite de la baie vue de l'intérieur : une plaque et un
+  bouton par étage (6 au plus), à hauteur de R-01. Le panneau à l'écran reste celui qui commande.
+- **Habillage** : moquette au sol (la plateforme), parois en deux parties (bas jusqu'à 1 m, abaissé depuis 1,2 m à la demande de greg, en bois,
+  métal brossé ou plastique noir, `lifts[].trim`, haut en métal brossé), miroir à mi-hauteur sur la
+  paroi en face de la porte (faux miroir : panneau clair, brillant, sans second rendu), une seule dalle blanche lumineuse au plafond.
+  Réglages dans Construire › Pièces › Escaliers et ascenseurs : « Habillage », « Portes ouvertes ».
+- **Lumière** : la gaine d'une cabine est toujours éclairée (`litShafts`, `darkRooms`), même découpée
+  dans une pièce noire dont elle avait copié la lumière (elle était noire). Portes ouvertes sur une
+  pièce noire, sa lumière déborde par la baie (GR-5c) ; portes fermées, rien ne passe.
+
 ## Limites
 
-- Deux portes au plus par palier. Le bouton est toujours du même côté de la porte (+x ou +z).
+- Deux portes au plus par palier. Le bouton du palier est toujours du même côté de la porte (+x ou +z).
+- ASC-3 : +13 objets dans Complexe (cabine de 18 pièces au lieu de 5) ; jauge PC modeste 185 % → 197 %.
 - Coût : +41 objets dans Complexe (gaine sur 2 étages, portes, cabine, appels, voyants).
 
 ## Tests

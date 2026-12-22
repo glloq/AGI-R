@@ -52,9 +52,10 @@ const CAGE = { id: 'cage', x: 4.1, z: 0.45, direction: '-x', width: 1, steps: 's
 
 /**
  * The lift (lot ASC-1, docs/130): a robot's cabin in a shaft against the south wall, from the hall
- * up to ZIA's storey, behind lift doors, with a call button and a « présent » lamp on each landing.
+ * up to ZIA’s storey, behind lift doors, with a call button and a « présent » lamp on each landing.
+ * Lot ASC-3: a cabin of 1,8 m (its leaves slide behind its front), centred where the first one was.
  */
-export const LIFT_SHAFT = { x: 4.2, z: 7, width: 1.24, depth: 1.24 } as const;
+export const LIFT_SHAFT = { x: 3.8, z: 7, width: 2.04, depth: 2.04 } as const;
 
 /** The plan: three rooms below, ZIA's storey above, two ducts joined by a fall into the dark, a lift. */
 export function complexePlan(): FloorPlanInput {

@@ -15,6 +15,8 @@ export interface ElevatorState {
   heading?: -1 | 1;
   /** Seconds its landing doors have been shut before it leaves a floor (lot ASC-1). */
   closing?: number;
+  /** Seconds its doors have stood open at the floor where it waits (lot ASC-3, `doorTime`). */
+  opened?: number;
 }
 
 /** How long a lift with landing doors waits, doors shut, before it leaves a floor (s, lot ASC-1). */
@@ -39,8 +41,11 @@ export interface ElevatorContext {
  */
 export class Elevators {
   private readonly lifts: { entity: Entity; config: Lift; state: ElevatorState }[];
+  /** The « présent » lamps (ASC-3): lit while the cabin is at their floor, its doors shut or not. */
+  private readonly lamps: ReadonlySet<string>;
 
   constructor(entities: readonly Entity[]) {
+    this.lamps = new Set(entities.flatMap(entity => (entity.mechanism?.type === 'lamp' ? [entity.id] : [])));
     this.lifts = entities.flatMap(entity => entity.mechanism?.type === 'elevator'
       ? [{ entity, config: entity.mechanism, state: { offset: 0, direction: 0 as const, wait: entity.mechanism.dwell } }]
       : []);
@@ -77,6 +82,8 @@ export class Elevators {
     // Already there: its doors stay open a while longer (its pause starts again).
     if (Math.abs(point - lift.state.offset) < 1e-6 && lift.state.direction === 0) {
       lift.state.wait = lift.config.dwell;
+      // ASC-3: doors shut by their timer open again, as a real lift called at its floor.
+      if (lift.state.opened !== undefined) lift.state.opened = 0;
       return true;
     }
     lift.state.goal = point;
@@ -87,7 +94,9 @@ export class Elevators {
 
   /**
    * What each floor shows of the cabin (lot ASC-1): the doors and lamps of a landing are on while
-   * the cabin waits at that floor, not called elsewhere; off as soon as it is.
+   * the cabin waits at that floor, not called elsewhere; off as soon as it is. With `doorTime` (lot
+   * ASC-3) the doors close by themselves after that time; the lamp, the doors and the cabin's door
+   * go together (the lamp then says only that the cabin is there: lit while its doors are open).
    */
   landings(): (readonly [string, boolean])[] {
     // The cabin's own doors are on every floor's list (ASC-2): open where it waits, whichever floor.
@@ -96,10 +105,11 @@ export class Elevators {
       if (!config.landings?.length) return [];
       const points = stopsOf(config);
       const waiting = state.direction === 0 && state.goal === undefined;
+      const shut = doorsTimedOut(config, state);
       return config.landings.flatMap((ids, index) => {
         const point = points[index];
         const here = waiting && point !== undefined && Math.abs(point - state.offset) < 1e-6;
-        return ids.map(id => [id, here] as const);
+        return ids.map(id => [id, here && (!shut || this.lamps.has(id))] as const);
       });
     })) all.set(id, (all.get(id) ?? false) || here);
     return [...all];
@@ -129,6 +139,12 @@ export class Elevators {
     let moved = false;
     for (const lift of this.lifts) {
       const { entity, config, state } = lift;
+      // ASC-3: the time its doors have stood open at this floor, counted while it waits there.
+      if (config.doorTime !== undefined) {
+        const still = state.direction === 0 && state.goal === undefined && stopsOf(config).some(point => Math.abs(point - state.offset) < 1e-6);
+        if (still) state.opened = (state.opened ?? 0) + seconds;
+        else delete state.opened;
+      }
       const target = this.target(lift, seconds, context);
       if (target === undefined || Math.abs(target - state.offset) < 1e-9) continue;
       // Lot ASC-1: at a floor, it leaves once its landing doors are shut and have had time to close.
@@ -220,6 +236,9 @@ export class Elevators {
     return next(way);
   }
 }
+
+/** Its doors closed by their timer (lot ASC-3). */
+const doorsTimedOut = (config: Lift, state: ElevatorState) => config.doorTime !== undefined && (state.opened ?? 0) >= config.doorTime - 1e-9;
 
 /** The heights a lift stops at, bottom and top included, in order. */
 export function stopsOf(config: Lift): number[] {

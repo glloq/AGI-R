@@ -521,6 +521,12 @@ const mechanisms = z.discriminatedUnion('type', [
      * The lift leaves once they are shut. Optional, no migration.
      */
     landings: z.optional(z.array(z.array(id).check(z.maxLength(8))).check(z.maxLength(18))),
+    /**
+     * Lot ASC-3 (greg 2026-12-22: « ajouter un temps pour fermer les portes après un moment »): seconds
+     * its landing doors stay open at a floor before they close by themselves (a call there opens them
+     * again; never on R-01, a door does not close on it). Absent: open as long as it waits. Optional.
+     */
+    doorTime: z.optional(num(1, 60)),
   }),
   /**
    * Light source. Its colour is the entity colour; without input link it follows `on`. By default
@@ -1157,6 +1163,12 @@ export const floorPlanSchema = z.strictObject({
     stops: z.optional(z.array(z.int().check(z.minimum(1), z.maximum(MAX_STOREY - 1))).check(z.maxLength(MAX_STOREY))),
     /** Floors of its panel out of reach (lot ESC-3): « -2 », « Toit »… */
     fake: z.optional(z.array(text(1, 16)).check(z.maxLength(8))),
+    /**
+     * Its cabin (lot ASC-3, a lift of a core with doors), optional: seconds its doors stay open (6
+     * when absent) and the lower metre of its walls (wood when absent).
+     */
+    doorTime: z.optional(num(2, 60)),
+    trim: z.optional(z.enum(['wood', 'metal', 'plastic'])),
   })).check(z.maxLength(12))),
   stairs: z._default(z.array(z.strictObject({
     id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(MAX_STOREY - 1))), x: coordinate, z: coordinate,

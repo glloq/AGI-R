@@ -269,6 +269,9 @@
 .room-side .room-hatch { font-size: 12px; }
 .room-side .room-hatch button { height: 26px; margin: 0; padding: 0 8px; font-size: 12px; }
 .room-side .room-lift-fake input { padding: 4px 6px; color: inherit; font: inherit; background: #101c25; border: 1px solid #3d535e; border-radius: 5px; }
+.room-side .room-lift-cabin { display: flex; flex-wrap: wrap; gap: 6px 12px; width: 100%; font-size: 12px; }
+.room-side .room-lift-cabin select, .room-side .room-lift-cabin input { padding: 3px 5px; color: inherit; font: inherit; background: #101c25; border: 1px solid #3d535e; border-radius: 5px; }
+.room-side .room-lift-cabin input { width: 4em; }
 /* INSPECTEUR-9: the duct tool at the size of the other tools; a name and its list on one line. */
 .duct-side .duct-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin: 0; font-size: 12px; }
 .duct-side .duct-row > select { flex: 0 1 58%; height: 28px; margin: 0; padding: 0 6px; font-size: 12px; }

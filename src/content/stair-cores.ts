@@ -17,7 +17,8 @@ import { floorPlanSchema, MAX_STOREY, type FloorPlan } from './room';
  * - `straight`: one straight flight a storey, side by side to and fro when it climbs several (scissors);
  * - `lift`: one lift from the bottom storey to the top one.
  * `human` gives human steps (17 cm, a 1 m lane, the humanoid alone climbs them) or a lift of
- * 1.4 m; `robot` the tank's steps (every mode) or a lift of 1 m. Everything is the plan's own
+ * 2 m; `robot` the tank's steps (every mode) or a lift of 1,8 m (lot ASC-3, greg: « agrandir l'intérieur
+ * de l'ascenseur »: the cabin's leaves slide apart behind its front, twice the doorway). Everything is the plan's own
  * rooms, stairs and lifts, tagged with the core's id (`core`): nothing new to build or walk on.
  */
 export type CoreKind = 'landing' | 'around' | 'straight' | 'lift';
@@ -39,7 +40,9 @@ const round = (value: number) => Math.round(value * 1000) / 1000;
 /** Space kept free in front of a stairwell's way in, and from the room's walls. */
 const APPROACH = 1.2;
 const MARGIN = 0.12;
-const LIFT = { human: 1.4, robot: 1 } as const;
+const LIFT = { human: 2, robot: 1.8 } as const;
+/** A lift of humans, of a core made now or before lot ASC-3 (1,4 m then). */
+const humanLift = (width: number) => [LIFT.human, 1.4].some(size => Math.abs(width - size) < 0.05);
 
 export type Direction = '+x' | '-x' | '+z' | '-z';
 /** The next direction a quarter turn on (the wheel, ESC-2). */
@@ -91,7 +94,7 @@ export function planCores(plan: FloorPlan): { id: string; kind: CoreKind; climbe
     const lift = plan.lifts?.find(item => item.core === id);
     const first = stairs[0];
     const kind: CoreKind = lift ? 'lift' : first?.steps === 'switchback' ? 'landing' : first?.steps === 'spiral' ? 'around' : 'straight';
-    const climber: Climber = lift ? ((lift.width ?? 1.2) >= LIFT.human - 1e-6 ? 'human' : 'robot') : first?.climber === 'human' || first?.steps === 'human' ? 'human' : 'robot';
+    const climber: Climber = lift ? (humanLift(lift.width ?? 1.2) ? 'human' : 'robot') : first?.climber === 'human' || first?.steps === 'human' ? 'human' : 'robot';
     return { id, kind, climber, from: Math.min(...storeys), to: Math.max(...storeys), rooms: rooms.map(room => room.id) };
   });
 }
