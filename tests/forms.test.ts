@@ -18,7 +18,7 @@ describe('formes paramétriques (FP-1, v76)', () => {
     expect(ROOM_SCHEMA_VERSION).toBeGreaterThanOrEqual(76);
     // The platform (lot P-0) is offered in « Plateformes » of the rail, the shelving (MEUBLES-1) in
     // « Déco › Garniture », not in the catalogue's forms.
-    const shapes = [...FORM_FAMILIES.flatMap(family => formShapes(family.id)), 'platform', 'shelving'];
+    const shapes = [...FORM_FAMILIES.flatMap(family => formShapes(family.id)), 'platform', 'shelving', 'worktable'];
     expect(shapes.length).toBe(Object.keys(primitives).length);
     for (const shape of shapes) {
       const piece = createPiece(empty, `form:${shape}`, 1, -1);

@@ -4,6 +4,7 @@ import type { Entity, Room } from './room';
 import { localSize, orientationMatrix } from './room-edit';
 import { platformBase, platformColliders } from '../geometry/platform';
 import { stairRailColliders } from '../geometry/stair-rail';
+import { worktableColliders } from '../geometry/worktable';
 
 /**
  * Parametric forms of Construire (lot FP-1, docs/61): the Meshs library's primitives, profiles and
@@ -99,6 +100,7 @@ export function collidersOf(form: Form): Pick<Entity, 'colliders'> {
     const colliders = stairRailColliders(form.params);
     return colliders.length ? { colliders } : {};
   }
+  if (form.shape === 'worktable') return { colliders: worktableColliders(form.params) };
   if (form.shape !== 'platform') return {};
   return { colliders: platformColliders(form.params) };
 }
