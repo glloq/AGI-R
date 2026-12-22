@@ -21,3 +21,7 @@ Le contour lit le numéro d'assemblage dans le stencil (état des appels existan
 ## Pièces articulées dessinées ensemble (DESSINS-1, 2026-12-22)
 
 Un modèle articulé et R-01 sont dessinés en un maillage par matière, chaque sommet suivant son articulation (`joined-model.ts`, `robot-skin.ts`) : bras jaune 28 → 2 dessins, R-01 20 → 8. Les objets du kit posés en biais rejoignent le décor fusionné, un lot par assemblage. Complexe (accueil et salle rouge) : 247 → 177 dessins. Coût : deux shaders de plus dans Complexe (36 → 38), +0,1 ko au jeu, un petit squelette (texture d'os) par modèle. Voir docs/141 et l'ADR 0213 ; ce qui reste à regrouper y est listé.
+
+## Projecteurs d'images (PROJ-1, 2026-12-22)
+
+Par projecteur allumé : un plan (texture d'écran, comme un écran plat) et un faisceau de 4 triangles additifs, soit 2 appels de dessin en plus de l'appareil (168 à 600 triangles). Deux petits shaders, compilés au premier projecteur ; aucune lumière, aucune ombre. `projector-picture.ts` et les peintres d'animations sont chargés à la demande. Complexe en édition, vue d'ensemble : 352 → 366 appels, 28 397 → 29 861 triangles (jauge 233 → 241 %) pour deux projecteurs, une toile et un interrupteur. Voir [docs/135](../135-projecteurs.md).

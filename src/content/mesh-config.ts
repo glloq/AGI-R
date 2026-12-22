@@ -258,6 +258,7 @@ function kindOf(entity: Convertible, kind: MeshKind, boxes?: readonly Collider[]
       // A zone shows nothing: no face of ZIA on it (Complexe, 2026-12-10, the crash test map).
       delete (next as { zia?: unknown }).zia;
       delete (next as { screen?: unknown }).screen;
+      delete (next as { projection?: unknown }).projection;
       return next;
     case 'simple':
       next = withMesh({ ...next, solid: true }, { geometric: undefined, lod: undefined });
@@ -285,6 +286,7 @@ export function toPhysics(entity: Convertible, mode: 'static' | 'dynamic', weigh
   // A pushed block carries no face of ZIA (the schema keeps her to the kit's still screens).
   if (mode === 'dynamic') delete (rest as { zia?: unknown }).zia;
   if (mode === 'dynamic') delete (rest as { screen?: unknown }).screen;
+  if (mode === 'dynamic') delete (rest as { projection?: unknown }).projection;
   if (mode === 'dynamic') {
     // A prop of POUSSE-1 weighs what the real thing weighs, the first time (the author's values stay).
     const preset = entity.physics ? undefined : pushPreset(entity.model);

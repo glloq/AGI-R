@@ -12,6 +12,9 @@ let castModule: Promise<Cast> | undefined;
 type Digital = typeof import('./digital-eyes');
 let digitalModule: Promise<Digital> | undefined;
 
+type Clips = typeof import('./clips');
+let clipsModule: Promise<Clips> | undefined;
+
 /**
  * The CRT picture of one AGI-R console: a small canvas (256 × 176) on an unlit plane in front of
  * the bezel. It is repainted only when its screen view changes (boot, face, blink, floppy) or, once
@@ -30,6 +33,9 @@ export class ConsoleScreen {
   /** Lot IA-1: the cast member this screen shows (absent: ZIA, her own painter). */
   private readonly who: Exclude<AiCastId, 'zia'> | undefined;
   private castApi: Cast | undefined;
+  /** Lot PROJ-1: the painters of the animations, asked for by the first one this screen shows. */
+  private clips: Clips | undefined;
+  private asked = false;
   /** Lot IA-4: ZIA's digital eyes on this screen, once their module is there. */
   private digital: InstanceType<Digital['DigitalEyes']> | undefined;
 
@@ -88,6 +94,14 @@ export class ConsoleScreen {
 
   /** Repaints when the view or the animation step changed; returns whether a new frame is needed. */
   update(view: ScreenView, seconds = 0) {
+    if (view.mode === 'clip' && !this.asked) {
+      this.asked = true;
+      clipsModule ??= import('./clips');
+      clipsModule.then(api => {
+        this.clips = api;
+        this.key = '';
+      }, () => { clipsModule = undefined; });
+    }
     if (screenKey(view) + this.motionKey(view, seconds) === this.key) return false;
     this.paint(view, seconds);
     return true;
@@ -103,7 +117,7 @@ export class ConsoleScreen {
       ? (frame && castApi ? (g, cx, cy, size, color) => castApi.paintCastFrame(g, who, frame, cx, cy, size, color, this.colours?.background ?? '#000', drawMark) : () => undefined)
       : frame && this.digital ? (g, cx, cy, size, color) => this.digital!.paint(g, frame, seconds, cx, cy, size, color, this.colours?.background ?? '#000', drawMark)
         : frame && motionApi ? (g, cx, cy, size, color) => motionApi.paintFaceFrame(g, frame, cx, cy, size, color, drawMark) : undefined;
-    paintConsoleScreen(this.canvas, view, true, painter, this.colours);
+    paintConsoleScreen(this.canvas, view, true, painter, this.colours, this.clips?.paintClip);
     this.texture.needsUpdate = true;
   }
 
