@@ -32,7 +32,6 @@ test('HUD joueur (HJ-2) : batterie et engrenage en haut à droite, qualité en 3
   await expect(help).toBeVisible();
   await expect(help.locator('h3')).toHaveText(['Se déplacer', 'Agir', 'Tête et vue']);
   await expect(help).toContainText('Boost 8 m');
-  await expect(help).toContainText('Carnet');
   await help.getByRole('button', { name: 'Fermer' }).click();
   await expect(panel).toBeHidden();
   await page.getByRole('button', { name: 'Réglages du Lab' }).click();

@@ -43,6 +43,13 @@ d'action sur les objets dans la version PC. Suite de VR-3 (docs/69). ADR 0214, q
   haut, les commandes dessous.
 - Toucher l'écran passe une cinématique qui l'autorise (Entrée au PC).
 
+## Le carnet n'est plus dans le jeu (greg, 2026-12-22)
+
+Ni bouton, ni touche M, ni « Noter dans le carnet », ni capacité à régler. Un ancien niveau qui règle,
+accorde ou change le carnet s'ouvre encore : son identifiant est lu et ne fait rien. Les notes d'une
+ancienne sauvegarde sont lues puis abandonnées. Un son utile à l'énigme (« indice sonore »), que seul
+le carnet montrait, s'affiche maintenant trois secondes en sous-titre.
+
 ## Lots
 
 - **TACTILE-1** (fait) : boutons sur les objets, PC et téléphone.

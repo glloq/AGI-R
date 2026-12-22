@@ -19,14 +19,12 @@ import { jumpPower } from '../runtime/terrain';
 import { floorLines, hasFloorLines, loadFloorLines } from '../rendering/floor-lines-loader';
 import { AIM, aimRange, clampAimFor, REST_AIM, ROBOT_MODES } from '../runtime/robot-body';
 import { RobotPhoto, type DiskRecord } from '../rendering/robot-photo';
-import { announcementNote, diskNote, soundClueNote, Notebook, photoNote, readingNote, terminalNotes } from '../runtime/notebook';
 import { mountAnnouncementHud } from './announcement-hud';
 import type { ZiaUi } from './zia/zia-ui';
 import { levelUsesZia } from '../runtime/zia';
 import { voiceOf } from '../content/voix/voices';
 import { openPlayerHistory, type PlayEnding } from './player-history-store';
 import { shownStats } from '../content/play-stats';
-import { mountNotebookDialog } from './notebook-dialog';
 import { mountInteractionFocus } from './interaction-focus';
 import type { TerminalCamera, TerminalUi } from './terminal-ui';
 import { rayBox } from '../runtime/editor-pick';
@@ -118,8 +116,6 @@ export function startSession(
     kit?: KitPack; continuous?: boolean; editable?: boolean;
     /** R-01 boots at the start (RB-2): the game and the player pages, not the Lab's tests. */
     robotBoot?: boolean;
-    /** The robot's notebook (the campaign keeps one for the whole visit); a fresh one otherwise. */
-    notebook?: Notebook; roomTitle?: (id: string) => string;
     /** A photo recorded on a photo floppy (the campaign saves it with the visit). */
     onPhotoDisk?: (record: DiskRecord) => void;
     /** Benchmark: drives the robot from the tick index instead of the keyboard (B01–B06). */
@@ -207,8 +203,8 @@ export function startSession(
   /** Orbit target in edit mode (selection or room centre); the robot otherwise. */
   let focus: [number, number, number] | undefined;
   const metrics = new Metrics();
-  const notebook = options.notebook ?? new Notebook();
-  const note = (entry: ReturnType<typeof diskNote>) => { if (entry) notebook.add(entry); };
+  /** A sound the puzzle needs, heard from an object that is not a speaker: said on the screen too (docs/03). */
+  let heardClue: { readonly entity: Entity; readonly message: string; readonly until: number } | undefined;
   const pressed = new Set<string>();
   let frame = 0;
   /** At rest: the timer that wakes the loop for its next pass, and an input that cancelled it. */
@@ -538,11 +534,14 @@ export function startSession(
     if (gain > 0 && sounds.play(assigned, undefined, gain, undefined, muffled, { source: entity, ...(changed?.soundClue ? { priority: 0 } : {}) })) {
       expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
       expose('soundMuffled', String(muffled));
-      if (changed?.soundClue && type !== 'speaker') note(soundClueNote(world.room.id, changed, muffled));
+      if (changed?.soundClue && type !== 'speaker') {
+        heardClue = { entity: changed, message: muffled ? 'Son entendu à travers une paroi.' : 'Son entendu.', until: performance.now() + 3000 };
+        // At rest nothing else would take the words off the screen.
+        setTimeout(wake, 3050);
+      }
     }
     if (changed && speaking) {
       sounds.tune(mechanism.tones, gain, muffled, mechanism.tune);
-      if (!changed.soundDecor) note(announcementNote(world.room.id, changed));
     }
     if (type === 'light') shade = undefined;
     if (type === 'exit' && (value === true || (typeof value === 'number' && value !== 0))) { react('victory'); playerHistory?.end('won'); }
@@ -633,7 +632,6 @@ export function startSession(
   const gpuTimer = options.onFrame ? new GpuTimer(view.renderer.getContext() as WebGL2RenderingContext) : undefined;
   if (gpuTimer) canvas.dataset.gpuTimer = gpuTimer.available ? 'available' : 'unavailable';
   let drawnFrames = 0;
-  const notes = mountNotebookDialog(host, canvas, notebook, id => options.roomTitle?.(id) ?? (id === world.room.id ? world.room.title : id), () => presentActivity());
   canvas.tabIndex = 0;
   let gripNotice = '';
 
@@ -707,11 +705,6 @@ export function startSession(
       return result;
     },
     direct,
-    seen: (entity, seen) => { for (const entry of terminalNotes(world.room.id, entity, seen)) notebook.add(entry); },
-    noteReading: entity => {
-      const entry = readingNote(world.room.id, entity);
-      return entry ? notebook.add(entry) : false;
-    },
     opened: () => {
       pressed.clear();
       world.stopDrive();
@@ -973,7 +966,7 @@ export function startSession(
   /**
    * Capability HUD (ADR 0087): the World's capability manager announces every change of state
    * (level start, floppy, reaction, lamp, projector, gripper); the session adds what only it knows
-   * is in use (robot view, zoom, jump charge, notebook, projection from the floppy). The bar is
+   * is in use (robot view, zoom, jump charge, projection from the floppy). The bar is
    * written on those events only, never by the frame loop.
    */
   // The robot's own controls at the upper left: its mode (ADR 0092), then its capabilities.
@@ -1056,7 +1049,6 @@ export function startSession(
     capabilities.setActive('zoom', binoculars || (firstPerson && viewZoom < DEFAULT_VIEW_ZOOM));
     capabilities.setActive('jump', charging !== undefined);
     capabilities.setActive('boost', pressed.has('shift') || touchBoost);
-    capabilities.setActive('notebook', notes.open);
     capabilities.setActive('photoMemory', projector.on && photo.selected === 'memory');
     if (flush) capabilities.flush();
   }
@@ -1526,12 +1518,6 @@ export function startSession(
           : result === 'empty' ? ' · Pince : aucun objet à portée devant le robot'
             : result === 'placed' ? ' · Objet posé' : '';
       } else if (action.type === 'rotate-grip' && result) gripNotice = '';
-      else if ((action.type === 'interact' || (action.type === 'console' && action.op === 'insert')) && result) {
-        // A floppy just inserted into a console has been read: its text goes to the notebook.
-        const disk = world.consoles.state[action.entity]?.disk;
-        const floppy = disk ? world.room.entities.find(item => item.id === disk) : undefined;
-        if (floppy) note(diskNote(world.room.id, floppy));
-      }
     });
     const poseSound = robotPoseSound(beforeMode, world.body.mode, world.body.head - beforeNeck);
     if (poseSound) playRobotMechanic(poseSound);
@@ -1921,7 +1907,6 @@ export function startSession(
           captureFailed = !shot;
           if (shot && sounds.play(resolvedActionSound(world.room, 'photo'))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
           if (shot) {
-            for (const clue of shot.clues) note(photoNote(world.room.id, clue));
             // The logic learns what the photo shows (geometry only); World sets the 1:1 throw.
             queue.push({ type: 'photo', content: shot.content });
             expose('photoImages', shot.content.images.map(image => image.image).join(','));
@@ -1935,7 +1920,9 @@ export function startSession(
       exposeNumbers('robotHeading', () => world.heading.toFixed(3), world.heading);
       exposeNumbers('robotPosition', () => fixed(3, world.player), ...world.player);
       expose('photos', String(photo.revision));
-      const announcements = world.announcements();
+      if (heardClue && performance.now() >= heardClue.until) heardClue = undefined;
+      const spoken = world.announcements();
+      const announcements = spoken.length || !heardClue ? spoken : [{ entity: heardClue.entity, message: heardClue.message, tones: '', progress: 0 }];
       expose('announcement', announcementHud.update(announcements));
       ziaUi?.update();
       if (playerHistory) {
@@ -2249,11 +2236,6 @@ export function startSession(
     if (key === 'c' && !event.repeat && ziaUi) {
       ziaUi.togglePhone();
       wake();
-    }
-    if (key === 'm' && !event.repeat && !options.editable && (notes.open || allowed('notebook'))) {
-      pressed.clear();
-      world.stopDrive();
-      notes.toggle();
     }
   }, { signal });
   // What the session holds in use follows the inputs that change it, after their handlers.
@@ -2679,9 +2661,6 @@ export function startSession(
       baselineLost = clock.lostTicks;
       latest = undefined;
     },
-    /** The robot's notebook (M) and its dialog. */
-    notebook,
-    toggleNotebook: () => { if (notes.open || allowed('notebook')) notes.toggle(); },
     /** Z-11: the play ends by a restart (before the next play reads the history). */
     endPlay: (ending: PlayEnding) => playerHistory?.end(ending),
     dispose() {
@@ -2705,7 +2684,6 @@ export function startSession(
       touchControls?.dispose();
       focusPanel.dispose();
       terminalUi?.dispose();
-      notes.dispose();
       unsubscribe();
       controller.abort();
       suspend();

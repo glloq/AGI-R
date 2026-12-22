@@ -62,24 +62,18 @@ export interface PlayerBoot {
   next?(kind: 'new' | 'over', room: Room): { readonly handOver: Promise<void>; fail(): void } | undefined;
 }
 
-/** The player of a campaign: game view, save, notebook, graphics profile (game and Lab). */
+/** The player of a campaign: game view, save, graphics profile (game and Lab). */
 export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author: AuthorSources = {}, options: PlayerOptions = {}) {
   const journey = new Journey([...campaign.rooms], campaign.manifest);
   const campaignTitle = journey.campaignTitle ?? 'AGI-R';
   const stage = layout(host, journey.active.room.title, `AGI-R · ${campaignTitle}`, `
     <p class="game-completion" data-completion role="status" hidden></p>${options.menus ? gameMenuMarkup(campaignTitle) : ''}`, `${options.menus ? '\n    <button type="button" data-open-menu title="Pause, aide, réglages, accueil">Menu</button>' : ''}
     <span class="game-info"><span data-progress></span><span data-checkpoint role="status">Lecture de la sauvegarde…</span><span data-profile-note role="status" hidden></span></span>
-    <button type="button" data-open-notebook title="Questions, indices, disquettes et photos notés (touche M)">Carnet (M)</button>
     <button type="button" data-restart hidden>Recommencer la salle</button>`);
   const restart = host.querySelector<HTMLButtonElement>('[data-restart]')!;
   // The home screen covers the view (the stage is the positioned box).
   const homeScreen = host.querySelector<HTMLElement>('[data-game-home]');
   if (homeScreen) stage.append(homeScreen);
-  const notebookOptions = {
-    notebook: journey.notebook, roomTitle: (id: string) => journey.roomTitle(id),
-    // A photo recorded on a floppy goes into the save: its picture as a PNG beside the checkpoint.
-    onPhotoDisk: (record: DiskRecord) => keepDiskPhoto(record),
-  };
   /**
    * Graphics profile of the visit (docs/engine/21): the player's choice if the browser kept one;
    * else « Économique » on software rendering; else « Normal », watched while the first images
@@ -101,7 +95,8 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     profileNote.textContent = auto ? ' · Profil Économique choisi pour cette machine (Réglages pour le changer)' : '';
   }
   const sessionOptions = {
-    ...notebookOptions,
+    // A photo recorded on a floppy goes into the save: its picture as a PNG beside the checkpoint.
+    onPhotoDisk: (record: DiskRecord) => keepDiskPhoto(record),
     // Every level of the game starts with R-01's boot (RB-2).
     robotBoot: true,
     // Game over (greg, 2026-12-12): « GO TO NEURAL BOOT » restarts the room from zero (the Neural
@@ -119,7 +114,6 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
       queueMicrotask(() => session?.setProfile(profile.value));
     },
   };
-  host.querySelector<HTMLButtonElement>('[data-open-notebook]')!.onclick = () => session?.toggleNotebook();
   if (options.menus) {
     // Pause menu (lot G7): the session waits while it is open; « Retour à l'accueil » saves, then
     // opens the page again on its home screen.
@@ -128,8 +122,6 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     });
     host.querySelector<HTMLButtonElement>('[data-open-menu]')!.onclick = openMenu;
   }
-  // A new note is saved like any other progress.
-  journey.notebook.onChange(() => save());
   const progress = host.querySelector<HTMLElement>('[data-progress]')!;
   const completion = host.querySelector<HTMLElement>('[data-completion]')!;
   const visited = new Set<string>();

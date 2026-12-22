@@ -20,7 +20,6 @@ const glyphs: Readonly<Record<CapabilityGlyph, string>> = {
   floppy: PLAY_PATHS.floppy,
   jump: '<path d="M12 16V5"/><path d="M8 9l4-4 4 4"/><path d="M8 18.5h8"/><path d="M4 21h16"/>',
   boost: '<path d="M4 7l5 5-5 5"/><path d="M11 7l5 5-5 5"/><path d="M18 7v10"/>',
-  notebook: '<rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M9 3v18"/><path d="M12 8h4M12 12h4M12 16h2"/>',
   lock: PLAY_PATHS.lock,
   // Robot modes (ADR 0092): the head sunk into the hull; the neck up; standing on two legs.
   'mode-compact': '<rect x="3" y="15" width="18" height="5" rx="2.5"/><path d="M5 15v-4h14v4"/><path d="M9.5 13h5"/><path d="M12 4v4.5M9.5 6.5L12 9l2.5-2.5"/>',

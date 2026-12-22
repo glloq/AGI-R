@@ -1,4 +1,4 @@
-import { capabilityIds, capabilityLabels, type CapabilityId } from './level-settings';
+import { capabilityLabels, offeredCapabilityIds, type CapabilityId, type OfferedCapabilityId } from './level-settings';
 import { robotModeIds, robotModeLabels, type RobotModeId } from './robot-modes';
 
 /**
@@ -12,7 +12,7 @@ import { robotModeIds, robotModeLabels, type RobotModeId } from './robot-modes';
  * that does not work). The robot modes (ADR 0092) have their own glyphs, in the same sprite.
  */
 export const capabilityGlyphs = [
-  'gripper', 'laser', 'camera', 'projector', 'zoom', 'lamp', 'floppy', 'jump', 'boost', 'notebook', 'lock',
+  'gripper', 'laser', 'camera', 'projector', 'zoom', 'lamp', 'floppy', 'jump', 'boost', 'lock',
   'mode-compact', 'mode-tall', 'mode-humanoid', 'arms',
 ] as const;
 export type CapabilityGlyph = typeof capabilityGlyphs[number];
@@ -25,7 +25,7 @@ export interface CapabilityDescriptor {
   readonly keys: string;
 }
 
-const entries: Readonly<Record<CapabilityId, Omit<CapabilityDescriptor, 'id' | 'label'>>> = {
+const entries: Readonly<Record<OfferedCapabilityId, Omit<CapabilityDescriptor, 'id' | 'label'>>> = {
   gripper: { glyph: 'gripper', keys: 'R : bras · G : saisir · R / T : tourner l’objet tenu' },
   camera: { glyph: 'camera', keys: 'A puis E' },
   projector: { glyph: 'projector', keys: 'P' },
@@ -34,18 +34,17 @@ const entries: Readonly<Record<CapabilityId, Omit<CapabilityDescriptor, 'id' | '
   photoMemory: { glyph: 'floppy', keys: 'Vue robot : mémoriser' },
   jump: { glyph: 'jump', keys: 'Espace' },
   boost: { glyph: 'boost', keys: 'Maj maintenue (en avançant)' },
-  notebook: { glyph: 'notebook', keys: 'M' },
 };
 
 /** Order of the bar, left to right: the hands first, then sight, light, memory and movement. */
-const order: readonly CapabilityId[] = ['gripper', 'camera', 'projector', 'zoom', 'lamp', 'photoMemory', 'jump', 'boost', 'notebook'];
+const order: readonly OfferedCapabilityId[] = ['gripper', 'camera', 'projector', 'zoom', 'lamp', 'photoMemory', 'jump', 'boost'];
 
 export const capabilityCatalog: readonly CapabilityDescriptor[] = Object.freeze(
   order.map(id => Object.freeze({ id, label: capabilityLabels[id], ...entries[id] })),
 );
 
 /** Every capability has exactly one place in the bar (checked once, at load). */
-if (order.length !== capabilityIds.length || capabilityIds.some(id => !order.includes(id))) {
+if (order.length !== offeredCapabilityIds.length || offeredCapabilityIds.some(id => !order.includes(id))) {
   throw new Error('Barre des capacités : ordre incomplet.');
 }
 

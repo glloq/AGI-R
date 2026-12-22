@@ -165,7 +165,7 @@ export function snapProjection(world: World, photo: ProjectedPhoto, origin: Vec3
 }
 
 /**
- * The clues a photo shows (for the robot's notebook): revealed clue markings facing the camera,
+ * The clues a photo shows: revealed clue markings facing the camera,
  * large enough to be read (3 % of the frame width), and photo clues whose centre is in the frame
  * and seen directly. Geometry only, like everything the engine decides from a photo.
  */

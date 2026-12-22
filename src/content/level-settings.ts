@@ -6,6 +6,12 @@ import * as z from 'zod/mini';
  */
 export const capabilityIds = ['lamp', 'jump', 'camera', 'projector', 'zoom', 'gripper', 'photoMemory', 'notebook', 'boost'] as const;
 export type CapabilityId = typeof capabilityIds[number];
+/**
+ * The notebook left the game (greg, 2026-12-22, docs/142): its id is still read in the levels,
+ * floppies, reactions and saves that name it, does nothing, and is offered nowhere.
+ */
+export type OfferedCapabilityId = Exclude<CapabilityId, 'notebook'>;
+export const offeredCapabilityIds: readonly OfferedCapabilityId[] = capabilityIds.filter((id): id is OfferedCapabilityId => id !== 'notebook');
 
 /**
  * `start`: available at once. `disk`: available once a floppy that grants it was installed in an
@@ -94,11 +100,12 @@ export function capabilityHudState(status: CapabilityStatus, known: boolean, act
  */
 export const DEFAULT_CAPABILITY_SOURCES: Readonly<Record<CapabilityId, CapabilitySource>> = {
   lamp: 'start', jump: 'start', camera: 'start', projector: 'start',
-  zoom: 'start', gripper: 'start', photoMemory: 'start', notebook: 'start', boost: 'start',
+  zoom: 'start', gripper: 'start', photoMemory: 'start', notebook: 'off', boost: 'start',
 };
 
 /** The level wins over the campaign, the campaign over the engine default. */
 export function capabilitySource(id: CapabilityId, room?: CapabilitySources, campaign?: CapabilitySources): CapabilitySource {
+  if (id === 'notebook') return 'off';
   return room?.[id] ?? campaign?.[id] ?? DEFAULT_CAPABILITY_SOURCES[id];
 }
 
@@ -140,7 +147,7 @@ export function capabilityStatus(id: CapabilityId, context: CapabilityContext): 
 /** Player-facing names (HUD, Studio). */
 export const capabilityLabels: Readonly<Record<CapabilityId, string>> = {
   lamp: 'Lampe', jump: 'Saut', camera: 'Appareil photo', projector: 'Projecteur',
-  zoom: 'Zoom', gripper: 'Pince', photoMemory: 'Mémoire photo', notebook: 'Carnet', boost: 'Boost moteur',
+  zoom: 'Zoom', gripper: 'Pince', photoMemory: 'Mémoire photo', notebook: 'Carnet (retiré du jeu)', boost: 'Boost moteur',
 };
 
 /** Short reason shown when an action is refused for want of a capability. */

@@ -356,7 +356,7 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('printer'), sheet: id, seconds: z._default(num(0.5, 30), 3) }),
   /**
    * Speaker or intercom (v30, docs/engine/30): when its input turns on, or when R-01 presses E on it,
-   * it speaks `message` (a subtitle, kept in the notebook) and plays `tones`, a tune of digits 0–9 (32 at most since SO-M5)
+   * it speaks `message` (a subtitle) and plays `tones`, a tune of digits 0–9 (32 at most since SO-M5)
    * (one note each, also written in the subtitle), for `seconds` at least. Output: speaking.
    */
   z.strictObject({
@@ -1737,7 +1737,7 @@ export const roomDocumentSchema = z.strictObject({
     soundLoop: z.optional(z.strictObject({ kind: z.enum(SOUND_LOOPS), gain: z.optional(num(0, 1)) })),
     /**
      * The sounds of this object are a clue the puzzle needs (audio v2, A2): priority 0, never
-     * merged, stolen, simplified or silenced by the caps, and written in the notebook when heard
+     * merged, stolen, simplified or silenced by the caps, and said on the screen when heard
      * (their visual fallback, docs/03).
      */
     soundClue: z.optional(z.literal(true)),

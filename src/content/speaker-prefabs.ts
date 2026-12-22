@@ -5,7 +5,7 @@ import type { Entity } from './room';
 /*
  * Speaker prefabs (lot 26 of docs/38, docs/engine/30): the same 2 m bays as the door prefabs (wall
  * along x at local z = 0, front +z, `turnedPrefab` for the other side). A speaker or an intercom
- * says what opens the door: the subtitle shows it, the notebook keeps it, its tune is written out.
+ * says what opens the door: the subtitle shows it, its tune is written out.
  */
 
 type Link = { from: string; to: string; input?: string };

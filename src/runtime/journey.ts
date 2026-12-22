@@ -3,7 +3,6 @@ import type { KeptPhotoData } from './checkpoint-legacy';
 import * as z from 'zod/mini';
 import { World, type WorldOptions } from './world';
 import type { GameVariables } from './terminals-state';
-import { Notebook } from './notebook';
 import type { CapabilityId } from '../content/level-settings';
 import { campaignManifestSchema } from '../content/campaign-manifest';
 
@@ -47,8 +46,6 @@ export class Journey {
    * follow the robot until a room that declares them (never lost, never duplicated).
    */
   private readonly bag = new Set<string>();
-  /** The robot's notebook for the whole visit (saved with the campaign). */
-  readonly notebook = new Notebook();
   /** Photos recorded on the photo floppies (by floppy key), saved with the visit. */
   readonly photos = new Map<string, SavedPhoto>();
   /**
@@ -139,7 +136,6 @@ export class Journey {
       attempts: Object.fromEntries(this.attempts),
       arrivals: Object.fromEntries(this.arrivals),
       bag: [...this.bag],
-      notes: [...this.notebook.entries],
       photos: [...this.photos.values()],
     };
   }
@@ -244,7 +240,6 @@ export class Journey {
     for (const [room, spawn] of Object.entries(saved.arrivals)) if (this.rooms.has(room)) this.arrivals.set(room, spawn);
     this.bag.clear();
     for (const key of saved.bag) this.bag.add(key);
-    this.notebook.load(saved.notes);
     this.photos.clear();
     for (const photo of saved.photos) this.photos.set(photo.disk, photo);
     this.legacyPhoto = undefined;
@@ -281,7 +276,7 @@ export class Journey {
     return true;
   }
 
-  /** Title of a room of the campaign (notebook headings). */
+  /** Title of a room of the campaign. */
   roomTitle(id: string) {
     return this.rooms.get(id)?.room.title ?? id;
   }

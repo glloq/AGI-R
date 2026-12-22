@@ -38,7 +38,6 @@ const COMMANDS: readonly { readonly title: string; readonly rows: readonly Comma
     { label: 'Lampe', keys: ['F'], also: 'clic droit', needs: 'lamp' },
     { label: 'Boost 8 m (10 s)', keys: ['F'], also: 'maintenu', needs: 'lamp' },
     { label: 'Boost moteur', keys: ['Maj'], also: 'maintenue', needs: 'boost' },
-    { label: 'Carnet', keys: ['M'], needs: 'notebook' },
     { label: 'Téléphone de ZIA', keys: ['C'], also: 'icône réseau', when: source => source.zia === true },
   ] },
   { title: 'Tête et vue', rows: [
