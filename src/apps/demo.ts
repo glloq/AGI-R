@@ -34,7 +34,7 @@ export function mount(host: HTMLElement) {
   function play() {
     let next: ReturnType<typeof startSession>;
     try {
-      next = startSession(stage, room, undefined, undefined, undefined, { robotBoot: true, ...(session ? { profile: profile.value } : {}) });
+      next = startSession(stage, room, undefined, undefined, undefined, { robotBoot: true, onRestart: () => play(), ...(session ? { profile: profile.value } : {}) });
     } catch (error) {
       reportBoot(stage, { state: 'error', text: error instanceof Error ? error.message : String(error) });
       return;

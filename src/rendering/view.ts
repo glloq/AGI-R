@@ -2810,6 +2810,21 @@ export class View {
     return [rect.left + (ndc.x + 1) / 2 * rect.width, rect.top + (1 - ndc.y) / 2 * rect.height] as const;
   }
 
+  /**
+   * Where a world point is on the canvas (CSS pixels from its corner), held inside `margin` when it
+   * is off the picture; behind the camera, on the side it is (TACTILE-1: the buttons on the things).
+   */
+  projectInside(point: readonly [number, number, number], margin: { readonly side: number; readonly top: number; readonly bottom: number }) {
+    const { width, height } = this.viewSize;
+    const ndc = new T.Vector3(...point).project(this.camera);
+    const back = ndc.z > 1 ? -1 : 1;
+    const x = (back * ndc.x + 1) / 2 * width;
+    // Behind the camera the button waits at the bottom, on the thing's side.
+    const y = back < 0 ? height : (1 - ndc.y) / 2 * height;
+    const held = [Math.max(margin.side, Math.min(width - margin.side, x)), Math.max(margin.top, Math.min(height - margin.bottom, y))] as const;
+    return { x: held[0], y: held[1], inside: back > 0 && held[0] === x && held[1] === y };
+  }
+
   /** Client coordinates of a world point seen by the last frame's camera. */
   project(point: readonly [number, number, number]) {
     const rect = this.renderer.domElement.getBoundingClientRect();

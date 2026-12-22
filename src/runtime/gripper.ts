@@ -59,8 +59,12 @@ export class Gripper {
     if (this.held !== entity) this.placements.set(entity.id, position);
   }
 
+  get turnsHeld() {
+    return this.held !== undefined && turnable(this.held);
+  }
+
   rotate(direction: -1 | 1) {
-    if (!this.held || !turnable(this.held)) return false;
+    if (!this.held || !this.turnsHeld) return false;
     const id = this.held.id;
     this.angles.set(id, ((this.angles.get(id) ?? 0) + direction * turnStep) % (2 * Math.PI));
     return true;

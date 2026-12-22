@@ -39,8 +39,9 @@ export function projectorConeAngle(aspect: number, throwRatio: number = PROJECTO
  */
 export const PHOTO_FRAME = { aspect: 4 / 3, fill: 0.8 } as const;
 
-export function photoFrame(width: number, height: number) {
-  const w = Math.min(width * PHOTO_FRAME.fill, height * PHOTO_FRAME.fill * PHOTO_FRAME.aspect);
+/** `fill`: a larger share on a phone (`phone-lens.ts`, which keeps the same picture in it). */
+export function photoFrame(width: number, height: number, fill: number = PHOTO_FRAME.fill) {
+  const w = Math.min(width * fill, height * fill * PHOTO_FRAME.aspect);
   const h = w / PHOTO_FRAME.aspect;
   return { x: (width - w) / 2, y: (height - h) / 2, width: w, height: h };
 }
