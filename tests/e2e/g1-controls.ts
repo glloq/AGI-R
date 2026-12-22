@@ -6,6 +6,7 @@ export async function solveArcade(page: Page, board: Locator, game: typeof first
   await expect(board).toHaveAttribute('data-mini-phase', 'ready');
   await expect(board).toBeFocused();
   const tap = async (x: number, y: number) => {
+    await board.scrollIntoViewIfNeeded();
     const box = (await board.boundingBox())!;
     const scale = Math.min(box.width / 480, box.height / 360);
     await page.touchscreen.tap(box.x + box.width / 2 + (x - 240) * scale, box.y + box.height / 2 + (y - 180) * scale);

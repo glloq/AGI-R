@@ -319,6 +319,7 @@ test.describe('G1 tactile', () => {
       await expect(sheet.locator('[data-mini-preview]')).toHaveAttribute('data-mini-preview', game);
       if (game !== 'pairs') {
         const goal = sheet.locator('[data-grid-tune="goal"]');
+        if (!await goal.isVisible()) await sheet.locator('[data-mini-advanced] summary').click();
         await goal.fill('1');
         await goal.blur();
       }
