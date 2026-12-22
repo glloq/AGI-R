@@ -150,3 +150,33 @@ test('ligne au sol : contourne la machine, se recalcule quand elle bouge, dans l
   await expect(panel.getByLabel('Z (m)')).not.toHaveValue('-1.6');
   await expect.poll(() => triangles(view)).toBe(roundTriangles);
 });
+
+test('usure au sol : un modèle, trois clics, puis sa largeur et sa force', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const view = await open(page);
+  await expect(view).toHaveAttribute('data-floor-wear', '0');
+  await view.focus();
+  await page.keyboard.press('t');
+  await page.locator('[data-route-preset="usure-chenilles"]').click();
+  // A wear has a strength, neither colour nor arrows.
+  await expect(page.locator('[data-line-strength="1"]')).toBeVisible();
+  await expect(page.locator('[data-line-color="blue"]')).toBeHidden();
+  await expect(page.locator('[data-line-arrows="forward"]')).toBeHidden();
+  await page.locator('[data-line-avoid]').uncheck();
+  for (const [x, y] of await screen(view, [[3, 2], [6, 2], [6, -1]])) await page.mouse.click(x, y);
+  await page.keyboard.press('Enter');
+  await expect(view).toHaveAttribute('data-line-selected', 'usure-1');
+  await expect.poll(async () => Number(await view.getAttribute('data-floor-wear'))).toBeGreaterThan(10);
+  // The painted lines are as before: the wear is a mesh of its own.
+  expect(await triangles(view)).toBe(183);
+
+  await page.locator('[data-line-strength="1"]').click();
+  await expect(page.locator('[data-line-strength="1"]')).toHaveAttribute('aria-pressed', 'true');
+  // From the tracks to people: the width of a passage; back to paint: a band, its colours again.
+  await page.locator('button[data-line-style="steps"]').click();
+  await expect(page.locator('[data-line-width="0.6"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('button[data-line-style="solid"]').click();
+  await expect(page.locator('[data-line-width="0.08"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-line-color="blue"]')).toBeVisible();
+  await expect(view).toHaveAttribute('data-floor-wear', '0');
+});

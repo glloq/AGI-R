@@ -361,7 +361,7 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     const routeRows = routes.length ? [branch('level:routes', 'Tracés', `${routes.length}`, {
       mark: iconMark('branch', 'Tracés'),
       title: 'Marquages au sol, câbles et tuyaux du niveau',
-      children: () => routes.map(route => branch(`route:${route.id}`, route.id, route.profile === 'floor-line' ? 'Marquage' : route.profile === 'cable' ? 'Câble' : 'Tuyau', {
+      children: () => routes.map(route => branch(`route:${route.id}`, route.id, route.profile === 'floor-line' ? (/^(steps|tracks)$/.test(String((route as { style?: unknown }).style)) ? 'Usure au sol' : 'Marquage') : route.profile === 'cable' ? 'Câble' : 'Tuyau', {
         title: 'Choisir ce tracé : ses réglages et ses points dans la fenêtre « Tracés »',
         onClick: () => level?.selectRoute(route.id),
       })),

@@ -1557,7 +1557,7 @@ export class View {
         // Floor lines and tubes (docs/54, docs/55): one mesh each for the level, one per moving support.
         ...(this.lines?.meshes ?? []).map(mesh => ({
           id: `routes:${mesh.name}`,
-          label: mesh.name === 'tubes' ? 'Câbles et tuyaux' : mesh.name.startsWith('tubes:signal:') ? `Câble de signal « ${mesh.name.slice('tubes:signal:'.length)} »` : mesh.name === 'floor-lines' ? 'Lignes au sol' : `Lignes au sol sur « ${mesh.name.slice('floor-lines:'.length)} »`,
+          label: mesh.name === 'tubes' ? 'Câbles et tuyaux' : mesh.name.startsWith('tubes:signal:') ? `Câble de signal « ${mesh.name.slice('tubes:signal:'.length)} »` : mesh.name === 'floor-lines' ? 'Lignes au sol' : mesh.name.startsWith('floor-wear') ? 'Usure au sol' : `Lignes au sol sur « ${mesh.name.slice('floor-lines:'.length)} »`,
           object: mesh as T.Object3D,
         })),
         ...this.decorHulls.map((hull, index) => ({ id: `decor:contour:${index}`, label: `Contour du décor ${index + 1}`, object: hull as T.Object3D })),

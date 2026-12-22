@@ -1,11 +1,11 @@
 import type { Entity, RouteData } from '../content/room';
-import { routesOf, type Route } from '../content/route-schema';
-import { PAINT_PRESETS, presetOf, ROUTE_PRESETS, type ConnectRule, type MarkingPreset, type RouteAsset, type RoutePreset } from '../content/route-presets';
+import { isWear, routesOf, type Route } from '../content/route-schema';
+import { PAINT_PRESETS, WEAR_PRESETS, presetOf, ROUTE_PRESETS, type ConnectRule, type MarkingPreset, type RouteAsset, type RoutePreset } from '../content/route-presets';
 import { connectMarking, connectTube, type ConnectBox, type ConnectRoom } from '../content/route-connect';
 import { surfaceHit } from '../content/tube-route';
 import { avoidLeg, fieldOf, type Field } from '../content/floor-line-avoid';
 import { worldBox } from '../content/collision-bodies';
-import { ROUTE_HEX } from '../rendering/floor-line-mesh';
+import { ROUTE_HEX, WEAR_HEX } from '../rendering/floor-line-mesh';
 import { TUBE_HEX } from '../rendering/tube-mesh';
 import { FLOOR_LINE_ICON, mountFloorLineTool, type FloorLineHost } from './floor-line-tool';
 import { barrierPicture, glowPicture } from './barrier-pictures';
@@ -163,10 +163,13 @@ const RULE_TEXT = (rule: ConnectRule) => rule.kind === 'floor' ? 'au sol, à ang
 const BOX_COLOR = [0.84, 0.64, 0.39] as const;
 const FIRST_COLOR = [0.45, 0.86, 0.81] as const;
 
-const swatchOf = (route: Pick<Route, 'profile' | 'color'>): string => route.profile === 'floor-line'
+/** Whether a route is wear on the ground (docs/149), and the mark its swatch takes. */
+const wearOf = (route: { readonly profile: string; readonly style?: unknown }) => route.profile === 'floor-line' && (route.style === 'steps' || route.style === 'tracks');
+const wearMark = (route: { readonly profile: string; readonly style?: unknown }) => (wearOf(route) ? ` data-wear="${String(route.style)}"` : '');
+const swatchOf = (route: Pick<Route, 'profile' | 'color'> & { readonly style?: unknown }): string => wearOf(route) ? WEAR_HEX : route.profile === 'floor-line'
   ? (ROUTE_HEX as Record<string, string>)[route.color] ?? '#888'
   : ((TUBE_HEX as Record<string, Record<string, string>>)[route.profile]?.[route.color]) ?? '#888';
-export const presetSwatch = (preset: RoutePreset) => swatchOf({ profile: profileOf(preset.asset), color: preset.settings.color } as Route);
+export const presetSwatch = (preset: RoutePreset) => swatchOf({ profile: profileOf(preset.asset), color: preset.settings.color, style: (preset.settings as { style?: string }).style } as Route);
 
 /** The picture of a barrier or glow preset (lot TR-8). */
 function pictureOf(preset: RoutePreset): string {
@@ -177,6 +180,7 @@ function pictureOf(preset: RoutePreset): string {
 
 /** The name of a route in the list: its kind, then its id. */
 function routeName(route: Route): string {
+  if (route.profile === 'floor-line' && isWear(route)) return `${route.style === 'tracks' ? 'Traces de chenilles' : 'Passage usé'} « ${route.id} »`;
   if (route.profile === 'floor-line') return `Marquage « ${route.id} »`;
   if (route.profile === 'pipe') return `Tuyau${route.solid ? ' solide' : ''} « ${route.id} »`;
   if (route.profile === 'glow') return `${route.kind === 'dots' ? 'Veilleuses' : 'Bandeau LED'} « ${route.id} »`;
@@ -712,11 +716,11 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     // Barriers and glows as pictures of their style (lot TR-8); the others as a colour swatch.
     const pictured = shownAsset === 'barrier' || shownAsset === 'glow';
     presetBox.classList.toggle('route-presets-pictures', pictured);
-    const shownPresets: readonly RoutePreset[] = shownAsset === 'marking' ? [...ROUTE_PRESETS.marking, ...PAINT_PRESETS] : ROUTE_PRESETS[shownAsset];
+    const shownPresets: readonly RoutePreset[] = shownAsset === 'marking' ? [...ROUTE_PRESETS.marking, ...WEAR_PRESETS, ...PAINT_PRESETS] : ROUTE_PRESETS[shownAsset];
     // Marking in two groups (lot TR-11): on the floor, then on the walls and ceiling.
-    const groupOf = (item: RoutePreset, index: number) => shownAsset !== 'marking' ? '' : index === 0 ? '<h5 class="route-group">Au sol</h5>' : item.asset === 'barrier' && shownPresets[index - 1]!.asset !== 'barrier' ? '<h5 class="route-group">Murs et plafond</h5>' : '';
+    const groupOf = (item: RoutePreset, index: number) => shownAsset !== 'marking' ? '' : index === 0 ? '<h5 class="route-group">Au sol</h5>' : item === WEAR_PRESETS[0] ? '<h5 class="route-group">Usure au sol</h5>' : item.asset === 'barrier' && shownPresets[index - 1]!.asset !== 'barrier' ? '<h5 class="route-group">Murs et plafond</h5>' : '';
     presetBox.innerHTML = shownPresets.map((item, index) => `${groupOf(item, index)}<button type="button" data-route-preset="${item.id}" data-catalog-route="${item.asset}:${item.id}" aria-pressed="${matches(item)}" title="${item.label} : ${item.help}">
-      ${pictured ? pictureOf(item) : `<span class="route-swatch" style="--swatch:${presetSwatch(item)}"${item.asset === 'marking' && (item as MarkingPreset).settings.style === 'hazard' || (item.settings as { style?: string }).style === 'hazard' ? ' data-hazard' : ''}></span>`}<span class="route-preset-name">${item.label}</span></button>`).join('');
+      ${pictured ? pictureOf(item) : `<span class="route-swatch" style="--swatch:${presetSwatch(item)}"${item.asset === 'marking' && (item as MarkingPreset).settings.style === 'hazard' || (item.settings as { style?: string }).style === 'hazard' ? ' data-hazard' : ''}${wearMark({ profile: profileOf(item.asset), ...item.settings })}></span>`}<span class="route-preset-name">${item.label}</span></button>`).join('');
     // Tool on: the model of the next route (the method stays); off: it turns the tool on with it.
     for (const button of presetBox.querySelectorAll<HTMLButtonElement>('[data-route-preset]')) button.onclick = () => {
       const item = shownPresets.find(preset => preset.id === button.dataset.routePreset)!;
@@ -735,7 +739,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     // Folded until asked, unless the one chosen is among them.
     const othersShown = othersOpen || others.some(route => route.id === chosenId);
     const item = (route: typeof routes[number]) => `<li${route.id === chosenId ? ' aria-current="true"' : ''}>
-      <button type="button" class="route-item" data-route-item="${route.id}" title="Choisir ce tracé">${ASSET_ICONS[familyOf(route)]}<span class="route-swatch" style="--swatch:${swatchOf(route)}"></span><span class="route-item-name">${routeName(route)}</span></button>
+      <button type="button" class="route-item" data-route-item="${route.id}" title="Choisir ce tracé">${ASSET_ICONS[familyOf(route)]}<span class="route-swatch" style="--swatch:${swatchOf(route)}"${wearMark(route)}></span><span class="route-item-name">${routeName(route)}</span></button>
       <button type="button" class="has-icon" data-route-remove="${route.id}" aria-label="Supprimer ${route.id}" title="Supprimer ce tracé">${icon('trash')}</button></li>`;
     list.innerHTML = !routes.length ? '<li class="route-empty">Aucun tracé : choisissez un outil, puis cliquez dans la vue.</li>'
       : `<li class="route-list-group" data-route-list-group="same">${TOOL_NAMES[shownAsset]} (${same.length})</li>${same.length ? same.map(item).join('') : '<li class="route-empty">Aucun encore : « Tracé libre » ou un modèle.</li>'}`

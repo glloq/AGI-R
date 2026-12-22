@@ -18,6 +18,10 @@
 .route-presets button[aria-pressed="true"] { border-color: #d7a464; box-shadow: inset 0 0 0 1px #d7a464; }
 .route-swatch { flex: none; width: 14px; height: 14px; border-radius: 3px; border: 1px solid rgba(255, 255, 255, .35); background: var(--swatch); }
 .route-swatch[data-hazard] { background: repeating-linear-gradient(45deg, #f2c230 0 4px, #111 4px 8px); }
+.route-swatch[data-wear="steps"] { background: linear-gradient(90deg, #cfccc6, #6f6b66 45% 55%, #cfccc6); }
+.route-swatch[data-wear="tracks"] { background: linear-gradient(90deg, #cfccc6 0 12%, #5b5753 12% 34%, #cfccc6 34% 66%, #5b5753 66% 88%, #cfccc6 88%); }
+.line-bar[data-wear="true"] [data-paint-only] { display: none; }
+.line-bar:not([data-wear="true"]) [data-line-strengths] { display: none; }
 .route-steps { margin: 0; padding: 6px 8px 6px 26px; border-radius: 6px; background: #13232b; line-height: 1.4; }
 .route-steps[hidden] { display: none; }
 .route-steps li { margin: 2px 0; opacity: .6; }

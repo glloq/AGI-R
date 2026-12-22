@@ -1,5 +1,6 @@
 import type { Entity } from '../content/room';
-import type { FloorLine } from '../content/route-schema';
+import { isWear, type FloorLine } from '../content/route-schema';
+import { roundedPath, wearStrip } from './floor-wear';
 import type * as terrain from '../runtime/terrain';
 
 /**
@@ -37,6 +38,8 @@ const MITER_LIMIT = 4;
 export const ROUTE_HEX = {
   yellow: '#f2c230', white: '#e6e6df', red: '#d23a2e', green: '#2fa65a', blue: '#2f74d0', orange: '#ee7a22', black: '#1d1d1d',
 } as const;
+/** What a wear looks like where only one colour can be shown (lists, plan). */
+export const WEAR_HEX = '#85807a';
 
 const linear = (hex: string): [number, number, number] => {
   const channel = (offset: number) => {
@@ -503,8 +506,62 @@ function addRoute(builderOf: (mover?: string) => Builder, route: FloorLine, terr
   }
 }
 
-/** A mesh of lines and, for each moving support some line crosses, the mesh painted on it (as authored). */
-export interface LinesMesh extends LineMesh { readonly movers: readonly { readonly id: string; readonly mesh: LineMesh }[] }
+/** Positions, places in the picture and darkness of the wear of a level. */
+export interface WearMesh {
+  readonly positions: Float32Array;
+  readonly uvs: Float32Array;
+  /** Black, and its opacity: four bytes a vertex. */
+  readonly colors: Uint8Array;
+  readonly indices: Uint32Array;
+  readonly triangles: number;
+}
+
+class WearBuilder {
+  readonly positions: number[] = [];
+  readonly uvs: number[] = [];
+  readonly colors: number[] = [];
+  readonly indices: number[] = [];
+
+  mesh(): WearMesh {
+    return {
+      positions: new Float32Array(this.positions), uvs: new Float32Array(this.uvs), colors: new Uint8Array(this.colors),
+      indices: new Uint32Array(this.indices), triangles: this.indices.length / 3,
+    };
+  }
+}
+
+/** Adds a wear (docs/149): its strip cut by the ground pieces. The face of a step takes none: nobody walks there. */
+function addWear(builderOf: (mover?: string) => WearBuilder, route: FloorLine, terrain: Terrain) {
+  const path = pathOf(roundedPath(route.points, route.width));
+  if (path.length <= 0) return;
+  const strip = wearStrip(route, path.length);
+  for (const piece of piecesOf(path, terrain)) {
+    const builder = builderOf(piece.mover);
+    for (const quad of strip.quads) {
+      const kept = clip(quad, piece.s0, piece.s1);
+      if (kept.length < 3) continue;
+      const first = builder.positions.length / 3;
+      for (const [s, o] of kept) {
+        const [x, z] = place(path, piece.segment, s, o);
+        const { u, v, alpha } = strip.at(s, o);
+        builder.positions.push(x, piece.height(x, z) + LINE_LIFT, z);
+        builder.uvs.push(u, v);
+        builder.colors.push(0, 0, 0, Math.round(alpha * 255));
+      }
+      for (let i = 1; i + 1 < kept.length; i++) builder.indices.push(first, first + i, first + i + 1);
+    }
+  }
+}
+
+/**
+ * A mesh of lines and, for each moving support some line crosses, the mesh painted on it (as
+ * authored); the wear of the level apart, and on those supports: another material.
+ */
+export interface LinesMesh extends LineMesh {
+  readonly movers: readonly { readonly id: string; readonly mesh: LineMesh }[];
+  readonly wear: WearMesh;
+  readonly wearMovers: readonly { readonly id: string; readonly mesh: WearMesh }[];
+}
 
 /**
  * The mesh of every floor line of a room, on the ground its entities make (as authored), and the
@@ -517,9 +574,15 @@ export function floorLinesMesh(routes: readonly FloorLine[], entities: readonly 
   const builder = new Builder();
   const builders = new Map(terrain.movers.map(entity => [entity.id, new Builder()]));
   const builderOf = (mover?: string) => (mover ? builders.get(mover)! : builder);
-  for (const route of lines) addRoute(builderOf, route, terrain);
+  const worn = new WearBuilder();
+  const wornMovers = new Map(terrain.movers.map(entity => [entity.id, new WearBuilder()]));
+  for (const route of lines) {
+    if (isWear(route)) addWear(mover => (mover ? wornMovers.get(mover)! : worn), route, terrain);
+    else addRoute(builderOf, route, terrain);
+  }
   const movers = [...builders].map(([id, item]) => ({ id, mesh: item.mesh() })).filter(item => item.mesh.triangles > 0);
-  return { ...builder.mesh(), movers };
+  const wearMovers = [...wornMovers].map(([id, item]) => ({ id, mesh: item.mesh() })).filter(item => item.mesh.triangles > 0);
+  return { ...builder.mesh(), movers, wear: worn.mesh(), wearMovers };
 }
 
 /** Length of a route along its points (m). */

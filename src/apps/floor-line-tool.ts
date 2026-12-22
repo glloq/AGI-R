@@ -1,12 +1,13 @@
 import { grabAt as grabPoint, nudgeOf } from '../content/points-3d';
 import { pointMarks, type PointBall } from './point-marks';
 import type { Room, RouteData } from '../content/room';
-import { floorLinesOf, type FloorLine } from '../content/route-schema';
+import { floorLinesOf, isWear, LINE_WIDTHS, type FloorLine } from '../content/route-schema';
 import {
   anchorProblem, arrival, insertAnchor, legAt, legPoints, legsOf, LINE_LIMITS, moveAnchor, newRouteId, removeAnchor, routeAt, tooClose, withLegs, type Legs, type P2,
 } from '../content/floor-line-route';
 import { avoidLeg, avoidRouter, clearAnchor, fieldOf, type Field } from '../content/floor-line-avoid';
-import { ROUTE_HEX, terrainOf, type GroundRules, type Terrain } from '../rendering/floor-line-mesh';
+import { ROUTE_HEX, terrainOf, WEAR_HEX, type GroundRules, type Terrain } from '../rendering/floor-line-mesh';
+import { TRACK_SPAN, WEAR_STRENGTH } from '../rendering/floor-wear';
 import { BASE_FLOOR, isSlope, stairSteps, STEP_HEIGHT, surfaceUnder } from '../runtime/terrain';
 import { hitHorizontal, snap } from '../runtime/editor-pick';
 import { icon } from './icons';
@@ -16,7 +17,7 @@ type Color = FloorLine['color'];
 type Style = FloorLine['style'];
 type Arrows = FloorLine['arrows'];
 type Head = NonNullable<FloorLine['head']>;
-type Settings = { color: Color; width: number; style: Style; arrows: Arrows; head?: Head | undefined; avoid: boolean };
+type Settings = { color: Color; width: number; style: Style; arrows: Arrows; head?: Head | undefined; strength?: number | undefined; avoid: boolean };
 type Guide = { readonly points: readonly number[]; readonly color: readonly [number, number, number] };
 
 /** What the tool needs of the editor: the room, its commit (undoable) and the view's hooks. */
@@ -46,6 +47,12 @@ export interface FloorLineHost {
 const NAMES: Record<Color, string> = { yellow: 'Jaune : circulation', white: 'Blanc : délimitation', red: 'Rouge : interdit', green: 'Vert : sortie', blue: 'Bleu : robot', orange: 'Orange : danger' };
 /** Widths offered as buttons (lot TR-7, docs/67): the schema allows 3 to 20 cm. */
 const WIDTHS = [[0.03, '3 cm'], [0.05, '5 cm'], [0.08, '8 cm'], [0.12, '12 cm'], [0.2, '20 cm']] as const;
+/** Widths of a wear (docs/149): a passage of people; a robot's, over both tracks. */
+const WEAR_WIDTHS = {
+  steps: [[0.15, '15 cm'], [0.25, '25 cm'], [0.4, '40 cm'], [0.6, '60 cm'], [0.9, '90 cm']],
+  tracks: [[0.25, '25 cm'], [TRACK_SPAN, 'R-01'], [0.5, '50 cm'], [0.8, '80 cm']],
+} as const;
+const STRENGTHS = [[0.4, 'Légère'], [WEAR_STRENGTH, 'Moyenne'], [1, 'Forte']] as const;
 /** Small drawings of the styles and arrows (lot TR-7): what the line looks like, not a word. */
 const pict = (body: string) => `<svg viewBox="0 0 40 14" width="40" height="14" aria-hidden="true">${body}</svg>`;
 const STYLE_PICTURES: Record<Style, string> = {
@@ -53,6 +60,8 @@ const STYLE_PICTURES: Record<Style, string> = {
   dashed: pict('<path d="M2 7h8M15 7h8M28 7h8" stroke="currentColor" stroke-width="4"/>'),
   double: pict('<path d="M2 4h36M2 10h36" stroke="currentColor" stroke-width="2"/>'),
   hazard: pict('<rect x="2" y="3" width="36" height="8" fill="#f2c230"/><path d="M4 11l6-8M12 11l6-8M20 11l6-8M28 11l6-8" stroke="#111" stroke-width="2.6"/>'),
+  steps: pict('<path d="M4 7h32" stroke="currentColor" stroke-width="11" stroke-linecap="round" opacity=".25"/><path d="M6 7h28" stroke="currentColor" stroke-width="5" stroke-linecap="round" opacity=".45"/>'),
+  tracks: pict('<path d="M2 3h36M2 11h36" stroke="currentColor" stroke-width="4" stroke-dasharray="2 1.2" opacity=".7"/>'),
 };
 const ARROW_PICTURES: Record<Arrows, string> = {
   none: pict('<path d="M4 7h32" stroke="currentColor" stroke-width="2.4"/><path d="M14 2l12 10" stroke="currentColor" stroke-width="1.4" opacity=".7"/>'),
@@ -64,7 +73,7 @@ const HEAD_PICTURES: Record<Head, string> = {
   chevron: pict('<path d="M4 7h14" stroke="currentColor" stroke-width="2.4"/><path d="M20 1.5l12 5.5-12 5.5" fill="none" stroke="currentColor" stroke-width="3"/>'),
 };
 const HEADS: Record<Head, string> = { triangle: 'Pointe pleine', chevron: 'Chevron' };
-const STYLES: Record<Style, string> = { solid: 'Pleine', dashed: 'Tirets', double: 'Double', hazard: 'Hachurée' };
+const STYLES: Record<Style, string> = { solid: 'Pleine', dashed: 'Tirets', double: 'Double', hazard: 'Hachurée', steps: 'Passage usé', tracks: 'Traces de chenilles' };
 const ARROWS: Record<Arrows, string> = { none: 'Sans flèche', forward: 'Flèches →', both: 'Flèches ↔' };
 /* The models (one click sets everything) are in the catalogue's « Tracés » part (route-presets.ts). */
 const HINT_DRAW = 'Clic : point de passage · Maj : tronçon droit · Entrée ou double-clic : terminer · Retour arrière : retirer le dernier · Échap : annuler';
@@ -101,10 +110,12 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
     <span class="line-pictures" role="group" aria-label="Type de marquage">${(Object.keys(STYLES) as Style[]).map(style =>
       `<button type="button" data-line-style="${style}" aria-label="${STYLES[style]}" title="${STYLES[style]}${style === 'hazard' ? ' (jaune et noir, quelle que soit la couleur)' : ''}">${STYLE_PICTURES[style]}</button>`).join('')}</span>
     <span class="line-widths" role="group" aria-label="Largeur" data-line-widths></span>
-    <span class="line-pictures" role="group" aria-label="Flèches">${(Object.keys(ARROWS) as Arrows[]).map(arrows =>
+    <span class="line-widths" role="group" aria-label="Force de l’usure" data-line-strengths>${STRENGTHS.map(([value, name]) =>
+      `<button type="button" data-line-strength="${value}" title="Usure ${name.toLowerCase()}">${name}</button>`).join('')}</span>
+    <span class="line-pictures" role="group" aria-label="Flèches" data-paint-only>${(Object.keys(ARROWS) as Arrows[]).map(arrows =>
       `<button type="button" data-line-arrows="${arrows}" aria-label="${ARROWS[arrows]}" title="${ARROWS[arrows]}">${ARROW_PICTURES[arrows]}</button>`).join('')}${(Object.keys(HEADS) as Head[]).map(head =>
       `<button type="button" data-line-head="${head}" aria-label="${HEADS[head]}" title="Style des flèches : ${HEADS[head].toLowerCase()}">${HEAD_PICTURES[head]}</button>`).join('')}</span>
-    <span class="line-colors" role="group" aria-label="Couleur">${(Object.keys(NAMES) as Color[]).map(color =>
+    <span class="line-colors" role="group" aria-label="Couleur" data-paint-only>${(Object.keys(NAMES) as Color[]).map(color =>
       `<button type="button" data-line-color="${color}" aria-label="${NAMES[color]}" title="${NAMES[color]}" style="--swatch:${ROUTE_HEX[color]}"></button>`).join('')}</span>
     <label class="line-avoid" title="Éviter les meubles : la ligne contourne les gros meubles et les murs, et passe par les portes. Décoché : tronçons en L."><input type="checkbox" data-line-avoid> Éviter</label>
     <span class="line-bar-info" data-line-info></span>
@@ -148,7 +159,7 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
   const chosen = () => routes().find(route => route.id === selected);
   const current = (): Settings => {
     const route = chosen();
-    return route ? { color: route.color, width: route.width, style: route.style, arrows: route.arrows, head: route.head, avoid: route.avoid ?? false } : settings;
+    return route ? { color: route.color, width: route.width, style: route.style, arrows: route.arrows, head: route.head, strength: route.strength, avoid: route.avoid ?? false } : settings;
   };
 
   function field(): Field | undefined {
@@ -239,7 +250,7 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
       balls = marks.balls;
     }
     for (const item of draft?.anchors ?? []) square(item, HANDLE, [1, 1, 1]);
-    if (active && hover) square(hover, settings.width / 2 + 0.02, hoverBlocked ? [0.95, 0.2, 0.15] : hexRgb(ROUTE_HEX[settings.color]));
+    if (active && hover) square(hover, settings.width / 2 + 0.02, hoverBlocked ? [0.95, 0.2, 0.15] : hexRgb(isWear(settings) ? WEAR_HEX : ROUTE_HEX[settings.color]));
     host.guides(guides);
     host.handles?.(balls);
   }
@@ -299,9 +310,9 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
     bar.hidden = !active && !route;
     const shown = current();
     for (const button of bar.querySelectorAll<HTMLButtonElement>('[data-line-color]')) button.setAttribute('aria-pressed', String(button.dataset.lineColor === shown.color));
-    const widths: (readonly [number, string])[] = [...WIDTHS];
+    const widths: (readonly [number, string])[] = [...(shown.style === 'steps' || shown.style === 'tracks' ? WEAR_WIDTHS[shown.style] : WIDTHS)];
     if (!widths.some(([value]) => value === shown.width)) widths.push([shown.width, `${Math.round(shown.width * 100)} cm`]);
-    const widthKey = widths.map(([value]) => value).sort((a, b) => a - b).join();
+    const widthKey = widths.map(item => item.join(' ')).sort().join();
     if (widthBox.dataset.key !== widthKey) {
       widthBox.dataset.key = widthKey;
       widthBox.innerHTML = widths.sort((a, b) => a[0] - b[0]).map(([value, name]) => `<button type="button" data-line-width="${value}" title="Largeur de la bande : ${name}">${name}</button>`).join('');
@@ -315,9 +326,12 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
       button.disabled = shown.arrows === 'none';
     }
     avoidBox.checked = shown.avoid;
+    for (const button of bar.querySelectorAll<HTMLButtonElement>('[data-line-strength]')) button.setAttribute('aria-pressed', String(Number(button.dataset.lineStrength) === (shown.strength ?? WEAR_STRENGTH)));
+    // A wear has neither colour nor arrows, but a strength.
+    bar.dataset.wear = String(isWear(shown));
     // Hazard stripes are yellow and black whatever the colour.
     bar.dataset.hazard = String(shown.style === 'hazard');
-    title.textContent = route ? `Ligne « ${route.id} »` : 'Nouvelle ligne au sol';
+    title.textContent = isWear(shown) ? (route ? `Usure « ${route.id} »` : 'Nouvelle usure au sol') : route ? `Ligne « ${route.id} »` : 'Nouvelle ligne au sol';
     remove.hidden = !route;
     info.textContent = route ? `${metres(length(route))} · ${legsOf(route).anchors.length} points` : draft ? `${draft.anchors.length} point(s)` : '';
     hint.textContent = hint.title = notice ?? (route && !draft ? HINT_SELECTED : HINT_DRAW);
@@ -339,8 +353,18 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
   }
 
   /** Applies a change of the bar to the chosen line (one step of undo) or to the next one. */
-  function apply(change: Partial<Settings>) {
-    settings = { ...current(), ...change };
+  function apply(asked: Partial<Settings>) {
+    const before = current();
+    const change = { ...asked };
+    // From paint to wear, from people to tracks or back: the width of the new kind, and no trace of
+    // what it does not have.
+    const style = change.style ?? before.style;
+    if (style !== before.style && (isWear({ style }) || isWear(before))) {
+      change.width ??= style === 'steps' ? 0.6 : style === 'tracks' ? TRACK_SPAN : Math.min(before.width, LINE_WIDTHS.band) === before.width ? before.width : 0.08;
+      if (isWear({ style })) Object.assign(change, { arrows: 'none', head: undefined });
+      else change.strength = undefined;
+    }
+    settings = { ...before, ...change };
     notice = undefined;
     // Its avoidance and its width (the room it needs) change the path of a line.
     if (selected) save(selected, route => ('avoid' in change || 'width' in change ? routed({ ...route, ...change }, legsOf(route)) : { ...route, ...change }));
@@ -350,7 +374,8 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
   for (const button of bar.querySelectorAll<HTMLButtonElement>('[data-line-color]')) button.onclick = () => apply({ color: button.dataset.lineColor as Color });
   for (const button of bar.querySelectorAll<HTMLButtonElement>('button[data-line-style]')) button.onclick = () => apply({ style: button.dataset.lineStyle as Style });
   for (const button of bar.querySelectorAll<HTMLButtonElement>('button[data-line-arrows]')) button.onclick = () => apply({ arrows: button.dataset.lineArrows as Arrows });
-  // A filled head is the default: not written in the room.
+  // The middle strength is the default: not written in the room; nor is a filled head.
+  for (const button of bar.querySelectorAll<HTMLButtonElement>('[data-line-strength]')) button.onclick = () => apply({ strength: Number(button.dataset.lineStrength) === WEAR_STRENGTH ? undefined : Number(button.dataset.lineStrength) });
   for (const button of bar.querySelectorAll<HTMLButtonElement>('button[data-line-head]')) button.onclick = () => apply({ head: button.dataset.lineHead === 'chevron' ? 'chevron' : undefined });
   avoidBox.onchange = () => apply({ avoid: avoidBox.checked });
   remove.onclick = () => removeChosen(true);
@@ -365,7 +390,7 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
       return problem;
     };
     if (draft.anchors.length < 2) return fail('Une ligne demande au moins deux points : cliquez au sol pour en poser.');
-    const route = routed({ id: newRouteId(room.routes ?? []), profile: 'floor-line', ...settings, points: [] } as FloorLine, draft);
+    const route = routed({ id: newRouteId(room.routes ?? [], isWear(settings) ? 'usure' : 'ligne'), profile: 'floor-line', ...settings, points: [] } as FloorLine, draft);
     if ((room.routes?.length ?? 0) >= LINE_LIMITS.routes) return fail(`Une salle a au plus ${LINE_LIMITS.routes} lignes au sol.`);
     if (route.points.length > LINE_LIMITS.points || tooClose(route.points)) return fail('Cette ligne ne tient pas : un tronçon est trop court ou il y a trop de points.');
     if (!host.commit({ ...room, routes: [...room.routes ?? [], route] })) return 'L’éditeur a refusé cette ligne.';
