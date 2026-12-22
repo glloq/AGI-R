@@ -1,0 +1,167 @@
+// Lot EXTRUDE-1 (greg 2026-12-22 « se mettre sur une face et extruder la face pour créer un autre
+// conduit »): the face of a duct under the pointer, and where pulling it leads. An end face pulled
+// makes the duct longer; a side face pulled lays a branch joined to it (the hole in its wall is made
+// by the junction, as for any branch).
+import type { FloorPlan } from './room';
+import { DUCT, ductHeight, ductLevels, ductSpan, junctionAt, type PlanDuct } from './floor-plan-ducts';
+import { storeyPlan } from './floor-plan-storeys';
+import { ductBase, joinPoints, snapTo } from './duct-edit';
+
+type Point = [number, number];
+type Vec3 = readonly [number, number, number];
+
+/** A face of a duct that can be pulled: an end (its opening, open or closed), or a side wall. */
+export type DuctFace = {
+  readonly id: string;
+  readonly kind: 'end' | 'side';
+  /** The end (0 its start, 1 its last point) or the side (index of its first point). */
+  readonly index: number;
+  /** Where the pull starts, on the duct's middle line, in the plan. */
+  readonly anchor: Point;
+  /** The way the pull goes, outward: a unit vector along X or Z. */
+  readonly normal: Point;
+  /** The duct's floor there above its storey's floor, and its storey's floor in the world. */
+  readonly level: number;
+  readonly base: number;
+  /** How far along the ray the face was met. */
+  readonly distance: number;
+};
+
+const EPS = 1e-6;
+
+/** Where a ray crosses the opening of an end of `duct` (its plane, its frame), or nothing. */
+function endHit(plan: FloorPlan, duct: PlanDuct, end: 0 | 1, origin: Vec3, direction: Vec3): DuctFace | undefined {
+  const last = duct.points.length - 1;
+  const p = duct.points[end ? last : 0]!;
+  const q = duct.points[end ? last - 1 : 1]!;
+  const normal: Point = [Math.sign(p[0] - q[0]), Math.sign(p[1] - q[1])];
+  const axis = normal[0] ? 0 : 2;
+  const along = axis === 0 ? p[0] : p[1];
+  const speed = direction[axis]!;
+  if (Math.abs(speed) < EPS) return undefined;
+  const t = (along - origin[axis]!) / speed;
+  if (t <= 0) return undefined;
+  const at = [origin[0] + direction[0] * t, origin[1] + direction[1] * t, origin[2] + direction[2] * t];
+  const { OUTER } = ductSpan(duct);
+  const across = axis === 0 ? at[2]! - p[1] : at[0]! - p[0];
+  const base = ductBase(plan, duct);
+  const level = ductLevels(duct)[end ? last : 0] ?? 0;
+  const bottom = base + level;
+  const top = bottom + ductHeight(duct) + DUCT.shell;
+  if (Math.abs(across) > OUTER + EPS || at[1]! < bottom - EPS || at[1]! > top + EPS) return undefined;
+  return { id: duct.id, kind: 'end', index: end, anchor: [p[0], p[1]], normal, level, base, distance: t };
+}
+
+/** Where a ray meets the outer face of a flat side wall of `duct` (`sign` the side of its middle line), or nothing. */
+function sideHit(plan: FloorPlan, duct: PlanDuct, side: number, sign: 1 | -1, origin: Vec3, direction: Vec3, grid: number): DuctFace | undefined {
+  const a = duct.points[side]!;
+  const b = duct.points[side + 1]!;
+  const levels = ductLevels(duct);
+  const level = levels[side] ?? 0;
+  if (Math.abs((levels[side + 1] ?? level) - level) > EPS) return undefined;
+  const alongX = Math.abs(a[1] - b[1]) < EPS;
+  const { OUTER } = ductSpan(duct);
+  const axis = alongX ? 2 : 0;
+  const plane = (alongX ? a[1] : a[0]) + sign * OUTER;
+  const speed = direction[axis]!;
+  // Only a face turned toward the eye.
+  if (speed * sign >= -EPS) return undefined;
+  const t = (plane - origin[axis]!) / speed;
+  if (t <= 0) return undefined;
+  const at = [origin[0] + direction[0] * t, origin[1] + direction[1] * t, origin[2] + direction[2] * t];
+  const value = alongX ? at[0]! : at[2]!;
+  const [low, high] = alongX ? [Math.min(a[0], b[0]), Math.max(a[0], b[0])] : [Math.min(a[1], b[1]), Math.max(a[1], b[1])];
+  const base = ductBase(plan, duct);
+  if (value < low - EPS || value > high + EPS || at[1]! < base + level - EPS || at[1]! > base + level + ductHeight(duct) + DUCT.shell + EPS) return undefined;
+  const anchor: Point = alongX ? [snapTo(value, grid), a[1]] : [a[0], snapTo(value, grid)];
+  return { id: duct.id, kind: 'side', index: side, anchor, normal: alongX ? [0, sign] : [sign, 0], level, base, distance: t };
+}
+
+/**
+ * The face of a duct a ray points at: an end's opening (of any duct of the plan, not joined to
+ * another), else the side wall of `under` (the duct whose shell the ray met at `hit`, `hitDistance`
+ * along it). A side that slopes, or a roof or floor, gives nothing: a branch leaves a flat side.
+ * The `chosen` duct (its outline drawn over everything) is found through what stands in front.
+ */
+export function ductFaceAt(plan: FloorPlan, origin: Vec3, direction: Vec3, under?: { id: string; hit: Vec3; distance: number }, grid = 0.05, chosen?: string): DuctFace | undefined {
+  let best: DuctFace | undefined;
+  const nearer = (face: DuctFace | undefined) => {
+    if (!face) return;
+    // Something else stands in front of it (a wall, another duct's shell): not that face.
+    if (face.id !== chosen && under && under.distance < face.distance - 0.05 && under.id !== face.id) return;
+    if (!best || face.distance < best.distance) best = face;
+  };
+  for (const duct of plan.ducts) {
+    const around = storeyPlan(plan, duct.storey ?? 0).ducts;
+    for (const end of [0, 1] as const) if (!junctionAt(duct, end, around)) nearer(endHit(plan, duct, end, origin, direction));
+    if (duct.id === chosen) for (let side = 0; side < duct.points.length - 1; side++) for (const sign of [1, -1] as const) nearer(sideHit(plan, duct, side, sign, origin, direction, grid));
+  }
+  const found = best as DuctFace | undefined;
+  if (found && (!under || found.id === chosen || found.distance <= under.distance + 0.05)) return found;
+  if (!under) return undefined;
+  const duct = plan.ducts.find(item => item.id === under.id);
+  if (!duct) return undefined;
+  const { OUTER, HALF } = ductSpan(duct);
+  const levels = ductLevels(duct);
+  const at: Point = [under.hit[0], under.hit[2]];
+  for (let side = 0; side < duct.points.length - 1; side++) {
+    const a = duct.points[side]!;
+    const b = duct.points[side + 1]!;
+    const alongX = Math.abs(a[1] - b[1]) < EPS;
+    const [low, high] = alongX ? [Math.min(a[0], b[0]), Math.max(a[0], b[0])] : [Math.min(a[1], b[1]), Math.max(a[1], b[1])];
+    const value = alongX ? at[0] : at[1];
+    const across = alongX ? at[1] - a[1] : at[0] - a[0];
+    if (value < low - EPS || value > high + EPS || Math.abs(across) > OUTER + 0.02 || Math.abs(across) < HALF - 0.02) continue;
+    const level = levels[side] ?? 0;
+    if (Math.abs((levels[side + 1] ?? level) - level) > EPS) return undefined;
+    const base = ductBase(plan, duct);
+    // On the wall's height, not its roof or floor.
+    if (under.hit[1] < base + level - EPS || under.hit[1] > base + level + ductHeight(duct) + DUCT.shell + EPS) return undefined;
+    const sign = across >= 0 ? 1 : -1;
+    const anchor: Point = alongX ? [snapTo(value, grid), a[1]] : [a[0], snapTo(value, grid)];
+    return { id: duct.id, kind: 'side', index: side, anchor, normal: alongX ? [0, sign] : [sign, 0], level, base, distance: under.distance };
+  }
+  return undefined;
+}
+
+/** How far a face is pulled out (m, on the grid, never back) by a ray, along its normal at its middle height. */
+export function pullLength(face: DuctFace, duct: Pick<PlanDuct, 'height'>, origin: Vec3, direction: Vec3, grid = 0.05): number | undefined {
+  const axis = face.normal[0] ? 0 : 2;
+  const y = face.base + face.level + ductHeight(duct) / 2;
+  const centre = [face.anchor[0], y, face.anchor[1]] as const;
+  // Closest points between the ray and the pull's line.
+  const u = axis === 0 ? [1, 0, 0] : [0, 0, 1];
+  const w = [origin[0] - centre[0], origin[1] - centre[1], origin[2] - centre[2]];
+  const dot = (p: readonly number[], q: readonly number[]) => p[0]! * q[0]! + p[1]! * q[1]! + p[2]! * q[2]!;
+  const b = dot(direction, u);
+  const d = dot(direction, w);
+  const e = dot(u, w);
+  const denominator = dot(direction, direction) - b * b;
+  if (Math.abs(denominator) < 1e-6) return undefined;
+  const t = (dot(direction, direction) * e - b * d) / denominator;
+  const sign = face.normal[0] || face.normal[1];
+  return Math.max(0, snapTo(t * sign, grid));
+}
+
+/** Where a pull of `length` reaches, in the plan. */
+export const pullTarget = (face: DuctFace, length: number): Point =>
+  [snapTo(face.anchor[0] + face.normal[0] * length, 0.001), snapTo(face.anchor[1] + face.normal[1] * length, 0.001)];
+
+/**
+ * The points of the branch a side face pulled `length` out lays, from its far end to its end on
+ * the duct's middle line (as a drawn duct joined to it, CONDUITS-4); undefined when too short to
+ * leave the wall, or too near the duct's corners (it would have to bend).
+ */
+export function branchPoints(plan: FloorPlan, face: DuctFace, length: number): [number, number][] | undefined {
+  const duct = plan.ducts.find(item => item.id === face.id);
+  if (!duct || face.kind !== 'side') return undefined;
+  const { OUTER } = ductSpan(duct);
+  if (length < OUTER + DUCT.width - EPS) return undefined;
+  const far = pullTarget(face, length);
+  const joined = joinPoints(far, [duct.points[face.index]!, duct.points[face.index + 1]!], face.anchor);
+  // Straight out of the wall only: too near a corner, no branch (rather than one that bends).
+  return joined?.length === 1 ? [far, ...joined] : undefined;
+}
+
+/** The shortest pull of a side face that lays a branch (m). */
+export const branchReach = (duct: PlanDuct) => ductSpan(duct).OUTER + DUCT.width;
