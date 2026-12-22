@@ -10,7 +10,7 @@ import { gestureDuration } from '../../content/animation/gesture';
 import { animationAdvice } from '../../content/animation/advice';
 import { behaviour as findBehaviour, behaviours } from '../../content/animation/behaviours';
 import {
-  addCamera, addClip, addItem, addTrack, copyItems, deleteItems, duplicateItems, findClip, findTrack, freshId, itemAt, keyModelParts, keyPose, moveItems, neighbourTime, newClip, partTrack, pasteItems,
+  addCamera, addClip, addItem, addTrack, copyItems, deleteItems, duplicateItems, findClip, findTrack, freshId, itemAt, keyModelParts, keyPose, setKey, moveItems, neighbourTime, newClip, partTrack, pasteItems,
   poseTrack, reverseItems, timedItems, trackId, trackTitle, updateClip, updateTrack, type ItemClipboard, type ItemSelection,
 } from '../../content/animation/edit';
 import { properties, propertyIds, type AnimationValue, type PropertyId } from '../../content/animation/properties';
@@ -118,9 +118,8 @@ const markup = `
     <span class="anim-tabs" role="tablist" aria-label="Volets du panneau d’animation">${tabs.map(([id, label, title]) => `<button type="button" role="tab" data-anim-tab="${id}" aria-selected="false" title="${title}">${label}</button>`).join('')}</span>
     <span class="anim-gap"></span>
     <span class="anim-record" role="group" aria-label="Capture de pose">
-      <button type="button" class="has-icon" data-anim-record aria-pressed="false" title="Enregistrer : déplacer, tourner ou redimensionner un objet dans la vue règle sa pose à la tête de lecture, sans changer la salle">${icon('record')}<span>Enregistrer</span></button>
-      <label class="anim-check" title="Clé automatique : chaque manipulation pose aussitôt sa clé. Désactivée par défaut : une pose attend « Poser une clé »."><input type="checkbox" data-anim-autokey><span>Auto</span></label>
-      <button type="button" class="has-icon" data-anim-key title="Écrit la pose en attente comme clés à la tête de lecture (Entrée)">${icon('key')}<span>Poser une clé</span></button>
+      <label class="anim-check" title="Clé automatique : chaque manipulation dans la vue pose aussitôt sa clé. Désactivée par défaut : la pose attend « Poser une clé »."><input type="checkbox" data-anim-autokey><span>Auto</span></label>
+      <button type="button" class="has-icon" data-anim-key title="Pose une clé à la tête de lecture : ce que vous venez de déplacer, tourner ou redimensionner dans la vue (Entrée) ; sans changement, la pose actuelle de l’objet choisi">${icon('key')}<span>Poser une clé</span></button>
       <button type="button" class="has-icon" data-anim-cancel-pose aria-label="Annuler la pose" title="Abandonne la pose en attente (Échap)" hidden>${icon('close')}</button>
     </span>
     <button type="button" class="has-icon" data-anim-preview-mode aria-pressed="false" aria-label="Aperçu synchronisé" title="Aperçu synchronisé : les animations qui démarrent avec le niveau jouent avec l’animation ouverte. Relâché : elle joue seule.">${icon('chain')}</button>
@@ -177,6 +176,11 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   const message = q('[data-anim-message]');
   const clipSelect = q<HTMLSelectElement>('[data-anim-clip]');
   const timeInput = q<HTMLInputElement>('[data-anim-time]');
+  /** The same instant, typed right beside the ruler (greg, 2026-12-22): one node, kept when the heads are drawn again. */
+  const goTo = el('input', { type: 'number', min: '0', step: '0.05', value: '0' }) as HTMLInputElement;
+  goTo.dataset.animGoto = '';
+  goTo.setAttribute('aria-label', 'Aller à (s)');
+  const goToField = el('label', { className: 'anim-head-ruler', title: 'Instant visé : tapez-le puis Entrée. Ou cliquez et glissez sur la règle, ou tirez le trait rouge.' }, 'Aller à ', goTo, ' s');
   const heads = q('[data-anim-heads]');
   const addSelect = q<HTMLSelectElement>('[data-anim-add]');
   const lifetime = new AbortController();
@@ -202,7 +206,6 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   let activeTrack: string | undefined;
   let selection = new Map<string, Set<number>>();
   let time = 0;
-  let recording = false;
   let autoKey = false;
   /** Pose set in the 3D view and not keyed yet: entity, then property. */
   const pending = new Map<string, Map<PropertyId, AnimationValue>>();
@@ -354,7 +357,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   }
 
   // ---- Preview ----------------------------------------------------------------------------------
-  /** The document with the pose being recorded written into the open clip: what the preview plays. */
+  /** The document with the waiting pose written into the open clip: what the preview plays. */
   function workingRoom(current: Room): Room {
     const open = findClip(current.animations, clipId);
     if (!open || (!pending.size && !pendingParts.size) || !current.animations) return current;
@@ -593,12 +596,44 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   function keyPending(): boolean {
     const current = clip();
     if (!current) { report('Ouvrez ou créez une animation avant de poser une clé.'); return false; }
-    if (!pending.size) { report('Aucune pose en attente : activez « Enregistrer », puis déplacez ou tournez un objet dans la vue (ou réglez une valeur dans l’inspecteur).'); return false; }
+    if (!pending.size) return keyCurrent();
     const posed = keyPose(current, pending, time);
     if (!posed) { report(`Une animation a au plus ${ANIMATION_LIMITS.tracks} pistes.`); return false; }
     const count = [...pending.values()].reduce((sum, values) => sum + values.size, 0);
     pending.clear();
     return changeClip(() => posed, `${count} clé(s) posée(s) à ${tidy(time)} s.`);
+  }
+  /** « Poser une clé » with nothing moved: the pose shown now, held at the play head (a first key, a pause). */
+  function keyCurrent(): boolean {
+    const current = clip();
+    const document = room();
+    if (!current || !document) return false;
+    const picked = selected();
+    const active = track();
+    if (active?.type === 'keys' && (!picked.length || picked.some(entity => active.targets.includes(entity.id)))) {
+      addItemAt(active.id, time);
+      return true;
+    }
+    if (!picked.length) { report('Choisissez un objet dans la vue, ou une piste de clés, avant de poser une clé.'); return false; }
+    const linked = new Set(document.links.map(link => link.to));
+    const pose = new Map<string, Map<PropertyId, AnimationValue>>();
+    let refused: string | undefined;
+    for (const entity of picked) {
+      const values = new Map<PropertyId, AnimationValue>();
+      for (const item of current.tracks) {
+        if (item.type === 'keys' && !item.locked && item.part === undefined && item.targets.includes(entity.id)) values.set(item.property, valueOf(entity.id, item.property));
+      }
+      if (!values.size) {
+        const reason = properties['motion.offset'].unavailable(entity, linked.has(entity.id));
+        if (reason) { refused ??= `« ${entity.label} » : ${reason}`; continue; }
+        values.set('motion.offset', valueOf(entity.id, 'motion.offset'));
+      }
+      pose.set(entity.id, values);
+    }
+    if (!pose.size) { report(refused ?? 'Rien à poser.'); return false; }
+    const posed = keyPose(current, pose, time);
+    if (!posed) { report(`Une animation a au plus ${ANIMATION_LIMITS.tracks} pistes.`); return false; }
+    return changeClip(() => posed, `Clé posée à ${tidy(time)} s (pose actuelle).`);
   }
   function cancelPose() {
     if (!pending.size) return;
@@ -615,7 +650,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     },
     record(candidate, current) {
       const open = clip();
-      if (own || !recording || !open) return candidate;
+      if (own || !open) return candidate;
       const before = new Map(current.entities.map(entity => [entity.id, entity]));
       const picked = new Set(editor.selectedIds);
       const linked = new Set(current.links.map(link => link.to));
@@ -670,13 +705,13 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       if (!nothingElse) return kept;
       // The pose shows at once: the outline the editor draws next reads it from the preview.
       rebuildPreview();
-      queueMicrotask(() => { report('Pose en attente : « Poser une clé » (Entrée) l’enregistre à la tête de lecture, « Annuler la pose » (Échap) l’abandonne.'); render(); });
+      queueMicrotask(() => { report('Pose en attente : « Poser une clé » (Entrée) l’enregistre à la tête de lecture, Échap l’abandonne. Pour déplacer l’objet dans la salle elle-même : atelier « Construire ».'); render(); });
       return 'held';
     },
     turn(axis, degrees, ids) {
       const open = clip();
       const current = room();
-      if (!recording || !open || !current) return false;
+      if (!open || !current) return false;
       const linked = new Set(current.links.map(link => link.to));
       const index = axis === 'x' ? 0 : axis === 'y' ? 1 : 2;
       let refused: string | undefined;
@@ -691,7 +726,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
         hold(id, 'transform.rotation', next);
         captured++;
       }
-      // The room is left as it is either way: while recording, a ring never turns the document.
+      // The room is left as it is either way: with an animation open, a ring never turns the document.
       if (!captured) { report(refused ?? 'Rien à tourner.'); return true; }
       if (autoKey) {
         const posed = keyPose(open, pending, time);
@@ -711,6 +746,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       if (key === ' ' && !ctrl) { play(); return true; }
       if (key === 'Enter' && pending.size) { keyPending(); return true; }
       if (key === 'Escape' && pending.size) { cancelPose(); return true; }
+      // The last thing done is the waiting pose: Ctrl+Z takes it back before anything of the document.
+      if (ctrl && !event.shiftKey && key.toLowerCase() === 'z' && pending.size) { cancelPose(); return true; }
       if (!inTimeline) return false;
       const current = clip();
       if (!current) return false;
@@ -773,6 +810,18 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     if (!current || !target) return;
     if (target.locked) return report('Cette piste est verrouillée.');
     const t = round3(at);
+    if (target.type === 'keys' && pending.size) {
+      // A pose set in the view waits: this track's « ◆ » writes it, exactly as « Poser une clé » does.
+      const mine = target.part === undefined ? target.targets.find(entity => pending.get(entity)?.has(target.property)) : undefined;
+      const value = mine !== undefined ? pending.get(mine)!.get(target.property)! : trackValueAt(target, t);
+      const rest = new Map([...pending].map(([entity, values]) => [entity, new Map([...values].filter(([property]) => entity !== mine || property !== target.property))] as const));
+      const posed = keyPose(updateTrack(current, id, item => (item.type === 'keys' ? setKey(item, t, value) : item)), rest, t);
+      if (!posed) return report(`Une animation a au plus ${ANIMATION_LIMITS.tracks} pistes.`);
+      pending.clear();
+      time = t;
+      if (changeClip(() => posed, `Clé posée à ${tidy(t)} s.`)) select(new Map([[id, new Set([itemAt(findTrack(posed, id)!, t)])]]), id);
+      return;
+    }
     let next: AnimationTrack | undefined;
     switch (target.type) {
       case 'keys': {
@@ -1157,7 +1206,16 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   }
 
   function renderTime() {
-    if (document.activeElement !== timeInput) timeInput.value = tidy(time);
+    for (const field of [timeInput, goTo]) if (document.activeElement !== field) field.value = tidy(time);
+  }
+  /** An instant typed by the author: past the end, the play head stops there and says why. */
+  function goToTime(seconds: number) {
+    const current = clip();
+    if (!current) return;
+    if (preview?.running) preview.pause();
+    seek(seconds);
+    for (const field of [timeInput, goTo]) field.value = tidy(time);
+    if (seconds > current.duration) report(`L’animation dure ${tidy(current.duration)} s : tête de lecture placée à la fin. Pour aller plus loin, allongez sa « Durée » (réglages de l’animation).`);
   }
 
   function renderTools() {
@@ -1194,23 +1252,20 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     loop.disabled = !editing || !current;
     loop.setAttribute('aria-pressed', String(current !== undefined && current.loop !== 'none'));
     timeInput.disabled = !editing || !current;
-    timeInput.max = String(current?.duration ?? 0);
+    goTo.disabled = timeInput.disabled;
     q('[data-anim-duration]').textContent = `/ ${tidy(current?.duration ?? 0)} s`;
     renderTime();
     q<HTMLButtonElement>('[data-anim-new]').disabled = !editing;
     q<HTMLButtonElement>('[data-anim-clip-edit]').disabled = !editing || !current;
-    const record = q<HTMLButtonElement>('[data-anim-record]');
-    record.disabled = !editing || !current;
-    record.setAttribute('aria-pressed', String(recording));
     q<HTMLInputElement>('[data-anim-autokey]').disabled = !editing || !current;
     const keyButton = q<HTMLButtonElement>('[data-anim-key]');
-    keyButton.disabled = !editing || !current || !pending.size;
+    keyButton.disabled = !editing || !current;
     keyButton.classList.toggle('is-waiting', pending.size > 0);
     q('[data-anim-cancel-pose]').hidden = !pending.size;
     renderView();
     q<HTMLButtonElement>('[data-anim-preview-mode]').disabled = !editing;
     q<HTMLSelectElement>('[data-anim-speed]').disabled = !editing;
-    shell.dataset.animRecording = String(recording && editing);
+    shell.toggleAttribute('data-anim-posing', editing && pending.size > 0);
     const tab = shownTab();
     // How many remarks wait in the diagnostic: said on its tab, whatever pane is shown.
     const remarks = remarkCount(room() ?? lab.session().world.room);
@@ -1241,7 +1296,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   }
 
   function renderHeads() {
-    heads.replaceChildren(el('div', { className: 'anim-head-ruler' }, clip() ? `${clip()!.tracks.length} piste${clip()!.tracks.length > 1 ? 's' : ''} (${ANIMATION_LIMITS.tracks} au plus)` : ''));
+    heads.replaceChildren(goToField);
     const current = room();
     const conflicts = current && clipId ? trackConflicts(current, clipId, bench.entityLabel) : undefined;
     for (const item of rows()) {
@@ -1271,7 +1326,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       const whose = !targeted ? '' : current.label ? (current.type === 'keys' ? (current.property === 'model.part' ? 'Articulation' : properties[current.property].label) : '') : current.targets.length === 1 ? bench.entityLabel(current.targets[0]!) : `${current.targets.length} objets`;
       const name = button(trackTitle(current), () => {
         setTrack(current.id);
-        // Its object is chosen in the view too (ANIMER-3): « Enregistrer » and the inspector act on it at once.
+        // Its object is chosen in the view too (ANIMER-3): the view and the inspector act on it at once.
         const targets = current.type === 'keys' || current.type === 'behaviour' ? current.targets : [];
         if (targets[0] && entityOf(targets[0]) && !bench.selected().some(entity => targets.includes(entity.id))) editor.select(targets[0]);
       },
@@ -1306,7 +1361,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     }
     // No track yet (ANIMER-7): the ways to make one, where the tracks will be.
     if (clip() && !clip()!.tracks.length) {
-      const empty = hint('Aucune piste. Choisissez un objet, puis ◆ à côté d’une propriété (colonne de droite), « Enregistrer » ou un comportement. « + Piste… » ajoute une piste vide.');
+      const empty = hint('Aucune piste. Déplacez un objet dans la vue puis « Poser une clé », ou choisissez-le puis ◆ à côté d’une propriété (colonne de droite) ou un comportement. « + Piste… » ajoute une piste vide.');
       empty.classList.add('anim-heads-empty');
       empty.dataset.animNoTrack = '';
       heads.append(empty);
@@ -1384,7 +1439,6 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
         preview = undefined;
         attached = session;
         pending.clear();
-        recording = false;
         const engine = session.world.animation;
         if (engine) engine.tracing = true;
         message.textContent = 'Le niveau joue : pause, tick par tick, signaux forcés et état des animations ci-dessous. « Éditer » revient à l’atelier.';
@@ -1417,8 +1471,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     // What to do next, said for what is chosen now (ANIMER-7): no « Sélectionnez un objet » with one chosen.
     const picked = bench.selected();
     const next = picked.length
-      ? `${picked.length === 1 ? `« ${picked[0]!.label} » est choisi` : `${picked.length} objets sont choisis`} : ◆ à côté d’une propriété (à droite) pose une clé, « Enregistrer » garde ce que vous faites dans la vue.`
-      : 'Choisissez un objet, puis ◆ à côté d’une propriété (à droite) ou « Enregistrer » ; ou l’onglet « Comportements ».';
+      ? `${picked.length === 1 ? `« ${picked[0]!.label} » est choisi` : `${picked.length} objets sont choisis`} : à déplacer dans la vue, puis « Poser une clé », ou ◆ à côté d’une propriété (à droite).`
+      : 'Déplacez un objet dans la vue puis « Poser une clé », ou ouvrez l’onglet « Comportements ».';
     if (changeAnimations(addClip(current.animations, made), `« ${made.label} » créée. ${next}`)) openClip(made.id);
   };
   for (const control of dock.querySelectorAll<HTMLButtonElement>('[data-anim-go]')) {
@@ -1442,7 +1496,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     };
   }
   q<HTMLButtonElement>('[data-anim-loop]').onclick = () => changeClip(current => ({ ...current, loop: current.loop === 'none' ? 'loop' : 'none' }));
-  timeInput.onchange = () => { if (Number.isFinite(timeInput.valueAsNumber)) seek(timeInput.valueAsNumber); };
+  for (const field of [timeInput, goTo]) field.onchange = () => { if (Number.isFinite(field.valueAsNumber)) goToTime(field.valueAsNumber); };
   q<HTMLSelectElement>('[data-anim-speed]').onchange = event => {
     speed = Number((event.target as HTMLSelectElement).value) || 1;
     if (preview) preview.speed = speed;
@@ -1456,12 +1510,6 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     savePrefs();
     if (editor.editing) rebuildPreview();
     render();
-  };
-  q<HTMLButtonElement>('[data-anim-record]').onclick = () => {
-    recording = !recording;
-    if (!recording && pending.size) cancelPose();
-    report(recording ? 'Enregistrement : déplacez, tournez ou redimensionnez un objet dans la vue, puis « Poser une clé ». La salle elle-même ne change pas.' : 'Enregistrement arrêté : les manipulations modifient de nouveau la salle.');
-    renderBar();
   };
   q<HTMLInputElement>('[data-anim-autokey]').onchange = event => { autoKey = (event.target as HTMLInputElement).checked; };
   q<HTMLButtonElement>('[data-anim-key]').onclick = () => { keyPending(); };
@@ -1632,7 +1680,6 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     poll = 0;
     if (preview?.running) preview.pause();
     pending.clear();
-    recording = false;
     forced.clear();
     looking = undefined;
     cameraView = false;
@@ -1660,7 +1707,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     inspectorRoot.hidden = true;
     viewBar.hidden = true;
     delete shell.dataset.animate;
-    delete shell.dataset.animRecording;
+    shell.removeAttribute('data-anim-posing');
     shell.removeAttribute('data-anim-wide');
     for (const name of ['--anim-dock', '--anim-view', '--anim-all']) shell.style.removeProperty(name);
     if (leftTab.getAttribute('aria-selected') === 'true') host.querySelector<HTMLButtonElement>('[data-left-tab="catalog"]')!.click();

@@ -30,7 +30,7 @@ La fenêtre se réorganise pour l'animation : le catalogue et l'inspecteur d'obj
 | À gauche, sur toute la hauteur | La **bibliothèque** : les animations de la salle rangées par usage, chacun avec son **+** ; puis les caméras, les aides visuelles, l'import et l'export. L'onglet **Arborescence** reste là pour sélectionner un objet |
 | En haut, au centre | L'**aperçu**. Il se cadre sur ce que l'animation ouverte anime ; le sélecteur dans son coin change de vue (voir plus bas). L'aperçu ne change rien à la salle |
 | En haut, à droite | Les **réglages** de la clé, de la piste ou de l'animation choisie |
-| En bas | Le panneau « Animer » : une barre de lecture, une barre avec les cinq onglets — **Comportements**, **Timeline**, **Robot**, **Logique**, **Diagnostic** — et l'enregistrement des poses, puis une **ligne d'état** qui dit ce que le dernier geste a fait et, à droite, ce que le niveau coûte. La poignée au-dessus du panneau règle sa hauteur |
+| En bas | Le panneau « Animer » : une barre de lecture, une barre avec les cinq onglets — **Comportements**, **Timeline**, **Robot**, **Logique**, **Diagnostic** — et les clés de pose, puis une **ligne d'état** qui dit ce que le dernier geste a fait et, à droite, ce que le niveau coûte. La poignée au-dessus du panneau règle sa hauteur |
 
 **Les cinq usages.** Le **+** d'un groupe crée une animation prête pour lui. Vous n'avez rien à ranger : une animation se place d'elle-même selon ce qu'elle contient.
 
@@ -115,12 +115,12 @@ Le tapis du convoyeur défile exactement de la distance simulée : ce que vous v
 But : animer un objet en le plaçant à la main, instant par instant.
 
 1. Ouvrez ou créez une animation (**+** d'un usage dans la bibliothèque, ou **+** de la barre de lecture pour une animation vide). Réglez sa durée dans les réglages, à droite de l'aperçu.
-2. Cliquez **Enregistrer**. À partir de là, manipuler un objet ne change plus la salle : cela prépare une pose.
-3. Placez la tête de lecture (clic dans la timeline, ou champ des secondes).
-4. Déplacez, tournez ou redimensionnez l'objet dans la vue. Pour tourner : outil **Tourner**, puis un clic sur un des trois anneaux (rouge X, vert Y, bleu Z) tourne la pose du pas réglé dans « Rotation » ; Maj+clic tourne dans l'autre sens, la touche R tourne autour de la verticale. La ligne d'état annonce la **pose en attente**.
-5. **Poser une clé** (Entrée). La piste est créée si elle n'existe pas.
-6. Avancez la tête de lecture, changez la pose, posez une clé. Recommencez.
-7. Cliquez de nouveau **Enregistrer** pour en sortir.
+2. Placez la tête de lecture : cliquez ou glissez sur la règle, tirez le trait rouge n'importe où dans la timeline, ou tapez l'instant dans **Aller à**, à gauche de la règle.
+3. Déplacez, tournez ou redimensionnez l'objet dans la vue. Pour tourner : outil **Tourner**, puis un clic sur un des trois anneaux (rouge X, vert Y, bleu Z) tourne la pose du pas réglé dans « Rotation » ; Maj+clic tourne dans l'autre sens, la touche R tourne autour de la verticale. La vue est cerclée et la ligne d'état annonce la **pose en attente** (Échap ou Ctrl+Z l'abandonne).
+4. **Poser une clé** (Entrée), ou **◆** sur la piste : les deux écrivent la même clé. La piste est créée si elle n'existe pas.
+5. Avancez la tête de lecture, changez la pose, posez une clé. Recommencez.
+
+Il n'y a pas de mode à activer : dès qu'une animation est ouverte, manipuler un objet dans **Animer** prépare une pose et ne change pas la salle. Pour déplacer l'objet dans la salle elle-même, passez dans **Construire**. Sans rien déplacer, « Poser une clé » écrit la pose actuelle de l'objet choisi (une clé de départ, une pause).
 
 ![Une pose attend sa clé](assets/animer/02-pose-en-attente.jpg)
 
@@ -134,7 +134,7 @@ Dans la timeline, les clés se choisissent (clic, Maj+clic, Ctrl+A), se glissent
 
 ![Une clé choisie : son interpolation et sa courbe](assets/animer/09-courbe-interpolation.jpg)
 
-Limites : les anneaux tournent par pas (1° au plus fin) ; un angle exact se saisit dans l'inspecteur. Pendant l'enregistrement, les anneaux ne tournent jamais la salle elle-même. Rotation et échelle sont visuelles.
+Limites : les anneaux tournent par pas (1° au plus fin) ; un angle exact se saisit dans l'inspecteur. Quand une animation est ouverte, les anneaux ne tournent jamais la salle elle-même. Rotation et échelle sont visuelles.
 
 ## 5. Animer un bras robotique
 
