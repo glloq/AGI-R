@@ -1,4 +1,4 @@
-import { PALLET_CARRIERS, PART_SHAPES, type PartShape } from '../content/parts';
+import { armPlaces, PALLET_CARRIERS, PART_SHAPES, type PartShape } from '../content/parts';
 import type { Entity, Mechanism, Room } from '../content/room';
 import { el } from './dom';
 
@@ -96,16 +96,16 @@ export function partsSection(entity: Entity, update: Update, room?: Room): HTMLE
     return section;
   }
   const vehicles = (room?.entities ?? []).filter(item => PALLET_CARRIERS.includes(item.model ?? ''));
-  const choose = (label: string, key: 'onto' | 'from', now: readonly string[], other: readonly string[], help: string) => {
+  const choose = (label: string, key: 'onto' | 'from' | 'empties', now: readonly string[], help: string) => {
     const list = el('div', { className: 'platform-choices', role: 'group' }, ...vehicles.map(item => {
       const on = now.includes(item.id);
       const button = el('button', { type: 'button', className: 'platform-choice', title: item.label }, item.label);
-      button.dataset[key === 'onto' ? 'partsOnto' : 'partsFrom'] = item.id;
+      button.dataset[{ onto: 'partsOnto', from: 'partsFrom', empties: 'partsEmpties' }[key]] = item.id;
       button.setAttribute('aria-pressed', String(on));
-      button.disabled = !on && (other.includes(item.id) || now.length >= MOST_VEHICLES);
+      button.disabled = !on && (armPlaces(mechanism).includes(item.id) || now.length >= MOST_VEHICLES);
       button.onclick = () => {
         const next = on ? now.filter(id => id !== item.id) : [...now, item.id];
-        write({ [key]: key === 'from' && !next.length ? undefined : next });
+        write({ [key]: key !== 'onto' && !next.length ? undefined : next });
       };
       return button;
     }));
@@ -114,8 +114,9 @@ export function partsSection(entity: Entity, update: Update, room?: Room): HTMLE
   };
   if (!vehicles.length) section.append(hint('Posez d’abord un emplacement de palette, un AGV porte-palette ou un camion autonome : le bras charge ce qui est arrêté à sa portée.'));
   else {
-    choose('Charge', 'onto', mechanism.onto, mechanism.from ?? [], 'Les emplacements et véhicules qu’il remplit, le premier à portée d’abord');
-    choose('Décharge les palettes de', 'from', mechanism.from ?? [], mechanism.onto, 'Avec des fourches : il prend là les palettes pleines et les pose sur ce qu’il charge');
+    choose('Charge', 'onto', mechanism.onto, 'Les emplacements et véhicules qu’il remplit, le premier à portée d’abord');
+    choose('Décharge les palettes de', 'from', mechanism.from ?? [], 'Avec des fourches : il prend là les palettes pleines et les pose sur ce qu’il charge');
+    if (mechanism.from?.length) choose('Reçoit des palettes vides de', 'empties', mechanism.empties ?? [], 'Ce véhicule n’apporte que des palettes vides : le bras les range sur sa pile et n’y pose rien');
   }
   section.append(piles('Pile de palettes vides', mechanism.stock));
   section.append(hint(mechanism.from?.length

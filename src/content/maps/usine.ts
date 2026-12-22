@@ -33,6 +33,9 @@ const TRUCK = 18;
 const STOP = ARMS - 0.47;
 const TUNNEL = 23.2;
 const NORTH = -9.6;
+/** The AGV of the empty pallets (z): where the big arm unloads it, and the store behind the north wall where it loads. */
+const DOCK = -4.4;
+const STORE = -9.3;
 const SOUTH = 6.8;
 
 const COLOURS = ['#ff3424', '#e1a555', '#5be36b', '#4cd9ff', '#f2c230', '#c58cff'];
@@ -84,6 +87,9 @@ function usinePlan(): FloorPlanInput {
       // Behind the two openings of the robots, on the lane they share: nothing but the dark.
       { id: 'acces-robots', label: 'Accès des robots', x: WEST - 1.2, z: -3.5, width: 1.2, depth: 2.4, height: 2, theme: 'technical', light: 'dark',
         floor: { material: 'concrete', tint: '#59636a' }, ceiling: { material: 'panels', tint: '#2c343a' }, walls: { material: 'panels', tint: '#2c343a' } },
+      // Closed for R-01: the AGV loads its empty pallets there, just after the polishing.
+      { id: 'reserve', label: 'Réserve de palettes', x: 12.4, z: -10.4, width: 2.6, depth: 3.4, height: 2, theme: 'technical', light: 'dark',
+        floor: { material: 'concrete', tint: '#7c8382' }, ceiling: { material: 'panels', tint: '#59636a' }, walls: { material: 'panels', tint: '#59636a' } },
       // Closed for R-01: the truck is emptied there, out of sight.
       { id: 'tunnel', label: 'Tunnel du camion', x: EAST, z: -12, width: 6, depth: 21.2, height: 2.6, theme: 'technical', light: 'dark',
         parts: [{ x: EAST - 5, z: -12, width: 5, depth: 5 }, { x: EAST - 5, z: WALL, width: 5, depth: 5.2 }],
@@ -94,6 +100,7 @@ function usinePlan(): FloorPlanInput {
       { id: 'porte-sud', x: TRUCK, z: WALL, kind: 'door', width: 2.6, height: 2.2, auto: false, look: 'rollup', frame: 'metal' },
       { id: 'acces-petit', x: WEST, z: -2.98, kind: 'crawl', width: 0.6, height: 0.55, frame: 'metal' },
       { id: 'acces-grand', x: WEST, z: -1.95, kind: 'crawl', width: 1.1, height: 1.25, frame: 'metal' },
+      { id: 'porte-palettes', x: PLACE, z: -7, kind: 'door', width: 1.3, height: 1.4, auto: false, look: 'rollup', frame: 'metal' },
       // The other rooms come later (greg 2026-12-22): their doors are there, shut, on the wall they will share.
       ...ROOMS.map(([id, , x]) => ({ id: `porte-${id}`, x, z: WALL, kind: 'door' as const, width: 1, auto: false, frame: 'metal' as const })),
     ],
@@ -130,6 +137,7 @@ function routes(): RouteData[] {
     ...ROOMS.map(([id, , x]) => line(`usure-${id}`, [[x, HUMANS], [x, WALL - 0.1]], { style: 'steps', width: 0.6 })),
     // Yellow: the truck, which follows this very line.
     line('guide-camion', [[TRUCK, WALL - 0.1], [TRUCK, -6.9]], { color: 'yellow', width: 0.1, arrows: 'forward' }),
+    line('guide-agv', [[PLACE, -6.9], [PLACE, DOCK]], { color: 'yellow', width: 0.08, style: 'dashed' }),
     // Blue: R-01 and the small robots, along the machines.
     line('voie-robots-nord', [[-13.9, ROBOTS - 0.45], [10.6, ROBOTS - 0.45]], { color: 'blue', width: 0.08 }),
     line('voie-robots-sud', [[-13.9, ROBOTS + 0.45], [10.6, ROBOTS + 0.45]], { color: 'blue', width: 0.08, style: 'dashed' }),
@@ -155,8 +163,8 @@ function routes(): RouteData[] {
  * arrivals in the ceiling, one for each basic shape, each on its own belt; all come together on one
  * line where the pieces are washed, ground, pressed into cubes, baked, painted white and polished.
  * A first arm stacks them on a pallet; right beside it, a big arm with forks lifts the whole pallet
- * onto a truck, that leaves with six of them through a gate R-01 cannot open and brings back empty
- * ones, which the same arm takes off. Opposite, the place of the humans. Every rule is a setting of
+ * onto a truck, that leaves with six of them through a gate R-01 cannot open. A small vehicle brings the
+ * empty pallets from their store, which the same arm takes off. Opposite, the place of the humans. Every rule is a setting of
  * the Lab, listed by Orchestrer. The visitor starts the line; the first pallet on the truck opens the
  * exit.
  */
@@ -188,10 +196,11 @@ export function usineRoom(): Room {
       put('kit:pallet-place', 'emplacement', 'Emplacement de palette', [PLACE, ARMS]);
 
       // The bay: the big arm between the pallet being built and the truck, and the pile of the empty pallets.
-      put('kit:fork-arm', 'fourches', 'Gros bras à fourches', [FORKS, ARMS], { mechanism: { type: 'part-arm', onto: ['camion'], from: ['emplacement'], stock: 'palettes', seconds: 5.5, reach: 2.8, columns: 2, rows: 3, layers: 1 } });
+      put('kit:fork-arm', 'fourches', 'Gros bras à fourches', [FORKS, ARMS], { mechanism: { type: 'part-arm', onto: ['camion'], from: ['emplacement'], empties: ['agv-palettes'], stock: 'palettes', seconds: 5.5, reach: 2.8, columns: 2, rows: 3, layers: 1 } });
       put('kit:pallet-stand', 'palettes', 'Pile de palettes vides', [FORKS, ARMS + 2.05], { position: [FORKS, 0.56, ARMS + 2.05], size: [0.86, 1.12, 0.86], mechanism: { type: 'part-stock', count: 8, low: 2 } });
       add(vehicle('pallet-truck', 'camion', 'Camion autonome', [TRUCK, 1], [2, 1.6, 3.9],
         [{ at: [TRUCK, STOP], on: 'camion-plein' }, { at: [TRUCK, NORTH] }, { at: [TUNNEL, NORTH] }, { at: [TUNNEL, -1], wait: 10 }, { at: [TUNNEL, SOUTH] }, { at: [TRUCK, SOUTH], wait: 2 }], 2, 1.2, '#e2a91c'));
+      add(vehicle('pallet-agv', 'agv-palettes', 'AGV des palettes vides', [PLACE, -8.2], [0.9, 0.3, 0.9], [{ at: [PLACE, STORE], wait: 2, on: 'palettes' }, { at: [PLACE, DOCK], wait: 16 }], 0, 0.6, '#e8792b'));
       const zone = (id: string, label: string, position: [number, number, number], size: [number, number, number], mechanism: object) => add({ id, label, position, size, color: '#4cd9ff', solid: false, mechanism } as Entity);
       zone('camion-plein', 'Camion plein, du quai à la porte nord', [TRUCK, 0.8, -5.8], [1.4, 1.4, 6.8], { type: 'zone', vehicle: 'full' });
       zone('camion-revient', 'Camion vide devant la porte sud', [TRUCK, 0.8, 4.5], [1.4, 1.4, 5.4], { type: 'zone', vehicle: 'empty' });
@@ -199,12 +208,16 @@ export function usineRoom(): Room {
       zone('r01-tunnel', 'R-01 dans le tunnel', [23.05, 1, -1.4], [5.8, 2, 20.8], { type: 'zone' });
       zone('r01-sas-nord', 'R-01 derrière la porte nord', [17.6, 1, -9.6], [4.8, 2, 4.6], { type: 'zone' });
       zone('r01-sas-sud', 'R-01 derrière la porte sud', [17.6, 1, 6.7], [4.8, 2, 4.8], { type: 'zone' });
-      zone('enlevement', 'Déchargement du camion', [TUNNEL, 1, -1], [2.4, 1.9, 5], { type: 'part-exit', stock: 'palettes' });
+      zone('enlevement', 'Déchargement du camion', [TUNNEL, 1, -1], [2.4, 1.9, 5], { type: 'part-exit' });
+      zone('chargement-agv', 'Chargement de l’AGV en palettes vides', [PLACE, 0.8, STORE], [1.6, 1.4, 1.4], { type: 'part-exit', stock: 'palettes' });
+      zone('agv-passe', 'AGV à la porte des palettes', [PLACE, 0.7, -6.9], [1.1, 1.2, 1.7], { type: 'zone', vehicle: 'any' });
+      zone('r01-reserve', 'R-01 dans la réserve de palettes', [13.7, 0.9, -8.75], [2.4, 1.6, 3.2], { type: 'zone' });
       const logic = (type: string, id: string, label: string, x: number, mechanism: object) => put(type, id, label, [x, -6.6], { backstage: true, mechanism });
       logic('or', 'r01-derriere', 'R-01 est derrière les portes', 12.4, {});
       logic('or', 'r01-enferme', 'R-01 est du côté du camion', 12.7, {});
       logic('or', 'ouvre-nord', 'Ouvre la porte nord', 13, {});
       logic('or', 'ouvre-sud', 'Ouvre la porte sud', 13.3, {});
+      logic('or', 'ouvre-palettes', 'Ouvre la porte des palettes', 13.9, {});
       logic('latch', 'livraison', 'Première palette chargée', 13.6, {});
 
       // The console of the line, on the lane of the robots.
@@ -216,7 +229,7 @@ export function usineRoom(): Room {
         mechanism: { type: 'decal', facing, content: 'text', text, textStyle: { font: 'condensed', bold: true, align: 'center', background }, frame: 'none', clue: false, reveal: 'always' } } as Entity);
       STATIONS.forEach(([id, , , x], index) => sign(id, `${index + 2} · ${['LAVAGE', 'BROYAGE', 'PRESSE', 'FOUR', 'PEINTURE', 'POLISSAGE'][index]}`, x, 1.7, '+z', id === 'presse' ? '#b8321f' : '#1c2a33'));
       sign('arrivees', '1 · ARRIVÉES', -7.5, 2.4);
-      sign('palettes', '8 · PALETTES', 13.2, 1.7);
+      sign('palettes', '8 · PALETTES', 13.4, 1.7);
       sign('camion', '9 · CAMION', 15.6, 1.5);
       sign('outils', 'MAINTENANCE', -3.4, 1.9, '-z', '#6b4a1f');
       sign('debout', 'POINT DEBOUT', 5.7, 1.9, '-z');
@@ -295,7 +308,7 @@ export function usineRoom(): Room {
       west('slogan-eco', 'Affiche · Nos engagements', [1.75, 2.5], [1.5, 0.4], words('100 % REVALORISÉ\n0 % JETÉ', '#1f7a45'));
 
       // Around the arms.
-      place('robot-controller', 'armoire-bras', 'Armoire de commande du bras', 13.4, -6.6, 0);
+      place('robot-controller', 'armoire-bras', 'Armoire de commande du bras', 12.6, -6.6, 0);
       place('robot-controller', 'armoire-fourches', 'Armoire de commande du gros bras', 15.3, -6.6, 0);
       place('traffic-cone', 'cone-1', 'Cône', 11.4, -1.6);
       ([1.4, 2.6] as const).forEach((z, k) => place('safety-fence', `barriere-${k + 1}`, 'Barrière du quai', 16.6, z, 1));
@@ -306,7 +319,8 @@ export function usineRoom(): Room {
       { from: 'r01-derriere', to: 'r01-enferme', input: 'a' }, { from: 'r01-tunnel', to: 'r01-enferme', input: 'b' },
       { from: 'camion-plein', to: 'ouvre-nord', input: 'a' }, { from: 'r01-enferme', to: 'ouvre-nord', input: 'b' }, { from: 'ouvre-nord', to: 'plan-door-porte-nord' },
       { from: 'camion-revient', to: 'ouvre-sud', input: 'a' }, { from: 'r01-enferme', to: 'ouvre-sud', input: 'b' }, { from: 'ouvre-sud', to: 'plan-door-porte-sud' },
-      { from: 'palettes', to: 'enlevement' },
+      { from: 'palettes', to: 'chargement-agv' },
+      { from: 'agv-passe', to: 'ouvre-palettes', input: 'a' }, { from: 'r01-reserve', to: 'ouvre-palettes', input: 'b' }, { from: 'ouvre-palettes', to: 'plan-door-porte-palettes' },
       { from: 'camion-charge', to: 'livraison', input: 'set' }, { from: 'livraison', to: 'sortie' },
       ...machines.map(to => ({ from: 'marche', to })),
     ],

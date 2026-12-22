@@ -3,7 +3,7 @@ import { audioCost, MAX_AUDIO_SETTINGS_KIB } from './resources/audio-cost';
 import { ACTION_SOUNDS, CUES, MAX_SOUND_LAYERS, MAX_SOUND_REACH, MAX_SOUND_VARY, MIN_SOUND_REACH, type VariantId } from './sound-cues';
 import * as z from 'zod/mini';
 import { kitAssetFits, kitAssetIds, logicMechanisms } from './asset-kit';
-import { MAX_PARTS, PART_MERGE_MODES, PART_SHAPES, ZONE_VEHICLES } from './parts';
+import { armPlaces, MAX_PARTS, PART_MERGE_MODES, PART_SHAPES, ZONE_VEHICLES } from './parts';
 import { artworkIds, faces, frameStyles, IMAGE_ID, isPictureId, POSTER_ID, isSurfaceMaterial, markingSymbols } from './surface-materials';
 import { bundledImage } from './image-library';
 import { faceIds } from './console-faces';
@@ -694,9 +694,10 @@ const mechanisms = z.discriminatedUnion('type', [
    *
    * With `from`, an arm with forks that moves whole pallets: from the vehicles `from` to the truck
    * `onto`, which has `columns` × `rows` places. It takes the empty pallets off the truck to its pile
-   * `stock` first, and gives one to each vehicle it unloaded. Output: every vehicle in reach has its pallet.
+   * `stock` first, and those of the vehicles `empties`, which bring nothing else; it gives one to
+   * each vehicle it unloaded. Output: every vehicle in reach has its pallet.
    */
-  z.strictObject({ type: z.literal('part-arm'), onto: list(id, 0, 4), from: z.optional(list(id, 1, 4)), stock: z.optional(id), seconds: z._default(num(0.8, 30), 3), reach: z._default(num(0.4, 4), 1.4), columns: z._default(int(1, 5), 3), rows: z._default(int(1, 5), 3), layers: z._default(int(1, 4), 2) }),
+  z.strictObject({ type: z.literal('part-arm'), onto: list(id, 0, 4), from: z.optional(list(id, 1, 4)), empties: z.optional(list(id, 1, 4)), stock: z.optional(id), seconds: z._default(num(0.8, 30), 3), reach: z._default(num(0.4, 4), 1.4), columns: z._default(int(1, 5), 3), rows: z._default(int(1, 5), 3), layers: z._default(int(1, 4), 2) }),
   /**
    * `part-stock`: a pile of `count` empty pallets, as large as the object, full when the level opens.
    * Output: `low` pallets left or fewer, a new pile is wanted.
@@ -2307,10 +2308,10 @@ export const roomDocumentSchema = z.strictObject({
       }
       carryKeys.add(mechanism.carry.key);
     }
-    if (mechanism?.type === 'part-arm' && [...mechanism.onto, ...mechanism.from ?? []].some(target => { const found = entities.get(target); return !found || found.mechanism; })) {
+    if (mechanism?.type === 'part-arm' && armPlaces(mechanism).some(target => { const found = entities.get(target); return !found || found.mechanism; })) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'onto'], message: 'Bras de palettisation : il charge un objet sans mécanisme du niveau (palette, véhicule).' });
     }
-    if (mechanism?.type === 'part-arm' && mechanism.from && mechanism.stock === undefined) {
+    if (mechanism?.type === 'part-arm' && (mechanism.from || mechanism.empties) && mechanism.stock === undefined) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'stock'], message: 'Un bras à fourches a besoin d’une pile de palettes vides.' });
     }
     if ((mechanism?.type === 'part-arm' || mechanism?.type === 'part-exit') && mechanism.stock !== undefined && entities.get(mechanism.stock)?.mechanism?.type !== 'part-stock') {

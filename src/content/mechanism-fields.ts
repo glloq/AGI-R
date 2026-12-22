@@ -267,7 +267,7 @@ export const mechanismFields: MechanismFields = {
     mode: { kind: 'choice', label: 'Qui passe', options: [['alternate', 'Chaque tapis à son tour'], ['arrival', 'Le premier arrivé'], ['straight', 'D’abord celui qui va tout droit']] },
   },
   'part-arm': {
-    onto: line, from: line, stock: line,
+    onto: line, from: line, empties: line, stock: line,
     seconds: seconds('Durée d’un geste', 0.8, 30),
     reach: metres('Portée', 0.4, 4),
     columns: { kind: 'number', label: 'Pièces en largeur', min: 1, max: 5, step: 1, integer: true },

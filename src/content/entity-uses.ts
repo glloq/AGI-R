@@ -1,3 +1,4 @@
+import { armPlaces } from './parts';
 import { entityUsage, removeEntityReferences } from './animation/edit';
 import type { LogicOpen } from './level-logic';
 import { reactionEntities, type Condition, type Reaction, type Step, type Trigger } from './reactions';
@@ -23,7 +24,7 @@ function holds(entity: Entity, ids: ReadonlySet<string>): string | undefined {
   if (mechanism?.type === 'socket' && ids.has(mechanism.item)) return `Le socle ${quoted(entity.label)} l’attend.`;
   if (mechanism?.type === 'decal' && mechanism.light !== undefined && ids.has(mechanism.light)) return `Le marquage ${quoted(entity.label)} apparaît sous sa lumière.`;
   if (mechanism?.type === 'printer' && ids.has(mechanism.sheet)) return `L’imprimante ${quoted(entity.label)} sort cette feuille.`;
-  if (mechanism?.type === 'part-arm' && [...mechanism.onto, ...mechanism.from ?? []].some(id => ids.has(id))) return `Le bras ${quoted(entity.label)} le charge.`;
+  if (mechanism?.type === 'part-arm' && armPlaces(mechanism).some(id => ids.has(id))) return `Le bras ${quoted(entity.label)} le charge.`;
   if ((mechanism?.type === 'part-arm' || mechanism?.type === 'part-exit') && mechanism.stock !== undefined && ids.has(mechanism.stock)) return `${quoted(entity.label)} se sert dans cette pile.`;
   if (entity.route?.legs?.some(leg => leg.on !== undefined && ids.has(leg.on))) return `${quoted(entity.label)} attend son feu vert sur son trajet.`;
   return undefined;

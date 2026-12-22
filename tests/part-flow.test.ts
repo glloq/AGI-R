@@ -72,22 +72,24 @@ describe('the pieces of a production line', () => {
 
 describe('the Usine map', () => {
   // One long game for the round of the truck: everything below reads what it saw.
-  it('loads trucks of six pallets and gets the empty ones back, with a fixed number of pieces', () => {
+  it('loads trucks of six pallets and gets empty ones from the AGV, with a fixed number of pieces', () => {
     const world = started();
     const total = world.parts!.parts.length;
     const trips: number[] = [];
-    let away = false, landed = 0, fullest = 0, back = 0;
+    let away = false, landed = 0, fullest = 0, back = 0, brought = 0;
     run(world, 420, time => {
       const x = at(world, 'camion')[0];
       const load = carrying(world).filter(part => Math.hypot(part.at[0] - x, part.at[2] - at(world, 'camion')[2]) < 2.5).length;
       if (x > 20 && !away) { away = true; trips.push(time); fullest = Math.max(fullest, load); }
       if (x < 18.5 && away) { away = false; }
       if (away) back = Math.max(back, world.parts!.pallets.filter(pallet => pallet.state === 'carried' && !pallet.used && Math.abs(pallet.at[0] - x) < 0.2).length);
+      brought = Math.max(brought, world.parts!.pallets.filter(pallet => pallet.state === 'carried' && !pallet.used && Math.abs(pallet.at[0] - at(world, 'agv-palettes')[0]) < 0.2 && pallet.at[2] < -3.5).length);
       landed = Math.max(landed, world.parts!.parts.filter(part => part.state === 'floor').length);
     });
     expect(trips.length).toBeGreaterThanOrEqual(1);
     expect(fullest).toBe(48);
-    expect(back).toBe(6);
+    expect(back).toBe(0);
+    expect(brought).toBe(6);
     expect(landed).toBe(0);
     expect(world.parts!.parts).toHaveLength(total);
     expect(world.active('livraison')).toBe(true);
@@ -119,5 +121,22 @@ describe('the Usine map', () => {
     const world = new World(usine());
     run(world, 10);
     expect(world.parts!.parts.every(part => part.state === 'waiting')).toBe(true);
+  });
+
+  it.each([['a vehicle that only brings empty pallets', { onto: [], empties: ['agv'] }], ['the vehicle it loads', { onto: ['agv'] }]])('refills the pile of an arm with forks from %s', (_, work) => {
+    const agv = { id: 'agv', label: 'AGV', model: 'pallet-agv', position: [2, 0.15, 0], size: [0.9, 0.3, 0.9], color: '#e8792b', solid: true };
+    const world = small([
+      agv, { ...agv, id: 'place', label: 'Place', model: 'pallet-place', position: [-2, 0.05, 0], size: [1, 0.1, 1], solid: false },
+      { id: 'pile', label: 'Pile', position: [0, 0.3, 2], size: [0.8, 0.6, 0.8], color: '#d7b47a', solid: true, mechanism: { type: 'part-stock', count: 4, low: 3 } },
+      { id: 'bras', label: 'Bras', position: [0, 0.8, 0], size: [0.8, 1.6, 0.8], color: '#e2a91c', solid: true, mechanism: { type: 'part-arm', ...work, from: ['place'], stock: 'pile', seconds: 2, reach: 2.8 } },
+      { id: 'depot', label: 'Dépôt', position: [2, 0.6, 0], size: [1.4, 1.2, 1.4], color: '#4cd9ff', solid: false, mechanism: { type: 'part-exit', stock: 'pile' } },
+    ], [{ from: 'pile', to: 'depot' }]);
+    const count = (state: string) => world.parts!.pallets.filter(pallet => pallet.state === state).length;
+    // One goes under the load to come: the pile is low, the vehicle gets just what is missing.
+    run(world, 2.2);
+    expect(count('stock')).toBe(3);
+    run(world, 8);
+    expect(count('stock')).toBe(4);
+    if ('empties' in work) expect(count('carried')).toBe(1);
   });
 });

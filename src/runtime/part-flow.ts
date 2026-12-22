@@ -95,7 +95,9 @@ interface Arm {
   readonly onto: readonly number[];
   /** The vehicles, or the places on the ground, the full pallets come from: an arm with forks, that loads a truck. */
   readonly bring: readonly number[];
-  /** The one of them it takes a pallet from, and how high its load is over its forks. */
+  /** The vehicles that only bring it empty pallets. */
+  readonly empties: readonly number[];
+  /** The one of `bring` it takes a pallet from, and how high its load is over its forks. */
   source: number;
   low: number;
   readonly stock: number;
@@ -170,7 +172,7 @@ export class PartFlow {
       return this.carriers.push({ entity, last: [...entity.position], speed: 0, at: [...entity.position], turn: 0 }) - 1;
     };
     this.arms = entities.filter(entity => is(entity, 'part-arm')).map(entity => ({
-      entity, onto: entity.mechanism.onto.map(carrier), bring: (entity.mechanism.from ?? []).map(carrier), source: -1, low: 0, stock: this.stocks.findIndex(stock => stock.entity.id === entity.mechanism.stock), job: 'piece', pallets: [], part: -1, clock: 0, carrier: -1, slot: 0, from: [0, 0, 0], to: [0, 0, 0],
+      entity, onto: entity.mechanism.onto.map(carrier), bring: (entity.mechanism.from ?? []).map(carrier), empties: (entity.mechanism.empties ?? []).map(carrier), source: -1, low: 0, stock: this.stocks.findIndex(stock => stock.entity.id === entity.mechanism.stock), job: 'piece', pallets: [], part: -1, clock: 0, carrier: -1, slot: 0, from: [0, 0, 0], to: [0, 0, 0],
     }));
     this.stocks.forEach(({ entity: { mechanism: { count } } }, stock) => {
       // Those of the pile, those of a new one on its way, one under each load.
@@ -729,7 +731,7 @@ export class PartFlow {
     const base = arm.entity.position;
     const left = this.stocked(arm.stock);
     const trucks = arm.onto.filter(index => this.docked(arm, index));
-    for (const index of trucks) if (this.palletsOn(index).some(pallet => !pallet.used) && left < this.stocks[arm.stock]!.entity.mechanism.count) return { job: 'pile', carrier: index, slot: left };
+    for (const index of [...trucks, ...arm.empties.filter(item => this.docked(arm, item))]) if (this.palletsOn(index).some(pallet => !pallet.used) && left < this.stocks[arm.stock]!.entity.mechanism.count) return { job: 'pile', carrier: index, slot: left };
     for (const index of arm.bring) {
       if (!this.docked(arm, index)) continue;
       const [on] = this.palletsOn(index);
@@ -934,8 +936,10 @@ export class PartFlow {
       if (coming > 1) continue;
       const truck = this.truck(index);
       const { count } = this.stocks[stock]!.entity.mechanism;
-      const wanted = truck ? Math.min(count - this.stocked(stock), truck.entity.mechanism.columns * truck.entity.mechanism.rows) : count - this.stocked(stock) + 1;
-      const fresh = this.pallets.filter(pallet => pallet.stock === stock && pallet.state === 'away').slice(0, wanted);
+      // One that only supplies an arm keeps none for itself.
+      const supply = this.arms.some(arm => arm.empties.includes(index));
+      const wanted = truck ? Math.min(count - this.stocked(stock), truck.entity.mechanism.columns * truck.entity.mechanism.rows) : count - this.stocked(stock) + (supply ? -this.arms.reduce((sum, arm) => sum + (arm.stock === stock && arm.job === 'pile' ? arm.pallets.length : 0), 0) : 1);
+      const fresh = this.pallets.filter(pallet => pallet.stock === stock && pallet.state === 'away').slice(0, Math.max(0, wanted));
       fresh.forEach((pallet, slot) => { Object.assign(pallet, { state: 'carried', host: index, slot }); this.pile(pallet); });
       if (fresh.length) return true;
     }

@@ -1,3 +1,4 @@
+import { armPlaces } from './parts';
 import { mobileRobot } from './mobile-robots';
 import type { Room } from './room';
 
@@ -31,7 +32,7 @@ function lineWords(entity: Entity, quoted: (id: string) => string): { kind: stri
     case 'part-station': return { kind: 'Machine de ligne', sentences: [`Quand une pièce passe dessous : la retient ${s(mechanism.seconds)}${mechanism.shape ? `, en fait : ${PART_WORDS[mechanism.shape]}` : ''}${mechanism.color ? ', la repeint' : ''}, puis la laisse repartir`] };
     case 'part-merge': return { kind: 'Priorité de croisement', sentences: [`Quand plusieurs pièces arrivent : une seule entre à la fois, ${{ alternate: 'chaque tapis à son tour', arrival: 'la première arrivée d’abord', straight: 'd’abord celle qui va tout droit' }[mechanism.mode]}`] };
     case 'part-arm': if (mechanism.from) return { kind: 'Bras à fourches', sentences: [
-      `Quand ${mechanism.onto.map(quoted).join(' ou ')} arrive avec des palettes vides : les range sur ${mechanism.stock ? quoted(mechanism.stock) : 'sa pile'}`,
+      `Quand ${[...mechanism.onto, ...mechanism.empties ?? []].map(quoted).join(' ou ')} arrive avec des palettes vides : les range sur ${mechanism.stock ? quoted(mechanism.stock) : 'sa pile'}`,
       `Quand ${mechanism.from.map(quoted).join(' ou ')} apporte une palette chargée : la pose sur ${mechanism.onto.map(quoted).join(' ou ')} (${mechanism.columns * mechanism.rows} places), puis lui rend une palette vide`,
       'Quand R-01 est à la place de la palette : attend qu’il parte'] };
       return { kind: 'Bras de palettisation', sentences: [
@@ -47,7 +48,7 @@ function lineWords(entity: Entity, quoted: (id: string) => string): { kind: stri
 export function builtinBehaviours(entities: readonly Entity[], name: (id: string) => string): BuiltinBehaviour[] {
   const quoted = (id: string) => `« ${name(id)} »`;
   const out: BuiltinBehaviour[] = [];
-  const loads = new Set(entities.flatMap(entity => entity.mechanism?.type === 'part-arm' ? [...entity.mechanism.onto, ...entity.mechanism.from ?? []] : []));
+  const loads = new Set(entities.flatMap(entity => entity.mechanism?.type === 'part-arm' ? armPlaces(entity.mechanism) : []));
   for (const entity of entities) {
     const sentences: string[] = [];
     let source: string | undefined;

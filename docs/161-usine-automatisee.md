@@ -7,7 +7,7 @@ Date : 2026-12-22. Demande de greg : une carte d'usine automatisée, sans touche
 Une seule halle de 34 × 11 m, haute de 5,5 m, lue dans la longueur (`src/content/maps/usine.ts`).
 
 - **Mur nord, la ligne** : huit arrivées au plafond, une par forme de base du Lab, chacune avec sa forme en relief et son tapis. Tout rejoint un tapis unique : lavage, broyage, presse à cubes, four, peinture blanche, polissage.
-- **À l'est** : un bras empile huit cubes sur une palette posée au sol ; juste à côté, un gros bras à fourches porte la palette sur le camion. Le camion part plein (six palettes) par la porte nord, passe par un tunnel fermé à R-01 et revient avec des palettes vides.
+- **À l'est** : un bras empile huit cubes sur une palette posée au sol ; juste à côté, un gros bras à fourches porte la palette sur le camion. Le camion part plein (six palettes) par la porte nord, passe par un tunnel fermé à R-01 et revient vide. Un AGV apporte les palettes vides depuis une réserve derrière le mur nord, juste après le polissage, quand la pile est basse.
 - **Au sol** : bleu pour les robots, vert pour les humains, jaune pour le camion, bandes de danger, usure.
 - **Mur sud, l'atelier de production** : outils, armoires, réparation, point debout avec TV et tableau, entre six portes fermées. Les pièces derrière ces portes sont un chantier à part.
 - **L'histoire** : le hall de revalorisation des déchets de Zindustriel ; son enseigne et son affiche écolo sont au mur ouest.
@@ -23,7 +23,7 @@ Le pupitre met la ligne en marche ; la première palette posée sur le camion ou
 | Arrivée de pièces | forme, couleurs tirées au sort, nombre, rythme, taille |
 | Machine de ligne (lavage, presse, four…) | durée, forme rendue, couleur rendue |
 | Priorité de jonction | chacun son tour, premier arrivé, tapis droit d'abord |
-| Bras de palettisation, bras à fourches | où il pose, où il prend, pile de palettes, rangées et couches |
+| Bras de palettisation, bras à fourches | où il pose, où il prend, qui lui apporte des palettes vides, pile de palettes, rangées et couches |
 | Pile de palettes | nombre, seuil bas (signal) |
 | Enlèvement | où les pièces repartent, pile à regarnir |
 | Zone | réagit à un véhicule chargé, plein ou vide, plus seulement à R-01 |
@@ -38,7 +38,7 @@ Les pièces tournent en rond : un nombre fixe, au plus 120 par niveau. Celle qui
 - Poids du jeu : +2,8 ko (`tools/budget-notes/usine-1.md`). Le déroulement de la ligne, le dessin des pièces et les modèles ne se chargent que dans un niveau qui en a.
 - Toutes les pièces et les palettes : un appel de dessin, deux avec le contour.
 - Les convoyeurs posés dans le jeu rejoignent le décor fusionné et les bandes de même aspect ne font plus qu'un appel, à chacun sa vitesse. Vue la plus large d'Usine : 140 appels avant, 101 après. Complexe en profite aussi.
-- Usine : environ 236 objets, 78 000 triangles dans la vue la plus large (le repère « PC modeste » est à 50 000), 30 à 45 appels dans les vues courantes de près.
+- Usine : environ 255 objets, 87 000 triangles dans la vue la plus large (le repère « PC modeste » est à 50 000), 30 à 45 appels dans les vues courantes de près.
 
 ## Vérifié
 

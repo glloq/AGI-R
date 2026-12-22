@@ -17,3 +17,5 @@ export const hasParts = (room: unknown) => PART_MECHANISM.test(JSON.stringify(ro
 
 /** Models an arm may load: a place on the ground, a vehicle, a plain pallet (the inspector lists them). */
 export const PALLET_CARRIERS: readonly string[] = ['pallet-place', 'pallet-agv', 'pallet-truck', 'pallet'];
+/** Every place and vehicle an arm works with: what it fills, what it unloads, what brings it empty pallets. */
+export const armPlaces = (arm: { readonly onto: readonly string[]; readonly from?: readonly string[] | undefined; readonly empties?: readonly string[] | undefined }) => [...arm.onto, ...arm.from ?? [], ...arm.empties ?? []];
