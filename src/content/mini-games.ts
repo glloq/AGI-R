@@ -10,7 +10,7 @@ import { PROFILES, type Generation } from './mini-game-generations';
  * games of lots E-7a and E-7b; the others are small arcade games drawn on a canvas.
  */
 export const MINI_GAME_IDS = ['target', 'pairs', 'lights', 'wheels', 'sliding', 'maze', 'sequence', 'pipes', 'crates', 'shooter', 'crossing', 'rhythm', 'detector', 'dodge', 'tunnel', 'paddle', 'snake', 'bricks'] as const;
-export const ALL_MINI_GAME_IDS = [...MINI_GAME_IDS, 'classifier', 'black-box', 'fault-finder', 'microcode', 'synchronizer', 'factory-flow'] as const;
+export const ALL_MINI_GAME_IDS = [...MINI_GAME_IDS, 'classifier', 'black-box', 'fault-finder', 'microcode', 'synchronizer', 'factory-flow', 'beams', 'inspection-cms'] as const;
 export type MiniGameId = typeof ALL_MINI_GAME_IDS[number];
 
 export interface MiniGameInfo {
@@ -36,6 +36,7 @@ export const CABINET_COLORS: Readonly<Record<MiniGameId, string>> = {
   'black-box': '#8dffc0', 'fault-finder': '#ffbf63',
   'microcode': '#65ffda',
   'synchronizer': '#64e8ff',
+  beams: '#91f7b7', 'inspection-cms': '#ffc661',
   'factory-flow': '#72fbd0',
   classifier: '#62f6cf', target: '#e5604f', pairs: '#b46cf0', lights: '#f2c230', wheels: '#3fb8a8', sliding: '#5a8de8', maze: '#4fc36a',
   sequence: '#e8508e', pipes: '#2fa4d8', crates: '#c08a3e', shooter: '#ff6a2a', crossing: '#8ad13c', rhythm: '#d14fd8',
@@ -48,6 +49,8 @@ export const MINI_GAMES: Readonly<Record<MiniGameId, MiniGameInfo>> = {
   'fault-finder': { generation: 'g2', ready: true, label: 'Fault Finder', kind: 'arcade', group: 'Logique', prompt: 'Localiser le module défaillant' },
   'microcode': { generation: 'g3', ready: true, label: 'Microcode', kind: 'arcade', group: 'Logique', prompt: 'Programmer le robot' },
   'synchronizer': { generation: 'g2', ready: true, label: 'Synchronizer', kind: 'arcade', group: 'Logique', prompt: 'Synchroniser les impulsions' },
+  beams: { generation: 'g0', ready: true, label: 'Faisceaux', kind: 'arcade', group: 'Logique', prompt: 'Rétablir la liaison optique' },
+  'inspection-cms': { generation: 'g2', ready: true, label: 'Inspection CMS', kind: 'arcade', group: 'Logique', prompt: 'Contrôler la carte de commande', lives: 'Erreurs permises' },
   'factory-flow': { generation: 'g2', ready: true, label: 'Factory Flow', kind: 'arcade', group: 'Logique', prompt: 'Régler les convoyeurs' },
   classifier: { generation: 'g3', ready: true, label: 'Classifier', kind: 'arcade', group: 'Logique', prompt: 'Qualifier le tri neuronal' },
   target: { generation: 'g1', ready: true, label: 'Cibles', kind: 'arcade', group: 'Réflexes', prompt: 'Calibrer le viseur', lives: 'Cibles manquées permises', goal: 'Cibles à toucher' },

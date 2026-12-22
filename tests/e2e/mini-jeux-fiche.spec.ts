@@ -1,3 +1,4 @@
+import { targets } from '../optical-paths';
 import { firstArcade, solveArcade } from './g1-controls';
 import { logicGames, solveLogic } from './g0-controls';
 import { diagnostics, solveDiagnostic } from './diagnostic-controls';
@@ -178,7 +179,7 @@ test('ARC-01 · une borne neuve propose les seuls titres publiés par générati
     if (id === 'g2') expect(downloads).toEqual(['g0']);
     await expect(sheet).toHaveAttribute('data-grid-settings', current);
     await expect(sheet).toContainText('Remplacer le catalogue');
-    const published = { g0: ['lights', 'wheels', 'sliding', 'maze', 'black-box'], g1: ['target', 'pairs', 'sequence', 'shooter', 'dodge', 'paddle', 'snake', 'bricks'], g2: ['pipes', 'crates', 'crossing', 'rhythm', 'detector', 'tunnel', 'fault-finder', 'synchronizer', 'factory-flow'], g3: ['classifier', 'microcode'] };
+    const published = { g0: ['lights', 'wheels', 'sliding', 'maze', 'black-box', 'beams'], g1: ['target', 'pairs', 'sequence', 'shooter', 'dodge', 'paddle', 'snake', 'bricks'], g2: ['pipes', 'crates', 'crossing', 'rhythm', 'detector', 'tunnel', 'fault-finder', 'synchronizer', 'factory-flow', 'inspection-cms'], g3: ['classifier', 'microcode'] };
     await expect(sheet.locator('button[data-grid-game]')).toHaveCount(published[id].length);
     for (const title of published[id]) await expect(sheet.locator(`button[data-grid-game="${title}"]`)).toBeVisible();
     await expect(sheet.locator('[data-mini-preview]')).toHaveAttribute('data-mini-preview', game);
@@ -414,11 +415,11 @@ test('ARC-Lab · convertir une borne historique, annuler, enregistrer et rouvrir
   const games = sheet.locator('button[data-grid-game]');
   await expect(games).toHaveCount(18);
   await select.selectOption('g2');
-  await expect(games).toHaveCount(9);
+  await expect(games).toHaveCount(10);
   await sheet.getByRole('button', { name: 'Annuler', exact: true }).click();
   await expect(games).toHaveCount(18);
   await select.selectOption('g0');
-  await expect(games).toHaveCount(5);
+  await expect(games).toHaveCount(6);
   await select.selectOption('g3');
   await expect(games).toHaveCount(2);
   await sheet.locator('[data-grid-size]').selectOption('6');
@@ -441,4 +442,34 @@ test('ARC-Lab · convertir une borne historique, annuler, enregistrer et rouvrir
   await expect(games).toHaveCount(2);
   await sheet.locator('[data-mini-play]').click();
   await expect(sheet.locator('canvas[data-mini-game="microcode"]')).toBeFocused();
+});
+
+test.describe('Optique', () => {
+  test.use({ hasTouch: true });
+  test('deux victoires tactiles avant confirmation sans modifier la borne', async ({ page }) => {
+    test.setTimeout(process.env.CI ? 180_000 : 90_000);
+    await openTestRoom(page, legacyCabinetRoom(), { atelier: 'construire' });
+    const left = page.locator('[data-panel="left"]');
+    await left.locator(hooks.leftTab.outils).click();
+    await openTool(left, 'Mini-jeux');
+    await left.locator('[data-equipment-item]').filter({ hasText: 'Raquettes moyen' }).click();
+    const sheet = page.locator('[data-grid-settings]');
+    const records = () => page.evaluate(() => localStorage.getItem('agi-r.mini-records'));
+    const before = await records();
+    for (const [generation, game] of [['g0', 'beams'], ['g2', 'inspection-cms']] as const) {
+      await sheet.locator('[data-mini-generation]').selectOption(generation);
+      await sheet.locator(`button[data-grid-game="${game}"]`).click();
+      await sheet.locator('[data-mini-play]').click();
+      const board = sheet.locator(`canvas[data-mini-game="${game}"]`);
+      await board.tap();
+      const { width, height } = (await board.boundingBox())!;
+      for (const i of targets(game, 1, 3001)) {
+        await board.tap({ position: { x: width * (80 + i % 6 * 64) / 480, y: height * (52 + Math.floor(i / 6) * 64) / 360 } });
+      }
+      await expect(board).toHaveAttribute('data-mini-phase', 'won');
+      await sheet.getByRole('button', { name: 'Annuler', exact: true }).click();
+      await expect(sheet.locator('button[data-grid-game]')).toHaveCount(18);
+      expect(await records()).toBe(before);
+    }
+  });
 });

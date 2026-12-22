@@ -33,3 +33,7 @@ Par rapport à db7dd8a4, le JS initial reste à 437,0 ko gzip hors boot (+25,5).
 ### Lab · châssis G0 et G2
 
 Build Vite game local à 437,6 ko gzip hors démarrage (+0,6 par rapport à ARC-02 G2), 25,5 ko pour le démarrage. Le module arcade-shell (0,68 ko gzip) réutilise GLTFLoader à la demande. Sources neutres G0 et G2 de 27 232 et 25 960 octets (3 807 et 3 313 octets via gzip -c). Mise en cache des octets du modèle demandé uniquement. Deux objets sans texture par GLB, aucun rafraîchissement ajouté au repos.
+
+### Faisceaux et Inspection CMS
+
+Vite game local hors démarrage à 437,7 ko gzip, soit +0,1 par rapport au lot des coques. Modules chargés à la demande en ko gzip, Faisceaux 0,74, Inspection CMS 0,94 et partie commune 0,78. Les deux jeux utilisent le mode sur entrée, sans boucle pendant la réflexion.
