@@ -41,12 +41,13 @@ const TOOLS: readonly { id: ViewTool; icon: Parameters<typeof icon>[0]; label: s
 ];
 
 /** Whether the transform tools apply in a mode (elsewhere the view only navigates and chooses). */
-export const transformsIn = (mode: MeshEditorModel['mode']) => mode === 'assemble' || mode === 'model';
+export const transformsIn = (mode: MeshEditorModel['mode']) => mode === 'assemble' || mode === 'model' || mode === 'game';
 const TRANSFORM: readonly ViewTool[] = ['move', 'rotate', 'scale'];
 const PAINT: readonly ViewTool[] = ['brush', 'fill', 'pipette'];
 /** The tools of the palette in a mode: transform tools to build, paint tools to paint. */
 export function toolsOf(mode: MeshEditorModel['mode']): readonly ViewTool[] {
   if (mode === 'model') return ['view', 'select', 'circle', ...TRANSFORM, 'pivot', 'knife', 'loopcut'];
+  if (mode === 'game') return ['view', 'select', ...TRANSFORM];
   if (transformsIn(mode)) return ['view', 'select', ...TRANSFORM, 'pivot'];
   if (mode === 'paint') return ['view', 'select', 'circle', ...PAINT];
   if (mode === 'configure') return ['view', 'select', 'pivot'];
@@ -61,11 +62,10 @@ export interface ToolDrag {
 
 /**
  * Where a tool's button stands (greg, 2026-12-22): the column over the view keeps the usual five;
- * « Sélection au cercle » is beside Point / Arête / Face in the bar, the others open the « Outils »
- * pane of their mode.
+ * those of one kind of work open the bar in their mode, « Pivot » is in the « Outils » pane.
  */
 const COLUMN: readonly ViewTool[] = ['view', 'select', 'move', 'rotate', 'scale'];
-const PANE: readonly ViewTool[] = ['knife', 'loopcut', 'pivot', 'brush', 'fill', 'pipette'];
+const BAR: readonly ViewTool[] = ['circle', 'knife', 'loopcut', ...PAINT];
 
 let drags = 0;
 
@@ -81,21 +81,19 @@ export function mountViewTools(model: MeshEditorModel, scene: AssetViewportScene
   const markup = (ids: readonly ViewTool[], named = false) => TOOLS.filter(item => ids.includes(item.id))
     .map(item => `<button class="has-icon" type="button" data-mesh-view-tool="${item.id}" aria-label="${item.label}" title="${item.title}">${icon(item.icon)}${named ? item.label : ''}</button>`).join('');
   palette.innerHTML = markup(COLUMN);
-  /** For the bar over the view: the circle, and « Garder les proportions » while « Échelle » is on. */
-  const circle = document.createElement('span');
-  circle.className = 'mesh-segment';
-  circle.innerHTML = markup(['circle']);
+  /** For the bar over the view: the mode's own tools, and « Garder les proportions » while « Échelle » is on. */
+  const special = document.createElement('span');
+  special.className = 'mesh-segment';
+  special.innerHTML = markup(BAR);
   const keeper = document.createElement('span');
   keeper.className = 'mesh-segment';
   keeper.innerHTML = `<button type="button" class="editor-keep has-icon" data-mesh-keep aria-pressed="false" aria-label="Garder les proportions" title="Garder les proportions : les poignées de l’outil Échelle changent les trois axes ensemble" hidden>${icon('ratio')}</button>`;
   const keepButton = keeper.querySelector<HTMLButtonElement>('[data-mesh-keep]')!;
-  /** For the « Outils » pane: the tools of one mode, with their names. */
-  const special = document.createElement('span');
-  special.className = 'mesh-group mesh-special-tools';
-  special.setAttribute('role', 'group');
-  special.setAttribute('aria-label', 'Outils de la vue');
-  special.innerHTML = markup(PANE, true);
-  const buttons = [palette, circle, special].flatMap(part => [...part.querySelectorAll<HTMLButtonElement>('[data-mesh-view-tool]')]);
+  /** For the « Outils » pane: « Pivot », with its name. */
+  const pivot = document.createElement('span');
+  pivot.className = 'mesh-group mesh-special-tools';
+  pivot.innerHTML = markup(['pivot'], true);
+  const buttons = [palette, special, pivot].flatMap(part => [...part.querySelectorAll<HTMLButtonElement>('[data-mesh-view-tool]')]);
   const listeners: ((tool: ViewTool) => void)[] = [];
   const tell = () => { for (const listener of listeners) listener(tool); };
 
@@ -123,10 +121,10 @@ export function mountViewTools(model: MeshEditorModel, scene: AssetViewportScene
       button.setAttribute('aria-pressed', String(id === tool));
       // The palette is the mode's: move, turn and scale to build, brush, fill and pipette to paint.
       button.disabled = !shown.includes(id);
-      // The bar never shifts: the circle stays there, greyed. In Mouvement the pane has its own « Pivot › D’un clic ».
-      button.hidden = button.disabled && id !== 'circle' || id === 'pivot' && model.mode === 'configure';
+      // Mouvement has its own pivot, in its bar.
+      button.hidden = button.disabled || id === 'pivot' && model.mode === 'configure';
     }
-    special.hidden = [...special.children].every(button => (button as HTMLElement).hidden);
+    pivot.hidden = (pivot.firstElementChild as HTMLElement).hidden;
     keepButton.hidden = tool !== 'scale';
     keepButton.setAttribute('aria-pressed', String(keep));
   }
@@ -135,7 +133,7 @@ export function mountViewTools(model: MeshEditorModel, scene: AssetViewportScene
   let before: ViewTool = 'brush';
   function setTool(next: ViewTool) {
     if (!toolsOf(model.mode).includes(next)) {
-      model.report(TRANSFORM.includes(next) ? 'Déplacer, Tourner et Échelle servent en Assemblage et en Modélisation.' : next === 'pivot' ? 'Pivot sert en Assemblage, Modélisation et Mouvement.' : next === 'circle' ? 'La sélection au cercle sert en Modélisation et en Apparence.' : next === 'knife' ? 'Le couteau sert en Modélisation.' : 'Pinceau, Remplir et Pipette servent en Peinture.');
+      model.report(TRANSFORM.includes(next) ? 'Déplacer, Tourner et Échelle servent en Assemblage, en Modélisation et sur les boîtes de Collisions.' : next === 'pivot' ? 'Pivot sert en Assemblage, Modélisation et Mouvement.' : next === 'circle' ? 'La sélection au cercle sert en Modélisation et en Apparence.' : next === 'knife' ? 'Le couteau sert en Modélisation.' : 'Pinceau, Remplir et Pipette servent en Peinture.');
       return;
     }
     if (next === 'pipette' && tool !== 'pipette') before = tool;
@@ -263,9 +261,9 @@ export function mountViewTools(model: MeshEditorModel, scene: AssetViewportScene
   draw();
   return {
     palette,
-    circle,
-    keeper,
     special,
+    keeper,
+    pivot,
     get tool() { return tool; },
     setTool,
     get hot() { return hot; },

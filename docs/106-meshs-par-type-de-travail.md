@@ -71,3 +71,12 @@ Les deux usages à la fois, sans conflit de touches :
 - Boutons dans Outils (Modélisation) : « Dupliquer », « Copier », « Coller ».
 - Code : `src/content/mesh-clipboard.ts` (pur, testé), `model.duplicateHere/copy/paste`,
   `viewport.grab`.
+
+## MESHS-8 : une barre par type de travail (greg, 2026-12-22)
+
+- La barre au-dessus de la vue commence par les outils du travail en cours ; détail : docs/53 § 5.5.
+- **UV** n'est plus un mode : une option repliée d'Apparence. **Textures**, qui n'avait rien à offrir, disparaît.
+- « En jeu » devient **Collisions** (id `game` inchangé) : gardé pour régler le mesh de collision. Déplacer, Tourner et
+  Échelle agissent sur la boîte choisie ; « Boîtes seules » cache le modèle. Rôle, solidité et publication y restent.
+- Touches : 1 Assemblage, 2 Modélisation, 3 Apparence, 4 Optimisation, 5 Mouvement, 6 Collisions.
+- À faire plus tard, proprement : la gestion des UV (coutures, dépliage).

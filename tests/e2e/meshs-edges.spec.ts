@@ -96,9 +96,10 @@ test('Meshs : choisir une arête, son anneau, couper en boucle puis dissoudre', 
   await expect(element(page, 'face')).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Tab');
   await expect(element(page, 'vertex')).toHaveAttribute('aria-pressed', 'true');
-  // Out of Modélisation, no edge: Peinture offers Point and Face.
+  // Out of Modélisation, no edge: the bar of Apparence offers Point, Face and Élément.
   await page.locator('[data-mesh-mode="paint"]').click();
-  await expect(element(page, 'edge')).toBeDisabled();
+  await expect(page.locator('[data-mesh-view-bar] [data-mesh-action="paint-face"]')).toBeVisible();
+  await expect(element(page, 'edge')).toHaveCount(0);
 });
 
 test('Meshs : biseauter une arête (bouton et Ctrl + B), annuler', async ({ page }) => {

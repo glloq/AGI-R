@@ -111,8 +111,6 @@ export function mountMeshEditor(lab: MeshEditorHost) {
   const modeButtons = meshModes.map(mode => {
     const control = button(mode.label, () => setMode(mode.id), `${mode.hint} (${mode.key})`, { meshMode: mode.id });
     control.setAttribute('aria-pressed', 'false');
-    // Not available in this version (lot M08): hidden rather than greyed (docs/103, MESHS-2).
-    if (mode.id === 'textures') control.hidden = true;
     return control;
   });
   // The kind of the edited asset first (piece, assembly, mechanism: docs/59 § 4.2).
@@ -156,7 +154,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
   });
   let leased: ReturnType<typeof startSession> | undefined;
   // The bar over the top of the view: the view's settings; the tools of the mode go to the left column.
-  const topBar = mountTopBar(model, viewport, { separateToTab: () => separateToTab(), duplicateHere: () => duplicateHere(), paste: () => pasteHere(), modelling: () => setMode('model') });
+  const topBar = mountTopBar(model, viewport, { separateToTab: () => separateToTab(), duplicateHere: () => duplicateHere(), paste: () => pasteHere() });
   view.append(topBar.element);
   // The settings of a shape just added, over the view (docs/128).
   const shapeWindow = mountShapeWindow(view, model);
@@ -482,8 +480,6 @@ export function mountMeshEditor(lab: MeshEditorHost) {
       for (const control of modeButtons) control.setAttribute('aria-pressed', String(control.dataset.meshMode === model.mode));
       dock.dataset.activeMode = model.mode;
       syncLeft();
-      if (model.mode === 'uv' && topBar.display !== 'checker') topBar.setDisplay('checker');
-      else if (model.mode !== 'uv' && topBar.display === 'checker') topBar.setDisplay('solid');
       viewport.tools.draw();
       // Peinture starts with the brush in hand.
       if (model.mode === 'paint' && viewport.tools.tool === 'select') viewport.tools.setTool('brush');
@@ -654,7 +650,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     else if (ctrl || event.altKey) handled = false;
     // Maj + D: a copy in place that follows the pointer, as in Blender (docs/106 § MESHS-5).
     else if (key === 'd' && event.shiftKey) duplicateHere();
-    else if (key === 'delete' || key === 'backspace') { if (model.mode === 'assemble') model.remove(); else model.deleteElements(); }
+    else if (key === 'delete' || key === 'backspace') { if (model.mode === 'assemble') model.remove(); else if (model.mode === 'game') model.removeColliders(); else model.deleteElements(); }
     else if (key === 'escape') { if (viewport.tools.tool === 'circle') viewport.tools.setTool('select'); else if (!viewport.cancel()) model.select([]); }
     else if (key === 'enter' && viewport.finish()) { /* the knife's line cut */ }
     else if (key === '/') topBar.press('isolate');
@@ -682,7 +678,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     else if (key === 'j' && model.mode === 'model') model.connectVertices();
     // Tab: Point → Arête → Face (edges only in Modélisation).
     else if (key === 'tab') model.setElement(model.mode === 'model' ? ({ vertex: 'edge', edge: 'face', face: 'vertex' } as const)[model.element] : model.element === 'face' ? 'vertex' : 'face');
-    else if (/^[1-8]$/.test(key)) setMode(meshModes[Number(key) - 1]!.id);
+    else if (/^[1-6]$/.test(key)) setMode(meshModes[Number(key) - 1]!.id);
     else if (key.startsWith('arrow') && model.mode === 'assemble') {
       const step = event.shiftKey ? 0.1 : 0.01;
       const delta: [number, number, number] = key === 'arrowleft' ? [-step, 0, 0] : key === 'arrowright' ? [step, 0, 0] : key === 'arrowup' ? [0, 0, -step] : [0, 0, step];

@@ -192,6 +192,7 @@ export class AssetViewportScene {
   private xray = false;
   /** « Isoler »: only these nodes are drawn (view only; the asset is unchanged). */
   private isolated: ReadonlySet<string> | undefined;
+  private collidersOnly = false;
   private checker?: CanvasTexture;
   /** « Damier UV » on referenced assets (their own materials are kept aside). */
   private checkerMaterial?: MeshLambertMaterial;
@@ -315,6 +316,11 @@ export class AssetViewportScene {
 
   get xrayOn() { return this.xray; }
 
+  /** Draws the collision boxes alone (« Boîtes seules »). Takes effect at the next `sync`. */
+  setCollidersOnly(on: boolean) {
+    this.collidersOnly = on;
+  }
+
   /** Draws only these nodes (undefined: all). Takes effect at the next `sync`. */
   setIsolated(ids: ReadonlySet<string> | undefined) {
     this.isolated = ids;
@@ -371,7 +377,7 @@ export class AssetViewportScene {
       }
       entry.object.matrix.fromArray(selection.pose?.get(node.id) ?? worldMatrix(asset, node.id));
       entry.object.matrixWorldNeedsUpdate = true;
-      entry.object.visible = !hiddenInTree(asset, node.id) && (!this.isolated || this.isolated.has(node.id));
+      entry.object.visible = !hiddenInTree(asset, node.id) && (!this.isolated || this.isolated.has(node.id)) && (!this.collidersOnly || collider);
     }
     for (const [id, entry] of this.nodes) {
       if (!seen.has(id)) this.dropEntry(id, entry);

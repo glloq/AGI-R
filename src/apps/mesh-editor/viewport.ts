@@ -240,7 +240,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
 
   function sync() {
     const { selection } = model;
-    // Assemblage and En jeu choose whole elements: no face, edge or point lit.
+    // Assemblage and Collisions choose whole elements: no face, edge or point lit.
     const nodesOnly = model.mode === 'assemble' || model.mode === 'game';
     const pose = model.preview.size ? posedMatrices(model.asset, model.preview) : undefined;
     scene.setPictures(pictures.provider(model.asset, model.resolve));
@@ -249,7 +249,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       faces: new Set(nodesOnly ? [] : selection.faces), vertices: new Set(nodesOnly ? [] : selection.vertices),
       edges: new Set(nodesOnly ? [] : model.edges),
       showVertices: (model.mode === 'model' || model.mode === 'paint') && model.element === 'vertex',
-      showEdges: model.mode === 'model' || model.mode === 'uv' || (model.mode === 'paint' && model.element !== 'face'),
+      showEdges: model.mode === 'model' || (model.mode === 'paint' && model.element !== 'face'),
       // Moving parts (M10): their pivots, circles and segments (lot AR-4) in Assemblage and
       // Mouvement, and the « Essayer » pose.
       ...(pose ? { pose } : {}),
@@ -1358,6 +1358,8 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     display(mode: DisplayMode) { scene.setDisplay(mode); host.dataset.meshDisplayMode = mode; invalidate(true); },
     view(preset: ViewPreset) { scene.view(preset); cameraBar.sync(); invalidate(); },
     projection(orthographic: boolean) { scene.orthographic = orthographic; host.dataset.meshProjection = orthographic ? 'ortho' : 'perspective'; invalidate(); },
+    /** Collisions: the boxes alone, to see and choose them. */
+    collidersOnly(on: boolean) { scene.setCollidersOnly(on); host.dataset.meshCollidersOnly = String(on); invalidate(true); },
     grid(visible: boolean) { scene.grid.visible = visible; invalidate(); },
     /** « Rayons X »: see and choose through the surfaces (a rectangle then takes hidden faces and points too). */
     xray(on: boolean) { scene.setXray(on); host.dataset.meshXray = String(on); invalidate(); },
