@@ -8,7 +8,7 @@ import { isFloorBelt } from '../content/belt-chain';
 import { isIndustrialConveyor } from '../content/conveyor-size';
 import { conveyorSection, lineSection } from './conveyor-panel';
 import { lineOfPiece } from '../content/conveyor-line';
-import { garnishOf, regarnish } from '../content/dressed-prefabs';
+import { dressingKeyFor, garnishOf, regarnish } from '../content/dressed-prefabs';
 
 type Update = (id: string, change: (entity: Entity) => Entity, live?: boolean) => void;
 
@@ -48,7 +48,7 @@ export function formSection(entity: Entity, update: Update, room?: Room, edit?: 
   }
   // Lot MEUBLES-1 (docs/134): a parametric furniture's garnish follows its size and boards, in the
   // same undo step, when a value is let go (the slider previews the furniture alone).
-  const garnish = room && edit && form.shape === 'shelving' ? garnishOf(room, entity) : undefined;
+  const garnish = room && edit && dressingKeyFor(entity) ? garnishOf(room, entity) : undefined;
   const follow = garnish && garnish.garnish !== 'none' && garnish.garnish !== 'custom' ? garnish : undefined;
   for (const param of params) {
     const value = form.params[param.key] ?? param.value;

@@ -38,7 +38,8 @@ export function shelvingBoards(p: Readonly<Record<string, number>>): number[] {
   return Array.from({ length: n }, (_, i) => Math.round((lowest + (h - lowest) * i / (n - 1)) * 1000) / 1000);
 }
 
-type Box = readonly [x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, color: number];
+/** A painted box by its two corners (local frame, y from the floor). */
+export type Box = readonly [x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, color: number];
 
 /** The painted boxes of the shelving (posts, boards, beams, back and sides). */
 export function shelvingBoxes(p: Readonly<Record<string, number>>): Box[] {
@@ -62,16 +63,20 @@ function cuboid([x0, y0, z0, x1, y1, z1, color]: Box): EditableMesh {
   return makeMesh(positions, [[0, 3, 2, 1], [4, 5, 6, 7], [0, 4, 7, 3], [1, 2, 6, 5], [0, 1, 5, 4], [3, 7, 6, 2]], 0, color);
 }
 
-/** The shelving as one mesh, centred on the origin like every primitive (the box fits it). */
-export function buildShelving(p: Readonly<Record<string, number>>): EditableMesh {
-  const { h } = read(p);
+/** Painted boxes joined in one mesh, lowered by half the height `h` (centred like every primitive). */
+export function boxesMesh(boxes: readonly Box[], h: number): EditableMesh {
   const positions: number[] = [];
   const faces: EditableMesh['faces'][number][] = [];
-  for (const box of shelvingBoxes(p)) {
+  for (const box of boxes) {
     const mesh = cuboid(box);
     const offset = positions.length / 3;
     for (let i = 0; i < mesh.positions.length; i += 3) positions.push(mesh.positions[i]!, mesh.positions[i + 1]! - h / 2, mesh.positions[i + 2]!);
     for (const face of mesh.faces) faces.push({ ...face, id: faces.length, verts: face.verts.map(v => v + offset) });
   }
   return { positions, faces, nextFace: faces.length };
+}
+
+/** The shelving as one mesh, centred on the origin like every primitive (the box fits it). */
+export function buildShelving(p: Readonly<Record<string, number>>): EditableMesh {
+  return boxesMesh(shelvingBoxes(p), read(p).h);
 }

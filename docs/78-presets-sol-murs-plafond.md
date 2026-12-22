@@ -59,6 +59,7 @@ sont plus perdus. Moins de matières différentes = moins de matériaux GPU (le 
 | Caillebotis | `grating` | métal | grille |
 | Panneaux industriels (carrés) | `panels`, motif carré | métal | métal |
 | Moquette | `carpet` | caoutchouc | moquette |
+| Moquette en dalles | `carpet-tiles` | caoutchouc | moquette |
 | Sol siliconé | `resin` (nouvelle : grands tapis plastique jointés, fin motif en losanges) | plastique | caoutchouc |
 | Damier | `checker` | plastique | carrelage |
 | Tôle perforée | `perforated` | métal | grille |

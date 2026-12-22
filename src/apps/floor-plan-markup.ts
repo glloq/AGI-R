@@ -43,7 +43,7 @@ export const PANELS: Record<Panel, { label: string; icon: Parameters<typeof icon
 };
 /** Representative colours of the materials, for the swatches of the styles. */
 const SWATCH: Record<string, string> = {
-  carpet: '#8a96a6', 'ceiling-tiles': '#e6e6e0', plaster: '#ddd8cc', tiles: '#cfd4d6', wallpaper: '#cfd6d2', wood: '#a77b50', checker: '#c9c9c9',
+  carpet: '#8a96a6', 'carpet-tiles': '#8a96a6', 'ceiling-tiles': '#e6e6e0', plaster: '#ddd8cc', tiles: '#cfd4d6', wallpaper: '#cfd6d2', wood: '#a77b50', checker: '#c9c9c9',
   painted: '#c8d0c0', 'tread-plate': '#9aa3a8', panels: '#a0a8ac', concrete: '#8a9399', brick: '#a5573f',
 };
 export const swatch = (finish: { material: string; tint?: string }) => finish.tint ?? SWATCH[finish.material] ?? '#9aa0a4';

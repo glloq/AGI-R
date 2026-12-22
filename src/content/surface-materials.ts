@@ -15,6 +15,8 @@ export const surfaceMaterials = {
   brick: { label: 'Briques', tile: 0.9 },
   hazard: { label: 'Bandes de sécurité', tile: 0.5 },
   carpet: { label: 'Moquette', tile: 0.8 },
+  /** Office carpet tiles of 50 cm, the pile turned a quarter from one to the next. */
+  'carpet-tiles': { label: 'Moquette en dalles', tile: 1 },
   wallpaper: { label: 'Papier peint rayé', tile: 0.6 },
   plaster: { label: 'Plâtre lisse', tile: 2 },
   checker: { label: 'Damier', tile: 0.6 },
@@ -38,7 +40,7 @@ export type ProceduralMaterialId = keyof typeof surfaceMaterials;
 
 /** Finish of each procedural material when the author sets none (rendering and inspector). */
 const defaultRoughness: Partial<Record<ProceduralMaterialId, number>> = {
-  'brushed-metal': 0.45, 'tread-plate': 0.5, tiles: 0.55, marble: 0.3, checker: 0.5, carpet: 1,
+  'brushed-metal': 0.45, 'tread-plate': 0.5, tiles: 0.55, marble: 0.3, checker: 0.5, carpet: 1, 'carpet-tiles': 1,
   linoleum: 0.6, terrazzo: 0.45, corrugated: 0.5, rust: 0.95, 'rubber-floor': 0.9, stone: 0.95, acoustic: 1, perforated: 0.45, resin: 0.6,
 };
 const defaultMetalness: Partial<Record<ProceduralMaterialId, number>> = { 'brushed-metal': 0.6, 'tread-plate': 0.5, grating: 0.4, corrugated: 0.5, rust: 0.25, perforated: 0.55 };

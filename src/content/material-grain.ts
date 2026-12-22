@@ -28,7 +28,7 @@ const surfaceGrainPatterns: Record<ProceduralMaterialId, GrainPattern> = {
   stone: 'concrete', terrazzo: 'concrete', plaster: 'concrete',
   wood: 'board-concrete',
   resin: 'resin', tiles: 'resin', marble: 'resin', checker: 'resin',
-  carpet: 'resin', wallpaper: 'resin', linoleum: 'resin', acoustic: 'resin',
+  carpet: 'resin', 'carpet-tiles': 'resin', wallpaper: 'resin', linoleum: 'resin', acoustic: 'resin',
   'ceiling-tiles': 'resin', 'rubber-floor': 'resin',
   painted: 'painted', 'brushed-metal': 'painted', 'tread-plate': 'painted',
   grating: 'painted', panels: 'painted', hazard: 'painted', corrugated: 'painted',

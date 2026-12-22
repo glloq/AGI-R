@@ -23,7 +23,7 @@ export interface FloorPreset {
   readonly physics: PhysicsMaterialId;
 }
 
-/** The floors of greg's list (2026-12-11), in his order. */
+/** The floors of greg's list (2026-12-11), in his order, and the carpet tiles he added (2026-12-21). */
 export const FLOOR_PRESETS: readonly FloorPreset[] = [
   { material: 'concrete', roll: 'concrete', physics: 'concrete' },
   { material: 'tread-plate', roll: 'metal', physics: 'metal' },
@@ -32,6 +32,7 @@ export const FLOOR_PRESETS: readonly FloorPreset[] = [
   { material: 'grating', roll: 'grate', physics: 'metal' },
   { material: 'panels', roll: 'metal', physics: 'metal' },
   { material: 'carpet', roll: 'carpet', physics: 'rubber' },
+  { material: 'carpet-tiles', roll: 'carpet', physics: 'rubber' },
   { material: 'resin', roll: 'rubber', physics: 'plastic' },
   { material: 'checker', roll: 'tile', physics: 'plastic' },
   { material: 'perforated', roll: 'grate', physics: 'metal' },
@@ -57,12 +58,12 @@ export const CEILING_PRESETS: readonly ProceduralMaterialId[] = [
 
 const WALL_FALLBACK: Partial<Record<ProceduralMaterialId, ProceduralMaterialId>> = {
   'brushed-metal': 'panels', 'tread-plate': 'panels', grating: 'panels', perforated: 'corrugated', hazard: 'painted',
-  carpet: 'acoustic', 'rubber-floor': 'acoustic', checker: 'tiles', marble: 'stone', terrazzo: 'stone', linoleum: 'painted',
+  carpet: 'acoustic', 'carpet-tiles': 'acoustic', 'rubber-floor': 'acoustic', checker: 'tiles', marble: 'stone', terrazzo: 'stone', linoleum: 'painted',
   resin: 'painted', 'ceiling-tiles': 'panels',
 };
 const CEILING_FALLBACK: Partial<Record<ProceduralMaterialId, ProceduralMaterialId>> = {
   'brushed-metal': 'panels', 'tread-plate': 'panels', tiles: 'ceiling-tiles', painted: 'plaster', brick: 'concrete', hazard: 'concrete',
-  carpet: 'ceiling-tiles', wallpaper: 'plaster', checker: 'ceiling-tiles', marble: 'plaster', linoleum: 'plaster', terrazzo: 'concrete',
+  carpet: 'ceiling-tiles', 'carpet-tiles': 'ceiling-tiles', wallpaper: 'plaster', checker: 'ceiling-tiles', marble: 'plaster', linoleum: 'plaster', terrazzo: 'concrete',
   rust: 'corrugated', 'rubber-floor': 'ceiling-tiles', stone: 'concrete', acoustic: 'ceiling-tiles', resin: 'plaster', 'board-concrete': 'concrete',
 };
 

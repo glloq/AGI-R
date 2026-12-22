@@ -1,4 +1,4 @@
-// Sols, murs et plafonds en presets (MS-1, MS-2, docs/78) : 12 sols en images dans la barre d'une pièce du plan, et le
+// Sols, murs et plafonds en presets (MS-1, MS-2, docs/78) : 13 sols en images dans la barre d'une pièce du plan, et le
 // petit modal « Régler… » (couleur, motif, finition) dont les réglages vont jusqu'à la dalle 3D.
 import { expect, test, type Page } from '@playwright/test';
 import { fixtureRoom, openTestRoom } from './helpers';
@@ -30,9 +30,9 @@ test('plan : choisir le sol siliconé en image, le régler dans son modal, la da
   await page.mouse.click(box.x + box.width / 2 - 2 * scale, box.y + box.height / 2 + 1.8 * scale);
   await expect(plan).toHaveAttribute('data-plan-selection', /^room:/);
 
-  // The 12 floors of the list, and only them.
+  // The 13 floors of the list, and only them.
   const cards = dialog.locator('[data-plan-context] [data-surface-presets="floor"] [data-surface-preset]');
-  await expect(cards).toHaveCount(12);
+  await expect(cards).toHaveCount(13);
   await expect(cards.first()).toHaveAttribute('aria-label', 'Dalle béton');
   await dialog.locator('[data-plan-context] [data-surface-preset="resin"]').click();
   await expect(dialog.locator('[data-plan-context] [data-surface-preset="resin"]')).toHaveAttribute('aria-pressed', 'true');

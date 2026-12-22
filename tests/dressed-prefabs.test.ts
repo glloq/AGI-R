@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { buildShelving, shelvingBoards } from '../src/geometry/shelving';
+import { buildWorktable, worktableColliders, PEGBOARD } from '../src/geometry/worktable';
 import { formSize, withFormChange } from '../src/content/forms';
 import { DRESSING_ROOMS, SHELVING_MAX_ITEMS, arrangementsOf, dressedEntities, dressingKeyFor, dressedPrefabs, dressings, garnishBase, garnishOf, garnishOn, regarnish } from '../src/content/dressed-prefabs';
 import { prefabEntities } from '../src/content/assembly-motion';
@@ -187,5 +188,64 @@ describe('étagère réglable (MEUBLES-1)', () => {
       expect(mesh.faces.length).toBeGreaterThan(0);
     }
     expect(formSize({ shape: 'shelving', params: { w: 1.5, h: 2, d: 0.5, n: 5 } })).toEqual([1.5, 2, 0.5]);
+  });
+});
+
+describe('table réglable (MEUBLES-3)', () => {
+  const placed = (params: Record<string, number> = {}, arrangement = 0) => {
+    const room = insertPrefab(createClosedRoom('r', 'Salle', { width: 8, depth: 8, height: 3 }), 'dressed-worktable', [0, 0, 0]);
+    const base = room.entities.find(entity => entity.form?.shape === 'worktable')!;
+    let next = room;
+    for (const [key, value] of Object.entries(params)) next = { ...next, entities: next.entities.map(entity => (entity.id === base.id ? withFormChange(entity, { param: [key, value] }) : entity)) };
+    const after = currentRoomSchema.parse(regarnish(next, base.id, 'tidy', arrangement));
+    const table = after.entities.find(entity => entity.id === base.id)!;
+    return { room: after, table, items: garnishOn(after, table) };
+  };
+  const top = (table: { position: number[]; size: number[] }) => table.position[1]! - table.size[1]! / 2 + (table as { form?: { params: Record<string, number> } }).form!.params.h!;
+
+  test('posée depuis l’outil : un bureau avec écran, clavier et souris sur son plateau, reconnu « Rangée »', () => {
+    const { room, table, items } = placed();
+    expect(table.model).toBe('block');
+    expect(items.map(item => item.model)).toEqual(expect.arrayContaining(['monitor', 'keyboard', 'computer-mouse', 'desk-lamp']));
+    for (const item of items) expect(Math.abs(item.position[1] - item.size[1] / 2 - top(table)), item.label).toBeLessThan(1e-3);
+    expect(garnishOf(room, table)).toEqual({ garnish: 'tidy', arrangement: 0 });
+  });
+
+  test('chaque arrangement, droit ou en L, avec panneau à outils : objets sur le plateau, dans la boîte, sans chevauchement, 11 au plus', () => {
+    arrangementsOf(dressings['dressed-worktable']!).forEach((arrangement, index) => {
+      for (const params of [{}, { w: 2.6, l: 1.6, board: 1 }, { w: 0.8, d: 0.5 }, { w: 3, d: 1.2, l: 2 }] as Record<string, number>[]) {
+        const { table, items } = placed(params, index);
+        const where = `${arrangement.label} ${JSON.stringify(params)}`;
+        expect(items.length, where).toBeGreaterThan(0);
+        expect(items.length, where).toBeLessThanOrEqual(SHELVING_MAX_ITEMS);
+        for (const item of items) {
+          expect(inside(item, table, 0) && inside(item, table, 2), `${where} ${item.label}`).toBe(true);
+          expect(Math.abs(item.position[1] - item.size[1] / 2 - top(table)), `${where} ${item.label}`).toBeLessThan(1e-3);
+        }
+        for (const [i, a] of items.entries()) for (const b of items.slice(i + 1)) expect([0, 2].every(k => Math.abs(a.position[k]! - b.position[k]!) < (a.size[k]! + b.size[k]!) / 2 - 1e-3), `${where} ${a.label} / ${b.label}`).toBe(false);
+      }
+    });
+  });
+
+  test('plus large ou en L : plus d’objets ; le retour en L reçoit les siens', () => {
+    expect(placed({ w: 2.6 }).items.length).toBeGreaterThan(placed().items.length);
+    const straight = placed({ w: 2 });
+    const corner = placed({ w: 2, l: 1.6 });
+    expect(corner.items.length).toBeGreaterThan(straight.items.length);
+    expect(corner.table.size[2]).toBeCloseTo(1.6);
+    // On the return: in front of the main top, on the right.
+    expect(corner.items.some(item => item.position[2] > corner.table.position[2] - 0.8 + 0.7 && item.position[0] > 0)).toBe(true);
+  });
+
+  test('pieds, tiroirs, panneau, styles : la forme se construit ; elle bloque son plateau et son retour, pas le coin du L', () => {
+    for (const legs of [0, 1, 2, 3]) for (const style of [0, 1, 2, 3]) {
+      expect(buildWorktable({ w: 1.6, h: 0.9, d: 0.7, legs, drawers: legs, board: legs % 2, l: legs > 1 ? 1.5 : 0, style }).faces.length).toBeGreaterThan(0);
+    }
+    expect(formSize({ shape: 'worktable', params: { w: 1.6, h: 0.9, d: 0.7, board: 1 } })).toEqual([1.6, 0.9 + PEGBOARD, 0.7]);
+    const colliders = worktableColliders({ w: 2, d: 0.7, l: 1.6 });
+    expect(colliders).toHaveLength(2);
+    // The front left corner (x 0.1, z 0.9 of the box) is in no collider.
+    expect(colliders.some(box => box.min[0] <= 0.1 && box.max[0] >= 0.1 && box.min[2] <= 0.9 && box.max[2] >= 0.9)).toBe(false);
+    expect(placed({ l: 1.6 }).table.colliders).toHaveLength(2);
   });
 });
