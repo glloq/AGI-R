@@ -80,9 +80,8 @@ export function projectedPicture(entities: Iterable<Entity>, projector: Projecto
     const size = localSize(hit.entity);
     width = Math.min(canvas.width * size[0], canvas.height * size[1] * ratio);
     height = width / ratio;
-    // Its centre on the hit plane: only the height and the side come from the canvas.
-    const middle = pointOf(hit.entity, [0, canvas.centre, 0]);
-    center = along(middle, normal, dot([hit.at[0] - middle[0], hit.at[1] - middle[1], hit.at[2] - middle[2]], normal));
+    // On its cloth, not on the box that also holds its feet.
+    center = pointOf(hit.entity, [0, canvas.centre, canvas.depth]);
   } else {
     const from = along(hit.at, normal, 0.05);
     const room = (direction: Vec3) => Math.min(PROJECTION_REACH, surfaceHit(surfaces, from, direction)?.distance ?? Infinity) - MARGIN;

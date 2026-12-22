@@ -59,6 +59,11 @@ describe('image projetée (PROJ-1)', () => {
     expect(found.center[1]).toBeCloseTo(1.4);
     expect(found.height).toBeCloseTo(CANVASES['projection-screen'].height * screen.size[1]);
     expect(found.width / found.height).toBeCloseTo(4 / 3);
+    // On the cloth of the tripod canvas, not on the front of the box that holds its feet.
+    const tripod = { ...createPiece({ entities: [] }, 'kit:tripod-canvas'), id: 'trepied', position: [0, 1, 2] } as Entity;
+    const cloth = projectedPicture([...shell, { ...tripod, yaw: 2 }], projector('film-projector', [0, 1.2, -1]))!;
+    expect(cloth.surface).toBe('trepied');
+    expect(Math.abs(cloth.center[2] - 2)).toBeLessThan(0.04);
   });
 
   it('se pose au sol, le haut de l’image du côté opposé au projecteur', () => {

@@ -31,10 +31,10 @@ export type ProjectorId = keyof typeof PROJECTORS;
 export const projectorIds = Object.keys(PROJECTORS) as ProjectorId[];
 export const isProjector = (model: string | undefined): model is ProjectorId => model !== undefined && Object.hasOwn(PROJECTORS, model);
 
-/** Canvases: their white area in shares of the box (centre height, width, height), seen from +z. */
+/** Canvases: their white area in shares of the box (centre height and depth, width, height), seen from +z. */
 export const CANVASES = {
-  'projection-screen': { label: 'Toile murale déroulée', centre: 0, width: 0.92, height: 0.84 },
-  'tripod-canvas': { label: 'Toile sur trépied', centre: 0.16, width: 0.92, height: 0.6 },
+  'projection-screen': { label: 'Toile murale déroulée', centre: 0, depth: 0.02, width: 0.92, height: 0.84 },
+  'tripod-canvas': { label: 'Toile sur trépied', centre: 0.16, depth: 0.016, width: 0.92, height: 0.6 },
 } as const;
 export type CanvasId = keyof typeof CANVASES;
 export const isCanvas = (model: string | undefined): model is CanvasId => model !== undefined && Object.hasOwn(CANVASES, model);
