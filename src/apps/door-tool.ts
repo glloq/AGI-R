@@ -7,10 +7,10 @@
  */
 import type { Entity, FloorPlan, Room } from '../content/room';
 import { floorPlanSchema } from '../content/room';
-import { applyFloorPlan, leadsNowhere, restyleDoor, DOOR_MOTION_LABELS, doorLook, doorMotion, OPENING_DEFAULTS, type OpeningKind } from '../content/floor-plan';
+import { rebuiltByPlan, leadsNowhere, restyleDoor, DOOR_MOTION_LABELS, doorLook, doorMotion, OPENING_DEFAULTS, type OpeningKind } from '../content/floor-plan';
 import { interpretStroke } from '../content/floor-plan-ops';
 import { storeyCount, storeyElevation, storeyPlan, withStorey } from '../content/floor-plan-storeys';
-import { OPENING_COMMANDED, openingCommanded, openingPart, openingThrough, planDoorOf, withoutOpening } from '../content/plan-openings';
+import { openingPart, openingThrough, planDoorOf, withoutOpening } from '../content/plan-openings';
 import { pickHit } from '../runtime/editor-pick';
 import type { DoorPick } from './plan/door-picker';
 import { doorTabs } from './plan/door-tabs';
@@ -92,7 +92,7 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
     const room = host.room();
     if (!whole || !room) return false;
     try {
-      if (!host.commitPlan(applyFloorPlan(room, make(whole)))) return false;
+      if (!host.commitPlan(rebuiltByPlan(room, make(whole)))) return false;
       say(done, 'info');
       return true;
     } catch (error) {
@@ -132,9 +132,7 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
     for (const button of list.querySelectorAll<HTMLButtonElement>('[data-door-tool-remove]')) {
       button.onclick = () => {
         const id = button.dataset.doorToolRemove!;
-        const room = host.room();
-        if (room && openingCommanded(room, id)) say(OPENING_COMMANDED);
-        else if (change(whole => withoutOpening(whole, id), 'Ouverture supprimée : le mur est plein (Ctrl+Z pour revenir).') && chosen === id) chosen = undefined;
+        if (change(whole => withoutOpening(whole, id), 'Ouverture supprimée : le mur est plein (Ctrl+Z pour revenir).') && chosen === id) chosen = undefined;
         refresh();
       };
     }
@@ -200,7 +198,7 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
     const next = pick.tint && pick.kind === 'crawl' ? { ...posed, doors: posed.doors.map(door => (before.has(door.id) || !door.look ? door : { ...door, tint: pick.tint })) } : posed;
     const added = next.doors.find(door => !before.has(door.id));
     try {
-      if (!host.commitPlan(applyFloorPlan(room, next))) return;
+      if (!host.commitPlan(rebuiltByPlan(room, next))) return;
     } catch (error) {
       say(error instanceof Error ? error.message : String(error));
       return;

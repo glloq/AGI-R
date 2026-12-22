@@ -32,8 +32,9 @@ const COMMANDS: readonly { readonly title: string; readonly rows: readonly Comma
   { title: 'Agir', rows: [
     { label: 'Interagir, ouvrir', keys: ['E'], also: 'clic' },
     { label: 'Cible suivante', keys: ['Tab'] },
-    { label: 'Saisir, poser', keys: ['G'], needs: 'gripper' },
-    { label: 'Tourner l’objet', keys: ['R', 'T'], needs: 'gripper' },
+    { label: 'Sortir, ranger les bras', keys: ['R'], needs: 'gripper' },
+    { label: 'Saisir, poser (bras sortis)', keys: ['G'], needs: 'gripper' },
+    { label: 'Tourner l’objet tenu', keys: ['R', 'T'], needs: 'gripper' },
     { label: 'Lampe', keys: ['F'], also: 'clic droit', needs: 'lamp' },
     { label: 'Boost 8 m (10 s)', keys: ['F'], also: 'maintenu', needs: 'lamp' },
     { label: 'Boost moteur', keys: ['Maj'], also: 'maintenue', needs: 'boost' },
