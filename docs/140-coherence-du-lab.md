@@ -53,5 +53,7 @@ l'inspecteur appartient au lot INSPECTEUR-4 ; ce chantier regarde les passages e
 | LIENS-13 | Meshs : « Poser » publie l'objet et le pose dans Construire ; les messages de Meshs, Animer et Orchestrer ne passent plus sous la barre du bas | fait |
 | LIENS-14 | Un second clic pose la commande à côté de la première, plus dessus ; énigme « Trois boutons dans l'ordre » ; une sortie que l'on commande se verrouille | fait |
 | LIENS-15 | Orchestrer peut faire perdre la partie (`lose`, écran de fin avec la raison de l'auteur) ; énigme « Un compte à rebours » | fait |
+| LIENS-16 | Retirer du plan une porte, une pièce ou un conduit que le niveau utilise dit où et propose de retirer aussi les liens (`planRemoval`) | fait |
+| LIENS-17 | Une caméra est un capteur partout (`detects`), un clic la pose en hauteur au mur ; énigme « Repéré par une caméra » | fait |
 
 L'assistant « nouveau niveau en 3 étapes » (NIVEAU-1) a été refusé par greg le 2026-12-21.

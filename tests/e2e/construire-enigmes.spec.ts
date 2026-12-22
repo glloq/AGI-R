@@ -52,7 +52,16 @@ test('énigmes : la récompense se choisit dans la fiche, la réussite se note d
   // MJ-12: one arcade cabinet; its game is chosen by icon in the sheet.
   await side.locator('[data-equipment-model="prefab:arcade-cabinet"]').click();
   await side.locator('[data-equipment-item]').filter({ hasText: 'Raquettes moyen' }).click();
-  await page.locator('[data-grid-settings] [data-grid-game="lights"]').click();
+  const sheet = page.locator('[data-grid-settings]');
+  const lights = sheet.locator('button[data-grid-game="lights"]');
+  await expect(sheet).toHaveAttribute('data-grid-generation', 'g1');
+  await expect(lights).toHaveCount(0);
+  await sheet.locator('[data-generation-id="g0"]').click();
+  await lights.click();
+  await expect(sheet).toHaveAttribute('data-grid-settings', 'paddle');
+  await sheet.locator('[data-mini-apply]').click();
+  await expect(sheet).toHaveAttribute('data-grid-generation', 'g0');
+  await expect(sheet).toHaveAttribute('data-grid-settings', 'lights');
   const screen = side.locator('[data-equipment-item]').filter({ hasText: 'Interrupteurs 4 × 4' });
   await expect(screen).not.toContainText('Ne donne son signal à rien');
   await screen.click();

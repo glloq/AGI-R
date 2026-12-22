@@ -45,7 +45,7 @@ describe('Complexe, robots mobiles (ROBOTS-1)', () => {
   it.each([0, 5, 10, 15, 20])('après %i s, aucun robot ne barre le chemin des portes ni de l’ascenseur', wait => {
     const world = new World(direct());
     settle(world, wait);
-    for (const route of [[[2.2, 4], [5.2, 3.85], [8.3, 3.85], [8.3, 2.65]], [[2.2, 4], [5.2, 3.85], [8.3, 3.85], [8.4, 5.25]], [[2.2, 4], [3.2, 6.3], [6.5, 6.3]]] as const) {
+    for (const route of [[[2.2, 4], [4.8, 3.55], [6.2, 3.6], [8.3, 2.65]], [[2.2, 4], [5.2, 3.85], [8.3, 3.85], [8.3, 2.65]], [[2.2, 4], [5.2, 3.85], [8.3, 3.85], [8.4, 5.25]], [[2.2, 4], [3.2, 6.3], [6.5, 6.3]]] as const) {
       at(world, 1.7, 4);
       drive(world, route);
       const [x, z] = route.at(-1)!;

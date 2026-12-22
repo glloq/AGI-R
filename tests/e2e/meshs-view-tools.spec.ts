@@ -189,6 +189,87 @@ test('Meshs : en Modélisation, le gizmo déplace la face choisie', async ({ pag
   await expect(viewport(page)).toHaveAttribute('data-mesh-tool', 'select');
 });
 
+test('Meshs : en Modélisation, le clic gauche déplace points, arêtes et faces, jamais la vue', async ({ page }) => {
+  // greg, 2026-12-22 : la vue se déplace à la molette et au clic droit seulement.
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await openMeshs(page);
+  await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));
+  await page.locator('[data-mesh-primitive="box"]').dblclick();
+  await page.locator('[data-mesh-mode="model"]').click();
+  const view = page.locator('[data-mesh-view]');
+  const status = page.locator('[data-mesh-status]');
+  const size = page.locator('[data-mesh-fact="size"]');
+  const undo = page.locator('[data-edit-undo]');
+  const element = (kind: string) => page.locator(`[data-mesh-tools] [data-mesh-action="element-${kind}"]`).click();
+  const cube = viewport(page).locator('.editor-camera [data-view-cube]');
+  const turn = () => cube.evaluate(item => (item as HTMLElement).style.transform);
+  await view.focus();
+  await page.keyboard.press('f');
+  await page.locator('.editor-camera').getByRole('button', { name: 'Vue de face' }).press('Enter');
+  await element('edge');
+  await expect(viewport(page)).not.toHaveAttribute('data-mesh-pending', /.*/);
+  // The right and top edges of the front face, met by a pointer leaving the centre.
+  const edges = await view.evaluate(layer => {
+    const rect = layer.getBoundingClientRect();
+    const host = layer.closest<HTMLElement>('[data-mesh-viewport]')!;
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const reach = (dx: number, dy: number) => {
+      for (let k = 0; k < 400; k++) {
+        layer.dispatchEvent(new PointerEvent('pointermove', { clientX: cx + dx * k, clientY: cy + dy * k, buttons: 0, bubbles: true }));
+        // Lit from 12 px: a little further is still on the face, close to the edge.
+        if (host.dataset.meshHoverEdge) return k + 8;
+      }
+      return 0;
+    };
+    return { cx, cy, right: reach(1, 0), top: reach(0, -1) };
+  });
+  expect(edges.right).toBeGreaterThan(20);
+  expect(edges.top).toBeGreaterThan(20);
+  const { cx, cy } = edges;
+  const front = await turn();
+  const corner = { x: cx + edges.right, y: cy - edges.top };
+  const rest = '0.40 × 0.40 × 0.40 m';
+  await expect(size).toHaveText(rest);
+  /** One gesture changed the shape, not the view, and one « Annuler » takes it back. */
+  const moved = async (chosen: string) => {
+    await expect(status).toContainText(chosen);
+    await expect(size).not.toHaveText(rest);
+    expect(await turn()).toBe(front);
+    await undo.click();
+    await expect(size).toHaveText(rest);
+  };
+
+  // A point not chosen yet: chosen and moved by the same drag; then again, chosen.
+  await element('vertex');
+  await drag(page, corner, { x: corner.x + 50, y: corner.y - 40 });
+  await moved('1 sommet(s)');
+  await page.mouse.click(corner.x, corner.y);
+  await expect(status).toContainText('1 sommet(s)');
+  await drag(page, corner, { x: corner.x + 50, y: corner.y - 40 });
+  await moved('1 sommet(s)');
+
+  // An edge: Alt, it follows the pointer.
+  await element('edge');
+  const side = { x: cx + edges.right, y: cy };
+  await page.keyboard.down('Alt');
+  await drag(page, side, { x: side.x + 50, y: side.y });
+  await page.keyboard.up('Alt');
+  await moved('1 arête(s)');
+
+  // A face seen from the front: its normal cannot be read on the screen, it follows the pointer.
+  await element('face');
+  await drag(page, { x: cx, y: cy }, { x: cx + 60, y: cy });
+  await moved('1 face(s)');
+
+  // In the empty part of the view: the selection rectangle, the view still.
+  await element('vertex');
+  await drag(page, { x: cx - edges.right - 50, y: cy - edges.top - 40 }, { x: cx + edges.right + 50, y: cy + edges.top + 40 });
+  await expect(status).toContainText('4 sommet(s)');
+  await expect(size).toHaveText(rest);
+  expect(await turn()).toBe(front);
+});
+
 test('Meshs : volet gauche à onglets ; « Outils » montre tous les outils du mode, la barre de la vue garde ses réglages', async ({ page }) => {
   await openMeshs(page, 1024, 600);
   const tabOf = (view: string) => page.locator(`[data-mesh-left-tab="${view}"]`);

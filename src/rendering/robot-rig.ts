@@ -36,6 +36,8 @@ export interface RobotRig {
   heldPoint?(): Vector3Tuple | undefined;
   /** The LED behind the head lit or not (lot ROBOT: it blinks while the lamp overheated). */
   warn?(lit: boolean): void;
+  /** The charge left, 0 to 1, on the battery cells of the hull (1 without battery rule). */
+  battery?(level: number): void;
   /** The head taps a control (lot ACTIONS-1), `taps` times for a code, turned `yaw` towards it. */
   strike?(taps: number, yaw?: number): void;
   /** A trainee's straitjacket over the arms, which are not drawn (lots ROBOT-3, ROBOT-3b). */
