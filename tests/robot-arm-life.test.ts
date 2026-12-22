@@ -30,6 +30,17 @@ test('en tournant, le bras intérieur se lève et l’autre rentre, et inverseme
   }
 });
 
+test('en tournant sur place, les bras ne se lèvent pas ; lentement, un peu ; en reculant, de l’autre côté', () => {
+  const lift = (speed: number) => {
+    const out = run(calm(), 1, 3, { speed, turn: 1.6, accel: 0 })!;
+    return Math.abs(out.L.shoulder!) - Math.abs(out.R.shoulder!);
+  };
+  expect(lift(0)).toBeCloseTo(0, 5);
+  expect(lift(0.2)).toBeGreaterThan(5);
+  expect(lift(0.2)).toBeLessThan(lift(0.5));
+  expect(lift(-0.5)).toBeCloseTo(-lift(0.5), 3);
+});
+
 test('les bras souples partent en avant au freinage et se balancent encore après', () => {
   const life = calm();
   run(life, 1, 2, STILL);

@@ -180,6 +180,8 @@ const FREE_ACTIONS: ReadonlySet<WorldAction['type']> = new Set(['arms', 'head', 
 
 /** RIG-13 (greg 2026-12-22): on its legs, free arms out as a counterweight, R-01 turns this much faster. */
 const ARMS_AGILITY = 1.2;
+/** Below this speed (m/s), R-01 turns on the spot: the boost speeds up the turn (RIG-16). */
+const SPOT_SPEED = 0.1;
 
 /** Free way between two shocks of the robot against an obstacle (m, docs/36 § 6.3). */
 const BUMP_TRAVEL = 0.25;
@@ -3253,13 +3255,19 @@ export class World {
 
   /** Maj held and allowed this tick (lot ROBOT): the motor's boost. Presentation and battery only. */
   driveBoost = false;
+  /** That boost turns R-01 on the spot this tick (RIG-16). */
+  spotBoost = false;
+  /** How much faster than usual R-01 turns this tick (its steps: `SPIN_STEPS`). */
+  private spinAgility = 1;
 
   /**
    * The player's drive for one tick: throttle, steering and, held, the boost (Maj, lot ROBOT,
    * greg 2026-12-16): the top speed rises by the mode's `boost`, the tracks pull twice as hard,
-   * and above the normal top speed the robot drifts in bends and may lose control.
+   * and above the normal top speed the robot drifts in bends and may lose control. Turning on the
+   * spot, it turns faster and faster, in steps, without a skid (RIG-16); less so seen through its
+   * own `eyes`.
    */
-  drive(throttle: number, steering: number, seconds: number, boost = false) {
+  drive(throttle: number, steering: number, seconds: number, boost = false, eyes = false) {
     this.body.powerStep(seconds);
     // The heat of the boost (HJ-1): an overheated lamp switches itself off.
     const heat = this.body.heatStep(seconds);
@@ -3290,7 +3298,11 @@ export class World {
     const empty = this.body.empty;
     if (empty) this.traction.stop();
     // The boost needs the tracks driving forward, a battery not folded down, and the capability.
-    const boosting = boost && !empty && throttle > 0 && !this.lowBatteryFold && this.can('boost');
+    // Or (RIG-16, greg 2026-12-22) turning on the spot: the tracks turn faster, and nothing else.
+    const spot = throttle === 0 && steering !== 0 && !directed && Math.abs(this.traction.trackSpeed) < SPOT_SPEED;
+    const boosting = boost && !empty && (throttle > 0 || spot) && !this.lowBatteryFold && this.can('boost');
+    this.spotBoost = boosting && spot;
+    this.spinAgility = this.traction.spinUp(this.spotBoost ? steering : 0, seconds, eyes);
     if (boosting !== this.driveBoost) {
       this.driveBoost = boosting;
       this.changes++;
@@ -3300,7 +3312,7 @@ export class World {
     if (battery && !empty) {
       const percent = Math.ceil(this.body.level * 100);
       const turned = Math.abs(Math.atan2(Math.sin(this.heading - heading), Math.cos(this.heading - heading)));
-      this.body.spend(Math.hypot(this.player[0] - x, this.player[2] - z) * battery.perMetre * (this.driveBoost ? BOOST_BATTERY : 1) + turned * battery.perRadian +
+      this.body.spend(Math.hypot(this.player[0] - x, this.player[2] - z) * battery.perMetre * (this.driveBoost ? BOOST_BATTERY : 1) + turned * battery.perRadian * (this.spotBoost ? BOOST_BATTERY : 1) +
         (this.docked ? 0 : this.restCost * seconds), this.posture);
       if (this.lowBatteryFold && this.body.mode !== 'compact') {
         this.body.mode = 'compact';
@@ -3499,7 +3511,8 @@ export class World {
       if (this.sloped && throttle !== 0) factor *= slopeFactor((this.normal[0] * Math.sin(this.heading) + this.normal[2] * Math.cos(this.heading)) * Math.sign(throttle), profile);
     }
     if (this.driveBoost) factor *= profile.boost;
-    const { speed, turn } = this.traction.advance(throttle, steering, seconds, factor, this.driveBoost ? BOOST_PULL : 1, this.body.mode === 'humanoid' && this.arms && !this.gripper.held ? ARMS_AGILITY : 1);
+    const { speed, turn } = this.traction.advance(throttle, steering, seconds, factor, this.driveBoost ? BOOST_PULL : 1,
+      (this.body.mode === 'humanoid' && this.arms && !this.gripper.held ? ARMS_AGILITY : 1) * this.spinAgility);
     // Above the normal top speed the ground no longer holds as on concrete (lot ROBOT): the robot drifts.
     const fast = Math.abs(speed) > robotDimensions.speed + 1e-6 || (this.traction.sliding && Math.hypot(this.traction.velocityX, this.traction.velocityZ) > robotDimensions.speed + 1e-6);
     this.traction.hold = fast ? profile.drift : 1;

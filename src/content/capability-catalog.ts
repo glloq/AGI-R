@@ -33,7 +33,7 @@ const entries: Readonly<Record<CapabilityId, Omit<CapabilityDescriptor, 'id' | '
   lamp: { glyph: 'lamp', keys: 'F ou clic droit · maintenu : boost' },
   photoMemory: { glyph: 'floppy', keys: 'Vue robot : mémoriser' },
   jump: { glyph: 'jump', keys: 'Espace' },
-  boost: { glyph: 'boost', keys: 'Maj maintenue (en avançant)' },
+  boost: { glyph: 'boost', keys: 'Maj maintenue (en avançant ou en tournant sur place)' },
   notebook: { glyph: 'notebook', keys: 'M' },
 };
 

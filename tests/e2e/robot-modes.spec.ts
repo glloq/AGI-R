@@ -32,6 +32,11 @@ test('jeu : trois modes en haut à gauche, M et clic, poutre basse, vue robot br
   await page.keyboard.press('Digit3');
   await expect(canvas).toHaveAttribute('data-robot-modes', 'compact tall humanoid:active');
   await expect(canvas).toHaveAttribute('data-head-height', '0.52');
+  // RIG-15 (greg 2026-12-22): H and B move the humanoid's head again.
+  await page.keyboard.press('h');
+  await expect(canvas).toHaveAttribute('data-head-height', '0.54');
+  await page.keyboard.press('b');
+  await expect(canvas).toHaveAttribute('data-head-height', '0.52');
   // greg (2026-12-15): in humanoid the camera turns all the way round the robot (beyond ±90°).
   const middle = (await canvas.boundingBox())!;
   await page.mouse.move(middle.x + middle.width / 2, middle.y + middle.height / 2);

@@ -90,12 +90,14 @@ describe('dans le monde', () => {
     expect(world.body.mode).toBe('humanoid');
     expect(world.body.head).toBeCloseTo(HUMANOID_HEAD, 6);
     expect(world.body.height).toBeCloseTo(robotDimensions.height + HUMANOID_HEAD, 6);
-    // greg (2026-12-15): in humanoid, the head is out about five notches and H/B do nothing.
+    // RIG-15 (greg 2026-12-22): in humanoid, H and B move the head again: seven notches up, one down.
     expect(HUMANOID_HEAD - HUMANOID_LIFT).toBeCloseTo(5 * HEAD.step, 6);
+    for (let i = 0; i < 7; i++) expect(world.apply({ type: 'head', direction: 1 })).toBe(true);
     expect(world.apply({ type: 'head', direction: 1 })).toBe(false);
+    expect(world.body.head).toBeCloseTo(HUMANOID_HEAD + 7 * HEAD.step, 6);
+    for (let i = 0; i < 8; i++) expect(world.apply({ type: 'head', direction: -1 })).toBe(true);
     expect(world.apply({ type: 'head', direction: -1 })).toBe(false);
-    expect(world.body.head).toBeCloseTo(HUMANOID_HEAD, 6);
-    expect(world.apply({ type: 'head', direction: -1 })).toBe(false);
+    expect(world.body.head).toBeCloseTo(HUMANOID_HEAD - HEAD.step, 6);
     expect(world.apply({ type: 'aim', yaw: 0.8, pitch: 0.3, roll: 0.2 })).toBe(true);
     expect(world.body.aim).toEqual([0.8, 0.3, 0.2]);
     // Compact: the head folds down on the front (ADR 0150): 12° aside, 30° down at most, no lean.
