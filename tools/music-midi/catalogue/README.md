@@ -1,6 +1,6 @@
 # Catalogue MIDI d’AGI-R
 
-69 boucles et 79 signaux joués une fois. Les 148 fichiers originaux totalisent 292 379 octets, sans aucun échantillon audio. Ces sources sont hors du jeu et du bundle : ce catalogue n’apparaît pas automatiquement dans le Lab.
+75 boucles et 79 signaux joués une fois. Les 154 fichiers originaux totalisent 353 097 octets, sans aucun échantillon audio. Ces sources sont hors du jeu et du bundle : ce catalogue n’apparaît pas automatiquement dans le Lab.
 
 ## Importer
 
@@ -199,3 +199,16 @@ Deux boucles avec effet de Shepard discret intégré dans la progression harmoni
 |---|---|---:|---|
 | [Cadence hélicoïdale](14-spirales-orchestrees/cadence-helicoidale.mid) | Électro industrielle · montée | 142 | Boucle |
 | [Valse des manomètres](14-spirales-orchestrees/valse-manometres.mid) | Bal des automates · montée | 154 | Boucle |
+
+## Le Bal hélicoïdal — six boucles validées par l’auteur
+
+Électro industrielle, électro-swing, marche, galop, polka et tango. [Scores natifs](15-bal-helicoidal/scores-agir.json) et [guide](15-bal-helicoidal/README.md).
+
+| Morceau | Famille | BPM | Lecture |
+|---|---|---:|---|
+| [Rotor magnétique](15-bal-helicoidal/rotor-magnetique.mid) | Électro industrielle · pulsation | 146 | Boucle |
+| [Syncope machine](15-bal-helicoidal/syncope-machine.mid) | Électro-swing · bal électronique | 132 | Boucle |
+| [Marche des relais](15-bal-helicoidal/marche-relais.mid) | Marche industrielle · grandeur | 130 | Boucle |
+| [Galop des pistons](15-bal-helicoidal/galop-pistons.mid) | Bal des automates · galop 6/8 | 156 | Boucle |
+| [Polka pneumatique](15-bal-helicoidal/polka-pneumatique.mid) | Bal des automates · polka 2/4 | 144 | Boucle |
+| [Tango des automates](15-bal-helicoidal/tango-automates.mid) | Bal des automates · tension dansante | 116 | Boucle |

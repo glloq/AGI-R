@@ -4046,6 +4046,198 @@
         }
       ],
       "score": "14-spirales-orchestrees/scores-agir.json"
+    },
+    {
+      "id": "rotor-magnetique",
+      "titre": "Rotor magnétique",
+      "famille": "Électro industrielle · pulsation",
+      "fichier": "15-bal-helicoidal/rotor-magnetique.mid",
+      "bpm": 146,
+      "temps": 128,
+      "pistes": 4,
+      "octets": 10045,
+      "lecture": "boucle",
+      "styleLab": "console",
+      "echo": 0.025,
+      "arrangement": [
+        {
+          "instrument": "orgue",
+          "volume": 0.87
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.88
+        },
+        {
+          "instrument": "meneur",
+          "volume": 1
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.84
+        }
+      ],
+      "score": "15-bal-helicoidal/scores-agir.json"
+    },
+    {
+      "id": "syncope-machine",
+      "titre": "Syncope machine",
+      "famille": "Électro-swing · bal électronique",
+      "fichier": "15-bal-helicoidal/syncope-machine.mid",
+      "bpm": 132,
+      "temps": 128,
+      "pistes": 4,
+      "octets": 9533,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.025,
+      "arrangement": [
+        {
+          "instrument": "triangle",
+          "volume": 0.79
+        },
+        {
+          "instrument": "basse",
+          "volume": 1
+        },
+        {
+          "instrument": "piano",
+          "volume": 1
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.81
+        }
+      ],
+      "score": "15-bal-helicoidal/scores-agir.json"
+    },
+    {
+      "id": "marche-relais",
+      "titre": "Marche des relais",
+      "famille": "Marche industrielle · grandeur",
+      "fichier": "15-bal-helicoidal/marche-relais.mid",
+      "bpm": 130,
+      "temps": 128,
+      "pistes": 4,
+      "octets": 9381,
+      "lecture": "boucle",
+      "styleLab": "atelier",
+      "echo": 0.025,
+      "arrangement": [
+        {
+          "instrument": "flute",
+          "volume": 0.8
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.84
+        },
+        {
+          "instrument": "orgue",
+          "volume": 0.99
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.88
+        }
+      ],
+      "score": "15-bal-helicoidal/scores-agir.json"
+    },
+    {
+      "id": "galop-pistons",
+      "titre": "Galop des pistons",
+      "famille": "Bal des automates · galop 6/8",
+      "fichier": "15-bal-helicoidal/galop-pistons.mid",
+      "bpm": 156,
+      "temps": 144,
+      "pistes": 4,
+      "octets": 11653,
+      "lecture": "boucle",
+      "styleLab": "atelier",
+      "echo": 0.025,
+      "arrangement": [
+        {
+          "instrument": "flute",
+          "volume": 0.89
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.96
+        },
+        {
+          "instrument": "piano",
+          "volume": 1
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.74
+        }
+      ],
+      "score": "15-bal-helicoidal/scores-agir.json"
+    },
+    {
+      "id": "polka-pneumatique",
+      "titre": "Polka pneumatique",
+      "famille": "Bal des automates · polka 2/4",
+      "fichier": "15-bal-helicoidal/polka-pneumatique.mid",
+      "bpm": 144,
+      "temps": 128,
+      "pistes": 4,
+      "octets": 10789,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.025,
+      "arrangement": [
+        {
+          "instrument": "orgue",
+          "volume": 0.85
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.94
+        },
+        {
+          "instrument": "piano",
+          "volume": 1
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.8
+        }
+      ],
+      "score": "15-bal-helicoidal/scores-agir.json"
+    },
+    {
+      "id": "tango-automates",
+      "titre": "Tango des automates",
+      "famille": "Bal des automates · tension dansante",
+      "fichier": "15-bal-helicoidal/tango-automates.mid",
+      "bpm": 116,
+      "temps": 128,
+      "pistes": 4,
+      "octets": 9317,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.025,
+      "arrangement": [
+        {
+          "instrument": "flute",
+          "volume": 0.81
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.94
+        },
+        {
+          "instrument": "piano",
+          "volume": 1
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.76
+        }
+      ],
+      "score": "15-bal-helicoidal/scores-agir.json"
     }
   ]
 }
