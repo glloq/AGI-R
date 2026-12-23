@@ -47,6 +47,8 @@ async function navigate() {
     : page === 'studio' || page === 'sandbox' || !Object.hasOwn(routes, hash) || hash === '/studio-test' || hash === '/atelier' || hash === '/jouer' ? '/lab' : hash as keyof typeof routes;
   // The first load counts from the click on the link (`performance` starts there).
   loader.begin(current === 1 ? `page${location.search}${location.hash}` : undefined, 'Page du Lab', 0.05, current === 1 ? 0 : undefined);
+  // The scene of the address downloads beside the Lab, not after it (docs/162).
+  if (path === '/lab') void import('./apps/lab-ahead').then(module => module.openSceneAhead()).catch(() => undefined);
   try {
     const [{ mount }] = await loader.tasks<[Awaited<ReturnType<(typeof routes)[typeof path]>>, void, void]>([
       [path === '/atelier' ? 'Plan 2D' : 'Moteur et interface', routes[path]()],
