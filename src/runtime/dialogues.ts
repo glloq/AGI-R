@@ -1,8 +1,8 @@
 import type { AiCastId } from '../content/ai-cast';
 import type { FaceId } from '../content/console-faces';
-import { speakerOf, type Dialogue, type DialogueNode } from '../content/dialogues';
-import type { ZiaMood } from '../content/zia';
-import { keywordFits, wordFamilies, type ZiaKeywords } from '../content/zia-keywords';
+import { exitTargets, heardOut, speakerOf, type Dialogue, type DialogueExit, type DialogueNode } from '../content/dialogues';
+import { ZIA_ANSWER_NETWORK, type ZiaMood } from '../content/zia';
+import { wordFamilies, type ZiaKeywords } from '../content/zia-keywords';
 import type { Condition, Step } from '../content/reactions';
 
 type ZiaStep = Extract<Step, { do: 'zia' }>;
@@ -18,12 +18,18 @@ export interface DialogueRun {
   until?: number | undefined;
   /** A question asked: the seq of the AI's message. */
   seq?: number | undefined;
+  /** ZN-1: how many turns each loop entered has made. */
+  loops?: Record<string, number> | undefined;
+  /** ZN-1: a turn made without a wait nor a question: it goes on at this time. */
+  rest?: number | undefined;
 }
 
 export interface DialoguesState {
   runs: DialogueRun[];
   /** Faces shown for a while by a node (animation, a wait that thinks): per AI, until a time. */
   faces?: Partial<Record<AiCastId, { readonly face: FaceId; readonly until: number }>> | undefined;
+  /** ZN-1: per output with several possible nodes, the last one picked (1 to N). */
+  picks?: Record<string, number> | undefined;
 }
 
 /** What the runner asks of the world. */
@@ -37,10 +43,14 @@ export interface DialogueHost {
   send(message: string): void;
   /** Lot DG-4a: whether a condition of the level's logic holds now. */
   holds(condition: Condition): boolean;
+  /** ZN-1: the quality of the AIs' network where R-01 stands (0 none to 3 good). */
+  network(): number;
 }
 
 /** At most this many nodes are crossed in one tick by a run (a graph without wait never loops forever). */
 const HOPS = 64;
+/** ZN-1: seconds between two turns of a circuit that neither waits nor asks anything. */
+const BREATH = 1;
 const WAIT_FACES = { thinking: 'thinking', scanning: 'scanning', loading: 'loading' } as const satisfies Record<string, FaceId>;
 
 /**
@@ -91,10 +101,9 @@ export class Dialogues {
     for (const run of this.state.runs) {
       const node = this.node(run);
       if (node?.kind !== 'typed' || run.seq === undefined) continue;
-      const families = wordFamilies(this.keywords);
-      const out = node.outs.find(item => keywordFits({ id: 'x', words: item.words, ...(item.families ? { families: item.families } : {}) }, text, families));
+      const at = heardOut(node, text, wordFamilies(this.keywords));
       run.seq = undefined;
-      this.follow(run, out ?? node.other ?? {}, host);
+      this.follow(run, node.outs[at] ?? node.other ?? {}, host, time, `out.${at}`);
       this.advance(run, time, host);
       return true;
     }
@@ -106,12 +115,27 @@ export class Dialogues {
   }
 
   /** Takes an exit: sends its message, moves to its node or ends the run. */
-  private follow(run: DialogueRun, exit: { readonly next?: string | undefined; readonly send?: string | undefined }, host: DialogueHost) {
+  private follow(run: DialogueRun, exit: DialogueExit, host: DialogueHost, time = 0, key = '') {
     if (exit.send) host.send(exit.send);
     run.until = undefined;
     run.seq = undefined;
-    if (exit.next) run.node = exit.next;
+    const next = exit.also ? this.pick(run, exit, time, key) : exit.next;
+    if (next) run.node = next;
     else this.state.runs = this.state.runs.filter(item => item !== run);
+  }
+
+  /** ZN-1: one of the nodes an output may lead to; at random (by the time, never the same twice in a row) or in turn. */
+  private pick(run: DialogueRun, exit: DialogueExit, time: number, key: string) {
+    const nodes = exitTargets(exit);
+    const name = `${run.dialogue}/${run.node}/${key}`;
+    const last = this.state.picks?.[name] ?? 0;
+    let at = Math.min(last, nodes.length - 1);
+    if (exit.vary !== 'order' && nodes.length > 1) {
+      const draw = Math.imul(Math.round(time * 20) + 1, 2654435761) >>> 8;
+      at = last ? (last + draw % (nodes.length - 1)) % nodes.length : draw % nodes.length;
+    }
+    this.state.picks = { ...this.state.picks, [name]: at + 1 };
+    return nodes[at];
   }
 
   private face(who: AiCastId, face: FaceId, until: number) {
@@ -121,17 +145,25 @@ export class Dialogues {
   private advance(run: DialogueRun, time: number, host: DialogueHost) {
     const dialogue = this.byId.get(run.dialogue);
     let changed = false;
+    if (run.rest !== undefined) {
+      if (time < run.rest) return false;
+      delete run.rest;
+    }
+    const crossed = new Set<string>();
     for (let hop = 0; hop < HOPS && dialogue && this.state.runs.includes(run); hop++) {
       const node: DialogueNode | undefined = this.node(run);
       if (!node) { this.state.runs = this.state.runs.filter(item => item !== run); return true; }
+      // A circuit without a wait nor a question breathes between two turns: it never floods the game.
+      if (crossed.has(node.id)) { run.rest = time + BREATH; return true; }
+      if (node.kind !== 'choice' && node.kind !== 'typed' && node.kind !== 'wait') crossed.add(node.id);
       const who = 'who' in node ? speakerOf(dialogue, node) : speakerOf(dialogue, {});
       const as = who === 'zia' ? {} : { who };
       switch (node.kind) {
-        case 'start': this.follow(run, node, host); break;
+        case 'start': this.follow(run, node, host, time, 'next'); break;
         case 'say': {
           const words = node.text !== undefined ? { text: node.text } : node.say ? { say: node.say } : {};
           host.post({ do: 'zia', ...words, ...as, ...(node.mood ? { mood: node.mood } : {}), ...(node.image ? { image: node.image } : {}), ...(node.direction ? { direction: node.direction } : {}) }, node.channel);
-          this.follow(run, node, host);
+          this.follow(run, node, host, time, 'next');
           break;
         }
         case 'choice': {
@@ -143,12 +175,12 @@ export class Dialogues {
           const answer = host.answered(run.seq);
           if (answer === undefined) return changed;
           // The answer's own message was sent by the world (`choices[].send`): only the way on here.
-          this.follow(run, { next: node.choices[answer]?.next }, host);
+          this.follow(run, { ...node.choices[answer], send: undefined }, host, time, `choice.${answer}`);
           break;
         }
         case 'typed':
           if (run.seq === undefined) {
-            run.seq = host.post({ do: 'zia', text: node.text, ...as }, 'phone') || -1;
+            run.seq = (node.text !== undefined && host.post({ do: 'zia', text: node.text, ...as }, 'phone')) || -1;
             return true;
           }
           return changed;
@@ -159,11 +191,34 @@ export class Dialogues {
             changed = true;
           }
           if (time < run.until) return changed;
-          this.follow(run, node, host);
+          this.follow(run, node, host, time, 'next');
           break;
-        case 'mood': host.mood(who, node.mood, node.affection); this.follow(run, node, host); break;
-        case 'face': this.face(who, node.face, time + node.seconds); this.follow(run, node, host); break;
-        case 'if': this.follow(run, (host.holds(node.if) ? node.then : node.else) ?? {}, host); break;
+        case 'mood': host.mood(who, node.mood, node.affection); this.follow(run, node, host, time, 'next'); break;
+        case 'face': this.face(who, node.face, time + node.seconds); this.follow(run, node, host, time, 'next'); break;
+        case 'if': {
+          const yes = host.holds(node.if);
+          this.follow(run, (yes ? node.then : node.else) ?? {}, host, time, yes ? 'then' : 'else');
+          break;
+        }
+        case 'cases': {
+          const at = node.cases.findIndex(item => host.holds(item.if));
+          this.follow(run, node.cases[at] ?? node.else ?? {}, host, time, at < 0 ? 'else' : `case.${at}`);
+          break;
+        }
+        case 'loop': {
+          const turns = run.loops?.[node.id] ?? 0;
+          const again = node.body !== undefined && turns < node.times
+            && (node.mode === 'times' || (node.mode === 'do' && !turns) || (node.if !== undefined && host.holds(node.if)));
+          run.loops = { ...run.loops, [node.id]: again ? turns + 1 : 0 };
+          this.follow(run, (again ? node.body : node.done) ?? {}, host, time, again ? 'body' : 'done');
+          break;
+        }
+        case 'net': {
+          const level = host.network();
+          const by = level >= ZIA_ANSWER_NETWORK ? 'good' : level > 0 ? 'weak' : 'none';
+          this.follow(run, node[by] ?? {}, host, time, by);
+          break;
+        }
         case 'end': this.follow(run, { send: node.send }, host); break;
       }
       changed = true;
@@ -172,11 +227,11 @@ export class Dialogues {
   }
 
   snapshot(): DialoguesState | undefined {
-    if (!this.state.runs.length && !this.state.faces) return undefined;
-    return { runs: this.state.runs.map(run => ({ ...run })), ...(this.state.faces ? { faces: { ...this.state.faces } } : {}) };
+    if (!this.state.runs.length && !this.state.faces && !this.state.picks) return undefined;
+    return structuredClone(this.state);
   }
 
   restore(state: DialoguesState | undefined) {
-    this.state = state ? { runs: state.runs.map(run => ({ ...run })), ...(state.faces ? { faces: { ...state.faces } } : {}) } : { runs: [] };
+    this.state = state ? structuredClone(state) : { runs: [] };
   }
 }

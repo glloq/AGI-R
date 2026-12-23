@@ -129,7 +129,7 @@ export const ZIA_WORD_FAMILIES: readonly ZiaWordFamily[] = [
 
 /** Lower case, accents and punctuation removed, single spaces. */
 export function normalizeWords(text: string) {
-  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9*]+/g, ' ').trim();
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/[^a-z0-9*]+/g, ' ').trim();
 }
 
 /** A word without a usual French or English ending (plural, feminine), for tolerant matching. */
