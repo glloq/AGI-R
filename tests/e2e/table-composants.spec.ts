@@ -115,6 +115,7 @@ test('en jeu : la table s’ouvre avec E, garde son circuit, se câble au clavie
   const screen = room.entities.find(entity => entity.id === 'terminal')!;
   // The easiest draw: one gate, one socket.
   const easy = logicTable(0, 1), gate = easy.solution[0]!.gate;
+  Object.assign(screen, { model: 'logic-table' });
   screen.mechanism = { ...screen.mechanism, prompt: 'Câbler le circuit', circuit: { level: 0, seed: 1 } };
   await openTestRoom(page, room, { start: 'sandbox' });
   await untilPlayable(page);
@@ -141,6 +142,8 @@ test('en jeu : la table s’ouvre avec E, garde son circuit, se câble au clavie
   await expect(board).toHaveAttribute('data-circuit-held', '');
   await page.keyboard.press('Escape');
   await expect(window).toBeHidden();
+  // CIRCUIT-3: the 3D table shows the component laid, drawn as the one object it was.
+  await expect(view).toHaveAttribute('data-board', `terminal:${easy.drawer.indexOf(gate)}`);
   await view.focus();
   await page.keyboard.press('e');
   await expect(board).toHaveAttribute('data-circuit-chips', String(easy.drawer.indexOf(gate)));
@@ -156,4 +159,9 @@ test('en jeu : la table s’ouvre avec E, garde son circuit, se câble au clavie
   await expect(board, INPUT_NAMES).toHaveAttribute('data-circuit-solved', 'true');
   await expect(window.locator('.mg-status')).toContainText('Circuit juste');
   await expect(window.locator('[data-grid-restart]')).toBeDisabled();
+  // Closed: the 3D table has its lamp on, and its component still on its socket.
+  await page.keyboard.press('Escape');
+  await expect(window).toBeHidden();
+  await expect(view).toHaveAttribute('data-indicators-lit', /terminal/);
+  await expect(view).toHaveAttribute('data-board', `terminal:${easy.drawer.indexOf(gate)}`);
 });

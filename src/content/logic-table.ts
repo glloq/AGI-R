@@ -76,8 +76,19 @@ const count = (gates: readonly Gate[]) => {
   return stock;
 };
 
+/** The last draws: the game, the sheet and the 3D table ask for the same ones. */
+const drawn = new Map<string, LogicTable>();
 /** The table of a level and a draw: always solvable, never with fewer components than announced. */
 export function logicTable(level: number, seed: number): LogicTable {
+  const key = `${level}:${seed}`;
+  let table = drawn.get(key);
+  if (!table) {
+    if (drawn.size > 50) drawn.clear();
+    drawn.set(key, table = draw(level, seed));
+  }
+  return table;
+}
+function draw(level: number, seed: number): LogicTable {
   const { inputs, gates, sockets, extra } = LEVELS[Math.min(TABLE_LEVELS - 1, Math.max(0, Math.round(level)))]!;
   const next = random(seed * 8 + level + 1);
   const pick = (n: number) => Math.floor(next() * n);
