@@ -83,7 +83,9 @@ Une option de plus, `beacon` : trois lampes sur un mât, derrière ou devant la 
 
 « + Panne à réparer » : la machine s'arrête après dix pièces, sa colonne lumineuse passe au rouge, et R-01 la relance avec le bouton vert posé dessus (`content/line-fault.ts`). Rien de nouveau dans le moteur : le capteur de sortie, un compteur, un comparateur vers « marche », et un bouton qui remet le compteur à zéro. Tout se lit et se change dans Orchestrer, le nombre de pièces compris. Montré sur le lavage de l'atelier des cubes.
 
-## Retirer un ajout (lot 22)
+## Retirer un ajout (lots 22 et 23)
+
+Dans la fiche, chaque ajout est un bouton à deux états : « + » l'ajoute, « ✓ » le retire (`content/machine-additions.ts`).
 
 Supprimer un tapis de sécurité, un bouton d'arrêt, une panne ou une borne qui coupe retire aussi les blocs logiques posés pour lui (`content/line-removal.ts`), et la machine repart avec ce qui la commandait avant. Avant ce lot, sa porte « ET » l'attendait toujours et la ligne restait arrêtée. Seuls les blocs en coulisses qui ne servent qu'à une ligne sont concernés.
 
@@ -97,7 +99,7 @@ Supprimer un tapis de sécurité, un bouton d'arrêt, une panne ou une borne qui
 
 ## Tapis de sécurité (lot 19)
 
-« + Tapis de sécurité » pose devant la machine un tapis (`safety-mat`, une zone qui se voit) : elle s'arrête tant que R-01 est dessus, et repart seule. Son bord s'éclaire. Posé seul, c'est une zone à relier comme les autres. L'atelier des cubes en a un devant la soudure.
+« + Tapis de sécurité » pose devant la machine un tapis (`safety-mat`, une zone qui se voit) : elle s'arrête tant que R-01 est dessus, et repart seule. Son bord s'éclaire. Un bras peut en avoir un aussi. Posé seul, c'est une zone à relier comme les autres. L'atelier des cubes en a un devant la soudure.
 
 ## Filmeuse (lot 18)
 

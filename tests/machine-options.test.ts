@@ -6,6 +6,7 @@ import { fittingsFor, otherEnd, plug, plugsOf, plugTargets, portsOf, unplug, wit
 import { usualPorts, wirable, wire, wiringNote } from '../src/content/fitting-wiring';
 import { supplied, withoutSupply, withSupply } from '../src/content/fitting-supply';
 import { withCounter, withSensor } from '../src/content/part-sensors';
+import { additionsOf, withoutAddition } from '../src/content/machine-additions';
 import { withoutEntities } from '../src/content/entity-uses';
 import { withFault } from '../src/content/line-fault';
 import { withGuard } from '../src/content/line-guard';
@@ -211,6 +212,25 @@ describe('what was added to a machine, once deleted (USINE-3)', () => {
     }
   });
 
+  it('is found again on its machine, and taken off in one click', () => {
+    let now: Room = insertPrefab(room([]), 'pack-line', [0, 0, 0]);
+    const machine = now.entities.find(entity => entity.model === 'laser-marker')!;
+    const had = Object.keys(additionsOf(now, machine));
+    const bare = now;
+    const add = { guard: withGuard, fault: withFault, stop: withLineStop, counter: withCounter };
+    for (const make of Object.values(add)) { const made = make(now, machine.id); if (typeof made === 'string') throw new Error(made); now = made.room; }
+    expect(Object.keys(additionsOf(now, machine)).sort()).toEqual([...had, 'counter', 'fault', 'guard', 'out', 'stop'].sort());
+    expect(withoutAddition(now, machine, 'out')).toMatch(/commande encore/);
+    for (const addition of ['stop', 'counter', 'guard', 'fault', 'out'] as const) {
+      const left = withoutAddition(now, machine, addition);
+      if (typeof left === 'string') throw new Error(`${addition} : ${left}`);
+      now = roomSchema.parse(left);
+      expect(additionsOf(now, machine)[addition]).toBeUndefined();
+    }
+    expect(now.entities.map(entity => entity.id)).toEqual(bare.entities.map(entity => entity.id));
+    expect(now.links).toHaveLength(bare.links.length);
+  });
+
   it('keeps the others when several are on one machine', () => {
     const laid = insertPrefab(room([]), 'pack-line', [0, 0, 0]);
     const packer = laid.entities.find(entity => entity.model === 'carton-packer')!.id;
@@ -262,6 +282,39 @@ describe('a machine that opens cartons (USINE-3)', () => {
   it('gives fewer when none is left at the arrival, and the line goes on', () => {
     expect(run(2, 120).made).toBeGreaterThan(8);
   });
+});
+
+it('still knows its post once a mat was added, and is freed of it alone (USINE-3)', () => {
+  const laid = room([press({ id: 'presse' }), post()]);
+  const cut = withSupply({ ...laid, links: [] } as Room, 'presse', 'borne');
+  if (typeof cut === 'string') throw new Error(cut);
+  const guard = withGuard(cut, 'presse');
+  if (typeof guard === 'string') throw new Error(guard);
+  // A second mat's worth of gates: the button of a line, a breakdown… the post is found through them all.
+  const more = { ...guard.room, entities: guard.room.entities.map(entity => (entity.id === guard.mat ? { ...entity, model: 'part-sensor' } as Entity : entity)) };
+  const twice = withGuard(more, 'presse');
+  if (typeof twice === 'string') throw new Error(twice);
+  expect(supplied(twice.room, 'presse', 'borne')).toBe(true);
+  const free = withoutSupply(twice.room, 'presse', 'borne');
+  if (typeof free === 'string') throw new Error(free);
+  expect(supplied(free, 'presse', 'borne')).toBe(false);
+  const world = new World(roomSchema.parse(free));
+  const [x, , z] = get(free, twice.mat).position;
+  const at = (to: number) => { world.player[0] = x; world.player[2] = to; for (let k = 0; k < 10; k++) world.step(0, 0, 1 / 60); return world.inputValue('presse', 'in'); };
+  expect(at(z)).toBe(false);
+  expect(at(z + 3)).toBe(true);
+});
+
+it('stops an arm too while R-01 is before it (USINE-3)', () => {
+  const laid = insertPrefab(room([]), 'transfer-line', [0, 0, 0]);
+  const arm = laid.entities.find(entity => entity.mechanism?.type === 'part-arm')!.id;
+  const made = withGuard(laid, arm);
+  if (typeof made === 'string') throw new Error(made);
+  const world = new World(roomSchema.parse(made.room));
+  const [x, , z] = get(made.room, made.mat).position;
+  const at = (to: number) => { world.player[0] = x; world.player[2] = to; for (let k = 0; k < 10; k++) world.step(0, 0, 1 / 60); return world.inputValue(arm, 'in'); };
+  expect(at(z)).toBe(false);
+  expect(at(z + 2)).toBe(true);
 });
 
 describe('a machine that breaks down (USINE-3)', () => {

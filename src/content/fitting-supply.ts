@@ -14,13 +14,21 @@ import { ruleActions, ruleSources, writeRule } from './wiring-rules';
 export const cuts = ({ model, mechanism }: Pick<Entity, 'model' | 'mechanism'>) => (mechanism ? ports[mechanism.type].output === 'boolean' : model === 'utility-post');
 
 type Wires = Pick<Room, 'entities' | 'links'>;
-/** The wire of `post` on the way to « marche » of the machine: straight to it, or through one gate « ET ». */
+/** The wire of `post` on the way to « marche » of the machine: straight to it, or through gates « ET », each of which can stop it. */
 function supplyWire(room: Wires, machine: string, post: string) {
-  const last = room.links.find(link => link.to === machine && link.input === 'in');
-  if (!last || last.from === post) return last && { last };
-  const gate = room.entities.find(entity => entity.id === last.from);
-  const first = gate?.mechanism?.type === 'and' ? room.links.find(link => link.to === gate.id && link.from === post) : undefined;
-  return first && { last, gate: gate! };
+  type Link = Room['links'][number];
+  const seen = new Set<string>();
+  const follow = (last: Link | undefined): { readonly last: Link; readonly gate?: Room['entities'][number] } | undefined => {
+    if (!last || last.from === post) return last && { last };
+    const gate = room.entities.find(entity => entity.id === last.from);
+    if (gate?.mechanism?.type !== 'and' || seen.has(gate.id)) return undefined;
+    seen.add(gate.id);
+    const into = room.links.filter(link => link.to === gate.id);
+    if (into.some(link => link.from === post)) return { last, gate };
+    for (const link of into) { const found = follow(link); if (found) return found; }
+    return undefined;
+  };
+  return follow(room.links.find(link => link.to === machine && link.input === 'in'));
 }
 
 /** Whether the machine stops when `post` is off. */
