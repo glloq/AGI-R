@@ -88,6 +88,9 @@ test('poignées de l’outil : flèche visée, paramètre le long de l’axe, an
   expect(arrowAt([0.6, 1, 5], [0, 0, -1], center, 1, 0.05)).toBe('x');
   expect(arrowAt([0, 1.6, 5], [0, 0, -1], center, 1, 0.05)).toBe('y');
   expect(arrowAt([2, 1, 5], [0, 0, -1], center, 1, 0.05)).toBeUndefined();
+  // From above, the vertical arrow points at the eye and covers the object: it is not caught, the others are.
+  expect(arrowAt([0, 6, 0], [0.02, -1, 0], center, 1, 0.12)).toBeUndefined();
+  expect(arrowAt([0, 6, 0], [0.12, -1, 0], center, 1, 0.12)).toBe('x');
   // Dragging along Y: the parameter is the height reached on the vertical axis.
   expect(rayAxis([3, 1.7, 0], [-1, 0, 0], center, 'y')!.t).toBeCloseTo(0.7, 9);
   expect(rayAxis([0, 5, 0], [0, -1, 0], center, 'y')).toBeUndefined();

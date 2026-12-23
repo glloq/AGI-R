@@ -1447,6 +1447,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     future.length = 0;
     const previous = draft;
     draft = accepted;
+    hideNewCeilings(previous, draft);
     show(draft, previous);
     const taken = takenDoors(previous, draft);
     const locked = exitsLocked ? lockedExitsText(previous, draft) : undefined;
@@ -1473,6 +1474,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     commit({ ...draft, entities: draft.entities.map(item => item.id === id ? change(item) : item) });
   }
 
+  /** LIENS-22 (docs/140): with « Masquer les plafonds » on, the ceiling of a new room is hidden too: its floor can be furnished at once. */
+  function hideNewCeilings(before: Room, now: Room) {
+    if (!viewAids().ceilings) return;
+    const known = new Set(before.entities.map(item => item.id));
+    for (const item of now.entities) if (item.structure === 'ceiling' && !known.has(item.id)) hidden.add(item.id);
+  }
   function travel(previous: Room[], next: Room[]) {
     const target = previous.pop();
     if (!target || !draft) return;
@@ -1480,6 +1487,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const before = draft;
     const robot = selected !== undefined && selected === robotObjectId(before);
     draft = target;
+    hideNewCeilings(before, draft);
     show(draft, before);
     select(robot ? robotObjectId(draft) : keptChoice(selected));
   }
