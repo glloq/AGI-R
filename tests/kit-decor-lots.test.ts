@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { kitAssetFor, kitAssetIds } from '../src/content/asset-kit';
+import { kitAssets } from '../src/content/kit-catalog';
 import { kitBuilders } from '../src/rendering/kit/assets';
 import { buildKitAsset } from '../src/rendering/kit/build';
 import { DECOR_LOTS } from '../src/rendering/kit/decor-index';
@@ -32,6 +33,12 @@ it('un objet de décor non chargé est une boîte à sa taille, puis son modèle
   expect(buildKitAsset('fire-extinguisher' as never, spec).body.triangles).toBeGreaterThan(12);
   await loadAllKitAssets();
   for (const id of decorIds) expect(kitBuilders[id as keyof typeof kitBuilders], id).not.toBe(kitBuilders.block);
+});
+
+// The contact shadows of a level build a model with its hidden faces: over the budget there, the level stops.
+it('chaque objet tient dans son budget de triangles, même avec ses faces cachées (USINE-3)', async () => {
+  await loadAllKitAssets();
+  for (const id of kitAssetIds) expect(() => buildKitAsset(id, { size: [...kitAssets[id].size], color: '#808080' }, true), id).not.toThrow();
 });
 
 it('les salles du jeu publié n’utilisent aucun lot de décor', () => {

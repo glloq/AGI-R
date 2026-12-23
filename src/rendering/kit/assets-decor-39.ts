@@ -216,11 +216,11 @@ const packer: Model = {
       for (const x of [-0.62, 0.62]) m.box([x, 1.1, side * 0.52], [0.1, 0.98, 0.1], c.dark);
     }
     m.box([0, 1.68, 0], [1.4, 0.2, 1.2], c.base);
-    m.prism([0, 0, 0], 1, 1.78, 1.9, 0.12, 8, darkSteel);
-    m.prism([0, 0, 0], 1, 1.36, 1.58, 0.075, 8, darkSteel);
+    m.prism([0, 0, 0], 1, 1.78, 1.9, 0.12, 6, darkSteel);
+    m.prism([0, 0, 0], 1, 1.36, 1.58, 0.075, 6, darkSteel);
     // The flat cartons that wait at the back, in their rack.
     m.box([0, 0.66, -0.5], [0.8, 0.06, 0.18], darkSteel);
-    for (let k = 0; k < 5; k++) m.box([(k % 2) * 0.02, 0.98, -0.565 + k * 0.03], [0.62, 0.58, 0.02], k % 2 ? straw : rgb('#b98a4e'));
+    for (let k = 0; k < 4; k++) m.box([(k % 2) * 0.02, 0.98, -0.565 + k * 0.035], [0.62, 0.58, 0.02], k % 2 ? straw : rgb('#b98a4e'));
     // A window of bars in front, and the drawing of a carton on the beam.
     for (const y of [0.78, 1.12]) m.box([0, y, 0.55], [1.16, 0.03, 0.03], hazard);
     m.box([0, 1.68, 0.6 - 0.004], [0.2, 0.14, 0.006], straw);

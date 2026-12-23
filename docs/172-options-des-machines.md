@@ -55,6 +55,10 @@ Toutes à cheval sur un tapis de 60 cm dont le dessus est à 50 cm, le long de x
 - Plus de place : le message le dit et demande d'allonger le tapis.
 - Les tapis en pente gardent la pose ordinaire. Au-delà de 90 cm de haut, la machine garde sa taille et ses pieds ne touchent plus le sol.
 
+## Atelier des cubes (lot 5)
+
+Carte `?scene=cubes` (`content/maps/cubes.ts`) : la ligne de tri et d'emballage au fond ; devant, une butée espace les pièces (elle s'ouvre quand la zone avant la soudure est vide et que la soudure ne travaille pas), puis soudure, balance et élévateur vers un tapis haut. Vue large : 69 appels, 22 000 triangles. Pour qu'une butée ne laisse pas passer deux pièces collées, sa durée (1 s) dépasse le temps qu'une pièce met à atteindre la zone qui la commande.
+
 ## Usine
 
 Un marqueur laser suit le refroidissement (étape 7 ; le terminal en montre neuf). Trois bornes contre le mur nord, onze branchements, deux armoires (broyeur et four), et un capteur à la sortie du marquage qui allume le voyant « Palettisation » du terminal.
