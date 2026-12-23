@@ -11,7 +11,7 @@ export type NodeLook = Exclude<DialogueNodeKind, 'say'> | DialogueChannel;
 export const lookOf = (node: DialogueNode): NodeLook => (node.kind === 'say' ? node.channel : node.kind);
 
 export const LOOKS: Readonly<Record<NodeLook, { readonly icon: string; readonly short: string; readonly name: string; readonly colour: string; readonly hint: string }>> = {
-  start: { icon: '▶', short: 'Départ', name: 'Départ', colour: '#a6d84f', hint: 'Où le dialogue commence quand Orchestrer le lance' },
+  start: { icon: '▶', short: 'Départ', name: 'Départ', colour: '#a6d84f', hint: 'Où le dialogue commence, et ce qui le lance' },
   phone: { icon: '📱', short: 'Téléphone', name: 'Téléphone', colour: '#62c98a', hint: 'L’IA écrit sur le téléphone ; sans réseau, le message attend' },
   notify: { icon: '🔔', short: 'Notification', name: 'Notification', colour: '#5fb3e8', hint: 'Une notification en haut de l’écran, sans réponse' },
   speaker: { icon: '🔊', short: 'Haut-parleur', name: 'Haut-parleur', colour: '#f08a5d', hint: 'L’IA parle par le haut-parleur de la pièce, même hors réseau' },

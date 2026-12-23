@@ -278,7 +278,7 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
   toolbar.setAttribute('aria-label', 'Outils du dialogue');
   toolbar.dataset.dlgToolbar = '';
   library.append(
-    h('p', { className: 'term-hint', textContent: 'Ce que disent ZIA et les autres IA, en nœuds. Quand ça commence : Orchestrer (« Lancer le dialogue »).' }),
+    h('p', { className: 'term-hint', textContent: 'Ce que disent ZIA et les autres IA, en nœuds. Ce qui lance un dialogue se choisit sur son Départ.' }),
     listHead, list);
   if (!shown.length) library.append(h('p', { className: 'term-hint', textContent: `${aiCast[chosenWho].name} n’a pas encore de dialogue : « ${add.textContent} » ou « Modèles… » en haut.` }));
 
@@ -823,7 +823,7 @@ function levelDialogues(room: Room, all: readonly Dialogue[], open: (id: string)
   box.dataset.dlgLevel = '';
   box.append(h('h3', { textContent: `Dialogues du niveau (${all.length})` }));
   if (!all.length) {
-    box.append(h('p', { className: 'term-hint', textContent: 'Un dialogue est une conversation en nœuds : messages, choix, réponse écrite, humeur. « ＋ Dialogue » en crée un ; Orchestrer le lance (« Lancer le dialogue »).' }));
+    box.append(h('p', { className: 'term-hint', textContent: 'Un dialogue est une conversation en nœuds : messages, choix, réponse écrite, humeur. « ＋ Dialogue » en crée un ; ce qui le lance se choisit sur son Départ.' }));
     return box;
   }
   const list = h('ul', { className: 'dlg-level-list' });

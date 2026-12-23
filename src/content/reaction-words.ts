@@ -78,7 +78,12 @@ const stateWords: Partial<Record<NonNullable<Entity['mechanism']>['type'], State
   conveyor: ['se met à tourner', 's’arrête', 'tourne', 'ne tourne pas'],
   decal: ['apparaît', 'disparaît', 'est visible', 'n’est pas visible'],
 };
+/** What a terminal says « oui » to: its game won, or its question answered (LIENS-31). */
+const solvedWords = (game: boolean): StateWords => game
+  ? ['voit son jeu gagné', 'revient à zéro', 'a son jeu gagné', 'n’a pas son jeu gagné']
+  : ['reçoit la bonne réponse', 'revient à zéro', 'a reçu la bonne réponse', 'n’a pas reçu la bonne réponse'];
 const wordsOf = (entity: Pick<Entity, 'mechanism'> | undefined): StateWords =>
+  entity?.mechanism?.type === 'terminal' ? solvedWords(entity.mechanism.grid !== undefined) :
   detects(entity) ? ['détecte', 'ne détecte plus', 'détecte', 'ne détecte pas']
     : (entity?.mechanism && stateWords[entity.mechanism.type]) ?? ['passe à oui', 'passe à non', 'est à oui', 'est à non'];
 /** What the player does to it: a key is picked up, a block pushed, anything else operated. */
