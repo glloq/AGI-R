@@ -46,7 +46,7 @@ Demande de greg (2026-12-23, 20 h 01) : « chercher à prévoir tous les branche
 - La borne a les neuf points : quatre devant, quatre sur ses côtés, l'extraction dessus. La baie serveur, la baie de calcul et le panneau de brassage donnent le réseau ; le transformateur et l'onduleur, l'électricité ; la grille de caniveau, l'évacuation.
 - Presse, élévateur et pousseur n'ont rien derrière leurs points : une petite plaque les porte (`open` du modèle).
 - Dans la fiche, les points habituels de la machine sont en tête, les autres repliés sous « Autres branchements ».
-- Un niveau déjà fait garde ses machines telles quelles. Depuis le lot 31, un niveau peut avoir 128 tracés, assez pour tout brancher : l'Usine en compte 56 une fois toutes ses machines reliées, l'atelier des cubes 60. La fiche dit combien de points sont branchés, sur la machine et dans le niveau.
+- Un niveau déjà fait garde ses machines telles quelles. Depuis le lot 31, un niveau peut avoir 128 tracés, assez pour tout brancher : l'Usine en compte 58 une fois toutes ses machines reliées, l'atelier des cubes 60. La fiche dit combien de points sont branchés, sur la machine et dans le niveau.
 
 ## Tapis, station de charge et terminal (lot 26)
 
@@ -196,7 +196,7 @@ La première finit la ligne de tri et d'emballage, la seconde commence la ligne 
 
 Un marqueur laser suit le refroidissement (étape 7 ; le terminal en montre neuf). Quatre bornes contre le mur nord, douze branchements, quatre armoires (broyeur, four et les deux bras), et un capteur à la sortie du marquage qui allume le voyant « Palettisation » du terminal et fait avancer un compteur.
 
-Les deux tapis de la chaîne ont leur moteur, et le terminal, l'électricité et le réseau (lot 27).
+Les deux tapis de la chaîne ont leur moteur, et le terminal, l'électricité et le réseau (lot 27). L'AGV des palettes a sa station de charge dans la réserve, avec sa borne (lot 32).
 
 ## Limites
 
