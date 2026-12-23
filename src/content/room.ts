@@ -177,6 +177,17 @@ const mechanisms = z.discriminatedUnion('type', [
         accent: z.optional(color),
       })),
     }).check(z.refine(validCatalogue, 'Catalogue incompatible. Choisissez un jeu disponible pour cette génération et des choix distincts incluant ce jeu. Restaurez le profil de fenêtre de la génération.'))),
+    /**
+     * LOGIQUE-1 (docs/164): the components table. E opens a board where the player lays gates and
+     * wires until the output gives the result asked; done, it gives the terminal's answer.
+     * `level` 0 (Découverte) to 5 (Maître); `seed` draws the result (always solvable).
+     */
+    circuit: z.optional(z.strictObject({
+      level: int(0, 5),
+      seed: int(0, 999999),
+      reset: z.optional(z.literal(true)),
+      live: z.optional(z.literal(true)),
+    })),
   }),
   z.strictObject({ type: z.literal('boolean-select') }),
   /** v16: number `a`, or `b` while `select` is on (« Sélecteur de nombre »; `angle-select` before). */

@@ -66,6 +66,19 @@ export function arcadeMarqueeLayout([w, h, d]: Vec3, lift = 0.004) {
   return { center, up, normal, width: 0.92 * w, height: 0.8 * length };
 }
 
+/**
+ * LOGIQUE-1 (docs/164): the board of the components table, on its top leaning toward the player.
+ * `center` is on the face of the board; `up` runs up the slope (away from the player).
+ */
+export function logicTableLayout([w, h, d]: Vec3) {
+  const front = 0.7 * h, back = 0.9 * h;
+  const length = Math.hypot(back - front, 0.96 * d);
+  const up: [number, number, number] = [0, (back - front) / length, -0.96 * d / length];
+  const normal: [number, number, number] = [0, -up[2], up[1]];
+  const center: [number, number, number] = [0, (front + back) / 2 - h / 2, 0];
+  return { up, normal, center, width: 0.94 * w, height: length };
+}
+
 /** A screen in the room: its centre, its outward normal, its right and up axes, its size (m). */
 export interface ScreenFace {
   readonly center: Vec3;
@@ -103,6 +116,8 @@ export function screenFace(entity: Pick<Entity, 'position' | 'size' | 'yaw' | 'a
   } else if (entity.model === 'arcade-cabinet') {
     const layout = arcadeScreenLayout([w, h, d]);
     local = { center: add(layout.center, layout.axes[2], layout.half[2]), normal: layout.axes[2], up: layout.axes[1], width: layout.glass.width, height: layout.glass.height };
+  } else if (entity.model === 'logic-table') {
+    local = logicTableLayout([w, h, d]);
   } else if (entity.mechanism?.type === 'terminal') {
     const layout = terminalScreenLayout([w, h, d]);
     local = { center: add(layout.center, layout.axes[2], layout.half[2]), normal: layout.axes[2], up: layout.axes[1], width: layout.glass.width, height: layout.glass.height };

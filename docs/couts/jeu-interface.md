@@ -49,3 +49,4 @@ Par rapport à #419, le JS initial du jeu reste à 437,7 ko gzip hors démarrage
 ### Intégration Arcade sur a71c0607
 
 JS initial du jeu hors boot de 445,9 à 447,6 ko gzip. Boot stable à 25,6. [Périmètre et justification](../../tools/budget-notes/arc-validation.md).
+- **LOGIQUE-1** (2026-12-23, docs/164) : table à composants, jeu initial 443,9 → 444,1 ko gz hors boot. Le jeu (~6 ko gz) et le modèle (lot 38) à la demande ; dessin seulement quand quelque chose change, aucune boucle.

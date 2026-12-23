@@ -45,7 +45,7 @@ for (const id of ['g0', 'g2', 'g3'] as const) {
 }
 
 it('BORNES-1 · une borne par génération, sur un jeu de sa génération', () => {
-  expect(EQUIPMENT.minigame.models.map(model => model.value)).toEqual(GENERATIONS.map(id => `prefab:${cabinetKey(id)}`));
+  expect(EQUIPMENT.minigame.models.map(model => model.value)).toEqual([...GENERATIONS.map(id => `prefab:${cabinetKey(id)}`), 'prefab:logic-table']);
   const room = GENERATIONS.reduce((level, id, i) => insertPrefab(level, cabinetKey(id), [i * 1.5 - 2, 0, 0]),
     createClosedRoom('arcade', 'Arcade', { width: 8, depth: 8, height: 3 }));
   const read = roomSchema.parse(JSON.parse(JSON.stringify(room)));

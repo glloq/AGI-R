@@ -158,6 +158,8 @@ export const kitColors: Readonly<Record<string, string>> = {
   'module-dock': '#58d8a0', 'card-reader': '#58d8a0',
   'counter-button': '#e1a555', 'foot-pedal': '#e2b13c', 'pull-handle': '#d84a3a', thumbwheel: '#3a8fd8',
   keyboard: '#3a3f44', 'computer-mouse': '#3a3f44',
+  // Lot LOGIQUE-1 (docs/164): the components table.
+  'logic-table': '#4a6472',
 };
 
 /**
@@ -211,6 +213,7 @@ export const kitAssetRules = {
   'cargo-crate': PUSHED,
   terminal: { mechanisms: ['terminal'] },
   'arcade-cabinet': { mechanisms: ['terminal'] },
+  'logic-table': { mechanisms: ['terminal'] },
   'ai-console': { mechanisms: ['ai-console'] },
   floppy: { mechanisms: ['item'] },
   'exit-hatch': { mechanisms: ['exit'] },
@@ -987,7 +990,7 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   'selector-knob': 'gloss', 'scale-plate': 'metal', 'photo-sensor': 'gloss', 'aim-target': 'gloss', 'power-cell': 'metal',
   'module-dock': 'metal', 'card-reader': 'gloss',
   'counter-button': 'gloss', 'foot-pedal': 'metal', 'pull-handle': 'gloss', thumbwheel: 'gloss',
-  keyboard: 'gloss', 'computer-mouse': 'gloss',
+  keyboard: 'gloss', 'computer-mouse': 'gloss', 'logic-table': 'gloss',
   'desk-projector': 'gloss', 'pocket-projector': 'gloss', 'carousel-projector': 'gloss', 'film-projector': 'paint', 'wall-projector': 'paint', 'projection-screen': 'matte', 'tripod-canvas': 'matte',
 };
 

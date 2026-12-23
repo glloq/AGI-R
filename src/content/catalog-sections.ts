@@ -164,6 +164,7 @@ export const catalogFamilies: readonly CatalogFamily[] = [
       { id: 'enigmes', label: 'Énigmes de porte', items: [...prefab('door-key', 'key-lock', 'code-safe', 'model-safe', 'combination-padlock', 'electric-cabinet', 'door-fuse', 'door-pattern', 'door-crate', 'weighted-gate', 'transmission', 'door-photocell', 'door-scanner', 'camera-corridor', 'camera-breaker', 'printer-code', 'intercom-code', 'pa-tune', 'speaker-order', 'console', 'puzzle-pipes', 'puzzle-sliding', 'puzzle-lights')] },
       // Lot MJ-2 (docs/86): the arcade mini-games, easiest first.
       { id: 'mini-jeux', label: 'Bornes d’arcade', items: prefab(...GENERATIONS.map(cabinetKey)) },
+      { id: 'tables', label: 'Tables d’énigme', items: prefab('logic-table') },
       { id: 'optique', label: 'Optique et indices visuels', items: [...prefab('filter', 'photo-lock', 'moire', 'cipher', 'uv-clue')] },
       // Lot HABILLAGE-1: bare furniture of the kit with its objects, as one assembly (dressed-prefabs.ts).
       { id: 'mobilier', label: 'Mobilier garni', items: prefab(...Object.keys(dressings)) },

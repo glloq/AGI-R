@@ -36,6 +36,7 @@ const kitAssetLabels = {
   'floor-plate': { label: 'Plaque au sol', size: [0.6, 0.03, 0.6], category: 'mécanisme' },
   'cargo-crate': { label: 'Caisse renforcée', size: [0.5, 0.5, 0.5], category: 'décor' },
   terminal: { label: 'Console terminal', size: [0.4, 0.38, 0.22], category: 'mécanisme' },
+  'logic-table': { label: 'Table à composants', size: [0.8, 0.5, 0.56], category: 'mécanisme' },
   'arcade-cabinet': { label: 'Borne d’arcade', size: [0.62, 1.5, 0.6], category: 'mécanisme' },
   'ai-console': { label: 'Terminal de ZIA', size: [0.5, 0.5, 0.32], category: 'mécanisme' },
   floppy: { label: 'Disquette', size: [0.12, 0.02, 0.12], category: 'mécanisme' },
