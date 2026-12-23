@@ -1,5 +1,8 @@
 import type { AiCastId } from '../content/ai-cast';
 import type { Slimes, SlimeHost } from './slimes';
+import type { PartFlow } from './part-flow';
+import { mobileRobot } from '../content/mobile-robots';
+import { hasParts } from '../content/parts';
 import { Dialogues, DIALOGUE_SILENT, type DialogueHost } from './dialogues';
 import { swingBodies } from '../content/door-swing';
 import { capsuleBodies, capsuleDock, capsuleExitHeading, insideCapsule, onCapsuleContacts, type CapsuleMechanism } from '../content/capsule';
@@ -375,6 +378,8 @@ export class World {
   });
   private readonly plates: Entity[];
   private readonly zones: Entity[];
+  /** Robots of the kit that travel on a route: what a zone set on vehicles watches for. */
+  private readonly vehicles: readonly Entity[];
   /** Hidden teleports between ducts (PL-11). */
   private readonly teleports: Entity[];
   /** Where R-01 stood when the level began (PL-21): a « déconnexion » sends it back there. */
@@ -672,6 +677,7 @@ export class World {
     }
     this.plates = this.room.entities.filter(entity => entity.mechanism?.type === 'plate');
     this.zones = this.room.entities.filter(entity => entity.mechanism?.type === 'zone');
+    this.vehicles = this.room.entities.filter(entity => entity.route && mobileRobot(entity));
     this.pits = this.zones.filter(entity => entity.mechanism?.type === 'zone' && entity.mechanism.pit);
     this.checkpoints = this.zones.filter(entity => entity.mechanism?.type === 'zone' && entity.mechanism.checkpoint);
     this.teleports = this.room.entities.filter(entity => entity.mechanism?.type === 'teleport');
@@ -806,6 +812,14 @@ export class World {
       for (const variable of program.variables) if (variable.scope === 'game' && !this.globals.has(variable.id) && variable.initial !== undefined) this.globals.set(variable.id, variable.initial);
     }
     if (this.capsules.start) this.startInCapsule(this.capsules.start);
+    if (hasParts(this.room.entities)) this.parts = new (family('parts'))(this.room.entities, {
+      input: (id, port) => this.inputValue(id, port),
+      beltSpeed: id => this.conveyors.speed(id),
+      position: entity => this.position(entity),
+      turn: id => this.animation?.turn(id) ?? 0,
+      clear: this.clearOfRobot,
+      player: this.player,
+    });
     if (this.room.entities.some(entity => entity.slime)) this.slimes = new (family('slimes'))(this.room.entities, this.slimeHost());
     this.touch();
   }
@@ -1214,6 +1228,7 @@ export class World {
       ...([...this.routeWaits.values()].some(value => value > 0) ? { routeWaits: Object.fromEntries([...this.routeWaits].filter(([, value]) => value > 0)) } : {}),
       ...([...this.trapClocks.values()].some(clock => clock.down || clock.seconds > 0) ? { traps: Object.fromEntries([...this.trapClocks].filter(([, clock]) => clock.down || clock.seconds > 0).map(([id, clock]) => [id, { ...clock }])) } : {}),
       ...(this.slimes ? { slimes: this.slimes.snapshot() } : {}),
+      ...(this.parts ? { parts: this.parts.snapshot() } : {}),
       ...(this.checkpoint ? { checkpoint: copyPlace(this.checkpoint) } : {}),
       ...(this.safe ? { safe: [copyPlace(this.safe), copyPlace(this.safeNow ?? this.safe)] as [SafePlace, SafePlace] } : {}),
       ...(this.conveyors.count ? { conveyors: this.conveyors.state } : {}),
@@ -1307,6 +1322,7 @@ export class World {
     this.trapClocks.clear();
     for (const [id, clock] of Object.entries(state.traps ?? {})) this.trapClocks.set(id, { ...clock });
     if (state.slimes && !this.slimes?.restore(state.slimes)) return false;
+    if (state.parts && !this.parts?.restore(state.parts, id => this.outputs.get(id) === true)) return false;
     const [safe, safeNow] = (state.safe ?? []).map(copyPlace);
     if (state.safe && !this.pits.length) return false;
     if (state.checkpoint && !this.checkpoints.length) return false;
@@ -2624,6 +2640,8 @@ export class World {
   /** What the animation engine may ask of the world: signals, solids that move, the robot's real actions. */
   /** Slimes of the room (docs/147); undefined in a room without one. */
   slimes: Slimes | undefined;
+  /** Pieces of the production lines (docs/161); undefined in a room without one. */
+  parts: PartFlow | undefined;
   /** What slimes just did, for their sounds; the page takes them (SLIME-2). */
   readonly slimeCues: { readonly entity: string; readonly event: SlimeEvent }[] = [];
   private slimeHost(): SlimeHost {
@@ -2681,6 +2699,17 @@ export class World {
             if (!body.solid) continue;
             const place = this.position(body);
             for (const block of pushables) hit ||= overlaps(place, body.size, this.position(block), block.size);
+          }
+        }
+        // The vehicles of a production line keep their distance: one waits behind the other.
+        const mine = this.parts?.carries(id) ? this.entities.get(id) : undefined;
+        if (!hit && mine) {
+          const next = this.position(mine);
+          for (const other of this.vehicles) {
+            if (other === mine || !this.parts!.carries(other.id)) continue;
+            const at = this.position(other);
+            const before = Math.hypot(mine.position[0] + sx - at[0], mine.position[2] + sz - at[2]);
+            hit ||= overlaps(next, mine.size, at, other.size) && Math.hypot(next[0] - at[0], next[2] - at[2]) < before;
           }
         }
         current[0] = sx; current[1] = sy; current[2] = sz;
@@ -2761,7 +2790,7 @@ export class World {
           if (dz !== 0 && this.canStand(this.player[0], this.player[2] + dz)) { this.player[2] += dz; this.moving = true; carriedZ += dz; }
         }
         const cargo = this.blocks.cargo(belt, locate);
-        if (cargo.length) occupied = true;
+        if (cargo.length || this.parts?.onBelt(belt.id)) occupied = true;
         // A block is not carried into the robot.
         const free = this.clearOfRobot;
         if (dx !== 0 || dz !== 0) for (const block of cargo) shifted = this.blocks.carry(block, dx, dz, locate, free) || shifted;
@@ -3268,6 +3297,13 @@ export class World {
 
   /** The robot's centre (feet height) inside a trigger volume. */
   private inZone(entity: Entity) {
+    const watched = entity.mechanism?.type === 'zone' ? entity.mechanism.vehicle : undefined;
+    if (watched) {
+      return this.vehicles.some(vehicle => {
+        const [x, y, z] = this.position(vehicle);
+        return zoneHolds(entity, x, y, z) && (watched === 'any' || (watched === 'full' ? this.parts?.full(vehicle.id) ?? false : (this.parts?.loaded(vehicle.id) ?? false) === (watched === 'loaded')));
+      });
+    }
     return zoneHolds(entity, this.player[0], this.player[1] + 0.05, this.player[2]);
   }
 
@@ -3628,6 +3664,11 @@ export class World {
     }
     // A9: the knocks of this tick, kept until the page takes them (a few at most: one per block).
     if (this.blocks.knocks.length && this.blockKnocks.length < MAX_KNOCKS) this.blockKnocks.push(...this.blocks.knocks.slice(0, MAX_KNOCKS - this.blockKnocks.length));
+    if (this.parts) {
+      const { outputs, moved } = this.parts.step(seconds);
+      if (outputs.length) this.commitOutputs(outputs);
+      if (moved) this.changes++;
+    }
     if (this.slimes?.step(seconds)) this.changes++;
     // Lot PF-2: falling in the dark, R-01 answers nothing until it comes back.
     if (this.sinking) return this.sink(seconds);

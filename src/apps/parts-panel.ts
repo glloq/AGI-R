@@ -1,0 +1,126 @@
+import { armPlaces, PALLET_CARRIERS, PART_SHAPES, type PartShape } from '../content/parts';
+import type { Entity, Mechanism, Room } from '../content/room';
+import { el } from './dom';
+
+type Update = (id: string, change: (entity: Entity) => Entity, live?: boolean) => void;
+type PartMechanism = Extract<Mechanism, { type: 'part-source' | 'part-station' | 'part-arm' | 'part-exit' }>;
+
+const SHAPES: Record<PartShape, string> = {
+  cube: 'Cube', cylinder: 'Cylindre', cone: 'Cône', frustum: 'Tronc de cône', prism: 'Prisme', pyramid: 'Pyramide', icosphere: 'Icosphère', polygon: 'Polygone', granules: 'Granulés',
+};
+/** Colours a source may draw from, and places an arm may serve, at most (room.ts). */
+const MOST_COLORS = 12;
+const MOST_VEHICLES = 4;
+
+/** Whether this object is a machine of a production line with something to choose here. */
+export const hasPartsSection = (entity: Entity) => ['part-source', 'part-station', 'part-arm', 'part-exit'].includes(entity.mechanism?.type ?? '');
+
+/**
+ * « Ligne de production » of the inspector (lot USINE-1, docs/161): what a machine makes, in which
+ * colours, and which vehicles and which pile of pallets it works with. Its numbers (time, reach,
+ * places) stay in the mechanism's own fields.
+ */
+export function partsSection(entity: Entity, update: Update, room?: Room): HTMLElement {
+  const mechanism = entity.mechanism as PartMechanism;
+  const section = el('section', { className: 'form-settings platform-settings' }, el('h3', {}, 'Ligne de production'));
+  section.dataset.partsSettings = mechanism.type;
+  /** Keys set to undefined are taken off. */
+  const write = (change: Record<string, unknown>, live = false) => {
+    let next: Entity | undefined;
+    update(entity.id, item => (next = { ...item, mechanism: Object.fromEntries(Object.entries({ ...item.mechanism, ...change }).filter(([, value]) => value !== undefined)) as unknown as Mechanism }), live);
+    if (!live && next) section.replaceWith(partsSection(next, update, room));
+  };
+  const hint = (text: string) => el('p', { className: 'hint' }, text);
+  const pick = (label: string, key: string, now: string, options: readonly (readonly [string, string])[]) => {
+    const select = el('select', {}, ...options.map(([value, text]) => {
+      const option = el('option', { value }, text);
+      option.selected = value === now;
+      return option;
+    }));
+    select.setAttribute('aria-label', label);
+    select.dataset.parts = key;
+    select.onchange = () => write({ [key]: select.value || undefined });
+    return el('label', { className: 'settings-slider' }, label, select);
+  };
+  const swatch = (value: string, label: string, change: (color: string, live: boolean) => void) => {
+    const input = el('input', { type: 'color', value });
+    input.setAttribute('aria-label', label);
+    input.oninput = () => change(input.value, true);
+    input.onchange = () => change(input.value, false);
+    return input;
+  };
+  const shapes = PART_SHAPES.map(shape => [shape, SHAPES[shape]] as const);
+  const piles = (label: string, now: string | undefined) => {
+    const found = (room?.entities ?? []).filter(item => item.mechanism?.type === 'part-stock');
+    return pick(label, 'stock', now ?? '', [['', found.length ? 'Aucune' : 'Aucune (posez une pile de palettes)'], ...found.map(item => [item.id, item.label] as const)]);
+  };
+
+  if (mechanism.type === 'part-source') {
+    section.append(pick('Forme des pièces', 'shape', mechanism.shape, shapes));
+    const row = el('div', { className: 'platform-choices', role: 'group' });
+    row.setAttribute('aria-label', 'Couleurs au hasard');
+    const { colors } = mechanism;
+    colors.forEach((color, index) => {
+      const input = swatch(color, `Couleur ${index + 1}`, (value, live) => write({ colors: colors.map((old, k) => (k === index ? value : old)) }, live));
+      input.dataset.partsColor = String(index);
+      const remove = el('button', { type: 'button', className: 'platform-point-remove', title: 'Retirer cette couleur' }, '×');
+      remove.dataset.partsColorRemove = String(index);
+      remove.disabled = colors.length === 1;
+      remove.onclick = () => write({ colors: colors.filter((_, k) => k !== index) });
+      row.append(el('span', {}, input, remove));
+    });
+    const add = el('button', { type: 'button', className: 'platform-point-add' }, '+ Couleur');
+    add.dataset.partsColorAdd = '';
+    add.disabled = colors.length >= MOST_COLORS;
+    add.onclick = () => write({ colors: [...colors, '#ffffff'] });
+    row.append(add);
+    section.append(el('div', { className: 'platform-group' }, el('span', { className: 'platform-label' }, 'Couleurs au hasard'), row));
+    section.append(hint('Posez un convoyeur dessous : les pièces y tombent une à une.'));
+    return section;
+  }
+  if (mechanism.type === 'part-station') {
+    section.append(pick('En ressort', 'shape', mechanism.shape ?? '', [['', 'La même forme'], ...shapes]));
+    section.append(pick('Couleur', 'color', mechanism.color ? 'set' : '', [['', 'La même couleur'], ['set', 'Repeinte en']]));
+    const select = section.querySelector<HTMLSelectElement>('[data-parts="color"]')!;
+    select.onchange = () => write({ color: select.value ? '#ffffff' : undefined });
+    if (mechanism.color) {
+      const input = swatch(mechanism.color, 'Couleur de la peinture', (color, live) => write({ color }, live));
+      input.dataset.partsPaint = '';
+      select.after(input);
+    }
+    section.append(hint('Placez la machine au milieu d’un convoyeur : elle arrête chaque pièce qui passe dessous.'));
+    return section;
+  }
+  if (mechanism.type === 'part-exit') {
+    section.append(piles('Rend des palettes à', mechanism.stock), hint('Les pièces et les palettes pleines qui entrent dans ce volume disparaissent. Relié à une pile (« pile à refaire » vers « marche »), il pose des palettes vides sur le véhicule arrêté là.'));
+    return section;
+  }
+  const vehicles = (room?.entities ?? []).filter(item => PALLET_CARRIERS.includes(item.model ?? ''));
+  const choose = (label: string, key: 'onto' | 'from' | 'empties', now: readonly string[], help: string) => {
+    const list = el('div', { className: 'platform-choices', role: 'group' }, ...vehicles.map(item => {
+      const on = now.includes(item.id);
+      const button = el('button', { type: 'button', className: 'platform-choice', title: item.label }, item.label);
+      button.dataset[{ onto: 'partsOnto', from: 'partsFrom', empties: 'partsEmpties' }[key]] = item.id;
+      button.setAttribute('aria-pressed', String(on));
+      button.disabled = !on && (armPlaces(mechanism).includes(item.id) || now.length >= MOST_VEHICLES);
+      button.onclick = () => {
+        const next = on ? now.filter(id => id !== item.id) : [...now, item.id];
+        write({ [key]: key !== 'onto' && !next.length ? undefined : next });
+      };
+      return button;
+    }));
+    list.setAttribute('aria-label', label);
+    section.append(el('div', { className: 'platform-group' }, el('span', { className: 'platform-label', title: help }, label), list));
+  };
+  if (!vehicles.length) section.append(hint('Posez d’abord un emplacement de palette, un AGV porte-palette ou un camion autonome : le bras charge ce qui est arrêté à sa portée.'));
+  else {
+    choose('Charge', 'onto', mechanism.onto, 'Les emplacements et véhicules qu’il remplit, le premier à portée d’abord');
+    choose('Décharge les palettes de', 'from', mechanism.from ?? [], 'Avec des fourches : il prend là les palettes pleines et les pose sur ce qu’il charge');
+    if (mechanism.from?.length) choose('Reçoit des palettes vides de', 'empties', mechanism.empties ?? [], 'Ce véhicule n’apporte que des palettes vides : le bras les range sur sa pile et n’y pose rien');
+  }
+  section.append(piles('Pile de palettes vides', mechanism.stock));
+  section.append(hint(mechanism.from?.length
+    ? 'Il débarrasse d’abord les palettes vides du camion, puis y pose les pleines. « En largeur » et « en longueur » comptent les places du camion.'
+    : 'Il prend les pièces arrêtées au bout d’un convoyeur. Un véhicule repart quand un point de son trajet « attend » ce bras.'));
+  return section;
+}

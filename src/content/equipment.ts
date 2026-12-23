@@ -17,6 +17,10 @@ import { DRESSING_ROOMS, dressings } from './dressed-prefabs';
 
 export type EquipmentFamily = 'light' | 'stairs' | 'ambience' | 'speaker' | 'camera' | 'actuator' | 'display' | 'machine' | 'projector' | 'industry' | 'platform' | 'minigame' | 'furnishing';
 
+/** Headings of the machines of a production line in « Industrie ». */
+const LINE = 'Ligne de production';
+const PALLETS = 'Palettes et véhicules';
+
 export interface EquipmentModel {
   readonly value: string;
   readonly label: string;
@@ -211,10 +215,10 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   // Lot CO-5: what moves in a workshop, from the engine's conveyor and articulated parts.
   industry: {
     name: 'Industrie',
-    short: 'Convoyeurs, bras, robots mobiles et slimes.',
-    help: 'Convoyeurs qui portent caisses et robot, bras d’atelier (le bras jaune articulé : ses articulations s’animent dans Animer), robots mobiles (« Déplacement » dans leur fiche les fait suivre des points), slimes qui suivent R-01 : de quoi monter une ligne de production.',
-    types: ['conveyor', 'articulated'],
-    assets: ['robot-arm', 'agv', 'robot-vacuum', 'quadruped', 'drone'],
+    short: 'Convoyeurs, machines, bras, robots mobiles et slimes.',
+    help: 'Convoyeurs qui portent caisses et robot, bras d’atelier (le bras jaune articulé : ses articulations s’animent dans Animer), machines de ligne qui lavent, broient, pressent et peignent des pièces, robots mobiles (« Déplacement » dans leur fiche les fait suivre des points), slimes qui suivent R-01 : de quoi monter une ligne de production.',
+    types: ['conveyor', 'articulated', 'part-source', 'part-station', 'part-merge', 'part-arm', 'part-stock', 'part-exit'],
+    assets: ['robot-arm', 'agv', 'robot-vacuum', 'quadruped', 'drone', 'pallet-agv', 'pallet-truck', 'pallet-place'],
     models: [
       { value: 'conveyor', label: 'Convoyeur' },
       // Lot BRAS-JAUNE (greg 2026-12-21): the articulated arm of Complexe's animations, alone.
@@ -227,6 +231,24 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       { value: 'kit:robot-vacuum', label: 'Aspirateur' },
       { value: 'kit:drone', label: 'Drone' },
       { value: 'slime', label: 'Slime' },
+      // Lot USINE-1 (docs/161): the machines of the « Usine » map.
+      { value: 'prefab:part-line', label: 'Petite ligne prête', group: LINE },
+      { value: 'kit:part-chute', label: 'Arrivée de pièces', group: LINE },
+      { value: 'kit:wash-tunnel', label: 'Tunnel de lavage', group: LINE },
+      { value: 'kit:part-grinder', label: 'Broyeur', group: LINE },
+      { value: 'kit:cube-press', label: 'Presse à cubes', group: LINE },
+      { value: 'kit:heat-tunnel', label: 'Four', group: LINE },
+      { value: 'kit:paint-booth', label: 'Cabine de peinture', group: LINE },
+      { value: 'kit:polish-tunnel', label: 'Polisseuse', group: LINE },
+      { value: 'kit:check-gantry', label: 'Portique de contrôle', group: LINE },
+      { value: 'part-merge', label: 'Priorité de croisement', group: LINE },
+      { value: 'part-exit', label: 'Enlèvement des pièces', group: LINE },
+      { value: 'kit:stacker-arm', label: 'Bras de palettisation', group: PALLETS },
+      { value: 'kit:fork-arm', label: 'Gros bras à fourches', group: PALLETS },
+      { value: 'kit:pallet-place', label: 'Emplacement de palette', group: PALLETS },
+      { value: 'kit:pallet-stand', label: 'Pile de palettes', group: PALLETS },
+      { value: 'kit:pallet-agv', label: 'AGV porte-palette', group: PALLETS },
+      { value: 'kit:pallet-truck', label: 'Camion autonome', group: PALLETS },
     ],
     next: 'do',
   },

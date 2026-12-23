@@ -19,6 +19,8 @@ import { applyShadowFilter, installShadowFilter, SHADOW_RADIUS } from './shadow-
 import { needsLights } from './lit-material';
 import { darkRoom, darkRooms, defaultReflections, lampShadowRule, shadowFilter, type EngineSettings } from '../content/engine-settings';
 import { acquireRenderer, releaseRenderer } from './renderer-pool';
+import { loadPartsLot, partsLot } from './parts/loader';
+import type { PartsLot } from './parts/lot';
 import { loadSlimeLot, slimeLot } from './slime/loader';
 import type { SlimeLot } from './slime/lot';
 import { Outlines, outlinedEntity } from './outline';
@@ -40,9 +42,9 @@ const WARM_SLICE = 8;
 const WARM_DRAW_WAIT = 500;
 import { contactMovers, ContactShadows, contactPatches, standingDecor, staysPut } from './contact-shadows';
 import { AnimationBinder } from './animation/binder';
-import { BeltVisual } from './animation/belt';
+import { BeltLot, BeltVisual } from './animation/belt';
 import { coneBox, ViewCone } from './animation/view-cone';
-import { kitRigs, type KitRig } from './kit/rigs';
+import { kitRigs, type KitRig, type RigWork } from './kit/rigs';
 import { CameraMount, cameraMountMaterial } from './animation/camera-mount';
 import { cameraHeadPitches, cameraWallArm, coneColour, hasBracket } from '../content/camera-aim';
 import { frontYaw } from '../runtime/surveillance';
@@ -56,7 +58,18 @@ import { BASE_FLOOR, groundAt, isSlope, STEP_HEIGHT, stairSteps, surfaceUnder } 
 /** Lab debug layers (colliders, lights, zones, optics): their module loads when one is first ticked. */
 type DebugModule = typeof import('./debug-layers');
 /** Volumes that only the editor shows: trigger zones and hidden teleports. */
-const volume = (entity: Entity) => (entity.mechanism?.type === 'zone' && !entity.mechanism.pit && !entity.mechanism.checkpoint) || entity.mechanism?.type === 'teleport';
+const volume = (entity: Entity) => (entity.mechanism?.type === 'zone' && !entity.mechanism.pit && !entity.mechanism.checkpoint) || entity.mechanism?.type === 'teleport'
+  || entity.mechanism?.type === 'part-merge' || entity.mechanism?.type === 'part-exit';
+/** A machine of a production line (docs/161): its parts follow what it does. */
+const lineMachine = (entity: Entity) => entity.mechanism?.type === 'part-source' || entity.mechanism?.type === 'part-station' || entity.mechanism?.type === 'part-arm';
+function workOf(entity: Entity, world: World): RigWork | undefined {
+  const { parts } = world;
+  if (!parts || !lineMachine(entity)) return undefined;
+  const { id } = entity;
+  if (entity.mechanism?.type === 'part-source') return { on: world.active(id) };
+  if (entity.mechanism?.type === 'part-arm') return { on: true, hand: parts.armPose(id)?.hand };
+  return { on: world.inputValue(id, 'in') !== false, share: parts.working(id)?.share };
+}
 /** A hole into the dark (lot P-3) and a checkpoint (lot P-3b) are drawn in play too, on the floor. */
 const pitOf = (entity: Entity) => entity.mechanism?.type === 'zone' && entity.mechanism.pit === true;
 const markedOnFloor = (entity: Entity) => entity.mechanism?.type === 'zone' && (entity.mechanism.pit === true || entity.mechanism.checkpoint === true);
@@ -215,7 +228,9 @@ export class View {
   private previewEngine: AnimationEngine | undefined;
   private statics: World['room']['entities'] = [];
   /** Belts over stairs merged with the static decor (ES-5): only their surface scrolls. */
+  /** Belts of conveyors merged with the decor, waiting for the lot of their picture, then the lots. */
   private staticBelts: { readonly entity: Entity; readonly belt: BeltVisual }[] = [];
+  private beltLots: BeltLot[] = [];
   /** Plain posters that never change: merged with the static decor (one draw call from the atlas). */
   private fixedPosters: ReadonlySet<string> = new Set();
   private staticMeshes: T.Mesh[] = [];
@@ -367,7 +382,7 @@ export class View {
     for (const mesh of this.staticMeshes) this.kit.release(mesh);
     this.staticCut = this.cutsStatics;
     const reached = reachedByLamps(this.roomLights.fixable);
-    const across = acrossDark(this.roomMask.dark, undefined, this.roomMask.spills);
+    const across = acrossDark(this.roomMask.dark, undefined, this.roomMask.spills, this.roomMask.ids);
     const grid = this.staticCut ? { maxEdge: FIXED_GRID, wanted: (corners: Parameters<typeof reached>[0], normal: Parameters<typeof reached>[1]) => reached(corners, normal) || across(corners, normal) } : undefined;
     // Outlined props are merged in a few ink classes (lot RENDU-1, rendering/ink-classes.ts): each
     // class draws its own number in the stencil, so the line goes around each assembly and never
@@ -1000,10 +1015,15 @@ export class View {
     }
     let posed = false;
     let indicators = false;
-    for (const { entity, belt } of this.staticBelts) {
-      const [x, y, z] = entity.position;
-      if (belt.update({ x, y, z }, world.beltTravel(entity.id), world.visible(entity))) this.changes++;
+    if (this.staticBelts.length) {
+      for (const key of new Set(this.staticBelts.map(item => item.belt.key))) {
+        const lot = new BeltLot(this.staticBelts.filter(item => item.belt.key === key));
+        this.scene.add(lot.mesh);
+        this.beltLots.push(lot);
+      }
+      this.staticBelts = [];
     }
+    for (const lot of this.beltLots) if (lot.update(id => world.beltTravel(id), entity => world.visible(entity))) this.changes++;
     this.slimes?.begin();
     for (const item of this.dynamic) {
       const { entity, object } = item;
@@ -1146,7 +1166,7 @@ export class View {
       }
       // The belt's surface scrolls by what the simulation ran (still in the editor).
       item.belt?.update(object.position, this.editable ? 0 : world.beltTravel(entity.id), object.visible);
-      if (object.visible && item.walker?.update(object, world.seconds)) {
+      if (object.visible && item.walker?.update(object, world.seconds, workOf(entity, world))) {
         this.changes++;
         this.shadowMoved(entity, object);
       }
@@ -1190,6 +1210,7 @@ export class View {
       }
     }
     this.slimes?.end(this.comic);
+    this.drawPieces(world);
     // Light through the openings follows their leaves (lot GR-5c); in the editor, every door is open.
     if (this.roomMask.openSpills(leaf => this.editable ? 1 : this.leaves.get(leaf))) this.changes++;
     // Pieces of line on a floor hatch follow it (docs/54 § 4.3).
@@ -1961,6 +1982,32 @@ export class View {
     else void loadSlimeLot().then(build, () => undefined);
   }
 
+  /** The pieces of the production lines (docs/161), drawn together; their module comes with the first ones. */
+  private pieces?: PartsLot | undefined;
+  private piecesAsked = false;
+  private drawPieces({ parts }: World) {
+    if (this.pieces && (!parts || !this.pieces.fits(parts))) {
+      this.outlines.forget(this.pieces.mesh);
+      this.pieces.dispose();
+      this.pieces = undefined;
+      this.changes++;
+    }
+    if (!parts) return;
+    if (!this.pieces) {
+      const module = partsLot();
+      if (!module) {
+        if (!this.piecesAsked) void loadPartsLot().then(() => { this.changes++; }, () => undefined);
+        this.piecesAsked = true;
+        return;
+      }
+      this.pieces = new module.PartsLot(parts, this.kit.body('gloss'));
+      this.scene.add(this.pieces.mesh);
+      this.outlines.add(this.pieces.mesh, 'agi-parts');
+      this.rewarm();
+    }
+    if (this.pieces.update(parts)) this.changes++;
+  }
+
   private addEntity(entity: Entity) {
     // Markings are always drawn by the runtime: an imported model can never hide a clue.
     const marking = entity.mechanism?.type === 'decal';
@@ -1974,7 +2021,6 @@ export class View {
     if (!source && (isStatic(entity) || this.fixedPosters.has(entity.id)) && !this.editable && !this.animated.has(entity.id)) {
       if (entity.mechanism?.type === 'conveyor') {
         const belt = new BeltVisual({ ...entity, mechanism: entity.mechanism });
-        this.scene.add(belt.mesh);
         this.staticBelts.push({ entity, belt });
       }
       return false;
@@ -2133,8 +2179,8 @@ export class View {
       this.scene.add(mount.mesh);
     }
     // A mobile robot on a route or moved by a clip (lot ROBOTS-1): its body with parts that move.
-    const rig = !source && entity.model && !entity.surface && (entity.route || this.animated.has(entity.id)) ? kitRigs[entity.model] : undefined;
-    const walker = rig?.({ size: localSize(entity), color: entity.color, home: entity.position[1], takesOff: (entity.route?.points[0]?.[1] ?? 0) > 0.05 });
+    const rig = !source && entity.model && !entity.surface && (entity.route || this.animated.has(entity.id) || lineMachine(entity)) ? kitRigs[entity.model] : undefined;
+    const walker = rig?.({ size: localSize(entity), color: entity.color, home: entity.position[1], takesOff: (entity.route?.points[0]?.[1] ?? 0) > 0.05, ...(entity.mechanism?.type === 'part-source' ? { shape: entity.mechanism.shape } : {}) });
     if (walker) (object.children[0] as T.Mesh).geometry = walker.geometry;
     this.dynamic.push({ entity, object, indicator: clue ? indicator : undefined, imported: glb !== undefined, ...(own ? { own: true } : {}), ...(own?.rig ? { rig: own.rig } : {}), ...(belt ? { belt } : {}), ...(cone ? { cone } : {}), ...(mount ? { mount } : {}), ...(walker ? { walker } : {}) });
     this.scene.add(object);
@@ -3264,6 +3310,7 @@ export class View {
     this.kit.dispose();
     for (const resource of this.imported) resource.dispose();
     for (const { belt } of this.staticBelts) belt.dispose();
+    for (const lot of this.beltLots) lot.dispose();
     for (const item of this.dynamic) {
       item.rig?.dispose();
       item.belt?.dispose();
@@ -3302,6 +3349,7 @@ export class View {
     if (this.lines) floorLines()?.disposeFloorLines(this.lines);
     this.robotGhosts.geometry.dispose();
     this.robotGhosts.material.dispose();
+    this.pieces?.dispose();
     for (const resource of this.zoneResources) resource.dispose();
     for (const { screen } of this.screens.values()) screen.dispose();
     for (const { screen } of this.ziaScreens.values()) screen.dispose();

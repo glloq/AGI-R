@@ -141,6 +141,10 @@ export const catalogFamilies: readonly CatalogFamily[] = [
         kits('servo-motor', 'battery-pack'), kits('lidar-scanner', 'vision-camera'), 'kit:teach-pendant', 'kit:robot-controller', 'kit:ai-compute-rack', 'kit:printer-3d', 'kit:calibration-target',
         kits('parts-bin', 'robot-parts-bin'), kits('spare-track', 'eye-tray'), 'kit:robot-crate', kits('test-track', 'track-marks'),
       ] },
+      // Lot USINE-1 (docs/161): what makes, carries and stacks the pieces.
+      { id: 'production', label: 'Ligne de production', items: [
+        'kit:part-chute', kits('wash-tunnel', 'heat-tunnel', 'polish-tunnel', 'check-gantry'), ...kit('part-grinder', 'cube-press', 'paint-booth', 'stacker-arm', 'fork-arm', 'pallet-place', 'pallet-stand', 'pallet-agv', 'pallet-truck'), 'part-merge', 'part-exit',
+      ] },
       { id: 'serre', label: 'Serre et hydroponie', items: [
         'kit:grow-shelf', 'kit:grow-lamp', 'kit:hydroponic-rack', 'kit:nft-table', 'kit:dwc-raft-bed', 'kit:aeroponic-tower', 'kit:ebb-flow-table', 'kit:germination-cabinet', kits('seedling-tray', 'microgreens-trays'),
         'kit:tray-seeder', 'kit:rockwool-pallet', kits('tomato-plant', 'strawberry-gutter'), 'kit:mushroom-rack', kits('terracotta-pots', 'soil-bags'), 'kit:raised-bed', 'kit:potting-bench', 'kit:watering-can',
@@ -167,7 +171,7 @@ export const catalogFamilies: readonly CatalogFamily[] = [
       { id: 'optique', label: 'Optique et indices visuels', items: [...prefab('filter', 'photo-lock', 'moire', 'cipher', 'uv-clue')] },
       // Lot HABILLAGE-1: bare furniture of the kit with its objects, as one assembly (dressed-prefabs.ts).
       { id: 'mobilier', label: 'Mobilier garni', items: prefab(...Object.keys(dressings)) },
-      { id: 'divers', label: 'Ateliers et parcours', items: [...prefab('robot-arm', 'robot-arm-cell', 'bench', 'ramp', 'springboard', 'slide', 'course-steps', 'course-bridge', 'course-jumps', 'platform-path')] },
+      { id: 'divers', label: 'Ateliers et parcours', items: [...prefab('robot-arm', 'robot-arm-cell', 'part-line', 'bench', 'ramp', 'springboard', 'slide', 'course-steps', 'course-bridge', 'course-jumps', 'platform-path')] },
     ],
   },
 ];
@@ -259,6 +263,12 @@ export const functionalKit: Readonly<Partial<Record<KitAssetId, Default>>> = {
   'glass-door': slide(-1), 'fire-door': slide(-1), 'barn-door': slide(-1), 'cell-bars': slide(-1), 'elevator-leaf': slide(-1), 'elevator-doors': slide(-1), 'safe-door': slide(1),
   'airlock-door': rise, 'rollup-door': rise, portcullis: rise, 'robot-flap': rise, 'vent-cover': rise,
   'tilt-hatch': swing('+y', '-z'), 'floor-hatch': swing('-z', '+y'), drawbridge: swing('-y', '+z'), 'barrier-arm': swing('-x', '+y'),
+  // Lot USINE-1 (docs/161): the machines of a production line work as soon as a belt passes under them.
+  'part-chute': fixed({ type: 'part-source', shape: 'cube', colors: ['#ff3424', '#f2c230', '#4cd9ff'], count: 8, every: 6, size: 0.24 }),
+  'wash-tunnel': fixed({ type: 'part-station', seconds: 2 }), 'heat-tunnel': fixed({ type: 'part-station', seconds: 2 }), 'polish-tunnel': fixed({ type: 'part-station', seconds: 2 }), 'check-gantry': fixed({ type: 'part-station', seconds: 1 }),
+  'part-grinder': fixed({ type: 'part-station', seconds: 2, shape: 'granules' }), 'cube-press': fixed({ type: 'part-station', seconds: 2, shape: 'cube' }), 'paint-booth': fixed({ type: 'part-station', seconds: 2, color: '#f4f5f3' }),
+  'stacker-arm': fixed({ type: 'part-arm', onto: [], seconds: 3, reach: 1.6, columns: 3, rows: 3, layers: 2 }), 'pallet-stand': fixed({ type: 'part-stock', count: 4, low: 0 }),
+  'fork-arm': fixed({ type: 'part-arm', onto: [], seconds: 5.5, reach: 2.8, columns: 2, rows: 3, layers: 1 }),
   'wall-switch': fixed({ type: 'switch', initial: false }), 'emergency-stop': fixed({ type: 'switch', initial: false }),
   'wall-button': fixed({ type: 'timed-button', seconds: 3 }),
   // AC-8: the shaped buttons press like the wall button; the toggle and the flat switch stay on.

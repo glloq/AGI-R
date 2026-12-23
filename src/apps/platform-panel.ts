@@ -218,11 +218,12 @@ type Route = NonNullable<Entity['route']>;
 
 /** Drops the settings of points left empty (the defaults then apply), and the list when none is left. */
 function withoutLegs(route: Route): Route {
-  const legs = route.legs?.slice(0, route.points.length).map(leg => ({ ...(leg.speed !== undefined ? { speed: leg.speed } : {}), ...(leg.wait !== undefined ? { wait: leg.wait } : {}) }));
+  const legs = route.legs?.slice(0, route.points.length).map(leg => ({ ...(leg.speed !== undefined ? { speed: leg.speed } : {}), ...(leg.wait !== undefined ? { wait: leg.wait } : {}), ...(leg.on !== undefined ? { on: leg.on } : {}) }));
+  const bare = (leg: NonNullable<Route['legs']>[number]) => leg.speed === undefined && leg.wait === undefined && leg.on === undefined;
   const { legs: _legs, ...rest } = route;
   void _legs;
-  if (!legs?.some(leg => leg.speed !== undefined || leg.wait !== undefined)) return rest;
-  while (legs.length && legs[legs.length - 1]!.speed === undefined && legs[legs.length - 1]!.wait === undefined) legs.pop();
+  if (!legs?.some(leg => !bare(leg))) return rest;
+  while (legs.length && bare(legs[legs.length - 1]!)) legs.pop();
   return { ...rest, legs };
 }
 type Move = 'none' | Route['mode'];
@@ -351,6 +352,25 @@ export function movementSection(entity: Entity, update: Update, room: Room | und
     };
     list.append(el('li', {}, el('span', { className: 'platform-label' }, `Point ${index + 1}`), ...fields, remove));
     list.append(el('li', { className: 'platform-leg' }, legField('speed', 'vitesse', 'm/s', 0.1, 3, 0.1), legField('wait', 'attente', 's', 0, 30, 0.5)));
+    // Lot USINE-1 (docs/161): it stays at this point until something says yes (an arm that is done, a zone, a switch).
+    if (robot && (sources.length || leg?.on)) {
+      const until = el('select', {}, el('option', { value: '' }, 'Rien'), ...sources.map(source => {
+        const option = el('option', { value: source.entity! }, source.subject);
+        option.selected = source.entity === leg?.on;
+        return option;
+      }));
+      until.setAttribute('aria-label', `Point ${index + 1}, attend`);
+      until.title = 'Il ne repart de ce point que lorsque cet objet est actif : un bras qui a fini, une zone, un bouton';
+      until.dataset.routeUntil = String(index);
+      until.onchange = () => write(current => {
+        if (!current) return current;
+        const legs = current.points.map((_, at) => ({ ...current.legs?.[at] }));
+        if (until.value) legs[index]!.on = until.value;
+        else delete legs[index]!.on;
+        return withoutLegs({ ...current, legs });
+      });
+      list.append(el('li', { className: 'platform-leg' }, el('label', {}, 'attend', until)));
+    }
   });
   const add = el('button', { type: 'button', className: 'platform-point-add' }, '+ Point');
   add.dataset.routeAdd = '';

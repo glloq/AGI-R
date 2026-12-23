@@ -18,6 +18,8 @@ const scenes: readonly LabScene[] = [
   // and the public link opens the first one. The engine's test rooms live in tests/fixtures/.
   { key: 'complexe', label: 'Complexe', roomId: 'carte-complexe', guide: 'Carte légère : départ dans la capsule ouverte devant, accueil sur deux étages relié par la cage à tapis du tank, deux portes à bouton vers une salle rouge (caisse et plaque) et une pièce sombre (code au sol sous la lampe), étage de ZIA avec sauts, pièges, tremplin, terminal et sortie.',
     load: () => import('./maps/complexe').then(module => module.complexeRoom()) },
+  { key: 'usine', label: 'Usine', roomId: 'carte-usine', guide: 'Le hall de revalorisation des déchets de Zindustriel : huit arrivées au plafond, une par forme et chacune sur son tapis, puis lavage, broyage, presse, four, peinture et polissage. Un bras empile les cubes sur une palette, un gros bras à fourches la pose sur un camion qui part par une porte réservée. Le pupitre met la ligne en marche ; la première palette sur le camion ouvre la sortie.',
+    load: () => import('./maps/usine').then(module => module.usineRoom()) },
   { key: 'noir', label: 'Noir', roomId: 'carte-noir', guide: 'Un sous-sol sans aucune lampe : seules la lampe du robot (F), la lueur des commandes et un câble lumineux éclairent. L’interrupteur du quai allume le câble jaune, qui mène à la salle des pompes et l’ouvre. Éclairez le capteur avec la lampe : le local de sortie s’ouvre. Le code est écrit au mur de la salle des pompes, visible sous la lampe.',
     load: () => import('./maps/noir').then(module => module.noirRoom()) },
   // The bench of the sound engine (audio v2), last of the example maps.
@@ -72,7 +74,7 @@ export const labEntries: readonly { readonly key: string; readonly label: string
  * stays reachable by its link (`?scene=<clé>`).
  */
 export const LAB_SHOWCASE = {
-  levels: { label: 'Cartes d’exemple', keys: ['complexe', 'noir', 'acoustic-lab', 'n1', 'vide'] },
+  levels: { label: 'Cartes d’exemple', keys: ['complexe', 'usine', 'noir', 'acoustic-lab', 'n1', 'vide'] },
 } as const;
 
 export type ShowcaseGroup = keyof typeof LAB_SHOWCASE;

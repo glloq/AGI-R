@@ -8,6 +8,7 @@ import { beltSection, pitSection, rampSection, type RoomEdit } from './ramp-pane
 import { isFloorBelt } from '../content/belt-chain';
 import { isIndustrialConveyor } from '../content/conveyor-size';
 import { conveyorSection, lineSection } from './conveyor-panel';
+import { hasPartsSection, partsSection } from './parts-panel';
 import { lineOfPiece } from '../content/conveyor-line';
 import { dressingKeyFor, garnishOf, regarnish } from '../content/dressed-prefabs';
 
@@ -33,6 +34,8 @@ export function formSection(entity: Entity, update: Update, room?: Room, edit?: 
   if (!form && isFloorBelt(entity)) return beltSection(entity, update, room, edit);
   // An industrial conveyor (lot TAPIS-1): ready sizes, length, width, height in metres.
   if (!form && isIndustrialConveyor(entity)) return conveyorSection(entity, update);
+  // A machine of a production line (lot USINE-1, docs/161): shapes, colours, vehicles, pallets.
+  if (!form && hasPartsSection(entity)) return partsSection(entity, update, room);
   // SLIME-1 (docs/147): a slime, its temper and its sight.
   if (!form && entity.slime) return slimeSection(entity, update);
   // A mobile robot of the kit (lot ROBOTS-1): how it travels.

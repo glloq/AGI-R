@@ -126,7 +126,7 @@ export interface ResourceReport {
 const MOVING = new Set(['door', 'slider', 'elevator', 'push-block', 'articulated']);
 /** Mechanisms checked at every tick of the simulation (sensors, timers, moving parts, beams). */
 const CONTINUOUS = new Set(['light-sensor', 'facing-sensor', 'security-camera', 'zone', 'plate', 'weight-plate', 'receiver', 'projector',
-  'conveyor', 'signal-timer', 'tick-delay', 'timed-button', 'elevator', 'photo-reader', 'photo-matrix', 'photo-projector', 'sequence', 'push-block']);
+  'conveyor', 'signal-timer', 'tick-delay', 'timed-button', 'elevator', 'photo-reader', 'photo-matrix', 'photo-projector', 'sequence', 'push-block', 'part-source', 'part-station', 'part-merge', 'part-arm', 'part-stock', 'part-exit']);
 const OPTICS = new Set(['mirror', 'lens', 'splitter', 'prism', 'optical-filter', 'aperture']);
 /** Never reduced by a recommendation: what the player reads or a beam follows. */
 const CRITICAL_TYPES = new Set([...OPTICS, 'projector', 'receiver', 'photo-clue', 'photo-reader', 'photo-matrix', 'photo-projector',
@@ -155,7 +155,7 @@ export function familyOf(entity: Entity): ElementFamily {
   if (type === 'security-camera') return 'camera';
   if (type === 'photo-projector') return 'projector';
   if (type === 'terminal' || type === 'ai-console') return 'terminal';
-  if (type === 'conveyor') return 'conveyor';
+  if (type === 'conveyor' || type?.startsWith('part-')) return 'conveyor';
   if (type === 'speaker') return 'audio';
   if (entity.importedModel) return 'model';
   if (type && MOVING.has(type)) return 'body';
@@ -176,7 +176,7 @@ function shareOf(entity: Entity, runtime: GraphicsProfile, animated: ReadonlySet
     if (mechanism.shadows && mechanism.kind === 'spot') share.gameplay = 1;
     if (mechanism.shadows && mechanism.kind === 'point') share.decorative = 1;
   }
-  if (animated.has(entity.id) || type === 'conveyor') share.animations = 1;
+  if (animated.has(entity.id) || type === 'conveyor' || type === 'part-station' || type === 'part-arm') share.animations = 1;
   if (type === 'articulated' && entity.importedModel) share.skeletal = 1;
   if ((type && MOVING.has(type)) || entity.grippable || type === 'item') share.bodies = 1;
   if (type && CONTINUOUS.has(type)) share.continuous = 1;
