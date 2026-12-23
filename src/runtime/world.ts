@@ -54,7 +54,7 @@ import { mechanismTraits } from '../content/mechanism-traits';
 import { worldSnapshotSchema, type WorldAction, type WorldSnapshot } from './world-snapshot';
 import { clampAimFor, FOLDED_AIM, HEAD, ROBOT_MODES, type Posture, RobotBody } from './robot-body';
 import { allowedRobotModes, DEFAULT_ROBOT_MODE, startRobotMode, type RobotModeId } from '../content/robot-modes';
-import { BASE_FLOOR, GRAVITY, groundAt, groundContact, groundNormal, isSlope, JUMP_HEIGHT, jumpHeight, rampTop, slopeNormal, STEP_HEIGHT, type GroundContact } from './terrain';
+import { BASE_FLOOR, GRAVITY, groundAt, groundContact, groundNormal, isSlope, JUMP_HEIGHT, jumpHeight, rampTop, slopeNormal, STEP_HEIGHT, surfaceUnder, type GroundContact } from './terrain';
 import { NEUTRAL_SURFACE, resolveSurface, STOPPED_BELT, type SurfacePhysics } from '../content/physics-materials';
 import { meshRegistry, type MeshRegistry, type SightLayer } from './mesh-registry';
 import { sampleTracks, type TrackSamples } from './suspension';
@@ -193,6 +193,8 @@ const LANDING_SPEED = 2.5;
 const BUMP_PROBE = 0.08;
 /** Knocks of blocks kept for the page at most (A9): more in one frame would not be heard apart. */
 const MAX_KNOCKS = 8;
+/** The most the folded head goes down with a slope, m: a slope of 60 cm a metre between the rear track and the eye. */
+const HEAD_DIP = 0.24;
 /** Share of R-01's radius that reaches a hole that disconnects: its tracks, not its middle (PLATEFORMES-1). */
 export const PIT_CONTACT = 0.8;
 /** Seconds R-01 is seen falling into a pit before it comes back (lot PF-2, greg 2026-12-13). */
@@ -3147,7 +3149,7 @@ export class World {
     const axis = marking.facing[1] === 'x' ? 0 : marking.facing[1] === 'y' ? 1 : 2;
     point[axis] += (marking.facing[0] === '+' ? 1 : -1) * (decal.size[axis] / 2 + 0.01);
     const blocked = (start: Position, end: Position, ignore?: string) => this.obstruction(start, end, 0, ignore);
-    if (marking.reveal === 'robot-lamp') return this.body.lamp && illuminates(robotLampEmitter(this.player, this.heading, this.body.head, this.body.aim, ROBOT_MODES[this.body.mode].ahead, this.body.lampPower, this.size.scale), point, blocked);
+    if (marking.reveal === 'robot-lamp') return this.body.lamp && illuminates(robotLampEmitter(this.player, this.heading, this.body.head - this.headDip / this.size.scale, this.body.aim, ROBOT_MODES[this.body.mode].ahead, this.body.lampPower, this.size.scale), point, blocked);
     const light = this.lights.find(entity => entity.id === marking.light);
     return light !== undefined && this.active(light.id) && illuminates(lightEmitter(light, this.position(light)), point, blocked);
   }
@@ -3158,7 +3160,7 @@ export class World {
     const blocked = (start: Position, end: Position, ignore?: string) =>
       this.obstruction(start, end, 0, ignore ? [ignore, sensor.id] : sensor.id);
     if (sensor.mechanism?.type === 'light-sensor' && sensor.mechanism.robotLamp && this.body.lamp &&
-        illuminates(robotLampEmitter(this.player, this.heading, this.body.head, this.body.aim, ROBOT_MODES[this.body.mode].ahead, this.body.lampPower, this.size.scale), point, blocked)) return true;
+        illuminates(robotLampEmitter(this.player, this.heading, this.body.head - this.headDip / this.size.scale, this.body.aim, ROBOT_MODES[this.body.mode].ahead, this.body.lampPower, this.size.scale), point, blocked)) return true;
     if (sensor.mechanism?.type === 'light-sensor' && sensor.mechanism.projector && this.projectorLights(sensor)) return true;
     return this.lights.some(light => this.active(light.id) && illuminates(lightEmitter(light, this.position(light)), point, blocked));
   }
@@ -3373,6 +3375,29 @@ export class World {
       }
     }
     if (this.moving || this.heading !== heading) this.changes++;
+  }
+
+  /**
+   * How far the folded head goes down with the slope under it, m (greg 2026-12-23: in a duct going
+   * down, the view came out through the roof). R-01 stands at the height of its highest track; its
+   * eye, `ahead` of its centre, is over a lower floor. 0 on the flat, and with the head raised.
+   */
+  get headDip() {
+    const { folded, ahead } = ROBOT_MODES[this.body.mode];
+    if (!folded || !this.layers.slopes.length) return 0;
+    const { scale } = this.size;
+    const [x, floor, z] = [this.player[0] - Math.sin(this.heading) * ahead * scale, this.player[1], this.player[2] - Math.cos(this.heading) * ahead * scale];
+    const support = this.contact.entity;
+    // Leaving a ramp by its foot: no lower than that foot, whatever is beyond it.
+    let lowest = support?.shape === 'ramp' ? this.where(support)[1] - support.size[1] / 2 : Infinity;
+    for (const slope of this.layers.slopes) {
+      if (slope.shape !== 'ramp') continue;
+      const top = surfaceUnder(slope, this.where(slope), x, z, 0);
+      if (top !== undefined && top > floor - HEAD_DIP * scale) lowest = Math.min(lowest, top);
+    }
+    if (lowest === Infinity) return 0;
+    const ground = Math.max(lowest, groundAt(this.layers.ground, this.locate, x, z, 0.01, floor, this.barred));
+    return Math.max(0, Math.min(HEAD_DIP * scale, floor - ground));
   }
 
   /** What the battery counts of R-01's body: its mode, its arms, the thing it holds. */

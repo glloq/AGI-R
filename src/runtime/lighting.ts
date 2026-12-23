@@ -11,7 +11,7 @@ type Light = Extract<Mechanism, { type: 'light' }>;
  * it lights the floor from about 60 cm in front of the robot).
  */
 /** The head lamp: it really lights far (8 m, greg 2026-12-10, lot GR-9); the LED of the head lights about 1 m. */
-export const ROBOT_LAMP = { ahead: 0.08, range: 8, angle: Math.PI / 6 };
+export const ROBOT_LAMP = { ahead: 0.08, foldedAhead: 0.02, range: 8, angle: Math.PI / 6 };
 
 /**
  * The two powers of the head lamp (lot HJ-1, greg 2026-12-11, replaces the three of GR-10): a
@@ -60,7 +60,9 @@ export interface Emitter {
  */
 export function robotLampEmitter(player: Vec3, heading: number, head = 0, aim: readonly number[] = [0, 0, 0], ahead = 0, power: LampPower = DEFAULT_LAMP_POWER, scale = 1): Emitter {
   const { eye, direction } = headSight(player, heading, head, aim, ahead, scale);
-  const origin = eye.map((value, axis) => value + direction[axis]! * ROBOT_LAMP.ahead * scale) as Vec3;
+  // The folded head is already at the front of the tank: 8 cm further, its lamp went through the wall it touches.
+  const reach = ahead ? ROBOT_LAMP.foldedAhead : ROBOT_LAMP.ahead;
+  const origin = eye.map((value, axis) => value + direction[axis]! * reach * scale) as Vec3;
   return { origin, range: lampPower(power).range, cone: { direction, angle: ROBOT_LAMP.angle } };
 }
 

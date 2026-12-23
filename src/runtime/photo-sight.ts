@@ -70,6 +70,8 @@ export function robotSight(world: World, aim: PhotoAim) {
     const clearance = world.obstruction(eye, elevated, 0.015);
     eye[1] += height * (clearance === 1 ? 1 : Math.max(0, clearance - 0.05));
   }
+  // The folded head follows the slope under it: in a duct going down, it stays under the roof.
+  eye[1] -= world.headDip;
   return { eye, direction: sight.direction, up: sight.up };
 }
 
