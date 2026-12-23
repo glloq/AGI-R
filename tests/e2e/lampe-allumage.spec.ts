@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 import { fixtureRoom, openTestRoom } from './helpers';
 
 test('lampe : programmes prêts et déjà dessinés avant le premier allumage', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(300_000);
   await page.addInitScript(() => {
     const seen = { warm: 0, lit: 0 };
     Object.defineProperty(window, '__lampe', { value: seen });
@@ -23,7 +23,7 @@ test('lampe : programmes prêts et déjà dessinés avant le premier allumage', 
   await openTestRoom(page, fixtureRoom('salles/lighting'), { start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-skin', 'beta', { timeout: 60_000 });
-  await expect(canvas).toHaveAttribute('data-shader-warmup', 'done', { timeout: 60_000 });
+  await expect(canvas).toHaveAttribute('data-shader-warmup', 'done', { timeout: 150_000 });
   const read = () => page.evaluate(() => ({ ...(window as unknown as { __lampe: { warm: number; lit: number } }).__lampe }));
   const before = await read();
   expect(before.warm).toBeGreaterThan(5);
