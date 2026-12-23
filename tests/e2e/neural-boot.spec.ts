@@ -182,3 +182,60 @@ test('passer dans la salle suivante rouvre le mini-monde, avec le titre et le me
   expect(await page.evaluate(() => document.querySelectorAll('canvas').length)).toBe(await page.locator('.stage canvas').count());
   await expect(page.locator('[data-progress]')).toContainText('Salle 2/7');
 });
+
+test('derrière le Neural Boot, le niveau ne parle ni ne joue ; quitté, il se tait aussitôt', async ({ page }) => {
+  // N1 with a humming speaker, and ZIA who speaks for long as soon as the level starts.
+  const level = JSON.parse(readFileSync('public/game/levels/niveau-n1.json', 'utf8'));
+  level.entities.push({ id: 'hp', label: 'HP', position: [1.5, 0.9, 2], size: [0.3, 0.2, 0.2], color: '#3a3f44', solid: false,
+    soundLoop: { kind: 'machine', gain: 1 }, mechanism: { type: 'speaker', message: 'Bip.', tones: '12', seconds: 2 } });
+  level.reactions = [{ id: 'accueil', label: 'Accueil', when: [{ on: 'level-starts' }], rerun: 'ignore',
+    do: [{ do: 'zia', text: 'Bonjour R-01. Je te parle longtemps, pour que tu m’entendes encore quand le niveau recommence, et même un peu après cela.' }] }];
+  const body = JSON.stringify(level);
+  const campaign = JSON.parse(readFileSync('public/game/campaign.json', 'utf8'));
+  campaign.levels[0].bytes = Buffer.byteLength(body);
+  await page.route(/\/game\/campaign\.json/, route => route.fulfill({ json: campaign }));
+  await page.route(/\/game\/levels\/[^/]+\.json/, route => route.fulfill({ body, contentType: 'application/json' }));
+  // The voices (samples longer than 2 s played once) still going.
+  await page.addInitScript(() => {
+    const voices = new Set<AudioScheduledSourceNode>();
+    Object.assign(window, { voices });
+    const { start, stop } = AudioBufferSourceNode.prototype;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      if (!this.loop && (this.buffer?.duration ?? 0) > 2) {
+        voices.add(this);
+        this.addEventListener('ended', () => voices.delete(this));
+      }
+      start.apply(this, args);
+    };
+    AudioBufferSourceNode.prototype.stop = function (...args) {
+      voices.delete(this);
+      stop.apply(this, args);
+    };
+  });
+  const voices = () => page.evaluate(() => (window as unknown as { voices: Set<unknown> }).voices.size);
+  const canvas = page.locator('canvas[data-robot-model]');
+  const silentBehindBoot = async () => {
+    await expect(canvas).toHaveAttribute('data-held', 'true', { timeout: 60_000 });
+    await page.waitForTimeout(2000);
+    expect(await canvas.evaluate(node => {
+      const { held, simulationTicks, soundCues, ziaSpoken, soundLoops } = (node as HTMLElement).dataset;
+      return { held, simulationTicks, soundCues, ziaSpoken, soundLoops: soundLoops || undefined };
+    })).toEqual({ held: 'true', simulationTicks: '0', soundCues: undefined, ziaSpoken: undefined, soundLoops: undefined });
+    await expect(page.locator('[data-zia-notify]')).toBeHidden();
+  };
+  await page.goto('./');
+  await silentBehindBoot();
+  await enterThroughBoot(page);
+  // The player is there: ZIA's first message is heard and read.
+  await expect(canvas).toHaveAttribute('data-zia-spoken', '1:zia', { timeout: 30_000 });
+  await expect(page.locator('[data-zia-notify]')).toBeVisible();
+  expect(await voices()).toBe(1);
+  // Restarted while she speaks: her voice stops as the boot comes, long before the new room is built.
+  expect(await page.evaluate(() => {
+    document.querySelector<HTMLButtonElement>('[data-restart]')!.click();
+    return { boot: document.querySelectorAll('#neural-boot').length, voices: (window as unknown as { voices: Set<unknown> }).voices.size };
+  })).toEqual({ boot: 1, voices: 0 });
+  await silentBehindBoot();
+  await enterThroughBoot(page);
+  await expect(canvas).toHaveAttribute('data-zia-spoken', '1:zia', { timeout: 30_000 });
+});
