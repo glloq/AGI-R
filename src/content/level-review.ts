@@ -4,6 +4,8 @@ import { levelEnds, outsideRooms, outsideText, roomsOutOfReach } from './level-p
 import { planElementOf } from './floor-plan-element';
 import { storeyLabel } from './floor-plan-storeys';
 import { firesLaser } from './reaction-words';
+import { tableOf } from './logic-table';
+import { verdictOf } from './logic-solver';
 import { largestText, passagesTooSmall, type Passage } from './robot-passage';
 import type { Entity, Room } from './room';
 
@@ -62,6 +64,12 @@ export function levelReview(room: Room): readonly ReviewItem[] {
     const target = room.entities.some(entity => entity.mechanism?.type === 'projector') ? undefined : room.entities.find(entity => entity.mechanism?.type === 'receiver');
     const shot = room.reactions?.find(reaction => reaction.when.some(when => when.on === 'shot'));
     if (target || shot) items.push({ severity: 'warning', text: `${target ? `« ${target.label} » ne s’allumera pas` : `« ${shot!.label} » ne partira pas`} : R-01 n’a pas le tir laser et aucun rayon n’est émis dans le niveau.`, ...(target ? { entity: target.id } : { open: { at: 'reaction', id: shot!.id } as const }), fix: 'laser' });
+  }
+  // CIRCUIT-2: a components table whose written result no circuit of its drawer gives.
+  for (const { id, label, mechanism } of room.entities) {
+    if (mechanism?.type !== 'terminal' || !mechanism.circuit?.own) continue;
+    const { solution, sure } = verdictOf(tableOf(mechanism.circuit));
+    if (!solution && sure) items.push({ severity: 'warning', text: `« ${label} » n’a pas de solution : son résultat est impossible avec les composants du tiroir.`, entity: id });
   }
   if (!levelEnds(room)) items.push({ severity: 'todo', text: 'Rien ne termine encore ce niveau : posez une « Sortie » ou ajoutez un objectif.', tab: 'objectives', add: { piece: 'exit', label: 'Poser une sortie' } });
   items.sort((a, b) => rank[a.severity] - rank[b.severity]);

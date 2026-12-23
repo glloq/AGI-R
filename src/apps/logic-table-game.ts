@@ -5,7 +5,8 @@
  * ways: drag, or click what is taken then where it goes (arrows and Enter do the same).
  * Drawn only when something changes. Loaded when a table is opened, in the game or in the Lab.
  */
-import { GATE_WORDS, INPUT_NAMES, connect, emptyWiring, gateAt, hasPin, lampPin, logicTable, place, refusal, remove, rightRows, rowsOf, solutionWiring, solved as isSolved, valueOf, wanted, type Gate, type LogicTable, type Wiring } from '../content/logic-table';
+import { GATE_WORDS, INPUT_NAMES, connect, emptyWiring, gateAt, hasPin, lampPin, place, refusal, remove, rightRows, rowsOf, solutionWiring, solved as isSolved, tableOf, valueOf, wanted, type Gate, type LogicTable, type Wiring } from '../content/logic-table';
+import { withSolution } from '../content/logic-solver';
 import type { CircuitSettings } from '../runtime/affordance';
 import { soundEnabled } from './layout';
 import { beep } from './mini-games/beeps';
@@ -239,15 +240,18 @@ export function draw(canvas: HTMLCanvasElement, table: LogicTable, wiring: Wirin
 const sessions = new WeakMap<object, Map<string, { key: string; wiring: Wiring; edits: number }>>();
 
 export function mount(context: Omit<MiniGameContext, 'settings'>, settings: CircuitSettings): MiniGame {
-  const table = logicTable(settings.level, settings.seed);
-  const key = `${settings.level}:${settings.seed}`;
+  const table = tableOf(settings);
+  const key = JSON.stringify(settings.own ?? [settings.level, settings.seed]);
   const kept = context.session ? sessions.get(context.session) ?? new Map() : undefined;
   if (context.session && kept) sessions.set(context.session, kept);
   const previous = settings.reset ? undefined : kept?.get(context.id);
   let { wiring, edits } = previous?.key === key ? previous : { wiring: emptyWiring(table), edits: 0 };
   let solved = context.solved;
   // Solved in another visit (a saved game): the board shows its circuit.
-  if (solved && !isSolved(table, wiring)) wiring = solutionWiring(table);
+  if (solved && !isSolved(table, wiring)) {
+    const done = withSolution(table);
+    if (done) wiring = solutionWiring(done);
+  }
   let row = 0;
   let cursor: Spot | undefined;
   let held: Held | undefined;
@@ -420,11 +424,10 @@ export function mount(context: Omit<MiniGameContext, 'settings'>, settings: Circ
   };
 }
 
-/** The table as first seen, or solved, for the Lab's sheet; returns what it asks, in a few words. */
+/** The table as first seen, or solved, for the Lab's sheet. */
 export function preview(canvas: HTMLCanvasElement, settings: CircuitSettings, answer = false) {
   canvas.width = WIDTH;
   canvas.height = HEIGHT;
-  const table = logicTable(settings.level, settings.seed);
-  draw(canvas, table, answer ? solutionWiring(table) : emptyWiring(table), { row: 0, solved: true });
-  return `${table.inputs} entrées, ${table.drawer.length} composants au tiroir, ${table.solution.length} suffi${table.solution.length > 1 ? 'sent' : 't'}`;
+  const table = tableOf(settings), done = answer ? withSolution(table) : undefined;
+  draw(canvas, table, done ? solutionWiring(done) : emptyWiring(table), { row: 0, solved: true });
 }

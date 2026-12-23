@@ -44,12 +44,12 @@ const LEVELS = [
 export const TABLE_LEVELS = LEVELS.length;
 
 /** The outputs of an input over every row, one bit per row. */
-const column = (input: number, rows: number) => {
+export const inputColumn = (input: number, rows: number) => {
   let bits = 0;
   for (let row = 0; row < rows; row++) if (row >> input & 1) bits |= 1 << row;
   return bits;
 };
-const apply = (gate: Gate, a: number, b: number, full: number) =>
+export const applyGate = (gate: Gate, a: number, b: number, full: number) =>
   gate === 'and' ? a & b : gate === 'or' ? a | b : gate === 'xor' ? a ^ b : ~a & full;
 
 /** Whether `target` can be made from `signals` with at most `most` components of the stock. */
@@ -61,7 +61,7 @@ export function reaches(signals: readonly number[], stock: Readonly<Record<Gate,
     const left = { ...stock, [gate]: stock[gate] - 1 };
     for (let i = 0; i < signals.length; i++) {
       for (let j = gate === 'not' ? i : i + 1; j < (gate === 'not' ? i + 1 : signals.length); j++) {
-        const made = apply(gate, signals[i]!, signals[j]!, full);
+        const made = applyGate(gate, signals[i]!, signals[j]!, full);
         if (made === target) return true;
         if (most === 1 || made === 0 || made === full || signals.includes(made)) continue;
         if (reaches([...signals, made], left, target, most - 1, full)) return true;
@@ -83,7 +83,7 @@ export function logicTable(level: number, seed: number): LogicTable {
   const pick = (n: number) => Math.floor(next() * n);
   const rows = 1 << inputs, full = 2 ** rows - 1;
   for (;;) {
-    const signals = Array.from({ length: inputs }, (_, i) => column(i, rows));
+    const signals = Array.from({ length: inputs }, (_, i) => inputColumn(i, rows));
     const unused = new Set(signals.keys());
     const solution: { gate: Gate; from: number[] }[] = [];
     while (solution.length < gates) {
@@ -95,7 +95,7 @@ export function logicTable(level: number, seed: number): LogicTable {
       const a = draw();
       let b = a;
       if (gate !== 'not') while (b === a) b = draw();
-      const made = apply(gate, signals[a]!, signals[b]!, full);
+      const made = applyGate(gate, signals[a]!, signals[b]!, full);
       if (made === 0 || made === full || signals.includes(made)) break;
       unused.delete(a);
       unused.delete(b);
@@ -115,6 +115,37 @@ export function logicTable(level: number, seed: number): LogicTable {
     drawer.sort((a, b) => GATES.indexOf(a) - GATES.indexOf(b));
     return { inputs, sockets, drawer, target, solution };
   }
+}
+
+/** CIRCUIT-2: the most components a drawer holds, and the most sockets a board has. */
+export const MAX_DRAWER = 7;
+export const MAX_SOCKETS = 6;
+/** What the author wrote instead of a draw: the column « voulu », top to bottom, and the drawer. */
+export interface OwnCircuit {
+  readonly result: string;
+  readonly drawer: readonly Gate[];
+}
+export interface TableSettings {
+  readonly level: number;
+  readonly seed: number;
+  readonly own?: OwnCircuit | undefined;
+}
+/** The column « voulu » of a table, as it is read and saved. */
+export const resultOf = (table: LogicTable) => rowsOf(table).map(row => wanted(table, row)).join('');
+/** The table of a level: the author's, or the draw. The author's has no solution here (logic-solver.ts looks for it). */
+export function tableOf(settings: TableSettings): LogicTable {
+  const { own } = settings;
+  if (!own) return logicTable(settings.level, settings.seed);
+  const inputs = Math.log2(own.result.length);
+  const target = rowsOf({ inputs }).reduce((bits, row, at) => own.result[at] === '1' ? bits | 1 << row : bits, 0);
+  return { inputs, sockets: Math.min(MAX_SOCKETS, own.drawer.length), drawer: own.drawer, target, solution: [] };
+}
+/** The same result with one input more (it changes nothing yet) or fewer (the rows where the last one is at 0). */
+export function resized(result: string, inputs: number): string {
+  let next = result;
+  while (next.length < 1 << inputs) next = [...next].map(value => value + value).join('');
+  while (next.length > 1 << inputs) next = [...next].filter((_, at) => at % 2 === 0).join('');
+  return next;
 }
 
 /*
@@ -194,11 +225,11 @@ export function valueOf(table: LogicTable, wiring: Wiring, source: number, row: 
   if (!gate) return undefined;
   const a = valueOf(table, wiring, wiring.wires[socket * 2]!, row);
   const b = gate === 'not' ? 0 : valueOf(table, wiring, wiring.wires[socket * 2 + 1]!, row);
-  return a === undefined || b === undefined ? undefined : apply(gate, a, b, 1) as 0 | 1;
+  return a === undefined || b === undefined ? undefined : applyGate(gate, a, b, 1) as 0 | 1;
 }
 export const wanted = (table: LogicTable, row: number) => (table.target >> row & 1) as 0 | 1;
 /** Rows in the order they are read: A is the first digit, 00, 01, 10, 11. */
-export const rowsOf = (table: LogicTable) => Array.from({ length: 1 << table.inputs }, (_, n) => {
+export const rowsOf = (table: Pick<LogicTable, 'inputs'>) => Array.from({ length: 1 << table.inputs }, (_, n) => {
   let row = 0;
   for (let i = 0; i < table.inputs; i++) if (n >> (table.inputs - 1 - i) & 1) row |= 1 << i;
   return row;
@@ -214,7 +245,9 @@ export function solutionWiring(table: LogicTable): Wiring {
     wiring = place(table, wiring, table.drawer.findIndex((kind, chip) => kind === gate && !wiring.chips.includes(chip)), socket);
     from.forEach((source, k) => { wiring = connect(table, wiring, source, socket * 2 + k); });
   });
-  return connect(table, wiring, table.inputs + table.solution.length - 1, lampPin(table));
+  // No component at all: the input that gives the result goes straight to the lamp.
+  const last = table.solution.length ? table.inputs + table.solution.length - 1 : Array.from({ length: table.inputs }, (_, i) => inputColumn(i, 1 << table.inputs)).indexOf(table.target);
+  return connect(table, wiring, last, lampPin(table));
 }
 /** The solution in words, for the author: « 1 : A ET B ». */
 export function solutionWords(table: LogicTable): string[] {

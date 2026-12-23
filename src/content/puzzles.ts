@@ -24,7 +24,7 @@ export function clueUpdates(room: Pick<Room, 'entities'>, keypad: Entity, before
 export function puzzleWords(entity: Pick<Entity, 'mechanism'>): string | undefined {
   const mechanism = entity.mechanism;
   if (mechanism?.type === 'terminal' && mechanism.grid) return `${MINI_GAMES[mechanism.grid.game].label} ${sizeWords(mechanism.grid.game, mechanism.grid.size).toLowerCase()}`;
-  if (mechanism?.type === 'terminal' && mechanism.circuit) return `Circuit à câbler, ${LEVEL_WORDS[mechanism.circuit.level]!.toLowerCase()}`;
+  if (mechanism?.type === 'terminal' && mechanism.circuit) return `Circuit à câbler, ${mechanism.circuit.own ? `${Math.log2(mechanism.circuit.own.result.length)} entrées` : LEVEL_WORDS[mechanism.circuit.level]!.toLowerCase()}`;
   if (mechanism?.type === 'terminal') return `Code ${mechanism.answers[0] ?? ''}`.trim();
   if (mechanism?.type === 'sequence') return `Ordre ${mechanism.steps.map(step => step.toUpperCase()).join(' · ')}`;
   if (mechanism?.type === 'weight-plate') return `Poids ${String(mechanism.threshold).replace('.', ',')} kg ou plus`;
