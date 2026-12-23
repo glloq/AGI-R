@@ -1,0 +1,90 @@
+// LIENS-22 à 26 (docs/140) : un niveau de plusieurs pièces construit, réglé puis essayé.
+import { expect, test, type Page } from '@playwright/test';
+
+const open = async (page: Page, size = { width: 1440, height: 900 }) => {
+  await page.setViewportSize(size);
+  await page.goto('./studio/?page=studio&scene=vide&edit=1');
+  await expect(page.locator('[data-edit-mode]')).toHaveAttribute('aria-pressed', 'true', { timeout: 60_000 });
+};
+const canvas = (page: Page) => page.locator('canvas[data-robot-model]');
+/** Where a point of the level (m) is on the screen. */
+async function onScreen(page: Page, points: readonly (readonly [number, number, number])[]) {
+  await canvas(page).evaluate((view: HTMLCanvasElement, value) => {
+    delete view.dataset.tubeProbeScreen;
+    view.parentElement!.dataset.tubeProbe = value;
+  }, points.map(point => point.join(',')).join(';'));
+  await expect(canvas(page)).toHaveAttribute('data-tube-probe-screen', /,/);
+  return (await canvas(page).getAttribute('data-tube-probe-screen'))!.split(';').map(point => point.split(',').map(Number) as [number, number]);
+}
+
+test('« Tester » donne le clavier au jeu, aussi dans une fenêtre étroite', async ({ page }) => {
+  await open(page, { width: 860, height: 700 });
+  await page.locator('[data-edit-mode]').click();
+  await expect(page.locator('[data-edit-mode]')).toHaveAttribute('aria-pressed', 'false', { timeout: 60_000 });
+  await expect(canvas(page)).toBeFocused();
+  expect((await canvas(page).boundingBox())!.width).toBeGreaterThan(600);
+  const before = await canvas(page).getAttribute('data-robot-heading');
+  await page.keyboard.down('d');
+  await expect(canvas(page)).not.toHaveAttribute('data-robot-heading', before!, { timeout: 15_000 });
+  await page.keyboard.up('d');
+});
+
+test('vue de dessus : glisser un objet le déplace au sol sans le soulever ; son choisi dans l’inspecteur', async ({ page }) => {
+  await open(page);
+  await page.locator('[data-left-tab="tools"]').click();
+  await page.locator('[data-tool-family]', { hasText: 'Interact' }).click();
+  const tile = page.locator('[data-tool-tile="actuator"]');
+  if (await tile.getAttribute('aria-pressed') !== 'true') await tile.click();
+  await page.locator('[data-equipment-model="kit:card-reader"]').click();
+
+  // « Son » : the reader's sounds, chosen here and written as the atelier Sons does.
+  const sounds = page.locator('[data-object-sounds]');
+  await expect(sounds.locator('summary')).toContainText('d’origine');
+  await sounds.locator('summary').click();
+  const choice = sounds.locator('[data-sound-cue]').first();
+  await choice.selectOption('chime');
+  await expect(sounds.locator('summary')).toContainText('choisi');
+  await expect(choice).toHaveValue('chime');
+
+  // The access card that came with it: tiny, seen from above.
+  await page.locator('[data-left-tab="tree"]').click();
+  await page.locator('[data-tree-item]').filter({ hasNot: page.locator('[data-tree-item]') }).filter({ hasText: /Carte d/ }).first().click();
+  await page.getByRole('button', { name: 'Dessus' }).click();
+  await page.getByRole('button', { name: 'Déplacer', exact: true }).first().click();
+  const at = page.locator('[data-edit-position]');
+  const read = async () => Promise.all([0, 1, 2].map(async axis => Number((await at.nth(axis).inputValue()).replace(',', '.'))));
+  const start = await read();
+  await page.waitForTimeout(1200); // the camera glides to the view from above
+  const [from, to] = await onScreen(page, [[start[0]!, start[1]!, start[2]!], [start[0]!, start[1]!, start[2]! + 1.5]]);
+  await page.mouse.move(...from!);
+  await page.mouse.down();
+  await page.mouse.move((from![0] + to![0]) / 2, (from![1] + to![1]) / 2, { steps: 5 });
+  await page.mouse.move(...to!, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => (await read())[2]! - start[2]!).toBeGreaterThan(1);
+  expect((await read())[1]).toBeCloseTo(start[1]!, 2);
+
+  // « Écouter et régler dans Sons › » : the atelier, on the same object.
+  await page.locator('[data-tree-item]').filter({ hasNot: page.locator('[data-tree-item]') }).filter({ hasText: /Lecteur de carte/ }).first().click();
+  await page.locator('[data-open-sounds]').click();
+  await expect(page.locator('[data-sounds-mode]')).toHaveAttribute('aria-pressed', 'true', { timeout: 30_000 });
+});
+
+test('une pièce ajoutée : son plafond se masque comme les autres', async ({ page }) => {
+  await open(page);
+  const hidden = async () => Number(await canvas(page).getAttribute('data-edit-hidden'));
+  const before = await hidden();
+  await page.locator('[data-left-tab="tools"]').click();
+  await page.locator('[data-tool-tile="rooms"]').click();
+  await page.locator('[data-room-mode="room"]').click();
+  await page.mouse.move(700, 500);
+  for (let turn = 0; turn < 6; turn++) await page.mouse.wheel(0, 200);
+  await page.waitForTimeout(800); // the zoom glides
+  const [a, b] = await onScreen(page, [[8.1, 0, 0.5], [12, 0, 4]]);
+  await page.mouse.move(...a!);
+  await page.mouse.down();
+  await page.mouse.move(...b!, { steps: 6 });
+  await page.mouse.up();
+  await expect(canvas(page)).toHaveAttribute('data-room-boxes', /;/);
+  await expect.poll(hidden).toBe(before + 1);
+});

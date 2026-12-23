@@ -698,7 +698,7 @@ export class AssetViewportScene {
     renderer.setPixelRatio(1);
     renderer.setSize(w, h, false);
     const camera = this.placeCamera(w / h);
-    if (this.gizmo.group.visible) this.gizmo.group.scale.setScalar(this.gizmoSize());
+    this.gizmo.fit(this.cameraPosition(), this.gizmoSize());
     renderer.info.reset();
     renderer.render(this.scene, camera);
     this.measured = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, frames: this.measured.frames + 1 };

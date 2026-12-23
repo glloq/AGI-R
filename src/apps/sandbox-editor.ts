@@ -41,6 +41,7 @@ import { cameraPreset, mountEditorCameraBar } from './editor-camera-bar';
 import { mountEntityFields, type Choice } from './entity-fields';
 import type { startSession } from './session';
 import { editPivotShown, setEditPivotShown } from './edit-pivot-pref';
+import { mountObjectSounds } from './object-sounds';
 import { mountRouteTool } from './route-tool';
 import { planDoorOf, withoutOpening } from '../content/plan-openings';
 import { followTubes } from '../content/tube-follow';
@@ -167,6 +168,8 @@ export interface EditorHost {
   reactions?(request: { readonly open: string } | { readonly create: 'when' | 'do' }): void;
   /** Opens a line of the level's logic in the atelier that edits it (docs/140). */
   openLogic?(target: LogicOpen): void;
+  /** Opens the atelier Sons on the selection (LIENS-26). */
+  openSounds?(): void;
   /** Opens the atelier Meshs on the model that draws this entity (lot C1). */
   openMeshes?(entity: Entity): void;
   /** Opens the atelier Meshs on a whole assembly of the level, as one mechanism (lot MA-1). */
@@ -1022,6 +1025,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
    * always, while another object is on, or only when a reaction starts it. An ordinary clip of
    * the room (« Animer » opens it as any other); nothing else changes.
    */
+  /** « Son » of the selection (LIENS-26): what it plays and when, chosen here; the rest in « Sons ». */
+  const showSounds = mountObjectSounds(q('[data-object-sounds]'), {
+    room: () => draft,
+    commit: (next, text) => { commit(next); message.textContent = `${text} (Ctrl+Z pour revenir).`; },
+    ...(host.openSounds ? { open: host.openSounds } : {}),
+  });
   let ambianceShownFor: string | undefined;
   function showAmbiance(current: Entity | undefined) {
     const box = q<HTMLElement>('[data-object-ambiance]');
@@ -1258,6 +1267,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const count = (wiring ? wiring.inputs.filter(input => input.source).length + targets.length : 0)
       + q('[data-object-reactions]').querySelectorAll(':scope > .connection-row').length;
     q<HTMLElement>('[data-links-summary]').textContent = count ? `· ${count}` : '';
+    showSounds(current);
     showAmbiance(current);
     // « Pourquoi ? » of the selection, at the level's start: computed only while it is open.
     why.hidden = !wiring?.inputs.some(input => input.source);
@@ -1465,7 +1475,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     future.length = 0;
     const previous = draft;
     draft = accepted;
-    show(draft, previous);
+    showNow(draft, previous);
     const taken = takenDoors(previous, draft);
     const locked = exitsLocked ? lockedExitsText(previous, draft) : undefined;
     message.textContent = taken.length ? `${taken.map(door => `« ${door.label} »`).join(', ')} ne s’ouvre plus à l’approche de R-01 : elle attend maintenant ce qui la commande.`
@@ -1491,6 +1501,15 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     commit({ ...draft, entities: draft.entities.map(item => item.id === id ? change(item) : item) });
   }
 
+  /** LIENS-22 (docs/140): with « Masquer les plafonds » on, the ceiling of a new room is hidden too: its floor can be furnished at once. */
+  function showNow(now: Room, before: Room) {
+    const known = new Set(before.entities.map(item => item.id));
+    const added = viewAids().ceilings ? ceilingsOf(now.entities).filter(id => !known.has(id)) : [];
+    for (const id of added) hidden.add(id);
+    show(now, before);
+    // The view first knows the ceiling, then hides it (a view built again has hidden it already).
+    if (added.length) applyVisibility();
+  }
   function travel(previous: Room[], next: Room[]) {
     const target = previous.pop();
     if (!target || !draft) return;
@@ -1498,7 +1517,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const before = draft;
     const robot = selected !== undefined && selected === robotObjectId(before);
     draft = target;
-    show(draft, before);
+    showNow(draft, before);
     select(robot ? robotObjectId(draft) : keptChoice(selected));
   }
 
@@ -1581,7 +1600,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     } finally {
       switching = false;
     }
-    if (editing()) leave(); else void enter();
+    if (editing()) {
+      leave();
+      // The keys drive R-01 at once: left on « Éditer », they did nothing and Espace went back to the editor.
+      stage.querySelector('canvas')?.focus({ preventScroll: true });
+    } else void enter();
   }
   toggle.onclick = () => void switchMode();
 

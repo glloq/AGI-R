@@ -506,7 +506,9 @@ export class View {
   private cutIds = new Set<string>();
   /** Floors of the storey shown alone: never cut away from above (greg, 2026-12-22). */
   private uncutFloors: ReadonlySet<string> = new Set();
-  get cutaway(): ReadonlySet<string> { return this.cutIds; }
+  get cutaway(): ReadonlySet<string> { return this.unseen; }
+  /** Cut away or hidden: the pointer reaches what is behind, the floor of a room under its hidden ceiling (LIENS-22). */
+  private unseen: ReadonlySet<string> = this.cutIds;
   /** Edit mode: whether the walls and ceiling between the camera and its focus are cut away (lot C2). */
   private cutawayOn = true;
   setCutaway(on: boolean) {
@@ -1619,7 +1621,7 @@ export class View {
       if (orbit.tilt) this.camera.rotateX(orbit.tilt);
       if (this.editable && this.cutawayOn) this.cutAway(target);
       // The gizmo keeps the same size on screen whatever the distance.
-      this.gizmo.fit(this.camera.position.distanceTo(this.gizmo.group.position));
+      this.gizmo.fit(this.camera.position);
       this.expose('orbitDistance', placed.distance.toFixed(2));
     }
     if (this.transition) {
@@ -2596,6 +2598,7 @@ export class View {
     if (key === this.cutKey) return;
     this.cutKey = key;
     this.cutIds = cut;
+    this.unseen = new Set([...cut, ...this.hiddenIds]);
     for (const { entity, object } of this.dynamic) object.visible = !this.hiddenIds.has(entity.id) && !cut.has(entity.id);
     this.renderer.domElement.dataset.editCutaway = String(cut.size);
     this.changes++;
@@ -2795,6 +2798,7 @@ export class View {
     const routes = (set: ReadonlySet<string>) => this.routes.filter(route => set.has(route.id)).map(route => route.id).join('|');
     if (routes(ids) !== routes(this.hiddenIds)) this.linesDirty = true;
     this.hiddenIds = new Set(ids);
+    this.unseen = new Set([...this.cutIds, ...ids]);
     // What is hidden casts no shadow (greg 2026-12-11): the maps and the soft patches are redrawn.
     this.shadowsDirty = true;
     this.contactDirty = true;

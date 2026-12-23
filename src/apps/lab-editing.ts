@@ -73,6 +73,8 @@ export function mountLabEditing(lab: LabEditingHost) {
     // From the inspector: « Orchestrer », on a reaction of the selection or a new one.
     reactions: request => void (async () => { await (await automationMode())?.reactions(request); })(),
     openLogic: target => openLogic(target),
+    // From the inspector: « Sons », which shares the selection (LIENS-26).
+    openSounds: () => void (async () => { (await soundsMode())?.setOn(true); })(),
     // From the inspector: « Meshs », on the model that draws the selection (lot C1).
     openMeshes: entity => void (async () => { await (await meshesMode())?.openEntity(entity); })(),
     // From the assembly panel: the whole assembly as one mechanism asset (lot MA-1).

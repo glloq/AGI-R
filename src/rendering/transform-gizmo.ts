@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { GIZMO_SCALE, RING_RADIUS, type Axis } from '../runtime/editor-pick';
+import { endOn, GIZMO_SCALE, RING_RADIUS, type Axis, type Vec3 } from '../runtime/editor-pick';
 
 export type GizmoMode = 'move' | 'rotate' | 'scale';
 
@@ -71,9 +71,16 @@ export class TransformGizmo {
     });
   }
 
-  /** Keeps the same size on screen: `distance` is the camera's distance to the gizmo (m). */
-  fit(distance: number) {
-    if (this.group.visible) this.group.scale.setScalar(TransformGizmo.size(distance));
+  /** Keeps the same size on screen seen from `eye` (m), and hides an arrow or a handle seen end-on. */
+  fit(eye: T.Vector3, size = TransformGizmo.size(eye.distanceTo(this.group.position))) {
+    if (!this.group.visible) return;
+    this.group.scale.setScalar(size);
+    if (this.current === 'rotate') return;
+    const from = eye.toArray() as Vec3;
+    const center = this.group.position.toArray() as Vec3;
+    for (const child of this.group.children) {
+      if (child.name.startsWith(this.current ?? '-')) child.visible = !endOn(from, center, child.name.slice(-1) as Axis);
+    }
   }
 
   /** Length of an arrow (m) for a camera `distance` away: the size the hit tests use. */
