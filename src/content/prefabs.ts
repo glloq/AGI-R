@@ -2,6 +2,7 @@ import { doorPrefabs } from './door-prefabs';
 import { coursePrefabs } from './course-prefabs';
 import { cabinetPrefabs, logicTablePrefab, lightsPrefab, pipesPrefab, slidingPrefab } from './puzzles';
 import { filterAssembly } from './filter-assembly';
+import { linePrefabs } from './line-prefabs';
 import { robotArmPrefabs } from './robot-arm-prefabs';
 import { doorPrefabs2 } from './door-prefabs-2';
 import { speakerPrefabs } from './speaker-prefabs';
@@ -62,6 +63,7 @@ export const prefabLibrary: Readonly<Record<string, Prefab>> = {
   ...doorPrefabs,
   // Cellule du bras robotique fourni avec le jeu (robot-arm-prefabs.ts, ADR 0065).
   ...robotArmPrefabs,
+  ...linePrefabs,
   // Portes, deuxième série : sas, ascenseur, herse, barrière, pont-levis, trappes, commandes (door-prefabs-2.ts, lot 24).
   ...doorPrefabs2,
   ...surveillancePrefabs,

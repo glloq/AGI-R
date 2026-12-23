@@ -1,0 +1,49 @@
+import type { Prefab } from './prefabs';
+import type { Entity } from './room';
+
+/*
+ * Production lines ready to lay (lots USINE-1 and USINE-3, docs/161, docs/172): belts whose top is
+ * at 50 cm, along x, and the machines astride them. To lengthen, to copy, to take a machine out of.
+ */
+
+const part = (entity: Record<string, unknown>) => entity as unknown as Entity;
+const belt = (id: string, label: string, position: Entity['position'], size: Entity['size'], axis: 'x' | 'z', speed: number) =>
+  part({ id, label, position, size, color: '#59636a', solid: true, model: 'conveyor', mechanism: { type: 'conveyor', axis, speed } });
+const exit = (id: string, label: string, position: Entity['position']) => part({ id, label, position, size: [0.6, 0.8, 0.8], color: '#4cd9ff', solid: false, mechanism: { type: 'part-exit' } });
+const RED = '#ff3424';
+const switched = (from: string, ...to: string[]) => to.map(id => ({ from, to: id, input: 'in' as const }));
+
+export const linePrefabs: Readonly<Record<string, Prefab>> = {
+  // The shortest line that works.
+  'part-line': {
+    label: 'Petite ligne de production',
+    entities: [
+      belt('belt', 'Convoyeur', [0, 0.4, 0], [4.6, 0.2, 0.6], 'x', 0.5),
+      part({ id: 'source', label: 'Arrivée de pièces', position: [-1.7, 2, 0], size: [0.7, 1.2, 0.7], color: '#5b8bb0', solid: false, model: 'part-chute',
+        mechanism: { type: 'part-source', shape: 'cone', colors: ['#ff3424', '#f2c230', '#4cd9ff'], count: 6, every: 5, size: 0.24 } }),
+      part({ id: 'press', label: 'Presse à cubes', position: [0.2, 1.15, 0], size: [1.4, 2.3, 1.4], color: '#d0492f', solid: true, model: 'cube-press', mechanism: { type: 'part-station', seconds: 2, shape: 'cube' } }),
+      exit('exit', 'Enlèvement des pièces', [2, 0.8, 0]),
+    ],
+  },
+  // Cubes drilled, marked, sorted by colour, then labelled and packed; the red ones leave by the side.
+  'pack-line': {
+    label: 'Ligne de tri et d’emballage',
+    entities: [
+      belt('belt', 'Convoyeur', [0, 0.4, 0], [9.8, 0.2, 0.6], 'x', 0.6),
+      belt('side', 'Tapis des pièces écartées', [-0.5, 0.4, -1.35], [0.6, 0.2, 2.1], 'z', -0.6),
+      part({ id: 'source', label: 'Arrivée des cubes', position: [-4.5, 2, 0], size: [0.7, 1.2, 0.7], color: '#5b8bb0', solid: false, model: 'part-chute',
+        mechanism: { type: 'part-source', shape: 'cube', colors: ['#4cd9ff', '#f2c230', RED], count: 10, every: 4, size: 0.24 } }),
+      part({ id: 'drill', label: 'Perceuse', position: [-3.2, 0.9, 0], size: [0.9, 1.8, 1.1], color: '#4f8f6b', solid: true, model: 'part-drill', mechanism: { type: 'part-station', seconds: 2 }, fittings: [{ kind: 'cabinet' }] }),
+      part({ id: 'laser', label: 'Marqueur laser', position: [-1.8, 0.8, 0], size: [1, 1.6, 1], color: '#e8eef0', solid: true, model: 'laser-marker', mechanism: { type: 'part-station', seconds: 2.5 } }),
+      part({ id: 'pusher', label: 'Pousseur des cubes rouges', position: [-0.5, 0.55, 0], size: [0.6, 1.1, 1.2], color: '#f2c230', solid: true, model: 'part-pusher', mechanism: { type: 'part-station', seconds: 1, passage: 'push', partColor: RED } }),
+      part({ id: 'labeller', label: 'Étiqueteuse', position: [0.8, 0.75, 0], size: [0.9, 1.5, 1], color: '#5b8bb0', solid: true, model: 'part-labeller', mechanism: { type: 'part-station', seconds: 2, passage: 'through' } }),
+      part({ id: 'packer', label: 'Mise en carton', position: [2.4, 0.95, 0], size: [1.4, 1.9, 1.2], color: '#d98a3a', solid: true, model: 'carton-packer', mechanism: { type: 'part-station', seconds: 3, shape: 'cube', color: '#c79a5e' } }),
+      part({ id: 'sensor', label: 'Capteur de sortie', position: [3.5, 0.65, 0], size: [0.16, 0.5, 0.8], color: '#f2c230', solid: false, castShadow: false, model: 'part-sensor', mechanism: { type: 'zone', part: 'any' } }),
+      part({ id: 'lamp', label: 'Voyant « carton prêt »', position: [3.5, 0.93, 0.36], size: [0.09, 0.05, 0.09], color: '#35c46a', solid: false, model: 'panel-lamp', mechanism: { type: 'lamp' } }),
+      exit('exit', 'Enlèvement des cartons', [4.55, 0.8, 0]),
+      part({ id: 'waste', label: 'Enlèvement des pièces écartées', position: [-0.5, 0.8, -2.15], size: [0.8, 0.8, 0.5], color: '#4cd9ff', solid: false, mechanism: { type: 'part-exit' } }),
+      part({ id: 'start', label: 'Marche de la ligne', position: [-3.9, 0.7, 0.45], size: [0.16, 0.16, 0.08], color: '#35c46a', solid: false, mechanism: { type: 'switch', initial: true } }),
+    ],
+    links: [...switched('start', 'belt', 'side', 'source', 'drill', 'laser', 'pusher', 'labeller', 'packer'), { from: 'sensor', to: 'lamp' }],
+  },
+};

@@ -1,6 +1,7 @@
-import { PART_WORDS } from './builtin-logic';
+import { PART_WORDS, sortedWords } from './builtin-logic';
 import { isPartSensor } from './part-sensors';
 import { motionCycle } from './motion-cycle';
+import { PUSH_PAST, PUSH_WAYS } from './parts';
 import type { Entity, Mechanism, Room } from './room';
 import { isLogic, quoted, ruleSentences } from './wiring-reading';
 
@@ -127,6 +128,13 @@ export function productionLines(room: LineRoom): ProductionLine[] {
     if (reached.has(to.id)) return;
     reached.add(to.id);
     const its = is(to, 'part-station') || is(to, 'part-merge') ? walk.beltOf(to) : undefined;
+    // A pusher has two ways out: what it pushes, to its back, and what it lets by.
+    if (is(to, 'part-station') && to.mechanism.passage === 'push') {
+      const [x, z] = PUSH_WAYS[(to.yaw ?? 0) % 4]!;
+      const at = [to.position[0] + x * (to.size[0] / 2 + PUSH_PAST), to.position[2] + z * (to.size[2] / 2 + PUSH_PAST)] as const;
+      const side = walk.under(at[0], to.position[1] + to.size[1] / 2, at[1], its);
+      if (side) follow(to, side, at[0], at[1], to); else warnings.push({ entity: to.id, text: `Aucun tapis derrière ${quoted(to.label)} : les pièces qu’il pousse tombent au sol` });
+    }
     if (its) follow(to, its, to.position[0], to.position[2], to);
   };
   for (const source of machines) if (is(source, 'part-source')) {
@@ -300,7 +308,8 @@ export function productionLines(room: LineRoom): ProductionLine[] {
           `Une pièce toutes les ${least === most ? n(least) : `${n(least)} à ${n(most)}`} s${group.length > 1 ? ' chacune' : ` : ${PART_WORDS[m.shape]}`}`, `${total} pièces en tout, qui reviennent ici une fois enlevées`]);
       }
       case 'part-merge': return made('merge', 'Priorité de croisement', group.length > 1 ? `${group.length} croisements` : first.label, [`Une pièce à la fois : ${{ alternate: 'chaque tapis à son tour', arrival: 'la première arrivée d’abord', straight: 'd’abord celle qui va tout droit' }[m.mode]}`]);
-      case 'part-station': return made('station', 'Machine', first.label, [`${{ stop: 'Arrête chaque pièce', top: 'La pièce tombe dedans par le dessus :', through: 'La pièce la traverse sans s’arrêter, en au moins' }[m.passage ?? 'stop']} ${n(m.seconds)} s`, m.shape || m.color ? `La rend ${[m.shape ? `en ${PART_WORDS[m.shape]}` : '', m.color ? 'd’une autre couleur' : ''].filter(Boolean).join(', ')}` : 'La rend sans la changer']);
+      case 'part-station': if (m.passage === 'push') return made('station', 'Pousseur', first.label, [`Pousse ${sortedWords(m)} hors du tapis, vers son dos`, 'Laisse passer les autres']);
+        return made('station', 'Machine', first.label, [`${{ stop: 'Arrête chaque pièce', top: 'La pièce tombe dedans par le dessus :', through: 'La pièce la traverse sans s’arrêter, en au moins' }[m.passage ?? 'stop']} ${n(m.seconds)} s`, m.shape || m.color ? `La rend ${[m.shape ? `en ${PART_WORDS[m.shape]}` : '', m.color ? 'd’une autre couleur' : ''].filter(Boolean).join(', ')}` : 'La rend sans la changer']);
       case 'part-arm': return made('arm', m.from ? 'Bras à fourches' : 'Bras', first.label, m.from
         ? [`Porte chaque palette pleine sur ${m.onto.map(id => quoted(name(id))).join(' ou ')}, en ${n(m.seconds)} s`, `Plein à ${count(m.columns * m.rows, 'palette')}`, ...(m.empties?.length ? [`Range les palettes vides de ${m.empties.map(id => quoted(name(id))).join(' ou ')}`] : []), 'Attend si R-01 est à la place de la palette']
         : [`Pose chaque pièce sur ${m.onto.map(id => quoted(name(id))).join(' ou ')}, en ${n(m.seconds)} s`, `Plein à ${count(m.columns * m.rows * m.layers, 'pièce')}`, 'Attend si R-01 est à la place de la pièce']);

@@ -48,17 +48,6 @@ export const robotArmPrefabs: Readonly<Record<string, Prefab>> = {
     label: 'Bras robotique jaune articulé',
     entities: [{ ...robotArmEntity('arm', [0, 0, 0]), label: 'Bras robotique jaune' }],
   },
-  // Lot USINE-1 (docs/161): the shortest line that works, to lengthen or copy.
-  'part-line': {
-    label: 'Petite ligne de production',
-    entities: [
-      part({ id: 'belt', label: 'Convoyeur', position: [0, 0.4, 0], size: [4.6, 0.2, 0.6], color: '#59636a', solid: true, model: 'conveyor', mechanism: { type: 'conveyor', axis: 'x', speed: 0.5 } }),
-      part({ id: 'source', label: 'Arrivée de pièces', position: [-1.7, 2, 0], size: [0.7, 1.2, 0.7], color: '#5b8bb0', solid: false, model: 'part-chute',
-        mechanism: { type: 'part-source', shape: 'cone', colors: ['#ff3424', '#f2c230', '#4cd9ff'], count: 6, every: 5, size: 0.24 } }),
-      part({ id: 'press', label: 'Presse à cubes', position: [0.2, 1.15, 0], size: [1.4, 2.3, 1.4], color: '#d0492f', solid: true, model: 'cube-press', mechanism: { type: 'part-station', seconds: 2, shape: 'cube' } }),
-      part({ id: 'exit', label: 'Enlèvement des pièces', position: [2, 0.8, 0], size: [0.6, 0.8, 0.8], color: '#4cd9ff', solid: false, mechanism: { type: 'part-exit' } }),
-    ],
-  },
   'robot-arm-cell': {
     label: 'Cellule robotisée : bras, grille et sélecteur de poses',
     entities: [

@@ -6,7 +6,8 @@ import type { PartShape } from '../../content/parts';
 import { decompose } from '../../geometry/matrix';
 import { fromSoups } from '../../geometry/soup';
 import { models as robots, REST as STILL, scaleOf, type Motion } from '../kit/assets-decor-34';
-import { models as machines } from '../kit/assets-decor-37';
+import { models as lineMachines } from '../kit/assets-decor-37';
+import { models as moreMachines } from '../kit/assets-decor-39';
 import { fitTo, REST, type Pose } from '../kit/machine-rig';
 import type { Mesher, Vec3 } from '../kit/mesher';
 import { hiddenTriangles } from '../kit/solids';
@@ -17,6 +18,8 @@ import { hiddenTriangles } from '../kit/solids';
  * hangs from its joint as a moving part, and its movement is read from that same code over one cycle
  * and written as a clip. Nothing is drawn twice: a machine redrawn in the kit is redrawn here.
  */
+
+const machines = { ...lineMachines, ...moreMachines };
 
 /** A part that moves: its place in the model, what carries it, how it goes. */
 interface Joint {
@@ -44,7 +47,7 @@ interface Cycle<P> {
 const TURN = 2 * Math.PI;
 const even = (count: number) => Array.from({ length: count + 1 }, (_, k) => k / count);
 const turn = (part: number, id: string, label: string, axis: Joint['axis'], on?: number): Joint => ({ part, id, label, kind: 'turn', axis, ...(on === undefined ? {} : { on }) });
-const slide = (part: number, id: string, label: string, axis: Joint['axis']): Joint => ({ part, id, label, kind: 'slide', axis });
+const slide = (part: number, id: string, label: string, axis: Joint['axis'], on?: number): Joint => ({ part, id, label, kind: 'slide', axis, ...(on === undefined ? {} : { on }) });
 const smooth = (t: number) => t * t * (3 - 2 * t);
 /** Goes through `points` (one value per key), softly. */
 const through = (points: readonly number[], share: number) => {
@@ -80,6 +83,24 @@ const machineCycles: { readonly [K in Extract<MovingMachine, keyof typeof machin
     seconds: 3, keys: even(15), input: 'loop', at: share => ({ share }), effects: 'les jets de peinture',
   },
   'check-gantry': { joints: [slide(1, 'barre', 'Barre de lecture', 'y')], seconds: 1.5, keys: [0, 0.5, 1], input: 'loop', ease: 'smooth', at: share => ({ share }) },
+  'part-drill': {
+    joints: [slide(1, 'tete', 'Tête', 'y'), turn(2, 'foret', 'Foret', 'y', 1), slide(3, 'machoire-arriere', 'Mâchoire arrière', 'z'), slide(4, 'machoire-avant', 'Mâchoire avant', 'z')],
+    // Six turns of its drill over the cycle: slow enough to be followed here.
+    seconds: 2, keys: [0, 0.07, 0.13, 0.16, 0.22, 0.27, 0.32, 0.38, 0.5, 0.64, 0.7, 0.75, 0.8, 0.87, 0.93, 1], input: 'loop', at: share => ({ share, run: share * TURN / 4 }), effects: 'les copeaux',
+  },
+  'laser-marker': {
+    joints: [slide(1, 'chariot', 'Chariot', 'x'), slide(2, 'tete', 'Tête', 'z', 1)],
+    seconds: 2.5, keys: [0, 0.06, 0.12, 0.14, 0.24, 0.355, 0.38, 0.48, 0.595, 0.62, 0.74, 0.859, 0.88, 0.94, 1], input: 'loop', at: share => ({ share }), effects: 'le rayon',
+  },
+  'part-labeller': {
+    joints: [turn(1, 'bobine-pleine', 'Bobine d’étiquettes', 'z'), turn(2, 'bobine-vide', 'Bobine du ruban', 'z'), turn(3, 'rouleau', 'Rouleau de pose', 'z')],
+    seconds: TURN, keys: [0, 1], input: 'loop', at: t => ({ run: t * TURN }),
+  },
+  'carton-packer': {
+    joints: [slide(1, 'cloche', 'Cloche', 'y'), turn(2, 'bras-gauche', 'Bras de pliage gauche', 'z'), turn(3, 'bras-droit', 'Bras de pliage droit', 'z'), turn(4, 'ruban', 'Rouleau de ruban', 'z')],
+    seconds: 3, keys: [0, 0.04, 0.09, 0.14, 0.19, 0.24, 0.26, 0.32, 0.38, 0.5, 0.62, 0.68, 0.76, 0.86, 0.96, 1], input: 'loop', at: share => ({ share }),
+  },
+  'part-pusher': { joints: [slide(1, 'poussoir', 'Poussoir', 'z')], seconds: 1, keys: [0, 0.15, 0.3, 0.45, 0.6, 0.7, 0.8, 0.9, 1], input: 'loop', at: share => ({ share }) },
   'stacker-arm': armCycle(1, 0.35, 0.95),
   'fork-arm': armCycle(2.1, 0.15, 1.1),
   'pallet-agv': { joints: [turn(1, 'roue-gauche', 'Roue gauche', 'x'), turn(2, 'roue-droite', 'Roue droite', 'x')], seconds: 1.4, keys: [0, 1], input: 'loop', at: t => ({ forward: t * 2 * TURN * 0.09 }) },
