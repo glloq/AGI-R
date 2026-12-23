@@ -1,3 +1,4 @@
+import { worldBox } from './collision-bodies';
 import type { Room } from './room';
 import { routesOf, isTube, type Tube } from './route-schema';
 import { fieldOf, GROUND, type Rect } from './floor-line-avoid';
@@ -51,7 +52,12 @@ export function tubesInTheWay(room: Pick<Room, 'entities' | 'routes' | 'robotSca
   if (!tubes.length) return [];
   const field = fieldOf(room.entities);
   return tubes.flatMap(tube => {
-    const at = inTheWay(tube, field.obstacles, field.floors, room.robotScale ?? 1);
+    // Along what it is laid on or plugged in, whatever its size, it is in nobody's way.
+    const own = (tube.attach ?? []).flatMap(({ to }) => room.entities.filter(entity => entity.id === to && entity.solid)).map(entity => {
+      const { position: [x, , z], size: [w, , d] } = worldBox(entity);
+      return { minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 };
+    });
+    const at = inTheWay(tube, own.length ? [...field.obstacles, ...own] : field.obstacles, field.floors, room.robotScale ?? 1);
     return at ? [{ tube, at }] : [];
   });
 }

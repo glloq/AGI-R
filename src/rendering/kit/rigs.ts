@@ -1,4 +1,5 @@
 import type { BufferGeometry, Object3D } from 'three';
+import type { Fitting } from '../../content/fitting-place';
 import type { PartShape } from '../../content/parts';
 import type { Vec3 } from './mesher';
 
@@ -37,6 +38,8 @@ export interface KitRigSpec {
   readonly takesOff: boolean;
   /** The shape an arrival lets fall, shown on its front (`part-source`). */
   readonly shape?: PartShape;
+  /** Its cabinet and its points to plug cables and pipes in (docs/172). */
+  readonly fittings?: readonly Fitting[] | undefined;
 }
 
 export const kitRigs: Partial<Record<string, (spec: KitRigSpec) => KitRig>> = {};

@@ -585,6 +585,8 @@ const kitAssetLabels = {
   'heat-tunnel': { label: 'Four de passage', size: [3.2, 1.4, 1.08], category: 'mécanisme' },
   'cool-tunnel': { label: 'Tunnel de refroidissement', size: [2, 1.5, 1.14], category: 'mécanisme' },
   'panel-lamp': { label: 'Voyant de pupitre', size: [0.09, 0.05, 0.09], category: 'mécanisme' },
+  'part-sensor': { label: 'Capteur de pièces', size: [0.16, 0.5, 0.8], category: 'mécanisme' },
+  'utility-post': { label: 'Borne de branchement', size: [0.36, 1.5, 0.36], category: 'décor' },
   'line-console': { label: 'Terminal de ligne', size: [2.2, 1.75, 0.7], category: 'mécanisme' },
   'polish-tunnel': { label: 'Polisseuse', size: [1.2, 1.4, 1], category: 'mécanisme' },
   'part-grinder': { label: 'Broyeur', size: [1.3, 2.2, 1.1], category: 'mécanisme' },

@@ -1,0 +1,201 @@
+import { FITTING_SIDES, FITTINGS, type FittingKind } from './fitting-kinds';
+import { fittable, fittingPlace, NORMALS, own, placed, round, type Box, type Fitting, type FittingSide, type PortKind } from './fitting-place';
+import type { Entity, Room } from './room';
+import type { Cable, Pipe, Tube, TubePoint } from './route-schema';
+import { FACE_NORMALS, surfaceHit } from './tube-route';
+
+/**
+ * Options of a production machine (lot USINE-3, docs/172, ADR 0244): a closed electrical cabinet
+ * and the points where its cables and pipes plug in. They are drawn in the machine's own mesh, at
+ * places known here, so that a cable or a pipe is laid between two points in one click and follows
+ * its machine. Nothing flows in them: what the level does stays in its signals. Pure.
+ */
+
+type V3 = [number, number, number];
+export type { Fitting, FittingSide, PortKind };
+export { fittable, FITTINGS, FITTING_SIDES, type FittingKind };
+
+export const FITTING_LABELS: Record<FittingKind, string> = {
+  cabinet: 'Armoire électrique', power: 'Électricité', extract: 'Extraction', gas: 'Gaz', water: 'Eau', air: 'Air comprimé',
+};
+export const SIDE_LABELS: Record<FittingSide, string> = { front: 'Devant', back: 'Derrière', top: 'Dessus' };
+
+/** The places an option can go: a cabinet stands against a side. */
+export const sidesFor = (kind: FittingKind): readonly FittingSide[] => (kind === 'cabinet' ? ['back', 'front'] : ['back', 'front', 'top']);
+
+/** Objects of the kit that serve a line: what each gives, and where, in shares of its box. */
+const SOURCES: Readonly<Partial<Record<string, readonly { readonly kind: PortKind; readonly at: readonly [number, number, number]; readonly to: 'front' | 'top' }[]>>> = {
+  'utility-post': [
+    { kind: 'extract', at: [0, 0.475, 0], to: 'top' }, { kind: 'power', at: [0, 0.27, 0.395], to: 'front' }, { kind: 'air', at: [0, 0.1, 0.395], to: 'front' },
+    { kind: 'water', at: [0, -0.07, 0.395], to: 'front' }, { kind: 'gas', at: [0, -0.24, 0.395], to: 'front' },
+  ],
+  'breaker-panel': [{ kind: 'power', at: [0, 0.5, 0], to: 'top' }],
+  compressor: [{ kind: 'air', at: [0, 0.5, 0], to: 'top' }],
+  'gas-bottle': [{ kind: 'gas', at: [0, 0.5, 0], to: 'top' }],
+  'ibc-tank': [{ kind: 'water', at: [0, 0.5, 0], to: 'top' }],
+  tank: [{ kind: 'water', at: [0, 0.5, 0], to: 'top' }],
+  pump: [{ kind: 'water', at: [0, 0.5, 0], to: 'top' }],
+  'centrifugal-fan': [{ kind: 'extract', at: [0, 0.5, 0], to: 'top' }],
+};
+/** The points of a source, as its model draws them. */
+export const sourcePorts = (model: string) => SOURCES[model] ?? [];
+
+/** A point to plug something in, in the room: its place on the object and the way out of it. */
+export interface Port { readonly kind: PortKind; readonly at: V3; readonly normal: V3 }
+/** Every point of an object where a cable or a pipe can be plugged. */
+export function portsOf(entity: Box): Port[] {
+  if (entity.tilt) return [];
+  const size = own(entity);
+  const source = entity.model ? SOURCES[entity.model] : undefined;
+  if (source) return source.map(({ kind, at, to }) => ({ kind, ...placed(entity, at.map((share, axis) => share * size[axis]!) as V3, NORMALS[to]) }));
+  if (!fittable(entity)) return [];
+  return (entity.fittings ?? []).flatMap(fitting => {
+    if (fitting.kind === 'cabinet') return [];
+    const { at, normal } = fittingPlace(fitting, size);
+    return [{ kind: fitting.kind, ...placed(entity, at, normal) }];
+  });
+}
+
+/** The cable or pipe of each kind of point (route-schema.ts). */
+const LOOKS: Record<PortKind, Omit<Cable, 'id' | 'points'> | Omit<Pipe, 'id' | 'points'>> = {
+  power: { profile: 'cable', color: 'black', radius: 0.012, sag: 0, look: 'conduit' },
+  extract: { profile: 'pipe', color: 'metal', radius: 0.1, clamps: false },
+  gas: { profile: 'pipe', color: 'yellow', radius: 0.02, clamps: false },
+  water: { profile: 'pipe', color: 'green', radius: 0.03, clamps: false },
+  air: { profile: 'pipe', color: 'blue', radius: 0.018, clamps: false },
+};
+export const PORT_COLORS: Record<PortKind, string> = { power: '#2b3035', extract: '#b9c0c4', gas: '#f2c230', water: '#35a56a', air: '#3f86d6' };
+/** Height of the tubes that go over the machines (m), each kind under the last so that they do not touch. */
+const HIGH = 2.7;
+const LEVELS: readonly PortKind[] = ['extract', 'water', 'gas', 'air', 'power'];
+const STEP = 0.14;
+/** Straight out of its point before it turns (m): it goes up close to its machine, out of the way of R-01. */
+const OUT = 0.05;
+export type Way = 'high' | 'floor';
+export const WAY_LABELS: Record<Way, string> = { high: 'Par le haut', floor: 'Par le sol' };
+
+const facing = (normal: Readonly<V3>) => FACE_NORMALS.findIndex(face => face[0] * normal[0] + face[1] * normal[1] + face[2] * normal[2] > 0.999) + 1;
+const from = (port: Port, out: number): V3 => port.at.map((value, axis) => round(value + port.normal[axis]! * out)) as V3;
+/** The end of a tube plugged into this point: a radius off the face, as one laid on it. */
+const plugged = (port: Port, radius: number): TubePoint => {
+  const face = facing(port.normal);
+  return face ? [...from(port, radius), face] : from(port, radius);
+};
+
+/** Points of a tube from one plug to another, at right angles; or why there is none. */
+function lay(a: Port, b: Port, radius: number, way: Way, room: Pick<Room, 'entities'>): TubePoint[] | string {
+  const solids = room.entities.filter(entity => entity.solid && entity.mechanism?.type !== 'zone');
+  const [outA, outB] = [from(a, radius + OUT), from(b, radius + OUT)];
+  let level: number;
+  if (way === 'floor') {
+    if (a.normal[1] > 0.5 || b.normal[1] > 0.5) return 'Ce point est sur le dessus : passez par le haut.';
+    const ground = [outA, outB].map(at => surfaceHit(solids, at, [0, -1, 0])?.at[1] ?? 0);
+    if (Math.abs(ground[0]! - ground[1]!) > 0.02) return 'Le sol n’est pas à la même hauteur des deux côtés : passez par le haut.';
+    level = ground[0]! + radius;
+  } else {
+    const roof = Math.min(...[outA, outB].map(at => surfaceHit(solids, at, [0, 1, 0])?.at[1] ?? Infinity));
+    level = Math.min(roof - radius - 0.02, Math.max(outA[1], outB[1], HIGH - LEVELS.indexOf(a.kind) * STEP));
+    if (level < Math.max(outA[1], outB[1]) - 1e-6) return 'Le plafond est trop bas au-dessus de ces machines.';
+  }
+  const corners = ([[outB[0], level, outA[2]], [outA[0], level, outB[2]]] as V3[]).map(corner => [[outA[0], level, outA[2]] as V3, corner, [outB[0], level, outB[2]] as V3]);
+  /** How many things of the room a way goes through. */
+  const crossed = (path: readonly V3[]) => solids.filter(({ position, size, structure }) => structure !== 'floor' && structure !== 'ceiling' && path.some((to, k) => k > 0 && [0, 1, 2].every(axis =>
+    Math.max(path[k - 1]![axis]!, to[axis]!) + radius > position[axis]! - size[axis]! / 2 + 0.002 && Math.min(path[k - 1]![axis]!, to[axis]!) - radius < position[axis]! + size[axis]! / 2 - 0.002))).length;
+  const best = corners.map(path => ({ path, hits: crossed(path) })).sort((x, y) => x.hits - y.hits)[0]!;
+  if (way === 'floor' && best.hits) return 'Quelque chose barre le passage au sol : passez par le haut.';
+  const points: TubePoint[] = [plugged(a, radius), outA, ...best.path.map(point => point.map(round) as V3), outB, plugged(b, radius)];
+  const near = (x: TubePoint, y: TubePoint) => Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) < 0.03;
+  // Two points on one spot, or one in the middle of a straight part, say nothing.
+  const kept = points.filter((point, k) => k === 0 || k === points.length - 1 || !near(point, points[k - 1]!) && !near(point, points[points.length - 1]!));
+  return kept.filter((point, k) => {
+    const before = kept[k - 1], after = kept[k + 1];
+    return !before || !after || [0, 1, 2].filter(axis => Math.abs(before[axis]! - point[axis]!) > 1e-3 || Math.abs(after[axis]! - point[axis]!) > 1e-3).length > 1;
+  });
+}
+
+/** Which end of a tube is plugged into this point: its index, or −1. */
+function endAt(tube: Pick<Tube, 'points' | 'radius'>, port: Port) {
+  const at = from(port, tube.radius);
+  return [0, tube.points.length - 1].find(end => tube.points[end]!.slice(0, 3).every((value, axis) => Math.abs(value - at[axis]!) < 0.012)) ?? -1;
+}
+const tubes = (room: Pick<Room, 'routes'>) => (room.routes ?? []).filter(route => route.profile === 'cable' || route.profile === 'pipe') as Tube[];
+
+/** The tubes plugged into a point of an object. */
+export const plugsOf = (room: Pick<Room, 'routes'>, entity: Box, kind: PortKind): Tube[] => {
+  const port = portsOf(entity).find(item => item.kind === kind);
+  return port ? tubes(room).filter(tube => endAt(tube, port) >= 0) : [];
+};
+/** What is at the other end of a plugged tube, if it is a point too. */
+export const otherEnd = (room: Pick<Room, 'entities'>, tube: Tube, id: string) => room.entities.find(entity => entity.id !== id && portsOf(entity).some(port => endAt(tube, port) >= 0));
+
+/** The objects this point can be plugged into, the nearest first. */
+export function plugTargets(room: Pick<Room, 'entities'>, entity: Entity, kind: PortKind) {
+  const port = portsOf(entity).find(item => item.kind === kind);
+  if (!port) return [];
+  return room.entities.filter(item => item.id !== entity.id).flatMap(item => {
+    const found = portsOf(item).find(other => other.kind === kind);
+    return found ? [{ entity: item, distance: Math.hypot(...found.at.map((value, axis) => value - port.at[axis]!)) }] : [];
+  }).sort((a, b) => a.distance - b.distance);
+}
+
+/** The room with a cable or a pipe between the points of this kind of two objects, or why there is none. */
+export function plug(room: Room, fromId: string, kind: PortKind, toId: string, way: Way = 'high'): Room | string {
+  const [a, b] = [fromId, toId].map(id => room.entities.find(entity => entity.id === id));
+  const [start, end] = [a, b].map(entity => entity && portsOf(entity).find(port => port.kind === kind));
+  if (!a || !b || !start || !end) return 'Ces deux objets n’ont pas ce point de branchement.';
+  if (plugsOf(room, a, kind).some(tube => endAt(tube, end) >= 0)) return 'Ces deux points sont déjà reliés.';
+  const look = LOOKS[kind];
+  const points = lay(start, end, look.radius, way, room);
+  if (typeof points === 'string') return points;
+  const used = new Set((room.routes ?? []).map(route => route.id));
+  let id = `branchement-${kind}`;
+  for (let k = 2; used.has(id); k++) id = `branchement-${kind}-${k}`;
+  // A turned object has no face along the axes: its end is tied to it all the same.
+  const route = { ...look, id, points, attach: [{ point: 0, to: a.id }, { point: points.length - 1, to: b.id }] } as Tube;
+  return { ...room, routes: [...room.routes ?? [], route] };
+}
+
+/** The room without what is plugged into this point. */
+export function unplug(room: Room, entity: Entity, kind: PortKind): Room {
+  const gone = new Set(plugsOf(room, entity, kind).map(tube => tube.id));
+  if (!gone.size) return room;
+  const routes = room.routes!.filter(route => !gone.has(route.id));
+  const next = { ...room, routes };
+  if (!routes.length) delete (next as Partial<Room>).routes;
+  return next as Room;
+}
+
+/** The room with an option added, moved or taken off a machine; what was plugged in goes with it. */
+export function withFitting(room: Room, id: string, kind: FittingKind, on: boolean, side?: FittingSide): Room {
+  const entity = room.entities.find(item => item.id === id);
+  if (!entity) return room;
+  const bare = !on && kind !== 'cabinet' ? unplug(room, entity, kind) : room;
+  const others = (entity.fittings ?? []).filter(item => item.kind !== kind);
+  const fittings = on ? FITTINGS.flatMap(item => (item === kind ? [{ kind, ...(side ? { side } : {}) }] : others.filter(other => other.kind === item))) : others;
+  const next: Entity = { ...entity, fittings };
+  if (!fittings.length) delete (next as Partial<Entity>).fittings;
+  return { ...bare, entities: bare.entities.map(item => (item.id === id ? next : item)) };
+}
+
+/**
+ * The points of a tube whose object changed: an end that was in a point of `before` goes to the same
+ * point of `after`, and what comes out of it with it. Undefined: that end was in no point.
+ */
+export function followPlug(tube: Pick<Tube, 'points' | 'radius'>, end: number, before: Box, after: Box): TubePoint[] | undefined {
+  const port = portsOf(before).find(item => endAt(tube, item) === end);
+  const now = port && portsOf(after).find(item => item.kind === port.kind);
+  if (!port || !now) return undefined;
+  const points = [...tube.points];
+  const step = end === 0 ? 1 : -1;
+  const old = from(port, tube.radius + OUT);
+  const out = from(now, tube.radius + OUT);
+  points[end] = plugged(now, tube.radius);
+  // The straight part out of the point, then the one that goes up or down.
+  for (let k = end + step, last = end === 0 ? points.length - 1 : 0; k !== last; k += step) {
+    const point = points[k]!;
+    if (Math.abs(point[0] - old[0]) > 0.002 || Math.abs(point[2] - old[2]) > 0.002) break;
+    const y = Math.abs(point[1] - old[1]) < 0.002 ? out[1] : point[1];
+    points[k] = point.length === 4 ? [out[0], y, out[2], point[3]] : [out[0], y, out[2]];
+  }
+  return points;
+}

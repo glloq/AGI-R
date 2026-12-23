@@ -1,0 +1,66 @@
+import { cabinetSize, fittingPlace, type Fitting, type PortKind } from '../../content/fitting-place';
+import { Mesher, rgb, type RGB, type Vec3 } from './mesher';
+import { black, darkSteel, hazard, skin, steel, white } from './parts';
+
+/*
+ * The options of a machine (docs/172), in the frame of its box: a closed electrical cabinet and the
+ * points where cables and pipes plug in. They join the machine's one mesh, so an option costs a few
+ * triangles and no draw. A point is a collar on the face with a coloured ring, and a stub that goes
+ * back into the machine, for its shell stands a little inside its box.
+ */
+
+/** Radius of what plugs in (fittings.ts), and the colour of the ring. */
+export const PORTS: Record<PortKind, { readonly radius: number; readonly tint: RGB }> = {
+  power: { radius: 0.02, tint: hazard }, air: { radius: 0.02, tint: rgb('#3f86d6') }, water: { radius: 0.03, tint: rgb('#35a56a') },
+  gas: { radius: 0.022, tint: rgb('#f2c230') }, extract: { radius: 0.105, tint: steel },
+};
+/** How far the stub goes back in (m). */
+const BACK = 0.16;
+
+export function port(m: Mesher, kind: PortKind, at: Readonly<Vec3>, normal: Readonly<Vec3>, back = BACK) {
+  const { radius, tint } = PORTS[kind];
+  const axis = normal[1] ? 1 : 2;
+  const way = normal[axis]!;
+  const collar = (from: number, to: number, r: number, color: RGB) => m.prism([...at], axis, at[axis]! + way * from, at[axis]! + way * to, r, kind === 'extract' ? 10 : 6, color);
+  if (kind === 'power') {
+    // A socket: a square box with its lid.
+    const size: Vec3 = axis === 1 ? [0.09, 0.05, 0.09] : [0.09, 0.09, 0.05];
+    const centre: Vec3 = [...at]; centre[axis] = at[axis]! + way * 0.005;
+    m.box(centre, size, darkSteel);
+  } else collar(-0.012, 0.018, radius * 1.45 + 0.012, darkSteel);
+  collar(0.018, 0.036, radius + 0.012, tint);
+  if (back) collar(-back, -0.01, radius + 0.004, steel);
+}
+
+function cabinet(m: Mesher, at: Readonly<Vec3>, way: number, [w, h, d]: Readonly<Vec3>) {
+  const [x, y, z] = at;
+  const front = z + way * d;
+  m.box([x, y, z + way * d / 2], [w, h, d], white);
+  // Its frame on the machine, the plinth, the door with its gap, handle and hinges.
+  m.box([x, y, z - way * 0.05], [w * 0.7, h * 0.8, 0.12], darkSteel);
+  m.box([x, y - h / 2 + 0.03, z + way * (d / 2 + 0.004)], [w + 0.01, 0.06, d], darkSteel);
+  m.face([x, y + 0.03, front + way * skin], [w - 0.03, h - 0.1, 0], 2, way as 1 | -1, black);
+  m.box([x, y + 0.03, front], [w - 0.045, h - 0.115, 0.02], white);
+  m.box([x + 0.36 * w, y, front + way * 0.015], [0.022, 0.13, 0.025], darkSteel);
+  for (const up of [-0.28, 0.32]) m.box([x - w / 2 + 0.016, y + up * h, front + way * 0.006], [0.02, 0.06, 0.02], steel);
+  // The switch, two lights, the sign of danger, the slots of air.
+  const top = y + h / 2 - 0.13;
+  m.box([x - 0.26 * w, top, front + way * 0.014], [0.07, 0.07, 0.012], hazard);
+  m.box([x - 0.26 * w, top, front + way * 0.026], [0.018, 0.056, 0.02], rgb('#c0392b'));
+  for (const [dx, tint] of [[0, '#35c46a'], [0.12, '#f2c230']] as const) m.prism([x + dx * w * 1.4, top, 0], 2, front + way * 0.008, front + way * 0.022, 0.016, 6, rgb(tint));
+  const face = front + way * (0.01 + skin);
+  const [a, b, c]: Vec3[] = [[x - 0.05, y + 0.02, face], [x + 0.05, y + 0.02, face], [x, y + 0.105, face]];
+  m.quad(a!, b!, c!, c!, hazard, [0, 0, way]);
+  m.face([x, y + 0.052, face + way * skin], [0.012, 0.036, 0], 2, way as 1 | -1, black);
+  for (let k = 0; k < 3; k++) m.face([x, y - h / 2 + 0.12 + k * 0.03, face], [w * 0.45, 0.012, 0], 2, way as 1 | -1, black);
+}
+
+export function fittingsMesh(fittings: readonly Fitting[], size: Vec3): Mesher {
+  const m = new Mesher();
+  for (const fitting of fittings) {
+    const { at, normal } = fittingPlace(fitting, size);
+    if (fitting.kind === 'cabinet') cabinet(m, at, normal[2], cabinetSize(size));
+    else port(m, fitting.kind, at, normal);
+  }
+  return m;
+}

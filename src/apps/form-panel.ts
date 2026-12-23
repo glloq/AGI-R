@@ -35,7 +35,7 @@ export function formSection(entity: Entity, update: Update, room?: Room, edit?: 
   // An industrial conveyor (lot TAPIS-1): ready sizes, length, width, height in metres.
   if (!form && isIndustrialConveyor(entity)) return conveyorSection(entity, update);
   // A machine of a production line (lot USINE-1, docs/161): shapes, colours, vehicles, pallets.
-  if (!form && hasPartsSection(entity)) return partsSection(entity, update, room);
+  if (!form && hasPartsSection(entity)) return partsSection(entity, update, room, edit);
   // SLIME-1 (docs/147): a slime, its temper and its sight.
   if (!form && entity.slime) return slimeSection(entity, update);
   // A mobile robot of the kit (lot ROBOTS-1): how it travels.

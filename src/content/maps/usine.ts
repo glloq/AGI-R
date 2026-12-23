@@ -1,6 +1,8 @@
 import { withConveyorLine, type ConveyorLine } from '../conveyor-line';
 import { board, content, cue, demoRoom, say } from '../demos/demo-kit';
 import { dressedEntities } from '../dressed-prefabs';
+import { plug, type Fitting, type PortKind } from '../fittings';
+import { withSensor } from '../part-sensors';
 import type { PartShape } from '../parts';
 import { STANDARD_LIGHTING, type Entity, type FloorPlanInput, type Room, type RouteData } from '../room';
 import { baseContent, BASE_DOORS, BASE_DUCTS, BASE_ROOMS, withArcade } from './usine/base';
@@ -82,8 +84,19 @@ const STATIONS = [
   ['four', 'Four', 'FOUR', 'heat-tunnel', 6.9, { seconds: 8, passage: 'through', color: HOT }],
   ['refroidissement', 'Tunnel de refroidissement', 'REFROIDISSEMENT', 'cool-tunnel', 10.2, { seconds: 4.5, passage: 'through', color: PAINT }],
 ] as const;
+/** Their cabinets, and what each is plugged to, on the posts against the north wall (docs/172). */
+const OPTIONS: Readonly<Record<(typeof STATIONS)[number][0], readonly Fitting[]>> = {
+  broyage: [{ kind: 'cabinet', side: 'front' }, { kind: 'power' }, { kind: 'extract', side: 'back' }],
+  presse: [{ kind: 'power' }, { kind: 'air' }],
+  peinture: [{ kind: 'power' }, { kind: 'extract' }, { kind: 'air' }],
+  four: [{ kind: 'cabinet', side: 'front' }, { kind: 'power' }, { kind: 'gas' }, { kind: 'extract' }],
+  refroidissement: [{ kind: 'power' }, { kind: 'water' }],
+};
+const POSTS = [['borne-1', -0.4, ['broyage', 'presse']], ['borne-2', 5.2, ['peinture', 'four']], ['borne-3', 10.9, ['refroidissement']]] as const;
+/** Laid with its machine, at the end of the room's making. */
+const SENSOR = 'capteur-sortie-refroidissement';
 /** The lamps of the control desk, one for each step of its panel: what lights it, its name. */
-const LAMPS = [['arrivees-actives', 'Arrivées'], ...STATIONS.map(([id, label]) => [id, label] as const), ['bras', 'Palettisation'], ['camion-charge', 'Camion']] as const;
+const LAMPS = [['arrivees-actives', 'Arrivées'], ...STATIONS.map(([id, label]) => [id, label] as const), [SENSOR, 'Palettisation'], ['camion-charge', 'Camion']] as const;
 /** The control desk of the line (x, z), its back to the belt that climbs. */
 const DESK = [-4.3, -3.33] as const;
 
@@ -205,7 +218,8 @@ export function usineRoom(): Room {
       });
 
       // The line, straight along the wall.
-      for (const [id, label, , model, x, work] of STATIONS) put(`kit:${model}`, id, label, [x, LINE], { mechanism: { type: 'part-station', ...work } });
+      for (const [id, label, , model, x, work] of STATIONS) put(`kit:${model}`, id, label, [x, LINE], { mechanism: { type: 'part-station', ...work }, fittings: [...OPTIONS[id]] });
+      for (const [id, x] of POSTS) put('kit:utility-post', id, 'Borne de branchement', [x, -6.72]);
       add({ id: 'butee', label: 'Butée de fin de tapis', position: [END + 0.03, 0.58, LINE], size: [0.06, 0.2, 0.6], color: '#e2b13c', solid: true } as Entity);
       put('kit:stacker-arm', 'bras', 'Bras de palettisation', [END, ARMS], { mechanism: { type: 'part-arm', onto: ['emplacement'], seconds: 2.6, reach: 1.6, columns: 2, rows: 2, layers: 2 } });
       put('kit:pallet-place', 'emplacement', 'Emplacement de palette', [PLACE, ARMS]);
@@ -357,7 +371,7 @@ export function usineRoom(): Room {
       { from: 'ligne-active', to: 'arrivees-actives', input: 'a' }, { from: 'arrivees', to: 'arrivees-actives', input: 'b' },
       ...ARRIVALS.map(([shape]) => ({ from: 'arrivees-actives', to: `arrivee-${shape}` })),
       ...machines.map(to => ({ from: 'ligne-active', to })),
-      ...LAMPS.map(([from]) => ({ from, to: `voyant-${from}` })),
+      ...LAMPS.filter(([from]) => from !== SENSOR).map(([from]) => ({ from, to: `voyant-${from}` })),
     ],
     reactions: [
       { id: 'intro', label: 'Arrivée', when: [{ on: 'level-starts' }], do: [say('Hall de revalorisation des déchets. La ligne est à l’arrêt. Le bouton vert du terminal, devant le tapis qui monte, la met en marche.', 5)] },
@@ -377,5 +391,13 @@ export function usineRoom(): Room {
     if ('reason' in next) throw new Error(`Usine : ${next.reason}`);
     return next.room;
   }, room);
-  return withArcade({ ...laid, links: [...laid.links, ...belts.map(to => ({ from: 'ligne-active', to, input: 'in' as const }))] });
+  // The sensor that lights the last lamp of the desk, then the cables and pipes, from each point to its post.
+  const sensed = withSensor(laid, 'refroidissement', 'out');
+  if (typeof sensed === 'string') throw new Error(`Usine : ${sensed}`);
+  const plugged = POSTS.reduce((made, [post, , machines]) => machines.reduce((one, machine) => OPTIONS[machine].filter(item => item.kind !== 'cabinet').reduce((now, { kind }) => {
+    const next = plug(now, machine, kind as PortKind, post);
+    if (typeof next === 'string') throw new Error(`Usine : ${next}`);
+    return next;
+  }, one), made), sensed.room);
+  return withArcade({ ...plugged, links: [...plugged.links, { from: SENSOR, to: `voyant-${SENSOR}` } as Room['links'][number], ...belts.map(to => ({ from: 'ligne-active', to, input: 'in' as const }))] });
 }

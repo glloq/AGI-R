@@ -53,10 +53,10 @@ const footprint = (entity: Entity): Rect => {
 /**
  * Whether a line goes round this entity: solid and fixed (no mechanism, no round of its own, not
  * carried, not backstage), a wall, a pillar or a prop standing on the ground, taller than 5 cm, with a
- * footprint of 0.25 m² at least. Chairs, stools and boxes are not: the line passes under them.
+ * footprint of 0.25 m² at least, a machine of a production line included (docs/172). Chairs, stools and boxes are not: the line passes under them.
  */
 export function isObstacle(entity: Entity, supports: ReadonlySet<string>, floor: number = GROUND.floor) {
-  if (!entity.solid || entity.mechanism || entity.grippable || entity.backstage || entity.route || slope(entity) || supports.has(entity.id)) return false;
+  if (!entity.solid || (entity.mechanism && entity.mechanism.type !== 'part-station') || entity.grippable || entity.backstage || entity.route || slope(entity) || supports.has(entity.id)) return false;
   if (entity.structure && entity.structure !== 'wall' && entity.structure !== 'pillar') return false;
   const bottom = entity.position[1] - entity.size[1] / 2;
   if (bottom > floor + OBSTACLE.ground || entity.size[1] <= OBSTACLE.height) return false;

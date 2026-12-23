@@ -6,7 +6,8 @@ import type { PartShape } from '../../content/parts';
 import { decompose } from '../../geometry/matrix';
 import { fromSoups } from '../../geometry/soup';
 import { models as robots, REST as STILL, scaleOf, type Motion } from '../kit/assets-decor-34';
-import { fitTo, models as machines, REST, type Pose } from '../kit/assets-decor-37';
+import { models as machines } from '../kit/assets-decor-37';
+import { fitTo, REST, type Pose } from '../kit/machine-rig';
 import type { Mesher, Vec3 } from '../kit/mesher';
 import { hiddenTriangles } from '../kit/solids';
 

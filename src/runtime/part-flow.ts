@@ -1,5 +1,5 @@
 import type { Entity, Mechanism } from '../content/room';
-import { ARM_STEPS, type PartShape } from '../content/parts';
+import { ARM_STEPS, SENSED_TINT, type PartShape } from '../content/parts';
 import { mobileRobot } from '../content/mobile-robots';
 import { GRAVITY, isSlope, surfaceUnderRect } from './terrain';
 
@@ -286,6 +286,13 @@ export class PartFlow {
   /** Whether this object is one that an arm loads (such vehicles queue behind each other). */
   carries(id: string) {
     return this.carriers.some(item => item.entity.id === id);
+  }
+
+  /** Whether a piece of this shape and colour is in a box, even in part: what a sensor sees. */
+  inside({ position, size }: Pick<Entity, 'position' | 'size'>, shape: PartShape | 'any', color?: string) {
+    return this.parts.some(part => part.state !== 'waiting' && (shape === 'any' || part.shape === shape)
+      && ([0, 1, 2] as const).every(axis => Math.abs(part.at[axis] - position[axis]) < (part.size + size[axis]) / 2 - 0.001)
+      && (!color || [1, 3, 5].every(at => Math.abs(channel(part.color, at) - channel(color, at)) <= SENSED_TINT)));
   }
 
   /** Share of the work of a station done, or undefined while it has nothing. */

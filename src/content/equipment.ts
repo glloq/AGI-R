@@ -236,6 +236,8 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       { value: 'kit:cool-tunnel', label: 'Tunnel de refroidissement', group: LINE },
       { value: 'kit:polish-tunnel', label: 'Polisseuse', group: LINE },
       { value: 'kit:check-gantry', label: 'Portique de contrôle', group: LINE },
+      { value: 'kit:part-sensor', label: 'Capteur de pièces', group: LINE },
+      { value: 'kit:utility-post', label: 'Borne de branchement', group: LINE },
       { value: 'kit:line-console', label: 'Terminal de ligne', group: LINE },
       { value: 'kit:panel-lamp', label: 'Voyant de pupitre', group: LINE },
       { value: 'part-merge', label: 'Priorité de croisement', group: LINE },

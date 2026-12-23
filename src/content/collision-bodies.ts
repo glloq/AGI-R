@@ -1,3 +1,4 @@
+import { fittingBodies } from './fitting-place';
 import type { Entity, Room } from './room';
 
 type Vec3 = Entity['position'];
@@ -14,7 +15,7 @@ const MAX_SLICES = 16;
  * only collides axis-aligned boxes). Computed once per room: such props never move.
  */
 export function collisionBodies(entities: readonly Entity[]): Entity[] {
-  return entities.flatMap(entity => {
+  return entities.flatMap(entity => (entity.fittings ? fittingBodies(entity) : [entity])).flatMap(entity => {
     const { colliders, angle, ...rest } = entity;
     const boxes = colliders
       ? colliders.map(({ min, max }) => ({
