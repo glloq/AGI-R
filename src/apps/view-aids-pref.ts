@@ -18,6 +18,14 @@ export function ceilingsOf(entities: readonly Entity[]): string[] {
   return [...new Set([...ceilings.map(entity => entity.id), ...descendants(entities, ceilings.map(entity => entity.id))])];
 }
 
+/**
+ * A volume that detects R-01 (doors, screens, announcements, ducts), drawn as a translucent box in
+ * the editor only (« Zones de détection »). Holes and checkpoints are drawn in play too: not here.
+ */
+export function isDetectionZone({ mechanism }: Entity) {
+  return mechanism?.type === 'zone' && !mechanism.pit && !mechanism.checkpoint;
+}
+
 export interface ViewAids {
   readonly cutaway: boolean;
   readonly camera: 'ground' | 'free';
@@ -31,14 +39,16 @@ export interface ViewAids {
   readonly glows: boolean;
   /** « Étage seul »: only the storey the camera turns in is shown (greg, 2026-12-22); off by default. */
   readonly storey: boolean;
+  /** Detection zones drawn in the view (greg, 2026-12-23): shown by default. */
+  readonly zones: boolean;
 }
 
-const DEFAULTS: ViewAids = { cutaway: true, camera: 'ground', ceilings: true, info: true, lines: true, glows: false, storey: false };
+const DEFAULTS: ViewAids = { cutaway: true, camera: 'ground', ceilings: true, info: true, lines: true, glows: false, storey: false, zones: true };
 
 export function viewAids(): ViewAids {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<ViewAids>;
-    return { cutaway: saved.cutaway !== false, camera: saved.camera === 'free' ? 'free' : 'ground', ceilings: saved.ceilings !== false, info: saved.info !== false, lines: saved.lines !== false, glows: saved.glows === true, storey: saved.storey === true };
+    return { cutaway: saved.cutaway !== false, camera: saved.camera === 'free' ? 'free' : 'ground', ceilings: saved.ceilings !== false, info: saved.info !== false, lines: saved.lines !== false, glows: saved.glows === true, storey: saved.storey === true, zones: saved.zones !== false };
   } catch {
     return DEFAULTS;
   }
