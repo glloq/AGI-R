@@ -83,6 +83,10 @@ Une option de plus, `beacon` : trois lampes sur un mât, derrière ou devant la 
 
 « + Panne à réparer » : la machine s'arrête après dix pièces, sa colonne lumineuse passe au rouge, et R-01 la relance avec le bouton vert posé dessus (`content/line-fault.ts`). Rien de nouveau dans le moteur : le capteur de sortie, un compteur, un comparateur vers « marche », et un bouton qui remet le compteur à zéro. Tout se lit et se change dans Orchestrer, le nombre de pièces compris. Montré sur le lavage de l'atelier des cubes.
 
+## Retirer un ajout (lot 22)
+
+Supprimer un tapis de sécurité, un bouton d'arrêt, une panne ou une borne qui coupe retire aussi les blocs logiques posés pour lui (`content/line-removal.ts`), et la machine repart avec ce qui la commandait avant. Avant ce lot, sa porte « ET » l'attendait toujours et la ligne restait arrêtée. Seuls les blocs en coulisses qui ne servent qu'à une ligne sont concernés.
+
 ## Déballeuse (lot 21)
 
 `carton-opener` fait plusieurs pièces d'une seule : champ `spread` (2 à 12), l'inverse de `gather`. Les pièces en plus viennent de celles qui attendent à l'arrivée, car leur nombre est fixe dans le niveau ; elles sortent une à une. S'il n'en attend plus, la machine en rend moins et la ligne ne se bloque pas. Ligne prête : « Déballer et assembler ».
