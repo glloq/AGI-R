@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { MeshBasicMaterial, Object3D } from 'three';
 import '../src/runtime/families-all';
 import { fittingBodies } from '../src/content/fitting-place';
-import { fittingsFor, otherEnd, plug, plugsOf, plugTargets, portsOf, unplug, withFitting } from '../src/content/fittings';
-import { usualPorts, wirable, wire, wiringNote } from '../src/content/fitting-wiring';
+import { FITTINGS, fittingsFor, isPort, otherEnd, plug, plugsOf, plugTargets, portsOf, unplug, withFitting, type PortKind } from '../src/content/fittings';
+import { usualFittings, usualPorts } from '../src/content/fitting-usual';
+import { wirable, wire, wiringNote } from '../src/content/fitting-wiring';
 import { supplied, withoutSupply, withSupply } from '../src/content/fitting-supply';
 import { withCounter, withSensor } from '../src/content/part-sensors';
 import { additionsOf, withoutAddition } from '../src/content/machine-additions';
@@ -12,6 +13,8 @@ import { withFault } from '../src/content/line-fault';
 import { withGuard } from '../src/content/line-guard';
 import { lineMembers, withLineStop } from '../src/content/line-stop';
 import { PART_MARKS } from '../src/content/parts';
+import { kitAssetRules } from '../src/content/asset-kit';
+import { createPiece } from '../src/content/pieces';
 import { insertPrefab } from '../src/content/prefabs';
 import { productionLines } from '../src/content/production-line';
 import type { Entity, Room } from '../src/content/room';
@@ -123,6 +126,41 @@ describe('everything plugged in one click (USINE-3)', () => {
     expect(made.left).toEqual([]);
     expect(made.laid).toBeGreaterThan(6);
     roomSchema.parse(made.room);
+  });
+});
+
+describe('every connection a machine may need one day (USINE-3)', () => {
+  const machines = Object.entries(kitAssetRules as Record<string, { readonly mechanisms?: readonly string[] }>).filter(([, use]) => use.mechanisms?.some(kind => kind === 'part-station' || kind === 'part-arm')).map(([id]) => id);
+
+  it('is there as soon as the machine is laid, alone or with a ready line, and nothing is plugged for it', () => {
+    expect(machines.length).toBeGreaterThan(20);
+    for (const id of machines) {
+      const made = createPiece(room([]), `kit:${id}`);
+      const usual = usualPorts(made);
+      expect(made.fittings?.map(item => item.kind), id).toEqual([...usual]);
+      expect(usual.length, id).toBeGreaterThan(0);
+      expect(usual.filter(kind => !fittingsFor(made).includes(kind)), id).toEqual([]);
+      roomSchema.parse({ ...room([]), entities: [...room([]).entities, made] });
+    }
+    const line = insertPrefab(room([]), 'check-line', [0, 0, 0]);
+    expect(line.routes ?? []).toEqual([]);
+    for (const machine of line.entities.filter(item => usualPorts(item).length)) expect(machine.fittings?.map(item => item.kind), machine.label).toEqual(expect.arrayContaining([...usualPorts(machine)]));
+    // What was chosen for a machine comes first, and stays as it is.
+    expect(usualFittings(get(room([press()]), 'presse'), [{ kind: 'air', side: 'front' }]).fittings).toEqual([{ kind: 'air', side: 'front' }, { kind: 'power' }, { kind: 'oil' }]);
+  });
+
+  it('finds each kind on the post; the water that leaves goes by the ground', () => {
+    const kinds = FITTINGS.filter(isPort);
+    const now = room([press({ fittings: kinds.map(kind => ({ kind })) }), post()]);
+    const { room: made, laid, left } = wire(now, ['presse']);
+    expect([laid, left]).toEqual([kinds.length, []]);
+    const wired = roomSchema.parse(made);
+    const heights = (kind: PortKind) => (plugsOf(wired, get(wired, 'presse'), kind)[0]!.points as number[][]).map(point => point[1]!);
+    expect(Math.min(...heights('drain'))).toBeLessThan(0.1);
+    expect(Math.max(...heights('drain'))).toBeLessThan(1);
+    // Over the machines, each kind at its own height.
+    const tops = kinds.filter(kind => kind !== 'drain').map(kind => Math.max(...heights(kind)).toFixed(2));
+    expect(new Set(tops).size).toBe(tops.length);
   });
 });
 

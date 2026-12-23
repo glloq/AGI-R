@@ -1,5 +1,6 @@
 import { Matrix4 } from 'three';
 import { sourcePorts } from '../../content/fittings';
+import { NORMALS } from '../../content/fitting-place';
 import { port } from './fittings';
 import { liftAt, LIFT_HIGH, PUSHED } from '../../content/parts';
 import { HIDDEN, hood, place, puff, rigOf, smooth, still, warning, X, Y, Z, type Model } from './machine-rig';
@@ -54,7 +55,7 @@ const safetyMat: Builder = ({ body, light }, { size: [w, h, d], color }) => {
   for (let k = 1; k < 6; k++) body.face([0, top + skin, (k / 6 - 0.5) * (d - 0.2)], [w - 0.24, 0, 0.02], 1, 1, darkSteel);
 };
 
-/** A post with one point of each kind, down its front; the duct of the extraction leaves by its top. */
+/** A post with one point of each kind: the first ones down its front, the others on its sides, the duct of the extraction by its top. */
 const utilityPost: Builder = ({ body, light }, { size, color, mechanism }) => {
   const [w, h, d] = size;
   const c = shades(color);
@@ -66,7 +67,7 @@ const utilityPost: Builder = ({ body, light }, { size, color, mechanism }) => {
   body.box([0, -0.02, d * 0.32], [w * 0.62, h * 0.74, 0.05], white);
   for (const { kind, at, to } of sourcePorts('utility-post')) {
     const place: Vec3 = [at[0] * w, at[1] * h, at[2] * d];
-    port(body, kind, place, to === 'top' ? [0, 1, 0] : [0, 0, 1], to === 'top' ? 0.03 : 0.07);
+    port(body, kind, place, NORMALS[to], to === 'top' ? 0.03 : 0);
   }
   // With a switch: its isolator under the points, where no cable goes by, a handle on a yellow plate, and a lamp on each side of the head.
   if (mechanism?.type === 'switch') {

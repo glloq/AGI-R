@@ -14,18 +14,22 @@ import { black, darkSteel, hazard, skin, steel, white } from './parts';
 export const PORTS: Record<PortKind, { readonly radius: number; readonly tint: RGB }> = {
   power: { radius: 0.02, tint: hazard }, air: { radius: 0.02, tint: rgb('#3f86d6') }, water: { radius: 0.03, tint: rgb('#35a56a') },
   gas: { radius: 0.022, tint: rgb('#f2c230') }, extract: { radius: 0.105, tint: steel },
+  drain: { radius: 0.038, tint: rgb('#6f7a80') }, vacuum: { radius: 0.022, tint: rgb('#8e7cc3') }, oil: { radius: 0.018, tint: rgb('#e8792b') }, data: { radius: 0.012, tint: rgb('#4cd9ff') },
 };
+/** How round each point is: the wide one the most, the thin new ones less, since a post holds one of each. */
+const SIDES: Partial<Record<PortKind, number>> = { extract: 10, data: 4, vacuum: 5, oil: 5 };
 /** How far the stub goes back in (m). */
 const BACK = 0.16;
 
 export function port(m: Mesher, kind: PortKind, at: Readonly<Vec3>, normal: Readonly<Vec3>, back = BACK) {
   const { radius, tint } = PORTS[kind];
-  const axis = normal[1] ? 1 : 2;
+  const axis = normal[0] ? 0 : normal[1] ? 1 : 2;
   const way = normal[axis]!;
-  const collar = (from: number, to: number, r: number, color: RGB) => m.prism([...at], axis, at[axis]! + way * from, at[axis]! + way * to, r, kind === 'extract' ? 10 : 6, color);
-  if (kind === 'power') {
+  const collar = (from: number, to: number, r: number, color: RGB) => m.prism([...at], axis, at[axis]! + way * from, at[axis]! + way * to, r, SIDES[kind] ?? 6, color);
+  if (kind === 'power' || kind === 'data') {
     // A socket: a square box with its lid.
-    const size: Vec3 = axis === 1 ? [0.09, 0.05, 0.09] : [0.09, 0.09, 0.05];
+    const side = kind === 'power' ? 0.09 : 0.06;
+    const size: Vec3 = [side, side, side]; size[axis] = 0.05;
     const centre: Vec3 = [...at]; centre[axis] = at[axis]! + way * 0.005;
     m.box(centre, size, darkSteel);
   } else collar(-0.012, 0.018, radius * 1.45 + 0.012, darkSteel);

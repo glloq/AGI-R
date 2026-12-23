@@ -4,7 +4,7 @@ Demande de greg (2026-12-23) : des machines de production pour les cubes, une ar
 
 ## Options sur le mesh
 
-- Champ facultatif `fittings` d'une machine (`part-station`, `part-source`) : `cabinet`, `power`, `extract`, `gas`, `water`, `air`, `beacon`, chacun avec un côté (`back`, `front`, `top`). Pas de migration.
+- Champ facultatif `fittings` d'une machine (`part-station`, `part-source`) : `cabinet`, `power`, `extract`, `gas`, `water`, `air`, `drain`, `vacuum`, `oil`, `data`, `beacon`, chacun avec un côté (`back`, `front`, `top`). Pas de migration.
 - Dessin : `rendering/kit/fittings.ts`, ajouté à la géométrie de la machine (`machine-rig.ts`). Aucun appel de dessin en plus, environ 330 triangles pour tout, rien si aucune option.
 - L'armoire est fermée : son intérieur reste à faire. Elle arrête R-01 (`fitting-place.ts`, `fittingBodies`).
 - Inspecteur, « Options et branchements » : une case et un côté par option, puis, pour chaque point, la liste des objets qui ont le même (le plus proche d'abord) et « Brancher » / « Débrancher ». Un choix « par le haut » ou « par le sol ».
@@ -13,9 +13,39 @@ Demande de greg (2026-12-23) : des machines de production pour les cubes, une ar
 
 - `content/fittings.ts`, pur : `portsOf` dit où sont les points d'un objet, `plug` pose un câble ou un tuyau ordinaire (les mêmes que l'outil Tracés, modifiables ensuite), en une étape d'annulation.
 - Le tracé suit sa machine : déplacée, tournée, agrandie, ou point changé de côté (`followPlug`, appelé par `tube-follow.ts`). Une option retirée emporte son tracé.
-- Sources : la **borne de branchement** (`utility-post`) a les cinq points. Le tableau de disjoncteurs, le compresseur, la bouteille de gaz, la cuve, la citerne, la pompe et le ventilateur centrifuge ont chacun le leur.
+- Sources : la **borne de branchement** (`utility-post`) a les neuf points. Le tableau de disjoncteurs, le compresseur, la bouteille de gaz, la cuve, la citerne, la pompe et le ventilateur centrifuge ont chacun le leur.
 - Rien ne circule dedans : la marche des machines reste dans les fils d'Orchestrer.
 - Un niveau peut avoir 64 tracés au lieu de 32 ; ils restent dessinés en un seul mesh.
+
+## Tous les branchements prévus (lot 25)
+
+Demande de greg (2026-12-23, 20 h 01) : « chercher à prévoir tous les branchements ».
+
+- Quatre points de plus : **réseau** (`data`), **évacuation d'eau** (`drain`), **vide** (`vacuum`, les ventouses) et **huile hydraulique** (`oil`). Chacun a sa couleur, son tuyau et sa hauteur ; l'évacuation passe toujours par le sol.
+- Une machine posée, seule ou avec une ligne prête, a tout de suite les points qu'elle utilise d'habitude (table `content/fitting-usual.ts`, une ligne par machine). Rien n'est branché : un point seul ne coûte que ses triangles, dans le même dessin, et n'agit sur rien.
+
+| Machines | Points |
+|---|---|
+| Lavage | électricité, extraction, eau, évacuation |
+| Perceuse | électricité, air, eau, évacuation |
+| Refroidissement | électricité, eau, évacuation |
+| Broyeur, arrondisseuse | électricité, extraction, huile |
+| Presse | électricité, air, huile |
+| Peinture | électricité, extraction, air |
+| Four, soudure | électricité, extraction, gaz |
+| Marqueur laser | électricité, extraction, réseau |
+| Étiqueteuse, assemblage | électricité, air, réseau |
+| Portique de contrôle, balance | électricité, réseau |
+| Mise en carton | électricité, air, vide |
+| Déballeuse | électricité, extraction, vide |
+| Bras de palettisation / à fourches | électricité, réseau, vide / huile |
+| Cercleuse ; polissage | électricité, air ; électricité, extraction |
+| Filmeuse, élévateur | électricité |
+| Pousseur, butée | air |
+
+- La borne a les neuf points : quatre devant, quatre sur ses côtés, l'extraction dessus. La baie serveur, la baie de calcul et le panneau de brassage donnent le réseau ; le transformateur et l'onduleur, l'électricité ; la grille de caniveau, l'évacuation.
+- Dans la fiche, les points habituels de la machine sont en tête, les autres repliés sous « Autres branchements ».
+- Un niveau déjà fait garde ses machines telles quelles. La limite de 64 tracés reste : une grande ligne ne se branche pas forcément en entier.
 
 ## Capteurs de pièces
 

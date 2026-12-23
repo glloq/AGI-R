@@ -21,13 +21,15 @@ export const footed = (entity: Pick<Entity, 'mechanism'>) => entity.mechanism?.t
 /** Where a point is on its side, in shares of the box from its middle (along x; up, or along z on the top). */
 const SPOTS: Record<PortKind, readonly [number, number]> = {
   power: [0.1, -0.28], air: [0.2, -0.28], water: [0.3, -0.28], gas: [0.4, -0.28], extract: [0.28, 0.3],
+  // Under the others and between them, so that what goes up from one passes beside the next; the water that leaves is the lowest.
+  data: [0.05, -0.36], vacuum: [0.15, -0.36], oil: [0.25, -0.36], drain: [0.36, -0.42],
 };
 
 /** On an arm: along the back of its foot, and how high (m). */
-const FOOT_SPOTS: Record<PortKind, number> = { power: 0.12, air: 0.22, water: 0.32, gas: 0.42, extract: 0.28 };
+const FOOT_SPOTS: Record<PortKind, number> = { power: 0.12, air: 0.22, water: 0.32, gas: 0.42, extract: 0.28, data: 0.17, vacuum: 0.27, oil: 0.37, drain: 0.42 };
 export const FOOT_HIGH = 0.17;
 
-export const NORMALS: Record<FittingSide, V3> = { front: [0, 0, 1], back: [0, 0, -1], top: [0, 1, 0] };
+export const NORMALS: Record<FittingSide | 'left' | 'right', V3> = { left: [-1, 0, 0], right: [1, 0, 0], front: [0, 0, 1], back: [0, 0, -1], top: [0, 1, 0] };
 
 /** Where an option is on a machine of this size, in its own frame (its centre at 0), and the way it looks. */
 export function fittingPlace(fitting: Fitting, [w, h, d]: Readonly<V3>, foot = false): { at: V3; normal: V3 } {

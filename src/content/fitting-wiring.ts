@@ -1,5 +1,6 @@
-import { FITTING_LABELS, isPort, plug, plugsOf, plugTargets, sourcePorts, withFitting, type PortKind, type Way } from './fittings';
+import { FITTING_LABELS, isPort, plug, plugsOf, plugTargets, sourcePorts, wayOf, withFitting, type PortKind, type Way } from './fittings';
 import { fittable } from './fitting-place';
+import { usualPorts } from './fitting-usual';
 import type { Entity, Room } from './room';
 import { ROUTE_LIMITS } from './route-schema';
 
@@ -8,15 +9,6 @@ import { ROUTE_LIMITS } from './route-schema';
  * has, and each of them plugged into the nearest source. What the author chose is kept: a machine
  * that has points already gets no other. Pure.
  */
-
-/** What each machine of the kit usually runs on; the others, on electricity. */
-const USUAL: Readonly<Partial<Record<string, readonly PortKind[]>>> = {
-  'wash-tunnel': ['power', 'extract', 'water'], 'part-grinder': ['power', 'extract'], 'paint-booth': ['power', 'extract', 'air'], 'heat-tunnel': ['power', 'extract', 'gas'],
-  'cool-tunnel': ['power', 'water'], 'polish-tunnel': ['power', 'extract'], 'part-drill': ['power', 'air'], 'laser-marker': ['power', 'extract'], 'part-welder': ['power', 'extract', 'gas'],
-  'carton-packer': ['power', 'air'], 'carton-strapper': ['power', 'air'], 'part-rounder': ['power', 'extract'], 'pallet-wrapper': ['power'], 'part-assembler': ['power', 'air'], 'carton-opener': ['power', 'extract'], 'part-pusher': ['air'], 'part-gate': ['air'],
-};
-/** The points this machine is given when it has none; an arrival of pieces falls by itself. */
-export const usualPorts = (entity: Pick<Entity, 'model' | 'mechanism'>): readonly PortKind[] => (!fittable(entity) || entity.mechanism?.type === 'part-source' ? [] : USUAL[entity.model!] ?? ['power']);
 
 export interface Wiring {
   readonly room: Room;
@@ -45,7 +37,8 @@ export function wire(room: Room, ids: readonly string[], way: Way = 'high'): Wir
       const source = plugTargets(now, entity, kind).find(({ entity: item }) => sourcePorts(item.model ?? '').length > 0)?.entity;
       if (!source) { missing.add(kind); continue; }
       if ((now.routes?.length ?? 0) >= ROUTE_LIMITS.routes) { left.add(`le niveau a déjà ses ${ROUTE_LIMITS.routes} tracés`); continue; }
-      const tries = ([way, way === 'high' ? 'floor' : 'high'] as const).map(one => plug(now, id, kind, source.id, one));
+      const first = wayOf(kind, way);
+      const tries = ([first, first === 'high' ? 'floor' : 'high'] as const).map(one => plug(now, id, kind, source.id, one));
       const made = tries.find(one => typeof one !== 'string');
       if (made && typeof made !== 'string') { now = made; laid++; } else left.add(`${entity.label} (${FITTING_LABELS[kind].toLowerCase()}) : ${String(tries[0])}`);
     }

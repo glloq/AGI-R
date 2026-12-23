@@ -1,8 +1,9 @@
 import {
-  FITTING_LABELS, fittingsFor, isPort, otherEnd, plug, plugsOf, plugTargets, SIDE_LABELS, sidesFor, unplug, WAY_LABELS, withFitting, type FittingKind, type FittingSide, type PortKind, type Way,
+  FITTING_LABELS, fittingsFor, isPort, otherEnd, plug, plugsOf, plugTargets, SIDE_LABELS, sidesFor, unplug, WAY_LABELS, wayOf, withFitting, type FittingKind, type FittingSide, type PortKind, type Way,
 } from '../content/fittings';
 import { sideOf } from '../content/fitting-place';
 import { cuts, supplied, withoutSupply, withSupply } from '../content/fitting-supply';
+import { usualPorts } from '../content/fitting-usual';
 import { wirable, wire, wiringNote } from '../content/fitting-wiring';
 import { FAULT_AFTER, withFault } from '../content/line-fault';
 import { withGuard } from '../content/line-guard';
@@ -15,6 +16,8 @@ import { el } from './dom';
 type RoomEdit = (change: (room: Room) => Room, select?: string) => void;
 /** The way chosen for the last tube, kept for the next one. */
 let way: Way = 'high';
+/** The points a machine seldom has, shown or not, kept from one machine to the next. */
+let othersOpen = false;
 /** What the last change did, on which object: the section is made again after each, and says it still. */
 let said: { readonly id: string; readonly text: string } | undefined;
 
@@ -82,7 +85,7 @@ export function fittingsSection(entity: Entity, room: Room, edit: RoomEdit): HTM
     to.dataset.plugTo = kind;
     const on = el('button', { type: 'button' }, 'Brancher');
     on.dataset.plug = kind;
-    on.onclick = () => change(current => plug(current, entity.id, kind, to.value, way));
+    on.onclick = () => change(current => plug(current, entity.id, kind, to.value, wayOf(kind, way)));
     return el('div', { className: 'fitting-plug' }, to, on);
   };
   const one = el('button', { type: 'button', className: 'platform-choice', title: 'Chaque point de cette machine va à la source la plus proche ; si elle n’en a aucun, ceux qu’il lui faut d’habitude sont ajoutés.' }, 'Tout brancher');
@@ -93,7 +96,16 @@ export function fittingsSection(entity: Entity, room: Room, edit: RoomEdit): HTM
   all.onclick = () => plugAll(wirable);
   const quick = el('div', { className: 'platform-choices', role: 'group' }, one, all);
   quick.setAttribute('aria-label', 'Brancher en un clic');
-  box.append(quick, ...fittingsFor(entity).map(line));
+  // First what this machine has and what it usually runs on; the rest is one click away.
+  const usual = usualPorts(entity);
+  const near = (kind: FittingKind) => !isPort(kind) || usual.includes(kind) || !!entity.fittings?.some(item => item.kind === kind);
+  const kinds = fittingsFor(entity), others = kinds.filter(kind => !near(kind));
+  box.append(quick, ...kinds.filter(near).map(line));
+  if (others.length) {
+    const more = el('details', { className: 'fitting-more', open: othersOpen }, el('summary', {}, `Autres branchements (${others.length})`), ...others.map(line));
+    more.ontoggle = () => { othersOpen = more.open; };
+    box.append(more);
+  }
   // One line for each source that can cut the machine, whatever the number of its tubes.
   const sources = new Map<string, { readonly kind: PortKind; readonly label: string }>();
   for (const { kind } of entity.fittings ?? []) if (isPort(kind)) for (const tube of plugsOf(room, entity, kind)) {

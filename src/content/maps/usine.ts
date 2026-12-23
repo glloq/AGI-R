@@ -1,6 +1,7 @@
 import { withConveyorLine, type ConveyorLine } from '../conveyor-line';
 import { board, content, cue, demoRoom, say } from '../demos/demo-kit';
 import { dressedEntities } from '../dressed-prefabs';
+import { usualFittings } from '../fitting-usual';
 import { isPort, plug, type Fitting, type PortKind } from '../fittings';
 import { withCounter, withSensor } from '../part-sensors';
 import type { PartShape } from '../parts';
@@ -222,7 +223,7 @@ export function usineRoom(): Room {
       });
 
       // The line, straight along the wall.
-      for (const [id, label, , model, x, work] of STATIONS) put(`kit:${model}`, id, label, [x, LINE], { mechanism: { type: 'part-station', ...work }, fittings: [...OPTIONS[id]] });
+      for (const [id, label, , model, x, work] of STATIONS) put(`kit:${model}`, id, label, [x, LINE], { mechanism: { type: 'part-station', ...work }, ...usualFittings({ model, mechanism: { type: 'part-station', ...work } } as Entity, OPTIONS[id]) });
       for (const [id, x] of [...POSTS, ['borne-4', 16.3] as const]) put('kit:utility-post', id, 'Borne de branchement', [x, -6.72]);
       add({ id: 'butee', label: 'Butée de fin de tapis', position: [END + 0.03, 0.58, LINE], size: [0.06, 0.2, 0.6], color: '#e2b13c', solid: true } as Entity);
       put('kit:stacker-arm', 'bras', 'Bras de palettisation', [END, ARMS], { mechanism: { type: 'part-arm', onto: ['emplacement'], seconds: 2.6, reach: 1.6, columns: 2, rows: 2, layers: 2 }, fittings: ARM_OPTIONS.bras });

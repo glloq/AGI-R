@@ -1,4 +1,5 @@
 import { withSupply } from '../fitting-supply';
+import { usualFittings } from '../fitting-usual';
 import { plug, type Fitting } from '../fittings';
 import { withFault } from '../line-fault';
 import { withGuard } from '../line-guard';
@@ -81,7 +82,9 @@ export function cubesRoom(): Room {
     thing({ id: 'agv-plein', label: 'AGV plein sous le bras', position: [8.05, 0.8, SORTING], size: [1.2, 1.4, 1.2], color: '#4cd9ff', solid: false, mechanism: { type: 'zone', vehicle: 'full' } }),
     thing({ id: 'dechargement', label: 'Déchargement des cartons', position: [8.05, 0.8, 5], size: [1.2, 1.4, 1.2], color: '#4cd9ff', solid: false, mechanism: { type: 'part-exit' } }),
   ] };
-  for (const [machine, kind, post] of [['soudure', 'power', 'borne-soudure'], ['soudure', 'extract', 'borne-soudure'], ['soudure', 'gas', 'borne-soudure'], [packer, 'power', 'borne-tri'], [packer, 'air', 'borne-tri']] as const) {
+  // Every machine has all the points it needs one day; only some are plugged.
+  room = { ...room, entities: room.entities.map(entity => ({ ...entity, ...usualFittings(entity, entity.fittings) }) as Entity) };
+  for (const [machine, kind, post] of [['soudure', 'power', 'borne-soudure'], ['soudure', 'extract', 'borne-soudure'], ['soudure', 'gas', 'borne-soudure'], ['balance', 'power', 'borne-soudure'], ['balance', 'data', 'borne-soudure'], [packer, 'power', 'borne-tri'], [packer, 'air', 'borne-tri']] as const) {
     const plugged = plug(room, machine, kind, post);
     if (typeof plugged === 'string') throw new Error(`${machine} ${kind} : ${plugged}`);
     room = plugged;
