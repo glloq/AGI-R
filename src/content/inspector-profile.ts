@@ -45,6 +45,7 @@ const displayNames = { text: 'texte', symbol: 'symbole', texture: 'image', artwo
 
 /** What the selected entity is, in plain words (« Interrupteur », « Affichage · document », « Décor du kit · Table »). */
 export function entityKind(entity: Entity): string {
+  if (entity.slime) return 'Slime';
   const mechanism = entity.mechanism;
   // An imported model (docs/37): its name, then the mechanism it plays.
   if (entity.importedModel) {
@@ -95,7 +96,7 @@ export function inspectorProfile(entity: Entity): InspectorProfile {
       : type !== 'light' && !entity.surface,
     marking: type === 'decal',
     // A slime starts and obeys reactions without a mechanism (SLIME-2).
-    signals: Boolean(entity.slime || descriptor && (descriptor.output || Object.keys(descriptor.inputs ?? {}).length)),
+    signals: Boolean(entity.slime || descriptor && (descriptor.interactive || descriptor.output || Object.keys(descriptor.inputs ?? {}).length)),
     reading: !entity.structure && type !== 'light',
   };
 }
