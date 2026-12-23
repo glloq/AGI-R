@@ -77,7 +77,7 @@ type RoomEdit = (change: (room: Room) => Room, select?: string) => void;
 
 /**
  * « Convoyeur tracé » of the inspector (lot CONVOYEURS-1, docs/132): a piece of a line laid by
- * points in « Outils › Plateformes › Tapis roulants ». What it changes is the whole line's: dressing of its edges,
+ * points in « Outils › Plateformes › Tapis ». What it changes is the whole line's: dressing of its edges,
  * width, speed and way; its points are moved in the tool, where they show in the view.
  */
 export function lineSection(entity: Entity, room: Room, edit: RoomEdit | undefined, openTool?: (line: string) => void): HTMLElement {
@@ -137,6 +137,6 @@ export function lineSection(entity: Entity, room: Room, edit: RoomEdit | undefin
     points.onclick = () => openTool(line.id);
     section.append(points);
   }
-  section.append(el('p', { className: 'hint' }, 'Ses points se déplacent dans Outils › Plateformes › Tapis roulants.'));
+  section.append(el('p', { className: 'hint' }, 'Ses points se déplacent dans Outils › Plateformes › Tapis.'));
   return section;
 }

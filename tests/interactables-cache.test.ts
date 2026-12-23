@@ -27,7 +27,8 @@ test('cibles d’interaction : la réponse gardée est celle d’une recherche f
   }
   // The walk really pressed things, or the test would only cover a robot driving around.
   expect(acted).toBeGreaterThan(50);
-});
+// Every room of the Lab, the largest included: more than the usual 5 s on a busy machine.
+}, 20_000);
 
 test('cibles d’interaction : un robot posé ailleurs sans tick (voyage entre salles) n’hérite pas des cibles d’avant', async () => {
   const scenes = await loadLabScenes();

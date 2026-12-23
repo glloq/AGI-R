@@ -2547,7 +2547,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       lines.side.querySelector<HTMLButtonElement>('[data-route-duct]')?.click();
       lines.ducts.select(id);
     },
-    /** « Plateformes » › « Tapis roulants » of the « Outils » tab, on a line drawn by points (TAPIS-3). */
+    /** « Plateformes » › « Tapis » of the « Outils » tab, on a line drawn by points (TAPIS-3). */
     openBelt(line: string) { lines.openBelt(line); },
     /** « Portes » of the « Outils » tab, on an opening nothing stands for in the view (INSPECTEUR-8). */
     openOpening(id: string) {

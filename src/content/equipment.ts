@@ -13,9 +13,14 @@ import { kitAssets } from './kit-catalog';
 import type { KitAssetId } from './asset-kit';
 import { CANVASES, PROJECTORS, projectorIds } from './projectors';
 import { clipNames, type ClipId } from './screen-clips';
+import { MOBILE_ROBOTS } from './mobile-robots';
 import { DRESSING_ROOMS, dressings } from './dressed-prefabs';
 
-export type EquipmentFamily = 'light' | 'stairs' | 'ambience' | 'speaker' | 'camera' | 'actuator' | 'display' | 'machine' | 'projector' | 'industry' | 'platform' | 'belt' | 'minigame' | 'furnishing';
+export type EquipmentFamily = 'light' | 'stairs' | 'ambience' | 'speaker' | 'camera' | 'actuator' | 'display' | 'machine' | 'projector' | 'industry' | 'platform' | 'belt' | 'robot' | 'minigame' | 'furnishing';
+
+/** Headings of the machines of a production line in « Industrie ». */
+const LINE = 'Ligne de production';
+const PALLETS = 'Palettes';
 
 export interface EquipmentModel {
   readonly value: string;
@@ -211,21 +216,32 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   // Lot CO-5: what moves in a workshop; its belts are under « Plateformes » (TAPIS-3, greg 2026-12-23).
   industry: {
     name: 'Industrie',
-    short: 'Bras, robots mobiles et slimes.',
-    help: 'Bras d’atelier (le bras jaune articulé : ses articulations s’animent dans Animer), robots mobiles (« Déplacement » dans leur fiche les fait suivre des points), slimes qui suivent R-01. Les tapis roulants et convoyeurs sont dans « Plateformes », onglet « Tapis roulants ».',
-    types: ['articulated'],
-    assets: ['robot-arm', 'agv', 'robot-vacuum', 'quadruped', 'drone'],
+    short: 'Bras, machines de ligne et palettes.',
+    help: 'Bras d’atelier (le bras jaune articulé : ses articulations s’animent dans Animer) et machines de ligne qui lavent, broient, pressent et peignent des pièces. Ce qui roule est dans « Plateformes » : onglets « Tapis » et « Robots ».',
+    types: ['articulated', 'part-source', 'part-station', 'part-merge', 'part-arm', 'part-stock', 'part-exit'],
+    assets: ['robot-arm', 'pallet-place'],
     models: [
       // Lot BRAS-JAUNE (greg 2026-12-21): the articulated arm of Complexe's animations, alone.
       { value: 'prefab:robot-arm', label: 'Bras jaune articulé' },
       { value: 'prefab:robot-arm-cell', label: 'Cellule de bras' },
       { value: 'kit:robot-arm', label: 'Bras (décor)' },
-      // Lot ROBOTS-1 (docs/133): robots that travel, « Déplacement » in their sheet.
-      { value: 'kit:agv', label: 'AGV' },
-      { value: 'kit:quadruped', label: 'Quadrupède' },
-      { value: 'kit:robot-vacuum', label: 'Aspirateur' },
-      { value: 'kit:drone', label: 'Drone' },
       { value: 'slime', label: 'Slime' },
+      // Lot USINE-1 (docs/161): the machines of the « Usine » map.
+      { value: 'prefab:part-line', label: 'Petite ligne prête', group: LINE },
+      { value: 'kit:part-chute', label: 'Arrivée de pièces', group: LINE },
+      { value: 'kit:wash-tunnel', label: 'Tunnel de lavage', group: LINE },
+      { value: 'kit:part-grinder', label: 'Broyeur', group: LINE },
+      { value: 'kit:cube-press', label: 'Presse à cubes', group: LINE },
+      { value: 'kit:heat-tunnel', label: 'Four', group: LINE },
+      { value: 'kit:paint-booth', label: 'Cabine de peinture', group: LINE },
+      { value: 'kit:polish-tunnel', label: 'Polisseuse', group: LINE },
+      { value: 'kit:check-gantry', label: 'Portique de contrôle', group: LINE },
+      { value: 'part-merge', label: 'Priorité de croisement', group: LINE },
+      { value: 'part-exit', label: 'Enlèvement des pièces', group: LINE },
+      { value: 'kit:stacker-arm', label: 'Bras de palettisation', group: PALLETS },
+      { value: 'kit:fork-arm', label: 'Gros bras à fourches', group: PALLETS },
+      { value: 'kit:pallet-place', label: 'Emplacement de palette', group: PALLETS },
+      { value: 'kit:pallet-stand', label: 'Pile de palettes', group: PALLETS },
     ],
     next: 'do',
   },
@@ -233,7 +249,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   platform: {
     name: 'Plateformes',
     short: 'Sauter, glisser ou tomber.',
-    help: 'Plateformes, parcours, tremplins, pièges et trous noirs : sauter, glisser, ou tomber. Onglet « Tapis roulants » : ce qui porte R-01 et les caisses. Les ascenseurs et rampes sont dans « Escaliers et ascenseurs ».',
+    help: 'Plateformes, parcours, tremplins, pièges et trous noirs : sauter, glisser, ou tomber. Onglets « Tapis » (ce qui porte R-01 et les caisses) et « Robots » (ce qui se déplace seul). Les ascenseurs et rampes sont dans « Escaliers et ascenseurs ».',
     types: [],
     assets: ['floor-grating', 'roof-walkway'],
     models: [
@@ -271,6 +287,23 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
     models: [
       { value: 'floor-belt', label: 'Tapis au sol' },
       { value: 'conveyor', label: 'Convoyeur sur pieds' },
+    ],
+    next: 'do',
+  },
+  // Lot TAPIS-3 (greg 2026-12-23): the robots of the kit that travel (docs/133), third tab of « Plateformes ».
+  robot: {
+    name: 'Robots mobiles',
+    short: 'Posez-en un, puis donnez-lui un trajet dans l’inspecteur.',
+    help: 'Robots qui se déplacent seuls : glissez-en un dans la vue, puis « Déplacement » dans l’inspecteur lui fait suivre des points. R-01 peut monter sur les plateaux plats (AGV).',
+    types: [],
+    assets: Object.keys(MOBILE_ROBOTS),
+    models: [
+      { value: 'kit:quadruped', label: 'Robot chien' },
+      { value: 'kit:drone', label: 'Drone' },
+      { value: 'kit:robot-vacuum', label: 'Aspirateur' },
+      { value: 'kit:agv', label: 'AGV' },
+      { value: 'kit:pallet-agv', label: 'AGV porte-palette' },
+      { value: 'kit:pallet-truck', label: 'Camion autonome' },
     ],
     next: 'do',
   },
@@ -350,7 +383,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
 
 interface EquipmentRoom {
   readonly conveyorLines?: readonly { readonly id: string }[] | undefined;
-  readonly entities: readonly { readonly id: string; readonly parent?: string | undefined; readonly label?: string; readonly shape?: string; readonly soundPurpose?: string; readonly soundLoop?: { readonly kind: string; readonly gain?: number | undefined } | undefined; readonly soundReach?: number; readonly model?: string; readonly structure?: string; readonly zia?: { readonly tint: string; readonly who?: AiCastId | undefined } | undefined; readonly screen?: { readonly show: string; readonly images?: readonly string[] | undefined; readonly clip?: ClipId | undefined } | undefined; readonly form?: { readonly shape: string; readonly params?: Readonly<Record<string, number>> } | undefined; readonly route?: { readonly mode: 'cycle' | 'signal' | 'auto' } | undefined; readonly trap?: { readonly kind: 'collapse' | 'signal' | 'appear' } | undefined; readonly slime?: { readonly temper: string } | undefined; readonly spring?: { readonly height: number } | undefined; readonly size?: readonly number[]; readonly mechanism?: { readonly type: string; readonly message?: string; readonly item?: string; readonly disk?: unknown; readonly content?: string; readonly text?: string; readonly document?: { readonly title: string }; readonly artwork?: string; readonly texture?: string; readonly symbol?: string; readonly clue?: boolean; readonly reveal?: string; readonly textStyle?: { readonly background?: string }; readonly speed?: number; readonly axis?: string; readonly on?: boolean; readonly travel?: unknown; readonly mode?: string; readonly grid?: unknown } | undefined }[];
+  readonly entities: readonly { readonly id: string; readonly parent?: string | undefined; readonly label?: string; readonly shape?: string; readonly soundPurpose?: string; readonly soundLoop?: { readonly kind: string; readonly gain?: number | undefined } | undefined; readonly soundReach?: number; readonly model?: string; readonly structure?: string; readonly zia?: { readonly tint: string; readonly who?: AiCastId | undefined } | undefined; readonly screen?: { readonly show: string; readonly images?: readonly string[] | undefined; readonly clip?: ClipId | undefined } | undefined; readonly form?: { readonly shape: string; readonly params?: Readonly<Record<string, number>> } | undefined; readonly route?: { readonly mode: 'cycle' | 'signal' | 'auto'; readonly points?: readonly unknown[] } | undefined; readonly trap?: { readonly kind: 'collapse' | 'signal' | 'appear' } | undefined; readonly slime?: { readonly temper: string } | undefined; readonly spring?: { readonly height: number } | undefined; readonly size?: readonly number[]; readonly mechanism?: { readonly type: string; readonly message?: string; readonly item?: string; readonly disk?: unknown; readonly content?: string; readonly text?: string; readonly document?: { readonly title: string }; readonly artwork?: string; readonly texture?: string; readonly symbol?: string; readonly clue?: boolean; readonly reveal?: string; readonly textStyle?: { readonly background?: string }; readonly speed?: number; readonly axis?: string; readonly on?: boolean; readonly travel?: unknown; readonly mode?: string; readonly grid?: unknown } | undefined }[];
   readonly links?: readonly { readonly from: string; readonly to: string }[] | undefined;
   readonly reactions?: readonly Pick<Reaction, 'when' | 'if' | 'do'>[] | undefined;
 }
@@ -430,13 +463,14 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
     const moves = entity.route ? { cycle: ', mobile', signal: ', mobile sur signal', auto: ', mobile (R-01 dessus)' }[entity.route.mode]
       : entity.trap ? { collapse: ', s’effondre', signal: ', disparaît sur signal', appear: ', apparaît sur signal' }[entity.trap.kind] : '';
     const platform = entity.form?.shape === 'platform' ? `${platformWords(entity.form.params ?? {})}${moves}` : undefined;
+    const robot = family !== 'robot' ? undefined : entity.route ? `${{ cycle: 'Roule tout seul', signal: 'Part sur signal', auto: 'Part quand R-01 est dessus' }[entity.route.mode]}, ${entity.route.points?.length ?? 1} point${(entity.route.points?.length ?? 1) > 1 ? 's' : ''}` : 'À l’arrêt, sans trajet';
     const puzzle = family === 'actuator' || family === 'minigame' ? puzzleWords(entity as Parameters<typeof puzzleWords>[0]) : undefined;
     const spring = entity.spring ? `Lance R-01 à ${String(entity.spring.height).replace('.', ',')} m` : undefined;
     // AMBIANCES-1: a continuous sound, its reach and volume.
     const ambience = family === 'ambience' && entity.soundLoop ? `Portée ${String(entity.soundReach ?? 8).replace('.', ',')} m · volume ${Math.round((entity.soundLoop.gain ?? 1) * 100)} %` : undefined;
     const alone = mechanism.type === 'conveyor' ? (mechanism.on === false ? 'À l’arrêt, sans commande' : 'Tourne seul, sans commande')
       : mechanism.type === 'elevator' ? { signal: 'Attend une commande', cycle: 'Va et vient seul', auto: 'Part quand R-01 est dessus' }[mechanism.mode ?? 'cycle'] : undefined;
-    const message = (ambience ?? puzzle ?? mechanism.message ?? shown ?? motion ?? platform ?? spring)?.trim();
+    const message = (ambience ?? puzzle ?? mechanism.message ?? shown ?? motion ?? robot ?? platform ?? spring)?.trim();
     const label = (id: string) => { const found = room.entities.find(other => other.id === id); return found ? `« ${found.label || found.id} »` : undefined; };
     const kind = entity.mechanism?.type === 'item' ? 'item' as const : entity.mechanism?.type === 'socket' ? 'socket' as const : undefined;
     const sockets = kind === 'item' ? room.entities.filter(other => other.mechanism?.type === 'socket' && other.mechanism.item === entity.id).map(other => label(other.id)!) : [];

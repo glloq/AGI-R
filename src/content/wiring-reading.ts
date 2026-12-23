@@ -37,6 +37,10 @@ const verbs: Partial<Record<MechanismType, Readonly<Record<string, string>>>> = 
   elevator: { in: 'Actionner %' },
   articulated: { in: 'Actionner %', value: 'Régler %' },
   conveyor: { in: 'Faire tourner %', reverse: 'Inverser le sens de %', speed: 'Régler la vitesse de %' },
+  'part-source': { in: 'Faire tomber les pièces de %' },
+  'part-station': { in: 'Faire travailler %' },
+  'part-arm': { in: 'Faire travailler %' },
+  'part-exit': { in: 'Faire charger une pile neuve par %' },
   latch: { set: 'Mémoriser dans %', reset: 'Effacer %', toggle: 'Inverser %' },
   count: { up: 'Compter +1 dans %', down: 'Compter −1 dans %', reset: 'Remettre % à son minimum' },
   'signal-timer': { in: 'Déclencher %' },
@@ -60,6 +64,9 @@ const offVerbs: Partial<Record<MechanismType, Readonly<Record<string, string>>>>
   elevator: { in: 'Relâcher %' },
   articulated: { in: 'Relâcher %' },
   conveyor: { in: 'Arrêter %', reverse: 'Remettre % dans son sens' },
+  'part-source': { in: 'Arrêter %' },
+  'part-station': { in: 'Arrêter %' },
+  'part-arm': { in: 'Arrêter %' },
 };
 export const clipVerbs: Readonly<Record<string, string>> = {
   start: 'Lancer %', stop: 'Arrêter %', reset: 'Remettre au début %', pause: 'Mettre en pause %', enable: 'Autoriser %',

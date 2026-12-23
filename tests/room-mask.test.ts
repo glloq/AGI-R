@@ -383,6 +383,12 @@ describe('lumière qui déborde par les ouvertures (GR-5c, docs/61)', () => {
     // In A (dark) near the passage: cut; far from both openings and inside A: whole.
     expect(cut(floor(3, 1.8), [0, 1, 0])).toBe(true);
     expect(cut(floor(0.1, 0.1), [0, 1, 0])).toBe(false);
+    // In the lit rooms beside A the opening changes nothing: with the rooms known, their faces stay whole.
+    const known = acrossDark(mask.dark, undefined, mask.spills, mask.ids);
+    expect(known(floor(3, 1.8), [0, 1, 0])).toBe(true);
+    expect(cut(floor(2, 4.2), [0, 1, 0])).toBe(true);
+    expect(known(floor(2, 4.2), [0, 1, 0])).toBe(false);
+    expect(known([[-1, 0, 4], [9, 0, 4], [9, 0, 12]], [0, 1, 0])).toBe(false);
     const material = new T.MeshLambertMaterial();
     patchMaterial(material, true, mask.dark.length / 4, false, mask.spills.length);
     expect(material.defines).toMatchObject({ AGI_SPILLS: 2 });

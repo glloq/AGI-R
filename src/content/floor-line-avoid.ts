@@ -51,12 +51,12 @@ const footprint = (entity: Entity): Rect => {
 };
 
 /**
- * Whether a line goes round this entity: solid and fixed (no mechanism, not carried, not
- * backstage), a wall, a pillar or a prop standing on the ground, taller than 5 cm, with a
+ * Whether a line goes round this entity: solid and fixed (no mechanism, no round of its own, not
+ * carried, not backstage), a wall, a pillar or a prop standing on the ground, taller than 5 cm, with a
  * footprint of 0.25 m² at least. Chairs, stools and boxes are not: the line passes under them.
  */
 export function isObstacle(entity: Entity, supports: ReadonlySet<string>, floor: number = GROUND.floor) {
-  if (!entity.solid || entity.mechanism || entity.grippable || entity.backstage || slope(entity) || supports.has(entity.id)) return false;
+  if (!entity.solid || entity.mechanism || entity.grippable || entity.backstage || entity.route || slope(entity) || supports.has(entity.id)) return false;
   if (entity.structure && entity.structure !== 'wall' && entity.structure !== 'pillar') return false;
   const bottom = entity.position[1] - entity.size[1] / 2;
   if (bottom > floor + OBSTACLE.ground || entity.size[1] <= OBSTACLE.height) return false;
@@ -64,10 +64,23 @@ export function isObstacle(entity: Entity, supports: ReadonlySet<string>, floor:
   return (rect.maxX - rect.minX) * (rect.maxZ - rect.minZ) >= OBSTACLE.area - 1e-9;
 }
 
+/**
+ * The ground an obstacle covers. A structure made of several pieces (the skirting of a whole room)
+ * covers its pieces only: its box is the room itself, which every line would cross.
+ */
+function covered(entity: Entity): Rect[] {
+  const whole = footprint(entity);
+  if (!entity.structure || !entity.colliders?.length) return [whole];
+  const [width, depth] = [whole.maxX - whole.minX, whole.maxZ - whole.minZ];
+  const bottom = entity.position[1] - entity.size[1] / 2;
+  return entity.colliders.filter(({ min }) => bottom + min[1] * entity.size[1] <= GROUND.floor + OBSTACLE.ground)
+    .map(({ min, max }) => ({ minX: whole.minX + min[0] * width, maxX: whole.minX + max[0] * width, minZ: whole.minZ + min[2] * depth, maxZ: whole.minZ + max[2] * depth }));
+}
+
 /** The field of a room: its obstacles, and its floors (the plan's, ramps, stairs and steps). */
 export function fieldOf(entities: readonly Entity[]): Field {
   const supports = supportIds(entities);
-  const obstacles = entities.filter(entity => isObstacle(entity, supports)).map(entity => ({ id: entity.id, label: entity.label, ...footprint(entity) }));
+  const obstacles = entities.filter(entity => isObstacle(entity, supports)).flatMap(entity => covered(entity).map(rect => ({ id: entity.id, label: entity.label, ...rect })));
   const floors = entities.filter(entity => entity.structure === 'floor' || supports.has(entity.id)).map(footprint);
   return { obstacles, floors: entities.some(entity => entity.structure === 'floor') ? floors : undefined };
 }
@@ -337,7 +350,11 @@ export function routeCrossings(room: Pick<Room, 'entities' | 'routes'>): { route
   const lines = floorLinesOf(room.routes);
   if (!lines.length) return [];
   const field = fieldOf(room.entities);
-  return lines.flatMap(route => field.obstacles.filter(item => crosses(route.points, item)).map(obstacle => ({ route, obstacle })));
+  return lines.flatMap(route => {
+    // An obstacle in several pieces is told once.
+    const met = new Map(field.obstacles.filter(item => crosses(route.points, item)).map(item => [item.id, item]));
+    return [...met.values()].map(obstacle => ({ route, obstacle }));
+  });
 }
 
 const changedRects = (previous: readonly Entity[], next: readonly Entity[]) => {

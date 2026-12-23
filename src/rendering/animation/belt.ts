@@ -95,11 +95,13 @@ export function beltGeometry(design: BeltDesign, length: number, across: number,
 
 export class BeltVisual {
   readonly mesh: T.Mesh;
-  private readonly map: T.Texture;
-  private readonly material: T.MeshStandardMaterial;
-  private readonly period: number;
+  readonly map: T.Texture;
+  readonly material: T.MeshStandardMaterial;
+  readonly period: number;
   /** The marks point where the belt carries at the speed the author set. */
-  private readonly way: 1 | -1;
+  readonly way: 1 | -1;
+  /** Belts of the same picture share a {@link BeltLot}. */
+  readonly key: string;
   private shown = Number.NaN;
 
   /** Height of the surface over the middle of the entity: its top, or over the nosing line of a slope. */
@@ -111,6 +113,7 @@ export class BeltVisual {
     const design = look ?? 'chevron';
     this.way = speed < 0 ? -1 : 1;
     this.period = BELT_PERIOD[design];
+    this.key = `${design}|${tint ?? ''}`;
     this.map = picture(design, tint).clone();
     this.map.needsUpdate = true;
     const run = axis === 'x' ? size[0] : size[2];
@@ -154,5 +157,72 @@ export class BeltVisual {
     this.mesh.geometry.dispose();
     this.map.dispose();
     this.material.dispose();
+  }
+}
+
+/**
+ * The belts of one picture that never move from their place (lot USINE-1, docs/161): one mesh, one
+ * draw call, however many they are. Each still runs at its own speed: its marks scroll by their
+ * texture coordinates instead of the picture's offset, a few dozen numbers a belt.
+ */
+export class BeltLot {
+  readonly mesh: T.Mesh;
+  private readonly rest: Float32Array;
+  private readonly corners: Uint16Array | Uint32Array;
+  private readonly items: { readonly entity: Entity; readonly belt: BeltVisual; readonly vertices: readonly [number, number]; readonly corners: readonly [number, number]; shown: number; visible: boolean }[] = [];
+
+  constructor(belts: readonly { readonly entity: Entity; readonly belt: BeltVisual }[]) {
+    const position: number[] = [], normal: number[] = [], uv: number[] = [], index: number[] = [];
+    for (const { entity, belt } of belts) {
+      const [x, y, z] = entity.position;
+      belt.update({ x, y, z }, 0, true);
+      belt.mesh.updateMatrix();
+      const geometry = belt.mesh.geometry.applyMatrix4(belt.mesh.matrix);
+      const first = position.length / 3, corner = index.length;
+      position.push(...geometry.getAttribute('position').array);
+      normal.push(...geometry.getAttribute('normal').array);
+      uv.push(...geometry.getAttribute('uv').array);
+      for (const at of geometry.index!.array) index.push(at + first);
+      this.items.push({ entity, belt, vertices: [first, position.length / 3], corners: [corner, index.length], shown: 0, visible: true });
+    }
+    const geometry = new T.BufferGeometry();
+    geometry.setAttribute('position', new T.Float32BufferAttribute(position, 3));
+    geometry.setAttribute('normal', new T.Float32BufferAttribute(normal, 3));
+    geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2).setUsage(T.DynamicDrawUsage));
+    geometry.setIndex(index);
+    this.rest = new Float32Array(uv);
+    this.corners = geometry.index!.array.slice() as Uint16Array;
+    this.mesh = new T.Mesh(geometry, belts[0]!.belt.material);
+    this.mesh.receiveShadow = true;
+    this.mesh.name = 'belt';
+  }
+
+  /** Follows its conveyors; returns true when the picture changed. */
+  update(travel: (id: string) => number, visible: (entity: Entity) => boolean) {
+    let moved = false;
+    const uv = this.mesh.geometry.getAttribute('uv') as T.BufferAttribute;
+    const index = this.mesh.geometry.index!;
+    for (const item of this.items) {
+      const { entity, belt, vertices, corners } = item;
+      const seen = visible(entity);
+      if (seen !== item.visible) {
+        item.visible = seen;
+        for (let k = corners[0]; k < corners[1]; k++) index.array[k] = seen ? this.corners[k]! : corners[0];
+        index.needsUpdate = moved = true;
+      }
+      const run = travel(entity.id);
+      if (!seen || run === item.shown) continue;
+      item.shown = run;
+      const offset = -((belt.way * run / belt.period) % 1);
+      for (let k = vertices[0]; k < vertices[1]; k++) uv.array[k * 2] = this.rest[k * 2]! + offset;
+      uv.needsUpdate = moved = true;
+    }
+    return moved;
+  }
+
+  dispose() {
+    this.mesh.removeFromParent();
+    this.mesh.geometry.dispose();
+    for (const { belt } of this.items) belt.dispose();
   }
 }

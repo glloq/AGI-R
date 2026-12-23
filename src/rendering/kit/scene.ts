@@ -62,6 +62,11 @@ export interface StaticGrid {
   readonly wanted?: FaceTest;
 }
 
+/** The room each still object, or each face of the shell, is drawn with (content/room-sight.ts); −1: every room. */
+export type StaticZones = (entity: Entity, patch?: FacePatch) => number;
+/** On a merged batch: its room (`userData`). */
+export const STATIC_ZONE = 'agiZone';
+
 class BatchBuffer {
   readonly positions: number[] = [];
   readonly normals: number[] = [];
@@ -448,7 +453,7 @@ export class KitLibrary {
    * Merges static props by material and shadow role: a closed room with decor costs a handful of
    * draw calls instead of one per entity. Industrial walls keep their shared finish texture.
    */
-  buildStatic(entities: readonly Entity[], grid?: StaticGrid) {
+  buildStatic(entities: readonly Entity[], grid?: StaticGrid, zoneOf?: StaticZones) {
     const batches = new Map<string, BatchBuffer>();
     const batch = (key: string) => {
       let buffer = batches.get(key);
@@ -488,13 +493,13 @@ export class KitLibrary {
       const ink = outlinedEntity(entity) ? 'object' : 'shell';
       const foot = this.footed(entity);
       if (entity.surface) {
-        for (const patch of surfacePatches(entity)) batch(`surface|${cast}|${patch.material}|${ink}`).appendPatch(patch, entity.position, foot ? entity.size[1] : undefined, this.rimmed(entity));
+        for (const patch of surfacePatches(entity)) batch(`${zoneOf?.(entity, patch) ?? -1}~surface|${cast}|${patch.material}|${ink}`).appendPatch(patch, entity.position, foot ? entity.size[1] : undefined, this.rimmed(entity));
         continue;
       }
       if (entity.finish && !entity.model) {
         const box = new BoxGeometry(...entity.size).toNonIndexed();
         if (foot) setFoot(box, entity.size[1]);
-        batch(`finish|${cast}`).append(box, entity.position, linear(entity.color));
+        batch(`${zoneOf?.(entity) ?? -1}~finish|${cast}`).append(box, entity.position, linear(entity.color));
         box.dispose();
         continue;
       }
@@ -515,7 +520,7 @@ export class KitLibrary {
         built.set(key, geometries);
       }
       for (const geometry of geometries) {
-        batch(`kit|${cast}|${kitFinish(asset)}|${ink}`).append(geometry, entity.position, undefined, entity.tilt ? orientationMatrix(entity) : entity.angle ? turnMatrix(quarters * Math.PI / 2 + entity.angle * Math.PI / 180) : quarters);
+        batch(`${zoneOf?.(entity) ?? -1}~kit|${cast}|${kitFinish(asset)}|${ink}`).append(geometry, entity.position, undefined, entity.tilt ? orientationMatrix(entity) : entity.angle ? turnMatrix(quarters * Math.PI / 2 + entity.angle * Math.PI / 180) : quarters);
       }
     }
     for (const geometries of built.values()) for (const geometry of geometries) geometry.dispose();
@@ -523,10 +528,13 @@ export class KitLibrary {
       const geometry = buffer.geometry(grid);
       if (!geometry) continue;
       this.owned.add(geometry);
-      const [kind, cast, surface, ink] = key.split('|');
+      const cut = key.indexOf('~');
+      const [kind, cast, surface, ink] = key.slice(cut + 1).split('|');
       const material: Material = kind === 'finish' ? this.finish() : kind === 'surface' ? this.surfaces.material(surface!) : this.body(surface as KitFinish);
       const mesh = new Mesh(geometry, material);
       mesh.name = `static-${kind}-${cast}`;
+      const zone = Number(key.slice(0, cut));
+      if (zone >= 0) mesh.userData[STATIC_ZONE] = zone;
       // Wall-finish boxes are walls too.
       if (kind === 'finish' || ink === 'shell') mesh.userData[NO_OUTLINE] = true;
       mesh.castShadow = cast!.startsWith('cast');

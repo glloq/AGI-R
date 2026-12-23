@@ -1,5 +1,5 @@
 /**
- * « Tapis tracé par points », in « Outils › Plateformes › Tapis roulants » (lot CONVOYEURS-1, docs/132; greg 2026-12-21:
+ * « Tapis tracé par points », in « Outils › Plateformes › Tapis » (lot CONVOYEURS-1, docs/132; greg 2026-12-21:
  * « des points 3D dans l'espace qui utilisent la logique des conduits, mais avec juste un support »).
  * The points are the top of the belt; each side between two points is one conveyor of the engine
  * on its legs (content/conveyor-line.ts). Gestures, as the ducts' (lot POINTS-1):
