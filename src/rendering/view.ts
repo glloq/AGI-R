@@ -453,8 +453,6 @@ export class View {
   private sight?: RoomSight | undefined;
   private readonly zoneGroups = new Map<number, T.Group>();
   private readonly zoneOfObject = (object: T.Object3D) => [...this.zoneGroups].find(([, group]) => group === object.parent)?.[0];
-  /** Every program is ready: until then the whole level is drawn, so that each gets its warm-up. */
-  private programsReady = false;
 
   /** Draws only the rooms in sight, once their module is there (docs/162); never in the editor. */
   followSight(room: World['room']) {
@@ -471,8 +469,8 @@ export class View {
   private hideUnseen(world: World) {
     const { sight } = this;
     if (!sight) return;
-    if (!this.programsReady) sight.all();
-    else if (sight.update(this.camera.position.toArray(), world.player, leaf => this.leaves.get(leaf) ?? 0)) this.shadowsDirty = true;
+    // Also while the programs are prepared: warm-draw.ts draws what is hidden by itself.
+    if (sight.update(this.camera.position.toArray(), world.player, leaf => this.leaves.get(leaf) ?? 0)) this.shadowsDirty = true;
     for (const [zone, group] of this.zoneGroups) group.visible = sight.seen[zone]!;
     for (const item of this.dynamic) {
       const { object } = item;
@@ -3064,7 +3062,6 @@ export class View {
     this.warmOwed = [];
     this.warmMissed = false;
     this.expose('shaderWarmup', 'en cours');
-    this.programsReady = false;
     void this.warmSteps(run, this.warmPlan).catch(() => undefined);
   }
 
@@ -3164,8 +3161,6 @@ export class View {
     }
     releaseLinkedShaders(this.renderer);
     this.expose('shaderWarmup', 'done');
-    this.programsReady = true;
-    if (this.sight) this.changes++;
   }
 
   /**

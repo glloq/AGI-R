@@ -16,7 +16,7 @@ import { modelsMarkup, mountModels } from './studio-models';
 import { readRoom, roomSchema } from '../content/room-migrations';
 import { describeError } from '../content/validation-messages';
 import { GAME_IMAGE_MAX } from '../content/texture-optimize';
-import { startSession } from './session';
+import { hasRoomSight, loadRoomSight, startSession } from './session';
 import { followActiveKit } from './active-kit';
 import { modelCache } from './active-models';
 import { mountRoomRecovery } from './room-recovery';
@@ -174,6 +174,8 @@ export function mount(host: HTMLElement) {
     let room: unknown;
     try {
       room = await selected.load(station);
+      // Before the view, which would otherwise build the decor twice (docs/162).
+      if (hasRoomSight(room as Room)) await loadRoomSight().catch(() => undefined);
     } catch (error) {
       if (token === generation && mounted) {
         // Keep the selector on the scene that is actually running.
@@ -238,6 +240,8 @@ export function mount(host: HTMLElement) {
     active = false;
     if (roomModel && roomModel.roomId !== room.id) dropModel();
     expectLabLoad(`${editable ? 'edit' : 'play'}:${room.id}`);
+    // Ready for the test that follows the edit: a view built with it builds its decor once.
+    if (editable && hasRoomSight(room)) void loadRoomSight().catch(() => undefined);
     // Entities added since the import have no GLB root: the view draws them with the kit.
     session = startSession(stage, room, roomModel?.model, undefined, undefined, {
       editable, profile: profile.value, robotBoot: labRobotBoot(), ...(start ? { start } : {}),
