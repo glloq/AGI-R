@@ -667,6 +667,8 @@ const mechanisms = z.discriminatedUnion('type', [
    */
   z.strictObject({
     type: z.literal('conveyor'), axis: z.enum(['x', 'z']), speed: num(-3, 3), acceleration: z._default(num(0.1, 20), 2), on: flag(true), approach: z.optional(num(0.3, 5)),
+    /** The first belt of its line (lot TAPIS-4, optional): it takes its run, way and speed from the commands of that one. A wire of its own comes first. */
+    lead: z.optional(id),
     /** Look only (lot CONVOYEURS-1): guide bars, mesh guards or solid sides along its edges; absent, bare. */
     sides: z.optional(z.enum(['guide', 'grid', 'wall'])),
     /** Look only (lot TAPIS-2): the design of its surface (absent: rubber with chevrons) and the colour of its marks. */
@@ -1946,6 +1948,8 @@ export const roomDocumentSchema = z.strictObject({
     look: z.optional(beltLook),
     tint: z.optional(color),
     color: z.optional(color),
+    /** Each piece is commanded on its own (lot TAPIS-4; absent: the first piece commands the whole line). */
+    apart: z.optional(z.literal(true)),
   })).check(z.maxLength(16))),
 }).check(z.superRefine((room, context) => {
   const soundLibrary = room.settings?.soundLibrary;

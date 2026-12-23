@@ -68,6 +68,12 @@ function freeId(room: Pick<Room, 'entities'>, prefix: string) {
   return `${prefix}-${serial}`;
 }
 
+/** What a piece laid after `belt` obeys (TAPIS-4): the belt it obeys, or `belt` itself when it starts the line. */
+function leadAfter(room: Pick<Room, 'entities'>, belt: Entity): { lead?: string } {
+  const lead = (belt.mechanism as Conveyor).lead ?? (beltLine(room, belt)[0] === belt ? belt.id : undefined);
+  return lead === undefined ? {} : { lead };
+}
+
 /**
  * The next piece after `belt`, `length` long, towards `side` (straight on or a quarter turn;
  * never back). Same width, height, speed and look.
@@ -108,7 +114,7 @@ export function extendBelt(room: Pick<Room, 'entities'>, belt: Entity, side: Ram
   void _shape; void _slope;
   return {
     ...flat, id: freeId(room, 'tapis'), label: belt.label, position, size, parent: belt.id, solid: true,
-    mechanism: { ...mechanism, axis: to.axis === 0 ? 'x' : 'z', speed: round(to.sign * speed) },
+    mechanism: { ...mechanism, ...leadAfter(room, belt), axis: to.axis === 0 ? 'x' : 'z', speed: round(to.sign * speed) },
   } as Entity;
 }
 
@@ -133,6 +139,7 @@ function slopedPiece(room: Pick<Room, 'entities'>, belt: Entity, length: number,
   const towards = (climb === 'up' ? sign : -sign) > 0 ? '+' : '-';
   return {
     ...belt, id: freeId(room, 'tapis'), position, size, parent: belt.id, solid: false, shape: 'ramp', slope: `${towards}${axis === 0 ? 'x' : 'z'}`,
+    mechanism: { ...(belt.mechanism as Conveyor), ...leadAfter(room, belt) },
   } as Entity;
 }
 

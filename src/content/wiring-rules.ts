@@ -1,3 +1,4 @@
+import { leadOfBelt } from './belt-lead';
 import { freshId } from './animation/edit';
 import type { AnimationClip } from './animation/schema';
 import { comparisonSummary, plainSeconds } from './mechanism-summary';
@@ -177,7 +178,7 @@ export function ruleActions(room: RoomLike, source: RuleSource, options: RuleOpt
   const from = options.indirect || kind !== source.type ? undefined : negate ? (source.entity ? inverterOf(room, source.entity) : undefined) : source.entity;
   const out: RuleAction[] = [];
   for (const entity of room.entities) {
-    if (!entity.mechanism || entity.id === source.entity) continue;
+    if (!entity.mechanism || entity.id === source.entity || leadOfBelt(room, entity)) continue;
     for (const [input, type] of Object.entries(ports[entity.mechanism.type].inputs ?? {})) {
       // A yes/no also sets a number, through a « Valeur » block the rule makes: one value on, one off.
       const convert = type === 'number' && kind === 'boolean';

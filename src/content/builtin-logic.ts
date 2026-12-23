@@ -93,7 +93,8 @@ export function builtinBehaviours(entities: readonly Entity[], name: (id: string
     const mechanism = entity.mechanism;
     if (mechanism?.type === 'conveyor') {
       kind ||= 'Convoyeur';
-      sentences.push(`${mechanism.on ? 'Dès le début : en marche' : 'Au début : à l’arrêt'}, entraîne à ${n(Math.abs(mechanism.speed))} m/s ; un fil ou une réaction peut le mettre en marche ou l’arrêter`);
+      if (mechanism.lead) sentences.push(`Tout le temps : suit ${quoted(mechanism.lead)}, qui commande toute la ligne (marche, sens, vitesse)`);
+      else sentences.push(`${mechanism.on ? 'Dès le début : en marche' : 'Au début : à l’arrêt'}, entraîne à ${n(Math.abs(mechanism.speed))} m/s ; un fil ou une réaction peut le mettre en marche ou l’arrêter`);
     }
     if (mechanism?.type === 'capsule') {
       kind ||= 'Capsule';

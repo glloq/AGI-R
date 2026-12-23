@@ -1,5 +1,5 @@
 import type { Entity, Room } from '../content/room';
-import { LINE_DEFAULTS, LINE_LIMITS, LINE_SIDES, lineOfPiece, withConveyorLine, type ConveyorLine } from '../content/conveyor-line';
+import { LINE_DEFAULTS, LINE_LIMITS, LINE_SIDES, lineOfPiece, withConveyorLine, withLineCommand, type ConveyorLine } from '../content/conveyor-line';
 import { CONVEYOR_FORMATS, CONVEYOR_LIMITS, conveyorFormat, conveyorSize, withConveyorSize, withConveyorTurned, type ConveyorSize } from '../content/conveyor-size';
 import { withBeltStyle } from '../content/conveyor-look';
 import { beltLookRow } from './belt-look-panel';
@@ -73,6 +73,23 @@ export function conveyorSection(entity: Entity, update: Update): HTMLElement {
   return section;
 }
 
+/** « Commande » (TAPIS-4): one command for the whole line, or one for each of its pieces. */
+export function commandRow(together: boolean, set: (together: boolean) => void): HTMLElement {
+  const row = el('div', { className: 'platform-choices', role: 'group' });
+  row.setAttribute('aria-label', 'Commande');
+  for (const [value, label, help] of [
+    [true, 'Toute la ligne', 'Un seul ordre dans « Orchestrer » met en marche, arrête, inverse ou règle toute la ligne'],
+    [false, 'Chaque tronçon', 'Chaque tronçon reçoit ses propres ordres dans « Orchestrer »'],
+  ] as const) {
+    const b = el('button', { type: 'button', className: 'platform-choice', title: help }, label);
+    b.dataset.beltCommand = value ? 'line' : 'piece';
+    b.setAttribute('aria-pressed', String(together === value));
+    b.onclick = () => { if (together !== value) set(value); };
+    row.append(b);
+  }
+  return el('div', { className: 'platform-group' }, el('span', { className: 'platform-label' }, 'Commande'), row);
+}
+
 type RoomEdit = (change: (room: Room) => Room, select?: string) => void;
 
 /**
@@ -82,32 +99,29 @@ type RoomEdit = (change: (room: Room) => Room, select?: string) => void;
  */
 export function lineSection(entity: Entity, room: Room, edit: RoomEdit | undefined, openTool?: (line: string) => void): HTMLElement {
   const line = lineOfPiece(room, entity)!;
-  const section = el('section', { className: 'form-settings platform-settings conveyor-settings' }, el('h3', { title: 'Chaque tronçon est un convoyeur à part dans « Orchestrer » (marche, sens, vitesse).' }, 'Convoyeur tracé'));
+  const section = el('section', { className: 'form-settings platform-settings conveyor-settings' }, el('h3', {}, 'Convoyeur tracé'));
   section.dataset.formSettings = 'conveyor-line';
   const count = Math.max(0, line.points.length - 1);
   section.append(el('p', { className: 'hint' }, `Tronçon ${entity.id.slice(line.id.length + 1)} sur ${count} de la ligne « ${line.id} » : ce qui suit vaut pour toute la ligne.`));
-  const change = (next: Partial<ConveyorLine>) => edit?.(current => {
-    const made = withConveyorLine(current, { ...line, ...next });
-    return 'reason' in made ? current : made.room;
+  // From the line as it is now: this sheet may show an earlier state while one of its sliders is used.
+  const redraw = (make: (now: ConveyorLine) => ConveyorLine) => edit?.(current => {
+    const now = current.conveyorLines?.find(item => item.id === line.id);
+    const made = now && withConveyorLine(current, make(now));
+    return !made || 'reason' in made ? current : made.room;
   }, entity.id);
-  section.append(beltLookRow(line, style => edit?.(current => {
-    const made = withConveyorLine(current, withBeltStyle(line, style));
-    return 'reason' in made ? current : made.room;
-  }, entity.id)));
+  const change = (next: Partial<ConveyorLine>) => redraw(now => ({ ...now, ...next }));
+  section.append(beltLookRow(line, style => redraw(now => withBeltStyle(now, style))));
   const dress = el('div', { className: 'platform-choices', role: 'group' });
   dress.setAttribute('aria-label', 'Habillage');
   for (const [value, label, help] of LINE_SIDES) {
     const b = el('button', { type: 'button', className: 'platform-choice', title: help }, label);
     b.dataset.conveyorSides = value;
     b.setAttribute('aria-pressed', String((line.sides ?? 'bare') === value));
-    b.onclick = () => {
-      const { sides: _sides, ...rest } = line;
+    b.onclick = () => redraw(now => {
+      const { sides: _sides, ...rest } = now;
       void _sides;
-      edit?.(current => {
-        const made = withConveyorLine(current, value === 'bare' ? rest : { ...rest, sides: value });
-        return 'reason' in made ? current : made.room;
-      }, entity.id);
-    };
+      return value === 'bare' ? rest : { ...rest, sides: value };
+    });
     dress.append(b);
   }
   section.append(el('div', { className: 'platform-group' }, el('span', { className: 'platform-label' }, 'Habillage'), dress));
@@ -124,13 +138,14 @@ export function lineSection(entity: Entity, room: Room, edit: RoomEdit | undefin
   speed.dataset.conveyorLineSpeed = '';
   const shownSpeed = el('output', {}, `${String(Math.abs(speedNow)).replace('.', ',')} m/s`);
   speed.oninput = () => { shownSpeed.textContent = `${String(speed.valueAsNumber).replace('.', ',')} m/s`; };
-  speed.onchange = () => change({ speed: Math.sign(speedNow || 1) * speed.valueAsNumber });
+  speed.onchange = () => redraw(now => ({ ...now, speed: Math.sign(now.speed ?? 1) * speed.valueAsNumber }));
   section.append(el('label', { className: 'settings-slider form-param' }, 'Vitesse', speed, shownSpeed));
   const reverse = el('button', { type: 'button', className: 'platform-choice' }, 'Inverser le sens');
   reverse.dataset.conveyorLineReverse = '';
   reverse.title = speedNow >= 0 ? 'Elle porte du premier point vers le dernier' : 'Elle porte du dernier point vers le premier';
-  reverse.onclick = () => change({ speed: -speedNow });
+  reverse.onclick = () => redraw(now => ({ ...now, speed: -(now.speed ?? LINE_DEFAULTS.speed) }));
   section.append(reverse);
+  if (count > 1) section.append(commandRow(!line.apart, together => edit?.(current => withLineCommand(current, current.conveyorLines?.find(item => item.id === line.id) ?? line, together), entity.id)));
   if (openTool) {
     const points = el('button', { type: 'button', className: 'platform-choice' }, 'Modifier les points');
     points.dataset.conveyorLineEdit = '';

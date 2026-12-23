@@ -1,4 +1,5 @@
 import type { Room } from './room';
+import { leadOfBelt } from './belt-lead';
 import { reactionsCommanding, reactionObjects } from './reaction-words';
 import { actionText, ruleSentences, type Sentence } from './wiring-reading';
 import { ruleActions, ruleSources, writeRule, type Comparison, type RuleResult, type RuleSource } from './wiring-rules';
@@ -30,6 +31,7 @@ export interface LinkTarget {
 export function linkTargets(room: LinkRoom): LinkTarget[] {
   const out: LinkTarget[] = [];
   for (const entity of reactionObjects(room)) {
+    if (leadOfBelt(room, entity)) continue;
     for (const [input, type] of Object.entries((entity.mechanism && ports[entity.mechanism.type].inputs) ?? {})) {
       if (reactionsCommanding(room, entity.id, input).length) continue;
       const taken = room.links.find(link => link.to === entity.id && link.input === input)?.from;
