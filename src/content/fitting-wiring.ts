@@ -1,4 +1,4 @@
-import { FITTING_LABELS, isPort, needPorts, gives, plug, plugsOf, plugTargets, wayOf, withFitting, type PortKind, type Way } from './fittings';
+import { FITTING_LABELS, isPort, needPorts, gives, onLine, plug, plugsOf, plugTargets, wayOf, withFitting, type PortKind, type Way } from './fittings';
 import { driven, fittable } from './fitting-place';
 import { usualPorts } from './fitting-usual';
 import type { Entity, Room } from './room';
@@ -51,7 +51,7 @@ export function wire(room: Room, ids: readonly string[], way: Way = 'high'): Wir
 }
 
 /** Every machine of the room that has, or usually has, something to plug in; a belt only once it was given a motor, a level may have many. */
-export const wirable = (room: Pick<Room, 'entities'>) => room.entities.filter(entity => ports(entity).length ? fittable(entity) || driven(entity) || needPorts(entity.model ?? '').length : fittable(entity) && usualPorts(entity).length).map(entity => entity.id);
+export const wirable = (room: Pick<Room, 'entities'>) => room.entities.filter(entity => ports(entity).length ? fittable(entity) || driven(entity) || onLine(entity.model ?? '') : fittable(entity) && usualPorts(entity).length).map(entity => entity.id);
 
 /** How many points of these objects are plugged in, out of how many. */
 export function plugCount(room: Pick<Room, 'entities' | 'routes'>, ids: readonly string[]) {

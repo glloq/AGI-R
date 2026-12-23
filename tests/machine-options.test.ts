@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MeshBasicMaterial, Object3D } from 'three';
 import '../src/runtime/families-all';
 import { fittingBodies } from '../src/content/fitting-place';
-import { FITTINGS, fittingsFor, gives, isPort, otherEnd, plug, plugsOf, plugTargets, portsOf, unplug, withFitting, type PortKind } from '../src/content/fittings';
+import { FITTINGS, fittingsFor, fixedPorts, gives, isPort, otherEnd, plug, plugsOf, plugTargets, portsOf, unplug, withFitting, WORKSHOP_MODELS, type PortKind } from '../src/content/fittings';
 import { usualFittings, usualPorts } from '../src/content/fitting-usual';
 import { plugCount, wirable, wire, wiringNote } from '../src/content/fitting-wiring';
 import { supplied, withoutSupply, withSupply } from '../src/content/fitting-supply';
@@ -14,7 +14,8 @@ import { withFault } from '../src/content/line-fault';
 import { withGuard } from '../src/content/line-guard';
 import { lineMembers, withLineStop } from '../src/content/line-stop';
 import { PART_MARKS } from '../src/content/parts';
-import { kitAssetRules } from '../src/content/asset-kit';
+import { kitAssetRules, type KitAssetId } from '../src/content/asset-kit';
+import { kitAssets } from '../src/content/kit-catalog';
 import { createPiece } from '../src/content/pieces';
 import { lacksSource, withPost } from '../src/content/post-place';
 import { insertPrefab } from '../src/content/prefabs';
@@ -204,6 +205,37 @@ describe('the units that feed the posts, and the dice (USINE-3)', () => {
     const fed = wire(room([unit, post()]), [unit.id]);
     expect([fed.laid, fed.left]).toEqual([1, []]);
     for (const id of ['vacuum-unit', 'dust-collector', 'hydraulic-unit']) expect(gives(id, 'power')).toBe(false);
+  });
+
+  it('has points on the rest of the workshop too, each on the model as it is drawn', async () => {
+    await loadAllKitAssets();
+    for (const id of [...WORKSHOP_MODELS, 'transformer', 'ups-unit', 'gas-bottle', 'ibc-tank'] as KitAssetId[]) {
+      const size = [...kitAssets[id].size] as [number, number, number];
+      const { positions } = buildKitAsset(id, { size, color: '#888888' }, true).body;
+      for (const { kind, at, to } of fixedPorts(id)) {
+        expect(to).toBe('top');
+        const [x, , z] = at.map((share, axis) => share * size[axis]!) as [number, number, number];
+        // The highest point of the model over that place of its box.
+        let high = -Infinity;
+        for (let k = 0; k < positions.length; k += 9) {
+          const [ax, ay, az, bx, by, bz, cx, cy, cz] = positions.slice(k, k + 9) as [number, number, number, number, number, number, number, number, number];
+          const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+          if (Math.abs(d) < 1e-9) continue;
+          const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d;
+          if (u >= 0 && v >= 0 && u + v <= 1) high = Math.max(high, u * ay + v * by + (1 - u - v) * cy);
+        }
+        expect.soft(Math.abs(high - at[1] * size[1]), `${id} ${kind}`).toBeLessThan(0.02);
+      }
+    }
+  });
+
+  it('plugs the workshop in when it is asked for it, and leaves it out of the line', () => {
+    const now = room([{ ...createPiece(room([]), 'kit:boiler'), id: 'chaudiere' }, post()]);
+    expect(wirable(now)).toEqual([]);
+    const { room: plugged, laid, left } = wire(now, ['chaudiere']);
+    expect([laid, left]).toEqual([4, []]);
+    expect(plugCount(plugged, ['chaudiere'])).toEqual({ points: 4, plugged: 4 });
+    expect(roomSchema.parse(plugged).routes).toHaveLength(4);
   });
 
   it('saws a cube in two halves, and welds two halves into a cube', () => {
