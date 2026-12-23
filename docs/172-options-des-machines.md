@@ -75,6 +75,19 @@ Carte `?scene=cubes` (`content/maps/cubes.ts`) : la ligne de tri et d'emballage 
 - **Fin de tapis** : à la portée d'un bras, une pièce s'arrête d'elle-même au bout de son tapis ; plus besoin d'y poser une butée.
 - Ligne prête « Deux tapis et un bras » (`prefab:transfer-line`), aussi au sud de l'atelier des cubes.
 
+## Tout brancher (lot 11)
+
+« Tout brancher », en tête des options d'une machine, relie chacun de ses points à la source la plus proche ; si elle n'en a aucun, ceux qu'il lui faut d'habitude sont ajoutés (soudure : électricité, extraction, gaz). « Toutes les machines » fait de même pour tout le niveau. Une seule étape d'annulation, et une ligne dit ce qui a été posé et ce qui manque (`content/fitting-wiring.ts`). Les points choisis par l'auteur restent tels quels. Le passage choisi est essayé d'abord, l'autre s'il est barré.
+
+## Cercleuse et arrondisseuse (lot 12)
+
+| Machine | Ce qu'elle fait |
+|---|---|
+| Cercleuse (`carton-strapper`) | arrête le carton, serre deux feuillards autour ; ils restent dessus (trace `strap`) |
+| Arrondisseuse (`part-rounder`) | une cloche de coupe descend autour du cube, il en sort un cylindre |
+
+La première finit la ligne de tri et d'emballage, la seconde commence la ligne « Deux tapis et un bras ». Leurs montants avant sont fins : on voit la pièce travaillée.
+
 ## Compteur de production (lot 10)
 
 « + Compteur » dans les options d'une machine pose un afficheur à trois chiffres dessus et le capteur de sa sortie s'il manque (`withCounter`). L'afficheur est un mécanisme `count` ordinaire avec le modèle `count-display` : il se pose aussi seul, compte n'importe quel signal, et son nombre sert dans Orchestrer. Un seul appel de dessin (deux avec le contour), sommets réécrits quand le nombre change.

@@ -587,6 +587,8 @@ const kitAssetLabels = {
   'panel-lamp': { label: 'Voyant de pupitre', size: [0.09, 0.05, 0.09], category: 'mécanisme' },
   'part-drill': { label: 'Perceuse', size: [0.9, 1.8, 1.1], category: 'mécanisme' },
   'laser-marker': { label: 'Marqueur laser', size: [1, 1.6, 1], category: 'mécanisme' },
+  'carton-strapper': { label: 'Cercleuse', size: [1, 1.7, 1.2], category: 'mécanisme' },
+  'part-rounder': { label: 'Arrondisseuse', size: [1, 1.8, 1.1], category: 'mécanisme' },
   'part-labeller': { label: 'Étiqueteuse', size: [0.9, 1.5, 1], category: 'mécanisme' },
   'carton-packer': { label: 'Mise en carton', size: [1.4, 1.9, 1.2], category: 'mécanisme' },
   'part-pusher': { label: 'Pousseur de tri', size: [0.6, 1.1, 1.2], category: 'mécanisme' },

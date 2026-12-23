@@ -56,6 +56,12 @@ test('Options et branchements : une armoire, un point relié à une borne en un 
   await options.locator('[data-add-sensor="in"]').click();
   await options.locator('[data-unplug="power"]').click();
   await expect(options.locator('[data-plug="power"]')).toBeVisible();
+  // Everything in one click, for this machine then for all of them.
+  await options.locator('[data-plug-all="one"]').click();
+  await expect(options.locator('[data-unplug="power"]')).toBeVisible();
+  await expect(options.locator('[role="status"]')).toContainText('1 branchement posé');
+  await options.locator('[data-plug-all="room"]').click();
+  await expect(options.locator('[role="status"]')).toContainText('1 branchement posé');
   // The sensor is an object of the room, set like the others.
   await selectEntity(page, 'capteur-entree-presse');
   const section = page.locator('[data-panel="right"] [data-parts-settings="zone"]');

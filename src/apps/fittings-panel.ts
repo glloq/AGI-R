@@ -3,6 +3,7 @@ import {
 } from '../content/fittings';
 import { sideOf } from '../content/fitting-place';
 import { cuts, supplied, withoutSupply, withSupply } from '../content/fitting-supply';
+import { wirable, wire, wiringNote } from '../content/fitting-wiring';
 import { SENSOR_ENDS, withCounter, withSensor, type SensorEnd } from '../content/part-sensors';
 import type { Entity, Room } from '../content/room';
 import { el } from './dom';
@@ -10,6 +11,8 @@ import { el } from './dom';
 type RoomEdit = (change: (room: Room) => Room, select?: string) => void;
 /** The way chosen for the last tube, kept for the next one. */
 let way: Way = 'high';
+/** What the last change did, on which object: the section is made again after each, and says it still. */
+let said: { readonly id: string; readonly text: string } | undefined;
 
 /**
  * « Options et branchements » of a machine (lot USINE-3, docs/172): a closed cabinet and the points
@@ -19,18 +22,25 @@ let way: Way = 'high';
 export function fittingsSection(entity: Entity, room: Room, edit: RoomEdit): HTMLElement {
   const box = el('div', { className: 'platform-group fittings' }, el('span', { className: 'platform-label' }, 'Options et branchements'));
   box.dataset.fittings = entity.id;
-  const status = el('p', { className: 'hint' });
+  const status = el('p', { className: 'hint' }, said?.id === entity.id ? said.text : '');
   status.setAttribute('role', 'status');
   let now = room;
-  const change = (make: (room: Room) => Room | string) => {
+  const change = (make: (room: Room) => Room | string, note = '') => {
     const tried = make(now);
     if (typeof tried === 'string') { status.textContent = tried; return; }
+    said = note ? { id: entity.id, text: note } : undefined;
     edit(current => {
       const next = make(current);
       return typeof next === 'string' ? current : (now = next);
     }, entity.id);
     const kept = now.entities.find(item => item.id === entity.id);
     if (kept) box.replaceWith(fittingsSection(kept, now, edit));
+  };
+  /** Plugs all these machines in; the room is touched only if something is laid or added. */
+  const plugAll = (ids: (room: Room) => readonly string[]) => {
+    const made = wire(now, ids(now), way);
+    if (made.room === now) { status.textContent = wiringNote(made); return; }
+    change(current => wire(current, ids(current), way).room, wiringNote(made));
   };
   const line = (kind: FittingKind) => {
     const fitting = entity.fittings?.find(item => item.kind === kind);
@@ -79,7 +89,15 @@ export function fittingsSection(entity: Entity, room: Room, edit: RoomEdit): HTM
     on.onclick = () => change(current => plug(current, entity.id, kind, to.value, way));
     return el('div', { className: 'fitting-plug' }, to, on);
   };
-  box.append(...fittingsFor(entity).map(line));
+  const one = el('button', { type: 'button', className: 'platform-choice', title: 'Chaque point de cette machine va à la source la plus proche ; si elle n’en a aucun, ceux qu’il lui faut d’habitude sont ajoutés.' }, 'Tout brancher');
+  one.dataset.plugAll = 'one';
+  one.onclick = () => plugAll(() => [entity.id]);
+  const all = el('button', { type: 'button', className: 'platform-choice', title: 'La même chose pour toutes les machines du niveau, en une seule étape d’annulation.' }, 'Toutes les machines');
+  all.dataset.plugAll = 'room';
+  all.onclick = () => plugAll(wirable);
+  const quick = el('div', { className: 'platform-choices', role: 'group' }, one, all);
+  quick.setAttribute('aria-label', 'Brancher en un clic');
+  box.append(quick, ...fittingsFor(entity).map(line));
   if (entity.fittings?.some(item => item.kind !== 'cabinet')) {
     const choice = el('select', {}, ...(['high', 'floor'] as const).map(value => el('option', { value, selected: value === way }, WAY_LABELS[value])));
     choice.dataset.plugWay = '';

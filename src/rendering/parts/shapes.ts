@@ -54,6 +54,9 @@ const ink: RGB = [0.05, 0.06, 0.07];
 const paper: RGB = [0.93, 0.93, 0.88];
 const bright: RGB = [0.62, 0.66, 0.68];
 const bead: RGB = [0.36, 0.3, 0.27];
+export const strapping: RGB = [0.12, 0.32, 0.5];
+/** Where the two straps go round a piece, on each side of its middle. */
+export const STRAP_AT = 0.26;
 /** How far off the piece a mark lies, so that both never fight for the same pixels. */
 const OFF = 0.508;
 
@@ -82,6 +85,14 @@ export const MARKS: Record<PartMark, (m: Mesher, round: boolean) => void> = {
     else for (const side of [-1, 1] as const) {
       m.face([0, 0, OFF * side], [1, 0.07, 0], 2, side, bead);
       m.face([OFF * side, 0, 0], [0, 0.07, 1], 0, side, bead);
+    }
+  },
+  strap: (m, round) => {
+    const off = OFF + 0.01;
+    for (const x of [-STRAP_AT, STRAP_AT]) {
+      if (round) { m.prism([0, x, 0], 1, -0.035, 0.035, 0.53, 12, strapping); continue; }
+      m.face([x, off, 0], [0.07, 0, 2 * off], 1, 1, strapping);
+      for (const side of [-1, 1] as const) m.face([x, 0, off * side], [0.07, 2 * off, 0], 2, side, strapping);
     }
   },
 };

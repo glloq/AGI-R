@@ -3,8 +3,10 @@ import { MeshBasicMaterial, Object3D } from 'three';
 import '../src/runtime/families-all';
 import { fittingBodies } from '../src/content/fitting-place';
 import { otherEnd, plug, plugsOf, plugTargets, portsOf, unplug, withFitting } from '../src/content/fittings';
+import { usualPorts, wirable, wire, wiringNote } from '../src/content/fitting-wiring';
 import { supplied, withoutSupply, withSupply } from '../src/content/fitting-supply';
 import { withCounter, withSensor } from '../src/content/part-sensors';
+import { PART_MARKS } from '../src/content/parts';
 import { insertPrefab } from '../src/content/prefabs';
 import { productionLines } from '../src/content/production-line';
 import type { Entity, Room } from '../src/content/room';
@@ -84,6 +86,38 @@ describe('the options of a machine (USINE-3)', () => {
     expect(portsOf(fitted!)).toEqual([]);
     const all = fittingsMesh([{ kind: 'cabinet' }, { kind: 'power' }, { kind: 'extract' }, { kind: 'gas' }, { kind: 'water' }, { kind: 'air' }], [1.4, 1.8, 1.1]);
     expect(all.triangles).toBeLessThan(600);
+  });
+});
+
+describe('everything plugged in one click (USINE-3)', () => {
+  it('gives a bare machine what it usually runs on, each point to the nearest source, and keeps what the author chose', () => {
+    const now = room([press({ id: 'soudure', model: 'part-welder' }), press({ id: 'presse', position: [-3, 0.9, 0], fittings: [{ kind: 'cabinet' }, { kind: 'air' }] }),
+      post({ id: 'loin', position: [8, 0.75, -3] }), post()]);
+    const { room: made, laid, left } = wire(now, wirable(now));
+    expect([laid, left]).toEqual([4, []]);
+    const wired = roomSchema.parse(made);
+    expect(get(wired, 'soudure').fittings!.map(item => item.kind)).toEqual(['power', 'extract', 'gas']);
+    expect(get(wired, 'presse').fittings!.map(item => item.kind)).toEqual(['cabinet', 'air']);
+    for (const kind of usualPorts(get(wired, 'soudure'))) expect(otherEnd(wired, plugsOf(wired, get(wired, 'soudure'), kind)[0]!, 'soudure')?.id).toBe('borne');
+    // A second time, nothing changes.
+    const again = wire(wired, wirable(wired));
+    expect(again.room).toBe(wired);
+    expect(wiringNote(again)).toBe('Rien de plus à brancher.');
+  });
+
+  it('says what is missing, and plugs the rest', () => {
+    const bottle = { id: 'gaz', label: 'Gaz', model: 'gas-bottle', position: [3, 0.7, -2], size: [0.3, 1.4, 0.3], color: '#f2c230', solid: true };
+    const made = wire(room([press({ model: 'part-welder' }), bottle]), ['presse']);
+    expect(made.laid).toBe(1);
+    expect(wiringNote(made)).toMatch(/^1 branchement posé\. Reste : aucune source pour électricité, extraction/);
+  });
+
+  it('plugs a whole ready line in one go, within what a level may hold', () => {
+    const line = insertPrefab(room([post({ position: [0, 0.75, -4] })]), 'pack-line', [0, 0, 0]);
+    const made = wire(line, wirable(line));
+    expect(made.left).toEqual([]);
+    expect(made.laid).toBeGreaterThan(6);
+    roomSchema.parse(made.room);
   });
 });
 
@@ -393,17 +427,23 @@ describe('the line of sorting and packing, ready to lay (USINE-3)', () => {
     const lamp = id('Voyant « carton prêt »');
     let packed = 0, was = false;
     const beside = new Set<string>(), out = new Set<string>();
-    for (let k = 0; k < 60 * 90; k++) {
+    // The line is a machine longer than it was: its first carton comes out later.
+    let strapped = 0;
+    for (let k = 0; k < 60 * 110; k++) {
       world.step(0, 0, 1 / 60);
       if (!!world.active(lamp) !== was) { was = !was; if (was) packed++; }
       for (const part of world.parts!.parts) if (part.state === 'belt') {
         if (part.at[2] < -0.5) beside.add(part.color);
         if (part.at[0] > 3.4) out.add(part.color);
+        if (part.at[0] > 4.4 && part.marks === 1 << PART_MARKS.indexOf('strap')) strapped++;
+        else expect(part.at[0]).toBeLessThan(4.4);
       }
       expect(world.parts!.parts.filter(part => part.state !== 'waiting' && part.at[1] < 0.4)).toHaveLength(0);
     }
     // Three cubes in each carton.
     expect(packed).toBeGreaterThan(3);
+    // Every one strapped, and nothing else left on it.
+    expect(strapped).toBeGreaterThan(0);
     expect([...beside]).toEqual(['#ff3424']);
     expect([...out]).toEqual(['#c79a5e']);
   });

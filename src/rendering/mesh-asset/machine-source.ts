@@ -100,6 +100,14 @@ const machineCycles: { readonly [K in Extract<MovingMachine, keyof typeof machin
     joints: [slide(1, 'cloche', 'Cloche', 'y'), turn(2, 'bras-gauche', 'Bras de pliage gauche', 'z'), turn(3, 'bras-droit', 'Bras de pliage droit', 'z'), turn(4, 'ruban', 'Rouleau de ruban', 'z')],
     seconds: 3, keys: [0, 0.04, 0.09, 0.14, 0.19, 0.24, 0.26, 0.32, 0.38, 0.5, 0.62, 0.68, 0.76, 0.86, 0.96, 1], input: 'loop', at: share => ({ share }),
   },
+  'carton-strapper': {
+    joints: [slide(1, 'tete', 'Tête', 'y'), turn(2, 'bobines', 'Bobines de feuillard', 'z')],
+    seconds: 2.5, keys: [0, 0.04, 0.1, 0.16, 0.22, 0.3, 0.38, 0.46, 0.54, 0.6, 0.8, 0.86, 0.92, 0.98, 1], input: 'loop', at: share => ({ share }), effects: 'les feuillards',
+  },
+  'part-rounder': {
+    joints: [slide(1, 'coulisse', 'Coulisse', 'y'), turn(2, 'cloche', 'Cloche de coupe', 'y', 1)],
+    seconds: 3, keys: [0, 0.06, 0.12, 0.18, 0.24, 0.3, 0.36, 0.44, 0.54, 0.64, 0.7, 0.76, 0.82, 0.88, 0.94, 1], input: 'loop', at: share => ({ share, run: share * TURN / 3.5 }), effects: 'les copeaux',
+  },
   'part-pusher': { joints: [slide(1, 'poussoir', 'Poussoir', 'z')], seconds: 1, keys: [0, 0.15, 0.3, 0.45, 0.6, 0.7, 0.8, 0.9, 1], input: 'loop', at: share => ({ share }) },
   'part-gate': { joints: [slide(1, 'plaque', 'Plaque', 'y')], seconds: 0.4, keys: [0, 1], input: 'in', ease: 'smooth', at: going => ({ going }) },
   'part-welder': {
