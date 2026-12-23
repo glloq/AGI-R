@@ -7,6 +7,7 @@ import { assemblyKitAssets, assetFromAssembly } from '../src/rendering/mesh-asse
 import { motionOf, placedAssemblies, prefabEntities } from '../src/content/assembly-motion';
 import { kitAssetFor } from '../src/content/asset-kit';
 import { isMovingMachine } from '../src/content/moving-machines';
+import { isDetectionZone } from '../src/apps/view-aids-pref';
 import type { Entity } from '../src/content/room';
 
 /** Assemblages animés dans Meshs (lot MA-1): a catalogue assembly becomes one mechanism asset. */
@@ -22,7 +23,8 @@ describe('assemblage animé → mécanisme', () => {
   test('the ready production line: its machines move, the exit volume makes no blue box (MESHS-9)', async () => {
     const entities = prefabEntities('part-line');
     const { asset, notes } = await convert('part-line');
-    expect(entities.some(entity => entity.mechanism?.type === 'part-exit')).toBe(true);
+    // « Zones de détection » of the 3D view hides it, nothing else of the line.
+    expect(entities.filter(isDetectionZone).map(entity => entity.mechanism?.type)).toEqual(['part-exit']);
     expect(asset.nodes.map(node => node.label)).not.toContain('Enlèvement des pièces');
     expect(notes.join(' ')).toMatch(/zone/);
     // The two flaps of the chute and the ram of the press, each in the cycle of its machine.
