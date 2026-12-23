@@ -80,7 +80,7 @@ export const catalogFamilies: readonly CatalogFamily[] = [
       { id: 'miroirs', label: 'Miroirs', items: [group('mirror', 'mirror-concave', 'mirror-convex'), 'gimbal-mirror', 'portable-mirror'] },
       { id: 'lentilles', label: 'Lentilles, filtres et prismes', items: [group('lens-convex', 'lens-concave', 'lens-cylinder'), 'portable-lens', 'optical-filter', 'diaphragm', 'beam-splitter', 'prism'] },
       { id: 'banc', label: 'Banc optique', items: ['optical-carriage', ...kit('optical-rail', 'optical-table', 'lens-mount')] },
-      { id: 'rayons', label: 'Rayons, projecteurs et détecteurs', items: [group('laser', 'projector'), 'photo-projector', 'receiver', 'photo-matrix'] },
+      { id: 'rayons', label: 'Rayons, projecteurs et détecteurs', items: [group('laser', 'projector'), 'photo-projector', 'receiver', 'laser-target', 'photo-matrix'] },
     ],
   },
   {

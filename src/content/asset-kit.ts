@@ -760,7 +760,7 @@ export const kitAssetRules = {
   'selector-knob': { mechanisms: ['selector'], decor: true },
   'scale-plate': { mechanisms: ['weight-plate', 'plate'], decor: true },
   'photo-sensor': { mechanisms: ['light-sensor'], decor: true },
-  'aim-target': { mechanisms: ['facing-sensor'], decor: true },
+  'aim-target': { mechanisms: ['facing-sensor', 'receiver'], decor: true },
   'power-cell': { mechanisms: ['item'], decor: true },
   'module-dock': { mechanisms: ['socket'], decor: true },
   'card-reader': { mechanisms: ['socket', 'lamp'], decor: true },

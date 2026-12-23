@@ -52,6 +52,21 @@ describe('le tir de R-01', () => {
     expect(fire(world, [0, 0.4, -3])).toBe(true);
   });
 
+
+  it('laisse allumé pour de bon le récepteur qui le demande, même après une reprise (LIENS-36)', () => {
+    const pieces = [receiver('bref', [0, 0.5, -3]), receiver('garde', [1.5, 0.5, -3], { keep: true })];
+    const world = make(pieces);
+    fire(world, [0, 0.5, -2.9]);
+    step(world, LASER.cooldown);
+    fire(world, [1.5, 0.5, -2.9]);
+    step(world, LASER.lit * 4);
+    expect(world.active('bref')).toBe(false);
+    expect(world.active('garde')).toBe(true);
+    const back = World.restore(level(pieces), structuredClone(world.snapshot()))!;
+    step(back, LASER.lit * 4);
+    expect(back.active('garde')).toBe(true);
+  });
+
   it('refuse une cible dans son dos', () => {
     const world = make([]);
     expect(fire(world, [0, 0.4, 3])).toBe('behind');

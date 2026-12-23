@@ -26,7 +26,7 @@ export const dialogueCue = (room: Room, entity: Entity) => reactionShortcuts(roo
 export const launchCues = (room: Room): { label: string; cues: { value: string; label: string; make(): Trigger }[] }[] => [
   { label: 'Le niveau', cues: [{ value: 'level-starts', label: 'le niveau commence', make: () => ({ on: 'level-starts' }) }] },
   ...reactionObjects(room).filter(startsReactions).map(entity => ({
-    label: entity.label, cues: objectTriggers(entity).map(cue => ({ ...cue, value: `${entity.id}/${cue.value}` })),
+    label: entity.label, cues: objectTriggers(entity, room).map(cue => ({ ...cue, value: `${entity.id}/${cue.value}` })),
   })).filter(group => group.cues.length > 0),
 ];
 

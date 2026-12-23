@@ -434,7 +434,8 @@ const mechanisms = z.discriminatedUnion('type', [
    * Beam detector. `threshold` (v11): least concentration of the beam, relative to its width at
    * the source (1); a lens or a concave mirror concentrates it up to 16 (lot O3).
    */
-  z.strictObject({ type: z.literal('receiver'), spectrum: z.optional(spectrum), threshold: z.optional(num(0, 16)) }),
+  /** `keep`: once lit by a laser shot, it stays lit (LIENS-36); absent, half a second. */
+  z.strictObject({ type: z.literal('receiver'), spectrum: z.optional(spectrum), threshold: z.optional(num(0, 16)), keep: z.optional(z.boolean()) }),
   /**
    * Colour filter. v11 (lot O4): `rgb`, the transmission of each channel (0–1), overrides
    * `spectrum` (neutral density: equal values below 1; any custom colour). It also filters the

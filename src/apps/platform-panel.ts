@@ -319,10 +319,10 @@ export function movementSection(entity: Entity, update: Update, room: Room | und
       option.selected = source.entity === route.on;
       return option;
     }));
-    select.setAttribute('aria-label', 'Commandée par');
+    select.setAttribute('aria-label', 'Objet qui commande');
     select.dataset.routeOn = '';
     select.onchange = () => write(current => current && { ...current, on: select.value });
-    box.append(el('label', { className: 'settings-slider' }, 'Commandée par', select));
+    box.append(el('label', { className: 'settings-slider' }, 'Objet qui commande', select));
   }
 
   // The points, offsets from its place: one line each, x (gauche-droite), y (hauteur), z (avant-arrière).

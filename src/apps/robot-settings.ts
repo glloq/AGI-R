@@ -18,6 +18,10 @@ export function withSettings(room: Room, patch: Partial<Settings>): Room {
   return { ...room, settings: Object.keys(settings).length ? settings : undefined };
 }
 
+/** LIENS-36 (docs/140): R-01 with its laser from the start, in one step from « À vérifier ». */
+export const withLaser = (room: Room): Room => withSettings(room, { capabilities: { ...room.settings?.capabilities, laser: 'start' } });
+export const LASER_GIVEN = 'R-01 a le tir laser dès le départ (réglages du robot). En jeu : X maintenu pour viser, lâché pour tirer.';
+
 /** What the robot's settings need from the Lab: the document, its commit, the selection, the view's tools. */
 export interface RobotSettingsHost {
   document(): Room | undefined;

@@ -24,6 +24,7 @@ import type { Entity, Room } from '../content/room';
 import type { LogicOpen } from '../content/level-logic';
 import type { CensusRoots } from '../rendering/resource-census';
 import type { EditLight } from '../rendering/view';
+import { keepPresses } from './kept-press';
 import { mountViewAids } from './view-aids';
 import { lazyPart } from './lab-outdated';
 import { beginLabLoad } from '../loading/lab-loader';
@@ -154,6 +155,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     addPiece: value => catalogAdd(value),
   })));
   let disposed = false;
+  const releasePresses = keepPresses(document);
   /** `dock`: in the inspector's place, beside the view (from the scene tree, lot CONSTRUIRE-3). */
   async function openLevel(tab?: LevelTab, part?: LightPart, dock = false) {
     if (!editor.editing) await editor.edit();
@@ -585,6 +587,7 @@ export function mountLabEditing(lab: LabEditingHost) {
       drag.abort();
       tools.dispose();
       disposed = true;
+      releasePresses();
       lightingPanel.dispose();
       levelDialog?.dispose();
       animation?.dispose();

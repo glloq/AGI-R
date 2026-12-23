@@ -3,6 +3,7 @@ import { levelLogic, type LogicOpen } from './level-logic';
 import { levelEnds, outsideRooms, outsideText, roomsOutOfReach } from './level-play-checks';
 import { planElementOf } from './floor-plan-element';
 import { storeyLabel } from './floor-plan-storeys';
+import { firesLaser } from './reaction-words';
 import { tableOf } from './logic-table';
 import { verdictOf } from './logic-solver';
 import { largestText, passagesTooSmall, type Passage } from './robot-passage';
@@ -57,6 +58,12 @@ export function levelReview(room: Room): readonly ReviewItem[] {
   }
   for (const { text, open } of levelLogic(room).warnings) {
     items.push({ severity: 'warning', text, ...(open?.at === 'object' ? { entity: open.entity } : open ? { open } : {}) });
+  }
+  // LIENS-36: a laser target, or a reaction to a shot, in a level where nothing fires.
+  if (!firesLaser(room)) {
+    const target = room.entities.some(entity => entity.mechanism?.type === 'projector') ? undefined : room.entities.find(entity => entity.mechanism?.type === 'receiver');
+    const shot = room.reactions?.find(reaction => reaction.when.some(when => when.on === 'shot'));
+    if (target || shot) items.push({ severity: 'warning', text: `${target ? `« ${target.label} » ne s’allumera pas` : `« ${shot!.label} » ne partira pas`} : R-01 n’a pas le tir laser et aucun rayon n’est émis dans le niveau.`, ...(target ? { entity: target.id } : { open: { at: 'reaction', id: shot!.id } as const }), fix: 'laser' });
   }
   // CIRCUIT-2: a components table whose written result no circuit of its drawer gives.
   for (const { id, label, mechanism } of room.entities) {

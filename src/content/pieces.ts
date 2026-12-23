@@ -197,6 +197,8 @@ const pieces = {
   projector: { label: 'Émetteur de rayon (laser)', solid: false, size: [0.15, 0.18, 0.15], y: 0.4, mechanism: { type: 'projector', radians: 0, range: 5, controlled: false } },
   'photo-projector': { label: 'Projecteur à disquette', solid: true, size: [0.3, 0.24, 0.34], y: 0.34, mechanism: { type: 'photo-projector', radians: 0, throwRatio: 1.5, controlled: false } },
   receiver: { label: 'Détecteur optique', solid: false, size: [0.17, 0.21, 0.18], y: 0.4, mechanism: { type: 'receiver' } },
+  // LIENS-36 (docs/140): the same detector as a target to shoot, on a wall at the height of the robot's eye.
+  'laser-target': { label: 'Cible laser', solid: false, size: [0.24, 0.24, 0.06], y: 0.8, color: '#2fb8e6', model: 'aim-target', mechanism: { type: 'receiver', keep: true } },
   'optical-filter': { label: 'Filtre coloré', solid: false, size: [0.22, 0.22, 0.04], y: 0.4, mechanism: { type: 'optical-filter', spectrum: 'red', controlled: false } },
   'security-camera': { label: 'Caméra de surveillance', solid: false, size: [0.14, 0.12, 0.3], y: 1.6, model: 'security-camera',
     mechanism: { type: 'security-camera', range: 4, halfAngle: 0.35, yaw: 0, pitch: 0.5, sweep: 0.8, period: 8, track: true, cone: false } },
@@ -414,7 +416,7 @@ export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any'
   if (choice.startsWith('ambience:')) return 'any';
   if (choice === 'ceiling-light') return 'ceiling';
   if (['switch', 'lamp', 'decal', 'text-plain', 'spot-light', 'light-sensor', 'document', 'photo', 'lever', 'crank', 'gear', 'timed-button', 'counter', 'selector', 'step-button', 'keypad',
-    'receiver', 'facing-sensor', 'security-camera', 'speaker', 'kit:photo-sensor', 'and', 'or', 'xor', 'not', 'latch', 'signal-timer', 'sequence', 'compare', 'sum', 'number-select', 'to-number', 'count', 'game-state'].includes(choice)) return 'any';
+    'receiver', 'laser-target', 'facing-sensor', 'security-camera', 'speaker', 'kit:photo-sensor', 'and', 'or', 'xor', 'not', 'latch', 'signal-timer', 'sequence', 'compare', 'sum', 'number-select', 'to-number', 'count', 'game-state'].includes(choice)) return 'any';
   if (['poster', 'painting', 'plan', 'poster-banner', 'poster-boxed', 'poster-alert', 'poster-info'].includes(choice) || choice.startsWith('poster:')) return 'wall';
   if (choice === 'sheet-a4') return 'any';
   if (choice.startsWith('board-') || choice.startsWith('sign-')) return 'wall';

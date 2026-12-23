@@ -198,7 +198,7 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
     state.open = [...state.open, made.id];
     state.current = made.id;
     state.node = undefined;
-    commitDialogue(made, made.id, 'Nouveau dialogue : un départ, un message, une fin. Orchestrer le lance (« Lancer le dialogue »).');
+    commitDialogue(made, made.id, 'Nouveau dialogue : un départ, un message, une fin. Choisissez à droite ce qui le lance (« Lancer quand… »).');
   }, `Un nouveau dialogue de ${aiCast[chosenWho].name} : un départ, un message, une fin (choisissez une autre IA en haut à gauche)`, { dlgAdd: '' });
   add.classList.add('dlg-tool-main');
   add.style.setProperty('--cast-ink', aiCast[chosenWho].ink);
@@ -907,7 +907,7 @@ export function renderDialogueModels(host: DialogueEditorHost, state: DialogueEd
       state.open = [...state.open.filter(id => id !== made.id), made.id];
       state.current = made.id;
       state.node = undefined;
-      if (host.commit(next)) host.report(`« ${template.label} » pour ${aiCast[who].name} : ${template.summary} Orchestrer le lance (« Lancer le dialogue »).`);
+      if (host.commit(next)) host.report(`« ${template.label} » pour ${aiCast[who].name} : ${template.summary} Choisissez à droite ce qui le lance (« Lancer quand… »).`);
       host.showDialogues?.();
     }, `${template.summary} (dans la voix de ${aiCast[who].name})`, { dlgModelMake: template.id });
     const nodes = template.nodes.filter(node => node.kind !== 'start' && node.kind !== 'end');
