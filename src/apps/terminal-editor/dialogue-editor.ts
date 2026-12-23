@@ -16,7 +16,7 @@ import { paintCastFace } from './cast-bar';
 import { playerPreview } from './player-preview';
 import { DIALOGUE_TEMPLATES, dialogueFromTemplate } from '../../content/dialogue-templates';
 import { conditionText } from '../../content/reaction-words';
-import { casesFields, exitsTable, ifFields, loopFields, message, typedFields } from './dialogue-fields';
+import { casesFields, exitsTable, ifFields, launchFields, loopFields, message, typedFields } from './dialogue-fields';
 import { clip, HEAD, nodeText, wrap } from './dialogue-node-view';
 import { badge, lookOf, LOOKS, outline, toolOf, TOOLS } from './dialogue-shapes';
 import { area, button, choice, field, h, input, type Pair } from './dom';
@@ -174,7 +174,7 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
     if (item.id === state.current) entry.setAttribute('aria-current', 'true');
     // ZUX-12 (docs/126): a dialogue nothing launches says so in the list (Orchestrer, « Lancer le dialogue »).
     if (!dialogueStarters(room, item.id).length) {
-      const idle = h('span', { className: 'dlg-idle', textContent: 'pas lancé', title: 'Aucune réaction ne le lance : dans Orchestrer, ajoutez l’action « Lancer le dialogue »' });
+      const idle = h('span', { className: 'dlg-idle', textContent: 'pas lancé', title: 'Rien ne le lance : choisissez « Lancer quand… » sur son nœud Départ' });
       idle.dataset.dlgIdle = item.id;
       entry.append(idle);
     }
@@ -806,7 +806,8 @@ function renderNode(dialogue: Dialogue, node: DialogueNode, state: DialogueEdito
     case 'cases': { const current = host.room(); if (current) box.append(...casesFields(current, node, set)); break; }
     case 'loop': { const current = host.room(); if (current) box.append(...loopFields(current, dialogue, node, set)); break; }
     case 'net': break;
-    case 'start': case 'end': break;
+    case 'start': box.append(...launchFields(dialogue, host)); break;
+    case 'end': break;
   }
   if (whoField) box.append(whoField);
   box.append(nameField);
@@ -871,8 +872,7 @@ function renderDialogueSettings(room: Room, dialogue: Dialogue, state: DialogueE
       delete rest.who;
       commit(value === 'zia' ? rest : { ...rest, who: value as AiCastId }, dialogue.id);
     }, 'IA qui parle', 'dlg-dialogue-who')),
-    h('h4', { textContent: 'Lancé par (Orchestrer)' }),
-    starters.length ? h('ul', {}, ...starters.map(reaction => h('li', {}, reactionLink(reaction)))) : h('p', { className: 'term-hint', textContent: 'Aucune réaction ne le lance encore : dans Orchestrer, ajoutez l’action « Lancer le dialogue ».' }),
+    ...launchFields(dialogue, host),
     // Lot DG-3: nothing chosen, the inspector plays the dialogue.
     ...testFrom(dialogue, state, host),
     h('h4', { textContent: 'Envoie à la logique' }),
