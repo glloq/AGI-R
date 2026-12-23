@@ -1,6 +1,8 @@
-import { logicMechanisms } from './asset-kit';
+import { kitAssetFor, logicMechanisms } from './asset-kit';
+import { isMovingMachine } from './moving-machines';
 import { prefabLibrary } from './prefabs';
 import type { Entity } from './room';
+import { unseenVolume } from './unseen-volumes';
 
 /*
  * Assemblages animés (lot MA-1, greg 2026-12-18): what an assembly is made of and what moves in it,
@@ -24,10 +26,10 @@ export function prefabEntities(key: string, offset: Vec3 = [0, 0, 0], seen = new
   return [...own, ...children];
 }
 
-/** Whether an entity draws a piece (logic blocks, images on walls and backstage blocks do not). */
+/** Whether an entity draws a piece (logic blocks, images on walls, trigger volumes and backstage blocks do not). */
 export function drawsPiece(entity: Entity) {
   const type = entity.mechanism?.type;
-  if (entity.backstage || entity.importedModel || type === 'decal') return false;
+  if (entity.backstage || entity.importedModel || type === 'decal' || unseenVolume(entity)) return false;
   return !type || !logicMechanisms.includes(type);
 }
 
@@ -76,5 +78,5 @@ export function motionOf(entity: Pick<Entity, 'position' | 'size' | 'mechanism'>
 export function placedAssemblies(entities: readonly Entity[]) {
   const found = new Map<string, Entity[]>();
   for (const entity of entities) if (entity.assembly) found.set(entity.assembly, [...(found.get(entity.assembly) ?? []), entity]);
-  return [...found].map(([instance, members]) => ({ instance, members, moving: members.some(member => motionOf(member)) }));
+  return [...found].map(([instance, members]) => ({ instance, members, moving: members.some(member => motionOf(member) || (drawsPiece(member) && isMovingMachine(kitAssetFor(member)))) }));
 }

@@ -7,6 +7,7 @@ import { kindIcon, type AssetKind } from './kind';
 import type { AssetLibrary } from './persistence';
 import { assemblyLabel } from '../assembly-panel';
 import { placedAssemblies } from '../../content/assembly-motion';
+import { unseenVolume } from '../../content/unseen-volumes';
 
 /**
  * The welcome screen of the Meshs atelier (docs/59 § 4.1), over the view while the asset of the
@@ -29,7 +30,7 @@ export interface WelcomeActions {
 
 /** Objects of the level whose look is a model (the ones « Ouvrir dans Meshs » opens). */
 export function levelObjects(room: Pick<Room, 'entities'> | undefined) {
-  return (room?.entities ?? []).filter(entity => !isConstruction(entity) && entity.mechanism?.type !== 'decal');
+  return (room?.entities ?? []).filter(entity => !isConstruction(entity) && entity.mechanism?.type !== 'decal' && !unseenVolume(entity));
 }
 
 export function mountWelcome(library: AssetLibrary, room: () => Room | undefined, actions: WelcomeActions) {

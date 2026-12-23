@@ -255,6 +255,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       ...(pose ? { pose } : {}),
       ...((model.mode === 'configure' || model.mode === 'assemble') && model.asset.config.parts.length ? { pivots: jointViews(pose) } : {}),
       hiddenFaces: model.hiddenFaces,
+      boxesAway: model.mode !== 'game',
     }, model.resolve);
     // Diagnostic for tests (lot AR-4): where each joint's handle is on screen (local px).
     if (scene.joints.length) {
@@ -267,6 +268,8 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
     const hidden = model.hiddenCount();
     if (hidden) host.dataset.meshHiddenFaces = String(hidden); else delete host.dataset.meshHiddenFaces;
     host.dataset.meshPosed = String(model.preview.size > 0);
+    // Diagnostic for tests: the collision boxes drawn (none out of « Collisions », but a chosen one).
+    host.dataset.meshBoxes = String(scene.shownBoxes);
     synced = true;
     // The lit edge may have moved or gone: lit again by the next pointer move.
     hoveredEdge = '';

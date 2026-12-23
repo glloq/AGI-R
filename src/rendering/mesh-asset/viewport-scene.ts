@@ -41,6 +41,8 @@ export interface SelectionView {
    * a new set (not the same one changed) redraws the node.
    */
   readonly hiddenFaces?: ReadonlyMap<string, ReadonlySet<number>>;
+  /** Leaves the collision boxes out of the view (every work but Collisions), except a chosen one. */
+  readonly boxesAway?: boolean;
 }
 
 
@@ -377,7 +379,9 @@ export class AssetViewportScene {
       }
       entry.object.matrix.fromArray(selection.pose?.get(node.id) ?? worldMatrix(asset, node.id));
       entry.object.matrixWorldNeedsUpdate = true;
-      entry.object.visible = !hiddenInTree(asset, node.id) && (!this.isolated || this.isolated.has(node.id)) && (!this.collidersOnly || collider);
+      entry.object.visible = !hiddenInTree(asset, node.id) && (!this.isolated || this.isolated.has(node.id)) && (!this.collidersOnly || collider)
+        // Out of the way unless they are the work, or one was chosen in the tree.
+        && (!collider || !selection.boxesAway || selection.nodes.has(node.id));
     }
     for (const [id, entry] of this.nodes) {
       if (!seen.has(id)) this.dropEntry(id, entry);
@@ -732,6 +736,11 @@ export class AssetViewportScene {
     Object.assign(this, { yaw: previous.yaw, pitch: previous.pitch, distance: previous.distance });
     this.target.copy(previous.target);
     return url;
+  }
+
+  /** How many collision boxes the view draws. */
+  get shownBoxes() {
+    return [...this.nodes.values()].filter(entry => entry.collider && entry.object.visible).length;
   }
 
   /** A ray from normalised device coordinates. */

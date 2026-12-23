@@ -7,7 +7,10 @@ import type { StoredModel } from '../../loading/model-store';
 import type { MeshDraft } from '../../loading/mesh-asset-store';
 import type { MeshAsset } from '../../content/mesh-asset';
 import type { Entity } from '../../content/room';
-import { kitAssetFor } from '../../content/asset-kit';
+import { kitAssetFor, kitColors } from '../../content/asset-kit';
+import { mobileRobot } from '../../content/mobile-robots';
+import { isMovingMachine, type MovingMachine } from '../../content/moving-machines';
+import { localSize } from '../../content/room-edit';
 import { kitGameSetup } from '../../content/pieces';
 import { modelRoles, type ModelRole } from '../../content/model-manifest';
 import { kitAssets } from '../../content/kit-catalog';
@@ -181,6 +184,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     close: () => shapeWindow.close(),
     riggedArm: () => void openRiggedArm(),
     yellowArm: () => void openYellowArm(),
+    machine: id => void openMachine(id),
     pickImage: async () => (await import('./picture-picker')).pickImage(dock),
     chose: view => leftViews.set(model.mode, view),
     confirm: async (title, text, yes) => await ask(dock, { title, text, choices: [{ id: 'yes', label: yes, tone: 'danger' }, { id: 'no', label: 'Annuler' }], focus: 'no' }) === 'yes',
@@ -858,10 +862,12 @@ export function mountMeshEditor(lab: MeshEditorHost) {
       if (answer !== 'one' && answer !== 'all') return;
       scope = answer;
     }
-    const opened = (id: string | undefined, load: () => string) => openTab(id, () => {
+    const opened = (id: string | undefined, load: () => string, moving?: { follows: boolean }) => openTab(id, () => {
       const said = load();
-      setMode('paint');
-      sources.set(model.asset.id, { entity: entity.id, label: name, scope, drawn });
+      setMode(moving ? 'configure' : 'paint');
+      if (moving) inspector.play('cycle');
+      // A robot on its way, an arm of a line: the game moves them, a published model would not follow.
+      if (!moving?.follows) sources.set(model.asset.id, { entity: entity.id, label: name, scope, drawn });
       return said;
     });
     const forWhom = scope === 'all' ? ` Publier mettra à jour les ${others.length + 1} objets qui l’utilisent.` : others.length ? ' Publier ne changera que cet objet.' : '';
@@ -907,6 +913,19 @@ export function mountMeshEditor(lab: MeshEditorHost) {
         }
       }
       const kit = kitAssetFor(entity);
+      if (isMovingMachine(kit)) {
+        const { machineAsset } = await import('../../rendering/mesh-asset/machine-source');
+        const { mechanism } = entity;
+        const made = machineAsset(kit, newAssetId(), nowIso(), {
+          size: localSize(entity), color: entity.color, solid: entity.solid === true, ...(mechanism?.type === 'part-source' ? { shape: mechanism.shape } : {}),
+        });
+        const follows = mechanism?.type === 'part-arm' || (!!entity.route && !!mobileRobot(entity));
+        return opened(undefined, () => {
+          model.open(made.asset, false);
+          return [`Copie éditable de « ${kitAssets[kit].label} » : ${made.asset.config.parts.length} pièce(s) mobile(s), son mouvement dans le clip « cycle » (Mouvement › Clips).`, ...made.notes,
+            follows ? `« ${name} » garde son modèle : le jeu le fait suivre ${mechanism?.type === 'part-arm' ? 'les pièces de la ligne' : 'son trajet'}. « Publier » en fait un modèle du catalogue.` : `« Publier » : « ${name} » prendra le nouveau modèle et bougera comme avant.${forWhom}`].join(' ');
+        }, { follows });
+      }
       const [{ editableFromKit }, { loadKitAssets }] = await Promise.all([import('../../rendering/mesh-asset/kit-source'), import('../../rendering/kit/decor-lots')]);
       await loadKitAssets([kit]);
       const made = editableFromKit(kit, entity.color);
@@ -942,7 +961,10 @@ export function mountMeshEditor(lab: MeshEditorHost) {
       const made = assetFromAssembly(members, name, newAssetId(), nowIso(), ref);
       return openTab(undefined, () => {
         model.open(made.asset, false);
-        setMode('assemble');
+        // An assembly that runs by itself (a production line) shows it at once, as a machine alone does.
+        const running = made.asset.config.clips.find(clip => clip.input === 'loop');
+        setMode(running ? 'configure' : 'assemble');
+        if (running) inspector.play(running.id);
         const parts = made.asset.config.parts.length;
         const moving = parts ? `${parts} pièce(s) mobile(s) (Mouvement › Pièces mobiles : essayer, régler, animer)` : 'aucune pièce ne bouge d’un bloc';
         return [`Assemblage « ${name} » en mécanisme : ${made.asset.nodes.filter(node => node.kind === 'mesh').length} pièces éditables, ${moving}. Le niveau ne change pas ; « Publier » en fait un modèle du catalogue.`, ...made.notes].join(' ');
@@ -982,6 +1004,22 @@ export function mountMeshEditor(lab: MeshEditorHost) {
         model.open(asset, false);
         setMode('configure');
         return `${say}Bras robotique jaune : ${asset.config.parts.length} liaisons (Mouvement › Pièces mobiles : axe, min et max, « Essayer »). « Publier » en fait un modèle ; posé dans le niveau, ses curseurs sont dans Animer.`;
+      });
+    });
+  }
+
+  /** A machine of the production line or a mobile robot of the kit, in its moving parts (MESHS-9). */
+  async function openMachine(id: MovingMachine) {
+    await setOn(true);
+    if (!on) return;
+    await task(async () => {
+      const { machineAsset } = await import('../../rendering/mesh-asset/machine-source');
+      const made = machineAsset(id, newAssetId(), nowIso(), { color: kitColors[id] ?? '#8fa3ad', solid: kitGameSetup(id).solid });
+      return openTab(undefined, () => {
+        model.open(made.asset, false);
+        setMode('configure');
+        inspector.play('cycle');
+        return [`${kitAssets[id].label} : ${made.asset.config.parts.length} pièce(s) mobile(s), son mouvement dans le clip « cycle » (Mouvement › Clips : jouer, régler).`, ...made.notes, '« Publier » en fait un modèle du catalogue.'].join(' ');
       });
     });
   }

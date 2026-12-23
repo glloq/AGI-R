@@ -26,7 +26,7 @@ const steam = rgb('#f4f7f8');
 const straw = rgb('#d7b47a');
 
 /** What a machine is drawn doing. */
-interface Pose {
+export interface Pose {
   /** Share of the work on the piece it holds, −1 without one. */
   share: number;
   /** Seconds it has run: what turns, turns by this. */
@@ -41,9 +41,9 @@ interface Pose {
   far: number;
   high: number;
 }
-const REST: Pose = { share: -1, run: 0, going: 0, forward: 0, turned: 0, yaw: 0, far: 0.7, high: 1.15 };
+export const REST: Pose = { share: -1, run: 0, going: 0, forward: 0, turned: 0, yaw: 0, far: 0.7, high: 1.15 };
 
-interface Model {
+export interface Model {
   readonly size: Vec3;
   /** Scaled whole (a robot), or stretched along each axis to its box (a machine). */
   readonly whole?: true;
@@ -646,13 +646,14 @@ const truck: Model = {
   },
 };
 
-const models = {
+/** Read by Meshs too (`mesh-asset/machine-source.ts`), which opens them in their moving parts. */
+export const models = {
   'part-chute': chute, 'wash-tunnel': wash, 'heat-tunnel': heat, 'polish-tunnel': polish, 'part-grinder': grinder, 'cube-press': press,
   'paint-booth': paint, 'check-gantry': gantry, 'stacker-arm': stacker, 'pallet-stand': stand, 'pallet-place': bay, 'pallet-agv': pallet, 'fork-arm': forks, 'pallet-truck': truck,
 } as const satisfies Partial<Record<KitAssetId, Model>>;
 
 /** Into the box of the object, standing on its base (the box is centred). */
-function fitTo({ size: [w, h, d], whole }: Model, size: Vec3) {
+export function fitTo({ size: [w, h, d], whole }: Model, size: Vec3) {
   const each = [size[0] / w, size[1] / h, size[2] / d] as const;
   const least = Math.min(...each);
   const scale: Vec3 = whole ? [least, least, least] : [...each];
