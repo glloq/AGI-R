@@ -91,4 +91,11 @@ export const mechanismTraits: Record<MechanismType, MechanismTraits> = {
   'animation-value': { initial: () => 0 },
   /** Output: something stands on the belt. */
   conveyor: { initial: off },
+  /** Production lines (docs/161): outputs owned by part-flow.ts. */
+  'part-source': { initial: off },
+  'part-station': { initial: off },
+  'part-merge': { initial: off },
+  'part-arm': { initial: off },
+  'part-stock': { initial: off },
+  'part-exit': { initial: off },
 };

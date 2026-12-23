@@ -11,12 +11,16 @@ export interface MobileRobot {
   readonly turn: number;
   /** Leaves the ground: a new route takes off first. */
   readonly flies?: true;
+  /** Where its load goes when it is not all its top: how far back of its middle (share of its length), and how high (share of its height). */
+  readonly deck?: { readonly back: number; readonly height: number };
   /** R-01 may ride it (a flat deck): « R-01 dessus » is offered. */
   readonly rides?: true;
 }
 
 export const MOBILE_ROBOTS: Readonly<Record<string, MobileRobot>> = {
   agv: { speed: 0.6, turn: 100, rides: true },
+  'pallet-agv': { speed: 0.8, turn: 100, rides: true },
+  'pallet-truck': { speed: 1.2, turn: 90, deck: { back: 0.12, height: 0.3 } },
   'robot-vacuum': { speed: 0.3, turn: 120 },
   quadruped: { speed: 0.6, turn: 120 },
   drone: { speed: 0.8, turn: 160, flies: true },

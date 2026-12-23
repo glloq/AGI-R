@@ -11,15 +11,16 @@ const painted = (entity: Pick<Entity, 'surface' | 'finish' | 'model'>) => Boolea
 export function staticEntity(entity: { readonly slime?: unknown } & Pick<Entity, 'mechanism' | 'grippable' | 'angle' | 'surface' | 'finish' | 'model'> & { readonly zia?: unknown; readonly screen?: unknown; readonly shape?: Entity['shape'] }) {
   // A screen where ZIA shows (lot Z-2), or that shows its own pictures or the scores (EC-1, Z-13),
   // is its own object: its glass is drawn on it.
-  return (!entity.mechanism || beltSlope(entity)) && !entity.grippable && !entity.slime && !(entity.angle && painted(entity)) && !entity.zia && !entity.screen;
+  return (!entity.mechanism || standing(entity)) && !entity.grippable && !entity.slime && !(entity.angle && painted(entity)) && !entity.zia && !entity.screen;
 }
 
 /**
- * Stairs or a ramp that carry a moving belt (ES-5): their steps never move, only the belt's
- * surface scrolls over them (its own quad), so they merge with the static decor all the same.
+ * What has a mechanism but never moves by it: a conveyor (stairs and ramps that carry a belt, ES-5,
+ * and since USINE-1 the flat ones), whose belt alone scrolls over its bed. It merges with the
+ * static decor all the same.
  */
-export function beltSlope(entity: Pick<Entity, 'mechanism'> & { readonly shape?: Entity['shape'] }) {
-  return entity.mechanism?.type === 'conveyor' && (entity.shape === 'stairs' || entity.shape === 'ramp');
+function standing({ mechanism }: Pick<Entity, 'mechanism'>) {
+  return mechanism?.type === 'conveyor';
 }
 
 /**

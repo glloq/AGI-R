@@ -4,7 +4,7 @@ import { formatRatio, defaultProjection, isProjector } from '../content/projecto
 import { screenColours } from '../content/zia-screens';
 import { screenKey, type ScreenView } from '../runtime/console-screen';
 import { projectedPicture } from '../runtime/projected-picture';
-import { ConsoleScreen } from './console/screen';
+import { ConsoleScreen } from './screen-visuals';
 import { ProjectorShadow, SHADOW_GLSL, type Caster } from './projector-shadow';
 
 /**
@@ -157,6 +157,11 @@ gl_FragColor = vec4( outgoingLight * agiIn, agiIn * mix( agiShade, 1.0, agiLit )
   /** Before the frame is drawn: the shadow of what stands in the light. */
   shade(renderer: T.WebGLRenderer, casters: Iterable<Caster>, decor: readonly T.Object3D[]) {
     return this.group.visible && this.shadow.update(renderer, casters, decor);
+  }
+
+  /** After the frame is drawn: the picture on what stands in its light. */
+  light(renderer: T.WebGLRenderer, camera: T.Camera) {
+    return this.group.visible && this.shadow.light(renderer, camera, this.screen.mesh.material.map!);
   }
 
   private place() {

@@ -6,20 +6,22 @@ import { fullLook, type GraphicsProfile } from '../core/graphics-profiles';
 import { DEFAULT_REFLECTIONS, operated } from '../content/room';
 import { ACTIVE_GLOW, blinkOn, blinkPhase, blinks, nightGlow } from '../content/light-language';
 import { BOOT_SLICE_MS, bootPacing, nextPaint, sliceGap } from '../loading/browser';
-import { castsShadow, drawnInPlay, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, markStanding, receivesShadow, TURNING_PART, type Indicator } from './kit/scene';
+import { castsShadow, drawnInPlay, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, markStanding, receivesShadow, STATIC_ZONE, TURNING_PART, type Indicator } from './kit/scene';
 import { fixedPosters } from '../content/static-entity';
 import { PushedShadows } from './pushed-shadows';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
 import { lampPower, ROBOT_LAMP, robotLampEmitter } from '../runtime/lighting';
 import { HEAD_LAMP_PENUMBRA, visualAngle, visualRange } from '../content/light-shape';
 import { aimRange, REST_AIM, ROBOT_MODES } from '../runtime/robot-body';
-import { PhotoProjection, type RobotPhoto, type SlideAdjust } from './robot-photo';
+import type { PhotoProjection, RobotPhoto, SlideAdjust } from './robot-photo';
+import { photoProjection } from './no-photo';
+import { visuals } from './visuals';
 import { installProjectionClip, OPTIC_LAYER, setProjectionClip } from './projection-clip';
 import { applyShadowFilter, installShadowFilter, SHADOW_RADIUS } from './shadow-filter';
 import { needsLights } from './lit-material';
 import { darkRoom, darkRooms, defaultReflections, lampShadowRule, shadowFilter, type EngineSettings } from '../content/engine-settings';
 import { acquireRenderer, releaseRenderer } from './renderer-pool';
-import { loadSlimeLot, slimeLot } from './slime/loader';
+import type { PartsLot } from './parts/lot';
 import type { SlimeLot } from './slime/lot';
 import { Outlines, outlinedEntity } from './outline';
 import { leanShadowMap } from './shadow-target';
@@ -40,12 +42,10 @@ const WARM_SLICE = 8;
 const WARM_DRAW_WAIT = 500;
 import { contactMovers, ContactShadows, contactPatches, standingDecor, staysPut } from './contact-shadows';
 import { AnimationBinder } from './animation/binder';
-import { BeltVisual } from './animation/belt';
-import { coneBox, ViewCone } from './animation/view-cone';
-import { kitRigs, type KitRig } from './kit/rigs';
-import { CameraMount, cameraMountMaterial } from './animation/camera-mount';
+import type { BeltLot, BeltVisual, CameraMount, ViewCone } from './machine-visuals';
+import { kitRigs, type KitRig, type RigWork } from './kit/rigs';
 import { cameraHeadPitches, cameraWallArm, coneColour, hasBracket } from '../content/camera-aim';
-import { frontYaw } from '../runtime/surveillance';
+import { frontYaw } from '../runtime/facing';
 import { animatedEntities } from '../content/animation/validate';
 import { inkAssembly } from '../content/mesh-config';
 import type { AnimationEngine, CameraPose } from '../runtime/animation/engine';
@@ -56,7 +56,18 @@ import { BASE_FLOOR, groundAt, isSlope, STEP_HEIGHT, stairSteps, surfaceUnder } 
 /** Lab debug layers (colliders, lights, zones, optics): their module loads when one is first ticked. */
 type DebugModule = typeof import('./debug-layers');
 /** Volumes that only the editor shows: trigger zones and hidden teleports. */
-const volume = (entity: Entity) => (entity.mechanism?.type === 'zone' && !entity.mechanism.pit && !entity.mechanism.checkpoint) || entity.mechanism?.type === 'teleport';
+const volume = (entity: Entity) => (entity.mechanism?.type === 'zone' && !entity.mechanism.pit && !entity.mechanism.checkpoint) || entity.mechanism?.type === 'teleport'
+  || entity.mechanism?.type === 'part-merge' || entity.mechanism?.type === 'part-exit';
+/** A machine of a production line (docs/161): its parts follow what it does. */
+const lineMachine = (entity: Entity) => entity.mechanism?.type === 'part-source' || entity.mechanism?.type === 'part-station' || entity.mechanism?.type === 'part-arm';
+function workOf(entity: Entity, world: World): RigWork | undefined {
+  const { parts } = world;
+  if (!parts || !lineMachine(entity)) return undefined;
+  const { id } = entity;
+  if (entity.mechanism?.type === 'part-source') return { on: world.active(id) };
+  if (entity.mechanism?.type === 'part-arm') return { on: true, hand: parts.armPose(id)?.hand };
+  return { on: world.inputValue(id, 'in') !== false, share: parts.working(id)?.share };
+}
 /** A hole into the dark (lot P-3) and a checkpoint (lot P-3b) are drawn in play too, on the floor. */
 const pitOf = (entity: Entity) => entity.mechanism?.type === 'zone' && entity.mechanism.pit === true;
 const markedOnFloor = (entity: Entity) => entity.mechanism?.type === 'zone' && (entity.mechanism.pit === true || entity.mechanism.checkpoint === true);
@@ -103,8 +114,6 @@ import { mechanismTraits } from '../content/mechanism-traits';
 import type { World } from '../runtime/world';
 import type { Entity } from '../content/room';
 import { localSize, visualQuarterTurns } from '../content/room-edit';
-import { consoleScreen, insertedDisk, screenKey } from '../runtime/console-screen';
-import { animatedZiaScreens, changesAlone, flatScreenView } from '../runtime/zia-screen';
 import { ZIA_MOODS } from '../content/zia';
 import { castOf } from '../content/ai-cast';
 import type { ProjectorPicture } from './projector-picture';
@@ -112,15 +121,14 @@ import type { Caster } from './projector-shadow';
 import type { ScreenView } from '../runtime/console-screen';
 import { isProjector } from '../content/projectors';
 import { isZiaScreenModel, screenColours, ziaCanvasSize, ziaScreenRect } from '../content/zia-screens';
-import { ConsoleScreen } from './console/screen';
+import type { ConsoleScreen } from './screen-visuals';
 type ArcadeFaces = import('./kit/arcade-faces').ArcadeFaces;
 import { acrossDark, RoomLightMask, roomMaskUniforms } from './room-mask';
 import { DoorMotion, doorPose, doorSeconds } from './door-motion';
 import type { FloorLines } from './floor-lines';
 import { kitAssetRules, type KitAssetRule } from '../content/asset-kit';
-import { sheetPosition } from './print-motion';
-import { floorLines, loadFloorLines } from './floor-lines-loader';
-import { capsuleVisual, loadCapsuleVisual } from './capsule-loader';
+import { hasRoomSight } from '../content/room-sight-rule';
+import type { RoomSight } from '../content/room-sight';
 import { capsuleScale } from '../content/capsule';
 import type { CapsuleMaterials, CapsuleVisual } from './capsule-visual';
 
@@ -195,6 +203,8 @@ export class View {
     place?: [number, number, number] | undefined;
     shown?: boolean | undefined;
     posed?: boolean | undefined;
+    /** The rooms it stands in, where it was drawn last (docs/162). */
+    zones?: { readonly x: number; readonly z: number; readonly rooms: readonly number[] };
     /** Scrolling surface of a functional conveyor (animation/belt.ts). */
     belt?: BeltVisual;
     /** Drawn motion of a door, and its rotation about y when closed (door-motion.ts). */
@@ -225,7 +235,9 @@ export class View {
   private previewEngine: AnimationEngine | undefined;
   private statics: World['room']['entities'] = [];
   /** Belts over stairs merged with the static decor (ES-5): only their surface scrolls. */
+  /** Belts of conveyors merged with the decor, waiting for the lot of their picture, then the lots. */
   private staticBelts: { readonly entity: Entity; readonly belt: BeltVisual }[] = [];
+  private beltLots: BeltLot[] = [];
   /** Plain posters that never change: merged with the static decor (one draw call from the atlas). */
   private fixedPosters: ReadonlySet<string> = new Set();
   private staticMeshes: T.Mesh[] = [];
@@ -377,7 +389,7 @@ export class View {
     for (const mesh of this.staticMeshes) this.kit.release(mesh);
     this.staticCut = this.cutsStatics;
     const reached = reachedByLamps(this.roomLights.fixable);
-    const across = acrossDark(this.roomMask.dark, undefined, this.roomMask.spills);
+    const across = acrossDark(this.roomMask.dark, undefined, this.roomMask.spills, this.roomMask.ids);
     const grid = this.staticCut ? { maxEdge: FIXED_GRID, wanted: (corners: Parameters<typeof reached>[0], normal: Parameters<typeof reached>[1]) => reached(corners, normal) || across(corners, normal) } : undefined;
     // Outlined props are merged in a few ink classes (lot RENDU-1, rendering/ink-classes.ts): each
     // class draws its own number in the stencil, so the line goes around each assembly and never
@@ -386,12 +398,18 @@ export class View {
     const shell: Entity[] = [];
     const members = new Map<string, Entity[]>();
     const boxes = new Map<string, InkBox>();
+    // The rooms out of sight are not drawn (docs/162): the decor is merged room by room.
+    const sight = this.sight;
+    const zones = new Map<string, number>();
     // A prop at a free angle keeps the line of its own assembly (lot DESSINS-1): the cartons laid
     // on one shelf make one batch and one hull, never mixed with the decor behind them.
     const turned = new Map<string, Entity[]>();
     for (const entity of this.statics) {
       if (!outlinedEntity(entity) || entity.mechanism?.type === 'decal') { shell.push(entity); continue; }
-      const key = this.inkKey(entity);
+      const zone = sight?.zoneOf(entity) ?? -1;
+      const ink = this.inkKey(entity);
+      const key = zone < 0 ? ink : `${zone}~${ink}`;
+      zones.set(key, zone);
       if (entity.angle) {
         const list = turned.get(key);
         if (list) list.push(entity);
@@ -405,14 +423,70 @@ export class View {
       if (list) list.push(entity);
       else members.set(key, [entity]);
     }
-    this.staticMeshes = this.kit.buildStatic(shell, grid);
-    const groups = inkClasses(boxes).map((keys, index) => ({ key: `decor:${index}`, batches: this.kit.buildStatic(keys.flatMap(key => members.get(key)!), grid) }));
-    for (const [key, list] of turned) groups.push({ key, batches: this.kit.buildStatic(list, grid) });
-    for (const { batches } of groups) this.staticMeshes.push(...batches);
-    for (const mesh of this.staticMeshes) this.scene.add(mesh);
+    for (const group of this.zoneGroups.values()) group.removeFromParent();
+    this.zoneGroups.clear();
+    const parentOf = (zone: number): T.Object3D => {
+      if (zone < 0) return this.scene;
+      let group = this.zoneGroups.get(zone);
+      if (!group) {
+        this.zoneGroups.set(zone, group = new T.Group());
+        group.name = `zone-${zone}`;
+        this.scene.add(group);
+      }
+      return group;
+    };
+    this.staticMeshes = this.kit.buildStatic(shell, grid, sight && ((entity, patch) => (patch ? sight.faceZone(entity, patch) : sight.zoneOf(entity))));
+    for (const mesh of this.staticMeshes) parentOf((mesh.userData[STATIC_ZONE] as number | undefined) ?? -1).add(mesh);
+    const groups: { key: string; batches: T.Mesh[]; parent: T.Object3D }[] = [];
+    for (const zone of new Set(zones.values())) {
+      const parent = parentOf(zone);
+      const near = new Map([...boxes].filter(([key]) => zones.get(key) === zone));
+      inkClasses(near).forEach((keys, index) => groups.push({ key: `decor:${index}`, batches: this.kit.buildStatic(keys.flatMap(key => members.get(key)!), grid), parent }));
+      for (const [key, list] of turned) if (zones.get(key) === zone) groups.push({ key, batches: this.kit.buildStatic(list, grid), parent });
+    }
+    for (const { batches, parent } of groups) {
+      this.staticMeshes.push(...batches);
+      for (const mesh of batches) parent.add(mesh);
+    }
     this.decorHulls = this.outlines.decor(this.scene, groups);
     this.reflectionsDirty = true;
   }
+
+  /** What the rooms see of each other (a plan of several rooms), and the merged decor of each. */
+  private sight?: RoomSight | undefined;
+  private readonly zoneGroups = new Map<number, T.Group>();
+  private readonly zoneOfObject = (object: T.Object3D) => [...this.zoneGroups].find(([, group]) => group === object.parent)?.[0];
+
+  /** Draws only the rooms in sight, once their module is there (docs/162); never in the editor. */
+  followSight(room: World['room']) {
+    const module = visuals.loaded('sight');
+    if (!module || this.sight || this.editable || !room.floorPlan || !hasRoomSight(room)) return;
+    this.sight = new module.RoomSight({ floorPlan: room.floorPlan, entities: room.entities });
+    if (!this.staticMeshes.length) return;
+    this.buildStatics();
+    this.shadowsDirty = this.contactDirty = true;
+    this.changes++;
+  }
+
+  /** What is out of sight is left out of the picture and of its shadows. The lamps stay: their number is in every program. */
+  private hideUnseen(world: World) {
+    const { sight } = this;
+    if (!sight) return;
+    // Also while the programs are prepared: warm-draw.ts draws what is hidden by itself.
+    if (sight.update(this.camera.position.toArray(), world.player, leaf => this.leaves.get(leaf) ?? 0)) this.shadowsDirty = true;
+    for (const [zone, group] of this.zoneGroups) group.visible = sight.seen[zone]!;
+    for (const item of this.dynamic) {
+      const { object } = item;
+      if (!object.visible) continue;
+      const { x, y, z } = object.position;
+      if (!item.zones || item.zones.x !== x || item.zones.z !== z) item.zones = { x, z, rooms: sight.zonesOf([x, y, z], item.entity.size) };
+      if (!sight.shown(item.zones.rooms)) object.visible = false;
+    }
+    if (this.pieces) this.pieces.mesh.visible = sight.shown(this.pieceRooms ??= [...new Set(world.room.entities.flatMap(entity => (entity.mechanism?.type === 'part-source' || entity.mechanism?.type === 'conveyor' ? [...sight.zonesOf(entity.position, entity.size)] : [])))]);
+    this.expose('roomsInSight', `${sight.seen.slice(0, -1).filter(Boolean).length}/${sight.seen.length - 1}`);
+  }
+
+  private pieceRooms?: readonly number[];
 
   private shadowPlan: ShadowPlan = { sun: true, robotLamp: false, roomLights: 0 };
   /** Pose of the robot when its lamp's shadow was last drawn. */
@@ -435,7 +509,9 @@ export class View {
   private cutIds = new Set<string>();
   /** Floors of the storey shown alone: never cut away from above (greg, 2026-12-22). */
   private uncutFloors: ReadonlySet<string> = new Set();
-  get cutaway(): ReadonlySet<string> { return this.cutIds; }
+  get cutaway(): ReadonlySet<string> { return this.unseen; }
+  /** Cut away or hidden: the pointer reaches what is behind, the floor of a room under its hidden ceiling (LIENS-22). */
+  private unseen: ReadonlySet<string> = this.cutIds;
   /** Edit mode: whether the walls and ceiling between the camera and its focus are cut away (lot C2). */
   private cutawayOn = true;
   setCutaway(on: boolean) {
@@ -607,7 +683,7 @@ export class View {
     // Highlights roll off instead of clipping to white; mid-tones and colours stay as authored.
     this.renderer.toneMapping = T.NeutralToneMapping;
     this.renderer.toneMappingExposure = 1;
-    this.projection = new PhotoProjection(photo, this.scene);
+    this.projection = photoProjection(world.room, photo, this.scene);
     this.scene.background = new T.Color('#101d27');
     // Room lighting: ambient level and colour, optional overhead sun (closed rooms may omit it).
     this.scene.add(this.hemisphere, this.fill, this.contact.group);
@@ -689,6 +765,7 @@ export class View {
     this.robotGhosts.frustumCulled = false;
     this.scene.add(this.robotGhosts);
     this.statics = statics;
+    this.followSight(world.room);
     this.buildStatics();
     this.routes = world.room.routes ?? [];
     for (const entity of world.room.entities) this.lineEntities.set(entity.id, entity);
@@ -863,6 +940,7 @@ export class View {
     if (this.reflectionsDirty) this.applyReflections();
     if (this.projections.size) this.shadeProjections();
     this.renderer.render(this.scene, this.camera);
+    for (const picture of this.projections.values()) picture.light(this.renderer, this.camera);
     if (this.editable && this.inset && !look.cinematic) this.drawInset(this.inset);
     if (this.environmentLater) this.buildEnvironmentLater();
     // Diagnostics: lit materials that keep lamps in their room (« off » without a floor plan).
@@ -1010,10 +1088,15 @@ export class View {
     }
     let posed = false;
     let indicators = false;
-    for (const { entity, belt } of this.staticBelts) {
-      const [x, y, z] = entity.position;
-      if (belt.update({ x, y, z }, world.beltTravel(entity.id), world.visible(entity))) this.changes++;
+    if (this.staticBelts.length) {
+      for (const key of new Set(this.staticBelts.map(item => item.belt.key))) {
+        const lot = new (visuals.get('machines').BeltLot)(this.staticBelts.filter(item => item.belt.key === key));
+        this.scene.add(lot.mesh);
+        this.beltLots.push(lot);
+      }
+      this.staticBelts = [];
     }
+    for (const lot of this.beltLots) if (lot.update(id => world.beltTravel(id), entity => world.visible(entity))) this.changes++;
     this.slimes?.begin();
     for (const item of this.dynamic) {
       const { entity, object } = item;
@@ -1080,7 +1163,7 @@ export class View {
         if (printer && progress > 0 && progress < 1) {
           object.visible = item.shown !== false;
           const slot = printer.model ? (kitAssetRules[printer.model] as KitAssetRule).slot : undefined;
-          [x, y, z] = sheetPosition(printer, world.position(printer), entity, [x, y, z], progress, slot);
+          [x, y, z] = visuals.get('machines').sheetPosition(printer, world.position(printer), entity, [x, y, z], progress, slot);
           this.changes++;
         }
       }
@@ -1156,7 +1239,7 @@ export class View {
       }
       // The belt's surface scrolls by what the simulation ran (still in the editor).
       item.belt?.update(object.position, this.editable ? 0 : world.beltTravel(entity.id), object.visible);
-      if (object.visible && item.walker?.update(object, world.seconds)) {
+      if (object.visible && item.walker?.update(object, world.seconds, workOf(entity, world))) {
         this.changes++;
         this.shadowMoved(entity, object);
       }
@@ -1200,6 +1283,7 @@ export class View {
       }
     }
     this.slimes?.end(this.comic);
+    this.drawPieces(world);
     // Light through the openings follows their leaves (lot GR-5c); in the editor, every door is open.
     if (this.roomMask.openSpills(leaf => this.editable ? 1 : this.leaves.get(leaf))) this.changes++;
     // Pieces of line on a floor hatch follow it (docs/54 § 4.3).
@@ -1217,10 +1301,10 @@ export class View {
     if (this.screens.size) this.expose('consoleScreens', this.consoleKey(world));
     if (this.ziaScreens.size) {
       // Only the nearest few move (greg, answer 104); the others keep their last picture.
-      const moving = animatedZiaScreens(this.ziaScreens.values(), world.player);
+      const moving = visuals.get('screens').animatedZiaScreens(this.ziaScreens.values(), world.player);
       let key = '';
       for (const item of this.ziaScreens.values()) {
-        if (item.painted && !moving.has(item) && !changesAlone(item.entity, world.player)) continue;
+        if (item.painted && !moving.has(item) && !visuals.get('screens').changesAlone(item.entity, world.player)) continue;
         const view = this.screenOf(world, item.entity);
         if (item.screen.update(view, world.seconds)) this.changes++;
         item.painted = true;
@@ -1519,7 +1603,7 @@ export class View {
       // Editor: the camera is free; the walls and ceiling in the way are cut away below.
       const placed = this.editable && this.focus
         ? placeOrbit(target.toArray(), orbit, undefined, () => 1)
-        : placeOrbit(target.toArray(), orbit, this.interior, (a, b, margin) => world.obstruction(a, b, margin, undefined, 'camera'));
+        : placeOrbit(target.toArray(), orbit, this.interior, world.obstructionAround(target.toArray(), orbit.distance, 'camera'));
       // Smooth camera: eases towards the placement (no snapping when a wall forces a new view),
       // jumps on teleports and large changes. Frames continue only until it has settled.
       const now = performance.now();
@@ -1549,7 +1633,7 @@ export class View {
       if (tilt) this.camera.rotateX(tilt);
       if (this.editable && this.cutawayOn) this.cutAway(target);
       // The gizmo keeps the same size on screen whatever the distance.
-      this.gizmo.fit(this.camera.position.distanceTo(this.gizmo.group.position));
+      this.gizmo.fit(this.camera.position);
       this.expose('orbitDistance', placed.distance.toFixed(2));
     }
     if (this.transition) {
@@ -1569,6 +1653,7 @@ export class View {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
     }
+    this.hideUnseen(world);
   }
 
   /**
@@ -1615,14 +1700,14 @@ export class View {
         .map(item => ({ id: item.entity.id, object: item.object })),
       global: [
         { id: 'robot', label: 'Robot R-01', object: this.robot as T.Object3D },
-        ...this.staticMeshes.map((mesh, index) => ({ id: `decor:${index}`, label: `Décor fusionné ${index + 1}`, object: mesh as T.Object3D })),
+        ...this.staticMeshes.map((mesh, index) => ({ id: `decor:${index}`, label: `Décor fusionné ${index + 1}`, object: mesh as T.Object3D, zone: this.zoneOfObject(mesh) })),
         // Floor lines and tubes (docs/54, docs/55): one mesh each for the level, one per moving support.
         ...(this.lines?.meshes ?? []).map(mesh => ({
           id: `routes:${mesh.name}`,
           label: mesh.name === 'tubes' ? 'Câbles et tuyaux' : mesh.name.startsWith('tubes:signal:') ? `Câble de signal « ${mesh.name.slice('tubes:signal:'.length)} »` : mesh.name === 'floor-lines' ? 'Lignes au sol' : mesh.name.startsWith('floor-wear') ? 'Usure au sol' : `Lignes au sol sur « ${mesh.name.slice('floor-lines:'.length)} »`,
           object: mesh as T.Object3D,
         })),
-        ...this.decorHulls.map((hull, index) => ({ id: `decor:contour:${index}`, label: `Contour du décor ${index + 1}`, object: hull as T.Object3D })),
+        ...this.decorHulls.map((hull, index) => ({ id: `decor:contour:${index}`, label: `Contour du décor ${index + 1}`, object: hull as T.Object3D, zone: this.zoneOfObject(hull) })),
       ],
       perEntity: this.editable,
     };
@@ -1973,13 +2058,39 @@ export class View {
     if (this.slimes) return;
     const build = () => {
       if (this.disposed || this.slimes) return;
-      this.slimes = new (slimeLot()!.SlimeLot)(this.scene);
+      this.slimes = new (visuals.get('slimes').SlimeLot)(this.scene);
       this.zoneResources.push(this.slimes);
       this.rewarm();
       this.changes++;
     };
-    if (slimeLot()) build();
-    else void loadSlimeLot().then(build, () => undefined);
+    if (visuals.loaded('slimes')) build();
+    else void visuals.loadOne('slimes').then(build, () => undefined);
+  }
+
+  /** The pieces of the production lines (docs/161), drawn together; their module comes with the first ones. */
+  private pieces?: PartsLot | undefined;
+  private piecesAsked = false;
+  private drawPieces({ parts }: World) {
+    if (this.pieces && (!parts || !this.pieces.fits(parts))) {
+      this.outlines.forget(this.pieces.mesh);
+      this.pieces.dispose();
+      this.pieces = undefined;
+      this.changes++;
+    }
+    if (!parts) return;
+    if (!this.pieces) {
+      const module = visuals.loaded('parts');
+      if (!module) {
+        if (!this.piecesAsked) void visuals.loadOne('parts').then(() => { this.changes++; }, () => undefined);
+        this.piecesAsked = true;
+        return;
+      }
+      this.pieces = new module.PartsLot(parts, this.kit.body('gloss'));
+      this.scene.add(this.pieces.mesh);
+      this.outlines.add(this.pieces.mesh, 'agi-parts');
+      this.rewarm();
+    }
+    if (this.pieces.update(parts)) this.changes++;
   }
 
   private addEntity(entity: Entity) {
@@ -1994,8 +2105,7 @@ export class View {
     const source = glb ?? packed;
     if (!source && (isStatic(entity) || this.fixedPosters.has(entity.id)) && !this.editable && !this.animated.has(entity.id)) {
       if (entity.mechanism?.type === 'conveyor') {
-        const belt = new BeltVisual({ ...entity, mechanism: entity.mechanism });
-        this.scene.add(belt.mesh);
+        const belt = new (visuals.get('machines').BeltVisual)({ ...entity, mechanism: entity.mechanism });
         this.staticBelts.push({ entity, belt });
       }
       return false;
@@ -2075,7 +2185,7 @@ export class View {
     // A free angle on top of the quarter turns (imported GLB nodes carry their own rotation).
     if (entity.angle && !glb) object.rotation.y += entity.angle * Math.PI / 180;
     if (entity.mechanism?.type === 'ai-console') {
-      const screen = new ConsoleScreen(localSize(entity));
+      const screen = new (visuals.get('screens').ConsoleScreen)(localSize(entity));
       object.add(screen.mesh);
       this.screens.set(entity.id, { entity, screen });
     }
@@ -2132,30 +2242,30 @@ export class View {
       const size = localSize(entity);
       const rect = ziaScreenRect(entity.model, size);
       // Lot Z-13: a score board draws its rows on a canvas twice as high.
-      const screen = new ConsoleScreen(size, { rect, canvas: ziaCanvasSize(rect, entity.screen?.show === 'scores' ? 2 : 1), colours: screenColours(entity.zia), who: entity.zia?.who, eyes: entity.zia?.eyes });
+      const screen = new (visuals.get('screens').ConsoleScreen)(size, { rect, canvas: ziaCanvasSize(rect, entity.screen?.show === 'scores' ? 2 : 1), colours: screenColours(entity.zia), who: entity.zia?.who, eyes: entity.zia?.eyes });
       object.add(screen.mesh);
       this.ziaScreens.set(entity.id, { entity, screen, painted: false });
     }
     let belt: BeltVisual | undefined;
     if (entity.mechanism?.type === 'conveyor') {
-      belt = new BeltVisual({ ...entity, mechanism: entity.mechanism });
+      belt = new (visuals.get('machines').BeltVisual)({ ...entity, mechanism: entity.mechanism });
       this.scene.add(belt.mesh);
     }
     let cone: ViewCone | undefined;
     // Every camera has its cone (lot OUTILS-3): always drawn in the Lab, in the game only when the author shows it.
     if (entity.mechanism?.type === 'security-camera') {
-      cone = new ViewCone(entity.mechanism.range, entity.mechanism.halfAngle, parseInt(coneColour(entity.mechanism).slice(1), 16), coneBox(this.world?.room.floorPlan, entity.position));
+      cone = new (visuals.get('machines').ViewCone)(entity.mechanism.range, entity.mechanism.halfAngle, parseInt(coneColour(entity.mechanism).slice(1), 16), visuals.get('machines').coneBox(this.world?.room.floorPlan, entity.position));
       this.scene.add(cone.mesh);
     }
     let mount: CameraMount | undefined;
     if (entity.mechanism?.type === 'security-camera' && !glb && cameraWallArm(entity.model) && !hasBracket(entity, this.lineEntities.values())) {
-      mount = new CameraMount(entity.size, this.mountMaterial ??= cameraMountMaterial());
+      mount = new (visuals.get('machines').CameraMount)(entity.size, this.mountMaterial ??= visuals.get('machines').cameraMountMaterial());
       mount.update(object.position, frontYaw(entity), true);
       this.scene.add(mount.mesh);
     }
     // A mobile robot on a route or moved by a clip (lot ROBOTS-1): its body with parts that move.
-    const rig = !source && entity.model && !entity.surface && (entity.route || this.animated.has(entity.id)) ? kitRigs[entity.model] : undefined;
-    const walker = rig?.({ size: localSize(entity), color: entity.color, home: entity.position[1], takesOff: (entity.route?.points[0]?.[1] ?? 0) > 0.05 });
+    const rig = !source && entity.model && !entity.surface && (entity.route || this.animated.has(entity.id) || lineMachine(entity)) ? kitRigs[entity.model] : undefined;
+    const walker = rig?.({ size: localSize(entity), color: entity.color, home: entity.position[1], takesOff: (entity.route?.points[0]?.[1] ?? 0) > 0.05, ...(entity.mechanism?.type === 'part-source' ? { shape: entity.mechanism.shape } : {}) });
     if (walker) (object.children[0] as T.Mesh).geometry = walker.geometry;
     this.dynamic.push({ entity, object, indicator: clue ? indicator : undefined, imported: glb !== undefined, ...(own ? { own: true } : {}), ...(own?.rig ? { rig: own.rig } : {}), ...(belt ? { belt } : {}), ...(cone ? { cone } : {}), ...(mount ? { mount } : {}), ...(walker ? { walker } : {}) });
     this.scene.add(object);
@@ -2174,16 +2284,16 @@ export class View {
     group.position.set(...entity.position);
     const item: View['dynamic'][number] = { entity, object: group };
     const build = () => {
-      const module = capsuleVisual()!;
+      const module = visuals.get('capsule');
       this.capsuleMaterials ??= new module.CapsuleMaterials();
       item.capsule = new module.CapsuleVisual(entity, capsuleScale(entity), this.capsuleMaterials, castsShadow(entity));
       group.add(item.capsule.object);
       // Its parts move against each other: one hull in their current pose (lot RENDU-1).
       if (outlinedEntity(entity)) this.outlines.posed(item.capsule.object, this.inkKey(entity));
     };
-    if (capsuleVisual()) build();
+    if (visuals.loaded('capsule')) build();
     else {
-      void loadCapsuleVisual().then(() => {
+      void visuals.loadOne('capsule').then(() => {
         if (this.disposed || !this.dynamic.includes(item) || item.capsule) return;
         build();
         this.shadowsDirty = true;
@@ -2312,7 +2422,7 @@ export class View {
   setRoutes(routes: Readonly<NonNullable<World['room']['routes']>>) {
     if (this.disposed) return;
     // The same routes as those drawn (the pointer moved, the draft did not): nothing to build.
-    if (!this.linesDirty && this.linesBuilt !== undefined && floorLines() && JSON.stringify(routes) === this.linesBuilt) {
+    if (!this.linesDirty && this.linesBuilt !== undefined && visuals.loaded('lines') && JSON.stringify(routes) === this.linesBuilt) {
       this.routes = routes;
       return;
     }
@@ -2321,8 +2431,8 @@ export class View {
     this.changes++;
     // The first route of a room that had none (a tool of the Studio): its module loads now, and
     // the routes are drawn at the frame after it arrives.
-    if (routes.length && !floorLines()) {
-      void loadFloorLines().then(() => {
+    if (routes.length && !visuals.loaded('lines')) {
+      void visuals.loadOne('lines').then(() => {
         if (this.disposed) return;
         this.linesDirty = true;
         this.changes++;
@@ -2332,11 +2442,11 @@ export class View {
 
   /**
    * Builds the floor lines on the ground of these entities, if the level has some and their module
-   * is loaded (`floor-lines-loader.ts`). Read by the tests: `data-floor-lines` (triangles).
+   * is loaded (`visuals.ts`). Read by the tests: `data-floor-lines` (triangles).
    */
   private buildLines(entities: readonly Entity[]) {
     this.linesDirty = false;
-    const module = floorLines();
+    const module = visuals.loaded('lines');
     if (this.lines) {
       module?.disposeFloorLines(this.lines);
       this.lines = undefined;
@@ -2503,6 +2613,7 @@ export class View {
     if (key === this.cutKey) return;
     this.cutKey = key;
     this.cutIds = cut;
+    this.unseen = new Set([...cut, ...this.hiddenIds]);
     for (const { entity, object } of this.dynamic) object.visible = !this.hiddenIds.has(entity.id) && !cut.has(entity.id);
     this.renderer.domElement.dataset.editCutaway = String(cut.size);
     this.changes++;
@@ -2702,6 +2813,7 @@ export class View {
     const routes = (set: ReadonlySet<string>) => this.routes.filter(route => set.has(route.id)).map(route => route.id).join('|');
     if (routes(ids) !== routes(this.hiddenIds)) this.linesDirty = true;
     this.hiddenIds = new Set(ids);
+    this.unseen = new Set([...this.cutIds, ...ids]);
     // What is hidden casts no shadow (greg 2026-12-11): the maps and the soft patches are redrawn.
     this.shadowsDirty = true;
     this.contactDirty = true;
@@ -2773,6 +2885,7 @@ export class View {
   private screenView(world: World, entity: Entity) {
     const state = world.consoles.get(entity.id);
     if (entity.mechanism?.type !== 'ai-console' || !state) return undefined;
+    const { consoleScreen, insertedDisk } = visuals.get('screens');
     return consoleScreen(entity.mechanism, state, insertedDisk(world.room.entities, state), world.seconds, world.terminalFace(entity.id));
   }
 
@@ -2835,7 +2948,7 @@ export class View {
 
   /** What a flat screen or a projector shows now: an AI's face, its pictures, its animation, its scores. */
   private screenOf(world: World, entity: Entity) {
-    return flatScreenView(entity, world.player, world.seconds, world.dialogues.faceOf(castOf(entity.zia), world.seconds) ?? ZIA_MOODS[world.zia.moodOf(castOf(entity.zia))].face, entity.screen?.show === 'scores' ? world.scoreBoardRows(entity) : undefined);
+    return visuals.get('screens').flatScreenView(entity, world.player, world.seconds, world.dialogues.faceOf(castOf(entity.zia), world.seconds) ?? ZIA_MOODS[world.zia.moodOf(castOf(entity.zia))].face, entity.screen?.show === 'scores' ? world.scoreBoardRows(entity) : undefined);
   }
 
   /** Lot PROJ-1: lit by its command in play; always in the Lab, where its author places the picture. */
@@ -2843,7 +2956,7 @@ export class View {
     return this.editable || entity.mechanism?.type !== 'lamp' || world.active(entity.id);
   }
 
-  /** Lot PROJ-2: R-01 and the objects of the room stop the light of the projectors. */
+  /** Lot PROJ-2: R-01 and the objects of the room stop the light of the projectors, and receive it. */
   private shadeProjections() {
     let passes = 0;
     for (const picture of this.projections.values()) {
@@ -2856,23 +2969,23 @@ export class View {
 
   private *castersFor(projector: string): Iterable<Caster> {
     // In its own view R-01 is not drawn, and still stands in the light.
-    if (this.robot.visible) yield { object: this.robot, radius: 1, live: true, hidden: this.placeholder };
+    if (this.robot.visible) yield { object: this.robot, radius: 1, live: true, hidden: this.placeholder, whole: true, seen: this.placeholder.visible };
     for (const item of this.dynamic) {
       const { entity, object } = item;
       if (entity.id === projector) continue;
       // In the Lab a piece drawn by a batch, or cut away for the camera, is still there.
       const there = this.editable && !this.hiddenIds.has(entity.id);
-      yield { object, radius: Math.hypot(...entity.size) / 2 + 0.1, live: Boolean(item.rig || item.walker || item.capsule), ...(there ? { hidden: object } : {}) };
+      yield { object, radius: Math.hypot(...entity.size) / 2 + 0.1, live: Boolean(item.rig || item.walker || item.capsule), seen: there ? !this.cutIds.has(entity.id) || this.trials.has(entity.id) : object.visible, ...(there ? { hidden: object } : {}) };
     }
-    for (const { entity, object } of this.packed) yield { object, radius: Math.hypot(...entity.size) / 2 + 0.1 };
+    for (const { entity, object } of this.packed) yield { object, radius: Math.hypot(...entity.size) / 2 + 0.1, seen: object.visible };
   }
 
   /** What each projector shows now; undefined: an AI's face or an animation too far from the robot to move, which keeps its last picture. */
   private projectorViews(world: World): Map<ProjectorPicture, ScreenView | undefined> {
-    const moving = animatedZiaScreens(this.projections.values(), world.player);
+    const moving = visuals.get('screens').animatedZiaScreens(this.projections.values(), world.player);
     return new Map([...this.projections.values()].map(picture => {
       const { screen } = picture.entity;
-      const still = picture.painted && (screen ? screen.show === 'clip' && !changesAlone(picture.entity, world.player) : !moving.has(picture));
+      const still = picture.painted && (screen ? screen.show === 'clip' && !visuals.get('screens').changesAlone(picture.entity, world.player) : !moving.has(picture));
       return [picture, still ? undefined : this.screenOf(world, picture.entity)];
     }));
   }
@@ -2882,15 +2995,15 @@ export class View {
     let key = '';
     for (const { entity, screen } of this.screens.values()) {
       const view = this.screenView(world, entity);
-      if (view) key += screenKey(view) + screen.motionKey(view, world.seconds) + ';';
+      if (view) key += visuals.get('screens').screenKey(view) + screen.motionKey(view, world.seconds) + ';';
     }
     // ZIA's faces (lot Z-2): those that move, and those never drawn yet.
     if (this.ziaScreens.size) {
-      const moving = animatedZiaScreens(this.ziaScreens.values(), world.player);
+      const moving = visuals.get('screens').animatedZiaScreens(this.ziaScreens.values(), world.player);
       for (const item of this.ziaScreens.values()) {
-        if (item.painted && !moving.has(item) && !changesAlone(item.entity, world.player)) continue;
+        if (item.painted && !moving.has(item) && !visuals.get('screens').changesAlone(item.entity, world.player)) continue;
         const view = this.screenOf(world, item.entity);
-        key += item.painted ? screenKey(view) + item.screen.motionKey(view, world.seconds) + ';' : 'new;';
+        key += item.painted ? visuals.get('screens').screenKey(view) + item.screen.motionKey(view, world.seconds) + ';' : 'new;';
       }
     }
     if (this.projections.size) {
@@ -3299,6 +3412,7 @@ export class View {
     this.kit.dispose();
     for (const resource of this.imported) resource.dispose();
     for (const { belt } of this.staticBelts) belt.dispose();
+    for (const lot of this.beltLots) lot.dispose();
     for (const item of this.dynamic) {
       item.rig?.dispose();
       item.belt?.dispose();
@@ -3335,9 +3449,10 @@ export class View {
     this.jumps.material.dispose();
     this.aims.geometry.dispose();
     this.aims.material.dispose();
-    if (this.lines) floorLines()?.disposeFloorLines(this.lines);
+    if (this.lines) visuals.loaded('lines')?.disposeFloorLines(this.lines);
     this.robotGhosts.geometry.dispose();
     this.robotGhosts.material.dispose();
+    this.pieces?.dispose();
     for (const resource of this.zoneResources) resource.dispose();
     for (const { screen } of this.screens.values()) screen.dispose();
     for (const { screen } of this.ziaScreens.values()) screen.dispose();

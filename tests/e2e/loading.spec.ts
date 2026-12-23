@@ -97,7 +97,7 @@ test('fenêtre de chargement du Lab : le cube, les vraies étapes, et rien pour 
   await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
   await expect(boot).toBeHidden();
   // The warm-up of the shaders keeps a slow machine busy: a wait of its own, not the one measured below.
-  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-shader-warmup', 'done', { timeout: 60_000 });
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-shader-warmup', 'done', { timeout: 150_000 });
   // Each load leaves its time in this browser: a long one is announced the next time, a short one silent.
   const times = () => page.evaluate(() => JSON.parse(localStorage.getItem('agi-r-lab-load-times') ?? '{}') as Record<string, number>);
   const [key] = Object.keys(await times()).filter(name => name.startsWith('page'));
@@ -226,7 +226,9 @@ test('joue avec le R-01 low poly dès la première image, ne télécharge que le
 test('endurance : 50 changements de salle sans croissance de mémoire, de canvas ni de textures', async ({ page }) => {
   // AGI_R_ENDURANCE sets a longer series (e.g. 150) to tell a slow leak from heap noise.
   const count = Number(process.env.AGI_R_ENDURANCE ?? 50);
-  test.setTimeout((process.env.CI ? 900_000 : 300_000) * Math.max(1, count / 50));
+  // Since the lamp's warm-up (LAMPE-1) the series takes about 11 minutes on a usual runner and has
+  // gone past 15 on a slow one: what it checks is memory, not speed.
+  test.setTimeout((process.env.CI ? 1_500_000 : 300_000) * Math.max(1, count / 50));
   // The two example maps: six lit rooms, cables, pipes and floor lines, then the dark basement.
   const rooms: [string, string][] = [['complexe', 'Complexe'], ['noir', 'Noir']];
   const heading = page.getByRole('heading', { level: 1 });
@@ -240,7 +242,7 @@ test('endurance : 50 changements de salle sans croissance de mémoire, de canvas
   const cdp = await page.context().newCDPSession(page);
   const measure = async () => {
     // The warm-up draws what the room may need later (the lamp's shadow map, LAMPE-1): same state both times.
-    await expect(canvas).toHaveAttribute('data-shader-warmup', 'done', { timeout: 60_000 });
+    await expect(canvas).toHaveAttribute('data-shader-warmup', 'done', { timeout: 150_000 });
     await expect(canvas).toHaveAttribute('data-texture-bytes', /^\d+$/, { timeout: 20_000 });
     await cdp.send('HeapProfiler.collectGarbage');
     const { usedSize } = await cdp.send('Runtime.getHeapUsage');

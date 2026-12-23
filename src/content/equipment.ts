@@ -17,6 +17,10 @@ import { DRESSING_ROOMS, dressings } from './dressed-prefabs';
 
 export type EquipmentFamily = 'light' | 'stairs' | 'ambience' | 'speaker' | 'camera' | 'actuator' | 'display' | 'machine' | 'projector' | 'industry' | 'platform' | 'minigame' | 'enemy' | 'furnishing';
 
+/** Headings of the machines of a production line in « Industrie ». */
+const LINE = 'Ligne de production';
+const PALLETS = 'Palettes et véhicules';
+
 export interface EquipmentModel {
   readonly value: string;
   readonly label: string;
@@ -211,10 +215,10 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   // Lot CO-5: what moves in a workshop, from the engine's conveyor and articulated parts.
   industry: {
     name: 'Industrie',
-    short: 'Convoyeurs, bras et robots mobiles.',
-    help: 'Convoyeurs qui portent caisses et robot, bras d’atelier (le bras jaune articulé : ses articulations s’animent dans Animer), robots mobiles (« Déplacement » dans leur fiche les fait suivre des points) : de quoi monter une ligne de production.',
-    types: ['conveyor', 'articulated'],
-    assets: ['robot-arm', 'agv', 'robot-vacuum', 'quadruped', 'drone'],
+    short: 'Convoyeurs, machines, bras et robots mobiles.',
+    help: 'Convoyeurs qui portent caisses et robot, bras d’atelier (le bras jaune articulé : ses articulations s’animent dans Animer), machines de ligne qui lavent, broient, pressent et peignent des pièces, robots mobiles (« Déplacement » dans leur fiche les fait suivre des points) : de quoi monter une ligne de production.',
+    types: ['conveyor', 'articulated', 'part-source', 'part-station', 'part-merge', 'part-arm', 'part-stock', 'part-exit'],
+    assets: ['robot-arm', 'agv', 'robot-vacuum', 'quadruped', 'drone', 'pallet-agv', 'pallet-truck', 'pallet-place'],
     models: [
       { value: 'conveyor', label: 'Convoyeur' },
       // Lot BRAS-JAUNE (greg 2026-12-21): the articulated arm of Complexe's animations, alone.
@@ -226,6 +230,24 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       { value: 'kit:quadruped', label: 'Quadrupède' },
       { value: 'kit:robot-vacuum', label: 'Aspirateur' },
       { value: 'kit:drone', label: 'Drone' },
+      // Lot USINE-1 (docs/161): the machines of the « Usine » map.
+      { value: 'prefab:part-line', label: 'Petite ligne prête', group: LINE },
+      { value: 'kit:part-chute', label: 'Arrivée de pièces', group: LINE },
+      { value: 'kit:wash-tunnel', label: 'Tunnel de lavage', group: LINE },
+      { value: 'kit:part-grinder', label: 'Broyeur', group: LINE },
+      { value: 'kit:cube-press', label: 'Presse à cubes', group: LINE },
+      { value: 'kit:heat-tunnel', label: 'Four', group: LINE },
+      { value: 'kit:paint-booth', label: 'Cabine de peinture', group: LINE },
+      { value: 'kit:polish-tunnel', label: 'Polisseuse', group: LINE },
+      { value: 'kit:check-gantry', label: 'Portique de contrôle', group: LINE },
+      { value: 'part-merge', label: 'Priorité de croisement', group: LINE },
+      { value: 'part-exit', label: 'Enlèvement des pièces', group: LINE },
+      { value: 'kit:stacker-arm', label: 'Bras de palettisation', group: PALLETS },
+      { value: 'kit:fork-arm', label: 'Gros bras à fourches', group: PALLETS },
+      { value: 'kit:pallet-place', label: 'Emplacement de palette', group: PALLETS },
+      { value: 'kit:pallet-stand', label: 'Pile de palettes', group: PALLETS },
+      { value: 'kit:pallet-agv', label: 'AGV porte-palette', group: PALLETS },
+      { value: 'kit:pallet-truck', label: 'Camion autonome', group: PALLETS },
     ],
     next: 'do',
   },
@@ -333,21 +355,21 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   // easiest to the hardest for the player; solved, it gives its signal (a light, a door…).
   minigame: {
     name: 'Mini-jeux',
-    short: 'Choisissez la borne ici, puis son jeu dans l’inspecteur.',
-    help: 'Quatre générations de bornes, chacune avec ses propres jeux. Une borne a un seul jeu, choisi dans l’inspecteur ; une victoire active son signal.',
+    short: 'Une borne d’arcade ou une table à composants ; le jeu se règle dans l’inspecteur.',
+    help: 'Quatre générations de bornes, chacune avec ses propres jeux. Une borne a un seul jeu, choisi dans l’inspecteur. La table à composants demande de câbler des portes logiques. Une réussite active son signal.',
     types: [],
     // BORNES-1 (greg 2026-12-22): the cabinet, so its generation, is chosen here; its game in the inspector.
-    models: GENERATIONS.map(id => {
+    models: [...GENERATIONS.map(id => {
       const games = catalogue(id).map(game => MINI_GAMES[game].label);
       return { value: `prefab:${cabinetKey(id)}`, label: PROFILES[id].label, group: 'Bornes', detail: `${games.length} jeux`, hint: games.join(', ') };
-    }),
+    }), { value: 'prefab:logic-table', label: 'Table à composants', group: 'Énigmes', detail: 'ET, OU, NON…', hint: 'Le joueur pose des portes logiques et tire les fils pour obtenir le résultat demandé' }],
     next: 'when',
     unlinked: 'Ne donne son signal à rien encore',
   },
 };
 
 interface EquipmentRoom {
-  readonly entities: readonly { readonly id: string; readonly label?: string; readonly shape?: string; readonly soundPurpose?: string; readonly soundLoop?: { readonly kind: string; readonly gain?: number | undefined } | undefined; readonly soundReach?: number; readonly model?: string; readonly structure?: string; readonly zia?: { readonly tint: string; readonly who?: AiCastId | undefined } | undefined; readonly screen?: { readonly show: string; readonly images?: readonly string[] | undefined; readonly clip?: ClipId | undefined } | undefined; readonly form?: { readonly shape: string; readonly params?: Readonly<Record<string, number>> } | undefined; readonly route?: { readonly mode: 'cycle' | 'signal' | 'auto' } | undefined; readonly trap?: { readonly kind: 'collapse' | 'signal' | 'appear' } | undefined; readonly slime?: { readonly temper: string; readonly asleep?: boolean | undefined; readonly patrol?: unknown; readonly laser?: string | undefined } | undefined; readonly spring?: { readonly height: number } | undefined; readonly size?: readonly number[]; readonly mechanism?: { readonly type: string; readonly message?: string; readonly item?: string; readonly disk?: unknown; readonly content?: string; readonly text?: string; readonly document?: { readonly title: string }; readonly artwork?: string; readonly texture?: string; readonly symbol?: string; readonly clue?: boolean; readonly reveal?: string; readonly textStyle?: { readonly background?: string }; readonly speed?: number; readonly axis?: string; readonly on?: boolean; readonly travel?: unknown; readonly mode?: string; readonly grid?: unknown } | undefined }[];
+  readonly entities: readonly { readonly id: string; readonly label?: string; readonly shape?: string; readonly soundPurpose?: string; readonly soundLoop?: { readonly kind: string; readonly gain?: number | undefined } | undefined; readonly soundReach?: number; readonly model?: string; readonly structure?: string; readonly zia?: { readonly tint: string; readonly who?: AiCastId | undefined } | undefined; readonly screen?: { readonly show: string; readonly images?: readonly string[] | undefined; readonly clip?: ClipId | undefined } | undefined; readonly form?: { readonly shape: string; readonly params?: Readonly<Record<string, number>> } | undefined; readonly route?: { readonly mode: 'cycle' | 'signal' | 'auto' } | undefined; readonly trap?: { readonly kind: 'collapse' | 'signal' | 'appear' } | undefined; readonly slime?: { readonly temper: string; readonly asleep?: boolean | undefined; readonly patrol?: unknown; readonly laser?: string | undefined } | undefined; readonly spring?: { readonly height: number } | undefined; readonly size?: readonly number[]; readonly mechanism?: { readonly type: string; readonly message?: string; readonly item?: string; readonly disk?: unknown; readonly content?: string; readonly text?: string; readonly document?: { readonly title: string }; readonly artwork?: string; readonly texture?: string; readonly symbol?: string; readonly clue?: boolean; readonly reveal?: string; readonly textStyle?: { readonly background?: string }; readonly speed?: number; readonly axis?: string; readonly on?: boolean; readonly travel?: unknown; readonly mode?: string; readonly grid?: unknown; readonly circuit?: unknown } | undefined }[];
   readonly links?: readonly { readonly from: string; readonly to: string }[] | undefined;
   readonly reactions?: readonly Pick<Reaction, 'when' | 'if' | 'do'>[] | undefined;
 }
@@ -390,7 +412,7 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
   // A text screen belongs to the screens, not to the posters.
   const screen = (entity: EquipmentRoom['entities'][number]) => entity.mechanism?.type === 'decal' && entity.mechanism.content === 'text' && entity.mechanism.textStyle?.background === EQUIPMENT.machine.background;
   // A screen with a mini-game is one of « Mini-jeux ».
-  const game = (entity: EquipmentRoom['entities'][number]) => entity.mechanism?.type === 'terminal' && entity.mechanism.grid !== undefined;
+  const game = (entity: EquipmentRoom['entities'][number]) => entity.mechanism?.type === 'terminal' && (entity.mechanism.grid ?? entity.mechanism.circuit) !== undefined;
   // AC-4: the volumes the plan and the tools make (a door's approach, a duct, a pit, a checkpoint) are no actuators.
   const plumbing = (entity: EquipmentRoom['entities'][number]) => entity.structure !== undefined || (entity.mechanism?.type === 'zone'
     && ['duct', 'fold', 'pit', 'checkpoint'].some(key => (entity.mechanism as Record<string, unknown>)[key] !== undefined));

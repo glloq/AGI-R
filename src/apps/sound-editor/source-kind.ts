@@ -80,6 +80,13 @@ export function cuesOf(entity: Entity): Cue[] {
     .filter((cue): cue is Cue => cue !== undefined);
 }
 
+/** The sounds of the engine, by name. */
+export const SOUND_NAMES: Readonly<Record<Cue, string>> = {
+  click: 'Clic', 'door-open': 'Ouverture', 'door-close': 'Fermeture', unlock: 'Déverrouillage',
+  success: 'Validation', error: 'Erreur', thud: 'Choc', insert: 'Insertion', lift: 'Levage',
+  detect: 'Détection', shutter: 'Obturateur', lamp: 'Lampe', hop: 'Saut', chime: 'Carillon', laser: 'Tir laser',
+};
+
 const USAGES: Readonly<Record<Cue, string>> = {
   click: 'À chaque manœuvre', 'door-open': 'À l’ouverture', 'door-close': 'À la fermeture', unlock: 'Au déverrouillage',
   success: 'À la validation', error: 'À l’erreur', thud: 'À l’appui (choc)', insert: 'À l’insertion', lift: 'À chaque déplacement',

@@ -24,8 +24,12 @@ Un modèle articulé et R-01 sont dessinés en un maillage par matière, chaque 
 
 ## Projecteurs d'images (PROJ-1, 2026-12-22)
 
-Par projecteur allumé : un plan (texture d'écran, comme un écran plat) et un faisceau de 4 triangles additifs, soit 2 appels de dessin en plus de l'appareil (168 à 600 triangles). Deux petits shaders, compilés au premier projecteur ; aucune lumière. Ombres (PROJ-2) : aucune passe si rien n'est dans le faisceau ; sinon un masque de 288 × 144 pixels au plus par projecteur, redessiné quand un objet y bouge (R-01 : 3 appels par image) ; décor fixe dessiné une fois. `projector-picture.ts` et les peintres d'animations sont chargés à la demande. Complexe en édition, vue d'ensemble : 352 → 366 appels, 28 397 → 29 861 triangles (jauge 233 → 241 %) pour deux projecteurs, une toile et un interrupteur. Voir [docs/135](../135-projecteurs.md).
+Par projecteur allumé : un plan (texture d'écran, comme un écran plat) et un faisceau de 4 triangles additifs, soit 2 appels de dessin en plus de l'appareil (168 à 600 triangles). Deux petits shaders, compilés au premier projecteur ; aucune lumière. Ombres (PROJ-2) : aucune passe si rien n'est dans le faisceau ; sinon un masque de 288 × 144 pixels au plus par projecteur, redessiné quand un objet y bouge (R-01 : 5 à 8 appels par image, autant pour l'éclairer s'il est à l'écran, PROJ-3) ; décor fixe dessiné une fois. `projector-picture.ts` et les peintres d'animations sont chargés à la demande. Complexe en édition, vue d'ensemble : 352 → 366 appels, 28 397 → 29 861 triangles (jauge 233 → 241 %) pour deux projecteurs, une toile et un interrupteur. Voir [docs/135](../135-projecteurs.md).
 
 ## Petit aperçu de la caméra (CAMERA-1, docs/144)
 
 En édition seulement, quand une cinématique est ouverte dans Animer : un second rendu de la scène dans un coin (150 à 320 px de large), avec les images déjà dues, donc jusqu'au double des appels de dessin de ces images. Rien en jeu. Le bouton « Petit aperçu » le coupe.
+
+## Pièces en vue (BASE-1, 2026-12-22)
+
+Sur un plan d'au moins 6 pièces à un étage, le décor fixe est fusionné par pièce et seules les pièces en vue sont dessinées (`content/room-sight.ts`, chargé à la demande). Carte Usine, 740 objets, open space : 166 → 46 dessins, 139 660 → 32 827 triangles ; halle : 149 → 61, 141 041 → 69 947. Changer de pièces en vue redessine les ombres une fois. Construire le décor de cette carte : environ 1,2 s de calcul sur la machine de mesure (2,2 s avant le 2026-12-23). Voir docs/162 et l'ADR 0234.

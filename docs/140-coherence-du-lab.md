@@ -59,5 +59,10 @@ l'inspecteur appartient au lot INSPECTEUR-4 ; ce chantier regarde les passages e
 | LIENS-19 | Ctrl+Z et Ctrl+Y agissent où que soit le clavier dans le Lab, sauf dans un texte ou une fenêtre ; Ctrl+Maj+Z rétablit partout | fait |
 | LIENS-20 | Énigme « Attrapé par un slime » ; « À vérifier » signale un contact impossible (slime curieux, ou endormi que rien ne réveille)  ; « Lien d'état » ne tombe plus en erreur dans un niveau avec un slime | fait |
 | LIENS-21 | Contrôle de tous les objets des Outils : une affiche toujours visible n'est plus prise pour un capteur, une clé et un bloc à pousser ont leur volet « Liens » ; états dits comme on les voit (« s'ouvre », « s'allume », « est ramassé ») au lieu de « passe à oui » (`stateWords`) | fait |
+| LIENS-22 | Bâtiment de plusieurs pièces : le plafond d'une pièce ajoutée se masque comme les autres (`showNow`), et l'on pose sur les murs et le sol de toutes les pièces, plus derrière un plafond masqué (`cutaway`) | fait |
+| LIENS-23 | Un mécanisme posé hors des pièces (mauvais côté d'un mur) est dit à la pose et dans « À vérifier » (`outsideRooms`) | fait |
+| LIENS-24 | Une flèche vue par la pointe n'est ni dessinée ni saisie (`endOn`) : de dessus, glisser un petit objet le déplace au lieu de le soulever ; pareil dans Meshs | fait |
+| LIENS-25 | « Tester » donne le clavier au jeu ; la vue du jeu reste là sous 900 px de large ; un clic sur « Tester » pendant l'ouverture n'est plus annulé | fait |
+| LIENS-26 | Volet « Son » de l'inspecteur : le son de chaque moment de l'objet, choisi sur place (`object-sounds.ts`, mêmes données que Sons), et un bouton vers Sons sur le même objet | fait |
 
 L'assistant « nouveau niveau en 3 étapes » (NIVEAU-1) a été refusé par greg le 2026-12-21.

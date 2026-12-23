@@ -1,6 +1,8 @@
 import type { AiCastId } from './ai-cast';
-import { DIALOGUE_LIMITS, dialoguesSchema, type Dialogue, type DialogueNode, type DialogueNodeKind } from './dialogues';
+import { DIALOGUE_LIMITS, dialoguesSchema, exitTargets, nodeOuts, type Dialogue, type DialogueChannel, type DialogueExit, type DialogueNode, type DialogueNodeKind } from './dialogues';
 import type { Room } from './room';
+
+export { nodeOuts, type NodeOut } from './dialogues';
 
 /**
  * Edits of the dialogues of the level's AIs (lot DG-2, docs/98): pure functions of the node editor
@@ -8,37 +10,17 @@ import type { Room } from './room';
  * Each returns a new dialogue (or room); the Lab commits it as one undo step.
  */
 
-/** One output of a node, as the editor draws it: its key, its label, where it leads. */
-export interface NodeOut {
-  readonly key: string;
-  readonly label: string;
-  readonly next?: string | undefined;
-  readonly send?: string | undefined;
-}
-
-/** The outputs of one node: « suite », one per choice, one per group of words and « autre chose ». */
-export function nodeOuts(node: DialogueNode): NodeOut[] {
-  switch (node.kind) {
-    case 'choice': return node.choices.map((choice, at) => ({ key: `choice.${at}`, label: choice.label, next: choice.next, send: choice.send }));
-    case 'typed': return [
-      ...node.outs.map((out, at) => ({ key: `out.${at}`, label: out.label, next: out.next, send: out.send })),
-      { key: 'other', label: 'autre chose', next: node.other?.next, send: node.other?.send },
-    ];
-    case 'if': return [
-      { key: 'then', label: 'oui', next: node.then?.next, send: node.then?.send },
-      { key: 'else', label: 'non', next: node.else?.next, send: node.else?.send },
-    ];
-    case 'end': return [];
-    default: return [{ key: 'next', label: 'suite', next: node.next, send: node.send }];
-  }
-}
-
-const NODE_W = 180;
+const NODE_W = 196;
 const COLUMN = 230;
 const ROW = 110;
+/** Least room between two nodes one above the other. */
+const GAP = 14;
 
-/** Where each node is drawn: its own place, else laid out by depth from the start. */
-export function dialogueLayout(dialogue: Dialogue): Map<string, [number, number]> {
+/**
+ * Where each node is drawn: its own place, else laid out by depth from the start. ZN-1: with the
+ * height of the nodes, those that would cover another go down just under it.
+ */
+export function dialogueLayout(dialogue: Dialogue, height?: (node: DialogueNode) => number): Map<string, [number, number]> {
   const places = new Map<string, [number, number]>();
   const depth = new Map<string, number>();
   const start = dialogue.nodes.find(node => node.kind === 'start');
@@ -49,7 +31,11 @@ export function dialogueLayout(dialogue: Dialogue): Map<string, [number, number]
     const id = queue.shift()!;
     const node = byId.get(id);
     if (!node) continue;
-    for (const out of nodeOuts(node)) if (out.next && !depth.has(out.next)) { depth.set(out.next, depth.get(id)! + 1); queue.push(out.next); }
+    for (const next of nodeOuts(node).flatMap(exitTargets)) if (!depth.has(next)) { depth.set(next, depth.get(id)! + 1); queue.push(next); }
+  }
+  // The end stands after all that leads to it.
+  for (const end of dialogue.nodes) if (end.kind === 'end' && depth.has(end.id)) {
+    depth.set(end.id, 1 + Math.max(0, ...dialogue.nodes.filter(node => nodeOuts(node).some(out => exitTargets(out).includes(end.id))).map(node => depth.get(node.id) ?? 0)));
   }
   const rows = new Map<number, number>();
   for (const node of dialogue.nodes) {
@@ -58,9 +44,18 @@ export function dialogueLayout(dialogue: Dialogue): Map<string, [number, number]
     rows.set(column, row + 1);
     places.set(node.id, node.at ? [node.at[0], node.at[1]] : [column * COLUMN, row * ROW]);
   }
+  if (height) {
+    const drawn: { x: number; y: number; bottom: number }[] = [];
+    for (const node of [...dialogue.nodes].sort((a, b) => places.get(a.id)![1] - places.get(b.id)![1])) {
+      const place = places.get(node.id)!;
+      const tall = height(node);
+      for (let hit; (hit = drawn.find(other => Math.abs(other.x - place[0]) < NODE_W && place[1] < other.bottom + GAP && other.y < place[1] + tall + GAP));) place[1] = hit.bottom + GAP;
+      drawn.push({ x: place[0], y: place[1], bottom: place[1] + tall });
+    }
+  }
   return places;
 }
-export const DIALOGUE_NODE_SIZE = { width: NODE_W, row: 22, head: 40 } as const;
+export const DIALOGUE_NODE_SIZE = { width: NODE_W, row: 22 } as const;
 
 /** A free id from `base` among `taken`. */
 export function freeId(base: string, taken: Iterable<string>) {
@@ -82,6 +77,9 @@ export function defaultNode(kind: DialogueNodeKind, id: string, at?: [number, nu
     case 'mood': return { kind, id, ...place, mood: 'happy' };
     case 'face': return { kind, id, ...place, face: 'happy', seconds: 2 };
     case 'if': return { kind, id, ...place, if: { mode: 'all', terms: [{ ziaAffection: 'at-least', value: 50 }] } };
+    case 'cases': return { kind, id, ...place, cases: [{ if: { mode: 'all', terms: [{ ziaAffection: 'at-least', value: 70 }] } }, { if: { mode: 'all', terms: [{ ziaAffection: 'at-least', value: 40 }] } }] };
+    case 'loop': return { kind, id, ...place, mode: 'times', times: 3 };
+    case 'net': return { kind, id, ...place };
     case 'end': return { kind, id, ...place };
   }
 }
@@ -129,51 +127,96 @@ export function dialogueStarters(room: Pick<Room, 'reactions'>, id: string) {
 const mapNode = (dialogue: Dialogue, id: string, change: (node: DialogueNode) => DialogueNode): Dialogue =>
   ({ ...dialogue, nodes: dialogue.nodes.map(node => node.id === id ? change(node) : node) });
 
-type Exit = { next?: string | undefined; send?: string | undefined };
-/** A copy of an exit with `key` set (removed when empty). */
-function setKey(item: Exit, key: 'next' | 'send', value: string | undefined): Exit {
-  const copy = { ...item };
-  if (value) copy[key] = value; else delete copy[key];
-  return copy;
+/** An exit without its empty keys: `also` only beside `next`, `vary` only with several nodes. */
+function tidyExit(exit: DialogueExit): DialogueExit {
+  const [next, ...also] = [...new Set(exitTargets(exit))].slice(0, DIALOGUE_LIMITS.also + 1);
+  return { ...(next ? { next } : {}), ...(exit.send ? { send: exit.send } : {}), ...(also.length ? { also, ...(exit.vary === 'order' ? { vary: exit.vary } : {}) } : {}) };
 }
 
-/** Changes the exit `key` of node `id` (« next », « choice.N », « out.N », « other », « then », « else »). */
-function changeExit(dialogue: Dialogue, id: string, key: string, field: 'next' | 'send', value: string | undefined): Dialogue {
+/** Changes the exit `key` of node `id` (« next », « choice.N », « out.N », « case.N », « other », « then », « body »…). */
+function changeExit(dialogue: Dialogue, id: string, key: string, change: (exit: DialogueExit) => DialogueExit): Dialogue {
   const [part, index] = key.split('.') as [string, string | undefined];
+  /** The holder (a node, a choice…) with its exit changed, its other fields kept. */
+  const within = <T extends object>(holder: T): T => {
+    const rest = { ...holder } as Record<string, unknown>;
+    for (const name of ['next', 'send', 'also', 'vary']) delete rest[name];
+    return { ...rest, ...tidyExit(change(holder as DialogueExit)) } as T;
+  };
   return mapNode(dialogue, id, node => {
-    if (node.kind === 'choice' && part === 'choice') return { ...node, choices: node.choices.map((choice, at) => at === Number(index) ? { ...choice, ...setKey(choice, field, value), label: choice.label } as typeof choice : choice) };
-    if (node.kind === 'typed' && part === 'out') return { ...node, outs: node.outs.map((out, at) => at === Number(index) ? setKey(out, field, value) as typeof out : out) };
-    const branch = node.kind === 'typed' && part === 'other' ? 'other' : node.kind === 'if' && (part === 'then' || part === 'else') ? part : undefined;
-    if (branch) {
-      const holder = node as Record<string, unknown>;
-      const exit = setKey((holder[branch] as Exit | undefined) ?? {}, field, value);
-      const copy = { ...holder };
-      if (Object.keys(exit).length) copy[branch] = exit; else delete copy[branch];
-      return copy as DialogueNode;
-    }
-    if (node.kind === 'end') return field === 'send' ? setKey(node, 'send', value) as DialogueNode : node;
-    if (node.kind !== 'choice' && node.kind !== 'typed' && node.kind !== 'if' && part === 'next') return setKey(node, field, value) as DialogueNode;
-    return node;
+    if (node.kind === 'end') return within(node);
+    if (!nodeOuts(node).some(out => out.key === key)) return node;
+    const nth = <T extends object>(items: readonly T[]) => items.map((item, at) => at === Number(index) ? within(item) : item);
+    if (part === 'choice' && node.kind === 'choice') return { ...node, choices: nth(node.choices) };
+    if (part === 'out' && node.kind === 'typed') return { ...node, outs: nth(node.outs) };
+    if (part === 'case' && node.kind === 'cases') return { ...node, cases: nth(node.cases) };
+    if (part === 'next') return within(node);
+    const copy = { ...node } as Record<string, unknown>;
+    const exit = tidyExit(change((copy[part] as DialogueExit | undefined) ?? {}));
+    if (Object.keys(exit).length) copy[part] = exit; else delete copy[part];
+    return copy as DialogueNode;
   });
 }
 
 /** Sets where the output `key` of node `id` leads (undefined: nowhere, the dialogue ends there). */
 export function linkOut(dialogue: Dialogue, id: string, key: string, to: string | undefined): Dialogue {
-  return changeExit(dialogue, id, key, 'next', to === id ? undefined : to);
+  return changeExit(dialogue, id, key, exit => ({ send: exit.send, ...(to && to !== id ? { next: to } : {}) }));
 }
 
 /** Sets the level's message an output sends (empty: none). */
 export function sendOut(dialogue: Dialogue, id: string, key: string, message: string): Dialogue {
-  return changeExit(dialogue, id, key, 'send', message || undefined);
+  return changeExit(dialogue, id, key, exit => ({ ...exit, send: message || undefined }));
 }
+
+/** ZN-1 (docs/166): one more node the output may lead to; one of them is picked each time. */
+export function addAnswer(dialogue: Dialogue, id: string, key: string, to: string): Dialogue {
+  return to === id ? dialogue : changeExit(dialogue, id, key, exit => (exit.next ? { ...exit, also: [...exit.also ?? [], to] } : { ...exit, next: to }));
+}
+
+/** ZN-1: the output no longer leads to `to` (its other nodes stay). */
+export function dropAnswer(dialogue: Dialogue, id: string, key: string, to: string): Dialogue {
+  return changeExit(dialogue, id, key, exit => {
+    const [next, ...also] = exitTargets(exit).filter(item => item !== to);
+    return { ...exit, next, also };
+  });
+}
+
+/** ZN-1: how the output picks among its nodes. */
+export function varyOut(dialogue: Dialogue, id: string, key: string, vary: 'random' | 'order'): Dialogue {
+  return changeExit(dialogue, id, key, exit => ({ ...exit, vary }));
+}
+
+/** ZN-1: whether one of the ways out of `key` comes back to node `id` (the turn of a loop). */
+export function comesBack(dialogue: Dialogue, id: string, key: string): boolean {
+  const byId = new Map(dialogue.nodes.map(node => [node.id, node]));
+  const first = byId.get(id);
+  const queue = first ? nodeOuts(first).filter(out => out.key === key).flatMap(exitTargets) : [];
+  const seen = new Set<string>();
+  while (queue.length) {
+    const at = queue.pop()!;
+    if (at === id) return true;
+    const node = byId.get(at);
+    if (!node || seen.has(at)) continue;
+    seen.add(at);
+    queue.push(...nodeOuts(node).flatMap(exitTargets));
+  }
+  return false;
+}
+
+const NODE_NAMES: Partial<Record<DialogueNodeKind, string>> = { cases: 'cas', loop: 'boucle', net: 'reseau' };
+/** The nodes made with a node (the turn of a loop, the three messages of « Selon le réseau »). */
+const COMPANIONS: Partial<Record<DialogueNodeKind, number>> = { loop: 1, net: 3 };
+const NET_MESSAGES = [['good', 'phone', 'Je t’écris au téléphone.'], ['weak', 'notify', 'Le réseau est faible, je fais court.'], ['none', 'speaker', 'Plus de réseau : je parle par le haut-parleur.']] as const;
+const NET_NAMES: Readonly<Record<DialogueChannel, string>> = { phone: 'telephone', notify: 'notification', speaker: 'haut-parleur' };
 
 /**
  * Adds a node of `kind`. After `from` (a node and one of its outputs): placed to its right, that
  * output leads to it and the new node leads where the output led. Returns the dialogue and the id.
+ * ZN-1: a loop comes with the message it repeats, « Selon le réseau » with a message per channel;
+ * `answer`: one more possible answer of the output, that goes on where its first answer does.
  */
-export function addNode(dialogue: Dialogue, kind: DialogueNodeKind, from?: { node: string; key: string }): { dialogue: Dialogue; id: string } | undefined {
-  if (kind === 'start' || dialogue.nodes.length >= DIALOGUE_LIMITS.nodes) return undefined;
-  const id = freeId(kind === 'say' ? 'message' : kind === 'choice' ? 'question' : kind === 'typed' ? 'question-texte' : kind === 'wait' ? 'attente' : kind === 'mood' ? 'humeur' : kind === 'face' ? 'animation' : kind === 'if' ? 'condition' : 'fin', dialogue.nodes.map(node => node.id));
+export function addNode(dialogue: Dialogue, kind: DialogueNodeKind, from?: { node: string; key: string; answer?: boolean }, channel: DialogueChannel = 'notify'): { dialogue: Dialogue; id: string } | undefined {
+  if (kind === 'start' || dialogue.nodes.length + (COMPANIONS[kind] ?? 0) >= DIALOGUE_LIMITS.nodes) return undefined;
+  const id = freeId(NODE_NAMES[kind] ?? (kind === 'say' ? 'message' : kind === 'choice' ? 'question' : kind === 'typed' ? 'question-texte' : kind === 'wait' ? 'attente' : kind === 'mood' ? 'humeur' : kind === 'face' ? 'animation' : kind === 'if' ? 'condition' : 'fin'), dialogue.nodes.map(node => node.id));
   const places = dialogueLayout(dialogue);
   const source = from ? dialogue.nodes.find(node => node.id === from.node) : undefined;
   const sourceAt = source ? places.get(source.id) : undefined;
@@ -181,22 +224,39 @@ export function addNode(dialogue: Dialogue, kind: DialogueNodeKind, from?: { nod
   const row = Math.max(0, outs.findIndex(out => out.key === from?.key));
   const taken = [...places.values()];
   let at: [number, number] = sourceAt ? [sourceAt[0] + COLUMN, sourceAt[1] + row * ROW * 0.6] : [Math.max(0, ...taken.map(([x]) => x)) + COLUMN, 0];
-  const before = outs.find(out => out.key === from?.key)?.next;
+  const led = outs.find(out => out.key === from?.key)?.next;
+  const beside = from?.answer ? dialogue.nodes.find(node => node.id === led) : undefined;
+  const before = beside ? nodeOuts(beside)[0]?.next : led;
   // LIENS-9: inserted between two nodes side by side, it takes the place and what follows makes room.
-  const ahead = before && kind !== 'end' ? places.get(before) : undefined;
+  const ahead = before && kind !== 'end' && !beside ? places.get(before) : undefined;
   let nodes = dialogue.nodes;
   if (ahead && Math.abs(ahead[0] - at[0]) < NODE_W && Math.abs(ahead[1] - at[1]) < 70) {
+    const room = COLUMN * (COMPANIONS[kind] ? 2 : 1);
     nodes = nodes.map(item => {
       const place = places.get(item.id)!;
-      return place[0] >= ahead[0] ? { ...item, at: [place[0] + COLUMN, place[1]] as [number, number] } : item;
+      return place[0] >= ahead[0] ? { ...item, at: [place[0] + room, place[1]] as [number, number] } : item;
     });
     taken.length = 0;
   }
   while (taken.some(([x, y]) => Math.abs(x - at[0]) < NODE_W && Math.abs(y - at[1]) < 70)) at = [at[0], at[1] + ROW];
   let node = defaultNode(kind, id, at);
-  if (before && node.kind !== 'end') node = linkOut({ id: 'x', label: 'x', nodes: [node] }, id, nodeOuts(node)[0]!.key, before).nodes[0]!;
+  if (node.kind === 'say') node = { ...node, channel };
+  if (before && node.kind !== 'end' && node.kind !== 'net') node = linkOut({ id: 'x', label: 'x', nodes: [node] }, id, node.kind === 'loop' ? 'done' : nodeOuts(node)[0]!.key, before).nodes[0]!;
+  const beyond = at[0] + COLUMN;
+  const names = () => nodes.map(item => item.id).concat(id);
+  if (node.kind === 'loop') {
+    const turn = freeId('tour', names());
+    nodes = [...nodes, { kind: 'say', id: turn, at: [beyond, at[1] + ROW], channel, text: 'Et encore une fois.', next: id }];
+    node = { ...node, body: { next: turn } };
+  } else if (node.kind === 'net') {
+    for (const [row, [key, by, text]] of NET_MESSAGES.entries()) {
+      const one = freeId(NET_NAMES[by], names());
+      nodes = [...nodes, { kind: 'say', id: one, at: [beyond, at[1] + (row - 1) * ROW], channel: by, text, ...(before ? { next: before } : {}) }];
+      node = { ...node, [key]: { next: one } };
+    }
+  }
   let next: Dialogue = { ...dialogue, nodes: [...nodes, node] };
-  if (source && from) next = linkOut(next, source.id, from.key, id);
+  if (source && from) next = from.answer ? addAnswer(next, source.id, from.key, id) : linkOut(next, source.id, from.key, id);
   return { dialogue: next, id };
 }
 
@@ -230,7 +290,7 @@ export function removeNode(dialogue: Dialogue, id: string): Dialogue {
   const node = dialogue.nodes.find(item => item.id === id);
   if (!node || node.kind === 'start') return dialogue;
   let next: Dialogue = { ...dialogue, nodes: dialogue.nodes.filter(item => item.id !== id) };
-  for (const other of next.nodes) for (const out of nodeOuts(other)) if (out.next === id) next = linkOut(next, other.id, out.key, undefined);
+  for (const other of next.nodes) for (const out of nodeOuts(other)) if (exitTargets(out).includes(id)) next = dropAnswer(next, other.id, out.key, id);
   return next;
 }
 
@@ -241,7 +301,10 @@ export function moveNode(dialogue: Dialogue, id: string, at: [number, number]): 
 /** Replaces node `id` (its id may change: the links follow). */
 export function replaceNode(dialogue: Dialogue, id: string, node: DialogueNode): Dialogue {
   let next = mapNode(dialogue, id, () => node);
-  if (node.id !== id) for (const other of next.nodes) for (const out of nodeOuts(other)) if (out.next === id) next = linkOut(next, other.id, out.key, node.id);
+  if (node.id !== id) for (const other of next.nodes) for (const out of nodeOuts(other)) if (exitTargets(out).includes(id)) next = changeExit(next, other.id, out.key, exit => {
+    const [to, ...also] = exitTargets(exit).map(item => item === id ? node.id : item);
+    return { ...exit, next: to, also };
+  });
   return next;
 }
 
@@ -271,7 +334,7 @@ export function nodeFamily(node: DialogueNode): NodeFamily {
 /** How many arrows reach each node: two answers that join the same follow-up show it (docs/108 § 4). */
 export function incomingCounts(dialogue: Dialogue): Map<string, number> {
   const counts = new Map<string, number>();
-  for (const node of dialogue.nodes) for (const out of nodeOuts(node)) if (out.next) counts.set(out.next, (counts.get(out.next) ?? 0) + 1);
+  for (const node of dialogue.nodes) for (const next of nodeOuts(node).flatMap(exitTargets)) counts.set(next, (counts.get(next) ?? 0) + 1);
   return counts;
 }
 

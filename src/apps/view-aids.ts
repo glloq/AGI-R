@@ -7,7 +7,7 @@ import type { mountSandboxEditor } from './sandbox-editor';
 import type { startSession } from './session';
 import { collisionBodies, routeBodies } from '../content/collision-bodies';
 import { COLLISION_TIERS, collisionTiers, TIER_COLOURS, TIER_LABELS } from '../content/collision-tiers';
-import { ceilingsOf, setViewAids, viewAids } from './view-aids-pref';
+import { ceilingsOf, isDetectionZone, setViewAids, viewAids } from './view-aids-pref';
 import { floorsOf, levelStoreys, otherStoreys, storeyOfEntity, storeyOfView } from '../content/storey-view';
 import { mountBuildPlan } from './plan/build-plan';
 
@@ -21,6 +21,7 @@ const AID_ICONS = {
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5v.5"/>',
   lines: '<circle cx="5" cy="18" r="2"/><circle cx="19" cy="6" r="2"/><path d="M6.5 16.5 10 13M12 11l2-2M15.5 7.5l2-.5" />',
   glows: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="2.5 2.5"/>',
+  zones: '<path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><circle cx="12" cy="12" r="1.5"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7"/>',
   orbitFree: '<circle cx="12" cy="12" r="2"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><path d="M9 4.5 12 3l3 1.5M9 19.5l3 1.5 3-1.5"/>',
 } as const;
 
@@ -60,6 +61,7 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
     <button class="has-icon" type="button" data-aid="storey" aria-label="Étage seul" aria-pressed="false">${iconSvg(AID_ICONS.storey)}</button>
     <select data-aid-storey aria-label="Étage montré" title="Étage montré : en choisir un autre y amène la vue" hidden></select>${sep}
     <button class="has-icon" type="button" data-aid="collisions" aria-label="Collisions" aria-pressed="false">${iconSvg(AID_ICONS.collisions)}</button>
+    <button class="has-icon" type="button" data-aid="zones" aria-label="Zones de détection" aria-pressed="true">${iconSvg(AID_ICONS.zones)}</button>
     <button class="has-icon" type="button" data-aid="info" aria-label="Infos de l’objet dans la vue" aria-pressed="true">${iconSvg(AID_ICONS.info)}</button>
     <button class="has-icon" type="button" data-aid="lines" aria-label="Traits des liens, de la logique et des animations" aria-pressed="true">${iconSvg(AID_ICONS.lines)}</button>
     <button class="has-icon" type="button" data-aid="glows" aria-label="Halos des lampes et des voyants" aria-pressed="false">${iconSvg(AID_ICONS.glows)}</button>`;
@@ -73,6 +75,7 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
   const camera = button('camera');
   const lightButton = button('light');
   const collisionButton = button('collisions');
+  const zonesButton = button('zones');
   const infoButton = button('info');
   const linesButton = button('lines');
   const glowsButton = button('glows');
@@ -174,6 +177,12 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
     camera.title = aids.camera === 'free'
       ? 'Caméra libre, comme dans Meshs : clic molette tourne autour du pivot, clic droit (ou Maj) glisse la vue dans le plan de l’écran, en hauteur aussi ; Maj ou Ctrl + clic droit : hauteur bloquée. Cliquer pour revenir à la caméra au sol'
       : 'Caméra au sol : clic molette tourne autour du pivot, clic droit (ou Maj) glisse la vue sur le sol ; Maj ou Ctrl + clic droit : en hauteur aussi. Cliquer pour la caméra libre de Meshs (glisser aussi en hauteur)';
+    const zones = room?.entities.filter(isDetectionZone).length ?? 0;
+    zonesButton.disabled = !zones;
+    zonesButton.setAttribute('aria-pressed', String(aids.zones));
+    zonesButton.title = !zones ? 'Zones de détection : le niveau n’en a pas'
+      : aids.zones ? `Zones de détection montrées (${zones}) : les volumes qui repèrent R-01, invisibles dans le jeu. Cliquer pour les cacher`
+        : `Zones de détection cachées (${zones}) dans l’éditeur ; elles marchent toujours, et celle qu’on choisit dans l’arborescence reste montrée. Cliquer pour les montrer`;
     infoButton.setAttribute('aria-pressed', String(aids.info));
     infoButton.title = aids.info
       ? 'Infos de la sélection montrées dans la vue (cotes de saut…). Cliquer pour les cacher'
@@ -239,6 +248,13 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
     editor.report(on ? 'Collisions montrées : vert 1 boîte, jaune 2 à 4, orange 5 à 12, rouge plus ; cyan le robot passe ; gris sans collision ; violet déclencheur.' : 'Collisions cachées.');
     draw();
   };
+  zonesButton.onclick = () => {
+    const on = !viewAids().zones;
+    setViewAids({ zones: on });
+    syncZones();
+    editor.report(on ? 'Zones de détection montrées.' : 'Zones de détection cachées dans l’éditeur ; elles marchent toujours dans le jeu.');
+    draw();
+  };
   infoButton.onclick = () => {
     const on = !viewAids().info;
     setViewAids({ info: on });
@@ -267,6 +283,13 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
     editor.report(`${next.label}.`);
     draw();
   };
+
+  // « Orchestrer » hides this bar and wires the zones: they are all shown there.
+  const shell = stage.closest<HTMLElement>('[data-studio]');
+  const syncZones = () => editor.showZones(viewAids().zones || shell?.dataset.automate !== undefined);
+  const atelierWatch = new MutationObserver(syncZones);
+  if (shell) atelierWatch.observe(shell, { attributes: true, attributeFilter: ['data-automate'] });
+  syncZones();
 
   /** Shows the room of the selection (or of the view centre) alone; undefined room: ends it. */
   function showAlone(roomId: string | undefined) {
@@ -384,6 +407,7 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
     },
     dispose() {
       stop();
+      atelierWatch.disconnect();
       stage.removeEventListener('edit-pivot', pivotMoved);
       if (following !== undefined) cancelAnimationFrame(following);
       buildPlan.dispose();

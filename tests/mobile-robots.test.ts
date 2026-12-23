@@ -11,6 +11,7 @@ import type { Entity } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
 import { routeClip } from '../src/content/route-clips';
 import { decorLot34Rigs } from '../src/rendering/kit/assets-decor-34';
+import { decorLot37Rigs } from '../src/rendering/kit/assets-decor-37';
 
 // Lot ROBOTS-1 (greg 2026-12-21, docs/133): the kit's AGV, vacuum cleaner, quadruped and drone travel.
 type Route = NonNullable<Entity['route']>;
@@ -71,7 +72,7 @@ describe('trajet d’un robot mobile', () => {
 describe('pièces mobiles des robots', () => {
   const rigged = (model: string, takesOff = false) => {
     const { size } = kitAssets[model as keyof typeof kitAssets];
-    return decorLot34Rigs[model]!({ size: [...size], color: '#888888', home: size[1] / 2, takesOff });
+    return ({ ...decorLot34Rigs, ...decorLot37Rigs })[model]!({ size: [...size], color: '#888888', home: size[1] / 2, takesOff });
   };
   const picture = (rig: ReturnType<typeof rigged>) => [...(rig.geometry.getAttribute('position') as BufferAttribute).array];
 

@@ -33,6 +33,12 @@ export function hasReflectionEnvironment(renderer: WebGLRenderer) {
   return targets.has(renderer);
 }
 
+/** The same environment for a stand-in of this renderer (play-warmup.ts). */
+export function shareReflectionEnvironment(from: WebGLRenderer, to: WebGLRenderer) {
+  const target = targets.get(from);
+  if (target) targets.set(to, target);
+}
+
 /** Frees the environment with its renderer. */
 export function disposeReflectionEnvironment(renderer: WebGLRenderer) {
   targets.get(renderer)?.dispose();

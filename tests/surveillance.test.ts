@@ -3,7 +3,8 @@ import { createClosedRoom } from '../src/content/room-builder';
 import { ROOM_SCHEMA_VERSION, type Entity, type Room } from '../src/content/room';
 import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 import { SLOT_SHARE, sheetPosition } from '../src/rendering/print-motion';
-import { inView, lookDirection } from '../src/runtime/surveillance';
+import { inView } from '../src/runtime/surveillance';
+import { lookDirection } from '../src/runtime/facing';
 import { World } from '../src/runtime/world';
 
 const part = (entity: Record<string, unknown>) => entity as unknown as Entity;

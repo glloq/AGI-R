@@ -16,7 +16,9 @@ import { modelsMarkup, mountModels } from './studio-models';
 import { readRoom, roomSchema } from '../content/room-migrations';
 import { describeError } from '../content/validation-messages';
 import { GAME_IMAGE_MAX } from '../content/texture-optimize';
+import { loadRoomLots } from './room-lots';
 import { startSession } from './session';
+import { mountPlayWarmup } from './play-warmup';
 import { followActiveKit } from './active-kit';
 import { modelCache } from './active-models';
 import { mountRoomRecovery } from './room-recovery';
@@ -157,6 +159,9 @@ export function mount(host: HTMLElement) {
     sceneUrl = `./?page=sandbox&scene=${station?.key ?? selected.key}` + surfacePreviewSuffix(location.search);
   }
 
+  // The first « Tester », prepared while the author does nothing (docs/154).
+  const playWarmup = mountPlayWarmup(stage, () => (active && !session.edit.lent && stage.querySelector('canvas[data-robot-model]') && editing?.editor.editing
+    ? editing.editor.document : undefined), () => profile.value as GraphicsProfile);
   profile.onchange = () => {
     graphicsProfile({ profile: profile.value as GraphicsProfile, source: 'manual' });
     if (active) session.setProfile(profile.value);
@@ -174,6 +179,8 @@ export function mount(host: HTMLElement) {
     let room: unknown;
     try {
       room = await selected.load(station);
+      // Before the view, which would otherwise build parts of its picture twice (docs/162).
+      await loadRoomLots([room as Room]);
     } catch (error) {
       if (token === generation && mounted) {
         // Keep the selector on the scene that is actually running.
@@ -195,6 +202,7 @@ export function mount(host: HTMLElement) {
     const previous = active ? session.world.room.id : undefined;
     editing?.editor.cancel();
     try {
+      playWarmup.stop();
       if (active) session.dispose();
       active = false;
       // A GLB imported for this room keeps dressing it; another room drops it.
@@ -234,10 +242,13 @@ export function mount(host: HTMLElement) {
   let authored: { id: string; guide: string } | undefined;
   function rebuild(room: Room, editable: boolean, start?: { readonly x: number; readonly z: number; readonly heading: number }) {
     const orbit = active ? session.orbit : undefined;
+    playWarmup.stop();
     if (active) session.dispose();
     active = false;
     if (roomModel && roomModel.roomId !== room.id) dropModel();
     expectLabLoad(`${editable ? 'edit' : 'play'}:${room.id}`);
+    // Ready for the test that follows the edit: a view built with it builds its decor once.
+    if (editable) void loadRoomLots([room]);
     // Entities added since the import have no GLB root: the view draws them with the kit.
     session = startSession(stage, room, roomModel?.model, undefined, undefined, {
       editable, profile: profile.value, robotBoot: labRobotBoot(), ...(start ? { start } : {}),
@@ -608,6 +619,8 @@ export function mount(host: HTMLElement) {
    * played first (the robot does not start, then stop, before the author can build). A scene that
    * cannot be opened that way falls back to the usual start.
    */
+  /** The editor was opened by the address: left since for « Tester », it is not opened again. */
+  let openedInEditor = false;
   async function openInEditor() {
     const selected = findLabScene(scene.value);
     if (!selected) return reset();
@@ -624,7 +637,9 @@ export function mount(host: HTMLElement) {
     try {
       describe(selected);
       recovery.loaded(room.id);
-      await (await ensureEditing()).edit(room);
+      const tools = await ensureEditing();
+      openedInEditor = true;
+      await tools.edit(room);
       if (!mounted) return false;
       void recovery.refresh();
       resources?.refresh();
@@ -643,7 +658,7 @@ export function mount(host: HTMLElement) {
   else if (params('edit') === '1' || params('atelier')) void openInEditor().then(async started => {
     if (!started || !mounted) return;
     const edit = host.querySelector<HTMLButtonElement>('[data-edit-mode]')!;
-    if (edit.getAttribute('aria-pressed') !== 'true') edit.click();
+    if (!openedInEditor && edit.getAttribute('aria-pressed') !== 'true') edit.click();
     const name = params('atelier');
     if (!name) return;
     const control = Object.hasOwn(ATELIERS, name) ? ATELIERS[name as keyof typeof ATELIERS] : undefined;
@@ -679,6 +694,7 @@ export function mount(host: HTMLElement) {
     modelPanel.dispose();
     recovery.dispose();
     stopOutdated();
+    playWarmup.dispose();
     resources?.dispose();
     editing?.dispose();
     if (active) session.dispose();

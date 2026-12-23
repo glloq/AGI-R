@@ -46,7 +46,9 @@ describe('catalogue sections (docs/engine/31)', () => {
     for (const asset of Object.keys(functionalKit) as KitAssetId[]) {
       const piece = createPiece(empty, `kit:${asset}`);
       expect(piece.mechanism?.type, asset).toBe(functionalDefault(asset)!.type);
-      expect(piece.solid, asset).toBe(piece.mechanism?.type === 'door');
+      // A machine of a production line (docs/161) stands on the ground like decor; the arrival hangs.
+      const machine = piece.mechanism?.type.startsWith('part-') === true;
+      expect(piece.solid, asset).toBe(machine ? asset !== 'part-chute' : piece.mechanism?.type === 'door');
       // A socket comes with its object (lot ACT-1): alone, it would wait for nothing.
       const companion = socketCompanion(empty, piece, 0, 0);
       expect(companion === undefined, asset).toBe(piece.mechanism?.type !== 'socket');

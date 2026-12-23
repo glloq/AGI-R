@@ -177,17 +177,20 @@ describe('dans Orchestrer', () => {
 
 describe('chargé à la demande', () => {
   it('le jeu ne prend le code du laser que si le niveau ou la campagne le donne', () => {
-    expect(familiesOf({ settings: { capabilities: { laser: 'start' } } })).toEqual(['laser']);
-    expect(familiesOf({ settings: { capabilities: { laser: 'disk' } } })).toEqual(['laser']);
-    expect(familiesOf({ settings: { capabilities: { laser: 'off', lamp: 'start' } } })).toEqual([]);
+    // Without the camera and the projector, whose family comes unless the level turns them off (docs/153).
+    const photo = { camera: 'off', projector: 'off' };
+    expect(familiesOf({ settings: { capabilities: { ...photo, laser: 'start' } } })).toEqual(['laser']);
+    expect(familiesOf({ settings: { capabilities: { ...photo, laser: 'disk' } } })).toEqual(['laser']);
+    expect(familiesOf({ settings: { capabilities: { ...photo, laser: 'off', lamp: 'start' } } })).toEqual([]);
     expect([undefined, null, 'x', {}].some(givesLaser)).toBe(false);
   });
 
   it('sans son code, un monde qui donne le laser refuse de démarrer, les autres non', async () => {
     vi.resetModules();
     const { World: Fresh } = await import('../src/runtime/world');
-    expect(() => new Fresh(level([]))).toThrow(/tir laser/);
-    expect(new Fresh(level([], { settings: {} })).lasers).toBeUndefined();
+    const photo = { camera: 'off', projector: 'off' };
+    expect(() => new Fresh(level([], { settings: { capabilities: { ...photo, laser: 'start' } } }))).toThrow(/tir laser/);
+    expect(new Fresh(level([], { settings: { capabilities: photo } })).lasers).toBeUndefined();
   });
 });
 

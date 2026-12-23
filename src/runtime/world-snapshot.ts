@@ -4,7 +4,7 @@ import * as z from 'zod/mini';
 import { capabilityIds } from '../content/level-settings';
 import { robotModeIds, type RobotModeId } from '../content/robot-modes';
 import { capabilityStatesSchema } from './capabilities';
-import { projectorSchema, type PhotoContent, type ProjectorChange } from './robot-projector';
+import { projectorSchema, type PhotoContent, type ProjectorChange } from './projector-state';
 import { reactionStateSchema } from './reactions';
 import { terminalsStateSchema } from './terminals-state';
 import { artworkIds } from '../content/surface-materials';
@@ -152,6 +152,12 @@ export const worldSnapshotSchema = z.strictObject({
       gun: z.optional(z.strictObject({ open: z.int().check(z.gte(0), z.lte(60)), charge: z.int().check(z.gte(0), z.lte(600)), wait: z.int().check(z.gte(0), z.lte(600)), aim: z.tuple([finite, finite, finite]) })),
     })),
   })),
+  /** The production lines (docs/161): every piece, pallet and machine, as rows of numbers (part-flow.ts). */
+  parts: z.optional(z.strictObject({
+    parts: z.array(z.array(z.union([finite, z.string().check(z.maxLength(10))])).check(z.length(14))).check(z.maxLength(120)),
+    sources: z.array(finite), stations: z.array(z.tuple([finite, finite])), merges: z.array(z.tuple([finite, finite, finite])),
+    arms: z.array(z.array(finite).check(z.minLength(13), z.maxLength(30))), pallets: z.array(z.array(finite).check(z.length(8))), exits: z.array(finite),
+  })),
   /** The laser (docs/165): ticks before R-01 fires again, and those the receivers it lit stay on. */
   laser: z.optional(z.strictObject({ wait: z.int().check(z.gte(0), z.lte(60)), lit: z.record(id, z.int().check(z.gte(1), z.lte(60))) })),
   /** The last checkpoint R-01 went through (lot P-3b). */
@@ -211,8 +217,10 @@ export const worldSnapshotSchema = z.strictObject({
   })),
   /** Lot DG-1 (docs/98): the dialogues running, and the faces their nodes show; absent while none runs. */
   dialogues: z.optional(z.strictObject({
-    runs: z.array(z.strictObject({ dialogue: id, node: id, until: z.optional(finite), seq: z.optional(z.int().check(z.gte(-1))) })).check(z.maxLength(32)),
+    runs: z.array(z.strictObject({ dialogue: id, node: id, until: z.optional(finite), seq: z.optional(z.int().check(z.gte(-1))),
+      loops: z.optional(z.record(id, z.int().check(z.gte(0)))), rest: z.optional(finite) })).check(z.maxLength(32)),
     faces: z.optional(z.partialRecord(z.enum(aiCastIds), z.strictObject({ face: z.enum(faceIds), until: finite }))),
+    picks: z.optional(z.record(z.string().check(z.maxLength(140)), z.int().check(z.gte(1)))),
   })),
   /** LIENS-15: a reaction ended the play, for this reason (empty: none given). */
   failure: z.optional(z.string().check(z.maxLength(80))),

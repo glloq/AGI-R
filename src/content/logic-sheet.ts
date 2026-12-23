@@ -1,5 +1,6 @@
 import type { LogicLine } from './level-logic';
 import type { Condition, Reaction, Step } from './reactions';
+import type { LineStepKind, ProductionLine } from './production-line';
 import { conditionText, stepText, triggerText, type ReactionRoom } from './reaction-words';
 
 /**
@@ -9,7 +10,7 @@ import { conditionText, stepText, triggerText, type ReactionRoom } from './react
  * source and what it keeps. A message sent by a chain and heard by another of the sheet is a wire.
  * Pure: the nodes are a view of the stored data, nothing is written.
  */
-export type SheetNodeKind = 'when' | 'if' | 'do' | 'while' | 'keep';
+export type SheetNodeKind = 'when' | 'if' | 'do' | 'while' | 'keep' | LineStepKind;
 export interface SheetNode {
   readonly id: string;
   readonly kind: SheetNodeKind;
@@ -17,7 +18,7 @@ export interface SheetNode {
   readonly chain: string;
   readonly title: string;
   readonly lines: readonly string[];
-  readonly column: 0 | 1 | 2;
+  readonly column: number;
   readonly x: number;
   readonly y: number;
   /** Rows of text, for the layout (the view measures the real height). */
@@ -33,11 +34,25 @@ export interface SheetNode {
    * several terms), `count` (a counter reached, a memory counted), `timer` (held, or a wait).
    */
   readonly calc?: SheetCalc | undefined;
+  /**
+   * LOGIQUE-1 (docs/163): what the node stands for several of: the objects of a step of a production
+   * line (`entity`), or the links « tant que » of one same source drawn once (`chain`).
+   */
+  readonly members?: readonly SheetMember[] | undefined;
+  /** The object a node of a production line shows, and its row in the sheet. */
+  readonly entity?: string | undefined;
+  readonly row?: number | undefined;
+  /** The other end of what its wires cannot show without crossing the sheet: a click goes there. */
+  readonly refs?: readonly { readonly dir: 'in' | 'out'; readonly to: string; readonly label: string; readonly kind: string }[] | undefined;
 }
+export interface SheetMember { readonly label: string; readonly chain?: string | undefined; readonly entity?: string | undefined }
 export type SheetCalc = 'and' | 'or' | 'at-least' | 'count' | 'timer';
 export interface SheetDoor { readonly dir: 'in' | 'out'; readonly message: string; readonly chain: string; readonly label: string }
-export interface SheetEdge { readonly from: string; readonly to: string; readonly kind: 'then' | 'while' | 'message' }
-export interface SheetGraph { readonly nodes: readonly SheetNode[]; readonly edges: readonly SheetEdge[]; readonly chains: number }
+export interface SheetEdge { readonly from: string; readonly to: string; readonly kind: 'then' | 'while' | 'message' | 'parts' | 'pallets' | 'signal' }
+export interface SheetGraph { readonly nodes: readonly SheetNode[]; readonly edges: readonly SheetEdge[]; readonly chains: number;
+  /** A sheet read in rows, left to right then down (a production line): the title over each part, by its first row. */
+  readonly heads?: readonly { readonly row: number; readonly title: string }[] | undefined;
+}
 
 export const SHEET_NODE = { width: 220, gapX: 70, gapY: 14, chainGap: 30, head: 26, row: 18 } as const;
 /** Actions shown in a « Faire » node before « + N autres » (the window « Quand / Faire » has them all). */
@@ -78,6 +93,18 @@ function sentMessages(steps: readonly Step[], into = new Set<string>()) {
   return into;
 }
 
+/** From this many links of one same source, they are drawn as one. */
+const SHEET_ALIKE = 4;
+/** « Faire tomber les pièces de · 8 »: what the links do, each once, with how many objects. */
+function verbCounts(lines: readonly LogicLine[]) {
+  const counts = new Map<string, number>();
+  for (const { label } of lines) {
+    const verb = label.replace(/\s*« .* »\s*/, ' … ').trim();
+    counts.set(verb, (counts.get(verb) ?? 0) + 1);
+  }
+  return [...counts].map(([verb, value]) => `${verb} · ${value}`);
+}
+
 /**
  * `all`: every line of the level, to find the other end of a message that leaves the sheet (ORCH-G4).
  * Without it, the sheet has no doors.
@@ -95,7 +122,7 @@ export function sheetGraph(room: ReactionRoom, lines: readonly LogicLine[], all:
     columns.forEach((list, column) => {
       let y = top;
       for (const node of list) {
-        nodes.push({ ...node, chain, column: column as 0 | 1 | 2, x: x(column), y, ...(off ? { off } : {}) });
+        nodes.push({ ...node, chain, column, x: x(column), y, ...(off ? { off } : {}) });
         y += nodeHeight(node.rows) + SHEET_NODE.gapY;
       }
       bottom = Math.max(bottom, y);
@@ -103,6 +130,10 @@ export function sheetGraph(room: ReactionRoom, lines: readonly LogicLine[], all:
     top = bottom - SHEET_NODE.gapY + SHEET_NODE.chainGap;
     chains++;
   }
+  // LOGIQUE-1 (docs/163): one switch that keeps many machines running is one chain, not one per wire.
+  const alike = new Map<string, LogicLine[]>();
+  for (const line of lines) if (line.system === 'rule' && !line.off) alike.set(line.detail, [...alike.get(line.detail) ?? [], line]);
+  const drawn = new Set<string>();
   const hears = new Map<string, string[]>();
   const sends = new Map<string, Set<string>>();
   for (const line of lines) {
@@ -133,8 +164,15 @@ export function sheetGraph(room: ReactionRoom, lines: readonly LogicLine[], all:
       sends.set(act.id, sentMessages(reaction.do));
     } else if (line.system === 'rule') {
       const chain = 'rule:' + line.key;
+      const together = line.off ? [] : alike.get(line.detail)!;
+      if (together.length >= SHEET_ALIKE) {
+        if (drawn.has(line.detail)) continue;
+        drawn.add(line.detail);
+      }
+      const many = together.length >= SHEET_ALIKE;
       const source = { id: `${chain}/while`, kind: 'while' as const, title: 'Tant que', lines: [line.detail.replace(/^tant que /, '')], rows: 2 };
-      const keep = { id: `${chain}/keep`, kind: 'keep' as const, title: 'Garder', lines: [line.label], rows: 2 };
+      const members = many ? together.map(item => ({ label: item.label, chain: 'rule:' + item.key })) : undefined;
+      const keep = { id: `${chain}/keep`, kind: 'keep' as const, title: many ? `Garder · ${together.length} liens` : 'Garder', lines: many ? verbCounts(together) : [line.label], rows: 2, ...(members ? { members } : {}) };
       place(chain, [[source], [], [keep]], line.off);
       edges.push({ from: source.id, to: keep.id, kind: 'while' });
     }
@@ -169,5 +207,46 @@ export function sheetGraph(room: ReactionRoom, lines: readonly LogicLine[], all:
   });
   return { nodes: withDoors, edges, chains };
 }
+
+/** Nodes on a row of a production line: what a screen shows without scrolling sideways. */
+export const LINE_COLUMNS = 4;
+/**
+ * LOGIQUE-1 (docs/163): a production line as a sheet, read like a page: left to right, then the next
+ * row. A wire joins neighbours; what is further away is a mark on the node that leads there.
+ */
+export function lineSheet(line: ProductionLine): SheetGraph {
+  const nodes: SheetNode[] = [];
+  const heads: { row: number; title: string }[] = [];
+  let row = 0;
+  const { width } = SHEET_NODE;
+  for (const section of line.sections) {
+    heads.push({ row, title: section.title });
+    section.steps.forEach((step, index) => {
+      const column = index % LINE_COLUMNS;
+      const lines = [step.label, ...step.lines, ...line.warnings.filter(item => step.members.some(member => member.entity === item.entity)).map(item => `⚠ ${item.text}`)];
+      nodes.push({
+        id: `line:${step.id}`, kind: step.kind, chain: `line:${step.id}`, title: step.title, lines, rows: lines.length * 2, column, row: row + Math.floor(index / LINE_COLUMNS), x: column * (width + LINE_GAP), y: 0,
+        entity: step.members[0]?.entity,
+        ...(step.members.length > 1 ? { members: step.members } : {}),
+      });
+    });
+    row += Math.ceil(section.steps.length / LINE_COLUMNS);
+  }
+  const order = new Map(nodes.map((node, index) => [node.id, index]));
+  const label = (id: string) => nodes[order.get(id)!]!.lines[0]!;
+  const edges: SheetEdge[] = [];
+  const refs = new Map<string, { dir: 'in' | 'out'; to: string; label: string; kind: string }[]>();
+  for (const link of line.links) {
+    const from = `line:${link.from}`, to = `line:${link.to}`;
+    const a = order.get(from), b = order.get(to);
+    if (a === undefined || b === undefined) continue;
+    if (b === a + 1 && (link.kind === 'parts' || nodes[a]!.row === nodes[b]!.row)) { edges.push({ from, to, kind: link.kind }); continue; }
+    refs.set(from, [...refs.get(from) ?? [], { dir: 'out', to, label: label(to), kind: link.kind }]);
+    refs.set(to, [...refs.get(to) ?? [], { dir: 'in', to: from, label: label(from), kind: link.kind }]);
+  }
+  return { nodes: nodes.map(node => refs.has(node.id) ? { ...node, refs: refs.get(node.id) } : node), edges, chains: nodes.length, heads };
+}
+/** Between two nodes of a row. */
+const LINE_GAP = 44;
 
 export const sheetNodeHeight = nodeHeight;

@@ -3,6 +3,7 @@ import { consoleFaces } from '../../content/console-faces';
 import { DIALOGUE_CHANNELS, type Dialogue } from '../../content/dialogues';
 import { ZIA_DIRECTIONS, ZIA_MOODS, type ZiaReply } from '../../content/zia';
 import { ziaSays } from '../../content/zia-lines';
+import type { Condition } from '../../content/reactions';
 import type { ZiaKeywords } from '../../content/zia-keywords';
 import { Dialogues, DIALOGUE_SILENT, type DialogueHost } from '../../runtime/dialogues';
 import { button, h } from './dom';
@@ -15,7 +16,7 @@ import { playerPreview } from './player-preview';
  * « Passer »), moods, faces and the messages sent to the level's logic. The same runner as the game
  * (runtime/dialogues.ts); nothing of the level changes.
  */
-export function mountDialogueTest(dialogue: Dialogue, keywords: ZiaKeywords | undefined, replies?: readonly ZiaReply[]) {
+export function mountDialogueTest(dialogue: Dialogue, keywords: ZiaKeywords | undefined, replies?: readonly ZiaReply[], describe: (condition: Condition) => string = () => '') {
   const log = h('ol', { className: 'dlg-test-log' });
   log.dataset.dlgTestLog = '';
   const answers = h('div', { className: 'dlg-test-answers' });
@@ -27,6 +28,26 @@ export function mountDialogueTest(dialogue: Dialogue, keywords: ZiaKeywords | un
   const truth = h('input', { type: 'checkbox', checked: true });
   truth.dataset.dlgTestTruth = '';
   element.dataset.dlgTest = dialogue.id;
+  // ZN-1: with several conditions, the author says which hold; the network of the test is chosen too.
+  const conditions = new Map<string, HTMLInputElement>();
+  const tests = h('div', { className: 'dlg-test-truths' });
+  for (const node of dialogue.nodes) {
+    const read = node.kind === 'cases' ? node.cases.map(item => item.if) : (node.kind === 'if' || (node.kind === 'loop' && node.mode !== 'times')) && node.if ? [node.if] : [];
+    for (const condition of read) {
+      const key = JSON.stringify(condition);
+      if (conditions.has(key)) continue;
+      const box = h('input', { type: 'checkbox', checked: true });
+      box.dataset.dlgTestCondition = String(conditions.size);
+      conditions.set(key, box);
+      tests.append(h('label', { className: 'term-hint' }, box, ` ${describe(condition)}`));
+    }
+  }
+  if (conditions.size < 2) tests.replaceChildren();
+  truth.onchange = () => { for (const box of conditions.values()) box.checked = truth.checked; };
+  const network = h('select');
+  network.dataset.dlgTestNet = '';
+  network.setAttribute('aria-label', 'Réseau de l’essai');
+  network.append(new Option('bon réseau', '3'), new Option('réseau faible', '1'), new Option('hors réseau', '0'));
   let runner: Dialogues;
   let time = 0;
   let seq = 0;
@@ -60,10 +81,12 @@ export function mountDialogueTest(dialogue: Dialogue, keywords: ZiaKeywords | un
     mood: (who, mood, affection) => line(`${mood ? ZIA_MOODS[mood].label : ''}${affection ? ` ♥ ${affection > 0 ? '+' : ''}${affection}` : ''}`, 'mood', who),
     send: message => line(`→ Orchestrer reçoit « ${message} »`, 'send'),
     // Lot DG-4a: the level's logic is not running here; the author picks the way.
-    holds: () => {
-      line(`Condition : ${truth.checked ? 'oui' : 'non'}`, 'mood');
-      return truth.checked;
+    holds: condition => {
+      const yes = conditions.get(JSON.stringify(condition))?.checked ?? truth.checked;
+      line(`${describe(condition) || 'Condition'} : ${yes ? 'oui' : 'non'}`, 'mood');
+      return yes;
     },
+    network: () => Number(network.value),
   };
   const stop = () => { if (timer !== undefined) clearInterval(timer); timer = undefined; };
   let shown = '';
@@ -128,6 +151,8 @@ export function mountDialogueTest(dialogue: Dialogue, keywords: ZiaKeywords | un
     h('h4', { textContent: 'Essayer la conversation' }),
     h('p', { className: 'term-hint', textContent: 'Le dialogue joué comme en jeu, avec un bon réseau. Rien du niveau ne change.' }),
     screen, log, answers,
+    ...(dialogue.nodes.some(node => node.kind === 'net') ? [h('label', { className: 'term-hint' }, 'Réseau : ', network)] : []),
+    tests,
     h('label', { className: 'term-hint' }, truth, ' Les conditions sont vraies (sinon : « non »)'),
     button('Recommencer', restart, 'Rejouer le dialogue depuis le départ', { dlgTestRestart: '' }));
   restart();

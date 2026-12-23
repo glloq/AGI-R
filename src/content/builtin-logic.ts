@@ -1,3 +1,4 @@
+import { armPlaces } from './parts';
 import { mobileRobot } from './mobile-robots';
 import type { Room } from './room';
 
@@ -15,20 +16,49 @@ export interface BuiltinBehaviour {
   readonly sentences: readonly string[];
   /** The object it follows, when its behaviour waits for another one (`on`). */
   readonly source?: string | undefined;
+  /** LOGIQUE-1 (docs/163): the other objects it waits for (the points of a route), and those it acts on (an arm). */
+  readonly follows?: readonly string[] | undefined;
+  readonly serves?: readonly string[] | undefined;
 }
 
 type Entity = Room['entities'][number];
 const n = (value: number) => String(Math.round(value * 100) / 100).replace('.', ',');
 const s = (value: number) => `${n(value)} s`;
 
+export const PART_WORDS = { cube: 'cube', cylinder: 'cylindre', cone: 'cône', frustum: 'tronc de cône', prism: 'prisme', pyramid: 'pyramide', icosphere: 'icosphère', polygon: 'polygone', granules: 'granulés' } as const;
+
+/** What a machine of a production line does by itself (lot USINE-1, docs/161). */
+function lineWords(entity: Entity, quoted: (id: string) => string): { kind: string; sentences: string[] } | undefined {
+  const mechanism = entity.mechanism;
+  switch (mechanism?.type) {
+    case 'part-source': return { kind: 'Arrivée de pièces', sentences: [`Toutes les ${s(mechanism.every)} : laisse tomber une pièce (${PART_WORDS[mechanism.shape]}) si la place dessous est libre${mechanism.colors.length > 1 ? `, d’une couleur au hasard parmi ${mechanism.colors.length}` : ''}`, `${mechanism.count} pièces en tout : une pièce enlevée au bout, ou restée 20 s au sol loin de R-01, revient ici`] };
+    case 'part-station': return { kind: 'Machine de ligne', sentences: [`Quand une pièce passe dessous : la retient ${s(mechanism.seconds)}${mechanism.shape ? `, en fait : ${PART_WORDS[mechanism.shape]}` : ''}${mechanism.color ? ', la repeint' : ''}, puis la laisse repartir`] };
+    case 'part-merge': return { kind: 'Priorité de croisement', sentences: [`Quand plusieurs pièces arrivent : une seule entre à la fois, ${{ alternate: 'chaque tapis à son tour', arrival: 'la première arrivée d’abord', straight: 'd’abord celle qui va tout droit' }[mechanism.mode]}`] };
+    case 'part-arm': if (mechanism.from) return { kind: 'Bras à fourches', sentences: [
+      `Quand ${[...mechanism.onto, ...mechanism.empties ?? []].map(quoted).join(' ou ')} arrive avec des palettes vides : les range sur ${mechanism.stock ? quoted(mechanism.stock) : 'sa pile'}`,
+      `Quand ${mechanism.from.map(quoted).join(' ou ')} apporte une palette chargée : la pose sur ${mechanism.onto.map(quoted).join(' ou ')} (${mechanism.columns * mechanism.rows} places), puis lui rend une palette vide`,
+      'Quand R-01 est à la place de la palette : attend qu’il parte'] };
+      return { kind: 'Bras de palettisation', sentences: [
+      ...(mechanism.stock ? [`Quand un véhicule arrive sans palette : lui en pose une de ${quoted(mechanism.stock)} ; quand il apporte une pile neuve : la range d’abord`] : []),
+      `Quand une pièce est arrêtée au bout d’un tapis à sa portée : la pose sur ${mechanism.onto.map(quoted).join(' ou ')} (${mechanism.columns * mechanism.rows * mechanism.layers} pièces au plus)`,
+      'Quand R-01 est à la place de la pièce : attend qu’il parte'] };
+    case 'part-stock': return { kind: 'Pile de palettes', sentences: [`Quand il reste ${mechanism.low} palette${mechanism.low > 1 ? 's' : ''}${mechanism.low ? ' ou moins' : ''} : sa sortie demande une pile neuve`] };
+    case 'part-exit': return { kind: 'Enlèvement des pièces', sentences: ['Quand une pièce y arrive : l’enlève, elle repart de son arrivée ; la palette part après la dernière', ...(mechanism.stock ? [`Tant que son entrée est active : un véhicule vide arrêté y reçoit une pile neuve pour ${quoted(mechanism.stock)}`] : [])] };
+    default: return undefined;
+  }
+}
+
 export function builtinBehaviours(entities: readonly Entity[], name: (id: string) => string): BuiltinBehaviour[] {
   const quoted = (id: string) => `« ${name(id)} »`;
   const out: BuiltinBehaviour[] = [];
+  const loads = new Set(entities.flatMap(entity => entity.mechanism?.type === 'part-arm' ? armPlaces(entity.mechanism) : []));
   for (const entity of entities) {
     const sentences: string[] = [];
     let source: string | undefined;
     let kind = '';
     const trap = entity.trap;
+    const words = lineWords(entity, quoted);
+    if (words) { kind = words.kind; sentences.push(...words.sentences); }
     if (trap) {
       kind = 'Plateforme piège';
       if (trap.kind === 'collapse') sentences.push(`Quand R-01 reste ${s(trap.after)} dessus : tremble, tombe et revient ${s(trap.back)} après`);
@@ -48,6 +78,8 @@ export function builtinBehaviours(entities: readonly Entity[], name: (id: string
       else if (route.mode === 'auto') sentences.push(`Quand R-01 monte dessus : va au dernier point ; revient ${s(route.dwell)} après son départ`);
       else if (route.on) { source = route.on; sentences.push(`Tant que ${quoted(route.on)} est actif : va au dernier point ; sinon revient`); }
       else sentences.push('Attend un objet qui la commande (aucun choisi)');
+      route.legs?.forEach((leg, index) => { if (leg.on) sentences.push(`Au point ${index + 1} : repart quand ${quoted(leg.on)} est actif`); });
+      if (loads.has(entity.id)) sentences.push('Quand un autre véhicule de la même ligne est devant lui : s’arrête derrière');
     }
     if (entity.spring) { kind ||= 'Tremplin'; sentences.push(`Quand R-01 arrive dessus : le projette à ${n(entity.spring.height)} m`); }
     if (entity.slime) {
@@ -68,7 +100,9 @@ export function builtinBehaviours(entities: readonly Entity[], name: (id: string
       if (mechanism.start) sentences.push(`Au début du niveau : R-01 est dedans ; elle s’ouvre quand le joueur clique ou roule (${s(mechanism.openSeconds)})`);
       sentences.push(`Tant que R-01 est posé sur ses contacts : recharge sa batterie (pleine en ${s(mechanism.rechargeSeconds)})`);
     }
-    if (sentences.length) out.push({ entity: entity.id, kind, sentences, ...(source ? { source } : {}) });
+    const follows = [...new Set([...route?.legs?.flatMap(leg => leg.on ?? []) ?? [], ...(mechanism?.type === 'part-arm' ? [...mechanism.from ?? [], ...mechanism.empties ?? []] : [])])];
+    const serves = [...new Set(mechanism?.type === 'part-arm' ? [...mechanism.onto, ...(mechanism.stock ? [mechanism.stock] : [])] : mechanism?.type === 'part-exit' && mechanism.stock ? [mechanism.stock] : [])];
+    if (sentences.length) out.push({ entity: entity.id, kind, sentences, ...(source ? { source } : {}), ...(follows.length ? { follows } : {}), ...(serves.length ? { serves } : {}) });
   }
   return out;
 }
