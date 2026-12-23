@@ -97,6 +97,25 @@ export function placeOn(room: Pick<Room, 'entities'>, entity: Entity, hit: Surfa
     : { entity: placed, valid: true };
 }
 
+/** An element that stands on the floor (an exit), set near a control in the same room, wherever that control is fixed. */
+export function placeOnFloorNear(room: Pick<Room, 'entities'>, entity: Entity, anchor: Entity, grid: number): Entity | undefined {
+  const [x, y, z] = anchor.position;
+  const near = Math.max(anchor.size[0], anchor.size[2]) / 2 + Math.max(entity.size[0], entity.size[2]) / 2 + 0.3;
+  // First with the room for R-01 to stand between the two, nearer only when nothing else fits.
+  for (const away of [near + 0.6, near + 1, near + 0.3, near]) {
+    for (const [dx, , dz] of [[0, 0, 1], [0, 0, -1], [1, 0, 0], [-1, 0, 0]] as const) {
+      // Nothing between them: not on the other side of a wall.
+      const between = surfaceHit(room, [x, y, z], [dx, 0, dz], anchor.id);
+      if (between && Math.hypot(between.point[0] - x, between.point[2] - z) < away) continue;
+      const hit = surfaceHit(room, [x + dx * away, y, z + dz * away], [0, -1, 0], anchor.id);
+      if (hit?.entity.structure !== 'floor') continue;
+      const placed = placeOn(room, entity, hit, 'any', grid);
+      if (placed.valid) return { ...placed.entity, parent: hit.entity.id };
+    }
+  }
+  return undefined;
+}
+
 /**
  * A small element set beside another one (LIENS-8, docs/140): on the same wall, else on the ground
  * around it, at the first free place. Undefined when nothing fits: the caller places it as usual.

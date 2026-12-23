@@ -479,7 +479,10 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const goal = commands && ['door', 'exit'].includes(picked?.mechanism?.type ?? '');
     const how = mode ?? (goal ? 'do' : starts ? 'when' : commands ? 'do' : undefined);
     const when: Trigger = chosen?.when ?? ((how === 'when' && starts?.make()) || defaultTrigger(picked?.id));
-    const target = objects().find(item => item.id !== picked?.id && objectActions(room!, item).length);
+    // LIENS-35 (docs/140): the light of a cabinet comes with it: something of the level's own first.
+    const own = new Set(picked ? [picked.id, ...room.links.filter(link => link.from === picked.id).map(link => link.to)] : []);
+    const free = objects().filter(item => item.id !== picked?.id && objectActions(room!, item).length);
+    const target = free.find(item => !own.has(item.id) && !(picked?.assembly && item.assembly === picked.assembly)) ?? free[0];
     const first: Step = chosen?.step ?? ((how === 'do' && commands?.make()) || (target && objectActions(room, target)[0]?.make()) || { do: 'wait', seconds: 1 });
     const name = picked ? (how === 'do' ? `Commander ${picked.label}` : `Quand ${picked.label}`) : 'Nouvelle réaction';
     const id = freshId(name, roomIds(room));

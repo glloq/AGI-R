@@ -43,6 +43,9 @@
 
 .zia-phone { position: absolute; right: 12px; top: 60px; bottom: 76px; z-index: 8; width: min(300px, calc(100% - 24px)); max-height: 560px; display: flex; flex-direction: column;
   border-radius: 26px; border: 6px solid #1b1f1e; background: #0d1512; color: #eaf5ec; box-shadow: 0 10px 30px rgba(0, 0, 0, .55); overflow: hidden; font: .88rem/1.35 system-ui, sans-serif; }
+/* LIENS-32 (docs/140): the phone stays open beside the control being set — the clue is often in it. */
+.stage:has(.zia-phone:not([hidden])) .focus-panel { z-index: 9; }
+@media (min-width: 900px) { .stage:has(.zia-phone:not([hidden])) .focus-panel { right: 324px; max-width: calc(100% - 348px); } }
 .zia-phone-head { display: flex; align-items: center; gap: 8px; padding: 10px 10px 8px; background: #17251d; }
 .zia-phone-titles { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .zia-phone-name { color: #a6ff3a; letter-spacing: .08em; }

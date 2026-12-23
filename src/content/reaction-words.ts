@@ -6,6 +6,7 @@ import { behaviours } from './animation/behaviours';
 import { properties } from './animation/properties';
 import { motionDuration } from './reaction-clips';
 import { plainNumber, plainSeconds } from './mechanism-summary';
+import { hasSteps, stepWords } from './mechanism-traits';
 import { ports, signalKind, type Entity, type Room } from './room';
 import { slimeEventsOf, slimeEventWords, slimeOrders, slimeOrderWords, capsuleEvents, capsuleEventWords, comparisonWords, terminalEventWords, terminalOpWords, walkSteps, type Comparison, type Condition, type Memory, type Motion, type MotionTrack, type Reaction, type RobotCommand, type Step, type Term, type Trigger } from './reactions';
 import { inputName } from './wiring-graph';
@@ -44,6 +45,9 @@ const memoryName = (room: ReactionRoom, id: string) => { const item = memoryOf(r
 const clipName = (room: ReactionRoom, id: string) => { const item = clipOf(room, id); return item ? quoted(item.label) : '(animation supprimée)'; };
 const seconds = (value: number) => plainSeconds(value);
 const compared = (mode: Comparison, value: number) => `${comparisonWords[mode]} ${plainNumber(value)}`;
+/** The number of an object: « vaut 3 », or « est au cran 3 » for a lever, a selector… (LIENS-35). */
+const objectCompared = (entity: Pick<Entity, 'mechanism'> | undefined, mode: Comparison, value: number) =>
+  hasSteps(entity?.mechanism) && Number.isInteger(value) ? `${stepWords[mode]} ${value}` : compared(mode, value);
 
 // ---- What objects can do in a reaction ---------------------------------------------------------
 
@@ -85,7 +89,12 @@ const stateWords: Partial<Record<NonNullable<Entity['mechanism']>['type'], State
   conveyor: ['se met à tourner', 's’arrête', 'tourne', 'ne tourne pas'],
   decal: ['apparaît', 'disparaît', 'est visible', 'n’est pas visible'],
 };
+/** What a terminal says « oui » to: its game won, or its question answered (LIENS-31). */
+const solvedWords = (game: boolean): StateWords => game
+  ? ['voit son jeu gagné', 'revient à zéro', 'a son jeu gagné', 'n’a pas son jeu gagné']
+  : ['reçoit la bonne réponse', 'revient à zéro', 'a reçu la bonne réponse', 'n’a pas reçu la bonne réponse'];
 const wordsOf = (entity: Pick<Entity, 'mechanism'> | undefined): StateWords =>
+  entity?.mechanism?.type === 'terminal' ? solvedWords(entity.mechanism.grid !== undefined) :
   detects(entity) ? ['détecte', 'ne détecte plus', 'détecte', 'ne détecte pas']
     : (entity?.mechanism && stateWords[entity.mechanism.type]) ?? ['passe à oui', 'passe à non', 'est à oui', 'est à non'];
 /** What the player does to it: a key is picked up, a block pushed, anything else operated. */
@@ -164,7 +173,7 @@ export function objectTriggers(entity: Pick<Entity, 'id' | 'mechanism' | 'slime'
   } else if (kind === 'number') {
     choices.push(
       { value: 'changes', label: 'change', make: () => ({ on: 'changes', entity: id }) },
-      { value: 'reaches', label: 'atteint…', make: () => ({ on: 'reaches', entity: id, compare: 'equal', value: 1 }) },
+      { value: 'reaches', label: hasSteps(entity.mechanism) ? 'arrive au cran…' : 'atteint…', make: () => ({ on: 'reaches', entity: id, compare: 'equal', value: 1 }) },
     );
   }
   // HJ-5: a capsule tells when it starts recharging R-01, and when the battery is full.
@@ -196,7 +205,7 @@ export function objectTerms(entity: Pick<Entity, 'id' | 'mechanism'>): Choice<Te
       { value: 'no', label: not, make: () => ({ entity: id, is: false }) },
     ];
   }
-  if (kind === 'number') return (['equal', 'at-least', 'at-most'] as const).map(compare => ({ value: compare, label: `${comparisonWords[compare]}…`, make: () => ({ entity: id, compare, value: 1 }) }));
+  if (kind === 'number') return (['equal', 'at-least', 'at-most'] as const).map(compare => ({ value: compare, label: `${(hasSteps(entity.mechanism) ? stepWords : comparisonWords)[compare]}…`, make: () => ({ entity: id, compare, value: 1 }) }));
   return [];
 }
 
@@ -209,7 +218,7 @@ export function triggerText(room: ReactionRoom, trigger: Trigger): string {
     case 'turns-off': return `${entityName(room, trigger.entity)} ${wordsOf(entityOf(room, trigger.entity))[1]}`;
     case 'held': return `${entityName(room, trigger.entity)} ${wordsOf(entityOf(room, trigger.entity))[2]} depuis ${seconds(trigger.seconds)}`;
     case 'changes': return `${entityName(room, trigger.entity)} change`;
-    case 'reaches': return `${entityName(room, trigger.entity)} ${trigger.compare === 'equal' ? `atteint ${plainNumber(trigger.value)}` : compared(trigger.compare, trigger.value)}`;
+    case 'reaches': return `${entityName(room, trigger.entity)} ${trigger.compare === 'equal' ? `${hasSteps(entityOf(room, trigger.entity)?.mechanism) ? 'arrive au cran' : 'atteint'} ${plainNumber(trigger.value)}` : objectCompared(entityOf(room, trigger.entity), trigger.compare, trigger.value)}`;
     case 'clip-starts': return `${clipName(room, trigger.clip)} commence`;
     case 'clip-ends': return `${clipName(room, trigger.clip)} se termine`;
     case 'level-starts': return 'le niveau commence';
@@ -246,7 +255,7 @@ export function termText(room: ReactionRoom, term: Term): string {
   if ('entity' in term) {
     const name = entityName(room, term.entity);
     if ('is' in term) return `${name} ${wordsOf(entityOf(room, term.entity))[term.is ? 2 : 3]}`;
-    return `${name} ${compared(term.compare, term.value)}`;
+    return `${name} ${objectCompared(entityOf(room, term.entity), term.compare, term.value)}`;
   }
   const name = memoryName(room, term.memory);
   if ('is' in term) return `${name} ${term.is ? 'est à oui' : 'est à non'}`;

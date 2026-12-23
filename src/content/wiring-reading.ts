@@ -4,6 +4,7 @@ import type { AnimationClip, Animations } from './animation/schema';
 import { clipUsage, type ClipUsage } from './animation/usage';
 import { cueLabels } from './animation/words';
 import { plainNumber, plainSeconds } from './mechanism-summary';
+import { hasSteps, stepWords } from './mechanism-traits';
 import { gatePorts, ports, type Entity, type Mechanism, type Room } from './room';
 import { comparesWith } from './signal-compare';
 import { inputName, wiringGraph } from './wiring-graph';
@@ -141,6 +142,8 @@ export interface SentenceField {
   readonly value: number | string;
   /** As the sentence writes it: « 3 », « 0,5 », « vaut au moins ». */
   readonly text: string;
+  /** The number compared is a step of a control: « est au cran » instead of « vaut ». */
+  readonly steps?: true;
 }
 /** A sentence in pieces: plain words, and the settings that can be changed in place. */
 export type Piece = string | SentenceField;
@@ -162,7 +165,7 @@ export const comparisonModes = { equal: 'vaut', 'at-least': 'vaut au moins', 'at
 const asMuch = (words: string) => `${words} autant que`;
 
 /** What a comparator asks, in pieces: « vaut 3 », « vaut au moins 3 », « est entre 2 et 4 ». */
-function comparisonPieces(block: string, mechanism: Extract<Mechanism, { type: 'compare' }>, negate: boolean, other?: string): Piece[] {
+function comparisonPieces(block: string, mechanism: Extract<Mechanism, { type: 'compare' }>, negate: boolean, other?: string, steps = false): Piece[] {
   const margin = mechanism.tolerance ? ` (à ${plainNumber(mechanism.tolerance)} près)` : '';
   const mode = (text: string): SentenceField => ({ block, kind: 'mode', value: mechanism.mode, text });
   // Two numbers compared with each other (v32): « vaut au moins autant que « Total » ».
@@ -172,6 +175,11 @@ function comparisonPieces(block: string, mechanism: Extract<Mechanism, { type: '
   }
   const value = amount(block, 'value', mechanism.value ?? 0);
   const list = (mechanism.values ?? []).map(plainNumber);
+  if (steps && !margin && mechanism.mode !== 'one-of' && Number.isInteger(mechanism.value ?? 0)) {
+    if (mechanism.mode === 'between') return cat(`${negate ? 'n’est pas' : 'est'} entre les crans `, value, ' et ', amount(block, 'max', mechanism.max ?? mechanism.value ?? 0));
+    if (negate) return cat({ equal: 'n’est pas au cran ', 'at-least': 'est sous le cran ', 'at-most': 'est au-dessus du cran ' }[mechanism.mode], value);
+    return cat({ ...mode(stepWords[mechanism.mode]), steps: true }, ' ', value);
+  }
   switch (mechanism.mode) {
     case 'equal': return negate ? cat('ne vaut pas ', value, margin) : cat(mode(comparisonModes.equal), ' ', value, margin);
     case 'at-least': return negate ? cat('vaut moins de ', value) : cat(mode(comparisonModes['at-least']), ' ', value);
@@ -254,7 +262,7 @@ function readCondition(room: ReadRoom, entity: Pick<Entity, 'id' | 'label' | 'me
   if (mechanism.type === 'compare') {
     const origin = through('in');
     const other = through('with');
-    if (origin && emits(origin) === 'number') return { pieces: cat(`${quoted(origin.label)} `, comparisonPieces(entity.id, mechanism, negate, other && emits(other) === 'number' ? quoted(other.label) : undefined)) };
+    if (origin && emits(origin) === 'number') return { pieces: cat(`${quoted(origin.label)} `, comparisonPieces(entity.id, mechanism, negate, other && emits(other) === 'number' ? quoted(other.label) : undefined, hasSteps(origin.mechanism))) };
   }
   if (mechanism.type === 'sequence') {
     // The same input every time: « trois fois ».

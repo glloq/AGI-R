@@ -4196,7 +4196,9 @@ export class World {
       const distance = Math.hypot(point[0] - eye[0], point[1] - eye[1], point[2] - eye[2]);
       if (distance > (interactive ? this.size.reach : INSPECT_RANGE)) continue;
       // A control is reached by the arm (robot layer), a plaque is read by sight (light).
-      if (this.obstruction(eye, point, 0, entity.id, interactive ? 'robot' : 'opaque') >= 1) found.push({ entity, distance, control: interactive, order });
+      if (this.obstruction(eye, point, 0, entity.id, interactive ? 'robot' : 'opaque') < 1) continue;
+      // A locked exit has nothing to offer E: a control beside it comes first (LIENS-33, docs/140).
+      found.push({ entity, distance, control: interactive && (entity.mechanism?.type !== 'exit' || this.canExit(entity)), order });
     }
     return found.sort((a, b) => Number(b.control) - Number(a.control) || a.distance - b.distance || b.order - a.order)
       .map(({ entity }) => entity);

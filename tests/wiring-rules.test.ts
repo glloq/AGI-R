@@ -303,7 +303,7 @@ test('un nombre devient une condition par un seuil ; le même seuil sert deux r�
   expect(second.room.entities.filter(entity => entity.mechanism?.type === 'compare')).toHaveLength(1);
   // A threshold, then a value for a number: « vaut 1 » sets the speed.
   const speed = done(writeRule(current, { conditions: [{ source: lever, compare: { mode: 'equal', value: 1 } }], steps: [{ action: pick(current, 'tapis/speed'), value: { high: 2, low: 0 } }] }));
-  expect(speed.text).toBe('Quand « Manette » vaut 1 : Régler la vitesse de « Tapis » à 2 (sinon 0) (blocs ajoutés en coulisses : « Manette = 1 », « Valeur · Tapis »). Ctrl+Z pour revenir.');
+  expect(speed.text).toBe('Quand « Manette » est au cran 1 : Régler la vitesse de « Tapis » à 2 (sinon 0) (blocs ajoutés en coulisses : « Manette = 1 », « Valeur · Tapis »). Ctrl+Z pour revenir.');
   roomSchema.parse(speed.room);
   const between = done(writeRule(current, { conditions: [{ source: lever, compare: { mode: 'between', value: 0.2, max: 0.6 } }, { source: source(current, 'a') }], steps: [{ action: pick(current, 'lampe/in'), hold: 'toggle' }] }));
   expect(between.text).toContain('Quand « Manette » est entre 0,2 et 0,6 et « Plaque » est actif : Allumer « Lampe » en l’inversant à chaque fois');

@@ -22,7 +22,7 @@ test('l’objet choisi : proposé en premier dans Meshs, retrouvé en revenant ;
   await expect(box).toContainText('Interrupteur du sas');
   await box.locator('[data-dlg-object-add]').click();
   await expect(box.locator('[data-dlg-object-open]')).toHaveCount(1);
-  await expect(page.locator('[data-dlg-reaction]')).toContainText('Dialogue : Interrupteur du sas');
+  await expect(page.locator('[data-dlg-reaction]')).toHaveText('Quand on actionne « Interrupteur du sas »');
 });
 
 test('supprimer un objet qui sert ailleurs : où il sert, « Ouvrir », puis supprimer avec ses liens et annuler', async ({ page }) => {

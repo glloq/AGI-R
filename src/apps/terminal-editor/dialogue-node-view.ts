@@ -1,8 +1,8 @@
 import type { AiCastId } from '../../content/ai-cast';
 import { consoleFaces } from '../../content/console-faces';
-import { comesBack, nodeOuts, type NodeOut } from '../../content/dialogue-edit';
+import { comesBack, dialogueStarters, nodeOuts, type NodeOut } from '../../content/dialogue-edit';
 import { DIALOGUE_LIMITS, DIALOGUE_LOOPS, DIALOGUE_WAIT_LOOKS, exitTargets, speakerOf, type Dialogue, type DialogueNode } from '../../content/dialogues';
-import { conditionText } from '../../content/reaction-words';
+import { conditionText, triggerText } from '../../content/reaction-words';
 import type { Room } from '../../content/room';
 import { artworkNames } from '../../content/surface-materials';
 import { ZIA_DIRECTIONS, ZIA_MOODS } from '../../content/zia';
@@ -72,7 +72,12 @@ export function nodeText(room: Room, dialogue: Dialogue, node: DialogueNode, spe
   const details: (string | undefined)[] = [];
   const set = (words: string, max = 3, short = words) => { full = words; lines = wrap(words, CHARS, max); far = short; };
   switch (node.kind) {
-    case 'start': set('lancé par Orchestrer', 1, 'Départ'); break;
+    case 'start': {
+      // LIENS-30 (docs/140): what launches it, in the words of « Orchestrer ».
+      const when = dialogueStarters(room, dialogue.id).flatMap(reaction => reaction.when.map(trigger => triggerText(room, trigger)));
+      set(when.length ? `quand ${when.join(' ou ')}` : 'pas encore lancé', 2, 'Départ');
+      break;
+    }
     case 'end': set(node.send ? `envoie « ${node.send} »` : 'la conversation s’arrête', 2, node.send ?? 'Fin'); break;
     case 'say': {
       const text = node.text ?? (node.say ? ziaSays(node.say, node.mood ?? 'neutral', 0, room.ziaReplies, node.direction, speaker)?.text ?? node.say : '');
