@@ -40,7 +40,7 @@ export function cubesRoom(): Room {
       for (const x of [2.6, 4.9]) add({ id: `pied-${x === 2.6 ? 1 : 2}`, label: 'Pied du tapis du haut', position: [x, 0.89, WELDING], size: [0.1, 1.78, 0.44], color: '#2c343a', solid: true } as Entity);
       put('kit:part-chute', 'arrivee-tubes', 'Arrivée des cylindres', [-5.5, WELDING], { position: [-5.5, 2.1, WELDING], mechanism: { type: 'part-source', shape: 'cylinder', colors: ['#5be36b', '#c58cff'], count: 8, every: 2.5, size: 0.24 } });
       station('part-gate', 'butee', 'Butée de retenue', -4.3, 1);
-      station('part-welder', 'soudure', 'Poste de soudure', -2.7, 3, [{ kind: 'power' }, { kind: 'extract' }, { kind: 'gas' }]);
+      station('part-welder', 'soudure', 'Poste de soudure', -2.7, 3, [{ kind: 'power' }, { kind: 'extract' }, { kind: 'gas' }], { mark: 'weld' });
       station('part-scale', 'balance', 'Balance de contrôle', -1, 1.5);
       station('part-lift', 'elevateur', 'Élévateur de pièces', 0.8, 3, [{ kind: 'cabinet', side: 'front' }], { passage: 'lift' });
       add({ id: 'enlevement-haut', label: 'Enlèvement des pièces soudées', position: [5.3, 2.2, WELDING], size: [0.6, 0.8, 0.8], color: '#4cd9ff', solid: false, mechanism: { type: 'part-exit' } } as Entity);

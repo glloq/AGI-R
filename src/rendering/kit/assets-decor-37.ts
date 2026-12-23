@@ -4,7 +4,7 @@ import { SHAPES } from '../parts/shapes';
 import { mix, Mesher, rgb, type RGB, type Vec3 } from './mesher';
 import { alarm, black, copper, darkSteel, glass, hazard, shades, skin, steel, white, type Builder } from './parts';
 import { bake } from './posed';
-import { brush, bump, grow, HIDDEN, hood, type Model, pane, place, puff, rigOf, smooth, spin, spot, still, tunnel, warning, X, Y, Z } from './machine-rig';
+import { bump, grow, HIDDEN, hood, type Model, pane, place, puff, rigOf, smooth, spin, spot, still, tunnel, warning, X, Y, Z } from './machine-rig';
 
 /*
  * Lot 37 of the kit: the machines of a production line (lot USINE-1, docs/161, ADR 0233). They stand
@@ -71,21 +71,44 @@ const wash: Model = {
   build(color) {
     const c = shades(color);
     const m = new Mesher();
-    tunnel(m, this.size, color);
-    pane(m, 0, 1.06, 0.7, 0.24, 0.5, mix(c.dark, water, 0.45));
-    // The water tank on the roof and its pipe.
+    // The basin under the belt, its low splash guards: the piece and the brushes are seen at work.
+    for (const side of [-1, 1]) {
+      m.box([0, 0.05, side * 0.42], [1.2, 0.1, 0.16], darkSteel);
+      m.box([0, 0.36, side * 0.45], [1.16, 0.52, 0.08], c.base);
+      m.box([0, 0.66, side * 0.45], [1.16, 0.09, 0.03], mix(c.light, water, 0.5));
+      for (const x of [-0.54, 0.54]) m.box([x, 0.94, side * 0.45], [0.08, 0.64, 0.08], c.dark);
+    }
+    m.box([0, 0.24, 0], [1.1, 0.14, 0.82], darkSteel);
+    m.face([0, 0.31 + skin, 0], [1.02, 0, 0.74], 1, 1, water);
+    // The roof that carries the brushes, its tank, and the pump that brings the water up again.
+    m.box([0, 1.25, 0], [1.2, 0.08, 1], c.base);
     m.prism([0, 1.33, -0.18], 0, -0.4, 0.4, 0.07, 8, white);
-    m.tube([0.44, 1.3, -0.18], [0.44, 0.2, -0.47], 0.02, 6, copper);
-    for (let k = 0; k < 3; k++) m.box([-0.3 + k * 0.3, 0.85, 0], [0.03, 0.03, 0.62], steel);
-    return [m, brush(0.62, 0.12, rgb('#2c6fb0'), white), brush(0.62, 0.12, rgb('#2c6fb0'), white), ...Array.from({ length: DROPS }, () => puff(0.028, water))];
+    m.tube([0.46, 1.33, -0.18], [0.46, 0.4, -0.52 + 0.04], 0.02, 6, copper);
+    m.box([0.46, 0.36, -0.48], [0.16, 0.14, 0.04], darkSteel);
+    // Two ramps of nozzles across the belt.
+    for (const x of [-0.42, 0.42]) {
+      m.box([x, 1.1, 0], [0.04, 0.04, 0.8], steel);
+      for (const z of [-0.24, 0, 0.24]) m.box([x, 1.065, z], [0.03, 0.04, 0.03], copper);
+    }
+    warning(m, -0.54, 0.54, 0.17, 0.06, 0.49);
+    const upright = () => {
+      const r = new Mesher();
+      r.prism([0, 0, 0], 1, 0.03, 0.62, 0.03, 6, steel);
+      for (let k = 0; k < 6; k++) {
+        const a = k * Math.PI / 3, [x, z] = [Math.cos(a), Math.sin(a)];
+        r.orientedBox([x * 0.075, 0.18, z * 0.075], [[x, 0, z], [0, 1, 0], [-z, 0, x]], [0.05, 0.15, 0.032], k % 2 ? white : rgb('#2c6fb0'));
+      }
+      return r;
+    };
+    return [m, upright(), upright(), ...Array.from({ length: DROPS }, () => puff(0.024, water))];
   },
   pose({ run, going }, out) {
     place(out[0]!, 0, 0, 0);
-    place(out[1]!, -0.32, 0.93, 0, Z, -run * 7);
-    place(out[2]!, 0.32, 0.93, 0, Z, run * 7);
+    place(out[1]!, 0, 0.58, -0.27, Y, -run * 7);
+    place(out[2]!, 0, 0.58, 0.27, Y, run * 7);
     for (let k = 0; k < DROPS; k++) {
       const t = (run * 1.7 + k / DROPS) % 1;
-      place(out[3 + k]!, -0.52 + (k * 0.41 % 1) * 1.04, 0.84 - 0.3 * t * t, k % 2 ? 0.34 : -0.34, X, 0, going > 0.1 ? 1 - t * 0.4 : HIDDEN);
+      place(out[3 + k]!, (k % 2 ? 0.42 : -0.42) + 0.1 * t * (k % 3 - 1), 1.03 - 0.5 * t * t - 0.05 * t, (k * 0.41 % 1 - 0.5) * 0.56, X, 0, going > 0.1 ? 1 - t * 0.3 : HIDDEN);
     }
   },
 };
@@ -171,17 +194,32 @@ const cool: Model = {
 const polish: Model = {
   size: [1.2, 1.4, 1],
   build(color) {
+    const c = shades(color);
     const m = new Mesher();
-    tunnel(m, this.size, color);
-    pane(m, 0, 1.06, 0.7, 0.24, 0.5, mix(shades(color).dark, white, 0.3));
-    // A soft wheel that turns over the pieces, with a coloured mark on each quarter.
-    const wheel = (tint: RGB) => {
+    // An open bench: a beam over the belt holds two wheels that rub the top of the pieces.
+    for (const side of [-1, 1]) {
+      m.box([0, 0.05, side * 0.42], [1.2, 0.1, 0.16], darkSteel);
+      m.box([0, 0.33, side * 0.45], [1.16, 0.46, 0.08], c.base);
+      m.box([0, 0.86, side * 0.45], [0.16, 0.62, 0.08], c.base);
+    }
+    m.box([0, 1.24, 0], [0.9, 0.16, 0.98], c.base);
+    m.box([0, 1.36, -0.1], [0.5, 0.08, 0.4], darkSteel);
+    for (const x of [-0.29, 0.29]) {
+      // The guard round the top of the wheel, its two arms, its motor behind.
+      for (const z of [-0.14, 0.14]) m.box([x, 1.06, z], [0.07, 0.24, 0.03], steel);
+      m.prism([x, 0.99, 0], 2, -0.36, -0.155, 0.075, 8, c.dark);
+      m.box([x, 1.17, 0], [0.34, 0.03, 0.2], c.light);
+    }
+    // Where the dust goes: a tray each side of the belt.
+    for (const side of [-1, 1]) m.box([0, 0.57, side * 0.4], [0.9, 0.03, 0.12], darkSteel);
+    warning(m, -0.54, 0.54, 0.17, 0.06, 0.49);
+    const wheel = () => {
       const w = new Mesher();
-      w.prism([0, 0, 0], 1, -0.035, 0.035, 0.24, 12, tint);
-      w.prism([0, 0, 0], 1, 0.035, 0.12, 0.05, 8, steel);
-      for (let k = 0; k < 4; k++) {
+      w.prism([0, 0, 0], 2, -0.1, 0.1, 0.23, 14, rgb('#e7d7b2'));
+      w.prism([0, 0, 0], 2, -0.13, 0.13, 0.05, 6, steel);
+      for (const side of [-1, 1] as const) for (let k = 0; k < 4; k++) {
         const a = k * Math.PI / 2;
-        w.orientedBox([0.14 * Math.cos(a), -0.037, 0.14 * Math.sin(a)], [[Math.cos(a), 0, Math.sin(a)], [0, 1, 0], [-Math.sin(a), 0, Math.cos(a)]], [0.09, 0.004, 0.02], alarm);
+        w.disc([0.14 * Math.cos(a), 0.14 * Math.sin(a), side * (0.1 + skin)], 2, 0.03, 6, alarm, side);
       }
       return w;
     };
@@ -191,15 +229,18 @@ const polish: Model = {
       s.box([0, 0, 0], [0.014, 0.09, 0.014], fire);
       return s;
     };
-    return [m, wheel(rgb('#e7d7b2')), wheel(rgb('#e7d7b2')), star(), star()];
+    return [m, wheel(), wheel(), star(), star()];
   },
   pose({ run, going, share }, out) {
     place(out[0]!, 0, 0, 0);
-    place(out[1]!, -0.27, 0.86, 0, Y, run * 9);
-    place(out[2]!, 0.27, 0.86, 0, Y, -run * 9);
+    place(out[1]!, -0.29, 0.99, 0, Z, -run * 9);
+    place(out[2]!, 0.29, 0.99, 0, Z, -run * 9);
+    // Sparks under the wheel the piece is under.
+    const at = (share - 0.5) * 1.2;
+    const near = share >= 0 && Math.min(Math.abs(at - 0.29), Math.abs(at + 0.29)) < 0.16;
     for (const k of [0, 1]) {
       const t = (run * 2.3 + k / 2) % 1;
-      place(out[3 + k]!, k ? 0.2 : -0.16, 0.72 + 0.08 * k, k ? 0.3 : -0.3, Z, run * 4, going > 0.1 && share >= 0 ? HIDDEN + bump(t, 0, 0.7) : HIDDEN);
+      place(out[3 + k]!, (at < 0 ? -0.29 : 0.29) - 0.05 - 0.22 * t, 0.77 + 0.1 * t - 0.2 * t * t, k ? 0.08 : -0.08, Z, run * 4, going > 0.1 && near ? HIDDEN + bump(t, 0, 1) : HIDDEN);
     }
   },
 };

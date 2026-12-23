@@ -83,7 +83,7 @@ const STATIONS = [
   ['peinture', 'Cabine de peinture', 'PEINTURE', 'paint-booth', 3.4, { seconds: 3, color: PAINT }],
   ['four', 'Four', 'FOUR', 'heat-tunnel', 6.9, { seconds: 8, passage: 'through', color: HOT }],
   ['refroidissement', 'Tunnel de refroidissement', 'FROID', 'cool-tunnel', 9.8, { seconds: 4.5, passage: 'through', color: PAINT }],
-  ['marquage', 'Marqueur laser', 'MARQUAGE', 'laser-marker', 11.55, { seconds: 2.4 }],
+  ['marquage', 'Marqueur laser', 'MARQUAGE', 'laser-marker', 11.55, { seconds: 2.4, mark: 'engraving' }],
 ] as const;
 /** Their cabinets, and what each is plugged to, on the posts against the north wall (docs/172). */
 const OPTIONS: Readonly<Record<(typeof STATIONS)[number][0], readonly Fitting[]>> = {
@@ -94,6 +94,8 @@ const OPTIONS: Readonly<Record<(typeof STATIONS)[number][0], readonly Fitting[]>
   refroidissement: [{ kind: 'power' }, { kind: 'water' }],
   marquage: [{ kind: 'power' }],
 };
+/** Those of the two arms, low on their feet; the cable of the big one goes by the ground. */
+const ARM_OPTIONS = { bras: [{ kind: 'cabinet', side: 'front' }], fourches: [{ kind: 'cabinet', side: 'front' }, { kind: 'power' }] } satisfies Record<string, Fitting[]>;
 const POSTS = [['borne-1', -0.4, ['broyage', 'presse']], ['borne-2', 5.2, ['peinture', 'four']], ['borne-3', 10.9, ['refroidissement', 'marquage']]] as const;
 /** Laid with its machine, at the end of the room's making. */
 const SENSOR = 'capteur-sortie-marquage';
@@ -221,13 +223,13 @@ export function usineRoom(): Room {
 
       // The line, straight along the wall.
       for (const [id, label, , model, x, work] of STATIONS) put(`kit:${model}`, id, label, [x, LINE], { mechanism: { type: 'part-station', ...work }, fittings: [...OPTIONS[id]] });
-      for (const [id, x] of POSTS) put('kit:utility-post', id, 'Borne de branchement', [x, -6.72]);
+      for (const [id, x] of [...POSTS, ['borne-4', 16.3] as const]) put('kit:utility-post', id, 'Borne de branchement', [x, -6.72]);
       add({ id: 'butee', label: 'Butée de fin de tapis', position: [END + 0.03, 0.58, LINE], size: [0.06, 0.2, 0.6], color: '#e2b13c', solid: true } as Entity);
-      put('kit:stacker-arm', 'bras', 'Bras de palettisation', [END, ARMS], { mechanism: { type: 'part-arm', onto: ['emplacement'], seconds: 2.6, reach: 1.6, columns: 2, rows: 2, layers: 2 } });
+      put('kit:stacker-arm', 'bras', 'Bras de palettisation', [END, ARMS], { mechanism: { type: 'part-arm', onto: ['emplacement'], seconds: 2.6, reach: 1.6, columns: 2, rows: 2, layers: 2 }, fittings: ARM_OPTIONS.bras });
       put('kit:pallet-place', 'emplacement', 'Emplacement de palette', [PLACE, ARMS]);
 
       // The bay: the big arm between the pallet being built and the truck, and the pile of the empty pallets.
-      put('kit:fork-arm', 'fourches', 'Gros bras à fourches', [FORKS, ARMS], { mechanism: { type: 'part-arm', onto: ['camion'], from: ['emplacement'], empties: ['agv-palettes'], stock: 'palettes', seconds: 5.5, reach: 2.8, columns: 2, rows: 3, layers: 1 } });
+      put('kit:fork-arm', 'fourches', 'Gros bras à fourches', [FORKS, ARMS], { mechanism: { type: 'part-arm', onto: ['camion'], from: ['emplacement'], empties: ['agv-palettes'], stock: 'palettes', seconds: 5.5, reach: 2.8, columns: 2, rows: 3, layers: 1 }, fittings: ARM_OPTIONS.fourches });
       put('kit:pallet-stand', 'palettes', 'Pile de palettes vides', [FORKS, ARMS + 2.05], { position: [FORKS, 0.56, ARMS + 2.05], size: [0.86, 1.12, 0.86], mechanism: { type: 'part-stock', count: 8, low: 2 } });
       add(vehicle('pallet-truck', 'camion', 'Camion autonome', [TRUCK, 1], [2, 1.6, 3.9],
         [{ at: [TRUCK, STOP], on: 'camion-plein' }, { at: [TRUCK, NORTH] }, { at: [TUNNEL, NORTH] }, { at: [TUNNEL, -1], wait: 10 }, { at: [TUNNEL, SOUTH] }, { at: [TRUCK, SOUTH], wait: 2 }], 2, 1.2, '#e2a91c'));
@@ -401,5 +403,7 @@ export function usineRoom(): Room {
     if (typeof next === 'string') throw new Error(`Usine : ${next}`);
     return next;
   }, one), made), sensed.room);
-  return withArcade({ ...plugged, links: [...plugged.links, { from: SENSOR, to: `voyant-${SENSOR}` } as Room['links'][number], ...belts.map(to => ({ from: 'ligne-active', to, input: 'in' as const }))] });
+  const wired = plug(plugged, 'fourches', 'power', 'borne-4', 'floor');
+  if (typeof wired === 'string') throw new Error(`Usine : ${wired}`);
+  return withArcade({ ...wired, links: [...wired.links, { from: SENSOR, to: `voyant-${SENSOR}` } as Room['links'][number], ...belts.map(to => ({ from: 'ligne-active', to, input: 'in' as const }))] });
 }

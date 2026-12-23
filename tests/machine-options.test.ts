@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MeshBasicMaterial } from 'three';
 import '../src/runtime/families-all';
 import { fittingBodies } from '../src/content/fitting-place';
 import { otherEnd, plug, plugsOf, plugTargets, portsOf, unplug, withFitting } from '../src/content/fittings';
@@ -11,6 +12,7 @@ import { usineRoom } from '../src/content/maps/usine';
 import { followTubes } from '../src/content/tube-follow';
 import { World } from '../src/runtime/world';
 import { fittingsMesh } from '../src/rendering/kit/fittings';
+import { PartsLot } from '../src/rendering/parts/lot';
 
 const version = usineRoom().schemaVersion;
 const room = (entities: object[], links: object[] = []): Room => roomSchema.parse({
@@ -48,6 +50,9 @@ describe('the options of a machine (USINE-3)', () => {
   it('goes by the ground when asked, and says when something is in the way', () => {
     const between = { id: 'mur', label: 'Mur', position: [2, 1, 0], size: [0.2, 2, 16], color: '#ffffff', solid: true };
     const free = room([press({ fittings: [{ kind: 'air', side: 'front' }] }), post()]);
+    // Skirtings all round the room are one object: they bar nothing in its middle.
+    const skirting = { id: 'plinthes', label: 'Plinthes', position: [0, 0.04, 0], size: [18, 0.08, 18], color: '#ffffff', solid: true, colliders: [{ min: [0, 0, 0], max: [1, 1, 0.001] }, { min: [0, 0, 0.999], max: [1, 1, 1] }] };
+    expect(typeof plug(room([press({ fittings: [{ kind: 'air', side: 'front' }] }), post(), skirting]), 'presse', 'air', 'borne', 'floor')).toBe('object');
     const low = plug(free, 'presse', 'air', 'borne', 'floor') as Room;
     expect(Math.min(...((low.routes![0]! as unknown as { points: number[][] }).points).map(point => point[1]!))).toBeCloseTo(0.018, 3);
     expect(plug(room([press({ fittings: [{ kind: 'air' }] }), post(), between]), 'presse', 'air', 'borne', 'floor')).toMatch(/barre le passage/);
@@ -76,6 +81,55 @@ describe('the options of a machine (USINE-3)', () => {
     expect(portsOf(fitted!)).toEqual([]);
     const all = fittingsMesh([{ kind: 'cabinet' }, { kind: 'power' }, { kind: 'extract' }, { kind: 'gas' }, { kind: 'water' }, { kind: 'air' }], [1.4, 1.8, 1.1]);
     expect(all.triangles).toBeLessThan(600);
+  });
+});
+
+describe('the options of an arm (USINE-3)', () => {
+  it('stay low on its foot, and its cable goes by the ground', () => {
+    const arm = { id: 'bras', label: 'Bras', model: 'stacker-arm', position: [0, 0.65, 0], size: [0.6, 1.3, 0.6], color: '#f2c230', solid: true, mechanism: { type: 'part-arm', onto: [] }, fittings: [{ kind: 'cabinet', side: 'front' }, { kind: 'power' }, { kind: 'air' }] };
+    const now = room([arm, post()]);
+    const its = portsOf(get(now, 'bras'));
+    expect(its.map(item => item.kind)).toEqual(['power', 'air']);
+    for (const { at } of its) expect(at[1]).toBeLessThan(0.3);
+    const [, box] = fittingBodies(get(now, 'bras'));
+    // Its cabinet stands on the ground, in front.
+    expect(box!.position[1] - box!.size[1] / 2).toBeCloseTo(0);
+    expect(box!.position[2]).toBeGreaterThan(0.3);
+    const wired = plug(now, 'bras', 'power', 'borne', 'floor');
+    if (typeof wired === 'string') throw new Error(wired);
+    expect(plugsOf(wired, get(wired, 'bras'), 'power')).toHaveLength(1);
+    expect(fittingsMesh(arm.fittings as Entity['fittings'] & object, [0.6, 1.3, 0.6], true).prims.length).toBeGreaterThan(5);
+  });
+});
+
+describe('what a machine leaves on the pieces (USINE-3)', () => {
+  const line = (more: object = {}) => room([
+    belt(), { id: 'arrivee', label: 'Arrivée', position: [-3.6, 2, 0], size: [0.7, 1, 0.7], color: '#5b8bb0', solid: false, mechanism: { type: 'part-source', shape: 'cube', colors: ['#ff0000'], count: 2, every: 3, size: 0.3 } },
+    press({ id: 'perceuse', position: [-1.5, 0.9, 0], mechanism: { type: 'part-station', seconds: 1, mark: 'hole' } }),
+    press({ id: 'laser', position: [0.5, 0.9, 0], mechanism: { type: 'part-station', seconds: 1, passage: 'through', mark: 'engraving' } }), ...(more as { last?: object[] }).last ?? [],
+  ]);
+  const marks = (world: World, from: number, to: number) => {
+    const seen = new Set<number>();
+    for (let k = 0; k < 60 * 25; k++) { world.step(0, 0, 1 / 60); for (const part of world.parts!.parts) if (part.state === 'belt' && part.at[0] > from && part.at[0] < to) seen.add(part.marks); }
+    return [...seen];
+  };
+  it('adds up from machine to machine, and is kept by a save', () => {
+    const world = new World(line());
+    expect(world.parts!.marking).toBe(true);
+    expect(marks(new World(line()), -3, -2.3)).toEqual([0]);
+    expect(marks(new World(line()), -0.7, -0.3)).toEqual([1]);
+    expect(marks(world, 1.3, 3)).toEqual([3]);
+    const again = World.restore(world.room, structuredClone(world.snapshot()))!;
+    expect(again.parts!.parts.map(part => part.marks)).toEqual(world.parts!.parts.map(part => part.marks));
+  });
+  it('is gone once a machine makes something else of the piece', () => {
+    const last = [press({ id: 'carton', position: [2.6, 0.9, 0], mechanism: { type: 'part-station', seconds: 1, shape: 'cube' } })];
+    expect(marks(new World(line({ last })), 3.4, 3.9)).toEqual([0]);
+  });
+  it('costs nothing where no machine leaves anything', () => {
+    const material = new MeshBasicMaterial();
+    const count = (mark: object) => { const made = new PartsLot(new World(room([belt(), get(line(), 'arrivee'), press({ mechanism: { type: 'part-station', seconds: 1, ...mark } })])).parts!, material); return made.mesh.geometry.getAttribute('position').count; };
+    expect(count({})).toBeLessThan(count({ mark: 'label' }));
   });
 });
 

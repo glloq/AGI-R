@@ -1,5 +1,5 @@
 import {
-  FITTING_LABELS, FITTINGS, otherEnd, plug, plugsOf, plugTargets, SIDE_LABELS, sidesFor, unplug, WAY_LABELS, withFitting, type FittingKind, type FittingSide, type PortKind, type Way,
+  FITTING_LABELS, fittingsFor, otherEnd, plug, plugsOf, plugTargets, SIDE_LABELS, sidesFor, unplug, WAY_LABELS, withFitting, type FittingKind, type FittingSide, type PortKind, type Way,
 } from '../content/fittings';
 import { sideOf } from '../content/fitting-place';
 import { SENSOR_ENDS, withSensor, type SensorEnd } from '../content/part-sensors';
@@ -38,7 +38,7 @@ export function fittingsSection(entity: Entity, room: Room, edit: RoomEdit): HTM
     check.onchange = () => change(current => withFitting(current, entity.id, kind, check.checked));
     const row = el('div', { className: 'fitting-row' }, el('label', {}, check, ` ${FITTING_LABELS[kind]}`));
     if (!fitting) return row;
-    const side = el('select', {}, ...sidesFor(kind).map(value => el('option', { value, selected: value === sideOf(fitting) }, SIDE_LABELS[value])));
+    const side = el('select', {}, ...sidesFor(kind, entity).map(value => el('option', { value, selected: value === sideOf(fitting) }, SIDE_LABELS[value])));
     side.setAttribute('aria-label', `Côté : ${FITTING_LABELS[kind]}`);
     side.dataset.fittingSide = kind;
     side.onchange = () => change(current => withFitting(current, entity.id, kind, true, side.value as FittingSide));
@@ -65,13 +65,15 @@ export function fittingsSection(entity: Entity, room: Room, edit: RoomEdit): HTM
     on.onclick = () => change(current => plug(current, entity.id, kind, to.value, way));
     return el('div', { className: 'fitting-plug' }, to, on);
   };
-  box.append(...FITTINGS.map(line));
+  box.append(...fittingsFor(entity).map(line));
   if (entity.fittings?.some(item => item.kind !== 'cabinet')) {
     const choice = el('select', {}, ...(['high', 'floor'] as const).map(value => el('option', { value, selected: value === way }, WAY_LABELS[value])));
     choice.dataset.plugWay = '';
     choice.onchange = () => { way = choice.value as Way; };
     box.append(el('label', { className: 'settings-slider' }, 'Les tuyaux passent', choice));
   }
+  // A sensor stands at the end of a machine, along its belt: an arm has none.
+  if (entity.mechanism?.type === 'part-arm') { box.append(status); return box; }
   const sensors = el('div', { className: 'platform-choices', role: 'group' }, ...(Object.keys(SENSOR_ENDS) as SensorEnd[]).map(end => {
     const add = el('button', { type: 'button', className: 'platform-choice' }, `+ Capteur ${SENSOR_ENDS[end]}`);
     add.dataset.addSensor = end;

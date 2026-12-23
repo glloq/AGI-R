@@ -1,5 +1,5 @@
 import type { Entity, Mechanism } from '../content/room';
-import { ARM_STEPS, LIFT_HIGH, LIFT_WAYS, liftAt, PUSH_PAST, PUSH_WAYS, PUSHED, SENSED_TINT, type PartShape } from '../content/parts';
+import { ARM_STEPS, LIFT_HIGH, LIFT_WAYS, liftAt, PART_MARKS, PUSH_PAST, PUSH_WAYS, PUSHED, SENSED_TINT, type PartShape } from '../content/parts';
 import { mobileRobot } from '../content/mobile-robots';
 import { GRAVITY, isSlope, surfaceUnderRect } from './terrain';
 
@@ -42,6 +42,8 @@ export interface Part {
   color: string;
   /** Its colour when it came into the machine that paints it. */
   base: string;
+  /** What the machines left on it: one bit for each of `PART_MARKS`. */
+  marks: number;
   /** Its centre; kept far under the level while it waits. */
   readonly at: Position;
   yaw: number;
@@ -67,6 +69,8 @@ const LOST_REACH = 1.5;
 const LIP = 0.035;
 /** Shares of the work between which a machine changes the colour, in so many steps. */
 const TINT = [0.12, 0.88, 12] as const;
+/** Share of the work from which what a machine leaves on the piece is seen. */
+const MARKED = 0.6;
 /** Time an exit takes over each piece, and a source shows it let one go (s). */
 const EXIT_EVERY = 0.14;
 const PULSE = 0.07;
@@ -198,7 +202,7 @@ export class PartFlow {
       || this.belts.some(({ entity: belt }) => ([0, 1, 2] as const).every(axis => Math.abs(entity.position[axis] - belt.position[axis]) < (entity.size[axis] + belt.size[axis]) / 2 + largest))));
     this.sources.forEach(({ entity: { mechanism } }, source) => {
       for (let k = 0; k < mechanism.count; k++) {
-        this.parts.push({ source, size: mechanism.size, state: 'waiting', shape: mechanism.shape, color: mechanism.colors[0]!, base: mechanism.colors[0]!, at: [0, AWAY, 0], yaw: 0, fall: 0, time: 0, host: -1, slot: 0, done: -1, squash: 0, ended: false, belt: -1 });
+        this.parts.push({ source, size: mechanism.size, state: 'waiting', shape: mechanism.shape, color: mechanism.colors[0]!, base: mechanism.colors[0]!, marks: 0, at: [0, AWAY, 0], yaw: 0, fall: 0, time: 0, host: -1, slot: 0, done: -1, squash: 0, ended: false, belt: -1 });
       }
     });
   }
@@ -563,9 +567,12 @@ export class PartFlow {
     return true;
   }
 
+  /** Whether a machine leaves something to be seen on the pieces. */
+  get marking() { return this.stations.some(({ entity }) => entity.mechanism.mark !== undefined); }
+
   private recycle(part: Part) {
     const { shape } = this.sources[part.source]!.entity.mechanism;
-    Object.assign(part, { state: 'waiting', shape, yaw: 0, fall: 0, time: 0, host: -1, slot: 0, done: -1, squash: 0, ended: false, belt: -1 });
+    Object.assign(part, { state: 'waiting', shape, marks: 0, yaw: 0, fall: 0, time: 0, host: -1, slot: 0, done: -1, squash: 0, ended: false, belt: -1 });
     part.at[0] = part.at[2] = 0;
     part.at[1] = AWAY;
   }
@@ -696,8 +703,13 @@ export class PartFlow {
   }
 
   /** What a machine makes of a piece, `before` then `now` its share of the work. */
-  private change(part: Part, { shape, color }: Station['entity']['mechanism'], before: number, now: number) {
-    if (shape && shape !== part.shape && now >= 0.5 && before < 0.5) { part.shape = shape; part.squash = 0.4; part.yaw = 0; }
+  private change(part: Part, { shape, color, mark }: Station['entity']['mechanism'], before: number, now: number) {
+    if (shape && now >= 0.5 && before < 0.5) {
+      // Made again, packed in a carton too: nothing of what was on it is left.
+      part.marks = 0;
+      if (shape !== part.shape) { part.shape = shape; part.squash = 0.4; part.yaw = 0; }
+    }
+    if (mark && now >= MARKED) part.marks |= 1 << PART_MARKS.indexOf(mark);
     if (!color) return;
     const [from, to, steps] = TINT;
     part.color = blend(part.base, color, Math.floor(Math.max(0, Math.min(1, (now - from) / (to - from))) * steps) / steps);
@@ -1088,7 +1100,7 @@ export class PartFlow {
 
   snapshot(): PartFlowState {
     return {
-      parts: this.parts.map(part => [PART_STATES.indexOf(part.state), part.shape, part.color, ...part.at, part.yaw, part.fall, part.time, part.host, part.slot, part.done, part.belt, part.ended ? 1 : 0, part.base]),
+      parts: this.parts.map(part => [PART_STATES.indexOf(part.state), part.shape, part.color, ...part.at, part.yaw, part.fall, part.time, part.host, part.slot, part.done, part.belt, part.ended ? 1 : 0, part.base, part.marks]),
       sources: this.sources.flatMap(({ clock, pulse, drops }) => [clock, pulse, drops]),
       stations: this.stations.map(({ part, clock }) => [part, clock]),
       merges: this.merges.map(({ pass, entered, last }) => [pass, entered ? 1 : 0, last]),
@@ -1104,12 +1116,12 @@ export class PartFlow {
       || state.merges.length !== this.merges.length || state.arms.length !== this.arms.length || state.exits.length !== this.exits.length || state.pallets.length !== this.pallets.length) return false;
     const within = (value: number, length: number) => Number.isInteger(value) && value >= -1 && value < length;
     for (let index = 0; index < this.parts.length; index++) {
-      const [code, shape, color, x, y, z, yaw, fall, time, host, slot, done, belt, ended, base = color] = state.parts[index]! as [number, PartShape, string, number, number, number, number, number, number, number, number, number, number, number, string?];
+      const [code, shape, color, x, y, z, yaw, fall, time, host, slot, done, belt, ended, base = color, marks = 0] = state.parts[index]! as [number, PartShape, string, number, number, number, number, number, number, number, number, number, number, number, string?, number?];
       const mode = PART_STATES[code];
       const hosts = mode === 'station' ? this.stations.length : mode === 'arm' ? this.arms.length : mode === 'carried' ? this.carriers.length : 0;
       if (!mode || !within(host, hosts) || (hosts > 0 && host < 0) || !within(done, this.stations.length) || !within(belt, this.belts.length) || !(slot >= 0)) return false;
       const part = this.parts[index]!;
-      Object.assign(part, { state: mode, shape, color, base, yaw, fall, time, host, slot, done, belt, ended: ended === 1, squash: 0 });
+      Object.assign(part, { state: mode, shape, color, base, marks, yaw, fall, time, host, slot, done, belt, ended: ended === 1, squash: 0 });
       part.at[0] = x; part.at[1] = y; part.at[2] = z;
     }
     for (let k = 0; k < this.pallets.length; k++) {

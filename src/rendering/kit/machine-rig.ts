@@ -155,7 +155,7 @@ export class Machine implements KitRig {
     model.pose(REST, this.frames);
     for (const frame of this.frames) frame.premultiply(this.fit.matrix);
     // Its options are one more part, already in the box of the object, that never moves.
-    const options = spec.fittings?.length ? fittingsMesh(spec.fittings, spec.size) : undefined;
+    const options = spec.fittings?.length ? fittingsMesh(spec.fittings, spec.size, model.does === 'reaches') : undefined;
     this.body = new PosedParts(options ? [...parts, options] : parts, options ? [...this.frames, new Matrix4()] : this.frames, spec.size[1]);
     this.geometry = this.body.geometry;
     // An arm reaches far out of its foot.

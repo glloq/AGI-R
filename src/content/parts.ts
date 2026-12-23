@@ -8,6 +8,11 @@ export type PartShape = (typeof PART_SHAPES)[number];
 export const PART_MERGE_MODES = ['alternate', 'arrival', 'straight'] as const;
 /** How a piece goes through a machine: stopped in its middle, fallen into it from above, on the move from end to end, pushed off its belt to the back of the machine, or lifted to a belt above, ahead of it. */
 export const PART_PASSAGES = ['stop', 'top', 'through', 'push', 'lift'] as const;
+/** What a machine leaves on a piece, seen until something else is made of it (a hole, an engraving, a label, a weld). */
+export const PART_MARKS = ['hole', 'engraving', 'label', 'weld'] as const;
+export type PartMark = (typeof PART_MARKS)[number];
+/** The shapes that show it: flat on top, straight sides. */
+export const MARKED_SHAPES: readonly PartShape[] = ['cube', 'cylinder', 'polygon'];
 /** The way a pusher sends the pieces, by its quarter turns: its back (−z as modelled), as [x, z]. */
 export const PUSH_WAYS = [[0, -1], [-1, 0], [0, 1], [1, 0]] as const;
 /** Share of its time a pusher takes to push; the rest, it draws back. Past the edge of its box, how far it sends them (m). */

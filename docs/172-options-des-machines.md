@@ -59,12 +59,19 @@ Toutes à cheval sur un tapis de 60 cm dont le dessus est à 50 cm, le long de x
 
 Carte `?scene=cubes` (`content/maps/cubes.ts`) : la ligne de tri et d'emballage au fond ; devant, une butée espace les pièces (elle s'ouvre quand la zone avant la soudure est vide et que la soudure ne travaille pas), puis soudure, balance et élévateur vers un tapis haut. Vue large : 69 appels, 22 000 triangles. Pour qu'une butée ne laisse pas passer deux pièces collées, sa durée (1 s) dépasse le temps qu'une pièce met à atteindre la zone qui la commande.
 
+## Bras, traces et machines ouvertes (lot 6)
+
+- **Traces sur les pièces** : `mark` d'un `part-station` (« Trace laissée » dans l'inspecteur) : trou, gravure, étiquette ou cordon de soudure. Elles s'ajoutent de machine en machine, se voient sur les cubes, cylindres et polygones, et partent quand une machine refait la pièce (`shape`). Dessinées dans le lot unique des pièces (`rendering/parts/lot.ts`) : aucun appel de plus, et aucune place réservée si aucune machine n'en laisse.
+- **Options des bras** : armoire, électricité et air, au pied du bras, devant ou derrière (`footed` dans `fitting-place.ts`) ; leurs câbles passent par le sol.
+- **Lavage et polissage** refaits, ouverts : deux brosses et des buses, deux meules et leurs étincelles, on voit la pièce travaillée.
+- Corrigé : « Par le sol » était toujours refusé dans une pièce du plan, à cause de ses plinthes comptées comme un bloc plein. Un câble de 24 mm à plat au sol ne compte plus comme un obstacle.
+
 ## Usine
 
-Un marqueur laser suit le refroidissement (étape 7 ; le terminal en montre neuf). Trois bornes contre le mur nord, onze branchements, deux armoires (broyeur et four), et un capteur à la sortie du marquage qui allume le voyant « Palettisation » du terminal.
+Un marqueur laser suit le refroidissement (étape 7 ; le terminal en montre neuf). Quatre bornes contre le mur nord, douze branchements, quatre armoires (broyeur, four et les deux bras), et un capteur à la sortie du marquage qui allume le voyant « Palettisation » du terminal.
 
 ## Limites
 
-- Les bras, les palettes et les véhicules n'ont pas d'options.
+- Les palettes et les véhicules n'ont pas d'options.
 - Une machine tournée d'un angle libre garde ses points, mais l'outil Tracés ne retrouve pas leur face si on modifie ensuite le tuyau à la main.
 - Une source supprimée laisse son tuyau en place, comme pour les autres tracés.

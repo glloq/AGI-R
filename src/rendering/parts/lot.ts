@@ -1,9 +1,9 @@
 import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Mesh, Sphere, type Material } from 'three';
-import type { PartShape } from '../../content/parts';
+import { MARKED_SHAPES, PART_MARKS, type PartMark, type PartShape } from '../../content/parts';
 import type { PartFlow } from '../../runtime/part-flow';
 import { Mesher, mix, type RGB, type Vec3 } from '../kit/mesher';
 import { OUTLINE_NORMAL, outlineNormals } from '../outline';
-import { SHAPES } from './shapes';
+import { MARKS, SHAPES } from './shapes';
 
 /*
  * Every piece and pallet of the production lines of a room (lot USINE-1, docs/161, ADR 0233), in one
@@ -40,18 +40,22 @@ const tint = new Color();
 export class PartsLot {
   readonly mesh: Mesh<BufferGeometry, Material>;
   private readonly models = new Map<PartShape, Model>();
+  /** What the machines leave on the pieces, on a cube and on a round piece; only where a machine does. */
+  private readonly marks: readonly (readonly [Model, Model])[];
   private readonly pallet = model(pallet);
   private readonly tints = new Map<string, RGB>();
   private last = '';
 
-  private readonly room: readonly [number, number];
+  private readonly room: readonly [number, number, boolean];
 
   /** `flow`: the pieces of the room, whose number never changes while it is played. */
   constructor(flow: PartFlow, material: Material) {
     for (const [shape, build] of Object.entries(SHAPES) as [PartShape, (m: Mesher) => void][]) this.models.set(shape, model(build));
-    this.room = [flow.parts.length, flow.pallets.length];
+    this.room = [flow.parts.length, flow.pallets.length, flow.marking];
+    this.marks = flow.marking ? PART_MARKS.map((mark: PartMark) => [model(m => MARKS[mark](m, false)), model(m => MARKS[mark](m, true))] as const) : [];
+    const marked = this.marks.reduce((sum, pair) => sum + Math.max(pair[0].count, pair[1].count), 0);
     const most = Math.max(...[...this.models.values()].map(item => item.count));
-    const vertices = flow.parts.length * most + flow.pallets.length * this.pallet.count;
+    const vertices = flow.parts.length * (most + marked) + flow.pallets.length * this.pallet.count;
     const geometry = new BufferGeometry();
     for (const [name, array, normalized] of [['position', new Float32Array(vertices * 3), false], ['normal', new Int8Array(vertices * 3), true], ['color', new Float32Array(vertices * 3), false], [OUTLINE_NORMAL, new Int8Array(vertices * 3), true]] as const) {
       const attribute = new BufferAttribute(array, 3, normalized);
@@ -69,7 +73,7 @@ export class PartsLot {
 
   /** Whether it has the room for these pieces (an edited level is another one). */
   fits(flow: PartFlow) {
-    return flow.parts.length === this.room[0] && flow.pallets.length === this.room[1];
+    return flow.parts.length === this.room[0] && flow.pallets.length === this.room[1] && flow.marking === this.room[2];
   }
 
   /** Writes what is there when it moved since the last picture; true when the picture changes. */
@@ -84,7 +88,12 @@ export class PartsLot {
       // Landing, pressed: flat and wide, then back.
       const flat = 1 - 0.35 * Math.sin(part.squash * Math.PI) * part.squash;
       const wide = part.size / Math.sqrt(flat);
-      vertex = this.write(this.models.get(part.shape)!, vertex, part.at, part.at[1] - part.size / 2 + part.size * flat / 2, part.yaw, [wide, part.size * flat, wide], this.colour(part.color));
+      const y = part.at[1] - part.size / 2 + part.size * flat / 2;
+      const size: Vec3 = [wide, part.size * flat, wide];
+      vertex = this.write(this.models.get(part.shape)!, vertex, part.at, y, part.yaw, size, this.colour(part.color));
+      if (part.marks && MARKED_SHAPES.includes(part.shape)) this.marks.forEach((pair, k) => {
+        if (part.marks & 1 << k) vertex = this.write(pair[part.shape === 'cube' ? 0 : 1], vertex, part.at, y, part.yaw, size, untinted);
+      });
     }
     for (const item of flow.pallets) {
       if (item.state === 'away') continue;
@@ -105,7 +114,7 @@ export class PartsLot {
     let sum = 0;
     let index = 1;
     const add = (value: number) => { sum = (sum * 31 + Math.round(value * 1e4) + index++) % 9007199254740881; };
-    for (const part of flow.parts) { add(part.at[0]); add(part.at[1]); add(part.at[2]); add(part.yaw); add(part.squash); add(part.shape.length * 7 + part.shape.charCodeAt(1)); add(parseInt(part.color.slice(1), 16)); }
+    for (const part of flow.parts) { add(part.at[0]); add(part.at[1]); add(part.at[2]); add(part.yaw); add(part.squash); add(part.marks); add(part.shape.length * 7 + part.shape.charCodeAt(1)); add(parseInt(part.color.slice(1), 16)); }
     for (const item of flow.pallets) { add(item.at[0]); add(item.at[1]); add(item.at[2]); add(item.yaw); }
     return String(sum);
   }

@@ -126,6 +126,8 @@ export function partsSection(entity: Entity, update: Update, room?: Room, edit?:
       input.dataset.partsPaint = '';
       select.after(input);
     }
+    section.append(pick('Trace laissée', 'mark', mechanism.mark ?? '', [['', 'Aucune'], ['hole', 'Un trou percé'], ['engraving', 'Une gravure'], ['label', 'Une étiquette'], ['weld', 'Un cordon de soudure']]));
+    if (mechanism.mark) section.append(hint('Se voit sur les cubes, les cylindres et les polygones, jusqu’à ce qu’une machine change leur forme.'));
     section.append(hint(mechanism.passage === 'top' ? 'Faites finir un convoyeur au-dessus de la machine : les pièces y tombent, et ressortent sur un second convoyeur qui passe dessous.'
       : mechanism.passage === 'through' ? 'Placez la machine au-dessus d’un convoyeur : les pièces la traversent sans s’arrêter.' : 'Placez la machine au milieu d’un convoyeur : elle arrête chaque pièce qui passe dessous. Tant que son entrée est inactive, elle la garde.'));
     return done();
@@ -161,5 +163,5 @@ export function partsSection(entity: Entity, update: Update, room?: Room, edit?:
   section.append(hint(mechanism.from?.length
     ? 'Il débarrasse d’abord les palettes vides du camion, puis y pose les pleines. « En largeur » et « en longueur » comptent les places du camion.'
     : 'Il prend les pièces arrêtées au bout d’un convoyeur. Un véhicule repart quand un point de son trajet « attend » ce bras.'));
-  return section;
+  return done();
 }

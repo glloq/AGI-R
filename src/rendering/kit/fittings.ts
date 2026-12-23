@@ -1,4 +1,4 @@
-import { cabinetSize, fittingPlace, type Fitting, type PortKind } from '../../content/fitting-place';
+import { cabinetSize, FOOT_HIGH, fittingPlace, type Fitting, type PortKind } from '../../content/fitting-place';
 import { Mesher, rgb, type RGB, type Vec3 } from './mesher';
 import { black, darkSteel, hazard, skin, steel, white } from './parts';
 
@@ -55,11 +55,15 @@ function cabinet(m: Mesher, at: Readonly<Vec3>, way: number, [w, h, d]: Readonly
   for (let k = 0; k < 3; k++) m.face([x, y - h / 2 + 0.12 + k * 0.03, face], [w * 0.45, 0.012, 0], 2, way as 1 | -1, black);
 }
 
-export function fittingsMesh(fittings: readonly Fitting[], size: Vec3): Mesher {
+export function fittingsMesh(fittings: readonly Fitting[], size: Vec3, foot = false): Mesher {
   const m = new Mesher();
+  // The points of an arm are on a small box behind its round foot, or in front of it.
+  if (foot) for (const side of new Set(fittings.filter(item => item.kind !== 'cabinet').map(item => fittingPlace(item, size, true).normal[2]))) {
+    m.box([0.25 * size[0], (FOOT_HIGH - size[1]) / 2 + 0.03, side * (size[2] / 2 - 0.09)], [0.44 * size[0], FOOT_HIGH + 0.06, 0.18], darkSteel);
+  }
   for (const fitting of fittings) {
-    const { at, normal } = fittingPlace(fitting, size);
-    if (fitting.kind === 'cabinet') cabinet(m, at, normal[2], cabinetSize(size));
+    const { at, normal } = fittingPlace(fitting, size, foot);
+    if (fitting.kind === 'cabinet') cabinet(m, at, normal[2], cabinetSize(size, foot));
     else port(m, fitting.kind, at, normal);
   }
   return m;

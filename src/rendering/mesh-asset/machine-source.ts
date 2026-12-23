@@ -66,9 +66,9 @@ const armCycle = (far: number, low: number, high: number): Cycle<Pose> => ({
 
 const machineCycles: { readonly [K in Extract<MovingMachine, keyof typeof machines>]: Cycle<Pose> } = {
   'part-chute': { joints: [turn(1, 'volet-gauche', 'Volet gauche', 'z'), turn(2, 'volet-droit', 'Volet droit', 'z')], seconds: 0.4, keys: [0, 1], input: 'in', ease: 'smooth', at: going => ({ going }) },
-  'wash-tunnel': { joints: [turn(1, 'rouleau-entree', 'Rouleau d’entrée', 'z'), turn(2, 'rouleau-sortie', 'Rouleau de sortie', 'z')], seconds: 2 * TURN / 7, keys: [0, 1], input: 'loop', at: t => ({ run: t * 2 * TURN / 7 }), effects: 'les gouttes d’eau' },
+  'wash-tunnel': { joints: [turn(1, 'brosse-arriere', 'Brosse arrière', 'y'), turn(2, 'brosse-avant', 'Brosse avant', 'y')], seconds: 2 * TURN / 7, keys: [0, 1], input: 'loop', at: t => ({ run: t * 2 * TURN / 7 }), effects: 'les gouttes d’eau' },
   'cool-tunnel': { joints: ['entree', 'milieu', 'sortie'].map((at, k) => turn(1 + k, `ventilateur-${at}`, `Ventilateur ${['d’entrée', 'du milieu', 'de sortie'][k]!}`, 'z')), seconds: 2 * TURN / 13, keys: [0, 1], input: 'loop', at: t => ({ run: t * 2 * TURN / 13 }), effects: 'l’air froid' },
-  'polish-tunnel': { joints: [turn(1, 'disque-entree', 'Disque d’entrée', 'y'), turn(2, 'disque-sortie', 'Disque de sortie', 'y')], seconds: 2 * TURN / 9, keys: [0, 1], input: 'loop', at: t => ({ run: t * 2 * TURN / 9 }), effects: 'les étincelles' },
+  'polish-tunnel': { joints: [turn(1, 'meule-entree', 'Meule d’entrée', 'z'), turn(2, 'meule-sortie', 'Meule de sortie', 'z')], seconds: 2 * TURN / 9, keys: [0, 1], input: 'loop', at: t => ({ run: t * 2 * TURN / 9 }), effects: 'les étincelles' },
   'part-grinder': { joints: [turn(1, 'tambour-gauche', 'Tambour gauche', 'z'), turn(2, 'tambour-droit', 'Tambour droit', 'z')], seconds: 2 * TURN / 5, keys: [0, 1], input: 'loop', at: t => ({ run: t * 2 * TURN / 5 }), effects: 'les éclats et la secousse' },
   'cube-press': {
     joints: [slide(1, 'verin', 'Vérin', 'y'), slide(2, 'machoire-arriere', 'Mâchoire arrière', 'z'), slide(3, 'machoire-avant', 'Mâchoire avant', 'z'), slide(4, 'porte-entree', 'Porte d’entrée', 'y'), slide(5, 'porte-sortie', 'Porte de sortie', 'y')],
