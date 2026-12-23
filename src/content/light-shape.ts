@@ -43,6 +43,36 @@ export function visualAngle(angle: number, penumbra: number) {
 export const visualRange = (range: number) => range / RANGE_SHARE;
 
 /**
+ * The lamp of a room (every point lamp, lot LUMIERE-3, docs/170, ADR 0242) lights like a panel, not
+ * like a point: its light stops growing within a soft core around it, and its end fades with the
+ * squared distance. A point drew a white disc on the ceiling over the lamp and rings on the wall
+ * beside it. One law for the lamps lit per pixel and at the vertices, without a power.
+ */
+export const LAMP_CORE = 0.195;
+/** The logical range as a share of the visual one: again where a third of the window is left. */
+export const LAMP_RANGE_SHARE = 0.65;
+export const lampRange = (range: number) => range / LAMP_RANGE_SHARE;
+
+/** Share of a room lamp's light at `distance` for its visual range (written again in GLSL: `lampLaw`). */
+export function lampFalloff(distance: number, range: number) {
+  const window = Math.max(0, 1 - (distance / range) ** 2);
+  return window * window * distance / (distance * distance + (LAMP_CORE * range) ** 2);
+}
+
+/** Decay of the spots, and of the point lamps before the soft core. */
+export const SPOT_DECAY = 1.2;
+/**
+ * Share of its light a lamp of the ceiling sends above itself (a panel, a strip, a shade look
+ * down): the ceiling over a hanging lamp keeps no bright patch. The fade takes a metre of height.
+ */
+export const LAMP_UP = 0.3;
+/** Brings a room lamp to about the light a room had before the soft core (docs/170 § 3): equal at 80 % of its range. */
+export function lampGain(range: number) {
+  const middle = 0.8 * range;
+  return rangeWindow(middle, visualRange(range)) / middle ** SPOT_DECAY / lampFalloff(middle, lampRange(range));
+}
+
+/**
  * Share of a lamp's light left at `distance` by the renderer's range window
  * (three: `getDistanceAttenuation`, the factor on top of the decay with distance).
  */

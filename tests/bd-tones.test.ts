@@ -90,17 +90,17 @@ test('les corps du kit et de R-01 portent les aplats, pas les voyants', () => {
   expect(materials.size).toBeGreaterThan(1);
 });
 
-test('murs, sols et plafonds portent les aplats (ADR 0135), une fois par matériau partagé', () => {
+test('murs, sols et plafonds gardent une lumière continue, sans anneau autour des lampes (LUMIERE-3, ADR 0242)', () => {
   // No canvas outside a browser: the picture of the surface stays empty, the material is the same.
   vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => null }) });
   try {
     const surfaces = new SurfaceLibrary();
     const wall = surfaces.material('concrete');
-    expect(wall.userData.agiBdTones).toBe(true);
+    expect(wall.userData.agiBdTones).toBeUndefined();
     expect(surfaces.material('concrete')).toBe(wall);
-    expect(surfaces.material('concrete|0.4|0').userData.agiBdTones).toBe(true);
+    expect(surfaces.material('concrete|0.4|0').userData.agiBdTones).toBeUndefined();
     // A built-in wall also carries the light default grain (grain-lite.ts): its anchors are in the shader.
-    expect(compile(wall, `#include <common>\nvoid main() {\n#include <map_fragment>\n#include <roughnessmap_fragment>\n#include <lights_physical_fragment>\n${ANCHOR}\n#include <tonemapping_fragment>\n}`).fragmentShader).toContain('agiToneFlat');
+    expect(compile(wall, `#include <common>\nvoid main() {\n#include <map_fragment>\n#include <roughnessmap_fragment>\n#include <lights_physical_fragment>\n${ANCHOR}\n#include <tonemapping_fragment>\n}`).fragmentShader).not.toContain('agiToneFlat');
     surfaces.dispose();
   } finally {
     vi.unstubAllGlobals();
