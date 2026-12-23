@@ -51,7 +51,8 @@ greg mesure ensuite 19,8 et 29 images par seconde (réglages 20 et 30), avec que
 Dernier lot (2026-12-23, nuit) :
 - le niveau de l'adresse, ses modules de dessin et R-01 se téléchargent en même temps que le Lab (`apps/lab-ahead.ts`), au lieu d'attendre la page. Médiane de cinq ouvertures à 20 Mb/s et 40 ms de latence : le niveau commence à s'afficher à 3,98 s au lieu de 4,45 s ;
 - les faces cachées des objets du kit se calculent un tiers plus vite (182 → 120 ms pour les 409 objets différents de l'Usine) et la découpe des grandes faces un sixième plus vite, avec le même résultat ;
-- les matières sans lumière jamais dessinées (batterie de R-01) sont préparées avec les autres : la première ne coupe plus le jeu.
+- les matières sans lumière jamais dessinées (batterie de R-01) sont préparées avec les autres : la première ne coupe plus le jeu ;
+- la résolution adaptative, quand elle a baissé, réessayait plus haut toutes les 8 s, même si le palier se perdait à chaque passage devant la ligne : chaque essai coûte environ 1,5 s de cadence basse. Un palier perdu dans les 30 s compte maintenant comme un échec et l'attente double (`core/resolution-governor.ts`). Pas mesuré sur le PC de greg.
 
 ## La limite de travail
 
