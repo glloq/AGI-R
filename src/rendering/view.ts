@@ -3105,6 +3105,13 @@ export class View {
       if (mesh.castShadow && !casters.has(casterKind(mesh))) casters.set(casterKind(mesh), mesh);
     });
     for (const [id, kinds] of unlit) if (kinds.size > 1) for (const [kind, mesh] of kinds) meshes.set(`${id}|${kind}`, mesh);
+    // What came after the first frame and was never drawn yet (the battery cells on the robot's back)
+    // has no program: it would link in the middle of play, the first time it is seen.
+    const undrawn = new Map<string, T.Mesh>();
+    for (const [id, kinds] of unlit) if (kinds.size === 1) for (const [kind, mesh] of kinds) {
+      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      if (materials.some(material => !(this.renderer.properties.get(material) as { currentProgram?: unknown }).currentProgram)) undrawn.set(`${id}|${kind}`, mesh);
+    }
     // Compiled beside the page where the browser can; elsewhere, and for the set on screen, the
     // first draw does it all.
     const parallel = this.renderer.extensions.has('KHR_parallel_shader_compile');
@@ -3117,7 +3124,8 @@ export class View {
         this.warmOwed.push({ id, mesh, lights, caster });
         this.changes++;
       };
-      for (const [key, mesh] of meshes) {
+      // Unlit: the set on screen is enough, the lights change nothing for them.
+      for (const [key, mesh] of sets[0]![0] === withLamp && sets[0]![1] === count ? [...meshes, ...undrawn] : meshes) {
         if (!count && this.warmed.has(`${this.profile}|${key}|${withLamp}`)) continue;
         if (!count && (!parallel || withLamp === lamp)) {
           owe(key, mesh);
