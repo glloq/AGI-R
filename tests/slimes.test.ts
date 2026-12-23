@@ -119,7 +119,7 @@ describe('Slimes dans le monde (docs/147)', () => {
   it('se pose depuis le catalogue ; son code n’est demandé que par un niveau qui en a', () => {
     const piece = createPiece({ entities: [] }, 'slime', 2, 3);
     expect(piece.slime).toEqual({ temper: 'curious' });
-    expect(piece.position).toEqual([2, 0.35, 3]);
+    expect(piece.position).toEqual([2, 0.12, 3]);
     expect(familiesOf({ entities: [piece] })).toContain('slimes');
     expect(familiesOf({ entities: [box('b', [0, 0, 0], [1, 1, 1])] })).not.toContain('slimes');
     expect(builtinBehaviours([piece], id => id)[0]!.sentences.join()).toContain('voit R-01');

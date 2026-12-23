@@ -86,3 +86,8 @@ SLIME-1 suffit pour un premier niveau. Reste à mesurer sur le vieux PC de greg.
 - **Sons** : il voit R-01, il le touche, il est rentré ; trois sons d'origine, entendus de l'endroit où il est
   et remplaçables dans Sons.
 - La marche emploie le même pilotage que la poursuite : mêmes limites (§ 4), pas de recherche de chemin.
+
+## 8. Taille
+
+Un slime neuf a la taille d'un ballon de basket (24 cm, demande de greg du 2026-12-22 ; 70 cm avant). Les
+mesures des § 2 et 3 ont été prises à 70 cm. « Place et taille » l'agrandit ; un slime déjà posé garde la sienne.

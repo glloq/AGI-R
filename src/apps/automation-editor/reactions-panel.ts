@@ -16,7 +16,7 @@ import {
   type Comparison, type Condition, type Memory, type Reaction, type Rerun, type Step, type Term, type TerminalOp, type Trigger,
 } from '../../content/reactions';
 import {
-  actionKey, detects, freshId, isInteractive, linkedInputs, memoryKindNames, memoryText, objectActions, objectRoles, objectTerms, objectTriggers, triggerChoice,
+  actionKey, detects, freshId, isInteractive, linkedInputs, memoryKindNames, memoryText, objectActions, objectRoles, objectTerms, objectTriggers, startsReactions, triggerChoice,
   motionSummary, reactionObjects, reactionShortcuts, reactionSentence, reactionSummary, reactionWarnings, roomIds, sentenceParts, stepFamily, stepsText, stepText, toId, triggerFamily,
   type StepFamily, type TriggerFamily,
 } from '../../content/reaction-words';
@@ -1557,7 +1557,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if (!named) onlySelected = false;
     const parts: Node[] = [el('span', { class: 'rx-selection-name', title: 'Sélectionné dans la vue ou l’arborescence' }, glyph('pointer'), ` « ${picked.label} »`)];
     if (named) parts.push(button(`${named} réaction${named > 1 ? 's' : ''}`, { 'data-rx-only': '', 'aria-pressed': String(onlySelected), title: 'Ne montrer que les réactions qui nomment cet objet' }, () => { onlySelected = !onlySelected; renderList(); }));
-    if (picked.slime || isInteractive(picked) || detects(picked)) parts.push(button(`+ Quand il ${objectTriggers(picked)[0]?.label ?? 'change'}…`, { class: 'rx-add', 'data-rx-new-when': '', title: 'Nouvelle réaction déclenchée par cet objet' }, () => newReaction('when')));
+    if (startsReactions(picked)) parts.push(button(`+ Quand il ${objectTriggers(picked)[0]?.label ?? 'change'}…`, { class: 'rx-add', 'data-rx-new-when': '', title: 'Nouvelle réaction déclenchée par cet objet' }, () => newReaction('when')));
     if (objectActions(room, picked).length) parts.push(button('+ Le commander…', { class: 'rx-add', 'data-rx-new-do': '', title: 'Nouvelle réaction qui commande cet objet' }, () => newReaction('do')));
     else if (linkedInputs(room, picked).length) parts.push(el('span', { class: 'rx-hint', text: 'Ses entrées suivent des fils du câblage avancé.' }));
     selectionBox.replaceChildren(...parts);

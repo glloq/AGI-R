@@ -56,7 +56,35 @@ export const isInteractive = (entity: Pick<Entity, 'mechanism'> | undefined) => 
 export const detects = (entity: Pick<Entity, 'mechanism'> | undefined) =>
   objectSignal(entity) === 'boolean' && !isInteractive(entity)
   // A camera has an input too: its power, not what it says (LIENS-17, docs/140).
-  && (entity?.mechanism?.type === 'security-camera' || !(entity?.mechanism && ports[entity.mechanism.type].inputs));
+  && (entity?.mechanism?.type === 'security-camera' || !(entity?.mechanism && ports[entity.mechanism.type].inputs))
+  // A display says whether it is seen, not whether something is there (LIENS-21).
+  && entity?.mechanism?.type !== 'decal';
+/** A display always in sight never changes: it starts nothing (LIENS-21). A hidden one appears. */
+const alwaysShown = (entity: Pick<Entity, 'mechanism'>) => entity.mechanism?.type === 'decal' && entity.mechanism.reveal === 'always';
+/** What an author would first start a reaction from: a control, a sensor, a slime, a hidden display. */
+export const startsReactions = (entity: Pick<Entity, 'mechanism' | 'slime'>) =>
+  entity.slime !== undefined || isInteractive(entity) || detects(entity) || (entity.mechanism?.type === 'decal' && !alwaysShown(entity));
+
+/**
+ * The yes and no of an object, in the words of what the player sees (LIENS-21, docs/140):
+ * it turns on, it turns off, it is on, it is not.
+ */
+type StateWords = readonly [on: string, off: string, is: string, not: string];
+const lit: StateWords = ['s’allume', 's’éteint', 'est allumé', 'est éteint'];
+const stateWords: Partial<Record<NonNullable<Entity['mechanism']>['type'], StateWords>> = {
+  door: ['s’ouvre', 'se ferme', 'est ouverte', 'est fermée'],
+  exit: ['se déverrouille', 'se verrouille', 'est déverrouillée', 'est verrouillée'],
+  lamp: lit, projector: lit, 'photo-projector': lit,
+  light: ['s’allume', 's’éteint', 'est allumée', 'est éteinte'],
+  conveyor: ['se met à tourner', 's’arrête', 'tourne', 'ne tourne pas'],
+  decal: ['apparaît', 'disparaît', 'est visible', 'n’est pas visible'],
+};
+const wordsOf = (entity: Pick<Entity, 'mechanism'> | undefined): StateWords =>
+  detects(entity) ? ['détecte', 'ne détecte plus', 'détecte', 'ne détecte pas']
+    : (entity?.mechanism && stateWords[entity.mechanism.type]) ?? ['passe à oui', 'passe à non', 'est à oui', 'est à non'];
+/** What the player does to it: a key is picked up, a block pushed, anything else operated. */
+const handled = (entity: Pick<Entity, 'mechanism'> | undefined): readonly [done: string, by: string] =>
+  entity?.mechanism?.type === 'item' ? ['est ramassé', 'on ramasse'] : entity?.mechanism?.type === 'push-block' ? ['est poussé', 'on pousse'] : ['est actionné', 'on actionne'];
 
 /** The inputs of an object that a reaction can command: those no wire holds (« une entrée a un seul maître »). */
 export function commandableInputs(room: ReactionRoom, entity: Pick<Entity, 'id' | 'mechanism'>): [string, 'boolean' | 'number'][] {
@@ -109,7 +137,7 @@ export function actionKey(step: Step): string {
 export function reactionShortcuts(room: ReactionRoom, item: Pick<Entity, 'id' | 'label' | 'mechanism' | 'slime'>) {
   const available = item.slime || (item.mechanism && !isLogic(item.mechanism.type));
   return {
-    starts: available && (item.slime || isInteractive(item) || detects(item)) ? objectTriggers(item)[0] : undefined,
+    starts: available && startsReactions(item) ? objectTriggers(item)[0] : undefined,
     commands: available ? objectActions(room, item)[0] : undefined,
   };
 }
@@ -118,14 +146,14 @@ export function reactionShortcuts(room: ReactionRoom, item: Pick<Entity, 'id' | 
 export function objectTriggers(entity: Pick<Entity, 'id' | 'mechanism' | 'slime'>): Choice<Trigger>[] {
   const choices: Choice<Trigger>[] = [];
   const id = entity.id;
-  if (isInteractive(entity)) choices.push({ value: 'activated', label: 'est actionné', make: () => ({ on: 'activated', entity: id }) });
+  if (isInteractive(entity)) choices.push({ value: 'activated', label: handled(entity)[0], make: () => ({ on: 'activated', entity: id }) });
   const kind = objectSignal(entity);
-  if (kind === 'boolean') {
-    const sensor = detects(entity);
+  if (kind === 'boolean' && !alwaysShown(entity)) {
+    const [on, off, is] = wordsOf(entity);
     choices.push(
-      { value: 'turns-on', label: sensor ? 'détecte' : 'passe à oui', make: () => ({ on: 'turns-on', entity: id }) },
-      { value: 'turns-off', label: sensor ? 'ne détecte plus' : 'passe à non', make: () => ({ on: 'turns-off', entity: id }) },
-      { value: 'held', label: sensor ? 'détecte depuis…' : 'est à oui depuis…', make: () => ({ on: 'held', entity: id, seconds: 2 }) },
+      { value: 'turns-on', label: on, make: () => ({ on: 'turns-on', entity: id }) },
+      { value: 'turns-off', label: off, make: () => ({ on: 'turns-off', entity: id }) },
+      { value: 'held', label: `${is} depuis…`, make: () => ({ on: 'held', entity: id, seconds: 2 }) },
     );
   } else if (kind === 'number') {
     choices.push(
@@ -151,10 +179,11 @@ export function objectTerms(entity: Pick<Entity, 'id' | 'mechanism'>): Choice<Te
   const kind = objectSignal(entity);
   const id = entity.id;
   if (kind === 'boolean') {
-    const sensor = detects(entity);
+    if (alwaysShown(entity)) return [];
+    const [, , is, not] = wordsOf(entity);
     return [
-      { value: 'yes', label: sensor ? 'détecte' : 'est à oui', make: () => ({ entity: id, is: true }) },
-      { value: 'no', label: sensor ? 'ne détecte pas' : 'est à non', make: () => ({ entity: id, is: false }) },
+      { value: 'yes', label: is, make: () => ({ entity: id, is: true }) },
+      { value: 'no', label: not, make: () => ({ entity: id, is: false }) },
     ];
   }
   if (kind === 'number') return (['equal', 'at-least', 'at-most'] as const).map(compare => ({ value: compare, label: `${comparisonWords[compare]}…`, make: () => ({ entity: id, compare, value: 1 }) }));
@@ -165,10 +194,10 @@ export function objectTerms(entity: Pick<Entity, 'id' | 'mechanism'>): Choice<Te
 
 export function triggerText(room: ReactionRoom, trigger: Trigger): string {
   switch (trigger.on) {
-    case 'activated': return `on actionne ${entityName(room, trigger.entity)}`;
-    case 'turns-on': return `${entityName(room, trigger.entity)} ${detects(entityOf(room, trigger.entity)) ? 'détecte' : 'passe à oui'}`;
-    case 'turns-off': return `${entityName(room, trigger.entity)} ${detects(entityOf(room, trigger.entity)) ? 'ne détecte plus' : 'passe à non'}`;
-    case 'held': return `${entityName(room, trigger.entity)} ${detects(entityOf(room, trigger.entity)) ? 'détecte' : 'est à oui'} depuis ${seconds(trigger.seconds)}`;
+    case 'activated': return `${handled(entityOf(room, trigger.entity))[1]} ${entityName(room, trigger.entity)}`;
+    case 'turns-on': return `${entityName(room, trigger.entity)} ${wordsOf(entityOf(room, trigger.entity))[0]}`;
+    case 'turns-off': return `${entityName(room, trigger.entity)} ${wordsOf(entityOf(room, trigger.entity))[1]}`;
+    case 'held': return `${entityName(room, trigger.entity)} ${wordsOf(entityOf(room, trigger.entity))[2]} depuis ${seconds(trigger.seconds)}`;
     case 'changes': return `${entityName(room, trigger.entity)} change`;
     case 'reaches': return `${entityName(room, trigger.entity)} ${trigger.compare === 'equal' ? `atteint ${plainNumber(trigger.value)}` : compared(trigger.compare, trigger.value)}`;
     case 'clip-starts': return `${clipName(room, trigger.clip)} commence`;
@@ -205,7 +234,7 @@ export function termText(room: ReactionRoom, term: Term): string {
   if ('clip' in term) return `${clipName(room, term.clip)} est ${term.is === 'running' ? 'en cours' : term.is === 'done' ? 'terminée' : 'au repos'}`;
   if ('entity' in term) {
     const name = entityName(room, term.entity);
-    if ('is' in term) return `${name} ${detects(entityOf(room, term.entity)) ? (term.is ? 'détecte' : 'ne détecte pas') : term.is ? 'est à oui' : 'est à non'}`;
+    if ('is' in term) return `${name} ${wordsOf(entityOf(room, term.entity))[term.is ? 2 : 3]}`;
     return `${name} ${compared(term.compare, term.value)}`;
   }
   const name = memoryName(room, term.memory);
@@ -431,8 +460,13 @@ export function reactionWarnings(room: ReactionRoom): { readonly reaction?: stri
     }
     if (reaction.enabled === false) warnings.push({ reaction: reaction.id, text: `${quoted(reaction.label)} est désactivée : elle ne se déclenche jamais.` });
   }
+  const woken = new Set(reactions.flatMap(reaction => [...walkSteps(reaction.do)].flatMap(({ step }) => (step.do === 'slime' && step.order === 'wake' ? [step.entity] : []))));
   for (const reaction of reactions) {
     for (const trigger of reaction.when) {
+      // LIENS-20 (docs/140): a contact that cannot happen.
+      const waited = trigger.on === 'slime' && trigger.event === 'touches' ? entityOf(room, trigger.entity) : undefined;
+      if (waited?.slime?.temper === 'curious') warnings.push({ reaction: reaction.id, text: `${quoted(reaction.label)} attend que ${quoted(waited.label)} touche R-01, mais ce slime est curieux : il s’arrête avant. Réglez-le en « Chasseur ».` });
+      else if (waited?.slime?.asleep && !woken.has(waited.id)) warnings.push({ reaction: reaction.id, text: `${quoted(reaction.label)} attend que ${quoted(waited.label)} touche R-01, mais il est endormi au début et aucune réaction ne le réveille.` });
       if (trigger.on === 'message' && !sent.has(trigger.message)) warnings.push({ reaction: reaction.id, text: `${quoted(reaction.label)} attend le message ${quoted(trigger.message)}, qu’aucune réaction n’envoie.` });
     }
   }
