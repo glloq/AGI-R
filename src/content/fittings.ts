@@ -1,5 +1,5 @@
 import { collisionBodies } from './collision-bodies';
-import { FITTING_SIDES, FITTINGS, type FittingKind } from './fitting-kinds';
+import { FITTING_SIDES, FITTINGS, isPort, type FittingKind } from './fitting-kinds';
 import { fittable, fittingPlace, footed, NORMALS, own, placed, round, type Box, type Fitting, type FittingSide, type PortKind } from './fitting-place';
 import type { Entity, Room } from './room';
 import type { Cable, Pipe, Tube, TubePoint } from './route-schema';
@@ -14,17 +14,17 @@ import { FACE_NORMALS, surfaceHit } from './tube-route';
 
 type V3 = [number, number, number];
 export type { Fitting, FittingSide, PortKind };
-export { fittable, FITTINGS, FITTING_SIDES, type FittingKind };
+export { fittable, isPort, FITTINGS, FITTING_SIDES, type FittingKind };
 
 export const FITTING_LABELS: Record<FittingKind, string> = {
-  cabinet: 'Armoire électrique', power: 'Électricité', extract: 'Extraction', gas: 'Gaz', water: 'Eau', air: 'Air comprimé',
+  cabinet: 'Armoire électrique', power: 'Électricité', extract: 'Extraction', gas: 'Gaz', water: 'Eau', air: 'Air comprimé', beacon: 'Colonne lumineuse',
 };
 export const SIDE_LABELS: Record<FittingSide, string> = { front: 'Devant', back: 'Derrière', top: 'Dessus' };
 
 /** The options this machine can take: an arm holds and moves, it has no use for water, gas or a hood. */
 export const fittingsFor = (entity: Pick<Entity, 'mechanism'>): readonly FittingKind[] => (footed(entity) ? ['cabinet', 'power', 'air'] : FITTINGS);
-/** The places an option can go: a cabinet stands against a side. */
-export const sidesFor = (kind: FittingKind, entity: Pick<Entity, 'mechanism'>): readonly FittingSide[] => (kind === 'cabinet' || footed(entity) ? ['back', 'front'] : ['back', 'front', 'top']);
+/** The places an option can go: a cabinet and a column of lamps stand against a side. */
+export const sidesFor = (kind: FittingKind, entity: Pick<Entity, 'mechanism'>): readonly FittingSide[] => (!isPort(kind) || footed(entity) ? ['back', 'front'] : ['back', 'front', 'top']);
 
 /** Objects of the kit that serve a line: what each gives, and where, in shares of its box. */
 const SOURCES: Readonly<Partial<Record<string, readonly { readonly kind: PortKind; readonly at: readonly [number, number, number]; readonly to: 'front' | 'top' }[]>>> = {
@@ -54,9 +54,10 @@ export function portsOf(entity: Box): Port[] {
   if (source) return source.map(({ kind, at, to }) => ({ kind, ...placed(entity, at.map((share, axis) => share * size[axis]!) as V3, NORMALS[to]) }));
   if (!fittable(entity)) return [];
   return (entity.fittings ?? []).flatMap(fitting => {
-    if (fitting.kind === 'cabinet') return [];
+    const { kind } = fitting;
+    if (!isPort(kind)) return [];
     const { at, normal } = fittingPlace(fitting, size, footed(entity));
-    return [{ kind: fitting.kind, ...placed(entity, at, normal) }];
+    return [{ kind, ...placed(entity, at, normal) }];
   });
 }
 
@@ -174,7 +175,7 @@ export function unplug(room: Room, entity: Entity, kind: PortKind): Room {
 export function withFitting(room: Room, id: string, kind: FittingKind, on: boolean, side?: FittingSide): Room {
   const entity = room.entities.find(item => item.id === id);
   if (!entity) return room;
-  const bare = !on && kind !== 'cabinet' ? unplug(room, entity, kind) : room;
+  const bare = !on && isPort(kind) ? unplug(room, entity, kind) : room;
   const others = (entity.fittings ?? []).filter(item => item.kind !== kind);
   const fittings = on ? FITTINGS.flatMap(item => (item === kind ? [{ kind, ...(side ? { side } : {}) }] : others.filter(other => other.kind === item))) : others;
   const next: Entity = { ...entity, fittings };

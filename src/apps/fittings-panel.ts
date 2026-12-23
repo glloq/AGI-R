@@ -1,9 +1,10 @@
 import {
-  FITTING_LABELS, fittingsFor, otherEnd, plug, plugsOf, plugTargets, SIDE_LABELS, sidesFor, unplug, WAY_LABELS, withFitting, type FittingKind, type FittingSide, type PortKind, type Way,
+  FITTING_LABELS, fittingsFor, isPort, otherEnd, plug, plugsOf, plugTargets, SIDE_LABELS, sidesFor, unplug, WAY_LABELS, withFitting, type FittingKind, type FittingSide, type PortKind, type Way,
 } from '../content/fittings';
 import { sideOf } from '../content/fitting-place';
 import { cuts, supplied, withoutSupply, withSupply } from '../content/fitting-supply';
 import { wirable, wire, wiringNote } from '../content/fitting-wiring';
+import { withLineStop } from '../content/line-stop';
 import { SENSOR_ENDS, withCounter, withSensor, type SensorEnd } from '../content/part-sensors';
 import type { Entity, Room } from '../content/room';
 import { el } from './dom';
@@ -47,14 +48,14 @@ export function fittingsSection(entity: Entity, room: Room, edit: RoomEdit): HTM
     const check = el('input', { type: 'checkbox', checked: !!fitting });
     check.dataset.fitting = kind;
     check.onchange = () => change(current => withFitting(current, entity.id, kind, check.checked));
-    const row = el('div', { className: 'fitting-row' }, el('label', {}, check, ` ${FITTING_LABELS[kind]}`));
+    const row = el('div', { className: 'fitting-row' }, el('label', kind === 'beacon' ? { title: 'Vert : la machine travaille. Orange : elle attend une pièce, ou de la place pour la sienne. Rouge : elle est arrêtée.' } : {}, check, ` ${FITTING_LABELS[kind]}`));
     if (!fitting) return row;
     const side = el('select', {}, ...sidesFor(kind, entity).map(value => el('option', { value, selected: value === sideOf(fitting) }, SIDE_LABELS[value])));
     side.setAttribute('aria-label', `Côté : ${FITTING_LABELS[kind]}`);
     side.dataset.fittingSide = kind;
     side.onchange = () => change(current => withFitting(current, entity.id, kind, true, side.value as FittingSide));
     row.append(side);
-    if (kind !== 'cabinet') row.append(plugRow(kind));
+    if (isPort(kind)) row.append(plugRow(kind));
     return row;
   };
   const plugRow = (kind: PortKind) => {
@@ -98,7 +99,7 @@ export function fittingsSection(entity: Entity, room: Room, edit: RoomEdit): HTM
   const quick = el('div', { className: 'platform-choices', role: 'group' }, one, all);
   quick.setAttribute('aria-label', 'Brancher en un clic');
   box.append(quick, ...fittingsFor(entity).map(line));
-  if (entity.fittings?.some(item => item.kind !== 'cabinet')) {
+  if (entity.fittings?.some(item => isPort(item.kind))) {
     const choice = el('select', {}, ...(['high', 'floor'] as const).map(value => el('option', { value, selected: value === way }, WAY_LABELS[value])));
     choice.dataset.plugWay = '';
     choice.onchange = () => { way = choice.value as Way; };
@@ -115,8 +116,15 @@ export function fittingsSection(entity: Entity, room: Room, edit: RoomEdit): HTM
   const count = el('button', { type: 'button', className: 'platform-choice', title: 'Un compteur sur la machine, et le capteur de sortie qui le fait avancer. Son nombre sert aussi dans « Orchestrer ».' }, '+ Compteur');
   count.dataset.addCounter = '';
   count.onclick = () => change(current => { const made = withCounter(current, entity.id); return typeof made === 'string' ? made : made.room; });
-  sensors.append(count);
-  sensors.setAttribute('aria-label', 'Capteurs et compteur de pièces');
+  const stop = el('button', { type: 'button', className: 'platform-choice', title: 'Un bouton rouge sur cette machine : R-01 arrête, puis remet en marche, les tapis, les arrivées, les machines et les bras de sa ligne. Les liens se lisent dans « Orchestrer ».' }, '+ Arrêt de la ligne');
+  stop.dataset.addStop = '';
+  stop.onclick = () => {
+    const made = withLineStop(now, entity.id);
+    if (typeof made === 'string') { status.textContent = made; return; }
+    change(current => { const next = withLineStop(current, entity.id); return typeof next === 'string' ? next : next.room; }, `Un bouton arrête ${made.wired} éléments de la ligne.`);
+  };
+  sensors.append(count, stop);
+  sensors.setAttribute('aria-label', 'Capteurs, compteur et arrêt');
   box.append(sensors, status);
   return box;
 }

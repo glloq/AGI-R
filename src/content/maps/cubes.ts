@@ -1,5 +1,6 @@
 import { withSupply } from '../fitting-supply';
 import { plug, type Fitting } from '../fittings';
+import { withLineStop } from '../line-stop';
 import { insertPrefab } from '../prefabs';
 import type { Entity, FloorPlanInput, Room } from '../room';
 import { board, content, demoRoom } from '../demos/demo-kit';
@@ -43,7 +44,7 @@ export function cubesRoom(): Room {
       for (const x of [2.6, 4.9]) add({ id: `pied-${x === 2.6 ? 1 : 2}`, label: 'Pied du tapis du haut', position: [x, 0.89, WELDING], size: [0.1, 1.78, 0.44], color: '#2c343a', solid: true } as Entity);
       put('kit:part-chute', 'arrivee-tubes', 'Arrivée des cylindres', [-5.5, WELDING], { position: [-5.5, 2.1, WELDING], mechanism: { type: 'part-source', shape: 'cylinder', colors: ['#5be36b', '#c58cff'], count: 8, every: 2.5, size: 0.24 } });
       station('part-gate', 'butee', 'Butée de retenue', -4.3, 1);
-      station('part-welder', 'soudure', 'Poste de soudure', -2.7, 3, [{ kind: 'power' }, { kind: 'extract' }, { kind: 'gas' }], { mark: 'weld' });
+      station('part-welder', 'soudure', 'Poste de soudure', -2.7, 3, [{ kind: 'power' }, { kind: 'extract' }, { kind: 'gas' }, { kind: 'beacon' }], { mark: 'weld' });
       station('part-scale', 'balance', 'Balance de contrôle', -1, 1.5);
       station('part-lift', 'elevateur', 'Élévateur de pièces', 0.8, 3, [{ kind: 'cabinet', side: 'front' }], { passage: 'lift' });
       add({ id: 'enlevement-haut', label: 'Enlèvement des pièces soudées', position: [5.3, 2.2, WELDING], size: [0.6, 0.8, 0.8], color: '#4cd9ff', solid: false, mechanism: { type: 'part-exit' } } as Entity);
@@ -53,7 +54,7 @@ export function cubesRoom(): Room {
       put('not', 'soudure-libre', 'Soudure libre', [-3.6, SOUTH - 0.4], { backstage: true });
       put('kit:utility-post', 'borne-soudure', 'Borne de branchement', [-2.7, SOUTH - 0.3], {}, 2);
       put('kit:utility-post', 'borne-tri', 'Borne de branchement', [1.6, NORTH + 0.3]);
-      add(board('panneau-atelier', 'Atelier des cubes', ['Au fond : percer, marquer, trier, emballer, cercler.', 'Au milieu : une pièce à la fois à la soudure.', 'Puis la balance, et l’élévateur vers le tapis du haut.', 'La borne du mur sud coupe la soudure.', 'À droite : un bras passe les cubes d’un tapis à l’autre.'], [WEST + 0.085, 1.5, -0.6], '+x', 1.7));
+      add(board('panneau-atelier', 'Atelier des cubes', ['Au fond : percer, marquer, trier, emballer, cercler.', 'Au milieu : une pièce à la fois à la soudure.', 'Puis la balance, et l’élévateur vers le tapis du haut.', 'Borne du mur sud : la soudure ; bouton rouge : la ligne.', 'À droite : un bras passe les cubes d’un tapis à l’autre.'], [WEST + 0.085, 1.5, -0.6], '+x', 1.7));
       return entities;
     },
     links: [
@@ -63,7 +64,7 @@ export function cubesRoom(): Room {
   });
   let room = insertPrefab(insertPrefab(laid, 'pack-line', [0, 0, SORTING]), 'transfer-line', [0, 0, HANDING]);
   const packer = room.entities.find(entity => entity.model === 'carton-packer')!.id;
-  room = { ...room, entities: room.entities.map(entity => entity.id === packer ? { ...entity, fittings: [{ kind: 'power', side: 'back' }, { kind: 'air', side: 'back' }] } as Entity : entity) };
+  room = { ...room, entities: room.entities.map(entity => entity.id === packer ? { ...entity, fittings: [{ kind: 'power', side: 'back' }, { kind: 'air', side: 'back' }, { kind: 'beacon' }] } as Entity : entity) };
   for (const [machine, kind, post] of [['soudure', 'power', 'borne-soudure'], ['soudure', 'extract', 'borne-soudure'], ['soudure', 'gas', 'borne-soudure'], [packer, 'power', 'borne-tri'], [packer, 'air', 'borne-tri']] as const) {
     const plugged = plug(room, machine, kind, post);
     if (typeof plugged === 'string') throw new Error(`${machine} ${kind} : ${plugged}`);
@@ -72,5 +73,8 @@ export function cubesRoom(): Room {
   // R-01 can cut the welding at its post.
   const cut = withSupply(room, 'soudure', 'borne-soudure');
   if (typeof cut === 'string') throw new Error(`soudure : ${cut}`);
-  return cut;
+  // The red button on the scale stops the line in the middle, whatever else commands its machines.
+  const stopped = withLineStop(cut, 'balance');
+  if (typeof stopped === 'string') throw new Error(`balance : ${stopped}`);
+  return stopped.room;
 }

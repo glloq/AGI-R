@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { MeshBasicMaterial, Object3D } from 'three';
 import '../src/runtime/families-all';
 import { fittingBodies } from '../src/content/fitting-place';
-import { otherEnd, plug, plugsOf, plugTargets, portsOf, unplug, withFitting } from '../src/content/fittings';
+import { fittingsFor, otherEnd, plug, plugsOf, plugTargets, portsOf, unplug, withFitting } from '../src/content/fittings';
 import { usualPorts, wirable, wire, wiringNote } from '../src/content/fitting-wiring';
 import { supplied, withoutSupply, withSupply } from '../src/content/fitting-supply';
 import { withCounter, withSensor } from '../src/content/part-sensors';
+import { lineMembers, withLineStop } from '../src/content/line-stop';
 import { PART_MARKS } from '../src/content/parts';
 import { insertPrefab } from '../src/content/prefabs';
 import { productionLines } from '../src/content/production-line';
@@ -118,6 +119,77 @@ describe('everything plugged in one click (USINE-3)', () => {
     expect(made.left).toEqual([]);
     expect(made.laid).toBeGreaterThan(6);
     roomSchema.parse(made.room);
+  });
+});
+
+describe('the button that stops a whole line (USINE-3)', () => {
+  it('goes on a machine in one step, stops all of its line and starts it again, with the commands already there', () => {
+    const laid = insertPrefab(room([]), 'pack-line', [0, 0, 0]);
+    const packer = laid.entities.find(entity => entity.model === 'carton-packer')!.id;
+    const start = laid.entities.find(entity => entity.label === 'Marche de la ligne')!.id;
+    const made = withLineStop(laid, packer);
+    if (typeof made === 'string') throw new Error(made);
+    // Two belts, the arrival and six machines.
+    expect(made.wired).toBe(9);
+    const now = roomSchema.parse(made.room);
+    expect(withLineStop(now, packer)).toMatch(/déjà un arrêt/);
+    // « Marche de la ligne » commanded them all: one gate for the nine, not nine.
+    expect(now.entities.filter(entity => entity.mechanism?.type === 'and')).toHaveLength(1);
+    const world = new World(now);
+    const run = (seconds: number) => { for (let k = 0; k < 60 * seconds; k++) world.step(0, 0, 1 / 60); };
+    const members = lineMembers(now, packer).map(entity => entity.id);
+    const going = () => members.filter(id => world.inputValue(id, 'in') !== false).length;
+    const press = (id: string) => { const { position } = get(now, id); world.player[0] = position[0]; world.player[2] = position[2] + 0.5; expect(world.interact(id)).toBeTruthy(); run(1); };
+    run(20);
+    expect(going()).toBe(9);
+    press(made.stop);
+    expect(going()).toBe(0);
+    const still = JSON.stringify(world.parts!.parts.map(part => part.at));
+    run(5);
+    expect(JSON.stringify(world.parts!.parts.map(part => part.at))).toBe(still);
+    press(made.stop);
+    expect(going()).toBe(9);
+    press(start);
+    expect(going()).toBe(0);
+  });
+
+  it('goes on a second machine of the same line, and either stops it', () => {
+    const laid = insertPrefab(room([]), 'transfer-line', [0, 0, 0]);
+    const [one, two] = ['polish-tunnel', 'wash-tunnel'].map(model => laid.entities.find(entity => entity.model === model)!.id);
+    const first = withLineStop(laid, one!);
+    if (typeof first === 'string') throw new Error(first);
+    const second = withLineStop(first.room, two!);
+    if (typeof second === 'string') throw new Error(second);
+    const now = roomSchema.parse(second.room);
+    for (const { id } of lineMembers(now, one!)) for (const { stop } of [first, second]) {
+      const world = new World({ ...now, entities: now.entities.map(entity => entity.id === stop ? { ...entity, mechanism: { type: 'switch', initial: false } } as Entity : entity) });
+      world.step(0, 0, 1 / 60); world.step(0, 0, 1 / 60);
+      expect(world.inputValue(id, 'in'), `${id} ${stop}`).toBe(false);
+    }
+  });
+});
+
+describe('the column of lamps (USINE-3)', () => {
+  it('shines green at work, amber while it waits, red once stopped; an arm has none', async () => {
+    await loadKitAssets(['part-drill']);
+    const rig = kitRigs['part-drill']!({ size: [0.9, 1.8, 1.1], color: '#4f8f6b', home: 1, takesOff: false, fittings: [{ kind: 'beacon' }] });
+    const at = new Object3D();
+    /** The heights (m, over the top of the machine) and colours of what shines there. */
+    const shining = () => {
+      const position = rig.geometry.getAttribute('position'), color = rig.geometry.getAttribute('color');
+      const seen = new Set<string>();
+      for (let k = 0; k < position.count; k += 3) {
+        const high = position.getY(k) - 0.9, wide = Math.abs(position.getX(k) - position.getX(k + 1)) + Math.abs(position.getZ(k) - position.getZ(k + 1)) + Math.abs(position.getX(k) - position.getX(k + 2));
+        const [r, g, b] = [color.getX(k), color.getY(k), color.getZ(k)];
+        if (high > 0.1 && wide > 0.01 && Math.max(r, g) - b > 0.25) seen.add(g < 0.2 ? 'red' : r > g ? 'amber' : 'green');
+      }
+      return [...seen];
+    };
+    const steps = [[{ on: true, share: 0.4 }, 'green'], [{ on: true }, 'amber'], [{ on: true, share: 1 }, 'amber'], [{ on: false, share: 0.4 }, 'red']] as const;
+    steps.forEach(([work, lamp], k) => { rig.update(at, k, work); expect(shining(), JSON.stringify(work)).toEqual([lamp]); });
+    expect(fittingsFor({ mechanism: { type: 'part-arm' } } as never)).not.toContain('beacon');
+    // Nothing plugs in it.
+    expect(portsOf(get(room([press({ fittings: [{ kind: 'beacon' }] })]), 'presse'))).toEqual([]);
   });
 });
 

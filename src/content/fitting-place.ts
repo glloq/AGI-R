@@ -1,4 +1,4 @@
-import type { FITTING_SIDES, FittingKind } from './fitting-kinds';
+import { isPort, type FITTING_SIDES, type FittingKind, type PortKind } from './fitting-kinds';
 import type { Entity } from './room';
 import { visualQuarterTurns } from './room-edit';
 
@@ -9,7 +9,7 @@ import { visualQuarterTurns } from './room-edit';
 
 type V3 = [number, number, number];
 export type FittingSide = (typeof FITTING_SIDES)[number];
-export type PortKind = Exclude<FittingKind, 'cabinet'>;
+export type { PortKind };
 export interface Fitting { readonly kind: FittingKind; readonly side?: FittingSide | undefined }
 export const sideOf = ({ kind, side }: Fitting): FittingSide => side ?? (kind === 'extract' ? 'top' : 'back');
 
@@ -36,9 +36,11 @@ export function fittingPlace(fitting: Fitting, [w, h, d]: Readonly<V3>, foot = f
     // The cabinet on the left of the foot; on the right, a box with the points side by side.
     const front = side === 'front';
     const [, tall] = cabinetSize([w, h, d], true);
-    return { at: [fitting.kind === 'cabinet' ? -0.24 * w : FOOT_SPOTS[fitting.kind] * w, (fitting.kind === 'cabinet' ? tall / 2 : FOOT_HIGH) - h / 2, front ? d / 2 : -d / 2], normal: NORMALS[front ? 'front' : 'back'] };
+    return { at: [fitting.kind === 'cabinet' ? -0.24 * w : (isPort(fitting.kind) ? FOOT_SPOTS[fitting.kind] : 0) * w, (fitting.kind === 'cabinet' ? tall / 2 : FOOT_HIGH) - h / 2, front ? d / 2 : -d / 2], normal: NORMALS[front ? 'front' : 'back'] };
   }
   if (fitting.kind === 'cabinet') return { at: [-0.25 * w, -0.08 * h, side === 'front' ? d / 2 : -d / 2], normal: NORMALS[side] };
+  // The foot of its pole, clear of the cabinet and above the points.
+  if (fitting.kind === 'beacon') return { at: [0.45 * w, -0.17 * h, side === 'front' ? d / 2 : -d / 2], normal: NORMALS[side] };
   const [x, up] = SPOTS[fitting.kind];
   return { at: side === 'top' ? [x * w, h / 2, (fitting.kind === 'extract' ? -0.2 : -0.35) * d] : [x * w, up * h, side === 'front' ? d / 2 : -d / 2], normal: NORMALS[side] };
 }

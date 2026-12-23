@@ -1,6 +1,5 @@
-import { FITTING_LABELS, plug, plugsOf, plugTargets, sourcePorts, withFitting, type PortKind, type Way } from './fittings';
+import { FITTING_LABELS, isPort, plug, plugsOf, plugTargets, sourcePorts, withFitting, type PortKind, type Way } from './fittings';
 import { fittable } from './fitting-place';
-import type { FittingKind } from './fitting-kinds';
 import type { Entity, Room } from './room';
 import { ROUTE_LIMITS } from './route-schema';
 
@@ -27,7 +26,7 @@ export interface Wiring {
   readonly left: readonly string[];
 }
 
-const ports = (entity: Entity) => (entity.fittings ?? []).map(item => item.kind).filter((kind: FittingKind): kind is PortKind => kind !== 'cabinet');
+const ports = (entity: Entity) => (entity.fittings ?? []).map(item => item.kind).filter(isPort);
 
 /** The room with these machines plugged in, each point into the nearest source of its kind; `way` first, the other if that one is barred. */
 export function wire(room: Room, ids: readonly string[], way: Way = 'high'): Wiring {

@@ -62,6 +62,11 @@ test('Options et branchements : une armoire, un point relié à une borne en un 
   await expect(options.locator('[role="status"]')).toContainText('1 branchement posé');
   await options.locator('[data-plug-all="room"]').click();
   await expect(options.locator('[role="status"]')).toContainText('1 branchement posé');
+  // A red button for its whole line, wired in the same click; a second one on it says why not.
+  await options.locator('[data-add-stop]').click();
+  await expect(options.locator('[role="status"]')).toContainText('Un bouton arrête');
+  await options.locator('[data-add-stop]').click();
+  await expect(options.locator('[role="status"]')).toContainText('déjà un arrêt');
   // The sensor is an object of the room, set like the others.
   await selectEntity(page, 'capteur-entree-presse');
   const section = page.locator('[data-panel="right"] [data-parts-settings="zone"]');

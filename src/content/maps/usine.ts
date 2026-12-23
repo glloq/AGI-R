@@ -1,7 +1,7 @@
 import { withConveyorLine, type ConveyorLine } from '../conveyor-line';
 import { board, content, cue, demoRoom, say } from '../demos/demo-kit';
 import { dressedEntities } from '../dressed-prefabs';
-import { plug, type Fitting, type PortKind } from '../fittings';
+import { isPort, plug, type Fitting, type PortKind } from '../fittings';
 import { withCounter, withSensor } from '../part-sensors';
 import type { PartShape } from '../parts';
 import { STANDARD_LIGHTING, type Entity, type FloorPlanInput, type Room, type RouteData } from '../room';
@@ -87,10 +87,10 @@ const STATIONS = [
 ] as const;
 /** Their cabinets, and what each is plugged to, on the posts against the north wall (docs/172). */
 const OPTIONS: Readonly<Record<(typeof STATIONS)[number][0], readonly Fitting[]>> = {
-  broyage: [{ kind: 'cabinet', side: 'front' }, { kind: 'power' }, { kind: 'extract', side: 'back' }],
-  presse: [{ kind: 'power' }, { kind: 'air' }],
+  broyage: [{ kind: 'cabinet', side: 'front' }, { kind: 'power' }, { kind: 'extract', side: 'back' }, { kind: 'beacon' }],
+  presse: [{ kind: 'power' }, { kind: 'air' }, { kind: 'beacon' }],
   peinture: [{ kind: 'power' }, { kind: 'extract' }, { kind: 'air' }],
-  four: [{ kind: 'cabinet', side: 'front' }, { kind: 'power' }, { kind: 'gas' }, { kind: 'extract' }],
+  four: [{ kind: 'cabinet', side: 'front' }, { kind: 'power' }, { kind: 'gas' }, { kind: 'extract' }, { kind: 'beacon' }],
   refroidissement: [{ kind: 'power' }, { kind: 'water' }],
   marquage: [{ kind: 'power' }],
 };
@@ -400,7 +400,7 @@ export function usineRoom(): Room {
   if (typeof sensed === 'string') throw new Error(`Usine : ${sensed}`);
   const counted = withCounter(sensed.room, 'marquage');
   if (typeof counted === 'string') throw new Error(`Usine : ${counted}`);
-  const plugged = POSTS.reduce((made, [post, , machines]) => machines.reduce((one, machine) => OPTIONS[machine].filter(item => item.kind !== 'cabinet').reduce((now, { kind }) => {
+  const plugged = POSTS.reduce((made, [post, , machines]) => machines.reduce((one, machine) => OPTIONS[machine].filter(item => isPort(item.kind)).reduce((now, { kind }) => {
     const next = plug(now, machine, kind as PortKind, post);
     if (typeof next === 'string') throw new Error(`Usine : ${next}`);
     return next;

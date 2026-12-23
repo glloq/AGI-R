@@ -4,7 +4,7 @@ Demande de greg (2026-12-23) : des machines de production pour les cubes, une ar
 
 ## Options sur le mesh
 
-- Champ facultatif `fittings` d'une machine (`part-station`, `part-source`) : `cabinet`, `power`, `extract`, `gas`, `water`, `air`, chacun avec un côté (`back`, `front`, `top`). Pas de migration.
+- Champ facultatif `fittings` d'une machine (`part-station`, `part-source`) : `cabinet`, `power`, `extract`, `gas`, `water`, `air`, `beacon`, chacun avec un côté (`back`, `front`, `top`). Pas de migration.
 - Dessin : `rendering/kit/fittings.ts`, ajouté à la géométrie de la machine (`machine-rig.ts`). Aucun appel de dessin en plus, environ 330 triangles pour tout, rien si aucune option.
 - L'armoire est fermée : son intérieur reste à faire. Elle arrête R-01 (`fitting-place.ts`, `fittingBodies`).
 - Inspecteur, « Options et branchements » : une case et un côté par option, puis, pour chaque point, la liste des objets qui ont le même (le plus proche d'abord) et « Brancher » / « Débrancher ». Un choix « par le haut » ou « par le sol ».
@@ -74,6 +74,14 @@ Carte `?scene=cubes` (`content/maps/cubes.ts`) : la ligne de tri et d'emballage 
 - **D'un tapis à l'autre** : « Charge » d'un `part-arm` accepte des convoyeurs à sa portée. Il pose au point le plus proche du milieu du tapis (`beltSpot`), attend si la place est prise, prend le tapis suivant de la liste s'il y a la place. Les palettes passent avant les tapis.
 - **Fin de tapis** : à la portée d'un bras, une pièce s'arrête d'elle-même au bout de son tapis ; plus besoin d'y poser une butée.
 - Ligne prête « Deux tapis et un bras » (`prefab:transfer-line`), aussi au sud de l'atelier des cubes.
+
+## Colonne lumineuse (lot 13)
+
+Une option de plus, `beacon` : trois lampes sur un mât, derrière ou devant la machine. Vert : elle travaille. Orange : elle attend une pièce, ou de la place pour la sienne. Rouge : elle est arrêtée. Elle ne se règle pas et ne commande rien : elle montre l'état de la machine, sans fil. Dessinée dans le mesh de la machine (`beaconLamps`), sans lumière réelle ni appel de dessin en plus. Les bras n'en ont pas.
+
+## Arrêt de la ligne (lot 14)
+
+« + Arrêt de la ligne » pose un bouton rouge sur l'avant de la machine et le relie à « marche » de tous les tapis, arrivées, machines et bras de sa ligne (`content/line-stop.ts`, d'après `productionLines`). R-01 arrête tout, puis remet en marche. Une commande déjà là reste demandée : une seule porte ET par commande, partagée par ce qu'elle commandait. Plusieurs boutons le long d'une même ligne l'arrêtent chacun. Tout se lit dans Orchestrer.
 
 ## Tout brancher (lot 11)
 
