@@ -18,6 +18,7 @@ import { entityUses, planRemoval, withoutEntities } from '../content/entity-uses
 import type { LogicOpen } from '../content/level-logic';
 import { askRemoval } from './removal-dialog';
 import { linkedToNew } from '../content/link-next';
+import { commandFrom, freeTargets, sharedTargets, stepsOf } from '../content/command-from';
 import { ambianceCost, ambianceOf, ambiancePresets, ambianceRefusal, setAmbiance, type AmbianceMode } from '../content/ambiance';
 import { objectActions, objectTriggers, reactionObjects, reactionsCommanding, reactionsOf, roleWords, startsReactions } from '../content/reaction-words';
 import { ports, type Entity, type Room } from '../content/room';
@@ -1107,6 +1108,25 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     box.replaceChildren(title, ...items, tools);
   }
 
+  /** The step at which a lever, a selector or a code commands (LIENS-28), by control; its last one at first. */
+  const commandSteps = new Map<string, number>();
+  const commandStep = (item: Entity | undefined) => item ? commandSteps.get(item.id) ?? stepsOf(item)?.length ?? 1 : 1;
+  /** « Quand il est au cran… »: the step chosen applies to what is linked or created just below. */
+  function stepChoice(current: Entity) {
+    const steps = stepsOf(current);
+    const label = document.createElement('label');
+    let field: HTMLInputElement | HTMLSelectElement;
+    if (steps) {
+      field = document.createElement('select');
+      field.append(...steps.map((name, index) => new Option(name, String(index + 1))));
+    } else field = Object.assign(document.createElement('input'), { type: 'number', step: 'any' });
+    field.dataset.commandStep = '';
+    field.value = String(commandStep(current));
+    field.onchange = () => { if (field.value !== '' && Number.isFinite(Number(field.value))) commandSteps.set(current.id, Number(field.value)); };
+    label.append(steps ? 'Commande quand il est sur' : 'Commande quand il vaut', field);
+    return label;
+  }
+
   /** The control whose next placed object is linked to it (« Créer et relier », LIENS-4). */
   let linkNext: string | undefined;
   /** What a control may command, made and linked in one step: no need to place both, then link. */
@@ -1227,19 +1247,39 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
         row.dataset.connectionTarget = target.id;
         rows.push(row);
       }
+      const number = output.type === 'number';
+      // LIENS-28: a number commands a yes/no at one of its steps, and what is commanded already takes a second command.
+      const free = number && draft ? freeTargets(draft, current!.id) : [];
+      const shared = draft ? sharedTargets(draft, current!.id) : [];
+      const none = !output.candidates.length && !free.length && !shared.length;
       const choose = document.createElement('select');
-      choose.add(new Option(output.candidates.length ? 'Choisir une destination…' : 'Aucune entrée libre compatible', ''));
-      for (const candidate of output.candidates) choose.add(new Option(candidate.label, candidate.value));
-      choose.disabled = !output.candidates.length;
+      choose.add(new Option(none ? 'Aucune entrée libre compatible' : 'Choisir une destination…', ''));
+      for (const candidate of [...free, ...output.candidates]) choose.add(new Option(candidate.label, candidate.value));
+      if (shared.length) {
+        const group = document.createElement('optgroup');
+        group.label = 'Déjà commandé : ajouter une condition';
+        for (const { entity: id, input, label, by } of shared) {
+          group.append(new Option(`${label} : avec « ${by} », les deux`, `${id}/${input}/and`), new Option(`${label} : avec « ${by} », l’un ou l’autre`, `${id}/${input}/or`));
+        }
+        choose.append(group);
+      }
+      choose.disabled = none;
       choose.dataset.connectionAdd = '';
       choose.onchange = () => {
-        const [to, port] = choose.value.split('/');
-        if (draft && current && to && port) commit({ ...draft, links: [...draft.links, { from: current.id, to, input: port }] });
+        const [to, port, join] = choose.value.split('/');
+        if (!draft || !current || !to || !port) return;
+        if (!join && !free.some(item => item.value === choose.value)) return void commit({ ...draft, links: [...draft.links, { from: current.id, to, input: port }] });
+        const made = commandFrom(draft, current.id, to, port, { value: commandStep(current), ...(join ? { join: join as 'and' | 'or' } : {}) });
+        if ('refusal' in made) {
+          message.textContent = made.refusal;
+          choose.value = '';
+        } else if (commit(made.room, current.id)) message.textContent = `${made.text} (Ctrl+Z pour revenir).`;
       };
       const label = document.createElement('label');
-      label.append(`Relier la sortie (${signalName(output.type)}) à`, choose);
+      label.append(number ? 'Relier à' : `Relier la sortie (${signalName(output.type)}) à`, choose);
+      if (number) rows.push(stepChoice(current!));
       rows.push(label);
-      if (output.type === 'boolean' && host.addItem) rows.push(createTargets(current!));
+      if (host.addItem) rows.push(createTargets(current!));
     }
     connections.replaceChildren(...rows);
     // A slime has reactions but nothing to wire.
@@ -1422,7 +1462,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       if (entities.some(entity => entity?.physics && fitPhysics(entity) !== entity)) candidate = { ...candidate, entities: entities.map(entity => (entity?.physics ? fitPhysics(entity) : entity)) };
     }
     // LIENS-4: the object asked for from a control is linked to it, in this same step of undo.
-    const linked = linkNext && candidate && typeof candidate === 'object' && Array.isArray((candidate as Room).entities) ? linkedToNew(draft, candidate as Room, linkNext) : undefined;
+    const linked = linkNext && candidate && typeof candidate === 'object' && Array.isArray((candidate as Room).entities) ? linkedToNew(draft, candidate as Room, linkNext, commandStep(entity(linkNext))) : undefined;
     const source = linkNext;
     if (linked) candidate = linked.room;
     // LIENS-14: an exit it starts to command waits for that command, locked.
