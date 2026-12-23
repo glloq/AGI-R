@@ -5,9 +5,11 @@ import { expect, test } from '@playwright/test';
 import { hooks } from './ui';
 
 test('Lab : classes à la place de :has(), onglets de gauche au clavier, profil « Qualité »', async ({ page }) => {
+  // As tests/e2e/warmup.spec.ts: the warm-up of Complexe lasts over a minute on a slow runner (LAMPE-1).
+  test.setTimeout(process.env.CI ? 300_000 : 180_000);
   await page.goto('./?page=studio&scene=complexe');
   const canvas = page.locator('canvas[data-robot-model]');
-  await expect(canvas).toHaveAttribute('data-shader-warmup', 'done', { timeout: 60_000 });
+  await expect(canvas).toHaveAttribute('data-shader-warmup', 'done', { timeout: 150_000 });
   await expect(page.locator('[data-profile] option[value="fluid"]')).toHaveText('Qualité · 30 FPS');
   await expect(page.locator('main')).toHaveClass(/is-studio/);
   expect(await page.locator('main').evaluate(element => getComputedStyle(element).maxWidth)).toBe('none');
