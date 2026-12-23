@@ -462,12 +462,49 @@ const lift: Model = {
   },
 };
 
+/* ---------- Compteur de production ---------- */
+
+/** The bars of a digit, as [x, y, upright] in halves of its width and height: top, right, right, bottom, left, left, middle. */
+const BARS = [[0, 1, 0], [1, 0.5, 1], [1, -0.5, 1], [0, -1, 0], [-1, -0.5, 1], [-1, 0.5, 1], [0, 0, 0]] as const;
+/** Which of them make each digit, one bit each. */
+const DIGITS = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f] as const;
+const PLACES = 3;
+/** The number a `count` holds, on a dark face: the bars that are lit come out of it, the others stay behind. */
+const counter: Model = {
+  size: [0.66, 0.36, 0.12],
+  build(color) {
+    const c = shades(color);
+    const m = new Mesher();
+    for (const x of [-0.24, 0.24]) m.box([x, 0.03, 0], [0.04, 0.06, 0.08], darkSteel);
+    m.box([0, 0.21, -0.006], [0.66, 0.3, 0.108], c.base);
+    m.face([0, 0.21, 0.048 + skin], [0.58, 0.23, 0], 2, 1, black);
+    const bar = (tint: RGB, upright: number, x = 0, y = 0, z = 0, target = new Mesher()) => {
+      target.face([x, y, z], upright ? [0.022, 0.066, 0] : [0.072, 0.022, 0], 2, 1, tint);
+      return target;
+    };
+    const lit: Mesher[] = [];
+    for (let place = 0; place < PLACES; place++) for (const [x, y, upright] of BARS) {
+      bar(rgb('#35201c'), upright, (place - 1) * 0.18 + x * 0.047, 0.21 + y * 0.082, 0.048 + 2 * skin, m);
+      lit.push(bar(rgb('#ff5a3c'), upright));
+    }
+    return [m, ...lit];
+  },
+  pose({ value }, out) {
+    place(out[0]!, 0, 0, 0);
+    const text = String(Math.max(0, Math.min(999, Math.round(value)))).padStart(PLACES, ' ');
+    for (let k = 0; k < PLACES; k++) BARS.forEach(([x, y], bar) => {
+      const on = text[k] !== ' ' && (DIGITS[Number(text[k])]! >> bar & 1) === 1;
+      place(out[1 + k * BARS.length + bar]!, (k - 1) * 0.18 + x * 0.047, 0.21 + y * 0.082, 0.048 + 3 * skin, X, 0, on ? 1 : HIDDEN);
+    });
+  },
+};
+
 /** Read by Meshs too (`mesh-asset/machine-source.ts`). */
 export const models = { 'part-drill': drill, 'laser-marker': laser, 'part-labeller': labeller, 'carton-packer': packer, 'part-pusher': pusher, 'part-gate': gate, 'part-welder': welder, 'part-scale': scale, 'part-lift': lift } as const;
 
 export const decorLot39Builders = {
-  'part-sensor': partSensor, 'utility-post': utilityPost,
+  'part-sensor': partSensor, 'utility-post': utilityPost, 'count-display': still(counter),
   ...Object.fromEntries(Object.entries(models).map(([id, model]) => [id, still(model)])) as Record<keyof typeof models, Builder>,
 };
 
-export const decorLot39Rigs = Object.fromEntries(Object.entries(models).map(([id, model]) => [id, rigOf(model)]));
+export const decorLot39Rigs = Object.fromEntries(Object.entries({ ...models, 'count-display': counter }).map(([id, model]) => [id, rigOf(model)]));

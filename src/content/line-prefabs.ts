@@ -56,10 +56,11 @@ export const linePrefabs: Readonly<Record<string, Prefab>> = {
       part({ id: 'packer', label: 'Mise en carton', position: [2.4, 0.95, 0], size: [1.4, 1.9, 1.2], color: '#d98a3a', solid: true, model: 'carton-packer', mechanism: { type: 'part-station', seconds: 3, shape: 'cube', color: '#c79a5e', gather: 3 } }),
       part({ id: 'sensor', label: 'Capteur de sortie', position: [3.5, 0.65, 0], size: [0.16, 0.5, 0.8], color: '#f2c230', solid: false, castShadow: false, model: 'part-sensor', mechanism: { type: 'zone', part: 'any' } }),
       part({ id: 'lamp', label: 'Voyant « carton prêt »', position: [3.5, 0.93, 0.36], size: [0.09, 0.05, 0.09], color: '#35c46a', solid: false, model: 'panel-lamp', mechanism: { type: 'lamp' } }),
+      part({ id: 'count', label: 'Compteur de cartons', position: [2.4, 2.08, 0], size: [0.66, 0.36, 0.12], color: '#59636a', solid: false, model: 'count-display', mechanism: { type: 'count', min: 0, max: 999, wrap: true } }),
       exit('exit', 'Enlèvement des cartons', [4.55, 0.8, 0]),
       part({ id: 'waste', label: 'Enlèvement des pièces écartées', position: [-0.5, 0.8, -2.15], size: [0.8, 0.8, 0.5], color: '#4cd9ff', solid: false, mechanism: { type: 'part-exit' } }),
       part({ id: 'start', label: 'Marche de la ligne', position: [-3.9, 0.7, 0.45], size: [0.16, 0.16, 0.08], color: '#35c46a', solid: false, mechanism: { type: 'switch', initial: true } }),
     ],
-    links: [...switched('start', 'belt', 'side', 'source', 'drill', 'laser', 'pusher', 'labeller', 'packer'), { from: 'sensor', to: 'lamp' }],
+    links: [...switched('start', 'belt', 'side', 'source', 'drill', 'laser', 'pusher', 'labeller', 'packer'), { from: 'sensor', to: 'lamp' }, { from: 'sensor', to: 'count', input: 'up' }],
   },
 };

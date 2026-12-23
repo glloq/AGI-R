@@ -2,7 +2,7 @@ import { withConveyorLine, type ConveyorLine } from '../conveyor-line';
 import { board, content, cue, demoRoom, say } from '../demos/demo-kit';
 import { dressedEntities } from '../dressed-prefabs';
 import { plug, type Fitting, type PortKind } from '../fittings';
-import { withSensor } from '../part-sensors';
+import { withCounter, withSensor } from '../part-sensors';
 import type { PartShape } from '../parts';
 import { STANDARD_LIGHTING, type Entity, type FloorPlanInput, type Room, type RouteData } from '../room';
 import { baseContent, BASE_DOORS, BASE_DUCTS, BASE_ROOMS, withArcade } from './usine/base';
@@ -398,11 +398,13 @@ export function usineRoom(): Room {
   // The sensor that lights the last lamp of the desk, then the cables and pipes, from each point to its post.
   const sensed = withSensor(laid, 'marquage', 'out');
   if (typeof sensed === 'string') throw new Error(`Usine : ${sensed}`);
+  const counted = withCounter(sensed.room, 'marquage');
+  if (typeof counted === 'string') throw new Error(`Usine : ${counted}`);
   const plugged = POSTS.reduce((made, [post, , machines]) => machines.reduce((one, machine) => OPTIONS[machine].filter(item => item.kind !== 'cabinet').reduce((now, { kind }) => {
     const next = plug(now, machine, kind as PortKind, post);
     if (typeof next === 'string') throw new Error(`Usine : ${next}`);
     return next;
-  }, one), made), sensed.room);
+  }, one), made), counted.room);
   const wired = plug(plugged, 'fourches', 'power', 'borne-4', 'floor');
   if (typeof wired === 'string') throw new Error(`Usine : ${wired}`);
   return withArcade({ ...wired, links: [...wired.links, { from: SENSOR, to: `voyant-${SENSOR}` } as Room['links'][number], ...belts.map(to => ({ from: 'ligne-active', to, input: 'in' as const }))] });

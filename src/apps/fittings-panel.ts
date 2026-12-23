@@ -3,7 +3,7 @@ import {
 } from '../content/fittings';
 import { sideOf } from '../content/fitting-place';
 import { cuts, supplied, withoutSupply, withSupply } from '../content/fitting-supply';
-import { SENSOR_ENDS, withSensor, type SensorEnd } from '../content/part-sensors';
+import { SENSOR_ENDS, withCounter, withSensor, type SensorEnd } from '../content/part-sensors';
 import type { Entity, Room } from '../content/room';
 import { el } from './dom';
 
@@ -94,7 +94,11 @@ export function fittingsSection(entity: Entity, room: Room, edit: RoomEdit): HTM
     add.onclick = () => change(current => { const made = withSensor(current, entity.id, end); return typeof made === 'string' ? made : made.room; });
     return add;
   }));
-  sensors.setAttribute('aria-label', 'Capteurs de pièces');
+  const count = el('button', { type: 'button', className: 'platform-choice', title: 'Un compteur sur la machine, et le capteur de sortie qui le fait avancer. Son nombre sert aussi dans « Orchestrer ».' }, '+ Compteur');
+  count.dataset.addCounter = '';
+  count.onclick = () => change(current => { const made = withCounter(current, entity.id); return typeof made === 'string' ? made : made.room; });
+  sensors.append(count);
+  sensors.setAttribute('aria-label', 'Capteurs et compteur de pièces');
   box.append(sensors, status);
   return box;
 }

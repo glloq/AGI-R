@@ -28,6 +28,8 @@ export interface RigWork {
   readonly on: boolean;
   /** Where the hand of an arm is, in the room. */
   readonly hand?: Readonly<Vec3> | undefined;
+  /** The number it shows (a counter). */
+  readonly value?: number;
 }
 
 export interface KitRigSpec {

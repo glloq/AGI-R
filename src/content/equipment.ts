@@ -248,6 +248,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       { value: 'kit:part-scale', label: 'Balance de contrôle', group: LINE },
       { value: 'kit:part-lift', label: 'Élévateur de pièces', group: LINE },
       { value: 'kit:part-sensor', label: 'Capteur de pièces', group: LINE },
+      { value: 'kit:count-display', label: 'Compteur de production', group: LINE },
       { value: 'kit:utility-post', label: 'Borne de branchement', group: LINE },
       { value: 'kit:line-console', label: 'Terminal de ligne', group: LINE },
       { value: 'kit:panel-lamp', label: 'Voyant de pupitre', group: LINE },

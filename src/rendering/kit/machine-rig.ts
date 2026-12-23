@@ -27,8 +27,10 @@ export interface Pose {
   yaw: number;
   far: number;
   high: number;
+  /** The number it shows. */
+  value: number;
 }
-export const REST: Pose = { share: -1, run: 0, going: 0, forward: 0, turned: 0, yaw: 0, far: 0.7, high: 1.15 };
+export const REST: Pose = { share: -1, run: 0, going: 0, forward: 0, turned: 0, yaw: 0, far: 0.7, high: 1.15, value: 0 };
 
 export interface Model {
   readonly size: Vec3;
@@ -181,6 +183,7 @@ export class Machine implements KitRig {
       state.share = work.share ?? -1;
       if (state.share !== last.share) moved = true;
       last.share = state.share;
+      if (work.value !== undefined && work.value !== state.value) { state.value = work.value; moved = true; }
       if (work.hand && this.model.does === 'reaches') moved = this.reach(object, work.hand, passed) || moved;
     }
     if (!moved) return false;

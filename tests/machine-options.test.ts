@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { MeshBasicMaterial } from 'three';
+import { MeshBasicMaterial, Object3D } from 'three';
 import '../src/runtime/families-all';
 import { fittingBodies } from '../src/content/fitting-place';
 import { otherEnd, plug, plugsOf, plugTargets, portsOf, unplug, withFitting } from '../src/content/fittings';
 import { supplied, withoutSupply, withSupply } from '../src/content/fitting-supply';
-import { withSensor } from '../src/content/part-sensors';
+import { withCounter, withSensor } from '../src/content/part-sensors';
 import { insertPrefab } from '../src/content/prefabs';
 import { productionLines } from '../src/content/production-line';
 import type { Entity, Room } from '../src/content/room';
@@ -13,6 +13,8 @@ import { usineRoom } from '../src/content/maps/usine';
 import { followTubes } from '../src/content/tube-follow';
 import { World } from '../src/runtime/world';
 import { fittingsMesh } from '../src/rendering/kit/fittings';
+import { loadKitAssets } from '../src/rendering/kit/decor-lots';
+import { kitRigs } from '../src/rendering/kit/rigs';
 import { PartsLot } from '../src/rendering/parts/lot';
 
 const version = usineRoom().schemaVersion;
@@ -267,6 +269,45 @@ describe('the sensors of the pieces (USINE-3)', () => {
     now = { ...now, links: [{ from: 'capteur-entree-presse', to: 'presse', input: 'in' }] } as Room;
     expect(steps()[0]!.lines[1]).toBe('Commande « Presse »');
     expect(withSensor(room([press()]), 'presse', 'in')).toMatch(/Aucun tapis/);
+  });
+});
+
+describe('the counter of the pieces (USINE-3)', () => {
+  it('goes on a machine in one step with the sensor of its way out, and adds one for each piece', () => {
+    const line = room([belt(), press(), { id: 'arrivee', label: 'Arrivée', position: [-3.6, 2, 0], size: [0.7, 1, 0.7], color: '#5b8bb0', solid: false, mechanism: { type: 'part-source', shape: 'cube', colors: ['#ff0000'], count: 6, every: 2, size: 0.24 } },
+      { id: 'fin', label: 'Fin', position: [3.6, 0.8, 0], size: [0.6, 0.8, 0.8], color: '#4cd9ff', solid: false, mechanism: { type: 'part-exit' } }]);
+    const made = withCounter(line, 'presse');
+    if (typeof made === 'string') throw new Error(made);
+    const now = roomSchema.parse(made.room);
+    expect(now.entities).toHaveLength(line.entities.length + 2);
+    expect(withCounter(now, 'presse')).toMatch(/déjà comptées/);
+    // With the sensor there already, only the counter is added.
+    const sensed = withSensor(line, 'presse', 'out');
+    if (typeof sensed === 'string') throw new Error(sensed);
+    const second = withCounter(sensed.room, 'presse');
+    expect(typeof second === 'string' ? second : second.room.entities.length).toBe(line.entities.length + 2);
+    const world = new World(now);
+    let seen = 0;
+    const past = new Set<number>();
+    for (let k = 0; k < 60 * 30; k++) {
+      world.step(0, 0, 1 / 60);
+      world.parts!.parts.forEach((part, index) => { const out = part.state === 'belt' && part.at[0] > 1.4; if (out && !past.has(index)) { past.add(index); seen++; } if (!out) past.delete(index); });
+    }
+    expect(seen).toBeGreaterThan(5);
+    expect(Math.abs(Number(world.signalValue(made.counter)) - seen)).toBeLessThan(2);
+  });
+
+  it('shows its number with the bars of three digits', async () => {
+    await loadKitAssets(['count-display']);
+    const rig = kitRigs['count-display']!({ size: [0.66, 0.36, 0.12], color: '#59636a', home: 1, takesOff: false });
+    const at = new Object3D();
+    const area = () => { const { array } = rig.geometry.getAttribute('position'); let lit = 0; for (let k = 0; k < array.length; k += 9) if (Math.abs(array[k]! - array[k + 3]!) + Math.abs(array[k + 1]! - array[k + 4]!) + Math.abs(array[k]! - array[k + 6]!) > 0.01) lit++; return lit; };
+    rig.update(at, 0, { on: false, value: 1 });
+    const one = area();
+    expect(rig.update(at, 1, { on: false, value: 1 })).toBe(false);
+    expect(rig.update(at, 2, { on: false, value: 888 })).toBe(true);
+    // Two bars for a 1, twenty-one for 888.
+    expect(area() - one).toBe((21 - 2) * 2);
   });
 });
 
