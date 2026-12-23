@@ -93,3 +93,17 @@ OPTIM-4 et OPTIM-5 ensemble :
 | Démarrage | 443,0 | 413,4 |
 | N1, démarrage et systèmes | 454,0 | 415,8 |
 | Complexe, démarrage et systèmes | environ 493 | 484,4 |
+
+## Les affiches (lot OPTIM-6, 2026-12-23)
+
+L'export de la carte Usine pesait 1183 ko à la première visite, dont 413 ko pour 14 images d'affiches. Deux changements, sans réglage :
+
+- **Une petite copie pour les murs.** Une affiche de mur est dessinée dans une case de 244 px de l'atlas commun, mais son fichier en faisait 512. Le jeu demande maintenant la copie de 244 px (`src/content/images/small/`, écrite par `tools/optimize-posters.py`). Le grand fichier reste pour ce qui le montre en grand : affiche lue de près, image recadrée, surface d'objet, export GLB.
+- **Rien pour les pièces jamais vues.** Dans un niveau où seules les pièces en vue sont dessinées (docs/162), l'image d'une affiche se télécharge quand sa pièce est vue la première fois. Les autres niveaux chargent toutes leurs affiches au départ, comme avant.
+
+| Première visite (ko sur le réseau, Neural Boot compris) | Avant | Après |
+|---|---|---|
+| Usine | 1183 | 849 (environ 956 toutes pièces vues) |
+| Complexe | 930 | 895 |
+
+Mesure : jeu construit, niveau exporté comme par « Exporter pour le jeu », servi en gzip à un vrai navigateur, 30 s après l'entrée dans la salle.

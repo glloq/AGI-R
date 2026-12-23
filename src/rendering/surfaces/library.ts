@@ -13,8 +13,8 @@ import { defaultTile, parseMaterialKey } from './geometry';
 /** Bump strength of a full relief (MS-5): the pattern's light and dark read as raised and sunk. */
 export const RELIEF_DEPTH = 3;
 
-/** Supplies imported textures (E4). Returning undefined keeps the visible fallback. */
-export type TextureSource = (id: string) => Promise<CanvasImageSource | undefined>;
+/** Supplies imported textures (E4), `small` when a poster of the atlas is enough. Returning undefined keeps the visible fallback. */
+export type TextureSource = (id: string, small?: boolean) => Promise<CanvasImageSource | undefined>;
 
 
 /**
@@ -132,8 +132,8 @@ export class SurfaceLibrary {
   }
 
   /** Hands an imported picture, once loaded, to `use` (posters of the shared atlas); none without a source. */
-  draw(id: string, use: (image: CanvasImageSource) => void) {
-    const load = this.source?.(id).then(image => {
+  draw(id: string, use: (image: CanvasImageSource) => void, small = false) {
+    const load = this.source?.(id, small).then(image => {
       if (!image || this.disposed) return;
       use(image);
       this.onChange?.();
