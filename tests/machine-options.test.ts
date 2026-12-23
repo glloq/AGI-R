@@ -520,3 +520,21 @@ describe('the line of sorting and packing, ready to lay (USINE-3)', () => {
     expect([...out]).toEqual(['#c79a5e']);
   });
 });
+
+describe('the end of a line, ready to lay (USINE-3)', () => {
+  it('loads a vehicle by eight, that leaves full, is unloaded and comes back by itself', () => {
+    const laid = roomSchema.parse(insertPrefab(room([]), 'pallet-line', [0, 0, 0]));
+    expect(productionLines(laid).flatMap(line => line.warnings)).toEqual([]);
+    const agv = laid.entities.find(entity => entity.model === 'pallet-agv')!;
+    const world = new World(laid);
+    let trips = 0, away = false;
+    for (let k = 0; k < 60 * 150; k++) {
+      world.step(0, 0, 1 / 60);
+      const gone = world.position(agv)[2]! > 2;
+      if (gone && !away) { trips++; expect(world.parts!.parts.filter(part => part.state === 'carried')).toHaveLength(8); }
+      away = gone;
+      expect(world.parts!.parts.some(part => part.state === 'floor')).toBe(false);
+    }
+    expect(trips).toBe(3);
+  });
+});

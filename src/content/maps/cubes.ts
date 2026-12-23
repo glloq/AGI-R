@@ -14,7 +14,7 @@ import { board, content, demoRoom } from '../demos/demo-kit';
 
 const HEIGHT = 3.6;
 /** Edges of the room (m), and the row of each line (z). */
-const [WEST, EAST, NORTH, SOUTH] = [-7, 7, -5.4, 7.2] as const;
+const [WEST, EAST, NORTH, SOUTH] = [-7, 10.4, -5.4, 7.2] as const;
 const SORTING = -2.6;
 const WELDING = 1.4;
 const HANDING = 4.8;
@@ -54,7 +54,7 @@ export function cubesRoom(): Room {
       put('not', 'soudure-libre', 'Soudure libre', [-3.6, SOUTH - 0.4], { backstage: true });
       put('kit:utility-post', 'borne-soudure', 'Borne de branchement', [-2.7, SOUTH - 0.3], {}, 2);
       put('kit:utility-post', 'borne-tri', 'Borne de branchement', [1.6, NORTH + 0.3]);
-      add(board('panneau-atelier', 'Atelier des cubes', ['Au fond : percer, marquer, trier, emballer, cercler.', 'Au milieu : une pièce à la fois à la soudure.', 'Puis la balance, et l’élévateur vers le tapis du haut.', 'Borne du mur sud : la soudure ; bouton rouge : la ligne.', 'À droite : un bras passe les cubes d’un tapis à l’autre.'], [WEST + 0.085, 1.5, -0.6], '+x', 1.7));
+      add(board('panneau-atelier', 'Atelier des cubes', ['Au fond : percer, trier, emballer, cercler, palettiser.', 'Au milieu : une pièce à la fois à la soudure.', 'Puis la balance, et l’élévateur vers le tapis du haut.', 'Borne du mur sud : la soudure ; bouton rouge : la ligne.', 'À droite : un bras passe les cubes d’un tapis à l’autre.'], [WEST + 0.085, 1.5, -0.6], '+x', 1.7));
       return entities;
     },
     links: [
@@ -65,11 +65,28 @@ export function cubesRoom(): Room {
   let room = insertPrefab(insertPrefab(laid, 'pack-line', [0, 0, SORTING]), 'transfer-line', [0, 0, HANDING]);
   const packer = room.entities.find(entity => entity.model === 'carton-packer')!.id;
   room = { ...room, entities: room.entities.map(entity => entity.id === packer ? { ...entity, fittings: [{ kind: 'power', side: 'back' }, { kind: 'air', side: 'back' }, { kind: 'beacon' }] } as Entity : entity) };
+  // The cartons do not vanish at the end of their belt: an arm stacks them on a vehicle, that goes when it is full.
+  const packed = room.entities.find(entity => entity.label === 'Enlèvement des cartons')!.id;
+  const thing = (entity: object) => entity as unknown as Entity;
+  room = { ...room, entities: [
+    ...room.entities.filter(entity => entity.id !== packed).map(entity => (entity.mechanism?.type === 'part-source' && entity.assembly === room.entities.find(item => item.id === packer)!.assembly ? { ...entity, mechanism: { ...entity.mechanism, count: 24, every: 3 } } : entity)),
+    thing({ id: 'bras-cartons', label: 'Bras de palettisation', position: [6.75, 0.65, SORTING], size: [0.6, 1.3, 0.6], color: '#e8792b', solid: true, model: 'stacker-arm', fittings: [{ kind: 'cabinet', side: 'back' }],
+      mechanism: { type: 'part-arm', onto: ['agv-cartons'], seconds: 2.6, reach: 1.6, columns: 2, rows: 2, layers: 1 } }),
+    thing({ id: 'agv-cartons', label: 'AGV des cartons', position: [8.05, 0.15, 0], size: [0.9, 0.3, 0.9], color: '#e8792b', solid: true, model: 'pallet-agv',
+      route: { points: [[0, 0, SORTING], [0, 0, 5]], mode: 'cycle', closed: true, speed: 0.6, dwell: 0, legs: [{ wait: 1, on: 'agv-plein' }, { wait: 3 }] } }),
+    thing({ id: 'agv-plein', label: 'AGV plein sous le bras', position: [8.05, 0.8, SORTING], size: [1.2, 1.4, 1.2], color: '#4cd9ff', solid: false, mechanism: { type: 'zone', vehicle: 'full' } }),
+    thing({ id: 'dechargement', label: 'Déchargement des cartons', position: [8.05, 0.8, 5], size: [1.2, 1.4, 1.2], color: '#4cd9ff', solid: false, mechanism: { type: 'part-exit' } }),
+  ] };
   for (const [machine, kind, post] of [['soudure', 'power', 'borne-soudure'], ['soudure', 'extract', 'borne-soudure'], ['soudure', 'gas', 'borne-soudure'], [packer, 'power', 'borne-tri'], [packer, 'air', 'borne-tri']] as const) {
     const plugged = plug(room, machine, kind, post);
     if (typeof plugged === 'string') throw new Error(`${machine} ${kind} : ${plugged}`);
     room = plugged;
   }
+  // The lane of the vehicle, and the bay where it is loaded.
+  const lane = (id: string, points: [number, number][], look: object) => ({ id, profile: 'floor-line', points, ...look }) as unknown as NonNullable<Room['routes']>[number];
+  room = { ...room, routes: [...room.routes ?? [],
+    lane('voie-agv-ouest', [[7.4, SORTING + 0.75], [7.4, 5.7]], { color: 'blue', width: 0.06 }), lane('voie-agv-est', [[8.7, SORTING + 0.75], [8.7, 5.7]], { color: 'blue', width: 0.06 }),
+  ] };
   // R-01 can cut the welding at its post.
   const cut = withSupply(room, 'soudure', 'borne-soudure');
   if (typeof cut === 'string') throw new Error(`soudure : ${cut}`);

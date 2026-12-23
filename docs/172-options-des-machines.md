@@ -79,6 +79,10 @@ Carte `?scene=cubes` (`content/maps/cubes.ts`) : la ligne de tri et d'emballage 
 
 Une option de plus, `beacon` : trois lampes sur un mât, derrière ou devant la machine. Vert : elle travaille. Orange : elle attend une pièce, ou de la place pour la sienne. Rouge : elle est arrêtée. Elle ne se règle pas et ne commande rien : elle montre l'état de la machine, sans fil. Dessinée dans le mesh de la machine (`beaconLamps`), sans lumière réelle ni appel de dessin en plus. Les bras n'en ont pas.
 
+## Fin de ligne qui tourne seule (lot 15)
+
+Ligne prête « Palettisation et AGV » (`prefab:pallet-line`) : un bras empile les cubes par huit sur un AGV ; plein, il part, il est vidé dans la zone de déchargement et revient. Rien à régler : l'étape du trajet attend la zone « AGV plein ». Dans l'atelier des cubes, les cartons cerclés sont chargés par quatre de la même façon, au lieu de disparaître au bout du tapis. Vue la plus large de l'atelier : 96 appels, 36 000 triangles.
+
 ## Arrêt de la ligne (lot 14)
 
 « + Arrêt de la ligne » pose un bouton rouge sur l'avant de la machine et le relie à « marche » de tous les tapis, arrivées, machines et bras de sa ligne (`content/line-stop.ts`, d'après `productionLines`). R-01 arrête tout, puis remet en marche. Une commande déjà là reste demandée : une seule porte ET par commande, partagée par ce qu'elle commandait. Plusieurs boutons le long d'une même ligne l'arrêtent chacun. Tout se lit dans Orchestrer.
