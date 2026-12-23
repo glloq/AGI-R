@@ -51,7 +51,7 @@ Demande de greg (2026-12-23, 20 h 01) : « chercher à prévoir tous les branche
 ## Tapis, station de charge et terminal (lot 26)
 
 - Un **tapis plat** peut avoir un **moteur** sur le côté, près de son arrivée, avec deux points : électricité et réseau. Il se coche dans la fiche du tapis, « Options et branchements ». Les tapis des lignes prêtes l'ont déjà ; un tapis posé seul n'en a pas, car un niveau peut en avoir beaucoup, et « Toutes les machines » n'en ajoute pas.
-- Le moteur suit la longueur, la largeur et le sens du tapis, et son tuyau avec lui. Il est dans le modèle du tapis : aucun appel de dessin en plus. Un tapis en pente, ou tracé par points, n'en a pas.
+- Le moteur suit la longueur, la largeur et le sens du tapis, et son tuyau avec lui. Il est dans le modèle du tapis : aucun appel de dessin en plus. Un tapis en pente n'en a pas ; un tronçon plat d'un tapis tracé par points garde le sien quand la ligne est modifiée.
 - **Station de charge d'AGV** (`agv-dock`) : un meuble devant lequel un véhicule s'arrête ; l'attente est une étape de son trajet. Avec le **terminal de ligne**, elle se branche comme une machine (électricité, réseau).
 - La fiche d'une borne ou d'une autre source montre maintenant ses points, et ce qui est branché sur chacun.
 
@@ -183,6 +183,8 @@ La première finit la ligne de tri et d'emballage, la seconde commence la ligne 
 ## Usine
 
 Un marqueur laser suit le refroidissement (étape 7 ; le terminal en montre neuf). Quatre bornes contre le mur nord, douze branchements, quatre armoires (broyeur, four et les deux bras), et un capteur à la sortie du marquage qui allume le voyant « Palettisation » du terminal et fait avancer un compteur.
+
+Les deux tapis de la chaîne ont leur moteur, et le terminal, l'électricité et le réseau (lot 27).
 
 ## Limites
 

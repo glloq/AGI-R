@@ -9,6 +9,7 @@ import { supplied, withoutSupply, withSupply } from '../src/content/fitting-supp
 import { withCounter, withSensor } from '../src/content/part-sensors';
 import { additionsOf, withoutAddition } from '../src/content/machine-additions';
 import { withoutEntities } from '../src/content/entity-uses';
+import { withConveyorLine, type ConveyorLine } from '../src/content/conveyor-line';
 import { withFault } from '../src/content/line-fault';
 import { withGuard } from '../src/content/line-guard';
 import { lineMembers, withLineStop } from '../src/content/line-stop';
@@ -192,6 +193,16 @@ describe('the motor of a belt (USINE-3)', () => {
     // Never into one another: they take, only the post gives.
     for (const { id } of [dock, desk]) for (const kind of ['power', 'data'] as const) expect(otherEnd(made, plugsOf(made, get(made, id), kind)[0]!, id)?.id).toBe('borne');
     roomSchema.parse(made);
+  });
+
+  it('stays on a flat piece of a line drawn by points when the line changes', () => {
+    const line = { id: 'ligne', points: [[-3, 0.5, 0], [3, 0.5, 0]] } as unknown as ConveyorLine;
+    const laid = withConveyorLine(room([]), line);
+    if ('reason' in laid) throw new Error(laid.reason);
+    const id = laid.room.entities.find(entity => entity.mechanism?.type === 'conveyor')!.id;
+    const wider = withConveyorLine(withFitting(laid.room, id, 'power', true), { ...line, width: 0.8 });
+    if ('reason' in wider) throw new Error(wider.reason);
+    expect(get(wider.room, id).fittings).toEqual([{ kind: 'power' }]);
   });
 
   it('is only on a belt that was given one: a level may have many; a slope has none', () => {

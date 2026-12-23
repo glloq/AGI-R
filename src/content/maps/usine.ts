@@ -98,6 +98,7 @@ const OPTIONS: Readonly<Record<(typeof STATIONS)[number][0], readonly Fitting[]>
 /** Those of the two arms, low on their feet; the cable of the big one goes by the ground. */
 const ARM_OPTIONS = { bras: [{ kind: 'cabinet', side: 'front' }], fourches: [{ kind: 'cabinet', side: 'front' }, { kind: 'power' }] } satisfies Record<string, Fitting[]>;
 const POSTS = [['borne-1', -0.4, ['broyage', 'presse']], ['borne-2', 5.2, ['peinture', 'four']], ['borne-3', 10.9, ['refroidissement', 'marquage']]] as const;
+const MOTORS = ['chaine-1', 'chaine-2'];
 /** Laid with its machine, at the end of the room's making. */
 const SENSOR = 'capteur-sortie-marquage';
 /** The lamps of the control desk, one for each step of its panel: what lights it, its name. */
@@ -406,7 +407,12 @@ export function usineRoom(): Room {
     if (typeof next === 'string') throw new Error(`Usine : ${next}`);
     return next;
   }, one), made), counted.room);
-  const wired = plug(plugged, 'fourches', 'power', 'borne-4', 'floor');
-  if (typeof wired === 'string') throw new Error(`Usine : ${wired}`);
+  // The motors of the two belts of the line, its control desk and the big arm.
+  const driven = { ...plugged, entities: plugged.entities.map(entity => (MOTORS.includes(entity.id) ? { ...entity, fittings: [{ kind: 'power' }] } as Entity : entity)) };
+  const wired = ([['chaine-1', 'power', 'borne-2', 'high'], ['chaine-2', 'power', 'borne-3', 'high'], ['terminal-ligne', 'power', 'borne-1', 'floor'], ['terminal-ligne', 'data', 'borne-1', 'floor'], ['fourches', 'power', 'borne-4', 'floor']] as const).reduce((now, [machine, kind, post, way]) => {
+    const next = plug(now, machine, kind, post, way);
+    if (typeof next === 'string') throw new Error(`Usine : ${machine} ${next}`);
+    return next;
+  }, driven as Room);
   return withArcade({ ...wired, links: [...wired.links, { from: SENSOR, to: `voyant-${SENSOR}` } as Room['links'][number], ...belts.map(to => ({ from: 'ligne-active', to, input: 'in' as const }))] });
 }

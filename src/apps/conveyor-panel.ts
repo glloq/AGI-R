@@ -150,6 +150,7 @@ export function lineSection(entity: Entity, room: Room, edit: RoomEdit | undefin
   reverse.onclick = () => redraw(now => ({ ...now, speed: -(now.speed ?? LINE_DEFAULTS.speed) }));
   section.append(reverse);
   if (count > 1) section.append(commandRow(!line.apart, together => edit?.(current => withLineCommand(current, current.conveyorLines?.find(item => item.id === line.id) ?? line, together), entity.id)));
+  if (edit && driven(entity)) section.append(fittingsSection(entity, room, edit));
   if (openTool) {
     const points = el('button', { type: 'button', className: 'platform-choice' }, 'Modifier les points');
     points.dataset.conveyorLineEdit = '';
