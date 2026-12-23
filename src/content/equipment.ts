@@ -323,7 +323,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
     name: 'Actionneurs',
     short: 'Ce qu’ils commandent se règle dans « Orchestrer ».',
     help: 'Ce que R-01 utilise pour actionner quelque chose : objets à ramasser et socles, boutons, interrupteurs, leviers, digicode, zones de détection, caisses à pousser. Ce qu’ils commandent se règle dans « Orchestrer ».',
-    types: ['item', 'socket', 'switch', 'timed-button', 'step-button', 'counter', 'lever', 'crank', 'selector', 'keypad', 'terminal', 'zone', 'plate', 'weight-plate', 'light-sensor', 'facing-sensor', 'push-block'],
+    types: ['item', 'socket', 'switch', 'timed-button', 'step-button', 'counter', 'lever', 'crank', 'selector', 'keypad', 'terminal', 'zone', 'plate', 'weight-plate', 'light-sensor', 'facing-sensor', 'receiver', 'push-block'],
     models: [
       // Objects and their sockets (lot ACT-1, greg 2026-12-21): the actuator alone, no safe, door or
       // cabinet around it; a socket posed alone comes with its object.
@@ -367,6 +367,8 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       { value: 'weight-plate', label: 'Plaque de poids' },
       { value: 'light-sensor', label: 'Capteur de lumière' },
       { value: 'facing-sensor', label: 'Cible à viser (orientation)' },
+      // LIENS-36 (docs/140): what the laser of R-01 lights up; it reads the beams of the optics too.
+      { value: 'laser-target', label: 'Cible laser' },
       // Pushed by R-01.
       { value: 'push-block', label: 'Caisse à pousser' },
     ],

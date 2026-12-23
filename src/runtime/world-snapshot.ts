@@ -158,8 +158,8 @@ export const worldSnapshotSchema = z.strictObject({
     sources: z.array(finite), stations: z.array(z.tuple([finite, finite])), merges: z.array(z.tuple([finite, finite, finite])),
     arms: z.array(z.array(finite).check(z.minLength(13), z.maxLength(30))), pallets: z.array(z.array(finite).check(z.length(8))), exits: z.array(finite),
   })),
-  /** The laser (docs/165): ticks before R-01 fires again, and those the receivers it lit stay on. */
-  laser: z.optional(z.strictObject({ wait: z.int().check(z.gte(0), z.lte(60)), lit: z.record(id, z.int().check(z.gte(1), z.lte(60))) })),
+  /** The laser (docs/165): ticks before R-01 fires again, and those the receivers it lit stay on (-1: for good). */
+  laser: z.optional(z.strictObject({ wait: z.int().check(z.gte(0), z.lte(60)), lit: z.record(id, z.int().check(z.gte(-1), z.lte(60))) })),
   /** The last checkpoint R-01 went through (lot P-3b). */
   checkpoint: z.optional(z.strictObject({ position, heading: z.number() })),
   /** Where a fall into a pit sends R-01 back (lot P-3), then the safe place after it. */

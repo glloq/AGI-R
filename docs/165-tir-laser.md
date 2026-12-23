@@ -8,7 +8,7 @@ Demande de greg (2026-12-23) : un rectangle sur le côté de la tête se déplac
 - **Téléphone** : bouton « Tir », même geste (maintenu : viser, lâché : tirer).
 - La trappe reste ouverte 4 s après un tir, puis se referme. Une demi-seconde entre deux tirs.
 - **3e personne** : la caméra monte un peu pendant la visée, pour que la tête de R-01 ne cache pas le centre de l'image. Le tir part de la tête et va vers le point visé ; si un obstacle est plus près, il s'arrête dessus. Une cible dans le dos de R-01 ne part pas, et le jeu le dit.
-- Le tir suit les règles de l'optique du niveau : miroirs, vitres, filtres. Il allume un récepteur une demi-seconde.
+- Le tir suit les règles de l'optique du niveau : miroirs, vitres, filtres. Il allume un récepteur une demi-seconde, ou pour de bon si l'auteur l'a coché (« Reste allumé après un tir laser », déjà coché sur la « Cible laser » des Actionneurs).
 
 ## 2. Pour l'auteur
 

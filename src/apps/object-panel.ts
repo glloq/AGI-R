@@ -37,7 +37,7 @@ import { SOUND_LOOPS, type SoundLoopKind } from '../content/sound-loops';
 import { levelReview, reviewCount } from '../content/level-review';
 import type { LogicOpen } from '../content/level-logic';
 import type { LevelTab } from './level-dialog';
-import { robotSettings } from './robot-settings';
+import { LASER_GIVEN, robotSettings, withLaser } from './robot-settings';
 
 /** « À vérifier » of the room overview: this many issues, then « Tout voir ». */
 const ROOM_CHECKS = 4;
@@ -965,6 +965,17 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         const tab = issue.tab;
         go.onclick = () => actions.openLevel!(tab);
         item.append(' ', go);
+      }
+      if (issue.fix === 'laser') {
+        const give = el('button', { type: 'button', className: 'link-button', title: 'Capacité « Tir laser » au départ (réglages du robot)' }, 'Donner le laser à R-01');
+        give.dataset.levelFix = 'laser';
+        give.onclick = () => {
+          if (!editor.commit(withLaser(room))) return;
+          editor.report(LASER_GIVEN);
+          // The pressed button would hold its panel: the line it has just settled goes now.
+          void render(true);
+        };
+        item.append(' ', give);
       }
       list.append(item);
     }

@@ -165,6 +165,7 @@ export const mechanismFields: MechanismFields = {
     controlled: { kind: 'toggle', label: 'Allumé seulement quand son entrée est active' },
   },
   receiver: {
+    keep: { kind: 'toggle', label: 'Reste allumé après un tir laser', fallback: false, help: 'Décoché : un tir l’allume une demi-seconde, puis ce qu’il commande revient à zéro. Un rayon continu l’allume tant qu’il l’atteint.' },
     spectrum: { kind: 'choice', label: 'Couleur détectée', options: spectrumChoices, none: 'Toutes les couleurs' },
     threshold: { kind: 'number', label: 'Concentration minimale', min: 0, max: 16, step: 0.1, optional: true, fallback: 0, advanced: true,
       help: '0 : toute lumière ; une lentille ou un miroir concave concentre le faisceau jusqu’à 16.' },

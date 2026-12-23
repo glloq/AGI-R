@@ -123,3 +123,50 @@ test('LIENS-28 à 32 : deux leviers pour une sortie, et un dialogue de ZIA lanc�
   await expect(page.locator('.zia-notify')).toBeVisible({ timeout: 60_000 });
   await expect(page.locator('.zia-notify')).toContainText('Bonjour');
 });
+
+test('LIENS-36 : une cible laser des Actionneurs ouvre la sortie, et la garde ouverte', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await open(page);
+  await page.locator('[data-left-tab="tools"]').click();
+  await page.locator('[data-tool-family]', { hasText: 'Interact' }).click();
+  const tile = page.locator('[data-tool-tile="actuator"]');
+  if (await tile.getAttribute('aria-pressed') !== 'true') await tile.click();
+  await page.locator('[data-equipment-model="laser-target"]').click();
+  await expect(page.locator('[data-field="keep"]')).toBeChecked();
+  // In front of R-01 (4, 0, 3, facing north), where the centre of the picture aims.
+  const at = page.locator('[data-edit-position]');
+  if (!await at.first().isVisible()) await page.locator('summary', { hasText: 'Place et taille' }).click();
+  for (const [axis, value] of [[0, '4'], [1, '0.58'], [2, '1.9']] as const) {
+    await at.nth(axis).fill(value);
+    // The last field is left by the click on « + Sortie »: that click counts.
+    if (axis < 2) await at.nth(axis).press('Enter');
+  }
+  await page.locator('[data-create-target="exit"]').click();
+  await expect(page.locator('[data-edit-message]')).toContainText('« Cible laser » commande maintenant « Sortie »');
+
+  // Nothing fires yet: the level says so, and one button settles it.
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  const checks = page.locator('[data-room-checks]');
+  await expect(checks).toContainText('« Cible laser » ne s’allumera pas');
+  await checks.locator('[data-level-fix="laser"]').click();
+  await expect(checks).not.toContainText('ne s’allumera pas');
+
+  await page.locator('[data-edit-mode]').click();
+  await expect(canvas(page)).toBeFocused({ timeout: 60_000 });
+  const status = page.locator('[data-status]').first();
+  await expect(status).toContainText('Sortie · verrouillé', { timeout: 20_000 });
+  // X counts once the simulation runs: pressed again until the sight shows.
+  await expect(async () => {
+    await page.keyboard.up('KeyX');
+    await page.keyboard.down('KeyX');
+    await expect(page.locator('[data-laser-sight]')).toHaveAttribute('data-laser-sight', 'aiming', { timeout: 2_000 });
+  }).toPass({ timeout: 40_000 });
+  await page.waitForTimeout(600);
+  await page.keyboard.up('KeyX');
+  // Lit by the shot, and still so once a bare detector would be dark again (half a second).
+  await expect(status).not.toContainText('verrouillé', { timeout: 20_000 });
+  await page.waitForTimeout(2500);
+  await expect(status).toContainText('Sortie');
+  await expect(status).not.toContainText('verrouillé');
+});

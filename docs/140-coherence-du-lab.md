@@ -73,5 +73,8 @@ l'inspecteur appartient au lot INSPECTEUR-4 ; ce chantier regarde les passages e
 | LIENS-33 | Une sortie verrouillée ne prend plus la touche E à la commande voisine ; « + Sortie » laisse à R-01 la place de se tenir devant | fait |
 | LIENS-34 | Un message envoyé par une IA au tout début du niveau est toujours annoncé, même quand sa fenêtre finit de charger après lui | fait |
 | LIENS-35 | Un levier, une manivelle, un sélecteur se lisent par leurs crans partout (« est au cran 3 ») ; une réaction créée depuis une borne vise d'abord un autre objet que son voyant ; un nœud ajouté après une question suit « Oui », et la fin passe derrière | fait |
+| LIENS-36 | Une « Cible laser » dans Outils › Actionneurs et au Catalogue, avec l'aspect d'une cible ; « À vérifier » dit quand rien ne tire dans le niveau et donne le laser à R-01 en un clic ; « reçoit un rayon » dans Orchestrer et ZIA | fait |
+| LIENS-37 | Un détecteur peut rester allumé après un tir (« Reste allumé après un tir laser », coché sur la cible) : avant, une sortie ou une porte reliée se refermait après une demi-seconde | fait |
+| LIENS-38 | Un bouton cliqué juste après la saisie d'un champ répond du premier coup, dans tous les ateliers (`kept-press.ts`) | fait |
 
 L'assistant « nouveau niveau en 3 étapes » (NIVEAU-1) a été refusé par greg le 2026-12-21.

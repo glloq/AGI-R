@@ -3,6 +3,7 @@ import { levelLogic, type LogicOpen } from './level-logic';
 import { levelEnds, outsideRooms, outsideText, roomsOutOfReach } from './level-play-checks';
 import { planElementOf } from './floor-plan-element';
 import { storeyLabel } from './floor-plan-storeys';
+import { firesLaser } from './reaction-words';
 import { largestText, passagesTooSmall, type Passage } from './robot-passage';
 import type { Entity, Room } from './room';
 
@@ -55,6 +56,12 @@ export function levelReview(room: Room): readonly ReviewItem[] {
   }
   for (const { text, open } of levelLogic(room).warnings) {
     items.push({ severity: 'warning', text, ...(open?.at === 'object' ? { entity: open.entity } : open ? { open } : {}) });
+  }
+  // LIENS-36: a laser target, or a reaction to a shot, in a level where nothing fires.
+  if (!firesLaser(room)) {
+    const target = room.entities.some(entity => entity.mechanism?.type === 'projector') ? undefined : room.entities.find(entity => entity.mechanism?.type === 'receiver');
+    const shot = room.reactions?.find(reaction => reaction.when.some(when => when.on === 'shot'));
+    if (target || shot) items.push({ severity: 'warning', text: `${target ? `« ${target.label} » ne s’allumera pas` : `« ${shot!.label} » ne partira pas`} : R-01 n’a pas le tir laser et aucun rayon n’est émis dans le niveau.`, ...(target ? { entity: target.id } : { open: { at: 'reaction', id: shot!.id } as const }), fix: 'laser' });
   }
   if (!levelEnds(room)) items.push({ severity: 'todo', text: 'Rien ne termine encore ce niveau : posez une « Sortie » ou ajoutez un objectif.', tab: 'objectives', add: { piece: 'exit', label: 'Poser une sortie' } });
   items.sort((a, b) => rank[a.severity] - rank[b.severity]);

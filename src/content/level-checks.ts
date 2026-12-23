@@ -23,8 +23,8 @@ export type LevelIssue = {
   readonly entity?: string;
   /** Tab of the level settings to open to fix it. */
   readonly tab?: 'general' | 'ambience' | 'objectives' | 'robot' | 'ghost' | 'browser' | 'loading' | 'engine';
-  /** A fix the level settings offer in one step: `palette`, every colour off the fixed palette brought back (`snapToPalette`). */
-  readonly fix?: 'palette';
+  /** A fix the level settings offer in one step: `palette`, every colour off the fixed palette brought back (`snapToPalette`); `laser`, given to R-01 from the start. */
+  readonly fix?: 'palette' | 'laser';
 };
 
 /** At most this many « hors palette » warnings; the others are counted in one more. */

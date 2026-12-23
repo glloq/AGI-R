@@ -56,6 +56,9 @@ export const LASER = {
   shots: 16,
 } as const;
 
+/** Left on a receiver that stays lit once shot. */
+const KEPT = -1;
+
 /** R-01 as a target: an id no object of a room can have. */
 const ROBOT = '#robot';
 
@@ -80,7 +83,7 @@ export interface LaserState {
 export class Lasers {
   /** The shots still in the air, oldest first. */
   readonly shots: LaserShot[] = [];
-  /** Receivers lit by a shot, and the ticks they have left. */
+  /** Receivers lit by a shot, and the ticks they have left; `KEPT`: lit for good. */
   readonly lit = new Map<string, number>();
   /** Ticks before R-01 can fire again. */
   wait = 0;
@@ -91,7 +94,10 @@ export class Lasers {
   /** Fires; the receivers it lights stay so for a moment (`lit`). */
   fire(order: LaserOrder): LaserShot {
     const { segments, ends, receivers } = this.trace(order, order.range ?? LASER.range);
-    for (const id of receivers) this.lit.set(id, LASER.lit);
+    for (const id of receivers) {
+      const mechanism = this.host.bodies.find(body => body.id === id)?.mechanism;
+      this.lit.set(id, mechanism?.type === 'receiver' && mechanism.keep ? KEPT : LASER.lit);
+    }
     const shot: LaserShot = {
       id: ++this.fired, ...(order.shooter !== undefined ? { shooter: order.shooter } : {}), segments, left: LASER.shown,
       ends: ends.map(({ end, at }) => (!('entity' in end) ? { at } : end.entity === ROBOT ? { at, robot: true } : { at, entity: end.entity })),
@@ -114,6 +120,7 @@ export class Lasers {
     while (this.shots.length && this.shots[0]!.left <= 0) this.shots.shift();
     let relit = false;
     for (const [id, left] of this.lit) {
+      if (left === KEPT) continue;
       if (left > 1) this.lit.set(id, left - 1);
       else { this.lit.delete(id); relit = true; }
     }
