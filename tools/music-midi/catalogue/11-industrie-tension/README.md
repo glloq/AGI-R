@@ -1,6 +1,6 @@
 # AGI-R — Jingles MIDI : Industrie & tension (lot RX-2)
 
-42 compositions originales de réaction, 7 familles : industrie, énigmes, robotique, peur, sombre, réflexion et stress. Six jingles par famille. Propositions à valider à l'écoute. Lecture unique, 2 à 4 pistes, sans fichiers audio enregistrés. Les 10 638 octets des .mid sont hors bundle du jeu.
+42 compositions originales de réaction, 7 familles : industrie, énigmes, robotique, peur, sombre, réflexion et stress. Six jingles par famille. Sélection validée par l’auteur (23 décembre 2026). Lecture unique, 2 à 4 pistes, sans fichiers audio enregistrés. Les 10 638 octets des .mid sont hors bundle du jeu.
 
 ## Format et utilisation
 
@@ -12,7 +12,7 @@
 
 Les MIDI conservent les notes et les programmes GM approximatifs mais pas les timbres exacts, les gains de pistes ni l'écho ZzFX ; utiliser les scores AGI-R pour conserver les choix d'arrangement. Le lecteur MIDI existant des haut-parleurs est destiné aux musiques d'ambiance ; l'action Orchestrer « son MIDI ponctuel » reste à implémenter. Voir également le lot 10-jingles-reactions.
 
-Le lecteur de démonstration utilise la synthèse originale des instruments AGI-R ; le mix de préécoute mono est normalisé par jingle (pics plafonnés à 0,87 avant le volume maître). Le volume renforcé est désactivable ; il ne fait pas partie des données exportées. Les 42 MIDI ont été réimportés et validés contre le schéma musical du moteur extrait de la version précédente. Les PCM ont été contrôlés numériquement (0,554–0,87 de pic en préécoute). Pas de validation subjective en navigateur ni de mesure FPS en jeu.
+Le lecteur de démonstration utilise la synthèse originale des instruments AGI-R ; le mix de préécoute mono est normalisé par jingle (pics plafonnés à 0,87 avant le volume maître). Le volume renforcé est désactivable ; il ne fait pas partie des données exportées. Les 42 MIDI ont été réimportés et validés contre le schéma musical du moteur extrait de la version précédente. Les PCM ont été contrôlés numériquement (0,554–0,87 de pic en préécoute). Validation artistique par l’auteur ; pas de qualification navigateur ou FPS du jeu par l’agent.
 
 ## Sélection et intégration
 

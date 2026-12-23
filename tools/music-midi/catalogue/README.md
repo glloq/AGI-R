@@ -114,7 +114,7 @@ Le catalogue JSON détaille aussi les familles, tempos, échos et arrangements. 
 | [Système opérationnel](10-jingles-reactions/rx-midi-boot.mid) | Réactions · ZIA & systèmes | 150 | Une fois |
 | [Transition réussie](10-jingles-reactions/rx-midi-teleport.mid) | Réactions · ZIA & systèmes | 184 | Une fois |
 
-## Industrie et tension (lot 2 — à valider à l’écoute)
+## Industrie et tension (lot 2 — validé par l’auteur)
 
 42 nouvelles compositions, 6 par famille : industrie, énigmes, robotique, peur, sombre, réflexion et stress. Les [scores compacts](11-industrie-tension/scores-agir.json) préservent les timbres, gains et durées exactes. Voir [consignes](11-industrie-tension/README.md).
 
