@@ -84,3 +84,25 @@ export function commandFrom(room: Room, source: string, target: string, input: s
     text: `${quoted(name(target))} attend ${how.join === 'and' ? 'les deux' : 'l’un ou l’autre'} : ${quoted(name(before.from))} ${how.join === 'and' ? 'et' : 'ou'} ${quoted(name(read.from))}`,
   };
 }
+
+/** What the view draws of the links: between shown objects, straight through the hidden backstage blocks. */
+export function shownWires(room: Pick<Room, 'entities' | 'links'>, off: (id: string) => boolean): (readonly [from: string, to: string])[] {
+  const behind = new Set(room.entities.filter(item => item.backstage && off(item.id)).map(item => item.id));
+  const next = new Map<string, string[]>();
+  for (const link of room.links) next.set(link.from, [...next.get(link.from) ?? [], link.to]);
+  const wires = new Map<string, readonly [string, string]>();
+  for (const source of next.keys()) {
+    if (off(source)) continue;
+    const seen = new Set<string>();
+    const follow = (id: string) => {
+      for (const to of next.get(id) ?? []) {
+        if (seen.has(to)) continue;
+        seen.add(to);
+        if (behind.has(to)) follow(to);
+        else if (!off(to)) wires.set(`${source}>${to}`, [source, to]);
+      }
+    };
+    follow(source);
+  }
+  return [...wires.values()];
+}

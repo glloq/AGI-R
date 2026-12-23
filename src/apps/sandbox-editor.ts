@@ -18,7 +18,7 @@ import { entityUses, planRemoval, withoutEntities } from '../content/entity-uses
 import type { LogicOpen } from '../content/level-logic';
 import { askRemoval } from './removal-dialog';
 import { linkedToNew } from '../content/link-next';
-import { commandFrom, freeTargets, sharedTargets, stepsOf } from '../content/command-from';
+import { commandFrom, freeTargets, sharedTargets, shownWires, stepsOf } from '../content/command-from';
 import { ambianceCost, ambianceOf, ambiancePresets, ambianceRefusal, setAmbiance, type AmbianceMode } from '../content/ambiance';
 import { objectActions, objectTriggers, reactionObjects, reactionsCommanding, reactionsOf, roleWords, startsReactions } from '../content/reaction-words';
 import { ports, type Entity, type Room } from '../content/room';
@@ -36,7 +36,7 @@ import { attach, carryChildren, descendants, detach, inferParents } from '../con
 import { describeError } from '../content/validation-messages';
 import { arrowAt, GIZMO_SCALE, hitHorizontal, pickHit, rayAxis, rayBox, RING_RADIUS, ringAt, scaleBoxes, scaleFactor, snap, type Axis } from '../runtime/editor-pick';
 import { defaultOrbit } from '../runtime/orbit-camera';
-import { placeBeside, slideOn, slidesOnSurfaces, surfaceHit } from '../runtime/placement';
+import { placeBeside, placeOnFloorNear, slideOn, slidesOnSurfaces, surfaceHit } from '../runtime/placement';
 import type { Face } from '../content/surface-materials';
 import { cameraPreset, mountEditorCameraBar } from './editor-camera-bar';
 import { mountEntityFields, type Choice } from './entity-fields';
@@ -1147,18 +1147,20 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       host.addItem!(value);
       if (linkNext === current.id) { linkNext = undefined; message.textContent = 'Rien n’a été posé : montrez du sol au centre de la vue, puis recommencez.'; }
     };
+    /** Beside the control it answers, in its room; no place there: at the centre of the view. */
+    const beside = (piece: 'lamp' | 'exit', put: typeof placeBeside) => {
+      const placed = draft && put(draft, createPiece(draft, piece), current, Number(gridStep.value) || 0.01);
+      if (!draft || !placed) return place(piece)();
+      const [named] = withFreshLabels(draft, [placed]);
+      commit({ ...draft, entities: [...draft.entities, named!] }, named!.id);
+    };
     row.append(title,
       ...(host.openTool ? [make('+ Porte…', `Choisir une porte et la poser sur un mur : « ${current.label} » l’ouvrira`, 'door', () => {
         host.openTool!('doors');
         message.textContent = `Cliquez sur un mur : la porte posée sera ouverte par « ${current.label} ».`;
       })] : []),
-      make('+ Voyant', `Un voyant posé à côté, allumé par « ${current.label} »`, 'lamp', () => {
-        const lamp = draft && placeBeside(draft, createPiece(draft, 'lamp'), current, Number(gridStep.value) || 0.01);
-        if (!draft || !lamp) return place('lamp')();
-        const [named] = withFreshLabels(draft, [lamp]);
-        commit({ ...draft, entities: [...draft.entities, named!] }, named!.id);
-      }),
-      make('+ Sortie', `Une sortie verrouillée, déverrouillée par « ${current.label} » : elle finit le niveau`, 'exit', place('exit')));
+      make('+ Voyant', `Un voyant posé à côté, allumé par « ${current.label} »`, 'lamp', () => beside('lamp', placeBeside)),
+      make('+ Sortie', `Une sortie verrouillée, déverrouillée par « ${current.label} » : elle finit le niveau`, 'exit', () => beside('exit', placeOnFloorNear)));
     return row;
   }
 
@@ -1249,12 +1251,13 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       }
       const number = output.type === 'number';
       // LIENS-28: a number commands a yes/no at one of its steps, and what is commanded already takes a second command.
+      const direct = output.candidates.filter(item => !draft!.entities.find(other => other.id === item.value.split('/')[0])?.backstage);
       const free = number && draft ? freeTargets(draft, current!.id) : [];
       const shared = draft ? sharedTargets(draft, current!.id) : [];
-      const none = !output.candidates.length && !free.length && !shared.length;
+      const none = !direct.length && !free.length && !shared.length;
       const choose = document.createElement('select');
       choose.add(new Option(none ? 'Aucune entrée libre compatible' : 'Choisir une destination…', ''));
-      for (const candidate of [...free, ...output.candidates]) choose.add(new Option(candidate.label, candidate.value));
+      for (const candidate of [...free, ...direct]) choose.add(new Option(candidate.label, candidate.value));
       if (shared.length) {
         const group = document.createElement('optgroup');
         group.label = 'Déjà commandé : ajouter une condition';
@@ -1306,13 +1309,13 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       roomLinks.append(none);
     }
     q<HTMLElement>('[data-room-wiring]').querySelector('summary')!.textContent = `Liens du niveau (${draft?.links.length ?? 0})`;
-    // Wires in the view, from source to destination (hidden objects hide their wires).
+    // Wires in the view, from source to destination (hidden objects hide their wires; a wire goes on
+    // through the blocks set backstage, so that a lever still shows what it commands).
     if (draft) {
       const at = new Map(draft.entities.map(item => [item.id, item.position]));
-      host.session().edit.links(draft.links.flatMap(link => {
-        const from = at.get(link.from);
-        const to = at.get(link.to);
-        return from && to && !off(link.from) && !off(link.to) ? [[from, to] as const] : [];
+      host.session().edit.links(shownWires(draft, off).flatMap(([from, to]) => {
+        const [a, b] = [at.get(from), at.get(to)];
+        return a && b ? [[a, b] as const] : [];
       }));
     }
   }
@@ -1523,10 +1526,13 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     commit({ ...draft, entities: draft.entities.map(item => item.id === id ? change(item) : item) });
   }
 
-  /** LIENS-22 (docs/140): with « Masquer les plafonds » on, the ceiling of a new room is hidden too: its floor can be furnished at once. */
+  /**
+   * LIENS-22 (docs/140): with « Masquer les plafonds » on, the ceiling of a new room is hidden too:
+   * its floor can be furnished at once. New backstage blocks are hidden as when the level opens (LIENS-28).
+   */
   function showNow(now: Room, before: Room) {
     const known = new Set(before.entities.map(item => item.id));
-    const added = viewAids().ceilings ? ceilingsOf(now.entities).filter(id => !known.has(id)) : [];
+    const added = [...viewAids().ceilings ? ceilingsOf(now.entities) : [], ...now.entities.filter(item => item.backstage).map(item => item.id)].filter(id => !known.has(id));
     for (const id of added) hidden.add(id);
     show(now, before);
     // The view first knows the ceiling, then hides it (a view built again has hidden it already).

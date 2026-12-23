@@ -1,7 +1,7 @@
 // LIENS-28 (docs/140) : un levier commande à un cran, et ce qui est déjà commandé prend une seconde condition.
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { commandFrom, freeTargets, sharedTargets, stepsOf } from '../src/content/command-from';
+import { commandFrom, freeTargets, sharedTargets, shownWires, stepsOf } from '../src/content/command-from';
 import { linkedToNew } from '../src/content/link-next';
 import { createPiece } from '../src/content/pieces';
 import type { Room } from '../src/content/room';
@@ -51,4 +51,15 @@ test('le même cran sert deux fois avec un seul comparateur ; « + Voyant » dep
   const linked = linkedToNew(first, { ...first, entities: [...first.entities, next] }, one, 3)!;
   expect(roomSchema.safeParse(linked.room).success).toBe(true);
   expect(linked.room.entities.filter(item => item.mechanism?.type === 'compare').length - room.entities.filter(item => item.mechanism?.type === 'compare').length).toBe(1);
+});
+
+test('le fil dessiné traverse les blocs en coulisses cachés, jamais un objet que l’auteur a caché', () => {
+  const { room, one, two, lamp } = scene();
+  const both = made(commandFrom(made(commandFrom(room, one, lamp, 'in', { value: 3 })), two, lamp, 'in', { value: 2, join: 'or' }));
+  const backstage = new Set(both.entities.filter(item => item.backstage).map(item => item.id));
+  const wires = shownWires(both, id => backstage.has(id));
+  expect(wires).toContainEqual([one, lamp]);
+  expect(wires).toContainEqual([two, lamp]);
+  expect(shownWires(both, id => backstage.has(id) || id === lamp).flat()).not.toContain(lamp);
+  expect(shownWires(both, () => false).length).toBe(both.links.length);
 });
