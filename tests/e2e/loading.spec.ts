@@ -187,7 +187,8 @@ test('fenêtre de chargement du Lab : mouvement réduit, le cube ne tourne pas',
 test('affiche la récupération WebGL et reprend après restauration du contexte', async ({ page }) => {
   await page.goto('./?page=sandbox');
   const canvas = page.locator('canvas[data-robot-model]');
-  await expect(canvas).toHaveAttribute('data-robot-model', 'lowpoly');
+  // Nothing is checked here but the start: about 10 s without a graphics card, more on a slow runner.
+  await expect(canvas).toHaveAttribute('data-robot-model', 'lowpoly', { timeout: 45_000 });
   const boot = page.getByRole('region', { name: 'Chargement du Lab' });
   await canvas.evaluate(element => {
     const extension = (element as HTMLCanvasElement).getContext('webgl2')?.getExtension('WEBGL_lose_context');

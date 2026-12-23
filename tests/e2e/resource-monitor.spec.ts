@@ -90,7 +90,17 @@ test('moniteur de ressources : barre « PC modeste », survol, verdict en phrase
 
   // Ultra Low: tighter budgets, a higher percentage; the choice is stored in the level (v47) and
   // does not change its content.
-  const before = await settled(page);
+  // Opening the window measures at once: the bar alone waits longer and longer between two pictures,
+  // and R-01's vest and laser hatch (6 objects) come after its model.
+  await settled(page);
+  let before = -1;
+  await expect.poll(async () => {
+    const last = before;
+    await dialog.getByRole('button', { name: 'Fermer' }).click();
+    await page.locator('[data-resource-bar] [data-open-resources]').click();
+    before = await percent(page);
+    return before - last;
+  }, { intervals: [2000], timeout: 30_000 }).toBe(0);
   await dialog.locator('[data-resource-change-profile]').click();
   await dialog.locator('[data-resource-profile]').selectOption('ultra-low');
   await expect.poll(() => percent(page)).toBeGreaterThan(before);
