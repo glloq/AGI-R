@@ -133,4 +133,12 @@ describe('le registre', () => {
     expect(load).toHaveBeenCalledTimes(2);
     expect(systems.get('one')).toBe(1);
   });
+
+  it('ouvre le niveau sans un décor facultatif qui ne se télécharge pas', async () => {
+    const load = async () => { throw new Error('réseau'); };
+    const systems = new Systems<{ one: number }>({ one: { label: 'essai', optional: true, load, needs: () => true } });
+    await expect(systems.load([{}])).resolves.toBeUndefined();
+    await expect(systems.loadAll()).resolves.toBeUndefined();
+    expect(systems.loaded('one')).toBeUndefined();
+  });
 });

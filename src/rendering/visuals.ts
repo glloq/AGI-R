@@ -35,16 +35,19 @@ export const visuals = new Systems<Visuals>({
   },
   lines: {
     label: 'lignes au sol, câbles et tuyaux',
+    optional: true,
     load: () => import('./floor-lines'),
     needs: ({ text }) => /"routes":\[\{/.test(text),
   },
   capsule: {
     label: 'capsule de départ',
+    optional: true,
     load: () => import('./capsule-visual'),
     needs: ({ text }) => /"type":"capsule"/.test(text),
   },
   slimes: {
     label: 'dessin des slimes',
+    optional: true,
     load: () => import('./slime/lot'),
     needs: ({ text }) => /"slime":/.test(text),
   },
