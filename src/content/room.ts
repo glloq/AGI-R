@@ -3,6 +3,7 @@ import { audioCost, MAX_AUDIO_SETTINGS_KIB } from './resources/audio-cost';
 import { ACTION_SOUNDS, CUES, MAX_SOUND_LAYERS, MAX_SOUND_REACH, MAX_SOUND_VARY, MIN_SOUND_REACH, type VariantId } from './sound-cues';
 import * as z from 'zod/mini';
 import { kitAssetFits, kitAssetIds, logicMechanisms } from './asset-kit';
+import { FITTING_SIDES, FITTINGS } from './fitting-kinds';
 import { armPlaces, MAX_PARTS, PART_MERGE_MODES, PART_PASSAGES, PART_SHAPES, ZONE_VEHICLES } from './parts';
 import { artworkIds, faces, frameStyles, IMAGE_ID, isPictureId, POSTER_ID, isSurfaceMaterial, markingSymbols } from './surface-materials';
 import { bundledImage } from './image-library';
@@ -314,6 +315,10 @@ const mechanisms = z.discriminatedUnion('type', [
     fall: z.optional(z.enum(['checkpoint', 'disconnect'])),
     /** Lot USINE-1: watches for the vehicles of the level (robots on a route) instead of R-01; `loaded` or `empty`, only those. */
     vehicle: z.optional(z.enum(ZONE_VEHICLES)),
+    /** Lot USINE-3 (docs/172): watches for the pieces of a production line instead of R-01; one shape, or any. */
+    part: z.optional(z.enum(['any', ...PART_SHAPES])),
+    /** Only the pieces of about this colour. */
+    partColor: z.optional(z.string().check(z.regex(/^#[0-9a-f]{6}$/))),
   }),
   /**
    * Workshop capsule of R-01 (v74, ADR 0148, docs/66, content/capsule.ts): the crate R-01 starts
@@ -1814,6 +1819,11 @@ export const roomDocumentSchema = z.strictObject({
       back: z._default(num(1, 60), 4),
       on: z.optional(id),
     })),
+    /**
+     * Options of a production machine (lot USINE-3, docs/172), drawn in its own mesh: a closed
+     * electrical cabinet, and points to plug cables and pipes in. Absent: none.
+     */
+    fittings: z.optional(list(z.strictObject({ kind: z.enum(FITTINGS), side: z.optional(z.enum(FITTING_SIDES)) }), 1, FITTINGS.length)),
     castShadow: z.optional(z.boolean()),
     /** Mesh configuration (v34, ADR 0079, content/mesh-config.ts): collisions, light, shadows, visibility. */
     mesh: z.optional(meshSchema),
@@ -1930,7 +1940,7 @@ export const roomDocumentSchema = z.strictObject({
    */
   palette: z.optional(list(color, 1, MAX_LEVEL_PALETTE).check(z.refine(colors => new Set(colors.map(item => item.toLowerCase())).size === colors.length, 'Couleur en double dans la palette.'))),
   /** Routes (v55, docs/54; cables and pipes v56, docs/55): checked by `route-schema.ts`. */
-  routes: z.optional(z.array(routeShell).check(z.maxLength(32))),
+  routes: z.optional(z.array(routeShell).check(z.maxLength(64))),
   /**
    * Conveyor lines laid by 3D points (lot CONVOYEURS-1, docs/132), optional, no migration: edit
    * data of the Lab. Each line's pieces are ordinary conveyors of `entities` (ids `<id>-1`, `<id>-2`…),

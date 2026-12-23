@@ -1,4 +1,5 @@
 import { PART_WORDS } from './builtin-logic';
+import { isPartSensor } from './part-sensors';
 import { motionCycle } from './motion-cycle';
 import type { Entity, Mechanism, Room } from './room';
 import { isLogic, quoted, ruleSentences } from './wiring-reading';
@@ -246,11 +247,20 @@ export function productionLines(room: LineRoom): ProductionLine[] {
       }
       return out;
     };
+    // The sensors over its belts (docs/172).
+    const lineBelts = beltIds.map(id => byId.get(id) as Of<'conveyor'>);
+    for (const sensor of entities) if (isPartSensor(sensor) && lineBelts.some(belt => within(sensor.position[0], sensor.position[2], belt) && Math.abs(bandAt(belt, sensor.position[0], sensor.position[2]) - sensor.position[1]) < sensor.size[1] / 2 + 0.3)) senders.push(sensor);
     for (const sender of senders) {
       const reaches = targets(sender.id);
+      if (isPartSensor(sender) && is(sender, 'zone')) {
+        const { part, partColor } = sender.mechanism;
+        signals.push({ id: sender.id, kind: 'signal', title: 'Capteur de pièces', label: sender.label, members: [{ entity: sender.id, label: sender.label }], lines: [
+          `Actif quand ${part === 'any' ? 'une pièce' : `une pièce (${PART_WORDS[part!]})`} ${partColor ? 'de la couleur choisie ' : ''}passe devant lui`,
+          ...(reaches.size ? [`Commande ${[...reaches].slice(0, 3).map(id => quoted(name(id))).join(', ')}${reaches.size > 3 ? '…' : ''}`] : ['Ne commande encore rien : tirez un fil de lui vers une machine'])] });
+      }
       const waits = vehicles.filter(vehicle => vehicle.route!.legs?.some(leg => leg.on === sender.id));
       if (!reaches.size && !waits.length) continue;
-      if (is(sender, 'zone')) {
+      if (is(sender, 'zone') && sender.mechanism.vehicle) {
         const by = vehicles.filter(vehicle => passes.get(vehicle.id)!.some(point => inBox(point, sender)));
         signals.push({ id: sender.id, kind: 'signal', title: 'Zone surveillée', label: sender.label, members: [{ entity: sender.id, label: sender.label }], lines: [
           `Active quand ${by.map(vehicle => quoted(vehicle.label)).join(' ou ')} ${VEHICLE_WORDS[sender.mechanism.vehicle!]}`,

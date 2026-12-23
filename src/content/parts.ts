@@ -13,6 +13,9 @@ export const MAX_PARTS = 120;
 /** The vehicles a zone may watch for instead of R-01. */
 export const ZONE_VEHICLES = ['any', 'loaded', 'full', 'empty'] as const;
 
+/** How far from the colour asked for a piece may be, on each of red, green and blue, for a zone to take it (0 to 255). */
+export const SENSED_TINT = 40;
+
 /** How a level that has such a machine reads as text. */
 export const PART_MECHANISM = /"type":"part-(source|station|merge|arm|stock|exit)"/;
 /** Whether a room document uses the production line (read as text, before validation). */

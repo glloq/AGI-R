@@ -1,9 +1,12 @@
 import { armPlaces, PALLET_CARRIERS, PART_SHAPES, type PartShape } from '../content/parts';
 import type { Entity, Mechanism, Room } from '../content/room';
+import { fittable } from '../content/fittings';
+import { fittingsSection } from './fittings-panel';
 import { el } from './dom';
 
 type Update = (id: string, change: (entity: Entity) => Entity, live?: boolean) => void;
-type PartMechanism = Extract<Mechanism, { type: 'part-source' | 'part-station' | 'part-arm' | 'part-exit' }>;
+type RoomEdit = (change: (room: Room) => Room, select?: string) => void;
+type PartMechanism = Extract<Mechanism, { type: 'part-source' | 'part-station' | 'part-arm' | 'part-exit' | 'zone' }>;
 
 const SHAPES: Record<PartShape, string> = {
   cube: 'Cube', cylinder: 'Cylindre', cone: 'Cône', frustum: 'Tronc de cône', prism: 'Prisme', pyramid: 'Pyramide', icosphere: 'Icosphère', polygon: 'Polygone', granules: 'Granulés',
@@ -13,14 +16,16 @@ const MOST_COLORS = 12;
 const MOST_VEHICLES = 4;
 
 /** Whether this object is a machine of a production line with something to choose here. */
-export const hasPartsSection = (entity: Entity) => ['part-source', 'part-station', 'part-arm', 'part-exit'].includes(entity.mechanism?.type ?? '');
+export const hasPartsSection = ({ mechanism }: Entity) => ['part-source', 'part-station', 'part-arm', 'part-exit'].includes(mechanism?.type ?? '')
+  // A zone of its own may watch for the pieces (docs/172), not one that belongs to a duct, a pit or a landing.
+  || (mechanism?.type === 'zone' && !mechanism.pit && !mechanism.checkpoint && !mechanism.duct && !mechanism.fold);
 
 /**
  * « Ligne de production » of the inspector (lot USINE-1, docs/161): what a machine makes, in which
  * colours, and which vehicles and which pile of pallets it works with. Its numbers (time, reach,
  * places) stay in the mechanism's own fields.
  */
-export function partsSection(entity: Entity, update: Update, room?: Room): HTMLElement {
+export function partsSection(entity: Entity, update: Update, room?: Room, edit?: RoomEdit): HTMLElement {
   const mechanism = entity.mechanism as PartMechanism;
   const section = el('section', { className: 'form-settings platform-settings' }, el('h3', {}, 'Ligne de production'));
   section.dataset.partsSettings = mechanism.type;
@@ -28,7 +33,7 @@ export function partsSection(entity: Entity, update: Update, room?: Room): HTMLE
   const write = (change: Record<string, unknown>, live = false) => {
     let next: Entity | undefined;
     update(entity.id, item => (next = { ...item, mechanism: Object.fromEntries(Object.entries({ ...item.mechanism, ...change }).filter(([, value]) => value !== undefined)) as unknown as Mechanism }), live);
-    if (!live && next) section.replaceWith(partsSection(next, update, room));
+    if (!live && next) section.replaceWith(partsSection(next, update, room, edit));
   };
   const hint = (text: string) => el('p', { className: 'hint' }, text);
   const pick = (label: string, key: string, now: string, options: readonly (readonly [string, string])[]) => {
@@ -39,7 +44,7 @@ export function partsSection(entity: Entity, update: Update, room?: Room): HTMLE
     }));
     select.setAttribute('aria-label', label);
     select.dataset.parts = key;
-    select.onchange = () => write({ [key]: select.value || undefined });
+    select.onchange = () => write({ [key]: select.value || undefined, ...(key === 'part' ? { vehicle: undefined, ...(select.value ? {} : { partColor: undefined }) } : {}) });
     return el('label', { className: 'settings-slider' }, label, select);
   };
   const swatch = (value: string, label: string, change: (color: string, live: boolean) => void) => {
@@ -55,6 +60,25 @@ export function partsSection(entity: Entity, update: Update, room?: Room): HTMLE
     return pick(label, 'stock', now ?? '', [['', found.length ? 'Aucune' : 'Aucune (posez une pile de palettes)'], ...found.map(item => [item.id, item.label] as const)]);
   };
 
+  /** Its options and points (docs/172), under its own settings. */
+  const done = () => { if (edit && room && fittable(entity)) section.append(fittingsSection(entity, room, edit)); return section; };
+
+  if (mechanism.type === 'zone') {
+    // The sensor made for it sees nothing else; a plain zone can also watch for R-01 or a vehicle.
+    const only = entity.model === 'part-sensor';
+    section.append(pick('Détecte les pièces', 'part', mechanism.part ?? '', [...(only ? [] : [['', 'Non : R-01 ou un véhicule']] as const), ['any', 'Toutes les pièces'], ...shapes]));
+    if (!mechanism.part) return section;
+    section.append(pick('De couleur', 'partColor', mechanism.partColor ? 'set' : '', [['', 'Toutes les couleurs'], ['set', 'Une couleur']]));
+    const select = section.querySelector<HTMLSelectElement>('[data-parts="partColor"]')!;
+    select.onchange = () => write({ partColor: select.value ? '#ff3424' : undefined });
+    if (mechanism.partColor) {
+      const input = swatch(mechanism.partColor, 'Couleur détectée', (partColor, live) => write({ partColor }, live));
+      input.dataset.partsSensed = '';
+      select.after(input);
+    }
+    section.append(hint('Actif tant qu’une de ces pièces est dans son volume, même en partie. Reliez-le à ce qu’il commande : tapis, machine, voyant, compteur.'));
+    return section;
+  }
   if (mechanism.type === 'part-source') {
     section.append(pick('Forme des pièces', 'shape', mechanism.shape, shapes));
     const row = el('div', { className: 'platform-choices', role: 'group' });
@@ -76,7 +100,7 @@ export function partsSection(entity: Entity, update: Update, room?: Room): HTMLE
     row.append(add);
     section.append(el('div', { className: 'platform-group' }, el('span', { className: 'platform-label' }, 'Couleurs au hasard'), row));
     section.append(hint('Posez un convoyeur dessous : les pièces y tombent une à une.'));
-    return section;
+    return done();
   }
   if (mechanism.type === 'part-station') {
     section.append(pick('En ressort', 'shape', mechanism.shape ?? '', [['', 'La même forme'], ...shapes]));
@@ -90,7 +114,7 @@ export function partsSection(entity: Entity, update: Update, room?: Room): HTMLE
     }
     section.append(hint(mechanism.passage === 'top' ? 'Faites finir un convoyeur au-dessus de la machine : les pièces y tombent, et ressortent sur un second convoyeur qui passe dessous.'
       : mechanism.passage === 'through' ? 'Placez la machine au-dessus d’un convoyeur : les pièces la traversent sans s’arrêter.' : 'Placez la machine au milieu d’un convoyeur : elle arrête chaque pièce qui passe dessous.'));
-    return section;
+    return done();
   }
   if (mechanism.type === 'part-exit') {
     section.append(piles('Rend des palettes à', mechanism.stock), hint('Les pièces et les palettes pleines qui entrent dans ce volume disparaissent. Relié à une pile (« pile à refaire » vers « marche »), il pose des palettes vides sur le véhicule arrêté là.'));

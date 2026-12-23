@@ -24,7 +24,7 @@ export function ceilingsOf(entities: readonly Entity[]): string[] {
  * the editor only (« Zones de détection »), and where a production line merges or takes its parts
  * away (docs/169). Holes and checkpoints are drawn in play too: not here; teleports stay shown.
  */
-export function isDetectionZone(entity: Pick<Entity, 'mechanism'>) {
+export function isDetectionZone(entity: Pick<Entity, 'mechanism' | 'model'>) {
   return unseenVolume(entity) && entity.mechanism?.type !== 'teleport';
 }
 

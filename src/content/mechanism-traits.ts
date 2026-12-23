@@ -87,7 +87,8 @@ export const mechanismTraits: Record<MechanismType, MechanismTraits> = {
   decal: {},
   'ai-console': { initial: off },
   'photo-projector': { showsState: true, initial: off },
-  zone: { initial: off },
+  /** Seen in play only as the sensor of a production line (docs/172), whose lamps shine. */
+  zone: { showsState: true, initial: off },
   teleport: {},
   /** v74: a start capsule waits closed; a recharge station is open from the start. */
   capsule: { showsState: true, initial: mechanism => mechanism.type === 'capsule' && !mechanism.start },

@@ -29,3 +29,33 @@ test('Ligne de production : la forme et les couleurs d’une arrivée, la forme 
   await expect(section.locator('[data-parts="shape"]')).toHaveValue('cube');
   expect(errors).toEqual([]);
 });
+
+test('Options et branchements : une armoire, un point relié à une borne en un clic, un capteur à l’entrée (USINE-3)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(String(error)));
+  const room = fixtureRoom('salles/conduit') as { title: string; entities: object[] };
+  await openTestRoom(page, { ...room, entities: [...room.entities,
+    { id: 'tapis', label: 'Tapis', position: [0.6, 0.45, 1], size: [3.6, 0.1, 0.6], color: '#444444', solid: true, mechanism: { type: 'conveyor', axis: 'x', speed: 0.6 } },
+    { id: 'presse', label: 'Presse', model: 'cube-press', position: [0.6, 0.9, 1], size: [1.2, 1.8, 1], color: '#d9482b', solid: true, mechanism: { type: 'part-station', seconds: 2 } },
+    { id: 'borne', label: 'Borne', model: 'utility-post', position: [-1, 0.75, 1], size: [0.36, 1.5, 0.36], color: '#5b7f95', solid: true },
+  ] }, { atelier: 'construire' });
+  await selectEntity(page, 'presse');
+  const options = page.locator('[data-panel="right"] [data-fittings="presse"]');
+  await options.locator('[data-fitting="cabinet"]').check();
+  await expect(options.locator('[data-fitting-side="cabinet"]')).toHaveValue('back');
+  await options.locator('[data-fitting="power"]').check();
+  await expect(options.locator('[data-plug-to="power"]')).toHaveValue('borne');
+  await options.locator('[data-plug="power"]').click();
+  await expect(options.locator('[data-unplug="power"]')).toBeVisible();
+  await options.locator('[data-add-sensor="in"]').click();
+  await options.locator('[data-unplug="power"]').click();
+  await expect(options.locator('[data-plug="power"]')).toBeVisible();
+  // The sensor is an object of the room, set like the others.
+  await selectEntity(page, 'capteur-entree-presse');
+  const section = page.locator('[data-panel="right"] [data-parts-settings="zone"]');
+  await section.locator('[data-parts="part"]').selectOption('cube');
+  await section.locator('[data-parts="partColor"]').selectOption('set');
+  await expect(section.locator('[data-parts-sensed]')).toBeVisible();
+  expect(errors).toEqual([]);
+});

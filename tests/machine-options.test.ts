@@ -1,0 +1,115 @@
+import { describe, expect, it } from 'vitest';
+import '../src/runtime/families-all';
+import { fittingBodies } from '../src/content/fitting-place';
+import { otherEnd, plug, plugsOf, plugTargets, portsOf, unplug, withFitting } from '../src/content/fittings';
+import { withSensor } from '../src/content/part-sensors';
+import { productionLines } from '../src/content/production-line';
+import type { Entity, Room } from '../src/content/room';
+import { roomSchema } from '../src/content/room-migrations';
+import { usineRoom } from '../src/content/maps/usine';
+import { followTubes } from '../src/content/tube-follow';
+import { World } from '../src/runtime/world';
+import { fittingsMesh } from '../src/rendering/kit/fittings';
+
+const version = usineRoom().schemaVersion;
+const room = (entities: object[], links: object[] = []): Room => roomSchema.parse({
+  schemaVersion: version, id: 'essai', title: 'Essai', spawn: [0, 0, 6],
+  entities: [{ id: 'sol', label: 'Sol', position: [0, -0.05, 0], size: [20, 0.1, 20], color: '#888888', solid: true }, ...entities], links,
+});
+const press = (more: object = {}) => ({ id: 'presse', label: 'Presse', model: 'cube-press', position: [0, 0.9, 0], size: [1.4, 1.8, 1.1], color: '#d0492f', solid: true, mechanism: { type: 'part-station', seconds: 1 }, ...more });
+const post = (more: object = {}) => ({ id: 'borne', label: 'Borne', model: 'utility-post', position: [4, 0.75, -3], size: [0.36, 1.5, 0.36], color: '#5b7f95', solid: true, ...more });
+const belt = (more: object = {}) => ({ id: 'tapis', label: 'Tapis', position: [0, 0.45, 0], size: [8, 0.1, 0.6], color: '#444444', solid: true, mechanism: { type: 'conveyor', axis: 'x', speed: 0.6 }, ...more });
+const get = (from: Room, id: string) => from.entities.find(entity => entity.id === id)!;
+
+describe('the options of a machine (USINE-3)', () => {
+  it('lays a cable or a pipe between two points in one step, valid for the level, and takes it off', () => {
+    let now = room([press({ fittings: [{ kind: 'power' }, { kind: 'extract' }, { kind: 'water', side: 'front' }] }), post()]);
+    for (const kind of ['power', 'extract', 'water'] as const) {
+      expect(plugTargets(now, get(now, 'presse'), kind).map(item => item.entity.id)).toEqual(['borne']);
+      const next = plug(now, 'presse', kind, 'borne');
+      if (typeof next === 'string') throw new Error(next);
+      now = roomSchema.parse(next);
+      const [tube] = plugsOf(now, get(now, 'presse'), kind);
+      expect(otherEnd(now, tube!, 'presse')?.id).toBe('borne');
+      // At right angles all the way.
+      (tube!.points as number[][]).slice(1).forEach((point, k) => expect([0, 1, 2].filter(axis => Math.abs(point[axis]! - (tube!.points as number[][])[k]![axis]!) > 1e-3)).toHaveLength(1));
+    }
+    expect(now.routes).toHaveLength(3);
+    expect(plug(now, 'presse', 'power', 'borne')).toMatch(/déjà reliés/);
+    expect(plug(now, 'presse', 'gas', 'borne')).toMatch(/pas ce point/);
+    expect(unplug(now, get(now, 'presse'), 'power').routes).toHaveLength(2);
+    // An option taken off goes with what was plugged in it.
+    const bare = withFitting(now, 'presse', 'water', false);
+    expect(bare.routes!.map(route => route.id)).not.toContain('branchement-water');
+    expect(get(bare, 'presse').fittings).toHaveLength(2);
+  });
+
+  it('goes by the ground when asked, and says when something is in the way', () => {
+    const between = { id: 'mur', label: 'Mur', position: [2, 1, 0], size: [0.2, 2, 16], color: '#ffffff', solid: true };
+    const free = room([press({ fittings: [{ kind: 'air', side: 'front' }] }), post()]);
+    const low = plug(free, 'presse', 'air', 'borne', 'floor') as Room;
+    expect(Math.min(...((low.routes![0]! as unknown as { points: number[][] }).points).map(point => point[1]!))).toBeCloseTo(0.018, 3);
+    expect(plug(room([press({ fittings: [{ kind: 'air' }] }), post(), between]), 'presse', 'air', 'borne', 'floor')).toMatch(/barre le passage/);
+  });
+
+  it('follows its machine: moved, turned a quarter, made larger, or its point put on another side', () => {
+    const start = plug(room([press({ fittings: [{ kind: 'power' }, { kind: 'water' }] }), post()]), 'presse', 'power', 'borne') as Room;
+    const changes: ((entity: Entity) => Entity)[] = [
+      entity => ({ ...entity, position: [-1.3, 0.9, 0.7] }), entity => ({ ...entity, yaw: 1, size: [1.1, 1.8, 1.4] }) as Entity, entity => ({ ...entity, size: [2, 1.8, 1.2] }),
+      entity => ({ ...entity, fittings: [{ kind: 'power', side: 'front' }] }) as Entity,
+    ];
+    for (const change of changes) {
+      const moved = { ...start, entities: start.entities.map(entity => entity.id === 'presse' ? change(entity) : entity) };
+      const next = roomSchema.parse(followTubes(start, moved));
+      const [tube] = plugsOf(next, get(next, 'presse'), 'power');
+      expect(tube, change.toString()).toBeDefined();
+      expect(otherEnd(next, tube!, 'presse')?.id).toBe('borne');
+    }
+  });
+
+  it('stops R-01 at the cabinet, and costs nothing without an option', () => {
+    const [plain] = room([press()]).entities.slice(1), [fitted] = room([press({ fittings: [{ kind: 'cabinet' }] })]).entities.slice(1);
+    expect(fittingBodies(plain!)).toEqual([plain]);
+    const [, box] = fittingBodies(fitted!);
+    expect(box!.position[2] + box!.size[2] / 2).toBeCloseTo(-0.55, 3);
+    expect(portsOf(fitted!)).toEqual([]);
+    const all = fittingsMesh([{ kind: 'cabinet' }, { kind: 'power' }, { kind: 'extract' }, { kind: 'gas' }, { kind: 'water' }, { kind: 'air' }], [1.4, 1.8, 1.1]);
+    expect(all.triangles).toBeLessThan(600);
+  });
+});
+
+describe('the sensors of the pieces (USINE-3)', () => {
+  const source = { id: 'source', label: 'Source', position: [-3, 2, 0], size: [0.7, 1, 0.7], color: '#5b8bb0', solid: false, mechanism: { type: 'part-source', shape: 'cone', colors: ['#ff0000'], count: 1, every: 1, size: 0.24 } };
+  const zone = (id: string, mechanism: object) => ({ id, label: id, position: [2, 0.65, 0], size: [0.16, 0.5, 0.8], color: '#f2c230', solid: false, model: 'part-sensor', mechanism: { type: 'zone', ...mechanism } });
+
+  it('turns on while a piece of its shape and colour goes by, and not for R-01', () => {
+    const world = new World(room([belt(), source, press({ mechanism: { type: 'part-station', seconds: 1, shape: 'cube', color: '#ffffff' } }),
+      zone('tout', { part: 'any' }), zone('cubes', { part: 'cube' }), zone('cones', { part: 'cone' }), zone('blancs', { part: 'any', partColor: '#f8f8f8' }), zone('rouges', { part: 'any', partColor: '#ff0000' }), zone('robot', {})]));
+    const seen: Record<string, number> = {};
+    let turns = 0, was = false;
+    for (let k = 0; k < 60 * 14; k++) {
+      world.step(0, 0, 1 / 60);
+      for (const id of ['tout', 'cubes', 'cones', 'blancs', 'rouges', 'robot']) if (world.active(id)) seen[id] = (seen[id] ?? 0) + 1;
+      if (!!world.active('tout') !== was) { was = !was; turns++; }
+    }
+    expect(Object.keys(seen).sort()).toEqual(['blancs', 'cubes', 'tout']);
+    expect(seen.tout).toBe(seen.cubes);
+    expect(turns).toBe(2);
+  });
+
+  it('puts one at each end of a machine, and reads it in « Orchestrer »', () => {
+    let now = room([belt(), source, press({ position: [0, 0.9, 0] })]);
+    for (const end of ['in', 'out'] as const) {
+      const made = withSensor(now, 'presse', end);
+      if (typeof made === 'string') throw new Error(made);
+      now = roomSchema.parse(made.room);
+      expect(get(now, made.sensor).position[0] * (end === 'in' ? -1 : 1)).toBeGreaterThan(0.7);
+    }
+    const steps = () => productionLines(now).flatMap(line => line.sections).flatMap(section => section.steps).filter(step => step.title === 'Capteur de pièces');
+    expect(steps()).toHaveLength(2);
+    expect(steps()[0]!.lines[1]).toMatch(/Ne commande encore rien/);
+    now = { ...now, links: [{ from: 'capteur-entree-presse', to: 'presse', input: 'in' }] } as Room;
+    expect(steps()[0]!.lines[1]).toBe('Commande « Presse »');
+    expect(withSensor(room([press()]), 'presse', 'in')).toMatch(/Aucun tapis/);
+  });
+});

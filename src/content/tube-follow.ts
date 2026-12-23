@@ -1,3 +1,4 @@
+import { followPlug } from './fittings';
 import type { Entity, Room } from './room';
 import { isTube, routesOf, type Tube, type TubePoint } from './route-schema';
 import { FACE_NORMALS, squareTube } from './tube-route';
@@ -13,6 +14,7 @@ import { FACE_NORMALS, squareTube } from './tube-route';
 
 type V3 = [number, number, number];
 type Frame = Pick<Entity, 'position' | 'size' | 'angle'>;
+type Plugged = Parameters<typeof followPlug>[2];
 
 /** World → the object's own axes (its centre at 0, turned back by its angle about Y). */
 function toLocal(frame: Frame, [x, y, z]: readonly number[] , offset = true): V3 {
@@ -62,6 +64,9 @@ function followTube(tube: Tube, before: ReadonlyMap<string, Frame>, after: Reado
   for (const { point, to } of kept) {
     const old = before.get(to);
     const now = after.get(to)!;
+    // An end in a point of a machine goes where that point goes, turned with it (docs/172).
+    const plug = old && points[point] ? followPlug({ points, radius: tube.radius }, point, old as Plugged, now as Plugged) : undefined;
+    if (plug) { if (plug.some((item, k) => item.some((value, axis) => value !== points[k]![axis]))) points = plug; continue; }
     if (!old || sameFrame(old, now) || !points[point]) continue;
     if (points === tube.points) points = [...tube.points];
     points[point] = followPoint(points[point]!, old, now);
