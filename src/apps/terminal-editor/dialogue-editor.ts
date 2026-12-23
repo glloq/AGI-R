@@ -1,7 +1,7 @@
 import { aiCast, aiCastIds, type AiCastId } from '../../content/ai-cast';
 import { consoleFaces, faceIds } from '../../content/console-faces';
 import {
-  addAnswer, addNode, dialogueLayout, dialogueStarters, DIALOGUE_NODE_SIZE, duplicateNode, freeOut, incomingCounts, linkOut, moveNode, newDialogue, nodeFamily, nodeOuts, removeNode, replaceNode, tailOut, tidyDialogue,
+  addAnswer, addNode, dialogueLayout, dialogueStarters, DIALOGUE_NODE_SIZE, duplicateNode, freeOut, incomingCounts, linkOut, moveNode, newDialogue, nextOut, nodeFamily, nodeOuts, removeNode, replaceNode, tailOut, tidyDialogue,
   withDialogue, withoutDialogue,
 } from '../../content/dialogue-edit';
 import { DIALOGUE_CHANNELS, DIALOGUE_LIMITS, DIALOGUE_WAIT_LOOKS, dialogueLinks, exitTargets, speakerOf, type Dialogue, type DialogueNode } from '../../content/dialogues';
@@ -217,7 +217,7 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
         if (!dialogue) return;
         const source = dialogue.nodes.find(node => node.id === state.node);
         const tail = source ? undefined : tailOut(dialogue);
-        const out = source ? freeOut(source) : tail;
+        const out = source ? nextOut(dialogue, source) : tail;
         const from = source?.id ?? tail?.node;
         const made = addNode(dialogue, kind, from && out ? { node: from, key: out.key } : undefined, channel);
         if (!made) { host.report(`Au plus ${DIALOGUE_LIMITS.nodes} nœuds par dialogue.`); return; }

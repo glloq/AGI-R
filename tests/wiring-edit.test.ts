@@ -41,11 +41,11 @@ test('une phrase se lit en pièces : les mêmes mots, et les réglages modifiabl
     steps: [{ action: action(now, source(now, 'cran'), 'lampe/in', true), during: 5 }],
   }));
   const read = sentence(current, 'lampe');
-  expect(read.text).toBe('Quand « Manette » vaut au moins 2 depuis 3 s : Allumer « Lampe » pendant 5 s');
+  expect(read.text).toBe('Quand « Manette » est au moins au cran 2 depuis 3 s : Allumer « Lampe » pendant 5 s');
   // The pieces say exactly the sentence.
   expect(piecesText(read.pieces.when)).toBe(read.when);
   expect(read.pieces.action + piecesText(read.pieces.tail)).toBe(read.does);
-  expect(sentenceFields(read).map(item => [item.kind, item.value, item.text])).toEqual([['mode', 'at-least', 'vaut au moins'], ['value', 2, '2'], ['seconds', 3, '3'], ['seconds', 5, '5']]);
+  expect(sentenceFields(read).map(item => [item.kind, item.value, item.text])).toEqual([['mode', 'at-least', 'est au moins au cran'], ['value', 2, '2'], ['seconds', 3, '3'], ['seconds', 5, '5']]);
   // Each setting names the block it is read from: three blocks here.
   expect(new Set(sentenceFields(read).map(item => item.block)).size).toBe(3);
   // What has no setting has no field: « est actif », an inverter, a plain gate.
@@ -61,7 +61,7 @@ test('modifier un seuil, une durée, la question d’un comparateur : le bloc ch
   const labels = (now: Current) => now.entities.filter(item => item.backstage).map(item => item.label);
   expect(labels(current)).toEqual(['Manette ≥ 2', 'Depuis 3 s · Manette', 'Pendant 5 s · Manette']);
   const first = edited(current, 'lampe', 'value', 3);
-  expect(first.text).toBe('Règle modifiée — Quand « Manette » vaut au moins 3 depuis 3 s : Allumer « Lampe » pendant 5 s. Ctrl+Z pour revenir.');
+  expect(first.text).toBe('Règle modifiée — Quand « Manette » est au moins au cran 3 depuis 3 s : Allumer « Lampe » pendant 5 s. Ctrl+Z pour revenir.');
   expect(first.edge).toEqual({ from: expect.any(String), to: 'lampe', input: 'in' });
   current = first.room;
   // The two durations of the sentence are two blocks: the first one read is « depuis ».
@@ -69,7 +69,7 @@ test('modifier un seuil, une durée, la question d’un comparateur : le bloc ch
   const lasting = sentenceFields(sentence(current, 'lampe')).filter(item => item.kind === 'seconds')[1]!;
   current = roomSchema.parse(done(editField(current, edge('lampe'), lasting, '8')).room);
   current = edited(current, 'lampe', 'mode', 'at-most').room;
-  expect(sentence(current, 'lampe').text).toBe('Quand « Manette » vaut au plus 3 depuis 1,5 s : Allumer « Lampe » pendant 8 s');
+  expect(sentence(current, 'lampe').text).toBe('Quand « Manette » est au plus au cran 3 depuis 1,5 s : Allumer « Lampe » pendant 8 s');
   // A name the rule gave says the setting: it follows. Same blocks, same wires.
   expect(labels(current)).toEqual(['Manette ≤ 3', 'Depuis 1,5 s · Manette', 'Pendant 8 s · Manette']);
   expect(current.links).toHaveLength(4);
@@ -92,7 +92,7 @@ test('« entre », « N fois », « à… sinon… », « au moins N » se modif
   expect(sentence(current, 'spot').when).toBe('Quand « Bouton » a été déclenché 5 fois');
   expect(current.entities.find(item => item.label === '5 fois · Bouton')?.mechanism).toEqual({ type: 'sequence', steps: ['a', 'a', 'a', 'a', 'a'] });
   current = edited(current, 'lampe', 'max', 3).room;
-  expect(sentence(current, 'lampe').when).toBe('Quand « Manette » est entre 1 et 3');
+  expect(sentence(current, 'lampe').when).toBe('Quand « Manette » est entre les crans 1 et 3');
   expect(current.entities.find(item => item.mechanism?.type === 'compare')?.label).toBe('Manette 1 … 3');
   const refused = (to: string, kind: FieldKind, value: number | string, input = 'in') => {
     const result = editField(current, edge(to, input), field(current, to, kind, input), value);
@@ -124,8 +124,8 @@ test('un réglage lu par plusieurs règles : toutes changent, et la retouche le 
   expect(current.entities.filter(item => item.mechanism?.type === 'compare')).toHaveLength(1);
   expect(readersOf(current, block)).toBe(2);
   const result = edited(current, 'lampe', 'value', 3);
-  expect(result.text).toBe('Règle modifiée, et une autre avec elle (même bloc « Manette ≥ 3 ») — Quand « Manette » vaut au moins 3 : Allumer « Lampe ». Ctrl+Z pour revenir.');
-  expect(sentence(result.room, 'spot').when).toBe('Quand « Manette » vaut au moins 3');
+  expect(result.text).toBe('Règle modifiée, et une autre avec elle (même bloc « Manette ≥ 3 ») — Quand « Manette » est au moins au cran 3 : Allumer « Lampe ». Ctrl+Z pour revenir.');
+  expect(sentence(result.room, 'spot').when).toBe('Quand « Manette » est au moins au cran 3');
   // The game follows the block: the lever on its third notch lights both.
   const world = new World(result.room);
   world.force('cran', 2);
@@ -172,10 +172,10 @@ test('supprimer une règle : son fil, et les blocs en coulisses qui ne servaient
   const gone = done(deleteRule(current, edge('spot')));
   // The memory, the gate, the timer and the inverter served only this rule; the comparator still lights the lamp.
   expect(gone.removed.map(item => item.mechanism?.type).sort()).toEqual(['and', 'latch', 'not', 'signal-timer']);
-  expect(gone.text).toMatch(/^Règle supprimée — Quand « Manette » vaut au moins 2 depuis 3 s et « Plaque » est inactif : Allumer « Spot » et le garder \(4 blocs en coulisses retirés : .*…\)\. Ctrl\+Z pour revenir\.$/);
+  expect(gone.text).toMatch(/^Règle supprimée — Quand « Manette » est au moins au cran 2 depuis 3 s et « Plaque » est inactif : Allumer « Spot » et le garder \(4 blocs en coulisses retirés : .*…\)\. Ctrl\+Z pour revenir\.$/);
   const after = roomSchema.parse(gone.room);
   expect(after.entities.filter(item => item.backstage).map(item => item.mechanism?.type)).toEqual(['compare']);
-  expect(ruleSentences(after).flatMap(group => group.sentences.map(item => item.text))).toEqual(['Quand « Manette » vaut au moins 2 : Allumer « Lampe »']);
+  expect(ruleSentences(after).flatMap(group => group.sentences.map(item => item.text))).toEqual(['Quand « Manette » est au moins au cran 2 : Allumer « Lampe »']);
   // The last rule takes the comparator with it.
   const empty = done(deleteRule(after, edge('lampe')));
   expect(empty.room.entities.some(item => item.backstage)).toBe(false);

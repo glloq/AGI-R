@@ -16,6 +16,12 @@ export interface MechanismTraits {
   readonly initial?: (mechanism: Mechanism) => Signal;
 }
 
+/** A control that stops at numbered steps: its number is said « est au cran 3 », not « vaut 3 » (LIENS-35, docs/140). */
+export const hasSteps = (mechanism: Pick<Mechanism, 'type'> | undefined) =>
+  mechanism?.type === 'lever' || mechanism?.type === 'crank' || mechanism?.type === 'selector' || mechanism?.type === 'step-button';
+/** The words of a comparison with a step, by mode; the step's number follows. */
+export const stepWords = { equal: 'est au cran', 'at-least': 'est au moins au cran', 'at-most': 'est au plus au cran' } as const;
+
 const off = () => false;
 
 export const mechanismTraits: Record<MechanismType, MechanismTraits> = {

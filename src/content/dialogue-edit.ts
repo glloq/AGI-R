@@ -267,6 +267,15 @@ export function freeOut(node: DialogueNode) {
 }
 
 /**
+ * LIENS-35 (docs/140): where the next node goes after a chosen one: its first output that leads
+ * nowhere, or only to the end — « Oui » before « Non », and the end moves after the new node.
+ */
+export function nextOut(dialogue: Dialogue, node: DialogueNode) {
+  const ends = new Set(dialogue.nodes.filter(item => item.kind === 'end').map(item => item.id));
+  return nodeOuts(node).find(out => !out.next || ends.has(out.next)) ?? freeOut(node);
+}
+
+/**
  * LIENS-9 (docs/140): where the next node goes when none is chosen, the end of the conversation:
  * the first output on the way from the start that leads nowhere, or to an end. Undefined past a
  * question whose answers all lead somewhere: the author says which one goes on.

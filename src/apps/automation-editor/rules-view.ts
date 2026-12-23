@@ -1,6 +1,7 @@
 import type { Room } from '../../content/room';
 import { ruleConversion } from '../../content/rule-conversion';
 import { deleteRule, editField, fieldBounds, retarget, retargets, type Retouch } from '../../content/wiring-edit';
+import { stepWords } from '../../content/mechanism-traits';
 import { comparisonModes, ruleSentences, sentenceFields, wiringWarnings, type FieldKind, type Piece, type Sentence, type SentenceField, type SentenceGroup, type WiringWarning } from '../../content/wiring-reading';
 import { ruleGroupLabels, type RuleGroup } from '../../content/wiring-rules';
 import { icon } from '../icons';
@@ -92,7 +93,7 @@ export function mountRulesView(root: HTMLElement, host: RulesViewHost) {
       // « vaut autant que… » keeps its ending: only the comparison changes.
       const ending = field.text.endsWith('autant que') ? ' autant que' : '';
       item = element('select');
-      item.append(...Object.entries(comparisonModes).map(([value, text]) => new Option(text + ending, value)));
+      item.append(...Object.entries(field.steps ? stepWords : comparisonModes).map(([value, text]) => new Option(text + ending, value)));
       item.value = String(field.value);
     } else {
       const bounds = fieldBounds[field.kind];

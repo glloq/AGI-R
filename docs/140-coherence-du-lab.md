@@ -72,5 +72,6 @@ l'inspecteur appartient au lot INSPECTEUR-4 ; ce chantier regarde les passages e
 | LIENS-32 | En jeu, le panneau d'un levier s'ouvre à côté du téléphone de ZIA, plus dessous | fait |
 | LIENS-33 | Une sortie verrouillée ne prend plus la touche E à la commande voisine ; « + Sortie » laisse à R-01 la place de se tenir devant | fait |
 | LIENS-34 | Un message envoyé par une IA au tout début du niveau est toujours annoncé, même quand sa fenêtre finit de charger après lui | fait |
+| LIENS-35 | Un levier, une manivelle, un sélecteur se lisent par leurs crans partout (« est au cran 3 ») ; une réaction créée depuis une borne vise d'abord un autre objet que son voyant ; un nœud ajouté après une question suit « Oui », et la fin passe derrière | fait |
 
 L'assistant « nouveau niveau en 3 étapes » (NIVEAU-1) a été refusé par greg le 2026-12-21.
