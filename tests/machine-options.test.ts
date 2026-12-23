@@ -206,6 +206,26 @@ describe('the units that feed the posts, and the dice (USINE-3)', () => {
     expect([halves >= 2, welded]).toEqual([true, true]);
   });
 
+  it('moulds cubes inside a machine that stands over the belt', () => {
+    const now = roomSchema.parse(insertPrefab(room([]), 'mold-line', [0, 0, 0]));
+    const molder = now.entities.find(entity => entity.model === 'cube-molder')!;
+    expect(molder.fittings?.map(item => item.kind)).toEqual(['power', 'water', 'drain', 'oil']);
+    const world = new World(now);
+    let first = 0, out = false, share = 0;
+    for (let k = 0; k < 60 * 40 && !out; k++) {
+      world.step(0, 0, 1 / 60);
+      const falling = world.parts!.parts.find(part => part.state === 'falling');
+      if (falling && !first) { first = falling.at[1]; share = world.parts!.making(molder.id)!; }
+      out = world.parts!.parts.some(part => part.state === 'belt' && part.at[0] > 2);
+    }
+    // It falls from inside its box, above the belt (0.5 m), and the next piece starts then.
+    expect(first).toBeGreaterThan(0.9);
+    expect(first).toBeLessThan(1.2);
+    expect(share).toBeLessThan(0.05);
+    expect(out).toBe(true);
+    expect(productionLines(now).flatMap(line => line.warnings)).toEqual([]);
+  });
+
   it('makes dice of balls', () => {
     const now = roomSchema.parse(insertPrefab(room([]), 'dice-line', [0, 0, 0]));
     const world = new World(now);

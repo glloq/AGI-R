@@ -192,6 +192,14 @@ La première finit la ligne de tri et d'emballage, la seconde commence la ligne 
 
 « S'arrête quand on la coupe », sous un point branché : la borne devient un interrupteur que R-01 actionne (poignée et voyants), et la machine ne marche que tant qu'elle est en marche. C'est un lien ordinaire de la borne vers « marche » (`content/fitting-supply.ts`), lu et changé dans Orchestrer ; s'il y a déjà une commande, les deux sont demandées (porte ET). Rien ne circule dans le câble : débrancher retire le lien.
 
+## Presse à injecter (lot 33)
+
+`cube-molder` : une arrivée (`part-source`) posée au sol, à cheval sur le tapis. Le moule se ferme, la vis pousse, le moule s'ouvre et la pièce tombe ; un cycle dure `every`. Sa place sur le tapis se choisit comme celle d'une machine.
+
+`standing` et `mouthOf` (`content/parts.ts`) disent d'où tombe la pièce : dans la machine, à 65 % de sa hauteur, au lieu de dessous. Elle a ses points (électricité, eau, évacuation, huile) ; une bouche au plafond n'en a toujours pas d'office.
+
+Ligne prête : `prefab:mold-line`, « Mouler et contrôler ».
+
 ## Usine
 
 Un marqueur laser suit le refroidissement (étape 7 ; le terminal en montre neuf). Quatre bornes contre le mur nord, douze branchements, quatre armoires (broyeur, four et les deux bras), et un capteur à la sortie du marquage qui allume le voyant « Palettisation » du terminal et fait avancer un compteur.

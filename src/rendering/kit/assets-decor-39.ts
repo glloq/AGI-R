@@ -635,6 +635,59 @@ const stamper: Model = {
   },
 };
 
+/** Grains fall from its hopper into a screw that pushes them, molten, between two half moulds: they part over the belt and the piece falls. */
+const molder: Model = {
+  size: [1.9, 1.9, 1.1],
+  build(color) {
+    const c = shades(color);
+    const m = new Mesher();
+    feet(m, 1.9, 0.55);
+    // The bed on both sides of the belt, and its two rails.
+    for (const side of [-1, 1] as const) {
+      m.box([0, 0.38, side * 0.46], [1.84, 0.56, 0.14], c.base);
+      m.box([0, 0.69, side * 0.46], [1.86, 0.06, 0.16], c.dark);
+      for (const y of [0.86, 1.36]) m.box([0.08, y, side * 0.33], [1.16, 0.05, 0.05], steel);
+    }
+    // The two plates the bars hold, then the screw's barrel and its heating rings on one side, the ram on the other.
+    for (const x of [-0.44, 0.6]) m.box([x, 1.1, 0], [0.12, 0.76, 0.84], c.light);
+    m.prism([0, 1.1, 0], 0, -0.9, -0.5, 0.09, 8, darkSteel);
+    for (const x of [-0.82, -0.7, -0.58]) m.prism([0, 1.1, 0], 0, x - 0.03, x + 0.03, 0.115, 8, copper);
+    m.box([-0.72, 0.82, 0], [0.3, 0.24, 0.8], c.dark);
+    m.prism([0, 1.1, 0], 0, 0.66, 0.92, 0.17, 8, c.base);
+    m.box([0.79, 0.82, 0], [0.24, 0.24, 0.8], c.dark);
+    // The hopper of grains.
+    m.box([-0.7, 1.28, 0], [0.12, 0.16, 0.12], darkSteel);
+    m.frustum([-0.7, 1.46, 0], [0.16, 0.2, 0.16], [0.4, 0.4], steel);
+    m.box([-0.7, 1.7, 0], [0.42, 0.28, 0.42], c.base);
+    m.box([-0.7, 1.86, 0], [0.45, 0.05, 0.45], darkSteel);
+    // Its screen, in front of the ram.
+    m.box([0.76, 1.42, 0.38], [0.28, 0.24, 0.06], darkSteel);
+    m.face([0.76, 1.42, 0.41 + skin], [0.22, 0.17, 0], 2, 1, black);
+    for (const [k, w] of [0.16, 0.1, 0.13].entries()) m.face([0.68 + w / 2, 1.47 - k * 0.05, 0.41 + 2 * skin], [w, 0.02, 0], 2, 1, green);
+    m.box([0.76, 1.25, 0.38], [0.06, 0.12, 0.05], c.dark);
+    warning(m, -0.86, 0.86, 0.14, 0.06, 0.53);
+    const half = (side: 1 | -1) => {
+      const h = new Mesher();
+      h.box([side * 0.09, 0, 0], [0.18, 0.44, 0.44], steel);
+      h.face([-side * skin, 0, 0], [0, 0.26, 0.26], 0, side === 1 ? -1 : 1, black);
+      h.box([side * 0.2, 0, 0], [0.04, 0.5, 0.52], darkSteel);
+      if (side > 0) h.prism([0, 0, 0], 0, 0.22, 0.44, 0.05, 8, white);
+      return h;
+    };
+    const screw = new Mesher();
+    screw.box([0, 0, 0], [0.05, 0.2, 0.2], hazard);
+    return [m, half(-1), half(1), screw];
+  },
+  pose({ share }, out) {
+    // Closed while it makes the next piece; open as it lets it go, and while the place under it is taken.
+    const open = share < 0 ? 0 : 1 - hold(share, 0.03, 0.97, 0.09), push = hold(share, 0.14, 0.6, 0.2);
+    place(out[0]!, 0, 0, 0);
+    place(out[1]!, -0.15 * open, 1.1, 0);
+    place(out[2]!, 0.15 * open, 1.1, 0);
+    place(out[3]!, -0.92 + 0.05 * push, 1.1, 0);
+  },
+};
+
 const assembler: Model = {
   size: [0.9, 1.7, 1.1],
   build(color) {
@@ -973,7 +1026,7 @@ const counter: Model = {
 };
 
 /** Read by Meshs too (`mesh-asset/machine-source.ts`). */
-export const models = { 'cube-saw': saw, 'dice-stamper': stamper, 'carton-opener': opener, 'part-assembler': assembler, 'pallet-wrapper': wrapper, 'carton-strapper': strapper, 'part-rounder': rounder, 'part-drill': drill, 'laser-marker': laser, 'part-labeller': labeller, 'carton-packer': packer, 'part-pusher': pusher, 'part-gate': gate, 'part-welder': welder, 'part-scale': scale, 'part-lift': lift } as const;
+export const models = { 'cube-molder': molder, 'cube-saw': saw, 'dice-stamper': stamper, 'carton-opener': opener, 'part-assembler': assembler, 'pallet-wrapper': wrapper, 'carton-strapper': strapper, 'part-rounder': rounder, 'part-drill': drill, 'laser-marker': laser, 'part-labeller': labeller, 'carton-packer': packer, 'part-pusher': pusher, 'part-gate': gate, 'part-welder': welder, 'part-scale': scale, 'part-lift': lift } as const;
 
 export const decorLot39Builders = {
   'part-sensor': partSensor, 'safety-mat': safetyMat, 'utility-post': utilityPost, 'agv-dock': agvDock, 'hydraulic-unit': hydraulicUnit, 'vacuum-unit': vacuumUnit, 'dust-collector': dustCollector, 'count-display': still(counter),

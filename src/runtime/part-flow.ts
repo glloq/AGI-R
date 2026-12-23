@@ -1,5 +1,5 @@
 import type { Entity, Mechanism } from '../content/room';
-import { ARM_STEPS, beltSpot, gathers, LIFT_HIGH, LIFT_WAYS, liftAt, PART_MARKS, PUSH_PAST, PUSH_WAYS, PUSHED, rejects, SENSED_TINT, spreads, type PartMark, type PartShape } from '../content/parts';
+import { ARM_STEPS, beltSpot, gathers, LIFT_HIGH, LIFT_WAYS, liftAt, mouthOf, PART_MARKS, PUSH_PAST, PUSH_WAYS, PUSHED, rejects, SENSED_TINT, spreads, type PartMark, type PartShape } from '../content/parts';
 import { mobileRobot } from '../content/mobile-robots';
 import { GRAVITY, isSlope, surfaceUnderRect } from './terrain';
 
@@ -311,6 +311,12 @@ export class PartFlow {
       && ([0, 1, 2] as const).every(axis => Math.abs(part.at[axis] - position[axis]) < (part.size + size[axis]) / 2 - 0.001));
   }
 
+  /** Share of the next piece a source has made: 1 while it waits for the place under it. */
+  making(id: string) {
+    const source = this.sources.find(item => item.entity.id === id);
+    return source && source.clock / source.entity.mechanism.every;
+  }
+
   /** Share of the work of a station done, or undefined while it has nothing. */
   working(id: string): { share: number; part: Part } | undefined {
     const station = this.stations.find(item => item.entity.id === id);
@@ -487,7 +493,7 @@ export class PartFlow {
       const part = this.parts.find(item => item.source === index && item.state === 'waiting');
       const [x, y, z] = this.host.position(entity);
       const size = entity.mechanism.size;
-      const mouth = y - entity.size[1] / 2 - size / 2 - 0.01;
+      const mouth = y + mouthOf(entity) - size / 2 - 0.01;
       const under = this.under(x, z, mouth, size);
       const from: Position = [x, (mouth + under.top) / 2, z];
       const column: Position = [size * 1.15, mouth - under.top + size, size * 1.15];

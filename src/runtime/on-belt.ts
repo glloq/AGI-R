@@ -2,6 +2,7 @@ import { atEnd } from '../content/belt-length';
 import type { Entity, Mechanism, Room } from '../content/room';
 import { rotateEntity } from '../content/room-edit';
 import { snap } from './editor-pick';
+import { standing } from '../content/parts';
 import { overlapping, surfaceHit, type Placement, type SurfaceHit } from './placement';
 
 /*
@@ -55,7 +56,7 @@ export function astride(room: Pick<Room, 'entities'>, piece: Entity, hit: { read
   const [w, h, d] = piece.size;
   let y = top + h / 2 + DROP;
   let made: Vec3 = [w, h, d];
-  if (type === 'part-station') {
+  if (type === 'part-station' || standing(piece)) {
     const ground = surfaceHit({ entities: room.entities.filter(entity => entity.structure === 'floor' || entity.solid && !entity.mechanism && !entity.model) }, [position[0], top, position[2]], [0, -1, 0])?.point[1] ?? top - DRAWN.top;
     const tall = (top - ground) / DRAWN.top;
     const stretch = tall >= STRETCH[0] && tall <= STRETCH[1] ? tall : 1;

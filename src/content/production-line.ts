@@ -1,7 +1,7 @@
 import { PART_WORDS, sortedWords } from './builtin-logic';
 import { isPartSensor } from './part-sensors';
 import { motionCycle } from './motion-cycle';
-import { beltSpot, gathers, LIFT_HIGH, LIFT_WAYS, MARK_WORDS, PUSH_PAST, PUSH_WAYS, rejects, spreads } from './parts';
+import { beltSpot, gathers, LIFT_HIGH, LIFT_WAYS, MARK_WORDS, mouthOf, PUSH_PAST, PUSH_WAYS, rejects, spreads } from './parts';
 import type { Entity, Mechanism, Room } from './room';
 import { isLogic, quoted, ruleSentences } from './wiring-reading';
 
@@ -149,7 +149,7 @@ export function productionLines(room: LineRoom): ProductionLine[] {
   };
   for (const source of machines) if (is(source, 'part-source')) {
     const [x, y, z] = source.position;
-    const belt = walk.under(x, y - source.size[1] / 2, z);
+    const belt = walk.under(x, y + mouthOf(source), z);
     if (belt) follow(source, belt, x, z); else warnings.push({ entity: source.id, text: `Aucun tapis sous ${quoted(source.label)} : ses pièces tombent au sol` });
   }
   for (const machine of machines) if ((is(machine, 'part-station') && machine.mechanism.passage !== 'wrap' || is(machine, 'part-merge')) && !reached.has(machine.id)) warnings.push({ entity: machine.id, text: `Aucune pièce n’arrive jusqu’à ${quoted(machine.label)}` });

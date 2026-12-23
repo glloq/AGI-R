@@ -5,6 +5,12 @@
 /** The Lab's basic shapes that stand on a belt (geometry/primitives.ts, without the plane, the rings, the tube and the low-poly sphere), and what a grinder makes of them. */
 export const PART_SHAPES = ['cube', 'cylinder', 'cone', 'frustum', 'prism', 'pyramid', 'icosphere', 'polygon', 'granules'] as const;
 export type PartShape = (typeof PART_SHAPES)[number];
+/** The sources that stand on the floor, astride the belt, and let their pieces fall from inside them: how high, as a share of their box. The others let them fall from under them. */
+const MOUTHS: Readonly<Partial<Record<string, number>>> = { 'cube-molder': 0.65 };
+interface Mouthed { readonly model?: string | undefined; readonly size: readonly number[]; readonly mechanism?: { readonly type: string } | undefined }
+export const standing = ({ model, mechanism }: Pick<Mouthed, 'model' | 'mechanism'>) => mechanism?.type === 'part-source' && !!model && model in MOUTHS;
+/** Where the pieces of a source leave it, from its middle (m, negative below). */
+export const mouthOf = (source: Mouthed) => ((standing(source) ? MOUTHS[source.model!]! : 0) - 0.5) * source.size[1]!;
 export const PART_MERGE_MODES = ['alternate', 'arrival', 'straight'] as const;
 /** How a piece goes through a machine: stopped in its middle, fallen into it from above, on the move from end to end, pushed off its belt to the back of the machine, lifted to a belt above, ahead of it, or (`wrap`) never in it: it wraps what a vehicle stopped in it carries. */
 export const PART_PASSAGES = ['stop', 'top', 'through', 'push', 'lift', 'wrap'] as const;
