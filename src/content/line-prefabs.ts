@@ -46,6 +46,20 @@ export const linePrefabs: Readonly<Record<string, Prefab>> = {
     links: switched('start', 'first', 'second', 'source', 'rounder', 'polish', 'arm', 'wash', 'assembler'),
   },
   // A check that finds one bad piece in three, and a pusher that takes them off: a cube goes on only if it is good.
+  // One cube makes two halves, then two halves make a cube again.
+  'saw-line': {
+    label: 'Scier et souder',
+    entities: [
+      belt('belt', 'Convoyeur', [0, 0.4, 0], [7, 0.2, 0.6], 'x', 0.5),
+      part({ id: 'source', label: 'Arrivée des cubes', position: [-3, 2, 0], size: [0.7, 1.2, 0.7], color: '#5b8bb0', solid: false, model: 'part-chute',
+        mechanism: { type: 'part-source', shape: 'cube', colors: ['#4cd9ff', '#5be36b', '#f2c230'], count: 14, every: 8, size: 0.24 } }),
+      part({ id: 'saw', label: 'Scie à cubes', position: [-1.4, 0.85, 0], size: [1, 1.7, 1.1], color: '#3f7fa8', solid: true, model: 'cube-saw', mechanism: { type: 'part-station', seconds: 3, shape: 'prism', spread: 2 } }),
+      part({ id: 'welder', label: 'Poste de soudure', position: [1.3, 0.8, 0], size: [1.2, 1.6, 1.2], color: '#e8792b', solid: true, model: 'part-welder', mechanism: { type: 'part-station', seconds: 2, shape: 'cube', gather: 2, mark: 'weld' } }),
+      exit('exit', 'Enlèvement des cubes', [3.1, 0.8, 0]),
+      part({ id: 'start', label: 'Marche de la ligne', position: [-0.1, 0.7, 0.45], size: [0.16, 0.16, 0.08], color: '#35c46a', solid: false, mechanism: { type: 'switch', initial: true } }),
+    ],
+    links: switched('start', 'belt', 'source', 'saw', 'welder'),
+  },
   // Balls pressed into cubes, then stamped: they leave as dice.
   'dice-line': {
     label: 'Fabrique de dés',

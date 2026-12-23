@@ -542,6 +542,54 @@ const opener: Model = {
 
 /** Takes a cap from the pile behind the belt, brings it over the piece and screws it in. */
 const PILE = -0.36;
+/** A disc saw comes down on the cube, between its two guards, and leaves two halves. */
+const saw: Model = {
+  size: [1, 1.7, 1.1],
+  build(color) {
+    const c = shades(color);
+    const m = new Mesher();
+    feet(m, 1, 0.55);
+    for (const side of [-1, 1] as const) m.box([0, 0.33, side * 0.47], [0.94, 0.46, 0.12], c.base);
+    // The column behind, the rail of the head, the motor's cover on top.
+    m.box([0, 1.08, -0.45], [0.44, 1.04, 0.16], c.base);
+    m.box([0, 1.6, -0.3], [0.56, 0.2, 0.46], c.dark);
+    m.box([0, 1.08, -0.36], [0.14, 0.86, 0.03], steel);
+    // Clear guards before and behind the blade, over the belt.
+    for (const side of [-1, 1] as const) {
+      m.box([side * 0.45, 0.8, 0.45], [0.05, 0.5, 0.06], c.dark);
+      m.box([side * 0.28, 0.585, -0.38], [0.2, 0.05, 0.08], darkSteel);
+    }
+    m.box([0, 1.04, 0.45], [0.95, 0.05, 0.06], hazard);
+    warning(m, -0.42, 0.42, 0.14, 0.06, 0.53);
+    const head = new Mesher();
+    head.box([0, 0.02, -0.25], [0.24, 0.24, 0.16], c.light);
+    head.prism([0, 0, 0], 2, -0.18, -0.03, 0.06, 8, darkSteel);
+    // Its hood: the blade only shows under it.
+    head.box([0, 0.14, 0], [0.5, 0.22, 0.09], hazard);
+    head.box([0, 0.27, 0], [0.3, 0.05, 0.08], hazard);
+    const blade = new Mesher();
+    blade.prism([0, 0, 0], 2, -0.006, 0.006, 0.205, 16, steel);
+    // Its teeth, and two marks that show it turns.
+    for (let k = 0; k < 16; k++) {
+      const at = (r: number, n: number): Vec3 => [r * Math.cos(n * Math.PI / 8), r * Math.sin(n * Math.PI / 8), 0];
+      for (const side of [-1, 1] as const) blade.quad(at(0.19, k), at(0.19, k + 0.9), at(0.232, k + 0.9), at(0.232, k + 0.9), white, [0, 0, side]);
+    }
+    for (const side of [-1, 1] as const) for (const x of [-0.12, 0.12]) blade.disc([x, 0, side * (0.006 + skin)], 2, 0.03, 6, darkSteel, side);
+    blade.prism([0, 0, 0], 2, -0.02, 0.02, 0.05, 8, darkSteel);
+    return [m, head, blade, ...Array.from({ length: CHIPS }, () => puff(0.02, hazard))];
+  },
+  pose({ share, run }, out) {
+    const y = 1.18 - 0.42 * hold(share, 0.12, 0.88, 0.3);
+    place(out[0]!, 0, 0, 0);
+    place(out[1]!, 0, y, 0);
+    place(out[2]!, 0, y, 0, Z, share < 0 ? 0 : -run * 24);
+    for (let k = 0; k < CHIPS; k++) {
+      const t = (share * 8 + k / CHIPS) % 1;
+      place(out[3 + k]!, -0.12 - 0.26 * t, 0.7 + 0.35 * t - 0.6 * t * t, 0.07 * Math.sin(k * 2.4), X, 0, share > 0.34 && share < 0.66 ? 1 - 0.5 * t : HIDDEN);
+    }
+  },
+};
+
 /** Three stamps close on the cube, from above and from both sides of the belt: it goes on as a die. */
 const stamper: Model = {
   size: [1, 1.7, 1.1],
@@ -925,7 +973,7 @@ const counter: Model = {
 };
 
 /** Read by Meshs too (`mesh-asset/machine-source.ts`). */
-export const models = { 'dice-stamper': stamper, 'carton-opener': opener, 'part-assembler': assembler, 'pallet-wrapper': wrapper, 'carton-strapper': strapper, 'part-rounder': rounder, 'part-drill': drill, 'laser-marker': laser, 'part-labeller': labeller, 'carton-packer': packer, 'part-pusher': pusher, 'part-gate': gate, 'part-welder': welder, 'part-scale': scale, 'part-lift': lift } as const;
+export const models = { 'cube-saw': saw, 'dice-stamper': stamper, 'carton-opener': opener, 'part-assembler': assembler, 'pallet-wrapper': wrapper, 'carton-strapper': strapper, 'part-rounder': rounder, 'part-drill': drill, 'laser-marker': laser, 'part-labeller': labeller, 'carton-packer': packer, 'part-pusher': pusher, 'part-gate': gate, 'part-welder': welder, 'part-scale': scale, 'part-lift': lift } as const;
 
 export const decorLot39Builders = {
   'part-sensor': partSensor, 'safety-mat': safetyMat, 'utility-post': utilityPost, 'agv-dock': agvDock, 'hydraulic-unit': hydraulicUnit, 'vacuum-unit': vacuumUnit, 'dust-collector': dustCollector, 'count-display': still(counter),

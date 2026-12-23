@@ -228,6 +228,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       // Lot USINE-1 (docs/161): the machines of the « Usine » map.
       { value: 'prefab:part-line', label: 'Petite ligne prête', group: LINE },
       { value: 'prefab:transfer-line', label: 'Deux tapis et un bras', group: LINE },
+      { value: 'prefab:saw-line', label: 'Scier et souder', group: LINE },
       { value: 'prefab:dice-line', label: 'Fabrique de dés', group: LINE },
       { value: 'prefab:check-line', label: 'Contrôle et rebuts', group: LINE },
       { value: 'prefab:unpack-line', label: 'Déballer et assembler', group: LINE },
@@ -247,6 +248,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       { value: 'kit:laser-marker', label: 'Marqueur laser', group: LINE },
       { value: 'kit:part-labeller', label: 'Étiqueteuse', group: LINE },
       { value: 'kit:carton-opener', label: 'Déballeuse', group: LINE },
+      { value: 'kit:cube-saw', label: 'Scie à cubes', group: LINE },
       { value: 'kit:dice-stamper', label: 'Marqueuse de dés', group: LINE },
       { value: 'kit:part-assembler', label: 'Poste d’assemblage', group: LINE },
       { value: 'kit:carton-packer', label: 'Mise en carton', group: LINE },

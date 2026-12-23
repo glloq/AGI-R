@@ -143,7 +143,7 @@ export const catalogFamilies: readonly CatalogFamily[] = [
       ] },
       // Lot USINE-1 (docs/161): what makes, carries and stacks the pieces.
       { id: 'production', label: 'Ligne de production', items: [
-        'kit:part-chute', kits('wash-tunnel', 'heat-tunnel', 'cool-tunnel', 'polish-tunnel', 'check-gantry', 'part-drill', 'laser-marker', 'part-labeller', 'part-rounder', 'dice-stamper', 'part-assembler', 'carton-opener', 'carton-packer', 'carton-strapper', 'pallet-wrapper', 'part-pusher', 'part-gate', 'part-welder', 'part-scale', 'part-lift'), ...kit('part-grinder', 'cube-press', 'paint-booth', 'stacker-arm', 'fork-arm', 'pallet-place', 'pallet-stand', 'pallet-agv', 'pallet-truck'), 'kit:part-sensor', 'kit:safety-mat', 'kit:count-display', 'kit:utility-post', kits('hydraulic-unit', 'vacuum-unit', 'dust-collector'), 'kit:agv-dock', 'kit:line-console', 'part-merge', 'part-exit',
+        'kit:part-chute', kits('wash-tunnel', 'heat-tunnel', 'cool-tunnel', 'polish-tunnel', 'check-gantry', 'part-drill', 'laser-marker', 'part-labeller', 'part-rounder', 'dice-stamper', 'cube-saw', 'part-assembler', 'carton-opener', 'carton-packer', 'carton-strapper', 'pallet-wrapper', 'part-pusher', 'part-gate', 'part-welder', 'part-scale', 'part-lift'), ...kit('part-grinder', 'cube-press', 'paint-booth', 'stacker-arm', 'fork-arm', 'pallet-place', 'pallet-stand', 'pallet-agv', 'pallet-truck'), 'kit:part-sensor', 'kit:safety-mat', 'kit:count-display', 'kit:utility-post', kits('hydraulic-unit', 'vacuum-unit', 'dust-collector'), 'kit:agv-dock', 'kit:line-console', 'part-merge', 'part-exit',
       ] },
       { id: 'serre', label: 'Serre et hydroponie', items: [
         'kit:grow-shelf', 'kit:grow-lamp', 'kit:hydroponic-rack', 'kit:nft-table', 'kit:dwc-raft-bed', 'kit:aeroponic-tower', 'kit:ebb-flow-table', 'kit:germination-cabinet', kits('seedling-tray', 'microgreens-trays'),
@@ -172,7 +172,7 @@ export const catalogFamilies: readonly CatalogFamily[] = [
       { id: 'optique', label: 'Optique et indices visuels', items: [...prefab('filter', 'photo-lock', 'moire', 'cipher', 'uv-clue')] },
       // Lot HABILLAGE-1: bare furniture of the kit with its objects, as one assembly (dressed-prefabs.ts).
       { id: 'mobilier', label: 'Mobilier garni', items: prefab(...Object.keys(dressings)) },
-      { id: 'divers', label: 'Ateliers et parcours', items: [...prefab('robot-arm', 'robot-arm-cell', 'part-line', 'transfer-line', 'check-line', 'dice-line', 'unpack-line', 'pallet-line', 'pack-line', 'bench', 'ramp', 'springboard', 'slide', 'course-steps', 'course-bridge', 'course-jumps', 'platform-path')] },
+      { id: 'divers', label: 'Ateliers et parcours', items: [...prefab('robot-arm', 'robot-arm-cell', 'part-line', 'transfer-line', 'check-line', 'dice-line', 'saw-line', 'unpack-line', 'pallet-line', 'pack-line', 'bench', 'ramp', 'springboard', 'slide', 'course-steps', 'course-bridge', 'course-jumps', 'platform-path')] },
     ],
   },
 ];
@@ -271,6 +271,7 @@ export const functionalKit: Readonly<Partial<Record<KitAssetId, Default>>> = {
   'part-drill': fixed({ type: 'part-station', seconds: 2, mark: 'hole' }), 'laser-marker': fixed({ type: 'part-station', seconds: 2.5, mark: 'engraving' }), 'part-labeller': fixed({ type: 'part-station', seconds: 2, passage: 'through', mark: 'label' }), 'carton-packer': fixed({ type: 'part-station', seconds: 3, shape: 'cube', color: '#c79a5e', gather: 3 }), 'part-pusher': fixed({ type: 'part-station', seconds: 1, passage: 'push' }),
   'carton-strapper': fixed({ type: 'part-station', seconds: 2.5, mark: 'strap' }), 'part-rounder': fixed({ type: 'part-station', seconds: 3, shape: 'cylinder' }),
   'carton-opener': fixed({ type: 'part-station', seconds: 3, shape: 'cube', color: '#4cd9ff', spread: 4 }),
+  'cube-saw': fixed({ type: 'part-station', seconds: 3, shape: 'prism', spread: 2 }),
   'dice-stamper': fixed({ type: 'part-station', seconds: 2.4, mark: 'pips' }),
   'part-assembler': fixed({ type: 'part-station', seconds: 3, mark: 'cap' }),
   'pallet-wrapper': fixed({ type: 'part-station', seconds: 5, passage: 'wrap', mark: 'film' }),
