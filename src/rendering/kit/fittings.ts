@@ -1,5 +1,6 @@
 import { isPort } from '../../content/fitting-kinds';
 import { beltPlace, MOTOR, motorPlace, cabinetSize, sideOf, FOOT_HIGH, fittingPlace, type Fitting, type PortKind } from '../../content/fitting-place';
+import type { Entity } from '../../content/room';
 import { Mesher, rgb, type RGB, type Vec3 } from './mesher';
 import { black, darkSteel, hazard, skin, steel, white } from './parts';
 
@@ -90,12 +91,12 @@ export function beaconLamps(fittings: readonly Fitting[] | undefined, size: Vec3
 }
 
 /** The motor of a belt, on each side that has a point, with its points on its face. */
-export function motors(m: Mesher, fittings: readonly Fitting[], size: Vec3, axis: 'x' | 'z') {
+export function motors(m: Mesher, fittings: readonly Fitting[], size: Vec3, axis: 'x' | 'z', slope?: Entity['slope']) {
   for (const side of new Set(fittings.map(item => item.side ?? 'back'))) {
     const [along, up, out] = MOTOR;
-    m.box(motorPlace(size, axis, side).at, axis === 'x' ? [along, up, out] : [out, up, along], rgb('#4f6f86'));
+    m.box(motorPlace(size, axis, side, slope).at, axis === 'x' ? [along, up, out] : [out, up, along], rgb('#4f6f86'));
   }
-  for (const fitting of fittings) if (isPort(fitting.kind)) { const { at, normal } = beltPlace(fitting, size, axis); port(m, fitting.kind, at, normal, 0); }
+  for (const fitting of fittings) if (isPort(fitting.kind)) { const { at, normal } = beltPlace(fitting, size, axis, slope); port(m, fitting.kind, at, normal, 0); }
 }
 
 export function fittingsMesh(fittings: readonly Fitting[], size: Vec3, foot = false, open = false): Mesher {

@@ -14,7 +14,7 @@ const USUAL: Readonly<Partial<Record<string, readonly PortKind[]>>> = {
   'part-rounder': ['power', 'extract', 'oil'], 'part-assembler': ['power', 'air', 'data'], 'pallet-wrapper': ['power'], 'part-lift': ['power'], 'part-pusher': ['air'], 'part-gate': ['air'],
   'stacker-arm': ['power', 'data', 'vacuum'], 'fork-arm': ['power', 'data', 'oil'],
 };
-type Machine = Pick<Entity, 'model' | 'mechanism' | 'slope' | 'tilt'>;
+type Machine = Pick<Entity, 'model' | 'mechanism' | 'tilt'>;
 /** The points this machine is given when it has none, on electricity at least, as the motor of a belt; a mouth in the ceiling needs none. */
 export const usualPorts = (entity: Machine): readonly PortKind[] => (driven(entity) ? ['power'] : !fittable(entity) || entity.mechanism?.type === 'part-source' && !standing(entity) ? [] : USUAL[entity.model!] ?? ['power']);
 /** The same, as the options of a machine just made, after those already chosen for it. */

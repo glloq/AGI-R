@@ -80,7 +80,7 @@ export function portsOf(entity: Box): Port[] {
   return (entity.fittings ?? []).flatMap(fitting => {
     const { kind } = fitting;
     if (!isPort(kind) || belt && kind !== 'power' && kind !== 'data') return [];
-    const { at, normal } = belt ? beltPlace(fitting, size, belt) : fittingPlace(fitting, size, footed(entity));
+    const { at, normal } = belt ? beltPlace(fitting, size, belt, entity.slope) : fittingPlace(fitting, size, footed(entity));
     return [{ kind, ...placed(entity, at, normal) }];
   });
 }

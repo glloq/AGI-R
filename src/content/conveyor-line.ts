@@ -230,8 +230,8 @@ export function withConveyorLine(room: Room, line: ConveyorLine): { room: Room }
     const was = old.get(piece.id);
     // SONS-CACHES: a line is one machine, its first piece sounds for all (the others set silent,
     // shown so in Sons); a piece keeps the sound settings the author gave it.
-    // Its motor and what it is plugged to too, while it stays flat (docs/172).
-    const sound = { ...(was ? soundOf(was) : index > 0 ? { soundGain: 0 } : {}), ...(was?.fittings && !piece.slope ? { fittings: was.fittings } : {}) };
+    // Its motor and what it is plugged to too (docs/172).
+    const sound = { ...(was ? soundOf(was) : index > 0 ? { soundGain: 0 } : {}), ...(was?.fittings ? { fittings: was.fittings } : {}) };
     if (!was || was.mechanism?.type !== 'conveyor' || piece.mechanism?.type !== 'conveyor') return { ...piece, ...sound } as Entity;
     const mechanism = { ...piece.mechanism };
     // A piece set apart by hand before the line had one command keeps its own run settings.

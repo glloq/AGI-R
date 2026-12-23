@@ -18,22 +18,24 @@ export const fittable = (entity: Pick<Entity, 'model' | 'mechanism'>) => !!entit
 /** An arm turns over its foot: its options stay low, behind or in front of it, under its beams. */
 export const footed = (entity: Pick<Entity, 'mechanism'>) => entity.mechanism?.type === 'part-arm';
 
-/** A flat belt takes a motor on one of its sides, which holds its points (lot 26); one that slopes has none. */
-export const driven = (entity: Pick<Entity, 'mechanism' | 'slope' | 'tilt'>) => entity.mechanism?.type === 'conveyor' && !entity.slope && !entity.tilt;
+/** A belt takes a motor on one of its sides, which holds its points (lot 26); one tilted by hand has none. */
+export const driven = (entity: Pick<Entity, 'mechanism' | 'tilt'>) => entity.mechanism?.type === 'conveyor' && !entity.tilt;
 /** What a belt is plugged to. */
 export const BELT_PORTS = ['power', 'data'] as const satisfies readonly PortKind[];
 /** The motor of a belt: along it, up, and how far it stands out (m). */
 export const MOTOR: V3 = [0.3, 0.16, 0.13];
-/** The middle of that motor, near the end the belt goes to, and the way out of it, in the frame of the belt. */
-export function motorPlace([w, h, d]: Readonly<V3>, axis: 'x' | 'z', side: FittingSide): { at: V3; normal: V3 } {
+/** The middle of that motor, near the end the belt goes to (the high one of a slope), and the way out of it, in the frame of the belt. */
+export function motorPlace([w, h, d]: Readonly<V3>, axis: 'x' | 'z', side: FittingSide, slope?: Entity['slope']): { at: V3; normal: V3 } {
   const [run, across] = axis === 'x' ? [w, d] : [d, w];
   const way = side === 'front' ? 1 : -1;
-  const along = Math.max(0, run / 2 - 0.35), out = way * (across + MOTOR[2]) / 2, y = h / 2 - 0.13;
+  const near = Math.max(0, run / 2 - 0.35), along = slope?.startsWith('-') ? -near : near, out = way * (across + MOTOR[2]) / 2;
+  // Under the band where it is, and never lower than the foot of a slope.
+  const y = slope ? Math.max((MOTOR[1] - h) / 2, h * near / run - 0.13) : h / 2 - 0.13;
   return axis === 'x' ? { at: [along, y, out], normal: [0, 0, way] } : { at: [out, y, along], normal: [way, 0, 0] };
 }
 /** A point of a belt, on the face of its motor. */
-export function beltPlace({ kind, side }: Fitting, size: Readonly<V3>, axis: 'x' | 'z'): { at: V3; normal: V3 } {
-  const { at, normal } = motorPlace(size, axis, side ?? 'back');
+export function beltPlace({ kind, side }: Fitting, size: Readonly<V3>, axis: 'x' | 'z', slope?: Entity['slope']): { at: V3; normal: V3 } {
+  const { at, normal } = motorPlace(size, axis, side ?? 'back', slope);
   const face = at.map((value, k) => value + normal[k]! * MOTOR[2] / 2) as V3;
   face[axis === 'x' ? 0 : 2] += kind === 'data' ? -0.08 : 0.07;
   return { at: face, normal };
