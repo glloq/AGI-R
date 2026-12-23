@@ -8,7 +8,7 @@ import { localSize, orientationMatrix, visualQuarterTurns } from '../../content/
 import { type FacePatch } from '../surfaces/geometry';
 import { surfacePatches } from '../surfaces/patches';
 import { SurfaceLibrary } from '../surfaces/library';
-import type { SharedDecals } from '../surfaces/decal';
+import type { DrawPicture, SharedDecals } from '../surfaces/decal';
 import { visuals } from '../visuals';
 import { staticEntity } from '../../content/static-entity';
 import { mechanismTraits } from '../../content/mechanism-traits';
@@ -287,7 +287,7 @@ export class KitLibrary {
   }
 
   /** Hands an imported picture to the poster atlas once loaded. */
-  private readonly draw = (id: string, use: (image: CanvasImageSource) => void) => this.surfaces.draw(id, use);
+  private readonly draw: DrawPicture = (id, use, small) => this.surfaces.draw(id, use, small);
 
   private get surfaces() {
     if (!this.surfaceLibrary) {
@@ -498,8 +498,9 @@ export class KitLibrary {
   /**
    * Merges static props by material and shadow role: a closed room with decor costs a handful of
    * draw calls instead of one per entity. Industrial walls keep their shared finish texture.
+   * `later` keeps the picture of a fixed poster waiting until its `start` is called.
    */
-  buildStatic(entities: readonly Entity[], grid?: StaticGrid, zones?: StaticZones) {
+  buildStatic(entities: readonly Entity[], grid?: StaticGrid, zones?: StaticZones, later?: (entity: Entity, start: () => void) => void) {
     const batches = new Map<string, BatchBuffer>();
     const batch = (key: string) => {
       let buffer = batches.get(key);
@@ -512,7 +513,7 @@ export class KitLibrary {
     // Fixed posters (view.ts): one batch per page of the shared atlas, never outlined.
     const posters = new Map<Material, BatchBuffer>();
     for (const entity of entities) {
-      const poster = entity.mechanism?.type === 'decal' ? visuals.get('decals').atlasDecal(entity, this.decals, this.draw) : undefined;
+      const poster = entity.mechanism?.type === 'decal' ? visuals.get('decals').atlasDecal(entity, this.decals, this.draw, later && (start => later(entity, start))) : undefined;
       if (!poster) continue;
       let buffer = posters.get(poster.material);
       if (!buffer) posters.set(poster.material, buffer = new BatchBuffer());

@@ -21,6 +21,10 @@ type Rect = readonly [number, number, number, number];
 type Page = { canvas: HTMLCanvasElement; texture: CanvasTexture; material: MeshStandardMaterial; used: number };
 /** Paints the picture of a cell once it is known: at once for an artwork, once loaded for an image. */
 type Fill = (picture: CanvasImageSource) => void;
+/** Hands over an image once loaded; `small`: a poster's cell is all it fills (`ATLAS_PICTURE`). */
+export type DrawPicture = (id: string, use: Fill, small?: boolean) => void;
+/** Keeps the loading of a cell's image for later: whoever takes it calls it (more than once is fine). */
+type Later = (start: () => void) => void;
 
 /**
  * One picture and one material per page of 16 posters (artwork displays and pictures, no glow, no
@@ -32,10 +36,10 @@ type Fill = (picture: CanvasImageSource) => void;
  */
 export class SharedDecals {
   private readonly pages: Page[] = [];
-  private readonly cells = new Map<string, { page: Page; rect: Rect }>();
+  private readonly cells = new Map<string, { page: Page; rect: Rect; /** Asks for its picture, while nobody has. */ start?: (() => void) | undefined }>();
 
   /** The page material and the UV rectangle of a poster's picture of aspect `aspect` (width / height). */
-  acquire(key: string, aspect: number, paint: (fill: Fill) => void, transparent = false) {
+  acquire(key: string, aspect: number, paint: (fill: Fill) => void, transparent = false, later?: Later) {
     let cell = this.cells.get(key);
     if (!cell) {
       let page = this.pages.at(-1);
@@ -50,7 +54,13 @@ export class SharedDecals {
       cell = { page, rect: [x / side, 1 - (y + height) / side, (x + width) / side, 1 - y / side] };
       this.cells.set(key, cell);
       const { canvas, texture } = page;
-      paint(picture => {
+      const made = cell;
+      cell.start = () => {
+        if (!made.start) return;
+        made.start = undefined;
+        paint(fill);
+      };
+      const fill: Fill = picture => {
         const g = canvas.getContext('2d');
         if (!g) return;
         // A stretched copy behind fills the border with the edge colours. A picture with see-through
@@ -58,8 +68,10 @@ export class SharedDecals {
         if (!transparent) g.drawImage(picture, x - ATLAS_PAD, y - ATLAS_PAD, width + 2 * ATLAS_PAD, height + 2 * ATLAS_PAD);
         g.drawImage(picture, x, y, width, height);
         texture.needsUpdate = true;
-      });
+      };
     }
+    // The same picture on two walls: the first one seen brings it.
+    if (cell.start) (later ?? (start => start()))(cell.start);
     return { material: cell.page.material, rect: cell.rect };
   }
 
@@ -260,17 +272,18 @@ function decalGeometry(entity: Entity, marking: Decal, extent: [number, number],
 
 /**
  * A poster drawn from the shared atlas: its plane (local to the entity) and the material of its
- * page. `draw` hands over an imported picture once loaded. Undefined for any other marking.
+ * page. `draw` hands over an imported picture once loaded, asked for through `later` if given.
+ * Undefined for any other marking.
  */
-export function atlasDecal(entity: Entity, shared: SharedDecals, draw?: (id: string, use: (image: CanvasImageSource) => void) => void) {
+export function atlasDecal(entity: Entity, shared: SharedDecals, draw?: DrawPicture, later?: Later) {
   const marking = entity.mechanism;
   if (marking?.type !== 'decal' || !atlasPoster(entity)) return undefined;
   const extent = pictureExtent(entity, marking);
-  const front = atlasCell(entity, marking, extent, shared, draw);
+  const front = atlasCell(entity, marking, extent, shared, draw, later);
   // A two-sided holder with its own back (lot AF-5, answer 244): a second cell of the same page set.
   const { verso } = marking;
   const back = verso && marking.support && TWO_SIDED_SUPPORTS.includes(marking.support)
-    ? atlasCell(entity, { ...marking, ...verso, document: verso.document ? { ...verso.document, style: marking.document?.style } : marking.document }, extent, shared, draw)
+    ? atlasCell(entity, { ...marking, ...verso, document: verso.document ? { ...verso.document, style: marking.document?.style } : marking.document }, extent, shared, draw, later)
     : undefined;
   // Both cells must be on the same page (one material): otherwise the back shows the front again.
   const rect = back && back.material === front.material ? back.rect : undefined;
@@ -278,7 +291,7 @@ export function atlasDecal(entity: Entity, shared: SharedDecals, draw?: (id: str
 }
 
 /** The atlas cell of one side of a display: same look and size, same cell. */
-function atlasCell(entity: Entity, marking: Decal, extent: [number, number], shared: SharedDecals, draw?: (id: string, use: (image: CanvasImageSource) => void) => void) {
+function atlasCell(entity: Entity, marking: Decal, extent: [number, number], shared: SharedDecals, draw?: DrawPicture, later?: Later) {
   const { artwork, texture, frame } = marking;
   const size = `${extent[0].toFixed(3)}x${extent[1].toFixed(3)}`;
   if (marking.content === 'text' || marking.content === 'symbol' || marking.content === 'document') {
@@ -300,9 +313,10 @@ function atlasCell(entity: Entity, marking: Decal, extent: [number, number], sha
     else if (texture) {
       draw?.(texture, image => fill(fit || board || frame !== 'none'
         ? fitPicture(image as HTMLImageElement, extent, { fit, focus, board, frame, resolution: ATLAS_PICTURE })
-        : image));
+        // Cropped, a part of the image fills the cell: its full size.
+        : image), fit !== 'fill');
     }
-  });
+  }, false, artwork ? undefined : later);
 }
 
 /**
@@ -311,7 +325,7 @@ function atlasCell(entity: Entity, marking: Decal, extent: [number, number], sha
  * readable whatever the lighting budget or quality profile. A plain poster shares the atlas of
  * `shared` (one material for all); the fixed ones are merged by the game (buildStatic).
  */
-export function buildDecal(entity: Entity, imported?: (id: string) => Texture, shared?: SharedDecals, draw?: (id: string, use: (image: CanvasImageSource) => void) => void) {
+export function buildDecal(entity: Entity, imported?: (id: string) => Texture, shared?: SharedDecals, draw?: DrawPicture) {
   const marking = entity.mechanism;
   if (marking?.type !== 'decal') throw new Error('Not a marking');
   const extent = pictureExtent(entity, marking);

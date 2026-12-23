@@ -195,7 +195,7 @@ export function startSession(
   const controller = new AbortController();
   const { signal } = controller;
   // Pictures (bundled images, imported textures) load only when a room actually uses one.
-  const view = new View(host, world, photo, model, options.kit, id => import('../loading/pictures').then(pictures => pictures.pictureImage(id)),
+  const view = new View(host, world, photo, model, options.kit, (id, small) => import('../loading/pictures').then(pictures => pictures.pictureImage(id, small)),
     options.editable, options.profile === undefined ? undefined : graphicsProfileOf(options.profile));
   // Floor lines (docs/54): their module on demand. The game loads it before the visit (`player.ts`);
   // elsewhere a room with lines draws them as soon as it arrives, a frame or two later.

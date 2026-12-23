@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
-import { poster, posters } from '../src/content/poster-library';
+import { POSTER_SMALL, poster, posters, posterUrl } from '../src/content/poster-library';
 import { isPictureId, POSTER_ID } from '../src/content/surface-materials';
 
 /** Affiches du jeu (docs/59 § 7 ter) : WebP réduits, liste fidèle aux fichiers. */
@@ -30,6 +30,18 @@ describe('affiches du jeu', () => {
     }
     expect(total).toBeLessThan(3 * 1024 * 1024);
     expect(poster('img-poster-agir-logique')?.label).toBe('Affiche AGI-R « logique »');
+  });
+
+  test('chaque affiche a sa petite copie pour les murs, à la taille annoncée (sinon : tools/optimize-posters.py --petites)', () => {
+    expect(readdirSync(new URL('small/', folder)).sort()).toEqual(posters.map(item => item.file).sort());
+    for (const { id, file } of posters) {
+      const copy = poster(id, true)!;
+      const bytes = readFileSync(new URL(`small/${file}`, folder));
+      expect(webpSize(bytes), id).toEqual([copy.width, copy.height]);
+      expect(Math.max(copy.width, copy.height)).toBe(POSTER_SMALL);
+      expect(bytes.byteLength, id).toBeLessThan(40 * 1024);
+      expect(posterUrl(id, true)).toContain('small');
+    }
   });
 
   test('aucun fichier d’affiche hors de la liste, plus de PNG lourd dans le dossier', () => {
