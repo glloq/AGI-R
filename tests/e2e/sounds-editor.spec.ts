@@ -154,8 +154,8 @@ test('Sons : sources en arbre par étage et par pièce, nœud « Robot », ongle
   // CAMERAS-2 : la caméra boule et le dôme de l’accueil ; ACT : les 5 actionneurs du mur ouest ;
   // SONS-CACHES : les tapis qui frottent en jeu (trois volées, deux convoyeurs, cinq tronçons de la ligne) ;
   // MUSIQUE-1 : la musique de l’accueil et son interrupteur ; CAMERA-1 : le bouton du film du drone ;
-  // PORTEE-1 : le bouton de la réserve : 31 sources.
-  await expect(hall.locator('summary small')).toHaveText('31');
+  // PORTEE-1 : le bouton de la réserve : 32 sources.
+  await expect(hall.locator('summary small')).toHaveText('32');
   expect((await hall.getByRole('button').allTextContents()).filter(name => !BELTS.includes(name))).toEqual(['Trappe 1 · conduit conduit-sombre', 'Appel de l’ascenseur · Rez-de-chaussée', 'Bouton de la salle rouge', 'Bouton de la pièce sombre',
     'Jingle d’accueil', 'Caméra de l’accueil', 'Caméra boule de l’accueil', 'Dôme tournant de l’accueil', 'Interrupteur de la musique', 'Musique de l’accueil',
     'Levier mural (ACT-2)', 'Manivelle murale (ACT-2)', 'Sélecteur rotatif (ACT-2)', 'Lecteur de carte à fente (ACT-1)', 'Pédale au sol (ACT-4)', 'Bouton du film du drone (CAMERA-1)', 'Bouton de la réserve', 'Borne d’arcade G0', 'Borne d’arcade G2', 'Borne d’arcade G3', 'Borne d’arcade G1']);
@@ -221,7 +221,7 @@ test('Sons : types de points en couleurs sur le plan, filtres cumulables, « Son
 
   // Four types, each with its count: the filters are the legend, all shown at first, on one row with the tools.
   // CAMERAS-2 : la caméra boule et le dôme de l’accueil de Complexe sont deux points d’interaction de plus et les 5 actionneurs du mur ouest, plus la porte de la cabine d’ascenseur (32), l’interrupteur de la musique (33), celui du projecteur de la pièce sombre, PROJ-1 (34), le 2e vantail de la cabine d’ascenseur, ASC-3 (35), le bouton du film du drone, le bouton et la porte de la réserve, le slime de la pièce sombre (39).
-  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*39$/, /^Continu\s*12$/, /^ZIA\s*1$/, /^Ambiance\s*1$/]);
+  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*40$/, /^Continu\s*12$/, /^ZIA\s*1$/, /^Ambiance\s*1$/]);
   expect(await pressed()).toEqual(['true', 'true', 'true', 'true']);
   expect((await dock.locator('.sound-bar').boundingBox())!.height).toBeLessThan(50);
   // One colour and one icon per type, on the plan as in the tree.

@@ -38,6 +38,8 @@ export interface RobotRig {
   heldPoint?(): Vector3Tuple | undefined;
   /** The LED behind the head lit or not (lot ROBOT: it blinks while the lamp overheated). */
   warn?(lit: boolean): void;
+  /** The part that turns with the head (−Z ahead) and the middle of its right side: the laser's hatch goes there (docs/165). */
+  readonly headSide?: { readonly node: Object3D; readonly at: Vector3Tuple };
   /** The charge left, 0 to 1, on the battery cells of the hull (1 without battery rule). */
   battery?(level: number): void;
   /** The head taps a control (lot ACTIONS-1), `taps` times for a code, turned `yaw` towards it. */

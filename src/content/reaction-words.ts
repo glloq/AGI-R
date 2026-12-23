@@ -32,6 +32,7 @@ export type ReactionRoom = Pick<Room, 'entities' | 'links'> & {
   /** Lot DG-1: the dialogues an action may start. */
   readonly dialogues?: readonly { readonly id: string; readonly label: string }[] | undefined;
   readonly ziaKeywords?: ZiaKeywords | undefined;
+  readonly settings?: Room['settings'] | undefined;
 };
 
 const isLogic = (type: string) => (logicMechanisms as readonly string[]).includes(type);
@@ -48,6 +49,11 @@ const compared = (mode: Comparison, value: number) => `${comparisonWords[mode]} 
 
 /** Objects of the room a reaction may name: not the logic blocks of the advanced wiring. */
 export const reactionObjects = (room: ReactionRoom) => room.entities.filter(item => item.slime || (item.mechanism && !isLogic(item.mechanism.type)));
+
+/** Whether anything fires a laser in this level (docs/165): only then may an object « reçoit un tir laser ». */
+export const firesLaser = (room: Pick<ReactionRoom, 'settings'>) => ['start', 'disk'].includes(room.settings?.capabilities?.laser ?? 'off');
+/** The plain solid things of a level with a laser: they do nothing, but a reaction may start when one is shot. */
+export const laserTargets = (room: ReactionRoom) => (firesLaser(room) ? room.entities.filter(item => item.solid && !item.slime && !item.mechanism) : []);
 
 /** The signal of an object: yes/no, a number, or none. */
 export const objectSignal = (entity: Pick<Entity, 'mechanism'> | undefined) => (entity?.mechanism ? signalKind(entity.mechanism) : undefined);
@@ -134,16 +140,16 @@ export function actionKey(step: Step): string {
 }
 
 /** Quick creation must target the selected object, never a fallback elsewhere. */
-export function reactionShortcuts(room: ReactionRoom, item: Pick<Entity, 'id' | 'label' | 'mechanism' | 'slime'>) {
+export function reactionShortcuts(room: ReactionRoom, item: Pick<Entity, 'id' | 'label' | 'mechanism' | 'slime' | 'solid'>) {
   const available = item.slime || (item.mechanism && !isLogic(item.mechanism.type));
   return {
-    starts: available && startsReactions(item) ? objectTriggers(item)[0] : undefined,
+    starts: available && startsReactions(item) ? objectTriggers(item)[0] : item.mechanism ? undefined : objectTriggers(item, room)[0],
     commands: available ? objectActions(room, item)[0] : undefined,
   };
 }
 
-/** What can trigger a reaction from an object, with the words of its family (§ 9.3). */
-export function objectTriggers(entity: Pick<Entity, 'id' | 'mechanism' | 'slime'>): Choice<Trigger>[] {
+/** What can trigger a reaction from an object, with the words of its family (§ 9.3); `room`: what the level adds. */
+export function objectTriggers(entity: Pick<Entity, 'id' | 'mechanism' | 'slime' | 'solid'>, room?: ReactionRoom): Choice<Trigger>[] {
   const choices: Choice<Trigger>[] = [];
   const id = entity.id;
   if (isInteractive(entity)) choices.push({ value: 'activated', label: handled(entity)[0], make: () => ({ on: 'activated', entity: id }) });
@@ -167,6 +173,10 @@ export function objectTriggers(entity: Pick<Entity, 'id' | 'mechanism' | 'slime'
   }
   if (entity.slime) {
     for (const event of slimeEvents) choices.push({ value: `slime-${event}`, label: slimeEventWords[event], make: () => ({ on: 'slime', entity: id, event }) });
+  }
+  // Docs/165: anything solid, in a level with a laser (or already named so by a reaction).
+  if (room && ((entity.solid && firesLaser(room)) || room.reactions?.some(reaction => reaction.when.some(when => when.on === 'shot' && when.entity === id)))) {
+    choices.push({ value: 'shot', label: 'reçoit un tir laser', make: () => ({ on: 'shot', entity: id }) });
   }
   return choices;
 }
@@ -212,6 +222,7 @@ export function triggerText(room: ReactionRoom, trigger: Trigger): string {
     case 'stat-reaches': return `« ${PLAY_STATS[trigger.stat].label} » (partie) ${trigger.compare === 'equal' ? `atteint ${plainNumber(trigger.value)}` : compared(trigger.compare, trigger.value)}`;
     case 'terminal': return `${terminalName(room, trigger.terminal)} ${terminalEventWords[trigger.event]}${trigger.detail ? ` ${quoted(trigger.detail)}` : ''}`;
     case 'slime': return `${entityName(room, trigger.entity)} ${slimeEventWords[trigger.event]}`;
+    case 'shot': return `${entityName(room, trigger.entity)} reçoit un tir laser`;
     case 'capsule': return `${entityName(room, trigger.entity)} ${capsuleEventWords[trigger.event]}`;
     case 'affection-reaches': return `l’affection de ${aiCast[trigger.who ?? 'zia'].name} ${trigger.compare === 'equal' ? `atteint ${plainNumber(trigger.value)}` : compared(trigger.compare, trigger.value)}`;
     case 'mood-becomes': return `${aiCast[trigger.who ?? 'zia'].name} devient ${ZIA_MOODS[trigger.mood].label}`;

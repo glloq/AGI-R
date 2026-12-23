@@ -98,6 +98,7 @@ import { RoomLights, type ShadowPlan } from './room-lights';
 import { INDICATOR_GLOW, LampGlows, type GlowLamp } from './lamp-glows';
 import type { EditBatches } from './edit-batches';
 import type { LampBeam } from './lamp-beam';
+import type { LaserShow } from './laser-show';
 import { FIXED_GRID, reachedByLamps } from './fixed-lights';
 import { inkBox, inkClasses, inkUnion, type InkBox } from './ink-classes';
 import { SuspensionRig } from './suspension-rig';
@@ -149,7 +150,16 @@ export interface RobotLook extends PhotoAim {
    * shot, or from the robot's eye, to the game's view (INTRO_TRANSITION instead of VIEW_TRANSITION).
    */
   slowTransition?: boolean;
+  /** R-01's laser (docs/165): 0 behind its hatch, 1 out; absent, it has none. Out, the camera looks over its head. */
+  laser?: number | undefined;
 }
+
+/**
+ * While the laser is out, seen from outside: how far above R-01's eyes the camera turns (m, at full
+ * size) and how much it looks up (rad). R-01 leaves the middle of the picture, which aims ahead of
+ * it instead of at the floor.
+ */
+const LASER_VIEW = { rise: 0.15, tilt: 0.17 } as const;
 
 /** Duration of the camera glide between the third-person view and the robot's eye (ms). */
 const VIEW_TRANSITION = 450;
@@ -1409,6 +1419,13 @@ export class View {
     // Lot PF-2: falling into a pit, the camera stays still over the hole while R-01 sinks in the dark.
     const anchor = world.sinking ? new T.Vector3(...world.sinking.at) : this.robot.position.clone();
     const target = this.focus ? new T.Vector3(...this.focus) : anchor.add(new T.Vector3(0, (robotDimensions.eyeHeight + ROBOT_MODES[world.body.mode].neck.rest) * size, 0));
+    // In place before the hatch is fully open, so that a shot leaves where the still view looks.
+    const aimed = this.focus ? 0 : Math.min(1, (look.laser ?? 0) * 1.5);
+    if (aimed) {
+      const rise = LASER_VIEW.rise * size * aimed;
+      const top: [number, number, number] = [target.x, target.y + rise + 0.1, target.z];
+      target.y += Math.min(rise, Math.max(0, (rise + 0.1) * world.obstruction(target.toArray(), top, 0, undefined, 'camera') - 0.1));
+    }
     const sight = robotSight(world, look);
     const eye = new T.Vector3(...sight.eye);
     const direction = new T.Vector3(...sight.direction);
@@ -1612,7 +1629,8 @@ export class View {
       this.camera.lookAt(this.smoothedLook);
       if (this.editable && this.focus && (this.pivotShown || this.pivot?.group.visible)) this.placePivot(world);
       // Upward look once the camera is at its lowest: see the ceiling in third person.
-      if (orbit.tilt) this.camera.rotateX(orbit.tilt);
+      const tilt = (orbit.tilt ?? 0) + LASER_VIEW.tilt * aimed;
+      if (tilt) this.camera.rotateX(tilt);
       if (this.editable && this.cutawayOn) this.cutAway(target);
       // The gizmo keeps the same size on screen whatever the distance.
       this.gizmo.fit(this.camera.position);
@@ -1627,6 +1645,9 @@ export class View {
       if (progress >= 1) this.transition = undefined;
       else this.settling = true;
     }
+    const shots = world.lasers?.shots;
+    if (this.laserShow) this.laserShow.update(shots ?? [], this.laserTicks, this.camera, look.laser, this.rig.headSide, this.robot.visible && this.placeholder.visible);
+    else if (look.laser !== undefined || shots?.length) void this.loadLaser();
     const fov = shot ? shot.fov : zoom;
     if (this.camera.fov !== fov) {
       this.camera.fov = fov;
@@ -3030,6 +3051,20 @@ export class View {
     return { origin: caster.ray.origin.toArray(), direction: caster.ray.direction.toArray() };
   }
 
+  private laserShow?: LaserShow;
+  private laserLoading = false;
+  private laserTicks = 1;
+  /** The hatch and the shots (docs/165): with the first image of a level where R-01 has the laser, else with the first shot. */
+  private async loadLaser() {
+    if (this.laserLoading) return;
+    this.laserLoading = true;
+    const [{ LaserShow }, { LASER }] = await Promise.all([import('./laser-show'), import('../runtime/laser')]);
+    if (this.disposed) return;
+    this.laserTicks = LASER.shown;
+    this.laserShow = new LaserShow(this.scene);
+    this.changes++;
+  }
+
   /** The beam's module: comes with the warm-up when the level has the lamp, else with the first lit lamp. */
   private async loadBeam() {
     if (this.beamLoading) return;
@@ -3393,6 +3428,7 @@ export class View {
     this.lampGlows?.dispose();
     this.editBatches?.dispose();
     this.lampBeam?.dispose();
+    this.laserShow?.dispose();
     this.roomMask.dispose();
     this.lease.dispose();
     // Its shadow map: the warm-up draws it at every visit, lamp lit or not (LAMPE-1).

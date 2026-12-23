@@ -31,7 +31,7 @@ export function graphConnection(room: ReactionRoom & Parameters<typeof refusal>[
   }
   return {
     wires, refused: wires.length ? undefined : refused ?? 'Cet objet n’a pas d’entrée.',
-    when: objectTriggers(source)[0], does: objectActions(room, target)[0],
+    when: objectTriggers(source, room)[0], does: objectActions(room, target)[0],
   };
 }
 

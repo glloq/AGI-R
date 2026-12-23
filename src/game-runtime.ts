@@ -76,7 +76,7 @@ export async function startGame(input: { base: URL; manifest?: Promise<FetchedFi
     }, { manifest: input.manifest });
     // The systems the visit uses, logic and drawing (docs/153), before its rooms are built.
     showBoot({ state: 'loading', text: 'Familles de mécanismes…' });
-    await loadLevelSystems(rooms);
+    await loadLevelSystems(rooms, manifest.campaign.capabilities);
     const first = boot;
     if (first) {
       // The boot's own title (q. 394), the room's otherwise.

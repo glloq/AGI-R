@@ -7,6 +7,7 @@ import type * as AiKit from './ai-kit';
 import type { Slimes } from './slimes';
 import type { PartFlow } from './part-flow';
 import { PART_MECHANISM } from '../content/parts';
+import type * as LaserKit from './laser';
 import { OPTICAL_TYPES } from './optics/has-optics';
 import { Systems } from '../core/systems';
 
@@ -37,6 +38,8 @@ export interface MechanismFamilies {
   readonly machines: typeof MachineKit;
   /** What the AIs say (docs/72, 98; lots OPTIM-4 and OPTIM-5): messages, dialogues, keywords, ready-made lines. */
   readonly ai: typeof AiKit;
+  /** Laser shots (docs/165): R-01's own, and those of the objects that fire. */
+  readonly laser: typeof LaserKit;
 }
 export type FamilyId = keyof MechanismFamilies;
 
@@ -49,6 +52,12 @@ const part = (value: unknown, key: string) => (value && typeof value === 'object
 export function robotTakesPhotos(level: Readonly<Record<string, unknown>>) {
   const sources = part(level.settings, 'capabilities');
   return part(sources, 'camera') !== 'off' || part(sources, 'projector') !== 'off';
+}
+
+/** Whether a level or a campaign gives R-01 its laser, from the start or by a floppy (a document not trusted yet). */
+export function givesLaser(capabilities: unknown) {
+  const source = capabilities && typeof capabilities === 'object' ? (capabilities as { laser?: unknown }).laser : undefined;
+  return source === 'start' || source === 'disk';
 }
 
 export const families = new Systems<MechanismFamilies>({
@@ -77,6 +86,11 @@ export const families = new Systems<MechanismFamilies>({
     label: 'slimes',
     load: () => import('./slimes').then(module => module.Slimes),
     needs: ({ text }) => /"slime":/.test(text),
+  },
+  laser: {
+    label: 'tir laser',
+    load: () => import('./laser'),
+    needs: ({ level }) => givesLaser(part(level.settings, 'capabilities')),
   },
   parts: {
     label: 'chaîne de production',

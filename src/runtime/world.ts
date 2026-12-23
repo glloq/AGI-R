@@ -1,5 +1,6 @@
 import type { AiCastId } from '../content/ai-cast';
 import type { Slimes, SlimeHost } from './slimes';
+import type { LaserHost, LaserOrder, Lasers } from './laser';
 import type { PartFlow } from './part-flow';
 import { mobileRobot } from '../content/mobile-robots';
 import { hasParts } from '../content/parts';
@@ -633,7 +634,8 @@ export class World {
     // A hinged door collides in two states, closed and open (content/door-swing.ts).
     this.bodies = [...collisionBodies(this.room.entities).flatMap(swingBodies).flatMap(capsuleBodies), ...routeBodies(this.room)];
     this.capsules = new Capsules(this.room.entities);
-    this.optical = hasOptics(this.bodies);
+    // Receivers alone have nothing to trace: no beam reaches them but a laser shot (docs/165).
+    this.optical = hasOptics(this.bodies.filter(body => body.mechanism?.type !== 'receiver'));
     this.layers = meshRegistry(this.bodies);
     this.pushables = this.layers.robot.filter(body => body.mechanism?.type === 'push-block');
     this.consoles = new Consoles(this.room.entities);
@@ -853,6 +855,7 @@ export class World {
       player: this.player,
     });
     if (this.room.entities.some(entity => entity.slime)) this.slimes = new (family('slimes'))(this.room.entities, this.slimeHost());
+    if (familyLoaded('laser') || this.capabilities.status('laser') !== 'off') this.lasers = new (family('laser').Lasers)(this.laserHost());
     this.touch();
   }
 
@@ -1261,6 +1264,7 @@ export class World {
       ...([...this.trapClocks.values()].some(clock => clock.down || clock.seconds > 0) ? { traps: Object.fromEntries([...this.trapClocks].filter(([, clock]) => clock.down || clock.seconds > 0).map(([id, clock]) => [id, { ...clock }])) } : {}),
       ...(this.slimes ? { slimes: this.slimes.snapshot() } : {}),
       ...(this.parts ? { parts: this.parts.snapshot() } : {}),
+      ...(this.lasers?.state ? { laser: this.lasers.state } : {}),
       ...(this.checkpoint ? { checkpoint: copyPlace(this.checkpoint) } : {}),
       ...(this.safe ? { safe: [copyPlace(this.safe), copyPlace(this.safeNow ?? this.safe)] as [SafePlace, SafePlace] } : {}),
       ...(this.conveyors.count ? { conveyors: this.conveyors.state } : {}),
@@ -1355,6 +1359,8 @@ export class World {
     for (const [id, clock] of Object.entries(state.traps ?? {})) this.trapClocks.set(id, { ...clock });
     if (state.slimes && !this.slimes?.restore(state.slimes)) return false;
     if (state.parts && !this.parts?.restore(state.parts, id => this.outputs.get(id) === true)) return false;
+    if (state.laser && (!this.lasers || !Object.keys(state.laser.lit).every(id => entities.get(id)?.mechanism?.type === 'receiver'))) return false;
+    this.lasers?.restore(state.laser);
     const [safe, safeNow] = (state.safe ?? []).map(copyPlace);
     if (state.safe && !this.pits.length) return false;
     if (state.checkpoint && !this.checkpoints.length) return false;
@@ -1553,7 +1559,7 @@ export class World {
   }
 
   /** Applies one validated player action; the result tells the UI what happened. */
-  apply(action: WorldAction): boolean | 'stowed' | ReturnType<World['toggleGrip']> | ReturnType<World['submitAnswer']> | TerminalResult {
+  apply(action: WorldAction): boolean | 'stowed' | 'behind' | ReturnType<World['toggleGrip']> | ReturnType<World['submitAnswer']> | TerminalResult {
     // An empty battery stops every powered action, a lost play too; the room has to be restarted.
     if (this.body.empty || this.failure !== undefined) return false;
     if (action.type === 'cinematic-skip') return this.animation?.skip(TICK_SECONDS) === true && this.changed(true);
@@ -1574,7 +1580,7 @@ export class World {
     return result;
   }
 
-  private perform(action: WorldAction): boolean | 'stowed' | ReturnType<World['toggleGrip']> | ReturnType<World['submitAnswer']> | TerminalResult {
+  private perform(action: WorldAction): boolean | 'stowed' | 'behind' | ReturnType<World['toggleGrip']> | ReturnType<World['submitAnswer']> | TerminalResult {
     if (action.type === 'head') return this.moveHead(action.direction);
     if (action.type === 'mode') {
       // A mode the player chose: E no longer stands R-01 up by itself (ES-4).
@@ -1602,6 +1608,7 @@ export class World {
       return true;
     }
     if (action.type === 'jump') return this.jump(action.power);
+    if (action.type === 'laser') return this.fireLaser(action.at);
     if (action.type === 'aim') {
       const aim = clampAimFor(this.body.mode, [action.yaw, action.pitch, action.roll]);
       if (aim.every((value, axis) => value === this.body.aim[axis])) return true;
@@ -2160,7 +2167,9 @@ export class World {
   }
 
   private refreshFrom(outputs: ReadonlyMap<string, Signal>) {
-    const direct = this.graph.evaluate(outputs, NO_RECEIVERS);
+    // The receivers a laser shot has just lit stay so for a moment (docs/165).
+    const shot = this.lasers?.lit;
+    const direct = this.graph.evaluate(outputs, shot?.size ? new Set(shot.keys()) : NO_RECEIVERS);
     if (!this.optical) {
       // Nothing emits, bends or receives light here: the empty result made with the room stays
       // (the same object, so the view does not rebuild its beams when a block moves).
@@ -2176,7 +2185,8 @@ export class World {
     this.optics = photo().traceOptics(scene.elements, scene.sources);
     this.photoOptics = scene.elements.filter(element => ['mirror', 'lens', 'filter', 'splitter', 'prism'].includes(element.kind)) as typeof this.photoOptics;
     this.apertures = scene.elements.filter(element => element.kind === 'aperture') as typeof this.apertures;
-    this.signals = this.optics.receivers.size ? this.graph.evaluate(outputs, this.optics.receivers) : direct;
+    this.signals = !this.optics.receivers.size ? direct
+      : this.graph.evaluate(outputs, shot?.size ? new Set([...this.optics.receivers, ...shot.keys()]) : this.optics.receivers);
   }
 
   /** Value reaching input `port` of entity `id` (a gimbal mirror's `tilt`). */
@@ -2691,6 +2701,68 @@ export class World {
     };
   }
   private readonly slimeScratch: Position = [0, 0, 0];
+
+  /** Laser shots (docs/165); undefined while their code is not loaded, in a level without any. */
+  lasers: Lasers | undefined;
+  private laserHost(): LaserHost {
+    return {
+      bodies: this.bodies, opaque: this.layers.opaque,
+      signal: id => {
+        const value = this.signals.get(id);
+        const offset = this.gripper.angle(id, this.heading);
+        return offset ? Number(value ?? 0) + offset : value;
+      },
+      position: entity => this.position(entity),
+      held: () => this.gripper.held,
+      input: (id, port) => this.inputValue(id, port),
+      turn: entity => this.blocks.angle(entity),
+      robot: () => {
+        const { height } = this.body;
+        const width = this.size.radius * 2;
+        return { centre: [this.player[0], this.player[1] + height / 2, this.player[2]], size: [width, height, width] };
+      },
+    };
+  }
+
+  /**
+   * Fires a laser, whoever does (R-01, an object of the room): its receivers light up, what it
+   * stops on tells the reactions (« reçoit un tir laser »). The result says what it met.
+   */
+  shootLaser(order: LaserOrder) {
+    const lasers = this.lasers;
+    if (!lasers) return undefined;
+    const lit = lasers.lit.size;
+    const shot = lasers.fire(order);
+    this.changes++;
+    for (const { entity } of shot.ends) if (entity !== undefined) this.reactions?.shot(entity);
+    if (lasers.lit.size > lit) this.relight();
+    return shot;
+  }
+
+  /** R-01 fires from the side of its head at what is in the centre of the player's view. */
+  private fireLaser(at: readonly [number, number, number]) {
+    if (!this.lasers || !this.can('laser') || this.lasers.wait > 0 || !at.every(Number.isFinite)) return false;
+    const [yaw, pitch, roll] = this.body.aim;
+    const sight = robotSight(this, { height: this.body.head, yaw, pitch, roll });
+    const shot = family('laser').headShot(sight, at, this.size.scale, (from, to) => this.obstruction(from, to) >= 1);
+    if (shot === 'behind') return shot;
+    this.lasers.wait = family('laser').LASER.cooldown;
+    this.shootLaser(shot);
+    this.stats.add('laser-shots');
+    return true;
+  }
+
+  /** Receivers lit by a shot, or dark again: the signals are read once more. */
+  private relight() {
+    this.forcedChanged = true;
+    this.commitOutputs([], true);
+  }
+
+  private stepLasers(lasers: Lasers) {
+    const { drawn, relit } = lasers.step();
+    if (relit) this.relight();
+    if (drawn) this.changes++;
+  }
 
   private animationHost(): AnimationHost {
     const seconds = () => this.time;
@@ -3703,6 +3775,7 @@ export class World {
       if (moved) this.changes++;
     }
     if (this.slimes?.step(seconds)) this.changes++;
+    if (this.lasers) this.stepLasers(this.lasers);
     // Lot PF-2: falling in the dark, R-01 answers nothing until it comes back.
     if (this.sinking) return this.sink(seconds);
     const length = Math.hypot(x, z);

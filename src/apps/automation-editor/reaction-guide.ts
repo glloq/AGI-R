@@ -1,4 +1,4 @@
-import { commandableInputs, freshId, objectActions, objectTriggers, reactionObjects, reactionSentence, roomIds } from '../../content/reaction-words';
+import { commandableInputs, freshId, objectActions, objectTriggers, laserTargets, reactionObjects, reactionSentence, roomIds } from '../../content/reaction-words';
 import { REACTION_LIMITS, type Reaction } from '../../content/reactions';
 import { planRoomGroups } from '../../content/room-groups';
 import type { Entity, Room } from '../../content/room';
@@ -27,8 +27,8 @@ export function reactionGuide(room: Room, selected: Entity, role: 'source' | 'ta
     const event = el('select', { 'aria-label': 'Événement' });
     const other = el('select', { 'aria-label': reverse ? 'Objet déclencheur' : 'Objet à commander' });
     other.add(new Option('Choisir un objet…', ''));
-    const candidates = reactionObjects(room).filter(item =>
-      reverse ? objectTriggers(item).length : commandableInputs(room, item).length);
+    const candidates = [...reactionObjects(room), ...reverse ? laserTargets(room) : []].filter(item =>
+      reverse ? objectTriggers(item, room).length : commandableInputs(room, item).length);
     if (!candidates.length) {
       panel.append(el('p', { text: reverse ? 'Aucun objet déclencheur dans ce niveau.' : 'Aucun objet avec une entrée libre. Dans Réactions, vous pouvez aussi ajouter une attente ou un message.' }));
       return;
@@ -54,7 +54,7 @@ export function reactionGuide(room: Room, selected: Entity, role: 'source' | 'ta
     const ids = roomIds(room);
     let source = reverse ? undefined : selected;
     let target = reverse ? selected : undefined;
-    let events = source ? objectTriggers(source) : [];
+    let events = source ? objectTriggers(source, room) : [];
     let choices = target ? objectActions(room, target) : [];
     function fill(field: HTMLSelectElement, options: { label: string; value: string }[]) {
       field.replaceChildren(...options.map(choice => new Option(choice.label, choice.value)));
@@ -88,7 +88,7 @@ export function reactionGuide(room: Room, selected: Entity, role: 'source' | 'ta
       detail.textContent = item ? [area, item.id].filter(Boolean).join(' · ') : '';
       if (reverse) {
         source = item;
-        events = source ? objectTriggers(source) : [];
+        events = source ? objectTriggers(source, room) : [];
         fill(event, events);
       } else {
         target = item;

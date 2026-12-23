@@ -19,7 +19,7 @@ import type { LogicOpen } from '../content/level-logic';
 import { askRemoval } from './removal-dialog';
 import { linkedToNew } from '../content/link-next';
 import { ambianceCost, ambianceOf, ambiancePresets, ambianceRefusal, setAmbiance, type AmbianceMode } from '../content/ambiance';
-import { objectActions, objectTriggers, reactionObjects, reactionsCommanding, reactionsOf, roleWords, startsReactions } from '../content/reaction-words';
+import { laserTargets, objectActions, objectTriggers, reactionObjects, reactionsCommanding, reactionsOf, roleWords, startsReactions } from '../content/reaction-words';
 import { ports, type Entity, type Room } from '../content/room';
 import { fitPhysics } from '../content/physics-materials';
 import { roomSchema } from '../content/room-migrations';
@@ -1100,7 +1100,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }
   function showReactions(current: Entity | undefined) {
     const box = q<HTMLElement>('[data-object-reactions]');
-    const usable = draft && (current?.mechanism || current?.slime) && host.reactions && reactionObjects(draft).some(item => item.id === current.id);
+    const usable = draft && current && host.reactions && [...reactionObjects(draft), ...laserTargets(draft)].some(item => item.id === current.id);
     box.hidden = !usable;
     if (!usable || !draft || !current) { box.replaceChildren(); return; }
     const title = document.createElement('p');
@@ -1117,7 +1117,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     });
     const tools = document.createElement('div');
     tools.className = 'object-reactions-new';
-    const starts = startsReactions(current) ? objectTriggers(current)[0] : undefined;
+    const starts = !current.mechanism || startsReactions(current) ? objectTriggers(current, draft)[0] : undefined;
     if (starts) tools.append(button(`+ Quand il ${starts.label}…`, `Nouvelle réaction déclenchée quand « ${current.label} » ${starts.label}`, () => host.reactions?.({ create: 'when' })));
     if (objectActions(draft, current).length) tools.append(button('+ Le commander…', `Nouvelle réaction qui commande « ${current.label} »`, () => host.reactions?.({ create: 'do' })));
     for (const item of tools.children) (item as HTMLElement).dataset.newReaction = '';

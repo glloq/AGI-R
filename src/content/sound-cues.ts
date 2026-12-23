@@ -1,11 +1,13 @@
 /** Sound identifiers and limits stored in level data. */
-export const CUES = ['click', 'door-open', 'door-close', 'unlock', 'success', 'error', 'thud', 'insert', 'lift', 'detect', 'shutter', 'lamp', 'hop', 'chime'] as const;
+export const CUES = ['click', 'door-open', 'door-close', 'unlock', 'success', 'error', 'thud', 'insert', 'lift', 'detect', 'shutter', 'lamp', 'hop', 'chime', 'laser'] as const;
 export type Cue = typeof CUES[number];
 export const ACTION_SOUNDS = {
   'grip-ok': 'click',
   'grip-error': 'error',
   jump: 'hop',
   photo: 'shutter',
+  /** A laser shot of R-01 (docs/165). */
+  laser: 'laser',
   push: 'thud',
   pickup: 'insert',
   'console-error': 'error',

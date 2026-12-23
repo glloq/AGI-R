@@ -28,6 +28,7 @@ const PARTS: Record<string, { part: Part; uses: FamilyId[] }> = {
   ai: { uses: ['animation', 'ai'], part: { reactions: [reaction('hello', [{ do: 'zia', say: 'hello' }, { do: 'zia', text: 'Ça va ?', mood: 'happy' }])] } },
   crate: { uses: ['blocks'], part: { entities: [body('crate', { type: 'push-block', weight: 10 }, [-1, 0.25, 1], [0.5, 0.5, 0.5])] } },
   photo: { uses: ['photo'], part: { settings: { capabilities: { camera: 'start', projector: 'start' } } } },
+  laser: { uses: ['laser'], part: { settings: { capabilities: { laser: 'start' } } } },
 };
 const OFF = { settings: { capabilities: { camera: 'off', projector: 'off' } } };
 
@@ -35,7 +36,8 @@ function level(names: readonly string[]) {
   const shell = createClosedRoom('systemes', 'Systèmes', { width: 8, depth: 8, height: 3 });
   const parts = names.map(name => PARTS[name]!.part);
   return {
-    ...shell, ...OFF, ...Object.assign({}, ...parts),
+    ...shell, ...Object.assign({}, ...parts),
+    settings: { capabilities: Object.assign({}, OFF.settings.capabilities, ...parts.map(part => (part.settings as { capabilities: object } | undefined)?.capabilities)) },
     entities: [...shell.entities, ...parts.flatMap(part => part.entities ?? [])],
     ...(parts.some(part => part.reactions) ? { reactions: parts.flatMap(part => part.reactions as object[] ?? []) } : {}),
   };

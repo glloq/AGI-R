@@ -24,7 +24,7 @@ export interface RobotPaneHost {
 /**
  * Note 69 (greg): what the robot's body makes, then what the machines answer.
  */
-export const ROBOT_NOISES: readonly ActionSound[] = ['bump', 'landing', 'jump', 'capsule-open', 'robot-unfold', 'robot-ready', 'grip-ok', 'grip-error', 'push', 'pickup', 'photo'];
+export const ROBOT_NOISES: readonly ActionSound[] = ['bump', 'landing', 'jump', 'capsule-open', 'robot-unfold', 'robot-ready', 'grip-ok', 'grip-error', 'push', 'pickup', 'photo', 'laser'];
 export const SYSTEM_NOISES: readonly ActionSound[] = ['console-ok', 'console-error', 'console-disk', 'control-error', 'answer-error', 'zia-message', 'zia-network'];
 
 /** How many solid objects of the level are of each family (walls, floors and crates included). */
