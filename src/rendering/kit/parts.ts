@@ -1,3 +1,4 @@
+import type { Wiring } from '../../content/logic-table';
 import type { Mechanism } from '../../content/room';
 import { rgb, type Mesher, type RGB, type Vec3 } from './mesher';
 
@@ -29,6 +30,8 @@ export interface KitSpec {
   readonly riser?: number;
   /** Ramp or stairs open underneath (entity `open`): a flight on a sloped underside. */
   readonly open?: boolean;
+  /** CIRCUIT-3: what the player laid on a components table; nothing yet when absent. */
+  readonly board?: Wiring;
 }
 
 export type Builder = (parts: KitParts, spec: KitSpec) => void;

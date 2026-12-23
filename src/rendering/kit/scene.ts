@@ -16,6 +16,7 @@ import { operated, type Entity } from '../../content/room';
 import { ACTIVE_GLOW } from '../../content/light-language';
 import { snapGlow } from '../../content/theme-palette';
 import { makeWallFinish } from '../wall-finish';
+import type { Wiring } from '../../content/logic-table';
 import { buildKitAsset } from './build';
 import { shadeRelief } from './relief';
 import type { Mesher } from './mesher';
@@ -33,7 +34,7 @@ const FLIPPED_WHEN_ON = new Set<string>(['toggle-switch']);
 
 /** Mechanisms whose state is a functional clue: their indicator must light up when active. */
 /** What a conveyor's look adds to a cache key (lot CONVOYEURS-1): its axis, sides and legs. */
-const dressKey = (entity: Entity) => (entity.mechanism?.type === 'conveyor' ? `|${entity.mechanism.axis}|${entity.mechanism.sides ?? ''}|${entity.mechanism.legs ?? ''}|${entity.mechanism.look === 'rollers'}|${entity.mechanism.sidesOpen?.join(',') ?? ''}` : '');
+const dressKey = (entity: Entity) => (entity.mechanism?.type === 'conveyor' ? `|${entity.mechanism.axis}|${entity.mechanism.sides ?? ''}|${entity.mechanism.legs ?? ''}|${entity.mechanism.look === 'rollers'}|${entity.mechanism.sidesOpen?.join(',') ?? ''}` : entity.mechanism?.type === 'terminal' && entity.mechanism.circuit ? JSON.stringify(entity.mechanism.circuit) : '');
 
 export const emissiveMechanisms: ReadonlySet<string> = new Set(
   Object.entries(mechanismTraits).flatMap(([type, traits]) => traits.showsState ? [type] : []),
@@ -305,7 +306,8 @@ export class KitLibrary {
     return group;
   }
 
-  private parts(entity: Entity): Parts {
+  /** `board`: what the player laid on a components table (CIRCUIT-3); these parts belong to one object. */
+  private parts(entity: Entity, board?: Wiring): Parts {
     const asset = kitAssetFor(entity);
     const axis = entity.mechanism && 'axis' in entity.mechanism ? entity.mechanism.axis : '';
     const clue = entity.mechanism !== undefined && emissiveMechanisms.has(entity.mechanism.type);
@@ -314,13 +316,13 @@ export class KitLibrary {
     // Clue status decides how the indicator is split off: it must be part of the cache key.
     const foot = this.footed(entity);
     const key = `${asset}|${entity.size.join(',')}|${entity.color}|${axis}|${entity.slope ?? ''}|${clue}|${glows}|${visualQuarterTurns(entity) % 2}|${entity.tilt?.join(',') ?? ''}|${foot}${dressKey(entity)}`;
-    const cached = this.cache.get(key);
+    const cached = board ? undefined : this.cache.get(key);
     if (cached) return cached;
     // Turned visuals are modelled in their local size, then rotated by the instance.
     const size = visualQuarterTurns(entity) || entity.tilt ? localSize(entity) : [...entity.size] as [number, number, number];
     // A control that turns keeps its handle apart (lot ACT-2): the view turns it alone.
     const turns = entity.mechanism !== undefined && 'axis' in entity.mechanism && mechanismTraits[entity.mechanism.type].rotates === true;
-    const { body, light, turn } = buildKitAsset(asset, { size, color: entity.color, mechanism: entity.mechanism, slope: entity.slope, riser: entity.riser, open: entity.open }, false, turns);
+    const { body, light, turn } = buildKitAsset(asset, { size, color: entity.color, mechanism: entity.mechanism, slope: entity.slope, riser: entity.riser, open: entity.open, board }, false, turns);
     const emissive = clue;
     // Free relief of the body (lot GR-1), except a body drawn whole as a clue light (below).
     if (!emissive || light.triangles) shadeRelief(body, size[1]);
@@ -342,7 +344,7 @@ export class KitLibrary {
     }
     if (turn.triangles) parts = { ...parts, turn: geometryOf(turn) };
     for (const geometry of [parts.body, parts.light, parts.turn]) if (geometry) this.owned.add(geometry);
-    this.cache.set(key, parts);
+    if (!board) this.cache.set(key, parts);
     return parts;
   }
 
@@ -376,7 +378,7 @@ export class KitLibrary {
   }
 
   /** A dynamic kit visual for one entity, plus the indicator switch when it carries a clue. */
-  instantiate(entity: Entity): { object: Object3D; indicator?: Indicator } {
+  instantiate(entity: Entity, board?: Wiring): { object: Object3D; indicator?: Indicator } {
     if (entity.mechanism?.type === 'decal') {
       const { mesh, resources } = visuals.get('decals').buildDecal(entity, id => this.surfaces.texture(id), this.options.atlas === false ? undefined : this.decals, this.draw);
       for (const resource of resources) this.owned.add(resource);
@@ -396,9 +398,10 @@ export class KitLibrary {
       }
       return { object: group };
     }
-    const parts = this.parts(entity);
+    const parts = this.parts(entity, board);
     const group = new Group();
     group.name = entity.id;
+    if (board) this.perObject.set(group, [parts.body, parts.light].flatMap(geometry => geometry ?? []));
     // Body and indicator never move apart: one outline for both. A turning handle moves alone: it
     // wears its own outline, which turns with it.
     group.userData[OUTLINE_WHOLE] = true;
@@ -419,8 +422,10 @@ export class KitLibrary {
     }
     let indicator: Indicator | undefined;
     if (parts.light) {
-      const inactive = this.stateMaterial(entity.color, parts.whole ? 'base' : operated(entity) ? 'idle' : 'dim');
-      const active = this.stateMaterial(entity.color, 'active');
+      // The lamp of a components table is that of its game, amber, whatever the bench (CIRCUIT-3).
+      const glow = kitAssetFor(entity) === 'logic-table' ? '#ffd257' : entity.color;
+      const inactive = this.stateMaterial(glow, parts.whole ? 'base' : operated(entity) ? 'idle' : 'dim');
+      const active = this.stateMaterial(glow, 'active');
       const light = new Mesh(parts.light, inactive);
       light.userData.agirIndicator = true;
       light.castShadow = cast && parts.whole;

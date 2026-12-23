@@ -18,6 +18,8 @@ E sur la table ouvre sa plaque dans la fenêtre commune des mini-jeux (docs/86).
 
 Tout se fait en glissant ou en deux clics (prendre, poser), au doigt comme à la souris. Au clavier : flèches, Entrée, Suppr, Échap pour reposer. Le circuit en cours est gardé quand la fenêtre se ferme.
 
+**La table 3D montre le montage** (CIRCUIT-3) : les composants attendent dans le bac, à l'avant de la plaque ; quand le joueur ferme la fenêtre, ceux qu'il a posés sont sur leur emplacement, avec leurs fils. La table change aussi avec les réglages de l'auteur (entrées, emplacements, tiroir).
+
 ## 3. Ce que règle l'auteur
 
 Outils › Mini-jeux › « Table à composants » (à part des quatre bornes d'arcade), puis dans l'inspecteur :
@@ -57,9 +59,10 @@ Chaque tirage a une solution, et aucun circuit plus court ne marche avec les com
 ## 5. Coût
 
 - Départ du jeu : 443,9 → 444,1 ko gzip. Le jeu (environ 6 ko gzip) et le modèle ne se chargent que dans un niveau qui a une table.
+- Le montage en 3D (CIRCUIT-3) refait la géométrie de la table à la fermeture de la fenêtre : même objet, même matériau, aucun dessin de plus (16 avant et après dans la salle de test), 600 triangles au plus. Départ du jeu : +0,3 ko gzip.
 - Aucune image dessinée tant que rien ne change : ni boucle, ni minuterie.
 
 ## 6. Suite possible
 
-1. **CIRCUIT-3** : la table 3D montre les vrais composants posés par le joueur, et ses entrées peuvent être de vrais signaux du niveau (interrupteurs, capteurs).
+1. **CIRCUIT-5** : les entrées de la table peuvent être de vrais signaux du niveau (interrupteurs, capteurs).
 2. **CIRCUIT-4** : composants à ramasser dans le niveau pour remplir le tiroir ; mémoire et minuterie.

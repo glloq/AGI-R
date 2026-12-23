@@ -1,5 +1,6 @@
 import type { Entity } from '../content/room';
 import { affordanceKey, reading } from '../runtime/affordance';
+import type { Wiring } from '../content/logic-table';
 import { DEFAULT_SCORE_TITLE } from '../content/score-board';
 import type { World } from '../runtime/world';
 import type { WorldAction } from '../runtime/world-snapshot';
@@ -20,6 +21,8 @@ export interface FocusOptions {
   frame(entity: Entity | undefined): void;
   /** MJ-3 (greg answer 563): the world waits while a mini-game is played (unless the author keeps it running). */
   hold?(on: boolean): void;
+  /** CIRCUIT-3: the player leaves a components table: what is on its board now. */
+  board?(id: string, board: Wiring): void;
 }
 
 function framingPreference(value?: boolean) {
@@ -101,7 +104,7 @@ export function mountInteractionFocus(host: HTMLElement, canvas: HTMLCanvasEleme
       const grid = now?.kind === 'answer' ? now.grid ?? now.circuit : undefined;
       if (now?.kind !== 'answer' || !grid) return;
       const window = openMiniGameWindow({
-        session: world, id: entity.id, label: entity.label, title: now.prompt, settings: 'level' in grid ? circuitGame(grid) : grid, solved: now.solved, host,
+        session: world, id: entity.id, label: entity.label, title: now.prompt, settings: 'level' in grid ? circuitGame(grid, board => options.board?.(entity.id, board)) : grid, solved: now.solved, host,
         win: () => options.answer({ type: 'answer', entity: entity.id, text: grid.answer }) === 'accepted',
         closed: () => { if (current?.dialog === window.dialog) close(); },
       });

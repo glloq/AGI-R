@@ -239,13 +239,15 @@ export function draw(canvas: HTMLCanvasElement, table: LogicTable, wiring: Wirin
 /** The boards being wired, kept when the window closes unless the author resets them. */
 const sessions = new WeakMap<object, Map<string, { key: string; wiring: Wiring; edits: number }>>();
 
-export function mount(context: Omit<MiniGameContext, 'settings'>, settings: CircuitSettings): MiniGame {
+/** `left`: called when the window closes with another board than the one the 3D table shows (CIRCUIT-3). */
+export function mount(context: Omit<MiniGameContext, 'settings'>, settings: CircuitSettings, left?: (board: Wiring) => void): MiniGame {
   const table = tableOf(settings);
   const key = JSON.stringify(settings.own ?? [settings.level, settings.seed]);
   const kept = context.session ? sessions.get(context.session) ?? new Map() : undefined;
   if (context.session && kept) sessions.set(context.session, kept);
   const previous = settings.reset ? undefined : kept?.get(context.id);
   let { wiring, edits } = previous?.key === key ? previous : { wiring: emptyWiring(table), edits: 0 };
+  const shown = wiring;
   let solved = context.solved;
   // Solved in another visit (a saved game): the board shows its circuit.
   if (solved && !isSolved(table, wiring)) {
@@ -420,7 +422,12 @@ export function mount(context: Omit<MiniGameContext, 'settings'>, settings: Circ
       kept?.delete(context.id);
       show();
     },
-    dispose: () => events.abort(),
+    dispose: () => {
+      events.abort();
+      // Reset at each opening: an unfinished board goes back to the drawer.
+      const board = settings.reset && !solved ? emptyWiring(table) : wiring;
+      if (board !== shown) left?.(board);
+    },
   };
 }
 
