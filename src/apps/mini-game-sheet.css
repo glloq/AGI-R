@@ -51,3 +51,13 @@
   .mini-proposal button { min-height: 38px; }
   .mini-game-here-bar { flex-direction: column; align-items: stretch; }
 }
+/* CIRCUIT-2 (docs/164): the result and the drawer written by the author. */
+.circuit-own { display: grid; gap: 6px; margin-bottom: 6px; font-size: 12px; }
+.circuit-own[hidden] { display: none; }
+.circuit-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 4px; }
+.circuit-rows button { display: flex; justify-content: space-between; align-items: center; min-height: 32px; padding: 4px 10px; font-family: monospace; font-size: 13px; }
+.circuit-rows button[aria-pressed="true"] { color: #2a2008; background: #ffd257; }
+.circuit-drawer { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr)); gap: 4px 12px; }
+.circuit-stock { display: grid; grid-template-columns: 1fr 30px 18px 30px; align-items: center; gap: 4px; }
+.circuit-stock button { min-height: 30px; padding: 0; }
+.circuit-stock output { text-align: center; font-weight: 700; }

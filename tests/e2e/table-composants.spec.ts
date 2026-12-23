@@ -67,6 +67,48 @@ test('Lab : poser la table, la régler, câbler son circuit à la souris', async
   await expect(page.locator('.mini-game-window .mg-status')).toContainText('Circuit juste');
 });
 
+// Lot CIRCUIT-2: the author writes the result and the drawer; the sheet says whether it can be done.
+test('Lab : écrire le résultat, vider puis composer le tiroir, câbler sa table', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await page.goto('studio/?page=studio&scene=vide&edit=1');
+  const left = page.locator('[data-panel="left"]');
+  await left.locator(hooks.leftTab.outils).click();
+  await openTool(left, 'minigame');
+  await left.locator('[data-equipment-model="prefab:logic-table"]').click();
+  const sheet = page.locator('[data-circuit-settings]'), start = sheet.locator('[data-circuit-start]');
+  await expect(sheet.locator('[data-circuit-row]').first()).toBeHidden();
+  await sheet.locator('[data-circuit-mode]').selectOption('own');
+  // The draw is the starting point; two inputs, then « A et B » written by hand.
+  await expect(sheet.locator('[data-circuit-row]')).toHaveCount(4);
+  await expect(sheet.locator('[data-circuit-level]')).toBeHidden();
+  for (const [row, want] of ['0', '0', '0', '1'].entries()) {
+    const button = sheet.locator(`[data-circuit-row="${row}"]`);
+    if (await button.locator('b').textContent() !== want) await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', String(want === '1'));
+  }
+  // Only NON left in the drawer: impossible, said here and in « À vérifier ».
+  await sheet.locator('[data-circuit-more="not"]').click();
+  for (const gate of ['and', 'or', 'xor']) {
+    const less = sheet.locator(`[data-circuit-less="${gate}"]`);
+    while (await less.isEnabled()) await less.click();
+  }
+  await expect(start).toHaveText(/^Impossible/);
+  await expect(sheet.locator('[data-circuit-solution]')).toBeDisabled();
+  await sheet.locator('[data-circuit-fill]').click();
+  await expect(start).toHaveText('Possible : 2 entrées, 1 composant au tiroir, 1 suffit.');
+  await expect(sheet.locator('[data-circuit-fill]')).toBeHidden();
+  // One undo gives the drawer back.
+  await page.locator('[data-edit-undo]').click();
+  await expect(start).toHaveText(/^Impossible/);
+  await sheet.locator('[data-circuit-fill]').click();
+  await sheet.locator('[data-mini-trial]').click();
+  const board = page.locator('.mini-game-window canvas[data-mini-game="circuit"]');
+  await expect(board).toHaveAttribute('data-circuit-chips', '-1');
+  const at = await pointer(board);
+  for (const point of [[430, 448], [330, 196], [94, 157], [276, 178], [94, 235], [276, 214], [384, 196], [570, 196]] as const) await page.mouse.click(...at(point));
+  await expect(board).toHaveAttribute('data-circuit-solved', 'true');
+});
+
 test('en jeu : la table s’ouvre avec E, garde son circuit, se câble au clavier et active son signal', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   const room = fixtureRoom('salles/focus') as { entities: { id: string; mechanism?: Record<string, unknown> }[] } & { title: string };
