@@ -123,11 +123,20 @@ export function castPatch(base: ContactPatch, height: number, light: { x: number
 
 /** `plain`: every object counts as its whole box, unturned (what moves keeps one simple patch). */
 function patchesOf(entities: readonly Entity[], include: (entity: Entity) => boolean, plain: boolean, towards?: TowardsLight): { id: string; patch: ContactPatch }[] {
-  const bodies = collisionBodies(entities.filter(entity => entity.solid && entity.mechanism?.type !== 'decal'));
+  // Sorted into one-metre strips along X: a large level asks for what is under hundreds of parts.
+  const strips = new Map<number, ReturnType<typeof collisionBodies>[number][]>();
+  for (const body of collisionBodies(entities.filter(entity => entity.solid && entity.mechanism?.type !== 'decal'))) {
+    const last = Math.floor(body.position[0] + body.size[0] / 2);
+    for (let strip = Math.floor(body.position[0] - body.size[0] / 2); strip <= last; strip++) {
+      const known = strips.get(strip);
+      if (known) known.push(body);
+      else strips.set(strip, [body]);
+    }
+  }
   /** Top of the highest solid body under (x, z) at or below `y` (the surface something rests on). */
   const support = (x: number, z: number, y: number, ignore: string) => {
     let best = -Infinity;
-    for (const body of bodies) {
+    for (const body of strips.get(Math.floor(x)) ?? []) {
       if (body.id === ignore) continue;
       const [bx, by, bz] = body.position;
       const [w, h, d] = body.size;

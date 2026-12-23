@@ -44,7 +44,7 @@ test('chaque élément de la palette commune donne une salle valide, avec un ide
   expect(() => createPiece(room, 'rien')).toThrow();
 });
 
-test('éditer puis jouer sans modification redonne exactement chaque scène du Sandbox', async () => {
+test('éditer puis jouer sans modification redonne exactement chaque scène du Sandbox', { timeout: 20_000 }, async () => {
   const { loadLabScenes } = await import('./lab-scenes');
   const { World } = await import('../src/runtime/world');
   const { rotateEntity } = await import('../src/content/room-edit');

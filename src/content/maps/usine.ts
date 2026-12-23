@@ -136,7 +136,7 @@ function routes(): RouteData[] {
   return [
     line('usure-robots', [[-13.8, ROBOTS], [10.4, ROBOTS]], { style: 'tracks', width: 0.34, strength: 0.6 }),
     line('usure-passage', [[-12.6, HUMANS], [14.6, HUMANS]], { style: 'steps', width: 0.8 }),
-    line('usure-camion', [[TRUCK, -6.8], [TRUCK, WALL - 0.2]], { style: 'tracks', width: 1.5, strength: 0.7 }),
+    line('usure-camion', [[TRUCK, -6.8], [TRUCK, WALL - 0.2]], { style: 'tracks', width: 1.2, strength: 0.7 }),
     ...ROOMS.map(([id, , x]) => line(`usure-${id}`, [[x, HUMANS], [x, WALL - 0.1]], { style: 'steps', width: 0.6 })),
     // Yellow: the truck, which follows this very line.
     line('guide-camion', [[TRUCK, WALL - 0.1], [TRUCK, -6.9]], { color: 'yellow', width: 0.1, arrows: 'forward' }),

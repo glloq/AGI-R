@@ -37,6 +37,13 @@ greg (2026-12-23) : aucun lag en jeu, mais un chargement long et un léger ralen
 
 Construction du décor : 2,2 s → 1,2 s de calcul. Niveau jouable, en rendu logiciel, deux mesures chacun : 9,1 et 9,2 s → 8,6 et 8,2 s. La préparation des programmes qui suit (environ 17 s ici) n'a pas changé : elle dépend du pilote graphique et du nombre de matières, pas du nombre de pièces.
 
+Après ce lot, greg mesure environ deux tiers de ralentissement en moins sur son PC. Le reste venait de travaux faits pendant les premières secondes de jeu, dans le Lab :
+- les modules de dessin d'une salle (lignes au sol, capsule, pièces, décor) arrivaient après la vue, et chacun reconstruisait sa part d'image. Le Lab les charge avant, comme le jeu (`apps/room-lots.ts`) : les lignes au sol prenaient à elles seules 220 ms ;
+- les ombres de contact cherchaient ce qui est sous chaque objet parmi tous les autres (110 ms) : la recherche se fait par bandes d'un mètre ;
+- le moniteur de ressources refaisait son analyse (60 à 80 ms) à chaque texture envoyée au GPU : au plus une toutes les 1,5 s quand seule l'image change.
+
+Restent la préparation des programmes graphiques, l'arrivée du modèle de R-01 (environ 80 ms) et l'ouverture du son.
+
 ## La limite de travail
 
 | | Avant | Maintenant |

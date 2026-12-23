@@ -6,6 +6,7 @@ import { floorPlanSchema } from '../src/content/room';
 import { hasRoomSight } from '../src/content/room-sight-rule';
 import { World } from '../src/runtime/world';
 import '../src/runtime/families-all';
+import { routeSchema } from '../src/content/route-schema';
 import { RoomSight } from '../src/content/room-sight';
 
 /** The industrial base (docs/162): the rooms around the hall, their air ducts, and what is drawn of them. */
@@ -22,6 +23,10 @@ const middle = (id: string): [number, number, number] => {
 describe('base Zindustriel', () => {
   it('has a plan without a problem', () => {
     expect(checkFloorPlan(floorPlanSchema.parse(usinePlan()))).toEqual([]);
+  });
+
+  it('has only floor lines the editor accepts', () => {
+    for (const route of room.routes ?? []) expect(routeSchema.safeParse(route).success, route.id).toBe(true);
   });
 
   it('keeps its free places empty behind five shut doors', () => {

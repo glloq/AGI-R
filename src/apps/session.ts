@@ -99,7 +99,6 @@ const HEAD_TURN_STEP = 5 * Math.PI / 180;
 const HEAD_RECENTER = 45;
 
 // The game preloads the floor lines through the session: the loader stays in the session's chunk.
-export { hasFloorLines, hasRoomSight, loadFloorLines, loadRoomSight };
 
 const movement = new Set(['w', 'z', 'q', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']);
 /** At rest, the loop only sleeps when the next pass is further than this (ms): a refresh of the screen. */

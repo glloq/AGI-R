@@ -56,6 +56,11 @@ export interface RuntimeSample {
 const HISTORY = 120;
 /** Edits in a row are analysed once, this long after the last one. */
 const DEBOUNCE_MS = 250;
+/**
+ * At least this long between two analyses of the same level whose picture alone changed: while it
+ * starts, its textures and meshes reach the GPU for seconds, and each analysis stops the game a moment.
+ */
+const PICTURE_MS = 1500;
 
 /**
  * The Resource Monitor's controller (docs/51 § 11): the one place that analyses the level and
@@ -73,6 +78,7 @@ export class ResourceMonitor {
   /** Last measured gzip ratio of the room JSON, to estimate between measures. */
   private gzipRatio: number | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private analysedAt = 0;
   private readonly listeners = new Set<() => void>();
   private disposed = false;
   /** Profile tried in the modal without a document to store it in (playing a scene). */
@@ -104,8 +110,19 @@ export class ResourceMonitor {
     if (this.timer !== undefined) clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       this.timer = undefined;
-      this.analyse();
+      const rest = this.pictureOnly() ? this.analysedAt + PICTURE_MS - performance.now() : 0;
+      // Asked again on its own: at rest, nothing else would.
+      if (rest > 0) this.timer = setTimeout(() => { this.timer = undefined; this.analyse(); }, rest);
+      else this.analyse();
     }, DEBOUNCE_MS);
+  }
+
+  /** The level, its view and the choices are those of the last analysis; only its picture moved. */
+  private pictureOnly() {
+    const known = this.analysed;
+    const room = this.sources.room();
+    return known !== undefined && room !== undefined && known.room === room && known.view === this.sources.view()?.key
+      && known.profile === this.preview;
   }
 
   /** Analyses now if the document, the view or the profile changed (or `force`). */
@@ -136,6 +153,7 @@ export class ResourceMonitor {
       if (Math.round(before ?? -1) !== Math.round(after ?? -1)) this.change = { before, after, at: performance.now() };
     } else if (!known || known.room.id !== room.id) this.change = undefined;
     const spent = performance.now() - started;
+    this.analysedAt = performance.now();
     this.cost.analyses++;
     this.cost.lastMs = spent;
     this.cost.totalMs += spent;
