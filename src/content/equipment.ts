@@ -321,8 +321,8 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   // puzzles stay in the catalogue) and « Objets et socles ».
   actuator: {
     name: 'Actionneurs',
-    short: 'Ce qu’ils commandent se règle dans « Orchestrer ».',
-    help: 'Ce que R-01 utilise pour actionner quelque chose : objets à ramasser et socles, boutons, interrupteurs, leviers, digicode, zones de détection, caisses à pousser. Ce qu’ils commandent se règle dans « Orchestrer ».',
+    short: 'Ce qu’ils commandent se choisit dans « Liens », à droite.',
+    help: 'Ce que R-01 utilise pour actionner quelque chose : objets à ramasser et socles, boutons, interrupteurs, leviers, digicode, zones de détection, caisses à pousser. Ce qu’ils commandent se choisit dans « Liens », dans l’inspecteur ; une suite d’actions s’écrit dans « Orchestrer ».',
     types: ['item', 'socket', 'switch', 'timed-button', 'step-button', 'counter', 'lever', 'crank', 'selector', 'keypad', 'terminal', 'zone', 'plate', 'weight-plate', 'light-sensor', 'facing-sensor', 'receiver', 'push-block'],
     models: [
       // Objects and their sockets (lot ACT-1, greg 2026-12-21): the actuator alone, no safe, door or

@@ -1,3 +1,4 @@
+import { mountLevelTitle } from './level-title';
 import { mountCatalog } from './studio-catalog';
 import { mountToolsTab } from './tools-tab';
 import { mountStudioTools } from './studio-tools';
@@ -48,6 +49,8 @@ export interface LabEditingHost {
   modelManifest?(id: string): ModelManifest | undefined;
   /** A room made here (model, floor plan) keeps its own title and guide when played. */
   authored(room: { id: string; guide: string }): void;
+  /** A level opened from a file or a draft: the guide of the scene shown before is not its own. */
+  opened(id: string): void;
   /** Opens the Resource Monitor's modal (docs/51), from the level settings. */
   resources?(): void;
   /**
@@ -156,6 +159,7 @@ export function mountLabEditing(lab: LabEditingHost) {
   })));
   let disposed = false;
   const releasePresses = keepPresses(document);
+  const stopTitle = mountLevelTitle(title, editor);
   /** `dock`: in the inspector's place, beside the view (from the scene tree, lot CONSTRUIRE-3). */
   async function openLevel(tab?: LevelTab, part?: LightPart, dock = false) {
     if (!editor.editing) await editor.edit();
@@ -445,6 +449,7 @@ export function mountLabEditing(lab: LabEditingHost) {
   /** Opens a room in the editor (a file, a draft from the 2D plan, a model, a floor plan). */
   async function edit(room: Room) {
     title.textContent = room.title;
+    lab.opened(room.id);
     await editor.edit(room);
     syncMode();
   }
@@ -472,7 +477,7 @@ export function mountLabEditing(lab: LabEditingHost) {
         width: Number(values.get('width')), depth: Number(values.get('depth')), height: Number(values.get('height')),
       });
       newRoomDialog.close();
-      guide.textContent = 'Nouvelle salle : glissez des éléments du catalogue dans la vue, réglez-les dans l’inspecteur, puis « Jouer ».';
+      guide.textContent = 'Nouvelle salle : cliquez ou glissez des éléments du catalogue dans la vue, réglez-les dans l’inspecteur, puis « Tester ».';
       lab.authored({ id: room.id, guide: `${room.title} : salle créée dans le Studio.` });
       await edit(room);
     } catch (error) {
@@ -486,7 +491,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     current: () => (editor.editing ? editor.document : undefined),
     build: floorPlanRoom,
     create: async room => {
-      guide.textContent = 'Plan d’étage : glissez des éléments du catalogue dans la vue (lumières comprises), réglez-les dans l’inspecteur, puis « Jouer ».';
+      guide.textContent = 'Plan d’étage : cliquez ou glissez des éléments du catalogue dans la vue (lumières comprises), réglez-les dans l’inspecteur, puis « Tester ».';
       lab.authored({ id: room.id, guide: `${room.title} : salle construite depuis le plan d’étage.` });
       await edit(room);
     },
@@ -535,7 +540,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     try {
       const room = floorPlanRoom(stylePlan, `salle-${style.id}`, style.label);
       newRoomDialog.close();
-      guide.textContent = 'Nouvelle salle : glissez des éléments du catalogue dans la vue, réglez-les dans l’inspecteur, puis « Jouer ».';
+      guide.textContent = 'Nouvelle salle : cliquez ou glissez des éléments du catalogue dans la vue, réglez-les dans l’inspecteur, puis « Tester ».';
       lab.authored({ id: room.id, guide: `${room.title} : salle créée depuis un style de départ.` });
       await edit(room);
     } catch (error) {
@@ -588,6 +593,7 @@ export function mountLabEditing(lab: LabEditingHost) {
       tools.dispose();
       disposed = true;
       releasePresses();
+      stopTitle();
       lightingPanel.dispose();
       levelDialog?.dispose();
       animation?.dispose();

@@ -39,7 +39,8 @@ test('AF-1 : clic du catalogue sur la face visée, puis une affiche glisse d’u
   expect(y).toBeGreaterThan(0.3);
   // « Déplacer »: pressed on the poster, released over the west wall (x = −3.925, inner face, seen from inside).
   await editorTool(page, 'Déplacer');
-  const [from, to] = await screen(view, [[x!, y!, z!], [-3.92, 1.4, 0.5]]);
+  // Taken by its left side: beside the marking (LIENS-39), its centre is behind a pipe.
+  const [from, to] = await screen(view, [[x! - 0.2, y! + 0.15, z!], [-3.92, 1.4, 0.5]]);
   await page.mouse.move(...from!);
   await page.mouse.down();
   await page.mouse.move(...to!, { steps: 8 });

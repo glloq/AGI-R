@@ -76,5 +76,8 @@ l'inspecteur appartient au lot INSPECTEUR-4 ; ce chantier regarde les passages e
 | LIENS-36 | Une « Cible laser » dans Outils › Actionneurs et au Catalogue, avec l'aspect d'une cible ; « À vérifier » dit quand rien ne tire dans le niveau et donne le laser à R-01 en un clic ; « reçoit un rayon » dans Orchestrer et ZIA | fait |
 | LIENS-37 | Un détecteur peut rester allumé après un tir (« Reste allumé après un tir laser », coché sur la cible) : avant, une sortie ou une porte reliée se refermait après une demi-seconde | fait |
 | LIENS-38 | Un bouton cliqué juste après la saisie d'un champ répond du premier coup, dans tous les ateliers (`kept-press.ts`) | fait |
+| LIENS-39 | Un objet ajouté d'un clic se pose à côté de ce qui est déjà là, jamais dessus ni sous R-01 (une table porte encore plus petit qu'elle) ; « + Interrupteur » et « + Plaque au sol » depuis une sortie, une porte ou un voyant (`source-place.ts`) ; le niveau se renomme d'un clic sur son titre (`level-title.ts`) | fait |
+| LIENS-40 | « Annuler » marche encore après « Tester » ; un niveau modifié garde son titre en test, sans la consigne de la scène de départ ; la fenêtre « Exporter » dit à quoi sert chaque fichier et comment le jouer | fait |
+| LIENS-41 | « À vérifier » prévient quand un bouton temporisé referme la sortie ou la porte avant que R-01 y arrive, et règle la durée d'un clic (`shortTimers`) | fait |
 
 L'assistant « nouveau niveau en 3 étapes » (NIVEAU-1) a été refusé par greg le 2026-12-21.

@@ -9,6 +9,7 @@ import { describeError } from '../content/validation-messages';
 import { aimEntity, placeBeside, placeOn, surfaceHit } from '../runtime/placement';
 import { pickEntity, snap } from '../runtime/editor-pick';
 import { startCapsule } from './robot-settings';
+import { covers } from './source-place';
 import { ROBOT_OBJECT, robotObject } from './robot-object';
 import { ports } from '../content/room';
 import { proposeLink } from '../content/room-edit';
@@ -341,6 +342,53 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     return undefined;
   }
 
+  /** The objects a proposal adds, or none when it cannot be made. */
+  function added(proposal: Proposal): Entity[] {
+    const room = editor.document;
+    if (!room) return [];
+    if (proposal.kind === 'entity') return [proposal.entity];
+    try {
+      const known = new Set(room.entities.map(entity => entity.id));
+      return insertPrefab(room, proposal.key, proposal.at).entities.filter(entity => !known.has(entity.id));
+    } catch {
+      return [];
+    }
+  }
+  /**
+   * LIENS-39 (docs/140): a click on a tile aims at the centre of the view, where the object placed
+   * just before stands: the new one lay on the exit, the plate or the crate. A table or a shelf
+   * still carries what is smaller than it.
+   */
+  function piledUp(proposal: Proposal): boolean {
+    const room = editor.document;
+    if (!room) return false;
+    const [sx, sy, sz] = room.spawn;
+    const start = robotObject(room);
+    return added(proposal).some(entity => {
+      if (covers(room, entity)) return true;
+      // R-01 itself, where it starts.
+      return start !== undefined && Math.abs(entity.position[1] - entity.size[1] / 2 - sy) < 0.3
+        && Math.hypot(entity.position[0] - sx, entity.position[2] - sz) < Math.max(entity.size[0], entity.size[2]) / 2 + 0.2;
+    });
+  }
+  /** The nearest free place around a screen point, on the same kind of face and never higher. */
+  function beside(choice: string, first: Proposal, x: number, y: number): Proposal | undefined {
+    const from = hitAt(x, y);
+    const view = stage.getBoundingClientRect();
+    for (const radius of [40, 80, 120, 160, 220, 280]) {
+      for (let step = 0; step < 8; step++) {
+        const angle = step * Math.PI / 4;
+        const [px, py] = [x + Math.cos(angle) * radius, y + Math.sin(angle) * radius];
+        if (px < view.left || px > view.right || py < view.top || py > view.bottom) continue;
+        const hit = hitAt(px, py);
+        if (!from || !hit || Math.abs(hit.normal[1] - from.normal[1]) > 0.1 || hit.point[1] > from.point[1] + 0.01) continue;
+        const proposal = propose(choice, px, py);
+        if (proposal?.valid && proposal.kind === first.kind && !piledUp(proposal)) return proposal;
+      }
+    }
+    return undefined;
+  }
+
   return {
     centre,
     /** Lot PV-3b: the rays of the plan that covers the view, or undefined to aim in 3D again. */
@@ -366,7 +414,7 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
       if (!editor.editing) return false;
       session().edit.ghost();
       const first = propose(choice, x, y);
-      if (first?.valid) return apply(inRow(choice, first) ?? first);
+      if (first?.valid) return apply(inRow(choice, first) ?? (piledUp(first) ? beside(choice, first, x, y) : undefined) ?? first);
       for (const radius of [40, 80, 120, 160]) {
         for (let step = 0; step < 8; step++) {
           const angle = step * Math.PI / 4;

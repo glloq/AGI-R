@@ -37,6 +37,8 @@ import { attach, carryChildren, descendants, detach, inferParents } from '../con
 import { describeError } from '../content/validation-messages';
 import { arrowAt, GIZMO_SCALE, hitHorizontal, pickHit, rayAxis, rayBox, RING_RADIUS, ringAt, scaleBoxes, scaleFactor, snap, type Axis } from '../runtime/editor-pick';
 import { defaultOrbit } from '../runtime/orbit-camera';
+import { isApproachLink } from '../content/approach-door';
+import { placeSource } from './source-place';
 import { placeBeside, placeOnFloorNear, slideOn, slidesOnSurfaces, surfaceHit } from '../runtime/placement';
 import type { Face } from '../content/surface-materials';
 import { cameraPreset, mountEditorCameraBar } from './editor-camera-bar';
@@ -193,7 +195,7 @@ export interface EditorHost {
 /**
  * Sandbox edit mode (E1): the document is edited in the 3D view itself. The simulation is
  * paused; changes go through the room schema, then update the edit view in place (lighting
- * changes rebuild it). « Jouer » restarts the simulation from the edited document.
+ * changes rebuild it). « Tester » restarts the simulation from the edited document.
  */
 /** A history other than the room's, shown by the header's Annuler / Rétablir (an atelier's own document). */
 export interface HistoryOwner {
@@ -1222,6 +1224,40 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }
 
   /**
+   * LIENS-39: the same from the other side. An exit or a door waits for a control the author has not
+   * placed yet: it is made on the nearest wall or on the floor, already linked.
+   */
+  function createSources(current: Entity) {
+    const row = document.createElement('div');
+    row.className = 'connection-create';
+    row.dataset.connectionCreateSource = '';
+    const title = document.createElement('span');
+    title.textContent = 'Créer sa commande';
+    const make = (label: string, hint: string, piece: 'switch' | 'plate', mount: 'wall' | 'floor') => {
+      const node = document.createElement('button');
+      Object.assign(node, { type: 'button', textContent: label, title: hint });
+      node.dataset.createSource = piece;
+      node.onclick = () => {
+        if (!draft) return;
+        const placed = placeSource(draft, createPiece(draft, piece), current, mount, Number(gridStep.value) || 0.01);
+        if (!placed) {
+          message.textContent = `Pas de place libre près de « ${current.label} » : posez la commande depuis Outils, puis reliez-la ici.`;
+          return;
+        }
+        const [control] = withFreshLabels(draft, [placed]);
+        if (commit({ ...draft, entities: [...draft.entities, control!], links: [...draft.links, { from: control!.id, to: current.id, input: 'in' }] }, current.id)) {
+          message.textContent = `« ${control!.label} » posé ${mount === 'wall' ? 'au mur' : 'au sol'} : il commande « ${current.label} » (Ctrl+Z retire les deux).`;
+        }
+      };
+      return node;
+    };
+    row.append(title,
+      make('+ Interrupteur', `Un interrupteur posé sur le mur le plus proche : il commande « ${current.label} » et reste allumé`, 'switch', 'wall'),
+      make('+ Plaque au sol', `Une plaque posée au sol : elle commande « ${current.label} » tant que R-01 ou une caisse est dessus`, 'plate', 'floor'));
+    return row;
+  }
+
+  /**
    * Wiring of the selection only (docs/34 § 5.5): each input with its source, the output with its
    * destinations, by name; a list to link what is still free. Same rules as before: typed
    * ports, one link per input, validated by the room schema. Nothing selected: every link of the
@@ -1297,6 +1333,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       }
       row.dataset.connectionInput = input.name;
       (!masters.length && !input.source && spareInputs.has(input.name) ? spare : rows).push(row);
+      const link = input.source && draft?.links[input.source.index];
+      if (input.name === 'in' && input.type === 'boolean' && !masters.length && !current!.backstage && (!link || isApproachLink(link))) rows.push(createSources(current!));
     }
     // What is rarely wired waits in one line, until something drives it.
     if (spare.length) {
@@ -1572,7 +1610,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const taken = takenDoors(previous, draft);
     const locked = exitsLocked ? lockedExitsText(previous, draft) : undefined;
     message.textContent = taken.length ? `${taken.map(door => `« ${door.label} »`).join(', ')} ne s’ouvre plus à l’approche de R-01 : elle attend maintenant ce qui la commande.`
-      : locked ?? 'Salle modifiée. « Jouer » relance la simulation depuis cette version.';
+      : locked ?? 'Salle modifiée. « Tester » la joue telle qu’elle est maintenant.';
     if (linked) {
       linkNext = undefined;
       message.textContent = `« ${draft.entities.find(item => item.id === source)?.label} » commande maintenant « ${linked.target.label} » (Ctrl+Z retire l’objet et son lien).`;
@@ -1617,8 +1655,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     select(robot ? robotObjectId(draft) : keptChoice(selected));
   }
 
+  /** The document as « Tester » left it, with its history: found again by « Éditer » (LIENS-40). */
+  let tested: { readonly room: Room; readonly text: string } | undefined;
   async function enter(start?: Room) {
-    let room = structuredClone(start ?? host.session().world.room);
+    const back = !start && tested && JSON.stringify(host.session().world.room) === tested.text ? tested.room : undefined;
+    let room = structuredClone(start ?? back ?? host.session().world.room);
+    tested = undefined;
     // A room without any link gets its assembly tree from the contacts (table on the floor,
     // paper on the table, poster on its wall…); authors refine it with K / Maj+K.
     if (!room.entities.some(item => item.parent)) {
@@ -1631,7 +1673,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     host.rebuild(room, true);
     draft = room;
     documentSession++;
-    past.length = future.length = 0;
+    // The same level back from its test: what was done before can still be undone.
+    if (!back) past.length = future.length = 0;
     hidden.clear();
     storeyView = undefined;
     byHand.clear();
@@ -1681,6 +1724,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     toggle.setAttribute('aria-pressed', 'false');
     if (play && room) {
       host.rebuild(room, false);
+      tested = { room, text: JSON.stringify(host.session().world.room) };
       // Back to the third-person camera behind R-01.
       host.session().orbit = defaultOrbit();
     }
@@ -2594,6 +2638,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     /** The edited document while editing (Studio export uses it rather than the paused world). */
     get document() { return draft; },
     get documentSession() { return documentSession; },
+    /** Whether the level was changed since it was opened, also while it is tested (LIENS-40). */
+    get edited() { return past.length > 0; },
     get editing() { return editing(); },
     /** « Tester », as its button: resolves once the test's world is there. */
     async test() { if (editing()) await switchMode(); },

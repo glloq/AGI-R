@@ -242,7 +242,7 @@ export function mount(host: HTMLElement) {
   }
   /** Editor rebuilds keep the camera; play mode restarts objectives and the trace. */
   /** The room created in the Studio being edited and played (not one of the scenes). */
-  let authored: { id: string; guide: string } | undefined;
+  let authored: { id: string; guide?: string } | undefined;
   function rebuild(room: Room, editable: boolean, start?: { readonly x: number; readonly z: number; readonly heading: number }) {
     const orbit = active ? session.orbit : undefined;
     playWarmup.stop();
@@ -281,11 +281,12 @@ export function mount(host: HTMLElement) {
     if (!editable) {
       trace.textContent = '';
       // A room made in the Studio (model, floor plan) keeps its own title and guide when played.
-      if (authored?.id === room.id) showToast(authored.guide);
-      else {
+      if (authored?.id === room.id) { if (authored.guide) showToast(authored.guide); }
+      // A scene the author changed is a level of their own: neither its first title nor its guide (LIENS-40).
+      else if (!editing?.editor.edited) {
         const selected = findLabScene(scene.value);
         if (selected) describe(selected);
-      }
+      } else toast.hidden = true;
     }
   }
   /**
@@ -305,6 +306,7 @@ export function mount(host: HTMLElement) {
         rebuild,
         editLight: { get: () => editLight, set: mode => { editLight = mode; } },
         authored: room => { authored = room; },
+        opened: id => { if (authored?.id !== id) authored = { id }; },
         modelManifest: id => models.current?.manifest(id),
         // A model published by « Meshs »: « Mes modèles » lists it, the room can place it at once.
         modelPublished: async id => {

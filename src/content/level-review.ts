@@ -1,6 +1,6 @@
 import { levelIssues, type LevelIssue } from './level-checks';
 import { levelLogic, type LogicOpen } from './level-logic';
-import { levelEnds, outsideRooms, outsideText, roomsOutOfReach } from './level-play-checks';
+import { levelEnds, outsideRooms, outsideText, roomsOutOfReach, shortTimers } from './level-play-checks';
 import { planElementOf } from './floor-plan-element';
 import { storeyLabel } from './floor-plan-storeys';
 import { firesLaser } from './reaction-words';
@@ -22,7 +22,13 @@ export interface ReviewItem extends Omit<LevelIssue, 'severity'> {
   readonly open?: LogicOpen;
   /** What the author may add in one click to settle it (a value of the catalogue). */
   readonly add?: { readonly piece: string; readonly label: string };
+  /** A timed button given more time in one click (LIENS-41). */
+  readonly hold?: { readonly entity: string; readonly seconds: number };
 }
+
+/** The level where this timed button stays pressed for so long. */
+export const withHold = (room: Room, { entity: id, seconds }: NonNullable<ReviewItem['hold']>): Room => ({ ...room,
+  entities: room.entities.map(entity => entity.id === id && entity.mechanism?.type === 'timed-button' ? { ...entity, mechanism: { ...entity.mechanism, seconds } } : entity) });
 
 /** The last document read: the inspector and the settings ask for the same one, many times. */
 const reviews = new WeakMap<Room, readonly ReviewItem[]>();
@@ -64,6 +70,9 @@ export function levelReview(room: Room): readonly ReviewItem[] {
     const target = room.entities.some(entity => entity.mechanism?.type === 'projector') ? undefined : room.entities.find(entity => entity.mechanism?.type === 'receiver');
     const shot = room.reactions?.find(reaction => reaction.when.some(when => when.on === 'shot'));
     if (target || shot) items.push({ severity: 'warning', text: `${target ? `« ${target.label} » ne s’allumera pas` : `« ${shot!.label} » ne partira pas`} : R-01 n’a pas le tir laser et aucun rayon n’est émis dans le niveau.`, ...(target ? { entity: target.id } : { open: { at: 'reaction', id: shot!.id } as const }), fix: 'laser' });
+  }
+  for (const { entity, label, target, seconds, enough } of shortTimers(room)) {
+    items.push({ severity: 'warning', text: `« ${label} » ne tient que ${seconds} s : « ${target} » se refermera avant que R-01 y arrive.`, entity, hold: { entity, seconds: enough } });
   }
   // CIRCUIT-2: a components table whose written result no circuit of its drawer gives.
   for (const { id, label, mechanism } of room.entities) {
