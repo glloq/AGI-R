@@ -57,5 +57,7 @@ l'inspecteur appartient au lot INSPECTEUR-4 ; ce chantier regarde les passages e
 | LIENS-17 | Une caméra est un capteur partout (`detects`), un clic la pose en hauteur au mur ; énigme « Repéré par une caméra » | fait |
 | LIENS-18 | « Copier / Coller » de Construire et la duplication d'Orchestrer prennent les fils, réactions et mémoires des objets copiés (`logic-copy.ts`) ; ce qui sert aussi à autre chose est nommé, pas copié | fait |
 | LIENS-19 | Ctrl+Z et Ctrl+Y agissent où que soit le clavier dans le Lab, sauf dans un texte ou une fenêtre ; Ctrl+Maj+Z rétablit partout | fait |
+| LIENS-20 | Énigme « Attrapé par un slime » ; « À vérifier » signale un contact impossible (slime curieux, ou endormi que rien ne réveille)  ; « Lien d'état » ne tombe plus en erreur dans un niveau avec un slime | fait |
+| LIENS-21 | Contrôle de tous les objets des Outils : une affiche toujours visible n'est plus prise pour un capteur, une clé et un bloc à pousser ont leur volet « Liens » ; états dits comme on les voit (« s'ouvre », « s'allume », « est ramassé ») au lieu de « passe à oui » (`stateWords`) | fait |
 
 L'assistant « nouveau niveau en 3 étapes » (NIVEAU-1) a été refusé par greg le 2026-12-21.
