@@ -249,6 +249,12 @@ export function levelLogic(room: LogicRoom): LevelLogic {
   // ZIA's dialogues (DG-1): their exits send messages to the logic; reactions start them.
   const dialogues = dialogueLinks(room);
   for (const dialogue of dialogues) for (const exit of dialogue.sends) add(senders, exit.message, `dialogue ${quoted(dialogue.name)}`);
+  // ZN-1 (docs/166): their conditions read the level's memories.
+  for (const dialogue of room.dialogues ?? []) {
+    const refs = emptyRefs();
+    collect(dialogue.nodes, refs);
+    for (const id of refs.memoriesRead) add(readers, id, `dialogue ${quoted(dialogue.label)}`);
+  }
   for (const step of steps) if (memoryIds.has(step.signal)) add(readers, step.signal, 'les objectifs');
   for (const link of room.links) if (memoryIds.has(link.from)) add(readers, link.from, 'un fil du câblage');
   for (const item of builtins) if (item.source && memoryIds.has(item.source)) add(readers, item.source, `${quoted(name(item.entity))} (intégré)`);

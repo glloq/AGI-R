@@ -367,7 +367,6 @@
 .dlg-tab { display: flex; border: 1px solid #263844; border-bottom: 0; border-radius: 5px 5px 0 0; background: #0f1b22; }
 .dlg-tab[aria-selected="true"] { background: #172833; border-color: var(--accent); }
 .dlg-tab button { background: none; border: 0; padding: 3px 7px; color: inherit; }
-.dlg-node.is-start rect:first-child { stroke: var(--accent); }
 /* docs/108 § 4: the band of the kind of message, the head of who speaks, the arrows that join. */
 .dlg-node .dlg-head rect { stroke-width: 1.2; }
 .term-node-title.dlg-band-title { fill: #0b141a; font-weight: 700; }
@@ -492,3 +491,42 @@
 .dlg-object { display: grid; gap: 4px; min-width: 0; padding: 6px 8px; border-left: 3px solid #f0b35a; background: #f0b35a14; }
 .dlg-object b, .dlg-object button { overflow-wrap: anywhere; }
 .dlg-object button { text-align: left; }
+
+/* ZN-2 (docs/166): one outline and one colour per kind of node; from afar, its sign in large. */
+.term-node.dlg-node rect.dlg-hit, .term-node.dlg-node:focus-visible rect.dlg-hit, .term-node.dlg-node:focus-visible rect.dlg-band, .term-node.dlg-node.is-selected rect.dlg-band { stroke: none; }
+.term-node.dlg-node rect.dlg-hit { fill: transparent; }
+.dlg-shape { fill: #172833; stroke-width: 1.6; stroke-linejoin: round; }
+.dlg-node rect.dlg-band { stroke: none; }
+.dlg-node.is-selected .dlg-shape { fill: #213a49; stroke: #ffd98a !important; stroke-width: 2.6; }
+.dlg-node:focus-visible { outline: none; }
+.dlg-node:focus-visible .dlg-shape { stroke-width: 3; }
+.dlg-node .term-node-text, .dlg-out-detail { pointer-events: none; }
+.dlg-node .term-node-text.is-warning { fill: #f0b35a; }
+.dlg-out-detail { fill: #7f97a3; font-size: 10px; }
+.dlg-out-label { font-weight: 600; }
+.term-edge.dlg-back { stroke: #c9d3da; stroke-dasharray: 6 3; }
+.term-edge.is-near { stroke-width: 2.4; }
+.dlg-far { display: none; pointer-events: none; }
+.dlg-far text { fill: #e3ecf1; font-size: 17px; font-weight: 600; }
+.dlg-far .dlg-far-title { fill: #0b141a; font-size: 17px; font-weight: 700; }
+.dlg-graph.is-far .dlg-near { display: none; }
+.dlg-graph.is-far .dlg-far { display: inline; }
+.dlg-graph.is-far .term-edge { stroke-width: 2.4; }
+.dlg-badge { width: 26px; height: 18px; flex: none; }
+.dlg-badge text { font-size: 38px; fill: #0b141a; }
+.dlg-tool-family { display: inline-flex; gap: 2px; padding-right: 5px; margin-right: 3px; border-right: 1px solid #263844; }
+.dlg-tool-family:last-child { border-right: 0; }
+.dlg-node-title { display: flex; align-items: center; gap: 6px; }
+.dlg-drop-menu { display: grid; grid-template-columns: 1fr 1fr; min-width: 250px; }
+.dlg-drop-menu b { grid-column: 1 / -1; }
+.dlg-cards li { display: grid; gap: 4px; padding: 6px; border: 1px solid #263844; border-radius: 6px; }
+.dlg-card-head { display: flex; align-items: center; gap: 4px; }
+.dlg-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
+.dlg-chips select { max-width: 100%; width: auto; }
+.dlg-chip { display: inline-flex; max-width: 100%; }
+.dlg-chip button { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dlg-chip button:last-child { flex: none; }
+.dlg-sends li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 0; border-bottom: 1px solid #1d2c36; }
+.dlg-sends li > .dlg-chips { flex: 1 1 100%; }
+.dlg-try { display: grid; gap: 4px; }
+.dlg-test-truths { display: grid; gap: 2px; }

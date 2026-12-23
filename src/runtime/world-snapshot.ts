@@ -206,8 +206,10 @@ export const worldSnapshotSchema = z.strictObject({
   })),
   /** Lot DG-1 (docs/98): the dialogues running, and the faces their nodes show; absent while none runs. */
   dialogues: z.optional(z.strictObject({
-    runs: z.array(z.strictObject({ dialogue: id, node: id, until: z.optional(finite), seq: z.optional(z.int().check(z.gte(-1))) })).check(z.maxLength(32)),
+    runs: z.array(z.strictObject({ dialogue: id, node: id, until: z.optional(finite), seq: z.optional(z.int().check(z.gte(-1))),
+      loops: z.optional(z.record(id, z.int().check(z.gte(0)))), rest: z.optional(finite) })).check(z.maxLength(32)),
     faces: z.optional(z.partialRecord(z.enum(aiCastIds), z.strictObject({ face: z.enum(faceIds), until: finite }))),
+    picks: z.optional(z.record(z.string().check(z.maxLength(140)), z.int().check(z.gte(1)))),
   })),
   /** LIENS-15: a reaction ended the play, for this reason (empty: none given). */
   failure: z.optional(z.string().check(z.maxLength(80))),
