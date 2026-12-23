@@ -71,7 +71,7 @@ export const BARRIER_COLORS = ['grey', 'black', 'white', 'yellow', 'red', 'metal
 export const GLOW_KINDS = ['dots', 'strip'] as const;
 /** Colours of glowing lines: LED colours. */
 export const GLOW_COLORS = ['white', 'warm', 'blue', 'green', 'red', 'amber'] as const;
-export const ROUTE_LIMITS = { routes: 64, points: 64, anchors: 16, segment: 0.02, tubePoints: 32, signals: 8, bodies: 64 } as const;
+export const ROUTE_LIMITS = { routes: 128, points: 64, anchors: 16, segment: 0.02, tubePoints: 32, signals: 8, bodies: 64 } as const;
 
 const groundPoint = z.tuple([coordinate, coordinate]);
 /**

@@ -4,7 +4,7 @@ import {
 import { sideOf } from '../content/fitting-place';
 import { cuts, supplied, withoutSupply, withSupply } from '../content/fitting-supply';
 import { usualPorts } from '../content/fitting-usual';
-import { wirable, wire, wiringNote } from '../content/fitting-wiring';
+import { plugCount, wirable, wire, wiringNote } from '../content/fitting-wiring';
 import { lacksSource, withPost } from '../content/post-place';
 import { FAULT_AFTER, withFault } from '../content/line-fault';
 import { withGuard } from '../content/line-guard';
@@ -43,6 +43,14 @@ export function fittingsSection(entity: Entity, room: Room, edit: RoomEdit): HTM
     }, entity.id);
     const kept = now.entities.find(item => item.id === entity.id);
     if (kept) box.replaceWith(fittingsSection(kept, now, edit));
+  };
+  /** « 2 sur 5 branchés »: of this object, and of all that is plugged in on the level. */
+  const counted = () => {
+    const own = plugCount(room, [entity.id]), all = plugCount(room, wirable(room));
+    if (!all.points) return [];
+    const line = el('p', { className: 'hint' }, `${own.points ? `Points branchés : ${own.plugged} sur ${own.points}. ` : ''}Dans le niveau : ${all.plugged} sur ${all.points}.`);
+    line.dataset.plugCount = `${own.plugged}/${own.points}`;
+    return [line];
   };
   /** Plugs all these machines in; the room is touched only if something is laid or added. */
   const plugAll = (ids: (room: Room) => readonly string[]) => {
@@ -117,7 +125,7 @@ export function fittingsSection(entity: Entity, room: Room, edit: RoomEdit): HTM
       every.onclick = () => plugAll(() => [entity.id]);
       box.append(el('div', { className: 'platform-choices' }, every, ...postRow()));
     }
-    box.append(wayRow(), status);
+    box.append(...counted(), wayRow(), status);
     return box;
   }
   const one = el('button', { type: 'button', className: 'platform-choice', title: 'Chaque point de cette machine va à la source la plus proche ; si elle n’en a aucun, ceux qu’il lui faut d’habitude sont ajoutés.' }, 'Tout brancher');
@@ -133,7 +141,7 @@ export function fittingsSection(entity: Entity, room: Room, edit: RoomEdit): HTM
   const usual = usualPorts(entity);
   const near = (kind: FittingKind) => belt || !isPort(kind) || usual.includes(kind) || !!entity.fittings?.some(item => item.kind === kind);
   const kinds = fittingsFor(entity), others = kinds.filter(kind => !near(kind));
-  box.append(quick, ...kinds.filter(near).map(line));
+  box.append(quick, ...counted(), ...kinds.filter(near).map(line));
   if (others.length) {
     const more = el('details', { className: 'fitting-more', open: othersOpen }, el('summary', {}, `Autres branchements (${others.length})`), ...others.map(line));
     more.ontoggle = () => { othersOpen = more.open; };

@@ -50,6 +50,7 @@ test('Options et branchements : une armoire, un point relié à une borne en un 
   await expect(options.locator('[data-plug-to="power"]')).toHaveValue('borne');
   await options.locator('[data-plug="power"]').click();
   await expect(options.locator('[data-unplug="power"]')).toBeVisible();
+  await expect(options.locator('[data-plug-count]')).toHaveAttribute('data-plug-count', '1/1');
   // The post cuts it: a switch, and a wire like any other; both go when it is unplugged.
   await options.locator('[data-supply="power"]').check();
   await expect(options.locator('[data-supply="power"]')).toBeChecked();

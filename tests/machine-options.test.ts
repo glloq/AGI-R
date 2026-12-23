@@ -4,7 +4,7 @@ import '../src/runtime/families-all';
 import { fittingBodies } from '../src/content/fitting-place';
 import { FITTINGS, fittingsFor, gives, isPort, otherEnd, plug, plugsOf, plugTargets, portsOf, unplug, withFitting, type PortKind } from '../src/content/fittings';
 import { usualFittings, usualPorts } from '../src/content/fitting-usual';
-import { wirable, wire, wiringNote } from '../src/content/fitting-wiring';
+import { plugCount, wirable, wire, wiringNote } from '../src/content/fitting-wiring';
 import { supplied, withoutSupply, withSupply } from '../src/content/fitting-supply';
 import { withCounter, withSensor } from '../src/content/part-sensors';
 import { additionsOf, withoutAddition } from '../src/content/machine-additions';
@@ -21,6 +21,7 @@ import { insertPrefab } from '../src/content/prefabs';
 import { productionLines } from '../src/content/production-line';
 import type { Entity, Room } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
+import { cubesRoom } from '../src/content/maps/cubes';
 import { usineRoom } from '../src/content/maps/usine';
 import { followTubes } from '../src/content/tube-follow';
 import { World } from '../src/runtime/world';
@@ -114,6 +115,18 @@ describe('everything plugged in one click (USINE-3)', () => {
     const again = wire(wired, wirable(wired));
     expect(again.room).toBe(wired);
     expect(wiringNote(again)).toBe('Rien de plus à brancher.');
+  });
+
+  it('has room for every point of the two maps of the factory, and counts them', () => {
+    for (const map of [usineRoom(), cubesRoom()]) {
+      const before = plugCount(map, wirable(map));
+      expect(before.plugged).toBeLessThan(before.points);
+      const made = wire(map, wirable(map));
+      expect(made.left).toEqual([]);
+      const after = plugCount(made.room, wirable(made.room));
+      expect(after.plugged).toBe(after.points);
+      roomSchema.parse(made.room);
+    }
   });
 
   it('says what is missing, and plugs the rest', () => {

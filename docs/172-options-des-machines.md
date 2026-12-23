@@ -15,7 +15,7 @@ Demande de greg (2026-12-23) : des machines de production pour les cubes, une ar
 - Le tracé suit sa machine : déplacée, tournée, agrandie, ou point changé de côté (`followPlug`, appelé par `tube-follow.ts`). Une option retirée emporte son tracé.
 - Sources : la **borne de branchement** (`utility-post`) a les neuf points. Le tableau de disjoncteurs, le compresseur, la bouteille de gaz, la cuve, la citerne, la pompe et le ventilateur centrifuge ont chacun le leur.
 - Rien ne circule dedans : la marche des machines reste dans les fils d'Orchestrer.
-- Un niveau peut avoir 64 tracés au lieu de 32 ; ils restent dessinés en un seul mesh.
+- Un niveau peut avoir 128 tracés (64 avant le lot 31, 32 à l'origine) ; ils restent dessinés en un seul mesh.
 
 ## Tous les branchements prévus (lot 25)
 
@@ -46,7 +46,7 @@ Demande de greg (2026-12-23, 20 h 01) : « chercher à prévoir tous les branche
 - La borne a les neuf points : quatre devant, quatre sur ses côtés, l'extraction dessus. La baie serveur, la baie de calcul et le panneau de brassage donnent le réseau ; le transformateur et l'onduleur, l'électricité ; la grille de caniveau, l'évacuation.
 - Presse, élévateur et pousseur n'ont rien derrière leurs points : une petite plaque les porte (`open` du modèle).
 - Dans la fiche, les points habituels de la machine sont en tête, les autres repliés sous « Autres branchements ».
-- Un niveau déjà fait garde ses machines telles quelles. La limite de 64 tracés reste : une grande ligne ne se branche pas forcément en entier.
+- Un niveau déjà fait garde ses machines telles quelles. Depuis le lot 31, un niveau peut avoir 128 tracés, assez pour tout brancher : l'Usine en compte 56 une fois toutes ses machines reliées, l'atelier des cubes 60. La fiche dit combien de points sont branchés, sur la machine et dans le niveau.
 
 ## Tapis, station de charge et terminal (lot 26)
 
