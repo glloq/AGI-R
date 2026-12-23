@@ -154,6 +154,39 @@ describe('the pusher that sorts the pieces (USINE-3)', () => {
   });
 });
 
+describe('the lift and the gate (USINE-3)', () => {
+  const source = { id: 'source', label: 'Source', position: [-3, 2, 0], size: [0.7, 1, 0.7], color: '#5b8bb0', solid: false, mechanism: { type: 'part-source', shape: 'cube', colors: ['#ff0000'], count: 5, every: 1, size: 0.24 } };
+  const low = belt({ position: [-2, 0.45, 0], size: [4.6, 0.1, 0.6] });
+  const lift = (more: object = {}) => ({ id: 'lift', label: 'Élévateur', model: 'part-lift', position: [0, 1.3, 0], size: [1, 2.6, 1.1], color: '#f2c230', solid: true, mechanism: { type: 'part-station', seconds: 2, passage: 'lift' }, ...more });
+  const high = (speed = 0.6) => belt({ id: 'haut', label: 'Haut', position: [2.5, 1.85, 0], size: [3.96, 0.1, 0.6], mechanism: { type: 'conveyor', axis: 'x', speed } });
+  const step = (world: World, seconds: number) => { for (let k = 0; k < 60 * seconds; k++) world.step(0, 0, 1 / 60); return world.parts!.parts.filter(part => part.state !== 'waiting'); };
+
+  it('takes the pieces up to the belt above, and Orchestrer follows them there', () => {
+    const laid = room([low, high(), source, lift()]);
+    const parts = step(new World(laid), 11);
+    const above = parts.filter(part => part.at[0] > 0.52);
+    expect(above.length).toBeGreaterThan(1);
+    for (const part of above) expect(part.at[1]).toBeCloseTo(2.02, 1);
+    expect(productionLines(laid)[0]!.warnings.map(item => item.text).join()).not.toMatch(/Aucun tapis/);
+    expect(productionLines(laid)[0]!.sections.flatMap(section => section.steps).map(item => item.title)).toContain('Élévateur');
+    expect(productionLines(room([low, source, lift()]))[0]!.warnings.map(item => item.text).join()).toMatch(/Aucun tapis en haut/);
+  });
+
+  it('keeps the piece while the belt above is full, and those behind wait on their belt', () => {
+    const parts = step(new World(room([low, high(0), source, lift()])), 40);
+    expect(parts.filter(part => part.at[0] > 0.5)).toHaveLength(1);
+    expect(parts.filter(part => part.at[1] < 0.4)).toHaveLength(0);
+  });
+
+  it('stopped, a gate holds the pieces; started again, it lets them go', () => {
+    const laid = room([belt(), source, { id: 'butee', label: 'Butée', model: 'part-gate', position: [0, 0.55, 0], size: [0.5, 1.1, 1], color: '#5b8bb0', solid: true, mechanism: { type: 'part-station', seconds: 0.2 } },
+      { id: 'inter', label: 'Inter', position: [5, 1, 5], size: [0.3, 0.3, 0.3], color: '#ffffff', solid: false, mechanism: { type: 'switch', initial: false } }], [{ from: 'inter', to: 'butee', input: 'in' }]);
+    expect(Math.max(...step(new World(laid), 20).map(part => part.at[0]))).toBeLessThan(0.1);
+    const open = { ...laid, entities: laid.entities.map(entity => entity.id === 'inter' ? { ...entity, mechanism: { type: 'switch' as const, initial: true } } : entity) } as Room;
+    expect(Math.max(...step(new World(open), 11).map(part => part.at[0]))).toBeGreaterThan(1);
+  });
+});
+
 describe('the line of sorting and packing, ready to lay (USINE-3)', () => {
   it('packs the cubes, takes the red ones out by the side, and lights its lamp at each carton', () => {
     const laid = roomSchema.parse(insertPrefab(room([]), 'pack-line', [0, 0, 0]));

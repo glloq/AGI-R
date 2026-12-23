@@ -269,7 +269,7 @@ export const mechanismFields: MechanismFields = {
   },
   'part-station': {
     seconds: { ...seconds('Durée du travail', 0.2, 60), help: 'Pour une machine que les pièces traversent : le temps qu’elles mettent au moins, sans dépasser la vitesse du tapis.' },
-    passage: { kind: 'choice', label: 'Passage des pièces', fallback: 'stop', options: [['stop', 'S’arrêtent au milieu'], ['top', 'Tombent dedans par le dessus'], ['through', 'Traversent sans s’arrêter'], ['push', 'Sont poussées hors du tapis']] },
+    passage: { kind: 'choice', label: 'Passage des pièces', fallback: 'stop', options: [['stop', 'S’arrêtent au milieu'], ['top', 'Tombent dedans par le dessus'], ['through', 'Traversent sans s’arrêter'], ['push', 'Sont poussées hors du tapis'], ['lift', 'Sont montées sur un tapis plus haut']] },
     shape: line, color: line, part: line, partColor: line,
   },
   'part-merge': {

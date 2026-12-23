@@ -113,6 +113,10 @@ export function partsSection(entity: Entity, update: Update, room?: Room, edit?:
       section.append(hint('Placez-le au-dessus d’un convoyeur, et un second convoyeur derrière lui : les pièces choisies y sont poussées, les autres continuent. Un fil vers sa « marche » le commande aussi.'));
       return done();
     }
+    if (mechanism.passage === 'lift') {
+      section.append(hint('Un convoyeur entre en bas, un second part en haut, juste devant : la pièce y est posée. S’il est plein, elle attend.'));
+      return done();
+    }
     section.append(pick('En ressort', 'shape', mechanism.shape ?? '', [['', 'La même forme'], ...shapes]));
     section.append(pick('Couleur', 'color', mechanism.color ? 'set' : '', [['', 'La même couleur'], ['set', 'Repeinte en']]));
     const select = section.querySelector<HTMLSelectElement>('[data-parts="color"]')!;

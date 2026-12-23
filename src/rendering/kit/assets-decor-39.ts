@@ -1,14 +1,15 @@
+import { Matrix4 } from 'three';
 import { sourcePorts } from '../../content/fittings';
 import { port } from './fittings';
-import { PUSHED } from '../../content/parts';
+import { liftAt, LIFT_HIGH, PUSHED } from '../../content/parts';
 import { HIDDEN, hood, place, puff, rigOf, smooth, still, warning, X, Y, Z, type Model } from './machine-rig';
 import { Mesher, rgb, type RGB, type Vec3 } from './mesher';
 import { alarm, black, copper, darkSteel, glass, hazard, shades, skin, steel, white, type Builder } from './parts';
 
 /*
  * Lot 39 of the kit (lot USINE-3, docs/172): what goes with the machines of a production line: the
- * sensor that sees its pieces go by, the post that brings its fluids and its current, and five more
- * machines: drill, laser marker, labeller, carton packer and pusher. They stand astride a belt 60 cm
+ * sensor that sees its pieces go by, the post that brings its fluids and its current, and nine more
+ * machines, from the drill to the lift. They stand astride a belt 60 cm
  * wide along x whose top is at 50 cm, like those of lot 37.
  */
 
@@ -291,8 +292,170 @@ const pusher: Model = {
   },
 };
 
+/** A plate across the belt, down while it is stopped: it holds back the piece that is before it. */
+const gate: Model = {
+  size: [0.5, 1.1, 1],
+  build(color) {
+    const c = shades(color);
+    const m = new Mesher();
+    for (const side of [-1, 1] as const) {
+      m.box([0, 0.05, side * 0.42], [0.5, 0.1, 0.16], darkSteel);
+      m.box([0.17, 0.57, side * 0.42], [0.14, 0.94, 0.12], c.base);
+      m.face([0.1 - skin, 0.6, side * 0.42], [0, 0.3, 0.05], 0, -1, hazard);
+    }
+    m.box([0.17, 1.03, 0], [0.18, 0.14, 0.96], c.base);
+    m.prism([0.17, 0, 0], 1, 0.8, 0.97, 0.06, 8, darkSteel);
+    const plate = new Mesher();
+    plate.box([0, 0.1, 0], [0.03, 0.2, 0.6], white);
+    for (let k = 0; k < 4; k++) for (const side of [-1, 1] as const) plate.face([side * (0.015 + skin), 0.1, (k - 1.5) * 0.15], [0, 0.2, 0.075], 0, side, alarm);
+    plate.prism([0, 0, 0], 1, 0.2, 0.4, 0.03, 6, steel);
+    return [m, plate];
+  },
+  pose({ going }, out) {
+    place(out[0]!, 0, 0, 0);
+    place(out[1]!, 0.17, 0.52 + 0.25 * smooth(going), 0);
+  },
+};
+
+const SPARKS = 4;
+const joint = new Matrix4();
+/** Two torches, one on each side: they come down on the edges of the piece and follow them, in sparks. */
+const welder: Model = {
+  size: [1.2, 1.6, 1.2],
+  build(color) {
+    const c = shades(color);
+    const m = new Mesher();
+    feet(m, 1.2, 0.6);
+    for (const side of [-1, 1]) {
+      m.box([0, 0.38, side * 0.5], [1.14, 0.56, 0.16], c.base);
+      m.prism([0, 0, side * 0.5], 1, 0.66, 1.06, 0.1, 8, darkSteel);
+      // The coils of wire, one at each end.
+      m.prism([side * 0.42, 0.76, 0], 2, side * 0.42, side * 0.54, 0.1, 10, copper);
+      m.prism([side * 0.42, 0.76, 0], 2, side * 0.41, side * 0.55, 0.04, 6, black);
+    }
+    // The hood that takes the smoke, held at the back.
+    m.box([0, 1.1, -0.57], [0.16, 0.88, 0.06], c.dark);
+    m.hexahedron([[-0.42, 1.36, -0.42], [0.42, 1.36, -0.42], [-0.16, 1.54, -0.2], [0.16, 1.54, -0.2], [-0.42, 1.36, 0.42], [0.42, 1.36, 0.42], [-0.16, 1.54, 0.2], [0.16, 1.54, 0.2]], c.light);
+    m.box([0, 1.57, 0], [0.32, 0.06, 0.4], darkSteel);
+    m.box([0, 1.45, -0.5], [0.12, 0.12, 0.2], c.dark);
+    warning(m, -0.52, 0.52, 0.2, 0.08, 0.58);
+    const foot = () => {
+      const f = new Mesher();
+      f.prism([0, 0, 0], 1, 0, 0.09, 0.09, 8, c.base);
+      for (const x of [-0.07, 0.07]) f.box([x, 0.13, 0], [0.03, 0.12, 0.1], c.base);
+      return f;
+    };
+    const torch = (side: number) => {
+      const t = new Mesher();
+      t.box([0, 0, -side * 0.12], [0.1, 0.09, 0.36], c.base);
+      t.prism([0, 0, 0], 2, Math.min(-side * 0.3, -side * 0.43), Math.max(-side * 0.3, -side * 0.43), 0.034, 6, darkSteel);
+      t.prism([0, 0, 0], 2, Math.min(-side * 0.43, -side * 0.52), Math.max(-side * 0.43, -side * 0.52), 0.018, 6, copper);
+      return t;
+    };
+    const spark = () => { const s = new Mesher(); s.box([0, 0, 0], [0.07, 0.012, 0.012], hazard); s.box([0, 0, 0], [0.012, 0.07, 0.012], white); return s; };
+    return [m, foot(), torch(-1), foot(), torch(1), ...Array.from({ length: SPARKS }, spark)];
+  },
+  pose({ share, run }, out) {
+    const down = hold(share, 0.02, 0.98, 0.16);
+    const go = Math.max(0, Math.min(1, (share - 0.2) / 0.6));
+    place(out[0]!, 0, 0, 0);
+    ([[-1, 1], [1, 3]] as const).forEach(([side, at], k) => {
+      // There and back along the edge, one against the other.
+      const yaw = down * 0.26 * (k ? 1 : -1) * Math.cos(2 * Math.PI * go);
+      place(out[at]!, 0, 1.04, side * 0.5, Y, yaw);
+      out[at + 1]!.copy(out[at]!).multiply(place(joint, 0, 0.14, 0, X, -side * (-0.25 + 0.95 * down)));
+      for (let n = 0; n < SPARKS / 2; n++) {
+        const t = (run * 4 + n / 2 + k / 4) % 1, a = n * 3 + k * 2 + Math.floor(run * 4) * 1.7;
+        place(out[5 + k * 2 + n]!, -side * Math.sin(yaw) * 0.42 + 0.14 * t * Math.cos(a), 0.78 + 0.12 * t, side * 0.1 + 0.14 * t * Math.sin(a), Z, run * 9 + n, share > 0.18 && share < 0.82 ? 1 - 0.7 * t : HIDDEN);
+      }
+    });
+  },
+};
+/** The needle of a large dial goes up while the piece is weighed. */
+const scale: Model = {
+  size: [0.8, 1.5, 1],
+  build(color) {
+    const c = shades(color);
+    const m = new Mesher();
+    feet(m, 0.8, 0.5);
+    m.box([0, 0.26, 0], [0.6, 0.34, 0.5], c.base);
+    m.box([0, 0.52, -0.42], [0.2, 0.9, 0.1], c.base);
+    m.box([0, 0.36, 0.42], [0.56, 0.46, 0.08], c.base);
+    m.prism([0, 1.18, 0], 2, -0.48, -0.36, 0.31, 16, c.base);
+    m.disc([0, 1.18, -0.36 + skin], 2, 0.27, 16, white, 1);
+    // Its graduations: red at the end.
+    for (let k = 0; k < 9; k++) {
+      const a = (1.25 - k * 0.3125) * Math.PI;
+      const [x, y] = [Math.cos(a), Math.sin(a)];
+      m.orientedBox([x * 0.225, 1.18 + y * 0.225, -0.354], [[x, y, 0], [-y, x, 0], [0, 0, 1]], [k % 4 ? 0.018 : 0.03, 0.007, 0.004], k > 6 ? alarm : darkSteel);
+    }
+    m.box([0, 1.02, -0.354], [0.16, 0.06, 0.008], darkSteel);
+    m.face([0, 1.02, -0.35 + skin], [0.12, 0.035, 0], 2, 1, green);
+    m.box([0, 0.48, 0.464], [0.3, 0.13, 0.012], darkSteel);
+    m.face([0, 0.48, 0.47 + skin], [0.25, 0.08, 0], 2, 1, green);
+    warning(m, -0.26, 0.26, 0.19, 0.06, 0.46);
+    const needle = new Mesher();
+    needle.box([0.08, 0, 0], [0.26, 0.018, 0.01], alarm);
+    needle.prism([0, 0, 0], 2, -0.01, 0.012, 0.032, 8, darkSteel);
+    return [m, needle];
+  },
+  pose({ share }, out) {
+    place(out[0]!, 0, 0, 0);
+    // It overshoots a little, settles, and falls back.
+    const t = share < 0 ? 0 : share < 0.8 ? 1 - Math.exp(-share * 9) * Math.cos(share * 22) : 1 - smooth((share - 0.8) / 0.2);
+    place(out[1]!, 0, 1.18, -0.34, Z, (1.25 - 0.85 * t) * Math.PI);
+  },
+};
+
+/** Two pads take the piece by its sides; their beam goes up its columns, then carries it ahead, onto the belt above. */
+const lift: Model = {
+  size: [1, 2.6, 1.1],
+  build(color) {
+    const c = shades(color);
+    const m = new Mesher();
+    feet(m, 1, 0.55);
+    for (const side of [-1, 1]) {
+      for (const x of [-0.42, 0.42]) m.box([x, 1.3, side * 0.47], [0.1, 2.4, 0.1], c.base);
+      m.box([0, 2.52, side * 0.47], [0.94, 0.14, 0.12], c.base);
+      m.box([0, 0.3, side * 0.47], [0.74, 0.3, 0.06], c.base);
+      m.box([0, 1.4, side * 0.47], [0.05, 2.1, 0.05], steel);
+      for (const y of [1.05, 1.75]) m.box([0, y, side * 0.485], [0.74, 0.04, 0.03], hazard);
+    }
+    for (const x of [-0.42, 0.42]) m.box([x, 2.54, 0], [0.1, 0.1, 0.86], c.dark);
+    m.box([-0.15, 2.52, 0.3], [0.3, 0.14, 0.2], darkSteel);
+    warning(m, -0.36, 0.36, 0.3, 0.1, 0.5);
+    const beam = new Mesher();
+    beam.box([0, 0, 0], [0.92, 0.08, 0.12], c.light);
+    for (const side of [-1, 1]) {
+      beam.box([0, 0, side * 0.25], [0.1, 0.06, 0.4], steel);
+      beam.box([0, 0, side * 0.43], [0.16, 0.18, 0.06], darkSteel);
+    }
+    const carriage = new Mesher();
+    carriage.box([-0.08, -0.06, 0], [0.2, 0.05, 0.5], darkSteel);
+    const pad = (side: number) => {
+      const p = new Mesher();
+      p.box([-0.08, -0.17, side * 0.03], [0.06, 0.24, 0.03], steel);
+      p.box([0, -0.3, side * 0.015], [0.22, 0.12, 0.03], black);
+      return p;
+    };
+    return [m, beam, carriage, pad(-1), pad(1)];
+  },
+  pose({ share }, out) {
+    const back = share < 0.68 ? 0 : 1;
+    const { up, ahead } = share < 0 ? { up: 0, ahead: 0 } : back ? { up: 1 - smooth((share - 0.8) / 0.2), ahead: 1 - smooth((share - 0.72) / 0.1) } : liftAt(share);
+    const y = 0.94 + (this.size[1] * LIFT_HIGH - 0.5) * up;
+    const x = 0.55 * ahead;
+    const open = 0.19 - 0.05 * (share < 0 ? 0 : smooth(share / 0.07) - smooth((share - 0.66) / 0.05));
+    place(out[0]!, 0, 0, 0);
+    place(out[1]!, 0, y, 0);
+    place(out[2]!, x, y, 0);
+    place(out[3]!, x, y, -open);
+    place(out[4]!, x, y, open);
+  },
+};
+
 /** Read by Meshs too (`mesh-asset/machine-source.ts`). */
-export const models = { 'part-drill': drill, 'laser-marker': laser, 'part-labeller': labeller, 'carton-packer': packer, 'part-pusher': pusher } as const;
+export const models = { 'part-drill': drill, 'laser-marker': laser, 'part-labeller': labeller, 'carton-packer': packer, 'part-pusher': pusher, 'part-gate': gate, 'part-welder': welder, 'part-scale': scale, 'part-lift': lift } as const;
 
 export const decorLot39Builders = {
   'part-sensor': partSensor, 'utility-post': utilityPost,
