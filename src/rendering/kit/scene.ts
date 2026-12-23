@@ -24,7 +24,7 @@ import { subdivide, type FaceTest } from '../subdivide';
 import { FIXED_CELL } from '../fixed-lights';
 import { NO_OUTLINE, OUTLINE_APART, OUTLINE_WHOLE, inkedFoot, outlinedEntity } from '../outline';
 import { patchTones } from '../bd-tones';
-import { FOOT, FOOT_ITEMS, footOf, patchFeet, RIM, rimCuts, rimOf, setFoot, splitBands, type ShellBox } from '../ink-feet';
+import { edgeShade, FOOT, FOOT_ITEMS, footOf, patchFeet, RIM, rimCuts, rimOf, setFoot, SHADE, splitBands, type EdgeShade, type ShellBox } from '../ink-feet';
 
 /** Group data: the handle a turning control turns instead of the whole object (lot ACT-2, view.ts). */
 export const TURNING_PART = 'agirTurningPart';
@@ -145,9 +145,10 @@ class BatchBuffer {
   /**
    * Appends a painted face moved to `offset` (UVs are already in world texture repeats).
    * `height`: the height of its box, when its foot takes ink. `shell`: the walls of the room, when
-   * the face is a wall's (its corners and the line under the ceiling, lot GR-7).
+   * the face is a wall's (its corners and the line under the ceiling, lot GR-7). `shade`: its edges
+   * that take the soft shade of the room's corners (COINS-1).
    */
-  appendPatch(patch: FacePatch, offset: readonly number[], height?: number, shell?: readonly ShellBox[], origin: readonly number[] = offset, ceiling?: number) {
+  appendPatch(patch: FacePatch, offset: readonly number[], height?: number, shell?: readonly ShellBox[], origin: readonly number[] = offset, shade?: EdgeShade, ceiling?: number) {
     // Beside a doorway, the face is cut under the lintel: its end takes a line below only (RENDU-1b).
     // A slanted side (CONDUITS-13) is no rectangle: never cut in bands, its lines follow its edges.
     if (shell && ceiling === undefined && !patch.edges) {
@@ -157,7 +158,7 @@ class BatchBuffer {
         let top = -Infinity;
         for (let i = 1; i < world.length; i += 3) top = Math.max(top, world[i]!);
         const bands = splitBands(patch.positions, patch.uvs, patch.normals, cuts.map(cut => cut - origin[1]!));
-        for (const band of bands) this.appendPatch({ ...patch, ...band }, offset, height, shell, origin, top);
+        for (const band of bands) this.appendPatch({ ...patch, ...band }, offset, height, shell, origin, shade, top);
         return;
       }
     }
@@ -173,11 +174,14 @@ class BatchBuffer {
     if (inked) this.footed(count);
     if (inked || this.feet.length) {
       // The rim is measured on the face where it stands in the room.
-      const rim = shell ? rimOf(patch.positions.map((value, index) => value + origin[index % 3]!), patch.normals.slice(0, 3), shell, ceiling) : undefined;
+      const rim = shell ? rimOf(patch.positions.map((value, index) => value + origin[index % 3]!), patch.normals.slice(0, 3), shell, ceiling, shade) : undefined;
       const edges = patch.edges;
       for (let i = 0, v = 0; i < patch.positions.length; i += 3, v++) {
         if (edges) this.feet.push(height === undefined || Math.abs(patch.normals[i + 1]!) >= 0.5 ? 0 : edges[v * 2]! + 1);
-        else this.feet.push(height === undefined ? 0 : footOf(patch.positions[i + 1]!, patch.normals[i + 1]!, height));
+        else {
+          const foot = height === undefined ? 0 : footOf(patch.positions[i + 1]!, patch.normals[i + 1]!, height);
+          this.feet.push(foot && shade?.foot ? foot - 1 + SHADE : foot);
+        }
         if (rim) this.feet.push(edges && rim[v * 3] ? edges[v * 2 + 1]! + RIM : rim[v * 3]!, rim[v * 3 + 1]!, rim[v * 3 + 2]!);
         else this.feet.push(0, 0, 0);
       }
@@ -298,6 +302,8 @@ export class KitLibrary {
    * builds: their faces ink the corners of the room and the line under the ceiling (lot GR-7).
    */
   shell: readonly ShellBox[] = [];
+  /** The slabs over the walls (`ceilingsOf`), set with the shell: the top of a wall is shaded under one only. */
+  ceilings: readonly Entity[] = [];
   /**
    * Objects laid on another object of their assembly (lot RENDU-1, set by the view): no foot line,
    * the assembly has one contour and no line inside.
@@ -314,6 +320,11 @@ export class KitLibrary {
     return (entity.structure === 'wall' || entity.structure === 'pillar' || entity.structure === 'lintel') && !entity.tilt && entity.mesh?.outline !== false ? this.shell : undefined;
   }
 
+  /** The edges of this wall that take the soft shade of the room's corners (COINS-1). */
+  private shaded(entity: Entity) {
+    return this.rimmed(entity) && edgeShade(entity, this.footed(entity), this.ceilings);
+  }
+
   /** Painted box of a surfaced entity: one mesh per material, faces exactly on the collider. */
   private surfaced(entity: Entity) {
     const group = new Group();
@@ -321,7 +332,7 @@ export class KitLibrary {
     for (const patch of surfacePatches(entity)) {
       let buffer = byMaterial.get(patch.material);
       if (!buffer) byMaterial.set(patch.material, buffer = new BatchBuffer());
-      buffer.appendPatch(patch, [0, 0, 0], this.footed(entity) ? entity.size[1] : undefined, this.rimmed(entity), entity.position);
+      buffer.appendPatch(patch, [0, 0, 0], this.footed(entity) ? entity.size[1] : undefined, this.rimmed(entity), entity.position, this.shaded(entity));
     }
     for (const [material, buffer] of byMaterial) {
       const geometry = buffer.geometry()!;
@@ -529,7 +540,8 @@ export class KitLibrary {
       const ink = outlinedEntity(entity) ? 'object' : 'shell';
       const foot = this.footed(entity);
       if (entity.surface) {
-        for (const { patch, zone } of faces.get(entity)!) batch(`${zone}~surface|${cast}|${patch.material}|${ink}`).appendPatch(patch, entity.position, foot ? entity.size[1] : undefined, this.rimmed(entity));
+        const shade = this.shaded(entity);
+        for (const { patch, zone } of faces.get(entity)!) batch(`${zone}~surface|${cast}|${patch.material}|${ink}`).appendPatch(patch, entity.position, foot ? entity.size[1] : undefined, this.rimmed(entity), entity.position, shade);
         continue;
       }
       if (entity.finish && !entity.model) {

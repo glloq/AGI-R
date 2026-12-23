@@ -100,7 +100,7 @@ test('murs, sols et plafonds gardent une lumière continue, sans anneau autour d
     expect(surfaces.material('concrete')).toBe(wall);
     expect(surfaces.material('concrete|0.4|0').userData.agiBdTones).toBeUndefined();
     // A built-in wall also carries the light default grain (grain-lite.ts): its anchors are in the shader.
-    expect(compile(wall, `#include <common>\nvoid main() {\n#include <map_fragment>\n#include <roughnessmap_fragment>\n#include <lights_physical_fragment>\n${ANCHOR}\n#include <tonemapping_fragment>\n}`).fragmentShader).not.toContain('agiToneFlat');
+    expect(compile(wall, `#include <common>\nvoid main() {\n#include <map_fragment>\n#include <roughnessmap_fragment>\n#include <lights_physical_fragment>\n#include <aomap_fragment>\n${ANCHOR}\n#include <tonemapping_fragment>\n}`).fragmentShader).not.toContain('agiToneFlat');
     surfaces.dispose();
   } finally {
     vi.unstubAllGlobals();

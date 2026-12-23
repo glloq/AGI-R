@@ -75,7 +75,7 @@ export class SurfaceLibrary {
     material.name = `surface:${key}`;
     // No flat tones on walls, floors and ceilings (LUMIERE-3, docs/170, ADR 0242): on a large plain
     // face each step of the light draws a ring round its lamp. The objects keep them (bd-tones.ts).
-    patchFeet(material);
+    patchFeet(material, true);
     this.materials.set(key, material);
     return material;
   }
