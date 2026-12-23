@@ -152,7 +152,8 @@ function routes(): RouteData[] {
     frame('zone-broyeur-presse', 1.6, -4.85, 5.55, -3.15),
     frame('zone-bras', 11.75, -3.4, 14.6, -1.9),
     frame('zone-quai', 14.8, -5.4, 19.4, 0.2),
-    frame('zone-pieces', -9.9, 1.6, -7.35, WALL - 0.15, { color: 'white', width: 0.08 }),
+    // Open along the wall, where the shelves stand.
+    line('zone-pieces', [[-9.9, WALL - 0.15], [-9.9, 1.6], [-7.35, 1.6], [-7.35, WALL - 0.15]], { color: 'white', width: 0.08 }),
     frame('zone-outils', -4.95, 1.6, -1.72, WALL - 0.15, { color: 'white', width: 0.08 }),
     frame('zone-reunion-debout', 4.1, 1.6, 7.3, WALL - 0.15, { color: 'white', width: 0.08 }),
     // The fire pipe comes up the west wall and runs down the middle; a branch on each side of it.

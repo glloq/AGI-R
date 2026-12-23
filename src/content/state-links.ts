@@ -30,7 +30,7 @@ export interface LinkTarget {
 export function linkTargets(room: LinkRoom): LinkTarget[] {
   const out: LinkTarget[] = [];
   for (const entity of reactionObjects(room)) {
-    for (const [input, type] of Object.entries(ports[entity.mechanism!.type].inputs ?? {})) {
+    for (const [input, type] of Object.entries((entity.mechanism && ports[entity.mechanism.type].inputs) ?? {})) {
       if (reactionsCommanding(room, entity.id, input).length) continue;
       const taken = room.links.find(link => link.to === entity.id && link.input === input)?.from;
       out.push({ key: `${entity.id}/${input}`, entity: entity.id, input, label: actionText(room, entity, input), type: type as 'boolean' | 'number', ...(taken ? { taken } : {}) });
