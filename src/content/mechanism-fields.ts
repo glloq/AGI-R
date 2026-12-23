@@ -249,8 +249,8 @@ export const mechanismFields: MechanismFields = {
     sides: elsewhere('Inspecteur › Convoyeur'),
     look: elsewhere('Inspecteur › Convoyeur'),
     tint: elsewhere('Inspecteur › Convoyeur'),
-    legs: elsewhere('Outils › Industrie'),
-    sidesOpen: elsewhere('Outils › Industrie'),
+    legs: elsewhere('Outils › Plateformes › Tapis roulants'),
+    sidesOpen: elsewhere('Outils › Plateformes › Tapis roulants'),
   },
 };
 

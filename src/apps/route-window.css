@@ -255,13 +255,20 @@
 .door-picker .door-picker-tint { width: 20px; min-height: 20px; border: 1px solid #4c565b; }
 .duct-tints .duct-tint { width: 20px; height: 20px; min-height: 20px; padding: 0; border: 1px solid #4c565b; border-radius: 4px; }
 
-/* « Convoyeur par points » of « Industrie » (lot CONVOYEURS-1). */
+/* « Tapis tracé par points » of « Plateformes » (lots CONVOYEURS-1, TAPIS-3). */
 .conveyor-tool .conveyor-tool-settings { display: grid; gap: 6px; margin: 6px 0; }
 .conveyor-tool .conveyor-tool-settings select { margin-left: 6px; }
 .conveyor-tool [data-conveyor-draw] { width: 100%; margin: 6px 0; padding: 6px 8px; font-weight: 600; }
 .conveyor-tool [data-conveyor-draw][aria-pressed="true"] { outline: 2px solid #f2b13c; }
 .conveyor-tool .route-error { color: #ff8a7a; }
-.conveyor-tool .conveyor-tool-chosen { display: grid; gap: 6px; margin-top: 6px; }
+.conveyor-tool .conveyor-tool-chosen { display: grid; gap: 4px; margin: 6px 0; padding: 6px; border: 1px solid #2c3c45; border-radius: 6px; background: #141e24; }
+.conveyor-tool .conveyor-tool-chosen > * { margin: 0; }
+.conveyor-tool .conveyor-tool-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.conveyor-tool .conveyor-tool-actions button { min-height: 28px; margin: 0; padding: 3px 6px; font-size: 12px; }
+.conveyor-tool .conveyor-tool-actions [data-conveyor-remove] { grid-column: 1 / -1; color: var(--danger, #e06c6c); }
+.conveyor-tool-look summary { cursor: pointer; font-size: 12px; font-weight: 600; }
+.conveyor-tool-look summary small { font-weight: 400; color: var(--muted); }
+.platform-tabs[hidden] { display: none; }
 /* INSPECTEUR-7: small type everywhere in the open tool, a box and its words on one line. */
 .route-settings .line-bar label.line-avoid:not([hidden]) { display: inline-flex; align-items: center; gap: 4px; margin: 0; font-size: 12px; }
 .tools-open .route-empty { font-size: 12px; }

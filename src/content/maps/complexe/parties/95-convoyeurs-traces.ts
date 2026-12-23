@@ -2,7 +2,7 @@
 // a conveyor line laid by points in the hall, along the wall of its mini-games. It starts on the floor (R-01
 // can ride it), climbs a slope to 80 cm, turns along the wall of the red and dark doors, then back towards the middle, and drops what
 // it carries at its end. Guide bars along its edges. A crate starts on it: watch it go up the slope,
-// round both corners, and fall off the end. In the Lab: Outils › Industrie › « convoyeur-hall »,
+// round both corners, and fall off the end. In the Lab: Outils › Plateformes › Tapis roulants › « convoyeur-hall »,
 // drag its points, Page↑ Page↓ on a chosen point, change its dressing (Nu, Grilles, Rebords).
 import type { Entity } from '../../../room';
 import { withConveyorLine, type ConveyorLine } from '../../../conveyor-line';
