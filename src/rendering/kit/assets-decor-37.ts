@@ -275,9 +275,9 @@ const grinder: Model = {
     warning(m, -0.6, 0.6, 1.62, 0.09, 0.53);
     warning(m, -0.6, 0.6, 0.18, 0.08, 0.54);
     // The motor at the side, with its red stop button.
-    m.prism([0.34, 0.5, 0.57], 0, -0.16, 0.16, 0.09, 8, steel);
-    m.box([-0.4, 0.56, 0.555], [0.14, 0.2, 0.03], hazard);
-    m.box([-0.4, 0.56, 0.58], [0.06, 0.06, 0.03], alarm);
+    m.prism([0.34, 0.5, 0.485], 0, -0.16, 0.16, 0.09, 8, steel);
+    m.box([-0.4, 0.56, 0.545], [0.14, 0.2, 0.03], hazard);
+    m.box([-0.4, 0.56, 0.56], [0.06, 0.06, 0.03], alarm);
     const drum = () => {
       const d = new Mesher();
       d.prism([0, 0, 0], 2, -0.5, 0.5, 0.15, 10, steel);
@@ -333,7 +333,7 @@ const press: Model = {
     // The anvil under the belt.
     m.box([0, 0.2, 0], [0.8, 0.4, 0.5], darkSteel);
     const ram = new Mesher();
-    ram.prism([0, 0, 0], 1, 0.3, 1.25, 0.11, 10, white);
+    ram.prism([0, 0, 0], 1, 0.3, 1.15, 0.11, 10, white);
     ram.box([0, 0.24, 0], [1.24, 0.12, 1.24], c.base);
     ram.box([0, 0.09, 0], [0.5, 0.18, 0.5], steel);
     ram.box([0, 0.01, 0], [0.44, 0.02, 0.44], darkSteel);
