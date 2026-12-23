@@ -1,8 +1,9 @@
 import * as T from 'three';
 import type { Entity } from '../../content/room';
-import type { SlimeActor, SlimeHop } from '../../runtime/slimes';
+import { GUN, type SlimeActor, type SlimeHop } from '../../runtime/slimes';
 import { SlimeBatch, type SlimeRenderState } from './batch';
 import { projectedSlimeDiameter, SLIME_JUMPS } from './motion';
+import { SlimeCannons } from './cannons';
 import { createSlimePose, updateSlimePose } from './pose';
 
 /** Seconds of its jump for its squash and stretch: a flight longer than on flat ground stays at its end. */
@@ -18,6 +19,8 @@ export class SlimeLot {
   private readonly poses = new Map<string, SlimeRenderState>();
   private readonly drawn: SlimeRenderState[] = [];
   private readonly eye = new T.Vector3();
+  /** Drawn only once a slime of the room has them (SLIME-4). */
+  private cannons: SlimeCannons | undefined;
 
   constructor(scene: T.Scene) {
     scene.add(this.batch.root);
@@ -26,6 +29,7 @@ export class SlimeLot {
   /** Before the slimes of a picture are posed. */
   begin() {
     this.drawn.length = 0;
+    this.cannons?.begin();
   }
 
   /** Where one is and what it does; returns whether its picture changed. */
@@ -53,15 +57,24 @@ export class SlimeLot {
     state.radius = radius;
     if (actor) actor.travel = 0;
     this.drawn.push(state);
-    return before !== [state.x, state.y, state.z, state.yaw, state.phase, state.gazeX, state.blink, state.color, state.radius, state.visible, state.lod, state.sy].join();
+    let armed = false;
+    if (entity.slime?.laser) {
+      this.cannons ??= new SlimeCannons(this.batch.root);
+      const gun = actor?.gun;
+      // In the editor its sides stay open: the author sees what the slime carries.
+      armed = this.cannons.pose(state, editing ? 1 : (gun?.open ?? 0) / GUN.open, (gun?.charge ?? 0) / GUN.charge);
+    }
+    return armed || before !== [state.x, state.y, state.z, state.yaw, state.phase, state.gazeX, state.blink, state.color, state.radius, state.visible, state.lod, state.sy].join();
   }
 
   end(outline: boolean) {
     this.batch.setOutline(outline);
     this.batch.update(this.drawn);
+    this.cannons?.end();
   }
 
   dispose() {
+    this.cannons?.dispose();
     this.batch.dispose();
   }
 }

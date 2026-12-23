@@ -1563,7 +1563,7 @@ export class View {
     }
     const shots = world.lasers?.shots;
     if (this.laserShow) this.laserShow.update(shots ?? [], this.laserTicks, this.camera, look.laser, this.rig.headSide, this.robot.visible && this.placeholder.visible);
-    else if (look.laser !== undefined || shots?.length) void this.loadLaser();
+    else if (look.laser !== undefined || shots?.length || world.slimes?.armed) void this.loadLaser();
     const fov = shot ? shot.fov : zoom;
     if (this.camera.fov !== fov) {
       this.camera.fov = fov;

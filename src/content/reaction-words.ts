@@ -7,7 +7,7 @@ import { properties } from './animation/properties';
 import { motionDuration } from './reaction-clips';
 import { plainNumber, plainSeconds } from './mechanism-summary';
 import { ports, signalKind, type Entity, type Room } from './room';
-import { slimeEvents, slimeEventWords, slimeOrders, slimeOrderWords, capsuleEvents, capsuleEventWords, comparisonWords, terminalEventWords, terminalOpWords, walkSteps, type Comparison, type Condition, type Memory, type Motion, type MotionTrack, type Reaction, type RobotCommand, type Step, type Term, type Trigger } from './reactions';
+import { slimeEventsOf, slimeEventWords, slimeOrders, slimeOrderWords, capsuleEvents, capsuleEventWords, comparisonWords, terminalEventWords, terminalOpWords, walkSteps, type Comparison, type Condition, type Memory, type Motion, type MotionTrack, type Reaction, type RobotCommand, type Step, type Term, type Trigger } from './reactions';
 import { inputName } from './wiring-graph';
 import { capabilityLabels, capabilityOpLabels } from './level-settings';
 import { actionText, quoted, releaseText } from './wiring-reading';
@@ -50,7 +50,7 @@ const compared = (mode: Comparison, value: number) => `${comparisonWords[mode]} 
 export const reactionObjects = (room: ReactionRoom) => room.entities.filter(item => item.slime || (item.mechanism && !isLogic(item.mechanism.type)));
 
 /** Whether anything fires a laser in this level (docs/165): only then may an object « reçoit un tir laser ». */
-export const firesLaser = (room: Pick<ReactionRoom, 'settings'>) => ['start', 'disk'].includes(room.settings?.capabilities?.laser ?? 'off');
+export const firesLaser = (room: Pick<ReactionRoom, 'settings'> & Partial<Pick<ReactionRoom, 'entities'>>) => ['start', 'disk'].includes(room.settings?.capabilities?.laser ?? 'off') || Boolean(room.entities?.some(item => item.slime?.laser));
 /** The plain solid things of a level with a laser: they do nothing, but a reaction may start when one is shot. */
 export const laserTargets = (room: ReactionRoom) => (firesLaser(room) ? room.entities.filter(item => item.solid && !item.slime && !item.mechanism) : []);
 
@@ -171,7 +171,7 @@ export function objectTriggers(entity: Pick<Entity, 'id' | 'mechanism' | 'slime'
     for (const event of capsuleEvents) choices.push({ value: `capsule-${event}`, label: capsuleEventWords[event], make: () => ({ on: 'capsule', entity: id, event }) });
   }
   if (entity.slime) {
-    for (const event of slimeEvents) choices.push({ value: `slime-${event}`, label: slimeEventWords[event], make: () => ({ on: 'slime', entity: id, event }) });
+    for (const event of slimeEventsOf(entity.slime)) choices.push({ value: `slime-${event}`, label: slimeEventWords[event], make: () => ({ on: 'slime', entity: id, event }) });
   }
   // Docs/165: anything solid, in a level with a laser (or already named so by a reaction).
   if (room && ((entity.solid && firesLaser(room)) || room.reactions?.some(reaction => reaction.when.some(when => when.on === 'shot' && when.entity === id)))) {

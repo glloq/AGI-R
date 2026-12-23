@@ -148,6 +148,8 @@ export const worldSnapshotSchema = z.strictObject({
         .check(z.refine(route => route.index < route.points.length))),
       hunt: z.optional(z.strictObject({ points: slimePoints, until: z.int(), ahead: z.boolean() })),
       hop: z.optional(z.strictObject({ kind: z.enum(['small', 'big']), phase: z.enum(['charge', 'air', 'land']), ticks: z.int().check(z.gte(0)), heading: finite, still: z.boolean() })),
+      // SLIME-4: its cannons.
+      gun: z.optional(z.strictObject({ open: z.int().check(z.gte(0), z.lte(60)), charge: z.int().check(z.gte(0), z.lte(600)), wait: z.int().check(z.gte(0), z.lte(600)), aim: z.tuple([finite, finite, finite]) })),
     })),
   })),
   /** The laser (docs/165): ticks before R-01 fires again, and those the receivers it lit stay on. */

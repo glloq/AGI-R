@@ -188,9 +188,11 @@ export type CapsuleEvent = (typeof capsuleEvents)[number];
 export const capsuleEventWords: Readonly<Record<CapsuleEvent, string>> = { charging: 'commence à recharger R-01', charged: 'a rechargé R-01 (batterie pleine)' };
 
 /** SLIME-1 (docs/147): what a slime publishes to the reactions, whatever its temper. */
-export const slimeEvents = ['sees', 'loses', 'touches', 'home', 'jumps'] as const;
+export const slimeEvents = ['sees', 'loses', 'touches', 'home', 'jumps', 'aims', 'fires', 'hits'] as const;
 export type SlimeEvent = (typeof slimeEvents)[number];
-export const slimeEventWords: Readonly<Record<SlimeEvent, string>> = { sees: 'voit R-01', loses: 'perd R-01 de vue', touches: 'touche R-01', home: 'est rentré chez lui', jumps: 'saute' };
+export const slimeEventWords: Readonly<Record<SlimeEvent, string>> = { sees: 'voit R-01', loses: 'perd R-01 de vue', touches: 'touche R-01', home: 'est rentré chez lui', jumps: 'saute', aims: 'vise R-01', fires: 'tire au laser', hits: 'touche R-01 au laser' };
+/** SLIME-4: those only a slime with its cannons publishes. */
+export const slimeEventsOf = (slime: { readonly laser?: unknown }) => slimeEvents.filter(event => slime.laser || !['aims', 'fires', 'hits'].includes(event));
 /** SLIME-2: what a reaction asks of a slime. */
 export const slimeOrders = ['sleep', 'wake', 'home', 'hop', 'leap'] as const;
 export type SlimeOrder = (typeof slimeOrders)[number];

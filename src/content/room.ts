@@ -1716,6 +1716,8 @@ export const roomDocumentSchema = z.strictObject({
     slime: z.optional(z.strictObject({ temper: z.enum(['curious', 'hunter']), sight: z.optional(num(1, 15)), speed: z.optional(num(0.2, 2.5)), asleep: z.optional(z.literal(true)),
       // SLIME-3: the jumps it makes, on a whim and over what bars its way; absent: none.
       jump: z.optional(z.enum(['low', 'high', 'random'])),
+      // SLIME-4: laser cannons on its sides, and what a hit does to R-01; absent: none.
+      laser: z.optional(z.enum(['stun', 'deadly'])),
       patrol: z.optional(z.strictObject({ points: list(z.tuple([num(-20, 20), num(-20, 20)]), 1, ROUTE_POINTS), closed: z.optional(z.literal(true)) })) })),
     /**
      * Trap platform (v97, lot P-3, docs/73, greg answers 131, 133): a solid prop without mechanism

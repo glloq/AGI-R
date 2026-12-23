@@ -91,7 +91,8 @@ export function familiesOf(room: unknown): FamilyId[] {
   const entities = listed('entities');
   if (Array.isArray(entities) && entities.some(entity => entity && typeof entity === 'object' && 'slime' in entity)) found.push('slimes');
   const given = listed('settings')?.capabilities;
-  if (givesLaser(given)) found.push('laser');
+  // R-01's laser, or the cannons of a slime (SLIME-4).
+  if (givesLaser(given) || (Array.isArray(entities) && entities.some(entity => (entity as { slime?: { laser?: unknown } } | null)?.slime?.laser))) found.push('laser');
   // Mechanisms that trace light or read projections from the first tick (not the robot's camera
   // and projector: those wait for the player, the family arrives before).
   if (PHOTO_MECHANISMS.test(JSON.stringify(room ?? null))) found.push('photo');
