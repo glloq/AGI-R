@@ -15,7 +15,7 @@ test('vue 3D : plafonds, murs de dos, pièce seule, caméra libre et éclairage 
   // near walls, one room | collisions, infos, lines (2026-12-11), halos (2026-12-21) | grid, rotation. Pivot, light, ceilings and near walls on by default.
   const bar = page.locator('.editor-topbar');
   const order = await bar.locator('[data-edit-pivot], [data-aid], [data-edit-snap]').evaluateAll(nodes => nodes.map(node => (node as HTMLElement).dataset.aid ?? ('editPivot' in (node as HTMLElement).dataset ? 'pivot' : 'grid')));
-  expect(order).toEqual(['pivot', 'plan', 'camera', 'light', 'ceilings', 'cutaway', 'room', 'storey', 'collisions', 'info', 'lines', 'glows', 'grid']);
+  expect(order).toEqual(['pivot', 'plan', 'camera', 'light', 'ceilings', 'cutaway', 'room', 'storey', 'collisions', 'zones', 'info', 'lines', 'glows', 'grid']);
   await expect(bar.locator('[data-edit-pivot]')).toHaveAttribute('aria-pressed', 'true');
   await expect(aids.getByRole('button', { name: 'Éclairage : travail ou jeu' })).toHaveAttribute('aria-pressed', 'true');
 
