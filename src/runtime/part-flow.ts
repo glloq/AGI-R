@@ -1,5 +1,5 @@
 import type { Entity, Mechanism } from '../content/room';
-import type { PartShape } from '../content/parts';
+import { ARM_STEPS, type PartShape } from '../content/parts';
 import { mobileRobot } from '../content/mobile-robots';
 import { GRAVITY, isSlope, surfaceUnderRect } from './terrain';
 
@@ -69,8 +69,6 @@ const PULSE = 0.07;
 /** Below this speed (m/s) what an arm loads is taken as stopped in front of it. */
 const DOCKED = 0.12;
 const AWAY = -1000;
-/** Shares of the cycle of an arm: reaching the piece, taking it, over the pile, letting go, back. */
-export const ARM_STEPS = { reach: 0.3, take: 0.38, over: 0.72, drop: 0.8 } as const;
 
 interface Belt { readonly entity: Placed<'conveyor'>; readonly axis: 0 | 2; readonly sloped: boolean; carries: number }
 interface Source { readonly entity: Placed<'part-source'>; clock: number; pulse: number; drops: number }
