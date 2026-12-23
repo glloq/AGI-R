@@ -16,6 +16,9 @@ export interface BuiltinBehaviour {
   readonly sentences: readonly string[];
   /** The object it follows, when its behaviour waits for another one (`on`). */
   readonly source?: string | undefined;
+  /** LOGIQUE-1 (docs/163): the other objects it waits for (the points of a route), and those it acts on (an arm). */
+  readonly follows?: readonly string[] | undefined;
+  readonly serves?: readonly string[] | undefined;
 }
 
 type Entity = Room['entities'][number];
@@ -95,7 +98,9 @@ export function builtinBehaviours(entities: readonly Entity[], name: (id: string
       if (mechanism.start) sentences.push(`Au début du niveau : R-01 est dedans ; elle s’ouvre quand le joueur clique ou roule (${s(mechanism.openSeconds)})`);
       sentences.push(`Tant que R-01 est posé sur ses contacts : recharge sa batterie (pleine en ${s(mechanism.rechargeSeconds)})`);
     }
-    if (sentences.length) out.push({ entity: entity.id, kind, sentences, ...(source ? { source } : {}) });
+    const follows = [...new Set([...route?.legs?.flatMap(leg => leg.on ?? []) ?? [], ...(mechanism?.type === 'part-arm' ? [...mechanism.from ?? [], ...mechanism.empties ?? []] : [])])];
+    const serves = [...new Set(mechanism?.type === 'part-arm' ? [...mechanism.onto, ...(mechanism.stock ? [mechanism.stock] : [])] : mechanism?.type === 'part-exit' && mechanism.stock ? [mechanism.stock] : [])];
+    if (sentences.length) out.push({ entity: entity.id, kind, sentences, ...(source ? { source } : {}), ...(follows.length ? { follows } : {}), ...(serves.length ? { serves } : {}) });
   }
   return out;
 }

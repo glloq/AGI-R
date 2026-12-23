@@ -19,3 +19,5 @@ export const hasParts = (room: unknown) => PART_MECHANISM.test(JSON.stringify(ro
 export const PALLET_CARRIERS: readonly string[] = ['pallet-place', 'pallet-agv', 'pallet-truck', 'pallet'];
 /** Every place and vehicle an arm works with: what it fills, what it unloads, what brings it empty pallets. */
 export const armPlaces = (arm: { readonly onto: readonly string[]; readonly from?: readonly string[] | undefined; readonly empties?: readonly string[] | undefined }) => [...arm.onto, ...arm.from ?? [], ...arm.empties ?? []];
+/** Shares of the cycle of an arm: reaching the piece, taking it, over the pile, letting go, back. */
+export const ARM_STEPS = { reach: 0.3, take: 0.38, over: 0.72, drop: 0.8 } as const;
