@@ -19,6 +19,11 @@ test('Meshs › bibliothèque : chercher, Entrée ajoute le premier résultat, r
   // Emptied, the search gives the sections back, « Récents » first.
   await search.fill('');
   await expect(page.locator('[data-mesh-section="recent"] [data-mesh-recent="kit:desk"]')).toBeVisible();
+  // LIENS-27 : the adjustable furniture and the platform have their section, not only the search.
+  const furniture = page.locator('[data-mesh-section="furniture"]');
+  await furniture.locator('summary').click();
+  for (const id of ['shelving', 'worktable', 'cabinet', 'console', 'counter']) await expect(furniture.locator(`[data-mesh-primitive="${id}"]`)).toBeVisible();
+  await expect(page.locator('[data-mesh-section="platforms"] [data-mesh-primitive="platform"]')).toHaveCount(1);
   // « Kit »: only the kit, sorted by the catalogue's sections.
   await showMeshControl(page, page.locator('[data-mesh-filter="kit"]'));
   await page.locator('[data-mesh-filter="kit"]').click();

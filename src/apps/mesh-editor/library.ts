@@ -171,7 +171,7 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
     return control;
   }
 
-  function primitiveItems(family: 'primitives' | 'profiles' | 'mechanical') {
+  function primitiveItems(family: (typeof primitives)[PrimitiveId]['family']) {
     return (Object.keys(primitives) as PrimitiveId[]).filter(id => primitives[id].family === family).map(primitiveItem);
   }
 
@@ -243,7 +243,7 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
 
   /** Every entry of the library as one searchable list, with the control that uses it. */
   function entries(): (Searchable & { source: Filter; kind: Kind; make(): HTMLElement })[] {
-    const familyLabel = { primitives: 'Primitives forme', profiles: 'Profilés forme', mechanical: 'Pièces mécaniques forme', platforms: 'Plateformes forme', furniture: 'Meubles forme étagère' } as const;
+    const familyLabel = { primitives: 'Primitives forme', profiles: 'Profilés forme', mechanical: 'Pièces mécaniques forme', platforms: 'Plateformes forme', furniture: 'Meubles réglables forme étagère' } as const;
     return [
       ...(Object.keys(primitives) as PrimitiveId[]).map(id => ({ key: `shape:${id}`, label: primitives[id].label, where: familyLabel[primitives[id].family], source: 'shapes' as const, kind: 'object' as const, make: () => primitiveItem(id) })),
       ...(['text', 'image'] as const).map(panel => ({ key: `panel:${panel}`, label: panel === 'text' ? 'Panneau texte' : 'Panneau image', where: 'Panneaux forme affiche écriteau étiquette', source: 'shapes' as const, kind: 'object' as const, make: () => panelItem(panel) })),
@@ -318,7 +318,8 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
       if (items.length) parts.push(section('recent', 'Récents', items));
     }
     if (kind === 'object' && shows('shapes')) {
-      parts.push(section('primitives', 'Primitives', primitiveItems('primitives')), section('profiles', 'Profilés', primitiveItems('profiles')), section('mechanical', 'Pièces mécaniques', primitiveItems('mechanical')), section('panels', 'Panneaux', [panelItem('text'), panelItem('image')]));
+      parts.push(section('primitives', 'Primitives', primitiveItems('primitives')), section('profiles', 'Profilés', primitiveItems('profiles')), section('mechanical', 'Pièces mécaniques', primitiveItems('mechanical')),
+        section('furniture', 'Meubles réglables', primitiveItems('furniture')), section('platforms', 'Plateformes', primitiveItems('platforms')), section('panels', 'Panneaux', [panelItem('text'), panelItem('image')]));
     }
     if (kind === 'object' && shows('kit')) {
       // The kit as the catalogue of « Construire » sorts it (docs/128): one family at a time, chosen
