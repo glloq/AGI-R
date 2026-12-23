@@ -227,6 +227,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       { value: 'kit:robot-arm', label: 'Bras (décor)' },
       // Lot USINE-1 (docs/161): the machines of the « Usine » map.
       { value: 'prefab:part-line', label: 'Petite ligne prête', group: LINE },
+      { value: 'prefab:transfer-line', label: 'Deux tapis et un bras', group: LINE },
       { value: 'prefab:pack-line', label: 'Ligne de tri et d’emballage', group: LINE },
       { value: 'kit:part-chute', label: 'Arrivée de pièces', group: LINE },
       { value: 'kit:wash-tunnel', label: 'Tunnel de lavage', group: LINE },

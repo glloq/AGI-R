@@ -102,6 +102,74 @@ describe('the options of an arm (USINE-3)', () => {
   });
 });
 
+describe('a machine that makes one piece of several (USINE-3)', () => {
+  const line = () => room([
+    belt(), { id: 'arrivee', label: 'Arrivée', position: [-3.6, 2, 0], size: [0.7, 1, 0.7], color: '#5b8bb0', solid: false, mechanism: { type: 'part-source', shape: 'cube', colors: ['#ff0000'], count: 8, every: 0.8, size: 0.24 } },
+    press({ id: 'carton', mechanism: { type: 'part-station', seconds: 1, shape: 'cube', color: '#c79a5e', gather: 3 } }),
+    { id: 'fin', label: 'Fin', position: [3.6, 0.8, 0], size: [0.6, 0.8, 0.8], color: '#4cd9ff', solid: false, mechanism: { type: 'part-exit' } },
+  ]);
+  it('lets out one carton for three cubes, whole again after a save, and none slips by', () => {
+    let world = new World(line());
+    let cartons = 0, drops = 0, on = false, saved = false;
+    const out = new Set<string>();
+    let before = world.parts!.waiting('arrivee');
+    for (let k = 0; k < 60 * 60; k++) {
+      world.step(0, 0, 1 / 60);
+      const now = world.active('carton');
+      if (now && !on) cartons++;
+      on = !!now;
+      const waits = world.parts!.waiting('arrivee');
+      if (waits < before) drops++;
+      before = waits;
+      for (const part of world.parts!.parts) if (part.state === 'belt' && part.at[0] > 0.3) out.add(part.color);
+      if (!saved && world.parts!.held('carton') === 2) {
+        saved = true;
+        world = World.restore(world.room, structuredClone(world.snapshot()))!;
+        expect(world.parts!.held('carton')).toBe(2);
+      }
+    }
+    expect(saved).toBe(true);
+    expect([...out]).toEqual(['#c79a5e']);
+    expect(cartons).toBeGreaterThan(8);
+    expect(drops).toBeGreaterThan(cartons * 3 - 3);
+  });
+  it('is said in « Orchestrer »', () => {
+    expect(JSON.stringify(productionLines(line()))).toContain('Réunit 3 pièces en une');
+  });
+});
+
+describe('an arm that hands the pieces from belt to belt (USINE-3)', () => {
+  const laid = () => roomSchema.parse(insertPrefab(room([]), 'transfer-line', [0, 0, 0]));
+  it('takes them at the end of the first, without a stop there, and puts them on the second', () => {
+    const now = laid();
+    expect(productionLines(now)[0]!.warnings).toEqual([]);
+    let world = new World(now);
+    const handed = new Set<number>();
+    for (let k = 0; k < 60 * 60; k++) {
+      world.step(0, 0, 1 / 60);
+      // In its hand in the middle of a save: it goes on.
+      if (k === 60 * 30) world = World.restore(world.room, structuredClone(world.snapshot()))!;
+      world.parts!.parts.forEach((part, index) => {
+        expect(part.state).not.toBe('floor');
+        if (part.state === 'belt' && part.at[0] > 1.5) handed.add(index);
+      });
+    }
+    expect(handed.size).toBeGreaterThan(3);
+  });
+  it('waits, its piece in hand, while its place on the second belt is taken; says when that belt is too far', () => {
+    const now = laid();
+    const id = (label: string) => now.entities.find(entity => entity.label === label)!.id;
+    const second = id('Tapis de départ');
+    const stopped = { ...now, links: now.links.filter(link => link.to !== second), entities: now.entities.map(entity => entity.id === second ? { ...entity, mechanism: { ...entity.mechanism, on: false } } : entity) } as Room;
+    const world = new World(stopped);
+    for (let k = 0; k < 60 * 60; k++) world.step(0, 0, 1 / 60);
+    expect(world.parts!.parts.filter(part => part.state !== 'waiting' && part.at[0] > 0.8)).toHaveLength(1);
+    expect(world.parts!.parts.filter(part => part.state === 'floor')).toHaveLength(0);
+    const far = { ...now, entities: now.entities.map(entity => entity.id === second ? { ...entity, position: [5, 0.4, 0] } : entity) } as Room;
+    expect(productionLines(far).flatMap(line => line.warnings.map(item => item.text)).join()).toContain('hors de portée');
+  });
+});
+
 describe('what a machine leaves on the pieces (USINE-3)', () => {
   const line = (more: object = {}) => room([
     belt(), { id: 'arrivee', label: 'Arrivée', position: [-3.6, 2, 0], size: [0.7, 1, 0.7], color: '#5b8bb0', solid: false, mechanism: { type: 'part-source', shape: 'cube', colors: ['#ff0000'], count: 2, every: 3, size: 0.3 } },
@@ -260,7 +328,8 @@ describe('the line of sorting and packing, ready to lay (USINE-3)', () => {
       }
       expect(world.parts!.parts.filter(part => part.state !== 'waiting' && part.at[1] < 0.4)).toHaveLength(0);
     }
-    expect(packed).toBeGreaterThan(6);
+    // Three cubes in each carton.
+    expect(packed).toBeGreaterThan(3);
     expect([...beside]).toEqual(['#ff3424']);
     expect([...out]).toEqual(['#c79a5e']);
   });

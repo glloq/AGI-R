@@ -172,7 +172,7 @@ export const catalogFamilies: readonly CatalogFamily[] = [
       { id: 'optique', label: 'Optique et indices visuels', items: [...prefab('filter', 'photo-lock', 'moire', 'cipher', 'uv-clue')] },
       // Lot HABILLAGE-1: bare furniture of the kit with its objects, as one assembly (dressed-prefabs.ts).
       { id: 'mobilier', label: 'Mobilier garni', items: prefab(...Object.keys(dressings)) },
-      { id: 'divers', label: 'Ateliers et parcours', items: [...prefab('robot-arm', 'robot-arm-cell', 'part-line', 'pack-line', 'bench', 'ramp', 'springboard', 'slide', 'course-steps', 'course-bridge', 'course-jumps', 'platform-path')] },
+      { id: 'divers', label: 'Ateliers et parcours', items: [...prefab('robot-arm', 'robot-arm-cell', 'part-line', 'transfer-line', 'pack-line', 'bench', 'ramp', 'springboard', 'slide', 'course-steps', 'course-bridge', 'course-jumps', 'platform-path')] },
     ],
   },
 ];
@@ -268,7 +268,7 @@ export const functionalKit: Readonly<Partial<Record<KitAssetId, Default>>> = {
   'tilt-hatch': swing('+y', '-z'), 'floor-hatch': swing('-z', '+y'), drawbridge: swing('-y', '+z'), 'barrier-arm': swing('-x', '+y'),
   // Lot USINE-1 (docs/161): the machines of a production line work as soon as a belt passes under them.
   'part-chute': fixed({ type: 'part-source', shape: 'cube', colors: ['#ff3424', '#f2c230', '#4cd9ff'], count: 8, every: 6, size: 0.24 }),
-  'part-drill': fixed({ type: 'part-station', seconds: 2, mark: 'hole' }), 'laser-marker': fixed({ type: 'part-station', seconds: 2.5, mark: 'engraving' }), 'part-labeller': fixed({ type: 'part-station', seconds: 2, passage: 'through', mark: 'label' }), 'carton-packer': fixed({ type: 'part-station', seconds: 3, shape: 'cube', color: '#c79a5e' }), 'part-pusher': fixed({ type: 'part-station', seconds: 1, passage: 'push' }),
+  'part-drill': fixed({ type: 'part-station', seconds: 2, mark: 'hole' }), 'laser-marker': fixed({ type: 'part-station', seconds: 2.5, mark: 'engraving' }), 'part-labeller': fixed({ type: 'part-station', seconds: 2, passage: 'through', mark: 'label' }), 'carton-packer': fixed({ type: 'part-station', seconds: 3, shape: 'cube', color: '#c79a5e', gather: 3 }), 'part-pusher': fixed({ type: 'part-station', seconds: 1, passage: 'push' }),
   'part-gate': fixed({ type: 'part-station', seconds: 1 }), 'part-welder': fixed({ type: 'part-station', seconds: 3, mark: 'weld' }), 'part-scale': fixed({ type: 'part-station', seconds: 1.5 }), 'part-lift': fixed({ type: 'part-station', seconds: 3, passage: 'lift' }),
   'part-sensor': fixed({ type: 'zone', part: 'any' }), 'panel-lamp': fixed({ type: 'lamp' }), 'wash-tunnel': fixed({ type: 'part-station', seconds: 2.5, passage: 'through' }), 'heat-tunnel': fixed({ type: 'part-station', seconds: 6, passage: 'through' }), 'cool-tunnel': fixed({ type: 'part-station', seconds: 4, passage: 'through' }), 'polish-tunnel': fixed({ type: 'part-station', seconds: 2.5, passage: 'through' }), 'check-gantry': fixed({ type: 'part-station', seconds: 1, passage: 'through' }),
   'part-grinder': fixed({ type: 'part-station', seconds: 2, shape: 'granules' }), 'cube-press': fixed({ type: 'part-station', seconds: 2, shape: 'cube' }), 'paint-booth': fixed({ type: 'part-station', seconds: 2, color: '#f4f5f3' }),

@@ -66,6 +66,13 @@ Carte `?scene=cubes` (`content/maps/cubes.ts`) : la ligne de tri et d'emballage 
 - **Lavage et polissage** refaits, ouverts : deux brosses et des buses, deux meules et leurs étincelles, on voit la pièce travaillée.
 - Corrigé : « Par le sol » était toujours refusé dans une pièce du plan, à cause de ses plinthes comptées comme un bloc plein. Un câble de 24 mm à plat au sol ne compte plus comme un obstacle.
 
+## Réunir et transférer (lot 7)
+
+- **Plusieurs pièces en une** : `gather` (2 à 12) d'un `part-station` qui arrête les pièces (« Prend » dans l'inspecteur). Les premières montent dans la machine et repartent à leur source ; la dernière est travaillée et sort à la place de toutes. Sa sortie ne s'active que pour celle-là : un compteur relié compte les cartons. La mise en carton en prend trois.
+- **D'un tapis à l'autre** : « Charge » d'un `part-arm` accepte des convoyeurs à sa portée. Il pose au point le plus proche du milieu du tapis (`beltSpot`), attend si la place est prise, prend le tapis suivant de la liste s'il y a la place. Les palettes passent avant les tapis.
+- **Fin de tapis** : à la portée d'un bras, une pièce s'arrête d'elle-même au bout de son tapis ; plus besoin d'y poser une butée.
+- Ligne prête « Deux tapis et un bras » (`prefab:transfer-line`), aussi au sud de l'atelier des cubes.
+
 ## Usine
 
 Un marqueur laser suit le refroidissement (étape 7 ; le terminal en montre neuf). Quatre bornes contre le mur nord, douze branchements, quatre armoires (broyeur, four et les deux bras), et un capteur à la sortie du marquage qui allume le voyant « Palettisation » du terminal.

@@ -6,14 +6,16 @@ import { board, content, demoRoom } from '../demos/demo-kit';
 /*
  * « Atelier des cubes » (lot USINE-3, docs/172): the machines of a production line, small enough to
  * see each at work and to copy. Along the north wall, the ready line of sorting and packing; to the
- * south, a second one with a gate that spaces the pieces, a welding post, a scale and a lift.
+ * middle, a second one with a gate that spaces the pieces, a welding post, a scale and a lift; to the
+ * south, two belts and the arm that hands the pieces from one to the other.
  */
 
 const HEIGHT = 3.6;
 /** Edges of the room (m), and the row of each line (z). */
-const [WEST, EAST, NORTH, SOUTH] = [-7, 7, -5.4, 4.6] as const;
+const [WEST, EAST, NORTH, SOUTH] = [-7, 7, -5.4, 7.2] as const;
 const SORTING = -2.6;
 const WELDING = 1.4;
+const HANDING = 4.8;
 
 function plan(): FloorPlanInput {
   return {
@@ -50,7 +52,7 @@ export function cubesRoom(): Room {
       put('not', 'soudure-libre', 'Soudure libre', [-3.6, SOUTH - 0.4], { backstage: true });
       put('kit:utility-post', 'borne-soudure', 'Borne de branchement', [-2.7, SOUTH - 0.3]);
       put('kit:utility-post', 'borne-tri', 'Borne de branchement', [1.6, NORTH + 0.3]);
-      add(board('panneau-atelier', 'Atelier des cubes', ['Au fond : percer, marquer, écarter les rouges, emballer.', 'Devant : une pièce à la fois à la soudure.', 'Puis la balance, et l’élévateur vers le tapis du haut.'], [WEST + 0.085, 1.5, -0.6], '+x', 1.7));
+      add(board('panneau-atelier', 'Atelier des cubes', ['Au fond : percer, marquer, trier, emballer par trois.', 'Au milieu : une pièce à la fois à la soudure.', 'Puis la balance, et l’élévateur vers le tapis du haut.', 'À droite : un bras passe les cubes d’un tapis à l’autre.'], [WEST + 0.085, 1.5, -0.6], '+x', 1.7));
       return entities;
     },
     links: [
@@ -58,7 +60,7 @@ export function cubesRoom(): Room {
       { from: 'soudure-occupee', to: 'soudure-libre' }, { from: 'soudure-libre', to: 'butee' },
     ],
   });
-  let room = insertPrefab(laid, 'pack-line', [0, 0, SORTING]);
+  let room = insertPrefab(insertPrefab(laid, 'pack-line', [0, 0, SORTING]), 'transfer-line', [0, 0, HANDING]);
   const packer = room.entities.find(entity => entity.model === 'carton-packer')!.id;
   room = { ...room, entities: room.entities.map(entity => entity.id === packer ? { ...entity, fittings: [{ kind: 'power', side: 'back' }, { kind: 'air', side: 'back' }] } as Entity : entity) };
   for (const [machine, kind, post] of [['soudure', 'power', 'borne-soudure'], ['soudure', 'extract', 'borne-soudure'], ['soudure', 'gas', 'borne-soudure'], [packer, 'power', 'borne-tri'], [packer, 'air', 'borne-tri']] as const) {

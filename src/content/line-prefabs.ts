@@ -25,6 +25,22 @@ export const linePrefabs: Readonly<Record<string, Prefab>> = {
       exit('exit', 'Enlèvement des pièces', [2, 0.8, 0]),
     ],
   },
+  // Two belts end to end and an arm that hands the pieces from one to the other.
+  'transfer-line': {
+    label: 'Deux tapis et un bras',
+    entities: [
+      belt('first', 'Tapis d’arrivée', [-3, 0.4, 0], [4.2, 0.2, 0.6], 'x', 0.5),
+      belt('second', 'Tapis de départ', [3, 0.4, 0], [4.2, 0.2, 0.6], 'x', 0.5),
+      part({ id: 'source', label: 'Arrivée des cubes', position: [-4.7, 2, 0], size: [0.7, 1.2, 0.7], color: '#5b8bb0', solid: false, model: 'part-chute',
+        mechanism: { type: 'part-source', shape: 'cube', colors: ['#4cd9ff', '#f2c230', RED], count: 8, every: 4, size: 0.24 } }),
+      part({ id: 'polish', label: 'Polissage', position: [-2.7, 0.7, 0], size: [1.2, 1.4, 1], color: '#8a7fb5', solid: true, model: 'polish-tunnel', mechanism: { type: 'part-station', seconds: 2.5, passage: 'through' } }),
+      part({ id: 'arm', label: 'Bras de transfert', position: [0, 0.65, 0], size: [0.6, 1.3, 0.6], color: '#e8792b', solid: true, model: 'stacker-arm', mechanism: { type: 'part-arm', onto: ['second'], seconds: 2.6, reach: 1.6, columns: 1, rows: 1, layers: 1 }, fittings: [{ kind: 'cabinet', side: 'front' }] }),
+      part({ id: 'wash', label: 'Lavage', position: [2.9, 0.7, 0], size: [1.2, 1.4, 1], color: '#7cc4d8', solid: true, model: 'wash-tunnel', mechanism: { type: 'part-station', seconds: 2.5, passage: 'through' } }),
+      exit('exit', 'Enlèvement des pièces', [4.75, 0.8, 0]),
+      part({ id: 'start', label: 'Marche de la ligne', position: [-4.1, 0.7, 0.45], size: [0.16, 0.16, 0.08], color: '#35c46a', solid: false, mechanism: { type: 'switch', initial: true } }),
+    ],
+    links: switched('start', 'first', 'second', 'source', 'polish', 'arm', 'wash'),
+  },
   // Cubes drilled, marked, sorted by colour, then labelled and packed; the red ones leave by the side.
   'pack-line': {
     label: 'Ligne de tri et d’emballage',
@@ -37,7 +53,7 @@ export const linePrefabs: Readonly<Record<string, Prefab>> = {
       part({ id: 'laser', label: 'Marqueur laser', position: [-1.8, 0.8, 0], size: [1, 1.6, 1], color: '#e8eef0', solid: true, model: 'laser-marker', mechanism: { type: 'part-station', seconds: 2.5, mark: 'engraving' } }),
       part({ id: 'pusher', label: 'Pousseur des cubes rouges', position: [-0.5, 0.55, 0], size: [0.6, 1.1, 1.2], color: '#f2c230', solid: true, model: 'part-pusher', mechanism: { type: 'part-station', seconds: 1, passage: 'push', partColor: RED } }),
       part({ id: 'labeller', label: 'Étiqueteuse', position: [0.8, 0.75, 0], size: [0.9, 1.5, 1], color: '#5b8bb0', solid: true, model: 'part-labeller', mechanism: { type: 'part-station', seconds: 2, passage: 'through', mark: 'label' } }),
-      part({ id: 'packer', label: 'Mise en carton', position: [2.4, 0.95, 0], size: [1.4, 1.9, 1.2], color: '#d98a3a', solid: true, model: 'carton-packer', mechanism: { type: 'part-station', seconds: 3, shape: 'cube', color: '#c79a5e' } }),
+      part({ id: 'packer', label: 'Mise en carton', position: [2.4, 0.95, 0], size: [1.4, 1.9, 1.2], color: '#d98a3a', solid: true, model: 'carton-packer', mechanism: { type: 'part-station', seconds: 3, shape: 'cube', color: '#c79a5e', gather: 3 } }),
       part({ id: 'sensor', label: 'Capteur de sortie', position: [3.5, 0.65, 0], size: [0.16, 0.5, 0.8], color: '#f2c230', solid: false, castShadow: false, model: 'part-sensor', mechanism: { type: 'zone', part: 'any' } }),
       part({ id: 'lamp', label: 'Voyant « carton prêt »', position: [3.5, 0.93, 0.36], size: [0.09, 0.05, 0.09], color: '#35c46a', solid: false, model: 'panel-lamp', mechanism: { type: 'lamp' } }),
       exit('exit', 'Enlèvement des cartons', [4.55, 0.8, 0]),

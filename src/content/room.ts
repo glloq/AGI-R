@@ -708,6 +708,8 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('part-station'), seconds: z._default(num(0.2, 60), 2), shape: z.optional(z.enum(PART_SHAPES)), color: z.optional(color), passage: z.optional(z.enum(PART_PASSAGES)),
     /** Lot USINE-3: what it leaves on each piece, to be seen (a hole, a label…). Absent: nothing. */
     mark: z.optional(z.enum(PART_MARKS)),
+    /** Lot USINE-3: how many pieces it takes to make one (a carton of four). Only where they stop. Absent: one. */
+    gather: z.optional(int(2, 12)),
     /** Lot USINE-3: the pieces a machine that pushes takes off the belt; the others go on. Absent: all. */
     part: z.optional(z.enum(PART_SHAPES)), partColor: z.optional(z.string().check(z.regex(/^#[0-9a-f]{6}$/))) }),
   /**
@@ -717,7 +719,7 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('part-merge'), mode: z._default(z.enum(PART_MERGE_MODES), 'alternate') }),
   /**
    * `part-arm`: takes the pieces that wait at the end of a belt within `reach` and stacks them on
-   * the first of `onto` (pallets, vehicles) that stands in reach with room left: `columns` × `rows` ×
+   * the first of `onto` (pallets, vehicles, else a belt with room, one after the other) that stands in reach with room left: `columns` × `rows` ×
    * `layers`, one every `seconds`. Input: `in` runs it (without link: always). Output: nothing left to
    * fill in reach, so that a full vehicle leaves and an empty one comes. `stock`: it first puts a
    * pallet of that pile on the vehicle, and takes off the new pile one brings.
@@ -2349,8 +2351,8 @@ export const roomDocumentSchema = z.strictObject({
       }
       carryKeys.add(mechanism.carry.key);
     }
-    if (mechanism?.type === 'part-arm' && armPlaces(mechanism).some(target => { const found = entities.get(target); return !found || found.mechanism; })) {
-      context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'onto'], message: 'Bras de palettisation : il charge un objet sans mécanisme du niveau (palette, véhicule).' });
+    if (mechanism?.type === 'part-arm' && armPlaces(mechanism).some(target => { const found = entities.get(target); return !found || (found.mechanism && !(found.mechanism.type === 'conveyor' && !mechanism.from && mechanism.onto.includes(target))); })) {
+      context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'onto'], message: 'Bras de palettisation : il charge un objet sans mécanisme du niveau (palette, véhicule), ou un tapis.' });
     }
     if (mechanism?.type === 'part-arm' && (mechanism.from || mechanism.empties) && mechanism.stock === undefined) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'stock'], message: 'Un bras à fourches a besoin d’une pile de palettes vides.' });

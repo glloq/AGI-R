@@ -1,4 +1,4 @@
-import { ARM_STEPS } from './parts';
+import { ARM_STEPS, gathers } from './parts';
 import type { Entity, Room } from './room';
 import { routeClip, type Route } from './route-clips';
 
@@ -98,7 +98,7 @@ export function motionCycle(room: CycleRoom, entity: Entity): MotionCycle | unde
     ];
   } else if (mechanism?.type === 'part-station') {
     kind = 'Machine';
-    phases = [{ label: 'Attend', seconds: 0, kind: 'wait', until: { text: mechanism.passage === 'top' ? 'une pièce qui tombe dedans' : mechanism.passage === 'push' ? 'une pièce à trier devant lui' : 'une pièce sous elle' } }, { label: mechanism.passage === 'through' ? 'Travaille la pièce qui la traverse (au moins)' : mechanism.passage === 'top' ? 'Travaille la pièce tombée dedans' : mechanism.passage === 'push' ? 'La pousse hors du tapis, puis revient' : mechanism.passage === 'lift' ? 'La monte, la pose devant, puis redescend' : 'Travaille la pièce arrêtée', seconds: mechanism.seconds, kind: 'work', set: { of: 'seconds' } }];
+    phases = [{ label: 'Attend', seconds: 0, kind: 'wait', until: { text: mechanism.passage === 'top' ? 'une pièce qui tombe dedans' : mechanism.passage === 'push' ? 'une pièce à trier devant lui' : gathers(mechanism) > 1 ? `${gathers(mechanism)} pièces, prises une à une` : 'une pièce sous elle' } }, { label: mechanism.passage === 'through' ? 'Travaille la pièce qui la traverse (au moins)' : mechanism.passage === 'top' ? 'Travaille la pièce tombée dedans' : mechanism.passage === 'push' ? 'La pousse hors du tapis, puis revient' : mechanism.passage === 'lift' ? 'La monte, la pose devant, puis redescend' : 'Travaille la pièce arrêtée', seconds: mechanism.seconds, kind: 'work', set: { of: 'seconds' } }];
   } else if (mechanism?.type === 'part-source') {
     kind = 'Arrivée';
     phases = [{ label: 'Prépare la pièce suivante', seconds: mechanism.every, kind: 'wait', set: { of: 'every' } }, { label: 'La laisse tomber', seconds: 0, kind: 'move', until: { text: 'la place libre dessous' } }];
