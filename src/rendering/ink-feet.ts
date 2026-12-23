@@ -26,6 +26,7 @@ import { patchShader } from './shader-patch';
  * - y: distance below the top of a wall face, plus {@link RIM} (the line under the ceiling, GR-7);
  * - z, w: distance from the start and from the end of a wall face along the wall, plus
  *   {@link RIM} (the lines of the room's corners and of the jambs of openings, GR-7).
+ * An edge that also takes the soft shade of a corner is offset by {@link SHADE} instead.
  * Each is linear on a face: it survives the cutting of large faces (subdivide.ts) exactly.
  */
 export const FOOT = 'agiFoot';
@@ -36,6 +37,23 @@ export const FOOT_ITEMS = 4;
  * negative distance, still above zero once offset (a vertex inside a corner keeps its line linear).
  */
 export const RIM = 64;
+/**
+ * Offset of an edge distance that also takes the soft shade of the room's corners (COINS-1,
+ * docs/171): where a wall meets another wall, the floor or the ceiling. The other edges keep their
+ * line only: the side of a doorway is no corner. Far above any distance offset by {@link RIM}.
+ */
+export const SHADE = 256;
+/** Above this, a value of `agiFoot` carries {@link SHADE} (a wall face is at most 128 m long). */
+const SHADE_ON = 192;
+/** How far the shade reaches from a corner or the ceiling, and from the floor (m). */
+const SHADE_REACH = 0.5;
+const SHADE_REACH_FOOT = 0.33;
+/** Light left at the very edge, and at the least where several edges meet: a clue is never hidden. */
+const SHADE_EDGE = 0.65;
+const SHADE_LEAST = 0.5;
+/** The edges of a wall face that take the shade (`KitLibrary` decides, from the room). */
+export interface EdgeShade { readonly foot: boolean; readonly top: boolean; readonly corners: boolean }
+
 /** A wall face narrower than this (the end of a wall, a pillar's side) takes no vertical lines (m). */
 export const RIM_MIN_FACE = 0.5;
 /** Share of the full width of the vertical lines: at a corner each of the two faces draws its own. */
@@ -107,6 +125,23 @@ export function shellOf(entities: readonly ShellEntity[]): ShellBox[] {
   return boxes;
 }
 
+/** A wall lower than this (the side of a duct, a low partition) takes no soft shade: it would be all shade. */
+const SHADE_MIN_WALL = 1.5;
+/** Gap between the top of a wall and the slab over it (m). */
+const CEILING_GAP = 0.1;
+
+/** The slabs a wall can stand under: ceilings, and floors of the storeys above. */
+export const ceilingsOf = <T extends ShellEntity>(entities: readonly T[]) => entities.filter(entity => (entity.structure === 'ceiling' || entity.structure === 'floor') && !entity.tilt);
+
+/** The edges of a wall that take the soft shade; under no slab, its top takes none (undefined: no edge). */
+export function edgeShade({ structure, position, size, shear }: ShellEntity, foot: boolean, ceilings: readonly ShellEntity[]): EdgeShade | undefined {
+  if (shear || (size[1] < SHADE_MIN_WALL && structure !== 'lintel')) return undefined;
+  const top = position[1] + size[1] / 2;
+  const over = (slab: ShellEntity) => Math.abs(slab.position[1] - slab.size[1] / 2 - top) <= CEILING_GAP
+    && [0, 2].every(axis => Math.abs(slab.position[axis]! - position[axis]!) <= (slab.size[axis]! + size[axis]!) / 2 + EPS);
+  return { foot, top: ceilings.some(over), corners: true };
+}
+
 /**
  * A slanted piece (a sloping duct's wall, CONDUITS-13) seen by its neighbours: a thin slice at each
  * end, as high as it is there. Its upright box cut their faces in bands and drew broken lines.
@@ -135,8 +170,9 @@ function shearEnds(position: Entity['position'], size: Entity['size'], shear: No
  * Its ends are where it is seen to end: a wall across one end hides it up to its own side, and
  * the line is drawn there, in the corner of the room. A free end (the side of a doorway or of an
  * opening) takes its line too (RENDU-1b); only a wall going on in the same plane takes none.
+ * `shade`: the edges that take the soft shade too; an end takes it at a corner, never when free.
  */
-export function rimOf(positions: readonly number[], normal: readonly number[], shell: readonly ShellBox[], ceiling?: number): number[] {
+export function rimOf(positions: readonly number[], normal: readonly number[], shell: readonly ShellBox[], ceiling?: number, shade?: EdgeShade): number[] {
   const count = positions.length / 3;
   const out = new Array<number>(count * 3).fill(0);
   if (Math.abs(normal[1]!) >= 0.5 || count === 0) return out;
@@ -155,6 +191,8 @@ export function rimOf(positions: readonly number[], normal: readonly number[], s
   const wide = b - a >= RIM_MIN_FACE;
   let start: number | undefined = a;
   let end: number | undefined = b;
+  let cornerStart = false;
+  let cornerEnd = false;
   if (wide) {
     // Distances in front of the face (positive) of a box's two sides across it.
     const reach = (box: ShellBox) => {
@@ -167,8 +205,6 @@ export function rimOf(positions: readonly number[], normal: readonly number[], s
     // the face's end is a corner of the room there, and its line is drawn at the corner. The walls
     // of the plan meet at right angles: a wall across the face is one turned by more than 20°,
     // found once when the decor is built.
-    let cornerStart = false;
-    let cornerEnd = false;
     for (let moved = true; moved && start < end;) {
       moved = false;
       for (const box of shell) {
@@ -199,11 +235,12 @@ export function rimOf(positions: readonly number[], normal: readonly number[], s
     if (!cornerStart && shell.some(box => goesOn(box) && box.min[along]! < a - EPS && box.max[along]! >= a - EPS)) start = undefined;
     if (!cornerEnd && shell.some(box => goesOn(box) && box.max[along]! > b + EPS && box.min[along]! <= b + EPS)) end = undefined;
   }
+  const offset = (shaded: boolean | undefined) => (shaded ? SHADE : RIM);
   for (let i = 0; i < count; i++) {
     const t = positions[i * 3 + along]!;
-    out[i * 3] = (ceiling ?? top) - positions[i * 3 + 1]! + RIM;
-    if (wide && start !== undefined) out[i * 3 + 1] = t - start + RIM;
-    if (wide && end !== undefined) out[i * 3 + 2] = end - t + RIM;
+    out[i * 3] = (ceiling ?? top) - positions[i * 3 + 1]! + offset(shade?.top);
+    if (wide && start !== undefined) out[i * 3 + 1] = t - start + offset(shade?.corners && cornerStart);
+    if (wide && end !== undefined) out[i * 3 + 2] = end - t + offset(shade?.corners && cornerEnd);
   }
   return out;
 }
@@ -296,9 +333,31 @@ const FRAGMENT_ANCHOR = '#include <tonemapping_fragment>';
 /** Linear colour of the ink (0x06060a, the colour of the outline). */
 const INK = 'vec3( 0.0018, 0.0018, 0.0033 )';
 
-/** Inks the foot of what a material draws, where its geometry carries `agiFoot` (once). */
-export function patchFeet(material: MeshStandardMaterial) {
-  return patchShader(material, 'agiInkFeet', FRAGMENT_ANCHOR, shader => {
+const SHADE_ANCHOR = '#include <aomap_fragment>';
+/**
+ * The soft shade of the corners (COINS-1, docs/171): a few operations on the distances the ink line
+ * already has. No texture, no pass, no data more. It dims the light the wall receives, not what it
+ * emits; it does not depend on the « mode BD ».
+ */
+const CORNER_SHADE = `{
+  vec4 agiNear = clamp( ( vAgiFoot - ${SHADE.toFixed(1)} ) * vec4( ${(1 / SHADE_REACH_FOOT).toFixed(3)}, vec3( ${(1 / SHADE_REACH).toFixed(3)} ) ), 0.0, 1.0 );
+  agiNear = mix( vec4( 1.0 ), ${SHADE_EDGE.toFixed(2)} + ${(1 - SHADE_EDGE).toFixed(2)} * agiNear * ( 2.0 - agiNear ), step( ${SHADE_ON.toFixed(1)}, vAgiFoot ) );
+  float agiCorner = max( agiNear.x * agiNear.y * agiNear.z * agiNear.w, ${SHADE_LEAST.toFixed(2)} );
+  reflectedLight.directDiffuse *= agiCorner;
+  reflectedLight.indirectDiffuse *= agiCorner;
+}
+`;
+
+/**
+ * Inks the foot of what a material draws, where its geometry carries `agiFoot` (once).
+ * `corners`: a surface of the room, whose walls also take the soft shade of its corners.
+ */
+export function patchFeet(material: MeshStandardMaterial, corners = false) {
+  return patchShader(material, corners ? 'agiInkFeetCorners' : 'agiInkFeet', FRAGMENT_ANCHOR, shader => {
+    if (corners) {
+      if (!shader.fragmentShader.includes(SHADE_ANCHOR)) throw new Error(`Three.js : « ${SHADE_ANCHOR} » introuvable, ombre des coins non appliquée.`);
+      shader.fragmentShader = shader.fragmentShader.replace(SHADE_ANCHOR, `${SHADE_ANCHOR}\n${CORNER_SHADE}`);
+    }
     if (!shader.vertexShader.includes(VERTEX_ANCHOR)) throw new Error(`Three.js : « ${VERTEX_ANCHOR} » introuvable, correctif agiInkFeet non appliqué.`);
     shader.uniforms.agiBdTones = bdTones;
     shader.uniforms.agiInkWidth = inkWidth;
@@ -315,7 +374,7 @@ export function patchFeet(material: MeshStandardMaterial) {
       if ( agiBdTones > 0.5 && any( greaterThan( vAgiFoot, agiFootOn ) ) ) {
         vec4 agiFootPixel = max( fwidth( vAgiFoot ), vec4( 1e-5 ) );
         vec4 agiFootLine = max( agiInkWidth * agiInkScale( vViewPosition.z ), 1.0 ) * vec4( 1.0, 1.0, ${RIM_SHARE.toFixed(2)}, ${RIM_SHARE.toFixed(2)} ) * agiFootPixel;
-        vec4 agiFootKeep = smoothstep( agiFootLine - agiFootPixel, agiFootLine, vAgiFoot - vec4( 1.0, ${RIM.toFixed(1)}, ${RIM.toFixed(1)}, ${RIM.toFixed(1)} ) );
+        vec4 agiFootKeep = smoothstep( agiFootLine - agiFootPixel, agiFootLine, vAgiFoot - mix( vec4( 1.0, vec3( ${RIM.toFixed(1)} ) ), vec4( ${SHADE.toFixed(1)} ), step( ${SHADE_ON.toFixed(1)}, vAgiFoot ) ) );
         agiFootKeep = mix( vec4( 1.0 ), agiFootKeep, step( agiFootOn, vAgiFoot ) );
         gl_FragColor.rgb = mix( ${INK}, gl_FragColor.rgb, min( min( agiFootKeep.x, agiFootKeep.y ), min( agiFootKeep.z, agiFootKeep.w ) ) );
       }

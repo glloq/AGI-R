@@ -1,7 +1,7 @@
 import { BoxGeometry, MeshStandardMaterial } from 'three';
 import { expect, test } from 'vitest';
 import { bdTones, patchTones } from '../src/rendering/bd-tones';
-import { FOOT, FOOT_ITEMS, INK_FAR, INK_FULL, RIM, footOf, inkWidth, patchFeet, rimCuts, rimOf, setFoot, shellOf, splitBands } from '../src/rendering/ink-feet';
+import { FOOT, FOOT_ITEMS, INK_FAR, INK_FULL, RIM, SHADE, ceilingsOf, edgeShade, footOf, inkWidth, patchFeet, rimCuts, rimOf, setFoot, shellOf, splitBands } from '../src/rendering/ink-feet';
 import { KitLibrary } from '../src/rendering/kit/scene';
 import { OUTLINE_WIDTH, Outlines, inkedFoot, outlinable, outlinedEntity } from '../src/rendering/outline';
 import { meshSchema } from '../src/content/mesh-config';
@@ -9,7 +9,7 @@ import { subdivide } from '../src/rendering/subdivide';
 import { surfacePatches } from '../src/rendering/surfaces/patches';
 import type { Entity } from '../src/content/room';
 
-const FRAGMENT = '#include <common>\nvoid main() {\nvec3 totalDiffuse = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;\n#include <tonemapping_fragment>\n}';
+const FRAGMENT = '#include <common>\nvoid main() {\n#include <aomap_fragment>\nvec3 totalDiffuse = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;\n#include <tonemapping_fragment>\n}';
 const VERTEX = '#include <common>\nvoid main() {\n#include <begin_vertex>\n}';
 const compile = (material: MeshStandardMaterial) => {
   const shader = { uniforms: {} as Record<string, unknown>, vertexShader: VERTEX, fragmentShader: FRAGMENT };
@@ -210,4 +210,40 @@ test('côtés des portes (RENDU-1b) : le trait du côté de la porte s’arrête
   expect(low[6]! - RIM).toBeCloseTo(0.8, 6);
   const high = rimOf(above!.positions, [0, 0, 1], shell, 3);
   expect(high.filter((_, index) => index % 3 === 2).every(value => value === 0)).toBe(true);
+});
+
+test('coins ombrés (COINS-1) : un vrai coin prend l’ombre, le côté d’une porte garde son seul trait', () => {
+  const shade = { foot: true, top: true, corners: true };
+  const shell = shellOf([wall([-0.1, 0, -0.1], [6, 3, 0.1]), wall([-0.1, 0, -0.1], [0.1, 3, 5])]);
+  const rim = rimOf(face(-0.1, 6), [0, 0, 1], shell, undefined, shade);
+  // The corner at x = 0.1, and the ceiling: shaded. The free end at x = 6: its line only.
+  expect(rim[4]! - SHADE).toBeCloseTo(5.9, 6);
+  expect(rim[3]! - SHADE).toBeCloseTo(3, 6);
+  expect(rim[5]! - RIM).toBeCloseTo(0, 6);
+  // Without a ceiling over it, the top of the wall keeps its line only.
+  expect(rimOf(face(-0.1, 6), [0, 0, 1], shell, undefined, { ...shade, top: false })[3]! - RIM).toBeCloseTo(3, 6);
+});
+
+test('coins ombrés (COINS-1) : le plafond compte s’il est posé sur le mur, les murs bas n’ont pas d’ombre', () => {
+  const tall = wall([0, 0, 0], [4, 3, 0.2]);
+  const slab = { structure: 'ceiling' as const, position: [2, 3.1, 2] as [number, number, number], size: [4, 0.2, 4] as [number, number, number] };
+  expect(edgeShade(tall, true, ceilingsOf([tall, slab]))).toEqual({ foot: true, top: true, corners: true });
+  expect(edgeShade(tall, true, ceilingsOf([tall]))?.top).toBe(false);
+  expect(edgeShade(tall, true, [{ ...slab, position: [20, 3.1, 2] }])?.top).toBe(false);
+  expect(edgeShade(wall([0, 0, 0], [4, 0.6, 0.05]), true, [slab])).toBeUndefined();
+  expect(edgeShade({ ...wall([1, 2.2, 0], [2, 3, 0.2]), structure: 'lintel' }, false, [slab])).toEqual({ foot: false, top: true, corners: true });
+});
+
+test('coins ombrés (COINS-1) : dans la lumière reçue, sans texture, sur les surfaces de la pièce seulement', () => {
+  const plain = new MeshStandardMaterial();
+  patchFeet(plain);
+  expect(compile(plain).fragmentShader).not.toContain('agiCorner');
+  const surface = new MeshStandardMaterial();
+  patchFeet(surface, true);
+  expect(surface.customProgramCacheKey()).not.toBe(plain.customProgramCacheKey());
+  const { fragmentShader } = compile(surface);
+  const at = fragmentShader.indexOf('float agiCorner');
+  expect(at).toBeGreaterThan(fragmentShader.indexOf('#include <aomap_fragment>'));
+  expect(fragmentShader.slice(at, at + 400)).toContain('reflectedLight.directDiffuse *= agiCorner');
+  expect(fragmentShader.slice(at, at + 400)).not.toMatch(/texture/);
 });
