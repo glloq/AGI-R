@@ -71,15 +71,7 @@ export function fittingsSection(entity: Entity, room: Room, edit: RoomEdit): HTM
         const free = post ? withoutSupply(current, entity.id, post.id) : current;
         return typeof free === 'string' ? free : unplug(free, entity, kind);
       });
-      const row = el('div', { className: 'fitting-plug' }, el('span', {}, `Relié à ${names}`), off);
-      const post = plugs.map(tube => otherEnd(room, tube, entity.id)).find(item => item && cuts(item));
-      if (post) {
-        const check = el('input', { type: 'checkbox', checked: supplied(room, entity.id, post.id) });
-        check.dataset.supply = kind;
-        check.onchange = () => change(current => (check.checked ? withSupply : withoutSupply)(current, entity.id, post.id));
-        row.append(el('label', { title: 'La machine ne marche que tant que cette borne est en marche ; R-01 peut la couper. Le lien se lit et se change dans « Orchestrer ».' }, check, ' S’arrête quand on la coupe'));
-      }
-      return row;
+      return el('div', { className: 'fitting-plug' }, el('span', { className: 'fitting-to', title: `Relié à ${names}` }, `→ ${names}`), off);
     }
     const targets = plugTargets(room, entity, kind).slice(0, 12);
     if (!targets.length) return el('p', { className: 'hint' }, 'Rien à brancher ici : posez une « Borne de branchement », ou cochez ce point sur une autre machine.');
@@ -100,6 +92,18 @@ export function fittingsSection(entity: Entity, room: Room, edit: RoomEdit): HTM
   const quick = el('div', { className: 'platform-choices', role: 'group' }, one, all);
   quick.setAttribute('aria-label', 'Brancher en un clic');
   box.append(quick, ...fittingsFor(entity).map(line));
+  // One line for each source that can cut the machine, whatever the number of its tubes.
+  const sources = new Map<string, { readonly kind: PortKind; readonly label: string }>();
+  for (const { kind } of entity.fittings ?? []) if (isPort(kind)) for (const tube of plugsOf(room, entity, kind)) {
+    const post = otherEnd(room, tube, entity.id);
+    if (post && cuts(post) && !sources.has(post.id)) sources.set(post.id, { kind, label: post.label });
+  }
+  for (const [post, { kind, label }] of sources) {
+    const check = el('input', { type: 'checkbox', checked: supplied(room, entity.id, post) });
+    check.dataset.supply = kind;
+    check.onchange = () => change(current => (check.checked ? withSupply : withoutSupply)(current, entity.id, post));
+    box.append(el('label', { className: 'fitting-supply', title: 'La machine ne marche que tant que cette source est en marche ; R-01 peut la couper. Le lien se lit et se change dans « Orchestrer ».' }, check, ` S’arrête quand on coupe « ${label} »`));
+  }
   if (entity.fittings?.some(item => isPort(item.kind))) {
     const choice = el('select', {}, ...(['high', 'floor'] as const).map(value => el('option', { value, selected: value === way }, WAY_LABELS[value])));
     choice.dataset.plugWay = '';
@@ -108,6 +112,7 @@ export function fittingsSection(entity: Entity, room: Room, edit: RoomEdit): HTM
   }
   // A sensor stands at the end of a machine, along its belt: an arm has none.
   if (entity.mechanism?.type === 'part-arm') { box.append(status); return box; }
+  box.append(el('span', { className: 'platform-label' }, 'Ajouter à cette machine'));
   const sensors = el('div', { className: 'platform-choices', role: 'group' }, ...(Object.keys(SENSOR_ENDS) as SensorEnd[]).map(end => {
     const add = el('button', { type: 'button', className: 'platform-choice' }, `+ Capteur ${SENSOR_ENDS[end]}`);
     add.dataset.addSensor = end;
