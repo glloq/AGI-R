@@ -163,7 +163,7 @@ Le catalogue JSON détaille aussi les familles, tempos, échos et arrangements. 
 | [Fuite urgente](11-industrie-tension/rx-industrial-fuite.mid) | Réactions · Stress | 186 | Une fois |
 | [Danger écarté](11-industrie-tension/rx-industrial-danger-passe.mid) | Réactions · Stress | 140 | Une fois |
 
-## Stress et tension (lot 3 — propositions à écouter)
+## Stress et tension (lot 3 — validé par l’auteur)
 
 Six boucles longues à quatre pistes : chronomètre, cadence mécanique asymétrique, poursuite, inspection, menace et réflexion sous pression. Les [scores compacts](12-stress-tension/scores-agir.json) préservent les timbres, gains et durée exacte. [Guide](12-stress-tension/README.md).
 

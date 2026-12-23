@@ -21,4 +21,4 @@ Pour utiliser dans le Lab, importer le MIDI dans le bloc Musique du haut-parleur
 
 La page de préécoute séparée utilise le séquenceur et les timbres MIDI ZzFX d'AGI-R extraits de la version de démonstration précédente. Le profil Éco limite les voix à huit. Le contrôle numérique ne remplace pas l'écoute réelle (notamment la densité en Éco et la transition de boucle). Le volume maître renforcé/limité sert uniquement à l'écoute, ne modifie pas les paramètres du score.
 
-Les six propositions restent à valider artistiquement. Aucun changement de code runtime ni de configuration main.
+Les six boucles sont validées artistiquement par l’auteur (23 décembre 2026). Aucun changement de code runtime ni de configuration main.
