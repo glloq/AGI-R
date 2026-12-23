@@ -110,5 +110,5 @@ export function nodeVoices(room: LinkRoom, node: Pick<LogicGraphNode, 'system' |
 function dialogueVoices(room: LinkRoom, id: string): AiCastId[] {
   const dialogue = room.dialogues?.find(item => item.id === id);
   if (!dialogue) return [];
-  return [...new Set(dialogue.nodes.filter(item => item.kind !== 'if' && item.kind !== 'end' && item.kind !== 'start').map(item => speakerOf(dialogue, item as { readonly who?: AiCastId })))];
+  return [...new Set(dialogue.nodes.filter(item => 'channel' in item || ['choice', 'typed', 'wait', 'mood', 'face'].includes(item.kind)).map(item => speakerOf(dialogue, item as { readonly who?: AiCastId })))];
 }
