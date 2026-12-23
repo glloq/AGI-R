@@ -316,7 +316,7 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
   /**
    * Opens a room behind a new Neural Boot (lot NB, q. 391): the boot is drawn first, the room is
    * built behind it, held (drawn, not simulated) until the player enters the cube. The room left
-   * is paused at once and freed once the new one exists. `undo` puts the journey back on failure.
+   * is paused and silent at once, and freed once the new one exists. `undo` puts the journey back on failure.
    */
   async function throughBoot(kind: 'new' | 'over', world: NonNullable<ReturnType<Journey['enter']>>, undo: () => void, failure: string) {
     if (!session) return false;
@@ -324,7 +324,7 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     if (!gate) return false;
     const left = session;
     opening = true;
-    left.setPaused(true);
+    left.leaving(true);
     await nextPaint();
     if (bootPacing()) await prepaintRoom(world.room, sliceGap);
     await breathe();
@@ -334,7 +334,7 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     } catch {
       undo();
       gate.fail();
-      left.setPaused(false);
+      left.leaving(false);
       opening = false;
       stage.querySelector<HTMLElement>('[data-status]')!.textContent = failure;
       return true;
