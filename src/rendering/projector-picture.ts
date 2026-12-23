@@ -159,6 +159,11 @@ gl_FragColor = vec4( outgoingLight * agiIn, agiIn * mix( agiShade, 1.0, agiLit )
     return this.group.visible && this.shadow.update(renderer, casters, decor);
   }
 
+  /** After the frame is drawn: the picture on what stands in its light. */
+  light(renderer: T.WebGLRenderer, camera: T.Camera) {
+    return this.group.visible && this.shadow.light(renderer, camera, this.screen.mesh.material.map!);
+  }
+
   private place() {
     const found = projectedPicture(this.entities(), { ...this.entity, position: [this.at.x, this.at.y, this.at.z] });
     this.placed = found ? `${found.surface}@${found.center.map(value => value.toFixed(2)).join(',')}:${found.width.toFixed(2)}x${found.height.toFixed(2)}` : '';

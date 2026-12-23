@@ -1,6 +1,7 @@
 // Lot PROJ-2 (docs/135) : l'ombre d'un projecteur n'est redessinée que si quelque chose bouge dans sa lumière.
 import * as T from 'three';
 import { expect, it } from 'vitest';
+import { OUTLINE_HULL } from '../src/rendering/outline';
 import { ProjectorShadow, type Caster } from '../src/rendering/projector-shadow';
 import type { ProjectedPicture } from '../src/runtime/projected-picture';
 
@@ -27,7 +28,7 @@ function box(name: string, position: [number, number, number], extra: Partial<Ca
   object.name = name;
   object.castShadow = casts;
   object.position.set(...position);
-  return { object, radius: 0.35, ...extra };
+  return { object, radius: 0.35, seen: true, ...extra };
 }
 
 it('rien dans la lumière : aucune passe ; un objet qui y entre, une passe, puis plus rien tant qu’il ne bouge pas', () => {
@@ -78,4 +79,38 @@ it('un projecteur sans surface ne dessine rien', () => {
   shadow.place(undefined);
   expect(shadow.update(gl, [box('caisse', [0, 1, -2])], [box('decor', [0, 1, -2]).object])).toBe(false);
   expect(drawn).toEqual([]);
+});
+
+it('R-01 bloque la lumière en entier, même ce qui ne porte pas d’ombre ailleurs ; ni son trait ni une lueur', () => {
+  const { drawn, gl } = fakeRenderer();
+  const shadow = new ProjectorShadow();
+  shadow.place(picture);
+  const robot = box('corps', [0, 1, -1], { live: true, whole: true }, false);
+  const head = box('tete', [0, 0.3, 0], {}, false).object;
+  const line = box('trait', [0, 0.3, 0], {}, false).object;
+  line.userData[OUTLINE_HULL] = true;
+  const glow = box('lueur', [0, 0.3, 0], {}, false).object as T.Mesh;
+  (glow.material as T.Material).transparent = true;
+  robot.object.add(head, line, glow);
+  shadow.update(gl, [robot], []);
+  expect(drawn).toEqual([['corps', 'tete']]);
+});
+
+it('l’image se pose sur ce qui est dans la lumière et se voit, et sur rien d’autre', () => {
+  const { drawn, gl } = fakeRenderer();
+  const shadow = new ProjectorShadow();
+  shadow.place(picture);
+  const camera = new T.PerspectiveCamera();
+  const image = new T.Texture();
+  const crate = box('caisse', [0, 1, -2]);
+  const away = box('dehors', [3, 1, -2]);
+  shadow.update(gl, [crate, away, box('cachee', [0.2, 1, -2], { seen: false })], []);
+  drawn.length = 0;
+  expect(shadow.light(gl, camera, image)).toBe(true);
+  expect(drawn).toEqual([['caisse']]);
+  expect(camera.layers.mask).toBe(1);
+  expect(crate.object.layers.mask).toBe(1);
+  // Nothing left in the light: nothing more to draw.
+  shadow.update(gl, [away], []);
+  expect(shadow.light(gl, camera, image)).toBe(false);
 });

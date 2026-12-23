@@ -853,6 +853,7 @@ export class View {
     if (this.reflectionsDirty) this.applyReflections();
     if (this.projections.size) this.shadeProjections();
     this.renderer.render(this.scene, this.camera);
+    for (const picture of this.projections.values()) picture.light(this.renderer, this.camera);
     if (this.editable && this.inset && !look.cinematic) this.drawInset(this.inset);
     if (this.environmentLater) this.buildEnvironmentLater();
     // Diagnostics: lit materials that keep lamps in their room (« off » without a floor plan).
@@ -2822,7 +2823,7 @@ export class View {
     return this.editable || entity.mechanism?.type !== 'lamp' || world.active(entity.id);
   }
 
-  /** Lot PROJ-2: R-01 and the objects of the room stop the light of the projectors. */
+  /** Lot PROJ-2: R-01 and the objects of the room stop the light of the projectors, and receive it. */
   private shadeProjections() {
     let passes = 0;
     for (const picture of this.projections.values()) {
@@ -2835,15 +2836,15 @@ export class View {
 
   private *castersFor(projector: string): Iterable<Caster> {
     // In its own view R-01 is not drawn, and still stands in the light.
-    if (this.robot.visible) yield { object: this.robot, radius: 1, live: true, hidden: this.placeholder };
+    if (this.robot.visible) yield { object: this.robot, radius: 1, live: true, hidden: this.placeholder, whole: true, seen: this.placeholder.visible };
     for (const item of this.dynamic) {
       const { entity, object } = item;
       if (entity.id === projector) continue;
       // In the Lab a piece drawn by a batch, or cut away for the camera, is still there.
       const there = this.editable && !this.hiddenIds.has(entity.id);
-      yield { object, radius: Math.hypot(...entity.size) / 2 + 0.1, live: Boolean(item.rig || item.walker || item.capsule), ...(there ? { hidden: object } : {}) };
+      yield { object, radius: Math.hypot(...entity.size) / 2 + 0.1, live: Boolean(item.rig || item.walker || item.capsule), seen: there ? !this.cutIds.has(entity.id) || this.trials.has(entity.id) : object.visible, ...(there ? { hidden: object } : {}) };
     }
-    for (const { entity, object } of this.packed) yield { object, radius: Math.hypot(...entity.size) / 2 + 0.1 };
+    for (const { entity, object } of this.packed) yield { object, radius: Math.hypot(...entity.size) / 2 + 0.1, seen: object.visible };
   }
 
   /** What each projector shows now; undefined: an AI's face or an animation too far from the robot to move, which keeps its last picture. */
