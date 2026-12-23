@@ -38,6 +38,7 @@ test('Options et branchements : une armoire, un point relié à une borne en un 
   await openTestRoom(page, { ...room, entities: [...room.entities,
     { id: 'tapis', label: 'Tapis', position: [0.6, 0.45, 1], size: [3.6, 0.1, 0.6], color: '#444444', solid: true, mechanism: { type: 'conveyor', axis: 'x', speed: 0.6 } },
     { id: 'presse', label: 'Presse', model: 'cube-press', position: [0.6, 0.9, 1], size: [1.2, 1.8, 1], color: '#d9482b', solid: true, mechanism: { type: 'part-station', seconds: 2 } },
+    { id: 'pousseur', label: 'Pousseur', model: 'part-pusher', position: [2, 0.55, 1], size: [0.6, 1.1, 1.2], color: '#f2c230', solid: true, mechanism: { type: 'part-station', seconds: 1, passage: 'push' } },
     { id: 'borne', label: 'Borne', model: 'utility-post', position: [-1, 0.75, 1], size: [0.36, 1.5, 0.36], color: '#5b7f95', solid: true },
   ] }, { atelier: 'construire' });
   await selectEntity(page, 'presse');
@@ -57,5 +58,12 @@ test('Options et branchements : une armoire, un point relié à une borne en un 
   await section.locator('[data-parts="part"]').selectOption('cube');
   await section.locator('[data-parts="partColor"]').selectOption('set');
   await expect(section.locator('[data-parts-sensed]')).toBeVisible();
+  // A pusher: which pieces it takes off the belt.
+  await selectEntity(page, 'pousseur');
+  const sorting = page.locator('[data-panel="right"] [data-parts-settings="part-station"]');
+  await sorting.locator('[data-parts="part"]').selectOption('cube');
+  await sorting.locator('[data-parts="partColor"]').selectOption('set');
+  await expect(sorting.locator('[data-parts-sensed]')).toBeVisible();
+  await expect(sorting.locator('[data-parts="part"]')).toHaveValue('cube');
   expect(errors).toEqual([]);
 });
