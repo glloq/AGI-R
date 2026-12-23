@@ -33,7 +33,7 @@ export const ACTION_SOUNDS = {
 } as const satisfies Record<string, Cue>;
 
 /** SLIME-2: what a slime sounds like, where it is; `soundCues` of the slime replaces each one. */
-export const SLIME_SOUNDS = { sees: 'detect', touches: 'thud', home: 'insert' } as const satisfies Record<string, Cue>;
+export const SLIME_SOUNDS = { sees: 'detect', touches: 'thud', home: 'insert', jumps: 'hop' } as const satisfies Record<string, Cue>;
 
 export type ActionSound = keyof typeof ACTION_SOUNDS;
 

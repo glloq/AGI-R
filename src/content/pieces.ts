@@ -211,7 +211,7 @@ const pieces = {
   // Lot P-3b: where R-01 goes on after a fall, once it went through it.
   // SLIME-1 (docs/147): it follows R-01; temper, sight and speed in its sheet.
   // The size of a basketball (greg 2026-12-22); « Place et taille » makes it bigger.
-  slime: { label: 'Slime', shape: 'box', solid: true, size: [0.24, 0.24, 0.24], y: 0.12, color: '#ef1b17', slime: { temper: 'curious' } },
+  slime: { label: 'Slime', shape: 'box', solid: true, size: [0.24, 0.24, 0.24], y: 0.12, color: '#ef1b17', slime: { temper: 'curious', jump: 'random' } },
   checkpoint: { label: 'Point de reprise', solid: false, size: [0.8, 0.5, 0.8], y: 0.25, mechanism: { type: 'zone', checkpoint: true } },
   // Lot ACT-2: a power cell R-01 carries in one hand (PR 371).
   module: { label: 'Module d’énergie', solid: false, size: [0.11, 0.15, 0.11], y: 0.075, mechanism: { type: 'item' } },

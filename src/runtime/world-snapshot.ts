@@ -17,6 +17,7 @@ const position = z.tuple([coordinate, coordinate, coordinate]);
 const finite = z.number();
 const positive = z.number().check(z.gte(0));
 const id = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/));
+const slimePoints = z.array(z.tuple([finite, finite])).check(z.minLength(1), z.maxLength(256));
 /** What a slime is after (slime-steering.ts). */
 const slimeSteering = z.strictObject({
   mode: z.enum(['sleep', 'follow', 'observe', 'search']), enabled: z.boolean(), detected: z.boolean(), blocked: z.boolean(),
@@ -141,6 +142,12 @@ export const worldSnapshotSchema = z.strictObject({
       // SLIME-2: its order, the walk to a point of its patrol or home; absent in an older save.
       order: z.optional(z.enum(['free', 'asleep', 'home'])), way: z.optional(slimeSteering),
       stop: z.optional(z.int().check(z.gte(0))), back: z.optional(z.boolean()), near: z.optional(positive), stuck: z.optional(z.int().check(z.gte(0))),
+      // SLIME-3: its way round, where it looks for R-01, and its jump.
+      retry: z.optional(z.int()), hopAt: z.optional(z.int()), lead: z.optional(finite),
+      route: z.optional(z.strictObject({ points: slimePoints, index: z.int().check(z.gte(0)), x: finite, z: finite, still: z.int().check(z.gte(0)) })
+        .check(z.refine(route => route.index < route.points.length))),
+      hunt: z.optional(z.strictObject({ points: slimePoints, until: z.int(), ahead: z.boolean() })),
+      hop: z.optional(z.strictObject({ kind: z.enum(['small', 'big']), phase: z.enum(['charge', 'air', 'land']), ticks: z.int().check(z.gte(0)), heading: finite, still: z.boolean() })),
     })),
   })),
   /** The last checkpoint R-01 went through (lot P-3b). */

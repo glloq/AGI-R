@@ -96,7 +96,7 @@ export function isSoundSource(entity: Entity) {
 
 /** The usage of a sound of a source: when it plays, in the author's words (lot SO-U3). */
 export function usageOf(entity: Entity, cue: Cue) {
-  if (entity.slime) return cue === SLIME_SOUNDS.sees ? 'Quand il voit R-01' : cue === SLIME_SOUNDS.touches ? 'Quand il touche R-01' : 'Quand il est rentré chez lui';
+  if (entity.slime) return cue === SLIME_SOUNDS.sees ? 'Quand il voit R-01' : cue === SLIME_SOUNDS.touches ? 'Quand il touche R-01' : cue === SLIME_SOUNDS.jumps ? 'Quand il saute' : 'Quand il est rentré chez lui';
   return cue === 'chime' && entity.soundPurpose === 'ambience' ? 'À chaque lecture de l’ambiance' : USAGES[cue];
 }
 
