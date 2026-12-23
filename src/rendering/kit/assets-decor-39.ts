@@ -550,6 +550,7 @@ const wrapper: Model = {
 
 /** Its arm hangs from a beam over the belt; it takes a piece to the back, off the belt, and comes back. */
 const pusher: Model = {
+  open: true,
   size: [0.6, 1.1, 1.2],
   build(color) {
     const c = shades(color);
@@ -697,6 +698,7 @@ const scale: Model = {
 
 /** Two pads take the piece by its sides; their beam goes up its columns, then carries it ahead, onto the belt above. */
 const lift: Model = {
+  open: true,
   size: [1, 2.6, 1.1],
   build(color) {
     const c = shades(color);

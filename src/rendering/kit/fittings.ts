@@ -1,5 +1,5 @@
 import { isPort } from '../../content/fitting-kinds';
-import { cabinetSize, FOOT_HIGH, fittingPlace, type Fitting, type PortKind } from '../../content/fitting-place';
+import { cabinetSize, sideOf, FOOT_HIGH, fittingPlace, type Fitting, type PortKind } from '../../content/fitting-place';
 import { Mesher, rgb, type RGB, type Vec3 } from './mesher';
 import { black, darkSteel, hazard, skin, steel, white } from './parts';
 
@@ -89,8 +89,16 @@ export function beaconLamps(fittings: readonly Fitting[] | undefined, size: Vec3
   });
 }
 
-export function fittingsMesh(fittings: readonly Fitting[], size: Vec3, foot = false): Mesher {
+export function fittingsMesh(fittings: readonly Fitting[], size: Vec3, foot = false, open = false): Mesher {
   const m = new Mesher();
+  // The points of a machine with nothing behind them stand on a plate, from the ground up.
+  if (open && !foot) for (const side of ['front', 'back'] as const) {
+    const points = fittings.filter(item => isPort(item.kind) && item.kind !== 'extract' && sideOf(item) === side).map(item => fittingPlace(item, size).at);
+    if (!points.length) continue;
+    const left = Math.min(...points.map(at => at[0])) - 0.07, right = Math.max(...points.map(at => at[0])) + 0.07;
+    const top = Math.max(...points.map(at => at[1])) + 0.08, ground = -size[1] / 2;
+    m.box([(left + right) / 2, (top + ground) / 2, points[0]![2] - Math.sign(points[0]![2]) * 0.03], [right - left, top - ground, 0.05], darkSteel);
+  }
   // The points of an arm are on a small box behind its round foot, or in front of it.
   if (foot) for (const side of new Set(fittings.filter(item => isPort(item.kind)).map(item => fittingPlace(item, size, true).normal[2]))) {
     m.box([0.25 * size[0], (FOOT_HIGH - size[1]) / 2 + 0.03, side * (size[2] / 2 - 0.09)], [0.44 * size[0], FOOT_HIGH + 0.06, 0.18], darkSteel);

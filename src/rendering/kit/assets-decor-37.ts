@@ -328,6 +328,7 @@ const GATE_UP = 0.44;
  * piece, the jaws close on its sides, the ram slams; then everything opens and the cube goes on.
  */
 const press: Model = {
+  open: true,
   size: [1.4, 2.3, 1.4],
   build(color) {
     const c = shades(color);

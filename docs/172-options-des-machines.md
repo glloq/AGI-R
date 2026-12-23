@@ -44,6 +44,7 @@ Demande de greg (2026-12-23, 20 h 01) : « chercher à prévoir tous les branche
 | Pousseur, butée | air |
 
 - La borne a les neuf points : quatre devant, quatre sur ses côtés, l'extraction dessus. La baie serveur, la baie de calcul et le panneau de brassage donnent le réseau ; le transformateur et l'onduleur, l'électricité ; la grille de caniveau, l'évacuation.
+- Presse, élévateur et pousseur n'ont rien derrière leurs points : une petite plaque les porte (`open` du modèle).
 - Dans la fiche, les points habituels de la machine sont en tête, les autres repliés sous « Autres branchements ».
 - Un niveau déjà fait garde ses machines telles quelles. La limite de 64 tracés reste : une grande ligne ne se branche pas forcément en entier.
 
