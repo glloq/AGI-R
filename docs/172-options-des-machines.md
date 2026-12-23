@@ -55,6 +55,10 @@ Demande de greg (2026-12-23, 20 h 01) : « chercher à prévoir tous les branche
 - **Station de charge d'AGV** (`agv-dock`) : un meuble devant lequel un véhicule s'arrête ; l'attente est une étape de son trajet. Avec le **terminal de ligne**, elle se branche comme une machine (électricité, réseau).
 - La fiche d'une borne ou d'une autre source montre maintenant ses points, et ce qui est branché sur chacun.
 
+## Une borne en un clic (lot 27)
+
+Quand un point de la machine n'a aucune source dans le niveau, « + Borne, et tout brancher » en pose une près d'elle (`content/post-place.ts`) : sur le même sol, à l'écart des objets, du même côté des murs, ses points tournés vers la machine, qui est reliée dans la même étape d'annulation. S'il n'y a pas de place, la fiche le dit. La borne sert ensuite aux machines voisines avec « Tout brancher ».
+
 ## Capteurs de pièces
 
 - Une zone de détection peut surveiller les pièces de la ligne : champ `part` (`any` ou une forme) et `partColor` (à peu près cette couleur). Elle est active tant qu'une telle pièce est dans son volume, même en partie.

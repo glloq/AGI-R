@@ -15,6 +15,7 @@ import { lineMembers, withLineStop } from '../src/content/line-stop';
 import { PART_MARKS } from '../src/content/parts';
 import { kitAssetRules } from '../src/content/asset-kit';
 import { createPiece } from '../src/content/pieces';
+import { lacksSource, withPost } from '../src/content/post-place';
 import { insertPrefab } from '../src/content/prefabs';
 import { productionLines } from '../src/content/production-line';
 import type { Entity, Room } from '../src/content/room';
@@ -205,6 +206,41 @@ describe('the motor of a belt (USINE-3)', () => {
     for (const sides of ['guide', 'grid', 'wall'] as const) for (const length of [1, 4, 8, 11]) {
       const spec = { size: [length, 0.2, 0.6] as [number, number, number], color: '#59636a', mechanism: { type: 'conveyor', axis: 'x', speed: 1, sides, legs: 0.6 } as never };
       expect(() => buildKitAsset('conveyor', { ...spec, fittings: [{ kind: 'power' }, { kind: 'data', side: 'front' }] }, true), `${sides} ${length}`).not.toThrow();
+    }
+  });
+});
+
+describe('a post set by a machine (USINE-3)', () => {
+  it('is on the same ground, clear of the rest, and takes every point of the machine in one step', () => {
+    for (const yaw of [0, 1, 2, 3]) {
+      const now = room([{ ...press(), ...(yaw ? { yaw } : {}) }, belt()]);
+      expect(lacksSource(now, get(now, 'presse'))).toBe(true);
+      const made = withPost(now, 'presse');
+      if (typeof made === 'string') throw new Error(made);
+      const wired = roomSchema.parse(made.room);
+      expect([made.laid, made.left]).toEqual([3, []]);
+      expect(get(wired, made.post).position[1]).toBeCloseTo(0.75);
+      expect(lacksSource(wired, get(wired, 'presse'))).toBe(false);
+      for (const kind of ['power', 'air', 'oil'] as const) expect(otherEnd(wired, plugsOf(wired, get(wired, 'presse'), kind)[0]!, 'presse')?.id).toBe(made.post);
+    }
+  });
+
+  it('never goes behind a wall, nor on something; it says when there is no place', () => {
+    const wall = (id: string, position: number[], size: number[]) => ({ id, label: 'Mur', position, size, color: '#888888', solid: true });
+    const made = withPost(room([press(), wall('mur', [0, 1.5, -0.8], [8, 3, 0.2])]), 'presse');
+    if (typeof made === 'string') throw new Error(made);
+    expect(get(made.room, made.post).position[2]).toBeGreaterThan(0.5);
+    const shut = room([press(), ...[-1, 1].flatMap(side => [wall(`a${side}`, [0, 1.5, side * 0.8], [8, 3, 0.2]), wall(`b${side}`, [side * 1, 1.5, 0], [0.2, 3, 8])])]);
+    expect(withPost(shut, 'presse')).toMatch(/Pas de place/);
+  });
+
+  it('stands by the motor of a belt, whatever its way', () => {
+    for (const axis of ['x', 'z'] as const) {
+      const now = room([belt({ size: axis === 'x' ? [6, 0.2, 0.6] : [0.6, 0.2, 6], mechanism: { type: 'conveyor', axis, speed: 0.6 } })]);
+      const made = withPost(now, 'tapis');
+      if (typeof made === 'string') throw new Error(made);
+      expect(made.laid).toBe(1);
+      expect(get(made.room, made.post).position[axis === 'x' ? 0 : 2]).toBeGreaterThan(2);
     }
   });
 });

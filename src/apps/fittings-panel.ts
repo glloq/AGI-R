@@ -5,6 +5,7 @@ import { sideOf } from '../content/fitting-place';
 import { cuts, supplied, withoutSupply, withSupply } from '../content/fitting-supply';
 import { usualPorts } from '../content/fitting-usual';
 import { wirable, wire, wiringNote } from '../content/fitting-wiring';
+import { lacksSource, withPost } from '../content/post-place';
 import { FAULT_AFTER, withFault } from '../content/line-fault';
 import { withGuard } from '../content/line-guard';
 import { lineMembers, withLineStop } from '../content/line-stop';
@@ -64,6 +65,18 @@ export function fittingsSection(entity: Entity, room: Room, edit: RoomEdit): HTM
     if (isPort(kind)) row.append(plugRow(kind));
     return row;
   };
+  /** Where something this machine needs has no source: one click sets a post by it. */
+  const postRow = () => {
+    if (!lacksSource(room, entity)) return [];
+    const post = el('button', { type: 'button', className: 'platform-choice', title: 'Une borne de branchement près de cette machine, sur le même sol, et tout ce qu’il lui faut relié à elle. Une seule étape d’annulation.' }, '+ Borne, et tout brancher');
+    post.dataset.plugPost = '';
+    post.onclick = () => {
+      const made = withPost(now, entity.id, way);
+      if (typeof made === 'string') { status.textContent = made; return; }
+      change(current => { const next = withPost(current, entity.id, way); return typeof next === 'string' ? next : next.room; }, `Une borne posée. ${wiringNote(made)}`);
+    };
+    return [post];
+  };
   const wayRow = () => {
     const choice = el('select', {}, ...(['high', 'floor'] as const).map(value => el('option', { value, selected: value === way }, WAY_LABELS[value])));
     choice.dataset.plugWay = '';
@@ -85,7 +98,7 @@ export function fittingsSection(entity: Entity, room: Room, edit: RoomEdit): HTM
       return el('div', { className: 'fitting-plug' }, el('span', { className: 'fitting-to', title: `Relié à ${names}` }, `→ ${names}`), off);
     }
     const targets = plugTargets(room, entity, kind).slice(0, 12);
-    if (!targets.length) return el('p', { className: 'hint' }, 'Rien à brancher ici : posez une « Borne de branchement », ou cochez ce point sur une autre machine.');
+    if (!targets.length) return el('p', { className: 'hint' }, 'Rien à brancher ici : « + Borne, et tout brancher », ou cochez ce point sur une autre machine.');
     const to = el('select', {}, ...targets.map(({ entity: item, distance }) => el('option', { value: item.id }, `${item.label} (${distance.toFixed(1).replace('.', ',')} m)`)));
     to.setAttribute('aria-label', `Relier à : ${FITTING_LABELS[kind]}`);
     to.dataset.plugTo = kind;
@@ -102,7 +115,7 @@ export function fittingsSection(entity: Entity, room: Room, edit: RoomEdit): HTM
       const every = el('button', { type: 'button', className: 'platform-choice', title: 'Chaque point va à la source la plus proche.' }, 'Tout brancher');
       every.dataset.plugAll = 'one';
       every.onclick = () => plugAll(() => [entity.id]);
-      box.append(el('div', { className: 'platform-choices' }, every));
+      box.append(el('div', { className: 'platform-choices' }, every, ...postRow()));
     }
     box.append(wayRow(), status);
     return box;
@@ -113,7 +126,7 @@ export function fittingsSection(entity: Entity, room: Room, edit: RoomEdit): HTM
   const all = el('button', { type: 'button', className: 'platform-choice', title: 'La même chose pour toutes les machines du niveau, en une seule étape d’annulation.' }, 'Toutes les machines');
   all.dataset.plugAll = 'room';
   all.onclick = () => plugAll(wirable);
-  const quick = el('div', { className: 'platform-choices', role: 'group' }, one, all);
+  const quick = el('div', { className: 'platform-choices', role: 'group' }, one, all, ...postRow());
   quick.setAttribute('aria-label', 'Brancher en un clic');
   // First what this machine has and what it usually runs on; the rest is one click away.
   const belt = entity.mechanism?.type === 'conveyor';

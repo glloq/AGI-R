@@ -20,6 +20,9 @@ export interface Wiring {
 
 const ports = (entity: Entity) => { const fixed = needPorts(entity.model ?? ''); return fixed.length ? fixed.map(item => item.kind) : (entity.fittings ?? []).map(item => item.kind).filter(isPort); };
 
+/** What this machine is to be plugged to: its points, or those it usually has. */
+export const plugsNeeded = (entity: Entity): readonly PortKind[] => { const own = ports(entity); return own.length ? own : usualPorts(entity); };
+
 /** The room with these machines plugged in, each point into the nearest source of its kind; `way` first, the other if that one is barred. */
 export function wire(room: Room, ids: readonly string[], way: Way = 'high'): Wiring {
   let now = room;

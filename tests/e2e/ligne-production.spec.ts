@@ -103,6 +103,12 @@ test('Une ligne en quelques clics : chaque machine choisie dans Outils se range 
   const motor = page.locator('[data-panel="right"] [data-fittings="tapis"] [data-fitting="power"]');
   await motor.check();
   await expect(motor).toBeChecked();
+  // No source in this room: a post by it, and its cable, in one click.
+  const options = page.locator('[data-panel="right"] [data-fittings="tapis"]');
+  await options.locator('[data-plug-post]').click();
+  await expect(options.locator('[data-unplug="power"]')).toBeVisible();
+  await expect(options.locator('[role="status"]')).toContainText('Une borne posée');
+  await expect(options.locator('[data-plug-post]')).toHaveCount(0);
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Industrie');
