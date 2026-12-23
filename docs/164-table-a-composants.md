@@ -1,0 +1,58 @@
+# 164 — La table à composants (lots LOGIQUE)
+
+Date : 2026-12-23. Demande de greg : un mini-jeu logique avec les portes logiques du kit, « sous forme de table à brancher et placer les composants pour atteindre un résultat à la sortie ». ADR 0236.
+
+## 1. D'où viennent les symboles
+
+Les puces à six pattes vues dans la carte Usine sont le modèle `logic-unit` du kit : cinq portes OU et une mémoire, posées « en coulisses » (l'éditeur les montre, le jeu les calcule sans les dessiner). Elles font marcher le vrai niveau. La table reprend leur forme et leurs quatre opérations de base, avec les mots d'Orchestrer : ce que le joueur apprend sur la table est ce que l'auteur utilise.
+
+## 2. Ce que fait le joueur (LOGIQUE-1)
+
+E sur la table ouvre sa plaque dans la fenêtre commune des mini-jeux (docs/86).
+
+- **Tiroir** : des composants ET, OU, OU EX (exclusif) et NON, dont un de trop.
+- **Plaque** : les entrées A à D à gauche, des emplacements au milieu, la sortie à droite.
+- **Fils** : d'une sortie vers une entrée. Une sortie peut nourrir plusieurs entrées, une entrée lit un seul fil. Une boucle est refusée, avec sa raison.
+- **Résultat à obtenir** : une ligne par état des entrées, « voulu » et « obtenu ». Un clic sur une ligne, ou sur l'interrupteur d'une entrée, montre le signal dans les fils (jaune = 1, bleu = 0, pointillé = rien).
+- **Gagné** dès que toutes les lignes sont justes, quel que soit le circuit : la table active son signal (porte, lumière, réaction).
+
+Tout se fait en glissant ou en deux clics (prendre, poser), au doigt comme à la souris. Au clavier : flèches, Entrée, Suppr, Échap pour reposer. Le circuit en cours est gardé quand la fenêtre se ferme.
+
+## 3. Ce que règle l'auteur
+
+Outils › Mini-jeux › « Table à composants » (à part des quatre bornes d'arcade), puis dans l'inspecteur :
+
+- **Difficulté**, six niveaux :
+
+| Niveau | Entrées | Composants nécessaires | Emplacements |
+|---|---|---|---|
+| Découverte | 2 | 1 | 1 |
+| Facile | 2 | 2 | 2 |
+| Moyen | 3 | 2 | 3 |
+| Difficile | 3 | 3 | 4 |
+| Expert | 3 | 4 | 6 |
+| Maître | 4 | 5 | 6 |
+
+- **Autre circuit** (tirage), l'aperçu de la table, **Voir la solution** (dessinée et en mots), **Essayer dans sa fenêtre**.
+- **Récompense**, comme toute énigme. Avancé : graine, repartir de zéro, le monde continue.
+
+Chaque tirage a une solution, et aucun circuit plus court ne marche avec les composants du tiroir (vérifié au tirage).
+
+## 4. Dans le code
+
+- `src/content/logic-table.ts` : règles pures (tirage, pose, fils, valeurs, solution).
+- `src/apps/logic-table-game.ts` : le jeu ; `src/apps/logic-table-sheet.ts` : la fiche du Lab.
+- `terminal.circuit` : champ facultatif du mécanisme `terminal`, sans montée de schéma.
+- `logic-table` : modèle du kit, lot de décor 38.
+- La fenêtre des mini-jeux accepte un jeu hors catalogue d'arcade (`OwnGame`) : une autre famille (électrique, optique, docs/86 § 11) s'y branchera de la même façon.
+
+## 5. Coût
+
+- Départ du jeu : 443,9 → 444,1 ko gzip. Le jeu (environ 6 ko gzip) et le modèle ne se chargent que dans un niveau qui a une table.
+- Aucune image dessinée tant que rien ne change : ni boucle, ni minuterie.
+
+## 6. Suite possible
+
+1. **LOGIQUE-2** : l'auteur écrit lui-même le résultat à obtenir et choisit les composants du tiroir ; le Lab dit si c'est possible.
+2. **LOGIQUE-3** : la table 3D montre les vrais composants posés par le joueur, et ses entrées peuvent être de vrais signaux du niveau (interrupteurs, capteurs).
+3. **LOGIQUE-4** : composants à ramasser dans le niveau pour remplir le tiroir ; mémoire et minuterie.
