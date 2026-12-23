@@ -251,6 +251,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       { value: 'kit:part-welder', label: 'Poste de soudure', group: LINE },
       { value: 'kit:part-scale', label: 'Balance de contrôle', group: LINE },
       { value: 'kit:part-lift', label: 'Élévateur de pièces', group: LINE },
+      { value: 'kit:safety-mat', label: 'Tapis de sécurité', group: LINE },
       { value: 'kit:part-sensor', label: 'Capteur de pièces', group: LINE },
       { value: 'kit:count-display', label: 'Compteur de production', group: LINE },
       { value: 'kit:utility-post', label: 'Borne de branchement', group: LINE },

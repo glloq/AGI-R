@@ -7,6 +7,7 @@ import { usualPorts, wirable, wire, wiringNote } from '../src/content/fitting-wi
 import { supplied, withoutSupply, withSupply } from '../src/content/fitting-supply';
 import { withCounter, withSensor } from '../src/content/part-sensors';
 import { withFault } from '../src/content/line-fault';
+import { withGuard } from '../src/content/line-guard';
 import { lineMembers, withLineStop } from '../src/content/line-stop';
 import { PART_MARKS } from '../src/content/parts';
 import { insertPrefab } from '../src/content/prefabs';
@@ -166,6 +167,26 @@ describe('the button that stops a whole line (USINE-3)', () => {
       const world = new World({ ...now, entities: now.entities.map(entity => entity.id === stop ? { ...entity, mechanism: { type: 'switch', initial: false } } as Entity : entity) });
       world.step(0, 0, 1 / 60); world.step(0, 0, 1 / 60);
       expect(world.inputValue(id, 'in'), `${id} ${stop}`).toBe(false);
+    }
+  });
+});
+
+describe('a machine that stops for R-01 (USINE-3)', () => {
+  it('has a mat on its front, whichever way it is turned; what commanded it still does', () => {
+    for (const yaw of [0, 1, 2, 3]) {
+      const start = { id: 'marche', label: 'Marche', position: [6, 0.7, 1], size: [0.16, 0.16, 0.08], color: '#35c46a', solid: false, mechanism: { type: 'switch', initial: true } } as unknown as Entity;
+      const machine = press({ id: 'presse', position: [0, 0.9, 0], ...(yaw ? { yaw } : {}) });
+      const made = withGuard({ ...room([machine, start]), links: [{ from: 'marche', to: 'presse', input: 'in' }] } as Room, 'presse');
+      if (typeof made === 'string') throw new Error(made);
+      const now = roomSchema.parse(made.room);
+      expect(withGuard(now, 'presse')).toMatch(/déjà un tapis/);
+      const world = new World(now);
+      const at = (x: number, z: number) => { world.player[0] = x; world.player[2] = z; for (let k = 0; k < 10; k++) world.step(0, 0, 1 / 60); return world.inputValue('presse', 'in') !== false; };
+      const [x, , z] = get(now, made.mat).position;
+      expect(at(4, 4), `${yaw}`).toBe(true);
+      expect(at(x, z), `${yaw}`).toBe(false);
+      // Its other side is free.
+      expect(at(-1.5 * x, -1.5 * z), `${yaw}`).toBe(true);
     }
   });
 });

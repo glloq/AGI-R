@@ -1,6 +1,7 @@
 import { withSupply } from '../fitting-supply';
 import { plug, type Fitting } from '../fittings';
 import { withFault } from '../line-fault';
+import { withGuard } from '../line-guard';
 import { withLineStop } from '../line-stop';
 import { insertPrefab } from '../prefabs';
 import type { Entity, FloorPlanInput, Room } from '../room';
@@ -102,5 +103,8 @@ export function cubesRoom(): Room {
   // The washing breaks down now and then: R-01 starts it again.
   const fault = withFault(stopped.room, stopped.room.entities.find(entity => entity.model === 'wash-tunnel')!.id);
   if (typeof fault === 'string') throw new Error(`lavage : ${fault}`);
-  return fault.room;
+  // Nobody goes near the torches while they burn.
+  const guard = withGuard(fault.room, 'soudure');
+  if (typeof guard === 'string') throw new Error(`soudure : ${guard}`);
+  return guard.room;
 }

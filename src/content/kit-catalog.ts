@@ -597,6 +597,7 @@ const kitAssetLabels = {
   'part-welder': { label: 'Poste de soudure', size: [1.2, 1.6, 1.2], category: 'mécanisme' },
   'part-scale': { label: 'Balance de contrôle', size: [0.8, 1.5, 1], category: 'mécanisme' },
   'part-lift': { label: 'Élévateur de pièces', size: [1, 2.6, 1.1], category: 'mécanisme' },
+  'safety-mat': { label: 'Tapis de sécurité', size: [1.2, 0.4, 1], category: 'mécanisme' },
   'part-sensor': { label: 'Capteur de pièces', size: [0.16, 0.5, 0.8], category: 'mécanisme' },
   'count-display': { label: 'Compteur de production', size: [0.66, 0.36, 0.12], category: 'mécanisme' },
   'utility-post': { label: 'Borne de branchement', size: [0.36, 1.5, 0.36], category: 'décor' },

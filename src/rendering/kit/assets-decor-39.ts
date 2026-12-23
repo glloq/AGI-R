@@ -36,6 +36,24 @@ const partSensor: Builder = ({ body, light }, { size: [w, h, d], color }) => {
   light.box([0, 0, 0], [0.008, 0.008, d - 0.18], rgb('#ff5a3c'));
 };
 
+/** A mat on the floor, at the foot of the volume where it feels R-01: its edge shines while R-01 is on it. */
+const safetyMat: Builder = ({ body, light }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  const floor = -h / 2;
+  body.box([0, floor + 0.007, 0], [w, 0.014, d], c.base);
+  const top = floor + 0.014 + skin;
+  body.face([0, top, 0], [w - 0.12, 0, d - 0.12], 1, 1, black);
+  // Black dashes on its edge, ribs on its middle.
+  const along = Math.max(2, Math.round(w / 0.2)), across = Math.max(2, Math.round(d / 0.2));
+  for (const side of [-1, 1] as const) {
+    for (let k = 0; k < along; k++) body.face([((k + 0.5) / along - 0.5) * w, top, side * (d / 2 - 0.03)], [w / along / 2, 0, 0.06], 1, 1, black);
+    for (let k = 0; k < across; k++) body.face([side * (w / 2 - 0.03), top, ((k + 0.5) / across - 0.5) * d], [0.06, 0, d / across / 2], 1, 1, black);
+    light.face([0, top + skin, side * (d / 2 - 0.08)], [w - 0.14, 0, 0.022], 1, 1, rgb('#ff3b2e'));
+    light.face([side * (w / 2 - 0.08), top + skin, 0], [0.022, 0, d - 0.14], 1, 1, rgb('#ff3b2e'));
+  }
+  for (let k = 1; k < 6; k++) body.face([0, top + skin, (k / 6 - 0.5) * (d - 0.2)], [w - 0.24, 0, 0.02], 1, 1, darkSteel);
+};
+
 /** A post with one point of each kind, down its front; the duct of the extraction leaves by its top. */
 const utilityPost: Builder = ({ body, light }, { size, color, mechanism }) => {
   const [w, h, d] = size;
@@ -662,7 +680,7 @@ const counter: Model = {
 export const models = { 'pallet-wrapper': wrapper, 'carton-strapper': strapper, 'part-rounder': rounder, 'part-drill': drill, 'laser-marker': laser, 'part-labeller': labeller, 'carton-packer': packer, 'part-pusher': pusher, 'part-gate': gate, 'part-welder': welder, 'part-scale': scale, 'part-lift': lift } as const;
 
 export const decorLot39Builders = {
-  'part-sensor': partSensor, 'utility-post': utilityPost, 'count-display': still(counter),
+  'part-sensor': partSensor, 'safety-mat': safetyMat, 'utility-post': utilityPost, 'count-display': still(counter),
   ...Object.fromEntries(Object.entries(models).map(([id, model]) => [id, still(model)])) as Record<keyof typeof models, Builder>,
 };
 
