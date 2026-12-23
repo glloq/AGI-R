@@ -14,7 +14,9 @@ export default {
       do: [{ do: 'zia', text: 'Ton circuit est juste. Je n’aurais pas câblé mieux, et je n’ai pas de mains.', mood: 'happy' }] } as unknown as NonNullable<Room['reactions']>[number];
     return { ...placed,
       // No light (a light map), as the arcade cabinet.
-      entities: placed.entities.filter(entity => entity.id !== 'logic-table-1-lamp'),
+      // CIRCUIT-2: a result written by hand, « A ou B, mais jamais avec C », instead of a draw.
+      entities: placed.entities.filter(entity => entity.id !== 'logic-table-1-lamp').map(entity => entity.id !== TABLE ? entity
+        : { ...entity, mechanism: { type: 'terminal' as const, prompt: 'Allumer avec A ou B, mais jamais avec C', answers: ['circuit'], circuit: { level: 1, seed: 1, own: { result: '00101010', drawer: ['and', 'or', 'xor', 'not'] } } } }),
       links: placed.links.filter(link => link.to !== 'logic-table-1-lamp'),
       reactions: [...(placed.reactions ?? []), said] };
   },

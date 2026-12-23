@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { World } from '../src/runtime/world';
 import { TABLE } from '../src/content/maps/complexe/parties/61-table-composants';
 import { useVerb } from '../src/runtime/action-spots';
+import { tableOf } from '../src/content/logic-table';
+import { withSolution } from '../src/content/logic-solver';
+import type { Mechanism } from '../src/content/room';
 import { at, direct, settle } from './complexe-kit';
 
 describe('Complexe, la table à composants (LOGIQUE-1, docs/164)', () => {
@@ -9,11 +12,13 @@ describe('Complexe, la table à composants (LOGIQUE-1, docs/164)', () => {
     const world = new World(direct());
     const table = world.room.entities.find(entity => entity.id === TABLE)!;
     expect(table.model).toBe('logic-table');
+    // CIRCUIT-2: its result is written by hand, and its drawer gives it.
+    expect(withSolution(tableOf((table.mechanism as Extract<Mechanism, { type: 'terminal' }>).circuit!))?.solution).toHaveLength(3);
     at(world, 11.2, 2.35);
     settle(world);
     expect(useVerb(world, table)).toBe('Câbler');
     const affordance = world.affordance(TABLE);
-    expect(affordance).toMatchObject({ kind: 'answer', solved: false, circuit: { level: 1, answer: 'circuit' } });
+    expect(affordance).toMatchObject({ kind: 'answer', solved: false, circuit: { own: { result: '00101010' }, answer: 'circuit' } });
     expect(world.active(TABLE)).toBe(false);
     expect(world.submitAnswer(TABLE, 'circuit')).toBe('accepted');
     settle(world);
