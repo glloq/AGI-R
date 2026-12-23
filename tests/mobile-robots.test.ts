@@ -59,7 +59,7 @@ describe('trajet d’un robot mobile', () => {
   });
 
   it.each(Object.keys(MOBILE_ROBOTS))('%s posé depuis les Outils accepte son premier trajet', model => {
-    expect(EQUIPMENT.industry.models.map(item => item.value)).toContain(`kit:${model}`);
+    expect(EQUIPMENT.robot.models.map(item => item.value)).toContain(`kit:${model}`);
     const placed = createPiece({ entities: [] }, `kit:${model}`, 0, 0);
     const robot = mobileRobot(placed)!;
     const moving = { ...travelling(placed), route: go({ points: firstPoints(placed, robot), speed: robot.speed }) } as Entity;

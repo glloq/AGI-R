@@ -96,3 +96,6 @@
 .studio-shell .inspector-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .studio-shell .inspector-pair input { width: 100%; min-width: 0; }
 .studio-shell .assembly-trial { grid-template-columns: max-content 1fr; }
+
+/* TRAJETS-1: the way traced in the view, first and alone on its line. */
+.platform-trace.platform-trace { width: 100%; min-height: 30px; font-weight: 600; }

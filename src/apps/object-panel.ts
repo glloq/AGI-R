@@ -1964,7 +1964,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     if (!force && key === shown) return;
     // A control being used keeps its panel: the next change of selection rebuilds it.
     // The light views (LUMIERE-PIECE) are mostly chips: a pressed button does not hold its panel.
-    const pressed = key.startsWith('light:') && document.activeElement instanceof HTMLButtonElement;
+    // Nor does a fold just opened (TRAJETS-1): a point then dragged in the view shows its figures.
+    const pressed = (key.startsWith('light:') && document.activeElement instanceof HTMLButtonElement) || document.activeElement?.tagName === 'SUMMARY';
     const using = !pressed && (container.contains(document.activeElement) || Boolean(reading?.contains(document.activeElement)) || Boolean(actions.planSlot?.contains(document.activeElement)));
     if (!force && using && shown.split('|')[0] === key.split('|')[0]) return;
     const previous = shown;

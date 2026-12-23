@@ -117,19 +117,21 @@ describe('Industrie et plateformes (CO-5, CO-4)', () => {
       ],
       links: [{ from: 'switch', to: 'lift' }],
     };
-    const industry = equipmentOf(shop as never, 'industry');
-    expect(industry.map(item => item.id)).toEqual(['belt', 'arm']);
-    expect(industry[0]!.detail).toBe('0,6 m/s selon z, arrêté');
-    expect(equipmentTie(industry[0]!, 'industry')).toBe('À l’arrêt, sans commande');
+    // TAPIS-3 (greg 2026-12-23): the belts are under « Plateformes », no longer in « Industrie ».
+    expect(equipmentOf(shop as never, 'industry').map(item => item.id)).toEqual(['arm']);
+    const [belt, ...rest] = equipmentOf(shop as never, 'belt');
+    expect(rest).toEqual([]);
+    expect(belt!.detail).toBe('0,6 m/s selon z, arrêté');
+    expect(equipmentTie(belt!, 'belt')).toBe('À l’arrêt, sans commande');
     // INSPECTEUR-7: a decor arm moves by nothing, a stair's treadmill and a sloped belt belong to their own tool.
-    expect(equipmentTie(industry[1]!, 'industry')).toBe('');
+    expect(equipmentTie(equipmentOf(shop as never, 'industry')[0]!, 'industry')).toBe('');
     const belts = { entities: [
       { id: 'volee', label: 'Volée', structure: 'floor', mechanism: { type: 'conveyor', axis: 'x', speed: 0.6 } },
       { id: 'pente', label: 'Tronçon', shape: 'ramp', mechanism: { type: 'conveyor', axis: 'x', speed: 0.6 } },
       { id: 'trou', label: 'Trou noir', mechanism: { type: 'zone', pit: true } },
     ] };
-    expect(equipmentOf(belts as never, 'industry').map(item => item.id)).toEqual(['pente']);
-    expect(equipmentTie(equipmentOf(belts as never, 'industry')[0]!, 'industry')).toBe('Tourne seul, sans commande');
+    expect(equipmentOf(belts as never, 'belt').map(item => item.id)).toEqual(['pente']);
+    expect(equipmentTie(equipmentOf(belts as never, 'belt')[0]!, 'belt')).toBe('Tourne seul, sans commande');
     expect(equipmentOf(belts as never, 'stairs')).toEqual([]);
     expect(equipmentTie(equipmentOf(belts as never, 'platform')[0]!, 'platform')).toBe('');
     // OUTILS-2 (greg 2026-12-18): the lifts in « Escaliers et ascenseurs » of « Architecture ».
@@ -138,6 +140,35 @@ describe('Industrie et plateformes (CO-5, CO-4)', () => {
     expect(lifts.map(item => item.id)).toEqual(['lift']);
     expect(lifts[0]!.detail).toBe('Monte de 1,2 m, sur commande');
     expect(equipmentTie(lifts[0]!, 'stairs')).toBe('Relié : 1 fil');
+  });
+
+  it('un tapis de plusieurs tronçons est une seule ligne de la liste (TAPIS-3)', () => {
+    const belt = { type: 'conveyor', axis: 'x', speed: 0.6 };
+    const hall = {
+      conveyorLines: [{ id: 'convoyeur-1' }],
+      entities: [
+        { id: 'convoyeur-1-1', mechanism: belt }, { id: 'convoyeur-1-2', mechanism: belt }, { id: 'convoyeur-10-1', label: 'Seul', mechanism: belt },
+        { id: 'floor-belt', label: 'Tapis', mechanism: belt }, { id: 'tapis-1', parent: 'floor-belt', mechanism: belt }, { id: 'tapis-2', parent: 'tapis-1', mechanism: belt },
+        { id: 'bouton', mechanism: { type: 'switch' } },
+      ],
+      links: [{ from: 'bouton', to: 'convoyeur-1-2' }, { from: 'bouton', to: 'tapis-2' }],
+    };
+    const items = equipmentOf(hall as never, 'belt');
+    expect(items.map(item => item.id)).toEqual(['convoyeur-1-1', 'convoyeur-10-1', 'floor-belt']);
+    expect(items[0]).toMatchObject({ line: 'convoyeur-1', detail: '2 tronçons, 0,6 m/s', wires: 1 });
+    expect(items[1]!.line).toBeUndefined();
+    expect(items[2]).toMatchObject({ label: 'Tapis', pieces: ['floor-belt', 'tapis-1', 'tapis-2'], wires: 1 });
+  });
+
+  it('les robots mobiles disent leur trajet, sous « Plateformes » (TAPIS-3)', () => {
+    const hall = { entities: [
+      { id: 'chien', model: 'quadruped' },
+      { id: 'agv', model: 'agv', route: { mode: 'cycle', points: [[1, 0, 0], [2, 0, 0]] } },
+      { id: 'bras', model: 'robot-arm' },
+    ] };
+    const items = equipmentOf(hall as never, 'robot');
+    expect(items.map(item => [item.id, item.detail])).toEqual([['chien', 'À l’arrêt, sans trajet'], ['agv', 'Roule tout seul, 2 points']]);
+    expect(equipmentOf(hall as never, 'industry').map(item => item.id)).toEqual(['bras']);
   });
 
   it('« Escaliers et ascenseurs » : escaliers et rampes posés, pas ceux du plan (OUTILS-2)', () => {

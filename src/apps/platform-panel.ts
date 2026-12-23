@@ -1,3 +1,4 @@
+import { wayTracing } from './way-tool';
 import { ROUTE_POINTS, type Entity, type Room } from '../content/room';
 import { ruleSources } from '../content/wiring-rules';
 import { routeClipId, routeLeg } from '../content/route-clips';
@@ -226,6 +227,8 @@ function withoutLegs(route: Route): Route {
   while (legs.length && bare(legs[legs.length - 1]!)) legs.pop();
   return { ...rest, legs };
 }
+/** « Réglages point par point », left open by the author from one change to the next. */
+let pointsOpen = false;
 type Move = 'none' | Route['mode'];
 const MOVES: Record<Move, { label: string; icon: string; title: string }> = {
   none: { label: 'Fixe', icon: '<rect x="4" y="9" width="16" height="6"/>', title: 'La plateforme reste en place' },
@@ -289,6 +292,13 @@ export function movementSection(entity: Entity, update: Update, room: Room | und
   row.setAttribute('aria-label', 'Mouvement');
   row.dataset.platform = 'move';
   box.append(row);
+  // Lot TRAJETS-1 (greg 2026-12-23): the way clicked in the view, the first thing offered; « Animer » has no such view.
+  const trace = el('button', { type: 'button', className: 'platform-choice platform-trace' }, route ? 'Retracer le trajet' : 'Tracer le trajet');
+  trace.dataset.routeTrace = entity.id;
+  trace.title = 'Un clic par point dans la vue ; Page↑ Page↓ pour la hauteur, Entrée pour finir, Échap pour annuler';
+  trace.onclick = () => wayTracing.start?.(entity.id);
+  const traceable = animate !== undefined && wayTracing.start !== undefined;
+  if (traceable) box.append(trace);
   if (robot && !route) {
     if (entity.mechanism || entity.grippable) box.append(el('p', { className: 'hint' }, 'Dès qu’il se déplace seul, il ne se pousse plus et ne se prend plus.'));
     return box;
@@ -316,8 +326,12 @@ export function movementSection(entity: Entity, update: Update, room: Room | und
   }
 
   // The points, offsets from its place: one line each, x (gauche-droite), y (hauteur), z (avant-arrière).
+  // Each point's figures wait in a fold (TRAJETS-1): the points are dragged in the view.
   const list = el('ol', { className: 'platform-points' });
-  list.dataset.routePoints = String(route.points.length);
+  const figures = platformFold('platform-figures', `Réglages point par point (${route.points.length})`, pointsOpen || !traceable);
+  figures.title = 'Position exacte, vitesse et attente à chaque point';
+  figures.dataset.routePoints = String(route.points.length);
+  figures.addEventListener('toggle', () => { if (traceable) pointsOpen = (figures as HTMLDetailsElement).open; });
   route.points.forEach((point, index) => {
     const fields = (['x', 'y', 'z'] as const).map((axis, k) => {
       const input = el('input', { type: 'number', step: '0.1', min: k === 1 ? '-10' : '-20', max: k === 1 ? '10' : '20', value: String(point[k]) });
@@ -386,8 +400,9 @@ export function movementSection(entity: Entity, update: Update, room: Room | und
     return { ...current, points: [...current.points, next] };
   });
   box.append(el('p', { className: 'hint' }, robot
-    ? 'Tirez les points bleus dans la vue (Maj : en hauteur), ou réglez-les ici en mètres depuis sa place. Il s’arrête devant un obstacle.'
-    : 'Points en mètres depuis sa place (x gauche-droite, haut, z avant-arrière) : le trajet est tracé en bleu dans la vue.'), list, add);
+    ? 'Tirez les points bleus dans la vue (Maj : en hauteur). Il s’arrête devant un obstacle.'
+    : 'Tirez les points bleus dans la vue (Maj : en hauteur).'), add);
+  figures.append(el('p', { className: 'hint' }, 'En mètres depuis sa place : x gauche-droite, haut, z avant-arrière. Vitesse et attente vides : celles du trajet.'), list);
 
   const slider = (label: string, key: 'speed' | 'dwell', min: number, max: number, step: number, show: (value: number) => string) => {
     const range = el('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(route[key]) });
@@ -412,6 +427,8 @@ export function movementSection(entity: Entity, update: Update, room: Room | und
     });
     box.append(el('label', { className: 'settings-check' }, loop, 'Circuit : revient au départ par les points, sans faire demi-tour'));
   }
+  // Then what few routes need: each point's figures.
+  box.append(figures);
   return box;
 }
 

@@ -12,7 +12,7 @@
  */
 import type { Room } from '../content/room';
 import {
-  LINE_DEFAULTS, LINE_LEVELS, LINE_LIMITS, LINE_SIDES, lineOfPiece, lineProblem, nextLineId, squaredPoints, withConveyorLine, withoutConveyorLine,
+  LINE_DEFAULTS, LINE_LEVELS, LINE_LIMITS, LINE_SIDES, lineOfPiece, lineProblem, nextLineId, nextPoints, squaredPoints, withConveyorLine, withoutConveyorLine,
   type ConveyorLine, type ConveyorSides, type LinePoint,
 } from '../content/conveyor-line';
 import { withBeltStyle, type BeltDesign } from '../content/conveyor-look';
@@ -120,9 +120,8 @@ export function mountConveyorTool(host: ConveyorHost) {
     if (open && drawing) {
       const shown: Vec3[] = drawing.points.map(item => [...item] as Vec3);
       if (hover) {
-        const last = drawing.points.at(-1);
-        const ahead = squaredPoints([...(last ? [last] : []), [hover[0], drawing.level, hover[1]]]).slice(last ? 1 : 0);
-        shown.push(...ahead.map(item => [...item] as Vec3));
+        const ahead = nextPoints(drawing.points, [hover[0], drawing.level, hover[1]]);
+        shown.push(...('added' in ahead ? ahead.added : []).map(item => [...item] as Vec3));
         // The place under the pointer: a post down to the floor.
         guides.push({ points: [hover[0], 0, hover[1], hover[0], drawing.level, hover[1]], color: DRAFT });
       }
@@ -362,8 +361,14 @@ export function mountConveyorTool(host: ConveyorHost) {
         const { origin, direction } = ray(event.clientX, event.clientY);
         const at = onLevel(origin, direction, drawing.level, step());
         if (!at) return true;
-        const last = drawing.points.at(-1);
-        const added = squaredPoints([...(last ? [last] : []), [at[0], drawing.level, at[1]]]).slice(last ? 1 : 0);
+        const next = nextPoints(drawing.points, [at[0], drawing.level, at[1]]);
+        // Refused: said at once, what is already drawn stays.
+        if ('reason' in next) {
+          say(next.reason);
+          render();
+          return true;
+        }
+        const { added } = next;
         if (!added.length) {
           if (drawing.points.length >= 2) finish();
           return true;
