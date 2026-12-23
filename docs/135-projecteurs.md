@@ -1,4 +1,4 @@
-# 135 — Projecteurs d'images et de vidéos (PROJ-1, PROJ-2)
+# 135 — Projecteurs d'images et de vidéos (PROJ-1 à PROJ-3)
 
 Demande de greg (2026-12-21) : « dans les outils medias il faudra aussi une partie pour les projecteurs, image et videos et plusieurs designs ». Lecture retenue : des vidéoprojecteurs posés dans la pièce, qui projettent une image, une petite vidéo ou une animation sur un mur, le sol ou une toile.
 
@@ -41,15 +41,19 @@ Tout objet qui porte une ombre (R-01, robots mobiles, caisse, meuble, porte) arr
 
 `rendering/projector-shadow.ts` dessine la scène vue de la lentille, cadrée sur l'image, dans un petit masque (144 pixels de haut) : par point, bloqué ou non, et à quelle distance. Le décor fixe a son masque, dessiné une fois. Ce qui bouge en a un autre, redessiné seulement si un objet a bougé dans la lumière ; R-01 et ce qui est animé le sont à chaque image tant qu'ils y sont.
 
+R-01 bloque en entier (tête, cou, chenilles), même s'il ne porte pas d'ombre ailleurs : son ombre au sol est peinte à part (PROJ-3).
+
+**L'image éclaire ce qu'elle rencontre (PROJ-3).** R-01, les robots mobiles, les caisses et les objets à mécanisme reçoivent l'image sur la face tournée vers la lentille. Leurs maillages sont redessinés une fois par-dessus la vue finie, avec la couleur de l'image à cet endroit ; ce qu'un autre objet cache reste dans l'ombre. Aucune vraie lumière.
+
 Le faisceau se mélange désormais en « écran » : net dans le noir, discret devant un mur déjà éclairé.
 
 ## Coût
 
-Une image = un appel de dessin et une texture d'écran ; le faisceau = un appel (4 triangles). Ombre : rien si le faisceau est libre, sinon une petite passe des seuls objets qui y sont (R-01 : 3 maillages). Ni lumière ni carte d'ombre ajoutées : l'image est lumineuse par elle-même et n'éclaire pas la pièce. Code du rendu et des animations chargé à la demande.
+Une image = un appel de dessin et une texture d'écran ; le faisceau = un appel (4 triangles). Ombre : rien si le faisceau est libre, sinon une petite passe des seuls objets qui y sont (R-01 : 5 à 8 maillages), dessinés une seconde fois quand ils sont éclairés et visibles. Ni lumière ni carte d'ombre ajoutées : l'image est lumineuse par elle-même et n'éclaire pas la pièce. Code du rendu et des animations chargé à la demande.
 
 ## Limites
 
-- L'image ne se peint pas sur l'objet qui la coupe (R-01 ne reçoit pas les couleurs sur lui).
+- Le décor fixe fusionné (tables, chaises) coupe l'image sans la recevoir : il faudrait redessiner toute la pièce.
 - Le faisceau n'est dessiné que par ses quatre faces : un objet entièrement au milieu coupe l'image sans entailler les faces.
 - L'image est posée à plat sur une surface : pas de pli sur un coin ou un objet.
 - Pas de fichier vidéo importé (poids) ; la « petite vidéo » est une suite d'images de la bibliothèque.
