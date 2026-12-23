@@ -1,6 +1,7 @@
 // USINE-1 (docs/161, greg 2026-12-22): the machines of a production line are set in the inspector.
 import { expect, test } from '@playwright/test';
-import { fixtureRoom, openTestRoom, selectEntity } from './helpers';
+import { fixtureRoom, openTestRoom, openTool, selectEntity } from './helpers';
+import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -66,4 +67,25 @@ test('Options et branchements : une armoire, un point relié à une borne en un 
   await expect(sorting.locator('[data-parts-sensed]')).toBeVisible();
   await expect(sorting.locator('[data-parts="part"]')).toHaveValue('cube');
   expect(errors).toEqual([]);
+});
+
+test('Une ligne en quelques clics : chaque machine choisie dans Outils se range sur le tapis, après la précédente (USINE-3)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const room = fixtureRoom('salles/conduit') as { title: string; entities: object[] };
+  await openTestRoom(page, { ...room, entities: [...room.entities,
+    { id: 'tapis', label: 'Tapis', position: [-1.6, 0.4, 3], size: [0.6, 0.2, 5], color: '#444444', solid: true, model: 'conveyor', mechanism: { type: 'conveyor', axis: 'z', speed: 0.6 } },
+  ] }, { atelier: 'construire' });
+  await selectEntity(page, 'tapis');
+  const left = page.locator('[data-panel="left"]');
+  await left.locator(hooks.leftTab.outils).click();
+  await openTool(left, 'Industrie');
+  const side = left.locator('[data-equipment-side]');
+  const settings = page.locator('[data-panel="right"] [data-parts-settings]');
+  await side.locator('[data-equipment-model="kit:part-chute"]').click();
+  await expect(settings).toHaveAttribute('data-parts-settings', 'part-source');
+  for (const model of ['part-drill', 'laser-marker']) {
+    await side.locator(`[data-equipment-model="kit:${model}"]`).click();
+    await expect(settings).toHaveAttribute('data-parts-settings', 'part-station');
+    await expect(side.locator('[data-equipment-item]').filter({ hasText: model === 'part-drill' ? 'Perceuse' : 'Marqueur laser' })).toHaveCount(1);
+  }
 });

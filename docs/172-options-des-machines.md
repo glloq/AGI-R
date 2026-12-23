@@ -48,6 +48,13 @@ Toutes à cheval sur un tapis de 60 cm dont le dessus est à 50 cm, le long de x
 - « Ligne de tri et d'emballage » (`content/line-prefabs.ts`) : arrivée, perceuse, laser, pousseur des cubes rouges, étiqueteuse, mise en carton, capteur et voyant « carton prêt », avec un bouton de marche. À poser puis à couper ou allonger.
 - Le trou et la gravure ne se voient pas sur la pièce une fois repartie : seules sa forme et sa couleur changent.
 
+## Poser une ligne (lot 4)
+
+- Une machine visée sur un tapis se pose **à cheval** dessus : pieds au sol, tournée dans son sens, à sa hauteur et à sa largeur (`runtime/on-belt.ts`). Visée sur une machine, elle se range à la suite sur le même tapis.
+- Un tapis ou une machine choisi, puis un clic dans Outils → Industrie : la machine va à la première place libre dans le sens du tapis, et devient l'objet choisi. Une ligne se monte donc clic après clic, sans viser. L'enlèvement va au bout du tapis.
+- Plus de place : le message le dit et demande d'allonger le tapis.
+- Les tapis en pente gardent la pose ordinaire. Au-delà de 90 cm de haut, la machine garde sa taille et ses pieds ne touchent plus le sol.
+
 ## Usine
 
 Un marqueur laser suit le refroidissement (étape 7 ; le terminal en montre neuf). Trois bornes contre le mur nord, onze branchements, deux armoires (broyeur et four), et un capteur à la sortie du marquage qui allume le voyant « Palettisation » du terminal.

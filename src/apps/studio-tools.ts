@@ -7,6 +7,7 @@ import { insertPrefab, leadOf } from '../content/prefabs';
 import type { Entity } from '../content/room';
 import { describeError } from '../content/validation-messages';
 import { aimEntity, placeBeside, placeOn, surfaceHit } from '../runtime/placement';
+import { astride } from '../runtime/on-belt';
 import { pickEntity, snap } from '../runtime/editor-pick';
 import { startCapsule } from './robot-settings';
 import { covers } from './source-place';
@@ -23,7 +24,7 @@ type Vec3 = [number, number, number];
 
 /** What a drop at the cursor would do: a new entity or a prefab. */
 type Proposal =
-  | { kind: 'entity'; entity: Entity; valid: boolean; reason?: string; companion?: Entity }
+  | { kind: 'entity'; entity: Entity; valid: boolean; reason?: string; companion?: Entity; onBelt?: true }
   | { kind: 'prefab'; key: string; at: Vec3; valid: boolean; reason?: string };
 
 /** A wall control placed by a click sits at least this high (m): the prefabs of the repository use 0.3 to 0.5. */
@@ -60,6 +61,8 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     return surfaceHit(visible, origin as Vec3, direction as Vec3, ignore);
   }
 
+  const onLine = ({ entity, on, valid, reason }: NonNullable<ReturnType<typeof astride>>): Proposal => ({ kind: 'entity', entity: { ...entity, parent: on }, valid, ...(reason ? { reason } : {}), onBelt: true });
+
   function propose(choice: string, x: number, y: number): Proposal | undefined {
     const room = editor.document;
     let hit = hitAt(x, y);
@@ -78,6 +81,9 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     }
     try {
       const entity = createPiece(room, choice, hit.point[0], hit.point[2]);
+      // A machine of a production line stands astride the belt it is aimed at, not on it (docs/172).
+      const line = astride(room, entity, hit, editor.grid);
+      if (line) return onLine(line);
       const placed = placeOn(room, entity, hit, pieceMount(choice), editor.grid);
       // Linked to what it was dropped on (table, wall, ceiling): it follows it in the editor.
       const proposal: Proposal = { kind: 'entity', ...placed, entity: { ...placed.entity, parent: hit.entity.id } };
@@ -342,6 +348,15 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     return undefined;
   }
 
+  /** One machine of a line after another (docs/172): next on the belt of what is chosen, wherever the view looks. */
+  function afterChosen(choice: string): Proposal | undefined {
+    const room = editor.document;
+    const chosen = editor.selection;
+    if (!room || !chosen || choice.startsWith('prefab:')) return undefined;
+    const line = astride(room, createPiece(room, choice), { entity: chosen }, editor.grid);
+    return line && onLine(line);
+  }
+
   /** The objects a proposal adds, or none when it cannot be made. */
   function added(proposal: Proposal): Entity[] {
     const room = editor.document;
@@ -413,7 +428,8 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     add(choice: string, x: number, y: number) {
       if (!editor.editing) return false;
       session().edit.ghost();
-      const first = propose(choice, x, y);
+      const first = afterChosen(choice) ?? propose(choice, x, y);
+      if (first?.kind === 'entity' && first.onBelt) return apply(first);
       if (first?.valid) return apply(inRow(choice, first) ?? (piledUp(first) ? beside(choice, first, x, y) : undefined) ?? first);
       for (const radius of [40, 80, 120, 160]) {
         for (let step = 0; step < 8; step++) {
