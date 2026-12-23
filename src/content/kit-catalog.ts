@@ -590,6 +590,7 @@ const kitAssetLabels = {
   'carton-strapper': { label: 'Cercleuse', size: [1, 1.7, 1.2], category: 'mécanisme' },
   'part-rounder': { label: 'Arrondisseuse', size: [1, 1.8, 1.1], category: 'mécanisme' },
   'carton-opener': { label: 'Déballeuse', size: [1.2, 1.9, 1.2], category: 'mécanisme' },
+  'cube-saw': { label: 'Scie à cubes', size: [1, 1.7, 1.1], category: 'mécanisme' },
   'dice-stamper': { label: 'Marqueuse de dés', size: [1, 1.7, 1.1], category: 'mécanisme' },
   'part-assembler': { label: 'Poste d’assemblage', size: [0.9, 1.7, 1.1], category: 'mécanisme' },
   'pallet-wrapper': { label: 'Filmeuse', size: [1.4, 1.9, 1.7], category: 'mécanisme' },

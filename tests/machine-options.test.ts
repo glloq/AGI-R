@@ -179,6 +179,20 @@ describe('the units that feed the posts, and the dice (USINE-3)', () => {
     for (const id of ['vacuum-unit', 'dust-collector', 'hydraulic-unit']) expect(gives(id, 'power')).toBe(false);
   });
 
+  it('saws a cube in two halves, and welds two halves into a cube', () => {
+    const now = roomSchema.parse(insertPrefab(room([]), 'saw-line', [0, 0, 0]));
+    const world = new World(now);
+    const weld = 1 << PART_MARKS.indexOf('weld');
+    let halves = 0, welded = false;
+    for (let k = 0; k < 60 * 60 && !welded; k++) {
+      world.step(0, 0, 1 / 60);
+      const { parts } = world.parts!;
+      halves = Math.max(halves, parts.filter(part => part.shape === 'prism' && part.state === 'belt').length);
+      welded = parts.some(part => part.shape === 'cube' && (part.marks & weld) !== 0);
+    }
+    expect([halves >= 2, welded]).toEqual([true, true]);
+  });
+
   it('makes dice of balls', () => {
     const now = roomSchema.parse(insertPrefab(room([]), 'dice-line', [0, 0, 0]));
     const world = new World(now);

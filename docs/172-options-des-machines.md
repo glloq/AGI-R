@@ -67,6 +67,10 @@ Trois meubles donnent ce qui manquait en amont : **centrale hydraulique** (`hydr
 
 `dice-stamper` : trois tampons se ferment sur le cube et y laissent les points d'un dé (trace `pips`, sept en tout sur les faces opposées de côté ; un seul point sur une pièce ronde). Ligne prête « Fabrique de dés » (`prefab:dice-line`) : des billes, pressées en cubes, puis marquées.
 
+## Scie à cubes (lot 30)
+
+`cube-saw` : une lame descend sur le cube, il en sort deux moitiés (`shape: 'prism'`, `spread: 2`). Ligne prête « Scier et souder » (`prefab:saw-line`) : le poste de soudure réunit ensuite deux moitiés en un cube, avec son cordon. Aucun mécanisme nouveau.
+
 ## Capteurs de pièces
 
 - Une zone de détection peut surveiller les pièces de la ligne : champ `part` (`any` ou une forme) et `partColor` (à peu près cette couleur). Elle est active tant qu'une telle pièce est dans son volume, même en partie.
