@@ -99,6 +99,17 @@ describe('the options of a machine (USINE-3)', () => {
     const all = fittingsMesh([{ kind: 'cabinet' }, { kind: 'power' }, { kind: 'extract' }, { kind: 'gas' }, { kind: 'water' }, { kind: 'air' }], [1.4, 1.8, 1.1]);
     expect(all.triangles).toBeLessThan(600);
   });
+
+  it('may have a desk and a guard on the floor before it, that plug to nothing', () => {
+    const [, fitted] = room([press({ fittings: [{ kind: 'desk' }, { kind: 'guard' }] })]).entities;
+    expect(portsOf(fitted!)).toEqual([]);
+    expect(fittingBodies(fitted!)).toEqual([fitted]);
+    expect(fittingsFor(fitted!)).toEqual(expect.arrayContaining(['desk', 'guard']));
+    expect(fittingsMesh([{ kind: 'desk' }, { kind: 'guard' }], [2, 1.5, 1.14]).triangles).toBeLessThan(400);
+    // A mouth in the ceiling has no floor before it.
+    expect(fittingsFor(createPiece(room([]), 'kit:part-chute'))).not.toContain('guard');
+    expect(fittingsFor(createPiece(room([]), 'kit:cube-molder'))).toContain('guard');
+  });
 });
 
 describe('everything plugged in one click (USINE-3)', () => {

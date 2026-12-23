@@ -1,5 +1,5 @@
 import {
-  FITTING_LABELS, fittingsFor, fixedPorts, isPort, needPorts, otherEnd, plug, plugsOf, plugTargets, SIDE_LABELS, sidesFor, unplug, WAY_LABELS, wayOf, withFitting, type FittingKind, type FittingSide, type PortKind, type Way,
+  FITTING_HINTS, FITTING_LABELS, fittingsFor, fixedPorts, isPort, needPorts, otherEnd, plug, plugsOf, plugTargets, SIDE_LABELS, sidesFor, unplug, WAY_LABELS, wayOf, withFitting, type FittingKind, type FittingSide, type PortKind, type Way,
 } from '../content/fittings';
 import { sideOf } from '../content/fitting-place';
 import { cuts, supplied, withoutSupply, withSupply } from '../content/fitting-supply';
@@ -63,7 +63,7 @@ export function fittingsSection(entity: Entity, room: Room, edit: RoomEdit): HTM
     const check = el('input', { type: 'checkbox', checked: !!fitting });
     check.dataset.fitting = kind;
     check.onchange = () => change(current => withFitting(current, entity.id, kind, check.checked));
-    const row = el('div', { className: 'fitting-row' }, el('label', kind === 'beacon' ? { title: 'Vert : la machine travaille. Orange : elle attend une pièce, ou de la place pour la sienne. Rouge : elle est arrêtée.' } : {}, check, ` ${FITTING_LABELS[kind]}`));
+    const row = el('div', { className: 'fitting-row' }, el('label', FITTING_HINTS[kind] ? { title: FITTING_HINTS[kind] } : {}, check, ` ${FITTING_LABELS[kind]}`));
     if (!fitting) return row;
     const side = el('select', {}, ...sidesFor(kind, entity).map(value => el('option', { value, selected: value === sideOf(fitting) }, SIDE_LABELS[value])));
     side.setAttribute('aria-label', `Côté : ${FITTING_LABELS[kind]}`);

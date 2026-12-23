@@ -61,6 +61,28 @@ function cabinet(m: Mesher, at: Readonly<Vec3>, way: number, [w, h, d]: Readonly
   for (let k = 0; k < 3; k++) m.face([x, y - h / 2 + 0.12 + k * 0.03, face], [w * 0.45, 0.012, 0], 2, way as 1 | -1, black);
 }
 
+/** A screen on a foot, before the machine: three curves and three buttons, that command nothing. */
+function desk(m: Mesher, at: Readonly<Vec3>, way: number) {
+  const [x, floor] = at, z = at[2] + way * 0.2;
+  m.box([x, floor + 0.015, z], [0.26, 0.03, 0.22], darkSteel);
+  m.box([x, floor + 0.55, z - way * 0.03], [0.05, 1.06, 0.05], steel);
+  m.box([x, floor + 1.2, z], [0.36, 0.28, 0.07], darkSteel);
+  const front = z + way * (0.035 + skin), sign = way as 1 | -1;
+  m.face([x, floor + 1.235, front], [0.3, 0.16, 0], 2, sign, black);
+  for (const [k, [wide, tint]] of ([[0.22, '#35d873'], [0.13, '#ffb52e'], [0.18, '#4cd9ff']] as const).entries()) m.face([x - way * (0.13 - wide / 2), floor + 1.285 - k * 0.05, front + way * skin], [wide, 0.02, 0], 2, sign, rgb(tint));
+  for (const [k, tint] of ['#35c46a', '#f2c230', '#c0392b'].entries()) m.box([x + way * (k - 1) * 0.1, floor + 1.105, front], [0.04, 0.04, 0.03], rgb(tint));
+}
+
+/** A fence before the machine, as wide as it: yellow frame, thin bars that let it be seen. */
+function guard(m: Mesher, at: Readonly<Vec3>, way: number, [w, h]: Readonly<Vec3>) {
+  const floor = at[1], z = at[2] + way * 0.04;
+  const low = Math.min(0.5, 0.3 * h), high = Math.min(1.35, 0.85 * h), wide = Math.max(0.3, w - 0.06);
+  for (const side of [-1, 1]) m.box([side * (wide / 2 - 0.02), floor + high / 2, z], [0.04, high, 0.04], hazard);
+  for (const y of [low, high - 0.02]) m.box([0, floor + y, z], [wide, 0.04, 0.03], hazard);
+  const bars = Math.min(14, Math.round(wide / 0.13));
+  for (let k = 1; k < bars; k++) m.box([(k / bars - 0.5) * wide, floor + (low + high) / 2, z], [0.012, high - low, 0.012], darkSteel);
+}
+
 /** The lamps of a column, bottom one first: at work, waiting, stopped. */
 const LAMPS = ['#35d873', '#ffb52e', '#ff3b2e'].map(tint => rgb(tint));
 const LAMP = { radius: 0.045, height: 0.09, step: 0.1 } as const;
@@ -117,6 +139,8 @@ export function fittingsMesh(fittings: readonly Fitting[], size: Vec3, foot = fa
     const { at, normal } = fittingPlace(fitting, size, foot);
     if (fitting.kind === 'cabinet') cabinet(m, at, normal[2], cabinetSize(size, foot));
     else if (isPort(fitting.kind)) port(m, fitting.kind, at, normal);
+    else if (fitting.kind === 'desk') desk(m, at, normal[2]);
+    else if (fitting.kind === 'guard') guard(m, at, normal[2], size);
     else beacon(m, at, normal[2], size[1]);
   }
   return m;

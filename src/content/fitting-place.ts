@@ -11,7 +11,7 @@ type V3 = [number, number, number];
 export type FittingSide = (typeof FITTING_SIDES)[number];
 export type { PortKind };
 export interface Fitting { readonly kind: FittingKind; readonly side?: FittingSide | undefined }
-export const sideOf = ({ kind, side }: Fitting): FittingSide => side ?? (kind === 'extract' ? 'top' : 'back');
+export const sideOf = ({ kind, side }: Fitting): FittingSide => side ?? (kind === 'extract' ? 'top' : kind === 'desk' || kind === 'guard' ? 'front' : 'back');
 
 /** Whether this machine takes options: it works on the pieces of a line and has the kit's look. */
 export const fittable = (entity: Pick<Entity, 'model' | 'mechanism'>) => !!entity.model && ['part-station', 'part-source', 'part-arm'].includes(entity.mechanism?.type ?? '');
@@ -66,6 +66,8 @@ export function fittingPlace(fitting: Fitting, [w, h, d]: Readonly<V3>, foot = f
   if (fitting.kind === 'cabinet') return { at: [-0.25 * w, -0.08 * h, side === 'front' ? d / 2 : -d / 2], normal: NORMALS[side] };
   // The foot of its pole, clear of the cabinet and above the points.
   if (fitting.kind === 'beacon') return { at: [0.45 * w, -0.17 * h, side === 'front' ? d / 2 : -d / 2], normal: NORMALS[side] };
+  // On the floor before the machine: a desk by its corner, a guard all along.
+  if (!isPort(fitting.kind)) return { at: [fitting.kind === 'desk' ? 0.32 * w : 0, -h / 2, side === 'back' ? -d / 2 : d / 2], normal: NORMALS[side === 'back' ? 'back' : 'front'] };
   const [x, up] = SPOTS[fitting.kind];
   return { at: side === 'top' ? [x * w, h / 2, (fitting.kind === 'extract' ? -0.2 : -0.35) * d] : [x * w, up * h, side === 'front' ? d / 2 : -d / 2], normal: NORMALS[side] };
 }

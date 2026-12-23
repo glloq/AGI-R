@@ -4,7 +4,7 @@ Demande de greg (2026-12-23) : des machines de production pour les cubes, une ar
 
 ## Options sur le mesh
 
-- Champ facultatif `fittings` d'une machine (`part-station`, `part-source`) : `cabinet`, `power`, `extract`, `gas`, `water`, `air`, `drain`, `vacuum`, `oil`, `data`, `beacon`, chacun avec un côté (`back`, `front`, `top`). Pas de migration.
+- Champ facultatif `fittings` d'une machine (`part-station`, `part-source`) : `cabinet`, `power`, `extract`, `gas`, `water`, `air`, `drain`, `vacuum`, `oil`, `data`, `beacon`, `desk`, `guard`, chacun avec un côté (`back`, `front`, `top`). Pas de migration.
 - Dessin : `rendering/kit/fittings.ts`, ajouté à la géométrie de la machine (`machine-rig.ts`). Aucun appel de dessin en plus, environ 330 triangles pour tout, rien si aucune option.
 - L'armoire est fermée : son intérieur reste à faire. Elle arrête R-01 (`fitting-place.ts`, `fittingBodies`).
 - Inspecteur, « Options et branchements » : une case et un côté par option, puis, pour chaque point, la liste des objets qui ont le même (le plus proche d'abord) et « Brancher » / « Débrancher ». Un choix « par le haut » ou « par le sol ».
@@ -35,6 +35,9 @@ Demande de greg (2026-12-23, 20 h 01) : « chercher à prévoir tous les branche
 | Four, soudure | électricité, extraction, gaz |
 | Marqueur laser | électricité, extraction, réseau |
 | Étiqueteuse, assemblage | électricité, air, réseau |
+| Scie à cubes | électricité, extraction, eau, évacuation |
+| Marqueuse de dés | électricité, air, huile |
+| Presse à injecter | électricité, eau, évacuation, huile |
 | Portique de contrôle, balance | électricité, réseau |
 | Mise en carton | électricité, air, vide |
 | Déballeuse | électricité, extraction, vide |
@@ -199,6 +202,10 @@ La première finit la ligne de tri et d'emballage, la seconde commence la ligne 
 `standing` et `mouthOf` (`content/parts.ts`) disent d'où tombe la pièce : dans la machine, à 65 % de sa hauteur, au lieu de dessous. Elle a ses points (électricité, eau, évacuation, huile) ; une bouche au plafond n'en a toujours pas d'office.
 
 Ligne prête : `prefab:mold-line`, « Mouler et contrôler ».
+
+## Pupitre et grille de protection (lot 35)
+
+Deux options de plus : `desk`, un écran sur pied, et `guard`, une grille jaune sur toute la largeur. Devant par défaut, ou derrière. Ce sont des décors, dans le mesh de la machine : ils ne commandent rien et n'arrêtent rien de plus. Une bouche au plafond n'en a pas.
 
 ## Usine
 
