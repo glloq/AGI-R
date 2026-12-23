@@ -1,6 +1,6 @@
 # Catalogue MIDI d’AGI-R
 
-51 boucles et un signal de réussite. Les 52 fichiers originaux totalisent 118 211 octets, sans aucun échantillon audio. Ces sources sont hors du jeu et du bundle : ce catalogue n’apparaît pas automatiquement dans le Lab.
+53 boucles et un signal de réussite. Les 54 fichiers originaux totalisent 128 771 octets, sans aucun échantillon audio. Ces sources sont hors du jeu et du bundle : ce catalogue n’apparaît pas automatiquement dans le Lab.
 
 ## Importer
 
@@ -65,5 +65,7 @@ Le catalogue JSON détaille aussi les familles, tempos, échos et arrangements. 
 | [Pause ska](08-grooves/pause-ska.mid) | Ska industriel | 152 | Salon + réglages | Boucle |
 | [Le Boogie des relais](08-grooves/boogie-des-relais.mid) | Boogie-woogie | 120 | Salon + réglages | Boucle |
 | [Samba des congés](08-grooves/samba-des-conges.mid) | Samba légère | 136 | Salon + réglages | Boucle |
+| [Hall des visiteurs](09-accueil-exposition/hall-des-visiteurs.mid) | Accueil · jazz lounge feutré | 94 | Salon + réglages | Boucle |
+| [La Galerie neuronale](09-accueil-exposition/galerie-neuronale.mid) | Exposition · ambiance technologique | 90 | Salon + réglages | Boucle |
 
 **Le Bal des automates — Cadence** : arrangement dense en 6/8, même mélodie, basse syncopée, contre-accords d’orgue et batterie renforcée. Les quatre pistes restent compatibles avec le moteur, mais le profil Éco (8 voix) peut omettre des notes en cas de polyphonie ; comparer les deux profils à l’écoute. Les morceaux restent hors du bundle du jeu.

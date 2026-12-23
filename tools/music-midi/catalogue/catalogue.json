@@ -1248,6 +1248,68 @@
           "volume": 0.78
         }
       ]
+    },
+    {
+      "id": "hall-des-visiteurs",
+      "titre": "Hall des visiteurs",
+      "famille": "Accueil · jazz lounge feutré",
+      "fichier": "09-accueil-exposition/hall-des-visiteurs.mid",
+      "bpm": 94,
+      "temps": 128,
+      "pistes": 4,
+      "octets": 7548,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.16,
+      "arrangement": [
+        {
+          "instrument": "piano",
+          "volume": 0.91
+        },
+        {
+          "instrument": "orgue",
+          "volume": 0.54
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.74
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.28
+        }
+      ]
+    },
+    {
+      "id": "galerie-neuronale",
+      "titre": "La Galerie neuronale",
+      "famille": "Exposition · ambiance technologique",
+      "fichier": "09-accueil-exposition/galerie-neuronale.mid",
+      "bpm": 90,
+      "temps": 128,
+      "pistes": 4,
+      "octets": 3012,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.22,
+      "arrangement": [
+        {
+          "instrument": "cloche",
+          "volume": 0.71
+        },
+        {
+          "instrument": "nappe",
+          "volume": 0.85
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.58
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.22
+        }
+      ]
     }
   ]
 }
