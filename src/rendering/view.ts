@@ -390,6 +390,7 @@ export class View {
    */
   private buildStatics() {
     for (const mesh of this.staticMeshes) this.kit.release(mesh);
+    this.postersLater = [];
     this.staticCut = this.cutsStatics;
     const reached = reachedByLamps(this.roomLights.fixable);
     const across = acrossDark(this.roomMask.dark, undefined, this.roomMask.spills, this.roomMask.ids);
@@ -438,7 +439,9 @@ export class View {
       }
       return group;
     };
-    this.staticMeshes = this.kit.buildStatic(shell, grid, sight && { of: (entity, patch) => (patch ? sight.faceZone(entity, patch) : sight.zoneOf(entity)), join: areas => sight.join(areas) });
+    this.staticMeshes = this.kit.buildStatic(shell, grid, sight && { of: (entity, patch) => (patch ? sight.faceZone(entity, patch) : sight.zoneOf(entity)), join: areas => sight.join(areas) },
+      // The pictures of its posters load when their room is first in sight (lot OPTIM-6).
+      sight && ((entity, start) => this.postersLater.push({ rooms: sight.zonesOf(entity.position, entity.size), start })));
     for (const mesh of this.staticMeshes) parentOf((mesh.userData[STATIC_ZONE] as number | undefined) ?? -1).add(mesh);
     const groups: { key: string; batches: T.Mesh[]; parent: T.Object3D }[] = [];
     for (const zone of new Set(zones.values())) {
@@ -458,6 +461,8 @@ export class View {
   /** What the rooms see of each other (a plan of several rooms), and the merged decor of each. */
   private sight?: RoomSight | undefined;
   private readonly zoneGroups = new Map<number, T.Group>();
+  /** Posters of rooms not seen yet: their picture is not asked for. */
+  private postersLater: { readonly rooms: readonly number[]; readonly start: () => void }[] = [];
   /** The rooms a merged piece of decor is drawn with; undefined: all of them. */
   private readonly zonesOfObject = (object: T.Object3D) => {
     const zone = [...this.zoneGroups].find(([, group]) => group === object.parent)?.[0];
@@ -482,6 +487,11 @@ export class View {
     // Also while the programs are prepared: warm-draw.ts draws what is hidden by itself.
     if (sight.update(this.camera.position.toArray(), world.player, leaf => this.leaves.get(leaf) ?? 0)) this.shadowsDirty = true;
     for (const [zone, group] of this.zoneGroups) group.visible = sight.zoneShown(zone);
+    if (this.postersLater.length) this.postersLater = this.postersLater.filter(({ rooms, start }) => {
+      if (!sight.shown(rooms)) return true;
+      start();
+      return false;
+    });
     for (const item of this.dynamic) {
       const { object } = item;
       if (!object.visible) continue;

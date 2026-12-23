@@ -25,8 +25,20 @@ export const posters: readonly Poster[] = z.strictObject({
 }).check(z.refine(library => new Set(library.posters.map(poster => poster.id)).size === library.posters.length, 'Identifiant d’affiche dupliqué.')).parse(manifest).posters;
 
 const byId = new Map(posters.map(poster => [poster.id, poster]));
-export const poster = (id: string) => byId.get(id);
+/** Longest side of the small copy of a poster: what the atlas of the walls shows of it (decal.ts). */
+export const POSTER_SMALL = 244;
+/** A poster, or its small copy (`images/small/`, same file name). */
+export function poster(id: string, small = false): Poster | undefined {
+  const found = byId.get(id);
+  if (!found || !small) return found;
+  const scale = POSTER_SMALL / Math.max(found.width, found.height);
+  return { ...found, width: Math.round(found.width * scale), height: Math.round(found.height * scale) };
+}
 
 /** URLs of the poster files (hashed by Vite), known only once this module is loaded. */
 const files = import.meta.glob<string>('./images/poster-*.webp', { query: '?url', import: 'default', eager: true });
-export const posterUrl = (id: string) => { const found = byId.get(id); return found ? files[`./images/${found.file}`] : undefined; };
+const smallFiles = import.meta.glob<string>('./images/small/poster-*.webp', { query: '?url', import: 'default', eager: true });
+export const posterUrl = (id: string, small = false) => {
+  const found = byId.get(id);
+  return found && (small ? smallFiles[`./images/small/${found.file}`] : files[`./images/${found.file}`]);
+};
