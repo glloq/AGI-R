@@ -70,6 +70,6 @@ Un conduit coudé pouvait perdre une de ses parois d'un bout à l'autre (`floor-
 
 ## Limites connues
 
-- Une pente de conduit qui traverse un mur bloque R-01 au passage du mur, sans avertissement du plan. Ici, la pente finit avant le mur.
+- Une pente raide de conduit bloquait R-01 au passage d'un mur : corrigé (2026-12-23), le mur laisse quelques centimètres de plus au-dessus du conduit quand la pente le demande (`tests/duct-slope-wall.test.ts`).
 - Un plan à plusieurs étages est toujours dessiné en entier.
 - Les tapis roulants, les lignes au sol et les câbles restent un dessin chacun pour tout le niveau.

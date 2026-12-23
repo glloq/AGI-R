@@ -185,6 +185,8 @@ type Lean = { readonly axis: 'x' | 'z'; readonly from: number; readonly rise: nu
 export const DUCT_STEEPEST = 0.6;
 /** Length before the low end of a continuous slope where its roof is raised (lot CONDUITS-5): R-01 folded, end to end. */
 const SLOPE_LEAD = 0.4;
+/** R-01 folded on a slope stands at the height of its upper end: its whole length and a little more, and the height it needs (m). */
+const FOLDED = { reach: SLOPE_LEAD + 0.05, height: 0.3 } as const;
 /** The slope of a climb (rise over run), 0 when flat. */
 export const climbGrade = (climb: Pick<SideClimb, 'start' | 'end' | 'low' | 'high'>) => (climb.high - climb.low) / Math.max(EPS, climb.end - climb.start);
 
@@ -1420,8 +1422,11 @@ export function wallHoles(ducts: readonly PlanDuct[], axis: 'x' | 'z', line: num
       // On a slope (lot CONDUITS-5), the hole spans its heights through the wall's thickness.
       const half = (thickness ?? 0) / 2;
       const [low, high] = [levelAlong(duct, index, line - half), levelAlong(duct, index, line + half)].sort((p, q) => p - q) as [number, number];
+      // Past the wall, R-01 folded is already higher while its other end is still under it: on a
+      // steep slope the wall leaves that much more room over the roof (docs/162).
+      const beyond = low === high ? high : Math.max(levelAlong(duct, index, line - half - FOLDED.reach), levelAlong(duct, index, line + half + FOLDED.reach));
       // The whole shell goes through (PL-18): its walls and roof are not cut by the wall.
-      holes.push({ from: round(Math.max(from, across - OUTER)), to: round(Math.min(to, across + OUTER)), bottom: low, top: round(high + ductHeight(duct) + DUCT.shell) });
+      holes.push({ from: round(Math.max(from, across - OUTER)), to: round(Math.min(to, across + OUTER)), bottom: low, top: round(Math.max(high + ductHeight(duct) + DUCT.shell, beyond + FOLDED.height)) });
     });
   }
   return holes.sort((p, q) => p.from - q.from);
