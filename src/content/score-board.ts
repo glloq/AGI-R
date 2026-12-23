@@ -97,3 +97,6 @@ export function scoreRows(settings: ScoreSettings | undefined, input: ScoreInput
   }
   return rows;
 }
+
+/** Title of a score board without its own. */
+export const DEFAULT_SCORE_TITLE = 'Résultats';

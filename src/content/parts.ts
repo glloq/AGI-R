@@ -11,7 +11,8 @@ export const MAX_PARTS = 120;
 /** The vehicles a zone may watch for instead of R-01. */
 export const ZONE_VEHICLES = ['any', 'loaded', 'full', 'empty'] as const;
 
-const PART_MECHANISM = /"type":"part-(source|station|merge|arm|stock|exit)"/;
+/** How a level that has such a machine reads as text. */
+export const PART_MECHANISM = /"type":"part-(source|station|merge|arm|stock|exit)"/;
 /** Whether a room document uses the production line (read as text, before validation). */
 export const hasParts = (room: unknown) => PART_MECHANISM.test(JSON.stringify(room ?? null));
 

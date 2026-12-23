@@ -1,11 +1,12 @@
 import { aiCast, aiCastIds, type AiCastId } from '../../content/ai-cast';
 import { addAnswer, comesBack, dropAnswer, nodeOuts, sendOut, varyOut, type NodeOut } from '../../content/dialogue-edit';
 import { answerActions, withAnswerAction } from '../../content/dialogue-object';
-import { DIALOGUE_LIMITS, DIALOGUE_MATCHES, DIALOGUE_VARY, exitTargets, heardOut, type Dialogue, type DialogueNode } from '../../content/dialogues';
+import { DIALOGUE_LIMITS, DIALOGUE_MATCHES, DIALOGUE_VARY, exitTargets, type Dialogue, type DialogueNode } from '../../content/dialogues';
 import type { Condition, Term } from '../../content/reactions';
 import type { Room } from '../../content/room';
 import { ZIA_MOODS, type ZiaMood } from '../../content/zia';
-import { KEYWORD_MATCHES, normalizeWords, wordFamilies } from '../../content/zia-keywords';
+import { KEYWORD_MATCHES } from '../../content/zia-keywords';
+import { heardOut, normalizeWords, wordFamilies } from '../../content/zia-answers';
 import { conditionEditor } from './dialogue-condition';
 import { loopLimit, loopModes, nodeText, clip } from './dialogue-node-view';
 import type { DialogueEditorHost } from './dialogue-editor';

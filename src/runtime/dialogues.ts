@@ -1,8 +1,9 @@
 import type { AiCastId } from '../content/ai-cast';
 import type { FaceId } from '../content/console-faces';
-import { exitTargets, heardOut, speakerOf, type Dialogue, type DialogueExit, type DialogueNode } from '../content/dialogues';
+import { exitTargets, speakerOf, type Dialogue, type DialogueExit, type DialogueNode } from '../content/dialogues';
 import { ZIA_ANSWER_NETWORK, type ZiaMood } from '../content/zia';
-import { wordFamilies, type ZiaKeywords } from '../content/zia-keywords';
+import { type ZiaKeywords } from '../content/zia-keywords';
+import { heardOut, wordFamilies } from '../content/zia-answers';
 import type { Condition, Step } from '../content/reactions';
 
 type ZiaStep = Extract<Step, { do: 'zia' }>;

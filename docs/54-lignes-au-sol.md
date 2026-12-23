@@ -208,7 +208,7 @@ Le clic est refusé et la pastille devient rouge, avec « Ce point est sous « �
 | `content/room.ts`, `room-migrations.ts` | partagé | Schéma `routes` v55, migration v54 → v55. Depuis v56, la salle ne vérifie que `{ id, profile }` ; le schéma complet est dans `content/route-schema.ts`, à la demande (docs/55 § 7, ADR 0131) |
 | `rendering/floor-line-mesh.ts` | jeu (chargé à la demande) | Générateur pur, sans Three.js : rubans, tirets, hachures, flèches, relief ; plus tard la découpe sur les supports mobiles |
 | `rendering/floor-lines.ts` | jeu (chargé à la demande) | Maillage Three.js, matériau, morceaux rattachés aux supports |
-| `rendering/floor-lines-loader.ts` | jeu (premier téléchargement) | Chargement à la demande : `player.ts` (avant la visite, via `session.ts`) ; une session le charge si sa salle a des lignes |
+| `rendering/visuals.ts` | jeu (premier téléchargement) | Une rangée du registre des systèmes à la demande (docs/153) : chargées avant la visite si une salle a des lignes, ou par une session du Lab |
 | `content/floor-line-route.ts` | Studio | Pur : tronçons en L ou droits entre ancres (ou par un `Router`), ancres retrouvées depuis les points, test de clic sur une ligne, insertion, retrait et déplacement d'ancres |
 | `content/floor-line-avoid.ts` | Studio | Pur (L2) : obstacles, sols, grille, A\* avec pénalité de virage, ancre dégagée, recalcul quand un objet change, lignes sous un meuble (vérification du niveau) |
 | `apps/floor-line-tool.ts` | Studio | Outil 3D, barre contextuelle, poignées, annulation par le commit de l'éditeur ; plus tard les aimants |

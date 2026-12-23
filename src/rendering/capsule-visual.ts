@@ -5,7 +5,7 @@ import { NO_OUTLINE } from './outline';
 
 /**
  * Drawing of the workshop capsule (ADR 0148), loaded on demand with the first level that has
- * one (`capsule-loader.ts`). The extra low-poly V4 model (prototypes/capsule-atelier-v4) built
+ * one (`visuals.ts`). The extra low-poly V4 model (prototypes/capsule-atelier-v4) built
  * once per view in three parts: the fixed shell, the lid (turning about its back hinge) and the
  * facade (turning about the front of the lid), plus the lit parts in one object: the lamp on the
  * back wall (it stays with the box, greg 2026-12-22) and the reserve gauge on the inside of the

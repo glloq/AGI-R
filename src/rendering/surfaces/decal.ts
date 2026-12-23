@@ -7,7 +7,7 @@ import { paintArtwork, paintDocument } from './artworks';
 import { fitPicture } from './board';
 import { decalExtent, paintMarking, SCREEN_GREY } from './marking';
 
-export { decalExtent, paintMarking, SCREEN_GREY };
+export { decalExtent, paintArtwork, paintMarking, SCREEN_GREY };
 
 /** Side of a page of the shared poster atlas, in cells, and side of a cell in pixels. */
 const ATLAS_CELLS = 4;

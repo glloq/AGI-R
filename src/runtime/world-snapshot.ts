@@ -4,7 +4,7 @@ import * as z from 'zod/mini';
 import { capabilityIds } from '../content/level-settings';
 import { robotModeIds, type RobotModeId } from '../content/robot-modes';
 import { capabilityStatesSchema } from './capabilities';
-import { projectorSchema, type PhotoContent, type ProjectorChange } from './robot-projector';
+import { projectorSchema, type PhotoContent, type ProjectorChange } from './projector-state';
 import { reactionStateSchema } from './reactions';
 import { terminalsStateSchema } from './terminals-state';
 import { artworkIds } from '../content/surface-materials';

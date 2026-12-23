@@ -11,7 +11,7 @@ import type { ExpressionId } from '../content/gesture-ids';
 import type { CapabilityId } from '../content/level-settings';
 import type { animationCues } from '../content/animation/schema';
 import { ZIA_MOODS, type ZiaMood, type ZiaReply } from '../content/zia';
-import { ziaSays } from '../content/zia-lines';
+import { family } from './families';
 import { historyTermValue, type HistoryReader } from '../content/player-history';
 import type { StatId } from '../content/play-stats';
 
@@ -727,7 +727,7 @@ export class TerminalEngine {
           const key = `n:${dialogue}/${node.id}`;
           const count = this.state.responses[key] ?? 0;
           this.state.responses[key] = count + 1;
-          const said = ziaSays(node.say, node.mood ?? this.host.ziaMood?.() ?? 'neutral', hash(`${this.program.id}/${key}/${count}`), this.host.ziaReplies?.(), node.direction);
+          const said = family('ai').ziaSays(node.say, node.mood ?? this.host.ziaMood?.() ?? 'neutral', hash(`${this.program.id}/${key}/${count}`), this.host.ziaReplies?.(), node.direction);
           const mood = node.mood ?? said?.mood;
           if (mood) this.host.setZiaMood?.(mood);
           if (said) this.print('terminal', said.symbol ? `${said.symbol}  ${said.text}` : said.text, ZIA_MOODS[mood ?? this.host.ziaMood?.() ?? 'neutral'].face);

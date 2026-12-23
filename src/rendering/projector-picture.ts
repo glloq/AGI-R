@@ -4,7 +4,7 @@ import { formatRatio, defaultProjection, isProjector } from '../content/projecto
 import { screenColours } from '../content/zia-screens';
 import { screenKey, type ScreenView } from '../runtime/console-screen';
 import { projectedPicture } from '../runtime/projected-picture';
-import { ConsoleScreen } from './console/screen';
+import { ConsoleScreen } from './screen-visuals';
 import { ProjectorShadow, SHADOW_GLSL, type Caster } from './projector-shadow';
 
 /**

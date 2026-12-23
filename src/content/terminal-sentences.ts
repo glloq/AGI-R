@@ -1,6 +1,6 @@
 import { capabilityLabels } from './level-settings';
 import { ZIA_MOODS } from './zia';
-import { heardName } from './zia-keywords';
+import { heardName } from './zia-answers';
 import { historyEndingWords, historyTermWords } from './player-history';
 import { PLAY_STATS } from './play-stats';
 import { plainNumber } from './mechanism-summary';

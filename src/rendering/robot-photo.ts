@@ -6,7 +6,7 @@ import { family } from '../runtime/families';
 import { installProjectionClip, OPTIC_LAYER } from './projection-clip';
 import type { Snap } from '../runtime/photo-match';
 import type { PhotoSource, World } from '../runtime/world';
-import type { PhotoContent } from '../runtime/robot-projector';
+import type { PhotoContent } from '../runtime/projector-state';
 
 type Vec3 = [number, number, number];
 
@@ -233,7 +233,7 @@ export interface SlideAdjust {
   readonly flip: readonly [boolean, boolean];
 }
 export const NO_ADJUST: SlideAdjust = { keystone: [0, 0], flip: [false, false] };
-export { KEYSTONE } from '../runtime/robot-projector';
+export { KEYSTONE } from '../runtime/projector-state';
 
 /** Where a point (u, v from 0 to 1 across the picture) lands with the keystone (corners of a quad). */
 export function keystoneQuad(width: number, height: number, [h, v]: readonly [number, number]) {

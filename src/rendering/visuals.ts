@@ -1,0 +1,87 @@
+import { Systems } from '../core/systems';
+import { PART_MECHANISM } from '../content/parts';
+import { roomsInSight } from '../content/room-sight-rule';
+import { robotTakesPhotos } from '../runtime/families';
+
+/**
+ * What only some levels draw, loaded on demand (docs/153): the systems of a level that are pictures,
+ * as `runtime/families.ts` has those that are logic. The game loads the ones of its visit before the
+ * first room (`apps/system-loading.ts`), the Studio and the Lab all of them; a view is built
+ * synchronously and finds them there.
+ *
+ * Adding one: its row here. Under about 3 kB gz, put it in a row that exists instead: a file of its
+ * own costs a request to every level that uses it.
+ */
+export interface Visuals {
+  /** Posters, texts, markings, and the pictures shown on screens (lot OPTIM-4). */
+  readonly decals: typeof import('./surfaces/decal');
+  /** Lines painted on the floor, cables and pipes (docs/54). */
+  readonly lines: typeof import('./floor-lines');
+  /** The workshop capsule (ADR 0148). */
+  readonly capsule: typeof import('./capsule-visual');
+  /** Slimes (docs/147). */
+  readonly slimes: typeof import('./slime/lot');
+  /** The pieces of the production lines (docs/161). */
+  readonly parts: typeof import('./parts/lot');
+  /** Which rooms are in sight, for a large plan (docs/162). */
+  readonly sight: typeof import('../content/room-sight');
+  /** Belts that scroll, cones and mounts of cameras, sheets that come out (lot OPTIM-5). */
+  readonly machines: typeof import('./machine-visuals');
+  /** Screens of the consoles, flat screens and projectors: faces, pictures, scores (lot OPTIM-5). */
+  readonly screens: typeof import('./screen-visuals');
+  /** R-01's photos and what the projectors throw (lot OPTIM-5). */
+  readonly photo: typeof import('./photo-visuals');
+}
+
+export const visuals = new Systems<Visuals>({
+  decals: {
+    label: 'affiches et marquages',
+    load: () => import('./surfaces/decal'),
+    needs: ({ text }) => /"type":"decal"|"image"/.test(text),
+  },
+  lines: {
+    label: 'lignes au sol, câbles et tuyaux',
+    optional: true,
+    load: () => import('./floor-lines'),
+    needs: ({ text }) => /"routes":\[\{/.test(text),
+  },
+  capsule: {
+    label: 'capsule de départ',
+    optional: true,
+    load: () => import('./capsule-visual'),
+    needs: ({ text }) => /"type":"capsule"/.test(text),
+  },
+  slimes: {
+    label: 'dessin des slimes',
+    optional: true,
+    load: () => import('./slime/lot'),
+    needs: ({ text }) => /"slime":/.test(text),
+  },
+  parts: {
+    label: 'dessin des pièces de la chaîne de production',
+    optional: true,
+    load: () => import('./parts/lot'),
+    needs: ({ text }) => PART_MECHANISM.test(text),
+  },
+  sight: {
+    label: 'pièces en vue',
+    optional: true,
+    load: () => import('../content/room-sight'),
+    needs: ({ level }) => roomsInSight(level.floorPlan),
+  },
+  machines: {
+    label: 'dessin des tapis, caméras et imprimantes',
+    load: () => import('./machine-visuals'),
+    needs: ({ text }) => /"type":"(conveyor|security-camera|printer)"/.test(text),
+  },
+  screens: {
+    label: 'écrans des terminaux et des IA',
+    load: () => import('./screen-visuals'),
+    needs: ({ text }) => /"type":"ai-console"|"(zia|screen)":\{/.test(text),
+  },
+  photo: {
+    label: 'photos et projections',
+    load: () => import('./photo-visuals'),
+    needs: ({ level, text }) => /"type":"photo-projector"|"kind":"photo"/.test(text) || robotTakesPhotos(level),
+  },
+});

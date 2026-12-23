@@ -320,7 +320,7 @@ function consolePanel(affordance: Extract<Affordance, { kind: 'console' }>, cont
       const key = screenKey(view) + (sharp.checked ? '|sharp' : '');
       if (key === screenShown) return;
       screenShown = key;
-      paintConsoleScreen(screen, view, !sharp.checked);
+      paintConsoleScreen(screen, view, !sharp.checked, undefined, undefined, undefined, paintArtwork);
     },
     result(action, result) {
       if (action.type === 'console' && !result) status.textContent = 'Opération refusée.';

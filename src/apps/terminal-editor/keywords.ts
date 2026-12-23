@@ -2,10 +2,8 @@ import { aiCast, type AiCastId } from '../../content/ai-cast';
 import type { Room } from '../../content/room';
 import type { Term, TermReader } from '../../content/reactions';
 import { ZIA_AFFECTION_START, ZIA_INTENTS, ZIA_MOODS, clampAffection, ziaIntents, ziaMoods, type ZiaMood } from '../../content/zia';
-import {
-  answerTyped, CAST_FALLBACKS, KEYWORD_MATCHES, KEYWORD_VARY, remember, wordFamilies, ZIA_KEYWORD_LIMITS, ZIA_WORD_FAMILIES,
-  type KeywordMatch, type KeywordMemory, type ZiaKeyword, type ZiaKeywords, type ZiaWordFamily,
-} from '../../content/zia-keywords';
+import { KEYWORD_MATCHES, KEYWORD_VARY, ZIA_KEYWORD_LIMITS, type KeywordMatch, type ZiaKeyword, type ZiaKeywords, type ZiaWordFamily } from '../../content/zia-keywords';
+import { answerTyped, CAST_FALLBACKS, remember, wordFamilies, ZIA_WORD_FAMILIES, type KeywordMemory } from '../../content/zia-answers';
 import { uniqueId } from '../../content/terminal-nodes';
 import { button, choice, field, h, input, lines } from './dom';
 import { renderKeywordMap } from './keyword-map';

@@ -2,6 +2,7 @@ import type { Entity } from '../content/room';
 import { screenFace } from '../content/terminal-screen';
 import { CLIP_RANGE, CLIP_RATE } from '../content/screen-clips';
 import type { ScreenView } from './console-screen';
+import { DEFAULT_SCORE_TITLE } from '../content/score-board';
 import type { FaceId } from '../content/console-faces';
 
 type Vec3 = readonly [number, number, number];
@@ -49,8 +50,6 @@ export const isSlideshow = (entity: Pick<Entity, 'screen'>) => entity.screen?.sh
 export const changesAlone = (entity: Pick<Entity, 'screen' | 'position'>, robot: Vec3) => isSlideshow(entity) || entity.screen?.show === 'scores'
   // Lot PROJ-1: an animation moves while the robot is near enough to see it, then keeps its last picture.
   || (entity.screen?.show === 'clip' && Math.hypot(entity.position[0] - robot[0], entity.position[1] - robot[1], entity.position[2] - robot[2]) <= CLIP_RANGE);
-
-export const DEFAULT_SCORE_TITLE = 'Résultats';
 
 /**
  * What a screen of the room shows of ZIA (lot Z-2, docs/72): her face at rest, blinking every few
