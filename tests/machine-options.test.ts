@@ -556,13 +556,18 @@ describe('the end of a line, ready to lay (USINE-3)', () => {
     const agv = laid.entities.find(entity => entity.model === 'pallet-agv')!;
     const world = new World(laid);
     let trips = 0, away = false;
+    const film = 1 << PART_MARKS.indexOf('film');
     for (let k = 0; k < 60 * 150; k++) {
       world.step(0, 0, 1 / 60);
-      const gone = world.position(agv)[2]! > 2;
-      if (gone && !away) { trips++; expect(world.parts!.parts.filter(part => part.state === 'carried')).toHaveLength(8); }
+      const [x, , z] = world.position(agv);
+      const gone = z! > 2;
+      const load = world.parts!.parts.filter(part => part.state === 'carried');
+      if (gone && !away) { trips++; expect(load).toHaveLength(8); expect(load.some(part => part.marks & film)).toBe(false); }
+      // Past the wrapping, nothing is left without its film.
+      if (gone && x! > 4) expect(load.every(part => part.marks & film)).toBe(true);
       away = gone;
       expect(world.parts!.parts.some(part => part.state === 'floor')).toBe(false);
     }
-    expect(trips).toBe(3);
+    expect(trips).toBe(2);
   });
 });

@@ -3,13 +3,13 @@ import { sourcePorts } from '../../content/fittings';
 import { port } from './fittings';
 import { liftAt, LIFT_HIGH, PUSHED } from '../../content/parts';
 import { HIDDEN, hood, place, puff, rigOf, smooth, still, warning, X, Y, Z, type Model } from './machine-rig';
-import { strapping } from '../parts/shapes';
+import { clear, strapping } from '../parts/shapes';
 import { Mesher, rgb, type RGB, type Vec3 } from './mesher';
 import { alarm, black, copper, darkSteel, glass, hazard, shades, skin, steel, white, type Builder } from './parts';
 
 /*
  * Lot 39 of the kit (lot USINE-3, docs/172): what goes with the machines of a production line: the
- * sensor that sees its pieces go by, the post that brings its fluids and its current, and eleven more
+ * sensor that sees its pieces go by, the post that brings its fluids and its current, and twelve more
  * machines, from the drill to the lift. They stand astride a belt 60 cm
  * wide along x whose top is at 50 cm, like those of lot 37.
  */
@@ -378,6 +378,55 @@ const rounder: Model = {
   },
 };
 
+/** A portal over the lane of a vehicle: its arm turns round the load with a roll of film that goes down, then up. */
+const wrapper: Model = {
+  size: [1.4, 1.9, 1.7],
+  build(color) {
+    const c = shades(color);
+    const m = new Mesher();
+    for (const side of [-1, 1] as const) {
+      m.box([0, 0.03, side * 0.76], [0.9, 0.06, 0.18], darkSteel);
+      m.box([0, 0.9, side * 0.76], [0.34, 1.7, 0.14], c.base);
+      for (let k = 0; k < 5; k++) m.face([(k - 2) * 0.068, 0.2, side * (0.83 + skin)], [0.068, 0.12, 0], 2, side, k % 2 ? black : hazard);
+      // Where the vehicle stops, painted at its feet.
+      m.box([0, 0.066, side * 0.6], [0.9, 0.012, 0.05], hazard);
+    }
+    // Its housing at the back, where its options go.
+    m.box([0, 0.42, -0.76], [1.36, 0.72, 0.15], c.base);
+    m.box([0, 0.79, -0.76], [1.38, 0.03, 0.17], c.dark);
+    m.box([0, 1.77, 0], [0.4, 0.2, 1.66], c.base);
+    m.prism([0, 0, 0], 1, 1.87, 1.9, 0.2, 10, darkSteel);
+    m.prism([0, 0, 0], 1, 1.6, 1.68, 0.16, 10, darkSteel);
+    m.face([0.02, 1.2, 0.83 + skin], [0.2, 0.24, 0], 2, 1, darkSteel);
+    m.face([0.02, 1.25, 0.83 + 2 * skin], [0.15, 0.09, 0], 2, 1, glass);
+    m.face([-0.03, 1.13, 0.83 + 2 * skin], [0.04, 0.04, 0], 2, 1, green);
+    m.face([0.07, 1.13, 0.83 + 2 * skin], [0.04, 0.04, 0], 2, 1, alarm);
+    const arm = new Mesher();
+    arm.box([0, 1.58, 0.24], [0.12, 0.06, 0.72], c.light);
+    arm.box([0, 1.58, -0.2], [0.2, 0.08, 0.16], darkSteel);
+    arm.box([0, 0.96, 0.57], [0.05, 1.24, 0.04], steel);
+    const roll = new Mesher();
+    roll.box([0.02, 0, 0.57], [0.1, 0.3, 0.07], darkSteel);
+    roll.prism([0.1, 0, 0.55], 1, -0.13, 0.13, 0.05, 10, clear);
+    roll.prism([0.1, 0, 0.55], 1, -0.15, 0.15, 0.02, 6, black);
+    // The film drawn from the roll to the load.
+    const film = new Mesher();
+    for (const side of [-1, 1] as const) film.face([0, 0, side * 0.004], [0.36, 0.2, 0], 2, side, clear);
+    return [m, arm, roll, film];
+  },
+  pose({ share }, out) {
+    const t = Math.max(0, share);
+    const turn = 2 * Math.PI * 4 * (t + (smooth(t) - t) * 0.6);
+    const low = 0.95 - 0.5 * hold(t, 0.04, 0.96, 0.44);
+    place(out[0]!, 0, 0, 0);
+    place(out[1]!, 0, 0, 0, Y, turn);
+    place(out[2]!, 0, low, 0, Y, turn);
+    // Out of the roll, along the side it passes: from its heading to the load.
+    const a = turn + 0.5;
+    place(out[3]!, 0.4 * Math.sin(a), low, 0.4 * Math.cos(a), Y, turn + 0.75, share > 0.08 && share < 0.92 ? 1 : HIDDEN);
+  },
+};
+
 /** Its arm hangs from a beam over the belt; it takes a piece to the back, off the belt, and comes back. */
 const pusher: Model = {
   size: [0.6, 1.1, 1.2],
@@ -610,7 +659,7 @@ const counter: Model = {
 };
 
 /** Read by Meshs too (`mesh-asset/machine-source.ts`). */
-export const models = { 'carton-strapper': strapper, 'part-rounder': rounder, 'part-drill': drill, 'laser-marker': laser, 'part-labeller': labeller, 'carton-packer': packer, 'part-pusher': pusher, 'part-gate': gate, 'part-welder': welder, 'part-scale': scale, 'part-lift': lift } as const;
+export const models = { 'pallet-wrapper': wrapper, 'carton-strapper': strapper, 'part-rounder': rounder, 'part-drill': drill, 'laser-marker': laser, 'part-labeller': labeller, 'carton-packer': packer, 'part-pusher': pusher, 'part-gate': gate, 'part-welder': welder, 'part-scale': scale, 'part-lift': lift } as const;
 
 export const decorLot39Builders = {
   'part-sensor': partSensor, 'utility-post': utilityPost, 'count-display': still(counter),

@@ -55,7 +55,7 @@ export function cubesRoom(): Room {
       put('not', 'soudure-libre', 'Soudure libre', [-3.6, SOUTH - 0.4], { backstage: true });
       put('kit:utility-post', 'borne-soudure', 'Borne de branchement', [-2.7, SOUTH - 0.3], {}, 2);
       put('kit:utility-post', 'borne-tri', 'Borne de branchement', [1.6, NORTH + 0.3]);
-      add(board('panneau-atelier', 'Atelier des cubes', ['Au fond : percer, trier, emballer, cercler, palettiser.', 'Au milieu : une pièce à la fois à la soudure.', 'Puis la balance, et l’élévateur vers le tapis du haut.', 'Borne du mur sud : la soudure ; bouton rouge : la ligne.', 'À droite : un bras change de tapis ; relancez le lavage.'], [WEST + 0.085, 1.5, -0.6], '+x', 1.7));
+      add(board('panneau-atelier', 'Atelier des cubes', ['Au fond : percer, emballer, cercler, charger, filmer.', 'Au milieu : une pièce à la fois à la soudure.', 'Puis la balance, et l’élévateur vers le tapis du haut.', 'Borne du mur sud : la soudure ; bouton rouge : la ligne.', 'À droite : un bras change de tapis ; relancez le lavage.'], [WEST + 0.085, 1.5, -0.6], '+x', 1.7));
       return entities;
     },
     links: [
@@ -74,7 +74,9 @@ export function cubesRoom(): Room {
     thing({ id: 'bras-cartons', label: 'Bras de palettisation', position: [6.75, 0.65, SORTING], size: [0.6, 1.3, 0.6], color: '#e8792b', solid: true, model: 'stacker-arm', fittings: [{ kind: 'cabinet', side: 'back' }],
       mechanism: { type: 'part-arm', onto: ['agv-cartons'], seconds: 2.6, reach: 1.6, columns: 2, rows: 2, layers: 1 } }),
     thing({ id: 'agv-cartons', label: 'AGV des cartons', position: [8.05, 0.15, 0], size: [0.9, 0.3, 0.9], color: '#e8792b', solid: true, model: 'pallet-agv',
-      route: { points: [[0, 0, SORTING], [0, 0, 5]], mode: 'cycle', closed: true, speed: 0.6, dwell: 0, legs: [{ wait: 1, on: 'agv-plein' }, { wait: 3 }] } }),
+      route: { points: [[0, 0, SORTING], [0, 0, 1.4], [0, 0, 5]], mode: 'cycle', closed: true, speed: 0.6, dwell: 0, legs: [{ wait: 1, on: 'agv-plein' }, { wait: 0.5, on: 'filmeuse' }, { wait: 3 }] } }),
+    thing({ id: 'filmeuse', label: 'Filmeuse', position: [8.05, 0.95, 1.4], size: [1.7, 1.9, 1.4], yaw: 1, color: '#6b7fb0', solid: true, model: 'pallet-wrapper', fittings: [{ kind: 'beacon' }],
+      mechanism: { type: 'part-station', seconds: 5, passage: 'wrap', mark: 'film' } }),
     thing({ id: 'agv-plein', label: 'AGV plein sous le bras', position: [8.05, 0.8, SORTING], size: [1.2, 1.4, 1.2], color: '#4cd9ff', solid: false, mechanism: { type: 'zone', vehicle: 'full' } }),
     thing({ id: 'dechargement', label: 'Déchargement des cartons', position: [8.05, 0.8, 5], size: [1.2, 1.4, 1.2], color: '#4cd9ff', solid: false, mechanism: { type: 'part-exit' } }),
   ] };
@@ -86,7 +88,10 @@ export function cubesRoom(): Room {
   // The lane of the vehicle, and the bay where it is loaded.
   const lane = (id: string, points: [number, number][], look: object) => ({ id, profile: 'floor-line', points, ...look }) as unknown as NonNullable<Room['routes']>[number];
   room = { ...room, routes: [...room.routes ?? [],
-    lane('voie-agv-ouest', [[7.4, SORTING + 0.75], [7.4, 5.7]], { color: 'blue', width: 0.06 }), lane('voie-agv-est', [[8.7, SORTING + 0.75], [8.7, 5.7]], { color: 'blue', width: 0.06 }),
+    // Broken where the wrapping portal stands.
+    ...([['ouest', 7.4], ['est', 8.7]] as const).flatMap(([side, x]) => [
+      lane(`voie-agv-${side}`, [[x, SORTING + 0.75], [x, 0.4]], { color: 'blue', width: 0.06 }), lane(`voie-agv-${side}-2`, [[x, 2.4], [x, 5.7]], { color: 'blue', width: 0.06 }),
+    ]),
   ] };
   // R-01 can cut the welding at its post.
   const cut = withSupply(room, 'soudure', 'borne-soudure');

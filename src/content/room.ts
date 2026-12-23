@@ -702,7 +702,8 @@ const mechanisms = z.discriminatedUnion('type', [
    * `part-station`: a machine over a belt that holds each piece `seconds`, then lets it go on, with
    * another `shape` (a grinder, a press) or `color` (a paint booth, an oven, little by little) when
    * given. `passage` (USINE-2): `top`, the pieces fall into it and come out under it; `through`, they
-   * cross it without a stop, in `seconds` at least. Input: `in` runs it (without
+   * cross it without a stop, in `seconds` at least; `wrap`, it works on all that a vehicle stopped in it carries,
+   * and says when that is done. Input: `in` runs it (without
    * link: always). Output: it is working.
    */
   z.strictObject({ type: z.literal('part-station'), seconds: z._default(num(0.2, 60), 2), shape: z.optional(z.enum(PART_SHAPES)), color: z.optional(color), passage: z.optional(z.enum(PART_PASSAGES)),

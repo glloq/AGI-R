@@ -117,6 +117,10 @@ export function partsSection(entity: Entity, update: Update, room?: Room, edit?:
       section.append(hint('Un convoyeur entre en bas, un second part en haut, juste devant : la pièce y est posée. S’il est plein, elle attend.'));
       return done();
     }
+    if (mechanism.passage === 'wrap') {
+      section.append(hint('Un véhicule chargé par un bras s’arrête dessous : tout son chargement est filmé d’un coup. Sa sortie s’allume quand c’est fini : à l’étape du trajet, « repart quand » cette machine le dit.'));
+      return done();
+    }
     if ((mechanism.passage ?? 'stop') === 'stop') {
       const count = pick('Prend', 'gather', String(mechanism.gather ?? ''), [['', 'Une pièce à la fois'], ...Array.from({ length: 11 }, (_, k) => [String(k + 2), `${k + 2} pièces pour en faire une`] as const)]);
       count.querySelector('select')!.onchange = event => write({ gather: Number((event.target as HTMLSelectElement).value) || undefined });
@@ -132,7 +136,7 @@ export function partsSection(entity: Entity, update: Update, room?: Room, edit?:
       input.dataset.partsPaint = '';
       select.after(input);
     }
-    section.append(pick('Trace laissée', 'mark', mechanism.mark ?? '', [['', 'Aucune'], ['hole', 'Un trou percé'], ['engraving', 'Une gravure'], ['label', 'Une étiquette'], ['weld', 'Un cordon de soudure'], ['strap', 'Deux feuillards']]));
+    section.append(pick('Trace laissée', 'mark', mechanism.mark ?? '', [['', 'Aucune'], ['hole', 'Un trou percé'], ['engraving', 'Une gravure'], ['label', 'Une étiquette'], ['weld', 'Un cordon de soudure'], ['strap', 'Deux feuillards'], ['film', 'Un film']]));
     if (mechanism.mark) section.append(hint('Se voit sur les cubes, les cylindres et les polygones, jusqu’à ce qu’une machine change leur forme.'));
     section.append(hint(mechanism.passage === 'top' ? 'Faites finir un convoyeur au-dessus de la machine : les pièces y tombent, et ressortent sur un second convoyeur qui passe dessous.'
       : mechanism.passage === 'through' ? 'Placez la machine au-dessus d’un convoyeur : les pièces la traversent sans s’arrêter.' : 'Placez la machine au milieu d’un convoyeur : elle arrête chaque pièce qui passe dessous. Tant que son entrée est inactive, elle la garde.'));

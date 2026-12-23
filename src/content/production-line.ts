@@ -56,7 +56,7 @@ function bandAt(belt: Of<'conveyor'>, x: number, z: number) {
 /** What a piece meets, machine after machine, from any point of the belts. */
 function walker(entities: readonly Entity[]) {
   const belts = entities.filter(entity => is(entity, 'conveyor'));
-  const stops = entities.filter(entity => is(entity, 'part-station') || is(entity, 'part-merge') || is(entity, 'part-exit'));
+  const stops = entities.filter(entity => is(entity, 'part-station') && entity.mechanism.passage !== 'wrap' || is(entity, 'part-merge') || is(entity, 'part-exit'));
   const packers = entities.filter(entity => is(entity, 'part-arm')).filter(arm => !arm.mechanism.from);
   const flow = (belt: Of<'conveyor'>) => ({ axis: belt.mechanism.axis === 'x' ? 0 : 2, sign: belt.mechanism.speed < 0 ? -1 : 1 }) as const;
   const along = (belt: Of<'conveyor'>, x: number, z: number) => { const { axis, sign } = flow(belt); return sign * (axis ? z : x); };
@@ -152,7 +152,7 @@ export function productionLines(room: LineRoom): ProductionLine[] {
     const belt = walk.under(x, y - source.size[1] / 2, z);
     if (belt) follow(source, belt, x, z); else warnings.push({ entity: source.id, text: `Aucun tapis sous ${quoted(source.label)} : ses pièces tombent au sol` });
   }
-  for (const machine of machines) if ((is(machine, 'part-station') || is(machine, 'part-merge')) && !reached.has(machine.id)) warnings.push({ entity: machine.id, text: `Aucune pièce n’arrive jusqu’à ${quoted(machine.label)}` });
+  for (const machine of machines) if ((is(machine, 'part-station') && machine.mechanism.passage !== 'wrap' || is(machine, 'part-merge')) && !reached.has(machine.id)) warnings.push({ entity: machine.id, text: `Aucune pièce n’arrive jusqu’à ${quoted(machine.label)}` });
   // The arms: what they fill, where the full pallets come from, who brings the empty ones.
   const loaders = new Map<string, string[]>();
   for (const arm of machines) if (is(arm, 'part-arm')) {
@@ -169,6 +169,13 @@ export function productionLines(room: LineRoom): ProductionLine[] {
   for (const exit of machines) if (is(exit, 'part-exit')) for (const vehicle of carriers) {
     if (!vehicle.route || !passes.get(vehicle.id)!.some(point => inBox(point, exit))) continue;
     if (exit.mechanism.stock) add(exit.id, vehicle.id, 'pallets'); else add(vehicle.id, exit.id, 'parts');
+  }
+
+  // A machine that wraps the load of a vehicle stopped in it.
+  for (const wrapper of machines) if (is(wrapper, 'part-station') && wrapper.mechanism.passage === 'wrap') {
+    const served = carriers.filter(vehicle => vehicle.route && passes.get(vehicle.id)!.some(point => inBox(point, wrapper)));
+    for (const vehicle of served) add(vehicle.id, wrapper.id, 'parts');
+    if (!served.length) warnings.push({ entity: wrapper.id, text: `Aucun véhicule chargé par un bras ne passe sous ${quoted(wrapper.label)}` });
   }
 
   // One line per group of machines that work together.
@@ -318,7 +325,8 @@ export function productionLines(room: LineRoom): ProductionLine[] {
           `Une pièce toutes les ${least === most ? n(least) : `${n(least)} à ${n(most)}`} s${group.length > 1 ? ' chacune' : ` : ${PART_WORDS[m.shape]}`}`, `${total} pièces en tout, qui reviennent ici une fois enlevées`]);
       }
       case 'part-merge': return made('merge', 'Priorité de croisement', group.length > 1 ? `${group.length} croisements` : first.label, [`Une pièce à la fois : ${{ alternate: 'chaque tapis à son tour', arrival: 'la première arrivée d’abord', straight: 'd’abord celle qui va tout droit' }[m.mode]}`]);
-      case 'part-station': if (m.passage === 'push') return made('station', 'Pousseur', first.label, [`Pousse ${sortedWords(m)} hors du tapis, vers son dos`, 'Laisse passer les autres']);
+      case 'part-station': if (m.passage === 'wrap') return made('station', 'Filmeuse', first.label, ['Filme le chargement du véhicule arrêté dessous', 'Le dit quand c’est fini']);
+        if (m.passage === 'push') return made('station', 'Pousseur', first.label, [`Pousse ${sortedWords(m)} hors du tapis, vers son dos`, 'Laisse passer les autres']);
         if (m.passage === 'lift') return made('station', 'Élévateur', first.label, [`Monte chaque pièce en ${n(m.seconds)} s`, 'La pose devant lui, sur le tapis du haut']);
         return made('station', 'Machine', first.label, [...(gathers(m) > 1 ? [`Réunit ${gathers(m)} pièces en une`] : []), `${{ stop: gathers(m) > 1 ? 'La travaille' : 'Arrête chaque pièce', top: 'La pièce tombe dedans par le dessus :', through: 'La pièce la traverse sans s’arrêter, en au moins' }[m.passage ?? 'stop']} ${n(m.seconds)} s`, m.shape || m.color ? `La rend ${[m.shape ? `en ${PART_WORDS[m.shape]}` : '', m.color ? 'd’une autre couleur' : ''].filter(Boolean).join(', ')}` : 'La rend sans la changer']);
       case 'part-arm': return made('arm', m.from ? 'Bras à fourches' : 'Bras', first.label, m.from

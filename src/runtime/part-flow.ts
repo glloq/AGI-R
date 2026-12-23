@@ -313,6 +313,11 @@ export class PartFlow {
   /** Share of the work of a station done, or undefined while it has nothing. */
   working(id: string): { share: number; part: Part } | undefined {
     const station = this.stations.find(item => item.entity.id === id);
+    if (station?.entity.mechanism.passage === 'wrap') {
+      const carrier = station.clock > 0 ? this.parked(station.entity) : -1;
+      const part = carrier < 0 ? undefined : this.parts.find(item => item.state === 'carried' && item.host === carrier);
+      return part && { share: station.clock / station.entity.mechanism.seconds, part };
+    }
     if (station?.entity.mechanism.passage === 'through') {
       // The piece furthest in, of all those that cross it.
       const inside = this.parts.filter(part => this.crosses(station.entity, part)).map(part => ({ share: this.crossed(station.entity, part), part }));
@@ -745,7 +750,7 @@ export class PartFlow {
       const station = this.stations[k]!;
       const { entity } = station;
       const { passage = 'stop', part: shape, partColor } = entity.mechanism;
-      if (passage === 'top' || passage === 'through' || station.part >= 0 || part.done === k || !this.over(entity, part)) continue;
+      if (passage === 'top' || passage === 'through' || passage === 'wrap' || station.part >= 0 || part.done === k || !this.over(entity, part)) continue;
       if (Math.abs(part.at[1] - entity.position[1]) > entity.size[1] / 2) continue;
       // A pusher that is off, or not asked for this one, lets it by.
       if (passage === 'push' && (!this.runs(entity.id) || !sorted(part, shape, partColor))) continue;
@@ -760,10 +765,33 @@ export class PartFlow {
     }
   }
 
+  /** The vehicle stopped in the middle of a machine that wraps loads. */
+  private parked({ position, size }: Entity) {
+    return this.carriers.findIndex(({ at, speed }) => speed < 0.001 && Math.abs(at[0] - position[0]) < size[0] / 4 && Math.abs(at[2] - position[2]) < size[2] / 4);
+  }
+
+  /** Works on all that the vehicle stopped in it carries; its output says that nothing is left to do there. */
+  private wrap(station: Station, seconds: number) {
+    const { entity } = station;
+    const mark = 1 << PART_MARKS.indexOf(entity.mechanism.mark ?? 'film');
+    const carrier = this.parked(entity);
+    const load = carrier < 0 ? [] : this.parts.filter(part => part.state === 'carried' && part.host === carrier);
+    // Under way, what it has marked already is not done yet.
+    const busy = load.length > 0 && (station.clock > 0 || load.some(part => !(part.marks & mark)));
+    this.put(entity.id, carrier >= 0 && !busy);
+    if (!busy) { station.clock = 0; return false; }
+    if (!this.runs(entity.id)) return false;
+    station.clock += seconds;
+    if (station.clock >= entity.mechanism.seconds * MARKED) for (const part of load) part.marks |= mark;
+    if (station.clock >= entity.mechanism.seconds) station.clock = 0;
+    return true;
+  }
+
   private work(station: Station, index: number, seconds: number) {
     const { entity } = station;
     const { mechanism } = entity;
     if (mechanism.passage === 'through') return this.cross(station, index);
+    if (mechanism.passage === 'wrap') return this.wrap(station, seconds);
     const part = this.parts[station.part];
     if (!part || part.state !== 'station' || part.host !== index) { station.part = -1; this.put(entity.id, false); return false; }
     const runs = this.runs(entity.id);

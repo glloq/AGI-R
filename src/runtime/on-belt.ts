@@ -28,7 +28,7 @@ const LONGER = 4;
 const PAST = 0.4;
 
 /** What stands on a belt this way, and nothing else. */
-const rides = ({ mechanism, model }: Entity) => (mechanism?.type === 'part-station' && !!model) || mechanism?.type === 'part-source' || mechanism?.type === 'part-exit' || mechanism?.type === 'part-merge' || model === 'part-sensor';
+const rides = ({ mechanism, model }: Entity) => (mechanism?.type === 'part-station' && !!model && mechanism.passage !== 'wrap') || mechanism?.type === 'part-source' || mechanism?.type === 'part-exit' || mechanism?.type === 'part-merge' || model === 'part-sensor';
 
 function beltOf(room: Pick<Room, 'entities'>, machine: Entity) {
   return room.entities.filter(isBelt).filter(belt => ([0, 2] as const).every(axis => Math.abs(machine.position[axis] - belt.position[axis]) <= belt.size[axis] / 2)

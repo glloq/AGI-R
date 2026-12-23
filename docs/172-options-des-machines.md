@@ -83,6 +83,10 @@ Une option de plus, `beacon` : trois lampes sur un mât, derrière ou devant la 
 
 « + Panne à réparer » : la machine s'arrête après dix pièces, sa colonne lumineuse passe au rouge, et R-01 la relance avec le bouton vert posé dessus (`content/line-fault.ts`). Rien de nouveau dans le moteur : le capteur de sortie, un compteur, un comparateur vers « marche », et un bouton qui remet le compteur à zéro. Tout se lit et se change dans Orchestrer, le nombre de pièces compris. Montré sur le lavage de l'atelier des cubes.
 
+## Filmeuse (lot 18)
+
+`pallet-wrapper`, un portique sur la voie d'un véhicule : sixième passage de `part-station`, `wrap`. Un véhicule chargé par un bras s'arrête dessous, son bras tourne autour, et tout le chargement est filmé (trace `film`). Sa sortie s'allume quand c'est fini, ou s'il n'y a rien à filmer : l'étape du trajet attend cette sortie (« repart quand »). Elle ferme la ligne « Palettisation et AGV » et celle des cartons de l'atelier des cubes. Orchestrer la montre après son véhicule, et prévient si aucun ne passe dessous.
+
 ## Fin de ligne qui tourne seule (lot 15)
 
 Ligne prête « Palettisation et AGV » (`prefab:pallet-line`) : un bras empile les cubes par huit sur un AGV ; plein, il part, il est vidé dans la zone de déchargement et revient. Rien à régler : l'étape du trajet attend la zone « AGV plein ». Dans l'atelier des cubes, les cartons cerclés sont chargés par quatre de la même façon, au lieu de disparaître au bout du tapis. Vue la plus large de l'atelier : 96 appels, 36 000 triangles.

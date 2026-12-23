@@ -245,6 +245,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       { value: 'kit:part-labeller', label: 'Étiqueteuse', group: LINE },
       { value: 'kit:carton-packer', label: 'Mise en carton', group: LINE },
       { value: 'kit:carton-strapper', label: 'Cercleuse', group: LINE },
+      { value: 'kit:pallet-wrapper', label: 'Filmeuse', group: LINE },
       { value: 'kit:part-pusher', label: 'Pousseur de tri', group: LINE },
       { value: 'kit:part-gate', label: 'Butée de retenue', group: LINE },
       { value: 'kit:part-welder', label: 'Poste de soudure', group: LINE },
