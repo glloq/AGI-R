@@ -52,6 +52,7 @@ export const CUE_ASSETS: Readonly<Record<Cue, SynthAsset>> = {
   lift: [{ from: 90, to: 110, seconds: 0.6, wave: 'triangle', gain: 0.12 }],
   detect: [{ from: 1320, to: 1320, seconds: 0.15, wave: 'sine', gain: 0.12 }],
   lamp: [{ from: 2400, to: 2000, seconds: 0.05, wave: 'sine', gain: 0.06 }],
+  laser: [{ from: 2300, to: 210, seconds: 0.2, wave: 'sawtooth', gain: 0.09 }, { from: 3400, to: 480, seconds: 0.13, wave: 'square', gain: 0.035 }, { seconds: 0.05, cutoff: 5200, filter: 'highpass', gain: 0.05 }],
   hop: [{ from: 300, to: 620, seconds: 0.12, wave: 'triangle', gain: 0.12 }],
   // Announcement: ding-dong, before the message and its tune (docs/engine/30).
   chime: [{ from: 784, to: 784, seconds: 0.35, wave: 'sine', gain: 0.16 }, { from: 622, to: 622, seconds: 0.45, wave: 'sine', gain: 0.16, delay: 0.32 }],

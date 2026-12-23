@@ -55,6 +55,7 @@ export function actionSoundEvent(action: SoundedAction, result: unknown, entity:
       if (entity?.mechanism?.type === 'push-block') return 'push';
       return entity?.mechanism?.type === 'item' ? 'pickup' : undefined;
     case 'jump': return result ? 'jump' : undefined;
+    case 'laser': return result === true ? 'laser' : undefined;
     case 'grip': return result === 'blocked' || result === 'empty' || result === 'stowed' ? 'grip-error' : 'grip-ok';
     default: return undefined;
   }

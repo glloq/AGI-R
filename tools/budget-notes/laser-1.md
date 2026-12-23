@@ -1,0 +1,1 @@
+LASER-1 (docs/165) : +1,6 ko gz au départ (443,9 → 445,5 : déclencheur, capacité, raccords, bouton). Les tirs, la trappe et le viseur (3,9 ko gz) se chargent à la demande, dans les niveaux qui ont un laser.

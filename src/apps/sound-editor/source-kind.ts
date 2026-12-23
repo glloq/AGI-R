@@ -83,7 +83,7 @@ export function cuesOf(entity: Entity): Cue[] {
 const USAGES: Readonly<Record<Cue, string>> = {
   click: 'À chaque manœuvre', 'door-open': 'À l’ouverture', 'door-close': 'À la fermeture', unlock: 'Au déverrouillage',
   success: 'À la validation', error: 'À l’erreur', thud: 'À l’appui (choc)', insert: 'À l’insertion', lift: 'À chaque déplacement',
-  detect: 'À la détection', shutter: 'À l’impression', lamp: 'À l’allumage', hop: 'Au saut', chime: 'Avant l’annonce',
+  detect: 'À la détection', shutter: 'À l’impression', lamp: 'À l’allumage', hop: 'Au saut', chime: 'Avant l’annonce', laser: 'Au tir',
 };
 
 /**

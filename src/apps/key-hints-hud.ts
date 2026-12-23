@@ -25,7 +25,7 @@ export interface KeyHintSource {
   readonly turn: boolean;
   /** The head can lean (the dial's buttons only, answer 340). */
   readonly lean: boolean;
-  readonly can: (capability: 'camera' | 'zoom' | 'projector' | 'lamp' | 'gripper' | 'boost') => boolean;
+  readonly can: (capability: 'camera' | 'zoom' | 'projector' | 'lamp' | 'gripper' | 'boost' | 'laser') => boolean;
   /** The arms are out (R, RIG-12); something is in the gripper. */
   readonly arms?: boolean;
   readonly holding?: boolean;
@@ -53,6 +53,7 @@ export function keyHints(source: KeyHintSource): { left: KeyHint[]; right: KeyHi
   // In the robot view E takes the photo (the controls are reached from the view outside).
   if (source.can('camera')) left.push(cap('E', 'Photo'));
   left.push(cap('Q', 'Gauche'), cap('S', 'Reculer'), cap('D', 'Droite'));
+  if (source.can('laser')) left.push(cap('X', 'Laser'));
   const right: KeyHint[] = [];
   // R brings the arms out or in (RIG-12); while a thing is held, R and T turn it.
   if (source.can('gripper')) {
@@ -68,6 +69,7 @@ export function keyHints(source: KeyHintSource): { left: KeyHint[]; right: KeyHi
   if (source.can('projector') && source.photo) notes.push('P : projeter');
   if (source.zia) notes.push('C : téléphone de ZIA');
   if (source.can('lamp')) notes.push('F maintenu : boost 8 m');
+  if (source.can('laser')) notes.push('X maintenu : viser, lâché : tirer (ou clic)');
   if (source.can('boost')) notes.push('Maj maintenue : boost moteur');
   if (source.can('zoom')) notes.push('+ − ou molette : zoom (curseur à droite)');
   return { left, right, notes };

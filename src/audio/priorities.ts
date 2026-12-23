@@ -9,7 +9,7 @@ import type { Entity } from '../content/room';
  */
 export const CUE_PRIORITY: Readonly<Record<Cue, SoundPriority>> = {
   unlock: 1, success: 1, error: 1, detect: 1, chime: 1,
-  click: 2, insert: 2, hop: 2, shutter: 2,
+  click: 2, insert: 2, hop: 2, shutter: 2, laser: 2,
   'door-open': 3, 'door-close': 3, thud: 3, lift: 3, lamp: 3,
 };
 

@@ -12,6 +12,7 @@ const GLYPHS = {
   jump: '<path d="M12 15V4M7 9l5-5 5 5"/><path d="M5 20h14"/>',
   boost: '<path d="M13 3L5 13h6l-1 8 8-11h-6z"/>',
   lamp: '<path d="M4 10h7l5-4v12l-5-4H4z"/><path d="M19 9l2-1M19.5 12H22M19 15l2 1"/>',
+  laser: '<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
   view: '<rect x="3" y="7" width="18" height="11" rx="3"/><circle cx="8.5" cy="12.5" r="2"/><circle cx="15.5" cy="12.5" r="2"/>',
 } as const;
 
@@ -34,6 +35,8 @@ export interface TouchActions {
   boost(held: boolean): void;
   /** Pressed and let go, as F: a tap switches the lamp, held it lights the boost beam. */
   lamp(held: boolean): void;
+  /** Held, the laser comes out and aims; let go, it fires (docs/165). */
+  laser(held: boolean): void;
   view(): void;
   /** Two fingers on the view: how much farther apart they are than the last time (ratio). */
   pinch(ratio: number): void;
@@ -47,6 +50,8 @@ export interface TouchState {
   readonly boost: ControlPresence;
   readonly lamp: ControlPresence;
   readonly lampOn: boolean;
+  readonly laser: ControlPresence;
+  readonly laserOut: boolean;
 }
 
 export function mountTouchControls(host: HTMLElement, canvas: HTMLElement, modes: HTMLElement, actions: TouchActions) {
@@ -91,6 +96,8 @@ export function mountTouchControls(host: HTMLElement, canvas: HTMLElement, modes
   const jump = button('jump', 'Sauter (maintenu : plus haut)', 'Saut');
   const boost = button('boost', 'Boost moteur (maintenu)', 'Boost');
   const lamp = button('lamp', 'Lampe (maintenu : faisceau boost)', 'Lampe');
+  const laser = button('laser', 'Tir laser (maintenu : viser, lâcher : tirer)', 'Tir');
+  hold(laser, actions.laser);
   hold(jump, actions.jump);
   hold(boost, actions.boost);
   hold(lamp, actions.lamp);
@@ -131,7 +138,7 @@ export function mountTouchControls(host: HTMLElement, canvas: HTMLElement, modes
   const releaseAll = () => releases.forEach(release => release());
   window.addEventListener('blur', releaseAll, { signal });
   document.addEventListener('visibilitychange', releaseAll, { signal });
-  layer.append(stick, lamp, boost, jump);
+  layer.append(stick, lamp, laser, boost, jump);
   host.append(layer);
 
   // Under the modes and the arms: into the robot's eyes, and back.
@@ -184,6 +191,8 @@ export function mountTouchControls(host: HTMLElement, canvas: HTMLElement, modes
       present(jump, state.firstPerson ? 'hidden' : state.jump);
       present(boost, state.boost);
       present(lamp, state.lamp);
+      present(laser, state.laser);
+      laser.setAttribute('aria-pressed', String(state.laserOut));
       lamp.setAttribute('aria-pressed', String(state.lampOn));
       view.dataset.state = state.firstPerson ? 'active' : 'available';
       view.setAttribute('aria-pressed', String(state.firstPerson));

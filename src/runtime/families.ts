@@ -3,6 +3,7 @@ import type { PushBlocks } from './push-blocks';
 import type { AnimationEngine } from './animation/engine';
 import type * as PhotoKit from './photo-kit';
 import type { Slimes } from './slimes';
+import type * as LaserKit from './laser';
 import { OPTICAL_TYPES } from './optics/has-optics';
 
 /**
@@ -27,6 +28,8 @@ export interface MechanismFamilies {
   readonly photo: typeof PhotoKit;
   /** Slimes that go after R-01 (docs/147). */
   readonly slimes: typeof Slimes;
+  /** Laser shots (docs/165): R-01's own, and those of the objects that fire. */
+  readonly laser: typeof LaserKit;
 }
 export type FamilyId = keyof MechanismFamilies;
 
@@ -38,9 +41,10 @@ const loaders: { readonly [K in FamilyId]: () => Promise<MechanismFamilies[K]> }
   animation: () => import('./animation/engine').then(module => module.AnimationEngine),
   photo: () => import('./photo-kit'),
   slimes: () => import('./slimes').then(module => module.Slimes),
+  laser: () => import('./laser'),
 };
 
-const names: Readonly<Record<FamilyId, string>> = { terminals: 'terminaux programmables', blocks: 'caisses à pousser et plaques de poids', animation: 'animations et réactions', photo: 'photo et optique', slimes: 'slimes' };
+const names: Readonly<Record<FamilyId, string>> = { terminals: 'terminaux programmables', blocks: 'caisses à pousser et plaques de poids', animation: 'animations et réactions', photo: 'photo et optique', slimes: 'slimes', laser: 'tir laser' };
 
 /** Registers a family already in hand (tests, a module imported statically). */
 export function registerFamily<K extends FamilyId>(id: K, code: MechanismFamilies[K]) {
@@ -64,6 +68,12 @@ const routed = (room: unknown) => {
 
 const PHOTO_MECHANISMS = new RegExp(`"type":"(${[...OPTICAL_TYPES, 'photo-projector', 'photo-matrix', 'photo-reader', 'light-sensor'].join('|')})"`);
 
+/** Whether a level or a campaign gives R-01 its laser, from the start or by a floppy (a document not trusted yet). */
+export function givesLaser(capabilities: unknown) {
+  const source = capabilities && typeof capabilities === 'object' ? (capabilities as { laser?: unknown }).laser : undefined;
+  return source === 'start' || source === 'disk';
+}
+
 /** The families a room document needs (read before validation: the document is not trusted yet). */
 export function familiesOf(room: unknown): FamilyId[] {
   const found: FamilyId[] = [];
@@ -80,6 +90,8 @@ export function familiesOf(room: unknown): FamilyId[] {
   const reactions = room && typeof room === 'object' ? (room as { reactions?: unknown }).reactions : undefined;
   const entities = listed('entities');
   if (Array.isArray(entities) && entities.some(entity => entity && typeof entity === 'object' && 'slime' in entity)) found.push('slimes');
+  const given = listed('settings')?.capabilities;
+  if (givesLaser(given)) found.push('laser');
   // Mechanisms that trace light or read projections from the first tick (not the robot's camera
   // and projector: those wait for the player, the family arrives before).
   if (PHOTO_MECHANISMS.test(JSON.stringify(room ?? null))) found.push('photo');
@@ -94,9 +106,9 @@ async function load(id: FamilyId) {
   registered[id] ??= code as never;
 }
 
-/** Loads the families these rooms need (the game, before the first room of the visit). */
-export async function loadFamilies(rooms: Iterable<unknown>) {
-  const needed = new Set<FamilyId>();
+/** Loads the families these rooms need (the game, before the first room of the visit); `campaign`: the capabilities it gives everywhere. */
+export async function loadFamilies(rooms: Iterable<unknown>, campaign?: unknown) {
+  const needed = new Set<FamilyId>(givesLaser(campaign) ? ['laser'] : []);
   for (const room of rooms) for (const id of familiesOf(room)) needed.add(id);
   await Promise.all([...needed].map(load));
 }

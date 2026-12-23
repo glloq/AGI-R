@@ -48,7 +48,7 @@ describe('contrat de données (schéma v40)', () => {
   it('états de départ : inconnue et en panne par capacité, rien d’autre', () => {
     const parse = (capabilityStates: unknown) => roomSchema.safeParse({ ...room(undefined), settings: { capabilityStates } });
     expect(parse({ lamp: { hidden: true }, jump: { faulty: true, hidden: true }, notebook: {} }).success).toBe(true);
-    expect(parse({ laser: { hidden: true } }).success).toBe(false);
+    expect(parse({ teleport: { hidden: true } }).success).toBe(false);
     expect(parse({ lamp: { hidden: false } }).success).toBe(false);
     expect(parse({ lamp: { broken: true } }).success).toBe(false);
   });
@@ -57,7 +57,7 @@ describe('contrat de données (schéma v40)', () => {
     expect(() => room(undefined, [onSwitch(['fault', 'lamp'])])).not.toThrow();
     for (const op of capabilityOps) expect(() => room(undefined, [onSwitch([op, 'zoom'])])).not.toThrow();
     expect(() => room(undefined, [onSwitch(['explode', 'lamp'])])).toThrow();
-    expect(() => room(undefined, [onSwitch(['fault', 'laser' as CapabilityId])])).toThrow();
+    expect(() => room(undefined, [onSwitch(['fault', 'teleport' as CapabilityId])])).toThrow();
   });
 
   it('se lit en français dans l’atelier, famille R-01', () => {
@@ -109,10 +109,9 @@ describe('résolution pure', () => {
       expect(capabilityGlyphs).toContain(item.glyph);
       expect(item.keys.length).toBeGreaterThan(0);
     }
-    // Glyphs ready for future capabilities, never shown as engine capabilities (docs/30 § 2).
-    expect(capabilityGlyphs).toContain('laser');
+    // The glyphs of the modes are not capabilities (ADR 0092).
     expect(capabilityGlyphs).toEqual(expect.arrayContaining(['mode-compact', 'mode-tall', 'mode-humanoid']));
-    expect(capabilityCatalog.some(item => item.glyph === 'laser' || item.glyph.startsWith('mode-'))).toBe(false);
+    expect(capabilityCatalog.some(item => item.glyph.startsWith('mode-'))).toBe(false);
   });
 });
 
@@ -168,16 +167,16 @@ describe('gestionnaire RobotCapabilities', () => {
 });
 
 describe('dans le monde', () => {
-  it('une salle sans réglage : tout reste utilisable, rien dans la barre (rien n’est proposé)', () => {
+  it('une salle sans réglage : tout reste utilisable (sauf le laser, à donner), rien dans la barre (rien n’est proposé)', () => {
     const world = new World(room(undefined));
     expect(Object.values(states(world)).every(state => state === 'hidden')).toBe(true);
-    expect(offeredCapabilityIds.every(id => world.can(id))).toBe(true);
+    expect(offeredCapabilityIds.filter(id => !world.can(id))).toEqual(['laser']);
   });
 
   it('la barre ne montre que ce que le niveau propose ; une capacité interdite en est absente', () => {
     const world = new World(room({ capabilities: { gripper: 'start', camera: 'disk', jump: 'off' } }));
     expect(states(world)).toEqual({
-      gripper: 'available', camera: 'locked', projector: 'hidden', zoom: 'hidden', lamp: 'hidden', photoMemory: 'hidden', jump: 'hidden', boost: 'hidden',
+      gripper: 'available', camera: 'locked', projector: 'hidden', zoom: 'hidden', lamp: 'hidden', photoMemory: 'hidden', jump: 'hidden', boost: 'hidden', laser: 'hidden',
     });
     expect(world.can('lamp')).toBe(true);
     expect(world.can('jump')).toBe(false);
@@ -286,7 +285,7 @@ describe('dans le monde', () => {
     expect(levelIssues(authored)).toEqual([]);
     const world = new World(authored);
     expect(states(world)).toEqual({
-      gripper: 'available', camera: 'locked', projector: 'hidden', zoom: 'hidden', lamp: 'faulty', photoMemory: 'hidden', jump: 'hidden', boost: 'hidden',
+      gripper: 'available', camera: 'locked', projector: 'hidden', zoom: 'hidden', lamp: 'faulty', photoMemory: 'hidden', jump: 'hidden', boost: 'hidden', laser: 'hidden',
     });
     expect(press(world, 'repair-switch')).toBe(true);
     ticks(world, 2);
