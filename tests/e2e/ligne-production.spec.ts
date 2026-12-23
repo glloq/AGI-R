@@ -1,6 +1,7 @@
 // USINE-1 (docs/161, greg 2026-12-22): the machines of a production line are set in the inspector.
 import { expect, test } from '@playwright/test';
-import { fixtureRoom, openTestRoom, selectEntity } from './helpers';
+import { fixtureRoom, openTestRoom, openTool, selectEntity } from './helpers';
+import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -38,6 +39,7 @@ test('Options et branchements : une armoire, un point relié à une borne en un 
   await openTestRoom(page, { ...room, entities: [...room.entities,
     { id: 'tapis', label: 'Tapis', position: [0.6, 0.45, 1], size: [3.6, 0.1, 0.6], color: '#444444', solid: true, mechanism: { type: 'conveyor', axis: 'x', speed: 0.6 } },
     { id: 'presse', label: 'Presse', model: 'cube-press', position: [0.6, 0.9, 1], size: [1.2, 1.8, 1], color: '#d9482b', solid: true, mechanism: { type: 'part-station', seconds: 2 } },
+    { id: 'pousseur', label: 'Pousseur', model: 'part-pusher', position: [2, 0.55, 1], size: [0.6, 1.1, 1.2], color: '#f2c230', solid: true, mechanism: { type: 'part-station', seconds: 1, passage: 'push' } },
     { id: 'borne', label: 'Borne', model: 'utility-post', position: [-1, 0.75, 1], size: [0.36, 1.5, 0.36], color: '#5b7f95', solid: true },
   ] }, { atelier: 'construire' });
   await selectEntity(page, 'presse');
@@ -57,5 +59,33 @@ test('Options et branchements : une armoire, un point relié à une borne en un 
   await section.locator('[data-parts="part"]').selectOption('cube');
   await section.locator('[data-parts="partColor"]').selectOption('set');
   await expect(section.locator('[data-parts-sensed]')).toBeVisible();
+  // A pusher: which pieces it takes off the belt.
+  await selectEntity(page, 'pousseur');
+  const sorting = page.locator('[data-panel="right"] [data-parts-settings="part-station"]');
+  await sorting.locator('[data-parts="part"]').selectOption('cube');
+  await sorting.locator('[data-parts="partColor"]').selectOption('set');
+  await expect(sorting.locator('[data-parts-sensed]')).toBeVisible();
+  await expect(sorting.locator('[data-parts="part"]')).toHaveValue('cube');
   expect(errors).toEqual([]);
+});
+
+test('Une ligne en quelques clics : chaque machine choisie dans Outils se range sur le tapis, après la précédente (USINE-3)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const room = fixtureRoom('salles/conduit') as { title: string; entities: object[] };
+  await openTestRoom(page, { ...room, entities: [...room.entities,
+    { id: 'tapis', label: 'Tapis', position: [-1.6, 0.4, 3], size: [0.6, 0.2, 5], color: '#444444', solid: true, model: 'conveyor', mechanism: { type: 'conveyor', axis: 'z', speed: 0.6 } },
+  ] }, { atelier: 'construire' });
+  await selectEntity(page, 'tapis');
+  const left = page.locator('[data-panel="left"]');
+  await left.locator(hooks.leftTab.outils).click();
+  await openTool(left, 'Industrie');
+  const side = left.locator('[data-equipment-side]');
+  const settings = page.locator('[data-panel="right"] [data-parts-settings]');
+  await side.locator('[data-equipment-model="kit:part-chute"]').click();
+  await expect(settings).toHaveAttribute('data-parts-settings', 'part-source');
+  for (const model of ['part-drill', 'laser-marker']) {
+    await side.locator(`[data-equipment-model="kit:${model}"]`).click();
+    await expect(settings).toHaveAttribute('data-parts-settings', 'part-station');
+    await expect(side.locator('[data-equipment-item]').filter({ hasText: model === 'part-drill' ? 'Perceuse' : 'Marqueur laser' })).toHaveCount(1);
+  }
 });

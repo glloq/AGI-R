@@ -16,6 +16,7 @@ Version joueur : la carte seule, avec les boutons du jeu (Carnet, Recommencer, A
 
 - [Campagne « Complexe R‑01 »](https://glloq.github.io/AGI-R/studio/#/play) — sept salles enchaînées, carnet et sauvegarde locale, dans le Joueur du Lab.
 - [Complexe](https://glloq.github.io/AGI-R/studio/?page=jouer&scene=complexe) — six salles, cinq éclairages (accueil chaud, couloir et sas aux néons froids, salle serveurs surélevée dans la pénombre, chaufferie en secours rouge clignotant, réserve noire), câbles, tuyaux, lignes au sol, conduit, caisse sur une plaque et code peint dans le noir.
+- [Atelier des cubes](https://glloq.github.io/AGI-R/studio/?page=jouer&scene=cubes) — deux lignes de production courtes à regarder et à copier : percer, marquer, trier, emballer, souder, peser, monter à l’étage.
 - [Noir](https://glloq.github.io/AGI-R/studio/?page=jouer&scene=noir) — un sous-sol sans aucune lampe : la lampe du robot, la lueur des commandes et un câble lumineux guident jusqu’à la sortie.
 
 Chaque carte est construite avec les outils du Lab (plan 2D avec un éclairage par pièce, tracés, réactions, réglages du niveau, objectifs) : ouvrez-la dans le Lab (`?page=studio&scene=<clé>&edit=1`) pour voir comment elle est faite ([docs/63](docs/63-cartes-exemple.md)).

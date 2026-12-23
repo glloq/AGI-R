@@ -3,6 +3,7 @@ import '../src/runtime/families-all';
 import { fittingBodies } from '../src/content/fitting-place';
 import { otherEnd, plug, plugsOf, plugTargets, portsOf, unplug, withFitting } from '../src/content/fittings';
 import { withSensor } from '../src/content/part-sensors';
+import { insertPrefab } from '../src/content/prefabs';
 import { productionLines } from '../src/content/production-line';
 import type { Entity, Room } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
@@ -111,5 +112,102 @@ describe('the sensors of the pieces (USINE-3)', () => {
     now = { ...now, links: [{ from: 'capteur-entree-presse', to: 'presse', input: 'in' }] } as Room;
     expect(steps()[0]!.lines[1]).toBe('Commande « Presse »');
     expect(withSensor(room([press()]), 'presse', 'in')).toMatch(/Aucun tapis/);
+  });
+});
+
+describe('the pusher that sorts the pieces (USINE-3)', () => {
+  const source = (id: string, colors: string[], more: object = {}) => ({ id, label: id, position: [-3, 2, 0], size: [0.7, 1, 0.7], color: '#5b8bb0', solid: false, mechanism: { type: 'part-source', shape: 'cube', colors, count: 6, every: 1, size: 0.24, ...more } });
+  const pusher = (mechanism: object = {}, more: object = {}) => ({ id: 'pousseur', label: 'Pousseur', model: 'part-pusher', position: [0, 0.55, 0], size: [0.6, 1.1, 1.2], color: '#f2c230', solid: false, mechanism: { type: 'part-station', seconds: 1, passage: 'push', ...mechanism }, ...more });
+  const side = (z = -2.3) => belt({ id: 'derive', label: 'Dérivation', position: [0, 0.45, z], size: [0.6, 0.1, 4], mechanism: { type: 'conveyor', axis: 'z', speed: 0.6 * Math.sign(z) } });
+  const run = (from: Room, seconds = 30) => { const world = new World(from); for (let k = 0; k < 60 * seconds; k++) world.step(0, 0, 1 / 60); return world.parts!.parts.filter(part => part.state !== 'waiting'); };
+
+  it('sends the pieces of its colour onto the belt behind it, and lets the others go straight on', () => {
+    const parts = run(room([belt(), side(), source('source', ['#ff0000', '#00ff00']), pusher({ partColor: '#ff0000' })]), 11);
+    const [red, green] = ['#ff0000', '#00ff00'].map(color => parts.filter(part => part.color === color && part.at[0] > -0.05 && part.at[1] > 0.5));
+    expect(red!.length).toBeGreaterThan(0);
+    expect(green!.length).toBeGreaterThan(0);
+    for (const part of red!) { expect(part.at[2]).toBeLessThan(-0.4); expect(part.at[1]).toBeCloseTo(0.62, 1); }
+    for (const part of green!) expect(Math.abs(part.at[2])).toBeLessThan(0.05);
+  });
+
+  it('turned by half a turn, pushes the other way; off, lets everything by', () => {
+    for (const part of run(room([belt(), side(2.3), source('source', ['#ff0000']), pusher({}, { yaw: 2 })])).filter(part => part.at[0] > -0.2)) expect(part.at[2]).toBeGreaterThan(0.4);
+    const off = run(room([belt(), side(), source('source', ['#ff0000']), pusher(), { id: 'inter', label: 'Inter', position: [5, 1, 5], size: [0.3, 0.3, 0.3], color: '#ffffff', solid: false, mechanism: { type: 'switch', initial: false } }], [{ from: 'inter', to: 'pousseur', input: 'in' }]));
+    expect(off.length).toBeGreaterThan(3);
+    for (const part of off) expect(Math.abs(part.at[2])).toBeLessThan(0.05);
+  });
+
+  it('waits while the belt beside it is full', () => {
+    const still = { ...side(), mechanism: { type: 'conveyor', axis: 'z', speed: 0 } };
+    const parts = run(room([belt(), still, source('source', ['#ff0000']), pusher()]), 40);
+    // One laid on it; the next one stopped against it, still held by the pusher.
+    expect(parts.filter(part => part.at[2] < -0.1)).toHaveLength(2);
+    for (const a of parts) for (const b of parts) if (a !== b) expect(Math.max(...[0, 1, 2].map(axis => Math.abs(a.at[axis]! - b.at[axis]!)))).toBeGreaterThan(0.2);
+  });
+
+  it('shows its two ways out in « Orchestrer », and says when no belt is behind it', () => {
+    const lines = (from: Room) => productionLines(from);
+    const [line] = lines(room([belt(), side(), source('source', ['#ff0000']), pusher({ part: 'cube' })]));
+    expect(line!.sections.flatMap(section => section.steps).map(step => step.title)).toContain('Pousseur');
+    expect(line!.warnings.map(item => item.text).join()).not.toMatch(/Aucun tapis/);
+    expect(lines(room([belt(), source('source', ['#ff0000']), pusher()]))[0]!.warnings.map(item => item.text).join()).toMatch(/Aucun tapis derrière/);
+  });
+});
+
+describe('the lift and the gate (USINE-3)', () => {
+  const source = { id: 'source', label: 'Source', position: [-3, 2, 0], size: [0.7, 1, 0.7], color: '#5b8bb0', solid: false, mechanism: { type: 'part-source', shape: 'cube', colors: ['#ff0000'], count: 5, every: 1, size: 0.24 } };
+  const low = belt({ position: [-2, 0.45, 0], size: [4.6, 0.1, 0.6] });
+  const lift = (more: object = {}) => ({ id: 'lift', label: 'Élévateur', model: 'part-lift', position: [0, 1.3, 0], size: [1, 2.6, 1.1], color: '#f2c230', solid: true, mechanism: { type: 'part-station', seconds: 2, passage: 'lift' }, ...more });
+  const high = (speed = 0.6) => belt({ id: 'haut', label: 'Haut', position: [2.5, 1.85, 0], size: [3.96, 0.1, 0.6], mechanism: { type: 'conveyor', axis: 'x', speed } });
+  const step = (world: World, seconds: number) => { for (let k = 0; k < 60 * seconds; k++) world.step(0, 0, 1 / 60); return world.parts!.parts.filter(part => part.state !== 'waiting'); };
+
+  it('takes the pieces up to the belt above, and Orchestrer follows them there', () => {
+    const laid = room([low, high(), source, lift()]);
+    const parts = step(new World(laid), 11);
+    const above = parts.filter(part => part.at[0] > 0.52);
+    expect(above.length).toBeGreaterThan(1);
+    for (const part of above) expect(part.at[1]).toBeCloseTo(2.02, 1);
+    expect(productionLines(laid)[0]!.warnings.map(item => item.text).join()).not.toMatch(/Aucun tapis/);
+    expect(productionLines(laid)[0]!.sections.flatMap(section => section.steps).map(item => item.title)).toContain('Élévateur');
+    expect(productionLines(room([low, source, lift()]))[0]!.warnings.map(item => item.text).join()).toMatch(/Aucun tapis en haut/);
+  });
+
+  it('keeps the piece while the belt above is full, and those behind wait on their belt', () => {
+    const parts = step(new World(room([low, high(0), source, lift()])), 40);
+    expect(parts.filter(part => part.at[0] > 0.5)).toHaveLength(1);
+    expect(parts.filter(part => part.at[1] < 0.4)).toHaveLength(0);
+  });
+
+  it('stopped, a gate holds the pieces; started again, it lets them go', () => {
+    const laid = room([belt(), source, { id: 'butee', label: 'Butée', model: 'part-gate', position: [0, 0.55, 0], size: [0.5, 1.1, 1], color: '#5b8bb0', solid: true, mechanism: { type: 'part-station', seconds: 0.2 } },
+      { id: 'inter', label: 'Inter', position: [5, 1, 5], size: [0.3, 0.3, 0.3], color: '#ffffff', solid: false, mechanism: { type: 'switch', initial: false } }], [{ from: 'inter', to: 'butee', input: 'in' }]);
+    expect(Math.max(...step(new World(laid), 20).map(part => part.at[0]))).toBeLessThan(0.1);
+    const open = { ...laid, entities: laid.entities.map(entity => entity.id === 'inter' ? { ...entity, mechanism: { type: 'switch' as const, initial: true } } : entity) } as Room;
+    expect(Math.max(...step(new World(open), 11).map(part => part.at[0]))).toBeGreaterThan(1);
+  });
+});
+
+describe('the line of sorting and packing, ready to lay (USINE-3)', () => {
+  it('packs the cubes, takes the red ones out by the side, and lights its lamp at each carton', () => {
+    const laid = roomSchema.parse(insertPrefab(room([]), 'pack-line', [0, 0, 0]));
+    const id = (label: string) => laid.entities.find(entity => entity.label === label)!.id;
+    const [line] = productionLines(laid);
+    expect(line!.warnings).toEqual([]);
+    const world = new World(laid);
+    const lamp = id('Voyant « carton prêt »');
+    let packed = 0, was = false;
+    const beside = new Set<string>(), out = new Set<string>();
+    for (let k = 0; k < 60 * 90; k++) {
+      world.step(0, 0, 1 / 60);
+      if (!!world.active(lamp) !== was) { was = !was; if (was) packed++; }
+      for (const part of world.parts!.parts) if (part.state === 'belt') {
+        if (part.at[2] < -0.5) beside.add(part.color);
+        if (part.at[0] > 3.4) out.add(part.color);
+      }
+      expect(world.parts!.parts.filter(part => part.state !== 'waiting' && part.at[1] < 0.4)).toHaveLength(0);
+    }
+    expect(packed).toBeGreaterThan(6);
+    expect([...beside]).toEqual(['#ff3424']);
+    expect([...out]).toEqual(['#c79a5e']);
   });
 });

@@ -63,19 +63,23 @@ export function partsSection(entity: Entity, update: Update, room?: Room, edit?:
   /** Its options and points (docs/172), under its own settings. */
   const done = () => { if (edit && room && fittable(entity)) section.append(fittingsSection(entity, room, edit)); return section; };
 
+  /** The colour watched for, under its choice. */
+  const sensed = (color: string | undefined) => {
+    const select = section.querySelector<HTMLSelectElement>('[data-parts="partColor"]')!;
+    select.onchange = () => write({ partColor: select.value ? '#ff3424' : undefined });
+    if (color) {
+      const input = swatch(color, 'Couleur détectée', (partColor, live) => write({ partColor }, live));
+      input.dataset.partsSensed = '';
+      select.after(input);
+    }
+  };
   if (mechanism.type === 'zone') {
     // The sensor made for it sees nothing else; a plain zone can also watch for R-01 or a vehicle.
     const only = entity.model === 'part-sensor';
     section.append(pick('Détecte les pièces', 'part', mechanism.part ?? '', [...(only ? [] : [['', 'Non : R-01 ou un véhicule']] as const), ['any', 'Toutes les pièces'], ...shapes]));
     if (!mechanism.part) return section;
     section.append(pick('De couleur', 'partColor', mechanism.partColor ? 'set' : '', [['', 'Toutes les couleurs'], ['set', 'Une couleur']]));
-    const select = section.querySelector<HTMLSelectElement>('[data-parts="partColor"]')!;
-    select.onchange = () => write({ partColor: select.value ? '#ff3424' : undefined });
-    if (mechanism.partColor) {
-      const input = swatch(mechanism.partColor, 'Couleur détectée', (partColor, live) => write({ partColor }, live));
-      input.dataset.partsSensed = '';
-      select.after(input);
-    }
+    sensed(mechanism.partColor);
     section.append(hint('Actif tant qu’une de ces pièces est dans son volume, même en partie. Reliez-le à ce qu’il commande : tapis, machine, voyant, compteur.'));
     return section;
   }
@@ -103,6 +107,16 @@ export function partsSection(entity: Entity, update: Update, room?: Room, edit?:
     return done();
   }
   if (mechanism.type === 'part-station') {
+    if (mechanism.passage === 'push') {
+      section.append(pick('Pousse', 'part', mechanism.part ?? '', [['', 'Toutes les pièces'], ...shapes]), pick('De couleur', 'partColor', mechanism.partColor ? 'set' : '', [['', 'Toutes les couleurs'], ['set', 'Une couleur']]));
+      sensed(mechanism.partColor);
+      section.append(hint('Placez-le au-dessus d’un convoyeur, et un second convoyeur derrière lui : les pièces choisies y sont poussées, les autres continuent. Un fil vers sa « marche » le commande aussi.'));
+      return done();
+    }
+    if (mechanism.passage === 'lift') {
+      section.append(hint('Un convoyeur entre en bas, un second part en haut, juste devant : la pièce y est posée. S’il est plein, elle attend.'));
+      return done();
+    }
     section.append(pick('En ressort', 'shape', mechanism.shape ?? '', [['', 'La même forme'], ...shapes]));
     section.append(pick('Couleur', 'color', mechanism.color ? 'set' : '', [['', 'La même couleur'], ['set', 'Repeinte en']]));
     const select = section.querySelector<HTMLSelectElement>('[data-parts="color"]')!;
@@ -113,7 +127,7 @@ export function partsSection(entity: Entity, update: Update, room?: Room, edit?:
       select.after(input);
     }
     section.append(hint(mechanism.passage === 'top' ? 'Faites finir un convoyeur au-dessus de la machine : les pièces y tombent, et ressortent sur un second convoyeur qui passe dessous.'
-      : mechanism.passage === 'through' ? 'Placez la machine au-dessus d’un convoyeur : les pièces la traversent sans s’arrêter.' : 'Placez la machine au milieu d’un convoyeur : elle arrête chaque pièce qui passe dessous.'));
+      : mechanism.passage === 'through' ? 'Placez la machine au-dessus d’un convoyeur : les pièces la traversent sans s’arrêter.' : 'Placez la machine au milieu d’un convoyeur : elle arrête chaque pièce qui passe dessous. Tant que son entrée est inactive, elle la garde.'));
     return done();
   }
   if (mechanism.type === 'part-exit') {

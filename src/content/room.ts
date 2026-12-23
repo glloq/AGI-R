@@ -705,7 +705,9 @@ const mechanisms = z.discriminatedUnion('type', [
    * cross it without a stop, in `seconds` at least. Input: `in` runs it (without
    * link: always). Output: it is working.
    */
-  z.strictObject({ type: z.literal('part-station'), seconds: z._default(num(0.2, 60), 2), shape: z.optional(z.enum(PART_SHAPES)), color: z.optional(color), passage: z.optional(z.enum(PART_PASSAGES)) }),
+  z.strictObject({ type: z.literal('part-station'), seconds: z._default(num(0.2, 60), 2), shape: z.optional(z.enum(PART_SHAPES)), color: z.optional(color), passage: z.optional(z.enum(PART_PASSAGES)),
+    /** Lot USINE-3: the pieces a machine that pushes takes off the belt; the others go on. Absent: all. */
+    part: z.optional(z.enum(PART_SHAPES)), partColor: z.optional(z.string().check(z.regex(/^#[0-9a-f]{6}$/))) }),
   /**
    * `part-merge`: a volume over the junction of several belts that lets one piece in at a time:
    * from each belt in turn, the first come, or the belt that goes straight on first. Output: a piece is in it.

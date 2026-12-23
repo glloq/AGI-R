@@ -23,9 +23,45 @@ Demande de greg (2026-12-23) : des machines de production pour les cubes, une ar
 - `part-sensor` : deux têtes de part et d'autre d'un tapis et leur faisceau, qui s'allument quand une pièce passe. Visible en jeu, contrairement à une zone nue.
 - Sur une machine, « + Capteur à l'entrée » et « à la sortie » le posent à sa place (`content/part-sensors.ts`). Orchestrer l'affiche dans « Zones et portes », avec ce qu'il commande ou qu'il ne commande encore rien.
 
+## Machines nouvelles (lots 2 et 3)
+
+Toutes à cheval sur un tapis de 60 cm dont le dessus est à 50 cm, le long de x (`kit/assets-decor-39.ts`), et ouvertes en pièces mobiles dans Meshs.
+
+| Machine | Ce qu'elle fait |
+|---|---|
+| Perceuse (`part-drill`) | arrête la pièce, la serre entre deux mâchoires, la perce |
+| Marqueur laser (`laser-marker`) | arrête la pièce, sa tête écrit trois lignes dessus |
+| Étiqueteuse (`part-labeller`) | la pièce la traverse sans s'arrêter |
+| Mise en carton (`carton-packer`) | une cloche descend sur la pièce, elle ressort en carton |
+| Pousseur de tri (`part-pusher`) | pousse les pièces choisies hors du tapis, vers son dos |
+| Élévateur (`part-lift`) | prend la pièce en bas, la monte et la pose devant, sur un tapis plus haut |
+| Butée de retenue (`part-gate`) | à l'arrêt, retient la pièce ; en marche, la laisse passer |
+| Poste de soudure (`part-welder`) | arrête la pièce, deux torches suivent ses bords |
+| Balance de contrôle (`part-scale`) | arrête la pièce, l'aiguille de son cadran monte |
+
+- **Pousser** est un quatrième passage de `part-station` (`passage: 'push'`), avec les pièces concernées (`part`, `partColor` : une forme, une couleur, ou toutes). Un second tapis derrière lui les reçoit ; s'il est plein, le pousseur attend. Son entrée le met en marche : un capteur peut donc le commander.
+- **Monter** en est un cinquième (`passage: 'lift'`) : la pièce part vers l'avant de la machine (+x sans rotation), à 73 % de sa hauteur (1,90 m pour 2,60 m). Si le tapis du haut est plein, elle attend dans l'élévateur.
+- Devant un pousseur ou un élévateur occupé, la pièce suivante attend sur son tapis.
+- **La butée n'est pas un mécanisme de plus** : une machine qui arrête les pièces les retient tant que son entrée est inactive. Un capteur plus loin, une minuterie ou un bouton la commande.
+- Lavage, polissage et portique de contrôle : ceux qu'on pose maintenant laissent la pièce avancer pendant leur travail. Ceux des niveaux existants ne changent pas.
+- Orchestrer suit les deux sorties d'un pousseur et prévient s'il n'y a pas de tapis derrière lui.
+- « Ligne de tri et d'emballage » (`content/line-prefabs.ts`) : arrivée, perceuse, laser, pousseur des cubes rouges, étiqueteuse, mise en carton, capteur et voyant « carton prêt », avec un bouton de marche. À poser puis à couper ou allonger.
+- Le trou et la gravure ne se voient pas sur la pièce une fois repartie : seules sa forme et sa couleur changent.
+
+## Poser une ligne (lot 4)
+
+- Une machine visée sur un tapis se pose **à cheval** dessus : pieds au sol, tournée dans son sens, à sa hauteur et à sa largeur (`runtime/on-belt.ts`). Visée sur une machine, elle se range à la suite sur le même tapis.
+- Un tapis ou une machine choisi, puis un clic dans Outils → Industrie : la machine va à la première place libre dans le sens du tapis, et devient l'objet choisi. Une ligne se monte donc clic après clic, sans viser. L'enlèvement va au bout du tapis.
+- Plus de place : le message le dit et demande d'allonger le tapis.
+- Les tapis en pente gardent la pose ordinaire. Au-delà de 90 cm de haut, la machine garde sa taille et ses pieds ne touchent plus le sol.
+
+## Atelier des cubes (lot 5)
+
+Carte `?scene=cubes` (`content/maps/cubes.ts`) : la ligne de tri et d'emballage au fond ; devant, une butée espace les pièces (elle s'ouvre quand la zone avant la soudure est vide et que la soudure ne travaille pas), puis soudure, balance et élévateur vers un tapis haut. Vue large : 69 appels, 22 000 triangles. Pour qu'une butée ne laisse pas passer deux pièces collées, sa durée (1 s) dépasse le temps qu'une pièce met à atteindre la zone qui la commande.
+
 ## Usine
 
-Trois bornes contre le mur nord, dix branchements, deux armoires (broyeur et four), et un capteur à la sortie du refroidissement qui allume le voyant « Palettisation » du terminal.
+Un marqueur laser suit le refroidissement (étape 7 ; le terminal en montre neuf). Trois bornes contre le mur nord, onze branchements, deux armoires (broyeur et four), et un capteur à la sortie du marquage qui allume le voyant « Palettisation » du terminal.
 
 ## Limites
 

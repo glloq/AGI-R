@@ -713,12 +713,12 @@ const truck: Model = {
 
 /* ---------- Terminal de ligne ---------- */
 
-/** The seven bars of a digit, from the top round to the middle, that are lit for 1 to 8. */
-const DIGITS = [0b0110000, 0b1101101, 0b1111001, 0b0110011, 0b1011011, 0b1011111, 0b1110000, 0b1111111] as const;
+/** The seven bars of a digit, from the top round to the middle, that are lit for 1 to 9. */
+const DIGITS = [0b0110000, 0b1101101, 0b1111001, 0b0110011, 0b1011011, 0b1011111, 0b1110000, 0b1111111, 0b1111011] as const;
 /** Where they are and how large: from its middle, across, up, width, height (m). */
 const BARS = [[0, 0.04, 0.036, 0.01], [0.02, 0.02, 0.01, 0.036], [0.02, -0.02, 0.01, 0.036], [0, -0.04, 0.036, 0.01], [-0.02, -0.02, 0.01, 0.036], [-0.02, 0.02, 0.01, 0.036], [0, 0, 0.036, 0.01]] as const;
 /** Between two machines of the panel (m): a level stands a lamp under each of them, on the shelf. */
-const STEP = 0.25;
+const STEP = 0.23;
 /**
  * The control desk of a whole line (greg 2026-12-23): the big controls go on its upright front, and
  * the panel behind draws the line from its arrivals to the truck, numbered like the signs of the hall.
@@ -750,17 +750,17 @@ const terminal: Model = {
     m.box([0, 1.33, -0.21], [2.2, 0.84, 0.2], c.base);
     m.face([0, 1.4, -0.11 + skin], [2.08, 0.62, 0], 2, 1, night);
     m.box([0, 1, -0.05], [2.1, 0.06, 0.14], darkSteel);
-    for (let k = 0; k < 8; k++) m.prism([(k - 3.5) * STEP, 0, -0.04], 1, 1.02, 1.04, 0.055, 8, steel);
+    for (let k = 0; k < 9; k++) m.prism([(k - 4) * STEP, 0, -0.04], 1, 1.02, 1.04, 0.055, 8, steel);
     const z = -0.11 + 2 * skin;
     const draw = (x: number, y: number, w: number, h: number, tint: RGB, over = 0) => m.face([x, y, z + over * skin], [w, h, 0], 2, 1, tint);
-    const at = (k: number) => (k - 3.5) * STEP;
+    const at = (k: number) => (k - 4) * STEP;
     draw(0, 1.2, 1.94, 0.022, steel);
-    for (let k = 0; k < 8; k++) {
+    for (let k = 0; k < 9; k++) {
       const x = at(k);
       BARS.forEach(([dx, dy, w, h], bar) => { if (DIGITS[k]! >> (6 - bar) & 1) draw(x + dx, 1.52 + dy, w, h, white); });
     }
     const wide = (x: number, y: number, low: number, high: number, h: number, tint: RGB) => m.quad([x - low / 2, y - h / 2, z], [x + low / 2, y - h / 2, z], [x + high / 2, y + h / 2, z], [x - high / 2, y + h / 2, z], tint, [0, 0, 1]);
-    // Arrivals, grinder, press, painting, oven, cooling, pallets, truck.
+    // Arrivals, grinder, press, painting, oven, cooling, marking, pallets, truck.
     draw(at(0), 1.38, 0.1, 0.08, rgb('#5b8bb0')); wide(at(0), 1.31, 0.05, 0.1, 0.06, rgb('#5b8bb0')); draw(at(0), 1.235, 0.045, 0.045, alarm);
     wide(at(1), 1.38, 0.07, 0.16, 0.08, rgb('#8d9c74')); draw(at(1), 1.3, 0.13, 0.08, rgb('#8d9c74')); m.disc([at(1) - 0.03, 1.3, z + skin], 2, 0.027, 8, steel, 1); m.disc([at(1) + 0.03, 1.3, z + skin], 2, 0.027, 8, steel, 1);
     draw(at(2), 1.4, 0.16, 0.04, rgb('#d0492f')); draw(at(2), 1.34, 0.03, 0.08, white); draw(at(2), 1.295, 0.07, 0.03, steel);
@@ -771,8 +771,9 @@ const terminal: Model = {
     draw(at(3), 1.238, 0.045, 0.045, white);
     draw(at(4), 1.32, 0.2, 0.15, rgb('#c4622d')); for (const dx of [-0.055, 0, 0.055]) draw(at(4) + dx, 1.32, 0.035, 0.06, fire, 1);
     draw(at(5), 1.32, 0.18, 0.15, rgb('#4f8fc0')); m.disc([at(5), 1.32, z + skin], 2, 0.055, 12, night, 1); for (const [w, h] of [[0.09, 0.02], [0.02, 0.09]] as const) draw(at(5), 1.32, w, h, water, 2);
-    for (let k = 0; k < 4; k++) draw(at(6) + (k % 2 ? 0.032 : -0.032), 1.27 + (k > 1 ? 0.064 : 0), 0.056, 0.056, white); draw(at(6), 1.227, 0.15, 0.02, straw);
-    draw(at(7) - 0.02, 1.3, 0.13, 0.1, white); draw(at(7) + 0.075, 1.285, 0.045, 0.07, hazard); for (const dx of [-0.055, 0.06]) m.disc([at(7) + dx, 1.235, z + skin], 2, 0.022, 8, steel, 1);
+    draw(at(6), 1.38, 0.14, 0.04, white); draw(at(6), 1.335, 0.05, 0.05, copper); draw(at(6), 1.29, 0.01, 0.06, alarm, 1); draw(at(6), 1.238, 0.05, 0.05, white);
+    for (let k = 0; k < 4; k++) draw(at(7) + (k % 2 ? 0.032 : -0.032), 1.27 + (k > 1 ? 0.064 : 0), 0.056, 0.056, white); draw(at(7), 1.227, 0.15, 0.02, straw);
+    draw(at(8) - 0.02, 1.3, 0.13, 0.1, white); draw(at(8) + 0.075, 1.285, 0.045, 0.07, hazard); for (const dx of [-0.055, 0.06]) m.disc([at(8) + dx, 1.235, z + skin], 2, 0.022, 8, steel, 1);
     return [m];
   },
   pose(_, out) { place(out[0]!, 0, 0, 0); },

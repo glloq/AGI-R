@@ -1,5 +1,5 @@
 import type { Entity, Mechanism } from '../content/room';
-import { ARM_STEPS, SENSED_TINT, type PartShape } from '../content/parts';
+import { ARM_STEPS, LIFT_HIGH, LIFT_WAYS, liftAt, PUSH_PAST, PUSH_WAYS, PUSHED, SENSED_TINT, type PartShape } from '../content/parts';
 import { mobileRobot } from '../content/mobile-robots';
 import { GRAVITY, isSlope, surfaceUnderRect } from './terrain';
 
@@ -72,6 +72,8 @@ const EXIT_EVERY = 0.14;
 const PULSE = 0.07;
 /** Below this speed (m/s) what an arm loads is taken as stopped in front of it. */
 const DOCKED = 0.12;
+/** Room a piece leaves before a pusher or a lift that is busy (m). */
+const WAIT = 0.04;
 const AWAY = -1000;
 
 interface Belt { readonly entity: Placed<'conveyor'>; readonly axis: 0 | 2; readonly sloped: boolean; carries: number }
@@ -133,6 +135,9 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const channel = (hex: string, at: number) => parseInt(hex.slice(at, at + 2), 16);
 /** From one colour to another, as the documents write them. */
 const blend = (from: string, to: string, t: number) => t <= 0 ? from : t >= 1 ? to : `#${[1, 3, 5].map(at => Math.round(lerp(channel(from, at), channel(to, at), t)).toString(16).padStart(2, '0')).join('')}`;
+/** Whether a piece is of this shape and of about this colour. */
+const sorted = (part: Pick<Part, 'shape' | 'color'>, shape: PartShape | 'any' = 'any', color?: string) => (shape === 'any' || part.shape === shape)
+  && (!color || [1, 3, 5].every(at => Math.abs(channel(part.color, at) - channel(color, at)) <= SENSED_TINT));
 const smooth = (t: number) => { const c = Math.max(0, Math.min(1, t)); return c * c * (3 - 2 * c); };
 
 /** A number drawn from the source and how many it dropped: the same game played again gives the same colours. */
@@ -290,9 +295,8 @@ export class PartFlow {
 
   /** Whether a piece of this shape and colour is in a box, even in part: what a sensor sees. */
   inside({ position, size }: Pick<Entity, 'position' | 'size'>, shape: PartShape | 'any', color?: string) {
-    return this.parts.some(part => part.state !== 'waiting' && (shape === 'any' || part.shape === shape)
-      && ([0, 1, 2] as const).every(axis => Math.abs(part.at[axis] - position[axis]) < (part.size + size[axis]) / 2 - 0.001)
-      && (!color || [1, 3, 5].every(at => Math.abs(channel(part.color, at) - channel(color, at)) <= SENSED_TINT)));
+    return this.parts.some(part => part.state !== 'waiting' && sorted(part, shape, color)
+      && ([0, 1, 2] as const).every(axis => Math.abs(part.at[axis] - position[axis]) < (part.size + size[axis]) / 2 - 0.001));
   }
 
   /** Share of the work of a station done, or undefined while it has nothing. */
@@ -594,6 +598,15 @@ export class PartFlow {
     return undefined;
   }
 
+  /** Before a pusher or a lift that is still at another piece, back at its place or not: the next one waits a little ahead. */
+  private busyAhead(part: Part, axis: 0 | 2, stride: number) {
+    return this.stations.some(({ entity, part: busy }) => {
+      if (busy < 0 || (entity.mechanism.passage !== 'push' && entity.mechanism.passage !== 'lift') || !this.over(entity, part) || Math.abs(part.at[1] - entity.position[1]) > entity.size[1] / 2) return false;
+      const left = (entity.position[axis] - part.at[axis]) * Math.sign(stride) - part.size - WAIT;
+      return left < Math.abs(stride) && left > -part.size - WAIT;
+    });
+  }
+
   private meets2(volume: Entity, at: Readonly<Position>, size: number) {
     const place = volume.position;
     return ([0, 1, 2] as const).every(axis => Math.abs(place[axis] - at[axis]) < (volume.size[axis] + size) / 2 - 1e-6);
@@ -628,7 +641,7 @@ export class PartFlow {
     }
     probe[0] = part.at[0]; probe[1] = part.at[1]; probe[2] = part.at[2];
     probe[axis] += stride;
-    const why = go();
+    const why = this.busyAhead(part, axis, stride) ? 'turn' : go();
     part.ended = why === 'solid';
     part.time = why ? part.time + seconds : 0;
     if (!moved) return false;
@@ -695,8 +708,11 @@ export class PartFlow {
     for (let k = 0; k < this.stations.length; k++) {
       const station = this.stations[k]!;
       const { entity } = station;
-      if ((entity.mechanism.passage ?? 'stop') !== 'stop' || station.part >= 0 || part.done === k || !this.over(entity, part)) continue;
+      const { passage = 'stop', part: shape, partColor } = entity.mechanism;
+      if (passage === 'top' || passage === 'through' || station.part >= 0 || part.done === k || !this.over(entity, part)) continue;
       if (Math.abs(part.at[1] - entity.position[1]) > entity.size[1] / 2) continue;
+      // A pusher that is off, or not asked for this one, lets it by.
+      if (passage === 'push' && (!this.runs(entity.id) || !sorted(part, shape, partColor))) continue;
       const past = (part.at[belt.axis] - entity.position[belt.axis]) * Math.sign(stride);
       if (past < 0 || past > Math.abs(stride) + 0.05) continue;
       station.part = index;
@@ -720,6 +736,8 @@ export class PartFlow {
     const before = station.clock / mechanism.seconds;
     station.clock = Math.min(mechanism.seconds, station.clock + seconds);
     const share = station.clock / mechanism.seconds;
+    const sent = mechanism.passage === 'push' || mechanism.passage === 'lift';
+    if (sent && !this.shove(station, part, share)) { station.clock = before * mechanism.seconds; return false; }
     this.change(part, mechanism, before, share);
     if (mechanism.passage === 'top') {
       // Down through it as it is worked; out under it as soon as the belt there is free.
@@ -741,11 +759,33 @@ export class PartFlow {
     if (share >= 1) {
       station.part = -1;
       station.clock = 0;
-      part.state = 'belt';
+      // Pushed or lifted, it is let go over the belt beside or above: it lands on it, or falls.
+      part.state = sent ? 'falling' : 'belt';
+      if (sent) { part.belt = -1; part.fall = 0; }
       part.host = -1;
       part.time = 0;
       this.put(entity.id, false);
     }
+    return true;
+  }
+
+  /** Brings a piece where its pusher or its lift has it at `share` of its time; false when something is in the way. */
+  private shove({ entity, part: index }: Station, part: Part, share: number) {
+    const lifts = entity.mechanism.passage === 'lift';
+    const [x, z] = (lifts ? LIFT_WAYS : PUSH_WAYS)[(entity.yaw ?? 0) % 4]!;
+    const axis = x ? 0 : 2;
+    const { up, ahead } = lifts ? liftAt(share) : { up: 0, ahead: smooth(Math.min(1, share / PUSHED)) };
+    // Straight up in its shaft: nothing to meet there.
+    if (lifts) {
+      const top = entity.position[1] + entity.size[1] * (LIFT_HIGH - 0.5) + part.size / 2 + 0.002;
+      part.at[1] = Math.max(part.at[1], lerp(this.under(entity.position[0], entity.position[2], entity.position[1], part.size).top + part.size / 2, top, up));
+    }
+    const { probe } = this;
+    probe[0] = part.at[0]; probe[1] = part.at[1]; probe[2] = part.at[2];
+    probe[axis] = entity.position[axis] + (x + z) * (entity.size[axis] / 2 + PUSH_PAST) * ahead;
+    if (Math.abs(probe[axis] - part.at[axis]) < 1e-9) return true;
+    if (this.stopper(part, index)) return false;
+    part.at[axis] = probe[axis];
     return true;
   }
 
