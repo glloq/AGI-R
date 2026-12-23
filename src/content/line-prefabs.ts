@@ -46,6 +46,20 @@ export const linePrefabs: Readonly<Record<string, Prefab>> = {
     links: switched('start', 'first', 'second', 'source', 'rounder', 'polish', 'arm', 'wash', 'assembler'),
   },
   // A check that finds one bad piece in three, and a pusher that takes them off: a cube goes on only if it is good.
+  // Balls pressed into cubes, then stamped: they leave as dice.
+  'dice-line': {
+    label: 'Fabrique de dés',
+    entities: [
+      belt('belt', 'Convoyeur', [0, 0.4, 0], [6.4, 0.2, 0.6], 'x', 0.5),
+      part({ id: 'source', label: 'Arrivée des billes', position: [-2.7, 2, 0], size: [0.7, 1.2, 0.7], color: '#5b8bb0', solid: false, model: 'part-chute',
+        mechanism: { type: 'part-source', shape: 'icosphere', colors: ['#f4f1e6', RED, '#f2c230'], count: 8, every: 4.5, size: 0.24 } }),
+      part({ id: 'press', label: 'Presse à cubes', position: [-1, 1.15, 0], size: [1.4, 2.3, 1.4], color: '#d0492f', solid: true, model: 'cube-press', mechanism: { type: 'part-station', seconds: 2, shape: 'cube' } }),
+      part({ id: 'stamper', label: 'Marqueuse de dés', position: [1.1, 0.85, 0], size: [1, 1.7, 1.1], color: '#b8475c', solid: true, model: 'dice-stamper', mechanism: { type: 'part-station', seconds: 2.4, mark: 'pips' } }),
+      exit('exit', 'Enlèvement des dés', [2.8, 0.8, 0]),
+      part({ id: 'start', label: 'Marche de la ligne', position: [0.1, 0.7, 0.45], size: [0.16, 0.16, 0.08], color: '#35c46a', solid: false, mechanism: { type: 'switch', initial: true } }),
+    ],
+    links: switched('start', 'belt', 'source', 'press', 'stamper'),
+  },
   'check-line': {
     label: 'Contrôle et rebuts',
     entities: [

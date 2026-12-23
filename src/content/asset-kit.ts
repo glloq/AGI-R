@@ -159,8 +159,8 @@ export const kitColors: Readonly<Record<string, string>> = {
   'counter-button': '#e1a555', 'foot-pedal': '#e2b13c', 'pull-handle': '#d84a3a', thumbwheel: '#3a8fd8',
   keyboard: '#3a3f44', 'computer-mouse': '#3a3f44',
   // Lot USINE-1 (docs/161): the machines of a production line.
-  'part-drill': '#4f8f6b', 'laser-marker': '#e8eef0', 'part-labeller': '#5b8bb0', 'carton-packer': '#d98a3a', 'carton-strapper': '#3f7f86', 'part-rounder': '#a8574a', 'pallet-wrapper': '#6b7fb0', 'part-assembler': '#4a9c9a', 'carton-opener': '#7d8f4e', 'part-pusher': '#f2c230', 'part-gate': '#5b8bb0', 'part-welder': '#e08a2e', 'part-scale': '#7cc4d8', 'part-lift': '#f2c230',
-  'part-sensor': '#f2c230', 'safety-mat': '#f2c230', 'utility-post': '#5b7f95', 'agv-dock': '#2f9e6b', 'count-display': '#59636a',
+  'part-drill': '#4f8f6b', 'dice-stamper': '#b8475c', 'laser-marker': '#e8eef0', 'part-labeller': '#5b8bb0', 'carton-packer': '#d98a3a', 'carton-strapper': '#3f7f86', 'part-rounder': '#a8574a', 'pallet-wrapper': '#6b7fb0', 'part-assembler': '#4a9c9a', 'carton-opener': '#7d8f4e', 'part-pusher': '#f2c230', 'part-gate': '#5b8bb0', 'part-welder': '#e08a2e', 'part-scale': '#7cc4d8', 'part-lift': '#f2c230',
+  'part-sensor': '#f2c230', 'safety-mat': '#f2c230', 'utility-post': '#5b7f95', 'agv-dock': '#2f9e6b', 'hydraulic-unit': '#c4622d', 'vacuum-unit': '#7a6fb5', 'dust-collector': '#5b8bb0', 'count-display': '#59636a',
   'part-chute': '#5b8bb0', 'wash-tunnel': '#7cc4d8', 'heat-tunnel': '#c4622d', 'cool-tunnel': '#4f8fc0', 'line-console': '#dfe5e6', 'panel-lamp': '#35c46a', 'polish-tunnel': '#8a7fb5', 'part-grinder': '#6f7a55', 'cube-press': '#d0492f', 'paint-booth': '#e8eef0', 'check-gantry': '#5b8bb0', 'stacker-arm': '#f08a24', 'pallet-stand': '#e2b13c', 'pallet-place': '#e2b13c', 'pallet-agv': '#2f6fd0', 'fork-arm': '#f2c230', 'pallet-truck': '#e8eef0',
   // Lot LOGIQUE-1 (docs/164): the components table.
   'logic-table': '#4a6472',
@@ -794,6 +794,7 @@ export const kitAssetRules = {
   'part-rounder': { mechanisms: ['part-station'], decor: true },
   'carton-opener': { mechanisms: ['part-station'], decor: true },
   'part-assembler': { mechanisms: ['part-station'], decor: true },
+  'dice-stamper': { mechanisms: ['part-station'], decor: true },
   'pallet-wrapper': { mechanisms: ['part-station'], decor: true },
   'carton-packer': { mechanisms: ['part-station'], decor: true },
   'part-pusher': { mechanisms: ['part-station'], decor: true },
@@ -806,6 +807,9 @@ export const kitAssetRules = {
   'count-display': { mechanisms: ['count'], decor: true },
   'utility-post': { mechanisms: ['switch'], decor: true },
   'agv-dock': DECOR,
+  'hydraulic-unit': DECOR,
+  'vacuum-unit': DECOR,
+  'dust-collector': DECOR,
   'panel-lamp': { mechanisms: ['lamp'], decor: true },
   'polish-tunnel': { mechanisms: ['part-station'], decor: true },
   'part-grinder': { mechanisms: ['part-station'], decor: true },
@@ -1032,8 +1036,8 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   'counter-button': 'gloss', 'foot-pedal': 'metal', 'pull-handle': 'gloss', thumbwheel: 'gloss',
   keyboard: 'gloss', 'computer-mouse': 'gloss', 'logic-table': 'gloss',
   'desk-projector': 'gloss', 'pocket-projector': 'gloss', 'carousel-projector': 'gloss', 'film-projector': 'paint', 'wall-projector': 'paint', 'projection-screen': 'matte', 'tripod-canvas': 'matte',
-  'part-drill': 'gloss', 'laser-marker': 'gloss', 'part-labeller': 'gloss', 'carton-packer': 'gloss', 'carton-strapper': 'gloss', 'part-rounder': 'gloss', 'pallet-wrapper': 'gloss', 'part-assembler': 'gloss', 'carton-opener': 'gloss', 'part-pusher': 'gloss', 'part-gate': 'gloss', 'part-welder': 'gloss', 'part-scale': 'gloss', 'part-lift': 'gloss',
-  'part-sensor': 'gloss', 'safety-mat': 'paint', 'utility-post': 'paint', 'agv-dock': 'gloss', 'count-display': 'gloss',
+  'part-drill': 'gloss', 'dice-stamper': 'gloss', 'laser-marker': 'gloss', 'part-labeller': 'gloss', 'carton-packer': 'gloss', 'carton-strapper': 'gloss', 'part-rounder': 'gloss', 'pallet-wrapper': 'gloss', 'part-assembler': 'gloss', 'carton-opener': 'gloss', 'part-pusher': 'gloss', 'part-gate': 'gloss', 'part-welder': 'gloss', 'part-scale': 'gloss', 'part-lift': 'gloss',
+  'part-sensor': 'gloss', 'safety-mat': 'paint', 'utility-post': 'paint', 'agv-dock': 'gloss', 'hydraulic-unit': 'gloss', 'vacuum-unit': 'gloss', 'dust-collector': 'gloss', 'count-display': 'gloss',
   'part-chute': 'gloss', 'wash-tunnel': 'gloss', 'heat-tunnel': 'gloss', 'cool-tunnel': 'gloss', 'line-console': 'gloss', 'panel-lamp': 'gloss', 'polish-tunnel': 'gloss', 'part-grinder': 'gloss', 'cube-press': 'gloss', 'paint-booth': 'gloss', 'check-gantry': 'gloss', 'stacker-arm': 'gloss', 'pallet-stand': 'gloss', 'pallet-place': 'gloss', 'pallet-agv': 'gloss', 'fork-arm': 'gloss', 'pallet-truck': 'gloss',
 };
 

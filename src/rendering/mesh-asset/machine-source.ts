@@ -112,6 +112,10 @@ const machineCycles: { readonly [K in Extract<MovingMachine, keyof typeof machin
     joints: [slide(1, 'cloche', 'Cloche', 'y')],
     seconds: 3, keys: [0, 0.04, 0.1, 0.17, 0.24, 0.5, 0.78, 0.85, 0.92, 0.98, 1], input: 'loop', at: share => ({ share }), effects: 'les morceaux de carton',
   },
+  'dice-stamper': {
+    joints: [slide(1, 'tete', 'Tête', 'y'), slide(2, 'tampon-arriere', 'Tampon arrière', 'z'), slide(3, 'tampon-avant', 'Tampon avant', 'z')],
+    seconds: 2.4, keys: [0, 0.05, 0.1, 0.16, 0.22, 0.3, 0.38, 0.6, 0.68, 0.74, 0.8, 0.86, 0.93, 1], input: 'loop', at: share => ({ share }),
+  },
   'part-assembler': {
     joints: [slide(1, 'chariot', 'Chariot', 'z'), slide(2, 'tige', 'Tige', 'y', 1), turn(3, 'pince', 'Pince', 'y', 2)],
     seconds: 3, keys: [0, 0.05, 0.1, 0.16, 0.22, 0.3, 0.38, 0.45, 0.52, 0.6, 0.67, 0.74, 0.8, 0.86, 0.93, 1], input: 'loop', at: share => ({ share }), effects: 'le bouchon',

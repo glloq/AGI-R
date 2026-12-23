@@ -108,6 +108,13 @@ export const MARKS: Record<PartMark, (m: Mesher, round: boolean) => void> = {
       if (!round) for (const side of [-1, 1]) at((u, v) => [u, v, side * (OFF + 0.008 + turn * 0.002)], [0, 0, side]);
     }
   },
+  // A die: one on top, two and five across the belt, three and four along it.
+  pips: (m, round) => {
+    const a = 0.25, dots: readonly (readonly [number, number])[][] = [[[0, 0]], [[-a, a], [a, -a]], [[-a, a], [0, 0], [a, -a]], [[-a, a], [a, a], [-a, -a], [a, -a]], [[-a, a], [a, a], [0, 0], [-a, -a], [a, -a]]];
+    m.disc([0, OFF, 0], 1, 0.12, 8, ink, 1);
+    if (round) return;
+    for (const [axis, side, count] of [[2, 1, 2], [2, -1, 5], [0, 1, 3], [0, -1, 4]] as const) for (const [u, v] of dots[count - 1]!) m.disc(axis === 2 ? [u, v, side * OFF] : [side * OFF, v, u], axis, 0.11, 6, ink, side);
+  },
   // Turns of clear film, on the sides only: what is under them stays seen.
   film: (m, round) => {
     const off = OFF + 0.015;

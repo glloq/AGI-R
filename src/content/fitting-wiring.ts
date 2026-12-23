@@ -1,4 +1,4 @@
-import { FITTING_LABELS, isPort, needPorts, plug, plugsOf, plugTargets, sourcePorts, wayOf, withFitting, type PortKind, type Way } from './fittings';
+import { FITTING_LABELS, isPort, needPorts, gives, plug, plugsOf, plugTargets, wayOf, withFitting, type PortKind, type Way } from './fittings';
 import { driven, fittable } from './fitting-place';
 import { usualPorts } from './fitting-usual';
 import type { Entity, Room } from './room';
@@ -37,7 +37,7 @@ export function wire(room: Room, ids: readonly string[], way: Way = 'high'): Wir
     for (const kind of ports(machine(id)!)) {
       const entity = machine(id)!;
       if (plugsOf(now, entity, kind).length) continue;
-      const source = plugTargets(now, entity, kind).find(({ entity: item }) => sourcePorts(item.model ?? '').length > 0)?.entity;
+      const source = plugTargets(now, entity, kind).find(({ entity: item }) => gives(item.model ?? '', kind))?.entity;
       if (!source) { missing.add(kind); continue; }
       if ((now.routes?.length ?? 0) >= ROUTE_LIMITS.routes) { left.add(`le niveau a déjà ses ${ROUTE_LIMITS.routes} tracés`); continue; }
       const first = wayOf(kind, way);
