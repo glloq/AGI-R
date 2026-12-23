@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import '../src/runtime/families-all';
 import { usineRoom } from '../src/content/maps/usine';
+import { lengthened } from '../src/content/belt-length';
+import { withConveyorLine, type ConveyorLine } from '../src/content/conveyor-line';
 import { createPiece } from '../src/content/pieces';
 import { productionLines } from '../src/content/production-line';
 import type { Entity, Room } from '../src/content/room';
@@ -51,13 +53,48 @@ describe('a machine aimed at a belt', () => {
     expect(second.entity.position[0]).toBeGreaterThan(-0.6);
     now = add(now, second.entity);
     now = add(now, aim(now, 'kit:part-scale', -1.5)!.entity);
-    const full = aim(now, 'kit:carton-packer', -1.5)!;
+    // Something stands after the end of the belt: it cannot go on by itself.
+    const full = aim(add(now, { id: 'mur', label: 'Mur', position: [2.6, 1, 0], size: [0.2, 2, 4], color: '#ffffff', solid: true, shape: 'box' } as Entity), 'kit:carton-packer', -1.5)!;
     expect(full.valid).toBe(false);
     expect(full.reason).toMatch(/allongez-le/);
     // Two ways of a belt: the next one comes on the other side.
     let back = room(belt({ mechanism: { type: 'conveyor', axis: 'x', speed: -0.6 } }));
     back = add(back, aim(back, 'kit:part-drill', 1)!.entity);
     expect(aim(back, 'kit:laser-marker', 1)!.entity.position[0]).toBeLessThan(0.2);
+  });
+
+  it('makes the belt longer when it has no place left, and moves the way out with its end', () => {
+    for (const speed of [0.6, -0.6]) {
+      let now = room(belt({ size: [3, 0.2, 0.6], mechanism: { type: 'conveyor', axis: 'x', speed } }));
+      let chosen = 'tapis';
+      const lay = (choice: string) => {
+        const made = astride(now, createPiece(now, choice), { entity: now.entities.find(entity => entity.id === chosen)! }, 0.1)!;
+        expect(made.valid, choice).toBe(true);
+        const base = made.longer ? lengthened(now, made.on, made.longer) : now;
+        if (typeof base === 'string') throw new Error(base);
+        now = add(base, made.entity);
+        return made;
+      };
+      chosen = lay('kit:part-chute').entity.id;
+      lay('part-exit');
+      for (const choice of ['kit:part-drill', 'kit:laser-marker', 'kit:part-labeller']) chosen = lay(choice).entity.id;
+      const long = now.entities.find(entity => entity.id === 'tapis')!;
+      expect(long.size[0]).toBeGreaterThan(4);
+      // The other end has not moved.
+      expect(long.position[0] - Math.sign(speed) * long.size[0] / 2).toBeCloseTo(-1.5 * Math.sign(speed), 2);
+      expect(productionLines(now).flatMap(line => line.warnings)).toEqual([]);
+      const world = new World(now);
+      for (let k = 0; k < 60 * 60; k++) { world.step(0, 0, 1 / 60); expect(world.parts!.parts.some(part => part.state === 'floor')).toBe(false); }
+    }
+  });
+
+  it('goes on with the last point of a belt laid by points', () => {
+    const laid = withConveyorLine(room(), { id: 'convoyeur-1', points: [[0, 0.5, 0], [0, 0.5, 3], [2.4, 0.5, 3]], width: 0.6, speed: 0.6 } as ConveyorLine);
+    if ('reason' in laid) throw new Error(laid.reason);
+    const more = lengthened(laid.room, 'convoyeur-1-2', 1.5);
+    if (typeof more === 'string') throw new Error(more);
+    expect(more.conveyorLines![0]!.points.at(-1)).toEqual([3.9, 0.5, 3]);
+    expect(lengthened(laid.room, 'convoyeur-1-1', 1.5)).toMatch(/outil Convoyeurs/);
   });
 
   it('turns a lift the way the belt goes', () => {

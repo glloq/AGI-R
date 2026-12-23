@@ -55,6 +55,8 @@ Toutes à cheval sur un tapis de 60 cm dont le dessus est à 50 cm, le long de x
 - Plus de place : le message le dit et demande d'allonger le tapis.
 - Les tapis en pente gardent la pose ordinaire. Au-delà de 90 cm de haut, la machine garde sa taille et ses pieds ne touchent plus le sol.
 
+- Quand il ne reste plus de place après la dernière machine, le tapis **s'allonge** dans le même geste (4 m au plus), et l'enlèvement posé à son bout suit (`content/belt-length.ts`) ; un tapis tracé par points déplace son dernier point. Rien ne se pose si un mur ou un meuble barre la suite.
+
 ## Atelier des cubes (lot 5)
 
 Carte `?scene=cubes` (`content/maps/cubes.ts`) : la ligne de tri et d'emballage au fond ; devant, une butée espace les pièces (elle s'ouvre quand la zone avant la soudure est vide et que la soudure ne travaille pas), puis soudure, balance et élévateur vers un tapis haut. Vue large : 69 appels, 22 000 triangles. Pour qu'une butée ne laisse pas passer deux pièces collées, sa durée (1 s) dépasse le temps qu'une pièce met à atteindre la zone qui la commande.

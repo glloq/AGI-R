@@ -76,7 +76,7 @@ test('Une ligne en quelques clics : chaque machine choisie dans Outils se range 
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   const room = fixtureRoom('salles/conduit') as { title: string; entities: object[] };
   await openTestRoom(page, { ...room, entities: [...room.entities,
-    { id: 'tapis', label: 'Tapis', position: [-1.6, 0.4, 3], size: [0.6, 0.2, 5], color: '#444444', solid: true, model: 'conveyor', mechanism: { type: 'conveyor', axis: 'z', speed: 0.6 } },
+    { id: 'tapis', label: 'Tapis', position: [-1.6, 0.4, 2], size: [0.6, 0.2, 3], color: '#444444', solid: true, model: 'conveyor', mechanism: { type: 'conveyor', axis: 'z', speed: 0.6 } },
   ] }, { atelier: 'construire' });
   await selectEntity(page, 'tapis');
   const left = page.locator('[data-panel="left"]');
@@ -86,9 +86,10 @@ test('Une ligne en quelques clics : chaque machine choisie dans Outils se range 
   const settings = page.locator('[data-panel="right"] [data-parts-settings]');
   await side.locator('[data-equipment-model="kit:part-chute"]').click();
   await expect(settings).toHaveAttribute('data-parts-settings', 'part-source');
-  for (const model of ['part-drill', 'laser-marker']) {
+  // The last one has no place left: the belt goes on for it.
+  for (const [model, name] of [['part-drill', 'Perceuse'], ['laser-marker', 'Marqueur laser'], ['part-scale', 'Balance']] as const) {
     await side.locator(`[data-equipment-model="kit:${model}"]`).click();
     await expect(settings).toHaveAttribute('data-parts-settings', 'part-station');
-    await expect(side.locator('[data-equipment-item]').filter({ hasText: model === 'part-drill' ? 'Perceuse' : 'Marqueur laser' })).toHaveCount(1);
+    await expect(side.locator('[data-equipment-item]').filter({ hasText: name })).toHaveCount(1);
   }
 });
