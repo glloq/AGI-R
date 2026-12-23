@@ -2,7 +2,7 @@ import { compactModel } from '../content/arcade-variants';
 import type { Wiring } from '../content/logic-table';
 import { fillHarmonics } from './fill-light';
 import { cutsView } from './cutaway';
-import { shellOf } from './ink-feet';
+import { ceilingsOf, shellOf } from './ink-feet';
 import { fullLook, type GraphicsProfile } from '../core/graphics-profiles';
 import { DEFAULT_REFLECTIONS, operated } from '../content/room';
 import { ACTIVE_GLOW, blinkOn, blinkPhase, blinks, nightGlow } from '../content/light-language';
@@ -732,6 +732,7 @@ export class View {
     markStanding(standingDecor(world.room.entities));
     // The walls the faces of the shell measure their corners against (lot GR-7).
     this.kit.shell = shellOf(world.room.entities);
+    this.kit.ceilings = ceilingsOf(world.room.entities);
     this.kit.footless = footless(world.room.entities);
     const statics = [];
     this.fixedPosters = fixedPosters(world.room);
@@ -2355,6 +2356,7 @@ export class View {
     this.removeEntity(entity.id);
     markStanding(standingDecor([...this.dynamic.map(item => item.entity), entity]));
     this.kit.shell = shellOf([...this.dynamic.map(item => item.entity), entity]);
+    this.kit.ceilings = ceilingsOf([...this.dynamic.map(item => item.entity), entity]);
     this.kit.footless = footless([...this.dynamic.map(item => item.entity), entity]);
     this.addEntity(entity);
     this.contactDirty = true;

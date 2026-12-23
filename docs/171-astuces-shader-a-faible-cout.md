@@ -1,6 +1,6 @@
 # 171 — Techniques de shader : ce qui sert AGI-R à faible coût
 
-État : **étude seulement, rien n'est ajouté au jeu.** Demande de greg (2026-12-23) : parmi bruit procédural, normal map, carte de rugosité, occlusion ambiante, diffusion sous la surface, reflets plans, liseré Fresnel, brouillard volumétrique, bloom et tons ACES, trouver les astuces utiles qui n'alourdissent pas le calcul.
+État : **étude ; la piste A (coins des murs ombrés) est dans le jeu depuis COINS-1, les autres ne sont pas codées.** Demande de greg (2026-12-23) : parmi bruit procédural, normal map, carte de rugosité, occlusion ambiante, diffusion sous la surface, reflets plans, liseré Fresnel, brouillard volumétrique, bloom et tons ACES, trouver les astuces utiles qui n'alourdissent pas le calcul.
 
 ## 1. La règle qui trie tout
 
@@ -53,9 +53,9 @@ Essais A et B sur Complexe (accueil, Normal, R-01 qui tourne), rendu logiciel, m
 
 Les écarts (1 à 3 %) sont dans le bruit : **aucune des deux n'alourdit l'image, aucune ne l'accélère de façon établie.**
 
-### A. Coins des murs ombrés (priorité 1)
+### A. Coins des murs ombrés (fait, COINS-1)
 
-L'occlusion ambiante qui manque encore. Chaque mur connaît déjà sa distance au sol, au plafond et à ses coins : le trait noir s'en sert (`agiFoot`, `ink-feet.ts`). Un dégradé doux tiré de la même valeur n'ajoute ni image, ni donnée, ni passe, et les pièces gagnent en profondeur. À régler : les bords des ouvertures portent la même donnée et s'ombrent aussi ; il faut les exclure.
+L'occlusion ambiante qui manque encore. Chaque mur connaît déjà sa distance au sol, au plafond et à ses coins : le trait noir s'en sert (`agiFoot`, `ink-feet.ts`). Un dégradé doux tiré de la même valeur n'ajoute ni image, ni donnée, ni passe, et les pièces gagnent en profondeur. Réglé dans COINS-1 : les bords des portes et des ouvertures gardent leur trait seul, sans ombre (docs/status/2026-12-23-coins-1.md).
 
 ![Complexe, avant et après A et B](171-astuces-shader/complexe.jpg)
 
