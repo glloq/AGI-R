@@ -82,7 +82,8 @@ const STATIONS = [
   ['presse', 'Presse à cubes', 'PRESSE', 'cube-press', 0.9, { seconds: 2.4, shape: 'cube' }],
   ['peinture', 'Cabine de peinture', 'PEINTURE', 'paint-booth', 3.4, { seconds: 3, color: PAINT }],
   ['four', 'Four', 'FOUR', 'heat-tunnel', 6.9, { seconds: 8, passage: 'through', color: HOT }],
-  ['refroidissement', 'Tunnel de refroidissement', 'REFROIDISSEMENT', 'cool-tunnel', 10.2, { seconds: 4.5, passage: 'through', color: PAINT }],
+  ['refroidissement', 'Tunnel de refroidissement', 'FROID', 'cool-tunnel', 9.8, { seconds: 4.5, passage: 'through', color: PAINT }],
+  ['marquage', 'Marqueur laser', 'MARQUAGE', 'laser-marker', 11.55, { seconds: 2.4 }],
 ] as const;
 /** Their cabinets, and what each is plugged to, on the posts against the north wall (docs/172). */
 const OPTIONS: Readonly<Record<(typeof STATIONS)[number][0], readonly Fitting[]>> = {
@@ -91,10 +92,11 @@ const OPTIONS: Readonly<Record<(typeof STATIONS)[number][0], readonly Fitting[]>
   peinture: [{ kind: 'power' }, { kind: 'extract' }, { kind: 'air' }],
   four: [{ kind: 'cabinet', side: 'front' }, { kind: 'power' }, { kind: 'gas' }, { kind: 'extract' }],
   refroidissement: [{ kind: 'power' }, { kind: 'water' }],
+  marquage: [{ kind: 'power' }],
 };
-const POSTS = [['borne-1', -0.4, ['broyage', 'presse']], ['borne-2', 5.2, ['peinture', 'four']], ['borne-3', 10.9, ['refroidissement']]] as const;
+const POSTS = [['borne-1', -0.4, ['broyage', 'presse']], ['borne-2', 5.2, ['peinture', 'four']], ['borne-3', 10.9, ['refroidissement', 'marquage']]] as const;
 /** Laid with its machine, at the end of the room's making. */
-const SENSOR = 'capteur-sortie-refroidissement';
+const SENSOR = 'capteur-sortie-marquage';
 /** The lamps of the control desk, one for each step of its panel: what lights it, its name. */
 const LAMPS = [['arrivees-actives', 'Arrivées'], ...STATIONS.map(([id, label]) => [id, label] as const), [SENSOR, 'Palettisation'], ['camion-charge', 'Camion']] as const;
 /** The control desk of the line (x, z), its back to the belt that climbs. */
@@ -263,7 +265,7 @@ export function usineRoom(): Room {
       ([['MARCHE', -0.6, '#1f7a45'], ['ARRÊT D’URGENCE', 0, '#b8321f'], ['ARRIVÉES', 0.6, '#1f6f9a']] as const).forEach(([text, x, background], k) => add({ id: `terminal-texte-${k + 1}`, label: `Étiquette · ${text}`, position: [deskX + x, 0.3, deskZ + 0.347], size: [0.56, 0.1, 0.01], color: '#f4f5f3', solid: false,
         mechanism: { type: 'decal', facing: '+z', content: 'text', text, textStyle: { font: 'condensed', bold: true, align: 'center', background }, frame: 'none', clue: false, reveal: 'always' } } as Entity));
       // Under each machine of its panel, the lamp of that machine.
-      LAMPS.forEach(([id, label], index) => add({ id: `voyant-${id}`, label: `Voyant · ${label}`, model: 'panel-lamp', position: [deskX + (index - 3.5) * 0.25, 1.065, deskZ - 0.04], size: [0.09, 0.05, 0.09], color: '#35c46a', solid: false, castShadow: false, mesh: { outline: false }, mechanism: { type: 'lamp' } } as Entity));
+      LAMPS.forEach(([id, label], index) => add({ id: `voyant-${id}`, label: `Voyant · ${label}`, model: 'panel-lamp', position: [deskX + (index - 4) * 0.23, 1.065, deskZ - 0.04], size: [0.09, 0.05, 0.09], color: '#35c46a', solid: false, castShadow: false, mesh: { outline: false }, mechanism: { type: 'lamp' } } as Entity));
       add(board('panneau-usine', 'Zindustriel · hall de revalorisation', ['Terminal : bouton vert, la ligne démarre.', 'Vert : humains. Bleu : robots.', 'Jaune : laissez passer le camion.', 'La sortie s’ouvre à la 1re palette sur le camion.'], [WEST + 0.085, 1.5, 0.3], '+x', 1.7));
       // What each place is, readable from across the hall; what each lane is for, on the ground.
       const sign = (id: string, text: string, x: number, width: number, facing: '+z' | '-z' = '+z', background = '#1c2a33', y = 2.75) => add({ id: `panneau-${id}`, label: `Panneau · ${text}`, position: [x, y, facing === '+z' ? -6.915 : WALL - 0.085], size: [width, 0.42, 0.01], color: '#f4f5f3', solid: false,
@@ -271,8 +273,8 @@ export function usineRoom(): Room {
       // Higher than the machines: read above them from the lanes.
       STATIONS.forEach(([id, , text, , x], index) => sign(id, `${index + 2} · ${text}`, x, Math.max(1.7, text.length * 0.17), '+z', id === 'presse' ? '#b8321f' : '#1c2a33', 3.3));
       sign('arrivees', '1 · ARRIVÉES', -7.5, 2.4);
-      sign('palettes', '7 · PALETTES', 13.4, 1.7, '+z', '#1c2a33', 3.3);
-      sign('camion', '8 · CAMION', 15.6, 1.5, '+z', '#1c2a33', 3.3);
+      sign('palettes', '8 · PALETTES', 13.4, 1.7, '+z', '#1c2a33', 3.3);
+      sign('camion', '9 · CAMION', 15.6, 1.5, '+z', '#1c2a33', 3.3);
       sign('outils', 'MAINTENANCE', -3.4, 1.9, '-z', '#6b4a1f');
       sign('debout', 'POINT DEBOUT', 5.7, 1.9, '-z');
       ROOMS.forEach(([id, text, x]) => sign(id, text, x, Math.max(0.9, text.length * 0.125), '-z', '#1f6f9a'));
@@ -392,7 +394,7 @@ export function usineRoom(): Room {
     return next.room;
   }, room);
   // The sensor that lights the last lamp of the desk, then the cables and pipes, from each point to its post.
-  const sensed = withSensor(laid, 'refroidissement', 'out');
+  const sensed = withSensor(laid, 'marquage', 'out');
   if (typeof sensed === 'string') throw new Error(`Usine : ${sensed}`);
   const plugged = POSTS.reduce((made, [post, , machines]) => machines.reduce((one, machine) => OPTIONS[machine].filter(item => item.kind !== 'cabinet').reduce((now, { kind }) => {
     const next = plug(now, machine, kind as PortKind, post);
