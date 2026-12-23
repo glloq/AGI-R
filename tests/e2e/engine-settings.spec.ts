@@ -144,6 +144,9 @@ test('Lab : l’ombre de la lampe du robot suit la politique du niveau dans tous
 });
 
 test('Lab : l’ombre d’indice garde sa forme avec une lecture comme avec cinq', async ({ page }) => {
+  // Several lamps per pixel at once (the edit view lit): their shaders must compile.
+  const refused: string[] = [];
+  page.on('console', message => { if (message.type() === 'error' && message.text().includes('Shader Error')) refused.push(message.text().slice(0, 300)); });
   await openTestRoom(page, fixtureRoom('salles/lighting'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
@@ -174,6 +177,7 @@ test('Lab : l’ombre d’indice garde sa forme avec une lecture comme avec cinq
   const touched = await difference(page, fast, soft, 2);
   const changed = await difference(page, fast, soft);
   console.log('ombre d’indice : pixels changés', `${(touched * 100).toFixed(2)} % (seuil 2)`, `${(changed * 100).toFixed(2)} % (seuil 24)`);
+  expect(refused).toEqual([]);
   expect(touched).toBeGreaterThan(0);
   expect(changed).toBeLessThan(0.03);
 });

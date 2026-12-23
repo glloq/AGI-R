@@ -11,7 +11,8 @@ test('Convoyeur : aspect de la bande et couleur des motifs (TAPIS-2)', async ({ 
   await openTestRoom(page, fixtureRoom('salles/haut-parleurs'), { atelier: 'construire' });
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
-  await openTool(left, 'industry');
+  await openTool(left, 'platform');
+  await left.locator('[data-platform-tab="belt"]').click();
   await left.locator('[data-equipment-side] [data-equipment-model="conveyor"]').click();
   const sheet = page.locator('[data-form-settings="conveyor"]');
   await expect(sheet.locator('[data-belt-look]')).toHaveCount(6);

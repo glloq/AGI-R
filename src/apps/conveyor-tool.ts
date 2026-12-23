@@ -1,9 +1,9 @@
 /**
- * « Convoyeur par points », in « Outils › Industrie » (lot CONVOYEURS-1, docs/132; greg 2026-12-21:
+ * « Tapis tracé par points », in « Outils › Plateformes › Tapis » (lot CONVOYEURS-1, docs/132; greg 2026-12-21:
  * « des points 3D dans l'espace qui utilisent la logique des conduits, mais avec juste un support »).
  * The points are the top of the belt; each side between two points is one conveyor of the engine
  * on its legs (content/conveyor-line.ts). Gestures, as the ducts' (lot POINTS-1):
- * - « Tracer un convoyeur », then clicks on the floor at the height chosen: corners at right
+ * - « Tracer un tapis », then clicks on the floor at the height chosen: corners at right
  *   angles are added on their own; Page↑ / Page↓ raise or lower the next point (a slope);
  *   Entrée or a double-click ends the line, Échap drops it.
  * - A line chosen (in its list or by clicking one of its pieces): its points are balls; a ball
@@ -12,7 +12,7 @@
  */
 import type { Room } from '../content/room';
 import {
-  LINE_DEFAULTS, LINE_LEVELS, LINE_LIMITS, LINE_SIDES, lineOfPiece, lineProblem, nextLineId, squaredPoints, withConveyorLine, withoutConveyorLine,
+  LINE_DEFAULTS, LINE_LEVELS, LINE_LIMITS, LINE_SIDES, lineOfPiece, lineProblem, nextLineId, nextPoints, squaredPoints, withConveyorLine, withoutConveyorLine,
   type ConveyorLine, type ConveyorSides, type LinePoint,
 } from '../content/conveyor-line';
 import { withBeltStyle, type BeltDesign } from '../content/conveyor-look';
@@ -62,6 +62,8 @@ export function mountConveyorTool(host: ConveyorHost) {
   let drag: { pointer: number; index: number; to?: [number, number]; moved: boolean } | undefined;
   let message: string | undefined;
   let messageKind: 'error' | 'info' = 'info';
+  /** The settings unfolded by the author stay so from one render to the next. */
+  let settingsOpen = false;
 
   // Not « .route-models » itself: the route tool hides those of its side while a family is shown.
   const element = document.createElement('div');
@@ -101,7 +103,7 @@ export function mountConveyorTool(host: ConveyorHost) {
     }
     const id = nextLineId(room);
     const next: ConveyorLine = { id, points, width, speed, ...(sides === 'bare' ? {} : { sides }), ...(look === 'chevron' ? {} : { look }) };
-    if (commit(next, `${id}-1`)) say(`Ligne « ${id} » posée : ${points.length - 1} tronçon(s). Chacun est un convoyeur dans « Orchestrer ».`, 'info');
+    if (commit(next, `${id}-1`)) say(`Tapis posé : ${points.length - 1} tronçon(s), chacun commandé à part dans « Orchestrer ».`, 'info');
     render();
   }
 
@@ -118,9 +120,8 @@ export function mountConveyorTool(host: ConveyorHost) {
     if (open && drawing) {
       const shown: Vec3[] = drawing.points.map(item => [...item] as Vec3);
       if (hover) {
-        const last = drawing.points.at(-1);
-        const ahead = squaredPoints([...(last ? [last] : []), [hover[0], drawing.level, hover[1]]]).slice(last ? 1 : 0);
-        shown.push(...ahead.map(item => [...item] as Vec3));
+        const ahead = nextPoints(drawing.points, [hover[0], drawing.level, hover[1]]);
+        shown.push(...('added' in ahead ? ahead.added : []).map(item => [...item] as Vec3));
         // The place under the pointer: a post down to the floor.
         guides.push({ points: [hover[0], 0, hover[1], hover[0], drawing.level, hover[1]], color: DRAFT });
       }
@@ -157,25 +158,36 @@ export function mountConveyorTool(host: ConveyorHost) {
 
   function render() {
     const current = line();
-    const all = lines();
+    const pressed = (on: boolean) => `aria-pressed="${on}"`;
+    const row = (name: string, buttons: string) => `<span>${name}</span><div class="route-presets" role="group" aria-label="${name}">${buttons}</div>`;
+    const dress = LINE_SIDES.find(([value]) => value === sides)?.[1] ?? '';
     element.innerHTML = `<section class="route-models">
-      <h4>Convoyeur par points</h4>
-      <p class="route-equipment-help" title="Chaque point est le dessus de la bande, les pieds descendent au sol">Une ligne point par point ; un point plus haut ou plus bas fait une pente.</p>
+      <h4>Tapis tracé par points</h4>
+      ${drawing || current ? '' : '<p class="route-equipment-help" title="Chaque point est le dessus de la bande, les pieds descendent au sol. Un point plus haut ou plus bas fait une pente.">Un clic par point sur le sol : virages et pentes se font seuls.</p>'}
       <div class="conveyor-tool-settings">
-        <label>Hauteur des points <select data-conveyor-level>${LINE_LEVELS.map(value => `<option value="${value}"${Math.abs(value - level) < 1e-6 ? ' selected' : ''}>${value < 0.1 ? 'Au sol' : cm(value)}</option>`).join('')}${LINE_LEVELS.some(value => Math.abs(value - level) < 1e-6) ? '' : `<option value="${level}" selected>${cm(level)}</option>`}</select></label>
-        <span>Largeur</span><div class="route-presets" role="group" aria-label="Largeur">${WIDTHS.map(value => `<button type="button" data-conveyor-width="${value}" aria-pressed="${Math.abs(value - width) < 1e-6}">${cm(value)}</button>`).join('')}</div>
-        <span>Aspect de la bande</span><div class="route-presets" role="group" aria-label="Aspect de la bande">${BELT_LOOKS.map(([value, label, help]) => `<button type="button" data-conveyor-look="${value}" title="${escape(help)}" aria-pressed="${value === look}">${label}</button>`).join('')}</div>
-        <span>Habillage</span><div class="route-presets" role="group" aria-label="Habillage">${LINE_SIDES.map(([value, label, help]) => `<button type="button" data-conveyor-dress="${value}" title="${escape(help)}" aria-pressed="${value === sides}">${label}</button>`).join('')}</div>
-        <span>Vitesse</span><div class="route-presets" role="group" aria-label="Vitesse">${SPEEDS.map(([value, label]) => `<button type="button" data-conveyor-speed="${value}" aria-pressed="${Math.abs(value - Math.abs(speed)) < 1e-6}">${label}</button>`).join('')}</div>
+        <label>${drawing ? 'Hauteur du prochain point' : 'Hauteur de départ'} <select data-conveyor-level>${LINE_LEVELS.map(value => `<option value="${value}"${Math.abs(value - level) < 1e-6 ? ' selected' : ''}>${value < 0.1 ? 'Au sol' : cm(value)}</option>`).join('')}${LINE_LEVELS.some(value => Math.abs(value - level) < 1e-6) ? '' : `<option value="${level}" selected>${cm(level)}</option>`}</select></label>
       </div>
-      <button type="button" class="route-start" data-conveyor-draw aria-pressed="${Boolean(drawing)}">${drawing ? 'Terminer la ligne (Entrée)' : 'Tracer un convoyeur'}</button>
+      <button type="button" class="route-start" data-conveyor-draw ${pressed(Boolean(drawing))}>${drawing ? 'Terminer le tapis (Entrée)' : current ? 'Tracer un autre tapis' : 'Tracer un tapis'}</button>
       ${drawing ? `<p class="hint" data-conveyor-hint>Cliquez les points sur le sol. Hauteur du prochain : <b>${cm(drawing.level)}</b> (Page↑ Page↓). Entrée ou double-clic pour finir, Échap pour annuler.</p>` : ''}
       ${message ? `<p class="${messageKind === 'error' ? 'route-error' : 'hint'}" data-conveyor-message role="status">${escape(message)}</p>` : ''}
-      <div class="route-list"><h4>Lignes de la salle (${all.length})</h4><ul>${all.length ? all.map(item => `<li><button type="button" class="route-item" data-conveyor-line="${item.id}" aria-pressed="${item.id === chosen}"><span class="route-item-name">${escape(item.id)} <small>${item.points.length - 1} tronçon(s)${item.sides ? ` · ${LINE_SIDES.find(([value]) => value === item.sides)?.[1] ?? ''}` : ''}</small></span></button></li>`).join('') : '<li class="route-empty">Aucune ligne encore.</li>'}</ul></div>
       ${current && !drawing ? `<div class="conveyor-tool-chosen" data-conveyor-chosen="${current.id}">
-        <p class="hint">Glissez un point pour le déplacer à sa hauteur. Point choisi : Page↑ Page↓ pour le monter ou le descendre, Suppr pour le retirer.${point !== undefined ? ` Point ${point + 1} à <b>${cm(current.points[point]![1])}</b>.` : ''}</p>
-        <button type="button" data-conveyor-remove>Supprimer la ligne</button>
-      </div>` : ''}</section>`;
+        <h5>Tapis « ${escape(current.id)} »</h5>
+        <p class="hint">${point === undefined ? 'Glissez une boule pour déplacer un point ; cliquez-la pour le monter, le descendre ou le retirer.' : `Point ${point + 1} sur ${current.points.length}, à <b>${cm(current.points[point]![1])}</b> du sol.`}</p>
+        <div class="conveyor-tool-actions">${point === undefined ? '' : `
+          <button type="button" data-conveyor-raise="1" title="Monter le point de 5 cm (Page↑, Alt : 1 cm)">▲ Monter</button>
+          <button type="button" data-conveyor-raise="-1" title="Descendre le point de 5 cm (Page↓, Alt : 1 cm)">▼ Descendre</button>
+          <button type="button" data-conveyor-add title="Ajouter un point au milieu du tronçon qui suit (ou du dernier)">+ Point</button>
+          <button type="button" data-conveyor-drop title="Retirer ce point (Suppr) ; un tapis en garde deux au moins"${current.points.length <= 2 ? ' disabled' : ''}>− Point</button>`}
+          <button type="button" data-conveyor-remove title="Supprimer tout le tapis (une étape d’annulation)">Supprimer le tapis</button></div>
+      </div>` : ''}
+      <details class="conveyor-tool-look" data-conveyor-settings${settingsOpen ? ' open' : ''}><summary>${current && !drawing ? 'Réglages de ce tapis' : 'Réglages du prochain'} <small>${cm(width)}, ${escape(dress.toLowerCase())}</small></summary>
+        <div class="conveyor-tool-settings">
+        ${row('Largeur', WIDTHS.map(value => `<button type="button" data-conveyor-width="${value}" ${pressed(Math.abs(value - width) < 1e-6)}>${cm(value)}</button>`).join(''))}
+        ${row('Vitesse', SPEEDS.map(([value, label]) => `<button type="button" data-conveyor-speed="${value}" ${pressed(Math.abs(value - Math.abs(speed)) < 1e-6)}>${label}</button>`).join(''))}
+        ${row('Bords', LINE_SIDES.map(([value, label, help]) => `<button type="button" data-conveyor-dress="${value}" title="${escape(help)}" ${pressed(value === sides)}>${label}</button>`).join(''))}
+        ${row('Aspect de la bande', BELT_LOOKS.map(([value, label, help]) => `<button type="button" data-conveyor-look="${value}" title="${escape(help)}" ${pressed(value === look)}>${label}</button>`).join(''))}
+        </div></details></section>`;
+    element.querySelector<HTMLDetailsElement>('[data-conveyor-settings]')!.ontoggle = event => { settingsOpen = (event.target as HTMLDetailsElement).open; };
     const q = <T extends HTMLElement>(selector: string) => element.querySelector<T>(selector);
     q<HTMLSelectElement>('[data-conveyor-level]')!.onchange = event => {
       level = Number((event.target as HTMLSelectElement).value);
@@ -220,13 +232,17 @@ export function mountConveyorTool(host: ConveyorHost) {
       }
       render();
     };
-    for (const button of element.querySelectorAll<HTMLButtonElement>('[data-conveyor-line]')) button.onclick = () => choose(button.dataset.conveyorLine!);
+    for (const button of element.querySelectorAll<HTMLButtonElement>('[data-conveyor-raise]')) button.onclick = event => raisePoint(Number(button.dataset.conveyorRaise) as 1 | -1, event.altKey);
+    const add = q<HTMLButtonElement>('[data-conveyor-add]');
+    if (add) add.onclick = addPoint;
+    const drop = q<HTMLButtonElement>('[data-conveyor-drop]');
+    if (drop) drop.onclick = dropPoint;
     const remove = q<HTMLButtonElement>('[data-conveyor-remove]');
     if (remove) remove.onclick = () => {
       const room = host.room();
       if (!room || !chosen) return;
       if (host.commit(withoutConveyorLine(room, chosen))) {
-        say(`Ligne « ${chosen} » retirée.`, 'info');
+        say(`Tapis « ${chosen} » supprimé.`, 'info');
         chosen = undefined;
         point = undefined;
       }
@@ -260,6 +276,51 @@ export function mountConveyorTool(host: ConveyorHost) {
       return false;
     }
     return commit(next);
+  }
+
+  /** The chosen point up or down by a step (5 cm, 1 cm with Alt). */
+  function raisePoint(way: 1 | -1, fine: boolean) {
+    const current = line();
+    if (!current || point === undefined) return;
+    const at = current.points[point]!;
+    if (setPoint(point, [at[0], clampHeight(at[1] + way * (fine ? 0.01 : 0.05)), at[2]], current)) say(undefined);
+    render();
+  }
+
+  /** The line with these points instead, refused with its reason; `next` is the point then chosen. */
+  function withPoints(current: ConveyorLine, points: LinePoint[], next: number | undefined) {
+    const made = { ...current, points };
+    const problem = lineProblem(made);
+    if (problem) say(problem);
+    else if (commit(made)) {
+      point = next;
+      say(undefined);
+    }
+    render();
+  }
+
+  /** A point in the middle of the side after the chosen one (of the last side, from the last point). */
+  function addPoint() {
+    const current = line();
+    if (!current || point === undefined) return;
+    if (current.points.length >= LINE_LIMITS.points) {
+      say(`Un tapis a au plus ${LINE_LIMITS.points} points.`);
+      return render();
+    }
+    const from = Math.min(point, current.points.length - 2);
+    const [a, b] = [current.points[from]!, current.points[from + 1]!];
+    const middle = a.map((value, axis) => round((value + b[axis]!) / 2)) as LinePoint;
+    withPoints(current, [...current.points.slice(0, from + 1), middle, ...current.points.slice(from + 1)], from + 1);
+  }
+
+  function dropPoint() {
+    const current = line();
+    if (!current || point === undefined) return;
+    if (current.points.length <= 2) {
+      say('Un tapis garde au moins deux points : « Supprimer le tapis » le retire.');
+      return render();
+    }
+    withPoints(current, squaredPoints(current.points.filter((_, index) => index !== point)), undefined);
   }
 
   return {
@@ -300,8 +361,14 @@ export function mountConveyorTool(host: ConveyorHost) {
         const { origin, direction } = ray(event.clientX, event.clientY);
         const at = onLevel(origin, direction, drawing.level, step());
         if (!at) return true;
-        const last = drawing.points.at(-1);
-        const added = squaredPoints([...(last ? [last] : []), [at[0], drawing.level, at[1]]]).slice(last ? 1 : 0);
+        const next = nextPoints(drawing.points, [at[0], drawing.level, at[1]]);
+        // Refused: said at once, what is already drawn stays.
+        if ('reason' in next) {
+          say(next.reason);
+          render();
+          return true;
+        }
+        const { added } = next;
         if (!added.length) {
           if (drawing.points.length >= 2) finish();
           return true;
@@ -388,24 +455,11 @@ export function mountConveyorTool(host: ConveyorHost) {
       const current = line();
       if (!current || point === undefined) return false;
       if (key === 'PageUp' || key === 'PageDown') {
-        const at = current.points[point]!;
-        const by = (key === 'PageUp' ? 1 : -1) * (event.altKey ? 0.01 : 0.05);
-        setPoint(point, [at[0], clampHeight(at[1] + by), at[2]], current);
-        render();
+        raisePoint(key === 'PageUp' ? 1 : -1, event.altKey);
         return true;
       }
       if (key === 'Delete' || key === 'Backspace') {
-        if (current.points.length <= 2) {
-          say('Une ligne garde au moins deux points : « Supprimer la ligne » la retire.');
-          render();
-          return true;
-        }
-        const points = squaredPoints(current.points.filter((_, index) => index !== point));
-        const next = { ...current, points };
-        const problem = lineProblem(next);
-        if (problem) say(problem);
-        else if (commit(next)) point = undefined;
-        render();
+        dropPoint();
         return true;
       }
       if (key === 'Escape') {

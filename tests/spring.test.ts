@@ -48,7 +48,7 @@ describe('tremplins (lot P-4)', () => {
   });
 
   it('les cartes de Plateformes : tremplin, toboggan glacé, tapis au sol', () => {
-    const models = EQUIPMENT.platform.models.map(model => model.value);
+    const models = [...EQUIPMENT.platform.models, ...EQUIPMENT.belt.models].map(model => model.value);
     expect(models).toEqual(expect.arrayContaining(['prefab:springboard', 'prefab:slide', 'floor-belt']));
     expect(prefabs.springboard!.entities[0]!.spring?.height).toBe(1);
     const slope = prefabs.slide!.entities.find(entity => entity.shape === 'ramp')!;

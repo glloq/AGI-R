@@ -1,11 +1,13 @@
 import { kitAssetFor, type KitAssetId } from '../../content/asset-kit';
 import { drawsPiece, motionOf } from '../../content/assembly-motion';
 import { kitAssets } from '../../content/kit-catalog';
-import { ASSET_PART_LIMIT, DEFAULT_MATERIAL, MESH_ASSET_LIMITS, checkMeshAsset, migrateMeshAsset, newMeshAsset, type AssetNode, type AssetPart, type MeshAsset } from '../../content/mesh-asset';
+import { isMovingMachine } from '../../content/moving-machines';
+import { ASSET_CLIP_LIMIT, ASSET_PART_LIMIT, DEFAULT_MATERIAL, MESH_ASSET_LIMITS, checkMeshAsset, migrateMeshAsset, newMeshAsset, type AssetClip, type AssetNode, type AssetPart, type MeshAsset } from '../../content/mesh-asset';
 import type { Entity } from '../../content/room';
 import { localSize, visualQuarterTurns } from '../../content/room-edit';
 import { fromSoups } from '../../geometry/soup';
 import { buildKitAsset } from '../kit/build';
+import { machineAsset, machineParts } from './machine-source';
 
 /*
  * Assemblages animés dans Meshs (lot MA-1, greg 2026-12-18): an assembly of the catalogue (a ready
@@ -13,7 +15,8 @@ import { buildKitAsset } from '../kit/build';
  * visible piece is an editable copy of its kit model, at its size and place; what moves becomes a
  * moving part of the asset: a hinged leaf turns about its hinge line, a sliding leaf, a slide or a
  * lift slides along its travel. Logic blocks (gates, timers…) draw nothing and stay out; buttons
- * and lamps stay as pieces, their logic is the level's (Orchestrer), never hidden in the model.
+ * and lamps stay as pieces; a machine of a line or a robot brings its moving parts and its cycle, as
+ * when it is opened alone (MESHS-9, docs/169). Their logic is the level's (Orchestrer), never hidden in the model.
  */
 
 type Vec3 = [number, number, number];
@@ -34,7 +37,7 @@ export function assetFromAssembly(entities: readonly Entity[], label: string, id
   const notes: string[] = [];
   const shown = entities.filter(drawsPiece);
   const skipped = entities.length - shown.length;
-  if (skipped) notes.push(`${skipped} bloc(s) de logique ou image(s) laissé(s) au niveau (Orchestrer).`);
+  if (skipped) notes.push(`${skipped} bloc(s) de logique, zone(s) ou image(s) laissé(s) au niveau (Orchestrer).`);
   if (!shown.length) throw new Error(`« ${label} » n’a aucune pièce visible à modeler.`);
   // Centre on the ground: the asset's origin is where the assembly stands.
   const min = [0, 1, 2].map(k => Math.min(...shown.map(entity => entity.position[k]! - entity.size[k]! / 2)));
@@ -44,10 +47,41 @@ export function assetFromAssembly(entities: readonly Entity[], label: string, id
 
   const nodes: AssetNode[] = [];
   const parts: AssetPart[] = [];
+  const clips: AssetClip[] = [];
   let serial = 0;
   const nodeId = () => `n${(++serial).toString(36)}`;
   let indicator = false;
+  /** `wanted` as an id no part (or clip) has yet. */
+  const free = (wanted: string, taken: readonly { readonly id: string }[]) => {
+    let id = wanted;
+    for (let n = 2; taken.some(item => item.id === id); n++) id = `${wanted.slice(0, 28)}-${n}`;
+    return id;
+  };
   for (const entity of shown) {
+    const machine = kitAssetFor(entity);
+    if (isMovingMachine(machine)) {
+      const count = machineParts(machine);
+      if (parts.length + count <= ASSET_PART_LIMIT && clips.length < ASSET_CLIP_LIMIT && nodes.length + 2 + 2 * count <= MESH_ASSET_LIMITS.nodes) {
+        const { mechanism } = entity;
+        const size = localSize(entity);
+        const { asset: made, notes: said } = machineAsset(machine, id, now, { size, color: entity.color, solid: false, ...(mechanism?.type === 'part-source' ? { shape: mechanism.shape } : {}) });
+        const name = (entity.label || kitAssets[machine].label).slice(0, 40);
+        const [x, y, z] = entity.position;
+        const whole: AssetNode = { id: nodeId(), label: name, kind: 'group', position: local([x, y - size[1] / 2, z]), rotation: [0, visualQuarterTurns(entity) * 90, 0], scale: [1, 1, 1] };
+        const nodeIds = new Map(made.nodes.map(node => [node.id, nodeId()]));
+        nodes.push(whole, ...made.nodes.map(node => ({ ...node, id: nodeIds.get(node.id)!, parent: node.parent ? nodeIds.get(node.parent)! : whole.id })));
+        const partIds = new Map<string, string>();
+        for (const part of made.config.parts) {
+          const own = free(part.id, parts);
+          partIds.set(part.id, own);
+          parts.push({ ...part, id: own, node: nodeIds.get(part.node)! });
+        }
+        for (const clip of made.config.clips) clips.push({ ...clip, id: free(slug(name), clips), parts: clip.parts.map(part => partIds.get(part)!) });
+        if (said.length) notes.push(`« ${name} » : ${said.join(' ')}`);
+        continue;
+      }
+      notes.push(`« ${entity.label} » reste fixe : au plus ${ASSET_PART_LIMIT} pièces mobiles par asset (l’ouvrir seule la montre en mouvement).`);
+    }
     const motion = motionOf(entity);
     const moving = motion && parts.length < ASSET_PART_LIMIT;
     if (motion && !moving) notes.push(`« ${entity.label} » reste fixe : au plus ${ASSET_PART_LIMIT} pièces mobiles par asset.`);
@@ -78,9 +112,7 @@ export function assetFromAssembly(entities: readonly Entity[], label: string, id
     }
     nodes.push(piece);
     if (moving) {
-      let partId = slug(name);
-      for (let n = 2; parts.some(part => part.id === partId); n++) partId = `${slug(name).slice(0, 28)}-${n}`;
-      parts.push({ id: partId, node: moved, kind: motion.kind, axis: motion.axis, travel: motion.travel, input: 'in', seconds: Math.min(10, motion.seconds) });
+      parts.push({ id: free(slug(name), parts), node: moved, kind: motion.kind, axis: motion.axis, travel: motion.travel, input: 'in', seconds: Math.min(10, motion.seconds) });
     } else if (entity.mechanism && ['conveyor', 'articulated', 'animation'].includes(entity.mechanism.type)) {
       notes.push(`« ${name} » reste fixe dans le modèle : son mouvement (${entity.mechanism.type === 'conveyor' ? 'tapis' : entity.mechanism.type === 'articulated' ? 'bras articulé' : 'animation'}) se règle dans Animer.`);
     }
@@ -94,7 +126,7 @@ export function assetFromAssembly(entities: readonly Entity[], label: string, id
     materials,
     nodes,
     origin: { kind: 'kit', ...(ref ? { ref: ref.slice(0, 80) } : {}) },
-    config: { ...base.config, role: parts.length ? 'articulated' : base.config.role, parts },
+    config: { ...base.config, role: parts.length ? 'articulated' : base.config.role, parts, clips },
   });
   checkMeshAsset(asset);
   return { asset, notes };

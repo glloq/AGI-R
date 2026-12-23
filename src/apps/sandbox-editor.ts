@@ -18,6 +18,7 @@ import { entityUses, planRemoval, withoutEntities } from '../content/entity-uses
 import type { LogicOpen } from '../content/level-logic';
 import { askRemoval } from './removal-dialog';
 import { linkedToNew } from '../content/link-next';
+import { commandFrom, freeTargets, sharedTargets, shownWires, stepsOf } from '../content/command-from';
 import { ambianceCost, ambianceOf, ambiancePresets, ambianceRefusal, setAmbiance, type AmbianceMode } from '../content/ambiance';
 import { laserTargets, objectActions, objectTriggers, reactionObjects, reactionsCommanding, reactionsOf, roleWords, startsReactions } from '../content/reaction-words';
 import { ports, type Entity, type Room } from '../content/room';
@@ -35,7 +36,7 @@ import { attach, carryChildren, descendants, detach, inferParents } from '../con
 import { describeError } from '../content/validation-messages';
 import { arrowAt, GIZMO_SCALE, hitHorizontal, pickHit, rayAxis, rayBox, RING_RADIUS, ringAt, scaleBoxes, scaleFactor, snap, type Axis } from '../runtime/editor-pick';
 import { defaultOrbit } from '../runtime/orbit-camera';
-import { placeBeside, slideOn, slidesOnSurfaces, surfaceHit } from '../runtime/placement';
+import { placeBeside, placeOnFloorNear, slideOn, slidesOnSurfaces, surfaceHit } from '../runtime/placement';
 import type { Face } from '../content/surface-materials';
 import { cameraPreset, mountEditorCameraBar } from './editor-camera-bar';
 import { mountEntityFields, type Choice } from './entity-fields';
@@ -43,6 +44,8 @@ import type { startSession } from './session';
 import { editPivotShown, setEditPivotShown } from './edit-pivot-pref';
 import { mountObjectSounds } from './object-sounds';
 import { mountRouteTool } from './route-tool';
+import { mountWayTool, wayTracing } from './way-tool';
+import { mobileRobot, travelling } from '../content/mobile-robots';
 import { planDoorOf, withoutOpening } from '../content/plan-openings';
 import { followTubes } from '../content/tube-follow';
 import { withSolidBodies } from '../content/tube-solid';
@@ -737,7 +740,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     session.edit.jumps([...links.map(link => ({ from: link.from, end: link.end, color: CLIMB_COLOURS[link.up], label: linkLabel(link), to: link.to })), ...route]);
     // Its points in 3D (greg answer 210): a dot on each, to drag on the ground, Shift to raise it.
     const points = way?.points ?? [];
-    session.edit.routeHandles(points.map(lift), (index, event) => grabRoutePoint(main!, top.y, index, event));
+    // None while the way is being traced: the clicks are for the next points.
+    session.edit.routeHandles(wayTool.tracing ? [] : points.map(lift), (index, event) => grabRoutePoint(main!, top.y, index, event));
   }
 
   /** Lot CM-1: a camera chosen alone shows its range, field, sweep and tilt in the view. */
@@ -758,9 +762,41 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }
   function withWay(item: Entity, { points }: Way): Entity {
     if (item.route) return { ...item, route: { ...item.route, points } };
+    if (!item.slime && routeDrag?.id === item.id) return firstWay(item, points);
     const { slime } = item;
     return slime?.patrol ? { ...item, slime: { ...slime, patrol: { ...slime.patrol, points: points.map(([x, , z]) => [x, z] as [number, number]) } } } : item;
   }
+  /** A route given to an object that has none yet (« Tracer le trajet »): it goes by itself, a robot at its own pace. */
+  function firstWay(item: Entity, points: readonly [number, number, number][]): Entity {
+    const { trap: _trap, ...kept } = item;
+    void _trap;
+    const robot = mobileRobot(item);
+    return { ...(robot ? travelling(kept) : kept), route: { points: [...points], mode: 'cycle', speed: robot?.speed ?? 0.6, dwell: 1.5 } };
+  }
+  /** « Tracer le trajet » (lot TRAJETS-1): the points of what travels, one click each. */
+  const wayTool = mountWayTool(stage, {
+    ray: (x, y) => host.session().edit.ray(x, y),
+    grid: () => Number(gridStep.value) || 0.05,
+    preview: (id, points) => {
+      const item = draft?.entities.find(other => other.id === id);
+      routeDrag = item && points ? { id, route: { points: [...points], ...(item.route?.closed ? { closed: true as const } : {}) } } : undefined;
+      if (draft && editing()) showJumps();
+    },
+    commit: (id, points) => replaceEntity(id, item => {
+      if (!item.route) return firstWay(item, [...points]);
+      const { legs, ...route } = item.route;
+      const kept = legs?.slice(0, points.length);
+      return { ...item, route: { ...route, points: [...points], ...(kept?.length ? { legs: kept } : {}) } };
+    }),
+  });
+  wayTracing.start = id => {
+    const item = draft?.entities.find(other => other.id === id);
+    if (!item || !editing()) return;
+    if (selected !== id) select(id);
+    const robot = mobileRobot(item);
+    const top = mainTop(item)?.y ?? item.position[1];
+    wayTool.start({ id, label: item.label || id, place: item.position, plane: robot ? item.position[1] - item.size[1] / 2 : top, ...(robot?.flies ? { level: 1, points: [[0, 1, 0]] as const } : {}) });
+  };
   function grabRoutePoint(platform: Entity, deck: number, index: number, event: PointerEvent) {
     const start = wayOf(platform);
     if (!start) return;
@@ -814,6 +850,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   function showSelection() {
     queueMicrotask(() => { for (const listener of listeners) listener(); });
     const current = entity();
+    if (wayTool.tracing && (wayTool.tracing !== selected || !editing())) wayTool.stop();
     for (const id of [...extra]) if (!entity(id) || id === selected) extra.delete(id);
     host.session().edit.select(groupBox(group()));
     followZones();
@@ -1125,6 +1162,25 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     box.replaceChildren(title, ...items, tools);
   }
 
+  /** The step at which a lever, a selector or a code commands (LIENS-28), by control; its last one at first. */
+  const commandSteps = new Map<string, number>();
+  const commandStep = (item: Entity | undefined) => item ? commandSteps.get(item.id) ?? stepsOf(item)?.length ?? 1 : 1;
+  /** « Quand il est au cran… »: the step chosen applies to what is linked or created just below. */
+  function stepChoice(current: Entity) {
+    const steps = stepsOf(current);
+    const label = document.createElement('label');
+    let field: HTMLInputElement | HTMLSelectElement;
+    if (steps) {
+      field = document.createElement('select');
+      field.append(...steps.map((name, index) => new Option(name, String(index + 1))));
+    } else field = Object.assign(document.createElement('input'), { type: 'number', step: 'any' });
+    field.dataset.commandStep = '';
+    field.value = String(commandStep(current));
+    field.onchange = () => { if (field.value !== '' && Number.isFinite(Number(field.value))) commandSteps.set(current.id, Number(field.value)); };
+    label.append(steps ? 'Commande quand il est sur' : 'Commande quand il vaut', field);
+    return label;
+  }
+
   /** The control whose next placed object is linked to it (« Créer et relier », LIENS-4). */
   let linkNext: string | undefined;
   /** What a control may command, made and linked in one step: no need to place both, then link. */
@@ -1145,18 +1201,20 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       host.addItem!(value);
       if (linkNext === current.id) { linkNext = undefined; message.textContent = 'Rien n’a été posé : montrez du sol au centre de la vue, puis recommencez.'; }
     };
+    /** Beside the control it answers, in its room; no place there: at the centre of the view. */
+    const beside = (piece: 'lamp' | 'exit', put: typeof placeBeside) => {
+      const placed = draft && put(draft, createPiece(draft, piece), current, Number(gridStep.value) || 0.01);
+      if (!draft || !placed) return place(piece)();
+      const [named] = withFreshLabels(draft, [placed]);
+      commit({ ...draft, entities: [...draft.entities, named!] }, named!.id);
+    };
     row.append(title,
       ...(host.openTool ? [make('+ Porte…', `Choisir une porte et la poser sur un mur : « ${current.label} » l’ouvrira`, 'door', () => {
         host.openTool!('doors');
         message.textContent = `Cliquez sur un mur : la porte posée sera ouverte par « ${current.label} ».`;
       })] : []),
-      make('+ Voyant', `Un voyant posé à côté, allumé par « ${current.label} »`, 'lamp', () => {
-        const lamp = draft && placeBeside(draft, createPiece(draft, 'lamp'), current, Number(gridStep.value) || 0.01);
-        if (!draft || !lamp) return place('lamp')();
-        const [named] = withFreshLabels(draft, [lamp]);
-        commit({ ...draft, entities: [...draft.entities, named!] }, named!.id);
-      }),
-      make('+ Sortie', `Une sortie verrouillée, déverrouillée par « ${current.label} » : elle finit le niveau`, 'exit', place('exit')));
+      make('+ Voyant', `Un voyant posé à côté, allumé par « ${current.label} »`, 'lamp', () => beside('lamp', placeBeside)),
+      make('+ Sortie', `Une sortie verrouillée, déverrouillée par « ${current.label} » : elle finit le niveau`, 'exit', () => beside('exit', placeOnFloorNear)));
     return row;
   }
 
@@ -1245,19 +1303,40 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
         row.dataset.connectionTarget = target.id;
         rows.push(row);
       }
+      const number = output.type === 'number';
+      // LIENS-28: a number commands a yes/no at one of its steps, and what is commanded already takes a second command.
+      const direct = output.candidates.filter(item => !draft!.entities.find(other => other.id === item.value.split('/')[0])?.backstage);
+      const free = number && draft ? freeTargets(draft, current!.id) : [];
+      const shared = draft ? sharedTargets(draft, current!.id) : [];
+      const none = !direct.length && !free.length && !shared.length;
       const choose = document.createElement('select');
-      choose.add(new Option(output.candidates.length ? 'Choisir une destination…' : 'Aucune entrée libre compatible', ''));
-      for (const candidate of output.candidates) choose.add(new Option(candidate.label, candidate.value));
-      choose.disabled = !output.candidates.length;
+      choose.add(new Option(none ? 'Aucune entrée libre compatible' : 'Choisir une destination…', ''));
+      for (const candidate of [...free, ...direct]) choose.add(new Option(candidate.label, candidate.value));
+      if (shared.length) {
+        const group = document.createElement('optgroup');
+        group.label = 'Déjà commandé : ajouter une condition';
+        for (const { entity: id, input, label, by } of shared) {
+          group.append(new Option(`${label} : avec « ${by} », les deux`, `${id}/${input}/and`), new Option(`${label} : avec « ${by} », l’un ou l’autre`, `${id}/${input}/or`));
+        }
+        choose.append(group);
+      }
+      choose.disabled = none;
       choose.dataset.connectionAdd = '';
       choose.onchange = () => {
-        const [to, port] = choose.value.split('/');
-        if (draft && current && to && port) commit({ ...draft, links: [...draft.links, { from: current.id, to, input: port }] });
+        const [to, port, join] = choose.value.split('/');
+        if (!draft || !current || !to || !port) return;
+        if (!join && !free.some(item => item.value === choose.value)) return void commit({ ...draft, links: [...draft.links, { from: current.id, to, input: port }] });
+        const made = commandFrom(draft, current.id, to, port, { value: commandStep(current), ...(join ? { join: join as 'and' | 'or' } : {}) });
+        if ('refusal' in made) {
+          message.textContent = made.refusal;
+          choose.value = '';
+        } else if (commit(made.room, current.id)) message.textContent = `${made.text} (Ctrl+Z pour revenir).`;
       };
       const label = document.createElement('label');
-      label.append(`Relier la sortie (${signalName(output.type)}) à`, choose);
+      label.append(number ? 'Relier à' : `Relier la sortie (${signalName(output.type)}) à`, choose);
+      if (number) rows.push(stepChoice(current!));
       rows.push(label);
-      if (output.type === 'boolean' && host.addItem) rows.push(createTargets(current!));
+      if (host.addItem) rows.push(createTargets(current!));
     }
     connections.replaceChildren(...rows);
     // A slime has reactions but nothing to wire.
@@ -1284,13 +1363,13 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       roomLinks.append(none);
     }
     q<HTMLElement>('[data-room-wiring]').querySelector('summary')!.textContent = `Liens du niveau (${draft?.links.length ?? 0})`;
-    // Wires in the view, from source to destination (hidden objects hide their wires).
+    // Wires in the view, from source to destination (hidden objects hide their wires; a wire goes on
+    // through the blocks set backstage, so that a lever still shows what it commands).
     if (draft) {
       const at = new Map(draft.entities.map(item => [item.id, item.position]));
-      host.session().edit.links(draft.links.flatMap(link => {
-        const from = at.get(link.from);
-        const to = at.get(link.to);
-        return from && to && !off(link.from) && !off(link.to) ? [[from, to] as const] : [];
+      host.session().edit.links(shownWires(draft, off).flatMap(([from, to]) => {
+        const [a, b] = [at.get(from), at.get(to)];
+        return a && b ? [[a, b] as const] : [];
       }));
     }
   }
@@ -1440,7 +1519,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       if (entities.some(entity => entity?.physics && fitPhysics(entity) !== entity)) candidate = { ...candidate, entities: entities.map(entity => (entity?.physics ? fitPhysics(entity) : entity)) };
     }
     // LIENS-4: the object asked for from a control is linked to it, in this same step of undo.
-    const linked = linkNext && candidate && typeof candidate === 'object' && Array.isArray((candidate as Room).entities) ? linkedToNew(draft, candidate as Room, linkNext) : undefined;
+    const linked = linkNext && candidate && typeof candidate === 'object' && Array.isArray((candidate as Room).entities) ? linkedToNew(draft, candidate as Room, linkNext, commandStep(entity(linkNext))) : undefined;
     const source = linkNext;
     if (linked) candidate = linked.room;
     // LIENS-14: an exit it starts to command waits for that command, locked.
@@ -1501,10 +1580,13 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     commit({ ...draft, entities: draft.entities.map(item => item.id === id ? change(item) : item) });
   }
 
-  /** LIENS-22 (docs/140): with « Masquer les plafonds » on, the ceiling of a new room is hidden too: its floor can be furnished at once. */
+  /**
+   * LIENS-22 (docs/140): with « Masquer les plafonds » on, the ceiling of a new room is hidden too:
+   * its floor can be furnished at once. New backstage blocks are hidden as when the level opens (LIENS-28).
+   */
   function showNow(now: Room, before: Room) {
     const known = new Set(before.entities.map(item => item.id));
-    const added = viewAids().ceilings ? ceilingsOf(now.entities).filter(id => !known.has(id)) : [];
+    const added = [...viewAids().ceilings ? ceilingsOf(now.entities) : [], ...now.entities.filter(item => item.backstage).map(item => item.id)].filter(id => !known.has(id));
     for (const id of added) hidden.add(id);
     show(now, before);
     // The view first knows the ceiling, then hides it (a view built again has hidden it already).
@@ -1570,6 +1652,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }
 
   function leave(play = true) {
+    wayTool.stop();
     const room = draft;
     draft = undefined;
     drag = undefined;
@@ -1611,6 +1694,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   // Pointer: capture phase on the stage, before the session's orbit handler on the canvas.
   stage.addEventListener('pointerdown', event => {
     if (!editing() || event.button !== 0 || !(event.target instanceof HTMLCanvasElement)) return;
+    if (!savedTool && wayTool.pointerDown(event)) {
+      event.stopPropagation();
+      event.preventDefault();
+      event.target.focus();
+      return;
+    }
     // A gizmo handle of the selection wins over a route cross drawn under it.
     const handle = selected ? handleAt(event.clientX, event.clientY) : undefined;
     if (!savedTool && !handle && lines.pointerDown(event, tool)) {
@@ -1720,6 +1809,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }, { capture: true, signal });
 
   stage.addEventListener('pointermove', event => {
+    if (editing()) wayTool.pointerMove(event);
     if (editing() && lines.pointerMove(event)) {
       event.stopPropagation();
       return;
@@ -2002,7 +2092,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       event.stopPropagation();
       return;
     }
-    if (lines.keyDown(event)) {
+    if (wayTool.keyDown(event) || lines.keyDown(event)) {
       event.preventDefault();
       event.stopPropagation();
       return;
@@ -2597,6 +2687,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       lines.side.querySelector<HTMLButtonElement>('[data-route-duct]')?.click();
       lines.ducts.select(id);
     },
+    /** « Plateformes » › « Tapis » of the « Outils » tab, on a line drawn by points (TAPIS-3). */
+    openBelt(line: string) { lines.openBelt(line); },
     /** « Portes » of the « Outils » tab, on an opening nothing stands for in the view (INSPECTEUR-8). */
     openOpening(id: string) {
       select(undefined);

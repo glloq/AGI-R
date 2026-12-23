@@ -1,8 +1,9 @@
 import { aiCast, aiCastIds, type AiCastId } from '../../content/ai-cast';
-import { addAnswer, comesBack, dropAnswer, nodeOuts, sendOut, varyOut, type NodeOut } from '../../content/dialogue-edit';
-import { answerActions, withAnswerAction } from '../../content/dialogue-object';
+import { addAnswer, comesBack, dropAnswer, dialogueStarters, nodeOuts, sendOut, varyOut, type NodeOut } from '../../content/dialogue-edit';
+import { answerActions, launchCues, wiredTargets, withAnswerAction, withLaunch } from '../../content/dialogue-object';
 import { DIALOGUE_LIMITS, DIALOGUE_MATCHES, DIALOGUE_VARY, exitTargets, type Dialogue, type DialogueNode } from '../../content/dialogues';
 import type { Condition, Term } from '../../content/reactions';
+import { triggerText } from '../../content/reaction-words';
 import type { Room } from '../../content/room';
 import { ZIA_MOODS, type ZiaMood } from '../../content/zia';
 import { KEYWORD_MATCHES } from '../../content/zia-keywords';
@@ -139,6 +140,40 @@ export function loopFields(room: Room, dialogue: Dialogue, node: Of<'loop'>, set
   ];
 }
 
+/**
+ * LIENS-30 (docs/140): what launches the dialogue, and one more way chosen here: the reaction is
+ * written in « Orchestrer », where its line opens. Shown on « Départ » and on the dialogue itself.
+ */
+export function launchFields(dialogue: Dialogue, host: DialogueEditorHost): Node[] {
+  const room = host.room();
+  if (!room) return [];
+  const starters = dialogueStarters(room, dialogue.id);
+  const list = h('ul', {}, ...starters.map(reaction => {
+    const when = `Quand ${reaction.when.map(trigger => triggerText(room, trigger)).join(' ou ')}`;
+    return h('li', {}, host.openLogic ? button(when, () => host.openLogic!({ at: 'reaction', id: reaction.id }), `Ouvrir « ${reaction.label} » dans « Orchestrer »`, { dlgReaction: reaction.id }) : when);
+  }));
+  const pick = h('select');
+  pick.setAttribute('aria-label', 'Lancer ce dialogue quand…');
+  pick.dataset.dlgLaunch = dialogue.id;
+  pick.append(new Option(starters.length ? 'Lancer aussi quand…' : 'Lancer quand…', ''), ...launchCues(room).map(({ label, cues }) => {
+    const group = h('optgroup');
+    group.label = label;
+    group.append(...cues.map(cue => new Option(cue.value === 'level-starts' ? cue.label : triggerText(room, cue.make()), cue.value)));
+    return group;
+  }));
+  pick.onchange = () => {
+    const current = host.room();
+    const made = current && pick.value ? withLaunch(current, dialogue.id, pick.value) : undefined;
+    if (made && host.commit(made.room)) host.report(`« ${dialogue.label} » part quand ${triggerText(made.room, made.reaction.when[0]!)} : réaction « ${made.reaction.label} » d’Orchestrer.`);
+    else pick.value = '';
+  };
+  return [
+    h('h4', { textContent: 'Lancé par (Orchestrer)' }),
+    starters.length ? list : h('p', { className: 'term-hint', textContent: 'Rien ne le lance encore : choisissez ici ce qui le fait partir.' }),
+    pick,
+  ];
+}
+
 /** Where each output leads, how it picks among several answers, what it sends and does in the level. */
 export function exitsTable(dialogue: Dialogue, node: DialogueNode, host: DialogueEditorHost, commit: (next: Dialogue, words?: string) => void, open: (id: string) => void): Node[] {
   const outs: NodeOut[] = node.kind === 'end' ? [{ key: 'next', label: 'fin', send: node.send }] : nodeOuts(node);
@@ -190,7 +225,11 @@ export function exitsTable(dialogue: Dialogue, node: DialogueNode, host: Dialogu
     }
     table.append(item);
   }
-  return [h('h4', { textContent: 'Sorties' }), table, h('p', { className: 'term-hint', textContent: room && !answerActions(room).length
+  const wired = room ? wiredTargets(room).map(entity => `« ${entity.label} »`) : [];
+  // LIENS-30: why a door of the level is not in « Faire… ».
+  const held = h('p', { className: 'term-hint', textContent: `Déjà commandé par un fil, donc absent de « Faire… » : ${wired.slice(0, 4).join(', ')}${wired.length > 4 ? '…' : ''}.` });
+  held.dataset.dlgWired = '';
+  return [h('h4', { textContent: 'Sorties' }), table, ...(wired.length ? [held] : []), h('p', { className: 'term-hint', textContent: room && !answerActions(room).length
     ? 'Aucun objet libre à commander : posez une porte, une lampe ou une sortie dans « Construire », ou retirez le fil qui commande déjà celle du niveau.'
     : '« Faire… » écrit le message et la réaction d’Orchestrer qui l’entend. Un message écrit à la main est entendu par « Quand le message … est envoyé ».' })];
 }

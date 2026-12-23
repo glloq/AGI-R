@@ -3,6 +3,15 @@ import { robotDimensions } from './robot';
 type Vec3 = [number, number, number];
 
 /**
+ * Near limit of the robot view with the head folded, m at R-01's normal size: its eye comes within
+ * 3 cm of a wall it touches, less the slant to the corners of a 21:9 picture.
+ */
+export const FOLDED_NEAR = 0.015;
+
+/** A look up or down leaning with the slope, short of the vertical (radians). */
+export const leanPitch = (pitch: number, tilt: number) => tilt ? Math.max(-1.5, Math.min(1.5, pitch + tilt)) : pitch;
+
+/**
  * The robot's line of sight (pure): eye at the head (neck `head` metres above its rest height),
  * looking along the heading turned by the head aim (yaw left positive, pitch up positive), and the
  * up direction of the head leaning by `roll` (positive: to the right). `ahead`: the eye moved

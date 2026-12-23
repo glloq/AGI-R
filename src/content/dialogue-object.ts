@@ -1,8 +1,8 @@
 import type { AiCastId } from './ai-cast';
 import { DIALOGUE_LIMITS, type Dialogue } from './dialogues';
 import { freeId, newDialogue, nodeOuts, sendOut, withDialogue } from './dialogue-edit';
-import type { Reaction, Step } from './reactions';
-import { freshId, objectActions, reactionObjects, reactionShortcuts, roomIds } from './reaction-words';
+import type { Reaction, Step, Trigger } from './reactions';
+import { freshId, objectActions, objectTriggers, reactionObjects, reactionShortcuts, roomIds, startsReactions } from './reaction-words';
 import type { Entity, Room } from './room';
 
 /**
@@ -18,6 +18,26 @@ export function dialoguesFrom(room: Pick<Room, 'dialogues' | 'reactions'>, entit
 
 /** « Quand « Bouton » est actionné »: what a dialogue may wait for, if the object can start one. */
 export const dialogueCue = (room: Room, entity: Entity) => reactionShortcuts(room, entity).starts;
+
+/**
+ * LIENS-30 (docs/140): what may launch a dialogue, chosen on the AIs' page — the level's start, then
+ * each object of the level that says something, with the words « Orchestrer » uses.
+ */
+export const launchCues = (room: Room): { label: string; cues: { value: string; label: string; make(): Trigger }[] }[] => [
+  { label: 'Le niveau', cues: [{ value: 'level-starts', label: 'le niveau commence', make: () => ({ on: 'level-starts' }) }] },
+  ...reactionObjects(room).filter(startsReactions).map(entity => ({
+    label: entity.label, cues: objectTriggers(entity).map(cue => ({ ...cue, value: `${entity.id}/${cue.value}` })),
+  })).filter(group => group.cues.length > 0),
+];
+
+/** The room where `cue` launches the dialogue: one more reaction of « Orchestrer », in one step. */
+export function withLaunch(room: Room, dialogueId: string, cue: string): { room: Room; reaction: Reaction } | undefined {
+  const dialogue = room.dialogues?.find(item => item.id === dialogueId);
+  const chosen = launchCues(room).flatMap(group => group.cues).find(item => item.value === cue);
+  if (!dialogue || !chosen) return undefined;
+  const reaction: Reaction = { id: freshId(`lancer-${dialogue.id}`, roomIds(room)), label: `Dialogue : ${dialogue.label}`, when: [chosen.make()], do: [{ do: 'dialogue', dialogue: dialogue.id }], rerun: 'ignore' };
+  return { room: { ...room, reactions: [...room.reactions ?? [], reaction] }, reaction };
+}
 
 /** The room with a new dialogue of `who` and the reaction by which `entity` launches it. */
 export function withDialogueFrom(room: Room, entity: Entity, who: AiCastId): { room: Room; dialogue: Dialogue; reaction: Reaction } | undefined {
@@ -36,6 +56,14 @@ export const answerActions = (room: Room): { entity: Entity; actions: { value: s
     const actions = objectActions(room, entity).filter(action => action.value.startsWith('on:') || action.value.startsWith('off:')).slice(0, 2);
     return actions.length ? [{ entity, actions: actions.map(action => ({ ...action, value: `${entity.id}/${action.value}` })) }] : [];
   });
+
+/** The objects an answer could command, if a wire did not already (an input takes one command). */
+export const wiredTargets = (room: Room): Entity[] => {
+  const free = new Set(answerActions(room).map(item => item.entity.id));
+  const unwired = { ...room, links: [] };
+  const wired = new Set((room.links ?? []).map(link => link.to));
+  return answerActions(unwired).map(item => item.entity).filter(entity => !free.has(entity.id) && wired.has(entity.id));
+};
 
 /**
  * The room where an output of a dialogue acts on the level: the message it sends (kept when it has

@@ -1,7 +1,7 @@
 import { aiCast, aiCastIds, type AiCastId } from '../../content/ai-cast';
 import { consoleFaces, faceIds } from '../../content/console-faces';
 import {
-  addAnswer, addNode, dialogueLayout, dialogueStarters, DIALOGUE_NODE_SIZE, duplicateNode, freeOut, incomingCounts, linkOut, moveNode, newDialogue, nodeFamily, nodeOuts, removeNode, replaceNode, tailOut, tidyDialogue,
+  addAnswer, addNode, dialogueLayout, dialogueStarters, DIALOGUE_NODE_SIZE, duplicateNode, freeOut, incomingCounts, linkOut, moveNode, newDialogue, nextOut, nodeFamily, nodeOuts, removeNode, replaceNode, tailOut, tidyDialogue,
   withDialogue, withoutDialogue,
 } from '../../content/dialogue-edit';
 import { DIALOGUE_CHANNELS, DIALOGUE_LIMITS, DIALOGUE_WAIT_LOOKS, dialogueLinks, exitTargets, speakerOf, type Dialogue, type DialogueNode } from '../../content/dialogues';
@@ -16,7 +16,7 @@ import { paintCastFace } from './cast-bar';
 import { playerPreview } from './player-preview';
 import { DIALOGUE_TEMPLATES, dialogueFromTemplate } from '../../content/dialogue-templates';
 import { conditionText } from '../../content/reaction-words';
-import { casesFields, exitsTable, ifFields, loopFields, message, typedFields } from './dialogue-fields';
+import { casesFields, exitsTable, ifFields, launchFields, loopFields, message, typedFields } from './dialogue-fields';
 import { clip, HEAD, nodeText, wrap } from './dialogue-node-view';
 import { badge, lookOf, LOOKS, outline, toolOf, TOOLS } from './dialogue-shapes';
 import { area, button, choice, field, h, input, type Pair } from './dom';
@@ -174,7 +174,7 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
     if (item.id === state.current) entry.setAttribute('aria-current', 'true');
     // ZUX-12 (docs/126): a dialogue nothing launches says so in the list (Orchestrer, « Lancer le dialogue »).
     if (!dialogueStarters(room, item.id).length) {
-      const idle = h('span', { className: 'dlg-idle', textContent: 'pas lancé', title: 'Aucune réaction ne le lance : dans Orchestrer, ajoutez l’action « Lancer le dialogue »' });
+      const idle = h('span', { className: 'dlg-idle', textContent: 'pas lancé', title: 'Rien ne le lance : choisissez « Lancer quand… » sur son nœud Départ' });
       idle.dataset.dlgIdle = item.id;
       entry.append(idle);
     }
@@ -217,7 +217,7 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
         if (!dialogue) return;
         const source = dialogue.nodes.find(node => node.id === state.node);
         const tail = source ? undefined : tailOut(dialogue);
-        const out = source ? freeOut(source) : tail;
+        const out = source ? nextOut(dialogue, source) : tail;
         const from = source?.id ?? tail?.node;
         const made = addNode(dialogue, kind, from && out ? { node: from, key: out.key } : undefined, channel);
         if (!made) { host.report(`Au plus ${DIALOGUE_LIMITS.nodes} nœuds par dialogue.`); return; }
@@ -278,7 +278,7 @@ export function renderDialogueEditor(host: DialogueEditorHost, state: DialogueEd
   toolbar.setAttribute('aria-label', 'Outils du dialogue');
   toolbar.dataset.dlgToolbar = '';
   library.append(
-    h('p', { className: 'term-hint', textContent: 'Ce que disent ZIA et les autres IA, en nœuds. Quand ça commence : Orchestrer (« Lancer le dialogue »).' }),
+    h('p', { className: 'term-hint', textContent: 'Ce que disent ZIA et les autres IA, en nœuds. Ce qui lance un dialogue se choisit sur son Départ.' }),
     listHead, list);
   if (!shown.length) library.append(h('p', { className: 'term-hint', textContent: `${aiCast[chosenWho].name} n’a pas encore de dialogue : « ${add.textContent} » ou « Modèles… » en haut.` }));
 
@@ -806,7 +806,8 @@ function renderNode(dialogue: Dialogue, node: DialogueNode, state: DialogueEdito
     case 'cases': { const current = host.room(); if (current) box.append(...casesFields(current, node, set)); break; }
     case 'loop': { const current = host.room(); if (current) box.append(...loopFields(current, dialogue, node, set)); break; }
     case 'net': break;
-    case 'start': case 'end': break;
+    case 'start': box.append(...launchFields(dialogue, host)); break;
+    case 'end': break;
   }
   if (whoField) box.append(whoField);
   box.append(nameField);
@@ -822,7 +823,7 @@ function levelDialogues(room: Room, all: readonly Dialogue[], open: (id: string)
   box.dataset.dlgLevel = '';
   box.append(h('h3', { textContent: `Dialogues du niveau (${all.length})` }));
   if (!all.length) {
-    box.append(h('p', { className: 'term-hint', textContent: 'Un dialogue est une conversation en nœuds : messages, choix, réponse écrite, humeur. « ＋ Dialogue » en crée un ; Orchestrer le lance (« Lancer le dialogue »).' }));
+    box.append(h('p', { className: 'term-hint', textContent: 'Un dialogue est une conversation en nœuds : messages, choix, réponse écrite, humeur. « ＋ Dialogue » en crée un ; ce qui le lance se choisit sur son Départ.' }));
     return box;
   }
   const list = h('ul', { className: 'dlg-level-list' });
@@ -871,8 +872,7 @@ function renderDialogueSettings(room: Room, dialogue: Dialogue, state: DialogueE
       delete rest.who;
       commit(value === 'zia' ? rest : { ...rest, who: value as AiCastId }, dialogue.id);
     }, 'IA qui parle', 'dlg-dialogue-who')),
-    h('h4', { textContent: 'Lancé par (Orchestrer)' }),
-    starters.length ? h('ul', {}, ...starters.map(reaction => h('li', {}, reactionLink(reaction)))) : h('p', { className: 'term-hint', textContent: 'Aucune réaction ne le lance encore : dans Orchestrer, ajoutez l’action « Lancer le dialogue ».' }),
+    ...launchFields(dialogue, host),
     // Lot DG-3: nothing chosen, the inspector plays the dialogue.
     ...testFrom(dialogue, state, host),
     h('h4', { textContent: 'Envoie à la logique' }),

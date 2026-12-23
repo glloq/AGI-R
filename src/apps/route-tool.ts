@@ -91,6 +91,8 @@ const EQUIPMENT_PICTURES: Record<EquipmentFamily, string> = {
   // AC-4: a hand on a push button.
   actuator: g('<rect x="14" y="26" width="44" height="12" rx="2"/><circle cx="36" cy="22" r="6"/><path d="M36 4 V12 M31 8 L36 13 L41 8"/>'),
   platform: g('<rect x="8" y="24" width="56" height="8"/><path d="M16 24 V14 H56 V24"/>'),
+  belt: g('<rect x="6" y="16" width="60" height="14" rx="7"/><circle cx="13" cy="23" r="3"/><circle cx="59" cy="23" r="3"/><path d="M30 8 H44 M39 4 L44 8 L39 12"/>'),
+  robot: g('<rect x="14" y="14" width="44" height="18" rx="5"/><path d="M22 21 H50"/><circle cx="24" cy="36" r="4"/><circle cx="48" cy="36" r="4"/>'),
   minigame: g('<rect x="10" y="6" width="52" height="32" rx="3"/><path d="M18 30 V20 M14 25 H22"/><circle cx="48" cy="20" r="3"/><circle cx="54" cy="27" r="3"/>'),
   // SLIME-3: a ball with a tread, its two eyes.
   enemy: g('<circle cx="36" cy="22" r="17"/><path d="M32 6 V38 M40 6 V38"/><ellipse cx="25" cy="19" rx="3" ry="5" fill="#c9d1d6"/><ellipse cx="47" cy="19" rx="3" ry="5" fill="#c9d1d6"/>'),
@@ -315,9 +317,32 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
   };
   // Speakers and cameras (lots CO-7, CO-8): their own part of the side, the route tool off.
   let equipment: EquipmentFamily | undefined;
-  const equipmentSide = mountEquipmentSide(host);
+  const equipmentSide = mountEquipmentSide({ ...host, chooseLine: id => conveyorTool.choose(id) });
   sq<HTMLElement>('.route-side-main').append(equipmentSide.element);
-  // « Convoyeur par points » under « Industrie » (lot CONVOYEURS-1, docs/132).
+  // « Plateformes » in three tabs (TAPIS-3, greg 2026-12-23): what R-01 jumps on, every belt, the robots that travel.
+  const PLATFORM_TABS = [['platform', 'Plateformes'], ['belt', 'Tapis'], ['robot', 'Robots']] as const;
+  type PlatformTab = (typeof PLATFORM_TABS)[number][0];
+  const isPlatformTab = (family: EquipmentFamily | undefined): family is PlatformTab => PLATFORM_TABS.some(([key]) => key === family);
+  let platformTab: PlatformTab = 'platform';
+  const platformTabs = document.createElement('div');
+  platformTabs.className = 'surface-tabs platform-tabs';
+  platformTabs.setAttribute('role', 'tablist');
+  platformTabs.setAttribute('aria-label', 'Plateformes');
+  platformTabs.hidden = true;
+  for (const [key, label] of PLATFORM_TABS) {
+    const tab = document.createElement('button');
+    tab.type = 'button';
+    tab.textContent = label;
+    tab.dataset.platformTab = key;
+    tab.title = EQUIPMENT[key].help;
+    tab.setAttribute('role', 'tab');
+    tab.onclick = () => {
+      equipment = platformTab = key;
+      renderSide();
+    };
+    platformTabs.append(tab);
+  }
+  // « Tapis tracé par points » (lot CONVOYEURS-1, docs/132), over the belts laid ready.
   const conveyorTool = mountConveyorTool({
     room: host.room,
     commit: room => host.commit(room),
@@ -329,7 +354,11 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     ...(host.select ? { select: (id: string) => host.select!(id) } : {}),
   });
   // Above the family's models: the line drawn by points is the first thing offered.
-  equipmentSide.element.before(conveyorTool.element);
+  equipmentSide.element.before(platformTabs, conveyorTool.element);
+  // Another tab of the left column: its points leave the view, and come back with it.
+  if (typeof IntersectionObserver !== 'undefined') new IntersectionObserver(() => {
+    if (equipment === 'belt') conveyorTool.setOpen(equipmentSide.element.getClientRects().length > 0);
+  }).observe(equipmentSide.element);
   // « Lampes » (LUMIERE-1b): its two glowing lines open the tool of the lines on that model.
   equipmentSide.element.addEventListener('click', event => {
     const glow = (event.target as HTMLElement).closest<HTMLElement>('[data-equipment-glow]');
@@ -339,6 +368,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
   });
   for (const button of side.querySelectorAll<HTMLButtonElement>('[data-route-equipment]')) button.onclick = () => {
     equipment = button.dataset.routeEquipment as EquipmentFamily;
+    if (equipment === 'platform') equipment = platformTab;
     ductsOpen = false;
     doorsOpen = false;
     roomsOpen = false;
@@ -659,14 +689,16 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     }
     for (const button of side.querySelectorAll<HTMLButtonElement>('[data-route-tool]')) button.setAttribute('aria-pressed', String(active && button.dataset.routeTool === shownAsset));
     // The glowing lines belong to « Lampes » (LAMPES-1): its button stays pressed while they are drawn.
-    for (const button of side.querySelectorAll<HTMLButtonElement>('[data-route-equipment]')) button.setAttribute('aria-pressed', String(button.dataset.routeEquipment === equipment || (button.dataset.routeEquipment === 'light' && active && shownAsset === 'glow')));
+    for (const button of side.querySelectorAll<HTMLButtonElement>('[data-route-equipment]')) button.setAttribute('aria-pressed', String(button.dataset.routeEquipment === (isPlatformTab(equipment) ? 'platform' : equipment) || (button.dataset.routeEquipment === 'light' && active && shownAsset === 'glow')));
     sq<HTMLButtonElement>('[data-route-duct]').setAttribute('aria-pressed', String(ductsOpen));
     sq<HTMLButtonElement>('[data-route-doors]').setAttribute('aria-pressed', String(doorsOpen));
     sq<HTMLButtonElement>('[data-route-rooms]').setAttribute('aria-pressed', String(roomsOpen));
     sq<HTMLButtonElement>('[data-route-teleport]').setAttribute('aria-pressed', String(trapsOpen));
     for (const part of side.querySelectorAll<HTMLElement>('.route-free, .route-side-main > .route-models, .route-side > .route-list')) part.hidden = equipment !== undefined || ductsOpen || doorsOpen || roomsOpen || trapsOpen;
     equipmentSide.element.hidden = equipment === undefined;
-    conveyorTool.setOpen(equipment === 'industry' && !ductsOpen && !doorsOpen && !roomsOpen && !trapsOpen);
+    platformTabs.hidden = !isPlatformTab(equipment);
+    for (const tab of platformTabs.querySelectorAll<HTMLButtonElement>('[data-platform-tab]')) tab.setAttribute('aria-selected', String(tab.dataset.platformTab === equipment));
+    conveyorTool.setOpen(equipment === 'belt');
     if (conveyorTool.open) host.show3d?.();
     ductTool.setOpen(ductsOpen);
     // The ducts are set in the 3D view (lot CD-6): the « Plan 2D » in place of the view goes back to 3D.
@@ -699,7 +731,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
       return;
     }
     if (equipment) {
-      familyTitle.textContent = EQUIPMENT[equipment].name;
+      familyTitle.textContent = EQUIPMENT[isPlatformTab(equipment) ? 'platform' : equipment].name;
       equipmentSide.render(room, equipment);
       return;
     }
@@ -972,8 +1004,12 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     ducts: ductTool,
     /** The « Pièces » tool of the side (lot PIECES-1). */
     rooms: roomTool,
-    /** « Convoyeur par points » of « Industrie » (lot CONVOYEURS-1). */
-    conveyors: conveyorTool,
+    /** The belts of « Plateformes » opened on a line drawn by points (TAPIS-3). */
+    openBelt(line: string) {
+      platformTab = 'belt';
+      side.querySelector<HTMLButtonElement>('[data-route-equipment="platform"]')?.click();
+      conveyorTool.choose(line);
+    },
     hide() {
       active = false;
       ductsOpen = false;

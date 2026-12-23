@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { FIXED_LIGHTS } from '../content/light-budget';
+import { LAMP_CORE, SPOT_DECAY } from '../content/light-shape';
 import { AHEAD, CELL_ATTRIBUTE, CELL_DECLARATION, DUCT_CELL, roomMaskUniforms } from './room-mask';
 import { patchShader } from './shader-patch';
 import type { FaceTest } from './subdivide';
@@ -16,7 +17,7 @@ import type { FaceTest } from './subdivide';
  */
 
 /** Exponent of the distance decay, the one `RoomLights` gives its Three.js lights. */
-export const FIXED_DECAY = 1.2;
+export const FIXED_DECAY = SPOT_DECAY;
 
 /**
  * Largest edge (m) of a face of the static decor in a room that uses the fixed path: the light
@@ -34,6 +35,8 @@ export interface FixedLight {
   readonly range: number;
   /** A spot: unit vector from the lamp to its target, cosines of its cone and of its full-light cone. */
   readonly spot?: { readonly axis: T.Vector3; readonly coneCos: number; readonly penumbraCos: number };
+  /** A point lamp: share of its light above itself (`LAMP_UP` for a lamp of the ceiling, else 1). */
+  readonly up?: number;
   /** Room of the floor plan (index + 1, 0 outside or without a plan). */
   readonly room: number;
 }
@@ -45,7 +48,7 @@ const shared = {
   agiFixedCount: { value: 0 },
   agiFixedPosition: { value: vectors() },
   agiFixedColor: { value: vectors() },
-  /** Range, cosine of the cone (−2: a point lamp), cosine of the full-light cone, room. */
+  /** Range, cosine of the cone (−2: a point lamp), cosine of the full-light cone (a point lamp: its share upwards), room. */
   agiFixedShape: { value: Array.from({ length: FIXED_LIGHTS }, () => new T.Vector4(0, -2, -2, 0)) },
   agiFixedAxis: { value: vectors() },
   agiFixedRoomOn: roomMaskUniforms.agiRoomOn,
@@ -65,7 +68,7 @@ export function writeFixedLights(lights: readonly FixedLight[]) {
     if (light.color.r + light.color.g + light.color.b <= 0) continue;
     shared.agiFixedPosition.value[count]!.copy(light.position);
     shared.agiFixedColor.value[count]!.set(light.color.r, light.color.g, light.color.b);
-    shared.agiFixedShape.value[count]!.set(light.range, light.spot?.coneCos ?? -2, light.spot?.penumbraCos ?? -2, light.room);
+    shared.agiFixedShape.value[count]!.set(light.range, light.spot?.coneCos ?? -2, light.spot?.penumbraCos ?? light.up ?? 1, light.room);
     if (light.spot) shared.agiFixedAxis.value[count]!.copy(light.spot.axis);
     count++;
   }
@@ -119,6 +122,15 @@ vec3 agiFixedLight( vec3 point, vec3 normal, vec3 cell ) {
     // A strip light of a duct lights only over its duct (RENDU-3, room-mask.ts \`DUCT_LIGHT_MARK\`).
     if ( fract( shape.w ) > 0.3 && agiCell < ${(DUCT_CELL - 0.5).toFixed(1)} ) continue;
     vec3 toLight = agiFixedPosition[ i ] - point;
+    // A room's lamp: soft core and soft end (light-shape.ts lampFalloff), no root and no power.
+    if ( shape.y < -1.5 ) {
+      float squared = dot( toLight, toLight );
+      float reach = shape.x * shape.x;
+      if ( squared >= reach ) continue;
+      float soft = 1.0 - squared / reach;
+      sum += color * ( mix( shape.z, 1.0, clamp( toLight.y + 0.5, 0.0, 1.0 ) ) * max( dot( normal, toLight ), 0.0 ) * soft * soft / ( squared + reach * ${(LAMP_CORE ** 2).toFixed(6)} ) );
+      continue;
+    }
     float away = length( toLight );
     if ( shape.x > 0.0 && away >= shape.x ) continue;
     toLight /= max( away, 0.0001 );
@@ -129,7 +141,7 @@ vec3 agiFixedLight( vec3 point, vec3 normal, vec3 cell ) {
       edge = clamp( 1.0 - edge * edge, 0.0, 1.0 );
       lit *= edge * edge;
     }
-    if ( shape.y > -1.5 ) lit *= smoothstep( shape.y, shape.z, dot( - toLight, agiFixedAxis[ i ] ) );
+    lit *= smoothstep( shape.y, shape.z, dot( - toLight, agiFixedAxis[ i ] ) );
     sum += color * lit;
   }
   return sum;

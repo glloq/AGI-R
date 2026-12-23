@@ -760,6 +760,8 @@ export function startSession(
    * the phone and her bubbles by the speakers; loaded only in a level that uses her.
    */
   let ziaUi: ZiaUi | undefined;
+  /** What ZIA had already said when the play opened: anything later is news, even said before her window is loaded (LIENS-34). */
+  const ziaSaid = world.zia.state.seq;
   const usesZia = !options.editable && !options.autopilot && levelUsesZia(world.room);
   // Z-11 (greg 2026-12-12): the player's history of this level, on their machine, read by the logic.
   const playerHistory = !options.editable && !options.autopilot ? openPlayerHistory(world.room.id, world) : undefined;
@@ -1136,6 +1138,7 @@ export function startSession(
       if (signal.aborted) return;
       ziaUi = mountZiaUi(host, {
         world,
+        said: ziaSaid,
         insert: node => corner.insert(node),
         project: point => view.projectVisible(point),
         answer: (seq, choice) => { queue.push({ type: 'zia-answer', seq, choice }); wake(); },
@@ -1897,7 +1900,7 @@ export function startSession(
     if (world.slimeCues.length) {
       for (const { entity: id, event } of world.slimeCues) {
         const slime = entityById.get(id);
-        if (!running || !slime || event === 'loses' || options.editable || options.autopilot) continue;
+        if (!running || !slime || event === 'loses' || event === 'hits' || options.editable || options.autopilot) continue;
         const cue = SLIME_SOUNDS[event];
         const { gain, muffled } = soundPath(slime, world.player, audioBarriers, openForAudio, world.position(slime));
         if (gain > 0 && sounds.play(resolveCue(cue, slime.soundCues?.[cue]), undefined, gain, undefined, muffled, { source: id })) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);

@@ -73,14 +73,23 @@ export function subdivide(soup: Soup, maxEdge: number, wanted?: FaceTest): CutSo
   const centres: number[] = [];
   /** One cell: a triangle, or the two triangles of a parallelogram (their mean is its centre). */
   const push = (cell: readonly Corner[]) => {
-    const centre = [0, 1, 2].map(axis => cell.reduce((sum, item) => sum + item[0][axis]!, 0) / cell.length);
-    for (const item of cell) {
-      positions.push(...item[0]);
-      normals.push(...item[1]);
-      colors.push(...item[2]);
-      uvs.push(...item[3]);
-      feet.push(...item[4]);
-      centres.push(centre[0]! - item[0][0]!, centre[1]! - item[0][1]!, centre[2]! - item[0][2]!);
+    let x = 0, y = 0, z = 0;
+    for (const [at] of cell) {
+      x += at[0]!;
+      y += at[1]!;
+      z += at[2]!;
+    }
+    x /= cell.length;
+    y /= cell.length;
+    z /= cell.length;
+    // Tens of thousands of vertices in a large level: numbers pushed one by one, no list spread.
+    for (const [at, normal, color, uv, foot] of cell) {
+      positions.push(at[0]!, at[1]!, at[2]!);
+      normals.push(normal[0]!, normal[1]!, normal[2]!);
+      colors.push(color[0]!, color[1]!, color[2]!);
+      if (textured) uvs.push(uv[0]!, uv[1]!);
+      if (footed) for (const value of foot) feet.push(value);
+      centres.push(x - at[0]!, y - at[1]!, z - at[2]!);
     }
   };
   /** `total` triangles as they are: most of a level, so numbers only, no corner built. */
@@ -155,6 +164,11 @@ const mix = (o: readonly number[], u: readonly number[], v: readonly number[], d
 function grid([o, u, v, d]: readonly [Corner, Corner, Corner, Corner], maxEdge: number, push: (cell: readonly Corner[]) => void) {
   const nu = cells(length(o[0], u[0]), maxEdge);
   const nv = cells(length(o[0], v[0]), maxEdge);
+  // A normal, a colour is mostly the same at the four corners: nothing to mix.
+  const blend = ([1, 2, 3, 4] as const).map(slot => {
+    const [a, b, c, e] = [o[slot], u[slot], v[slot], d[slot]];
+    return same(a, b) && same(a, c) && same(a, e) ? () => a : (s: number, t: number) => mix(a, b, c, e, s, t);
+  });
   const point = (i: number, j: number): Corner => {
     let position: readonly number[];
     // Border points come from their edge alone (see the module comment).
@@ -165,7 +179,7 @@ function grid([o, u, v, d]: readonly [Corner, Corner, Corner, Corner], maxEdge: 
     else position = o[0].map((value, index) => value + (u[0][index]! - value) * (i / nu) + (v[0][index]! - value) * (j / nv));
     const s = i / nu;
     const t = j / nv;
-    return [position, mix(o[1], u[1], v[1], d[1], s, t), mix(o[2], u[2], v[2], d[2], s, t), mix(o[3], u[3], v[3], d[3], s, t), mix(o[4], u[4], v[4], d[4], s, t)];
+    return [position, blend[0]!(s, t), blend[1]!(s, t), blend[2]!(s, t), blend[3]!(s, t)];
   };
   const row = (j: number) => Array.from({ length: nu + 1 }, (_, i) => point(i, j));
   // Each point is shared by up to four cells: computed once.

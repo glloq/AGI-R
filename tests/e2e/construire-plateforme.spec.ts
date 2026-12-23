@@ -73,6 +73,7 @@ test('plateforme mobile : seule, plusieurs points tracés en bleu, circuit, puis
   await expect(page.locator('[data-jump-labels] [data-jump-label="route-1"]')).toHaveText('vers le point 1');
   await sheet.locator('[data-route-add]').click();
   await expect(sheet.locator('[data-route-points]')).toHaveAttribute('data-route-points', '2');
+  await sheet.locator('.platform-figures > summary').click();
   await expect(sheet.locator('[data-route-point="1:x"]')).toHaveValue('4');
   // The second point goes up 50 cm.
   await sheet.locator('[data-route-point="1:y"]').fill('0.5');
@@ -110,6 +111,7 @@ test('plateforme mobile : les points se tirent dans la vue, chaque point a sa vi
   const sheet = page.locator('[data-form-settings="platform"]');
   await unfold(page);
   await sheet.locator('[data-platform-move="cycle"]').click();
+  await sheet.locator('.platform-figures > summary').click();
   await expect(sheet.locator('[data-route-point="0:x"]')).toHaveValue('2');
 
   // On the ground: the dot moves the point across, its height stays.
@@ -215,6 +217,7 @@ test('tremplin : sa carte le pose, sa fiche « Tremplin » règle 0,5 / 1 / 1,5 
   await expect(page.locator('[data-form-settings="platform"] .platform-spring [data-spring-height="0.5"]')).toHaveAttribute('aria-pressed', 'true');
   // The toboggan and the belt laid on the floor.
   await side.locator('[data-equipment-model="prefab:slide"]').click();
+  await left.locator('[data-platform-tab="belt"]').click();
   await side.locator('[data-equipment-model="floor-belt"]').click();
   await expect(canvas).toHaveAttribute('data-edit-selection', /^floor-belt(-\d+)?$/);
   await expect(side.locator('[data-equipment-item]').last()).toContainText('Tapis roulant au sol');
@@ -318,6 +321,7 @@ test('tapis roulant : prolongé tout droit puis en virage depuis sa fiche', asyn
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Plateformes');
+  await left.locator('[data-platform-tab="belt"]').click();
   await left.locator('[data-equipment-side] [data-equipment-model="floor-belt"]').click();
   const belt = page.locator('[data-form-settings="belt"]');
   await expect(belt).toHaveAttribute('data-belt-pieces', '1');

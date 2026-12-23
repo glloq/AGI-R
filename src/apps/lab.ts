@@ -16,6 +16,7 @@ import { modelsMarkup, mountModels } from './studio-models';
 import { readRoom, roomSchema } from '../content/room-migrations';
 import { describeError } from '../content/validation-messages';
 import { GAME_IMAGE_MAX } from '../content/texture-optimize';
+import { labParam as params, takeSceneAhead } from './lab-ahead';
 import { loadRoomLots } from './room-lots';
 import { startSession } from './session';
 import { mountPlayWarmup } from './play-warmup';
@@ -44,9 +45,11 @@ const ATELIERS = {
   sons: '[data-sounds-mode]',
 } as const;
 
+/** The room of a scene: the one already asked for with the page, else its own request. */
+const openScene = async (scene: LabScene, station?: string) =>
+  await takeSceneAhead(scene.key, station)?.catch(() => undefined) ?? scene.load(station);
+
 export function mount(host: HTMLElement) {
-  const params = (name: string) => new URLSearchParams(location.search).get(name)
-    ?? new URLSearchParams(location.hash.split('?')[1]).get(name);
   // A scene, or a station of a presentation room (the former scene keys keep working).
   const requested = resolveLabScene(params('scene')) ?? { scene: labCatalog[0]! };
   const initial = requested.scene;
@@ -178,7 +181,7 @@ export function mount(host: HTMLElement) {
     const station = currentStation;
     let room: unknown;
     try {
-      room = await selected.load(station);
+      room = await openScene(selected, station);
       // Before the view, which would otherwise build parts of its picture twice (docs/162).
       await loadRoomLots([room as Room]);
     } catch (error) {
@@ -629,7 +632,7 @@ export function mount(host: HTMLElement) {
     // Fetched while the scene is read, not after; a failure is told by `ensureEditing` below.
     void import('./lab-editing').catch(() => undefined);
     try {
-      room = readRoom(await selected.load(currentStation));
+      room = readRoom(await openScene(selected, currentStation));
     } catch {
       return token === generation && mounted ? reset() : false;
     }

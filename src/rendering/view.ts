@@ -8,11 +8,13 @@ import { ACTIVE_GLOW, blinkOn, blinkPhase, blinks, nightGlow } from '../content/
 import { BOOT_SLICE_MS, bootPacing, nextPaint, sliceGap } from '../loading/browser';
 import { castsShadow, drawnInPlay, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, markStanding, receivesShadow, STATIC_ZONE, TURNING_PART, type Indicator } from './kit/scene';
 import { fixedPosters } from '../content/static-entity';
+import { unseenVolume } from '../content/unseen-volumes';
 import { PushedShadows } from './pushed-shadows';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
 import { lampPower, ROBOT_LAMP, robotLampEmitter } from '../runtime/lighting';
 import { HEAD_LAMP_PENUMBRA, visualAngle, visualRange } from '../content/light-shape';
 import { aimRange, REST_AIM, ROBOT_MODES } from '../runtime/robot-body';
+import { FOLDED_NEAR, leanPitch } from '../runtime/head-sight';
 import type { PhotoProjection, RobotPhoto, SlideAdjust } from './robot-photo';
 import { photoProjection } from './no-photo';
 import { visuals } from './visuals';
@@ -56,8 +58,6 @@ import { BASE_FLOOR, groundAt, isSlope, STEP_HEIGHT, stairSteps, surfaceUnder } 
 /** Lab debug layers (colliders, lights, zones, optics): their module loads when one is first ticked. */
 type DebugModule = typeof import('./debug-layers');
 /** Volumes that only the editor shows: trigger zones and hidden teleports. */
-const volume = (entity: Entity) => (entity.mechanism?.type === 'zone' && !entity.mechanism.pit && !entity.mechanism.checkpoint) || entity.mechanism?.type === 'teleport'
-  || entity.mechanism?.type === 'part-merge' || entity.mechanism?.type === 'part-exit';
 /** A machine of a production line (docs/161): its parts follow what it does. */
 const lineMachine = (entity: Entity) => entity.mechanism?.type === 'part-source' || entity.mechanism?.type === 'part-station' || entity.mechanism?.type === 'part-arm';
 function workOf(entity: Entity, world: World): RigWork | undefined {
@@ -844,8 +844,6 @@ export class View {
   private sizeRobot(scale: number) {
     if (this.robot.scale.x === scale) return;
     this.robot.scale.setScalar(scale);
-    this.camera.near = 0.1 * Math.min(1, scale);
-    this.camera.updateProjectionMatrix();
     // Read by the browser tests.
     this.expose('robotScale', String(scale));
     this.changes++;
@@ -1102,7 +1100,7 @@ export class View {
       const { entity, object } = item;
       // Edit mode shows the document: every entity (hidden markings too) at its authored place.
       // A piece being tried (« Essayer ») stays shown even where the view cuts its wall away.
-      object.visible = (this.editable ? !this.hiddenIds.has(entity.id) && (!this.cutIds.has(entity.id) || this.trials.has(entity.id)) : !volume(entity) && world.visible(entity)) && item.shown !== false;
+      object.visible = (this.editable ? !this.hiddenIds.has(entity.id) && (!this.cutIds.has(entity.id) || this.trials.has(entity.id)) : !unseenVolume(entity) && world.visible(entity)) && item.shown !== false;
       // An animated visual is where its animation puts it (an entity being dragged in the editor comes first).
       let [x, y, z] = this.editable ? item.place ?? entity.position : item.place ?? world.position(entity);
       const dragged = this.editable ? this.previews.get(entity.id) : undefined;
@@ -1265,7 +1263,7 @@ export class View {
       if (item.rig && !item.posed) {
         // Parts and clips follow the inputs over simulation time (deterministic, visual only).
         const value = world.inputValue(entity.id, 'value');
-        const { changed, moving } = item.rig.update(world.active(entity.id), value, world.seconds);
+        const { changed, moving } = item.rig.update(world.active(entity.id), value, world.seconds, workOf(entity, world));
         if (moving) this.changes++;
         if (changed) {
           this.shadowMoved(entity, object);
@@ -1502,13 +1500,16 @@ export class View {
     express(look.mood ?? NEUTRAL_MOOD);
     // The lamp is in the head, on the camera and projector axis: it follows the head as drawn
     // (aim, neck and the moods that turn, raise or nod it), up and down as well as aside (greg).
-    this.placeLamp(this.drawnHead.aim, this.drawnHead.lift, ROBOT_MODES[world.body.mode].ahead);
+    const lampLift = this.drawnHead.lift - world.headDip / size;
+    const [lampYaw, headPitch, lampRoll] = this.drawnHead.aim;
+    const lampAim = [lampYaw, leanPitch(headPitch, world.headTilt), lampRoll];
+    this.placeLamp(lampAim, lampLift, ROBOT_MODES[world.body.mode].ahead);
     if (this.lamp.castShadow) {
       // The lamp's shadow follows the robot: redrawn when the lit robot has moved or turned, or a
       // door leaf has moved (a door shut in front of a still robot stops its light).
       let leaves = '';
       for (const progress of this.leaves.values()) leaves += `${progress.toFixed(2)},`;
-      const key = lamp ? `${world.player.map(value => value.toFixed(3)).join(',')}|${world.heading.toFixed(3)}|${this.drawnHead.lift.toFixed(3)}|${this.drawnHead.aim.map(value => value.toFixed(3)).join(',')}|${leaves}` : 'off';
+      const key = lamp ? `${world.player.map(value => value.toFixed(3)).join(',')}|${world.heading.toFixed(3)}|${lampLift.toFixed(3)}|${lampAim.map(value => value.toFixed(3)).join(',')}|${leaves}` : 'off';
       if (key !== this.lampShadowKey) {
         this.lampShadowKey = key;
         this.dirtyLights.add(this.lamp);
@@ -1647,10 +1648,15 @@ export class View {
     }
     const shots = world.lasers?.shots;
     if (this.laserShow) this.laserShow.update(shots ?? [], this.laserTicks, this.camera, look.laser, this.rig.headSide, this.robot.visible && this.placeholder.visible);
-    else if (look.laser !== undefined || shots?.length) void this.loadLaser();
+    else if (look.laser !== undefined || shots?.length || world.slimes?.armed) void this.loadLaser();
     const fov = shot ? shot.fov : zoom;
-    if (this.camera.fov !== fov) {
+    // Folded, the eye comes within 3 cm of a wall (a duct): what is that near is drawn too, or the
+    // view opens through the wall. Measured to the corners of a 21:9 picture.
+    const near = (hideRobot && !shot && ROBOT_MODES[world.body.mode].folded ? FOLDED_NEAR : 0.1) * Math.min(1, size);
+    if (this.camera.fov !== fov || this.camera.near !== near) {
       this.camera.fov = fov;
+      this.camera.near = near;
+      this.expose('cameraNear', String(near));
       this.camera.updateProjectionMatrix();
     }
     this.hideUnseen(world);
@@ -1696,7 +1702,7 @@ export class View {
   censusRoots() {
     return {
       entities: [...this.dynamic, ...this.packed]
-        .filter(item => !volume(item.entity) && drawnInPlay(item.entity))
+        .filter(item => !unseenVolume(item.entity) && drawnInPlay(item.entity))
         .map(item => ({ id: item.entity.id, object: item.object })),
       global: [
         { id: 'robot', label: 'Robot R-01', object: this.robot as T.Object3D },
@@ -2119,7 +2125,7 @@ export class View {
       this.scene.add(marker.object);
       return true;
     }
-    if (volume(entity)) {
+    if (unseenVolume(entity)) {
       // Trigger volumes and hidden teleports (PL-11) are invisible in play; the editor shows a
       // translucent box with its edges (purple for a teleport).
       const colour = entity.mechanism?.type === 'teleport' ? 0xc58cff : 0x4cd9ff;
@@ -2747,7 +2753,7 @@ export class View {
     camera.updateMatrixWorld();
     const marks: T.Object3D[] = [this.gizmo.group, this.selection, this.ghost, this.wires, this.guides, this.handles, this.jumps, this.aims, this.robotGhosts, ...(this.pivot ? [this.pivot.group] : []),
       // The volumes only the editor shows: trigger zones, hidden teleports.
-      ...this.dynamic.filter(({ entity }) => volume(entity)).map(({ object }) => object)];
+      ...this.dynamic.filter(({ entity }) => unseenVolume(entity)).map(({ object }) => object)];
     const shown = marks.filter(mark => mark.visible);
     const walls = this.dynamic.filter(({ entity, object }) => !object.visible && this.cutIds.has(entity.id) && !this.hiddenIds.has(entity.id));
     for (const mark of shown) mark.visible = false;
@@ -3139,6 +3145,13 @@ export class View {
       if (mesh.castShadow && !casters.has(casterKind(mesh))) casters.set(casterKind(mesh), mesh);
     });
     for (const [id, kinds] of unlit) if (kinds.size > 1) for (const [kind, mesh] of kinds) meshes.set(`${id}|${kind}`, mesh);
+    // What came after the first frame and was never drawn yet (the battery cells on the robot's back)
+    // has no program: it would link in the middle of play, the first time it is seen.
+    const undrawn = new Map<string, T.Mesh>();
+    for (const [id, kinds] of unlit) if (kinds.size === 1) for (const [kind, mesh] of kinds) {
+      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      if (materials.some(material => !(this.renderer.properties.get(material) as { currentProgram?: unknown }).currentProgram)) undrawn.set(`${id}|${kind}`, mesh);
+    }
     // Compiled beside the page where the browser can; elsewhere, and for the set on screen, the
     // first draw does it all.
     const parallel = this.renderer.extensions.has('KHR_parallel_shader_compile');
@@ -3151,7 +3164,8 @@ export class View {
         this.warmOwed.push({ id, mesh, lights, caster });
         this.changes++;
       };
-      for (const [key, mesh] of meshes) {
+      // Unlit: the set on screen is enough, the lights change nothing for them.
+      for (const [key, mesh] of sets[0]![0] === withLamp && sets[0]![1] === count ? [...meshes, ...undrawn] : meshes) {
         if (!count && this.warmed.has(`${this.profile}|${key}|${withLamp}`)) continue;
         if (!count && (!parallel || withLamp === lamp)) {
           owe(key, mesh);

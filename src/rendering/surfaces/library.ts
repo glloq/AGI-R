@@ -3,7 +3,6 @@ import { GrainTextures } from '../material-grain';
 import { MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, Texture } from 'three';
 import { finishDefaults, surfaceMaterials, type ProceduralMaterialId } from '../../content/surface-materials';
 import { paintMissing, paintSurface } from './procedural';
-import { patchTones } from '../bd-tones';
 import { patchFeet } from '../ink-feet';
 import { patchMapRelief, pilotReliefApplies } from './relief-pilot';
 import { previewSurfaceDepth, previewSurfaceGrain } from './surface-preview';
@@ -74,8 +73,8 @@ export class SurfaceLibrary {
     // « Reflectivity » (saved as `metalness`): the face keeps its colour, its highlight grows.
     applyReflectivity(material, metal ?? defaults.metalness);
     material.name = `surface:${key}`;
-    // Flat tones of the comic look on walls, floors and ceilings, like on the objects (ADR 0135).
-    if (!(this.preview.smoothLight && !emission && Object.hasOwn(surfaceMaterials, id))) patchTones(material);
+    // No flat tones on walls, floors and ceilings (LUMIERE-3, docs/170, ADR 0242): on a large plain
+    // face each step of the light draws a ring round its lamp. The objects keep them (bd-tones.ts).
     patchFeet(material);
     this.materials.set(key, material);
     return material;

@@ -365,6 +365,13 @@ export function mountLabEditing(lab: LabEditingHost) {
     // The robot's settings (greg 2026-12-11): a recharge station put in the view; its animations in « Animer ».
     addStation: () => catalogAdd('capsule-station'),
     addPiece: value => catalogAdd(value),
+    // « Modifier les points » of a belt drawn by points (TAPIS-3): Outils › Plateformes › Tapis, that belt chosen.
+    openBelt: line => {
+      if (!editor.editing) return;
+      host.querySelector<HTMLButtonElement>('[data-left-tab="tools"]')?.click();
+      toolsTab.showPanel();
+      editor.openBelt(line);
+    },
     editLight: editView,
     openLights: () => void lightingPanel.open(),
     openLogic,

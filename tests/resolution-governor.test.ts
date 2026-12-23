@@ -108,4 +108,23 @@ describe('résolution adaptative (ordonnanceur de qualité)', () => {
     governor.reset();
     expect(governor.factor).toBe(1);
   });
+
+  it('espace ses essais quand le palier regagné se perd peu après (côté chargé de la halle, puis l’autre)', () => {
+    const governor = new ResolutionGovernor();
+    // Ten seconds on the light side, which holds the full size, then four on the heavy one.
+    const swing = (seconds: number) => {
+      const before = governor.changes;
+      for (let i = 0; i < seconds / 14; i++) {
+        play(governor, machine(60), 10);
+        play(governor, machine(30), 4);
+      }
+      return governor.changes - before;
+    };
+    const early = swing(140);
+    swing(420);
+    expect(swing(140)).toBeLessThan(early / 2);
+    // The full size comes back, and is kept, once the level holds it.
+    play(governor, machine(60), 240);
+    expect(governor.factor).toBe(1);
+  });
 });

@@ -5,6 +5,7 @@
  */
 import { descendants } from '../content/hierarchy';
 import type { Entity } from '../content/room';
+import { unseenVolume } from '../content/unseen-volumes';
 import { isDuctRoof } from '../content/floor-plan-ducts';
 
 const KEY = 'agi-r-view-aids';
@@ -20,10 +21,11 @@ export function ceilingsOf(entities: readonly Entity[]): string[] {
 
 /**
  * A volume that detects R-01 (doors, screens, announcements, ducts), drawn as a translucent box in
- * the editor only (« Zones de détection »). Holes and checkpoints are drawn in play too: not here.
+ * the editor only (« Zones de détection »), and where a production line merges or takes its parts
+ * away (docs/169). Holes and checkpoints are drawn in play too: not here; teleports stay shown.
  */
-export function isDetectionZone({ mechanism }: Entity) {
-  return mechanism?.type === 'zone' && !mechanism.pit && !mechanism.checkpoint;
+export function isDetectionZone(entity: Pick<Entity, 'mechanism'>) {
+  return unseenVolume(entity) && entity.mechanism?.type !== 'teleport';
 }
 
 export interface ViewAids {

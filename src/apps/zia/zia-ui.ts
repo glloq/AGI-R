@@ -21,6 +21,8 @@ import type { World } from '../../runtime/world';
 
 export interface ZiaUiOptions {
   readonly world: World;
+  /** The last message known when the play opened: the later ones are announced, even those written while this window was loading. */
+  readonly said: number;
   /** Puts the network icon in the player's corner. */
   insert(node: HTMLElement): void;
   /** Client coordinates of a point of the world in view, or undefined. */
@@ -193,7 +195,7 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
   const bubbles = el('div', 'zia-bubbles');
   host.append(notify, phone, bubbles);
 
-  let seen = zia.state.seq;
+  let seen = options.said;
   let unread = 0;
   let network: ZiaNetwork | -1 = -1;
   let notifying: { post: ZiaPost; until: number } | undefined;

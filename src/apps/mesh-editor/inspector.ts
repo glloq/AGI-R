@@ -354,12 +354,15 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
     stopMotion();
     const since = performance.now() / 1000;
     element.dataset.meshClipPlaying = id;
+    const { id: played } = model.asset;
     const step = () => {
       const clip = model.asset.config.clips.find(item => item.id === id);
-      if (model.mode !== 'configure' || !clip) { stopMotion(); return; }
-      const time = Math.min(clipDuration(clip), performance.now() / 1000 - since);
-      showClip(id, time);
-      if (time >= clipDuration(clip)) stopMotion();
+      if (model.mode !== 'configure' || model.asset.id !== played || !clip || element.closest('[hidden]')) { stopMotion(); return; }
+      const duration = clipDuration(clip), passed = performance.now() / 1000 - since;
+      // A loop goes on until « Arrêter », as in the game while its input is on.
+      const loops = clip.input === 'loop';
+      showClip(id, loops ? passed % duration : Math.min(duration, passed));
+      if (!loops && passed >= duration) { stopMotion(); draw(); }
     };
     step();
     if (element.dataset.meshClipPlaying === id) motion = setInterval(step, 50);
@@ -878,7 +881,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
           'Une clé à l’instant montré (entre deux clés), sinon une seconde après la dernière', { meshClipKeyAdd: clip.id })),
       h('label', { className: 'mesh-field' }, h('span', { textContent: 'Essayer' }), time),
       h('div', { className: 'mesh-row' },
-        button(playing ? 'Arrêter' : 'Jouer', () => { if (playing) stopMotion(); else playClip(clip.id); draw(); }, `Joue le clip de 0 à ${duration} s dans la vue`, { meshClipPlay: clip.id }),
+        button(playing ? 'Arrêter' : 'Jouer', () => { if (playing) stopMotion(); else playClip(clip.id); draw(); }, clip.input === 'loop' ? 'Joue le clip en boucle dans la vue, jusqu’à « Arrêter »' : `Joue le clip de 0 à ${duration} s dans la vue`, { meshClipPlay: clip.id }),
         button('Retirer le clip', () => { stopMotion(); clipTimes.delete(clip.id); model.removeClip(clip.id); }, 'Les pièces restent mobiles, chacune suit de nouveau l’entrée seule', { meshClipRemove: clip.id })));
     section.dataset.meshClip = clip.id;
     return section;
@@ -969,5 +972,11 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
     }
   }
 
-  return { element, draw, syncPreview };
+  /** Plays a clip just opened, its button saying so. */
+  function play(id: string) {
+    playClip(id);
+    draw();
+  }
+
+  return { element, draw, syncPreview, play };
 }
