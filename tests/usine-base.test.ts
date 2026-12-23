@@ -29,6 +29,26 @@ describe('base Zindustriel', () => {
     for (const route of room.routes ?? []) expect(routeSchema.safeParse(route).success, route.id).toBe(true);
   });
 
+  it('gives the camera the same obstacles whether it looks at the whole level or around R-01', () => {
+    const world = new World(room);
+    let blocked = 0;
+    for (const { id } of plan.rooms.slice(0, 14)) {
+      const from = middle(id);
+      const around = world.obstructionAround(from, 3, 'camera');
+      for (let turn = 0; turn < 40; turn++) {
+        const yaw = turn * 0.7;
+        const pitch = (turn % 7) * 0.2;
+        const end: [number, number, number] = [from[0] + 3 * Math.sin(yaw) * Math.cos(pitch), from[1] + 3 * Math.sin(pitch), from[2] + 3 * Math.cos(yaw) * Math.cos(pitch)];
+        for (const margin of [0, 0.07]) {
+          const free = around(from, end, margin);
+          expect(free, `${id}, ${turn}`).toBe(world.obstruction(from, end, margin, undefined, 'camera'));
+          if (free < 1) blocked++;
+        }
+      }
+    }
+    expect(blocked).toBeGreaterThan(100);
+  });
+
   it('keeps its free places empty behind five shut doors', () => {
     const doors = plan.doors.filter(door => door.id.startsWith('porte-libre-'));
     expect(doors).toHaveLength(5);

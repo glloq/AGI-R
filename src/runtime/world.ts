@@ -3869,6 +3869,34 @@ export class World {
     return fraction;
   }
 
+  /**
+   * `obstruction` for many segments that leave one point, none longer than `reach`: the camera tries
+   * up to a hundred of them per frame, and only what stands around R-01 can stop one.
+   */
+  obstructionAround(centre: Position, reach: number, layer: SightLayer) {
+    const near: { readonly at: Position; readonly size: Position; readonly angle: number }[] = [];
+    for (const entity of this.layers[layer]) {
+      const [x, y, z] = this.where(entity);
+      const { size } = entity;
+      const angle = this.blocks.angle(entity);
+      // A turned box stays within half its diagonal; the 10 cm leave room for the margins asked.
+      const wide = angle ? Math.hypot(size[0], size[2]) : size[0];
+      const deep = angle ? wide : size[2];
+      const gap = Math.hypot(
+        Math.max(0, Math.abs(x - centre[0]) - wide / 2), Math.max(0, Math.abs(y - centre[1]) - size[1] / 2), Math.max(0, Math.abs(z - centre[2]) - deep / 2),
+      );
+      if (gap <= reach + 0.1 * Math.SQRT2) near.push({ at: [x, y, z], size, angle });
+    }
+    return (start: Position, end: Position, margin = 0) => {
+      let fraction = 1;
+      for (const { at, size, angle } of near) {
+        const contact = intersectTurnedBox(start, end, at, size, angle, margin);
+        if (contact !== null) fraction = Math.min(fraction, contact);
+      }
+      return fraction;
+    };
+  }
+
   get heldObject() {
     return this.gripper.held;
   }

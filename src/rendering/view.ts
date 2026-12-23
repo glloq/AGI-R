@@ -1590,7 +1590,7 @@ export class View {
       // Editor: the camera is free; the walls and ceiling in the way are cut away below.
       const placed = this.editable && this.focus
         ? placeOrbit(target.toArray(), orbit, undefined, () => 1)
-        : placeOrbit(target.toArray(), orbit, this.interior, (a, b, margin) => world.obstruction(a, b, margin, undefined, 'camera'));
+        : placeOrbit(target.toArray(), orbit, this.interior, world.obstructionAround(target.toArray(), orbit.distance, 'camera'));
       // Smooth camera: eases towards the placement (no snapping when a wall forces a new view),
       // jumps on teleports and large changes. Frames continue only until it has settled.
       const now = performance.now();

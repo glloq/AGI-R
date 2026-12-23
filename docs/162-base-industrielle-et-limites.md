@@ -44,6 +44,10 @@ Après ce lot, greg mesure environ deux tiers de ralentissement en moins sur son
 
 Restent la préparation des programmes graphiques, l'arrivée du modèle de R-01 (environ 80 ms) et l'ouverture du son.
 
+greg mesure ensuite 19,8 et 29 images par seconde (réglages 20 et 30), avec quelques petits ralentissements. Faire apparaître une pièce n'en cause pas : quelques millisecondes la première fois. Deux autres causes sont corrigées :
+- la caméra qui cherche une place près des murs essayait jusqu'à une centaine de directions, chacune contre tous les objets du niveau. Elle ne regarde plus que ce qui entoure R-01 (`World.obstructionAround`), avec le même résultat. Script d'une image dans l'open space, le bureau RH et le local serveurs : 19 → 5 ms ;
+- le moniteur de ressources continuait d'analyser le niveau en jeu : l'attente double après chaque analyse, jusqu'à une minute, tant que le niveau ne change pas.
+
 ## La limite de travail
 
 | | Avant | Maintenant |

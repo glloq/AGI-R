@@ -59,8 +59,10 @@ const DEBOUNCE_MS = 250;
 /**
  * At least this long between two analyses of the same level whose picture alone changed: while it
  * starts, its textures and meshes reach the GPU for seconds, and each analysis stops the game a moment.
+ * Doubled after each of them, up to the longest: a level that is played keeps moving its picture.
  */
 const PICTURE_MS = 1500;
+const PICTURE_LONGEST_MS = 60_000;
 
 /**
  * The Resource Monitor's controller (docs/51 § 11): the one place that analyses the level and
@@ -79,6 +81,7 @@ export class ResourceMonitor {
   private gzipRatio: number | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private analysedAt = 0;
+  private pictureWait = PICTURE_MS;
   private readonly listeners = new Set<() => void>();
   private disposed = false;
   /** Profile tried in the modal without a document to store it in (playing a scene). */
@@ -110,7 +113,7 @@ export class ResourceMonitor {
     if (this.timer !== undefined) clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       this.timer = undefined;
-      const rest = this.pictureOnly() ? this.analysedAt + PICTURE_MS - performance.now() : 0;
+      const rest = this.pictureOnly() ? this.analysedAt + this.pictureWait - performance.now() : 0;
       // Asked again on its own: at rest, nothing else would.
       if (rest > 0) this.timer = setTimeout(() => { this.timer = undefined; this.analyse(); }, rest);
       else this.analyse();
@@ -153,6 +156,7 @@ export class ResourceMonitor {
       if (Math.round(before ?? -1) !== Math.round(after ?? -1)) this.change = { before, after, at: performance.now() };
     } else if (!known || known.room.id !== room.id) this.change = undefined;
     const spent = performance.now() - started;
+    this.pictureWait = !force && this.pictureOnly() ? Math.min(PICTURE_LONGEST_MS, this.pictureWait * 2) : PICTURE_MS;
     this.analysedAt = performance.now();
     this.cost.analyses++;
     this.cost.lastMs = spent;

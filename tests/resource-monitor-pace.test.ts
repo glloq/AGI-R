@@ -23,13 +23,13 @@ it('Resource Monitor : une image qui se charge n’est pas analysée à chaque t
     monitor.invalidate();
     vi.advanceTimersByTime(500);
   }
-  expect(monitor.cost.analyses).toBeGreaterThan(2);
-  expect(monitor.cost.analyses).toBeLessThanOrEqual(5);
+  // At 1.5 s, then 3 s later: each wait is twice the one before.
+  expect(monitor.cost.analyses).toBe(3);
   // The last picture is analysed without being asked again.
   const before = monitor.cost.analyses;
   textures++;
   monitor.invalidate();
-  vi.advanceTimersByTime(2000);
+  vi.advanceTimersByTime(7000);
   expect(monitor.cost.analyses).toBe(before + 1);
   room = { ...room };
   monitor.invalidate();
