@@ -39,7 +39,7 @@ Un robot reste un seul objet dessiné, plus son contour.
 
 ## 3. Dans le Lab
 
-- Outils › Industrie : AGV, Quadrupède, Aspirateur, Drone.
+- Outils › Interactions › Plateformes › Robots (TAPIS-3, docs/168) : Robot chien, Drone, Aspirateur, AGV, AGV porte-palette, Camion autonome.
 - Fiche du robot › « Déplacement » : À l'arrêt, Tout seul, Sur signal, R-01 dessus (AGV). Points
   tirés dans la vue (Maj : en hauteur) ou écrits. Un robot qui se déplace ne se pousse plus et ne se
   prend plus.

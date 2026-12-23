@@ -81,6 +81,26 @@ export function squaredPoints(points: readonly LinePoint[]): LinePoint[] {
   return out;
 }
 
+/**
+ * The points a click at `to` adds after `points` (TAPIS-3): a corner first when it is off the
+ * axes, on the side that keeps the line possible (never a half-turn when the other corner works);
+ * or why it adds none.
+ */
+export function nextPoints(points: readonly LinePoint[], to: LinePoint): { added: LinePoint[] } | { reason: string } {
+  const last = points.at(-1);
+  const usual = squaredPoints([...(last ? [last] : []), to]).slice(last ? 1 : 0);
+  if (!last || !usual.length) return { added: usual };
+  const reasonOf = (added: readonly LinePoint[]) => lineProblem({ points: squaredPoints([...points, ...added]) });
+  const reason = reasonOf(usual);
+  if (!reason) return { added: usual };
+  if (usual.length === 2) {
+    const [corner, end] = usual as [LinePoint, LinePoint];
+    const other: LinePoint = corner[0] === last[0] ? [end[0], last[1], last[2]] : [last[0], last[1], end[2]];
+    if (!reasonOf([other, end])) return { added: [other, end] };
+  }
+  return { reason };
+}
+
 /** What keeps a line from being laid, in the author's words; undefined when it is fine. */
 export function lineProblem(line: Pick<ConveyorLine, 'points'>): string | undefined {
   const points = line.points;

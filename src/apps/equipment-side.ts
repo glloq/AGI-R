@@ -15,6 +15,8 @@ export interface EquipmentHost {
   select?(id: string): void;
   /** Chooses it, then starts a reaction in « Orchestrer »: what commands it, or what it commands. */
   automate?(id: string, next: 'do' | 'when'): void;
+  /** A belt drawn by points, chosen in the list: its points show in the view (TAPIS-3). */
+  chooseLine?(line: string): void;
 }
 
 const escape = (text: string) => text.replace(/[&<>"]/g, char => `&${({ '&': 'amp', '<': 'lt', '>': 'gt', '"': 'quot' } as Record<string, string>)[char]};`);
@@ -51,7 +53,7 @@ ${family === 'light' ? `
         <button type="button" data-equipment-glow="veilleuses" title="Points lumineux le long d’un tracé, au sol ou sur un mur : brillent sans éclairer">Veilleuses</button>
         <button type="button" data-equipment-glow="bandeau" title="Bande lumineuse continue le long d’un tracé : brille sans éclairer">Bandeau LED</button></div></section>` : ''}
       <section class="route-list"><h4 data-equipment-title>${spec.name} de la salle (${items.length})</h4><ul>${items.length ? items.map(item => `<li class="route-equipment-item">
-        <button type="button" class="route-item" data-equipment-item="${item.id}" title="Choisir « ${escape(item.label)} » dans la vue">
+        <button type="button" class="route-item" data-equipment-item="${item.id}"${item.line ? ` data-conveyor-line="${escape(item.line)}"` : ''} title="Choisir « ${escape(item.label)} » dans la vue">
           <span class="route-item-name">${escape(item.label)}${item.detail ? `<small>${escape(item.detail)}</small>` : ''}${item.pair ? `<small data-equipment-pair${item.lonely ? ' data-warn' : ''}>${escape(item.pair)}</small>` : ''}${item.tags?.length ? `<small data-equipment-tags>${item.tags.join(' · ')}</small>` : ''}${item.kind === 'item' || !spec.next ? '' : `<small data-equipment-tie${item.wires + item.reactions ? '' : ' data-warn'}>${equipmentTie(item, family)}</small>`}</span></button>
         ${spec.next ? `<button type="button" class="route-equipment-automate" data-equipment-automate="${item.id}" title="${spec.next === 'do' ? 'Ouvrir « Orchestrer » : ce qui le déclenche' : 'Ouvrir « Orchestrer » : ce qu’il déclenche'}">⚡</button>` : ''}</li>`).join('')
         : `<li class="route-empty">Aucun encore : ajoutez un modèle ci-dessus.</li>`}</ul></section>`;
@@ -86,7 +88,10 @@ ${family === 'light' ? `
     // The pictures the catalogue draws, for the models still without one (lazily, the Studio only).
     const missing = models.map(button => button.dataset.equipmentModel!).filter(value => !pictures.has(value));
     if (missing.length && typeof document !== 'undefined') void drawPictures(missing);
-    for (const button of element.querySelectorAll<HTMLButtonElement>('[data-equipment-item]')) button.onclick = () => host.select?.(button.dataset.equipmentItem!);
+    for (const button of element.querySelectorAll<HTMLButtonElement>('[data-equipment-item]')) button.onclick = () => {
+      host.select?.(button.dataset.equipmentItem!);
+      if (button.dataset.conveyorLine) host.chooseLine?.(button.dataset.conveyorLine);
+    };
     for (const button of element.querySelectorAll<HTMLButtonElement>('[data-equipment-automate]')) button.onclick = () => host.automate?.(button.dataset.equipmentAutomate!, spec.next ?? 'when');
   }
   let drawing: AbortController | undefined;

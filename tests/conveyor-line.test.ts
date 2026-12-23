@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createClosedRoom } from '../src/content/room-builder';
 import { roomSchema } from '../src/content/room-migrations';
 import { createPiece } from '../src/content/pieces';
-import { lineEntities, lineProblem, squaredPoints, withConveyorLine, withoutConveyorLine, type ConveyorLine } from '../src/content/conveyor-line';
+import { lineEntities, nextPoints, lineProblem, squaredPoints, withConveyorLine, withoutConveyorLine, type ConveyorLine } from '../src/content/conveyor-line';
 import type { Room } from '../src/content/room';
 import { World } from '../src/runtime/world';
 
@@ -12,6 +12,18 @@ const laid = (room: Room, line: ConveyorLine) => {
   if ('reason' in made) throw new Error(made.reason);
   return roomSchema.parse(made.room);
 };
+
+describe('nextPoints : un clic de plus (TAPIS-3)', () => {
+  it('ajoute un coin, du côté qui évite le demi-tour', () => {
+    expect(nextPoints([], [0, 0.4, 0])).toEqual({ added: [[0, 0.4, 0]] });
+    expect(nextPoints([[0, 0.4, 0]], [2, 0.4, 1])).toEqual({ added: [[2, 0.4, 0], [2, 0.4, 1]] });
+    // Arrived towards +x: going back along x first would be a half-turn.
+    expect(nextPoints([[0, 0.4, 0], [3, 0.4, 0]], [0, 0.4, 2])).toEqual({ added: [[3, 0.4, 2], [0, 0.4, 2]] });
+  });
+  it('refuse en le disant, le tracé reste', () => {
+    expect(nextPoints([[0, 0.4, 0], [3, 0.4, 0]], [1, 0.4, 0])).toHaveProperty('reason');
+  });
+});
 
 describe('convoyeurs tracés par points 3D (lot CONVOYEURS-1, docs/132)', () => {
   it('un clic hors des axes ajoute un coin à angle droit', () => {

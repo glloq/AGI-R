@@ -124,7 +124,8 @@ test('rail : industrie et escaliers, un convoyeur et un ascenseur ajoutés (CO-5
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   const side = left.locator('[data-equipment-side]');
-  await openTool(left, 'Industrie');
+  await openTool(left, 'Plateformes');
+  await left.locator('[data-platform-tab="belt"]').click();
   await side.locator('[data-equipment-model="conveyor"]').click();
   await expect(side.locator('[data-equipment-item]').last()).toContainText('0,6 m/s selon x');
   // TAPIS-1: its sheet, a ready size in one click (the sheet redraws with it pressed).
@@ -133,6 +134,7 @@ test('rail : industrie et escaliers, un convoyeur et un ascenseur ajoutés (CO-5
   await sheet.locator('[data-conveyor-format="long"]').click();
   await expect(page.locator('[data-form-settings="conveyor"] [data-conveyor-format="long"]')).toHaveAttribute('aria-pressed', 'true');
   // BRAS-JAUNE (greg 2026-12-21): the yellow arm of the animations, alone.
+  await openTool(left, 'Industrie');
   const items = await side.locator('[data-equipment-item]').count();
   await side.locator('[data-equipment-model="prefab:robot-arm"]').click();
   await expect(side.locator('[data-equipment-item]')).toHaveCount(items + 1);

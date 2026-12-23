@@ -27,7 +27,7 @@ convoyeurs iront dans tous les sens et angles possibles) ».
   convoyeur seul du catalogue (fiche « Convoyeur »).
 - Modèle `conveyor` du kit : le lit suit la pente, les pieds descendent sous la boîte de
   `legs` ; tout reste sous 450 triangles à 8 m (budget du kit : 600).
-- Outil : Outils › Déco › Industrie › « Convoyeur par points » (`src/apps/conveyor-tool.ts`).
+- Outil (depuis TAPIS-3, docs/168) : Outils › Interactions › Plateformes › Tapis, « Tapis tracé par points » (`src/apps/conveyor-tool.ts`).
   Hauteur, largeur, habillage et vitesse de la prochaine ligne ; « Tracer un convoyeur » puis des
   clics au sol à la hauteur choisie (coin à angle droit ajouté seul), Page↑ / Page↓ pour monter ou
   descendre le point suivant, Entrée ou double-clic pour finir, Échap pour annuler. Une ligne
@@ -64,7 +64,7 @@ convoyeurs iront dans tous les sens et angles possibles) ».
 - Chaque tronçon est commandé à part dans « Orchestrer » (marche, sens, vitesse) ; une commande de
   toute la ligne en un lien est une suite possible.
 - Les points hors des pièces sont acceptés mais l'éditeur masque ce qui est hors pièce.
-- Pas de « + » au milieu d'un côté pour ajouter un point (Suppr en retire, on retrace sinon).
+- « + Point » (TAPIS-3) ajoute un point au milieu du tronçon qui suit le point choisi.
 
 ## Tests
 
