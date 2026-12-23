@@ -73,6 +73,9 @@ test('Options et branchements : une armoire, un point relié à une borne en un 
   await options.locator('[data-add-fault]').click();
   await expect(options.locator('[role="status"]')).toContainText('S’arrête après 10 pièces');
   await expect(options.locator('[data-fitting="beacon"]')).toBeChecked();
+  // The post says what is plugged into each of its points.
+  await selectEntity(page, 'borne');
+  await expect(page.locator('[data-panel="right"] [data-fittings="borne"] [data-unplug="power"]')).toBeVisible();
   // The sensor is an object of the room, set like the others.
   await selectEntity(page, 'capteur-entree-presse');
   const section = page.locator('[data-panel="right"] [data-parts-settings="zone"]');
@@ -96,6 +99,10 @@ test('Une ligne en quelques clics : chaque machine choisie dans Outils se range 
     { id: 'tapis', label: 'Tapis', position: [-1.6, 0.4, 2], size: [0.6, 0.2, 3], color: '#444444', solid: true, model: 'conveyor', mechanism: { type: 'conveyor', axis: 'z', speed: 0.6 } },
   ] }, { atelier: 'construire' });
   await selectEntity(page, 'tapis');
+  // A belt may have a motor, with its points.
+  const motor = page.locator('[data-panel="right"] [data-fittings="tapis"] [data-fitting="power"]');
+  await motor.check();
+  await expect(motor).toBeChecked();
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Industrie');

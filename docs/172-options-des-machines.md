@@ -48,6 +48,13 @@ Demande de greg (2026-12-23, 20 h 01) : « chercher à prévoir tous les branche
 - Dans la fiche, les points habituels de la machine sont en tête, les autres repliés sous « Autres branchements ».
 - Un niveau déjà fait garde ses machines telles quelles. La limite de 64 tracés reste : une grande ligne ne se branche pas forcément en entier.
 
+## Tapis, station de charge et terminal (lot 26)
+
+- Un **tapis plat** peut avoir un **moteur** sur le côté, près de son arrivée, avec deux points : électricité et réseau. Il se coche dans la fiche du tapis, « Options et branchements ». Les tapis des lignes prêtes l'ont déjà ; un tapis posé seul n'en a pas, car un niveau peut en avoir beaucoup, et « Toutes les machines » n'en ajoute pas.
+- Le moteur suit la longueur, la largeur et le sens du tapis, et son tuyau avec lui. Il est dans le modèle du tapis : aucun appel de dessin en plus. Un tapis en pente, ou tracé par points, n'en a pas.
+- **Station de charge d'AGV** (`agv-dock`) : un meuble devant lequel un véhicule s'arrête ; l'attente est une étape de son trajet. Avec le **terminal de ligne**, elle se branche comme une machine (électricité, réseau).
+- La fiche d'une borne ou d'une autre source montre maintenant ses points, et ce qui est branché sur chacun.
+
 ## Capteurs de pièces
 
 - Une zone de détection peut surveiller les pièces de la ligne : champ `part` (`any` ou une forme) et `partColor` (à peu près cette couleur). Elle est active tant qu'une telle pièce est dans son volume, même en partie.
@@ -175,6 +182,6 @@ Un marqueur laser suit le refroidissement (étape 7 ; le terminal en montre neuf
 
 ## Limites
 
-- Les palettes et les véhicules n'ont pas d'options.
+- Les palettes et les véhicules n'ont pas d'options ; un véhicule se branche par sa station de charge.
 - Une machine tournée d'un angle libre garde ses points, mais l'outil Tracés ne retrouve pas leur face si on modifie ensuite le tuyau à la main.
 - Une source supprimée laisse son tuyau en place, comme pour les autres tracés.

@@ -143,7 +143,7 @@ export const catalogFamilies: readonly CatalogFamily[] = [
       ] },
       // Lot USINE-1 (docs/161): what makes, carries and stacks the pieces.
       { id: 'production', label: 'Ligne de production', items: [
-        'kit:part-chute', kits('wash-tunnel', 'heat-tunnel', 'cool-tunnel', 'polish-tunnel', 'check-gantry', 'part-drill', 'laser-marker', 'part-labeller', 'part-rounder', 'part-assembler', 'carton-opener', 'carton-packer', 'carton-strapper', 'pallet-wrapper', 'part-pusher', 'part-gate', 'part-welder', 'part-scale', 'part-lift'), ...kit('part-grinder', 'cube-press', 'paint-booth', 'stacker-arm', 'fork-arm', 'pallet-place', 'pallet-stand', 'pallet-agv', 'pallet-truck'), 'kit:part-sensor', 'kit:safety-mat', 'kit:count-display', 'kit:utility-post', 'kit:line-console', 'part-merge', 'part-exit',
+        'kit:part-chute', kits('wash-tunnel', 'heat-tunnel', 'cool-tunnel', 'polish-tunnel', 'check-gantry', 'part-drill', 'laser-marker', 'part-labeller', 'part-rounder', 'part-assembler', 'carton-opener', 'carton-packer', 'carton-strapper', 'pallet-wrapper', 'part-pusher', 'part-gate', 'part-welder', 'part-scale', 'part-lift'), ...kit('part-grinder', 'cube-press', 'paint-booth', 'stacker-arm', 'fork-arm', 'pallet-place', 'pallet-stand', 'pallet-agv', 'pallet-truck'), 'kit:part-sensor', 'kit:safety-mat', 'kit:count-display', 'kit:utility-post', 'kit:agv-dock', 'kit:line-console', 'part-merge', 'part-exit',
       ] },
       { id: 'serre', label: 'Serre et hydroponie', items: [
         'kit:grow-shelf', 'kit:grow-lamp', 'kit:hydroponic-rack', 'kit:nft-table', 'kit:dwc-raft-bed', 'kit:aeroponic-tower', 'kit:ebb-flow-table', 'kit:germination-cabinet', kits('seedling-tray', 'microgreens-trays'),

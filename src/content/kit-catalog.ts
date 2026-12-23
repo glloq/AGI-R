@@ -602,6 +602,7 @@ const kitAssetLabels = {
   'safety-mat': { label: 'Tapis de sécurité', size: [1.2, 0.4, 1], category: 'mécanisme' },
   'part-sensor': { label: 'Capteur de pièces', size: [0.16, 0.5, 0.8], category: 'mécanisme' },
   'count-display': { label: 'Compteur de production', size: [0.66, 0.36, 0.12], category: 'mécanisme' },
+  'agv-dock': { label: 'Station de charge d’AGV', size: [0.7, 1.1, 0.36], category: 'décor' },
   'utility-post': { label: 'Borne de branchement', size: [0.36, 1.5, 0.36], category: 'décor' },
   'line-console': { label: 'Terminal de ligne', size: [2.2, 1.75, 0.7], category: 'mécanisme' },
   'polish-tunnel': { label: 'Polisseuse', size: [1.2, 1.4, 1], category: 'mécanisme' },

@@ -1,5 +1,8 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import type { KitAssetId } from '../../content/asset-kit';
+import { NORMALS } from '../../content/fitting-place';
+import { needPorts } from '../../content/fittings';
+import { port } from './fittings';
 import { SHAPES } from '../parts/shapes';
 import { mix, Mesher, rgb, type RGB, type Vec3 } from './mesher';
 import { alarm, black, copper, darkSteel, glass, hazard, shades, skin, steel, white, type Builder } from './parts';
@@ -792,7 +795,7 @@ const terminal: Model = {
     m.box([0, 1.33, -0.21], [2.2, 0.84, 0.2], c.base);
     m.face([0, 1.4, -0.11 + skin], [2.08, 0.62, 0], 2, 1, night);
     m.box([0, 1, -0.05], [2.1, 0.06, 0.14], darkSteel);
-    for (let k = 0; k < 9; k++) m.prism([(k - 4) * STEP, 0, -0.04], 1, 1.02, 1.04, 0.055, 8, steel);
+    for (let k = 0; k < 9; k++) m.prism([(k - 4) * STEP, 0, -0.04], 1, 1.02, 1.04, 0.055, 6, steel);
     const z = -0.11 + 2 * skin;
     const draw = (x: number, y: number, w: number, h: number, tint: RGB, over = 0) => m.face([x, y, z + over * skin], [w, h, 0], 2, 1, tint);
     const at = (k: number) => (k - 4) * STEP;
@@ -816,6 +819,8 @@ const terminal: Model = {
     draw(at(6), 1.38, 0.14, 0.04, white); draw(at(6), 1.335, 0.05, 0.05, copper); draw(at(6), 1.29, 0.01, 0.06, alarm, 1); draw(at(6), 1.238, 0.05, 0.05, white);
     for (let k = 0; k < 4; k++) draw(at(7) + (k % 2 ? 0.032 : -0.032), 1.27 + (k > 1 ? 0.064 : 0), 0.056, 0.056, white); draw(at(7), 1.227, 0.15, 0.02, straw);
     draw(at(8) - 0.02, 1.3, 0.13, 0.1, white); draw(at(8) + 0.075, 1.285, 0.045, 0.07, hazard); for (const dx of [-0.055, 0.06]) m.disc([at(8) + dx, 1.235, z + skin], 2, 0.022, 8, steel, 1);
+    // Its cable and its network come in behind (docs/172).
+    for (const { kind, at, to } of needPorts('line-console')) port(m, kind, [at[0] * 2.2, (at[1] + 0.5) * 1.75, at[2] * 0.7], NORMALS[to], 0);
     return [m];
   },
   pose(_, out) { place(out[0]!, 0, 0, 0); },

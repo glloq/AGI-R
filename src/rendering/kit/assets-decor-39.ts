@@ -1,5 +1,5 @@
 import { Matrix4 } from 'three';
-import { sourcePorts } from '../../content/fittings';
+import { needPorts, sourcePorts } from '../../content/fittings';
 import { NORMALS } from '../../content/fitting-place';
 import { port } from './fittings';
 import { liftAt, LIFT_HIGH, PUSHED } from '../../content/parts';
@@ -80,8 +80,29 @@ const utilityPost: Builder = ({ body, light }, { size, color, mechanism }) => {
   for (const side of [-1, 1] as const) for (let k = 0; k < 6; k++) body.face([side * (w * 0.4 + skin), -top + 0.2 + k * 0.06, -0.06 * d], [0, 0.03, d * 0.7], 0, side, k % 2 ? black : hazard);
 };
 
-const straw = rgb('#c79a5e');
 const green = rgb('#35c46a');
+/** Where a vehicle comes to charge (docs/172): a low contact in front, its points behind; it is only the furniture, the wait is a step of the route. */
+const agvDock: Builder = ({ body }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  const low = -h / 2;
+  body.box([0, low + 0.03, 0], [w, 0.06, d], darkSteel);
+  body.box([0, 0.02, -0.06 * d], [w * 0.62, h - 0.1, d * 0.6], c.base);
+  body.box([0, h / 2 - 0.05, -0.06 * d], [w * 0.7, 0.1, d * 0.7], c.dark);
+  // The two bars the vehicle touches, on their block.
+  body.box([0, low + 0.17, 0.3 * d], [w * 0.8, 0.16, d * 0.34], darkSteel);
+  for (const up of [0.13, 0.21]) body.box([0, low + up, 0.485 * d], [w * 0.6, 0.03, 0.01], copper);
+  const face = 0.24 * d + skin;
+  body.face([0, 0.17 * h, face], [w * 0.46, 0.3, 0], 2, 1, black);
+  // A flash, in two triangles; the bars of a battery under it.
+  const flash = face + skin, y = 0.17 * h + 0.03;
+  body.quad([0.035, y + 0.1, flash], [-0.055, y - 0.015, flash], [0.01, y - 0.015, flash], [0.01, y - 0.015, flash], hazard, [0, 0, 1]);
+  body.quad([-0.035, y - 0.1, flash], [0.055, y + 0.015, flash], [-0.01, y + 0.015, flash], [-0.01, y + 0.015, flash], hazard, [0, 0, 1]);
+  for (let k = 0; k < 4; k++) body.face([(k - 1.5) * 0.06, 0.17 * h - 0.115, flash], [0.045, 0.03, 0], 2, 1, k < 3 ? green : steel);
+  for (const { kind, at, to } of needPorts('agv-dock')) port(body, kind, [at[0] * w, at[1] * h, at[2] * d], NORMALS[to], 0);
+  for (const side of [-1, 1]) body.face([side * w * 0.42, low + 0.06 + skin, 0], [w * 0.1, 0, d * 0.8], 1, 1, hazard);
+};
+
+const straw = rgb('#c79a5e');
 const CHIPS = 5;
 /** Out and back over [from, to] of the work, each way in `ramp` of it. */
 const hold = (share: number, from: number, to: number, ramp: number) => share < from ? 0 : Math.min(smooth((share - from) / ramp), 1 - smooth((share - to + ramp) / ramp));
@@ -785,7 +806,7 @@ const counter: Model = {
 export const models = { 'carton-opener': opener, 'part-assembler': assembler, 'pallet-wrapper': wrapper, 'carton-strapper': strapper, 'part-rounder': rounder, 'part-drill': drill, 'laser-marker': laser, 'part-labeller': labeller, 'carton-packer': packer, 'part-pusher': pusher, 'part-gate': gate, 'part-welder': welder, 'part-scale': scale, 'part-lift': lift } as const;
 
 export const decorLot39Builders = {
-  'part-sensor': partSensor, 'safety-mat': safetyMat, 'utility-post': utilityPost, 'count-display': still(counter),
+  'part-sensor': partSensor, 'safety-mat': safetyMat, 'utility-post': utilityPost, 'agv-dock': agvDock, 'count-display': still(counter),
   ...Object.fromEntries(Object.entries(models).map(([id, model]) => [id, still(model)])) as Record<keyof typeof models, Builder>,
 };
 

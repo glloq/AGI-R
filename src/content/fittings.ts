@@ -1,6 +1,6 @@
 import { collisionBodies } from './collision-bodies';
 import { FITTING_SIDES, FITTINGS, isPort, type FittingKind } from './fitting-kinds';
-import { fittable, fittingPlace, footed, NORMALS, own, placed, round, type Box, type Fitting, type FittingSide, type PortKind } from './fitting-place';
+import { BELT_PORTS, beltPlace, driven, fittable, fittingPlace, footed, NORMALS, own, placed, round, type Box, type Fitting, type FittingSide, type PortKind } from './fitting-place';
 import type { Entity, Room } from './room';
 import type { Cable, Pipe, Tube, TubePoint } from './route-schema';
 import { FACE_NORMALS, surfaceHit } from './tube-route';
@@ -22,12 +22,12 @@ export const FITTING_LABELS: Record<FittingKind, string> = {
 export const SIDE_LABELS: Record<FittingSide, string> = { front: 'Devant', back: 'Derrière', top: 'Dessus' };
 
 /** The options this machine can take: an arm holds and moves, it has no use for water, gas or a hood. */
-export const fittingsFor = (entity: Pick<Entity, 'mechanism'>): readonly FittingKind[] => (footed(entity) ? ['cabinet', 'power', 'air', 'vacuum', 'oil', 'data'] : FITTINGS);
+export const fittingsFor = (entity: Pick<Entity, 'mechanism'>): readonly FittingKind[] => (entity.mechanism?.type === 'conveyor' ? BELT_PORTS : footed(entity) ? ['cabinet', 'power', 'air', 'vacuum', 'oil', 'data'] : FITTINGS);
 /** The places an option can go: a cabinet and a column of lamps stand against a side. */
-export const sidesFor = (kind: FittingKind, entity: Pick<Entity, 'mechanism'>): readonly FittingSide[] => (!isPort(kind) || footed(entity) ? ['back', 'front'] : ['back', 'front', 'top']);
+export const sidesFor = (kind: FittingKind, entity: Pick<Entity, 'mechanism'>): readonly FittingSide[] => (!isPort(kind) || footed(entity) || entity.mechanism?.type === 'conveyor' ? ['back', 'front'] : ['back', 'front', 'top']);
 
 /** Objects of the kit that serve a line: what each gives, and where, in shares of its box. */
-const SOURCES: Readonly<Partial<Record<string, readonly { readonly kind: PortKind; readonly at: readonly [number, number, number]; readonly to: 'front' | 'top' | 'left' | 'right' }[]>>> = {
+const SOURCES: Readonly<Partial<Record<string, readonly { readonly kind: PortKind; readonly at: readonly [number, number, number]; readonly to: 'front' | 'back' | 'top' | 'left' | 'right' }[]>>> = {
   // Side by side as well as one over the other: what goes up from one does not hide the others.
   'utility-post': [
     { kind: 'extract', at: [0, 0.475, 0], to: 'top' }, { kind: 'power', at: [-0.21, 0.27, 0.395], to: 'front' }, { kind: 'air', at: [-0.07, 0.1, 0.395], to: 'front' },
@@ -50,6 +50,14 @@ const SOURCES: Readonly<Partial<Record<string, readonly { readonly kind: PortKin
 };
 /** The points of a source, as its model draws them. */
 export const sourcePorts = (model: string) => SOURCES[model] ?? [];
+/** Furniture of a line that is plugged in like a machine, its points always the same (lot 26). */
+const NEEDS: typeof SOURCES = {
+  'agv-dock': [{ kind: 'power', at: [0.18, -0.2, -0.37], to: 'back' }, { kind: 'data', at: [-0.12, -0.2, -0.37], to: 'back' }],
+  'line-console': [{ kind: 'power', at: [0.36, -0.28, -0.448], to: 'back' }, { kind: 'data', at: [0.28, -0.28, -0.448], to: 'back' }],
+};
+export const needPorts = (model: string) => NEEDS[model] ?? [];
+/** The points an object always has, given or taken. */
+export const fixedPorts = (model: string) => SOURCES[model] ?? NEEDS[model] ?? [];
 
 /** A point to plug something in, in the room: its place on the object and the way out of it. */
 export interface Port { readonly kind: PortKind; readonly at: V3; readonly normal: V3 }
@@ -57,13 +65,14 @@ export interface Port { readonly kind: PortKind; readonly at: V3; readonly norma
 export function portsOf(entity: Box): Port[] {
   if (entity.tilt) return [];
   const size = own(entity);
-  const source = entity.model ? SOURCES[entity.model] : undefined;
-  if (source) return source.map(({ kind, at, to }) => ({ kind, ...placed(entity, at.map((share, axis) => share * size[axis]!) as V3, NORMALS[to]) }));
-  if (!fittable(entity)) return [];
+  const fixed = fixedPorts(entity.model ?? '');
+  if (fixed.length) return fixed.map(({ kind, at, to }) => ({ kind, ...placed(entity, at.map((share, axis) => share * size[axis]!) as V3, NORMALS[to]) }));
+  const belt = entity.mechanism?.type === 'conveyor' && driven(entity) ? entity.mechanism.axis : undefined;
+  if (!belt && !fittable(entity)) return [];
   return (entity.fittings ?? []).flatMap(fitting => {
     const { kind } = fitting;
-    if (!isPort(kind)) return [];
-    const { at, normal } = fittingPlace(fitting, size, footed(entity));
+    if (!isPort(kind) || belt && kind !== 'power' && kind !== 'data') return [];
+    const { at, normal } = belt ? beltPlace(fitting, size, belt) : fittingPlace(fitting, size, footed(entity));
     return [{ kind, ...placed(entity, at, normal) }];
   });
 }

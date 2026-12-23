@@ -1,3 +1,4 @@
+import type { Fitting } from '../../content/fitting-place';
 import type { Wiring } from '../../content/logic-table';
 import type { Mechanism } from '../../content/room';
 import { rgb, type Mesher, type RGB, type Vec3 } from './mesher';
@@ -32,6 +33,8 @@ export interface KitSpec {
   readonly open?: boolean;
   /** CIRCUIT-3: what the player laid on a components table; nothing yet when absent. */
   readonly board?: Wiring;
+  /** A belt: the points of its motor (docs/172). */
+  readonly fittings?: readonly Fitting[] | undefined;
 }
 
 export type Builder = (parts: KitParts, spec: KitSpec) => void;

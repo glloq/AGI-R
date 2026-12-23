@@ -1,5 +1,5 @@
-import { FITTING_LABELS, isPort, plug, plugsOf, plugTargets, sourcePorts, wayOf, withFitting, type PortKind, type Way } from './fittings';
-import { fittable } from './fitting-place';
+import { FITTING_LABELS, isPort, needPorts, plug, plugsOf, plugTargets, sourcePorts, wayOf, withFitting, type PortKind, type Way } from './fittings';
+import { driven, fittable } from './fitting-place';
 import { usualPorts } from './fitting-usual';
 import type { Entity, Room } from './room';
 import { ROUTE_LIMITS } from './route-schema';
@@ -18,7 +18,7 @@ export interface Wiring {
   readonly left: readonly string[];
 }
 
-const ports = (entity: Entity) => (entity.fittings ?? []).map(item => item.kind).filter(isPort);
+const ports = (entity: Entity) => { const fixed = needPorts(entity.model ?? ''); return fixed.length ? fixed.map(item => item.kind) : (entity.fittings ?? []).map(item => item.kind).filter(isPort); };
 
 /** The room with these machines plugged in, each point into the nearest source of its kind; `way` first, the other if that one is barred. */
 export function wire(room: Room, ids: readonly string[], way: Way = 'high'): Wiring {
@@ -47,8 +47,8 @@ export function wire(room: Room, ids: readonly string[], way: Way = 'high'): Wir
   return { room: now, laid, left: [...left] };
 }
 
-/** Every machine of the room that has, or usually has, something to plug in. */
-export const wirable = (room: Pick<Room, 'entities'>) => room.entities.filter(entity => fittable(entity) && (ports(entity).length || usualPorts(entity).length)).map(entity => entity.id);
+/** Every machine of the room that has, or usually has, something to plug in; a belt only once it was given a motor, a level may have many. */
+export const wirable = (room: Pick<Room, 'entities'>) => room.entities.filter(entity => ports(entity).length ? fittable(entity) || driven(entity) || needPorts(entity.model ?? '').length : fittable(entity) && usualPorts(entity).length).map(entity => entity.id);
 
 /** What was done, in one line. */
 export function wiringNote({ laid, left }: Pick<Wiring, 'laid' | 'left'>) {

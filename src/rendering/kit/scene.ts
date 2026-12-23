@@ -34,7 +34,7 @@ const FLIPPED_WHEN_ON = new Set<string>(['toggle-switch']);
 
 /** Mechanisms whose state is a functional clue: their indicator must light up when active. */
 /** What a conveyor's look adds to a cache key (lot CONVOYEURS-1): its axis, sides and legs. */
-const dressKey = (entity: Entity) => (entity.mechanism?.type === 'conveyor' ? `|${entity.mechanism.axis}|${entity.mechanism.sides ?? ''}|${entity.mechanism.legs ?? ''}|${entity.mechanism.look === 'rollers'}|${entity.mechanism.sidesOpen?.join(',') ?? ''}` : entity.mechanism?.type === 'terminal' && entity.mechanism.circuit ? JSON.stringify(entity.mechanism.circuit) : '');
+const dressKey = (entity: Entity) => (entity.mechanism?.type === 'conveyor' ? `|${entity.mechanism.axis}|${entity.mechanism.sides ?? ''}|${entity.mechanism.legs ?? ''}|${entity.mechanism.look === 'rollers'}|${entity.mechanism.sidesOpen?.join(',') ?? ''}|${entity.fittings?.map(item => `${item.kind}${item.side ?? ''}`).join(',') ?? ''}` : entity.mechanism?.type === 'terminal' && entity.mechanism.circuit ? JSON.stringify(entity.mechanism.circuit) : '');
 
 export const emissiveMechanisms: ReadonlySet<string> = new Set(
   Object.entries(mechanismTraits).flatMap(([type, traits]) => traits.showsState ? [type] : []),
@@ -361,7 +361,7 @@ export class KitLibrary {
     const size = visualQuarterTurns(entity) || entity.tilt ? localSize(entity) : [...entity.size] as [number, number, number];
     // A control that turns keeps its handle apart (lot ACT-2): the view turns it alone.
     const turns = entity.mechanism !== undefined && 'axis' in entity.mechanism && mechanismTraits[entity.mechanism.type].rotates === true;
-    const { body, light, turn } = buildKitAsset(asset, { size, color: entity.color, mechanism: entity.mechanism, slope: entity.slope, riser: entity.riser, open: entity.open, board }, false, turns);
+    const { body, light, turn } = buildKitAsset(asset, { size, color: entity.color, mechanism: entity.mechanism, slope: entity.slope, riser: entity.riser, open: entity.open, board, fittings: entity.fittings }, false, turns);
     const emissive = clue;
     // Free relief of the body (lot GR-1), except a body drawn whole as a clue light (below).
     if (!emissive || light.triangles) shadeRelief(body, size[1]);
@@ -560,7 +560,7 @@ export class KitLibrary {
       let geometries = built.get(key);
       if (!geometries) {
         // A conveyor merged with the decor (lot CONVOYEURS-1) keeps its axis, legs and sides.
-        const belt = entity.mechanism?.type === 'conveyor' ? { mechanism: entity.mechanism } : {};
+        const belt = entity.mechanism?.type === 'conveyor' ? { mechanism: entity.mechanism, fittings: entity.fittings } : {};
         const { body, light } = buildKitAsset(asset, { size, color: entity.color, slope: entity.slope, riser: entity.riser, open: entity.open, ...belt });
         shadeRelief(body, size[1]);
         const bodyGeometry = body.geometry(true);

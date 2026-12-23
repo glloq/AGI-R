@@ -23,7 +23,8 @@ import { usineRoom } from '../src/content/maps/usine';
 import { followTubes } from '../src/content/tube-follow';
 import { World } from '../src/runtime/world';
 import { fittingsMesh } from '../src/rendering/kit/fittings';
-import { loadKitAssets } from '../src/rendering/kit/decor-lots';
+import { buildKitAsset } from '../src/rendering/kit/build';
+import { loadAllKitAssets, loadKitAssets } from '../src/rendering/kit/decor-lots';
 import { kitRigs } from '../src/rendering/kit/rigs';
 import { PartsLot } from '../src/rendering/parts/lot';
 
@@ -161,6 +162,50 @@ describe('every connection a machine may need one day (USINE-3)', () => {
     // Over the machines, each kind at its own height.
     const tops = kinds.filter(kind => kind !== 'drain').map(kind => Math.max(...heights(kind)).toFixed(2));
     expect(new Set(tops).size).toBe(tops.length);
+  });
+});
+
+describe('the motor of a belt (USINE-3)', () => {
+  it('holds the points on its side, whatever way the belt goes, and follows it', () => {
+    for (const axis of ['x', 'z'] as const) {
+      const long = axis === 'x' ? [4, 0.2, 0.6] : [0.6, 0.2, 4];
+      const now = room([belt({ size: long, mechanism: { type: 'conveyor', axis, speed: 0.6 }, fittings: [{ kind: 'power' }, { kind: 'data', side: 'front' }] }), post()]);
+      const [power, data] = portsOf(get(now, 'tapis'));
+      const [along, out] = axis === 'x' ? [0, 2] : [2, 0];
+      expect(power!.at[out]).toBeCloseTo(-0.43); expect(data!.at[out]).toBeCloseTo(0.43);
+      expect(power!.at[along]).toBeGreaterThan(1.5); expect(power!.at[1]).toBeLessThan(0.55);
+      const { room: made, laid, left } = wire(now, wirable(now));
+      expect([laid, left]).toEqual([2, []]);
+      const wired = roomSchema.parse(made);
+      const longer = { ...wired, entities: wired.entities.map(item => (item.id === 'tapis' ? { ...item, size: item.size.map((value, k) => (k === along ? value + 1 : value)), position: [0.5, 0.45, 0.3] } as Entity : item)) };
+      const after = followTubes(wired, longer);
+      for (const kind of ['power', 'data'] as const) expect(otherEnd(after, plugsOf(after, get(after, 'tapis'), kind)[0]!, 'tapis')?.id).toBe('borne');
+    }
+  });
+
+  it('is not alone: the furniture of a line is plugged in like a machine, with points of its own', () => {
+    const dock = createPiece(room([]), 'kit:agv-dock'), desk = createPiece(room([]), 'kit:line-console', 0, -3);
+    const now = room([dock, desk, post({ position: [5, 0.75, -2] })]);
+    const { room: made, laid, left } = wire(now, wirable(now), 'floor');
+    expect([laid, left]).toEqual([4, []]);
+    // Never into one another: they take, only the post gives.
+    for (const { id } of [dock, desk]) for (const kind of ['power', 'data'] as const) expect(otherEnd(made, plugsOf(made, get(made, id), kind)[0]!, id)?.id).toBe('borne');
+    roomSchema.parse(made);
+  });
+
+  it('is only on a belt that was given one: a level may have many; a slope has none', () => {
+    const now = room([belt(), post()]);
+    expect(wirable(now)).toEqual([]);
+    expect(wire(now, ['tapis']).laid).toBe(1);
+    expect(portsOf({ ...get(now, 'tapis'), slope: '+x', fittings: [{ kind: 'power' }] } as Entity)).toEqual([]);
+  });
+
+  it('stays within what a model may hold on the longest dressed belt', async () => {
+    await loadAllKitAssets();
+    for (const sides of ['guide', 'grid', 'wall'] as const) for (const length of [1, 4, 8, 11]) {
+      const spec = { size: [length, 0.2, 0.6] as [number, number, number], color: '#59636a', mechanism: { type: 'conveyor', axis: 'x', speed: 1, sides, legs: 0.6 } as never };
+      expect(() => buildKitAsset('conveyor', { ...spec, fittings: [{ kind: 'power' }, { kind: 'data', side: 'front' }] }, true), `${sides} ${length}`).not.toThrow();
+    }
   });
 });
 

@@ -7,6 +7,8 @@ import { platformSection, robotSection, springSection } from './platform-panel';
 import { beltSection, pitSection, rampSection, type RoomEdit } from './ramp-panel';
 import { isFloorBelt } from '../content/belt-chain';
 import { isIndustrialConveyor } from '../content/conveyor-size';
+import { fixedPorts } from '../content/fittings';
+import { fittingsSection } from './fittings-panel';
 import { conveyorSection, lineSection } from './conveyor-panel';
 import { hasPartsSection, partsSection } from './parts-panel';
 import { lineOfPiece } from '../content/conveyor-line';
@@ -33,7 +35,7 @@ export function formSection(entity: Entity, update: Update, room?: Room, edit?: 
   // A floor belt (lot PF-6): laid on by pieces, its line's speed and way.
   if (!form && isFloorBelt(entity)) return beltSection(entity, update, room, edit);
   // An industrial conveyor (lot TAPIS-1): ready sizes, length, width, height in metres.
-  if (!form && isIndustrialConveyor(entity)) return conveyorSection(entity, update);
+  if (!form && isIndustrialConveyor(entity)) return conveyorSection(entity, update, room, edit);
   // A machine of a production line (lot USINE-1, docs/161): shapes, colours, vehicles, pallets.
   if (!form && hasPartsSection(entity)) return partsSection(entity, update, room, edit);
   // SLIME-1 (docs/147): a slime, its temper and its sight.
@@ -41,6 +43,12 @@ export function formSection(entity: Entity, update: Update, room?: Room, edit?: 
   // A mobile robot of the kit (lot ROBOTS-1): how it travels.
   const robot = form ? undefined : robotSection(entity, update, room, animate);
   if (robot) return robot;
+  // What a line is plugged to, and its furniture that is plugged in (docs/172).
+  if (!form && room && edit && fixedPorts(entity.model ?? '').length) {
+    const section = el('section', { className: 'form-settings platform-settings' }, fittingsSection(entity, room, edit));
+    section.dataset.formSettings = 'plugs';
+    return section;
+  }
   // A springboard of the catalogue (lot P-4): a plain block, its sheet « Tremplin » alone.
   if (!form) return entity.spring ? springSection(entity, update) : undefined;
   // A platform (lot P-0): its own sheet, in pictures.

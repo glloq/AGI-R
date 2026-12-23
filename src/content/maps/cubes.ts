@@ -57,6 +57,9 @@ export function cubesRoom(): Room {
       put('not', 'soudure-libre', 'Soudure libre', [-3.6, SOUTH - 0.4], { backstage: true });
       put('kit:utility-post', 'borne-soudure', 'Borne de branchement', [-2.7, SOUTH - 0.3], {}, 2);
       put('kit:utility-post', 'borne-tri', 'Borne de branchement', [1.6, NORTH + 0.3]);
+      // The vehicle of the cartons is unloaded at its charging station, plugged in like a machine.
+      put('kit:utility-post', 'borne-agv', 'Borne de branchement', [9.4, SOUTH - 0.3], {}, 2);
+      put('kit:agv-dock', 'charge-agv', 'Station de charge de l’AGV', [8.05, 5.7], {}, 2);
       add(board('panneau-atelier', 'Atelier des cubes', ['Au fond : percer, emballer, cercler, charger, filmer.', 'Au milieu : une pièce à la fois à la soudure.', 'Puis la balance, et l’élévateur vers le tapis du haut.', 'Borne du mur sud : la soudure ; bouton rouge : la ligne.', 'À droite : un bras change de tapis ; relancez le lavage.'], [WEST + 0.085, 1.5, -0.6], '+x', 1.7));
       return entities;
     },
@@ -84,8 +87,8 @@ export function cubesRoom(): Room {
   ] };
   // Every machine has all the points it needs one day; only some are plugged.
   room = { ...room, entities: room.entities.map(entity => ({ ...entity, ...usualFittings(entity, entity.fittings) }) as Entity) };
-  for (const [machine, kind, post] of [['soudure', 'power', 'borne-soudure'], ['soudure', 'extract', 'borne-soudure'], ['soudure', 'gas', 'borne-soudure'], ['balance', 'power', 'borne-soudure'], ['balance', 'data', 'borne-soudure'], [packer, 'power', 'borne-tri'], [packer, 'air', 'borne-tri']] as const) {
-    const plugged = plug(room, machine, kind, post);
+  for (const [machine, kind, post] of [['soudure', 'power', 'borne-soudure'], ['soudure', 'extract', 'borne-soudure'], ['soudure', 'gas', 'borne-soudure'], ['tapis-bas', 'power', 'borne-soudure'], ['balance', 'power', 'borne-soudure'], ['balance', 'data', 'borne-soudure'], ['charge-agv', 'power', 'borne-agv'], ['charge-agv', 'data', 'borne-agv'], [packer, 'power', 'borne-tri'], [packer, 'air', 'borne-tri']] as const) {
+    const plugged = plug(room, machine, kind, post, post === 'borne-agv' ? 'floor' : 'high');
     if (typeof plugged === 'string') throw new Error(`${machine} ${kind} : ${plugged}`);
     room = plugged;
   }

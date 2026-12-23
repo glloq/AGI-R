@@ -1,4 +1,4 @@
-import { fittable, type Fitting, type PortKind } from './fitting-place';
+import { driven, fittable, type Fitting, type PortKind } from './fitting-place';
 import type { Entity } from './room';
 
 /**
@@ -13,10 +13,11 @@ const USUAL: Readonly<Partial<Record<string, readonly PortKind[]>>> = {
   'part-rounder': ['power', 'extract', 'oil'], 'part-assembler': ['power', 'air', 'data'], 'pallet-wrapper': ['power'], 'part-lift': ['power'], 'part-pusher': ['air'], 'part-gate': ['air'],
   'stacker-arm': ['power', 'data', 'vacuum'], 'fork-arm': ['power', 'data', 'oil'],
 };
-/** The points this machine is given when it has none, on electricity at least; an arrival of pieces falls by itself. */
-export const usualPorts = (entity: Pick<Entity, 'model' | 'mechanism'>): readonly PortKind[] => (!fittable(entity) || entity.mechanism?.type === 'part-source' ? [] : USUAL[entity.model!] ?? ['power']);
+type Machine = Pick<Entity, 'model' | 'mechanism' | 'slope' | 'tilt'>;
+/** The points this machine is given when it has none, on electricity at least, as the motor of a belt; an arrival of pieces falls by itself. */
+export const usualPorts = (entity: Machine): readonly PortKind[] => (driven(entity) ? ['power'] : !fittable(entity) || entity.mechanism?.type === 'part-source' ? [] : USUAL[entity.model!] ?? ['power']);
 /** The same, as the options of a machine just made, after those already chosen for it. */
-export const usualFittings = (entity: Pick<Entity, 'model' | 'mechanism'>, chosen: readonly Fitting[] = []): { readonly fittings?: Fitting[] } => {
+export const usualFittings = (entity: Machine, chosen: readonly Fitting[] = []): { readonly fittings?: Fitting[] } => {
   const fittings = [...chosen, ...usualPorts(entity).filter(kind => !chosen.some(item => item.kind === kind)).map(kind => ({ kind }))];
   return fittings.length ? { fittings } : {};
 };

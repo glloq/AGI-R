@@ -1,5 +1,6 @@
 import type { KitAssetId } from '../../content/asset-kit';
 import { rgb, type Axis, type Mesher, type RGB, type Vec3 } from './mesher';
+import { motors } from './fittings';
 import { CONVEYOR_RAIL, conveyorBed, conveyorTrim } from '../animation/conveyor-frame';
 import {
   alarm, black, darkSteel, fitted, glass, hazard, paper, shades, skin, steel, white, type Builder,
@@ -79,7 +80,7 @@ const drillPress: Builder = ({ body }, { size, color }) => {
  * Lot TAPIS-2: side rails, a core set back from the drums, cross-bars between tall legs.
  */
 const CONVEYOR_LEG_SPAN = 1.6;
-const conveyor: Builder = ({ body }, { size: [w, h, d], color, mechanism, slope }) => {
+const bareConveyor: Builder = ({ body }, { size: [w, h, d], color, mechanism, slope, fittings }) => {
   const c = shades(color);
   const y0 = -h / 2;
   const belt = mechanism?.type === 'conveyor' ? mechanism : undefined;
@@ -162,13 +163,21 @@ const conveyor: Builder = ({ body }, { size: [w, h, d], color, mechanism, slope 
       // Mesh guards: two rails and bars at most every 40 cm (ten a side at most).
       strip(a, b, v0, v1, 0.26, 0.29, steel);
       strip(a, b, v0, v1, 0.01, 0.04, steel);
-      const bars = Math.min(10, Math.max(2, Math.ceil((b - a) / 0.4) + 1));
+      // Fewer when its motor is drawn too: the budget of a model stays the same.
+      const bars = Math.min(fittings?.length ? 6 : 10, Math.max(2, Math.ceil((b - a) / 0.4) + 1));
       for (let i = 0; i < bars; i++) {
         const t = a + 0.01 + i * (b - a - 0.02) / (bars - 1);
         strip(t - 0.008, t + 0.008, v0 + 0.004, v1 - 0.004, 0.04, 0.26, darkSteel);
       }
     }
   }
+};
+
+/** The belt, then its motor; a very long one that has no room left for it in the budget of a model goes without. */
+const conveyor: Builder = (parts, spec) => {
+  bareConveyor(parts, spec);
+  const { fittings, mechanism, slope, size } = spec;
+  if (fittings?.length && !slope && mechanism?.type === 'conveyor' && parts.body.triangles < 480) motors(parts.body, fittings, size, mechanism.axis);
 };
 
 /** Optical table: a breadboard top ruled as a grid, on four legs. */
