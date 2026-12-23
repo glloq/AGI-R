@@ -18,6 +18,7 @@ function host() {
     mood: (who, mood) => { moods.push([who, mood]); },
     send: message => { sent.push(message); },
     holds: () => true,
+    network: () => 3,
   };
   return { self, posts, answers, sent, moods };
 }

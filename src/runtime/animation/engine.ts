@@ -1033,6 +1033,12 @@ export class AnimationEngine {
     return true;
   }
 
+  /** Turn about the vertical (radians) that the clips give an object, 0 when none does. */
+  turn(entity: string): number {
+    const group = this.compiled.groups.find(item => item.target === entity && item.property === 'transform.rotation' && !item.part);
+    return group ? (this.evaluate(group, this.result) as readonly number[])[1]! * Math.PI / 180 : 0;
+  }
+
   /** Offset of an animated solid (zero for anything else). */
   offset(entity: string): Readonly<Vec3> {
     return this.offsets.get(entity) ?? ZERO;

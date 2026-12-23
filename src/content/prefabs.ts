@@ -1,6 +1,6 @@
 import { doorPrefabs } from './door-prefabs';
 import { coursePrefabs } from './course-prefabs';
-import { cabinetPrefabs, lightsPrefab, pipesPrefab, slidingPrefab } from './puzzles';
+import { cabinetPrefabs, logicTablePrefab, lightsPrefab, pipesPrefab, slidingPrefab } from './puzzles';
 import { filterAssembly } from './filter-assembly';
 import { robotArmPrefabs } from './robot-arm-prefabs';
 import { doorPrefabs2 } from './door-prefabs-2';
@@ -70,12 +70,15 @@ export const prefabLibrary: Readonly<Record<string, Prefab>> = {
   ...dressedPrefabs,
   // Lot P-5: courses of platforms in one click (course-prefabs.ts).
   ...coursePrefabs,
-  // Lot E-7a: a mini-game seen from above, « Tuyaux » (puzzles.ts).
+  // Lots E-7a, E-7b: game screens, no longer offered (greg 2026-12-23: games only on the arcade
+  // cabinets); kept for the levels and the frozen maps built with them.
   'puzzle-pipes': pipesPrefab,
   'puzzle-sliding': slidingPrefab,
   'puzzle-lights': lightsPrefab,
   // Lots MJ-2 (docs/86) and BORNES-1: the arcade cabinets, one per generation.
   ...cabinetPrefabs,
+  // Lot LOGIQUE-1 (docs/164): the components table.
+  'logic-table': logicTablePrefab,
   // Lot ARMOIRE-1 (note 71): rotary switches of several positions in an electrical cabinet.
   'electric-cabinet': electricCabinetPrefab,
   console: {
@@ -338,6 +341,9 @@ export function insertPrefab(room: Room, prefabId: string, offset: Position, def
       if (copy.mount) copy.mount = scoped(copy.mount);
       if (copy.trap?.on) copy.trap.on = scoped(copy.trap.on);
       if (copy.route?.on) copy.route.on = scoped(copy.route.on);
+      for (const leg of copy.route?.legs ?? []) if (leg.on) leg.on = scoped(leg.on);
+      if (copy.mechanism?.type === 'part-arm') { copy.mechanism.onto = copy.mechanism.onto.map(scoped); if (copy.mechanism.from) copy.mechanism.from = copy.mechanism.from.map(scoped); if (copy.mechanism.empties) copy.mechanism.empties = copy.mechanism.empties.map(scoped); }
+      if ((copy.mechanism?.type === 'part-arm' || copy.mechanism?.type === 'part-exit') && copy.mechanism.stock) copy.mechanism.stock = scoped(copy.mechanism.stock);
       if (copy.mechanism?.type === 'decal' && copy.mechanism.light) copy.mechanism.light = scoped(copy.mechanism.light);
       if (copy.mechanism?.type === 'ai-console') copy.mechanism.accepts = copy.mechanism.accepts.map(scoped);
       entities.push(copy);

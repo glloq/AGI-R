@@ -1,6 +1,6 @@
 import { levelIssues, type LevelIssue } from './level-checks';
 import { levelLogic, type LogicOpen } from './level-logic';
-import { levelEnds, roomsOutOfReach } from './level-play-checks';
+import { levelEnds, outsideRooms, outsideText, roomsOutOfReach } from './level-play-checks';
 import { planElementOf } from './floor-plan-element';
 import { storeyLabel } from './floor-plan-storeys';
 import { largestText, passagesTooSmall, type Passage } from './robot-passage';
@@ -42,6 +42,7 @@ export function levelReview(room: Room): readonly ReviewItem[] {
     });
     items.push({ severity: 'warning', text: `R-01 ne peut pas entrer dans « ${item.label} » : aucune ouverture, escalier ou conduit n’y mène depuis le départ.`, ...(floor ? { entity: floor.id } : {}) });
   }
+  for (const entity of outsideRooms(room).slice(0, 5)) items.push({ severity: 'warning', text: outsideText(entity.label), entity: entity.id });
   const small = passagesTooSmall(room);
   const size = Math.round((room.robotScale ?? 1) * 100);
   for (const passage of small.slice(0, PASSAGE_ISSUES)) {

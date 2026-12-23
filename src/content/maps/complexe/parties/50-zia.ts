@@ -1,6 +1,6 @@
 // Complexe, ZIA herself (lots Z-3 to Z-12, ZA, docs/72 § 7, docs/85): her words on the phone, what she
 // keeps between plays, her reactions to the play (notification, network, photos, moods, counters).
-import { COMMON_KEYWORDS } from '../../../zia-keywords';
+import { COMMON_KEYWORDS } from '../../../zia-answers';
 import { cue } from '../../../demos/demo-kit';
 import type { ComplexePart } from '../commun';
 

@@ -806,7 +806,7 @@
 
 /* ORCHESTRER-1 (docs/103) : à droite, l'objet choisi par son nom, ce qu'il fait et ses liens ;
    son apparence, sa physique, sa place et son coût restent dans « Construire ». */
-.studio-shell[data-automate] .sandbox-editor :is([data-appearance], [data-object-ambiance], [data-reading-group], [data-mesh-config], [data-transform], [data-resource-cost], [data-structure-hint]) { display: none !important; }
+.studio-shell[data-automate] .sandbox-editor :is([data-appearance], [data-object-sounds], [data-object-ambiance], [data-reading-group], [data-mesh-config], [data-transform], [data-resource-cost], [data-structure-hint]) { display: none !important; }
 
 /* ORCH-3/4 (docs/125): named columns, one band per piece, the colour of the atelier that writes each node. */
 .logic-graph .logic-columns { position: sticky; top: -4px; z-index: 3; height: 24px; background: #111d25; }
@@ -951,3 +951,31 @@
 .mixed-first-grid button { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 9px 11px; text-align: left; white-space: normal; }
 .mixed-first-grid span { font-size: .81rem; color: var(--muted); }
 .mixed-first-grid small { color: #f0c674; }
+
+/* LOGIQUE-1 (docs/163): the sheet of a production line, and the links of one same source drawn once. */
+.sheet-columns[hidden], .sheet-line-legend[hidden] { display: none; }
+.sheet-head { position: absolute; left: 0; margin: 0; color: #f0b45a; font-size: .95rem; white-space: nowrap; }
+.sheet-node[data-kind="run"], .sheet-node[data-kind="signal"] { --sheet-head: #e8c15a; }
+.sheet-node[data-kind="source"], .sheet-node[data-kind="exit"] { --sheet-head: #6fd08c; }
+.sheet-node[data-kind="station"], .sheet-node[data-kind="merge"] { --sheet-head: #7fb0e6; }
+.sheet-node[data-kind="arm"] { --sheet-head: #f29a4a; }
+.sheet-node[data-kind="vehicle"], .sheet-node[data-kind="place"], .sheet-node[data-kind="stock"] { --sheet-head: #c79af5; }
+.sheet-node[data-kind="door"] { --sheet-head: #5fd3e0; }
+.sheet-node[data-entity] > span:first-of-type { font-weight: 700; font-size: .85rem; }
+.sheet-wires path[data-kind="parts"] { stroke: #6fd08c; stroke-width: 3; }
+.sheet-wires path[data-kind="pallets"] { stroke: #c79af5; stroke-width: 3; }
+.sheet-wires path[data-kind="signal"] { stroke: #e8c15a; stroke-dasharray: 6 4; }
+.sheet-node .sheet-members { display: flex; flex-wrap: wrap; gap: 3px; max-height: 96px; margin-top: 3px; overflow-y: auto; }
+.sheet-node .sheet-chip { padding: 1px 6px; border: 1px solid #3a4f66; border-radius: 9px; background: #101a26; font-size: .72rem; cursor: pointer; }
+.sheet-node .sheet-chip:is(:hover, :focus-visible), .sheet-node .sheet-chip[data-chosen] { border-color: #f0b45a; color: #f0b45a; }
+.sheet-node .sheet-ref { margin: 3px 8px 0; padding: 0; color: #e8c15a; font-size: .74rem; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.sheet-node .sheet-ref[data-kind="parts"] { color: #6fd08c; }
+.sheet-node .sheet-ref[data-kind="pallets"] { color: #d3b3f0; }
+.sheet-line-legend { position: absolute; left: 8px; bottom: 8px; display: flex; gap: 12px; margin: 0; padding: 3px 9px; border-radius: 6px; background: #0f1722e6; color: #8fa3b8; font-size: .76rem; pointer-events: none; }
+.sheet-line-legend span::before { content: ''; display: inline-block; width: 18px; margin-right: 5px; border-top: 3px solid #6fd08c; vertical-align: middle; }
+.sheet-line-legend span[data-kind="pallets"]::before { border-color: #c79af5; }
+.sheet-line-legend span[data-kind="signal"]::before { border-top: 2px dashed #e8c15a; }
+.logic-sommaire-wired { display: flex; flex-direction: column; }
+.logic-sommaire-wired summary { margin-top: 8px; color: #8fa3b8; font-size: .8rem; cursor: pointer; }
+.auto-below[data-reaction] > .auto-machine { display: none; }
+.auto-machine:not(:empty) { margin-bottom: 10px; }

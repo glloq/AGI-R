@@ -106,7 +106,7 @@ test('Le lien du README ouvre l’éditeur sur le niveau de base sans lancer la 
   await expect(page.locator('h1')).toHaveText('Complexe');
   await expect(page.locator('[data-atelier-build]')).toHaveAttribute('aria-pressed', 'true');
   expect(await page.evaluate(() => (window as unknown as { played?: boolean }).played ?? false)).toBe(false);
-  // « Tester » still plays the room.
+  // « Tester » still plays the room (Complexe takes over 10 s to start on a slow runner).
   await page.locator('[data-edit-mode]').click();
-  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/, { timeout: 45_000 });
 });

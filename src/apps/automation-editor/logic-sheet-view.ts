@@ -20,6 +20,8 @@ export interface SheetCanvasHost {
    */
   readonly palette?: readonly SheetPaletteItem[] | undefined;
   make?(what: string): void;
+  /** LOGIQUE-1 (docs/163): an object of a production line chosen, its settings at the right. */
+  choose?(entity: string): void;
 }
 export interface SheetPaletteItem { readonly what: string; readonly label: string; readonly title: string }
 const CALC_MARKS: Readonly<Record<string, [string, string]>> = {
@@ -30,7 +32,8 @@ const CALC_MARKS: Readonly<Record<string, [string, string]>> = {
 /** Where the author has moved nodes and how each sheet is framed, kept while the Lab is open. */
 const moved = new Map<string, Map<string, [number, number]>>();
 const frames = new Map<string, { pan: [number, number]; scale: number }>();
-const KIND_ICONS: Readonly<Record<string, string>> = { when: '⚡', if: '◇', do: '▶', while: '═', keep: '▶' };
+const KIND_ICONS: Readonly<Record<string, string>> = { when: '⚡', if: '◇', do: '▶', while: '═', keep: '▶',
+  run: '⏻', source: '⤓', merge: '⑃', station: '⚙', arm: '⤴', place: '▭', vehicle: '⛟', exit: '⤒', stock: '≣', signal: '◉', door: '▯' };
 
 export function mountSheetCanvas(root: HTMLElement, host: SheetCanvasHost) {
   const canvas = el('div', { class: 'sheet-canvas', 'data-sheet-canvas': '', tabindex: '0', role: 'application',
@@ -56,13 +59,16 @@ export function mountSheetCanvas(root: HTMLElement, host: SheetCanvasHost) {
   const palette = el('div', { class: 'sheet-palette', 'data-sheet-palette': '', role: 'group', 'aria-label': 'Ajouter à la feuille' });
   for (const item of host.palette ?? []) palette.append(button(item.label, { 'data-sheet-make': item.what, title: item.title }, () => host.make?.(item.what)));
   palette.hidden = !host.palette?.length;
-  canvas.append(plane, columns, empty, tools, palette);
+  const legend = el('p', { class: 'sheet-line-legend', 'data-sheet-line-legend': '', hidden: '' });
+  for (const [kind, text] of [['parts', 'pièces'], ['pallets', 'palettes vides'], ['signal', 'signal']] as const) legend.append(el('span', { 'data-kind': kind, text }));
+  canvas.append(plane, columns, empty, tools, palette, legend);
   root.append(canvas);
   let graph: SheetGraph = { nodes: [], edges: [], chains: 0 };
   let key = '';
   let extra: HTMLElement | undefined;
   let frame = { pan: [24, 34] as [number, number], scale: 1 };
   const boxes = new Map<string, HTMLElement>();
+  const titles: HTMLElement[] = [];
 
   function apply() {
     plane.style.transform = `translate(${frame.pan[0]}px, ${frame.pan[1]}px) scale(${frame.scale})`;
@@ -99,9 +105,15 @@ export function mountSheetCanvas(root: HTMLElement, host: SheetCanvasHost) {
     for (const edge of graph.edges) {
       const a = boxes.get(edge.from), b = boxes.get(edge.to);
       if (!a || !b) continue;
+      if (graph.heads && b.offsetTop > a.offsetTop + a.offsetHeight) {
+        // On to the next row: down from the node, back along the gap between the rows, into the next one.
+        const ax = a.offsetLeft + a.offsetWidth / 2, ay = a.offsetTop + a.offsetHeight, bx = b.offsetLeft + b.offsetWidth / 2, by = b.offsetTop, my = by - 14;
+        paths.push(`<path data-kind="${edge.kind}" d="M${ax} ${ay} V${my} H${bx} V${by}"/>`);
+        continue;
+      }
       const x1 = a.offsetLeft + a.offsetWidth, y1 = a.offsetTop + Math.min(22, a.offsetHeight / 2);
       const x2 = b.offsetLeft, y2 = b.offsetTop + Math.min(22, b.offsetHeight / 2);
-      const dx = Math.max(36, Math.abs(x2 - x1) / 2);
+      const dx = graph.heads ? Math.abs(x2 - x1) / 2 : Math.max(36, Math.abs(x2 - x1) / 2);
       paths.push(`<path data-kind="${edge.kind}" d="M${x1} ${y1} C${x1 + dx} ${y1},${x2 - dx} ${y2},${x2} ${y2}"/>`);
     }
     wires.setAttribute('width', String(width + 40));
@@ -144,7 +156,7 @@ export function mountSheetCanvas(root: HTMLElement, host: SheetCanvasHost) {
   /** A node: a click opens its chain; dragged more than 4 px, it moves (and keeps its place). */
   function nodeBox(node: SheetGraph['nodes'][number]) {
     const box = button('', { class: 'sheet-node', 'data-sheet-node': node.id, 'data-kind': node.kind, 'data-mixed-line': node.chain,
-      title: node.lines.join('\n') });
+      title: node.lines.join('\n'), ...(node.entity ? { 'data-entity': node.entity } : {}) });
     if (node.off) box.dataset.off = '';
     const head = el('small', { text: `${KIND_ICONS[node.kind] ?? ''} ${node.title}` });
     // ORCH-G5: the calculation the node does, as a mark at the right of its title.
@@ -165,6 +177,20 @@ export function mountSheetCanvas(root: HTMLElement, host: SheetCanvasHost) {
       item.addEventListener('pointerdown', event => event.stopPropagation());
       item.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') follow(event); });
       box.append(item);
+    }
+    // LOGIQUE-1: the objects (or links) it stands for, each a click away; then what is linked further off.
+    if (node.members) {
+      const list = el('span', { class: 'sheet-members', 'data-sheet-members': String(node.members.length) });
+      for (const member of node.members) {
+        list.append(chip(member.label.replace(/^.*?(?: · | « )/, '').replace(/ »$/, ''), member.label, member.entity ?? member.chain ?? '', () => { if (member.entity) host.choose?.(member.entity); else if (member.chain) host.open(member.chain); }));
+      }
+      box.append(list);
+    }
+    for (const ref of node.refs ?? []) {
+      const mark = chip(`${ref.dir === 'in' ? '←' : '→'} ${ref.label}`, ref.dir === 'in' ? `Vient de « ${ref.label} » : y aller` : `Va vers « ${ref.label} » : y aller`, ref.to, () => reveal(ref.to));
+      mark.className = 'sheet-ref';
+      mark.dataset.kind = ref.kind;
+      box.append(mark);
     }
     const place = moved.get(key)?.get(node.id) ?? [node.x, node.y];
     box.style.left = `${place[0]}px`;
@@ -193,14 +219,56 @@ export function mountSheetCanvas(root: HTMLElement, host: SheetCanvasHost) {
     box.addEventListener('click', event => {
       // A drag is not a click.
       if (box.dataset.dragged !== undefined) { delete box.dataset.dragged; event.stopImmediatePropagation(); event.preventDefault(); return; }
-      host.open(node.chain);
+      if (node.entity) host.choose?.(node.entity); else host.open(node.chain);
     });
     return box;
+  }
+  /** A small link inside a node (a node is a button already: no button in it). */
+  function chip(text: string, title: string, target: string, run: () => void) {
+    const item = el('span', { class: 'sheet-chip', role: 'link', tabindex: '0', title, 'data-sheet-chip': target, text });
+    const follow = (event: Event) => { event.stopPropagation(); event.preventDefault(); run(); };
+    item.addEventListener('click', follow);
+    item.addEventListener('pointerdown', event => event.stopPropagation());
+    item.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') follow(event); });
+    return item;
+  }
+  /** Brings a node to the middle of the canvas, and chooses its object. */
+  function reveal(id: string) {
+    const box = boxes.get(id);
+    if (!box) return;
+    frame = { ...frame, pan: [frame.pan[0], canvas.clientHeight / 2 - (box.offsetTop + box.offsetHeight / 2) * frame.scale] };
+    apply();
+    const entity = graph.nodes.find(node => node.id === id)?.entity;
+    if (entity) host.choose?.(entity);
   }
 
   /** The chains stacked with the real heights of their nodes (the layout only guessed them). */
   function stack() {
     const own = moved.get(key);
+    for (const title of titles.splice(0)) title.remove();
+    if (graph.heads) {
+      let y = 0;
+      const rows = Math.max(0, ...graph.nodes.map(node => (node.row ?? 0) + 1));
+      for (let row = 0; row < rows; row++) {
+        const head = graph.heads.find(item => item.row === row);
+        if (head) {
+          if (row) y += 10;
+          const title = el('h4', { class: 'sheet-head', text: head.title });
+          title.style.top = `${y}px`;
+          titles.push(title);
+          plane.append(title);
+          y += 28;
+        }
+        let height = 0;
+        for (const node of graph.nodes) if (node.row === row) {
+          const box = boxes.get(node.id)!;
+          if (!own?.has(node.id)) box.style.top = `${y}px`;
+          height = Math.max(height, box.offsetHeight);
+        }
+        y += height + 28;
+      }
+      return;
+    }
     let top = 0;
     const byChain = new Map<string, SheetGraph['nodes'][number][]>();
     for (const node of graph.nodes) byChain.set(node.chain, [...(byChain.get(node.chain) ?? []), node]);
@@ -234,6 +302,9 @@ export function mountSheetCanvas(root: HTMLElement, host: SheetCanvasHost) {
     stack();
     canvas.querySelector('.sheet-builtin')?.remove();
     if (below) { below.classList.add('sheet-builtin'); canvas.append(below); }
+    columns.hidden = !!graph.heads;
+    legend.hidden = !graph.heads;
+    palette.hidden = !!graph.heads || !host.palette?.length;
     empty.hidden = graph.nodes.length > 0;
     empty.textContent = 'Aucune réaction ni lien « tant que » ici. « + Nouveau… » ou un objet glissé depuis Capacités en crée un.';
     wire();
@@ -250,6 +321,16 @@ export function mountSheetCanvas(root: HTMLElement, host: SheetCanvasHost) {
       for (const box of boxes.values()) {
         box.toggleAttribute('data-chosen', !!chain && box.dataset.mixedLine === chain);
         box.toggleAttribute('data-dim', !!chain && box.dataset.mixedLine !== chain);
+      }
+    },
+    /** The node of a production line that shows this object, marked (nothing is dimmed: the way of the pieces stays readable). */
+    mark(entity: string | undefined) {
+      for (const node of graph.nodes) {
+        const mine = !!entity && (node.entity === entity || !!node.members?.some(member => member.entity === entity));
+        const box = boxes.get(node.id)!;
+        box.toggleAttribute('data-chosen', mine);
+        box.removeAttribute('data-dim');
+        for (const item of box.querySelectorAll<HTMLElement>('.sheet-members [data-sheet-chip]')) item.toggleAttribute('data-chosen', item.dataset.sheetChip === entity);
       }
     },
   };

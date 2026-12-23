@@ -80,10 +80,17 @@ export function cuesOf(entity: Entity): Cue[] {
     .filter((cue): cue is Cue => cue !== undefined);
 }
 
+/** The sounds of the engine, by name. */
+export const SOUND_NAMES: Readonly<Record<Cue, string>> = {
+  click: 'Clic', 'door-open': 'Ouverture', 'door-close': 'Fermeture', unlock: 'Déverrouillage',
+  success: 'Validation', error: 'Erreur', thud: 'Choc', insert: 'Insertion', lift: 'Levage',
+  detect: 'Détection', shutter: 'Obturateur', lamp: 'Lampe', hop: 'Saut', chime: 'Carillon', laser: 'Tir laser',
+};
+
 const USAGES: Readonly<Record<Cue, string>> = {
   click: 'À chaque manœuvre', 'door-open': 'À l’ouverture', 'door-close': 'À la fermeture', unlock: 'Au déverrouillage',
   success: 'À la validation', error: 'À l’erreur', thud: 'À l’appui (choc)', insert: 'À l’insertion', lift: 'À chaque déplacement',
-  detect: 'À la détection', shutter: 'À l’impression', lamp: 'À l’allumage', hop: 'Au saut', chime: 'Avant l’annonce',
+  detect: 'À la détection', shutter: 'À l’impression', lamp: 'À l’allumage', hop: 'Au saut', chime: 'Avant l’annonce', laser: 'Au tir',
 };
 
 /**
@@ -96,7 +103,7 @@ export function isSoundSource(entity: Entity) {
 
 /** The usage of a sound of a source: when it plays, in the author's words (lot SO-U3). */
 export function usageOf(entity: Entity, cue: Cue) {
-  if (entity.slime) return cue === SLIME_SOUNDS.sees ? 'Quand il voit R-01' : cue === SLIME_SOUNDS.touches ? 'Quand il touche R-01' : 'Quand il est rentré chez lui';
+  if (entity.slime) return cue === SLIME_SOUNDS.sees ? 'Quand il voit R-01' : cue === SLIME_SOUNDS.touches ? 'Quand il touche R-01' : cue === SLIME_SOUNDS.jumps ? 'Quand il saute' : 'Quand il est rentré chez lui';
   return cue === 'chime' && entity.soundPurpose === 'ambience' ? 'À chaque lecture de l’ambiance' : USAGES[cue];
 }
 

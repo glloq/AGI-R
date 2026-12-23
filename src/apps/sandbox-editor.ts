@@ -19,7 +19,7 @@ import type { LogicOpen } from '../content/level-logic';
 import { askRemoval } from './removal-dialog';
 import { linkedToNew } from '../content/link-next';
 import { ambianceCost, ambianceOf, ambiancePresets, ambianceRefusal, setAmbiance, type AmbianceMode } from '../content/ambiance';
-import { objectActions, objectTriggers, reactionObjects, reactionsCommanding, reactionsOf, roleWords, startsReactions } from '../content/reaction-words';
+import { laserTargets, objectActions, objectTriggers, reactionObjects, reactionsCommanding, reactionsOf, roleWords, startsReactions } from '../content/reaction-words';
 import { ports, type Entity, type Room } from '../content/room';
 import { fitPhysics } from '../content/physics-materials';
 import { roomSchema } from '../content/room-migrations';
@@ -28,7 +28,7 @@ import { entityKind, foldedAtFirst, foldKind, inspectorProfile, isConstruction, 
 import { entityConnections, signalName } from '../content/connections';
 import { applyFloorPlan, rebuiltByPlan, isPlanDoorLeaf, isPlanLamp, planWithEditedLamps, planWithMovedDoors, structureChange } from '../content/floor-plan';
 import { icon, iconSvg } from './icons';
-import { ceilingsOf, setViewAids, viewAids } from './view-aids-pref';
+import { ceilingsOf, setViewAids, viewAids, isDetectionZone } from './view-aids-pref';
 import { copyEntities, freelyTurnable, tiltEntity, turnEntity } from '../content/room-edit';
 import { worldBox } from '../content/collision-bodies';
 import { attach, carryChildren, descendants, detach, inferParents } from '../content/hierarchy';
@@ -41,6 +41,7 @@ import { cameraPreset, mountEditorCameraBar } from './editor-camera-bar';
 import { mountEntityFields, type Choice } from './entity-fields';
 import type { startSession } from './session';
 import { editPivotShown, setEditPivotShown } from './edit-pivot-pref';
+import { mountObjectSounds } from './object-sounds';
 import { mountRouteTool } from './route-tool';
 import { planDoorOf, withoutOpening } from '../content/plan-openings';
 import { followTubes } from '../content/tube-follow';
@@ -167,6 +168,8 @@ export interface EditorHost {
   reactions?(request: { readonly open: string } | { readonly create: 'when' | 'do' }): void;
   /** Opens a line of the level's logic in the atelier that edits it (docs/140). */
   openLogic?(target: LogicOpen): void;
+  /** Opens the atelier Sons on the selection (LIENS-26). */
+  openSounds?(): void;
   /** Opens the atelier Meshs on the model that draws this entity (lot C1). */
   openMeshes?(entity: Entity): void;
   /** Opens the atelier Meshs on a whole assembly of the level, as one mechanism (lot MA-1). */
@@ -668,11 +671,28 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     if (!storeyView || previewMask) return hidden.has(id);
     return storeyView.mask.has(id) || (hidden.has(id) && (!storeyView.kept.has(id) || byHand.has(id) || toolAsked.has(id)));
   }
+  /**
+   * « Zones de détection » off (greg, 2026-12-23): the zones neither drawn nor picked, but the
+   * chosen ones. Like the walls cut away, a matter of the view: the scene tree's eyes do not change.
+   */
+  let zonesShown = true;
+  let zonesAway: ReadonlySet<string> = new Set();
+  function findZonesAway(): ReadonlySet<string> {
+    if (zonesShown || !draft) return new Set();
+    const chosen = new Set(group().map(item => item.id));
+    return new Set(draft.entities.filter(item => isDetectionZone(item) && !chosen.has(item.id)).map(item => item.id));
+  }
+  /** The selection or the document changed: the view is told only when other zones are concerned. */
+  function followZones() {
+    const next = findZonesAway();
+    if (next.size !== zonesAway.size || [...next].some(id => !zonesAway.has(id))) applyVisibility();
+  }
   function applyVisibility() {
     const edit = host.session().edit;
-    if (previewMask) edit.hide(new Set([...hidden, ...previewMask]));
-    else if (storeyView) edit.hide(new Set([...hidden, ...storeyView.mask].filter(off)), storeyView.floors);
-    else edit.hide(hidden);
+    zonesAway = findZonesAway();
+    if (previewMask) edit.hide(new Set([...hidden, ...previewMask, ...zonesAway]));
+    else if (storeyView) edit.hide(new Set([...[...hidden, ...storeyView.mask].filter(off), ...zonesAway]), storeyView.floors);
+    else edit.hide(new Set([...hidden, ...zonesAway]));
   }
   const editing = () => draft !== undefined;
 
@@ -796,6 +816,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const current = entity();
     for (const id of [...extra]) if (!entity(id) || id === selected) extra.delete(id);
     host.session().edit.select(groupBox(group()));
+    followZones();
     updateGizmo();
     label.value = current?.label ?? '';
     positions.forEach((field, i) => { field.value = current ? String(current.position[i]) : ''; });
@@ -1004,6 +1025,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
    * always, while another object is on, or only when a reaction starts it. An ordinary clip of
    * the room (« Animer » opens it as any other); nothing else changes.
    */
+  /** « Son » of the selection (LIENS-26): what it plays and when, chosen here; the rest in « Sons ». */
+  const showSounds = mountObjectSounds(q('[data-object-sounds]'), {
+    room: () => draft,
+    commit: (next, text) => { commit(next); message.textContent = `${text} (Ctrl+Z pour revenir).`; },
+    ...(host.openSounds ? { open: host.openSounds } : {}),
+  });
   let ambianceShownFor: string | undefined;
   function showAmbiance(current: Entity | undefined) {
     const box = q<HTMLElement>('[data-object-ambiance]');
@@ -1073,7 +1100,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }
   function showReactions(current: Entity | undefined) {
     const box = q<HTMLElement>('[data-object-reactions]');
-    const usable = draft && (current?.mechanism || current?.slime) && host.reactions && reactionObjects(draft).some(item => item.id === current.id);
+    const usable = draft && current && host.reactions && [...reactionObjects(draft), ...laserTargets(draft)].some(item => item.id === current.id);
     box.hidden = !usable;
     if (!usable || !draft || !current) { box.replaceChildren(); return; }
     const title = document.createElement('p');
@@ -1090,7 +1117,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     });
     const tools = document.createElement('div');
     tools.className = 'object-reactions-new';
-    const starts = startsReactions(current) ? objectTriggers(current)[0] : undefined;
+    const starts = !current.mechanism || startsReactions(current) ? objectTriggers(current, draft)[0] : undefined;
     if (starts) tools.append(button(`+ Quand il ${starts.label}…`, `Nouvelle réaction déclenchée quand « ${current.label} » ${starts.label}`, () => host.reactions?.({ create: 'when' })));
     if (objectActions(draft, current).length) tools.append(button('+ Le commander…', `Nouvelle réaction qui commande « ${current.label} »`, () => host.reactions?.({ create: 'do' })));
     for (const item of tools.children) (item as HTMLElement).dataset.newReaction = '';
@@ -1240,6 +1267,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const count = (wiring ? wiring.inputs.filter(input => input.source).length + targets.length : 0)
       + q('[data-object-reactions]').querySelectorAll(':scope > .connection-row').length;
     q<HTMLElement>('[data-links-summary]').textContent = count ? `· ${count}` : '';
+    showSounds(current);
     showAmbiance(current);
     // « Pourquoi ? » of the selection, at the level's start: computed only while it is open.
     why.hidden = !wiring?.inputs.some(input => input.source);
@@ -1447,7 +1475,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     future.length = 0;
     const previous = draft;
     draft = accepted;
-    show(draft, previous);
+    showNow(draft, previous);
     const taken = takenDoors(previous, draft);
     const locked = exitsLocked ? lockedExitsText(previous, draft) : undefined;
     message.textContent = taken.length ? `${taken.map(door => `« ${door.label} »`).join(', ')} ne s’ouvre plus à l’approche de R-01 : elle attend maintenant ce qui la commande.`
@@ -1473,6 +1501,15 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     commit({ ...draft, entities: draft.entities.map(item => item.id === id ? change(item) : item) });
   }
 
+  /** LIENS-22 (docs/140): with « Masquer les plafonds » on, the ceiling of a new room is hidden too: its floor can be furnished at once. */
+  function showNow(now: Room, before: Room) {
+    const known = new Set(before.entities.map(item => item.id));
+    const added = viewAids().ceilings ? ceilingsOf(now.entities).filter(id => !known.has(id)) : [];
+    for (const id of added) hidden.add(id);
+    show(now, before);
+    // The view first knows the ceiling, then hides it (a view built again has hidden it already).
+    if (added.length) applyVisibility();
+  }
   function travel(previous: Room[], next: Room[]) {
     const target = previous.pop();
     if (!target || !draft) return;
@@ -1480,7 +1517,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const before = draft;
     const robot = selected !== undefined && selected === robotObjectId(before);
     draft = target;
-    show(draft, before);
+    showNow(draft, before);
     select(robot ? robotObjectId(draft) : keptChoice(selected));
   }
 
@@ -1563,7 +1600,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     } finally {
       switching = false;
     }
-    if (editing()) leave(); else void enter();
+    if (editing()) {
+      leave();
+      // The keys drive R-01 at once: left on « Éditer », they did nothing and Espace went back to the editor.
+      stage.querySelector('canvas')?.focus({ preventScroll: true });
+    } else void enter();
   }
   toggle.onclick = () => void switchMode();
 
@@ -1621,7 +1662,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const cut = session.edit.cutaway;
     // Picked where the view shows it (an animated pose), dragged from where the room puts it.
     const robot = robotObject(draft!);
-    const pickable = [...draft!.entities, ...(robot ? [robot] : [])].filter(item => !off(item.id) && !previewMask?.has(item.id) && !locked.has(item.id) && !cut.has(item.id)).map(shown);
+    const pickable = [...draft!.entities, ...(robot ? [robot] : [])].filter(item => !off(item.id) && !previewMask?.has(item.id) && !zonesAway.has(item.id) && !locked.has(item.id) && !cut.has(item.id)).map(shown);
     const boxHit = pickHit({ entities: pickable }, origin as Vec3, direction as Vec3);
     // A shown halo (« Halos » of the view bar) chooses its lamp when it is nearer than the box behind it.
     const glow = session.edit.glowAt(origin, direction);
@@ -1793,7 +1834,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const current = entity(state.id);
     if (!current || !draft) return;
     const cut = host.session().edit.cutaway;
-    const others = draft.entities.filter(item => item.id !== state.id && !off(item.id) && !cut.has(item.id));
+    const others = draft.entities.filter(item => item.id !== state.id && !off(item.id) && !zonesAway.has(item.id) && !cut.has(item.id));
     const hit = surfaceHit({ entities: others }, origin, direction);
     const edit = host.session().edit;
     if (!hit) {
@@ -2401,7 +2442,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     hidden.clear();
     storeyView = undefined;
     byHand.clear();
-    setViewAids({ storey: false });
+    setViewAids({ storey: false, zones: true });
+    zonesShown = true;
     toolHidden = new Set();
     applyVisibility();
     message.textContent = 'Tout est montré.';
@@ -2481,6 +2523,14 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     isHiddenByAuthor(id: string) { return hidden.has(id); },
     /** Out of sight because another storey is shown alone. */
     isOnOtherStorey(id: string) { return storeyView?.mask.has(id) === true; },
+    /** Zones not drawn (« Zones de détection » off): not pickable either. */
+    isZoneAway(id: string) { return zonesAway.has(id); },
+    /** « Zones de détection » of the view bar: drawn, or only the chosen ones. */
+    showZones(on: boolean) {
+      if (on === zonesShown) return;
+      zonesShown = on;
+      if (editing()) applyVisibility();
+    },
     /** « Étage seul »: the storey shown alone, with what the others hold; undefined shows them all. */
     showStorey(view: { storey: number; elevation: number; top: number; mask: readonly string[]; floors: readonly string[]; kept: readonly string[] } | undefined) {
       if (!editing() || (!view && !storeyView)) return;

@@ -33,13 +33,13 @@ describe('touches PC dans les coins de la vue robot (docs/69, clavier HJ-3)', ()
   const caps = (hints: readonly { key: string; label: string }[]) => hints.map(hint => `${hint.key} ${hint.label}`);
   it('à gauche forme, vue et conduite à leur place sur le clavier, à droite les actions que le niveau permet', () => {
     const all = keyHints({ modes: ['compact', 'tall', 'humanoid'], neck: true, turn: true, lean: true, photo: true, can: () => true });
-    expect(caps(all.left)).toEqual(['1 Compact', '2 Tank', '3 Humanoïde', 'A Vue', 'Z Avancer', 'E Photo', 'Q Gauche', 'S Reculer', 'D Droite']);
+    expect(caps(all.left)).toEqual(['1 Compact', '2 Tank', '3 Humanoïde', 'A Vue', 'Z Avancer', 'E Photo', 'Q Gauche', 'S Reculer', 'D Droite', 'X Laser']);
     expect(caps(all.right)).toEqual(['R Bras', 'F Lampe', 'H Tête ↑', 'B Tête ↓', 'V Tête ←', 'N Tête →']);
     // RIG-12: G only once the arms are out; R and T turn the thing held.
     const hands = (state: { arms: boolean; holding: boolean }) => caps(keyHints({ modes: [], neck: false, turn: false, lean: false, photo: false, can: id => id === 'gripper', ...state }).right);
     expect(hands({ arms: true, holding: false })).toEqual(['R Ranger', 'G Saisir']);
     expect(hands({ arms: true, holding: true })).toEqual(['R ↺ objet', 'T ↻ objet', 'G Poser']);
-    expect(all.notes).toEqual(['P : projeter', 'F maintenu : boost 8 m', 'Maj maintenue : boost moteur', '+ − ou molette : zoom (curseur à droite)']);
+    expect(all.notes).toEqual(['P : projeter', 'F maintenu : boost 8 m', 'X maintenu : viser, lâché : tirer (ou clic)', 'Maj maintenue : boost moteur', '+ − ou molette : zoom (curseur à droite)']);
     // Z above S, 1 above A and Z, A left of Z: the keyboard's own places.
     const at = (key: string) => all.left.find(hint => hint.key === key)!;
     expect([at('Z').row, at('S').row, at('1').row]).toEqual([1, 2, 0]);

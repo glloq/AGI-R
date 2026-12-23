@@ -1,3 +1,4 @@
+import { outsideRooms, outsideText } from '../content/level-play-checks';
 import { isProjector } from '../content/projectors';
 import { aimProjector } from '../runtime/projected-picture';
 import { createPiece, pieceMount, socketCompanion } from '../content/pieces';
@@ -118,7 +119,13 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
       editor.report(proposal.reason ?? 'Placement impossible ici.');
       return false;
     }
-    if (proposal.kind === 'entity') return editor.commit({ ...room, entities: [...room.entities, ...withFreshLabels(room, [proposal.entity, ...proposal.companion ? [proposal.companion] : []])] }, proposal.entity.id);
+    if (proposal.kind === 'entity') {
+      const done = editor.commit({ ...room, entities: [...room.entities, ...withFreshLabels(room, [proposal.entity, ...proposal.companion ? [proposal.companion] : []])] }, proposal.entity.id);
+      // LIENS-23: said at once, not only in « À vérifier ».
+      const outside = done && editor.document && outsideRooms(editor.document).find(item => item.id === proposal.entity.id);
+      if (outside) editor.report(outsideText(outside.label));
+      return done;
+    }
     try {
       const inserted = insertPrefab(room, proposal.key, proposal.at);
       const known = new Set(room.entities.map(entity => entity.id));
@@ -144,7 +151,7 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     const capsule = startCapsule(room);
     // R-01 as the editor chooses it: the same box as its selection.
     const robot = robotObject(room);
-    const shown = room.entities.filter(entity => !cut.has(entity.id) && !editor.isHidden(entity.id));
+    const shown = room.entities.filter(entity => !cut.has(entity.id) && !editor.isHidden(entity.id) && !editor.isZoneAway(entity.id));
     const picked = pickEntity({ entities: robot ? [...shown, robot] : shown }, origin as Vec3, direction as Vec3);
     if (!picked) return undefined;
     if (picked === robot) return {};

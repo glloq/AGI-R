@@ -90,7 +90,8 @@ export function moodUses(room: Room, who: AiCastId = 'zia') {
           moods.set(node.mood, list);
         }
       }
-      if (node.kind === 'if' && readsTerm(node.if.terms) && !reads.some(item => item.id === use.id)) reads.push(use);
+      const read = node.kind === 'cases' ? node.cases.map(item => item.if) : (node.kind === 'if' || node.kind === 'loop') && node.if ? [node.if] : [];
+      if (read.some(condition => readsTerm(condition.terms)) && !reads.some(item => item.id === use.id)) reads.push(use);
     }
   }
   return { moods, affection, reads };

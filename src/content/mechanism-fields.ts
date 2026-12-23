@@ -45,6 +45,8 @@ export const facingChoices = [['+x', 'Vers +X'], ['-x', 'Vers −X'], ['+y', 'Ve
 const axis = { kind: 'choice', label: 'Pivote autour de', options: axisChoices } as const;
 const custom = (section: string) => ({ kind: 'custom', section }) as const;
 const elsewhere = (where: string) => ({ kind: 'elsewhere', where }) as const;
+/** Edited by « Ligne de production » (parts-panel.ts). */
+const line = custom('Ligne de production');
 const display = elsewhere('Apparence › Affichage');
 const reveal = elsewhere('Fonctionnement › Visibilité et indice');
 type NumberExtra = Partial<Base> & { optional?: boolean; fallback?: number };
@@ -66,7 +68,7 @@ export const mechanismFields: MechanismFields = {
     positions: custom('Positions'),
     blocksLight: { kind: 'toggle', label: 'Arrête la lumière et les rayons' },
   },
-  terminal: { prompt: custom('Terminal'), answers: custom('Terminal'), hint: custom('Terminal'), ghost: custom('Terminal'), grid: custom('Mini-jeu') },
+  terminal: { prompt: custom('Terminal'), answers: custom('Terminal'), hint: custom('Terminal'), ghost: custom('Terminal'), grid: custom('Mini-jeu'), circuit: custom('Table à composants') },
   'boolean-select': {},
   'number-select': {},
   'to-number': {
@@ -87,7 +89,8 @@ export const mechanismFields: MechanismFields = {
   sum: { operation: { kind: 'choice', label: 'Calcul', options: [['add', 'A + B'], ['subtract', 'A − B'], ['multiply', 'A × B'], ['min', 'Le plus petit'], ['max', 'Le plus grand']] } },
   compare: { mode: custom('Comparateur'), value: custom('Comparateur'), max: custom('Comparateur'), values: custom('Comparateur'), tolerance: custom('Comparateur') },
   plate: {},
-  zone: { duct: custom('Conduit de ventilation'), fold: custom('Cage d’escalier du tank'), pit: custom('Trou noir'), checkpoint: custom('Point de reprise'), hold: custom('Trou noir'), fall: custom('Trou noir') },
+  zone: { duct: custom('Conduit de ventilation'), fold: custom('Cage d’escalier du tank'), pit: custom('Trou noir'), checkpoint: custom('Point de reprise'), hold: custom('Trou noir'), fall: custom('Trou noir'),
+    vehicle: { kind: 'choice', label: 'Réagit à', none: 'R-01', options: [['any', 'Tout véhicule'], ['loaded', 'Véhicule chargé'], ['full', 'Véhicule plein'], ['empty', 'Véhicule sans pièces']], help: 'Un véhicule est un robot mobile qui suit un trajet (AGV…). « Sans pièces » : vide, ou avec des palettes vides. R-01 ne la déclenche alors plus : reliée à une porte, elle fait une trappe réservée aux véhicules.', when: mechanism => mechanism.type === 'zone' && !mechanism.pit && !mechanism.checkpoint && !mechanism.duct && !mechanism.fold } },
   teleport: { axis: custom('Téléportation'), direction: custom('Téléportation'), target: custom('Téléportation'), turn: custom('Téléportation'), lost: custom('Téléportation') },
   capsule: {
     start: { kind: 'toggle', label: 'R-01 démarre dedans', help: 'Le niveau commence dans cette capsule fermée : un clic ou une commande de déplacement l’ouvre. Une seule par niveau.' },
@@ -252,6 +255,30 @@ export const mechanismFields: MechanismFields = {
     legs: elsewhere('Outils › Industrie'),
     sidesOpen: elsewhere('Outils › Industrie'),
   },
+  // Production lines (lot USINE-1, docs/161).
+  'part-source': {
+    shape: line, colors: line,
+    count: { kind: 'number', label: 'Pièces en circulation', min: 1, max: 40, step: 1, integer: true, help: 'Nombre fixe : une pièce enlevée au bout de la ligne revient ici. 120 au plus dans le niveau.' },
+    every: { ...seconds('Une pièce toutes les', 0.5, 120), help: 'Elle attend si la place sous l’arrivée n’est pas libre.' },
+    size: metres('Taille des pièces', 0.1, 0.5),
+  },
+  'part-station': { seconds: seconds('Durée du travail', 0.2, 60), shape: line, color: line },
+  'part-merge': {
+    mode: { kind: 'choice', label: 'Qui passe', options: [['alternate', 'Chaque tapis à son tour'], ['arrival', 'Le premier arrivé'], ['straight', 'D’abord celui qui va tout droit']] },
+  },
+  'part-arm': {
+    onto: line, from: line, empties: line, stock: line,
+    seconds: seconds('Durée d’un geste', 0.8, 30),
+    reach: metres('Portée', 0.4, 4),
+    columns: { kind: 'number', label: 'Pièces en largeur', min: 1, max: 5, step: 1, integer: true },
+    rows: { kind: 'number', label: 'Pièces en longueur', min: 1, max: 5, step: 1, integer: true },
+    layers: { kind: 'number', label: 'Étages', min: 1, max: 4, step: 1, integer: true },
+  },
+  'part-stock': {
+    count: { kind: 'number', label: 'Palettes dans la pile', min: 1, max: 12, step: 1, integer: true },
+    low: { kind: 'number', label: 'Demande une pile neuve à', min: 0, max: 11, step: 1, integer: true, help: 'Sa sortie s’allume quand il reste ce nombre de palettes, ou moins.' },
+  },
+  'part-exit': { stock: line },
 };
 
 /** Value shown in a number field, from the stored value. */
@@ -330,6 +357,12 @@ export const mechanismHints: Partial<Record<Mechanism['type'], string>> = {
   'security-camera': 'Voit le robot dans son cône quand rien de solide ne les sépare. Entrée : in (alimentée). Sortie : le robot est vu.',
   printer: 'Imprime sa feuille quand son entrée s’allume, une seule fois. Sortie : la feuille est sortie.',
   speaker: 'Annonce son message (sous-titre) et joue ses notes quand son entrée s’allume ou que le robot appuie sur E. Sortie : l’annonce est en cours.',
+  'part-source': 'Laisse tomber ses pièces une à une sur ce qui est dessous. Entrée : marche (sans fil : toujours). Sortie : une pièce vient de partir.',
+  'part-station': 'Retient chaque pièce qui passe dessous, la travaille, puis la laisse repartir. Entrée : marche (sans fil : toujours). Sortie : en plein travail.',
+  'part-merge': 'Volume invisible posé sur la rencontre de plusieurs tapis : une seule pièce y entre à la fois. Sortie : une pièce y est.',
+  'part-arm': 'Prend les pièces arrêtées au bout d’un tapis et les empile sur ce qui attend à sa portée. Entrée : marche (sans fil : toujours). Sortie : plus rien à charger (plein, ou plus de palette) : le véhicule peut partir.',
+  'part-stock': 'Palettes vides pour un bras. Sortie : pile à refaire.',
+  'part-exit': 'Volume invisible : les pièces qui y arrivent repartent vers leur arrivée, puis leur palette. Entrée : tant que oui, un véhicule vide y reçoit une pile neuve. Sortie : une pièce vient d’être enlevée.',
   conveyor: 'Transporte ce qui est posé sur sa bande. Entrées : marche, sens inverse, vitesse (m/s). Sortie : quelque chose est sur la bande.',
   plate: 'Active tant que le robot ou un bloc est posé dessus.',
   zone: 'Volume invisible en jeu : actif tant que le robot est dedans.',

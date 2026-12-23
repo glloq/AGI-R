@@ -1,9 +1,11 @@
-// Famille « photo et optique » à la demande (lot OPTIM-2d, docs/119) : une salle qui trace la
-// lumière ou lit une projection l'attend avant de démarrer ; les autres la reçoivent en parallèle.
+// Famille « photo et optique » à la demande (lots OPTIM-2d et OPTIM-5, docs/119 et 153) : une salle
+// qui trace la lumière, garde une photo ou laisse à R-01 son appareil ou son projecteur l'attend.
 import { expect, it } from 'vitest';
 import { familiesOf } from '../src/runtime/families';
+import { visuals } from '../src/rendering/visuals';
 
-const room = (type: string) => ({ entities: [{ id: 'a', mechanism: { type } }] });
+const settings = { capabilities: { camera: 'off', projector: 'off' } };
+const room = (type: string) => ({ settings, entities: [{ id: 'a', mechanism: { type } }] });
 
 it('une salle à miroir, projecteur fixe, matrice, lecteur photo ou capteur de lumière attend la famille photo', () => {
   for (const type of ['mirror', 'lens', 'projector', 'receiver', 'photo-projector', 'photo-matrix', 'photo-reader', 'light-sensor']) {
@@ -11,7 +13,12 @@ it('une salle à miroir, projecteur fixe, matrice, lecteur photo ou capteur de l
   }
 });
 
-it('une salle sans mécanisme optique ne l’attend pas', () => {
-  expect(familiesOf(room('door'))).not.toContain('photo');
-  expect(familiesOf({ entities: [] })).not.toContain('photo');
+it('sans mécanisme optique, elle ne l’attend que si R-01 a son appareil ou son projecteur', () => {
+  expect(familiesOf(room('door'))).toEqual([]);
+  expect(visuals.usedBy(room('door'))).toEqual([]);
+  // Une capacité dont le niveau ne dit rien est là.
+  for (const capabilities of [undefined, {}, { camera: 'off' }, { projector: 'off' }, { camera: 'disk', projector: 'off' }]) {
+    expect(familiesOf({ settings: { capabilities } }), JSON.stringify(capabilities)).toEqual(['photo']);
+    expect(visuals.usedBy({ settings: { capabilities } })).toEqual(['photo']);
+  }
 });

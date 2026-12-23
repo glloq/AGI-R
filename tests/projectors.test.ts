@@ -145,7 +145,7 @@ describe('projecteurs du Lab et du jeu (PROJ-1)', () => {
     expect(key(1)).not.toBe(key(1.13));
     expect(changesAlone(entity, [0, 0, 1])).toBe(true);
     expect(changesAlone(entity, [CLIP_RANGE + 1, 0, 0])).toBe(false);
-    expect(clipIds).toHaveLength(8);
+    expect(clipIds).toHaveLength(9);
   });
 
   it('chaque modèle tient dans sa boîte (5 % au plus, comme le pack) et reste léger', async () => {

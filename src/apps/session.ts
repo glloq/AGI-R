@@ -9,19 +9,20 @@ import { levelNeeds } from '../content/level-needs';
 import { adaptiveResolutionAllowed } from '../content/engine-settings';
 import { floorFor, ResolutionGovernor } from '../core/resolution-governor';
 import { PHOTO_LIMITS } from '../runtime/optics/limits';
-import { familyLoaded } from '../runtime/families';
 import { economyLoading, LoadingGovernor } from '../core/loading';
 import { BOOT_BREATH_MS, bootPacing, loadingMode, reportBoot } from '../loading/browser';
 import { firstPhotoSurface, PHOTO_FRAME, photoFrame, robotSight } from '../runtime/photo-sight';
 import { fingerDriven } from '../loading/phone';
 import { lensFor, PHONE_FRAME_FILL } from '../runtime/phone-lens';
 import { jumpPower } from '../runtime/terrain';
-import { floorLines, hasFloorLines, loadFloorLines } from '../rendering/floor-lines-loader';
+import { hasRoomSight } from '../content/room-sight-rule';
+import { visuals } from '../rendering/visuals';
 import { AIM, aimRange, clampAimFor, powerLevel, REST_AIM, ROBOT_MODES } from '../runtime/robot-body';
-import { RobotPhoto, type DiskRecord } from '../rendering/robot-photo';
+import type { DiskRecord } from '../rendering/robot-photo';
+import { robotPhoto } from '../rendering/no-photo';
 import { mountAnnouncementHud } from './announcement-hud';
 import type { ZiaUi } from './zia/zia-ui';
-import { levelUsesZia } from '../runtime/zia';
+import { levelUsesZia } from '../runtime/zia-memory';
 import { voiceOf } from '../content/voix/voices';
 import { openPlayerHistory, type PlayEnding } from './player-history-store';
 import { shownStats } from '../content/play-stats';
@@ -56,11 +57,11 @@ import type { ImportedModels } from '../rendering/imported-model';
 import { View, type EditLight } from '../rendering/view';
 import type { DebugLayers } from '../rendering/debug-layers';
 import { metricsLine, statusParts } from './session-hud';
-import { capturePhoto } from './session-photo';
 import { controlPresence, LENS, mountRobotViewHud } from './robot-view-hud';
 import type { mountKeyHints } from './key-hints-hud';
 import type { ActionSpotsHud } from './action-spots-hud';
 import type { TouchControls } from './touch-controls';
+import type { LaserControl } from './laser-control';
 import { mountCapabilityHud } from './capability-hud';
 import { mountRobotModeHud } from './robot-mode-hud';
 import { mountLiftPanelHud } from './lift-panel-hud';
@@ -98,7 +99,6 @@ const HEAD_TURN_STEP = 5 * Math.PI / 180;
 const HEAD_RECENTER = 45;
 
 // The game preloads the floor lines through the session: the loader stays in the session's chunk.
-export { hasFloorLines, loadFloorLines };
 
 const movement = new Set(['w', 'z', 'q', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']);
 /** At rest, the loop only sleeps when the next pass is further than this (ms): a refresh of the screen. */
@@ -113,7 +113,7 @@ const DARK_STEP = 0.1;
 const PIVOT_LINGER = 1000;
 
 export function startSession(
-  host: HTMLElement, input: unknown, model?: RoomModel, onExit?: (id: string) => void, photo = new RobotPhoto(),
+  host: HTMLElement, input: unknown, model?: RoomModel, onExit?: (id: string) => void, photo = robotPhoto(),
   options: {
     kit?: KitPack; continuous?: boolean; editable?: boolean;
     /** R-01 boots at the start (RB-2): the game and the player pages, not the Lab's tests. */
@@ -199,8 +199,12 @@ export function startSession(
     options.editable, options.profile === undefined ? undefined : graphicsProfileOf(options.profile));
   // Floor lines (docs/54): their module on demand. The game loads it before the visit (`player.ts`);
   // elsewhere a room with lines draws them as soon as it arrives, a frame or two later.
-  if (hasFloorLines(world.room) && !floorLines()) {
-    void loadFloorLines().then(() => { if (!signal.aborted) view.setRoutes(world.room.routes ?? []); }, () => undefined);
+  if (world.room.routes?.length && !visuals.loaded('lines')) {
+    void visuals.loadOne('lines').then(() => { if (!signal.aborted) view.setRoutes(world.room.routes ?? []); }, () => undefined);
+  }
+  // Only the rooms in sight are drawn (docs/162): same rule, the whole level until it is there.
+  if (!options.editable && hasRoomSight(world.room) && !visuals.loaded('sight')) {
+    void visuals.loadOne('sight').then(() => { if (!signal.aborted) view.followSight(world.room); }, () => undefined);
   }
   /** Orbit target in edit mode (selection or room centre); the robot otherwise. */
   let focus: [number, number, number] | undefined;
@@ -657,6 +661,8 @@ export function startSession(
   /** The action buttons on the things (TACTILE-1, docs/142), loaded once the room plays. */
   let actionSpotsHud: ActionSpotsHud | undefined;
   let touchControls: TouchControls | undefined;
+  /** The trigger of R-01's laser (docs/165): only where the level gives it. */
+  let laser: LaserControl | undefined;
   /** The stick of a phone: throttle and steering, added to the keys. */
   let touchDrive: readonly [number, number] = [0, 0];
   let spotsKey = '';
@@ -903,6 +909,24 @@ export function startSession(
       wake();
     }, () => undefined);
   }
+  function loadLaserControl() {
+    if (options.autopilot || laser || !world.lasers || world.capabilities.status('laser') === 'off') return;
+    void import('./laser-control').then(({ mountLaserControl }) => {
+      if (signal.aborted) return;
+      laser = mountLaserControl(host, canvas, { aim: laserAim, fire: at => queue.push({ type: 'laser', at }) });
+      wake();
+    }, () => undefined);
+  }
+  /** What is at the centre of the picture. Seen from outside, whatever stands before R-01 is not a target. */
+  function laserAim() {
+    const box = canvas.getBoundingClientRect();
+    const { origin, direction } = view.ray(box.left + box.width / 2, box.top + box.height / 2) as { origin: [number, number, number]; direction: [number, number, number] };
+    const past = firstPerson ? 0 : Math.max(0, world.player.reduce((sum, value, axis) => sum + (value + (axis === 1 ? world.size.eyeHeight : 0) - origin[axis]!) * direction[axis]!, world.size.radius));
+    return world.lasers!.aim(origin.map((value, axis) => value + direction[axis]! * past) as [number, number, number], direction);
+  }
+  function laserPress() {
+    if (laser && readyToSimulate() && !paused && cinematicLock() === 'none' && !terminalUi?.busy && allowed('laser')) laser.press();
+  }
   function loadTouchControls() {
     if (!touch || touchControls) return;
     void import('./touch-controls').then(({ mountTouchControls }) => {
@@ -927,6 +951,11 @@ export function startSession(
         lamp: held => {
           if (!held) lampRelease();
           else if (readyToSimulate() && !paused && cinematicLock() === 'none') lampPress();
+        },
+        laser: held => {
+          if (held) laserPress();
+          else laser?.release();
+          wake();
         },
         view: () => { if (heldView === undefined && !world.capsules.starting) setFirstPerson(!firstPerson); wake(); },
         pinch: ratio => {
@@ -1059,6 +1088,7 @@ export function startSession(
     capabilities.setActive('camera', firstPerson);
     capabilities.setActive('zoom', binoculars || (firstPerson && viewZoom < DEFAULT_VIEW_ZOOM));
     capabilities.setActive('jump', charging !== undefined);
+    capabilities.setActive('laser', Boolean(laser?.open));
     capabilities.setActive('boost', pressed.has('shift') || touchBoost);
     capabilities.setActive('photoMemory', projector.on && photo.selected === 'memory');
     if (flush) capabilities.flush();
@@ -1348,7 +1378,7 @@ export function startSession(
     const cinematic = cinematicCamera();
     const slowTransition = capsuleGlide();
     // Seen from outside, the robot is drawn: the robot view waits for the end of the shot.
-    return { firstPerson: firstPerson && !cinematic, height: world.body.head, yaw, pitch, roll: firstPerson && !cinematic && !projector.on && dizzy ? roll + dizzy.eyeRoll() : roll, projecting: projector.on, throwRatio: projector.throwRatio, charge: chargeSeconds(), adjust: { keystone: projector.keystone, flip: projector.flip }, mood: editPose ?? moodPose, cinematic, slowTransition };
+    return { firstPerson: firstPerson && !cinematic, height: world.body.head, yaw, pitch, roll: firstPerson && !cinematic && !projector.on && dizzy ? roll + dizzy.eyeRoll() : roll, projecting: projector.on, throwRatio: projector.throwRatio, charge: chargeSeconds(), laser: laser && world.can('laser') ? laser.open : undefined, adjust: { keystone: projector.keystone, flip: projector.flip }, mood: editPose ?? moodPose, cinematic, slowTransition };
   }
 
   /** The head turning back straight slowly (humanoid, camera past its limits): rate per second. */
@@ -1507,6 +1537,12 @@ export function startSession(
     if (headEase && Math.abs(aimGoal[0] - aimSmooth[0]) < 0.02) headEase = false;
     const aim = clampAimFor(world.body.mode, aimSmooth);
     if (aim.some((value, axis) => value !== world.body.aim[axis])) actions.push({ type: 'aim', yaw: aim[0], pitch: aim[1], roll: aim[2] });
+    if (laser) {
+      if (cinematicLock() !== 'none' || terminalUi?.busy || world.body.empty || !world.can('laser')) laser.cancel();
+      const out = laser.open > 0;
+      laser.tick();
+      if (out !== laser.open > 0) presentActivity();
+    }
     const immediate = applied.splice(0);
     // A cinematic that locks the controls: the keys drive nothing (the world refuses them too).
     // Maj held (or the boost button held by touch): the motor's boost (lot ROBOT), recorded with the drive.
@@ -1545,7 +1581,7 @@ export function startSession(
       if (!mechanicalJump && soundEvent && sounds.play(resolvedActionSound(world.room, soundEvent))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
       react(reactionForAction(action, result, acted?.mechanism?.type));
       // A refusal for want of a capability explains itself; any action that works clears it.
-      const needs: CapabilityId | undefined = action.type === 'lamp' ? 'lamp' : action.type === 'jump' ? 'jump'
+      const needs: CapabilityId | undefined = action.type === 'lamp' ? 'lamp' : action.type === 'laser' ? 'laser' : action.type === 'jump' ? 'jump'
         : action.type === 'grip' || action.type === 'rotate-grip' || (action.type === 'arms' && !world.arms) ? 'gripper' : action.type === 'photo' ? 'camera'
           : action.type === 'memorize' || (action.type === 'photo-undo' && action.slot === 'memory') ? 'photoMemory'
             : action.type === 'projector' ? (!world.can('projector') ? 'projector' : action.slot === 'memory' || action.disk ? 'photoMemory' : undefined)
@@ -1556,6 +1592,7 @@ export function startSession(
         capabilityNotice = action.power === BOOST_LAMP_POWER ? ` · Lampe boost (${lampPower(action.power).range} m, 10 s au plus)` : ` · Lampe normale (${lampPower(action.power).range} m)`;
       }
       if ((action.type === 'lamp' || action.type === 'lamp-power') && result === false && world.body.overheated) capabilityNotice = OVERHEAT_NOTICE;
+      if (action.type === 'laser' && result === 'behind') capabilityNotice = ' · Tir laser : la cible est dans le dos de R-01';
       if (action.type === 'grip') {
         gripNotice = result === 'blocked' && !world.can('gripper') ? ''
           : result === 'stowed' ? ' · Bras rangés : R pour les sortir'
@@ -1912,7 +1949,7 @@ export function startSession(
       // Same world, camera and view state as the last frame: the image would be identical.
       const signature = continuous ? '' : [
         world.revision, view.revision, view.consoleKey(world), view.blinkKey(world), view.settling || view.robotBusy ? performance.now() : 0, view.vestWorn, (orbit.yaw + spinLag).toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), (orbit.tilt ?? 0).toFixed(3), fov, scale, firstPerson, projector.on, photo.revision, photo.projected?.key, projector.keystone.join(','), projector.flip.join(','),
-        world.body.aim.join(','), projector.throwRatio, charging?.ticks ?? -1, moodPose ? mood.signature(seconds()) : '', feel.active || dizzy?.active ? seconds().toFixed(3) : '',
+        world.body.aim.join(','), projector.throwRatio, charging?.ticks ?? -1, laser?.open ?? -1, moodPose ? mood.signature(seconds()) : '', feel.active || dizzy?.active ? seconds().toFixed(3) : '',
         cinematic ? `${cinematic.position.join(',')}|${cinematic.target.join(',')}|${cinematic.fov}|${cinematic.roll}` : '',
       ].join('|');
       const draw = continuous || signature !== drawnSignature || capturePending || awaitingRestore || firstPlayableMs === undefined;
@@ -1964,6 +2001,7 @@ export function startSession(
             focusPanel.preload();
             loadActionSpots();
             loadTouchControls();
+            loadLaserControl();
           };
           if (held) afterRelease = optional;
           else optional();
@@ -1977,9 +2015,9 @@ export function startSession(
       if (capturePending && !view.transitioning) {
         capturePending = false;
         // OPTIM-2d: the camera waits for the photo family (there long before the player can shoot).
-        if (firstPerson && allowed('camera') && familyLoaded('photo')) {
+        if (firstPerson && allowed('camera') && visuals.loaded('photo')) {
           const marker = photoTarget()?.mechanism;
-          const shot = capturePhoto(world, view.renderer.getContext(), view.camera, photo, marker?.type === 'photo-clue' ? marker.code : undefined, frameFill);
+          const shot = visuals.get('photo').capturePhoto(world, view.renderer.getContext(), view.camera, photo, marker?.type === 'photo-clue' ? marker.code : undefined, frameFill);
           captureFailed = !shot;
           if (shot && sounds.play(resolvedActionSound(world.room, 'photo'))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
           if (shot) {
@@ -2091,7 +2129,7 @@ export function startSession(
         can: (id: CapabilityId) => presence(id) === 'ready', photo: Boolean(pictures.last || pictures.memory), zia: usesZia,
         arms: world.arms, holding: Boolean(world.heldObject),
       };
-      const hintKey = firstPerson ? [hintSource.modes.join('/'), hintSource.neck, hintSource.turn, hintSource.lean, hintSource.photo, hintSource.arms, hintSource.holding, ...(['camera', 'zoom', 'projector', 'lamp', 'gripper', 'notebook', 'boost'] as const).map(hintSource.can)].map(Number).join('') : '';
+      const hintKey = firstPerson ? [hintSource.modes.join('/'), hintSource.neck, hintSource.turn, hintSource.lean, hintSource.photo, hintSource.arms, hintSource.holding, ...(['camera', 'zoom', 'projector', 'lamp', 'gripper', 'notebook', 'boost', 'laser'] as const).map(hintSource.can)].map(Number).join('') : '';
       if (firstPerson && !keyHintsHud && !keyHintsLoading) {
         keyHintsLoading = true;
         void import('./key-hints-hud').then(module => {
@@ -2166,9 +2204,10 @@ export function startSession(
         }
         if (draw) actionSpotsHud.move();
       }
+      laser?.draw((world.lasers?.wait ?? 0) > 0);
       touchControls?.update({
         firstPerson, away: focusPanel.open || Boolean(terminalUi?.busy) || cinematicLock() !== 'none',
-        jump: presence('jump'), boost: presence('boost'), lamp: presence('lamp'), lampOn: world.body.lamp,
+        jump: presence('jump'), boost: presence('boost'), lamp: presence('lamp'), lampOn: world.body.lamp, laser: laser ? presence('laser') : 'hidden', laserOut: Boolean(laser?.open),
       });
       focusPanel.refresh();
       terminalUi?.refresh(time);
@@ -2198,12 +2237,13 @@ export function startSession(
   for (const type of ['keydown', 'pointerdown', 'pointermove', 'wheel'] as const) {
     window.addEventListener(type, () => { lastInputAt = performance.now() / 1000; mood.input(seconds()); wake(); }, { signal, passive: true, capture: true });
   }
-  window.addEventListener('blur', () => { pressed.clear(); world.stopDrive(); charging = undefined; lampRelease(); }, { signal });
+  window.addEventListener('blur', () => { pressed.clear(); world.stopDrive(); charging = undefined; lampRelease(); laser?.cancel(); }, { signal });
   window.addEventListener('keyup', event => {
     const key = controlKey(event);
     pressed.delete(key);
     if (key === ' ') releaseJump();
     if (key === 'f') lampRelease();
+    if (key === 'x') laser?.release();
   }, { signal });
   window.addEventListener('keydown', event => {
     if (event.target !== document.body && event.target !== canvas) return;
@@ -2310,6 +2350,8 @@ export function startSession(
     }
     // F: a tap switches the lamp; held, the boost lights while it is held (HJ-3).
     if (key === 'f' && !event.repeat) lampPress();
+    // X: held, the laser comes out and aims at the centre of the view; let go, it fires (docs/165).
+    if (key === 'x' && !event.repeat) laserPress();
     if (key === ' ') {
       // Space hops (and never scrolls the page while playing); held, it charges a higher jump.
       event.preventDefault();
@@ -2405,7 +2447,14 @@ export function startSession(
       queue.push({ type: 'capsule-start' });
       return;
     }
-    if (firstPerson) return;
+    if (firstPerson) {
+      // A click in R-01's eyes fires at the centre, as a tap of X; a phone has its button.
+      if (event.pointerType !== 'touch' && laser && presence('laser') === 'ready') {
+        laserPress();
+        laser.release();
+      }
+      return;
+    }
     const { origin, direction } = view.ray(event.clientX, event.clientY);
     let hit: { entity: Entity; distance: number } | undefined;
     const list = world.interactables();
@@ -2787,6 +2836,7 @@ export function startSession(
       chargeGauge.remove();
       actionSpotsHud?.dispose();
       touchControls?.dispose();
+      laser?.dispose();
       focusPanel.dispose();
       terminalUi?.dispose();
       unsubscribe();

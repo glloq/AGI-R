@@ -16,7 +16,7 @@ test('feuille de logique (ORCH-G3, docs/131) : chaque chaîne se lit Quand → S
   expect(graph.edges).toContainEqual({ from: 'reaction:bouton-rouge/when/0', to: 'reaction:bouton-rouge/if', kind: 'then' });
   expect(graph.edges).toContainEqual({ from: 'reaction:bouton-rouge/if', to: 'reaction:bouton-rouge/do', kind: 'then' });
   // Colonnes fixes : Quand à gauche, Seulement si au milieu, Faire à droite, même sans condition.
-  for (const item of graph.nodes) expect(item.column).toBe({ when: 0, while: 0, if: 1, do: 2, keep: 2 }[item.kind]);
+  for (const item of graph.nodes) expect(item.column).toBe(({ when: 0, while: 0, if: 1, do: 2, keep: 2 } as Record<string, number>)[item.kind]);
   // Un lien « tant que » : sa source et ce qu'il garde.
   const rule = graph.nodes.find(item => item.kind === 'while')!;
   expect(graph.edges).toContainEqual({ from: rule.id, to: rule.id.replace(/\/while$/, '/keep'), kind: 'while' });

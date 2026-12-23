@@ -83,18 +83,39 @@ export function subdivide(soup: Soup, maxEdge: number, wanted?: FaceTest): CutSo
       centres.push(centre[0]! - item[0][0]!, centre[1]! - item[0][1]!, centre[2]! - item[0][2]!);
     }
   };
+  /** `total` triangles as they are: most of a level, so numbers only, no corner built. */
+  const copy = (triangle: number, total: number) => {
+    const from = triangle * 9;
+    const to = from + total * 9;
+    const vertices = total * 3;
+    const middle = [0, 0, 0];
+    for (let index = from; index < to; index++) {
+      middle[(index - from) % 3]! += soup.positions[index]!;
+      positions.push(soup.positions[index]!);
+      normals.push(soup.normals[index]!);
+      colors.push(soup.colors[index]!);
+    }
+    for (let index = from; index < to; index++) centres.push(middle[(index - from) % 3]! / vertices - soup.positions[index]!);
+    if (textured) for (let index = triangle * 6; index < (triangle + total) * 6; index++) uvs.push(soup.uvs[index]!);
+    if (footed) for (let index = triangle * 3 * FOOT_ITEMS; index < (triangle + total) * 3 * FOOT_ITEMS; index++) feet.push(soup.feet![index]!);
+  };
+  /** Length of the edge between two vertices of the soup. */
+  const edge = (a: number, b: number) => Math.hypot(
+    soup.positions[a * 3]! - soup.positions[b * 3]!, soup.positions[a * 3 + 1]! - soup.positions[b * 3 + 1]!, soup.positions[a * 3 + 2]! - soup.positions[b * 3 + 2]!,
+  );
   const count = soup.positions.length / 9;
   for (let triangle = 0; triangle < count; triangle++) {
-    const first = [corner(triangle * 3), corner(triangle * 3 + 1), corner(triangle * 3 + 2)] as const;
-    const longest = Math.max(length(first[0][0], first[1][0]), length(first[1][0], first[2][0]), length(first[2][0], first[0][0]));
+    const vertex = triangle * 3;
+    const longest = Math.max(edge(vertex, vertex + 1), edge(vertex + 1, vertex + 2), edge(vertex + 2, vertex));
     if (longest <= maxEdge) {
-      push(first);
+      copy(triangle, 1);
       continue;
     }
+    const first = [corner(vertex), corner(vertex + 1), corner(vertex + 2)] as const;
     const second = triangle + 1 < count ? [corner(triangle * 3 + 3), corner(triangle * 3 + 4), corner(triangle * 3 + 5)] : undefined;
     const quad = second && parallelogram(first, second);
     if (wanted && !wanted((quad ?? first).map(item => item[0]), first[0][1])) {
-      push(quad ? [...first, ...second!] : first);
+      copy(triangle, quad ? 2 : 1);
       if (quad) triangle++;
       continue;
     }
@@ -146,14 +167,13 @@ function grid([o, u, v, d]: readonly [Corner, Corner, Corner, Corner], maxEdge: 
     const t = j / nv;
     return [position, mix(o[1], u[1], v[1], d[1], s, t), mix(o[2], u[2], v[2], d[2], s, t), mix(o[3], u[3], v[3], d[3], s, t), mix(o[4], u[4], v[4], d[4], s, t)];
   };
+  const row = (j: number) => Array.from({ length: nu + 1 }, (_, i) => point(i, j));
+  // Each point is shared by up to four cells: computed once.
+  let near = row(0);
   for (let j = 0; j < nv; j++) {
-    for (let i = 0; i < nu; i++) {
-      const a = point(i, j);
-      const b = point(i + 1, j);
-      const c = point(i, j + 1);
-      const e = point(i + 1, j + 1);
-      push([a, b, c, b, e, c]);
-    }
+    const far = row(j + 1);
+    for (let i = 0; i < nu; i++) push([near[i]!, near[i + 1]!, far[i]!, near[i + 1]!, far[i + 1]!, far[i]!]);
+    near = far;
   }
 }
 

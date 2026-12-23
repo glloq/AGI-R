@@ -100,6 +100,8 @@ function withoutEditData(room: Room): Room {
   }
   if (copy.routes && !copy.routes.length) delete copy.routes;
   for (const program of copy.terminals ?? []) for (const dialogue of program.dialogues) delete dialogue.group;
+  // ZN-1 (docs/166): where the ZIA tab draws the nodes.
+  for (const dialogue of copy.dialogues ?? []) for (const node of dialogue.nodes) delete node.at;
   for (const entity of copy.entities) {
     if (!entity.mesh?.lock) continue;
     delete entity.mesh.lock;

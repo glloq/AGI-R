@@ -3,7 +3,7 @@ import { testSnapshot } from './test-snapshot';
 import { reviewCopy, showBoundary } from './boundary-dialog';
 import { levelPaletteFields } from '../palette-fields';
 import './automation-editor.css';
-import { ROOM_LIMITS, type Room } from '../../content/room';
+import { ROOM_LIMITS, type Entity, type Room } from '../../content/room';
 import { disconnect, findNodes, refusal, wireText, wiringGraph, type WiringGraph } from '../../content/wiring-graph';
 import { mechanismNames } from '../../content/inspector-profile';
 import { copiedLogic, copiedLogicText, withCopiedLogic } from '../../content/logic-copy';
@@ -28,6 +28,9 @@ import { mountTestTools } from './test-tools';
 import { mountReactionsPanel } from './reactions-panel';
 import { mountViewMenu } from './view-menu';
 import { presentationIndex } from './presentation-index';
+import { isMachine, machineSettings } from '../machine-settings';
+import '../machine-settings.css';
+import { cycleClipId, motionCycle } from '../../content/motion-cycle';
 import { mountMixed } from './mixed-view';
 import { mountLogicSummary } from './logic-sommaire';
 import { confirmWire } from './confirm-wire';
@@ -977,7 +980,30 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   });
   const rightBelow = document.createElement('div');
   rightBelow.className = 'auto-below';
-  rightBelow.append(reactionSlot, objectSheet);
+  // LOGIQUE-1 (docs/163): the settings of a machine of a production line, where its logic is read.
+  const machineSlot = document.createElement('section');
+  machineSlot.className = 'auto-machine';
+  machineSlot.setAttribute('aria-label', 'Réglages de la machine choisie');
+  let machineShown: Entity | undefined;
+  function fillMachine() {
+    const chosen = editor.editing ? editor.selection : undefined;
+    if (chosen === machineShown) return;
+    machineShown = chosen;
+    const current = room();
+    machineSlot.replaceChildren();
+    if (!chosen || !current) return;
+    if (isMachine(chosen)) machineSlot.append(machineSettings(chosen, current, next => { commit(next); }, room));
+    if (motionCycle(current, chosen)) {
+      const go = document.createElement('button');
+      go.type = 'button';
+      go.dataset.autoCycle = '';
+      go.textContent = '↗ Ses étapes dans Animer';
+      go.title = 'Son cycle, étape par étape, avec ce qu’il attend';
+      go.onclick = () => lab.animate(cycleClipId(chosen.id));
+      machineSlot.append(go);
+    }
+  }
+  rightBelow.append(reactionSlot, machineSlot, objectSheet);
   // A rule « tant que » of the graph (AUTO-4e.2): the form of « Règles » docked the same way.
   const rulesRoot = q('[data-auto-rules]');
   const rulesHome = document.createComment('Règles');
@@ -1292,6 +1318,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       return render();
     }
     logicIndex.fill();
+    fillMachine();
     abilities.fill();
     if (currentView() === 'mixed') {
       mixed ??= mountMixed(mixedRoot, logicIndex.visit, commit, createReaction, id => editor.select(id), wire, id => {

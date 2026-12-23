@@ -28,7 +28,7 @@ export function useVerb(world: World, entity: Entity): string {
   const mechanism = entity.mechanism;
   if (!mechanism || !ports[mechanism.type].interactive || mechanism.type === 'push-block') return 'Lire';
   if (world.terminals?.of(entity.id)) return 'Ouvrir';
-  if (mechanism.type === 'terminal') return mechanism.grid ? 'Jouer' : 'Répondre';
+  if (mechanism.type === 'terminal') return mechanism.grid ? 'Jouer' : mechanism.circuit ? 'Câbler' : 'Répondre';
   if (mechanism.type === 'socket') return world.active(entity.id) ? 'Reprendre' : 'Insérer';
   if (mechanism.type === 'photo-projector') return world.slideDisk(entity.id) ? 'Reprendre' : 'Insérer';
   if (mechanism.type === 'exit' && !world.canExit(entity)) return 'Verrouillé';

@@ -978,9 +978,10 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
     // passage (crawl door) still cuts it, its lintel stays above the inside.
     // The walls rise to the top of the roof, which lies between them (CONDUITS-13c, greg: one line
     // along the top of the duct, not two).
-    walls[index]!.forEach((strip, side) => {
-      group = side;
+    walls[index]!.forEach(strip => {
       for (const piece of strip) {
+        // Low side or high side of its line: a bend cuts the walls in more than two strips, all kept (docs/162).
+        group = sides[index]!.axis === 'x' ? Number(piece.z + piece.depth / 2 > sides[index]!.from[1]) : Number(piece.x + piece.width / 2 > sides[index]!.from[0]);
         for (const part of parts(index, piece)) {
           if (part.lean) slanted(part.rect, part.lean.axis, part.lean.from, part.lean.rise, round(part.lean.roof + DUCT.shell), part.lean.roofRise, 'Paroi');
           else box(part.rect, part.floor, round(part.top + DUCT.shell - part.floor), 'Paroi');

@@ -1,8 +1,9 @@
 import { Vector3, type PerspectiveCamera } from 'three';
-import type { RobotPhoto } from '../rendering/robot-photo';
+import type { RobotPhoto } from './robot-photo';
 import { family } from '../runtime/families';
 import { clampThrow, firstPhotoSurface, photoFrame, PHOTO_FRAME } from '../runtime/photo-sight';
-import { projectedInFrame, type PhotoContent } from '../runtime/robot-projector';
+import { projectedInFrame } from '../runtime/robot-projector';
+import { type PhotoContent } from '../runtime/projector-state';
 import type { World } from '../runtime/world';
 
 type Vec3 = [number, number, number];
