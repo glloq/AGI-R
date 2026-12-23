@@ -48,6 +48,11 @@ greg mesure ensuite 19,8 et 29 images par seconde (réglages 20 et 30), avec que
 - la caméra qui cherche une place près des murs essayait jusqu'à une centaine de directions, chacune contre tous les objets du niveau. Elle ne regarde plus que ce qui entoure R-01 (`World.obstructionAround`), avec le même résultat. Script d'une image dans l'open space, le bureau RH et le local serveurs : 19 → 5 ms ;
 - le moniteur de ressources continuait d'analyser le niveau en jeu : l'attente double après chaque analyse, jusqu'à une minute, tant que le niveau ne change pas.
 
+Dernier lot (2026-12-23, nuit) :
+- le niveau de l'adresse, ses modules de dessin et R-01 se téléchargent en même temps que le Lab (`apps/lab-ahead.ts`), au lieu d'attendre la page. Médiane de cinq ouvertures à 20 Mb/s et 40 ms de latence : le niveau commence à s'afficher à 3,98 s au lieu de 4,45 s ;
+- les faces cachées des objets du kit se calculent un tiers plus vite (182 → 120 ms pour les 409 objets différents de l'Usine) et la découpe des grandes faces un sixième plus vite, avec le même résultat ;
+- les matières sans lumière jamais dessinées (batterie de R-01) sont préparées avec les autres : la première ne coupe plus le jeu.
+
 ## La limite de travail
 
 | | Avant | Maintenant |
@@ -63,6 +68,31 @@ Ce sont les plafonds. Pour qu'un grand niveau reste léger, ce qui compte est ce
 - mettre peu de lampes : une pour 20 m² suffit à ces pièces (34 au lieu de 63 dans le niveau).
 
 La jauge « PC modeste » compte maintenant une pièce avec ses voisines ouvertes et une porte ouverte à la fois, sur les plans concernés. La carte passe de 396 % à 263 % : l'affichage à 207 % à cause de la halle, le calcul à 263 % à cause de la ligne de production. Le niveau reste donc au-dessus de la cible « PC modeste ».
+
+### Le repère : ce que la caméra voit à la fois
+
+Mesures pièce par pièce sur la carte (2026-12-23, R-01 au milieu de la pièce, réglage Normal ; dessins et triangles d'une image, R-01 compris) :
+
+| Vue | Objets de la pièce | Dessins | Triangles |
+|---|---|---|---|
+| Halle, 374 m² | 242 | 46 | 59 000 |
+| Couloir | 92 | 51 | 38 000 |
+| Bureau RH | 65 | 35 | 36 000 |
+| Open space | 69 | 36 | 32 000 |
+| Autres pièces | 13 à 46 | 28 à 39 | 24 000 à 30 000 |
+
+Sur le PC de greg, avant les derniers correctifs, la carte tenait 19,8 et 29 images par seconde pour des réglages à 20 et 30. La halle est donc un volume qui passe ; rien n'est mesuré au-delà. D'où la limite de travail proposée :
+
+| | Pièce courante | Le plus gros volume du niveau |
+|---|---|---|
+| Objets visibles à la fois | 70 | 250 |
+| Dessins par image | 40 | 60 |
+| Triangles par image | 35 000 | 60 000 |
+| Vraies lampes | 1 pour 20 m² | 4 dans la vue |
+
+Pour le niveau entier : 800 objets au plus. Le nombre total ne change presque rien à une image, puisque seules les pièces en vue sont dessinées ; il se paie au chargement (environ 1,3 s de construction pour les 740 objets de l'Usine) et dans le calcul des mécanismes.
+
+Ce repère vaut pour un PC comme celui de greg. La jauge « PC modeste » vise une machine plus faible et n'est pas modifiée.
 
 ## Défaut corrigé
 
