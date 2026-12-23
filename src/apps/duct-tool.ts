@@ -621,6 +621,12 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
   function render() {
     element.hidden = !open;
     if (!open) return;
+    // Read from the panel itself: its « toggle » event comes later than the click, and a setting
+    // changed in between would fold the card again.
+    for (const fold of element.querySelectorAll<HTMLDetailsElement>('[data-duct-fold]')) {
+      if (fold.open) unfolded.add(fold.dataset.ductFold!);
+      else unfolded.delete(fold.dataset.ductFold!);
+    }
     const whole = plan();
     const list = ducts();
     const duct = chosen();
@@ -669,7 +675,6 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
       </ul></details>`;
     const q = <T extends Element>(selector: string) => element.querySelector<T>(selector);
     const all = <T extends Element>(selector: string) => element.querySelectorAll<T>(selector);
-    for (const fold of all<HTMLDetailsElement>('[data-duct-fold]')) fold.ontoggle = () => { if (fold.open) unfolded.add(fold.dataset.ductFold!); else unfolded.delete(fold.dataset.ductFold!); };
     // Style (lot CONDUITS-3): one card, on the chosen duct or the next one.
     for (const button of all<HTMLButtonElement>('[data-duct-gauge]')) button.onclick = () => setStyle({ height: DUCT_GAUGES[button.dataset.ductGauge as DuctGauge].height });
     const heightSelect = q<HTMLSelectElement>('[data-duct-height]');

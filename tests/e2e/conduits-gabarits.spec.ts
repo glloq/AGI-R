@@ -22,8 +22,13 @@ test('Conduits : gabarit « Tank levé », intérieur câbles et tuyaux et point
 
   // The level's duct: its insides chosen, the decor built in the room.
   await side.locator('[data-duct-item="conduit-1"]').click();
-  await side.locator('[data-duct-fold="style"] > summary').click();
-  await side.locator('[data-duct-fill]').selectOption('both');
+  // Opened and set in one go, before the browser tells of the opening: the card stays open.
+  await page.evaluate(() => {
+    document.querySelector<HTMLElement>('[data-duct-side] [data-duct-fold="style"] > summary')!.click();
+    const fill = document.querySelector<HTMLSelectElement>('[data-duct-side] [data-duct-fill]')!;
+    fill.value = 'both';
+    fill.dispatchEvent(new Event('change', { bubbles: true }));
+  });
   await expect(side.locator('[data-duct-fill]')).toHaveValue('both');
   await side.locator('[data-duct-leds]').check();
   await expect(side.locator('[data-duct-leds]')).toBeChecked();
