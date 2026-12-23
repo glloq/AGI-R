@@ -13,6 +13,7 @@ import { robotSight, type PhotoAim } from '../runtime/photo-sight';
 import { lampPower, ROBOT_LAMP, robotLampEmitter } from '../runtime/lighting';
 import { HEAD_LAMP_PENUMBRA, visualAngle, visualRange } from '../content/light-shape';
 import { aimRange, REST_AIM, ROBOT_MODES } from '../runtime/robot-body';
+import { FOLDED_NEAR, leanPitch } from '../runtime/head-sight';
 import type { PhotoProjection, RobotPhoto, SlideAdjust } from './robot-photo';
 import { photoProjection } from './no-photo';
 import { visuals } from './visuals';
@@ -844,8 +845,6 @@ export class View {
   private sizeRobot(scale: number) {
     if (this.robot.scale.x === scale) return;
     this.robot.scale.setScalar(scale);
-    this.camera.near = 0.1 * Math.min(1, scale);
-    this.camera.updateProjectionMatrix();
     // Read by the browser tests.
     this.expose('robotScale', String(scale));
     this.changes++;
@@ -1502,13 +1501,16 @@ export class View {
     express(look.mood ?? NEUTRAL_MOOD);
     // The lamp is in the head, on the camera and projector axis: it follows the head as drawn
     // (aim, neck and the moods that turn, raise or nod it), up and down as well as aside (greg).
-    this.placeLamp(this.drawnHead.aim, this.drawnHead.lift, ROBOT_MODES[world.body.mode].ahead);
+    const lampLift = this.drawnHead.lift - world.headDip / size;
+    const [lampYaw, headPitch, lampRoll] = this.drawnHead.aim;
+    const lampAim = [lampYaw, leanPitch(headPitch, world.headTilt), lampRoll];
+    this.placeLamp(lampAim, lampLift, ROBOT_MODES[world.body.mode].ahead);
     if (this.lamp.castShadow) {
       // The lamp's shadow follows the robot: redrawn when the lit robot has moved or turned, or a
       // door leaf has moved (a door shut in front of a still robot stops its light).
       let leaves = '';
       for (const progress of this.leaves.values()) leaves += `${progress.toFixed(2)},`;
-      const key = lamp ? `${world.player.map(value => value.toFixed(3)).join(',')}|${world.heading.toFixed(3)}|${this.drawnHead.lift.toFixed(3)}|${this.drawnHead.aim.map(value => value.toFixed(3)).join(',')}|${leaves}` : 'off';
+      const key = lamp ? `${world.player.map(value => value.toFixed(3)).join(',')}|${world.heading.toFixed(3)}|${lampLift.toFixed(3)}|${lampAim.map(value => value.toFixed(3)).join(',')}|${leaves}` : 'off';
       if (key !== this.lampShadowKey) {
         this.lampShadowKey = key;
         this.dirtyLights.add(this.lamp);
@@ -1649,8 +1651,13 @@ export class View {
     if (this.laserShow) this.laserShow.update(shots ?? [], this.laserTicks, this.camera, look.laser, this.rig.headSide, this.robot.visible && this.placeholder.visible);
     else if (look.laser !== undefined || shots?.length) void this.loadLaser();
     const fov = shot ? shot.fov : zoom;
-    if (this.camera.fov !== fov) {
+    // Folded, the eye comes within 3 cm of a wall (a duct): what is that near is drawn too, or the
+    // view opens through the wall. Measured to the corners of a 21:9 picture.
+    const near = (hideRobot && !shot && ROBOT_MODES[world.body.mode].folded ? FOLDED_NEAR : 0.1) * Math.min(1, size);
+    if (this.camera.fov !== fov || this.camera.near !== near) {
       this.camera.fov = fov;
+      this.camera.near = near;
+      this.expose('cameraNear', String(near));
       this.camera.updateProjectionMatrix();
     }
     this.hideUnseen(world);
