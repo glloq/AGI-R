@@ -8,7 +8,8 @@ import { localSize, orientationMatrix, visualQuarterTurns } from '../../content/
 import { type FacePatch } from '../surfaces/geometry';
 import { surfacePatches } from '../surfaces/patches';
 import { SurfaceLibrary } from '../surfaces/library';
-import { atlasDecal, buildDecal, SharedDecals } from '../surfaces/decal';
+import type { SharedDecals } from '../surfaces/decal';
+import { visuals } from '../visuals';
 import { staticEntity } from '../../content/static-entity';
 import { mechanismTraits } from '../../content/mechanism-traits';
 import { operated, type Entity } from '../../content/room';
@@ -61,6 +62,11 @@ export interface StaticGrid {
   readonly maxEdge: number;
   readonly wanted?: FaceTest;
 }
+
+/** The room each still object, or each face of the shell, is drawn with (content/room-sight.ts); −1: every room. */
+export type StaticZones = (entity: Entity, patch?: FacePatch) => number;
+/** On a merged batch: its room (`userData`). */
+export const STATIC_ZONE = 'agiZone';
 
 class BatchBuffer {
   readonly positions: number[] = [];
@@ -204,7 +210,8 @@ export class KitLibrary {
   private nightGlow = 0;
   private readonly owned = new Set<{ dispose(): void }>();
   /** Identical bundled displays share one picture and one material. */
-  private readonly decals = new SharedDecals();
+  private sharedDecals: SharedDecals | undefined;
+  private get decals() { return this.sharedDecals ??= new (visuals.get('decals').SharedDecals)(); }
   /** Resources that belong to one instance only (markings): freed when that instance is released. */
   private readonly perObject = new Map<Object3D, readonly { dispose(): void }[]>();
   private finishMaterial?: MeshStandardMaterial;
@@ -371,7 +378,7 @@ export class KitLibrary {
   /** A dynamic kit visual for one entity, plus the indicator switch when it carries a clue. */
   instantiate(entity: Entity): { object: Object3D; indicator?: Indicator } {
     if (entity.mechanism?.type === 'decal') {
-      const { mesh, resources } = buildDecal(entity, id => this.surfaces.texture(id), this.options.atlas === false ? undefined : this.decals, this.draw);
+      const { mesh, resources } = visuals.get('decals').buildDecal(entity, id => this.surfaces.texture(id), this.options.atlas === false ? undefined : this.decals, this.draw);
       for (const resource of resources) this.owned.add(resource);
       const group = new Group();
       group.name = entity.id;
@@ -448,7 +455,7 @@ export class KitLibrary {
    * Merges static props by material and shadow role: a closed room with decor costs a handful of
    * draw calls instead of one per entity. Industrial walls keep their shared finish texture.
    */
-  buildStatic(entities: readonly Entity[], grid?: StaticGrid) {
+  buildStatic(entities: readonly Entity[], grid?: StaticGrid, zoneOf?: StaticZones) {
     const batches = new Map<string, BatchBuffer>();
     const batch = (key: string) => {
       let buffer = batches.get(key);
@@ -460,7 +467,7 @@ export class KitLibrary {
     // Fixed posters (view.ts): one batch per page of the shared atlas, never outlined.
     const posters = new Map<Material, BatchBuffer>();
     for (const entity of entities) {
-      const poster = entity.mechanism?.type === 'decal' ? atlasDecal(entity, this.decals, this.draw) : undefined;
+      const poster = entity.mechanism?.type === 'decal' ? visuals.get('decals').atlasDecal(entity, this.decals, this.draw) : undefined;
       if (!poster) continue;
       let buffer = posters.get(poster.material);
       if (!buffer) posters.set(poster.material, buffer = new BatchBuffer());
@@ -488,13 +495,13 @@ export class KitLibrary {
       const ink = outlinedEntity(entity) ? 'object' : 'shell';
       const foot = this.footed(entity);
       if (entity.surface) {
-        for (const patch of surfacePatches(entity)) batch(`surface|${cast}|${patch.material}|${ink}`).appendPatch(patch, entity.position, foot ? entity.size[1] : undefined, this.rimmed(entity));
+        for (const patch of surfacePatches(entity)) batch(`${zoneOf?.(entity, patch) ?? -1}~surface|${cast}|${patch.material}|${ink}`).appendPatch(patch, entity.position, foot ? entity.size[1] : undefined, this.rimmed(entity));
         continue;
       }
       if (entity.finish && !entity.model) {
         const box = new BoxGeometry(...entity.size).toNonIndexed();
         if (foot) setFoot(box, entity.size[1]);
-        batch(`finish|${cast}`).append(box, entity.position, linear(entity.color));
+        batch(`${zoneOf?.(entity) ?? -1}~finish|${cast}`).append(box, entity.position, linear(entity.color));
         box.dispose();
         continue;
       }
@@ -515,7 +522,7 @@ export class KitLibrary {
         built.set(key, geometries);
       }
       for (const geometry of geometries) {
-        batch(`kit|${cast}|${kitFinish(asset)}|${ink}`).append(geometry, entity.position, undefined, entity.tilt ? orientationMatrix(entity) : entity.angle ? turnMatrix(quarters * Math.PI / 2 + entity.angle * Math.PI / 180) : quarters);
+        batch(`${zoneOf?.(entity) ?? -1}~kit|${cast}|${kitFinish(asset)}|${ink}`).append(geometry, entity.position, undefined, entity.tilt ? orientationMatrix(entity) : entity.angle ? turnMatrix(quarters * Math.PI / 2 + entity.angle * Math.PI / 180) : quarters);
       }
     }
     for (const geometries of built.values()) for (const geometry of geometries) geometry.dispose();
@@ -523,10 +530,13 @@ export class KitLibrary {
       const geometry = buffer.geometry(grid);
       if (!geometry) continue;
       this.owned.add(geometry);
-      const [kind, cast, surface, ink] = key.split('|');
+      const cut = key.indexOf('~');
+      const [kind, cast, surface, ink] = key.slice(cut + 1).split('|');
       const material: Material = kind === 'finish' ? this.finish() : kind === 'surface' ? this.surfaces.material(surface!) : this.body(surface as KitFinish);
       const mesh = new Mesh(geometry, material);
       mesh.name = `static-${kind}-${cast}`;
+      const zone = Number(key.slice(0, cut));
+      if (zone >= 0) mesh.userData[STATIC_ZONE] = zone;
       // Wall-finish boxes are walls too.
       if (kind === 'finish' || ink === 'shell') mesh.userData[NO_OUTLINE] = true;
       mesh.castShadow = cast!.startsWith('cast');
@@ -561,7 +571,7 @@ export class KitLibrary {
   }
 
   dispose() {
-    this.decals.dispose();
+    this.sharedDecals?.dispose();
     for (const resource of this.owned) resource.dispose();
     this.owned.clear();
     this.perObject.clear();

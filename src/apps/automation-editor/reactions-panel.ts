@@ -4,7 +4,8 @@ import { actionSearch } from './action-search';
 import { animationCues } from '../../content/animation/schema';
 import { ZIA_MOODS, ziaMoods } from '../../content/zia';
 import { aiCast, aiCastIds, type AiCastId } from '../../content/ai-cast';
-import { entriesOf, heardChoices } from '../../content/zia-keywords';
+import { entriesOf } from '../../content/zia-keywords';
+import { heardChoices } from '../../content/zia-answers';
 import { PLAY_STATS, statIds, type StatId } from '../../content/play-stats';
 import { historyEndings, historyEndingWords, historyTermCounters, historyTermWords, type HistoryTermCounter } from '../../content/player-history';
 import { cueLabels } from '../../content/animation/words';
@@ -16,7 +17,7 @@ import {
 } from '../../content/reactions';
 import {
   actionKey, detects, freshId, isInteractive, linkedInputs, memoryKindNames, memoryText, objectActions, objectRoles, objectTerms, objectTriggers, startsReactions, triggerChoice,
-  motionSummary, reactionObjects, reactionShortcuts, reactionSentence, reactionSummary, reactionWarnings, roomIds, sentenceParts, stepFamily, stepsText, stepText, toId, triggerFamily,
+  motionSummary, laserTargets, reactionObjects, reactionShortcuts, reactionSentence, reactionSummary, reactionWarnings, roomIds, sentenceParts, stepFamily, stepsText, stepText, toId, triggerFamily,
   type StepFamily, type TriggerFamily,
 } from '../../content/reaction-words';
 import { applyModel, reactionModels } from '../../content/reaction-models';
@@ -356,6 +357,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   const reactions = () => room?.reactions ?? [];
   const memories = () => room?.memories ?? [];
   const objects = () => (room ? reactionObjects(room) : []);
+  const targets = () => (room ? laserTargets(room) : []);
   const entityOf = (id: string | undefined) => (id === undefined ? undefined : room?.entities.find(item => item.id === id));
   const label = (id: string) => entityOf(id)?.label ?? id;
 
@@ -471,7 +473,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   function newReaction(mode?: 'when' | 'do', chosen?: { readonly when?: Trigger; readonly step?: Step }) {
     if (!room || !editing()) return;
     if (reactions().length >= REACTION_LIMITS.reactions) return host.report(`Une salle compte au plus ${REACTION_LIMITS.reactions} réactions.`);
-    const picked = objects().find(item => item.id === host.selected());
+    const picked = [...objects(), ...targets()].find(item => item.id === host.selected());
     const { starts, commands } = picked ? reactionShortcuts(room, picked) : {};
     // A door or an exit is what a puzzle commands, though the player also works it by hand.
     const goal = commands && ['door', 'exit'].includes(picked?.mechanism?.type ?? '');
@@ -580,9 +582,9 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
 
   /** A first trigger: an object the player operates (not `except`), else the start of the level. */
   function defaultTrigger(except?: string): Trigger {
-    const candidates = objects().filter(item => item.id !== except && objectTriggers(item).length);
+    const candidates = objects().filter(item => item.id !== except && objectTriggers(item, room).length);
     const object = candidates.find(item => isInteractive(item)) ?? candidates.find(item => detects(item)) ?? candidates[0];
-    return object ? objectTriggers(object)[0]!.make() : { on: 'level-starts' };
+    return object ? objectTriggers(object, room)[0]!.make() : { on: 'level-starts' };
   }
   /** A first condition: the selection, a sensor, a memory, then any object; never what the reaction already names, unless nothing else can be read. */
   function defaultTerm(): Term | undefined {
@@ -657,7 +659,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   }
   function triggerEvents(subject: string): [string, string, () => Trigger][] {
     const [kind, id = ''] = subject.split(/:(.*)/s) as [string, string?];
-    if (kind === 'e') { const entity = entityOf(id); return entity ? objectTriggers(entity).map(choice => [choice.value, choice.label, choice.make]) : []; }
+    if (kind === 'e') { const entity = entityOf(id); return entity ? objectTriggers(entity, room).map(choice => [choice.value, choice.label, choice.make]) : []; }
     if (kind === 'm') { const memory = memories().find(item => item.id === id); return memory ? memoryTriggers(memory) : []; }
     if (kind === 'c') return [['clip-starts', 'commence', () => ({ on: 'clip-starts', clip: id })], ['clip-ends', 'se termine', () => ({ on: 'clip-ends', clip: id })]];
     if (kind === 't') return terminalEvents.map(event => [event, terminalEventWords[event], () => ({ on: 'terminal', terminal: id, event })]);
@@ -684,14 +686,16 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const row = el('li', { class: 'rx-row', 'data-rx-trigger': String(index) });
     row.append(el('span', { class: 'rx-lead', text: index ? 'ou' : '' }), glyph(triggerIcons[family], family));
     row.append(select(`${key}.subject`, [
-      { group: 'Objets', options: objectOptions(item => objectTriggers(item).length > 0) },
+      { group: 'Objets', options: objectOptions(item => objectTriggers(item, room).length > 0) },
       { group: 'Mémoires', options: memoryOptions() },
       { group: 'Animations', options: clipOptions() },
+      // Docs/165: in a level with a laser, any solid thing may be its target.
+      { group: 'Décor (cible du laser)', options: targets().map(item => [`e:${item.id}`, item.label] as const) },
       { group: 'Les IA', options: [...aiCastIds.map(who => [`z:${who}`, `${aiCast[who].name} (humeur, affection)`] as [string, string]), ...terminalOptions()] },
       { group: 'Statistiques de la partie', options: statIds.map(stat => [`s:${stat}`, PLAY_STATS[stat].label] as [string, string]) },
       { group: 'Autres', options: [['level', 'le niveau'], ['msg', 'un message'], ['time', 'le temps qui passe']] },
     ], subject, value => { const first = triggerEvents(value)[0]; if (first) set(first[2]()); }, 'Ce qui déclenche'));
-    if ('entity' in trigger) row.append(pipetteButton(`${key}.subject`, id => { const entity = entityOf(id); const made = entity ? objectTriggers(entity).find(choice => choice.value === triggerChoice(trigger)) ?? objectTriggers(entity)[0] : undefined; if (!made) return false; set(made.make()); return true; }));
+    if ('entity' in trigger) row.append(pipetteButton(`${key}.subject`, id => { const entity = entityOf(id); const made = entity ? objectTriggers(entity, room).find(choice => choice.value === triggerChoice(trigger)) ?? objectTriggers(entity, room)[0] : undefined; if (!made) return false; set(made.make()); return true; }));
     const events = triggerEvents(subject);
     row.append(select(`${key}.event`, events.map(([value, text]) => [value, text] as const), triggerChoice(trigger), value => { const made = events.find(([item]) => item === value); if (made) set(made[2]()); }, 'Ce qui arrive'));
     if (trigger.on === 'held' || trigger.on === 'every') row.append(numberField(`${key}.seconds`, trigger.seconds, seconds => set({ ...trigger, seconds }), { min: 0.1, max: REACTION_LIMITS.wait, step: 0.1, label: 'Secondes' }), ' s');
@@ -1549,14 +1553,14 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
 
   /** The object selected in the view, with what can be done from it: its reactions, a new one. */
   function renderSelection() {
-    const picked = editing() ? objects().find(item => item.id === host.selected()) : undefined;
+    const picked = editing() ? [...objects(), ...targets()].find(item => item.id === host.selected()) : undefined;
     selectionBox.hidden = !picked;
     if (!picked || !room) { onlySelected = false; selectionBox.replaceChildren(); return; }
     const named = reactions().filter(item => objectRoles(item, picked.id).size).length;
     if (!named) onlySelected = false;
     const parts: Node[] = [el('span', { class: 'rx-selection-name', title: 'Sélectionné dans la vue ou l’arborescence' }, glyph('pointer'), ` « ${picked.label} »`)];
     if (named) parts.push(button(`${named} réaction${named > 1 ? 's' : ''}`, { 'data-rx-only': '', 'aria-pressed': String(onlySelected), title: 'Ne montrer que les réactions qui nomment cet objet' }, () => { onlySelected = !onlySelected; renderList(); }));
-    if (startsReactions(picked)) parts.push(button(`+ Quand il ${objectTriggers(picked)[0]?.label ?? 'change'}…`, { class: 'rx-add', 'data-rx-new-when': '', title: 'Nouvelle réaction déclenchée par cet objet' }, () => newReaction('when')));
+    if (!picked.mechanism || startsReactions(picked)) parts.push(button(`+ Quand il ${objectTriggers(picked, room)[0]?.label ?? 'change'}…`, { class: 'rx-add', 'data-rx-new-when': '', title: 'Nouvelle réaction déclenchée par cet objet' }, () => newReaction('when')));
     if (objectActions(room, picked).length) parts.push(button('+ Le commander…', { class: 'rx-add', 'data-rx-new-do': '', title: 'Nouvelle réaction qui commande cet objet' }, () => newReaction('do')));
     else if (linkedInputs(room, picked).length) parts.push(el('span', { class: 'rx-hint', text: 'Ses entrées suivent des fils du câblage avancé.' }));
     selectionBox.replaceChildren(...parts);

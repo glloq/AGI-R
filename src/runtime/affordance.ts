@@ -5,6 +5,8 @@ type Axis = 'x' | 'y' | 'z';
 type Decal = Extract<Mechanism, { type: 'decal' }>;
 /** A mini-game's settings (lots E-7, MJ-1, MJ-2): game, size or level, draw, window. */
 export type MiniGameSettings = NonNullable<Extract<Mechanism, { type: 'terminal' }>['grid']>;
+/** LOGIQUE-1 (docs/164): the settings of a components table. */
+export type CircuitSettings = NonNullable<Extract<Mechanism, { type: 'terminal' }>['circuit']>;
 
 /** Reading range of an entity that is only read (a poster, a plaque): sight, not the gripper's reach. */
 export const INSPECT_RANGE = 2.5;
@@ -32,7 +34,9 @@ export type Affordance =
   | { readonly kind: 'detents'; readonly axis: Axis; readonly angles: readonly number[]; readonly index: number }
   | { readonly kind: 'answer'; readonly prompt: string; readonly hint?: string; readonly solved: boolean;
     /** Lot E-7a: a mini-game seen from above instead of the question; solving it gives the answer. */
-    readonly grid?: MiniGameSettings & { readonly answer: string } }
+    readonly grid?: MiniGameSettings & { readonly answer: string };
+    /** LOGIQUE-1: a components table instead of the question; its circuit found gives the answer. */
+    readonly circuit?: CircuitSettings & { readonly answer: string } }
   /** v18: a rotary selector, its named positions and the current one (index from 0). */
   | { readonly kind: 'choices'; readonly labels: readonly string[]; readonly index: number }
   /** v18: a keypad, its number of digits and the number it sends now. */
@@ -109,7 +113,7 @@ export function describe(entity: Entity, state: {
     case 'keypad':
       return { kind: 'keypad', digits: mechanism.digits, value: typeof state.output === 'number' ? state.output : 0 };
     case 'terminal':
-      return { kind: 'answer', prompt: mechanism.prompt, hint: mechanism.hint, solved: state.solved, ...(mechanism.grid ? { grid: { ...mechanism.grid, answer: mechanism.answers[0]! } } : {}) };
+      return { kind: 'answer', prompt: mechanism.prompt, hint: mechanism.hint, solved: state.solved, ...(mechanism.grid ? { grid: { ...mechanism.grid, answer: mechanism.answers[0]! } } : {}), ...(mechanism.circuit ? { circuit: { ...mechanism.circuit, answer: mechanism.answers[0]! } } : {}) };
     case 'ai-console': {
       const inside = state.console?.disk ? state.entity(state.console.disk) : undefined;
       const info = diskInfo(inside);

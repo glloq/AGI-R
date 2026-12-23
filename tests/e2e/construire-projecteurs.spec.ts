@@ -81,4 +81,9 @@ test('projecteur : une caisse devant la lentille coupe une partie de l’image (
   await expect.poll(() => brightShare(page), { timeout: 15_000 }).toBeLessThan(clear * 0.9);
   expect(await brightShare(page)).toBeGreaterThan(clear * 0.2);
   await page.screenshot({ path: test.info().outputPath('ombre.png') });
+  // R-01 in the beam, the crate out: its head and its neck stand in the light too.
+  crate.position = [-3.5, y!, 2];
+  await openTestRoom(page, { ...room, spawn: [0, 0, 0.6] }, { atelier: 'construire' });
+  await expect.poll(() => brightShare(page), { timeout: 15_000 }).toBeLessThan(clear * 0.97);
+  await page.screenshot({ path: test.info().outputPath('ombre-robot.png') });
 });

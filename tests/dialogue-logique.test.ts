@@ -1,8 +1,8 @@
 // Lots ZN (docs/166): the logic nodes of the dialogues — cases, loop, network, words with several answers.
 import { expect, test } from 'vitest';
 import { addAnswer, addNode, comesBack, dialogueLayout, dropAnswer, linkOut, newDialogue, nodeOuts, removeNode, replaceNode, varyOut } from '../src/content/dialogue-edit';
-import { dialogueSchema, dialoguesSchema, exitTargets, heardOut, nodeExits, type Dialogue } from '../src/content/dialogues';
-import { wordFamilies, normalizeWords } from '../src/content/zia-keywords';
+import { dialogueSchema, dialoguesSchema, exitTargets, nodeExits, type Dialogue } from '../src/content/dialogues';
+import { heardOut, wordFamilies, normalizeWords } from '../src/content/zia-answers';
 import { Dialogues, type DialogueHost } from '../src/runtime/dialogues';
 import { worldSnapshotSchema } from '../src/runtime/world-snapshot';
 import { levelLogic } from '../src/content/level-logic';

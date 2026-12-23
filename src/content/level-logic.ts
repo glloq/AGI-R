@@ -338,7 +338,8 @@ export function levelLogic(room: LogicRoom): LevelLogic {
   // What placed objects do by themselves (docs/97, AUTO-1): read from their own fields.
   const builtinLines: LogicLine[] = builtins.map(item => {
     const objects = new Map<string, Set<LogicRole>>([[item.entity, new Set<LogicRole>(['commands'])]]);
-    if (item.source) objects.set(item.source, new Set<LogicRole>(['listens']));
+    for (const id of item.serves ?? []) objects.set(id, new Set<LogicRole>(['commands']));
+    for (const id of [...item.follows ?? [], ...(item.source ? [item.source] : [])]) objects.set(id, new Set<LogicRole>([...objects.get(id) ?? [], 'listens']));
     return {
       system: 'builtin', key: item.entity, label: name(item.entity), detail: item.sentences.join(' · '), group: item.kind,
       objects, memories: item.source && memoryIds.has(item.source) ? new Set([item.source]) : new Set(), messages: new Set(), open: { at: 'object', entity: item.entity },

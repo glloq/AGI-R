@@ -1,5 +1,5 @@
 import type { Entity } from '../content/room';
-import { frontYaw } from '../runtime/surveillance';
+import { frontYaw } from '../runtime/facing';
 
 type Position = [number, number, number];
 

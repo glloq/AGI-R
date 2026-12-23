@@ -2,7 +2,7 @@ import './zia-ui.css';
 import { consoleFaces, type FaceId } from '../../content/console-faces';
 import { ZIA_ANSWER_NETWORK, ZIA_MOODS, ZIA_NETWORK_WORDS, type ZiaNetwork } from '../../content/zia';
 import { paintFace } from '../../rendering/console/face-painter';
-import type { ZiaPost } from '../../runtime/zia';
+import type { ZiaPost } from '../../runtime/zia-memory';
 import { aiCast, aiCastIds, type AiCastId } from '../../content/ai-cast';
 import { entriesOf } from '../../content/zia-keywords';
 import type { World } from '../../runtime/world';

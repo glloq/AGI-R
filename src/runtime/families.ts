@@ -2,15 +2,24 @@ import type { Terminals } from './terminals';
 import type { PushBlocks } from './push-blocks';
 import type { AnimationEngine } from './animation/engine';
 import type * as PhotoKit from './photo-kit';
+import type * as MachineKit from './machine-kit';
+import type * as AiKit from './ai-kit';
 import type { Slimes } from './slimes';
+import type { PartFlow } from './part-flow';
+import { PART_MECHANISM } from '../content/parts';
+import type * as LaserKit from './laser';
 import { OPTICAL_TYPES } from './optics/has-optics';
+import { Systems } from '../core/systems';
 
 /**
- * Families of mechanisms loaded on demand (ADR 0101 DP4, lot OP-1, docs/61). The world asks the
+ * Families of mechanisms loaded on demand (ADR 0101 DP4, lot OP-1, docs/61, docs/153): the systems
+ * of a level that are logic; those that draw are in `rendering/visuals.ts`. The world asks the
  * registry for the code of a family instead of importing it: a game whose visit does not use a
- * family never downloads it. The Studio and the Lab load every family when they start
- * (`loadAllFamilies`); the game loads those of its visit before the first room (`loadFamilies`).
+ * family never downloads it. The Studio and the Lab load every family when they start; the game
+ * loads those of its visit before the first room (`apps/system-loading.ts`).
  * A world that needs a family not loaded refuses to start (DP12): it never runs without a mechanism.
+ *
+ * Adding one: its code in this interface, its row in the table, and `families-all.ts` for the tests.
  */
 export interface MechanismFamilies {
   /** Programmable terminals (docs/47): their engine, about 10 kB gz. */
@@ -19,90 +28,95 @@ export interface MechanismFamilies {
   readonly blocks: typeof PushBlocks;
   /** Clips, cameras and the moves of R-01 played by reactions (docs/46): their engine, about 8 kB gz (lot OP-6). */
   readonly animation: typeof AnimationEngine;
-  /**
-   * Photo and optics (lot OPTIM-2d, docs/119): beams, mirrors, photo projections, about 6 kB gz. The
-   * game asks for it as it starts (`preloadFamily`), and waits for it before a room that has an
-   * optical or photo mechanism.
-   */
+  /** Photo and optics (lots OPTIM-2d and OPTIM-5, docs/119): beams, mirrors, R-01's projector, photo projections, about 7 kB gz. */
   readonly photo: typeof PhotoKit;
   /** Slimes that go after R-01 (docs/147). */
   readonly slimes: typeof Slimes;
+  /** Pieces of the production lines (docs/161). */
+  readonly parts: typeof PartFlow;
+  /** Lifts, conveyor belts, surveillance cameras and printers (lot OPTIM-5): small, so together. */
+  readonly machines: typeof MachineKit;
+  /** What the AIs say (docs/72, 98; lots OPTIM-4 and OPTIM-5): messages, dialogues, keywords, ready-made lines. */
+  readonly ai: typeof AiKit;
+  /** Laser shots (docs/165): R-01's own, and those of the objects that fire. */
+  readonly laser: typeof LaserKit;
 }
 export type FamilyId = keyof MechanismFamilies;
 
-const registered: { -readonly [K in FamilyId]?: MechanismFamilies[K] } = {};
+const PHOTO_MECHANISMS = new RegExp(`"type":"(${[...OPTICAL_TYPES, 'photo-projector', 'photo-matrix', 'photo-reader', 'light-sensor'].join('|')})"|"kind":"photo"`);
 
-const loaders: { readonly [K in FamilyId]: () => Promise<MechanismFamilies[K]> } = {
-  terminals: () => import('./terminals').then(module => module.Terminals),
-  blocks: () => import('./push-blocks').then(module => module.PushBlocks),
-  animation: () => import('./animation/engine').then(module => module.AnimationEngine),
-  photo: () => import('./photo-kit'),
-  slimes: () => import('./slimes').then(module => module.Slimes),
-};
+const listed = (value: unknown) => Array.isArray(value) && value.length > 0;
+const part = (value: unknown, key: string) => (value && typeof value === 'object' ? (value as Record<string, unknown>)[key] : undefined);
 
-const names: Readonly<Record<FamilyId, string>> = { terminals: 'terminaux programmables', blocks: 'caisses à pousser et plaques de poids', animation: 'animations et réactions', photo: 'photo et optique', slimes: 'slimes' };
+/** Whether R-01 may use its camera or its projector in this level (a capability the level says nothing of is there). */
+export function robotTakesPhotos(level: Readonly<Record<string, unknown>>) {
+  const sources = part(level.settings, 'capabilities');
+  return part(sources, 'camera') !== 'off' || part(sources, 'projector') !== 'off';
+}
+
+/** Whether a level or a campaign gives R-01 its laser, from the start or by a floppy (a document not trusted yet). */
+export function givesLaser(capabilities: unknown) {
+  const source = capabilities && typeof capabilities === 'object' ? (capabilities as { laser?: unknown }).laser : undefined;
+  return source === 'start' || source === 'disk';
+}
+
+export const families = new Systems<MechanismFamilies>({
+  terminals: {
+    label: 'terminaux programmables',
+    load: () => import('./terminals').then(module => module.Terminals),
+    needs: ({ level }) => listed(level.terminals),
+  },
+  blocks: {
+    label: 'caisses à pousser et plaques de poids',
+    load: () => import('./push-blocks').then(module => module.PushBlocks),
+    needs: ({ text }) => /"(push-block|weight-plate)"/.test(text),
+  },
+  animation: {
+    label: 'animations et réactions',
+    load: () => import('./animation/engine').then(module => module.AnimationEngine),
+    // Reactions: their moves of R-01 are clips of the same engine. A moving platform (v93, lot P-2) or a trap (v97, lot P-3) too.
+    needs: ({ level, text }) => listed(part(level.animations, 'clips')) || listed(part(level.animations, 'cameras')) || listed(level.reactions) || /"(route|trap)":/.test(text),
+  },
+  photo: {
+    label: 'photo et optique',
+    load: () => import('./photo-kit'),
+    needs: ({ level, text }) => PHOTO_MECHANISMS.test(text) || robotTakesPhotos(level),
+  },
+  slimes: {
+    label: 'slimes',
+    load: () => import('./slimes').then(module => module.Slimes),
+    needs: ({ text }) => /"slime":/.test(text),
+  },
+  laser: {
+    label: 'tir laser',
+    load: () => import('./laser'),
+    needs: ({ level }) => givesLaser(part(level.settings, 'capabilities')),
+  },
+  parts: {
+    label: 'chaîne de production',
+    load: () => import('./part-flow').then(module => module.PartFlow),
+    needs: ({ text }) => PART_MECHANISM.test(text),
+  },
+  machines: {
+    label: 'ascenseurs, tapis roulants, caméras et imprimantes',
+    load: () => import('./machine-kit'),
+    needs: ({ text }) => /"type":"(elevator|conveyor|security-camera|printer)"/.test(text),
+  },
+  ai: {
+    label: 'messages et dialogues des IA',
+    load: () => import('./ai-kit'),
+    // An AI that writes or answers (a reaction, a dialogue, a terminal's node), or its settings.
+    needs: ({ level, text }) => listed(level.dialogues) || /"(do|type)":"(zia|zia-network|dialogue)"|"zia(Keywords|Replies|Network)":/.test(text),
+  },
+});
 
 /** Registers a family already in hand (tests, a module imported statically). */
-export function registerFamily<K extends FamilyId>(id: K, code: MechanismFamilies[K]) {
-  registered[id] = code;
-}
+export const registerFamily = <K extends FamilyId>(id: K, code: MechanismFamilies[K]) => families.register(id, code);
 
 /** The code of a family, or an error that names it (DP12: never a room without its mechanism). */
-export function family<K extends FamilyId>(id: K): MechanismFamilies[K] {
-  const code = registered[id];
-  if (!code) throw new Error(`Mécanisme non chargé : ${names[id]}. Le niveau ne peut pas démarrer sans lui.`);
-  return code as MechanismFamilies[K];
-}
+export const family = <K extends FamilyId>(id: K) => families.get(id);
 
-export const familyLoaded = (id: FamilyId) => registered[id] !== undefined;
-
-/** A moving platform (v93, lot P-2) or a trap (v97, lot P-3) is played by the animation engine. */
-const routed = (room: unknown) => {
-  const entities = room && typeof room === 'object' ? (room as { entities?: unknown }).entities : undefined;
-  return Array.isArray(entities) && entities.some(entity => entity && typeof entity === 'object' && ('route' in entity || 'trap' in entity));
-};
-
-const PHOTO_MECHANISMS = new RegExp(`"type":"(${[...OPTICAL_TYPES, 'photo-projector', 'photo-matrix', 'photo-reader', 'light-sensor'].join('|')})"`);
+export const familyLoaded = (id: FamilyId) => families.loaded(id) !== undefined;
 
 /** The families a room document needs (read before validation: the document is not trusted yet). */
-export function familiesOf(room: unknown): FamilyId[] {
-  const found: FamilyId[] = [];
-  const terminals = room && typeof room === 'object' ? (room as { terminals?: unknown }).terminals : undefined;
-  if (Array.isArray(terminals) && terminals.length > 0) found.push('terminals');
-  // Wherever they come from in the document (an entity, a prefab, a kit): read as text, once per visit.
-  if (room && typeof room === 'object' && /"(push-block|weight-plate)"/.test(JSON.stringify(room))) found.push('blocks');
-  // Animations of the level, or reactions (their moves of R-01 are clips of the same engine).
-  const listed = (key: string) => {
-    const value = room && typeof room === 'object' ? (room as Record<string, unknown>)[key] : undefined;
-    return value && typeof value === 'object' ? value as Record<string, unknown> : undefined;
-  };
-  const animations = listed('animations');
-  const reactions = room && typeof room === 'object' ? (room as { reactions?: unknown }).reactions : undefined;
-  const entities = listed('entities');
-  if (Array.isArray(entities) && entities.some(entity => entity && typeof entity === 'object' && 'slime' in entity)) found.push('slimes');
-  // Mechanisms that trace light or read projections from the first tick (not the robot's camera
-  // and projector: those wait for the player, the family arrives before).
-  if (PHOTO_MECHANISMS.test(JSON.stringify(room ?? null))) found.push('photo');
-  if ((Array.isArray(animations?.clips) && animations.clips.length > 0) || (Array.isArray(animations?.cameras) && animations.cameras.length > 0)
-    || (Array.isArray(reactions) && reactions.length > 0) || routed(room)) found.push('animation');
-  return found;
-}
-
-async function load(id: FamilyId) {
-  if (registered[id]) return;
-  const code = await loaders[id]();
-  registered[id] ??= code as never;
-}
-
-/** Loads the families these rooms need (the game, before the first room of the visit). */
-export async function loadFamilies(rooms: Iterable<unknown>) {
-  const needed = new Set<FamilyId>();
-  for (const room of rooms) for (const id of familiesOf(room)) needed.add(id);
-  await Promise.all([...needed].map(load));
-}
-
-/** Every family (the Studio and the Lab, whose rooms can use them all). */
-/** Starts loading a family without waiting for it (the game, at its start). */
-export const preloadFamily = (id: FamilyId) => { void load(id).catch(() => undefined); };
-
-export const loadAllFamilies = () => Promise.all((Object.keys(loaders) as FamilyId[]).map(load)).then(() => undefined);
+export const familiesOf = (room: unknown) => families.usedBy(room);

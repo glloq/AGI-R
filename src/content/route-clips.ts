@@ -16,7 +16,7 @@ export interface Route {
   readonly closed?: true | undefined;
   readonly on?: string | undefined;
   /** For each point, the speed to reach it and the wait there (v94, lot P-2b). */
-  readonly legs?: readonly { readonly speed?: number | undefined; readonly wait?: number | undefined }[] | undefined;
+  readonly legs?: readonly { readonly speed?: number | undefined; readonly wait?: number | undefined; readonly on?: string | undefined }[] | undefined;
 }
 
 /** Speed to reach point `index` (0 = first point after its place) and the wait there. */
@@ -63,6 +63,7 @@ export function routeClip(entity: string, route: Route, traveller?: Traveller): 
   const keys: { t: number; v: number[] }[] = [{ t: 0, v: [0, 0, 0] }];
   let time = rest;
   if (rest > 0) keys.push({ t: round(time), v: [0, 0, 0] });
+  const gates: { t: number; signal: string }[] = [];
   const hold = (seconds: number, at: readonly number[]) => {
     if (seconds <= 0) return;
     time += seconds;
@@ -78,13 +79,19 @@ export function routeClip(entity: string, route: Route, traveller?: Traveller): 
     // Commanded, the world waits at the ends itself: only the points on the way hold the clip.
     if (back || (commanded && last)) continue;
     hold(pingPong && last ? leg.wait / 2 : leg.wait, stops[index]!);
+    const signal = route.legs?.[index - 1]?.on;
+    if (signal && !commanded) gates.push({ t: round(time), signal });
   }
   return {
     id: routeClipId(entity), label: `Trajet de ${entity}`, duration: Math.max(0.05, round(time)), delay: 0, speed: 1,
     loop: commanded ? 'none' : route.closed ? 'loop' : 'ping-pong', end: 'hold', autoplay: !commanded, phase: 0, priority: 0,
-    tracks: [{ id: 'trajet', type: 'keys', enabled: true, targets: [entity], property: 'motion.offset', keys }],
+    tracks: [{ id: 'trajet', type: 'keys', enabled: true, targets: [entity], property: 'motion.offset', keys }, ...greenLights(gates)],
   };
 }
+
+/** Points where the clip waits for the yes of an object (lot USINE-1). */
+const greenLights = (gates: readonly { t: number; signal: string }[]): AnimationClip['tracks'] => gates.length
+  ? [{ id: 'feux', type: 'events', enabled: true, events: gates.map(({ t, signal }) => ({ t, do: 'wait' as const, signal, value: true, otherwise: 'continue' as const })) }] : [];
 
 /** Time a robot takes to reach its speed, and to stop (s). */
 const RAMP = 0.5;
@@ -100,10 +107,11 @@ function robotClip(entity: string, route: Route, robot: MobileRobot, placed: num
   const commanded = route.mode !== 'cycle';
   const out = routeStops(route);
   // Each leg: where it ends, how fast, and the wait there.
-  const legs = out.slice(1).map((to, index) => ({ to, ...(index >= route.points.length ? { speed: route.speed, wait: 0 } : routeLeg(route, index)) }));
+  const legs = out.slice(1).map((to, index) => ({ to, ...(index >= route.points.length ? { speed: route.speed, wait: 0 } : { ...routeLeg(route, index), on: route.legs?.[index]?.on }) } as { to: [number, number, number]; speed: number; wait: number; on?: string | undefined }));
   if (!commanded && !route.closed) {
     for (let index = route.points.length - 1; index >= 0; index--) legs.push({ to: out[index]!, speed: routeLeg(route, index).speed, wait: index ? routeLeg(route, index - 1).wait : 0 });
   }
+  const gates: { t: number; signal: string }[] = [];
   const offsets: { t: number; v: number[]; ease?: 'ease-in' | 'ease-out' }[] = [];
   const turns: { t: number; v: number[]; ease?: 'smoothstep' }[] = [];
   const flat = (from: readonly number[], to: readonly number[]) => Math.hypot(to[0]! - from[0]!, to[2]! - from[2]!) > 0.01;
@@ -145,6 +153,7 @@ function robotClip(entity: string, route: Route, robot: MobileRobot, placed: num
     move(ramp, leg.to, 'ease-out');
     at = leg.to;
     if (!(commanded && index === legs.length - 1)) hold(leg.wait);
+    if (leg.on && !commanded) gates.push({ t: round(time), signal: leg.on });
   });
   // Round again: facing as it started, so that the loop closes without a jump.
   if (!commanded) face(start);
@@ -156,6 +165,7 @@ function robotClip(entity: string, route: Route, robot: MobileRobot, placed: num
     tracks: [
       { id: 'trajet', type: 'keys', enabled: true, targets: [entity], property: 'motion.offset', keys: offsets },
       { id: 'cap', type: 'keys', enabled: true, targets: [entity], property: 'transform.rotation', keys },
+      ...greenLights(gates),
     ],
   };
 }

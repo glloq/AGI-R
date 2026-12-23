@@ -1,6 +1,7 @@
 import type { AiCastId } from './ai-cast';
 import type { ZiaMood } from './zia';
-import { COMMON_KEYWORDS, type ZiaKeyword } from './zia-keywords';
+import { type ZiaKeyword } from './zia-keywords';
+import { COMMON_KEYWORDS } from './zia-answers';
 
 /**
  * Lot ALL-IA (docs/126 § 6, greg 2026-12-20 23 h 49: « ce que fait ZIA, tous les autres doivent

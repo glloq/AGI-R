@@ -475,6 +475,10 @@ export class LowPolyRobot {
    */
   private led: Mesh | undefined;
 
+  get headSide() {
+    return { node: this.tilt, at: [0.117, 0, 0.005] as Vector3Tuple };
+  }
+
   warn(lit: boolean) {
     if (!lit && !this.led) return;
     if (!this.led) {

@@ -26,8 +26,8 @@ async function ready(page: Page) {
   await page.waitForFunction(() => {
     const view = document.querySelector<HTMLCanvasElement>('canvas[data-robot-model]');
     return view?.dataset.shaderWarmup === 'done' && view.dataset.robotModel !== 'loading' && view.dataset.outline !== undefined;
-    // Complexe prepares its programs for about 25 s on a slow runner.
-  }, null, { timeout: 60_000 });
+    // Complexe prepares its programs for 25 to more than 60 s on a slow runner.
+  }, null, { timeout: 120_000 });
   // The robot at rest, its first idle pose settled.
   await page.waitForTimeout(800);
 }
@@ -59,7 +59,7 @@ test('chaque objet de la galerie du kit porte un trait noir, que le réglage du 
 });
 
 test('`?bd=0` ouvre la salle sans contour, pour mesurer avec et sans', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   await page.goto('./?page=studio&scene=complexe&bd=0');
   await ready(page);
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-outline', 'off');

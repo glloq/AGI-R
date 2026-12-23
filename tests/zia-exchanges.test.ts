@@ -74,7 +74,7 @@ describe('modèles d’échange en un clic (lot ZA-2)', () => {
 
 describe('mots-clés de ZIA (lot ZA-3)', () => {
   it('trouve le premier mot-clé du texte, sans accents ni majuscules, mots entiers', async () => {
-    const { COMMON_KEYWORDS, matchKeyword } = await import('../src/content/zia-keywords');
+    const { COMMON_KEYWORDS, matchKeyword } = await import('../src/content/zia-answers');
     expect(matchKeyword(COMMON_KEYWORDS, 'Bonjour ZIA !')?.id).toBe('salut');
     expect(matchKeyword(COMMON_KEYWORDS, 'MERCI beaucoup')?.id).toBe('merci');
     expect(matchKeyword(COMMON_KEYWORDS, 'Qui es-tu ?')?.id).toBe('qui');
@@ -141,7 +141,7 @@ describe('humeurs et affection de ZIA (lot ZA-4)', () => {
 
 describe('pseudo-IA de ZIA (lot ZA-6)', () => {
   it('familles de mots, pluriels, préfixes, suite de mots, code exact : le plus précis répond', async () => {
-    const { keywordFits, chooseKeyword, familiesIn, ZIA_WORD_FAMILIES } = await import('../src/content/zia-keywords');
+    const { keywordFits, chooseKeyword, familiesIn, ZIA_WORD_FAMILIES } = await import('../src/content/zia-answers');
     expect(familiesIn('Espèce d’ABRUTIE !', ZIA_WORD_FAMILIES)).toContain('insulte');
     expect(familiesIn('ta gueule', ZIA_WORD_FAMILIES)).toContain('insulte');
     expect(familiesIn('consigne', ZIA_WORD_FAMILIES)).not.toContain('insulte');
@@ -160,7 +160,7 @@ describe('pseudo-IA de ZIA (lot ZA-6)', () => {
   });
 
   it('conditions et escalade : les insultes montent puis elle boude, les excuses la radoucissent', async () => {
-    const { answerTyped, remember, COMMON_KEYWORDS } = await import('../src/content/zia-keywords');
+    const { answerTyped, remember, COMMON_KEYWORDS } = await import('../src/content/zia-answers');
     const keywords = { entries: [...COMMON_KEYWORDS] };
     let memory = { heard: {} as Record<string, number>, seq: 0 };
     let affection = 50;
@@ -205,7 +205,7 @@ describe('pseudo-IA de ZIA (lot ZA-6)', () => {
 
 describe('suites de conversation (lot ZA-7)', () => {
   it('« oui » répond à sa question juste après, pas avant ; « pas compris » oublie la question ; sauvé', async () => {
-    const { answerTyped, remember, COMMON_KEYWORDS } = await import('../src/content/zia-keywords');
+    const { answerTyped, remember, COMMON_KEYWORDS } = await import('../src/content/zia-answers');
     const keywords = { entries: [...COMMON_KEYWORDS] };
     let memory = { heard: {} as Record<string, number>, seq: 0 } as { heard: Record<string, number>; seq: number; last?: string };
     expect(answerTyped(keywords, 'oui', memory).entry?.id).toBe('oui');
@@ -232,7 +232,7 @@ describe('suites de conversation (lot ZA-7)', () => {
 
 describe('réponses vivantes (lot ZA-8)', () => {
   it('{fois}, {joueur}, {affection} dans ses réponses ; « n’importe quoi » quand elle boude, après les autres', async () => {
-    const { answerTyped, remember, fillLine, COMMON_KEYWORDS } = await import('../src/content/zia-keywords');
+    const { answerTyped, remember, fillLine, COMMON_KEYWORDS } = await import('../src/content/zia-answers');
     expect(fillLine('{joueur} x{fois} ♥{affection} {autre}', { fois: 2, joueur: 'salut', affection: 40 })).toBe('salut x2 ♥40 {autre}');
     const keywords = { entries: [...COMMON_KEYWORDS] };
     const memory = { heard: {}, seq: 0 };

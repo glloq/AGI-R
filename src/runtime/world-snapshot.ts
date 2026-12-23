@@ -4,7 +4,7 @@ import * as z from 'zod/mini';
 import { capabilityIds } from '../content/level-settings';
 import { robotModeIds, type RobotModeId } from '../content/robot-modes';
 import { capabilityStatesSchema } from './capabilities';
-import { projectorSchema, type PhotoContent, type ProjectorChange } from './robot-projector';
+import { projectorSchema, type PhotoContent, type ProjectorChange } from './projector-state';
 import { reactionStateSchema } from './reactions';
 import { terminalsStateSchema } from './terminals-state';
 import { artworkIds } from '../content/surface-materials';
@@ -17,6 +17,7 @@ const position = z.tuple([coordinate, coordinate, coordinate]);
 const finite = z.number();
 const positive = z.number().check(z.gte(0));
 const id = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/));
+const slimePoints = z.array(z.tuple([finite, finite])).check(z.minLength(1), z.maxLength(256));
 /** What a slime is after (slime-steering.ts). */
 const slimeSteering = z.strictObject({
   mode: z.enum(['sleep', 'follow', 'observe', 'search']), enabled: z.boolean(), detected: z.boolean(), blocked: z.boolean(),
@@ -141,8 +142,22 @@ export const worldSnapshotSchema = z.strictObject({
       // SLIME-2: its order, the walk to a point of its patrol or home; absent in an older save.
       order: z.optional(z.enum(['free', 'asleep', 'home'])), way: z.optional(slimeSteering),
       stop: z.optional(z.int().check(z.gte(0))), back: z.optional(z.boolean()), near: z.optional(positive), stuck: z.optional(z.int().check(z.gte(0))),
+      // SLIME-3: its way round, where it looks for R-01, and its jump.
+      retry: z.optional(z.int()), hopAt: z.optional(z.int()), lead: z.optional(finite),
+      route: z.optional(z.strictObject({ points: slimePoints, index: z.int().check(z.gte(0)), x: finite, z: finite, still: z.int().check(z.gte(0)) })
+        .check(z.refine(route => route.index < route.points.length))),
+      hunt: z.optional(z.strictObject({ points: slimePoints, until: z.int(), ahead: z.boolean() })),
+      hop: z.optional(z.strictObject({ kind: z.enum(['small', 'big']), phase: z.enum(['charge', 'air', 'land']), ticks: z.int().check(z.gte(0)), heading: finite, still: z.boolean() })),
     })),
   })),
+  /** The production lines (docs/161): every piece, pallet and machine, as rows of numbers (part-flow.ts). */
+  parts: z.optional(z.strictObject({
+    parts: z.array(z.array(z.union([finite, z.string().check(z.maxLength(10))])).check(z.length(14))).check(z.maxLength(120)),
+    sources: z.array(finite), stations: z.array(z.tuple([finite, finite])), merges: z.array(z.tuple([finite, finite, finite])),
+    arms: z.array(z.array(finite).check(z.minLength(13), z.maxLength(30))), pallets: z.array(z.array(finite).check(z.length(8))), exits: z.array(finite),
+  })),
+  /** The laser (docs/165): ticks before R-01 fires again, and those the receivers it lit stay on. */
+  laser: z.optional(z.strictObject({ wait: z.int().check(z.gte(0), z.lte(60)), lit: z.record(id, z.int().check(z.gte(1), z.lte(60))) })),
   /** The last checkpoint R-01 went through (lot P-3b). */
   checkpoint: z.optional(z.strictObject({ position, heading: z.number() })),
   /** Where a fall into a pit sends R-01 back (lot P-3), then the safe place after it. */
@@ -260,6 +275,8 @@ export type WorldAction =
   /** E with nothing in reach (ES-4): folds R-01 in front of a duct or a stairwell, stands it up after. */
   | { readonly type: 'fold' }
   | { readonly type: 'lamp' }
+  /** A laser shot (docs/165) towards `at`, what was at the centre of the player's view (m, world). */
+  | { readonly type: 'laser'; readonly at: readonly [number, number, number] }
   /** Power of the head lamp (HJ-1, `LAMP_POWERS`): normal (0) or boost (1); the boost lights the lamp. */
   | { readonly type: 'lamp-power'; readonly power: 0 | 1 }
   /** Head aim (radians: yaw, pitch, roll), clamped to its limits: camera, lamp and projector follow it. */

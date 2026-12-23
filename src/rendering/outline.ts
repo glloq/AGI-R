@@ -128,7 +128,8 @@ export const OUTLINE_APART = 'agirOutlineApart';
 export const OUTLINE_JOINED = 'agirOutlineJoined';
 /** A mesh inside the outline of another (the eyes on the head of R-01): it writes the number of its assembly, and has no hull. */
 export const OUTLINE_MARKED = 'agirOutlineMarked';
-const HULL = 'agirOutlineHull';
+/** The dark shell that draws an object's line: not a part of the object. */
+export const OUTLINE_HULL = 'agirOutlineHull';
 /** Number of the assembly a mesh belongs to, written in the stencil buffer by its draws (1-255). */
 const INK_ID = 'agirInkId';
 const OBJECT3D_HOOK = Object3D.prototype.onBeforeRender;
@@ -153,11 +154,11 @@ const opaque = (material: Material | Material[]) => Array.isArray(material) ? ma
 const ignore = () => undefined;
 const takesInk = (node: Object3D): node is Mesh => {
   const mesh = node as Mesh;
-  if (!mesh.isMesh || mesh.userData[HULL]) return false;
+  if (!mesh.isMesh || mesh.userData[OUTLINE_HULL]) return false;
   if ((mesh as { isInstancedMesh?: boolean }).isInstancedMesh || ((mesh as { isSkinnedMesh?: boolean }).isSkinnedMesh && !mesh.userData[OUTLINE_JOINED])) return false;
   return Boolean(mesh.geometry?.getAttribute('position')) && inked(mesh.material);
 };
-const hasHull = (node: Object3D) => node.children.some(child => child.userData[HULL]);
+const hasHull = (node: Object3D) => node.children.some(child => child.userData[OUTLINE_HULL]);
 const unmoved = (node: Object3D) => node.position.lengthSq() === 0 && node.quaternion.w === 1 && node.scale.x === 1 && node.scale.y === 1 && node.scale.z === 1;
 
 /**
@@ -270,7 +271,7 @@ export class Outlines {
       skinned.boundingSphere = boundingSphere;
       hull = skinned;
     } else hull = new Mesh(geometry, this.material);
-    hull.userData[HULL] = true;
+    hull.userData[OUTLINE_HULL] = true;
     hull.userData[INK_ID] = id;
     hull.onBeforeRender = hullInk;
     hull.matrixAutoUpdate = false;
@@ -308,7 +309,7 @@ export class Outlines {
   /** Every opaque mesh under `root` (hulls and what takes no outline aside) writes `id` in the stencil when drawn. */
   private mark(root: Object3D, id: number) {
     const walk = (node: Object3D) => {
-      if (node.userData[HULL] || node.userData[NO_OUTLINE]) return;
+      if (node.userData[OUTLINE_HULL] || node.userData[NO_OUTLINE]) return;
       const mesh = node as Mesh;
       if (mesh.isMesh && opaque(mesh.material)) {
         // A hook of its own (none in the game today) keeps running before the mark.
@@ -325,7 +326,7 @@ export class Outlines {
   }
 
   private visit(node: Object3D, id: number) {
-    if (node.userData[HULL] || node.userData[NO_OUTLINE]) return;
+    if (node.userData[OUTLINE_HULL] || node.userData[NO_OUTLINE]) return;
     if (node.userData[OUTLINE_WHOLE]) {
       if (hasHull(node)) return;
       const wearers = node.children.filter((child): child is Mesh => takesInk(child) && unmoved(child) && !child.userData[NO_OUTLINE] && !child.userData[OUTLINE_APART]);
@@ -386,7 +387,7 @@ export class Outlines {
 
   /** Counts out the hulls under `root`, an object leaving the scene (the diagnostic `data-outline`). */
   forget(root: Object3D) {
-    root.traverse(node => { if (node.userData[HULL]) this.hulls--; });
+    root.traverse(node => { if (node.userData[OUTLINE_HULL]) this.hulls--; });
     for (const [object, posed] of this.posedHulls) {
       let inside = false;
       for (let node: Object3D | null = object; node && !inside; node = node.parent) inside = node === root;
@@ -414,7 +415,7 @@ export class Outlines {
    * hull, one draw call, for those that take ink (the batches of the room shell are marked
    * `NO_OUTLINE` and stay out). Replaces the hulls of the previous decor.
    */
-  decor(parent: Object3D, groups: readonly { readonly key: string; readonly batches: readonly Mesh[] }[]) {
+  decor(parent: Object3D, groups: readonly { readonly key: string; readonly batches: readonly Mesh[]; readonly parent?: Object3D | undefined }[]) {
     const started = performance.now();
     for (const hull of this.decorHulls) {
       hull.removeFromParent();
@@ -422,12 +423,12 @@ export class Outlines {
       this.hulls--;
     }
     this.decorHulls = [];
-    for (const { key, batches } of groups) {
+    for (const { key, batches, parent: own } of groups) {
       const wearers = batches.filter(mesh => !mesh.userData[NO_OUTLINE] && takesInk(mesh));
       if (!wearers.length) continue;
       const id = this.idOf(key);
       for (const mesh of wearers) this.mark(mesh, id);
-      this.decorHulls.push(this.attach(parent, unionHull(wearers, true), wearers, id));
+      this.decorHulls.push(this.attach(own ?? parent, unionHull(wearers, true), wearers, id));
     }
     this.ms += performance.now() - started;
     return this.decorHulls;
@@ -440,7 +441,7 @@ export class Outlines {
    */
   without<T>(object: Object3D, work: () => T): T {
     const children = object.children;
-    const kept = children.filter(child => !child.userData[HULL]);
+    const kept = children.filter(child => !child.userData[OUTLINE_HULL]);
     if (kept.length === children.length) return work();
     object.children = kept;
     try {

@@ -4,7 +4,7 @@ import { artworkIds } from './surface-materials';
 import { faceIds } from './console-faces';
 import { ziaDirections, ziaMoods } from './zia';
 import { conditionSchema } from './reactions';
-import { keywordFits, type KeywordMatch, type ZiaWordFamily } from './zia-keywords';
+import { type KeywordMatch } from './zia-keywords';
 
 /**
  * Dialogues of the level's AIs (lot DG-1, docs/98, greg 2026-12-17): the logic of ZIA and the
@@ -153,14 +153,6 @@ export function nodeOuts(node: DialogueNode): NodeOut[] {
 /** Every output of the nodes, with its label (the choice, the words, « suite »). */
 export const nodeExits = (nodes: readonly DialogueNode[]): (DialogueExit & { node: string; label: string })[] => nodes.flatMap((node): (DialogueExit & { node: string; label: string })[] =>
   node.kind === 'end' ? [{ node: node.id, label: 'fin', send: node.send }] : nodeOuts(node).map(item => ({ ...item, node: node.id })));
-
-/**
- * ZN-1: the group of words the player's text falls in (its index, -1: « autre chose »): the first
- * that fits, capitals, accents, punctuation and plurals put aside.
- */
-export const heardOut = (node: Extract<DialogueNode, { kind: 'typed' }>, text: string, families: readonly ZiaWordFamily[]) =>
-  node.outs.findIndex(({ words, families: ids, match }) => (words.length || ids?.length)
-    && keywordFits({ id: 'x', words, ...(ids ? { families: ids } : {}), ...(match ? { match } : {}) }, text, families));
 
 /** The AI that speaks at a node: its own, else the dialogue's, else ZIA. */
 export const speakerOf = (dialogue: Pick<Dialogue, 'who'>, node: { readonly who?: AiCastId | undefined }): AiCastId => node.who ?? dialogue.who ?? 'zia';

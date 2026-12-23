@@ -183,8 +183,11 @@ test('BORNES-1 · quatre bornes en images, chacune avec ses jeux et sa coque, un
   await left.locator(hooks.leftTab.outils).click();
   expect(downloads).toEqual([]);
   await openTool(left, 'Mini-jeux');
-  const tiles = left.locator('[data-equipment-model]');
+  const tiles = left.locator('[data-equipment-model^="prefab:arcade-cabinet"]');
   await expect(tiles).toHaveCount(4);
+  // The only other card is the logic table (LOGIQUE-1), a puzzle and not a cabinet.
+  await expect(left.locator('[data-equipment-model]')).toHaveCount(5);
+  await expect(left.locator('[data-equipment-model="prefab:logic-table"]')).toBeVisible();
   await expect(tiles.locator('small')).toHaveText(['6 jeux', '8 jeux', '11 jeux', '2 jeux']);
   for (const id of GENERATIONS) await expect(left.locator(`[data-equipment-model="prefab:${cabinetKey(id)}"] img`)).toHaveAttribute('src', /^data:image\/png/, { timeout: 20_000 });
   const pictures = await tiles.locator('img').evaluateAll(images => images.map(image => (image as HTMLImageElement).src));

@@ -7,7 +7,7 @@ import type { Room } from '../../content/room';
 import { artworkNames } from '../../content/surface-materials';
 import { ZIA_DIRECTIONS, ZIA_MOODS } from '../../content/zia';
 import { ziaSays } from '../../content/zia-lines';
-import { normalizeWords, wordFamilies } from '../../content/zia-keywords';
+import { normalizeWords, wordFamilies } from '../../content/zia-answers';
 
 /**
  * ZN-2 (docs/166, greg 2026-12-23): what a node does, read on the node itself — its settings in the

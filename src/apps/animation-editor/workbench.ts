@@ -73,6 +73,8 @@ export interface Workbench {
   /** The platform whose route is open in the library (lots PF-5, answers 705, 729), if any. */
   routeOpen(): string | undefined;
   setRouteOpen(id: string | undefined): void;
+  /** Chooses an object that moves by itself and shows its steps in the pane « Cycles » (LOGIQUE-1). */
+  openCycle(id: string): void;
   /** Hides entities in the edit view only (backstage blocks: they are not part of the picture). */
   hideInView(ids: readonly string[]): void;
   /** Writes a value as a key at the play head (the inspector's « clé »). */

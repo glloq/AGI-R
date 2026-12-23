@@ -1,4 +1,5 @@
 import type { Entity, Mechanism } from '../content/room';
+import { frontYaw, lookDirection } from './facing';
 
 type Position = [number, number, number];
 
@@ -27,16 +28,6 @@ export interface CameraContext {
   targets(): readonly Position[];
   /** True when nothing solid stands between the two points. */
   clear(from: Position, to: Position, camera: Entity): boolean;
-}
-
-/** Yaw of an entity's front (+z turned by its quarter turns and free angle), in radians. */
-export function frontYaw(entity: Pick<Entity, 'yaw' | 'angle'>) {
-  return (entity.yaw ?? 0) * Math.PI / 2 + (entity.angle ?? 0) * Math.PI / 180;
-}
-
-/** Unit vector a head looks along: yaw 0 looks along +z, pitch > 0 looks down. */
-export function lookDirection(yaw: number, pitch: number): Position {
-  return [Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
 }
 
 const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));

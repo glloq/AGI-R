@@ -76,7 +76,7 @@ interface SoundEditorHost {
 /** The library: every sound ready to use, whatever the types shown on the plan. */
 const librarySections = [
   { label: 'Objets', glyph: 'mesh', cues: ['door-open', 'door-close', 'lift', 'detect', 'lamp', 'unlock'] },
-  { label: 'Robot', glyph: 'robot', cues: ['click', 'thud', 'insert', 'hop', 'shutter'] },
+  { label: 'Robot', glyph: 'robot', cues: ['click', 'thud', 'insert', 'hop', 'shutter', 'laser'] },
   { label: 'Annonces', glyph: 'terminal', cues: ['success', 'error', 'chime'] },
 ] as const satisfies readonly { label: string; glyph: IconName; cues: readonly Cue[] }[];
 
@@ -102,6 +102,7 @@ const actionLabels: Record<ActionSound, string> = {
   'grip-error': 'Pince bloquée ou vide',
   jump: 'Saut réussi',
   photo: 'Photo prise',
+  laser: 'Tir laser',
   push: 'Objet poussé',
   pickup: 'Objet ramassé',
   'console-error': 'Commande de console refusée',

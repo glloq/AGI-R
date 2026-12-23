@@ -920,6 +920,14 @@ main:has(.stage[data-touch]) { padding: 0; max-width: none; }
 .stage[data-touch] > .player-corner > .player-gear .icon { width: 24px; height: 24px; }
 .stage[data-touch] > [data-status] { left: 50%; bottom: 8px; transform: translateX(-50%); max-width: calc(100% - 420px); padding: 3px 9px; font-size: .74rem; background: #101820b0; text-align: center; }
 
+/* Docs/165: where the laser fires, at the centre of the picture, while it is out. */
+.laser-sight { position: absolute; z-index: 2; width: 34px; height: 34px; margin: -17px; border: 2px solid #ff4a30; border-radius: 50%; pointer-events: none; box-shadow: 0 0 5px #0009, inset 0 0 5px #0006; transition: transform .12s; }
+.laser-sight::before { content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #ff4a30; box-shadow: 0 0 3px #000; }
+.laser-sight[data-laser-sight="opening"] { transform: scale(1.7); opacity: .5; }
+.laser-sight[data-laser-sight="aiming"] { transform: scale(.75); }
+.laser-sight[data-laser-sight="cooling"] { opacity: .45; }
+.laser-sight[hidden] { display: none; }
+
 .touch-controls { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
 .touch-controls[hidden], .touch-controls [hidden] { display: none; }
 .touch-stick { position: absolute; left: 20px; bottom: 16px; width: 124px; height: 124px; border-radius: 50%; border: 2px solid #fff3d480; background: #0b140e80; pointer-events: auto; touch-action: none; }
@@ -930,6 +938,7 @@ main:has(.stage[data-touch]) { padding: 0; max-width: none; }
 .touch-button[data-held], .touch-button[aria-pressed="true"] { background: #f5b21a; border-color: #fff3d4; color: #1a1206; }
 .touch-controls .touch-jump { right: 18px; bottom: 16px; width: 76px; height: 76px; }
 .touch-controls .touch-boost { right: 106px; bottom: 16px; }
+.touch-controls .touch-laser { right: 100px; bottom: 90px; width: 60px; height: 60px; }
 .touch-controls .touch-lamp { right: 18px; top: calc(50% - 22px); width: 58px; height: 58px; }
 
 /* The robot view: the shutter under the thumb, where the jump was; lens, projector and photos beside the frame. */
@@ -947,6 +956,7 @@ main:has(.stage[data-touch]) { padding: 0; max-width: none; }
 .stage[data-touch] :is(.head-lean, .head-readout) { height: 36px; min-width: 36px; }
 .stage[data-touch]:has(> canvas[data-view-mode="robot"]) .touch-boost { right: auto; left: 152px; bottom: 16px; width: 52px; height: 52px; }
 
+.stage[data-touch]:has(> canvas[data-view-mode="robot"]) .touch-laser { right: 31px; bottom: 98px; width: 50px; height: 50px; }
 .stage[data-touch]:has(> canvas[data-view-mode="robot"]) .touch-boost { left: 146px; width: 48px; height: 48px; }
 .stage[data-touch] :is(.robot-shutter, .robot-projector, .robot-mode) { justify-content: center; justify-items: center; align-items: center; }
 .stage[data-touch] .head-readout { display: flex; align-items: center; gap: 4px; }
@@ -976,6 +986,8 @@ main:has(.stage[data-touch]) { padding: 0; max-width: none; }
   .touch-controls .touch-jump, .stage[data-touch] .robot-shutter { right: 22px; bottom: 26px; }
   .touch-controls .touch-boost { right: 112px; bottom: 26px; }
   .touch-controls .touch-lamp { right: 31px; top: auto; bottom: 118px; }
+  .touch-controls .touch-laser { right: 112px; bottom: 106px; }
+  .stage[data-touch]:has(> canvas[data-view-mode="robot"]) .touch-laser { right: 35px; bottom: 182px; }
   .stage[data-touch]:has(> canvas[data-view-mode="robot"]) .touch-boost { left: 172px; right: auto; bottom: 26px; }
   .stage[data-touch] .zoom-slider { right: 112px; bottom: 26px; height: 150px; }
   .stage[data-touch] .robot-projector-row { right: 176px; bottom: 132px; }

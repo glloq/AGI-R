@@ -151,7 +151,7 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     const capsule = startCapsule(room);
     // R-01 as the editor chooses it: the same box as its selection.
     const robot = robotObject(room);
-    const shown = room.entities.filter(entity => !cut.has(entity.id) && !editor.isHidden(entity.id));
+    const shown = room.entities.filter(entity => !cut.has(entity.id) && !editor.isHidden(entity.id) && !editor.isZoneAway(entity.id));
     const picked = pickEntity({ entities: robot ? [...shown, robot] : shown }, origin as Vec3, direction as Vec3);
     if (!picked) return undefined;
     if (picked === robot) return {};

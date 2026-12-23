@@ -1,7 +1,7 @@
 import './style.css';
 import { wireBootPage } from './loading/boot-page';
 import { fetchGamePackage, type FetchedFile } from './loading/game-package-fetch';
-import { loadFamilies, loadSoundPlayer, mountPlayer, preloadFamily } from './apps/player';
+import { loadLevelSystems, loadSoundPlayer, mountPlayer } from './apps/player';
 import { bootConfig, mountNeuralBoot, type NeuralBoot } from './loading/neural-boot';
 import { rotateLore, type LoreRotation } from './loading/neural-boot-lore';
 import type { BootUpdate } from './loading/browser';
@@ -71,14 +71,12 @@ export async function startGame(input: { base: URL; manifest?: Promise<FetchedFi
     showBoot({ state: 'loading', text: 'Chargement de la campagne…' });
     // OPTIM-2: the sound player arrives in parallel with the level, never before its first image.
     void loadSoundPlayer().catch(() => undefined);
-    // OPTIM-2d: the robot's camera and projector, wanted only once the player uses them.
-    preloadFamily('photo');
     const { manifest, rooms } = await fetchGamePackage(input.base, (loaded, total) => {
       showBoot({ state: 'loading', text: `Chargement des salles… ${loaded}/${total}` });
     }, { manifest: input.manifest });
-    // The families of mechanisms the visit uses (lot OP-1, docs/61), before its rooms are built.
+    // The systems the visit uses, logic and drawing (docs/153), before its rooms are built.
     showBoot({ state: 'loading', text: 'Familles de mécanismes…' });
-    await loadFamilies(rooms);
+    await loadLevelSystems(rooms, manifest.campaign.capabilities);
     const first = boot;
     if (first) {
       // The boot's own title (q. 394), the room's otherwise.

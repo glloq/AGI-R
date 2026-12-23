@@ -207,11 +207,14 @@ const pieces = {
     mechanism: { type: 'terminal', prompt: 'Quel est le code ?', answers: ['42'], hint: 'Cherchez un document.' } },
   zone: { label: 'Zone de déclenchement', solid: false, size: [1, 1, 1], y: 0.5, mechanism: { type: 'zone' } },
   // Lot P-3: a hole into the dark, drawn black on the floor; R-01 landing in it has fallen.
+  // Lot USINE-1 (docs/161): the two volumes of a production line.
+  'part-merge': { label: 'Priorité de croisement', solid: false, size: [0.6, 0.5, 0.6], y: 0.75, mechanism: { type: 'part-merge', mode: 'alternate' } },
+  'part-exit': { label: 'Enlèvement des pièces', solid: false, size: [0.8, 0.8, 0.8], y: 0.7, mechanism: { type: 'part-exit' } },
   pit: { label: 'Trou noir', solid: false, size: [1.2, 0.1, 1.2], y: 0.05, mechanism: { type: 'zone', pit: true } },
   // Lot P-3b: where R-01 goes on after a fall, once it went through it.
   // SLIME-1 (docs/147): it follows R-01; temper, sight and speed in its sheet.
   // The size of a basketball (greg 2026-12-22); « Place et taille » makes it bigger.
-  slime: { label: 'Slime', shape: 'box', solid: true, size: [0.24, 0.24, 0.24], y: 0.12, color: '#ef1b17', slime: { temper: 'curious' } },
+  slime: { label: 'Slime', shape: 'box', solid: true, size: [0.24, 0.24, 0.24], y: 0.12, color: '#ef1b17', slime: { temper: 'curious', jump: 'random' } },
   checkpoint: { label: 'Point de reprise', solid: false, size: [0.8, 0.5, 0.8], y: 0.25, mechanism: { type: 'zone', checkpoint: true } },
   // Lot ACT-2: a power cell R-01 carries in one hand (PR 371).
   module: { label: 'Module d’énergie', solid: false, size: [0.11, 0.15, 0.11], y: 0.075, mechanism: { type: 'item' } },
@@ -225,7 +228,7 @@ export const pieceKinds = Object.keys(pieces) as PieceKind[];
 /** Raised decor sits at a fixed height instead of on the floor. */
 const raised: Partial<Record<KitAssetId, number>> = {
   vent: 1.4, girder: 2.1, 'wall-ac': 2, 'hanging-cables': 2, 'truss-beam': 2.3, 'duct-straight': 2.2, 'duct-elbow': 2.2, 'hanging-neon': 2, 'ceiling-projector': 2.2, 'wall-projector': 1.9, 'grow-lamp': 2.1, 'dome-camera': 2.34,
-  'chain-hoist': 1.8, cobweb: 2.1,
+  'chain-hoist': 1.8, cobweb: 2.1, 'part-chute': 2,
 };
 /** Flat floor covers: the robot drives over them. */
 const flat: readonly KitAssetId[] = ['rug', 'floor-tape', 'manhole-cover', 'drain-grate', 'fallen-ceiling-tile', 'playing-cards',
@@ -310,7 +313,8 @@ export function createPiece(room: Pick<Room, 'entities' | 'robotScale'>, choice:
     const mechanism = functionalDefault(asset);
     // A socket waits for an object of its kind (lot ACT-1): a free one of the room, or the one posed with it.
     if (mechanism?.type === 'socket') mechanism.item = socketItemFor(room, asset);
-    if (mechanism) {
+    const machine = mechanism?.type.startsWith('part-');
+    if (mechanism && !machine) {
       return {
         id: freeId(room, asset), label: info.label, position: [x, raised[asset] ?? info.size[1] / 2, z], size: [...info.size],
         // A lamp's colour is its light's (lot LAMPES-1); the UV lamp keeps its violet.
@@ -322,7 +326,7 @@ export function createPiece(room: Pick<Room, 'entities' | 'robotScale'>, choice:
     const colliders = solid ? kitCollidersFor(asset, info.size) : undefined;
     return {
       id: freeId(room, asset), label: info.label, position: [x, raised[asset] ?? info.size[1] / 2, z], size: [...info.size],
-      color: kitColors[asset] ?? '#7d8f99', solid, model: asset, ...(colliders ? { colliders } : {}),
+      color: kitColors[asset] ?? '#7d8f99', solid, model: asset, ...(colliders ? { colliders } : {}), ...(machine ? { mechanism } : {}),
       // Its physical material comes with it (v60): a metal platform, a wooden crate.
       ...(solid && kitPhysics[asset] ? { physics: { material: kitPhysics[asset] } } : {}),
     } as Entity;
@@ -390,9 +394,9 @@ export const isFlatDecor = (asset: KitAssetId) => flat.includes(asset);
 export function kitGameSetup(asset: KitAssetId): { solid: boolean; role: ModelRole; size: readonly number[]; colliders?: { min: number[]; max: number[] }[] } {
   const info = kitAssets[asset];
   const mechanism = functionalDefault(asset);
-  const solid = mechanism ? mechanism.type === 'door' : raised[asset] === undefined && !flat.includes(asset);
+  const solid = mechanism && !mechanism.type.startsWith('part-') ? mechanism.type === 'door' : raised[asset] === undefined && !flat.includes(asset);
   const role = (info.mechanisms as readonly string[]).find(type => type !== 'decor' && (modelRoles as readonly string[]).includes(type)) as ModelRole | undefined;
-  const colliders = solid && !mechanism ? kitCollidersFor(asset, info.size) : undefined;
+  const colliders = solid && mechanism?.type !== 'door' ? kitCollidersFor(asset, info.size) : undefined;
   return { solid, role: role ?? 'decor', size: info.size, ...(colliders ? { colliders } : {}) };
 }
 

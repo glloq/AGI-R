@@ -7,6 +7,7 @@ import { kitGalleryRoom } from '../src/content/kit-gallery';
 import { roomSchema } from '../src/content/room-migrations';
 import { importRoomModel } from '../src/rendering/glb';
 import { exportKitPack, exportRoomModel } from '../src/rendering/glb-export';
+import { loadAllKitAssets } from '../src/rendering/kit/decor-lots';
 import { buildKitPackScene, parseKitPack } from '../src/rendering/kit/pack';
 
 beforeAll(() => {
@@ -124,3 +125,11 @@ test('ignore dans un ancien pack un asset retiré du kit', async () => {
     pack.dispose();
   }
 });
+
+test('le pack exporté se réimporte avec les vrais modèles, lots de décor chargés', async () => {
+  // Without its lot an object is a plain box, which always fits: the Lab exports the drawn models.
+  await loadAllKitAssets();
+  const pack = await parseKitPack(await exportKitPack());
+  expect(pack.assets.length).toBe(kitAssetIds.length);
+  pack.dispose();
+}, 60_000);

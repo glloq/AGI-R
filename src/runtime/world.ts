@@ -1,6 +1,10 @@
 import type { AiCastId } from '../content/ai-cast';
 import type { Slimes, SlimeHost } from './slimes';
-import { Dialogues, DIALOGUE_SILENT, type DialogueHost } from './dialogues';
+import type { LaserHost, LaserOrder, Lasers } from './laser';
+import type { PartFlow } from './part-flow';
+import { mobileRobot } from '../content/mobile-robots';
+import { hasParts } from '../content/parts';
+import type { Dialogues, DialogueHost } from './dialogues';
 import { swingBodies } from '../content/door-swing';
 import { capsuleBodies, capsuleDock, capsuleExitHeading, insideCapsule, onCapsuleContacts, type CapsuleMechanism } from '../content/capsule';
 import { Capsules } from './capsules';
@@ -16,10 +20,11 @@ import type { BoxContact } from './boxes2d';
 import { robotSize, type RobotSize } from './robot';
 import { TICK_SECONDS } from '../core/clock';
 import type { AnimationEngine, AnimationHost } from './animation/engine';
-import { Conveyors } from './animation/conveyors';
+import type { Conveyors } from './animation/conveyors';
 import { Speakers } from './announcements';
-import { Zia } from './zia';
-import { Cameras, Printers } from './surveillance';
+import type { Zia } from './zia';
+import { ZiaMemory } from './zia-memory';
+import type { Cameras, Printers } from './surveillance';
 import type { DetectorReason } from './explain';
 import { Sequence } from './sequence';
 import { mirrorTilt, SignalGraph, type Signal } from './signals';
@@ -33,7 +38,7 @@ import { SCORE_RANGE, scoreRows } from '../content/score-board';
 import { isZiaScreenModel } from '../content/zia-screens';
 import type { Terminals } from './terminals';
 import type { GameVariables } from './terminals-state';
-import { family, familyLoaded } from './families';
+import { families, family, familyLoaded } from './families';
 import type { TerminalHost } from './terminal-engine';
 import { worldEventKey, type WorldEvent } from './world-events';
 import type { TerminalProgram } from '../content/terminals';
@@ -58,7 +63,7 @@ import { BASE_FLOOR, GRAVITY, groundAt, groundContact, groundNormal, isSlope, JU
 import { NEUTRAL_SURFACE, resolveSurface, STOPPED_BELT, type SurfacePhysics } from '../content/physics-materials';
 import { meshRegistry, type MeshRegistry, type SightLayer } from './mesh-registry';
 import { sampleTracks, type TrackSamples } from './suspension';
-import { Elevators } from './elevators';
+import type { Elevators } from './elevators';
 import { liftRiders } from '../content/lift-cabin';
 import { carriedByRoutes, routeClipId, routeClips, TRAP_DROP, TRAP_SHAKE, trapClipId } from '../content/route-clips';
 import { BOOST_LAMP_POWER, DEFAULT_LAMP_POWER, illuminates, illumination, LAMP_POWERS, lampPower, lightEmitter, robotLampEmitter, type Illumination } from './lighting';
@@ -99,7 +104,8 @@ export interface LiftPanel {
 }
 
 export type TerminalResult = { readonly ok: true } | { readonly ok: false; readonly reason: string };
-import { RobotProjector, type PhotoContent } from './robot-projector';
+import type { RobotProjector } from './robot-projector';
+import type { PhotoContent, ProjectorSnapshot } from './projector-state';
 import { bundledImage } from '../content/image-library';
 import { PROJECTOR_THROW, robotSight } from './photo-sight';
 import { screenFace } from '../content/terminal-screen';
@@ -157,6 +163,29 @@ const NO_SLIDES = {
   entities: [], disk: () => undefined, holding: () => undefined, set: () => {}, state: {},
   restore: (state: Record<string, string | null>) => Object.keys(state).length === 0,
 } as unknown as PhotoProjectors;
+/**
+ * A level without any lift, belt, surveillance camera or printer (family « machines », lot
+ * OPTIM-5): what the world reads of them, answered empty.
+ */
+const NO_MACHINES = {
+  count: 0, state: {}, sheets: [], restore: (state?: object) => !Object.keys(state ?? {}).length,
+  landings: () => [], points: () => [], offset: () => undefined, offsetOf: () => undefined, call: () => false,
+  speed: () => 0, travel: () => 0, pose: () => undefined, progress: () => 0, printerOf: () => undefined,
+} as unknown as Elevators & Conveyors & Cameras & Printers;
+/** A level whose AIs start no dialogue (family « IA », lot OPTIM-5). */
+const NO_DIALOGUES = {
+  active: false, state: { runs: [] }, start: () => false, faceOf: () => undefined, typed: () => false, step: () => false, snapshot: () => undefined, restore: () => undefined,
+} as unknown as Dialogues;
+/** A level where R-01 has neither camera nor projector, nor any photo (family « photo », lot OPTIM-5). */
+const NO_PROJECTOR = {
+  on: false, slot: 'last', throwRatio: PROJECTOR_THROW.default, keystone: [0, 0], flip: [false, false], disks: new Map(), carriedDisks: [], canMemorize: false,
+  get state(): ProjectorSnapshot {
+    return { on: false, throwRatio: PROJECTOR_THROW.default, keystone: [0, 0], flip: [false, false], slot: 'last', disks: {} };
+  },
+  takePhoto: () => false, memorize: () => false, undo: () => false, change: () => false, settle: () => false, adopt: () => undefined,
+  // A save of the level when it had a camera: its photos have no use left.
+  restore: () => true,
+} as unknown as RobotProjector;
 /** The photo and optics family (OPTIM-2d, docs/119), loaded before any room that traces light. */
 const photo = () => family('photo');
 const NO_PROJECTIONS: readonly SharedProjection[] = [];
@@ -270,7 +299,9 @@ export class World {
   /** Speakers and intercoms (docs/engine/30). */
   private readonly speakers: Speakers;
   /** ZIA (lots Z-3 to Z-7, docs/72 § 7): her messages, mood and network. */
-  readonly zia: Zia;
+  readonly zia: ZiaMemory;
+  /** What makes the AIs speak: absent from a level where none ever does (docs/153). */
+  private readonly voice: Zia | undefined;
   /** Lot DG-1 (docs/98): the dialogues of the level's AIs. */
   readonly dialogues: Dialogues;
   /** Statistics of the play (lot Z-12): counted each tick, saved with the world. */
@@ -367,14 +398,11 @@ export class World {
   /** Robot modes this level allows (ADR 0092), in the order of the selector. */
   robotModes: readonly RobotModeId[];
   /** The robot projector, its last photo and the photo floppies (logical contents, robot-projector.ts). */
-  readonly projector = new RobotProjector({
-    // Without the photo memory capability (docs/30 § 3 bis), carried photo floppies are inert for
-    // the projector: nothing recorded on them, nothing projected from them.
-    carried: () => this.can('photoMemory') ? [...this.inventory].filter(id => this.photoDisk(id) !== undefined) : [],
-    writeProtected: id => this.photoDisk(id)?.writeProtected === true,
-  });
+  readonly projector: RobotProjector;
   private readonly plates: Entity[];
   private readonly zones: Entity[];
+  /** Robots of the kit that travel on a route: what a zone set on vehicles watches for. */
+  private readonly vehicles: readonly Entity[];
   /** Hidden teleports between ducts (PL-11). */
   private readonly teleports: Entity[];
   /** Where R-01 stood when the level began (PL-21): a « déconnexion » sends it back there. */
@@ -606,13 +634,13 @@ export class World {
     // A hinged door collides in two states, closed and open (content/door-swing.ts).
     this.bodies = [...collisionBodies(this.room.entities).flatMap(swingBodies).flatMap(capsuleBodies), ...routeBodies(this.room)];
     this.capsules = new Capsules(this.room.entities);
-    this.optical = hasOptics(this.bodies);
+    // Receivers alone have nothing to trace: no beam reaches them but a laser shot (docs/165).
+    this.optical = hasOptics(this.bodies.filter(body => body.mechanism?.type !== 'receiver'));
     this.layers = meshRegistry(this.bodies);
     this.pushables = this.layers.robot.filter(body => body.mechanism?.type === 'push-block');
     this.consoles = new Consoles(this.room.entities);
     // A room with a fixed projector needs the photo family before it starts (families.ts).
-    this.slides = familyLoaded('photo') || this.room.entities.some(entity => entity.mechanism?.type === 'photo-projector')
-      ? new (photo().PhotoProjectors)(this.room.entities) : NO_SLIDES;
+    this.slides = families.of('photo', this.room) ? new (photo().PhotoProjectors)(this.room.entities) : NO_SLIDES;
     for (const { id } of this.slides.entities) {
       const power = links.find(link => link.to === id && link.input === 'in');
       if (power) this.slidePower.set(id, power.from);
@@ -629,12 +657,24 @@ export class World {
     this.blocks = this.bodies.some(body => body.mechanism?.type === 'push-block' || body.mechanism?.type === 'weight-plate')
       ? new (family('blocks'))(this.bodies, this.surfaces.size ? entity => (entity && this.surfaces.get(entity)) || NEUTRAL_SURFACE : undefined)
       : NO_BLOCKS;
-    this.conveyors = new Conveyors(this.room.entities);
-    this.cameras = new Cameras(this.room.entities);
-    this.printers = new Printers(this.room.entities);
+    // The level's systems (docs/153): there, refused when it needs one not loaded, or not used at all.
+    const machines = families.of('machines', this.room);
+    this.conveyors = machines ? new machines.Conveyors(this.room.entities) : NO_MACHINES;
+    this.cameras = machines ? new machines.Cameras(this.room.entities) : NO_MACHINES;
+    this.printers = machines ? new machines.Printers(this.room.entities) : NO_MACHINES;
+    this.elevators = machines ? new machines.Elevators(this.room.entities) : NO_MACHINES;
     this.speakers = new Speakers(this.room.entities);
-    this.zia = new Zia(this.room.floorPlan, this.room.entities, this.room.ziaReplies);
-    this.dialogues = new Dialogues(this.room.dialogues, this.room.ziaKeywords);
+    const ai = families.of('ai', this.room);
+    this.voice = ai && new ai.Zia(this.room.floorPlan, this.room.entities, this.room.ziaReplies);
+    this.zia = this.voice ?? new ZiaMemory(this.room.floorPlan);
+    this.dialogues = ai ? new ai.Dialogues(this.room.dialogues, this.room.ziaKeywords) : NO_DIALOGUES;
+    const RobotPhotos = families.of('photo', this.room)?.RobotProjector;
+    this.projector = RobotPhotos ? new RobotPhotos({
+      // Without the photo memory capability (docs/30 § 3 bis), carried photo floppies are inert for
+      // the projector: nothing recorded on them, nothing projected from them.
+      carried: () => this.can('photoMemory') ? [...this.inventory].filter(id => this.photoDisk(id) !== undefined) : [],
+      writeProtected: id => this.photoDisk(id)?.writeProtected === true,
+    }) : NO_PROJECTOR;
     this.stats = new PlayStats(new Set(recordedStats(this.room.stats)));
     this.grippables = this.room.entities.filter(entity => entity.grippable === true);
     // Mouvements, shots and actions of R-01 of the reactions (v35) are clips of the same engine (docs/46 § 8).
@@ -659,7 +699,6 @@ export class World {
     for (const id of this.animation?.offsets.keys() ?? []) {
       this.animatedBodies.set(id, this.bodies.filter(body => body.id === id || (this.carriedBy.get(body.id) === id && body.solid && body.mechanism === undefined && !body.grippable)));
     }
-    this.elevators = new Elevators(this.room.entities);
     this.liftRiders = liftRiders(this.room.entities);
     // Lot ASC-1: the doors and lamps of the floor where the cabin waits start open and lit.
     for (const [id, here] of this.elevators.landings()) this.outputs.set(id, here);
@@ -672,6 +711,7 @@ export class World {
     }
     this.plates = this.room.entities.filter(entity => entity.mechanism?.type === 'plate');
     this.zones = this.room.entities.filter(entity => entity.mechanism?.type === 'zone');
+    this.vehicles = this.room.entities.filter(entity => entity.route && mobileRobot(entity));
     this.pits = this.zones.filter(entity => entity.mechanism?.type === 'zone' && entity.mechanism.pit);
     this.checkpoints = this.zones.filter(entity => entity.mechanism?.type === 'zone' && entity.mechanism.checkpoint);
     this.teleports = this.room.entities.filter(entity => entity.mechanism?.type === 'teleport');
@@ -806,7 +846,16 @@ export class World {
       for (const variable of program.variables) if (variable.scope === 'game' && !this.globals.has(variable.id) && variable.initial !== undefined) this.globals.set(variable.id, variable.initial);
     }
     if (this.capsules.start) this.startInCapsule(this.capsules.start);
+    if (hasParts(this.room.entities)) this.parts = new (family('parts'))(this.room.entities, {
+      input: (id, port) => this.inputValue(id, port),
+      beltSpeed: id => this.conveyors.speed(id),
+      position: entity => this.position(entity),
+      turn: id => this.animation?.turn(id) ?? 0,
+      clear: this.clearOfRobot,
+      player: this.player,
+    });
     if (this.room.entities.some(entity => entity.slime)) this.slimes = new (family('slimes'))(this.room.entities, this.slimeHost());
+    if (familyLoaded('laser') || this.capabilities.status('laser') !== 'off') this.lasers = new (family('laser').Lasers)(this.laserHost());
     this.touch();
   }
 
@@ -1003,7 +1052,7 @@ export class World {
       terminal: (order: { terminal: string; op: import('../content/reactions').TerminalOp; target?: string | undefined; text?: string | undefined }) => this.terminals?.order(order, this.time),
       sent: (message: string, reaction: string) => this.events.emit({ kind: 'message', message, source: `reaction:${reaction}` }),
       capability: (op: CapabilityOp, id: CapabilityId) => this.changeCapability(op, id),
-      zia: (step: Extract<Step, { do: 'zia' }>) => { this.zia.post(step, this.time, this.player); this.changes++; },
+      zia: (step: Extract<Step, { do: 'zia' }>) => { this.voice?.post(step, this.time, this.player); this.changes++; },
       ziaNetwork: (value: ZiaNetwork | 'rooms') => { this.zia.setNetwork(value); this.changes++; },
       dialogue: (id: string) => { if (this.dialogues.start(id)) this.changes++; },
       scores: (board: string | undefined) => this.showScores(board),
@@ -1214,6 +1263,8 @@ export class World {
       ...([...this.routeWaits.values()].some(value => value > 0) ? { routeWaits: Object.fromEntries([...this.routeWaits].filter(([, value]) => value > 0)) } : {}),
       ...([...this.trapClocks.values()].some(clock => clock.down || clock.seconds > 0) ? { traps: Object.fromEntries([...this.trapClocks].filter(([, clock]) => clock.down || clock.seconds > 0).map(([id, clock]) => [id, { ...clock }])) } : {}),
       ...(this.slimes ? { slimes: this.slimes.snapshot() } : {}),
+      ...(this.parts ? { parts: this.parts.snapshot() } : {}),
+      ...(this.lasers?.state ? { laser: this.lasers.state } : {}),
       ...(this.checkpoint ? { checkpoint: copyPlace(this.checkpoint) } : {}),
       ...(this.safe ? { safe: [copyPlace(this.safe), copyPlace(this.safeNow ?? this.safe)] as [SafePlace, SafePlace] } : {}),
       ...(this.conveyors.count ? { conveyors: this.conveyors.state } : {}),
@@ -1307,6 +1358,9 @@ export class World {
     this.trapClocks.clear();
     for (const [id, clock] of Object.entries(state.traps ?? {})) this.trapClocks.set(id, { ...clock });
     if (state.slimes && !this.slimes?.restore(state.slimes)) return false;
+    if (state.parts && !this.parts?.restore(state.parts, id => this.outputs.get(id) === true)) return false;
+    if (state.laser && (!this.lasers || !Object.keys(state.laser.lit).every(id => entities.get(id)?.mechanism?.type === 'receiver'))) return false;
+    this.lasers?.restore(state.laser);
     const [safe, safeNow] = (state.safe ?? []).map(copyPlace);
     if (state.safe && !this.pits.length) return false;
     if (state.checkpoint && !this.checkpoints.length) return false;
@@ -1505,7 +1559,7 @@ export class World {
   }
 
   /** Applies one validated player action; the result tells the UI what happened. */
-  apply(action: WorldAction): boolean | 'stowed' | ReturnType<World['toggleGrip']> | ReturnType<World['submitAnswer']> | TerminalResult {
+  apply(action: WorldAction): boolean | 'stowed' | 'behind' | ReturnType<World['toggleGrip']> | ReturnType<World['submitAnswer']> | TerminalResult {
     // An empty battery stops every powered action, a lost play too; the room has to be restarted.
     if (this.body.empty || this.failure !== undefined) return false;
     if (action.type === 'cinematic-skip') return this.animation?.skip(TICK_SECONDS) === true && this.changed(true);
@@ -1526,7 +1580,7 @@ export class World {
     return result;
   }
 
-  private perform(action: WorldAction): boolean | 'stowed' | ReturnType<World['toggleGrip']> | ReturnType<World['submitAnswer']> | TerminalResult {
+  private perform(action: WorldAction): boolean | 'stowed' | 'behind' | ReturnType<World['toggleGrip']> | ReturnType<World['submitAnswer']> | TerminalResult {
     if (action.type === 'head') return this.moveHead(action.direction);
     if (action.type === 'mode') {
       // A mode the player chose: E no longer stands R-01 up by itself (ES-4).
@@ -1554,6 +1608,7 @@ export class World {
       return true;
     }
     if (action.type === 'jump') return this.jump(action.power);
+    if (action.type === 'laser') return this.fireLaser(action.at);
     if (action.type === 'aim') {
       const aim = clampAimFor(this.body.mode, [action.yaw, action.pitch, action.roll]);
       if (aim.every((value, axis) => value === this.body.aim[axis])) return true;
@@ -1618,10 +1673,10 @@ export class World {
       const before = this.zia.state.seq;
       // Lot DG-4: a dialogue's words carry the speaker's mood (set by its « Humeur » nodes), as « ZIA écrit » did.
       const mood = step.mood ?? (step.text ? this.zia.moodOf(step.who ?? 'zia') : undefined);
-      this.zia.post(mood && mood !== 'neutral' ? { ...step, mood } : step, this.time, this.player, undefined, channel);
+      this.voice?.post(mood && mood !== 'neutral' ? { ...step, mood } : step, this.time, this.player, undefined, channel);
       return this.zia.state.seq > before ? this.zia.state.seq : 0;
     },
-    answered: seq => this.zia.answered(seq),
+    answered: seq => this.voice?.answered(seq),
     mood: (who, mood, affection) => this.zia.setMood(who, mood, affection),
     send: message => {
       this.reactions?.post(message);
@@ -1633,10 +1688,10 @@ export class World {
 
   /** The player answers ZIA (lot Z-6): the answer's message reaches the reactions and the terminals. */
   private answerZia(seq: number, choice: number) {
-    const message = this.zia.answer(seq, choice, this.player);
+    const message = this.voice?.answer(seq, choice, this.player);
     if (!message) return false;
     // Lot DG-1: a dialogue's question goes on by itself; a choice without its own message sends none.
-    if (message === DIALOGUE_SILENT) {
+    if (message === family('ai').DIALOGUE_SILENT) {
       this.stats.add('zia-answers');
       return this.changed(true);
     }
@@ -1656,7 +1711,7 @@ export class World {
         return this.changed(true);
       }
     }
-    const message = this.zia.type(text, this.time, this.player, this.room.ziaKeywords, this.reactions?.reader, to);
+    const message = this.voice?.type(text, this.time, this.player, this.room.ziaKeywords, this.reactions?.reader, to);
     if (message === undefined) return false;
     this.stats.add('zia-answers');
     if (this.zia.babbled) this.stats.add('zia-babble');
@@ -2112,7 +2167,9 @@ export class World {
   }
 
   private refreshFrom(outputs: ReadonlyMap<string, Signal>) {
-    const direct = this.graph.evaluate(outputs, NO_RECEIVERS);
+    // The receivers a laser shot has just lit stay so for a moment (docs/165).
+    const shot = this.lasers?.lit;
+    const direct = this.graph.evaluate(outputs, shot?.size ? new Set(shot.keys()) : NO_RECEIVERS);
     if (!this.optical) {
       // Nothing emits, bends or receives light here: the empty result made with the room stays
       // (the same object, so the view does not rebuild its beams when a block moves).
@@ -2128,7 +2185,8 @@ export class World {
     this.optics = photo().traceOptics(scene.elements, scene.sources);
     this.photoOptics = scene.elements.filter(element => ['mirror', 'lens', 'filter', 'splitter', 'prism'].includes(element.kind)) as typeof this.photoOptics;
     this.apertures = scene.elements.filter(element => element.kind === 'aperture') as typeof this.apertures;
-    this.signals = this.optics.receivers.size ? this.graph.evaluate(outputs, this.optics.receivers) : direct;
+    this.signals = !this.optics.receivers.size ? direct
+      : this.graph.evaluate(outputs, shot?.size ? new Set([...this.optics.receivers, ...shot.keys()]) : this.optics.receivers);
   }
 
   /** Value reaching input `port` of entity `id` (a gimbal mirror's `tilt`). */
@@ -2625,6 +2683,8 @@ export class World {
   /** What the animation engine may ask of the world: signals, solids that move, the robot's real actions. */
   /** Slimes of the room (docs/147); undefined in a room without one. */
   slimes: Slimes | undefined;
+  /** Pieces of the production lines (docs/161); undefined in a room without one. */
+  parts: PartFlow | undefined;
   /** What slimes just did, for their sounds; the page takes them (SLIME-2). */
   readonly slimeCues: { readonly entity: string; readonly event: SlimeEvent }[] = [];
   private slimeHost(): SlimeHost {
@@ -2641,6 +2701,68 @@ export class World {
     };
   }
   private readonly slimeScratch: Position = [0, 0, 0];
+
+  /** Laser shots (docs/165); undefined while their code is not loaded, in a level without any. */
+  lasers: Lasers | undefined;
+  private laserHost(): LaserHost {
+    return {
+      bodies: this.bodies, opaque: this.layers.opaque,
+      signal: id => {
+        const value = this.signals.get(id);
+        const offset = this.gripper.angle(id, this.heading);
+        return offset ? Number(value ?? 0) + offset : value;
+      },
+      position: entity => this.position(entity),
+      held: () => this.gripper.held,
+      input: (id, port) => this.inputValue(id, port),
+      turn: entity => this.blocks.angle(entity),
+      robot: () => {
+        const { height } = this.body;
+        const width = this.size.radius * 2;
+        return { centre: [this.player[0], this.player[1] + height / 2, this.player[2]], size: [width, height, width] };
+      },
+    };
+  }
+
+  /**
+   * Fires a laser, whoever does (R-01, an object of the room): its receivers light up, what it
+   * stops on tells the reactions (« reçoit un tir laser »). The result says what it met.
+   */
+  shootLaser(order: LaserOrder) {
+    const lasers = this.lasers;
+    if (!lasers) return undefined;
+    const lit = lasers.lit.size;
+    const shot = lasers.fire(order);
+    this.changes++;
+    for (const { entity } of shot.ends) if (entity !== undefined) this.reactions?.shot(entity);
+    if (lasers.lit.size > lit) this.relight();
+    return shot;
+  }
+
+  /** R-01 fires from the side of its head at what is in the centre of the player's view. */
+  private fireLaser(at: readonly [number, number, number]) {
+    if (!this.lasers || !this.can('laser') || this.lasers.wait > 0 || !at.every(Number.isFinite)) return false;
+    const [yaw, pitch, roll] = this.body.aim;
+    const sight = robotSight(this, { height: this.body.head, yaw, pitch, roll });
+    const shot = family('laser').headShot(sight, at, this.size.scale, (from, to) => this.obstruction(from, to) >= 1);
+    if (shot === 'behind') return shot;
+    this.lasers.wait = family('laser').LASER.cooldown;
+    this.shootLaser(shot);
+    this.stats.add('laser-shots');
+    return true;
+  }
+
+  /** Receivers lit by a shot, or dark again: the signals are read once more. */
+  private relight() {
+    this.forcedChanged = true;
+    this.commitOutputs([], true);
+  }
+
+  private stepLasers(lasers: Lasers) {
+    const { drawn, relit } = lasers.step();
+    if (relit) this.relight();
+    if (drawn) this.changes++;
+  }
 
   private animationHost(): AnimationHost {
     const seconds = () => this.time;
@@ -2682,6 +2804,17 @@ export class World {
             if (!body.solid) continue;
             const place = this.position(body);
             for (const block of pushables) hit ||= overlaps(place, body.size, this.position(block), block.size);
+          }
+        }
+        // The vehicles of a production line keep their distance: one waits behind the other.
+        const mine = this.parts?.carries(id) ? this.entities.get(id) : undefined;
+        if (!hit && mine) {
+          const next = this.position(mine);
+          for (const other of this.vehicles) {
+            if (other === mine || !this.parts!.carries(other.id)) continue;
+            const at = this.position(other);
+            const before = Math.hypot(mine.position[0] + sx - at[0], mine.position[2] + sz - at[2]);
+            hit ||= overlaps(next, mine.size, at, other.size) && Math.hypot(next[0] - at[0], next[2] - at[2]) < before;
           }
         }
         current[0] = sx; current[1] = sy; current[2] = sz;
@@ -2762,7 +2895,7 @@ export class World {
           if (dz !== 0 && this.canStand(this.player[0], this.player[2] + dz)) { this.player[2] += dz; this.moving = true; carriedZ += dz; }
         }
         const cargo = this.blocks.cargo(belt, locate);
-        if (cargo.length) occupied = true;
+        if (cargo.length || this.parts?.onBelt(belt.id)) occupied = true;
         // A block is not carried into the robot.
         const free = this.clearOfRobot;
         if (dx !== 0 || dz !== 0) for (const block of cargo) shifted = this.blocks.carry(block, dx, dz, locate, free) || shifted;
@@ -3269,6 +3402,13 @@ export class World {
 
   /** The robot's centre (feet height) inside a trigger volume. */
   private inZone(entity: Entity) {
+    const watched = entity.mechanism?.type === 'zone' ? entity.mechanism.vehicle : undefined;
+    if (watched) {
+      return this.vehicles.some(vehicle => {
+        const [x, y, z] = this.position(vehicle);
+        return zoneHolds(entity, x, y, z) && (watched === 'any' || (watched === 'full' ? this.parts?.full(vehicle.id) ?? false : (this.parts?.loaded(vehicle.id) ?? false) === (watched === 'loaded')));
+      });
+    }
     return zoneHolds(entity, this.player[0], this.player[1] + 0.05, this.player[2]);
   }
 
@@ -3629,7 +3769,13 @@ export class World {
     }
     // A9: the knocks of this tick, kept until the page takes them (a few at most: one per block).
     if (this.blocks.knocks.length && this.blockKnocks.length < MAX_KNOCKS) this.blockKnocks.push(...this.blocks.knocks.slice(0, MAX_KNOCKS - this.blockKnocks.length));
+    if (this.parts) {
+      const { outputs, moved } = this.parts.step(seconds);
+      if (outputs.length) this.commitOutputs(outputs);
+      if (moved) this.changes++;
+    }
     if (this.slimes?.step(seconds)) this.changes++;
+    if (this.lasers) this.stepLasers(this.lasers);
     // Lot PF-2: falling in the dark, R-01 answers nothing until it comes back.
     if (this.sinking) return this.sink(seconds);
     const length = Math.hypot(x, z);
@@ -3757,7 +3903,7 @@ export class World {
     // Lot DG-1: the dialogues walk their graphs (after the reactions that start them).
     if (this.dialogues.active && this.dialogues.step(this.time, this.dialogueHost)) this.changes++;
     // ZIA's messages that waited for her network come once R-01 has it.
-    if (this.zia.state.pending.length && this.zia.deliver(this.time, this.player)) this.changes++;
+    if (this.zia.state.pending.length && this.voice?.deliver(this.time, this.player)) this.changes++;
     // Terminals after the reactions: what both sent this tick is heard at the next one (docs/47).
     if (this.terminals) {
       const revision = this.terminals.revision;
@@ -3827,6 +3973,34 @@ export class World {
       if (contact !== null) fraction = Math.min(fraction, contact);
     }
     return fraction;
+  }
+
+  /**
+   * `obstruction` for many segments that leave one point, none longer than `reach`: the camera tries
+   * up to a hundred of them per frame, and only what stands around R-01 can stop one.
+   */
+  obstructionAround(centre: Position, reach: number, layer: SightLayer) {
+    const near: { readonly at: Position; readonly size: Position; readonly angle: number }[] = [];
+    for (const entity of this.layers[layer]) {
+      const [x, y, z] = this.where(entity);
+      const { size } = entity;
+      const angle = this.blocks.angle(entity);
+      // A turned box stays within half its diagonal; the 10 cm leave room for the margins asked.
+      const wide = angle ? Math.hypot(size[0], size[2]) : size[0];
+      const deep = angle ? wide : size[2];
+      const gap = Math.hypot(
+        Math.max(0, Math.abs(x - centre[0]) - wide / 2), Math.max(0, Math.abs(y - centre[1]) - size[1] / 2), Math.max(0, Math.abs(z - centre[2]) - deep / 2),
+      );
+      if (gap <= reach + 0.1 * Math.SQRT2) near.push({ at: [x, y, z], size, angle });
+    }
+    return (start: Position, end: Position, margin = 0) => {
+      let fraction = 1;
+      for (const { at, size, angle } of near) {
+        const contact = intersectTurnedBox(start, end, at, size, angle, margin);
+        if (contact !== null) fraction = Math.min(fraction, contact);
+      }
+      return fraction;
+    };
   }
 
   get heldObject() {

@@ -3,9 +3,10 @@
 import { describe, expect, it } from 'vitest';
 import { Zia } from '../src/runtime/zia';
 import { worldSnapshotSchema } from '../src/runtime/world-snapshot';
-import { answerTyped, CAST_FALLBACKS, entriesOf, ziaKeywordsSchema, type ZiaKeywords } from '../src/content/zia-keywords';
+import { entriesOf, ziaKeywordsSchema, type ZiaKeywords } from '../src/content/zia-keywords';
+import { answerTyped, CAST_FALLBACKS } from '../src/content/zia-answers';
 import { CAST_VOICES, commonKeywordsOf } from '../src/content/cast-keywords';
-import { COMMON_KEYWORDS } from '../src/content/zia-keywords';
+import { COMMON_KEYWORDS } from '../src/content/zia-answers';
 import { termHolds, termSchema } from '../src/content/reactions';
 import { aiCastIds } from '../src/content/ai-cast';
 import { conditionText } from '../src/content/reaction-words';

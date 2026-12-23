@@ -1,0 +1,8 @@
+.machine-settings { display: grid; gap: 5px; margin: 6px 0 10px; font-size: .85rem; }
+.machine-settings h3 { margin: 0 0 4px; font-size: .9rem; }
+.machine-settings .settings-slider { display: grid; grid-template-columns: 1fr minmax(0, 1.2fr); align-items: center; gap: 6px; margin: 3px 0; }
+.machine-settings select { min-width: 0; width: 100%; }
+.machine-field { display: grid; grid-template-columns: 1fr 5.4rem 1.6rem; align-items: center; gap: 6px; }
+.machine-field.is-choice { grid-template-columns: 1fr minmax(0, 1.2fr); }
+.machine-field input { width: 100%; box-sizing: border-box; }
+.machine-field small { color: var(--muted); }

@@ -7,8 +7,8 @@ test('un slime posé propose « Quand il… » dans Construire et dans Orchestre
   await page.goto('./studio/?page=studio&scene=vide&edit=1');
   await expect(page.locator('[data-edit-mode]')).toHaveAttribute('aria-pressed', 'true', { timeout: 60_000 });
   await page.locator('[data-left-tab="tools"]').click();
-  await page.locator('[data-tool-family]', { hasText: 'Déco' }).click();
-  const tile = page.locator('[data-tool-tile="industry"]');
+  await page.locator('[data-tool-family]', { hasText: 'Interact' }).click();
+  const tile = page.locator('[data-tool-tile="enemy"]');
   if (await tile.getAttribute('aria-pressed') !== 'true') await tile.click();
   await page.locator('[data-equipment-model="slime"]').click();
   await page.locator('[data-slime-temper="hunter"]').click();

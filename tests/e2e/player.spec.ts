@@ -323,6 +323,9 @@ test('page joueur : pas de bouton d’exposition ; le clic droit allume la lampe
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await expect(canvas).toHaveAttribute('data-robot-lamp', 'off');
+  // R-01 starts up first, seen through its eyes: the view key answers once it is done.
+  await expect(canvas).toHaveAttribute('data-robot-boot', 'done', { timeout: 30_000 });
+  await expect(canvas).toHaveAttribute('data-view-mode', 'orbit');
   await canvas.focus();
   await page.keyboard.press('KeyQ');
   await expect(canvas).toHaveAttribute('data-view-mode', 'robot');

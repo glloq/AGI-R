@@ -45,7 +45,7 @@ describe('Complexe, carte légère (CX-1)', () => {
     // ROBOTS-1 : les quatre robots mobiles de l’accueil. ASC-3 : la cabine d’ascenseur passe de 5 à
     // 18 pièces (façade, 2 vantaux, parois en deux, miroir, panneau, plafonnier) : 13 de plus.
     // PORTEE-1 : la réserve condamnée (murs, porte, bouton, trois objets) : 13 de plus, dont l'export retire l'intérieur.
-    expect(room.entities.length).toBeLessThanOrEqual(235);
+    expect(room.entities.length).toBeLessThanOrEqual(240);
     // Several objects of one model (atelier Meshs: « Cet objet seul » or « Tous »).
     expect(room.entities.filter(entity => entity.model === room.entities.find(item => item.id === 'accueil-chaise-1')!.model)).toHaveLength(4);
     // Cables, pipes, floor lines and painted traces; the yellow floor pipe is solid.

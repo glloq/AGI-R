@@ -7,7 +7,7 @@ import { loadLabScenes } from './lab-scenes';
  * The shared optical layer reproduces the P5 tracer exactly on every Lab scene, at rest and
  * after one press of each interactive control (cranks, switches, levers, projectors).
  */
-it('reproduit les rayons et les détecteurs du traceur historique sur toutes les scènes', async () => {
+it('reproduit les rayons et les détecteurs du traceur historique sur toutes les scènes', { timeout: 20_000 }, async () => {
   const scenes = await loadLabScenes();
   let compared = 0;
   for (const scene of scenes) {

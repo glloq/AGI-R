@@ -1,6 +1,6 @@
 import { bundledImage } from '../../content/image-library';
 import { visualSharePair, type Picture } from '../../content/visual-secret';
-import type { PhotoContent } from '../robot-projector';
+import type { PhotoContent } from '../projector-state';
 import type { SlidePoint } from './photo-path';
 
 /**

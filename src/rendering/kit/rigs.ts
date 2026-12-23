@@ -1,4 +1,5 @@
 import type { BufferGeometry, Object3D } from 'three';
+import type { PartShape } from '../../content/parts';
 import type { Vec3 } from './mesher';
 
 /**
@@ -12,10 +13,20 @@ export interface KitRig {
   readonly geometry: BufferGeometry;
   /**
    * Poses the parts from the way the drawn object went since the last picture; true when the
-   * picture changes. `seconds`: the world's clock.
+   * picture changes. `seconds`: the world's clock. `work`: what a machine of a production line does.
    */
-  update(object: Object3D, seconds: number): boolean;
+  update(object: Object3D, seconds: number, work?: RigWork): boolean;
   dispose(): void;
+}
+
+/** What a machine of a production line is doing (lot USINE-1, docs/161). */
+export interface RigWork {
+  /** Share of its work done, 0 to 1; undefined while it has no piece. */
+  readonly share?: number | undefined;
+  /** It runs (its input), or its hatch is open (a source). */
+  readonly on: boolean;
+  /** Where the hand of an arm is, in the room. */
+  readonly hand?: Readonly<Vec3> | undefined;
 }
 
 export interface KitRigSpec {
@@ -24,6 +35,8 @@ export interface KitRigSpec {
   /** Height at which it was placed (its centre), and whether it starts by taking off from there. */
   readonly home: number;
   readonly takesOff: boolean;
+  /** The shape an arrival lets fall, shown on its front (`part-source`). */
+  readonly shape?: PartShape;
 }
 
 export const kitRigs: Partial<Record<string, (spec: KitRigSpec) => KitRig>> = {};

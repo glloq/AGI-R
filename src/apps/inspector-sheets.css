@@ -90,6 +90,7 @@
   .editor-topbar:not(.mesh-topbar) > * { margin-inline: -2px; }
   .editor-topbar:not(.mesh-topbar) .editor-view-aids { gap: 1px; }
   .editor-topbar:not(.mesh-topbar) button { min-width: 24px; padding: 0 1px; }
+  .editor-topbar:not(.mesh-topbar) .editor-topbar-sep { margin: 0 1px; }
 }
 
 /* Two short numbers of one thing (width, height) side by side. */

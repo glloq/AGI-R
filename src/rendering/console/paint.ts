@@ -2,7 +2,7 @@ import { consoleFaces } from '../../content/console-faces';
 import type { ClipId } from '../../content/screen-clips';
 import type { ScreenView } from '../../runtime/console-screen';
 import { paintFace } from './face-painter';
-import { paintArtwork } from '../surfaces/artworks';
+import type { paintArtwork } from '../surfaces/artworks';
 import type { artworkIds } from '../../content/surface-materials';
 
 /** Draws a face centred on (cx, cy), `size` being half its width in pixels. */
@@ -10,6 +10,9 @@ export type FacePainter = (g: CanvasRenderingContext2D, cx: number, cy: number, 
 
 /** Draws one picture of an animation (lot PROJ-1); `ink`: in that colour only, absent: its own colours. */
 export type ClipPainter = (g: CanvasRenderingContext2D, clip: ClipId, frame: number, width: number, height: number, ink: string | undefined) => void;
+
+/** Draws a picture of the catalogue (`surfaces/artworks.ts`), given by who shows one: the game loads it on demand. */
+export type ArtworkPainter = typeof paintArtwork;
 
 const PHOSPHOR = '#a6ff3a';
 const BACKGROUND = '#041a0b';
@@ -20,7 +23,7 @@ const BACKGROUND = '#041a0b';
  * `scanlines: false` is the panel's readable mode (scanlines must never hide a clue). `face`, when
  * given, draws the face instead of the discrete painter (the animated face of lot TF-1).
  */
-export function paintConsoleScreen(canvas: HTMLCanvasElement, view: ScreenView, scanlines = true, face?: FacePainter, colours: { readonly ink: string; readonly background: string } = { ink: PHOSPHOR, background: BACKGROUND }, clip?: ClipPainter) {
+export function paintConsoleScreen(canvas: HTMLCanvasElement, view: ScreenView, scanlines = true, face?: FacePainter, colours: { readonly ink: string; readonly background: string } = { ink: PHOSPHOR, background: BACKGROUND }, clip?: ClipPainter, artwork?: ArtworkPainter) {
   const g = canvas.getContext('2d');
   if (!g) return;
   const { width, height } = canvas;
@@ -40,7 +43,8 @@ export function paintConsoleScreen(canvas: HTMLCanvasElement, view: ScreenView, 
     // Lot PROJ-1: dark until the painters of the animations are there (`ConsoleScreen` loads them).
     if (view.clip) clip?.(g, view.clip, view.frame ?? 0, width, height, view.colour ? undefined : colours.ink);
   } else if (view.mode === 'image' && view.image) {
-    paintPicture(g, view.image as (typeof artworkIds)[number], view.colour ?? false, view.title, width, height);
+    // Dark until the pictures' module is there (`ConsoleScreen` loads it).
+    if (artwork) paintPicture(artwork, g, view.image as (typeof artworkIds)[number], view.colour ?? false, view.title, width, height);
   } else {
     const compact = view.mode === 'disk' || view.text !== undefined;
     const [cx, cy, size] = [width / 2, compact ? height * 0.36 : height / 2, compact ? height * 0.28 : height * 0.4];
@@ -72,7 +76,7 @@ export function paintConsoleScreen(canvas: HTMLCanvasElement, view: ScreenView, 
  * A floppy picture under a title band. In CRT mode the picture keeps its contrast in phosphor
  * green (luminance only); `colour` keeps the original colours when a clue depends on them.
  */
-function paintPicture(g: CanvasRenderingContext2D, image: (typeof artworkIds)[number], colour: boolean, title: string | undefined, width: number, height: number) {
+function paintPicture(paintArtwork: ArtworkPainter, g: CanvasRenderingContext2D, image: (typeof artworkIds)[number], colour: boolean, title: string | undefined, width: number, height: number) {
   const band = title ? 22 : 0;
   const box = { w: width - 16, h: height - band - 12 };
   const picture = paintArtwork(image, [box.w, box.h], 'none', Math.max(box.w, box.h));

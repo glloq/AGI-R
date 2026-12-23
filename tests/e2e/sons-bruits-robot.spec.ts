@@ -14,7 +14,7 @@ test('Sons › Robot : bruits de R-01 et du système, écoutés et choisis dans 
   const robot = pane.locator('[data-material-robot="robot"]');
   const system = pane.locator('[data-material-robot="system"]');
   await expect(robot).toHaveAttribute('open', '');
-  await expect(robot.locator('[data-robot-slot]')).toHaveCount(11);
+  await expect(robot.locator('[data-robot-slot]')).toHaveCount(12);
   await system.locator('summary').click();
   await expect(system.locator('[data-robot-slot]')).toHaveCount(7);
   // A sound of the engine, then one of the ZzFX bank found by its words: the line says which.

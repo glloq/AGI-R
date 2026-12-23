@@ -3,6 +3,7 @@ import { audioCost, MAX_AUDIO_SETTINGS_KIB } from './resources/audio-cost';
 import { ACTION_SOUNDS, CUES, MAX_SOUND_LAYERS, MAX_SOUND_REACH, MAX_SOUND_VARY, MIN_SOUND_REACH, type VariantId } from './sound-cues';
 import * as z from 'zod/mini';
 import { kitAssetFits, kitAssetIds, logicMechanisms } from './asset-kit';
+import { armPlaces, MAX_PARTS, PART_MERGE_MODES, PART_SHAPES, ZONE_VEHICLES } from './parts';
 import { artworkIds, faces, frameStyles, IMAGE_ID, isPictureId, POSTER_ID, isSurfaceMaterial, markingSymbols } from './surface-materials';
 import { bundledImage } from './image-library';
 import { faceIds } from './console-faces';
@@ -177,6 +178,17 @@ const mechanisms = z.discriminatedUnion('type', [
         accent: z.optional(color),
       })),
     }).check(z.refine(validCatalogue, 'Catalogue incompatible. Choisissez un jeu disponible pour cette génération et des choix distincts incluant ce jeu. Restaurez le profil de fenêtre de la génération.'))),
+    /**
+     * LOGIQUE-1 (docs/164): the components table. E opens a board where the player lays gates and
+     * wires until the output gives the result asked; done, it gives the terminal's answer.
+     * `level` 0 (Découverte) to 5 (Maître); `seed` draws the result (always solvable).
+     */
+    circuit: z.optional(z.strictObject({
+      level: int(0, 5),
+      seed: int(0, 999999),
+      reset: z.optional(z.literal(true)),
+      live: z.optional(z.literal(true)),
+    })),
   }),
   z.strictObject({ type: z.literal('boolean-select') }),
   /** v16: number `a`, or `b` while `select` is on (« Sélecteur de nombre »; `angle-select` before). */
@@ -295,6 +307,8 @@ const mechanisms = z.discriminatedUnion('type', [
      * \`disconnect\`: a track touching it cuts R-01's link. Optional, no migration.
      */
     fall: z.optional(z.enum(['checkpoint', 'disconnect'])),
+    /** Lot USINE-1: watches for the vehicles of the level (robots on a route) instead of R-01; `loaded` or `empty`, only those. */
+    vehicle: z.optional(z.enum(ZONE_VEHICLES)),
   }),
   /**
    * Workshop capsule of R-01 (v74, ADR 0148, docs/66, content/capsule.ts): the crate R-01 starts
@@ -661,6 +675,51 @@ const mechanisms = z.discriminatedUnion('type', [
      */
     sidesOpen: z.optional(z.tuple([num(0, 3), num(0, 3), num(0, 3), num(0, 3)])),
   }),
+  /**
+   * Production lines (lot USINE-1, docs/161, ADR 0233): pieces that come, ride the conveyors, are
+   * worked on, stacked and sent away. The number of pieces is fixed when the level opens (`count` of
+   * each source); one that leaves goes back to its source. Moved by `runtime/part-flow.ts`, a family
+   * loaded only by a level that has one of these.
+   *
+   * `part-source`: lets one of its `count` pieces fall from under it every `every` seconds, when the
+   * place under it is free, in one of `colors` drawn at random. Input: `in` runs it (without link: always). Output: a piece just left.
+   */
+  z.strictObject({ type: z.literal('part-source'), shape: z.enum(PART_SHAPES), colors: list(color, 1, 12), count: z._default(int(1, 40), 12), every: z._default(num(0.5, 120), 8), size: z._default(num(0.1, 0.5), 0.24) }),
+  /**
+   * `part-station`: a machine over a belt that holds each piece `seconds`, then lets it go on, with
+   * another `shape` (a grinder, a press) or `color` (a paint booth) when given. Input: `in` runs it (without
+   * link: always). Output: it is working.
+   */
+  z.strictObject({ type: z.literal('part-station'), seconds: z._default(num(0.2, 60), 2), shape: z.optional(z.enum(PART_SHAPES)), color: z.optional(color) }),
+  /**
+   * `part-merge`: a volume over the junction of several belts that lets one piece in at a time:
+   * from each belt in turn, the first come, or the belt that goes straight on first. Output: a piece is in it.
+   */
+  z.strictObject({ type: z.literal('part-merge'), mode: z._default(z.enum(PART_MERGE_MODES), 'alternate') }),
+  /**
+   * `part-arm`: takes the pieces that wait at the end of a belt within `reach` and stacks them on
+   * the first of `onto` (pallets, vehicles) that stands in reach with room left: `columns` × `rows` ×
+   * `layers`, one every `seconds`. Input: `in` runs it (without link: always). Output: nothing left to
+   * fill in reach, so that a full vehicle leaves and an empty one comes. `stock`: it first puts a
+   * pallet of that pile on the vehicle, and takes off the new pile one brings.
+   *
+   * With `from`, an arm with forks that moves whole pallets: from the vehicles `from` to the truck
+   * `onto`, which has `columns` × `rows` places. It takes the empty pallets off the truck to its pile
+   * `stock` first, and those of the vehicles `empties`, which bring nothing else; it gives one to
+   * each vehicle it unloaded. Output: every vehicle in reach has its pallet.
+   */
+  z.strictObject({ type: z.literal('part-arm'), onto: list(id, 0, 4), from: z.optional(list(id, 1, 4)), empties: z.optional(list(id, 1, 4)), stock: z.optional(id), seconds: z._default(num(0.8, 30), 3), reach: z._default(num(0.4, 4), 1.4), columns: z._default(int(1, 5), 3), rows: z._default(int(1, 5), 3), layers: z._default(int(1, 4), 2) }),
+  /**
+   * `part-stock`: a pile of `count` empty pallets, as large as the object, full when the level opens.
+   * Output: `low` pallets left or fewer, a new pile is wanted.
+   */
+  z.strictObject({ type: z.literal('part-stock'), count: z._default(int(1, 12), 4), low: z._default(int(0, 11), 0) }),
+  /**
+   * `part-exit`: a volume that takes away the pieces that come into it, one after the other, then
+   * the pallet they came on. Input: while `in` is yes, an empty vehicle stopped there gets a new pile
+   * for `stock`. Output: a piece was just taken.
+   */
+  z.strictObject({ type: z.literal('part-exit'), stock: z.optional(id) }),
 ]);
 
 /** The schema of a mechanism (read by tests/mechanism-fields.test.ts to check the inspector covers it). */
@@ -750,6 +809,12 @@ export const ports: Record<MechanismType, Ports> = {
   'animation-state': { output: 'boolean' },
   'animation-value': { output: 'number' },
   conveyor: { inputs: { in: 'boolean', reverse: 'boolean', speed: 'number' }, output: 'boolean', delayed: true },
+  'part-source': { inputs: { in: 'boolean' }, output: 'boolean', delayed: true },
+  'part-station': { inputs: { in: 'boolean' }, output: 'boolean', delayed: true },
+  'part-merge': { output: 'boolean', delayed: true },
+  'part-arm': { inputs: { in: 'boolean' }, output: 'boolean', delayed: true },
+  'part-stock': { output: 'boolean', delayed: true },
+  'part-exit': { inputs: { in: 'boolean' }, output: 'boolean', delayed: true },
 };
 
 /** A control the player operates (E, the gripper, a push): the same rule as the interaction prompt. */
@@ -793,7 +858,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 /** 280 → 500 (greg, 2026-12-12): to see where his old PC gives up; the meshes are to be optimised anyway. */
-export const ROOM_LIMITS = { entities: 500, links: 150 } as const;
+export const ROOM_LIMITS = { entities: 800, links: 200 } as const;
 /** v98, then one per real conversion of `schema-version.ts`, numbered when its branch merges (docs/80 MD-4). */
 export const ROOM_SCHEMA_VERSION = SCHEMA_BASE_VERSION + MIGRATION_ORDER.length;
 /** Points of a moving platform's route after its own place (v93, lot P-2). */
@@ -1705,7 +1770,9 @@ export const roomDocumentSchema = z.strictObject({
        * v96 (lot P-2b, greg answer 210): for each point of `points`, in order, the speed to reach it
        * (`speed` when absent) and the wait there (none at a point on the way, `dwell` at the last).
        */
-      legs: z.optional(list(z.strictObject({ speed: z.optional(num(0.1, 3)), wait: z.optional(num(0, 30)) }), 1, ROUTE_POINTS)),
+      legs: z.optional(list(z.strictObject({ speed: z.optional(num(0.1, 3)), wait: z.optional(num(0, 30)),
+        /** Lot USINE-1: once the wait is over, it goes on only when this object says yes (`cycle` only). */
+        on: z.optional(id) }), 1, ROUTE_POINTS)),
     })),
     /**
      * Slime (SLIME-1, docs/147, optional, no schema bump): a solid prop that goes after R-01 when it
@@ -1714,6 +1781,8 @@ export const roomDocumentSchema = z.strictObject({
      * through and back (`closed`: round) while it does not see R-01.
      */
     slime: z.optional(z.strictObject({ temper: z.enum(['curious', 'hunter']), sight: z.optional(num(1, 15)), speed: z.optional(num(0.2, 2.5)), asleep: z.optional(z.literal(true)),
+      // SLIME-3: the jumps it makes, on a whim and over what bars its way; absent: none.
+      jump: z.optional(z.enum(['low', 'high', 'random'])),
       patrol: z.optional(z.strictObject({ points: list(z.tuple([num(-20, 20), num(-20, 20)]), 1, ROUTE_POINTS), closed: z.optional(z.literal(true)) })) })),
     /**
      * Trap platform (v97, lot P-3, docs/73, greg answers 131, 133): a solid prop without mechanism
@@ -2034,6 +2103,8 @@ export const roomDocumentSchema = z.strictObject({
   if (room.entities.filter(({ mechanism }) => mechanism?.type === 'photo-projector').length > MAX_PHOTO_PROJECTORS) {
     context.addIssue({ code: 'custom', path: ['entities'], message: `Au plus ${MAX_PHOTO_PROJECTORS} projecteurs à disquette par salle : avec celui du robot, la salle rend 3 projections dans tous les profils.` });
   }
+  const pieces = room.entities.reduce((sum, { mechanism }) => sum + (mechanism?.type === 'part-source' ? mechanism.count : 0), 0);
+  if (pieces > MAX_PARTS) context.addIssue({ code: 'custom', path: ['entities'], message: `Au plus ${MAX_PARTS} pièces de production par niveau, toutes arrivées confondues (${pieces} demandées).` });
   if (room.entities.filter(entity => entity.slime).length > MAX_SLIMES) {
     context.addIssue({ code: 'custom', path: ['entities'], message: `Au plus ${MAX_SLIMES} slimes par niveau.` });
   }
@@ -2062,6 +2133,9 @@ export const roomDocumentSchema = z.strictObject({
       }
       if (route.legs && route.legs.length > route.points.length) {
         context.addIssue({ code: 'custom', path: [...where, 'legs'], message: 'Un réglage de vitesse et d’attente par point, pas plus.' });
+      }
+      if (route.legs?.some(leg => leg.on !== undefined && (route.mode !== 'cycle' || !entities.has(leg.on)))) {
+        context.addIssue({ code: 'custom', path: [...where, 'legs'], message: 'Un point qui attend un feu vert nomme un objet du niveau, sur un trajet « va-et-vient seul ».' });
       }
       if (route.closed && route.mode !== 'cycle') {
         context.addIssue({ code: 'custom', path: [...where, 'closed'], message: 'Seul un trajet « va-et-vient seul » peut faire une boucle.' });
@@ -2246,6 +2320,15 @@ export const roomDocumentSchema = z.strictObject({
         context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'carry'], message: `Deux objets de la salle portent la même clé de transport « ${mechanism.carry.key} ».` });
       }
       carryKeys.add(mechanism.carry.key);
+    }
+    if (mechanism?.type === 'part-arm' && armPlaces(mechanism).some(target => { const found = entities.get(target); return !found || found.mechanism; })) {
+      context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'onto'], message: 'Bras de palettisation : il charge un objet sans mécanisme du niveau (palette, véhicule).' });
+    }
+    if (mechanism?.type === 'part-arm' && (mechanism.from || mechanism.empties) && mechanism.stock === undefined) {
+      context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'stock'], message: 'Un bras à fourches a besoin d’une pile de palettes vides.' });
+    }
+    if ((mechanism?.type === 'part-arm' || mechanism?.type === 'part-exit') && mechanism.stock !== undefined && entities.get(mechanism.stock)?.mechanism?.type !== 'part-stock') {
+      context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'stock'], message: 'Choisissez une pile de palettes du niveau.' });
     }
     if (mechanism?.type === 'printer') {
       const sheet = entities.get(mechanism.sheet)?.mechanism;

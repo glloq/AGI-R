@@ -48,7 +48,7 @@ export const scoreLineLabel = (line: ScoreLineId) => (line === 'room-times' ? 'T
 const SHORT: Partial<Record<StatId, string>> = {
   time: 'Temps total', tries: 'Essais', distance: 'Distance', 'high-drops': 'Chutes > 2 m', drops: 'Chutes > 50 cm', 'drop-max': 'Plus haute chute',
   bumps: 'Chocs', 'pit-falls': 'Chutes dans un trou', disconnections: 'Déconnexions', 'battery-used': 'Batterie consommée', 'battery-left': 'Batterie restante',
-  'lamp-boosts': 'Boosts de lampe', interactions: 'Objets actionnés', pickups: 'Objets pris', objectives: 'Étapes atteintes', rooms: 'Pièces visitées',
+  'lamp-boosts': 'Boosts de lampe', interactions: 'Objets actionnés', pickups: 'Objets pris', 'laser-shots': 'Tirs laser', objectives: 'Étapes atteintes', rooms: 'Pièces visitées',
   'zia-messages': 'Messages de ZIA', 'zia-answers': 'Réponses à ZIA', 'zia-babble': 'Messages pour rien',
 };
 
@@ -89,7 +89,7 @@ export function scoreRows(settings: ScoreSettings | undefined, input: ScoreInput
     rows.push([SHORT[line] ?? PLAY_STATS[line].label, statText(line, input.values[line] ?? 0)]);
   }
   if (settings?.random === false) return rows;
-  const others = statIds.filter(id => !used.has(id) && input.recorded.has(id) && id !== 'tries');
+  const others = statIds.filter(id => !used.has(id) && input.recorded.has(id) && id !== 'tries' && (id !== 'laser-shots' || input.values[id]));
   let draw = 0;
   while (rows.length < SCORE_ROWS && others.length) {
     const [id] = others.splice(pick(input.seed + draw++, others.length), 1);
@@ -97,3 +97,6 @@ export function scoreRows(settings: ScoreSettings | undefined, input: ScoreInput
   }
   return rows;
 }
+
+/** Title of a score board without its own. */
+export const DEFAULT_SCORE_TITLE = 'Résultats';
