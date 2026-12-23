@@ -334,7 +334,7 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
     for (const id of offeredCapabilityIds) {
       const select = el('select');
       select.add(new Option('Défaut', ''));
-      select.title = `Défaut : ${names[DEFAULT_CAPABILITY_SOURCES[id]].toLowerCase()}, sans apparaître dans la barre du joueur`;
+      select.title = `Défaut : ${names[DEFAULT_CAPABILITY_SOURCES[id]].toLowerCase()}${DEFAULT_CAPABILITY_SOURCES[id] === 'off' ? '' : ', sans apparaître dans la barre du joueur'}`;
       for (const value of ['start', 'disk', 'off'] as const) select.add(new Option(names[value], value));
       select.value = room.settings?.capabilities?.[id] ?? '';
       select.onchange = () => {

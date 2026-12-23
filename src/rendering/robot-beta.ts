@@ -1835,6 +1835,11 @@ export class BetaRobot implements RobotRig {
     this.cells?.show(level);
   }
 
+  /** Measured on the model (PIVOT_head_pitch_mesh): the head itself is drawn with the skinned body. */
+  get headSide() {
+    return { node: this.pitch, at: [0.0587, -0.002, -0.034] as Vector3Tuple };
+  }
+
   warn(lit: boolean) {
     if (!lit && !this.led) return;
     if (!this.led) {

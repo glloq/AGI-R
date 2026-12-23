@@ -3,6 +3,7 @@ import { Terminals } from './terminals';
 import { PushBlocks } from './push-blocks';
 import { AnimationEngine } from './animation/engine';
 import { Slimes } from './slimes';
+import * as LaserKit from './laser';
 import * as PhotoKit from './photo-kit';
 
 /**
@@ -14,3 +15,4 @@ registerFamily('blocks', PushBlocks);
 registerFamily('animation', AnimationEngine);
 registerFamily('photo', PhotoKit);
 registerFamily('slimes', Slimes);
+registerFamily('laser', LaserKit);

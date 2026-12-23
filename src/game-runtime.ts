@@ -78,7 +78,7 @@ export async function startGame(input: { base: URL; manifest?: Promise<FetchedFi
     }, { manifest: input.manifest });
     // The families of mechanisms the visit uses (lot OP-1, docs/61), before its rooms are built.
     showBoot({ state: 'loading', text: 'Familles de mécanismes…' });
-    await loadFamilies(rooms);
+    await loadFamilies(rooms, manifest.campaign.capabilities);
     const first = boot;
     if (first) {
       // The boot's own title (q. 394), the room's otherwise.

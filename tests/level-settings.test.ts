@@ -34,7 +34,7 @@ describe('réglages de niveau (schéma v12+)', () => {
   it('accepte les trois sources par capacité, refuse clés et valeurs inconnues', () => {
     expect(room({ settings: { capabilities: { lamp: 'off', jump: 'disk', photoMemory: 'start' } } }).success).toBe(true);
     expect(room({ settings: {} }).success).toBe(true);
-    expect(room({ settings: { capabilities: { laser: 'start' } } }).success).toBe(false);
+    expect(room({ settings: { capabilities: { teleport: 'start' } } }).success).toBe(false);
     expect(room({ settings: { capabilities: { lamp: true } } }).success).toBe(false);
     expect(room({ settings: { capabilities: { lamp: 'later' } } }).success).toBe(false);
     expect(room({ settings: { notebook: true } }).success).toBe(false);
@@ -46,7 +46,7 @@ describe('réglages de niveau (schéma v12+)', () => {
     // Without `grants` a capability floppy stays decorative, as before v11.
     expect(room(entities({ kind: 'capability' })).success).toBe(true);
     expect(room(entities({ kind: 'memory', grants: 'jump' })).success).toBe(false);
-    expect(room(entities({ kind: 'capability', grants: 'laser' })).success).toBe(false);
+    expect(room(entities({ kind: 'capability', grants: 'teleport' })).success).toBe(false);
   });
 
   it('le monde se construit avec des réglages (aucun effet avant le lot des capacités)', () => {
@@ -66,9 +66,9 @@ describe('manifeste de campagne', () => {
 });
 
 describe('résolution des capacités', () => {
-  it('sans réglage : tout est disponible, comme avant les réglages de niveau', () => {
+  it('sans réglage : tout est disponible, comme avant les réglages de niveau, sauf le laser (docs/165)', () => {
     const all = resolveCapabilities({});
-    for (const id of offeredCapabilityIds) expect(all[id]).toBe(true);
+    for (const id of offeredCapabilityIds) expect(all[id]).toBe(id !== 'laser');
   });
 
   it('le niveau l’emporte sur la campagne, la campagne sur le défaut', () => {

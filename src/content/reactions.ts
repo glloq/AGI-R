@@ -234,6 +234,8 @@ const triggerSchema = z.discriminatedUnion('on', [
   z.strictObject({ on: z.literal('capsule'), entity: id, event: z.enum(capsuleEvents) }),
   /** SLIME-1 (docs/147): a slime sees R-01, loses it or touches it. */
   z.strictObject({ on: z.literal('slime'), entity: id, event: z.enum(slimeEvents) }),
+  /** Docs/165: a laser shot stops on it (R-01's, or that of an object that fires). */
+  z.strictObject({ on: z.literal('shot'), entity: id }),
 ]);
 export type Trigger = z.infer<typeof triggerSchema>;
 
@@ -660,6 +662,7 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
         case 'memory-step': checkMemory(where, trigger.memory, 'steps'); checkStep(where, trigger.memory, trigger.step); break;
         case 'terminal': if (!terminals.has(trigger.terminal)) issue(where, 'Ce déclencheur nomme un terminal programmable absent de la salle.'); break;
         case 'capsule': if (entities.get(trigger.entity)?.mechanism?.type !== 'capsule') issue(where, 'Ce déclencheur nomme une capsule absente de la salle.'); break;
+        case 'shot': if (!entities.get(trigger.entity)) issue(where, 'Ce déclencheur nomme un objet absent de la salle.'); break;
         case 'slime': if (!entities.get(trigger.entity)?.slime) issue(where, 'Ce déclencheur nomme un slime absent de la salle.'); break;
         default: break;
       }

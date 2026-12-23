@@ -44,7 +44,7 @@ export function mountAbilities(root: HTMLElement, host: AbilitiesHost, signal: A
       parts.push(el('p', { class: 'logic-help', text: 'Choisissez un objet (vue 3D, Arborescence ou Logique) : ce qu’il signale, ce qu’il sait faire et ce qu’il fait seul s’affichent ici. Un clic crée la réaction déjà remplie.' }));
     } else {
       parts.push(el('p', { class: 'logic-summary-title', text: `« ${entity.label} »` }));
-      const starts = objectTriggers(entity).map(choice => draggable(button('Quand il ' + choice.label, { 'data-ability-when': choice.value, title: 'Nouvelle réaction qui part de cet objet (clic, ou glisser dans le graphe)' }, () => host.create('when', { when: choice.make() })), 'when', { when: choice.make() }));
+      const starts = objectTriggers(entity, room).map(choice => draggable(button('Quand il ' + choice.label, { 'data-ability-when': choice.value, title: 'Nouvelle réaction qui part de cet objet (clic, ou glisser dans le graphe)' }, () => host.create('when', { when: choice.make() })), 'when', { when: choice.make() }));
       const does = objectActions(room, entity).map(choice => draggable(button(choice.label, { 'data-ability-do': choice.value, title: 'Nouvelle réaction qui commande cet objet (clic, ou glisser dans le graphe)' }, () => host.create('do', { step: choice.make() })), 'do', { step: choice.make() }));
       const name = (other: string) => room.entities.find(item => item.id === other)?.label ?? other;
       const own = builtinBehaviours([entity], name)[0];
