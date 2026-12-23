@@ -3,6 +3,8 @@ import { levelLogic, type LogicOpen } from './level-logic';
 import { levelEnds, outsideRooms, outsideText, roomsOutOfReach } from './level-play-checks';
 import { planElementOf } from './floor-plan-element';
 import { storeyLabel } from './floor-plan-storeys';
+import { tableOf } from './logic-table';
+import { verdictOf } from './logic-solver';
 import { largestText, passagesTooSmall, type Passage } from './robot-passage';
 import type { Entity, Room } from './room';
 
@@ -55,6 +57,12 @@ export function levelReview(room: Room): readonly ReviewItem[] {
   }
   for (const { text, open } of levelLogic(room).warnings) {
     items.push({ severity: 'warning', text, ...(open?.at === 'object' ? { entity: open.entity } : open ? { open } : {}) });
+  }
+  // CIRCUIT-2: a components table whose written result no circuit of its drawer gives.
+  for (const { id, label, mechanism } of room.entities) {
+    if (mechanism?.type !== 'terminal' || !mechanism.circuit?.own) continue;
+    const { solution, sure } = verdictOf(tableOf(mechanism.circuit));
+    if (!solution && sure) items.push({ severity: 'warning', text: `« ${label} » n’a pas de solution : son résultat est impossible avec les composants du tiroir.`, entity: id });
   }
   if (!levelEnds(room)) items.push({ severity: 'todo', text: 'Rien ne termine encore ce niveau : posez une « Sortie » ou ajoutez un objectif.', tab: 'objectives', add: { piece: 'exit', label: 'Poser une sortie' } });
   items.sort((a, b) => rank[a.severity] - rank[b.severity]);

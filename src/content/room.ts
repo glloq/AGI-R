@@ -186,6 +186,11 @@ const mechanisms = z.discriminatedUnion('type', [
     circuit: z.optional(z.strictObject({
       level: int(0, 5),
       seed: int(0, 999999),
+      /** CIRCUIT-2: written by the author instead of drawn: the output of each row (A first, 00 01 10 11), and the drawer. */
+      own: z.optional(z.strictObject({
+        result: z.string().check(z.regex(/^(?:[01]{4}|[01]{8}|[01]{16})$/)),
+        drawer: list(z.enum(['and', 'or', 'xor', 'not']), 1, 7),
+      })),
       reset: z.optional(z.literal(true)),
       live: z.optional(z.literal(true)),
     })),
