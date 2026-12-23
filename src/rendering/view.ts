@@ -382,7 +382,7 @@ export class View {
     for (const mesh of this.staticMeshes) this.kit.release(mesh);
     this.staticCut = this.cutsStatics;
     const reached = reachedByLamps(this.roomLights.fixable);
-    const across = acrossDark(this.roomMask.dark, undefined, this.roomMask.spills);
+    const across = acrossDark(this.roomMask.dark, undefined, this.roomMask.spills, this.roomMask.ids);
     const grid = this.staticCut ? { maxEdge: FIXED_GRID, wanted: (corners: Parameters<typeof reached>[0], normal: Parameters<typeof reached>[1]) => reached(corners, normal) || across(corners, normal) } : undefined;
     // Outlined props are merged in a few ink classes (lot RENDU-1, rendering/ink-classes.ts): each
     // class draws its own number in the stencil, so the line goes around each assembly and never

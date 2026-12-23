@@ -280,8 +280,8 @@ export function usineRoom(): Room {
       place('chemical-cabinet', 'armoire-peintures', 'Armoire à peintures', 13.9, WALL - 0.37);
       place('trash-bin', 'corbeille-1', 'Corbeille', 7.5, WALL - 0.32);
       place('trash-bin', 'corbeille-2', 'Corbeille', 9.5, WALL - 0.32);
-      // The other neons hang in two rows beside the lamps that light the hall: long tubes, no light of their own to compute.
-      ([-4, 1.4] as const).forEach((z, row) => [-11.6, -6.6, -1.6, 3.4, 8.4, ...(row ? [13.4] : [])].forEach((x, k) => add({ id: `neon-${row + 1}-${k + 1}`, label: 'Néon suspendu', model: 'pendant-batten', position: [x, HEIGHT - 0.55, z], size: [2.4, 1.1, 0.16], color: '#3a4148', solid: false } as Entity)));
+      // The other neons hang in two rows beside the lamps that light the hall: the same tube (greg 2026-12-23), with no light of its own to compute.
+      ([-4, 1.4] as const).forEach((z, row) => [-11.6, -6.6, -1.6, 3.4, 8.4, ...(row ? [13.4] : [])].forEach((x, k) => add({ id: `neon-${row + 1}-${k + 1}`, label: 'Néon suspendu', model: 'pendant-batten', position: [x, HEIGHT - 0.55, z], size: [1.2, 1.1, 0.12], color: '#e8f2ff', solid: false, castShadow: false } as Entity)));
       // Fire: an extinguisher under its sign in each part of the hall, the way out in green, the plan.
       const plate = (id: string, label: string, symbol: 'exit' | 'fire', position: [number, number, number], facing: '+z' | '-z' | '+x', size: [number, number], background: string) => add({ id, label, position,
         size: facing === '+x' ? [0.01, size[1], size[0]] : [size[0], size[1], 0.01], color: '#ffffff', solid: false,

@@ -329,8 +329,18 @@ export const CELL_DECLARATION = `#ifndef AGI_CELL\n#define AGI_CELL\nattribute v
  * into cells, each wholly dark or wholly lit, whatever lamp reaches them. A face inside one
  * rectangle, or outside them all, is tested once at its centre and stays whole.
  */
-export function acrossDark(rects: ArrayLike<number>, slack = 0.01, near: readonly Spill[] = []): FaceTest {
-  // A face near a spilling opening is cut too: its light is a disc (lot GR-5c).
+export function acrossDark(rects: ArrayLike<number>, slack = 0.01, near: readonly Spill[] = [], ids: ArrayLike<number> = []): FaceTest {
+  // A face near a spilling opening is cut too: its light is a disc (lot GR-5c). It falls in the dark
+  // room only (`ids`: the room of each rectangle): the wall of a lit hall beside it stays whole.
+  const lights = (spill: Spill, corners: Parameters<FaceTest>[0], normal: Parameters<FaceTest>[1]) => {
+    if (!ids.length) return true;
+    for (let i = 0; i < ids.length; i++) if (ids[i] === spill.room && [0, 2].every(axis => {
+      const at = corners.map(corner => corner[axis]! + normal[axis]! * AHEAD - rects[i * 4 + axis / 2]!);
+      const half = rects[i * 4 + 2 + axis / 2]! - slack;
+      return Math.min(...at) < half && Math.max(...at) > -half;
+    })) return true;
+    return false;
+  };
   const reach = SPILL.radius + 0.5;
   return (corners, normal) => {
     for (const spill of near) {
@@ -338,7 +348,7 @@ export function acrossDark(rects: ArrayLike<number>, slack = 0.01, near: readonl
       const zs = corners.map(corner => corner[2]!);
       const dx = Math.max(Math.min(...xs) - spill.x, 0, spill.x - Math.max(...xs));
       const dz = Math.max(Math.min(...zs) - spill.z, 0, spill.z - Math.max(...zs));
-      if (dx * dx + dz * dz < reach * reach) return true;
+      if (dx * dx + dz * dz < reach * reach && lights(spill, corners, normal)) return true;
     }
     for (let i = 0; i + 3 < rects.length; i += 4) {
       let over = true;
