@@ -8,7 +8,7 @@ import { checkFloorPlan, floorPlanRoom, singleRoomPlan } from '../src/content/fl
 import { floorPlanSchema, type Entity } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
 import { surfacePatches } from '../src/rendering/surfaces/patches';
-import { FOLDED_NEAR } from '../src/runtime/head-sight';
+import { FOLDED_NEAR, leanPitch } from '../src/runtime/head-sight';
 import { robotLampEmitter } from '../src/runtime/lighting';
 import { robotSight } from '../src/runtime/photo-sight';
 import { FOLDED_AIM, ROBOT_MODES } from '../src/runtime/robot-body';
@@ -62,7 +62,9 @@ function travel({ points, levels, more }: Case) {
   const base = floorPlanRoom(plan, 'conduit', 'Conduit');
   const world = new World(roomSchema.parse({ ...base, settings: { ...base.settings, robotModes: { allowed: ['compact', 'tall'], start: 'compact' } } }));
   const mesh = drawn(world.room.entities);
-  const worst = { out: 0, lampOut: 0, roof: Infinity, depth: Infinity, arrived: false };
+  // The look leans with the slope without a jolt: its largest change from one tick to the next.
+  let tilt: number | undefined;
+  const worst = { jolt: 0, out: 0, lampOut: 0, roof: Infinity, depth: Infinity, arrived: false };
   const body = () => [world.player[0], world.player[1] + 0.15, world.player[2]];
   const look = () => {
     const height = world.body.head;
@@ -71,7 +73,7 @@ function travel({ points, levels, more }: Case) {
     worst.roof = Math.min(worst.roof, hit(mesh, eye, new Vector3(0, 1, 0), 3) ?? Infinity);
     for (const yaw of [-FOLDED_AIM.yaw, 0, FOLDED_AIM.yaw]) {
       for (const pitch of [-FOLDED_AIM.down, 0, 0.7, FOLDED_AIM.pitch]) {
-        const lamp = robotLampEmitter(world.player, world.heading, height - world.headDip, [yaw, pitch, 0], ROBOT_MODES.compact.ahead);
+        const lamp = robotLampEmitter(world.player, world.heading, height - world.headDip, [yaw, leanPitch(pitch, world.headTilt), 0], ROBOT_MODES.compact.ahead);
         if (between(mesh, eye, lamp.origin) !== undefined) worst.lampOut++;
         // The picture at its widest (65°, 21:9): how deep is the nearest thing drawn in it.
         const sight = robotSight(world, { height, yaw, pitch });
@@ -102,6 +104,8 @@ function travel({ points, levels, more }: Case) {
     const turn = Math.atan2(Math.sin(want - world.heading), Math.cos(want - world.heading));
     world.heading += Math.max(-0.2, Math.min(0.2, turn));
     world.drive(Math.abs(turn) > 0.6 ? 0 : 1, 0, 1 / 30);
+    if (tilt !== undefined) worst.jolt = Math.max(worst.jolt, Math.abs(world.headTilt - tilt));
+    tilt = world.headTilt;
     if (tick % 3 === 0) look();
     const left = Math.hypot(goal[0] - world.player[0], goal[1] - world.player[2]);
     // Against each wall, straight and at an angle, well inside the duct.
@@ -115,6 +119,7 @@ function travel({ points, levels, more }: Case) {
         [world.player[0], world.player[1], world.player[2]] = place as Vec3;
       }
       world.heading = heading;
+      tilt = undefined;
     }
     worst.arrived = left < 0.6;
   }
@@ -127,6 +132,7 @@ describe('caméra de R-01 replié dans un conduit', () => {
       for (const way of [item, { ...item, points: [...item.points].reverse(), levels: [...item.levels].reverse() }]) {
         const worst = travel(way);
         expect(worst).toMatchObject({ out: 0, lampOut: 0, arrived: true });
+        expect(worst.jolt * 180 / Math.PI).toBeLessThan(5);
         expect(worst.roof).toBeGreaterThan(0.045);
         expect(worst.depth).toBeGreaterThan(FOLDED_NEAR);
       }
@@ -134,18 +140,25 @@ describe('caméra de R-01 replié dans un conduit', () => {
   }
 });
 
-it('la tête repliée ne descend que sur une pente', () => {
+it('la tête repliée ne descend et ne s’incline que sur une pente', () => {
   const plan = floorPlanSchema.parse({ ...singleRoomPlan(16, 16), ducts: [{ id: 'c', points: [[-2, 0], [2, 0]], levels: [0, 1], incline: true, rampless: [true, true] }] });
   const base = floorPlanRoom(plan, 'conduit', 'Conduit');
   const world = new World(roomSchema.parse({ ...base, settings: { ...base.settings, robotModes: { allowed: ['compact', 'tall'], start: 'compact' } } }));
   [world.player[0], world.player[1], world.player[2]] = [0, 0, 4];
   world.drive(0, 0, 1 / 30);
   expect(world.headDip).toBe(0);
+  expect(world.headTilt).toBe(0);
   // In the middle of the slope: down it, the eye goes down; up it, hardly.
   [world.player[0], world.player[1], world.player[2]] = [0, 0.6, 0];
   for (let i = 0; i < 30; i++) world.drive(0, 0, 1 / 30);
   world.heading = Math.PI / 2;
   expect(world.headDip).toBeGreaterThan(0.09);
+  // 1 m over 3.3 m: the look follows the slope both ways, the player's own aim added to it.
+  expect(Math.abs(world.headTilt + Math.atan(1 / 3.3))).toBeLessThan(0.01);
+  expect(world.body.aim[1]).toBe(0);
+  const level = robotSight(world, { height: world.body.head, yaw: 0, pitch: -world.headTilt });
+  expect(level.direction[1]).toBeCloseTo(0, 6);
   world.heading = -Math.PI / 2;
   expect(world.headDip).toBeLessThan(0.02);
+  expect(Math.abs(world.headTilt - Math.atan(1 / 3.3))).toBeLessThan(0.01);
 });

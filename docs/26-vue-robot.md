@@ -27,7 +27,7 @@ Conception et état du 2026-12-01. Décision structurante : [ADR 0025](adr/0025-
 - **Dans le monde** : la visée fait partie de l’état du robot (action `aim`, instantané). Les marquages révélés par la lampe et les capteurs de lumière suivent donc la tête.
 - **Pencher la tête** : l’image de la vue robot penche, la photo aussi, et la diapositive du projecteur tourne avec elle.
 
-- **Tête repliée (compact)** : l’œil est à 17 cm devant le centre de R‑01, donc jusqu’à 3 cm d’une paroi touchée. La caméra dessine à partir de 1,5 cm (`FOLDED_NEAR`), la lampe est à 2 cm devant l’œil, et la tête descend avec la pente sous elle (`World.headDip`) : dans un conduit, l’œil et la lampe restent toujours sous le toit (`tests/duct-camera.test.ts`, 2026-12-23).
+- **Tête repliée (compact)** : l’œil est à 17 cm devant le centre de R‑01, donc jusqu’à 3 cm d’une paroi touchée. La caméra dessine à partir de 1,5 cm (`FOLDED_NEAR`), la lampe est à 2 cm devant l’œil, et la tête descend et s’incline avec la pente sous elle (`World.headDip`, `World.headTilt`) : dans un conduit, l’œil et la lampe restent toujours sous le toit (`tests/duct-camera.test.ts`, 2026-12-23).
 
 ## 3. Caméra en vue 3e personne (livré)
 

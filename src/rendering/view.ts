@@ -13,7 +13,7 @@ import { robotSight, type PhotoAim } from '../runtime/photo-sight';
 import { lampPower, ROBOT_LAMP, robotLampEmitter } from '../runtime/lighting';
 import { HEAD_LAMP_PENUMBRA, visualAngle, visualRange } from '../content/light-shape';
 import { aimRange, REST_AIM, ROBOT_MODES } from '../runtime/robot-body';
-import { FOLDED_NEAR } from '../runtime/head-sight';
+import { FOLDED_NEAR, leanPitch } from '../runtime/head-sight';
 import { PhotoProjection, type RobotPhoto, type SlideAdjust } from './robot-photo';
 import { installProjectionClip, OPTIC_LAYER, setProjectionClip } from './projection-clip';
 import { applyShadowFilter, installShadowFilter, SHADOW_RADIUS } from './shadow-filter';
@@ -1401,13 +1401,15 @@ export class View {
     // The lamp is in the head, on the camera and projector axis: it follows the head as drawn
     // (aim, neck and the moods that turn, raise or nod it), up and down as well as aside (greg).
     const lampLift = this.drawnHead.lift - world.headDip / size;
-    this.placeLamp(this.drawnHead.aim, lampLift, ROBOT_MODES[world.body.mode].ahead);
+    const [lampYaw, headPitch, lampRoll] = this.drawnHead.aim;
+    const lampAim = [lampYaw, leanPitch(headPitch, world.headTilt), lampRoll];
+    this.placeLamp(lampAim, lampLift, ROBOT_MODES[world.body.mode].ahead);
     if (this.lamp.castShadow) {
       // The lamp's shadow follows the robot: redrawn when the lit robot has moved or turned, or a
       // door leaf has moved (a door shut in front of a still robot stops its light).
       let leaves = '';
       for (const progress of this.leaves.values()) leaves += `${progress.toFixed(2)},`;
-      const key = lamp ? `${world.player.map(value => value.toFixed(3)).join(',')}|${world.heading.toFixed(3)}|${lampLift.toFixed(3)}|${this.drawnHead.aim.map(value => value.toFixed(3)).join(',')}|${leaves}` : 'off';
+      const key = lamp ? `${world.player.map(value => value.toFixed(3)).join(',')}|${world.heading.toFixed(3)}|${lampLift.toFixed(3)}|${lampAim.map(value => value.toFixed(3)).join(',')}|${leaves}` : 'off';
       if (key !== this.lampShadowKey) {
         this.lampShadowKey = key;
         this.dirtyLights.add(this.lamp);

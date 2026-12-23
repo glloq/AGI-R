@@ -8,6 +8,9 @@ type Vec3 = [number, number, number];
  */
 export const FOLDED_NEAR = 0.015;
 
+/** A look up or down leaning with the slope, short of the vertical (radians). */
+export const leanPitch = (pitch: number, tilt: number) => tilt ? Math.max(-1.5, Math.min(1.5, pitch + tilt)) : pitch;
+
 /**
  * The robot's line of sight (pure): eye at the head (neck `head` metres above its rest height),
  * looking along the heading turned by the head aim (yaw left positive, pitch up positive), and the

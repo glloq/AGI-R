@@ -52,7 +52,7 @@ import { SandboxCheck, type ExpectedSignal } from '../core/sandbox-check';
 import { currentRoomSchema, ports, type Entity, type Mechanism, type Room } from '../content/room';
 import { mechanismTraits } from '../content/mechanism-traits';
 import { worldSnapshotSchema, type WorldAction, type WorldSnapshot } from './world-snapshot';
-import { clampAimFor, FOLDED_AIM, HEAD, ROBOT_MODES, type Posture, RobotBody } from './robot-body';
+import { type Aim, clampAimFor, FOLDED_AIM, HEAD, ROBOT_MODES, type Posture, RobotBody } from './robot-body';
 import { allowedRobotModes, DEFAULT_ROBOT_MODE, startRobotMode, type RobotModeId } from '../content/robot-modes';
 import { BASE_FLOOR, GRAVITY, groundAt, groundContact, groundNormal, isSlope, JUMP_HEIGHT, jumpHeight, rampTop, slopeNormal, STEP_HEIGHT, surfaceUnder, type GroundContact } from './terrain';
 import { NEUTRAL_SURFACE, resolveSurface, STOPPED_BELT, type SurfacePhysics } from '../content/physics-materials';
@@ -62,7 +62,7 @@ import { Elevators } from './elevators';
 import { liftRiders } from '../content/lift-cabin';
 import { carriedByRoutes, routeClipId, routeClips, TRAP_DROP, TRAP_SHAKE, trapClipId } from '../content/route-clips';
 import { BOOST_LAMP_POWER, DEFAULT_LAMP_POWER, illuminates, illumination, LAMP_POWERS, lampPower, lightEmitter, robotLampEmitter, type Illumination } from './lighting';
-import { headSight } from './head-sight';
+import { headSight, leanPitch } from './head-sight';
 import { crankIndex, describe, detentIndex, INSPECT_RANGE, inspectable, type Affordance } from './affordance';
 import { normalizeAnswer } from '../content/answers';
 import type { CapabilityId, CapabilityOp, CapabilityStatus, CapabilitySources } from '../content/level-settings';
@@ -3149,7 +3149,7 @@ export class World {
     const axis = marking.facing[1] === 'x' ? 0 : marking.facing[1] === 'y' ? 1 : 2;
     point[axis] += (marking.facing[0] === '+' ? 1 : -1) * (decal.size[axis] / 2 + 0.01);
     const blocked = (start: Position, end: Position, ignore?: string) => this.obstruction(start, end, 0, ignore);
-    if (marking.reveal === 'robot-lamp') return this.body.lamp && illuminates(robotLampEmitter(this.player, this.heading, this.body.head - this.headDip / this.size.scale, this.body.aim, ROBOT_MODES[this.body.mode].ahead, this.body.lampPower, this.size.scale), point, blocked);
+    if (marking.reveal === 'robot-lamp') return this.body.lamp && illuminates(robotLampEmitter(this.player, this.heading, this.body.head - this.headDip / this.size.scale, this.leaningAim, ROBOT_MODES[this.body.mode].ahead, this.body.lampPower, this.size.scale), point, blocked);
     const light = this.lights.find(entity => entity.id === marking.light);
     return light !== undefined && this.active(light.id) && illuminates(lightEmitter(light, this.position(light)), point, blocked);
   }
@@ -3160,7 +3160,7 @@ export class World {
     const blocked = (start: Position, end: Position, ignore?: string) =>
       this.obstruction(start, end, 0, ignore ? [ignore, sensor.id] : sensor.id);
     if (sensor.mechanism?.type === 'light-sensor' && sensor.mechanism.robotLamp && this.body.lamp &&
-        illuminates(robotLampEmitter(this.player, this.heading, this.body.head - this.headDip / this.size.scale, this.body.aim, ROBOT_MODES[this.body.mode].ahead, this.body.lampPower, this.size.scale), point, blocked)) return true;
+        illuminates(robotLampEmitter(this.player, this.heading, this.body.head - this.headDip / this.size.scale, this.leaningAim, ROBOT_MODES[this.body.mode].ahead, this.body.lampPower, this.size.scale), point, blocked)) return true;
     if (sensor.mechanism?.type === 'light-sensor' && sensor.mechanism.projector && this.projectorLights(sensor)) return true;
     return this.lights.some(light => this.active(light.id) && illuminates(lightEmitter(light, this.position(light)), point, blocked));
   }
@@ -3384,20 +3384,41 @@ export class World {
    */
   get headDip() {
     const { folded, ahead } = ROBOT_MODES[this.body.mode];
+    return folded && this.layers.slopes.length ? this.player[1] - this.rampLevel(ahead * this.size.scale) : 0;
+  }
+
+  /**
+   * How much the folded head leans with the slope under the tank, radians (up positive): added to
+   * the player's aim, so that a duct is looked along whether it climbs or goes down. Measured from
+   * the rear track to the eye: it comes and goes smoothly as R-01 drives onto a slope and off it.
+   */
+  get headTilt() {
+    const { folded, ahead } = ROBOT_MODES[this.body.mode];
     if (!folded || !this.layers.slopes.length) return 0;
-    const { scale } = this.size;
-    const [x, floor, z] = [this.player[0] - Math.sin(this.heading) * ahead * scale, this.player[1], this.player[2] - Math.cos(this.heading) * ahead * scale];
+    const [front, rear] = [ahead * this.size.scale, this.size.radius];
+    return Math.atan2(this.rampLevel(front) - this.rampLevel(-rear), front + rear);
+  }
+
+  /** Where the head looks once it leans with the slope: the aim of the lamp and the camera. */
+  get leaningAim(): Aim {
+    const [yaw, pitch, roll] = this.body.aim;
+    return [yaw, leanPitch(pitch, this.headTilt), roll];
+  }
+
+  /** Height of the floor `along` metres ahead of R-01's centre where a ramp is involved; its own floor elsewhere. */
+  private rampLevel(along: number) {
+    const [x, floor, z] = [this.player[0] - Math.sin(this.heading) * along, this.player[1], this.player[2] - Math.cos(this.heading) * along];
+    const deepest = floor - HEAD_DIP * this.size.scale;
     const support = this.contact.entity;
     // Leaving a ramp by its foot: no lower than that foot, whatever is beyond it.
     let lowest = support?.shape === 'ramp' ? this.where(support)[1] - support.size[1] / 2 : Infinity;
     for (const slope of this.layers.slopes) {
       if (slope.shape !== 'ramp') continue;
       const top = surfaceUnder(slope, this.where(slope), x, z, 0);
-      if (top !== undefined && top > floor - HEAD_DIP * scale) lowest = Math.min(lowest, top);
+      if (top !== undefined && top > deepest) lowest = Math.min(lowest, top);
     }
-    if (lowest === Infinity) return 0;
-    const ground = Math.max(lowest, groundAt(this.layers.ground, this.locate, x, z, 0.01, floor, this.barred));
-    return Math.max(0, Math.min(HEAD_DIP * scale, floor - ground));
+    if (lowest === Infinity) return floor;
+    return Math.min(floor, Math.max(deepest, lowest, groundAt(this.layers.ground, this.locate, x, z, 0.01, floor, this.barred)));
   }
 
   /** What the battery counts of R-01's body: its mode, its arms, the thing it holds. */
