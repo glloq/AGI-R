@@ -1,5 +1,5 @@
 import type { FloorPlan } from '../content/room';
-import type { Step } from '../content/reactions';
+import { type Step, walkSteps } from '../content/reactions';
 import { inRoom } from '../content/room-rects';
 import { clampAffection, ZIA_AFFECTION_START, ZIA_NETWORK_DEFAULT, type ZiaMood, type ZiaNetwork } from '../content/zia';
 import type { AiCastId } from '../content/ai-cast';
@@ -64,8 +64,7 @@ function storeyFloors(plan: PlanRooms) {
 
 /** Whether a level uses ZIA in play: a « ZIA écrit » action, or a room with a network setting. */
 export function levelUsesZia(room: { readonly floorPlan?: PlanRooms | undefined; readonly reactions?: readonly { readonly do: readonly Step[] }[] | undefined }) {
-  const has = (steps: readonly Step[]): boolean => steps.some(step => step.do === 'zia' || step.do === 'zia-network' || step.do === 'dialogue'
-    || (step.do === 'repeat' && has(step.steps)) || (step.do === 'if' && (has(step.then) || has(step.else ?? []))));
+  const has = (steps: readonly Step[]) => [...walkSteps(steps)].some(({ step }) => step.do === 'zia' || step.do === 'zia-network' || step.do === 'dialogue');
   return (room.floorPlan?.rooms.some(item => item.ziaNetwork !== undefined) ?? false) || (room.reactions?.some(reaction => has(reaction.do)) ?? false);
 }
 

@@ -1,5 +1,5 @@
 import * as z from 'zod/mini';
-import { comparisons, termSchema, type Comparison, type Term } from './reactions';
+import { comparisons, termSchema, type Comparison, type LeafTerm } from './reactions';
 import { faceIds, type FaceId } from './console-faces';
 import { gestureIds, type ExpressionId } from './gesture-ids';
 
@@ -93,7 +93,7 @@ const terminalTermSchema = z.union([
   /** v45: this thread of discussion was already told (or not yet). */
   z.strictObject({ topic: id, told: z.boolean() }),
 ]);
-export type TerminalTerm = Term | z.infer<typeof terminalTermSchema>;
+export type TerminalTerm = LeafTerm | z.infer<typeof terminalTermSchema>;
 export type TerminalCondition = TerminalTerm
   | { readonly all: readonly TerminalCondition[] }
   | { readonly any: readonly TerminalCondition[] }

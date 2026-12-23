@@ -27,7 +27,9 @@ const list = <T extends z.core.SomeType>(item: T, min: number, max: number) => z
 const id = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/));
 
 export const REACTION_LIMITS = {
-  reactions: 64, memories: 32, triggers: 4, terms: 6, steps: 48, depth: 3, stepNames: 12,
+  reactions: 128, memories: 64, triggers: 8, terms: 8, steps: 64, depth: 4, stepNames: 12,
+  /** Lot ORCH-M (docs/173): cases of one « Choisir », objects one action commands besides the first. */
+  cases: 8, also: 15,
   /** Mouvements (v35, docs/46): keys of one property, properties of one mouvement, saved mouvements, threads of one reaction. */
   keys: 32, motionTracks: 6, motions: 32, threads: 16,
   /** Actions one running reaction may do in one tick: a « Répéter » without a wait stops there. */
@@ -63,6 +65,34 @@ export function memoryStart(memory: Memory): boolean | number {
   return Math.max(1, memory.values.indexOf(memory.initial ?? memory.values[0]!) + 1);
 }
 
+// ---- Values (lot ORCH-M, docs/173, ADR 0245) -----------------------------------------------------
+
+/** Where a number is read: written by the author, an object, a memory (a flag counts 1 or 0), a statistic of the play. */
+const operandOptions = [
+  num(-1e6, 1e6),
+  z.strictObject({ entity: id }),
+  z.strictObject({ memory: id }),
+  z.strictObject({ stat: z.enum(statIds) }),
+] as const;
+export const operandSchema = z.union([...operandOptions]);
+export type Operand = z.infer<typeof operandSchema>;
+/** What an action writes may also be drawn: a whole number from `random[0]` to `random[1]`. */
+export const valueSchema = z.union([...operandOptions, z.strictObject({ random: z.tuple([int(-9999, 9999), int(-9999, 9999)]) })]);
+export type Value = z.infer<typeof valueSchema>;
+
+export const calcOps = ['add', 'subtract', 'multiply', 'divide', 'modulo', 'min', 'max'] as const;
+export type CalcOp = (typeof calcOps)[number];
+/** One operation on two numbers; a division by zero gives 0. Rounded to the thousandth, so that « vaut » stays exact. */
+export function calculate(op: CalcOp, a: number, b: number): number {
+  const raw = op === 'add' ? a + b : op === 'subtract' ? a - b : op === 'multiply' ? a * b : op === 'min' ? Math.min(a, b) : op === 'max' ? Math.max(a, b)
+    : b === 0 ? 0 : op === 'divide' ? a / b : ((a % b) + b) % b;
+  return Math.round(raw * 1000) / 1000;
+}
+
+/** States of R-01 a condition reads. */
+export const robotStates = ['compact', 'tall', 'humanoid', 'lamp', 'arms', 'holding'] as const;
+export type RobotState = (typeof robotStates)[number];
+
 // ---- Conditions ---------------------------------------------------------------------------------
 
 /**
@@ -94,7 +124,22 @@ export const termSchema = z.union([
     /** Lot ALL-IA (optional): whose conversation is counted, one AI of the cast (absent: ZIA). */
     who: z.optional(z.enum(aiCastIds)) }),
 ]);
-export type Term = z.infer<typeof termSchema>;
+/** The terms the terminals and ZIA's keywords share with Orchestrer. */
+export type LeafTerm = z.infer<typeof termSchema>;
+/** Lot ORCH-M: two values compared, a state of R-01. */
+const leafTerms = [
+  ...termSchema.def.options,
+  z.strictObject({ a: operandSchema, compare: z.enum(comparisons), b: operandSchema }),
+  z.strictObject({ robot: z.enum(robotStates), is: z.boolean() }),
+] as const;
+const conditionMode = {
+  /** `all`: every term; `any`: one at least; `at-least`: `count` of them. */
+  mode: z._default(z.enum(['all', 'any', 'at-least']), 'all'),
+  count: z.optional(int(1, REACTION_LIMITS.terms)),
+};
+/** Lot ORCH-M: a group of conditions counted as one, or its contrary (`is: false`). One level: « (A et B) ou (C et D) ». */
+const groupTerm = z.strictObject({ is: z.boolean(), group: z.strictObject({ ...conditionMode, terms: list(z.union([...leafTerms]), 1, REACTION_LIMITS.terms) }) });
+export type Term = z.infer<(typeof leafTerms)[number]> | z.infer<typeof groupTerm>;
 
 /** What a term reads (the reactions' runner, the terminals' engine and the Lab's simulator). */
 export interface TermReader {
@@ -114,6 +159,22 @@ export interface TermReader {
   ziaAffection?(who?: AiCastId): number;
   /** ZA-6: how often a keyword answered (or a family was heard, `#id`); absent: 0. */
   ziaHeard?(id: string, who?: AiCastId): number;
+  /** Lot ORCH-M: a state of R-01 (absent: no). */
+  robot?(state: RobotState): boolean;
+}
+
+/** The number an operand reads now; a yes counts 1, a no (or nothing) 0. */
+export function operandValue(operand: Operand, read: TermReader): number {
+  if (typeof operand === 'number') return operand;
+  const value = 'stat' in operand ? read.stat?.(operand.stat) : 'entity' in operand ? read.signal(operand.entity) : read.memory(operand.memory);
+  return typeof value === 'number' ? value : value === true ? 1 : 0;
+}
+
+/** Whether a condition holds: its terms counted. */
+export function conditionHolds(condition: Condition, read: TermReader): boolean {
+  let met = 0;
+  for (const term of condition.terms) if (termHolds(term, read)) met++;
+  return condition.mode === 'all' ? met === condition.terms.length : met >= (condition.mode === 'any' ? 1 : condition.count ?? 1);
 }
 
 /**
@@ -121,6 +182,9 @@ export interface TermReader {
  * terminals (docs/47 § 9: no second implementation of the conditions).
  */
 export function termHolds(term: Term, read: TermReader): boolean {
+  if ('group' in term) return conditionHolds(term.group, read) === term.is;
+  if ('a' in term) return compareValue(term.compare, operandValue(term.a, read), operandValue(term.b, read));
+  if ('robot' in term) return (read.robot?.(term.robot) ?? false) === term.is;
   if ('ziaMood' in term) return ((read.ziaMood?.(term.who ?? 'zia') ?? 'neutral') === term.ziaMood) === term.is;
   if ('played' in term) return compareValue(term.compare, historyTermValue(read.history?.(), term.played), term.value);
   if ('stat' in term) return compareValue(term.compare, read.stat?.(term.stat) ?? 0, term.value);
@@ -140,13 +204,19 @@ export function termHolds(term: Term, read: TermReader): boolean {
   return typeof value === 'number' && compareValue(term.compare, value, term.value);
 }
 
-export const conditionSchema = z.strictObject({
-  /** `all`: every term; `any`: one at least; `at-least`: `count` of them. */
-  mode: z._default(z.enum(['all', 'any', 'at-least']), 'all'),
-  count: z.optional(int(1, REACTION_LIMITS.terms)),
-  terms: list(termSchema, 1, REACTION_LIMITS.terms),
-});
-export type Condition = z.infer<typeof conditionSchema>;
+export const conditionSchema = z.strictObject({ ...conditionMode, terms: list(z.union([...leafTerms, groupTerm]), 1, REACTION_LIMITS.terms) });
+export type Condition = Omit<z.infer<typeof conditionSchema>, 'terms'> & { terms: Term[] };
+
+/** Every term of a condition, those of its groups included (the group itself is not given). */
+export function* conditionTerms(condition: Pick<Condition, 'terms'> | undefined): Generator<Exclude<Term, { group: unknown }>> {
+  for (const term of condition?.terms ?? []) if ('group' in term) yield* conditionTerms(term.group); else yield term;
+}
+/** The objects and memories a term names, the values it compares included. */
+export function termNames(term: Term): { readonly entity?: string; readonly memory?: string }[] {
+  if ('group' in term) return term.group.terms.flatMap(termNames);
+  if ('a' in term) return [term.a, term.b].flatMap((item): { entity?: string; memory?: string }[] => (typeof item === 'object' && !('stat' in item) ? [item] : []));
+  return 'entity' in term ? [{ entity: term.entity }] : 'memory' in term ? [{ memory: term.memory }] : [];
+}
 
 // ---- Triggers -----------------------------------------------------------------------------------
 
@@ -238,6 +308,8 @@ const triggerSchema = z.discriminatedUnion('on', [
   z.strictObject({ on: z.literal('slime'), entity: id, event: z.enum(slimeEvents) }),
   /** Docs/165: a laser shot stops on it (R-01's, or that of an object that fires). */
   z.strictObject({ on: z.literal('shot'), entity: id }),
+  /** Lot ORCH-M: a whole condition comes true (« quand les deux plaques sont chargées et que R-01 est replié »). */
+  z.strictObject({ on: z.literal('becomes-true'), if: conditionSchema }),
 ]);
 export type Trigger = z.infer<typeof triggerSchema>;
 
@@ -280,17 +352,24 @@ export const motionsSchema = list(motionSchema, 0, 32);
 export type MotionTrack = z.infer<typeof motionTrack>;
 export type MotionKey = z.infer<typeof motionKey>;
 
+/** Lot ORCH-M: the same order given to other objects that have this input, at the same instant. */
+const also = z.optional(list(id, 1, REACTION_LIMITS.also));
+
 /** Actions without a list inside. */
 const simpleSteps = [
   /** Holds a yes/no input of an object: « Ouvrir », « Allumer » (on), « Fermer », « Éteindre » (off). */
-  step({ do: z.literal('set'), entity: id, input: id, value: z.boolean() }),
+  step({ do: z.literal('set'), entity: id, input: id, value: z.boolean(), also }),
   /** « Basculer »: the input takes the other value. */
-  step({ do: z.literal('toggle'), entity: id, input: id }),
+  step({ do: z.literal('toggle'), entity: id, input: id, also }),
   /** A short yes (`REACTION_LIMITS.pulse`): « Imprimer », « Faire l'annonce ». */
-  step({ do: z.literal('pulse'), entity: id, input: id }),
+  step({ do: z.literal('pulse'), entity: id, input: id, also }),
   /** A number input: « Mettre au cran 3 », « Régler la vitesse à 0,8 ». */
-  step({ do: z.literal('set-number'), entity: id, input: id, value: num(-1e6, 1e6) }),
-  step({ do: z.literal('wait'), seconds: num(0.05, REACTION_LIMITS.wait) }),
+  step({ do: z.literal('set-number'), entity: id, input: id, value: num(-1e6, 1e6), also,
+    /** Lot ORCH-M: read when the action is done, instead of `value`. */
+    from: z.optional(valueSchema) }),
+  step({ do: z.literal('wait'), seconds: num(0.05, REACTION_LIMITS.wait),
+    /** Lot ORCH-M: how long, read when the wait starts, instead of `seconds`. */
+    from: z.optional(valueSchema) }),
   /** Holds until the condition is true (checked every tick). */
   step({ do: z.literal('wait-until'), until: conditionSchema }),
   step({ do: z.literal('wait-clip'), clip: id }),
@@ -301,6 +380,10 @@ const simpleSteps = [
   step({ do: z.literal('set-memory'), memory: id, value: z.union([z.boolean(), num(-9999, 9999), text(1, 30)]) }),
   step({ do: z.literal('add-memory'), memory: id, value: num(-9999, 9999) }),
   step({ do: z.literal('toggle-memory'), memory: id }),
+  /** Lot ORCH-M: a counter takes a value, or the result of one operation on two (« Total = cran du levier × 3 »). */
+  step({ do: z.literal('calc'), memory: id, a: valueSchema, op: z.optional(z.enum(calcOps)), b: z.optional(valueSchema) }),
+  /** Lot ORCH-M: starts another reaction, a block written once and used by several; `wait`: goes on when it has ended. */
+  step({ do: z.literal('call'), reaction: id, wait: z.optional(z.literal(true)) }),
   /** Received by the reactions « Quand « X » est envoyé », on the next tick. */
   step({ do: z.literal('send'), message: id }),
   /** Ends a reaction that is running (this one when `reaction` is absent). */
@@ -371,13 +454,24 @@ const simpleSteps = [
   step({ do: z.literal('slime'), entity: id, order: z.enum(slimeOrders) }),
 ] as const;
 
-/** Lists inside lists, three levels at most (the schema is written out level by level). */
+export const chooseModes = ['first', 'random', 'turn'] as const;
+export type ChooseMode = (typeof chooseModes)[number];
+
+/** Lists inside lists, `REACTION_LIMITS.depth` levels at most (the schema is written out level by level). */
 function stepSchema(depth: number): z.ZodMiniType {
   const inner = depth > 1 ? list(stepSchema(depth - 1), 1, REACTION_LIMITS.steps) : undefined;
   return inner ? z.discriminatedUnion('do', [
     ...simpleSteps,
     /** `times`: 1 to 99, or « forever » (the runner stops a turn without any wait). */
-    step({ do: z.literal('repeat'), times: z.union([int(1, 99), z.literal('forever')]), steps: inner }),
+    step({ do: z.literal('repeat'), times: z.union([int(1, 99), z.literal('forever')]), steps: inner,
+      /** Lot ORCH-M: read before each turn; the loop ends as soon as it holds. */
+      until: z.optional(conditionSchema) }),
+    /** Lot ORCH-M: one of several lists: the first whose condition holds, one at random, or each in turn. */
+    step({
+      do: z.literal('choose'), by: z.enum(chooseModes),
+      cases: list(z.strictObject({ if: z.optional(conditionSchema), steps: inner }), 1, REACTION_LIMITS.cases),
+      else: z.optional(inner),
+    }),
     step({ do: z.literal('if'), if: conditionSchema, then: inner, else: z.optional(inner) }),
   ]) : z.discriminatedUnion('do', [...simpleSteps]);
 }
@@ -385,8 +479,10 @@ function stepSchema(depth: number): z.ZodMiniType {
 type SimpleStep = z.infer<(typeof simpleSteps)[number]>;
 export interface Timing { readonly start?: 'with' | undefined; readonly delay?: number | undefined }
 export type Step = SimpleStep
-  | ({ readonly do: 'repeat'; readonly times: number | 'forever'; readonly steps: readonly Step[] } & Timing)
+  | ({ readonly do: 'repeat'; readonly times: number | 'forever'; readonly steps: readonly Step[]; readonly until?: Condition | undefined } & Timing)
+  | ({ readonly do: 'choose'; readonly by: ChooseMode; readonly cases: readonly ChooseCase[]; readonly else?: readonly Step[] | undefined } & Timing)
   | ({ readonly do: 'if'; readonly if: Condition; readonly then: readonly Step[]; readonly else?: readonly Step[] | undefined } & Timing);
+export interface ChooseCase { readonly if?: Condition | undefined; readonly steps: readonly Step[] }
 export type { RobotCommand, PropertyId };
 
 export const rerunModes = ['ignore', 'restart', 'queue'] as const;
@@ -397,7 +493,8 @@ const reactionSchema = z.strictObject({
   label: text(1, 80),
   /** The puzzle it belongs to, named by the author (groups the list of the atelier). */
   group: z.optional(text(1, 40)),
-  when: list(triggerSchema, 1, REACTION_LIMITS.triggers),
+  /** None (lot ORCH-M): a block, played only when another reaction calls it. */
+  when: list(triggerSchema, 0, REACTION_LIMITS.triggers),
   if: z.optional(conditionSchema),
   do: list(stepSchema(REACTION_LIMITS.depth), 1, REACTION_LIMITS.steps),
   /** Triggered again while it runs: ignored, started again from its first action, or once more after. */
@@ -414,25 +511,59 @@ export const reactionsSchema = list(reactionSchema, 0, REACTION_LIMITS.reactions
 
 // ---- Walking a list of steps --------------------------------------------------------------------
 
+/** The name of a list inside an action, in the paths of the atelier. */
+export type StepListKey = 'steps' | 'then' | 'else' | `case-${number}`;
+/** The lists inside an action, in reading order. The one place that knows which actions hold some. */
+export function innerLists(step: Step): (readonly [StepListKey, readonly Step[]])[] {
+  if (step.do === 'repeat') return [['steps', step.steps]];
+  if (step.do !== 'if' && step.do !== 'choose') return [];
+  return [
+    ...(step.do === 'if' ? [['then', step.then] as const] : step.cases.map((item, index) => [`case-${index}`, item.steps] as const)),
+    ...(step.else ? [['else', step.else] as const] : []),
+  ];
+}
+/** The action with its list `key` replaced (immutably). */
+export function withInner<S extends Step>(step: S, key: StepListKey, steps: readonly Step[]): S {
+  if (step.do === 'choose' && key.startsWith('case-')) return { ...step, cases: step.cases.map((item, index) => (`case-${index}` === key ? { ...item, steps } : item)) };
+  return { ...step, [key]: steps };
+}
 /** Every step, nested ones included, in reading order, with its depth. */
 export function* walkSteps(steps: readonly Step[], depth = 1): Generator<{ step: Step; depth: number }> {
   for (const step of steps) {
     yield { step, depth };
-    if (step.do === 'repeat') yield* walkSteps(step.steps, depth + 1);
-    else if (step.do === 'if') {
-      yield* walkSteps(step.then, depth + 1);
-      if (step.else) yield* walkSteps(step.else, depth + 1);
-    }
+    for (const [, inner] of innerLists(step)) yield* walkSteps(inner, depth + 1);
   }
 }
 
+/** The conditions of one action: « Si », « Attendre que », « jusqu'à ce que », the cases of « Choisir ». */
+export function stepConditions(step: Step): Condition[] {
+  if (step.do === 'if') return [step.if];
+  if (step.do === 'wait-until') return [step.until];
+  if (step.do === 'repeat') return step.until ? [step.until] : [];
+  return step.do === 'choose' && step.by === 'first' ? step.cases.flatMap(item => (item.if ? [item.if] : [])) : [];
+}
+/** The values one action reads when it is done. */
+export function stepValues(step: Step): Value[] {
+  if (step.do === 'calc') return [step.a, ...(step.op && step.b !== undefined ? [step.b] : [])];
+  return (step.do === 'set-number' || step.do === 'wait') && step.from !== undefined ? [step.from] : [];
+}
+/** The objects one action commands through an input: the first, then those it is also given to. */
+export function commandedObjects(step: Step): readonly string[] {
+  return step.do === 'set' || step.do === 'toggle' || step.do === 'pulse' || step.do === 'set-number' ? [step.entity, ...(step.also ?? [])] : [];
+}
+
 /** Every condition a reaction reads: its own, those of « Si » and « Attendre que ». */
-export function* reactionConditions(reaction: Pick<Reaction, 'if' | 'do'>): Generator<Condition> {
+export function* reactionConditions(reaction: Pick<Reaction, 'if' | 'do'> & Partial<Pick<Reaction, 'when'>>): Generator<Condition> {
+  for (const trigger of reaction.when ?? []) if (trigger.on === 'becomes-true') yield trigger.if;
   if (reaction.if) yield reaction.if;
-  for (const { step } of walkSteps(reaction.do)) {
-    if (step.do === 'if') yield step.if;
-    else if (step.do === 'wait-until') yield step.until;
-  }
+  for (const { step } of walkSteps(reaction.do)) yield* stepConditions(step);
+}
+/** The objects and memories a reaction reads as states or numbers (its conditions, its values). */
+export function readNames(reaction: Pick<Reaction, 'when' | 'if' | 'do'>) {
+  return [
+    ...[...reactionConditions(reaction)].flatMap(condition => condition.terms.flatMap(termNames)),
+    ...[...walkSteps(reaction.do)].flatMap(({ step }) => stepValues(step)).flatMap((value): { entity?: string; memory?: string }[] => (typeof value === 'object' ? [value as { entity?: string; memory?: string }] : [])),
+  ];
 }
 
 /** The inputs of objects that reactions command: `entity/input`, with the type of the value. */
@@ -440,8 +571,9 @@ export function commandedInputs(reactions: readonly Pick<Reaction, 'do'>[]): Map
   const inputs = new Map<string, 'boolean' | 'number'>();
   for (const reaction of reactions) {
     for (const { step } of walkSteps(reaction.do)) {
-      if (step.do === 'set' || step.do === 'toggle' || step.do === 'pulse') inputs.set(`${step.entity}/${step.input}`, 'boolean');
-      else if (step.do === 'set-number') inputs.set(`${step.entity}/${step.input}`, 'number');
+      if (step.do === 'set' || step.do === 'toggle' || step.do === 'pulse' || step.do === 'set-number') {
+        for (const entity of commandedObjects(step)) inputs.set(`${entity}/${step.input}`, step.do === 'set-number' ? 'number' : 'boolean');
+      }
     }
   }
   return inputs;
@@ -451,17 +583,20 @@ export function commandedInputs(reactions: readonly Pick<Reaction, 'do'>[]): Map
 export function reactionEntities(reaction: Pick<Reaction, 'when' | 'if' | 'do'>): Set<string> {
   const entities = new Set<string>();
   for (const trigger of reaction.when) if ('entity' in trigger) entities.add(trigger.entity);
-  for (const condition of reactionConditions(reaction)) for (const term of condition.terms) if ('entity' in term) entities.add(term.entity);
-  for (const { step } of walkSteps(reaction.do)) if ('entity' in step) entities.add(step.entity);
+  for (const { entity } of readNames(reaction)) if (entity) entities.add(entity);
+  for (const { step } of walkSteps(reaction.do)) {
+    if ('entity' in step) entities.add(step.entity);
+    for (const entity of commandedObjects(step)) entities.add(entity);
+  }
   return entities;
 }
 
-/** The memories a reaction names. */
-export function reactionMemories(reaction: Pick<Reaction, 'when' | 'if' | 'do'>): Set<string> {
+/** The memories a reaction names; `read`: only those it reads. */
+export function reactionMemories(reaction: Pick<Reaction, 'when' | 'if' | 'do'>, read = false): Set<string> {
   const memories = new Set<string>();
   for (const trigger of reaction.when) if ('memory' in trigger) memories.add(trigger.memory);
-  for (const condition of reactionConditions(reaction)) for (const term of condition.terms) if ('memory' in term) memories.add(term.memory);
-  for (const { step } of walkSteps(reaction.do)) if ('memory' in step) memories.add(step.memory);
+  for (const { memory } of readNames(reaction)) if (memory) memories.add(memory);
+  if (!read) for (const { step } of walkSteps(reaction.do)) if ('memory' in step) memories.add(step.memory);
   return memories;
 }
 
@@ -561,11 +696,22 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
   const checkClip = (path: (string | number)[], clip: string) => {
     if (!clips.has(clip)) issue(path, 'Cette réaction nomme une animation qui n’existe pas.');
   };
+  /** A value read (lot ORCH-M): its object gives a signal, its memory exists. */
+  const checkValue = (path: (string | number)[], value: Value) => {
+    if (typeof value !== 'object') return;
+    if ('memory' in value) checkMemory(path, value.memory);
+    else if ('entity' in value) {
+      if (!entities.has(value.entity)) issue(path, 'Cette réaction nomme un objet absent de la salle.');
+      else if (!signalOf(value.entity)) issue(path, `« ${entities.get(value.entity)!.label} » ne donne aucun signal.`);
+    } else if ('random' in value && value.random[0] > value.random[1]) issue(path, 'Au hasard : le premier nombre est le plus petit.');
+  };
   const checkCondition = (path: (string | number)[], condition: Condition) => {
     if (condition.mode === 'at-least' && (condition.count === undefined || condition.count > condition.terms.length)) issue([...path, 'count'], '« Au moins N » : N va de 1 au nombre de conditions.');
     condition.terms.forEach((term, index) => {
       const at = [...path, 'terms', index];
-      if ('entity' in term) checkEntitySignal(at, term.entity, 'is' in term ? 'boolean' : 'number');
+      if ('group' in term) checkCondition([...at, 'group'], term.group);
+      else if ('a' in term) { checkValue([...at, 'a'], term.a); checkValue([...at, 'b'], term.b); }
+      else if ('entity' in term) checkEntitySignal(at, term.entity, 'is' in term ? 'boolean' : 'number');
       else if ('memory' in term) {
         checkMemory(at, term.memory, 'step' in term ? 'steps' : 'is' in term ? 'boolean' : 'number');
         if ('step' in term) checkStep(at, term.memory, term.step);
@@ -573,10 +719,18 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
       else if ('played' in term && term.played !== 'plays' && term.compare === 'at-least' && term.value <= 0) issue(at, 'Toujours vrai : comparez à 1 au moins.');
     });
   };
+  /** Whether `from` calls `to` and waits for it, directly or through other blocks. */
+  const waitsFor = (from: string, to: string, seen = new Set<string>()): boolean => {
+    if (from === to) return true;
+    if (seen.has(from)) return false;
+    seen.add(from);
+    const reaction = room.reactions?.find(item => item.id === from);
+    return [...walkSteps(reaction?.do ?? [])].some(({ step }) => step.do === 'call' && step.wait === true && waitsFor(step.reaction, to, seen));
+  };
   const commanded = new Map<string, string>();
   const linked = new Set(room.links.map(link => `${link.to}/${link.input}`));
   const checkSteps = (path: (string | number)[], steps: readonly Step[], depth: number, owner: string) => {
-    if (depth > REACTION_LIMITS.depth) issue(path, 'Trois niveaux de « Répéter » et de « Si » au plus.');
+    if (depth > REACTION_LIMITS.depth) issue(path, `${REACTION_LIMITS.depth} niveaux de « Répéter », de « Si » et de « Choisir » au plus.`);
     let together = 1;
     steps.forEach((step, index) => {
       together = index > 0 && step.start === 'with' ? together + 1 : 1;
@@ -586,19 +740,34 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
       const at = [...path, index];
       switch (step.do) {
         case 'set': case 'toggle': case 'pulse': case 'set-number': {
-          const entity = entities.get(step.entity);
-          if (!entity?.mechanism) { issue(at, 'Cette action vise un objet absent de la salle, ou qui ne se commande pas.'); break; }
-          const type = entity.mechanism.type;
-          const want: SignalType = step.do === 'set-number' ? 'number' : 'boolean';
-          const kind = ports.inputs(type)?.[step.input];
-          if (ports.logic(type)) issue(at, `« ${entity.label} » est un bloc du câblage avancé : une réaction ne le commande pas.`);
-          else if (!kind) issue(at, `« ${entity.label} » n’a pas d’entrée « ${step.input} ».`);
-          else if (kind !== want) issue(at, kind === 'number' ? `« ${entity.label} » attend un nombre ici.` : `« ${entity.label} » attend un oui/non ici.`);
-          const key = `${step.entity}/${step.input}`;
-          if (linked.has(key)) issue(at, `« ${entity.label} » suit déjà un fil du câblage : une entrée a un seul maître. Coupez le fil, ou commandez une mémoire que ce fil lit.`);
-          commanded.set(key, owner);
+          if (new Set(commandedObjects(step)).size !== 1 + (step.also?.length ?? 0)) issue([...at, 'also'], 'Cette action nomme deux fois le même objet.');
+          if (step.do === 'set-number' && step.from !== undefined) checkValue([...at, 'from'], step.from);
+          for (const id of commandedObjects(step)) {
+            const entity = entities.get(id);
+            if (!entity?.mechanism) { issue(at, 'Cette action vise un objet absent de la salle, ou qui ne se commande pas.'); continue; }
+            const type = entity.mechanism.type;
+            const want: SignalType = step.do === 'set-number' ? 'number' : 'boolean';
+            const kind = ports.inputs(type)?.[step.input];
+            if (ports.logic(type)) issue(at, `« ${entity.label} » est un bloc du câblage avancé : une réaction ne le commande pas.`);
+            else if (!kind) issue(at, `« ${entity.label} » n’a pas d’entrée « ${step.input} ».`);
+            else if (kind !== want) issue(at, kind === 'number' ? `« ${entity.label} » attend un nombre ici.` : `« ${entity.label} » attend un oui/non ici.`);
+            const key = `${id}/${step.input}`;
+            if (linked.has(key)) issue(at, `« ${entity.label} » suit déjà un fil du câblage : une entrée a un seul maître. Coupez le fil, ou commandez une mémoire que ce fil lit.`);
+            commanded.set(key, owner);
+          }
           break;
         }
+        case 'wait': if (step.from !== undefined) checkValue([...at, 'from'], step.from); break;
+        case 'calc':
+          checkMemory(at, step.memory, 'number');
+          if (memories.get(step.memory)?.kind === 'steps') issue(at, 'Un calcul s’écrit dans un compteur : une étape se choisit par son nom.');
+          if ((step.op === undefined) !== (step.b === undefined)) issue(at, 'Un calcul a une opération et deux valeurs, ou une seule valeur.');
+          for (const value of stepValues(step)) checkValue(at, value);
+          break;
+        case 'call':
+          if (!(room.reactions ?? []).some(item => item.id === step.reaction)) issue(at, 'Cette action lance une réaction qui n’existe pas.');
+          else if (step.wait && waitsFor(step.reaction, owner)) issue(at, 'Cette réaction s’attendrait elle-même : elle ne finirait jamais. Lancez-la sans attendre sa fin.');
+          break;
         case 'wait-until': checkCondition([...at, 'until'], step.until); break;
         case 'wait-clip': case 'play': case 'stop': case 'pause': case 'resume': case 'rewind': checkClip(at, step.clip); break;
         case 'set-memory': {
@@ -638,7 +807,15 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
           if (step.action.do === 'interact' && !entities.has(step.action.entity)) issue([...at, 'action', 'entity'], 'R-01 actionnerait un objet absent de la salle.');
           if (step.action.do === 'gesture' && !(room.animations?.gestures ?? []).some(gesture => gesture.id === (step.action as { gesture: string }).gesture)) issue([...at, 'action', 'gesture'], 'Ce geste de R-01 n’existe plus.');
           break;
-        case 'repeat': checkSteps([...at, 'steps'], step.steps, depth + 1, owner); break;
+        case 'repeat': if (step.until) checkCondition([...at, 'until'], step.until); checkSteps([...at, 'steps'], step.steps, depth + 1, owner); break;
+        case 'choose':
+          step.cases.forEach((item, index) => {
+            if (step.by === 'first' && !item.if) issue([...at, 'cases', index], 'Chaque cas attend une condition.');
+            else if (step.by === 'first') checkCondition([...at, 'cases', index, 'if'], item.if!);
+            checkSteps([...at, 'cases', index, 'steps'], item.steps, depth + 1, owner);
+          });
+          if (step.else) checkSteps([...at, 'else'], step.else, depth + 1, owner);
+          break;
         case 'if': checkCondition([...at, 'if'], step.if); checkSteps([...at, 'then'], step.then, depth + 1, owner); if (step.else) checkSteps([...at, 'else'], step.else, depth + 1, owner); break;
         default: break;
       }
@@ -664,6 +841,7 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
         case 'memory-step': checkMemory(where, trigger.memory, 'steps'); checkStep(where, trigger.memory, trigger.step); break;
         case 'terminal': if (!terminals.has(trigger.terminal)) issue(where, 'Ce déclencheur nomme un terminal programmable absent de la salle.'); break;
         case 'capsule': if (entities.get(trigger.entity)?.mechanism?.type !== 'capsule') issue(where, 'Ce déclencheur nomme une capsule absente de la salle.'); break;
+        case 'becomes-true': checkCondition([...where, 'if'], trigger.if); break;
         case 'shot': if (!entities.get(trigger.entity)) issue(where, 'Ce déclencheur nomme un objet absent de la salle.'); break;
         case 'slime': if (!entities.get(trigger.entity)?.slime) issue(where, 'Ce déclencheur nomme un slime absent de la salle.'); break;
         default: break;
@@ -672,6 +850,6 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
     if (reaction.if) checkCondition([...path, 'if'], reaction.if);
     checkSteps([...path, 'do'], reaction.do, 1, reaction.id);
     const count = [...walkSteps(reaction.do)].length;
-    if (count > REACTION_LIMITS.steps) issue([...path, 'do'], `Une réaction compte au plus ${REACTION_LIMITS.steps} actions, celles des « Répéter » et des « Si » comprises.`);
+    if (count > REACTION_LIMITS.steps) issue([...path, 'do'], `Une réaction compte au plus ${REACTION_LIMITS.steps} actions, celles des « Répéter », « Si » et « Choisir » comprises.`);
   });
 }

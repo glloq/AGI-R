@@ -1,0 +1,54 @@
+// Complexe, the modular logic of Orchestrer (lot ORCH-M, docs/173): on the hall's west wall, the foot
+// pedal before the test controls starts a small programme. It draws a number, adds the notch of the lever
+// and lights no lamp, one or both by cases; for both, a block makes them blink until it has counted enough.
+// To try it: drive onto the pedal, set the lever higher (E), drive onto the pedal again. In Orchestrer: the puzzle « Programme ».
+import type { Entity } from '../../../room';
+import { onWestWall, ACTUATOR_WALL } from './99-actionneurs';
+import type { ComplexePart } from '../commun';
+
+export const PROGRAMME = { lamps: ['programme-voyant-1', 'programme-voyant-2'], draw: 'programme-tirage', total: 'programme-total', blinks: 'programme-eclats' } as const;
+const [one, two] = PROGRAMME.lamps;
+const light = (value: boolean, entity: string, ...also: string[]) => ({ do: 'set', entity, input: 'in', value, ...(also.length ? { also } : {}) }) as const;
+const atLeast = (value: number) => ({ mode: 'all', terms: [{ memory: PROGRAMME.total, compare: 'at-least', value }] }) as const;
+
+export default {
+  entities: ({ add }) => {
+    PROGRAMME.lamps.forEach((id, index) => {
+      const lamp: Entity = onWestWall('lamp', id, `Voyant ${index + 1} du programme`, 2.5 + index * 0.4, 0.78);
+      add(lamp);
+    });
+  },
+  memories: [
+    { id: PROGRAMME.draw, label: 'Tirage du programme', kind: 'counter', min: 0, max: 3, initial: 0 },
+    { id: PROGRAMME.total, label: 'Total du programme', kind: 'counter', min: 0, max: 99, initial: 0 },
+    { id: PROGRAMME.blinks, label: 'Éclats du programme', kind: 'counter', min: 0, max: 9, initial: 0 },
+  ],
+  reactions: [
+    { id: 'programme-lancer', label: 'Programme : tirer, ajouter le levier, choisir', group: 'Programme', when: [{ on: 'turns-on', entity: ACTUATOR_WALL.pedal }], rerun: 'restart', do: [
+      light(false, one, two),
+      { do: 'calc', memory: PROGRAMME.draw, a: { random: [1, 3] } },
+      { do: 'calc', memory: PROGRAMME.total, a: { memory: PROGRAMME.draw }, op: 'add', b: { entity: ACTUATOR_WALL.lever } },
+      { do: 'wait', seconds: 0.4 },
+      { do: 'choose', by: 'first', cases: [
+        { if: atLeast(4), steps: [{ do: 'call', reaction: 'programme-gagne', wait: true }] },
+        { if: atLeast(3), steps: [light(true, one), { do: 'say', text: 'Un voyant : montez le levier.', seconds: 3 }] },
+      ], else: [{ do: 'say', text: 'Aucun voyant : montez le levier.', seconds: 3 }] },
+    ] },
+    { id: 'programme-gagne', label: 'Bloc : les deux voyants clignotent', group: 'Programme', when: [], rerun: 'restart', do: [
+      { do: 'set-memory', memory: PROGRAMME.blinks, value: 0 },
+      { do: 'repeat', times: 'forever', until: { mode: 'all', terms: [{ memory: PROGRAMME.blinks, compare: 'at-least', value: 4 }] }, steps: [
+        light(true, one, two), { do: 'wait', seconds: 0.3 }, light(false, one, two), { do: 'wait', seconds: 0.2 },
+        { do: 'add-memory', memory: PROGRAMME.blinks, value: 1 },
+      ] },
+      light(true, one, two),
+      { do: 'sound', cue: 'success' },
+      { do: 'choose', by: 'turn', cases: ['Deux voyants : programme réussi.', 'Encore les deux voyants !'].map(text => ({ steps: [{ do: 'say', text, seconds: 3 }] })) },
+    ] },
+    { id: 'programme-secret', label: 'Combinaison : levier et sélecteur, R-01 replié', group: 'Programme', once: true,
+      when: [{ on: 'becomes-true', if: { mode: 'all', terms: [
+        { is: true, group: { mode: 'all', terms: [{ entity: ACTUATOR_WALL.lever, compare: 'at-least', value: 2 }, { entity: ACTUATOR_WALL.selector, compare: 'at-least', value: 2 }] } },
+        { robot: 'compact', is: true },
+      ] } }],
+      do: [{ do: 'say', text: 'Combinaison trouvée.', seconds: 3 }] },
+  ],
+} satisfies ComplexePart;

@@ -33,6 +33,8 @@ const SHEET_PALETTE: readonly (readonly [string, string, string])[] = [
   ['two-plates', 'ET Deux plaques', 'Agir quand deux capteurs sont actifs ensemble'],
   ['timed-door', '⏱ Minuterie', 'Ouvrir, attendre, refermer'],
   ['alarm', '✱ Clignoteur', 'Une alarme qui clignote'],
+  ['random-event', '⚄ Hasard', 'Une réponse tirée parmi plusieurs'],
+  ['block', '▣ Bloc', 'Des actions écrites une fois, lancées par plusieurs chaînes'],
 ];
 
 export type LogicTarget = { kind: 'overview' } | { kind: 'level' } | { kind: 'piece'; id: string } | { kind: 'topic'; name: string } | { kind: 'sheet'; id: string } | { kind: 'line'; id: string } | { kind: 'object' };

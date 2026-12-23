@@ -1,8 +1,8 @@
 import type { AiCastId } from '../content/ai-cast';
 import * as z from 'zod/mini';
 import {
-  compareValue, memoryStart, REACTION_LIMITS, termHolds, type ClipCommand, type Condition, type Memory, type Reaction, type Step, type Term,
-  type TermReader, type TerminalEvent, type Trigger, type CapsuleEvent, type SlimeEvent, type SlimeOrder,
+  calculate, commandedObjects, compareValue, conditionHolds, memoryStart, operandValue, REACTION_LIMITS, type ClipCommand, type Condition, type Memory, type Reaction, type RobotState, type Step,
+  type TermReader, type TerminalEvent, type Trigger, type Value, type CapsuleEvent, type SlimeEvent, type SlimeOrder,
 } from '../content/reactions';
 import type { animationCues } from '../content/animation/schema';
 import type { CapabilityId, CapabilityOp } from '../content/level-settings';
@@ -14,8 +14,8 @@ import { stepWaitsForClip, type ReactionClips } from '../content/reaction-clips'
 /**
  * The runner of the reactions of a room (docs/45, ADR 0078). Stepped once per simulation tick,
  * after the signals: it finds the events of the tick, starts the reactions they trigger and runs
- * every reaction in progress until it waits. Fixed order (the list of the room), fixed step, no
- * chance: a game replays identically. Its whole state is a few numbers per reaction, saved with
+ * every reaction in progress until it waits. Fixed order (the list of the room), fixed step; what is
+ * drawn « au hasard » is a hash of the instant and of the draws so far: a game replays identically. Its whole state is a few numbers per reaction, saved with
  * the world.
  *
  * Each reaction is compiled once into a flat list of operations with jumps (« Répéter » and
@@ -65,6 +65,8 @@ export interface ReactionHost {
   ziaAffection?(who?: AiCastId): number;
   /** ZA-6: how often she heard a keyword or a family. */
   ziaHeard?(id: string, who?: AiCastId): number;
+  /** Lot ORCH-M: a state of R-01 (its shape, its lamp, what it holds). */
+  robot?(state: RobotState): boolean;
 }
 
 /** What the runner needs of the clips made from the reactions (content/reaction-clips.ts). */
@@ -81,6 +83,12 @@ type Op =
   | { readonly op: 'do'; readonly step: Step }
   | { readonly op: 'count'; readonly counter: number; readonly times: number | 'forever' }
   | { readonly op: 'loop'; readonly counter: number; readonly to: number }
+  /** Before each turn of « Répéter jusqu'à ce que » (lot ORCH-M): out of the loop as soon as it holds. */
+  | { readonly op: 'until'; readonly condition: Condition; to: number }
+  /** « Choisir » (lot ORCH-M): where each case starts, then where to go when none is taken. */
+  | { readonly op: 'choose'; readonly step: Extract<Step, { do: 'choose' }>; readonly key: string; readonly to: readonly number[]; readonly none: number }
+  /** The thread waits for the end of the reaction it called (lot ORCH-M). */
+  | { readonly op: 'called'; readonly reaction: string }
   | { readonly op: 'unless'; readonly condition: Condition; readonly to: number }
   | { readonly op: 'jump'; readonly to: number }
   /** « … s plus tard »: the thread waits before the action (v35). */
@@ -109,8 +117,24 @@ function compile(steps: readonly Step[]): Program {
       const counter = counters++;
       ops.push({ op: 'count', counter, times: step.times });
       const start = ops.length;
+      const until = step.until && { op: 'until' as const, condition: step.until, to: -1 };
+      if (until) ops.push(until);
       emit(step.steps);
       ops.push({ op: 'loop', counter, to: start });
+      if (until) until.to = ops.length;
+    } else if (step.do === 'choose') {
+      const at = ops.length;
+      ops.push({ op: 'jump', to: -1 });
+      const exits: number[] = [];
+      const to: number[] = [];
+      for (const steps of [...step.cases.map(item => item.steps), step.else ?? []]) {
+        to.push(ops.length);
+        emit(steps);
+        exits.push(ops.length);
+        ops.push({ op: 'jump', to: -1 });
+      }
+      for (const exit of exits) ops[exit] = { op: 'jump', to: ops.length };
+      ops[at] = { op: 'choose', step, key: String(at), to: to.slice(0, -1), none: to.at(-1)! };
     } else if (step.do === 'if') {
       const test = ops.length;
       ops.push({ op: 'jump', to: -1 });
@@ -125,6 +149,7 @@ function compile(steps: readonly Step[]): Program {
     } else {
       ops.push({ op: 'do', step });
       if (stepWaitsForClip(step)) ops.push({ op: 'await', step });
+      if (step.do === 'call' && step.wait) ops.push({ op: 'called', reaction: step.reaction });
     }
   };
   const emit = (list: readonly Step[]) => {
@@ -179,6 +204,9 @@ export const reactionStateSchema = z.strictObject({
   messages: z.array(z.string()),
   done: z.array(z.string()),
   running: z.record(z.string(), instanceSchema),
+  /** Lot ORCH-M: how many values were drawn, and the turn of each « Choisir à tour de rôle ». */
+  draws: z.optional(z.int().check(z.gte(0))),
+  turns: z.optional(z.record(z.string(), z.int().check(z.gte(0)))),
 });
 export type ReactionState = z.infer<typeof reactionStateSchema>;
 
@@ -341,10 +369,33 @@ export class Reactions {
     stat: id => this.host.stat?.(id) ?? 0,
     ziaAffection: who => this.host.ziaAffection?.(who) ?? 50,
     ziaHeard: (id, who) => this.host.ziaHeard?.(id, who) ?? 0,
+    robot: state => this.host.robot?.(state) ?? false,
   };
 
-  private term(term: Term): boolean {
-    return termHolds(term, this.reader);
+  /** 0 to 1 (excluded), from the instant, the draws so far and the plays of the level: the same game draws the same. */
+  private chance(): number {
+    const draw = this.state.draws ?? 0;
+    this.state.draws = draw + 1;
+    let hash = Math.imul(Math.round(this.now * 1000) + 1, 2654435761) ^ Math.imul(draw + 1, 1597334677) ^ Math.imul((this.host.history?.()?.history.plays ?? 0) + 1, 3812015801);
+    hash = Math.imul(hash ^ (hash >>> 15), hash | 1);
+    hash ^= hash + Math.imul(hash ^ (hash >>> 7), hash | 61);
+    return ((hash ^ (hash >>> 14)) >>> 0) / 4294967296;
+  }
+
+  /** The number a value gives now. */
+  private read(value: Value): number {
+    if (typeof value !== 'object' || !('random' in value)) return operandValue(value, this.reader);
+    const [least, most] = value.random;
+    return least + Math.floor(this.chance() * (most - least + 1));
+  }
+
+  /** The case a « Choisir » takes; -1: none (its « sinon »). */
+  private pick(step: Extract<Step, { do: 'choose' }>, key: string): number {
+    if (step.by === 'first') return step.cases.findIndex(item => item.if && this.condition(item.if));
+    if (step.by === 'random') return Math.floor(this.chance() * step.cases.length);
+    const turn = (this.state.turns?.[key] ?? 0) % step.cases.length;
+    this.state.turns = { ...this.state.turns, [key]: turn + 1 };
+    return turn;
   }
 
   /** A message sent by someone else (a terminal): « Quand « X » est envoyé » at the next step. */
@@ -396,11 +447,7 @@ export class Reactions {
   }
 
   condition(condition: Condition): boolean {
-    let met = 0;
-    for (const term of condition.terms) if (this.term(term)) met++;
-    if (condition.mode === 'all') return met === condition.terms.length;
-    if (condition.mode === 'any') return met > 0;
-    return met >= (condition.count ?? 1);
+    return conditionHolds(condition, this.reader);
   }
 
   // ---- One tick -------------------------------------------------------------------------------
@@ -515,6 +562,13 @@ export class Reactions {
         const meets = (item: unknown) => typeof item === 'number' && compareValue(trigger.compare, item, trigger.value);
         return prior !== undefined && meets(value) && !meets(prior);
       }
+      case 'becomes-true': {
+        // Lot ORCH-M: what already holds when the level starts is not an event.
+        const holds = this.condition(trigger.if);
+        const prior = last[`if:${key}`];
+        last[`if:${key}`] = holds;
+        return holds && prior === false;
+      }
       case 'every': {
         const phase = (this.state.clocks[key] ?? 0) + seconds;
         const hit = phase + 1e-9 >= trigger.seconds;
@@ -618,6 +672,7 @@ export class Reactions {
         const status = clip === undefined ? undefined : this.host.clipStatus(clip);
         if (status === 'playing' || status === 'paused') return { result: 'held', moved };
       }
+      if (op.op === 'called' && this.state.running[op.reaction]) return { result: 'held', moved };
       if (op.op === 'end') return { result: 'end', moved: true };
       budget.left--;
       moved = true;
@@ -629,10 +684,12 @@ export class Reactions {
           cursor.pc = left > 0 ? op.to : cursor.pc + 1;
           break;
         }
+        case 'until': cursor.pc = this.condition(op.condition) ? op.to : cursor.pc + 1; break;
+        case 'choose': cursor.pc = op.to[this.pick(op.step, `${reaction.id}/${op.key}`)] ?? op.none; break;
         case 'unless': cursor.pc = this.condition(op.condition) ? cursor.pc + 1 : op.to; break;
         case 'jump': cursor.pc = op.to; break;
         case 'pause': cursor.pc++; cursor.wait = op.seconds; return { result: 'held', moved };
-        case 'await': case 'join': cursor.pc++; break;
+        case 'await': case 'join': case 'called': cursor.pc++; break;
         case 'fork': {
           const threads = instance.threads ?? (instance.threads = []);
           let next = Math.max(0, ...threads.map(thread => thread.id));
@@ -652,22 +709,18 @@ export class Reactions {
   /** Does one action; true when the thread must wait (it stays on this action or the next). */
   private act(step: Step, reaction: Reaction, instance: Instance, cursor: { pc: number; wait: number }, time: number, updates: Map<string, Signal>): boolean {
     switch (step.do) {
-      case 'set': this.set(`${step.entity}/${step.input}`, step.value, updates); break;
-      case 'toggle': {
-        const key = `${step.entity}/${step.input}`;
-        this.set(key, !(updates.get(commandSource(key)) ?? this.state.commanded[key] ?? false), updates);
+      case 'set': case 'toggle': case 'pulse': case 'set-number': {
+        const number = step.do !== 'set-number' ? 0 : step.from === undefined ? step.value : this.read(step.from);
+        for (const entity of commandedObjects(step)) {
+          const key = `${entity}/${step.input}`;
+          this.set(key, step.do === 'set' ? step.value : step.do === 'pulse' ? true : step.do === 'toggle' ? !(updates.get(commandSource(key)) ?? this.state.commanded[key] ?? false) : number, updates);
+          if (step.do === 'pulse') this.state.pulses[key] = time + REACTION_LIMITS.pulse;
+        }
         break;
       }
-      case 'pulse': {
-        const key = `${step.entity}/${step.input}`;
-        this.set(key, true, updates);
-        this.state.pulses[key] = time + REACTION_LIMITS.pulse;
-        break;
-      }
-      case 'set-number': this.set(`${step.entity}/${step.input}`, step.value, updates); break;
       case 'wait':
         cursor.pc++;
-        cursor.wait = step.seconds;
+        cursor.wait = step.from === undefined ? step.seconds : Math.max(0.05, Math.min(REACTION_LIMITS.wait, this.read(step.from)));
         this.note(time, '', reaction.id, step);
         return true;
       case 'wait-until':
@@ -708,6 +761,12 @@ export class Reactions {
         if (typeof value === 'number') this.remember(step.memory, value + step.value, updates);
         break;
       }
+      case 'calc': {
+        const a = this.read(step.a);
+        this.remember(step.memory, step.op && step.b !== undefined ? calculate(step.op, a, this.read(step.b)) : a, updates);
+        break;
+      }
+      case 'call': this.trigger(this.reactions.findIndex(item => item.id === step.reaction), time); break;
       case 'toggle-memory': this.remember(step.memory, this.state.memories[step.memory] !== true, updates); break;
       case 'send':
         if (!this.state.messages.includes(step.message)) this.state.messages.push(step.message);

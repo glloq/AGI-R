@@ -1,6 +1,6 @@
 import { aiCast, type AiCastId } from '../../content/ai-cast';
 import type { Room } from '../../content/room';
-import type { Term, TermReader } from '../../content/reactions';
+import type { LeafTerm, TermReader } from '../../content/reactions';
 import { ZIA_AFFECTION_START, ZIA_INTENTS, ZIA_MOODS, clampAffection, ziaIntents, ziaMoods, type ZiaMood } from '../../content/zia';
 import { KEYWORD_MATCHES, KEYWORD_VARY, ZIA_KEYWORD_LIMITS, type KeywordMatch, type ZiaKeyword, type ZiaKeywords, type ZiaWordFamily } from '../../content/zia-keywords';
 import { answerTyped, CAST_FALLBACKS, remember, wordFamilies, ZIA_WORD_FAMILIES, type KeywordMemory } from '../../content/zia-answers';
@@ -21,7 +21,7 @@ import { commonKeywordsOf } from '../../content/cast-keywords';
 
 /** The simple conditions offered on an entry (any other one, written in Orchestrer, is shown as is). */
 type ConditionKind = '' | 'aff-min' | 'aff-max' | 'mood' | 'self' | 'family' | 'other';
-function conditionKind(term: Term | undefined, entry: ZiaKeyword): ConditionKind {
+function conditionKind(term: LeafTerm | undefined, entry: ZiaKeyword): ConditionKind {
   if (!term) return '';
   if ('ziaAffection' in term) return term.ziaAffection === 'at-most' ? 'aff-max' : 'aff-min';
   if ('ziaMood' in term && term.is) return 'mood';
@@ -91,8 +91,8 @@ export function renderKeywords(host: ExchangesHost, panel: HTMLElement, settings
     // « Seulement si » : her affection, her mood, how often she heard it.
     const kind = conditionKind(entry.if, entry);
     const condValue = entry.if && 'value' in entry.if ? entry.if.value : 0;
-    const setIf = (term: Term | undefined) => { const rest = omit(entry, 'if'); setEntry(index, term ? { ...rest, if: term } : rest); };
-    const makeIf = (value: string, amount: number): Term | undefined => {
+    const setIf = (term: LeafTerm | undefined) => { const rest = omit(entry, 'if'); setEntry(index, term ? { ...rest, if: term } : rest); };
+    const makeIf = (value: string, amount: number): LeafTerm | undefined => {
       if (value === 'aff-min') return { ziaAffection: 'at-least', value: Math.max(0, Math.min(100, amount || 70)), ...of };
       if (value === 'aff-max') return { ziaAffection: 'at-most', value: Math.max(0, Math.min(100, amount || 30)), ...of };
       if (value === 'mood') return { ziaMood: 'angry', is: true, ...of };

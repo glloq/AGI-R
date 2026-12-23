@@ -12,7 +12,7 @@ import { WALL, type ComplexePart } from '../commun';
 export const ACTUATOR_WALL = { lever: 'act-levier', crank: 'act-manivelle', selector: 'act-selecteur', reader: 'act-lecteur', card: 'act-carte', pedal: 'act-pedale' } as const;
 
 /** A control on the west wall, its front to the hall, its centre `y` above the floor at `z`. */
-function onWestWall(choice: string, id: string, label: string, z: number, y: number): Entity {
+export function onWestWall(choice: string, id: string, label: string, z: number, y: number): Entity {
   const turned = rotateEntity(createPiece({ entities: [] }, choice, 0, z), 1);
   const x = WALL / 2 + turned.size[0] / 2 + 0.001;
   return { ...turned, id, label, position: [x, y, z] };

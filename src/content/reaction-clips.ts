@@ -1,6 +1,6 @@
 import type { AnimationCamera, AnimationClip, AnimationTrack, Animations } from './animation/schema';
 import { validateAnimations } from './animation/validate';
-import type { Motion, MotionTrack, Reaction, Step } from './reactions';
+import { type Motion, type MotionTrack, type Reaction, type Step, innerLists } from './reactions';
 
 /**
  * The clips the reactions of a room play (v35, docs/46 § 8, ADR 0081). A mouvement, a shot of the
@@ -162,11 +162,7 @@ function* stepsWithPaths(steps: readonly Step[], path: (string | number)[]): Gen
     const step = steps[index]!;
     const at = [...path, index];
     yield { step, path: at, before: steps[index - 1] };
-    if (step.do === 'repeat') yield* stepsWithPaths(step.steps, [...at, 'steps']);
-    else if (step.do === 'if') {
-      yield* stepsWithPaths(step.then, [...at, 'then']);
-      if (step.else) yield* stepsWithPaths(step.else, [...at, 'else']);
-    }
+    for (const [key, inner] of innerLists(step)) yield* stepsWithPaths(inner, [...at, key]);
   }
 }
 

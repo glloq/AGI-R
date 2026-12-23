@@ -144,6 +144,30 @@ export const reactionModels: readonly ReactionModel[] = [
     },
   },
   {
+    id: 'random-event', label: 'Une surprise au hasard', hint: 'À chaque appui, une réponse tirée parmi trois.',
+    slots: [{ key: 'command', need: 'command', label: 'Bouton' }],
+    build: (o, fresh) => ({ memories: [], reactions: [
+      { id: fresh(`surprise-${o.command!.label}`), label: `Surprise : ${o.command!.label}`.slice(0, 80), when: [{ on: 'activated', entity: o.command!.id }], rerun: 'ignore', do: [
+        { do: 'choose', by: 'random', cases: ['Rien ne se passe…', 'Un bruit au loin.', 'Quelque chose a bougé.'].map(text => ({ steps: [{ do: 'say' as const, text, seconds: 3 }] })) },
+      ] },
+    ] }),
+  },
+  {
+    id: 'secret-number', label: 'Un nombre secret', hint: 'Tiré de 1 à 6 au début de chaque partie, gardé dans une mémoire à comparer.', slots: [],
+    build: (_o, fresh) => {
+      const memory = fresh('nombre-secret');
+      return { memories: [{ id: memory, label: 'Nombre secret', kind: 'counter', min: 0, max: 6, initial: 0 }], reactions: [
+        { id: fresh('tirer-le-nombre'), label: 'Tirer le nombre secret', group: 'Nombre secret', when: [{ on: 'level-starts' }], do: [{ do: 'calc', memory, a: { random: [1, 6] } }], rerun: 'ignore' },
+      ] };
+    },
+  },
+  {
+    id: 'block', label: 'Un bloc réutilisable', hint: 'Une suite d’actions sans déclencheur, lancée par d’autres réactions (« Lancer une réaction »).', slots: [],
+    build: (_o, fresh) => ({ memories: [], reactions: [
+      { id: fresh('bloc-reussite'), label: 'Bloc : réussite', when: [], do: [{ do: 'sound', cue: 'success' }, { do: 'say', text: 'Bien joué !', seconds: 3 }], rerun: 'restart' },
+    ] }),
+  },
+  {
     id: 'intro', label: 'Un message au début du niveau', hint: 'Affiché au joueur dès l’arrivée.', slots: [],
     build: (_o, fresh) => ({ memories: [], reactions: [
       { id: fresh('intro'), label: 'Intro', when: [{ on: 'level-starts' }], do: [{ do: 'say', text: 'Trouvez la sortie.', seconds: 4 }], rerun: 'ignore' },

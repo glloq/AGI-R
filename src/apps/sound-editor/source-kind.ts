@@ -34,7 +34,7 @@ export function ambienceRoute(room: Room, sourceId: string) {
     const step = reaction.do[0];
     if (reaction.group !== AMBIENCE_GROUP || reaction.once || reaction.lock || reaction.enabled === false ||
       reaction.rerun !== 'ignore' || reaction.do.length !== 1 || step?.do !== 'pulse' ||
-      step.entity !== sourceId || step.input !== 'in') return false;
+      step.entity !== sourceId || step.also || step.input !== 'in') return false;
     if (trigger?.on !== 'level-starts' && trigger?.on !== 'turns-on') return false;
     if (reaction.when.length === 1) return !reaction.if;
     if (reaction.when.length !== 2 || reaction.when[1]?.on !== 'every') return false;

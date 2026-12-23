@@ -1,5 +1,5 @@
 import type { Room } from './room';
-import type { Step } from './reactions';
+import { type Step, innerLists } from './reactions';
 import type { LogicGraphNode } from './logic-graph';
 import { aiCastIds, type AiCastId } from './ai-cast';
 import { cycleClipId } from './motion-cycle';
@@ -34,8 +34,7 @@ type LinkRoom = Pick<Room, 'entities'> & { readonly reactions?: Room['reactions'
 function walk(steps: readonly Step[], visit: (step: Step) => void) {
   for (const step of steps) {
     visit(step);
-    if (step.do === 'repeat') walk(step.steps, visit);
-    else if (step.do === 'if') { walk(step.then, visit); if (step.else) walk(step.else, visit); }
+    for (const [, inner] of innerLists(step)) walk(inner, visit);
   }
 }
 

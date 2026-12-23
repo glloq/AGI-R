@@ -1,6 +1,6 @@
 import { aiCast, type AiCastId } from '../../content/ai-cast';
 import type { Room } from '../../content/room';
-import type { Term } from '../../content/reactions';
+import { conditionTerms, reactionConditions, type Condition } from '../../content/reactions';
 import { ZIA_AFFECTION_START, ZIA_AFFECTION_TONES, ZIA_MOODS, ziaMoods, type ZiaMood } from '../../content/zia';
 import { ziaSays } from '../../content/zia-lines';
 import { walkSteps } from '../../content/zia-exchanges';
@@ -61,12 +61,11 @@ export function moodUses(room: Room, who: AiCastId = 'zia') {
   const moods = new Map<ZiaMood, Use[]>();
   const affection: (Partial<Use> & { label: string; by: number })[] = [];
   const reads: Use[] = [];
-  const readsTerm = (terms: readonly Term[]) => terms.some(term => 'ziaAffection' in term && (term.who ?? 'zia') === who);
+  const readsTerm = (condition: Condition) => [...conditionTerms(condition)].some(term => 'ziaAffection' in term && (term.who ?? 'zia') === who);
   for (const reaction of room.reactions ?? []) {
     const use = { id: reaction.id, label: reaction.label };
-    if (reaction.if && readsTerm(reaction.if.terms)) reads.push(use);
+    if ([...reactionConditions(reaction)].some(readsTerm)) reads.push(use);
     for (const { step } of walkSteps(reaction.do)) {
-      if (step.do === 'if' && readsTerm(step.if.terms) && !reads.includes(use)) reads.push(use);
       if (step.do !== 'zia' || (step.who ?? 'zia') !== who) continue;
       if (step.mood) {
         const list = moods.get(step.mood) ?? [];
@@ -91,7 +90,7 @@ export function moodUses(room: Room, who: AiCastId = 'zia') {
         }
       }
       const read = node.kind === 'cases' ? node.cases.map(item => item.if) : (node.kind === 'if' || node.kind === 'loop') && node.if ? [node.if] : [];
-      if (read.some(condition => readsTerm(condition.terms)) && !reads.some(item => item.id === use.id)) reads.push(use);
+      if (read.some(readsTerm) && !reads.some(item => item.id === use.id)) reads.push(use);
     }
   }
   return { moods, affection, reads };
