@@ -191,6 +191,43 @@ describe('a machine that stops for R-01 (USINE-3)', () => {
   });
 });
 
+describe('a machine that opens cartons (USINE-3)', () => {
+  const line = (count: number) => {
+    const laid = insertPrefab(room([]), 'unpack-line', [0, 0, 0]);
+    return roomSchema.parse({ ...laid, entities: laid.entities.map(entity => entity.mechanism?.type === 'part-source' ? { ...entity, mechanism: { ...entity.mechanism, count } } : entity) });
+  };
+  /** How many pieces came out of the opener, and how many cartons went in, in this time. */
+  const run = (count: number, seconds: number, world = new World(line(count))) => {
+    const opened = new Set<number>(), out = new Set<number>();
+    let made = 0, taken = 0;
+    for (let k = 0; k < 60 * seconds; k++) {
+      world.step(0, 0, 1 / 60);
+      world.parts!.parts.forEach((part, index) => {
+        if (part.state === 'floor') throw new Error('une pièce au sol');
+        const past = part.state === 'belt' && part.at[0] > -1;
+        if (past && !out.has(index)) { made++; expect(part.color).toBe('#4cd9ff'); }
+        if (past) out.add(index); else out.delete(index);
+        const before = part.state === 'belt' && part.at[0] < -2;
+        if (before && !opened.has(index)) taken++;
+        if (before) opened.add(index); else opened.delete(index);
+      });
+    }
+    return { made, taken, world };
+  };
+
+  it('makes four pieces of each carton, that leave one by one and never overlap', () => {
+    const { made, taken, world } = run(18, 90);
+    expect(taken).toBeGreaterThan(5);
+    expect(made).toBeGreaterThanOrEqual((taken - 2) * 4);
+    const moving = world.parts!.parts.filter(part => part.state === 'belt');
+    for (const a of moving) for (const b of moving) if (a !== b) expect(Math.abs(a.at[0] - b.at[0])).toBeGreaterThan(0.23);
+  });
+
+  it('gives fewer when none is left at the arrival, and the line goes on', () => {
+    expect(run(2, 120).made).toBeGreaterThan(8);
+  });
+});
+
 describe('a machine that breaks down (USINE-3)', () => {
   it('stops after so many pieces, until R-01 starts it again; what commanded it still does', () => {
     const laid = insertPrefab(room([]), 'part-line', [0, 0, 0]);

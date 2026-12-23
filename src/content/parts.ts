@@ -13,6 +13,8 @@ export const PART_MARKS = ['hole', 'engraving', 'label', 'weld', 'strap', 'film'
 export type PartMark = (typeof PART_MARKS)[number];
 /** Whether a machine makes one piece of several: only one that stops them. */
 export const gathers = ({ gather = 1, passage = 'stop' }: { readonly gather?: number | undefined; readonly passage?: string | undefined }) => (passage === 'stop' ? gather : 1);
+/** How many pieces a machine makes of each one: only where they stop. */
+export const spreads = ({ spread = 1, passage = 'stop' }: { readonly spread?: number | undefined; readonly passage?: string | undefined }) => (passage === 'stop' ? spread : 1);
 /** The shapes that show it: flat on top, straight sides. */
 export const MARKED_SHAPES: readonly PartShape[] = ['cube', 'cylinder', 'polygon'];
 /** The way a pusher sends the pieces, by its quarter turns: its back (−z as modelled), as [x, z]. */

@@ -1,5 +1,5 @@
 import type { Entity, Mechanism } from '../content/room';
-import { ARM_STEPS, beltSpot, gathers, LIFT_HIGH, LIFT_WAYS, liftAt, PART_MARKS, PUSH_PAST, PUSH_WAYS, PUSHED, SENSED_TINT, type PartShape } from '../content/parts';
+import { ARM_STEPS, beltSpot, gathers, LIFT_HIGH, LIFT_WAYS, liftAt, PART_MARKS, PUSH_PAST, PUSH_WAYS, PUSHED, SENSED_TINT, spreads, type PartShape } from '../content/parts';
 import { mobileRobot } from '../content/mobile-robots';
 import { GRAVITY, isSlope, surfaceUnderRect } from './terrain';
 
@@ -833,6 +833,23 @@ export class PartFlow {
       station.clock = 0;
       Object.assign(part, { state: 'falling', host: -1, fall: 0, time: 0, belt: -1 });
       this.put(entity.id, false);
+      return true;
+    }
+    const makes = spreads(mechanism);
+    if (makes > 1 && share >= 1) {
+      // The others come from those that wait at the same arrival, inside the first: they leave one by one.
+      if (before < 1) for (let k = 1; k < makes; k++) {
+        const more = this.parts.find(other => other.state === 'waiting' && other.source === part.source);
+        if (!more) break;
+        const { shape, marks, color, base, yaw, belt } = part;
+        Object.assign(more, { state: 'station', host: index, done: index, shape, marks, color, base, yaw, belt, fall: 0, time: 0 });
+        for (const axis of [0, 1, 2] as const) more.at[axis] = part.at[axis];
+      }
+      const room: Position = [part.size * 1.2, part.size, part.size * 1.2];
+      if (this.parts.some(other => other.state !== 'waiting' && other.state !== 'arm' && !(other.state === 'station' && other.host === index) && this.meets(other, part.at, room))) return before < 1;
+      Object.assign(part, { state: 'belt', host: -1, time: 0 });
+      station.part = this.parts.findIndex(other => other.state === 'station' && other.host === index);
+      if (station.part < 0) { station.clock = station.held = 0; this.put(entity.id, false); }
       return true;
     }
     if (share >= 1) {

@@ -711,6 +711,8 @@ const mechanisms = z.discriminatedUnion('type', [
     mark: z.optional(z.enum(PART_MARKS)),
     /** Lot USINE-3: how many pieces it takes to make one (a carton of four). Only where they stop. Absent: one. */
     gather: z.optional(int(2, 12)),
+    /** Lot USINE-3: how many pieces it makes of each one (a carton of four, opened), of those that wait at its arrival. Only where they stop. Absent: one. */
+    spread: z.optional(int(2, 12)),
     /** Lot USINE-3: the pieces a machine that pushes takes off the belt; the others go on. Absent: all. */
     part: z.optional(z.enum(PART_SHAPES)), partColor: z.optional(z.string().check(z.regex(/^#[0-9a-f]{6}$/))) }),
   /**

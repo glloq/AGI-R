@@ -396,6 +396,51 @@ const rounder: Model = {
   },
 };
 
+/** A hood comes down on a carton, shakes it open, and goes up from the pieces that were in it. */
+const opener: Model = {
+  size: [1.2, 1.9, 1.2],
+  build(color) {
+    const c = shades(color);
+    const m = new Mesher();
+    feet(m, 1.2, 0.6);
+    for (const side of [-1, 1] as const) {
+      m.box([0, 0.36, side * 0.52], [1.16, 0.52, 0.12], c.base);
+      m.box([side * 0.42, 1.14, -0.52], [0.1, 1.06, 0.1], c.dark);
+    }
+    m.box([0, 1.72, -0.24], [1.0, 0.18, 0.68], c.base);
+    m.prism([0, 0, 0], 1, 1.44, 1.64, 0.08, 8, darkSteel);
+    // The flattened cartons, on their edge in the bin behind.
+    m.box([0, 0.68, -0.5], [0.66, 0.1, 0.18], darkSteel);
+    for (let k = 0; k < 3; k++) m.box([0.03 * (k - 1), 0.92 - k * 0.03, -0.56 + k * 0.05], [0.5, 0.42, 0.018], k % 2 ? rgb('#b98a4e') : straw);
+    m.box([0.34, 0.46, 0.585], [0.24, 0.18, 0.012], darkSteel);
+    m.face([0.31, 0.47, 0.591 + skin], [0.14, 0.1, 0], 2, 1, glass);
+    m.face([0.42, 0.49, 0.591 + skin], [0.03, 0.03, 0], 2, 1, green);
+    m.face([0.42, 0.44, 0.591 + skin], [0.03, 0.03, 0], 2, 1, alarm);
+    warning(m, -0.54, 0.14, 0.18, 0.07, 0.58);
+    const hood = new Mesher();
+    hood.prism([0, 0, 0], 1, 0.36, 0.72, 0.045, 8, white);
+    hood.box([0, 0.35, 0], [0.44, 0.04, 0.44], darkSteel);
+    for (const side of [-1, 1] as const) {
+      hood.box([side * 0.2, 0.17, 0], [0.025, 0.33, 0.425], c.light);
+      hood.box([0, 0.17, side * 0.2], [0.375, 0.33, 0.025], c.light);
+      hood.face([0, 0.2, side * (0.2125 + skin)], [0.22, 0.14, 0], 2, side, glass);
+      hood.box([0, 0.03, side * 0.216], [0.44, 0.03, 0.012], hazard);
+    }
+    return [m, hood, ...Array.from({ length: 5 }, () => puff(0.022, straw))];
+  },
+  pose({ share }, out) {
+    const down = hold(share, 0.04, 0.98, 0.2);
+    const shake = share > 0.28 && share < 0.74 ? 0.018 * Math.sin((share - 0.28) * 90) : 0;
+    place(out[0]!, 0, 0, 0);
+    place(out[1]!, shake, 0.96 - 0.445 * down, 0);
+    for (let k = 0; k < 5; k++) {
+      const t = (share * 6 + k / 5) % 1, a = k * 2.5;
+      const far = 0.24 + 0.16 * t;
+      place(out[2 + k]!, far * Math.cos(a), 0.62 + 0.5 * t - 0.8 * t * t, far * Math.sin(a), Y, 6 * t, share > 0.3 && share < 0.74 ? 1 - 0.5 * t : HIDDEN);
+    }
+  },
+};
+
 /** Takes a cap from the pile behind the belt, brings it over the piece and screws it in. */
 const PILE = -0.36;
 const assembler: Model = {
@@ -734,7 +779,7 @@ const counter: Model = {
 };
 
 /** Read by Meshs too (`mesh-asset/machine-source.ts`). */
-export const models = { 'part-assembler': assembler, 'pallet-wrapper': wrapper, 'carton-strapper': strapper, 'part-rounder': rounder, 'part-drill': drill, 'laser-marker': laser, 'part-labeller': labeller, 'carton-packer': packer, 'part-pusher': pusher, 'part-gate': gate, 'part-welder': welder, 'part-scale': scale, 'part-lift': lift } as const;
+export const models = { 'carton-opener': opener, 'part-assembler': assembler, 'pallet-wrapper': wrapper, 'carton-strapper': strapper, 'part-rounder': rounder, 'part-drill': drill, 'laser-marker': laser, 'part-labeller': labeller, 'carton-packer': packer, 'part-pusher': pusher, 'part-gate': gate, 'part-welder': welder, 'part-scale': scale, 'part-lift': lift } as const;
 
 export const decorLot39Builders = {
   'part-sensor': partSensor, 'safety-mat': safetyMat, 'utility-post': utilityPost, 'count-display': still(counter),

@@ -589,6 +589,7 @@ const kitAssetLabels = {
   'laser-marker': { label: 'Marqueur laser', size: [1, 1.6, 1], category: 'mécanisme' },
   'carton-strapper': { label: 'Cercleuse', size: [1, 1.7, 1.2], category: 'mécanisme' },
   'part-rounder': { label: 'Arrondisseuse', size: [1, 1.8, 1.1], category: 'mécanisme' },
+  'carton-opener': { label: 'Déballeuse', size: [1.2, 1.9, 1.2], category: 'mécanisme' },
   'part-assembler': { label: 'Poste d’assemblage', size: [0.9, 1.7, 1.1], category: 'mécanisme' },
   'pallet-wrapper': { label: 'Filmeuse', size: [1.4, 1.9, 1.7], category: 'mécanisme' },
   'part-labeller': { label: 'Étiqueteuse', size: [0.9, 1.5, 1], category: 'mécanisme' },

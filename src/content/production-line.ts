@@ -1,7 +1,7 @@
 import { PART_WORDS, sortedWords } from './builtin-logic';
 import { isPartSensor } from './part-sensors';
 import { motionCycle } from './motion-cycle';
-import { beltSpot, gathers, LIFT_HIGH, LIFT_WAYS, PUSH_PAST, PUSH_WAYS } from './parts';
+import { beltSpot, gathers, LIFT_HIGH, LIFT_WAYS, PUSH_PAST, PUSH_WAYS, spreads } from './parts';
 import type { Entity, Mechanism, Room } from './room';
 import { isLogic, quoted, ruleSentences } from './wiring-reading';
 
@@ -328,7 +328,7 @@ export function productionLines(room: LineRoom): ProductionLine[] {
       case 'part-station': if (m.passage === 'wrap') return made('station', 'Filmeuse', first.label, ['Filme le chargement du véhicule arrêté dessous', 'Le dit quand c’est fini']);
         if (m.passage === 'push') return made('station', 'Pousseur', first.label, [`Pousse ${sortedWords(m)} hors du tapis, vers son dos`, 'Laisse passer les autres']);
         if (m.passage === 'lift') return made('station', 'Élévateur', first.label, [`Monte chaque pièce en ${n(m.seconds)} s`, 'La pose devant lui, sur le tapis du haut']);
-        return made('station', 'Machine', first.label, [...(gathers(m) > 1 ? [`Réunit ${gathers(m)} pièces en une`] : []), `${{ stop: gathers(m) > 1 ? 'La travaille' : 'Arrête chaque pièce', top: 'La pièce tombe dedans par le dessus :', through: 'La pièce la traverse sans s’arrêter, en au moins' }[m.passage ?? 'stop']} ${n(m.seconds)} s`, m.shape || m.color ? `La rend ${[m.shape ? `en ${PART_WORDS[m.shape]}` : '', m.color ? 'd’une autre couleur' : ''].filter(Boolean).join(', ')}` : 'La rend sans la changer']);
+        return made('station', 'Machine', first.label, [...(gathers(m) > 1 ? [`Réunit ${gathers(m)} pièces en une`] : []), ...(spreads(m) > 1 ? [`D’une pièce, en fait ${spreads(m)}`] : []), `${{ stop: gathers(m) > 1 ? 'La travaille' : 'Arrête chaque pièce', top: 'La pièce tombe dedans par le dessus :', through: 'La pièce la traverse sans s’arrêter, en au moins' }[m.passage ?? 'stop']} ${n(m.seconds)} s`, m.shape || m.color ? `La rend ${[m.shape ? `en ${PART_WORDS[m.shape]}` : '', m.color ? 'd’une autre couleur' : ''].filter(Boolean).join(', ')}` : 'La rend sans la changer']);
       case 'part-arm': return made('arm', m.from ? 'Bras à fourches' : 'Bras', first.label, m.from
         ? [`Porte chaque palette pleine sur ${m.onto.map(id => quoted(name(id))).join(' ou ')}, en ${n(m.seconds)} s`, `Plein à ${count(m.columns * m.rows, 'palette')}`, ...(m.empties?.length ? [`Range les palettes vides de ${m.empties.map(id => quoted(name(id))).join(' ou ')}`] : []), 'Attend si R-01 est à la place de la palette']
         : [`Pose chaque pièce sur ${m.onto.map(id => quoted(name(id))).join(' ou ')}, en ${n(m.seconds)} s`, ...(m.onto.every(id => byId.get(id)?.mechanism?.type === 'conveyor') ? ['Attend si la place est prise sur le tapis'] : [`Plein à ${count(m.columns * m.rows * m.layers, 'pièce')}`]), 'Attend si R-01 est à la place de la pièce']);

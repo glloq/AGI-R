@@ -127,6 +127,12 @@ export function partsSection(entity: Entity, update: Update, room?: Room, edit?:
       section.append(count);
       if (mechanism.gather) section.append(hint('Elle prend les pièces une à une, puis travaille la dernière, qui repart à la place de toutes. Sa sortie ne s’allume que pour celle-là.'));
     }
+    if ((mechanism.passage ?? 'stop') === 'stop') {
+      const count = pick('Rend', 'spread', String(mechanism.spread ?? ''), [['', 'Une pièce'], ...Array.from({ length: 11 }, (_, k) => [String(k + 2), `${k + 2} pièces, l’une après l’autre`] as const)]);
+      count.querySelector('select')!.onchange = event => write({ spread: Number((event.target as HTMLSelectElement).value) || undefined });
+      section.append(count);
+      if (mechanism.spread) section.append(hint('Les pièces en plus sont prises parmi celles qui attendent à l’arrivée. S’il en manque, elle en rend moins et la ligne continue.'));
+    }
     section.append(pick('En ressort', 'shape', mechanism.shape ?? '', [['', 'La même forme'], ...shapes]));
     section.append(pick('Couleur', 'color', mechanism.color ? 'set' : '', [['', 'La même couleur'], ['set', 'Repeinte en']]));
     const select = section.querySelector<HTMLSelectElement>('[data-parts="color"]')!;
