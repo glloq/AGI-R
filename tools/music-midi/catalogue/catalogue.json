@@ -1217,6 +1217,37 @@
           "volume": 0.68
         }
       ]
+    },
+    {
+      "id": "samba-des-conges",
+      "titre": "Samba des congés",
+      "famille": "Samba légère",
+      "fichier": "08-grooves/samba-des-conges.mid",
+      "bpm": 136,
+      "temps": 96,
+      "pistes": 4,
+      "octets": 7353,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.12,
+      "arrangement": [
+        {
+          "instrument": "marimba",
+          "volume": 0.92
+        },
+        {
+          "instrument": "piano",
+          "volume": 0.8
+        },
+        {
+          "instrument": "basse",
+          "volume": 1.04
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.78
+        }
+      ]
     }
   ]
 }
