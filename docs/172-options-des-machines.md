@@ -4,7 +4,7 @@ Demande de greg (2026-12-23) : des machines de production pour les cubes, une ar
 
 ## Options sur le mesh
 
-- Champ facultatif `fittings` d'une machine (`part-station`, `part-source`) : `cabinet`, `power`, `extract`, `gas`, `water`, `air`, `drain`, `vacuum`, `oil`, `data`, `beacon`, chacun avec un côté (`back`, `front`, `top`). Pas de migration.
+- Champ facultatif `fittings` d'une machine (`part-station`, `part-source`) : `cabinet`, `power`, `extract`, `gas`, `water`, `air`, `drain`, `vacuum`, `oil`, `data`, `beacon`, `desk`, `guard`, chacun avec un côté (`back`, `front`, `top`). Pas de migration.
 - Dessin : `rendering/kit/fittings.ts`, ajouté à la géométrie de la machine (`machine-rig.ts`). Aucun appel de dessin en plus, environ 330 triangles pour tout, rien si aucune option.
 - L'armoire est fermée : son intérieur reste à faire. Elle arrête R-01 (`fitting-place.ts`, `fittingBodies`).
 - Inspecteur, « Options et branchements » : une case et un côté par option, puis, pour chaque point, la liste des objets qui ont le même (le plus proche d'abord) et « Brancher » / « Débrancher ». Un choix « par le haut » ou « par le sol ».
@@ -35,6 +35,9 @@ Demande de greg (2026-12-23, 20 h 01) : « chercher à prévoir tous les branche
 | Four, soudure | électricité, extraction, gaz |
 | Marqueur laser | électricité, extraction, réseau |
 | Étiqueteuse, assemblage | électricité, air, réseau |
+| Scie à cubes | électricité, extraction, eau, évacuation |
+| Marqueuse de dés | électricité, air, huile |
+| Presse à injecter | électricité, eau, évacuation, huile |
 | Portique de contrôle, balance | électricité, réseau |
 | Mise en carton | électricité, air, vide |
 | Déballeuse | électricité, extraction, vide |
@@ -46,12 +49,12 @@ Demande de greg (2026-12-23, 20 h 01) : « chercher à prévoir tous les branche
 - La borne a les neuf points : quatre devant, quatre sur ses côtés, l'extraction dessus. La baie serveur, la baie de calcul et le panneau de brassage donnent le réseau ; le transformateur et l'onduleur, l'électricité ; la grille de caniveau, l'évacuation.
 - Presse, élévateur et pousseur n'ont rien derrière leurs points : une petite plaque les porte (`open` du modèle).
 - Dans la fiche, les points habituels de la machine sont en tête, les autres repliés sous « Autres branchements ».
-- Un niveau déjà fait garde ses machines telles quelles. Depuis le lot 31, un niveau peut avoir 128 tracés, assez pour tout brancher : l'Usine en compte 56 une fois toutes ses machines reliées, l'atelier des cubes 60. La fiche dit combien de points sont branchés, sur la machine et dans le niveau.
+- Un niveau déjà fait garde ses machines telles quelles. Depuis le lot 31, un niveau peut avoir 128 tracés, assez pour tout brancher : l'Usine en compte 58 une fois toutes ses machines reliées, l'atelier des cubes 60. La fiche dit combien de points sont branchés, sur la machine et dans le niveau.
 
 ## Tapis, station de charge et terminal (lot 26)
 
 - Un **tapis plat** peut avoir un **moteur** sur le côté, près de son arrivée, avec deux points : électricité et réseau. Il se coche dans la fiche du tapis, « Options et branchements ». Les tapis des lignes prêtes l'ont déjà ; un tapis posé seul n'en a pas, car un niveau peut en avoir beaucoup, et « Toutes les machines » n'en ajoute pas.
-- Le moteur suit la longueur, la largeur et le sens du tapis, et son tuyau avec lui. Il est dans le modèle du tapis : aucun appel de dessin en plus. Un tapis en pente n'en a pas ; un tronçon plat d'un tapis tracé par points garde le sien quand la ligne est modifiée.
+- Le moteur suit la longueur, la largeur et le sens du tapis, et son tuyau avec lui. Il est dans le modèle du tapis : aucun appel de dessin en plus. Sur un tapis en pente, il est du côté haut, sous la bande (lot 34). Un tronçon d'un tapis tracé par points garde le sien quand la ligne est modifiée ; un tapis incliné à la main n'en a pas.
 - **Station de charge d'AGV** (`agv-dock`) : un meuble devant lequel un véhicule s'arrête ; l'attente est une étape de son trajet. Avec le **terminal de ligne**, elle se branche comme une machine (électricité, réseau).
 - La fiche d'une borne ou d'une autre source montre maintenant ses points, et ce qui est branché sur chacun.
 
@@ -192,11 +195,23 @@ La première finit la ligne de tri et d'emballage, la seconde commence la ligne 
 
 « S'arrête quand on la coupe », sous un point branché : la borne devient un interrupteur que R-01 actionne (poignée et voyants), et la machine ne marche que tant qu'elle est en marche. C'est un lien ordinaire de la borne vers « marche » (`content/fitting-supply.ts`), lu et changé dans Orchestrer ; s'il y a déjà une commande, les deux sont demandées (porte ET). Rien ne circule dans le câble : débrancher retire le lien.
 
+## Presse à injecter (lot 33)
+
+`cube-molder` : une arrivée (`part-source`) posée au sol, à cheval sur le tapis. Le moule se ferme, la vis pousse, le moule s'ouvre et la pièce tombe ; un cycle dure `every`. Sa place sur le tapis se choisit comme celle d'une machine.
+
+`standing` et `mouthOf` (`content/parts.ts`) disent d'où tombe la pièce : dans la machine, à 65 % de sa hauteur, au lieu de dessous. Elle a ses points (électricité, eau, évacuation, huile) ; une bouche au plafond n'en a toujours pas d'office.
+
+Ligne prête : `prefab:mold-line`, « Mouler et contrôler ».
+
+## Pupitre et grille de protection (lot 35)
+
+Deux options de plus : `desk`, un écran sur pied, et `guard`, une grille jaune sur toute la largeur. Devant par défaut, ou derrière. Ils sont dans le mesh de la machine et ne commandent rien ; R-01 contourne le pupitre, comme l'armoire. Une bouche au plafond n'en a pas. Dans l'atelier des cubes : une grille devant la perceuse et l'arrondisseuse, un pupitre devant le laser.
+
 ## Usine
 
 Un marqueur laser suit le refroidissement (étape 7 ; le terminal en montre neuf). Quatre bornes contre le mur nord, douze branchements, quatre armoires (broyeur, four et les deux bras), et un capteur à la sortie du marquage qui allume le voyant « Palettisation » du terminal et fait avancer un compteur.
 
-Les deux tapis de la chaîne ont leur moteur, et le terminal, l'électricité et le réseau (lot 27).
+Les deux tapis de la chaîne ont leur moteur, et le terminal, l'électricité et le réseau (lot 27). L'AGV des palettes a sa station de charge dans la réserve, avec sa borne (lot 32).
 
 ## Limites
 

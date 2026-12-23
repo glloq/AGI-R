@@ -89,6 +89,9 @@ export function cubesRoom(): Room {
     thing({ id: 'agv-plein', label: 'AGV plein sous le bras', position: [8.05, 0.8, SORTING], size: [1.2, 1.4, 1.2], color: '#4cd9ff', solid: false, mechanism: { type: 'zone', vehicle: 'full' } }),
     thing({ id: 'dechargement', label: 'Déchargement des cartons', position: [8.05, 0.8, 5], size: [1.2, 1.4, 1.2], color: '#4cd9ff', solid: false, mechanism: { type: 'part-exit' } }),
   ] };
+  // A guard before what cuts, a desk where the lots are made.
+  const BEFORE: Record<string, Fitting[]> = { 'part-drill': [{ kind: 'guard' }], 'part-rounder': [{ kind: 'guard' }], 'laser-marker': [{ kind: 'desk' }] };
+  room = { ...room, entities: room.entities.map(entity => (BEFORE[entity.model ?? ''] ? { ...entity, fittings: [...entity.fittings ?? [], ...BEFORE[entity.model!]!] } as Entity : entity)) };
   // Every machine has all the points it needs one day; only some are plugged.
   room = { ...room, entities: room.entities.map(entity => ({ ...entity, ...usualFittings(entity, entity.fittings) }) as Entity) };
   const rounder = room.entities.find(entity => entity.model === 'part-rounder')!.id;

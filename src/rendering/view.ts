@@ -66,7 +66,7 @@ function workOf(entity: Entity, world: World): RigWork | undefined {
   const { parts } = world;
   if (!parts || !lineMachine(entity)) return undefined;
   const { id } = entity;
-  if (entity.mechanism?.type === 'part-source') return { on: world.active(id) };
+  if (entity.mechanism?.type === 'part-source') return standing(entity) ? { on: world.inputValue(id, 'in') !== false, share: parts.making(id) } : { on: world.active(id) };
   if (entity.mechanism?.type === 'part-arm') return { on: true, hand: parts.armPose(id)?.hand };
   return { on: world.inputValue(id, 'in') !== false, share: parts.working(id)?.share };
 }
@@ -132,6 +132,7 @@ import { kitAssetRules, type KitAssetRule } from '../content/asset-kit';
 import { hasRoomSight } from '../content/room-sight-rule';
 import type { RoomSight } from '../content/room-sight';
 import { capsuleScale } from '../content/capsule';
+import { standing } from '../content/parts';
 import type { CapsuleMaterials, CapsuleVisual } from './capsule-visual';
 
 export interface RobotLook extends PhotoAim {

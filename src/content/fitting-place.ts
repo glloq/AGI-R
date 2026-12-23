@@ -11,29 +11,31 @@ type V3 = [number, number, number];
 export type FittingSide = (typeof FITTING_SIDES)[number];
 export type { PortKind };
 export interface Fitting { readonly kind: FittingKind; readonly side?: FittingSide | undefined }
-export const sideOf = ({ kind, side }: Fitting): FittingSide => side ?? (kind === 'extract' ? 'top' : 'back');
+export const sideOf = ({ kind, side }: Fitting): FittingSide => side ?? (kind === 'extract' ? 'top' : kind === 'desk' || kind === 'guard' ? 'front' : 'back');
 
 /** Whether this machine takes options: it works on the pieces of a line and has the kit's look. */
 export const fittable = (entity: Pick<Entity, 'model' | 'mechanism'>) => !!entity.model && ['part-station', 'part-source', 'part-arm'].includes(entity.mechanism?.type ?? '');
 /** An arm turns over its foot: its options stay low, behind or in front of it, under its beams. */
 export const footed = (entity: Pick<Entity, 'mechanism'>) => entity.mechanism?.type === 'part-arm';
 
-/** A flat belt takes a motor on one of its sides, which holds its points (lot 26); one that slopes has none. */
-export const driven = (entity: Pick<Entity, 'mechanism' | 'slope' | 'tilt'>) => entity.mechanism?.type === 'conveyor' && !entity.slope && !entity.tilt;
+/** A belt takes a motor on one of its sides, which holds its points (lot 26); one tilted by hand has none. */
+export const driven = (entity: Pick<Entity, 'mechanism' | 'tilt'>) => entity.mechanism?.type === 'conveyor' && !entity.tilt;
 /** What a belt is plugged to. */
 export const BELT_PORTS = ['power', 'data'] as const satisfies readonly PortKind[];
 /** The motor of a belt: along it, up, and how far it stands out (m). */
 export const MOTOR: V3 = [0.3, 0.16, 0.13];
-/** The middle of that motor, near the end the belt goes to, and the way out of it, in the frame of the belt. */
-export function motorPlace([w, h, d]: Readonly<V3>, axis: 'x' | 'z', side: FittingSide): { at: V3; normal: V3 } {
+/** The middle of that motor, near the end the belt goes to (the high one of a slope), and the way out of it, in the frame of the belt. */
+export function motorPlace([w, h, d]: Readonly<V3>, axis: 'x' | 'z', side: FittingSide, slope?: Entity['slope']): { at: V3; normal: V3 } {
   const [run, across] = axis === 'x' ? [w, d] : [d, w];
   const way = side === 'front' ? 1 : -1;
-  const along = Math.max(0, run / 2 - 0.35), out = way * (across + MOTOR[2]) / 2, y = h / 2 - 0.13;
+  const near = Math.max(0, run / 2 - 0.35), along = slope?.startsWith('-') ? -near : near, out = way * (across + MOTOR[2]) / 2;
+  // Under the band where it is, and never lower than the foot of a slope.
+  const y = slope ? Math.max((MOTOR[1] - h) / 2, h * near / run - 0.13) : h / 2 - 0.13;
   return axis === 'x' ? { at: [along, y, out], normal: [0, 0, way] } : { at: [out, y, along], normal: [way, 0, 0] };
 }
 /** A point of a belt, on the face of its motor. */
-export function beltPlace({ kind, side }: Fitting, size: Readonly<V3>, axis: 'x' | 'z'): { at: V3; normal: V3 } {
-  const { at, normal } = motorPlace(size, axis, side ?? 'back');
+export function beltPlace({ kind, side }: Fitting, size: Readonly<V3>, axis: 'x' | 'z', slope?: Entity['slope']): { at: V3; normal: V3 } {
+  const { at, normal } = motorPlace(size, axis, side ?? 'back', slope);
   const face = at.map((value, k) => value + normal[k]! * MOTOR[2] / 2) as V3;
   face[axis === 'x' ? 0 : 2] += kind === 'data' ? -0.08 : 0.07;
   return { at: face, normal };
@@ -64,6 +66,8 @@ export function fittingPlace(fitting: Fitting, [w, h, d]: Readonly<V3>, foot = f
   if (fitting.kind === 'cabinet') return { at: [-0.25 * w, -0.08 * h, side === 'front' ? d / 2 : -d / 2], normal: NORMALS[side] };
   // The foot of its pole, clear of the cabinet and above the points.
   if (fitting.kind === 'beacon') return { at: [0.45 * w, -0.17 * h, side === 'front' ? d / 2 : -d / 2], normal: NORMALS[side] };
+  // On the floor before the machine: a desk by its corner, a guard all along.
+  if (!isPort(fitting.kind)) return { at: [fitting.kind === 'desk' ? 0.32 * w : 0, -h / 2, side === 'back' ? -d / 2 : d / 2], normal: NORMALS[side === 'back' ? 'back' : 'front'] };
   const [x, up] = SPOTS[fitting.kind];
   return { at: side === 'top' ? [x * w, h / 2, (fitting.kind === 'extract' ? -0.2 : -0.35) * d] : [x * w, up * h, side === 'front' ? d / 2 : -d / 2], normal: NORMALS[side] };
 }
@@ -84,15 +88,19 @@ export function placed(entity: Box, at: Readonly<V3>, normal: Readonly<V3>) {
 /** The box in the object's own axes: a quarter turn swaps its sides. */
 export const own = (entity: Box): V3 => (visualQuarterTurns(entity) % 2 ? [entity.size[2], entity.size[1], entity.size[0]] : [...entity.size] as V3);
 
-/** What the options add to the collisions of a machine: its cabinet, as wide as it is drawn. */
+/** The foot of a desk: how wide it is, how high its screen, and how far it stands out (m). */
+export const DESK: V3 = [0.26, 1.34, 0.32];
+/** What the options add to the collisions of a machine: its cabinet and its desk, as wide as they are drawn. */
 export function fittingBodies(entity: Entity): Entity[] {
-  const cabinet = fittable(entity) ? entity.fittings?.find(item => item.kind === 'cabinet') : undefined;
-  if (!cabinet || !entity.solid || entity.angle) return [entity];
+  const stands = fittable(entity) ? (entity.fittings ?? []).filter(item => item.kind === 'cabinet' || item.kind === 'desk') : [];
+  if (!stands.length || !entity.solid || entity.angle) return [entity];
   const local = own(entity);
   const foot = footed(entity);
-  const size = cabinetSize(local, foot);
-  const { at, normal } = fittingPlace(cabinet, local, foot);
-  const box = placed(entity, at.map((value, axis) => value + normal[axis]! * size[2] / 2) as V3, normal);
   const swapped = visualQuarterTurns(entity) % 2 === 1;
-  return [entity, { id: `${entity.id}#cabinet`, label: entity.label, shape: 'box', color: entity.color, solid: true, position: box.at, size: swapped ? [size[2], size[1], size[0]] : size } as Entity];
+  return [entity, ...stands.map(item => {
+    const size = item.kind === 'desk' ? DESK : cabinetSize(local, foot);
+    const { at, normal } = fittingPlace(item, local, foot);
+    const box = placed(entity, [at[0], at[1] + (item.kind === 'desk' ? size[1] / 2 : 0), at[2] + normal[2] * size[2] / 2], normal);
+    return { id: `${entity.id}#${item.kind}`, label: entity.label, shape: 'box', color: entity.color, solid: true, position: box.at, size: swapped ? [size[2], size[1], size[0]] : [...size] } as Entity;
+  })];
 }

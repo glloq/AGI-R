@@ -99,6 +99,20 @@ describe('the options of a machine (USINE-3)', () => {
     const all = fittingsMesh([{ kind: 'cabinet' }, { kind: 'power' }, { kind: 'extract' }, { kind: 'gas' }, { kind: 'water' }, { kind: 'air' }], [1.4, 1.8, 1.1]);
     expect(all.triangles).toBeLessThan(600);
   });
+
+  it('may have a desk and a guard on the floor before it, that plug to nothing', () => {
+    const [, fitted] = room([press({ fittings: [{ kind: 'desk' }, { kind: 'guard' }] })]).entities;
+    expect(portsOf(fitted!)).toEqual([]);
+    // R-01 goes round the desk; the guard is against the machine.
+    expect(fittingBodies(fitted!).map(item => item.id)).toEqual(['presse', 'presse#desk']);
+    const [, foot] = fittingBodies(fitted!);
+    expect(foot!.position[1] - foot!.size[1] / 2).toBeCloseTo(fitted!.position[1] - fitted!.size[1] / 2, 5);
+    expect(fittingsFor(fitted!)).toEqual(expect.arrayContaining(['desk', 'guard']));
+    expect(fittingsMesh([{ kind: 'desk' }, { kind: 'guard' }], [2, 1.5, 1.14]).triangles).toBeLessThan(400);
+    // A mouth in the ceiling has no floor before it.
+    expect(fittingsFor(createPiece(room([]), 'kit:part-chute'))).not.toContain('guard');
+    expect(fittingsFor(createPiece(room([]), 'kit:cube-molder'))).toContain('guard');
+  });
 });
 
 describe('everything plugged in one click (USINE-3)', () => {
@@ -206,6 +220,26 @@ describe('the units that feed the posts, and the dice (USINE-3)', () => {
     expect([halves >= 2, welded]).toEqual([true, true]);
   });
 
+  it('moulds cubes inside a machine that stands over the belt', () => {
+    const now = roomSchema.parse(insertPrefab(room([]), 'mold-line', [0, 0, 0]));
+    const molder = now.entities.find(entity => entity.model === 'cube-molder')!;
+    expect(molder.fittings?.map(item => item.kind)).toEqual(['power', 'water', 'drain', 'oil']);
+    const world = new World(now);
+    let first = 0, out = false, share = 0;
+    for (let k = 0; k < 60 * 40 && !out; k++) {
+      world.step(0, 0, 1 / 60);
+      const falling = world.parts!.parts.find(part => part.state === 'falling');
+      if (falling && !first) { first = falling.at[1]; share = world.parts!.making(molder.id)!; }
+      out = world.parts!.parts.some(part => part.state === 'belt' && part.at[0] > 2);
+    }
+    // It falls from inside its box, above the belt (0.5 m), and the next piece starts then.
+    expect(first).toBeGreaterThan(0.9);
+    expect(first).toBeLessThan(1.2);
+    expect(share).toBeLessThan(0.05);
+    expect(out).toBe(true);
+    expect(productionLines(now).flatMap(line => line.warnings)).toEqual([]);
+  });
+
   it('makes dice of balls', () => {
     const now = roomSchema.parse(insertPrefab(room([]), 'dice-line', [0, 0, 0]));
     const world = new World(now);
@@ -254,11 +288,28 @@ describe('the motor of a belt (USINE-3)', () => {
     expect(get(wider.room, id).fittings).toEqual([{ kind: 'power' }]);
   });
 
-  it('is only on a belt that was given one: a level may have many; a slope has none', () => {
+  it('is only on a belt that was given one: a level may have many; one tilted by hand has none', () => {
     const now = room([belt(), post()]);
     expect(wirable(now)).toEqual([]);
     expect(wire(now, ['tapis']).laid).toBe(1);
-    expect(portsOf({ ...get(now, 'tapis'), slope: '+x', fittings: [{ kind: 'power' }] } as Entity)).toEqual([]);
+    expect(portsOf({ ...get(now, 'tapis'), tilt: [0.2, 0, 0], fittings: [{ kind: 'power' }] } as unknown as Entity)).toEqual([]);
+  });
+
+  it('is under the band at the high end of a slope, and is plugged there', async () => {
+    await loadAllKitAssets();
+    const sizes = { x: [3, 1.2, 0.6], z: [0.6, 1.2, 3] } as const;
+    for (const slope of ['+x', '-x', '+z', '-z'] as const) {
+      const axis = slope[1] as 'x' | 'z', k = axis === 'x' ? 0 : 2;
+      const ramp = belt({ position: [0, 0.6, 0], size: sizes[axis], shape: 'ramp', slope, solid: false, mechanism: { type: 'conveyor', axis, speed: 0.6 } });
+      const now = room([ramp, post()]);
+      const [port] = portsOf({ ...get(now, 'tapis'), fittings: [{ kind: 'power' }] });
+      expect(Math.sign(port!.at[k]), slope).toBe(slope[0] === '+' ? 1 : -1);
+      // The band is at 1.06 m there; its motor hangs just below.
+      expect(port!.at[1], slope).toBeCloseTo(0.93, 2);
+      expect(wire(now, ['tapis']).laid, slope).toBe(1);
+      const built = (fittings: { kind: 'power' }[]) => buildKitAsset('conveyor', { size: [...sizes[axis]] as [number, number, number], color: '#59636a', slope, mechanism: ramp.mechanism as never, fittings }, true).body.triangles;
+      expect(built([{ kind: 'power' }]), slope).toBeGreaterThan(built([]));
+    }
   });
 
   it('stays within what a model may hold on the longest dressed belt', async () => {
@@ -266,6 +317,7 @@ describe('the motor of a belt (USINE-3)', () => {
     for (const sides of ['guide', 'grid', 'wall'] as const) for (const length of [1, 4, 8, 11]) {
       const spec = { size: [length, 0.2, 0.6] as [number, number, number], color: '#59636a', mechanism: { type: 'conveyor', axis: 'x', speed: 1, sides, legs: 0.6 } as never };
       expect(() => buildKitAsset('conveyor', { ...spec, fittings: [{ kind: 'power' }, { kind: 'data', side: 'front' }] }, true), `${sides} ${length}`).not.toThrow();
+      expect(() => buildKitAsset('conveyor', { ...spec, size: [length, length * 0.4, 0.6], slope: '+x', fittings: [{ kind: 'power' }, { kind: 'data', side: 'front' }] }, true), `${sides} ${length} en pente`).not.toThrow();
     }
   });
 });

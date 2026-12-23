@@ -177,7 +177,7 @@ const bareConveyor: Builder = ({ body }, { size: [w, h, d], color, mechanism, sl
 const conveyor: Builder = (parts, spec) => {
   bareConveyor(parts, spec);
   const { fittings, mechanism, slope, size } = spec;
-  if (fittings?.length && !slope && mechanism?.type === 'conveyor' && parts.body.triangles < 480) motors(parts.body, fittings, size, mechanism.axis);
+  if (fittings?.length && mechanism?.type === 'conveyor' && parts.body.triangles < 480) motors(parts.body, fittings, size, mechanism.axis, slope);
 };
 
 /** Optical table: a breadboard top ruled as a grid, on four legs. */

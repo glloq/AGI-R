@@ -244,6 +244,9 @@ export function usineRoom(): Room {
       zone('r01-sas-nord', 'R-01 derrière la porte nord', [17.6, 1, -9.6], [4.8, 2, 4.6], { type: 'zone' });
       zone('r01-sas-sud', 'R-01 derrière la porte sud', [17.6, 1, 6.7], [4.8, 2, 4.8], { type: 'zone' });
       zone('enlevement', 'Déchargement du camion', [TUNNEL, 1, -1], [2.4, 1.9, 5], { type: 'part-exit' });
+      // It charges where it waits for its pallets, against the wall of the store.
+      put('kit:agv-dock', 'charge-agv', 'Station de charge de l’AGV', [PLACE, STORE - 0.66]);
+      put('kit:utility-post', 'borne-5', 'Borne de branchement', [14.76, STORE - 0.55], {}, 3);
       zone('chargement-agv', 'Chargement de l’AGV en palettes vides', [PLACE, 0.8, STORE], [1.6, 1.4, 1.4], { type: 'part-exit', stock: 'palettes' });
       zone('agv-passe', 'AGV à la porte des palettes', [PLACE, 0.7, -6.9], [1.1, 1.2, 1.7], { type: 'zone', vehicle: 'any' });
       zone('r01-reserve', 'R-01 dans la réserve de palettes', [13.7, 0.9, -8.75], [2.4, 1.6, 3.2], { type: 'zone' });
@@ -409,7 +412,7 @@ export function usineRoom(): Room {
   }, one), made), counted.room);
   // The motors of the two belts of the line, its control desk and the big arm.
   const driven = { ...plugged, entities: plugged.entities.map(entity => (MOTORS.includes(entity.id) ? { ...entity, fittings: [{ kind: 'power' }] } as Entity : entity)) };
-  const wired = ([['chaine-1', 'power', 'borne-2', 'high'], ['chaine-2', 'power', 'borne-3', 'high'], ['terminal-ligne', 'power', 'borne-1', 'floor'], ['terminal-ligne', 'data', 'borne-1', 'floor'], ['fourches', 'power', 'borne-4', 'floor']] as const).reduce((now, [machine, kind, post, way]) => {
+  const wired = ([['chaine-1', 'power', 'borne-2', 'high'], ['chaine-2', 'power', 'borne-3', 'high'], ['terminal-ligne', 'power', 'borne-1', 'floor'], ['terminal-ligne', 'data', 'borne-1', 'floor'], ['fourches', 'power', 'borne-4', 'floor'], ['charge-agv', 'power', 'borne-5', 'floor'], ['charge-agv', 'data', 'borne-5', 'floor']] as const).reduce((now, [machine, kind, post, way]) => {
     const next = plug(now, machine, kind, post, way);
     if (typeof next === 'string') throw new Error(`Usine : ${machine} ${next}`);
     return next;

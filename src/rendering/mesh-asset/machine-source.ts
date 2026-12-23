@@ -112,6 +112,10 @@ const machineCycles: { readonly [K in Extract<MovingMachine, keyof typeof machin
     joints: [slide(1, 'cloche', 'Cloche', 'y')],
     seconds: 3, keys: [0, 0.04, 0.1, 0.17, 0.24, 0.5, 0.78, 0.85, 0.92, 0.98, 1], input: 'loop', at: share => ({ share }), effects: 'les morceaux de carton',
   },
+  'cube-molder': {
+    joints: [slide(1, 'moule-fixe', 'Demi-moule côté buse', 'x'), slide(2, 'moule-mobile', 'Demi-moule côté vérin', 'x'), slide(3, 'vis', 'Vis d’injection', 'x')],
+    seconds: 5, keys: [0, 0.04, 0.08, 0.12, 0.2, 0.26, 0.32, 0.4, 0.55, 0.65, 0.75, 0.85, 0.9, 0.95, 1], input: 'loop', at: share => ({ share }),
+  },
   'cube-saw': {
     joints: [slide(1, 'tete', 'Tête', 'y'), turn(2, 'lame', 'Lame', 'z', 1)],
     seconds: 3, keys: [0, 0.07, 0.14, 0.2, 0.26, 0.32, 0.38, 0.5, 0.6, 0.68, 0.74, 0.8, 0.86, 0.93, 1], input: 'loop', at: share => ({ share, run: share * TURN / 4 }), effects: 'les copeaux',

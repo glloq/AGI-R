@@ -1,4 +1,5 @@
 import { collisionBodies } from './collision-bodies';
+import { standing } from './parts';
 import { FITTING_SIDES, FITTINGS, isPort, type FittingKind } from './fitting-kinds';
 import { BELT_PORTS, beltPlace, driven, fittable, fittingPlace, footed, NORMALS, own, placed, round, type Box, type Fitting, type FittingSide, type PortKind } from './fitting-place';
 import type { Entity, Room } from './room';
@@ -17,12 +18,19 @@ export type { Fitting, FittingSide, PortKind };
 export { fittable, isPort, FITTINGS, FITTING_SIDES, type FittingKind };
 
 export const FITTING_LABELS: Record<FittingKind, string> = {
-  cabinet: 'Armoire électrique', power: 'Électricité', extract: 'Extraction', gas: 'Gaz', water: 'Eau', air: 'Air comprimé', drain: 'Évacuation d’eau', vacuum: 'Vide', oil: 'Huile hydraulique', data: 'Réseau', beacon: 'Colonne lumineuse',
+  cabinet: 'Armoire électrique', power: 'Électricité', extract: 'Extraction', gas: 'Gaz', water: 'Eau', air: 'Air comprimé', drain: 'Évacuation d’eau', vacuum: 'Vide', oil: 'Huile hydraulique', data: 'Réseau', beacon: 'Colonne lumineuse', desk: 'Pupitre', guard: 'Grille de protection',
 };
 export const SIDE_LABELS: Record<FittingSide, string> = { front: 'Devant', back: 'Derrière', top: 'Dessus' };
 
-/** The options this machine can take: an arm holds and moves, it has no use for water, gas or a hood. */
-export const fittingsFor = (entity: Pick<Entity, 'mechanism'>): readonly FittingKind[] => (entity.mechanism?.type === 'conveyor' ? BELT_PORTS : footed(entity) ? ['cabinet', 'power', 'air', 'vacuum', 'oil', 'data'] : FITTINGS);
+/** What an option is for, where its name does not say it. */
+export const FITTING_HINTS: Partial<Record<FittingKind, string>> = {
+  beacon: 'Vert : la machine travaille. Orange : elle attend une pièce, ou de la place pour la sienne. Rouge : elle est arrêtée.',
+  desk: 'Un écran sur pied devant la machine : il arrête R-01, mais ne commande rien. Pour un vrai bouton, « + Arrêt de la ligne ».',
+  guard: 'Une grille sur toute la largeur, posée au sol : un décor, la machine arrête déjà R-01.',
+};
+
+/** The options this machine can take: an arm holds and moves, it has no use for water, gas or a hood; a mouth in the ceiling has no floor before it. */
+export const fittingsFor = (entity: Pick<Entity, 'model' | 'mechanism'>): readonly FittingKind[] => (entity.mechanism?.type === 'conveyor' ? BELT_PORTS : footed(entity) ? ['cabinet', 'power', 'air', 'vacuum', 'oil', 'data'] : entity.mechanism?.type === 'part-source' && !standing(entity) ? FITTINGS.filter(kind => kind !== 'desk' && kind !== 'guard') : FITTINGS);
 /** The places an option can go: a cabinet and a column of lamps stand against a side. */
 export const sidesFor = (kind: FittingKind, entity: Pick<Entity, 'mechanism'>): readonly FittingSide[] => (!isPort(kind) || footed(entity) || entity.mechanism?.type === 'conveyor' ? ['back', 'front'] : ['back', 'front', 'top']);
 
@@ -80,7 +88,7 @@ export function portsOf(entity: Box): Port[] {
   return (entity.fittings ?? []).flatMap(fitting => {
     const { kind } = fitting;
     if (!isPort(kind) || belt && kind !== 'power' && kind !== 'data') return [];
-    const { at, normal } = belt ? beltPlace(fitting, size, belt) : fittingPlace(fitting, size, footed(entity));
+    const { at, normal } = belt ? beltPlace(fitting, size, belt, entity.slope) : fittingPlace(fitting, size, footed(entity));
     return [{ kind, ...placed(entity, at, normal) }];
   });
 }

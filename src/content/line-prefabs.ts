@@ -46,6 +46,20 @@ export const linePrefabs: Readonly<Record<string, Prefab>> = {
     links: switched('start', 'first', 'second', 'source', 'rounder', 'polish', 'arm', 'wash', 'assembler'),
   },
   // A check that finds one bad piece in three, and a pusher that takes them off: a cube goes on only if it is good.
+  // Cubes made on the spot: moulded, cooled, checked.
+  'mold-line': {
+    label: 'Mouler et contrôler',
+    entities: [
+      belt('belt', 'Convoyeur', [0, 0.4, 0], [6.6, 0.2, 0.6], 'x', 0.5),
+      part({ id: 'molder', label: 'Presse à injecter', position: [-2.2, 0.95, 0], size: [1.9, 1.9, 1.1], color: '#3a8f7d', solid: true, model: 'cube-molder',
+        mechanism: { type: 'part-source', shape: 'cube', colors: ['#4cd9ff', '#f2c230', '#5be36b'], count: 10, every: 5, size: 0.24 } }),
+      part({ id: 'cooler', label: 'Tunnel de refroidissement', position: [0.1, 0.75, 0], size: [2, 1.5, 1.14], color: '#4f8fc0', solid: true, model: 'cool-tunnel', mechanism: { type: 'part-station', seconds: 3, passage: 'through' } }),
+      part({ id: 'check', label: 'Portique de contrôle', position: [1.8, 0.65, 0], size: [0.3, 1.3, 1], color: '#4cd9ff', solid: true, model: 'check-gantry', mechanism: { type: 'part-station', seconds: 1, passage: 'through' } }),
+      exit('exit', 'Enlèvement des cubes', [2.9, 0.8, 0]),
+      part({ id: 'start', label: 'Marche de la ligne', position: [-1, 0.7, 0.45], size: [0.16, 0.16, 0.08], color: '#35c46a', solid: false, mechanism: { type: 'switch', initial: true } }),
+    ],
+    links: switched('start', 'belt', 'molder', 'cooler', 'check'),
+  },
   // One cube makes two halves, then two halves make a cube again.
   'saw-line': {
     label: 'Scier et souder',
