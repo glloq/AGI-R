@@ -1,3 +1,4 @@
+import { hiddenEntries } from '../content/catalog-sections';
 import { insertPrefab, prefabLibrary } from '../content/prefabs';
 import { describeError } from '../content/validation-messages';
 import { createClosedRoom } from '../content/room-builder';
@@ -218,6 +219,7 @@ export function mountEditor(host: HTMLElement, input: HTMLTextAreaElement, textu
   const prefabForm = host.querySelector<HTMLFormElement>('[data-prefab]')!;
   const prefabSelection = prefabForm.elements.namedItem('prefab') as HTMLSelectElement;
   for (const [key, prefab] of Object.entries(prefabLibrary)) {
+    if (hiddenEntries.includes(`prefab:${key}`)) continue;
     prefabSelection.add(new Option(prefab.label, key));
   }
   prefabForm.onsubmit = event => {

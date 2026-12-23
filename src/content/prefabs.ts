@@ -70,7 +70,8 @@ export const prefabLibrary: Readonly<Record<string, Prefab>> = {
   ...dressedPrefabs,
   // Lot P-5: courses of platforms in one click (course-prefabs.ts).
   ...coursePrefabs,
-  // Lot E-7a: a mini-game seen from above, « Tuyaux » (puzzles.ts).
+  // Lots E-7a, E-7b: game screens, no longer offered (greg 2026-12-23: games only on the arcade
+  // cabinets); kept for the levels and the frozen maps built with them.
   'puzzle-pipes': pipesPrefab,
   'puzzle-sliding': slidingPrefab,
   'puzzle-lights': lightsPrefab,
