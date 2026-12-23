@@ -12,8 +12,24 @@ import type { Entity, Room } from './room';
 
 const COMMANDED: readonly string[] = ['conveyor', 'part-source', 'part-station', 'part-arm'];
 const SIZE = [0.16, 0.2, 0.12] as const;
+const round = (value: number) => Math.round(value * 1e4) / 1e4;
 /** How high it is over the foot of the machine (m): on its lower part, shut on all of them. */
 const HIGH = 0.4;
+
+/** A button on the front of a machine (+z as modelled), `along` its width, its own centre out of the box of the machine: R-01 aims at it. */
+export function buttonOn(room: Pick<Room, 'entities'>, machine: Entity, size: readonly [number, number, number], along: number, button: { readonly id: string; readonly label: string; readonly model: string; readonly color: string; readonly mechanism: object }): Entity {
+  const used = new Set(room.entities.map(entity => entity.id));
+  let id = button.id.slice(0, 60);
+  for (let k = 2, name = id; used.has(id); k++) id = `${name}-${k}`;
+  const turn = (machine.yaw ?? 0) % 4;
+  const out = machine.size[turn % 2 ? 0 : 2] / 2 + size[2] / 2;
+  const [x, z] = ([[0, 1], [1, 0], [0, -1], [-1, 0]] as const)[turn]!;
+  return {
+    ...button, id, label: button.label.slice(0, 80), solid: false, parent: machine.id,
+    position: [round(machine.position[0] + x * out + z * along), round(machine.position[1] - machine.size[1] / 2 + HIGH), round(machine.position[2] + z * out - x * along)],
+    size: turn % 2 ? [size[2], size[1], size[0]] : [...size], ...(turn ? { yaw: turn } : {}),
+  } as unknown as Entity;
+}
 
 /** What a button stops on the line of this machine: a belt led by another follows it already. */
 export function lineMembers(room: Room, id: string): Entity[] {
@@ -31,19 +47,8 @@ export function withLineStop(room: Room, id: string): { readonly room: Room; rea
   if (!machine || !members.length) return 'Cette machine n’est pas encore sur une ligne : il lui faut une arrivée et un tapis.';
   // Several along a line are as good as one: only a second on the same machine says nothing.
   if (room.entities.some(entity => entity.parent === id && entity.mechanism?.type === 'switch' && members.every(item => supplied(room, item.id, entity.id)))) return 'Cette machine a déjà un arrêt de toute la ligne.';
-  const used = new Set(room.entities.map(entity => entity.id));
-  let stop = `arret-ligne-${id}`.slice(0, 60);
-  for (let k = 2, name = stop; used.has(stop); k++) stop = `${name}-${k}`;
-  // On its front (+z as modelled), its own centre out of the box of the machine: R-01 aims at it.
-  const turn = (machine.yaw ?? 0) % 4;
-  const out = machine.size[turn % 2 ? 0 : 2] / 2 + SIZE[2] / 2;
-  const [x, z] = ([[0, 1], [1, 0], [0, -1], [-1, 0]] as const)[turn]!;
-  const round = (value: number) => Math.round(value * 1e4) / 1e4;
-  const button = {
-    id: stop, label: 'Arrêt de la ligne', model: 'emergency-stop', color: '#ff3424', solid: false, parent: id,
-    position: [round(machine.position[0] + x * out), round(machine.position[1] - machine.size[1] / 2 + HIGH), round(machine.position[2] + z * out)],
-    size: turn % 2 ? [SIZE[2], SIZE[1], SIZE[0]] : [...SIZE], ...(turn ? { yaw: turn } : {}), mechanism: { type: 'switch', initial: true },
-  } as unknown as Entity;
+  const button = buttonOn(room, machine, SIZE, 0, { id: `arret-ligne-${id}`, label: 'Arrêt de la ligne', model: 'emergency-stop', color: '#ff3424', mechanism: { type: 'switch', initial: true } });
+  const stop = button.id;
   let now: Room = { ...room, entities: [...room.entities, button] };
   // Those that follow one command share one gate « ET » between it and the button.
   const gates = new Map<string, string>();

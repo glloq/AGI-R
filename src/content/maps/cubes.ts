@@ -1,5 +1,6 @@
 import { withSupply } from '../fitting-supply';
 import { plug, type Fitting } from '../fittings';
+import { withFault } from '../line-fault';
 import { withLineStop } from '../line-stop';
 import { insertPrefab } from '../prefabs';
 import type { Entity, FloorPlanInput, Room } from '../room';
@@ -54,7 +55,7 @@ export function cubesRoom(): Room {
       put('not', 'soudure-libre', 'Soudure libre', [-3.6, SOUTH - 0.4], { backstage: true });
       put('kit:utility-post', 'borne-soudure', 'Borne de branchement', [-2.7, SOUTH - 0.3], {}, 2);
       put('kit:utility-post', 'borne-tri', 'Borne de branchement', [1.6, NORTH + 0.3]);
-      add(board('panneau-atelier', 'Atelier des cubes', ['Au fond : percer, trier, emballer, cercler, palettiser.', 'Au milieu : une pièce à la fois à la soudure.', 'Puis la balance, et l’élévateur vers le tapis du haut.', 'Borne du mur sud : la soudure ; bouton rouge : la ligne.', 'À droite : un bras passe les cubes d’un tapis à l’autre.'], [WEST + 0.085, 1.5, -0.6], '+x', 1.7));
+      add(board('panneau-atelier', 'Atelier des cubes', ['Au fond : percer, trier, emballer, cercler, palettiser.', 'Au milieu : une pièce à la fois à la soudure.', 'Puis la balance, et l’élévateur vers le tapis du haut.', 'Borne du mur sud : la soudure ; bouton rouge : la ligne.', 'À droite : un bras change de tapis ; relancez le lavage.'], [WEST + 0.085, 1.5, -0.6], '+x', 1.7));
       return entities;
     },
     links: [
@@ -93,5 +94,8 @@ export function cubesRoom(): Room {
   // The red button on the scale stops the line in the middle, whatever else commands its machines.
   const stopped = withLineStop(cut, 'balance');
   if (typeof stopped === 'string') throw new Error(`balance : ${stopped}`);
-  return stopped.room;
+  // The washing breaks down now and then: R-01 starts it again.
+  const fault = withFault(stopped.room, stopped.room.entities.find(entity => entity.model === 'wash-tunnel')!.id);
+  if (typeof fault === 'string') throw new Error(`lavage : ${fault}`);
+  return fault.room;
 }

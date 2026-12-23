@@ -67,6 +67,10 @@ test('Options et branchements : une armoire, un point relié à une borne en un 
   await expect(options.locator('[role="status"]')).toContainText('Un bouton arrête');
   await options.locator('[data-add-stop]').click();
   await expect(options.locator('[role="status"]')).toContainText('déjà un arrêt');
+  // A breakdown R-01 repairs: its column of lamps comes with it.
+  await options.locator('[data-add-fault]').click();
+  await expect(options.locator('[role="status"]')).toContainText('S’arrête après 10 pièces');
+  await expect(options.locator('[data-fitting="beacon"]')).toBeChecked();
   // The sensor is an object of the room, set like the others.
   await selectEntity(page, 'capteur-entree-presse');
   const section = page.locator('[data-panel="right"] [data-parts-settings="zone"]');

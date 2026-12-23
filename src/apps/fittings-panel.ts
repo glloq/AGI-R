@@ -4,6 +4,7 @@ import {
 import { sideOf } from '../content/fitting-place';
 import { cuts, supplied, withoutSupply, withSupply } from '../content/fitting-supply';
 import { wirable, wire, wiringNote } from '../content/fitting-wiring';
+import { FAULT_AFTER, withFault } from '../content/line-fault';
 import { withLineStop } from '../content/line-stop';
 import { SENSOR_ENDS, withCounter, withSensor, type SensorEnd } from '../content/part-sensors';
 import type { Entity, Room } from '../content/room';
@@ -123,8 +124,11 @@ export function fittingsSection(entity: Entity, room: Room, edit: RoomEdit): HTM
     if (typeof made === 'string') { status.textContent = made; return; }
     change(current => { const next = withLineStop(current, entity.id); return typeof next === 'string' ? next : next.room; }, `Un bouton arrête ${made.wired} éléments de la ligne.`);
   };
-  sensors.append(count, stop);
-  sensors.setAttribute('aria-label', 'Capteurs, compteur et arrêt');
+  const fault = el('button', { type: 'button', className: 'platform-choice', title: `La machine s’arrête après ${FAULT_AFTER} pièces, sa colonne passe au rouge, et R-01 la relance avec le bouton vert posé dessus. Le nombre se change dans « Orchestrer ».` }, '+ Panne à réparer');
+  fault.dataset.addFault = '';
+  fault.onclick = () => change(current => { const made = withFault(current, entity.id); return typeof made === 'string' ? made : made.room; }, `S’arrête après ${FAULT_AFTER} pièces, jusqu’à ce que R-01 la relance.`);
+  sensors.append(count, stop, fault);
+  sensors.setAttribute('aria-label', 'Capteurs, compteur, arrêt et panne');
   box.append(sensors, status);
   return box;
 }

@@ -16,7 +16,7 @@ const BEAM = 0.13;
 const AWAY = 0.12;
 
 /** The sensor at one end of a machine, if it has one. */
-const sensorAt = (room: Room, machine: Entity, end: SensorEnd) => {
+export const sensorAt = (room: Room, machine: Entity, end: SensorEnd) => {
   const made = withSensor(room, machine.id, end);
   if (typeof made === 'string') return made;
   const { position } = made.room.entities.at(-1)!;

@@ -6,6 +6,7 @@ import { fittingsFor, otherEnd, plug, plugsOf, plugTargets, portsOf, unplug, wit
 import { usualPorts, wirable, wire, wiringNote } from '../src/content/fitting-wiring';
 import { supplied, withoutSupply, withSupply } from '../src/content/fitting-supply';
 import { withCounter, withSensor } from '../src/content/part-sensors';
+import { withFault } from '../src/content/line-fault';
 import { lineMembers, withLineStop } from '../src/content/line-stop';
 import { PART_MARKS } from '../src/content/parts';
 import { insertPrefab } from '../src/content/prefabs';
@@ -166,6 +167,33 @@ describe('the button that stops a whole line (USINE-3)', () => {
       world.step(0, 0, 1 / 60); world.step(0, 0, 1 / 60);
       expect(world.inputValue(id, 'in'), `${id} ${stop}`).toBe(false);
     }
+  });
+});
+
+describe('a machine that breaks down (USINE-3)', () => {
+  it('stops after so many pieces, until R-01 starts it again; what commanded it still does', () => {
+    const laid = insertPrefab(room([]), 'part-line', [0, 0, 0]);
+    const machine = laid.entities.find(entity => entity.model === 'cube-press')!.id;
+    const start = { id: 'marche', label: 'Marche', position: [6, 0.7, 1], size: [0.16, 0.16, 0.08], color: '#35c46a', solid: false, mechanism: { type: 'switch', initial: true } } as unknown as Entity;
+    const made = withFault({ ...laid, entities: [...laid.entities, start], links: [...laid.links, { from: 'marche', to: machine, input: 'in' }] } as Room, machine, 3);
+    if (typeof made === 'string') throw new Error(made);
+    const now = roomSchema.parse(made.room);
+    expect(withFault(now, machine)).toMatch(/déjà une panne/);
+    expect(get(now, machine).fittings!.map(item => item.kind)).toContain('beacon');
+    const world = new World(now);
+    const runs = () => world.inputValue(machine, 'in') !== false;
+    const until = (wanted: boolean) => { let k = 0; while (runs() !== wanted && k < 60 * 90) { world.step(0, 0, 1 / 60); k++; } return k / 60; };
+    expect(runs()).toBe(true);
+    expect(until(false)).toBeGreaterThan(8);
+    expect(world.signalValue(made.count)).toBe(3);
+    // Nothing starts it again by itself.
+    for (let k = 0; k < 60 * 10; k++) world.step(0, 0, 1 / 60);
+    expect(runs()).toBe(false);
+    const { position } = get(now, made.button);
+    world.player[0] = position[0]; world.player[2] = position[2] + 0.5;
+    expect(world.interact(made.button)).toBe(true);
+    expect(until(true)).toBeLessThan(1);
+    expect(until(false)).toBeGreaterThan(8);
   });
 });
 
