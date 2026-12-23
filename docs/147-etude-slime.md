@@ -103,6 +103,7 @@ mesures des § 2 et 3 ont été prises à 70 cm. « Place et taille » l'agrandi
   les 1,5 à 4,5 s de marche, et par-dessus un obstacle quand le saut le rapproche. Chaque saut est
   simulé avant : jamais dans un trou ni plus de 1 m plus bas. Retombé sur R-01, il rebondit et l'a touché.
   Le hasard dépend du slime et de l'instant : une sauvegarde rejoue la même suite.
+- **Outils › Interactions › Ennemis** : le slime y est rangé, avec la liste de ceux de la salle (avant : Déco › Industrie).
 - **Orchestrer** : actions « Petit saut » et « Grand saut » (sur place, même endormi), déclencheur « saute ».
 - **Sons** : un quatrième son, le saut.
 - Un slime posé avant ce lot ne saute pas ; un slime neuf est réglé sur « Au hasard ».

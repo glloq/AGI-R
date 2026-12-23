@@ -3,6 +3,7 @@ import { slime, slimeRoom } from './essai-slime';
 import { roomSchema } from '../src/content/room-migrations';
 import type { Entity } from '../src/content/room';
 import { SLIME_JUMPS } from '../src/content/slime-jump';
+import { EQUIPMENT, equipmentOf } from '../src/content/equipment';
 import { World } from '../src/runtime/world';
 
 const box = (id: string, position: [number, number, number], size: [number, number, number]) => ({ id, label: id, shape: 'box', position, size, color: '#888888', solid: true }) as Entity;
@@ -90,6 +91,15 @@ describe('Le slime trouve son chemin (SLIME-3)', () => {
       expect(a.slimes!.snapshot()).toEqual(b.slimes!.snapshot());
     }
     expect([...met].sort()).toEqual(['air', 'charge', 'hunt', 'land', 'route']);
+  });
+});
+
+describe('Outils › Ennemis (SLIME-3)', () => {
+  it('range le slime dans son outil, plus dans Industrie', () => {
+    const one = room([], small([5, 5.5], 'hunter', { asleep: true }));
+    expect(equipmentOf(one, 'enemy').map(({ id, detail }) => [id, detail])).toEqual([['s', 'Chasseur, endormi']]);
+    expect(equipmentOf(one, 'industry')).toEqual([]);
+    expect(EQUIPMENT.enemy.models.map(model => model.value)).toEqual(['slime']);
   });
 });
 
