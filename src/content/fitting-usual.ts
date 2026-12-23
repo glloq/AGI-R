@@ -9,7 +9,7 @@ const USUAL: Readonly<Partial<Record<string, readonly PortKind[]>>> = {
   'wash-tunnel': ['power', 'extract', 'water', 'drain'], 'part-grinder': ['power', 'extract', 'oil'], 'cube-press': ['power', 'air', 'oil'], 'paint-booth': ['power', 'extract', 'air'],
   'heat-tunnel': ['power', 'extract', 'gas'], 'cool-tunnel': ['power', 'water', 'drain'], 'polish-tunnel': ['power', 'extract'], 'check-gantry': ['power', 'data'],
   'part-drill': ['power', 'air', 'water', 'drain'], 'laser-marker': ['power', 'extract', 'data'], 'part-labeller': ['power', 'air', 'data'], 'part-welder': ['power', 'extract', 'gas'],
-  'part-scale': ['power', 'data'], 'carton-packer': ['power', 'air', 'vacuum'], 'carton-strapper': ['power', 'air'], 'carton-opener': ['power', 'extract', 'vacuum'],
+  'part-scale': ['power', 'data'], 'dice-stamper': ['power', 'air', 'oil'], 'carton-packer': ['power', 'air', 'vacuum'], 'carton-strapper': ['power', 'air'], 'carton-opener': ['power', 'extract', 'vacuum'],
   'part-rounder': ['power', 'extract', 'oil'], 'part-assembler': ['power', 'air', 'data'], 'pallet-wrapper': ['power'], 'part-lift': ['power'], 'part-pusher': ['air'], 'part-gate': ['air'],
   'stacker-arm': ['power', 'data', 'vacuum'], 'fork-arm': ['power', 'data', 'oil'],
 };

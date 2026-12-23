@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MeshBasicMaterial, Object3D } from 'three';
 import '../src/runtime/families-all';
 import { fittingBodies } from '../src/content/fitting-place';
-import { FITTINGS, fittingsFor, isPort, otherEnd, plug, plugsOf, plugTargets, portsOf, unplug, withFitting, type PortKind } from '../src/content/fittings';
+import { FITTINGS, fittingsFor, gives, isPort, otherEnd, plug, plugsOf, plugTargets, portsOf, unplug, withFitting, type PortKind } from '../src/content/fittings';
 import { usualFittings, usualPorts } from '../src/content/fitting-usual';
 import { wirable, wire, wiringNote } from '../src/content/fitting-wiring';
 import { supplied, withoutSupply, withSupply } from '../src/content/fitting-supply';
@@ -164,6 +164,28 @@ describe('every connection a machine may need one day (USINE-3)', () => {
     // Over the machines, each kind at its own height.
     const tops = kinds.filter(kind => kind !== 'drain').map(kind => Math.max(...heights(kind)).toFixed(2));
     expect(new Set(tops).size).toBe(tops.length);
+  });
+});
+
+describe('the units that feed the posts, and the dice (USINE-3)', () => {
+  it('give one thing and take another: never plugged in for what they do not give', () => {
+    const unit = createPiece(room([]), 'kit:hydraulic-unit');
+    const now = room([unit, press({ position: [3, 0.9, 0], fittings: [{ kind: 'power' }, { kind: 'oil' }] })]);
+    const alone = wire(now, ['presse']);
+    expect(alone.laid).toBe(1);
+    expect(otherEnd(alone.room, plugsOf(alone.room, get(alone.room, 'presse'), 'oil')[0]!, 'presse')?.id).toBe(unit.id);
+    const fed = wire(room([unit, post()]), [unit.id]);
+    expect([fed.laid, fed.left]).toEqual([1, []]);
+    for (const id of ['vacuum-unit', 'dust-collector', 'hydraulic-unit']) expect(gives(id, 'power')).toBe(false);
+  });
+
+  it('makes dice of balls', () => {
+    const now = roomSchema.parse(insertPrefab(room([]), 'dice-line', [0, 0, 0]));
+    const world = new World(now);
+    const pips = 1 << PART_MARKS.indexOf('pips');
+    let made = false;
+    for (let k = 0; k < 60 * 40 && !made; k++) { world.step(0, 0, 1 / 60); made = world.parts!.parts.some(part => part.shape === 'cube' && (part.marks & pips) !== 0); }
+    expect(made).toBe(true);
   });
 });
 

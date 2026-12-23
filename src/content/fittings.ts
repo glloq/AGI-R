@@ -34,6 +34,9 @@ const SOURCES: Readonly<Partial<Record<string, readonly { readonly kind: PortKin
     { kind: 'water', at: [0.07, -0.07, 0.395], to: 'front' }, { kind: 'gas', at: [0.21, -0.24, 0.395], to: 'front' },
     { kind: 'data', at: [-0.4, 0.2, 0.08], to: 'left' }, { kind: 'vacuum', at: [-0.4, 0.04, -0.2], to: 'left' }, { kind: 'oil', at: [0.4, 0.2, 0.08], to: 'right' }, { kind: 'drain', at: [0.4, 0, -0.2], to: 'right' },
   ],
+  'hydraulic-unit': [{ kind: 'oil', at: [-0.25, -0.2, -0.43], to: 'back' }],
+  'vacuum-unit': [{ kind: 'vacuum', at: [-0.3, -0.05, -0.42], to: 'back' }],
+  'dust-collector': [{ kind: 'extract', at: [0, 0.48, 0], to: 'top' }],
   'breaker-panel': [{ kind: 'power', at: [0, 0.5, 0], to: 'top' }],
   transformer: [{ kind: 'power', at: [0, 0.5, 0], to: 'top' }],
   'ups-unit': [{ kind: 'power', at: [0, 0.5, 0], to: 'top' }],
@@ -52,12 +55,17 @@ const SOURCES: Readonly<Partial<Record<string, readonly { readonly kind: PortKin
 export const sourcePorts = (model: string) => SOURCES[model] ?? [];
 /** Furniture of a line that is plugged in like a machine, its points always the same (lot 26). */
 const NEEDS: typeof SOURCES = {
+  'hydraulic-unit': [{ kind: 'power', at: [0.2, -0.2, -0.43], to: 'back' }],
+  'vacuum-unit': [{ kind: 'power', at: [0.3, -0.05, -0.42], to: 'back' }],
+  'dust-collector': [{ kind: 'power', at: [0.25, -0.1, -0.45], to: 'back' }],
   'agv-dock': [{ kind: 'power', at: [0.18, -0.2, -0.37], to: 'back' }, { kind: 'data', at: [-0.12, -0.2, -0.37], to: 'back' }],
   'line-console': [{ kind: 'power', at: [0.36, -0.28, -0.448], to: 'back' }, { kind: 'data', at: [0.28, -0.28, -0.448], to: 'back' }],
 };
 export const needPorts = (model: string) => NEEDS[model] ?? [];
 /** The points an object always has, given or taken. */
-export const fixedPorts = (model: string) => SOURCES[model] ?? NEEDS[model] ?? [];
+export const fixedPorts = (model: string) => [...sourcePorts(model), ...needPorts(model)];
+/** Whether this model gives it: a unit that gives oil takes its electricity elsewhere. */
+export const gives = (model: string, kind: PortKind) => sourcePorts(model).some(port => port.kind === kind);
 
 /** A point to plug something in, in the room: its place on the object and the way out of it. */
 export interface Port { readonly kind: PortKind; readonly at: V3; readonly normal: V3 }

@@ -59,6 +59,14 @@ Demande de greg (2026-12-23, 20 h 01) : « chercher à prévoir tous les branche
 
 Quand un point de la machine n'a aucune source dans le niveau, « + Borne, et tout brancher » en pose une près d'elle (`content/post-place.ts`) : sur le même sol, à l'écart des objets, du même côté des murs, ses points tournés vers la machine, qui est reliée dans la même étape d'annulation. S'il n'y a pas de place, la fiche le dit. La borne sert ensuite aux machines voisines avec « Tout brancher ».
 
+## Centrales (lot 28)
+
+Trois meubles donnent ce qui manquait en amont : **centrale hydraulique** (`hydraulic-unit`, huile), **centrale de vide** (`vacuum-unit`) et **dépoussiéreur** (`dust-collector`, extraction). Chacune prend son électricité ailleurs. Elles se relient à une borne, qui sert les machines, ou directement à une machine. « Tout brancher » ne prend à un objet que ce qu'il donne (`gives`). Dans l'atelier des cubes, elles alimentent la borne du mur sud.
+
+## Marqueuse de dés (lot 29)
+
+`dice-stamper` : trois tampons se ferment sur le cube et y laissent les points d'un dé (trace `pips`, sept en tout sur les faces opposées de côté ; un seul point sur une pièce ronde). Ligne prête « Fabrique de dés » (`prefab:dice-line`) : des billes, pressées en cubes, puis marquées.
+
 ## Capteurs de pièces
 
 - Une zone de détection peut surveiller les pièces de la ligne : champ `part` (`any` ou une forme) et `partColor` (à peu près cette couleur). Elle est active tant qu'une telle pièce est dans son volume, même en partie.

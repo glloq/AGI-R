@@ -1,5 +1,5 @@
 import { Matrix4 } from 'three';
-import { needPorts, sourcePorts } from '../../content/fittings';
+import { fixedPorts, needPorts, sourcePorts } from '../../content/fittings';
 import { NORMALS } from '../../content/fitting-place';
 import { port } from './fittings';
 import { liftAt, LIFT_HIGH, PUSHED } from '../../content/parts';
@@ -100,6 +100,83 @@ const agvDock: Builder = ({ body }, { size: [w, h, d], color }) => {
   for (let k = 0; k < 4; k++) body.face([(k - 1.5) * 0.06, 0.17 * h - 0.115, flash], [0.045, 0.03, 0], 2, 1, k < 3 ? green : steel);
   for (const { kind, at, to } of needPorts('agv-dock')) port(body, kind, [at[0] * w, at[1] * h, at[2] * d], NORMALS[to], 0);
   for (const side of [-1, 1]) body.face([side * w * 0.42, low + 0.06 + skin, 0], [w * 0.1, 0, d * 0.8], 1, 1, hazard);
+};
+
+/** The points of a unit of the supplies, on its back or its top. */
+const unitPorts = (body: Mesher, model: string, [w, h, d]: Readonly<Vec3>) => { for (const { kind, at, to } of fixedPorts(model)) port(body, kind, [at[0] * w, at[1] * h, at[2] * d], NORMALS[to], 0); };
+/** A dial on a front: its rim, its white face, its needle. */
+const dial = (m: Mesher, x: number, y: number, z: number, r: number) => {
+  m.prism([x, y, 0], 2, z, z + 0.02, r, 10, darkSteel);
+  m.disc([x, y, z + 0.02 + skin], 2, r * 0.8, 10, white, 1);
+  m.quad([x - 0.006, y - 0.2 * r, z + 0.02 + 2 * skin], [x + 0.006, y - 0.2 * r, z + 0.02 + 2 * skin], [x + 0.5 * r, y + 0.45 * r, z + 0.02 + 2 * skin], [x + 0.42 * r, y + 0.5 * r, z + 0.02 + 2 * skin], alarm, [0, 0, 1]);
+};
+
+/** Hydraulic power unit: the tank of oil and its gauge, the motor lying on it, the pump and the filter. */
+const hydraulicUnit: Builder = ({ body }, { size, color }) => {
+  const [w, h, d] = size, c = shades(color), low = -h / 2;
+  for (const x of [-0.4, 0.4]) body.box([x * w, low + 0.03, 0], [0.08, 0.06, d * 0.9], darkSteel);
+  body.box([0, low + 0.06 + 0.26 * h, 0], [w * 0.94, 0.52 * h, d * 0.86], c.base);
+  const top = low + 0.06 + 0.52 * h;
+  body.box([0, top + 0.012, 0], [w, 0.024, d * 0.94], c.dark);
+  // The motor with its fins, the coupling, the block of valves.
+  const y = top + 0.024 + 0.15 * h;
+  body.prism([0, y, 0], 0, -0.42 * w, -0.02 * w, 0.13 * h, 10, steel);
+  for (const x of [-0.36, -0.24, -0.12]) body.prism([0, y, 0], 0, x * w, x * w + 0.02, 0.145 * h, 10, darkSteel);
+  body.prism([0, y, 0], 0, -0.02 * w, 0.08 * w, 0.06 * h, 8, darkSteel);
+  body.box([0.17 * w, y - 0.02 * h, 0], [0.18 * w, 0.24 * h, 0.34 * d], c.light);
+  body.prism([0.38 * w, 0, 0.12 * d], 1, top + 0.024, top + 0.3 * h, 0.07, 8, white);
+  body.prism([0.38 * w, 0, 0.12 * d], 1, top + 0.3 * h, top + 0.33 * h, 0.05, 8, alarm);
+  const front = 0.43 * d;
+  dial(body, 0.17 * w, low + 0.4 * h, front, 0.07);
+  body.face([-0.3 * w, low + 0.34 * h, front + skin], [0.05, 0.24 * h, 0], 2, 1, darkSteel);
+  body.face([-0.3 * w, low + 0.31 * h, front + 2 * skin], [0.03, 0.15 * h, 0], 2, 1, rgb('#e8a92b'));
+  body.face([0, low + 0.06 + 0.04 * h, front + skin], [w * 0.9, 0.05, 0], 2, 1, hazard);
+  unitPorts(body, 'hydraulic-unit', size);
+};
+
+/** Vacuum unit: a tank lying on its feet, the pump and its motor on a plate over it. */
+const vacuumUnit: Builder = ({ body }, { size, color }) => {
+  const [w, h, d] = size, c = shades(color), low = -h / 2;
+  const r = Math.min(0.26 * h, 0.42 * d), y = low + 0.12 + r;
+  body.prism([0, y, 0], 0, -0.43 * w, 0.43 * w, r, 12, c.base);
+  for (const side of [-1, 1]) {
+    body.prism([0, y, 0], 0, side * 0.43 * w, side * 0.49 * w, r * 0.75, 12, c.dark);
+    body.box([side * 0.28 * w, low + 0.09, 0], [0.07, 0.18, d * 0.7], darkSteel);
+  }
+  const plate = y + r;
+  body.box([0, plate + 0.01, 0], [w * 0.8, 0.05, d * 0.6], darkSteel);
+  const up = h / 2 - plate - 0.035;
+  body.box([-0.2 * w, plate + 0.035 + up * 0.42, 0], [0.3 * w, up * 0.84, d * 0.5], c.light);
+  for (let k = 0; k < 4; k++) body.face([-0.2 * w, plate + 0.07 + k * up * 0.18, d * 0.25 + skin], [0.24 * w, 0.02, 0], 2, 1, black);
+  body.prism([0, plate + 0.035 + up * 0.4, 0], 0, -0.05 * w, 0.32 * w, up * 0.36, 10, steel);
+  body.prism([-0.3 * w, 0, 0], 1, plate + 0.03 + up * 0.8, h / 2, 0.035, 8, steel);
+  dial(body, 0.24 * w, y + 0.02, r * 0.97, 0.07);
+  // The plate that holds its points.
+  body.box([0, -0.05 * h, -0.37 * d], [w * 0.78, 0.14, d * 0.1], darkSteel);
+  unitPorts(body, 'vacuum-unit', size);
+};
+
+/** Dust collector: the filter cabinet on its legs, the hopper and the bin the dust falls in; the duct comes in by its top. */
+const dustCollector: Builder = ({ body }, { size, color }) => {
+  const [w, h, d] = size, c = shades(color), low = -h / 2;
+  const base = low + 0.4 * h;
+  body.box([0, (base + h * 0.47) / 2, 0], [w * 0.94, h * 0.47 - base, d * 0.86], c.base);
+  body.box([0, h * 0.47, 0], [w, 0.05 * h, d * 0.94], c.dark);
+  for (const x of [-1, 1]) for (const z of [-1, 1]) body.box([x * 0.42 * w, (low + base) / 2, z * 0.36 * d], [0.07, base - low, 0.07], darkSteel);
+  // The hopper, narrow at its foot.
+  const [a, b, e, f] = [0.4 * w, 0.36 * d, 0.13 * w, 0.13 * d], foot = low + 0.2 * h;
+  body.hexahedron([[-e, foot, -f], [e, foot, -f], [-a, base, -b], [a, base, -b], [-e, foot, f], [e, foot, f], [-a, base, b], [a, base, b]], c.light);
+  body.prism([0, 0, 0], 1, low + 0.02, foot, 0.2 * w, 10, steel);
+  body.prism([0, 0, 0], 1, foot - 0.03, foot, 0.215 * w, 10, darkSteel);
+  // Two doors, their handles, the slots of the clean air and the dial of the filters.
+  const front = 0.43 * d;
+  for (const side of [-1, 1]) {
+    body.box([side * 0.225 * w, base + 0.24 * h, front], [0.42 * w, 0.4 * h, 0.03], c.light);
+    body.box([side * 0.05 * w, base + 0.24 * h, front + 0.025], [0.02, 0.14, 0.03], darkSteel);
+  }
+  for (let k = 0; k < 5; k++) body.face([0.225 * w, base + 0.11 * h + k * 0.05, front + 0.015 + skin], [0.28 * w, 0.022, 0], 2, 1, black);
+  dial(body, -0.24 * w, base + 0.33 * h, front + 0.015, 0.07);
+  unitPorts(body, 'dust-collector', size);
 };
 
 const straw = rgb('#c79a5e');
@@ -465,6 +542,51 @@ const opener: Model = {
 
 /** Takes a cap from the pile behind the belt, brings it over the piece and screws it in. */
 const PILE = -0.36;
+/** Three stamps close on the cube, from above and from both sides of the belt: it goes on as a die. */
+const stamper: Model = {
+  size: [1, 1.7, 1.1],
+  build(color) {
+    const c = shades(color);
+    const m = new Mesher();
+    feet(m, 1, 0.55);
+    for (const side of [-1, 1] as const) {
+      m.box([0, 0.33, side * 0.47], [0.94, 0.46, 0.12], c.base);
+      // The guide of each side stamp.
+      m.box([0, 0.65, side * 0.48], [0.3, 0.18, 0.1], darkSteel);
+    }
+    for (const x of [-0.36, 0.36]) m.box([x, 1.0, -0.47], [0.12, 0.9, 0.12], c.dark);
+    m.box([0, 1.5, -0.2], [0.94, 0.2, 0.66], c.base);
+    m.box([0, 1.63, -0.2], [0.4, 0.14, 0.34], c.dark);
+    m.prism([0, 0, 0], 1, 1.28, 1.42, 0.09, 8, darkSteel);
+    // A five of a die on its front: what it makes, seen from afar.
+    const front = 0.13 + skin;
+    m.face([-0.3, 1.5, front], [0.15, 0.15, 0], 2, 1, white);
+    for (const [u, v] of [[-1, 1], [1, 1], [0, 0], [-1, -1], [1, -1]] as const) m.disc([-0.3 + u * 0.04, 1.5 + v * 0.04, front + skin], 2, 0.014, 6, black, 1);
+    m.face([0.3, 1.5, front], [0.03, 0.03, 0], 2, 1, green);
+    warning(m, -0.42, 0.42, 0.14, 0.06, 0.53);
+    const head = new Mesher();
+    head.prism([0, 0, 0], 1, 0.06, 0.5, 0.045, 8, white);
+    head.box([0, 0.04, 0], [0.26, 0.06, 0.26], darkSteel);
+    head.box([0, 0.01, 0], [0.2, 0.02, 0.2], black);
+    const jaw = (side: 1 | -1) => {
+      const j = new Mesher();
+      j.box([0, 0, side * 0.14], [0.08, 0.08, 0.2], steel);
+      j.box([0, 0, side * 0.03], [0.24, 0.22, 0.04], darkSteel);
+      j.box([0, 0, side * 0.006], [0.19, 0.17, 0.012], black);
+      return j;
+    };
+    return [m, head, jaw(-1), jaw(1)];
+  },
+  pose({ share }, out) {
+    // The head waits for the sides, that hold the cube in its place.
+    const sides = hold(share, 0.05, 0.86, 0.18), down = hold(share, 0.2, 0.78, 0.16);
+    place(out[0]!, 0, 0, 0);
+    place(out[1]!, 0, 1.06 - 0.315 * down, 0);
+    place(out[2]!, 0, 0.63, -0.3 + 0.175 * sides);
+    place(out[3]!, 0, 0.63, 0.3 - 0.175 * sides);
+  },
+};
+
 const assembler: Model = {
   size: [0.9, 1.7, 1.1],
   build(color) {
@@ -803,10 +925,10 @@ const counter: Model = {
 };
 
 /** Read by Meshs too (`mesh-asset/machine-source.ts`). */
-export const models = { 'carton-opener': opener, 'part-assembler': assembler, 'pallet-wrapper': wrapper, 'carton-strapper': strapper, 'part-rounder': rounder, 'part-drill': drill, 'laser-marker': laser, 'part-labeller': labeller, 'carton-packer': packer, 'part-pusher': pusher, 'part-gate': gate, 'part-welder': welder, 'part-scale': scale, 'part-lift': lift } as const;
+export const models = { 'dice-stamper': stamper, 'carton-opener': opener, 'part-assembler': assembler, 'pallet-wrapper': wrapper, 'carton-strapper': strapper, 'part-rounder': rounder, 'part-drill': drill, 'laser-marker': laser, 'part-labeller': labeller, 'carton-packer': packer, 'part-pusher': pusher, 'part-gate': gate, 'part-welder': welder, 'part-scale': scale, 'part-lift': lift } as const;
 
 export const decorLot39Builders = {
-  'part-sensor': partSensor, 'safety-mat': safetyMat, 'utility-post': utilityPost, 'agv-dock': agvDock, 'count-display': still(counter),
+  'part-sensor': partSensor, 'safety-mat': safetyMat, 'utility-post': utilityPost, 'agv-dock': agvDock, 'hydraulic-unit': hydraulicUnit, 'vacuum-unit': vacuumUnit, 'dust-collector': dustCollector, 'count-display': still(counter),
   ...Object.fromEntries(Object.entries(models).map(([id, model]) => [id, still(model)])) as Record<keyof typeof models, Builder>,
 };
 
