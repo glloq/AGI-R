@@ -32,7 +32,7 @@ test('Meshs › bibliothèque : chercher, Entrée ajoute le premier résultat, r
   await expect(office.locator('[data-mesh-kit="office-chair"]')).toBeVisible();
   // Searching within « Kit » never shows a shape.
   await search.fill('cube');
-  await expect(results).toHaveAttribute('data-mesh-results', '0');
+  await expect(results.locator('[data-mesh-primitive]')).toHaveCount(0);
   await showMeshControl(page, page.locator('[data-mesh-filter="all"]'));
   await page.locator('[data-mesh-filter="all"]').click();
   await expect(results.locator('[data-mesh-primitive="box"]')).toBeVisible();
