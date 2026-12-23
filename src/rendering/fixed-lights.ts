@@ -24,6 +24,18 @@ export const FIXED_DECAY = SPOT_DECAY;
  * is exact at the vertices and interpolated between them (`subdivide.ts`).
  */
 export const FIXED_GRID = 0.5;
+/**
+ * Larger cells (m) of a face far from its lamps, where the light changes slowly. Few sizes: two
+ * stretches of one wall are then mostly cut alike, and no crack opens between them.
+ */
+const FAR_GRIDS = [2, 1];
+/**
+ * Side of a cell, as a share of the distance over which a lamp's light changes on the face: the
+ * mix between two vertices then stays within 5 % of what the lamp gives at its brightest.
+ */
+const SMOOTH = 0.22;
+/** The same around the height of a lamp of the ceiling, whose light upwards fades within a metre. */
+const SMOOTH_FADE = 0.13;
 
 /** Vertex attribute of the cut decor: where a vertex looks up its room (`room-mask.ts`). */
 export const FIXED_CELL = CELL_ATTRIBUTE;
@@ -76,19 +88,30 @@ export function writeFixedLights(lights: readonly FixedLight[]) {
 }
 
 /**
- * The faces of the decor worth cutting for these lamps: those a lamp faces and reaches. A face
- * turned away from every lamp, or out of their range, gets no light from the fixed path: its
- * corners are enough. (A spot is taken as a point lamp: its cone is not looked at.)
+ * The faces of the decor worth cutting for these lamps, and how finely: those a lamp faces and
+ * reaches. A face turned away from every lamp, or out of their range, gets no light from the fixed
+ * path: its corners are enough. The floor of a high hall takes larger cells than a wall beside its
+ * lamp. (A spot is taken as a point lamp without a soft core: its cone is not looked at.)
  */
-export function reachedByLamps(lamps: readonly Pick<FixedLight, 'position' | 'range'>[]): FaceTest {
+export function reachedByLamps(lamps: readonly Pick<FixedLight, 'position' | 'range' | 'spot' | 'up'>[]): FaceTest {
   return (corners, normal) => {
     const centre = [0, 1, 2].map(axis => corners.reduce((sum, corner) => sum + corner[axis]!, 0) / corners.length);
     const radius = Math.max(...corners.map(corner => Math.hypot(corner[0]! - centre[0]!, corner[1]! - centre[1]!, corner[2]! - centre[2]!)));
-    return lamps.some(({ position, range }) => {
+    const [low, high] = [0, 1, 2].map(axis => corners.map(corner => corner[axis]!)).reduce<[number[], number[]]>(
+      ([least, most], values) => [[...least, Math.min(...values)], [...most, Math.max(...values)]], [[], []]);
+    let cell = Infinity;
+    for (const { position, range, spot, up } of lamps) {
+      const at = [position.x, position.y, position.z];
       const first = corners[0]!;
-      const ahead = (position.x - first[0]!) * normal[0]! + (position.y - first[1]!) * normal[1]! + (position.z - first[2]!) * normal[2]!;
-      return ahead > 0 && Math.hypot(position.x - centre[0]!, position.y - centre[1]!, position.z - centre[2]!) - radius < range;
-    });
+      const ahead = at.reduce((sum, value, axis) => sum + (value - first[axis]!) * normal[axis]!, 0);
+      if (ahead <= 0 || Math.hypot(...at.map((value, axis) => value - centre[axis]!)) - radius >= range) continue;
+      if (spot) return FIXED_GRID;
+      const away = Math.hypot(...at.map((value, axis) => Math.max(low[axis]! - value, 0, value - high[axis]!)), LAMP_CORE * range);
+      const fades = (up ?? 1) < 1 && Math.abs(normal[1]!) < 0.9 && low[1]! < at[1]! + 0.5 && high[1]! > at[1]! - 0.5;
+      cell = Math.min(cell, (fades ? SMOOTH_FADE : SMOOTH) * away);
+      if (cell < FAR_GRIDS.at(-1)!) return FIXED_GRID;
+    }
+    return cell < Infinity && (FAR_GRIDS.find(size => cell >= size) ?? FIXED_GRID);
   };
 }
 

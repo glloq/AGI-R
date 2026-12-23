@@ -8,6 +8,7 @@ import { World } from '../src/runtime/world';
 import '../src/runtime/families-all';
 import { routeSchema } from '../src/content/route-schema';
 import { RoomSight } from '../src/content/room-sight';
+import { surfacePatches } from '../src/rendering/surfaces/patches';
 
 /** The industrial base (docs/162): the rooms around the hall, their air ducts, and what is drawn of them. */
 const room = usineRoom();
@@ -147,7 +148,7 @@ describe('pièces dessinées (RoomSight)', () => {
     }
   });
 
-  it('ties each still object to its room, a wall to a room by face, and a duct to none', () => {
+  it('ties each still object to its room, and a wall to a room by face', () => {
     const sight = new RoomSight({ floorPlan: plan, entities: room.entities });
     const index = (id: string) => plan.rooms.findIndex(item => item.id === id);
     const desk = room.entities.find(entity => entity.label === 'Bureau des RH')!;
@@ -158,5 +159,34 @@ describe('pièces dessinées (RoomSight)', () => {
     const face = (way: number) => ({ positions: [way * 0.05, 0, -1, way * 0.05, 1, -1, way * 0.05, 0, 1], normals: [way, 0, 0, way, 0, 0, way, 0, 0] });
     expect(sight.faceZone(wall, face(-1))).toBe(index('rh'));
     expect(sight.faceZone(wall, face(1))).toBe(index('direction'));
+  });
+
+  it('draws a duct with the rooms it crosses, and while R-01 is in one', () => {
+    const sight = new RoomSight({ floorPlan: plan, entities: room.entities });
+    const shell = room.entities.find(entity => entity.id.startsWith('plan-duct-air-rh-') && entity.surface)!;
+    const zone = sight.faceZone(shell, surfacePatches(shell)[0]!);
+    expect(sight.roomsOf(zone)).toContain(plan.rooms.findIndex(item => item.id === 'rh'));
+    sight.update(middle('rh'), middle('rh'), shut);
+    expect(sight.zoneShown(zone)).toBe(true);
+    sight.update(middle('vestiaire-f'), middle('vestiaire-f'), shut);
+    expect(sight.zoneShown(zone)).toBe(false);
+    const duct = plan.ducts.find(item => item.id === 'air-sud')!;
+    const inside = [(duct.points[0]![0] + duct.points[1]![0]) / 2, (duct.levels?.[0] ?? duct.elevation ?? 0) + 0.3, (duct.points[0]![1] + duct.points[1]![1]) / 2];
+    sight.update(inside, inside, shut);
+    expect(sight.zoneShown(zone)).toBe(true);
+  });
+
+  it('joins the zones of several rooms without ever hiding what one of them showed', () => {
+    const sight = new RoomSight({ floorPlan: plan, entities: room.entities });
+    const areas = new Map<number, number>();
+    for (const entity of room.entities) if (entity.surface) for (const patch of surfacePatches(entity)) areas.set(sight.faceZone(entity, patch), 1);
+    const joined = sight.join(areas);
+    const several = [...areas.keys()].filter(zone => zone > plan.rooms.length);
+    expect(several.length).toBeGreaterThan(10);
+    expect(new Set(several.map(joined)).size).toBeLessThanOrEqual(4);
+    for (const { id } of plan.rooms) {
+      sight.update(middle(id), middle(id), shut);
+      for (const zone of several) if (sight.zoneShown(zone)) expect(sight.zoneShown(joined(zone)), `${id}, zone ${zone}`).toBe(true);
+    }
   });
 });

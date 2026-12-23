@@ -313,7 +313,7 @@ export function analyzeLevel(input: AnalysisInput): ResourceReport {
         return found ? [{ id, label: byId.get(id)?.label ?? id, family: familyOf(byId.get(id)!), census: found, rooms: owners.get(id) ?? [] }] : [];
       }),
       // The merged decor of the rooms out of sight is not drawn (docs/162).
-      ...census.global.filter(({ zone }) => zone === undefined || !together?.length || together.includes(room.floorPlan?.rooms[zone]?.id ?? '')).map(item => ({ id: item.id, label: item.label, family: (item.id === 'robot' ? 'robot' : item.id.startsWith('routes:') ? 'route' : 'engine') as ElementFamily, census: item })),
+      ...census.global.filter(({ zones }) => zones === undefined || !together?.length || zones.some(zone => together.includes(room.floorPlan?.rooms[zone]?.id ?? ''))).map(item => ({ id: item.id, label: item.label, family: (item.id === 'robot' ? 'robot' : item.id.startsWith('routes:') ? 'route' : 'engine') as ElementFamily, census: item })),
     ];
     const missing = census.perEntity ? [] : members.filter(id => !entityCensus(id));
     const note = missing.length ? `Vue de jeu : ${missing.length} objet(s) fusionné(s) dans le décor, comptés dans « Décor fusionné ».` : undefined;

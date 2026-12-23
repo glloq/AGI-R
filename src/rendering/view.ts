@@ -390,7 +390,7 @@ export class View {
     this.staticCut = this.cutsStatics;
     const reached = reachedByLamps(this.roomLights.fixable);
     const across = acrossDark(this.roomMask.dark, undefined, this.roomMask.spills, this.roomMask.ids);
-    const grid = this.staticCut ? { maxEdge: FIXED_GRID, wanted: (corners: Parameters<typeof reached>[0], normal: Parameters<typeof reached>[1]) => reached(corners, normal) || across(corners, normal) } : undefined;
+    const grid = this.staticCut ? { maxEdge: FIXED_GRID, wanted: (corners: Parameters<typeof reached>[0], normal: Parameters<typeof reached>[1]) => across(corners, normal) || reached(corners, normal) } : undefined;
     // Outlined props are merged in a few ink classes (lot RENDU-1, rendering/ink-classes.ts): each
     // class draws its own number in the stencil, so the line goes around each assembly and never
     // between its parts, and stays between neighbours; the shell and the props without outline
@@ -435,7 +435,7 @@ export class View {
       }
       return group;
     };
-    this.staticMeshes = this.kit.buildStatic(shell, grid, sight && ((entity, patch) => (patch ? sight.faceZone(entity, patch) : sight.zoneOf(entity))));
+    this.staticMeshes = this.kit.buildStatic(shell, grid, sight && { of: (entity, patch) => (patch ? sight.faceZone(entity, patch) : sight.zoneOf(entity)), join: areas => sight.join(areas) });
     for (const mesh of this.staticMeshes) parentOf((mesh.userData[STATIC_ZONE] as number | undefined) ?? -1).add(mesh);
     const groups: { key: string; batches: T.Mesh[]; parent: T.Object3D }[] = [];
     for (const zone of new Set(zones.values())) {
@@ -455,7 +455,11 @@ export class View {
   /** What the rooms see of each other (a plan of several rooms), and the merged decor of each. */
   private sight?: RoomSight | undefined;
   private readonly zoneGroups = new Map<number, T.Group>();
-  private readonly zoneOfObject = (object: T.Object3D) => [...this.zoneGroups].find(([, group]) => group === object.parent)?.[0];
+  /** The rooms a merged piece of decor is drawn with; undefined: all of them. */
+  private readonly zonesOfObject = (object: T.Object3D) => {
+    const zone = [...this.zoneGroups].find(([, group]) => group === object.parent)?.[0];
+    return zone === undefined ? undefined : this.sight?.roomsOf(zone);
+  };
 
   /** Draws only the rooms in sight, once their module is there (docs/162); never in the editor. */
   followSight(room: World['room']) {
@@ -474,7 +478,7 @@ export class View {
     if (!sight) return;
     // Also while the programs are prepared: warm-draw.ts draws what is hidden by itself.
     if (sight.update(this.camera.position.toArray(), world.player, leaf => this.leaves.get(leaf) ?? 0)) this.shadowsDirty = true;
-    for (const [zone, group] of this.zoneGroups) group.visible = sight.seen[zone]!;
+    for (const [zone, group] of this.zoneGroups) group.visible = sight.zoneShown(zone);
     for (const item of this.dynamic) {
       const { object } = item;
       if (!object.visible) continue;
@@ -1706,14 +1710,14 @@ export class View {
         .map(item => ({ id: item.entity.id, object: item.object })),
       global: [
         { id: 'robot', label: 'Robot R-01', object: this.robot as T.Object3D },
-        ...this.staticMeshes.map((mesh, index) => ({ id: `decor:${index}`, label: `Décor fusionné ${index + 1}`, object: mesh as T.Object3D, zone: this.zoneOfObject(mesh) })),
+        ...this.staticMeshes.map((mesh, index) => ({ id: `decor:${index}`, label: `Décor fusionné ${index + 1}`, object: mesh as T.Object3D, zones: this.zonesOfObject(mesh) })),
         // Floor lines and tubes (docs/54, docs/55): one mesh each for the level, one per moving support.
         ...(this.lines?.meshes ?? []).map(mesh => ({
           id: `routes:${mesh.name}`,
           label: mesh.name === 'tubes' ? 'Câbles et tuyaux' : mesh.name.startsWith('tubes:signal:') ? `Câble de signal « ${mesh.name.slice('tubes:signal:'.length)} »` : mesh.name === 'floor-lines' ? 'Lignes au sol' : mesh.name.startsWith('floor-wear') ? 'Usure au sol' : `Lignes au sol sur « ${mesh.name.slice('floor-lines:'.length)} »`,
           object: mesh as T.Object3D,
         })),
-        ...this.decorHulls.map((hull, index) => ({ id: `decor:contour:${index}`, label: `Contour du décor ${index + 1}`, object: hull as T.Object3D, zone: this.zoneOfObject(hull) })),
+        ...this.decorHulls.map((hull, index) => ({ id: `decor:contour:${index}`, label: `Contour du décor ${index + 1}`, object: hull as T.Object3D, zones: this.zonesOfObject(hull) })),
       ],
       perEntity: this.editable,
     };

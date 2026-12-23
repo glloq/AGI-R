@@ -74,26 +74,36 @@ La jauge « PC modeste » compte maintenant une pièce avec ses voisines ouverte
 
 Mesures pièce par pièce sur la carte (2026-12-23, R-01 au milieu de la pièce, réglage Normal ; dessins et triangles d'une image, R-01 compris) :
 
-| Vue | Objets de la pièce | Dessins | Triangles |
-|---|---|---|---|
-| Halle, 374 m² | 242 | 46 | 59 000 |
-| Couloir | 92 | 51 | 38 000 |
-| Bureau RH | 65 | 35 | 36 000 |
-| Open space | 69 | 36 | 32 000 |
-| Autres pièces | 13 à 46 | 28 à 39 | 24 000 à 30 000 |
+| Vue | Objets de la pièce | Dessins | Triangles, avant | Triangles, maintenant |
+|---|---|---|---|---|
+| Halle, 374 m², côté ligne | 242 | 84 (77 avant) | 73 000 | 66 000 |
+| Couloir | 92 | 97 (83 avant) | 41 000 | 39 000 |
+| Bureau RH | 65 | 47 | 38 000 | 31 000 |
+| Open space | 69 | 49 | 33 000 | 26 000 |
+| Local serveurs | 39 | 69 (58 avant) | 30 000 | 28 000 |
+| WC, vestiaires, douches | 17 à 35 | 40 à 55 | 28 000 à 30 000 | 16 000 à 24 000 |
 
-Sur le PC de greg, avant les derniers correctifs, la carte tenait 19,8 et 29 images par seconde pour des réglages à 20 et 30. La halle est donc un volume qui passe ; rien n'est mesuré au-delà. D'où la limite de travail proposée :
+Sur le PC de greg, la version « avant » tenait 19,8 et 29 images par seconde pour des réglages à 20 et 30, près de la ligne. La halle est donc un volume qui passe ; rien n'est mesuré au-delà. D'où la limite de travail proposée :
 
 | | Pièce courante | Le plus gros volume du niveau |
 |---|---|---|
 | Objets visibles à la fois | 70 | 250 |
-| Dessins par image | 40 | 60 |
-| Triangles par image | 35 000 | 60 000 |
+| Dessins par image | 50 | 80 |
+| Triangles par image | 35 000 | 70 000 |
 | Vraies lampes | 1 pour 20 m² | 4 dans la vue |
+
+Une première version de ce tableau disait 60 dessins et 60 000 triangles : la halle avait été mesurée sans la ligne dans l'image.
 
 Pour le niveau entier : 800 objets au plus. Le nombre total ne change presque rien à une image, puisque seules les pièces en vue sont dessinées ; il se paie au chargement (environ 1,3 s de construction pour les 740 objets de l'Usine) et dans le calcul des mécanismes.
 
-Ce repère vaut pour un PC comme celui de greg. La jauge « PC modeste » vise une machine plus faible et n'est pas modifiée.
+Ce repère vaut pour un PC comme celui de greg. La jauge « PC modeste » vise une machine plus faible et n'est pas modifiée. Son 267 % vient du nombre de mécanismes surveillés (80 pour 30 conseillés), chacun compté pour un quel que soit son travail. Mesuré ligne en marche, le script d'une image prend environ 7 ms sur la machine de mesure, dont 0,9 ms pour toute la simulation : ce chiffre surestime le calcul de cette carte.
+
+### Ce qui a été allégé ensuite
+
+- Les conduits, les longs murs et ce qui touche plusieurs pièces étaient dessinés de partout (environ 11 000 triangles par image). Un conduit se dessine avec les pièces qu'il traverse et celles qui y donnent, et en entier quand R-01 est dans un conduit. Ces groupes sont réunis en 4 au plus : chacun coûte ses dessins.
+- Sous des lampes calculées aux sommets, les grandes faces sont découpées en cases. Loin des lampes, où la lumière change lentement, les cases passent de 50 cm à 1 ou 2 m (`fixed-lights.ts`, écart sous 5 % de la lumière la plus forte). Les morceaux d'un même mur ou d'un même sol gardent la même taille : deux tailles côte à côte laissaient des points noirs.
+
+Images comparées avant et après dans 20 puis 38 endroits : aucune différence de décor, de lumière ou de contour vue.
 
 ## Défaut corrigé
 

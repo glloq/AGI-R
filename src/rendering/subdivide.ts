@@ -53,8 +53,8 @@ function along(a: readonly number[], b: readonly number[], step: number, steps: 
     : b.map((value, index) => value + (a[index]! - value) * ((steps - step) / steps));
 }
 
-/** Says whether a flat face (its corners, its normal) is worth cutting. */
-export type FaceTest = (corners: readonly (readonly number[])[], normal: readonly number[]) => boolean;
+/** Says whether a flat face (its corners, its normal) is worth cutting, or the edge its cells may have (m). */
+export type FaceTest = (corners: readonly (readonly number[])[], normal: readonly number[]) => boolean | number;
 
 /** `wanted`: only the faces it accepts are cut (the others are copied as they are). */
 export function subdivide(soup: Soup, maxEdge: number, wanted?: FaceTest): CutSoup {
@@ -113,27 +113,36 @@ export function subdivide(soup: Soup, maxEdge: number, wanted?: FaceTest): CutSo
     soup.positions[a * 3]! - soup.positions[b * 3]!, soup.positions[a * 3 + 1]! - soup.positions[b * 3 + 1]!, soup.positions[a * 3 + 2]! - soup.positions[b * 3 + 2]!,
   );
   const count = soup.positions.length / 9;
+  // The stretches of one wall, or of one floor, are cut alike, as finely as the one that needs it
+  // most: with cells of two sizes side by side, dark points show along their common edge.
+  const planes = new Map<string, number>();
+  const jobs: { readonly triangle: number; readonly corners?: readonly Corner[]; readonly quad?: ReturnType<typeof parallelogram>; readonly longest?: number; readonly plane?: string; readonly total: number }[] = [];
   for (let triangle = 0; triangle < count; triangle++) {
     const vertex = triangle * 3;
     const longest = Math.max(edge(vertex, vertex + 1), edge(vertex + 1, vertex + 2), edge(vertex + 2, vertex));
     if (longest <= maxEdge) {
-      copy(triangle, 1);
+      jobs.push({ triangle, total: 1 });
       continue;
     }
     const first = [corner(vertex), corner(vertex + 1), corner(vertex + 2)] as const;
     const second = triangle + 1 < count ? [corner(triangle * 3 + 3), corner(triangle * 3 + 4), corner(triangle * 3 + 5)] : undefined;
     const quad = second && parallelogram(first, second);
-    if (wanted && !wanted((quad ?? first).map(item => item[0]), first[0][1])) {
-      copy(triangle, quad ? 2 : 1);
+    const asked = wanted?.((quad ?? first).map(item => item[0]), first[0][1]) ?? true;
+    if (!asked) {
+      jobs.push({ triangle, total: quad ? 2 : 1 });
       if (quad) triangle++;
       continue;
     }
-    if (quad) {
-      grid(quad, maxEdge, push);
-      triangle++;
-    } else {
-      fan(first, cells(longest, maxEdge), push);
-    }
+    const [at, normal] = first[0];
+    const plane = [...normal.map(value => Math.round(value * 100)), Math.round((at[0]! * normal[0]! + at[1]! * normal[1]! + at[2]! * normal[2]!) * 1000)].join();
+    planes.set(plane, Math.min(planes.get(plane) ?? Infinity, asked === true ? maxEdge : Math.max(maxEdge, asked)));
+    jobs.push({ triangle, corners: first, quad, longest, plane, total: quad ? 2 : 1 });
+    if (quad) triangle++;
+  }
+  for (const { triangle, corners, quad, longest, plane, total } of jobs) {
+    if (!corners) copy(triangle, total);
+    else if (quad) grid(quad, planes.get(plane!)!, push);
+    else fan(corners, cells(longest!, planes.get(plane!)!), push);
   }
   return { positions, normals, colors, uvs, feet, cells: centres };
 }
