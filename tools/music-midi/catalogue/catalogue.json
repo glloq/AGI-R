@@ -3982,6 +3982,70 @@
         }
       ],
       "score": "13-sous-pression/scores-agir.json"
+    },
+    {
+      "id": "cadence-helicoidale",
+      "titre": "Cadence hélicoïdale",
+      "famille": "Électro industrielle · montée",
+      "fichier": "14-spirales-orchestrees/cadence-helicoidale.mid",
+      "bpm": 142,
+      "temps": 128,
+      "pistes": 4,
+      "octets": 10329,
+      "lecture": "boucle",
+      "styleLab": "console",
+      "echo": 0.025,
+      "arrangement": [
+        {
+          "instrument": "orgue",
+          "volume": 0.77
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.91
+        },
+        {
+          "instrument": "piano",
+          "volume": 0.98
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.84
+        }
+      ],
+      "score": "14-spirales-orchestrees/scores-agir.json"
+    },
+    {
+      "id": "valse-manometres",
+      "titre": "Valse des manomètres",
+      "famille": "Bal des automates · montée",
+      "fichier": "14-spirales-orchestrees/valse-manometres.mid",
+      "bpm": 154,
+      "temps": 144,
+      "pistes": 4,
+      "octets": 9471,
+      "lecture": "boucle",
+      "styleLab": "atelier",
+      "echo": 0.025,
+      "arrangement": [
+        {
+          "instrument": "flute",
+          "volume": 0.77
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.94
+        },
+        {
+          "instrument": "piano",
+          "volume": 1
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.72
+        }
+      ],
+      "score": "14-spirales-orchestrees/scores-agir.json"
     }
   ]
 }

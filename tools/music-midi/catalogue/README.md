@@ -1,6 +1,6 @@
 # Catalogue MIDI d’AGI-R
 
-67 boucles et 79 signaux joués une fois. Les 146 fichiers originaux totalisent 272 579 octets, sans aucun échantillon audio. Ces sources sont hors du jeu et du bundle : ce catalogue n’apparaît pas automatiquement dans le Lab.
+69 boucles et 79 signaux joués une fois. Les 148 fichiers originaux totalisent 292 379 octets, sans aucun échantillon audio. Ces sources sont hors du jeu et du bundle : ce catalogue n’apparaît pas automatiquement dans le Lab.
 
 ## Importer
 
@@ -190,3 +190,12 @@ Huit boucles de stress à quatre pistes : électro industrielle, oppression card
 | [Alarme muette](13-sous-pression/alarme-muette.mid) | Stress · Techno sombre · menace imminente | 150 | Boucle |
 | [Le Test impossible](13-sous-pression/test-impossible.mid) | Stress · 5/4 · pression cognitive | 132 | Boucle |
 | [Déraillement général](13-sous-pression/deraillement.mid) | Stress · Breakbeat · panique | 182 | Boucle |
+
+## Spirales orchestrées — validées par l’auteur
+
+Deux boucles avec effet de Shepard discret intégré dans la progression harmonique, le thème, la basse et les percussions. [Scores natifs](14-spirales-orchestrees/scores-agir.json) et [guide](14-spirales-orchestrees/README.md).
+
+| Morceau | Famille | BPM | Lecture |
+|---|---|---:|---|
+| [Cadence hélicoïdale](14-spirales-orchestrees/cadence-helicoidale.mid) | Électro industrielle · montée | 142 | Boucle |
+| [Valse des manomètres](14-spirales-orchestrees/valse-manometres.mid) | Bal des automates · montée | 154 | Boucle |
