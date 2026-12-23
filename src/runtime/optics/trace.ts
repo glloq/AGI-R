@@ -65,8 +65,8 @@ export interface OpticalResult {
   readonly segments: readonly BeamSegment[];
   /** Receivers lit with their expected colour. */
   readonly receivers: ReadonlySet<string>;
-  /** How each source's path ended, in source order. */
-  readonly ends: readonly { readonly source: string; readonly end: PathEnd }[];
+  /** How each source's path ended, and where, in source order. */
+  readonly ends: readonly { readonly source: string; readonly end: PathEnd; readonly at: Vec3 }[];
 }
 
 interface Hit {
@@ -106,7 +106,7 @@ function firstHit(elements: readonly OpticalElement[], start: Vec3, direction: V
 export function traceOptics(elements: readonly OpticalElement[], sources: readonly OpticalSource[]): OpticalResult {
   const segments: BeamSegment[] = [];
   const receivers = new Set<string>();
-  const ends: { source: string; end: PathEnd }[] = [];
+  const ends: { source: string; end: PathEnd; at: Vec3 }[] = [];
   /** One beam on its way: where it is, what it carries, what it already met. */
   interface Beam {
     start: Vec3;
@@ -242,7 +242,7 @@ export function traceOptics(elements: readonly OpticalElement[], sources: readon
         previous = element.entity;
         remaining *= 1 - fraction;
       }
-      ends.push({ source: source.entity.id, end });
+      ends.push({ source: source.entity.id, end, at: segments.at(-1)?.end ?? start });
     }
   }
   return { segments, receivers, ends };

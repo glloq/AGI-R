@@ -8,7 +8,8 @@ import { localSize, orientationMatrix, visualQuarterTurns } from '../../content/
 import { type FacePatch } from '../surfaces/geometry';
 import { surfacePatches } from '../surfaces/patches';
 import { SurfaceLibrary } from '../surfaces/library';
-import { atlasDecal, buildDecal, SharedDecals } from '../surfaces/decal';
+import type { SharedDecals } from '../surfaces/decal';
+import { visuals } from '../visuals';
 import { staticEntity } from '../../content/static-entity';
 import { mechanismTraits } from '../../content/mechanism-traits';
 import { operated, type Entity } from '../../content/room';
@@ -209,7 +210,8 @@ export class KitLibrary {
   private nightGlow = 0;
   private readonly owned = new Set<{ dispose(): void }>();
   /** Identical bundled displays share one picture and one material. */
-  private readonly decals = new SharedDecals();
+  private sharedDecals: SharedDecals | undefined;
+  private get decals() { return this.sharedDecals ??= new (visuals.get('decals').SharedDecals)(); }
   /** Resources that belong to one instance only (markings): freed when that instance is released. */
   private readonly perObject = new Map<Object3D, readonly { dispose(): void }[]>();
   private finishMaterial?: MeshStandardMaterial;
@@ -376,7 +378,7 @@ export class KitLibrary {
   /** A dynamic kit visual for one entity, plus the indicator switch when it carries a clue. */
   instantiate(entity: Entity): { object: Object3D; indicator?: Indicator } {
     if (entity.mechanism?.type === 'decal') {
-      const { mesh, resources } = buildDecal(entity, id => this.surfaces.texture(id), this.options.atlas === false ? undefined : this.decals, this.draw);
+      const { mesh, resources } = visuals.get('decals').buildDecal(entity, id => this.surfaces.texture(id), this.options.atlas === false ? undefined : this.decals, this.draw);
       for (const resource of resources) this.owned.add(resource);
       const group = new Group();
       group.name = entity.id;
@@ -465,7 +467,7 @@ export class KitLibrary {
     // Fixed posters (view.ts): one batch per page of the shared atlas, never outlined.
     const posters = new Map<Material, BatchBuffer>();
     for (const entity of entities) {
-      const poster = entity.mechanism?.type === 'decal' ? atlasDecal(entity, this.decals, this.draw) : undefined;
+      const poster = entity.mechanism?.type === 'decal' ? visuals.get('decals').atlasDecal(entity, this.decals, this.draw) : undefined;
       if (!poster) continue;
       let buffer = posters.get(poster.material);
       if (!buffer) posters.set(poster.material, buffer = new BatchBuffer());
@@ -569,7 +571,7 @@ export class KitLibrary {
   }
 
   dispose() {
-    this.decals.dispose();
+    this.sharedDecals?.dispose();
     for (const resource of this.owned) resource.dispose();
     this.owned.clear();
     this.perObject.clear();

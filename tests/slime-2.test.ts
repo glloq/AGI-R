@@ -114,9 +114,9 @@ describe('Ordres au slime (SLIME-2)', () => {
     const it = one.entities.find(entity => entity.slime)!;
     expect(reactionObjects(one)).toContain(it);
     expect(inspectorProfile(it).signals).toBe(true);
-    expect(objectTriggers(it).map(choice => choice.label)).toEqual(['voit R-01', 'perd R-01 de vue', 'touche R-01', 'est rentré chez lui']);
+    expect(objectTriggers(it).map(choice => choice.label)).toEqual(['voit R-01', 'perd R-01 de vue', 'touche R-01', 'est rentré chez lui', 'saute']);
     const actions = objectActions(one, it);
-    expect(actions.map(choice => choice.label)).toEqual(['Endormir', 'Réveiller', 'Renvoyer chez lui']);
+    expect(actions.map(choice => choice.label)).toEqual(['Endormir', 'Réveiller', 'Renvoyer chez lui', 'Petit saut', 'Grand saut']);
     for (const choice of actions) expect(actionKey(choice.make())).toBe(choice.value);
     const reaction = { id: 'r', label: 'R', when: [objectTriggers(it)[2]!.make()], do: [actions[0]!.make()], rerun: 'ignore' } as Reaction;
     expect(reactionSentence(one, reaction)).toBe('Quand « Slime » touche R-01 : Endormir « Slime ».');
@@ -124,10 +124,10 @@ describe('Ordres au slime (SLIME-2)', () => {
     expect(() => room([{ id: 'r', label: 'R', when: [{ on: 'level-starts' }], do: [{ do: 'slime', entity: 'caisse-1', order: 'wake' }] }], hunter())).toThrow(/slime absent/);
   });
 
-  it('Sons liste ses trois sons, et l’export pour le jeu garde ceux que l’auteur a changés', () => {
+  it('Sons liste ses sons, et l’export pour le jeu garde ceux que l’auteur a changés', () => {
     const it = { ...hunter(), soundCues: { thud: 'click' } } as Entity;
     expect(isSoundSource(it)).toBe(true);
-    expect(cuesOf(it).map(cue => usageOf(it, cue))).toEqual(['Quand il voit R-01', 'Quand il touche R-01', 'Quand il est rentré chez lui']);
+    expect(cuesOf(it).map(cue => usageOf(it, cue))).toEqual(['Quand il voit R-01', 'Quand il touche R-01', 'Quand il est rentré chez lui', 'Quand il saute']);
     expect(JSON.stringify(soundsForPlay(room([], it)).room)).toContain('"soundCues":{"thud":"click"}');
   });
 

@@ -28,3 +28,68 @@ Résultat : **449,6 → 438,1 ko**, Neural Boot 25,6 → 25,2 ko.
 - Neural Boot : son fichier n’importe pas le moteur ; il se met en place 0,35 s après l’ouverture, comme avant (même réseau bridé que ci-dessous).
 - Menu du jeu, réseau bridé à 4 Mbit/s et 80 ms, trois visites sans cache : 1,56 → 1,48 s.
 - Entre deux publications (les six dernières de main), un joueur qui revient retélécharge 230 ko si le contenu n'a pas changé (228 à 229 avant), 322 à 324 sinon (252 à 306 avant). Trois blocs, sans `content` à part, gagneraient 1,5 ko de plus mais feraient retélécharger 320 ko à chaque fois. Three.js reste en cache dans tous les cas.
+
+## OPTIM-4 : ce que le niveau n'utilise pas n'est pas chargé
+
+Règle de greg (2026-12-22) : une fonction dont le niveau ne se sert pas ne se charge pas dans le jeu du joueur. Même principe que l'ADR 0191 : le besoin se lit dans le niveau avant sa validation, et le module arrive avant la première salle, jamais après elle.
+
+- **Affiches, textes, marquages et images d'écran** (rangée `decals` de `rendering/visuals.ts`) : chargés si une salle de la visite a un marquage ou une image. Un marquage peut porter un indice : si le module manque, le jeu affiche l'erreur et « Réessayer » au lieu d'ouvrir la salle sans lui.
+- **Répliques toutes faites des IA** (depuis OPTIM-5, dans la famille `ai`) : chargées si une IA écrit ou répond dans une réaction, un dialogue ou un terminal, ou si ses réglages sont dans le niveau.
+
+Résultat : **438,1 → 426,5 ko**. Le Lab charge tout à son ouverture, comme avant.
+
+### Liste mesurée avant OPTIM-5
+
+Gains mesurés un par un, en remplaçant les modules par un bouchon (maximum ; ils ne s'additionnent pas exactement) :
+
+| Partie | Gain | Utile aux niveaux qui ont |
+|---|---|---|
+| Réactions et animations | 10,1 ko | une logique dans Orchestrer, un mouvement |
+| Fiches des objets du kit (`asset-kit.ts`) | 7,7 ko au plus | seulement les objets posés |
+| IA (messages, dialogues, mots-clés) | 5,6 ko | une IA |
+| Appareil photo et projecteur de R-01 | 5,4 ko | la capacité photo ou projecteur |
+| Modèles importés | 5,1 ko | un modèle importé |
+| Écrans de terminal | 4,0 ko | un écran |
+| Scores, statistiques et carnet | 3,0 ko | un tableau de fin |
+| Robot simplifié | 2,9 ko | (secours si le modèle de R-01 ne charge pas) |
+| Tapis, mini-jeux, surveillance, aides d'édition, ascenseurs | 2,2 ; 1,9 ; 1,7 ; 1,6 ; 1,3 ko | l'élément en question |
+
+Déjà à la demande dans les PR ouvertes : commandes tactiles (432) et traces d'usure (442).
+
+## OPTIM-5 : un seul mécanisme pour tous les systèmes
+
+Demande de greg (2026-12-22) : retirer du jeu du joueur tout ce que le niveau n'utilise pas, en gardant des systèmes faciles à combiner et légers.
+
+### La règle
+
+1. **Un système = une rangée** : `runtime/families.ts` pour la logique, `rendering/visuals.ts` pour le dessin. La rangée dit son nom, où est son code (`load`) et quels niveaux s'en servent (`needs`). Rien d'autre à brancher : ni dans le démarrage du jeu, ni dans le Lab (pour une famille, l'ajouter aussi à `families-all.ts`, pour les tests).
+2. **Le besoin se lit dans le niveau exporté**, son document entier : un système appelé par un autre (un terminal qui fait parler une IA, une réaction qui commande un ascenseur) y est nommé, donc trouvé. Dans le doute, `needs` répond oui. Aucun système n'en déclare un autre.
+3. **Tout arrive avant la première salle**, d'un seul coup (`apps/system-loading.ts`). Un échec affiche « Réessayer », sauf pour un simple décor (`optional` : lignes au sol, capsule, slimes), sans lequel la salle s'ouvre quand même. Aucun `import()` ajouté ailleurs pour un système du niveau.
+4. **Le code qui s'en sert** appelle `of(système, salle)` : le code s'il est là, une erreur qui le nomme si la salle en a besoin, rien sinon. Sans lui, un remplaçant vide répond (`NO_MACHINES`, `NO_PHOTO`…) et la sauvegarde garde la même forme.
+5. **Pas de miettes** : sous 3 ko environ, un système rejoint une rangée voisine (ascenseurs, tapis, caméras et imprimantes vont ensemble). Chaque fichier coûte une requête et se compresse seul.
+6. **Un schéma n'est pas un moteur** : ce que toutes les salles lisent (schéma, constantes) reste dans un fichier à part du code à la demande, sinon tout reste au démarrage.
+7. Le système ajouté entre dans `tests/level-systems.test.ts` (une entrée dans `PARTS`) : seul, avec chacun des autres et tous ensemble, le niveau doit se jouer, se sauver et se reprendre comme avec tout chargé.
+
+### Ce qui a bougé
+
+| Système | Chargé si le niveau a |
+|---|---|
+| Ascenseurs, tapis, caméras, imprimantes (`machines`) | l'un d'eux |
+| Messages, dialogues, mots-clés et répliques des IA (`ai`) | une IA qui écrit ou répond, un réglage d'IA |
+| Appareil photo et projecteur de R-01 (`photo`) | l'une des deux capacités, une photo sur disquette ou un mécanisme optique |
+| Écrans de terminal, écrans plats, projecteurs (`screens`) | une console, un écran |
+| Affiches, lignes au sol, capsule, slimes | comme avant, par le même registre |
+
+L'appareil photo et le projecteur sont présents quand le niveau n'en dit rien : il faut les régler sur « Désactivée » pour que le jeu ne les charge pas (N1 le fait).
+
+Restent au démarrage : les humeurs et l'affection des IA (lues par les conditions, 1 ko), le panneau d'étages (0,4 ko), les fiches des mini-jeux (1,8 ko au plus, liées au schéma de la salle). Les modèles importés étaient déjà à la demande : le gain annoncé venait surtout de parties de Three.js dont R-01 a besoin.
+
+### Mesure (ko gzip, hors Neural Boot, sur main dbaee0cd)
+
+OPTIM-4 et OPTIM-5 ensemble :
+
+| | Avant | Après |
+|---|---|---|
+| Démarrage | 443,0 | 413,4 |
+| N1, démarrage et systèmes | 454,0 | 415,8 |
+| Complexe, démarrage et systèmes | environ 493 | 484,4 |

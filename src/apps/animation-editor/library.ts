@@ -9,8 +9,9 @@ import { download } from '../layout';
 import { confirmNear } from './confirm';
 import { clipStarters } from '../../content/animation/clip-starters';
 import { importAnimationFile } from './library-import';
-import { checkField, iconButton, keepFocus, numberField, section, selectField, textField, vectorInput } from './fields';
+import { checkField, iconButton, keepFocus, numberField, section, selectField, textField, tidy, vectorInput } from './fields';
 import { aidLabels, aidNames, type Panel, type Workbench } from './workbench';
+import { motionCycles } from '../../content/motion-cycle';
 import { movementSection } from '../platform-panel';
 import type { Entity } from '../../content/room';
 
@@ -253,6 +254,23 @@ export function mountLibrary(root: HTMLElement, bench: Workbench): Panel {
     return box;
   }
 
+  /** The machines of the production lines (LOGIQUE-1, docs/163): the engine animates them; their steps are in « Cycles ». */
+  function machinesSection() {
+    const cycles = motionCycles(bench.room()!).filter(cycle => cycle.kind !== 'Trajet');
+    const box = section(`Machines : arrivées, postes et bras (${cycles.length})`);
+    box.dataset.animMachines = '';
+    const chosen = bench.selected()[0]?.id;
+    for (const cycle of cycles) {
+      const line = el('div', { className: `anim-clip-row${chosen === cycle.entity ? ' is-open' : ''}` });
+      line.dataset.animMachineRow = cycle.entity;
+      const name = button(cycle.label, () => bench.openCycle(cycle.entity), `${cycle.kind} · ${tidy(cycle.seconds)} s : ses étapes dans « Cycles »`);
+      name.className = 'anim-clip-name';
+      line.append(name, el('span', { className: 'anim-badges' }, el('small', { className: 'anim-badge', title: 'Animé par le moteur' }, 'cycle')));
+      box.append(line);
+    }
+    return cycles.length ? [box] : [];
+  }
+
   function aidsSection() {
     const box = section('Aides visuelles');
     box.dataset.animAids = '';
@@ -274,7 +292,7 @@ export function mountLibrary(root: HTMLElement, bench: Workbench): Panel {
           return;
         }
         starters_ = undefined;
-        root.append(clipsSection(), routesSection(), camerasSection(), aidsSection(), reuseSection());
+        root.append(clipsSection(), ...machinesSection(), routesSection(), camerasSection(), aidsSection(), reuseSection());
       });
     },
   };

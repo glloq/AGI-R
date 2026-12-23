@@ -1,6 +1,6 @@
 // Complexe, lots SLIME-1 and SLIME-2 (docs/147): a curious slime asleep in the dark room. The door
 // of the room, opened, wakes it, and it strolls between two points; closing the door sends it home,
-// where it falls asleep again. Its sheet (Curieux, Chasseur, Patrouille) and Orchestrer show the rest.
+// where it falls asleep again. It jumps, low or high, as the fancy takes it (SLIME-3). Its sheet (Curieux, Chasseur, Patrouille) and Orchestrer show the rest.
 import { createPiece } from '../../../pieces';
 import type { Entity } from '../../../room';
 import type { ComplexePart } from '../commun';
@@ -13,7 +13,7 @@ export default {
   entities: ({ add }) => {
     // Out of the way of the duct's mouth (z 6.3) and of the run-up on the oily floor (z 5.25).
     add({ ...createPiece({ entities: [] }, 'slime', 11.3, 4.2), id: SLIME, label: 'Slime curieux', soundReach: 6,
-      slime: { temper: 'curious', sight: 3, speed: 0.8, asleep: true, patrol: { points: [[-0.6, 0.5]] } } } as Entity);
+      slime: { temper: 'curious', sight: 3, speed: 0.8, asleep: true, jump: 'random', patrol: { points: [[-0.6, 0.5]] } } } as Entity);
   },
   reactions: [
     { id: 'slime-reveil', label: 'La porte sombre s’ouvre : le slime se réveille', group, when: [{ on: 'turns-on', entity: DOOR }], do: [{ do: 'slime', entity: SLIME, order: 'wake' }] },

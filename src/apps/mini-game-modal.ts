@@ -5,10 +5,10 @@
  * frame), its size, and its colours (background, frame, accent). Loaded on the first mini-game
  * opened (game or Lab); each game is its own small chunk, loaded when it opens.
  */
-import { MINI_GAMES, inkOn, gameLook, validCatalogue, type MiniGameId } from '../content/mini-games';
-import type { MiniGameSettings } from '../runtime/affordance';
+import { MINI_GAMES, inkOn, gameLook, validCatalogue, windowOf, type MiniGameId, type MiniGameWindow as WindowLook } from '../content/mini-games';
+import type { CircuitSettings, MiniGameSettings } from '../runtime/affordance';
 import { wonBefore } from './mini-games/records';
-import { paletteOf, type MiniGame, type MountMiniGame } from './mini-games/stage';
+import { paletteOf, type MiniGame, type MiniGameContext, type MountMiniGame } from './mini-games/stage';
 // Loaded with the window: nothing in the game's first CSS.
 import './mini-game-window.css';
 
@@ -44,6 +44,22 @@ const GAMES: Record<MiniGameId, () => Promise<{ mount: MountMiniGame; preview: P
   tunnel: () => import('./mini-games/tunnel'),
 };
 
+/** LOGIQUE-1 (docs/164): a puzzle that is no arcade game, in the same window with its own settings. */
+export interface OwnGame {
+  /** `data-mini-game-window` of its window. */
+  readonly key: string;
+  readonly label: string;
+  readonly look: WindowLook;
+  load(): Promise<(context: Omit<MiniGameContext, 'settings'>) => MiniGame>;
+}
+
+/** LOGIQUE-1: the components table, in the look of a green board. */
+export const circuitGame = (settings: CircuitSettings): OwnGame => ({
+  key: 'circuit', label: 'Table à composants',
+  look: { frame: 'console', size: 'large', background: '#0d1a16', frameColor: '#1d2f2a', accent: '#ffcf5a' },
+  load: () => import('./logic-table-game').then(module => context => module.mount(context, settings)),
+});
+
 export interface MiniGameWindowOptions {
   /** The screen's entity id: the game keeps its state by it. */
   readonly id: string;
@@ -51,7 +67,7 @@ export interface MiniGameWindowOptions {
   readonly label: string;
   /** The title shown at the top (the screen's prompt). */
   readonly title: string;
-  readonly settings: MiniGameSettings;
+  readonly settings: MiniGameSettings | OwnGame;
   readonly solved: boolean;
   /** Won: gives the screen's answer; true when the world accepts it. */
   win(): boolean;
@@ -85,13 +101,14 @@ function checkedLook(settings: MiniGameSettings) {
 }
 
 export function openMiniGameWindow(options: MiniGameWindowOptions): MiniGameWindow {
-  const { settings } = options;
-  const look = checkedLook(settings);
-  const about = MINI_GAMES[settings.game];
+  const own = 'load' in options.settings ? options.settings : undefined;
+  const settings = own ? undefined : options.settings as MiniGameSettings;
+  const look = own ? windowOf(own.look) : checkedLook(settings!);
+  const about = own ?? MINI_GAMES[settings!.game];
   const dialog = document.createElement('dialog');
   dialog.className = `mini-game-window mg-frame-${look.frame} mg-size-${look.size}`;
   dialog.setAttribute('aria-label', options.label);
-  dialog.dataset.miniGameWindow = settings.game;
+  dialog.dataset.miniGameWindow = own?.key ?? settings!.game;
   dialog.style.setProperty('--mg-bg', look.background);
   dialog.style.setProperty('--mg-frame', look.frameColor);
   dialog.style.setProperty('--mg-frame-ink', inkOn(look.frameColor));
@@ -120,7 +137,7 @@ export function openMiniGameWindow(options: MiniGameWindowOptions): MiniGameWind
   // MJ-3: a multi-game borne shows its games first; « Autres jeux » comes back to them.
   const others = button('Autres jeux');
   others.dataset.miniMenu = '';
-  others.hidden = !settings.choice;
+  others.hidden = !settings?.choice;
   const easier = button('Plus facile');
   easier.dataset.miniEasier = '';
   easier.hidden = true;
@@ -170,25 +187,24 @@ export function openMiniGameWindow(options: MiniGameWindowOptions): MiniGameWind
 
   (options.host ?? document.body).append(dialog);
   dialog.showModal();
-  const play = async (chosen: MiniGameId) => {
+  const play = async (chosen?: MiniGameId) => {
     if (done) return;
     clearGame();
     const ticket = request;
     const current = () => ticket === request && dialog.open && dialog.isConnected;
     others.disabled = false;
     status.textContent = '';
-    loading.textContent = `Chargement de « ${MINI_GAMES[chosen].label} »…`;
+    loading.textContent = `Chargement de « ${chosen ? MINI_GAMES[chosen].label : about.label} »…`;
     stage.replaceChildren(loading);
-    (settings.choice ? others : cross).focus();
+    (settings?.choice ? others : cross).focus();
     try {
-      const { mount } = await GAMES[chosen]();
+      const mount = own ? await own.load() : (await GAMES[chosen!]()).mount;
       if (!current()) return;
       restart.hidden = false;
-      game = mount({
+      const context = {
         session: options.trial ? undefined : options.session ?? options,
-        id: `${options.id}:${chosen}`,
-        settings: { ...settings, game: chosen },
-        palette: paletteOf(look, settings.generation),
+        id: `${options.id}:${chosen ?? own!.key}`,
+        palette: paletteOf(look, settings?.generation),
         solved,
         win: () => {
           if (solved) return true;
@@ -198,12 +214,13 @@ export function openMiniGameWindow(options: MiniGameWindowOptions): MiniGameWind
           dialog.dataset.miniGameSolved = String(solved);
           return solved;
         },
-        status: text => { status.textContent = text; },
-        easier: action => {
+        status: (text: string) => { status.textContent = text; },
+        easier: (action: (() => void) | undefined) => {
           easier.hidden = !action;
           easier.onclick = action ? () => { action(); game?.focus(); } : null;
         },
-      });
+      };
+      game = own ? (mount as Awaited<ReturnType<OwnGame['load']>>)(context) : (mount as MountMiniGame)({ ...context, settings: { ...settings!, game: chosen! } });
       stage.replaceChildren(game.element);
       game.focus();
     } catch {
@@ -224,7 +241,7 @@ export function openMiniGameWindow(options: MiniGameWindowOptions): MiniGameWind
     const list = document.createElement('div');
     list.className = 'mg-menu';
     list.setAttribute('role', 'list');
-    for (const id of settings.choice!) {
+    for (const id of settings!.choice!) {
       const entry = button(MINI_GAMES[id].label);
       entry.dataset.miniChoice = id;
       entry.setAttribute('role', 'listitem');
@@ -246,7 +263,7 @@ export function openMiniGameWindow(options: MiniGameWindowOptions): MiniGameWind
     list.querySelector('button')?.focus();
   };
   others.onclick = menu;
-  if (settings.choice) menu(); else void play(settings.game);
+  if (settings?.choice) menu(); else void play(settings?.game);
   return { dialog, focus: () => (game ? game.focus() : (stage.querySelector('button') ?? cross).focus()), close: finish };
 }
 

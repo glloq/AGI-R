@@ -188,13 +188,13 @@ export type CapsuleEvent = (typeof capsuleEvents)[number];
 export const capsuleEventWords: Readonly<Record<CapsuleEvent, string>> = { charging: 'commence à recharger R-01', charged: 'a rechargé R-01 (batterie pleine)' };
 
 /** SLIME-1 (docs/147): what a slime publishes to the reactions, whatever its temper. */
-export const slimeEvents = ['sees', 'loses', 'touches', 'home'] as const;
+export const slimeEvents = ['sees', 'loses', 'touches', 'home', 'jumps'] as const;
 export type SlimeEvent = (typeof slimeEvents)[number];
-export const slimeEventWords: Readonly<Record<SlimeEvent, string>> = { sees: 'voit R-01', loses: 'perd R-01 de vue', touches: 'touche R-01', home: 'est rentré chez lui' };
+export const slimeEventWords: Readonly<Record<SlimeEvent, string>> = { sees: 'voit R-01', loses: 'perd R-01 de vue', touches: 'touche R-01', home: 'est rentré chez lui', jumps: 'saute' };
 /** SLIME-2: what a reaction asks of a slime. */
-export const slimeOrders = ['sleep', 'wake', 'home'] as const;
+export const slimeOrders = ['sleep', 'wake', 'home', 'hop', 'leap'] as const;
 export type SlimeOrder = (typeof slimeOrders)[number];
-export const slimeOrderWords: Readonly<Record<SlimeOrder, string>> = { sleep: 'Endormir', wake: 'Réveiller', home: 'Renvoyer chez lui' };
+export const slimeOrderWords: Readonly<Record<SlimeOrder, string>> = { sleep: 'Endormir', wake: 'Réveiller', home: 'Renvoyer chez lui', hop: 'Petit saut', leap: 'Grand saut' };
 
 /** An instant: never « while ». Several triggers of one reaction mean « one or the other ». */
 const triggerSchema = z.discriminatedUnion('on', [
@@ -234,6 +234,8 @@ const triggerSchema = z.discriminatedUnion('on', [
   z.strictObject({ on: z.literal('capsule'), entity: id, event: z.enum(capsuleEvents) }),
   /** SLIME-1 (docs/147): a slime sees R-01, loses it or touches it. */
   z.strictObject({ on: z.literal('slime'), entity: id, event: z.enum(slimeEvents) }),
+  /** Docs/165: a laser shot stops on it (R-01's, or that of an object that fires). */
+  z.strictObject({ on: z.literal('shot'), entity: id }),
 ]);
 export type Trigger = z.infer<typeof triggerSchema>;
 
@@ -363,7 +365,7 @@ const simpleSteps = [
   step({ do: z.literal('scores'), board: z.optional(id) }),
   /** LIENS-15 (docs/140): the play is lost; the end screen says `text`, then the level starts again from zero. */
   step({ do: z.literal('lose'), text: z.optional(text(1, 80)) }),
-  /** SLIME-2 (docs/147): a slime falls asleep until woken, wakes up, or goes back to its place. */
+  /** SLIME-2 (docs/147): a slime falls asleep until woken, wakes up, goes back to its place, or jumps on the spot (SLIME-3). */
   step({ do: z.literal('slime'), entity: id, order: z.enum(slimeOrders) }),
 ] as const;
 
@@ -660,6 +662,7 @@ export function validateReactions(room: ReactionRoom, ports: ReactionPorts, issu
         case 'memory-step': checkMemory(where, trigger.memory, 'steps'); checkStep(where, trigger.memory, trigger.step); break;
         case 'terminal': if (!terminals.has(trigger.terminal)) issue(where, 'Ce déclencheur nomme un terminal programmable absent de la salle.'); break;
         case 'capsule': if (entities.get(trigger.entity)?.mechanism?.type !== 'capsule') issue(where, 'Ce déclencheur nomme une capsule absente de la salle.'); break;
+        case 'shot': if (!entities.get(trigger.entity)) issue(where, 'Ce déclencheur nomme un objet absent de la salle.'); break;
         case 'slime': if (!entities.get(trigger.entity)?.slime) issue(where, 'Ce déclencheur nomme un slime absent de la salle.'); break;
         default: break;
       }

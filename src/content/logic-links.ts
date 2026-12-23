@@ -2,6 +2,7 @@ import type { Room } from './room';
 import type { Step } from './reactions';
 import type { LogicGraphNode } from './logic-graph';
 import { aiCastIds, type AiCastId } from './ai-cast';
+import { cycleClipId } from './motion-cycle';
 import { speakerOf } from './dialogues';
 
 /**
@@ -56,6 +57,8 @@ export function nodeJumps(room: LinkRoom, node: Pick<LogicGraphNode, 'system' | 
     const mechanism = entity.mechanism;
     const clip = mechanism && (mechanism.type === 'animation' || mechanism.type === 'animation-state' || mechanism.type === 'animation-value') ? mechanism.clip : undefined;
     if (clip) add({ tab: 'animer', title: 'Ouvrir son animation dans Animer', clip });
+    // LOGIQUE-1 (docs/163): what the engine moves by itself has its steps in « Cycles ».
+    else if (entity.route || mechanism?.type === 'part-source' || mechanism?.type === 'part-station' || mechanism?.type === 'part-arm') add({ tab: 'animer', title: 'Voir les étapes de son cycle dans Animer', clip: cycleClipId(entity.id) });
     if (Object.keys(entity.soundCues ?? {}).length) add({ tab: 'sons', title: `Ses sons dans Sons`, entity: entity.id });
   }
   const open = node.line?.open;
@@ -110,5 +113,5 @@ export function nodeVoices(room: LinkRoom, node: Pick<LogicGraphNode, 'system' |
 function dialogueVoices(room: LinkRoom, id: string): AiCastId[] {
   const dialogue = room.dialogues?.find(item => item.id === id);
   if (!dialogue) return [];
-  return [...new Set(dialogue.nodes.filter(item => item.kind !== 'if' && item.kind !== 'end' && item.kind !== 'start').map(item => speakerOf(dialogue, item as { readonly who?: AiCastId })))];
+  return [...new Set(dialogue.nodes.filter(item => 'channel' in item || ['choice', 'typed', 'wait', 'mood', 'face'].includes(item.kind)).map(item => speakerOf(dialogue, item as { readonly who?: AiCastId })))];
 }

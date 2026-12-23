@@ -1,6 +1,6 @@
 import * as z from 'zod/mini';
 import { worldSnapshotSchema } from './world-snapshot';
-import { photoContentSchema } from './robot-projector';
+import { photoContentSchema } from './projector-state';
 
 const coordinate = z.number().check(z.gte(-100), z.lte(100));
 const slug = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/));

@@ -7,9 +7,7 @@ import { robotModeIds, robotModeLabels, type RobotModeId } from './robot-modes';
  *
  * Adding a capability: add its id to `capabilityIds` (content/level-settings.ts) with its engine
  * guards (World.can at its point of authority), then its entry here; the record type refuses to
- * compile until it exists. A glyph not yet used by an engine capability may wait in
- * `capabilityGlyphs` (the laser, which has no engine yet: docs/30 § 2 forbids showing a function
- * that does not work). The robot modes (ADR 0092) have their own glyphs, in the same sprite.
+ * compile until it exists. The robot modes (ADR 0092) have their own glyphs, in the same sprite.
  */
 export const capabilityGlyphs = [
   'gripper', 'laser', 'camera', 'projector', 'zoom', 'lamp', 'floppy', 'jump', 'boost', 'lock',
@@ -31,13 +29,14 @@ const entries: Readonly<Record<OfferedCapabilityId, Omit<CapabilityDescriptor, '
   projector: { glyph: 'projector', keys: 'P' },
   zoom: { glyph: 'zoom', keys: '+ / − · molette (vue du robot)' },
   lamp: { glyph: 'lamp', keys: 'F ou clic droit · maintenu : boost' },
+  laser: { glyph: 'laser', keys: 'X : maintenir pour viser, lâcher pour tirer' },
   photoMemory: { glyph: 'floppy', keys: 'Vue robot : mémoriser' },
   jump: { glyph: 'jump', keys: 'Espace' },
   boost: { glyph: 'boost', keys: 'Maj maintenue (en avançant ou en tournant sur place)' },
 };
 
 /** Order of the bar, left to right: the hands first, then sight, light, memory and movement. */
-const order: readonly OfferedCapabilityId[] = ['gripper', 'camera', 'projector', 'zoom', 'lamp', 'photoMemory', 'jump', 'boost'];
+const order: readonly OfferedCapabilityId[] = ['gripper', 'camera', 'projector', 'zoom', 'lamp', 'laser', 'photoMemory', 'jump', 'boost'];
 
 export const capabilityCatalog: readonly CapabilityDescriptor[] = Object.freeze(
   order.map(id => Object.freeze({ id, label: capabilityLabels[id], ...entries[id] })),

@@ -11,13 +11,13 @@ import { button, choice, h, input, type Pair } from './dom';
  * dialogue reads most — the mood of each AI of the cast (ORCH-IA), ZIA's affection, the level's memories, the player's earlier plays.
  * A term about anything else (an object, a statistic, a word heard) stays as Orchestrer wrote it.
  */
-export function conditionEditor(room: Room, condition: Condition, set: (next: Condition) => void) {
+export function conditionEditor(room: Room, condition: Condition, set: (next: Condition) => void, key = 'dlg-if') {
   const box = h('div', { className: 'dlg-condition' });
   box.dataset.dlgCondition = '';
   box.append(h('p', { className: 'term-hint', textContent: `Si ${conditionText(room, condition)}` }));
   if (condition.terms.length > 1) {
     box.append(choice([['all', 'toutes ces conditions'], ['any', 'au moins une']], condition.mode === 'any' ? 'any' : 'all',
-      value => { const rest = { ...condition }; delete rest.count; set({ ...rest, mode: value as 'all' | 'any' }); }, 'Combien', 'dlg-if-mode'));
+      value => { const rest = { ...condition }; delete rest.count; set({ ...rest, mode: value as 'all' | 'any' }); }, 'Combien', `${key}-mode`));
   }
   const memories = room.memories ?? [];
   const subjects: Pair[] = [
@@ -48,21 +48,21 @@ export function conditionEditor(room: Room, condition: Condition, set: (next: Co
     const subject = subjectOf(term);
     if (!subject) row.append(h('span', { className: 'term-hint', textContent: `${conditionText(room, { mode: 'all', terms: [term] })} (réglé dans Orchestrer)` }));
     else {
-      row.append(choice(subjects, subject, value => { const next = make(value); if (next) put(next); }, 'Ce qui est lu', `dlg-if-${index}-subject`));
+      row.append(choice(subjects, subject, value => { const next = make(value); if (next) put(next); }, 'Ce qui est lu', `${key}-${index}-subject`));
       if ('ziaMood' in term) {
-        row.append(choice([['yes', 'est'], ['no', 'n’est pas']], term.is ? 'yes' : 'no', value => put({ ...term, is: value === 'yes' }), 'Est ou non', `dlg-if-${index}-is`),
-          choice(ziaMoods.map(mood => [mood, ZIA_MOODS[mood].label] as const), term.ziaMood, value => put({ ...term, ziaMood: value as typeof term.ziaMood }), 'Humeur', `dlg-if-${index}-mood`));
+        row.append(choice([['yes', 'est'], ['no', 'n’est pas']], term.is ? 'yes' : 'no', value => put({ ...term, is: value === 'yes' }), 'Est ou non', `${key}-${index}-is`),
+          choice(ziaMoods.map(mood => [mood, ZIA_MOODS[mood].label] as const), term.ziaMood, value => put({ ...term, ziaMood: value as typeof term.ziaMood }), 'Humeur', `${key}-${index}-mood`));
       } else if ('lastEnding' in term) {
-        row.append(choice([['yes', 'est'], ['no', 'n’est pas']], term.is ? 'yes' : 'no', value => put({ ...term, is: value === 'yes' }), 'Est ou non', `dlg-if-${index}-is`),
-          choice(historyEndings.map(ending => [ending, historyEndingWords[ending]] as const), term.lastEnding, value => put({ ...term, lastEnding: value as typeof term.lastEnding }), 'Fin', `dlg-if-${index}-ending`));
+        row.append(choice([['yes', 'est'], ['no', 'n’est pas']], term.is ? 'yes' : 'no', value => put({ ...term, is: value === 'yes' }), 'Est ou non', `${key}-${index}-is`),
+          choice(historyEndings.map(ending => [ending, historyEndingWords[ending]] as const), term.lastEnding, value => put({ ...term, lastEnding: value as typeof term.lastEnding }), 'Fin', `${key}-${index}-ending`));
       } else if ('ziaAffection' in term) {
-        row.append(choice(compares, term.ziaAffection, value => put({ ...term, ziaAffection: value as typeof term.ziaAffection }), 'Comparaison', `dlg-if-${index}-compare`),
-          input(term.value, value => { const n = Math.round(Number(value)); if (n >= 0 && n <= 100) put({ ...term, value: n }); }, 'number', 'Valeur', `dlg-if-${index}-value`));
+        row.append(choice(compares, term.ziaAffection, value => put({ ...term, ziaAffection: value as typeof term.ziaAffection }), 'Comparaison', `${key}-${index}-compare`),
+          input(term.value, value => { const n = Math.round(Number(value)); if (n >= 0 && n <= 100) put({ ...term, value: n }); }, 'number', 'Valeur', `${key}-${index}-value`));
       } else if ('compare' in term) {
-        row.append(choice(compares, term.compare, value => put({ ...term, compare: value as typeof term.compare }), 'Comparaison', `dlg-if-${index}-compare`),
-          input(term.value, value => { const n = Number(value); if (Number.isFinite(n)) put({ ...term, value: Math.max(0, n) } as Term); }, 'number', 'Valeur', `dlg-if-${index}-value`));
+        row.append(choice(compares, term.compare, value => put({ ...term, compare: value as typeof term.compare }), 'Comparaison', `${key}-${index}-compare`),
+          input(term.value, value => { const n = Number(value); if (Number.isFinite(n)) put({ ...term, value: Math.max(0, n) } as Term); }, 'number', 'Valeur', `${key}-${index}-value`));
       } else if ('is' in term && typeof term.is === 'boolean') {
-        row.append(choice([['yes', 'est à oui'], ['no', 'est à non']], term.is ? 'yes' : 'no', value => put({ ...term, is: value === 'yes' } as Term), 'État', `dlg-if-${index}-is`));
+        row.append(choice([['yes', 'est à oui'], ['no', 'est à non']], term.is ? 'yes' : 'no', value => put({ ...term, is: value === 'yes' } as Term), 'État', `${key}-${index}-is`));
       }
     }
     if (condition.terms.length > 1) row.append(button('✕', () => set({ ...condition, terms: condition.terms.filter((_, at) => at !== index) }), 'Retirer cette condition'));

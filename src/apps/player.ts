@@ -1,6 +1,7 @@
 import { bootPacing, breathe, nextPaint, reportBoot, sliceGap } from '../loading/browser';
 import { prepaintRoom } from '../rendering/surfaces/prepaint';
-import { RobotPhoto, type DiskRecord } from '../rendering/robot-photo';
+import type { DiskRecord } from '../rendering/robot-photo';
+import { robotPhoto } from '../rendering/no-photo';
 import { openCheckpointStore, readCheckpoint, readPhotoBlob, writeCheckpoint } from './checkpoint-store';
 import { photoBlobKey, type Checkpoint } from '../runtime/checkpoint';
 import { Journey, type ResumeResult } from '../runtime/journey';
@@ -11,7 +12,8 @@ import { loadRoomLots } from './room-lots';
 import { startSession } from './session';
 
 /** The families of mechanisms a visit uses (lot OP-1, docs/61), loaded by the game before `mountPlayer`. */
-export { loadFamilies, preloadFamily } from '../runtime/families';
+export { loadLevelSystems } from './system-loading';
+/** Posters, texts and markings (lot OPTIM-4, docs/153), loaded with them when a room of the visit has some. */
 import { modelCache, type ModelReader } from './active-models';
 import { chooseStart, gameMenuMarkup, wirePauseMenu } from './game-menu';
 import type { KitPack } from '../rendering/kit/pack';
@@ -135,7 +137,7 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     if (message && completion.textContent !== message) completion.textContent = message;
   }
   const notice = host.querySelector<HTMLElement>('[data-checkpoint]')!;
-  const photo = new RobotPhoto();
+  const photo = robotPhoto();
   const lifecycle = new AbortController();
   const profile = host.querySelector<HTMLSelectElement>('[data-profile]')!;
   const title = host.querySelector('h1')!;

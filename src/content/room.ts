@@ -178,6 +178,17 @@ const mechanisms = z.discriminatedUnion('type', [
         accent: z.optional(color),
       })),
     }).check(z.refine(validCatalogue, 'Catalogue incompatible. Choisissez un jeu disponible pour cette génération et des choix distincts incluant ce jeu. Restaurez le profil de fenêtre de la génération.'))),
+    /**
+     * LOGIQUE-1 (docs/164): the components table. E opens a board where the player lays gates and
+     * wires until the output gives the result asked; done, it gives the terminal's answer.
+     * `level` 0 (Découverte) to 5 (Maître); `seed` draws the result (always solvable).
+     */
+    circuit: z.optional(z.strictObject({
+      level: int(0, 5),
+      seed: int(0, 999999),
+      reset: z.optional(z.literal(true)),
+      live: z.optional(z.literal(true)),
+    })),
   }),
   z.strictObject({ type: z.literal('boolean-select') }),
   /** v16: number `a`, or `b` while `select` is on (« Sélecteur de nombre »; `angle-select` before). */
@@ -1770,6 +1781,8 @@ export const roomDocumentSchema = z.strictObject({
      * through and back (`closed`: round) while it does not see R-01.
      */
     slime: z.optional(z.strictObject({ temper: z.enum(['curious', 'hunter']), sight: z.optional(num(1, 15)), speed: z.optional(num(0.2, 2.5)), asleep: z.optional(z.literal(true)),
+      // SLIME-3: the jumps it makes, on a whim and over what bars its way; absent: none.
+      jump: z.optional(z.enum(['low', 'high', 'random'])),
       patrol: z.optional(z.strictObject({ points: list(z.tuple([num(-20, 20), num(-20, 20)]), 1, ROUTE_POINTS), closed: z.optional(z.literal(true)) })) })),
     /**
      * Trap platform (v97, lot P-3, docs/73, greg answers 131, 133): a solid prop without mechanism

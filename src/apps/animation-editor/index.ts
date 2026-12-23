@@ -36,6 +36,8 @@ import { mountLibrary } from './library';
 import { mountDiagnostics } from './diagnostics';
 import { mountBehaviours, mountLogic } from './panes';
 import { AnimationPreview, type PreviewMode } from './preview';
+import { mountCycles } from './cycle-pane';
+import { motionCycles } from '../../content/motion-cycle';
 import { mountRobot } from './robot-pane';
 import { ROW, RULER, Timeline, type TimelineRow } from './timeline';
 import type { Aid, Editor, Session, Workbench } from './workbench';
@@ -58,7 +60,8 @@ export interface AnimationEditorHost {
   modelManifest?(id: string): ModelManifest | undefined;
 }
 
-const tabs = [['behaviours', 'Comportements', 'Mode simple : des comportements prêts à l’emploi pour les objets sélectionnés.'], ['timeline', 'Timeline', 'Mode avancé : pistes, clés, événements et séquences.'],
+const tabs = [['behaviours', 'Comportements', 'Mode simple : des comportements prêts à l’emploi pour les objets sélectionnés.'], ['cycle', 'Cycles', 'Ce que le moteur anime seul : bras, machines, arrivées de pièces, véhicules et plateformes sur leur trajet, étape par étape.'],
+  ['timeline', 'Timeline', 'Mode avancé : pistes, clés, événements et séquences.'],
   ['robot', 'Robot', 'Ce que fait R-01 dans l’animation ouverte : ses actions, dans l’ordre, avec leurs réglages.'],
   ['logic', 'Logique', 'Ce qui déclenche l’animation et ce qu’elle envoie au graphe de signaux : ses règles en phrases, comme dans « Orchestrer », et ses blocs.'], ['diagnostic', 'Diagnostic', 'État des animations, conflits, signaux forcés et journal.']] as const;
 type Tab = typeof tabs[number][0];
@@ -128,6 +131,7 @@ const markup = `
   </div>
   <div class="anim-body" data-anim-body>
     <div class="anim-pane" data-anim-pane="behaviours" role="tabpanel" hidden></div>
+    <div class="anim-pane" data-anim-pane="cycle" role="tabpanel" hidden></div>
     <div class="anim-pane" data-anim-pane="timeline" role="tabpanel" hidden>
       <div class="anim-tools">
         <select data-anim-add aria-label="Ajouter une piste" title="Ajouter une piste à l’animation ouverte"></select>
@@ -1124,6 +1128,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     changeClip, changeAnimations, changeRoom,
     routeOpen: () => routeOpen,
     setRouteOpen: id => { routeOpen = id; render(); },
+    openCycle: id => openCycle(id),
     hideInView: ids => editor.setHidden(ids, true),
     keyValue(entities, property, value) {
       const current = clip();
@@ -1237,6 +1242,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   const inspector = mountInspector(inspectorRoot, bench);
   const library = mountLibrary(libraryRoot, bench);
   const behavioursPane = mountBehaviours(q('[data-anim-pane="behaviours"]'), bench, () => { if (!preview?.running) play(); });
+  const cyclePane = mountCycles(q('[data-anim-pane="cycle"]'), bench);
   const robotPane = mountRobot(q('[data-anim-pane="robot"]'), bench);
   const logicPane = mountLogic(q('[data-anim-pane="logic"]'), bench);
   const diagnostics = mountDiagnostics(q('[data-anim-pane="diagnostic"]'), bench, {
@@ -1466,6 +1472,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     if (tab !== 'robot' && lastTab === 'robot') robotPane.rest();
     lastTab = tab;
     if (tab === 'behaviours') behavioursPane.render();
+    else if (tab === 'cycle') cyclePane.render();
     else if (tab === 'robot') robotPane.render();
     else if (tab === 'logic') logicPane.render();
     else if (tab === 'diagnostic') diagnostics.render();
@@ -1607,6 +1614,11 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     render();
     if (tab === 'timeline') timeline.invalidate();
   }
+  function openCycle(id: string) {
+    editor.select(id);
+    showTab('cycle');
+    dock.querySelector(`[data-cycle-row="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' });
+  }
   for (const control of tabButtons) {
     control.onclick = () => showTab(control.dataset.animTab as Tab);
     control.addEventListener('keydown', event => {
@@ -1737,7 +1749,9 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       const session = lab.session();
       cameraBefore = { focus: session.edit.focusPoint ? [...session.edit.focusPoint] : undefined, orbit: { ...session.orbit } };
       // A room without any animation opens on the ready-made behaviours: the shortest way to a first one.
-      if (!room()?.animations?.clips.length) prefs.tab = 'behaviours';
+      const opening = room();
+      // … or on the cycles, when machines or vehicles already move by themselves (LOGIQUE-1).
+      if (!opening?.animations?.clips.length) prefs.tab = opening && motionCycles(opening).length ? 'cycle' : 'behaviours';
       shownRoom = undefined;
       wasEditing = undefined;
       leftTab.click();
@@ -1807,6 +1821,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     open(id: string) {
       if (!on) return;
       // A platform's route (lot PF-5): its points in the library, the sheet's own editor.
+      // The cycle of a machine or of a vehicle (LOGIQUE-1): its steps in the pane « Cycles ».
+      if (id.startsWith('~c')) { openCycle(id.slice(2)); return; }
       if (id.startsWith('~p')) {
         routeOpen = id.slice(2);
         render();

@@ -9,7 +9,7 @@ import { planCorner, storeyChip } from './plan-corner';
 import { planObjects } from './plan-objects';
 import { reachLayer, type ReachItem } from './reach-layer';
 import { soundBudget } from './sound-budget';
-import { ambienceReaction, ambienceRoute, cuesOf, isSoundSource, soundKindOf, soundKinds, soundTuned, usageOf, type SoundKind } from './source-kind';
+import { ambienceReaction, ambienceRoute, cuesOf, isSoundSource, soundKindOf, soundKinds, soundTuned, usageOf, type SoundKind, SOUND_NAMES as labels } from './source-kind';
 import type { LogicOpen } from '../../content/level-logic';
 import { scriptedOpen, scriptedSounds, withScriptedCue } from './scripted-sounds';
 import { animationCues, type AnimationCue } from '../../content/animation/cues';
@@ -73,16 +73,10 @@ interface SoundEditorHost {
   };
 }
 
-const labels: Record<Cue, string> = {
-  click: 'Clic', 'door-open': 'Ouverture', 'door-close': 'Fermeture', unlock: 'Déverrouillage',
-  success: 'Validation', error: 'Erreur', thud: 'Choc', insert: 'Insertion', lift: 'Levage',
-  detect: 'Détection', shutter: 'Obturateur', lamp: 'Lampe', hop: 'Saut', chime: 'Carillon',
-};
-
 /** The library: every sound ready to use, whatever the types shown on the plan. */
 const librarySections = [
   { label: 'Objets', glyph: 'mesh', cues: ['door-open', 'door-close', 'lift', 'detect', 'lamp', 'unlock'] },
-  { label: 'Robot', glyph: 'robot', cues: ['click', 'thud', 'insert', 'hop', 'shutter'] },
+  { label: 'Robot', glyph: 'robot', cues: ['click', 'thud', 'insert', 'hop', 'shutter', 'laser'] },
   { label: 'Annonces', glyph: 'terminal', cues: ['success', 'error', 'chime'] },
 ] as const satisfies readonly { label: string; glyph: IconName; cues: readonly Cue[] }[];
 
@@ -108,6 +102,7 @@ const actionLabels: Record<ActionSound, string> = {
   'grip-error': 'Pince bloquée ou vide',
   jump: 'Saut réussi',
   photo: 'Photo prise',
+  laser: 'Tir laser',
   push: 'Objet poussé',
   pickup: 'Objet ramassé',
   'console-error': 'Commande de console refusée',

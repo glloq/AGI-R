@@ -3,7 +3,7 @@ import { ductFootprint, junctionAt } from './floor-plan-ducts';
 import { servedStoreys, liftFrom } from './floor-plan-lifts';
 import { stairsShape, storeyCount, storeyElevation, storeyPlan } from './floor-plan-storeys';
 import { intersection } from './plan-rects';
-import type { Entity, FloorPlan, Mechanism, Room } from './room';
+import { ports, type Entity, type FloorPlan, type Mechanism, type Room } from './room';
 
 /**
  * « Can this level be played to its end? » (docs/140, lot LIENS-1): what an author forgets between
@@ -130,6 +130,26 @@ export function roomsOutOfReach(room: Pick<Room, 'entities' | 'spawn' | 'floorPl
   if (start === undefined) return [];
   return plan.rooms.filter(item => root(item.id) !== root(start));
 }
+
+/**
+ * What the player must reach, set down outside every room (LIENS-23): a click on the far side of a
+ * wall leaves it there, out of sight. A plan of one place only says nothing of what stands around.
+ */
+export function outsideRooms(room: Pick<Room, 'entities' | 'floorPlan'>): Entity[] {
+  const plan = room.floorPlan;
+  if (!plan?.rooms.length) return [];
+  const inside = [
+    ...plan.rooms.flatMap(item => roomRects(item)),
+    ...plan.ducts.flatMap(duct => ductFootprint(duct)),
+    ...(plan.lifts ?? []).map(lift => ({ x: lift.x - 1.5, z: lift.z - 1.5, width: 3, depth: 3 })),
+    ...plan.stairs.map(stairs => stairsShape(plan, stairs).rect),
+  ];
+  return room.entities.filter(({ mechanism, structure, backstage, position: [x, , z] }) => mechanism && !structure && !backstage
+    && (ports[mechanism.type].interactive || CONTROLS.has(mechanism.type) || mechanism.type === 'exit')
+    && !inside.some(rect => x >= rect.x && x <= rect.x + rect.width && z >= rect.z && z <= rect.z + rect.depth));
+}
+
+export const outsideText = (label: string) => `« ${label} » est hors des pièces : R-01 ne peut pas l’atteindre. Glissez-le dans une pièce, ou posez-le sur le mur vu de l’intérieur.`;
 
 /** The room R-01 starts in: the highest storey whose floor is under it. */
 function startRoom(plan: FloorPlan, storeys: readonly FloorPlan[], spawn: Room['spawn']): string | undefined {

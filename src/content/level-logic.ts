@@ -249,6 +249,12 @@ export function levelLogic(room: LogicRoom): LevelLogic {
   // ZIA's dialogues (DG-1): their exits send messages to the logic; reactions start them.
   const dialogues = dialogueLinks(room);
   for (const dialogue of dialogues) for (const exit of dialogue.sends) add(senders, exit.message, `dialogue ${quoted(dialogue.name)}`);
+  // ZN-1 (docs/166): their conditions read the level's memories.
+  for (const dialogue of room.dialogues ?? []) {
+    const refs = emptyRefs();
+    collect(dialogue.nodes, refs);
+    for (const id of refs.memoriesRead) add(readers, id, `dialogue ${quoted(dialogue.label)}`);
+  }
   for (const step of steps) if (memoryIds.has(step.signal)) add(readers, step.signal, 'les objectifs');
   for (const link of room.links) if (memoryIds.has(link.from)) add(readers, link.from, 'un fil du câblage');
   for (const item of builtins) if (item.source && memoryIds.has(item.source)) add(readers, item.source, `${quoted(name(item.entity))} (intégré)`);
@@ -332,7 +338,8 @@ export function levelLogic(room: LogicRoom): LevelLogic {
   // What placed objects do by themselves (docs/97, AUTO-1): read from their own fields.
   const builtinLines: LogicLine[] = builtins.map(item => {
     const objects = new Map<string, Set<LogicRole>>([[item.entity, new Set<LogicRole>(['commands'])]]);
-    if (item.source) objects.set(item.source, new Set<LogicRole>(['listens']));
+    for (const id of item.serves ?? []) objects.set(id, new Set<LogicRole>(['commands']));
+    for (const id of [...item.follows ?? [], ...(item.source ? [item.source] : [])]) objects.set(id, new Set<LogicRole>([...objects.get(id) ?? [], 'listens']));
     return {
       system: 'builtin', key: item.entity, label: name(item.entity), detail: item.sentences.join(' · '), group: item.kind,
       objects, memories: item.source && memoryIds.has(item.source) ? new Set([item.source]) : new Set(), messages: new Set(), open: { at: 'object', entity: item.entity },

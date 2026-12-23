@@ -37,6 +37,8 @@ export const PLAY_STATS = {
   'lamp-boosts': { label: 'Boosts de la lampe', group: 'Batterie', unit: 'count' },
   interactions: { label: 'Objets actionnés', group: 'Énigmes', unit: 'count' },
   pickups: { label: 'Objets pris en pince', group: 'Énigmes', unit: 'count' },
+  /** Docs/165: laser shots of R-01. */
+  'laser-shots': { label: 'Tirs laser', group: 'Énigmes', unit: 'count' },
   photos: { label: 'Photos prises', group: 'Énigmes', unit: 'count' },
   objectives: { label: 'Étapes d’objectif atteintes', group: 'Énigmes', unit: 'count', total: 'max' },
   rooms: { label: 'Pièces visitées', group: 'Exploration', unit: 'count', best: 'high', total: 'max' },

@@ -42,4 +42,6 @@ export const DECOR_LOTS: Readonly<Record<number, readonly string[]>> = {
   // Lot USINE-1 (docs/161): machines of a production line, with what moves them.
   37: ['part-chute', 'wash-tunnel', 'heat-tunnel', 'polish-tunnel', 'part-grinder', 'cube-press', 'paint-booth', 'check-gantry', 'stacker-arm', 'pallet-stand', 'pallet-place', 'pallet-agv', 'fork-arm', 'pallet-truck'],
   36: ['desk-projector', 'pocket-projector', 'carousel-projector', 'film-projector', 'wall-projector', 'projection-screen', 'tripod-canvas'],
+  // Lot LOGIQUE-1 (docs/164): the components table.
+  38: ['logic-table'],
 };

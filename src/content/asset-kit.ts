@@ -160,6 +160,8 @@ export const kitColors: Readonly<Record<string, string>> = {
   keyboard: '#3a3f44', 'computer-mouse': '#3a3f44',
   // Lot USINE-1 (docs/161): the machines of a production line.
   'part-chute': '#5b8bb0', 'wash-tunnel': '#7cc4d8', 'heat-tunnel': '#c4622d', 'polish-tunnel': '#8a7fb5', 'part-grinder': '#6f7a55', 'cube-press': '#d0492f', 'paint-booth': '#e8eef0', 'check-gantry': '#5b8bb0', 'stacker-arm': '#f08a24', 'pallet-stand': '#e2b13c', 'pallet-place': '#e2b13c', 'pallet-agv': '#2f6fd0', 'fork-arm': '#f2c230', 'pallet-truck': '#e8eef0',
+  // Lot LOGIQUE-1 (docs/164): the components table.
+  'logic-table': '#4a6472',
 };
 
 /**
@@ -213,6 +215,7 @@ export const kitAssetRules = {
   'cargo-crate': PUSHED,
   terminal: { mechanisms: ['terminal'] },
   'arcade-cabinet': { mechanisms: ['terminal'] },
+  'logic-table': { mechanisms: ['terminal'] },
   'ai-console': { mechanisms: ['ai-console'] },
   floppy: { mechanisms: ['item'] },
   'exit-hatch': { mechanisms: ['exit'] },
@@ -1003,7 +1006,7 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   'selector-knob': 'gloss', 'scale-plate': 'metal', 'photo-sensor': 'gloss', 'aim-target': 'gloss', 'power-cell': 'metal',
   'module-dock': 'metal', 'card-reader': 'gloss',
   'counter-button': 'gloss', 'foot-pedal': 'metal', 'pull-handle': 'gloss', thumbwheel: 'gloss',
-  keyboard: 'gloss', 'computer-mouse': 'gloss',
+  keyboard: 'gloss', 'computer-mouse': 'gloss', 'logic-table': 'gloss',
   'desk-projector': 'gloss', 'pocket-projector': 'gloss', 'carousel-projector': 'gloss', 'film-projector': 'paint', 'wall-projector': 'paint', 'projection-screen': 'matte', 'tripod-canvas': 'matte',
   'part-chute': 'gloss', 'wash-tunnel': 'gloss', 'heat-tunnel': 'gloss', 'polish-tunnel': 'gloss', 'part-grinder': 'gloss', 'cube-press': 'gloss', 'paint-booth': 'gloss', 'check-gantry': 'gloss', 'stacker-arm': 'gloss', 'pallet-stand': 'gloss', 'pallet-place': 'gloss', 'pallet-agv': 'gloss', 'fork-arm': 'gloss', 'pallet-truck': 'gloss',
 };

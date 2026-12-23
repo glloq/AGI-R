@@ -16,6 +16,9 @@ export interface BuiltinBehaviour {
   readonly sentences: readonly string[];
   /** The object it follows, when its behaviour waits for another one (`on`). */
   readonly source?: string | undefined;
+  /** LOGIQUE-1 (docs/163): the other objects it waits for (the points of a route), and those it acts on (an arm). */
+  readonly follows?: readonly string[] | undefined;
+  readonly serves?: readonly string[] | undefined;
 }
 
 type Entity = Room['entities'][number];
@@ -81,7 +84,8 @@ export function builtinBehaviours(entities: readonly Entity[], name: (id: string
     if (entity.spring) { kind ||= 'Tremplin'; sentences.push(`Quand R-01 arrive dessus : le projette à ${n(entity.spring.height)} m`); }
     if (entity.slime) {
       kind ||= 'Slime';
-      sentences.push(`Quand il voit R-01 à moins de ${n(entity.slime.sight ?? 6)} m : le suit à ${n(entity.slime.speed ?? 1.15)} m/s, ${entity.slime.temper === 'hunter' ? 'jusqu’à le toucher, puis recule et le laisse 1 s' : 's’arrête près de lui et le regarde'}`, entity.slime.patrol ? 'Quand il ne le voit plus : va où il l’a vu, puis reprend sa patrouille' : 'Quand il ne le voit plus : va où il l’a vu, puis se rendort');
+      sentences.push(`Quand il voit R-01 à moins de ${n(entity.slime.sight ?? 6)} m : le suit à ${n(entity.slime.speed ?? 1.15)} m/s, ${entity.slime.temper === 'hunter' ? 'jusqu’à le toucher, puis recule et le laisse 1 s' : 's’arrête près de lui et le regarde'}`, entity.slime.patrol ? 'Quand il ne le voit plus : va où il l’a vu, le cherche autour 10 s, puis reprend sa patrouille' : 'Quand il ne le voit plus : va où il l’a vu, le cherche autour 10 s, puis attend sur place');
+      if (entity.slime.jump) sentences.push(`En marchant : saute de temps en temps (${{ low: 'petit saut', high: 'grand saut', random: 'petit ou grand saut, au hasard' }[entity.slime.jump]}), et par-dessus ce qui lui barre la route quand il peut`);
       if (entity.slime.patrol) sentences.push(`Tant qu’il ne voit pas R-01 : patrouille, ${entity.slime.patrol.closed ? 'en boucle' : 'aller-retour'}, ${entity.slime.patrol.points.length} point${entity.slime.patrol.points.length > 1 ? 's' : ''}`);
       if (entity.slime.asleep) sentences.push('Au début : endormi, attend une réaction qui le réveille');
     }
@@ -95,7 +99,9 @@ export function builtinBehaviours(entities: readonly Entity[], name: (id: string
       if (mechanism.start) sentences.push(`Au début du niveau : R-01 est dedans ; elle s’ouvre quand le joueur clique ou roule (${s(mechanism.openSeconds)})`);
       sentences.push(`Tant que R-01 est posé sur ses contacts : recharge sa batterie (pleine en ${s(mechanism.rechargeSeconds)})`);
     }
-    if (sentences.length) out.push({ entity: entity.id, kind, sentences, ...(source ? { source } : {}) });
+    const follows = [...new Set([...route?.legs?.flatMap(leg => leg.on ?? []) ?? [], ...(mechanism?.type === 'part-arm' ? [...mechanism.from ?? [], ...mechanism.empties ?? []] : [])])];
+    const serves = [...new Set(mechanism?.type === 'part-arm' ? [...mechanism.onto, ...(mechanism.stock ? [mechanism.stock] : [])] : mechanism?.type === 'part-exit' && mechanism.stock ? [mechanism.stock] : [])];
+    if (sentences.length) out.push({ entity: entity.id, kind, sentences, ...(source ? { source } : {}), ...(follows.length ? { follows } : {}), ...(serves.length ? { serves } : {}) });
   }
   return out;
 }

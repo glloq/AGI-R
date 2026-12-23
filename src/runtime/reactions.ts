@@ -272,6 +272,11 @@ export class Reactions {
     this.activated.add(`slime:${entity}:${event}`);
   }
 
+  /** Docs/165: a laser shot, of R-01 or of another object, stopped on it. */
+  shot(entity: string) {
+    this.activated.add(`shot:${entity}`);
+  }
+
   activate(entity: string) {
     this.activated.add(entity);
   }
@@ -454,6 +459,7 @@ export class Reactions {
     switch (trigger.on) {
       case 'activated': return activated.has(trigger.entity);
       case 'slime': return activated.has(`slime:${trigger.entity}:${trigger.event}`);
+      case 'shot': return activated.has(`shot:${trigger.entity}`);
       case 'capsule': return activated.has(`capsule:${trigger.entity}:${trigger.event}`);
       case 'turns-on': return now.get(trigger.entity) === true && before(trigger.entity) !== true;
       case 'turns-off': return now.get(trigger.entity) !== true && before(trigger.entity) === true;

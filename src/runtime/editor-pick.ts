@@ -1,6 +1,6 @@
 import type { Entity, Room } from '../content/room';
 
-type Vec3 = readonly [number, number, number];
+export type Vec3 = readonly [number, number, number];
 
 /** Distance along a ray to an axis-aligned box (slab method), or undefined when missed. */
 export function rayBox(origin: Vec3, direction: Vec3, center: Vec3, size: Vec3) {
@@ -98,10 +98,20 @@ export function rayAxis(origin: Vec3, direction: Vec3, center: Vec3, axis: Axis)
   return { s, t, gap: Math.hypot(...onRay.map((value, k) => value - onAxis[k]!)) };
 }
 
+/**
+ * An axis seen end-on from `origin` (within about 15°): its arrow would lie over the object itself.
+ * It is neither drawn nor caught (from above, dragging an object slides it, it does not lift it).
+ */
+export function endOn(origin: Vec3, center: Vec3, axis: Axis) {
+  const away = center.map((value, k) => value - origin[k]!);
+  return Math.abs(dot(away, AXES[axis])) > 0.966 * Math.hypot(...away);
+}
+
 /** The move arrow under the pointer: the axis whose handle (0..length from the centre) is nearest within `tolerance`. */
 export function arrowAt(origin: Vec3, direction: Vec3, center: Vec3, length: number, tolerance: number): Axis | undefined {
   let best: { axis: Axis; gap: number } | undefined;
   for (const axis of ['x', 'y', 'z'] as const) {
+    if (endOn(origin, center, axis)) continue;
     const hit = rayAxis(origin, direction, center, axis);
     if (!hit || hit.s <= 0 || hit.t < 0.15 * length || hit.t > 1.15 * length || hit.gap > tolerance) continue;
     if (!best || hit.gap < best.gap) best = { axis, gap: hit.gap };
