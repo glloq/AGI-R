@@ -1,4 +1,4 @@
-import { armPlaces, PALLET_CARRIERS, PART_SHAPES, type PartShape } from '../content/parts';
+import { armPlaces, beltSpot, PALLET_CARRIERS, PART_SHAPES, type PartShape } from '../content/parts';
 import type { Entity, Mechanism, Room } from '../content/room';
 import { fittable } from '../content/fittings';
 import { fittingsSection } from './fittings-panel';
@@ -117,6 +117,16 @@ export function partsSection(entity: Entity, update: Update, room?: Room, edit?:
       section.append(hint('Un convoyeur entre en bas, un second part en haut, juste devant : la pièce y est posée. S’il est plein, elle attend.'));
       return done();
     }
+    if (mechanism.passage === 'wrap') {
+      section.append(hint('Un véhicule chargé par un bras s’arrête dessous : tout son chargement est filmé d’un coup. Sa sortie s’allume quand c’est fini : à l’étape du trajet, « repart quand » cette machine le dit.'));
+      return done();
+    }
+    if ((mechanism.passage ?? 'stop') === 'stop') {
+      const count = pick('Prend', 'gather', String(mechanism.gather ?? ''), [['', 'Une pièce à la fois'], ...Array.from({ length: 11 }, (_, k) => [String(k + 2), `${k + 2} pièces pour en faire une`] as const)]);
+      count.querySelector('select')!.onchange = event => write({ gather: Number((event.target as HTMLSelectElement).value) || undefined });
+      section.append(count);
+      if (mechanism.gather) section.append(hint('Elle prend les pièces une à une, puis travaille la dernière, qui repart à la place de toutes. Sa sortie ne s’allume que pour celle-là.'));
+    }
     section.append(pick('En ressort', 'shape', mechanism.shape ?? '', [['', 'La même forme'], ...shapes]));
     section.append(pick('Couleur', 'color', mechanism.color ? 'set' : '', [['', 'La même couleur'], ['set', 'Repeinte en']]));
     const select = section.querySelector<HTMLSelectElement>('[data-parts="color"]')!;
@@ -126,6 +136,8 @@ export function partsSection(entity: Entity, update: Update, room?: Room, edit?:
       input.dataset.partsPaint = '';
       select.after(input);
     }
+    section.append(pick('Trace laissée', 'mark', mechanism.mark ?? '', [['', 'Aucune'], ['hole', 'Un trou percé'], ['engraving', 'Une gravure'], ['label', 'Une étiquette'], ['weld', 'Un cordon de soudure'], ['strap', 'Deux feuillards'], ['film', 'Un film'], ['cap', 'Un bouchon vissé']]));
+    if (mechanism.mark) section.append(hint('Se voit sur les cubes, les cylindres et les polygones, jusqu’à ce qu’une machine change leur forme.'));
     section.append(hint(mechanism.passage === 'top' ? 'Faites finir un convoyeur au-dessus de la machine : les pièces y tombent, et ressortent sur un second convoyeur qui passe dessous.'
       : mechanism.passage === 'through' ? 'Placez la machine au-dessus d’un convoyeur : les pièces la traversent sans s’arrêter.' : 'Placez la machine au milieu d’un convoyeur : elle arrête chaque pièce qui passe dessous. Tant que son entrée est inactive, elle la garde.'));
     return done();
@@ -135,8 +147,10 @@ export function partsSection(entity: Entity, update: Update, room?: Room, edit?:
     return section;
   }
   const vehicles = (room?.entities ?? []).filter(item => PALLET_CARRIERS.includes(item.model ?? ''));
+  // The belts it reaches, for an arm that hands the pieces on; one chosen stays listed out of reach, to be taken off.
+  const belts = mechanism.from?.length ? [] : (room?.entities ?? []).filter(item => item.mechanism?.type === 'conveyor' && (mechanism.onto.includes(item.id) || beltSpot(entity.position, mechanism.reach, { ...item, mechanism: item.mechanism }) !== undefined));
   const choose = (label: string, key: 'onto' | 'from' | 'empties', now: readonly string[], help: string) => {
-    const list = el('div', { className: 'platform-choices', role: 'group' }, ...vehicles.map(item => {
+    const list = el('div', { className: 'platform-choices', role: 'group' }, ...(key === 'onto' ? [...vehicles, ...belts] : vehicles).map(item => {
       const on = now.includes(item.id);
       const button = el('button', { type: 'button', className: 'platform-choice', title: item.label }, item.label);
       button.dataset[{ onto: 'partsOnto', from: 'partsFrom', empties: 'partsEmpties' }[key]] = item.id;
@@ -151,15 +165,15 @@ export function partsSection(entity: Entity, update: Update, room?: Room, edit?:
     list.setAttribute('aria-label', label);
     section.append(el('div', { className: 'platform-group' }, el('span', { className: 'platform-label', title: help }, label), list));
   };
-  if (!vehicles.length) section.append(hint('Posez d’abord un emplacement de palette, un AGV porte-palette ou un camion autonome : le bras charge ce qui est arrêté à sa portée.'));
+  if (!vehicles.length && !belts.length) section.append(hint('Posez d’abord un emplacement de palette, un AGV porte-palette ou un camion autonome, ou un second tapis : le bras charge ce qui est arrêté à sa portée.'));
   else {
-    choose('Charge', 'onto', mechanism.onto, 'Les emplacements et véhicules qu’il remplit, le premier à portée d’abord');
-    choose('Décharge les palettes de', 'from', mechanism.from ?? [], 'Avec des fourches : il prend là les palettes pleines et les pose sur ce qu’il charge');
+    choose('Charge', 'onto', mechanism.onto, 'Les emplacements et véhicules qu’il remplit, le premier à portée d’abord ; sinon le premier tapis où il y a la place');
+    if (vehicles.length) choose('Décharge les palettes de', 'from', mechanism.from ?? [], 'Avec des fourches : il prend là les palettes pleines et les pose sur ce qu’il charge');
     if (mechanism.from?.length) choose('Reçoit des palettes vides de', 'empties', mechanism.empties ?? [], 'Ce véhicule n’apporte que des palettes vides : le bras les range sur sa pile et n’y pose rien');
   }
   section.append(piles('Pile de palettes vides', mechanism.stock));
   section.append(hint(mechanism.from?.length
     ? 'Il débarrasse d’abord les palettes vides du camion, puis y pose les pleines. « En largeur » et « en longueur » comptent les places du camion.'
     : 'Il prend les pièces arrêtées au bout d’un convoyeur. Un véhicule repart quand un point de son trajet « attend » ce bras.'));
-  return section;
+  return done();
 }

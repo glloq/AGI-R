@@ -1,5 +1,6 @@
-import { FITTING_SIDES, FITTINGS, type FittingKind } from './fitting-kinds';
-import { fittable, fittingPlace, NORMALS, own, placed, round, type Box, type Fitting, type FittingSide, type PortKind } from './fitting-place';
+import { collisionBodies } from './collision-bodies';
+import { FITTING_SIDES, FITTINGS, isPort, type FittingKind } from './fitting-kinds';
+import { fittable, fittingPlace, footed, NORMALS, own, placed, round, type Box, type Fitting, type FittingSide, type PortKind } from './fitting-place';
 import type { Entity, Room } from './room';
 import type { Cable, Pipe, Tube, TubePoint } from './route-schema';
 import { FACE_NORMALS, surfaceHit } from './tube-route';
@@ -13,21 +14,24 @@ import { FACE_NORMALS, surfaceHit } from './tube-route';
 
 type V3 = [number, number, number];
 export type { Fitting, FittingSide, PortKind };
-export { fittable, FITTINGS, FITTING_SIDES, type FittingKind };
+export { fittable, isPort, FITTINGS, FITTING_SIDES, type FittingKind };
 
 export const FITTING_LABELS: Record<FittingKind, string> = {
-  cabinet: 'Armoire électrique', power: 'Électricité', extract: 'Extraction', gas: 'Gaz', water: 'Eau', air: 'Air comprimé',
+  cabinet: 'Armoire électrique', power: 'Électricité', extract: 'Extraction', gas: 'Gaz', water: 'Eau', air: 'Air comprimé', beacon: 'Colonne lumineuse',
 };
 export const SIDE_LABELS: Record<FittingSide, string> = { front: 'Devant', back: 'Derrière', top: 'Dessus' };
 
-/** The places an option can go: a cabinet stands against a side. */
-export const sidesFor = (kind: FittingKind): readonly FittingSide[] => (kind === 'cabinet' ? ['back', 'front'] : ['back', 'front', 'top']);
+/** The options this machine can take: an arm holds and moves, it has no use for water, gas or a hood. */
+export const fittingsFor = (entity: Pick<Entity, 'mechanism'>): readonly FittingKind[] => (footed(entity) ? ['cabinet', 'power', 'air'] : FITTINGS);
+/** The places an option can go: a cabinet and a column of lamps stand against a side. */
+export const sidesFor = (kind: FittingKind, entity: Pick<Entity, 'mechanism'>): readonly FittingSide[] => (!isPort(kind) || footed(entity) ? ['back', 'front'] : ['back', 'front', 'top']);
 
 /** Objects of the kit that serve a line: what each gives, and where, in shares of its box. */
 const SOURCES: Readonly<Partial<Record<string, readonly { readonly kind: PortKind; readonly at: readonly [number, number, number]; readonly to: 'front' | 'top' }[]>>> = {
+  // Side by side as well as one over the other: what goes up from one does not hide the others.
   'utility-post': [
-    { kind: 'extract', at: [0, 0.475, 0], to: 'top' }, { kind: 'power', at: [0, 0.27, 0.395], to: 'front' }, { kind: 'air', at: [0, 0.1, 0.395], to: 'front' },
-    { kind: 'water', at: [0, -0.07, 0.395], to: 'front' }, { kind: 'gas', at: [0, -0.24, 0.395], to: 'front' },
+    { kind: 'extract', at: [0, 0.475, 0], to: 'top' }, { kind: 'power', at: [-0.21, 0.27, 0.395], to: 'front' }, { kind: 'air', at: [-0.07, 0.1, 0.395], to: 'front' },
+    { kind: 'water', at: [0.07, -0.07, 0.395], to: 'front' }, { kind: 'gas', at: [0.21, -0.24, 0.395], to: 'front' },
   ],
   'breaker-panel': [{ kind: 'power', at: [0, 0.5, 0], to: 'top' }],
   compressor: [{ kind: 'air', at: [0, 0.5, 0], to: 'top' }],
@@ -50,9 +54,10 @@ export function portsOf(entity: Box): Port[] {
   if (source) return source.map(({ kind, at, to }) => ({ kind, ...placed(entity, at.map((share, axis) => share * size[axis]!) as V3, NORMALS[to]) }));
   if (!fittable(entity)) return [];
   return (entity.fittings ?? []).flatMap(fitting => {
-    if (fitting.kind === 'cabinet') return [];
-    const { at, normal } = fittingPlace(fitting, size);
-    return [{ kind: fitting.kind, ...placed(entity, at, normal) }];
+    const { kind } = fitting;
+    if (!isPort(kind)) return [];
+    const { at, normal } = fittingPlace(fitting, size, footed(entity));
+    return [{ kind, ...placed(entity, at, normal) }];
   });
 }
 
@@ -98,8 +103,9 @@ function lay(a: Port, b: Port, radius: number, way: Way, room: Pick<Room, 'entit
     if (level < Math.max(outA[1], outB[1]) - 1e-6) return 'Le plafond est trop bas au-dessus de ces machines.';
   }
   const corners = ([[outB[0], level, outA[2]], [outA[0], level, outB[2]]] as V3[]).map(corner => [[outA[0], level, outA[2]] as V3, corner, [outB[0], level, outB[2]] as V3]);
-  /** How many things of the room a way goes through. */
-  const crossed = (path: readonly V3[]) => solids.filter(({ position, size, structure }) => structure !== 'floor' && structure !== 'ceiling' && path.some((to, k) => k > 0 && [0, 1, 2].every(axis =>
+  /** How many things of the room a way goes through, by what they fill: skirtings go round a room, they do not fill it. */
+  const filled = collisionBodies(solids);
+  const crossed = (path: readonly V3[]) => filled.filter(({ position, size, structure }) => structure !== 'floor' && structure !== 'ceiling' && path.some((to, k) => k > 0 && [0, 1, 2].every(axis =>
     Math.max(path[k - 1]![axis]!, to[axis]!) + radius > position[axis]! - size[axis]! / 2 + 0.002 && Math.min(path[k - 1]![axis]!, to[axis]!) - radius < position[axis]! + size[axis]! / 2 - 0.002))).length;
   const best = corners.map(path => ({ path, hits: crossed(path) })).sort((x, y) => x.hits - y.hits)[0]!;
   if (way === 'floor' && best.hits) return 'Quelque chose barre le passage au sol : passez par le haut.';
@@ -169,7 +175,7 @@ export function unplug(room: Room, entity: Entity, kind: PortKind): Room {
 export function withFitting(room: Room, id: string, kind: FittingKind, on: boolean, side?: FittingSide): Room {
   const entity = room.entities.find(item => item.id === id);
   if (!entity) return room;
-  const bare = !on && kind !== 'cabinet' ? unplug(room, entity, kind) : room;
+  const bare = !on && isPort(kind) ? unplug(room, entity, kind) : room;
   const others = (entity.fittings ?? []).filter(item => item.kind !== kind);
   const fittings = on ? FITTINGS.flatMap(item => (item === kind ? [{ kind, ...(side ? { side } : {}) }] : others.filter(other => other.kind === item))) : others;
   const next: Entity = { ...entity, fittings };

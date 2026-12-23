@@ -9,7 +9,7 @@ import { fieldOf, GROUND, type Rect } from './floor-line-avoid';
  * obstacle that is not one: the level check warns about it. Pure.
  *
  * A part of a tube is in the way when, at some point of it:
- * - its top is over 2 cm above the floor (a thin cable on the floor is driven over) and its bottom
+ * - its top is over 2.5 cm above the floor (a thin cable on the floor, a machine’s too, is driven over) and its bottom
  *   under the robot's height (38 cm);
  * - it is over the floor (a floor of the plan, if the room has one), and more than the robot's
  *   radius plus a margin away from every large object and wall (a pipe along a wall is not where
@@ -17,7 +17,7 @@ import { fieldOf, GROUND, type Rect } from './floor-line-avoid';
  */
 /** Height and radius of the robot (copies of runtime/robot.ts, kept equal by tests/tube-checks.test.ts). */
 export const ROBOT = { height: 0.38, radius: 0.2 } as const;
-export const TUBE_IN_WAY = { above: 0.02, below: ROBOT.height, clear: ROBOT.radius + 0.1, step: 0.1 } as const;
+export const TUBE_IN_WAY = { above: 0.025, below: ROBOT.height, clear: ROBOT.radius + 0.1, step: 0.1 } as const;
 
 const within = (rect: Rect, x: number, z: number, margin = 0) => x >= rect.minX - margin && x <= rect.maxX + margin && z >= rect.minZ - margin && z <= rect.maxZ + margin;
 

@@ -1,3 +1,4 @@
+import { atEnd } from '../content/belt-length';
 import type { Entity, Mechanism, Room } from '../content/room';
 import { rotateEntity } from '../content/room-edit';
 import { snap } from './editor-pick';
@@ -22,9 +23,12 @@ const DROP = 0.9;
 const GAP = 0.1;
 /** A way out takes the pieces this far before the end of the belt (m). */
 const EDGE = 0.2;
+/** A belt with no place left is made longer by this much at most, and goes on this far after its last machine (m). */
+const LONGER = 4;
+const PAST = 0.4;
 
 /** What stands on a belt this way, and nothing else. */
-const rides = ({ mechanism, model }: Entity) => (mechanism?.type === 'part-station' && !!model) || mechanism?.type === 'part-source' || mechanism?.type === 'part-exit' || mechanism?.type === 'part-merge' || model === 'part-sensor';
+const rides = ({ mechanism, model }: Entity) => (mechanism?.type === 'part-station' && !!model && mechanism.passage !== 'wrap') || mechanism?.type === 'part-source' || mechanism?.type === 'part-exit' || mechanism?.type === 'part-merge' || model === 'part-sensor';
 
 function beltOf(room: Pick<Room, 'entities'>, machine: Entity) {
   return room.entities.filter(isBelt).filter(belt => ([0, 2] as const).every(axis => Math.abs(machine.position[axis] - belt.position[axis]) <= belt.size[axis] / 2)
@@ -34,9 +38,10 @@ function beltOf(room: Pick<Room, 'entities'>, machine: Entity) {
 /**
  * Where a machine goes when it is aimed at a flat belt (at that point of it), or at a machine of one
  * (next after it). With no point, what is chosen counts: the start of the belt, or after the machine.
+ * `longer`: how much the belt has to be lengthened for it (belt-length.ts), when it has no place left.
  * Undefined: it is placed like any object.
  */
-export function astride(room: Pick<Room, 'entities'>, piece: Entity, hit: { readonly entity: Entity; readonly point?: SurfaceHit['point'] }, grid: number): Placement & { readonly on: string } | undefined {
+export function astride(room: Pick<Room, 'entities'>, piece: Entity, hit: { readonly entity: Entity; readonly point?: SurfaceHit['point'] }, grid: number): Placement & { readonly on: string; readonly longer?: number } | undefined {
   if (!rides(piece)) return undefined;
   const after = isBelt(hit.entity) ? undefined : rides(hit.entity) ? hit.entity : undefined;
   const belt = isBelt(hit.entity) ? hit.entity : after && beltOf(room, after);
@@ -73,12 +78,29 @@ export function astride(room: Pick<Room, 'entities'>, piece: Entity, hit: { read
   };
   const inside = (along: number) => Math.abs(along - position[axis]) <= room2 - Math.min(half, room2) + 1e-6 || type === 'part-exit' && Math.abs(along - position[axis]) <= room2;
   // Two volumes that stop nobody can still be in each other's way: two machines never share a place.
-  const blocker = (entity: Entity) => overlapping(others, { ...entity, solid: true }) ?? others.entities.find(item => rides(item) && ([0, 1, 2] as const).every(k => Math.abs(item.position[k] - entity.position[k]) < (item.size[k] + entity.size[k]) / 2 - 0.002));
+  const blocker = (entity: Entity, among = others) => overlapping(among, { ...entity, solid: true }) ?? among.entities.find(item => rides(item) && ([0, 1, 2] as const).every(k => Math.abs(item.position[k] - entity.position[k]) < (item.size[k] + entity.size[k]) / 2 - 0.002));
   if (after || !hit.point) {
     const first = type === 'part-exit' ? position[axis] + goes * (room2 - EDGE) : after ? after.position[axis] + goes * (after.size[axis] / 2 + half + GAP) : position[axis] - goes * Math.max(0, room2 - half);
     for (let along = first; inside(along); along += goes * GAP) {
       const entity = at(along);
       if (!blocker(entity)) return { entity, valid: true, on: belt.id };
+    }
+    // No place left: a longer belt, if nothing stands where it would go, and the ground goes on.
+    const leaves = new Set(atEnd(room, belt).map(entity => entity.id));
+    const free = { entities: others.entities.filter(entity => !leaves.has(entity.id)) };
+    const edge = position[axis] + goes * room2;
+    if (after && type !== 'part-exit') for (let along = first; (along - edge) * goes < LONGER; along += goes * GAP) {
+      const entity = at(along);
+      const longer = tidy((along + goes * (half + PAST) - edge) * goes + (leaves.size ? PAST : 0));
+      if (longer <= 0 || longer > LONGER || blocker(entity, free)) continue;
+      const more: Vec3 = [position[0], position[1], position[2]], long: Vec3 = [...size];
+      more[axis] = edge + goes * longer / 2;
+      long[axis] = longer;
+      const added = { id: `${belt.id}#suite`, label: belt.label, position: more, size: long, color: belt.color, solid: true } as Entity;
+      const under: Vec3 = [more[0], more[1] - size[1] / 2, more[2]];
+      under[axis] = edge + goes * longer;
+      if (overlapping({ entities: free.entities.filter(item => !rides(item)) }, added) || !surfaceHit({ entities: room.entities.filter(item => item.structure === 'floor' || item.solid && !item.mechanism && !item.model) }, under, [0, -1, 0])) break;
+      return { entity, valid: true, on: belt.id, longer };
     }
     return { entity: at(first), valid: false, reason: `Plus de place ${after ? `après « ${after.label} » ` : ''}sur « ${belt.label} » : allongez-le.`, on: belt.id };
   }

@@ -66,9 +66,9 @@ const armCycle = (far: number, low: number, high: number): Cycle<Pose> => ({
 
 const machineCycles: { readonly [K in Extract<MovingMachine, keyof typeof machines>]: Cycle<Pose> } = {
   'part-chute': { joints: [turn(1, 'volet-gauche', 'Volet gauche', 'z'), turn(2, 'volet-droit', 'Volet droit', 'z')], seconds: 0.4, keys: [0, 1], input: 'in', ease: 'smooth', at: going => ({ going }) },
-  'wash-tunnel': { joints: [turn(1, 'rouleau-entree', 'Rouleau d’entrée', 'z'), turn(2, 'rouleau-sortie', 'Rouleau de sortie', 'z')], seconds: 2 * TURN / 7, keys: [0, 1], input: 'loop', at: t => ({ run: t * 2 * TURN / 7 }), effects: 'les gouttes d’eau' },
+  'wash-tunnel': { joints: [turn(1, 'brosse-arriere', 'Brosse arrière', 'y'), turn(2, 'brosse-avant', 'Brosse avant', 'y')], seconds: 2 * TURN / 7, keys: [0, 1], input: 'loop', at: t => ({ run: t * 2 * TURN / 7 }), effects: 'les gouttes d’eau' },
   'cool-tunnel': { joints: ['entree', 'milieu', 'sortie'].map((at, k) => turn(1 + k, `ventilateur-${at}`, `Ventilateur ${['d’entrée', 'du milieu', 'de sortie'][k]!}`, 'z')), seconds: 2 * TURN / 13, keys: [0, 1], input: 'loop', at: t => ({ run: t * 2 * TURN / 13 }), effects: 'l’air froid' },
-  'polish-tunnel': { joints: [turn(1, 'disque-entree', 'Disque d’entrée', 'y'), turn(2, 'disque-sortie', 'Disque de sortie', 'y')], seconds: 2 * TURN / 9, keys: [0, 1], input: 'loop', at: t => ({ run: t * 2 * TURN / 9 }), effects: 'les étincelles' },
+  'polish-tunnel': { joints: [turn(1, 'meule-entree', 'Meule d’entrée', 'z'), turn(2, 'meule-sortie', 'Meule de sortie', 'z')], seconds: 2 * TURN / 9, keys: [0, 1], input: 'loop', at: t => ({ run: t * 2 * TURN / 9 }), effects: 'les étincelles' },
   'part-grinder': { joints: [turn(1, 'tambour-gauche', 'Tambour gauche', 'z'), turn(2, 'tambour-droit', 'Tambour droit', 'z')], seconds: 2 * TURN / 5, keys: [0, 1], input: 'loop', at: t => ({ run: t * 2 * TURN / 5 }), effects: 'les éclats et la secousse' },
   'cube-press': {
     joints: [slide(1, 'verin', 'Vérin', 'y'), slide(2, 'machoire-arriere', 'Mâchoire arrière', 'z'), slide(3, 'machoire-avant', 'Mâchoire avant', 'z'), slide(4, 'porte-entree', 'Porte d’entrée', 'y'), slide(5, 'porte-sortie', 'Porte de sortie', 'y')],
@@ -99,6 +99,22 @@ const machineCycles: { readonly [K in Extract<MovingMachine, keyof typeof machin
   'carton-packer': {
     joints: [slide(1, 'cloche', 'Cloche', 'y'), turn(2, 'bras-gauche', 'Bras de pliage gauche', 'z'), turn(3, 'bras-droit', 'Bras de pliage droit', 'z'), turn(4, 'ruban', 'Rouleau de ruban', 'z')],
     seconds: 3, keys: [0, 0.04, 0.09, 0.14, 0.19, 0.24, 0.26, 0.32, 0.38, 0.5, 0.62, 0.68, 0.76, 0.86, 0.96, 1], input: 'loop', at: share => ({ share }),
+  },
+  'carton-strapper': {
+    joints: [slide(1, 'tete', 'Tête', 'y'), turn(2, 'bobines', 'Bobines de feuillard', 'z')],
+    seconds: 2.5, keys: [0, 0.04, 0.1, 0.16, 0.22, 0.3, 0.38, 0.46, 0.54, 0.6, 0.8, 0.86, 0.92, 0.98, 1], input: 'loop', at: share => ({ share }), effects: 'les feuillards',
+  },
+  'part-rounder': {
+    joints: [slide(1, 'coulisse', 'Coulisse', 'y'), turn(2, 'cloche', 'Cloche de coupe', 'y', 1)],
+    seconds: 3, keys: [0, 0.06, 0.12, 0.18, 0.24, 0.3, 0.36, 0.44, 0.54, 0.64, 0.7, 0.76, 0.82, 0.88, 0.94, 1], input: 'loop', at: share => ({ share, run: share * TURN / 3.5 }), effects: 'les copeaux',
+  },
+  'part-assembler': {
+    joints: [slide(1, 'chariot', 'Chariot', 'z'), slide(2, 'tige', 'Tige', 'y', 1), turn(3, 'pince', 'Pince', 'y', 2)],
+    seconds: 3, keys: [0, 0.05, 0.1, 0.16, 0.22, 0.3, 0.38, 0.45, 0.52, 0.6, 0.67, 0.74, 0.8, 0.86, 0.93, 1], input: 'loop', at: share => ({ share }), effects: 'le bouchon',
+  },
+  'pallet-wrapper': {
+    joints: [turn(1, 'bras', 'Bras tournant', 'y'), slide(2, 'rouleau', 'Rouleau de film', 'y', 1)],
+    seconds: 5, keys: even(15), input: 'loop', at: share => ({ share }), effects: 'le film',
   },
   'part-pusher': { joints: [slide(1, 'poussoir', 'Poussoir', 'z')], seconds: 1, keys: [0, 0.15, 0.3, 0.45, 0.6, 0.7, 0.8, 0.9, 1], input: 'loop', at: share => ({ share }) },
   'part-gate': { joints: [slide(1, 'plaque', 'Plaque', 'y')], seconds: 0.4, keys: [0, 1], input: 'in', ease: 'smooth', at: going => ({ going }) },

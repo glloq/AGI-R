@@ -15,6 +15,36 @@ export const SENSOR_ENDS: Record<SensorEnd, string> = { in: 'à l’entrée', ou
 const BEAM = 0.13;
 const AWAY = 0.12;
 
+/** The sensor at one end of a machine, if it has one. */
+export const sensorAt = (room: Room, machine: Entity, end: SensorEnd) => {
+  const made = withSensor(room, machine.id, end);
+  if (typeof made === 'string') return made;
+  const { position } = made.room.entities.at(-1)!;
+  return room.entities.find(entity => isPartSensor(entity) && Math.hypot(...entity.position.map((value, axis) => value - position[axis]!)) < 0.05)?.id ?? made;
+};
+
+/** The room with a counter over a machine, that adds one for each piece the sensor of its way out sees; or why not. */
+export function withCounter(room: Room, id: string): { readonly room: Room; readonly counter: string } | string {
+  const machine = room.entities.find(entity => entity.id === id);
+  if (!machine) return 'Machine introuvable.';
+  const found = sensorAt(room, machine, 'out');
+  if (typeof found === 'string' && !room.entities.some(entity => entity.id === found)) return found;
+  const sensor = typeof found === 'string' ? found : found.sensor;
+  const base = typeof found === 'string' ? room : found.room;
+  if (base.links.some(link => link.from === sensor && link.input === 'up')) return 'Les pièces qui sortent de cette machine sont déjà comptées.';
+  const used = new Set(base.entities.map(entity => entity.id));
+  let counter = `compteur-${id}`.slice(0, 60);
+  for (let k = 2, name = counter; used.has(counter); k++) counter = `${name}-${k}`;
+  const size = [0.66, 0.36, 0.12];
+  const turn = (machine.yaw ?? 0) % 4;
+  const entity = {
+    id: counter, label: `Compteur · ${machine.label}`.slice(0, 80), model: 'count-display', color: '#59636a', solid: false, parent: id,
+    position: [machine.position[0], Math.round((machine.position[1] + (machine.size[1] + size[1]!) / 2) * 1e4) / 1e4, machine.position[2]], size: turn % 2 ? [size[2], size[1], size[0]] : size,
+    ...(turn ? { yaw: turn } : {}), mechanism: { type: 'count', min: 0, max: 999, wrap: true },
+  } as unknown as Entity;
+  return { room: { ...base, entities: [...base.entities, entity], links: [...base.links, { from: sensor, to: counter, input: 'up' }] }, counter };
+}
+
 /** The room with a sensor on the belt that comes into a machine, or that goes out of it; or why there is none. */
 export function withSensor(room: Room, id: string, end: SensorEnd): { readonly room: Room; readonly sensor: string } | string {
   const machine = room.entities.find(entity => entity.id === id);

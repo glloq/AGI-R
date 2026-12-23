@@ -1,4 +1,4 @@
-import type { FITTING_SIDES, FittingKind } from './fitting-kinds';
+import { isPort, type FITTING_SIDES, type FittingKind, type PortKind } from './fitting-kinds';
 import type { Entity } from './room';
 import { visualQuarterTurns } from './room-edit';
 
@@ -9,30 +9,44 @@ import { visualQuarterTurns } from './room-edit';
 
 type V3 = [number, number, number];
 export type FittingSide = (typeof FITTING_SIDES)[number];
-export type PortKind = Exclude<FittingKind, 'cabinet'>;
+export type { PortKind };
 export interface Fitting { readonly kind: FittingKind; readonly side?: FittingSide | undefined }
 export const sideOf = ({ kind, side }: Fitting): FittingSide => side ?? (kind === 'extract' ? 'top' : 'back');
 
 /** Whether this machine takes options: it works on the pieces of a line and has the kit's look. */
-export const fittable = (entity: Pick<Entity, 'model' | 'mechanism'>) => !!entity.model && (entity.mechanism?.type === 'part-station' || entity.mechanism?.type === 'part-source');
+export const fittable = (entity: Pick<Entity, 'model' | 'mechanism'>) => !!entity.model && ['part-station', 'part-source', 'part-arm'].includes(entity.mechanism?.type ?? '');
+/** An arm turns over its foot: its options stay low, behind or in front of it, under its beams. */
+export const footed = (entity: Pick<Entity, 'mechanism'>) => entity.mechanism?.type === 'part-arm';
 
 /** Where a point is on its side, in shares of the box from its middle (along x; up, or along z on the top). */
 const SPOTS: Record<PortKind, readonly [number, number]> = {
   power: [0.1, -0.28], air: [0.2, -0.28], water: [0.3, -0.28], gas: [0.4, -0.28], extract: [0.28, 0.3],
 };
 
+/** On an arm: along the back of its foot, and how high (m). */
+const FOOT_SPOTS: Record<PortKind, number> = { power: 0.12, air: 0.22, water: 0.32, gas: 0.42, extract: 0.28 };
+export const FOOT_HIGH = 0.17;
+
 export const NORMALS: Record<FittingSide, V3> = { front: [0, 0, 1], back: [0, 0, -1], top: [0, 1, 0] };
 
 /** Where an option is on a machine of this size, in its own frame (its centre at 0), and the way it looks. */
-export function fittingPlace(fitting: Fitting, [w, h, d]: Readonly<V3>): { at: V3; normal: V3 } {
+export function fittingPlace(fitting: Fitting, [w, h, d]: Readonly<V3>, foot = false): { at: V3; normal: V3 } {
   const side = sideOf(fitting);
+  if (foot) {
+    // The cabinet on the left of the foot; on the right, a box with the points side by side.
+    const front = side === 'front';
+    const [, tall] = cabinetSize([w, h, d], true);
+    return { at: [fitting.kind === 'cabinet' ? -0.24 * w : (isPort(fitting.kind) ? FOOT_SPOTS[fitting.kind] : 0) * w, (fitting.kind === 'cabinet' ? tall / 2 : FOOT_HIGH) - h / 2, front ? d / 2 : -d / 2], normal: NORMALS[front ? 'front' : 'back'] };
+  }
   if (fitting.kind === 'cabinet') return { at: [-0.25 * w, -0.08 * h, side === 'front' ? d / 2 : -d / 2], normal: NORMALS[side] };
+  // The foot of its pole, clear of the cabinet and above the points.
+  if (fitting.kind === 'beacon') return { at: [0.45 * w, -0.17 * h, side === 'front' ? d / 2 : -d / 2], normal: NORMALS[side] };
   const [x, up] = SPOTS[fitting.kind];
   return { at: side === 'top' ? [x * w, h / 2, (fitting.kind === 'extract' ? -0.2 : -0.35) * d] : [x * w, up * h, side === 'front' ? d / 2 : -d / 2], normal: NORMALS[side] };
 }
 
 /** The closed cabinet of a machine of this size: width, height, and how far it stands out (m). */
-export const cabinetSize = ([w, h]: Readonly<V3>): V3 => [Math.min(0.5, 0.4 * w), Math.min(0.85, 0.6 * h), 0.16];
+export const cabinetSize = ([w, h]: Readonly<V3>, foot = false): V3 => (foot ? [Math.min(0.5, 0.46 * w), Math.min(0.75, 0.42 * h), 0.18] : [Math.min(0.5, 0.4 * w), Math.min(0.85, 0.6 * h), 0.16]);
 
 export type Box = Pick<Entity, 'model' | 'mechanism' | 'size' | 'position' | 'yaw' | 'angle' | 'tilt'> & { readonly fittings?: readonly Fitting[] | undefined };
 
@@ -52,8 +66,9 @@ export function fittingBodies(entity: Entity): Entity[] {
   const cabinet = fittable(entity) ? entity.fittings?.find(item => item.kind === 'cabinet') : undefined;
   if (!cabinet || !entity.solid || entity.angle) return [entity];
   const local = own(entity);
-  const size = cabinetSize(local);
-  const { at, normal } = fittingPlace(cabinet, local);
+  const foot = footed(entity);
+  const size = cabinetSize(local, foot);
+  const { at, normal } = fittingPlace(cabinet, local, foot);
   const box = placed(entity, at.map((value, axis) => value + normal[axis]! * size[2] / 2) as V3, normal);
   const swapped = visualQuarterTurns(entity) % 2 === 1;
   return [entity, { id: `${entity.id}#cabinet`, label: entity.label, shape: 'box', color: entity.color, solid: true, position: box.at, size: swapped ? [size[2], size[1], size[0]] : size } as Entity];

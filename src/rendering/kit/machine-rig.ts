@@ -1,6 +1,6 @@
 import { Matrix4, Quaternion, Vector3, type Object3D } from 'three';
 import type { PartShape } from '../../content/parts';
-import { fittingsMesh } from './fittings';
+import { beaconLamps, fittingsMesh } from './fittings';
 import { Mesher, type RGB, type Vec3 } from './mesher';
 import { black, darkSteel, hazard, shades, skin, type Builder } from './parts';
 import { bake, PosedParts } from './posed';
@@ -27,8 +27,10 @@ export interface Pose {
   yaw: number;
   far: number;
   high: number;
+  /** The number it shows. */
+  value: number;
 }
-export const REST: Pose = { share: -1, run: 0, going: 0, forward: 0, turned: 0, yaw: 0, far: 0.7, high: 1.15 };
+export const REST: Pose = { share: -1, run: 0, going: 0, forward: 0, turned: 0, yaw: 0, far: 0.7, high: 1.15, value: 0 };
 
 export interface Model {
   readonly size: Vec3;
@@ -143,6 +145,9 @@ export class Machine implements KitRig {
   private readonly fit;
   private readonly state: Pose = { ...REST };
   private readonly last = { position: new Vector3(), heading: 0, seconds: 0, seen: false, share: -1 };
+  private readonly lamps;
+  /** The one of its lamps that shines: at work, waiting, stopped; none before it runs. */
+  private lit = -1;
   private readonly front = new Vector3();
   private readonly hand = new Vector3();
 
@@ -155,8 +160,11 @@ export class Machine implements KitRig {
     model.pose(REST, this.frames);
     for (const frame of this.frames) frame.premultiply(this.fit.matrix);
     // Its options are one more part, already in the box of the object, that never moves.
-    const options = spec.fittings?.length ? fittingsMesh(spec.fittings, spec.size) : undefined;
-    this.body = new PosedParts(options ? [...parts, options] : parts, options ? [...this.frames, new Matrix4()] : this.frames, spec.size[1]);
+    const options = spec.fittings?.length ? fittingsMesh(spec.fittings, spec.size, model.does === 'reaches') : undefined;
+    const added = options ? [options] : [];
+    // The lamps of its column shine in turn: a part each.
+    this.lamps = beaconLamps(spec.fittings, spec.size).map(({ mesh, at }) => ({ mesh, at, frame: place(new Matrix4(), ...at, X, 0, HIDDEN) }));
+    this.body = new PosedParts([...parts, ...added, ...this.lamps.map(lamp => lamp.mesh)], [...this.frames, ...added.map(() => new Matrix4()), ...this.lamps.map(lamp => lamp.frame)], spec.size[1]);
     this.geometry = this.body.geometry;
     // An arm reaches far out of its foot.
     if (model.does === 'reaches') this.geometry.boundingSphere!.radius = 2 * spec.size[1];
@@ -181,6 +189,16 @@ export class Machine implements KitRig {
       state.share = work.share ?? -1;
       if (state.share !== last.share) moved = true;
       last.share = state.share;
+      if (work.value !== undefined && work.value !== state.value) { state.value = work.value; moved = true; }
+      if (this.lamps.length) {
+        // A piece done that finds no room to leave: it waits too. An arrival works as long as it runs.
+        const lit = !work.on ? 2 : this.model.does === 'opens' || work.share !== undefined && work.share < 1 ? 0 : 1;
+        if (lit !== this.lit) {
+          this.lit = lit;
+          this.lamps.forEach(({ frame, at }, k) => place(frame, ...at, X, 0, k === lit ? 1 : HIDDEN));
+          moved = true;
+        }
+      }
       if (work.hand && this.model.does === 'reaches') moved = this.reach(object, work.hand, passed) || moved;
     }
     if (!moved) return false;

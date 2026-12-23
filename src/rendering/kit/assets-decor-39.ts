@@ -3,12 +3,13 @@ import { sourcePorts } from '../../content/fittings';
 import { port } from './fittings';
 import { liftAt, LIFT_HIGH, PUSHED } from '../../content/parts';
 import { HIDDEN, hood, place, puff, rigOf, smooth, still, warning, X, Y, Z, type Model } from './machine-rig';
+import { capped, clear, strapping } from '../parts/shapes';
 import { Mesher, rgb, type RGB, type Vec3 } from './mesher';
 import { alarm, black, copper, darkSteel, glass, hazard, shades, skin, steel, white, type Builder } from './parts';
 
 /*
  * Lot 39 of the kit (lot USINE-3, docs/172): what goes with the machines of a production line: the
- * sensor that sees its pieces go by, the post that brings its fluids and its current, and nine more
+ * sensor that sees its pieces go by, the post that brings its fluids and its current, and twelve more
  * machines, from the drill to the lift. They stand astride a belt 60 cm
  * wide along x whose top is at 50 cm, like those of lot 37.
  */
@@ -35,8 +36,26 @@ const partSensor: Builder = ({ body, light }, { size: [w, h, d], color }) => {
   light.box([0, 0, 0], [0.008, 0.008, d - 0.18], rgb('#ff5a3c'));
 };
 
+/** A mat on the floor, at the foot of the volume where it feels R-01: its edge shines while R-01 is on it. */
+const safetyMat: Builder = ({ body, light }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  const floor = -h / 2;
+  body.box([0, floor + 0.007, 0], [w, 0.014, d], c.base);
+  const top = floor + 0.014 + skin;
+  body.face([0, top, 0], [w - 0.12, 0, d - 0.12], 1, 1, black);
+  // Black dashes on its edge, ribs on its middle.
+  const along = Math.max(2, Math.round(w / 0.2)), across = Math.max(2, Math.round(d / 0.2));
+  for (const side of [-1, 1] as const) {
+    for (let k = 0; k < along; k++) body.face([((k + 0.5) / along - 0.5) * w, top, side * (d / 2 - 0.03)], [w / along / 2, 0, 0.06], 1, 1, black);
+    for (let k = 0; k < across; k++) body.face([side * (w / 2 - 0.03), top, ((k + 0.5) / across - 0.5) * d], [0.06, 0, d / across / 2], 1, 1, black);
+    light.face([0, top + skin, side * (d / 2 - 0.08)], [w - 0.14, 0, 0.022], 1, 1, rgb('#ff3b2e'));
+    light.face([side * (w / 2 - 0.08), top + skin, 0], [0.022, 0, d - 0.14], 1, 1, rgb('#ff3b2e'));
+  }
+  for (let k = 1; k < 6; k++) body.face([0, top + skin, (k / 6 - 0.5) * (d - 0.2)], [w - 0.24, 0, 0.02], 1, 1, darkSteel);
+};
+
 /** A post with one point of each kind, down its front; the duct of the extraction leaves by its top. */
-const utilityPost: Builder = ({ body }, { size, color }) => {
+const utilityPost: Builder = ({ body, light }, { size, color, mechanism }) => {
   const [w, h, d] = size;
   const c = shades(color);
   const top = h / 2;
@@ -48,6 +67,14 @@ const utilityPost: Builder = ({ body }, { size, color }) => {
   for (const { kind, at, to } of sourcePorts('utility-post')) {
     const place: Vec3 = [at[0] * w, at[1] * h, at[2] * d];
     port(body, kind, place, to === 'top' ? [0, 1, 0] : [0, 0, 1], to === 'top' ? 0.03 : 0.07);
+  }
+  // With a switch: its isolator under the points, where no cable goes by, a handle on a yellow plate, and a lamp on each side of the head.
+  if (mechanism?.type === 'switch') {
+    const at: Vec3 = [-0.08 * w, -0.32 * h, 0.32 * d + 0.02];
+    body.box(at, [0.13, 0.1, 0.03], hazard);
+    body.prism([...at], 2, at[2] + 0.01, at[2] + 0.025, 0.034, 8, darkSteel);
+    body.box([at[0], at[1], at[2] + 0.03], [0.022, 0.084, 0.024], rgb('#c0392b'));
+    for (const side of [-1, 1]) light.box([side * w * 0.3, top - 0.088, d * 0.46 + 0.003], [0.05, 0.04, 0.02], rgb('#35c46a'));
   }
   for (const side of [-1, 1] as const) for (let k = 0; k < 6; k++) body.face([side * (w * 0.4 + skin), -top + 0.2 + k * 0.06, -0.06 * d], [0, 0.03, d * 0.7], 0, side, k % 2 ? black : hazard);
 };
@@ -260,6 +287,221 @@ const packer: Model = {
   },
 };
 
+/** An arch round the belt; its head comes down on the carton, two straps close round it, the coils turn. */
+const strapper: Model = {
+  size: [1, 1.7, 1.2],
+  build(color) {
+    const c = shades(color);
+    const m = new Mesher();
+    feet(m, 1, 0.6);
+    // The arch, its inside in dark steel where the straps run, and the beam under the belt.
+    // In front, two posts that leave the piece in sight.
+    m.box([0, 0.72, -0.5], [0.5, 1.24, 0.16], c.base);
+    m.box([0, 0.86, -0.41], [0.26, 0.76, 0.02], darkSteel);
+    m.box([0, 0.31, 0.5], [0.5, 0.42, 0.16], c.base);
+    for (const x of [-0.21, 0.21]) m.box([x, 0.92, 0.5], [0.08, 0.8, 0.14], c.base);
+    for (const side of [-1, 1] as const) {
+      for (const x of [-0.42, 0.42]) m.box([x, 0.36, side * 0.5], [0.12, 0.5, 0.1], c.dark);
+      m.face([0, 0.42, side * (0.58 + skin)], [0.3, 0.12, 0], 2, side, black);
+      m.face([0, 0.42, side * (0.58 + 2 * skin)], [0.24, 0.03, 0], 2, side, strapping);
+    }
+    m.box([0, 1.4, 0], [0.5, 0.16, 1.2], c.base);
+    m.box([0, 1.31, 0], [0.26, 0.02, 0.8], darkSteel);
+    // Its panel, on the arch.
+    m.face([0, 1.4, 0.599 + skin], [0.4, 0.11, 0], 2, 1, darkSteel);
+    m.face([-0.07, 1.4, 0.599 + 2 * skin], [0.2, 0.075, 0], 2, 1, glass);
+    m.face([0.09, 1.4, 0.599 + 2 * skin], [0.04, 0.04, 0], 2, 1, green);
+    m.face([0.155, 1.4, 0.599 + 2 * skin], [0.04, 0.04, 0], 2, 1, alarm);
+    // The stand of the coils, on the arch.
+    m.box([0, 1.55, -0.02], [0.05, 0.14, 0.05], darkSteel);
+    const head = new Mesher();
+    head.box([0, 0.04, 0], [0.3, 0.08, 0.2], steel);
+    head.box([0, 0.005, 0], [0.28, 0.01, 0.18], black);
+    head.prism([0, 0, 0], 1, 0.08, 0.5, 0.035, 6, white);
+    const coils = new Mesher();
+    for (const side of [-1, 1] as const) {
+      coils.prism([0, 0, side * 0.09], 2, -0.04, 0.04, 0.13, 12, strapping);
+      coils.prism([0, 0, side * 0.09], 2, side > 0 ? 0.04 : -0.052, side > 0 ? 0.052 : -0.04, 0.05, 6, steel);
+      for (let k = 0; k < 3; k++) coils.disc([0.09 * Math.cos(k * 2.094), 0.09 * Math.sin(k * 2.094), side * (0.13 + skin)], 2, 0.018, 5, white, side);
+    }
+    const straps = new Mesher();
+    for (const x of [-1, 1]) for (const side of [-1, 1]) {
+      // Drawn tight, they are where the piece keeps them (`STRAP_AT`).
+      straps.box([x * 0.5, 0, side], [0.13, 2, 0.05], strapping);
+      straps.box([x * 0.5, side, 0], [0.13, 0.05, 2], strapping);
+    }
+    return [m, head, coils, straps];
+  },
+  pose({ share }, out) {
+    const down = hold(share, 0.04, 0.98, 0.18);
+    // Round the arch, then drawn tight on the piece; what the piece keeps takes over.
+    const tight = smooth((share - 0.24) / 0.34);
+    place(out[0]!, 0, 0, 0);
+    place(out[1]!, 0, 1.2 - 0.44 * down, 0);
+    place(out[2]!, 0, 1.55, 0, Z, share < 0 ? 0 : -2 * Math.PI * smooth((share - 0.1) / 0.5));
+    place(out[3]!, 0, 0.88 - 0.26 * tight, 0, X, 0, share > 0.06 && share < 0.62 ? 0.4 - 0.275 * tight : HIDDEN);
+  },
+};
+
+const CURLS = 4;
+/** A hollow cutter, wider than the piece, turns and comes down round it: a cube goes in, a cylinder comes out. */
+const rounder: Model = {
+  size: [1, 1.8, 1.1],
+  build(color) {
+    const c = shades(color);
+    const m = new Mesher();
+    feet(m, 1, 0.55);
+    // The column of the slide, the beam of the motor, and the trays for what is cut off.
+    for (const side of [-1, 1] as const) {
+      m.box([0, 0.38, side * 0.38], [0.8, 0.05, 0.12], darkSteel);
+      for (const x of [-0.4, 0.4]) m.box([x, 0.43, side * 0.38], [0.02, 0.07, 0.12], hazard);
+    }
+    m.box([0, 0.76, -0.46], [0.34, 1.32, 0.16], c.base);
+    m.box([0, 1.02, -0.375], [0.1, 0.66, 0.03], steel);
+    // In front, two posts that leave the piece in sight.
+    m.box([0, 0.3, 0.47], [0.46, 0.4, 0.14], c.base);
+    for (const x of [-0.2, 0.2]) m.box([x, 0.95, 0.47], [0.06, 0.9, 0.1], c.base);
+    m.box([0, 1.5, 0], [0.46, 0.2, 1.1], c.base);
+    m.prism([0, 0, 0], 1, 1.6, 1.78, 0.15, 8, darkSteel);
+    for (let k = 0; k < 3; k++) m.prism([0, 0, 0], 1, 1.63 + k * 0.05, 1.65 + k * 0.05, 0.165, 8, steel);
+    m.face([0, 0.36, 0.54 + skin], [0.34, 0.12, 0], 2, 1, darkSteel);
+    m.face([-0.05, 0.36, 0.54 + 2 * skin], [0.18, 0.08, 0], 2, 1, glass);
+    m.face([0.11, 0.36, 0.54 + 2 * skin], [0.045, 0.045, 0], 2, 1, green);
+    // What it does, drawn on the beam: a square, a disc.
+    m.face([-0.1, 1.5, 0.549 + skin], [0.11, 0.11, 0], 2, 1, white);
+    m.disc([0.1, 1.5, 0.549 + skin], 2, 0.062, 10, white, 1);
+    const slide = new Mesher();
+    slide.box([0, 0.42, -0.06], [0.24, 0.08, 0.62], c.light);
+    slide.prism([0, 0, 0], 1, 0.46, 0.62, 0.05, 6, steel);
+    const cutter = new Mesher();
+    cutter.prism([0, 0, 0], 1, 0.03, 0.34, 0.19, 12, white);
+    cutter.prism([0, 0, 0], 1, 0.34, 0.38, 0.1, 8, darkSteel);
+    for (let k = 0; k < 6; k++) {
+      const a = k * Math.PI / 3, s = Math.sin(a), co = Math.cos(a);
+      cutter.orientedBox([0.182 * co, 0.02, 0.182 * s], [[co, 0, s], [0, 1, 0], [-s, 0, co]], [0.012, 0.025, 0.03], darkSteel);
+      if (k % 2) cutter.orientedBox([0.186 * co, 0.19, 0.186 * s], [[co, 0, s], [0, 1, 0], [-s, 0, co]], [0.008, 0.11, 0.022], hazard);
+    }
+    return [m, slide, cutter, ...Array.from({ length: CURLS }, () => puff(0.024, white))];
+  },
+  pose({ share, run }, out) {
+    const low = 0.95 - 0.44 * hold(share, 0.06, 0.94, 0.3);
+    place(out[0]!, 0, 0, 0);
+    place(out[1]!, 0, low, 0);
+    place(out[2]!, 0, low, 0, Y, share < 0 ? 0 : run * 14);
+    for (let k = 0; k < CURLS; k++) {
+      const t = (share * 6 + k / CURLS) % 1, a = k * 1.7 + 0.6;
+      const far = 0.2 + 0.18 * t;
+      place(out[3 + k]!, far * Math.cos(a), 0.56 + 0.4 * t - 0.6 * t * t, far * Math.sin(a), X, 0, share > 0.24 && share < 0.66 ? 1 - 0.5 * t : HIDDEN);
+    }
+  },
+};
+
+/** Takes a cap from the pile behind the belt, brings it over the piece and screws it in. */
+const PILE = -0.36;
+const assembler: Model = {
+  size: [0.9, 1.7, 1.1],
+  build(color) {
+    const c = shades(color);
+    const m = new Mesher();
+    feet(m, 0.9, 0.55);
+    m.box([0, 0.42, -0.46], [0.84, 0.66, 0.16], c.base);
+    m.box([0, 0.36, 0.46], [0.84, 0.54, 0.14], c.base);
+    m.box([0, 0.64, 0.46], [0.86, 0.03, 0.16], c.dark);
+    // Two posts at the back carry the rail of the head, over the belt.
+    for (const side of [-1, 1] as const) {
+      m.box([side * 0.34, 1.15, -0.46], [0.09, 0.82, 0.12], c.base);
+      m.box([side * 0.2, 1.6, -0.08], [0.05, 0.07, 0.86], steel);
+    }
+    m.box([0, 1.6, -0.46], [0.78, 0.14, 0.14], c.base);
+    m.box([0, 1.6, 0.36], [0.5, 0.09, 0.05], darkSteel);
+    // The pile of caps, held by three rods.
+    m.prism([0, 0, PILE], 1, 0.75, 0.79, 0.11, 10, darkSteel);
+    for (let k = 0; k < 5; k++) m.prism([0, 0, PILE], 1, 0.795 + k * 0.045, 0.832 + k * 0.045, 0.062, 8, k % 2 ? capped : white);
+    for (const side of [-1, 1] as const) m.box([side * 0.08, 0.9, PILE], [0.014, 0.24, 0.02], steel);
+    m.box([0.26, 0.5, 0.535], [0.22, 0.16, 0.012], darkSteel);
+    m.face([0.24, 0.51, 0.541 + skin], [0.13, 0.09, 0], 2, 1, glass);
+    m.face([0.34, 0.53, 0.541 + skin], [0.03, 0.03, 0], 2, 1, green);
+    m.face([0.34, 0.48, 0.541 + skin], [0.03, 0.03, 0], 2, 1, alarm);
+    warning(m, -0.38, 0.1, 0.2, 0.08, 0.53);
+    const carriage = new Mesher();
+    carriage.box([0, 1.6, 0], [0.34, 0.1, 0.2], c.light);
+    carriage.box([0, 1.51, 0], [0.16, 0.1, 0.16], darkSteel);
+    // The rod slides in it, and never leaves it.
+    carriage.box([0, 1.34, 0], [0.08, 0.26, 0.08], c.dark);
+    const rod = new Mesher();
+    rod.box([0, 0.3, 0], [0.05, 0.36, 0.05], steel);
+    rod.prism([0, 0, 0], 1, 0.06, 0.18, 0.06, 8, white);
+    const grip = new Mesher();
+    grip.prism([0, 0, 0], 1, 0.025, 0.06, 0.05, 6, darkSteel);
+    for (const side of [-1, 1] as const) grip.box([side * 0.068, 0.02, 0], [0.012, 0.07, 0.03], hazard);
+    const held = new Mesher();
+    held.prism([0, 0, 0], 1, -0.012, 0.02, 0.06, 8, capped);
+    held.face([0, 0.02 + skin, 0], [0.08, 0, 0.018], 1, 1, black);
+    return [m, carriage, rod, grip, held];
+  },
+  pose({ share }, out) {
+    const t = Math.max(0, share);
+    // Down on the pile, up, over the piece, down, a few turns, up and back.
+    const z = PILE * (1 - hold(t, 0.22, 1, 0.16));
+    const y = 1.2 - 0.17 * hold(t, 0, 0.22, 0.1) - 0.43 * hold(t, 0.38, 0.86, 0.14);
+    const turn = 2 * Math.PI * 2 * smooth((t - 0.5) / 0.24);
+    place(out[0]!, 0, 0, 0);
+    place(out[1]!, 0, 0, z);
+    place(out[2]!, 0, y, z);
+    place(out[3]!, 0, y, z, Y, turn);
+    place(out[4]!, 0, y, z, Y, turn, share > 0.1 && share < 0.75 ? 1 : HIDDEN);
+  },
+};
+
+/** A portal over the lane of a vehicle: its arm turns round the load with a roll of film that goes down, then up. */
+const wrapper: Model = {
+  size: [1.4, 1.9, 1.7],
+  build(color) {
+    const c = shades(color);
+    const m = new Mesher();
+    for (const side of [-1, 1] as const) {
+      m.box([0, 0.03, side * 0.76], [0.9, 0.06, 0.18], darkSteel);
+      m.box([0, 0.9, side * 0.76], [0.34, 1.7, 0.14], c.base);
+      for (let k = 0; k < 5; k++) m.face([(k - 2) * 0.068, 0.2, side * (0.83 + skin)], [0.068, 0.12, 0], 2, side, k % 2 ? black : hazard);
+      // Where the vehicle stops, painted at its feet.
+      m.box([0, 0.066, side * 0.6], [0.9, 0.012, 0.05], hazard);
+    }
+    // Its housing at the back, where its options go.
+    m.box([0, 0.42, -0.76], [1.36, 0.72, 0.15], c.base);
+    m.box([0, 0.79, -0.76], [1.38, 0.03, 0.17], c.dark);
+    m.box([0, 1.77, 0], [0.4, 0.2, 1.66], c.base);
+    m.prism([0, 0, 0], 1, 1.87, 1.9, 0.2, 10, darkSteel);
+    m.prism([0, 0, 0], 1, 1.6, 1.68, 0.16, 10, darkSteel);
+    m.face([0.02, 1.2, 0.83 + skin], [0.2, 0.24, 0], 2, 1, darkSteel);
+    m.face([0.02, 1.25, 0.83 + 2 * skin], [0.15, 0.09, 0], 2, 1, glass);
+    m.face([-0.03, 1.13, 0.83 + 2 * skin], [0.04, 0.04, 0], 2, 1, green);
+    m.face([0.07, 1.13, 0.83 + 2 * skin], [0.04, 0.04, 0], 2, 1, alarm);
+    const arm = new Mesher();
+    arm.box([0, 1.58, 0.24], [0.12, 0.06, 0.72], c.light);
+    arm.box([0, 1.58, -0.2], [0.2, 0.08, 0.16], darkSteel);
+    arm.box([0, 0.96, 0.57], [0.05, 1.24, 0.04], steel);
+    const roll = new Mesher();
+    roll.box([0.02, 0, 0.57], [0.1, 0.3, 0.07], darkSteel);
+    roll.prism([0.1, 0, 0.55], 1, -0.13, 0.13, 0.05, 10, clear);
+    roll.prism([0.1, 0, 0.55], 1, -0.15, 0.15, 0.02, 6, black);
+    // The film drawn from the roll to the load.
+    const film = new Mesher();
+    for (const side of [-1, 1] as const) film.face([0, 0, side * 0.004], [0.36, 0.2, 0], 2, side, clear);
+    return [m, arm, roll, film];
+  },
+  pose({ share }, out) {
+    const t = Math.max(0, share);
+    const turn = 2 * Math.PI * 4 * (t + (smooth(t) - t) * 0.6);
+    const low = 0.95 - 0.5 * hold(t, 0.04, 0.96, 0.44);
+    place(out[0]!, 0, 0, 0);
+    place(out[1]!, 0, 0, 0, Y, turn);
+    place(out[2]!, 0, low, 0, Y, turn);
+    // Out of the roll, along the side it passes: from its heading to the load.
+    const a = turn + 0.5;
+    place(out[3]!, 0.4 * Math.sin(a), low, 0.4 * Math.cos(a), Y, turn + 0.75, share > 0.08 && share < 0.92 ? 1 : HIDDEN);
+  },
+};
+
 /** Its arm hangs from a beam over the belt; it takes a piece to the back, off the belt, and comes back. */
 const pusher: Model = {
   size: [0.6, 1.1, 1.2],
@@ -454,12 +696,49 @@ const lift: Model = {
   },
 };
 
+/* ---------- Compteur de production ---------- */
+
+/** The bars of a digit, as [x, y, upright] in halves of its width and height: top, right, right, bottom, left, left, middle. */
+const BARS = [[0, 1, 0], [1, 0.5, 1], [1, -0.5, 1], [0, -1, 0], [-1, -0.5, 1], [-1, 0.5, 1], [0, 0, 0]] as const;
+/** Which of them make each digit, one bit each. */
+const DIGITS = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f] as const;
+const PLACES = 3;
+/** The number a `count` holds, on a dark face: the bars that are lit come out of it, the others stay behind. */
+const counter: Model = {
+  size: [0.66, 0.36, 0.12],
+  build(color) {
+    const c = shades(color);
+    const m = new Mesher();
+    for (const x of [-0.24, 0.24]) m.box([x, 0.03, 0], [0.04, 0.06, 0.08], darkSteel);
+    m.box([0, 0.21, -0.006], [0.66, 0.3, 0.108], c.base);
+    m.face([0, 0.21, 0.048 + skin], [0.58, 0.23, 0], 2, 1, black);
+    const bar = (tint: RGB, upright: number, x = 0, y = 0, z = 0, target = new Mesher()) => {
+      target.face([x, y, z], upright ? [0.022, 0.066, 0] : [0.072, 0.022, 0], 2, 1, tint);
+      return target;
+    };
+    const lit: Mesher[] = [];
+    for (let place = 0; place < PLACES; place++) for (const [x, y, upright] of BARS) {
+      bar(rgb('#35201c'), upright, (place - 1) * 0.18 + x * 0.047, 0.21 + y * 0.082, 0.048 + 2 * skin, m);
+      lit.push(bar(rgb('#ff5a3c'), upright));
+    }
+    return [m, ...lit];
+  },
+  pose({ value }, out) {
+    place(out[0]!, 0, 0, 0);
+    const text = String(Math.max(0, Math.min(999, Math.round(value)))).padStart(PLACES, ' ');
+    for (let k = 0; k < PLACES; k++) BARS.forEach(([x, y], bar) => {
+      const on = text[k] !== ' ' && (DIGITS[Number(text[k])]! >> bar & 1) === 1;
+      place(out[1 + k * BARS.length + bar]!, (k - 1) * 0.18 + x * 0.047, 0.21 + y * 0.082, 0.048 + 3 * skin, X, 0, on ? 1 : HIDDEN);
+    });
+  },
+};
+
 /** Read by Meshs too (`mesh-asset/machine-source.ts`). */
-export const models = { 'part-drill': drill, 'laser-marker': laser, 'part-labeller': labeller, 'carton-packer': packer, 'part-pusher': pusher, 'part-gate': gate, 'part-welder': welder, 'part-scale': scale, 'part-lift': lift } as const;
+export const models = { 'part-assembler': assembler, 'pallet-wrapper': wrapper, 'carton-strapper': strapper, 'part-rounder': rounder, 'part-drill': drill, 'laser-marker': laser, 'part-labeller': labeller, 'carton-packer': packer, 'part-pusher': pusher, 'part-gate': gate, 'part-welder': welder, 'part-scale': scale, 'part-lift': lift } as const;
 
 export const decorLot39Builders = {
-  'part-sensor': partSensor, 'utility-post': utilityPost,
+  'part-sensor': partSensor, 'safety-mat': safetyMat, 'utility-post': utilityPost, 'count-display': still(counter),
   ...Object.fromEntries(Object.entries(models).map(([id, model]) => [id, still(model)])) as Record<keyof typeof models, Builder>,
 };
 
-export const decorLot39Rigs = Object.fromEntries(Object.entries(models).map(([id, model]) => [id, rigOf(model)]));
+export const decorLot39Rigs = Object.fromEntries(Object.entries({ ...models, 'count-display': counter }).map(([id, model]) => [id, rigOf(model)]));

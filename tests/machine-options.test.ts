@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import { MeshBasicMaterial, Object3D } from 'three';
 import '../src/runtime/families-all';
 import { fittingBodies } from '../src/content/fitting-place';
-import { otherEnd, plug, plugsOf, plugTargets, portsOf, unplug, withFitting } from '../src/content/fittings';
-import { withSensor } from '../src/content/part-sensors';
+import { fittingsFor, otherEnd, plug, plugsOf, plugTargets, portsOf, unplug, withFitting } from '../src/content/fittings';
+import { usualPorts, wirable, wire, wiringNote } from '../src/content/fitting-wiring';
+import { supplied, withoutSupply, withSupply } from '../src/content/fitting-supply';
+import { withCounter, withSensor } from '../src/content/part-sensors';
+import { withFault } from '../src/content/line-fault';
+import { withGuard } from '../src/content/line-guard';
+import { lineMembers, withLineStop } from '../src/content/line-stop';
+import { PART_MARKS } from '../src/content/parts';
 import { insertPrefab } from '../src/content/prefabs';
 import { productionLines } from '../src/content/production-line';
 import type { Entity, Room } from '../src/content/room';
@@ -11,6 +18,9 @@ import { usineRoom } from '../src/content/maps/usine';
 import { followTubes } from '../src/content/tube-follow';
 import { World } from '../src/runtime/world';
 import { fittingsMesh } from '../src/rendering/kit/fittings';
+import { loadKitAssets } from '../src/rendering/kit/decor-lots';
+import { kitRigs } from '../src/rendering/kit/rigs';
+import { PartsLot } from '../src/rendering/parts/lot';
 
 const version = usineRoom().schemaVersion;
 const room = (entities: object[], links: object[] = []): Room => roomSchema.parse({
@@ -48,6 +58,9 @@ describe('the options of a machine (USINE-3)', () => {
   it('goes by the ground when asked, and says when something is in the way', () => {
     const between = { id: 'mur', label: 'Mur', position: [2, 1, 0], size: [0.2, 2, 16], color: '#ffffff', solid: true };
     const free = room([press({ fittings: [{ kind: 'air', side: 'front' }] }), post()]);
+    // Skirtings all round the room are one object: they bar nothing in its middle.
+    const skirting = { id: 'plinthes', label: 'Plinthes', position: [0, 0.04, 0], size: [18, 0.08, 18], color: '#ffffff', solid: true, colliders: [{ min: [0, 0, 0], max: [1, 1, 0.001] }, { min: [0, 0, 0.999], max: [1, 1, 1] }] };
+    expect(typeof plug(room([press({ fittings: [{ kind: 'air', side: 'front' }] }), post(), skirting]), 'presse', 'air', 'borne', 'floor')).toBe('object');
     const low = plug(free, 'presse', 'air', 'borne', 'floor') as Room;
     expect(Math.min(...((low.routes![0]! as unknown as { points: number[][] }).points).map(point => point[1]!))).toBeCloseTo(0.018, 3);
     expect(plug(room([press({ fittings: [{ kind: 'air' }] }), post(), between]), 'presse', 'air', 'borne', 'floor')).toMatch(/barre le passage/);
@@ -76,6 +89,305 @@ describe('the options of a machine (USINE-3)', () => {
     expect(portsOf(fitted!)).toEqual([]);
     const all = fittingsMesh([{ kind: 'cabinet' }, { kind: 'power' }, { kind: 'extract' }, { kind: 'gas' }, { kind: 'water' }, { kind: 'air' }], [1.4, 1.8, 1.1]);
     expect(all.triangles).toBeLessThan(600);
+  });
+});
+
+describe('everything plugged in one click (USINE-3)', () => {
+  it('gives a bare machine what it usually runs on, each point to the nearest source, and keeps what the author chose', () => {
+    const now = room([press({ id: 'soudure', model: 'part-welder' }), press({ id: 'presse', position: [-3, 0.9, 0], fittings: [{ kind: 'cabinet' }, { kind: 'air' }] }),
+      post({ id: 'loin', position: [8, 0.75, -3] }), post()]);
+    const { room: made, laid, left } = wire(now, wirable(now));
+    expect([laid, left]).toEqual([4, []]);
+    const wired = roomSchema.parse(made);
+    expect(get(wired, 'soudure').fittings!.map(item => item.kind)).toEqual(['power', 'extract', 'gas']);
+    expect(get(wired, 'presse').fittings!.map(item => item.kind)).toEqual(['cabinet', 'air']);
+    for (const kind of usualPorts(get(wired, 'soudure'))) expect(otherEnd(wired, plugsOf(wired, get(wired, 'soudure'), kind)[0]!, 'soudure')?.id).toBe('borne');
+    // A second time, nothing changes.
+    const again = wire(wired, wirable(wired));
+    expect(again.room).toBe(wired);
+    expect(wiringNote(again)).toBe('Rien de plus à brancher.');
+  });
+
+  it('says what is missing, and plugs the rest', () => {
+    const bottle = { id: 'gaz', label: 'Gaz', model: 'gas-bottle', position: [3, 0.7, -2], size: [0.3, 1.4, 0.3], color: '#f2c230', solid: true };
+    const made = wire(room([press({ model: 'part-welder' }), bottle]), ['presse']);
+    expect(made.laid).toBe(1);
+    expect(wiringNote(made)).toMatch(/^1 branchement posé\. Reste : aucune source pour électricité, extraction/);
+  });
+
+  it('plugs a whole ready line in one go, within what a level may hold', () => {
+    const line = insertPrefab(room([post({ position: [0, 0.75, -4] })]), 'pack-line', [0, 0, 0]);
+    const made = wire(line, wirable(line));
+    expect(made.left).toEqual([]);
+    expect(made.laid).toBeGreaterThan(6);
+    roomSchema.parse(made.room);
+  });
+});
+
+describe('the button that stops a whole line (USINE-3)', () => {
+  it('goes on a machine in one step, stops all of its line and starts it again, with the commands already there', () => {
+    const laid = insertPrefab(room([]), 'pack-line', [0, 0, 0]);
+    const packer = laid.entities.find(entity => entity.model === 'carton-packer')!.id;
+    const start = laid.entities.find(entity => entity.label === 'Marche de la ligne')!.id;
+    const made = withLineStop(laid, packer);
+    if (typeof made === 'string') throw new Error(made);
+    // Two belts, the arrival and six machines.
+    expect(made.wired).toBe(9);
+    const now = roomSchema.parse(made.room);
+    expect(withLineStop(now, packer)).toMatch(/déjà un arrêt/);
+    // « Marche de la ligne » commanded them all: one gate for the nine, not nine.
+    expect(now.entities.filter(entity => entity.mechanism?.type === 'and')).toHaveLength(1);
+    const world = new World(now);
+    const run = (seconds: number) => { for (let k = 0; k < 60 * seconds; k++) world.step(0, 0, 1 / 60); };
+    const members = lineMembers(now, packer).map(entity => entity.id);
+    const going = () => members.filter(id => world.inputValue(id, 'in') !== false).length;
+    const press = (id: string) => { const { position } = get(now, id); world.player[0] = position[0]; world.player[2] = position[2] + 0.5; expect(world.interact(id)).toBeTruthy(); run(1); };
+    run(20);
+    expect(going()).toBe(9);
+    press(made.stop);
+    expect(going()).toBe(0);
+    const still = JSON.stringify(world.parts!.parts.map(part => part.at));
+    run(5);
+    expect(JSON.stringify(world.parts!.parts.map(part => part.at))).toBe(still);
+    press(made.stop);
+    expect(going()).toBe(9);
+    press(start);
+    expect(going()).toBe(0);
+  });
+
+  it('goes on a second machine of the same line, and either stops it', () => {
+    const laid = insertPrefab(room([]), 'transfer-line', [0, 0, 0]);
+    const [one, two] = ['polish-tunnel', 'wash-tunnel'].map(model => laid.entities.find(entity => entity.model === model)!.id);
+    const first = withLineStop(laid, one!);
+    if (typeof first === 'string') throw new Error(first);
+    const second = withLineStop(first.room, two!);
+    if (typeof second === 'string') throw new Error(second);
+    const now = roomSchema.parse(second.room);
+    for (const { id } of lineMembers(now, one!)) for (const { stop } of [first, second]) {
+      const world = new World({ ...now, entities: now.entities.map(entity => entity.id === stop ? { ...entity, mechanism: { type: 'switch', initial: false } } as Entity : entity) });
+      world.step(0, 0, 1 / 60); world.step(0, 0, 1 / 60);
+      expect(world.inputValue(id, 'in'), `${id} ${stop}`).toBe(false);
+    }
+  });
+});
+
+describe('a machine that stops for R-01 (USINE-3)', () => {
+  it('has a mat on its front, whichever way it is turned; what commanded it still does', () => {
+    for (const yaw of [0, 1, 2, 3]) {
+      const start = { id: 'marche', label: 'Marche', position: [6, 0.7, 1], size: [0.16, 0.16, 0.08], color: '#35c46a', solid: false, mechanism: { type: 'switch', initial: true } } as unknown as Entity;
+      const machine = press({ id: 'presse', position: [0, 0.9, 0], ...(yaw ? { yaw } : {}) });
+      const made = withGuard({ ...room([machine, start]), links: [{ from: 'marche', to: 'presse', input: 'in' }] } as Room, 'presse');
+      if (typeof made === 'string') throw new Error(made);
+      const now = roomSchema.parse(made.room);
+      expect(withGuard(now, 'presse')).toMatch(/déjà un tapis/);
+      const world = new World(now);
+      const at = (x: number, z: number) => { world.player[0] = x; world.player[2] = z; for (let k = 0; k < 10; k++) world.step(0, 0, 1 / 60); return world.inputValue('presse', 'in') !== false; };
+      const [x, , z] = get(now, made.mat).position;
+      expect(at(4, 4), `${yaw}`).toBe(true);
+      expect(at(x, z), `${yaw}`).toBe(false);
+      // Its other side is free.
+      expect(at(-1.5 * x, -1.5 * z), `${yaw}`).toBe(true);
+    }
+  });
+});
+
+describe('a machine that breaks down (USINE-3)', () => {
+  it('stops after so many pieces, until R-01 starts it again; what commanded it still does', () => {
+    const laid = insertPrefab(room([]), 'part-line', [0, 0, 0]);
+    const machine = laid.entities.find(entity => entity.model === 'cube-press')!.id;
+    const start = { id: 'marche', label: 'Marche', position: [6, 0.7, 1], size: [0.16, 0.16, 0.08], color: '#35c46a', solid: false, mechanism: { type: 'switch', initial: true } } as unknown as Entity;
+    const made = withFault({ ...laid, entities: [...laid.entities, start], links: [...laid.links, { from: 'marche', to: machine, input: 'in' }] } as Room, machine, 3);
+    if (typeof made === 'string') throw new Error(made);
+    const now = roomSchema.parse(made.room);
+    expect(withFault(now, machine)).toMatch(/déjà une panne/);
+    expect(get(now, machine).fittings!.map(item => item.kind)).toContain('beacon');
+    const world = new World(now);
+    const runs = () => world.inputValue(machine, 'in') !== false;
+    const until = (wanted: boolean) => { let k = 0; while (runs() !== wanted && k < 60 * 90) { world.step(0, 0, 1 / 60); k++; } return k / 60; };
+    expect(runs()).toBe(true);
+    expect(until(false)).toBeGreaterThan(8);
+    expect(world.signalValue(made.count)).toBe(3);
+    // Nothing starts it again by itself.
+    for (let k = 0; k < 60 * 10; k++) world.step(0, 0, 1 / 60);
+    expect(runs()).toBe(false);
+    const { position } = get(now, made.button);
+    world.player[0] = position[0]; world.player[2] = position[2] + 0.5;
+    expect(world.interact(made.button)).toBe(true);
+    expect(until(true)).toBeLessThan(1);
+    expect(until(false)).toBeGreaterThan(8);
+  });
+});
+
+describe('the column of lamps (USINE-3)', () => {
+  it('shines green at work, amber while it waits, red once stopped; an arm has none', async () => {
+    await loadKitAssets(['part-drill']);
+    const rig = kitRigs['part-drill']!({ size: [0.9, 1.8, 1.1], color: '#4f8f6b', home: 1, takesOff: false, fittings: [{ kind: 'beacon' }] });
+    const at = new Object3D();
+    /** The heights (m, over the top of the machine) and colours of what shines there. */
+    const shining = () => {
+      const position = rig.geometry.getAttribute('position'), color = rig.geometry.getAttribute('color');
+      const seen = new Set<string>();
+      for (let k = 0; k < position.count; k += 3) {
+        const high = position.getY(k) - 0.9, wide = Math.abs(position.getX(k) - position.getX(k + 1)) + Math.abs(position.getZ(k) - position.getZ(k + 1)) + Math.abs(position.getX(k) - position.getX(k + 2));
+        const [r, g, b] = [color.getX(k), color.getY(k), color.getZ(k)];
+        if (high > 0.1 && wide > 0.01 && Math.max(r, g) - b > 0.25) seen.add(g < 0.2 ? 'red' : r > g ? 'amber' : 'green');
+      }
+      return [...seen];
+    };
+    const steps = [[{ on: true, share: 0.4 }, 'green'], [{ on: true }, 'amber'], [{ on: true, share: 1 }, 'amber'], [{ on: false, share: 0.4 }, 'red']] as const;
+    steps.forEach(([work, lamp], k) => { rig.update(at, k, work); expect(shining(), JSON.stringify(work)).toEqual([lamp]); });
+    expect(fittingsFor({ mechanism: { type: 'part-arm' } } as never)).not.toContain('beacon');
+    // Nothing plugs in it.
+    expect(portsOf(get(room([press({ fittings: [{ kind: 'beacon' }] })]), 'presse'))).toEqual([]);
+  });
+});
+
+describe('the options of an arm (USINE-3)', () => {
+  it('stay low on its foot, and its cable goes by the ground', () => {
+    const arm = { id: 'bras', label: 'Bras', model: 'stacker-arm', position: [0, 0.65, 0], size: [0.6, 1.3, 0.6], color: '#f2c230', solid: true, mechanism: { type: 'part-arm', onto: [] }, fittings: [{ kind: 'cabinet', side: 'front' }, { kind: 'power' }, { kind: 'air' }] };
+    const now = room([arm, post()]);
+    const its = portsOf(get(now, 'bras'));
+    expect(its.map(item => item.kind)).toEqual(['power', 'air']);
+    for (const { at } of its) expect(at[1]).toBeLessThan(0.3);
+    const [, box] = fittingBodies(get(now, 'bras'));
+    // Its cabinet stands on the ground, in front.
+    expect(box!.position[1] - box!.size[1] / 2).toBeCloseTo(0);
+    expect(box!.position[2]).toBeGreaterThan(0.3);
+    const wired = plug(now, 'bras', 'power', 'borne', 'floor');
+    if (typeof wired === 'string') throw new Error(wired);
+    expect(plugsOf(wired, get(wired, 'bras'), 'power')).toHaveLength(1);
+    expect(fittingsMesh(arm.fittings as Entity['fittings'] & object, [0.6, 1.3, 0.6], true).prims.length).toBeGreaterThan(5);
+  });
+});
+
+describe('a machine that makes one piece of several (USINE-3)', () => {
+  const line = () => room([
+    belt(), { id: 'arrivee', label: 'Arrivée', position: [-3.6, 2, 0], size: [0.7, 1, 0.7], color: '#5b8bb0', solid: false, mechanism: { type: 'part-source', shape: 'cube', colors: ['#ff0000'], count: 8, every: 0.8, size: 0.24 } },
+    press({ id: 'carton', mechanism: { type: 'part-station', seconds: 1, shape: 'cube', color: '#c79a5e', gather: 3 } }),
+    { id: 'fin', label: 'Fin', position: [3.6, 0.8, 0], size: [0.6, 0.8, 0.8], color: '#4cd9ff', solid: false, mechanism: { type: 'part-exit' } },
+  ]);
+  it('lets out one carton for three cubes, whole again after a save, and none slips by', () => {
+    let world = new World(line());
+    let cartons = 0, drops = 0, on = false, saved = false;
+    const out = new Set<string>();
+    let before = world.parts!.waiting('arrivee');
+    for (let k = 0; k < 60 * 60; k++) {
+      world.step(0, 0, 1 / 60);
+      const now = world.active('carton');
+      if (now && !on) cartons++;
+      on = !!now;
+      const waits = world.parts!.waiting('arrivee');
+      if (waits < before) drops++;
+      before = waits;
+      for (const part of world.parts!.parts) if (part.state === 'belt' && part.at[0] > 0.3) out.add(part.color);
+      if (!saved && world.parts!.held('carton') === 2) {
+        saved = true;
+        world = World.restore(world.room, structuredClone(world.snapshot()))!;
+        expect(world.parts!.held('carton')).toBe(2);
+      }
+    }
+    expect(saved).toBe(true);
+    expect([...out]).toEqual(['#c79a5e']);
+    expect(cartons).toBeGreaterThan(8);
+    expect(drops).toBeGreaterThan(cartons * 3 - 3);
+  });
+  it('is said in « Orchestrer »', () => {
+    expect(JSON.stringify(productionLines(line()))).toContain('Réunit 3 pièces en une');
+  });
+});
+
+describe('an arm that hands the pieces from belt to belt (USINE-3)', () => {
+  const laid = () => roomSchema.parse(insertPrefab(room([]), 'transfer-line', [0, 0, 0]));
+  it('takes them at the end of the first, without a stop there, and puts them on the second', () => {
+    const now = laid();
+    expect(productionLines(now)[0]!.warnings).toEqual([]);
+    let world = new World(now);
+    const handed = new Set<number>();
+    for (let k = 0; k < 60 * 60; k++) {
+      world.step(0, 0, 1 / 60);
+      // In its hand in the middle of a save: it goes on.
+      if (k === 60 * 30) world = World.restore(world.room, structuredClone(world.snapshot()))!;
+      world.parts!.parts.forEach((part, index) => {
+        expect(part.state).not.toBe('floor');
+        if (part.state === 'belt' && part.at[0] > 1.5) handed.add(index);
+      });
+    }
+    expect(handed.size).toBeGreaterThan(3);
+  });
+  it('waits, its piece in hand, while its place on the second belt is taken; says when that belt is too far', () => {
+    const now = laid();
+    const id = (label: string) => now.entities.find(entity => entity.label === label)!.id;
+    const second = id('Tapis de départ');
+    const stopped = { ...now, links: now.links.filter(link => link.to !== second), entities: now.entities.map(entity => entity.id === second ? { ...entity, mechanism: { ...entity.mechanism, on: false } } : entity) } as Room;
+    const world = new World(stopped);
+    for (let k = 0; k < 60 * 60; k++) world.step(0, 0, 1 / 60);
+    expect(world.parts!.parts.filter(part => part.state !== 'waiting' && part.at[0] > 0.8)).toHaveLength(1);
+    expect(world.parts!.parts.filter(part => part.state === 'floor')).toHaveLength(0);
+    const far = { ...now, entities: now.entities.map(entity => entity.id === second ? { ...entity, position: [5, 0.4, 0] } : entity) } as Room;
+    expect(productionLines(far).flatMap(line => line.warnings.map(item => item.text)).join()).toContain('hors de portée');
+  });
+});
+
+describe('a machine cut at its post (USINE-3)', () => {
+  const plugged = (links: object[] = [], more: object[] = []) => {
+    const made = plug(room([belt(), press({ fittings: [{ kind: 'power' }] }), post(), ...more], links), 'presse', 'power', 'borne');
+    if (typeof made === 'string') throw new Error(made);
+    return made;
+  };
+  const done = (made: Room | string) => { if (typeof made === 'string') throw new Error(made); return roomSchema.parse(made); };
+  it('turns the post into a switch R-01 works, wired to the machine; taken off, nothing is left', () => {
+    const before = plugged();
+    const now = done(withSupply(before, 'presse', 'borne'));
+    expect(get(now, 'borne').mechanism).toMatchObject({ type: 'switch', initial: true });
+    expect(now.links).toEqual([expect.objectContaining({ from: 'borne', to: 'presse', input: 'in' })]);
+    expect(supplied(now, 'presse', 'borne')).toBe(true);
+    const world = new World(now);
+    world.player[0] = 4; world.player[2] = -2.5;
+    world.step(0, 0, 1 / 60);
+    expect(world.nearestInteractable()?.id).toBe('borne');
+    expect(done(withoutSupply(now, 'presse', 'borne')).links).toEqual([]);
+  });
+  it('asks for both with a command already there, and gives it back', () => {
+    const start = { id: 'marche', label: 'Marche', position: [-4, 0.7, 1], size: [0.16, 0.16, 0.08], color: '#35c46a', solid: false, mechanism: { type: 'switch', initial: true } };
+    const before = plugged([{ from: 'marche', to: 'presse' }], [start]);
+    const now = done(withSupply(before, 'presse', 'borne'));
+    const gate = now.entities.find(entity => entity.mechanism?.type === 'and')!;
+    expect(now.links.filter(link => link.to === gate.id).map(link => link.from).sort()).toEqual(['borne', 'marche']);
+    expect(supplied(now, 'presse', 'borne')).toBe(true);
+    const back = done(withoutSupply(now, 'presse', 'borne'));
+    expect(back.entities.some(entity => entity.id === gate.id)).toBe(false);
+    expect(back.links).toEqual([expect.objectContaining({ from: 'marche', to: 'presse', input: 'in' })]);
+  });
+});
+
+describe('what a machine leaves on the pieces (USINE-3)', () => {
+  const line = (more: object = {}) => room([
+    belt(), { id: 'arrivee', label: 'Arrivée', position: [-3.6, 2, 0], size: [0.7, 1, 0.7], color: '#5b8bb0', solid: false, mechanism: { type: 'part-source', shape: 'cube', colors: ['#ff0000'], count: 2, every: 3, size: 0.3 } },
+    press({ id: 'perceuse', position: [-1.5, 0.9, 0], mechanism: { type: 'part-station', seconds: 1, mark: 'hole' } }),
+    press({ id: 'laser', position: [0.5, 0.9, 0], mechanism: { type: 'part-station', seconds: 1, passage: 'through', mark: 'engraving' } }), ...(more as { last?: object[] }).last ?? [],
+  ]);
+  const marks = (world: World, from: number, to: number) => {
+    const seen = new Set<number>();
+    for (let k = 0; k < 60 * 25; k++) { world.step(0, 0, 1 / 60); for (const part of world.parts!.parts) if (part.state === 'belt' && part.at[0] > from && part.at[0] < to) seen.add(part.marks); }
+    return [...seen];
+  };
+  it('adds up from machine to machine, and is kept by a save', () => {
+    const world = new World(line());
+    expect(world.parts!.marking).toBe(true);
+    expect(marks(new World(line()), -3, -2.3)).toEqual([0]);
+    expect(marks(new World(line()), -0.7, -0.3)).toEqual([1]);
+    expect(marks(world, 1.3, 3)).toEqual([3]);
+    const again = World.restore(world.room, structuredClone(world.snapshot()))!;
+    expect(again.parts!.parts.map(part => part.marks)).toEqual(world.parts!.parts.map(part => part.marks));
+  });
+  it('is gone once a machine makes something else of the piece', () => {
+    const last = [press({ id: 'carton', position: [2.6, 0.9, 0], mechanism: { type: 'part-station', seconds: 1, shape: 'cube' } })];
+    expect(marks(new World(line({ last })), 3.4, 3.9)).toEqual([0]);
+  });
+  it('costs nothing where no machine leaves anything', () => {
+    const material = new MeshBasicMaterial();
+    const count = (mark: object) => { const made = new PartsLot(new World(room([belt(), get(line(), 'arrivee'), press({ mechanism: { type: 'part-station', seconds: 1, ...mark } })])).parts!, material); return made.mesh.geometry.getAttribute('position').count; };
+    expect(count({})).toBeLessThan(count({ mark: 'label' }));
   });
 });
 
@@ -112,6 +424,45 @@ describe('the sensors of the pieces (USINE-3)', () => {
     now = { ...now, links: [{ from: 'capteur-entree-presse', to: 'presse', input: 'in' }] } as Room;
     expect(steps()[0]!.lines[1]).toBe('Commande « Presse »');
     expect(withSensor(room([press()]), 'presse', 'in')).toMatch(/Aucun tapis/);
+  });
+});
+
+describe('the counter of the pieces (USINE-3)', () => {
+  it('goes on a machine in one step with the sensor of its way out, and adds one for each piece', () => {
+    const line = room([belt(), press(), { id: 'arrivee', label: 'Arrivée', position: [-3.6, 2, 0], size: [0.7, 1, 0.7], color: '#5b8bb0', solid: false, mechanism: { type: 'part-source', shape: 'cube', colors: ['#ff0000'], count: 6, every: 2, size: 0.24 } },
+      { id: 'fin', label: 'Fin', position: [3.6, 0.8, 0], size: [0.6, 0.8, 0.8], color: '#4cd9ff', solid: false, mechanism: { type: 'part-exit' } }]);
+    const made = withCounter(line, 'presse');
+    if (typeof made === 'string') throw new Error(made);
+    const now = roomSchema.parse(made.room);
+    expect(now.entities).toHaveLength(line.entities.length + 2);
+    expect(withCounter(now, 'presse')).toMatch(/déjà comptées/);
+    // With the sensor there already, only the counter is added.
+    const sensed = withSensor(line, 'presse', 'out');
+    if (typeof sensed === 'string') throw new Error(sensed);
+    const second = withCounter(sensed.room, 'presse');
+    expect(typeof second === 'string' ? second : second.room.entities.length).toBe(line.entities.length + 2);
+    const world = new World(now);
+    let seen = 0;
+    const past = new Set<number>();
+    for (let k = 0; k < 60 * 30; k++) {
+      world.step(0, 0, 1 / 60);
+      world.parts!.parts.forEach((part, index) => { const out = part.state === 'belt' && part.at[0] > 1.4; if (out && !past.has(index)) { past.add(index); seen++; } if (!out) past.delete(index); });
+    }
+    expect(seen).toBeGreaterThan(5);
+    expect(Math.abs(Number(world.signalValue(made.counter)) - seen)).toBeLessThan(2);
+  });
+
+  it('shows its number with the bars of three digits', async () => {
+    await loadKitAssets(['count-display']);
+    const rig = kitRigs['count-display']!({ size: [0.66, 0.36, 0.12], color: '#59636a', home: 1, takesOff: false });
+    const at = new Object3D();
+    const area = () => { const { array } = rig.geometry.getAttribute('position'); let lit = 0; for (let k = 0; k < array.length; k += 9) if (Math.abs(array[k]! - array[k + 3]!) + Math.abs(array[k + 1]! - array[k + 4]!) + Math.abs(array[k]! - array[k + 6]!) > 0.01) lit++; return lit; };
+    rig.update(at, 0, { on: false, value: 1 });
+    const one = area();
+    expect(rig.update(at, 1, { on: false, value: 1 })).toBe(false);
+    expect(rig.update(at, 2, { on: false, value: 888 })).toBe(true);
+    // Two bars for a 1, twenty-one for 888.
+    expect(area() - one).toBe((21 - 2) * 2);
   });
 });
 
@@ -197,17 +548,47 @@ describe('the line of sorting and packing, ready to lay (USINE-3)', () => {
     const lamp = id('Voyant « carton prêt »');
     let packed = 0, was = false;
     const beside = new Set<string>(), out = new Set<string>();
-    for (let k = 0; k < 60 * 90; k++) {
+    // The line is a machine longer than it was: its first carton comes out later.
+    let strapped = 0;
+    for (let k = 0; k < 60 * 110; k++) {
       world.step(0, 0, 1 / 60);
       if (!!world.active(lamp) !== was) { was = !was; if (was) packed++; }
       for (const part of world.parts!.parts) if (part.state === 'belt') {
         if (part.at[2] < -0.5) beside.add(part.color);
         if (part.at[0] > 3.4) out.add(part.color);
+        if (part.at[0] > 4.4 && part.marks === 1 << PART_MARKS.indexOf('strap')) strapped++;
+        else expect(part.at[0]).toBeLessThan(4.4);
       }
       expect(world.parts!.parts.filter(part => part.state !== 'waiting' && part.at[1] < 0.4)).toHaveLength(0);
     }
-    expect(packed).toBeGreaterThan(6);
+    // Three cubes in each carton.
+    expect(packed).toBeGreaterThan(3);
+    // Every one strapped, and nothing else left on it.
+    expect(strapped).toBeGreaterThan(0);
     expect([...beside]).toEqual(['#ff3424']);
     expect([...out]).toEqual(['#c79a5e']);
+  });
+});
+
+describe('the end of a line, ready to lay (USINE-3)', () => {
+  it('loads a vehicle by eight, that leaves full, is unloaded and comes back by itself', () => {
+    const laid = roomSchema.parse(insertPrefab(room([]), 'pallet-line', [0, 0, 0]));
+    expect(productionLines(laid).flatMap(line => line.warnings)).toEqual([]);
+    const agv = laid.entities.find(entity => entity.model === 'pallet-agv')!;
+    const world = new World(laid);
+    let trips = 0, away = false;
+    const film = 1 << PART_MARKS.indexOf('film');
+    for (let k = 0; k < 60 * 150; k++) {
+      world.step(0, 0, 1 / 60);
+      const [x, , z] = world.position(agv);
+      const gone = z! > 2;
+      const load = world.parts!.parts.filter(part => part.state === 'carried');
+      if (gone && !away) { trips++; expect(load).toHaveLength(8); expect(load.some(part => part.marks & film)).toBe(false); }
+      // Past the wrapping, nothing is left without its film.
+      if (gone && x! > 4) expect(load.every(part => part.marks & film)).toBe(true);
+      away = gone;
+      expect(world.parts!.parts.some(part => part.state === 'floor')).toBe(false);
+    }
+    expect(trips).toBe(2);
   });
 });

@@ -6,8 +6,15 @@
 export const PART_SHAPES = ['cube', 'cylinder', 'cone', 'frustum', 'prism', 'pyramid', 'icosphere', 'polygon', 'granules'] as const;
 export type PartShape = (typeof PART_SHAPES)[number];
 export const PART_MERGE_MODES = ['alternate', 'arrival', 'straight'] as const;
-/** How a piece goes through a machine: stopped in its middle, fallen into it from above, on the move from end to end, pushed off its belt to the back of the machine, or lifted to a belt above, ahead of it. */
-export const PART_PASSAGES = ['stop', 'top', 'through', 'push', 'lift'] as const;
+/** How a piece goes through a machine: stopped in its middle, fallen into it from above, on the move from end to end, pushed off its belt to the back of the machine, lifted to a belt above, ahead of it, or (`wrap`) never in it: it wraps what a vehicle stopped in it carries. */
+export const PART_PASSAGES = ['stop', 'top', 'through', 'push', 'lift', 'wrap'] as const;
+/** What a machine leaves on a piece, seen until something else is made of it (a hole, an engraving, a label, a weld, two straps, a film, a screwed cap). */
+export const PART_MARKS = ['hole', 'engraving', 'label', 'weld', 'strap', 'film', 'cap'] as const;
+export type PartMark = (typeof PART_MARKS)[number];
+/** Whether a machine makes one piece of several: only one that stops them. */
+export const gathers = ({ gather = 1, passage = 'stop' }: { readonly gather?: number | undefined; readonly passage?: string | undefined }) => (passage === 'stop' ? gather : 1);
+/** The shapes that show it: flat on top, straight sides. */
+export const MARKED_SHAPES: readonly PartShape[] = ['cube', 'cylinder', 'polygon'];
 /** The way a pusher sends the pieces, by its quarter turns: its back (−z as modelled), as [x, z]. */
 export const PUSH_WAYS = [[0, -1], [-1, 0], [0, 1], [1, 0]] as const;
 /** Share of its time a pusher takes to push; the rest, it draws back. Past the edge of its box, how far it sends them (m). */
@@ -36,5 +43,13 @@ export const hasParts = (room: unknown) => PART_MECHANISM.test(JSON.stringify(ro
 export const PALLET_CARRIERS: readonly string[] = ['pallet-place', 'pallet-agv', 'pallet-truck', 'pallet'];
 /** Every place and vehicle an arm works with: what it fills, what it unloads, what brings it empty pallets. */
 export const armPlaces = (arm: { readonly onto: readonly string[]; readonly from?: readonly string[] | undefined; readonly empties?: readonly string[] | undefined }) => [...arm.onto, ...arm.from ?? [], ...arm.empties ?? []];
+/** Where an arm at `foot` puts its pieces down on a belt: the nearest point of its middle line, `size` off its ends; undefined out of its `reach`. */
+export function beltSpot(foot: readonly number[], reach: number, belt: { readonly position: readonly number[]; readonly size: readonly number[]; readonly mechanism: { readonly axis: 'x' | 'z' } }, size = 0.3): [number, number] | undefined {
+  const axis = belt.mechanism.axis === 'x' ? 0 : 2;
+  const half = Math.max(0, belt.size[axis]! / 2 - size);
+  const at: [number, number] = [belt.position[0]!, belt.position[2]!];
+  at[axis / 2] = Math.max(belt.position[axis]! - half, Math.min(belt.position[axis]! + half, foot[axis]!));
+  return Math.hypot(at[0] - foot[0]!, at[1] - foot[2]!) <= reach ? at : undefined;
+}
 /** Shares of the cycle of an arm: reaching the piece, taking it, over the pile, letting go, back. */
 export const ARM_STEPS = { reach: 0.3, take: 0.38, over: 0.72, drop: 0.8 } as const;

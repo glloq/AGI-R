@@ -4,7 +4,7 @@ Demande de greg (2026-12-23) : des machines de production pour les cubes, une ar
 
 ## Options sur le mesh
 
-- Champ facultatif `fittings` d'une machine (`part-station`, `part-source`) : `cabinet`, `power`, `extract`, `gas`, `water`, `air`, chacun avec un côté (`back`, `front`, `top`). Pas de migration.
+- Champ facultatif `fittings` d'une machine (`part-station`, `part-source`) : `cabinet`, `power`, `extract`, `gas`, `water`, `air`, `beacon`, chacun avec un côté (`back`, `front`, `top`). Pas de migration.
 - Dessin : `rendering/kit/fittings.ts`, ajouté à la géométrie de la machine (`machine-rig.ts`). Aucun appel de dessin en plus, environ 330 triangles pour tout, rien si aucune option.
 - L'armoire est fermée : son intérieur reste à faire. Elle arrête R-01 (`fitting-place.ts`, `fittingBodies`).
 - Inspecteur, « Options et branchements » : une case et un côté par option, puis, pour chaque point, la liste des objets qui ont le même (le plus proche d'abord) et « Brancher » / « Débrancher ». Un choix « par le haut » ou « par le sol ».
@@ -55,16 +55,81 @@ Toutes à cheval sur un tapis de 60 cm dont le dessus est à 50 cm, le long de x
 - Plus de place : le message le dit et demande d'allonger le tapis.
 - Les tapis en pente gardent la pose ordinaire. Au-delà de 90 cm de haut, la machine garde sa taille et ses pieds ne touchent plus le sol.
 
+- Quand il ne reste plus de place après la dernière machine, le tapis **s'allonge** dans le même geste (4 m au plus), et l'enlèvement posé à son bout suit (`content/belt-length.ts`) ; un tapis tracé par points déplace son dernier point. Rien ne se pose si un mur ou un meuble barre la suite.
+
 ## Atelier des cubes (lot 5)
 
 Carte `?scene=cubes` (`content/maps/cubes.ts`) : la ligne de tri et d'emballage au fond ; devant, une butée espace les pièces (elle s'ouvre quand la zone avant la soudure est vide et que la soudure ne travaille pas), puis soudure, balance et élévateur vers un tapis haut. Vue large : 69 appels, 22 000 triangles. Pour qu'une butée ne laisse pas passer deux pièces collées, sa durée (1 s) dépasse le temps qu'une pièce met à atteindre la zone qui la commande.
 
+## Bras, traces et machines ouvertes (lot 6)
+
+- **Traces sur les pièces** : `mark` d'un `part-station` (« Trace laissée » dans l'inspecteur) : trou, gravure, étiquette ou cordon de soudure. Elles s'ajoutent de machine en machine, se voient sur les cubes, cylindres et polygones, et partent quand une machine refait la pièce (`shape`). Dessinées dans le lot unique des pièces (`rendering/parts/lot.ts`) : aucun appel de plus, et aucune place réservée si aucune machine n'en laisse.
+- **Options des bras** : armoire, électricité et air, au pied du bras, devant ou derrière (`footed` dans `fitting-place.ts`) ; leurs câbles passent par le sol.
+- **Lavage et polissage** refaits, ouverts : deux brosses et des buses, deux meules et leurs étincelles, on voit la pièce travaillée.
+- Corrigé : « Par le sol » était toujours refusé dans une pièce du plan, à cause de ses plinthes comptées comme un bloc plein. Un câble de 24 mm à plat au sol ne compte plus comme un obstacle.
+
+## Réunir et transférer (lot 7)
+
+- **Plusieurs pièces en une** : `gather` (2 à 12) d'un `part-station` qui arrête les pièces (« Prend » dans l'inspecteur). Les premières montent dans la machine et repartent à leur source ; la dernière est travaillée et sort à la place de toutes. Sa sortie ne s'active que pour celle-là : un compteur relié compte les cartons. La mise en carton en prend trois.
+- **D'un tapis à l'autre** : « Charge » d'un `part-arm` accepte des convoyeurs à sa portée. Il pose au point le plus proche du milieu du tapis (`beltSpot`), attend si la place est prise, prend le tapis suivant de la liste s'il y a la place. Les palettes passent avant les tapis.
+- **Fin de tapis** : à la portée d'un bras, une pièce s'arrête d'elle-même au bout de son tapis ; plus besoin d'y poser une butée.
+- Ligne prête « Deux tapis et un bras » (`prefab:transfer-line`), aussi au sud de l'atelier des cubes.
+
+## Colonne lumineuse (lot 13)
+
+Une option de plus, `beacon` : trois lampes sur un mât, derrière ou devant la machine. Vert : elle travaille. Orange : elle attend une pièce, ou de la place pour la sienne. Rouge : elle est arrêtée. Elle ne se règle pas et ne commande rien : elle montre l'état de la machine, sans fil. Dessinée dans le mesh de la machine (`beaconLamps`), sans lumière réelle ni appel de dessin en plus. Les bras n'en ont pas.
+
+## Panne à réparer (lot 16)
+
+« + Panne à réparer » : la machine s'arrête après dix pièces, sa colonne lumineuse passe au rouge, et R-01 la relance avec le bouton vert posé dessus (`content/line-fault.ts`). Rien de nouveau dans le moteur : le capteur de sortie, un compteur, un comparateur vers « marche », et un bouton qui remet le compteur à zéro. Tout se lit et se change dans Orchestrer, le nombre de pièces compris. Montré sur le lavage de l'atelier des cubes.
+
+## Poste d'assemblage (lot 20)
+
+`part-assembler` prend un bouchon sur sa pile, l'apporte au-dessus de la pièce et le visse (trace `cap`, presque à fleur : les pièces s'empilent toujours à plat). Il ferme la ligne prête « Deux tapis et un bras ».
+
+## Tapis de sécurité (lot 19)
+
+« + Tapis de sécurité » pose devant la machine un tapis (`safety-mat`, une zone qui se voit) : elle s'arrête tant que R-01 est dessus, et repart seule. Son bord s'éclaire. Posé seul, c'est une zone à relier comme les autres. L'atelier des cubes en a un devant la soudure.
+
+## Filmeuse (lot 18)
+
+`pallet-wrapper`, un portique sur la voie d'un véhicule : sixième passage de `part-station`, `wrap`. Un véhicule chargé par un bras s'arrête dessous, son bras tourne autour, et tout le chargement est filmé (trace `film`). Sa sortie s'allume quand c'est fini, ou s'il n'y a rien à filmer : l'étape du trajet attend cette sortie (« repart quand »). Elle ferme la ligne « Palettisation et AGV » et celle des cartons de l'atelier des cubes. Orchestrer la montre après son véhicule, et prévient si aucun ne passe dessous.
+
+## Fin de ligne qui tourne seule (lot 15)
+
+Ligne prête « Palettisation et AGV » (`prefab:pallet-line`) : un bras empile les cubes par huit sur un AGV ; plein, il part, il est vidé dans la zone de déchargement et revient. Rien à régler : l'étape du trajet attend la zone « AGV plein ». Dans l'atelier des cubes, les cartons cerclés sont chargés par quatre de la même façon, au lieu de disparaître au bout du tapis. Vue la plus large de l'atelier : 96 appels, 36 000 triangles.
+
+## Arrêt de la ligne (lot 14)
+
+« + Arrêt de la ligne » pose un bouton rouge sur l'avant de la machine et le relie à « marche » de tous les tapis, arrivées, machines et bras de sa ligne (`content/line-stop.ts`, d'après `productionLines`). R-01 arrête tout, puis remet en marche. Une commande déjà là reste demandée : une seule porte ET par commande, partagée par ce qu'elle commandait. Plusieurs boutons le long d'une même ligne l'arrêtent chacun. Tout se lit dans Orchestrer.
+
+## Tout brancher (lot 11)
+
+« Tout brancher », en tête des options d'une machine, relie chacun de ses points à la source la plus proche ; si elle n'en a aucun, ceux qu'il lui faut d'habitude sont ajoutés (soudure : électricité, extraction, gaz). « Toutes les machines » fait de même pour tout le niveau. Une seule étape d'annulation, et une ligne dit ce qui a été posé et ce qui manque (`content/fitting-wiring.ts`). Les points choisis par l'auteur restent tels quels. Le passage choisi est essayé d'abord, l'autre s'il est barré.
+
+## Cercleuse et arrondisseuse (lot 12)
+
+| Machine | Ce qu'elle fait |
+|---|---|
+| Cercleuse (`carton-strapper`) | arrête le carton, serre deux feuillards autour ; ils restent dessus (trace `strap`) |
+| Arrondisseuse (`part-rounder`) | une cloche de coupe descend autour du cube, il en sort un cylindre |
+
+La première finit la ligne de tri et d'emballage, la seconde commence la ligne « Deux tapis et un bras ». Leurs montants avant sont fins : on voit la pièce travaillée.
+
+## Compteur de production (lot 10)
+
+« + Compteur » dans les options d'une machine pose un afficheur à trois chiffres dessus et le capteur de sa sortie s'il manque (`withCounter`). L'afficheur est un mécanisme `count` ordinaire avec le modèle `count-display` : il se pose aussi seul, compte n'importe quel signal, et son nombre sert dans Orchestrer. Un seul appel de dessin (deux avec le contour), sommets réécrits quand le nombre change.
+
+## Couper une machine à sa borne (lot 8)
+
+« S'arrête quand on la coupe », sous un point branché : la borne devient un interrupteur que R-01 actionne (poignée et voyants), et la machine ne marche que tant qu'elle est en marche. C'est un lien ordinaire de la borne vers « marche » (`content/fitting-supply.ts`), lu et changé dans Orchestrer ; s'il y a déjà une commande, les deux sont demandées (porte ET). Rien ne circule dans le câble : débrancher retire le lien.
+
 ## Usine
 
-Un marqueur laser suit le refroidissement (étape 7 ; le terminal en montre neuf). Trois bornes contre le mur nord, onze branchements, deux armoires (broyeur et four), et un capteur à la sortie du marquage qui allume le voyant « Palettisation » du terminal.
+Un marqueur laser suit le refroidissement (étape 7 ; le terminal en montre neuf). Quatre bornes contre le mur nord, douze branchements, quatre armoires (broyeur, four et les deux bras), et un capteur à la sortie du marquage qui allume le voyant « Palettisation » du terminal et fait avancer un compteur.
 
 ## Limites
 
-- Les bras, les palettes et les véhicules n'ont pas d'options.
+- Les palettes et les véhicules n'ont pas d'options.
 - Une machine tournée d'un angle libre garde ses points, mais l'outil Tracés ne retrouve pas leur face si on modifie ensuite le tuyau à la main.
 - Une source supprimée laisse son tuyau en place, comme pour les autres tracés.

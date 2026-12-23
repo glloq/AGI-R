@@ -1,4 +1,4 @@
-import { armPlaces } from './parts';
+import { armPlaces, gathers } from './parts';
 import { mobileRobot } from './mobile-robots';
 import type { Room } from './room';
 
@@ -38,7 +38,8 @@ function lineWords(entity: Entity, quoted: (id: string) => string): { kind: stri
     case 'part-station': if (mechanism.passage === 'push') return { kind: 'Pousseur', sentences: [
       `Quand ${sortedWords(mechanism)} arrive devant lui : la pousse hors du tapis, vers son dos, en ${s(mechanism.seconds)}`, 'Les autres pièces, et toutes quand il est à l’arrêt : continuent tout droit'] };
       if (mechanism.passage === 'lift') return { kind: 'Élévateur', sentences: [`Quand une pièce arrive en bas : la monte en ${s(mechanism.seconds)} et la pose devant, sur le tapis du haut`, 'Tant que ce tapis est plein ou qu’il est à l’arrêt : garde la pièce'] };
-      return { kind: 'Machine de ligne', sentences: [`${{ stop: 'Quand une pièce passe dessous : la retient', top: 'Quand une pièce tombe dedans par le dessus : la travaille', through: 'Quand une pièce la traverse : la travaille sans l’arrêter, pendant au moins' }[mechanism.passage ?? 'stop']} ${s(mechanism.seconds)}${mechanism.shape ? `, en fait : ${PART_WORDS[mechanism.shape]}` : ''}${mechanism.color ? ', change sa couleur peu à peu' : ''}, puis ${mechanism.passage === 'top' ? 'la lâche sur le tapis dessous dès que la place est libre' : 'la laisse repartir'}`, ...(mechanism.passage === 'top' ? ['Quand elle est occupée : la pièce suivante attend sur le tapis du haut'] : [])] };
+      if (mechanism.passage === 'wrap') return { kind: 'Filmeuse', sentences: [`Quand un véhicule chargé s’arrête dessous : filme tout son chargement en ${s(mechanism.seconds)}`, 'Quand c’est fini, ou s’il n’a rien : le dit (sa sortie s’allume), pour qu’il reparte'] };
+      return { kind: 'Machine de ligne', sentences: [...(gathers(mechanism) > 1 ? [`Prend les pièces une à une ; à la ${gathers(mechanism)}e, n’en fait qu’une`] : []), `${{ stop: gathers(mechanism) > 1 ? 'La dernière : la retient' : 'Quand une pièce passe dessous : la retient', top: 'Quand une pièce tombe dedans par le dessus : la travaille', through: 'Quand une pièce la traverse : la travaille sans l’arrêter, pendant au moins' }[mechanism.passage ?? 'stop']} ${s(mechanism.seconds)}${mechanism.shape ? `, en fait : ${PART_WORDS[mechanism.shape]}` : ''}${mechanism.color ? ', change sa couleur peu à peu' : ''}, puis ${mechanism.passage === 'top' ? 'la lâche sur le tapis dessous dès que la place est libre' : 'la laisse repartir'}`, ...(mechanism.passage === 'top' ? ['Quand elle est occupée : la pièce suivante attend sur le tapis du haut'] : [])] };
     case 'part-merge': return { kind: 'Priorité de croisement', sentences: [`Quand plusieurs pièces arrivent : une seule entre à la fois, ${{ alternate: 'chaque tapis à son tour', arrival: 'la première arrivée d’abord', straight: 'd’abord celle qui va tout droit' }[mechanism.mode]}`] };
     case 'part-arm': if (mechanism.from) return { kind: 'Bras à fourches', sentences: [
       `Quand ${[...mechanism.onto, ...mechanism.empties ?? []].map(quoted).join(' ou ')} arrive avec des palettes vides : les range sur ${mechanism.stock ? quoted(mechanism.stock) : 'sa pile'}`,
@@ -46,7 +47,7 @@ function lineWords(entity: Entity, quoted: (id: string) => string): { kind: stri
       'Quand R-01 est à la place de la palette : attend qu’il parte'] };
       return { kind: 'Bras de palettisation', sentences: [
       ...(mechanism.stock ? [`Quand un véhicule arrive sans palette : lui en pose une de ${quoted(mechanism.stock)} ; quand il apporte une pile neuve : la range d’abord`] : []),
-      `Quand une pièce est arrêtée au bout d’un tapis à sa portée : la pose sur ${mechanism.onto.map(quoted).join(' ou ')} (${mechanism.columns * mechanism.rows * mechanism.layers} pièces au plus)`,
+      `Quand une pièce est arrêtée au bout d’un tapis à sa portée : la pose sur ${mechanism.onto.map(quoted).join(' ou ')} (sur une palette : ${mechanism.columns * mechanism.rows * mechanism.layers} pièces au plus)`,
       'Quand R-01 est à la place de la pièce : attend qu’il parte'] };
     case 'part-stock': return { kind: 'Pile de palettes', sentences: [`Quand il reste ${mechanism.low} palette${mechanism.low > 1 ? 's' : ''}${mechanism.low ? ' ou moins' : ''} : sa sortie demande une pile neuve`] };
     case 'part-exit': return { kind: 'Enlèvement des pièces', sentences: ['Quand une pièce y arrive : l’enlève, elle repart de son arrivée ; la palette part après la dernière', ...(mechanism.stock ? [`Tant que son entrée est active : un véhicule vide arrêté y reçoit une pile neuve pour ${quoted(mechanism.stock)}`] : [])] };

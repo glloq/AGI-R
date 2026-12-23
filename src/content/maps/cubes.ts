@@ -1,4 +1,8 @@
+import { withSupply } from '../fitting-supply';
 import { plug, type Fitting } from '../fittings';
+import { withFault } from '../line-fault';
+import { withGuard } from '../line-guard';
+import { withLineStop } from '../line-stop';
 import { insertPrefab } from '../prefabs';
 import type { Entity, FloorPlanInput, Room } from '../room';
 import { board, content, demoRoom } from '../demos/demo-kit';
@@ -6,14 +10,16 @@ import { board, content, demoRoom } from '../demos/demo-kit';
 /*
  * « Atelier des cubes » (lot USINE-3, docs/172): the machines of a production line, small enough to
  * see each at work and to copy. Along the north wall, the ready line of sorting and packing; to the
- * south, a second one with a gate that spaces the pieces, a welding post, a scale and a lift.
+ * middle, a second one with a gate that spaces the pieces, a welding post, a scale and a lift; to the
+ * south, two belts and the arm that hands the pieces from one to the other.
  */
 
 const HEIGHT = 3.6;
 /** Edges of the room (m), and the row of each line (z). */
-const [WEST, EAST, NORTH, SOUTH] = [-7, 7, -5.4, 4.6] as const;
+const [WEST, EAST, NORTH, SOUTH] = [-7, 10.4, -5.4, 7.2] as const;
 const SORTING = -2.6;
 const WELDING = 1.4;
+const HANDING = 4.8;
 
 function plan(): FloorPlanInput {
   return {
@@ -40,7 +46,7 @@ export function cubesRoom(): Room {
       for (const x of [2.6, 4.9]) add({ id: `pied-${x === 2.6 ? 1 : 2}`, label: 'Pied du tapis du haut', position: [x, 0.89, WELDING], size: [0.1, 1.78, 0.44], color: '#2c343a', solid: true } as Entity);
       put('kit:part-chute', 'arrivee-tubes', 'Arrivée des cylindres', [-5.5, WELDING], { position: [-5.5, 2.1, WELDING], mechanism: { type: 'part-source', shape: 'cylinder', colors: ['#5be36b', '#c58cff'], count: 8, every: 2.5, size: 0.24 } });
       station('part-gate', 'butee', 'Butée de retenue', -4.3, 1);
-      station('part-welder', 'soudure', 'Poste de soudure', -2.7, 3, [{ kind: 'power' }, { kind: 'extract' }, { kind: 'gas' }]);
+      station('part-welder', 'soudure', 'Poste de soudure', -2.7, 3, [{ kind: 'power' }, { kind: 'extract' }, { kind: 'gas' }, { kind: 'beacon' }], { mark: 'weld' });
       station('part-scale', 'balance', 'Balance de contrôle', -1, 1.5);
       station('part-lift', 'elevateur', 'Élévateur de pièces', 0.8, 3, [{ kind: 'cabinet', side: 'front' }], { passage: 'lift' });
       add({ id: 'enlevement-haut', label: 'Enlèvement des pièces soudées', position: [5.3, 2.2, WELDING], size: [0.6, 0.8, 0.8], color: '#4cd9ff', solid: false, mechanism: { type: 'part-exit' } } as Entity);
@@ -48,9 +54,9 @@ export function cubesRoom(): Room {
       add({ id: 'zone-soudure', label: 'Pièce avant la soudure', position: [-3.3, 0.65, WELDING], size: [1, 0.3, 0.6], color: '#4cd9ff', solid: false, mechanism: { type: 'zone', part: 'any' } } as Entity);
       put('or', 'soudure-occupee', 'Soudure occupée', [-4, SOUTH - 0.4], { backstage: true });
       put('not', 'soudure-libre', 'Soudure libre', [-3.6, SOUTH - 0.4], { backstage: true });
-      put('kit:utility-post', 'borne-soudure', 'Borne de branchement', [-2.7, SOUTH - 0.3]);
+      put('kit:utility-post', 'borne-soudure', 'Borne de branchement', [-2.7, SOUTH - 0.3], {}, 2);
       put('kit:utility-post', 'borne-tri', 'Borne de branchement', [1.6, NORTH + 0.3]);
-      add(board('panneau-atelier', 'Atelier des cubes', ['Au fond : percer, marquer, écarter les rouges, emballer.', 'Devant : une pièce à la fois à la soudure.', 'Puis la balance, et l’élévateur vers le tapis du haut.'], [WEST + 0.085, 1.5, -0.6], '+x', 1.7));
+      add(board('panneau-atelier', 'Atelier des cubes', ['Au fond : percer, emballer, cercler, charger, filmer.', 'Au milieu : une pièce à la fois à la soudure.', 'Puis la balance, et l’élévateur vers le tapis du haut.', 'Borne du mur sud : la soudure ; bouton rouge : la ligne.', 'À droite : un bras change de tapis ; relancez le lavage.'], [WEST + 0.085, 1.5, -0.6], '+x', 1.7));
       return entities;
     },
     links: [
@@ -58,13 +64,47 @@ export function cubesRoom(): Room {
       { from: 'soudure-occupee', to: 'soudure-libre' }, { from: 'soudure-libre', to: 'butee' },
     ],
   });
-  let room = insertPrefab(laid, 'pack-line', [0, 0, SORTING]);
+  let room = insertPrefab(insertPrefab(laid, 'pack-line', [0, 0, SORTING]), 'transfer-line', [0, 0, HANDING]);
   const packer = room.entities.find(entity => entity.model === 'carton-packer')!.id;
-  room = { ...room, entities: room.entities.map(entity => entity.id === packer ? { ...entity, fittings: [{ kind: 'power', side: 'back' }, { kind: 'air', side: 'back' }] } as Entity : entity) };
+  room = { ...room, entities: room.entities.map(entity => entity.id === packer ? { ...entity, fittings: [{ kind: 'power', side: 'back' }, { kind: 'air', side: 'back' }, { kind: 'beacon' }] } as Entity : entity) };
+  // The cartons do not vanish at the end of their belt: an arm stacks them on a vehicle, that goes when it is full.
+  const packed = room.entities.find(entity => entity.label === 'Enlèvement des cartons')!.id;
+  const thing = (entity: object) => entity as unknown as Entity;
+  room = { ...room, entities: [
+    ...room.entities.filter(entity => entity.id !== packed).map(entity => (entity.mechanism?.type === 'part-source' && entity.assembly === room.entities.find(item => item.id === packer)!.assembly ? { ...entity, mechanism: { ...entity.mechanism, count: 24, every: 3 } } : entity)),
+    thing({ id: 'bras-cartons', label: 'Bras de palettisation', position: [6.75, 0.65, SORTING], size: [0.6, 1.3, 0.6], color: '#e8792b', solid: true, model: 'stacker-arm', fittings: [{ kind: 'cabinet', side: 'back' }],
+      mechanism: { type: 'part-arm', onto: ['agv-cartons'], seconds: 2.6, reach: 1.6, columns: 2, rows: 2, layers: 1 } }),
+    thing({ id: 'agv-cartons', label: 'AGV des cartons', position: [8.05, 0.15, 0], size: [0.9, 0.3, 0.9], color: '#e8792b', solid: true, model: 'pallet-agv',
+      route: { points: [[0, 0, SORTING], [0, 0, 1.4], [0, 0, 5]], mode: 'cycle', closed: true, speed: 0.6, dwell: 0, legs: [{ wait: 1, on: 'agv-plein' }, { wait: 0.5, on: 'filmeuse' }, { wait: 3 }] } }),
+    thing({ id: 'filmeuse', label: 'Filmeuse', position: [8.05, 0.95, 1.4], size: [1.7, 1.9, 1.4], yaw: 1, color: '#6b7fb0', solid: true, model: 'pallet-wrapper', fittings: [{ kind: 'beacon' }],
+      mechanism: { type: 'part-station', seconds: 5, passage: 'wrap', mark: 'film' } }),
+    thing({ id: 'agv-plein', label: 'AGV plein sous le bras', position: [8.05, 0.8, SORTING], size: [1.2, 1.4, 1.2], color: '#4cd9ff', solid: false, mechanism: { type: 'zone', vehicle: 'full' } }),
+    thing({ id: 'dechargement', label: 'Déchargement des cartons', position: [8.05, 0.8, 5], size: [1.2, 1.4, 1.2], color: '#4cd9ff', solid: false, mechanism: { type: 'part-exit' } }),
+  ] };
   for (const [machine, kind, post] of [['soudure', 'power', 'borne-soudure'], ['soudure', 'extract', 'borne-soudure'], ['soudure', 'gas', 'borne-soudure'], [packer, 'power', 'borne-tri'], [packer, 'air', 'borne-tri']] as const) {
     const plugged = plug(room, machine, kind, post);
     if (typeof plugged === 'string') throw new Error(`${machine} ${kind} : ${plugged}`);
     room = plugged;
   }
-  return room;
+  // The lane of the vehicle, and the bay where it is loaded.
+  const lane = (id: string, points: [number, number][], look: object) => ({ id, profile: 'floor-line', points, ...look }) as unknown as NonNullable<Room['routes']>[number];
+  room = { ...room, routes: [...room.routes ?? [],
+    // Broken where the wrapping portal stands.
+    ...([['ouest', 7.4], ['est', 8.7]] as const).flatMap(([side, x]) => [
+      lane(`voie-agv-${side}`, [[x, SORTING + 0.75], [x, 0.4]], { color: 'blue', width: 0.06 }), lane(`voie-agv-${side}-2`, [[x, 2.4], [x, 5.7]], { color: 'blue', width: 0.06 }),
+    ]),
+  ] };
+  // R-01 can cut the welding at its post.
+  const cut = withSupply(room, 'soudure', 'borne-soudure');
+  if (typeof cut === 'string') throw new Error(`soudure : ${cut}`);
+  // The red button on the scale stops the line in the middle, whatever else commands its machines.
+  const stopped = withLineStop(cut, 'balance');
+  if (typeof stopped === 'string') throw new Error(`balance : ${stopped}`);
+  // The washing breaks down now and then: R-01 starts it again.
+  const fault = withFault(stopped.room, stopped.room.entities.find(entity => entity.model === 'wash-tunnel')!.id);
+  if (typeof fault === 'string') throw new Error(`lavage : ${fault}`);
+  // Nobody goes near the torches while they burn.
+  const guard = withGuard(fault.room, 'soudure');
+  if (typeof guard === 'string') throw new Error(`soudure : ${guard}`);
+  return guard.room;
 }

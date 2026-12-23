@@ -1,5 +1,5 @@
 import type { Entity, Mechanism } from '../content/room';
-import { ARM_STEPS, LIFT_HIGH, LIFT_WAYS, liftAt, PUSH_PAST, PUSH_WAYS, PUSHED, SENSED_TINT, type PartShape } from '../content/parts';
+import { ARM_STEPS, beltSpot, gathers, LIFT_HIGH, LIFT_WAYS, liftAt, PART_MARKS, PUSH_PAST, PUSH_WAYS, PUSHED, SENSED_TINT, type PartShape } from '../content/parts';
 import { mobileRobot } from '../content/mobile-robots';
 import { GRAVITY, isSlope, surfaceUnderRect } from './terrain';
 
@@ -42,6 +42,8 @@ export interface Part {
   color: string;
   /** Its colour when it came into the machine that paints it. */
   base: string;
+  /** What the machines left on it: one bit for each of `PART_MARKS`. */
+  marks: number;
   /** Its centre; kept far under the level while it waits. */
   readonly at: Position;
   yaw: number;
@@ -67,6 +69,10 @@ const LOST_REACH = 1.5;
 const LIP = 0.035;
 /** Shares of the work between which a machine changes the colour, in so many steps. */
 const TINT = [0.12, 0.88, 12] as const;
+/** Share of the work from which what a machine leaves on the piece is seen. */
+const MARKED = 0.6;
+/** Time a machine that makes one piece of several takes to take one in (s). */
+const TAKEN = 0.5;
 /** Time an exit takes over each piece, and a source shows it let one go (s). */
 const EXIT_EVERY = 0.14;
 const PULSE = 0.07;
@@ -78,7 +84,7 @@ const AWAY = -1000;
 
 interface Belt { readonly entity: Placed<'conveyor'>; readonly axis: 0 | 2; readonly sloped: boolean; carries: number }
 interface Source { readonly entity: Placed<'part-source'>; clock: number; pulse: number; drops: number }
-interface Station { readonly entity: Placed<'part-station'>; part: number; clock: number }
+interface Station { readonly entity: Placed<'part-station'>; part: number; clock: number; /** Pieces already in it, of those it makes one of. */ held: number }
 interface Merge { readonly entity: Placed<'part-merge'>; pass: number; entered: boolean; last: number; readonly queue: number[]; inside: boolean }
 interface Exit { readonly entity: Placed<'part-exit'>; clock: number }
 interface Stock { readonly entity: Placed<'part-stock'>; readonly thickness: number }
@@ -86,8 +92,8 @@ interface Stock { readonly entity: Placed<'part-stock'>; readonly thickness: num
 export interface Pallet { state: 'away' | 'stock' | 'arm' | 'carried'; host: number; slot: number; used: boolean; readonly stock: number; readonly at: Position; yaw: number }
 const PALLET_STATES = ['away', 'stock', 'arm', 'carried'] as const;
 /** What an arm is doing: a piece onto the load, a new pile off a vehicle, a pallet onto it, a full pallet from a vehicle to a truck. */
-type Job = 'piece' | 'pile' | 'pallet' | 'load';
-const JOBS = ['piece', 'pile', 'pallet', 'load'] as const;
+type Job = 'piece' | 'pile' | 'pallet' | 'load' | 'belt';
+const JOBS = ['piece', 'pile', 'pallet', 'load', 'belt'] as const;
 /** On a truck, the place of a piece is the place of its pallet times this, plus its own on the pallet. */
 const PLACE = 1000;
 /** Room between the pallets of a truck (m); how far a fork draws back before it goes up. */
@@ -97,6 +103,8 @@ interface Carrier { readonly entity: Entity; readonly last: Position; speed: num
 interface Arm {
   readonly entity: Placed<'part-arm'>;
   readonly onto: readonly number[];
+  /** The belts it puts pieces on when no pallet waits for them; `slot` is then the one chosen. */
+  readonly laid: readonly number[];
   /** The vehicles, or the places on the ground, the full pallets come from: an arm with forks, that loads a truck. */
   readonly bring: readonly number[];
   /** The vehicles that only bring it empty pallets. */
@@ -122,7 +130,8 @@ export interface PartFlowState {
   /** state, shape, colour, x, y, z, yaw, fall, time, host, slot, done. */
   parts: (string | number)[][];
   sources: number[];
-  stations: [number, number][];
+  /** The piece in it, its clock, how many it holds. */
+  stations: ([number, number] | [number, number, number])[];
   merges: [number, number, number][];
   arms: number[][];
   /** state, host, slot, used, x, y, z, yaw. */
@@ -163,13 +172,15 @@ export class PartFlow {
   /** Solids a piece may run into: near a belt, or able to move. */
   private readonly solids: Entity[];
   private readonly outputs = new Map<string, boolean>();
+  /** Size of the largest pieces (m). */
+  private readonly largest: number;
   private readonly probe: Position = [0, 0, 0];
   private readonly box: Position = [0, 0, 0];
 
   constructor(entities: readonly Entity[], private readonly host: PartHost) {
     this.belts = entities.filter(entity => is(entity, 'conveyor')).map(entity => ({ entity, axis: entity.mechanism.axis === 'x' ? 0 : 2, sloped: isSlope(entity), carries: 0 }));
     this.sources = entities.filter(entity => is(entity, 'part-source')).map((entity, index, all) => ({ entity, clock: entity.mechanism.every * (1 - index / all.length), pulse: 0, drops: 0 }));
-    this.stations = entities.filter(entity => is(entity, 'part-station')).map(entity => ({ entity, part: -1, clock: 0 }));
+    this.stations = entities.filter(entity => is(entity, 'part-station')).map(entity => ({ entity, part: -1, clock: 0, held: 0 }));
     this.merges = entities.filter(entity => is(entity, 'part-merge')).map(entity => ({ entity, pass: -1, entered: false, last: -1, queue: [], inside: false }));
     this.exits = entities.filter(entity => is(entity, 'part-exit')).map(entity => ({ entity, clock: 0 }));
     this.stocks = entities.filter(entity => is(entity, 'part-stock')).map(entity => ({ entity, thickness: entity.size[1] / entity.mechanism.count }));
@@ -182,7 +193,7 @@ export class PartFlow {
       return this.carriers.push({ entity, last: [...entity.position], speed: 0, at: [...entity.position], turn: 0 }) - 1;
     };
     this.arms = entities.filter(entity => is(entity, 'part-arm')).map(entity => ({
-      entity, onto: entity.mechanism.onto.map(carrier), bring: (entity.mechanism.from ?? []).map(carrier), empties: (entity.mechanism.empties ?? []).map(carrier), source: -1, low: 0, stock: this.stocks.findIndex(stock => stock.entity.id === entity.mechanism.stock), job: 'piece', pallets: [], part: -1, clock: 0, carrier: -1, slot: 0, from: [0, 0, 0], to: [0, 0, 0],
+      entity, onto: entity.mechanism.onto.filter(id => byId.get(id)!.mechanism?.type !== 'conveyor').map(carrier), laid: entity.mechanism.onto.map(id => this.belts.findIndex(belt => belt.entity.id === id)).filter(belt => belt >= 0), bring: (entity.mechanism.from ?? []).map(carrier), empties: (entity.mechanism.empties ?? []).map(carrier), source: -1, low: 0, stock: this.stocks.findIndex(stock => stock.entity.id === entity.mechanism.stock), job: 'piece', pallets: [], part: -1, clock: 0, carrier: -1, slot: 0, from: [0, 0, 0], to: [0, 0, 0],
     }));
     this.stocks.forEach(({ entity: { mechanism: { count } } }, stock) => {
       // Those of the pile, those of a new one on its way, one under each load.
@@ -193,12 +204,12 @@ export class PartFlow {
       }
     });
     const machines = new Set<Entity>([...this.belts, ...this.sources, ...this.stations, ...this.stocks, ...this.carriers].map(item => item.entity));
-    const largest = Math.max(0, ...this.sources.map(source => source.entity.mechanism.size));
+    this.largest = Math.max(0, ...this.sources.map(source => source.entity.mechanism.size));
     this.solids = entities.filter(entity => entity.solid && !machines.has(entity) && !entity.grippable && (entity.route !== undefined || entity.mechanism?.type === 'door' || entity.mechanism?.type === 'slider' || entity.mechanism?.type === 'elevator'
-      || this.belts.some(({ entity: belt }) => ([0, 1, 2] as const).every(axis => Math.abs(entity.position[axis] - belt.position[axis]) < (entity.size[axis] + belt.size[axis]) / 2 + largest))));
+      || this.belts.some(({ entity: belt }) => ([0, 1, 2] as const).every(axis => Math.abs(entity.position[axis] - belt.position[axis]) < (entity.size[axis] + belt.size[axis]) / 2 + this.largest))));
     this.sources.forEach(({ entity: { mechanism } }, source) => {
       for (let k = 0; k < mechanism.count; k++) {
-        this.parts.push({ source, size: mechanism.size, state: 'waiting', shape: mechanism.shape, color: mechanism.colors[0]!, base: mechanism.colors[0]!, at: [0, AWAY, 0], yaw: 0, fall: 0, time: 0, host: -1, slot: 0, done: -1, squash: 0, ended: false, belt: -1 });
+        this.parts.push({ source, size: mechanism.size, state: 'waiting', shape: mechanism.shape, color: mechanism.colors[0]!, base: mechanism.colors[0]!, marks: 0, at: [0, AWAY, 0], yaw: 0, fall: 0, time: 0, host: -1, slot: 0, done: -1, squash: 0, ended: false, belt: -1 });
       }
     });
   }
@@ -302,13 +313,23 @@ export class PartFlow {
   /** Share of the work of a station done, or undefined while it has nothing. */
   working(id: string): { share: number; part: Part } | undefined {
     const station = this.stations.find(item => item.entity.id === id);
+    if (station?.entity.mechanism.passage === 'wrap') {
+      const carrier = station.clock > 0 ? this.parked(station.entity) : -1;
+      const part = carrier < 0 ? undefined : this.parts.find(item => item.state === 'carried' && item.host === carrier);
+      return part && { share: station.clock / station.entity.mechanism.seconds, part };
+    }
     if (station?.entity.mechanism.passage === 'through') {
       // The piece furthest in, of all those that cross it.
       const inside = this.parts.filter(part => this.crosses(station.entity, part)).map(part => ({ share: this.crossed(station.entity, part), part }));
       return inside.sort((a, b) => b.share - a.share)[0];
     }
-    return station && station.part >= 0 ? { share: Math.min(1, station.clock / station.entity.mechanism.seconds), part: this.parts[station.part]! } : undefined;
+    return station && station.part >= 0 ? { share: this.gathering(station) ? 0 : Math.min(1, station.clock / station.entity.mechanism.seconds), part: this.parts[station.part]! } : undefined;
   }
+
+  /** Pieces a machine holds towards the one it makes. */
+  held(id: string) { return this.stations.find(item => item.entity.id === id)?.held ?? 0; }
+
+  private gathering({ entity, held }: Station) { return held < gathers(entity.mechanism) - 1; }
 
   /** How many of the pieces of a source wait in it. */
   waiting(id: string) {
@@ -563,9 +584,12 @@ export class PartFlow {
     return true;
   }
 
+  /** Whether a machine leaves something to be seen on the pieces. */
+  get marking() { return this.stations.some(({ entity }) => entity.mechanism.mark !== undefined); }
+
   private recycle(part: Part) {
     const { shape } = this.sources[part.source]!.entity.mechanism;
-    Object.assign(part, { state: 'waiting', shape, yaw: 0, fall: 0, time: 0, host: -1, slot: 0, done: -1, squash: 0, ended: false, belt: -1 });
+    Object.assign(part, { state: 'waiting', shape, marks: 0, yaw: 0, fall: 0, time: 0, host: -1, slot: 0, done: -1, squash: 0, ended: false, belt: -1 });
     part.at[0] = part.at[2] = 0;
     part.at[1] = AWAY;
   }
@@ -598,13 +622,25 @@ export class PartFlow {
     return undefined;
   }
 
-  /** Before a pusher or a lift that is still at another piece, back at its place or not: the next one waits a little ahead. */
+  /** Before a pusher, a lift or a machine that gathers, that is still at another piece, back at its place or not: the next one waits a little ahead. */
   private busyAhead(part: Part, axis: 0 | 2, stride: number) {
     return this.stations.some(({ entity, part: busy }) => {
-      if (busy < 0 || (entity.mechanism.passage !== 'push' && entity.mechanism.passage !== 'lift') || !this.over(entity, part) || Math.abs(part.at[1] - entity.position[1]) > entity.size[1] / 2) return false;
+      if (busy < 0 || (entity.mechanism.passage !== 'push' && entity.mechanism.passage !== 'lift' && gathers(entity.mechanism) < 2) || !this.over(entity, part) || Math.abs(part.at[1] - entity.position[1]) > entity.size[1] / 2) return false;
       const left = (entity.position[axis] - part.at[axis]) * Math.sign(stride) - part.size - WAIT;
       return left < Math.abs(stride) && left > -part.size - WAIT;
     });
+  }
+
+  /** At the end of its belt, with nothing after it, where an arm takes the pieces: it stops there, as against a stop. */
+  private awaited(part: Part, belt: Belt, axis: 0 | 2, stride: number) {
+    if (!this.arms.some(({ entity: { position, mechanism }, bring, laid }) => !bring.length && !laid.includes(part.belt) && Math.hypot(part.at[0] - position[0], part.at[2] - position[2]) <= mechanism.reach)) return false;
+    const way = Math.sign(stride);
+    const end = this.host.position(belt.entity)[axis]! + way * belt.entity.size[axis] / 2;
+    if ((end - part.at[axis] - stride) * way >= part.size / 2) return false;
+    const past: Position = [...part.at];
+    past[axis] = end + way * 0.05;
+    const { top, belt: next } = this.under(past[0], past[2], past[1], part.size);
+    return next < 0 || past[1] - part.size / 2 - top > LIP * 2;
   }
 
   private meets2(volume: Entity, at: Readonly<Position>, size: number) {
@@ -641,7 +677,7 @@ export class PartFlow {
     }
     probe[0] = part.at[0]; probe[1] = part.at[1]; probe[2] = part.at[2];
     probe[axis] += stride;
-    const why = this.busyAhead(part, axis, stride) ? 'turn' : go();
+    const why = this.busyAhead(part, axis, stride) ? 'turn' : this.awaited(part, belt, axis, stride) ? 'solid' : go();
     part.ended = why === 'solid';
     part.time = why ? part.time + seconds : 0;
     if (!moved) return false;
@@ -696,8 +732,13 @@ export class PartFlow {
   }
 
   /** What a machine makes of a piece, `before` then `now` its share of the work. */
-  private change(part: Part, { shape, color }: Station['entity']['mechanism'], before: number, now: number) {
-    if (shape && shape !== part.shape && now >= 0.5 && before < 0.5) { part.shape = shape; part.squash = 0.4; part.yaw = 0; }
+  private change(part: Part, { shape, color, mark }: Station['entity']['mechanism'], before: number, now: number) {
+    if (shape && now >= 0.5 && before < 0.5) {
+      // Made again, packed in a carton too: nothing of what was on it is left.
+      part.marks = 0;
+      if (shape !== part.shape) { part.shape = shape; part.squash = 0.4; part.yaw = 0; }
+    }
+    if (mark && now >= MARKED) part.marks |= 1 << PART_MARKS.indexOf(mark);
     if (!color) return;
     const [from, to, steps] = TINT;
     part.color = blend(part.base, color, Math.floor(Math.max(0, Math.min(1, (now - from) / (to - from))) * steps) / steps);
@@ -709,7 +750,7 @@ export class PartFlow {
       const station = this.stations[k]!;
       const { entity } = station;
       const { passage = 'stop', part: shape, partColor } = entity.mechanism;
-      if (passage === 'top' || passage === 'through' || station.part >= 0 || part.done === k || !this.over(entity, part)) continue;
+      if (passage === 'top' || passage === 'through' || passage === 'wrap' || station.part >= 0 || part.done === k || !this.over(entity, part)) continue;
       if (Math.abs(part.at[1] - entity.position[1]) > entity.size[1] / 2) continue;
       // A pusher that is off, or not asked for this one, lets it by.
       if (passage === 'push' && (!this.runs(entity.id) || !sorted(part, shape, partColor))) continue;
@@ -724,13 +765,51 @@ export class PartFlow {
     }
   }
 
+  /** The vehicle stopped in the middle of a machine that wraps loads. */
+  private parked({ position, size }: Entity) {
+    return this.carriers.findIndex(({ at, speed }) => speed < 0.001 && Math.abs(at[0] - position[0]) < size[0] / 4 && Math.abs(at[2] - position[2]) < size[2] / 4);
+  }
+
+  /** Works on all that the vehicle stopped in it carries; its output says that nothing is left to do there. */
+  private wrap(station: Station, seconds: number) {
+    const { entity } = station;
+    const mark = 1 << PART_MARKS.indexOf(entity.mechanism.mark ?? 'film');
+    const carrier = this.parked(entity);
+    const load = carrier < 0 ? [] : this.parts.filter(part => part.state === 'carried' && part.host === carrier);
+    // Under way, what it has marked already is not done yet.
+    const busy = load.length > 0 && (station.clock > 0 || load.some(part => !(part.marks & mark)));
+    this.put(entity.id, carrier >= 0 && !busy);
+    if (!busy) { station.clock = 0; return false; }
+    if (!this.runs(entity.id)) return false;
+    station.clock += seconds;
+    if (station.clock >= entity.mechanism.seconds * MARKED) for (const part of load) part.marks |= mark;
+    if (station.clock >= entity.mechanism.seconds) station.clock = 0;
+    return true;
+  }
+
   private work(station: Station, index: number, seconds: number) {
     const { entity } = station;
     const { mechanism } = entity;
     if (mechanism.passage === 'through') return this.cross(station, index);
+    if (mechanism.passage === 'wrap') return this.wrap(station, seconds);
     const part = this.parts[station.part];
     if (!part || part.state !== 'station' || part.host !== index) { station.part = -1; this.put(entity.id, false); return false; }
     const runs = this.runs(entity.id);
+    if (this.gathering(station)) {
+      // Up into the machine, out of sight: it goes back to its source. The last one is made the whole.
+      this.put(entity.id, false);
+      if (!runs) return false;
+      station.clock += seconds;
+      const [x, y, z] = entity.position;
+      const low = this.under(x, z, y, part.size).top + part.size / 2;
+      part.at[1] = Math.max(part.at[1], lerp(low, y + entity.size[1] * 0.1, smooth(Math.min(1, station.clock / TAKEN))));
+      if (station.clock < TAKEN) return true;
+      station.held++;
+      station.part = -1;
+      station.clock = 0;
+      this.recycle(part);
+      return true;
+    }
     this.put(entity.id, runs);
     if (!runs) return false;
     const before = station.clock / mechanism.seconds;
@@ -758,7 +837,7 @@ export class PartFlow {
     }
     if (share >= 1) {
       station.part = -1;
-      station.clock = 0;
+      station.clock = station.held = 0;
       // Pushed or lifted, it is let go over the belt beside or above: it lands on it, or falls.
       part.state = sent ? 'falling' : 'belt';
       if (sent) { part.belt = -1; part.fall = 0; }
@@ -859,7 +938,20 @@ export class PartFlow {
       }
       for (let slot = 0; slot < columns * rows * layers; slot++) if (!taken.has(slot)) return { job: 'piece', carrier: index, slot };
     }
-    return undefined;
+    const belt = arm.laid.find(index => this.land(arm, index, this.largest, this.probe));
+    return belt === undefined ? undefined : { job: 'belt', carrier: -1, slot: belt };
+  }
+
+  /** `out` = where the arm puts a piece of this size down on a belt; false when it is out of reach or taken. */
+  private land(arm: Arm, index: number, size: number, out: Position) {
+    const { entity } = this.belts[index]!;
+    const spot = beltSpot(arm.entity.position, arm.entity.mechanism.reach, entity, size);
+    if (!spot) return false;
+    const top = surfaceUnderRect(entity, this.host.position(entity) as Position, spot[0], spot[1], 0, 0);
+    if (top === undefined) return false;
+    out[0] = spot[0]; out[1] = top + size / 2 + 0.01; out[2] = spot[1];
+    this.box.fill(size + WAIT * 2);
+    return !this.parts.some(part => part.state !== 'waiting' && part.state !== 'arm' && this.meets(part, out, this.box));
   }
 
   /**
@@ -910,18 +1002,19 @@ export class PartFlow {
     const { mechanism } = entity;
     const task = arm.clock <= 0 ? this.task(arm) : undefined;
     // What it holds is for a place counted above: nothing left to do only once it is put down.
-    this.put(entity.id, arm.clock <= 0 && (arm.bring.length ? this.served(arm) : task === undefined));
+    this.put(entity.id, arm.clock <= 0 && (arm.bring.length ? this.served(arm) : task === undefined && !arm.laid.length));
     const runs = this.runs(entity.id);
     if (arm.clock <= 0) {
       if (!task || !runs) return false;
       const base = entity.position;
-      if (task.job === 'piece') {
-        const next = this.parts.findIndex(part => part.state === 'belt' && part.ended && part.time > 0.1 && Math.hypot(part.at[0] - base[0], part.at[2] - base[2]) <= mechanism.reach);
+      if (task.job === 'piece' || task.job === 'belt') {
+        const next = this.parts.findIndex(part => part.state === 'belt' && part.ended && !arm.laid.includes(part.belt) && part.time > 0.1 && Math.hypot(part.at[0] - base[0], part.at[2] - base[2]) <= mechanism.reach);
         if (next < 0) return false;
         arm.part = next;
         const { at, size } = this.parts[next]!;
         for (const axis of [0, 1, 2] as const) arm.from[axis] = at[axis];
-        this.place(arm, this.carriers[task.carrier]!, task.slot, size, arm.to);
+        if (task.job === 'belt') this.land(arm, task.slot, size, arm.to);
+        else this.place(arm, this.carriers[task.carrier]!, task.slot, size, arm.to);
       } else {
         const on = this.palletsOn(task.source ?? task.carrier);
         const pile = this.pallets.filter(pallet => pallet.stock === arm.stock && pallet.state === 'stock').sort((a, b) => a.slot - b.slot);
@@ -943,7 +1036,7 @@ export class PartFlow {
     const total = mechanism.seconds;
     const { take, over, drop } = ARM_STEPS;
     let clock = arm.clock + seconds;
-    if (arm.job === 'piece') {
+    if (arm.job === 'piece' || arm.job === 'belt') {
       const part = this.parts[arm.part];
       if (part) {
         if (part.state !== 'arm' && clock >= take * total) {
@@ -955,11 +1048,16 @@ export class PartFlow {
         }
         if (part.state === 'arm') {
           // Gone or moving, or R-01 stands there: it waits over the pile with its piece.
-          const there = this.docked(arm);
-          if (there) this.place(arm, this.carriers[arm.carrier]!, arm.slot, part.size, arm.to);
+          const belt = arm.job === 'belt';
+          const there = belt ? this.land(arm, arm.slot, part.size, arm.to) : this.docked(arm);
+          if (there && !belt) this.place(arm, this.carriers[arm.carrier]!, arm.slot, part.size, arm.to);
           this.box.fill(part.size);
           if (clock > over * total && (!there || !this.host.clear(arm.to, this.box))) clock = Math.max(Math.min(arm.clock, over * total), Math.min(clock, over * total));
-          if (clock >= drop * total) {
+          if (clock >= drop * total && belt) {
+            // Let go just over the belt: it lands on it and goes on.
+            Object.assign(part, { state: 'falling', host: -1, belt: -1, done: -1, fall: 0, time: 0, yaw: 0 });
+            arm.part = -1;
+          } else if (clock >= drop * total) {
             Object.assign(part, { state: 'carried', host: arm.carrier, slot: arm.slot, time: 0, squash: 0.35 });
             this.seat(part);
             for (const pallet of this.palletsOn(arm.carrier)) pallet.used = true;
@@ -967,7 +1065,7 @@ export class PartFlow {
           } else {
             arm.clock = clock;
             this.hand(arm, clock / total, part.at);
-            part.yaw = this.carriers[arm.carrier]!.turn * smooth((clock / total - take) / (over - take));
+            part.yaw = (this.carriers[arm.carrier]?.turn ?? 0) * smooth((clock / total - take) / (over - take));
             return true;
           }
         }
@@ -1088,9 +1186,9 @@ export class PartFlow {
 
   snapshot(): PartFlowState {
     return {
-      parts: this.parts.map(part => [PART_STATES.indexOf(part.state), part.shape, part.color, ...part.at, part.yaw, part.fall, part.time, part.host, part.slot, part.done, part.belt, part.ended ? 1 : 0, part.base]),
+      parts: this.parts.map(part => [PART_STATES.indexOf(part.state), part.shape, part.color, ...part.at, part.yaw, part.fall, part.time, part.host, part.slot, part.done, part.belt, part.ended ? 1 : 0, part.base, part.marks]),
       sources: this.sources.flatMap(({ clock, pulse, drops }) => [clock, pulse, drops]),
-      stations: this.stations.map(({ part, clock }) => [part, clock]),
+      stations: this.stations.map(({ part, clock, held }) => [part, clock, held]),
       merges: this.merges.map(({ pass, entered, last }) => [pass, entered ? 1 : 0, last]),
       arms: this.arms.map(({ part, clock, carrier, slot, from, to, job, source, low, pallets }) => [part, clock, carrier, slot, ...from, ...to, JOBS.indexOf(job), source, low, ...pallets]),
       pallets: this.pallets.map(({ state, host, slot, used, at, yaw }) => [PALLET_STATES.indexOf(state), host, slot, used ? 1 : 0, ...at, yaw]),
@@ -1104,12 +1202,12 @@ export class PartFlow {
       || state.merges.length !== this.merges.length || state.arms.length !== this.arms.length || state.exits.length !== this.exits.length || state.pallets.length !== this.pallets.length) return false;
     const within = (value: number, length: number) => Number.isInteger(value) && value >= -1 && value < length;
     for (let index = 0; index < this.parts.length; index++) {
-      const [code, shape, color, x, y, z, yaw, fall, time, host, slot, done, belt, ended, base = color] = state.parts[index]! as [number, PartShape, string, number, number, number, number, number, number, number, number, number, number, number, string?];
+      const [code, shape, color, x, y, z, yaw, fall, time, host, slot, done, belt, ended, base = color, marks = 0] = state.parts[index]! as [number, PartShape, string, number, number, number, number, number, number, number, number, number, number, number, string?, number?];
       const mode = PART_STATES[code];
       const hosts = mode === 'station' ? this.stations.length : mode === 'arm' ? this.arms.length : mode === 'carried' ? this.carriers.length : 0;
       if (!mode || !within(host, hosts) || (hosts > 0 && host < 0) || !within(done, this.stations.length) || !within(belt, this.belts.length) || !(slot >= 0)) return false;
       const part = this.parts[index]!;
-      Object.assign(part, { state: mode, shape, color, base, yaw, fall, time, host, slot, done, belt, ended: ended === 1, squash: 0 });
+      Object.assign(part, { state: mode, shape, color, base, marks, yaw, fall, time, host, slot, done, belt, ended: ended === 1, squash: 0 });
       part.at[0] = x; part.at[1] = y; part.at[2] = z;
     }
     for (let k = 0; k < this.pallets.length; k++) {
@@ -1122,9 +1220,9 @@ export class PartFlow {
     }
     this.sources.forEach((source, k) => { source.clock = state.sources[k * 3]!; source.pulse = state.sources[k * 3 + 1]!; source.drops = state.sources[k * 3 + 2]!; });
     for (let k = 0; k < this.stations.length; k++) {
-      const [part, clock] = state.stations[k]!;
-      if (!within(part, this.parts.length)) return false;
-      Object.assign(this.stations[k]!, { part, clock });
+      const [part, clock, held = 0] = state.stations[k]!;
+      if (!within(part, this.parts.length) || !(held >= 0)) return false;
+      Object.assign(this.stations[k]!, { part, clock, held });
     }
     for (let k = 0; k < this.merges.length; k++) {
       const [pass, entered, last] = state.merges[k]!;
@@ -1133,7 +1231,7 @@ export class PartFlow {
     }
     for (let k = 0; k < this.arms.length; k++) {
       const [part, clock, carrier, slot, ax, ay, az, bx, by, bz, job, source, low, ...pallets] = state.arms[k]! as [number, number, number, number, number, number, number, number, number, number, number, number, number, ...number[]];
-      if (!within(part, this.parts.length) || !within(carrier, this.carriers.length) || !within(source, this.carriers.length) || !JOBS[job] || !pallets.every(item => item >= 0 && within(item, this.pallets.length))) return false;
+      if (!within(part, this.parts.length) || !within(carrier, this.carriers.length) || !within(source, this.carriers.length) || !JOBS[job] || (JOBS[job] === 'belt' && !within(slot, this.belts.length)) || !pallets.every(item => item >= 0 && within(item, this.pallets.length))) return false;
       Object.assign(this.arms[k]!, { part, clock, carrier, slot, job: JOBS[job], source, low, pallets });
       [ax, ay, az].forEach((value, axis) => { this.arms[k]!.from[axis] = value; });
       [bx, by, bz].forEach((value, axis) => { this.arms[k]!.to[axis] = value; });

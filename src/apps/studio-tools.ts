@@ -7,6 +7,7 @@ import { insertPrefab, leadOf } from '../content/prefabs';
 import type { Entity } from '../content/room';
 import { describeError } from '../content/validation-messages';
 import { aimEntity, placeBeside, placeOn, surfaceHit } from '../runtime/placement';
+import { lengthened } from '../content/belt-length';
 import { astride } from '../runtime/on-belt';
 import { pickEntity, snap } from '../runtime/editor-pick';
 import { startCapsule } from './robot-settings';
@@ -24,7 +25,7 @@ type Vec3 = [number, number, number];
 
 /** What a drop at the cursor would do: a new entity or a prefab. */
 type Proposal =
-  | { kind: 'entity'; entity: Entity; valid: boolean; reason?: string; companion?: Entity; onBelt?: true }
+  | { kind: 'entity'; entity: Entity; valid: boolean; reason?: string; companion?: Entity; onBelt?: true; longer?: number }
   | { kind: 'prefab'; key: string; at: Vec3; valid: boolean; reason?: string };
 
 /** A wall control placed by a click sits at least this high (m): the prefabs of the repository use 0.3 to 0.5. */
@@ -61,7 +62,7 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     return surfaceHit(visible, origin as Vec3, direction as Vec3, ignore);
   }
 
-  const onLine = ({ entity, on, valid, reason }: NonNullable<ReturnType<typeof astride>>): Proposal => ({ kind: 'entity', entity: { ...entity, parent: on }, valid, ...(reason ? { reason } : {}), onBelt: true });
+  const onLine = ({ entity, on, valid, reason, longer }: NonNullable<ReturnType<typeof astride>>): Proposal => ({ kind: 'entity', entity: { ...entity, parent: on }, valid, ...(reason ? { reason } : {}), onBelt: true, ...(longer ? { longer } : {}) });
 
   function propose(choice: string, x: number, y: number): Proposal | undefined {
     const room = editor.document;
@@ -127,10 +128,14 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
       return false;
     }
     if (proposal.kind === 'entity') {
-      const done = editor.commit({ ...room, entities: [...room.entities, ...withFreshLabels(room, [proposal.entity, ...proposal.companion ? [proposal.companion] : []])] }, proposal.entity.id);
+      // A line that has no place left goes on: its belt is made longer in the same step (docs/172).
+      const base = proposal.longer ? lengthened(room, proposal.entity.parent!, proposal.longer) : room;
+      if (typeof base === 'string') { editor.report(base); return false; }
+      const done = editor.commit({ ...base, entities: [...base.entities, ...withFreshLabels(room, [proposal.entity, ...proposal.companion ? [proposal.companion] : []])] }, proposal.entity.id);
       // LIENS-23: said at once, not only in « À vérifier ».
       const outside = done && editor.document && outsideRooms(editor.document).find(item => item.id === proposal.entity.id);
       if (outside) editor.report(outsideText(outside.label));
+      else if (done && proposal.longer) editor.report(`« ${room.entities.find(item => item.id === proposal.entity.parent)?.label ?? 'Le tapis'} » a été allongé de ${proposal.longer.toFixed(1).replace('.', ',')} m.`);
       return done;
     }
     try {

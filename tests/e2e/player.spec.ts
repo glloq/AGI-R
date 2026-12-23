@@ -309,7 +309,8 @@ test('ouvre le Lab directement dans un atelier avec atelier=… ; un nom inconnu
   const loaded = { timeout: 20_000 };
   await page.goto('./?page=studio&scene=complexe&atelier=meshs');
   await expect(page.locator('[data-edit-mode]')).toHaveAttribute('aria-pressed', 'true', loaded);
-  await expect(page.locator('[data-mesh-dock]')).toBeVisible();
+  // Meshs reads the level again after that: 5 s here, over 10 s on a slow machine.
+  await expect(page.locator('[data-mesh-dock]')).toBeVisible(loaded);
   await page.goto('./?page=studio&scene=complexe&atelier=animer');
   await expect(page.locator('[data-animate-mode]')).toHaveAttribute('aria-pressed', 'true', loaded);
   await page.goto('./?page=studio&scene=complexe&atelier=constructor');

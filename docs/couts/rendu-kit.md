@@ -10,5 +10,6 @@
 - **Convoyeurs fusionnés** (USINE-1, 2026-12-22) : un convoyeur posé rejoint le décor statique, les bandes de même aspect et couleur font un appel (`BeltLot`) ; Usine, vue la plus large : 140 → 101 appels.
 - **Voyant de pupitre** (USINE-2, 2026-12-23) : `panel-lamp` se dessine en un appel (sans corps, sans contour, sans ombre) contre trois pour le voyant à dôme ; à préférer quand il y en a plusieurs sur un meuble.
 - **Neuf machines du lot 39** (USINE-3, 2026-12-23) : moins de 600 triangles chacune, un dessin par machine ; la ligne prête entière en vue : 27 appels, 5 700 triangles. Le tri se calcule avec les stations, sans parcours en plus.
+- **Traces sur les pièces** (USINE-3, 2026-12-23) : dans la géométrie des pièces, 0 appel de dessin ; 8 à 28 triangles par trace vue, aucune mémoire si aucune machine du niveau n'en laisse.
 - **Options des machines** (USINE-3, 2026-12-23) : armoire et points de branchement dans la géométrie de la machine, 0 appel de dessin, ~330 triangles pour les six, rien sans option ; les câbles et tuyaux restent dans le mesh unique des tracés.
 - **Revu le** : 2026-12-23.

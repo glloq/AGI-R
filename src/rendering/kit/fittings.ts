@@ -1,4 +1,5 @@
-import { cabinetSize, fittingPlace, type Fitting, type PortKind } from '../../content/fitting-place';
+import { isPort } from '../../content/fitting-kinds';
+import { cabinetSize, FOOT_HIGH, fittingPlace, type Fitting, type PortKind } from '../../content/fitting-place';
 import { Mesher, rgb, type RGB, type Vec3 } from './mesher';
 import { black, darkSteel, hazard, skin, steel, white } from './parts';
 
@@ -55,12 +56,46 @@ function cabinet(m: Mesher, at: Readonly<Vec3>, way: number, [w, h, d]: Readonly
   for (let k = 0; k < 3; k++) m.face([x, y - h / 2 + 0.12 + k * 0.03, face], [w * 0.45, 0.012, 0], 2, way as 1 | -1, black);
 }
 
-export function fittingsMesh(fittings: readonly Fitting[], size: Vec3): Mesher {
+/** The lamps of a column, bottom one first: at work, waiting, stopped. */
+const LAMPS = ['#35d873', '#ffb52e', '#ff3b2e'].map(tint => rgb(tint));
+const LAMP = { radius: 0.045, height: 0.09, step: 0.1 } as const;
+/** Where its lamps are over the machine: the middle of the lowest. */
+const lampsAt = (at: Readonly<Vec3>, way: number, high: number): Vec3 => [at[0], high / 2 + 0.2, at[2] + way * 0.04];
+/** A pole on the side of the machine, and three dark lamps over it. */
+function beacon(m: Mesher, at: Readonly<Vec3>, way: number, high: number) {
+  const [x, y, z] = lampsAt(at, way, high);
+  for (const up of [0, 0.12]) m.box([x, at[1] + up, at[2] - way * 0.02], [0.05, 0.03, 0.14], darkSteel);
+  m.prism([x, 0, z], 1, at[1] - 0.03, y - 0.05, 0.014, 6, steel);
+  LAMPS.forEach((tint, k) => {
+    m.prism([x, 0, z], 1, y + k * LAMP.step - LAMP.height / 2, y + k * LAMP.step + LAMP.height / 2, LAMP.radius, 8, [tint[0] * 0.07, tint[1] * 0.07, tint[2] * 0.07]);
+    m.prism([x, 0, z], 1, y + (k - 0.5) * LAMP.step - 0.006, y + (k - 0.5) * LAMP.step + 0.006, LAMP.radius + 0.006, 8, darkSteel);
+  });
+  m.prism([x, 0, z], 1, y + 2.45 * LAMP.step, y + 2.45 * LAMP.step + 0.02, LAMP.radius + 0.004, 8, darkSteel);
+}
+/** The lamps that shine, round the dark ones: one mesh each, about its middle, and where it goes. */
+export function beaconLamps(fittings: readonly Fitting[] | undefined, size: Vec3): { readonly mesh: Mesher; readonly at: Vec3 }[] {
+  const column = fittings?.find(item => item.kind === 'beacon');
+  if (!column) return [];
+  const { at, normal } = fittingPlace(column, size);
+  const [x, y, z] = lampsAt(at, normal[2], size[1]);
+  return LAMPS.map((tint, k) => {
+    const mesh = new Mesher();
+    mesh.prism([0, 0, 0], 1, -LAMP.height / 2 + 0.004, LAMP.height / 2 - 0.004, LAMP.radius + 0.004, 8, tint);
+    return { mesh, at: [x, y + k * LAMP.step, z] };
+  });
+}
+
+export function fittingsMesh(fittings: readonly Fitting[], size: Vec3, foot = false): Mesher {
   const m = new Mesher();
+  // The points of an arm are on a small box behind its round foot, or in front of it.
+  if (foot) for (const side of new Set(fittings.filter(item => isPort(item.kind)).map(item => fittingPlace(item, size, true).normal[2]))) {
+    m.box([0.25 * size[0], (FOOT_HIGH - size[1]) / 2 + 0.03, side * (size[2] / 2 - 0.09)], [0.44 * size[0], FOOT_HIGH + 0.06, 0.18], darkSteel);
+  }
   for (const fitting of fittings) {
-    const { at, normal } = fittingPlace(fitting, size);
-    if (fitting.kind === 'cabinet') cabinet(m, at, normal[2], cabinetSize(size));
-    else port(m, fitting.kind, at, normal);
+    const { at, normal } = fittingPlace(fitting, size, foot);
+    if (fitting.kind === 'cabinet') cabinet(m, at, normal[2], cabinetSize(size, foot));
+    else if (isPort(fitting.kind)) port(m, fitting.kind, at, normal);
+    else beacon(m, at, normal[2], size[1]);
   }
   return m;
 }

@@ -255,7 +255,7 @@ Un câble nu n'est jamais redressé : il passe par ses points.
 
 `content/tube-checks.ts`, pur. Une partie d'un tube barre le passage quand, en un point (tous les 10 cm) :
 
-- son dessus dépasse le sol de plus de 2 cm (un câble fin au sol se franchit) et son dessous est plus bas que le robot (38 cm) ;
+- son dessus dépasse le sol de plus de 2,5 cm (un câble fin au sol se franchit) et son dessous est plus bas que le robot (38 cm) ;
 - il est au-dessus d'un sol du plan, et à plus de 30 cm (rayon du robot + 10 cm) de tout grand objet et de tout mur : un tuyau le long d'un mur n'est pas sur le passage.
 
 Un avertissement par tube, avec un point du passage barré. La scène du Lab n'en donne aucun.
