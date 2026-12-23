@@ -64,5 +64,12 @@ l'inspecteur appartient au lot INSPECTEUR-4 ; ce chantier regarde les passages e
 | LIENS-24 | Une flèche vue par la pointe n'est ni dessinée ni saisie (`endOn`) : de dessus, glisser un petit objet le déplace au lieu de le soulever ; pareil dans Meshs | fait |
 | LIENS-25 | « Tester » donne le clavier au jeu ; la vue du jeu reste là sous 900 px de large ; un clic sur « Tester » pendant l'ouverture n'est plus annulé | fait |
 | LIENS-26 | Volet « Son » de l'inspecteur : le son de chaque moment de l'objet, choisi sur place (`object-sounds.ts`, mêmes données que Sons), et un bouton vers Sons sur le même objet | fait |
+| LIENS-27 | Bibliothèque des Meshs : sections « Meubles réglables » et « Plateformes » (avant, seulement par la recherche) | fait |
+| LIENS-28 | Un levier, une manivelle ou un sélecteur commande à un cran choisi ; ce qui est déjà commandé peut prendre une seconde condition (« les deux », « l'un ou l'autre ») ; « + Sortie » se pose dans la pièce de la commande (`command-from.ts`) | fait |
+| LIENS-29 | Orchestrer montre tous les objets qui décident d'un lien, même derrière un bloc « et » | fait |
+| LIENS-30 | ZIA : « Lancer quand… » sur le Départ d'un dialogue écrit la réaction d'Orchestrer ; le Départ dit ce qui le lance ; « Faire… » nomme les objets déjà commandés par un fil (`launchCues`, `wiredTargets`) | fait |
+| LIENS-31 | Orchestrer dit « voit son jeu gagné » d'une borne et « reçoit la bonne réponse » d'un terminal, au lieu de « passe à oui » | fait |
+| LIENS-32 | En jeu, le panneau d'un levier s'ouvre à côté du téléphone de ZIA, plus dessous | fait |
+| LIENS-33 | Une sortie verrouillée ne prend plus la touche E à la commande voisine ; « + Sortie » laisse à R-01 la place de se tenir devant | fait |
 
 L'assistant « nouveau niveau en 3 étapes » (NIVEAU-1) a été refusé par greg le 2026-12-21.

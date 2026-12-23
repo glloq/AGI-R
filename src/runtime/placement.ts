@@ -101,7 +101,8 @@ export function placeOn(room: Pick<Room, 'entities'>, entity: Entity, hit: Surfa
 export function placeOnFloorNear(room: Pick<Room, 'entities'>, entity: Entity, anchor: Entity, grid: number): Entity | undefined {
   const [x, y, z] = anchor.position;
   const near = Math.max(anchor.size[0], anchor.size[2]) / 2 + Math.max(entity.size[0], entity.size[2]) / 2 + 0.3;
-  for (const away of [near, near + 0.5, near + 1]) {
+  // First with the room for R-01 to stand between the two, nearer only when nothing else fits.
+  for (const away of [near + 0.6, near + 1, near + 0.3, near]) {
     for (const [dx, , dz] of [[0, 0, 1], [0, 0, -1], [1, 0, 0], [-1, 0, 0]] as const) {
       // Nothing between them: not on the other side of a wall.
       const between = surfaceHit(room, [x, y, z], [dx, 0, dz], anchor.id);

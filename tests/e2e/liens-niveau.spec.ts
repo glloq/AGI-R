@@ -88,3 +88,38 @@ test('une pièce ajoutée : son plafond se masque comme les autres', async ({ pa
   await expect(canvas(page)).toHaveAttribute('data-room-boxes', /;/);
   await expect.poll(hidden).toBe(before + 1);
 });
+
+test('LIENS-28 à 32 : deux leviers pour une sortie, et un dialogue de ZIA lancé au début', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await open(page);
+  await page.locator('[data-left-tab="tools"]').click();
+  await page.locator('[data-tool-family]', { hasText: 'Interact' }).click();
+  const tile = page.locator('[data-tool-tile="actuator"]');
+  if (await tile.getAttribute('aria-pressed') !== 'true') await tile.click();
+  const lever = page.locator('[data-equipment-model="lever"]').first();
+  await lever.click();
+  const message = page.locator('[data-edit-message]');
+  await page.locator('[data-create-target="exit"]').click();
+  await expect(message).toContainText('commande maintenant « Sortie »');
+  await lever.click();
+  await page.locator('[data-command-step]').selectOption('2');
+  const add = page.locator('[data-connection-add]');
+  const both = (await add.locator('option').allTextContents()).find(text => /^Sortie.*les deux/.test(text))!;
+  await add.selectOption({ label: both });
+  await expect(message).toContainText('attend les deux');
+
+  await page.locator('[data-terminals-mode]').click();
+  await page.getByRole('button', { name: /Dialogue de ZIA/ }).first().click();
+  await expect(page.locator('[data-dlg-idle]')).toHaveCount(1);
+  const launch = page.locator('[data-dlg-launch]');
+  await launch.selectOption('level-starts');
+  await expect(page.locator('[data-dlg-idle]')).toHaveCount(0);
+  // « Départ » says what launches it, and offers one more way.
+  await page.locator('[data-dlg-node="depart"]').click();
+  await expect(page.locator('[data-dlg-inspector="depart"]')).toContainText('Quand le niveau commence');
+  await expect(launch).toBeVisible();
+
+  await page.locator('[data-edit-mode]').click();
+  await expect(page.locator('.zia-notify')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('.zia-notify')).toContainText('Bonjour');
+});
