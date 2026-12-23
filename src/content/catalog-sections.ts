@@ -172,7 +172,7 @@ export const catalogFamilies: readonly CatalogFamily[] = [
       { id: 'optique', label: 'Optique et indices visuels', items: [...prefab('filter', 'photo-lock', 'moire', 'cipher', 'uv-clue')] },
       // Lot HABILLAGE-1: bare furniture of the kit with its objects, as one assembly (dressed-prefabs.ts).
       { id: 'mobilier', label: 'Mobilier garni', items: prefab(...Object.keys(dressings)) },
-      { id: 'divers', label: 'Ateliers et parcours', items: [...prefab('robot-arm', 'robot-arm-cell', 'part-line', 'transfer-line', 'unpack-line', 'pallet-line', 'pack-line', 'bench', 'ramp', 'springboard', 'slide', 'course-steps', 'course-bridge', 'course-jumps', 'platform-path')] },
+      { id: 'divers', label: 'Ateliers et parcours', items: [...prefab('robot-arm', 'robot-arm-cell', 'part-line', 'transfer-line', 'check-line', 'unpack-line', 'pallet-line', 'pack-line', 'bench', 'ramp', 'springboard', 'slide', 'course-steps', 'course-bridge', 'course-jumps', 'platform-path')] },
     ],
   },
 ];

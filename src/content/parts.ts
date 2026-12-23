@@ -8,13 +8,20 @@ export type PartShape = (typeof PART_SHAPES)[number];
 export const PART_MERGE_MODES = ['alternate', 'arrival', 'straight'] as const;
 /** How a piece goes through a machine: stopped in its middle, fallen into it from above, on the move from end to end, pushed off its belt to the back of the machine, lifted to a belt above, ahead of it, or (`wrap`) never in it: it wraps what a vehicle stopped in it carries. */
 export const PART_PASSAGES = ['stop', 'top', 'through', 'push', 'lift', 'wrap'] as const;
-/** What a machine leaves on a piece, seen until something else is made of it (a hole, an engraving, a label, a weld, two straps, a film, a screwed cap). */
-export const PART_MARKS = ['hole', 'engraving', 'label', 'weld', 'strap', 'film', 'cap'] as const;
+/** What a machine leaves on a piece, seen until something else is made of it (a hole, an engraving, a label, a weld, two straps, a film, a screwed cap, a red cross). */
+export const PART_MARKS = ['hole', 'engraving', 'label', 'weld', 'strap', 'film', 'cap', 'reject'] as const;
 export type PartMark = (typeof PART_MARKS)[number];
 /** Whether a machine makes one piece of several: only one that stops them. */
 export const gathers = ({ gather = 1, passage = 'stop' }: { readonly gather?: number | undefined; readonly passage?: string | undefined }) => (passage === 'stop' ? gather : 1);
 /** How many pieces a machine makes of each one: only where they stop. */
 export const spreads = ({ spread = 1, passage = 'stop' }: { readonly spread?: number | undefined; readonly passage?: string | undefined }) => (passage === 'stop' ? spread : 1);
+/** One piece out of how many a machine that checks finds bad: only where each stops for itself. */
+export const rejects = (mechanism: { readonly reject?: number | undefined; readonly gather?: number | undefined; readonly spread?: number | undefined; readonly passage?: string | undefined }) =>
+  ((mechanism.passage ?? 'stop') === 'stop' && gathers(mechanism) === 1 && spreads(mechanism) === 1 ? mechanism.reject ?? 0 : 0);
+/** What each mark is, in words. */
+export const MARK_WORDS: Readonly<Record<PartMark, string>> = {
+  hole: 'un trou percé', engraving: 'une gravure', label: 'une étiquette', weld: 'un cordon de soudure', strap: 'deux feuillards', film: 'un film', cap: 'un bouchon vissé', reject: 'une croix de rebut',
+};
 /** The shapes that show it: flat on top, straight sides. */
 export const MARKED_SHAPES: readonly PartShape[] = ['cube', 'cylinder', 'polygon'];
 /** The way a pusher sends the pieces, by its quarter turns: its back (−z as modelled), as [x, z]. */

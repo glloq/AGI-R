@@ -228,6 +228,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       // Lot USINE-1 (docs/161): the machines of the « Usine » map.
       { value: 'prefab:part-line', label: 'Petite ligne prête', group: LINE },
       { value: 'prefab:transfer-line', label: 'Deux tapis et un bras', group: LINE },
+      { value: 'prefab:check-line', label: 'Contrôle et rebuts', group: LINE },
       { value: 'prefab:unpack-line', label: 'Déballer et assembler', group: LINE },
       { value: 'prefab:pallet-line', label: 'Palettisation et AGV', group: LINE },
       { value: 'prefab:pack-line', label: 'Ligne de tri et d’emballage', group: LINE },

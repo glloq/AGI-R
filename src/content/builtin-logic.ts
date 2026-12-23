@@ -1,4 +1,4 @@
-import { armPlaces, gathers, spreads } from './parts';
+import { armPlaces, gathers, MARK_WORDS, rejects, spreads, type PartMark } from './parts';
 import { mobileRobot } from './mobile-robots';
 import type { Room } from './room';
 
@@ -28,7 +28,7 @@ const s = (value: number) => `${n(value)} s`;
 export const PART_WORDS = { cube: 'cube', cylinder: 'cylindre', cone: 'cône', frustum: 'tronc de cône', prism: 'prisme', pyramid: 'pyramide', icosphere: 'icosphère', polygon: 'polygone', granules: 'granulés' } as const;
 
 /** The pieces a pusher takes, in words. */
-export const sortedWords = ({ part, partColor }: { readonly part?: keyof typeof PART_WORDS | undefined; readonly partColor?: string | undefined }) => `une pièce${part ? ` (${PART_WORDS[part]})` : ''}${partColor ? ' de la couleur choisie' : ''}`;
+export const sortedWords = ({ part, partColor, partMark }: { readonly part?: keyof typeof PART_WORDS | undefined; readonly partColor?: string | undefined; readonly partMark?: PartMark | undefined }) => `une pièce${part ? ` (${PART_WORDS[part]})` : ''}${partColor ? ' de la couleur choisie' : ''}${partMark ? ` avec ${MARK_WORDS[partMark]}` : ''}`;
 
 /** What a machine of a production line does by itself (lot USINE-1, docs/161). */
 function lineWords(entity: Entity, quoted: (id: string) => string): { kind: string; sentences: string[] } | undefined {
@@ -39,7 +39,7 @@ function lineWords(entity: Entity, quoted: (id: string) => string): { kind: stri
       `Quand ${sortedWords(mechanism)} arrive devant lui : la pousse hors du tapis, vers son dos, en ${s(mechanism.seconds)}`, 'Les autres pièces, et toutes quand il est à l’arrêt : continuent tout droit'] };
       if (mechanism.passage === 'lift') return { kind: 'Élévateur', sentences: [`Quand une pièce arrive en bas : la monte en ${s(mechanism.seconds)} et la pose devant, sur le tapis du haut`, 'Tant que ce tapis est plein ou qu’il est à l’arrêt : garde la pièce'] };
       if (mechanism.passage === 'wrap') return { kind: 'Filmeuse', sentences: [`Quand un véhicule chargé s’arrête dessous : filme tout son chargement en ${s(mechanism.seconds)}`, 'Quand c’est fini, ou s’il n’a rien : le dit (sa sortie s’allume), pour qu’il reparte'] };
-      return { kind: 'Machine de ligne', sentences: [...(gathers(mechanism) > 1 ? [`Prend les pièces une à une ; à la ${gathers(mechanism)}e, n’en fait qu’une`] : []), `${{ stop: gathers(mechanism) > 1 ? 'La dernière : la retient' : 'Quand une pièce passe dessous : la retient', top: 'Quand une pièce tombe dedans par le dessus : la travaille', through: 'Quand une pièce la traverse : la travaille sans l’arrêter, pendant au moins' }[mechanism.passage ?? 'stop']} ${s(mechanism.seconds)}${mechanism.shape ? `, en fait : ${PART_WORDS[mechanism.shape]}` : ''}${mechanism.color ? ', change sa couleur peu à peu' : ''}, puis ${mechanism.passage === 'top' ? 'la lâche sur le tapis dessous dès que la place est libre' : spreads(mechanism) > 1 ? `en rend ${spreads(mechanism)}, l’une après l’autre` : 'la laisse repartir'}`, ...(mechanism.passage === 'top' ? ['Quand elle est occupée : la pièce suivante attend sur le tapis du haut'] : [])] };
+      return { kind: 'Machine de ligne', sentences: [...(gathers(mechanism) > 1 ? [`Prend les pièces une à une ; à la ${gathers(mechanism)}e, n’en fait qu’une`] : []), `${{ stop: gathers(mechanism) > 1 ? 'La dernière : la retient' : 'Quand une pièce passe dessous : la retient', top: 'Quand une pièce tombe dedans par le dessus : la travaille', through: 'Quand une pièce la traverse : la travaille sans l’arrêter, pendant au moins' }[mechanism.passage ?? 'stop']} ${s(mechanism.seconds)}${mechanism.shape ? `, en fait : ${PART_WORDS[mechanism.shape]}` : ''}${mechanism.color ? ', change sa couleur peu à peu' : ''}, puis ${mechanism.passage === 'top' ? 'la lâche sur le tapis dessous dès que la place est libre' : spreads(mechanism) > 1 ? `en rend ${spreads(mechanism)}, l’une après l’autre` : 'la laisse repartir'}`, ...(rejects(mechanism) ? [`Une pièce sur ${rejects(mechanism)} : la marque d’une croix de rebut`] : []), ...(mechanism.passage === 'top' ? ['Quand elle est occupée : la pièce suivante attend sur le tapis du haut'] : [])] };
     case 'part-merge': return { kind: 'Priorité de croisement', sentences: [`Quand plusieurs pièces arrivent : une seule entre à la fois, ${{ alternate: 'chaque tapis à son tour', arrival: 'la première arrivée d’abord', straight: 'd’abord celle qui va tout droit' }[mechanism.mode]}`] };
     case 'part-arm': if (mechanism.from) return { kind: 'Bras à fourches', sentences: [
       `Quand ${[...mechanism.onto, ...mechanism.empties ?? []].map(quoted).join(' ou ')} arrive avec des palettes vides : les range sur ${mechanism.stock ? quoted(mechanism.stock) : 'sa pile'}`,

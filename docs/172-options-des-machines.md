@@ -83,6 +83,10 @@ Une option de plus, `beacon` : trois lampes sur un mât, derrière ou devant la 
 
 « + Panne à réparer » : la machine s'arrête après dix pièces, sa colonne lumineuse passe au rouge, et R-01 la relance avec le bouton vert posé dessus (`content/line-fault.ts`). Rien de nouveau dans le moteur : le capteur de sortie, un compteur, un comparateur vers « marche », et un bouton qui remet le compteur à zéro. Tout se lit et se change dans Orchestrer, le nombre de pièces compris. Montré sur le lavage de l'atelier des cubes.
 
+## Contrôle et rebuts (lot 24)
+
+Une machine qui arrête les pièces une à une peut en refuser une sur N (champ `reject`, 2 à 20) : la pièce porte une croix rouge (trace `reject`). Un pousseur et un capteur peuvent ne retenir que les pièces qui portent une trace (champ `partMark`) : la croix, mais aussi un trou, une étiquette, un bouchon… Le refus est régulier, sans hasard, pour que l'auteur puisse compter dessus. Ligne prête : « Contrôle et rebuts ».
+
 ## Retirer un ajout (lots 22 et 23)
 
 Dans la fiche, chaque ajout est un bouton à deux états : « + » l'ajoute, « ✓ » le retire (`content/machine-additions.ts`).

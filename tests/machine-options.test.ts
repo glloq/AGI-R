@@ -247,6 +247,30 @@ describe('what was added to a machine, once deleted (USINE-3)', () => {
   });
 });
 
+describe('a machine that checks (USINE-3)', () => {
+  it('refuses one piece in three, that the pusher takes off the belt; the good ones go on', () => {
+    const now = roomSchema.parse(insertPrefab(room([]), 'check-line', [0, 0, 0]));
+    const cross = 1 << PART_MARKS.indexOf('reject');
+    let world = new World(now);
+    const good = new Set<string>(), bad = new Set<string>();
+    const turns = new Map<number, number>();
+    for (let k = 0; k < 60 * 120; k++) {
+      // Saved and loaded half way: the count of the check goes on.
+      if (k === 60 * 47) { const saved = world.snapshot(); world = World.restore(now, saved)!; }
+      world.step(0, 0, 1 / 60);
+      world.parts!.parts.forEach((part, index) => {
+        if (part.state === 'floor') throw new Error('une pièce au sol');
+        if (part.state === 'waiting') { turns.set(index, k); return; }
+        const id = `${index}/${turns.get(index)}`;
+        if (part.at[0] > 2) { expect(part.marks & cross).toBe(0); good.add(id); }
+        if (part.at[2] < -1) { expect(part.marks & cross).toBe(cross); bad.add(id); }
+      });
+    }
+    expect(bad.size).toBeGreaterThan(5);
+    expect(Math.abs(good.size - 2 * bad.size)).toBeLessThanOrEqual(2);
+  });
+});
+
 describe('a machine that opens cartons (USINE-3)', () => {
   const line = (count: number) => {
     const laid = insertPrefab(room([]), 'unpack-line', [0, 0, 0]);

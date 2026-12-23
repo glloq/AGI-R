@@ -1,5 +1,5 @@
 import type { Entity, Mechanism } from '../content/room';
-import { ARM_STEPS, beltSpot, gathers, LIFT_HIGH, LIFT_WAYS, liftAt, PART_MARKS, PUSH_PAST, PUSH_WAYS, PUSHED, SENSED_TINT, spreads, type PartShape } from '../content/parts';
+import { ARM_STEPS, beltSpot, gathers, LIFT_HIGH, LIFT_WAYS, liftAt, PART_MARKS, PUSH_PAST, PUSH_WAYS, PUSHED, rejects, SENSED_TINT, spreads, type PartMark, type PartShape } from '../content/parts';
 import { mobileRobot } from '../content/mobile-robots';
 import { GRAVITY, isSlope, surfaceUnderRect } from './terrain';
 
@@ -144,9 +144,10 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const channel = (hex: string, at: number) => parseInt(hex.slice(at, at + 2), 16);
 /** From one colour to another, as the documents write them. */
 const blend = (from: string, to: string, t: number) => t <= 0 ? from : t >= 1 ? to : `#${[1, 3, 5].map(at => Math.round(lerp(channel(from, at), channel(to, at), t)).toString(16).padStart(2, '0')).join('')}`;
-/** Whether a piece is of this shape and of about this colour. */
-const sorted = (part: Pick<Part, 'shape' | 'color'>, shape: PartShape | 'any' = 'any', color?: string) => (shape === 'any' || part.shape === shape)
-  && (!color || [1, 3, 5].every(at => Math.abs(channel(part.color, at) - channel(color, at)) <= SENSED_TINT));
+/** Whether a piece is of this shape, of about this colour and has this mark. */
+const sorted = (part: Pick<Part, 'shape' | 'color' | 'marks'>, shape: PartShape | 'any' = 'any', color?: string, mark?: PartMark) => (shape === 'any' || part.shape === shape)
+  && (!color || [1, 3, 5].every(at => Math.abs(channel(part.color, at) - channel(color, at)) <= SENSED_TINT))
+  && (!mark || (part.marks & 1 << PART_MARKS.indexOf(mark)) !== 0);
 const smooth = (t: number) => { const c = Math.max(0, Math.min(1, t)); return c * c * (3 - 2 * c); };
 
 /** A number drawn from the source and how many it dropped: the same game played again gives the same colours. */
@@ -304,9 +305,9 @@ export class PartFlow {
     return this.carriers.some(item => item.entity.id === id);
   }
 
-  /** Whether a piece of this shape and colour is in a box, even in part: what a sensor sees. */
-  inside({ position, size }: Pick<Entity, 'position' | 'size'>, shape: PartShape | 'any', color?: string) {
-    return this.parts.some(part => part.state !== 'waiting' && sorted(part, shape, color)
+  /** Whether a piece of this shape, colour and mark is in a box, even in part: what a sensor sees. */
+  inside({ position, size }: Pick<Entity, 'position' | 'size'>, shape: PartShape | 'any', color?: string, mark?: PartMark) {
+    return this.parts.some(part => part.state !== 'waiting' && sorted(part, shape, color, mark)
       && ([0, 1, 2] as const).every(axis => Math.abs(part.at[axis] - position[axis]) < (part.size + size[axis]) / 2 - 0.001));
   }
 
@@ -585,7 +586,7 @@ export class PartFlow {
   }
 
   /** Whether a machine leaves something to be seen on the pieces. */
-  get marking() { return this.stations.some(({ entity }) => entity.mechanism.mark !== undefined); }
+  get marking() { return this.stations.some(({ entity }) => entity.mechanism.mark !== undefined || entity.mechanism.passage === 'wrap' || rejects(entity.mechanism) > 0); }
 
   private recycle(part: Part) {
     const { shape } = this.sources[part.source]!.entity.mechanism;
@@ -749,11 +750,11 @@ export class PartFlow {
     for (let k = 0; k < this.stations.length; k++) {
       const station = this.stations[k]!;
       const { entity } = station;
-      const { passage = 'stop', part: shape, partColor } = entity.mechanism;
+      const { passage = 'stop', part: shape, partColor, partMark } = entity.mechanism;
       if (passage === 'top' || passage === 'through' || passage === 'wrap' || station.part >= 0 || part.done === k || !this.over(entity, part)) continue;
       if (Math.abs(part.at[1] - entity.position[1]) > entity.size[1] / 2) continue;
       // A pusher that is off, or not asked for this one, lets it by.
-      if (passage === 'push' && (!this.runs(entity.id) || !sorted(part, shape, partColor))) continue;
+      if (passage === 'push' && (!this.runs(entity.id) || !sorted(part, shape, partColor, partMark))) continue;
       const past = (part.at[belt.axis] - entity.position[belt.axis]) * Math.sign(stride);
       if (past < 0 || past > Math.abs(stride) + 0.05) continue;
       station.part = index;
@@ -818,6 +819,11 @@ export class PartFlow {
     const sent = mechanism.passage === 'push' || mechanism.passage === 'lift';
     if (sent && !this.shove(station, part, share)) { station.clock = before * mechanism.seconds; return false; }
     this.change(part, mechanism, before, share);
+    const bad = rejects(mechanism);
+    if (bad && share >= MARKED && before < MARKED) {
+      station.held = (station.held + 1) % bad;
+      if (!station.held) part.marks |= 1 << PART_MARKS.indexOf('reject');
+    }
     if (mechanism.passage === 'top') {
       // Down through it as it is worked; out under it as soon as the belt there is free.
       const [x, y, z] = entity.position;
@@ -854,7 +860,9 @@ export class PartFlow {
     }
     if (share >= 1) {
       station.part = -1;
-      station.clock = station.held = 0;
+      station.clock = 0;
+      // How far a machine that checks is towards the next reject is kept.
+      if (!bad) station.held = 0;
       // Pushed or lifted, it is let go over the belt beside or above: it lands on it, or falls.
       part.state = sent ? 'falling' : 'belt';
       if (sent) { part.belt = -1; part.fall = 0; }
