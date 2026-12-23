@@ -207,6 +207,12 @@ Ligne prête : `prefab:mold-line`, « Mouler et contrôler ».
 
 Deux options de plus : `desk`, un écran sur pied, et `guard`, une grille jaune sur toute la largeur. Devant par défaut, ou derrière. Ils sont dans le mesh de la machine et ne commandent rien ; R-01 contourne le pupitre, comme l'armoire. Une bouche au plafond n'en a pas. Dans l'atelier des cubes : une grille devant la perceuse et l'arrondisseuse, un pupitre devant le laser.
 
+## Le reste de l'atelier (lot 36)
+
+Vingt-deux objets du catalogue ont maintenant leurs points, sur le dessus : perceuse à colonne, imprimante 3D, armoire de commande robot, poste de diagnostic, compresseur, pompe, ventilateur, baies, chaudière (gaz, eau, électricité, conduit), refroidisseur, tour, autoclave, incubateur, photocopieur, fourneau, hotte, lave-vaisselle, lave-linge… (table `WORKSHOP` de `content/fittings.ts`, une ligne par objet).
+
+La fiche de l'objet montre « Branchements » : « Tout brancher », ou une borne en un clic. Rien ne se dessine tant que rien n'est branché, et aucun point n'est ajouté sur le modèle. « Toutes les machines » et le compte du niveau les laissent de côté, car un niveau peut en avoir beaucoup. Un test vérifie que chaque point touche le modèle ; cinq sources avaient le leur un peu au-dessus de leur modèle (compresseur, pompe, transformateur, bouteille de gaz, cuve) et sont corrigées.
+
 ## Usine
 
 Un marqueur laser suit le refroidissement (étape 7 ; le terminal en montre neuf). Quatre bornes contre le mur nord, douze branchements, quatre armoires (broyeur, four et les deux bras), et un capteur à la sortie du marquage qui allume le voyant « Palettisation » du terminal et fait avancer un compteur.

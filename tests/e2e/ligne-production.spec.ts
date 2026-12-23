@@ -41,6 +41,7 @@ test('Options et branchements : une armoire, un point relié à une borne en un 
     { id: 'presse', label: 'Presse', model: 'cube-press', position: [0.6, 0.9, 1], size: [1.2, 1.8, 1], color: '#d9482b', solid: true, mechanism: { type: 'part-station', seconds: 2 } },
     { id: 'pousseur', label: 'Pousseur', model: 'part-pusher', position: [2, 0.55, 1], size: [0.6, 1.1, 1.2], color: '#f2c230', solid: true, mechanism: { type: 'part-station', seconds: 1, passage: 'push' } },
     { id: 'borne', label: 'Borne', model: 'utility-post', position: [-1, 0.75, 1], size: [0.36, 1.5, 0.36], color: '#5b7f95', solid: true },
+    { id: 'imprimante', label: 'Imprimante 3D', model: 'printer-3d', position: [-1, 0.3, -0.6], size: [0.5, 0.6, 0.5], color: '#dfe5e6', solid: true },
   ] }, { atelier: 'construire' });
   await selectEntity(page, 'presse');
   const options = page.locator('[data-panel="right"] [data-fittings="presse"]');
@@ -77,6 +78,12 @@ test('Options et branchements : une armoire, un point relié à une borne en un 
   // The post says what is plugged into each of its points.
   await selectEntity(page, 'borne');
   await expect(page.locator('[data-panel="right"] [data-fittings="borne"] [data-unplug="power"]')).toBeVisible();
+  // The rest of the workshop is plugged in the same way (lot 36).
+  await selectEntity(page, 'imprimante');
+  const printer = page.locator('[data-panel="right"] [data-fittings="imprimante"]');
+  await expect(printer.locator('[data-plug-count]')).toHaveAttribute('data-plug-count', '0/2');
+  await printer.locator('[data-plug-all="one"]').click();
+  await expect(printer.locator('[data-plug-count]')).toHaveAttribute('data-plug-count', '2/2');
   // The sensor is an object of the room, set like the others.
   await selectEntity(page, 'capteur-entree-presse');
   const section = page.locator('[data-panel="right"] [data-parts-settings="zone"]');

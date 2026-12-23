@@ -46,17 +46,17 @@ const SOURCES: Readonly<Partial<Record<string, readonly { readonly kind: PortKin
   'vacuum-unit': [{ kind: 'vacuum', at: [-0.3, -0.05, -0.42], to: 'back' }],
   'dust-collector': [{ kind: 'extract', at: [0, 0.48, 0], to: 'top' }],
   'breaker-panel': [{ kind: 'power', at: [0, 0.5, 0], to: 'top' }],
-  transformer: [{ kind: 'power', at: [0, 0.5, 0], to: 'top' }],
+  transformer: [{ kind: 'power', at: [0, 0.3, 0], to: 'top' }],
   'ups-unit': [{ kind: 'power', at: [0, 0.5, 0], to: 'top' }],
   'server-rack': [{ kind: 'data', at: [0, 0.5, 0], to: 'top' }],
   'ai-compute-rack': [{ kind: 'data', at: [0, 0.5, 0], to: 'top' }],
   'patch-panel': [{ kind: 'data', at: [0, 0.5, 0], to: 'top' }],
-  compressor: [{ kind: 'air', at: [0, 0.5, 0], to: 'top' }],
-  'gas-bottle': [{ kind: 'gas', at: [0, 0.5, 0], to: 'top' }],
-  'ibc-tank': [{ kind: 'water', at: [0, 0.5, 0], to: 'top' }],
+  compressor: [{ kind: 'air', at: [0, 0.29, 0], to: 'top' }],
+  'gas-bottle': [{ kind: 'gas', at: [0, 0.42, 0], to: 'top' }],
+  'ibc-tank': [{ kind: 'water', at: [0, 0.47, 0], to: 'top' }],
   tank: [{ kind: 'water', at: [0, 0.5, 0], to: 'top' }],
   'drain-grate': [{ kind: 'drain', at: [0, 0.5, 0], to: 'top' }],
-  pump: [{ kind: 'water', at: [0, 0.5, 0], to: 'top' }],
+  pump: [{ kind: 'water', at: [0.25, 0.5, 0], to: 'top' }],
   'centrifugal-fan': [{ kind: 'extract', at: [0, 0.5, 0], to: 'top' }],
 };
 /** The points of a source, as its model draws them. */
@@ -69,7 +69,26 @@ const NEEDS: typeof SOURCES = {
   'agv-dock': [{ kind: 'power', at: [0.18, -0.2, -0.37], to: 'back' }, { kind: 'data', at: [-0.12, -0.2, -0.37], to: 'back' }],
   'line-console': [{ kind: 'power', at: [0.36, -0.28, -0.448], to: 'back' }, { kind: 'data', at: [0.28, -0.28, -0.448], to: 'back' }],
 };
-export const needPorts = (model: string) => NEEDS[model] ?? [];
+/**
+ * What the rest of a workshop is plugged to (lot 36), all by the top: kind, then its place in shares
+ * of the box, on the model as it is drawn. Kept apart from the line: « Toutes les machines » and the
+ * count of the level leave it out, a level may have many.
+ */
+const top = (...points: readonly (readonly [PortKind, number, number, number])[]) => points.map(([kind, ...at]) => ({ kind, at, to: 'top' as const }));
+const WORKSHOP: typeof SOURCES = {
+  'drill-press': top(['power', 0, 0.5, -0.2]), 'printer-3d': top(['power', -0.3, 0.5, 0], ['data', 0.3, 0.5, 0]), 'robot-controller': top(['power', -0.2, 0.38, -0.2], ['data', 0, 0.38, -0.2]),
+  'diagnostic-station': top(['power', 0, 0.5, -0.35]), compressor: top(['power', 0.2, 0.05, 0]), pump: top(['power', -0.2, 0.21, 0]), 'centrifugal-fan': top(['power', -0.2, 0.23, 0]),
+  'server-rack': top(['power', 0.3, 0.5, -0.2]), 'ai-compute-rack': top(['power', 0.25, 0.5, -0.2], ['water', -0.25, 0.5, -0.2]), 'radio-rack': top(['power', 0.2, 0.5, -0.2], ['data', -0.2, 0.5, -0.2]),
+  'outdoor-cabinet': top(['power', 0.2, 0.5, -0.2], ['data', -0.2, 0.5, -0.2]), boiler: top(['extract', 0, 0.5, -0.2], ['gas', -0.2, 0.35, -0.2], ['water', 0.2, 0.35, -0.2], ['power', -0.4, 0.35, -0.2]),
+  'water-chiller': top(['power', -0.3, 0.49, -0.2], ['water', 0.3, 0.49, -0.2]), 'cooling-tower': top(['water', -0.4, 0.32, -0.35]), autoclave: top(['power', -0.3, 0.44, -0.2], ['water', 0, 0.44, -0.2]),
+  incubator: top(['power', 0, 0.5, -0.2]), 'germination-cabinet': top(['power', -0.2, 0.5, -0.2], ['water', 0.2, 0.5, -0.2]), photocopier: top(['power', 0.2, 0.5, -0.2], ['data', -0.2, 0.5, -0.2]),
+  'industrial-stove': top(['gas', -0.4, 0.42, -0.35]), 'range-hood': top(['extract', 0, 0.5, -0.2], ['power', -0.3, 0.22, -0.2]), 'dishwasher-hood': top(['power', -0.2, 0.5, -0.2], ['water', 0.2, 0.5, -0.2]),
+  'washing-machine': top(['power', -0.2, 0.5, -0.2], ['water', 0.2, 0.5, -0.2]),
+};
+/** Whether it is plugged in with the line. */
+export const onLine = (model: string) => model in NEEDS;
+export const WORKSHOP_MODELS = Object.keys(WORKSHOP);
+export const needPorts = (model: string) => NEEDS[model] ?? WORKSHOP[model] ?? [];
 /** The points an object always has, given or taken. */
 export const fixedPorts = (model: string) => [...sourcePorts(model), ...needPorts(model)];
 /** Whether this model gives it: a unit that gives oil takes its electricity elsewhere. */
