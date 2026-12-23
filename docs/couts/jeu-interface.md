@@ -51,3 +51,4 @@ Par rapport à #419, le JS initial du jeu reste à 437,7 ko gzip hors démarrage
 JS initial du jeu hors boot de 445,9 à 447,6 ko gzip. Boot stable à 25,6. [Périmètre et justification](../../tools/budget-notes/arc-validation.md).
 - **LOGIQUE-1** (2026-12-23, docs/164) : table à composants, jeu initial 443,9 → 444,1 ko gz hors boot. Le jeu (~6 ko gz) et le modèle (lot 38) à la demande ; dessin seulement quand quelque chose change, aucune boucle.
 - **CIRCUIT-2** (2026-12-23, docs/164) : résultat et tiroir écrits par l'auteur ; la recherche de solution se charge avec le jeu de la table, et ne tourne en jeu que pour une table déjà résolue dans une partie reprise.
+- **CIRCUIT-3** (2026-12-23, docs/164) : montage du joueur sur la table 3D, jeu initial 422,2 → 422,5 ko gz hors boot ; géométrie refaite à la fermeture de la fenêtre, aucun dessin de plus.

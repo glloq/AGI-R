@@ -722,6 +722,7 @@ export function startSession(
       return result;
     },
     direct,
+    board: (id, board) => view.setBoard(id, board),
     opened: () => {
       pressed.clear();
       world.stopDrive();

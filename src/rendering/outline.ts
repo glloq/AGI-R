@@ -385,9 +385,16 @@ export class Outlines {
     old.dispose();
   }
 
-  /** Counts out the hulls under `root`, an object leaving the scene (the diagnostic `data-outline`). */
-  forget(root: Object3D) {
-    root.traverse(node => { if (node.userData[OUTLINE_HULL]) this.hulls--; });
+  /**
+   * Counts out the hulls under `root`, an object leaving the scene (the diagnostic `data-outline`).
+   * `alone`: its geometry was its own (a components table, CIRCUIT-3), and so was its hull's.
+   */
+  forget(root: Object3D, alone = false) {
+    root.traverse(node => {
+      if (!node.userData[OUTLINE_HULL]) return;
+      this.hulls--;
+      if (alone) for (const [key, geometry] of this.unions) if (geometry === (node as Mesh).geometry) { geometry.dispose(); this.unions.delete(key); }
+    });
     for (const [object, posed] of this.posedHulls) {
       let inside = false;
       for (let node: Object3D | null = object; node && !inside; node = node.parent) inside = node === root;

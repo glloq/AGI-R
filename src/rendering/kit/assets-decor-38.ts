@@ -1,11 +1,12 @@
 import type { KitAssetId } from '../../content/asset-kit';
+import { emptyWiring, gateAt, lampPin, tableOf, type Gate } from '../../content/logic-table';
 import { logicTableLayout } from '../../content/terminal-screen';
 import { rgb, type Vec3 } from './mesher';
 import { darkSteel, fitted, shades, steel, type Builder } from './parts';
 
 /*
  * Lot 38 of the kit (lot LOGIQUE-1, docs/164, greg 2026-12-23): the components table. A workbench
- * with a green board leaning toward the player: two input switches, components like the kit's logic
+ * with a green board leaning toward the player: its input switches, components like the kit's logic
  * module, golden tracks, and the output lamp (the light part: on once the circuit is right). The
  * drawer of the components is in front. Front is +z.
  */
@@ -13,8 +14,12 @@ import { darkSteel, fitted, shades, steel, type Builder } from './parts';
 const lacquer = rgb('#12503b');
 const gold = rgb('#d9b04a');
 const legs = rgb('#a9bac2');
+/** The colours of the game (apps/logic-table-game.ts). */
+const CHIPS: Readonly<Record<Gate, string>> = { and: '#4f9be0', or: '#5cc07a', xor: '#c58cff', not: '#e8894f' };
+/** The sockets, the inputs and the lamp are centred there on the slope; the tray is in front. */
+const MIDDLE = 0.1;
 
-const logicTable: Builder = ({ body, light }, { size, color }) => {
+const logicTable: Builder = ({ body, light }, { size, color, mechanism, board }) => {
   const [w, h] = size;
   const c = shades(color);
   const put = fitted(size);
@@ -34,30 +39,55 @@ const logicTable: Builder = ({ body, light }, { size, color }) => {
   };
   on(body, [-0.48, 0.48], [-0.48, 0.48], [-0.09, -0.03], c.base);
   on(body, [-0.45, 0.45], [-0.44, 0.44], [-0.03, 0], lacquer);
-  // Tracks from the inputs to the components, then to the lamp.
-  const track = (x: readonly [number, number], y: readonly [number, number]) => on(body, x, y, [0, 0.006], gold);
-  track([-0.34, -0.2], [0.21, 0.23]);
-  track([-0.34, -0.2], [-0.23, -0.21]);
-  track([-0.04, 0.06], [0.21, 0.23]);
-  track([-0.04, 0.06], [-0.23, -0.21]);
-  track([0.04, 0.06], [-0.21, 0.21]);
-  track([0.06, 0.12], [-0.01, 0.01]);
-  track([0.28, 0.34], [-0.01, 0.01]);
-  // The input switches, one on, one off.
-  for (const [y, tip] of [[0.22, 0.05], [-0.22, -0.05]] as const) {
-    on(body, [-0.42, -0.34], [y - 0.09, y + 0.09], [0, 0.03], darkSteel);
-    on(body, [-0.4, -0.36], [y + tip - 0.03, y + tip + 0.03], [0.03, 0.09], legs);
+  // CIRCUIT-3: the player's board. Components not laid yet wait in the tray at the front, the others
+  // are on their socket, and every wire is a golden track.
+  const table = tableOf((mechanism?.type === 'terminal' ? mechanism.circuit : undefined) ?? { level: 1, seed: 1 });
+  const wiring = board ?? emptyWiring(table);
+  const rows = table.sockets > 2 ? 2 : 1, columns = Math.ceil(table.sockets / rows);
+  const socketAt = (socket: number): readonly [number, number] => {
+    const alone = rows === 2 && socket === table.sockets - 1 && table.sockets % 2 === 1;
+    return [-0.02 + (Math.floor(socket / rows) - (columns - 1) / 2) * 0.23, rows === 1 || alone ? MIDDLE : MIDDLE + (socket % 2 ? -0.16 : 0.16)];
+  };
+  const inputAt = (input: number) => MIDDLE + ((table.inputs - 1) / 2 - input) * 0.15;
+  const component = ([x, y]: readonly [number, number], gate: Gate, half: readonly [number, number], laid: boolean) => {
+    const tone = shades(CHIPS[gate]);
+    on(body, [x - half[0] - 0.015, x + half[0] + 0.015], [y - half[1] * 0.6, y + half[1] * 0.6], [-0.005, 0.03], legs);
+    on(body, [x - half[0], x + half[0]], [y - half[1], y + half[1]], [-0.005, 0.08], tone.base);
+    if (laid) on(body, [x - half[0] * 0.65, x + half[0] * 0.65], [y - half[1] * 0.65, y + half[1] * 0.65], [0.075, 0.092], tone.light);
+  };
+  on(body, [-0.45, 0.45], [-0.44, -0.27], [-0.02, 0.004], darkSteel);
+  table.drawer.forEach((gate, chip) => {
+    const socket = wiring.chips.indexOf(chip);
+    if (socket < 0) component([(chip - (table.drawer.length - 1) / 2) * 0.125, -0.355], gate, [0.043, 0.06], false);
+    else component(socketAt(socket), gate, [0.07, 0.1], true);
+  });
+  for (let socket = 0; socket < table.sockets; socket++) if (!gateAt(table, wiring, socket)) {
+    const [x, y] = socketAt(socket);
+    on(body, [x - 0.08, x + 0.08], [y - 0.11, y + 0.11], [-0.005, 0.006], shades('#7fb8a1').dark);
   }
-  // Three components: ET, OU and the last one, in the colours of the game.
-  for (const [x, y, paint] of [[-0.12, 0.22, '#4f9be0'], [-0.12, -0.22, '#5cc07a'], [0.2, 0, '#e8894f']] as const) {
-    const tone = shades(paint);
-    for (const pin of [-0.08, 0.08]) on(body, [x - 0.1, x + 0.1], [y + pin - 0.022, y + pin + 0.022], [0, 0.03], legs);
-    on(body, [x - 0.08, x + 0.08], [y - 0.14, y + 0.14], [0.012, 0.08], tone.base);
-    on(body, [x - 0.05, x + 0.05], [y - 0.09, y + 0.09], [0.08, 0.092], tone.light);
+  wiring.wires.forEach((source, pin) => {
+    if (source < 0) return;
+    const [sx, sy] = source < table.inputs ? [-0.44, inputAt(source)] : socketAt(source - table.inputs);
+    const [tx, ty] = pin === lampPin(table) ? [0.45, MIDDLE] : socketAt(pin >> 1);
+    const lone = pin === lampPin(table) || gateAt(table, wiring, pin >> 1) === 'not';
+    // In metres on the board, from the side of what gives to the side of what reads.
+    const from = [(sx + 0.08) * w, sy * height] as const, to = [(tx - 0.08) * w, (ty + (lone ? 0 : pin % 2 ? -0.05 : 0.05)) * height] as const;
+    const length = Math.hypot(to[0] - from[0], to[1] - from[1]), cos = (to[0] - from[0]) / length, sin = (to[1] - from[1]) / length;
+    // Each at its own height: two that cross do not flicker.
+    const thick = 0.004 + pin * 0.0004;
+    const [px, py] = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+    body.orientedBox([px, center[1] + up[1] * py, center[2] + up[2] * py],
+      [[cos, up[1] * sin, up[2] * sin], [-sin, up[1] * cos, up[2] * cos], normal], [length / 2, 0.004, thick], gold);
+  });
+  // The input switches, one on, one off.
+  for (let input = 0; input < table.inputs; input++) {
+    const y = inputAt(input), tip = input % 2 ? -0.03 : 0.03;
+    on(body, [-0.44, -0.36], [y - 0.06, y + 0.06], [-0.005, 0.03], darkSteel);
+    on(body, [-0.42, -0.38], [y + tip - 0.02, y + tip + 0.02], [0.025, 0.09], legs);
   }
   // The output lamp.
-  on(body, [0.33, 0.43], [-0.11, 0.11], [0, 0.03], darkSteel);
-  on(light, [0.35, 0.41], [-0.07, 0.07], [0.03, 0.09], c.light);
+  on(body, [0.36, 0.44], [MIDDLE - 0.1, MIDDLE + 0.1], [-0.005, 0.03], darkSteel);
+  on(light, [0.375, 0.425], [MIDDLE - 0.065, MIDDLE + 0.065], [0.03, 0.09], c.light);
 };
 
 export const decorLot38Builders: Readonly<Partial<Record<KitAssetId, Builder>>> = { 'logic-table': logicTable };

@@ -5,6 +5,7 @@
  * frame), its size, and its colours (background, frame, accent). Loaded on the first mini-game
  * opened (game or Lab); each game is its own small chunk, loaded when it opens.
  */
+import type { Wiring } from '../content/logic-table';
 import { MINI_GAMES, inkOn, gameLook, validCatalogue, windowOf, type MiniGameId, type MiniGameWindow as WindowLook } from '../content/mini-games';
 import type { CircuitSettings, MiniGameSettings } from '../runtime/affordance';
 import { wonBefore } from './mini-games/records';
@@ -54,10 +55,10 @@ export interface OwnGame {
 }
 
 /** LOGIQUE-1: the components table, in the look of a green board. */
-export const circuitGame = (settings: CircuitSettings): OwnGame => ({
+export const circuitGame = (settings: CircuitSettings, left?: (board: Wiring) => void): OwnGame => ({
   key: 'circuit', label: 'Table à composants',
   look: { frame: 'console', size: 'large', background: '#0d1a16', frameColor: '#1d2f2a', accent: '#ffcf5a' },
-  load: () => import('./logic-table-game').then(module => context => module.mount(context, settings)),
+  load: () => import('./logic-table-game').then(module => context => module.mount(context, settings, left)),
 });
 
 export interface MiniGameWindowOptions {

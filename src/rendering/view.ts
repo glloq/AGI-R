@@ -1,4 +1,5 @@
 import { compactModel } from '../content/arcade-variants';
+import type { Wiring } from '../content/logic-table';
 import { fillHarmonics } from './fill-light';
 import { cutsView } from './cutaway';
 import { shellOf } from './ink-feet';
@@ -197,6 +198,8 @@ export class View {
     entity: World['room']['entities'][number]; object: T.Object3D; indicator?: Indicator; lit?: boolean; imported?: boolean;
     /** Drawn with an imported model (docs/37): a kit pack never replaces it. */
     own?: boolean;
+    /** Its geometry is its own: a components table the player wired (setBoard). */
+    board?: boolean;
     /** Parts and clips of an articulated imported model. */
     rig?: ModelRig;
     /** Written by the animation binder: final place, hidden, parts posed (animation/binder.ts). */
@@ -1770,6 +1773,26 @@ export class View {
     const count = this.replaceVisuals(entity => entity.mechanism?.type === 'decal' ? undefined : models.instantiate(entity), true);
     this.renderer.domElement.dataset.importedModels = String(this.dynamic.filter(item => item.own).length + this.packed.filter(item => item.own).length);
     return count;
+  }
+
+  /** CIRCUIT-3 (docs/164): a components table with what the player laid on it: the same object rebuilt, nothing more to draw. */
+  setBoard(id: string, board: Wiring) {
+    const item = this.dynamic.find(({ entity, imported, own }) => entity.id === id && entity.model === 'logic-table' && !imported && !own);
+    if (!item) return;
+    const old = item.object;
+    const { object, indicator } = this.kit.instantiate(item.entity, board);
+    object.position.copy(old.position);
+    object.rotation.copy(old.rotation);
+    object.visible = old.visible;
+    this.outlines.forget(old, item.board);
+    old.removeFromParent();
+    this.kit.releaseInstance(old);
+    Object.assign(item, { object, board: true, lit: undefined }, item.indicator ? { indicator } : {});
+    this.scene.add(object);
+    if (outlinedEntity(item.entity)) this.outlines.add(object, this.inkKey(item.entity));
+    this.bindingDirty = this.shadowsDirty = this.reflectionsDirty = true;
+    this.renderer.domElement.dataset.board = `${id}:${board.chips.join(',')}`;
+    this.changes++;
   }
 
   private replaceVisuals(make: (entity: Entity) => { object: T.Object3D; rig?: ModelRig } | undefined, own: boolean) {
