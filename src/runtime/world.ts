@@ -857,7 +857,7 @@ export class World {
       player: this.player,
     });
     if (this.room.entities.some(entity => entity.slime)) this.slimes = new (family('slimes'))(this.room.entities, this.slimeHost());
-    if (familyLoaded('laser') || this.capabilities.status('laser') !== 'off') this.lasers = new (family('laser').Lasers)(this.laserHost());
+    if (familyLoaded('laser') || this.room.entities.some(entity => entity.slime?.laser) || this.capabilities.status('laser') !== 'off') this.lasers = new (family('laser').Lasers)(this.laserHost());
     this.touch();
   }
 
@@ -2700,6 +2700,14 @@ export class World {
         if (this.slimeCues.length < MAX_KNOCKS) this.slimeCues.push({ entity, event });
       },
       clear: (from, to, ignored) => this.obstruction(from, to, 0, ignored) >= 1,
+      shoot: (shooter, from, direction) => this.shootLaser({ shooter, from, direction })?.ends.some(end => end.robot) ?? false,
+      struck: (deadly, side) => {
+        if (this.failure !== undefined || this.won) return;
+        if (deadly) this.failure = 'Touché par le laser d’un slime';
+        else if (this.traction.jolt(ROBOT_MODES[this.body.mode].drive, side)) this.controlLosses++;
+        else return;
+        this.changes++;
+      },
     };
   }
   private readonly slimeScratch: Position = [0, 0, 0];

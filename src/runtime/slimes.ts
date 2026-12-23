@@ -27,6 +27,10 @@ export interface SlimeHost {
   clear(from: Position, to: Position, ignored: string): boolean;
   /** Places a slime never enters (holes of the level). */
   readonly holes: readonly Entity[];
+  /** SLIME-4: a laser shot of a slime; whether it reached R-01. */
+  shoot(shooter: string, from: Position, direction: Position): boolean;
+  /** R-01 was hit: it loses the game (`deadly`) or its control for a moment, spinning to `side`. */
+  struck(deadly: boolean, side: -1 | 1): void;
   /** A slime saw R-01, lost it, touched it or is back at its place (reactions, sounds). */
   event(entity: string, event: SlimeEvent): void;
 }
@@ -65,12 +69,24 @@ export interface SlimeActor {
   hunt: SlimeHunt | undefined;
   /** The jump under way. */
   hop: SlimeHop | undefined;
+  /** Its cannons (SLIME-4); none without the option of its sheet. */
+  gun: SlimeGun | undefined;
   readonly walk: SlimeFollowConfig;
   readonly config: SlimeFollowConfig;
 }
 
 export interface SlimeRoute { points: [number, number][]; index: number; x: number; z: number; still: number }
 export interface SlimeHunt { points: [number, number][]; until: number; ahead: boolean }
+export interface SlimeGun {
+  /** Ticks its sides have been opening: 0 shut, `GUN.open` out. */
+  open: number;
+  /** Ticks it has been aiming; 0: it is not. */
+  charge: number;
+  /** Ticks before it may aim again. */
+  wait: number;
+  /** Where the shot goes: R-01, then where R-01 was in the last moment. */
+  aim: Position;
+}
 export interface SlimeHop {
   kind: SlimeJumpKind;
   /** Gathers itself, flies, then takes the landing. */
@@ -81,6 +97,13 @@ export interface SlimeHop {
   /** On the spot (a reaction's order): it does not move forward. */
   still: boolean;
 }
+
+/**
+ * SLIME-4, in ticks: its sides open in a third of a second; it aims for 1.2 s, the last 0.3 s at a
+ * point it no longer changes (moving then is the way out), and rests 2.5 to 4 s between two shots.
+ * Nearer than `near` (m) it does not fire: its touch is enough.
+ */
+export const GUN = { open: 10, charge: 36, fixed: 9, rest: 75, whim: 45, near: 0.7, side: 1.22, forward: 0.45 } as const;
 
 /** Highest drop a slime accepts on its own (m): a step down, not a ledge. */
 const DROP = 0.15;
@@ -127,7 +150,7 @@ const WALK = { detectionRange: 1e6, loseRange: 1e6, stopDistance: 0.1, resumeDis
 
 type Saved = Pick<SlimeActor, 'at' | 'yaw' | 'fall' | 'contact' | 'recoil' | 'steering'>;
 /** Of a save; what SLIME-2 and SLIME-3 added is absent in an older one. */
-type Later = Pick<SlimeActor, 'order' | 'way' | 'stop' | 'back' | 'near' | 'stuck' | 'route' | 'retry' | 'hopAt' | 'lead' | 'hunt' | 'hop'>;
+type Later = Pick<SlimeActor, 'order' | 'way' | 'stop' | 'back' | 'near' | 'stuck' | 'route' | 'retry' | 'hopAt' | 'lead' | 'hunt' | 'hop' | 'gun'>;
 interface SlimesState {
   readonly tick: number;
   readonly cursor: number;
@@ -157,11 +180,16 @@ export class Slimes {
       return { entity, at: [...entity.position] as Position, yaw: ((entity.yaw ?? 0) * 90 + (entity.angle ?? 0)) * Math.PI / 180, travel: 0, fall: 0, contact: false, recoil: 0, config, steering: createSlimeSteering(slimeSeed(entity.id), 0, config),
         order: entity.slime!.asleep ? 'asleep' : 'free', way: createSlimeSteering(slimeSeed(entity.id)), stop: 1, back: false, near: Infinity, stuck: 0,
         stops: [[0, 0], ...(entity.slime!.patrol?.points ?? [])].map(([x, z]) => [entity.position[0] + x!, entity.position[2] + z!] as const),
-        route: undefined, retry: 0, hopAt: this.whim(slimeSeed(entity.id), 0), lead: 0, hunt: undefined, hop: undefined,
+        route: undefined, retry: 0, hopAt: this.whim(slimeSeed(entity.id), 0), lead: 0, hunt: undefined, hop: undefined, gun: entity.slime!.laser ? freshGun() : undefined,
         walk: { ...config, ...WALK } };
     });
     for (const actor of this.actors) this.byId.set(actor.entity.id, actor);
     this.input = { tick: 0, x: 0, z: 0, yaw: 0, playerX: 0, playerZ: 0, enabled: true, sameArea: true };
+  }
+
+  /** Whether one of them has cannons. */
+  get armed() {
+    return this.actors.some(actor => actor.gun);
   }
 
   place(id: string): Position | undefined {
@@ -222,9 +250,9 @@ export class Slimes {
   snapshot() {
     return {
       tick: this.tick, cursor: this.queue.cursor,
-      actors: Object.fromEntries(this.actors.map(({ entity, at, yaw, fall, contact, recoil, steering, order, way, stop, back, near, stuck, route, retry, hopAt, lead, hunt, hop }) =>
+      actors: Object.fromEntries(this.actors.map(({ entity, at, yaw, fall, contact, recoil, steering, order, way, stop, back, near, stuck, route, retry, hopAt, lead, hunt, hop, gun }) =>
         [entity.id, { at: [...at] as Position, yaw, fall, contact, recoil, steering: { ...steering }, order, way: { ...way }, stop, back, ...(near < Infinity ? { near } : {}), stuck, retry, hopAt, lead,
-          ...(route ? { route: copyRoute(route) } : {}), ...(hunt ? { hunt: copyHunt(hunt) } : {}), ...(hop ? { hop: { ...hop } } : {}) }])),
+          ...(route ? { route: copyRoute(route) } : {}), ...(hunt ? { hunt: copyHunt(hunt) } : {}), ...(hop ? { hop: { ...hop } } : {}), ...(gun ? { gun: { ...gun, aim: [...gun.aim] as Position } } : {}) }])),
     };
   }
 
@@ -254,6 +282,7 @@ export class Slimes {
       actor.route = saved.route && copyRoute(saved.route);
       actor.hunt = saved.hunt && copyHunt(saved.hunt);
       actor.hop = saved.hop && { ...saved.hop };
+      if (actor.gun) actor.gun = saved.gun ? { ...saved.gun, aim: [...saved.gun.aim] } : freshGun();
       actor.travel = 0;
     }
     return true;
@@ -355,7 +384,7 @@ export class Slimes {
     const x = steering.targetX, z = steering.targetZ;
     const wanted = Math.atan2(x - at[0], z - at[2]);
     const moved = actor.route !== undefined && Math.hypot(x - actor.route.x, z - actor.route.z) > RETARGET;
-    if (actor.hop || actor.recoil > 0 || (actor.route && !moved)) return;
+    if (actor.hop || actor.recoil > 0 || actor.gun?.charge || (actor.route && !moved)) return;
     const barred = steering.blocked || Math.cos(steering.heading - wanted) < 0.999;
     if (!barred && !actor.route) return;
     if (barred && !actor.route && this.tick >= actor.hopAt - WHIMS && Math.abs(turnSlimeToward(0, wanted - actor.yaw, 9)) < 0.6) {
@@ -596,6 +625,50 @@ export class Slimes {
     actor.route = kept;
   }
 
+  /** One tick of its cannons; true while it stands still to aim. */
+  private arm(actor: SlimeActor, gun: SlimeGun, seconds: number) {
+    const { at, entity } = actor;
+    const sees = actor.order === 'free' && actor.steering.detected;
+    if (gun.wait > 0) gun.wait--;
+    const fixed = gun.charge >= GUN.charge - GUN.fixed;
+    // Out of sight before the last moment, asleep or in the air: it gives the shot up.
+    if (gun.charge && ((!sees && !fixed) || actor.order !== 'free' || actor.recoil > 0 || actor.hop)) gun.charge = 0;
+    gun.open = Math.max(0, Math.min(GUN.open, gun.open + (sees || gun.charge ? 1 : -1)));
+    const p = this.host.player;
+    const gap = Math.hypot(p[0] - at[0], p[2] - at[2]);
+    if (!gun.charge) {
+      if (!sees || gun.open < GUN.open || gun.wait || actor.hop || actor.recoil || actor.fall !== 0 || gap < GUN.near) return false;
+      this.host.event(entity.id, 'aims');
+    }
+    if (!fixed) gun.aim = [p[0], p[1] + this.host.playerHeight() / 2, p[2]];
+    const heading = Math.atan2(gun.aim[0] - at[0], gun.aim[2] - at[2]);
+    actor.yaw = turnSlimeToward(actor.yaw, heading, actor.config.turnRate * seconds);
+    // It settles its aim only once it faces it.
+    if (fixed || gun.charge + 1 < GUN.charge - GUN.fixed || Math.abs(turnSlimeToward(0, heading - actor.yaw, 9)) < 0.05) gun.charge++;
+    if (gun.charge >= GUN.charge) {
+      gun.charge = 0;
+      gun.wait = GUN.rest + Math.floor(chance(slimeSeed(entity.id), this.tick) * GUN.whim);
+      this.shoot(actor, gun.aim);
+    }
+    return true;
+  }
+  /** Both cannons at once, from its sides to the same point. */
+  private shoot(actor: SlimeActor, aim: Position) {
+    const { at, yaw, entity } = actor;
+    const radius = halfWidth(entity);
+    this.host.event(entity.id, 'fires');
+    let hit = false;
+    for (const side of [-1, 1] as const) {
+      const from: Position = [at[0] + (Math.cos(yaw) * side * GUN.side + Math.sin(yaw) * GUN.forward) * radius, at[1], at[2] + (-Math.sin(yaw) * side * GUN.side + Math.cos(yaw) * GUN.forward) * radius];
+      // A side against a wall fires from its middle.
+      if (!this.host.clear(at, from, entity.id)) from.splice(0, 3, ...at);
+      hit = this.host.shoot(entity.id, from, [aim[0] - from[0], aim[1] - from[1], aim[2] - from[2]]) || hit;
+    }
+    if (!hit) return;
+    this.host.event(entity.id, 'hits');
+    this.host.struck(entity.slime!.laser === 'deadly', slimeSeed(entity.id) + this.tick & 1 ? 1 : -1);
+  }
+
   private move(actor: SlimeActor, seconds: number) {
     const { at, config } = actor;
     const walking = this.walks(actor);
@@ -603,14 +676,19 @@ export class Slimes {
     const pace = walking && actor.order === 'free' && !actor.hunt ? STROLL : 1;
     let moved = false;
     if (actor.recoil > 0) actor.recoil--;
-    if (actor.hop) {
-      moved = this.fly(actor, actor.hop, seconds);
+    const opened = actor.gun?.open;
+    const aims = actor.gun !== undefined && this.arm(actor, actor.gun, seconds);
+    if (opened !== actor.gun?.open) moved = true;
+    if (aims) {
+      moved = true;
+    } else if (actor.hop) {
+      moved = this.fly(actor, actor.hop, seconds) || moved;
     } else if (actor.recoil > 0) {
       // Backwards, still facing R-01, along what is free.
-      if (actor.recoil >= PAUSE) moved = this.advance(actor, -config.speed * seconds);
+      if (actor.recoil >= PAUSE) moved = this.advance(actor, -config.speed * seconds) || moved;
     } else if (actor.route && (walking || (steering.mode !== 'sleep' && steering.mode !== 'observe'))) {
       this.cost.moves++;
-      moved = this.follow(actor, actor.route, config.speed * pace * seconds, config.turnRate * seconds);
+      moved = this.follow(actor, actor.route, config.speed * pace * seconds, config.turnRate * seconds) || moved;
       this.whims(actor, steering);
     } else if (steering.speed > 0) {
       this.cost.moves++;
@@ -654,6 +732,7 @@ const chance = (seed: number, tick: number) => {
   hash = Math.imul(hash ^ (hash >>> 13), 0xc2b2ae35);
   return ((hash ^ (hash >>> 16)) >>> 0) / 2 ** 32;
 };
+const freshGun = (): SlimeGun => ({ open: 0, charge: 0, wait: 0, aim: [0, 0, 0] });
 const copyRoute = (route: SlimeRoute): SlimeRoute => ({ ...route, points: route.points.map(([x, z]) => [x, z]) });
 const copyHunt = (hunt: SlimeHunt): SlimeHunt => ({ ...hunt, points: hunt.points.map(([x, z]) => [x, z]) });
 

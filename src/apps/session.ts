@@ -1897,7 +1897,7 @@ export function startSession(
     if (world.slimeCues.length) {
       for (const { entity: id, event } of world.slimeCues) {
         const slime = entityById.get(id);
-        if (!running || !slime || event === 'loses' || options.editable || options.autopilot) continue;
+        if (!running || !slime || event === 'loses' || event === 'hits' || options.editable || options.autopilot) continue;
         const cue = SLIME_SOUNDS[event];
         const { gain, muffled } = soundPath(slime, world.player, audioBarriers, openForAudio, world.position(slime));
         if (gain > 0 && sounds.play(resolveCue(cue, slime.soundCues?.[cue]), undefined, gain, undefined, muffled, { source: id })) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);

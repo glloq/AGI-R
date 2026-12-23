@@ -90,7 +90,8 @@ export const families = new Systems<MechanismFamilies>({
   laser: {
     label: 'tir laser',
     load: () => import('./laser'),
-    needs: ({ level }) => givesLaser(part(level.settings, 'capabilities')),
+    // R-01's laser, or the cannons of a slime (SLIME-4).
+    needs: ({ level, text }) => givesLaser(part(level.settings, 'capabilities')) || /"laser":"(stun|deadly)"/.test(text),
   },
   parts: {
     label: 'chaîne de production',

@@ -243,6 +243,16 @@ export class TrackedDrive {
     return true;
   }
 
+  /** A shock from outside (the laser of a slime, SLIME-4): the same loss of control, spinning to `side`; false while one lasts or has just ended. */
+  jolt(profile: RobotDriveProfile, side: -1 | 1) {
+    if (this.lost > 0 || this.calm > 0) return false;
+    this.lost = LOST_SECONDS[profile.gait];
+    this.calm = LOST_SECONDS[profile.gait] + CALM_SECONDS;
+    this.speed = 0;
+    if (profile.gait === 'tracks') this.angularSpeed = side * SPIN_OUT;
+    return true;
+  }
+
   /** The robot covered (`vx`, `vz`) instead (a wall, a block pushed): the slide goes on from there. */
   covered(vx: number, vz: number) {
     if (!this.sliding) return;

@@ -70,7 +70,7 @@ Aucun objet auxiliaire, et le comportement apparaît seul dans Orchestrer (`buil
 | SLIME-1 (fait) | Chargement à la demande, sauvegarde, carte de catalogue, tempéraments, recul après contact |
 | SLIME-2 (fait) | Actions d'Orchestrer (réveiller, endormir, rentrer), patrouille, sons |
 | SLIME-3 (fait) | Recherche après perte de vue, contournement, petit et grand sauts (§ 9) |
-| SLIME-4 | Canons laser sur les côtés de la boule, option « ultra hard core » (§ 10) |
+| SLIME-4 (fait) | Canons laser sur les côtés de la boule, option « ultra hard core » (§ 10) |
 
 SLIME-1 suffit pour un premier niveau. Reste à mesurer sur le vieux PC de greg.
 
@@ -111,9 +111,18 @@ mesures des § 2 et 3 ont été prises à 70 cm. « Place et taille » l'agrandi
 - **Limites** : un seul niveau à la fois (il ne cherche pas l'entrée d'une rampe) ; à 24 cm, il ne voit pas
   par-dessus une caisse ; il ne prend ni ascenseur ni téléporteur et n'ouvre pas les portes.
 
-## 10. À venir : « ultra hard core » (SLIME-4, demande de greg du 2026-12-23)
+## 10. SLIME-4 : les canons laser
 
-Deux volets s'ouvrent sur les flancs de la boule (les calottes, de chaque côté de la chenille) et laissent sortir un
-canon laser. Option de la fiche, éteinte par défaut. Attend le rayon commun du lot « tir laser de R-01 »
-(un tir sans rien de propre à R-01, dessiné par lots). Restent à décider : la cadence, l'avertissement avant
-le tir, et ce que perd R-01 touché.
+Demande de greg du 2026-12-23. Option de la fiche (`slime.laser`), absente par défaut.
+
+- **« Sonne R-01 »** (`stun`) : touché, R-01 perd le contrôle une seconde, comme dans un tête-à-queue. Un second tir
+  ne l'enchaîne pas. **« Ultra hard core »** (`deadly`) : un tir reçu et la partie est perdue.
+- **Déroulé** : R-01 en vue, un panneau se lève sur chaque flanc et un canon sort (0,3 s). Le slime s'arrête et
+  vise 1,2 s ; le bout des canons rougit. Les 0,3 dernières secondes, la visée ne bouge plus : c'est le
+  moment d'esquiver. Il tire deux rayons, puis attend 2,5 à 4 s. Hors de vue, il renonce et referme.
+- **Le rayon** est celui de R-01 (`World.shootLaser`, docs/165) : mêmes murs, miroirs et récepteurs. À moins de 70 cm,
+  il ne tire pas.
+- **Orchestrer** : « vise R-01 », « tire au laser », « touche R-01 au laser », proposés seulement s'il a ses canons.
+- **Sons** : la visée et le tir, à changer dans l'onglet Sons.
+- **Dessin** (`rendering/slime/cannons.ts`) : deux appels pour les canons de tous les slimes, aucun sans l'option.
+- **Limites** : il tire vers la boîte de R-01, un peu plus large que son dessin ; il n'anticipe pas les trajets.

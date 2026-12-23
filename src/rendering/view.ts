@@ -1648,7 +1648,7 @@ export class View {
     }
     const shots = world.lasers?.shots;
     if (this.laserShow) this.laserShow.update(shots ?? [], this.laserTicks, this.camera, look.laser, this.rig.headSide, this.robot.visible && this.placeholder.visible);
-    else if (look.laser !== undefined || shots?.length) void this.loadLaser();
+    else if (look.laser !== undefined || shots?.length || world.slimes?.armed) void this.loadLaser();
     const fov = shot ? shot.fov : zoom;
     // Folded, the eye comes within 3 cm of a wall (a duct): what is that near is drawn too, or the
     // view opens through the wall. Measured to the corners of a 21:9 picture.
