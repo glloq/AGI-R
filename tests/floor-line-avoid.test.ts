@@ -146,6 +146,29 @@ describe('ancres', () => {
   });
 });
 
+describe('plinthes et véhicules', () => {
+  const line = routeSchema.parse({ id: 'ligne-1', profile: 'floor-line', points: [[-3, 0], [3, 0]] });
+  // The skirting of a room: one entity as large as the room, whose pieces run along the walls.
+  const skirting = (gap: boolean) => ({
+    ...box('plinthes', [-4, 4], [-4, 4], 0.08), structure: 'wall',
+    colliders: [{ min: [0, 0, 0], max: [1, 1, 0.002] }, { min: [0, 0, 0.998], max: [1, 1, 1] }, ...(gap ? [] : [{ min: [0.6, 0, 0], max: [0.602, 1, 1] }, { min: [0.7, 0, 0], max: [0.702, 1, 1] }])],
+  } as Entity);
+
+  it('les plinthes d’une pièce ne couvrent que le pied de ses murs', () => {
+    expect(routeCrossings({ entities: [floor(10), skirting(true)], routes: [line] })).toEqual([]);
+    expect(avoidRouter(fieldOf([floor(10), skirting(true)]), 0.1)([-3, 0], [3, 0])).toBeDefined();
+    // Two of its pieces across the line: said once.
+    expect(routeCrossings({ entities: [floor(10), skirting(false)], routes: [line] }).map(({ obstacle }) => obstacle.id)).toEqual(['plinthes']);
+  });
+
+  it('un véhicule qui fait sa ronde ne cache pas la ligne qu’il suit', () => {
+    const truck = box('camion', [-1, 1], [-1, 1]);
+    const round = { points: [[2, 0, 0]], mode: 'cycle' } as unknown as Entity['route'];
+    expect(routeCrossings({ entities: [floor(10), truck], routes: [line] })).toHaveLength(1);
+    expect(routeCrossings({ entities: [floor(10), { ...truck, route: round }], routes: [line] })).toEqual([]);
+  });
+});
+
 describe('recalcul quand un meuble bouge', () => {
   const route = (input: Partial<Route>): Route => routeSchema.parse({ id: 'ligne-1', profile: 'floor-line', avoid: true, points: [[0, 0], [1, 0]], ...input });
   const entities = [floor(10), box('meuble', [-1, 1], [-1, 1])];
