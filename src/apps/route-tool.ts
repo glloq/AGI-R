@@ -92,6 +92,8 @@ const EQUIPMENT_PICTURES: Record<EquipmentFamily, string> = {
   actuator: g('<rect x="14" y="26" width="44" height="12" rx="2"/><circle cx="36" cy="22" r="6"/><path d="M36 4 V12 M31 8 L36 13 L41 8"/>'),
   platform: g('<rect x="8" y="24" width="56" height="8"/><path d="M16 24 V14 H56 V24"/>'),
   minigame: g('<rect x="10" y="6" width="52" height="32" rx="3"/><path d="M18 30 V20 M14 25 H22"/><circle cx="48" cy="20" r="3"/><circle cx="54" cy="27" r="3"/>'),
+  // SLIME-3: a ball with a tread, its two eyes.
+  enemy: g('<circle cx="36" cy="22" r="17"/><path d="M32 6 V38 M40 6 V38"/><ellipse cx="25" cy="19" rx="3" ry="5" fill="#c9d1d6"/><ellipse cx="47" cy="19" rx="3" ry="5" fill="#c9d1d6"/>'),
   // Déco › Garniture: a shelf with a box and a book on it.
   furnishing: g('<path d="M14 4 V40 M58 4 V40 M14 16 H58 M14 30 H58"/><rect x="20" y="8" width="12" height="8" fill="#c9d1d6"/><rect x="40" y="21" width="5" height="9"/><rect x="46" y="23" width="5" height="7"/>'),
   industry: g('<rect x="6" y="26" width="60" height="8" rx="4"/><path d="M20 26 V12 L34 8 L44 16"/><rect x="40" y="16" width="10" height="10"/>'),
@@ -145,7 +147,7 @@ export const TOOL_GROUPS: readonly { readonly key: ToolFamily; readonly label: s
     family('stairs')] },
   { key: 'medias', label: 'Affichage et médias', short: 'Médias', picture: FAMILY_PICTURES.medias, tools: [family('display'), family('machine'), family('projector'), family('speaker'), family('camera'), family('ambience')] },
   // Lots AC-4, PF, E-7, MJ-1, MJ-2: actuators, platforms, mini-games.
-  { key: 'interactions', label: 'Interactions', short: 'Interact.', picture: FAMILY_PICTURES.interactions, tools: [family('actuator'), family('platform'), family('minigame'),
+  { key: 'interactions', label: 'Interactions', short: 'Interact.', picture: FAMILY_PICTURES.interactions, tools: [family('actuator'), family('platform'), family('minigame'), family('enemy'),
     // Lot TELEPORT-1 (note 73): the duct's hidden teleport put in a door of the plan.
     { kind: 'teleport', key: 'teleport', name: 'Pièges de téléportation', help: 'dans une porte ou un passage : R-01 qui la traverse ressort ailleurs, sans le voir',
       picture: g('<rect x="14" y="8" width="18" height="30"/><rect x="44" y="8" width="18" height="30" stroke-dasharray="3 3"/><path d="M32 24 Q38 10 44 24" stroke="#c58cff"/>') }] },

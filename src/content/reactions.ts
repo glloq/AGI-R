@@ -188,13 +188,13 @@ export type CapsuleEvent = (typeof capsuleEvents)[number];
 export const capsuleEventWords: Readonly<Record<CapsuleEvent, string>> = { charging: 'commence à recharger R-01', charged: 'a rechargé R-01 (batterie pleine)' };
 
 /** SLIME-1 (docs/147): what a slime publishes to the reactions, whatever its temper. */
-export const slimeEvents = ['sees', 'loses', 'touches', 'home'] as const;
+export const slimeEvents = ['sees', 'loses', 'touches', 'home', 'jumps'] as const;
 export type SlimeEvent = (typeof slimeEvents)[number];
-export const slimeEventWords: Readonly<Record<SlimeEvent, string>> = { sees: 'voit R-01', loses: 'perd R-01 de vue', touches: 'touche R-01', home: 'est rentré chez lui' };
+export const slimeEventWords: Readonly<Record<SlimeEvent, string>> = { sees: 'voit R-01', loses: 'perd R-01 de vue', touches: 'touche R-01', home: 'est rentré chez lui', jumps: 'saute' };
 /** SLIME-2: what a reaction asks of a slime. */
-export const slimeOrders = ['sleep', 'wake', 'home'] as const;
+export const slimeOrders = ['sleep', 'wake', 'home', 'hop', 'leap'] as const;
 export type SlimeOrder = (typeof slimeOrders)[number];
-export const slimeOrderWords: Readonly<Record<SlimeOrder, string>> = { sleep: 'Endormir', wake: 'Réveiller', home: 'Renvoyer chez lui' };
+export const slimeOrderWords: Readonly<Record<SlimeOrder, string>> = { sleep: 'Endormir', wake: 'Réveiller', home: 'Renvoyer chez lui', hop: 'Petit saut', leap: 'Grand saut' };
 
 /** An instant: never « while ». Several triggers of one reaction mean « one or the other ». */
 const triggerSchema = z.discriminatedUnion('on', [
@@ -363,7 +363,7 @@ const simpleSteps = [
   step({ do: z.literal('scores'), board: z.optional(id) }),
   /** LIENS-15 (docs/140): the play is lost; the end screen says `text`, then the level starts again from zero. */
   step({ do: z.literal('lose'), text: z.optional(text(1, 80)) }),
-  /** SLIME-2 (docs/147): a slime falls asleep until woken, wakes up, or goes back to its place. */
+  /** SLIME-2 (docs/147): a slime falls asleep until woken, wakes up, goes back to its place, or jumps on the spot (SLIME-3). */
   step({ do: z.literal('slime'), entity: id, order: z.enum(slimeOrders) }),
 ] as const;
 

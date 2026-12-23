@@ -1,9 +1,16 @@
 import * as T from 'three';
 import type { Entity } from '../../content/room';
-import type { SlimeActor } from '../../runtime/slimes';
+import type { SlimeActor, SlimeHop } from '../../runtime/slimes';
 import { SlimeBatch, type SlimeRenderState } from './batch';
-import { projectedSlimeDiameter } from './motion';
+import { projectedSlimeDiameter, SLIME_JUMPS } from './motion';
 import { createSlimePose, updateSlimePose } from './pose';
+
+/** Seconds of its jump for its squash and stretch: a flight longer than on flat ground stays at its end. */
+function jumpClock({ kind, phase, ticks }: SlimeHop) {
+  const { charge, height } = SLIME_JUMPS[kind];
+  const air = 2 * Math.sqrt(2 * height / 9.81);
+  return phase === 'charge' ? Math.min(charge, ticks / 30) : phase === 'air' ? charge + Math.min(air - 0.01, ticks / 30) : charge + air + ticks / 30;
+}
 
 /** The slimes of a room drawn together (docs/147): two draw calls for all those of one level of detail. */
 export class SlimeLot {
@@ -33,11 +40,12 @@ export class SlimeLot {
     // On patrol or on its way home (SLIME-2): eyes open, straight ahead.
     const walks = actor !== undefined && actor.order !== 'asleep' && actor.way.speed > 0;
     const side = Math.atan2(player[0] - x, player[2] - z) - yaw;
-    const before = [state.x, state.y, state.z, state.yaw, state.phase, state.gazeX, state.blink, state.color, state.radius, state.visible, state.lod].join();
+    const before = [state.x, state.y, state.z, state.yaw, state.phase, state.gazeX, state.blink, state.color, state.radius, state.visible, state.lod, state.sy].join();
     updateSlimePose(state, {
       x, y: y + radius * 0.038, z, yaw, visible: object.visible,
       diameter: projectedSlimeDiameter(radius, -this.eye.copy(object.position).applyMatrix4(camera.matrixWorldInverse).z, height, camera.fov * Math.PI / 180),
       travel: actor?.travel ?? 0,
+      ...(actor?.hop ? { jump: actor.hop.kind, jumpElapsed: jumpClock(actor.hop) } : {}),
       gazeX: awake ? Math.max(-0.3, Math.min(0.3, Math.atan2(Math.sin(side), Math.cos(side)) * 0.4)) : 0,
       blink: awake || walks || editing ? 1 : 0.35,
     }, radius);
@@ -45,7 +53,7 @@ export class SlimeLot {
     state.radius = radius;
     if (actor) actor.travel = 0;
     this.drawn.push(state);
-    return before !== [state.x, state.y, state.z, state.yaw, state.phase, state.gazeX, state.blink, state.color, state.radius, state.visible, state.lod].join();
+    return before !== [state.x, state.y, state.z, state.yaw, state.phase, state.gazeX, state.blink, state.color, state.radius, state.visible, state.lod, state.sy].join();
   }
 
   end(outline: boolean) {

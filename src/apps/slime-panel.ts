@@ -47,6 +47,14 @@ export function slimeSection(entity: Entity, update: Update): HTMLElement {
   slider('Voit jusqu’à', 'sight', slime.sight ?? 6, 1, 15, 0.5, '');
   slider('Vitesse', 'speed', slime.speed ?? 1.15, 0.2, 2.5, 0.05, '/s');
 
+  // SLIME-3: the jumps it makes by itself.
+  section.append(el('h3', {}, 'Saut'), choices('Saut', 'slimeJump', slime.jump ?? 'none', [
+    ['none', 'Aucun', 'Contourne ce qui lui barre la route, sans sauter', () => write({ jump: undefined })],
+    ['low', 'Petit', 'Saute de 17 cm, de temps en temps et par-dessus un petit obstacle', () => write({ jump: 'low' })],
+    ['high', 'Grand', 'Saute de 85 cm, de temps en temps et par-dessus une caisse', () => write({ jump: 'high' })],
+    ['random', 'Au hasard', 'Tantôt un petit saut, tantôt un grand', () => write({ jump: 'random' })],
+  ]));
+
   // SLIME-2: asleep until a reaction wakes it, and where it walks while it does not see R-01.
   section.append(el('h3', {}, 'Au début'), choices('Au début', 'slimeStart', slime.asleep ? 'asleep' : 'awake', [
     ['awake', 'Éveillé', 'Guette R-01 dès le début', () => write({ asleep: undefined })],

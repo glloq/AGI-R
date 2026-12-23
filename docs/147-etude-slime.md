@@ -40,7 +40,7 @@ Conteneur de développement, pas le PC cible : les durées ne valent que comme o
   SLIME-1, chargé à la demande : 447 ko, sous la cible de 450.
 - **Non mesuré** : images par seconde sur le vieux PC.
 
-## 4. Limites
+## 4. Limites (avant SLIME-3 ; voir § 9 pour ce qui a changé)
 
 1. Pas de recherche de chemin : il va droit, essaie ±45° et ±90°, puis attend.
 2. Il oublie vite : à la dernière position vue, il se rendort sans chercher.
@@ -69,8 +69,8 @@ Aucun objet auxiliaire, et le comportement apparaît seul dans Orchestrer (`buil
 |---|---|
 | SLIME-1 (fait) | Chargement à la demande, sauvegarde, carte de catalogue, tempéraments, recul après contact |
 | SLIME-2 (fait) | Actions d'Orchestrer (réveiller, endormir, rentrer), patrouille, sons |
-| SLIME-3 | Recherche après perte de vue, contournement des trous et des caisses |
-| SLIME-4 | Petit saut sur une marche, avec collisions vérifiées |
+| SLIME-3 (fait) | Recherche après perte de vue, contournement, petit et grand sauts (§ 9) |
+| SLIME-4 | Canons laser sur les côtés de la boule, option « ultra hard core » (§ 10) |
 
 SLIME-1 suffit pour un premier niveau. Reste à mesurer sur le vieux PC de greg.
 
@@ -91,3 +91,29 @@ SLIME-1 suffit pour un premier niveau. Reste à mesurer sur le vieux PC de greg.
 
 Un slime neuf a la taille d'un ballon de basket (24 cm, demande de greg du 2026-12-22 ; 70 cm avant). Les
 mesures des § 2 et 3 ont été prises à 70 cm. « Place et taille » l'agrandit ; un slime déjà posé garde la sienne.
+
+## 9. SLIME-3 : chercher, contourner, sauter
+
+- **Contourner** (`runtime/slime-paths.ts`) : quand le pas droit est barré, une recherche de chemin sur des cases
+  de 20 cm, 6,4 m autour de lui, évite murs, caisses, trous et bords. Une recherche par pas au plus pour
+  tous les slimes, une par seconde pour chacun. Sans passage, il va au plus près et attend.
+- **Chercher** : R-01 perdu de vue, il va où il l'a vu, regarde dans la direction prise puis des deux côtés, dix
+  secondes au plus. Ensuite il reprend sa patrouille, ou attend sur place. « Perd R-01 de vue » part au début.
+- **Sauter** (`slime.jump`) : `low` 17 cm, `high` 85 cm, `random` l'un ou l'autre, deux petits pour un grand. Toutes
+  les 1,5 à 4,5 s de marche, et par-dessus un obstacle quand le saut le rapproche. Chaque saut est
+  simulé avant : jamais dans un trou ni plus de 1 m plus bas. Retombé sur R-01, il rebondit et l'a touché.
+  Le hasard dépend du slime et de l'instant : une sauvegarde rejoue la même suite.
+- **Outils › Interactions › Ennemis** : le slime y est rangé, avec la liste de ceux de la salle (avant : Déco › Industrie).
+- **Orchestrer** : actions « Petit saut » et « Grand saut » (sur place, même endormi), déclencheur « saute ».
+- **Sons** : un quatrième son, le saut.
+- Un slime posé avant ce lot ne saute pas ; un slime neuf est réglé sur « Au hasard ».
+- **Coût** : une recherche prend 0,2 à 0,5 ms dans Complexe (médiane, conteneur de développement).
+- **Limites** : un seul niveau à la fois (il ne cherche pas l'entrée d'une rampe) ; à 24 cm, il ne voit pas
+  par-dessus une caisse ; il ne prend ni ascenseur ni téléporteur et n'ouvre pas les portes.
+
+## 10. À venir : « ultra hard core » (SLIME-4, demande de greg du 2026-12-23)
+
+Deux volets s'ouvrent sur les flancs de la boule (les calottes, de chaque côté de la chenille) et laissent sortir un
+canon laser. Option de la fiche, éteinte par défaut. Attend le rayon commun du lot « tir laser de R-01 »
+(un tir sans rien de propre à R-01, dessiné par lots). Restent à décider : la cadence, l'avertissement avant
+le tir, et ce que perd R-01 touché.
