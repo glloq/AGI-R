@@ -1,6 +1,6 @@
 # Catalogue MIDI d’AGI-R
 
-53 boucles et 79 signaux joués une fois. Les 132 fichiers originaux totalisent 147 317 octets, sans aucun échantillon audio. Ces sources sont hors du jeu et du bundle : ce catalogue n’apparaît pas automatiquement dans le Lab.
+59 boucles et 79 signaux joués une fois. Les 138 fichiers originaux totalisent 198 727 octets, sans aucun échantillon audio. Ces sources sont hors du jeu et du bundle : ce catalogue n’apparaît pas automatiquement dans le Lab.
 
 ## Importer
 
@@ -162,3 +162,16 @@ Le catalogue JSON détaille aussi les familles, tempos, échos et arrangements. 
 | [Panique robot](11-industrie-tension/rx-industrial-panique.mid) | Réactions · Stress | 192 | Une fois |
 | [Fuite urgente](11-industrie-tension/rx-industrial-fuite.mid) | Réactions · Stress | 186 | Une fois |
 | [Danger écarté](11-industrie-tension/rx-industrial-danger-passe.mid) | Réactions · Stress | 140 | Une fois |
+
+## Stress et tension (lot 3 — propositions à écouter)
+
+Six boucles longues à quatre pistes : chronomètre, cadence mécanique asymétrique, poursuite, inspection, menace et réflexion sous pression. Les [scores compacts](12-stress-tension/scores-agir.json) préservent les timbres, gains et durée exacte. [Guide](12-stress-tension/README.md).
+
+| Morceau | Famille | BPM | Lecture |
+|---|---|---:|---|
+| [Compteur rouge](12-stress-tension/compteur-rouge.mid) | Stress · Compte à rebours · électro industrielle | 156 | Boucle |
+| [Cadence sous contrainte](12-stress-tension/cadence-sous-contrainte.mid) | Stress · 7/8 · chaîne de production | 138 | Boucle |
+| [Protocole de fuite](12-stress-tension/protocole-de-fuite.mid) | Stress · Poursuite · breakbeat synthétique | 174 | Boucle |
+| [Contrôle inopiné](12-stress-tension/controle-inopine.mid) | Stress · Discrétion · tension procédurale | 112 | Boucle |
+| [Présence hostile](12-stress-tension/presence-hostile.mid) | Stress · Tension sourde · menace robotique | 92 | Boucle |
+| [Calcul critique](12-stress-tension/calcul-critique.mid) | Stress · 5/4 · énigme sous pression | 126 | Boucle |

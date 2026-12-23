@@ -3534,6 +3534,198 @@
         }
       ],
       "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "compteur-rouge",
+      "titre": "Compteur rouge",
+      "famille": "Stress · Compte à rebours · électro industrielle",
+      "fichier": "12-stress-tension/compteur-rouge.mid",
+      "bpm": 156,
+      "temps": 128,
+      "pistes": 4,
+      "octets": 9969,
+      "lecture": "boucle",
+      "styleLab": "console",
+      "echo": 0.06,
+      "arrangement": [
+        {
+          "instrument": "console",
+          "volume": 0.76
+        },
+        {
+          "instrument": "orgue",
+          "volume": 0.66
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.91
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.72
+        }
+      ],
+      "score": "12-stress-tension/scores-agir.json"
+    },
+    {
+      "id": "cadence-sous-contrainte",
+      "titre": "Cadence sous contrainte",
+      "famille": "Stress · 7/8 · chaîne de production",
+      "fichier": "12-stress-tension/cadence-sous-contrainte.mid",
+      "bpm": 138,
+      "temps": 112,
+      "pistes": 4,
+      "octets": 9105,
+      "lecture": "boucle",
+      "styleLab": "atelier",
+      "echo": 0.04,
+      "arrangement": [
+        {
+          "instrument": "marimba",
+          "volume": 0.79
+        },
+        {
+          "instrument": "orgue",
+          "volume": 0.65
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.95
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.77
+        }
+      ],
+      "score": "12-stress-tension/scores-agir.json"
+    },
+    {
+      "id": "protocole-de-fuite",
+      "titre": "Protocole de fuite",
+      "famille": "Stress · Poursuite · breakbeat synthétique",
+      "fichier": "12-stress-tension/protocole-de-fuite.mid",
+      "bpm": 174,
+      "temps": 160,
+      "pistes": 4,
+      "octets": 13385,
+      "lecture": "boucle",
+      "styleLab": "console",
+      "echo": 0.06,
+      "arrangement": [
+        {
+          "instrument": "meneur",
+          "volume": 0.83
+        },
+        {
+          "instrument": "piano",
+          "volume": 0.72
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.95
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.79
+        }
+      ],
+      "score": "12-stress-tension/scores-agir.json"
+    },
+    {
+      "id": "controle-inopine",
+      "titre": "Contrôle inopiné",
+      "famille": "Stress · Discrétion · tension procédurale",
+      "fichier": "12-stress-tension/controle-inopine.mid",
+      "bpm": 112,
+      "temps": 128,
+      "pistes": 4,
+      "octets": 5529,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.13,
+      "arrangement": [
+        {
+          "instrument": "cloche",
+          "volume": 0.72
+        },
+        {
+          "instrument": "piano",
+          "volume": 0.83
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.88
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.52
+        }
+      ],
+      "score": "12-stress-tension/scores-agir.json"
+    },
+    {
+      "id": "presence-hostile",
+      "titre": "Présence hostile",
+      "famille": "Stress · Tension sourde · menace robotique",
+      "fichier": "12-stress-tension/presence-hostile.mid",
+      "bpm": 92,
+      "temps": 128,
+      "pistes": 4,
+      "octets": 5437,
+      "lecture": "boucle",
+      "styleLab": "atelier",
+      "echo": 0.12,
+      "arrangement": [
+        {
+          "instrument": "cloche",
+          "volume": 0.67
+        },
+        {
+          "instrument": "orgue",
+          "volume": 0.66
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.94
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.71
+        }
+      ],
+      "score": "12-stress-tension/scores-agir.json"
+    },
+    {
+      "id": "calcul-critique",
+      "titre": "Calcul critique",
+      "famille": "Stress · 5/4 · énigme sous pression",
+      "fichier": "12-stress-tension/calcul-critique.mid",
+      "bpm": 126,
+      "temps": 120,
+      "pistes": 4,
+      "octets": 7985,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.075,
+      "arrangement": [
+        {
+          "instrument": "marimba",
+          "volume": 0.89
+        },
+        {
+          "instrument": "piano",
+          "volume": 0.76
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.9
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.57
+        }
+      ],
+      "score": "12-stress-tension/scores-agir.json"
     }
   ]
 }
