@@ -141,7 +141,7 @@ export function engineTab(room: Room, context: EngineTabContext): Node[] {
       ['Lampes gardant leur seul luminaire', ...perProfile(profile => plans[profile].culled)],
       ['Pire cas avec les projections', ...perProfile(profile => `${plans[profile].worstLights} / ${WORST_CASE[profile].lights}`)],
     ], 'lights'),
-    hint(`Soleil de la salle : ${yes(lighting.sun)}. Salle sombre (sans soleil, ambiance et soleils d’ambiance sous 0,4 au total) : ${yes(lighting.dark)}. Une lampe sans ombre éclaire « au sommet » en « Éco » et « Normal » : lumière diffuse calculée aux sommets, sans reflet ni ombre, hors du budget par pixel (${FIXED_LIGHTS} à la fois ; « Qualité » garde ses reflets dans son budget et y met le reste). Au-delà, une lampe garde son seul luminaire ; les places suivent le robot. La logique (capteurs, révélations) ignore ce partage.`),
+    hint(`Soleil de la salle : ${yes(lighting.sun)}. Salle sombre (sans soleil, ambiance et soleils d’ambiance sous 0,4 au total) : ${yes(lighting.dark)}. Une lampe de pièce sans ombre éclaire « au sommet » dans tous les profils : lumière diffuse calculée aux sommets, sans reflet ni ombre, hors du budget par pixel (${FIXED_LIGHTS} à la fois ; un spot garde ses reflets dans le budget de « Normal » et « Qualité »). Au-delà, une lampe garde son seul luminaire ; les places suivent le robot. La logique (capteurs, révélations) ignore ce partage.`),
 
     el('h3', {}, 'Ombres'),
     el('div', { className: 'level-columns' },

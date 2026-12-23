@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import * as T from 'three';
 import { describe, expect, it } from 'vitest';
-import { HEAD_LAMP_PENUMBRA, RANGE_SHARE, SPOT_PENUMBRA, coneFade, rangeWindow, visualAngle, visualRange } from '../src/content/light-shape';
+import { HEAD_LAMP_PENUMBRA, LAMP_CORE, lampFalloff, lampRange, RANGE_SHARE, SPOT_PENUMBRA, coneFade, rangeWindow, visualAngle, visualRange } from '../src/content/light-shape';
 import { createClosedRoom } from '../src/content/room-builder';
 import { type Entity } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
@@ -33,7 +33,10 @@ function rendered(entity: Entity) {
 function shown(light: T.PointLight | T.SpotLight, emitter: Emitter, point: [number, number, number]) {
   const delta = point.map((value, axis) => value - emitter.origin[axis]!);
   const distance = Math.hypot(...delta);
-  let share = rangeWindow(distance, light.distance);
+  // A point lamp (LUMIERE-3): the window of `lampFalloff`, without its core.
+  let share = (light as T.PointLight).isPointLight
+    ? lampFalloff(distance, light.distance) * (distance ** 2 + (LAMP_CORE * light.distance) ** 2) / distance
+    : rangeWindow(distance, light.distance);
   if (emitter.cone && (light as T.SpotLight).isSpotLight) {
     const spot = light as T.SpotLight;
     const cos = delta.reduce((sum, value, axis) => sum + value * emitter.cone!.direction[axis]!, 0) / distance;
@@ -95,8 +98,8 @@ describe('parité d’éclairage entre la logique et l’image', () => {
     expect(spot.penumbra).toBe(SPOT_PENUMBRA);
     expect(spot.distance).toBeCloseTo(7.5, 9);
     const point = rendered(lamp('p', 'point', 0.6, 4)) as T.PointLight;
-    expect(point.distance).toBeCloseTo(5, 9);
-    expect(point.shadow.camera.far).toBeCloseTo(5, 9);
+    expect(point.distance).toBeCloseTo(lampRange(4), 9);
+    expect(point.shadow.camera.far).toBeCloseTo(lampRange(4), 9);
     const emitter = lightEmitter(lamp('s', 'spot', 0.5, 6), [0, 2, 0]);
     expect(emitter.range).toBe(6);
     expect(emitter.cone!.angle).toBe(0.5);

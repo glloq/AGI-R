@@ -4,12 +4,12 @@ import type { Entity } from '../content/room';
 import { CAPSULE_LAMP, capsuleToWorld } from '../content/capsule';
 import { followPlan, LIGHT_BUDGET, planLights, type LightPlan, type LightProfile } from '../content/light-budget';
 import { pointShadowSide } from '../core/graphics-profiles';
-import { DUCT_LIGHT_MARK, gridRoom, roomGrid, type RoomGrid } from './room-mask';
+import { DUCT_LIGHT_MARK, gridRoom, roomGrid, storeyAt, storeyFloor, type RoomGrid } from './room-mask';
 
 /** The strip lights of a duct (floor-plan-ducts.ts). */
 const DUCT_LIGHT = /^plan-duct-.+-light-\d+$/;
 import { FIXED_DECAY, patchScene, writeFixedLights, type FixedLight } from './fixed-lights';
-import { SPOT_PENUMBRA, visualAngle, visualRange } from '../content/light-shape';
+import { LAMP_UP, lampGain, lampRange, SPOT_PENUMBRA, visualAngle, visualRange } from '../content/light-shape';
 import { lightDirection } from '../runtime/lighting';
 import type { World } from '../runtime/world';
 import type { GlowLamp } from './lamp-glows';
@@ -43,6 +43,8 @@ interface RoomLight {
   readonly wantsShadow: boolean;
   /** A spot with a shadow carries a clue (shadow puzzles): always lit, always casting. */
   readonly clue: boolean;
+  /** A point lamp: soft, lit at the vertices without a shadow (light-budget.ts). */
+  readonly point: boolean;
   /** Lights the renderer counts together (kind and shadow): swaps happen inside a group. */
   readonly group: string;
   /** Room of the floor plan it hangs in (index + 1, 0 outside or without a plan). */
@@ -85,7 +87,7 @@ export class RoomLights {
   private map = 512;
   private followed?: { room: number; x: number; z: number };
 
-  constructor(private readonly scene: T.Scene, world: World) {
+  constructor(private readonly scene: T.Scene, private readonly world: World) {
     const plan = world.room.floorPlan;
     if (plan?.rooms.length) this.grid = roomGrid(plan);
     for (const entity of world.room.entities) {
@@ -99,6 +101,13 @@ export class RoomLights {
     }
   }
 
+  /** Height of a lamp above the floor of its storey (m). */
+  private heightOf(entity: Entity) {
+    const y = entity.position[1];
+    const plan = this.world.room.floorPlan;
+    return this.grid && plan ? y - storeyFloor(plan, storeyAt(this.grid.fold, y)) : y;
+  }
+
   /** The Three.js light of a lamp entity, added to the scene unseen (the budget shows it). */
   private create(entity: Entity): RoomLight | undefined {
     const mechanism = entity.mechanism;
@@ -106,8 +115,12 @@ export class RoomLights {
     const scene = this.scene;
     const color = new T.Color(entity.color);
     let light: T.PointLight | T.SpotLight;
+    const duct = DUCT_LIGHT.test(entity.id);
+    const up = !duct && (mechanism.style === 'ceiling' || mechanism.style === 'strip' || entity.structure === 'light') ? LAMP_UP : 1;
     let spot: FixedLight['spot'];
-    const reach = visualRange(mechanism.range);
+    // The plan's own lamps reach the floor, as bright, whatever the height of their room (LUMIERE-3).
+    const range = entity.structure === 'light' ? Math.max(mechanism.range, this.heightOf(entity)) : mechanism.range;
+    const reach = mechanism.kind === 'spot' ? visualRange(range) : lampRange(range);
     if (mechanism.kind === 'spot') {
       // Wider than the logical cone and range: their limits fall in the middle of the fade.
       const angle = visualAngle(mechanism.angle, SPOT_PENUMBRA);
@@ -122,7 +135,7 @@ export class RoomLights {
       // The cone as the renderer gives it to its shaders (WebGLLights: coneCos, penumbraCos).
       spot = { axis: new T.Vector3(dx, dy, dz).normalize(), coneCos: Math.cos(angle), penumbraCos: Math.cos(angle * (1 - SPOT_PENUMBRA)) };
     } else {
-      const point = new T.PointLight(color, 0, reach, DECAY);
+      const point = new T.PointLight(color, 0, reach, up);
       // A point light's shadow is a cube (six views): rendered only when something moved.
       point.shadow.bias = -0.002;
       point.shadow.normalBias = 0.03;
@@ -137,11 +150,10 @@ export class RoomLights {
     scene.add(light);
     const room = this.grid ? gridRoom(this.grid, entity.position[0], entity.position[2], entity.position[1]) : 0;
     // A strip of a duct lights only its duct (RENDU-3): marked for both paths.
-    const duct = DUCT_LIGHT.test(entity.id);
     light.userData.agiDuctLight = duct;
     return {
-      entity, light, room, fixed: false, still: { position: light.position, color: new T.Color(), range: reach, spot, room: room + (duct ? DUCT_LIGHT_MARK : 0) },
-      intensity: mechanism.intensity * CANDELA_PER_POWER[mechanism.kind],
+      entity, light, room, fixed: false, still: { position: light.position, color: new T.Color(), range: reach, spot, up, room: room + (duct ? DUCT_LIGHT_MARK : 0) },
+      intensity: mechanism.intensity * CANDELA_PER_POWER[mechanism.kind] * (mechanism.kind === 'point' ? lampGain(range) * range / mechanism.range : 1), point: mechanism.kind === 'point',
       wantsShadow: mechanism.shadows, clue: mechanism.kind === 'spot' && mechanism.shadows,
       group: `${mechanism.kind}|${mechanism.shadows}`,
     };
@@ -225,15 +237,15 @@ export class RoomLights {
    * casting, as strong as the World says (`Capsules.lamp`). It shares the room lights' budget and fixed path; the light puzzles never see it (the World does not read it).
    */
   private addCapsule(scene: T.Scene, entity: Entity) {
-    const reach = CAPSULE_LIGHT.range;
-    const light = new T.PointLight(new T.Color(CAPSULE_LIGHT.color), 0, reach, DECAY);
+    const reach = lampRange(CAPSULE_LIGHT.range);
+    const light = new T.PointLight(new T.Color(CAPSULE_LIGHT.color), 0, reach, 1);
     light.position.set(...capsuleToWorld(entity, CAPSULE_LAMP));
     light.visible = false;
     scene.add(light);
     const room = this.grid ? gridRoom(this.grid, light.position.x, light.position.z, light.position.y) : 0;
     this.lights.push({
       entity, light, room, fixed: false, capsule: true, still: { position: light.position, color: new T.Color(), range: reach, room },
-      intensity: CAPSULE_LIGHT.intensity * CANDELA_PER_POWER.point, wantsShadow: false, clue: false, group: 'point|false',
+      intensity: CAPSULE_LIGHT.intensity * CANDELA_PER_POWER.point * lampGain(CAPSULE_LIGHT.range), wantsShadow: false, clue: false, point: true, group: 'point|false',
     });
   }
 

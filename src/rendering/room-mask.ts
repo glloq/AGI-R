@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { inRoom, litShafts, roomRects, roomTint } from '../content/room-rects';
+import { LAMP_CORE } from '../content/light-shape';
 import type { Entity, FloorPlan } from '../content/room';
 import { patchShader } from './shader-patch';
 import type { FaceTest } from './subdivide';
@@ -701,6 +702,16 @@ const ductCut = (room: string) => `
 			directLight.visible = directLight.visible && agiOpenAir > 0.5;
 		}
 #endif`;
+/** The decay of a point light is free in this law: `RoomLights` writes there its share upwards (`LAMP_UP`). */
+const LAMP_LAW = `
+		{ // Its own block: Three.js repeats the loop's body, one lamp after the other.
+		vec3 agiToLamp = pointLight.position - geometryPosition;
+		float agiAway = length( agiToLamp );
+		float agiSoft = max( 0.0, 1.0 - pow2( agiAway / pointLight.distance ) );
+		directLight.direction = agiToLamp / max( agiAway, 0.0001 );
+		directLight.color = pointLight.color * ( mix( pointLight.decay, 1.0, clamp( dot( agiToLamp, ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ) + 0.5, 0.0, 1.0 ) ) * agiSoft * agiSoft * agiAway / ( agiAway * agiAway + pow2( pointLight.distance ) * ${(LAMP_CORE ** 2).toFixed(6)} ) );
+		directLight.visible = agiSoft > 0.0;
+		}`;
 function maskedLights() {
   const chunk = T.ShaderChunk.lights_fragment_begin;
   const point = 'getPointLightInfo( pointLight, geometryPosition, directLight );';
@@ -711,7 +722,8 @@ function maskedLights() {
   return chunk
     .replace(start, start + rooms(`float agiFragmentCell = agiCellAt( vAgiWorld + inverseTransformDirection( normal, viewMatrix ) * ${AHEAD.toFixed(2)} );\nfloat agiFragmentRoom = mod( agiFragmentCell, ${DUCT_CELL.toFixed(1)} );${DUCT_AIR}`))
     // A light of another room is cut: no shadow lookup (\`visible\`) and no lighting term for it.
-    .replace(point, point + rooms('\t\tdirectLight.color *= agiLit( agiPointRooms[ i ], agiFragmentRoom );\n\t\tdirectLight.visible = directLight.visible && agiLit( agiPointRooms[ i ], agiFragmentRoom ) > 0.5;' + ductCut('agiPointRooms[ i ]')
+    // A room's lamp: the soft law of light-shape.ts (`lampFalloff`), the one of the vertices.
+    .replace(point, LAMP_LAW + rooms('\t\tdirectLight.color *= agiLit( agiPointRooms[ i ], agiFragmentRoom );\n\t\tdirectLight.visible = directLight.visible && agiLit( agiPointRooms[ i ], agiFragmentRoom ) > 0.5;' + ductCut('agiPointRooms[ i ]')
       // A strip light of a duct (RENDU-3) lights only over its duct: the room gets it through the mouths.
       + `\n\t\tif ( fract( agiPointRooms[ i ] ) > 0.3 && agiFragmentCell < ${(DUCT_CELL - 0.5).toFixed(1)} ) directLight.color = vec3( 0.0 );`))
     .replace(spot, `${spot}

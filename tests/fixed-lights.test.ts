@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { describe, expect, it } from 'vitest';
 import { FIXED_LIGHTS, followPlan, planLights } from '../src/content/light-budget';
-import { SPOT_PENUMBRA, visualAngle, visualRange } from '../src/content/light-shape';
+import { lampFalloff, lampGain, lampRange, SPOT_PENUMBRA, visualAngle, visualRange } from '../src/content/light-shape';
 import { createClosedRoom } from '../src/content/room-builder';
 import { type Entity } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
@@ -141,6 +141,18 @@ describe('chemin fixe : correctif des matériaux éclairés', () => {
     expect(new T.PointLight('#fff', 1, 6, FIXED_DECAY).decay).toBe(FIXED_DECAY);
   });
 
+  it('une lampe de pièce éclaire en douceur : ni disque blanc tout près, ni bord net au bout (LUMIERE-3)', () => {
+    const range = 3;
+    const at = (distance: number) => lampGain(range) * lampFalloff(distance, lampRange(range));
+    // Before, twenty times the light of the floor at 20 cm; now it never passes four times it.
+    const brightest = Math.max(...Array.from({ length: 60 }, (_, step) => at(0.05 * (step + 1))));
+    expect(brightest / at(2.5)).toBeLessThan(4);
+    expect(at(0.1)).toBeLessThan(brightest);
+    expect(at(lampRange(range))).toBe(0);
+    // The end fades: under 1 % of the brightest in the last tenth.
+    expect(at(lampRange(range) * 0.95) / brightest).toBeLessThan(0.01);
+  });
+
   it('n’écrit que les lampes allumées, dans l’ordre, et s’arrête à la taille de la table', () => {
     const { shader } = compiled();
     const lamp = (x: number, power: number) => ({ position: new T.Vector3(x, 2, 0), color: new T.Color(power, power, power), range: 6, room: 0 });
@@ -155,7 +167,7 @@ describe('chemin fixe : correctif des matériaux éclairés', () => {
     writeFixedLights([{ ...lamp(0, 1), spot: { axis: new T.Vector3(0, -1, 0), coneCos: 0.8, penumbraCos: 0.9 }, room: 2 }, lamp(1, 1)]);
     const shapes = shader.uniforms.agiFixedShape!.value as T.Vector4[];
     expect(shapes[0]!.toArray()).toEqual([6, 0.8, 0.9, 2]);
-    expect(shapes[1]!.toArray()).toEqual([6, -2, -2, 0]);
+    expect(shapes[1]!.toArray()).toEqual([6, -2, 1, 0]);
     writeFixedLights([]);
     expect(shader.uniforms.agiFixedCount!.value).toBe(0);
   });
@@ -175,7 +187,7 @@ function room(...extra: Entity[]) {
 const visibleLights = (scene: T.Scene) => scene.children.filter(child => (child as T.Light).isLight && child.visible).length;
 
 describe('lampes de la salle sur le chemin fixe', () => {
-  it('Éco : aucune lumière Three.js pour une lampe sans ombre, toutes allumées ; Normal et Qualité les gardent par pixel', () => {
+  it('Éco : aucune lumière Three.js pour une lampe sans ombre, toutes allumées ; Normal et Qualité ne gardent par pixel que le spot (LUMIERE-3)', () => {
     const { lights, scene, world } = room(light('a', 'point', false, -1), light('b', 'point', false, 1), light('c', 'spot', false, 2));
     const { shader } = compiled();
     lights.setBudget('eco', true);
@@ -187,16 +199,14 @@ describe('lampes de la salle sur le chemin fixe', () => {
     expect(shader.uniforms.agiFixedCount!.value).toBe(3);
     lights.setBudget('normal', true);
     lights.update(world);
-    expect(visibleLights(scene)).toBe(3);
-    expect(lights.fixedCount).toBe(0);
+    expect(visibleLights(scene)).toBe(1);
+    expect(lights.fixedCount).toBe(2);
     lights.setBudget('fluid', true);
     lights.update(world);
-    expect(visibleLights(scene)).toBe(3);
-    expect(lights.fixedCount).toBe(0);
+    expect(visibleLights(scene)).toBe(1);
+    expect(lights.fixedCount).toBe(2);
     lights.prepare(scene);
-    expect(shader.uniforms.agiFixedCount!.value).toBe(0);
-    // The decor is cut for the fixed lamps only in the profiles that have some.
-    expect(lights.fixable).toEqual([]);
+    expect(shader.uniforms.agiFixedCount!.value).toBe(2);
     lights.setBudget('eco', true);
     expect(lights.fixable.length).toBe(3);
   });
@@ -220,8 +230,8 @@ describe('lampes de la salle sur le chemin fixe', () => {
     expect(lights.fixedCount).toBe(2);
     expect(shader.uniforms.agiFixedCount!.value).toBe(1);
     const colors = shader.uniforms.agiFixedColor!.value as T.Vector3[];
-    // Colour times candela (4 × 9 for a point lamp), like the Three.js light it replaces.
-    expect(colors[0]!.x).toBeCloseTo(new T.Color('#fff4e0').r * 36, 5);
+    // Colour times candela (4 × 9 for a point lamp), brought to the soft law (`lampGain`).
+    expect(colors[0]!.x).toBeCloseTo(new T.Color('#fff4e0').r * 36 * lampGain(6), 5);
     expect(lights.update(world)).toBe(false);
     // The editor's « everything lit » preview lights the second one.
     expect(lights.update(world, true)).toBe(true);

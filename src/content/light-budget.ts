@@ -15,13 +15,15 @@ export const LIGHT_BUDGET: Readonly<Record<LightProfile, { readonly dynamic: num
  * Lamps the fixed path lights at once, in every profile: the size of its uniform arrays, so
  * that switching or swapping one never compiles a shader.
  */
-export const FIXED_LIGHTS = 8;
+export const FIXED_LIGHTS = 16;
 
 export interface PlannedLight {
   /** A spot with a shadow: the room's shadow clue, always lit and casting. */
   readonly clue: boolean;
   /** The light asks for a shadow (granted by the budget unless it is the clue spot). */
   readonly wantsShadow: boolean;
+  /** A point lamp (a room's lamp): without a shadow, it is lit at the vertices in every profile (LUMIERE-3). */
+  readonly point?: boolean;
 }
 
 /** What a profile gives each light (same order as the input) and who else gets a shadow. */
@@ -68,7 +70,9 @@ export function planLights(lights: readonly PlannedLight[], profile: LightProfil
     }
     // A lamp without a shadow never moves a shadow: Éco lights it by the fixed path (ADR 0045 § 4).
     // Normal and Qualité keep its highlights, within their dynamic budget (docs/61 § GR-2).
-    const on = dynamic > 0 && (item.wantsShadow || fullLook(profile) || !fixedPath);
+    // A room's point lamp is soft (light-shape.ts `lampFalloff`): it shows the same at the vertices,
+    // and all the lamps of a room are drawn alike.
+    const on = dynamic > 0 && (item.wantsShadow || !fixedPath || (fullLook(profile) && !item.point));
     if (on) dynamic--;
     // Any lamp without a dynamic slot is lit by the fixed path rather than left out.
     const still = !on && fixedLeft > 0;
@@ -128,7 +132,7 @@ export function followPlan(lights: readonly (PlannedLight & { readonly group: st
 export function plannedLights(entities: readonly Entity[]) {
   return entities.flatMap(entity => {
     const mechanism = entity.mechanism;
-    if (mechanism?.type === 'capsule') return mechanism.light ? [{ entity, clue: false, wantsShadow: false }] : [];
-    return mechanism?.type === 'light' ? [{ entity, clue: mechanism.kind === 'spot' && mechanism.shadows, wantsShadow: mechanism.shadows }] : [];
+    if (mechanism?.type === 'capsule') return mechanism.light ? [{ entity, clue: false, wantsShadow: false, point: true }] : [];
+    return mechanism?.type === 'light' ? [{ entity, clue: mechanism.kind === 'spot' && mechanism.shadows, wantsShadow: mechanism.shadows, point: mechanism.kind === 'point' }] : [];
   });
 }
