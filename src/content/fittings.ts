@@ -25,7 +25,7 @@ export const SIDE_LABELS: Record<FittingSide, string> = { front: 'Devant', back:
 /** What an option is for, where its name does not say it. */
 export const FITTING_HINTS: Partial<Record<FittingKind, string>> = {
   beacon: 'Vert : la machine travaille. Orange : elle attend une pièce, ou de la place pour la sienne. Rouge : elle est arrêtée.',
-  desk: 'Un écran sur pied devant la machine : un décor, il ne commande rien. Pour un vrai bouton, « + Arrêt de la ligne ».',
+  desk: 'Un écran sur pied devant la machine : il arrête R-01, mais ne commande rien. Pour un vrai bouton, « + Arrêt de la ligne ».',
   guard: 'Une grille sur toute la largeur, posée au sol : un décor, la machine arrête déjà R-01.',
 };
 

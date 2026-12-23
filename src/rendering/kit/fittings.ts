@@ -1,5 +1,5 @@
 import { isPort } from '../../content/fitting-kinds';
-import { beltPlace, MOTOR, motorPlace, cabinetSize, sideOf, FOOT_HIGH, fittingPlace, type Fitting, type PortKind } from '../../content/fitting-place';
+import { beltPlace, DESK, MOTOR, motorPlace, cabinetSize, sideOf, FOOT_HIGH, fittingPlace, type Fitting, type PortKind } from '../../content/fitting-place';
 import type { Entity } from '../../content/room';
 import { Mesher, rgb, type RGB, type Vec3 } from './mesher';
 import { black, darkSteel, hazard, skin, steel, white } from './parts';
@@ -64,7 +64,7 @@ function cabinet(m: Mesher, at: Readonly<Vec3>, way: number, [w, h, d]: Readonly
 /** A screen on a foot, before the machine: three curves and three buttons, that command nothing. */
 function desk(m: Mesher, at: Readonly<Vec3>, way: number) {
   const [x, floor] = at, z = at[2] + way * 0.2;
-  m.box([x, floor + 0.015, z], [0.26, 0.03, 0.22], darkSteel);
+  m.box([x, floor + 0.015, z], [DESK[0], 0.03, 0.22], darkSteel);
   m.box([x, floor + 0.55, z - way * 0.03], [0.05, 1.06, 0.05], steel);
   m.box([x, floor + 1.2, z], [0.36, 0.28, 0.07], darkSteel);
   const front = z + way * (0.035 + skin), sign = way as 1 | -1;

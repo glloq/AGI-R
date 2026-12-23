@@ -88,15 +88,19 @@ export function placed(entity: Box, at: Readonly<V3>, normal: Readonly<V3>) {
 /** The box in the object's own axes: a quarter turn swaps its sides. */
 export const own = (entity: Box): V3 => (visualQuarterTurns(entity) % 2 ? [entity.size[2], entity.size[1], entity.size[0]] : [...entity.size] as V3);
 
-/** What the options add to the collisions of a machine: its cabinet, as wide as it is drawn. */
+/** The foot of a desk: how wide it is, how high its screen, and how far it stands out (m). */
+export const DESK: V3 = [0.26, 1.34, 0.32];
+/** What the options add to the collisions of a machine: its cabinet and its desk, as wide as they are drawn. */
 export function fittingBodies(entity: Entity): Entity[] {
-  const cabinet = fittable(entity) ? entity.fittings?.find(item => item.kind === 'cabinet') : undefined;
-  if (!cabinet || !entity.solid || entity.angle) return [entity];
+  const stands = fittable(entity) ? (entity.fittings ?? []).filter(item => item.kind === 'cabinet' || item.kind === 'desk') : [];
+  if (!stands.length || !entity.solid || entity.angle) return [entity];
   const local = own(entity);
   const foot = footed(entity);
-  const size = cabinetSize(local, foot);
-  const { at, normal } = fittingPlace(cabinet, local, foot);
-  const box = placed(entity, at.map((value, axis) => value + normal[axis]! * size[2] / 2) as V3, normal);
   const swapped = visualQuarterTurns(entity) % 2 === 1;
-  return [entity, { id: `${entity.id}#cabinet`, label: entity.label, shape: 'box', color: entity.color, solid: true, position: box.at, size: swapped ? [size[2], size[1], size[0]] : size } as Entity];
+  return [entity, ...stands.map(item => {
+    const size = item.kind === 'desk' ? DESK : cabinetSize(local, foot);
+    const { at, normal } = fittingPlace(item, local, foot);
+    const box = placed(entity, [at[0], at[1] + (item.kind === 'desk' ? size[1] / 2 : 0), at[2] + normal[2] * size[2] / 2], normal);
+    return { id: `${entity.id}#${item.kind}`, label: entity.label, shape: 'box', color: entity.color, solid: true, position: box.at, size: swapped ? [size[2], size[1], size[0]] : [...size] } as Entity;
+  })];
 }

@@ -205,7 +205,7 @@ Ligne prête : `prefab:mold-line`, « Mouler et contrôler ».
 
 ## Pupitre et grille de protection (lot 35)
 
-Deux options de plus : `desk`, un écran sur pied, et `guard`, une grille jaune sur toute la largeur. Devant par défaut, ou derrière. Ce sont des décors, dans le mesh de la machine : ils ne commandent rien et n'arrêtent rien de plus. Une bouche au plafond n'en a pas.
+Deux options de plus : `desk`, un écran sur pied, et `guard`, une grille jaune sur toute la largeur. Devant par défaut, ou derrière. Ils sont dans le mesh de la machine et ne commandent rien ; R-01 contourne le pupitre, comme l'armoire. Une bouche au plafond n'en a pas. Dans l'atelier des cubes : une grille devant la perceuse et l'arrondisseuse, un pupitre devant le laser.
 
 ## Usine
 

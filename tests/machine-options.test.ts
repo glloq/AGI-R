@@ -103,7 +103,10 @@ describe('the options of a machine (USINE-3)', () => {
   it('may have a desk and a guard on the floor before it, that plug to nothing', () => {
     const [, fitted] = room([press({ fittings: [{ kind: 'desk' }, { kind: 'guard' }] })]).entities;
     expect(portsOf(fitted!)).toEqual([]);
-    expect(fittingBodies(fitted!)).toEqual([fitted]);
+    // R-01 goes round the desk; the guard is against the machine.
+    expect(fittingBodies(fitted!).map(item => item.id)).toEqual(['presse', 'presse#desk']);
+    const [, foot] = fittingBodies(fitted!);
+    expect(foot!.position[1] - foot!.size[1] / 2).toBeCloseTo(fitted!.position[1] - fitted!.size[1] / 2, 5);
     expect(fittingsFor(fitted!)).toEqual(expect.arrayContaining(['desk', 'guard']));
     expect(fittingsMesh([{ kind: 'desk' }, { kind: 'guard' }], [2, 1.5, 1.14]).triangles).toBeLessThan(400);
     // A mouth in the ceiling has no floor before it.
