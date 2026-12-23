@@ -24,7 +24,7 @@
 .fitting-row > .hint, .fitting-plug { grid-column: 1 / -1; margin: 0 0 4px 22px; }
 .fitting-plug { display: flex; align-items: center; gap: 6px; }
 .fitting-plug > :first-child { flex: 1 1 auto; min-width: 0; }
-[data-parts-settings] .settings-slider { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
+.object-settings [data-parts-settings] .settings-slider, [data-parts-settings] .settings-slider { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) !important; }
 [data-parts-settings] .settings-slider select { width: 100%; }
 /* An option of a platform (docs/103): a fold whose title reads like the former heading. */
 .platform-fold > summary { cursor: pointer; font-size: 13px; font-weight: 600; }
