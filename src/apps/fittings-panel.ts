@@ -1,9 +1,11 @@
 import {
-  FITTING_LABELS, fittingsFor, isPort, otherEnd, plug, plugsOf, plugTargets, SIDE_LABELS, sidesFor, unplug, WAY_LABELS, withFitting, type FittingKind, type FittingSide, type PortKind, type Way,
+  FITTING_LABELS, fittingsFor, fixedPorts, isPort, needPorts, otherEnd, plug, plugsOf, plugTargets, SIDE_LABELS, sidesFor, unplug, WAY_LABELS, wayOf, withFitting, type FittingKind, type FittingSide, type PortKind, type Way,
 } from '../content/fittings';
 import { sideOf } from '../content/fitting-place';
 import { cuts, supplied, withoutSupply, withSupply } from '../content/fitting-supply';
+import { usualPorts } from '../content/fitting-usual';
 import { wirable, wire, wiringNote } from '../content/fitting-wiring';
+import { lacksSource, withPost } from '../content/post-place';
 import { FAULT_AFTER, withFault } from '../content/line-fault';
 import { withGuard } from '../content/line-guard';
 import { lineMembers, withLineStop } from '../content/line-stop';
@@ -15,6 +17,8 @@ import { el } from './dom';
 type RoomEdit = (change: (room: Room) => Room, select?: string) => void;
 /** The way chosen for the last tube, kept for the next one. */
 let way: Way = 'high';
+/** The points a machine seldom has, shown or not, kept from one machine to the next. */
+let othersOpen = false;
 /** What the last change did, on which object: the section is made again after each, and says it still. */
 let said: { readonly id: string; readonly text: string } | undefined;
 
@@ -24,7 +28,7 @@ let said: { readonly id: string; readonly text: string } | undefined;
  * One click lays the tube, one takes it off, each in one step of undo.
  */
 export function fittingsSection(entity: Entity, room: Room, edit: RoomEdit): HTMLElement {
-  const box = el('div', { className: 'platform-group fittings' }, el('span', { className: 'platform-label' }, 'Options et branchements'));
+  const box = el('div', { className: 'platform-group fittings' }, el('span', { className: 'platform-label' }, fixedPorts(entity.model ?? '').length ? 'Branchements' : 'Options et branchements'));
   box.dataset.fittings = entity.id;
   const status = el('p', { className: 'hint' }, said?.id === entity.id ? said.text : '');
   status.setAttribute('role', 'status');
@@ -61,6 +65,24 @@ export function fittingsSection(entity: Entity, room: Room, edit: RoomEdit): HTM
     if (isPort(kind)) row.append(plugRow(kind));
     return row;
   };
+  /** Where something this machine needs has no source: one click sets a post by it. */
+  const postRow = () => {
+    if (!lacksSource(room, entity)) return [];
+    const post = el('button', { type: 'button', className: 'platform-choice', title: 'Une borne de branchement près de cette machine, sur le même sol, et tout ce qu’il lui faut relié à elle. Une seule étape d’annulation.' }, '+ Borne, et tout brancher');
+    post.dataset.plugPost = '';
+    post.onclick = () => {
+      const made = withPost(now, entity.id, way);
+      if (typeof made === 'string') { status.textContent = made; return; }
+      change(current => { const next = withPost(current, entity.id, way); return typeof next === 'string' ? next : next.room; }, `Une borne posée. ${wiringNote(made)}`);
+    };
+    return [post];
+  };
+  const wayRow = () => {
+    const choice = el('select', {}, ...(['high', 'floor'] as const).map(value => el('option', { value, selected: value === way }, WAY_LABELS[value])));
+    choice.dataset.plugWay = '';
+    choice.onchange = () => { way = choice.value as Way; };
+    return el('label', { className: 'settings-slider' }, 'Les tuyaux passent', choice);
+  };
   const plugRow = (kind: PortKind) => {
     const plugs = plugsOf(room, entity, kind);
     if (plugs.length) {
@@ -76,24 +98,47 @@ export function fittingsSection(entity: Entity, room: Room, edit: RoomEdit): HTM
       return el('div', { className: 'fitting-plug' }, el('span', { className: 'fitting-to', title: `Relié à ${names}` }, `→ ${names}`), off);
     }
     const targets = plugTargets(room, entity, kind).slice(0, 12);
-    if (!targets.length) return el('p', { className: 'hint' }, 'Rien à brancher ici : posez une « Borne de branchement », ou cochez ce point sur une autre machine.');
+    if (!targets.length) return el('p', { className: 'hint' }, 'Rien à brancher ici : « + Borne, et tout brancher », ou cochez ce point sur une autre machine.');
     const to = el('select', {}, ...targets.map(({ entity: item, distance }) => el('option', { value: item.id }, `${item.label} (${distance.toFixed(1).replace('.', ',')} m)`)));
     to.setAttribute('aria-label', `Relier à : ${FITTING_LABELS[kind]}`);
     to.dataset.plugTo = kind;
     const on = el('button', { type: 'button' }, 'Brancher');
     on.dataset.plug = kind;
-    on.onclick = () => change(current => plug(current, entity.id, kind, to.value, way));
+    on.onclick = () => change(current => plug(current, entity.id, kind, to.value, wayOf(kind, way)));
     return el('div', { className: 'fitting-plug' }, to, on);
   };
+  // An object whose points are always there, given or taken: only what each is plugged to (lot 26).
+  const fixed = fixedPorts(entity.model ?? '');
+  if (fixed.length) {
+    box.append(...fixed.map(({ kind }) => el('div', { className: 'fitting-row' }, el('span', {}, FITTING_LABELS[kind]), plugRow(kind))));
+    if (needPorts(entity.model!).length) {
+      const every = el('button', { type: 'button', className: 'platform-choice', title: 'Chaque point va à la source la plus proche.' }, 'Tout brancher');
+      every.dataset.plugAll = 'one';
+      every.onclick = () => plugAll(() => [entity.id]);
+      box.append(el('div', { className: 'platform-choices' }, every, ...postRow()));
+    }
+    box.append(wayRow(), status);
+    return box;
+  }
   const one = el('button', { type: 'button', className: 'platform-choice', title: 'Chaque point de cette machine va à la source la plus proche ; si elle n’en a aucun, ceux qu’il lui faut d’habitude sont ajoutés.' }, 'Tout brancher');
   one.dataset.plugAll = 'one';
   one.onclick = () => plugAll(() => [entity.id]);
   const all = el('button', { type: 'button', className: 'platform-choice', title: 'La même chose pour toutes les machines du niveau, en une seule étape d’annulation.' }, 'Toutes les machines');
   all.dataset.plugAll = 'room';
   all.onclick = () => plugAll(wirable);
-  const quick = el('div', { className: 'platform-choices', role: 'group' }, one, all);
+  const quick = el('div', { className: 'platform-choices', role: 'group' }, one, all, ...postRow());
   quick.setAttribute('aria-label', 'Brancher en un clic');
-  box.append(quick, ...fittingsFor(entity).map(line));
+  // First what this machine has and what it usually runs on; the rest is one click away.
+  const belt = entity.mechanism?.type === 'conveyor';
+  const usual = usualPorts(entity);
+  const near = (kind: FittingKind) => belt || !isPort(kind) || usual.includes(kind) || !!entity.fittings?.some(item => item.kind === kind);
+  const kinds = fittingsFor(entity), others = kinds.filter(kind => !near(kind));
+  box.append(quick, ...kinds.filter(near).map(line));
+  if (others.length) {
+    const more = el('details', { className: 'fitting-more', open: othersOpen }, el('summary', {}, `Autres branchements (${others.length})`), ...others.map(line));
+    more.ontoggle = () => { othersOpen = more.open; };
+    box.append(more);
+  }
   // One line for each source that can cut the machine, whatever the number of its tubes.
   const sources = new Map<string, { readonly kind: PortKind; readonly label: string }>();
   for (const { kind } of entity.fittings ?? []) if (isPort(kind)) for (const tube of plugsOf(room, entity, kind)) {
@@ -106,12 +151,9 @@ export function fittingsSection(entity: Entity, room: Room, edit: RoomEdit): HTM
     check.onchange = () => change(current => (check.checked ? withSupply : withoutSupply)(current, entity.id, post));
     box.append(el('label', { className: 'fitting-supply', title: 'La machine ne marche que tant que cette source est en marche ; R-01 peut la couper. Le lien se lit et se change dans « Orchestrer ».' }, check, ` S’arrête quand on coupe « ${label} »`));
   }
-  if (entity.fittings?.some(item => isPort(item.kind))) {
-    const choice = el('select', {}, ...(['high', 'floor'] as const).map(value => el('option', { value, selected: value === way }, WAY_LABELS[value])));
-    choice.dataset.plugWay = '';
-    choice.onchange = () => { way = choice.value as Way; };
-    box.append(el('label', { className: 'settings-slider' }, 'Les tuyaux passent', choice));
-  }
+  if (entity.fittings?.some(item => isPort(item.kind))) box.append(wayRow());
+  // What is added at the ends of a machine goes along its belt, not on it.
+  if (belt) { box.append(status); return box; }
   box.append(el('span', { className: 'platform-label' }, 'Ajouter à cette machine'));
   const has = additionsOf(room, entity);
   /** One button for each: it adds it, or takes it off when the machine has it. */

@@ -267,6 +267,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       { value: 'kit:fork-arm', label: 'Gros bras à fourches', group: PALLETS },
       { value: 'kit:pallet-place', label: 'Emplacement de palette', group: PALLETS },
       { value: 'kit:pallet-stand', label: 'Pile de palettes', group: PALLETS },
+      { value: 'kit:agv-dock', label: 'Station de charge d’AGV', group: PALLETS },
     ],
     next: 'do',
   },

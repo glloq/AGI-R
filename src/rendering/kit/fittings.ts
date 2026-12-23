@@ -1,5 +1,5 @@
 import { isPort } from '../../content/fitting-kinds';
-import { cabinetSize, FOOT_HIGH, fittingPlace, type Fitting, type PortKind } from '../../content/fitting-place';
+import { beltPlace, MOTOR, motorPlace, cabinetSize, sideOf, FOOT_HIGH, fittingPlace, type Fitting, type PortKind } from '../../content/fitting-place';
 import { Mesher, rgb, type RGB, type Vec3 } from './mesher';
 import { black, darkSteel, hazard, skin, steel, white } from './parts';
 
@@ -14,18 +14,22 @@ import { black, darkSteel, hazard, skin, steel, white } from './parts';
 export const PORTS: Record<PortKind, { readonly radius: number; readonly tint: RGB }> = {
   power: { radius: 0.02, tint: hazard }, air: { radius: 0.02, tint: rgb('#3f86d6') }, water: { radius: 0.03, tint: rgb('#35a56a') },
   gas: { radius: 0.022, tint: rgb('#f2c230') }, extract: { radius: 0.105, tint: steel },
+  drain: { radius: 0.038, tint: rgb('#6f7a80') }, vacuum: { radius: 0.022, tint: rgb('#8e7cc3') }, oil: { radius: 0.018, tint: rgb('#e8792b') }, data: { radius: 0.012, tint: rgb('#4cd9ff') },
 };
+/** How round each point is: the wide one the most, the thin new ones less, since a post holds one of each. */
+const SIDES: Partial<Record<PortKind, number>> = { extract: 10, data: 4, vacuum: 5, oil: 5 };
 /** How far the stub goes back in (m). */
 const BACK = 0.16;
 
 export function port(m: Mesher, kind: PortKind, at: Readonly<Vec3>, normal: Readonly<Vec3>, back = BACK) {
   const { radius, tint } = PORTS[kind];
-  const axis = normal[1] ? 1 : 2;
+  const axis = normal[0] ? 0 : normal[1] ? 1 : 2;
   const way = normal[axis]!;
-  const collar = (from: number, to: number, r: number, color: RGB) => m.prism([...at], axis, at[axis]! + way * from, at[axis]! + way * to, r, kind === 'extract' ? 10 : 6, color);
-  if (kind === 'power') {
+  const collar = (from: number, to: number, r: number, color: RGB) => m.prism([...at], axis, at[axis]! + way * from, at[axis]! + way * to, r, SIDES[kind] ?? 6, color);
+  if (kind === 'power' || kind === 'data') {
     // A socket: a square box with its lid.
-    const size: Vec3 = axis === 1 ? [0.09, 0.05, 0.09] : [0.09, 0.09, 0.05];
+    const side = kind === 'power' ? 0.09 : 0.06;
+    const size: Vec3 = [side, side, side]; size[axis] = 0.05;
     const centre: Vec3 = [...at]; centre[axis] = at[axis]! + way * 0.005;
     m.box(centre, size, darkSteel);
   } else collar(-0.012, 0.018, radius * 1.45 + 0.012, darkSteel);
@@ -85,8 +89,25 @@ export function beaconLamps(fittings: readonly Fitting[] | undefined, size: Vec3
   });
 }
 
-export function fittingsMesh(fittings: readonly Fitting[], size: Vec3, foot = false): Mesher {
+/** The motor of a belt, on each side that has a point, with its points on its face. */
+export function motors(m: Mesher, fittings: readonly Fitting[], size: Vec3, axis: 'x' | 'z') {
+  for (const side of new Set(fittings.map(item => item.side ?? 'back'))) {
+    const [along, up, out] = MOTOR;
+    m.box(motorPlace(size, axis, side).at, axis === 'x' ? [along, up, out] : [out, up, along], rgb('#4f6f86'));
+  }
+  for (const fitting of fittings) if (isPort(fitting.kind)) { const { at, normal } = beltPlace(fitting, size, axis); port(m, fitting.kind, at, normal, 0); }
+}
+
+export function fittingsMesh(fittings: readonly Fitting[], size: Vec3, foot = false, open = false): Mesher {
   const m = new Mesher();
+  // The points of a machine with nothing behind them stand on a plate, from the ground up.
+  if (open && !foot) for (const side of ['front', 'back'] as const) {
+    const points = fittings.filter(item => isPort(item.kind) && item.kind !== 'extract' && sideOf(item) === side).map(item => fittingPlace(item, size).at);
+    if (!points.length) continue;
+    const left = Math.min(...points.map(at => at[0])) - 0.07, right = Math.max(...points.map(at => at[0])) + 0.07;
+    const top = Math.max(...points.map(at => at[1])) + 0.08, ground = -size[1] / 2;
+    m.box([(left + right) / 2, (top + ground) / 2, points[0]![2] - Math.sign(points[0]![2]) * 0.03], [right - left, top - ground, 0.05], darkSteel);
+  }
   // The points of an arm are on a small box behind its round foot, or in front of it.
   if (foot) for (const side of new Set(fittings.filter(item => isPort(item.kind)).map(item => fittingPlace(item, size, true).normal[2]))) {
     m.box([0.25 * size[0], (FOOT_HIGH - size[1]) / 2 + 0.03, side * (size[2] / 2 - 0.09)], [0.44 * size[0], FOOT_HIGH + 0.06, 0.18], darkSteel);

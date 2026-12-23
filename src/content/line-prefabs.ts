@@ -1,3 +1,4 @@
+import { usualFittings } from './fitting-usual';
 import type { Prefab } from './prefabs';
 import type { Entity } from './room';
 
@@ -6,7 +7,8 @@ import type { Entity } from './room';
  * at 50 cm, along x, and the machines astride them. To lengthen, to copy, to take a machine out of.
  */
 
-const part = (entity: Record<string, unknown>) => entity as unknown as Entity;
+/** A machine comes with its points, ready to be plugged. */
+const part = (made: Record<string, unknown>) => { const entity = made as unknown as Entity; return { ...entity, ...usualFittings(entity, entity.fittings) } as Entity; };
 const belt = (id: string, label: string, position: Entity['position'], size: Entity['size'], axis: 'x' | 'z', speed: number) =>
   part({ id, label, position, size, color: '#59636a', solid: true, model: 'conveyor', mechanism: { type: 'conveyor', axis, speed } });
 const exit = (id: string, label: string, position: Entity['position']) => part({ id, label, position, size: [0.6, 0.8, 0.8], color: '#4cd9ff', solid: false, mechanism: { type: 'part-exit' } });

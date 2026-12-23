@@ -18,16 +18,39 @@ export const fittable = (entity: Pick<Entity, 'model' | 'mechanism'>) => !!entit
 /** An arm turns over its foot: its options stay low, behind or in front of it, under its beams. */
 export const footed = (entity: Pick<Entity, 'mechanism'>) => entity.mechanism?.type === 'part-arm';
 
+/** A flat belt takes a motor on one of its sides, which holds its points (lot 26); one that slopes has none. */
+export const driven = (entity: Pick<Entity, 'mechanism' | 'slope' | 'tilt'>) => entity.mechanism?.type === 'conveyor' && !entity.slope && !entity.tilt;
+/** What a belt is plugged to. */
+export const BELT_PORTS = ['power', 'data'] as const satisfies readonly PortKind[];
+/** The motor of a belt: along it, up, and how far it stands out (m). */
+export const MOTOR: V3 = [0.3, 0.16, 0.13];
+/** The middle of that motor, near the end the belt goes to, and the way out of it, in the frame of the belt. */
+export function motorPlace([w, h, d]: Readonly<V3>, axis: 'x' | 'z', side: FittingSide): { at: V3; normal: V3 } {
+  const [run, across] = axis === 'x' ? [w, d] : [d, w];
+  const way = side === 'front' ? 1 : -1;
+  const along = Math.max(0, run / 2 - 0.35), out = way * (across + MOTOR[2]) / 2, y = h / 2 - 0.13;
+  return axis === 'x' ? { at: [along, y, out], normal: [0, 0, way] } : { at: [out, y, along], normal: [way, 0, 0] };
+}
+/** A point of a belt, on the face of its motor. */
+export function beltPlace({ kind, side }: Fitting, size: Readonly<V3>, axis: 'x' | 'z'): { at: V3; normal: V3 } {
+  const { at, normal } = motorPlace(size, axis, side ?? 'back');
+  const face = at.map((value, k) => value + normal[k]! * MOTOR[2] / 2) as V3;
+  face[axis === 'x' ? 0 : 2] += kind === 'data' ? -0.08 : 0.07;
+  return { at: face, normal };
+}
+
 /** Where a point is on its side, in shares of the box from its middle (along x; up, or along z on the top). */
 const SPOTS: Record<PortKind, readonly [number, number]> = {
   power: [0.1, -0.28], air: [0.2, -0.28], water: [0.3, -0.28], gas: [0.4, -0.28], extract: [0.28, 0.3],
+  // Under the others and between them, so that what goes up from one passes beside the next; the water that leaves is the lowest.
+  data: [0.05, -0.36], vacuum: [0.15, -0.36], oil: [0.25, -0.36], drain: [0.36, -0.42],
 };
 
 /** On an arm: along the back of its foot, and how high (m). */
-const FOOT_SPOTS: Record<PortKind, number> = { power: 0.12, air: 0.22, water: 0.32, gas: 0.42, extract: 0.28 };
+const FOOT_SPOTS: Record<PortKind, number> = { power: 0.12, air: 0.22, water: 0.32, gas: 0.42, extract: 0.28, data: 0.17, vacuum: 0.27, oil: 0.37, drain: 0.42 };
 export const FOOT_HIGH = 0.17;
 
-export const NORMALS: Record<FittingSide, V3> = { front: [0, 0, 1], back: [0, 0, -1], top: [0, 1, 0] };
+export const NORMALS: Record<FittingSide | 'left' | 'right', V3> = { left: [-1, 0, 0], right: [1, 0, 0], front: [0, 0, 1], back: [0, 0, -1], top: [0, 1, 0] };
 
 /** Where an option is on a machine of this size, in its own frame (its centre at 0), and the way it looks. */
 export function fittingPlace(fitting: Fitting, [w, h, d]: Readonly<V3>, foot = false): { at: V3; normal: V3 } {
@@ -48,7 +71,7 @@ export function fittingPlace(fitting: Fitting, [w, h, d]: Readonly<V3>, foot = f
 /** The closed cabinet of a machine of this size: width, height, and how far it stands out (m). */
 export const cabinetSize = ([w, h]: Readonly<V3>, foot = false): V3 => (foot ? [Math.min(0.5, 0.46 * w), Math.min(0.75, 0.42 * h), 0.18] : [Math.min(0.5, 0.4 * w), Math.min(0.85, 0.6 * h), 0.16]);
 
-export type Box = Pick<Entity, 'model' | 'mechanism' | 'size' | 'position' | 'yaw' | 'angle' | 'tilt'> & { readonly fittings?: readonly Fitting[] | undefined };
+export type Box = Pick<Entity, 'model' | 'mechanism' | 'slope' | 'size' | 'position' | 'yaw' | 'angle' | 'tilt'> & { readonly fittings?: readonly Fitting[] | undefined };
 
 export const round = (value: number) => Math.round(value * 1e4) / 1e4;
 export function placed(entity: Box, at: Readonly<V3>, normal: Readonly<V3>) {

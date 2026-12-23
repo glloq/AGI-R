@@ -4,7 +4,7 @@ Demande de greg (2026-12-23) : des machines de production pour les cubes, une ar
 
 ## Options sur le mesh
 
-- Champ facultatif `fittings` d'une machine (`part-station`, `part-source`) : `cabinet`, `power`, `extract`, `gas`, `water`, `air`, `beacon`, chacun avec un côté (`back`, `front`, `top`). Pas de migration.
+- Champ facultatif `fittings` d'une machine (`part-station`, `part-source`) : `cabinet`, `power`, `extract`, `gas`, `water`, `air`, `drain`, `vacuum`, `oil`, `data`, `beacon`, chacun avec un côté (`back`, `front`, `top`). Pas de migration.
 - Dessin : `rendering/kit/fittings.ts`, ajouté à la géométrie de la machine (`machine-rig.ts`). Aucun appel de dessin en plus, environ 330 triangles pour tout, rien si aucune option.
 - L'armoire est fermée : son intérieur reste à faire. Elle arrête R-01 (`fitting-place.ts`, `fittingBodies`).
 - Inspecteur, « Options et branchements » : une case et un côté par option, puis, pour chaque point, la liste des objets qui ont le même (le plus proche d'abord) et « Brancher » / « Débrancher ». Un choix « par le haut » ou « par le sol ».
@@ -13,9 +13,51 @@ Demande de greg (2026-12-23) : des machines de production pour les cubes, une ar
 
 - `content/fittings.ts`, pur : `portsOf` dit où sont les points d'un objet, `plug` pose un câble ou un tuyau ordinaire (les mêmes que l'outil Tracés, modifiables ensuite), en une étape d'annulation.
 - Le tracé suit sa machine : déplacée, tournée, agrandie, ou point changé de côté (`followPlug`, appelé par `tube-follow.ts`). Une option retirée emporte son tracé.
-- Sources : la **borne de branchement** (`utility-post`) a les cinq points. Le tableau de disjoncteurs, le compresseur, la bouteille de gaz, la cuve, la citerne, la pompe et le ventilateur centrifuge ont chacun le leur.
+- Sources : la **borne de branchement** (`utility-post`) a les neuf points. Le tableau de disjoncteurs, le compresseur, la bouteille de gaz, la cuve, la citerne, la pompe et le ventilateur centrifuge ont chacun le leur.
 - Rien ne circule dedans : la marche des machines reste dans les fils d'Orchestrer.
 - Un niveau peut avoir 64 tracés au lieu de 32 ; ils restent dessinés en un seul mesh.
+
+## Tous les branchements prévus (lot 25)
+
+Demande de greg (2026-12-23, 20 h 01) : « chercher à prévoir tous les branchements ».
+
+- Quatre points de plus : **réseau** (`data`), **évacuation d'eau** (`drain`), **vide** (`vacuum`, les ventouses) et **huile hydraulique** (`oil`). Chacun a sa couleur, son tuyau et sa hauteur ; l'évacuation passe toujours par le sol.
+- Une machine posée, seule ou avec une ligne prête, a tout de suite les points qu'elle utilise d'habitude (table `content/fitting-usual.ts`, une ligne par machine). Rien n'est branché : un point seul ne coûte que ses triangles, dans le même dessin, et n'agit sur rien.
+
+| Machines | Points |
+|---|---|
+| Lavage | électricité, extraction, eau, évacuation |
+| Perceuse | électricité, air, eau, évacuation |
+| Refroidissement | électricité, eau, évacuation |
+| Broyeur, arrondisseuse | électricité, extraction, huile |
+| Presse | électricité, air, huile |
+| Peinture | électricité, extraction, air |
+| Four, soudure | électricité, extraction, gaz |
+| Marqueur laser | électricité, extraction, réseau |
+| Étiqueteuse, assemblage | électricité, air, réseau |
+| Portique de contrôle, balance | électricité, réseau |
+| Mise en carton | électricité, air, vide |
+| Déballeuse | électricité, extraction, vide |
+| Bras de palettisation / à fourches | électricité, réseau, vide / huile |
+| Cercleuse ; polissage | électricité, air ; électricité, extraction |
+| Filmeuse, élévateur | électricité |
+| Pousseur, butée | air |
+
+- La borne a les neuf points : quatre devant, quatre sur ses côtés, l'extraction dessus. La baie serveur, la baie de calcul et le panneau de brassage donnent le réseau ; le transformateur et l'onduleur, l'électricité ; la grille de caniveau, l'évacuation.
+- Presse, élévateur et pousseur n'ont rien derrière leurs points : une petite plaque les porte (`open` du modèle).
+- Dans la fiche, les points habituels de la machine sont en tête, les autres repliés sous « Autres branchements ».
+- Un niveau déjà fait garde ses machines telles quelles. La limite de 64 tracés reste : une grande ligne ne se branche pas forcément en entier.
+
+## Tapis, station de charge et terminal (lot 26)
+
+- Un **tapis plat** peut avoir un **moteur** sur le côté, près de son arrivée, avec deux points : électricité et réseau. Il se coche dans la fiche du tapis, « Options et branchements ». Les tapis des lignes prêtes l'ont déjà ; un tapis posé seul n'en a pas, car un niveau peut en avoir beaucoup, et « Toutes les machines » n'en ajoute pas.
+- Le moteur suit la longueur, la largeur et le sens du tapis, et son tuyau avec lui. Il est dans le modèle du tapis : aucun appel de dessin en plus. Un tapis en pente n'en a pas ; un tronçon plat d'un tapis tracé par points garde le sien quand la ligne est modifiée.
+- **Station de charge d'AGV** (`agv-dock`) : un meuble devant lequel un véhicule s'arrête ; l'attente est une étape de son trajet. Avec le **terminal de ligne**, elle se branche comme une machine (électricité, réseau).
+- La fiche d'une borne ou d'une autre source montre maintenant ses points, et ce qui est branché sur chacun.
+
+## Une borne en un clic (lot 27)
+
+Quand un point de la machine n'a aucune source dans le niveau, « + Borne, et tout brancher » en pose une près d'elle (`content/post-place.ts`) : sur le même sol, à l'écart des objets, du même côté des murs, ses points tournés vers la machine, qui est reliée dans la même étape d'annulation. S'il n'y a pas de place, la fiche le dit. La borne sert ensuite aux machines voisines avec « Tout brancher ».
 
 ## Capteurs de pièces
 
@@ -142,8 +184,10 @@ La première finit la ligne de tri et d'emballage, la seconde commence la ligne 
 
 Un marqueur laser suit le refroidissement (étape 7 ; le terminal en montre neuf). Quatre bornes contre le mur nord, douze branchements, quatre armoires (broyeur, four et les deux bras), et un capteur à la sortie du marquage qui allume le voyant « Palettisation » du terminal et fait avancer un compteur.
 
+Les deux tapis de la chaîne ont leur moteur, et le terminal, l'électricité et le réseau (lot 27).
+
 ## Limites
 
-- Les palettes et les véhicules n'ont pas d'options.
+- Les palettes et les véhicules n'ont pas d'options ; un véhicule se branche par sa station de charge.
 - Une machine tournée d'un angle libre garde ses points, mais l'outil Tracés ne retrouve pas leur face si on modifie ensuite le tuyau à la main.
 - Une source supprimée laisse son tuyau en place, comme pour les autres tracés.

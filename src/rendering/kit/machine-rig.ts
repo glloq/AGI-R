@@ -38,6 +38,8 @@ export interface Model {
   readonly whole?: true;
   /** What moves it: the way it goes, the hand it brings to a piece, or its hatch alone; else its work. */
   readonly does?: 'travels' | 'reaches' | 'opens';
+  /** Nothing of it is behind its points: they are on a small stand of their own. */
+  readonly open?: true;
   /** The nearest its hand comes to its foot (m). */
   readonly nearest?: number;
   build(color: string, shape?: PartShape): Mesher[];
@@ -160,7 +162,7 @@ export class Machine implements KitRig {
     model.pose(REST, this.frames);
     for (const frame of this.frames) frame.premultiply(this.fit.matrix);
     // Its options are one more part, already in the box of the object, that never moves.
-    const options = spec.fittings?.length ? fittingsMesh(spec.fittings, spec.size, model.does === 'reaches') : undefined;
+    const options = spec.fittings?.length ? fittingsMesh(spec.fittings, spec.size, model.does === 'reaches', model.open) : undefined;
     const added = options ? [options] : [];
     // The lamps of its column shine in turn: a part each.
     this.lamps = beaconLamps(spec.fittings, spec.size).map(({ mesh, at }) => ({ mesh, at, frame: place(new Matrix4(), ...at, X, 0, HIDDEN) }));

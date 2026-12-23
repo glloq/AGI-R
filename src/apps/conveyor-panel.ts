@@ -3,6 +3,8 @@ import { LINE_DEFAULTS, LINE_LIMITS, LINE_SIDES, lineOfPiece, withConveyorLine, 
 import { CONVEYOR_FORMATS, CONVEYOR_LIMITS, conveyorFormat, conveyorSize, withConveyorSize, withConveyorTurned, type ConveyorSize } from '../content/conveyor-size';
 import { withBeltStyle } from '../content/conveyor-look';
 import { beltLookRow } from './belt-look-panel';
+import { driven } from '../content/fitting-place';
+import { fittingsSection } from './fittings-panel';
 import { el } from './dom';
 
 type Update = (id: string, change: (entity: Entity) => Entity, live?: boolean) => void;
@@ -15,14 +17,14 @@ const SLIDERS: readonly [keyof ConveyorSize, string][] = [['length', 'Longueur']
  * width and height in metres, and a quarter turn. The model follows (legs every 1,6 m at most,
  * the scrolling belt as wide as the bed); speed and way stay in the conveyor's own fields.
  */
-export function conveyorSection(entity: Entity, update: Update): HTMLElement {
+export function conveyorSection(entity: Entity, update: Update, room?: Room, edit?: RoomEdit): HTMLElement {
   const section = el('section', { className: 'form-settings platform-settings conveyor-settings' },
     el('h3', { title: 'Le modèle suit en mètres : des pieds tous les 1,6 m au plus, la bande qui défile sur toute la longueur. Sous 20 cm de haut, il descend jusqu’au sol.' }, 'Convoyeur'));
   section.dataset.formSettings = 'conveyor';
   const change = (make: (item: Entity) => Entity, live = false) => {
     let next: Entity | undefined;
     update(entity.id, item => (next = make(item)), live);
-    if (!live && next) section.replaceWith(conveyorSection(next, update));
+    if (!live && next) section.replaceWith(conveyorSection(next, update, room && { ...room, entities: room.entities.map(item => (item.id === entity.id ? next! : item)) }, edit));
   };
   const current = conveyorFormat(entity);
   const formats = CONVEYOR_FORMATS.map(format => {
@@ -70,6 +72,8 @@ export function conveyorSection(entity: Entity, update: Update): HTMLElement {
   turn.title = 'La bande porte selon l’autre axe ; longueur et largeur restent';
   turn.onclick = () => change(withConveyorTurned);
   section.append(turn);
+  // The motor of the belt, and what it is plugged to (docs/172).
+  if (room && edit && driven(entity)) section.append(fittingsSection(entity, room, edit));
   return section;
 }
 
@@ -146,6 +150,7 @@ export function lineSection(entity: Entity, room: Room, edit: RoomEdit | undefin
   reverse.onclick = () => redraw(now => ({ ...now, speed: -(now.speed ?? LINE_DEFAULTS.speed) }));
   section.append(reverse);
   if (count > 1) section.append(commandRow(!line.apart, together => edit?.(current => withLineCommand(current, current.conveyorLines?.find(item => item.id === line.id) ?? line, together), entity.id)));
+  if (edit && driven(entity)) section.append(fittingsSection(entity, room, edit));
   if (openTool) {
     const points = el('button', { type: 'button', className: 'platform-choice' }, 'Modifier les points');
     points.dataset.conveyorLineEdit = '';

@@ -39,6 +39,8 @@ it('un objet de décor non chargé est une boîte à sa taille, puis son modèle
 it('chaque objet tient dans son budget de triangles, même avec ses faces cachées (USINE-3)', async () => {
   await loadAllKitAssets();
   for (const id of kitAssetIds) expect(() => buildKitAsset(id, { size: [...kitAssets[id].size], color: '#808080' }, true), id).not.toThrow();
+  // The post has its isolator besides, once it can be switched off.
+  expect(() => buildKitAsset('utility-post', { size: [...kitAssets['utility-post'].size], color: '#808080', mechanism: { type: 'switch', initial: true } }, true)).not.toThrow();
 });
 
 it('les salles du jeu publié n’utilisent aucun lot de décor', () => {

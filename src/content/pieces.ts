@@ -3,6 +3,7 @@ import { kitAssetFor, kitColors, type KitAssetId } from './asset-kit';
 import { kitCollidersFor } from './kit-colliders';
 import { kitPhysics } from './physics-authoring';
 import { kitAssets } from './kit-catalog';
+import { usualFittings } from './fitting-usual';
 import { functionalDefault, kitLightColor } from './catalog-sections';
 import type { Entity, Room } from './room';
 import { createModelPiece, knownModel } from './model-pieces';
@@ -328,7 +329,7 @@ export function createPiece(room: Pick<Room, 'entities' | 'robotScale'>, choice:
     const colliders = solid ? kitCollidersFor(asset, info.size) : undefined;
     return {
       id: freeId(room, asset), label: info.label, position: [x, raised[asset] ?? info.size[1] / 2, z], size: [...info.size],
-      color: kitColors[asset] ?? '#7d8f99', solid, model: asset, ...(colliders ? { colliders } : {}), ...(machine ? { mechanism } : {}),
+      color: kitColors[asset] ?? '#7d8f99', solid, model: asset, ...(colliders ? { colliders } : {}), ...(machine ? { mechanism, ...usualFittings({ model: asset, mechanism }) } : {}),
       // Its physical material comes with it (v60): a metal platform, a wooden crate.
       ...(solid && kitPhysics[asset] ? { physics: { material: kitPhysics[asset] } } : {}),
     } as Entity;

@@ -1,6 +1,6 @@
 import { collisionBodies } from './collision-bodies';
 import { FITTING_SIDES, FITTINGS, isPort, type FittingKind } from './fitting-kinds';
-import { fittable, fittingPlace, footed, NORMALS, own, placed, round, type Box, type Fitting, type FittingSide, type PortKind } from './fitting-place';
+import { BELT_PORTS, beltPlace, driven, fittable, fittingPlace, footed, NORMALS, own, placed, round, type Box, type Fitting, type FittingSide, type PortKind } from './fitting-place';
 import type { Entity, Room } from './room';
 import type { Cable, Pipe, Tube, TubePoint } from './route-schema';
 import { FACE_NORMALS, surfaceHit } from './tube-route';
@@ -17,32 +17,47 @@ export type { Fitting, FittingSide, PortKind };
 export { fittable, isPort, FITTINGS, FITTING_SIDES, type FittingKind };
 
 export const FITTING_LABELS: Record<FittingKind, string> = {
-  cabinet: 'Armoire électrique', power: 'Électricité', extract: 'Extraction', gas: 'Gaz', water: 'Eau', air: 'Air comprimé', beacon: 'Colonne lumineuse',
+  cabinet: 'Armoire électrique', power: 'Électricité', extract: 'Extraction', gas: 'Gaz', water: 'Eau', air: 'Air comprimé', drain: 'Évacuation d’eau', vacuum: 'Vide', oil: 'Huile hydraulique', data: 'Réseau', beacon: 'Colonne lumineuse',
 };
 export const SIDE_LABELS: Record<FittingSide, string> = { front: 'Devant', back: 'Derrière', top: 'Dessus' };
 
 /** The options this machine can take: an arm holds and moves, it has no use for water, gas or a hood. */
-export const fittingsFor = (entity: Pick<Entity, 'mechanism'>): readonly FittingKind[] => (footed(entity) ? ['cabinet', 'power', 'air'] : FITTINGS);
+export const fittingsFor = (entity: Pick<Entity, 'mechanism'>): readonly FittingKind[] => (entity.mechanism?.type === 'conveyor' ? BELT_PORTS : footed(entity) ? ['cabinet', 'power', 'air', 'vacuum', 'oil', 'data'] : FITTINGS);
 /** The places an option can go: a cabinet and a column of lamps stand against a side. */
-export const sidesFor = (kind: FittingKind, entity: Pick<Entity, 'mechanism'>): readonly FittingSide[] => (!isPort(kind) || footed(entity) ? ['back', 'front'] : ['back', 'front', 'top']);
+export const sidesFor = (kind: FittingKind, entity: Pick<Entity, 'mechanism'>): readonly FittingSide[] => (!isPort(kind) || footed(entity) || entity.mechanism?.type === 'conveyor' ? ['back', 'front'] : ['back', 'front', 'top']);
 
 /** Objects of the kit that serve a line: what each gives, and where, in shares of its box. */
-const SOURCES: Readonly<Partial<Record<string, readonly { readonly kind: PortKind; readonly at: readonly [number, number, number]; readonly to: 'front' | 'top' }[]>>> = {
+const SOURCES: Readonly<Partial<Record<string, readonly { readonly kind: PortKind; readonly at: readonly [number, number, number]; readonly to: 'front' | 'back' | 'top' | 'left' | 'right' }[]>>> = {
   // Side by side as well as one over the other: what goes up from one does not hide the others.
   'utility-post': [
     { kind: 'extract', at: [0, 0.475, 0], to: 'top' }, { kind: 'power', at: [-0.21, 0.27, 0.395], to: 'front' }, { kind: 'air', at: [-0.07, 0.1, 0.395], to: 'front' },
     { kind: 'water', at: [0.07, -0.07, 0.395], to: 'front' }, { kind: 'gas', at: [0.21, -0.24, 0.395], to: 'front' },
+    { kind: 'data', at: [-0.4, 0.2, 0.08], to: 'left' }, { kind: 'vacuum', at: [-0.4, 0.04, -0.2], to: 'left' }, { kind: 'oil', at: [0.4, 0.2, 0.08], to: 'right' }, { kind: 'drain', at: [0.4, 0, -0.2], to: 'right' },
   ],
   'breaker-panel': [{ kind: 'power', at: [0, 0.5, 0], to: 'top' }],
+  transformer: [{ kind: 'power', at: [0, 0.5, 0], to: 'top' }],
+  'ups-unit': [{ kind: 'power', at: [0, 0.5, 0], to: 'top' }],
+  'server-rack': [{ kind: 'data', at: [0, 0.5, 0], to: 'top' }],
+  'ai-compute-rack': [{ kind: 'data', at: [0, 0.5, 0], to: 'top' }],
+  'patch-panel': [{ kind: 'data', at: [0, 0.5, 0], to: 'top' }],
   compressor: [{ kind: 'air', at: [0, 0.5, 0], to: 'top' }],
   'gas-bottle': [{ kind: 'gas', at: [0, 0.5, 0], to: 'top' }],
   'ibc-tank': [{ kind: 'water', at: [0, 0.5, 0], to: 'top' }],
   tank: [{ kind: 'water', at: [0, 0.5, 0], to: 'top' }],
+  'drain-grate': [{ kind: 'drain', at: [0, 0.5, 0], to: 'top' }],
   pump: [{ kind: 'water', at: [0, 0.5, 0], to: 'top' }],
   'centrifugal-fan': [{ kind: 'extract', at: [0, 0.5, 0], to: 'top' }],
 };
 /** The points of a source, as its model draws them. */
 export const sourcePorts = (model: string) => SOURCES[model] ?? [];
+/** Furniture of a line that is plugged in like a machine, its points always the same (lot 26). */
+const NEEDS: typeof SOURCES = {
+  'agv-dock': [{ kind: 'power', at: [0.18, -0.2, -0.37], to: 'back' }, { kind: 'data', at: [-0.12, -0.2, -0.37], to: 'back' }],
+  'line-console': [{ kind: 'power', at: [0.36, -0.28, -0.448], to: 'back' }, { kind: 'data', at: [0.28, -0.28, -0.448], to: 'back' }],
+};
+export const needPorts = (model: string) => NEEDS[model] ?? [];
+/** The points an object always has, given or taken. */
+export const fixedPorts = (model: string) => SOURCES[model] ?? NEEDS[model] ?? [];
 
 /** A point to plug something in, in the room: its place on the object and the way out of it. */
 export interface Port { readonly kind: PortKind; readonly at: V3; readonly normal: V3 }
@@ -50,13 +65,14 @@ export interface Port { readonly kind: PortKind; readonly at: V3; readonly norma
 export function portsOf(entity: Box): Port[] {
   if (entity.tilt) return [];
   const size = own(entity);
-  const source = entity.model ? SOURCES[entity.model] : undefined;
-  if (source) return source.map(({ kind, at, to }) => ({ kind, ...placed(entity, at.map((share, axis) => share * size[axis]!) as V3, NORMALS[to]) }));
-  if (!fittable(entity)) return [];
+  const fixed = fixedPorts(entity.model ?? '');
+  if (fixed.length) return fixed.map(({ kind, at, to }) => ({ kind, ...placed(entity, at.map((share, axis) => share * size[axis]!) as V3, NORMALS[to]) }));
+  const belt = entity.mechanism?.type === 'conveyor' && driven(entity) ? entity.mechanism.axis : undefined;
+  if (!belt && !fittable(entity)) return [];
   return (entity.fittings ?? []).flatMap(fitting => {
     const { kind } = fitting;
-    if (!isPort(kind)) return [];
-    const { at, normal } = fittingPlace(fitting, size, footed(entity));
+    if (!isPort(kind) || belt && kind !== 'power' && kind !== 'data') return [];
+    const { at, normal } = belt ? beltPlace(fitting, size, belt) : fittingPlace(fitting, size, footed(entity));
     return [{ kind, ...placed(entity, at, normal) }];
   });
 }
@@ -68,15 +84,20 @@ const LOOKS: Record<PortKind, Omit<Cable, 'id' | 'points'> | Omit<Pipe, 'id' | '
   gas: { profile: 'pipe', color: 'yellow', radius: 0.02, clamps: false },
   water: { profile: 'pipe', color: 'green', radius: 0.03, clamps: false },
   air: { profile: 'pipe', color: 'blue', radius: 0.018, clamps: false },
+  drain: { profile: 'pipe', color: 'grey', radius: 0.035, clamps: false },
+  vacuum: { profile: 'pipe', color: 'metal', radius: 0.02, clamps: false },
+  oil: { profile: 'pipe', color: 'orange', radius: 0.016, clamps: false },
+  data: { profile: 'cable', color: 'blue', radius: 0.009, sag: 0, look: 'bare' },
 };
-export const PORT_COLORS: Record<PortKind, string> = { power: '#2b3035', extract: '#b9c0c4', gas: '#f2c230', water: '#35a56a', air: '#3f86d6' };
-/** Height of the tubes that go over the machines (m), each kind under the last so that they do not touch. */
+export const PORT_COLORS: Record<PortKind, string> = { power: '#2b3035', extract: '#b9c0c4', gas: '#f2c230', water: '#35a56a', air: '#3f86d6', drain: '#6f7a80', vacuum: '#8e7cc3', oil: '#e8792b', data: '#4cd9ff' };
+/** Height of the tubes that go over the machines (m), and how far under it each kind goes, so that they do not touch. */
 const HIGH = 2.7;
-const LEVELS: readonly PortKind[] = ['extract', 'water', 'gas', 'air', 'power'];
-const STEP = 0.14;
+const DROP: Record<PortKind, number> = { extract: 0, water: 0.14, vacuum: 0.21, gas: 0.28, oil: 0.35, air: 0.42, data: 0.49, power: 0.56, drain: 0.64 };
 /** Straight out of its point before it turns (m): it goes up close to its machine, out of the way of R-01. */
 const OUT = 0.05;
 export type Way = 'high' | 'floor';
+/** Water leaves by the ground, whatever way the others go. */
+export const wayOf = (kind: PortKind, way: Way): Way => (kind === 'drain' ? 'floor' : way);
 export const WAY_LABELS: Record<Way, string> = { high: 'Par le haut', floor: 'Par le sol' };
 
 const facing = (normal: Readonly<V3>) => FACE_NORMALS.findIndex(face => face[0] * normal[0] + face[1] * normal[1] + face[2] * normal[2] > 0.999) + 1;
@@ -99,7 +120,7 @@ function lay(a: Port, b: Port, radius: number, way: Way, room: Pick<Room, 'entit
     level = ground[0]! + radius;
   } else {
     const roof = Math.min(...[outA, outB].map(at => surfaceHit(solids, at, [0, 1, 0])?.at[1] ?? Infinity));
-    level = Math.min(roof - radius - 0.02, Math.max(outA[1], outB[1], HIGH - LEVELS.indexOf(a.kind) * STEP));
+    level = Math.min(roof - radius - 0.02, Math.max(outA[1], outB[1], HIGH - DROP[a.kind]));
     if (level < Math.max(outA[1], outB[1]) - 1e-6) return 'Le plafond est trop bas au-dessus de ces machines.';
   }
   const corners = ([[outB[0], level, outA[2]], [outA[0], level, outB[2]]] as V3[]).map(corner => [[outA[0], level, outA[2]] as V3, corner, [outB[0], level, outB[2]] as V3]);

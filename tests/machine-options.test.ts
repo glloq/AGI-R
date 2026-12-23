@@ -2,16 +2,21 @@ import { describe, expect, it } from 'vitest';
 import { MeshBasicMaterial, Object3D } from 'three';
 import '../src/runtime/families-all';
 import { fittingBodies } from '../src/content/fitting-place';
-import { fittingsFor, otherEnd, plug, plugsOf, plugTargets, portsOf, unplug, withFitting } from '../src/content/fittings';
-import { usualPorts, wirable, wire, wiringNote } from '../src/content/fitting-wiring';
+import { FITTINGS, fittingsFor, isPort, otherEnd, plug, plugsOf, plugTargets, portsOf, unplug, withFitting, type PortKind } from '../src/content/fittings';
+import { usualFittings, usualPorts } from '../src/content/fitting-usual';
+import { wirable, wire, wiringNote } from '../src/content/fitting-wiring';
 import { supplied, withoutSupply, withSupply } from '../src/content/fitting-supply';
 import { withCounter, withSensor } from '../src/content/part-sensors';
 import { additionsOf, withoutAddition } from '../src/content/machine-additions';
 import { withoutEntities } from '../src/content/entity-uses';
+import { withConveyorLine, type ConveyorLine } from '../src/content/conveyor-line';
 import { withFault } from '../src/content/line-fault';
 import { withGuard } from '../src/content/line-guard';
 import { lineMembers, withLineStop } from '../src/content/line-stop';
 import { PART_MARKS } from '../src/content/parts';
+import { kitAssetRules } from '../src/content/asset-kit';
+import { createPiece } from '../src/content/pieces';
+import { lacksSource, withPost } from '../src/content/post-place';
 import { insertPrefab } from '../src/content/prefabs';
 import { productionLines } from '../src/content/production-line';
 import type { Entity, Room } from '../src/content/room';
@@ -20,7 +25,8 @@ import { usineRoom } from '../src/content/maps/usine';
 import { followTubes } from '../src/content/tube-follow';
 import { World } from '../src/runtime/world';
 import { fittingsMesh } from '../src/rendering/kit/fittings';
-import { loadKitAssets } from '../src/rendering/kit/decor-lots';
+import { buildKitAsset } from '../src/rendering/kit/build';
+import { loadAllKitAssets, loadKitAssets } from '../src/rendering/kit/decor-lots';
 import { kitRigs } from '../src/rendering/kit/rigs';
 import { PartsLot } from '../src/rendering/parts/lot';
 
@@ -123,6 +129,130 @@ describe('everything plugged in one click (USINE-3)', () => {
     expect(made.left).toEqual([]);
     expect(made.laid).toBeGreaterThan(6);
     roomSchema.parse(made.room);
+  });
+});
+
+describe('every connection a machine may need one day (USINE-3)', () => {
+  const machines = Object.entries(kitAssetRules as Record<string, { readonly mechanisms?: readonly string[] }>).filter(([, use]) => use.mechanisms?.some(kind => kind === 'part-station' || kind === 'part-arm')).map(([id]) => id);
+
+  it('is there as soon as the machine is laid, alone or with a ready line, and nothing is plugged for it', () => {
+    expect(machines.length).toBeGreaterThan(20);
+    for (const id of machines) {
+      const made = createPiece(room([]), `kit:${id}`);
+      const usual = usualPorts(made);
+      expect(made.fittings?.map(item => item.kind), id).toEqual([...usual]);
+      expect(usual.length, id).toBeGreaterThan(0);
+      expect(usual.filter(kind => !fittingsFor(made).includes(kind)), id).toEqual([]);
+      roomSchema.parse({ ...room([]), entities: [...room([]).entities, made] });
+    }
+    const line = insertPrefab(room([]), 'check-line', [0, 0, 0]);
+    expect(line.routes ?? []).toEqual([]);
+    for (const machine of line.entities.filter(item => usualPorts(item).length)) expect(machine.fittings?.map(item => item.kind), machine.label).toEqual(expect.arrayContaining([...usualPorts(machine)]));
+    // What was chosen for a machine comes first, and stays as it is.
+    expect(usualFittings(get(room([press()]), 'presse'), [{ kind: 'air', side: 'front' }]).fittings).toEqual([{ kind: 'air', side: 'front' }, { kind: 'power' }, { kind: 'oil' }]);
+  });
+
+  it('finds each kind on the post; the water that leaves goes by the ground', () => {
+    const kinds = FITTINGS.filter(isPort);
+    const now = room([press({ fittings: kinds.map(kind => ({ kind })) }), post()]);
+    const { room: made, laid, left } = wire(now, ['presse']);
+    expect([laid, left]).toEqual([kinds.length, []]);
+    const wired = roomSchema.parse(made);
+    const heights = (kind: PortKind) => (plugsOf(wired, get(wired, 'presse'), kind)[0]!.points as number[][]).map(point => point[1]!);
+    expect(Math.min(...heights('drain'))).toBeLessThan(0.1);
+    expect(Math.max(...heights('drain'))).toBeLessThan(1);
+    // Over the machines, each kind at its own height.
+    const tops = kinds.filter(kind => kind !== 'drain').map(kind => Math.max(...heights(kind)).toFixed(2));
+    expect(new Set(tops).size).toBe(tops.length);
+  });
+});
+
+describe('the motor of a belt (USINE-3)', () => {
+  it('holds the points on its side, whatever way the belt goes, and follows it', () => {
+    for (const axis of ['x', 'z'] as const) {
+      const long = axis === 'x' ? [4, 0.2, 0.6] : [0.6, 0.2, 4];
+      const now = room([belt({ size: long, mechanism: { type: 'conveyor', axis, speed: 0.6 }, fittings: [{ kind: 'power' }, { kind: 'data', side: 'front' }] }), post()]);
+      const [power, data] = portsOf(get(now, 'tapis'));
+      const [along, out] = axis === 'x' ? [0, 2] : [2, 0];
+      expect(power!.at[out]).toBeCloseTo(-0.43); expect(data!.at[out]).toBeCloseTo(0.43);
+      expect(power!.at[along]).toBeGreaterThan(1.5); expect(power!.at[1]).toBeLessThan(0.55);
+      const { room: made, laid, left } = wire(now, wirable(now));
+      expect([laid, left]).toEqual([2, []]);
+      const wired = roomSchema.parse(made);
+      const longer = { ...wired, entities: wired.entities.map(item => (item.id === 'tapis' ? { ...item, size: item.size.map((value, k) => (k === along ? value + 1 : value)), position: [0.5, 0.45, 0.3] } as Entity : item)) };
+      const after = followTubes(wired, longer);
+      for (const kind of ['power', 'data'] as const) expect(otherEnd(after, plugsOf(after, get(after, 'tapis'), kind)[0]!, 'tapis')?.id).toBe('borne');
+    }
+  });
+
+  it('is not alone: the furniture of a line is plugged in like a machine, with points of its own', () => {
+    const dock = createPiece(room([]), 'kit:agv-dock'), desk = createPiece(room([]), 'kit:line-console', 0, -3);
+    const now = room([dock, desk, post({ position: [5, 0.75, -2] })]);
+    const { room: made, laid, left } = wire(now, wirable(now), 'floor');
+    expect([laid, left]).toEqual([4, []]);
+    // Never into one another: they take, only the post gives.
+    for (const { id } of [dock, desk]) for (const kind of ['power', 'data'] as const) expect(otherEnd(made, plugsOf(made, get(made, id), kind)[0]!, id)?.id).toBe('borne');
+    roomSchema.parse(made);
+  });
+
+  it('stays on a flat piece of a line drawn by points when the line changes', () => {
+    const line = { id: 'ligne', points: [[-3, 0.5, 0], [3, 0.5, 0]] } as unknown as ConveyorLine;
+    const laid = withConveyorLine(room([]), line);
+    if ('reason' in laid) throw new Error(laid.reason);
+    const id = laid.room.entities.find(entity => entity.mechanism?.type === 'conveyor')!.id;
+    const wider = withConveyorLine(withFitting(laid.room, id, 'power', true), { ...line, width: 0.8 });
+    if ('reason' in wider) throw new Error(wider.reason);
+    expect(get(wider.room, id).fittings).toEqual([{ kind: 'power' }]);
+  });
+
+  it('is only on a belt that was given one: a level may have many; a slope has none', () => {
+    const now = room([belt(), post()]);
+    expect(wirable(now)).toEqual([]);
+    expect(wire(now, ['tapis']).laid).toBe(1);
+    expect(portsOf({ ...get(now, 'tapis'), slope: '+x', fittings: [{ kind: 'power' }] } as Entity)).toEqual([]);
+  });
+
+  it('stays within what a model may hold on the longest dressed belt', async () => {
+    await loadAllKitAssets();
+    for (const sides of ['guide', 'grid', 'wall'] as const) for (const length of [1, 4, 8, 11]) {
+      const spec = { size: [length, 0.2, 0.6] as [number, number, number], color: '#59636a', mechanism: { type: 'conveyor', axis: 'x', speed: 1, sides, legs: 0.6 } as never };
+      expect(() => buildKitAsset('conveyor', { ...spec, fittings: [{ kind: 'power' }, { kind: 'data', side: 'front' }] }, true), `${sides} ${length}`).not.toThrow();
+    }
+  });
+});
+
+describe('a post set by a machine (USINE-3)', () => {
+  it('is on the same ground, clear of the rest, and takes every point of the machine in one step', () => {
+    for (const yaw of [0, 1, 2, 3]) {
+      const now = room([{ ...press(), ...(yaw ? { yaw } : {}) }, belt()]);
+      expect(lacksSource(now, get(now, 'presse'))).toBe(true);
+      const made = withPost(now, 'presse');
+      if (typeof made === 'string') throw new Error(made);
+      const wired = roomSchema.parse(made.room);
+      expect([made.laid, made.left]).toEqual([3, []]);
+      expect(get(wired, made.post).position[1]).toBeCloseTo(0.75);
+      expect(lacksSource(wired, get(wired, 'presse'))).toBe(false);
+      for (const kind of ['power', 'air', 'oil'] as const) expect(otherEnd(wired, plugsOf(wired, get(wired, 'presse'), kind)[0]!, 'presse')?.id).toBe(made.post);
+    }
+  });
+
+  it('never goes behind a wall, nor on something; it says when there is no place', () => {
+    const wall = (id: string, position: number[], size: number[]) => ({ id, label: 'Mur', position, size, color: '#888888', solid: true });
+    const made = withPost(room([press(), wall('mur', [0, 1.5, -0.8], [8, 3, 0.2])]), 'presse');
+    if (typeof made === 'string') throw new Error(made);
+    expect(get(made.room, made.post).position[2]).toBeGreaterThan(0.5);
+    const shut = room([press(), ...[-1, 1].flatMap(side => [wall(`a${side}`, [0, 1.5, side * 0.8], [8, 3, 0.2]), wall(`b${side}`, [side * 1, 1.5, 0], [0.2, 3, 8])])]);
+    expect(withPost(shut, 'presse')).toMatch(/Pas de place/);
+  });
+
+  it('stands by the motor of a belt, whatever its way', () => {
+    for (const axis of ['x', 'z'] as const) {
+      const now = room([belt({ size: axis === 'x' ? [6, 0.2, 0.6] : [0.6, 0.2, 6], mechanism: { type: 'conveyor', axis, speed: 0.6 } })]);
+      const made = withPost(now, 'tapis');
+      if (typeof made === 'string') throw new Error(made);
+      expect(made.laid).toBe(1);
+      expect(get(made.room, made.post).position[axis === 'x' ? 0 : 2]).toBeGreaterThan(2);
+    }
   });
 });
 
