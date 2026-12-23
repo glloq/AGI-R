@@ -12,6 +12,10 @@ export const PACK_TRIANGLES = 4000;
 export const PACK_TEXTURE = 2048;
 const PACK_SPACING = 1.6;
 const TOLERANCE = 1.05;
+/** Drawn outside the box they stand in, the only part of them that stops anyone: the arms reach out of their foot, the posts of the stack stand around its pallets. */
+const REACH: Partial<Record<KitAssetId, readonly [number, number, number]>> = {
+  'stacker-arm': [1.7, 2.1, 1.7], 'fork-arm': [3.3, 2.7, 3.3], 'pallet-stand': [0.95, 0.8, 0.95],
+};
 
 type Axis = 'x' | 'y' | 'z';
 const rotatingAssets = new Set<KitAssetId>(['crank', 'lever', 'gear', 'wall-crank', 'wall-lever', 'selector-knob']);
@@ -146,9 +150,10 @@ export async function parseKitPack(bytes: ArrayBuffer) {
       node.position.copy(saved);
       const low = bounds.min.toArray();
       const high = bounds.max.toArray();
-      const fits = reference.every((value, k) => low[k]! >= -value / 2 * TOLERANCE - 1e-6 && high[k]! <= value / 2 * TOLERANCE + 1e-6);
+      const envelope = REACH[asset] ?? reference;
+      const fits = envelope.every((value, k) => low[k]! >= -value / 2 * TOLERANCE - 1e-6 && high[k]! <= value / 2 * TOLERANCE + 1e-6);
       if (!fits) {
-        throw new Error(`Asset ${asset} hors de sa boîte de référence ${reference.join(' × ')} m (centrée sur l’origine).`);
+        throw new Error(`Asset ${asset} hors de sa boîte de référence ${envelope.join(' × ')} m (centrée sur l’origine).`);
       }
       const axis = node.userData.agirAxis;
       if (rotatingAssets.has(asset) && axis !== PACK_AXIS) throw new Error(`Asset ${asset} : axe ${PACK_AXIS} attendu.`);
