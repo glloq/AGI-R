@@ -694,12 +694,14 @@ const ductCut = (room: string) => `
 #endif`;
 /** The decay of a point light is free in this law: `RoomLights` writes there its share upwards (`LAMP_UP`). */
 const LAMP_LAW = `
+		{ // Its own block: Three.js repeats the loop's body, one lamp after the other.
 		vec3 agiToLamp = pointLight.position - geometryPosition;
 		float agiAway = length( agiToLamp );
 		float agiSoft = max( 0.0, 1.0 - pow2( agiAway / pointLight.distance ) );
 		directLight.direction = agiToLamp / max( agiAway, 0.0001 );
 		directLight.color = pointLight.color * ( mix( pointLight.decay, 1.0, clamp( dot( agiToLamp, ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ) + 0.5, 0.0, 1.0 ) ) * agiSoft * agiSoft * agiAway / ( agiAway * agiAway + pow2( pointLight.distance ) * ${(LAMP_CORE ** 2).toFixed(6)} ) );
-		directLight.visible = agiSoft > 0.0;`;
+		directLight.visible = agiSoft > 0.0;
+		}`;
 function maskedLights() {
   const chunk = T.ShaderChunk.lights_fragment_begin;
   const point = 'getPointLightInfo( pointLight, geometryPosition, directLight );';
