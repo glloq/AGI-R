@@ -8,4 +8,5 @@
 - **Convoyeur paramétrique** (TAPIS-1, 2026-12-21) : modèle en mètres, un lit + une paire de pieds tous les 1,6 m ; 2 × 0,4 × 0,6 m : 162 → 72 triangles (faces cachées retirées), 8 m : 156 ; plus de bloc noir ni de barres jaunes sous la bande qui défile (BeltVisual inchangé, un appel de dessin).
 - **Aspects de la bande** (TAPIS-2, 2026-12-21) : toujours un appel de dessin par tapis ; bande 2 → 18 triangles (tambours), rouleaux 8 triangles pièce, 48 au plus (384) ; châssis 2 × 0,4 × 0,6 m : 84 → 108 triangles ; une image 128 × 128 (64 ko avant mipmaps) par aspect et couleur, partagée par les tapis.
 - **Convoyeurs fusionnés** (USINE-1, 2026-12-22) : un convoyeur posé rejoint le décor statique, les bandes de même aspect et couleur font un appel (`BeltLot`) ; Usine, vue la plus large : 140 → 101 appels.
+- **Voyant de pupitre** (USINE-2, 2026-12-23) : `panel-lamp` se dessine en un appel (sans corps, sans contour, sans ombre) contre trois pour le voyant à dôme ; à préférer quand il y en a plusieurs sur un meuble.
 - **Revu le** : 2026-12-22.

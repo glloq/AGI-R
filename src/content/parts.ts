@@ -6,6 +6,8 @@
 export const PART_SHAPES = ['cube', 'cylinder', 'cone', 'frustum', 'prism', 'pyramid', 'icosphere', 'polygon', 'granules'] as const;
 export type PartShape = (typeof PART_SHAPES)[number];
 export const PART_MERGE_MODES = ['alternate', 'arrival', 'straight'] as const;
+/** How a piece goes through a machine: stopped in its middle, fallen into it from above, or on the move from end to end. */
+export const PART_PASSAGES = ['stop', 'top', 'through'] as const;
 /** As many pieces as the view draws in one lot (rendering/parts/lot.ts), all sources together. */
 export const MAX_PARTS = 120;
 /** The vehicles a zone may watch for instead of R-01. */

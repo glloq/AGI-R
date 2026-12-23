@@ -20,6 +20,9 @@ const HEIGHT = 5.5;
 /** Top of the belts (m): the collecting belt and the line, and where the pieces land. */
 const BELT = 0.5;
 const HIGH = 1.3;
+/** Top of the belt that climbs over the hopper of the grinder, and where that grinder is (x). */
+const TOP = 2.5;
+const GRINDER = -1.75;
 /** Rows of the hall (z). */
 const LINE = -4;
 const ROBOTS = -2.5;
@@ -42,16 +45,15 @@ const SOUTH = 6.8;
 const COLOURS = ['#ff3424', '#e1a555', '#5be36b', '#4cd9ff', '#f2c230', '#c58cff'];
 const PAINT = '#f4f5f3';
 
-/** The basic shapes of the Lab that stand on a belt, in line along the north wall: one arrival and one belt each. */
+/** The shapes one tells apart at a glance (greg 2026-12-23), in line along the north wall: one arrival and one belt each. */
 const ARRIVALS: readonly (readonly [PartShape, string])[] = [
-  ['cube', 'Cubes'], ['cylinder', 'Cylindres'], ['cone', 'Cônes'], ['frustum', 'Troncs de cône'],
-  ['prism', 'Prismes'], ['pyramid', 'Pyramides'], ['icosphere', 'Icosphères'], ['polygon', 'Polygones'],
+  ['cube', 'Cubes'], ['cylinder', 'Cylindres'], ['prism', 'Prismes'], ['icosphere', 'Icosphères'], ['polygon', 'Polygones'],
 ];
 /** The arrivals, twice the size of the Lab's: they touch one another under the ceiling. */
 const HOPPER: [number, number, number] = [1.4, 2.4, 1.4];
 const arrivalX = (index: number) => Number((-12.8 + index * 1.5).toFixed(2));
 /** Pieces of each arrival, going round for ever: a full truck, the next pallet and the line. */
-const PIECES = 12;
+const PIECES = 20;
 
 /** The doors of the other rooms on the south wall, where the plan of the whole base has them: id, sign, x, width. */
 const ROOMS = [
@@ -59,8 +61,10 @@ const ROOMS = [
 ] as const;
 
 const LINES: readonly ConveyorLine[] = [
-  // In three lengths: a bed of 26 m would be over the triangles of one object.
-  { id: 'chaine', points: [[-13.6, BELT, LINE], [-5, BELT, LINE], [3.55, BELT, LINE], [END, BELT, LINE]], width: 0.6, speed: 0.6, sides: 'guide' },
+  // It collects the pieces, climbs and lets them fall into the grinder.
+  { id: 'montee', points: [[-13.6, BELT, LINE], [-5.95, BELT, LINE], [-2.6, TOP, LINE], [GRINDER - 0.25, TOP, LINE]], width: 0.6, speed: 0.6, sides: 'guide' },
+  // From under the grinder to the pallets. In lengths: one bed would be over the triangles of one object.
+  { id: 'chaine', points: [[GRINDER - 0.55, BELT, LINE], [4.8, BELT, LINE], [END, BELT, LINE]], width: 0.6, speed: 0.6, sides: 'guide' },
   // Each comes down from its arrival to the common belt.
   ...ARRIVALS.map(([shape], index): ConveyorLine => {
     const x = arrivalX(index);
@@ -68,15 +72,20 @@ const LINES: readonly ConveyorLine[] = [
   }),
 ];
 
-/** The stations of the line, in greg's order (2026-12-22): id, name, model, x, seconds, what they change. */
+/** Colour of a cube that comes out of the oven. */
+const HOT = '#ff9a5a';
+/** The machines of the line, in greg's order (2026-12-23): id, name, sign, model, x, what it does. */
 const STATIONS = [
-  ['lavage', 'Lavage', 'wash-tunnel', 0.2, 1.8, {}],
-  ['broyage', 'Broyeur', 'part-grinder', 2.4, 1.8, { shape: 'granules' }],
-  ['presse', 'Presse à cubes', 'cube-press', 4.7, 2, { shape: 'cube' }],
-  ['four', 'Four', 'heat-tunnel', 6.9, 1.8, {}],
-  ['peinture', 'Cabine de peinture', 'paint-booth', 9, 1.8, { color: PAINT }],
-  ['polissage', 'Polisseuse', 'polish-tunnel', 11, 1.8, {}],
+  ['broyage', 'Broyeur', 'BROYAGE', 'part-grinder', GRINDER, { seconds: 2.4, passage: 'top', shape: 'granules' }],
+  ['presse', 'Presse à cubes', 'PRESSE', 'cube-press', 0.9, { seconds: 2.4, shape: 'cube' }],
+  ['peinture', 'Cabine de peinture', 'PEINTURE', 'paint-booth', 3.4, { seconds: 3, color: PAINT }],
+  ['four', 'Four', 'FOUR', 'heat-tunnel', 6.9, { seconds: 8, passage: 'through', color: HOT }],
+  ['refroidissement', 'Tunnel de refroidissement', 'REFROIDISSEMENT', 'cool-tunnel', 10.2, { seconds: 4.5, passage: 'through', color: PAINT }],
 ] as const;
+/** The lamps of the control desk, one for each step of its panel: what lights it, its name. */
+const LAMPS = [['arrivees-actives', 'Arrivées'], ...STATIONS.map(([id, label]) => [id, label] as const), ['bras', 'Palettisation'], ['camion-charge', 'Camion']] as const;
+/** The control desk of the line (x, z), its back to the belt that climbs. */
+const DESK = [-4.3, -3.33] as const;
 
 export function usinePlan(): FloorPlanInput {
   return {
@@ -88,7 +97,7 @@ export function usinePlan(): FloorPlanInput {
       // Behind the two openings of the robots, on the lane they share: nothing but the dark.
       { id: 'acces-robots', label: 'Accès des robots', x: WEST - 1.2, z: -3.5, width: 1.2, depth: 2.4, height: 2, theme: 'technical', light: 'dark',
         floor: { material: 'concrete', tint: '#59636a' }, ceiling: { material: 'panels', tint: '#2c343a' }, walls: { material: 'panels', tint: '#2c343a' } },
-      // Closed for R-01: the AGV loads its empty pallets there, just after the polishing.
+      // Closed for R-01: the AGV loads its empty pallets there, just after the cooling.
       { id: 'reserve', label: 'Réserve de palettes', x: 12.4, z: -10.4, width: 2.6, depth: 3.4, height: 2, theme: 'technical', light: 'dark',
         floor: { material: 'concrete', tint: '#7c8382' }, ceiling: { material: 'panels', tint: '#59636a' }, walls: { material: 'panels', tint: '#59636a' } },
       // Closed for R-01: the truck is emptied there, out of sight.
@@ -147,9 +156,9 @@ function routes(): RouteData[] {
     // Green: the humans.
     line('voie-humains-nord', [[-13.2, HUMANS - 0.6], [14.7, HUMANS - 0.6]], { color: 'green', width: 0.1 }),
     line('voie-humains-sud', [[-13.2, HUMANS + 0.6], [14.7, HUMANS + 0.6]], { color: 'green', width: 0.1 }),
-    ...crossing('passage-pupitre', -1.1),
+    ...crossing('passage-pupitre', DESK[0]),
     ...crossing('passage-est', 9),
-    frame('zone-broyeur-presse', 1.6, -4.85, 5.55, -3.15),
+    frame('zone-broyeur-presse', -2.6, -4.85, 1.8, -3.15),
     frame('zone-bras', 11.75, -3.4, 14.6, -1.9),
     frame('zone-quai', 14.8, -5.4, 19.4, 0.2),
     // Open along the wall, where the shelves stand.
@@ -164,9 +173,10 @@ function routes(): RouteData[] {
 
 /**
  * « Usine » (lot USINE-1, greg 2026-12-22, docs/161): the hall of Zindustriel, where waste is made into
- * new cubes, an automated factory in one long hall. Eight
- * arrivals in the ceiling, one for each basic shape, each on its own belt; all come together on one
- * line where the pieces are washed, ground, pressed into cubes, baked, painted white and polished.
+ * new cubes, an automated factory in one long hall. Five
+ * arrivals in the ceiling, one for each shape, each on its own belt; all come together on one belt
+ * that climbs and lets them fall into the grinder. Under it the line goes on (USINE-2, greg
+ * 2026-12-23): pressed into cubes, painted by three arms, baked in a long oven and cooled by fans.
  * A first arm stacks them on a pallet; right beside it, a big arm with forks lifts the whole pallet
  * onto a truck, that leaves with six of them through a gate R-01 cannot open. A small vehicle brings the
  * empty pallets from their store, which the same arm takes off. Opposite, the place of the humans. Every rule is a setting of
@@ -175,7 +185,7 @@ function routes(): RouteData[] {
  */
 export function usineRoom(): Room {
   const belts = LINES.flatMap(line => line.points.slice(1).map((_, k) => `${line.id}-${k + 1}`));
-  const machines = [...ARRIVALS.map(([shape]) => `arrivee-${shape}`), ...STATIONS.map(([id]) => id), 'bras', 'fourches'];
+  const machines = [...STATIONS.map(([id]) => id), 'bras', 'fourches'];
   const room = demoRoom(usinePlan(), 'carte-usine', 'Usine', {
     spawn: [-11.7, 0, 2.4],
     settings: {
@@ -190,12 +200,12 @@ export function usineRoom(): Room {
       ARRIVALS.forEach(([shape, label], index) => {
         const x = arrivalX(index);
         add({ id: `arrivee-${shape}`, label: `Arrivée · ${label}`, model: 'part-chute', position: [x, HEIGHT - HOPPER[1] / 2, -6.22], size: HOPPER, color: '#5b8bb0', solid: false,
-          mechanism: { type: 'part-source', shape, colors: COLOURS, count: PIECES, every: 39 + (index % 3) * 2, size: 0.3 } } as unknown as Entity);
+          mechanism: { type: 'part-source', shape, colors: COLOURS, count: PIECES, every: 24 + (index % 3) * 1.5, size: 0.3 } } as unknown as Entity);
         add({ id: `croisement-${shape}`, label: `Priorité · ${label}`, position: [x, 0.75, LINE], size: [0.6, 0.5, 0.6], color: '#4cd9ff', solid: false, mechanism: { type: 'part-merge', mode: 'alternate' } } as Entity);
       });
 
       // The line, straight along the wall.
-      for (const [id, label, model, x, seconds, change] of STATIONS) put(`kit:${model}`, id, label, [x, LINE], { mechanism: { type: 'part-station', seconds, ...change } });
+      for (const [id, label, , model, x, work] of STATIONS) put(`kit:${model}`, id, label, [x, LINE], { mechanism: { type: 'part-station', ...work } });
       add({ id: 'butee', label: 'Butée de fin de tapis', position: [END + 0.03, 0.58, LINE], size: [0.06, 0.2, 0.6], color: '#e2b13c', solid: true } as Entity);
       put('kit:stacker-arm', 'bras', 'Bras de palettisation', [END, ARMS], { mechanism: { type: 'part-arm', onto: ['emplacement'], seconds: 2.6, reach: 1.6, columns: 2, rows: 2, layers: 2 } });
       put('kit:pallet-place', 'emplacement', 'Emplacement de palette', [PLACE, ARMS]);
@@ -225,17 +235,30 @@ export function usineRoom(): Room {
       logic('or', 'ouvre-palettes', 'Ouvre la porte des palettes', 13.9, {});
       logic('latch', 'livraison', 'Première palette chargée', 13.6, {});
 
-      // The console of the line, on the lane of the robots.
-      put('kit:control-console', 'pupitre', 'Pupitre', [-1.4, -3.25]);
-      put('switch', 'marche', 'Marche de la ligne', [-0.7, -3.3], { mechanism: { type: 'switch', initial: false } });
-      add(board('panneau-usine', 'Zindustriel · hall de revalorisation', ['Pupitre : met la ligne en marche.', 'Vert : humains. Bleu : robots.', 'Jaune : laissez passer le camion.', 'La sortie s’ouvre à la 1re palette sur le camion.'], [WEST + 0.085, 1.5, 0.3], '+x', 1.7));
+      // The control desk of the whole line, on the lane of the robots: the line runs when it is started
+      // and not stopped by the emergency button; the arrivals can be shut alone, to empty the line.
+      const [deskX, deskZ] = DESK;
+      put('kit:line-console', 'terminal-ligne', 'Terminal de la ligne', [deskX, deskZ]);
+      logic('not', 'sans-arret', 'Pas d’arrêt d’urgence', 14.2, {});
+      logic('and', 'ligne-active', 'La ligne tourne', 14.5, {});
+      logic('and', 'arrivees-actives', 'Les arrivées tournent', 14.8, {});
+      const control = (id: string, label: string, model: string, x: number, size: [number, number, number], color: string, initial: boolean) => add({ id, label, model, position: [deskX + x, 0.53, deskZ + 0.341 + size[2] / 2], size, color, solid: false, mechanism: { type: 'switch', initial } } as Entity);
+      control('marche', 'Marche de la ligne', 'button-square', -0.6, [0.24, 0.24, 0.07], '#35c46a', false);
+      control('arret-urgence', 'Arrêt d’urgence', 'emergency-stop', 0, [0.22, 0.26, 0.14], '#c0392b', false);
+      control('arrivees', 'Arrivées ouvertes', 'toggle-switch', 0.6, [0.16, 0.24, 0.1], '#3a8fd8', true);
+      ([['MARCHE', -0.6, '#1f7a45'], ['ARRÊT D’URGENCE', 0, '#b8321f'], ['ARRIVÉES', 0.6, '#1f6f9a']] as const).forEach(([text, x, background], k) => add({ id: `terminal-texte-${k + 1}`, label: `Étiquette · ${text}`, position: [deskX + x, 0.3, deskZ + 0.347], size: [0.56, 0.1, 0.01], color: '#f4f5f3', solid: false,
+        mechanism: { type: 'decal', facing: '+z', content: 'text', text, textStyle: { font: 'condensed', bold: true, align: 'center', background }, frame: 'none', clue: false, reveal: 'always' } } as Entity));
+      // Under each machine of its panel, the lamp of that machine.
+      LAMPS.forEach(([id, label], index) => add({ id: `voyant-${id}`, label: `Voyant · ${label}`, model: 'panel-lamp', position: [deskX + (index - 3.5) * 0.25, 1.065, deskZ - 0.04], size: [0.09, 0.05, 0.09], color: '#35c46a', solid: false, castShadow: false, mesh: { outline: false }, mechanism: { type: 'lamp' } } as Entity));
+      add(board('panneau-usine', 'Zindustriel · hall de revalorisation', ['Terminal : bouton vert, la ligne démarre.', 'Vert : humains. Bleu : robots.', 'Jaune : laissez passer le camion.', 'La sortie s’ouvre à la 1re palette sur le camion.'], [WEST + 0.085, 1.5, 0.3], '+x', 1.7));
       // What each place is, readable from across the hall; what each lane is for, on the ground.
-      const sign = (id: string, text: string, x: number, width: number, facing: '+z' | '-z' = '+z', background = '#1c2a33') => add({ id: `panneau-${id}`, label: `Panneau · ${text}`, position: [x, 2.75, facing === '+z' ? -6.915 : WALL - 0.085], size: [width, 0.42, 0.01], color: '#f4f5f3', solid: false,
+      const sign = (id: string, text: string, x: number, width: number, facing: '+z' | '-z' = '+z', background = '#1c2a33', y = 2.75) => add({ id: `panneau-${id}`, label: `Panneau · ${text}`, position: [x, y, facing === '+z' ? -6.915 : WALL - 0.085], size: [width, 0.42, 0.01], color: '#f4f5f3', solid: false,
         mechanism: { type: 'decal', facing, content: 'text', text, textStyle: { font: 'condensed', bold: true, align: 'center', background }, frame: 'none', clue: false, reveal: 'always' } } as Entity);
-      STATIONS.forEach(([id, , , x], index) => sign(id, `${index + 2} · ${['LAVAGE', 'BROYAGE', 'PRESSE', 'FOUR', 'PEINTURE', 'POLISSAGE'][index]}`, x, 1.7, '+z', id === 'presse' ? '#b8321f' : '#1c2a33'));
+      // Higher than the machines: read above them from the lanes.
+      STATIONS.forEach(([id, , text, , x], index) => sign(id, `${index + 2} · ${text}`, x, Math.max(1.7, text.length * 0.17), '+z', id === 'presse' ? '#b8321f' : '#1c2a33', 3.3));
       sign('arrivees', '1 · ARRIVÉES', -7.5, 2.4);
-      sign('palettes', '8 · PALETTES', 13.4, 1.7);
-      sign('camion', '9 · CAMION', 15.6, 1.5);
+      sign('palettes', '7 · PALETTES', 13.4, 1.7, '+z', '#1c2a33', 3.3);
+      sign('camion', '8 · CAMION', 15.6, 1.5, '+z', '#1c2a33', 3.3);
       sign('outils', 'MAINTENANCE', -3.4, 1.9, '-z', '#6b4a1f');
       sign('debout', 'POINT DEBOUT', 5.7, 1.9, '-z');
       ROOMS.forEach(([id, text, x]) => sign(id, text, x, Math.max(0.9, text.length * 0.125), '-z', '#1f6f9a'));
@@ -329,10 +352,15 @@ export function usineRoom(): Room {
       { from: 'palettes', to: 'chargement-agv' },
       { from: 'agv-passe', to: 'ouvre-palettes', input: 'a' }, { from: 'r01-reserve', to: 'ouvre-palettes', input: 'b' }, { from: 'ouvre-palettes', to: 'plan-door-porte-palettes' },
       { from: 'camion-charge', to: 'livraison', input: 'set' }, { from: 'livraison', to: 'sortie' },
-      ...machines.map(to => ({ from: 'marche', to })),
+      { from: 'arret-urgence', to: 'sans-arret' },
+      { from: 'marche', to: 'ligne-active', input: 'a' }, { from: 'sans-arret', to: 'ligne-active', input: 'b' },
+      { from: 'ligne-active', to: 'arrivees-actives', input: 'a' }, { from: 'arrivees', to: 'arrivees-actives', input: 'b' },
+      ...ARRIVALS.map(([shape]) => ({ from: 'arrivees-actives', to: `arrivee-${shape}` })),
+      ...machines.map(to => ({ from: 'ligne-active', to })),
+      ...LAMPS.map(([from]) => ({ from, to: `voyant-${from}` })),
     ],
     reactions: [
-      { id: 'intro', label: 'Arrivée', when: [{ on: 'level-starts' }], do: [say('Hall de revalorisation des déchets. La ligne est à l’arrêt. Le pupitre, en face, la met en marche.', 5)] },
+      { id: 'intro', label: 'Arrivée', when: [{ on: 'level-starts' }], do: [say('Hall de revalorisation des déchets. La ligne est à l’arrêt. Le bouton vert du terminal, devant le tapis qui monte, la met en marche.', 5)] },
       { id: 'livre', label: 'Première palette chargée', once: true, when: [{ on: 'turns-on', entity: 'livraison' }], do: [cue('success'), say('Première palette sur le camion : la sortie est ouverte.')] },
     ],
     objectives: { order: 'sequence', steps: [
@@ -349,5 +377,5 @@ export function usineRoom(): Room {
     if ('reason' in next) throw new Error(`Usine : ${next.reason}`);
     return next.room;
   }, room);
-  return withArcade({ ...laid, links: [...laid.links, ...belts.map(to => ({ from: 'marche', to, input: 'in' as const }))] });
+  return withArcade({ ...laid, links: [...laid.links, ...belts.map(to => ({ from: 'ligne-active', to, input: 'in' as const }))] });
 }

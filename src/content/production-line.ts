@@ -223,7 +223,13 @@ export function productionLines(room: LineRoom): ProductionLine[] {
       return [[kinds['part-source'], 'arrivée'], [kinds.conveyor, 'tapis', 'tapis'], [kinds['part-station'], 'machine'], [kinds['part-arm'], 'bras', 'bras']]
         .flatMap(([value, one, many]) => value ? [count(value as number, one as string, (many ?? `${one}s`) as string)] : []).join(', ');
     };
-    const start: LineStep[] = [...starters].map(([id, fed]) => ({ id, kind: 'run', title: 'Met en marche', label: name(id), lines: [`Tant qu’il est actif : ${tally(fed)} en marche`, 'Sinon : tout s’arrête sur place'], members: byId.has(id) ? [{ entity: id, label: name(id) }] : [] }));
+    /** What a logic block that starts machines waits for itself: the buttons behind it, in words. */
+    const askedBy = (id: string, fed: ReadonlySet<string>) => {
+      const type = byId.get(id)?.mechanism?.type;
+      const rule = type && isLogic(type) ? sentences.find(sentence => sentence.edge.from === id && fed.has(sentence.edge.to)) ?? sentences.find(sentence => fed.has(sentence.edge.to)) : undefined;
+      return rule ? [`Actif ${rule.when.replace(/^Quand /, 'quand ')}`] : [];
+    };
+    const start: LineStep[] = [...starters].map(([id, fed]) => ({ id, kind: 'run', title: 'Met en marche', label: name(id), lines: [...askedBy(id, fed), `Tant qu’il est actif : ${tally(fed)} en marche`, 'Sinon : tout s’arrête sur place'], members: byId.has(id) ? [{ entity: id, label: name(id) }] : [] }));
     if (free.length) start.push({ id: `${index}/free`, kind: 'run', title: 'Toujours en marche', label: tally(free), lines: ['Aucun fil sur leur entrée « marche » : tournent dès le début'], members: free.length > 12 ? [] : free.map(id => ({ entity: id, label: name(id) })) });
 
     // The signals: a zone a vehicle goes through, a pile that runs low, an arm that is done… and what each opens.
@@ -284,7 +290,7 @@ export function productionLines(room: LineRoom): ProductionLine[] {
           `Une pièce toutes les ${least === most ? n(least) : `${n(least)} à ${n(most)}`} s${group.length > 1 ? ' chacune' : ` : ${PART_WORDS[m.shape]}`}`, `${total} pièces en tout, qui reviennent ici une fois enlevées`]);
       }
       case 'part-merge': return made('merge', 'Priorité de croisement', group.length > 1 ? `${group.length} croisements` : first.label, [`Une pièce à la fois : ${{ alternate: 'chaque tapis à son tour', arrival: 'la première arrivée d’abord', straight: 'd’abord celle qui va tout droit' }[m.mode]}`]);
-      case 'part-station': return made('station', 'Machine', first.label, [`Arrête chaque pièce ${n(m.seconds)} s`, m.shape || m.color ? `La rend ${[m.shape ? `en ${PART_WORDS[m.shape]}` : '', m.color ? 'repeinte' : ''].filter(Boolean).join(', ')}` : 'La rend sans la changer']);
+      case 'part-station': return made('station', 'Machine', first.label, [`${{ stop: 'Arrête chaque pièce', top: 'La pièce tombe dedans par le dessus :', through: 'La pièce la traverse sans s’arrêter, en au moins' }[m.passage ?? 'stop']} ${n(m.seconds)} s`, m.shape || m.color ? `La rend ${[m.shape ? `en ${PART_WORDS[m.shape]}` : '', m.color ? 'd’une autre couleur' : ''].filter(Boolean).join(', ')}` : 'La rend sans la changer']);
       case 'part-arm': return made('arm', m.from ? 'Bras à fourches' : 'Bras', first.label, m.from
         ? [`Porte chaque palette pleine sur ${m.onto.map(id => quoted(name(id))).join(' ou ')}, en ${n(m.seconds)} s`, `Plein à ${count(m.columns * m.rows, 'palette')}`, ...(m.empties?.length ? [`Range les palettes vides de ${m.empties.map(id => quoted(name(id))).join(' ou ')}`] : []), 'Attend si R-01 est à la place de la palette']
         : [`Pose chaque pièce sur ${m.onto.map(id => quoted(name(id))).join(' ou ')}, en ${n(m.seconds)} s`, `Plein à ${count(m.columns * m.rows * m.layers, 'pièce')}`, 'Attend si R-01 est à la place de la pièce']);

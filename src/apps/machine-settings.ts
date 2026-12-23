@@ -33,7 +33,7 @@ export function machineSettings(entity: Entity, room: Room, change: (next: Room)
       };
       box.append(el('label', { className: 'machine-field', title: field.help ?? '' }, el('span', {}, field.label), input, el('small', {}, field.unit ?? '')));
     } else if (field.kind === 'choice') {
-      const select = el('select', {}, ...field.options.map(([option, text]) => el('option', { value: option, selected: option === value }, text)));
+      const select = el('select', {}, ...field.options.map(([option, text]) => el('option', { value: option, selected: option === (value ?? field.fallback) }, text)));
       select.dataset.machineField = key;
       select.onchange = () => set(select.value);
       box.append(el('label', { className: 'machine-field is-choice', title: field.help ?? '' }, el('span', {}, field.label), select));

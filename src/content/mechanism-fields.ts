@@ -266,7 +266,11 @@ export const mechanismFields: MechanismFields = {
     every: { ...seconds('Une pièce toutes les', 0.5, 120), help: 'Elle attend si la place sous l’arrivée n’est pas libre.' },
     size: metres('Taille des pièces', 0.1, 0.5),
   },
-  'part-station': { seconds: seconds('Durée du travail', 0.2, 60), shape: line, color: line },
+  'part-station': {
+    seconds: { ...seconds('Durée du travail', 0.2, 60), help: 'Pour une machine que les pièces traversent : le temps qu’elles mettent au moins, sans dépasser la vitesse du tapis.' },
+    passage: { kind: 'choice', label: 'Passage des pièces', fallback: 'stop', options: [['stop', 'S’arrêtent au milieu'], ['top', 'Tombent dedans par le dessus'], ['through', 'Traversent sans s’arrêter']] },
+    shape: line, color: line,
+  },
   'part-merge': {
     mode: { kind: 'choice', label: 'Qui passe', options: [['alternate', 'Chaque tapis à son tour'], ['arrival', 'Le premier arrivé'], ['straight', 'D’abord celui qui va tout droit']] },
   },

@@ -18,13 +18,17 @@ describe('the production line of a level (LOGIQUE-1)', () => {
     const next = (id: string) => line!.links.find(link => link.kind === 'parts' && link.from === id)?.to;
     const seen: string[] = [];
     for (let at: string | undefined = steps.find(step => step.kind === 'source')!.id; at && !seen.includes(at); at = next(at)) seen.push(at);
-    expect(seen.map(id => steps.find(step => step.id === id)!.kind)).toEqual(['source', 'merge', ...Array.from({ length: 6 }, () => 'station'), 'arm', 'place', 'arm', 'vehicle', 'exit']);
+    expect(seen.map(id => steps.find(step => step.id === id)!.kind)).toEqual(['source', 'merge', ...Array.from({ length: 5 }, () => 'station'), 'arm', 'place', 'arm', 'vehicle', 'exit']);
   });
   it('says what the start switches, and gathers what is alike', () => {
-    const run = steps.find(step => step.kind === 'run')!;
-    expect(run.lines.join(' ')).toMatch(/8 arrivées, 27 tapis, 6 machines, 2 bras/);
+    const [arrivals, whole] = steps.filter(step => step.kind === 'run').map(step => step.lines.join(' '));
+    expect(arrivals).toMatch(/5 arrivées en marche/);
+    expect(whole).toMatch(/20 tapis, 5 machines, 2 bras/);
+    // The buttons behind the logic are said too.
+    for (const said of ['Marche de la ligne', 'Arrêt d’urgence', 'Arrivées ouvertes']) expect(arrivals).toContain(said);
+    expect(whole).not.toContain('Arrivées ouvertes');
     expect(steps.filter(step => step.kind === 'source')).toHaveLength(1);
-    expect(steps.find(step => step.kind === 'source')!.members).toHaveLength(8);
+    expect(steps.find(step => step.kind === 'source')!.members).toHaveLength(5);
   });
   it('covers every machine of the level: nothing hidden', () => {
     for (const entity of usine.entities) if (entity.mechanism?.type.startsWith('part-')) expect(line!.entities.has(entity.id), entity.label).toBe(true);
@@ -51,12 +55,12 @@ describe('the sheets of « Orchestrer »', () => {
     // What a wire cannot show without crossing the sheet is a named reference: nothing is lost.
     const named = graph.nodes.flatMap(node => node.refs?.filter(ref => ref.dir === 'out') ?? []);
     expect(graph.edges.length + named.length).toBe(line!.links.length);
-    expect(graph.nodes.map(node => node.entity)).toContain(titled('Lavage').id);
+    expect(graph.nodes.map(node => node.entity)).toContain(titled('Four').id);
   });
   it('gathers the links that share one source in one chain', () => {
     const lines = logic.filter(item => item.system !== 'builtin');
     const graph = sheetGraph(usine, lines, lines);
-    expect(graph.nodes.some(node => (node.members?.length ?? 0) >= 40)).toBe(true);
+    expect(graph.nodes.some(node => (node.members?.length ?? 0) >= 25)).toBe(true);
     expect(graph.nodes.filter(node => node.kind === 'while').length).toBeLessThan(40);
   });
   it('ties an arm to what it unloads and loads in « Tout le niveau »', () => {

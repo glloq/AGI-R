@@ -3,7 +3,7 @@ import { audioCost, MAX_AUDIO_SETTINGS_KIB } from './resources/audio-cost';
 import { ACTION_SOUNDS, CUES, MAX_SOUND_LAYERS, MAX_SOUND_REACH, MAX_SOUND_VARY, MIN_SOUND_REACH, type VariantId } from './sound-cues';
 import * as z from 'zod/mini';
 import { kitAssetFits, kitAssetIds, logicMechanisms } from './asset-kit';
-import { armPlaces, MAX_PARTS, PART_MERGE_MODES, PART_SHAPES, ZONE_VEHICLES } from './parts';
+import { armPlaces, MAX_PARTS, PART_MERGE_MODES, PART_PASSAGES, PART_SHAPES, ZONE_VEHICLES } from './parts';
 import { artworkIds, faces, frameStyles, IMAGE_ID, isPictureId, POSTER_ID, isSurfaceMaterial, markingSymbols } from './surface-materials';
 import { bundledImage } from './image-library';
 import { faceIds } from './console-faces';
@@ -695,10 +695,12 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('part-source'), shape: z.enum(PART_SHAPES), colors: list(color, 1, 12), count: z._default(int(1, 40), 12), every: z._default(num(0.5, 120), 8), size: z._default(num(0.1, 0.5), 0.24) }),
   /**
    * `part-station`: a machine over a belt that holds each piece `seconds`, then lets it go on, with
-   * another `shape` (a grinder, a press) or `color` (a paint booth) when given. Input: `in` runs it (without
+   * another `shape` (a grinder, a press) or `color` (a paint booth, an oven, little by little) when
+   * given. `passage` (USINE-2): `top`, the pieces fall into it and come out under it; `through`, they
+   * cross it without a stop, in `seconds` at least. Input: `in` runs it (without
    * link: always). Output: it is working.
    */
-  z.strictObject({ type: z.literal('part-station'), seconds: z._default(num(0.2, 60), 2), shape: z.optional(z.enum(PART_SHAPES)), color: z.optional(color) }),
+  z.strictObject({ type: z.literal('part-station'), seconds: z._default(num(0.2, 60), 2), shape: z.optional(z.enum(PART_SHAPES)), color: z.optional(color), passage: z.optional(z.enum(PART_PASSAGES)) }),
   /**
    * `part-merge`: a volume over the junction of several belts that lets one piece in at a time:
    * from each belt in turn, the first come, or the belt that goes straight on first. Output: a piece is in it.
