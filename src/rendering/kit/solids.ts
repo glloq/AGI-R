@@ -120,6 +120,17 @@ function split(poly: readonly V3[], plane: Plane): { front: V3[]; back: V3[] } {
 
 /** `poly` minus a convex solid: convex pieces left outside, or `poly` itself when untouched. */
 function subtract(poly: V3[], planes: readonly Plane[]): V3[][] {
+  // Most solids are aside: one plane with the whole face in front of it is enough to know.
+  for (const { n, d } of planes) {
+    let ahead = true;
+    for (const p of poly) {
+      if (n[0] * p[0] + n[1] * p[1] + n[2] * p[2] - d <= EPS) {
+        ahead = false;
+        break;
+      }
+    }
+    if (ahead) return [poly];
+  }
   let inside: V3[] = poly;
   const outside: V3[][] = [];
   for (const plane of planes) {
