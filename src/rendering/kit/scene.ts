@@ -64,10 +64,38 @@ export interface StaticGrid {
   readonly wanted?: FaceTest;
 }
 
-/** The room each still object, or each face of the shell, is drawn with (content/room-sight.ts); −1: every room. */
-export type StaticZones = (entity: Entity, patch?: FacePatch) => number;
+/** What each still object, or each face of the shell, is drawn with (content/room-sight.ts). */
+export interface StaticZones {
+  /** Its zone; −1: with every room. */
+  of(entity: Entity, patch?: FacePatch): number;
+  /** Given the area of the faces of each zone, the few zones to keep. */
+  join(areas: ReadonlyMap<number, number>): (zone: number) => number;
+}
 /** On a merged batch: its room (`userData`). */
 export const STATIC_ZONE = 'agiZone';
+
+/** The painted faces of the shell, each with its zone. */
+function shellFaces(entities: readonly Entity[], zones?: StaticZones) {
+  const faces = new Map(entities.filter(entity => entity.surface && entity.mechanism?.type !== 'decal')
+    .map(entity => [entity, surfacePatches(entity).map(patch => ({ patch, zone: zones?.of(entity, patch) ?? -1 }))]));
+  if (!zones) return faces;
+  const areas = new Map<number, number>();
+  for (const list of faces.values()) for (const { patch, zone } of list) areas.set(zone, (areas.get(zone) ?? 0) + areaOf(patch.positions));
+  const kept = zones.join(areas);
+  for (const list of faces.values()) for (const face of list) face.zone = kept(face.zone);
+  return faces;
+}
+
+/** Area of a list of triangles (m²). */
+function areaOf(positions: readonly number[]) {
+  let area = 0;
+  for (let i = 0; i + 8 < positions.length; i += 9) {
+    const [ax, ay, az] = [positions[i + 3]! - positions[i]!, positions[i + 4]! - positions[i + 1]!, positions[i + 5]! - positions[i + 2]!];
+    const [bx, by, bz] = [positions[i + 6]! - positions[i]!, positions[i + 7]! - positions[i + 1]!, positions[i + 8]! - positions[i + 2]!];
+    area += Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx) / 2;
+  }
+  return area;
+}
 
 class BatchBuffer {
   readonly positions: number[] = [];
@@ -460,7 +488,7 @@ export class KitLibrary {
    * Merges static props by material and shadow role: a closed room with decor costs a handful of
    * draw calls instead of one per entity. Industrial walls keep their shared finish texture.
    */
-  buildStatic(entities: readonly Entity[], grid?: StaticGrid, zoneOf?: StaticZones) {
+  buildStatic(entities: readonly Entity[], grid?: StaticGrid, zones?: StaticZones) {
     const batches = new Map<string, BatchBuffer>();
     const batch = (key: string) => {
       let buffer = batches.get(key);
@@ -469,6 +497,7 @@ export class KitLibrary {
     };
     const built = new Map<string, BufferGeometry[]>();
     const meshes: Mesh[] = [];
+    const faces = shellFaces(entities, zones);
     // Fixed posters (view.ts): one batch per page of the shared atlas, never outlined.
     const posters = new Map<Material, BatchBuffer>();
     for (const entity of entities) {
@@ -500,13 +529,13 @@ export class KitLibrary {
       const ink = outlinedEntity(entity) ? 'object' : 'shell';
       const foot = this.footed(entity);
       if (entity.surface) {
-        for (const patch of surfacePatches(entity)) batch(`${zoneOf?.(entity, patch) ?? -1}~surface|${cast}|${patch.material}|${ink}`).appendPatch(patch, entity.position, foot ? entity.size[1] : undefined, this.rimmed(entity));
+        for (const { patch, zone } of faces.get(entity)!) batch(`${zone}~surface|${cast}|${patch.material}|${ink}`).appendPatch(patch, entity.position, foot ? entity.size[1] : undefined, this.rimmed(entity));
         continue;
       }
       if (entity.finish && !entity.model) {
         const box = new BoxGeometry(...entity.size).toNonIndexed();
         if (foot) setFoot(box, entity.size[1]);
-        batch(`${zoneOf?.(entity) ?? -1}~finish|${cast}`).append(box, entity.position, linear(entity.color));
+        batch(`${zones?.of(entity) ?? -1}~finish|${cast}`).append(box, entity.position, linear(entity.color));
         box.dispose();
         continue;
       }
@@ -527,7 +556,7 @@ export class KitLibrary {
         built.set(key, geometries);
       }
       for (const geometry of geometries) {
-        batch(`${zoneOf?.(entity) ?? -1}~kit|${cast}|${kitFinish(asset)}|${ink}`).append(geometry, entity.position, undefined, entity.tilt ? orientationMatrix(entity) : entity.angle ? turnMatrix(quarters * Math.PI / 2 + entity.angle * Math.PI / 180) : quarters);
+        batch(`${zones?.of(entity) ?? -1}~kit|${cast}|${kitFinish(asset)}|${ink}`).append(geometry, entity.position, undefined, entity.tilt ? orientationMatrix(entity) : entity.angle ? turnMatrix(quarters * Math.PI / 2 + entity.angle * Math.PI / 180) : quarters);
       }
     }
     for (const geometries of built.values()) for (const geometry of geometries) geometry.dispose();

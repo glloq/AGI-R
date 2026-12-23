@@ -1,11 +1,11 @@
 import * as T from 'three';
 import { describe, expect, it } from 'vitest';
 import { FIXED_LIGHTS, followPlan, planLights } from '../src/content/light-budget';
-import { lampFalloff, lampGain, lampRange, SPOT_PENUMBRA, visualAngle, visualRange } from '../src/content/light-shape';
+import { LAMP_UP, lampFalloff, lampGain, lampRange, SPOT_PENUMBRA, visualAngle, visualRange } from '../src/content/light-shape';
 import { createClosedRoom } from '../src/content/room-builder';
 import { type Entity } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
-import { FIXED_DECAY, patchFixedLights, patchScene, writeFixedLights } from '../src/rendering/fixed-lights';
+import { FIXED_DECAY, FIXED_GRID, reachedByLamps, patchFixedLights, patchScene, writeFixedLights } from '../src/rendering/fixed-lights';
 import { RoomLights } from '../src/rendering/room-lights';
 import { World } from '../src/runtime/world';
 
@@ -273,5 +273,34 @@ describe('lampes de la salle sur le chemin fixe', () => {
     expect(shape.y).toBeCloseTo(Math.cos(visualAngle(0.5, SPOT_PENUMBRA)), 6);
     expect(shape.z).toBeCloseTo(Math.cos(reference.angle * (1 - reference.penumbra)), 6);
     expect(shape.z).toBeGreaterThan(shape.y);
+  });
+});
+
+describe('cells of the cut decor', () => {
+  const lamp = (y: number, range: number) => ({ position: new T.Vector3(0, y, 0), range, up: LAMP_UP });
+  /** A floor of 8 m, facing the lamp. */
+  const floor = [[-4, 0, -4], [4, 0, -4], [-4, 0, 4], [4, 0, 4]];
+
+  it('are larger far from the lamps, and never smaller than the grid', () => {
+    expect(reachedByLamps([lamp(0.8, 4)])(floor, [0, 1, 0])).toBe(FIXED_GRID);
+    expect(reachedByLamps([lamp(5, 12)])(floor, [0, 1, 0])).toBeGreaterThanOrEqual(1);
+    expect(reachedByLamps([lamp(5, 12), lamp(0.8, 4)])(floor, [0, 1, 0])).toBe(FIXED_GRID);
+    expect(reachedByLamps([lamp(5, 12)])(floor, [0, -1, 0])).toBe(false);
+  });
+
+  it('keep the light between two vertices within 5 % of its brightest', () => {
+    for (const [height, range] of [[2.5, 6], [3, 8], [5, 12], [8, 16]] as const) {
+      const cell = reachedByLamps([lamp(height, range)])(floor, [0, 1, 0]) as number;
+      const light = (x: number, z: number) => {
+        const away = Math.hypot(x, height, z);
+        return lampFalloff(away, range) * height / away;
+      };
+      let worst = 0;
+      for (let x = -4; x < 4; x += cell / 2) for (let z = -4; z < 4; z += cell / 2) {
+        const between = (light(x, z) + light(x + cell, z) + light(x, z + cell) + light(x + cell, z + cell)) / 4;
+        worst = Math.max(worst, Math.abs(between - light(x + cell / 2, z + cell / 2)));
+      }
+      expect(worst / light(0, 0), `${height} m`).toBeLessThan(0.05);
+    }
   });
 });

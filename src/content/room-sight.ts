@@ -3,8 +3,9 @@ import type { Entity, FloorPlan, Room } from './room';
 /*
  * Only the rooms in sight are drawn (docs/162, ADR 0234). A shut door hides all that is behind it:
  * from the room of the camera and the one of R-01, the sight goes on through every opening but the
- * doors drawn fully shut. Every answer leans to « drawn »: what stands in several rooms, in none or
- * in a duct's shell always is, and a camera out of every room sees the whole level.
+ * doors drawn fully shut. Every answer leans to « drawn »: a face over several rooms is with any of
+ * them, a duct with the rooms it crosses and those that look into it, what stands in none always is,
+ * and a camera out of every room sees the whole level.
  */
 
 /** Kit doors that fill their opening and let nothing through (the list of level-reach.ts). */
@@ -24,6 +25,14 @@ const POINT = [0, 0, 0];
 const SHORT_LEG = 1.5;
 /** A duct's inside starts this far from its middle line at most (m). */
 const IN_DUCT = 0.75;
+/** How many corners or branches of a duct a look through one of its openings may pass. */
+const DUCT_TURNS = 2;
+/** In a zone made of several: drawn as well while the camera or R-01 is in a duct. */
+const WITHIN = -2;
+/** Zones of several rooms kept apart: each costs its draws, one for each of its materials. */
+const JOINT_ZONES = 4;
+/** Between two points of a face looked up on the ground (m): less than the narrowest room. */
+const STRIDE = 0.25;
 
 type Point = readonly [number, number];
 type Zones = readonly number[];
@@ -47,6 +56,11 @@ export class RoomSight {
   private readonly outward: { readonly room: number; readonly leaves?: readonly string[] | undefined }[] = [];
   private readonly legs: Leg[] = [];
 
+  /** Faces and ducts of several rooms: the zones after the outside, each drawn when one of its rooms is. */
+  private readonly joint: (readonly number[])[] = [];
+  private readonly jointOf = new Map<string, number>();
+  /** The camera or R-01 is in a duct. */
+  private within = true;
   private readonly top: number;
 
   constructor({ floorPlan, entities }: { readonly floorPlan: Pick<FloorPlan, 'rooms' | 'doors' | 'ducts' | 'height'>; readonly entities: Room['entities'] }) {
@@ -119,6 +133,81 @@ export class RoomSight {
     return this.rects.flatMap((rects, index) => (rects.some(rect => x + half > rect.x && x - half < rect.x + rect.width && z + half > rect.z && z - half < rect.z + rect.depth) ? [index] : []));
   }
 
+  /** The zone drawn when any of these rooms is; −1 for none, drawn with every room. */
+  private together(rooms: Iterable<number>) {
+    const list = [...new Set(rooms)].sort((a, b) => a - b);
+    if (list.length < 2) return list[0] ?? -1;
+    const key = list.join();
+    let zone = this.jointOf.get(key);
+    if (zone === undefined) {
+      this.jointOf.set(key, zone = this.rects.length + 1 + this.joint.length);
+      this.joint.push(list);
+    }
+    return zone;
+  }
+
+  /**
+   * Brings the zones of several rooms down to a few, given the area each one draws: the two whose
+   * union would draw the least more, seen from one room after the other, are joined first.
+   */
+  join(areas: ReadonlyMap<number, number>): (zone: number) => number {
+    let groups = [...areas].filter(([zone]) => zone >= this.seen.length)
+      .map(([zone, area]) => ({ zones: [zone], area, rooms: new Set(this.joint[zone - this.seen.length]) }));
+    while (groups.length > JOINT_ZONES) {
+      let best: { a: typeof groups[number]; b: typeof groups[number]; cost: number } | undefined;
+      groups.forEach((a, index) => {
+        for (const b of groups.slice(index + 1)) {
+          const both = new Set([...a.rooms, ...b.rooms]).size;
+          const cost = a.area * (both - a.rooms.size) + b.area * (both - b.rooms.size);
+          if (!best || cost < best.cost) best = { a, b, cost };
+        }
+      });
+      const { a, b } = best!;
+      groups = groups.filter(group => group !== a && group !== b);
+      groups.push({ zones: [...a.zones, ...b.zones], area: a.area + b.area, rooms: new Set([...a.rooms, ...b.rooms]) });
+    }
+    const joined = new Map(groups.flatMap(({ zones, rooms }) => {
+      const zone = this.together(rooms);
+      return zones.map(from => [from, zone] as const);
+    }));
+    return zone => joined.get(zone) ?? zone;
+  }
+
+  /** The rooms (the outside after them) the decor of a zone is drawn with. */
+  roomsOf(zone: number): readonly number[] {
+    return zone < this.seen.length ? [zone] : this.joint[zone - this.seen.length]!.filter(room => room !== WITHIN);
+  }
+
+  /** Whether the decor of a zone (`zoneOf`, `faceZone`) is drawn. */
+  zoneShown(zone: number) {
+    if (zone < this.seen.length) return this.seen[zone] ?? true;
+    return this.joint[zone - this.seen.length]?.some(room => (room === WITHIN ? this.within : this.seen[room])) ?? true;
+  }
+
+  /** The rooms under a stretch of ground, the outside after them. */
+  private under(minX: number, minZ: number, maxX: number, maxZ: number) {
+    const found = new Set<number>();
+    const steps = (from: number, to: number) => Math.max(1, Math.ceil((to - from) / STRIDE));
+    const [nx, nz] = [steps(minX, maxX), steps(minZ, maxZ)];
+    for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) {
+      const room = this.roomAt(minX + (maxX - minX) * i / nx, minZ + (maxZ - minZ) * j / nz);
+      found.add(room < 0 ? this.rects.length : room);
+    }
+    return found;
+  }
+
+  /** The rooms a piece of a duct shows in: those it crosses, and those that look into it. */
+  private ductZone(minX: number, minZ: number, maxX: number, maxZ: number) {
+    const rooms = this.under(minX, minZ, maxX, maxZ);
+    rooms.add(WITHIN);
+    const near = (leg: Leg) => Math.min(leg.from[0], leg.to[0]) - IN_DUCT < maxX && Math.max(leg.from[0], leg.to[0]) + IN_DUCT > minX
+      && Math.min(leg.from[1], leg.to[1]) - IN_DUCT < maxZ && Math.max(leg.from[1], leg.to[1]) + IN_DUCT > minZ;
+    const legs = new Set(this.legs.filter(near));
+    for (let turn = 0; turn < DUCT_TURNS; turn++) for (const leg of [...legs]) leg.next.forEach(next => legs.add(next));
+    for (const leg of legs) leg.rooms.forEach(room => rooms.add(room));
+    return this.together(rooms);
+  }
+
   /** The one room a still object is drawn with, or −1: drawn with every room. */
   zoneOf(entity: Pick<Entity, 'id' | 'position' | 'size' | 'angle'>) {
     if (entity.id.startsWith('plan-duct-')) return -1;
@@ -130,28 +219,30 @@ export class RoomSight {
   }
 
   /**
-   * The room a face of the shell looks into (the wall between two rooms has a face in each), or
-   * −1: a face over several rooms, the top of a wall, a duct. The faces of the outside come after
-   * the rooms: drawn when the whole building is, or through an opening that gives on it.
+   * The room a face of the shell looks into (the wall between two rooms has a face in each). The
+   * faces of the outside come after the rooms: drawn when the whole building is, or through an
+   * opening that gives on it. Then the zones of several rooms (`together`): a face along several
+   * of them, the top of a wall, a duct.
    */
   faceZone(entity: Pick<Entity, 'id' | 'position'>, { positions, normals }: { readonly positions: readonly number[]; readonly normals: readonly number[] }) {
-    if (entity.id.startsWith('plan-duct-')) return -1;
     const corners = positions.length / 3;
+    const duct = entity.id.startsWith('plan-duct-');
     let [cx, cz] = [0, 0];
+    let [minX, minZ, maxX, maxZ] = [Infinity, Infinity, -Infinity, -Infinity];
     for (let i = 0; i < corners; i++) { cx += positions[i * 3]! / corners; cz += positions[i * 3 + 2]! / corners; }
-    let zone: number | undefined;
     for (let i = 0; i < corners; i++) {
       // A little inside the face, a little in front of it.
-      const x = entity.position[0] + cx + (positions[i * 3]! - cx) * 0.9 + normals[i * 3]! * FRONT;
-      const z = entity.position[2] + cz + (positions[i * 3 + 2]! - cz) * 0.9 + normals[i * 3 + 2]! * FRONT;
-      const found = this.roomAt(x, z);
-      const room = found < 0 ? this.rects.length : found;
-      if (zone !== undefined && zone !== room) return -1;
-      zone = room;
+      const x = entity.position[0] + cx + (positions[i * 3]! - cx) * 0.9 + (duct ? 0 : normals[i * 3]! * FRONT);
+      const z = entity.position[2] + cz + (positions[i * 3 + 2]! - cz) * 0.9 + (duct ? 0 : normals[i * 3 + 2]! * FRONT);
+      [minX, minZ, maxX, maxZ] = [Math.min(minX, x), Math.min(minZ, z), Math.max(maxX, x), Math.max(maxZ, z)];
     }
+    if (duct) return this.ductZone(minX, minZ, maxX, maxZ);
+    const rooms = this.under(minX, minZ, maxX, maxZ);
     // The top of a wall lies on the line between two rooms: with both.
-    if (Math.abs(normals[1]!) > 0.5 && this.zonesOf([entity.position[0] + cx, 0, entity.position[2] + cz], [0, 0, 0], 0.03).length > 1) return -1;
-    return zone ?? -1;
+    if (Math.abs(normals[1]!) > 0.5) for (const [dx, dz] of [[-SLACK, 0], [SLACK, 0], [0, -SLACK], [0, SLACK]] as const) {
+      this.under(minX + dx, minZ + dz, maxX + dx, maxZ + dz).forEach(room => rooms.add(room));
+    }
+    return this.together(rooms);
   }
 
   shown(zones: Zones) {
@@ -164,22 +255,25 @@ export class RoomSight {
    */
   update(camera: readonly number[], robot: readonly number[], open: (leaf: string) => number) {
     const now = this.rects.map(() => false);
+    const before = this.within;
     const from: number[] = [];
     const see = (room: number) => { from.push(room); };
     const eye = this.roomAt(camera[0]!, camera[2]!);
-    if (eye < 0 || camera[1]! > this.top) now.fill(true);
+    this.within = eye < 0 || camera[1]! > this.top;
+    if (this.within) now.fill(true);
     else {
       // Close to a wall, or in it, the lens may show its other side.
       for (const at of [camera, robot]) this.zonesOf(at, POINT, LENS).forEach(see);
       // In a duct: what opens off its leg and off the next ones, round one corner.
       for (const at of [camera, robot]) for (const leg of this.legs) {
         if (at[1]! < leg.low || at[1]! > leg.top || away([at[0]!, at[2]!], leg) > IN_DUCT) continue;
+        this.within = true;
         for (const near of [leg, ...leg.next]) near.rooms.forEach(see);
       }
       for (const room of this.reach(from, open)) now[room] = true;
     }
     now.push(now.every(Boolean) || this.outward.some(({ room, leaves }) => now[room] && !(leaves && !leaves.some(leaf => open(leaf) > 0))));
-    let changed = false;
+    let changed = this.within !== before;
     now.forEach((value, index) => {
       if (this.seen[index] === value) return;
       this.seen[index] = value;
