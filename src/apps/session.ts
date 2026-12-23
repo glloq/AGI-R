@@ -323,6 +323,8 @@ export function startSession(
   let paused = false;
   /** Held by the Neural Boot until the hand-over (`release`): drawn, not simulated. */
   let held = options.held === true;
+  /** Left for another room behind a Neural Boot (`leaving`): not a sound more from here. */
+  let left = false;
   /** The optional work of the first frame, kept while the session is held. */
   let afterRelease: (() => void) | undefined;
   /** MJ-3: a mini-game is being played (the world waits, the view keeps drawing). */
@@ -375,7 +377,7 @@ export function startSession(
   // Caps of the level's profile (A1): those the atelier Sons shows the author.
   // OPTIM-2 (docs/119): the player arrives on demand; silent for the few frames before it does.
   const makeSounds = (Player: typeof SoundPlayer) => {
-    const made = new Player(() => !options.editable && !options.autopilot && soundEnabled(), world.room.settings?.audio, world.room.settings?.soundLibrary, Math.random,
+    const made = new Player(() => !held && !left && !options.editable && !options.autopilot && soundEnabled(), world.room.settings?.audio, world.room.settings?.soundLibrary, Math.random,
       { profile: audioProfileOf(designProfileOf(world.room.settings)), files: world.room.settings?.soundFiles });
     // The level's generated sounds (ZzFX, A3) made once at its start, not at their first play.
     if (!options.editable && !options.autopilot) void made.prepare();
@@ -2739,6 +2741,15 @@ export function startSession(
       presentActivity();
     },
     get held() { return held; },
+    /**
+     * The next room opens behind a Neural Boot: this one stops and falls silent at once, the voice
+     * and the sounds still ringing included (`setPaused` alone lets them end). `false`: it plays on.
+     */
+    leaving(value: boolean) {
+      left = value;
+      if (value) sounds.stop();
+      this.setPaused(value);
+    },
     /** Applies an artist kit pack to the running view (owned by the caller). */
     applyKitPack(pack: KitPack) {
       return view.applyKitPack(pack);

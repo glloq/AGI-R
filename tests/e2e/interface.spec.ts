@@ -5,6 +5,7 @@ import { expect, test } from '@playwright/test';
 import { hooks } from './ui';
 
 test('Lab : classes à la place de :has(), onglets de gauche au clavier, profil « Qualité »', async ({ page }) => {
+  // As tests/e2e/warmup.spec.ts: the warm-up of Complexe lasts over a minute on a slow runner (LAMPE-1).
   test.setTimeout(process.env.CI ? 300_000 : 180_000);
   await page.goto('./?page=studio&scene=complexe');
   const canvas = page.locator('canvas[data-robot-model]');
