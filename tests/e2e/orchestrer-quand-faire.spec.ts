@@ -14,8 +14,11 @@ test('Orchestrer · fenêtre Quand / Faire en trois colonnes', async ({ page }) 
   await node.click();
   const slot = page.locator('.auto-reaction-slot');
   await expect(slot.locator('[data-auto-reaction-big]')).toBeVisible();
-  await graph.locator('[data-mixed-line="reaction:bouton-rouge"]').click();
-  await expect(big).toBeVisible();
+  // Deux clics à moins de 0,6 s : un runner lent peut les espacer davantage, on les refait alors.
+  await expect(async () => {
+    await node.dblclick();
+    await expect(big).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 20_000 });
   await expect(big).toContainText('Bouton de la salle rouge');
   await expect(slot.locator('[data-auto-reaction-big]')).toBeHidden();
   // Trois colonnes côte à côte : Quand, puis Seulement si, puis Faire.

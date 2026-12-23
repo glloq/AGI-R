@@ -17,6 +17,7 @@ import { readRoom, roomSchema } from '../content/room-migrations';
 import { describeError } from '../content/validation-messages';
 import { GAME_IMAGE_MAX } from '../content/texture-optimize';
 import { startSession } from './session';
+import { mountPlayWarmup } from './play-warmup';
 import { followActiveKit } from './active-kit';
 import { modelCache } from './active-models';
 import { mountRoomRecovery } from './room-recovery';
@@ -157,6 +158,9 @@ export function mount(host: HTMLElement) {
     sceneUrl = `./?page=sandbox&scene=${station?.key ?? selected.key}` + surfacePreviewSuffix(location.search);
   }
 
+  // The first « Tester », prepared while the author does nothing (docs/154).
+  const playWarmup = mountPlayWarmup(stage, () => (active && !session.edit.lent && stage.querySelector('canvas[data-robot-model]') && editing?.editor.editing
+    ? editing.editor.document : undefined), () => profile.value as GraphicsProfile);
   profile.onchange = () => {
     graphicsProfile({ profile: profile.value as GraphicsProfile, source: 'manual' });
     if (active) session.setProfile(profile.value);
@@ -195,6 +199,7 @@ export function mount(host: HTMLElement) {
     const previous = active ? session.world.room.id : undefined;
     editing?.editor.cancel();
     try {
+      playWarmup.stop();
       if (active) session.dispose();
       active = false;
       // A GLB imported for this room keeps dressing it; another room drops it.
@@ -234,6 +239,7 @@ export function mount(host: HTMLElement) {
   let authored: { id: string; guide: string } | undefined;
   function rebuild(room: Room, editable: boolean, start?: { readonly x: number; readonly z: number; readonly heading: number }) {
     const orbit = active ? session.orbit : undefined;
+    playWarmup.stop();
     if (active) session.dispose();
     active = false;
     if (roomModel && roomModel.roomId !== room.id) dropModel();
@@ -679,6 +685,7 @@ export function mount(host: HTMLElement) {
     modelPanel.dispose();
     recovery.dispose();
     stopOutdated();
+    playWarmup.dispose();
     resources?.dispose();
     editing?.dispose();
     if (active) session.dispose();

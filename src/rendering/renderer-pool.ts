@@ -23,6 +23,19 @@ interface Entry {
 
 let free: Entry | undefined;
 const busy = new Map<WebGLRenderer, Entry>();
+/** The stand-in that the view being built takes (`buildOnGuest`), and all of those lent this way. */
+let guest: Entry | undefined;
+const guests = new WeakSet<WebGLRenderer>();
+
+/** The renderer of the view on screen (Lab only: play-warmup.ts). */
+export const shownRenderer = () => [...busy.keys()].find(renderer => renderer.domElement.isConnected && !renderer.getContext().isContextLost());
+
+/** Builds a view on `standIn`, a stand-in for `real`: the view on screen keeps its renderer. */
+export function buildOnGuest<V>(real: WebGLRenderer, standIn: WebGLRenderer, build: () => V): V {
+  guest = { ...busy.get(real)!, renderer: standIn };
+  guests.add(standIn);
+  try { return build(); } finally { guest = undefined; }
+}
 
 function destroy({ renderer }: Entry) {
   renderer.domElement.remove();
@@ -33,6 +46,7 @@ function destroy({ renderer }: Entry) {
 
 /** A renderer for a new view: the free one if its context is alive, otherwise a new one. */
 export function acquireRenderer(): Entry & { reused: boolean } {
+  if (guest) return { ...guest, reused: true };
   const kept = free;
   free = undefined;
   if (kept && !kept.context.isContextLost()) {
@@ -59,6 +73,7 @@ export function acquireRenderer(): Entry & { reused: boolean } {
 
 /** Gives a renderer back once its view has disposed its own resources. */
 export function releaseRenderer(renderer: WebGLRenderer) {
+  if (guests.has(renderer)) return;
   const entry = busy.get(renderer);
   busy.delete(renderer);
   renderer.domElement.remove();
