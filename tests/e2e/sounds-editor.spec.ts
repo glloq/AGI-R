@@ -158,7 +158,7 @@ test('Sons : sources en arbre par étage et par pièce, nœud « Robot », ongle
   await expect(hall.locator('summary small')).toHaveText('31');
   expect((await hall.getByRole('button').allTextContents()).filter(name => !BELTS.includes(name))).toEqual(['Trappe 1 · conduit conduit-sombre', 'Appel de l’ascenseur · Rez-de-chaussée', 'Bouton de la salle rouge', 'Bouton de la pièce sombre',
     'Jingle d’accueil', 'Caméra de l’accueil', 'Caméra boule de l’accueil', 'Dôme tournant de l’accueil', 'Interrupteur de la musique', 'Musique de l’accueil',
-    'Levier mural (ACT-2)', 'Manivelle murale (ACT-2)', 'Sélecteur rotatif (ACT-2)', 'Lecteur de carte à fente (ACT-1)', 'Pédale au sol (ACT-4)', 'Bouton du film du drone (CAMERA-1)', 'Bouton de la réserve', 'Écran Taquin', 'Écran Interrupteurs', 'Écran Tuyaux', 'Borne d’arcade']);
+    'Levier mural (ACT-2)', 'Manivelle murale (ACT-2)', 'Sélecteur rotatif (ACT-2)', 'Lecteur de carte à fente (ACT-1)', 'Pédale au sol (ACT-4)', 'Bouton du film du drone (CAMERA-1)', 'Bouton de la réserve', 'Borne d’arcade G0', 'Borne d’arcade G2', 'Borne d’arcade G3', 'Borne d’arcade G1']);
   expect((await hall.getByRole('button').allTextContents()).filter(name => BELTS.includes(name)).sort()).toEqual([...BELTS].sort());
   await expect(tree.locator('details').filter({ has: page.locator('summary', { hasText: 'Entre deux pièces' }) }).getByRole('button')).toHaveCount(5);
   // A folded room stays folded; a search opens what it finds; choosing a source on the plan opens its room.

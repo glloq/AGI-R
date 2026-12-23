@@ -226,7 +226,9 @@ test('joue avec le R-01 low poly dès la première image, ne télécharge que le
 test('endurance : 50 changements de salle sans croissance de mémoire, de canvas ni de textures', async ({ page }) => {
   // AGI_R_ENDURANCE sets a longer series (e.g. 150) to tell a slow leak from heap noise.
   const count = Number(process.env.AGI_R_ENDURANCE ?? 50);
-  test.setTimeout((process.env.CI ? 900_000 : 300_000) * Math.max(1, count / 50));
+  // Since the lamp's warm-up (LAMPE-1) the series takes about 11 minutes on a usual runner and has
+  // gone past 15 on a slow one: what it checks is memory, not speed.
+  test.setTimeout((process.env.CI ? 1_500_000 : 300_000) * Math.max(1, count / 50));
   // The two example maps: six lit rooms, cables, pipes and floor lines, then the dark basement.
   const rooms: [string, string][] = [['complexe', 'Complexe'], ['noir', 'Noir']];
   const heading = page.getByRole('heading', { level: 1 });

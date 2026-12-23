@@ -165,7 +165,7 @@ export const catalogFamilies: readonly CatalogFamily[] = [
   {
     id: 'assemblies', label: 'Assemblages', sections: [
       { id: 'portes', label: 'Portes prêtes', items: [...prefab('door-office', 'door-double', 'door-auto-glass', 'door-barn', 'door-cell', 'door-vault', 'door-bulkhead', 'door-rollup', 'door-fire', 'door-gate', 'door-cold-room', 'door-airlock', 'door-elevator', 'door-portcullis', 'barrier-gate', 'door-drawbridge', 'hatch-tilt', 'gate', 'robot-flap', 'vent-passage', 'low-passage')] },
-      { id: 'enigmes', label: 'Énigmes de porte', items: [...prefab('door-key', 'key-lock', 'code-safe', 'model-safe', 'combination-padlock', 'electric-cabinet', 'door-fuse', 'door-pattern', 'door-crate', 'weighted-gate', 'transmission', 'door-photocell', 'door-scanner', 'camera-corridor', 'camera-breaker', 'printer-code', 'intercom-code', 'pa-tune', 'speaker-order', 'console', 'puzzle-pipes', 'puzzle-sliding', 'puzzle-lights')] },
+      { id: 'enigmes', label: 'Énigmes de porte', items: [...prefab('door-key', 'key-lock', 'code-safe', 'model-safe', 'combination-padlock', 'electric-cabinet', 'door-fuse', 'door-pattern', 'door-crate', 'weighted-gate', 'transmission', 'door-photocell', 'door-scanner', 'camera-corridor', 'camera-breaker', 'printer-code', 'intercom-code', 'pa-tune', 'speaker-order', 'console')] },
       // Lot MJ-2 (docs/86): the arcade mini-games, easiest first.
       { id: 'mini-jeux', label: 'Bornes d’arcade', items: prefab(...GENERATIONS.map(cabinetKey)) },
       { id: 'optique', label: 'Optique et indices visuels', items: [...prefab('filter', 'photo-lock', 'moire', 'cipher', 'uv-clue')] },
@@ -180,7 +180,9 @@ export const catalogFamilies: readonly CatalogFamily[] = [
 export const hiddenEntries: readonly string[] = ['kit:wall-speaker', 'kit:security-camera', 'kit:conveyor',
   // Lot ACT-2: the new look of the controls the catalogue already offers (`switch`, `lever`…).
   'kit:switch-box', 'kit:timer-button', 'kit:step-button-panel', 'kit:wall-lever', 'kit:wall-crank', 'kit:selector-knob',
-  'kit:scale-plate', 'kit:photo-sensor', 'kit:aim-target', 'kit:power-cell', 'kit:counter-button'];
+  'kit:scale-plate', 'kit:photo-sensor', 'kit:aim-target', 'kit:power-cell', 'kit:counter-button',
+  // BORNES-3: mini-games are only offered on the arcade cabinets; levels made with these screens still open.
+  'prefab:puzzle-pipes', 'prefab:puzzle-sliding', 'prefab:puzzle-lights'];
 
 /** Decor functions: a filter across rooms. Wall, ceiling and floor covers come from the placement. */
 export const decorFunctions = [
