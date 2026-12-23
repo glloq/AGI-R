@@ -70,8 +70,11 @@ describe('machines et robots du kit dans Meshs', () => {
     expect(rig).toBeDefined();
     rig.dispose();
     expect(part).toMatchObject({ kind: 'slide', axis: 'y' });
-    expect(part!.travel).toBeCloseTo(-0.33, 4);
-    expect(clipShares(clip!, clipDuration(clip!) / 2).get('verin')).toBeCloseTo(1, 4);
+    expect(part!.travel).toBeCloseTo(-0.35, 4);
+    // Down at 48 % of its cycle, the jaws and the gates shut around the piece.
+    expect(asset.config.parts.map(({ id }) => id)).toEqual(['verin', 'machoire-arriere', 'machoire-avant', 'porte-entree', 'porte-sortie']);
+    for (const { id } of asset.config.parts) expect(clipShares(clip!, clipDuration(clip!) * 0.48).get(id)).toBeCloseTo(1, 1);
+    expect(clipShares(clip!, clipDuration(clip!) * 0.48).get('verin')).toBeCloseTo(1, 4);
   });
 
   test('la main du bras pend toujours droite et descend sur les pièces', () => {

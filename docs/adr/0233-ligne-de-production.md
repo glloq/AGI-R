@@ -14,3 +14,6 @@ greg veut une usine où des formes arrivent, sont traitées et repartent sur pal
 ## Conséquences
 Champs facultatifs, pas de montée de schéma. La sauvegarde retient chaque pièce. R-01 ne peut pas prendre une pièce de la ligne.
 Écarté : des caisses poussées par la physique ; une animation enregistrée, que l'auteur n'aurait pas pu régler.
+
+## Complément du 2026-12-23 (USINE-2)
+Une machine de ligne a un `passage` facultatif (`stop`, `top`, `through`) : la broyeuse se remplit par le dessus, le four se traverse. C'est un réglage du même mécanisme, pas un mécanisme de plus. Le terminal de la ligne n'est qu'un meuble : ses boutons, ses voyants et sa logique sont des objets et des fils ordinaires. Écarté : un mécanisme « ligne » qui commanderait tout sans que l'auteur voie comment.

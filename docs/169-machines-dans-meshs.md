@@ -34,3 +34,5 @@ Le jeu dessine une machine (`kit/assets-decor-37.ts`) ou un robot (`assets-decor
 Deux causes :
 1. **Boîtes de collision**, dessinées dans tous les travaux de Meshs. Elles ne se voient plus que dans « Collisions », ou choisies dans « Éléments ».
 2. **Volumes que le jeu ne dessine jamais** (zones, téléportations, jonction et sortie d'une ligne ; `content/unseen-volumes.ts`), convertis en vrais blocs bleus quand un assemblage s'ouvrait dans Meshs. Ils n'y entrent plus et ne sont plus proposés à l'accueil. Dans Construire, le bouton « Zones de détection » (ZONES-1) cache aussi ceux de la ligne.
+
+**Suite (USINE-2, docs/161)** : la presse gagne deux mâchoires et deux portes, la cabine de peinture trois bras, et le tunnel de refroidissement s'ouvre avec ses trois ventilateurs.

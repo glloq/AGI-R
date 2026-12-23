@@ -40,6 +40,8 @@ export interface Part {
   state: PartState;
   shape: PartShape;
   color: string;
+  /** Its colour when it came into the machine that paints it. */
+  base: string;
   /** Its centre; kept far under the level while it waits. */
   readonly at: Position;
   yaw: number;
@@ -63,6 +65,8 @@ const LOST_AFTER = 20;
 const LOST_REACH = 1.5;
 /** A piece rests on, or crosses to, what is this close to its underside (m). */
 const LIP = 0.035;
+/** Shares of the work between which a machine changes the colour, in so many steps. */
+const TINT = [0.12, 0.88, 12] as const;
 /** Time an exit takes over each piece, and a source shows it let one go (s). */
 const EXIT_EVERY = 0.14;
 const PULSE = 0.07;
@@ -126,6 +130,9 @@ export interface PartFlowState {
 
 const is = <T extends Mechanism['type']>(entity: Entity, type: T): entity is Placed<T> => entity.mechanism?.type === type;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const channel = (hex: string, at: number) => parseInt(hex.slice(at, at + 2), 16);
+/** From one colour to another, as the documents write them. */
+const blend = (from: string, to: string, t: number) => t <= 0 ? from : t >= 1 ? to : `#${[1, 3, 5].map(at => Math.round(lerp(channel(from, at), channel(to, at), t)).toString(16).padStart(2, '0')).join('')}`;
 const smooth = (t: number) => { const c = Math.max(0, Math.min(1, t)); return c * c * (3 - 2 * c); };
 
 /** A number drawn from the source and how many it dropped: the same game played again gives the same colours. */
@@ -186,7 +193,7 @@ export class PartFlow {
       || this.belts.some(({ entity: belt }) => ([0, 1, 2] as const).every(axis => Math.abs(entity.position[axis] - belt.position[axis]) < (entity.size[axis] + belt.size[axis]) / 2 + largest))));
     this.sources.forEach(({ entity: { mechanism } }, source) => {
       for (let k = 0; k < mechanism.count; k++) {
-        this.parts.push({ source, size: mechanism.size, state: 'waiting', shape: mechanism.shape, color: mechanism.colors[0]!, at: [0, AWAY, 0], yaw: 0, fall: 0, time: 0, host: -1, slot: 0, done: -1, squash: 0, ended: false, belt: -1 });
+        this.parts.push({ source, size: mechanism.size, state: 'waiting', shape: mechanism.shape, color: mechanism.colors[0]!, base: mechanism.colors[0]!, at: [0, AWAY, 0], yaw: 0, fall: 0, time: 0, host: -1, slot: 0, done: -1, squash: 0, ended: false, belt: -1 });
       }
     });
   }
@@ -284,6 +291,11 @@ export class PartFlow {
   /** Share of the work of a station done, or undefined while it has nothing. */
   working(id: string): { share: number; part: Part } | undefined {
     const station = this.stations.find(item => item.entity.id === id);
+    if (station?.entity.mechanism.passage === 'through') {
+      // The piece furthest in, of all those that cross it.
+      const inside = this.parts.filter(part => this.crosses(station.entity, part)).map(part => ({ share: this.crossed(station.entity, part), part }));
+      return inside.sort((a, b) => b.share - a.share)[0];
+    }
     return station && station.part >= 0 ? { share: Math.min(1, station.clock / station.entity.mechanism.seconds), part: this.parts[station.part]! } : undefined;
   }
 
@@ -488,6 +500,21 @@ export class PartFlow {
     const { top, belt } = this.under(part.at[0], part.at[2], part.at[1], part.size);
     part.fall += GRAVITY * seconds;
     const rest = top + part.size / 2;
+    // Into a machine open on top: it keeps the way it had, to the middle, and is taken at the mouth.
+    const into = this.stations.findIndex(({ entity }) => this.openAbove(entity, part.at));
+    if (into >= 0) {
+      const station = this.stations[into]!;
+      const [x, y, z] = station.entity.position;
+      for (const [axis, to] of [[0, x], [2, z]] as const) part.at[axis] += Math.sign(to - part.at[axis]) * Math.min(Math.abs(to - part.at[axis]), seconds);
+      const mouth = y + station.entity.size[1] / 2 - part.size / 2;
+      if (station.part < 0 && part.at[1] - part.fall * seconds <= mouth) {
+        part.at[1] = Math.min(part.at[1], mouth);
+        station.part = index;
+        station.clock = 0;
+        Object.assign(part, { state: 'station', host: into, done: into, base: part.color, fall: 0, time: 0 });
+        return true;
+      }
+    }
     this.probe[0] = part.at[0]; this.probe[1] = Math.max(rest, part.at[1] - part.fall * seconds); this.probe[2] = part.at[2];
     this.box.fill(part.size);
     // R-01 passes under it, or another piece rolled there: it waits in the air for them.
@@ -549,6 +576,9 @@ export class PartFlow {
       if (Math.abs(at[0] - probe[0]) < (solid.size[0] + part.size) / 2 && Math.abs(at[2] - probe[2]) < (solid.size[2] + part.size) / 2) return 'solid';
     }
     if (!this.host.clear(probe, box)) return 'piece';
+    // The end of a belt over a machine open on top: one piece at a time in it.
+    for (const { entity, part: busy } of this.stations) if (this.openAbove(entity, probe) && !this.openAbove(entity, part.at)
+      && (busy >= 0 || this.parts.some((other, k) => k !== index && (other.state === 'falling' || other.state === 'belt') && this.openAbove(entity, other.at)))) return 'turn';
     for (const merge of this.merges) {
       if (merge.pass === index || !this.meets2(merge.entity, probe, part.size) || this.meets2(merge.entity, part.at, part.size)) continue;
       if (!merge.queue.includes(index)) merge.queue.push(index);
@@ -570,7 +600,8 @@ export class PartFlow {
     const centre = this.host.position(belt.entity);
     const { axis } = belt;
     const across = axis === 0 ? 2 : 0;
-    const stride = speed * seconds;
+    const slow = this.slowest(part);
+    const stride = Math.sign(speed) * Math.min(Math.abs(speed), slow) * seconds;
     part.ended = false;
     if (Math.abs(stride) < 1e-7) { part.time += seconds; return false; }
     const { probe } = this;
@@ -619,12 +650,45 @@ export class PartFlow {
     return Math.abs(part.at[0] - volume.position[0]) < volume.size[0] / 2 && Math.abs(part.at[2] - volume.position[2]) < volume.size[2] / 2;
   }
 
+  /** Over the mouth of a machine that is fed from above. */
+  private openAbove({ mechanism, position, size }: Station['entity'], at: Readonly<Position>) {
+    return mechanism.passage === 'top' && at[1] > position[1] && Math.abs(at[0] - position[0]) < size[0] / 2 && Math.abs(at[2] - position[2]) < size[2] / 2;
+  }
+
+  /** A piece on a belt inside a machine it goes through without a stop. */
+  private crosses(entity: Station['entity'], part: Part) {
+    return part.state === 'belt' && this.over(entity, part) && Math.abs(part.at[1] - entity.position[1]) <= entity.size[1] / 2;
+  }
+
+  /** How far through such a machine it is, along its belt. */
+  private crossed(entity: Station['entity'], part: Part) {
+    const belt = this.belts[part.belt];
+    const axis = belt?.axis ?? 0;
+    const share = Math.max(0, Math.min(1, (part.at[axis] - entity.position[axis]) / entity.size[axis] + 0.5));
+    return belt && this.host.beltSpeed(belt.entity.id) < 0 ? 1 - share : share;
+  }
+
+  /** The most a machine lets a piece that crosses it go at (m/s). */
+  private slowest(part: Part) {
+    let slowest = Infinity;
+    for (const { entity } of this.stations) if (entity.mechanism.passage === 'through' && this.crosses(entity, part)) slowest = Math.min(slowest, entity.size[this.belts[part.belt]!.axis] / entity.mechanism.seconds);
+    return slowest;
+  }
+
+  /** What a machine makes of a piece, `before` then `now` its share of the work. */
+  private change(part: Part, { shape, color }: Station['entity']['mechanism'], before: number, now: number) {
+    if (shape && shape !== part.shape && now >= 0.5 && before < 0.5) { part.shape = shape; part.squash = 0.4; part.yaw = 0; }
+    if (!color) return;
+    const [from, to, steps] = TINT;
+    part.color = blend(part.base, color, Math.floor(Math.max(0, Math.min(1, (now - from) / (to - from))) * steps) / steps);
+  }
+
   /** A free station takes the piece that comes to its middle. */
   private enter(part: Part, index: number, belt: Belt, stride: number) {
     for (let k = 0; k < this.stations.length; k++) {
       const station = this.stations[k]!;
-      if (station.part >= 0 || part.done === k || !this.over(station.entity, part)) continue;
       const { entity } = station;
+      if ((entity.mechanism.passage ?? 'stop') !== 'stop' || station.part >= 0 || part.done === k || !this.over(entity, part)) continue;
       if (Math.abs(part.at[1] - entity.position[1]) > entity.size[1] / 2) continue;
       const past = (part.at[belt.axis] - entity.position[belt.axis]) * Math.sign(stride);
       if (past < 0 || past > Math.abs(stride) + 0.05) continue;
@@ -632,6 +696,7 @@ export class PartFlow {
       station.clock = 0;
       part.state = 'station';
       part.host = part.done = k;
+      part.base = part.color;
       return;
     }
   }
@@ -639,19 +704,34 @@ export class PartFlow {
   private work(station: Station, index: number, seconds: number) {
     const { entity } = station;
     const { mechanism } = entity;
+    if (mechanism.passage === 'through') return this.cross(station, index);
     const part = this.parts[station.part];
     if (!part || part.state !== 'station' || part.host !== index) { station.part = -1; this.put(entity.id, false); return false; }
     const runs = this.runs(entity.id);
     this.put(entity.id, runs);
     if (!runs) return false;
-    const half = mechanism.seconds / 2;
-    const before = station.clock;
-    station.clock += seconds;
-    if (before < half && station.clock >= half) {
-      if (mechanism.shape && mechanism.shape !== part.shape) { part.shape = mechanism.shape; part.squash = 1; part.yaw = 0; }
-      if (mechanism.color) part.color = mechanism.color;
+    const before = station.clock / mechanism.seconds;
+    station.clock = Math.min(mechanism.seconds, station.clock + seconds);
+    const share = station.clock / mechanism.seconds;
+    this.change(part, mechanism, before, share);
+    if (mechanism.passage === 'top') {
+      // Down through it as it is worked; out under it as soon as the belt there is free.
+      const [x, y, z] = entity.position;
+      const mouth = y + entity.size[1] / 2 - part.size / 2;
+      part.at[0] = x; part.at[2] = z;
+      part.at[1] = lerp(mouth, y, smooth(share));
+      if (share < 1) return true;
+      part.at[1] = y - 1e-6;
+      const { top } = this.under(x, z, y, part.size);
+      const way: Position = [part.size, y - top, part.size];
+      if (this.parts.some((other, k) => k !== station.part && other.state !== 'waiting' && other.state !== 'arm' && this.meets(other, [x, (y + top) / 2, z], way))) return before < 1;
+      station.part = -1;
+      station.clock = 0;
+      Object.assign(part, { state: 'falling', host: -1, fall: 0, time: 0, belt: -1 });
+      this.put(entity.id, false);
+      return true;
     }
-    if (station.clock >= mechanism.seconds - 1e-9) {
+    if (share >= 1) {
       station.part = -1;
       station.clock = 0;
       part.state = 'belt';
@@ -660,6 +740,21 @@ export class PartFlow {
       this.put(entity.id, false);
     }
     return true;
+  }
+
+  /** A machine the pieces cross: each one is worked by where it is in it. */
+  private cross({ entity }: Station, index: number) {
+    const runs = this.runs(entity.id);
+    let inside = false;
+    for (const part of this.parts) {
+      if (!this.crosses(entity, part)) continue;
+      inside = true;
+      const share = this.crossed(entity, part);
+      if (part.done !== index) { part.done = index; part.base = part.color; }
+      if (runs) this.change(part, entity.mechanism, share < 0.5 ? 0 : part.shape === entity.mechanism.shape ? 1 : 0, share);
+    }
+    this.put(entity.id, runs && inside);
+    return false;
   }
 
   /** Who may enter the junctions: one piece at a time, in the order the author chose. */
@@ -946,7 +1041,7 @@ export class PartFlow {
 
   snapshot(): PartFlowState {
     return {
-      parts: this.parts.map(part => [PART_STATES.indexOf(part.state), part.shape, part.color, ...part.at, part.yaw, part.fall, part.time, part.host, part.slot, part.done, part.belt, part.ended ? 1 : 0]),
+      parts: this.parts.map(part => [PART_STATES.indexOf(part.state), part.shape, part.color, ...part.at, part.yaw, part.fall, part.time, part.host, part.slot, part.done, part.belt, part.ended ? 1 : 0, part.base]),
       sources: this.sources.flatMap(({ clock, pulse, drops }) => [clock, pulse, drops]),
       stations: this.stations.map(({ part, clock }) => [part, clock]),
       merges: this.merges.map(({ pass, entered, last }) => [pass, entered ? 1 : 0, last]),
@@ -962,12 +1057,12 @@ export class PartFlow {
       || state.merges.length !== this.merges.length || state.arms.length !== this.arms.length || state.exits.length !== this.exits.length || state.pallets.length !== this.pallets.length) return false;
     const within = (value: number, length: number) => Number.isInteger(value) && value >= -1 && value < length;
     for (let index = 0; index < this.parts.length; index++) {
-      const [code, shape, color, x, y, z, yaw, fall, time, host, slot, done, belt, ended] = state.parts[index]! as [number, PartShape, string, number, number, number, number, number, number, number, number, number, number, number];
+      const [code, shape, color, x, y, z, yaw, fall, time, host, slot, done, belt, ended, base = color] = state.parts[index]! as [number, PartShape, string, number, number, number, number, number, number, number, number, number, number, number, string?];
       const mode = PART_STATES[code];
       const hosts = mode === 'station' ? this.stations.length : mode === 'arm' ? this.arms.length : mode === 'carried' ? this.carriers.length : 0;
       if (!mode || !within(host, hosts) || (hosts > 0 && host < 0) || !within(done, this.stations.length) || !within(belt, this.belts.length) || !(slot >= 0)) return false;
       const part = this.parts[index]!;
-      Object.assign(part, { state: mode, shape, color, yaw, fall, time, host, slot, done, belt, ended: ended === 1, squash: 0 });
+      Object.assign(part, { state: mode, shape, color, base, yaw, fall, time, host, slot, done, belt, ended: ended === 1, squash: 0 });
       part.at[0] = x; part.at[1] = y; part.at[2] = z;
     }
     for (let k = 0; k < this.pallets.length; k++) {

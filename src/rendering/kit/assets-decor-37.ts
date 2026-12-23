@@ -192,25 +192,76 @@ const wash: Model = {
 
 /* ---------- Four ---------- */
 
+/** Three metres of fire (greg 2026-12-23): the pieces cross it without a stop. */
 const heat: Model = {
-  size: [1.2, 1.4, 1],
+  size: [3.2, 1.4, 1.08],
   build(color) {
     const m = new Mesher();
-    tunnel(m, this.size, color);
-    // Three glowing bars behind each window.
-    for (const x of [-0.34, 0, 0.34]) {
-      pane(m, x, 1.06, 0.22, 0.2, 0.5, black);
-      for (const sign of [-1, 1] as const) for (const y of [1, 1.06, 1.12]) m.face([x, y, sign * (0.519 + 2 * skin)], [0.2, 0.028, 0], 2, sign, y === 1.06 ? fire : orange);
+    tunnel(m, [3.2, 1.4, 1], color);
+    // Glowing bars behind each window, and over the belt.
+    for (let k = 0; k < 5; k++) {
+      const x = (k - 2) * 0.58;
+      pane(m, x, 1.06, 0.4, 0.2, 0.5, black);
+      for (const y of [1.025, 1.095]) m.face([x, y, 0.519 + 2 * skin], [0.37, 0.036, 0], 2, 1, y > 1.06 ? fire : orange);
+      if (k % 2 === 0) m.box([x, 0.855, 0], [0.3, 0.03, 0.7], orange);
     }
-    for (const x of [-0.36, -0.12, 0.12, 0.36]) m.box([x, 0.855, 0], [0.08, 0.03, 0.7], orange);
-    m.prism([0.3, 0, -0.2], 1, 1.3, 1.4, 0.09, 8, darkSteel);
-    return [m, puff(0.06, steam), puff(0.06, steam), puff(0.06, steam)];
+    // Hoops around the shell, the burners' pipe and the two chimneys.
+    for (const x of [-0.29, 0.29]) m.box([x, 1.33, 0], [0.07, 0.05, 0.86], darkSteel);
+    m.box([0, 0.72, 0.52], [2.9, 0.035, 0.035], copper);
+    for (const x of CHIMNEYS) m.prism([x, 0, -0.2], 1, 1.3, 1.4, 0.09, 6, darkSteel);
+    return [m, ...Array.from({ length: 4 }, () => puff(0.06, steam))];
   },
   pose({ run, going }, out) {
     place(out[0]!, 0, 0, 0);
-    for (let k = 0; k < 3; k++) {
-      const t = (run * 0.6 + k / 3) % 1;
-      place(out[1 + k]!, 0.3 + 0.05 * Math.sin(t * 5 + k), 1.4 + t * 0.45, -0.2, Y, k, going > 0.1 ? 0.4 + 1.1 * bump(t, -0.4, 1) : HIDDEN);
+    for (let k = 0; k < 4; k++) {
+      const t = (run * 0.6 + k / 4) % 1;
+      place(out[1 + k]!, CHIMNEYS[k % 2]! + 0.05 * Math.sin(t * 5 + k), 1.4 + t * 0.45, -0.2, Y, k, going > 0.1 ? 0.4 + 1.1 * bump(t, -0.4, 1) : HIDDEN);
+    }
+  },
+};
+const CHIMNEYS = [-0.86, 0.86] as const;
+
+/* ---------- Refroidissement ---------- */
+
+const FANS = [-0.62, 0, 0.62] as const;
+const FAN_AT = 1.06;
+/** Three fans in the front that blow on the pieces coming out of the oven, on the move too. */
+const cool: Model = {
+  size: [2, 1.5, 1.14],
+  build(color) {
+    const c = shades(color);
+    const m = new Mesher();
+    tunnel(m, [2, 1.5, 1], color);
+    for (const x of FANS) {
+      // A round mouth in the shell: a ring, the dark inside, four bars in front of the blades.
+      m.prism([x, FAN_AT, 0], 2, 0.5, 0.53, 0.27, 12, darkSteel);
+      m.disc([x, FAN_AT, 0.53 + skin], 2, 0.24, 12, mix(c.dark, black, 0.5), 1);
+      m.box([x, 1.47, 0], [0.36, 0.06, 0.5], darkSteel);
+    }
+    // The cold water of the coil.
+    m.box([0, 0.72, 0.51], [1.8, 0.035, 0.035], cyan);
+    const fan = () => {
+      const f = new Mesher();
+      f.prism([0, 0, 0], 2, 0, 0.03, 0.055, 6, white);
+      for (let k = 0; k < 4; k++) {
+        const a = k * Math.PI / 2;
+        const [x, y] = [Math.cos(a), Math.sin(a)];
+        // A blade widens to its end, one edge forward.
+        const edge = (far: number, side: number, z: number): Vec3 => [x * far - y * side, y * far + x * side, z];
+        f.quad(edge(0.04, -0.025, 0), edge(0.22, -0.06, 0), edge(0.22, 0.06, 0.025), edge(0.04, 0.025, 0.01), steel, [0, 0, 1]);
+      }
+      return f;
+    };
+    return [m, ...FANS.map(fan), ...Array.from({ length: 4 }, () => puff(0.045, water))];
+  },
+  pose({ run, going }, out) {
+    place(out[0]!, 0, 0, 0);
+    FANS.forEach((x, k) => place(out[1 + k]!, x, FAN_AT, 0.565, Z, (k % 2 ? -1 : 1) * run * 13));
+    // The cold air comes out at both ends.
+    for (let k = 0; k < 4; k++) {
+      const t = (run * 1.1 + k / 4) % 1;
+      const side = k % 2 ? 1 : -1;
+      place(out[4 + k]!, side * (0.95 + 0.4 * t), 0.72 + 0.12 * Math.sin(k * 2 + t * 4), k < 2 ? 0.22 : -0.22, Y, 0, going > 0.1 ? HIDDEN + 1.1 * bump(t, 0, 1) : HIDDEN);
     }
   },
 };
@@ -255,24 +306,39 @@ const polish: Model = {
 
 /* ---------- Broyeur ---------- */
 
+const DRUMS = 1.42;
+/** Fed from above (greg 2026-12-23): an open hopper, two drums behind the bay, the granules out under them. */
 const grinder: Model = {
-  size: [1.3, 1.9, 1.1],
+  size: [1.3, 2.2, 1.1],
   build(color) {
     const c = shades(color);
     const m = new Mesher();
     for (const side of [-1, 1]) {
       m.box([0, 0.06, side * 0.47], [1.3, 0.12, 0.14], darkSteel);
       m.box([0, 0.5, side * 0.48], [1.2, 0.76, 0.12], c.base);
+      m.box([0, 0.94, side * 0.48], [1.2, 0.12, 0.12], darkSteel);
       // The bay of the drums, open at the front and the back.
-      m.box([side * 0.56, 1.2, 0], [0.14, 0.72, 1.04], c.base);
+      m.box([side * 0.56, 1.32, 0], [0.14, 0.72, 1.04], c.base);
     }
-    m.box([0, 0.875, 0.48], [1.2, 0.07, 0.12], darkSteel);
-    m.box([0, 0.875, -0.48], [1.2, 0.07, 0.12], darkSteel);
-    m.box([0, 1.2, 0], [0.98, 0.64, 0.5], black);
-    m.box([0, 1.62, 0], [1.26, 0.14, 1.06], c.base);
-    m.frustum([0, 1.78, 0], [0.7, 0.18, 0.7], [1, 0.9], c.light);
-    m.box([0, 1.88, 0], [1.04, 0.04, 0.94], darkSteel);
-    warning(m, -0.6, 0.6, 1.62, 0.09, 0.53);
+    m.box([0, 1.36, 0], [0.98, 0.66, 0.5], black);
+    m.box([0, 1.72, 0], [1.26, 0.12, 1.06], c.base);
+    // The hopper: four slanted sides, open, the dark at the bottom.
+    const low = 1.78, high = 2.16, inner = 0.23, outer = [0.6, 0.5] as const;
+    m.face([0, low + skin, 0], [2 * inner, 0, 2 * inner], 1, 1, black);
+    const ring = (y: number, x: number, z: number): Vec3[] => [[-x, y, z], [x, y, z], [x, y, -z], [-x, y, -z]];
+    const [a, b] = [ring(low, inner, inner), ring(high, outer[0], outer[1])];
+    for (let k = 0; k < 4; k++) {
+      const n = (k + 1) % 4;
+      const out: Vec3 = [[0, 0, 1], [1, 0, 0], [0, 0, -1], [-1, 0, 0]][k] as Vec3;
+      m.quad(a[k]!, a[n]!, b[n]!, b[k]!, c.light, [out[0], -0.6, out[2]]);
+      m.quad(a[k]!, a[n]!, b[n]!, b[k]!, c.dark, [-out[0], 0.6, -out[2]]);
+    }
+    for (const side of [-1, 1]) {
+      m.box([0, 2.17, side * 0.51], [1.26, 0.06, 0.06], darkSteel);
+      m.box([side * 0.6, 2.17, 0], [0.06, 0.06, 0.96], darkSteel);
+      for (const x of [-0.5, 0.5]) m.box([x, 1.96, side * 0.44], [0.05, 0.38, 0.05], darkSteel);
+    }
+    warning(m, -0.6, 0.6, 1.72, 0.08, 0.53);
     warning(m, -0.6, 0.6, 0.18, 0.08, 0.54);
     // The motor at the side, with its red stop button.
     m.prism([0.34, 0.5, 0.485], 0, -0.16, 0.16, 0.09, 8, steel);
@@ -281,8 +347,8 @@ const grinder: Model = {
     const drum = () => {
       const d = new Mesher();
       d.prism([0, 0, 0], 2, -0.5, 0.5, 0.15, 10, steel);
-      for (let row = 0; row < 3; row++) for (let k = 0; k < 3; k++) {
-        const a = k * 2 * Math.PI / 3 + row * 0.7;
+      for (let row = 0; row < 3; row++) for (let k = 0; k < 2; k++) {
+        const a = k * Math.PI + row * 1.05;
         const [cos, sin] = [Math.cos(a), Math.sin(a)];
         d.orientedBox([cos * 0.17, sin * 0.17, -0.3 + row * 0.3], [[cos, sin, 0], [-sin, cos, 0], [0, 0, 1]], [0.06, 0.04, 0.09], row % 2 ? white : hazard);
       }
@@ -295,21 +361,31 @@ const grinder: Model = {
     const bite = share >= 0 ? going : 0;
     const shake = bite * 0.006 * Math.sin(run * 70);
     place(out[0]!, shake, 0, 0);
-    place(out[1]!, -0.21 + shake, 1.2, 0, Z, -run * 5);
-    place(out[2]!, 0.21 + shake, 1.2, 0, Z, run * 5 + 0.6);
+    place(out[1]!, -0.21 + shake, DRUMS, 0, Z, -run * 5);
+    place(out[2]!, 0.21 + shake, DRUMS, 0, Z, run * 5 + 0.6);
+    // Crumbs that jump out of the hopper.
     for (let k = 0; k < 4; k++) {
       const t = (run * 2.2 + k / 4) % 1;
-      place(out[3 + k]!, (k - 1.5) * 0.16, 1.05 + 0.5 * Math.sin(Math.PI * t), (k % 2 ? 1 : -1) * (0.42 + 0.2 * t), X, t * 6, bite > 0.1 ? 1 - 0.5 * t : HIDDEN);
+      place(out[3 + k]!, (k - 1.5) * 0.2, 2 + 0.35 * Math.sin(Math.PI * t), (k % 2 ? 1 : -1) * (0.1 + 0.25 * t), X, t * 6, bite > 0.1 ? 1 - 0.5 * t : HIDDEN);
     }
   },
 };
 
 /* ---------- Presse à cubes ---------- */
 
-const PUFFS = 6;
+const PUFFS = 4;
 /** Top of a pressed cube on the belt, where the ram stops. */
 const RAM_LOW = 0.81;
-const RAM_HIGH = 1.14;
+const RAM_HIGH = 1.16;
+/** The jaws at the sides and the gates at both ends: their inner face, open and shut (half a cube is 0.15). */
+const JAW_OPEN = 0.4;
+const JAW_SHUT = 0.155;
+const GATE_AT = 0.185;
+const GATE_UP = 0.44;
+/**
+ * It shuts, presses, opens, lets go (greg 2026-12-23): the gates come down before and behind the
+ * piece, the jaws close on its sides, the ram slams; then everything opens and the cube goes on.
+ */
 const press: Model = {
   size: [1.4, 2.3, 1.4],
   build(color) {
@@ -318,76 +394,159 @@ const press: Model = {
     for (const z of [-0.55, 0.55]) {
       m.box([0, 0.07, z], [1.4, 0.14, 0.3], darkSteel);
       for (const x of [-0.55, 0.55]) {
-        m.prism([x, 0, z], 1, 0.14, 1.72, 0.065, 8, steel);
-        m.prism([x, 0, z], 1, 0.14, 0.3, 0.1, 8, darkSteel);
+        m.prism([x, 0, z], 1, 0.14, 1.72, 0.065, 6, steel);
       }
+      // The block of the cylinder that pushes the jaw of this side.
+      m.box([0, 0.66, z * 1.13], [0.2, 0.2, 0.14], c.base);
+      m.box([0, 0.35, z * 1.13], [0.14, 0.42, 0.1], darkSteel);
     }
     // The crown, its cylinder and its two accumulators.
     m.box([0, 1.84, 0], [1.4, 0.26, 1.4], c.base);
-    m.box([0, 1.69, 0], [1.2, 0.05, 1.2], darkSteel);
-    m.prism([0, 0, 0], 1, 1.97, 2.27, 0.24, 10, c.light);
-    m.prism([0, 0, 0], 1, 2.24, 2.3, 0.27, 10, darkSteel);
-    for (const x of [-0.5, 0.5]) m.prism([x, 0, -0.4], 1, 1.97, 2.2, 0.09, 8, hazard);
+    m.prism([0, 0, 0], 1, 1.97, 2.27, 0.24, 8, c.light);
+    m.prism([0, 0, 0], 1, 2.24, 2.3, 0.27, 8, darkSteel);
+    for (const x of [-0.5, 0.5]) m.prism([x, 0, -0.4], 1, 1.97, 2.2, 0.09, 6, hazard);
     warning(m, -0.68, 0.68, 1.84, 0.1, 0.7);
     m.face([0.45, 1.95, 0.7 + 2 * skin], [0.12, 0.04, 0], 2, 1, green);
     // The anvil under the belt.
     m.box([0, 0.2, 0], [0.8, 0.4, 0.5], darkSteel);
     const ram = new Mesher();
-    ram.prism([0, 0, 0], 1, 0.3, 1.15, 0.11, 10, white);
-    ram.box([0, 0.24, 0], [1.24, 0.12, 1.24], c.base);
-    ram.box([0, 0.09, 0], [0.5, 0.18, 0.5], steel);
-    ram.box([0, 0.01, 0], [0.44, 0.02, 0.44], darkSteel);
-    warning(ram, -0.62, 0.62, 0.24, 0.1, 0.62);
-    return [m, ram, ...Array.from({ length: PUFFS }, () => puff(0.1, steam))];
+    ram.prism([0, 0, 0], 1, 0.4, 1.15, 0.11, 8, white);
+    ram.box([0, 0.46, 0], [1.24, 0.12, 0.7], c.base);
+    ram.box([0, 0.2, 0], [0.32, 0.4, 0.29], steel);
+    warning(ram, -0.62, 0.62, 0.46, 0.1, 0.35);
+    const jaw = (side: number) => {
+      const j = new Mesher();
+      j.box([0, 0, side * 0.04], [0.33, 0.28, 0.08], steel);
+      j.box([0, 0, side * 0.09], [0.26, 0.2, 0.03], hazard);
+      j.prism([0, 0, 0], 2, side > 0 ? 0.1 : -0.3, side > 0 ? 0.3 : -0.1, 0.05, 6, white);
+      return j;
+    };
+    const gate = () => {
+      const g = new Mesher();
+      g.box([0, 0.16, 0], [0.035, 0.32, 0.36], c.dark);
+      g.box([0, 0.03, 0], [0.045, 0.05, 0.36], hazard);
+      for (const z of [-0.14, 0.14]) g.box([0, 0.6, z], [0.03, 0.6, 0.03], steel);
+      return g;
+    };
+    return [m, ram, jaw(-1), jaw(1), gate(), gate(), ...Array.from({ length: PUFFS }, () => puff(0.1, steam))];
   },
   pose({ share }, out) {
     place(out[0]!, 0, 0, 0);
-    // Slowly at first, then all at once; it bounces, steam bursts out, it goes back up.
-    const down = share < 0 ? 0 : share < 0.5 ? (share / 0.5) ** 4 : share < 0.62 ? 1 - 0.12 * bump(share, 0.5, 0.6) : 1 - smooth((share - 0.62) / 0.36);
+    // All at once down; it bounces, steam bursts out, it goes back up.
+    const down = share < 0.14 ? 0 : share < 0.48 ? ((share - 0.14) / 0.34) ** 4 : share < 0.6 ? 1 - 0.1 * bump(share, 0.48, 0.58) : 1 - smooth((share - 0.6) / 0.24);
     place(out[1]!, 0, RAM_HIGH + (RAM_LOW - RAM_HIGH) * down, 0);
-    const t = share < 0.48 ? 0 : (share - 0.48) / 0.52;
+    const jaws = share < 0 ? 0 : share < 0.5 ? smooth((share - 0.1) / 0.2) : 1 - smooth((share - 0.62) / 0.2);
+    const gates = share < 0 ? 0 : share < 0.5 ? smooth(share / 0.14) : 1 - smooth((share - 0.74) / 0.22);
+    for (const [index, side] of [[2, -1], [3, 1]] as const) place(out[index]!, 0, 0.66, side * (JAW_OPEN + (JAW_SHUT - JAW_OPEN) * jaws));
+    for (const [index, side] of [[4, -1], [5, 1]] as const) place(out[index]!, side * GATE_AT, 0.52 + GATE_UP * (1 - gates), 0);
+    const t = share < 0.46 ? 0 : (share - 0.46) / 0.54;
     for (let k = 0; k < PUFFS; k++) {
       const a = (k + 0.5) * 2 * Math.PI / PUFFS;
-      const far = 0.2 + 0.62 * Math.sqrt(t);
-      place(out[2 + k]!, far * Math.cos(a), 0.66 + 0.22 * t * (1 + k % 3), far * Math.sin(a), Y, a, HIDDEN + 1.5 * bump(t, 0, 1));
+      const far = 0.25 + 0.6 * Math.sqrt(t);
+      place(out[6 + k]!, far * Math.cos(a), 0.72 + 0.22 * t * (1 + k % 3), far * Math.sin(a), Y, a, HIDDEN + 1.5 * bump(t, 0, 1));
     }
   },
 };
 
 /* ---------- Cabine de peinture ---------- */
 
+/** The shoulders of the painting arms: two on the floor, on both sides of the belt, one under the roof. */
+const PAINTERS: readonly Readonly<Vec3>[] = [[-0.62, 0.62, 0.52], [0.62, 0.62, -0.52], [0, 1.5, 0]];
+const UPPER = 0.42;
+const FORE = 0.44;
+/** From the middle of the piece to the nozzle, and the height of that middle. */
+const SPRAY = 0.34;
+const PIECE_AT = 0.65;
+const from = new Vector3(), wrist = new Vector3(), along = new Vector3();
+const turned = new Quaternion();
+/** `out` = a part at `at`, turned by `yaw` about y then bent by `pitch` about its own x. */
+const bent = (out: Matrix4, at: Vector3, yaw: number, pitch: number) => out.compose(at, spin.setFromAxisAngle(Y, yaw).multiply(turned.setFromAxisAngle(X, pitch)), grow.setScalar(1));
+
+/** Three quick arms go round the cube and paint all its sides (greg 2026-12-23). */
 const paint: Model = {
-  size: [1.5, 1.6, 1.1],
+  size: [1.9, 1.8, 1.4],
   build(color) {
     const c = shades(color);
     const m = new Mesher();
     for (const side of [-1, 1]) {
-      m.box([0, 0.06, side * 0.49], [1.5, 0.12, 0.12], darkSteel);
-      m.box([0, 0.46, side * 0.5], [1.44, 0.68, 0.08], c.base);
-      for (const x of [-0.68, 0.68]) m.box([x, 1.1, side * 0.49], [0.1, 0.62, 0.1], c.base);
-      m.box([0, 0.83, side * 0.5], [1.44, 0.06, 0.1], steel);
+      m.box([0, 0.06, side * 0.63], [1.9, 0.12, 0.12], darkSteel);
+      m.box([0, 0.3, side * 0.64], [1.84, 0.36, 0.08], c.base);
+      for (const x of [-0.88, 0.88]) m.box([x, 0.86, side * 0.63], [0.1, 1.48, 0.1], c.base);
     }
-    hood(m, -0.75, 0.75, 1.38, 1.54, 0.55, 0.08, c.base);
+    m.box([0, 0.51, 0.64], [1.84, 0.06, 0.1], steel);
+    hood(m, -0.95, 0.95, 1.58, 1.74, 0.7, 0.08, c.base);
+    warning(m, -0.85, 0.85, 0.2, 0.07, 0.68);
     // The filter wall, seen through the open front, with old paint on it.
-    m.box([0, 1.1, -0.44], [1.24, 0.5, 0.03], glass);
-    for (const [x, y, r, tint] of [[-0.4, 1.12, 0.09, alarm], [0.1, 1.2, 0.07, hazard], [0.38, 1.04, 0.1, cyan], [-0.12, 1, 0.06, green]] as const) m.disc([x, y, -0.424 + skin], 2, r, 7, tint, 1);
+    m.box([0, 1.04, -0.64], [1.66, 1, 0.03], glass);
+    for (const [x, y, r, tint] of [[-0.55, 1.12, 0.1, white], [0.15, 1.3, 0.07, white], [0.5, 1.0, 0.12, white], [-0.15, 0.92, 0.07, hazard]] as const) m.disc([x, y, -0.624 + skin], 2, r, 6, tint, 1);
     // Three pots of paint and the fan on the roof.
-    [alarm, hazard, cyan].forEach((tint, k) => { m.prism([-0.5 + k * 0.2, 0, 0.2], 1, 1.5, 1.6, 0.07, 8, steel); m.disc([-0.5 + k * 0.2, 1.6 + skin, 0.2], 1, 0.055, 8, tint, 1); });
-    m.prism([0.4, 0, 0], 1, 1.5, 1.58, 0.2, 10, darkSteel);
-    const gun = new Mesher();
-    gun.box([0, 0.12, 0], [0.12, 0.08, 0.94], steel);
-    gun.box([0, 0.02, 0], [0.08, 0.14, 0.1], darkSteel);
-    gun.frustum([0, -0.08, 0], [0.07, 0.08, 0.07], [0.04, 0.04], hazard);
-    return [m, gun, puff(0.07, white), puff(0.09, white), puff(0.07, white)];
+    [white, hazard, cyan].forEach((tint, k) => { m.prism([-0.65 + k * 0.2, 0, 0.3], 1, 1.7, 1.8, 0.07, 6, tint); });
+    m.prism([0.5, 0, 0], 1, 1.7, 1.78, 0.22, 10, darkSteel);
+    // The feet of the arms.
+    for (const [x, y, z] of PAINTERS) m.prism([x, 0, z], 1, z ? 0.42 : y + 0.05, z ? y - 0.05 : 1.6, 0.09, 6, darkSteel);
+    const turret = () => {
+      const t = new Mesher();
+      t.prism([0, 0, 0], 0, -0.08, 0.08, 0.08, 8, orange);
+      return t;
+    };
+    const upper = () => {
+      const u = new Mesher();
+      u.frustum([0, UPPER / 2, 0], [0.1, UPPER, 0.1], [0.075, 0.075], orange);
+      u.prism([0, UPPER, 0], 0, -0.055, 0.055, 0.05, 6, darkSteel);
+      return u;
+    };
+    const fore = () => {
+      const f = new Mesher();
+      f.frustum([0, (FORE - 0.05) / 2, 0], [0.07, FORE - 0.05, 0.07], [0.05, 0.05], orange);
+      f.frustum([0, FORE - 0.025, 0], [0.055, 0.05, 0.055], [0.03, 0.03], steel);
+      return f;
+    };
+    const cone = () => {
+      const s = new Mesher();
+      s.frustum([0, 0.09, 0], [0.035, 0.18, 0.035], [0.17, 0.17], white);
+      return s;
+    };
+    return [m, ...PAINTERS.flatMap(([, , z]) => z ? [turret(), upper(), fore(), cone()] : [turret(), fore(), cone()])];
   },
   pose({ share, run }, out) {
     place(out[0]!, 0, 0, 0);
-    const x = share < 0 ? 0 : 0.26 * Math.sin(share * Math.PI * 4);
-    place(out[1]!, x, 1.2, 0);
-    for (let k = 0; k < 3; k++) {
-      const t = (run * 3 + k / 3) % 1;
-      place(out[2 + k]!, x * (1 - 0.3 * t) + 0.07 * (k - 1) * t, 1.08 - 0.3 * t, 0.08 * Math.sin(k * 2.4 + run), Y, k, share > 0.06 && share < 0.9 ? 0.35 + t : HIDDEN);
-    }
+    const near = share < 0 ? 0 : smooth(share / 0.12) * (1 - smooth((share - 0.88) / 0.12));
+    const spraying = share > 0.1 && share < 0.9;
+    const t = Math.max(0, share) * 2 * Math.PI;
+    /** The paint goes from the nozzle to the piece, by bursts. */
+    const spray = (cone: Matrix4, nozzle: Vector3, k: number) => {
+      along.set(0, PIECE_AT, 0).sub(nozzle).normalize();
+      cone.compose(nozzle, spin.setFromUnitVectors(Y, along), grow.setScalar(spraying ? 0.9 + 0.35 * Math.sin(run * 40 + k * 2) : HIDDEN));
+    };
+    PAINTERS.forEach((at, k) => {
+      const [turretOut, upperOut, foreOut, coneOut] = out.slice(1 + k * 4, 5 + k * 4) as [Matrix4, Matrix4, Matrix4, Matrix4];
+      from.set(...(at as Vec3));
+      if (!at[2]) {
+        // One beam hung from the roof goes over the top of the piece.
+        const yaw = Math.PI / 2 + 0.9 * near * Math.sin(2 * t), pitch = Math.PI - 1.1 + near * (0.75 + 0.15 * Math.sin(3 * t));
+        bent(turretOut, from, yaw, 0);
+        bent(upperOut, from, yaw, pitch);
+        spray(foreOut, wrist.copy(from).addScaledVector(along.set(Math.sin(pitch) * Math.sin(yaw), Math.cos(pitch), Math.sin(pitch) * Math.cos(yaw)), FORE), k);
+        return;
+      }
+      // Each floor arm sweeps its side, up and down as it goes.
+      const a = Math.atan2(at[2], at[0]) + Math.sin(2 * t);
+      wrist.set(Math.cos(a) * SPRAY, PIECE_AT + 0.12 + 0.16 * Math.sin(3 * t + k * 2), Math.sin(a) * SPRAY);
+      wrist.lerp(along.set(at[0] * 0.7, 1.25, at[2] * 0.7), 1 - near);
+      // Two beams in the upright plane of the shoulder and the wrist, the elbow above.
+      along.subVectors(wrist, from);
+      const yaw = Math.atan2(along.x, along.z);
+      const reach = Math.min(along.length(), (UPPER + FORE) * 0.998);
+      const lean = Math.atan2(Math.hypot(along.x, along.z), along.y);
+      const first = (UPPER * UPPER + reach * reach - FORE * FORE) / (2 * reach);
+      const pitch = lean - Math.acos(Math.max(-1, Math.min(1, first / UPPER)));
+      bent(turretOut, from, yaw, 0);
+      bent(upperOut, from, yaw, pitch);
+      const second = lean + Math.acos(Math.max(-1, Math.min(1, (reach - first) / FORE)));
+      const elbow = from.addScaledVector(along.set(Math.sin(pitch) * Math.sin(yaw), Math.cos(pitch), Math.sin(pitch) * Math.cos(yaw)), UPPER);
+      bent(foreOut, elbow, yaw, second);
+      spray(coneOut, wrist, k);
+    });
   },
 };
 
@@ -646,9 +805,76 @@ const truck: Model = {
   },
 };
 
+/* ---------- Terminal de ligne ---------- */
+
+/** The seven bars of a digit, from the top round to the middle, that are lit for 1 to 8. */
+const DIGITS = [0b0110000, 0b1101101, 0b1111001, 0b0110011, 0b1011011, 0b1011111, 0b1110000, 0b1111111] as const;
+/** Where they are and how large: from its middle, across, up, width, height (m). */
+const BARS = [[0, 0.04, 0.036, 0.01], [0.02, 0.02, 0.01, 0.036], [0.02, -0.02, 0.01, 0.036], [0, -0.04, 0.036, 0.01], [-0.02, -0.02, 0.01, 0.036], [-0.02, 0.02, 0.01, 0.036], [0, 0, 0.036, 0.01]] as const;
+/** Between two machines of the panel (m): a level stands a lamp under each of them, on the shelf. */
+const STEP = 0.25;
+/**
+ * The control desk of a whole line (greg 2026-12-23): the big controls go on its upright front, and
+ * the panel behind draws the line from its arrivals to the truck, numbered like the signs of the hall.
+ * It is only the furniture: its buttons and its lamps are objects of the level, wired in the open.
+ */
+const terminal: Model = {
+  size: [2.2, 1.75, 0.7],
+  build(color) {
+    const c = shades(color);
+    const m = new Mesher();
+    const night = rgb('#14262e');
+    m.box([0, 0.04, -0.02], [2.1, 0.08, 0.56], black);
+    m.box([0, 0.42, 0.01], [2.2, 0.68, 0.64], c.base);
+    for (const x of [-1.03, 1.03]) m.box([x, 0.42, 0.335], [0.06, 0.6, 0.01], hazard);
+    m.box([0, 0.47, 0.335], [1.94, 0.44, 0.012], darkSteel);
+    // The sloped desk, with its keys and dials.
+    const y0 = 0.76, y1 = 0.96, z0 = 0.35, z1 = -0.04;
+    m.hexahedron([[-1.1, y0 - 0.06, z1], [1.1, y0 - 0.06, z1], [-1.1, y1, z1], [1.1, y1, z1], [-1.1, y0 - 0.06, z0], [1.1, y0 - 0.06, z0], [-1.1, y0, z0], [1.1, y0, z0]], c.light);
+    const desk = (x: number, t: number, w: number, d: number, tint: RGB, up = 0.004) => {
+      const at = (dx: number, dt: number): Vec3 => [x + dx, y0 + (y1 - y0) * (t + dt) + up, z0 + (z1 - z0) * (t + dt)];
+      m.quad(at(-w / 2, -d / 2), at(w / 2, -d / 2), at(w / 2, d / 2), at(-w / 2, d / 2), tint, [0, 1, 0.5]);
+    };
+    desk(-0.6, 0.5, 0.8, 0.7, darkSteel);
+    desk(0.55, 0.5, 0.9, 0.7, night);
+    for (let k = 0; k < 10; k++) desk(-0.9 + (k % 5) * 0.15, k < 5 ? 0.65 : 0.35, 0.1, 0.18, [white, cyan, hazard, white, green][(k * 3) % 5]!, 0.008);
+    // Bars of the output of the day.
+    for (let k = 0; k < 8; k++) { const high = 0.2 + 0.4 * ((k * 5 % 8) / 8); desk(0.2 + k * 0.1, 0.2 + high / 2, 0.06, high, k === 5 ? hazard : green, 0.008); }
+    // The panel of the line.
+    m.box([0, 1.33, -0.21], [2.2, 0.84, 0.2], c.base);
+    m.face([0, 1.4, -0.11 + skin], [2.08, 0.62, 0], 2, 1, night);
+    m.box([0, 1, -0.05], [2.1, 0.06, 0.14], darkSteel);
+    for (let k = 0; k < 8; k++) m.prism([(k - 3.5) * STEP, 0, -0.04], 1, 1.02, 1.04, 0.055, 8, steel);
+    const z = -0.11 + 2 * skin;
+    const draw = (x: number, y: number, w: number, h: number, tint: RGB, over = 0) => m.face([x, y, z + over * skin], [w, h, 0], 2, 1, tint);
+    const at = (k: number) => (k - 3.5) * STEP;
+    draw(0, 1.2, 1.94, 0.022, steel);
+    for (let k = 0; k < 8; k++) {
+      const x = at(k);
+      BARS.forEach(([dx, dy, w, h], bar) => { if (DIGITS[k]! >> (6 - bar) & 1) draw(x + dx, 1.52 + dy, w, h, white); });
+    }
+    const wide = (x: number, y: number, low: number, high: number, h: number, tint: RGB) => m.quad([x - low / 2, y - h / 2, z], [x + low / 2, y - h / 2, z], [x + high / 2, y + h / 2, z], [x - high / 2, y + h / 2, z], tint, [0, 0, 1]);
+    // Arrivals, grinder, press, painting, oven, cooling, pallets, truck.
+    draw(at(0), 1.38, 0.1, 0.08, rgb('#5b8bb0')); wide(at(0), 1.31, 0.05, 0.1, 0.06, rgb('#5b8bb0')); draw(at(0), 1.235, 0.045, 0.045, alarm);
+    wide(at(1), 1.38, 0.07, 0.16, 0.08, rgb('#8d9c74')); draw(at(1), 1.3, 0.13, 0.08, rgb('#8d9c74')); m.disc([at(1) - 0.03, 1.3, z + skin], 2, 0.027, 8, steel, 1); m.disc([at(1) + 0.03, 1.3, z + skin], 2, 0.027, 8, steel, 1);
+    draw(at(2), 1.4, 0.16, 0.04, rgb('#d0492f')); draw(at(2), 1.34, 0.03, 0.08, white); draw(at(2), 1.295, 0.07, 0.03, steel);
+    for (const side of [-1, 1]) { draw(at(2) + side * 0.07, 1.31, 0.02, 0.16, rgb('#d0492f')); draw(at(2) + side * 0.04, 1.24, 0.018, 0.05, hazard); }
+    draw(at(2), 1.238, 0.045, 0.045, white);
+    draw(at(3), 1.41, 0.17, 0.03, white);
+    for (const [dx, tint] of [[-0.06, orange], [0, orange], [0.06, orange]] as const) { draw(at(3) + dx, 1.36, 0.018, 0.08, tint); wide(at(3) + dx, 1.3, 0.05, 0.015, 0.035, cyan); }
+    draw(at(3), 1.238, 0.045, 0.045, white);
+    draw(at(4), 1.32, 0.2, 0.15, rgb('#c4622d')); for (const dx of [-0.055, 0, 0.055]) draw(at(4) + dx, 1.32, 0.035, 0.06, fire, 1);
+    draw(at(5), 1.32, 0.18, 0.15, rgb('#4f8fc0')); m.disc([at(5), 1.32, z + skin], 2, 0.055, 12, night, 1); for (const [w, h] of [[0.09, 0.02], [0.02, 0.09]] as const) draw(at(5), 1.32, w, h, water, 2);
+    for (let k = 0; k < 4; k++) draw(at(6) + (k % 2 ? 0.032 : -0.032), 1.27 + (k > 1 ? 0.064 : 0), 0.056, 0.056, white); draw(at(6), 1.227, 0.15, 0.02, straw);
+    draw(at(7) - 0.02, 1.3, 0.13, 0.1, white); draw(at(7) + 0.075, 1.285, 0.045, 0.07, hazard); for (const dx of [-0.055, 0.06]) m.disc([at(7) + dx, 1.235, z + skin], 2, 0.022, 8, steel, 1);
+    return [m];
+  },
+  pose(_, out) { place(out[0]!, 0, 0, 0); },
+};
+
 /** Read by Meshs too (`mesh-asset/machine-source.ts`), which opens them in their moving parts. */
 export const models = {
-  'part-chute': chute, 'wash-tunnel': wash, 'heat-tunnel': heat, 'polish-tunnel': polish, 'part-grinder': grinder, 'cube-press': press,
+  'part-chute': chute, 'wash-tunnel': wash, 'heat-tunnel': heat, 'cool-tunnel': cool, 'polish-tunnel': polish, 'part-grinder': grinder, 'cube-press': press,
   'paint-booth': paint, 'check-gantry': gantry, 'stacker-arm': stacker, 'pallet-stand': stand, 'pallet-place': bay, 'pallet-agv': pallet, 'fork-arm': forks, 'pallet-truck': truck,
 } as const satisfies Partial<Record<KitAssetId, Model>>;
 
@@ -765,6 +991,17 @@ class Machine implements KitRig {
   }
 }
 
-export const decorLot37Builders = Object.fromEntries(Object.entries(models).map(([id, model]) => [id, still(model)])) as Record<keyof typeof models, Builder>;
+/** The lens of a lamp set in a control desk, whose socket is the desk's: nothing but its light, in one draw. */
+const panelLamp: Builder = ({ light }, { size: [w, h, d], color }) => {
+  const r = Math.min(w, d) / 2;
+  const lens = shades(color).light;
+  light.prism([0, 0, 0], 1, -h / 2, h * 0.2, r, 8, lens, 0.9 * r);
+  light.prism([0, 0, 0], 1, h * 0.2, h / 2, 0.9 * r, 8, lens, 0.45 * r);
+};
+
+export const decorLot37Builders = {
+  ...Object.fromEntries(Object.entries({ ...models, 'line-console': terminal }).map(([id, model]) => [id, still(model)])) as Record<keyof typeof models | 'line-console', Builder>,
+  'panel-lamp': panelLamp,
+};
 
 export const decorLot37Rigs = Object.fromEntries(Object.entries(models).filter(([, model]) => model !== stand).map(([id, model]) => [id, (spec: KitRigSpec): KitRig => new Machine(model, spec)]));

@@ -6,22 +6,22 @@ Date : 2026-12-22. Demande de greg : une carte d'usine automatisée, sans touche
 
 Une seule halle de 34 × 11 m, haute de 5,5 m, lue dans la longueur (`src/content/maps/usine.ts`).
 
-- **Mur nord, la ligne** : huit arrivées au plafond, une par forme de base du Lab, chacune avec sa forme en relief et son tapis. Tout rejoint un tapis unique : lavage, broyage, presse à cubes, four, peinture blanche, polissage.
-- **À l'est** : un bras empile huit cubes sur une palette posée au sol ; juste à côté, un gros bras à fourches porte la palette sur le camion. Le camion part plein (six palettes) par la porte nord, passe par un tunnel fermé à R-01 et revient vide. Un AGV apporte les palettes vides depuis une réserve derrière le mur nord, juste après le polissage, quand la pile est basse.
+- **Mur nord, la ligne** (refaite, USINE-2 ci-dessous) : cinq arrivées au plafond, une par forme facile à reconnaître, chacune avec sa forme en relief et son tapis. Tout rejoint un tapis qui monte et tombe dans la broyeuse ; puis presse à cubes, peinture blanche, four, refroidissement.
+- **À l'est** : un bras empile huit cubes sur une palette posée au sol ; juste à côté, un gros bras à fourches porte la palette sur le camion. Le camion part plein (six palettes) par la porte nord, passe par un tunnel fermé à R-01 et revient vide. Un AGV apporte les palettes vides depuis une réserve derrière le mur nord, juste après le refroidissement, quand la pile est basse.
 - **Au sol** : bleu pour les robots, vert pour les humains, jaune pour le camion, bandes de danger, usure.
 - **Mur sud, l'atelier de production** : outils, armoires, réparation, point debout avec TV et tableau, entre six portes fermées. Les pièces derrière ces portes sont un chantier à part.
 - **L'histoire** : le hall de revalorisation des déchets de Zindustriel ; son enseigne et son affiche écolo sont au mur ouest.
 - **Mur ouest** : une petite et une grande ouverture pour les robots, sans rien derrière.
 - **Sécurité** : sorties de secours, extincteurs, plan d'évacuation, sprinklers.
 
-Le pupitre met la ligne en marche ; la première palette posée sur le camion ouvre la sortie. Les liens et les réactions se lisent dans Orchestrer ; rien n'est propre à cette carte dans le moteur.
+Le terminal met la ligne en marche ; la première palette posée sur le camion ouvre la sortie. Les liens et les réactions se lisent dans Orchestrer ; rien n'est propre à cette carte dans le moteur.
 
 ## Ce que le Lab y gagne (Outils › Industrie)
 
 | Outil | Ce que l'auteur règle |
 |---|---|
 | Arrivée de pièces | forme, couleurs tirées au sort, nombre, rythme, taille |
-| Machine de ligne (lavage, presse, four…) | durée, forme rendue, couleur rendue |
+| Machine de ligne (broyeur, presse, four…) | durée, passage des pièces, forme rendue, couleur rendue |
 | Priorité de jonction | chacun son tour, premier arrivé, tapis droit d'abord |
 | Bras de palettisation, bras à fourches | où il pose, où il prend, qui lui apporte des palettes vides, pile de palettes, rangées et couches |
 | Pile de palettes | nombre, seuil bas (signal) |
@@ -32,6 +32,28 @@ Le pupitre met la ligne en marche ; la première palette posée sur le camion ou
 « Petite ligne prête » pose un ensemble complet qui marche. Les écrans ont une animation de plus : « Résultats de l'usine (diaporama) ».
 
 Les pièces tournent en rond : un nombre fixe, au plus 120 par niveau. Celle qui sort repart à son arrivée ; rien n'est créé ni détruit.
+
+## USINE-2 : une ligne dont la mécanique se lit
+
+greg (2026-12-23) : plus de lavage, les pièces tombent dans la broyeuse par le dessus, la presse serre aussi les côtés, deux ou trois bras peignent, le four est deux à trois fois plus long, puis ventilation et palettes ; moins d'arrivées ; un vrai terminal pour toute la ligne.
+
+| Étape | Ce qu'on voit |
+|---|---|
+| 1 Arrivées | cubes, cylindres, prismes, icosphères, polygones (cône, cône coupé et pyramide retirés) |
+| 2 Broyage | le tapis monte à 2,5 m ; la pièce tombe dans l'entonnoir, traverse deux tambours, ressort en granulés sur le tapis du bas |
+| 3 Presse | les portes descendent, les mâchoires se ferment, le vérin frappe, tout s'ouvre et le cube repart |
+| 4 Peinture | deux bras au sol et un au plafond ; la couleur change peu à peu |
+| 5 Four | 3,2 m, traversé sans arrêt par plusieurs cubes, qui en sortent orange |
+| 6 Refroidissement | trois ventilateurs ; le cube redevient blanc |
+| 7 et 8 | palettes, puis camion, inchangés |
+
+**Réglage nouveau** : « Passage des pièces » d'une machine (`passage`, facultatif). *S'arrêtent au milieu* (défaut) ; *tombent dedans par le dessus* : une à la fois, la suivante attend au bout du tapis du haut, la sortie attend que la place du bas soit libre ; *traversent sans s'arrêter* : plusieurs à la fois, la durée est un minimum. Orchestrer, Animer et le panneau de la machine le disent en mots.
+
+**Terminal de ligne** : le meuble dessine la ligne et ses numéros. Ses commandes et ses voyants sont des objets ordinaires, reliés par des fils visibles dans Orchestrer : « La ligne tourne » = marche ET pas d'arrêt d'urgence ; « Les arrivées tournent » = la ligne ET arrivées ouvertes, ce qui permet de vider la ligne. Un voyant par étape s'allume quand sa machine travaille.
+
+**Outils** : deux nouveaux modèles de ligne (tunnel de refroidissement, terminal de ligne) et un voyant de pupitre, dessiné en un seul appel. Lavage et polissage restent dans la bibliothèque. Dans Meshs, la presse a cinq liaisons, la cabine huit, le tunnel de refroidissement trois.
+
+**Coût** : à côté de la ligne, 48 000 à 61 000 triangles, 1 à 5 % de moins qu'avant ; 41 à 74 appels de dessin, soit 9 de plus devant le terminal et quelques-uns de moins ailleurs.
 
 ## Coût
 
@@ -49,7 +71,7 @@ greg mesurait 17 images/s pour un réglage à 20 à côté de la ligne, en march
 
 ## Vérifié
 
-Simulation de 15 minutes : aucun bourrage, première palette sur le camion à 84 s, un tour de camion toutes les quatre minutes environ.
+Simulation de 15 minutes sur la ligne USINE-2 : aucun bourrage, aucune pièce au sol, un camion plein toutes les quatre minutes environ (le premier part à 5 min 7 s).
 
 ## Limites
 

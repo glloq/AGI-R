@@ -63,10 +63,21 @@ const armCycle = (far: number, low: number, high: number): Cycle<Pose> => ({
 const machineCycles: { readonly [K in Extract<MovingMachine, keyof typeof machines>]: Cycle<Pose> } = {
   'part-chute': { joints: [turn(1, 'volet-gauche', 'Volet gauche', 'z'), turn(2, 'volet-droit', 'Volet droit', 'z')], seconds: 0.4, keys: [0, 1], input: 'in', ease: 'smooth', at: going => ({ going }) },
   'wash-tunnel': { joints: [turn(1, 'rouleau-entree', 'Rouleau d’entrée', 'z'), turn(2, 'rouleau-sortie', 'Rouleau de sortie', 'z')], seconds: 2 * TURN / 7, keys: [0, 1], input: 'loop', at: t => ({ run: t * 2 * TURN / 7 }), effects: 'les gouttes d’eau' },
+  'cool-tunnel': { joints: ['entree', 'milieu', 'sortie'].map((at, k) => turn(1 + k, `ventilateur-${at}`, `Ventilateur ${['d’entrée', 'du milieu', 'de sortie'][k]!}`, 'z')), seconds: 2 * TURN / 13, keys: [0, 1], input: 'loop', at: t => ({ run: t * 2 * TURN / 13 }), effects: 'l’air froid' },
   'polish-tunnel': { joints: [turn(1, 'disque-entree', 'Disque d’entrée', 'y'), turn(2, 'disque-sortie', 'Disque de sortie', 'y')], seconds: 2 * TURN / 9, keys: [0, 1], input: 'loop', at: t => ({ run: t * 2 * TURN / 9 }), effects: 'les étincelles' },
   'part-grinder': { joints: [turn(1, 'tambour-gauche', 'Tambour gauche', 'z'), turn(2, 'tambour-droit', 'Tambour droit', 'z')], seconds: 2 * TURN / 5, keys: [0, 1], input: 'loop', at: t => ({ run: t * 2 * TURN / 5 }), effects: 'les éclats et la secousse' },
-  'cube-press': { joints: [slide(1, 'verin', 'Vérin', 'y')], seconds: 2, keys: [0, 0.125, 0.25, 0.32, 0.38, 0.44, 0.5, 0.55, 0.6, 0.62, 0.68, 0.74, 0.8, 0.86, 0.92, 1], input: 'loop', at: share => ({ share }), effects: 'la vapeur' },
-  'paint-booth': { joints: [slide(1, 'pistolet', 'Pistolet', 'x')], seconds: 2, keys: [0, 0.125, 0.375, 0.625, 0.875, 1], input: 'loop', ease: 'smooth', at: share => ({ share }), effects: 'le nuage de peinture' },
+  'cube-press': {
+    joints: [slide(1, 'verin', 'Vérin', 'y'), slide(2, 'machoire-arriere', 'Mâchoire arrière', 'z'), slide(3, 'machoire-avant', 'Mâchoire avant', 'z'), slide(4, 'porte-entree', 'Porte d’entrée', 'y'), slide(5, 'porte-sortie', 'Porte de sortie', 'y')],
+    seconds: 2.4, keys: [0, 0.07, 0.14, 0.2, 0.3, 0.38, 0.43, 0.48, 0.53, 0.6, 0.66, 0.72, 0.8, 0.86, 0.96, 1], input: 'loop', at: share => ({ share }), effects: 'la vapeur',
+  },
+  'paint-booth': {
+    joints: ['avant', 'arriere', 'plafond'].flatMap((id, k) => {
+      const label = ['avant', 'arrière', 'du plafond'][k]!, part = 1 + k * 4;
+      const arm = [turn(part, `tourelle-${id}`, `Tourelle ${label}`, 'y'), turn(part + 1, `bras-${id}`, `Bras ${label}`, 'x', part)];
+      return k < 2 ? [...arm, turn(part + 2, `avant-bras-${id}`, `Avant-bras ${label}`, 'x', part + 1)] : arm;
+    }),
+    seconds: 3, keys: even(15), input: 'loop', at: share => ({ share }), effects: 'les jets de peinture',
+  },
   'check-gantry': { joints: [slide(1, 'barre', 'Barre de lecture', 'y')], seconds: 1.5, keys: [0, 0.5, 1], input: 'loop', ease: 'smooth', at: share => ({ share }) },
   'stacker-arm': armCycle(1, 0.35, 0.95),
   'fork-arm': armCycle(2.1, 0.15, 1.1),

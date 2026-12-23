@@ -49,6 +49,44 @@ describe('the pieces of a production line', () => {
     expect(part).toMatchObject({ shape: 'cube', color: '#ffffff' });
   });
 
+  it('takes the pieces that fall into a machine from above, one at a time, and lets them out under it', () => {
+    const world = small([
+      { ...belt('haut', -2, 0, 3), position: [-2, 2.45, 0] }, belt('bas', 3, 0, 9),
+      { ...source('source', -3, 0, { count: 4, every: 1 }), position: [-3, 3.5, 0] },
+      { id: 'broyeur', label: 'Broyeur', position: [-0.2, 1.1, 0], size: [1.3, 2.2, 1.1], color: '#6f7a55', solid: false, mechanism: { type: 'part-station', passage: 'top', seconds: 3, shape: 'granules' } },
+    ]);
+    let inside = 0, floor = 0;
+    run(world, 18, () => {
+      const { parts } = world.parts!;
+      inside = Math.max(inside, parts.filter(part => part.state === 'station' || (part.state === 'falling' && part.at[1] > 2.3 && part.at[0] > -0.5)).length);
+      floor = Math.max(floor, parts.filter(part => part.state === 'floor').length);
+      // What waits its turn stays on the upper belt.
+      for (const part of parts) if (part.at[1] > 2.3 && part.state === 'belt') expect(part.shape).toBe('cone');
+    });
+    expect(inside).toBe(1);
+    expect(floor).toBe(0);
+    expect(world.parts!.parts.filter(part => part.shape === 'granules' && part.at[1] < 1).length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('works on several pieces that cross a machine without a stop, their colour changing on the way', () => {
+    const world = small([belt('tapis', 0, 0, 9), source('source', -4, 0, { count: 5, every: 1.5 }), { id: 'four', label: 'Four', position: [0, 0.7, 0], size: [3.2, 1.4, 1], color: '#c4622d', solid: false, mechanism: { type: 'part-station', passage: 'through', color: '#0000ff', seconds: 8 } }]);
+    const first = world.parts!.parts[0]!;
+    let together = 0, stopped = 0, before = first.at[0], entered = 0, left = 0;
+    const colours = new Set<string>();
+    run(world, 20, time => {
+      together = Math.max(together, world.parts!.parts.filter(part => part.state === 'belt' && Math.abs(part.at[0]) < 1.6).length);
+      if (first.state === 'belt' && Math.abs(first.at[0]) < 1.55) { colours.add(first.color); if (first.at[0] - before < 1e-6) stopped++; }
+      if (!entered && first.at[0] > -1.6 && first.state === 'belt') entered = time;
+      if (!left && first.at[0] > 1.6) left = time;
+      before = first.at[0];
+    });
+    expect(together).toBeGreaterThan(1);
+    expect(stopped).toBe(0);
+    expect(left - entered).toBeCloseTo(8, 0);
+    expect(colours.size).toBeGreaterThan(8);
+    expect(first.color).toBe('#0000ff');
+  });
+
   it('never lets two pieces overlap at a junction, and lets both belts through', () => {
     const world = small([
       belt('ligne', 0, 0, 8), belt('affluent', 0, -1.65, 2.7, 'z'),
@@ -116,6 +154,27 @@ describe('the Usine map', () => {
     run(one, 20); run(two, 20);
     expect(two.parts!.snapshot()).toEqual(one.parts!.snapshot());
   }, 30000);
+
+  it('stops whole with the emergency button, and empties itself with its arrivals shut', () => {
+    const flip = (world: World, id: string, on: boolean) => new World({ ...world.room, entities: world.room.entities.map(entity => entity.id === id ? { ...entity, mechanism: { type: 'switch', initial: on } } as Entity : entity) });
+    const stopped = flip(started(), 'arret-urgence', true);
+    run(stopped, 10);
+    expect(stopped.active('ligne-active')).toBe(false);
+    expect(stopped.parts!.parts.every(part => part.state === 'waiting')).toBe(true);
+    const shut = flip(started(), 'arrivees', false);
+    run(shut, 10);
+    expect(shut.active('ligne-active')).toBe(true);
+    expect(shut.parts!.parts.every(part => part.state === 'waiting')).toBe(true);
+  });
+
+  it('has its three buttons within the reach of R-01, each the first in front of itself', () => {
+    const world = new World(usine());
+    for (const id of ['marche', 'arret-urgence', 'arrivees']) {
+      world.player[0] = at(world, id)[0]; world.player[2] = -2.5;
+      run(world, TICK);
+      expect(world.nearestInteractable()?.id).toBe(id);
+    }
+  });
 
   it('waits for the visitor to start the line', () => {
     const world = new World(usine());

@@ -27,9 +27,9 @@ describe('assemblage animé → mécanisme', () => {
     expect(entities.filter(isDetectionZone).map(entity => entity.mechanism?.type)).toEqual(['part-exit']);
     expect(asset.nodes.map(node => node.label)).not.toContain('Enlèvement des pièces');
     expect(notes.join(' ')).toMatch(/zone/);
-    // The two flaps of the chute and the ram of the press, each in the cycle of its machine.
-    expect(asset.config.parts).toHaveLength(3);
-    expect(asset.config.clips.map(clip => clip.parts.length)).toEqual([2, 1]);
+    // The two flaps of the chute, then the ram, the jaws and the gates of the press, each in the cycle of its machine.
+    expect(asset.config.parts).toHaveLength(7);
+    expect(asset.config.clips.map(clip => clip.parts.length)).toEqual([2, 5]);
     const placed = entities.find(entity => entity.id === 'press')!;
     const press = asset.nodes.find(node => node.label === placed.label)!;
     expect(press.kind).toBe('group');

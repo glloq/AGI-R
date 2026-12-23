@@ -30,7 +30,7 @@ describe('the cycles of what moves by itself (LOGIQUE-1)', () => {
     expect(slower.route!.legs![1]!.speed).toBe(0.6);
     expect(slower.route!.legs![0]!.on).toBe(truck.route!.legs![0]!.on);
     expect(motionCycle(usine, slower)!.seconds).toBeGreaterThan(motionCycle(usine, truck)!.seconds);
-    const wash = withPhase(find('Lavage'), { of: 'seconds' }, 3);
+    const wash = withPhase(find('Four'), { of: 'seconds' }, 3);
     expect(motionCycle(usine, wash)!.seconds).toBe(3);
     expect(roomSchema.safeParse({ ...usine, entities: usine.entities.map(entity => entity.id === truck.id ? slower : entity.id === wash.id ? wash : entity) }).success).toBe(true);
   });

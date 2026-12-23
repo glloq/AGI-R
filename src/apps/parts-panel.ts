@@ -88,7 +88,8 @@ export function partsSection(entity: Entity, update: Update, room?: Room): HTMLE
       input.dataset.partsPaint = '';
       select.after(input);
     }
-    section.append(hint('Placez la machine au milieu d’un convoyeur : elle arrête chaque pièce qui passe dessous.'));
+    section.append(hint(mechanism.passage === 'top' ? 'Faites finir un convoyeur au-dessus de la machine : les pièces y tombent, et ressortent sur un second convoyeur qui passe dessous.'
+      : mechanism.passage === 'through' ? 'Placez la machine au-dessus d’un convoyeur : les pièces la traversent sans s’arrêter.' : 'Placez la machine au milieu d’un convoyeur : elle arrête chaque pièce qui passe dessous.'));
     return section;
   }
   if (mechanism.type === 'part-exit') {
