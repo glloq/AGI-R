@@ -2322,6 +2322,1218 @@
         }
       ],
       "score": "10-jingles-reactions/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-cycle-ok",
+      "titre": "Cycle terminé",
+      "famille": "Réactions · Industrie",
+      "fichier": "11-industrie-tension/rx-industrial-cycle-ok.mid",
+      "bpm": 154,
+      "temps": 4,
+      "pistes": 4,
+      "octets": 313,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.05,
+      "arrangement": [
+        {
+          "instrument": "meneur",
+          "volume": 0.94
+        },
+        {
+          "instrument": "orgue",
+          "volume": 0.6
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.82
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.7
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-relais",
+      "titre": "Relais enclenchés",
+      "famille": "Réactions · Industrie",
+      "fichier": "11-industrie-tension/rx-industrial-relais.mid",
+      "bpm": 192,
+      "temps": 2.25,
+      "pistes": 3,
+      "octets": 206,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.015,
+      "arrangement": [
+        {
+          "instrument": "marimba",
+          "volume": 0.94
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.82
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.68
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-moteur",
+      "titre": "Moteur en régime",
+      "famille": "Réactions · Industrie",
+      "fichier": "11-industrie-tension/rx-industrial-moteur.mid",
+      "bpm": 146,
+      "temps": 5,
+      "pistes": 4,
+      "octets": 329,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.04,
+      "arrangement": [
+        {
+          "instrument": "meneur",
+          "volume": 0.94
+        },
+        {
+          "instrument": "orgue",
+          "volume": 0.57
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.82
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.68
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-verrou",
+      "titre": "Verrou de sécurité",
+      "famille": "Réactions · Industrie",
+      "fichier": "11-industrie-tension/rx-industrial-verrou.mid",
+      "bpm": 175,
+      "temps": 2.75,
+      "pistes": 3,
+      "octets": 223,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.03,
+      "arrangement": [
+        {
+          "instrument": "piano",
+          "volume": 0.98
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.82
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.72
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-production",
+      "titre": "Rendement conforme",
+      "famille": "Réactions · Industrie",
+      "fichier": "11-industrie-tension/rx-industrial-production.mid",
+      "bpm": 162,
+      "temps": 5,
+      "pistes": 4,
+      "octets": 393,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.04,
+      "arrangement": [
+        {
+          "instrument": "meneur",
+          "volume": 0.94
+        },
+        {
+          "instrument": "piano",
+          "volume": 0.72
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.82
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.72
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-panne",
+      "titre": "Machine bloquée",
+      "famille": "Réactions · Industrie",
+      "fichier": "11-industrie-tension/rx-industrial-panne.mid",
+      "bpm": 140,
+      "temps": 3.75,
+      "pistes": 3,
+      "octets": 255,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.02,
+      "arrangement": [
+        {
+          "instrument": "orgue",
+          "volume": 0.8
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.92
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.75
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-indice",
+      "titre": "Indice dissimulé",
+      "famille": "Réactions · Énigmes",
+      "fichier": "11-industrie-tension/rx-industrial-indice.mid",
+      "bpm": 116,
+      "temps": 3.25,
+      "pistes": 2,
+      "octets": 142,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.16,
+      "arrangement": [
+        {
+          "instrument": "cloche",
+          "volume": 0.94
+        },
+        {
+          "instrument": "piano",
+          "volume": 0.56
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-logique",
+      "titre": "Lien logique",
+      "famille": "Réactions · Énigmes",
+      "fichier": "11-industrie-tension/rx-industrial-logique.mid",
+      "bpm": 160,
+      "temps": 3.5,
+      "pistes": 3,
+      "octets": 214,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.1,
+      "arrangement": [
+        {
+          "instrument": "marimba",
+          "volume": 0.94
+        },
+        {
+          "instrument": "cloche",
+          "volume": 0.65
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.6
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-miroir",
+      "titre": "Miroirs alignés",
+      "famille": "Réactions · Énigmes",
+      "fichier": "11-industrie-tension/rx-industrial-miroir.mid",
+      "bpm": 144,
+      "temps": 4,
+      "pistes": 2,
+      "octets": 206,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.13,
+      "arrangement": [
+        {
+          "instrument": "cloche",
+          "volume": 0.94
+        },
+        {
+          "instrument": "marimba",
+          "volume": 0.66
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-combinaison",
+      "titre": "Combinaison incomplète",
+      "famille": "Réactions · Énigmes",
+      "fichier": "11-industrie-tension/rx-industrial-combinaison.mid",
+      "bpm": 148,
+      "temps": 3.25,
+      "pistes": 3,
+      "octets": 198,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.1,
+      "arrangement": [
+        {
+          "instrument": "piano",
+          "volume": 0.94
+        },
+        {
+          "instrument": "orgue",
+          "volume": 0.56
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.65
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-decouverte",
+      "titre": "Passage secret",
+      "famille": "Réactions · Énigmes",
+      "fichier": "11-industrie-tension/rx-industrial-decouverte.mid",
+      "bpm": 126,
+      "temps": 5,
+      "pistes": 3,
+      "octets": 222,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.16,
+      "arrangement": [
+        {
+          "instrument": "cloche",
+          "volume": 0.94
+        },
+        {
+          "instrument": "nappe",
+          "volume": 0.72
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.72
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-resolution",
+      "titre": "Dernière pièce",
+      "famille": "Réactions · Énigmes",
+      "fichier": "11-industrie-tension/rx-industrial-resolution.mid",
+      "bpm": 134,
+      "temps": 5.5,
+      "pistes": 4,
+      "octets": 329,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.11,
+      "arrangement": [
+        {
+          "instrument": "marimba",
+          "volume": 0.94
+        },
+        {
+          "instrument": "piano",
+          "volume": 0.76
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.82
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.45
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-servo",
+      "titre": "Servos synchronisés",
+      "famille": "Réactions · Robotique",
+      "fichier": "11-industrie-tension/rx-industrial-servo.mid",
+      "bpm": 200,
+      "temps": 2.75,
+      "pistes": 3,
+      "octets": 207,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.025,
+      "arrangement": [
+        {
+          "instrument": "console",
+          "volume": 0.94
+        },
+        {
+          "instrument": "triangle",
+          "volume": 0.76
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.42
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-dialogue",
+      "titre": "Dialogue robotique",
+      "famille": "Réactions · Robotique",
+      "fichier": "11-industrie-tension/rx-industrial-dialogue.mid",
+      "bpm": 164,
+      "temps": 4,
+      "pistes": 3,
+      "octets": 206,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.05,
+      "arrangement": [
+        {
+          "instrument": "meneur",
+          "volume": 0.94
+        },
+        {
+          "instrument": "console",
+          "volume": 0.68
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.63
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-scan",
+      "titre": "Scan terminé",
+      "famille": "Réactions · Robotique",
+      "fichier": "11-industrie-tension/rx-industrial-scan.mid",
+      "bpm": 186,
+      "temps": 3.25,
+      "pistes": 3,
+      "octets": 198,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.05,
+      "arrangement": [
+        {
+          "instrument": "console",
+          "volume": 0.94
+        },
+        {
+          "instrument": "cloche",
+          "volume": 0.63
+        },
+        {
+          "instrument": "triangle",
+          "volume": 0.73
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-reseau",
+      "titre": "Réseau neuronal",
+      "famille": "Réactions · Robotique",
+      "fichier": "11-industrie-tension/rx-industrial-reseau.mid",
+      "bpm": 158,
+      "temps": 5,
+      "pistes": 4,
+      "octets": 329,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.1,
+      "arrangement": [
+        {
+          "instrument": "meneur",
+          "volume": 0.94
+        },
+        {
+          "instrument": "nappe",
+          "volume": 0.66
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.82
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.52
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-mise-en-veille",
+      "titre": "Robot en veille",
+      "famille": "Réactions · Robotique",
+      "fichier": "11-industrie-tension/rx-industrial-mise-en-veille.mid",
+      "bpm": 126,
+      "temps": 4,
+      "pistes": 3,
+      "octets": 246,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.12,
+      "arrangement": [
+        {
+          "instrument": "triangle",
+          "volume": 0.92
+        },
+        {
+          "instrument": "nappe",
+          "volume": 0.56
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.66
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-incoherence",
+      "titre": "Erreur de mémoire",
+      "famille": "Réactions · Robotique",
+      "fichier": "11-industrie-tension/rx-industrial-incoherence.mid",
+      "bpm": 174,
+      "temps": 4,
+      "pistes": 4,
+      "octets": 321,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.03,
+      "arrangement": [
+        {
+          "instrument": "console",
+          "volume": 0.94
+        },
+        {
+          "instrument": "orgue",
+          "volume": 0.65
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.82
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.6
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-presence",
+      "titre": "Une présence",
+      "famille": "Réactions · Peur",
+      "fichier": "11-industrie-tension/rx-industrial-presence.mid",
+      "bpm": 78,
+      "temps": 4,
+      "pistes": 3,
+      "octets": 160,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.2,
+      "arrangement": [
+        {
+          "instrument": "cloche",
+          "volume": 0.8
+        },
+        {
+          "instrument": "nappe",
+          "volume": 0.66
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.58
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-sursaut",
+      "titre": "Sursaut",
+      "famille": "Réactions · Peur",
+      "fichier": "11-industrie-tension/rx-industrial-sursaut.mid",
+      "bpm": 162,
+      "temps": 2.5,
+      "pistes": 3,
+      "octets": 198,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.05,
+      "arrangement": [
+        {
+          "instrument": "orgue",
+          "volume": 0.86
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.9
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.7
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-derriere",
+      "titre": "Derrière toi",
+      "famille": "Réactions · Peur",
+      "fichier": "11-industrie-tension/rx-industrial-derriere.mid",
+      "bpm": 100,
+      "temps": 4,
+      "pistes": 3,
+      "octets": 182,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.15,
+      "arrangement": [
+        {
+          "instrument": "cloche",
+          "volume": 0.94
+        },
+        {
+          "instrument": "cordes",
+          "volume": 0.73
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.81
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-sentinelle",
+      "titre": "Sentinelle réveillée",
+      "famille": "Réactions · Peur",
+      "fichier": "11-industrie-tension/rx-industrial-sentinelle.mid",
+      "bpm": 110,
+      "temps": 5,
+      "pistes": 4,
+      "octets": 281,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.08,
+      "arrangement": [
+        {
+          "instrument": "meneur",
+          "volume": 0.94
+        },
+        {
+          "instrument": "orgue",
+          "volume": 0.68
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.82
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.68
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-noir-inconnu",
+      "titre": "Quelque chose bouge",
+      "famille": "Réactions · Peur",
+      "fichier": "11-industrie-tension/rx-industrial-noir-inconnu.mid",
+      "bpm": 124,
+      "temps": 5,
+      "pistes": 4,
+      "octets": 265,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.14,
+      "arrangement": [
+        {
+          "instrument": "piano",
+          "volume": 0.82
+        },
+        {
+          "instrument": "nappe",
+          "volume": 0.76
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.82
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.41
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-porte-ferme",
+      "titre": "Porte derrière soi",
+      "famille": "Réactions · Peur",
+      "fichier": "11-industrie-tension/rx-industrial-porte-ferme.mid",
+      "bpm": 112,
+      "temps": 4,
+      "pistes": 4,
+      "octets": 257,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.1,
+      "arrangement": [
+        {
+          "instrument": "orgue",
+          "volume": 0.94
+        },
+        {
+          "instrument": "cordes",
+          "volume": 0.58
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.82
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.61
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-sas-eteint",
+      "titre": "Sas sans lumière",
+      "famille": "Réactions · Sombre",
+      "fichier": "11-industrie-tension/rx-industrial-sas-eteint.mid",
+      "bpm": 92,
+      "temps": 4,
+      "pistes": 3,
+      "octets": 206,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.14,
+      "arrangement": [
+        {
+          "instrument": "piano",
+          "volume": 0.94
+        },
+        {
+          "instrument": "nappe",
+          "volume": 0.75
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.68
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-zone-interdite",
+      "titre": "Zone interdite",
+      "famille": "Réactions · Sombre",
+      "fichier": "11-industrie-tension/rx-industrial-zone-interdite.mid",
+      "bpm": 102,
+      "temps": 4.5,
+      "pistes": 3,
+      "octets": 206,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.18,
+      "arrangement": [
+        {
+          "instrument": "cloche",
+          "volume": 0.94
+        },
+        {
+          "instrument": "orgue",
+          "volume": 0.63
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.77
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-archive",
+      "titre": "Archive effacée",
+      "famille": "Réactions · Sombre",
+      "fichier": "11-industrie-tension/rx-industrial-archive.mid",
+      "bpm": 108,
+      "temps": 5,
+      "pistes": 3,
+      "octets": 262,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.15,
+      "arrangement": [
+        {
+          "instrument": "piano",
+          "volume": 0.94
+        },
+        {
+          "instrument": "cordes",
+          "volume": 0.63
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.7
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-protocole",
+      "titre": "Protocole secret",
+      "famille": "Réactions · Sombre",
+      "fichier": "11-industrie-tension/rx-industrial-protocole.mid",
+      "bpm": 98,
+      "temps": 4.75,
+      "pistes": 3,
+      "octets": 230,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.16,
+      "arrangement": [
+        {
+          "instrument": "orgue",
+          "volume": 0.87
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.74
+        },
+        {
+          "instrument": "cloche",
+          "volume": 0.48
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-condamnation",
+      "titre": "Verdict négatif",
+      "famille": "Réactions · Sombre",
+      "fichier": "11-industrie-tension/rx-industrial-condamnation.mid",
+      "bpm": 122,
+      "temps": 4.5,
+      "pistes": 3,
+      "octets": 223,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.09,
+      "arrangement": [
+        {
+          "instrument": "orgue",
+          "volume": 0.9
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.85
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.63
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-echec-silencieux",
+      "titre": "Silence du complexe",
+      "famille": "Réactions · Sombre",
+      "fichier": "11-industrie-tension/rx-industrial-echec-silencieux.mid",
+      "bpm": 88,
+      "temps": 5,
+      "pistes": 3,
+      "octets": 246,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.17,
+      "arrangement": [
+        {
+          "instrument": "piano",
+          "volume": 0.9
+        },
+        {
+          "instrument": "nappe",
+          "volume": 0.72
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.67
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-idee",
+      "titre": "Idée en formation",
+      "famille": "Réactions · Réflexion",
+      "fichier": "11-industrie-tension/rx-industrial-idee.mid",
+      "bpm": 108,
+      "temps": 3.5,
+      "pistes": 2,
+      "octets": 182,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.12,
+      "arrangement": [
+        {
+          "instrument": "marimba",
+          "volume": 0.83
+        },
+        {
+          "instrument": "piano",
+          "volume": 0.6
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-attente",
+      "titre": "Analyse en cours",
+      "famille": "Réactions · Réflexion",
+      "fichier": "11-industrie-tension/rx-industrial-attente.mid",
+      "bpm": 124,
+      "temps": 4,
+      "pistes": 2,
+      "octets": 151,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.08,
+      "arrangement": [
+        {
+          "instrument": "cloche",
+          "volume": 0.8
+        },
+        {
+          "instrument": "nappe",
+          "volume": 0.6
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-association",
+      "titre": "Association d’idées",
+      "famille": "Réactions · Réflexion",
+      "fichier": "11-industrie-tension/rx-industrial-association.mid",
+      "bpm": 132,
+      "temps": 4.5,
+      "pistes": 3,
+      "octets": 230,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.1,
+      "arrangement": [
+        {
+          "instrument": "piano",
+          "volume": 0.94
+        },
+        {
+          "instrument": "marimba",
+          "volume": 0.56
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.59
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-question-ouverte",
+      "titre": "Question ouverte",
+      "famille": "Réactions · Réflexion",
+      "fichier": "11-industrie-tension/rx-industrial-question-ouverte.mid",
+      "bpm": 114,
+      "temps": 4,
+      "pistes": 2,
+      "octets": 206,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.14,
+      "arrangement": [
+        {
+          "instrument": "flute",
+          "volume": 0.89
+        },
+        {
+          "instrument": "piano",
+          "volume": 0.63
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-comprehension",
+      "titre": "Compréhension",
+      "famille": "Réactions · Réflexion",
+      "fichier": "11-industrie-tension/rx-industrial-comprehension.mid",
+      "bpm": 120,
+      "temps": 5,
+      "pistes": 3,
+      "octets": 262,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.12,
+      "arrangement": [
+        {
+          "instrument": "piano",
+          "volume": 0.94
+        },
+        {
+          "instrument": "cordes",
+          "volume": 0.62
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.7
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-doute",
+      "titre": "Doute méthodique",
+      "famille": "Réactions · Réflexion",
+      "fichier": "11-industrie-tension/rx-industrial-doute.mid",
+      "bpm": 102,
+      "temps": 4.5,
+      "pistes": 3,
+      "octets": 206,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.14,
+      "arrangement": [
+        {
+          "instrument": "marimba",
+          "volume": 0.94
+        },
+        {
+          "instrument": "nappe",
+          "volume": 0.6
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.55
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-pression",
+      "titre": "Pression croissante",
+      "famille": "Réactions · Stress",
+      "fichier": "11-industrie-tension/rx-industrial-pression.mid",
+      "bpm": 180,
+      "temps": 5,
+      "pistes": 4,
+      "octets": 401,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.03,
+      "arrangement": [
+        {
+          "instrument": "meneur",
+          "volume": 0.94
+        },
+        {
+          "instrument": "orgue",
+          "volume": 0.62
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.82
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.65
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-chrono",
+      "titre": "Chrono critique",
+      "famille": "Réactions · Stress",
+      "fichier": "11-industrie-tension/rx-industrial-chrono.mid",
+      "bpm": 204,
+      "temps": 3.5,
+      "pistes": 3,
+      "octets": 255,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.02,
+      "arrangement": [
+        {
+          "instrument": "console",
+          "volume": 0.94
+        },
+        {
+          "instrument": "triangle",
+          "volume": 0.82
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.6
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-intrusion",
+      "titre": "Intrusion détectée",
+      "famille": "Réactions · Stress",
+      "fichier": "11-industrie-tension/rx-industrial-intrusion.mid",
+      "bpm": 176,
+      "temps": 4,
+      "pistes": 4,
+      "octets": 297,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.04,
+      "arrangement": [
+        {
+          "instrument": "meneur",
+          "volume": 0.94
+        },
+        {
+          "instrument": "orgue",
+          "volume": 0.67
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.91
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.7
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-panique",
+      "titre": "Panique robot",
+      "famille": "Réactions · Stress",
+      "fichier": "11-industrie-tension/rx-industrial-panique.mid",
+      "bpm": 192,
+      "temps": 4.5,
+      "pistes": 4,
+      "octets": 353,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.03,
+      "arrangement": [
+        {
+          "instrument": "console",
+          "volume": 0.94
+        },
+        {
+          "instrument": "meneur",
+          "volume": 0.66
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.82
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.65
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-fuite",
+      "titre": "Fuite urgente",
+      "famille": "Réactions · Stress",
+      "fichier": "11-industrie-tension/rx-industrial-fuite.mid",
+      "bpm": 186,
+      "temps": 6,
+      "pistes": 4,
+      "octets": 497,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.04,
+      "arrangement": [
+        {
+          "instrument": "meneur",
+          "volume": 0.94
+        },
+        {
+          "instrument": "orgue",
+          "volume": 0.64
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.9
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.69
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
+    },
+    {
+      "id": "rx-industrial-danger-passe",
+      "titre": "Danger écarté",
+      "famille": "Réactions · Stress",
+      "fichier": "11-industrie-tension/rx-industrial-danger-passe.mid",
+      "bpm": 140,
+      "temps": 5,
+      "pistes": 4,
+      "octets": 345,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.12,
+      "arrangement": [
+        {
+          "instrument": "cloche",
+          "volume": 0.94
+        },
+        {
+          "instrument": "piano",
+          "volume": 0.74
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.75
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.5
+        }
+      ],
+      "score": "11-industrie-tension/scores-agir.json"
     }
   ]
 }

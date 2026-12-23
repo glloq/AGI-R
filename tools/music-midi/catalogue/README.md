@@ -1,6 +1,6 @@
 # Catalogue MIDI d’AGI-R
 
-53 boucles et 37 signaux joués une fois. Les 90 fichiers originaux totalisent 136 679 octets, sans aucun échantillon audio. Ces sources sont hors du jeu et du bundle : ce catalogue n’apparaît pas automatiquement dans le Lab.
+53 boucles et 79 signaux joués une fois. Les 132 fichiers originaux totalisent 147 317 octets, sans aucun échantillon audio. Ces sources sont hors du jeu et du bundle : ce catalogue n’apparaît pas automatiquement dans le Lab.
 
 ## Importer
 
@@ -113,3 +113,52 @@ Le catalogue JSON détaille aussi les familles, tempos, échos et arrangements. 
 | [Surprise de ZIA](10-jingles-reactions/rx-midi-surprise.mid) | Réactions · ZIA & systèmes | 190 | Une fois |
 | [Système opérationnel](10-jingles-reactions/rx-midi-boot.mid) | Réactions · ZIA & systèmes | 150 | Une fois |
 | [Transition réussie](10-jingles-reactions/rx-midi-teleport.mid) | Réactions · ZIA & systèmes | 184 | Une fois |
+
+## Industrie et tension (lot 2 — à valider à l’écoute)
+
+42 nouvelles compositions, 6 par famille : industrie, énigmes, robotique, peur, sombre, réflexion et stress. Les [scores compacts](11-industrie-tension/scores-agir.json) préservent les timbres, gains et durées exactes. Voir [consignes](11-industrie-tension/README.md).
+
+| Jingle | Famille | BPM | Lecture |
+|---|---|---:|---|
+| [Cycle terminé](11-industrie-tension/rx-industrial-cycle-ok.mid) | Réactions · Industrie | 154 | Une fois |
+| [Relais enclenchés](11-industrie-tension/rx-industrial-relais.mid) | Réactions · Industrie | 192 | Une fois |
+| [Moteur en régime](11-industrie-tension/rx-industrial-moteur.mid) | Réactions · Industrie | 146 | Une fois |
+| [Verrou de sécurité](11-industrie-tension/rx-industrial-verrou.mid) | Réactions · Industrie | 175 | Une fois |
+| [Rendement conforme](11-industrie-tension/rx-industrial-production.mid) | Réactions · Industrie | 162 | Une fois |
+| [Machine bloquée](11-industrie-tension/rx-industrial-panne.mid) | Réactions · Industrie | 140 | Une fois |
+| [Indice dissimulé](11-industrie-tension/rx-industrial-indice.mid) | Réactions · Énigmes | 116 | Une fois |
+| [Lien logique](11-industrie-tension/rx-industrial-logique.mid) | Réactions · Énigmes | 160 | Une fois |
+| [Miroirs alignés](11-industrie-tension/rx-industrial-miroir.mid) | Réactions · Énigmes | 144 | Une fois |
+| [Combinaison incomplète](11-industrie-tension/rx-industrial-combinaison.mid) | Réactions · Énigmes | 148 | Une fois |
+| [Passage secret](11-industrie-tension/rx-industrial-decouverte.mid) | Réactions · Énigmes | 126 | Une fois |
+| [Dernière pièce](11-industrie-tension/rx-industrial-resolution.mid) | Réactions · Énigmes | 134 | Une fois |
+| [Servos synchronisés](11-industrie-tension/rx-industrial-servo.mid) | Réactions · Robotique | 200 | Une fois |
+| [Dialogue robotique](11-industrie-tension/rx-industrial-dialogue.mid) | Réactions · Robotique | 164 | Une fois |
+| [Scan terminé](11-industrie-tension/rx-industrial-scan.mid) | Réactions · Robotique | 186 | Une fois |
+| [Réseau neuronal](11-industrie-tension/rx-industrial-reseau.mid) | Réactions · Robotique | 158 | Une fois |
+| [Robot en veille](11-industrie-tension/rx-industrial-mise-en-veille.mid) | Réactions · Robotique | 126 | Une fois |
+| [Erreur de mémoire](11-industrie-tension/rx-industrial-incoherence.mid) | Réactions · Robotique | 174 | Une fois |
+| [Une présence](11-industrie-tension/rx-industrial-presence.mid) | Réactions · Peur | 78 | Une fois |
+| [Sursaut](11-industrie-tension/rx-industrial-sursaut.mid) | Réactions · Peur | 162 | Une fois |
+| [Derrière toi](11-industrie-tension/rx-industrial-derriere.mid) | Réactions · Peur | 100 | Une fois |
+| [Sentinelle réveillée](11-industrie-tension/rx-industrial-sentinelle.mid) | Réactions · Peur | 110 | Une fois |
+| [Quelque chose bouge](11-industrie-tension/rx-industrial-noir-inconnu.mid) | Réactions · Peur | 124 | Une fois |
+| [Porte derrière soi](11-industrie-tension/rx-industrial-porte-ferme.mid) | Réactions · Peur | 112 | Une fois |
+| [Sas sans lumière](11-industrie-tension/rx-industrial-sas-eteint.mid) | Réactions · Sombre | 92 | Une fois |
+| [Zone interdite](11-industrie-tension/rx-industrial-zone-interdite.mid) | Réactions · Sombre | 102 | Une fois |
+| [Archive effacée](11-industrie-tension/rx-industrial-archive.mid) | Réactions · Sombre | 108 | Une fois |
+| [Protocole secret](11-industrie-tension/rx-industrial-protocole.mid) | Réactions · Sombre | 98 | Une fois |
+| [Verdict négatif](11-industrie-tension/rx-industrial-condamnation.mid) | Réactions · Sombre | 122 | Une fois |
+| [Silence du complexe](11-industrie-tension/rx-industrial-echec-silencieux.mid) | Réactions · Sombre | 88 | Une fois |
+| [Idée en formation](11-industrie-tension/rx-industrial-idee.mid) | Réactions · Réflexion | 108 | Une fois |
+| [Analyse en cours](11-industrie-tension/rx-industrial-attente.mid) | Réactions · Réflexion | 124 | Une fois |
+| [Association d’idées](11-industrie-tension/rx-industrial-association.mid) | Réactions · Réflexion | 132 | Une fois |
+| [Question ouverte](11-industrie-tension/rx-industrial-question-ouverte.mid) | Réactions · Réflexion | 114 | Une fois |
+| [Compréhension](11-industrie-tension/rx-industrial-comprehension.mid) | Réactions · Réflexion | 120 | Une fois |
+| [Doute méthodique](11-industrie-tension/rx-industrial-doute.mid) | Réactions · Réflexion | 102 | Une fois |
+| [Pression croissante](11-industrie-tension/rx-industrial-pression.mid) | Réactions · Stress | 180 | Une fois |
+| [Chrono critique](11-industrie-tension/rx-industrial-chrono.mid) | Réactions · Stress | 204 | Une fois |
+| [Intrusion détectée](11-industrie-tension/rx-industrial-intrusion.mid) | Réactions · Stress | 176 | Une fois |
+| [Panique robot](11-industrie-tension/rx-industrial-panique.mid) | Réactions · Stress | 192 | Une fois |
+| [Fuite urgente](11-industrie-tension/rx-industrial-fuite.mid) | Réactions · Stress | 186 | Une fois |
+| [Danger écarté](11-industrie-tension/rx-industrial-danger-passe.mid) | Réactions · Stress | 140 | Une fois |
