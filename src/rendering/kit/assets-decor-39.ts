@@ -36,7 +36,7 @@ const partSensor: Builder = ({ body, light }, { size: [w, h, d], color }) => {
 };
 
 /** A post with one point of each kind, down its front; the duct of the extraction leaves by its top. */
-const utilityPost: Builder = ({ body }, { size, color }) => {
+const utilityPost: Builder = ({ body, light }, { size, color, mechanism }) => {
   const [w, h, d] = size;
   const c = shades(color);
   const top = h / 2;
@@ -48,6 +48,14 @@ const utilityPost: Builder = ({ body }, { size, color }) => {
   for (const { kind, at, to } of sourcePorts('utility-post')) {
     const place: Vec3 = [at[0] * w, at[1] * h, at[2] * d];
     port(body, kind, place, to === 'top' ? [0, 1, 0] : [0, 0, 1], to === 'top' ? 0.03 : 0.07);
+  }
+  // With a switch: its isolator under the points, where no cable goes by, a handle on a yellow plate, and a lamp on each side of the head.
+  if (mechanism?.type === 'switch') {
+    const at: Vec3 = [-0.08 * w, -0.32 * h, 0.32 * d + 0.02];
+    body.box(at, [0.13, 0.1, 0.03], hazard);
+    body.prism([...at], 2, at[2] + 0.01, at[2] + 0.025, 0.034, 8, darkSteel);
+    body.box([at[0], at[1], at[2] + 0.03], [0.022, 0.084, 0.024], rgb('#c0392b'));
+    for (const side of [-1, 1]) light.box([side * w * 0.3, top - 0.088, d * 0.46 + 0.003], [0.05, 0.04, 0.02], rgb('#35c46a'));
   }
   for (const side of [-1, 1] as const) for (let k = 0; k < 6; k++) body.face([side * (w * 0.4 + skin), -top + 0.2 + k * 0.06, -0.06 * d], [0, 0.03, d * 0.7], 0, side, k % 2 ? black : hazard);
 };

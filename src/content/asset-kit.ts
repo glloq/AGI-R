@@ -797,7 +797,7 @@ export const kitAssetRules = {
   'part-scale': { mechanisms: ['part-station'], decor: true },
   'part-lift': { mechanisms: ['part-station'], decor: true },
   'part-sensor': { mechanisms: ['zone'], decor: true },
-  'utility-post': DECOR,
+  'utility-post': { mechanisms: ['switch'], decor: true },
   'panel-lamp': { mechanisms: ['lamp'], decor: true },
   'polish-tunnel': { mechanisms: ['part-station'], decor: true },
   'part-grinder': { mechanisms: ['part-station'], decor: true },

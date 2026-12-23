@@ -1,3 +1,4 @@
+import { withSupply } from '../fitting-supply';
 import { plug, type Fitting } from '../fittings';
 import { insertPrefab } from '../prefabs';
 import type { Entity, FloorPlanInput, Room } from '../room';
@@ -50,9 +51,9 @@ export function cubesRoom(): Room {
       add({ id: 'zone-soudure', label: 'Pièce avant la soudure', position: [-3.3, 0.65, WELDING], size: [1, 0.3, 0.6], color: '#4cd9ff', solid: false, mechanism: { type: 'zone', part: 'any' } } as Entity);
       put('or', 'soudure-occupee', 'Soudure occupée', [-4, SOUTH - 0.4], { backstage: true });
       put('not', 'soudure-libre', 'Soudure libre', [-3.6, SOUTH - 0.4], { backstage: true });
-      put('kit:utility-post', 'borne-soudure', 'Borne de branchement', [-2.7, SOUTH - 0.3]);
+      put('kit:utility-post', 'borne-soudure', 'Borne de branchement', [-2.7, SOUTH - 0.3], {}, 2);
       put('kit:utility-post', 'borne-tri', 'Borne de branchement', [1.6, NORTH + 0.3]);
-      add(board('panneau-atelier', 'Atelier des cubes', ['Au fond : percer, marquer, trier, emballer par trois.', 'Au milieu : une pièce à la fois à la soudure.', 'Puis la balance, et l’élévateur vers le tapis du haut.', 'À droite : un bras passe les cubes d’un tapis à l’autre.'], [WEST + 0.085, 1.5, -0.6], '+x', 1.7));
+      add(board('panneau-atelier', 'Atelier des cubes', ['Au fond : percer, marquer, trier, emballer par trois.', 'Au milieu : une pièce à la fois à la soudure.', 'Puis la balance, et l’élévateur vers le tapis du haut.', 'La borne du mur sud coupe la soudure.', 'À droite : un bras passe les cubes d’un tapis à l’autre.'], [WEST + 0.085, 1.5, -0.6], '+x', 1.7));
       return entities;
     },
     links: [
@@ -68,5 +69,8 @@ export function cubesRoom(): Room {
     if (typeof plugged === 'string') throw new Error(`${machine} ${kind} : ${plugged}`);
     room = plugged;
   }
-  return room;
+  // R-01 can cut the welding at its post.
+  const cut = withSupply(room, 'soudure', 'borne-soudure');
+  if (typeof cut === 'string') throw new Error(`soudure : ${cut}`);
+  return cut;
 }

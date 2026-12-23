@@ -3,6 +3,7 @@ import { MeshBasicMaterial } from 'three';
 import '../src/runtime/families-all';
 import { fittingBodies } from '../src/content/fitting-place';
 import { otherEnd, plug, plugsOf, plugTargets, portsOf, unplug, withFitting } from '../src/content/fittings';
+import { supplied, withoutSupply, withSupply } from '../src/content/fitting-supply';
 import { withSensor } from '../src/content/part-sensors';
 import { insertPrefab } from '../src/content/prefabs';
 import { productionLines } from '../src/content/production-line';
@@ -167,6 +168,38 @@ describe('an arm that hands the pieces from belt to belt (USINE-3)', () => {
     expect(world.parts!.parts.filter(part => part.state === 'floor')).toHaveLength(0);
     const far = { ...now, entities: now.entities.map(entity => entity.id === second ? { ...entity, position: [5, 0.4, 0] } : entity) } as Room;
     expect(productionLines(far).flatMap(line => line.warnings.map(item => item.text)).join()).toContain('hors de portée');
+  });
+});
+
+describe('a machine cut at its post (USINE-3)', () => {
+  const plugged = (links: object[] = [], more: object[] = []) => {
+    const made = plug(room([belt(), press({ fittings: [{ kind: 'power' }] }), post(), ...more], links), 'presse', 'power', 'borne');
+    if (typeof made === 'string') throw new Error(made);
+    return made;
+  };
+  const done = (made: Room | string) => { if (typeof made === 'string') throw new Error(made); return roomSchema.parse(made); };
+  it('turns the post into a switch R-01 works, wired to the machine; taken off, nothing is left', () => {
+    const before = plugged();
+    const now = done(withSupply(before, 'presse', 'borne'));
+    expect(get(now, 'borne').mechanism).toMatchObject({ type: 'switch', initial: true });
+    expect(now.links).toEqual([expect.objectContaining({ from: 'borne', to: 'presse', input: 'in' })]);
+    expect(supplied(now, 'presse', 'borne')).toBe(true);
+    const world = new World(now);
+    world.player[0] = 4; world.player[2] = -2.5;
+    world.step(0, 0, 1 / 60);
+    expect(world.nearestInteractable()?.id).toBe('borne');
+    expect(done(withoutSupply(now, 'presse', 'borne')).links).toEqual([]);
+  });
+  it('asks for both with a command already there, and gives it back', () => {
+    const start = { id: 'marche', label: 'Marche', position: [-4, 0.7, 1], size: [0.16, 0.16, 0.08], color: '#35c46a', solid: false, mechanism: { type: 'switch', initial: true } };
+    const before = plugged([{ from: 'marche', to: 'presse' }], [start]);
+    const now = done(withSupply(before, 'presse', 'borne'));
+    const gate = now.entities.find(entity => entity.mechanism?.type === 'and')!;
+    expect(now.links.filter(link => link.to === gate.id).map(link => link.from).sort()).toEqual(['borne', 'marche']);
+    expect(supplied(now, 'presse', 'borne')).toBe(true);
+    const back = done(withoutSupply(now, 'presse', 'borne'));
+    expect(back.entities.some(entity => entity.id === gate.id)).toBe(false);
+    expect(back.links).toEqual([expect.objectContaining({ from: 'marche', to: 'presse', input: 'in' })]);
   });
 });
 

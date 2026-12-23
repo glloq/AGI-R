@@ -28,9 +28,10 @@ export const sidesFor = (kind: FittingKind, entity: Pick<Entity, 'mechanism'>): 
 
 /** Objects of the kit that serve a line: what each gives, and where, in shares of its box. */
 const SOURCES: Readonly<Partial<Record<string, readonly { readonly kind: PortKind; readonly at: readonly [number, number, number]; readonly to: 'front' | 'top' }[]>>> = {
+  // Side by side as well as one over the other: what goes up from one does not hide the others.
   'utility-post': [
-    { kind: 'extract', at: [0, 0.475, 0], to: 'top' }, { kind: 'power', at: [0, 0.27, 0.395], to: 'front' }, { kind: 'air', at: [0, 0.1, 0.395], to: 'front' },
-    { kind: 'water', at: [0, -0.07, 0.395], to: 'front' }, { kind: 'gas', at: [0, -0.24, 0.395], to: 'front' },
+    { kind: 'extract', at: [0, 0.475, 0], to: 'top' }, { kind: 'power', at: [-0.21, 0.27, 0.395], to: 'front' }, { kind: 'air', at: [-0.07, 0.1, 0.395], to: 'front' },
+    { kind: 'water', at: [0.07, -0.07, 0.395], to: 'front' }, { kind: 'gas', at: [0.21, -0.24, 0.395], to: 'front' },
   ],
   'breaker-panel': [{ kind: 'power', at: [0, 0.5, 0], to: 'top' }],
   compressor: [{ kind: 'air', at: [0, 0.5, 0], to: 'top' }],

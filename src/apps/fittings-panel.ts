@@ -2,6 +2,7 @@ import {
   FITTING_LABELS, fittingsFor, otherEnd, plug, plugsOf, plugTargets, SIDE_LABELS, sidesFor, unplug, WAY_LABELS, withFitting, type FittingKind, type FittingSide, type PortKind, type Way,
 } from '../content/fittings';
 import { sideOf } from '../content/fitting-place';
+import { cuts, supplied, withoutSupply, withSupply } from '../content/fitting-supply';
 import { SENSOR_ENDS, withSensor, type SensorEnd } from '../content/part-sensors';
 import type { Entity, Room } from '../content/room';
 import { el } from './dom';
@@ -52,8 +53,21 @@ export function fittingsSection(entity: Entity, room: Room, edit: RoomEdit): HTM
       const names = [...new Set(plugs.map(tube => otherEnd(room, tube, entity.id)?.label ?? 'un tracé'))].join(', ');
       const off = el('button', { type: 'button' }, 'Débrancher');
       off.dataset.unplug = kind;
-      off.onclick = () => change(current => unplug(current, entity, kind));
-      return el('div', { className: 'fitting-plug' }, el('span', {}, `Relié à ${names}`), off);
+      off.onclick = () => change(current => {
+        // What it was cut by goes with the last tube to it.
+        const post = plugs.map(tube => otherEnd(current, tube, entity.id)).find(item => item && supplied(current, entity.id, item.id));
+        const free = post ? withoutSupply(current, entity.id, post.id) : current;
+        return typeof free === 'string' ? free : unplug(free, entity, kind);
+      });
+      const row = el('div', { className: 'fitting-plug' }, el('span', {}, `Relié à ${names}`), off);
+      const post = plugs.map(tube => otherEnd(room, tube, entity.id)).find(item => item && cuts(item));
+      if (post) {
+        const check = el('input', { type: 'checkbox', checked: supplied(room, entity.id, post.id) });
+        check.dataset.supply = kind;
+        check.onchange = () => change(current => (check.checked ? withSupply : withoutSupply)(current, entity.id, post.id));
+        row.append(el('label', { title: 'La machine ne marche que tant que cette borne est en marche ; R-01 peut la couper. Le lien se lit et se change dans « Orchestrer ».' }, check, ' S’arrête quand on la coupe'));
+      }
+      return row;
     }
     const targets = plugTargets(room, entity, kind).slice(0, 12);
     if (!targets.length) return el('p', { className: 'hint' }, 'Rien à brancher ici : posez une « Borne de branchement », ou cochez ce point sur une autre machine.');

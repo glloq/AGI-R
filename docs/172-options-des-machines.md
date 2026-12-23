@@ -73,6 +73,10 @@ Carte `?scene=cubes` (`content/maps/cubes.ts`) : la ligne de tri et d'emballage 
 - **Fin de tapis** : à la portée d'un bras, une pièce s'arrête d'elle-même au bout de son tapis ; plus besoin d'y poser une butée.
 - Ligne prête « Deux tapis et un bras » (`prefab:transfer-line`), aussi au sud de l'atelier des cubes.
 
+## Couper une machine à sa borne (lot 8)
+
+« S'arrête quand on la coupe », sous un point branché : la borne devient un interrupteur que R-01 actionne (poignée et voyants), et la machine ne marche que tant qu'elle est en marche. C'est un lien ordinaire de la borne vers « marche » (`content/fitting-supply.ts`), lu et changé dans Orchestrer ; s'il y a déjà une commande, les deux sont demandées (porte ET). Rien ne circule dans le câble : débrancher retire le lien.
+
 ## Usine
 
 Un marqueur laser suit le refroidissement (étape 7 ; le terminal en montre neuf). Quatre bornes contre le mur nord, douze branchements, quatre armoires (broyeur, four et les deux bras), et un capteur à la sortie du marquage qui allume le voyant « Palettisation » du terminal.
