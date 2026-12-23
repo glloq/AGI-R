@@ -19,7 +19,7 @@ import type { LogicOpen } from '../content/level-logic';
 import { askRemoval } from './removal-dialog';
 import { linkedToNew } from '../content/link-next';
 import { ambianceCost, ambianceOf, ambiancePresets, ambianceRefusal, setAmbiance, type AmbianceMode } from '../content/ambiance';
-import { detects, isInteractive, objectActions, objectTriggers, laserTargets, reactionObjects, reactionsCommanding, reactionsOf, roleWords } from '../content/reaction-words';
+import { laserTargets, objectActions, objectTriggers, reactionObjects, reactionsCommanding, reactionsOf, roleWords, startsReactions } from '../content/reaction-words';
 import { ports, type Entity, type Room } from '../content/room';
 import { fitPhysics } from '../content/physics-materials';
 import { roomSchema } from '../content/room-migrations';
@@ -1090,7 +1090,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     });
     const tools = document.createElement('div');
     tools.className = 'object-reactions-new';
-    const starts = current.slime || !current.mechanism || isInteractive(current) || detects(current) ? objectTriggers(current, draft)[0] : undefined;
+    const starts = !current.mechanism || startsReactions(current) ? objectTriggers(current, draft)[0] : undefined;
     if (starts) tools.append(button(`+ Quand il ${starts.label}…`, `Nouvelle réaction déclenchée quand « ${current.label} » ${starts.label}`, () => host.reactions?.({ create: 'when' })));
     if (objectActions(draft, current).length) tools.append(button('+ Le commander…', `Nouvelle réaction qui commande « ${current.label} »`, () => host.reactions?.({ create: 'do' })));
     for (const item of tools.children) (item as HTMLElement).dataset.newReaction = '';
