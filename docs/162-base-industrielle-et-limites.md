@@ -28,6 +28,15 @@ Temps d'une image en rendu logiciel (SwiftShader) : ils comparent deux versions 
 
 La simulation de tout le niveau prend environ 0,5 ms par tick de 33 ms (Node, même machine).
 
+## Le démarrage
+
+greg (2026-12-23) : aucun lag en jeu, mais un chargement long et un léger ralentissement au début. Trois causes corrigées :
+- pendant la préparation des programmes, tout le niveau était encore dessiné ; seules les pièces en vue le sont, dès la première image ;
+- dans le Lab, le module des pièces en vue arrivait après la vue : le décor était construit deux fois, la seconde alors que le jeu tournait déjà (un arrêt d'environ une seconde sur la machine de mesure). Il est chargé avant ;
+- la découpe des grandes faces recalculait chaque point jusqu'à quatre fois (`subdivide.ts`).
+
+Construction du décor : 2,2 s → 1,2 s de calcul. Niveau jouable, en rendu logiciel, deux mesures chacun : 9,1 et 9,2 s → 8,6 et 8,2 s. La préparation des programmes qui suit (environ 17 s ici) n'a pas changé : elle dépend du pilote graphique et du nombre de matières, pas du nombre de pièces.
+
 ## La limite de travail
 
 | | Avant | Maintenant |

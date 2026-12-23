@@ -209,9 +209,4 @@ export class RoomSight {
     const behind = [...new Set(next(around.filter(({ leaves }) => leaves)))].filter(other => !always.includes(other));
     return behind.length ? behind.map(other => [...always, other]) : [always];
   }
-
-  /** Everything in sight again. */
-  all() {
-    this.seen.fill(true);
-  }
 }
