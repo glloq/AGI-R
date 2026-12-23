@@ -83,7 +83,7 @@ export function cubesRoom(): Room {
     thing({ id: 'bras-cartons', label: 'Bras de palettisation', position: [6.75, 0.65, SORTING], size: [0.6, 1.3, 0.6], color: '#e8792b', solid: true, model: 'stacker-arm', fittings: [{ kind: 'cabinet', side: 'back' }],
       mechanism: { type: 'part-arm', onto: ['agv-cartons'], seconds: 2.6, reach: 1.6, columns: 2, rows: 2, layers: 1 } }),
     thing({ id: 'agv-cartons', label: 'AGV des cartons', position: [8.05, 0.15, 0], size: [0.9, 0.3, 0.9], color: '#e8792b', solid: true, model: 'pallet-agv',
-      route: { points: [[0, 0, SORTING], [0, 0, 1.4], [0, 0, 5]], mode: 'cycle', closed: true, speed: 0.6, dwell: 0, legs: [{ wait: 1, on: 'agv-plein' }, { wait: 0.5, on: 'filmeuse' }, { wait: 3 }] } }),
+      route: { points: [[0, 0, SORTING], [0, 0, 1.4], [0, 0, 5]], mode: 'cycle', closed: true, speed: 1, dwell: 0, legs: [{ wait: 1, on: 'agv-plein' }, { wait: 0.5, on: 'filmeuse' }, { wait: 3 }] } }),
     thing({ id: 'filmeuse', label: 'Filmeuse', position: [8.05, 0.95, 1.4], size: [1.7, 1.9, 1.4], yaw: 1, color: '#6b7fb0', solid: true, model: 'pallet-wrapper', fittings: [{ kind: 'beacon' }],
       mechanism: { type: 'part-station', seconds: 5, passage: 'wrap', mark: 'film' } }),
     thing({ id: 'agv-plein', label: 'AGV plein sous le bras', position: [8.05, 0.8, SORTING], size: [1.2, 1.4, 1.2], color: '#4cd9ff', solid: false, mechanism: { type: 'zone', vehicle: 'full' } }),
@@ -115,7 +115,7 @@ export function cubesRoom(): Room {
   const stopped = withLineStop(cut, 'balance');
   if (typeof stopped === 'string') throw new Error(`balance : ${stopped}`);
   // The washing breaks down now and then: R-01 starts it again.
-  const fault = withFault(stopped.room, stopped.room.entities.find(entity => entity.model === 'wash-tunnel')!.id);
+  const fault = withFault(stopped.room, stopped.room.entities.find(entity => entity.model === 'wash-tunnel')!.id, 30);
   if (typeof fault === 'string') throw new Error(`lavage : ${fault}`);
   // Nobody goes near the torches while they burn.
   const guard = withGuard(fault.room, 'soudure');

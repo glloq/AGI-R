@@ -731,10 +731,10 @@ export class PartFlow {
     return belt && this.host.beltSpeed(belt.entity.id) < 0 ? 1 - share : share;
   }
 
-  /** The most a machine lets a piece that crosses it go at (m/s). */
+  /** The most a machine lets a piece that crosses it go at (m/s): stopped, it holds those inside it. */
   private slowest(part: Part) {
     let slowest = Infinity;
-    for (const { entity } of this.stations) if (entity.mechanism.passage === 'through' && this.crosses(entity, part)) slowest = Math.min(slowest, entity.size[this.belts[part.belt]!.axis] / entity.mechanism.seconds);
+    for (const { entity } of this.stations) if (entity.mechanism.passage === 'through' && this.crosses(entity, part)) slowest = !this.runs(entity.id) ? 0 : Math.min(slowest, entity.size[this.belts[part.belt]!.axis] / entity.mechanism.seconds);
     return slowest;
   }
 

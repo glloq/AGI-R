@@ -88,17 +88,17 @@ const STATIONS = [
 ] as const;
 /** Their cabinets, and what each is plugged to, on the posts against the north wall (docs/172). */
 const OPTIONS: Readonly<Record<(typeof STATIONS)[number][0], readonly Fitting[]>> = {
-  broyage: [{ kind: 'cabinet', side: 'front' }, { kind: 'power' }, { kind: 'extract', side: 'back' }, { kind: 'beacon' }],
-  presse: [{ kind: 'power' }, { kind: 'air' }, { kind: 'beacon' }],
+  broyage: [{ kind: 'cabinet', side: 'front' }, { kind: 'power' }, { kind: 'extract', side: 'back' }, { kind: 'oil' }, { kind: 'beacon' }],
+  presse: [{ kind: 'power' }, { kind: 'air' }, { kind: 'oil' }, { kind: 'beacon' }],
   peinture: [{ kind: 'power' }, { kind: 'extract' }, { kind: 'air' }],
   four: [{ kind: 'cabinet', side: 'front' }, { kind: 'power' }, { kind: 'gas' }, { kind: 'extract' }, { kind: 'beacon' }],
-  refroidissement: [{ kind: 'power' }, { kind: 'water' }],
-  marquage: [{ kind: 'power' }],
+  refroidissement: [{ kind: 'power' }, { kind: 'water' }, { kind: 'drain' }],
+  marquage: [{ kind: 'power' }, { kind: 'data' }],
 };
 /** Those of the two arms, low on their feet; the cable of the big one goes by the ground. */
 const ARM_OPTIONS = { bras: [{ kind: 'cabinet', side: 'front' }], fourches: [{ kind: 'cabinet', side: 'front' }, { kind: 'power' }] } satisfies Record<string, Fitting[]>;
 const POSTS = [['borne-1', -0.4, ['broyage', 'presse']], ['borne-2', 5.2, ['peinture', 'four']], ['borne-3', 10.9, ['refroidissement', 'marquage']]] as const;
-const MOTORS = ['chaine-1', 'chaine-2'];
+const MOTORS = ['montee-1', 'montee-2', 'chaine-1', 'chaine-2'];
 /** Laid with its machine, at the end of the room's making. */
 const SENSOR = 'capteur-sortie-marquage';
 /** The lamps of the control desk, one for each step of its panel: what lights it, its name. */
@@ -234,7 +234,7 @@ export function usineRoom(): Room {
       put('kit:fork-arm', 'fourches', 'Gros bras à fourches', [FORKS, ARMS], { mechanism: { type: 'part-arm', onto: ['camion'], from: ['emplacement'], empties: ['agv-palettes'], stock: 'palettes', seconds: 5.5, reach: 2.8, columns: 2, rows: 3, layers: 1 }, fittings: ARM_OPTIONS.fourches });
       put('kit:pallet-stand', 'palettes', 'Pile de palettes vides', [FORKS, ARMS + 2.05], { position: [FORKS, 0.56, ARMS + 2.05], size: [0.86, 1.12, 0.86], mechanism: { type: 'part-stock', count: 8, low: 2 } });
       add(vehicle('pallet-truck', 'camion', 'Camion autonome', [TRUCK, 1], [2, 1.6, 3.9],
-        [{ at: [TRUCK, STOP], on: 'camion-plein' }, { at: [TRUCK, NORTH] }, { at: [TUNNEL, NORTH] }, { at: [TUNNEL, -1], wait: 10 }, { at: [TUNNEL, SOUTH] }, { at: [TRUCK, SOUTH], wait: 2 }], 2, 1.2, '#e2a91c'));
+        [{ at: [TRUCK, STOP], on: 'camion-plein' }, { at: [TRUCK, NORTH] }, { at: [TUNNEL, NORTH] }, { at: [TUNNEL, -1], wait: 5 }, { at: [TUNNEL, SOUTH] }, { at: [TRUCK, SOUTH], wait: 2 }], 2, 1.2, '#e2a91c'));
       add(vehicle('pallet-agv', 'agv-palettes', 'AGV des palettes vides', [PLACE, -8.2], [0.9, 0.3, 0.9], [{ at: [PLACE, STORE], wait: 2, on: 'palettes' }, { at: [PLACE, DOCK], wait: 16 }], 0, 0.6, '#e8792b'));
       const zone = (id: string, label: string, position: [number, number, number], size: [number, number, number], mechanism: object) => add({ id, label, position, size, color: '#4cd9ff', solid: false, mechanism } as Entity);
       zone('camion-plein', 'Camion plein, du quai à la porte nord', [TRUCK, 0.8, -5.8], [1.4, 1.4, 6.8], { type: 'zone', vehicle: 'full' });
@@ -410,9 +410,9 @@ export function usineRoom(): Room {
     if (typeof next === 'string') throw new Error(`Usine : ${next}`);
     return next;
   }, one), made), counted.room);
-  // The motors of the two belts of the line, its control desk and the big arm.
+  // The motors of the belts of the line, its control desk and the big arm.
   const driven = { ...plugged, entities: plugged.entities.map(entity => (MOTORS.includes(entity.id) ? { ...entity, fittings: [{ kind: 'power' }] } as Entity : entity)) };
-  const wired = ([['chaine-1', 'power', 'borne-2', 'high'], ['chaine-2', 'power', 'borne-3', 'high'], ['terminal-ligne', 'power', 'borne-1', 'floor'], ['terminal-ligne', 'data', 'borne-1', 'floor'], ['fourches', 'power', 'borne-4', 'floor'], ['charge-agv', 'power', 'borne-5', 'floor'], ['charge-agv', 'data', 'borne-5', 'floor']] as const).reduce((now, [machine, kind, post, way]) => {
+  const wired = ([['montee-1', 'power', 'borne-1', 'high'], ['montee-2', 'power', 'borne-1', 'high'], ['chaine-1', 'power', 'borne-2', 'high'], ['chaine-2', 'power', 'borne-3', 'high'], ['terminal-ligne', 'power', 'borne-1', 'floor'], ['terminal-ligne', 'data', 'borne-1', 'floor'], ['fourches', 'power', 'borne-4', 'floor'], ['charge-agv', 'power', 'borne-5', 'floor'], ['charge-agv', 'data', 'borne-5', 'floor']] as const).reduce((now, [machine, kind, post, way]) => {
     const next = plug(now, machine, kind, post, way);
     if (typeof next === 'string') throw new Error(`Usine : ${machine} ${next}`);
     return next;
