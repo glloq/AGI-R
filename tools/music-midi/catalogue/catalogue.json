@@ -1310,6 +1310,1018 @@
           "volume": 0.22
         }
       ]
+    },
+    {
+      "id": "rx-midi-ok-retro",
+      "titre": "OK rétro",
+      "famille": "Réactions · Validation",
+      "fichier": "10-jingles-reactions/rx-midi-ok-retro.mid",
+      "bpm": 200,
+      "temps": 1.25,
+      "pistes": 2,
+      "octets": 123,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.06,
+      "arrangement": [
+        {
+          "instrument": "console",
+          "volume": 0.94
+        },
+        {
+          "instrument": "triangle",
+          "volume": 0.68
+        }
+      ],
+      "score": "10-jingles-reactions/scores-agir.json"
+    },
+    {
+      "id": "rx-midi-accord-doux",
+      "titre": "Accord validé",
+      "famille": "Réactions · Validation",
+      "fichier": "10-jingles-reactions/rx-midi-accord-doux.mid",
+      "bpm": 150,
+      "temps": 2,
+      "pistes": 2,
+      "octets": 133,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.06,
+      "arrangement": [
+        {
+          "instrument": "marimba",
+          "volume": 0.94
+        },
+        {
+          "instrument": "piano",
+          "volume": 0.76
+        }
+      ],
+      "score": "10-jingles-reactions/scores-agir.json"
+    },
+    {
+      "id": "rx-midi-clef",
+      "titre": "Clé trouvée",
+      "famille": "Réactions · Validation",
+      "fichier": "10-jingles-reactions/rx-midi-clef.mid",
+      "bpm": 160,
+      "temps": 2.25,
+      "pistes": 2,
+      "octets": 141,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.06,
+      "arrangement": [
+        {
+          "instrument": "cloche",
+          "volume": 0.94
+        },
+        {
+          "instrument": "piano",
+          "volume": 0.71
+        }
+      ],
+      "score": "10-jingles-reactions/scores-agir.json"
+    },
+    {
+      "id": "rx-midi-liaison",
+      "titre": "Connexion validée",
+      "famille": "Réactions · Validation",
+      "fichier": "10-jingles-reactions/rx-midi-liaison.mid",
+      "bpm": 168,
+      "temps": 2.5,
+      "pistes": 3,
+      "octets": 189,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.06,
+      "arrangement": [
+        {
+          "instrument": "meneur",
+          "volume": 0.94
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.7
+        },
+        {
+          "instrument": "orgue",
+          "volume": 0.58
+        }
+      ],
+      "score": "10-jingles-reactions/scores-agir.json"
+    },
+    {
+      "id": "rx-midi-piece-juste",
+      "titre": "Pièce bien placée",
+      "famille": "Réactions · Validation",
+      "fichier": "10-jingles-reactions/rx-midi-piece-juste.mid",
+      "bpm": 188,
+      "temps": 1.75,
+      "pistes": 3,
+      "octets": 166,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.06,
+      "arrangement": [
+        {
+          "instrument": "marimba",
+          "volume": 0.94
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.7
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.35
+        }
+      ],
+      "score": "10-jingles-reactions/scores-agir.json"
+    },
+    {
+      "id": "rx-midi-puzzle-resolu",
+      "titre": "Énigme résolue",
+      "famille": "Réactions · Validation",
+      "fichier": "10-jingles-reactions/rx-midi-puzzle-resolu.mid",
+      "bpm": 140,
+      "temps": 4,
+      "pistes": 4,
+      "octets": 289,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.11,
+      "arrangement": [
+        {
+          "instrument": "cloche",
+          "volume": 0.94
+        },
+        {
+          "instrument": "piano",
+          "volume": 0.72
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.82
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.45
+        }
+      ],
+      "score": "10-jingles-reactions/scores-agir.json"
+    },
+    {
+      "id": "rx-midi-point",
+      "titre": "Point marqué",
+      "famille": "Réactions · Récompenses",
+      "fichier": "10-jingles-reactions/rx-midi-point.mid",
+      "bpm": 220,
+      "temps": 1,
+      "pistes": 2,
+      "octets": 115,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.06,
+      "arrangement": [
+        {
+          "instrument": "console",
+          "volume": 0.94
+        },
+        {
+          "instrument": "triangle",
+          "volume": 0.56
+        }
+      ],
+      "score": "10-jingles-reactions/scores-agir.json"
+    },
+    {
+      "id": "rx-midi-jeton",
+      "titre": "Jeton collecté",
+      "famille": "Réactions · Récompenses",
+      "fichier": "10-jingles-reactions/rx-midi-jeton.mid",
+      "bpm": 210,
+      "temps": 1.75,
+      "pistes": 2,
+      "octets": 133,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.06,
+      "arrangement": [
+        {
+          "instrument": "cloche",
+          "volume": 0.94
+        },
+        {
+          "instrument": "marimba",
+          "volume": 0.65
+        }
+      ],
+      "score": "10-jingles-reactions/scores-agir.json"
+    },
+    {
+      "id": "rx-midi-combo",
+      "titre": "Combo !",
+      "famille": "Réactions · Récompenses",
+      "fichier": "10-jingles-reactions/rx-midi-combo.mid",
+      "bpm": 180,
+      "temps": 2.75,
+      "pistes": 3,
+      "octets": 207,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.06,
+      "arrangement": [
+        {
+          "instrument": "meneur",
+          "volume": 0.94
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.82
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.58
+        }
+      ],
+      "score": "10-jingles-reactions/scores-agir.json"
+    },
+    {
+      "id": "rx-midi-bonus-samba",
+      "titre": "Bonus samba",
+      "famille": "Réactions · Récompenses",
+      "fichier": "10-jingles-reactions/rx-midi-bonus-samba.mid",
+      "bpm": 156,
+      "temps": 4,
+      "pistes": 4,
+      "octets": 401,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.08,
+      "arrangement": [
+        {
+          "instrument": "marimba",
+          "volume": 0.94
+        },
+        {
+          "instrument": "piano",
+          "volume": 0.72
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.82
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.6
+        }
+      ],
+      "score": "10-jingles-reactions/scores-agir.json"
+    },
+    {
+      "id": "rx-midi-tresor",
+      "titre": "Trouvaille exceptionnelle",
+      "famille": "Réactions · Récompenses",
+      "fichier": "10-jingles-reactions/rx-midi-tresor.mid",
+      "bpm": 132,
+      "temps": 4,
+      "pistes": 4,
+      "octets": 265,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.12,
+      "arrangement": [
+        {
+          "instrument": "cloche",
+          "volume": 0.94
+        },
+        {
+          "instrument": "orgue",
+          "volume": 0.62
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.82
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.4
+        }
+      ],
+      "score": "10-jingles-reactions/scores-agir.json"
+    },
+    {
+      "id": "rx-midi-rang",
+      "titre": "Promotion Zindustries",
+      "famille": "Réactions · Récompenses",
+      "fichier": "10-jingles-reactions/rx-midi-rang.mid",
+      "bpm": 156,
+      "temps": 6,
+      "pistes": 4,
+      "octets": 425,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.08,
+      "arrangement": [
+        {
+          "instrument": "meneur",
+          "volume": 0.94
+        },
+        {
+          "instrument": "piano",
+          "volume": 0.72
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.82
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.61
+        }
+      ],
+      "score": "10-jingles-reactions/scores-agir.json"
+    },
+    {
+      "id": "rx-midi-non-retro",
+      "titre": "Non rétro",
+      "famille": "Réactions · Refus & échecs",
+      "fichier": "10-jingles-reactions/rx-midi-non-retro.mid",
+      "bpm": 180,
+      "temps": 1.5,
+      "pistes": 2,
+      "octets": 115,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.06,
+      "arrangement": [
+        {
+          "instrument": "console",
+          "volume": 0.94
+        },
+        {
+          "instrument": "triangle",
+          "volume": 0.6
+        }
+      ],
+      "score": "10-jingles-reactions/scores-agir.json"
+    },
+    {
+      "id": "rx-midi-refus-gentil",
+      "titre": "Pas tout à fait",
+      "famille": "Réactions · Refus & échecs",
+      "fichier": "10-jingles-reactions/rx-midi-refus-gentil.mid",
+      "bpm": 156,
+      "temps": 2,
+      "pistes": 2,
+      "octets": 133,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.06,
+      "arrangement": [
+        {
+          "instrument": "marimba",
+          "volume": 0.94
+        },
+        {
+          "instrument": "piano",
+          "volume": 0.62
+        }
+      ],
+      "score": "10-jingles-reactions/scores-agir.json"
+    },
+    {
+      "id": "rx-midi-erreur-code",
+      "titre": "Code erroné",
+      "famille": "Réactions · Refus & échecs",
+      "fichier": "10-jingles-reactions/rx-midi-erreur-code.mid",
+      "bpm": 168,
+      "temps": 2,
+      "pistes": 3,
+      "octets": 181,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.06,
+      "arrangement": [
+        {
+          "instrument": "meneur",
+          "volume": 0.94
+        },
+        {
+          "instrument": "orgue",
+          "volume": 0.65
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.74
+        }
+      ],
+      "score": "10-jingles-reactions/scores-agir.json"
+    },
+    {
+      "id": "rx-midi-interdit",
+      "titre": "Accès interdit",
+      "famille": "Réactions · Refus & échecs",
+      "fichier": "10-jingles-reactions/rx-midi-interdit.mid",
+      "bpm": 148,
+      "temps": 2.5,
+      "pistes": 3,
+      "octets": 182,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.04,
+      "arrangement": [
+        {
+          "instrument": "orgue",
+          "volume": 0.86
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.82
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.59
+        }
+      ],
+      "score": "10-jingles-reactions/scores-agir.json"
+    },
+    {
+      "id": "rx-midi-vie-perdue",
+      "titre": "Vie perdue",
+      "famille": "Réactions · Refus & échecs",
+      "fichier": "10-jingles-reactions/rx-midi-vie-perdue.mid",
+      "bpm": 162,
+      "temps": 3,
+      "pistes": 3,
+      "octets": 199,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.06,
+      "arrangement": [
+        {
+          "instrument": "console",
+          "volume": 0.94
+        },
+        {
+          "instrument": "triangle",
+          "volume": 0.82
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.35
+        }
+      ],
+      "score": "10-jingles-reactions/scores-agir.json"
+    },
+    {
+      "id": "rx-midi-test-rate",
+      "titre": "Test échoué",
+      "famille": "Réactions · Refus & échecs",
+      "fichier": "10-jingles-reactions/rx-midi-test-rate.mid",
+      "bpm": 118,
+      "temps": 4,
+      "pistes": 4,
+      "octets": 289,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.09,
+      "arrangement": [
+        {
+          "instrument": "piano",
+          "volume": 0.94
+        },
+        {
+          "instrument": "orgue",
+          "volume": 0.65
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.82
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.45
+        }
+      ],
+      "score": "10-jingles-reactions/scores-agir.json"
+    },
+    {
+      "id": "rx-midi-ready",
+      "titre": "Prêt ?",
+      "famille": "Réactions · Arcade",
+      "fichier": "10-jingles-reactions/rx-midi-ready.mid",
+      "bpm": 166,
+      "temps": 2,
+      "pistes": 3,
+      "octets": 173,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.06,
+      "arrangement": [
+        {
+          "instrument": "console",
+          "volume": 0.94
+        },
+        {
+          "instrument": "orgue",
+          "volume": 0.55
+        },
+        {
+          "instrument": "triangle",
+          "volume": 0.82
+        }
+      ],
+      "score": "10-jingles-reactions/scores-agir.json"
+    },
+    {
+      "id": "rx-midi-go-retro",
+      "titre": "GO ! 8 bits",
+      "famille": "Réactions · Arcade",
+      "fichier": "10-jingles-reactions/rx-midi-go-retro.mid",
+      "bpm": 188,
+      "temps": 3,
+      "pistes": 3,
+      "octets": 217,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.06,
+      "arrangement": [
+        {
+          "instrument": "console",
+          "volume": 0.94
+        },
+        {
+          "instrument": "triangle",
+          "volume": 0.65
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.56
+        }
+      ],
+      "score": "10-jingles-reactions/scores-agir.json"
+    },
+    {
+      "id": "rx-midi-checkpoint",
+      "titre": "Checkpoint",
+      "famille": "Réactions · Arcade",
+      "fichier": "10-jingles-reactions/rx-midi-checkpoint.mid",
+      "bpm": 176,
+      "temps": 2.75,
+      "pistes": 3,
+      "octets": 214,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.06,
+      "arrangement": [
+        {
+          "instrument": "cloche",
+          "volume": 0.94
+        },
+        {
+          "instrument": "piano",
+          "volume": 0.65
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.82
+        }
+      ],
+      "score": "10-jingles-reactions/scores-agir.json"
+    },
+    {
+      "id": "rx-midi-pause-reprise",
+      "titre": "Reprise de partie",
+      "famille": "Réactions · Arcade",
+      "fichier": "10-jingles-reactions/rx-midi-pause-reprise.mid",
+      "bpm": 174,
+      "temps": 2.5,
+      "pistes": 3,
+      "octets": 205,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.06,
+      "arrangement": [
+        {
+          "instrument": "marimba",
+          "volume": 0.94
+        },
+        {
+          "instrument": "piano",
+          "volume": 0.6
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.82
+        }
+      ],
+      "score": "10-jingles-reactions/scores-agir.json"
+    },
+    {
+      "id": "rx-midi-victoire-arcade",
+      "titre": "Victoire arcade",
+      "famille": "Réactions · Arcade",
+      "fichier": "10-jingles-reactions/rx-midi-victoire-arcade.mid",
+      "bpm": 174,
+      "temps": 6,
+      "pistes": 4,
+      "octets": 449,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.06,
+      "arrangement": [
+        {
+          "instrument": "console",
+          "volume": 0.94
+        },
+        {
+          "instrument": "orgue",
+          "volume": 0.58
+        },
+        {
+          "instrument": "triangle",
+          "volume": 0.82
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.62
+        }
+      ],
+      "score": "10-jingles-reactions/scores-agir.json"
+    },
+    {
+      "id": "rx-midi-game-over",
+      "titre": "Game over",
+      "famille": "Réactions · Arcade",
+      "fichier": "10-jingles-reactions/rx-midi-game-over.mid",
+      "bpm": 144,
+      "temps": 6,
+      "pistes": 4,
+      "octets": 361,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.09,
+      "arrangement": [
+        {
+          "instrument": "console",
+          "volume": 0.94
+        },
+        {
+          "instrument": "orgue",
+          "volume": 0.53
+        },
+        {
+          "instrument": "triangle",
+          "volume": 0.83
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.42
+        }
+      ],
+      "score": "10-jingles-reactions/scores-agir.json"
+    },
+    {
+      "id": "rx-midi-top",
+      "titre": "Top de compteur",
+      "famille": "Réactions · Alertes & temps",
+      "fichier": "10-jingles-reactions/rx-midi-top.mid",
+      "bpm": 220,
+      "temps": 1,
+      "pistes": 2,
+      "octets": 107,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.02,
+      "arrangement": [
+        {
+          "instrument": "cloche",
+          "volume": 0.94
+        },
+        {
+          "instrument": "triangle",
+          "volume": 0.63
+        }
+      ],
+      "score": "10-jingles-reactions/scores-agir.json"
+    },
+    {
+      "id": "rx-midi-derniere-seconde",
+      "titre": "Dernière seconde",
+      "famille": "Réactions · Alertes & temps",
+      "fichier": "10-jingles-reactions/rx-midi-derniere-seconde.mid",
+      "bpm": 204,
+      "temps": 1.75,
+      "pistes": 3,
+      "octets": 158,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.02,
+      "arrangement": [
+        {
+          "instrument": "console",
+          "volume": 0.94
+        },
+        {
+          "instrument": "triangle",
+          "volume": 0.65
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.45
+        }
+      ],
+      "score": "10-jingles-reactions/scores-agir.json"
+    },
+    {
+      "id": "rx-midi-attention",
+      "titre": "Attention",
+      "famille": "Réactions · Alertes & temps",
+      "fichier": "10-jingles-reactions/rx-midi-attention.mid",
+      "bpm": 182,
+      "temps": 2.75,
+      "pistes": 2,
+      "octets": 140,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.02,
+      "arrangement": [
+        {
+          "instrument": "meneur",
+          "volume": 0.94
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.7
+        }
+      ],
+      "score": "10-jingles-reactions/scores-agir.json"
+    },
+    {
+      "id": "rx-midi-alarme",
+      "titre": "Anomalie critique",
+      "famille": "Réactions · Alertes & temps",
+      "fichier": "10-jingles-reactions/rx-midi-alarme.mid",
+      "bpm": 192,
+      "temps": 4,
+      "pistes": 3,
+      "octets": 303,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.02,
+      "arrangement": [
+        {
+          "instrument": "orgue",
+          "volume": 0.94
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.82
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.55
+        }
+      ],
+      "score": "10-jingles-reactions/scores-agir.json"
+    },
+    {
+      "id": "rx-midi-temps-ecoule",
+      "titre": "Temps écoulé",
+      "famille": "Réactions · Alertes & temps",
+      "fichier": "10-jingles-reactions/rx-midi-temps-ecoule.mid",
+      "bpm": 160,
+      "temps": 3,
+      "pistes": 4,
+      "octets": 217,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.06,
+      "arrangement": [
+        {
+          "instrument": "cloche",
+          "volume": 0.94
+        },
+        {
+          "instrument": "piano",
+          "volume": 0.68
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.82
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.48
+        }
+      ],
+      "score": "10-jingles-reactions/scores-agir.json"
+    },
+    {
+      "id": "rx-midi-urgence-mecanique",
+      "titre": "Urgence mécanique",
+      "famille": "Réactions · Alertes & temps",
+      "fichier": "10-jingles-reactions/rx-midi-urgence-mecanique.mid",
+      "bpm": 184,
+      "temps": 4,
+      "pistes": 4,
+      "octets": 313,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.02,
+      "arrangement": [
+        {
+          "instrument": "meneur",
+          "volume": 0.94
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.82
+        },
+        {
+          "instrument": "orgue",
+          "volume": 0.53
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.65
+        }
+      ],
+      "score": "10-jingles-reactions/scores-agir.json"
+    },
+    {
+      "id": "rx-midi-message",
+      "titre": "Message entrant",
+      "famille": "Réactions · ZIA & systèmes",
+      "fichier": "10-jingles-reactions/rx-midi-message.mid",
+      "bpm": 160,
+      "temps": 2,
+      "pistes": 2,
+      "octets": 133,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.12,
+      "arrangement": [
+        {
+          "instrument": "cloche",
+          "volume": 0.94
+        },
+        {
+          "instrument": "marimba",
+          "volume": 0.58
+        }
+      ],
+      "score": "10-jingles-reactions/scores-agir.json"
+    },
+    {
+      "id": "rx-midi-question",
+      "titre": "ZIA s’interroge",
+      "famille": "Réactions · ZIA & systèmes",
+      "fichier": "10-jingles-reactions/rx-midi-question.mid",
+      "bpm": 152,
+      "temps": 2.5,
+      "pistes": 2,
+      "octets": 165,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.09,
+      "arrangement": [
+        {
+          "instrument": "flute",
+          "volume": 0.94
+        },
+        {
+          "instrument": "piano",
+          "volume": 0.56
+        }
+      ],
+      "score": "10-jingles-reactions/scores-agir.json"
+    },
+    {
+      "id": "rx-midi-joie",
+      "titre": "ZIA heureuse",
+      "famille": "Réactions · ZIA & systèmes",
+      "fichier": "10-jingles-reactions/rx-midi-joie.mid",
+      "bpm": 168,
+      "temps": 4,
+      "pistes": 4,
+      "octets": 361,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.08,
+      "arrangement": [
+        {
+          "instrument": "marimba",
+          "volume": 0.94
+        },
+        {
+          "instrument": "piano",
+          "volume": 0.72
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.82
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.45
+        }
+      ],
+      "score": "10-jingles-reactions/scores-agir.json"
+    },
+    {
+      "id": "rx-midi-surprise",
+      "titre": "Surprise de ZIA",
+      "famille": "Réactions · ZIA & systèmes",
+      "fichier": "10-jingles-reactions/rx-midi-surprise.mid",
+      "bpm": 190,
+      "temps": 2,
+      "pistes": 3,
+      "octets": 168,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.06,
+      "arrangement": [
+        {
+          "instrument": "meneur",
+          "volume": 0.94
+        },
+        {
+          "instrument": "cloche",
+          "volume": 0.64
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.46
+        }
+      ],
+      "score": "10-jingles-reactions/scores-agir.json"
+    },
+    {
+      "id": "rx-midi-boot",
+      "titre": "Système opérationnel",
+      "famille": "Réactions · ZIA & systèmes",
+      "fichier": "10-jingles-reactions/rx-midi-boot.mid",
+      "bpm": 150,
+      "temps": 4,
+      "pistes": 4,
+      "octets": 265,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.12,
+      "arrangement": [
+        {
+          "instrument": "meneur",
+          "volume": 0.94
+        },
+        {
+          "instrument": "nappe",
+          "volume": 0.7
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.8
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.38
+        }
+      ],
+      "score": "10-jingles-reactions/scores-agir.json"
+    },
+    {
+      "id": "rx-midi-teleport",
+      "titre": "Transition réussie",
+      "famille": "Réactions · ZIA & systèmes",
+      "fichier": "10-jingles-reactions/rx-midi-teleport.mid",
+      "bpm": 184,
+      "temps": 3.75,
+      "pistes": 4,
+      "octets": 273,
+      "lecture": "une-fois",
+      "styleLab": "atelier",
+      "echo": 0.14,
+      "arrangement": [
+        {
+          "instrument": "cloche",
+          "volume": 0.94
+        },
+        {
+          "instrument": "meneur",
+          "volume": 0.62
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.82
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.45
+        }
+      ],
+      "score": "10-jingles-reactions/scores-agir.json"
     }
   ]
 }

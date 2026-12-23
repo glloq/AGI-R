@@ -1,12 +1,12 @@
 # Catalogue MIDI d’AGI-R
 
-53 boucles et un signal de réussite. Les 54 fichiers originaux totalisent 128 771 octets, sans aucun échantillon audio. Ces sources sont hors du jeu et du bundle : ce catalogue n’apparaît pas automatiquement dans le Lab.
+53 boucles et 37 signaux joués une fois. Les 90 fichiers originaux totalisent 136 679 octets, sans aucun échantillon audio. Ces sources sont hors du jeu et du bundle : ce catalogue n’apparaît pas automatiquement dans le Lab.
 
 ## Importer
 
 1. Dans le Lab : **Sons → Ajouter → Musique de fond (.mid)**.
 2. Importe le fichier dans le bloc **Musique** du haut-parleur.
-3. Choisis le style et le mode de lecture indiqués ci-dessous. **Conforme !** se joue une fois.
+3. Choisis le style et le mode de lecture indiqués ci-dessous. Les signaux courts et les jingles de réaction se jouent une fois, sans boucle.
 4. Pour la palette personnalisée, règle ensuite les instruments et volumes dans l’ordre indiqué dans [catalogue.json](catalogue.json). Le format MIDI ne stocke pas les timbres ZzFX ni l’écho du Lab. Changer de style après ces réglages remplace les instruments et leurs volumes.
 
 Le catalogue JSON détaille aussi les familles, tempos, échos et arrangements. Pour l’intégration moteur, voir [le format de partition du jeu](../../../docs/136-musique-midi.md).
@@ -69,3 +69,47 @@ Le catalogue JSON détaille aussi les familles, tempos, échos et arrangements. 
 | [La Galerie neuronale](09-accueil-exposition/galerie-neuronale.mid) | Exposition · ambiance technologique | 90 | Salon + réglages | Boucle |
 
 **Le Bal des automates — Cadence** : arrangement dense en 6/8, même mélodie, basse syncopée, contre-accords d’orgue et batterie renforcée. Les quatre pistes restent compatibles avec le moteur, mais le profil Éco (8 voix) peut omettre des notes en cas de polyphonie ; comparer les deux profils à l’écoute. Les morceaux restent hors du bundle du jeu.
+
+
+## Jingles MIDI de réaction (lot 1)
+
+36 mini-compositions validées par l’auteur : instrumentation ZzFX existante, 2–4 pistes, lecture unique. Les [scores compacts](10-jingles-reactions/scores-agir.json) préservent les timbres, gains et durées exactes. Voir [consignes d’intégration](10-jingles-reactions/README.md). Le déclenchement via Orchestrer reste à développer : ce lot enrichit uniquement les sources hors bundle.
+
+| Jingle | Famille | BPM | Lecture |
+|---|---|---:|---|
+| [OK rétro](10-jingles-reactions/rx-midi-ok-retro.mid) | Réactions · Validation | 200 | Une fois |
+| [Accord validé](10-jingles-reactions/rx-midi-accord-doux.mid) | Réactions · Validation | 150 | Une fois |
+| [Clé trouvée](10-jingles-reactions/rx-midi-clef.mid) | Réactions · Validation | 160 | Une fois |
+| [Connexion validée](10-jingles-reactions/rx-midi-liaison.mid) | Réactions · Validation | 168 | Une fois |
+| [Pièce bien placée](10-jingles-reactions/rx-midi-piece-juste.mid) | Réactions · Validation | 188 | Une fois |
+| [Énigme résolue](10-jingles-reactions/rx-midi-puzzle-resolu.mid) | Réactions · Validation | 140 | Une fois |
+| [Point marqué](10-jingles-reactions/rx-midi-point.mid) | Réactions · Récompenses | 220 | Une fois |
+| [Jeton collecté](10-jingles-reactions/rx-midi-jeton.mid) | Réactions · Récompenses | 210 | Une fois |
+| [Combo !](10-jingles-reactions/rx-midi-combo.mid) | Réactions · Récompenses | 180 | Une fois |
+| [Bonus samba](10-jingles-reactions/rx-midi-bonus-samba.mid) | Réactions · Récompenses | 156 | Une fois |
+| [Trouvaille exceptionnelle](10-jingles-reactions/rx-midi-tresor.mid) | Réactions · Récompenses | 132 | Une fois |
+| [Promotion Zindustries](10-jingles-reactions/rx-midi-rang.mid) | Réactions · Récompenses | 156 | Une fois |
+| [Non rétro](10-jingles-reactions/rx-midi-non-retro.mid) | Réactions · Refus & échecs | 180 | Une fois |
+| [Pas tout à fait](10-jingles-reactions/rx-midi-refus-gentil.mid) | Réactions · Refus & échecs | 156 | Une fois |
+| [Code erroné](10-jingles-reactions/rx-midi-erreur-code.mid) | Réactions · Refus & échecs | 168 | Une fois |
+| [Accès interdit](10-jingles-reactions/rx-midi-interdit.mid) | Réactions · Refus & échecs | 148 | Une fois |
+| [Vie perdue](10-jingles-reactions/rx-midi-vie-perdue.mid) | Réactions · Refus & échecs | 162 | Une fois |
+| [Test échoué](10-jingles-reactions/rx-midi-test-rate.mid) | Réactions · Refus & échecs | 118 | Une fois |
+| [Prêt ?](10-jingles-reactions/rx-midi-ready.mid) | Réactions · Arcade | 166 | Une fois |
+| [GO ! 8 bits](10-jingles-reactions/rx-midi-go-retro.mid) | Réactions · Arcade | 188 | Une fois |
+| [Checkpoint](10-jingles-reactions/rx-midi-checkpoint.mid) | Réactions · Arcade | 176 | Une fois |
+| [Reprise de partie](10-jingles-reactions/rx-midi-pause-reprise.mid) | Réactions · Arcade | 174 | Une fois |
+| [Victoire arcade](10-jingles-reactions/rx-midi-victoire-arcade.mid) | Réactions · Arcade | 174 | Une fois |
+| [Game over](10-jingles-reactions/rx-midi-game-over.mid) | Réactions · Arcade | 144 | Une fois |
+| [Top de compteur](10-jingles-reactions/rx-midi-top.mid) | Réactions · Alertes & temps | 220 | Une fois |
+| [Dernière seconde](10-jingles-reactions/rx-midi-derniere-seconde.mid) | Réactions · Alertes & temps | 204 | Une fois |
+| [Attention](10-jingles-reactions/rx-midi-attention.mid) | Réactions · Alertes & temps | 182 | Une fois |
+| [Anomalie critique](10-jingles-reactions/rx-midi-alarme.mid) | Réactions · Alertes & temps | 192 | Une fois |
+| [Temps écoulé](10-jingles-reactions/rx-midi-temps-ecoule.mid) | Réactions · Alertes & temps | 160 | Une fois |
+| [Urgence mécanique](10-jingles-reactions/rx-midi-urgence-mecanique.mid) | Réactions · Alertes & temps | 184 | Une fois |
+| [Message entrant](10-jingles-reactions/rx-midi-message.mid) | Réactions · ZIA & systèmes | 160 | Une fois |
+| [ZIA s’interroge](10-jingles-reactions/rx-midi-question.mid) | Réactions · ZIA & systèmes | 152 | Une fois |
+| [ZIA heureuse](10-jingles-reactions/rx-midi-joie.mid) | Réactions · ZIA & systèmes | 168 | Une fois |
+| [Surprise de ZIA](10-jingles-reactions/rx-midi-surprise.mid) | Réactions · ZIA & systèmes | 190 | Une fois |
+| [Système opérationnel](10-jingles-reactions/rx-midi-boot.mid) | Réactions · ZIA & systèmes | 150 | Une fois |
+| [Transition réussie](10-jingles-reactions/rx-midi-teleport.mid) | Réactions · ZIA & systèmes | 184 | Une fois |
