@@ -4,7 +4,7 @@ import type { FloorLine } from './route-schema';
  * Copy of `LINE_LIMITS` (room.ts): a value import would add exports to the game's room chunk for
  * an editor tool. tests/floor-line-route.test.ts keeps both equal.
  */
-export const LINE_LIMITS = { routes: 64, points: 64, anchors: 16, segment: 0.02 } as const;
+export const LINE_LIMITS = { routes: 128, points: 64, anchors: 16, segment: 0.02 } as const;
 
 /**
  * The path of a floor line from its anchors (docs/54 § 5.3, lot L1), for the Studio: the game reads
