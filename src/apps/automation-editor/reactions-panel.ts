@@ -9,6 +9,7 @@ import { heardChoices } from '../../content/zia-answers';
 import { PLAY_STATS, statIds, type StatId } from '../../content/play-stats';
 import { historyEndings, historyEndingWords, historyTermCounters, historyTermWords, type HistoryTermCounter } from '../../content/player-history';
 import { cueLabels } from '../../content/animation/words';
+import { leadOfBelt } from '../../content/belt-lead';
 import { type Room } from '../../content/room';
 import { roomSchema } from '../../content/room-migrations';
 import {
@@ -358,6 +359,11 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   const memories = () => room?.memories ?? [];
   const objects = () => (room ? reactionObjects(room) : []);
   const targets = () => (room ? laserTargets(room) : []);
+  /** The selected object; for a piece of a belt line, the piece that commands the whole line (TAPIS-4). */
+  const selectedObject = () => {
+    const picked = [...objects(), ...targets()].find(item => item.id === host.selected());
+    return picked && room ? leadOfBelt(room, picked) ?? picked : undefined;
+  };
   const entityOf = (id: string | undefined) => (id === undefined ? undefined : room?.entities.find(item => item.id === id));
   const label = (id: string) => entityOf(id)?.label ?? id;
 
@@ -473,7 +479,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   function newReaction(mode?: 'when' | 'do', chosen?: { readonly when?: Trigger; readonly step?: Step }) {
     if (!room || !editing()) return;
     if (reactions().length >= REACTION_LIMITS.reactions) return host.report(`Une salle compte au plus ${REACTION_LIMITS.reactions} réactions.`);
-    const picked = [...objects(), ...targets()].find(item => item.id === host.selected());
+    const picked = selectedObject();
     const { starts, commands } = picked ? reactionShortcuts(room, picked) : {};
     // A door or an exit is what a puzzle commands, though the player also works it by hand.
     const goal = commands && ['door', 'exit'].includes(picked?.mechanism?.type ?? '');
@@ -613,8 +619,8 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   /** The object commanded by « + action »: the selection, else one this reaction does not command yet. */
   function objectStep(): Step | undefined {
     if (!room) return undefined;
-    const picked = objects().find(item => item.id === host.selected() && objectActions(room!, item).length);
-    if (picked) return objectActions(room, picked)[0]!.make();
+    const picked = selectedObject();
+    if (picked && objectActions(room, picked).length) return objectActions(room, picked)[0]!.make();
     const named = draft ? new Set([...walkSteps(draft.do)].flatMap(({ step }) => ('entity' in step ? [step.entity] : []))) : new Set<string>();
     const starts = new Set(draft?.when.flatMap(trigger => ('entity' in trigger ? [trigger.entity] : [])) ?? []);
     const candidates = objects().filter(item => objectActions(room!, item).length);
@@ -920,8 +926,8 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const head = el('div', { class: 'rx-picker-head' }, el('span', { text: at < count ? `Insérer en position ${at + 1}` : 'Ajouter à la fin' }),
       iconButton('close', 'Fermer', { class: 'rx-icon-button', 'data-rx-picker-close': '' }, () => { picker = undefined; renderCard(); }));
     menu.append(head);
-    const picked = room ? objects().find(item => item.id === host.selected() && objectActions(room!, item).length) : undefined;
-    if (picked) {
+    const picked = selectedObject();
+    if (picked && objectActions(room!, picked).length) {
       const first = objectActions(room!, picked)[0]!;
       const item = button('', { role: 'menuitem', class: 'rx-pick rx-pick-selection', 'data-rx-pick': 'selected', title: 'L’objet sélectionné dans la vue' });
       item.append(glyph('pointer', 'object'), el('span', {}, el('strong', { text: `${first.label} « ${picked.label} »` }), el('small', { text: 'l’objet sélectionné dans la vue' })));
@@ -1040,7 +1046,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if ('entity' in step && family === 'object') line.append(pipetteButton(`${key}.subject`, id => {
       const entity = entityOf(id);
       if (!entity || !room) return false;
-      const verbs = objectActions(room, entity);
+      const verbs = objectActions(room, leadOfBelt(room, entity) ?? entity);
       const same = verbs.find(choice => choice.value === actionKey(step)) ?? verbs[0];
       if (!same) {
         const held = linkedInputs(room, entity);
@@ -1556,7 +1562,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
 
   /** The object selected in the view, with what can be done from it: its reactions, a new one. */
   function renderSelection() {
-    const picked = editing() ? [...objects(), ...targets()].find(item => item.id === host.selected()) : undefined;
+    const picked = editing() ? selectedObject() : undefined;
     selectionBox.hidden = !picked;
     if (!picked || !room) { onlySelected = false; selectionBox.replaceChildren(); return; }
     const named = reactions().filter(item => objectRoles(item, picked.id).size).length;
@@ -1574,12 +1580,12 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     renderSelection();
     const text = find.value.trim().toLowerCase();
     const matches = (value: string) => !text || value.toLowerCase().includes(text);
-    const selectedObject = editing() ? host.selected() : undefined;
+    const shown = editing() ? selectedObject()?.id ?? host.selected() : undefined;
     const world = testing ? host.world() : undefined;
     const warnings = reactionWarnings(room);
     const groups = new Map<string, Reaction[]>();
     for (const reaction of reactions()) {
-      if (onlySelected && selectedObject !== undefined && !objectRoles(reaction, selectedObject).size) continue;
+      if (onlySelected && shown !== undefined && !objectRoles(reaction, shown).size) continue;
       if (!matches(`${reaction.label} ${reaction.group ?? ''} ${reactionSentence(room, reaction)}`)) continue;
       const name = reaction.group ?? '';
       groups.set(name, [...groups.get(name) ?? [], reaction]);
@@ -1601,7 +1607,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
         }));
       }
       if (fold) continue;
-      for (const reaction of items) list.append(reactionItem(reaction, world, selectedObject, warnings.filter(item => item.reaction === reaction.id).length));
+      for (const reaction of items) list.append(reactionItem(reaction, world, shown, warnings.filter(item => item.reaction === reaction.id).length));
     }
     memoriesBox.replaceChildren();
     for (const memory of memories()) {

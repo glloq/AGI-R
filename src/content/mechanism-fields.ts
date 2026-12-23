@@ -57,6 +57,8 @@ const metres = (label: string, min: number, max: number, extra: NumberExtra = {}
 const percent = (label: string, min: number, max: number, extra: NumberExtra = {}) =>
   ({ kind: 'number', label, unit: '%', scale: 'percent', min, max, step: 1, ...extra }) as const;
 const seconds = (label: string, min: number, max: number) => ({ kind: 'number', label, unit: 's', min, max, step: 0.1 }) as const;
+/** A belt that takes its commands from the first one of its line shows none of its own (TAPIS-4). */
+const leads = (mechanism: Mechanism) => mechanism.type !== 'conveyor' || mechanism.lead === undefined;
 const startsOn = (label: string) => ({ kind: 'toggle', label }) as const;
 
 export const mechanismFields: MechanismFields = {
@@ -246,9 +248,10 @@ export const mechanismFields: MechanismFields = {
   conveyor: {
     axis: { kind: 'choice', label: 'Sens de la bande', options: [['x', 'X (gauche-droite)'], ['z', 'Z (avant-arrière)']] },
     speed: { kind: 'number', label: 'Vitesse', unit: 'm/s', min: -3, max: 3, step: 0.05, help: 'Négative : la bande va dans l’autre sens.' },
-    acceleration: { kind: 'number', label: 'Accélération', unit: 'm/s²', min: 0.1, max: 20, step: 0.1, fallback: 2, advanced: true },
-    on: { kind: 'toggle', label: 'En marche sans commande', fallback: true, help: 'Sans lien sur son entrée, le convoyeur tourne (ou non) dès le départ.' },
-    approach: { kind: 'number', label: 'Démarre à l’approche', unit: 'm', min: 0.3, max: 5, step: 0.1, optional: true, help: 'Vide : il tourne tout le temps. Sinon il ne tourne que quand R-01 est à cette distance de lui, et s’arrête après son passage.' },
+    acceleration: { kind: 'number', label: 'Accélération', unit: 'm/s²', min: 0.1, max: 20, step: 0.1, fallback: 2, advanced: true, when: leads },
+    on: { kind: 'toggle', label: 'En marche sans commande', fallback: true, help: 'Sans lien sur son entrée, le convoyeur tourne (ou non) dès le départ.', when: leads },
+    approach: { kind: 'number', label: 'Démarre à l’approche', unit: 'm', min: 0.3, max: 5, step: 0.1, optional: true, help: 'Vide : il tourne tout le temps. Sinon il ne tourne que quand R-01 est à cette distance de lui, et s’arrête après son passage.', when: leads },
+    lead: elsewhere('Outils › Plateformes › Tapis'),
     sides: elsewhere('Inspecteur › Convoyeur'),
     look: elsewhere('Inspecteur › Convoyeur'),
     tint: elsewhere('Inspecteur › Convoyeur'),

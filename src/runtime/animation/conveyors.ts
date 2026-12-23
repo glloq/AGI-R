@@ -19,15 +19,32 @@ export interface ConveyorContext {
   near(entity: Entity, distance: number): boolean;
 }
 
+interface BeltRun {
+  readonly entity: Entity;
+  readonly config: Belt;
+  state: ConveyorState;
+  /** The belt whose commands it obeys (TAPIS-4), and the way it runs when that one's speed is positive. */
+  lead?: BeltRun;
+  way: 1 | -1;
+}
+
+const signOf = (value: number) => (value < 0 ? -1 : 1);
+
 /**
  * Functional conveyors: a belt has a speed that follows its command with a fixed acceleration,
  * and carries what stands on its top face. Two numbers of state per belt; no general physics.
  */
 export class Conveyors {
-  private readonly belts: { entity: Entity; config: Belt; state: ConveyorState }[];
+  private readonly belts: BeltRun[];
 
   constructor(entities: readonly Entity[]) {
-    this.belts = entities.flatMap(entity => (entity.mechanism?.type === 'conveyor' ? [{ entity, config: entity.mechanism, state: { speed: 0, travel: 0 } }] : []));
+    this.belts = entities.flatMap(entity => (entity.mechanism?.type === 'conveyor' ? [{ entity, config: entity.mechanism, state: { speed: 0, travel: 0 }, way: 1 as const }] : []));
+    for (const belt of this.belts) {
+      const lead = belt.config.lead === undefined ? undefined : this.belts.find(item => item !== belt && item.entity.id === belt.config.lead);
+      if (!lead) continue;
+      belt.lead = lead;
+      belt.way = signOf(belt.config.speed) === signOf(lead.config.speed) ? 1 : -1;
+    }
   }
 
   get count() {
@@ -61,13 +78,19 @@ export class Conveyors {
   advance(seconds: number, context: ConveyorContext) {
     const outputs: (readonly [string, boolean])[] = [];
     let ran = false;
-    for (const { entity, config, state } of this.belts) {
-      const command = context.input(entity.id, 'in');
+    for (const belt of this.belts) {
+      const { entity, state } = belt;
+      const lead = belt.lead;
+      // TAPIS-4: the pieces of a line obey its first one; a wire of their own comes before it.
+      const input = (port: string) => context.input(entity.id, port) ?? (lead && context.input(lead.entity.id, port));
+      const config = lead?.config ?? belt.config;
+      const command = input('in');
       // A belt that starts as R-01 comes near (`approach`) runs only while it is there.
-      const run = (command === undefined ? config.on : command === true) && (config.approach === undefined || context.near(entity, config.approach));
-      const asked = context.input(entity.id, 'speed');
-      const nominal = typeof asked === 'number' ? Math.max(-3, Math.min(3, asked)) : config.speed;
-      const target = run ? nominal * (context.input(entity.id, 'reverse') === true ? -1 : 1) : 0;
+      const run = (command === undefined ? config.on : command === true) && (config.approach === undefined || this.nearLine(lead ?? belt, config.approach, context));
+      const own = context.input(entity.id, 'speed');
+      const asked = own ?? (lead && context.input(lead.entity.id, 'speed'));
+      const nominal = typeof asked === 'number' ? Math.max(-3, Math.min(3, asked)) * (own === undefined ? belt.way : 1) : belt.config.speed;
+      const target = run ? nominal * (input('reverse') === true ? -1 : 1) : 0;
       const change = config.acceleration * seconds;
       state.speed = Math.abs(target - state.speed) <= change ? target : state.speed + Math.sign(target - state.speed) * change;
       const distance = state.speed * seconds;
@@ -76,8 +99,16 @@ export class Conveyors {
         state.travel = (state.travel + distance) % 1024;
         ran = true;
       }
-      outputs.push([entity.id, context.carry(entity, config.axis === 'x' ? distance : 0, config.axis === 'z' ? distance : 0)]);
+      const { axis } = belt.config;
+      outputs.push([entity.id, context.carry(entity, axis === 'x' ? distance : 0, axis === 'z' ? distance : 0)]);
     }
-    return { outputs, ran };
+    // The first belt of a line says whether something is anywhere on the line.
+    const loaded = new Set(this.belts.flatMap((belt, index) => (belt.lead && outputs[index]![1] ? [belt.lead.entity.id] : [])));
+    return { outputs: loaded.size ? outputs.map(output => (loaded.has(output[0]) ? [output[0], true] as const : output)) : outputs, ran };
+  }
+
+  /** Whether R-01 is near any belt of the line `lead` commands. */
+  private nearLine(lead: BeltRun, distance: number, context: ConveyorContext) {
+    return this.belts.some(belt => (belt === lead || belt.lead === lead) && context.near(belt.entity, distance));
   }
 }

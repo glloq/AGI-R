@@ -3,6 +3,7 @@
 // can ride it), climbs a slope to 80 cm, turns along the wall of the red and dark doors, then back towards the middle, and drops what
 // it carries at its end. Guide bars along its edges. A crate starts on it: watch it go up the slope,
 // round both corners, and fall off the end. In the Lab: Outils › Plateformes › Tapis › « convoyeur-hall »,
+// (TAPIS-4: the switch on the north wall beside its start runs and stops the whole line, by one wire.)
 // drag its points, Page↑ Page↓ on a chosen point, change its dressing (Nu, Grilles, Rebords).
 import type { Entity } from '../../../room';
 import { withConveyorLine, type ConveyorLine } from '../../../conveyor-line';
@@ -16,9 +17,11 @@ export const HALL_LINE: ConveyorLine = {
   sides: 'guide',
 };
 export const LINE_CRATE = 'caisse-ligne';
+export const LINE_SWITCH = 'bouton-convoyeur';
 
 export default {
-  entities: ({ add }) => {
+  entities: ({ add, put }) => {
+    put('kit:wall-switch', LINE_SWITCH, 'Marche du convoyeur', [5.2, 0.095], { position: [5.2, 0.35, 0.095], mechanism: { type: 'switch', initial: true } }, 0);
     add({
       id: LINE_CRATE, label: 'Carton de la ligne', position: [4.7, 0.21, 1.5], size: [0.3, 0.3, 0.3], color: '#b58a55', solid: true, model: 'cardboard-box',
       mechanism: { type: 'push-block', weight: 10 },
@@ -27,6 +30,6 @@ export default {
   finish: room => {
     const made = withConveyorLine(room, HALL_LINE);
     if ('reason' in made) throw new Error(`Complexe : ${made.reason}`);
-    return made.room;
+    return { ...made.room, links: [...made.room.links, { from: LINE_SWITCH, to: `${HALL_LINE.id}-1`, input: 'in' }] };
   },
 } satisfies ComplexePart;

@@ -15,6 +15,7 @@
  *   the corner on a diagonal and leaves centred on the next side. A slope never covers it.
  * Pure (tested in Node).
  */
+import { withBeltLead } from './belt-lead';
 import type { Entity, Room } from './room';
 
 export type ConveyorLine = NonNullable<Room['conveyorLines']>[number];
@@ -173,8 +174,10 @@ export function lineEntities(line: ConveyorLine): Entity[] {
     if (turns(side, after)) cut(true, after!.way, coversEnd ? width : half);
     if (turns(before, side)) cut(false, (-before!.way) as 1 | -1, coversStart ? width : half);
     if (open.some(value => value > 0)) mechanism.sidesOpen = open;
+    // TAPIS-4: the first piece commands the line, unless the author wants each piece on its own.
+    if (side.index > 0 && !line.apart) mechanism.lead = pieceId(line, 0);
     const base = {
-      id: pieceId(line, side.index), label: `Convoyeur ${line.id} · tronçon ${side.index + 1}`, model: 'conveyor', color, position, size, mechanism,
+      id: pieceId(line, side.index), label: `Convoyeur ${line.id} · ${side.index || line.apart || sides.length < 2 ? `tronçon ${side.index + 1}` : 'toute la ligne'}`, model: 'conveyor', color, position, size, mechanism,
     } as Entity;
     if (sloped(side)) {
       const low = Math.min(a[1], b[1]);
@@ -204,6 +207,9 @@ export function lineEntities(line: ConveyorLine): Entity[] {
  * again from its points, keeping their ids, so that the wires and reactions to them stay. Wires
  * to a piece that no longer exists are dropped. A line with a problem is refused (`reason`).
  */
+/** Whether two belts run at the same times. */
+const sameRun = (a: Conveyor, b: Conveyor) => a.on === b.on && a.approach === b.approach;
+
 const SOUND_FIELDS = ['soundCues', 'soundGain', 'soundReach', 'soundTransmission', 'soundLoop', 'soundEvents'] as const;
 /** The sound settings of a piece (atelier Sons), to keep through a redraw of its line. */
 function soundOf(entity: Entity): Partial<Entity> {
@@ -218,14 +224,19 @@ export function withConveyorLine(room: Room, line: ConveyorLine): { room: Room }
   if (!lines.some(item => item.id === line.id) && lines.length >= LINE_LIMITS.lines) return { reason: `Au plus ${LINE_LIMITS.lines} lignes de convoyeurs par niveau.` };
   // Settings the author gave a piece in the inspector or Orchestrer stay with it.
   const old = new Map(room.entities.filter(entity => isLinePiece(line, entity)).map(entity => [entity.id, entity]));
+  const firstRun = old.get(pieceId(line, 0))?.mechanism;
+  const head = firstRun?.type === 'conveyor' ? firstRun : undefined;
   const kept = pieces.map((piece, index) => {
     const was = old.get(piece.id);
     // SONS-CACHES: a line is one machine, its first piece sounds for all (the others set silent,
     // shown so in Sons); a piece keeps the sound settings the author gave it.
     const sound = was ? soundOf(was) : index > 0 ? { soundGain: 0 } : {};
     if (!was || was.mechanism?.type !== 'conveyor' || piece.mechanism?.type !== 'conveyor') return { ...piece, ...sound } as Entity;
-    const { on, approach, acceleration } = was.mechanism;
-    return { ...piece, ...sound, mechanism: { ...piece.mechanism, on, acceleration, ...(approach !== undefined ? { approach } : {}) } } as Entity;
+    const mechanism = { ...piece.mechanism };
+    // A piece set apart by hand before the line had one command keeps its own run settings.
+    if (mechanism.lead && head && !was.mechanism.lead && !sameRun(was.mechanism, head)) delete mechanism.lead;
+    const { on, approach, acceleration } = mechanism.lead && head ? head : was.mechanism;
+    return { ...piece, ...sound, mechanism: { ...mechanism, on, acceleration, ...(approach !== undefined ? { approach } : {}) } } as Entity;
   });
   const ids = new Set(kept.map(piece => piece.id));
   const gone = new Set([...old.keys()].filter(id => !ids.has(id)));
@@ -240,6 +251,15 @@ export function withConveyorLine(room: Room, line: ConveyorLine): { room: Room }
       links: gone.size ? room.links.filter(link => !gone.has(link.from) && !gone.has(link.to)) : room.links,
     },
   };
+}
+
+/** The line commanded as a whole by its first piece, or piece by piece (`apart`, TAPIS-4). */
+export function withLineCommand(room: Room, line: ConveyorLine, together: boolean): Room {
+  const { apart: _apart, ...rest } = line;
+  void _apart;
+  const ids = lineEntities(line).map(piece => piece.id);
+  const made = withConveyorLine(withBeltLead(room, ids, together), together ? rest : { ...rest, apart: true });
+  return 'reason' in made ? room : made.room;
 }
 
 /** The room without the line `id` and its pieces. */

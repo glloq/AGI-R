@@ -57,12 +57,25 @@ convoyeurs iront dans tous les sens et angles possibles) ».
 - Se règle sur un convoyeur seul, une ligne tracée (`conveyorLines[].look`, `tint`), un tapis au sol
   (toute sa ligne) et le tapis d'un conduit (`ducts[].beltLook`). Pas sur la cage d'escalier à tapis.
 
+### TAPIS-4 : un seul ordre pour toute la ligne
+
+- Les tronçons 2, 3… portent `mechanism.lead` (facultatif, pas de migration) : l'id du premier, dont ils
+  suivent la marche, le sens, la vitesse, l'accélération et le démarrage à l'approche (R-01 près de n'importe
+  quel tronçon). Chacun garde son sens propre : une vitesse commandée est retournée là où la bande va
+  vers −X ou −Z. La sortie du premier dit si quelque chose est n'importe où sur la ligne.
+- Un fil ou une réaction sur un tronçon précis passe avant l'ordre de la ligne : rien ne change pour les niveaux
+  déjà câblés tronçon par tronçon. Un tronçon arrêté exprès dans une ancienne ligne le reste.
+- Lab : la ligne n'apparaît qu'une fois parmi ce qui se commande (« … · toute la ligne ») ; choisir n'importe
+  quel tronçon dans la vue vise la ligne ; la fiche d'un tronçon dit par qui il est commandé, avec un lien.
+  « Commande : Toute la ligne / Chaque tronçon » dans la fiche (`conveyorLines[].apart`). Vaut aussi pour
+  les tapis au sol prolongés ; ceux posés avant ce lot se regroupent par ce même choix.
+- Code : `src/content/belt-lead.ts` (qui commande), `src/runtime/animation/conveyors.ts` (jeu).
+- Complexe : l'interrupteur `bouton-convoyeur`, mur nord de l'accueil, arrête et relance la ligne du hall.
+
 ## Limites connues, pistes
 
 - Les tronçons vont selon X ou Z (les convoyeurs du moteur portent selon un axe) ; un angle libre
   dans le plan (45°) demanderait des convoyeurs tournés dans le moteur : lot à part si greg le veut.
-- Chaque tronçon est commandé à part dans « Orchestrer » (marche, sens, vitesse) ; une commande de
-  toute la ligne en un lien est une suite possible.
 - Les points hors des pièces sont acceptés mais l'éditeur masque ce qui est hors pièce.
 - « + Point » (TAPIS-3) ajoute un point au milieu du tronçon qui suit le point choisi.
 
@@ -70,6 +83,7 @@ convoyeurs iront dans tous les sens et angles possibles) ».
 
 - `tests/conveyor-line.test.ts` : génération, refus, liens, R-01 porté (virage, pente), caisses
   (virage en hauteur, montée, descente).
+- `tests/belt-lead.test.ts` : un ordre pour la ligne, sens, approche, tronçon à part, copie, export.
 - `tests/conveyor-line-kit.test.ts` : budget de triangles du modèle.
 - `tests/complexe-convoyeurs-traces.test.ts` : la ligne du hall de Complexe et sa caisse.
 - `tests/e2e/convoyeurs-traces.spec.ts` : tracé dans le Lab (coin, pente, grilles).
