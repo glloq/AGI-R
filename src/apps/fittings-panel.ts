@@ -6,7 +6,8 @@ import { cuts, supplied, withoutSupply, withSupply } from '../content/fitting-su
 import { wirable, wire, wiringNote } from '../content/fitting-wiring';
 import { FAULT_AFTER, withFault } from '../content/line-fault';
 import { withGuard } from '../content/line-guard';
-import { withLineStop } from '../content/line-stop';
+import { lineMembers, withLineStop } from '../content/line-stop';
+import { additionsOf, withoutAddition, type Addition } from '../content/machine-additions';
 import { SENSOR_ENDS, withCounter, withSensor, type SensorEnd } from '../content/part-sensors';
 import type { Entity, Room } from '../content/room';
 import { el } from './dom';
@@ -111,32 +112,31 @@ export function fittingsSection(entity: Entity, room: Room, edit: RoomEdit): HTM
     choice.onchange = () => { way = choice.value as Way; };
     box.append(el('label', { className: 'settings-slider' }, 'Les tuyaux passent', choice));
   }
-  // A sensor stands at the end of a machine, along its belt: an arm has none.
-  if (entity.mechanism?.type === 'part-arm') { box.append(status); return box; }
   box.append(el('span', { className: 'platform-label' }, 'Ajouter à cette machine'));
-  const sensors = el('div', { className: 'platform-choices', role: 'group' }, ...(Object.keys(SENSOR_ENDS) as SensorEnd[]).map(end => {
-    const add = el('button', { type: 'button', className: 'platform-choice' }, `+ Capteur ${SENSOR_ENDS[end]}`);
-    add.dataset.addSensor = end;
-    add.onclick = () => change(current => { const made = withSensor(current, entity.id, end); return typeof made === 'string' ? made : made.room; });
-    return add;
-  }));
-  const count = el('button', { type: 'button', className: 'platform-choice', title: 'Un compteur sur la machine, et le capteur de sortie qui le fait avancer. Son nombre sert aussi dans « Orchestrer ».' }, '+ Compteur');
-  count.dataset.addCounter = '';
-  count.onclick = () => change(current => { const made = withCounter(current, entity.id); return typeof made === 'string' ? made : made.room; });
-  const stop = el('button', { type: 'button', className: 'platform-choice', title: 'Un bouton rouge sur cette machine : R-01 arrête, puis remet en marche, les tapis, les arrivées, les machines et les bras de sa ligne. Les liens se lisent dans « Orchestrer ».' }, '+ Arrêt de la ligne');
-  stop.dataset.addStop = '';
-  stop.onclick = () => {
-    const made = withLineStop(now, entity.id);
-    if (typeof made === 'string') { status.textContent = made; return; }
-    change(current => { const next = withLineStop(current, entity.id); return typeof next === 'string' ? next : next.room; }, `Un bouton arrête ${made.wired} éléments de la ligne.`);
+  const has = additionsOf(room, entity);
+  /** One button for each: it adds it, or takes it off when the machine has it. */
+  const toggle = (addition: Addition, label: string, title: string, data: readonly [string, string], make: (current: Room) => Room | string, note: string | ((current: Room) => string) = '') => {
+    const there = has[addition] !== undefined;
+    const button = el('button', { type: 'button', className: 'platform-choice', title: there ? `${title} Cliquez pour le retirer.` : title }, `${there ? '✓' : '+'} ${label}`);
+    button.setAttribute('aria-pressed', String(there));
+    button.dataset[data[0]] = data[1];
+    button.onclick = () => (there ? change(current => withoutAddition(current, entity, addition), `${label} : retiré.`) : change(make, typeof note === 'string' ? note : note(now)));
+    return button;
   };
-  const fault = el('button', { type: 'button', className: 'platform-choice', title: `La machine s’arrête après ${FAULT_AFTER} pièces, sa colonne passe au rouge, et R-01 la relance avec le bouton vert posé dessus. Le nombre se change dans « Orchestrer ».` }, '+ Panne à réparer');
-  fault.dataset.addFault = '';
-  fault.onclick = () => change(current => { const made = withFault(current, entity.id); return typeof made === 'string' ? made : made.room; }, `S’arrête après ${FAULT_AFTER} pièces, jusqu’à ce que R-01 la relance.`);
-  const guard = el('button', { type: 'button', className: 'platform-choice', title: 'Un tapis au sol devant la machine : elle s’arrête tant que R-01 est dessus, et repart seule. Le lien se lit et se change dans « Orchestrer ».' }, '+ Tapis de sécurité');
-  guard.dataset.addGuard = '';
-  guard.onclick = () => change(current => { const made = withGuard(current, entity.id); return typeof made === 'string' ? made : made.room; }, 'S’arrête tant que R-01 est sur son tapis.');
-  sensors.append(count, stop, fault, guard);
+  const guard = toggle('guard', 'Tapis de sécurité', 'Un tapis au sol devant la machine : elle s’arrête tant que R-01 est dessus, et repart seule. Le lien se lit et se change dans « Orchestrer ».', ['addGuard', ''],
+      current => { const made = withGuard(current, entity.id); return typeof made === 'string' ? made : made.room; }, 'S’arrête tant que R-01 est sur son tapis.');
+  // The others stand at the end of a machine, along its belt, or on its front: an arm has neither.
+  if (entity.mechanism?.type === 'part-arm') { box.append(el('div', { className: 'platform-choices' }, guard), status); return box; }
+  const sensors = el('div', { className: 'platform-choices', role: 'group' },
+    ...(Object.keys(SENSOR_ENDS) as SensorEnd[]).map(end => toggle(end, `Capteur ${SENSOR_ENDS[end]}`, 'Deux têtes de chaque côté du tapis, qui voient passer les pièces.', ['addSensor', end],
+      current => { const made = withSensor(current, entity.id, end); return typeof made === 'string' ? made : made.room; })),
+    toggle('counter', 'Compteur', 'Un compteur sur la machine, et le capteur de sortie qui le fait avancer. Son nombre sert aussi dans « Orchestrer ».', ['addCounter', ''],
+      current => { const made = withCounter(current, entity.id); return typeof made === 'string' ? made : made.room; }),
+    toggle('stop', 'Arrêt de la ligne', 'Un bouton rouge sur cette machine : R-01 arrête, puis remet en marche, les tapis, les arrivées, les machines et les bras de sa ligne. Les liens se lisent dans « Orchestrer ».', ['addStop', ''],
+      current => { const made = withLineStop(current, entity.id); return typeof made === 'string' ? made : made.room; }, current => `Un bouton arrête ${lineMembers(current, entity.id).length} éléments de la ligne.`),
+    toggle('fault', 'Panne à réparer', `La machine s’arrête après ${FAULT_AFTER} pièces, sa colonne passe au rouge, et R-01 la relance avec le bouton vert posé dessus. Le nombre se change dans « Orchestrer ».`, ['addFault', ''],
+      current => { const made = withFault(current, entity.id); return typeof made === 'string' ? made : made.room; }, `S’arrête après ${FAULT_AFTER} pièces, jusqu’à ce que R-01 la relance.`),
+    guard);
   sensors.setAttribute('aria-label', 'Capteurs, compteur, arrêt, panne et sécurité');
   box.append(sensors, status);
   return box;

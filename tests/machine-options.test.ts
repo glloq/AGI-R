@@ -6,6 +6,8 @@ import { fittingsFor, otherEnd, plug, plugsOf, plugTargets, portsOf, unplug, wit
 import { usualPorts, wirable, wire, wiringNote } from '../src/content/fitting-wiring';
 import { supplied, withoutSupply, withSupply } from '../src/content/fitting-supply';
 import { withCounter, withSensor } from '../src/content/part-sensors';
+import { additionsOf, withoutAddition } from '../src/content/machine-additions';
+import { withoutEntities } from '../src/content/entity-uses';
 import { withFault } from '../src/content/line-fault';
 import { withGuard } from '../src/content/line-guard';
 import { lineMembers, withLineStop } from '../src/content/line-stop';
@@ -189,6 +191,154 @@ describe('a machine that stops for R-01 (USINE-3)', () => {
       expect(at(-1.5 * x, -1.5 * z), `${yaw}`).toBe(true);
     }
   });
+});
+
+describe('what was added to a machine, once deleted (USINE-3)', () => {
+  it('leaves the line as it was: nothing waits for it for good', () => {
+    const laid = insertPrefab(room([]), 'pack-line', [0, 0, 0]);
+    const packer = laid.entities.find(entity => entity.model === 'carton-packer')!.id;
+    const start = laid.links.find(link => link.to === packer && link.input === 'in')!.from;
+    for (const add of [withGuard, withFault, withLineStop]) for (const bare of [false, true]) {
+      const before: Room = bare ? { ...laid, links: laid.links.filter(link => link.from !== start) } : laid;
+      const made = add(before, packer);
+      if (typeof made === 'string') throw new Error(made);
+      const id = 'mat' in made ? made.mat : 'button' in made ? made.button : made.stop;
+      const cut = roomSchema.parse(withoutEntities(made.room, new Set([id])));
+      expect(cut.entities.filter(entity => entity.backstage), add.name).toEqual(before.entities.filter(entity => entity.backstage));
+      for (const { to, input, from } of before.links) expect(cut.links.some(link => link.to === to && link.input === input && link.from === from), `${add.name} ${to}`).toBe(true);
+      const world = new World(cut);
+      for (let k = 0; k < 30; k++) world.step(0, 0, 1 / 60);
+      expect(world.inputValue(packer, 'in'), add.name).not.toBe(false);
+    }
+  });
+
+  it('is found again on its machine, and taken off in one click', () => {
+    let now: Room = insertPrefab(room([]), 'pack-line', [0, 0, 0]);
+    const machine = now.entities.find(entity => entity.model === 'laser-marker')!;
+    const had = Object.keys(additionsOf(now, machine));
+    const bare = now;
+    const add = { guard: withGuard, fault: withFault, stop: withLineStop, counter: withCounter };
+    for (const make of Object.values(add)) { const made = make(now, machine.id); if (typeof made === 'string') throw new Error(made); now = made.room; }
+    expect(Object.keys(additionsOf(now, machine)).sort()).toEqual([...had, 'counter', 'fault', 'guard', 'out', 'stop'].sort());
+    expect(withoutAddition(now, machine, 'out')).toMatch(/commande encore/);
+    for (const addition of ['stop', 'counter', 'guard', 'fault', 'out'] as const) {
+      const left = withoutAddition(now, machine, addition);
+      if (typeof left === 'string') throw new Error(`${addition} : ${left}`);
+      now = roomSchema.parse(left);
+      expect(additionsOf(now, machine)[addition]).toBeUndefined();
+    }
+    expect(now.entities.map(entity => entity.id)).toEqual(bare.entities.map(entity => entity.id));
+    expect(now.links).toHaveLength(bare.links.length);
+  });
+
+  it('keeps the others when several are on one machine', () => {
+    const laid = insertPrefab(room([]), 'pack-line', [0, 0, 0]);
+    const packer = laid.entities.find(entity => entity.model === 'carton-packer')!.id;
+    const guard = withGuard(laid, packer);
+    if (typeof guard === 'string') throw new Error(guard);
+    const fault = withFault(guard.room, packer);
+    if (typeof fault === 'string') throw new Error(fault);
+    const cut = roomSchema.parse(withoutEntities(fault.room, new Set([fault.button])));
+    const world = new World(cut);
+    const at = (x: number, z: number) => { world.player[0] = x; world.player[2] = z; for (let k = 0; k < 10; k++) world.step(0, 0, 1 / 60); return world.inputValue(packer, 'in') !== false; };
+    const [x, , z] = get(cut, guard.mat).position;
+    expect(at(x, z)).toBe(false);
+    expect(at(x, z + 3)).toBe(true);
+  });
+});
+
+describe('a machine that checks (USINE-3)', () => {
+  it('refuses one piece in three, that the pusher takes off the belt; the good ones go on', () => {
+    const now = roomSchema.parse(insertPrefab(room([]), 'check-line', [0, 0, 0]));
+    const cross = 1 << PART_MARKS.indexOf('reject');
+    let world = new World(now);
+    const good = new Set<string>(), bad = new Set<string>();
+    const turns = new Map<number, number>();
+    for (let k = 0; k < 60 * 120; k++) {
+      // Saved and loaded half way: the count of the check goes on.
+      if (k === 60 * 47) { const saved = world.snapshot(); world = World.restore(now, saved)!; }
+      world.step(0, 0, 1 / 60);
+      world.parts!.parts.forEach((part, index) => {
+        if (part.state === 'floor') throw new Error('une pièce au sol');
+        if (part.state === 'waiting') { turns.set(index, k); return; }
+        const id = `${index}/${turns.get(index)}`;
+        if (part.at[0] > 2) { expect(part.marks & cross).toBe(0); good.add(id); }
+        if (part.at[2] < -1) { expect(part.marks & cross).toBe(cross); bad.add(id); }
+      });
+    }
+    expect(bad.size).toBeGreaterThan(5);
+    expect(Math.abs(good.size - 2 * bad.size)).toBeLessThanOrEqual(2);
+  });
+});
+
+describe('a machine that opens cartons (USINE-3)', () => {
+  const line = (count: number) => {
+    const laid = insertPrefab(room([]), 'unpack-line', [0, 0, 0]);
+    return roomSchema.parse({ ...laid, entities: laid.entities.map(entity => entity.mechanism?.type === 'part-source' ? { ...entity, mechanism: { ...entity.mechanism, count } } : entity) });
+  };
+  /** How many pieces came out of the opener, and how many cartons went in, in this time. */
+  const run = (count: number, seconds: number, world = new World(line(count))) => {
+    const opened = new Set<number>(), out = new Set<number>();
+    let made = 0, taken = 0;
+    for (let k = 0; k < 60 * seconds; k++) {
+      world.step(0, 0, 1 / 60);
+      world.parts!.parts.forEach((part, index) => {
+        if (part.state === 'floor') throw new Error('une pièce au sol');
+        const past = part.state === 'belt' && part.at[0] > -1;
+        if (past && !out.has(index)) { made++; expect(part.color).toBe('#4cd9ff'); }
+        if (past) out.add(index); else out.delete(index);
+        const before = part.state === 'belt' && part.at[0] < -2;
+        if (before && !opened.has(index)) taken++;
+        if (before) opened.add(index); else opened.delete(index);
+      });
+    }
+    return { made, taken, world };
+  };
+
+  it('makes four pieces of each carton, that leave one by one and never overlap', () => {
+    const { made, taken, world } = run(18, 90);
+    expect(taken).toBeGreaterThan(5);
+    expect(made).toBeGreaterThanOrEqual((taken - 2) * 4);
+    const moving = world.parts!.parts.filter(part => part.state === 'belt');
+    for (const a of moving) for (const b of moving) if (a !== b) expect(Math.abs(a.at[0] - b.at[0])).toBeGreaterThan(0.23);
+  });
+
+  it('gives fewer when none is left at the arrival, and the line goes on', () => {
+    expect(run(2, 120).made).toBeGreaterThan(8);
+  });
+});
+
+it('still knows its post once a mat was added, and is freed of it alone (USINE-3)', () => {
+  const laid = room([press({ id: 'presse' }), post()]);
+  const cut = withSupply({ ...laid, links: [] } as Room, 'presse', 'borne');
+  if (typeof cut === 'string') throw new Error(cut);
+  const guard = withGuard(cut, 'presse');
+  if (typeof guard === 'string') throw new Error(guard);
+  // A second mat's worth of gates: the button of a line, a breakdown… the post is found through them all.
+  const more = { ...guard.room, entities: guard.room.entities.map(entity => (entity.id === guard.mat ? { ...entity, model: 'part-sensor' } as Entity : entity)) };
+  const twice = withGuard(more, 'presse');
+  if (typeof twice === 'string') throw new Error(twice);
+  expect(supplied(twice.room, 'presse', 'borne')).toBe(true);
+  const free = withoutSupply(twice.room, 'presse', 'borne');
+  if (typeof free === 'string') throw new Error(free);
+  expect(supplied(free, 'presse', 'borne')).toBe(false);
+  const world = new World(roomSchema.parse(free));
+  const [x, , z] = get(free, twice.mat).position;
+  const at = (to: number) => { world.player[0] = x; world.player[2] = to; for (let k = 0; k < 10; k++) world.step(0, 0, 1 / 60); return world.inputValue('presse', 'in'); };
+  expect(at(z)).toBe(false);
+  expect(at(z + 3)).toBe(true);
+});
+
+it('stops an arm too while R-01 is before it (USINE-3)', () => {
+  const laid = insertPrefab(room([]), 'transfer-line', [0, 0, 0]);
+  const arm = laid.entities.find(entity => entity.mechanism?.type === 'part-arm')!.id;
+  const made = withGuard(laid, arm);
+  if (typeof made === 'string') throw new Error(made);
+  const world = new World(roomSchema.parse(made.room));
+  const [x, , z] = get(made.room, made.mat).position;
+  const at = (to: number) => { world.player[0] = x; world.player[2] = to; for (let k = 0; k < 10; k++) world.step(0, 0, 1 / 60); return world.inputValue(arm, 'in'); };
+  expect(at(z)).toBe(false);
+  expect(at(z + 2)).toBe(true);
 });
 
 describe('a machine that breaks down (USINE-3)', () => {

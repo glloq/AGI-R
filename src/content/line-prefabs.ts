@@ -43,6 +43,36 @@ export const linePrefabs: Readonly<Record<string, Prefab>> = {
     ],
     links: switched('start', 'first', 'second', 'source', 'rounder', 'polish', 'arm', 'wash', 'assembler'),
   },
+  // A check that finds one bad piece in three, and a pusher that takes them off: a cube goes on only if it is good.
+  'check-line': {
+    label: 'Contrôle et rebuts',
+    entities: [
+      belt('belt', 'Convoyeur', [0, 0.4, 0], [6.4, 0.2, 0.6], 'x', 0.5),
+      belt('side', 'Tapis des rebuts', [1.2, 0.4, -1.3], [0.6, 0.2, 2], 'z', -0.5),
+      part({ id: 'source', label: 'Arrivée des cubes', position: [-2.7, 2, 0], size: [0.7, 1.2, 0.7], color: '#5b8bb0', solid: false, model: 'part-chute',
+        mechanism: { type: 'part-source', shape: 'cube', colors: ['#4cd9ff', '#f2c230', '#5be36b'], count: 10, every: 4, size: 0.24 } }),
+      part({ id: 'scale', label: 'Balance de contrôle', position: [-0.8, 0.75, 0], size: [0.8, 1.5, 1], color: '#7cc4d8', solid: true, model: 'part-scale', mechanism: { type: 'part-station', seconds: 1.5, reject: 3 } }),
+      part({ id: 'pusher', label: 'Pousseur des rebuts', position: [1.2, 0.55, 0], size: [0.6, 1.1, 1.2], color: '#f2c230', solid: true, model: 'part-pusher', mechanism: { type: 'part-station', seconds: 1, passage: 'push', partMark: 'reject' } }),
+      exit('exit', 'Enlèvement des bonnes pièces', [2.8, 0.8, 0]),
+      part({ id: 'waste', label: 'Enlèvement des rebuts', position: [1.2, 0.8, -2.15], size: [0.8, 0.8, 0.5], color: '#4cd9ff', solid: false, mechanism: { type: 'part-exit' } }),
+      part({ id: 'start', label: 'Marche de la ligne', position: [0.2, 0.7, 0.45], size: [0.16, 0.16, 0.08], color: '#35c46a', solid: false, mechanism: { type: 'switch', initial: true } }),
+    ],
+    links: switched('start', 'belt', 'side', 'source', 'scale', 'pusher'),
+  },
+  // The start of a line: cartons opened, and what was in them worked piece by piece.
+  'unpack-line': {
+    label: 'Déballer et assembler',
+    entities: [
+      belt('belt', 'Convoyeur', [0, 0.4, 0], [7.4, 0.2, 0.6], 'x', 0.6),
+      part({ id: 'source', label: 'Arrivée des cartons', position: [-3.2, 2, 0], size: [0.7, 1.2, 0.7], color: '#5b8bb0', solid: false, model: 'part-chute',
+        mechanism: { type: 'part-source', shape: 'cube', colors: ['#c79a5e'], count: 18, every: 12, size: 0.24 } }),
+      part({ id: 'opener', label: 'Déballeuse', position: [-1.6, 0.95, 0], size: [1.2, 1.9, 1.2], color: '#7d8f4e', solid: true, model: 'carton-opener', mechanism: { type: 'part-station', seconds: 3, shape: 'cube', color: '#4cd9ff', spread: 4 } }),
+      part({ id: 'assembler', label: 'Poste d’assemblage', position: [1.2, 0.85, 0], size: [0.9, 1.7, 1.1], color: '#4a9c9a', solid: true, model: 'part-assembler', mechanism: { type: 'part-station', seconds: 2.4, mark: 'cap' } }),
+      exit('exit', 'Enlèvement des pièces', [3.3, 0.8, 0]),
+      part({ id: 'start', label: 'Marche de la ligne', position: [-0.4, 0.7, 0.45], size: [0.16, 0.16, 0.08], color: '#35c46a', solid: false, mechanism: { type: 'switch', initial: true } }),
+    ],
+    links: switched('start', 'belt', 'source', 'opener', 'assembler'),
+  },
   // The end of a line: cubes by eight on a vehicle that takes them away and comes back by itself.
   'pallet-line': {
     label: 'Palettisation et AGV',

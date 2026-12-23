@@ -92,7 +92,7 @@ export const mechanismFields: MechanismFields = {
   compare: { mode: custom('Comparateur'), value: custom('Comparateur'), max: custom('Comparateur'), values: custom('Comparateur'), tolerance: custom('Comparateur') },
   plate: {},
   zone: { duct: custom('Conduit de ventilation'), fold: custom('Cage d’escalier du tank'), pit: custom('Trou noir'), checkpoint: custom('Point de reprise'), hold: custom('Trou noir'), fall: custom('Trou noir'),
-    part: custom('Ligne de production'), partColor: custom('Ligne de production'),
+    part: custom('Ligne de production'), partColor: custom('Ligne de production'), partMark: custom('Ligne de production'),
     vehicle: { kind: 'choice', label: 'Réagit à', none: 'R-01', options: [['any', 'Tout véhicule'], ['loaded', 'Véhicule chargé'], ['full', 'Véhicule plein'], ['empty', 'Véhicule sans pièces']], help: 'Un véhicule est un robot mobile qui suit un trajet (AGV…). « Sans pièces » : vide, ou avec des palettes vides. R-01 ne la déclenche alors plus : reliée à une porte, elle fait une trappe réservée aux véhicules.', when: mechanism => mechanism.type === 'zone' && !mechanism.part && !mechanism.pit && !mechanism.checkpoint && !mechanism.duct && !mechanism.fold } },
   teleport: { axis: custom('Téléportation'), direction: custom('Téléportation'), target: custom('Téléportation'), turn: custom('Téléportation'), lost: custom('Téléportation') },
   capsule: {
@@ -270,7 +270,7 @@ export const mechanismFields: MechanismFields = {
   'part-station': {
     seconds: { ...seconds('Durée du travail', 0.2, 60), help: 'Pour une machine que les pièces traversent : le temps qu’elles mettent au moins, sans dépasser la vitesse du tapis.' },
     passage: { kind: 'choice', label: 'Passage des pièces', fallback: 'stop', options: [['stop', 'S’arrêtent au milieu'], ['top', 'Tombent dedans par le dessus'], ['through', 'Traversent sans s’arrêter'], ['push', 'Sont poussées hors du tapis'], ['lift', 'Sont montées sur un tapis plus haut'], ['wrap', 'Restent sur leur véhicule, arrêté dessous']] },
-    shape: line, color: line, mark: line, gather: line, part: line, partColor: line,
+    shape: line, color: line, mark: line, gather: line, spread: line, reject: line, part: line, partColor: line, partMark: line,
   },
   'part-merge': {
     mode: { kind: 'choice', label: 'Qui passe', options: [['alternate', 'Chaque tapis à son tour'], ['arrival', 'Le premier arrivé'], ['straight', 'D’abord celui qui va tout droit']] },

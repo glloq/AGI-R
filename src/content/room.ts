@@ -319,6 +319,8 @@ const mechanisms = z.discriminatedUnion('type', [
     part: z.optional(z.enum(['any', ...PART_SHAPES])),
     /** Only the pieces of about this colour. */
     partColor: z.optional(z.string().check(z.regex(/^#[0-9a-f]{6}$/))),
+    /** Only the pieces a machine left this on. */
+    partMark: z.optional(z.enum(PART_MARKS)),
   }),
   /**
    * Workshop capsule of R-01 (v74, ADR 0148, docs/66, content/capsule.ts): the crate R-01 starts
@@ -711,8 +713,12 @@ const mechanisms = z.discriminatedUnion('type', [
     mark: z.optional(z.enum(PART_MARKS)),
     /** Lot USINE-3: how many pieces it takes to make one (a carton of four). Only where they stop. Absent: one. */
     gather: z.optional(int(2, 12)),
+    /** Lot USINE-3: how many pieces it makes of each one (a carton of four, opened), of those that wait at its arrival. Only where they stop. Absent: one. */
+    spread: z.optional(int(2, 12)),
+    /** Lot USINE-3: a machine that checks: one piece out of this many gets the cross of a reject. Only where they stop one by one. Absent: none. */
+    reject: z.optional(int(2, 20)),
     /** Lot USINE-3: the pieces a machine that pushes takes off the belt; the others go on. Absent: all. */
-    part: z.optional(z.enum(PART_SHAPES)), partColor: z.optional(z.string().check(z.regex(/^#[0-9a-f]{6}$/))) }),
+    part: z.optional(z.enum(PART_SHAPES)), partColor: z.optional(z.string().check(z.regex(/^#[0-9a-f]{6}$/))), partMark: z.optional(z.enum(PART_MARKS)) }),
   /**
    * `part-merge`: a volume over the junction of several belts that lets one piece in at a time:
    * from each belt in turn, the first come, or the belt that goes straight on first. Output: a piece is in it.

@@ -1,4 +1,4 @@
-import { armPlaces, beltSpot, PALLET_CARRIERS, PART_SHAPES, type PartShape } from '../content/parts';
+import { armPlaces, beltSpot, MARK_WORDS, PALLET_CARRIERS, PART_MARKS, PART_SHAPES, type PartShape } from '../content/parts';
 import type { Entity, Mechanism, Room } from '../content/room';
 import { fittable } from '../content/fittings';
 import { fittingsSection } from './fittings-panel';
@@ -44,7 +44,7 @@ export function partsSection(entity: Entity, update: Update, room?: Room, edit?:
     }));
     select.setAttribute('aria-label', label);
     select.dataset.parts = key;
-    select.onchange = () => write({ [key]: select.value || undefined, ...(key === 'part' ? { vehicle: undefined, ...(select.value ? {} : { partColor: undefined }) } : {}) });
+    select.onchange = () => write({ [key]: select.value || undefined, ...(key === 'part' ? { vehicle: undefined, ...(select.value || mechanism.type !== 'zone' ? {} : { partColor: undefined, partMark: undefined }) } : {}) });
     return el('label', { className: 'settings-slider' }, label, select);
   };
   const swatch = (value: string, label: string, change: (color: string, live: boolean) => void) => {
@@ -55,6 +55,7 @@ export function partsSection(entity: Entity, update: Update, room?: Room, edit?:
     return input;
   };
   const shapes = PART_SHAPES.map(shape => [shape, SHAPES[shape]] as const);
+  const marks = PART_MARKS.map(mark => [mark, MARK_WORDS[mark][0]!.toUpperCase() + MARK_WORDS[mark].slice(1)] as const);
   const piles = (label: string, now: string | undefined) => {
     const found = (room?.entities ?? []).filter(item => item.mechanism?.type === 'part-stock');
     return pick(label, 'stock', now ?? '', [['', found.length ? 'Aucune' : 'Aucune (posez une pile de palettes)'], ...found.map(item => [item.id, item.label] as const)]);
@@ -79,6 +80,7 @@ export function partsSection(entity: Entity, update: Update, room?: Room, edit?:
     section.append(pick('Détecte les pièces', 'part', mechanism.part ?? '', [...(only ? [] : [['', 'Non : R-01 ou un véhicule']] as const), ['any', 'Toutes les pièces'], ...shapes]));
     if (!mechanism.part) return section;
     section.append(pick('De couleur', 'partColor', mechanism.partColor ? 'set' : '', [['', 'Toutes les couleurs'], ['set', 'Une couleur']]));
+    section.append(pick('Avec la trace', 'partMark', mechanism.partMark ?? '', [['', 'Peu importe'], ...marks]));
     sensed(mechanism.partColor);
     section.append(hint('Actif tant qu’une de ces pièces est dans son volume, même en partie. Reliez-le à ce qu’il commande : tapis, machine, voyant, compteur.'));
     return section;
@@ -109,6 +111,7 @@ export function partsSection(entity: Entity, update: Update, room?: Room, edit?:
   if (mechanism.type === 'part-station') {
     if (mechanism.passage === 'push') {
       section.append(pick('Pousse', 'part', mechanism.part ?? '', [['', 'Toutes les pièces'], ...shapes]), pick('De couleur', 'partColor', mechanism.partColor ? 'set' : '', [['', 'Toutes les couleurs'], ['set', 'Une couleur']]));
+      section.append(pick('Avec la trace', 'partMark', mechanism.partMark ?? '', [['', 'Peu importe'], ...marks]));
       sensed(mechanism.partColor);
       section.append(hint('Placez-le au-dessus d’un convoyeur, et un second convoyeur derrière lui : les pièces choisies y sont poussées, les autres continuent. Un fil vers sa « marche » le commande aussi.'));
       return done();
@@ -127,6 +130,18 @@ export function partsSection(entity: Entity, update: Update, room?: Room, edit?:
       section.append(count);
       if (mechanism.gather) section.append(hint('Elle prend les pièces une à une, puis travaille la dernière, qui repart à la place de toutes. Sa sortie ne s’allume que pour celle-là.'));
     }
+    if ((mechanism.passage ?? 'stop') === 'stop') {
+      const count = pick('Rend', 'spread', String(mechanism.spread ?? ''), [['', 'Une pièce'], ...Array.from({ length: 11 }, (_, k) => [String(k + 2), `${k + 2} pièces, l’une après l’autre`] as const)]);
+      count.querySelector('select')!.onchange = event => write({ spread: Number((event.target as HTMLSelectElement).value) || undefined });
+      section.append(count);
+      if (mechanism.spread) section.append(hint('Les pièces en plus sont prises parmi celles qui attendent à l’arrivée. S’il en manque, elle en rend moins et la ligne continue.'));
+    }
+    if ((mechanism.passage ?? 'stop') === 'stop' && !mechanism.gather && !mechanism.spread) {
+      const bad = pick('Contrôle', 'reject', String(mechanism.reject ?? ''), [['', 'Toutes bonnes'], ...[2, 3, 4, 5, 6, 8, 10, 15, 20].map(n => [String(n), `Un rebut sur ${n}`] as const)]);
+      bad.querySelector('select')!.onchange = event => write({ reject: Number((event.target as HTMLSelectElement).value) || undefined });
+      section.append(bad);
+      if (mechanism.reject) section.append(hint('La pièce refusée porte une croix rouge. Un pousseur réglé sur cette trace la retire du tapis, un capteur la signale.'));
+    }
     section.append(pick('En ressort', 'shape', mechanism.shape ?? '', [['', 'La même forme'], ...shapes]));
     section.append(pick('Couleur', 'color', mechanism.color ? 'set' : '', [['', 'La même couleur'], ['set', 'Repeinte en']]));
     const select = section.querySelector<HTMLSelectElement>('[data-parts="color"]')!;
@@ -136,7 +151,7 @@ export function partsSection(entity: Entity, update: Update, room?: Room, edit?:
       input.dataset.partsPaint = '';
       select.after(input);
     }
-    section.append(pick('Trace laissée', 'mark', mechanism.mark ?? '', [['', 'Aucune'], ['hole', 'Un trou percé'], ['engraving', 'Une gravure'], ['label', 'Une étiquette'], ['weld', 'Un cordon de soudure'], ['strap', 'Deux feuillards'], ['film', 'Un film'], ['cap', 'Un bouchon vissé']]));
+    section.append(pick('Trace laissée', 'mark', mechanism.mark ?? '', [['', 'Aucune'], ...marks]));
     if (mechanism.mark) section.append(hint('Se voit sur les cubes, les cylindres et les polygones, jusqu’à ce qu’une machine change leur forme.'));
     section.append(hint(mechanism.passage === 'top' ? 'Faites finir un convoyeur au-dessus de la machine : les pièces y tombent, et ressortent sur un second convoyeur qui passe dessous.'
       : mechanism.passage === 'through' ? 'Placez la machine au-dessus d’un convoyeur : les pièces la traversent sans s’arrêter.' : 'Placez la machine au milieu d’un convoyeur : elle arrête chaque pièce qui passe dessous. Tant que son entrée est inactive, elle la garde.'));

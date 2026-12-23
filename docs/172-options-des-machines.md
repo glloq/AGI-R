@@ -83,13 +83,27 @@ Une option de plus, `beacon` : trois lampes sur un mât, derrière ou devant la 
 
 « + Panne à réparer » : la machine s'arrête après dix pièces, sa colonne lumineuse passe au rouge, et R-01 la relance avec le bouton vert posé dessus (`content/line-fault.ts`). Rien de nouveau dans le moteur : le capteur de sortie, un compteur, un comparateur vers « marche », et un bouton qui remet le compteur à zéro. Tout se lit et se change dans Orchestrer, le nombre de pièces compris. Montré sur le lavage de l'atelier des cubes.
 
+## Contrôle et rebuts (lot 24)
+
+Une machine qui arrête les pièces une à une peut en refuser une sur N (champ `reject`, 2 à 20) : la pièce porte une croix rouge (trace `reject`). Un pousseur et un capteur peuvent ne retenir que les pièces qui portent une trace (champ `partMark`) : la croix, mais aussi un trou, une étiquette, un bouchon… Le refus est régulier, sans hasard, pour que l'auteur puisse compter dessus. Ligne prête : « Contrôle et rebuts ».
+
+## Retirer un ajout (lots 22 et 23)
+
+Dans la fiche, chaque ajout est un bouton à deux états : « + » l'ajoute, « ✓ » le retire (`content/machine-additions.ts`).
+
+Supprimer un tapis de sécurité, un bouton d'arrêt, une panne ou une borne qui coupe retire aussi les blocs logiques posés pour lui (`content/line-removal.ts`), et la machine repart avec ce qui la commandait avant. Avant ce lot, sa porte « ET » l'attendait toujours et la ligne restait arrêtée. Seuls les blocs en coulisses qui ne servent qu'à une ligne sont concernés.
+
+## Déballeuse (lot 21)
+
+`carton-opener` fait plusieurs pièces d'une seule : champ `spread` (2 à 12), l'inverse de `gather`. Les pièces en plus viennent de celles qui attendent à l'arrivée, car leur nombre est fixe dans le niveau ; elles sortent une à une. S'il n'en attend plus, la machine en rend moins et la ligne ne se bloque pas. Ligne prête : « Déballer et assembler ».
+
 ## Poste d'assemblage (lot 20)
 
 `part-assembler` prend un bouchon sur sa pile, l'apporte au-dessus de la pièce et le visse (trace `cap`, presque à fleur : les pièces s'empilent toujours à plat). Il ferme la ligne prête « Deux tapis et un bras ».
 
 ## Tapis de sécurité (lot 19)
 
-« + Tapis de sécurité » pose devant la machine un tapis (`safety-mat`, une zone qui se voit) : elle s'arrête tant que R-01 est dessus, et repart seule. Son bord s'éclaire. Posé seul, c'est une zone à relier comme les autres. L'atelier des cubes en a un devant la soudure.
+« + Tapis de sécurité » pose devant la machine un tapis (`safety-mat`, une zone qui se voit) : elle s'arrête tant que R-01 est dessus, et repart seule. Son bord s'éclaire. Un bras peut en avoir un aussi. Posé seul, c'est une zone à relier comme les autres. L'atelier des cubes en a un devant la soudure.
 
 ## Filmeuse (lot 18)
 

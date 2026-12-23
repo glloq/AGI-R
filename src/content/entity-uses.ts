@@ -1,3 +1,4 @@
+import { lineWithout } from './line-removal';
 import { armPlaces } from './parts';
 import { entityUsage, removeEntityReferences } from './animation/edit';
 import type { LogicOpen } from './level-logic';
@@ -107,8 +108,9 @@ export function entityUses(room: Room, ids: ReadonlySet<string>): EntityUse[] {
   return uses;
 }
 
-/** The room without the objects and without what the rest of the level said of them. */
-export function withoutEntities(room: Room, ids: ReadonlySet<string>): Room {
+/** The room without the objects and without what the rest of the level said of them; a production line goes on without them. */
+export function withoutEntities(whole: Room, asked: ReadonlySet<string>): Room {
+  const { room, ids } = lineWithout(whole, asked);
   const next: Room = {
     ...room,
     entities: room.entities.filter(entity => !ids.has(entity.id)),

@@ -31,7 +31,8 @@ export function withCounter(room: Room, id: string): { readonly room: Room; read
   if (typeof found === 'string' && !room.entities.some(entity => entity.id === found)) return found;
   const sensor = typeof found === 'string' ? found : found.sensor;
   const base = typeof found === 'string' ? room : found.room;
-  if (base.links.some(link => link.from === sensor && link.input === 'up')) return 'Les pièces qui sortent de cette machine sont déjà comptées.';
+  // What counts them for a breakdown is not seen on the machine.
+  if (base.links.some(link => link.from === sensor && link.input === 'up' && !base.entities.find(entity => entity.id === link.to)?.backstage)) return 'Les pièces qui sortent de cette machine sont déjà comptées.';
   const used = new Set(base.entities.map(entity => entity.id));
   let counter = `compteur-${id}`.slice(0, 60);
   for (let k = 2, name = counter; used.has(counter); k++) counter = `${name}-${k}`;

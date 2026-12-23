@@ -3413,7 +3413,7 @@ export class World {
   /** The robot's centre (feet height) inside a trigger volume. */
   private inZone(entity: Entity) {
     const zone = entity.mechanism?.type === 'zone' ? entity.mechanism : undefined;
-    if (zone?.part) return this.parts?.inside(entity, zone.part, zone.partColor) ?? false;
+    if (zone?.part) return this.parts?.inside(entity, zone.part, zone.partColor, zone.partMark) ?? false;
     const watched = zone?.vehicle;
     if (watched) {
       return this.vehicles.some(vehicle => {
