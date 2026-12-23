@@ -13,7 +13,7 @@ import { ROUTE_LIMITS } from './route-schema';
 const USUAL: Readonly<Partial<Record<string, readonly PortKind[]>>> = {
   'wash-tunnel': ['power', 'extract', 'water'], 'part-grinder': ['power', 'extract'], 'paint-booth': ['power', 'extract', 'air'], 'heat-tunnel': ['power', 'extract', 'gas'],
   'cool-tunnel': ['power', 'water'], 'polish-tunnel': ['power', 'extract'], 'part-drill': ['power', 'air'], 'laser-marker': ['power', 'extract'], 'part-welder': ['power', 'extract', 'gas'],
-  'carton-packer': ['power', 'air'], 'carton-strapper': ['power', 'air'], 'part-rounder': ['power', 'extract'], 'pallet-wrapper': ['power'], 'part-pusher': ['air'], 'part-gate': ['air'],
+  'carton-packer': ['power', 'air'], 'carton-strapper': ['power', 'air'], 'part-rounder': ['power', 'extract'], 'pallet-wrapper': ['power'], 'part-assembler': ['power', 'air'], 'part-pusher': ['air'], 'part-gate': ['air'],
 };
 /** The points this machine is given when it has none; an arrival of pieces falls by itself. */
 export const usualPorts = (entity: Pick<Entity, 'model' | 'mechanism'>): readonly PortKind[] => (!fittable(entity) || entity.mechanism?.type === 'part-source' ? [] : USUAL[entity.model!] ?? ['power']);

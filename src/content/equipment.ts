@@ -243,6 +243,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       { value: 'kit:part-rounder', label: 'Arrondisseuse', group: LINE },
       { value: 'kit:laser-marker', label: 'Marqueur laser', group: LINE },
       { value: 'kit:part-labeller', label: 'Étiqueteuse', group: LINE },
+      { value: 'kit:part-assembler', label: 'Poste d’assemblage', group: LINE },
       { value: 'kit:carton-packer', label: 'Mise en carton', group: LINE },
       { value: 'kit:carton-strapper', label: 'Cercleuse', group: LINE },
       { value: 'kit:pallet-wrapper', label: 'Filmeuse', group: LINE },

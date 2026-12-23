@@ -83,6 +83,10 @@ Une option de plus, `beacon` : trois lampes sur un mât, derrière ou devant la 
 
 « + Panne à réparer » : la machine s'arrête après dix pièces, sa colonne lumineuse passe au rouge, et R-01 la relance avec le bouton vert posé dessus (`content/line-fault.ts`). Rien de nouveau dans le moteur : le capteur de sortie, un compteur, un comparateur vers « marche », et un bouton qui remet le compteur à zéro. Tout se lit et se change dans Orchestrer, le nombre de pièces compris. Montré sur le lavage de l'atelier des cubes.
 
+## Poste d'assemblage (lot 20)
+
+`part-assembler` prend un bouchon sur sa pile, l'apporte au-dessus de la pièce et le visse (trace `cap`, presque à fleur : les pièces s'empilent toujours à plat). Il ferme la ligne prête « Deux tapis et un bras ».
+
 ## Tapis de sécurité (lot 19)
 
 « + Tapis de sécurité » pose devant la machine un tapis (`safety-mat`, une zone qui se voit) : elle s'arrête tant que R-01 est dessus, et repart seule. Son bord s'éclaire. Posé seul, c'est une zone à relier comme les autres. L'atelier des cubes en a un devant la soudure.

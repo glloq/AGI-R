@@ -37,10 +37,11 @@ export const linePrefabs: Readonly<Record<string, Prefab>> = {
       part({ id: 'polish', label: 'Polissage', position: [-2.7, 0.7, 0], size: [1.2, 1.4, 1], color: '#8a7fb5', solid: true, model: 'polish-tunnel', mechanism: { type: 'part-station', seconds: 2.5, passage: 'through' } }),
       part({ id: 'arm', label: 'Bras de transfert', position: [0, 0.65, 0], size: [0.6, 1.3, 0.6], color: '#e8792b', solid: true, model: 'stacker-arm', mechanism: { type: 'part-arm', onto: ['second'], seconds: 2.6, reach: 1.6, columns: 1, rows: 1, layers: 1 }, fittings: [{ kind: 'cabinet', side: 'front' }] }),
       part({ id: 'wash', label: 'Lavage', position: [2.9, 0.7, 0], size: [1.2, 1.4, 1], color: '#7cc4d8', solid: true, model: 'wash-tunnel', mechanism: { type: 'part-station', seconds: 2.5, passage: 'through' } }),
+      part({ id: 'assembler', label: 'Poste d’assemblage', position: [4.15, 0.85, 0], size: [0.9, 1.7, 1.1], color: '#4a9c9a', solid: true, model: 'part-assembler', mechanism: { type: 'part-station', seconds: 3, mark: 'cap' } }),
       exit('exit', 'Enlèvement des pièces', [4.75, 0.8, 0]),
       part({ id: 'start', label: 'Marche de la ligne', position: [-1.5, 0.7, 0.45], size: [0.16, 0.16, 0.08], color: '#35c46a', solid: false, mechanism: { type: 'switch', initial: true } }),
     ],
-    links: switched('start', 'first', 'second', 'source', 'rounder', 'polish', 'arm', 'wash'),
+    links: switched('start', 'first', 'second', 'source', 'rounder', 'polish', 'arm', 'wash', 'assembler'),
   },
   // The end of a line: cubes by eight on a vehicle that takes them away and comes back by itself.
   'pallet-line': {
