@@ -1,4 +1,4 @@
-# 164 — La table à composants (lots LOGIQUE)
+# 164 — La table à composants (lots LOGIQUE-1, puis CIRCUIT)
 
 Date : 2026-12-23. Demande de greg : un mini-jeu logique avec les portes logiques du kit, « sous forme de table à brancher et placer les composants pour atteindre un résultat à la sortie ». ADR 0236.
 
@@ -34,6 +34,12 @@ Outils › Mini-jeux › « Table à composants » (à part des quatre bornes d'
 | Maître | 4 | 5 | 6 |
 
 - **Autre circuit** (tirage), l'aperçu de la table, **Voir la solution** (dessinée et en mots), **Essayer dans sa fenêtre**.
+- **Résultat à obtenir** (CIRCUIT-2) : « Tiré au sort » (la difficulté ci-dessus) ou « Écrit par moi », qui part du tirage affiché :
+  - **Entrées** : 2, 3 ou 4. En ajouter une ne change pas le résultat, l'enlever le rend.
+  - **Sortie voulue** : une ligne par état des entrées, un clic la passe de 0 à 1.
+  - **Composants du tiroir** : − et + pour ET, OU, OU EX et NON, sept au plus. La plaque a autant d'emplacements que de composants, six au plus.
+  - Le Lab dit aussitôt si c'est **possible** et avec combien de composants, **trop simple** (un fil suffit) ou **impossible**. « Composer le tiroir » met alors les composants du plus court circuit.
+  - Une table impossible est signalée dans « À vérifier ».
 - **Récompense**, comme toute énigme. Avancé : graine, repartir de zéro, le monde continue.
 
 Chaque tirage a une solution, et aucun circuit plus court ne marche avec les composants du tiroir (vérifié au tirage).
@@ -41,7 +47,9 @@ Chaque tirage a une solution, et aucun circuit plus court ne marche avec les com
 ## 4. Dans le code
 
 - `src/content/logic-table.ts` : règles pures (tirage, pose, fils, valeurs, solution).
+- `src/content/logic-solver.ts` (CIRCUIT-2) : le plus court circuit d'un résultat écrit. Recherche exacte à deux et trois entrées (tout résultat y a un tiroir). À quatre, elle s'arrête après 600 000 essais (0,3 s au pire) : le Lab dit alors qu'il n'a pas pu tout essayer.
 - `src/apps/logic-table-game.ts` : le jeu ; `src/apps/logic-table-sheet.ts` : la fiche du Lab.
+- `terminal.circuit.own` : `result` (la colonne « voulu », de haut en bas) et `drawer`. Absent, la table est tirée.
 - `terminal.circuit` : champ facultatif du mécanisme `terminal`, sans montée de schéma.
 - `logic-table` : modèle du kit, lot de décor 38.
 - La fenêtre des mini-jeux accepte un jeu hors catalogue d'arcade (`OwnGame`) : une autre famille (électrique, optique, docs/86 § 11) s'y branchera de la même façon.
@@ -53,6 +61,5 @@ Chaque tirage a une solution, et aucun circuit plus court ne marche avec les com
 
 ## 6. Suite possible
 
-1. **LOGIQUE-2** : l'auteur écrit lui-même le résultat à obtenir et choisit les composants du tiroir ; le Lab dit si c'est possible.
-2. **LOGIQUE-3** : la table 3D montre les vrais composants posés par le joueur, et ses entrées peuvent être de vrais signaux du niveau (interrupteurs, capteurs).
-3. **LOGIQUE-4** : composants à ramasser dans le niveau pour remplir le tiroir ; mémoire et minuterie.
+1. **CIRCUIT-3** : la table 3D montre les vrais composants posés par le joueur, et ses entrées peuvent être de vrais signaux du niveau (interrupteurs, capteurs).
+2. **CIRCUIT-4** : composants à ramasser dans le niveau pour remplir le tiroir ; mémoire et minuterie.
