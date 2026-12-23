@@ -307,8 +307,9 @@ export class ModelRig {
   /**
    * Follows the inputs at `seconds` of simulation. `changed`: the pose differs from the last
    * frame (shadows to redraw); `moving`: it will still change (the view asks for another frame).
+   * `work`: a machine of a production line, whose loops go by the share of its work done.
    */
-  update(input: Signal, value: Signal, seconds: number) {
+  update(input: Signal, value: Signal, seconds: number, work?: { readonly share?: number | undefined }) {
     let moving = false;
     let changed = false;
     for (const state of this.parts) {
@@ -327,7 +328,8 @@ export class ModelRig {
     }
     for (const state of this.clips) {
       let share: number;
-      if (state.clip.input === 'loop') {
+      if (state.clip.input === 'loop' && work) share = work.share ?? state.share;
+      else if (state.clip.input === 'loop') {
         // Repeats while on, from where it stopped; holds still while off.
         if (input === true) {
           state.loopSince ??= seconds;
@@ -480,7 +482,7 @@ export class ImportedModels {
     wrapper.add(copy);
     wrapper.rotation.y = quarters * Math.PI / 2;
     if (entity.tilt) wrapper.rotation.set(entity.tilt[0] * Math.PI / 2, (entity.yaw ?? 0) * Math.PI / 2, entity.tilt[1] * Math.PI / 2, 'ZXY');
-    const moves = entity.mechanism?.type === 'articulated' && manifest !== undefined;
+    const moves = manifest !== undefined && (entity.mechanism?.type === 'articulated' || entity.mechanism?.type === 'part-source' || entity.mechanism?.type === 'part-station');
     const release = template.joined.length ? addJoined(copy, template.joined, moves) : undefined;
     const rig = moves ? new ModelRig(copy, manifest, template.animations, release) : undefined;
     return { object: wrapper, ...(rig && !rig.empty ? { rig } : {}) };

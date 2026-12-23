@@ -8,6 +8,7 @@ import { ACTIVE_GLOW, blinkOn, blinkPhase, blinks, nightGlow } from '../content/
 import { BOOT_SLICE_MS, bootPacing, nextPaint, sliceGap } from '../loading/browser';
 import { castsShadow, drawnInPlay, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, markStanding, receivesShadow, STATIC_ZONE, TURNING_PART, type Indicator } from './kit/scene';
 import { fixedPosters } from '../content/static-entity';
+import { unseenVolume } from '../content/unseen-volumes';
 import { PushedShadows } from './pushed-shadows';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
 import { lampPower, ROBOT_LAMP, robotLampEmitter } from '../runtime/lighting';
@@ -57,8 +58,6 @@ import { BASE_FLOOR, groundAt, isSlope, STEP_HEIGHT, stairSteps, surfaceUnder } 
 /** Lab debug layers (colliders, lights, zones, optics): their module loads when one is first ticked. */
 type DebugModule = typeof import('./debug-layers');
 /** Volumes that only the editor shows: trigger zones and hidden teleports. */
-const volume = (entity: Entity) => (entity.mechanism?.type === 'zone' && !entity.mechanism.pit && !entity.mechanism.checkpoint) || entity.mechanism?.type === 'teleport'
-  || entity.mechanism?.type === 'part-merge' || entity.mechanism?.type === 'part-exit';
 /** A machine of a production line (docs/161): its parts follow what it does. */
 const lineMachine = (entity: Entity) => entity.mechanism?.type === 'part-source' || entity.mechanism?.type === 'part-station' || entity.mechanism?.type === 'part-arm';
 function workOf(entity: Entity, world: World): RigWork | undefined {
@@ -1101,7 +1100,7 @@ export class View {
       const { entity, object } = item;
       // Edit mode shows the document: every entity (hidden markings too) at its authored place.
       // A piece being tried (« Essayer ») stays shown even where the view cuts its wall away.
-      object.visible = (this.editable ? !this.hiddenIds.has(entity.id) && (!this.cutIds.has(entity.id) || this.trials.has(entity.id)) : !volume(entity) && world.visible(entity)) && item.shown !== false;
+      object.visible = (this.editable ? !this.hiddenIds.has(entity.id) && (!this.cutIds.has(entity.id) || this.trials.has(entity.id)) : !unseenVolume(entity) && world.visible(entity)) && item.shown !== false;
       // An animated visual is where its animation puts it (an entity being dragged in the editor comes first).
       let [x, y, z] = this.editable ? item.place ?? entity.position : item.place ?? world.position(entity);
       const dragged = this.editable ? this.previews.get(entity.id) : undefined;
@@ -1264,7 +1263,7 @@ export class View {
       if (item.rig && !item.posed) {
         // Parts and clips follow the inputs over simulation time (deterministic, visual only).
         const value = world.inputValue(entity.id, 'value');
-        const { changed, moving } = item.rig.update(world.active(entity.id), value, world.seconds);
+        const { changed, moving } = item.rig.update(world.active(entity.id), value, world.seconds, workOf(entity, world));
         if (moving) this.changes++;
         if (changed) {
           this.shadowMoved(entity, object);
@@ -1703,7 +1702,7 @@ export class View {
   censusRoots() {
     return {
       entities: [...this.dynamic, ...this.packed]
-        .filter(item => !volume(item.entity) && drawnInPlay(item.entity))
+        .filter(item => !unseenVolume(item.entity) && drawnInPlay(item.entity))
         .map(item => ({ id: item.entity.id, object: item.object })),
       global: [
         { id: 'robot', label: 'Robot R-01', object: this.robot as T.Object3D },
@@ -2126,7 +2125,7 @@ export class View {
       this.scene.add(marker.object);
       return true;
     }
-    if (volume(entity)) {
+    if (unseenVolume(entity)) {
       // Trigger volumes and hidden teleports (PL-11) are invisible in play; the editor shows a
       // translucent box with its edges (purple for a teleport).
       const colour = entity.mechanism?.type === 'teleport' ? 0xc58cff : 0x4cd9ff;
@@ -2754,7 +2753,7 @@ export class View {
     camera.updateMatrixWorld();
     const marks: T.Object3D[] = [this.gizmo.group, this.selection, this.ghost, this.wires, this.guides, this.handles, this.jumps, this.aims, this.robotGhosts, ...(this.pivot ? [this.pivot.group] : []),
       // The volumes only the editor shows: trigger zones, hidden teleports.
-      ...this.dynamic.filter(({ entity }) => volume(entity)).map(({ object }) => object)];
+      ...this.dynamic.filter(({ entity }) => unseenVolume(entity)).map(({ object }) => object)];
     const shown = marks.filter(mark => mark.visible);
     const walls = this.dynamic.filter(({ entity, object }) => !object.visible && this.cutIds.has(entity.id) && !this.hiddenIds.has(entity.id));
     for (const mark of shown) mark.visible = false;

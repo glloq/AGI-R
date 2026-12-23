@@ -5,6 +5,9 @@ import { movingSections } from '../src/content/moving-catalog';
 import { loadKitAssets } from '../src/rendering/kit/decor-lots';
 import { assemblyKitAssets, assetFromAssembly } from '../src/rendering/mesh-asset/assembly-source';
 import { motionOf, placedAssemblies, prefabEntities } from '../src/content/assembly-motion';
+import { kitAssetFor } from '../src/content/asset-kit';
+import { isMovingMachine } from '../src/content/moving-machines';
+import { isDetectionZone } from '../src/apps/view-aids-pref';
 import type { Entity } from '../src/content/room';
 
 /** Assemblages animés dans Meshs (lot MA-1): a catalogue assembly becomes one mechanism asset. */
@@ -17,6 +20,29 @@ async function convert(key: string) {
 }
 
 describe('assemblage animé → mécanisme', () => {
+  test('the ready production line: its machines move, the exit volume makes no blue box (MESHS-9)', async () => {
+    const entities = prefabEntities('part-line');
+    const { asset, notes } = await convert('part-line');
+    // « Zones de détection » of the 3D view hides it, nothing else of the line.
+    expect(entities.filter(isDetectionZone).map(entity => entity.mechanism?.type)).toEqual(['part-exit']);
+    expect(asset.nodes.map(node => node.label)).not.toContain('Enlèvement des pièces');
+    expect(notes.join(' ')).toMatch(/zone/);
+    // The two flaps of the chute and the ram of the press, each in the cycle of its machine.
+    expect(asset.config.parts).toHaveLength(3);
+    expect(asset.config.clips.map(clip => clip.parts.length)).toEqual([2, 1]);
+    const placed = entities.find(entity => entity.id === 'press')!;
+    const press = asset.nodes.find(node => node.label === placed.label)!;
+    expect(press.kind).toBe('group');
+    expect(press.position[1]).toBeCloseTo(0, 3);
+    const body = asset.nodes.find(node => node.parent === press.id && node.label === 'Corps')!;
+    const heights = body.mesh!.positions.filter((_, i) => i % 3 === 1);
+    expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(placed.size[1] * 0.8);
+    // The ram goes down in the space of the assembly.
+    const ram = asset.config.parts.find(part => part.kind === 'slide')!;
+    const at = (share: number) => transformPoint(posedMatrices(asset, new Map([[ram.id, share]])).get(ram.node)!, [0, 0, 0])[1];
+    expect(Math.abs(at(1) - at(0))).toBeGreaterThan(0.1);
+  });
+
   test('a hinged office door turns about its hinge line, toward its side', async () => {
     const { asset, notes } = await convert('door-office');
     expect(asset.config.role).toBe('articulated');
@@ -39,14 +65,14 @@ describe('assemblage animé → mécanisme', () => {
     expect(Math.min(...asset.nodes.filter(node => !node.parent).map(node => node.position[1]))).toBeGreaterThanOrEqual(0);
   });
 
-  test('every animated assembly of the catalogue converts, with at least one moving part when it moves rigidly', async () => {
+  test('every animated assembly of the catalogue converts, with at least one moving part when it moves rigidly or holds a machine', async () => {
     const keys = movingSections().flatMap(section => section.items.flatMap(item => (Array.isArray(item) ? item : [item]))).filter((value): value is string => typeof value === 'string' && value.startsWith('prefab:')).map(value => value.slice(7))
       // The yellow arm alone (BRAS-JAUNE): a file of the game, opened by its own rig (bras-jaune.test.ts).
       .filter(key => key !== 'robot-arm');
     expect(keys.length).toBeGreaterThan(10);
     for (const key of keys) {
       const { asset } = await convert(key);
-      const rigid = prefabEntities(key).some(entity => motionOf(entity));
+      const rigid = prefabEntities(key).some(entity => motionOf(entity) || isMovingMachine(kitAssetFor(entity)));
       expect(asset.config.parts.length > 0, key).toBe(rigid);
     }
   });

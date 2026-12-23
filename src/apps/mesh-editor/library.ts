@@ -15,6 +15,7 @@ import { movingSections } from '../../content/moving-catalog';
 import { prefabLibrary } from '../../content/prefabs';
 import { dressings } from '../../content/dressed-prefabs';
 import { kitGameSetup } from '../../content/pieces';
+import { MOVING_MACHINES, isMovingMachine, type MovingMachine } from '../../content/moving-machines';
 import { assetKind } from './kind';
 import type { MeshAsset } from '../../content/mesh-asset';
 
@@ -45,6 +46,8 @@ export interface LibraryActions {
   riggedArm(): void;
   /** The game's yellow robot arm (the one of Complexe's animations), its six liaisons ready (lot BRAS-JAUNE). */
   yellowArm(): void;
+  /** A machine of the line or a mobile robot of the kit, its moving parts and its cycle ready (MESHS-9). */
+  machine(id: MovingMachine): void;
   /** Panneau image (lot MR-6): an image of the Lab's store, or a new one imported into it. */
   pickImage(): Promise<PickedImage | undefined>;
   /** A shape added at once, its settings in a window over the view (docs/128). */
@@ -197,6 +200,12 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
     if (picked) model.addPanel({ kind: 'image', texture: picked.id }, panelFor(picked.width, picked.height), `Panneau ${picked.label}`.slice(0, 40));
   }
 
+  /** MESHS-9: a machine or robot that moves opens as a mechanism, wherever it is listed. */
+  function machineItem(id: MovingMachine) {
+    const { label } = kitAssets[id];
+    return item(label, () => { remember(`machine:${id}`); actions.machine(id); }, `${label} : un nouveau mécanisme, ses pièces mobiles et son mouvement du jeu (onglet à part)`, { meshMachine: id }, `kit:${id}`);
+  }
+
   function kitItem(id: KitAssetId, where = false) {
     const control = item(kitAssets[id].label, () => { remember(`kit:${id}`); void addKit(id); }, `${kitAssets[id].label} (${kitGroupOf(id) || kitAssets[id].category}) : une copie éditable, au sol`, { meshKit: id }, `kit:${id}`);
     if (where) {
@@ -250,6 +259,7 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
       ...kitAssetIds.map(id => ({ key: `kit:${id}`, label: kitAssets[id].label, where: `${kitGroupOf(id)} ${kitAssets[id].category} kit`, source: 'kit' as const, kind: 'object' as const, make: () => kitItem(id, true) })),
       ...Object.keys(dressings).filter(key => !dressings[key]!.base.startsWith('form:')).map(key => ({ key: `assembly:${key}`, label: prefabLibrary[key]!.label, where: 'Mobilier garni assemblage d’objets fixes meuble kit', source: 'kit' as const, kind: 'assembly' as const, make: () => assemblyItem(key) })),
       ...animatedAssemblies().filter(key => key !== 'robot-arm').map(key => ({ key: `assembly:${key}`, label: prefabLibrary[key]!.label, where: 'Assemblages animés mécanisme porte kit', source: 'kit' as const, kind: 'animated' as const, make: () => assemblyItem(key) })),
+      ...MOVING_MACHINES.map(id => ({ key: `machine:${id}`, label: kitAssets[id].label, where: 'Machines et robots qui bougent mécanisme ligne de production usine kit', source: 'kit' as const, kind: 'animated' as const, make: () => machineItem(id) })),
       { key: 'rigged:yellow-arm', label: 'Bras robotique jaune', where: 'Assemblages animés mécanisme bras robot articulé liaison jaune animations kit industrie', source: 'kit' as const, kind: 'animated' as const, make: () => yellowArmItem() },
       { key: 'rigged:robot-arm', label: 'Bras robotisé articulé', where: 'Assemblages animés mécanisme bras robot articulé liaison kit', source: 'kit' as const, kind: 'animated' as const, make: () => riggedArmItem() },
       ...library.list.map(record => ({ key: `mine:${record.id}`, label: record.asset.label, where: 'Mes créations', source: 'mine' as const, kind: kindOf(record.asset), make: () => mineRow(record) })),
@@ -258,12 +268,16 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
   }
 
   async function addKit(id: KitAssetId) {
+    // A machine or a robot, nothing begun: in its moving parts, as from « Animés » (greg: « beaucoup ne bouge pas »).
+    const moves = isMovingMachine(id);
+    if (moves && !model.asset.nodes.length) return actions.machine(id);
     try {
       // Decor objects of the kit load on demand (ADR 0106): this one first, if it is not yet.
       const [{ editableFromKit }, { loadKitAssets }] = await Promise.all([import('../../rendering/mesh-asset/kit-source'), import('../../rendering/kit/decor-lots')]);
       await loadKitAssets([id]);
       const made = editableFromKit(id, hex(model.color));
       model.addKit(made.mesh, made.label, made.indicator, kitGameSetup(id));
+      if (moves) actions.status(`« ${kitAssets[id].label} » ajoutée d’un seul bloc, sans mouvement : « Animés » l’ouvre avec ses pièces mobiles.`);
     } catch (error) {
       actions.status(describeError(error));
     }
@@ -311,7 +325,7 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
       // Named by their key, not by the attributes of their own section: one control per entry.
       const items = recent.map(key => all.get(key)).filter(entry => entry !== undefined).map(entry => {
         const control = entry.make();
-        for (const name of ['meshPrimitive', 'meshKit', 'meshAsset', 'meshModel', 'meshPanel', 'meshAssembly', 'meshRiggedArm']) delete control.dataset[name];
+        for (const name of ['meshPrimitive', 'meshKit', 'meshAsset', 'meshModel', 'meshPanel', 'meshAssembly', 'meshRiggedArm', 'meshMachine']) delete control.dataset[name];
         control.dataset.meshRecent = entry.key;
         return control;
       });
@@ -351,6 +365,7 @@ export function mountLibrary(model: MeshEditorModel, library: AssetLibrary, acti
     if (kind === 'animated' && shows('kit')) {
       // Lot MA-1: the catalogue's animated assemblies (ready doors, hatches, lifts…), as mechanisms.
       const assemblies = animatedAssemblies();
+      parts.push(section('machines', 'Machines et robots du kit', MOVING_MACHINES.map(machineItem)));
       parts.push(section('assemblies', 'Assemblages animés du kit', [yellowArmItem(), riggedArmItem(), ...assemblies.filter(key => key !== 'robot-arm').map(assemblyItem)]));
     }
     if (kind === 'assembly' && shows('kit')) {

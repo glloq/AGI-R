@@ -181,7 +181,7 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
     zonesButton.disabled = !zones;
     zonesButton.setAttribute('aria-pressed', String(aids.zones));
     zonesButton.title = !zones ? 'Zones de détection : le niveau n’en a pas'
-      : aids.zones ? `Zones de détection montrées (${zones}) : les volumes qui repèrent R-01, invisibles dans le jeu. Cliquer pour les cacher`
+      : aids.zones ? `Zones de détection montrées (${zones}) : les volumes qui repèrent R-01 ou les pièces d’une ligne, invisibles dans le jeu. Cliquer pour les cacher`
         : `Zones de détection cachées (${zones}) dans l’éditeur ; elles marchent toujours, et celle qu’on choisit dans l’arborescence reste montrée. Cliquer pour les montrer`;
     infoButton.setAttribute('aria-pressed', String(aids.info));
     infoButton.title = aids.info

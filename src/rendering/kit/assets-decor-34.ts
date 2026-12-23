@@ -19,7 +19,7 @@ const green = rgb('#35c46a');
 const rubber = rgb('#23282c');
 
 /** What a robot is doing, read from the way it moved since the last picture. */
-interface Motion {
+export interface Motion {
   /** Metres gone forward (negative: backing up) and radians turned, since the start. */
   forward: number;
   turned: number;
@@ -31,9 +31,9 @@ interface Motion {
   speed: number;
   seconds: number;
 }
-const REST: Motion = { forward: 0, turned: 0, going: 0, air: 0, speed: 0, seconds: 0 };
+export const REST: Motion = { forward: 0, turned: 0, going: 0, air: 0, speed: 0, seconds: 0 };
 
-interface Model {
+export interface Model {
   /** Size it is modelled at (m): width, height, depth. */
   readonly size: Vec3;
   /** Its parts, each in the frame of its own joint. */
@@ -256,10 +256,11 @@ const drone: Model = {
 const ROTORS = [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const;
 const whole = new Matrix4();
 
-const models = { agv, 'robot-vacuum': vacuum, quadruped, drone } as const;
+/** Read by Meshs too (`mesh-asset/machine-source.ts`), which opens them in their moving parts. */
+export const models = { agv, 'robot-vacuum': vacuum, quadruped, drone } as const;
 
 /** Into the box of the object: scaled whole, standing on its base (the box is centred). */
-const scaleOf = ({ size: [w, h, d] }: Model, size: Vec3) => Math.min(size[0] / w, size[1] / h, size[2] / d);
+export const scaleOf = ({ size: [w, h, d] }: Model, size: Vec3) => Math.min(size[0] / w, size[1] / h, size[2] / d);
 
 const still = (model: Model): Builder => ({ body }, { size, color }) => {
   const parts = model.build(color);
