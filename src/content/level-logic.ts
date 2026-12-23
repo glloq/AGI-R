@@ -359,8 +359,17 @@ function ruleLine(room: LogicRoom, sentence: Sentence, group: string): LogicLine
   const target = room.entities.find(entity => entity.id === sentence.edge.to);
   // The controller of an animation is a block: the objects the animation moves are what it commands.
   if (target && !isLogic(target.mechanism?.type ?? '')) objects.set(target.id, new Set(['commands']));
-  const source = room.entities.find(entity => entity.id === sentence.source);
-  if (source && !isLogic(source.mechanism?.type ?? '')) objects.set(source.id, new Set([...(objects.get(source.id) ?? []), 'listens']));
+  // The objects that decide, behind the blocks the sentence reads through: two levers and a gate (LIENS-29).
+  const seen = new Set<string>();
+  const origins = (id: string) => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    const source = room.entities.find(entity => entity.id === id);
+    if (!source) return;
+    if (isLogic(source.mechanism?.type ?? '')) for (const link of room.links) { if (link.to === id) origins(link.from); }
+    else if (id !== target?.id) objects.set(id, new Set([...(objects.get(id) ?? []), 'listens']));
+  };
+  origins(sentence.source);
   const memories = new Set<string>((room.memories ?? []).some(memory => memory.id === sentence.source) ? [sentence.source] : []);
   return {
     system: 'rule', key: `${sentence.edge.to}/${sentence.edge.input}`, label: sentence.does, detail: sentence.when.replace(/^Quand /, 'tant que '),
