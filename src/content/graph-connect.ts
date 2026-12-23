@@ -1,3 +1,4 @@
+import { leadOfBelt } from './belt-lead';
 import { ports } from './room';
 import { inputName, refusal } from './wiring-graph';
 import { objectActions, objectTriggers, type Choice, type ReactionRoom } from './reaction-words';
@@ -31,7 +32,7 @@ export function graphConnection(room: ReactionRoom & Parameters<typeof refusal>[
   }
   return {
     wires, refused: wires.length ? undefined : refused ?? 'Cet objet n’a pas d’entrée.',
-    when: objectTriggers(source, room)[0], does: objectActions(room, target)[0],
+    when: objectTriggers(source, room)[0], does: objectActions(room, leadOfBelt(room, target) ?? target)[0],
   };
 }
 

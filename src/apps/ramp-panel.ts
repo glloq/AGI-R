@@ -2,6 +2,8 @@ import type { Entity, Room } from '../content/room';
 import type { BeltStyle } from '../content/conveyor-look';
 import { beltLookRow } from './belt-look-panel';
 import { hooked, platformAtTop, RAMP_SIDES, RAMP_STEEPNESS, rampFor, rampsOf, runAxis, sideOfSlope, steepnessOf, withRampShape, withSlope, type RampSide } from '../content/platform-ramps';
+import { withBeltLead } from '../content/belt-lead';
+import { commandRow } from './conveyor-panel';
 import { beltLine, extendBelt, flowOf, sideOfFlow, withLineSpeed, withLineStyle } from '../content/belt-chain';
 import { extendedPath, holdsOn, MAX_PARTS, PATH_RISE, PATH_STEP, pathLine, pathPoints, withPathPoints } from '../content/platform-path';
 import { el } from './dom';
@@ -226,6 +228,10 @@ export function beltSection(entity: Entity, update: Update, room: Room | undefin
   reverse.dataset.beltReverse = '';
   reverse.onclick = () => edit(current => withLineSpeed(current, entity, { reverse: true }));
   section.append(reverse);
+  if (line.length > 1) {
+    const led = line.slice(1).every(belt => belt.mechanism?.type === 'conveyor' && belt.mechanism.lead === line[0]!.id);
+    section.append(commandRow(led, together => edit(current => withBeltLead(current, line.map(belt => belt.id), together), entity.id)));
+  }
   return section;
 }
 

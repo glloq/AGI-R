@@ -61,6 +61,18 @@ test('Plateformes › Tapis : convoyeur tracé par points, coin à angle droit e
   const spare = right.locator('[data-spare-inputs]');
   await expect(spare).not.toHaveAttribute('open');
   await expect(spare.locator('[data-connection-input="reverse"]')).toContainText('« inverser »');
+  // TAPIS-4: one command for the whole line; another piece says who commands it, until set apart.
+  await selectEntity(page, 'convoyeur-1-2');
+  await expect(right.locator('[data-connection-lead="convoyeur-1-1"]')).toBeVisible();
+  await expect(right.locator('[data-connection-input], [data-field="on"]')).toHaveCount(0);
+  await right.locator('[data-belt-command="piece"]').click();
+  await expect(right.locator('[data-belt-command="piece"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(right.locator('[data-connection-lead]')).toHaveCount(0);
+  await expect(right.locator('[data-connection-input="in"]')).toBeVisible();
+  await right.locator('[data-belt-command="line"]').click();
+  await expect(right.locator('[data-belt-command="line"]')).toHaveAttribute('aria-pressed', 'true');
+  await right.locator('[data-connection-lead] button').click();
+  await expect(right.locator('[data-field="on"]')).toBeVisible();
   // TAPIS-3: from its sheet, back to its points, whatever the left column shows.
   await openTool(left, 'industry');
   await expect(left.locator('[data-equipment-model="conveyor"]')).toHaveCount(0);

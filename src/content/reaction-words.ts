@@ -1,5 +1,6 @@
 import { inputHeld } from './approach-door';
 import { logicMechanisms } from './asset-kit';
+import { leadOfBelt } from './belt-lead';
 import type { Animations } from './animation/schema';
 import { cueLabels, robotActionLabels } from './animation/words';
 import { behaviours } from './animation/behaviours';
@@ -106,6 +107,8 @@ export function commandableInputs(room: ReactionRoom, entity: Pick<Entity, 'id' 
   if (!entity.mechanism || isLogic(entity.mechanism.type)) return [];
   // A lift's landing doors and lamps (lot ASC-1) follow its cabin: nothing else commands them.
   if (room.entities.some(item => item.mechanism?.type === 'elevator' && item.mechanism.landings?.some(ids => ids.includes(entity.id)))) return [];
+  // TAPIS-4: the pieces of a belt line are commanded by its first one.
+  if (leadOfBelt(room, entity)) return [];
   const inputs = ports[entity.mechanism.type].inputs ?? {};
   return Object.entries(inputs).filter(([input]) => !inputHeld(room, entity.id, input));
 }

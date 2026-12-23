@@ -292,6 +292,11 @@ export function copyEntities(sources: readonly Entity[], taken: ReadonlySet<stri
       if (ids.has(source.parent)) copy.parent = ids.get(source.parent);
       else if (!taken.has(source.parent)) delete copy.parent;
     }
+    if (copy.mechanism?.type === 'conveyor' && copy.mechanism.lead !== undefined) {
+      const lead = ids.get(copy.mechanism.lead);
+      if (lead) copy.mechanism.lead = lead;
+      else delete copy.mechanism.lead;
+    }
     if (source.mount) {
       if (ids.has(source.mount)) copy.mount = ids.get(source.mount);
       else if (!taken.has(source.mount)) delete copy.mount;

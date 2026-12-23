@@ -2027,6 +2027,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         flush();
         const current = editor.document;
         if (current) editor.commit(change(current), select ?? entity.id);
+        // A button just pressed still has the focus: its sheet shows the new state all the same (TAPIS-4).
+        if (document.activeElement instanceof HTMLButtonElement && (container.contains(document.activeElement) || actions.planSlot?.contains(document.activeElement))) void render(true);
       }, actions.animate ? clip => actions.animate!(clip) : undefined, actions.openBelt);
       // A door of the plan, whichever of its parts was clicked: its settings first (greg 2026-12-17).
       const planDoor = planDoorSection(room, entity);

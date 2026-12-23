@@ -1,3 +1,4 @@
+import { leadOfBelt } from './belt-lead';
 import { inputHeld } from './approach-door';
 import { ports, type Room } from './room';
 
@@ -55,7 +56,8 @@ export function entityConnections(room: Room, id: string): EntityConnections | u
     type,
     targets: room.links.flatMap((link, index) => link.from === id ? [{ index, id: link.to, label: label(link.to), input: link.input }] : []),
     candidates: room.entities.flatMap(item => {
-      if (item.id === id || !item.mechanism) return [];
+      // The pieces of a belt line are commanded by its first one (TAPIS-4).
+      if (item.id === id || !item.mechanism || leadOfBelt(room, item)) return [];
       return Object.entries(ports[item.mechanism.type].inputs ?? {})
         .filter(([name, kind]) => kind === type && !inputHeld(room, item.id, name))
         .map(([name]) => ({ value: `${item.id}/${name}`, label: name === 'in' ? item.label : `${item.label} (${name})` }));

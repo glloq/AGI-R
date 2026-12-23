@@ -21,6 +21,7 @@ import { linkedToNew } from '../content/link-next';
 import { commandFrom, freeTargets, sharedTargets, shownWires, stepsOf } from '../content/command-from';
 import { ambianceCost, ambianceOf, ambiancePresets, ambianceRefusal, setAmbiance, type AmbianceMode } from '../content/ambiance';
 import { laserTargets, objectActions, objectTriggers, reactionObjects, reactionsCommanding, reactionsOf, roleWords, startsReactions } from '../content/reaction-words';
+import { leadOfBelt } from '../content/belt-lead';
 import { ports, type Entity, type Room } from '../content/room';
 import { fitPhysics } from '../content/physics-materials';
 import { roomSchema } from '../content/room-migrations';
@@ -1135,7 +1136,9 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     }
     body.replaceChildren(...rows);
   }
-  function showReactions(current: Entity | undefined) {
+  function showReactions(picked: Entity | undefined) {
+    // A piece of a belt line shows what commands the whole line (TAPIS-4).
+    const current = draft && picked ? leadOfBelt(draft, picked) ?? picked : picked;
     const box = q<HTMLElement>('[data-object-reactions]');
     const usable = draft && current && host.reactions && [...reactionObjects(draft), ...laserTargets(draft)].some(item => item.id === current.id);
     box.hidden = !usable;
@@ -1234,7 +1237,18 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const targets = (wiring?.output?.targets ?? []).filter(target => !current!.id.startsWith('plan-door-') || target.id !== current!.id.replace('plan-door-', 'plan-leaf-'));
     const rows: HTMLElement[] = [];
     const spare: HTMLElement[] = [];
-    for (const input of wiring?.inputs ?? []) {
+    // TAPIS-4: a piece of a belt line takes its orders from the first one; its own inputs would only repeat them.
+    const lead = draft && current ? leadOfBelt(draft, current) : undefined;
+    if (lead) {
+      const row = document.createElement('div');
+      row.className = 'connection-row';
+      row.dataset.connectionLead = lead.id;
+      const text = document.createElement('span');
+      text.append('Commandé avec toute la ligne par ', goTo(lead.id, lead.label));
+      row.append(text);
+      rows.push(row);
+    }
+    for (const input of lead ? [] : wiring?.inputs ?? []) {
       const name = input.name === 'in' ? 'Entrée' : `Entrée « ${inputName(input.name)} »`;
       let row: HTMLElement;
       // An input held by reactions has them as its only master: no wire is offered (docs/45, ADR 0078).

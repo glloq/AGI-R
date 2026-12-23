@@ -103,7 +103,7 @@ export function mountConveyorTool(host: ConveyorHost) {
     }
     const id = nextLineId(room);
     const next: ConveyorLine = { id, points, width, speed, ...(sides === 'bare' ? {} : { sides }), ...(look === 'chevron' ? {} : { look }) };
-    if (commit(next, `${id}-1`)) say(`Tapis posé : ${points.length - 1} tronçon(s), chacun commandé à part dans « Orchestrer ».`, 'info');
+    if (commit(next, `${id}-1`)) say(`Tapis posé : ${points.length - 1} tronçon${points.length > 2 ? 's, commandés ensemble' : ', commandé'} dans « Orchestrer ».`, 'info');
     render();
   }
 
