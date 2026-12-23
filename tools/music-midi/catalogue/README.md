@@ -1,6 +1,6 @@
 # Catalogue MIDI d’AGI-R
 
-59 boucles et 79 signaux joués une fois. Les 138 fichiers originaux totalisent 198 727 octets, sans aucun échantillon audio. Ces sources sont hors du jeu et du bundle : ce catalogue n’apparaît pas automatiquement dans le Lab.
+67 boucles et 79 signaux joués une fois. Les 146 fichiers originaux totalisent 272 579 octets, sans aucun échantillon audio. Ces sources sont hors du jeu et du bundle : ce catalogue n’apparaît pas automatiquement dans le Lab.
 
 ## Importer
 
@@ -175,3 +175,18 @@ Six boucles longues à quatre pistes : chronomètre, cadence mécanique asymétr
 | [Contrôle inopiné](12-stress-tension/controle-inopine.mid) | Stress · Discrétion · tension procédurale | 112 | Boucle |
 | [Présence hostile](12-stress-tension/presence-hostile.mid) | Stress · Tension sourde · menace robotique | 92 | Boucle |
 | [Calcul critique](12-stress-tension/calcul-critique.mid) | Stress · 5/4 · énigme sous pression | 126 | Boucle |
+
+## Sous pression (lot 4 — propositions à écouter)
+
+Huit boucles de stress à quatre pistes : électro industrielle, oppression cardiaque, inspection, robotique 7/8, orchestre mécanique 6/8, alarme, énigme 5/4 et breakbeat. [Scores compacts](13-sous-pression/scores-agir.json) et [guide](13-sous-pression/README.md).
+
+| Morceau | Famille | BPM | Lecture |
+|---|---|---:|---|
+| [Sur-régime](13-sous-pression/sur-regime.mid) | Stress · Électro industrielle · accélération | 166 | Boucle |
+| [L’Étau](13-sous-pression/etau.mid) | Stress · Battement sourd · oppression | 100 | Boucle |
+| [Sous surveillance](13-sous-pression/sous-surveillance.mid) | Stress · Inspection · stress discret | 120 | Boucle |
+| [La Course des relais](13-sous-pression/course-relais.mid) | Stress · 7/8 · robotique nerveuse | 174 | Boucle |
+| [Décompression critique](13-sous-pression/decompression-critique.mid) | Stress · 6/8 · orchestre mécanique | 132 | Boucle |
+| [Alarme muette](13-sous-pression/alarme-muette.mid) | Stress · Techno sombre · menace imminente | 150 | Boucle |
+| [Le Test impossible](13-sous-pression/test-impossible.mid) | Stress · 5/4 · pression cognitive | 132 | Boucle |
+| [Déraillement général](13-sous-pression/deraillement.mid) | Stress · Breakbeat · panique | 182 | Boucle |

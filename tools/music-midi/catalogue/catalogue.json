@@ -3726,6 +3726,262 @@
         }
       ],
       "score": "12-stress-tension/scores-agir.json"
+    },
+    {
+      "id": "sur-regime",
+      "titre": "Sur-régime",
+      "famille": "Stress · Électro industrielle · accélération",
+      "fichier": "13-sous-pression/sur-regime.mid",
+      "bpm": 166,
+      "temps": 160,
+      "pistes": 4,
+      "octets": 12769,
+      "lecture": "boucle",
+      "styleLab": "console",
+      "echo": 0.045,
+      "arrangement": [
+        {
+          "instrument": "meneur",
+          "volume": 0.82
+        },
+        {
+          "instrument": "orgue",
+          "volume": 0.64
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.98
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.79
+        }
+      ],
+      "score": "13-sous-pression/scores-agir.json"
+    },
+    {
+      "id": "etau",
+      "titre": "L’Étau",
+      "famille": "Stress · Battement sourd · oppression",
+      "fichier": "13-sous-pression/etau.mid",
+      "bpm": 100,
+      "temps": 128,
+      "pistes": 4,
+      "octets": 4337,
+      "lecture": "boucle",
+      "styleLab": "atelier",
+      "echo": 0.1,
+      "arrangement": [
+        {
+          "instrument": "cloche",
+          "volume": 0.66
+        },
+        {
+          "instrument": "cordes",
+          "volume": 0.61
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.99
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.77
+        }
+      ],
+      "score": "13-sous-pression/scores-agir.json"
+    },
+    {
+      "id": "sous-surveillance",
+      "titre": "Sous surveillance",
+      "famille": "Stress · Inspection · stress discret",
+      "fichier": "13-sous-pression/sous-surveillance.mid",
+      "bpm": 120,
+      "temps": 128,
+      "pistes": 4,
+      "octets": 6105,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.07,
+      "arrangement": [
+        {
+          "instrument": "marimba",
+          "volume": 0.83
+        },
+        {
+          "instrument": "piano",
+          "volume": 0.77
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.87
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.53
+        }
+      ],
+      "score": "13-sous-pression/scores-agir.json"
+    },
+    {
+      "id": "course-relais",
+      "titre": "La Course des relais",
+      "famille": "Stress · 7/8 · robotique nerveuse",
+      "fichier": "13-sous-pression/course-relais.mid",
+      "bpm": 174,
+      "temps": 140,
+      "pistes": 4,
+      "octets": 10849,
+      "lecture": "boucle",
+      "styleLab": "console",
+      "echo": 0.045,
+      "arrangement": [
+        {
+          "instrument": "console",
+          "volume": 0.74
+        },
+        {
+          "instrument": "marimba",
+          "volume": 0.81
+        },
+        {
+          "instrument": "triangle",
+          "volume": 0.94
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.76
+        }
+      ],
+      "score": "13-sous-pression/scores-agir.json"
+    },
+    {
+      "id": "decompression-critique",
+      "titre": "Décompression critique",
+      "famille": "Stress · 6/8 · orchestre mécanique",
+      "fichier": "13-sous-pression/decompression-critique.mid",
+      "bpm": 132,
+      "temps": 120,
+      "pistes": 4,
+      "octets": 8737,
+      "lecture": "boucle",
+      "styleLab": "atelier",
+      "echo": 0.075,
+      "arrangement": [
+        {
+          "instrument": "meneur",
+          "volume": 0.79
+        },
+        {
+          "instrument": "orgue",
+          "volume": 0.73
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.96
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.73
+        }
+      ],
+      "score": "13-sous-pression/scores-agir.json"
+    },
+    {
+      "id": "alarme-muette",
+      "titre": "Alarme muette",
+      "famille": "Stress · Techno sombre · menace imminente",
+      "fichier": "13-sous-pression/alarme-muette.mid",
+      "bpm": 150,
+      "temps": 128,
+      "pistes": 4,
+      "octets": 9297,
+      "lecture": "boucle",
+      "styleLab": "atelier",
+      "echo": 0.06,
+      "arrangement": [
+        {
+          "instrument": "cloche",
+          "volume": 0.72
+        },
+        {
+          "instrument": "orgue",
+          "volume": 0.7
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.96
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.73
+        }
+      ],
+      "score": "13-sous-pression/scores-agir.json"
+    },
+    {
+      "id": "test-impossible",
+      "titre": "Le Test impossible",
+      "famille": "Stress · 5/4 · pression cognitive",
+      "fichier": "13-sous-pression/test-impossible.mid",
+      "bpm": 132,
+      "temps": 120,
+      "pistes": 4,
+      "octets": 8465,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.065,
+      "arrangement": [
+        {
+          "instrument": "marimba",
+          "volume": 0.88
+        },
+        {
+          "instrument": "piano",
+          "volume": 0.75
+        },
+        {
+          "instrument": "basse",
+          "volume": 0.93
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.58
+        }
+      ],
+      "score": "13-sous-pression/scores-agir.json"
+    },
+    {
+      "id": "deraillement",
+      "titre": "Déraillement général",
+      "famille": "Stress · Breakbeat · panique",
+      "fichier": "13-sous-pression/deraillement.mid",
+      "bpm": 182,
+      "temps": 160,
+      "pistes": 4,
+      "octets": 13293,
+      "lecture": "boucle",
+      "styleLab": "console",
+      "echo": 0.05,
+      "arrangement": [
+        {
+          "instrument": "meneur",
+          "volume": 0.83
+        },
+        {
+          "instrument": "piano",
+          "volume": 0.73
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 0.97
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.8
+        }
+      ],
+      "score": "13-sous-pression/scores-agir.json"
     }
   ]
 }
