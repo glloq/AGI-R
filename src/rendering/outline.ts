@@ -414,7 +414,7 @@ export class Outlines {
    * hull, one draw call, for those that take ink (the batches of the room shell are marked
    * `NO_OUTLINE` and stay out). Replaces the hulls of the previous decor.
    */
-  decor(parent: Object3D, groups: readonly { readonly key: string; readonly batches: readonly Mesh[] }[]) {
+  decor(parent: Object3D, groups: readonly { readonly key: string; readonly batches: readonly Mesh[]; readonly parent?: Object3D | undefined }[]) {
     const started = performance.now();
     for (const hull of this.decorHulls) {
       hull.removeFromParent();
@@ -422,12 +422,12 @@ export class Outlines {
       this.hulls--;
     }
     this.decorHulls = [];
-    for (const { key, batches } of groups) {
+    for (const { key, batches, parent: own } of groups) {
       const wearers = batches.filter(mesh => !mesh.userData[NO_OUTLINE] && takesInk(mesh));
       if (!wearers.length) continue;
       const id = this.idOf(key);
       for (const mesh of wearers) this.mark(mesh, id);
-      this.decorHulls.push(this.attach(parent, unionHull(wearers, true), wearers, id));
+      this.decorHulls.push(this.attach(own ?? parent, unionHull(wearers, true), wearers, id));
     }
     this.ms += performance.now() - started;
     return this.decorHulls;

@@ -3,6 +3,7 @@ import { board, content, cue, demoRoom, say } from '../demos/demo-kit';
 import { dressedEntities } from '../dressed-prefabs';
 import type { PartShape } from '../parts';
 import { STANDARD_LIGHTING, type Entity, type FloorPlanInput, type Room, type RouteData } from '../room';
+import { baseContent, BASE_DOORS, BASE_DUCTS, BASE_ROOMS, withArcade } from './usine/base';
 
 /*
  * The hall (34 m by 11 m) is read from north to south, everything along its length: the arrivals and
@@ -77,7 +78,7 @@ const STATIONS = [
   ['polissage', 'Polisseuse', 'polish-tunnel', 11, 1.8, {}],
 ] as const;
 
-function usinePlan(): FloorPlanInput {
+export function usinePlan(): FloorPlanInput {
   return {
     version: 1, height: HEIGHT, wall: 0.15,
     ambience: { level: 1.7, shadows: false },
@@ -94,15 +95,18 @@ function usinePlan(): FloorPlanInput {
       { id: 'tunnel', label: 'Tunnel du camion', x: EAST, z: -12, width: 6, depth: 21.2, height: 2.6, theme: 'technical', light: 'dark',
         parts: [{ x: EAST - 5, z: -12, width: 5, depth: 5 }, { x: EAST - 5, z: WALL, width: 5, depth: 5.2 }],
         floor: { material: 'concrete', tint: '#7c8382' }, ceiling: { material: 'panels', tint: '#59636a' }, walls: { material: 'panels', tint: '#59636a' } },
+      ...BASE_ROOMS,
     ],
+    ducts: [...BASE_DUCTS],
     doors: [
       { id: 'porte-nord', x: TRUCK, z: -7, kind: 'door', width: 2.6, height: 2.2, auto: false, look: 'rollup', frame: 'metal' },
       { id: 'porte-sud', x: TRUCK, z: WALL, kind: 'door', width: 2.6, height: 2.2, auto: false, look: 'rollup', frame: 'metal' },
       { id: 'acces-petit', x: WEST, z: -2.98, kind: 'crawl', width: 0.6, height: 0.55, frame: 'metal' },
       { id: 'acces-grand', x: WEST, z: -1.95, kind: 'crawl', width: 1.1, height: 1.25, frame: 'metal' },
       { id: 'porte-palettes', x: PLACE, z: -7, kind: 'door', width: 1.3, height: 1.4, auto: false, look: 'rollup', frame: 'metal' },
-      // The other rooms come later (greg 2026-12-22): their doors are there, shut, on the wall they will share.
-      ...ROOMS.map(([id, , x, width]) => ({ id: `porte-${id}`, x, z: WALL, kind: 'door' as const, width, auto: false, frame: 'metal' as const })),
+      // The doors of the other rooms of the base, which open for R-01.
+      ...ROOMS.map(([id, , x, width]) => ({ id: `porte-${id}`, x, z: WALL, kind: 'door' as const, width, look: 'office' as const, frame: 'metal' as const })),
+      ...BASE_DOORS,
     ],
   };
 }
@@ -314,6 +318,7 @@ export function usineRoom(): Room {
       place('robot-controller', 'armoire-fourches', 'Armoire de commande du gros bras', 15.3, -6.6, 0);
       place('traffic-cone', 'cone-1', 'Cône', 11.4, -1.6);
       ([1.4, 2.6] as const).forEach((z, k) => place('safety-fence', `barriere-${k + 1}`, 'Barrière du quai', 16.6, z, 1));
+      add(...baseContent({ entities: [...structure.entities, ...entities] }));
       return entities;
     },
     links: [
@@ -344,5 +349,5 @@ export function usineRoom(): Room {
     if ('reason' in next) throw new Error(`Usine : ${next.reason}`);
     return next.room;
   }, room);
-  return { ...laid, links: [...laid.links, ...belts.map(to => ({ from: 'marche', to, input: 'in' }))] };
+  return withArcade({ ...laid, links: [...laid.links, ...belts.map(to => ({ from: 'marche', to, input: 'in' as const }))] });
 }

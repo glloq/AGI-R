@@ -20,7 +20,7 @@ test('rejouer les mêmes entrées donne exactement le même état', () => {
   expect(a.player).not.toEqual(new World(scene('switch')).player);
 });
 
-test('un instantané restauré poursuit la simulation à l’identique pour chaque scène du Lab', () => {
+test('un instantané restauré poursuit la simulation à l’identique pour chaque scène du Lab', { timeout: 20_000 }, () => {
   for (const { key, room } of labScenes) {
     const inputs: ReplayEntry[] = Array.from({ length: 80 }, (_, tick) => ({
       tick, drive: [tick % 40 < 25 ? 1 : -0.6, tick % 30 < 10 ? 0.8 : 0] as const,

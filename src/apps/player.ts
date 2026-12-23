@@ -1,4 +1,3 @@
-import { compactModel } from '../content/arcade-variants';
 import { bootPacing, breathe, nextPaint, reportBoot, sliceGap } from '../loading/browser';
 import { prepaintRoom } from '../rendering/surfaces/prepaint';
 import { RobotPhoto, type DiskRecord } from '../rendering/robot-photo';
@@ -6,15 +5,10 @@ import { openCheckpointStore, readCheckpoint, readPhotoBlob, writeCheckpoint } f
 import { photoBlobKey, type Checkpoint } from '../runtime/checkpoint';
 import { Journey, type ResumeResult } from '../runtime/journey';
 import type { Room } from '../content/room';
-import { kitAssetFor } from '../content/asset-kit';
-import { loadKitAssets } from '../rendering/kit/decor-lots';
 import { graphicsProfile, layout } from './layout';
 import { initialProfile, ProfileAdvisor, type GraphicsProfile, type ProfileSource } from '../core/profile-advisor';
-import { hasFloorLines, loadFloorLines, startSession } from './session';
-import { hasCapsule, loadCapsuleVisual } from '../rendering/capsule-loader';
-import { hasParts } from '../content/parts';
-import { loadPartsLot } from '../rendering/parts/loader';
-import { hasSlime, loadSlimeLot } from '../rendering/slime/loader';
+import { loadRoomLots } from './room-lots';
+import { startSession } from './session';
 
 /** The families of mechanisms a visit uses (lot OP-1, docs/61), loaded by the game before `mountPlayer`. */
 export { loadFamilies, preloadFamily } from '../runtime/families';
@@ -268,15 +262,8 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     }
     if (lifecycle.signal.aborted) return;
     options.boot?.step('Décor et modèles du niveau');
-    // The decor lots the visit uses (ADR 0106), before its first room: entering a room never waits.
-    // Should one fail to download, its objects stay boxes of their size; the visit goes on.
-    await loadKitAssets(journey.roomDocuments.flatMap(room => room.entities.filter(item => !compactModel(item)).map(kitAssetFor))).catch(() => undefined);
-    // The floor lines' module (docs/54), only for a visit that has some: without it, no line is drawn.
-    if (journey.roomDocuments.some(hasFloorLines)) await loadFloorLines().catch(() => undefined);
-    // The workshop capsule's drawing (ADR 0148), only for a visit that has one.
-    if (journey.roomDocuments.some(hasCapsule)) await loadCapsuleVisual().catch(() => undefined);
-    if (journey.roomDocuments.some(hasSlime)) await loadSlimeLot().catch(() => undefined);
-    if (journey.roomDocuments.some(room => hasParts(room.entities))) await loadPartsLot().catch(() => undefined);
+    // What the visit's rooms are drawn with, before the first one: entering a room never waits.
+    await loadRoomLots(journey.roomDocuments);
     if (lifecycle.signal.aborted) return;
     // Behind the Neural Boot: the room's surface pictures painted one by one (BOOT-1), then the
     // mini-world moves a moment before the room's construction freezes it.

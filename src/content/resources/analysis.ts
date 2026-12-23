@@ -1,3 +1,5 @@
+import { RoomSight } from '../room-sight';
+import { hasRoomSight } from '../room-sight-rule';
 import { audioCost } from './audio-cost';
 import { fullLook, GRAPHICS_PROFILES, pointShadowSide, shadowMapBytes, type GraphicsProfile } from '../../core/graphics-profiles';
 import { compileLevel } from '../level-manifest';
@@ -250,6 +252,7 @@ export function analyzeLevel(input: AnalysisInput): ResourceReport {
   const animated = animatedEntities(room);
   const { rooms: owners, groups } = membership(room);
   const neighbours = room.floorPlan && groups ? roomNeighbours(room.floorPlan) : {};
+  const sight = room.floorPlan && groups && hasRoomSight(room) ? new RoomSight({ floorPlan: room.floorPlan, entities: room.entities }) : undefined;
   const linked = new Set(room.links.flatMap(link => [link.from, link.to]));
   const critical = new Set([...manifest.critical, ...room.entities
     .filter(entity => entity.mechanism && CRITICAL_TYPES.has(entity.mechanism.type))
@@ -277,7 +280,7 @@ export function analyzeLevel(input: AnalysisInput): ResourceReport {
   };
 
   /** Active metrics of a set of entities (the scenario of a room, or the whole level). */
-  function activeMetrics(members: readonly string[]): Metric[] {
+  function activeMetrics(members: readonly string[], together?: readonly string[]): Metric[] {
     const memberShares = members.map(id => shares.get(id)!);
     const total = sumShares([...memberShares, globalShare]);
     // Like the planner (light-budget.ts): the lamps beyond the dynamic budget of the profile are
@@ -309,7 +312,8 @@ export function analyzeLevel(input: AnalysisInput): ResourceReport {
         const found = entityCensus(id);
         return found ? [{ id, label: byId.get(id)?.label ?? id, family: familyOf(byId.get(id)!), census: found, rooms: owners.get(id) ?? [] }] : [];
       }),
-      ...census.global.map(item => ({ id: item.id, label: item.label, family: (item.id === 'robot' ? 'robot' : item.id.startsWith('routes:') ? 'route' : 'engine') as ElementFamily, census: item })),
+      // The merged decor of the rooms out of sight is not drawn (docs/162).
+      ...census.global.filter(({ zone }) => zone === undefined || !together?.length || together.includes(room.floorPlan?.rooms[zone]?.id ?? '')).map(item => ({ id: item.id, label: item.label, family: (item.id === 'robot' ? 'robot' : item.id.startsWith('routes:') ? 'route' : 'engine') as ElementFamily, census: item })),
     ];
     const missing = census.perEntity ? [] : members.filter(id => !entityCensus(id));
     const note = missing.length ? `Vue de jeu : ${missing.length} objet(s) fusionné(s) dans le décor, comptés dans « Décor fusionné ».` : undefined;
@@ -444,14 +448,20 @@ export function analyzeLevel(input: AnalysisInput): ResourceReport {
 
   // Scopes: each room's scenario (its own entities, its neighbours', the global ones), or one room.
   const scope = (id: string, label: string, kind: ScopeReport['kind'], rooms: readonly string[], members: readonly string[]): ScopeReport => {
-    const metrics = [...activeMetrics(members), ...levelMetrics];
+    const metrics = [...activeMetrics(members, rooms), ...levelMetrics];
     return { id, label, kind, rooms, metrics, summary: summarize(metrics) };
   };
   const roomReports: ScopeReport[] = groups
     ? groups.map(group => {
-      const together = [group.id, ...(neighbours[group.id] ?? [])];
-      const members = room.entities.filter(entity => owners.get(entity.id)?.some(owner => together.includes(owner))).map(entity => entity.id);
-      return scope(group.id, group.label, 'room', together, [...new Set([...members, ...globalIds])]);
+      const report = (together: readonly string[]) => {
+        const members = room.entities.filter(entity => owners.get(entity.id)?.some(owner => together.includes(owner))).map(entity => entity.id);
+        return scope(group.id, group.label, 'room', together, [...new Set([...members, ...globalIds])]);
+      };
+      const index = room.floorPlan?.rooms.findIndex(item => item.id === group.id) ?? -1;
+      if (!sight || index < 0) return report([group.id, ...(neighbours[group.id] ?? [])]);
+      // Rooms behind shut doors are not drawn (docs/162): the dearest door to stand in, one at a time.
+      return sight.scenarios(index).map(rooms => report([group.id, ...rooms.filter(item => item !== index).map(item => room.floorPlan!.rooms[item]!.id)]))
+        .reduce((worst, item) => ((item.summary.percent ?? -1) > (worst.summary.percent ?? -1) ? item : worst));
     })
     : [scope('room', 'Salle', 'room', [], room.entities.map(entity => entity.id))];
   // Level: the worst scenario for each active metric, its own figure for the others.

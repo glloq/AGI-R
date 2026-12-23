@@ -10,7 +10,7 @@ import { textureBytes } from './texture-memory';
  */
 export interface CensusRoots {
   readonly entities: readonly { readonly id: string; readonly object: T.Object3D }[];
-  readonly global: readonly { readonly id: string; readonly label: string; readonly object: T.Object3D }[];
+  readonly global: readonly { readonly id: string; readonly label: string; readonly object: T.Object3D; readonly zone?: number | undefined }[];
   readonly perEntity: boolean;
 }
 
@@ -87,6 +87,6 @@ export function sceneCensus(roots: CensusRoots): SceneCensus {
       textures: [...new Set([...known.textures, ...found.textures])],
     } : found);
   }
-  const global: GlobalCensus[] = roots.global.map(item => ({ id: item.id, label: item.label, ...count(item.object) }));
+  const global: GlobalCensus[] = roots.global.map(item => ({ id: item.id, label: item.label, ...(item.zone === undefined ? {} : { zone: item.zone }), ...count(item.object) }));
   return { entities, global, geometries, textures, perEntity: roots.perEntity };
 }
