@@ -77,6 +77,31 @@ export function idleMechanisms(room: PlayRoom): IdleMechanism[] {
   return idle;
 }
 
+/** R-01's walking speed (m/s) and arm (m) at 100 %, as `robotDimensions` plays them (a test compares). */
+export const WALK = { speed: 1.3, reach: 0.85 } as const;
+/** Time (s) to let go of the button and turn round. */
+const TURN = 1.5;
+
+export interface ShortTimer { readonly entity: string; readonly label: string; readonly target: string; readonly seconds: number; readonly enough: number }
+
+/**
+ * LIENS-41 (docs/140): a timed button that locks the exit or shuts the door again before R-01 gets
+ * there. Straight line, at R-01's normal speed: a way round takes longer, never less.
+ */
+export function shortTimers(room: Pick<Room, 'entities' | 'links' | 'robotScale'>): ShortTimer[] {
+  const scale = room.robotScale ?? 1;
+  return room.links.flatMap(link => {
+    if (link.input !== 'in') return [];
+    const button = room.entities.find(entity => entity.id === link.from);
+    const target = room.entities.find(entity => entity.id === link.to);
+    if (button?.mechanism?.type !== 'timed-button' || !(target?.mechanism?.type === 'door' || (target?.mechanism?.type === 'exit' && target.mechanism.locked))) return [];
+    const { seconds } = button.mechanism;
+    const away = Math.hypot(button.position[0] - target.position[0], button.position[2] - target.position[2]);
+    const need = Math.max(0, away - WALK.reach * scale) / (WALK.speed * scale) + TURN;
+    return seconds >= need ? [] : [{ entity: button.id, label: button.label, target: target.label, seconds, enough: Math.min(120, Math.ceil(need) + 3) }];
+  });
+}
+
 /** The rooms of the plan that no opening, stairs, lift, duct, hatch or teleport joins to the start's room. */
 export function roomsOutOfReach(room: Pick<Room, 'entities' | 'spawn' | 'floorPlan'>): FloorPlan['rooms'] {
   const plan = room.floorPlan;

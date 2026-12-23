@@ -782,6 +782,7 @@ test('fenêtre Exporter : exporte la salle et le pack de kit en GLB, active un p
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await openFiles(page, 'Exporter');
+  await page.locator('[data-export-blender] > summary').click();
   const status = page.locator('[data-studio-kit-status]');
   const room = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Exporter la salle GLB (Blender)' }).click();

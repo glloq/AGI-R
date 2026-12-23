@@ -34,7 +34,7 @@ import { el, field } from './dom';
 import { AMBIENCE_LABELS, isAmbiencePoint } from '../content/pieces';
 import { MAX_SOUND_REACH, MIN_SOUND_REACH } from '../content/sound-cues';
 import { SOUND_LOOPS, type SoundLoopKind } from '../content/sound-loops';
-import { levelReview, reviewCount } from '../content/level-review';
+import { levelReview, reviewCount, withHold } from '../content/level-review';
 import type { LogicOpen } from '../content/level-logic';
 import type { LevelTab } from './level-dialog';
 import { LASER_GIVEN, robotSettings, withLaser } from './robot-settings';
@@ -905,10 +905,11 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     if (room.entities.filter(entity => !entity.structure && !entity.id.startsWith('plan-')).length < STARTING_OBJECTS) section.append(
       el('h4', {}, 'Pour commencer'),
       el('ul', { className: 'room-start hint' },
-        el('li', {}, 'Ajouter : un outil ou un objet du catalogue (à gauche), glissé dans la vue.'),
+        el('li', {}, 'Ajouter : un outil ou un objet du catalogue (à gauche), d’un clic ou glissé dans la vue.'),
         el('li', {}, 'Choisir : un clic dans la vue ou l’arborescence ; glisser tourne la vue.'),
         el('li', {}, 'Le robot (départ, capsule, capacités) : « Robot R‑01 » dans l’arborescence.'),
-        el('li', {}, 'Pièces, étages, murs et portes : l’outil « Pièces » (Outils › Architecture).')));
+        el('li', {}, 'Pièces, étages, murs et portes : l’outil « Pièces » (Outils › Architecture).'),
+        el('li', {}, 'Finir : une « Sortie » (Outils › Interact), puis « Tester » et « Exporter », en haut.')));
     return section;
   }
 
@@ -965,6 +966,13 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         const tab = issue.tab;
         go.onclick = () => actions.openLevel!(tab);
         item.append(' ', go);
+      }
+      if (issue.hold) {
+        const { hold } = issue;
+        const give = el('button', { type: 'button', className: 'link-button', title: 'Durée pendant laquelle le bouton reste enfoncé' }, `Laisser ${hold.seconds} s`);
+        give.dataset.levelFix = 'hold';
+        give.onclick = () => { if (editor.commit(withHold(room, hold))) void render(true); };
+        item.append(' ', give);
       }
       if (issue.fix === 'laser') {
         const give = el('button', { type: 'button', className: 'link-button', title: 'Capacité « Tir laser » au départ (réglages du robot)' }, 'Donner le laser à R-01');

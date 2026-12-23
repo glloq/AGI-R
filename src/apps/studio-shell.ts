@@ -81,13 +81,18 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
       </dialog>
       <dialog class="studio-modal" data-export aria-label="Exporter la scène">
         <h2>Exporter la scène</h2>
-        <p class="hint">Le niveau tel qu’il est (édité ou non), validé par le schéma, en un seul fichier avec les textures et modèles importés qu’il utilise.</p>
+        <p class="hint">Le niveau tel qu’il est maintenant, en un seul fichier avec les images et modèles qu’il utilise.</p>
         <div class="resource-export" data-resource-export></div>
         <div class="export-reach" data-export-reach></div>
-        <p class="actions"><button type="button" data-room-export>Exporter le niveau</button>
-          <button type="button" data-room-game-export title="La salle sans ce qui ne sert qu’à l’édition : scénarios de test des terminaux, positions des nœuds de leurs graphes">Exporter pour le jeu</button>
-          <button type="button" data-open-campaign title="Les niveaux du jeu, la salle de départ et où mène chaque sortie : le jeu complet à publier (.zip)">Assembler le jeu…</button></p>
+        <ul class="export-choices">
+          <li><button type="button" data-room-export>Exporter le niveau</button> <span>Pour le garder ou le continuer plus tard, dans le Lab.</span></li>
+          <li><button type="button" data-room-game-export title="La salle sans ce qui ne sert qu’à l’édition : scénarios de test des terminaux, positions des nœuds de leurs graphes">Exporter pour le jeu</button> <span>Plus léger, sans ce qui ne sert qu’à l’édition.</span></li>
+          <li><button type="button" data-open-campaign title="Les niveaux du jeu, la salle de départ et où mène chaque sortie : le jeu complet à publier (.zip)">Assembler le jeu…</button> <span>Un ou plusieurs niveaux, prêts à publier sur un site (.zip).</span></li>
+        </ul>
+        <p class="hint">Pour jouer un fichier exporté : « Charger », « Fichier ou plan 2D… », puis « Tester ».</p>
+        <details data-export-blender><summary>Échanges avec Blender…</summary>
         ${files.export}
+        </details>
         <form method="dialog"><button data-close>Fermer</button></form>
       </dialog>
       <dialog class="studio-modal new-scene" data-new-room aria-label="Nouvelle scène">

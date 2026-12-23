@@ -297,6 +297,12 @@ main.is-studio { max-width: none; padding: 12px 16px; }
   background: rgba(12, 17, 21, .92); color: #d8e3e8; font-size: .8rem; }
 .studio-file-status:empty { display: none; }
 .studio-title h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.studio-title h1.can-rename { cursor: text; }
+.studio-title h1.can-rename:hover { text-decoration: underline dotted; }
+.studio-title [data-level-title] { width: 14em; min-width: 0; font: inherit; font-weight: 700; }
+.export-choices { display: grid; gap: 8px; margin: 10px 0; padding: 0; list-style: none; }
+.export-choices li { display: grid; grid-template-columns: 13em 1fr; gap: 10px; align-items: center; }
+.export-choices span { font-size: .88rem; }
 .studio-actions { margin-left: auto; align-items: center; }
 .studio-rule { align-self: stretch; width: 1px; margin: 2px 2px; background: #49616d; }
 /* Narrow windows keep the header on one line: the brand goes, the scene name shortens. */
