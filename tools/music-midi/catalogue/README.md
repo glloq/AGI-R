@@ -1,6 +1,6 @@
 # Catalogue MIDI d’AGI-R
 
-46 boucles et un signal de réussite. Les 47 fichiers originaux totalisent 80 302 octets, sans aucun échantillon audio. Ces sources sont hors du jeu et du bundle : ce catalogue n’apparaît pas automatiquement dans le Lab.
+50 boucles et un signal de réussite. Les 51 fichiers originaux totalisent 110 858 octets, sans aucun échantillon audio. Ces sources sont hors du jeu et du bundle : ce catalogue n’apparaît pas automatiquement dans le Lab.
 
 ## Importer
 
@@ -60,5 +60,9 @@ Le catalogue JSON détaille aussi les familles, tempos, échos et arrangements. 
 | [La Gigue des robots](07-fetes/gigue-des-robots.mid) | Danse de concert · ré majeur · 6/8 | 189 | Salon + réglages | Boucle |
 | [Le Bal des directeurs](07-fetes/bal-des-directeurs.mid) | Gavotte de cour · sol majeur · 4/4 | 120 | Salon + réglages | Boucle |
 | [Le Bal des automates — Cadence](07-fetes/bal-des-automates-cadence.mid) | 6/8 · groove industriel et festif | 174 | Salon + réglages | Boucle |
+| [Cadence · Électrique](07-fetes/cadence-electrique.mid) | 6/8 · dance industrielle rétro | 192 | Salon + réglages | Boucle |
+| [Pointage en swing](08-grooves/pointage-en-swing.mid) | Électro-swing | 132 | Salon + réglages | Boucle |
+| [Pause ska](08-grooves/pause-ska.mid) | Ska industriel | 152 | Salon + réglages | Boucle |
+| [Le Boogie des relais](08-grooves/boogie-des-relais.mid) | Boogie-woogie | 120 | Salon + réglages | Boucle |
 
 **Le Bal des automates — Cadence** : arrangement dense en 6/8, même mélodie, basse syncopée, contre-accords d’orgue et batterie renforcée. Les quatre pistes restent compatibles avec le moteur, mais le profil Éco (8 voix) peut omettre des notes en cas de polyphonie ; comparer les deux profils à l’écoute. Les morceaux restent hors du bundle du jeu.

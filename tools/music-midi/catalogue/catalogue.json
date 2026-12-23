@@ -1093,6 +1093,130 @@
           "volume": 0.78
         }
       ]
+    },
+    {
+      "id": "cadence-electrique",
+      "titre": "Cadence · Électrique",
+      "famille": "6/8 · dance industrielle rétro",
+      "fichier": "07-fetes/cadence-electrique.mid",
+      "bpm": 192,
+      "temps": 96,
+      "pistes": 4,
+      "octets": 8164,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.08,
+      "arrangement": [
+        {
+          "instrument": "meneur",
+          "volume": 1.04
+        },
+        {
+          "instrument": "orgue",
+          "volume": 0.78
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 1.05
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.86
+        }
+      ]
+    },
+    {
+      "id": "pointage-en-swing",
+      "titre": "Pointage en swing",
+      "famille": "Électro-swing",
+      "fichier": "08-grooves/pointage-en-swing.mid",
+      "bpm": 132,
+      "temps": 96,
+      "pistes": 4,
+      "octets": 7512,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.11,
+      "arrangement": [
+        {
+          "instrument": "meneur",
+          "volume": 0.95
+        },
+        {
+          "instrument": "piano",
+          "volume": 0.87
+        },
+        {
+          "instrument": "basse-synthe",
+          "volume": 1.05
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.75
+        }
+      ]
+    },
+    {
+      "id": "pause-ska",
+      "titre": "Pause ska",
+      "famille": "Ska industriel",
+      "fichier": "08-grooves/pause-ska.mid",
+      "bpm": 152,
+      "temps": 96,
+      "pistes": 4,
+      "octets": 7520,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.08,
+      "arrangement": [
+        {
+          "instrument": "meneur",
+          "volume": 0.96
+        },
+        {
+          "instrument": "orgue",
+          "volume": 0.79
+        },
+        {
+          "instrument": "basse",
+          "volume": 1.1
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.72
+        }
+      ]
+    },
+    {
+      "id": "boogie-des-relais",
+      "titre": "Le Boogie des relais",
+      "famille": "Boogie-woogie",
+      "fichier": "08-grooves/boogie-des-relais.mid",
+      "bpm": 120,
+      "temps": 96,
+      "pistes": 4,
+      "octets": 7360,
+      "lecture": "boucle",
+      "styleLab": "salon",
+      "echo": 0.12,
+      "arrangement": [
+        {
+          "instrument": "piano",
+          "volume": 1.05
+        },
+        {
+          "instrument": "orgue",
+          "volume": 0.75
+        },
+        {
+          "instrument": "basse",
+          "volume": 1.1
+        },
+        {
+          "instrument": "batterie",
+          "volume": 0.68
+        }
+      ]
     }
   ]
 }
