@@ -1134,7 +1134,19 @@ export class BetaRobot implements RobotRig {
    * `along`, `height`, `weight`: see stairWalk. True while it walks.
    */
   climb(flight: StairFlight | undefined, along = 0, height = 0, weight = 1) {
-    const pose = flight && this.current === 'humanoid' && !this.change ? stairWalk(flight, along, height, this.stairPose, weight) : undefined;
+    const can = flight && this.current === 'humanoid' && !this.change;
+    let pose = can ? stairWalk(flight, along, height, this.stairPose, weight) : undefined;
+    // Backing off the first step: its feet are on the floor before the game has let it fall there.
+    if (!pose && can && this.stairNow && along < 0 && height > 1e-4 && weight > 0) {
+      pose = this.stairPose;
+      const down = -height * Math.min(1, weight);
+      pose.hull.ahead = 0;
+      pose.hull.lift = down;
+      for (const foot of pose.feet) {
+        foot.up = down;
+        foot.ahead = foot.pitch = 0;
+      }
+    }
     this.stairNow = pose;
     // The suspension comes back over the last 12 cm of the flight, once both feet are at the top.
     const left = flight ? Math.max(0, Math.min(1, (flight.steps * flight.tread - along) / 0.12)) : 0;

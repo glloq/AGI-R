@@ -79,6 +79,24 @@ test('RIG-18 : le monde dit la volée humaine sous l’humanoïde, et rien dans 
   expect(flight.along).toBeCloseTo(FOOT - world.player[2], 6);
   expect(flight.height).toBeCloseTo(world.player[1], 6);
   expect(flight.facing).toBeCloseTo(1, 6);
+  // Backing down, the game drops it off the first step once its feet are on the floor: the flight is
+  // still told until it has landed, whatever its size and its speed (the drawing holds its feet there).
+  for (const robotScale of [0.5, 1, 2]) {
+    for (const boost of [false, true]) {
+      const down = new World({ ...(stairRoom('humanoid') as object), spawn: [0, RISER * STEPS, FOOT - TREAD * STEPS - 1.1], robotScale } as never);
+      let falls = 0;
+      for (let i = 0; i < 20 * 12 && down.player[2] < FOOT + 1.5; i++) {
+        down.drive(-1, 0, 1 / 20, boost);
+        if (down.player[1] > 1e-3 && down.player[1] < RISER - 1e-3) {
+          falls++;
+          expect(down.stairsUnder()).toBeDefined();
+        }
+      }
+      expect(falls).toBeGreaterThan(0);
+      expect(down.player[1]).toBeCloseTo(0, 6);
+      expect(down.stairsUnder()).toBeUndefined();
+    }
+  }
   // The tall tank stays at the foot of human steps: no flight under it.
   const tall = new World(stairRoom('tall'));
   for (let i = 0; i < 90; i++) tall.drive(1, 0, 1 / 30, false);
@@ -134,7 +152,7 @@ test('RIG-18 : en jeu, genoux attachés et chenilles sur les marches à la mont�
       if (!image(throttle)) {
         // Off the flight both legs are one again.
         expect(inner.hips[0]!.rotation.x).toBeCloseTo(inner.hips[1]!.rotation.x, 9);
-        return;
+        return false;
       }
       walked++;
       expect(inner.walkMiss).toBeLessThan(1e-4);
@@ -145,6 +163,7 @@ test('RIG-18 : en jeu, genoux attachés et chenilles sur les marches à la mont�
         expect(Math.abs(top / RISER - Math.round(top / RISER)) * RISER).toBeLessThan(1e-3);
         planted++;
       }
+      return true;
     };
     // Up to the landing, a pause, then back down backwards.
     for (let i = 0; i < 30 * 12 && world.player[2] > FOOT - TREAD * STEPS - 0.7; i++) check(1);
@@ -152,7 +171,12 @@ test('RIG-18 : en jeu, genoux attachés et chenilles sur les marches à la mont�
     const up = walked;
     expect(up).toBeGreaterThan(60);
     for (let i = 0; i < 45; i++) check(0);
-    for (let i = 0; i < 30 * 12 && world.player[2] < -0.4; i++) check(-1);
+    for (let i = 0; i < 30 * 12 && world.player[2] < -0.4; i++) {
+      const walks = check(-1);
+      // As long as the game holds it between the landing and the floor (the fall off the first step
+      // too), its feet are where the gait puts them: on the floor before the game has dropped it there.
+      if (world.player[1] > 1e-3 && world.player[1] < RISER * STEPS - 1e-3) expect(walks).toBe(true);
+    }
     expect(walked - up).toBeGreaterThan(30);
     expect(planted).toBeGreaterThan(walked);
     for (let i = 0; i < 60; i++) check(0);
