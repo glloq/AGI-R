@@ -89,7 +89,7 @@ test('maintient la porte ouverte après l’impulsion puis efface la mémoire', 
 });
 
 test('vérifie une somme angulaire, puis un lien direct du Lab repart de ses données', async ({ page }) => {
-  await openTestRoom(page, fixtureRoom('salles/alignment'), { start: 'sandbox' });
+  await openTestRoom(page, nearer(fixtureRoom('salles/alignment'), 0.2), { start: 'sandbox' });
   // The signal changes of the running room (diagnostic, never shown).
   const trace = page.locator('[data-trace]');
   await expect(trace).not.toContainText('indicator · actif');
