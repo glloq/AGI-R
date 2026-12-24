@@ -113,3 +113,5 @@ Mesure : jeu construit, niveau exporté comme par « Exporter pour le jeu », se
 Rangée `hands` de `runtime/families.ts` : ce que R-01 tient, avec quelle main, et où sont les objets qu'il a posés (`runtime/gripper.ts`). Chargée si le document du niveau contient un objet à prendre (`"grippable":true`) ; sans objet, le monde répond avec `NO_HANDS` et la sauvegarde garde sa forme. Ce que le monde et le robot dessiné lisent sans ce code (portée et hauteur de la prise, largeur des deux mains) est dans `runtime/robot.ts`.
 
 Mesuré sur main 2ecb769 : démarrage 428,3 → 428,1 ko gz hors Neural Boot ; la famille pèse 0,84 ko gz. C'est sous les 3 ko de la règle 5 : la rangée existe dès ce lot parce que les lots MAINS suivants (deux mains, objets lourds, traînage, lancer, commandes tenues) y mettent leurs règles.
+
+MAINS-2 (même jour) : un objet par main, famille à 1,2 ko gz ([ADR 0251](adr/0251-mains-famille-et-etat-du-jeu.md)).

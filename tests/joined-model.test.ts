@@ -140,8 +140,8 @@ test('R-01 : le corps et les chenilles en deux maillages, chaque sommet suit sa 
   expect(skins).toHaveLength(2);
   const parts: RobotPart[] = [];
   robot.group.traverse(node => { if (node instanceof RobotPart) parts.push(node); });
-  // Eight from the model, and the neck's second tube (RIG-15).
-  expect(parts).toHaveLength(9);
+  // Nine from the model, and the neck's second tube (RIG-15).
+  expect(parts).toHaveLength(10);
   for (const mode of ['compact', 'tall', 'humanoid'] as const) {
     robot.mode(mode);
     robot.snap();

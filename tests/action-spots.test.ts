@@ -36,7 +36,7 @@ describe('boutons sur les objets (TACTILE-1)', () => {
     const held = spots(world).buttons;
     expect(held).toContain(`drop:${SMALL_BOX}:Poser`);
     // A plain box does not turn in the gripper: no turn button that would do nothing.
-    expect(world.turnsHeld).toBe(false);
+    expect(world.turning).toBeUndefined();
     expect(held.some(text => text.startsWith('turn-'))).toBe(false);
   });
 

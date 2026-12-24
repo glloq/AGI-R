@@ -268,7 +268,7 @@ export class View {
    * RIG-11: the carried thing as the arms show it. `held` is the one the game holds (as last seen),
    * `drawn` the one drawn at the hand (until the hand lets it go), `event` the gesture to start.
    */
-  private readonly gripView: { held?: string; drawn?: string; by?: GripEvent['by']; event?: GripEvent & { id: string } } = {};
+  private readonly gripView: { things: readonly Entity[]; readonly by: Map<string, GripEvent['by']>; readonly drawn: Set<string>; readonly events: (GripEvent & { id: string })[] } = { things: [], by: new Map(), drawn: new Set(), events: [] };
   /** First person: the eye's offset from the robot, eased for a while after a change of mode. */
   private readonly eyeOffset = new T.Vector3();
   private eyeMode: string | undefined;
@@ -1223,15 +1223,12 @@ export class View {
         }
       }
       // RIG-11: a thing taken starts from where it was drawn; a thing put down goes where it lands.
-      if (!this.editable && this.rig.grip) {
-        const held = world.heldObject?.id;
+      // Looked at only when what the hands hold has changed (the list is another one then).
+      if (!this.editable && this.rig.grip && this.gripView.things !== world.heldObjects) {
         // MAINS-1: the hands are the game's choice; put down, the hands that held it.
-        if (entity.id === held && this.gripView.held !== held) {
-          const by = this.gripView.by = world.heldBy!;
-          this.gripView.event = { id: held, kind: 'take', at: object.position.toArray(), size: [...entity.size], by };
-        } else if (entity.id === this.gripView.held && held !== entity.id) {
-          this.gripView.event = { id: entity.id, kind: 'put', at: [x, y, z], size: [...entity.size], by: this.gripView.by ?? 'R' };
-        }
+        const grip = this.gripView, was = grip.by.get(entity.id), by = world.handOf(entity);
+        if (by && !was) grip.events.push({ id: entity.id, kind: 'take', at: object.position.toArray(), size: [...entity.size], by });
+        else if (was && !by) grip.events.push({ id: entity.id, kind: 'put', at: [x, y, z], size: [...entity.size], by: was });
       }
       if (object.position.x !== x || object.position.y !== y || object.position.z !== z) {
         object.position.set(x, y, z);
@@ -1389,17 +1386,17 @@ export class View {
     this.robot.quaternion.copy(this.heading);
     const pose = this.suspension.update(world);
     // RIG-18: on a flight of human steps the humanoid walks. Asked
-    // before the pose (the hull goes where the gait puts it). Facing up the flight within 20° it
+    // before the pose (the hull goes where the gait puts it). Facing up or down the flight within 20° it
     // walks, beyond 35° it rides its tracks as before, in between a share of each. In the units of
     // the model (a robot drawn half as big climbs steps twice as high).
     const flight = this.rig.climb ? world.stairsUnder() : undefined;
     if (flight) {
       const scale = world.size.scale;
-      const share = Math.max(0, Math.min(1, (flight.facing - 0.819) / (0.94 - 0.819)));
+      const share = Math.max(0, Math.min(1, (Math.abs(flight.facing) - 0.819) / (0.94 - 0.819)));
       this.stairFlight.riser = flight.riser / scale;
       this.stairFlight.tread = flight.tread / scale;
       this.stairFlight.steps = flight.steps;
-      this.rig.climb?.(this.stairFlight, flight.along / scale, flight.height / scale, share * share * (3 - 2 * share));
+      this.rig.climb?.(this.stairFlight, flight.along / scale, flight.height / scale, share * share * (3 - 2 * share), flight.facing < 0);
     } else this.rig.climb?.(undefined);
     this.rig.setPose(pose);
     if (this.suspension.moving || this.rig.moving) this.changes++;
@@ -3598,29 +3595,35 @@ export class View {
     releaseRenderer(this.renderer);
   }
 
-  /** RIG-11: starts the arms' gesture of the image, then draws the carried thing in the hand. */
+  private readonly heldAt = new T.Vector3();
+  /** RIG-11: starts the arms' gestures of the image, then draws each carried thing in its hand. */
   private drawHeld(world: World) {
     const grip = this.gripView;
     const rig = this.rig;
     if (!rig.grip || !rig.heldPoint || this.editable) return;
-    const event = grip.event;
-    if (event) {
-      grip.event = undefined;
-      rig.grip(event);
-      grip.drawn = event.id;
+    if (grip.things !== world.heldObjects) {
+      grip.things = world.heldObjects;
+      grip.by.clear();
+      for (const entity of grip.things) grip.by.set(entity.id, world.handOf(entity)!);
+      // Put down first: the same hand may take another thing in the same image.
+      for (const kind of ['put', 'take'] as const) for (const event of grip.events) if (event.kind === kind) {
+        rig.grip(event);
+        grip.drawn.add(event.id);
+      }
+      grip.events.length = 0;
     }
-    grip.held = world.heldObject?.id;
-    if (!grip.drawn) return;
-    const point = rig.heldPoint();
-    const item = this.dynamic.find(entry => entry.entity.id === grip.drawn);
-    if (!point || !item) {
-      if (grip.drawn !== grip.held) grip.drawn = undefined;
-      return;
-    }
-    if (item.object.position.distanceToSquared(new T.Vector3(...point)) > 1e-10) {
-      item.object.position.set(...point);
-      this.shadowsDirty ||= castsShadow(item.entity);
-      this.changes++;
+    for (const id of grip.drawn) {
+      const point = rig.heldPoint(id);
+      const item = this.dynamic.find(entry => entry.entity.id === id);
+      if (!point || !item) {
+        if (!grip.by.has(id)) grip.drawn.delete(id);
+        continue;
+      }
+      if (item.object.position.distanceToSquared(this.heldAt.set(...point)) > 1e-10) {
+        item.object.position.copy(this.heldAt);
+        this.shadowsDirty ||= castsShadow(item.entity);
+        this.changes++;
+      }
     }
   }
 }

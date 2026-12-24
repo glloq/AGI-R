@@ -33,7 +33,8 @@ const TURN_SIDE = 62;
 
 export interface ActionSpotsActions {
   use(entity: Entity): void;
-  grip(): void;
+  /** Takes that thing, or puts it down when it is held. */
+  grip(entity: Entity): void;
   turn(direction: -1 | 1): void;
   fold(): void;
 }
@@ -64,13 +65,15 @@ export function mountActionSpots(host: HTMLElement, world: World, place: Place, 
   }
 
   function build(spots: readonly ActionSpot[], dots: readonly Entity[], target: Entity | undefined, fold: string | undefined) {
+    const taking = spots.some(spot => spot.act === 'grip');
     placed = spots.map(({ entity, act, verb }) => {
       const turning = act === 'turn-left' || act === 'turn-right';
-      const key = act === 'use' && entity !== target ? '' : KEYS[act];
+      // G does one thing at a time: it takes what is in reach, else puts down the last thing taken.
+      const key = (act === 'use' && entity !== target) || (act === 'drop' && (taking || entity !== world.heldObject)) ? '' : KEYS[act];
       const element = button(turning ? '' : verb, `${verb} · ${entity.label}`, GLYPHS[verb] ?? GLYPHS[act]!, key, () => {
         if (act === 'use') actions.use(entity);
         else if (turning) actions.turn(act === 'turn-left' ? -1 : 1);
-        else actions.grip();
+        else actions.grip(entity);
       });
       element.dataset.spot = `${act}:${entity.id}`;
       if (turning) element.classList.add('action-spot-turn');
