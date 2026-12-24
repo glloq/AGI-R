@@ -220,8 +220,8 @@ test('Sons : types de points en couleurs sur le plan, filtres cumulables, « Son
   const stroke = (selector: string) => dock.locator(selector).first().evaluate(node => getComputedStyle(node).stroke);
 
   // Four types, each with its count: the filters are the legend, all shown at first, on one row with the tools.
-  // CAMERAS-2 : la caméra boule et le dôme de l’accueil de Complexe sont deux points d’interaction de plus et les 5 actionneurs du mur ouest, plus la porte de la cabine d’ascenseur (32), l’interrupteur de la musique (33), celui du projecteur de la pièce sombre, PROJ-1 (34), le 2e vantail de la cabine d’ascenseur, ASC-3 (35), le slime de la pièce sombre, la cible du laser, la table à composants, l’interrupteur du convoyeur (42), moins les 14 de ce qui est validé : ascenseur, film, réserve, bornes, docs/178 (28).
-  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*28$/, /^Continu\s*12$/, /^ZIA\s*1$/, /^Ambiance\s*1$/]);
+  // CAMERAS-2 : la caméra boule et le dôme de l’accueil de Complexe sont deux points d’interaction de plus et les 5 actionneurs du mur ouest, plus la porte de la cabine d’ascenseur (32), l’interrupteur de la musique (33), celui du projecteur de la pièce sombre, PROJ-1 (34), le 2e vantail de la cabine d’ascenseur, ASC-3 (35), le slime de la pièce sombre, la cible du laser, la table à composants, l’interrupteur du convoyeur (42), moins les 14 de ce qui est validé : ascenseur, film, réserve, bornes, docs/178 (28), le bouton « Ranger la caisse », NIVEAU-1 (29).
+  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*29$/, /^Continu\s*12$/, /^ZIA\s*1$/, /^Ambiance\s*1$/]);
   expect(await pressed()).toEqual(['true', 'true', 'true', 'true']);
   expect((await dock.locator('.sound-bar').boundingBox())!.height).toBeLessThan(50);
   // One colour and one icon per type, on the plan as in the tree.
@@ -258,10 +258,10 @@ test('Sons : types de points en couleurs sur le plan, filtres cumulables, « Son
   await expect(cadence).toHaveValue('10');
   await cadence.fill('');
   await cadence.press('Tab');
-  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*28$/, /^Continu\s*12$/, /^ZIA\s*1$/, /^Ambiance\s*1$/]);
+  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*29$/, /^Continu\s*12$/, /^ZIA\s*1$/, /^Ambiance\s*1$/]);
   // Without its background noise either, the point becomes an « ambiance », a type that is hidden here.
   await right.getByLabel('En boucle').selectOption('');
-  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*28$/, /^Continu\s*11$/, /^ZIA\s*1$/, /^Ambiance\s*2$/]);
+  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*29$/, /^Continu\s*11$/, /^ZIA\s*1$/, /^Ambiance\s*2$/]);
   // The belts stay: they rub while they run (SONS-CACHES).
   expect((await tree.getByRole('button').allTextContents()).sort()).toEqual([...BELTS, 'Musique de l’accueil'].sort());
   await type('Ambiance').click();

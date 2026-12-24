@@ -35,7 +35,8 @@ function holds(entity: Entity, ids: ReadonlySet<string>): string | undefined {
 const namedByTrigger = (trigger: Trigger, ids: ReadonlySet<string>) => ('entity' in trigger && ids.has(trigger.entity)) || ('terminal' in trigger && ids.has(trigger.terminal));
 const namedByStep = (step: Step, ids: ReadonlySet<string>) => ('entity' in step && typeof step.entity === 'string' && ids.has(step.entity))
   || stepValues(step).some(value => typeof value === 'object' && 'entity' in value && ids.has(value.entity))
-  || (step.do === 'terminal' && ids.has(step.terminal)) || (step.do === 'shot' && step.of !== undefined && ids.has(step.of));
+  || (step.do === 'terminal' && ids.has(step.terminal)) || (step.do === 'shot' && step.of !== undefined && ids.has(step.of))
+  || (step.do === 'place-block' && step.at !== undefined && ids.has(step.at));
 
 /** The condition without its terms on the objects; undefined when it had no other. */
 function trimmedCondition(condition: Condition, ids: ReadonlySet<string>): Condition | undefined {

@@ -111,6 +111,16 @@ export class Dialogues {
     return false;
   }
 
+  /** The AI whose question waits for the player's own words, if any: the phone then offers to write, keywords or not. */
+  awaits(): AiCastId | undefined {
+    for (const run of this.state.runs) {
+      const dialogue = this.byId.get(run.dialogue);
+      const node = this.node(run);
+      if (dialogue && node?.kind === 'typed' && run.seq !== undefined) return speakerOf(dialogue, node);
+    }
+    return undefined;
+  }
+
   private node(run: DialogueRun) {
     return this.byId.get(run.dialogue)?.nodes.find(node => node.id === run.node);
   }

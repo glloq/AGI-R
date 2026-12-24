@@ -583,6 +583,28 @@ export class PushBlocks {
     return moved;
   }
 
+  /**
+   * Puts `block` at `to`, or back at its authored place, as authored (ADR 0255). False when a solid
+   * or the robot (`free`) is there: nothing moves. What rested on it falls, it falls where it is put.
+   */
+  place(block: Entity, to: Position | undefined, locate: Locate, free: (at: Position, size: Position) => boolean) {
+    const at = to ?? block.position;
+    if (!free(at, block.size)) return false;
+    const yaw = this.angle(block);
+    const cargo = this.cargo(block, locate);
+    this.setYaw(block, 0);
+    if (this.meets(block, at, block.size[1], block, NO_CARGO, locate)) {
+      this.setYaw(block, yaw);
+      return false;
+    }
+    if (to) this.positions.set(block.id, [...to]);
+    else this.positions.delete(block.id);
+    this.motion.delete(block.id);
+    this.wake(block);
+    for (const item of cargo) this.wake(item);
+    return true;
+  }
+
   /** Blocks resting on `base` (a lift platform), and the blocks stacked on them. */
   cargo(base: Entity, locate: Locate): Entity[] {
     const found: Entity[] = [];

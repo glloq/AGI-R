@@ -255,9 +255,10 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
     return canvas;
   }
 
-  /** Lot ALL-IA: the AIs who answer the player's words (those the level gave words to). */
+  /** Lot ALL-IA: the AIs who answer the player's words: those the level gave words to, and the one whose dialogue waits for an answer. */
   function writable() {
-    return aiCastIds.filter(who => entriesOf(world.room.ziaKeywords, who).length > 0);
+    const asking = world.dialogues.awaits();
+    return aiCastIds.filter(who => who === asking || entriesOf(world.room.ziaKeywords, who).length > 0);
   }
 
   /** Who the player writes to: their pick, else the last AI who wrote (when she answers), else the first who does. */
