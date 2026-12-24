@@ -1,6 +1,6 @@
 // Sandbox : mécanismes et contrôles.
 import { expect, test } from '@playwright/test';
-import { approachPrompt, east, editorTool, entityCount, face, faceTowards, fixtureRoom, frameSelection, goTo, nearer, openFiles, openRobotSettings, openTestRoom, robotPosition, selectEntity, selectStation, setProfile, settings, stationFrame, turnSteps, untilPlayable, west } from './helpers';
+import { approachPrompt, east, editorTool, entityCount, face, faceTowards, fixtureRoom, frameSelection, goTo, nearer, openFiles, openRobotSettings, openTestRoom, robotPosition, selectEntity, selectStation, setProfile, settings, stationFrame, stepUp, turnSteps, untilPlayable, west } from './helpers';
 import { hooks } from './ui';
 
 test('cesse de soumettre des images quand la scène est immobile puis reprend au mouvement', async ({ page }) => {
@@ -457,7 +457,7 @@ test('monte sur l’ascenseur automatique et actionne l’interrupteur de la mez
   await expect(panel).toBeHidden();
   await goTo(page, ...at(0.1, -2.05));
   await face(page, Math.atan2(0.1, 0.55), true);
-  await expect(page.locator('[data-status]')).toContainText('E · Interrupteur de la mezzanine');
+  await stepUp(page, 'E · Interrupteur de la mezzanine');
   await page.keyboard.press('e');
   await page.clock.runFor(1300);
   await expect(page.locator('[data-trace]')).toContainText('top-switch · actif');
@@ -483,7 +483,7 @@ test('allume le plafonnier puis éclaire le capteur du coin sombre avec la lampe
   const trace = page.locator('[data-trace]');
   await goTo(page, ...at(1.8, 1.85));
   await face(page, 0, true);
-  await expect(page.locator('[data-status]')).toContainText('E · Interrupteur du plafonnier');
+  await stepUp(page, 'E · Interrupteur du plafonnier');
   await page.keyboard.press('e');
   await page.clock.runFor(1300);
   await expect(trace).toContainText('ceiling-light · actif');
@@ -654,17 +654,16 @@ test('console AGI-R : allumer, insérer la disquette d’accès, voir la réacti
   await canvas.focus();
   // Coordinates of the original « console » setup, now a station of its presentation room.
   const at = await stationFrame(page, [0, 1.2]);
-  const status = page.locator('[data-status]');
   const trace = page.locator('[data-trace]');
   await expect(canvas).toHaveAttribute('data-console-screens', /^off/);
   await goTo(page, ...at(-1.2, 0.75));
   await face(page, 0, true);
-  await expect(status).toContainText('E · Disquette « Accès porte »');
+  await stepUp(page, 'E · Disquette « Accès porte »');
   await page.keyboard.press('e');
   await page.clock.runFor(1000);
   await goTo(page, ...at(-0.6, -1.25));
   await face(page, 0, true);
-  await expect(status).toContainText('E · Console AGI-R');
+  await stepUp(page, 'E · Console AGI-R');
   // E opens the console panel: its screen, power and the floppies carried, by name.
   await page.keyboard.press('e');
   const panel = page.getByRole('dialog', { name: 'Console AGI-R' });
@@ -703,7 +702,7 @@ test('salle des hauteurs : monte l’escalier au clavier jusqu’à la mezzanine
   expect(await height()).toBeCloseTo(1.2, 2);
   await goTo(page, -5.4, -1.0);
   await face(page, 0, true);
-  await expect(page.locator('[data-status]')).toContainText('E · Interrupteur de la mezzanine');
+  await stepUp(page, 'E · Interrupteur de la mezzanine');
   await page.keyboard.press('e');
   await page.clock.runFor(1300);
   await expect(page.locator('[data-trace]')).toContainText('under-light · actif');

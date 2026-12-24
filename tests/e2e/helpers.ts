@@ -269,10 +269,13 @@ export async function goTo(page: Page, x: number, z: number, limit = 6000) {
 export async function faceTowards(page: Page, x: number, z: number, prompt?: string) {
   const here = await robotPosition(page);
   await face(page, Math.atan2(-(x - here.x), -(z - here.z)), true);
-  if (!prompt) return;
-  // A control answers an arm's length away (MAINS-6): R-01 steps up to it until it is offered.
+  if (prompt) await stepUp(page, `E · ${prompt}`);
+}
+
+/** On the paused clock: a control answers an arm's length away (MAINS-6), R-01 steps up straight on until the status offers it. */
+export async function stepUp(page: Page, offer: string) {
   const status = page.locator('[data-status]');
-  const offered = async () => (await status.textContent())?.includes(`E · ${prompt}`);
+  const offered = async () => (await status.textContent())?.includes(offer);
   await page.clock.runFor(100);
   for (let tap = 0; tap < 12 && !await offered(); tap++) {
     await page.keyboard.down('w');
@@ -280,7 +283,7 @@ export async function faceTowards(page: Page, x: number, z: number, prompt?: str
     await page.keyboard.up('w');
     await page.clock.runFor(200);
   }
-  await expect(status).toContainText(`E · ${prompt}`);
+  await expect(status).toContainText(offer);
 }
 
 /** Opens the « Réglages » dialog of a page (« Réglages du Lab » in AGI-R Studio, HJ-2), runs `change`, then closes it. */
