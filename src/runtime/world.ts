@@ -3503,7 +3503,7 @@ export class World {
       this.driveBoost = boosting;
       this.changes++;
     }
-    this.driveStep(empty ? 0 : throttle, empty ? 0 : steering, seconds);
+    this.driveStep(empty ? 0 : throttle, empty ? 0 : steering, seconds, eyes);
     const battery = this.room.battery;
     if (battery && !empty) {
       const percent = Math.ceil(this.body.level * 100);
@@ -3737,7 +3737,7 @@ export class World {
     return true;
   }
 
-  private driveStep(throttle: number, steering: number, seconds: number) {
+  private driveStep(throttle: number, steering: number, seconds: number, eyes = false) {
     // The pose of the first step is the level's start (PL-21: where a « déconnexion » sends R-01 back).
     this.start ??= { position: [...this.player], heading: this.heading };
     const profile = ROBOT_MODES[this.body.mode].drive;
@@ -3755,7 +3755,8 @@ export class World {
       (this.body.mode === 'humanoid' && this.arms && !this.gripper.held ? ARMS_AGILITY : 1) * this.spinAgility);
     // Above the normal top speed the ground no longer holds as on concrete (lot ROBOT): the robot drifts.
     const fast = Math.abs(speed) > this.size.speed + 1e-6 || (this.traction.sliding && Math.hypot(this.traction.velocityX, this.traction.velocityZ) > this.size.speed + 1e-6);
-    this.traction.hold = fast ? profile.drift : 1;
+    // Whirling after a loss of control, the tracks do not bite again before the end.
+    this.traction.hold = fast || (this.traction.lost > 0 && profile.gait === 'tracks') ? profile.drift : 1;
     const middle = this.heading + turn / 2;
     // Normalising through atan2 is not idempotent to the last bit: only do it when turning.
     if (turn !== 0) {
@@ -3791,7 +3792,7 @@ export class World {
     motion.turn = turn / seconds;
     if (Math.abs(speed - motion.forward) > 1e-6 && this.fall === 0) motion.spin += (speed - motion.forward) * seconds;
     // Too fast and skidding too far sideways: the tank spins out, the humanoid stumbles (lot ROBOT).
-    if (fast && !airborne && this.traction.sliding && this.traction.loseControl(motion.lateral, profile, neutral ? 1 : surface.grip * profile.grip)) {
+    if (fast && !airborne && this.traction.sliding && this.traction.loseControl(motion.lateral, profile, neutral ? 1 : surface.grip * profile.grip, eyes)) {
       this.controlLosses++;
       this.changes++;
     }
