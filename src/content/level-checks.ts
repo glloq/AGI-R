@@ -10,6 +10,9 @@ import { routeIssues, routesOf } from './route-schema';
 import { tubesInTheWay } from './tube-checks';
 import { staleBodies } from './tube-solid';
 
+/** The capabilities « À vérifier » can give R-01 in one step. */
+export type GivenCapability = 'laser' | 'camera' | 'projector' | 'gripper' | 'lamp' | 'photoMemory';
+
 /**
  * Author checks of a level (« Vérification » of the level settings, docs/30 § 7 and docs/33 § 3.7).
  * Computed from a valid room, never stored. `error`: the level is broken as it is (the robot
@@ -23,8 +26,8 @@ export type LevelIssue = {
   readonly entity?: string;
   /** Tab of the level settings to open to fix it. */
   readonly tab?: 'general' | 'ambience' | 'objectives' | 'robot' | 'ghost' | 'browser' | 'loading' | 'engine';
-  /** A fix the level settings offer in one step: `palette`, every colour off the fixed palette brought back (`snapToPalette`); `laser`, given to R-01 from the start. */
-  readonly fix?: 'palette' | 'laser';
+  /** A fix the level settings offer in one step: `palette`, every colour off the fixed palette brought back (`snapToPalette`); a capability, given to R-01 from the start. */
+  readonly fix?: 'palette' | GivenCapability;
 };
 
 /** At most this many « hors palette » warnings; the others are counted in one more. */
@@ -94,17 +97,29 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
   }
 
   // Mechanisms that need a capability the level forbids.
-  const needs: [CapabilityId, string, string][] = [
-    ['projector', 'photo-reader', 'un lecteur photo attend une projection'],
-    ['camera', 'photo-clue', 'un indice photo attend une photo (elle peut venir d’une autre salle)'],
+  const needs: [GivenCapability, Entity | undefined, string][] = [
+    ['projector', has('photo-reader')[0], 'un lecteur photo attend une projection'],
+    ['projector', has('photo-matrix')[0], 'une matrice de cellules attend une projection'],
+    ['projector', has('light-sensor').find(entity => entity.mechanism?.type === 'light-sensor' && entity.mechanism.projector), 'un capteur de lumière attend le projecteur'],
+    ['lamp', has('light-sensor').find(entity => entity.mechanism?.type === 'light-sensor' && entity.mechanism.robotLamp && !entity.mechanism.projector), 'un capteur de lumière réagit à la lampe de R-01'],
+    ['lamp', room.entities.find(entity => entity.mechanism?.type === 'decal' && entity.mechanism.reveal === 'robot-lamp'), 'un indice ne se lit qu’à la lampe de R-01'],
+    ['camera', has('photo-clue')[0], 'un indice photo attend une photo (elle peut venir d’une autre salle)'],
   ];
   const fixed = has('photo-projector');
-  for (const [capability, type, why] of needs) {
-    const first = has(type)[0];
+  for (const [capability, first, why] of needs) {
     // A fixed projector projects whatever the robot may do.
     if (capability === 'projector' && fixed.length) continue;
     if (first && source(capability) === 'off') {
-      issues.push({ severity: 'warning', text: `${capabilityLabels[capability]} désactivé alors qu’${why} : « ${first.label} ».`, entity: first.id });
+      issues.push({ severity: 'warning', text: `${capabilityLabels[capability]} désactivé alors qu’${why} : « ${first.label} ».`, entity: first.id, fix: capability });
+    }
+  }
+  // A forbidden capability stays forbidden: the floppy or the reaction that gives it does nothing.
+  for (const id of offeredCapabilityIds) {
+    if (source(id) !== 'off') continue;
+    const disk = disks.find(item => item.mechanism?.type === 'item' && item.mechanism.disk?.grants === id);
+    if (disk) issues.push({ severity: 'warning', text: `La disquette « ${disk.label} » accorde « ${capabilityLabels[id]} », capacité désactivée dans ce niveau : passez-la sur « Par disquette ».`, tab: 'robot' });
+    else if (changed.get(id)?.has('grant') || changed.get(id)?.has('enable')) {
+      issues.push({ severity: 'warning', text: `Une réaction donne « ${capabilityLabels[id]} », capacité désactivée dans ce niveau : passez-la sur « Par disquette ».`, tab: 'robot' });
     }
   }
 
@@ -121,15 +136,15 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
   const photoDisk = disks.find(disk => disk.mechanism?.type === 'item' && disk.mechanism.disk?.kind === 'photo');
   // A fixed projector reads a photo floppy whatever the robot can do with it.
   if (photoDisk && source('photoMemory') === 'off' && !fixed.length) {
-    issues.push({ severity: 'warning', text: `Mémoire photo désactivée : la disquette photo « ${photoDisk.label} » ne sert à rien ici.`, entity: photoDisk.id });
+    issues.push({ severity: 'warning', text: `Mémoire photo désactivée : la disquette photo « ${photoDisk.label} » ne sert à rien ici.`, entity: photoDisk.id, fix: 'photoMemory' });
   }
   const grippable = room.entities.find(entity => entity.grippable);
   if (grippable && source('gripper') === 'off') {
-    issues.push({ severity: 'warning', text: `Pince désactivée alors que « ${grippable.label} » se saisit à la pince.`, entity: grippable.id });
+    issues.push({ severity: 'warning', text: `Pince désactivée alors que « ${grippable.label} » se saisit à la pince.`, entity: grippable.id, fix: 'gripper' });
   }
   const lit = room.entities.some(entity => entity.mechanism?.type === 'light' && entity.mechanism.on);
   if (source('lamp') === 'off' && ambience(room.lighting) < DARK_AMBIENT && !lit) {
-    issues.push({ severity: 'warning', text: 'Salle sombre (ambiance faible, aucune lumière allumée au départ) et lampe du robot désactivée.', tab: 'ambience' });
+    issues.push({ severity: 'warning', text: 'Salle sombre (ambiance faible, aucune lumière allumée au départ) et lampe du robot désactivée.', tab: 'ambience', fix: 'lamp' });
   }
   // Dark room (docs/engine/24): the controls are found by their night glow or by the robot's lamp.
   if (darkRoom(room.lighting)) {

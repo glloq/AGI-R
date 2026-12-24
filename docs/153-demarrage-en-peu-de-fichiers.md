@@ -155,6 +155,19 @@ Le prix : plus de fichiers (Usine 79 → 165). Sur un réseau simulé à 4 Mbit/
 
 ### Ce qui reste
 
-- **Appareil photo et projecteur de R-01 : 15 ko dans tout niveau qui n'en dit rien**, puisqu'il les a alors. Les régler sur « Désactivée » les retire. Changer la valeur par défaut changerait le jeu : au choix de greg.
+- **Appareil photo et projecteur de R-01 : 15 ko dans tout niveau qui n'en dit rien**, puisqu'il les a alors. Réglé pour les nouveaux niveaux par OPTIM-8, ci-dessous.
 - `world.ts` et `view.ts` : le code propre à chaque mécanisme y est mêlé au reste (environ 40 ko non exécutés dans une pièce vide). Le séparer est un gros chantier.
 - Three.js : environ 65 ko non exécutés, mais liés entre eux.
+
+## OPTIM-8 : un nouveau niveau part sans capacité (2026-12-24)
+
+greg (2026-12-24) : « désactiver tout ce qui n'est pas utilisé dans un niveau (mais rendre activation simple comme avant depuis inspecteur) ».
+
+Un niveau créé dans le Lab (« Pièce vide », « Nouvelle scène », modèle de salle, plan d’étage) écrit toutes les capacités de R-01 sur « Désactivée » (`content/new-level.ts`) : il roule, et l’auteur lui donne le reste. Seuls l’appareil photo et le projecteur pèsent (15 ko à eux deux, plus chargés) ; le laser l’était déjà à la demande, les autres capacités ne coûtent rien. La valeur par défaut du moteur ne change pas : **un niveau déjà fait garde ce qu’il avait**, même s’il s’en sert sans le dire.
+
+Pour activer :
+
+- **Inspecteur de R-01, « Capacités »** : un clic sur l’icône active ou désactive ; la liste (« Par disquette »…) reste à côté. Le titre dit combien sont activées, et la section est ouverte quand il n’y en a aucune.
+- **« À vérifier »** propose en un clic la capacité qu’un objet attend : pince (objet à saisir), lampe (salle sombre, capteur, indice à la lampe), appareil photo, projecteur, mémoire photo, comme le laser.
+
+Une disquette ou une réaction qui donne une capacité désactivée ne fait rien : c’est maintenant signalé aussi. Dans une campagne, le niveau l’emporte : un nouveau niveau y remet « Défaut » pour suivre la campagne.
