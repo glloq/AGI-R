@@ -2,6 +2,7 @@ import type { Group, Object3D, Vector3Tuple } from 'three';
 import type { RobotModeId } from '../content/robot-modes';
 import type { SuspensionPose } from '../runtime/suspension';
 import type { MoodPose } from '../runtime/robot-mood';
+import type { HeldBy } from '../runtime/robot';
 
 /**
  * What the view asks of the drawn R-01, whichever model draws it: the procedural low-poly robot
@@ -9,8 +10,11 @@ import type { MoodPose } from '../runtime/robot-mood';
  * loaded after it). The view calls these in this order at each image: `setPose`, `update`,
  * `crouch`, `holdObject`, then `express`, `closeEyes`, `mode`/`fold` and `pointHead`.
  */
-/** What the arms do with a thing the robot carries (RIG-11). */
-export interface GripEvent { kind: 'take' | 'put'; at: Vector3Tuple; size: Vector3Tuple }
+/**
+ * What the arms do with a thing the robot carries (RIG-11). `by`: the hand, or hands, the game
+ * holds it with (lot MAINS-1): the model shows that choice, it no longer makes it.
+ */
+export interface GripEvent { kind: 'take' | 'put'; at: Vector3Tuple; size: Vector3Tuple; by: HeldBy }
 
 export interface RobotRig {
   readonly group: Group;

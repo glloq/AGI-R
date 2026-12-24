@@ -266,7 +266,7 @@ export class View {
    * RIG-11: the carried thing as the arms show it. `held` is the one the game holds (as last seen),
    * `drawn` the one drawn at the hand (until the hand lets it go), `event` the gesture to start.
    */
-  private readonly gripView: { held?: string; drawn?: string; event?: GripEvent & { id: string } } = {};
+  private readonly gripView: { held?: string; drawn?: string; by?: GripEvent['by']; event?: GripEvent & { id: string } } = {};
   /** First person: the eye's offset from the robot, eased for a while after a change of mode. */
   private readonly eyeOffset = new T.Vector3();
   private eyeMode: string | undefined;
@@ -1223,8 +1223,13 @@ export class View {
       // RIG-11: a thing taken starts from where it was drawn; a thing put down goes where it lands.
       if (!this.editable && this.rig.grip) {
         const held = world.heldObject?.id;
-        if (entity.id === held && this.gripView.held !== held) this.gripView.event = { id: held, kind: 'take', at: object.position.toArray(), size: [...entity.size] };
-        else if (entity.id === this.gripView.held && held !== entity.id) this.gripView.event = { id: entity.id, kind: 'put', at: [x, y, z], size: [...entity.size] };
+        // MAINS-1: the hands are the game's choice; put down, the hands that held it.
+        if (entity.id === held && this.gripView.held !== held) {
+          const by = this.gripView.by = world.heldBy!;
+          this.gripView.event = { id: held, kind: 'take', at: object.position.toArray(), size: [...entity.size], by };
+        } else if (entity.id === this.gripView.held && held !== entity.id) {
+          this.gripView.event = { id: entity.id, kind: 'put', at: [x, y, z], size: [...entity.size], by: this.gripView.by ?? 'R' };
+        }
       }
       if (object.position.x !== x || object.position.y !== y || object.position.z !== z) {
         object.position.set(x, y, z);

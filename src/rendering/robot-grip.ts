@@ -18,8 +18,6 @@ export const GRIP_SECONDS = { reach: 0.35, hand: 0.15, back: 0.35 } as const;
 const RAM_COST = { reach: 0.002, ram: 0.004 } as const;
 /** RIG-13: what a degree of the shoulder's hinge costs (m²): it opens only to aim ~1 cm better. */
 const HINGE_COST = 2e-6;
-/** A thing wider than this (m) is taken with both hands. */
-export const BOTH_HANDS_WIDTH = 0.12;
 /** The widest thing one hand takes with its fingers spread all the way (m). */
 const HAND_SPAN = 0.08;
 

@@ -29,6 +29,8 @@ const PARTS: Record<string, { part: Part; uses: FamilyId[] }> = {
   crate: { uses: ['blocks'], part: { entities: [body('crate', { type: 'push-block', weight: 10 }, [-1, 0.25, 1], [0.5, 0.5, 0.5])] } },
   photo: { uses: ['photo'], part: { settings: { capabilities: { camera: 'start', projector: 'start' } } } },
   laser: { uses: ['laser'], part: { settings: { capabilities: { laser: 'start' } } } },
+  // Lot MAINS-1: a thing to take brings R-01's hands.
+  thing: { uses: ['hands'], part: { entities: [{ id: 'thing', label: 'thing', position: [1, 0.04, 1], size: [0.08, 0.08, 0.08], color: '#445566', solid: false, grippable: true }] } },
 };
 const OFF = { settings: { capabilities: { camera: 'off', projector: 'off' } } };
 
