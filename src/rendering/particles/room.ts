@@ -1,4 +1,4 @@
-import { Matrix4, Quaternion, Vector3, type Camera, type Material, type Object3D, type Scene } from 'three';
+import { Matrix4, Quaternion, Vector3, type Camera, type Object3D, type Scene } from 'three';
 import { particlesOf, particleWhen } from '../../content/particle-looks';
 import type { ParticleJet } from '../../content/particles';
 import type { Entity } from '../../content/room';
@@ -27,6 +27,8 @@ export interface ParticleView {
 interface Source extends Emitter { readonly entity: Entity; readonly item: ParticleItem | undefined; readonly rest: Quaternion; frame: Matrix4 }
 
 const ONE = new Vector3(1, 1, 1);
+/** Seconds between two pictures: thirty a second are enough, a fast screen is not asked for more. */
+const STEP = 0.03;
 
 /** The particles of a room that runs, or of the object being set in the Lab (docs/175). */
 export class RoomParticles {
@@ -40,7 +42,7 @@ export class RoomParticles {
   private readonly at = new Vector3();
 
   /** `made`: called when something new is in the scene, with the first object that lets particles out. */
-  constructor(private readonly scene: Scene, private readonly material: Material, private readonly made: () => void) {}
+  constructor(private readonly scene: Scene, private readonly made: () => void) {}
 
   /** In the air in the last picture. */
   get drawn() {
@@ -67,14 +69,14 @@ export class RoomParticles {
     if (!this.sources.length && !this.drawn) return false;
     // The clock of the Lab: nothing runs there.
     const seconds = editor ? performance.now() / 1000 : world.seconds;
-    if (seconds === this.last) return false;
+    if (Math.abs(seconds - this.last) < STEP) return false;
     this.last = seconds;
     if (!this.lot) {
-      this.lot = new ParticleLot(this.scene, this.material);
+      this.lot = new ParticleLot(this.scene);
       this.made();
     }
     const shown = this.sources.filter(source => this.place(source));
-    return this.lot.update(seconds, shown, view.camera.getWorldPosition(this.at), view.calm ? 0.5 : 1);
+    return this.lot.update(seconds, shown, view.camera, view.calm && !editor ? 0.5 : 1, Boolean(editor));
   }
 
   private source(entity: Entity, item: ParticleItem | undefined, jets = particlesOf(entity)): Source {

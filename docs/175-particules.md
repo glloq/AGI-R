@@ -21,9 +21,23 @@ Sans ce champ, onze machines ont leurs particules d'origine (`MACHINE_PARTICLES`
 
 ## Dessin et coût
 
-`src/rendering/particles/`, chargé seulement par un niveau qui a des particules (`visuals.ts`). Une géométrie pour toute la pièce : un appel de dessin, deux avec des étincelles. Billes opaques, sans ombre, contour ni collision. 400 au plus en l'air ; au-delà, chaque jet en perd la même part. Rien au-delà de 25 m ni dans une pièce hors de vue ; moitié moins en Éco ou avec les animations réduites.
+`src/rendering/particles/`, chargé seulement par un niveau qui a des particules (`visuals.ts`). Une géométrie pour toute la pièce : un appel de dessin, deux avec des étincelles. Sans ombre, contour ni collision.
 
-Mesures du 2026-12-24 : écrire 400 particules prend 0,5 ms de processeur ; l'Usine en marche en montre 22 en moyenne (40 au plus), pour 0,06 ms ; le jeu grossit de 1,8 ko. Des particules visibles demandent une image à chaque instant : une scène immobile ne se repose plus tant qu'elles sortent.
+Astuces d'économie (PARTICULES-2, demande de greg du 2026-12-24) :
+
+- **Une image au lieu d'une boule** : 2 triangles et 4 sommets, contre 20 et 12. L'image tourne vers la caméra.
+- **Une image porte cinq boules** pour la vapeur et la fumée : 4 images font le nuage de 20 boules.
+- **Une seule petite image pour toutes** (`picture.ts`) : 128 × 32, calculée au chargement, 16 ko, rien à télécharger. Son alpha est la distance au bord : le contour reste net de près.
+- **Découpée, jamais transparente** : ni tri ni mélange, le fond caché n'est pas repeint.
+- **Éclairée simplement** : lampes et pièces sombres comptent, sans reflets ni environnement.
+- **160 au plus en l'air** dans une pièce ; au-delà, chaque jet en perd la même part.
+- **Moins de loin** : au-delà de 6 m, un jet en a moins, un peu plus grosses. Rien au-delà de 25 m, ni sous un pixel et demi.
+- **Rien hors de la vue** : un jet derrière la caméra ne coûte rien, et la scène se repose.
+- **Trente images par seconde au plus**, même sur un écran rapide. Moitié moins de particules en Éco ou avec les animations réduites.
+
+Dans le Lab, l'objet choisi montre toutes ses particules, de près comme de loin. En jeu, une particule en moins l'est dès sa naissance : aucune ne disparaît en route.
+
+Mesures du 2026-12-24 : écrire le plus possible prend 0,13 ms de processeur (0,5 ms avant, pour 400) et dessine 320 triangles (8 000 avant). Des particules visibles demandent une image à chaque instant : une scène immobile ne se repose que lorsqu'elles sont hors de la vue.
 
 ## Limites
 

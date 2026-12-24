@@ -1,4 +1,4 @@
-import { Matrix4, MeshStandardMaterial, Plane, Vector2, Vector3, type WebGLRenderer } from 'three';
+import { Matrix4, Plane, Vector2, Vector3, type WebGLRenderer } from 'three';
 import type { ParticleJet } from '../../content/particles';
 import { ParticleLot } from '../../rendering/particles/lot';
 import { AssetViewportScene, jointPoint, type DisplayMode, type JointGizmo, type PivotView, type ViewPreset } from '../../rendering/mesh-asset/viewport-scene';
@@ -205,19 +205,16 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
 
   /** What comes out of the asset while « Mouvement » is open (docs/175): the same drawing as in the game. */
   let jets: readonly ParticleJet[] = [];
-  let lot: { readonly particles: ParticleLot; readonly material: MeshStandardMaterial } | undefined;
+  let lot: ParticleLot | undefined;
   function playParticles() {
-    if (!jets.length && !lot?.particles.drawn) return;
-    if (!lot) {
-      const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.3 });
-      lot = { particles: new ParticleLot(scene.scene, material), material };
-    }
+    if (!jets.length && !lot?.drawn) return;
+    lot ??= new ParticleLot(scene.scene);
     const { asset } = model;
     const box = nodesBounds(asset, asset.nodes.filter(node => node.parent === undefined).map(node => node.id), true);
     const size = [0, 1, 2].map(k => (box ? box.max[k]! - box.min[k]! : 1)) as Vec3;
     const frame = new Matrix4().makeTranslation(...[0, 1, 2].map(k => (box ? (box.max[k]! + box.min[k]!) / 2 : 0)) as Vec3);
-    lot.particles.update(performance.now() / 1000, jets.length ? [{ id: asset.id, jets, size, frame, flow: () => 1 }] : [], scene.camera.position);
-    host.dataset.meshParticlesDrawn = String(lot.particles.drawn);
+    lot.update(performance.now() / 1000, jets.length ? [{ id: asset.id, jets, size, frame, flow: () => 1 }] : [], scene.camera, 1, true);
+    host.dataset.meshParticlesDrawn = String(lot.drawn);
     // They move: the next image follows this one.
     if (jets.length) setTimeout(() => invalidate());
   }
@@ -1541,8 +1538,7 @@ export function mountViewport(host: HTMLElement, model: MeshEditorModel, lend: (
       resize.disconnect();
       detach();
       cameraBar.dispose();
-      lot?.particles.dispose();
-      lot?.material.dispose();
+      lot?.dispose();
       scene.dispose();
       pictures.dispose();
       layer.remove();

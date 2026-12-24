@@ -1,4 +1,4 @@
-import { Matrix4, MeshBasicMaterial, Object3D, PerspectiveCamera, Scene, Vector3, type BufferGeometry, type Mesh } from 'three';
+import { Matrix4, Object3D, PerspectiveCamera, Scene, type BufferGeometry, type Mesh } from 'three';
 import { describe, expect, it } from 'vitest';
 import { builtinBehaviours } from '../src/content/builtin-logic';
 import { entityUses, withoutEntities } from '../src/content/entity-uses';
@@ -11,10 +11,13 @@ import { roomSchema } from '../src/content/room-migrations';
 import { rotateEntity } from '../src/content/room-edit';
 import { usineRoom } from '../src/content/maps/usine';
 import { MOST_PARTICLES, ParticleLot, type Emitter } from '../src/rendering/particles/lot';
+import { particlePixels, PICTURE_CELLS } from '../src/rendering/particles/picture';
 import { RoomParticles, type ParticleView } from '../src/rendering/particles/room';
 import type { World } from '../src/runtime/world';
 import { direct } from './complexe-kit';
 
+/** An eye on the axis z, looking at the middle of the room. */
+const eyeAt = (z: number) => { const camera = new PerspectiveCamera(60, 16 / 9, 0.05, 100); camera.position.set(0, 0.5, z); return camera; };
 const box = (id: string, more: object = {}): Entity => ({ id, label: id, position: [0, 1, 0], size: [2, 1, 1], color: '#808080', solid: true, ...more }) as Entity;
 const level = direct();
 const withBoxes = (...entities: Entity[]): unknown => ({ ...level, entities: [...level.entities, ...entities] });
@@ -68,10 +71,10 @@ describe('particules : données (docs/175)', () => {
 
 describe('particules : dessin', () => {
   const emitter = (jet: ParticleJet, flow = 1, frame = new Matrix4()): Emitter => ({ id: 'a', jets: [jet], size: [1, 1, 1], frame, flow: () => flow });
-  const eye = new Vector3(0, 1, 3);
+  const eye = eyeAt(3);
 
   it('sortent, finissent leur vie quand on les coupe, puis ne coûtent plus rien', () => {
-    const lot = new ParticleLot(new Scene(), new MeshBasicMaterial());
+    const lot = new ParticleLot(new Scene());
     const jet: ParticleJet = { kind: 'steam', at: [0, 0, 0], amount: 10, life: 1 };
     let most = 0;
     for (let t = 0; t < 2; t += 0.05) { lot.update(t, [emitter(jet)], eye); most = Math.max(most, lot.drawn); }
@@ -87,26 +90,54 @@ describe('particules : dessin', () => {
 
   it('restent derrière ce qui avance', () => {
     const scene = new Scene();
-    const lot = new ParticleLot(scene, new MeshBasicMaterial());
+    const lot = new ParticleLot(scene);
     const jet: ParticleJet = { kind: 'dust', at: [0, 0, 0], amount: 20, life: 2, speed: 0 };
     for (let t = 0; t < 4; t += 0.05) lot.update(t, [emitter(jet, 1, new Matrix4().makeTranslation(t, 0, 0))], eye);
     const { geometry } = scene.getObjectByName('agi-particles') as Mesh<BufferGeometry>;
-    const x = [...geometry.getAttribute('position').array].filter((_, k) => k % 3 === 0).slice(0, lot.drawn * 12);
+    const x = [...geometry.getAttribute('position').array].filter((_, k) => k % 3 === 0).slice(0, lot.drawn * 4);
     expect(Math.max(...x) - Math.min(...x)).toBeGreaterThan(1);
     lot.dispose();
   });
 
   it('jamais plus de MOST_PARTICLES, rien de loin, deux dessins au plus', () => {
     const scene = new Scene();
-    const lot = new ParticleLot(scene, new MeshBasicMaterial());
+    const lot = new ParticleLot(scene);
     const many = Array.from({ length: 40 }, (_, k): Emitter => ({ ...emitter({ kind: k % 2 ? 'sparks' : 'drops', at: [0, 0, 0], amount: 40 }), id: `e${k}` }));
     lot.update(1, many, eye);
     expect(lot.drawn).toBeGreaterThan(MOST_PARTICLES / 2);
     expect(lot.drawn).toBeLessThanOrEqual(MOST_PARTICLES);
     expect(scene.children).toHaveLength(2);
-    lot.update(2, many, new Vector3(0, 0, 60));
+    lot.update(2, many, eyeAt(60));
     expect(lot.drawn).toBe(0);
     lot.dispose();
+  });
+
+  it('hors de la vue ou trop petites, elles ne coûtent rien ; de loin, moins nombreuses et plus grosses', () => {
+    const lot = new ParticleLot(new Scene());
+    const jet: ParticleJet = { kind: 'steam', at: [0, 0, 0], amount: 20 };
+    const seen = (camera: PerspectiveCamera, one = jet) => { let most = 0; for (let t = 10; t < 14; t += 0.1) { lot.update(t, [emitter(one)], camera); most = Math.max(most, lot.drawn); } return most; };
+    const near = seen(eyeAt(3)), far = seen(eyeAt(18));
+    expect(near).toBeGreaterThan(14);
+    expect(far).toBeGreaterThan(2);
+    expect(far).toBeLessThan(near / 2);
+    const away = eyeAt(3);
+    away.rotation.y = Math.PI;
+    seen(away);
+    expect(lot.drawn).toBe(0);
+    expect(lot.update(20, [emitter(jet)], away)).toBe(false);
+    seen(eyeAt(18), { ...jet, kind: 'sparks', size: 0.01 });
+    expect(lot.drawn).toBe(0);
+    lot.dispose();
+  });
+
+  it('une seule petite image pour toutes, aux bords nets', () => {
+    const { pixels, width, height } = particlePixels();
+    expect(pixels.length).toBeLessThanOrEqual(16384);
+    for (const [cell, [left, right]] of Object.entries(PICTURE_CELLS)) {
+      let full = 0, area = 0;
+      for (let y = 0; y < height; y++) for (let x = Math.floor(left * width); x < right * width; x++) { area++; if (pixels[(y * width + x) * 4 + 3]! > 127) full++; }
+      expect(full / area, cell).toBeGreaterThan(0.45);
+    }
   });
 
   it('sortent au moment choisi : signal, travail, animation', () => {
@@ -115,10 +146,10 @@ describe('particules : dessin', () => {
       const world = { room: { entities: [entity] }, seconds: 0, active: (id: string) => state.active?.includes(id) ?? false, visible: () => true } as unknown as World;
       const object = new Object3D();
       const view: ParticleView = {
-        items: [{ entity, object, flow: state.flow }], camera: new PerspectiveCamera(), calm: false,
+        items: [{ entity, object, flow: state.flow }], camera: eyeAt(4), calm: false,
         work: () => (state.share === undefined ? undefined : { on: true, share: state.share }), seen: () => true,
       };
-      const drawing = new RoomParticles(new Scene(), new MeshBasicMaterial(), () => undefined);
+      const drawing = new RoomParticles(new Scene(), () => undefined);
       for (let t = 0.05; t < 1.5; t += 0.05) { Object.assign(world, { seconds: t }); drawing.update(world, view); }
       const { drawn } = drawing;
       drawing.dispose();
@@ -136,15 +167,15 @@ describe('particules : dessin', () => {
   });
 });
 
-it('particules : les 400 s’écrivent en moins de 4 ms', () => {
-  const lot = new ParticleLot(new Scene(), new MeshBasicMaterial());
+it('particules : le plus possible s’écrit en moins de 2 ms', () => {
+  const lot = new ParticleLot(new Scene());
   const many = Array.from({ length: 10 }, (_, k): Emitter => ({ id: `e${k}`, jets: [{ kind: 'steam', at: [0, 0, 0], amount: 40 }], size: [1, 1, 1], frame: new Matrix4(), flow: () => 1 }));
-  const eye = new Vector3();
+  const eye = eyeAt(3);
   for (let k = 0; k < 60; k++) lot.update(k / 30, many, eye);
   const start = performance.now();
   for (let k = 60; k < 160; k++) lot.update(k / 30, many, eye);
   const each = (performance.now() - start) / 100;
-  console.log(`400 particules : ${each.toFixed(2)} ms`);
-  expect(each).toBeLessThan(4);
+  console.log(`${MOST_PARTICLES} particules : ${each.toFixed(2)} ms`);
+  expect(each).toBeLessThan(2);
   lot.dispose();
 });

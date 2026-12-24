@@ -10,7 +10,7 @@ Date : 2026-12-24. Statut : accepté. Demande de greg. Détail : [docs/175](../1
 
 ## Pourquoi
 
-Un mur ou un meuble du kit n'a ni asset ni clip : placer le réglage dans Meshs ou dans Animer seul l'aurait refusé à la plupart des objets. Des billes opaques évitent le tri et la transparence, chers sur un vieux PC.
+Un mur ou un meuble du kit n'a ni asset ni clip : placer le réglage dans Meshs ou dans Animer seul l'aurait refusé à la plupart des objets. Des formes opaques évitent le tri et la transparence, chers sur un vieux PC : d'abord des billes, puis des images découpées, dix fois moins de triangles (PARTICULES-2).
 
 ## Conséquences
 

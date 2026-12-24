@@ -2175,7 +2175,7 @@ export class View {
         }
         return;
       }
-      this.particles = new module.RoomParticles(this.scene, this.kit.body('gloss'), () => this.rewarm());
+      this.particles = new module.RoomParticles(this.scene, () => this.rewarm());
       this.zoneResources.push(this.particles);
     }
     const changed = this.particles.update(world, {

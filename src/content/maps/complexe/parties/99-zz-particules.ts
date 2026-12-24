@@ -19,9 +19,9 @@ export const LEAK = [7.7, 0.45, 6.925] as const;
 export const leakingWall = (room: Room) => room.entities.find(({ structure, position, size }) => structure === 'wall' && LEAK.every((value, k) => Math.abs(value - position[k]!) <= size[k]! / 2 + 0.01));
 
 const jets: Readonly<Record<string, ParticleJet[]>> = {
-  [ROBOTS.vacuum]: [{ kind: 'dust', at: [0, 0.2, -0.5], to: 'back', amount: 14 }],
-  [LASER_TARGET]: [{ kind: 'sparks', at: [0, 0, 0], to: 'front', amount: 20, when: 'work' }],
-  [CONFETTI_CHAIR]: [{ kind: 'confetti', at: [0, 0, 0], amount: 30, when: 'signal', on: CONFETTI_BUTTON }],
+  [ROBOTS.vacuum]: [{ kind: 'dust', at: [0, 0.2, -0.5], to: 'back' }],
+  [LASER_TARGET]: [{ kind: 'sparks', at: [0, 0, 0], to: 'front', amount: 12, when: 'work' }],
+  [CONFETTI_CHAIR]: [{ kind: 'confetti', at: [0, 0, 0], amount: 18, when: 'signal', on: CONFETTI_BUTTON }],
   [WAVING_ARM]: [{ kind: 'smoke', at: [0, 0.5, 0], when: 'clip' }],
 };
 
@@ -33,7 +33,7 @@ export default {
     }] });
     return {
       ...room,
-      entities: room.entities.map((entity): Entity => entity === wall ? { ...entity, particles: [{ kind: 'steam', ...localPoint(entity, LEAK), amount: 14 }] }
+      entities: room.entities.map((entity): Entity => entity === wall ? { ...entity, particles: [{ kind: 'steam', ...localPoint(entity, LEAK), amount: 5 }] }
         : jets[entity.id] ? { ...entity, particles: jets[entity.id] } : entity),
       ...(room.animations ? { animations: { ...room.animations, clips } as NonNullable<Room['animations']> } : {}),
     };

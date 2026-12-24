@@ -18,12 +18,12 @@ test('particules : ajoutées à une chaise et à un mur, réglées, annulées', 
   await fold.locator(':scope > summary').click();
   await fold.locator('[data-particles-add]').click();
   await expect(fold.locator('[data-particles-jet]')).toHaveCount(1);
-  await expect.poll(drawn).toBeGreaterThan(3);
+  await expect.poll(drawn).toBeGreaterThan(1);
   // Another kind, then more of them: seen in the view, kept by the level.
   await fold.locator('[data-particles-kind]').selectOption('sparks');
   await fold.locator('[data-particles="amount"]').fill('30');
   await expect(fold.locator('[data-particles="amount"]')).toHaveValue('30');
-  await expect.poll(drawn).toBeGreaterThan(15);
+  await expect.poll(drawn).toBeGreaterThan(10);
   // The moment: while another object is active, chosen in a list.
   await fold.locator('[data-particles-when]').selectOption('signal');
   await expect(fold.locator('[data-particles-source] option')).not.toHaveCount(0);
