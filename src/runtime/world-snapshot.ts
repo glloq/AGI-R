@@ -77,6 +77,8 @@ export const worldSnapshotSchema = z.strictObject({
     pickupHeading: finite,
     placements: z.record(id, position),
     angles: z.record(id, finite),
+    /** The hand, or hands, that hold `held` (lot MAINS-1); absent with nothing held, and in older snapshots. */
+    by: z.optional(z.enum(['L', 'R', 'both'])),
   }),
   blocks: z.record(id, position),
   /** Velocities of the awake blocks (ADR 0132: gliding, falling, sliding); absent: all at rest. */

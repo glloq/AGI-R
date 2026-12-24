@@ -3,7 +3,7 @@ import { Box3, BufferGeometry, CanvasTexture, Color, CylinderGeometry, Float32Bu
 import { BatteryCells } from './battery-cells';
 import { createOverheatLed, disposeLed, placeOnBack } from './overheat-led';
 import type { RobotModeId } from '../content/robot-modes';
-import { robotDimensions } from '../runtime/robot';
+import { gripHeight, gripReach, robotDimensions } from '../runtime/robot';
 import { HEAD, HUMANOID_LIFT } from '../runtime/robot-body';
 import { jumpPower } from '../runtime/terrain';
 import { Spring, type SuspensionPose } from '../runtime/suspension';
@@ -13,9 +13,8 @@ import { patchFeet } from './ink-feet';
 import { OUTLINE_MARKED } from './outline';
 import { RobotPart, RobotSkin } from './robot-skin';
 import type { GripEvent, RobotRig } from './robot-rig';
-import { BOTH_HANDS_WIDTH, GRIP_SECONDS, gripKeys, handOpening, reachPose, sampleGrip, type GripKey } from './robot-grip';
+import { GRIP_SECONDS, gripKeys, handOpening, reachPose, sampleGrip, type GripKey } from './robot-grip';
 import { ArmLife } from './robot-arm-life';
-import { gripHeight, gripReach } from '../runtime/gripper';
 
 /** The beta R-01 (greg's Blender model, converted by tools/robot-beta/convert.mjs), under the game's folder. */
 export const BETA_ROBOT_FILE = 'robot/r01-beta.glb';
@@ -1400,11 +1399,11 @@ export class BetaRobot implements RobotRig {
     const world = new Vector3(...event.at);
     const target = world.clone().applyMatrix4(toHull);
     const width = Math.max(event.size[0], event.size[2]);
-    // Each arm moves in its own upright plane: one hand, the nearer; both, a wide thing between.
+    // Each arm moves in its own upright plane. Which hands: the game's choice (MAINS-1), the hand
+    // of the thing's side or both for a wide thing between them; put down, the hands that carry it.
     const shoulder = (side: 'L' | 'R') => new Vector3().setFromMatrixPosition(this.relative(arms.nodes.get(`${side}.plate`)!.node));
-    const sides: ('L' | 'R')[] = width > BOTH_HANDS_WIDTH ? ['L', 'R']
-      : event.kind === 'put' && this.carrying ? this.carrying.sides
-        : [Math.abs(shoulder('L').x - target.x) < Math.abs(shoulder('R').x - target.x) ? 'L' : 'R'];
+    const sides: ('L' | 'R')[] = event.kind === 'put' && this.carrying ? this.carrying.sides
+      : event.by === 'both' ? ['L', 'R'] : [event.by];
     const open = event.kind === 'put' && this.carrying ? this.carrying.open : handOpening(width, sides.length);
     if (this.current === 'compact') {
       // greg (2026-12-21 5 h 53): folded, R-01 has no arms to use; the thing stays where the game

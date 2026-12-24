@@ -7,6 +7,19 @@ export const robotDimensions = {
   speed: 1.3,
 } as const;
 
+/**
+ * R-01's hands, for the world and the drawn robot (lot MAINS-1): read here without the code of
+ * the hands (`gripper.ts`, a family loaded on demand, docs/153).
+ */
+/** How far ahead of its centre R-01 holds a thing (m). */
+export const gripReach = 0.4;
+/** How high above its feet (m). */
+export const gripHeight = 0.11;
+/** A thing wider than this (m) is taken with both hands. */
+export const BOTH_HANDS_WIDTH = 0.12;
+/** The hand, or hands, that hold a thing: a state of the game, shown by the arms. */
+export type HeldBy = 'L' | 'R' | 'both';
+
 /** R-01 at the size a level gives it (`robotScale`, 1: as above). */
 export interface RobotSize {
   readonly scale: number;

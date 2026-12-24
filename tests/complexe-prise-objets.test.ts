@@ -32,9 +32,29 @@ describe('Complexe, prendre des objets avec les bras (RIG-11)', () => {
       settle(world, 0.2);
       expect(world.apply({ type: 'grip' }), id).toBe('picked');
       expect(world.heldObject?.id).toBe(id);
+      // MAINS-1: the game holds it with one hand (straight ahead: the right one) or with both.
+      expect(world.heldBy, id).toBe(id === SMALL_BOX ? 'R' : 'both');
       for (let i = 0; i < 10; i++) world.step(0, -1, 1 / 30);
       expect(world.apply({ type: 'grip' }), id).toBe('placed');
       expect(world.heldObject).toBeUndefined();
+      expect(world.heldBy, id).toBeUndefined();
+    }
+  });
+
+  it('joué (MAINS-1) : la petite boîte se prend avec la main de son côté', () => {
+    const { trainee: _trainee, ...settings } = direct().settings ?? {};
+    void _trainee;
+    for (const [side, by] of [[0.1, 'L'], [-0.1, 'R']] as const) {
+      const world = new World(roomSchema.parse({ ...direct(), settings }));
+      expect(world.apply({ type: 'arms' })).toBe(true);
+      // R-01 faces −Z: standing 10 cm to the right of the box, the box is on its left.
+      at(world, SMALL_AT[0] + side, SMALL_AT[1] + 0.3, 0);
+      settle(world, 0.2);
+      expect(world.apply({ type: 'grip' }), by).toBe('picked');
+      expect(world.heldObject?.id).toBe(SMALL_BOX);
+      expect(world.heldBy).toBe(by);
+      // The hand is in the save and comes back with it.
+      expect(World.restore(roomSchema.parse({ ...direct(), settings }), JSON.parse(JSON.stringify(world.snapshot())))?.heldBy).toBe(by);
     }
   });
 });

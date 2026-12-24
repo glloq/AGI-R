@@ -8,7 +8,7 @@ import type { Dialogues, DialogueHost } from './dialogues';
 import { swingBodies } from '../content/door-swing';
 import { capsuleBodies, capsuleDock, capsuleExitHeading, insideCapsule, onCapsuleContacts, type CapsuleMechanism } from '../content/capsule';
 import { Capsules } from './capsules';
-import { Gripper, gripHeight } from './gripper';
+import type { Gripper, GripperState } from './gripper';
 import { collisionBodies, routeBodies } from '../content/collision-bodies';
 import { ambience } from '../content/engine-settings';
 import { Consoles } from './consoles';
@@ -17,7 +17,7 @@ import { BOOST_PULL, slopeFactor, TrackedDrive } from './tracked-drive';
 import type { PushBlocks } from './push-blocks';
 import { PUSH_SPEED } from './push-limits';
 import type { BoxContact } from './boxes2d';
-import { robotSize, type RobotSize } from './robot';
+import { gripHeight, robotSize, type RobotSize } from './robot';
 import { TICK_SECONDS } from '../core/clock';
 import type { AnimationEngine, AnimationHost } from './animation/engine';
 import type { Conveyors } from './animation/conveyors';
@@ -130,6 +130,19 @@ const NO_BLOCKS = {
   position: () => undefined, signals: () => [], load: () => undefined, intersectsMovedActuator: () => false,
   cargo: () => [], raise: () => undefined, revert: () => undefined, angle: () => 0, knocks: [],
 } as unknown as PushBlocks;
+
+/**
+ * A room with nothing to take (lot MAINS-1): what the world asks of R-01's hands, answered empty,
+ * without their code (docs/153). Nothing else is ever called: there is no thing to hold or to put down.
+ */
+const NO_HANDS = {
+  held: undefined, by: undefined, turnsHeld: false,
+  get scale() { return 1; },
+  set scale(_: number) { /* The size of hands that hold nothing. */ },
+  get state(): GripperState { return { held: null, pickupHeading: 0, placements: {}, angles: {} }; },
+  restore: (state: GripperState) => state.held === null && state.by === undefined && !Object.keys(state.placements).length && !Object.keys(state.angles).length,
+  position: () => undefined, angle: () => 0, rotate: () => false,
+} as unknown as Gripper;
 
 /** Gap left between R-01 and the block it pushes by contact, so that the next tick starts free (m). */
 const CONTACT_GAP = 1e-6;
@@ -383,7 +396,8 @@ export class World {
   private readonly liftInputs = new Map<string, string>();
   /** Landing call buttons (lot ESC-4): button id → lift, stop, and its last signal (undefined: not read yet). */
   private readonly liftCalls = new Map<string, { lift: string; stop: number; last?: boolean }>();
-  private readonly gripper = new Gripper();
+  /** R-01's hands: a family loaded on demand (lot MAINS-1), `NO_HANDS` in a room with nothing to take. */
+  private readonly gripper: Gripper;
   /** R-01's dimensions at its size in this level (robot.ts). */
   size: RobotSize = robotSize();
   /** The arms the player brought out (RIG-12); `arms` says whether the mode lets them be. */
@@ -626,6 +640,9 @@ export class World {
     });
     this.player = [...this.room.spawn];
     this.heading = this.startHeading;
+    // The hands are a family loaded on demand (docs/153): a room with nothing to take runs without them.
+    this.grippables = this.room.entities.filter(entity => entity.grippable === true);
+    this.gripper = this.grippables.length ? new (family('hands'))() : NO_HANDS;
     this.resize(this.room.robotScale);
     this.body = new RobotBody(this.room.battery, this.size.scale);
     // The level's robot modes (ADR 0092): the robot starts in its start mode, neck at that height.
@@ -678,7 +695,6 @@ export class World {
       writeProtected: id => this.photoDisk(id)?.writeProtected === true,
     }) : NO_PROJECTOR;
     this.stats = new PlayStats(new Set(recordedStats(this.room.stats)));
-    this.grippables = this.room.entities.filter(entity => entity.grippable === true);
     // Mouvements, shots and actions of R-01 of the reactions (v35) are clips of the same engine (docs/46 § 8).
     this.reactionClips = this.room.reactions?.length ? reactionClips(this.room) : undefined;
     const made = this.reactionClips?.clips.length ? this.reactionClips : undefined;
@@ -4064,6 +4080,11 @@ export class World {
     return this.gripper.held;
   }
 
+  /** The hand, or hands, that hold the thing held (lot MAINS-1): the arms show it, they do not choose it. */
+  get heldBy() {
+    return this.gripper.by;
+  }
+
   /**
    * R-01's arms are out (RIG-12, greg 2026-12-22): only then does the gripper take things. The
    * compact tank keeps them folded, they come back as they were once it stands up; a level that
@@ -4107,7 +4128,7 @@ export class World {
 
   /** The thing G would take from here, arms out or not (TACTILE-1: its button is on it). */
   get gripTarget(): Entity | undefined {
-    if (this.gripper.held || !this.can('gripper')) return undefined;
+    if (this.gripper.held || !this.grippables.length || !this.can('gripper')) return undefined;
     const palm = this.gripper.front(this.player, this.heading, gripHeight * this.size.scale);
     const origin: Position = [this.player[0], palm[1], this.player[2]];
     let nearest: Entity | undefined;
@@ -4135,9 +4156,9 @@ export class World {
     const held = this.gripper.held;
     // Without the gripper nothing is picked up; an object already held can always be put down.
     if (!held && !this.can('gripper')) return 'blocked';
-    const palm = this.gripper.front(this.player, this.heading, gripHeight * this.size.scale);
-    const origin: Position = [this.player[0], palm[1], this.player[2]];
     if (held) {
+      const palm = this.gripper.front(this.player, this.heading, gripHeight * this.size.scale);
+      const origin: Position = [this.player[0], palm[1], this.player[2]];
       const drop = this.gripper.front(this.player, this.heading, held.size[1] / 2);
       const angle = this.angle(held.id);
       const halfWidth = (Math.abs(Math.cos(angle)) * held.size[0] + Math.abs(Math.sin(angle)) * held.size[2]) / 2;
@@ -4158,9 +4179,12 @@ export class World {
     }
     const nearest = this.gripTarget;
     if (!nearest) return 'empty';
-    this.gripper.take(nearest, this.heading);
+    // Which hand takes it: the one on its side of the robot's axis (to the right: positive).
+    const at = this.position(nearest);
+    const lateral = (at[0] - this.player[0]) * Math.cos(this.heading) - (at[2] - this.player[2]) * Math.sin(this.heading);
+    this.gripper.take(nearest, this.heading, lateral);
     if (this.commitOutputs([], true)) return 'picked';
-    this.gripper.held = undefined;
+    this.gripper.release();
     return 'blocked';
   }
 

@@ -536,14 +536,14 @@ test('RIG-13 : l’épaule se tourne vers un objet posé sur le côté, la main 
       settle(robot);
       for (let i = 0; i < 40; i++) frame();
       const aside: [number, number, number] = [0.2, 0.05, -0.28];
-      robot.grip({ kind: 'take', at: aside, size: [0.05, 0.05, 0.05] });
+      robot.grip({ kind: 'take', at: aside, size: [0.05, 0.05, 0.05], by: 'R' });
       frame(GRIP_SECONDS.reach * 1000 - 50);
       frame(GRIP_SECONDS.hand * 1000 + 50);
       expect(new Vector3(...robot.heldPoint()!).distanceTo(new Vector3(...aside)), mode).toBeLessThan(0.05);
       const shoulder = robot.armPose('R', {})!.shoulder!;
       expect(Math.abs(shoulder - (mode === 'tall' ? 0 : 180)), mode).toBeGreaterThan(8);
       for (let i = 0; i < 30; i++) frame();
-      robot.grip({ kind: 'put', at: aside, size: [0.05, 0.05, 0.05] });
+      robot.grip({ kind: 'put', at: aside, size: [0.05, 0.05, 0.05], by: 'R' });
       for (let i = 0; i < 50; i++) frame();
     }
   } finally {
@@ -568,7 +568,7 @@ test('RIG-11 : le bras va chercher l’objet, le tient dans la pince en roulant,
       for (let i = 0; i < 40; i++) frame();
       const standing = eye(robot).y;
       const lying: [number, number, number] = [0.06, 0.03, -0.3];
-      robot.grip({ kind: 'take', at: lying, size: [0.05, 0.05, 0.05] });
+      robot.grip({ kind: 'take', at: lying, size: [0.05, 0.05, 0.05], by: 'R' });
       expect(robot.moving).toBe(true);
       // Until the hand shuts, the thing stays where it lay; the hand gets there.
       frame(GRIP_SECONDS.reach * 1000 - 50);
@@ -595,7 +595,7 @@ test('RIG-11 : le bras va chercher l’objet, le tient dans la pince en roulant,
       robot.group.position.x = 0;
       // Put down: in the hand until it opens, then where the game puts it.
       const landing: [number, number, number] = [-0.05, 0.03, -0.28];
-      robot.grip({ kind: 'put', at: landing, size: [0.05, 0.05, 0.05] });
+      robot.grip({ kind: 'put', at: landing, size: [0.05, 0.05, 0.05], by: 'R' });
       frame(300);
       expect(robot.heldPoint()).toBeDefined();
       frame(350);
@@ -609,7 +609,7 @@ test('RIG-11 : le bras va chercher l’objet, le tient dans la pince en roulant,
     // the tank stands up, the arms come out and take it in hand.
     robot.mode('compact');
     for (let i = 0; i < 60; i++) frame();
-    robot.grip({ kind: 'take', at: [0.06, 0.03, -0.3], size: [0.05, 0.05, 0.05] });
+    robot.grip({ kind: 'take', at: [0.06, 0.03, -0.3], size: [0.05, 0.05, 0.05], by: 'R' });
     for (let i = 0; i < 10; i++) frame();
     expect(robot.moving).toBe(false);
     expect(robot.heldPoint()).toBeUndefined();
@@ -618,13 +618,21 @@ test('RIG-11 : le bras va chercher l’objet, le tient dans la pince en roulant,
     for (let i = 0; i < 100 && robot.moving; i++) frame();
     expect(robot.heldPoint()![2]).toBeLessThan(-0.1);
     expect(robot.armPose('R', {})).toMatchObject({ shoulder: 0 });
-    robot.grip({ kind: 'put', at: [0.06, 0.03, -0.3], size: [0.05, 0.05, 0.05] });
+    robot.grip({ kind: 'put', at: [0.06, 0.03, -0.3], size: [0.05, 0.05, 0.05], by: 'R' });
     for (let i = 0; i < 60; i++) frame();
-    // A wide thing is taken with both hands.
-    robot.grip({ kind: 'take', at: [0, 0.05, -0.3], size: [0.2, 0.1, 0.15] });
+    // A wide thing is taken with both hands: the game says so (MAINS-1), the model shows it.
+    robot.grip({ kind: 'take', at: [0, 0.05, -0.3], size: [0.2, 0.1, 0.15], by: 'both' });
     for (let i = 0; i < 30; i++) frame();
     expect(robot.armPose('L', {})!.fingerA2).toBeGreaterThan(0);
     expect(robot.armPose('R', {})!.fingerA2).toBeGreaterThan(0);
+    robot.grip({ kind: 'put', at: [0, 0.05, -0.3], size: [0.2, 0.1, 0.15], by: 'both' });
+    for (let i = 0; i < 60; i++) frame();
+    // The hand is the game's choice, not the model's: a small thing on the right taken by the left hand.
+    const before = robot.armPose('R', {});
+    robot.grip({ kind: 'take', at: [0.06, 0.03, -0.3], size: [0.05, 0.05, 0.05], by: 'L' });
+    for (let i = 0; i < 30; i++) frame();
+    expect(robot.armPose('L', {})!.fingerA2).toBeGreaterThan(0);
+    expect(robot.armPose('R', {})).toMatchObject({ plate: before!.plate, elbow: before!.elbow, fingerA2: 0 });
   } finally {
     performance.now = realNow;
   }
@@ -672,7 +680,7 @@ test('RIG-12 : bras rangés ou sortis, du tank levé à l’humanoïde ; un obje
     robot.deploy(true);
     clock += 100;
     robot.update([0, 0, 0], 0);
-    robot.grip({ kind: 'take', at: lying, size: [0.05, 0.05, 0.05] });
+    robot.grip({ kind: 'take', at: lying, size: [0.05, 0.05, 0.05], by: 'R' });
     robot.holdObject(true);
     clock += 100;
     robot.update([0, 0, 0], 0);
