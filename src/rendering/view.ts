@@ -262,6 +262,8 @@ export class View {
   private readonly lowPoly = new LowPolyRobot();
   /** The robot drawn: the low-poly one at first, the beta model once loaded (robot-beta.ts). */
   private rig: RobotRig = this.lowPoly;
+  /** RIG-18: the flight under the robot, in the units of its model. */
+  private readonly stairFlight = { riser: 0, tread: 0, steps: 0 };
   /**
    * RIG-11: the carried thing as the arms show it. `held` is the one the game holds (as last seen),
    * `drawn` the one drawn at the hand (until the hand lets it go), `event` the gesture to start.
@@ -1386,6 +1388,19 @@ export class View {
     this.heading.setFromAxisAngle(this.up, world.heading);
     this.robot.quaternion.copy(this.heading);
     const pose = this.suspension.update(world);
+    // RIG-18: on a flight of human steps the humanoid walks. Asked
+    // before the pose (the hull goes where the gait puts it). Facing up the flight within 20° it
+    // walks, beyond 35° it rides its tracks as before, in between a share of each. In the units of
+    // the model (a robot drawn half as big climbs steps twice as high).
+    const flight = this.rig.climb ? world.stairsUnder() : undefined;
+    if (flight) {
+      const scale = world.size.scale;
+      const share = Math.max(0, Math.min(1, (flight.facing - 0.819) / (0.94 - 0.819)));
+      this.stairFlight.riser = flight.riser / scale;
+      this.stairFlight.tread = flight.tread / scale;
+      this.stairFlight.steps = flight.steps;
+      this.rig.climb?.(this.stairFlight, flight.along / scale, flight.height / scale, share * share * (3 - 2 * share));
+    } else this.rig.climb?.(undefined);
     this.rig.setPose(pose);
     if (this.suspension.moving || this.rig.moving) this.changes++;
     this.expose('suspension', [pose.left.lift, pose.right.lift, pose.chassis.roll, pose.chassis.pitch].map(value => value.toFixed(3)).join(','));
@@ -1540,6 +1555,8 @@ export class View {
     }
     this.robotGhosts.visible = this.editable && this.ghostMoods.length > 0;
     express(look.mood ?? NEUTRAL_MOOD);
+    // RIG-18: each leg to its own foot, once everything else has posed the robot.
+    this.rig.walkLegs?.();
     // The lamp is in the head, on the camera and projector axis: it follows the head as drawn
     // (aim, neck and the moods that turn, raise or nod it), up and down as well as aside (greg).
     const lampLift = this.drawnHead.lift - world.headDip / size;
