@@ -1244,9 +1244,10 @@ export class BetaRobot implements RobotRig {
         const ky = py + (top + slide) * Math.cos(lean) - tz * Math.sin(lean);
         const kz = pz + (top + slide) * Math.sin(lean) + tz * Math.cos(lean);
         const far = Math.hypot(ky - hy, kz - hz);
-        if (far > 1e-6) {
-          pullY += (ky - hy) * (1 - length / far) / 2;
-          pullZ += (kz - hz) * (1 - length / far) / 2;
+        // What would bring the hip onto the knee of the leg that misses most.
+        if (miss > worst && far > 1e-6) {
+          pullY = (ky - hy) * (1 - length / far);
+          pullZ = (kz - hz) * (1 - length / far);
         }
         worst = Math.max(worst, miss);
         return { foot, lean, slide, ky, kz, hy, hz };
@@ -1254,8 +1255,9 @@ export class BetaRobot implements RobotRig {
       return { legs, pullY, pullZ, worst };
     };
     let solved = solve();
-    // Out of reach (a jump that charges, a mood that lifts): the hull comes back onto its legs, once.
-    if (solved.worst > 1e-4) {
+    // Out of reach (the hull thrown forward by a braking, a mood that lifts, the stride that fades):
+    // the hull comes back onto its legs, the leg furthest from it first.
+    for (let pass = 0; pass < 3 && solved.worst > 1e-4; pass++) {
       c.y += solved.pullY;
       c.z += solved.pullZ;
       solved = solve();
