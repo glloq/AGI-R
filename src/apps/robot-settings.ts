@@ -24,6 +24,9 @@ export const GIVEN: Readonly<Record<GivenCapability, { readonly label: string; r
   laser: { label: 'Donner le laser à R-01', done: 'R-01 a le tir laser dès le départ (réglages du robot). En jeu : X maintenu pour viser, lâché pour tirer.' },
   camera: { label: 'Donner l’appareil photo à R-01', done: 'R-01 a l’appareil photo dès le départ (réglages du robot). En jeu : A pour la vue du robot, puis E.' },
   projector: { label: 'Donner le projecteur à R-01', done: 'R-01 a le projecteur dès le départ (réglages du robot). En jeu : P.' },
+  gripper: { label: 'Donner la pince à R-01', done: 'R-01 a la pince dès le départ (réglages du robot).' },
+  lamp: { label: 'Donner la lampe à R-01', done: 'R-01 a la lampe dès le départ (réglages du robot). En jeu : F.' },
+  photoMemory: { label: 'Donner la mémoire photo à R-01', done: 'R-01 a la mémoire photo dès le départ (réglages du robot).' },
 };
 export const withCapability = (room: Room, id: GivenCapability): Room => withSettings(room, { capabilities: { ...room.settings?.capabilities, [id]: 'start' } });
 export const withLaser = (room: Room): Room => withCapability(room, 'laser');
@@ -96,7 +99,7 @@ export function withRobotStart(room: Room, start: RobotStart, capsuleId?: string
 }
 
 /** Sections left open or closed by the author, kept from one showing of the robot to the next. */
-const folded = new Map<string, boolean>([['start', true], ['stations', false], ['modes', true], ['capabilities', false], ['battery', false], ['animations', false], ['idle', false]]);
+const folded = new Map<string, boolean>([['start', true], ['stations', false], ['modes', true], ['battery', false], ['animations', false], ['idle', false]]);
 
 /** `help`: the long explanation, on hover of the title; the body keeps one line at most. */
 function group(key: string, title: string, help: string, ...children: (Node | string)[]) {
@@ -326,11 +329,14 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
   }
 
   // ---- Capacités ----
-  /** How many capabilities this level sets, readable while the fold is closed. */
-  function capabilitiesTitle() {
-    const { capabilities, capabilityStates } = room.settings ?? {};
-    const set = offeredCapabilityIds.filter(id => capabilities?.[id] || Object.keys(capabilityStates?.[id] ?? {}).length).length;
-    return set ? `Capacités (${set} réglée${set > 1 ? 's' : ''})` : 'Capacités';
+  function capabilityOff(level: Room, id: CapabilityId) {
+    return (level.settings?.capabilities?.[id] ?? DEFAULT_CAPABILITY_SOURCES[id]) === 'off';
+  }
+
+  /** How many capabilities R-01 has in this level, readable while the fold is closed. */
+  function capabilitiesTitle(level = room) {
+    const on = offeredCapabilityIds.filter(id => !capabilityOff(level, id)).length;
+    return on ? `Capacités (${on} activée${on > 1 ? 's' : ''})` : 'Capacités (aucune activée)';
   }
 
   function capabilitiesGroup() {
@@ -354,8 +360,13 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
       const state = el('span', { className: 'level-state' });
       state.dataset.capabilityState = id;
       // The icon as the HUD will show it when the level starts (same sprite, same states).
-      const glyph = el('span', { className: 'level-capability-icon' });
+      // One click on it gives the capability, or takes it away (OPTIM-8).
+      const glyph = el('button', { type: 'button', className: 'level-capability-icon' });
       glyph.dataset.capabilityIcon = id;
+      glyph.onclick = () => {
+        select.value = capabilityOff(latest(), id) ? 'start' : 'off';
+        select.dispatchEvent(new Event('change'));
+      };
       glyph.append(capabilityGlyph(capabilityCatalog.find(item => item.id === id)!.glyph, 'capability-glyph', 24), capabilityGlyph('lock', 'capability-lock', 12));
       const flags: HTMLInputElement[] = [];
       /** Painted from the document now, and again at once after a tick box (the panel waits for the focus to leave). */
@@ -366,7 +377,12 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
         state.dataset.state = status;
         const shown = capabilityHudState(status, capabilityKnownAtStart(id, level.settings?.capabilities, undefined, level.settings?.capabilityStates), false);
         glyph.dataset.state = shown;
-        glyph.title = `${state.textContent} · dans la barre du joueur : ${capabilityHudStateLabels[shown].toLowerCase()}`;
+        const off = capabilityOff(level, id);
+        const title = block.parentElement?.querySelector('summary');
+        if (title) title.textContent = capabilitiesTitle(level);
+        glyph.ariaPressed = String(!off);
+        glyph.ariaLabel = `${off ? 'Activer' : 'Désactiver'} : ${capabilityLabels[id]}`;
+        glyph.title = `Cliquer pour ${off ? 'activer' : 'désactiver'} · ${state.textContent} · dans la barre du joueur : ${capabilityHudStateLabels[shown].toLowerCase()}`;
         // A forbidden capability has nothing to hide nor to break (a box already ticked can be unticked).
         for (const box of flags) box.disabled = status === 'off' && !box.checked;
       };
@@ -393,7 +409,9 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
       if (by) row.append(by);
       block.append(row);
     }
-    return group('capabilities', capabilitiesTitle(), '« Dès le début » ou « Par disquette » : la capacité apparaît dans la barre du joueur (en haut à gauche). « Par disquette » : elle s’installe en insérant une disquette qui l’accorde dans un terminal de ZIA. « Défaut » la garde utilisable sans l’afficher ; « Désactivée » la retire. « Inconnue » : proposée mais absente de la barre au départ. « En panne » : refusée, en rouge. Les réactions (action « Capacité du robot ») les changent en jeu.', block);
+    // Open at first in a level where R-01 has none (a new level): that is where the author gives them.
+    if (!folded.has('capabilities')) folded.set('capabilities', offeredCapabilityIds.every(id => capabilityOff(room, id)));
+    return group('capabilities', capabilitiesTitle(), '« Dès le début » ou « Par disquette » : la capacité apparaît dans la barre du joueur (en haut à gauche). Un clic sur l’icône l’active ou la désactive. « Par disquette » : elle s’installe en insérant une disquette qui l’accorde dans un terminal de ZIA. « Défaut » la garde utilisable sans l’afficher ; « Désactivée » la retire. « Inconnue » : proposée mais absente de la barre au départ. « En panne » : refusée, en rouge. Les réactions (action « Capacité du robot ») les changent en jeu.', block);
   }
 
   function setCapabilityStart(id: CapabilityId, key: 'hidden' | 'faulty', on: boolean) {

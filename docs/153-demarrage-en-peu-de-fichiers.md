@@ -159,13 +159,15 @@ Le prix : plus de fichiers (Usine 79 → 165). Sur un réseau simulé à 4 Mbit/
 - `world.ts` et `view.ts` : le code propre à chaque mécanisme y est mêlé au reste (environ 40 ko non exécutés dans une pièce vide). Le séparer est un gros chantier.
 - Three.js : environ 65 ko non exécutés, mais liés entre eux.
 
-## OPTIM-8 : un nouveau niveau part sans photo ni projecteur (2026-12-24)
+## OPTIM-8 : un nouveau niveau part sans capacité (2026-12-24)
 
-Un niveau créé dans le Lab (« Pièce vide », « Nouvelle scène », modèle de salle, plan d’étage) écrit `camera: 'off'` et `projector: 'off'` dans ses capacités (`content/new-level.ts`). La valeur par défaut du moteur ne change pas : **un niveau déjà fait garde ce qu’il avait**, à l’octet près.
+greg (2026-12-24) : « désactiver tout ce qui n'est pas utilisé dans un niveau (mais rendre activation simple comme avant depuis inspecteur) ».
 
-Pour les rendre à R-01 :
+Un niveau créé dans le Lab (« Pièce vide », « Nouvelle scène », modèle de salle, plan d’étage) écrit toutes les capacités de R-01 sur « Désactivée » (`content/new-level.ts`) : il roule, et l’auteur lui donne le reste. Seuls l’appareil photo et le projecteur pèsent (15 ko à eux deux, plus chargés) ; le laser l’était déjà à la demande, les autres capacités ne coûtent rien. La valeur par défaut du moteur ne change pas : **un niveau déjà fait garde ce qu’il avait**, même s’il s’en sert sans le dire.
 
-- **« À vérifier »** le propose dès qu’un objet les attend (indice photo, lecteur photo, matrice de cellules, capteur réglé sur le projecteur) : « Donner l’appareil photo à R-01 », « Donner le projecteur à R-01 », en un clic, comme le laser ;
-- l’inspecteur de R-01, « Capacités », dont le titre compte les capacités réglées.
+Pour activer :
 
-Une disquette ou une réaction qui donne une capacité désactivée ne fait rien : c’est maintenant signalé aussi.
+- **Inspecteur de R-01, « Capacités »** : un clic sur l’icône active ou désactive ; la liste (« Par disquette »…) reste à côté. Le titre dit combien sont activées, et la section est ouverte quand il n’y en a aucune.
+- **« À vérifier »** propose en un clic la capacité qu’un objet attend : pince (objet à saisir), lampe (salle sombre, capteur, indice à la lampe), appareil photo, projecteur, mémoire photo, comme le laser.
+
+Une disquette ou une réaction qui donne une capacité désactivée ne fait rien : c’est maintenant signalé aussi. Dans une campagne, le niveau l’emporte : un nouveau niveau y remet « Défaut » pour suivre la campagne.
