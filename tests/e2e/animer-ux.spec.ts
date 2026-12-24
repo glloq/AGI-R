@@ -39,7 +39,9 @@ test('Animer : qui lance l’animation, pistes lisibles, bras articulé, panneau
   // The red room's arm: one « Articulation » track per joint, under the arm's name.
   await clip.selectOption('bras-salue');
   await expect(page.locator('.anim-head-group')).toContainText('Bras de la salle rouge');
-  await expect(page.locator('[data-anim-heads] [data-anim-track]')).toHaveCount(5);
+  // Its five joints, and the smoke it lets out (docs/175).
+  await expect(page.locator('[data-anim-heads] [data-anim-track]')).toHaveCount(6);
+  await expect(page.locator('[data-anim-track="bras-anime-fumee"]')).toContainText('Débit des particules');
   await expect(page.locator('[data-anim-track="bras-anime-coude"]')).toContainText('Articulation « coude »');
   // A track's name chooses its object in the view (ANIMER-3).
   await page.locator('[data-anim-track="bras-anime-coude"] .anim-head-name').click();
@@ -49,7 +51,7 @@ test('Animer : qui lance l’animation, pistes lisibles, bras articulé, panneau
   await expect(page.locator('[data-anim-joint-key="coude"]')).toHaveClass(/is-keyed/);
   await expect(page.locator('[data-anim-joint-key="poignet"]')).not.toHaveClass(/is-keyed/);
 
-  // Double click on the panel's edge: it takes the height of its five tracks, the view the rest.
+  // Double click on the panel's edge: it takes the height of its tracks, the view the rest.
   const dock = page.locator('[data-anim-dock]');
   const before = (await dock.boundingBox())!.height;
   await page.locator('[data-anim-resize]').dblclick();
