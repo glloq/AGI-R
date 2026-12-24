@@ -230,7 +230,7 @@ test('pousse le bloc sur la plaque et conserve la porte ouverte en contournant l
 });
 
 test('règle le levier sur le cran qui aligne la transmission', async ({ page }) => {
-  await openTestRoom(page, fixtureRoom('salles/transmission'));
+  await openTestRoom(page, nearer(fixtureRoom('salles/transmission'), 0.2));
   const status = page.locator('[data-status]');
   const trace = page.locator('[data-trace]');
   await expect(status).toContainText('Levier à trois crans');
