@@ -307,13 +307,34 @@ test('RIG-2/6 : la caisse recule à l’accélération (depuis les pieds), plong
       expect(back, mode).toBeGreaterThan(0.04);
       expect(forward, mode).toBeLessThan(-0.04);
       // Turning left at speed, the hull leans into the turn (to the left: +Z roll), more standing.
-      expect(roll, mode).toBeGreaterThan(mode === 'humanoid' ? 0.05 : 0.02);
+      // Standing, the body also rolls from one track to the other as it goes (prototype « humanoïde
+      // vivant »): the roll of one image no longer tells its lean, measured at the end of this test.
+      if (mode === 'tall') expect(roll, mode).toBeGreaterThan(0.02);
       const gap = kneeGap(robot);
       expect(Math.hypot(gap.y, gap.z), mode).toBeLessThan(0.003);
       expect(robot.moving).toBe(true);
       for (let i = 0; i < 60; i++) step(0);
       expect(Math.abs(hull.rotation.x - rest), mode).toBeLessThan(0.002);
       expect(robot.moving, mode).toBe(false);
+      if (mode !== 'humanoid') continue;
+      // The humanoid's lean into a turn: its mean roll over a second (about one stride) of a turn
+      // driven along its heading, once the turn is set.
+      let x = 0, lean = 0;
+      const drive = (turn: number) => {
+        clock += 50;
+        heading += turn * 0.05;
+        x -= Math.sin(heading) * 1.3 * 0.05;
+        z -= Math.cos(heading) * 1.3 * 0.05;
+        robot.setPose(flat);
+        robot.update([x, 0, z], heading);
+      };
+      for (let i = 0; i < 20; i++) drive(0);
+      for (let i = 0; i < 10; i++) drive(1.5);
+      for (let i = 0; i < 20; i++) {
+        drive(1.5);
+        lean += (hull.rotation.z + robot.group.getObjectByName('BODY_ankles')!.rotation.z) / 20;
+      }
+      expect(lean, mode).toBeGreaterThan(0.05);
     }
   } finally {
     performance.now = realNow;

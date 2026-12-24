@@ -14,6 +14,7 @@ import { OUTLINE_MARKED } from './outline';
 import { RobotPart, RobotSkin } from './robot-skin';
 import type { GripEvent, RobotRig } from './robot-rig';
 import { BOTH_HANDS_WIDTH, GRIP_SECONDS, gripKeys, handOpening, reachPose, sampleGrip, type GripKey } from './robot-grip';
+import { BodyLife, type BodyOffsets } from './robot-body-life';
 import { ArmLife } from './robot-arm-life';
 import { gripHeight, gripReach } from '../runtime/gripper';
 
@@ -408,6 +409,10 @@ export class BetaRobot implements RobotRig {
     twist: new Spring(0, SWAY_SPRING.frequency, SWAY_SPRING.damping),
   };
   private readonly motion = { speed: 0, turn: 0, accel: 0, last: 0, swaying: false };
+  /** PROTOTYPE « humanoïde vivant »: what the standing body adds as it travels; `alive` false: as today. */
+  private readonly bodyLife = new BodyLife();
+  private bodyNow: BodyOffsets | undefined;
+  alive = true;
   private lowerBase = new Float32Array(0);
   /** Vertices of the feet at the start of the shins' mesh (RIG-8): they lean, never slide. */
   private footCount = 0;
@@ -859,7 +864,7 @@ export class BetaRobot implements RobotRig {
 
   get moving() {
     const { pose, target } = this;
-    return !!this.change || !!this.armPath || !!this.gesture || this.life.busy || this.motion.swaying || this.striking() > 0 || performance.now() < this.strikeEnd || POSE_KEYS.some(key => Math.abs(pose[key] - target[key]) > 1e-3);
+    return !!this.change || !!this.armPath || !!this.gesture || this.life.busy || (this.alive && this.bodyLife.busy) || this.motion.swaying || this.striking() > 0 || performance.now() < this.strikeEnd || POSE_KEYS.some(key => Math.abs(pose[key] - target[key]) > 1e-3);
   }
 
   /** When the taps of the head on a control began, and when they end (performance.now, ms). */
@@ -997,6 +1002,13 @@ export class BetaRobot implements RobotRig {
       c.z = f.z + y * sin + z * cos;
     }
     this.chassis.rotation.set(pose.chassis.pitch * (1 - up) + this.pose.tilt + this.sway.pitch.value + sink, this.sway.twist.value, pose.chassis.roll * (1 - up) + this.sway.roll.value);
+    const live = this.bodyNow;
+    if (live) {
+      this.chassis.position.y += live.lift;
+      this.chassis.rotation.x += live.pitch;
+      this.chassis.rotation.y += live.twist;
+      this.chassis.rotation.z += live.roll;
+    }
     this.fitLegs();
   }
 
@@ -1191,11 +1203,11 @@ export class BetaRobot implements RobotRig {
     this.lift = lift;
     // Compact: the head lies on the deck, neither turned nor slid out (greg, 2026-12-14).
     // Elsewhere it turns as far as the aim (±90°, runtime/robot-body.ts AIM) and leans ±45°.
-    const turn = this.current === 'compact' ? 0 : yaw;
+    const turn = this.current === 'compact' ? 0 : yaw + (this.bodyNow?.headYaw ?? 0);
     this.yaw.rotation.y = turn;
     // The round piston rod with its flat top turns with the head (about its own axis, −Z).
     if (this.rod) this.rod.rotation.z = -turn;
-    this.pitch.rotation.set(pitch, 0, -roll, 'XYZ');
+    this.pitch.rotation.set(pitch, 0, -roll - (this.bodyNow?.headRoll ?? 0), 'XYZ');
     // ACTIONS-1: a tap of the head. The neck leans forward in the tall tank, the piston thrusts
     // the head out and its rod stretches like a telescopic stage (no part more to draw).
     // Each image starts from the mode's pose (applyMode, by `update`): the tap is added to it.
@@ -1566,6 +1578,15 @@ export class BetaRobot implements RobotRig {
     const still = !this.armsOut || !!this.armPath || !!this.gesture || !!this.trainee_;
     const free = (side: 'L' | 'R') => !still && !this.carrying?.sides.includes(side);
     const next = this.life.update(now / 1000, this.current, { L: free('L'), R: free('R') }, this.motion, this.stagger);
+    const live = this.bodyNow;
+    if (next && live) {
+      for (const side of ['L', 'R'] as const) {
+        if (!free(side)) continue;
+        next[side].plate = (next[side].plate ?? 0) + live.plate[side];
+        next[side].elbow = (next[side].elbow ?? 0) + live.elbow[side];
+        next[side].shoulder = (next[side].shoulder ?? 0) - live.open;
+      }
+    }
     if (!next && !this.lively) return;
     this.lively = next;
     arms.dirty = true;
@@ -1574,8 +1595,8 @@ export class BetaRobot implements RobotRig {
 
   /** The small gestures at rest (RIG-13): `calm` holds them back; true when a new picture is due for one. */
   restless(calm: boolean) {
-    this.life.calm = calm;
-    return this.life.restless(performance.now() / 1000);
+    this.life.calm = this.bodyLife.calm = calm;
+    return this.life.restless(performance.now() / 1000) || (this.alive && this.current === 'humanoid' && this.bodyLife.restless(performance.now() / 1000));
   }
 
   /** An arm's pose as drawn: its own, plus what makes it live, within the joints' ends. */
@@ -1747,6 +1768,7 @@ export class BetaRobot implements RobotRig {
     motion.speed += (speed - motion.speed) * k;
     motion.turn += (turn / seconds - motion.turn) * k;
     motion.accel += ((motion.speed - before) / seconds - motion.accel) * k;
+    this.bodyNow = this.alive ? this.bodyLife.update(now / 1000, seconds, this.current === 'humanoid' ? this.pose.stand : 0, motion, forward, turn) : undefined;
     const clamp = (value: number, limit: number) => Math.max(-limit, Math.min(limit, value));
     // Speeding up (forward is −Z): the hull lags, nose up; braking, it dips; on its legs it leans
     // forwards with its speed. Turning left (heading up), it leans into the turn (the compact
