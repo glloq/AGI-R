@@ -60,7 +60,8 @@ test('mouvements : la fiche lit les mouvements, la chronologie les place, les cl
   await expect(sentence).toContainText('tourne de 80°');
   await card.locator('[data-key="do.add"]').click();
   await card.locator('[data-rx-pick="robot"]').click();
-  await card.locator('[data-key="do.6.verb"]').selectOption('jump');
+  await card.locator('[data-rx-option="jump"]').click();
+  await expect(card.locator('[data-key="do.6.verb"]')).toHaveValue('jump');
   await expect(sentence).toContainText('R-01 saute');
   await card.locator('[data-key="do.6.remove"]').click();
   await card.locator('[data-key="do.5.remove"]').click();

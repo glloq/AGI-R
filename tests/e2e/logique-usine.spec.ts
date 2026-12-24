@@ -1,6 +1,9 @@
 // LOGIQUE-1 (docs/163, greg 2026-12-23) : la logique d'une ligne de production se lit dans « Orchestrer »
 // et ses cycles dans « Animer », où leurs durées se règlent.
 import { expect, test } from '@playwright/test';
+import { schemaMode } from './helpers';
+
+test.beforeEach(({ page }) => schemaMode(page));
 
 test('Usine · la ligne de production dans Orchestrer, réglée sur place, puis ses étapes dans Animer', async ({ page }) => {
   test.setTimeout(90_000);

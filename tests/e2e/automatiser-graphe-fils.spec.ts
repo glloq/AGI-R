@@ -1,8 +1,10 @@
 // AUTO-4c (docs/97) : dans « Graphe », on tire d'un objet vers un autre ; un petit menu propose
 // un fil « tant que » (câblage) ou une réaction « quand », dont la fiche s'ouvre à droite.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { fixtureRoom, openTestRoom, selectEntity } from './helpers';
+import { fixtureRoom, openTestRoom, selectEntity, schemaMode } from './helpers';
 import { hooks } from './ui';
+
+test.beforeEach(({ page }) => schemaMode(page));
 
 async function pull(page: Page, from: Locator, to: Locator) {
   const a = (await from.locator('[data-graph-port]').boundingBox())!;
@@ -23,17 +25,19 @@ test('graphe · tirer d’un objet à un autre : fil « tant que » ou réaction
   const door = graph.locator('[data-graph-object="hall-door"]');
   await expect(sw.locator('[data-graph-port]')).toBeVisible();
   await expect(door).toBeVisible();
-  // Réaction « quand » : sa fiche s'ouvre à droite, le graphe reste.
+  // Réaction « quand » : sa fiche s'ouvre sous le graphe, qui reste.
   const reactions = () => page.evaluate(() => document.querySelectorAll('[data-rx-list] [data-rx-reaction]').length);
   const before = await reactions();
   await pull(page, sw, door);
   const menu = graph.locator('[data-graph-connect="hall-switch>hall-door"]');
   await expect(menu).toBeVisible();
   await menu.locator('[data-connect-reaction]').click();
-  await expect(page.locator('.studio-right .auto-reaction-slot')).toBeVisible();
+  await expect(page.locator('.auto-body .auto-reaction-slot')).toBeVisible();
   await expect(page.locator('[data-auto-view="mixed"]')).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('.auto-reaction-slot [data-rx-card]')).toContainText('Interrupteur');
   await expect.poll(reactions).toBeGreaterThan(before);
+  // La fiche partage le centre avec le graphe (ORCH-CLAIR) : fermée, la porte est de nouveau à l'écran.
+  await page.locator('[data-auto-reaction-close]').click();
   // La porte du sas est commandée par des réactions : pas de fil, la raison est dite. Échap ferme.
   await pull(page, sw, door);
   await expect(menu).toContainText('déjà commandé par une réaction');
@@ -49,9 +53,9 @@ test('graphe · tirer d’un objet à un autre : fil « tant que » ou réaction
   const free = graph.locator('[data-graph-connect="hall-switch>free-door"]');
   await free.locator('[data-connect-wire="in"]').click();
   await expect(graph.locator('[data-mixed-line="rule:free-door/in"]')).toBeVisible();
-  // La règle se règle à droite, le graphe reste (AUTO-4e.2).
+  // La règle se règle sous le graphe, le graphe reste (AUTO-4e.2).
   await graph.locator('[data-mixed-line="rule:free-door/in"]').click();
-  const slot = page.locator('.studio-right .auto-reaction-slot');
+  const slot = page.locator('.auto-body .auto-reaction-slot');
   await expect(slot.locator('.auto-reaction-head strong')).toContainText('Règle « tant que »');
   await expect(slot.locator('[data-auto-rules]')).toBeVisible();
   await expect(slot.locator('[data-auto-done]')).toBeVisible();
@@ -71,7 +75,7 @@ test('graphe · une capacité glissée dans le graphe crée sa réaction, fiche 
   const chip = page.locator('[data-auto-abilities] [data-ability-general="level-starts"]');
   await expect(chip).toBeVisible();
   await chip.dragTo(page.locator('[data-logic-graph]'));
-  const slot = page.locator('.studio-right .auto-reaction-slot');
+  const slot = page.locator('.auto-body .auto-reaction-slot');
   await expect(slot).toBeVisible();
   await expect(slot.locator('[data-rx-card]')).toContainText('le niveau commence');
   await expect(page.locator('[data-auto-view="mixed"]')).toHaveAttribute('aria-selected', 'true');
@@ -105,7 +109,7 @@ test('graphe · « + Nouveau » crée mémoire, lien d’état et énigme toute 
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
   await page.locator('[data-auto-view="mixed"]').dispatchEvent('click');
   const add = page.locator('[data-mixed-new]');
-  const slot = page.locator('.studio-right .auto-reaction-slot');
+  const slot = page.locator('.auto-body .auto-reaction-slot');
   // Une mémoire : sa fiche à droite, le graphe reste.
   await add.selectOption('memory');
   await expect(slot).toBeVisible();
@@ -151,7 +155,7 @@ test('graphe · au clavier : flèches, L pour tirer un fil, F2 ouvre la fiche (A
   // F2 sur une réaction : sa fiche à droite.
   await graph.locator('[data-mixed-line^="reaction:"]').first().focus();
   await page.keyboard.press('F2');
-  await expect(page.locator('.studio-right .auto-reaction-slot')).toBeVisible();
+  await expect(page.locator('.auto-body .auto-reaction-slot')).toBeVisible();
 });
 
 test('l’atelier s’ouvre sur le Graphe ; Réactions et Câblage n’ont plus d’onglet (AUTO-4e.5, 4e.7)', async ({ page }) => {

@@ -1,6 +1,9 @@
 // « Vue d'ensemble » d'Orchestrer (ORCH-G6, docs/131) : le plan des pièces par étage, leurs chaînes,
 // les flèches entre pièces ; un clic ouvre la feuille de la pièce.
 import { expect, test } from '@playwright/test';
+import { schemaMode } from './helpers';
+
+test.beforeEach(({ page }) => schemaMode(page));
 
 test('Orchestrer · la vue d’ensemble montre les pièces, la flèche salle rouge → étage de ZIA, et ouvre une feuille', async ({ page }) => {
   test.setTimeout(90_000);

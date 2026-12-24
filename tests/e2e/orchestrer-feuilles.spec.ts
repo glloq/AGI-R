@@ -1,6 +1,9 @@
 // ORCH-G3 (docs/131, greg 2026-12-21) : les feuilles de logique en onglets, chacune une toile de nœuds
-// qui se lit Quand → Seulement si → Faire ; un clic ouvre la fiche, deux clics « Quand / Faire ».
+// qui se lit Quand → Seulement si → Faire ; un clic ouvre la fiche, deux clics la donnent en grand.
 import { expect, test } from '@playwright/test';
+import { schemaMode } from './helpers';
+
+test.beforeEach(({ page }) => schemaMode(page));
 
 test('Orchestrer · feuille d’une pièce en nœuds, onglets, zoom, nœud déplacé puis rangé', async ({ page }) => {
   test.setTimeout(90_000);
@@ -20,14 +23,14 @@ test('Orchestrer · feuille d’une pièce en nœuds, onglets, zoom, nœud dépl
   expect(a).toBeLessThan(b);
   expect(b).toBeLessThan(c);
   expect(await sheet.locator('.sheet-wires path').count()).toBeGreaterThan(1);
-  // Un clic : la fiche à droite ; deux clics : « Quand / Faire ».
+  // Un clic : la fiche sous la feuille ; deux clics : en grand.
   const act = sheet.locator('[data-sheet-node="reaction:bouton-rouge/do"]');
   await act.click();
   await expect(page.locator('.auto-reaction-slot [data-rx-sentence]')).toContainText('La salle rouge');
   await expect(act).toHaveAttribute('data-chosen', '');
   await sheet.locator('[data-sheet-node="reaction:bouton-rouge/do"]').click();
-  await expect(page.locator('[data-quand-faire]')).toBeVisible();
-  await page.locator('[data-quand-faire-close]').click();
+  await expect(page.locator('.auto-reaction-slot')).toHaveAttribute('data-full', '');
+  await page.locator('[data-auto-reaction-close]').click();
   // Zoom : − puis la taille réelle.
   const zoom = sheet.locator('[data-sheet-zoom]');
   const before = await zoom.textContent();

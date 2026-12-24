@@ -1,6 +1,9 @@
 // LIENS-14 (docs/140) : trois boutons posés d'affilée, puis l'énigme « dans l'ordre ».
 import { expect, test } from '@playwright/test';
+import { schemaMode } from './helpers';
 import { hooks } from './ui';
+
+test.beforeEach(({ page }) => schemaMode(page));
 
 test('trois clics posent trois boutons côte à côte ; « Trois boutons dans l’ordre » les relie à la sortie', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

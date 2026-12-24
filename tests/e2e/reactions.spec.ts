@@ -65,8 +65,10 @@ test('réactions : liste par énigme, fiche lue en phrase, nouvelle réaction de
   await expect(sentence).toHaveText('Quand on actionne « Interrupteur libre » : Basculer « Porte libre ».');
   // « + action » opens the families of actions; « Attendre », then 2 s.
   await card.locator('[data-key="do.add"]').click();
-  // 36 entries since « ZIA écrit », « Réseau de ZIA » (lots Z-3 to Z-7), « Afficher les scores » (Z-13), « Lancer un dialogue » (DG-1), « Faire perdre la partie » (LIENS-15), « Choisir », « Lancer une réaction » and « Calculer » (ORCH-M).
-  await expect(card.locator('[data-rx-picker="do"] [data-rx-pick]')).toHaveCount(36);
+  // ORCH-CLAIR: the families, then each object by its name; a level without animation or terminal says why.
+  await expect(card.locator('[data-rx-pick-family]')).toHaveCount(9);
+  await expect(card.locator('[data-rx-picker="do"] [data-rx-pick="e:free-lamp"]')).toBeVisible();
+  await expect(card.locator('[data-rx-picker="do"] [data-rx-pick="dialogue"]')).toHaveAttribute('aria-disabled', 'true');
   await card.locator('[data-rx-pick="wait"]').click();
   await expect(card.locator('[data-rx-picker]')).toHaveCount(0);
   await card.locator('[data-key="do.1.seconds"]').fill('2');
@@ -82,8 +84,8 @@ test('réactions : liste par énigme, fiche lue en phrase, nouvelle réaction de
 
   // 4. A condition, a « Répéter » with its own list.
   await card.locator('[data-key="if.add"]').click();
-  await card.locator('[data-key="if.0.subject"]').selectOption('m:presses');
-  await card.locator('[data-key="if.0.is"]').selectOption('at-least');
+  await card.locator('[data-rx-picker="if"] [data-rx-pick="m:presses"]').click();
+  await card.locator('[data-rx-picker="if"] [data-rx-option="at-least"]').click();
   await card.locator('[data-key="if.0.value"]').fill('2');
   await card.locator('[data-key="if.0.value"]').press('Tab');
   await expect(sentence).toContainText('seulement si « Appuis » vaut au moins 2 :');

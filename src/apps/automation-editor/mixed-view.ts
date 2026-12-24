@@ -20,6 +20,7 @@ import { productionLines, type ProductionLine } from '../../content/production-l
 import { lineSheet, sheetGraph } from '../../content/logic-sheet';
 import { mountSheetCanvas } from './logic-sheet-view';
 import { mountOverview } from './logic-overview-view';
+import { mountPhrases } from './logic-phrases-view';
 import { logicOverview } from '../../content/logic-overview';
 
 /** ORCH-G6: the tab of the overview of the rooms. */
@@ -27,7 +28,7 @@ const OVERVIEW = 'overview';
 
 /** ORCH-G5: the palette of a sheet: what it makes, its name, what it does. */
 const SHEET_PALETTE: readonly (readonly [string, string, string])[] = [
-  ['reaction', '⚡ Quand…', 'Une nouvelle chaîne Quand → Faire, réglée dans sa fiche à droite'],
+  ['reaction', '⚡ Quand…', 'Une nouvelle chaîne Quand → Faire, réglée dans sa fiche en dessous'],
   ['count-presses', 'Σ Compteur', 'Compter des appuis, agir à un nombre'],
   ['in-order', '1·2·3 Ordre', 'Trois boutons à presser dans l’ordre'],
   ['two-plates', 'ET Deux plaques', 'Agir quand deux capteurs sont actifs ensemble'],
@@ -36,6 +37,9 @@ const SHEET_PALETTE: readonly (readonly [string, string, string])[] = [
   ['random-event', '⚄ Hasard', 'Une réponse tirée parmi plusieurs'],
   ['block', '▣ Bloc', 'Des actions écrites une fois, lancées par plusieurs chaînes'],
 ];
+
+/** ORCH-CLAIR (docs/174): the level said in sentences, or drawn as nodes. */
+export type LogicMode = 'phrases' | 'schema';
 
 export type LogicTarget = { kind: 'overview' } | { kind: 'level' } | { kind: 'piece'; id: string } | { kind: 'topic'; name: string } | { kind: 'sheet'; id: string } | { kind: 'line'; id: string } | { kind: 'object' };
 export interface LogicSummary {
@@ -81,7 +85,8 @@ const origin: Record<LogicSystem, string> = {
 /** `wire`: a « tant que » wire pulled in the graph (AUTO-4c), through the wiring's own rules. */
 export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, commit: (room: Room) => boolean, create: LogicIndexHost['create'], select?: (id: string | undefined) => void,
   wire?: (from: string, to: string, input: string) => void, addBlock?: (block: string) => void, make?: (what: string) => void,
-  montage?: { readonly pick: (id: string) => void; readonly duplicate: (ids: readonly string[]) => void }, go?: (jump: LogicJump) => void) {
+  montage?: { readonly pick: (id: string) => void; readonly duplicate: (ids: readonly string[]) => void }, go?: (jump: LogicJump) => void,
+  presentation?: { read(): LogicMode; write(mode: LogicMode): void; close(): void }) {
   const search = el('input', { type: 'search', placeholder: 'Objet, action, signal…', 'aria-label': 'Chercher dans la synthèse' });
   const result = el('div', { class: 'mixed-lines', 'data-logic-graph': '' });
   let room: Room | undefined;
@@ -111,14 +116,13 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
   // AUTO-4e.3 (docs/97): what « Réactions » created on its own (memory, state link, puzzle model),
   // created here; its card opens at the right, the graph kept.
   const add = el('select', { 'aria-label': 'Créer', 'data-mixed-new': '', title: 'Créer une réaction, une mémoire, un lien d’état ou une énigme toute prête' });
-  add.append(new Option('+ Nouveau…', ''), new Option('Réaction', 'reaction'), new Option('Mémoire', 'memory'), new Option('Lien d’état', 'link'));
+  add.append(new Option('+ Autre…', ''), new Option('Réaction', 'reaction'), new Option('Mémoire', 'memory'), new Option('Lien d’état', 'link'));
   const models = document.createElement('optgroup');
   models.label = 'Énigmes toutes prêtes';
   reactionModels.forEach((model, index) => models.append(new Option(model.label, `model:${index}`)));
   add.append(models);
   add.onchange = () => { const what = add.value; add.value = ''; if (what) make?.(what); };
   add.hidden = !make;
-  filters.prepend(add);
   // AUTO-4e.6 (docs/97): a montage in the graph. Maj+clic picks several objects (the selection of
   // the room, as in « Câblage »); they are duplicated with their wires (Ctrl+D) or isolated.
   let group: readonly string[] = [];
@@ -206,6 +210,22 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     button('Modifier la feuille', { 'data-sheet-edit': '', title: 'Renommer la feuille, choisir ses chaînes, la supprimer' }, () => sheets.edit(activeTab.slice(6))));
   root.prepend(tabsBar);
   tabsBar.after(sheetActions);
+  // ORCH-CLAIR (docs/174): the first bar is the same in both presentations: what is shown, how, and « + ».
+  const mode = () => presentation?.read() ?? 'schema';
+  const partTitle = el('strong', { class: 'mode-title', 'data-mode-title': '' });
+  const modes = (['phrases', 'schema'] as const).map(value => button(value === 'phrases' ? '☰ Phrases' : '◫ Schéma', { 'data-logic-mode': value,
+    title: value === 'phrases' ? 'Une phrase par réaction : Quand… → …' : 'Les mêmes réactions en nœuds reliés' }, () => {
+    presentation?.write(value);
+    if (activeTab === OVERVIEW || activeTab.startsWith('line:')) activeTab = '';
+    draw();
+  }));
+  const write = button('+ Quand… faire…', { class: 'mode-new', 'data-mode-new': '', title: 'Écrire une réaction : ce qui la lance, puis ce qu’elle fait' }, () => make?.('reaction'));
+  const modeBar = el('div', { class: 'mode-bar', 'data-mode-bar': '' }, partTitle, el('span', { class: 'mode-choice', role: 'group', 'aria-label': 'Présentation' }, ...modes), write, add);
+  modeBar.hidden = !presentation;
+  root.prepend(modeBar);
+  const phrases = mountPhrases(root, { open: line => { lit = line.system + ':' + line.key; open(line); }, close: () => presentation?.close(), redraw: () => draw() });
+  /** The card of what is being set, in the centre: under its sentence, or under the nodes. */
+  let card: { slot: HTMLElement; key: string | undefined } | undefined;
   /** ORCH-G6 (docs/131): the plan of the rooms with their logic, a tab always there. */
   const overview = mountOverview(root, {
     piece: id => show({ kind: 'piece', id }),
@@ -252,6 +272,16 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     if (kind === 'line') return '⚙ ' + (production.find(line => line.id === id)?.label ?? id);
     if (kind === 'sheet') return sheets.sheets().find(sheet => sheet.id === id)?.label ?? id;
     return 'Énigme · ' + id;
+  }
+  /** The part of the level said in sentences: everything, or the room, puzzle or sheet of the tab. */
+  function drawPhrases(level: Room, logic: LevelLogic) {
+    const lines = logic.sections.flatMap(section => section.lines);
+    const inside = activeTab ? new Set([...tabLines(activeTab).chains, ...tabLines(activeTab).builtin]) : undefined;
+    const members = new Map((planRoomGroups(level)?.groups ?? []).flatMap(piece => piece.members.map(id => [id, piece.id] as const)));
+    const only = activeTab.startsWith('piece:') ? activeTab.slice(6) : undefined;
+    const chosen = selected ? level.entities.find(item => item.id === selected) : undefined;
+    phrases.draw({ room: level, logic, lines: inside ? lines.filter(line => inside.has(line)) : lines, pieces: scope.pieces(), narrow: !!activeTab,
+      pieceOf: id => only ?? members.get(id), selected: chosen && { id: chosen.id, label: chosen.label }, card });
   }
   function drawTabs() {
     const tabs = [OVERVIEW, '', ...production.map(line => 'line:' + line.id), ...openTabs].map(tab => {
@@ -301,6 +331,24 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     if (!current) return;
     if (activeTab && activeTab !== OVERVIEW && !openTabs.includes(activeTab) && !production.some(line => 'line:' + line.id === activeTab)) activeTab = '';
     drawTabs();
+    const said = mode() === 'phrases' && activeTab !== OVERVIEW && !activeTab.startsWith('line:') && !!current.total && !!room;
+    root.toggleAttribute('data-phrases-on', said);
+    document.querySelector('[data-logic-index]')?.toggleAttribute('data-phrases-on', mode() === 'phrases');
+    phrases.element.hidden = !said;
+    tabsBar.hidden = said;
+    partTitle.textContent = activeTab === OVERVIEW ? 'Vue d’ensemble' : activeTab ? tabName(activeTab) : 'Tout le niveau';
+    for (const item of modes) item.setAttribute('aria-pressed', String(item.dataset.logicMode === (said ? 'phrases' : activeTab === OVERVIEW || activeTab.startsWith('line:') ? '' : 'schema')));
+    if (!said && card && card.slot.parentElement !== root.parentElement) root.after(card.slot);
+    if (said) {
+      root.removeAttribute('data-sheet-on');
+      for (const part of [canvas.element, filters, result, sheets.bar, context, litBar, groupBar]) part.hidden = true;
+      overview.shown = false;
+      sheetActions.hidden = !activeTab.startsWith('sheet:');
+      if (!sheetActions.hidden) sheetNote.textContent = sheets.note(activeTab.slice(6));
+      drawPhrases(room!, current);
+      for (const listener of listeners) listener();
+      return;
+    }
     root.toggleAttribute('data-sheet-on', !!activeTab);
     canvas.element.hidden = !activeTab || activeTab === OVERVIEW;
     overview.shown = activeTab === OVERVIEW;
@@ -520,7 +568,7 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     if (made.when && made.does) {
       const when = made.when, does = made.does;
       menu.append(button(`Quand « ${name(from)} » ${when.label} : ${does.label} « ${name(to)} »`, { role: 'menuitem', 'data-connect-reaction': '',
-        title: 'Une réaction, à régler ensuite dans sa fiche à droite' }, () => { closeMenu(); create('when', { when: when.make(), step: does.make() }); }));
+        title: 'Une réaction, à régler ensuite dans sa fiche' }, () => { closeMenu(); create('when', { when: when.make(), step: does.make() }); }));
     }
     menu.append(button('Annuler', { 'data-connect-cancel': '' }, closeMenu));
     menu.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); closeMenu(); } });
@@ -626,6 +674,7 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
   function show(target: LogicTarget) {
     lit = undefined;
     if (target.kind === 'object') { quiet = false; activeTab = ''; draw(); return; }
+    phrases.clear();
     if (selected) quiet = true;
     // ORCH-G3: a piece, a puzzle or a sheet opens as a tab of nodes; « Tout le niveau » is the map.
     const tab = target.kind === 'piece' ? 'piece:' + target.id : target.kind === 'topic' ? 'topic:' + target.name : target.kind === 'sheet' ? 'sheet:' + target.id : target.kind === 'line' ? 'line:' + target.id : target.kind === 'overview' ? OVERVIEW : '';
@@ -642,9 +691,16 @@ export function mountMixed(root: HTMLElement, open: (line: LogicLine) => void, c
     listen(listener: () => void) { listeners.add(listener); return () => listeners.delete(listener); },
     /** The atelier opens again: the selection it finds is the one of « Construire » (ORCH-G1). */
     arrive() { arriving = true; },
-    search,
+    /** ORCH-CLAIR: « Ce qui le commande » (right click in the view): the sentences that name the object chosen. */
+    about() { if (mode() === 'phrases') { activeTab = ''; phrases.about(); } },
+    get search() { return root.hasAttribute('data-phrases-on') ? phrases.search : search; },
     /** The first row of the graph's bars (ORCH-7: « Focus » sits there while editing). */
-    bar: sheets.bar,
+    bar: presentation ? modeBar : sheets.bar,
+    /** ORCH-CLAIR: where the settings of a line stand (`undefined`: nowhere); `key` is the line's, when it has one. */
+    place(slot: HTMLElement | undefined, key?: string) {
+      if (!slot) { if (!card) return; card.slot.remove(); card = undefined; } else card = { slot, key };
+      draw();
+    },
     fill(next: Room, logic: LevelLogic, id?: string, picked: readonly string[] = []) {
       room = next;
       const changed = current !== logic;

@@ -1,6 +1,6 @@
 import { releaseApproach } from '../../content/approach-door';
 import { lockedExitsText } from '../../content/exit-lock';
-import { actionSearch } from './action-search';
+import { choicePicker, type PickGroup, type PickItem, type PickOption } from './choice-picker';
 import { animationCues } from '../../content/animation/schema';
 import { ZIA_MOODS, ziaMoods } from '../../content/zia';
 import { aiCast, aiCastIds, type AiCastId } from '../../content/ai-cast';
@@ -8,7 +8,8 @@ import { entriesOf } from '../../content/zia-keywords';
 import { heardChoices } from '../../content/zia-answers';
 import { PLAY_STATS, statIds, type StatId } from '../../content/play-stats';
 import { historyEndings, historyEndingWords, historyTermCounters, historyTermWords, type HistoryTermCounter } from '../../content/player-history';
-import { cueLabels } from '../../content/animation/words';
+import { cueLabels, robotActionLabels } from '../../content/animation/words';
+import { planRoomGroups } from '../../content/room-groups';
 import { leadOfBelt } from '../../content/belt-lead';
 import { type Room } from '../../content/room';
 import { roomSchema } from '../../content/room-migrations';
@@ -30,7 +31,7 @@ import type { World } from '../../runtime/world';
 import { icon, type IconName } from '../icons';
 import { button, el, glyph, iconButton, iconNode, numberField, select, textField } from './reaction-dom';
 import { keepTargets, operandField, targetsField, valueField } from './reaction-values';
-import { motionFields, motionPickGroups, motionStep, motionSubject, motionSubjectGroups } from './reaction-step-fields';
+import { motionFields, motionPickGroups, motionStep, motionSubject, motionSubjectGroups, robotDefault, robotVerbs } from './reaction-step-fields';
 import { reactionTimeline, replaceAtPath, timingAt, withDelay, withStart } from '../../content/reaction-timeline';
 import { stretchMotion } from '../../content/motion-edit';
 import type { AnimationEngine, CameraPose } from '../../runtime/animation/engine';
@@ -138,37 +139,39 @@ function moved<T>(list: readonly T[], from: number, to: number): T[] {
 
 /** The entries of « + action », by family; `make` gives the action, or why there is none. */
 interface PickEntry { readonly id: string; readonly label: string; readonly hint: string; readonly icon: IconName; readonly family: StepFamily }
-const pickGroups: readonly { readonly label: string; readonly picks: readonly PickEntry[] }[] = [
-  { label: 'Objets', picks: [{ id: 'object', label: 'Commander un objet', hint: 'ouvrir, allumer, régler…', icon: 'hand', family: 'object' }] },
-  ...motionPickGroups,
-  { label: 'Temps', picks: [
+/** The actions that start from no object of the room, by family; objects, memories and animations are listed one by one. */
+const pickGroups: readonly { readonly id: string; readonly label: string; readonly icon: IconName; readonly picks: readonly PickEntry[] }[] = [
+  { id: 'time', label: 'Temps', icon: 'clock', picks: [
     { id: 'wait', label: 'Attendre', hint: 'une durée', icon: 'clock', family: 'time' },
     { id: 'wait-until', label: 'Attendre que…', hint: 'un état devienne vrai', icon: 'clock', family: 'time' },
   ] },
-  { label: 'Déroulement', picks: [
-    { id: 'repeat', label: 'Répéter', hint: 'N fois ou sans fin', icon: 'loop', family: 'control' },
-    { id: 'if', label: 'Si… sinon', hint: 'selon un état', icon: 'branch', family: 'control' },
-    { id: 'choose', label: 'Choisir parmi des cas', hint: 'le premier vrai, un au hasard, chacun son tour', icon: 'branch', family: 'control' },
-    { id: 'call', label: 'Lancer une réaction', hint: 'un bloc écrit une fois, réutilisé partout', icon: 'play', family: 'control' },
-    { id: 'stop-reaction', label: 'Arrêter une réaction', hint: 'celle-ci ou une autre', icon: 'stop', family: 'control' },
-  ] },
-  { label: 'Joueur', picks: [
+  { id: 'player', label: 'Son et texte', icon: 'sound', picks: [
     { id: 'say', label: 'Afficher un message', hint: 'un sous-titre', icon: 'message', family: 'say' },
     { id: 'sound', label: 'Jouer un son', hint: 'clic, réussite…', icon: 'sound', family: 'sound' },
-    { id: 'capability', label: 'Capacité du robot', hint: 'faire connaître, panne, installer…', icon: 'robot', family: 'robot' },
     { id: 'scores', label: 'Afficher les scores', hint: 'sur un tableau des scores posé', icon: 'message', family: 'say' },
     { id: 'lose', label: 'Faire perdre la partie', hint: 'temps écoulé, alarme, piège… : écran de fin, puis on recommence', icon: 'stop', family: 'say' },
   ] },
-  { label: 'Mémoires et messages', picks: [
+  { id: 'ai', label: 'Les IA', icon: 'terminal', picks: [
+    { id: 'zia', label: 'Une IA écrit', hint: 'ZIA, Rouge, Bleu, Gris ou Roux : message, humeur, réponses', icon: 'message', family: 'terminal' },
+    { id: 'dialogue', label: 'Lancer un dialogue', hint: 'dessiné dans l’onglet ZIA', icon: 'message', family: 'terminal' },
+    { id: 'zia-network', label: 'Réseau de ZIA', hint: 'coupure, retour', icon: 'terminal', family: 'terminal' },
+    { id: 'terminal', label: 'Commander un terminal', hint: 'faire dire, dialogue, commande, indice…', icon: 'terminal', family: 'terminal' },
+  ] },
+  ...motionPickGroups.map(group => ({ ...group, id: group.label === 'Mouvement' ? 'motion' : 'robot', icon: (group.label === 'Mouvement' ? 'move' : 'camera') as IconName,
+    picks: group.label === 'Mouvement' ? group.picks : [...group.picks, { id: 'capability', label: 'Capacité du robot', hint: 'faire connaître, panne, installer…', icon: 'robot' as IconName, family: 'robot' as StepFamily }] })),
+  { id: 'memory', label: 'Mémoires et messages', icon: 'memory', picks: [
     { id: 'memory', label: 'Changer une mémoire', hint: 'oui / non, compter, étape', icon: 'memory', family: 'memory' },
     { id: 'calc', label: 'Calculer', hint: 'un compteur = deux valeurs, ou un tirage au hasard', icon: 'memory', family: 'memory' },
     { id: 'send', label: 'Envoyer un message', hint: 'à d’autres réactions et aux terminaux', icon: 'send', family: 'send' },
-    { id: 'terminal', label: 'Commander un terminal', hint: 'faire dire, dialogue, commande, indice…', icon: 'terminal', family: 'terminal' },
-    { id: 'zia', label: 'Une IA écrit', hint: 'ZIA, Rouge, Bleu, Gris ou Roux : message, humeur, réponses', icon: 'message', family: 'terminal' },
-    { id: 'zia-network', label: 'Réseau de ZIA', hint: 'coupure, retour', icon: 'terminal', family: 'terminal' },
-    { id: 'dialogue', label: 'Lancer un dialogue', hint: 'dessiné dans l’onglet ZIA', icon: 'message', family: 'terminal' },
-    { id: 'clip', label: 'Une animation', hint: 'jouer, arrêter, attendre', icon: 'film', family: 'clip' },
   ] },
+  { id: 'flow', label: 'Suite logique', icon: 'branch', picks: [
+    { id: 'if', label: 'Si… sinon', hint: 'selon un état', icon: 'branch', family: 'control' },
+    { id: 'choose', label: 'Choisir parmi des cas', hint: 'le premier vrai, un au hasard, chacun son tour', icon: 'branch', family: 'control' },
+    { id: 'repeat', label: 'Répéter', hint: 'N fois ou sans fin', icon: 'loop', family: 'control' },
+    { id: 'call', label: 'Lancer une réaction', hint: 'un bloc écrit une fois, réutilisé partout', icon: 'play', family: 'control' },
+    { id: 'stop-reaction', label: 'Arrêter une réaction', hint: 'celle-ci ou une autre', icon: 'stop', family: 'control' },
+  ] },
+  { id: 'clip', label: 'Animations', icon: 'film', picks: [{ id: 'clip', label: 'Une animation', hint: 'jouer, arrêter, attendre', icon: 'film', family: 'clip' }] },
 ];
 
 const chooseNames: Readonly<Record<ChooseMode, string>> = { first: 'le premier cas vrai', random: 'un cas au hasard', turn: 'un cas à chaque fois, dans l’ordre' };
@@ -276,7 +279,8 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   const folded = new Set<string>();
   let optionsOpen = false;
   /** Where « + action » is open: a list of actions and the place of the new one. */
-  let picker: { readonly list: string; readonly at: number } | undefined;
+  /** The choice open in the card: the list it goes in, its place there, or the line it changes (`swap`). */
+  let picker: { readonly list: string; readonly at: number; readonly swap?: boolean; chosen?: string } | undefined;
   /** PM-5: actions copied (Ctrl+C on an action, « Copier les actions »), pasted in any card of the room. */
   let copied: Step[] | undefined;
   /** PM-5: the card's « Copier pour d’autres objets » box is open, with the objects chosen so far. */
@@ -708,7 +712,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const family = triggerFamily(trigger);
     const row = el('li', { class: 'rx-row', 'data-rx-trigger': String(index) });
     row.append(el('span', { class: 'rx-lead', text: index ? 'ou' : '' }), glyph(triggerIcons[family], family));
-    row.append(select(`${key}.subject`, [
+    row.append(opensPicker(select(`${key}.subject`, [
       { group: 'Objets', options: objectOptions(item => objectTriggers(item, room).length > 0) },
       { group: 'Mémoires', options: memoryOptions() },
       { group: 'Animations', options: clipOptions() },
@@ -717,7 +721,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       { group: 'Les IA', options: [...aiCastIds.map(who => [`z:${who}`, `${aiCast[who].name} (humeur, affection)`] as [string, string]), ...terminalOptions()] },
       { group: 'Statistiques de la partie', options: statIds.map(stat => [`s:${stat}`, PLAY_STATS[stat].label] as [string, string]) },
       { group: 'Autres', options: [['cond', 'une condition (plusieurs états ensemble)'], ['level', 'le niveau'], ['msg', 'un message'], ['time', 'le temps qui passe']] },
-    ], subject, value => { const first = triggerEvents(value)[0]; if (first) set(first[2]()); }, 'Ce qui déclenche'));
+    ], subject, value => { const first = triggerEvents(value)[0]; if (first) set(first[2]()); }, 'Ce qui déclenche'), 'when', index));
     if ('entity' in trigger) row.append(pipetteButton(`${key}.subject`, id => { const entity = entityOf(id); const made = entity ? objectTriggers(entity, room).find(choice => choice.value === triggerChoice(trigger)) ?? objectTriggers(entity, room)[0] : undefined; if (!made) return false; set(made.make()); return true; }));
     const events = triggerEvents(subject);
     row.append(select(`${key}.event`, events.map(([value, text]) => [value, text] as const), triggerChoice(trigger), value => { const made = events.find(([item]) => item === value); if (made) set(made[2]()); }, 'Ce qui arrive'));
@@ -807,7 +811,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       const row = el('li', { class: 'rx-row' });
       const subject = termSubject(term);
       row.append(el('span', { class: 'rx-lead', text: index ? (condition.mode === 'all' ? 'et' : 'ou') : '' }));
-      row.append(select(`${termKeyPath}.subject`, [
+      row.append(opensPicker(select(`${termKeyPath}.subject`, [
         { group: 'Objets', options: objectOptions(item => objectTerms(item).length > 0) },
         { group: 'Mémoires', options: memoryOptions() },
         { group: 'Animations', options: clipOptions() },
@@ -815,7 +819,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
         { group: 'Statistiques de la partie', options: statIds.map(stat => [`s:${stat}`, PLAY_STATS[stat].label] as [string, string]) },
         { group: 'Le joueur (ses parties de ce niveau)', options: [...historyTermCounters.map(counter => [`h:${counter}`, `Nombre de ${historyTermWords[counter]}`] as [string, string]), ['h:ending', 'Fin de la partie précédente']] },
         { group: 'Combiner', options: [['robot', 'R-01 (forme, lampe, bras)'], ['values', 'deux valeurs comparées'], ...(nested ? [] : [['group', 'un groupe de conditions'] as const])] },
-      ], subject, value => { const first = termChoices(value, value === 'group' ? term : undefined)[0]; if (first) put(first[2]()); }, 'Ce qui est lu'));
+      ], subject, value => { const first = termChoices(value, value === 'group' ? term : undefined)[0]; if (first) put(first[2]()); }, 'Ce qui est lu'), key, index));
       if ('entity' in term) row.append(pipetteButton(`${termKeyPath}.subject`, id => { const entity = entityOf(id); const first = entity && objectTerms(entity)[0]; if (!first) return false; put(first.make()); return true; }));
       const choices = termChoices(subject, term);
       if ('a' in term) row.append(...operandField({ room: room!, key: `${termKeyPath}.a`, value: term.a, set: a => put({ ...term, a }), label: 'Première valeur' }));
@@ -834,12 +838,12 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       }
       if ('group' in term) row.append(conditionBox(`${termKeyPath}.group`, term.group as Condition, group => { if (group) put({ ...term, group: group as typeof term.group }); }, false, true));
       terms.append(row);
+      if (pickerAt(key, index, true)) terms.append(termPicker(key, index, true, nested, put, term));
     });
+    if (pickerAt(key, condition.terms.length)) terms.append(termPicker(key, condition.terms.length, false, nested, made => set({ ...condition, terms: [...condition.terms, made] })));
     box.append(terms);
     if (condition.terms.length < REACTION_LIMITS.terms) {
-      box.append(button(optional ? '+ et aussi…' : '+ condition', { class: 'rx-add', 'data-key': `${key}.add`, title: 'Une autre condition sur un objet, une mémoire ou une animation' }, () => {
-        set({ ...condition, terms: [...condition.terms, defaultTerm() ?? valuesTerm()] });
-      }));
+      box.append(button(optional ? '+ et aussi…' : '+ condition', { class: 'rx-add', 'data-key': `${key}.add`, title: 'Une autre condition sur un objet, une mémoire ou une animation' }, () => openPicker(key, condition.terms.length)));
     }
     return box;
   }
@@ -942,12 +946,127 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     return undefined;
   }
 
-  /** « + action »: the families of actions, the selection first; the new one goes at `at`. */
-  function pickerMenu(path: ListPath, at: number, count: number) {
+  // ---- Choosing in two steps (ORCH-CLAIR): which thing, then what it does ------------------------
+
+  function openPicker(list: string, at: number, swap = false, chosen?: string) {
+    const same = picker?.list === list && picker.at === at && !!picker.swap === swap && chosen === undefined;
+    picker = same ? undefined : { list, at, ...(swap ? { swap } : {}), ...(chosen !== undefined ? { chosen } : {}) };
+    renderCard();
+    const menu = card.querySelector<HTMLElement>(`[data-rx-picker="${CSS.escape(list)}"]`);
+    menu?.querySelector<HTMLElement>(chosen === undefined ? '[data-rx-pick-search]' : '[data-rx-option]')?.focus({ preventScroll: true });
+    if (menu) { const box = menu.getBoundingClientRect(); if (box.bottom > window.innerHeight - 40 || box.top < 200) menu.scrollIntoView({ block: 'start' }); }
+  }
+  /** A reaction written from nothing: its action is asked after its trigger. */
+  let guided: string | undefined;
+  const pickerAt = (list: string, at: number, swap = false) => picker?.list === list && picker.at === at && !!picker.swap === swap;
+  /** The field that names the thing of a line: a click opens the same choice as « + »; the keyboard keeps its list. */
+  function opensPicker(node: HTMLSelectElement, list: string, at: number) {
+    node.title = 'Cliquer : choisir par famille ou en cherchant';
+    node.onmousedown = event => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      openPicker(list, at, true);
+    };
+    return node;
+  }
+  /** The rooms of the plan: the objects of the rooms this reaction already names come first. */
+  function objectItems(suits: (entity: Room['entities'][number]) => boolean, options: (entity: Room['entities'][number]) => readonly PickOption[]): PickItem[] {
+    const places = new Map<string, string>();
+    for (const group of planRoomGroups(room!)?.groups ?? []) for (const id of group.members) places.set(id, group.label);
+    const named = new Set(draft ? room!.entities.filter(item => objectRoles(draft!, item.id).size).map(item => item.id) : []);
+    const selected = host.selected();
+    const here = new Set((selected ? [selected, ...named] : [...named]).map(id => places.get(id)));
+    const rank = (id: string) => (id === `e:${selected}` ? 0 : named.has(id.slice(2)) ? 1 : 2);
+    const near = (id: string) => !here.size || here.has(places.get(id));
+    return objects().filter(suits).map(entity => ({ id: `e:${entity.id}`, label: entity.label, hint: places.get(entity.id) ?? (places.size ? 'hors des pièces' : ''), icon: 'hand' as IconName, family: 'object', far: !near(entity.id), options: () => options(entity) }))
+      // The object selected, then those of the reaction, then the order of the level.
+      .sort((a, b) => rank(a.id) - rank(b.id));
+  }
+  type Subjects = readonly (readonly [string, string])[];
+  /** Things read or watched: one choice is taken at once, several are the second step. */
+  function subjectItems<T>(subjects: Subjects, icon: IconName, family: string, choices: (subject: string) => [string, string, () => T][], take: (made: T) => void, hint?: string): PickItem[] {
+    return subjects.map(([id, text]) => {
+      const list = choices(id);
+      const base = { id, label: text, icon, family, hint: hint ?? (list.length === 1 ? list[0]![1] : '') };
+      return list.length === 1 ? { ...base, act: () => take(list[0]![2]()) } : { ...base, options: () => list.map(([key, name, make]) => ({ key, label: name, act: () => take(make()) })) };
+    });
+  }
+  function pickerNode(words: { title: string; search: string; placeholder: string; nothing: string; what: string; which: string }, groups: readonly PickGroup[], back: string, first?: PickItem) {
+    const open = picker!;
+    const pointing = pipette?.key === 'picker';
+    return choicePicker({
+      key: open.list, title: words.title, searchLabel: words.search, placeholder: words.placeholder, nothing: words.nothing, what: words.what, which: words.which,
+      groups, first, chosen: open.chosen,
+      choose(id) {
+        open.chosen = id;
+        // The object is shown in the 3D view while its verb is chosen.
+        if (id.startsWith('e:') && host.selected() !== id.slice(2)) { lastSelected = id.slice(2); host.select(id.slice(2)); }
+      },
+      close() { picker = undefined; pipette = undefined; focusAfter = back; renderCard(); },
+      report: text => host.report(text),
+      point: { on: pointing, run() {
+        if (pointing) { pipette = undefined; renderCard(); return host.report('Désignation annulée.'); }
+        pipette = { key: 'picker', apply(id) {
+          if (!groups.some(group => group.items.some(item => item.id === `e:${id}`))) return false;
+          openPicker(open.list, open.at, open.swap, `e:${id}`);
+          return true;
+        } };
+        lastSelected = host.selected();
+        renderCard();
+        host.report('Cliquez l’objet voulu dans la vue 3D, le plan 2D ou l’arborescence (Échap annule).');
+      } },
+    });
+  }
+  const statSubjects = (): Subjects => statIds.map(stat => [`s:${stat}`, PLAY_STATS[stat].label] as const);
+
+  /** « Quand »: what the reaction waits for. */
+  function triggerPicker(index: number, swap: boolean) {
+    const take = (made: Trigger) => {
+      picker = undefined;
+      focusAfter = `when.${index}.event`;
+      changeReaction(reaction => ({ ...reaction, when: swap ? reaction.when.map((item, at) => (at === index ? made : item)) : [...reaction.when, made] }));
+      // « + Quand… faire… »: what launches it is said, what it does comes next.
+      if (guided === draft?.id) { guided = undefined; openPicker('do', 0, true); }
+    };
+    const of = (subjects: Subjects, icon: IconName, family: string, hint?: string) => subjectItems(subjects, icon, family, triggerEvents, take, hint);
+    const events = (entity: Room['entities'][number]) => objectTriggers(entity, room).map(choice => ({ key: choice.value, label: choice.label, act: () => take(choice.make()) }));
+    const messages: PickItem = { id: 'msg', label: 'Un message', hint: 'envoyé par une réaction, un terminal, une IA', icon: 'send', family: 'message',
+      options: () => [...new Set([...knownMessages(), 'signal'])].map(message => ({ key: message, label: `« ${message} » est envoyé`, act: () => take({ on: 'message', message }) })) };
+    return pickerNode({ title: swap ? 'Changer ce déclencheur' : 'Quand…', search: 'Chercher un déclencheur', placeholder: 'Bouton, début du niveau, minuterie…', nothing: 'Aucun déclencheur trouvé.', what: '1 · Quoi ?', which: '2 · Que se passe-t-il ?' }, [
+      { id: 'object', label: 'Objets', icon: 'hand', items: objectItems(item => objectTriggers(item, room).length > 0, events) },
+      { id: 'level', label: 'Niveau et temps', icon: 'clock', items: [...of([['level', 'Le niveau']], 'flag', 'level', 'commence, est résolu'), ...of([['time', 'Le temps qui passe']], 'clock', 'time'), ...of([['cond', 'Une condition']], 'filter', 'level', 'plusieurs états réunis deviennent vrais')] },
+      { id: 'message', label: 'Messages', icon: 'send', items: [messages] },
+      { id: 'memory', label: 'Mémoires', icon: 'memory', items: of(memoryOptions(), 'memory', 'memory') },
+      { id: 'ai', label: 'Les IA', icon: 'terminal', items: [...of(aiCastIds.map(who => [`z:${who}`, aiCast[who].name] as const), 'terminal', 'terminal', 'humeur, affection'), ...of(terminalOptions(), 'terminal', 'terminal', 'terminal')] },
+      { id: 'clip', label: 'Animations', icon: 'film', items: of(clipOptions(), 'film', 'clip', 'commence, se termine') },
+      { id: 'target', label: 'Décor (cible du laser)', icon: 'hand', items: of(targets().map(item => [`e:${item.id}`, item.label] as const), 'hand', 'object') },
+      { id: 'stat', label: 'Statistiques de la partie', icon: 'sliders', items: of(statSubjects(), 'sliders', 'level') },
+    ], swap ? `when.${index}.subject` : 'when.add');
+  }
+  /** « Seulement si », « Attendre que », « Si »: a state that is read. `take` adds it, or puts it in the place of the one shown. */
+  function termPicker(key: string, index: number, swap: boolean, nested: boolean, take: (made: Term) => void, current?: Term) {
+    const put = (made: Term) => { picker = undefined; focusAfter = `${key}.${index}.is`; take(made); };
+    const of = (subjects: Subjects, icon: IconName, family: string, hint?: string) => subjectItems(subjects, icon, family, subject => termChoices(subject, subject === 'group' ? current : undefined), put, hint);
+    return pickerNode({ title: swap ? 'Changer cette condition' : 'Seulement si…', search: 'Chercher une condition', placeholder: 'Porte ouverte, compteur, humeur…', nothing: 'Aucune condition trouvée.', what: '1 · Que lire ?', which: '2 · Dans quel état ?' }, [
+      { id: 'object', label: 'Objets', icon: 'hand', items: objectItems(item => objectTerms(item).length > 0, entity => objectTerms(entity).map(choice => ({ key: choice.value, label: choice.label, act: () => put(choice.make()) }))) },
+      { id: 'memory', label: 'Mémoires', icon: 'memory', items: of(memoryOptions(), 'memory', 'memory') },
+      { id: 'combine', label: 'R-01 et calculs', icon: 'robot', items: [...of([['robot', 'R-01']], 'robot', 'robot', 'forme, lampe, bras'), ...of([['values', 'Deux valeurs comparées']], 'sliders', 'memory', 'compteur, statistique, hasard…'), ...(nested ? [] : of([['group', 'Un groupe de conditions']], 'branch', 'control', 'mélanger « et » et « ou »'))] },
+      { id: 'ai', label: 'Les IA', icon: 'terminal', items: aiCastIds.flatMap(who => of(castTermOptions(who), 'terminal', 'terminal')) },
+      { id: 'player', label: 'Le joueur', icon: 'flag', items: [...of(statSubjects(), 'sliders', 'level', 'dans cette partie'), ...of([...historyTermCounters.map(counter => [`h:${counter}`, `Nombre de ${historyTermWords[counter]}`] as const), ['h:ending', 'Fin de la partie précédente']], 'flag', 'level', 'dans ses parties de ce niveau')] },
+      { id: 'clip', label: 'Animations', icon: 'film', items: of(clipOptions(), 'film', 'clip', 'en cours, terminée') },
+    ], swap ? `${key}.${index}.subject` : `${key}.add`);
+  }
+
+  /** « Faire »: an action goes at `at`, or takes the place of the one there (`swap`). */
+  function stepPicker(path: ListPath, at: number, count: number, swap: boolean) {
     const key = listKey(path);
-    const menu = el('li', { class: 'rx-picker', role: 'menu', 'aria-label': 'Ajouter une action', 'data-rx-picker': key });
     const add = (picked: Step, name: string) => {
       picker = undefined;
+      if (swap) {
+        focusAfter = `${key}.${at}.subject`;
+        changeSteps(path, list => list.map((item, index) => (index === at ? keepTiming(item, picked) : item)), `Action changée en « ${name} » (Ctrl+Z pour revenir).`);
+        return;
+      }
       // « + action à t s »: placed at that instant (with the group there, or after it).
       const step = placeAt !== undefined && !path.length && draft ? { ...picked, ...timingAt(draft.do, placeAt, room?.motions ?? []) } as Step : picked;
       placeAt = undefined;
@@ -957,45 +1076,39 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       if (held) focusAfter = `${key}.0.subject`;
       changeSteps(path, list => (held ? [step] : [...list.slice(0, at), step, ...list.slice(at)]), `Action « ${name} » ajoutée (Ctrl+Z pour revenir).`);
     };
-    const head = el('div', { class: 'rx-picker-head' }, el('span', { text: at < count ? `Insérer en position ${at + 1}` : 'Ajouter à la fin' }),
-      iconButton('close', 'Fermer', { class: 'rx-icon-button', 'data-rx-picker-close': '' }, () => { picker = undefined; renderCard(); }));
-    menu.append(head);
-    const picked = selectedObject();
-    if (picked && objectActions(room!, picked).length) {
-      const first = objectActions(room!, picked)[0]!;
-      const item = button('', { role: 'menuitem', class: 'rx-pick rx-pick-selection', 'data-rx-pick': 'selected', title: 'L’objet sélectionné dans la vue' });
-      item.append(glyph('pointer', 'object'), el('span', {}, el('strong', { text: `${first.label} « ${picked.label} »` }), el('small', { text: 'l’objet sélectionné dans la vue' })));
-      item.onclick = () => add(first.make(), first.label);
-      menu.append(item);
-    }
-    const grid = el('div', { class: 'rx-picker-grid' });
-    for (const group of pickGroups) {
-      const column = el('div', { class: 'rx-picker-group' }, el('h6', { text: group.label }));
-      for (const pick of group.picks) {
-        const refusal = pickRefusal(pick.id, depthOf(path));
-        const item = button('', { role: 'menuitem', class: 'rx-pick', 'data-rx-pick': pick.id, ...(refusal ? { 'aria-disabled': 'true', title: refusal } : {}) });
-        item.append(glyph(pick.icon, pick.family), el('span', {}, el('strong', { text: pick.label }), el('small', { text: refusal ?? pick.hint })));
-        item.onclick = () => {
-          if (refusal) return host.report(`« ${pick.label} » : ${refusal}.`);
-          const step = subjectStep(pick.id);
-          if (step) add(step, pick.label);
-        };
-        column.append(item);
-      }
-      grid.append(column);
-    }
-    menu.append(grid);
-    if (room) actionSearch(menu, room, add);
-    menu.onkeydown = event => {
-      if (event.key === 'Escape') { event.stopPropagation(); picker = undefined; focusAfter = `${key}.add`; renderCard(); return; }
-      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-      const items = [...menu.querySelectorAll<HTMLButtonElement>('[data-rx-pick]:not([hidden])')];
-      if (!items.length) return;
-      const at2 = items.indexOf(document.activeElement as HTMLButtonElement);
-      items[at2 < 0 ? (event.key === 'ArrowDown' ? 0 : items.length - 1) : (at2 + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
-      event.preventDefault();
+    const option = (group: string | undefined, name: string, optionKey: string, step: Step): PickOption => ({ key: optionKey, label: name, ...(group ? { group } : {}), act: () => add(step, name) });
+    const verbs = (subject: string) => () => stepVerbs(subject).map(([value, text, make]) => option(undefined, text, value, make()));
+    /** All an object can be told: its own orders, then the movements and the camera on it. */
+    const orders = (entity: Room['entities'][number]) => {
+      const own = objectActions(room!, entity).map(choice => option(undefined, choice.label, choice.value, choice.make()));
+      const others = pickGroups.filter(group => group.id === 'motion' || group.id === 'robot').flatMap(group => group.picks.flatMap(pick => {
+        const made = isMotionPick(pick.id) ? motionStep(room!, pick.id, entity.id) : undefined;
+        return made && !('refusal' in made) && 'entity' in made && made.entity === entity.id ? [option(group.label, pick.label, pick.id, made)] : [];
+      }));
+      return [...own, ...others];
     };
-    return menu;
+    const special: Readonly<Record<string, Partial<PickItem>>> = {
+      sound: { short: 'Son', options: () => animationCues.map(cue => option(undefined, cueLabels[cue], cue, { do: 'sound', cue })) },
+      robot: { short: 'Robot R-01', options: () => robotVerbs.filter(verb => (verb !== 'gesture' || room!.animations?.gestures?.length) && (verb !== 'interact' || room!.entities.length)).map(verb => option(undefined, robotActionLabels[verb], verb, { do: 'robot', action: robotDefault(verb, room!) })) },
+      capability: { short: 'Capacité', options: () => capabilityCatalog.map(item => option(undefined, item.label, item.id, { do: 'capability', capability: item.id, op: capabilityOps[0]! })),
+        searched: () => capabilityCatalog.flatMap(item => capabilityOps.map(op => option(undefined, `${capabilityOpLabels[op]} · ${item.label}`, `${item.id}:${op}`, { do: 'capability', capability: item.id, op }))) },
+    };
+    const depth = depthOf(path);
+    const groups: PickGroup[] = pickGroups.map(group => ({ id: group.id, label: group.label, icon: group.icon, items: [
+      ...group.picks.flatMap((pick): PickItem[] => {
+        // One line for each memory, animation and terminal; the general entry says why there is none.
+        const each = pick.id === 'memory' ? memoryOptions() : pick.id === 'clip' ? clipOptions() : pick.id === 'terminal' ? terminalOptions() : [];
+        if (each.length) return each.map(([id, text]) => ({ id, label: text, hint: pick.hint, icon: pick.icon, family: pick.family, options: verbs(id) }));
+        const refusal = pickRefusal(pick.id, depth);
+        return [{ id: pick.id, label: pick.label, hint: pick.hint, icon: pick.icon, family: pick.family, refusal,
+          ...(special[pick.id] ?? { act: () => { const step = subjectStep(pick.id); if (step) add(step, pick.label); } }) }];
+      })] }));
+    const picked = selectedObject();
+    const order = picked && objectActions(room!, picked)[0];
+    return pickerNode({ title: swap ? 'Changer cette action' : at < count ? `Insérer en position ${at + 1}` : 'Ajouter une action', search: 'Chercher une action', placeholder: 'Ouvrir porte, son, attendre…', nothing: 'Aucune action trouvée.', what: '1 · Quoi ?', which: '2 · Que fait-il ?' },
+      [{ id: 'object', label: 'Objets', icon: 'hand', items: objectItems(item => objectActions(room!, item).length > 0, orders) }, ...groups],
+      swap ? `${key}.${at}.subject` : `${key}.add`,
+      picked && order ? { id: 'selected', label: `${order.label} « ${picked.label} »`, hint: 'l’objet sélectionné dans la vue', icon: 'pointer', family: 'object', act: () => add(order.make(), order.label) } : undefined);
   }
 
   /** The list of actions at `path`, numbered, with « + action » (and its menu when open). */
@@ -1003,15 +1116,14 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const key = listKey(path);
     const box = el('ol', { class: 'rx-steps', 'data-depth': String(depthOf(path)), 'data-list': key });
     steps.forEach((step, index) => {
-      if (picker?.list === key && picker.at === index) box.append(pickerMenu(path, index, steps.length));
+      if (pickerAt(key, index)) box.append(stepPicker(path, index, steps.length, false));
       box.append(stepRow(path, step, index, steps.length, now));
+      if (pickerAt(key, index, true)) box.append(stepPicker(path, index, steps.length, true));
     });
-    if (picker?.list === key && picker.at >= steps.length) box.append(pickerMenu(path, steps.length, steps.length));
+    if (picker?.list === key && !picker.swap && picker.at >= steps.length) box.append(stepPicker(path, steps.length, steps.length, false));
     const add = el('li', { class: 'rx-step-add' });
     add.append(button('+ action', { class: 'rx-add', 'data-key': `${key}.add`, 'aria-haspopup': 'menu', 'aria-expanded': String(picker?.list === key), title: 'Ajouter une action : un objet, attendre, répéter, un message…' }, () => {
-      picker = picker?.list === key && picker.at >= steps.length ? undefined : { list: key, at: steps.length };
-      renderCard();
-      card.querySelector<HTMLElement>(`[data-rx-picker="${CSS.escape(key)}"] [data-rx-pick]`)?.focus();
+      openPicker(key, steps.length);
     }));
     if (copied?.length && editing()) {
       const many = copied.length > 1 ? `${copied.length} actions` : 'l’action';
@@ -1059,7 +1171,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     () => put(withStart(step, withAbove ? 'after' : 'with')));
     if (step.start === 'with') row.dataset.start = 'with';
     line.append(start, grip, el('span', { class: 'rx-num', text: String(index + 1) }), glyph(stepIcons[family], family, stepFamilyNames[family]));
-    line.append(select(`${key}.subject`, [
+    line.append(opensPicker(select(`${key}.subject`, [
       { group: 'Objets', options: objectOptions(item => objectActions(room!, item).length > 0) },
       { group: 'Temps', options: [['wait', 'Attendre'], ['wait-until', 'Attendre que…']] },
       { group: 'Mémoires', options: memoryOptions() },
@@ -1076,7 +1188,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       if (next) put(keepTiming(step, next));
       else if (room && isMotionPick(value)) { const made = motionStep(room, value, host.selected()); host.report('refusal' in made ? `Impossible : ${made.refusal}.` : ''); }
       else { const refusal = pickRefusal(value, depth); host.report(refusal ? `Impossible : ${refusal}.` : 'Rien à lire dans la salle pour une condition : posez un capteur ou créez une mémoire.'); renderCard(); }
-    }, 'Action'));
+    }, 'Action'), list, index));
     if ('entity' in step && family === 'object') line.append(pipetteButton(`${key}.subject`, id => {
       const entity = entityOf(id);
       if (!entity || !room) return false;
@@ -1215,9 +1327,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
       iconButton('up', 'Monter (Alt+↑)', { 'data-key': `${key}.up`, ...(index === 0 ? { disabled: '' } : {}) }, () => move(-1)),
       iconButton('down', 'Descendre (Alt+↓)', { 'data-key': `${key}.down`, ...(index === count - 1 ? { disabled: '' } : {}) }, () => move(1)),
       iconButton('plus', 'Insérer une action en dessous', { 'data-key': `${key}.insert` }, () => {
-        picker = { list, at: index + 1 };
-        renderCard();
-        card.querySelector<HTMLElement>(`[data-rx-picker="${CSS.escape(list)}"] [data-rx-pick]`)?.focus();
+        openPicker(list, index + 1);
       }),
       iconButton('copy', 'Dupliquer cette action', { 'data-key': `${key}.duplicate`, ...(count >= REACTION_LIMITS.steps ? { disabled: '' } : {}) }, () => {
         focusAfter = `${list}.${index + 1}.subject`;
@@ -1454,9 +1564,8 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
         doView = 'list';
         posing.stop(true);
         syncPreview();
-        picker = { list: 'do', at: reaction.do.length };
-        renderCard();
-        card.querySelector<HTMLElement>('[data-rx-picker="do"] [data-rx-pick]')?.focus();
+        picker = undefined;
+        openPicker('do', reaction.do.length);
       },
       report: text => host.report(text),
     }, stretchMotion);
@@ -1512,20 +1621,21 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     if (issue) fieldset.append(el('p', { class: 'rx-issue', role: 'alert', text: issue }));
     // Quand
     const triggers = el('ul', { class: 'rx-terms' });
-    reaction.when.forEach((trigger, index) => triggers.append(triggerRow(trigger, index, reaction.when.length === 1)));
+    reaction.when.forEach((trigger, index) => {
+      triggers.append(triggerRow(trigger, index, reaction.when.length === 1));
+      if (pickerAt('when', index, true)) triggers.append(triggerPicker(index, true));
+    });
+    if (pickerAt('when', reaction.when.length)) triggers.append(triggerPicker(reaction.when.length, false));
     const when = block('when', 'Quand', 'l’instant qui la lance — un seul suffit', 'bolt', triggers);
     if (!reaction.when.length) when.append(el('p', { class: 'rx-hint', 'data-rx-block': '', text: 'Bloc : il joue quand une autre réaction l’appelle (« + action », « Lancer une réaction »).' }));
-    if (reaction.when.length < REACTION_LIMITS.triggers) when.append(button(reaction.when.length ? '+ ou quand…' : '+ quand…', { class: 'rx-add', 'data-key': 'when.add', title: 'Un autre déclencheur : l’un ou l’autre lance la réaction' }, () => changeReaction(item => ({ ...item, when: [...item.when, defaultTrigger()] }))));
+    if (reaction.when.length < REACTION_LIMITS.triggers) when.append(button(reaction.when.length ? '+ ou quand…' : '+ quand…', { class: 'rx-add', 'data-key': 'when.add', title: 'Un autre déclencheur : l’un ou l’autre lance la réaction' }, () => openPicker('when', reaction.when.length)));
     fieldset.append(when);
     // Seulement si
     const only = block('if', 'Seulement si', 'facultatif — vérifié à cet instant', 'filter');
     if (reaction.if) only.append(conditionBox('if', reaction.if, condition => changeReaction(item => { const rest = without(item, 'if'); return condition ? { ...rest, if: condition } : rest; }), true));
     else {
-      only.append(button('+ condition', { class: 'rx-add', 'data-key': 'if.add', title: 'Un état lu au moment du déclenchement : la réaction ne fait rien s’il n’est pas vrai' }, () => {
-        const term = defaultTerm();
-        if (!term) return host.report('Rien à lire dans la salle pour une condition : posez un capteur ou créez une mémoire.');
-        changeReaction(item => ({ ...item, if: { mode: 'all', terms: [term] } }));
-      }));
+      if (pickerAt('if', 0)) only.append(el('ul', { class: 'rx-terms' }, termPicker('if', 0, false, false, made => changeReaction(item => ({ ...item, if: { mode: 'all', terms: [made] } })))));
+      only.append(button('+ condition', { class: 'rx-add', 'data-key': 'if.add', title: 'Un état lu au moment du déclenchement : la réaction ne fait rien s’il n’est pas vrai' }, () => openPicker('if', 0)));
     }
     fieldset.append(only);
     // Faire
@@ -1954,6 +2064,18 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     /** Starts a new reaction from the object selected: started by it, or commanding it. */
     insertReaction,
     create: (mode?: 'when' | 'do', chosen?: { readonly when?: Trigger; readonly step?: Step }) => newReaction(mode, chosen),
+    /** ORCH-CLAIR: a reaction started from nothing asks first what launches it. */
+    compose(): 'when' | 'do' {
+      const picked = selectedObject();
+      const { starts, commands } = picked && room ? reactionShortcuts(room, picked) : {};
+      const wait: Step = { do: 'wait', seconds: 1 };
+      // A door or an exit is what a puzzle commands, though the player also works it by hand.
+      if (starts && !(commands && ['door', 'exit'].includes(picked!.mechanism?.type ?? ''))) { newReaction('when', { step: wait }); return 'do'; }
+      if (commands) newReaction('do'); else { newReaction(undefined, { step: wait }); guided = draft?.id; }
+      return 'when';
+    },
+    /** The first question of a reaction just composed, once its card is in place. */
+    ask(what: 'when' | 'do') { if (chosen?.kind === 'reaction' && draft) openPicker(what, 0, true); },
     /** AUTO-4e.3 (docs/97): what the graph creates, the card chosen (the id, or undefined when refused). */
     newMemory() { const before = chosen; newMemory(); return chosen !== before && chosen?.kind === 'memory' ? chosen.id : undefined; },
     newLink() { linkHost.choose('new'); return chosen?.kind === 'link'; },

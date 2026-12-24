@@ -1,8 +1,10 @@
 // ORCH-1 à ORCH-4 (docs/125, greg 2026-12-20) : Orchestrer sans plan 2D ni vue 3D au centre, graphe
 // en colonnes nommées et en bandes par pièce, couleur et renvoi ↗ par onglet, sélection navigable.
 import { expect, test } from '@playwright/test';
-import { selectEntity } from './helpers';
+import { selectEntity, schemaMode } from './helpers';
 import { hooks } from './ui';
+
+test.beforeEach(({ page }) => schemaMode(page));
 
 test('Orchestrer · en-tête allégé, bandes par pièce, sélection qui reste navigable, renvoi vers ZIA', async ({ page }) => {
   test.setTimeout(90_000);
@@ -62,7 +64,7 @@ test('Orchestrer · en-tête allégé, bandes par pièce, sélection qui reste n
   await page.locator('[data-logic-group="type"]').click();
   await expect(page.locator('details[data-logic-section="reaction"]')).toBeVisible();
   // ORCH-7 : sur le graphe, « Focus » est dans la première barre et l'en-tête est replié.
-  await expect(dock.locator('.sheet-bar [data-auto-focus]')).toBeVisible();
+  await expect(dock.locator('[data-mode-bar] [data-auto-focus]')).toBeVisible();
   await expect(dock.locator('.auto-head')).toBeHidden();
   // ORCH-9 : un message cliqué éclaire sa chaîne (le dialogue qui l'envoie, la réaction qui l'attend) ; Échap rend tout.
   const message = graph.locator('[data-mixed-line^="message:"]').first();
