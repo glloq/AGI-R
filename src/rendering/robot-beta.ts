@@ -472,11 +472,11 @@ export class BetaRobot implements RobotRig {
     this.materials = [body, glow, tread];
 
     // Merge what does not move yet with the hinge that carries it now (arms, fingers on the hull;
-    // each foot on its track). Both hips turn about the same line: one mesh for both thighs, one
-    // for both shins, one for the grousers of both tracks. Ten draw calls, as many as the low-poly
-    // robot (Complexe is near its « PC modeste » budget).
-    const moving = new Set<Object3D>([this.root, this.chassis, ...this.tracks, this.neck, this.piston, this.pitch, this.hips[0]!, this.shins]);
-    const ownerOf = (node: Object3D) => (node === this.hips[1] ? this.hips[0]! : knees.includes(node) || shinPivots.includes(node) || ankles.includes(node) ? this.shins : node);
+    // each foot on its track). One part for each thigh (on human steps each leg has its own angle,
+    // RIG-20: a bone of the skin, no draw call), one for both shins, one mesh for the grousers of
+    // both tracks.
+    const moving = new Set<Object3D>([this.root, this.chassis, ...this.tracks, this.neck, this.piston, this.pitch, ...this.hips, this.shins]);
+    const ownerOf = (node: Object3D) => (knees.includes(node) || shinPivots.includes(node) || ankles.includes(node) ? this.shins : node);
     const meshes: Mesh[] = [];
     scene.traverse(child => { if (child instanceof Mesh) meshes.push(child); });
     scene.updateMatrixWorld(true);
@@ -1131,11 +1131,11 @@ export class BetaRobot implements RobotRig {
 
   /**
    * The flight the humanoid walks on, asked at each image BEFORE `setPose` (undefined: none).
-   * `along`, `height`, `weight`: see stairWalk. True while it walks.
+   * `along`, `height`, `weight`, `down`: see stairWalk. True while it walks.
    */
-  climb(flight: StairFlight | undefined, along = 0, height = 0, weight = 1) {
+  climb(flight: StairFlight | undefined, along = 0, height = 0, weight = 1, down = false) {
     const can = flight && this.current === 'humanoid' && !this.change;
-    let pose = can ? stairWalk(flight, along, height, this.stairPose, weight) : undefined;
+    let pose = can ? stairWalk(flight, along, height, this.stairPose, weight, down) : undefined;
     // Backing off the first step: its feet are on the floor before the game has let it fall there.
     if (!pose && can && this.stairNow && along < 0 && height > 1e-4 && weight > 0) {
       pose = this.stairPose;

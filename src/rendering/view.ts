@@ -1389,17 +1389,17 @@ export class View {
     this.robot.quaternion.copy(this.heading);
     const pose = this.suspension.update(world);
     // RIG-18: on a flight of human steps the humanoid walks. Asked
-    // before the pose (the hull goes where the gait puts it). Facing up the flight within 20° it
+    // before the pose (the hull goes where the gait puts it). Facing up or down the flight within 20° it
     // walks, beyond 35° it rides its tracks as before, in between a share of each. In the units of
     // the model (a robot drawn half as big climbs steps twice as high).
     const flight = this.rig.climb ? world.stairsUnder() : undefined;
     if (flight) {
       const scale = world.size.scale;
-      const share = Math.max(0, Math.min(1, (flight.facing - 0.819) / (0.94 - 0.819)));
+      const share = Math.max(0, Math.min(1, (Math.abs(flight.facing) - 0.819) / (0.94 - 0.819)));
       this.stairFlight.riser = flight.riser / scale;
       this.stairFlight.tread = flight.tread / scale;
       this.stairFlight.steps = flight.steps;
-      this.rig.climb?.(this.stairFlight, flight.along / scale, flight.height / scale, share * share * (3 - 2 * share));
+      this.rig.climb?.(this.stairFlight, flight.along / scale, flight.height / scale, share * share * (3 - 2 * share), flight.facing < 0);
     } else this.rig.climb?.(undefined);
     this.rig.setPose(pose);
     if (this.suspension.moving || this.rig.moving) this.changes++;

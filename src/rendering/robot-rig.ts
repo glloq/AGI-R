@@ -32,7 +32,7 @@ export interface RobotRig {
   readonly moving?: boolean;
   pointHead(lift: number, yaw: number, pitch: number, roll?: number): void;
   /** RIG-18: the human flight the humanoid walks on (undefined: none), asked before `setPose`. */
-  climb?(flight: { riser: number; tread: number; steps: number } | undefined, along?: number, height?: number, weight?: number): boolean;
+  climb?(flight: { riser: number; tread: number; steps: number } | undefined, along?: number, height?: number, weight?: number, down?: boolean): boolean;
   /** RIG-18: the legs of that gait, asked last in the image. */
   walkLegs?(): void;
   /** RIG-12: the arms out, or stowed along the hull (asked at each image, before `grip`). */
