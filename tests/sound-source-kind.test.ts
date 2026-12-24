@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { ambienceReaction, ambienceRoute, cuesOf, soundKindOf, soundKinds, soundTuned, usageOf, type SoundKind } from '../src/apps/sound-editor/source-kind';
 import { complexeRoom } from '../src/content/maps/complexe';
+import { complexeValidesRoom } from './fixtures/maps/complexe-valides';
 import type { Entity, Room } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
 
@@ -47,7 +48,7 @@ test('Sons : un haut-parleur d’ambiance devient « continu » dès que sa réa
 });
 
 test('Sons : une source est « réglée » dès qu’un son, un volume, une portée ou une transmission est posé', () => {
-  const room = complexeRoom();
+  const room = complexeValidesRoom();
   const plain = room.entities.find(entity => entity.id === 'bouton-sombre')!;
   expect(soundTuned(plain)).toBe(false);
   expect(soundTuned({ ...plain, soundGain: 0.5 })).toBe(true);

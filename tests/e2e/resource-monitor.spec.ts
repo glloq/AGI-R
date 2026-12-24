@@ -18,11 +18,11 @@ async function downloadRoom(page: Page) {
 const percent = async (page: Page) => Number(await page.locator('[data-resource-bar]').getAttribute('data-percent'));
 
 /**
- * The percentage once the level is whole: R-01's straitjacket and the imported arms are fetched
+ * The percentage once the level is whole: R-01's model and the imported arm are fetched
  * after the first picture (objects more), so the bar still moves for a while on a slow machine.
  */
 async function settled(page: Page) {
-  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-vest', 'true');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-skin', 'beta', { timeout: 20_000 });
   let value = await percent(page);
   await expect.poll(async () => {
     const last = value;
@@ -94,7 +94,7 @@ test('moniteur de ressources : barre « PC modeste », survol, verdict en phrase
   // Ultra Low: tighter budgets, a higher percentage; the choice is stored in the level (v47) and
   // does not change its content.
   // Opening the window measures at once: the bar alone waits longer and longer between two pictures,
-  // and R-01's vest and laser hatch (6 objects) come after its model.
+  // and R-01's laser hatch comes after its model.
   await settled(page);
   let before = -1;
   await expect.poll(async () => {

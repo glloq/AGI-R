@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { World } from '../src/runtime/world';
-import { HALL_LINE, LINE_CRATE, LINE_SWITCH } from '../src/content/maps/complexe/parties/95-convoyeurs-traces';
-import { direct, settle } from './complexe-kit';
+import { HALL_LINE, LINE_CRATE, LINE_SWITCH } from './fixtures/maps/complexe-valides/95-convoyeurs-traces';
+import { directValides, settle } from './complexe-kit';
 
 describe('Complexe : ligne de convoyeurs tracée par points (lots CONVOYEURS-1 et 2)', () => {
   it('la ligne du hall est posée, un convoyeur par tronçon', () => {
-    const room = direct();
+    const room = directValides();
     expect(room.conveyorLines?.map(line => line.id)).toContain(HALL_LINE.id);
     const pieces = room.entities.filter(entity => entity.id.startsWith(`${HALL_LINE.id}-`));
     expect(pieces).toHaveLength(HALL_LINE.points.length - 1);
@@ -13,7 +13,7 @@ describe('Complexe : ligne de convoyeurs tracée par points (lots CONVOYEURS-1 e
   });
 
   it('l’interrupteur du mur arrête et relance toute la ligne d’un seul fil (TAPIS-4)', () => {
-    const room = direct();
+    const room = directValides();
     expect(room.links.filter(link => link.to.startsWith(`${HALL_LINE.id}-`))).toEqual([{ from: LINE_SWITCH, to: `${HALL_LINE.id}-1`, input: 'in' }]);
     const world = new World({ ...room, spawn: [5.2, room.spawn[1], 0.6] });
     const pieces = room.entities.filter(entity => entity.id.startsWith(`${HALL_LINE.id}-`)).map(entity => entity.id);
@@ -25,7 +25,7 @@ describe('Complexe : ligne de convoyeurs tracée par points (lots CONVOYEURS-1 e
   });
 
   it('la caisse monte la pente, passe les deux virages et tombe au bout', () => {
-    const room = direct();
+    const room = directValides();
     const world = new World(room);
     const crate = room.entities.find(entity => entity.id === LINE_CRATE)!;
     settle(world, 6);

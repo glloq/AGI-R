@@ -5,9 +5,9 @@
 // round both corners, and fall off the end. In the Lab: Outils › Plateformes › Tapis › « convoyeur-hall »,
 // (TAPIS-4: the switch on the north wall beside its start runs and stops the whole line, by one wire.)
 // drag its points, Page↑ Page↓ on a chosen point, change its dressing (Nu, Grilles, Rebords).
-import type { Entity } from '../../../room';
-import { withConveyorLine, type ConveyorLine } from '../../../conveyor-line';
-import type { ComplexePart } from '../commun';
+import type { Entity } from '../../../../src/content/room';
+import { withConveyorLine, type ConveyorLine } from '../../../../src/content/conveyor-line';
+import type { ComplexePart } from '../../../../src/content/maps/complexe/commun';
 
 export const HALL_LINE: ConveyorLine = {
   id: 'convoyeur-hall',
