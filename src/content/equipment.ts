@@ -16,11 +16,18 @@ import { clipNames, type ClipId } from './screen-clips';
 import { MOBILE_ROBOTS } from './mobile-robots';
 import { DRESSING_ROOMS, dressings } from './dressed-prefabs';
 
-export type EquipmentFamily = 'light' | 'stairs' | 'ambience' | 'speaker' | 'camera' | 'actuator' | 'display' | 'machine' | 'projector' | 'industry' | 'platform' | 'belt' | 'robot' | 'minigame' | 'enemy' | 'furnishing';
+export type EquipmentFamily = 'light' | 'stairs' | 'ambience' | 'speaker' | 'camera' | 'actuator' | 'display' | 'machine' | 'projector' | 'industry' | 'level' | 'platform' | 'belt' | 'robot' | 'minigame' | 'enemy' | 'furnishing';
 
-/** Headings of the machines of a production line in « Industrie ». */
-const LINE = 'Ligne de production';
-const PALLETS = 'Palettes';
+/** Headings of « Industrie », the ready lines first, then the sections of the catalogue's family (docs/182). */
+const ARMS = 'Bras d’atelier';
+const READY = 'Lignes prêtes';
+const MAKE = 'Fabriquer et transformer';
+const CHECK = 'Contrôler et trier';
+const PACK = 'Emballer et palettiser';
+const POWER = 'Commande, énergie et sécurité';
+
+/** Models under one heading: value and name on the tile. */
+const under = (group: string, entries: readonly (readonly [string, string])[]): EquipmentModel[] => entries.map(([value, label]) => ({ value, label, group }));
 
 export interface EquipmentModel {
   readonly value: string;
@@ -135,39 +142,11 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
     help: 'Texte simple à poser sur n’importe quel objet, affiches, plaques, panneaux, consignes, post-it et documents : leur texte se change dans l’inspecteur.',
     types: ['decal'],
     models: [
-      // Greg 2026-12-13: the plain text first, the easiest to lay on any object.
-      { value: 'text-plain', label: 'Texte simple (sans fond)' },
-      { value: 'poster-title', label: 'Affiche à titre' },
-      { value: 'poster-notice', label: 'Consigne' },
-      { value: 'poster-sign', label: 'Panneau' },
-      { value: 'post-it', label: 'Post-it' },
-      { value: 'sheet-a4', label: 'Feuille A4' },
-      { value: 'plate-wall', label: 'Plaque murale' },
-      { value: 'plate-door', label: 'Plaque de porte' },
-      { value: 'desk-tent', label: 'Chevalet' },
-      { value: 'desk-tilted', label: 'Plaque inclinée' },
-      { value: 'stand-a4', label: 'Pupitre A4' },
-      { value: 'rollup', label: 'Kakemono' },
-      { value: 'hanging-poster', label: 'Affiche suspendue' },
-      { value: 'board-white', label: 'Tableau blanc' },
-      { value: 'board-slate', label: 'Ardoise' },
-      { value: 'board-cork', label: 'Liège' },
-      { value: 'board-picture', label: 'Toile avec image' },
-      { value: 'sign-exit', label: 'Sortie' },
-      { value: 'sign-first-aid', label: 'Premiers secours' },
-      { value: 'sign-info', label: 'Information' },
-      { value: 'sign-wc', label: 'Toilettes' },
-      { value: 'sign-fire', label: 'Incendie' },
-      { value: 'sign-warning', label: 'Danger' },
-      { value: 'sign-forbidden', label: 'Interdit' },
-      { value: 'poster-banner', label: 'Affiche à bandeau' },
-      { value: 'poster-boxed', label: 'Affiche encadrée' },
-      { value: 'poster-alert', label: 'Alerte' },
-      { value: 'poster-info', label: 'Information' },
-      { value: 'document', label: 'Document' },
-      { value: 'poster', label: 'Affiche R-01' },
-      { value: 'plan', label: 'Plan technique' },
-      { value: 'photo', label: 'Photo' },
+      ...under('Textes et papiers', [['text-plain', 'Texte simple (sans fond)'], ['poster-notice', 'Consigne'], ['post-it', 'Post-it'], ['sheet-a4', 'Feuille A4'], ['document', 'Document'], ['photo', 'Photo'], ['plan', 'Plan technique']]),
+      ...under('Affiches', [['poster-title', 'Affiche à titre'], ['poster-banner', 'Affiche à bandeau'], ['poster-boxed', 'Affiche encadrée'], ['poster-alert', 'Alerte'], ['poster-info', 'Information'], ['poster', 'Affiche R-01'], ['hanging-poster', 'Affiche suspendue']]),
+      ...under('Panneaux et plaques', [['poster-sign', 'Panneau'], ['sign-exit', 'Sortie'], ['sign-first-aid', 'Premiers secours'], ['sign-info', 'Information'], ['sign-wc', 'Toilettes'], ['sign-fire', 'Incendie'], ['sign-warning', 'Danger'], ['sign-forbidden', 'Interdit'], ['plate-wall', 'Plaque murale'], ['plate-door', 'Plaque de porte']]),
+      ...under('Tableaux', [['board-white', 'Tableau blanc'], ['board-slate', 'Ardoise'], ['board-cork', 'Liège'], ['board-picture', 'Toile avec image']]),
+      ...under('Posés sur un meuble ou au sol', [['desk-tent', 'Chevalet'], ['desk-tilted', 'Plaque inclinée'], ['stand-a4', 'Pupitre A4'], ['rollup', 'Kakemono']]),
     ],
   },
   // Lot CO-2, reduced to flat screens by lot EC-1 (greg 2026-12-12): every screen here may serve ZIA,
@@ -221,64 +200,12 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
     types: ['articulated', 'part-source', 'part-station', 'part-merge', 'part-arm', 'part-stock', 'part-exit'],
     assets: ['robot-arm', 'pallet-place'],
     models: [
-      // Lot BRAS-JAUNE (greg 2026-12-21): the articulated arm of Complexe's animations, alone.
-      { value: 'prefab:robot-arm', label: 'Bras jaune articulé' },
-      { value: 'prefab:robot-arm-cell', label: 'Cellule de bras' },
-      { value: 'kit:robot-arm', label: 'Bras (décor)' },
-      // Lot USINE-1 (docs/161): the machines of the « Usine » map.
-      { value: 'prefab:part-line', label: 'Petite ligne prête', group: LINE },
-      { value: 'prefab:transfer-line', label: 'Deux tapis et un bras', group: LINE },
-      { value: 'prefab:recycle-line', label: 'Broyer et presser', group: LINE },
-      { value: 'prefab:saw-line', label: 'Scier et souder', group: LINE },
-      { value: 'prefab:mold-line', label: 'Mouler et contrôler', group: LINE },
-      { value: 'prefab:dice-line', label: 'Fabrique de dés', group: LINE },
-      { value: 'prefab:check-line', label: 'Contrôle et rebuts', group: LINE },
-      { value: 'prefab:unpack-line', label: 'Déballer et assembler', group: LINE },
-      { value: 'prefab:pallet-line', label: 'Palettisation et AGV', group: LINE },
-      { value: 'prefab:pack-line', label: 'Ligne de tri et d’emballage', group: LINE },
-      { value: 'kit:part-chute', label: 'Arrivée de pièces', group: LINE },
-      { value: 'kit:wash-tunnel', label: 'Tunnel de lavage', group: LINE },
-      { value: 'kit:part-grinder', label: 'Broyeur', group: LINE },
-      { value: 'kit:cube-press', label: 'Presse à cubes', group: LINE },
-      { value: 'kit:paint-booth', label: 'Cabine de peinture', group: LINE },
-      { value: 'kit:heat-tunnel', label: 'Four', group: LINE },
-      { value: 'kit:cool-tunnel', label: 'Tunnel de refroidissement', group: LINE },
-      { value: 'kit:polish-tunnel', label: 'Polisseuse', group: LINE },
-      { value: 'kit:check-gantry', label: 'Portique de contrôle', group: LINE },
-      { value: 'kit:part-drill', label: 'Perceuse', group: LINE },
-      { value: 'kit:part-rounder', label: 'Arrondisseuse', group: LINE },
-      { value: 'kit:laser-marker', label: 'Marqueur laser', group: LINE },
-      { value: 'kit:part-labeller', label: 'Étiqueteuse', group: LINE },
-      { value: 'kit:carton-opener', label: 'Déballeuse', group: LINE },
-      { value: 'kit:cube-molder', label: 'Presse à injecter', group: LINE },
-      { value: 'kit:cube-saw', label: 'Scie à cubes', group: LINE },
-      { value: 'kit:dice-stamper', label: 'Marqueuse de dés', group: LINE },
-      { value: 'kit:part-assembler', label: 'Poste d’assemblage', group: LINE },
-      { value: 'kit:carton-packer', label: 'Mise en carton', group: LINE },
-      { value: 'kit:carton-strapper', label: 'Cercleuse', group: LINE },
-      { value: 'kit:pallet-wrapper', label: 'Filmeuse', group: LINE },
-      { value: 'kit:part-pusher', label: 'Pousseur de tri', group: LINE },
-      { value: 'kit:part-gate', label: 'Vérin stoppeur', group: LINE },
-      { value: 'kit:part-welder', label: 'Poste de soudure', group: LINE },
-      { value: 'kit:part-scale', label: 'Balance de contrôle', group: LINE },
-      { value: 'kit:part-lift', label: 'Élévateur de pièces', group: LINE },
-      { value: 'kit:safety-mat', label: 'Tapis de sécurité', group: LINE },
-      { value: 'kit:part-sensor', label: 'Capteur de pièces', group: LINE },
-      { value: 'kit:count-display', label: 'Compteur de production', group: LINE },
-      { value: 'kit:din-breaker', label: 'Disjoncteur', group: LINE },
-      { value: 'kit:utility-post', label: 'Borne de branchement', group: LINE },
-      { value: 'kit:hydraulic-unit', label: 'Centrale hydraulique', group: LINE },
-      { value: 'kit:vacuum-unit', label: 'Centrale de vide', group: LINE },
-      { value: 'kit:dust-collector', label: 'Dépoussiéreur', group: LINE },
-      { value: 'kit:line-console', label: 'Terminal de ligne', group: LINE },
-      { value: 'kit:panel-lamp', label: 'Voyant de pupitre', group: LINE },
-      { value: 'part-merge', label: 'Priorité de croisement', group: LINE },
-      { value: 'part-exit', label: 'Enlèvement des pièces', group: LINE },
-      { value: 'kit:stacker-arm', label: 'Bras de palettisation', group: PALLETS },
-      { value: 'kit:fork-arm', label: 'Gros bras à fourches', group: PALLETS },
-      { value: 'kit:pallet-place', label: 'Emplacement de palette', group: PALLETS },
-      { value: 'kit:pallet-stand', label: 'Pile de palettes', group: PALLETS },
-      { value: 'kit:agv-dock', label: 'Station de charge d’AGV', group: PALLETS },
+      ...under(ARMS, [['prefab:robot-arm', 'Bras jaune articulé'], ['prefab:robot-arm-cell', 'Cellule de bras'], ['kit:robot-arm', 'Bras (décor)'], ['kit:stacker-arm', 'Bras de palettisation'], ['kit:fork-arm', 'Gros bras à fourches']]),
+      ...under(READY, [['prefab:part-line', 'Petite ligne prête'], ['prefab:transfer-line', 'Deux tapis et un bras'], ['prefab:recycle-line', 'Broyer et presser'], ['prefab:saw-line', 'Scier et souder'], ['prefab:mold-line', 'Mouler et contrôler'], ['prefab:dice-line', 'Fabrique de dés'], ['prefab:check-line', 'Contrôle et rebuts'], ['prefab:unpack-line', 'Déballer et assembler'], ['prefab:pallet-line', 'Palettisation et AGV'], ['prefab:pack-line', 'Ligne de tri et d’emballage']]),
+      ...under(MAKE, [['kit:part-chute', 'Arrivée de pièces'], ['kit:cube-molder', 'Presse à injecter'], ['kit:wash-tunnel', 'Tunnel de lavage'], ['kit:part-grinder', 'Broyeur'], ['kit:cube-press', 'Presse à cubes'], ['kit:paint-booth', 'Cabine de peinture'], ['kit:heat-tunnel', 'Four'], ['kit:cool-tunnel', 'Tunnel de refroidissement'], ['kit:polish-tunnel', 'Polisseuse'], ['kit:part-drill', 'Perceuse'], ['kit:part-rounder', 'Arrondisseuse'], ['kit:cube-saw', 'Scie à cubes'], ['kit:part-welder', 'Poste de soudure'], ['kit:part-assembler', 'Poste d’assemblage'], ['kit:laser-marker', 'Marqueur laser'], ['kit:dice-stamper', 'Marqueuse de dés'], ['kit:part-labeller', 'Étiqueteuse']]),
+      ...under(CHECK, [['kit:check-gantry', 'Portique de contrôle'], ['kit:part-scale', 'Balance de contrôle'], ['kit:part-sensor', 'Capteur de pièces'], ['kit:count-display', 'Compteur de production'], ['kit:part-pusher', 'Pousseur de tri'], ['kit:part-gate', 'Vérin stoppeur'], ['kit:part-lift', 'Élévateur de pièces'], ['part-merge', 'Priorité de croisement'], ['part-exit', 'Enlèvement des pièces']]),
+      ...under(PACK, [['kit:carton-opener', 'Déballeuse'], ['kit:carton-packer', 'Mise en carton'], ['kit:carton-strapper', 'Cercleuse'], ['kit:pallet-wrapper', 'Filmeuse'], ['kit:pallet-place', 'Emplacement de palette'], ['kit:pallet-stand', 'Pile de palettes'], ['kit:agv-dock', 'Station de charge d’AGV']]),
+      ...under(POWER, [['kit:line-console', 'Terminal de ligne'], ['kit:panel-lamp', 'Voyant de pupitre'], ['kit:safety-mat', 'Tapis de sécurité'], ['kit:din-breaker', 'Disjoncteur'], ['kit:utility-post', 'Borne de branchement'], ['kit:hydraulic-unit', 'Centrale hydraulique'], ['kit:vacuum-unit', 'Centrale de vide'], ['kit:dust-collector', 'Dépoussiéreur']]),
     ],
     next: 'do',
   },
@@ -292,6 +219,21 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
     next: 'when',
     unlinked: 'Ne déclenche rien encore',
   },
+  // RANGEMENT-1 (docs/182): where R-01 starts, goes on after a fall, recharges and ends the level. The
+  // « Sortie » of « Affiches » is only a sign (LIENS-5).
+  level: {
+    name: 'Départ et sortie',
+    short: 'Où R-01 démarre, reprend, se recharge et finit.',
+    help: 'La capsule d’où R-01 démarre (une seule par niveau), la station où il se recharge, le point d’où il repart après une chute, et la sortie qui finit le niveau.',
+    types: ['capsule', 'exit'],
+    models: [
+      { value: 'capsule', label: 'Capsule de départ' },
+      { value: 'capsule-station', label: 'Station de recharge' },
+      { value: 'checkpoint', label: 'Point de reprise' },
+      { value: 'exit', label: 'Sortie du niveau' },
+    ],
+    next: 'do',
+  },
   // Lot CO-4 (first part): what carries R-01 up and down, from the engine's elevator and ramps.
   platform: {
     name: 'Plateformes',
@@ -300,27 +242,9 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
     types: [],
     assets: ['floor-grating', 'roof-walkway'],
     models: [
-      // Lot P-0: the parametric platform first (size, form, style and edges in the inspector).
-      // Lot PF-1 (docs/92): for R-01 and for a person, two cards.
-      { value: 'form:platform', label: 'Plateforme robot' },
-      { value: 'form:platform:human', label: 'Plateforme humaine' },
-      // Lot P-4 (greg answer 134): thrown up, slid down, carried along.
-      // Lot P-5: courses in one click, every part changed in its own sheet afterwards.
-      { value: 'prefab:course-steps', label: 'Escalier de plateformes' },
-      // Lot PLATEFORMES-2 (note 41): a walkway by points, against the walls or on legs by itself.
-      { value: 'prefab:platform-path', label: 'Chemin de plateformes' },
-      { value: 'prefab:course-bridge', label: 'Pont sur un trou' },
-      { value: 'prefab:course-jumps', label: 'Salle de sauts' },
-      { value: 'prefab:springboard', label: 'Tremplin' },
-      { value: 'prefab:slide', label: 'Toboggan' },
-      // Lot P-3: under a platform or a trap, the hole that makes a fall count.
-      { value: 'pit', label: 'Trou noir' },
-      // Lot P-3b (greg answer 214): where R-01 goes on after a fall, once it went through it.
-      { value: 'checkpoint', label: 'Point de reprise' },
-      // LIENS-5 (docs/140): where the level ends; the « Sortie » of « Affiches » is only a sign.
-      { value: 'exit', label: 'Sortie du niveau' },
-      { value: 'kit:floor-grating', label: 'Caillebotis' },
-      { value: 'kit:roof-walkway', label: 'Passerelle' },
+      ...under('Plateformes', [['form:platform', 'Plateforme robot'], ['form:platform:human', 'Plateforme humaine'], ['kit:floor-grating', 'Caillebotis'], ['kit:roof-walkway', 'Passerelle']]),
+      ...under('Parcours prêts', [['prefab:course-steps', 'Escalier de plateformes'], ['prefab:platform-path', 'Chemin de plateformes'], ['prefab:course-bridge', 'Pont sur un trou'], ['prefab:course-jumps', 'Salle de sauts']]),
+      ...under('Sauter, glisser, tomber', [['prefab:springboard', 'Tremplin'], ['prefab:slide', 'Toboggan'], ['pit', 'Trou noir']]),
     ],
     next: 'do',
   },
@@ -363,52 +287,11 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
     help: 'Ce que R-01 utilise pour actionner quelque chose : objets à ramasser et socles, boutons, interrupteurs, leviers, digicode, zones de détection, caisses à pousser. Ce qu’ils commandent se choisit dans « Liens », dans l’inspecteur ; une suite d’actions s’écrit dans « Orchestrer ».',
     types: ['item', 'socket', 'switch', 'timed-button', 'step-button', 'counter', 'lever', 'crank', 'selector', 'keypad', 'terminal', 'zone', 'plate', 'weight-plate', 'light-sensor', 'facing-sensor', 'receiver', 'push-block'],
     models: [
-      // Objects and their sockets (lot ACT-1, greg 2026-12-21): the actuator alone, no safe, door or
-      // cabinet around it; a socket posed alone comes with its object.
-      { value: 'floppy', label: 'Disquette' },
-      { value: 'kit:card-reader', label: 'Lecteur de carte (fente) + carte' },
-      { value: 'kit:access-card', label: 'Carte d’accès' },
-      { value: 'kit:fuse-box', label: 'Boîte à fusible + fusible' },
-      { value: 'kit:fuse', label: 'Fusible' },
-      { value: 'kit:keyhole', label: 'Serrure + clé' },
-      { value: 'module', label: 'Module d’énergie (à saisir)' },
-      { value: 'kit:module-dock', label: 'Socle + module d’énergie' },
-      { value: 'portable', label: 'Objet à saisir' },
-      // Buttons and switches.
-      { value: 'kit:wall-button', label: 'Bouton mural' },
-      { value: 'kit:wall-switch', label: 'Interrupteur mural' },
-      // Lot AC-8 (docs/93): three shapes of button, a toggle and a flat switch.
-      { value: 'kit:button-square', label: 'Bouton carré' },
-      { value: 'kit:button-triangle', label: 'Bouton triangle' },
-      { value: 'kit:button-round', label: 'Bouton rond' },
-      { value: 'kit:toggle-switch', label: 'Interrupteur à bascule' },
-      { value: 'kit:flat-switch', label: 'Interrupteur plat' },
-      { value: 'kit:emergency-stop', label: 'Arrêt d’urgence' },
-      // Lot ACT-2: drawn again (kit lot 32); the lever, crank and selector turn their handle alone.
-      { value: 'switch', label: 'Interrupteur' },
-      { value: 'timed-button', label: 'Bouton temporisé' },
-      { value: 'step-button', label: 'Bouton à crans' },
-      { value: 'lever', label: 'Levier' },
-      { value: 'crank', label: 'Manivelle' },
-      { value: 'selector', label: 'Sélecteur rotatif' },
-      // Lot ACT-4 (kit lot 33): new actuators on the mechanisms the engine plays.
-      { value: 'counter', label: 'Bouton compteur (N appuis)' },
-      { value: 'kit:pull-handle', label: 'Poignée à tirer' },
-      { value: 'kit:thumbwheel', label: 'Molette crantée' },
-      { value: 'kit:digicode', label: 'Digicode (code à taper)' },
-      { value: 'kit:keypad', label: 'Clavier à chiffres' },
-      { value: 'kit:handwheel', label: 'Volant à crans' },
-      // Detection.
-      { value: 'zone', label: 'Zone de détection (invisible)' },
-      { value: 'plate', label: 'Plaque au sol' },
-      { value: 'kit:foot-pedal', label: 'Pédale au sol' },
-      { value: 'weight-plate', label: 'Plaque de poids' },
-      { value: 'light-sensor', label: 'Capteur de lumière' },
-      { value: 'facing-sensor', label: 'Cible à viser (orientation)' },
-      // LIENS-36 (docs/140): what the laser of R-01 lights up; it reads the beams of the optics too.
-      { value: 'laser-target', label: 'Cible laser' },
-      // Pushed by R-01.
-      { value: 'push-block', label: 'Caisse à pousser' },
+      ...under('Boutons et interrupteurs', [['kit:wall-button', 'Bouton mural'], ['kit:button-square', 'Bouton carré'], ['kit:button-triangle', 'Bouton triangle'], ['kit:button-round', 'Bouton rond'], ['timed-button', 'Bouton temporisé'], ['step-button', 'Bouton à crans'], ['counter', 'Bouton compteur (N appuis)'], ['kit:emergency-stop', 'Arrêt d’urgence'], ['switch', 'Interrupteur'], ['kit:wall-switch', 'Interrupteur mural'], ['kit:toggle-switch', 'Interrupteur à bascule'], ['kit:flat-switch', 'Interrupteur plat']]),
+      ...under('Leviers, poignées et molettes', [['lever', 'Levier'], ['crank', 'Manivelle'], ['selector', 'Sélecteur rotatif'], ['kit:pull-handle', 'Poignée à tirer'], ['kit:thumbwheel', 'Molette crantée'], ['kit:handwheel', 'Volant à crans']]),
+      ...under('Codes', [['kit:digicode', 'Digicode (code à taper)'], ['kit:keypad', 'Clavier à chiffres']]),
+      ...under('Objets à prendre et socles', [['floppy', 'Disquette'], ['kit:card-reader', 'Lecteur de carte (fente) + carte'], ['kit:access-card', 'Carte d’accès'], ['kit:fuse-box', 'Boîte à fusible + fusible'], ['kit:fuse', 'Fusible'], ['kit:keyhole', 'Serrure + clé'], ['module', 'Module d’énergie (à saisir)'], ['kit:module-dock', 'Socle + module d’énergie'], ['portable', 'Objet à saisir']]),
+      ...under('Détection, plaques et caisses', [['zone', 'Zone de détection (invisible)'], ['plate', 'Plaque au sol'], ['kit:foot-pedal', 'Pédale au sol'], ['weight-plate', 'Plaque de poids'], ['push-block', 'Caisse à pousser'], ['light-sensor', 'Capteur de lumière'], ['facing-sensor', 'Cible à viser (orientation)'], ['laser-target', 'Cible laser']]),
     ],
     next: 'when',
     unlinked: 'Ne commande rien encore',
@@ -492,10 +375,10 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
     || (entity.model !== undefined && assets?.includes(entity.model)) || (background !== undefined && screen(entity))
     || (family === 'furnishing' && ['shelving', 'worktable', 'cabinet', 'console', 'counter'].includes(entity.form?.shape ?? ''))
     || (family === 'platform' && (entity.form?.shape === 'platform' || (entity.mechanism?.type === 'zone' && ((entity.mechanism as { pit?: boolean }).pit === true || (entity.mechanism as { checkpoint?: boolean }).checkpoint === true))))
+      // RANGEMENT-1: added from « Départ et sortie », also listed above with the course that brings one.
+      || (family === 'level' && entity.mechanism?.type === 'zone' && (entity.mechanism as { checkpoint?: boolean }).checkpoint === true)
       // OUTILS-2: a stair or a ramp posed in the room (not those the plan builds).
       || (family === 'stairs' && entity.structure === undefined && entity.mechanism?.type !== 'conveyor' && (entity.shape === 'stairs' || entity.shape === 'ramp'))
-      // LIENS-5: the exit that ends the level sits beside the checkpoint.
-      || (family === 'platform' && entity.mechanism?.type === 'exit')
       // Lot P-4: springboards.
       || (family === 'platform' && entity.spring !== undefined);
   const found = room.entities.filter(belongs);

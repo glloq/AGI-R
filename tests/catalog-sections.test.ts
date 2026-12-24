@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { appearanceChoices, catalogFamilies, decorFunction, functionalDefault, functionalKit, hiddenEntries, itemValues } from '../src/content/catalog-sections';
+import { EQUIPMENT, type EquipmentFamily } from '../src/content/equipment';
 import { kitAssetFits, type KitAssetId } from '../src/content/asset-kit';
 import { kitAssets } from '../src/content/kit-catalog';
 import { createPiece, pieceOptions, socketCompanion } from '../src/content/pieces';
@@ -19,6 +20,32 @@ describe('catalogue sections (docs/engine/31)', () => {
     expect(palette.filter(value => !counts.has(value) && !hiddenEntries.includes(value))).toEqual([]);
     expect(listed.filter(value => !palette.includes(value))).toEqual([]);
     expect(hiddenEntries.filter(value => !palette.includes(value) || counts.has(value))).toEqual([]);
+  });
+
+  // RANGEMENT-1 (docs/182): one rule for both panels, so that an element is where one looks for it.
+  test('what works once added is sorted by what it does, never with the decor of a room', () => {
+    const familyOf = new Map(catalogFamilies.flatMap(family => family.sections.flatMap(section => section.items.flatMap(itemValues).map(value => [value, family.id] as const))));
+    expect((Object.keys(functionalKit) as KitAssetId[]).filter(asset => familyOf.get(`kit:${asset}`) === 'decor')).toEqual([]);
+    expect(familyOf.get('slime')).toBe('course');
+    // Each tool of « Outils » finds its models in the family of the same kind.
+    const families: Partial<Record<EquipmentFamily, readonly string[]>> = {
+      light: ['light'], speaker: ['displays'], camera: ['controls'], display: ['displays'], machine: ['displays'], projector: ['displays'], actuator: ['controls'],
+      level: ['course'], belt: ['course'], robot: ['course'], enemy: ['course'], platform: ['course', 'construction', 'assemblies'], stairs: ['course', 'construction', 'assemblies'],
+      industry: ['industry', 'light', 'assemblies'], minigame: ['assemblies'], furnishing: ['assemblies'],
+    };
+    for (const [tool, allowed] of Object.entries(families) as [EquipmentFamily, readonly string[]][]) for (const { value } of EQUIPMENT[tool].models) {
+      const family = familyOf.get(value);
+      if (family) expect(allowed, `${tool} ${value}`).toContain(family);
+      // Presets of a tool (an AI's screen, a loaded projector, a parametric platform) have no entry of their own.
+      else expect(value, tool).toMatch(/^(zia|projector|form):/);
+    }
+  });
+
+  test('a long tool shows its models under headings, each model once', () => {
+    for (const [tool, { models }] of Object.entries(EQUIPMENT)) {
+      expect(new Set(models.map(model => model.value)).size, tool).toBe(models.length);
+      if (models.length > 10) expect(models.filter(model => !model.group), tool).toEqual([]);
+    }
   });
 
   test('ids of families and sections are unique and no section is empty', () => {
