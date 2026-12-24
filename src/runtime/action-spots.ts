@@ -4,7 +4,7 @@ import { inspectable } from './affordance';
 import type { World } from './world';
 
 /** What a button on a thing does (TACTILE-1, ADR 0214): E on it, G, or R and T on the held one. */
-export type SpotAct = 'use' | 'back' | 'grip' | 'drop' | 'turn-left' | 'turn-right';
+export type SpotAct = 'throw' | 'use' | 'back' | 'grip' | 'drop' | 'turn-left' | 'turn-right';
 
 export interface ActionSpot {
   readonly entity: Entity;
@@ -58,6 +58,9 @@ export function actionSpots(world: World, options: { readonly targets: readonly 
   // MAINS-2: one « Poser » a thing held, the last taken first (G puts that one down).
   const held = world.heldObjects;
   for (let i = held.length - 1; i >= 0; i--) buttons.push({ entity: held[i]!, act: 'drop', verb: 'Poser' });
+  // MAINS-8: held, « Lancer » charges the throw of the last thing taken.
+  const throwable = world.throwable;
+  if (throwable) buttons.push({ entity: throwable, act: 'throw', verb: 'Lancer' });
   const dragged = world.dragged?.entity;
   if (dragged) buttons.push({ entity: dragged, act: 'drop', verb: 'Lâcher' });
   const turning = held.length ? world.turning : undefined;

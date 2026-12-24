@@ -55,7 +55,7 @@ import { intersectTurnedBox } from '../core/segment';
 import { CommandBus, EventBus } from '../core/bus';
 import { SandboxCheck, type ExpectedSignal } from '../core/sandbox-check';
 import { currentRoomSchema, ports, type Entity, type Mechanism, type Room } from '../content/room';
-import { doesGesture, handGesture, handGets, type HandGesture } from '../content/hand-traits';
+import { canThrow, doesGesture, handGesture, handGets, type HandGesture } from '../content/hand-traits';
 import { mechanismTraits } from '../content/mechanism-traits';
 import { worldSnapshotSchema, type WorldAction, type WorldSnapshot } from './world-snapshot';
 import { type Aim, clampAimFor, FOLDED_AIM, HEAD, ROBOT_MODES, type Posture, RobotBody } from './robot-body';
@@ -137,12 +137,12 @@ const NO_BLOCKS = {
  * without their code (docs/153). Nothing else is ever called: there is no thing to hold or to put down.
  */
 const NO_HANDS = {
-  held: undefined, things: [], drag: undefined, load: undefined, heavy: undefined, pace: 1, cost: 1, holdable: () => true, turning: undefined, by: () => undefined,
+  held: undefined, things: [], flights: [], drag: undefined, load: undefined, heavy: undefined, pace: 1, cost: 1, holdable: () => true, turning: undefined, by: () => undefined,
   get scale() { return 1; },
   set mode(_: unknown) { /* Hands that hold nothing. */ },
   set scale(_: number) { /* The size of hands that hold nothing. */ },
   get state(): GripperState { return { held: null, pickupHeading: 0, placements: {}, angles: {} }; },
-  restore: (state: GripperState) => state.held === null && state.by === undefined && !state.first && !state.drag && !Object.keys(state.placements).length && !Object.keys(state.angles).length,
+  restore: (state: GripperState) => state.held === null && state.by === undefined && !state.first && !state.drag && !state.flights && !Object.keys(state.placements).length && !Object.keys(state.angles).length,
   position: () => undefined, angle: () => 0, rotate: () => false,
 } as unknown as Gripper;
 
@@ -1593,7 +1593,7 @@ export class World {
   }
 
   /** Applies one validated player action; the result tells the UI what happened. */
-  apply(action: WorldAction): boolean | 'stowed' | 'behind' | ReturnType<World['toggleGrip']> | ReturnType<World['submitAnswer']> | TerminalResult {
+  apply(action: WorldAction): boolean | 'stowed' | 'thrown' | 'behind' | ReturnType<World['toggleGrip']> | ReturnType<World['submitAnswer']> | TerminalResult {
     // An empty battery stops every powered action, a lost play too; the room has to be restarted.
     if (this.body.empty || this.failure !== undefined) return false;
     if (action.type === 'cinematic-skip') return this.animation?.skip(TICK_SECONDS) === true && this.changed(true);
@@ -1608,13 +1608,13 @@ export class World {
     const leaving = action.type === 'terminal' && (action.op === 'disconnect' || action.op === 'cancel');
     if (!leaving && (lock === 'all' || (lock === 'move' && action.type !== 'aim'))) return false;
     const result = this.perform(action);
-    if (result === true || result === 'picked' || result === 'placed' || result === 'accepted') {
+    if (result === true || result === 'picked' || result === 'placed' || result === 'thrown' || result === 'accepted') {
       if (!FREE_ACTIONS.has(action.type)) this.body.spend(this.room.battery?.perAction ?? 0, this.posture);
     }
     return result;
   }
 
-  private perform(action: WorldAction): boolean | 'stowed' | 'behind' | ReturnType<World['toggleGrip']> | ReturnType<World['submitAnswer']> | TerminalResult {
+  private perform(action: WorldAction): boolean | 'stowed' | 'thrown' | 'behind' | ReturnType<World['toggleGrip']> | ReturnType<World['submitAnswer']> | TerminalResult {
     if (action.type === 'head') return this.moveHead(action.direction);
     if (action.type === 'mode') {
       // A mode the player chose: E no longer stands R-01 up by itself (ES-4).
@@ -1678,6 +1678,7 @@ export class World {
     if (action.type === 'answer') { const result = this.submitAnswer(action.entity, action.text); if (result === 'accepted') this.reactions?.activate(action.entity); return result; }
     if (action.type === 'arms') return this.setArms(action.out ?? !this.arms);
     // RIG-12: stowed arms take nothing; a thing already held can always be put down.
+    if (action.type === 'throw') return this.throwHeld(action.entity, action.power);
     if (action.type === 'grip') return !this.heldObject && !this.arms && this.can('gripper') ? 'stowed' : this.toggleGrip(action.entity);
     // Camera and projector capabilities (docs/30 § 3 bis); the photo memory is the projector's
     // view of the carried photo floppies (see `projector` above).
@@ -2950,7 +2951,7 @@ export class World {
         const free = this.clearOfRobot;
         if (dx !== 0 || dz !== 0) for (const block of cargo) shifted = this.blocks.carry(block, dx, dz, locate, free) || shifted;
         for (const item of this.grippables) {
-          if (this.gripper.things.includes(item) || !this.visible(item)) continue;
+          if (this.gripper.things.includes(item) || this.gripper.flying(item) || !this.visible(item)) continue;
           const at = this.position(item);
           if (Math.abs(at[1] - item.size[1] / 2 - top) > 0.03 || !over(at[0], at[2])) continue;
           occupied = true;
@@ -3577,6 +3578,7 @@ export class World {
    */
   drive(throttle: number, steering: number, seconds: number, boost = false, eyes = false) {
     if (this.winding) this.windStep();
+    if (this.gripper.flights.length) this.flightStep(seconds);
     this.body.powerStep(seconds);
     // The heat of the boost (HJ-1): an overheated lamp switches itself off.
     const heat = this.body.heatStep(seconds);
@@ -4273,7 +4275,7 @@ export class World {
     let reach = Infinity;
     for (const entity of this.grippables) {
       if (only !== undefined && entity.id !== only) continue;
-      if (things.length && (things.includes(entity) || !this.gripper.free(entity))) continue;
+      if (this.gripper.flying(entity) || (things.length && (things.includes(entity) || !this.gripper.free(entity)))) continue;
       const contact = this.position(entity);
       const distance = this.gripper.reaches(entity, contact, this.player, this.heading);
       // From the palm, or from above for a thing on a table: the arm goes over its edge.
@@ -4376,6 +4378,49 @@ export class World {
       undo();
     }
     return 'blocked';
+  }
+
+  /** The thing G held throws from here (MAINS-8): the last taken, when it may be thrown as R-01 stands. */
+  get throwable(): Entity | undefined {
+    const held = this.gripper.held;
+    return held && this.can('gripper') && canThrow(held) && this.gripper.throwFrom(held, this.player, this.heading) ? held : undefined;
+  }
+
+  /** The things thrown, still in the air. */
+  get flights(): readonly { readonly entity: Entity }[] {
+    return this.gripper.flights;
+  }
+  /** The last thing thrown that went back where it was: in a pit, or where nothing keeps it. */
+  strayed: Entity | undefined;
+
+  /** Throws a thing held where the head looks; a wall right before the hand refuses it, as it refuses to put it down. */
+  private throwHeld(id: string, power: number): 'thrown' | 'blocked' | 'heavy' {
+    const held = this.gripper.things.find(thing => thing.id === id);
+    if (!held || !this.can('gripper') || !canThrow(held) || !Number.isFinite(power) || power < 0 || power > 1) return 'blocked';
+    const from = this.gripper.throwFrom(held, this.player, this.heading);
+    if (!from) return this.gripper.heavy === held ? 'heavy' : 'blocked';
+    if (this.obstruction([this.player[0], from[1], this.player[2]], from, 0, undefined, 'robot') < 1) return 'blocked';
+    const [yaw, pitch] = this.body.aim;
+    const undo = this.gripper.toss(held, from, this.player, this.heading, yaw, pitch, power);
+    this.strayed = undefined;
+    if (this.commitOutputs([], true)) return 'thrown';
+    undo();
+    return 'blocked';
+  }
+
+  /** A tick of the things in the air. */
+  private flightStep(seconds: number) {
+    const ended = this.gripper.flyAll(seconds, {
+      clear: (from, to, margin) => this.obstruction(from, to, margin, undefined, 'robot'),
+      under: (x, z, below) => {
+        const { height, entity } = groundContact(this.layers.ground, this.locate, x, z, 0.01, below - STEP_HEIGHT + 1e-6, { height: 0, entity: undefined });
+        return { height, rests: !entity || entity.structure !== undefined || ((this.still.has(entity) || isSlope(entity) || entity.mechanism?.type === 'conveyor') && Math.min(entity.size[0], entity.size[2]) >= 0.1) };
+      },
+    }, (entity, [x, y, z]) => this.pits.some(({ position: [px, py, pz], size: [w, h, d] }) =>
+      Math.abs(x - px) <= w / 2 && Math.abs(z - pz) <= d / 2 && Math.abs(y - entity.size[1] / 2 - (py - h / 2)) <= 0.03));
+    this.changes++;
+    for (const { entity, back } of ended) if (back) this.strayed = entity;
+    if (ended.length) this.commitOutputs([], true);
   }
 
   /** What `held` rests on at a point, no higher than `highest` above the feet: above a step, nothing that moves nor narrower than half of it. */

@@ -1,6 +1,7 @@
 import type { Entity } from '../content/room';
 import { BOTH_HANDS_WIDTH, LIFT, liftOf, type RobotModeId } from '../content/robot-modes';
 import { boxesMeet } from './boxes2d';
+import { fly, OVERHEAD, throwReach, throwVelocity, type Air, type Flight } from './flight';
 import { PUSH_SPEED } from './push-limits';
 import type { PushBlocks } from './push-blocks';
 import { bulky, gripHeight, gripReach, HAND_TOP, handSide, holdAhead, holdHeight, robotDimensions, type HeldBy } from './robot';
@@ -24,7 +25,11 @@ export interface GripperState {
   first?: HoldState | undefined;
   /** The block dragged along (MAINS-5): where it is held is worked out from where it stands. */
   drag?: { held: string; by: HeldBy } | undefined;
+  /** The things thrown, still in the air (MAINS-8), the first thrown first. */
+  flights?: { held: string; at: Position; velocity: Position; bounced: boolean; ticks: number }[] | undefined;
 }
+/** One a hand. */
+const MAX_FLIGHTS = 2;
 
 /**
  * A block R-01 drags (MAINS-5), rigid with it: where its centre is from R-01's, in R-01's own frame
@@ -70,6 +75,8 @@ export class Gripper {
   mode: () => RobotModeId = () => 'tall';
   /** The block held on the floor (MAINS-5): not one of `things`, it stays a solid of the room. */
   drag: Haul | undefined;
+  /** The things in the air (MAINS-8). */
+  flights: readonly Flight[] = [];
   /** R-01's size in the level (robot.ts). */
   scale = 1;
   private pickupHeading = 0;
@@ -100,6 +107,7 @@ export class Gripper {
       angles: Object.fromEntries(this.angles),
       ...(last ? { by: last.by } : {}),
       ...(this.drag ? { drag: { held: this.drag.entity.id, by: this.drag.by } } : {}),
+      ...(this.flights.length ? { flights: this.flights.map(({ entity, at, velocity, bounced, ticks }) => ({ held: entity.id, at: [...at] as Position, velocity: [...velocity] as Position, bounced, ticks })) } : {}),
       ...(first ? { first: { held: first.entity.id, pickupHeading: first.heading, by: first.by } } : {}),
     };
   }
@@ -119,7 +127,10 @@ export class Gripper {
       if (!first || first === held || state.first.by === 'both' || holds[0]!.by === 'both' || state.first.by === holds[0]!.by) return false;
       holds.unshift({ entity: first, by: state.first.by, heading: state.first.pickupHeading });
     }
+    const flights = (state.flights ?? []).map(({ held: id, ...rest }) => ({ entity: find(id), ...rest }));
+    if (!flights.every((flight): flight is Flight => flight.entity !== undefined && !holds.some(hold => hold.entity === flight.entity))) return false;
     this.keep(holds);
+    this.flights = flights;
     this.drag = undefined;
     this.pickupHeading = state.pickupHeading;
     this.placements.clear();
@@ -141,7 +152,7 @@ export class Gripper {
   }
 
   position(entity: Entity, player: Position, heading: number) {
-    if (!this.things.includes(entity)) return this.placements.get(entity.id);
+    if (!this.things.includes(entity)) return this.flights.find(flight => flight.entity === entity)?.at ?? this.placements.get(entity.id);
     return this.front(player, heading, this.height(entity) * this.scale, this.things.length > 1 ? this.side(this.by(entity)) : 0, entity);
   }
 
@@ -323,6 +334,50 @@ export class Gripper {
     return true;
   }
 
+  /** Whether `entity` is in the air. */
+  flying(entity: Entity) {
+    return this.flights.some(flight => flight.entity === entity);
+  }
+
+  /** Where `entity` leaves the hand when it is thrown; nothing: not in this form, not so heavy, or two are in the air already. */
+  throwFrom(entity: Entity, player: Position, heading: number): Position | undefined {
+    const mode = this.mode(), by = this.by(entity);
+    if (!by || mode === 'compact' || this.flights.length >= MAX_FLIGHTS || liftOf(entity, mode) === 'heavy') return undefined;
+    const from = this.position(entity, player, heading)!;
+    return mode === 'humanoid' ? [from[0], Math.max(from[1], player[1] + OVERHEAD * this.scale), from[2]] : from;
+  }
+
+  /** Throws a thing held from `from`, where the head looks (`yaw`, `pitch`); returns what takes it back. */
+  toss(entity: Entity, from: Position, player: Position, heading: number, yaw: number, pitch: number, power: number) {
+    const { holds, flights } = this, angle = this.angles.get(entity.id);
+    const mode = this.mode(), both = this.by(entity) === 'both', lift = LIFT[mode];
+    const reach = throwReach(mode, both, power, (entity.physics?.mass ?? 0) / (both ? lift.both : lift.one)) * this.scale;
+    if (turnable(entity) || bulky(entity.size)) this.angles.set(entity.id, this.angle(entity.id, heading));
+    this.pickupHeading = holds.find(hold => hold.entity === entity)!.heading;
+    this.flights = [...flights, { entity, at: from, velocity: throwVelocity(reach, from[1] - entity.size[1] / 2 - player[1], heading, yaw, pitch), bounced: false, ticks: 0 }];
+    this.keep(holds.filter(hold => hold.entity !== entity));
+    return () => {
+      this.flights = flights;
+      if (angle === undefined) this.angles.delete(entity.id);
+      else this.angles.set(entity.id, angle);
+      this.keep(holds);
+    };
+  }
+
+  /** A tick of what is in the air; `hole`: it fell in a pit. Returns what came to rest, and whether it is back where it was before R-01 took it. */
+  flyAll(seconds: number, air: Air, hole: (entity: Entity, at: Position) => boolean): { readonly entity: Entity; readonly back: boolean }[] {
+    const ended: { entity: Entity; back: boolean }[] = [];
+    this.flights = this.flights.flatMap(before => {
+      const { flight, end } = fly(before, seconds, air);
+      if (!end) return [flight];
+      const back = end === 'lost' || hole(flight.entity, flight.at);
+      if (!back) this.placements.set(flight.entity.id, flight.at);
+      ended.push({ entity: flight.entity, back });
+      return [];
+    });
+    return ended;
+  }
+
   /** Lets go of the thing just taken, where it lay (a take the room refused). */
   release() {
     this.keep(this.holds.slice(0, -1));
@@ -337,7 +392,7 @@ export class Gripper {
 
   /** Moves an object that was put down (carried by a belt). */
   shift(entity: Entity, position: Position) {
-    if (!this.things.includes(entity)) this.placements.set(entity.id, position);
+    if (!this.things.includes(entity) && !this.flying(entity)) this.placements.set(entity.id, position);
   }
 
   /** What R and T turn: the last thing taken that turns. */

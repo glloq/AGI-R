@@ -85,9 +85,9 @@ test('« Poser » sur chaque objet ; place prise devant, l’objet se pose du c�
   const world = start([LEFT, RIGHT]);
   grip(world, 'gauche');
   const spots = () => actionSpots(world, { targets: [], firstPerson: false }).buttons.map(spot => `${spot.act}:${spot.entity.id}`);
-  expect(spots()).toEqual(['drop:gauche', 'grip:droite']);
+  expect(spots()).toEqual(['drop:gauche', 'throw:gauche', 'grip:droite']);
   grip(world, 'droite');
-  expect(spots()).toEqual(['drop:droite', 'drop:gauche']);
+  expect(spots()).toEqual(['drop:droite', 'drop:gauche', 'throw:droite']);
   // The first one down by its own button, on its side; the other stays in hand.
   expect(grip(world, 'gauche')).toBe('placed');
   expect(held(world)).toEqual(['droite:R']);

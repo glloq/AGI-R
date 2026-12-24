@@ -131,6 +131,14 @@ export function useSteps(gesture: HandGesture): UseStep[] {
   }
 }
 
+/** A throw (MAINS-8, s): the arms draw back while G is held, swing once it is let go, come back to rest. */
+export const THROW_SECONDS = { cock: 0.3, swing: 0.12, back: 0.4 } as const;
+/** Where the hands go for it, in R-01's frame (m: up, ahead negative): the tank throws under-arm, the humanoid over the shoulder. */
+export const THROW_AT = {
+  tall: { back: [0.16, -0.24], out: [0.46, -0.4] },
+  humanoid: { back: [0.95, -0.12], out: [0.78, -0.5] },
+} as const;
+
 const ease = (t: number) => t * t * (3 - 2 * t);
 
 /** The gesture at `t` seconds: joints and hand eased between the keys. */

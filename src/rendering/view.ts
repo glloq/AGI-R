@@ -140,6 +140,9 @@ import { capsuleScale } from '../content/capsule';
 import { standing } from '../content/parts';
 import type { CapsuleMaterials, CapsuleVisual } from './capsule-visual';
 
+/** From the hand to its flight, a thing thrown takes this long to join (s). */
+const TOSS_JOIN = 0.15;
+
 export interface RobotLook extends PhotoAim {
   firstPerson: boolean;
   projecting: boolean;
@@ -147,6 +150,8 @@ export interface RobotLook extends PhotoAim {
   throwRatio?: number;
   /** Seconds Space has been held to charge a jump (0: not charging). */
   charge?: number;
+  /** MAINS-8: the thing G is about to throw. */
+  toss?: { readonly id: string; readonly power: number } | undefined;
   /** Corrections of the projected picture (keystone, mirrors). */
   adjust?: SlideAdjust;
   /** Mood offsets of the low poly robot (runtime/robot-mood.ts); absent: neutral. */
@@ -269,7 +274,7 @@ export class View {
    * RIG-11: the carried thing as the arms show it. `held` is the one the game holds (as last seen),
    * `drawn` the one drawn at the hand (until the hand lets it go), `event` the gesture to start.
    */
-  private readonly gripView: { drag?: World['dragged']; things: readonly Entity[]; readonly by: Map<string, GripEvent['by']>; readonly drawn: Set<string>; readonly events: (GripEvent & { id: string })[] } = { things: [], by: new Map(), drawn: new Set(), events: [] };
+  private readonly gripView: { drag?: World['dragged']; things: readonly Entity[]; readonly by: Map<string, GripEvent['by']>; readonly drawn: Set<string>; readonly tossed: Map<string, { readonly from: T.Vector3; readonly start: number }>; readonly events: (GripEvent & { id: string })[] } = { things: [], by: new Map(), drawn: new Set(), tossed: new Map(), events: [] };
   /** First person: the eye's offset from the robot, eased for a while after a change of mode. */
   private readonly eyeOffset = new T.Vector3();
   private eyeMode: string | undefined;
@@ -1231,7 +1236,7 @@ export class View {
         // MAINS-1: the hands are the game's choice; put down, the hands that held it.
         const grip = this.gripView, was = grip.by.get(entity.id), by = world.handOf(entity);
         if (by && !was) grip.events.push({ id: entity.id, kind: 'take', at: object.position.toArray(), size: [...entity.size], by, heavy: world.heavyObject === entity });
-        else if (was && !by) grip.events.push({ id: entity.id, kind: 'put', at: [x, y, z], size: [...entity.size], by: was });
+        else if (was && !by) grip.events.push({ id: entity.id, kind: 'put', at: [x, y, z], size: [...entity.size], by: was, ...(world.flights.some(flight => flight.entity === entity) ? { thrown: true } : {}) });
       }
       if (object.position.x !== x || object.position.y !== y || object.position.z !== z) {
         object.position.set(x, y, z);
@@ -1495,6 +1500,7 @@ export class View {
     const eye = new T.Vector3(...sight.eye);
     const direction = new T.Vector3(...sight.direction);
     this.rig.crouch(look.charge ?? 0);
+    this.rig.cock?.(look.toss?.id);
     this.rig.holdObject(Boolean(world.heldObject ?? world.dragged));
     // The arms just asked out or in: the images after this one follow their way.
     this.rig.deploy?.(world.arms && !this.editable);
@@ -3643,10 +3649,23 @@ export class View {
       for (const entity of grip.things) grip.by.set(entity.id, world.handOf(entity)!);
       // Put down first: the same hand may take another thing in the same image.
       for (const kind of ['put', 'take'] as const) for (const event of grip.events) if (event.kind === kind) {
+        // Thrown (MAINS-8): from the hand, it joins its flight in a few images.
+        const hand = event.thrown && rig.heldPoint(event.id);
+        if (hand) grip.tossed.set(event.id, { from: new T.Vector3(...hand), start: performance.now() });
         rig.grip(event);
-        grip.drawn.add(event.id);
+        if (!event.thrown) grip.drawn.add(event.id);
+        else grip.drawn.delete(event.id);
       }
       grip.events.length = 0;
+    }
+    for (const [id, { from, start }] of grip.tossed) {
+      const share = (performance.now() - start) / 1000 / TOSS_JOIN;
+      const item = this.dynamic.find(entry => entry.entity.id === id);
+      if (share >= 1 || !item || grip.by.has(id)) grip.tossed.delete(id);
+      if (!item) continue;
+      this.heldAt.set(...world.position(item.entity));
+      item.object.position.copy(share < 1 ? this.heldAt.lerp(from, 1 - share) : this.heldAt);
+      this.changes++;
     }
     for (const id of grip.drawn) {
       const point = rig.heldPoint(id);

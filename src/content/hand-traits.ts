@@ -53,6 +53,10 @@ export const doesGesture = (mode: RobotModeId, gesture: HandGesture) => mode !==
 /** A crank E keeps turning while it is held (MAINS-7). */
 export const manyTurns = ({ mechanism }: { readonly mechanism?: Mechanism | undefined }) => mechanism?.type === 'crank' && mechanism.perTurn !== undefined;
 
+/** Whether a thing in hand may be thrown (MAINS-8): its author says so, else all but the optical parts. */
+export const canThrow = ({ hold, mechanism }: { readonly hold?: { readonly throw?: boolean | undefined } | undefined; readonly mechanism?: Mechanism | undefined }) =>
+  hold?.throw ?? !mechanism;
+
 /** Steps of the simulation between E and the hand on the control (0.5 s), and to stand up before (1.2 s). */
 export const USE_TICKS = 15;
 export const STAND_TICKS = 36;

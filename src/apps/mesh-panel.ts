@@ -9,7 +9,7 @@ import { el, hint } from './dom';
 import { physicsSection } from './physics-panel';
 import { PHYSICS_RANGES } from '../content/physics-materials';
 import { withPhysics } from '../content/physics-authoring';
-import { handGesture } from '../content/hand-traits';
+import { canThrow, handGesture } from '../content/hand-traits';
 import { holdSummary, LIFT } from '../content/robot-modes';
 import { icon } from './icons';
 import type { mountSandboxEditor } from './sandbox-editor';
@@ -219,7 +219,8 @@ export function mountMeshPanel(section: HTMLDetailsElement, editor: Editor, coll
           const { grippable: _grippable, hold: _hold, ...next } = entity;
           void _grippable; void _hold;
           if (value === 'none') return withPhysics(next as Entity, { mass: undefined });
-          return { ...next, grippable: true, ...(value !== 'auto' ? { hold: { how: value } } : {}) } as Entity;
+          const hold = { ...(value !== 'auto' ? { how: value } : {}), ...(entity.grippable && entity.hold?.throw !== undefined ? { throw: entity.hold.throw } : {}) };
+          return { ...next, grippable: true, ...(Object.keys(hold).length ? { hold } : {}) } as Entity;
         }, 'Prise'), entities.some(entity => how(entity) !== how(active)));
       line.title = 'Objet non solide : 24 cm au plus à une main, 45 cm à deux mains. Il se pose au sol ou sur un meuble à portée des bras : 50 cm de haut en tank debout, 1,08 m en humanoïde.';
       line.querySelector('select')!.dataset.meshSetting = 'grip';
@@ -236,6 +237,17 @@ export function mountMeshPanel(section: HTMLDetailsElement, editor: Editor, coll
           apply(entity => (entity.grippable ? withPhysics(entity, { mass: typed === undefined ? undefined : Math.max(least, Math.min(PHYSICS_RANGES.mass[1], typed)) }) : undefined), 'Masse');
         };
         handling.push(el('label', { title: `Vide : un objet léger. Au-delà de ${most} kg, R-01 ne le lève pas.` }, 'Masse (kg)', mass), hint(holdSummary(active)));
+        // MAINS-8: all but the optical parts, unless the author says otherwise.
+        handling.push(check('Se lance (G maintenu)', 'R-01 le lance là où regarde sa tête : 2 m au plus en tank debout, 3,5 m en humanoïde, moins à deux mains ou s’il est lourd. Tombé dans une fosse, il revient où il était.',
+          entities, canThrow,
+          on => apply(entity => {
+            if (!entity.grippable) return undefined;
+            const { hold, ...next } = entity;
+            const { throw: _throw, ...rest } = hold ?? {};
+            void _throw;
+            const kept = { ...rest, ...(on === canThrow(next) ? {} : { throw: on }) };
+            return (Object.keys(kept).length ? { ...next, hold: kept } : next) as Entity;
+          }, 'Se lance'), 'throw'));
       }
     }
     if (settings.pushChoice) handling.push(check('Poussable par R-01', 'Le robot le pousse en roulant contre lui ; il tombe d’un rebord. Masse et matière se règlent dans « Propriétés physiques ». Au plus 15 par pièce sur un PC modeste.',

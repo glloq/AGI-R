@@ -83,6 +83,8 @@ export const worldSnapshotSchema = z.strictObject({
     first: z.optional(z.strictObject({ held: id, pickupHeading: finite, by: z.enum(['L', 'R', 'both']) })),
     /** The block dragged along (lot MAINS-5); absent: none. */
     drag: z.optional(z.strictObject({ held: id, by: z.enum(['L', 'R', 'both']) })),
+    /** The things thrown, still in the air (lot MAINS-8); absent: none. */
+    flights: z.optional(z.array(z.strictObject({ held: id, at: position, velocity: position, bounced: z.boolean(), ticks: z.int().check(z.gte(0), z.lte(150)) })).check(z.maxLength(2))),
   }),
   blocks: z.record(id, position),
   /** Velocities of the awake blocks (ADR 0132: gliding, falling, sliding); absent: all at rest. */
@@ -268,6 +270,8 @@ export type WorldAction =
   /** G: takes the thing in front with a free hand, else puts the last one down; `entity`: that thing, taken or put down (MAINS-2). */
   | { readonly type: 'grip'; readonly entity?: string }
   | { readonly type: 'rotate-grip'; readonly direction: -1 | 1 }
+  /** G held then let go (MAINS-8): throws that thing held where the head looks, `power` from 0 to 1. */
+  | { readonly type: 'throw'; readonly entity: string; readonly power: number }
   /**
    * Older replays only: a projected photo reaching a reader. World now finds the reader itself
    * from the projector state (lot O0); the action is still accepted.
