@@ -2323,7 +2323,7 @@ export class View {
     }
     // A mobile robot on a route or moved by a clip (lot ROBOTS-1): its body with parts that move.
     const rig = !source && entity.model && !entity.surface && (entity.route || this.animated.has(entity.id) || lineMachine(entity) || entity.mechanism?.type === 'count') ? kitRigs[entity.model] : undefined;
-    const walker = rig?.({ size: localSize(entity), color: entity.color, home: entity.position[1], takesOff: (entity.route?.points[0]?.[1] ?? 0) > 0.05, ...(entity.mechanism?.type === 'part-source' ? { shape: entity.mechanism.shape } : {}), fittings: entity.fittings });
+    const walker = rig?.({ size: localSize(entity), color: entity.color, home: entity.position[1], takesOff: (entity.route?.points[0]?.[1] ?? 0) > 0.05, ...(entity.mechanism?.type === 'part-source' ? { shape: entity.mechanism.shape } : {}), ...(entity.mechanism?.type === 'part-station' ? { particles: entity.mechanism.particles } : {}), fittings: entity.fittings });
     if (walker) (object.children[0] as T.Mesh).geometry = walker.geometry;
     this.dynamic.push({ entity, object, indicator: clue ? indicator : undefined, imported: glb !== undefined, ...(own ? { own: true } : {}), ...(own?.rig ? { rig: own.rig } : {}), ...(belt ? { belt } : {}), ...(cone ? { cone } : {}), ...(mount ? { mount } : {}), ...(walker ? { walker } : {}) });
     this.scene.add(object);

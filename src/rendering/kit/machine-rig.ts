@@ -1,5 +1,6 @@
 import { Matrix4, Quaternion, Vector3, type Object3D } from 'three';
 import type { PartShape } from '../../content/parts';
+import { keptParticles } from '../../content/machine-particles';
 import { beaconLamps, fittingsMesh } from './fittings';
 import { Mesher, type RGB, type Vec3 } from './mesher';
 import { black, darkSteel, hazard, shades, skin, type Builder } from './parts';
@@ -42,6 +43,10 @@ export interface Model {
   readonly open?: true;
   /** The nearest its hand comes to its foot (m). */
   readonly nearest?: number;
+  /** Its parts that fly out while it works: drops, steam, chips (content/machine-particles.ts). */
+  readonly loose?: readonly number[];
+  /** They fly out all around its middle: those added go between the others. */
+  readonly around?: true;
   build(color: string, shape?: PartShape): Mesher[];
   pose(pose: Pose, out: readonly Matrix4[]): void;
 }
@@ -140,6 +145,12 @@ export const still = (model: Model): Builder => ({ body }, { size, color }) => {
 const JUMP = 0.5;
 export const turnBetween = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
+/** The parts from `first` on. */
+export const group = (first: number, count: number) => Array.from({ length: count }, (_, k) => first + k);
+/** How long before the others the particles added over the model's own are, and by which share of the work: they fall between them. */
+const LEAD = { run: 0.17, share: 0.045 };
+const BETWEEN = new Matrix4().makeRotationY(Math.PI / 4);
+
 export class Machine implements KitRig {
   readonly geometry;
   private readonly body: PosedParts;
@@ -152,6 +163,10 @@ export class Machine implements KitRig {
   private lit = -1;
   private readonly front = new Vector3();
   private readonly hand = new Vector3();
+  /** The particles drawn, how large, and those added over the model's own, posed apart. */
+  private readonly grain: number;
+  private readonly loose: readonly number[];
+  private readonly more: { readonly parts: readonly number[]; readonly frames: Matrix4[] } | undefined;
 
   constructor(private readonly model: Model, spec: KitRigSpec) {
     const parts = model.build(spec.color, spec.shape);
@@ -159,14 +174,20 @@ export class Machine implements KitRig {
     for (const part of parts) part.remove(hiddenTriangles([{ group: 0, part: 'body', positions: part.positions, colors: part.colors, prims: part.prims }]));
     this.frames = parts.map(() => new Matrix4());
     this.fit = fitTo(model, spec.size);
-    model.pose(REST, this.frames);
-    for (const frame of this.frames) frame.premultiply(this.fit.matrix);
+    const loose = model.loose ?? [], amount = spec.particles?.amount ?? 1;
+    this.grain = spec.particles?.size ?? 1;
+    this.loose = keptParticles(loose.length, Math.min(1, amount)).map(k => loose[k]!);
+    if (amount > 1) this.more = { parts: keptParticles(loose.length, amount - 1).map(k => loose[k]!), frames: parts.map(() => new Matrix4()) };
+    this.pose(REST);
+    // A particle taken off is not in the mesh at all.
+    const drawn = parts.flatMap((_, k) => (loose.includes(k) && !this.loose.includes(k) ? [] : [k]));
+    const extra = this.more?.parts ?? [];
     // Its options are one more part, already in the box of the object, that never moves.
     const options = spec.fittings?.length ? fittingsMesh(spec.fittings, spec.size, model.does === 'reaches', model.open) : undefined;
     const added = options ? [options] : [];
     // The lamps of its column shine in turn: a part each.
     this.lamps = beaconLamps(spec.fittings, spec.size).map(({ mesh, at }) => ({ mesh, at, frame: place(new Matrix4(), ...at, X, 0, HIDDEN) }));
-    this.body = new PosedParts([...parts, ...added, ...this.lamps.map(lamp => lamp.mesh)], [...this.frames, ...added.map(() => new Matrix4()), ...this.lamps.map(lamp => lamp.frame)], spec.size[1]);
+    this.body = new PosedParts([...drawn.map(k => parts[k]!), ...extra.map(k => parts[k]!), ...added, ...this.lamps.map(lamp => lamp.mesh)], [...drawn.map(k => this.frames[k]!), ...extra.map(k => this.more!.frames[k]!), ...added.map(() => new Matrix4()), ...this.lamps.map(lamp => lamp.frame)], spec.size[1]);
     this.geometry = this.body.geometry;
     // An arm reaches far out of its foot.
     if (model.does === 'reaches') this.geometry.boundingSphere!.radius = 2 * spec.size[1];
@@ -205,10 +226,24 @@ export class Machine implements KitRig {
     }
     if (!moved) return false;
     this.body.settle();
-    this.model.pose(state, this.frames);
-    for (const frame of this.frames) frame.premultiply(this.fit.matrix);
+    this.pose(state);
     this.body.draw();
     return true;
+  }
+
+  /** Every part where the model puts it, in the box of the object; its particles at their size. */
+  private pose(state: Pose) {
+    const { model, frames, grain, more } = this;
+    const put = (to: readonly Matrix4[], loose: readonly number[]) => {
+      if (grain !== 1) for (const k of loose) to[k]!.scale(grow.setScalar(grain));
+      for (const frame of to) frame.premultiply(this.fit.matrix);
+    };
+    model.pose(state, frames);
+    put(frames, this.loose);
+    if (!more) return;
+    model.pose({ ...state, run: state.run + LEAD.run, share: state.share < 0 ? state.share : Math.max(0, state.share - LEAD.share) }, more.frames);
+    if (model.around) for (const k of more.parts) more.frames[k]!.premultiply(BETWEEN);
+    put(more.frames, more.parts);
   }
 
   private travel(object: Object3D) {

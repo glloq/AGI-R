@@ -4,6 +4,7 @@ import { ACTION_SOUNDS, CUES, MAX_SOUND_LAYERS, MAX_SOUND_REACH, MAX_SOUND_VARY,
 import * as z from 'zod/mini';
 import { kitAssetFits, kitAssetIds, logicMechanisms } from './asset-kit';
 import { FITTING_SIDES, FITTINGS } from './fitting-kinds';
+import { PARTICLE_AMOUNTS, PARTICLE_SIZES } from './machine-particles';
 import { armPlaces, MAX_PARTS, PART_MARKS, PART_MERGE_MODES, PART_PASSAGES, PART_SHAPES, ZONE_VEHICLES } from './parts';
 import { artworkIds, faces, frameStyles, IMAGE_ID, isPictureId, POSTER_ID, isSurfaceMaterial, markingSymbols } from './surface-materials';
 import { bundledImage } from './image-library';
@@ -718,7 +719,9 @@ const mechanisms = z.discriminatedUnion('type', [
     /** Lot USINE-3: a machine that checks: one piece out of this many gets the cross of a reject. Only where they stop one by one. Absent: none. */
     reject: z.optional(int(2, 20)),
     /** Lot USINE-3: the pieces a machine that pushes takes off the belt; the others go on. Absent: all. */
-    part: z.optional(z.enum(PART_SHAPES)), partColor: z.optional(z.string().check(z.regex(/^#[0-9a-f]{6}$/))), partMark: z.optional(z.enum(PART_MARKS)) }),
+    part: z.optional(z.enum(PART_SHAPES)), partColor: z.optional(z.string().check(z.regex(/^#[0-9a-f]{6}$/))), partMark: z.optional(z.enum(PART_MARKS)),
+    /** What flies out of it while it works (content/machine-particles.ts): shares of its own size and number, 0 of them for none. Absent: as modelled. */
+    particles: z.optional(z.strictObject({ size: z.optional(num(...PARTICLE_SIZES)), amount: z.optional(num(...PARTICLE_AMOUNTS)) })) }),
   /**
    * `part-merge`: a volume over the junction of several belts that lets one piece in at a time:
    * from each belt in turn, the first come, or the belt that goes straight on first. Output: a piece is in it.

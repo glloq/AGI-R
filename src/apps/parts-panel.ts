@@ -1,4 +1,5 @@
 import { armPlaces, beltSpot, MARK_WORDS, PALLET_CARRIERS, PART_MARKS, PART_SHAPES, type PartShape } from '../content/parts';
+import { FIXED_PARTICLES, MACHINE_PARTICLES, PARTICLE_AMOUNTS, PARTICLE_SIZES, type Particles } from '../content/machine-particles';
 import type { Entity, Mechanism, Room } from '../content/room';
 import { fittable } from '../content/fittings';
 import { fittingsSection } from './fittings-panel';
@@ -53,6 +54,31 @@ export function partsSection(entity: Entity, update: Update, room?: Room, edit?:
     input.oninput = () => change(input.value, true);
     input.onchange = () => change(input.value, false);
     return input;
+  };
+  /** What flies out of the machine: on or off, its size, how many. */
+  const particlesGroup = (label: string, now: Particles) => {
+    const on = now.amount !== 0;
+    const set = (change: Particles, live = false) => {
+      const next = Object.fromEntries(Object.entries({ ...now, ...change }).filter(([, value]) => value !== undefined && value !== 1));
+      write({ particles: Object.keys(next).length ? next : undefined }, live);
+    };
+    const check = el('input', { type: 'checkbox', checked: on });
+    check.dataset.particles = 'on';
+    check.onchange = () => set({ amount: check.checked ? undefined : 0 });
+    const slider = (text: string, key: 'size' | 'amount', most: number) => {
+      const said = (value: number) => `${text} : ${Math.round(value * 100)} %`;
+      const input = el('input', { type: 'range', min: '0.25', max: String(most), step: '0.25', value: String(now[key] ?? 1) });
+      const out = el('span', {}, said(now[key] ?? 1));
+      input.setAttribute('aria-label', `${label} : ${text.toLowerCase()}`);
+      input.dataset.particles = key;
+      input.oninput = () => { out.textContent = said(Number(input.value)); };
+      input.onchange = () => set({ [key]: Number(input.value) });
+      return el('label', { className: 'settings-slider' }, out, input);
+    };
+    const box = el('div', { className: 'platform-group' }, el('span', { className: 'platform-label' }, 'Particules'), el('label', {}, check, ` ${label}`));
+    if (on) box.append(slider('Taille', 'size', PARTICLE_SIZES[1]), ...(FIXED_PARTICLES.has(entity.model ?? '') ? [] : [slider('Quantité', 'amount', PARTICLE_AMOUNTS[1])]));
+    box.append(hint('Elles se voient en jeu, pendant que la machine travaille.'));
+    return box;
   };
   const shapes = PART_SHAPES.map(shape => [shape, SHAPES[shape]] as const);
   const marks = PART_MARKS.map(mark => [mark, MARK_WORDS[mark][0]!.toUpperCase() + MARK_WORDS[mark].slice(1)] as const);
@@ -153,6 +179,8 @@ export function partsSection(entity: Entity, update: Update, room?: Room, edit?:
     }
     section.append(pick('Trace laissée', 'mark', mechanism.mark ?? '', [['', 'Aucune'], ...marks]));
     if (mechanism.mark) section.append(hint('Se voit sur les cubes, les cylindres et les polygones, jusqu’à ce qu’une machine change leur forme.'));
+    const flying = MACHINE_PARTICLES[entity.model ?? ''];
+    if (flying) section.append(particlesGroup(flying, mechanism.particles ?? {}));
     section.append(hint(mechanism.passage === 'top' ? 'Faites finir un convoyeur au-dessus de la machine : les pièces y tombent, et ressortent sur un second convoyeur qui passe dessous.'
       : mechanism.passage === 'through' ? 'Placez la machine au-dessus d’un convoyeur : les pièces la traversent sans s’arrêter. Tant que son entrée est inactive, elle garde celles qui sont dedans.' : 'Placez la machine au milieu d’un convoyeur : elle arrête chaque pièce qui passe dessous. Tant que son entrée est inactive, elle la garde.'));
     return done();

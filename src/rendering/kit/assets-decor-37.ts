@@ -7,7 +7,7 @@ import { SHAPES } from '../parts/shapes';
 import { mix, Mesher, rgb, type RGB, type Vec3 } from './mesher';
 import { alarm, black, copper, darkSteel, glass, hazard, shades, skin, steel, white, type Builder } from './parts';
 import { bake } from './posed';
-import { bump, grow, HIDDEN, hood, type Model, pane, place, puff, rigOf, smooth, spin, spot, still, tunnel, warning, X, Y, Z } from './machine-rig';
+import { bump, grow, group, HIDDEN, hood, type Model, pane, place, puff, rigOf, smooth, spin, spot, still, tunnel, warning, X, Y, Z } from './machine-rig';
 
 /*
  * Lot 37 of the kit: the machines of a production line (lot USINE-1, docs/161, ADR 0233). They stand
@@ -71,6 +71,7 @@ const chute: Model = {
 const DROPS = 6;
 const wash: Model = {
   size: [1.2, 1.4, 1],
+  loose: group(3, DROPS),
   build(color) {
     const c = shades(color);
     const m = new Mesher();
@@ -121,6 +122,7 @@ const wash: Model = {
 /** Three metres of fire (greg 2026-12-23): the pieces cross it without a stop. */
 const heat: Model = {
   size: [3.2, 1.4, 1.08],
+  loose: group(1, 4),
   build(color) {
     const m = new Mesher();
     tunnel(m, [3.2, 1.4, 1], color);
@@ -154,6 +156,7 @@ const FAN_AT = 1.06;
 /** Three fans in the front that blow on the pieces coming out of the oven, on the move too. */
 const cool: Model = {
   size: [2, 1.5, 1.14],
+  loose: group(4, 4),
   build(color) {
     const c = shades(color);
     const m = new Mesher();
@@ -196,6 +199,7 @@ const cool: Model = {
 
 const polish: Model = {
   size: [1.2, 1.4, 1],
+  loose: group(3, 2),
   build(color) {
     const c = shades(color);
     const m = new Mesher();
@@ -254,6 +258,7 @@ const DRUMS = 1.42;
 /** Fed from above (greg 2026-12-23): an open hopper, two drums behind the bay, the granules out under them. */
 const grinder: Model = {
   size: [1.3, 2.2, 1.1],
+  loose: group(3, 4),
   build(color) {
     const c = shades(color);
     const m = new Mesher();
@@ -333,6 +338,7 @@ const GATE_UP = 0.44;
 const press: Model = {
   open: true,
   size: [1.4, 2.3, 1.4],
+  loose: group(6, PUFFS), around: true,
   build(color) {
     const c = shades(color);
     const m = new Mesher();
@@ -410,6 +416,7 @@ const bent = (out: Matrix4, at: Vector3, yaw: number, pitch: number) => out.comp
 /** Three quick arms go round the cube and paint all its sides (greg 2026-12-23). */
 const paint: Model = {
   size: [1.9, 1.8, 1.4],
+  loose: [4, 8, 11],
   build(color) {
     const c = shades(color);
     const m = new Mesher();
