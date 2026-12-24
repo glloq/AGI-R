@@ -231,12 +231,6 @@ const BUMP_TRAVEL = 0.25;
 const BUMP_SHARE = 0.2;
 /** Coming down faster than this (m/s, a drop of about 30 cm) is a hard landing that knocks. */
 const LANDING_SPEED = 2.5;
-/**
- * RIG-19 (greg 2026-12-24): over a flight of
- * human steps the humanoid walks. Its tracks ask no more than this (m/s at scale 1), up and down,
- * forwards and backwards.
- */
-const STAIR_PACE = 0.4;
 /** How far ahead a shock looks for what it met (m, A9): past the step short of it collisions stop at. */
 const BUMP_PROBE = 0.08;
 /** Knocks of blocks kept for the page at most (A9): more in one frame would not be heard apart. */
@@ -3438,18 +3432,12 @@ export class World {
    * RIG-18 (read only, for the drawing): the flight of human steps
    * the humanoid stands on or is about to set a foot on. `along`: its centre from the first riser,
    * along the flight (m); `height`: its feet above the foot of the flight (m); `facing`: 1 facing up
-   * the flight, −1 facing down. The same object at each call.
+   * the flight, −1 facing down. The same object at each call. Nothing in the simulation reads it.
    */
   stairsUnder() {
-    // A jump that rises: the legs are not on the steps.
-    return this.fall > 0 ? undefined : this.humanFlight();
-  }
-
-  /** The same flight for the simulation (its pace on the steps), whatever the robot's vertical speed. */
-  private humanFlight() {
     const slopes = this.layers.slopes;
-    // A room without stairs, another form: nothing to look for.
-    if (slopes.length === 0 || this.body.mode !== 'humanoid') return undefined;
+    // A room without stairs, another form, a jump that rises: nothing to look for.
+    if (slopes.length === 0 || this.body.mode !== 'humanoid' || this.fall > 0) return undefined;
     const x = this.player[0], y = this.player[1], z = this.player[2];
     for (const entity of slopes) {
       const riser = entity.riser;
@@ -3460,11 +3448,12 @@ export class World {
       const size = entity.size;
       const run = size[axis], steps = stairSteps(size[1], riser), tread = run / steps, rise = size[1] / steps;
       const along = ((axis === 0 ? x : z) - (at[axis] - rising * run / 2)) * rising;
-      if (along <= -2 * tread || along >= run) continue;
+      if (along >= run) continue;
+      // Before the flight: a step's depth. Further only while it falls off the first step, backing
+      // down (as far as half a second takes it): the drawing holds its feet on the floor until it lands.
+      if (along <= -tread && !(this.fall < 0 && along > -(this.size.radius + this.size.speed / 2))) continue;
       if (Math.abs(axis === 0 ? z - at[2] : x - at[0]) > (axis === 0 ? size[2] : size[0]) / 2) continue;
       const height = y - (at[1] - size[1] / 2);
-      // Before the flight: a step's depth, and a little further while it still falls off the first step.
-      if (along <= -tread && !(height > 1e-4)) continue;
       // Where the game holds a robot that stands there: on the tread under the leading edge of its
       // footprint. Anywhere else (under an open flight, high in a jump), it is not on these steps.
       const edge = along + this.size.radius;
@@ -3823,9 +3812,7 @@ export class World {
     }
     if (this.driveBoost) factor *= profile.boost;
     const { speed, turn } = this.traction.advance(throttle, steering, seconds, factor, this.driveBoost ? BOOST_PULL : 1,
-      (this.body.mode === 'humanoid' && this.arms && !this.gripper.held ? ARMS_AGILITY : 1) * this.spinAgility,
-      // RIG-19: over a flight of human steps the humanoid walks, the boost too.
-      throttle !== 0 && this.humanFlight() ? STAIR_PACE * this.size.scale : Infinity);
+      (this.body.mode === 'humanoid' && this.arms && !this.gripper.held ? ARMS_AGILITY : 1) * this.spinAgility);
     // Above the normal top speed the ground no longer holds as on concrete (lot ROBOT): the robot drifts.
     const fast = Math.abs(speed) > this.size.speed + 1e-6 || (this.traction.sliding && Math.hypot(this.traction.velocityX, this.traction.velocityZ) > this.size.speed + 1e-6);
     // Whirling after a loss of control, the tracks do not bite again before the end.

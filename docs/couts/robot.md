@@ -8,6 +8,5 @@
 - **MAINS-1** (2026-12-24) : les mains (`runtime/gripper.ts`) sont une famille à la demande, 0,84 ko gz, chargée seulement par une salle qui a un objet à prendre ; démarrage du jeu 428,3 → 428,1 ko gz. Rien par pas ni par image en plus. Sous les 3 ko de docs/153 (règle 5) tant que les lots MAINS suivants n'y ont pas mis leurs règles.
 - **RIG-17** (2026-12-24) : corps humanoïde vivant (`rendering/robot-body-life.ts`), ~1 ko gz dans le modèle bêta à la demande, 0 appel de dessin ; à l'arrêt, seulement les images des gestes, aucun après 60 s.
 - **RIG-18** (2026-12-24) : montée des marches humaines en marchant (`rendering/robot-stair-walk.ts`), dans le modèle bêta à la demande ; hors d'une volée humaine, seulement la recherche `World.stairsUnder()` en humanoïde.
-- **RIG-19** (2026-12-24) : la conduite lit aussi cette recherche (0,40 m/s au plus sur une volée humaine) : une par pas, en humanoïde, touche tenue, dans une salle qui a une pente.
 - **Pistes restantes** : photo du robot (`robot-photo.ts`) chargée à la première photo (~3 ko, faible) ; refaire `bench:physics` après P-2b / P-3 (plateformes, pièges) : non mesuré.
 - **Revu le** : 2026-12-09.
