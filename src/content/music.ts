@@ -4,7 +4,7 @@ import * as z from 'zod/mini';
  * The music of a speaker (MUSIQUE-1, docs/136): a score of up to four tracks, made in the Lab from
  * a MIDI file. The game never reads MIDI: it plays these notes on instruments it makes itself.
  */
-export const MUSIC_INSTRUMENTS = ['batterie', 'basse', 'basse-synthe', 'nappe', 'cordes', 'orgue', 'piano', 'cloche', 'marimba', 'meneur', 'flute', 'console', 'triangle'] as const;
+export const MUSIC_INSTRUMENTS = ['batterie', 'basse', 'basse-synthe', 'nappe', 'cordes', 'orgue', 'piano', 'violoncelle', 'cloche', 'marimba', 'meneur', 'flute', 'console', 'triangle'] as const;
 export type MusicInstrument = (typeof MUSIC_INSTRUMENTS)[number];
 
 export const MAX_MUSIC_TRACKS = 4;

@@ -70,6 +70,28 @@ test('un MIDI donne ses pistes, sa batterie, la force des notes, ses changements
   expect(() => readMidi(midi([0, 0xff, 0x51, 3, 7, 0xa1, 0x20]))).toThrow('Aucune note');
 });
 
+test('le programme General MIDI 43 devient un violoncelle et survit au premier import quel que soit le style', () => {
+  const part = (ch: number, program: number) => [0, 0xc0 | ch, program, 0, 0x90 | ch, 48, 96, ...BEAT, 0x80 | ch, 48, 0];
+  const file = readMidi(midi(part(0, 42), part(1, 41), part(9, 42)));
+  for (const id of MUSIC_STYLE_IDS) {
+    const score = musicSchema.parse(musicOf(file, undefined, id));
+    expect(score.tracks[0]!.instrument).toBe('violoncelle');
+    expect(score.tracks[1]!.instrument).not.toBe('violoncelle');
+    expect(score.tracks[2]!.instrument).toBe('batterie');
+    expect(readNotes(score.tracks[0]!.notes)).toMatchObject([{ pitch: 48, at: 0, length: 1 }]);
+    expect(musicSchema.parse(JSON.parse(JSON.stringify(score)))).toEqual(score);
+  }
+  for (const grain of [FULL, LIGHT]) {
+    const take = takeOf('violoncelle', 48, grain);
+    const sample = made(take.instrument, take.hz, grain);
+    expect(sample.loopStart).toBeCloseTo(0.16);
+    const withoutAttack = made({ ...take.instrument, layers: take.instrument.layers.map(l => ({ ...l, onsetGain: 0 })) }, take.hz, grain);
+    const i = Math.round(sample.loopStart * sample.rate);
+    expect(sample.data.slice(0, i)).not.toEqual(withoutAttack.data.slice(0, i));
+    expect(sample.data.slice(i)).toEqual(withoutAttack.data.slice(i));
+  }
+});
+
 test('au-delà de quatre pistes, la batterie et les plus fournies sont gardées', () => {
   const track = (channel: number, count: number) => Array.from({ length: count }, () => [0, 0x90 | channel, 60, 90, 10, 0x80 | channel, 60, 0]).flat();
   const file = readMidi(midi(track(0, 2), track(1, 9), track(2, 5), track(9, 1), track(3, 7), track(4, 3)));
@@ -171,6 +193,27 @@ test('le moteur prépare ses instruments une fois, joue en boucle et rend ses n�
   run(3);
   expect(fake.counts.alive).toBe(alive);
   music.dispose();
+});
+
+test('le point de boucle du violoncelle reste après l’attaque en rechargeant depuis le cache', async () => {
+  for (const light of [false, true]) {
+    const { fake, context, cache, music, ready } = engine();
+    const cello: Music = { tempo: 120, beats: 4, tracks: [{ instrument: 'violoncelle', notes: writeNotes([
+      { at: 0, pitch: 48, velocity: 0.8, length: 3 },
+    ]) }] };
+    music.update(level(cello, { light }));
+    await ready();
+    expect(fake.sources.at(-1)?.loopStart).toBeCloseTo(0.16);
+    const { builds } = cache.stats();
+    music.dispose();
+
+    const next = new MusicEngine(context as unknown as AudioContext, () => context.destination as unknown as AudioNode, cache, () => Promise.resolve());
+    next.update(level(cello, { light }));
+    await ready();
+    expect(fake.sources.at(-1)?.loopStart).toBeCloseTo(0.16);
+    expect(cache.stats().builds).toBe(builds);
+    next.dispose();
+  }
 });
 
 test('en Éco, huit voix : la note la plus faible cède la première', async () => {

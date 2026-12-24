@@ -45,6 +45,16 @@ test('Sons › Musique : un MIDI importé, les trois styles, une piste changée,
   await expect(page.locator('[data-panel="right"] [data-tune-composer]')).toBeVisible();
   await page.locator('[data-edit-undo]').click();
   await expect(panel.locator('.music-title')).toHaveText('cinq');
+
+  // A single held note is enough to witness dedicated MIDI timbre import.
+  const held = Buffer.from([77, 84, 104, 100, 0, 0, 0, 6, 0, 0, 0, 1, 1, 224,
+    77, 84, 114, 107, 0, 0, 0, 16, 0, 192, 42, 0, 144, 48, 96, 129, 112, 128, 48, 0, 0, 255, 47, 0]);
+  await panel.locator('[data-music-file]').setInputFiles({ name: 'instrument.mid', mimeType: 'audio/midi', buffer: held });
+  await expect(panel.locator('[data-music-instrument="0"]')).toHaveValue('violoncelle');
+  await panel.locator('[data-music-instrument="0"]').selectOption('cordes');
+  await panel.locator('[data-music-instrument="0"]').selectOption({ label: 'Violoncelle' });
+  await panel.locator('[data-music-play]').click();
+  await expect(panel.locator('[data-music-play]')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('Sons › Ajouter : une musique de fond posée sur le plan joue la musique prête', async ({ page }) => {
