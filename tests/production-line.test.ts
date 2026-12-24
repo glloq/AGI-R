@@ -18,7 +18,7 @@ describe('the production line of a level (LOGIQUE-1)', () => {
     const next = (id: string) => line!.links.find(link => link.kind === 'parts' && link.from === id)?.to;
     const seen: string[] = [];
     for (let at: string | undefined = steps.find(step => step.kind === 'source')!.id; at && !seen.includes(at); at = next(at)) seen.push(at);
-    expect(seen.map(id => steps.find(step => step.id === id)!.kind)).toEqual(['source', 'merge', ...Array.from({ length: 6 }, () => 'station'), 'arm', 'place', 'arm', 'vehicle', 'exit']);
+    expect(seen.map(id => steps.find(step => step.id === id)!.kind)).toEqual(['source', 'merge', ...Array.from({ length: 8 }, () => 'station'), 'arm', 'place', 'arm', 'vehicle', 'exit']);
   });
   it('says what the start switches, and gathers what is alike', () => {
     const [arrivals, whole] = steps.filter(step => step.kind === 'run').map(step => step.lines.join(' '));

@@ -79,6 +79,12 @@ test('Options et branchements : une armoire, un point relié à une borne en un 
   await options.locator('[data-add-stop]').click();
   await expect(options.locator('[role="status"]')).toContainText('retiré');
   await expect(options.locator('[data-add-stop]')).toHaveAttribute('aria-pressed', 'false');
+  // A stopper before it, that serves it at once; its own sheet says which machine it waits for.
+  await options.locator('[data-add-stopper]').click();
+  await expect(options.locator('[data-add-stopper]')).toHaveAttribute('aria-pressed', 'true');
+  await selectEntity(page, 'verin-presse');
+  await expect(page.locator('[data-panel="right"] [data-parts="feeds"]')).toHaveValue('presse');
+  await selectEntity(page, 'presse');
   // A breakdown R-01 repairs: its column of lamps comes with it.
   await options.locator('[data-add-fault]').click();
   await expect(options.locator('[role="status"]')).toContainText('S’arrête après 10 pièces');

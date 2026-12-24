@@ -598,7 +598,7 @@ const kitAssetLabels = {
   'part-labeller': { label: 'Étiqueteuse', size: [0.9, 1.5, 1], category: 'mécanisme' },
   'carton-packer': { label: 'Mise en carton', size: [1.4, 1.9, 1.2], category: 'mécanisme' },
   'part-pusher': { label: 'Pousseur de tri', size: [0.6, 1.1, 1.2], category: 'mécanisme' },
-  'part-gate': { label: 'Butée de retenue', size: [0.5, 1.1, 1], category: 'mécanisme' },
+  'part-gate': { label: 'Vérin stoppeur', size: [0.5, 1.1, 1], category: 'mécanisme' },
   'part-welder': { label: 'Poste de soudure', size: [1.2, 1.6, 1.2], category: 'mécanisme' },
   'part-scale': { label: 'Balance de contrôle', size: [0.8, 1.5, 1], category: 'mécanisme' },
   'part-lift': { label: 'Élévateur de pièces', size: [1, 2.6, 1.1], category: 'mécanisme' },

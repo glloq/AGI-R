@@ -2,6 +2,7 @@ import { armPlaces, beltSpot, MARK_WORDS, PALLET_CARRIERS, PART_MARKS, PART_SHAP
 import type { Entity, Mechanism, Room } from '../content/room';
 import { fittable } from '../content/fittings';
 import { fittingsSection } from './fittings-panel';
+import { isStopper, servable } from '../content/line-stopper';
 import { el } from './dom';
 
 type Update = (id: string, change: (entity: Entity) => Entity, live?: boolean) => void;
@@ -122,6 +123,12 @@ export function partsSection(entity: Entity, update: Update, room?: Room, edit?:
     }
     if (mechanism.passage === 'wrap') {
       section.append(hint('Un véhicule chargé par un bras s’arrête dessous : tout son chargement est filmé d’un coup. Sa sortie s’allume quand c’est fini : à l’étape du trajet, « repart quand » cette machine le dit.'));
+      return done();
+    }
+    if (isStopper(entity)) {
+      const served = (room?.entities ?? []).filter(item => item.id !== entity.id && servable(item));
+      section.append(pick('Laisse passer', 'feeds', mechanism.feeds ?? '', [['', 'Une pièce à la fois, après la durée'], ...served.map(item => [item.id, `Quand elle est prête : ${item.label}`] as const)]));
+      section.append(hint(mechanism.feeds ? 'La machine est prête quand elle marche, qu’elle est vide et que la pièce envoyée y est arrivée. Sa sortie est active tant qu’une pièce attend son tour.' : 'Il espace les pièces. Choisissez une machine plus loin sur la ligne pour n’en laisser passer une qu’à son appel.'));
       return done();
     }
     if ((mechanism.passage ?? 'stop') === 'stop') {

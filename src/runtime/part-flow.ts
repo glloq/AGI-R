@@ -148,6 +148,9 @@ const blend = (from: string, to: string, t: number) => t <= 0 ? from : t >= 1 ? 
 const sorted = (part: Pick<Part, 'shape' | 'color' | 'marks'>, shape: PartShape | 'any' = 'any', color?: string, mark?: PartMark) => (shape === 'any' || part.shape === shape)
   && (!color || [1, 3, 5].every(at => Math.abs(channel(part.color, at) - channel(color, at)) <= SENSED_TINT))
   && (!mark || (part.marks & 1 << PART_MARKS.indexOf(mark)) !== 0);
+/** Time a machine that only holds the pieces takes to open before one (s): held until then. */
+const OPENS = 0.3;
+const held = ({ seconds }: { readonly seconds: number }) => Math.max(seconds / 2, seconds - OPENS);
 const smooth = (t: number) => { const c = Math.max(0, Math.min(1, t)); return c * c * (3 - 2 * c); };
 
 /** A number drawn from the source and how many it dropped: the same game played again gives the same colours. */
@@ -337,6 +340,32 @@ export class PartFlow {
   held(id: string) { return this.stations.find(item => item.entity.id === id)?.held ?? 0; }
 
   private gathering({ entity, held }: Station) { return held < gathers(entity.mechanism) - 1; }
+
+  /** Whether a machine lets go the piece in it: what bars its way is up, until the piece is out. */
+  letting(id: string) {
+    const index = this.stations.findIndex(item => item.entity.id === id);
+    const station = this.stations[index];
+    if (!station) return false;
+    const { entity, part, clock } = station;
+    if (part >= 0) return clock > held(entity.mechanism);
+    return this.parts.some(item => item.done === index && item.state === 'belt' && this.over(entity, item));
+  }
+
+  /**
+   * Whether the machine a stopper serves (lot USINE-3) calls a piece: it runs, it is empty, and the
+   * last one sent, `sent`, is in it or past it.
+   */
+  private calls(from: Station, to: number) {
+    const { entity, part } = this.stations[to]!;
+    if (part >= 0 || !this.runs(entity.id)) return false;
+    if (entity.mechanism.passage === 'through' && this.parts.some(item => this.crosses(entity, item))) return false;
+    const sent = this.parts[from.held - 1];
+    if (!sent) return true;
+    const ahead = ([0, 2] as const).reduce<number>((sum, axis) => sum + (entity.position[axis] - sent.at[axis]) * (entity.position[axis] - from.entity.position[axis]), 0);
+    if (sent.done !== to && (sent.state === 'belt' || sent.state === 'falling' || sent.state === 'station') && (ahead > 0 || this.over(entity, sent))) return false;
+    from.held = 0;
+    return true;
+  }
 
   /** How many of the pieces of a source wait in it. */
   waiting(id: string) {
@@ -799,6 +828,8 @@ export class PartFlow {
     const { mechanism } = entity;
     if (mechanism.passage === 'through') return this.cross(station, index);
     if (mechanism.passage === 'wrap') return this.wrap(station, seconds);
+    const served = mechanism.feeds === undefined ? -1 : this.stations.findIndex(item => item.entity.id === mechanism.feeds);
+    const called = served < 0 || this.calls(station, served);
     const part = this.parts[station.part];
     if (!part || part.state !== 'station' || part.host !== index) { station.part = -1; this.put(entity.id, false); return false; }
     const runs = this.runs(entity.id);
@@ -820,7 +851,8 @@ export class PartFlow {
     this.put(entity.id, runs);
     if (!runs) return false;
     const before = station.clock / mechanism.seconds;
-    station.clock = Math.min(mechanism.seconds, station.clock + seconds);
+    // A stopper keeps its piece until the machine it serves calls for one, then opens.
+    station.clock = Math.min(called ? mechanism.seconds : Math.max(station.clock, held(mechanism)), station.clock + seconds);
     const share = station.clock / mechanism.seconds;
     const sent = mechanism.passage === 'push' || mechanism.passage === 'lift';
     if (sent && !this.shove(station, part, share)) { station.clock = before * mechanism.seconds; return false; }
@@ -868,7 +900,7 @@ export class PartFlow {
       station.part = -1;
       station.clock = 0;
       // How far a machine that checks is towards the next reject is kept.
-      if (!bad) station.held = 0;
+      if (!bad) station.held = served < 0 ? 0 : this.parts.indexOf(part) + 1;
       // Pushed or lifted, it is let go over the belt beside or above: it lands on it, or falls.
       part.state = sent ? 'falling' : 'belt';
       if (sent) { part.belt = -1; part.fall = 0; }

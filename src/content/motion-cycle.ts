@@ -96,6 +96,10 @@ export function motionCycle(room: CycleRoom, entity: Entity): MotionCycle | unde
       { label: 'Attend', seconds: 0, kind: 'wait', until: { text: mechanism.from ? 'une palette pleine, et une place libre là où il charge' : 'une pièce arrêtée au bout d’un tapis, et une place libre là où il charge' } },
       part(`Va chercher ${what}`, reach, true), part('La prend', take - reach), part('La porte', over - take), part('La pose', drop - over), part('Revient', 1 - drop),
     ];
+  } else if (mechanism?.type === 'part-station' && mechanism.feeds) {
+    kind = 'Vérin stoppeur';
+    phases = [{ label: 'Attend', seconds: 0, kind: 'wait', until: { text: 'une pièce devant lui' } }, { label: 'La retient (au moins)', seconds: mechanism.seconds, kind: 'work', set: { of: 'seconds' } },
+      { label: 'Attend l’appel', seconds: 0, kind: 'wait', until: { text: `« ${name(mechanism.feeds)} » prête et vide`, entity: mechanism.feeds } }, { label: 'S’ouvre, puis se referme derrière elle', seconds: 0, kind: 'move' }];
   } else if (mechanism?.type === 'part-station') {
     kind = 'Machine';
     phases = [{ label: 'Attend', seconds: 0, kind: 'wait', until: { text: mechanism.passage === 'top' ? 'une pièce qui tombe dedans' : mechanism.passage === 'push' ? 'une pièce à trier devant lui' : mechanism.passage === 'wrap' ? 'un véhicule chargé, arrêté dessous' : gathers(mechanism) > 1 ? `${gathers(mechanism)} pièces, prises une à une` : 'une pièce sous elle' } }, { label: mechanism.passage === 'through' ? 'Travaille la pièce qui la traverse (au moins)' : mechanism.passage === 'top' ? 'Travaille la pièce tombée dedans' : mechanism.passage === 'push' ? 'La pousse hors du tapis, puis revient' : mechanism.passage === 'lift' ? 'La monte, la pose devant, puis redescend' : 'Travaille la pièce arrêtée', seconds: mechanism.seconds, kind: 'work', set: { of: 'seconds' } }];

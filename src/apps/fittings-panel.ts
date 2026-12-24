@@ -8,6 +8,7 @@ import { plugCount, wirable, wire, wiringNote } from '../content/fitting-wiring'
 import { lacksSource, withPost } from '../content/post-place';
 import { CABINET_SLOT_LABELS, CABINET_SLOTS, hasInside, insideOf, withCabinet, withInside, withoutInside, withoutSlot, withSlot, type CabinetSlot } from '../content/cabinet-inside';
 import { FAULT_AFTER, faultButton, withFault } from '../content/line-fault';
+import { isStopper, withStopper } from '../content/line-stopper';
 import { withGuard } from '../content/line-guard';
 import { lineMembers, withLineStop } from '../content/line-stop';
 import { additionsOf, withoutAddition, type Addition } from '../content/machine-additions';
@@ -213,6 +214,8 @@ export function fittingsSection(entity: Entity, room: Room, edit: RoomEdit): HTM
   const sensors = el('div', { className: 'platform-choices', role: 'group' },
     ...(Object.keys(SENSOR_ENDS) as SensorEnd[]).map(end => toggle(end, `Capteur ${SENSOR_ENDS[end]}`, 'Deux têtes de chaque côté du tapis, qui voient passer les pièces.', ['addSensor', end],
       current => { const made = withSensor(current, entity.id, end); return typeof made === 'string' ? made : made.room; })),
+    ...(isStopper(entity) ? [] : [toggle('stopper', 'Vérin stoppeur', 'Un vérin sur le tapis avant la machine : il retient les pièces, et en laisse passer une seule quand la machine est prête. Il se règle dans sa propre fiche et se lit dans « Orchestrer ».', ['addStopper', ''],
+      current => { const made = withStopper(current, entity.id); return typeof made === 'string' ? made : made.room; }, 'Laisse passer une pièce à chaque appel de la machine.')]),
     toggle('counter', 'Compteur', 'Un compteur sur la machine, et le capteur de sortie qui le fait avancer. Son nombre sert aussi dans « Orchestrer ».', ['addCounter', ''],
       current => { const made = withCounter(current, entity.id); return typeof made === 'string' ? made : made.room; }),
     toggle('stop', 'Arrêt de la ligne', 'Un bouton rouge sur cette machine : R-01 arrête, puis remet en marche, les tapis, les arrivées, les machines et les bras de sa ligne. Les liens se lisent dans « Orchestrer ».', ['addStop', ''],

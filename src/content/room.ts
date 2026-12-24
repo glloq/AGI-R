@@ -716,6 +716,8 @@ const mechanisms = z.discriminatedUnion('type', [
     gather: z.optional(int(2, 12)),
     /** Lot USINE-3: how many pieces it makes of each one (a carton of four, opened), of those that wait at its arrival. Only where they stop. Absent: one. */
     spread: z.optional(int(2, 12)),
+    /** Lot USINE-3: a stopper keeps its piece until this machine, further on, is ready for one. Absent: `seconds`, no more. */
+    feeds: z.optional(id),
     /** Lot USINE-3: a machine that checks: one piece out of this many gets the cross of a reject. Only where they stop one by one. Absent: none. */
     reject: z.optional(int(2, 20)),
     /** Lot USINE-3: the pieces a machine that pushes takes off the belt; the others go on. Absent: all. */
@@ -2374,6 +2376,12 @@ export const roomDocumentSchema = z.strictObject({
     }
     if ((mechanism?.type === 'part-arm' || mechanism?.type === 'part-exit') && mechanism.stock !== undefined && entities.get(mechanism.stock)?.mechanism?.type !== 'part-stock') {
       context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'stock'], message: 'Choisissez une pile de palettes du niveau.' });
+    }
+    if (mechanism?.type === 'part-station' && mechanism.feeds !== undefined) {
+      const served = entities.get(mechanism.feeds)?.mechanism;
+      if (entities.get(mechanism.feeds) === room.entities[index] || served?.type !== 'part-station' || served.passage === 'wrap' || (mechanism.passage ?? 'stop') !== 'stop') {
+        context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'feeds'], message: 'Un vérin stoppeur sert une autre machine de la ligne.' });
+      }
     }
     if (mechanism?.type === 'printer') {
       const sheet = entities.get(mechanism.sheet)?.mechanism;

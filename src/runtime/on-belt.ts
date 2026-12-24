@@ -1,5 +1,7 @@
 import { atEnd } from '../content/belt-length';
 import type { Entity, Mechanism, Room } from '../content/room';
+import { isStopper } from '../content/line-stopper';
+import { nextStation } from '../content/production-line';
 import { rotateEntity } from '../content/room-edit';
 import { snap } from './editor-pick';
 import { standing } from '../content/parts';
@@ -27,6 +29,13 @@ const EDGE = 0.2;
 /** A belt with no place left is made longer by this much at most, and goes on this far after its last machine (m). */
 const LONGER = 4;
 const PAST = 0.4;
+
+/** A stopper laid before a machine serves it at once. */
+function serving(room: Pick<Room, 'entities'>, entity: Entity): Entity {
+  if (!isStopper(entity) || entity.mechanism?.type !== 'part-station' || entity.mechanism.feeds) return entity;
+  const feeds = nextStation(room, entity);
+  return feeds ? { ...entity, mechanism: { ...entity.mechanism, feeds } } : entity;
+}
 
 /** What stands on a belt this way, and nothing else. */
 const rides = ({ mechanism, model }: Entity) => (mechanism?.type === 'part-station' && !!model && mechanism.passage !== 'wrap') || mechanism?.type === 'part-source' || mechanism?.type === 'part-exit' || mechanism?.type === 'part-merge' || model === 'part-sensor';
@@ -67,7 +76,8 @@ export function astride(room: Pick<Room, 'entities'>, piece: Entity, hit: { read
     y = top + OVER[type as keyof typeof OVER];
   }
   // Along the belt, its front towards the south or the west; a lift looks where the belt goes.
-  const lifts = piece.mechanism?.type === 'part-station' && piece.mechanism.passage === 'lift';
+  // So does a stopper: it bars the way after the piece.
+  const lifts = piece.mechanism?.type === 'part-station' && piece.mechanism.passage === 'lift' || isStopper(piece);
   const turned = rotateEntity({ ...piece, size: made }, lifts && goes < 0 ? axis ? 1 : 2 : axis ? 3 : 0);
   const others = { entities: room.entities.filter(entity => !isBelt(entity) && entity.mechanism?.type !== 'zone') };
   const half = turned.size[axis] / 2, room2 = size[axis] / 2;
@@ -84,7 +94,7 @@ export function astride(room: Pick<Room, 'entities'>, piece: Entity, hit: { read
     const first = type === 'part-exit' ? position[axis] + goes * (room2 - EDGE) : after ? after.position[axis] + goes * (after.size[axis] / 2 + half + GAP) : position[axis] - goes * Math.max(0, room2 - half);
     for (let along = first; inside(along); along += goes * GAP) {
       const entity = at(along);
-      if (!blocker(entity)) return { entity, valid: true, on: belt.id };
+      if (!blocker(entity)) return { entity: serving(room, entity), valid: true, on: belt.id };
     }
     // No place left: a longer belt, if nothing stands where it would go, and the ground goes on.
     const leaves = new Set(atEnd(room, belt).map(entity => entity.id));
@@ -109,5 +119,5 @@ export function astride(room: Pick<Room, 'entities'>, piece: Entity, hit: { read
   const limit = Math.max(0, room2 - half);
   const entity = at(type === 'part-exit' ? aimed : Math.max(position[axis] - limit, Math.min(position[axis] + limit, aimed)));
   const stopped = blocker(entity);
-  return stopped ? { entity, valid: false, reason: `Chevauche « ${stopped.label} ».`, on: belt.id } : { entity, valid: true, on: belt.id };
+  return stopped ? { entity, valid: false, reason: `Chevauche « ${stopped.label} ».`, on: belt.id } : { entity: serving(room, entity), valid: true, on: belt.id };
 }

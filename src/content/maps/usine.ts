@@ -1,3 +1,4 @@
+import { withStopper } from '../line-stopper';
 import { withConveyorLine, type ConveyorLine } from '../conveyor-line';
 import { board, content, cue, demoRoom, say } from '../demos/demo-kit';
 import { dressedEntities } from '../dressed-prefabs';
@@ -400,8 +401,14 @@ export function usineRoom(): Room {
     if ('reason' in next) throw new Error(`Usine : ${next.reason}`);
     return next.room;
   }, room);
+  // A stopper before the press and the paint: one piece at a time, when they call for it (docs/177).
+  const spaced = (['presse', 'peinture'] as const).reduce((made: Room, machine) => {
+    const next = withStopper(made, machine);
+    if (typeof next === 'string') throw new Error(`Usine : ${next}`);
+    return next.room;
+  }, laid);
   // The sensor that lights the last lamp of the desk, then the cables and pipes, from each point to its post.
-  const sensed = withSensor(laid, 'marquage', 'out');
+  const sensed = withSensor(spaced, 'marquage', 'out');
   if (typeof sensed === 'string') throw new Error(`Usine : ${sensed}`);
   const counted = withCounter(sensed.room, 'marquage');
   if (typeof counted === 'string') throw new Error(`Usine : ${counted}`);
