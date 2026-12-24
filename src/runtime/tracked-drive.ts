@@ -175,7 +175,7 @@ export class TrackedDrive {
   /**
    * The motor. `factor` scales the top speed (1 on level concrete: the resistance of the surface
    * and the slope under the robot, `slopeFactor`); `agility`, the top turning speed. `limit`
-   * (PROTOTYPE « escalier »): the tracks ask no more than this speed (m/s), whatever the rest.
+   * (RIG-19, human steps): the tracks ask no more than this speed (m/s), whatever the rest.
    */
   advance(throttle: number, steering: number, seconds: number, factor = 1, pull = 1, agility = 1, limit = Infinity) {
     this.before = this.speed;

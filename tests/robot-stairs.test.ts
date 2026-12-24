@@ -233,7 +233,7 @@ test.each([['animations réduites', true], ['foulée vivante (RIG-17)', false]])
   }
 }, 120000);
 
-test('prototype escalier : sur une volée humaine l’humanoïde ne dépasse pas 0,40 m/s, dans les deux sens et turbo compris ; ailleurs sa vitesse ne change pas', () => {
+test('RIG-19 : sur une volée humaine l’humanoïde ne dépasse pas 0,40 m/s, dans les deux sens et turbo compris ; ailleurs sa vitesse ne change pas', () => {
   const h = RISER * STEPS, run = TREAD * STEPS, PACE = 0.4;
   const top = { spawn: [0, h, FOOT - run - 1.2] };
   // The speeds while the centre is over the steps, past the two treads where it brakes.

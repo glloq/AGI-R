@@ -232,7 +232,7 @@ const BUMP_SHARE = 0.2;
 /** Coming down faster than this (m/s, a drop of about 30 cm) is a hard landing that knocks. */
 const LANDING_SPEED = 2.5;
 /**
- * PROTOTYPE « escalier », not for merging (the pace of the study's lot MARCHE-3): over a flight of
+ * RIG-19 (greg 2026-12-24): over a flight of
  * human steps the humanoid walks. Its tracks ask no more than this (m/s at scale 1), up and down,
  * forwards and backwards.
  */
@@ -3824,7 +3824,7 @@ export class World {
     if (this.driveBoost) factor *= profile.boost;
     const { speed, turn } = this.traction.advance(throttle, steering, seconds, factor, this.driveBoost ? BOOST_PULL : 1,
       (this.body.mode === 'humanoid' && this.arms && !this.gripper.held ? ARMS_AGILITY : 1) * this.spinAgility,
-      // PROTOTYPE « escalier »: over a flight of human steps the humanoid walks, the boost too.
+      // RIG-19: over a flight of human steps the humanoid walks, the boost too.
       throttle !== 0 && this.humanFlight() ? STAIR_PACE * this.size.scale : Infinity);
     // Above the normal top speed the ground no longer holds as on concrete (lot ROBOT): the robot drifts.
     const fast = Math.abs(speed) > this.size.speed + 1e-6 || (this.traction.sliding && Math.hypot(this.traction.velocityX, this.traction.velocityZ) > this.size.speed + 1e-6);
