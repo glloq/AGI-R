@@ -51,6 +51,17 @@ export class ArmLife {
   calm = false;
   busy = false;
 
+  /** How alive an arm is now (0: as posed, 1: wholly), for what the body adds to it (RIG-17). */
+  share(side: Side) {
+    return this.weight[side];
+  }
+
+  /**
+   * The one clock of the gestures at rest while an arm is alive (RIG-17): which gesture is under way
+   * (`count`) and where it is (0 to 1), `idle` between two; undefined: no arm out, no clock here.
+   */
+  rest: { readonly count: number; readonly t: number } | 'idle' | undefined;
+
   /** A gesture at rest is due or under way: the still picture has to be drawn again. */
   restless(now: number) {
     return !this.calm && this.weight.L + this.weight.R > 0 && (this.gesture !== undefined || now >= this.next);
@@ -74,6 +85,7 @@ export class ArmLife {
       this.lag.reset(0);
       this.gesture = undefined;
       this.next = Infinity;
+      this.rest = undefined;
       this.busy = settling;
       return undefined;
     }
@@ -90,6 +102,7 @@ export class ArmLife {
     this.clock += seconds * 22 * Math.min(1, Math.abs(motion.speed));
     const shake = profile.shake * Math.min(1, Math.abs(motion.speed));
     const flick = this.fidget(now, moving);
+    this.rest = flick ? { count: this.count, t: flick.t } : 'idle';
     this.busy = settling || flail > 0 || flick !== undefined || !this.balance.settled(turning, 4e-3) || !this.lag.settled(pulling, 4e-3);
     const arm = (side: Side): ArmPose => {
       const weight = this.weight[side];
