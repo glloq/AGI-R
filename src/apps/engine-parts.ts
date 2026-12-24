@@ -29,7 +29,7 @@ export const PART_MODULES: Readonly<Record<string, readonly string[]>> = {
 
 /** The part of a file copied as it is (picture, model), from its path in the repository; none: every game has it. */
 export function partOfFile(path: string): string | undefined {
-  const poster = /(?:^|\/)content\/images\/(?:small\/)?(poster-[a-z0-9-]+)\.webp$/.exec(path);
+  const poster = /(?:^|\/)content\/images\/(?:small(?:-avif)?\/)?(poster-[a-z0-9-]+)\.(?:webp|avif)$/.exec(path);
   if (poster) return posterPart(poster[1]!);
   if (/(?:^|\/)arcade-g\d\.glb$/.test(path)) return 'arcade';
   if (/(?:^|\/)robot\/r01-vest\.glb$/.test(path)) return 'vest';
@@ -38,6 +38,7 @@ export function partOfFile(path: string): string | undefined {
 }
 
 export const posterPart = (file: string) => `image:${file.replace(/\.webp$/, '')}`;
-export const decorPart = (lot: number) => `decor:${lot}`;
+/** An object of the kit: the game's build writes one file each (docs/153). */
+export const objectPart = (id: string) => `object:${id}`;
 export const familyPart = (id: string) => `family:${id}`;
 export const visualPart = (id: string) => `visual:${id}`;

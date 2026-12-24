@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readZip } from '../../src/content/zip';
 import { openFiles } from './helpers';
 
-const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.woff2': 'font/woff2' };
+const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.avif': 'image/avif', '.woff2': 'font/woff2' };
 
 /** A site with nothing but the unpacked game in some folders, and pages; what it could not find is kept. */
 async function site(answer: (path: string) => Uint8Array | string | undefined) {

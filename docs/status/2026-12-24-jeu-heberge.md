@@ -10,8 +10,8 @@ Demande de greg : un .zip complet à déposer dans n'importe quel dossier, et un
 - Stockage refusé : les redémarrages restent connus jusqu'à la fermeture de la page.
 
 ## Mesures
-- .zip : N1 2,2 Mo (62 fichiers de moteur), Complexe environ 3 Mo (144) ; moteur entier 6,3 Mo (288).
-- Démarrage du jeu : 430,1 ko gz et 25,7 ko de Neural Boot.
+- .zip : N1 2,1 Mo (63 fichiers de moteur), Complexe environ 2,8 Mo (174) ; moteur entier 7,1 Mo (913, un par objet de la bibliothèque).
+- Démarrage du jeu : 411,7 ko gz et 25,7 ko de Neural Boot.
 
 ## Où tester
 - Lab › Exporter › Assembler le jeu… › « Ajouter la salle en cours », puis « Exporter le jeu ».

@@ -66,7 +66,7 @@ Demande de greg (2026-12-22) : retirer du jeu du joueur tout ce que le niveau n'
 2. **Le besoin se lit dans le niveau exporté**, son document entier : un système appelé par un autre (un terminal qui fait parler une IA, une réaction qui commande un ascenseur) y est nommé, donc trouvé. Dans le doute, `needs` répond oui. Aucun système n'en déclare un autre.
 3. **Tout arrive avant la première salle**, d'un seul coup (`apps/system-loading.ts`). Un échec affiche « Réessayer », sauf pour un simple décor (`optional` : lignes au sol, capsule, slimes), sans lequel la salle s'ouvre quand même. Aucun `import()` ajouté ailleurs pour un système du niveau.
 4. **Le code qui s'en sert** appelle `of(système, salle)` : le code s'il est là, une erreur qui le nomme si la salle en a besoin, rien sinon. Sans lui, un remplaçant vide répond (`NO_MACHINES`, `NO_PHOTO`…) et la sauvegarde garde la même forme.
-5. **Pas de miettes** : sous 3 ko environ, un système rejoint une rangée voisine (ascenseurs, tapis, caméras et imprimantes vont ensemble). Chaque fichier coûte une requête et se compresse seul.
+5. **Pas de miettes** : sous 3 ko environ, un système rejoint une rangée voisine (ascenseurs, tapis, caméras et imprimantes vont ensemble). Chaque fichier coûte une requête et se compresse seul. Exception : les objets du kit, un fichier chacun (OPTIM-7), car un niveau n’en montre que quelques-uns par lot.
 6. **Un schéma n'est pas un moteur** : ce que toutes les salles lisent (schéma, constantes) reste dans un fichier à part du code à la demande, sinon tout reste au démarrage.
 7. Le système ajouté entre dans `tests/level-systems.test.ts` (une entrée dans `PARTS`) : seul, avec chacun des autres et tous ensemble, le niveau doit se jouer, se sauver et se reprendre comme avec tout chargé.
 
@@ -113,3 +113,48 @@ Mesure : jeu construit, niveau exporté comme par « Exporter pour le jeu », se
 Rangée `hands` de `runtime/families.ts` : ce que R-01 tient, avec quelle main, et où sont les objets qu'il a posés (`runtime/gripper.ts`). Chargée si le document du niveau contient un objet à prendre (`"grippable":true`) ; sans objet, le monde répond avec `NO_HANDS` et la sauvegarde garde sa forme. Ce que le monde et le robot dessiné lisent sans ce code (portée et hauteur de la prise, largeur des deux mains) est dans `runtime/robot.ts`.
 
 Mesuré sur main 2ecb769 : démarrage 428,3 → 428,1 ko gz hors Neural Boot ; la famille pèse 0,84 ko gz. C'est sous les 3 ko de la règle 5 : la rangée existe dès ce lot parce que les lots MAINS suivants (deux mains, objets lourds, traînage, lancer, commandes tenues) y mettent leurs règles.
+
+MAINS-2 (même jour) : un objet par main, famille à 1,2 ko gz ([ADR 0251](adr/0251-mains-famille-et-etat-du-jeu.md)).
+
+## OPTIM-7 : l'inventaire de ce qui se charge sans servir (2026-12-24)
+
+Demande de greg : vérifier sur de vrais niveaux exportés du Lab que le joueur ne télécharge que ce que le niveau utilise, et essayer l'AVIF. Méthode : niveau exporté comme par « Exporter pour le jeu », jeu construit, servi en gzip à un vrai navigateur, liste des fichiers demandés et part du code jamais exécutée (couverture du navigateur, ramenée aux fichiers sources).
+
+### Ce qui se chargeait sans servir
+
+- **Les objets du kit, par lots de vingt.** Un bureau faisait venir tout son lot : 99 ko pour les 90 objets de décor de l'Usine, 50 ko pour les 35 de Complexe. Les objets de base (caisse, table, lampes…) étaient au démarrage de tous les niveaux. Maintenant **un fichier par objet**, demandé si le niveau le montre (`tools/kit-objects.ts`, `rendering/kit/kit-objects.ts`). Les sources ne changent pas : on écrit toujours dans les lots, le build du jeu les découpe, le Lab garde les lots. Rien à inscrire pour un nouvel objet. Un objet à mécanisme qui ne se télécharge pas arrête le départ avec « Réessayer » ; un simple décor reste une boîte à sa taille.
+- **La moitié des styles.** `src/style.css` sert au jeu et au Lab. Le build du jeu retire les règles qui nomment une classe, un id ou un `data-` qu'aucun module du jeu n'écrit (`tools/game-css.ts`) : 22,7 → 12,8 ko. Dans le doute, une règle reste.
+- **Le moteur des réactions** : famille `reactions`, si le niveau a une réaction ou une mémoire.
+- **Les panneaux de réglage** (lecture, cadran, clavier, 15 ko avec leurs dessins) : préparés seulement si un objet du niveau en ouvre un.
+
+### Affiches en AVIF
+
+Les 60 copies de mur (244 px), réencodées depuis les grandes ; ressemblance = SSIM moyen avec l'image réduite sans perte :
+
+| | Poids | Ressemblance |
+|---|---|---|
+| WebP 80 (avant) | 845 ko | 0,960 |
+| AVIF 62 | 572 ko | 0,952 |
+| **AVIF 55 (retenu)** | **458 ko** | 0,935 |
+| AVIF 48 | 358 ko | 0,914 |
+
+Comparées à l'œil sur quatre affiches, dont les trois qui perdent le plus : à 55, le dessin et les textes sont les mêmes, seul le grain du papier est un peu lissé. Un navigateur qui ne lit pas l'AVIF le découvre à la première affiche et prend le WebP (`content/poster-webp.ts`, chargé dans ce cas seulement). Les grandes affiches, lues de près, restent en WebP.
+
+### Mesure
+
+| Première visite (ko sur le réseau, Neural Boot compris) | Avant | Après |
+|---|---|---|
+| Pièce vide | 614 | 570 |
+| N1 | 602 | 557 |
+| Usine | 883 | 788 |
+| Complexe | 914 | 848 |
+
+Démarrage hors Neural Boot : 429,8 → 410,9 ko.
+
+Le prix : plus de fichiers (Usine 79 → 165). Sur un réseau simulé à 4 Mbit/s et 80 ms, l'Usine et Complexe sont prêts dans le même temps qu'avant en HTTP/2 (ce que sert GitHub Pages) ; sur un serveur resté en HTTP/1.1, les objets de l'Usine arrivent environ 1 s plus tard.
+
+### Ce qui reste
+
+- **Appareil photo et projecteur de R-01 : 15 ko dans tout niveau qui n'en dit rien**, puisqu'il les a alors. Les régler sur « Désactivée » les retire. Changer la valeur par défaut changerait le jeu : au choix de greg.
+- `world.ts` et `view.ts` : le code propre à chaque mécanisme y est mêlé au reste (environ 40 ko non exécutés dans une pièce vide). Le séparer est un gros chantier.
+- Three.js : environ 65 ko non exécutés, mais liés entre eux.

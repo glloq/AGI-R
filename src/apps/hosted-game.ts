@@ -7,11 +7,10 @@ import { posters } from '../content/poster-library';
 import { ROOM_SCHEMA_VERSION, type Room } from '../content/room';
 import { writeZip } from '../content/zip';
 import { EXPORTED_MARK } from '../loading/preview-storage';
-import { decorLotOf } from '../rendering/kit/decor-lots';
 import { visuals } from '../rendering/visuals';
 import { families, givesLaser } from '../runtime/families';
 import { levelUsesZia } from '../runtime/zia-memory';
-import { decorPart, ENGINE_LIST_FILE, ENGINE_LIST_VERSION, familyPart, posterPart, visualPart, type EngineList } from './engine-parts';
+import { ENGINE_LIST_FILE, ENGINE_LIST_VERSION, familyPart, objectPart, posterPart, visualPart, type EngineList } from './engine-parts';
 
 /**
  * A game ready to host (docs/184, ADR 0256): the levels of « Assembler le jeu » and the engine that
@@ -28,10 +27,8 @@ export function partsOf(rooms: readonly Room[], capabilities?: CampaignManifest[
   for (const room of rooms) {
     for (const id of families.usedBy(room)) parts.add(familyPart(id));
     for (const id of visuals.usedBy(room)) parts.add(visualPart(id));
-    for (const entity of room.entities) {
-      const lot = compactModel(entity) ? undefined : decorLotOf(kitAssetFor(entity));
-      if (lot !== undefined) parts.add(decorPart(lot));
-    }
+    // The objects `loadRoomLots` downloads (`room-lots.ts`).
+    for (const entity of room.entities) uses(objectPart(kitAssetFor(entity)), !compactModel(entity));
     uses('zia', levelUsesZia(room));
   }
   uses(familyPart('laser'), givesLaser(capabilities));
@@ -56,7 +53,7 @@ export function readEngineList(input: unknown): EngineList {
   if (list?.version !== ENGINE_LIST_VERSION || !Array.isArray(list.base) || !list.parts) throw new Error('Moteur du jeu introuvable : rechargez le Lab, puis réessayez.');
   if (list.schemaVersion !== ROOM_SCHEMA_VERSION) throw new Error('Le site a été mis à jour depuis l’ouverture du Lab : rechargez la page, puis réessayez.');
   const names = [...list.base, ...Object.values(list.parts).flat()];
-  if (names.some(name => typeof name !== 'string' || !/^(index\.html|(assets|robot)\/[A-Za-z0-9][A-Za-z0-9._-]*)$/.test(name))) throw new Error('Moteur du jeu : nom de fichier refusé.');
+  if (names.some(name => typeof name !== 'string' || !/^(index\.html|(assets|robot)(\/[A-Za-z0-9][A-Za-z0-9._-]*)+)$/.test(name))) throw new Error('Moteur du jeu : nom de fichier refusé.');
   return list as EngineList;
 }
 

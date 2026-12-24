@@ -50,7 +50,8 @@ describe('Complexe, prendre des objets avec les bras (RIG-11)', () => {
       // R-01 faces −Z: standing 10 cm to the right of the box, the box is on its left.
       at(world, SMALL_AT[0] + side, SMALL_AT[1] + 0.3, 0);
       settle(world, 0.2);
-      expect(world.apply({ type: 'grip' }), by).toBe('picked');
+      // Named: the second small box beside it (MAINS-2) is nearer from one side.
+      expect(world.apply({ type: 'grip', entity: SMALL_BOX }), by).toBe('picked');
       expect(world.heldObject?.id).toBe(SMALL_BOX);
       expect(world.heldBy).toBe(by);
       // The hand is in the save and comes back with it.

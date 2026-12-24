@@ -17,6 +17,8 @@ export interface EntityCensus {
 export interface GlobalCensus extends EntityCensus {
   /** Drawn only with this room of the plan (its place in it), or, past the last one, the outside of the building (docs/162). */
   readonly zones?: readonly number[] | undefined;
+  /** Where it stands on the ground (m), to know which pictures show it; none: every one. */
+  readonly at?: { readonly x: number; readonly z: number; readonly radius: number } | undefined;
   readonly id: string;
   readonly label: string;
 }

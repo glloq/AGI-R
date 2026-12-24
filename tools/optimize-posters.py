@@ -5,6 +5,8 @@ Chaque image : 512 px au plus sur son grand côté (Lanczos), alpha retiré s'il
 WebP qualité 85, effort 6 ; le fichier `poster-<nom>.webp` et sa ligne de posters.json sont écrits.
 Mesuré sur les 60 affiches du 2026-12-08 : 20,3 Mio de PNG → 2,2 Mio de WebP, sans écart visible.
 Sa petite copie (`small/`, 244 px au plus, qualité 80) est celle des murs ; `--petites` refait les 60.
+Le jeu demande cette copie en AVIF (`small-avif/`, qualité 55, 46 % de moins : Pillow avec libavif) et ne
+prend le WebP que si le navigateur ne lit pas l'AVIF.
 Un doublon exact (même octets) n'est écrit qu'une fois. Les PNG d'origine restent dans l'historique git.
 """
 import hashlib, json, os, re, sys, unicodedata
@@ -26,6 +28,8 @@ def small(file):
     image = image.resize(tuple(int(side * ratio + 0.5) for side in image.size), Image.LANCZOS)
     os.makedirs(os.path.join(FOLDER, 'small'), exist_ok=True)
     image.save(os.path.join(FOLDER, 'small', file), 'WEBP', quality=80, method=6)
+    os.makedirs(os.path.join(FOLDER, 'small-avif'), exist_ok=True)
+    image.save(os.path.join(FOLDER, 'small-avif', file.replace('.webp', '.avif')), 'AVIF', quality=55, speed=2)
 
 def main(paths):
     library = json.load(open(MANIFEST, encoding='utf-8')) if os.path.exists(MANIFEST) else {'version': 1, 'posters': []}

@@ -1,4 +1,5 @@
 import type { LightProfile } from '../light-budget';
+import { ROOM_LIMITS } from '../room';
 import type { DesignProfile } from './profile';
 
 export { DEFAULT_DESIGN_PROFILE, designProfileOf, designProfiles, resourceSettingsSchema, type DesignProfile, type ResourceSettings } from './profile';
@@ -45,13 +46,14 @@ export const RUNTIME_PROFILE: Readonly<Record<DesignProfile, LightProfile>> = {
 };
 
 /** Version of the thresholds below: bumped when a figure changes (no level data changes). */
-export const RESOURCE_BUDGETS_VERSION = 2;
+export const RESOURCE_BUDGETS_VERSION = 3;
 
-export const resourceCategories = ['gpu', 'cpu', 'memory', 'export'] as const;
+export const resourceCategories = ['size', 'gpu', 'cpu', 'memory', 'export'] as const;
 export type ResourceCategory = typeof resourceCategories[number];
 /** The same families in words (docs/51 § 5); the technical name stays in the tooltip. */
-export const categoryPlain: Readonly<Record<ResourceCategory, string>> = { gpu: 'Affichage', cpu: 'Calcul', memory: 'Mémoire', export: 'Poids' };
+export const categoryPlain: Readonly<Record<ResourceCategory, string>> = { size: 'Taille', gpu: 'Affichage', cpu: 'Calcul', memory: 'Mémoire', export: 'Poids' };
 export const categoryHints: Readonly<Record<ResourceCategory, string>> = {
+  size: 'Taille : nombre d’objets du niveau entier.',
   gpu: 'Affichage (GPU) : ce que la carte graphique dessine à chaque image.',
   cpu: 'Calcul (CPU) : animations, objets mobiles, capteurs et calculs de visée.',
   memory: 'Mémoire : textures, formes 3D et ombres chargées pour le niveau.',
@@ -98,21 +100,25 @@ const b = (ultra: number, low: number, balanced: number, standard: number) =>
  * 200 main draw calls, 128 MiB of textures in Normal, < 10 Mo first download), they keep a margin.
  */
 export const METRICS = [
-  { id: 'gpu.triangles', label: 'Triangles visibles (passe principale)', plain: 'Triangles visibles', excess: 'trop de triangles visibles', category: 'gpu', unit: 'triangles', reach: 'scenario', budgets: b(20_000, 50_000, 80_000, 120_000),
+  { id: 'level.objects', label: 'Entités du niveau', plain: 'Objets du niveau', excess: 'trop d’objets', category: 'size', unit: 'count', reach: 'level', budgets: b(ROOM_LIMITS.entities, ROOM_LIMITS.entities, ROOM_LIMITS.entities, ROOM_LIMITS.entities),
+    method: 'Tous les objets du niveau, murs, sols et blocs de logique compris. C’est aussi le plafond : au-delà, le niveau est refusé.' },
+  { id: 'gpu.objects', label: 'Entités visibles à la fois', plain: 'Objets par vue', excess: 'trop d’objets dans une même vue', category: 'gpu', unit: 'count', reach: 'scenario', budgets: b(70, 250, 290, 430),
+    method: 'Objets dessinés d’une pièce et de ce que montrent ses ouvertures sans porte, murs compris. Les blocs de logique et les zones, invisibles en jeu, ne comptent pas.' },
+  { id: 'gpu.triangles', label: 'Triangles visibles (passe principale)', plain: 'Triangles par vue', excess: 'trop de triangles dans une vue', category: 'gpu', unit: 'triangles', reach: 'scenario', budgets: b(20_000, 70_000, 80_000, 120_000),
     contract: { eco: 30_000, normal: 75_000, fluid: 200_000 },
-    method: 'Triangles des objets de la salle et des salles vues par ses ouvertures, robot compris ; recensés dans la scène (chaque instance compte).' },
-  { id: 'gpu.draw-calls', label: 'Draw calls (passe principale)', plain: 'Objets dessinés', excess: 'trop d’objets à dessiner', category: 'gpu', unit: 'calls', reach: 'scenario', budgets: b(60, 100, 160, 250),
-    contract: { eco: 50, normal: 100, fluid: 200 },
-    method: 'Maillages de la salle et de ses voisines ; le décor statique compte un appel par matériau, comme une fois fusionné en jeu. Sans élimination hors champ : majorant.' },
-  { id: 'gpu.materials', label: 'Matériaux uniques actifs', plain: 'Matériaux différents', excess: 'trop de matériaux différents', category: 'gpu', unit: 'count', reach: 'scenario', budgets: b(20, 40, 60, 80),
+    method: 'Triangles des objets de la salle et des salles vues par ses ouvertures, robot compris : moyenne de ce que montre la caméra quand elle fait un tour complet au milieu de la salle (docs/180). La direction la plus chargée peut coûter un quart de plus. Sans plan, tout le niveau compte.' },
+  { id: 'gpu.draw-calls', label: 'Draw calls (passe principale)', plain: 'Objets dessinés', excess: 'trop d’objets à dessiner', category: 'gpu', unit: 'calls', reach: 'scenario',
+    // Two to four times what the game draws (docs/180: 167 for 56 to 130): no budget can be set against it.
+    method: 'Maillages de la salle et de ses voisines, sans les regroupements du jeu ni ce qui est hors champ : deux à quatre fois plus que le vrai chiffre, qui se lit dans « Mesures » pendant un test.' },
+  { id: 'gpu.materials', label: 'Matériaux uniques actifs', plain: 'Matériaux différents', excess: 'trop de matériaux différents', category: 'gpu', unit: 'count', reach: 'scenario', budgets: b(20, 60, 70, 80),
     method: 'Matériaux distincts des objets actifs (un matériau partagé compte une fois).' },
   { id: 'gpu.textures', label: 'Textures uniques actives', plain: 'Textures différentes', excess: 'trop de textures différentes', category: 'gpu', unit: 'count', reach: 'scenario', budgets: b(20, 40, 60, 100),
     method: 'Textures distinctes des matériaux actifs (une texture partagée compte une fois).' },
-  { id: 'gpu.lights', label: 'Lumières dynamiques actives', plain: 'Lampes calculées en direct', excess: 'trop de lampes calculées en direct', category: 'gpu', unit: 'count', reach: 'scenario', budgets: b(2, 6, 6, 8),
+  { id: 'gpu.lights', label: 'Lumières dynamiques actives', plain: 'Vraies lampes par vue', excess: 'trop de vraies lampes', category: 'gpu', unit: 'count', reach: 'scenario', budgets: b(2, 4, 6, 8),
     contract: { eco: 2, normal: 6, fluid: 6 },
-    method: 'Lampes calculées par pixel dans le profil graphique comparé (lampes à ombre en Éco, toutes en Normal et Qualité, ADR 0149) et lampe du robot. Les lampes sans ombre d’Éco passent par l’éclairage fixe.' },
+    method: 'Lampes à ombre, projecteurs et lampe de R-01, calculés pour chaque point de l’image. Une lampe de pièce sans ombre n’en est pas une : elle passe par l’éclairage simple, jusqu’à 16 à la fois (docs/170).' },
   { id: 'gpu.fixed-lights', label: 'Lampes à éclairage fixe', plain: 'Lampes simples (éclairage fixe)', excess: 'beaucoup de lampes simples', category: 'gpu', unit: 'count', reach: 'scenario',
-    method: 'Lampes éclairées aux sommets, hors budget par pixel (docs/engine/22) ; au-delà de 8 à la fois, elles suivent le robot.' },
+    method: 'Lampes éclairées aux sommets, hors budget par pixel (docs/engine/22) ; au-delà de 16 à la fois, elles suivent le robot.' },
   { id: 'gpu.decorative-shadows', label: 'Ombres dynamiques décoratives', plain: 'Ombres décoratives', excess: 'trop d’ombres décoratives', category: 'gpu', unit: 'count', reach: 'scenario', budgets: b(0, 2, 2, 3),
     method: 'Lampes ponctuelles à ombre (six vues par carte) et ombre de lampe du robot imposée hors salle sombre. Les spots d’indice ne sont jamais comptés ici.' },
   { id: 'gpu.gameplay-shadows', label: 'Ombres indispensables (indices)', plain: 'Ombres d’indice', excess: 'des ombres d’indice', category: 'gpu', unit: 'count', reach: 'scenario',
@@ -122,9 +128,9 @@ export const METRICS = [
     method: 'Plan d’éclairage du manifeste (compileLevel) dans le profil graphique comparé, trois projections réservées comprises (docs/03).' },
   { id: 'gpu.render-targets', label: 'Cibles de rendu et écrans', plain: 'Écrans et projections', excess: 'trop d’écrans et de projections', category: 'gpu', unit: 'count', reach: 'level', budgets: b(4, 6, 8, 10),
     method: 'Créneaux de projection du robot (3 s’il est permis), projecteurs fixes, écrans de consoles et caméras de surveillance.' },
-  { id: 'gpu.triangles-resident', label: 'Triangles résidents', plain: 'Formes 3D chargées', excess: 'trop de formes 3D chargées', category: 'gpu', unit: 'triangles', reach: 'level', budgets: b(60_000, 150_000, 250_000, 400_000),
+  { id: 'gpu.triangles-resident', label: 'Triangles résidents', plain: 'Formes 3D chargées', excess: 'trop de formes 3D chargées', category: 'gpu', unit: 'triangles', reach: 'level', budgets: b(60_000, 250_000, 250_000, 400_000),
     method: 'Triangles des géométries uniques du niveau (une géométrie partagée par vingt instances compte une fois).' },
-  { id: 'cpu.animations', label: 'Animations simultanées', plain: 'Animations en même temps', excess: 'trop d’animations en même temps', category: 'cpu', unit: 'count', reach: 'scenario', budgets: b(15, 30, 45, 60),
+  { id: 'cpu.animations', label: 'Animations simultanées', plain: 'Animations en même temps', excess: 'trop d’animations en même temps', category: 'cpu', unit: 'count', reach: 'scenario', budgets: b(15, 45, 50, 60),
     method: 'Objets animés par un clip (et ce qui les suit) et convoyeurs : ce qui peut bouger en même temps.' },
   { id: 'cpu.skeletal', label: 'Animations squelettiques actives', plain: 'Modèles articulés animés', excess: 'trop de modèles articulés animés', category: 'cpu', unit: 'count', reach: 'scenario', budgets: b(1, 3, 4, 6),
     method: 'Modèles importés articulés (pièces et clips du GLB).' },
@@ -133,7 +139,8 @@ export const METRICS = [
     method: 'Mécanismes mobiles (portes, glissières, ascenseurs, blocs poussés, articulés) et objets saisissables.' },
   { id: 'cpu.raycasts', label: 'Raycasts par image de jeu (estimés)', plain: 'Calculs de visée', excess: 'trop de calculs de visée', category: 'cpu', unit: 'per-tick', reach: 'scenario', budgets: b(15, 30, 50, 80),
     method: 'Estimation : robot 4, laser 8 (branches max), capteur de lumière 1 par lampe de la salle + 1, capteur d’orientation 1, caméra de surveillance 2.' },
-  { id: 'cpu.continuous', label: 'Logiques continues actives', plain: 'Mécanismes surveillés en continu', excess: 'trop de mécanismes surveillés en continu', category: 'cpu', unit: 'count', reach: 'scenario', budgets: b(15, 30, 50, 80),
+  { id: 'cpu.continuous', label: 'Logiques continues actives', plain: 'Mécanismes surveillés en continu', excess: 'trop de mécanismes surveillés en continu', category: 'cpu', unit: 'count', reach: 'scenario', budgets: b(60, 150, 200, 300),
+    // Measured on the Usine's running line (docs/162, docs/180): 0.9 ms an image for 70 of them.
     method: 'Mécanismes vérifiés à chaque tick (capteurs, zones, plaques, temporisations, convoyeurs, lasers…). Les portes logiques ne réagissent qu’aux signaux et ne comptent pas.' },
   { id: 'cpu.links', label: 'Liaisons de signaux', plain: 'Liaisons de signaux', excess: 'beaucoup de liaisons', category: 'cpu', unit: 'count', reach: 'level',
     method: 'Liens du niveau (événementiels) ; aucune limite au nombre d’énigmes.' },
@@ -144,7 +151,7 @@ export const METRICS = [
   { id: 'memory.textures', label: 'Mémoire textures', plain: 'Mémoire des textures', excess: 'des textures trop lourdes', category: 'memory', unit: 'MiB', reach: 'level', budgets: b(24, 48, 80, 128),
     contract: { normal: 128 },
     method: 'Textures uniques en RGBA8, chaîne de mipmaps comprise (textureBytes).' },
-  { id: 'memory.geometry', label: 'Mémoire géométrique', plain: 'Mémoire des formes 3D', excess: 'des formes 3D trop lourdes', category: 'memory', unit: 'MiB', reach: 'level', budgets: b(8, 16, 32, 48),
+  { id: 'memory.geometry', label: 'Mémoire géométrique', plain: 'Mémoire des formes 3D', excess: 'des formes 3D trop lourdes', category: 'memory', unit: 'MiB', reach: 'level', budgets: b(8, 32, 32, 48),
     method: 'Tampons d’attributs et d’index des géométries uniques (dédupliqués).' },
   { id: 'memory.shadow-maps', label: 'Cartes d’ombre', plain: 'Mémoire des ombres', excess: 'des ombres trop lourdes', category: 'memory', unit: 'MiB', reach: 'level',
     method: 'Cartes d’ombre au pire cas à la taille du profil graphique comparé : 5 octets par texel (profondeur et attache de couleur), six faces de demi-côté par lampe ponctuelle, 512² pour la lampe du robot.' },
@@ -177,6 +184,17 @@ export function designBudget(id: MetricId, profile: DesignProfile): number | und
   if (profile === 'free') return undefined;
   return metricDefinition(id).budgets?.[profile];
 }
+
+/**
+ * The limits of a level an author keeps in mind (docs/180, greg 2026-12-24), shown as counts before
+ * anything else: the whole level, then what is seen at once.
+ */
+export const LEVEL_LIMITS = [
+  { id: 'level.objects', short: 'Niveau : ', unit: 'objets' },
+  { id: 'gpu.objects', short: 'Par vue : ', unit: 'objets' },
+  { id: 'gpu.triangles', short: '', unit: 'triangles' },
+  { id: 'gpu.lights', short: '', unit: 'lampes' },
+] as const satisfies readonly { readonly id: MetricId; readonly short: string; readonly unit: string }[];
 
 /** Thresholds of the colour code (docs/51 § 5): utilisation in percent. */
 export const STATE_THRESHOLDS = { watch: 70, near: 85, over: 100 } as const;

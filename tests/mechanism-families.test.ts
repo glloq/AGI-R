@@ -28,7 +28,7 @@ test('animations et réactions (lot OP-6) : leur moteur n’est demandé que par
   expect(familiesOf(quiet({ animations: { clips: [{ id: 'c' }], cameras: [] } }))).toEqual(['animation']);
   expect(familiesOf(quiet({ animations: { clips: [], cameras: [{ id: 'cam' }] } }))).toEqual(['animation']);
   // The moves of R-01 played by reactions are clips of the same engine.
-  expect(familiesOf(quiet({ reactions: [{ id: 'r' }] }))).toEqual(['animation']);
+  expect(familiesOf(quiet({ reactions: [{ id: 'r' }] }))).toEqual(['animation', 'reactions']);
   expect(familiesOf(quiet({ animations: 'non', reactions: 'non' }))).toEqual([]);
 });
 

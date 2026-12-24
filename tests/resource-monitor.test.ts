@@ -41,7 +41,7 @@ describe('profils de conception', () => {
     expect(DEFAULT_DESIGN_PROFILE).toBe('low-spec');
     expect(designProfileOf(undefined)).toBe('low-spec');
     expect(designProfileOf({ resources: { target: 'balanced' } })).toBe('balanced');
-    expect(designBudget('gpu.triangles', 'low-spec')).toBe(50_000);
+    expect(designBudget('gpu.triangles', 'low-spec')).toBe(70_000);
     expect(designBudget('gpu.triangles', 'free')).toBeUndefined();
     // Un seul registre : chaque métrique a une catégorie, une portée et une méthode.
     for (const item of METRICS) expect(item.method.length).toBeGreaterThan(10);
@@ -115,9 +115,13 @@ describe('analyse du niveau', () => {
   it('vingt instances d’une géométrie : vingt fois les triangles visibles, une seule fois en mémoire', () => {
     const crates = Array.from({ length: 20 }, (_, index) => crate(`c${index}`, -7.5 + index * 0.1, -4.5));
     const room = office(crates);
-    const report = analyzeLevel({ room, census: census(room, crates.map(item => item.id)) });
+    const report = analyzeLevel({ room, census: census(room, crates.map(item => item.id)), drawnInPlay: new Map([['bureau-1', 1]]) });
     const bureau = report.rooms.find(item => item.id === 'bureau-1')!;
-    expect(metric(bureau, 'gpu.triangles').value).toBe(20 * 12 + 900);
+    // Chaque caisse compte ; la valeur est ce qu'une image en montre en moyenne sur un tour (docs/180).
+    const drawn = metric(bureau, 'gpu.triangles');
+    expect(drawn.contributors.reduce((sum, item) => sum + item.value, 0)).toBe(20 * 12 + 900);
+    expect(drawn.value).toBeGreaterThan(900);
+    expect(drawn.value).toBeLessThan(20 * 12 + 900);
     expect(metric(report.level, 'gpu.triangles-resident').value).toBe(12 + 900);
     expect(metric(report.level, 'memory.geometry').value).toBeCloseTo((1024 + 40_000) / 1024 / 1024, 9);
     expect(metric(bureau, 'gpu.materials').value).toBe(2);
@@ -155,8 +159,9 @@ describe('analyse du niveau', () => {
     const room = office([light('fixe', -6, -3, 'point', false), light('deco', -6, -3.5, 'point', true), light('indice', -6, -4, 'spot', true)]);
     const report = analyzeLevel({ room });
     const bureau = report.rooms.find(item => item.id === 'bureau-1')!;
-    // Low Spec joue en Normal, qui dessine l'image de Qualité (ADR 0149) : la lampe sans ombre est par pixel.
-    expect(metric(bureau, 'gpu.lights').contributors.map(item => item.id)).toContain('fixe');
+    // Une lampe de pièce sans ombre est calculée aux sommets dans tous les profils (LUMIERE-3, docs/170).
+    expect(metric(bureau, 'gpu.fixed-lights').contributors.map(item => item.id)).toContain('fixe');
+    expect(metric(bureau, 'gpu.lights').contributors.map(item => item.id).sort()).toEqual(['deco', 'indice', 'robot']);
     // Ultra Low joue en Éco : les lampes sans ombre passent par l'éclairage fixe.
     const ecoBureau = analyzeLevel({ room, profile: 'ultra-low' }).rooms.find(item => item.id === 'bureau-1')!;
     expect(metric(ecoBureau, 'gpu.fixed-lights').contributors.map(item => item.id)).toContain('fixe');

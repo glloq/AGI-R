@@ -90,7 +90,7 @@ export function sourceDirection(radians: number, elevation = 0): Vec3 {
 /**
  * The optical elements and sources of a room in its current state. `signal` gives each entity's
  * signal (mirror angle, filter or projector command), `position` its current centre and `held`
- * the object in the gripper, which neither blocks nor reflects light.
+ * the objects in R-01's hands, which neither block nor reflect light.
  */
 /** A gimbal mirror's plane: turned by `yaw` around Y, then pitched by `tilt` (face up when positive). */
 export function gimbalFrame(yaw: number, tilt: number): MirrorFrame {
@@ -107,7 +107,7 @@ export function opticalScene(
   entities: readonly Entity[],
   signal: (id: string) => Signal,
   position: (entity: Entity) => ReadVec3,
-  held?: Entity,
+  held: readonly Entity[] = [],
   /** Value at a named input of an entity (a gimbal mirror's `tilt`), if linked. */
   input: (id: string, port: string) => Signal = () => undefined,
   /** Turn about the vertical of a body that pivoted (a pushed block, ADR 0151), 0 otherwise. */
@@ -123,7 +123,7 @@ export function opticalScene(
         range: mechanism.range, rgb: SPECTRA.white,
       });
     }
-    if (entity === held) continue;
+    if (held.includes(entity)) continue;
     const centre = [...position(entity)] as Vec3;
     if (mechanism?.type === 'mirror') {
       const curvature = Math.abs(mechanism.curvature ?? 0) >= 0.05 ? mechanism.curvature! : 0;

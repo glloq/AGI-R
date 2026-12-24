@@ -1,0 +1,134 @@
+[
+  {
+    "id": "compteur-rouge",
+    "bpm": 156,
+    "beats": 128,
+    "notes": 1228,
+    "midBytes": 9969,
+    "scoreBytes": 5291,
+    "normal": {
+      "voices": 12,
+      "stolen": 0,
+      "peak": 0.5096,
+      "rms": 0.1053,
+      "duration": 49.231
+    },
+    "eco": {
+      "voices": 12,
+      "stolen": 2,
+      "peak": 0.4735,
+      "rms": 0.0975,
+      "duration": 49.231
+    }
+  },
+  {
+    "id": "cadence-sous-contrainte",
+    "bpm": 138,
+    "beats": 112,
+    "notes": 1120,
+    "midBytes": 9105,
+    "scoreBytes": 4854,
+    "normal": {
+      "voices": 20,
+      "stolen": 0,
+      "peak": 0.6159,
+      "rms": 0.1245,
+      "duration": 48.696
+    },
+    "eco": {
+      "voices": 16,
+      "stolen": 6,
+      "peak": 0.5753,
+      "rms": 0.1122,
+      "duration": 48.696
+    }
+  },
+  {
+    "id": "protocole-de-fuite",
+    "bpm": 174,
+    "beats": 160,
+    "notes": 1655,
+    "midBytes": 13385,
+    "scoreBytes": 6999,
+    "normal": {
+      "voices": 17,
+      "stolen": 0,
+      "peak": 0.679,
+      "rms": 0.135,
+      "duration": 55.172
+    },
+    "eco": {
+      "voices": 17,
+      "stolen": 3,
+      "peak": 0.624,
+      "rms": 0.1239,
+      "duration": 55.172
+    }
+  },
+  {
+    "id": "controle-inopine",
+    "bpm": 112,
+    "beats": 128,
+    "notes": 673,
+    "midBytes": 5529,
+    "scoreBytes": 3154,
+    "normal": {
+      "voices": 16,
+      "stolen": 0,
+      "peak": 0.4885,
+      "rms": 0.0666,
+      "duration": 68.571
+    },
+    "eco": {
+      "voices": 15,
+      "stolen": 0,
+      "peak": 0.4526,
+      "rms": 0.0615,
+      "duration": 68.571
+    }
+  },
+  {
+    "id": "presence-hostile",
+    "bpm": 92,
+    "beats": 128,
+    "notes": 661,
+    "midBytes": 5437,
+    "scoreBytes": 3165,
+    "normal": {
+      "voices": 11,
+      "stolen": 0,
+      "peak": 0.5269,
+      "rms": 0.0974,
+      "duration": 83.478
+    },
+    "eco": {
+      "voices": 11,
+      "stolen": 0,
+      "peak": 0.5051,
+      "rms": 0.0903,
+      "duration": 83.478
+    }
+  },
+  {
+    "id": "calcul-critique",
+    "bpm": 126,
+    "beats": 120,
+    "notes": 980,
+    "midBytes": 7985,
+    "scoreBytes": 4341,
+    "normal": {
+      "voices": 16,
+      "stolen": 0,
+      "peak": 0.494,
+      "rms": 0.0955,
+      "duration": 57.143
+    },
+    "eco": {
+      "voices": 14,
+      "stolen": 0,
+      "peak": 0.4554,
+      "rms": 0.0852,
+      "duration": 57.143
+    }
+  }
+]

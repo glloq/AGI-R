@@ -2,11 +2,12 @@
  * The list of the game's files (docs/184, ADR 0256), written beside the built game: what every
  * game needs, and what only some levels use. The Lab reads it to write a game ready to host with the
  * files its levels use, and nothing else. Deduced from the build itself: a new module, a new row of
- * `runtime/families.ts` or `rendering/visuals.ts`, a new decor lot or poster needs nothing here.
+ * `runtime/families.ts` or `rendering/visuals.ts`, a new object of the kit or poster needs nothing here.
  */
 import { readFileSync } from 'node:fs';
-import { ENGINE_LIST_FILE, ENGINE_LIST_VERSION, decorPart, familyPart, partOfFile, PART_MODULES, visualPart, type EngineList } from '../src/apps/engine-parts.ts';
+import { ENGINE_LIST_FILE, ENGINE_LIST_VERSION, familyPart, objectPart, partOfFile, PART_MODULES, visualPart, type EngineList } from '../src/apps/engine-parts.ts';
 import { MIGRATION_ORDER, SCHEMA_BASE_VERSION } from '../src/content/schema-version.ts';
+import { KIT_OBJECT_MODULE } from './kit-objects.ts';
 
 /** Files of `public/` the game fetches by name; the rest of that folder is the site's own (demos, archives, the Lab's addresses). */
 const PUBLIC_FILES = ['robot/r01-beta.glb', 'robot/r01-vest.glb', 'robot/agi-r-bras.glb'];
@@ -26,12 +27,11 @@ export interface BuiltGame {
   lazy(module: string): readonly string[];
 }
 
-/** The rows of a table of systems: `id: {…load: () => import('./x')…}`, or `12: () => import('./x')` for the decor lots. */
+/** The rows of a table of systems: `id: {…load: () => import('./x')…}`. */
 export function rowsOf(source: string, pattern: RegExp) {
   return [...source.matchAll(pattern)].map(match => ({ id: match[1]!, module: match[2]! }));
 }
 const SYSTEM_ROW = /^ {2}(\w+): \{\n(?:(?! {2}\}).*\n)*? {4}load: \(\) => import\('([^']+)'\)/gm;
-const DECOR_ROW = /^ {2}(\d+): \(\) => import\('([^']+)'\)/gm;
 
 /** Which modules belong to which part, from the repository (`src` : its absolute path, with a slash at the end). */
 export function partModules(src: string): Map<string, string> {
@@ -45,7 +45,6 @@ export function partModules(src: string): Map<string, string> {
   };
   table('runtime/families.ts', SYSTEM_ROW, familyPart);
   table('rendering/visuals.ts', SYSTEM_ROW, visualPart);
-  table('rendering/kit/decor-lots.ts', DECOR_ROW, id => decorPart(Number(id)));
   for (const [part, modules] of Object.entries(PART_MODULES)) for (const module of modules) parts.set(`${src}${module}`, part);
   return parts;
 }
@@ -70,7 +69,9 @@ export function sortFiles(game: BuiltGame, parts: ReadonlyMap<string, string>): 
     }
     return files;
   };
-  const base = reach(game.chunks.filter(chunk => chunk.entry));
+  // Each object of the kit is an entry of its own (`kit-objects.ts`), downloaded by its name: a part.
+  const objects = game.chunks.flatMap(chunk => chunk.modules.flatMap(module => (module.startsWith(KIT_OBJECT_MODULE) ? [{ id: module.slice(KIT_OBJECT_MODULE.length), chunk }] : [])));
+  const base = reach(game.chunks.filter(chunk => chunk.entry && !objects.some(object => object.chunk === chunk)));
   const found = new Map<string, Set<string>>();
   const add = (part: string, files: Iterable<string>) => {
     const kept = found.get(part) ?? new Set();
@@ -83,6 +84,7 @@ export function sortFiles(game: BuiltGame, parts: ReadonlyMap<string, string>): 
     if (!chunk) throw new Error(`Liste des fichiers du jeu : ${module} absent du build.`);
     add(part, reach([chunk]));
   }
+  for (const { id, chunk } of objects) add(objectPart(id), reach([chunk]));
   for (const asset of game.assets) {
     const named = [...new Set(asset.sources.map(partOfFile))];
     if (!named.length || named.includes(undefined)) base.add(asset.file);

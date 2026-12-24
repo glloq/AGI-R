@@ -1,4 +1,4 @@
-import { designProfileLabels, metricDefinition, type MetricId } from './budgets';
+import { designProfileLabels, LEVEL_LIMITS, metricDefinition, type MetricId } from './budgets';
 import { formatPercent, formatValue, usageState, utilisation, type Metric, type UsageState, type UsageSummary } from './metrics';
 import type { AssetImpact, ResourceReport, ScopeReport } from './analysis';
 
@@ -88,11 +88,40 @@ function verdictCore(report: ResourceReport): Verdict {
     return { ...say(state, `le niveau utilise ${formatPercent(level.summary.percent)} du budget « ${profile} ».${room}`),
       ...(worst && report.hasPlan ? { room: worst.id } : {}), ...(metric ? { metric: metric.id } : {}) };
   }
+  // « Too many » only past the limit.
+  const amount = (id: MetricId) => (state === 'over' ? `, ${metricDefinition(id).excess}` : ` en ${metricDefinition(id).plain.toLowerCase()}`);
   if (metric && busiest) {
-    return { ...say(state, `« ${busiest.room.label} » est la salle la plus chargée, ${metricDefinition(metric.id).excess} (${againstBudget(busiest.metric)}).`), room: busiest.room.id, metric: metric.id };
+    return { ...say(state, `« ${busiest.room.label} » est la salle la plus chargée${amount(metric.id)} (${againstBudget(busiest.metric)}).`), room: busiest.room.id, metric: metric.id };
   }
-  if (metric) return { ...say(state, `le niveau a ${metricDefinition(metric.id).excess} (${againstBudget(metric)}).`), metric: metric.id };
+  if (metric) return { ...say(state, `le niveau est chargé${amount(metric.id)} (${againstBudget(metric)}).`), metric: metric.id };
   return say(state, `${formatPercent(level.summary.percent)} du budget « ${profile} ».`);
+}
+
+export interface LimitLine {
+  readonly id: MetricId;
+  /** « Objets par vue ». */
+  readonly name: string;
+  /** « 239 / 250 »; the value alone in the profile Libre. */
+  readonly text: string;
+  /** « Par vue : 239 / 250 objets », for the bar. */
+  readonly short: string;
+  readonly percent: number | null;
+  /** The room where it is highest. */
+  readonly room?: string;
+}
+
+/** The limits of the level as counts (docs/180): what is used, what is allowed, and in which room. */
+export function limitLines(report: ResourceReport): LimitLine[] {
+  return LEVEL_LIMITS.map(({ id, short, unit }) => {
+    const definition = metricDefinition(id);
+    const metric = report.level.metrics.find(item => item.id === id)!;
+    // An estimate, to the hundred: the last figures would only move.
+    const value = metric.provenance === 'estimated' && metric.value !== null ? Math.round(metric.value / 100) * 100 : metric.value;
+    const text = `${metric.provenance === 'estimated' ? '≈ ' : ''}${formatValue(value, 'count')}${metric.budget === undefined ? '' : ` / ${formatValue(metric.budget, 'count')}`}`;
+    const room = definition.reach === 'scenario' && report.hasPlan && metric.value !== null
+      ? report.rooms.find(item => item.metrics.some(entry => entry.id === id && entry.value === metric.value)) : undefined;
+    return { id, name: definition.plain, text, short: `${short}${text} ${unit}`, percent: utilisation(metric.value, metric.budget), ...(room ? { room: room.label } : {}) };
+  });
 }
 
 export interface ElementCost {

@@ -6,14 +6,38 @@ import { authorTextures } from './author-textures';
 const files = import.meta.glob<string>('../content/images/*.png', { query: '?url', import: 'default', eager: true });
 const loaded = new Map<string, Promise<HTMLCanvasElement | undefined>>();
 
+/** False once this browser failed to read an AVIF: the next small posters come in WebP at once. */
+let avif = true;
+
+async function download(url: string) {
+  const response = await fetch(url);
+  return response.ok ? response.blob() : undefined;
+}
+
+/** The small copy of a poster: AVIF, or WebP where the browser cannot read it. */
+async function smallPoster(id: string, url: string) {
+  if (avif) {
+    const blob = await download(url);
+    if (!blob) return undefined;
+    try {
+      return await createImageBitmap(blob);
+    } catch {
+      avif = false;
+    }
+  }
+  const webp = (await import('../content/poster-webp')).posterWebpUrl(id);
+  const blob = webp && await download(webp);
+  return blob ? createImageBitmap(blob) : undefined;
+}
+
 async function loadBundled(id: string, small: boolean) {
   // Affiches: their list and files load with them, never with the game (docs/59 § 7 ter).
   const image = bundledImage(id) ?? (POSTER_ID.test(id) ? (await import('../content/poster-library')).poster(id, small) : undefined);
   const url = image && (files[`../content/images/${image.file}`] ?? (POSTER_ID.test(id) ? (await import('../content/poster-library')).posterUrl(id, small) : undefined));
   if (!image || !url) return undefined;
-  const response = await fetch(url);
-  if (!response.ok) return undefined;
-  const bitmap = await createImageBitmap(await response.blob());
+  const blob = small ? undefined : await download(url);
+  const bitmap = small ? await smallPoster(id, url) : blob && await createImageBitmap(blob);
+  if (!bitmap) return undefined;
   // The manifest is the contract: a file of another size is refused (never stretched silently).
   if (bitmap.width !== image.width || bitmap.height !== image.height) {
     bitmap.close();

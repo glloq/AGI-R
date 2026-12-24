@@ -1,7 +1,7 @@
 import { musicSeconds, type Music, type MusicInstrument } from '../../content/music';
 import { readNotes, type MusicNote } from '../../content/music-notes';
 import type { PcmCache } from '../pcm-cache';
-import { FULL, LIGHT, makeSample, takeOf, type Grain, type Take } from './instruments';
+import { FULL, LIGHT, makeSample, sampleShape, takeOf, type Grain, type Take } from './instruments';
 
 /** The music heard where R-01 stands: which one, how loud, and where it is in its piece. */
 export interface MusicLevel {
@@ -122,7 +122,7 @@ export class MusicEngine {
     const buffers = new Map<string, { buffer: AudioBuffer; loopStart: number }>();
     for (const take of takesOf(music, grain)) {
       let buffer = this.cache.get(take.key);
-      let loopStart = 0.04;
+      const { settle, rate } = sampleShape(take.instrument, take.hz, grain);
       if (!buffer) {
         const work = makeSample(take.instrument, take.hz, grain);
         let step = work.next();
@@ -133,13 +133,12 @@ export class MusicEngine {
           step = work.next();
         }
         const sample = step.value;
-        loopStart = sample.loopStart;
         buffer = this.context.createBuffer(1, sample.data.length, sample.rate);
         buffer.getChannelData(0).set(sample.data);
         this.cache.put(take.key, buffer, 'room');
       }
       holds.push(this.cache.hold(take.key));
-      buffers.set(take.key, { buffer, loopStart });
+      buffers.set(take.key, { buffer, loopStart: settle / rate });
     }
     this.making = '';
     for (const release of this.holds) release();

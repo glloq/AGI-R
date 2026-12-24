@@ -250,3 +250,118 @@ test.each([['animations réduites', true], ['foulée vivante (RIG-17)', false]])
     robot.dispose();
   }
 }, 120000);
+test('RIG-20 : la descente de face pose un pied puis l’autre, sur les marches, et rejoint la pose de sol plat à chaque marche', () => {
+  const pose = newStairPose();
+  const stand = TREAD - 0.205 - 0.01;
+  // From tread `step` + 1 to tread `step`, facing down: `ahead` and `pitch` in the robot's frame.
+  for (let step = 0; step < STEPS; step++) {
+    for (const [at, height] of [[1 - 1e-6, step + 1], [1e-6, step]] as const) {
+      const out = stairWalk(FLIGHT, stand + (step - 1 + at) * TREAD, height * RISER, pose, 1, true)!;
+      for (const value of [out.hull.lift, out.hull.ahead, ...out.feet.flatMap(foot => [foot.up, foot.ahead, foot.pitch])]) expect(value).toBeCloseTo(0, 4);
+    }
+    for (let i = 1; i < 60; i++) {
+      const u = i / 60;
+      const at = stairWalk(FLIGHT, stand + (step - u) * TREAD, (step + 1) * RISER, pose, 1, true)!;
+      for (const foot of at.feet) {
+        // The bottom of the track never cuts the line of the nosings while it swings.
+        const place = foot.ahead + u * TREAD;
+        expect(place).toBeGreaterThan(-1e-9);
+        expect(place).toBeLessThan(TREAD + 1e-9);
+        expect(foot.up).toBeGreaterThan(-RISER - 1e-9);
+        expect(foot.pitch).toBeLessThan(1e-9);
+        if (foot.pitch < -0.99 * Math.atan2(RISER, TREAD)) expect(foot.up + place * RISER / TREAD).toBeGreaterThan(0.051);
+      }
+      // One foot at least stands flat on a tread.
+      expect(at.feet.some(foot => Math.abs(foot.pitch) < 1e-9)).toBe(true);
+    }
+  }
+});
+
+test.each([
+  ['17 cm, animations réduites', true, RISER, TREAD, false],
+  ['17 cm, foulée vivante', false, RISER, TREAD, false],
+  ['17 cm, turbo', false, RISER, TREAD, true],
+  ['20 cm', true, 0.2, 0.34, false],
+  ['12 cm', true, 0.12, 0.284, false],
+])('RIG-20 : en jeu, l’humanoïde descend de face en marchant, puis remonte à reculons, genoux attachés, %s', async (_, calm, riser, tread, boost) => {
+  const bytes = readFileSync(`public/${BETA_ROBOT_FILE}`);
+  const gltf = await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
+  const robot = new BetaRobot(gltf.scene);
+  const inner = robot as unknown as { tracks: { position: { y: number; z: number }; rotation: { x: number } }[]; chassis: { position: { y: number } }; walkMiss: number };
+  const h = riser * STEPS, run = tread * STEPS;
+  const base = stairRoom('humanoid') as { entities: { id: string; position: number[]; size: number[]; riser?: number }[] };
+  const volee = base.entities.find(entity => entity.id === 'volee')!, palier = base.entities.find(entity => entity.id === 'palier')!;
+  Object.assign(volee, { position: [0, h / 2, FOOT - run / 2], size: [1.4, h, run], riser });
+  Object.assign(palier, { position: [0, h / 2, FOOT - run - 1.1], size: [1.4, h, 2.2] });
+  const world = new World({ ...base, spawn: [0, h, FOOT - run - 1.2], spawnHeading: 180 } as never);
+  const suspension = new SuspensionRig();
+  const real = performance.now.bind(performance);
+  let clock = 1000;
+  performance.now = () => clock;
+  try {
+    robot.restless(calm);
+    robot.mode('humanoid');
+    robot.snap();
+    const image = (throttle: number) => {
+      world.drive(throttle, 0, 1 / 30, boost);
+      clock += 1000 / 30;
+      const pose = suspension.update(world, clock);
+      const flight = world.stairsUnder();
+      const walks = flight ? robot.climb(flight, flight.along, flight.height, 1, flight.facing < 0) : (robot.climb(undefined), false);
+      robot.setPose(pose);
+      robot.update(world.player, world.heading, world.motion.spin);
+      robot.crouch(0);
+      robot.holdObject(false);
+      robot.deploy(false);
+      robot.express(NEUTRAL_MOOD);
+      robot.mode(world.body.mode);
+      robot.pointHead(world.body.head, 0, 0, 0);
+      robot.walkLegs();
+      return walks;
+    };
+    for (let i = 0; i < 10; i++) image(0);
+    const rest = inner.tracks.map(track => track.position.y);
+    const ride = (throttle: number, done: () => boolean) => {
+      const seen = { walked: 0, far: 0, planted: 0, apart: 0, miss: 0, off: 0, jump: 0 };
+      let last: number | undefined;
+      for (let i = 0; i < 30 * 20 && !done(); i++) {
+        const before = world.player[2];
+        const walks = image(throttle);
+        if (!walks) { last = undefined; continue; }
+        seen.walked++;
+        seen.far += Math.abs(world.player[2] - before);
+        seen.miss = Math.max(seen.miss, inner.walkMiss);
+        const hull = world.player[1] + inner.chassis.position.y;
+        if (last !== undefined) seen.jump = Math.max(seen.jump, Math.abs(hull - last));
+        last = hull;
+        seen.apart = Math.max(seen.apart, Math.abs(inner.tracks[0]!.position.z - inner.tracks[1]!.position.z));
+        for (const [index, track] of inner.tracks.entries()) {
+          if (Math.abs(track.rotation.x) > 1e-6) continue;
+          const top = (world.player[1] + track.position.y - rest[index]!) / riser;
+          seen.off = Math.max(seen.off, Math.abs(top - Math.round(top)) * riser);
+          seen.planted++;
+        }
+      }
+      return seen;
+    };
+    const down = ride(1, () => world.player[2] > FOOT + 0.7);
+    expect(world.player[1]).toBeCloseTo(0, 3);
+    for (let i = 0; i < 45; i++) image(0);
+    const up = ride(-1, () => world.player[2] < FOOT - run - 0.6);
+    expect(world.player[1]).toBeCloseTo(h, 3);
+    // Each thigh turns with its own leg: a part of its own, a bone of the same skin (no draw call).
+    for (const side of ['L', 'R']) expect(robot.group.getObjectByName(`PIVOT_hip_${side}_mesh`)?.parent?.name).toBe(`PIVOT_hip_${side}`);
+    for (const seen of [down, up]) {
+      // Walked over the whole flight, whatever the speed.
+      expect(seen.far).toBeGreaterThan(run - tread);
+      expect(seen.miss).toBeLessThan(1e-4);
+      expect(seen.off).toBeLessThan(1e-3);
+      expect(seen.planted).toBeGreaterThan(seen.walked * 0.9);
+      // The feet really part: most of a tread between them.
+      expect(seen.apart).toBeGreaterThan(tread * 0.9);
+    }
+  } finally {
+    performance.now = real;
+    robot.dispose();
+  }
+}, 120000);

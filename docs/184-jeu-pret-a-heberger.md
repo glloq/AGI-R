@@ -25,7 +25,7 @@ L'export demande le Lab en ligne (ou `npm run build` puis `npm run preview`) : a
 
 ## Seulement ce que les niveaux utilisent
 
-- Le build du jeu écrit `engine-files.json` (`tools/engine-files.ts`) : les fichiers de tous les jeux, puis ceux de chaque partie. La liste se déduit du build : chaque rangée de `runtime/families.ts` et `rendering/visuals.ts`, chaque lot de décor, chaque affiche est une partie, sans rien à tenir à jour.
+- Le build du jeu écrit `engine-files.json` (`tools/engine-files.ts`) : les fichiers de tous les jeux, puis ceux de chaque partie. La liste se déduit du build : chaque rangée de `runtime/families.ts` et `rendering/visuals.ts`, chaque objet de la bibliothèque (un fichier par objet, docs/153), chaque affiche est une partie, sans rien à tenir à jour.
 - `src/apps/engine-parts.ts` ajoute les parties hors de ces registres : bornes, mini-jeux, écran des terminaux, interface et voix des IA, camisole, bras jaune.
 - Le Lab choisit les parties avec les règles du jeu lui-même (`partsOf`, `src/apps/hosted-game.ts`). Un fichier qu'aucune partie ne réclame va dans tous les jeux : un oubli coûte du poids, jamais un niveau cassé.
 

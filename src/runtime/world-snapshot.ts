@@ -5,7 +5,7 @@ import { capabilityIds } from '../content/level-settings';
 import { robotModeIds, type RobotModeId } from '../content/robot-modes';
 import { capabilityStatesSchema } from './capabilities';
 import { projectorSchema, type PhotoContent, type ProjectorChange } from './projector-state';
-import { reactionStateSchema } from './reactions';
+import { reactionStateSchema } from './reaction-state';
 import { terminalsStateSchema } from './terminals-state';
 import { artworkIds } from '../content/surface-materials';
 import { ZIA_LIMITS, ziaMoods } from '../content/zia';
@@ -79,6 +79,8 @@ export const worldSnapshotSchema = z.strictObject({
     angles: z.record(id, finite),
     /** The hand, or hands, that hold `held` (lot MAINS-1); absent with nothing held, and in older snapshots. */
     by: z.optional(z.enum(['L', 'R', 'both'])),
+    /** The thing taken before `held`, in the other hand (lot MAINS-2); absent with one thing or none. */
+    first: z.optional(z.strictObject({ held: id, pickupHeading: finite, by: z.enum(['L', 'R', 'both']) })),
   }),
   blocks: z.record(id, position),
   /** Velocities of the awake blocks (ADR 0132: gliding, falling, sliding); absent: all at rest. */
@@ -255,7 +257,8 @@ export type WorldAction =
   | { readonly type: 'console'; readonly entity: string; readonly op: 'power-on' | 'power-off' | 'eject' | 'insert'; readonly item?: string }
   /** Arms out or stowed (R, RIG-12); without `out`, the other way round. The gripper needs them out. */
   | { readonly type: 'arms'; readonly out?: boolean }
-  | { readonly type: 'grip' }
+  /** G: takes the thing in front with a free hand, else puts the last one down; `entity`: that thing, taken or put down (MAINS-2). */
+  | { readonly type: 'grip'; readonly entity?: string }
   | { readonly type: 'rotate-grip'; readonly direction: -1 | 1 }
   /**
    * Older replays only: a projected photo reaching a reader. World now finds the reader itself

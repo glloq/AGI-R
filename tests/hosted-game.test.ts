@@ -4,6 +4,7 @@ import { embedLine, engineFilesOf, folderAddress, hostedGame, hostedPage, partsO
 import { ENGINE_LIST_VERSION, partOfFile, type EngineList } from '../src/apps/engine-parts';
 import { AI_README_FILE, addLevel, compileDraft, draftFromZip, emptyDraft } from '../src/content/campaign-draft';
 import { complexeRoom } from '../src/content/maps/complexe';
+import { usineRoom } from '../src/content/maps/usine';
 import { n1Room } from '../src/content/maps/une-piece';
 import { posters } from '../src/content/poster-library';
 import { ROOM_SCHEMA_VERSION } from '../src/content/room';
@@ -11,6 +12,7 @@ import { readRoom } from '../src/content/room-migrations';
 import { visuals } from '../src/rendering/visuals';
 import { families } from '../src/runtime/families';
 import { partModules, sortFiles, type BuiltGame } from '../tools/engine-files';
+import { KIT_OBJECT_MODULE } from '../tools/kit-objects';
 
 /** A game ready to host (docs/184, ADR 0256). */
 const text = (bytes: Uint8Array | undefined) => new TextDecoder().decode(bytes);
@@ -24,37 +26,40 @@ const compile = (room: unknown, title = 'Mon jeu') => compileDraft(addLevel(empt
 describe('liste des fichiers du jeu', () => {
   const parts = partModules(`${process.cwd()}/src/`);
 
-  it('reconnaît chaque système et chaque lot de décor du dépôt', () => {
+  it('reconnaît chaque système et chaque affiche du dépôt, grande ou petite', () => {
     const named = new Set(parts.values());
     for (const id of families.ids) expect(named).toContain(`family:${id}`);
     for (const id of visuals.ids) expect(named).toContain(`visual:${id}`);
-    expect([...named].filter(part => part.startsWith('decor:')).length).toBeGreaterThan(30);
-    for (const poster of posters) expect(partOfFile(`src/content/images/small/${poster.file}`)).toBe(partOfFile(`src/content/images/${poster.file}`));
+    for (const { file } of posters) for (const small of [`small/${file}`, `small-avif/${file.replace(/webp$/, 'avif')}`]) {
+      expect(partOfFile(`src/content/images/${small}`)).toBe(`image:${file.replace('.webp', '')}`);
+    }
   });
 
   it('met dans tous les jeux ce qu’aucune partie ne réclame, et à part ce que seule une partie atteint', () => {
     const chunk = (file: string, modules: string[], imports: string[] = [], entry = false) => ({ file, modules, imports, entry });
     const game: BuiltGame = {
       chunks: [chunk('game.js', ['/game'], ['engine.js'], true), chunk('engine.js', ['/engine']), chunk('slime.js', ['/slime'], ['shared.js', 'engine.js']), chunk('laser.js', ['/laser'], ['shared.js']),
-        chunk('shared.js', ['/shared']), chunk('drop.js', ['/drop']), chunk('menu.js', ['/menu'])],
+        chunk('shared.js', ['/shared']), chunk('drop.js', ['/drop']), chunk('menu.js', ['/menu']),
+        chunk('kit/desk.js', [`${KIT_OBJECT_MODULE}desk`, '/wood'], ['shared.js', 'engine.js'], true)],
       assets: [{ file: 'a.css', sources: [] }, { file: 'p.webp', sources: ['src/content/images/poster-pause.webp'] }],
       lazy: module => ({ '/engine': ['/slime', '/laser', '/menu'], '/slime': ['/drop'] })[module] ?? [],
     };
     expect(sortFiles(game, new Map([['/slime', 'slimes'], ['/laser', 'laser']]))).toEqual({
       base: ['a.css', 'engine.js', 'game.js', 'menu.js'],
-      parts: { 'image:poster-pause': ['p.webp'], laser: ['laser.js', 'shared.js'], slimes: ['drop.js', 'shared.js', 'slime.js'] },
+      parts: { 'image:poster-pause': ['p.webp'], laser: ['laser.js', 'shared.js'], 'object:desk': ['kit/desk.js', 'shared.js'], slimes: ['drop.js', 'shared.js', 'slime.js'] },
     });
     expect(() => sortFiles(game, new Map([['/absent', 'x']]))).toThrow(/absent du build/);
   });
 });
 
 describe('parties du moteur qu’un niveau utilise', () => {
-  it('une pièce vide n’emporte ni jeux, ni bornes, ni affiches ; Complexe emporte ce qu’elle montre', async () => {
+  it('une pièce vide n’emporte ni jeux, ni bornes, ni affiches ; Complexe et l’usine emportent ce qu’elles montrent', async () => {
     const empty = partsOf((await compile(n1Room())).rooms);
     expect(empty).toContain('visual:capsule');
     expect([...empty].filter(part => /^(games|arcade|zia|arm|vest|terminals|image:|family:(slimes|photo))/.test(part))).toEqual([]);
     const full = partsOf((await compile(complexeRoom())).rooms);
-    for (const part of ['games', 'arcade', 'zia', 'family:animation', 'family:ai']) expect(full).toContain(part);
+    for (const part of ['games', 'zia', 'family:animation', 'family:ai']) expect(full).toContain(part);
+    expect(partsOf([usineRoom()])).toContain('arcade');
     expect([...full].some(part => part.startsWith('image:poster-'))).toBe(true);
     expect(partsOf([], { laser: 'start' } as never)).toContain('family:laser');
   });

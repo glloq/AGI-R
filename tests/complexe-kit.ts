@@ -1,5 +1,6 @@
 // Helpers of the tests of Complexe (docs/90 CF-3): place, settle and drive R-01 in the map.
 import { complexeRoom } from '../src/content/maps/complexe';
+import { complexeValidesRoom } from './fixtures/maps/complexe-valides';
 import { roomSchema } from '../src/content/room-migrations';
 import { withRobotStart } from '../src/apps/robot-settings';
 import type { World } from '../src/runtime/world';
@@ -13,6 +14,8 @@ export const settle = (world: World, seconds = 0.5) => { for (let t = 0; t < sec
 
 /** Complexe with R-01 set straight on the floor (« Directement en mode robot »), for the tests of its rooms. */
 export const direct = () => roomSchema.parse(withRobotStart(complexeRoom(), 'direct'));
+/** The same with what greg has validated put back: lift, film, arcade cabinets, wear, sealed store (docs/178). */
+export const directValides = () => roomSchema.parse(withRobotStart(complexeValidesRoom(), 'direct'));
 export const drive = (world: World, route: readonly (readonly [number, number])[], until?: () => boolean) => {
   for (const [tx, tz] of route) {
     for (let i = 0; i < 600; i++) {

@@ -265,7 +265,12 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     if (lifecycle.signal.aborted) return;
     options.boot?.step('Décor et modèles du niveau');
     // What the visit's rooms are drawn with, before the first one: entering a room never waits.
-    await loadRoomLots(journey.roomDocuments);
+    try {
+      await loadRoomLots(journey.roomDocuments, true);
+    } catch {
+      reportBoot(stage, { state: 'error', text: 'Un objet du niveau n’a pas pu être téléchargé. Vérifiez la connexion, puis réessayez.' });
+      return;
+    }
     if (lifecycle.signal.aborted) return;
     // Behind the Neural Boot: the room's surface pictures painted one by one (BOOT-1), then the
     // mini-world moves a moment before the room's construction freezes it.
