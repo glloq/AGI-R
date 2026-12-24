@@ -6,6 +6,7 @@ import type * as MachineKit from './machine-kit';
 import type * as AiKit from './ai-kit';
 import type { Slimes } from './slimes';
 import type { PartFlow } from './part-flow';
+import type { Gripper } from './gripper';
 import { PART_MECHANISM } from '../content/parts';
 import type * as LaserKit from './laser';
 import { OPTICAL_TYPES } from './optics/has-optics';
@@ -40,6 +41,8 @@ export interface MechanismFamilies {
   readonly ai: typeof AiKit;
   /** Laser shots (docs/165): R-01's own, and those of the objects that fire. */
   readonly laser: typeof LaserKit;
+  /** R-01's hands (lot MAINS-1): what it holds, with which hand, and where the things it put down are. */
+  readonly hands: typeof Gripper;
 }
 export type FamilyId = keyof MechanismFamilies;
 
@@ -108,6 +111,12 @@ export const families = new Systems<MechanismFamilies>({
     load: () => import('./ai-kit'),
     // An AI that writes or answers (a reaction, a dialogue, a terminal's node), or its settings.
     needs: ({ level, text }) => listed(level.dialogues) || /"(do|type)":"(zia|zia-network|dialogue)"|"zia(Keywords|Replies|Network)":/.test(text),
+  },
+  hands: {
+    label: 'mains de R-01',
+    load: () => import('./gripper').then(module => module.Gripper),
+    // A thing to take, in the room or carried by a belt: without any, there is nothing to hold.
+    needs: ({ text }) => /"grippable":true/.test(text),
   },
 });
 

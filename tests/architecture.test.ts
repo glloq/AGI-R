@@ -145,6 +145,15 @@ test('le moteur des terminaux est une famille chargée à la demande par le jeu 
   expect(staticClosure('src/game.ts', { dynamic: true })).toContain('runtime/terminal-engine.ts');
 });
 
+test('les mains de R-01 sont une famille chargée à la demande par le jeu (lot MAINS-1, docs/153)', () => {
+  const initial = staticClosure('src/game-runtime.ts');
+  // What the world and the drawn robot read of the hands without their code: three constants of `runtime/robot.ts`.
+  expect(initial).not.toContain('runtime/gripper.ts');
+  expect(staticClosure('src/game.ts', { dynamic: true })).toContain('runtime/gripper.ts');
+  // The drawn robot, loaded after the first frame, does not bring them either.
+  expect(staticClosure('src/rendering/robot-beta.ts')).not.toContain('runtime/gripper.ts');
+});
+
 test('le jeu a son Neural Boot, le Studio et le Lab leur petite fenêtre de chargement (docs/154)', () => {
   // The game has the redirection of the former Studio links (lot G10) and, over the classic screen
   // (compact card, fallback), the host of its Neural Boot (lot NB).

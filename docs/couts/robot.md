@@ -5,5 +5,6 @@
 - **Déjà fait (ne pas refaire)** : OP-4 (allocations par pas) ; dessin de la capsule à la demande (ADR 0148) ; caisses et plaques en famille à la demande (ADR 0151).
 - **RIG-13** (2026-12-22) : bras sortis vivants, ~0,07 ms par image où ils bougent, 0 appel de dessin ; gestes au repos < 20 % des images, aucun après 60 s.
 - **CONSO-1** (2026-12-22) : consommation par forme et crans sous la batterie, 0 appel de dessin, page écrite seulement quand le cran change.
+- **MAINS-1** (2026-12-24) : les mains (`runtime/gripper.ts`) sont une famille à la demande, 0,84 ko gz, chargée seulement par une salle qui a un objet à prendre ; démarrage du jeu 428,3 → 428,1 ko gz. Rien par pas ni par image en plus. Sous les 3 ko de docs/153 (règle 5) tant que les lots MAINS suivants n'y ont pas mis leurs règles.
 - **Pistes restantes** : photo du robot (`robot-photo.ts`) chargée à la première photo (~3 ko, faible) ; refaire `bench:physics` après P-2b / P-3 (plateformes, pièges) : non mesuré.
 - **Revu le** : 2026-12-09.
