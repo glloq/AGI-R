@@ -80,3 +80,51 @@ test('Sons › Ajouter : une musique de fond posée sur le plan joue la musique 
   await editMode(page).click();
   await expect(canvas).toHaveAttribute('data-music', /^(?!none$)/, { timeout: 30_000 });
 });
+
+test('Sons › Musique : une musique prête cherchée, écoutée, puis choisie en un clic', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  const asked: string[] = [];
+  page.on('request', request => { if (/\.mid(\?|$)/.test(request.url())) asked.push(request.url()); });
+  await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
+  const dock = page.locator(hooks.sons.dock);
+  await expect(dock).toBeVisible({ timeout: 25_000 });
+  await dock.locator('.sound-pins button[aria-label="Musique de l’accueil"]').click();
+  const panel = page.locator('[data-panel="right"] [data-music-panel]');
+  const tunes = panel.locator('[data-tunes]');
+  await tunes.locator(':scope > summary').click();
+  await expect(tunes.locator('[data-tune-use="all"] small')).toHaveText('154');
+  await expect(tunes.locator('[data-tune-mood]')).toHaveCount(20);
+  await expect(tunes.locator('[data-tune-pick]')).toHaveCount(0);
+  await tunes.locator('[data-tune-search]').fill('ENIGME calcul');
+  await expect(tunes.locator('[data-tune-pick]')).toHaveCount(1);
+  expect(asked).toEqual([]);
+
+  // Heard: one file asked, nothing in the level.
+  const listen = tunes.locator('[data-tune-listen="calcul-critique"]');
+  await listen.click();
+  await expect(listen).toHaveAttribute('aria-pressed', 'true');
+  await expect(panel.locator('.music-title')).toHaveText('La ronde de nuit');
+  await expect(panel.locator('[data-music-play]')).toHaveAttribute('aria-pressed', 'false');
+  await expect(tunes.locator('[data-tune-search]')).toHaveValue('ENIGME calcul');
+  await listen.click();
+  await expect(listen).toHaveAttribute('aria-pressed', 'false');
+
+  // Chosen: in the level with its arrangement, heard at once, undone in one step.
+  await tunes.locator('[data-tune-pick="calcul-critique"]').click();
+  await expect(panel.locator('.music-title')).toHaveText('Calcul critique');
+  await expect(panel.locator('[data-music-loop]')).toHaveValue('loop');
+  await expect(panel.locator('[data-music-play]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(tunes.locator('[data-tune-pick="calcul-critique"]')).toHaveAttribute('aria-pressed', 'true');
+  expect(asked).toHaveLength(1);
+  await page.locator('[data-edit-undo]').click();
+  await expect(panel.locator('.music-title')).toHaveText('La ronde de nuit');
+
+  // A signal plays once: no loop, and its button comes back by itself.
+  await tunes.locator('[data-tune-search]').fill('');
+  await tunes.locator('[data-tune-use="une-fois"]').click();
+  await expect(tunes.locator('[data-tune-mood]')).toHaveCount(13);
+  await tunes.locator('[data-tune-mood="Validation"] > summary').click();
+  await tunes.locator('[data-tune-pick="rx-midi-ok-retro"]').click();
+  await expect(panel.locator('[data-music-loop]')).toHaveValue('once');
+  await expect(panel.locator('[data-music-play]')).toHaveAttribute('aria-pressed', 'false', { timeout: 10_000 });
+});

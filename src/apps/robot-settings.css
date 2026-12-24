@@ -12,7 +12,8 @@
 .robot-capabilities { display: grid; gap: 3px; }
 .robot-capability-legend { margin: 0; color: var(--muted); font-size: 12px; text-align: right; }
 .robot-capability { display: grid; grid-template-columns: 26px minmax(0, 1fr) 24px 24px; gap: 0 5px; align-items: center; position: relative; }
-.robot-capability .level-capability-icon { width: 26px; height: 26px; }
+.object-settings .robot-capability .level-capability-icon { width: 26px; height: 26px; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; cursor: pointer; }
+.object-settings .robot-capability .level-capability-icon:focus-visible { outline: 2px solid var(--accent); }
 .object-settings .robot-capability > label:not(.robot-capability-flag) { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 5px; align-items: center; margin: 0; font-size: 12px; }
 .object-settings .robot-capability select { width: 100%; height: 26px; margin: 0; padding: 0 4px; font-size: 12px; }
 .object-settings .robot-capability-flag { position: relative; display: grid; place-items: center; justify-content: stretch; width: 24px; height: 26px; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 4px; color: var(--muted); font-size: 13px; font-weight: 700; }

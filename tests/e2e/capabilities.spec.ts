@@ -73,3 +73,21 @@ test('Studio : les réglages du robot (inspecteur) règlent une capacité, expor
   await page.keyboard.press('f');
   await expect(page.locator('[data-status]')).toContainText('Lampe : désactivé dans cette salle');
 });
+
+test('un nouveau niveau part sans capacité ; un clic sur l’icône en active une (OPTIM-8)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('./studio/?page=studio&scene=vide&edit=1');
+  await expect(page.locator('[data-edit-mode]')).toHaveAttribute('aria-pressed', 'true', { timeout: 60_000 });
+  const robot = await openRobotSettings(page);
+  const group = robot.locator('[data-robot-group="capabilities"]');
+  await expect(group.locator('> summary')).toHaveText('Capacités (aucune activée)');
+  // Open at once: nothing to unfold before the click.
+  const jump = group.locator('[data-capability-icon="jump"]');
+  await expect(jump).toHaveAttribute('aria-pressed', 'false');
+  await jump.click();
+  await expect(jump).toHaveAttribute('aria-pressed', 'true');
+  await expect(group.locator('[data-capability-state="jump"]')).toHaveText('Au départ : prête');
+  await expect(group.locator('> summary')).toHaveText('Capacités (1 activée)');
+  await jump.click();
+  await expect(group.locator('> summary')).toHaveText('Capacités (aucune activée)');
+});

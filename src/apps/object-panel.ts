@@ -37,7 +37,7 @@ import { SOUND_LOOPS, type SoundLoopKind } from '../content/sound-loops';
 import { levelReview, reviewCount, withHold } from '../content/level-review';
 import type { LogicOpen } from '../content/level-logic';
 import type { LevelTab } from './level-dialog';
-import { LASER_GIVEN, robotSettings, withLaser } from './robot-settings';
+import { GIVEN, robotSettings, withCapability } from './robot-settings';
 
 /** « À vérifier » of the room overview: this many issues, then « Tout voir ». */
 const ROOM_CHECKS = 4;
@@ -974,12 +974,13 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         give.onclick = () => { if (editor.commit(withHold(room, hold))) void render(true); };
         item.append(' ', give);
       }
-      if (issue.fix === 'laser') {
-        const give = el('button', { type: 'button', className: 'link-button', title: 'Capacité « Tir laser » au départ (réglages du robot)' }, 'Donner le laser à R-01');
-        give.dataset.levelFix = 'laser';
+      if (issue.fix && issue.fix !== 'palette') {
+        const { fix } = issue;
+        const give = el('button', { type: 'button', className: 'link-button', title: `Capacité « ${capabilityLabels[fix]} » au départ (réglages du robot)` }, GIVEN[fix].label);
+        give.dataset.levelFix = fix;
         give.onclick = () => {
-          if (!editor.commit(withLaser(room))) return;
-          editor.report(LASER_GIVEN);
+          if (!editor.commit(withCapability(room, fix))) return;
+          editor.report(GIVEN[fix].done);
           // The pressed button would hold its panel: the line it has just settled goes now.
           void render(true);
         };
