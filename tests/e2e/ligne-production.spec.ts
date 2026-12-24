@@ -82,6 +82,9 @@ test('Options et branchements : une armoire, un point relié à une borne en un 
   // A stopper before it, that serves it at once; its own sheet says which machine it waits for.
   await options.locator('[data-add-stopper]').click();
   await expect(options.locator('[data-add-stopper]')).toHaveAttribute('aria-pressed', 'true');
+  // No room for its belt to climb: it says what is missing.
+  await options.locator('[data-add-drop]').click();
+  await expect(options.locator('[role="status"]')).toContainText('Il manque');
   await selectEntity(page, 'verin-presse');
   await expect(page.locator('[data-panel="right"] [data-parts="feeds"]')).toHaveValue('presse');
   await selectEntity(page, 'presse');

@@ -679,6 +679,17 @@ export class PartFlow {
     return next < 0 || past[1] - part.size / 2 - top > LIP * 2;
   }
 
+  /** Past the end of its belt, over a lower one: only once its place there is free, so that no piece hangs in the air. */
+  private lands(part: Part, index: number, belt: Belt, axis: 0 | 2) {
+    const { probe } = this;
+    if (Math.abs(probe[axis] - this.host.position(belt.entity)[axis]!) <= belt.entity.size[axis] / 2 || this.stations.some(({ entity }) => this.openAbove(entity, probe))) return true;
+    const { top, belt: next } = this.under(probe[0], probe[2], probe[1], part.size);
+    const falls = probe[1] - part.size / 2 - top;
+    if (next < 0 || falls <= LIP * 2) return true;
+    const way: Position = [part.size, falls + part.size, part.size], middle: Position = [probe[0], probe[1] - falls / 2, probe[2]];
+    return !this.parts.some((other, k) => k !== index && other.state !== 'waiting' && other.state !== 'arm' && this.meets(other, middle, way));
+  }
+
   private meets2(volume: Entity, at: Readonly<Position>, size: number) {
     const place = volume.position;
     return ([0, 1, 2] as const).every(axis => Math.abs(place[axis] - at[axis]) < (volume.size[axis] + size) / 2 - 1e-6);
@@ -713,7 +724,7 @@ export class PartFlow {
     }
     probe[0] = part.at[0]; probe[1] = part.at[1]; probe[2] = part.at[2];
     probe[axis] += stride;
-    const why = this.busyAhead(part, axis, stride) ? 'turn' : this.awaited(part, belt, axis, stride) ? 'solid' : go();
+    const why = this.busyAhead(part, axis, stride) ? 'turn' : this.awaited(part, belt, axis, stride) ? 'solid' : this.lands(part, index, belt, axis) ? go() : 'turn';
     part.ended = why === 'solid';
     part.time = why ? part.time + seconds : 0;
     if (!moved) return false;

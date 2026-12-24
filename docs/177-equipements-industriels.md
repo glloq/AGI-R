@@ -8,7 +8,7 @@ Les 35 équipements de « Ligne de production » et « Palettes » ont été reg
 
 - **Bon partout** : dos plat pour l'armoire, points d'usage posés avec la machine, bande du tapis à 50 cm, allure low poly.
 - **Refait** : la « Butée de retenue », une simple plaque sous un cadre, devient le vérin stoppeur.
-- **À faire ensuite** : les arrivées de tapis. Seul le broyeur est nourri par le dessus.
+- **Ajouté** : l'arrivée en hauteur. Seul le broyeur de l'Usine était nourri par le dessus, à la main.
 
 ## Vérin stoppeur et appel de pièce (lot 40)
 
@@ -34,6 +34,18 @@ Sur une vraie ligne, chaque machine dit à celle d'avant qu'elle est prête (SME
 
 Exemples : la soudure de l'atelier des cubes (il remplace une zone et deux blocs logiques), la presse et la peinture de l'Usine.
 
-## Limite
+## Arrivée en hauteur (lot 41)
 
-Il s'installe sur un tapis droit et plat, avec 60 cm libres avant la machine.
+« + Arrivée en hauteur », dans la fiche d'une machine, fait monter son tapis : les pièces tombent du bout dans la trémie du broyeur, ou de 90 cm devant une autre machine (et devant son vérin). Le même bouton remet le tapis à plat.
+
+- Trois tronçons ordinaires (`content/line-drop.ts`) : arrivée, montée, haut. Ils suivent les commandes du tapis de la machine, qui garde ses fils et ce qui est après elle.
+- Un broyeur passe en « Tombent dedans par le dessus ».
+- La pente ne dépasse pas 60 cm par mètre : il faut environ 2,40 m libres avant la machine, 3,90 m avant un broyeur. S'il en manque, le bouton dit combien.
+- Au bout d'un tapis au-dessus d'un autre, une pièce attend que sa place soit libre : aucune ne reste en l'air quand la ligne est pleine.
+- Un tapis tracé par points se monte avec l'outil Convoyeurs, qui a déjà ses hauteurs.
+
+« Broyer et presser » (Outils, Industrie) est une ligne prête qui réunit tout : montée, broyeur, vérin, presse.
+
+## Limites
+
+Le vérin s'installe sur un tapis droit et plat, avec 60 cm libres avant la machine.

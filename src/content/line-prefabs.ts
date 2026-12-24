@@ -60,6 +60,24 @@ export const linePrefabs: Readonly<Record<string, Prefab>> = {
     ],
     links: switched('start', 'belt', 'molder', 'cooler', 'check'),
   },
+  // Whatever comes in climbs, falls into the grinder, and leaves as cubes: one load at a time in the press.
+  'recycle-line': {
+    label: 'Broyer et presser',
+    entities: [
+      belt('belt', 'Tapis d’arrivée', [-4.95, 0.4, 0], [1.3, 0.2, 0.6], 'x', 0.6),
+      part({ id: 'climb', label: 'Montée', position: [-2.65, 1.45, 0], size: [3.3, 1.9, 0.6], color: '#59636a', solid: false, model: 'conveyor', shape: 'ramp', slope: '+x', mechanism: { type: 'conveyor', axis: 'x', speed: 0.6, legs: 0.5, lead: 'belt' } }),
+      part({ id: 'high', label: 'Tapis du haut', position: [-0.625, 2.35, 0], size: [0.75, 0.1, 0.6], color: '#59636a', solid: true, model: 'conveyor', mechanism: { type: 'conveyor', axis: 'x', speed: 0.6, legs: 2.3, lead: 'belt' } }),
+      part({ id: 'out', label: 'Tapis de sortie', position: [2, 0.4, 0], size: [5.2, 0.2, 0.6], color: '#59636a', solid: true, model: 'conveyor', mechanism: { type: 'conveyor', axis: 'x', speed: 0.6, lead: 'belt' } }),
+      part({ id: 'source', label: 'Arrivée des déchets', position: [-5.1, 2, 0], size: [0.7, 1.2, 0.7], color: '#5b8bb0', solid: false, model: 'part-chute',
+        mechanism: { type: 'part-source', shape: 'cone', colors: ['#4cd9ff', '#f2c230', RED, '#5be36b'], count: 10, every: 3.5, size: 0.24 } }),
+      part({ id: 'grinder', label: 'Broyeur', position: [0, 1.15, 0], size: [1.4, 2.3, 1.4], color: '#8d9a5b', solid: true, model: 'part-grinder', mechanism: { type: 'part-station', seconds: 2.4, passage: 'top', shape: 'granules' } }),
+      part({ id: 'stopper', label: 'Vérin stoppeur', position: [1.6, 0.55, 0], size: [0.5, 1.1, 1], color: '#5b8bb0', solid: true, model: 'part-gate', mechanism: { type: 'part-station', seconds: 0.6, feeds: 'press' } }),
+      part({ id: 'press', label: 'Presse à cubes', position: [2.65, 1.15, 0], size: [1.4, 2.3, 1.4], color: '#d0492f', solid: true, model: 'cube-press', mechanism: { type: 'part-station', seconds: 2.4, shape: 'cube' } }),
+      exit('exit', 'Enlèvement des cubes', [4.3, 0.8, 0]),
+      part({ id: 'start', label: 'Marche de la ligne', position: [-4.4, 0.7, 0.45], size: [0.16, 0.16, 0.08], color: '#35c46a', solid: false, mechanism: { type: 'switch', initial: true } }),
+    ],
+    links: switched('start', 'belt', 'source', 'grinder', 'press'),
+  },
   // One cube makes two halves, then two halves make a cube again.
   'saw-line': {
     label: 'Scier et souder',
