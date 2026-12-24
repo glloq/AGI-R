@@ -51,7 +51,7 @@ export function musicBrowser(host: MusicBrowserHost) {
   const list = el('div', { className: 'sound-library-list' });
   const element = el('details', { className: 'music-library' }, el('summary', {}, 'Choisir une musique prête'),
     el('div', { className: 'sound-library' }, el('div', { className: 'sound-library-search' }, search),
-      el('div', { className: 'sound-library-shapes', role: 'group', ariaLabel: 'En boucle ou une fois' }, ...uses.map(item => item.control)), count, list));
+      el('div', { className: 'sound-library-shapes', role: 'group', ariaLabel: 'Fonds ou signaux' }, ...uses.map(item => item.control)), count, list));
   element.dataset.tunes = '';
   element.ontoggle = () => { if (element.open && !library) load(); };
 
