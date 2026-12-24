@@ -701,7 +701,7 @@ export class World {
     this.elevators = machines ? new machines.Elevators(this.room.entities) : NO_MACHINES;
     this.speakers = new Speakers(this.room.entities);
     const ai = families.of('ai', this.room);
-    this.voice = ai && new ai.Zia(this.room.floorPlan, this.room.entities, this.room.ziaReplies);
+    this.voice = ai && new ai.Zia(this.room.floorPlan, this.room.entities, this.room.ziaReplies, this.room.settings?.voices);
     this.zia = this.voice ?? new ZiaMemory(this.room.floorPlan);
     this.dialogues = ai ? new ai.Dialogues(this.room.dialogues, this.room.ziaKeywords) : NO_DIALOGUES;
     const RobotPhotos = families.of('photo', this.room)?.RobotProjector;

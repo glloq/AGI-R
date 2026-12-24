@@ -55,8 +55,8 @@ test('Orchestrer · en-tête allégé, bandes par pièce, sélection qui reste n
   await page.locator('[data-mixed-all]').click();
   await expect(graph.locator('.logic-node[data-dim]')).toHaveCount(0);
   await expect.poll(() => graph.locator('[data-graph-node]').count()).toBe(all);
-  // ORCH-5 : les IA d'un nœud, dans leur couleur (Roux veut une caisse).
-  await expect(graph.locator('[data-graph-voice="roux"]').first()).toBeVisible();
+  // ORCH-5 : les IA d'un nœud, dans leur couleur (Bleu demande un coup de main).
+  await expect(graph.locator('[data-graph-voice="bleu"]').first()).toBeVisible();
   // ORCH-6 : le volet gauche se range aussi par pièce, « Tout le niveau » en tête.
   await page.locator('[data-logic-group="piece"]').click();
   await expect(page.locator('details[data-logic-piece]').first()).toHaveAttribute('data-logic-piece', '');

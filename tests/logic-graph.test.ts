@@ -1,10 +1,10 @@
 import { expect, test } from 'vitest';
 import { roomSchema } from '../src/content/room-migrations';
 import { logicGraph } from '../src/content/logic-graph';
-import { complexeRoom } from '../src/content/maps/complexe';
+import { complexeValidesRoom } from './fixtures/maps/complexe-valides';
 
 test('graphe unique (AUTO-4, docs/97) : chaque ligne de la logique et chaque objet nommé est un nœud', () => {
-  const graph = logicGraph(roomSchema.parse(complexeRoom()));
+  const graph = logicGraph(roomSchema.parse(complexeValidesRoom()));
   const node = (id: string) => graph.nodes.find(item => item.id === id)!;
   const has = (from: string, to: string, kind: string) => graph.edges.some(item => item.from === from && item.to === to && item.kind === kind);
   // Une réaction : le bouton la déclenche ; sa phrase est dans le nœud.
@@ -26,7 +26,7 @@ test('graphe unique (AUTO-4, docs/97) : chaque ligne de la logique et chaque obj
 });
 
 test('dialogue de ZIA (DG-1) : la réaction le lance, ses réponses envoient des messages', () => {
-  const graph = logicGraph(roomSchema.parse(complexeRoom()));
+  const graph = logicGraph(roomSchema.parse(complexeValidesRoom()));
   const node = graph.nodes.find(item => item.id === 'dialogue:chat-roux-caisse')!;
   expect(node.label).toBe('Roux veut une caisse');
   expect(node.detail).toContain('lancé par réaction');

@@ -150,7 +150,7 @@ test('logique du niveau : les choix d’une étape ZIA et ses mots-clés envoien
 });
 
 test('dialogue de ZIA (DG-1) : section Dialogues, envoyeur des messages, alerte s’il n’est lancé par rien', async () => {
-  const { complexeRoom } = await import('../src/content/maps/complexe');
+  const { complexeValidesRoom: complexeRoom } = await import('./fixtures/maps/complexe-valides');
   const { levelLogic } = await import('../src/content/level-logic');
   const room = complexeRoom();
   const logic = levelLogic(room);

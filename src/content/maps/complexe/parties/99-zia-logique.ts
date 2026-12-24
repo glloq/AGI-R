@@ -11,7 +11,7 @@ const INVITE: Dialogue = {
   nodes: [
     { kind: 'start', id: 'depart', next: 'reseau' },
     { kind: 'net', id: 'reseau', good: { next: 'telephone' }, weak: { next: 'notification' }, none: { next: 'haut-parleur' } },
-    { kind: 'say', id: 'telephone', channel: 'phone', text: 'On joue ? Écris-moi « jeu ».', mood: 'mischief', next: 'fin' },
+    { kind: 'say', id: 'telephone', channel: 'notify', text: 'On joue ? Écris-moi « jeu » au téléphone.', mood: 'mischief', next: 'fin' },
     { kind: 'say', id: 'notification', channel: 'notify', text: 'Réseau faible ici. Plus loin, écris-moi « jeu » au téléphone (C).', next: 'fin' },
     { kind: 'say', id: 'haut-parleur', channel: 'speaker', text: 'Hors réseau… Trouve du réseau et écris-moi « jeu ».', next: 'fin' },
     { kind: 'end', id: 'fin' },

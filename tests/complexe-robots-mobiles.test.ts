@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ROBOTS } from '../src/content/maps/complexe/parties/99-robots-mobiles';
 import { VALIDATED_ROBOTS } from './fixtures/maps/complexe-valides/99-chien-drone';
+import { AGV } from './fixtures/maps/complexe-valides/41-plateformes-etage';
 import { UP } from '../src/content/maps/complexe/commun';
 import { World } from '../src/runtime/world';
 import { at, direct, directValides, drive, settle } from './complexe-kit';
@@ -29,19 +30,19 @@ describe('Complexe, robots mobiles (ROBOTS-1)', () => {
   });
 
   it('l’AGV attend R-01, l’emmène devant le conduit de l’étage, revient quand il est descendu', () => {
-    const world = new World(direct());
+    const world = new World(directValides());
     settle(world, 3);
-    expect(place(world, ROBOTS.agv)[0]).toBeCloseTo(2.9, 2);
+    expect(place(world, AGV)[0]).toBeCloseTo(2.9, 2);
     at(world, 2.9, 6.5);
     world.player[1] = UP + 0.2;
     settle(world, 8);
-    expect(place(world, ROBOTS.agv)[0]).toBeCloseTo(4.5, 1);
+    expect(place(world, AGV)[0]).toBeCloseTo(4.5, 1);
     expect(world.player[0]).toBeCloseTo(4.5, 1);
     expect(world.player[1]).toBeCloseTo(UP + 0.2, 2);
     at(world, 1.7, 4);
     world.player[1] = 0;
     settle(world, 9);
-    expect(place(world, ROBOTS.agv)[0]).toBeCloseTo(2.9, 1);
+    expect(place(world, AGV)[0]).toBeCloseTo(2.9, 1);
   });
 
   it.each([0, 5, 10, 15, 20])('après %i s, aucun robot ne barre le chemin des portes ni du conduit, le long des marches', wait => {

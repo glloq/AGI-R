@@ -20,8 +20,8 @@ test('inspecteur : même ordre pour chaque sorte d’objet, physique repliée en
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./?page=studio&scene=complexe&edit=1&atelier=construire');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-selection', '');
-  // A kit prop, a ZIA screen, a floor-plan wall and lamp, a switch, a platform, a crate to push.
-  for (const id of ['accueil-chaise-1', 'zia-ecran-vert', 'plan-wall-1', 'plan-lamp-rouge-1', 'bouton-rouge', 'saut-marche', 'caisse']) {
+  // A kit prop, a ZIA screen, a floor-plan wall and lamp, a switch, a crate to push.
+  for (const id of ['accueil-chaise-1', 'zia-ecran-vert', 'plan-wall-1', 'plan-lamp-rouge-1', 'bouton-rouge', 'caisse']) {
     await selectEntity(page, id);
     const { names, overflow } = await shownBlocks(page);
     expect(names, id).not.toContain('?');

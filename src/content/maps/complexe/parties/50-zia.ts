@@ -43,7 +43,7 @@ export default {
       do: [{ do: 'zia', text: 'Non ? Tu viens pourtant de me répondre…', mood: 'mischief', affection: -5 }, { do: 'wait', seconds: 3 }, { do: 'zia', say: 'big-z' }] },
     // Z-10: her medium network in the hall, then a direction (the way up, by the tank's stairwell).
     { id: 'zia-accueil', label: 'ZIA : l’accueil capte moyennement', group: 'ZIA', once: true, when: [{ on: 'activated', entity: 'bouton-rouge' }],
-      do: [{ do: 'wait', seconds: 2 }, { do: 'zia', text: 'Dans l’accueil, mon réseau est moyen : mes mots y arrivent lettre par lettre. Regarde les barres en haut à droite.', mood: 'curious' },
+      do: [{ do: 'wait', seconds: 2 }, { do: 'zia', text: 'Je te parle par les haut-parleurs. Mes questions, elles, arrivent au téléphone : regarde les barres en haut à droite.', mood: 'curious' },
         { do: 'wait', seconds: 6 }, { do: 'zia', say: 'direction', direction: 'up' }] },
     { id: 'zia-rouge', label: 'ZIA : photo de la salle rouge', group: 'ZIA', once: true, when: [{ on: 'turns-on', entity: 'plaque-rouge' }],
       do: [{ do: 'zia', say: 'bravo', mood: 'proud' }, { do: 'wait', seconds: 3 },
@@ -56,7 +56,7 @@ export default {
       do: [{ do: 'zia', say: 'sulk' }, { do: 'wait', seconds: 2 }, { do: 'zia', text: 'Je la garde pour moi. Sauf si tu me la redemandes.', choices: [{ label: 'Montre-la', send: 'zia-photo' }] }] },
     { id: 'zia-coupure', label: 'ZIA : coupure du réseau', group: 'ZIA', once: true, when: [{ on: 'activated', entity: 'zia-haut-parleur' }],
       do: [{ do: 'zia-network', value: 0 }, { do: 'wait', seconds: 4.5 },
-        { do: 'zia', text: 'Coupure réseau ! Je ne parle plus que par ce haut-parleur.', mood: 'concerned' }, { do: 'wait', seconds: 5 },
+        { do: 'zia', text: 'Coupure réseau ! Plus de téléphone, il me reste ce haut-parleur.', mood: 'concerned' }, { do: 'wait', seconds: 5 },
         { do: 'zia', text: 'Tu as eu peur ?', choices: [{ label: 'Oui', send: 'zia-peur' }, { label: 'Pas du tout', send: 'zia-pas-peur' }] }, { do: 'wait', seconds: 4 },
         { do: 'zia', say: 'wait' }, { do: 'wait', seconds: 5 }, { do: 'zia-network', value: 'rooms' }] },
     { id: 'zia-peur', label: 'ZIA : peur', group: 'ZIA', when: [{ on: 'message', message: 'zia-peur' }], do: [{ do: 'zia', text: 'Moi aussi. Ne me laisse plus jamais sans réseau.', mood: 'sleepy' }] },

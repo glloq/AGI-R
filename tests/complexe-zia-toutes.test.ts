@@ -1,12 +1,12 @@
 // Complexe, lot ALL-IA (docs/126 § 6): the four other AIs answer the phone too, in their voice.
 import { expect, test } from 'vitest';
-import { complexeRoom } from '../src/content/maps/complexe';
+import { complexeValidesRoom } from './fixtures/maps/complexe-valides';
 import { roomSchema } from '../src/content/room-migrations';
 import { aiCastIds } from '../src/content/ai-cast';
 import { entriesOf } from '../src/content/zia-keywords';
 
 test('Complexe ALL-IA : chaque IA a ses mots-clés, le niveau reste valide', () => {
-  const room = complexeRoom();
+  const room = complexeValidesRoom();
   expect(roomSchema.safeParse(room).success).toBe(true);
   for (const who of aiCastIds) expect(entriesOf(room.ziaKeywords, who).length, who).toBeGreaterThan(10);
   expect(room.ziaKeywords?.fallbacks?.gris).toBeDefined();
@@ -16,7 +16,7 @@ test('Complexe ALL-IA : chaque IA a ses mots-clés, le niveau reste valide', () 
 
 test('Complexe ALL-IA : on écrit à Bleu, Roux et Rouge ; le rapport de Rouge lit son affection', async () => {
   const { World } = await import('../src/runtime/world');
-  const { direct, settle } = await import('./complexe-kit');
+  const { directValides: direct, settle } = await import('./complexe-kit');
   const world = new World(direct());
   settle(world, 2);
   world.zia.setNetwork(3);

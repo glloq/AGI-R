@@ -350,7 +350,7 @@ test('création guidée · prévisualiser, annuler puis créer et défaire en un
 test('création guidée · Complexe conserve les cibles hors de la pièce et exclut les entrées câblées', async ({ page }) => {
   await page.goto('./?page=studio&scene=complexe&edit=1&atelier=automatiser');
   await expect(page.locator('[data-logic-search]')).toBeVisible({ timeout: 20_000 });
-  await selectEntity(page, 'zia-interrupteur-piege');
+  await selectEntity(page, 'terminal');
   const guide = page.locator('.logic-guide');
   await guide.locator('summary').click();
   const options = guide.getByLabel('Objet à commander').locator('option');
@@ -446,13 +446,13 @@ test('guide inverse · un déclencheur à un autre étage reste disponible depui
   await guide.locator('summary').click();
   await expect(forward).not.toHaveAttribute('open', '');
   const filter = guide.getByRole('searchbox');
-  await filter.fill('etage DALLE zia-interrupteur-piege');
+  await filter.fill('etage SORTIE terminal');
   await expect(guide).toContainText('1 objet · Entrée pour choisir');
   await filter.press('Enter');
-  await expect(guide.getByLabel('Objet déclencheur')).toHaveValue('zia-interrupteur-piege');
+  await expect(guide.getByLabel('Objet déclencheur')).toHaveValue('terminal');
   await filter.press('Escape');
-  await expect(guide.getByLabel('Objet déclencheur')).toHaveValue('zia-interrupteur-piege');
-  await expect(guide.getByLabel('Objet déclencheur')).toHaveAccessibleDescription(/Étage de ZIA · zia-interrupteur-piege/);
+  await expect(guide.getByLabel('Objet déclencheur')).toHaveValue('terminal');
+  await expect(guide.getByLabel('Objet déclencheur')).toHaveAccessibleDescription(/Étage de ZIA · terminal/);
   await guide.evaluate(node => node.scrollIntoView({ block: 'start' }));
   await page.screenshot({ path: info.outputPath('guide-filtre.jpg') });
   await guide.getByLabel('Action sur la cible').selectOption('pulse:in');
@@ -473,7 +473,7 @@ test('guide compact · choisir et annuler sans défilement manuel sur petit écr
   const title = guide.locator('summary');
   await title.press('Enter');
   const filter = guide.getByRole('searchbox');
-  await filter.fill('zia-interrupteur-piege');
+  await filter.fill('terminal');
   await filter.press('Enter');
   const trigger = guide.getByLabel('Objet déclencheur');
   await expect(trigger).toBeFocused();
@@ -494,7 +494,7 @@ test('guide compact · choisir et annuler sans défilement manuel sur petit écr
   await page.setViewportSize({ width: 1280, height: 720 });
   await title.click();
   await expect(filter).toHaveValue('');
-  await trigger.selectOption('zia-interrupteur-piege');
+  await trigger.selectOption('terminal');
   await guide.getByLabel('Action sur la cible').selectOption('pulse:in');
   await expect(guide).toBeInViewport({ ratio: 1 });
   await trigger.press('Escape');
