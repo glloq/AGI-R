@@ -1,9 +1,10 @@
+import { manyTurns } from '../content/hand-traits';
 import { ports, type Entity } from '../content/room';
 import { inspectable } from './affordance';
 import type { World } from './world';
 
 /** What a button on a thing does (TACTILE-1, ADR 0214): E on it, G, or R and T on the held one. */
-export type SpotAct = 'use' | 'grip' | 'drop' | 'turn-left' | 'turn-right';
+export type SpotAct = 'use' | 'back' | 'grip' | 'drop' | 'turn-left' | 'turn-right';
 
 export interface ActionSpot {
   readonly entity: Entity;
@@ -65,6 +66,9 @@ export function actionSpots(world: World, options: { readonly targets: readonly 
   const ordered = target ? [target, ...options.targets.filter(entity => entity !== target)] : options.targets;
   const usable = ordered.filter(entity => !held.includes(entity) && entity !== dragged && !pushOnly(entity) && (!options.firstPerson || direct(world, entity)));
   for (const entity of usable.slice(0, MAX_SPOTS)) buttons.push({ entity, act: 'use', verb: useVerb(world, entity) });
+  // MAINS-7: a crank of several turns goes both ways, as long as its button is held.
+  const wheel = usable.slice(0, MAX_SPOTS).find(entity => manyTurns(entity));
+  if (wheel) buttons.push({ entity: wheel, act: 'back', verb: 'Autre sens' });
   const grip = world.gripTarget;
   if (grip) buttons.push({ entity: grip, act: 'grip', verb: grip.grippable ? 'Saisir' : 'Traîner' });
   const shown = new Set(buttons.map(spot => spot.entity.id));

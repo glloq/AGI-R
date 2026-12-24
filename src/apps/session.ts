@@ -66,7 +66,7 @@ import { mountCapabilityHud } from './capability-hud';
 import { mountRobotModeHud } from './robot-mode-hud';
 import { mountLiftPanelHud } from './lift-panel-hud';
 import { brightness, mountPlayerCorner, type Quality } from './player-corner';
-import { STAND_TICKS, USE_TICKS } from '../content/hand-traits';
+import { manyTurns, STAND_TICKS, USE_TICKS } from '../content/hand-traits';
 import { robotModeIds, robotModeRefusal, type RobotModeId } from '../content/robot-modes';
 import { estimateTextureMemory } from '../rendering/texture-memory';
 import { GpuTimer } from '../rendering/gpu-timer';
@@ -729,6 +729,23 @@ export function startSession(
       view.operate(world, entity, hand.gesture);
     }
   }
+  /** The crank of several turns held (MAINS-7): E, T or its button keep it turning until let go. */
+  let winds: { entity: string; held: boolean } | undefined;
+  function wind(entity?: Entity, back = false) {
+    if (entity) {
+      if (winds || using) return;
+      winds = { entity: entity.id, held: true };
+      reachFor(entity, { type: 'operate', entity: entity.id, on: true, ...(back ? { back } : {}) });
+    } else if (winds) {
+      winds.held = false;
+      // Let go before the hand was there: one step all the same.
+      if (!using) letWind();
+    }
+  }
+  function letWind() {
+    queue.push({ type: 'operate', entity: winds!.entity, on: false });
+    winds = undefined;
+  }
   const focusPanel = mountInteractionFocus(host, canvas, {
     world,
     emit: action => {
@@ -910,7 +927,8 @@ export function startSession(
       void terminalUiReady.then(ui => ui?.activate(target));
       return;
     }
-    focusPanel.activate(target);
+    if (manyTurns(target)) wind(target);
+    else focusPanel.activate(target);
   }
   function loadActionSpots() {
     if (options.autopilot || actionSpotsHud) return;
@@ -932,6 +950,7 @@ export function startSession(
           queue.push({ type: 'grip', entity: entity.id });
         })(),
         turn: direction => ready(() => queue.push({ type: 'rotate-grip', direction }))(),
+        wind: (entity, back) => ready(() => wind(entity, back))(),
         fold: ready(() => queue.push({ type: 'fold' })),
       });
       spotsKey = '-';
@@ -1583,8 +1602,12 @@ export function startSession(
       if (--using.ticks <= 0) {
         actions.push(using.action);
         using = undefined;
+        if (winds && !winds.held) letWind();
       }
     }
+    // The hand goes round as long as the crank does.
+    const wound = world.wound && entityById.get(world.wound);
+    if (wound) view.operate(world, wound, 'wind');
     const hauled = world.dragged;
     simulateTick(world, { drive, actions }, (action, result) => {
       for (const listener of actionListeners) listener(action, result);
@@ -1631,6 +1654,7 @@ export function startSession(
         capabilityNotice = action.power === BOOST_LAMP_POWER ? ` · Lampe boost (${lampPower(action.power).range} m, 10 s au plus)` : ` · Lampe normale (${lampPower(action.power).range} m)`;
       }
       if ((action.type === 'lamp' || action.type === 'lamp-power') && result === false && world.body.overheated) capabilityNotice = OVERHEAT_NOTICE;
+      if (action.type === 'operate' && action.on && result === false) capabilityNotice = ` · En butée : ${action.back ? 'E' : 'T'} dans l’autre sens`;
       if (action.type === 'laser' && result === 'behind') capabilityNotice = ' · Tir laser : la cible est dans le dos de R-01';
       if (action.type === 'grip') {
         gripNotice = result === 'blocked' && !world.can('gripper') ? ''
@@ -2277,11 +2301,12 @@ export function startSession(
   for (const type of ['keydown', 'pointerdown', 'pointermove', 'wheel'] as const) {
     window.addEventListener(type, () => { lastInputAt = performance.now() / 1000; mood.input(seconds()); wake(); }, { signal, passive: true, capture: true });
   }
-  window.addEventListener('blur', () => { pressed.clear(); world.stopDrive(); charging = undefined; lampRelease(); laser?.cancel(); }, { signal });
+  window.addEventListener('blur', () => { pressed.clear(); world.stopDrive(); charging = undefined; lampRelease(); laser?.cancel(); wind(); }, { signal });
   window.addEventListener('keyup', event => {
     const key = controlKey(event);
     pressed.delete(key);
     if (key === ' ') releaseJump();
+    if (key === 'e' || key === 't') wind();
     if (key === 'f') lampRelease();
     if (key === 'x') laser?.release();
   }, { signal });
@@ -2370,6 +2395,7 @@ export function startSession(
     if (key === 'g' && !event.repeat) queue.push({ type: 'grip' });
     // R: the arms out or in (RIG-12); while a thing is held, R and T turn it.
     if (key === 'r' && !event.repeat && !world.heldObject && !world.dragged) queue.push({ type: 'arms' });
+    else if (key === 't' && !event.repeat && !world.heldObject && targets().list.some(manyTurns)) wind(targets().list.find(manyTurns), true);
     else if ((key === 'r' || key === 't') && !event.repeat) queue.push({ type: 'rotate-grip', direction: key === 'r' ? -1 : 1 });
     if (key === 'e' && !event.repeat) {
       if (firstPerson) {
@@ -2386,7 +2412,7 @@ export function startSession(
         else if (world.foldOffer()) queue.push({ type: 'fold' });
         else {
           const why = world.handRefusal();
-          if (why) capabilityNotice = ` · ${why.entity.label} : ${!why.high ? 'trop loin' : why.form ? `trop haut pour cette forme (${why.form === 'humanoid' ? '3, humanoïde' : '2, tank debout'})` : 'trop haut pour R-01'}`;
+          if (why) capabilityNotice = ` · ${why.entity.label} : ${why.busy ? 'mains prises, posez d’abord (G)' : !why.high ? 'trop loin' : why.form ? `trop haut pour cette forme (${why.form === 'humanoid' ? '3, humanoïde' : '2, tank debout'})` : 'trop haut pour R-01'}`;
           // E5: nothing within reach.
           react('reach');
         }

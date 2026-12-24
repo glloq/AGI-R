@@ -3617,7 +3617,7 @@ export class View {
     const clamp = (value: number, middle: number, half: number) => Math.max(middle - half, Math.min(middle + half, value));
     // The middle of the control, or of the part of it within the hands' height.
     const top = feet + (world.body.mode === 'humanoid' ? 1 : 0.45) * world.size.scale;
-    if (this.rig.operate?.({ gesture, at: [clamp(px, x, w / 2), Math.max(y - h / 2, Math.min(y, top)), clamp(pz, z, d / 2)] })) {
+    if (this.rig.operate?.({ gesture, at: [clamp(px, x, w / 2), Math.max(y - h / 2, Math.min(y, top)), clamp(pz, z, d / 2)], ...(entity.hold?.hands === 2 ? { apart: Math.min(0.3, Math.max(w, d) * 0.8) } : {}) })) {
       this.handAt = performance.now();
       this.changes++;
     }

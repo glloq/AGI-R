@@ -150,6 +150,9 @@ const pieces = {
   // Mechanisms and logic with sensible defaults: every engine contract is reachable from the palette.
   lever: { label: 'Levier', solid: false, size: [0.16, 0.36, 0.16], y: 0.2, mechanism: { type: 'lever', axis: 'x', detents: [-0.6, 0, 0.6] } },
   crank: { label: 'Manivelle', solid: false, size: [0.26, 0.26, 0.14], y: 0.4, mechanism: { type: 'crank', axis: 'z', stops: 8 } },
+  // MAINS-7: E held turns the valve, T the other way, three turns from end to end; both hands on the wheel of the other.
+  'valve-turns': { label: 'Vanne ronde à plusieurs tours', solid: false, size: [0.3, 0.3, 0.1], y: 0.36, color: '#c0392b', model: 'handwheel', mechanism: { type: 'crank', axis: 'z', stops: 24, perTurn: 8, ends: true } },
+  'two-hands': { label: 'Commande à deux mains', solid: false, size: [0.36, 0.36, 0.12], y: 0.36, color: '#e2b13c', model: 'handwheel', mechanism: { type: 'crank', axis: 'z', stops: 16, perTurn: 8, ends: true }, hold: { hands: 2 } },
   gear: { label: 'Engrenage', solid: false, size: [0.4, 0.4, 0.08], y: 0.5, mechanism: { type: 'gear', axis: 'z', ratio: 2, offset: 0 } },
   slider: { label: 'Coulisse', solid: true, size: [0.3, 0.34, 0.12], y: 0.3, mechanism: { type: 'slider', travel: [0, 0.6, 0], positions: { start: 0, step: 50 }, blocksLight: true } },
   'timed-button': { label: 'Bouton temporisé', solid: false, size: [0.16, 0.16, 0.08], y: 0.4, mechanism: { type: 'timed-button', seconds: 4 } },
@@ -416,7 +419,7 @@ export function pieceOptions(): [value: string, label: string][] {
 export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any' {
   if (choice.startsWith('ambience:')) return 'any';
   if (choice === 'ceiling-light') return 'ceiling';
-  if (['switch', 'lamp', 'decal', 'text-plain', 'spot-light', 'light-sensor', 'document', 'photo', 'lever', 'crank', 'gear', 'timed-button', 'counter', 'selector', 'step-button', 'keypad',
+  if (['switch', 'lamp', 'decal', 'text-plain', 'spot-light', 'light-sensor', 'document', 'photo', 'lever', 'crank', 'valve-turns', 'two-hands', 'gear', 'timed-button', 'counter', 'selector', 'step-button', 'keypad',
     'receiver', 'laser-target', 'facing-sensor', 'security-camera', 'speaker', 'kit:photo-sensor', 'and', 'or', 'xor', 'not', 'latch', 'signal-timer', 'sequence', 'compare', 'sum', 'number-select', 'to-number', 'count', 'game-state'].includes(choice)) return 'any';
   if (['poster', 'painting', 'plan', 'poster-banner', 'poster-boxed', 'poster-alert', 'poster-info'].includes(choice) || choice.startsWith('poster:')) return 'wall';
   if (choice === 'sheet-a4') return 'any';

@@ -26,6 +26,7 @@ import { SOUND_LOOPS } from './sound-loops';
 import { MAX_PART_REPEAT, MAX_SOUND_PARTS, soundBankIssues } from './sound-bank';
 import { MAX_SOUND_FILE_CHARS, MAX_SOUND_FILES, SOUND_FILE_ID, SOUND_FILE_MIMES, SOUND_LICENSES, type SoundFileId } from './sound-files';
 import { capabilityIds, capabilitySourcesSchema, capabilityStartSchema, IDLE_DELAY } from './level-settings';
+import { handGesture } from './hand-traits';
 import { HOLD_MAX, robotModesSchema } from './robot-modes';
 import { engineSettingsSchema } from './engine-settings';
 import { neuralBootSettingsSchema } from './neural-boot-settings';
@@ -487,6 +488,10 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('crank'), axis: z.enum(['x', 'y', 'z']),
     stops: int(2, 32),
+    /** Steps to a turn (MAINS-7): more steps than that, several turns, and E held keeps turning it. Absent: one turn, `stops` steps. */
+    perTurn: z.optional(int(4, 32)),
+    /** It stops at both ends instead of going round (MAINS-7). */
+    ends: z.optional(z.literal(true)),
   }),
   z.strictObject({
     type: z.literal('lever'), axis: z.enum(['x', 'y', 'z']),
@@ -1530,6 +1535,8 @@ export const roomDocumentSchema = z.strictObject({
      * Absent: the tall tank only, as before v44.
      */
     robotModes: z.optional(robotModesSchema),
+    /** MAINS-7: `busy`, a hand that holds something works no control (the head still presses the buttons). Absent: as before, the hands do both. */
+    hands: z.optional(z.strictObject({ busy: z.optional(z.literal(true)) })),
     /**
      * Ghost Protocol (v13): the only switch of the decoy codes of this level's terminals; `message`
      * is their default reaction (a terminal's own message comes first). Absent: off.
@@ -1729,7 +1736,7 @@ export const roomDocumentSchema = z.strictObject({
     }), 1, 12)),
     grippable: z.optional(z.literal(true)),
     /** How R-01 takes a grippable thing (MAINS-3, 4): one hand, both, or both just off the floor; a pushed block is dragged (MAINS-5); absent, its size and mass say it. */
-    hold: z.optional(z.strictObject({ how: z.optional(z.enum(['one', 'both', 'heavy', 'drag'])) })),
+    hold: z.optional(z.strictObject({ how: z.optional(z.enum(['one', 'both', 'heavy', 'drag'])), /** A control both hands work (MAINS-7). */ hands: z.optional(z.literal(2)) })),
     finish: z.optional(z.literal('industrial-wall')),
     model: z.optional(z.enum(kitAssetIds)),
     /**
@@ -2327,8 +2334,8 @@ export const roomDocumentSchema = z.strictObject({
     const holdable = !mechanism || mechanism.type === 'optical-filter' ||
       (['mirror', 'lens', 'splitter', 'prism', 'aperture'].includes(mechanism.type) && 'axis' in mechanism && mechanism.axis === 'y');
     const hold = room.entities[index]!.hold;
-    if (hold && (hold.how === 'drag' ? mechanism?.type !== 'push-block' : !grippable)) {
-      context.addIssue({ code: 'custom', path: ['entities', index, 'hold'], message: 'Une façon de prendre s’applique à un objet que R-01 peut prendre ; « à traîner », à un objet qu’il pousse.' });
+    if (hold && (hold.hands ? hold.how !== undefined || !handGesture(room.entities[index]!) || mechanism?.type === 'item' : hold.how === 'drag' ? mechanism?.type !== 'push-block' : !grippable)) {
+      context.addIssue({ code: 'custom', path: ['entities', index, 'hold'], message: 'Une façon de prendre s’applique à un objet que R-01 peut prendre ; « à traîner », à un objet qu’il pousse ; « à deux mains », à une commande.' });
     }
     if (grippable && (solid || Math.max(...size) > (hold?.how === 'one' ? HOLD_MAX.one : HOLD_MAX.both) || !holdable)) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'grippable'],

@@ -9,6 +9,7 @@ import { el, hint } from './dom';
 import { physicsSection } from './physics-panel';
 import { PHYSICS_RANGES } from '../content/physics-materials';
 import { withPhysics } from '../content/physics-authoring';
+import { handGesture } from '../content/hand-traits';
 import { holdSummary, LIFT } from '../content/robot-modes';
 import { icon } from './icons';
 import type { mountSandboxEditor } from './sandbox-editor';
@@ -243,6 +244,15 @@ export function mountMeshPanel(section: HTMLDetailsElement, editor: Editor, coll
         if (!meshSettings(entity, current).pushChoice || entity.mesh?.lock) return undefined;
         return toPhysics(entity, on ? 'dynamic' : 'static');
       }, 'Poussable par R-01'), 'push'));
+    // MAINS-7: a control both hands work.
+    if (handGesture(active) && active.mechanism?.type !== 'item') handling.push(check('Se fait à deux mains', 'R-01 y met ses deux mains. Quand « Les mains prises n’actionnent rien » est coché (Réglages du niveau › Robot), il doit d’abord poser ce qu’il tient.',
+      entities, entity => entity.hold?.hands === 2,
+      on => apply(entity => {
+        if (!handGesture(entity) || entity.mechanism?.type === 'item' || entity.mesh?.lock) return undefined;
+        const { hold: _hold, ...next } = entity;
+        void _hold;
+        return (on ? { ...next, hold: { hands: 2 } } : next) as Entity;
+      }, 'Deux mains'), 'hands'));
     // MAINS-5: a pushed block may be held too, to pull it or turn it.
     if (active.mechanism?.type === 'push-block') handling.push(check('Se traîne aussi (G)', 'R-01 le tient par les mains : il le pousse, le tire et le tourne avec lui. Une main jusqu’à 10 kg, deux au-delà ; 40 kg au plus en tank debout, 25 kg en humanoïde.',
       entities, entity => entity.hold?.how === 'drag',

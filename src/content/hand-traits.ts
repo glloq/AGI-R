@@ -50,6 +50,9 @@ export function handGets(mode: RobotModeId, far: number, low: number, high: numb
 /** Whether the form does this gesture itself; folded, R-01 stands up for the others when it can. */
 export const doesGesture = (mode: RobotModeId, gesture: HandGesture) => mode !== 'compact' || HEAD.includes(gesture);
 
+/** A crank E keeps turning while it is held (MAINS-7). */
+export const manyTurns = ({ mechanism }: { readonly mechanism?: Mechanism | undefined }) => mechanism?.type === 'crank' && mechanism.perTurn !== undefined;
+
 /** Steps of the simulation between E and the hand on the control (0.5 s), and to stand up before (1.2 s). */
 export const USE_TICKS = 15;
 export const STAND_TICKS = 36;

@@ -398,6 +398,9 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
       { value: 'kit:digicode', label: 'Digicode (code à taper)' },
       { value: 'kit:keypad', label: 'Clavier à chiffres' },
       { value: 'kit:handwheel', label: 'Volant à crans' },
+      // Lot MAINS-7: held, it turns; both hands.
+      { value: 'valve-turns', label: 'Vanne ronde à plusieurs tours' },
+      { value: 'two-hands', label: 'Commande à deux mains' },
       // Detection.
       { value: 'zone', label: 'Zone de détection (invisible)' },
       { value: 'plate', label: 'Plaque au sol' },

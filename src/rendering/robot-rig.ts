@@ -19,7 +19,7 @@ import type { HeldBy } from '../runtime/robot';
 export interface GripEvent { kind: 'take' | 'put'; id?: string; at: Vector3Tuple; size: Vector3Tuple; by: HeldBy; /** Carried just off the floor, knees bent (MAINS-4). */ heavy?: boolean; /** A block dragged on the floor (MAINS-5): the hands go on it and stay; `at` is its centre, `size` its box as R-01 faces it. */ drag?: boolean }
 
 /** A hand on a control (MAINS-6): where it touches it, in the world. */
-export interface UseEvent { readonly gesture: HandGesture; readonly at: Vector3Tuple }
+export interface UseEvent { readonly gesture: HandGesture; readonly at: Vector3Tuple; /** Both hands (MAINS-7), this far apart (m). */ readonly apart?: number }
 
 export interface RobotRig {
   readonly group: Group;

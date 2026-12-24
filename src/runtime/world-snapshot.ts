@@ -94,6 +94,8 @@ export const worldSnapshotSchema = z.strictObject({
   /** Balance at an edge (ADR 0132): how far gone, and the way the robot tips off; absent: steady. */
   /** What the shocks of the statistics are told by (MAINS-6): the share of its way the last tick covered, the share it lost, the way since the last shock. */
   travel: z.optional(z.tuple([finite, finite, finite])),
+  /** The crank R-01 keeps turning (MAINS-7). */
+  winding: z.optional(z.strictObject({ entity: id, back: z.boolean(), ticks: z.int().check(z.gte(0), z.lte(5)) })),
   balance: z.optional(z.strictObject({ teeter: z.number().check(z.gte(0), z.lte(1)), tip: z.optional(z.tuple([finite, finite])), tipTime: z.optional(positive) })),
   /** Added with the robot body; older snapshots restore the rest pose without battery. */
   fall: z._default(finite, 0),
@@ -253,6 +255,8 @@ export type WorldAction =
   | { readonly type: 'interact'; readonly entity: string }
   /** Focus panel: go to step `index` of a crank or lever detent (validated by World). */
   | { readonly type: 'set-step'; readonly entity: string; readonly index: number }
+  /** MAINS-7: E held on a crank of several turns keeps it turning, a step every 5 ticks (`back`: the other way), until let go (`on` false). */
+  | { readonly type: 'operate'; readonly entity: string; readonly on: boolean; readonly back?: boolean }
   /** Floor panel of the lift the robot rides (lot ESC-3): go to stop `stop`, counted from the bottom. */
   | { readonly type: 'call-lift'; readonly entity: string; readonly stop: number }
   /** Keypad panel (v18): the number typed and confirmed (an integer of at most `digits` digits). */

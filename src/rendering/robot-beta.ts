@@ -1599,7 +1599,7 @@ export class BetaRobot implements RobotRig {
    * it lay, held in the hand while carried (it follows the hull's sway), put down where it goes.
    * By thing: each hand may have its own (MAINS-2).
    */
-  private readonly gestures = new Map<string, { keys: Map<'L' | 'R', GripKey[]>; start: number; handover: number; sides: ('L' | 'R')[]; kind: 'take' | 'put' | 'hold' | 'use'; at: Vector3; deep: number; from: number }>();
+  private readonly gestures = new Map<string, { keys: Map<'L' | 'R', GripKey[]>; start: number; handover: number; sides: ('L' | 'R')[]; kind: 'take' | 'put' | 'hold' | 'use'; at: Vector3; deep: number; from: number; /** How long one turn of a crank takes (s). */ round?: number }>();
   /** The arms that carry each thing, and the hand's opening on it. */
   private readonly carrying = new Map<string, { sides: ('L' | 'R')[]; open: number; mode: RobotModeId; size: Vector3Tuple; heavy: boolean; /** Where the hands stay on a block they drag (MAINS-5), in R-01's frame: middle, half width, height, near face. */ spot?: Spot }>();
 
@@ -1678,41 +1678,62 @@ export class BetaRobot implements RobotRig {
     const own = new Vector3(...event.at).applyMatrix4(this.group.matrixWorld.clone().invert());
     // Behind the hull, no arm goes: the head does it (ACTIONS-1).
     if (own.z > 0.05) return false;
+    // Still winding (MAINS-7): one more turn once this one ends, the hand stays on.
+    const going = this.gestures.get('use');
+    if (going) {
+      const left = going.start / 1000 + going.handover - performance.now() / 1000;
+      if (event.gesture === 'wind' && going.round && left > 0 && left < 0.1) {
+        const from = going.handover, turn = going.round;
+        for (const [side, keys] of going.keys) {
+          const back = keys.pop()!, first = keys.findIndex(key => key.at >= USE_SECONDS.contact - 1e-6);
+          const circle = keys.slice(first, first + 5).slice(1).map((key, k) => ({ ...key, at: from + (k + 1) * turn / 4 }));
+          going.keys.set(side, [...keys, ...circle, { ...back, at: from + turn + USE_SECONDS.back }]);
+        }
+        going.handover = from + turn;
+      }
+      return true;
+    }
     const free = (['L', 'R'] as const).filter(side => !this.carries(side) && ![...this.gestures.values()].some(gesture => gesture.sides.includes(side)));
+    const both = event.apart !== undefined && free.length > 1;
     const side = free.length > 1 ? (own.x < -0.01 ? 'L' : 'R') : free[0];
     if (!side) return false;
+    const sides: ('L' | 'R')[] = both ? ['L', 'R'] : [side];
     const from = this.gripBend, deep = kneesFor(own.y);
     const toHull = this.bentFrame(deep).invert();
-    const { limits, fixed } = this.gripArm(side);
-    const reaching = { ...limits, shoulder: SHOULDER_AIM[this.current] };
     // Out: from the control towards R-01, level.
-    const out = new Vector3(-own.x, 0, -own.z).normalize(), across = new Vector3(-out.z, 0, out.x);
-    let near: ArmPose | undefined;
-    const pose = (step: { out: number; up: number; side: number }): ArmPose => {
-      const point = own.clone().addScaledVector(out, step.out).addScaledVector(across, step.side).setY(own.y + step.up);
-      const target = point.applyMatrix4(this.group.matrixWorld).applyMatrix4(toHull);
-      const key = `${this.current}${side}${[target.x, target.y, target.z].map(value => Math.round(value * 50)).join()}`;
-      const known = this.usePoses.get(key);
-      if (known) return near = known;
-      near = reachPose(tried => this.handFor(side, tried), [target.x, target.y, target.z], reaching, fixed, near).pose;
-      if (this.usePoses.size >= 64) this.usePoses.delete(this.usePoses.keys().next().value!);
-      this.usePoses.set(key, near);
-      return near;
-    };
+    const out = new Vector3(-own.x, 0, -own.z).normalize(), across = new Vector3(out.z, 0, -out.x);
     const steps = useSteps(event.gesture);
-    const touched = steps.map(step => ({ at: step.at, arm: { ...pose(step), wrist: step.wrist }, open: 0.3, close: step.close }));
-    const { reach: _reach, ram: _ram, ...before } = pose({ ...steps[0]!, out: 0.05 });
-    void _reach; void _ram;
-    const end = touched.at(-1)!;
-    const keys: GripKey[] = [
-      { at: 0, arm: { ...arms.pose[side] }, open: 0, close: 0 },
-      // The rams stay in until the hand is before the control.
-      { at: USE_SECONDS.approach, arm: { ...before, reach: 0, ram: 0, wrist: 0 }, open: 0.3, close: 0 },
-      ...touched,
-      { at: end.at + USE_SECONDS.back, arm: { ...this.armRest() }, open: 0, close: 0 },
-    ];
-    this.gestures.set(`use:${side}`, { keys: new Map([[side, keys]]), start: performance.now(), handover: end.at, sides: [side], kind: 'use', at: new Vector3(...event.at), deep, from });
-    this.steadyOther([side]);
+    const end = steps.at(-1)!.at;
+    const plans = sides.map(side => {
+      const { limits, fixed } = this.gripArm(side);
+      const reaching = { ...limits, shoulder: SHOULDER_AIM[this.current] };
+      // Two hands on a wheel: one at each side of it, going round together.
+      const hand = side === 'L' ? -1 : 1, half = both ? hand * event.apart! / 2 : 0, round = both && event.gesture === 'wind';
+      let near: ArmPose | undefined;
+      const pose = (step: { out: number; up: number; side: number }): ArmPose => {
+        const point = own.clone().addScaledVector(out, step.out).addScaledVector(across, (round ? hand * step.up : step.side) + half);
+        point.y = own.y + (round ? hand * step.side : step.up);
+        const target = point.applyMatrix4(this.group.matrixWorld).applyMatrix4(toHull);
+        const key = `${this.current}${side}${[target.x, target.y, target.z].map(value => Math.round(value * 50)).join()}`;
+        const known = this.usePoses.get(key);
+        if (known) return near = known;
+        near = reachPose(tried => this.handFor(side, tried), [target.x, target.y, target.z], reaching, fixed, near).pose;
+        if (this.usePoses.size >= 64) this.usePoses.delete(this.usePoses.keys().next().value!);
+        this.usePoses.set(key, near);
+        return near;
+      };
+      const touched = steps.map(step => ({ at: step.at, arm: { ...pose(step), wrist: step.wrist }, open: 0.3, close: step.close }));
+      const keys: GripKey[] = [
+        { at: 0, arm: { ...arms.pose[side] }, open: 0, close: 0 },
+        // The rams stay in until the hand is before the control.
+        { at: USE_SECONDS.approach, arm: { ...pose({ ...steps[0]!, out: 0.05 }), reach: 0, ram: 0, wrist: 0 }, open: 0.3, close: 0 },
+        ...touched,
+        { at: end + USE_SECONDS.back, arm: { ...this.armRest() }, open: 0, close: 0 },
+      ];
+      return [side, keys] as const;
+    });
+    this.gestures.set('use', { keys: new Map(plans), start: performance.now(), handover: end, sides, kind: 'use', at: new Vector3(...event.at), deep, from, ...(event.gesture === 'wind' ? { round: end - USE_SECONDS.contact } : {}) });
+    this.steadyOther(sides);
     return true;
   }
 

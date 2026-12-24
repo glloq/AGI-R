@@ -1,4 +1,5 @@
 import type { Entity } from '../content/room';
+import { manyTurns } from '../content/hand-traits';
 import { actionSpots, type ActionSpot, type SpotAct } from '../runtime/action-spots';
 import type { World } from '../runtime/world';
 import { iconSvg, PLAY_PATHS } from './icons-play';
@@ -19,8 +20,9 @@ const GLYPHS: Readonly<Record<string, string>> = {
   Lire: '<path d="M2 12s4-6.5 10-6.5S22 12 22 12s-4 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   Verrouillé: PLAY_PATHS.lock,
   use: HAND,
+  back: '<path d="M5 12a7 7 0 1 0 2.5-5.3"/><path d="M4 4l3.5 3-3.5 2.5"/>',
 };
-const KEYS: Readonly<Record<SpotAct, string>> = { use: 'E', grip: 'G', drop: 'G', 'turn-left': 'R', 'turn-right': 'T' };
+const KEYS: Readonly<Record<SpotAct, string>> = { use: 'E', back: 'T', grip: 'G', drop: 'G', 'turn-left': 'R', 'turn-right': 'T' };
 /** The buttons keep clear of ZIA's notification above and of the status line below (CSS pixels, at the thing). */
 const MARGIN = { side: 96, top: 146, bottom: 64 } as const;
 /** On a phone the thumbs hold the lower corners: lying down, the buttons stay between them. */
@@ -36,6 +38,8 @@ export interface ActionSpotsActions {
   /** Takes that thing, or puts it down when it is held. */
   grip(entity: Entity): void;
   turn(direction: -1 | 1): void;
+  /** Keeps turning a crank of several turns while its button is held; nothing: let go. */
+  wind(entity: Entity | undefined, back?: boolean): void;
   fold(): void;
 }
 
@@ -71,11 +75,17 @@ export function mountActionSpots(host: HTMLElement, world: World, place: Place, 
       // G does one thing at a time: it takes what is in reach, else puts down the last thing taken.
       const key = (act === 'use' && entity !== target) || (act === 'drop' && (taking || entity !== (world.dragged?.entity ?? world.heldObject))) ? '' : KEYS[act];
       const element = button(turning ? '' : verb, `${verb} · ${entity.label}`, GLYPHS[verb] ?? GLYPHS[act]!, key, () => {
+        if (manyTurns(entity) && (act === 'use' || act === 'back')) return;
         if (act === 'use') actions.use(entity);
         else if (turning) actions.turn(act === 'turn-left' ? -1 : 1);
         else actions.grip(entity);
       });
       element.dataset.spot = `${act}:${entity.id}`;
+      if (manyTurns(entity) && (act === 'use' || act === 'back')) {
+        // Held, it keeps turning (MAINS-7).
+        element.addEventListener('pointerdown', () => actions.wind(entity, act === 'back'));
+        for (const type of ['pointerup', 'pointercancel', 'pointerleave'] as const) element.addEventListener(type, () => actions.wind(undefined));
+      }
       if (turning) element.classList.add('action-spot-turn');
       if (verb === 'Verrouillé') element.dataset.locked = '';
       if (act === 'use' && entity === target) element.dataset.interact = '';

@@ -54,7 +54,7 @@ export const catalogFamilies: readonly CatalogFamily[] = [
   {
     id: 'controls', label: 'Commandes', sections: [
       { id: 'boutons', label: 'Boutons et interrupteurs', items: [group('switch', 'kit:wall-switch', 'kit:toggle-switch', 'kit:flat-switch', 'kit:emergency-stop'), group('timed-button', 'kit:wall-button', 'kit:button-square', 'kit:button-triangle', 'kit:button-round', 'kit:door-opener', 'kit:pull-handle'), 'counter', 'step-button', 'selector'] },
-      { id: 'leviers', label: 'Leviers et manivelles', items: ['lever', group('crank', 'kit:padlock-dial', 'kit:thumbwheel'), 'gear', 'kit:padlock-body'] },
+      { id: 'leviers', label: 'Leviers et manivelles', items: ['lever', group('crank', 'kit:padlock-dial', 'kit:thumbwheel'), group('valve-turns', 'two-hands'), 'gear', 'kit:padlock-body'] },
       { id: 'claviers', label: 'Claviers, terminaux et consoles', items: [group('terminal', 'kit:digicode'), group('keypad', 'kit:keypad'), 'ai-console'] },
       { id: 'sol', label: 'Plaques, zones et blocs', items: [group('plate', 'kit:foot-pedal'), 'weight-plate', 'zone', 'pit', 'checkpoint', 'push-block', 'lift', 'conveyor', 'floor-belt'] },
       { id: 'capsule', label: 'Départ et recharge de R-01', items: ['capsule', 'capsule-station', 'kit:capsule-crate'] },

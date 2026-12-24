@@ -15,7 +15,7 @@ import { ziaLine, ziaSays } from '../src/content/zia-lines';
 import { ziaIntents, ziaMoods } from '../src/content/zia';
 import { terminalsSchema, validateTerminals } from '../src/content/terminals';
 import { TerminalSimulator } from '../src/runtime/terminal-sim';
-import { act, use } from './hands-kit';
+import { use } from './hands-kit';
 
 beforeAll(loadStudioDecor);
 

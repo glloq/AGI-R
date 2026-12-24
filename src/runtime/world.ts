@@ -226,6 +226,8 @@ const FREE_ACTIONS: ReadonlySet<WorldAction['type']> = new Set(['arms', 'head', 
 const ARMS_AGILITY = 1.2;
 /** Below this speed (m/s), R-01 turns on the spot: the boost speeds up the turn (RIG-16). */
 const SPOT_SPEED = 0.1;
+/** A crank kept turning (MAINS-7) goes on a step every so many ticks: 6 a second. */
+const WIND_TICKS = 5;
 
 /** Free way between two shocks of the robot against an obstacle (m, docs/36 § 6.3). */
 const BUMP_TRAVEL = 0.25;
@@ -1273,6 +1275,7 @@ export class World {
       ...(this.blocks.activeCount ? { blockMotion: this.blocks.motionState } : {}),
       ...(this.blocks.angled ? { blockYaw: this.blocks.yawState } : {}),
       ...(this.pushing ? { push: { block: this.pushing.block.id, axis: 0 as const, velocity: this.pushing.vx, across: this.pushing.vz } } : {}),
+      ...(this.winding ? { winding: { ...this.winding } } : {}),
       ...(this.stride > 0 || this.sinceBump < BUMP_TRAVEL ? { travel: [this.stride, this.lost, Math.min(this.sinceBump, BUMP_TRAVEL)] as [number, number, number] } : {}),
       ...(this.teeter > 0 || this.tip ? { balance: { teeter: this.teeter, ...(this.tip ? { tip: [...this.tip] as [number, number], tipTime: this.tipTime } : {}) } } : {}),
       elevators: this.elevators.state,
@@ -1419,6 +1422,8 @@ export class World {
     this.traction.restore(state.drive);
     const drag = state.gripper.drag && this.draggables.find(block => block.id === state.gripper.drag!.held);
     if (state.gripper.drag && !(drag && this.gripper.grab(drag, this.position(drag), this.blocks.angle(drag), this.player, this.heading, state.gripper.drag.by))) return false;
+    if (state.winding && this.entities.get(state.winding.entity)?.mechanism?.type !== 'crank') return false;
+    this.winding = state.winding && { ...state.winding };
     [this.stride, this.lost, this.sinceBump] = state.travel ?? [0, 0, Infinity];
     this.teeter = state.balance?.teeter ?? 0;
     this.tip = state.balance?.tip ? [...state.balance.tip] : undefined;
@@ -1660,6 +1665,7 @@ export class World {
       const point = this.elevators.points(entity)[action.stop];
       return point !== undefined && this.elevators.call(entity.id, point) && this.changed(true);
     }
+    if (action.type === 'operate') return this.operate(action.entity, action.on, action.back === true);
     if (action.type === 'set-step') return this.operated(action.entity, this.setStep(action.entity, action.index));
     if (action.type === 'enter-number') {
       const done = this.operated(action.entity, this.enterNumber(action.entity, action.value));
@@ -2088,7 +2094,7 @@ export class World {
     const mechanism = this.entities.get(id)?.mechanism;
     const step = typeof value === 'number' ? Math.round(value) : 1;
     if (mechanism?.type === 'lever') return offset + mechanism.detents[Math.min(mechanism.detents.length - 1, Math.max(0, step - 1))]!;
-    if (mechanism?.type === 'crank') return offset + (step - 1) * 2 * Math.PI / mechanism.stops;
+    if (mechanism?.type === 'crank') return offset + (step - 1) * 2 * Math.PI / (mechanism.perTurn ?? mechanism.stops);
     // A selector turns its knob 30° per position.
     if (mechanism?.type === 'selector') return offset + (step - 1) * Math.PI / 6;
     if (mechanism?.type === 'gear') {
@@ -3570,6 +3576,7 @@ export class World {
    * own `eyes`.
    */
   drive(throttle: number, steering: number, seconds: number, boost = false, eyes = false) {
+    if (this.winding) this.windStep();
     this.body.powerStep(seconds);
     // The heat of the boost (HJ-1): an overheated lamp switches itself off.
     const heat = this.body.heatStep(seconds);
@@ -4442,6 +4449,7 @@ export class World {
   /** The form whose hands get to a control from here (MAINS-6): R-01's own, or folded, the one it stands up in; nothing: too far, or too high. */
   private handsOn(entity: Entity, gesture: HandGesture): RobotModeId | undefined {
     const { mode } = this.body;
+    if (this.handsTaken(entity, gesture)) return undefined;
     const at = this.where(entity), [w, h, d] = entity.size, [x, feet, z] = this.player;
     const far = Math.hypot(Math.max(0, Math.abs(at[0] - x) - w / 2), Math.max(0, Math.abs(at[2] - z) - d / 2));
     const gets = (form: RobotModeId) => handGets(form, far, at[1] - h / 2 - feet, at[1] + h / 2 - feet, this.size.scale);
@@ -4449,6 +4457,16 @@ export class World {
     if (mode !== 'compact') return undefined;
     const forms = (['tall', 'humanoid'] as const).filter(form => this.robotModes.includes(form));
     return (forms.length ? forms : ['tall'] as const).find(gets);
+  }
+
+  /** MAINS-7, where the level says so: whether what R-01 holds leaves it too few hands for this control. Its head still presses the buttons. */
+  private handsTaken(entity: Entity, gesture: HandGesture) {
+    if (!this.room.settings?.hands?.busy) return false;
+    const { things, drag } = this.gripper;
+    if (!things.length && !drag) return false;
+    if (entity.hold?.hands === 2) return true;
+    if (gesture === 'press') return false;
+    return [...things.map(thing => this.gripper.by(thing)), drag?.by].some(by => by === 'both') || things.length + (drag ? 1 : 0) > 1;
   }
 
   /** What E takes to work `entity` (MAINS-6): the gesture, and the form R-01 stands up in first when it is folded; nothing: no hand (an exit, a screen). */
@@ -4460,7 +4478,7 @@ export class World {
   }
 
   /** Why E does nothing here though a control is near (MAINS-6): too far, or too high for this form, with the one that reaches it. */
-  handRefusal(): { readonly entity: Entity; readonly high: boolean; readonly form?: RobotModeId } | undefined {
+  handRefusal(): { readonly entity: Entity; readonly busy?: true; readonly high: boolean; readonly form?: RobotModeId } | undefined {
     const near = this.size.reach + 0.15;
     let found: Entity | undefined, nearest = Infinity;
     for (const entity of this.room.entities) {
@@ -4472,6 +4490,7 @@ export class World {
       nearest = far;
     }
     if (!found) return undefined;
+    if (this.handsTaken(found, handGesture(found)!)) return { entity: found, busy: true, high: false };
     const low = this.where(found)[1] - found.size[1] / 2 - this.player[1];
     const gets = (form: RobotModeId) => handGets(form, 0.2 * this.size.scale, low, low + found!.size[1], this.size.scale);
     const high = !gets(this.body.mode === 'compact' ? 'tall' : this.body.mode);
@@ -4740,10 +4759,7 @@ export class World {
       this.leverSteps.set(id, cycle % (2 * end));
       return true;
     },
-    crank: ({ id }, { stops }, prior) => {
-      if (typeof prior !== 'number') return false;
-      return this.commitOutput(id, (Math.round(prior) % stops) + 1);
-    },
+    crank: ({ id }) => this.wind(id, false),
     // v18: E moves a selector or a step button to its next step, back to 1 after the last.
     selector: ({ id }, { labels }, prior) => typeof prior === 'number' && this.commitOutput(id, (Math.round(prior) % labels.length) + 1),
     'step-button': ({ id }, { count }, prior) => typeof prior === 'number' && this.commitOutput(id, (Math.round(prior) % count) + 1),
@@ -4761,6 +4777,44 @@ export class World {
     const done = interaction ? interaction(target, mechanism, this.outputs.get(id)) : false;
     if (done) this.reactions?.activate(id);
     return done;
+  }
+
+  /** A step of a crank, one way or the other; between its two ends when it has some (MAINS-7). */
+  private wind(id: string, back: boolean): boolean {
+    const mechanism = this.entities.get(id)?.mechanism, prior = this.outputs.get(id);
+    if (mechanism?.type !== 'crank' || typeof prior !== 'number') return false;
+    const { stops, ends } = mechanism;
+    const next = Math.round(prior) + (back ? -1 : 1);
+    if (ends && (next < 1 || next > stops)) return false;
+    return this.commitOutput(id, (next - 1 + stops) % stops + 1);
+  }
+
+  /** The crank kept turning (MAINS-7), and how long until its next step. */
+  private winding: { entity: string; back: boolean; ticks: number } | undefined;
+  /** The crank E keeps turning now. */
+  get wound() { return this.winding?.entity; }
+
+  private operate(id: string, on: boolean, back: boolean): boolean {
+    if (!on) {
+      if (this.winding?.entity !== id) return false;
+      this.winding = undefined;
+      this.changes++;
+      return true;
+    }
+    const target = this.reachable(id);
+    if (target?.mechanism?.type !== 'crank' || !this.wind(id, back)) return false;
+    this.reactions?.activate(id);
+    this.winding = { entity: id, back, ticks: 0 };
+    return true;
+  }
+
+  /** A tick of the crank kept turning: out of reach, at its end or refused, it stops. */
+  private windStep() {
+    const winding = this.winding!;
+    if (++winding.ticks < WIND_TICKS) return;
+    winding.ticks = 0;
+    if (!this.reachable(winding.entity) || !this.wind(winding.entity, winding.back)) this.winding = undefined;
+    this.changes++;
   }
 
   /**
