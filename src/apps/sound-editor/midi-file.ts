@@ -8,7 +8,8 @@ export interface MidiFile { readonly tempo: number; readonly beats: number; read
 
 /** Instrument for a General MIDI program (families of 8). */
 const FAMILIES: readonly MusicInstrument[] = ['piano', 'cloche', 'orgue', 'piano', 'basse', 'cordes', 'cordes', 'meneur', 'meneur', 'flute', 'meneur', 'nappe', 'nappe', 'marimba', 'marimba', 'piano'];
-export const instrumentOf = (part: MidiPart): MusicInstrument => part.channel === 9 ? 'batterie' : part.program === 38 || part.program === 39 ? 'basse-synthe' : FAMILIES[part.program >> 3]!;
+export const instrumentOf = (part: MidiPart): MusicInstrument => part.channel === 9 ? 'batterie' : part.program === 38 || part.program === 39 ? 'basse-synthe'
+  : part.program === 42 ? 'violoncelle' : FAMILIES[part.program >> 3]!;
 
 /** Reads a MIDI file (formats 0 and 1): one part per track and channel, tempo changes and pedal kept. */
 export function readMidi(bytes: Uint8Array): MidiFile {
@@ -129,5 +130,8 @@ export function musicOf(file: MidiFile, kept: readonly number[] = busiest(file),
     if (notes.length > MAX_TRACK_TEXT) throw new Error(`La piste « ${part.name || index + 1} » a trop de notes (${part.notes.length}).`);
     return { name: (part.name || `Piste ${index + 1}`).slice(0, 40), instrument: instrumentOf(part), notes };
   });
-  return styled({ ...(title ? { title: title.slice(0, 80) } : {}), tempo, beats: file.beats, loop: true, tracks }, style);
+  const music = styled({ ...(title ? { title: title.slice(0, 80) } : {}), tempo, beats: file.beats, loop: true, tracks }, style);
+  // A dedicated General MIDI instrument is more specific than the generic style.
+  return { ...music, tracks: music.tracks.map((track, i) => tracks[i]!.instrument === 'violoncelle'
+    ? { ...track, instrument: 'violoncelle', gain: 0.9 } : track) };
 }

@@ -2,7 +2,8 @@ import type { Music, MusicInstrument } from '../../content/music';
 
 export const MUSIC_INSTRUMENT_LABELS: Readonly<Record<MusicInstrument, string>> = {
   batterie: 'Batterie', basse: 'Basse ronde', 'basse-synthe': 'Basse synthé', nappe: 'Nappe chaude', cordes: 'Cordes synthé', orgue: 'Orgue',
-  piano: 'Piano électrique', cloche: 'Cloche', marimba: 'Marimba', meneur: 'Synthé meneur', flute: 'Flûte douce', console: 'Console 8 bits', triangle: 'Triangle 8 bits',
+  'clarinette-basse': 'Clarinette basse', 'piano-prepare': 'Piano préparé',
+  piano: 'Piano électrique', violoncelle: 'Violoncelle', cloche: 'Cloche', marimba: 'Marimba', meneur: 'Synthé meneur', flute: 'Flûte douce', console: 'Console 8 bits', triangle: 'Triangle 8 bits',
 };
 
 /** What a track does in a piece, read from its instrument: a style gives one instrument to each role. */

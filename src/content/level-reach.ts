@@ -113,7 +113,8 @@ export function levelReach(room: Room, options: ReachOptions = {}): LevelReach {
     && !entity.form && !entity.route && !entity.trap && !entity.spring && !entity.slime && !entity.grippable && !entity.mount && !entity.backstage
     && Object.keys(entity.mesh ?? {}).every(key => key === 'lock' || key === 'outline' || key === 'receiveShadow')
     // A wall of a lift's cabin rides it.
-    && !(entity.parent !== undefined && (entities.get(entity.parent)?.mechanism || entities.get(entity.parent)?.route));
+    // (An opened file hangs each lintel under its door in the tree: the wall over a door never moves.)
+    && !(entity.parent !== undefined && entity.structure !== 'lintel' && (entities.get(entity.parent)?.mechanism || entities.get(entity.parent)?.route));
   const walls = room.entities.filter(entity => still(entity) && !entity.mechanism && !entity.model && !animated.has(entity.id));
   const doors = room.entities.filter(entity => still(entity) && entity.mechanism?.type === 'door' && (!entity.model || OPAQUE_MODELS.has(entity.model)));
 

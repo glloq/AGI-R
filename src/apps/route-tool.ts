@@ -90,6 +90,8 @@ const EQUIPMENT_PICTURES: Record<EquipmentFamily, string> = {
   camera: g('<rect x="12" y="14" width="34" height="18" rx="2"/><path d="M46 20 L60 13 V33 L46 26"/>'),
   // AC-4: a hand on a push button.
   actuator: g('<rect x="14" y="26" width="44" height="12" rx="2"/><circle cx="36" cy="22" r="6"/><path d="M36 4 V12 M31 8 L36 13 L41 8"/>'),
+  // RANGEMENT-1: a flag at the start, an arrow going out.
+  level: g('<path d="M12 40 V6 L30 13 L12 20"/><path d="M44 8 H64 V38 H44"/><path d="M34 23 H54 M48 17 L54 23 L48 29"/>'),
   platform: g('<rect x="8" y="24" width="56" height="8"/><path d="M16 24 V14 H56 V24"/>'),
   belt: g('<rect x="6" y="16" width="60" height="14" rx="7"/><circle cx="13" cy="23" r="3"/><circle cx="59" cy="23" r="3"/><path d="M30 8 H44 M39 4 L44 8 L39 12"/>'),
   robot: g('<rect x="14" y="14" width="44" height="18" rx="5"/><path d="M22 21 H50"/><circle cx="24" cy="36" r="4"/><circle cx="48" cy="36" r="4"/>'),
@@ -149,7 +151,7 @@ export const TOOL_GROUPS: readonly { readonly key: ToolFamily; readonly label: s
     family('stairs')] },
   { key: 'medias', label: 'Affichage et médias', short: 'Médias', picture: FAMILY_PICTURES.medias, tools: [family('display'), family('machine'), family('projector'), family('speaker'), family('camera'), family('ambience')] },
   // Lots AC-4, PF, E-7, MJ-1, MJ-2: actuators, platforms, mini-games.
-  { key: 'interactions', label: 'Interactions', short: 'Interact.', picture: FAMILY_PICTURES.interactions, tools: [family('actuator'), family('platform'), family('minigame'), family('enemy'),
+  { key: 'interactions', label: 'Interactions', short: 'Interact.', picture: FAMILY_PICTURES.interactions, tools: [family('level'), family('actuator'), family('platform'), family('minigame'), family('enemy'),
     // Lot TELEPORT-1 (note 73): the duct's hidden teleport put in a door of the plan.
     { kind: 'teleport', key: 'teleport', name: 'Pièges de téléportation', help: 'dans une porte ou un passage : R-01 qui la traverse ressort ailleurs, sans le voir',
       picture: g('<rect x="14" y="8" width="18" height="30"/><rect x="44" y="8" width="18" height="30" stroke-dasharray="3 3"/><path d="M32 24 Q38 10 44 24" stroke="#c58cff"/>') }] },

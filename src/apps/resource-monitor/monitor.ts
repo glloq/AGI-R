@@ -1,4 +1,5 @@
-import { analyzeLevel, applyOptimization, assetImpact, type AnalysisInput, type ExportDependency, type ExportInfo, type OptimizationAction, type ResourceReport } from '../../content/resources/analysis';
+import { analyzeLevel, applyOptimization, assetImpact, playRatios, viewTriangles, type AnalysisInput, type ExportDependency, type ExportInfo, type OptimizationAction, type ResourceReport } from '../../content/resources/analysis';
+import { compileLevel } from '../../content/level-manifest';
 import type { SceneCensus } from '../../content/resources/census';
 import type { DesignProfile } from '../../content/resources/budgets';
 import { textureIdsOf, modelIdsOf } from '../../content/room-bundle';
@@ -53,6 +54,9 @@ export interface RuntimeSample {
   readonly software: boolean | null;
 }
 
+/** A view of a level, as it was recensed. */
+interface Seen { readonly room: Room; readonly census: SceneCensus }
+
 const HISTORY = 120;
 /** Edits in a row are analysed once, this long after the last one. */
 const DEBOUNCE_MS = 250;
@@ -74,6 +78,11 @@ export class ResourceMonitor {
   private current: ResourceReport | undefined;
   private analysed: { room: Room; view: object | undefined; content: string | undefined; profile: DesignProfile | undefined; exportInfo: ExportInfo | undefined; playing: boolean } | undefined;
   private census: { room: Room; view: object; content: string | undefined; value: SceneCensus } | undefined;
+  /** The last edit view and the last game, and the content they show (docs/180). */
+  private seen: { readonly edit?: Seen; readonly play?: Seen } = {};
+  /** The two views the ratios below come from. */
+  private compared: { readonly edit: Seen; readonly play: Seen } | undefined;
+  private playRatio: { readonly level: string; readonly rooms: ReadonlyMap<string, number> } | undefined;
   private exportInfo: { room: Room; value: ExportInfo } | undefined;
   /** Bytes of stored dependencies, by id (they never change under an id). */
   private readonly dependencySizes = new Map<string, number | null>();
@@ -145,8 +154,13 @@ export class ResourceMonitor {
     const started = performance.now();
     const census = this.censusFor(room, view, force);
     const previous = this.current;
-    this.inputs = { room, ...(this.preview ? { profile: this.preview } : {}), ...(census ? { census } : {}), ...(exportInfo ? { exportInfo } : {}) };
+    this.inputs = { room, ...(this.preview ? { profile: this.preview } : {}), ...(census ? { census } : {}), ...(exportInfo ? { exportInfo } : {}),
+      ...(this.playRatio?.level === room.id ? { drawnInPlay: this.playRatio.rooms } : {}) };
     this.current = analyzeLevel(this.inputs);
+    if (this.learnRatio(room, this.current.source)) {
+      this.inputs = { ...this.inputs, drawnInPlay: this.playRatio!.rooms };
+      this.current = analyzeLevel(this.inputs);
+    }
     // An edit of the same level, or another profile: the bar shows the move for a moment.
     const playing = this.sources.playing();
     const authored = known && known.room.id === room.id && !playing && !known.playing && (known.room !== room || known.profile !== this.preview);
@@ -172,6 +186,7 @@ export class ResourceMonitor {
     const started = performance.now();
     try {
       const value = sceneCensus(view.roots());
+      this.seen = { ...this.seen, [value.perEntity ? 'edit' : 'play']: { room, census: value } };
       // The play view merges the static decor: the census of the edit view of the same document,
       // object by object, stays the better source (docs/51 § 7).
       if (!value.perEntity && this.census?.room === room && this.census.value.perEntity) {
@@ -186,6 +201,20 @@ export class ResourceMonitor {
     }
     this.cost.censusMs = performance.now() - started;
     return this.census?.value;
+  }
+
+  /**
+   * Keeps what the game draws more than the edit view, once the same content was seen in both.
+   * Returns whether that is new. Two analyses, at the change from one view to the other only.
+   */
+  private learnRatio(room: Room, source: string) {
+    const { edit, play } = this.seen;
+    if (!edit || !play || (this.compared?.edit === edit && this.compared.play === play)) return false;
+    const other = edit.room === room ? play : edit;
+    if (other.room !== room && compileLevel(other.room).source !== source) return false;
+    this.compared = { edit, play };
+    this.playRatio = { level: room.id, rooms: playRatios(viewTriangles(edit), viewTriangles(play)) };
+    return true;
   }
 
   /**
@@ -312,6 +341,8 @@ export class ResourceMonitor {
     if (this.timer !== undefined) clearTimeout(this.timer);
     this.listeners.clear();
     this.census = undefined;
+    this.seen = {};
+    this.compared = undefined;
     this.exportInfo = undefined;
     this.current = undefined;
     this.inputs = undefined;

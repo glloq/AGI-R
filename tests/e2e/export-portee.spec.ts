@@ -1,11 +1,15 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { fixtureRoom, openTestRoom } from './helpers';
 import { hooks } from './ui';
 
+const salle = fixtureRoom('salles/portee');
+
 // PORTEE-1 (docs/157): « Exporter » names what the player can never reach, and keeps it on request.
-test('la réserve condamnée de Complexe reste hors du jeu exporté, sauf si on coche « Garder »', async ({ page }) => {
+test('une réserve condamnée reste hors du jeu exporté, sauf si on coche « Garder »', async ({ page }) => {
   test.setTimeout(120_000);
-  await page.goto('./studio/?page=studio&scene=complexe&edit=1');
+  // Two rooms, a door whose authorisation is never given (Complexe's store left with what is validated, docs/178).
+  await openTestRoom(page, salle, { edit: true });
   await expect(page.locator(hooks.tester)).toBeVisible({ timeout: 60_000 });
   const dialog = page.locator(hooks.dialog.exporter);
   const list = dialog.locator('[data-export-reach]');

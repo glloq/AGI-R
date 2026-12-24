@@ -4,7 +4,6 @@
 import { ROOM_THEMES, type RoomLightMode, type RoomTheme } from '../../floor-plan-data';
 import { floorPlanSchema, type Entity, type FloorPlanInput, type Room } from '../../room';
 import { storeyElevation } from '../../floor-plan-storeys';
-import { addCore } from '../../stair-cores';
 import type { TubePoint } from '../../route-schema';
 import { content, type DemoParts } from '../../demos/demo-kit';
 import { createFormPiece, withFormChange } from '../../forms';
@@ -50,32 +49,8 @@ export const MANUAL_DOORS = [
 /** The tank's stairwell (ES-3 to ES-5): switchbacks on belts, in the hall's north-west corner. */
 const CAGE = { id: 'cage', x: 4.1, z: 0.45, direction: '-x', width: 1, steps: 'switchback', belt: true } as const;
 
-/**
- * The lift (lot ASC-1, docs/130): a robot's cabin in a shaft against the south wall, from the hall
- * up to ZIA’s storey, behind lift doors, with a call button and a « présent » lamp on each landing.
- * Lot ASC-3: a cabin of 1,8 m (its leaves slide behind its front), centred where the first one was.
- */
-export const LIFT_SHAFT = { x: 3.8, z: 7, width: 2.04, depth: 2.04 } as const;
-
-/**
- * The sealed store (lot PORTEE-1, docs/157), south of the hall: its door waits for an authorisation the
- * level never gives (parties/99-reserve.ts), so « Exporter pour le jeu » leaves the room out.
- */
-export const RESERVE = { room: 'reserve', door: 'porte-reserve', x: 3.06 } as const;
-
-/** The plan: three rooms below, ZIA's storey above, two ducts joined by a fall into the dark, a lift. */
+/** The plan: three rooms below, ZIA's storey above, two ducts joined by a fall into the dark. */
 export function complexePlan(): FloorPlanInput {
-  const made = addCore(floorPlanSchema.parse(basePlan()), { kind: 'lift', climber: 'robot', from: 0, to: 1, rect: LIFT_SHAFT, link: 'door' });
-  if ('reason' in made) throw new Error(made.reason);
-  // After the lift: the numbers of its generated pieces stay what they were.
-  return floorPlanSchema.parse({
-    ...made.plan,
-    rooms: [...made.plan.rooms, room(RESERVE.room, 'Réserve condamnée', [0.8, 7, 3, 2.4], 'storage', 'dark')],
-    doors: [...made.plan.doors, { id: RESERVE.door, x: RESERVE.x, z: 7, kind: 'door', width: 0.8, auto: false, look: 'fire' }],
-  });
-}
-
-function basePlan(): FloorPlanInput {
   return {
     version: 1, height: HEIGHT, wall: WALL,
     ambience: { level: 0.8, shadows: false },

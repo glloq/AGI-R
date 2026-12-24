@@ -13,7 +13,7 @@ import { planCorner } from '../plan/plan-corner';
 import { el, field, hint, tabStep } from '../dom';
 import type { ResourceMonitor, RuntimeSample } from './monitor';
 import {
-  categoryGauges, familyIcon, familyLabels, metricLine, metricPercent, percentText, profileFull, provenanceLabels, shade, stateLabels, stateMarks,
+  categoryGauges, familyIcon, limitGauges, familyLabels, metricLine, metricPercent, percentText, profileFull, provenanceLabels, shade, stateLabels, stateMarks,
 } from './ui';
 
 export type MonitorTab = 'summary' | 'elements' | 'measures';
@@ -285,7 +285,8 @@ export function createDialog(host: HTMLElement, monitor: ResourceMonitor, action
         hint('Ce choix ne change rien au niveau : seulement les limites auxquelles il est comparé. Ce n’est pas le réglage graphique du joueur.')));
     }
     if (state.message) nodes.push(el('p', { className: 'resource-message' }, state.message));
-    nodes.push(el('div', { className: 'resource-gauges' }, ...categoryGauges(level, report)));
+    nodes.push(el('h3', {}, 'Limites du niveau'), limitGauges(report), hint('Une vue : une pièce et ce que montrent ses ouvertures sans porte.'),
+      el('h3', {}, 'Par famille'), el('div', { className: 'resource-gauges' }, ...categoryGauges(level, report)));
 
     // The map of the rooms, or their list without a plan (no plan is invented).
     if (report.hasPlan && actions.plan()) {
@@ -571,12 +572,12 @@ export function createDialog(host: HTMLElement, monitor: ResourceMonitor, action
     nodes.push(verdictNode, el('div', { className: 'resource-figures' },
       figure('images par seconde', fmt(last.fps), `cible ${target}`),
       figure('pire intervalle (p95)', `${fmt(last.intervalP95)} ms`, `visé ${period.toFixed(1)} ms`),
-      figure('objets dessinés', String(last.calls), estimated?.value != null ? `≈ ${estimated.value} estimés (sans élimination hors champ)` : 'mesurés')));
+      figure('objets dessinés', String(last.calls), estimated?.value != null ? `≈ ${estimated.value} estimés avant regroupement` : 'mesurés')));
     const rows: [string, string][] = [
       ['Intervalles p50 / p95 / p99', `${fmt(last.intervalP50)} / ${fmt(last.intervalP95)} / ${fmt(last.intervalP99)} ms`],
       ['Travail CPU du rendu, p95', `${fmt(last.cpuP95)} ms`],
       ['Temps GPU', 'indisponible ici (page Benchmark seulement)'],
-      ['Triangles dessinés', `${last.triangles.toLocaleString('fr-FR')} mesurés · ${estimate?.metrics.find(item => item.id === 'gpu.triangles')?.value?.toLocaleString('fr-FR') ?? '—'} estimés (salle et voisines)`],
+      ['Triangles dessinés', `${last.triangles.toLocaleString('fr-FR')} mesurés · ${estimate?.metrics.find(item => item.id === 'gpu.triangles')?.value?.toLocaleString('fr-FR') ?? '—'} estimés (en moyenne sur un tour)`],
       ['Textures résidentes (estimation)', `${(last.textureBytes / 1048576).toFixed(1)} Mio`],
       ['Géométries / textures du contexte', `${last.geometries} / ${last.textures}`],
       ['Premier état jouable · chargement', `${fmt(last.firstPlayableMs)} ms · ${fmt(last.loadMs)} ms`],

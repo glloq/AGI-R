@@ -16,6 +16,9 @@ import { pictureKey } from '../src/apps/picture-key';
 import { complexeRoom } from '../src/content/maps/complexe';
 import { World } from '../src/runtime/world';
 import type { Entity } from '../src/content/room';
+import { createClosedRoom } from '../src/content/room-builder';
+import { readRoom } from '../src/content/room-migrations';
+import { levelFile, packLevelContainer, unpackLevelContainer } from '../src/content/level-container';
 import { direct, settle } from './complexe-kit';
 import { fakeAudioContext } from './fake-audio';
 
@@ -68,6 +71,28 @@ test('un MIDI donne ses pistes, sa batterie, la force des notes, ses changements
   expect(music.tracks.map(track => track.instrument)).toEqual(['triangle', 'console', 'batterie']);
   expect(() => readMidi(Uint8Array.from([1, 2, 3]))).toThrow('Ce fichier n’est pas un MIDI (.mid).');
   expect(() => readMidi(midi([0, 0xff, 0x51, 3, 7, 0xa1, 0x20]))).toThrow('Aucune note');
+});
+
+test('le programme General MIDI 43 devient un violoncelle et survit au premier import quel que soit le style', () => {
+  const part = (ch: number, program: number) => [0, 0xc0 | ch, program, 0, 0x90 | ch, 48, 96, ...BEAT, 0x80 | ch, 48, 0];
+  const file = readMidi(midi(part(0, 42), part(1, 41), part(9, 42)));
+  for (const id of MUSIC_STYLE_IDS) {
+    const score = musicSchema.parse(musicOf(file, undefined, id));
+    expect(score.tracks[0]!.instrument).toBe('violoncelle');
+    expect(score.tracks[1]!.instrument).not.toBe('violoncelle');
+    expect(score.tracks[2]!.instrument).toBe('batterie');
+    expect(readNotes(score.tracks[0]!.notes)).toMatchObject([{ pitch: 48, at: 0, length: 1 }]);
+    expect(musicSchema.parse(JSON.parse(JSON.stringify(score)))).toEqual(score);
+  }
+  for (const grain of [FULL, LIGHT]) {
+    const take = takeOf('violoncelle', 48, grain);
+    const sample = made(take.instrument, take.hz, grain);
+    expect(sample.loopStart).toBeCloseTo(0.16);
+    const withoutAttack = made({ ...take.instrument, layers: take.instrument.layers.map(l => ({ ...l, onsetGain: 0 })) }, take.hz, grain);
+    const i = Math.round(sample.loopStart * sample.rate);
+    expect(sample.data.slice(0, i)).not.toEqual(withoutAttack.data.slice(0, i));
+    expect(sample.data.slice(i)).toEqual(withoutAttack.data.slice(i));
+  }
 });
 
 test('au-delà de quatre pistes, la batterie et les plus fournies sont gardées', () => {
@@ -173,6 +198,27 @@ test('le moteur prépare ses instruments une fois, joue en boucle et rend ses n�
   music.dispose();
 });
 
+test('le point de boucle du violoncelle reste après l’attaque en rechargeant depuis le cache', async () => {
+  for (const light of [false, true]) {
+    const { fake, context, cache, music, ready } = engine();
+    const cello: Music = { tempo: 120, beats: 4, tracks: [{ instrument: 'violoncelle', notes: writeNotes([
+      { at: 0, pitch: 48, velocity: 0.8, length: 3 },
+    ]) }] };
+    music.update(level(cello, { light }));
+    await ready();
+    expect(fake.sources.at(-1)?.loopStart).toBeCloseTo(0.16);
+    const { builds } = cache.stats();
+    music.dispose();
+
+    const next = new MusicEngine(context as unknown as AudioContext, () => context.destination as unknown as AudioNode, cache, () => Promise.resolve());
+    next.update(level(cello, { light }));
+    await ready();
+    expect(fake.sources.at(-1)?.loopStart).toBeCloseTo(0.16);
+    expect(cache.stats().builds).toBe(builds);
+    next.dispose();
+  }
+});
+
 test('en Éco, huit voix : la note la plus faible cède la première', async () => {
   const { music, ready, run } = engine();
   music.update(level(CHORDS, { light: true }));
@@ -217,7 +263,7 @@ test('changer de musique pendant la préparation : seule la dernière voulue jou
   music.dispose();
 });
 
-const speaker = (music: Music): Entity => ({ id: 'radio', position: [0, 1, 0], size: [0.2, 0.3, 0.14], color: '#fff', solid: false, mechanism: { type: 'speaker', message: 'Radio', tones: '', seconds: 1, music } } as Entity);
+const speaker = (music: Music): Entity => ({ id: 'radio', label: 'Radio', position: [0, 1, 0], size: [0.2, 0.3, 0.14], color: '#ffffff', solid: false, mechanism: { type: 'speaker', message: 'Radio', tones: '', seconds: 1, music } } as Entity);
 
 test('un haut-parleur en boucle suit son entrée sans rien annoncer ; une fois, il joue pendant l’annonce', () => {
   const loop = new Speakers([speaker(CHORDS)]);
@@ -263,5 +309,50 @@ test('chaque instrument a son échantillon', () => {
     const take = takeOf(id, pitch, FULL);
     expect(take.speed).toBeGreaterThan(0.7);
     expect(take.speed).toBeLessThan(1.5);
+  }
+});
+
+test('les deux timbres personnalisés survivent à la sauvegarde et réutilisent le cache par note racine', () => {
+  const ids = ['clarinette-basse', 'piano-prepare'] as const;
+  const score: Music = { tempo: 120, beats: 4, tracks: ids.map(instrument => ({
+    instrument, notes: writeNotes([{ at: 0, pitch: 48, velocity: 0.8, length: 1 }]),
+  })) };
+  expect(musicSchema.parse(JSON.parse(JSON.stringify(score)))).toEqual(score);
+  for (const grain of [FULL, LIGHT]) {
+    const reed = takeOf(ids[0], 48, grain);
+    const piano = takeOf(ids[1], 48, grain);
+    expect(reed.key).toBe(takeOf(ids[0], 49, grain).key);
+    expect(piano.key).not.toBe(takeOf('piano', 48, grain).key);
+    expect(reed.instrument.loop).toBe(true);
+    expect(piano.instrument.loop).toBeUndefined();
+    const rms = (values: Float32Array) => Math.sqrt(values.reduce((sum, value) => sum + value ** 2, 0) / values.length);
+    const clarinet = made(reed.instrument, reed.hz, grain).data;
+    const prepared = made(piano.instrument, piano.hz, grain).data;
+    expect(rms(clarinet.slice(-512))).toBeGreaterThan(0.3);
+    expect(rms(prepared.slice(0, 512))).toBeGreaterThan(6 * rms(prepared.slice(-1024, -512)));
+  }
+});
+
+test('les trois timbres restent dans le niveau exporté et le moteur lit leurs pistes en Normal et en Éco', async () => {
+  const ids = ['violoncelle', 'clarinette-basse', 'piano-prepare', 'piano'] as const;
+  const score: Music = { title: 'Timbres', tempo: 120, beats: 4, loop: true, tracks: ids.map(instrument => ({
+    instrument, notes: writeNotes([{ at: 0, pitch: 48, velocity: 0.8, length: 1 }]),
+  })) };
+  const blank = createClosedRoom('midi-test', 'Salle MIDI', { width: 4, depth: 4, height: 2.6 });
+  const room = readRoom({ ...blank, entities: [...blank.entities, speaker(score)] });
+  const source = levelFile(room, []);
+  const json = readRoom(JSON.parse(JSON.stringify(source.content)));
+  const binary = unpackLevelContainer(packLevelContainer(room, []), readRoom).room;
+  for (const saved of [json, binary]) {
+    const mechanism = saved.entities.find(entity => entity.id === 'radio')?.mechanism;
+    if (mechanism?.type !== 'speaker' || !mechanism.music) throw new Error('Partition perdue à la réouverture');
+    expect(mechanism.music).toEqual(score);
+    const { cache, music, ready, run } = engine();
+    music.update(level(mechanism.music, { light: saved === binary }));
+    await ready();
+    run(0.5);
+    expect(cache.stats().entries).toBe(4);
+    expect(music.notes).toBe(4);
+    music.dispose();
   }
 });

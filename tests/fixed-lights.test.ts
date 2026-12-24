@@ -158,16 +158,19 @@ describe('chemin fixe : correctif des matériaux éclairés', () => {
     const lamp = (x: number, power: number) => ({ position: new T.Vector3(x, 2, 0), color: new T.Color(power, power, power), range: 6, room: 0 });
     writeFixedLights([lamp(1, 0), lamp(2, 3), lamp(3, 0), lamp(4, 5)]);
     expect(shader.uniforms.agiFixedCount!.value).toBe(2);
-    const positions = shader.uniforms.agiFixedPosition!.value as T.Vector3[];
-    expect(positions.slice(0, 2).map(position => position.x)).toEqual([2, 4]);
-    expect(positions.length).toBe(FIXED_LIGHTS);
+    // Flat arrays, x, y, z of each lamp in turn: Three.js sends them as they are (lot OPTIM-IMAGE).
+    const positions = shader.uniforms.agiFixedPosition!.value as Float32Array;
+    expect(positions).toBeInstanceOf(Float32Array);
+    expect([positions[0], positions[3]]).toEqual([2, 4]);
+    expect(positions.length).toBe(FIXED_LIGHTS * 3);
     writeFixedLights(Array.from({ length: FIXED_LIGHTS + 5 }, (_, index) => lamp(index, 1)));
     expect(shader.uniforms.agiFixedCount!.value).toBe(FIXED_LIGHTS);
     // A spot gives its cone, a point lamp the « no cone » mark.
     writeFixedLights([{ ...lamp(0, 1), spot: { axis: new T.Vector3(0, -1, 0), coneCos: 0.8, penumbraCos: 0.9 }, room: 2 }, lamp(1, 1)]);
-    const shapes = shader.uniforms.agiFixedShape!.value as T.Vector4[];
-    expect(shapes[0]!.toArray()).toEqual([6, 0.8, 0.9, 2]);
-    expect(shapes[1]!.toArray()).toEqual([6, -2, 1, 0]);
+    const shapes = shader.uniforms.agiFixedShape!.value as Float32Array;
+    expect(shapes.length).toBe(FIXED_LIGHTS * 4);
+    expect([...shapes.slice(0, 4)].map(value => Number(value.toFixed(4)))).toEqual([6, 0.8, 0.9, 2]);
+    expect([...shapes.slice(4, 8)]).toEqual([6, -2, 1, 0]);
     writeFixedLights([]);
     expect(shader.uniforms.agiFixedCount!.value).toBe(0);
   });
@@ -229,9 +232,9 @@ describe('lampes de la salle sur le chemin fixe', () => {
     // Two lamps on the fixed path, one of them lit.
     expect(lights.fixedCount).toBe(2);
     expect(shader.uniforms.agiFixedCount!.value).toBe(1);
-    const colors = shader.uniforms.agiFixedColor!.value as T.Vector3[];
+    const colors = shader.uniforms.agiFixedColor!.value as Float32Array;
     // Colour times candela (4 × 9 for a point lamp), brought to the soft law (`lampGain`).
-    expect(colors[0]!.x).toBeCloseTo(new T.Color('#fff4e0').r * 36 * lampGain(6), 5);
+    expect(colors[0]).toBeCloseTo(new T.Color('#fff4e0').r * 36 * lampGain(6), 5);
     expect(lights.update(world)).toBe(false);
     // The editor's « everything lit » preview lights the second one.
     expect(lights.update(world, true)).toBe(true);
@@ -260,19 +263,21 @@ describe('lampes de la salle sur le chemin fixe', () => {
     lights.setBudget('eco', true);
     lights.update(world);
     lights.prepare(scene);
-    const axis = (shader.uniforms.agiFixedAxis!.value as T.Vector3[])[0]!;
+    const axis = shader.uniforms.agiFixedAxis!.value as Float32Array;
     // Pitch −90°: straight down.
-    expect(axis.y).toBeCloseTo(-1, 5);
-    const shape = (shader.uniforms.agiFixedShape!.value as T.Vector4[])[0]!;
+    expect(axis[1]).toBeCloseTo(-1, 5);
+    const shape = shader.uniforms.agiFixedShape!.value as Float32Array;
     // The visual shape, wider than the logical one (range 6, half-angle 0.5): the same as the
     // light of the renderer it stands for (content/light-shape.ts).
     const reference = scene.children.find(child => (child as T.SpotLight).isSpotLight) as T.SpotLight;
-    expect(shape.x).toBe(reference.distance);
-    expect(shape.x).toBeCloseTo(visualRange(6), 9);
-    expect(shape.y).toBeCloseTo(Math.cos(reference.angle), 6);
-    expect(shape.y).toBeCloseTo(Math.cos(visualAngle(0.5, SPOT_PENUMBRA)), 6);
-    expect(shape.z).toBeCloseTo(Math.cos(reference.angle * (1 - reference.penumbra)), 6);
-    expect(shape.z).toBeGreaterThan(shape.y);
+    // Single precision, as the shader reads them (the vectors of before were sent the same way).
+    const [range, cone, full] = shape;
+    expect(range).toBe(Math.fround(reference.distance));
+    expect(range).toBeCloseTo(visualRange(6), 5);
+    expect(cone).toBeCloseTo(Math.cos(reference.angle), 6);
+    expect(cone).toBeCloseTo(Math.cos(visualAngle(0.5, SPOT_PENUMBRA)), 6);
+    expect(full).toBeCloseTo(Math.cos(reference.angle * (1 - reference.penumbra)), 6);
+    expect(full!).toBeGreaterThan(cone!);
   });
 });
 

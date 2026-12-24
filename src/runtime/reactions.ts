@@ -1,6 +1,5 @@
 import type { RobotModeId, RobotModeOp } from '../content/robot-modes';
 import type { AiCastId } from '../content/ai-cast';
-import * as z from 'zod/mini';
 import {
   calculate, commandedObjects, compareValue, conditionHolds, memoryStart, operandValue, REACTION_LIMITS, type ClipCommand, type Condition, type Memory, type Reaction, type RobotState, type Step,
   type TermReader, type TerminalEvent, type Trigger, type Value, type CapsuleEvent, type SlimeEvent, type SlimeOrder,
@@ -11,6 +10,7 @@ import type { CapabilityId, CapabilityOp } from '../content/level-settings';
 import type { ZiaMood, ZiaNetwork } from '../content/zia';
 import type { HistoryReader } from '../content/player-history';
 import type { StatId } from '../content/play-stats';
+import { commandSource, type ReactionState } from './reaction-state';
 import { stepWaitsForClip, type ReactionClips } from '../content/reaction-clips';
 
 /**
@@ -78,10 +78,6 @@ export interface ReactionHost {
 /** What the runner needs of the clips made from the reactions (content/reaction-clips.ts). */
 export type ReactionClipIndex = Pick<ReactionClips, 'clipOf' | 'byEntity' | 'shots'>;
 const NO_CLIPS: ReactionClipIndex = { clipOf: new Map(), byEntity: new Map(), shots: [] };
-
-/** Where a reaction commands an input of an object, in the world's outputs. */
-export const commandSource = (key: string) => `~${key}`;
-export const isCommandSource = (id: string) => id.startsWith('~');
 
 // ---- Compilation --------------------------------------------------------------------------------
 
@@ -187,34 +183,6 @@ function compile(steps: readonly Step[]): Program {
 }
 
 // ---- State --------------------------------------------------------------------------------------
-
-const finite = z.number();
-const threadSchema = z.strictObject({ id: z.int().check(z.gte(1)), pc: z.int().check(z.gte(0)), wait: finite, parent: z.int().check(z.gte(0)), pending: z.int().check(z.gte(0)) });
-const instanceSchema = z.strictObject({
-  pc: z.int().check(z.gte(0)), wait: finite, counters: z.array(finite), queued: z.boolean(),
-  /** v35: threads started by actions that go together (the main thread is id 0), and how many the main one waits for. */
-  threads: z.optional(z.array(threadSchema)),
-  pending: z.optional(z.int().check(z.gte(0))),
-  /** v35: clips this run started that end with it (« jusqu'à la fin de la réaction »). */
-  owned: z.optional(z.array(z.string())),
-});
-export const reactionStateSchema = z.strictObject({
-  started: z.boolean(),
-  objectives: z.boolean(),
-  last: z.record(z.string(), z.union([z.boolean(), finite, z.string()])),
-  held: z.record(z.string(), finite),
-  clocks: z.record(z.string(), finite),
-  memories: z.record(z.string(), z.union([z.boolean(), finite])),
-  commanded: z.record(z.string(), z.union([z.boolean(), finite])),
-  pulses: z.record(z.string(), finite),
-  messages: z.array(z.string()),
-  done: z.array(z.string()),
-  running: z.record(z.string(), instanceSchema),
-  /** Lot ORCH-M: how many values were drawn, and the turn of each « Choisir à tour de rôle ». */
-  draws: z.optional(z.int().check(z.gte(0))),
-  turns: z.optional(z.record(z.string(), z.int().check(z.gte(0)))),
-});
-export type ReactionState = z.infer<typeof reactionStateSchema>;
 
 interface Thread { id: number; pc: number; wait: number; parent: number; pending: number }
 interface Instance { pc: number; wait: number; counters: number[]; queued: boolean; threads?: Thread[]; pending?: number; owned?: string[] }

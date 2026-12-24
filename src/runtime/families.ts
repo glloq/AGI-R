@@ -1,6 +1,7 @@
 import type { Terminals } from './terminals';
 import type { PushBlocks } from './push-blocks';
 import type { AnimationEngine } from './animation/engine';
+import type { Reactions } from './reactions';
 import type * as PhotoKit from './photo-kit';
 import type * as MachineKit from './machine-kit';
 import type * as AiKit from './ai-kit';
@@ -29,6 +30,8 @@ export interface MechanismFamilies {
   readonly blocks: typeof PushBlocks;
   /** Clips, cameras and the moves of R-01 played by reactions (docs/46): their engine, about 8 kB gz (lot OP-6). */
   readonly animation: typeof AnimationEngine;
+  /** The runner of the reactions and memories (docs/45), about 5 kB gz (lot OPTIM-7). */
+  readonly reactions: typeof Reactions;
   /** Photo and optics (lots OPTIM-2d and OPTIM-5, docs/119): beams, mirrors, R-01's projector, photo projections, about 7 kB gz. */
   readonly photo: typeof PhotoKit;
   /** Slimes that go after R-01 (docs/147). */
@@ -79,6 +82,11 @@ export const families = new Systems<MechanismFamilies>({
     load: () => import('./animation/engine').then(module => module.AnimationEngine),
     // Reactions: their moves of R-01 are clips of the same engine. A moving platform (v93, lot P-2) or a trap (v97, lot P-3) too.
     needs: ({ level, text }) => listed(part(level.animations, 'clips')) || listed(part(level.animations, 'cameras')) || listed(level.reactions) || /"(route|trap)":/.test(text),
+  },
+  reactions: {
+    label: 'réactions et mémoires',
+    load: () => import('./reactions').then(module => module.Reactions),
+    needs: ({ level }) => listed(level.reactions) || listed(level.memories),
   },
   photo: {
     label: 'photo et optique',

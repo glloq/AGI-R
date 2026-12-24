@@ -1,0 +1,178 @@
+[
+  {
+    "id": "sur-regime",
+    "bpm": 166,
+    "beats": 160,
+    "notes": 1578,
+    "midBytes": 12769,
+    "scoreBytes": 6690,
+    "normal": {
+      "voices": 14,
+      "stolen": 0,
+      "peak": 0.6065,
+      "rms": 0.1251,
+      "duration": 57.831
+    },
+    "eco": {
+      "voices": 13,
+      "stolen": 5,
+      "peak": 0.5676,
+      "rms": 0.1159,
+      "duration": 57.831
+    }
+  },
+  {
+    "id": "etau",
+    "bpm": 100,
+    "beats": 128,
+    "notes": 523,
+    "midBytes": 4337,
+    "scoreBytes": 2687,
+    "normal": {
+      "voices": 12,
+      "stolen": 0,
+      "peak": 0.5082,
+      "rms": 0.0965,
+      "duration": 76.8
+    },
+    "eco": {
+      "voices": 10,
+      "stolen": 0,
+      "peak": 0.4624,
+      "rms": 0.0882,
+      "duration": 76.8
+    }
+  },
+  {
+    "id": "sous-surveillance",
+    "bpm": 120,
+    "beats": 128,
+    "notes": 745,
+    "midBytes": 6105,
+    "scoreBytes": 3410,
+    "normal": {
+      "voices": 14,
+      "stolen": 0,
+      "peak": 0.4339,
+      "rms": 0.0724,
+      "duration": 64
+    },
+    "eco": {
+      "voices": 12,
+      "stolen": 0,
+      "peak": 0.4054,
+      "rms": 0.0668,
+      "duration": 64
+    }
+  },
+  {
+    "id": "course-relais",
+    "bpm": 174,
+    "beats": 140,
+    "notes": 1338,
+    "midBytes": 10849,
+    "scoreBytes": 5721,
+    "normal": {
+      "voices": 17,
+      "stolen": 0,
+      "peak": 0.6122,
+      "rms": 0.1063,
+      "duration": 48.276
+    },
+    "eco": {
+      "voices": 14,
+      "stolen": 3,
+      "peak": 0.5471,
+      "rms": 0.0962,
+      "duration": 48.276
+    }
+  },
+  {
+    "id": "decompression-critique",
+    "bpm": 132,
+    "beats": 120,
+    "notes": 1074,
+    "midBytes": 8737,
+    "scoreBytes": 4725,
+    "normal": {
+      "voices": 15,
+      "stolen": 0,
+      "peak": 0.6162,
+      "rms": 0.1183,
+      "duration": 54.545
+    },
+    "eco": {
+      "voices": 15,
+      "stolen": 2,
+      "peak": 0.5857,
+      "rms": 0.1098,
+      "duration": 54.545
+    }
+  },
+  {
+    "id": "alarme-muette",
+    "bpm": 150,
+    "beats": 128,
+    "notes": 1144,
+    "midBytes": 9297,
+    "scoreBytes": 4953,
+    "normal": {
+      "voices": 18,
+      "stolen": 0,
+      "peak": 0.6208,
+      "rms": 0.1202,
+      "duration": 51.2
+    },
+    "eco": {
+      "voices": 15,
+      "stolen": 0,
+      "peak": 0.6182,
+      "rms": 0.1103,
+      "duration": 51.2
+    }
+  },
+  {
+    "id": "test-impossible",
+    "bpm": 132,
+    "beats": 120,
+    "notes": 1040,
+    "midBytes": 8465,
+    "scoreBytes": 4562,
+    "normal": {
+      "voices": 16,
+      "stolen": 0,
+      "peak": 0.5448,
+      "rms": 0.1056,
+      "duration": 54.545
+    },
+    "eco": {
+      "voices": 15,
+      "stolen": 0,
+      "peak": 0.5037,
+      "rms": 0.0971,
+      "duration": 54.545
+    }
+  },
+  {
+    "id": "deraillement",
+    "bpm": 182,
+    "beats": 160,
+    "notes": 1643,
+    "midBytes": 13293,
+    "scoreBytes": 6960,
+    "normal": {
+      "voices": 19,
+      "stolen": 0,
+      "peak": 0.6205,
+      "rms": 0.137,
+      "duration": 52.747
+    },
+    "eco": {
+      "voices": 17,
+      "stolen": 2,
+      "peak": 0.6288,
+      "rms": 0.1263,
+      "duration": 52.747
+    }
+  }
+]

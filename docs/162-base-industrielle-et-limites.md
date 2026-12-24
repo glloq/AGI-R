@@ -72,6 +72,8 @@ La jauge « PC modeste » compte maintenant une pièce avec ses voisines ouverte
 
 ### Le repère : ce que la caméra voit à la fois
 
+> Remplacé par [docs/180](180-limites-d-un-niveau.md) (2026-12-24), qui affiche le repère dans le Lab. Les triangles ci-dessous sont ceux d'une seule direction de la caméra.
+
 Mesures pièce par pièce sur la carte (2026-12-23, R-01 au milieu de la pièce, réglage Normal ; dessins et triangles d'une image, R-01 compris) :
 
 | Vue | Objets de la pièce | Dessins | Triangles, avant | Triangles, maintenant |
