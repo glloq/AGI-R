@@ -4,6 +4,7 @@ import { soundBudget, soundLayers, SOUND_LIMITS, type SoundMeasure } from '../sr
 import { ambienceReaction } from '../src/apps/sound-editor/source-kind';
 import { CUE_ASSETS } from '../src/audio/cue-assets';
 import { complexeRoom } from '../src/content/maps/complexe';
+import { complexeValidesRoom } from './fixtures/maps/complexe-valides';
 import { designBudget } from '../src/content/resources/budgets';
 import type { Entity, Room } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
@@ -11,7 +12,7 @@ import { roomSchema } from '../src/content/room-migrations';
 const measure = (room: Room, id: SoundMeasure) => soundBudget(room).lines.find(line => line.id === id)!;
 
 test('Sons : le budget de Complexe compte ses sons continus, ses voix au pire, ses sons personnalisés et ses haut-parleurs', () => {
-  const room = complexeRoom();
+  const room = complexeValidesRoom();
   const budget = soundBudget(room);
   expect(budget.profile).toBe('low-spec');
   expect(budget.lines.map(line => line.id)).toEqual(['continuous', 'voices', 'recipes', 'size', 'speakers', 'music', 'replaced']);
@@ -48,7 +49,7 @@ test('Sons : le budget de Complexe compte ses sons continus, ses voix au pire, s
 });
 
 test('Sons : trop de sons continus pour le profil : la mesure passe au-dessus de sa limite et nomme les sources', () => {
-  const room = complexeRoom();
+  const room = complexeValidesRoom();
   const hum = room.entities.find(entity => entity.id === 'zia-ventilation')!;
   const more: Entity[] = [1, 2, 3, 4].map(n => ({ ...hum, id: `boucle-${n}`, label: `Boucle ${n}`, position: [hum.position[0] - n, hum.position[1], hum.position[2]] }));
   const loaded = roomSchema.parse({ ...room, entities: [...room.entities, ...more],

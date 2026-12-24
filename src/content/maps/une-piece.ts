@@ -1,6 +1,7 @@
 import { ROOM_THEMES } from '../floor-plan-data';
 import type { FloorPlanInput, Room } from '../room';
 import { content, demoRoom } from '../demos/demo-kit';
+import { asNewLevel } from '../new-level';
 
 const HEIGHT = 2.8;
 const WALL = 0.15;
@@ -50,8 +51,8 @@ export function n1Room(): Room {
  * ready to build a level from nothing.
  */
 export function videRoom(): Room {
-  return demoRoom(onePlan('piece', 'Pièce'), 'piece-vide', 'Pièce vide', {
+  return asNewLevel(demoRoom(onePlan('piece', 'Pièce'), 'piece-vide', 'Pièce vide', {
     spawn: [WIDTH / 2, 0, DEPTH / 2],
     entities: () => [],
-  });
+  }));
 }

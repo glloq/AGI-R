@@ -31,7 +31,7 @@ Champ facultatif `music` d'un haut-parleur (`src/content/music.ts`), sans monté
 - Un fichier de plus de quatre pistes garde la batterie et les plus fournies ; les autres se choisissent dans une liste, jusqu'à la prochaine ouverture du Lab.
 - Ligne « Musique » du budget des sons : mémoire des instruments, limitée à la moitié de la mémoire audio du profil.
 
-Les MIDI déjà préparés, leur classement et leurs réglages sont dans le [catalogue](../tools/music-midi/catalogue/README.md). Ils sont à importer à la demande : aucun n’est chargé par défaut ni livré dans le bundle du joueur.
+Les MIDI déjà préparés, leur classement et leurs réglages sont dans le [catalogue](../tools/music-midi/catalogue/README.md). L'inspecteur d'un haut-parleur les propose dans **Choisir une musique prête** ([185](185-musiques-pretes.md)) : aucun n’est chargé par défaut ni livré dans le jeu du joueur.
 
 ## Mesures
 « La ronde de nuit » : 598 notes, 1 minute, 4 pistes, 3,4 ko dans le niveau.

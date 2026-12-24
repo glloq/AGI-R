@@ -12,6 +12,9 @@ test('Construire sur le plan 2D : choisir, glisser, annuler, tourner, vue 3D pr√
   const view = page.locator('canvas[data-robot-model]');
   await expect(view).toHaveAttribute('data-robot-position', /,/);
   await switchMode(page);
+  // The first image of the edited room: a view lent before it has no `data-robot-model` yet (slow runner).
+  await expect(page.locator('[data-edit-mode]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(view).toHaveAttribute('data-robot-position', /,/, { timeout: 30_000 });
   const shell = page.locator('.studio-shell');
   const aid = page.locator('[data-aid="plan"]');
   await expect(aid).toHaveAttribute('aria-pressed', 'false');

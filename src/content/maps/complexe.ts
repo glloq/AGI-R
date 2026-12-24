@@ -49,7 +49,7 @@ export function complexeOf(plan: FloorPlanInput, id: string, more: readonly Comp
     battery: { capacity: 300, perMetre: 0.3, perRadian: 0.05, lampPerSecond: 0.03, perAction: 0.5, idlePerSecond: 0.06 },
     settings: {
       // boost (lot ROBOT): in the bar, so that a phone has its button too; the oil puddle is in parties/70-boost.
-      capabilities: { lamp: 'start', jump: 'start', boost: 'start', camera: 'off', projector: 'off', gripper: 'off', laser: 'start' },
+      capabilities: { lamp: 'start', jump: 'start', boost: 'start', camera: 'off', projector: 'off', gripper: 'start', laser: 'start' },
       robotModes: { allowed: ['compact', 'tall', 'humanoid'], start: 'tall' },
       idleReactions: { enabled: true, delay: 30 },
       // VOIX-2 (docs/112): the level's lexicon, shown in « Prononciation du niveau » of the ZIA tab (sounds between bars).

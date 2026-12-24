@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
 import { clipStarters } from '../src/content/animation/clip-starters';
 import { animationAdvice } from '../src/content/animation/advice';
-import { complexeRoom } from '../src/content/maps/complexe';
-import { UNBOX_CLIP, UNBOX_REACTION } from '../src/content/maps/complexe/parties/80-sortie-de-boite';
+import { complexeValidesRoom } from './fixtures/maps/complexe-valides';
+import { UNBOX_CLIP, UNBOX_REACTION } from './fixtures/maps/complexe-valides/80-sortie-de-boite';
 
 // ANIMER-2a (docs/127): an animation a reaction of « Orchestrer » plays is not « never started ».
 test('a reaction or a terminal program playing a clip is read as its starter', () => {
@@ -23,7 +23,7 @@ test('a reaction or a terminal program playing a clip is read as its starter', (
 });
 
 test('Complexe › « Sortie de boîte » is started by its reaction: no « elle ne jouera jamais »', () => {
-  const room = complexeRoom();
+  const room = complexeValidesRoom();
   expect(clipStarters(room).get(UNBOX_CLIP)?.map(starter => starter.id)).toEqual([UNBOX_REACTION]);
   expect(animationAdvice(room).filter(item => item.clip === UNBOX_CLIP && item.kind === 'never-starts')).toEqual([]);
 });

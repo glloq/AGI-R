@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { nodeJumps, nodeTab, nodeVoices } from '../src/content/logic-links';
 import { logicGraph } from '../src/content/logic-graph';
 import { complexeRoom } from '../src/content/maps/complexe';
+import { complexeValidesRoom } from './fixtures/maps/complexe-valides';
 import type { LogicLine } from '../src/content/level-logic';
 
 const line = (system: LogicLine['system'], open: LogicLine['open']): LogicLine => ({
@@ -50,7 +51,7 @@ describe('renvois du graphe d’Orchestrer vers les onglets', () => {
   });
 
   it('Complexe : la sortie de boîte joue son animation, la réaction renvoie vers Animer', () => {
-    const room = complexeRoom();
+    const room = complexeValidesRoom();
     const graph = logicGraph(room);
     const animer = graph.nodes.filter(node => node.system === 'reaction' && nodeJumps(room, node).some(jump => jump.tab === 'animer' && jump.clip));
     expect(animer.length).toBeGreaterThan(0);

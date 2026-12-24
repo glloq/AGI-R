@@ -2,12 +2,12 @@ import { expect, test } from 'vitest';
 import { isSoundSource, soundKindOf } from '../src/apps/sound-editor/source-kind';
 import { scriptedSounds, withScriptedCue } from '../src/apps/sound-editor/scripted-sounds';
 import { soundBudget } from '../src/apps/sound-editor/sound-budget';
-import { complexeRoom } from '../src/content/maps/complexe';
+import { complexeValidesRoom } from './fixtures/maps/complexe-valides';
 import { loopKindOf, playsLoop } from '../src/content/sound-loops';
 import { roomSchema } from '../src/content/room-migrations';
 
 test('SONS-CACHES : chaque objet qui fait du bruit en jeu est une source de l’atelier Sons', () => {
-  const room = complexeRoom();
+  const room = complexeValidesRoom();
   // The game's loops (session.ts reads playsLoop): none may be missing from Sons.
   const looping = room.entities.filter(playsLoop);
   expect(looping.length).toBeGreaterThan(0);
@@ -27,7 +27,7 @@ test('SONS-CACHES : chaque objet qui fait du bruit en jeu est une source de l’
 });
 
 test('SONS-CACHES : un mécanisme sans son de manœuvre mais avec un bruit de fond est listé, un décor muet non', () => {
-  const room = complexeRoom();
+  const room = complexeValidesRoom();
   const decor = room.entities.find(entity => !entity.mechanism && !entity.soundLoop)!;
   expect(isSoundSource(decor)).toBe(false);
   expect(isSoundSource({ ...decor, soundLoop: { kind: 'machine' } })).toBe(true);
@@ -35,7 +35,7 @@ test('SONS-CACHES : un mécanisme sans son de manœuvre mais avec un bruit de fo
 });
 
 test('SONS-CACHES : les sons écrits dans les animations et les réactions sont listés et réglables', () => {
-  const room = complexeRoom();
+  const room = complexeValidesRoom();
   const found = scriptedSounds(room);
   expect(found.some(sound => sound.atelier === 'Animer')).toBe(true);
   expect(found.some(sound => sound.atelier === 'Orchestrer')).toBe(true);

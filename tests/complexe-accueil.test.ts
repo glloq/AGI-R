@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { World } from '../src/runtime/world';
-import { direct } from './complexe-kit';
+import { directValides } from './complexe-kit';
 
 // Complexe, the crash test map (docs/90 CF-3): one test file per part of the map, as the map itself.
 describe('Complexe, l’accueil', () => {
   it('joué : la caméra de l’accueil voit R-01 et le suit sans dépasser son haut-bas (CM-1)', () => {
-    const world = new World(direct());
+    const world = new World(directValides());
     const camera = world.room.entities.find(entity => entity.id === 'accueil-camera')!;
     expect(camera.mechanism).toMatchObject({ type: 'security-camera', tilt: 0.35, coneColor: 'amber' });
     world.placeRobot(2.6, 4.8, 0);
